@@ -96,7 +96,7 @@ export async function readSupportInbox(params: InboxParams) {
   const known = new Set(assignable.map((person) => person.id));
   const historicalIds = ticket ? [...new Set([ticket.assigneeId, ...ticket.events.flatMap((event) => [event.operatorId, event.assigneeId])]
     .filter((id): id is string => !!id && !known.has(id)))] : [];
-  const writable = !usingAppPostgres();
+  const writable = true;
   const [rows, account, historical, external, deliveries] = await Promise.all([
     db.supportTicket.findMany({
       where, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE,
@@ -110,11 +110,11 @@ export async function readSupportInbox(params: InboxParams) {
     historicalIds.length ? prisma.user.findMany({
       where: { id: { in: historicalIds } }, select: { id: true, name: true, email: true },
     }) : [],
-    writable && ticket?.externalRequestId ? prisma.supportExternalRequest.findFirst({
+    writable && ticket?.externalRequestId ? appDb().supportExternalRequest.findFirst({
       where: { id: ticket.externalRequestId, ticketId: ticket.id, verifiedAt: { not: null } },
       select: { email: true, locale: true, verifiedAt: true },
     }) : null,
-    writable && ticket?.events.length ? prisma.supportDelivery.findMany({
+    writable && ticket?.events.length ? appDb().supportDelivery.findMany({
       where: { eventId: { in: ticket.events.filter((event) => event.kind === "REPLY").map((event) => event.id) } },
       select: { eventId: true, emailState: true, attempts: true },
     }) : [],

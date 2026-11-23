@@ -1,0 +1,40 @@
+#!/bin/sh
+# Runs every database integration suite against throwaway local databases only.
+#   MySQL: a local server on 127.0.0.1:${SOJI_TEST_MYSQL_PORT:-33880} (root, no password).
+#   PostgreSQL: `supabase start` (supabase/config.toml) — skipped with SKIP_POSTGRES=1.
+# Each suite checks its own database name and refuses anything that is not local.
+set -eu
+cd "$(dirname "$0")/.."
+PORT="${SOJI_TEST_MYSQL_PORT:-33880}"
+MYSQL="mysql --no-defaults -h127.0.0.1 -P$PORT -uroot"
+fail=0
+mysql_suite() { # flag database file...
+  flag=$1; db=$2; shift 2
+  $MYSQL -e "DROP DATABASE IF EXISTS \`$db\`; CREATE DATABASE \`$db\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+  DATABASE_URL="mysql://root@127.0.0.1:$PORT/$db" ./node_modules/.bin/prisma db push --skip-generate >/dev/null 2>&1
+  echo "== $flag ($db)"
+  out=$(env APP_DB=mysql AUTH_SECRET=local-integration-only "$flag=1" DATABASE_URL="mysql://root@127.0.0.1:$PORT/$db" \
+    ./node_modules/.bin/vitest run "$@" 2>&1) || fail=1
+  printf '%s\n' "$out" | grep -E 'Tests |FAIL|×' || true
+}
+mysql_suite SOJI_APP123_MYSQL_TEST soji_app123_test src/app/admin/app-access.integration.test.ts
+mysql_suite SOJI_APP124_MYSQL_TEST soji_app124_test src/lib/app/support.integration.test.ts
+mysql_suite SOJI_APP125_MYSQL_TEST soji_app125_test src/lib/admin/support-inbox.integration.test.ts
+mysql_suite SOJI_SUPPORT127_128_MYSQL_TEST soji_support127_128_qa src/lib/app/support-delivery-external.integration.test.ts
+mysql_suite SOJI_APP133_MYSQL_TEST soji_app133_integration src/lib/admin/app-accounts.integration.test.ts
+mysql_suite SOJI_APP134_MYSQL_TEST soji_app134_integration src/lib/admin/subscriber-file.integration.test.ts
+mysql_suite SOJI_APP135_MYSQL_TEST soji_app135_integration src/lib/app/invitations.integration.test.ts
+mysql_suite SOJI_MONTHLY_MYSQL_TEST soji_monthly_value_test src/lib/app/statement.integration.test.ts src/lib/app/weekly
+mysql_suite SOJI_FOUNDER_MYSQL_TEST soji_founder_047_test src/lib/app/account-export.integration.test.ts src/lib/app/founder-launch.integration.test.ts
+if [ "${SKIP_POSTGRES:-0}" != 1 ]; then
+  export SOJI_TEST_MYSQL_DB=soji_founder_047_test
+  . scripts/local-supabase-env.sh
+  ./node_modules/.bin/prisma migrate deploy --schema prisma/supabase/schema.prisma >/dev/null 2>&1
+  docker exec -i supabase_db_soji-local psql -U postgres -q < scripts/local-supabase-seed.sql
+  ./node_modules/.bin/prisma db push --skip-generate >/dev/null 2>&1
+  echo "== PostgreSQL (local Supabase)"
+  out=$(APP_DB=supabase SOJI_LOCAL_POSTGRES_TEST=1 SOJI_LOCAL_STORAGE_TEST=1 ./node_modules/.bin/vitest run \
+    src/lib/app/postgres.integration.test.ts src/lib/app/backoffice-postgres.integration.test.ts 2>&1) || fail=1
+  printf '%s\n' "$out" | grep -E 'Tests |FAIL|×' || true
+fi
+[ "$fail" = 0 ] && echo "ALL INTEGRATION SUITES PASSED" || { echo "SOME SUITES FAILED"; exit 1; }

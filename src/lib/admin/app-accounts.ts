@@ -84,7 +84,7 @@ export async function readAppAccounts(params: AccountsParams) {
   const filters = parseAccountsParams(params);
   const canViewDisabled = actor.capabilities.has("pilot:admin");
   if (filters.scope === "disabled" && !canViewDisabled) notFound();
-  const canReadInvitations = !usingAppPostgres();
+  const canReadInvitations = true;
   if (filters.scope === "invites" && !canReadInvitations) notFound();
   const intake = canReadInvitations && await isAppAdmissionsOpen();
   const now = new Date();

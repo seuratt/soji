@@ -7,7 +7,7 @@ import { getEntitlement, type AccountLike } from "@/lib/app/entitlements";
 import { invitationState } from "@/lib/app/invitation-status";
 import { invitationSummarySelect } from "./app-invitations";
 import { requireAppAdmin } from "./app-access";
-import { recordAppAdminAudit } from "./app-audit";
+import { afterAuditedWrite, recordAppAdminAudit } from "./app-audit";
 import { parseInboxTicketId } from "./support-inbox-config";
 
 export function summarizeSubscriberAccess(
@@ -64,9 +64,12 @@ async function readSubscriberAudit(accountId: string) {
     `;
   }
 
-  // Local Postgres pilot stores App tickets and admin audit on different databases.
+  // PostgreSQL: App objects and the admin audit live in different databases. Copy pending receipts first.
+  await afterAuditedWrite();
+  const invites = await appDb().appInvitation.findMany({ where: { accountId }, select: { id: true } });
   const rows = await prisma.adminAccessLog.findMany({
-    where: { targetType: "ACCOUNT", accountId }, select: auditSelect, orderBy: auditOrder, take: AUDIT_LIMIT,
+    where: { OR: [{ targetType: "ACCOUNT", accountId }, { targetType: "APP_INVITE", accountId: { in: invites.map((i) => i.id) } }] },
+    select: auditSelect, orderBy: auditOrder, take: AUDIT_LIMIT,
   });
   const db = appDb();
   let cursor: string | undefined;
@@ -94,7 +97,7 @@ export async function readSubscriberFile(id: string, originatingTicket?: string 
   const canSupport = capabilities.has("support:operate");
   const canReadBilling = capabilities.has("billing:read");
   const canReadAudit = capabilities.has("pilot:admin");
-  const writesAvailable = !usingAppPostgres();
+  const writesAvailable = true;
   const canEdit = writesAvailable && canManage;
   const canCredit = writesAvailable && capabilities.has("billing:write");
   const db = appDb();
@@ -125,7 +128,7 @@ export async function readSubscriberFile(id: string, originatingTicket?: string 
     }) : [],
     canSupport || canManage ? db.supportTicket.count({ where: { accountId: id, status: { not: "RESOLVED" } } }) : null,
     candidate ? db.supportTicket.findFirst({ where: { id: candidate, accountId: id }, select: { id: true } }) : null,
-    canEdit ? prisma.appInvitation.findFirst({
+    canEdit ? appDb().appInvitation.findFirst({
       where: { accountId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: invitationSummarySelect,
     }) : null,
   ]);

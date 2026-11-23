@@ -15,7 +15,7 @@ export async function appAdminStats(now = new Date()) {
   const since7 = new Date(now.getTime() - 7 * DAY);
   const [byPlan, appAccounts, onboarded, trials7, paid30, cancels30, reasons, waitlist, occupied] = await Promise.all([
     appDb().academyLearner.groupBy({ by: ["plan"], where: { deletedAt: null }, _count: true }),
-    appDb().academyLearner.count({ where: { deletedAt: null, ...(usingAppPostgres() ? appAccountEvidence : { OR: [appAccountEvidence, { appInvitations: { some: { acceptedAt: { not: null } } } }] }) } }),
+    appDb().academyLearner.count({ where: { deletedAt: null, OR: [appAccountEvidence, { appInvitations: { some: { acceptedAt: { not: null } } } }] } }),
     appDb().academyLearner.count({ where: { deletedAt: null, onboardingStep: { gte: 5 } } }),
     appDb().subEvent.count({ where: { type: "TRIAL_START", at: { gte: since7 } } }),
     appDb().subEvent.aggregate({ where: { type: "PAID", at: { gte: since30 } }, _sum: { amountCents: true }, _count: true }),

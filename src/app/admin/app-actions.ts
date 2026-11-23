@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAppAdmin } from "@/lib/admin/app-access";
-import { founderRestoreReasons, recordAppAdminAudit, requireMysqlAppAdminWrites } from "@/lib/admin/app-audit";
+import { founderRestoreReasons, afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
+import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { setAppSetting, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
 
@@ -59,11 +60,10 @@ export async function setIntakeSwitch(which: IntakeSwitch, mode: "open" | "pause
 /** Weekly Market Match queue actions (APP-210). */
 export async function weeklyAction(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
-  requireMysqlAppAdminWrites();
   const id = fd.get("id");
   const op = fd.get("op");
   if (typeof id !== "string" || !id || (op !== "requeue" && op !== "deliver" && op !== "skip")) return;
-  await prisma.$transaction(async (tx) => {
+  await appDb().$transaction(async (tx) => {
     const result = op === "requeue"
       ? await tx.weeklyMatch.updateMany({ where: { id, status: { in: ["FAILED", "SKIPPED", "CLAIMED"] } }, data: { status: "QUEUED", attempts: 0, leaseUntil: null, error: null } })
       : op === "deliver"
@@ -71,24 +71,24 @@ export async function weeklyAction(fd: FormData) {
         : await tx.weeklyMatch.updateMany({ where: { id, status: { in: ["QUEUED", "FAILED"] } }, data: { status: "SKIPPED" } });
     if (result.count) await recordAppAdminAudit(tx, access, { targetId: id, targetType: "WEEKLY_MATCH", action: "QUEUE_CHANGE", reason: op.toUpperCase() });
   });
+  await afterAuditedWrite();
   revalidatePath("/admin/app/weekly");
 }
 
 export async function clearJobReports(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
-  requireMysqlAppAdminWrites();
   const ref = fd.get("ref");
   if (typeof ref !== "string" || !ref || ref.length > 191) return;
-  await prisma.$transaction(async (tx) => {
+  await appDb().$transaction(async (tx) => {
     const result = await tx.jobReport.deleteMany({ where: { jobRef: ref } });
     if (result.count) await recordAppAdminAudit(tx, access, { targetId: ref, targetType: "JOB", action: "REPORT_CLEAR", reason: "JOB_REVIEWED" });
   });
+  await afterAuditedWrite();
   revalidatePath("/admin/app/weekly");
 }
 
 export async function restoreFounderSeat(fd: FormData) {
   const access = await requireAppAdmin("accounts:manage");
-  requireMysqlAppAdminWrites();
   const id = fd.get("id");
   if (typeof id !== "string" || !id) return;
   const reason = fd.get("reason");
@@ -99,6 +99,7 @@ export async function restoreFounderSeat(fd: FormData) {
   const result = await restoreFounderReservation(id, access.actor.email, reason, (tx, accountId) =>
     recordAppAdminAudit(tx, access, { targetId: accountId, action: "FOUNDER_RESTORE", field: "founderSeat", reason }),
   );
+  await afterAuditedWrite();
   revalidatePath("/admin/app/pro-list");
   redirect(`/admin/app/pro-list?restore=${result}`);
 }

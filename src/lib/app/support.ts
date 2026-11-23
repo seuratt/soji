@@ -3,11 +3,11 @@ import type { Prisma, SupportTicket } from "@prisma/client";
 import { z } from "zod";
 import { getLearner } from "@/lib/academy/session";
 import { requireAppAdmin } from "@/lib/admin/app-access";
-import { recordAppAdminAudit, requireMysqlAppAdminWrites } from "@/lib/admin/app-audit";
+import { afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
 import { prisma } from "@/lib/prisma";
 import { accountTransaction } from "./account-transaction";
 import { appDb, usingAppPostgres } from "./db";
-import { isSupportPilotIntakeOpen, lockSupportPilotIntake } from "./settings";
+import { supportIntakeGate } from "./settings";
 import { canReopenSupportTicket, publicSupportTicketSelect, SUPPORT_CATEGORIES } from "./support-data";
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,191}$/);
@@ -81,7 +81,7 @@ async function checkContext(
 }
 
 async function createTicket(tx: Tx, owner: Owner, input: z.infer<typeof opening>) {
-  if (!(await (usingAppPostgres() ? isSupportPilotIntakeOpen() : lockSupportPilotIntake(tx)))) {
+  if (!(await supportIntakeGate(tx))) {
     throw new SupportError("INTAKE_PAUSED");
   }
   const now = new Date();
@@ -344,23 +344,23 @@ function operatorChange(ticket: SupportTicket, command: z.infer<typeof operatorA
 
 export async function updateOperatorSupportTicket(ticketId: string, raw: unknown) {
   const access = await requireAppAdmin("support:operate");
-  requireMysqlAppAdminWrites();
   const input = operatorAction.parse(raw);
+  // Operators live in MySQL on every backend: check the assignee before the App transaction.
+  const assigneeOk = input.action === "ASSIGN" || input.action === "ESCALATE"
+    ? await prisma.user.findUnique({ where: { id: input.assigneeId }, select: { appAdminCapabilities: true } })
+      .then((row) => Array.isArray(row?.appAdminCapabilities) && row.appAdminCapabilities.includes("support:operate"))
+    : true;
   const writer: Writer = { kind: "OPERATOR", id: access.actor.id };
   const requestKey = commandKey(writer, input.requestKey);
   const { expectedVersion, ...command } = input;
   const requestHash = hash(command);
-  return lockedTicket(ticketId, null, async (tx, ticket) => {
+  const result = await lockedTicket(ticketId, null, async (tx, ticket) => {
     const previous = await previousCommand(tx, ticket.id, requestKey, requestHash);
     if (previous) return previous;
     if (expectedVersion !== ticket.version) throw new SupportError("CONFLICT");
     if (input.action === "REOPEN" && ticket.status !== "RESOLVED") throw new SupportError("CONFLICT");
     if (ticket.status === "RESOLVED" && input.action !== "REOPEN" && input.action !== "NOTE") throw new SupportError("RESOLVED");
-    if (input.action === "ASSIGN" || input.action === "ESCALATE") {
-      const assignee = await tx.user.findUnique({ where: { id: input.assigneeId }, select: { appAdminCapabilities: true } });
-      const grants = assignee?.appAdminCapabilities;
-      if (!Array.isArray(grants) || !grants.includes("support:operate")) throw new SupportError("INVALID_ASSIGNEE");
-    }
+    if (!assigneeOk) throw new SupportError("INVALID_ASSIGNEE");
     const now = new Date();
     const [event, patch] = operatorChange(ticket, input, now);
     const receipt = await appendEvent(tx, ticket, writer, requestKey, requestHash, now, event, patch);
@@ -372,4 +372,6 @@ export async function updateOperatorSupportTicket(ticketId: string, raw: unknown
     }
     return receipt;
   });
+  await afterAuditedWrite();
+  return result;
 }

@@ -10,7 +10,9 @@ describe("account data", () => {
     // SubEvent and AdminAccessLog are kept on purpose (legal retention / audit); they hold no profile data.
     // ProWaitlist is its own sign-up by e-mail: deleting the account only clears its accountId link.
     // Live Auth session identifiers are explicitly revoked on deletion and excluded from the personal-data bundle.
-    const kept = new Set(["SubEvent", "AdminAccessLog", "ProWaitlist", "AppAuthSession"]);
+    // AdminAuditOutbox holds operator audit receipts on their way to AdminAccessLog; erasure scrubs their references.
+    // LegacyCredential is a migrated password hash: deleted with the account, never exported.
+    const kept = new Set(["SubEvent", "AdminAccessLog", "ProWaitlist", "AppAuthSession", "AdminAuditOutbox", "LegacyCredential"]);
     const covered = new Set(ACCOUNT_TABLES.map((t) => t[0]!.toUpperCase() + t.slice(1)));
     for (const m of models) if (!kept.has(m)) expect(covered.has(m), `${m} missing from ACCOUNT_TABLES`).toBe(true);
   });

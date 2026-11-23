@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { usingAppPostgres } from "@/lib/app/db";
+import { appDb } from "@/lib/app/db";
 import { invitationState } from "@/lib/app/invitation-status";
 import { requireAppAdmin } from "./app-access";
 import { recordAppAdminAudit } from "./app-audit";
@@ -12,8 +12,7 @@ export const invitationSummarySelect = {
 
 export async function readAdminInvitation(id: string) {
   const access = await requireAppAdmin("accounts:manage");
-  if (usingAppPostgres()) notFound();
-  const invitation = await prisma.appInvitation.findUnique({
+  const invitation = await appDb().appInvitation.findUnique({
     where: { id }, select: { ...invitationSummarySelect, account: { select: { id: true, deletedAt: true } } },
   });
   if (!invitation || invitation.account?.deletedAt) notFound();

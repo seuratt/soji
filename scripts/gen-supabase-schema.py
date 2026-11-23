@@ -17,7 +17,8 @@ AcademyQuestionTranslation AcademyStepProgress AcademyProgress AcademyAttempt Ac
 ProExperience ProEducation ProSkill ProCertificate CvVersion AiCvRequest HumanReview ProApplication ProApplicationEvent
 JobAlertPref JobReport MatchFeedback WeeklyMatch WeeklyMatchItem ProWork ProPlatform ProSession FinStatement FinEntry FinGoal CalcSim TaxProfile
 PlatformPulse ProReminderCategory ProReminder ProReminderOccurrence InterviewSim ProCredit AppNotification SubEvent
-CancelReason ProWaitlist TrialNotice SupportTicket SupportEvent SupportMessage SupportDelivery""".split()
+CancelReason ProWaitlist TrialNotice SupportTicket SupportEvent SupportMessage SupportDelivery
+SupportExternalRequest AppInvitation""".split()
 
 # Fields of moved models that point at tables staying in MySQL (or replaced by Supabase Auth): dropped here.
 DROP_FIELDS = {"AcademyLearner": {"sessions", "authTokens", "vouchers", "passwordHash", "failedLogins", "lockedUntil"}}
@@ -35,6 +36,7 @@ EXTRA = {
         "  /// Supabase Auth user (auth.users.id). Set at the first Supabase login (spec B8); unique.",
         "  authUserId       String?   @unique @db.Uuid",
         "  appAuthSessions  AppAuthSession[]",
+        "  legacyCredential LegacyCredential?",
     ],
     "ProCvFile": [
         "  /// Supabase Storage object (bucket cv-files, encrypted with APP_DATA_KEY before upload; spec C2/C3). fileData stays null there.",
@@ -56,7 +58,7 @@ if missing:
 ACCOUNT_RELATIONS = {
     name: ("SetNull" if name == "ProWaitlist" else "Cascade")
     for name in MOVE
-    if name not in {"SubEvent", "SupportTicket"} and re.search(r"^\s+accountId\s+String\??\s", blocks[name], re.M)
+    if name not in {"SubEvent", "SupportTicket", "AppInvitation"} and re.search(r"^\s+accountId\s+String\??\s", blocks[name], re.M)
 }
 
 
@@ -141,8 +143,34 @@ app_data_cleanup = """model AppDataCleanup {
 
   @@index([readyAt])
 }"""
+# APP-123 cross-database audit: an App write commits its audit receipt here, in the same PostgreSQL transaction.
+# flushAdminAuditOutbox copies each receipt into MySQL AdminAccessLog under the same id (idempotent), then deletes it.
+admin_audit_outbox = """model AdminAuditOutbox {
+  id         String   @id
+  adminEmail String   @db.VarChar(191)
+  adminId    String?  @db.VarChar(191)
+  accountId  String
+  targetType String   @db.VarChar(24)
+  capability String?  @db.VarChar(32)
+  reason     String?  @db.VarChar(80)
+  outcome    String?  @db.VarChar(16)
+  action     String   @db.VarChar(16)
+  field      String?  @db.VarChar(80)
+  at         DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([at])
+  @@index([targetType, accountId])
+}"""
+# Option B of the cutover (DEC 2026-11-23): the MySQL scrypt hash travels here, is checked once at the first
+# Supabase login, then the password is set in Supabase Auth and this row is deleted. Never readable by clients.
+legacy_credential = """model LegacyCredential {
+  accountId    String   @id
+  passwordHash String   @db.VarChar(255)
+  migratedAt   DateTime @default(now()) @db.Timestamptz(3)
+  account      AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}"""
 extra_models = [contract_type, convert("JobMirror", job), convert("JobTranslationMirror", translation), stripe_event,
-                app_auth_session, app_data_cleanup]
+                app_auth_session, app_data_cleanup, admin_audit_outbox, legacy_credential]
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(header + "\n" + "\n\n".join([*(convert(n, blocks[n]) for n in MOVE), *extra_models]) + "\n", encoding="utf-8")

@@ -1,4 +1,4 @@
-import { unlinkSupportAudit } from "@/lib/admin/app-audit";
+import { unlinkAudit } from "@/lib/admin/app-audit";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma-supabase";
 import { usingAppPostgres } from "@/lib/app/db";
@@ -6,7 +6,7 @@ import { sdb } from "@/lib/supabase-db";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const CV_BUCKET = "cv-files";
-type CleanupKind = "cv" | "auth" | "supportAudit";
+type CleanupKind = "cv" | "auth" | "supportAudit" | "inviteAudit";
 const cleanupId = (kind: CleanupKind, value: string) => `${kind}:${value}`;
 
 export function enqueueCleanup(
@@ -30,8 +30,8 @@ export async function drainDataCleanup(ids?: string[]) {
   let removed = 0;
   for (const entry of entries) {
     try {
-      if (entry.kind === "supportAudit") {
-        await unlinkSupportAudit(prisma, [entry.value]);
+      if (entry.kind === "supportAudit" || entry.kind === "inviteAudit") {
+        await unlinkAudit(prisma, entry.kind === "supportAudit" ? "SUPPORT_TICKET" : "APP_INVITE", [entry.value]);
       } else if (entry.kind === "auth") {
         const { error } = await supabaseAdmin().auth.admin.deleteUser(entry.value);
         if (error && error.status !== 404) throw error;

@@ -1,4 +1,3 @@
-import { prisma } from "@/lib/prisma";
 import { appDb, usingAppPostgres } from "@/lib/app/db";
 import { appLocale } from "@/lib/app/copy";
 import { notify } from "@/lib/app/notifications";
@@ -9,18 +8,19 @@ const UNCERTAIN_AFTER_MS = 15 * 60 * 1000;
 
 /** Claim once per reply. A failed send can be retried explicitly by an operator. */
 export async function deliverSupportReply(eventId: string, retry = false) {
-  if (usingAppPostgres()) return;
+  const postgres = usingAppPostgres();
   const pending = await appDb().supportDelivery.findUnique({
     where: { eventId },
     select: { event: { select: { ticket: { select: { id: true, accountId: true, externalRequestId: true } } } } },
   });
   if (!pending) return;
   const ticket = pending.event.ticket;
-  const claim = await prisma.$transaction(async (tx) => {
+  const claim = await appDb().$transaction(async (tx) => {
     const now = new Date();
     if (ticket.accountId) {
       // Same lock order as account erasure: account, then its dependent rows.
-      await tx.$queryRaw`SELECT id FROM AcademyLearner WHERE id = ${ticket.accountId} FOR UPDATE`;
+      if (postgres) await tx.$queryRaw`SELECT id FROM "AcademyLearner" WHERE id = ${ticket.accountId} FOR UPDATE`;
+      else await tx.$queryRaw`SELECT id FROM AcademyLearner WHERE id = ${ticket.accountId} FOR UPDATE`;
     }
     const claimed = await tx.supportDelivery.updateMany({
       where: { eventId, emailState: retry ? "FAILED" : "PENDING" },

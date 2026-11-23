@@ -6,8 +6,8 @@ afterEach(() => vi.unstubAllEnvs());
 it("covers application models and job mirrors while excluding MySQL credentials and provider tables", () => {
   const plan = tablePlan();
   const names = plan.map((table) => table.target.name);
-  expect(new Set(names).size).toBe(52);
-  expect(names).toEqual(expect.arrayContaining(["MatchFeedback", "FinStatement", "SupportTicket", "SupportEvent", "SupportMessage", "SupportDelivery"]));
+  expect(new Set(names).size).toBe(54);
+  expect(names).toEqual(expect.arrayContaining(["MatchFeedback", "FinStatement", "SupportTicket", "SupportEvent", "SupportMessage", "SupportDelivery", "SupportExternalRequest", "AppInvitation"]));
   expect(names).not.toContain("AcademySession");
   expect(names).not.toContain("CvVoucher");
   expect(names).not.toContain("StripeEventApp");
@@ -17,7 +17,10 @@ it("covers application models and job mirrors while excluding MySQL credentials 
   expect(names.indexOf("SupportTicket")).toBeLessThan(names.indexOf("SupportEvent"));
   expect(names.indexOf("SupportEvent")).toBeLessThan(names.indexOf("SupportMessage"));
   expect(names.indexOf("SupportEvent")).toBeLessThan(names.indexOf("SupportDelivery"));
-  expect(names).not.toContain("SupportExternalRequest");
+  expect(names.indexOf("AcademyLearner")).toBeLessThan(names.indexOf("AppInvitation"));
+  // Supabase-only tables have no MySQL source rows to copy.
+  expect(names).not.toContain("AdminAuditOutbox");
+  expect(names).not.toContain("LegacyCredential");
   const accountColumns = plan.find((table) => table.target.name === "AcademyLearner")!.columns.map((field) => field.name);
   expect(accountColumns).not.toContain("passwordHash");
   expect(accountColumns).not.toContain("authUserId");

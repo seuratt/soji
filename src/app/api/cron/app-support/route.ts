@@ -1,15 +1,20 @@
 import { NextResponse } from "next/server";
 import { cronSecretOk } from "@/lib/cron-auth";
-import { usingAppPostgres } from "@/lib/app/db";
+import { flushAdminAuditOutbox } from "@/lib/admin/app-audit";
+import { drainDataCleanup } from "@/lib/app/data-cleanup";
 import { drainSupportReplies } from "@/lib/app/support-delivery";
 import { pruneExternalSupport } from "@/lib/app/support-external";
 
 export const maxDuration = 120;
 
 export async function POST(req: Request) {
-  if (!cronSecretOk(req.headers.get("x-cron-secret"), process.env.CRON_SECRET) || usingAppPostgres()) {
+  if (!cronSecretOk(req.headers.get("x-cron-secret"), process.env.CRON_SECRET)) {
     return new NextResponse(null, { status: 404 });
   }
   const pruned = await pruneExternalSupport();
-  return NextResponse.json({ ...pruned, ...await drainSupportReplies() });
+  const replies = await drainSupportReplies();
+  // PostgreSQL backend: copy pending audit receipts to MySQL and retry erasure clean-ups. No-ops on MySQL.
+  const audit = await flushAdminAuditOutbox(500);
+  const cleanup = await drainDataCleanup();
+  return NextResponse.json({ ...pruned, ...replies, auditCopied: audit.copied, cleanupRemoved: cleanup.removed });
 }

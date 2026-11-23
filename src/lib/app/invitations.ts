@@ -1,18 +1,19 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { hashPassword, hashToken, newSecret, passwordProblem } from "@/lib/academy/crypto";
-import { recordAppAdminAudit, requireMysqlAppAdminWrites } from "@/lib/admin/app-audit";
+import { afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
 import { requireAppAdmin } from "@/lib/admin/app-access";
 import { renderAppEmail } from "@/lib/mail/layout";
 import { sendTransactional } from "@/lib/mail/transactional";
-import { prisma } from "@/lib/prisma";
 import { absoluteUrl } from "@/lib/site";
 import { academyOnlyAccount } from "./account-scope";
 import { appLocale, appPath } from "./copy";
 import { invitationCopy } from "./copy-invitations";
 import { appDb, usingAppPostgres } from "./db";
 import { invitationState, INVITATION_VALID_MS } from "./invitation-status";
-import { isAppAdmissionsOpen, lockAppAdmissions } from "./settings";
+import { appAdmissionsGate, isAppAdmissionsOpen } from "./settings";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supabasePasswordProblem } from "./supabase-auth";
 
 const recipientInput = z.object({
   email: z.string().trim().toLowerCase().max(190).pipe(z.email()),
@@ -23,8 +24,13 @@ const validToken = /^[a-f0-9]{64}$/;
 const keyInput = z.string().regex(/^[a-zA-Z0-9_-]{1,191}$/);
 const revisionInput = z.number().int().positive().max(2_147_483_646);
 
-const identitySelect = { id: true, email: true, name: true, deletedAt: true, emailVerifiedAt: true, passwordHash: true } satisfies Prisma.AcademyLearnerSelect;
-type Identity = Prisma.AcademyLearnerGetPayload<{ select: typeof identitySelect }>;
+/**
+ * Who owns an address, on either backend. hasCredential: MySQL passwordHash; PostgreSQL a linked Supabase Auth user
+ * or a migrated scrypt hash still waiting for its first Supabase login (LegacyCredential, cutover option B).
+ */
+type Identity = { id: string; email: string; name: string; deletedAt: Date | null; emailVerifiedAt: Date | null; hasCredential: boolean };
+type RawIdentity = Omit<Identity, "hasCredential"> & { hasCredential: boolean | number | bigint };
+const normal = (row: RawIdentity | undefined): Identity | null => row ? { ...row, hasCredential: !!Number(row.hasCredential) } : null;
 type Access = Awaited<ReturnType<typeof requireAppAdmin>>;
 type InviteAction = "INVITE_ISSUED" | "INVITE_RESENT" | "INVITE_SENT" | "INVITE_FAILED" | "INVITE_UNKNOWN";
 
@@ -38,10 +44,21 @@ function allowedIdentity(account: Identity | null, email: string, accountId: str
 }
 
 async function lockedRecipient(tx: Prisma.TransactionClient, email: string) {
-  const [recipient] = await tx.$queryRaw<Identity[]>`
-    SELECT id, email, name, deletedAt, emailVerifiedAt, passwordHash FROM AcademyLearner WHERE email = ${email} FOR UPDATE
-  `;
-  return recipient ?? null;
+  const [row] = usingAppPostgres()
+    ? await tx.$queryRaw<RawIdentity[]>`
+        SELECT a.id, a.email::text AS email, a.name, a."deletedAt", a."emailVerifiedAt",
+          (a."authUserId" IS NOT NULL OR EXISTS (SELECT 1 FROM "LegacyCredential" c WHERE c."accountId" = a.id)) AS "hasCredential"
+        FROM "AcademyLearner" a WHERE a.email = ${email}::citext FOR UPDATE OF a
+      `
+    : await tx.$queryRaw<RawIdentity[]>`
+        SELECT id, email, name, deletedAt, emailVerifiedAt, passwordHash IS NOT NULL AS hasCredential
+        FROM AcademyLearner WHERE email = ${email} FOR UPDATE
+      `;
+  return normal(row);
+}
+
+async function readRecipient(email: string) {
+  return appDb().$transaction((tx) => lockedRecipient(tx as unknown as Prisma.TransactionClient, email));
 }
 
 async function identityKind(tx: Pick<Prisma.TransactionClient, "academyLearner">, account: Identity | null) {
@@ -61,19 +78,20 @@ async function deliverInvitation(invite: { id: string; email: string; locale: st
   const mail = renderAppEmail({ locale, invitation: true, heading: c.title, body: c.body, button: { label: c.open, href } });
   const sent = await sendTransactional({ ...mail, to: invite.email, subject: c.subject, tag: "invite_account", locale, metadataOnly: true });
   const delivery = sent.ok ? "SENT" : sent.uncertain ? "UNKNOWN" : "FAILED";
-  await prisma.$transaction(async tx => {
+  await appDb().$transaction(async tx => {
     const updated = await tx.appInvitation.updateMany({
       where: { id: invite.id, revision: invite.revision },
       data: { delivery, ...(delivery === "FAILED" ? { tokenHash: null } : {}) },
     });
     if (updated.count) await auditDelivery(tx, access, invite.id, `INVITE_${delivery}`, delivery === "SENT" ? undefined : delivery);
   });
+  await afterAuditedWrite();
 }
 
 async function retryInvitationTransaction<T>(apply: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await prisma.$transaction(apply, { isolationLevel: "RepeatableRead" });
+      return await appDb().$transaction(apply, { isolationLevel: "RepeatableRead" });
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || !["P2002", "P2034"].includes(error.code) || attempt >= 2) throw error;
     }
@@ -82,13 +100,12 @@ async function retryInvitationTransaction<T>(apply: (tx: Prisma.TransactionClien
 
 export async function issueAppInvitation(raw: unknown) {
   const access = await requireAppAdmin("accounts:manage");
-  requireMysqlAppAdminWrites();
   const parsed = recipientInput.safeParse(raw);
   if (!parsed.success) return { status: "invalid" } as const;
   const { email, name, locale } = parsed.data;
   const token = newSecret();
   const result = await retryInvitationTransaction(async tx => {
-    if (!(await lockAppAdmissions(tx))) return { status: "paused" } as const;
+    if (!(await appAdmissionsGate(tx))) return { status: "paused" } as const;
     const existing = await tx.appInvitation.findUnique({ where: { email }, select: { id: true, email: true } });
     if (existing) return existing.email === email ? { status: "duplicate", id: existing.id } as const : { status: "unavailable" } as const;
 
@@ -105,6 +122,7 @@ export async function issueAppInvitation(raw: unknown) {
     await auditDelivery(tx, access, invite.id, "INVITE_ISSUED");
     return { status: "created", invite } as const;
   });
+  await afterAuditedWrite();
   if (result.status !== "created") return result;
   await deliverInvitation(result.invite, token, access);
   return { status: "created", id: result.invite.id } as const;
@@ -112,11 +130,10 @@ export async function issueAppInvitation(raw: unknown) {
 
 export async function resendAppInvitation(id: string, revision: number) {
   const access = await requireAppAdmin("accounts:manage");
-  requireMysqlAppAdminWrites();
   if (!keyInput.safeParse(id).success || !revisionInput.safeParse(revision).success) return "invalid";
   const token = newSecret();
   const result = await retryInvitationTransaction(async tx => {
-    if (!(await lockAppAdmissions(tx))) return { status: "paused" } as const;
+    if (!(await appAdmissionsGate(tx))) return { status: "paused" } as const;
     const invite = await tx.appInvitation.findUnique({ where: { id } });
     if (!invite || invite.revision !== revision || invite.acceptedAt || invitationState(invite) === "PENDING") return { status: "changed" } as const;
     const account = await lockedRecipient(tx, invite.email);
@@ -134,6 +151,7 @@ export async function resendAppInvitation(id: string, revision: number) {
     await auditDelivery(tx, access, id, "INVITE_RESENT");
     return { status: "sent", invite: { id, email: invite.email, locale: invite.locale, revision: revision + 1 } } as const;
   });
+  await afterAuditedWrite();
   if (result.status !== "sent") return result.status;
   await deliverInvitation(result.invite, token, access);
   return "sent";
@@ -143,64 +161,96 @@ type CredentialCheck = "invalid" | "paused" | "differentAccount" | "signIn" | "s
 const byToken = (token: string) => ({ tokenHash: hashToken(token), acceptedAt: null, expiresAt: { gt: new Date() } });
 
 export async function checkAppInvitation(token: string, signedInId?: string): Promise<CredentialCheck> {
-  if (usingAppPostgres() || !validToken.test(token)) return "invalid";
-  const invite = await prisma.appInvitation.findUnique({ where: byToken(token), select: { email: true, accountId: true } });
+  if (!validToken.test(token)) return "invalid";
+  const invite = await appDb().appInvitation.findUnique({ where: byToken(token), select: { email: true, accountId: true } });
   if (!invite) return "invalid";
-  const account = await appDb().academyLearner.findUnique({ where: { email: invite.email }, select: identitySelect });
+  const account = await readRecipient(invite.email);
   if (!allowedIdentity(account, invite.email, invite.accountId)) return "invalid";
   if (signedInId && account?.id !== signedInId) return "differentAccount";
   if (!(await isAppAdmissionsOpen()) && await identityKind(appDb(), account) !== "APP") return "paused";
-  if (account?.passwordHash && !account.emailVerifiedAt && signedInId !== account.id) return "signIn";
-  return account?.passwordHash ? "confirm" : "setup";
+  if (account?.hasCredential && !account.emailVerifiedAt && signedInId !== account.id) return "signIn";
+  return account?.hasCredential ? "confirm" : "setup";
 }
 
-export async function acceptAppInvitation(token: string, password: string, terms: boolean, signedInId?: string) {
-  if (usingAppPostgres() || !validToken.test(token)) return "invalid";
-  return retryInvitationTransaction(async tx => {
-    const intakeOpen = await lockAppAdmissions(tx);
-    const [row] = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM AppInvitation WHERE tokenHash = ${hashToken(token)} FOR UPDATE
-    `;
-    if (!row) return "invalid";
-    const now = new Date();
-    const invite = await tx.appInvitation.findUnique({
-      where: { id: row.id, acceptedAt: null, expiresAt: { gt: now } },
-    });
-    if (!invite) return "invalid";
-    const account = await lockedRecipient(tx, invite.email);
-    if (!allowedIdentity(account, invite.email, invite.accountId)) return "invalid";
-    if (signedInId && account?.id !== signedInId) return "differentAccount";
-    const kind = await identityKind(tx, account);
-    if (!intakeOpen && kind !== "APP") return "paused";
-    // An unverified registration can belong to someone who already chose a password for this address.
-    if (account?.passwordHash && !account.emailVerifiedAt && signedInId !== account.id) return "signIn";
+type AcceptResult = "accepted" | "invalid" | "paused" | "differentAccount" | "signIn" | "consent" | "auth_failed" | string;
 
-    let passwordHash: string | undefined;
-    if (!account?.passwordHash) {
+/**
+ * Accept once. MySQL stores the new scrypt hash. PostgreSQL creates a confirmed Supabase Auth user first
+ * (outside the transaction, it is an external call), then links it; if the link is refused the user is removed again.
+ */
+export async function acceptAppInvitation(token: string, password: string, terms: boolean, signedInId?: string): Promise<AcceptResult> {
+  if (!validToken.test(token)) return "invalid";
+  const postgres = usingAppPostgres();
+  let authUserId: string | undefined;
+  if (postgres && (await checkAppInvitation(token, signedInId)) === "setup") {
+    const problem = supabasePasswordProblem(password);
+    if (problem) return problem;
+    if (!terms) return "consent";
+    const invite = await appDb().appInvitation.findUnique({ where: byToken(token), select: { email: true, name: true, locale: true } });
+    if (!invite) return "invalid";
+    const { data, error } = await supabaseAdmin().auth.admin.createUser({
+      email: invite.email, password, email_confirm: true,
+      user_metadata: { name: invite.name ?? invite.email.split("@")[0], locale: invite.locale },
+    });
+    if (error || !data.user) return error?.code === "email_exists" ? "signIn" : "auth_failed";
+    authUserId = data.user.id;
+  }
+  try {
+    const result = await retryInvitationTransaction(tx => acceptInTransaction(tx, token, password, terms, signedInId, authUserId));
+    if (result === "accepted") await afterAuditedWrite();
+    else if (authUserId) await supabaseAdmin().auth.admin.deleteUser(authUserId).catch(() => {});
+    return result;
+  } catch (error) {
+    if (authUserId) await supabaseAdmin().auth.admin.deleteUser(authUserId).catch(() => {});
+    throw error;
+  }
+}
+
+async function acceptInTransaction(
+  tx: Prisma.TransactionClient, token: string, password: string, terms: boolean, signedInId: string | undefined, authUserId: string | undefined,
+): Promise<AcceptResult> {
+  const postgres = usingAppPostgres();
+  const intakeOpen = await appAdmissionsGate(tx);
+  const [row] = postgres
+    ? await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "AppInvitation" WHERE "tokenHash" = ${hashToken(token)} FOR UPDATE`
+    : await tx.$queryRaw<{ id: string }[]>`SELECT id FROM AppInvitation WHERE tokenHash = ${hashToken(token)} FOR UPDATE`;
+  if (!row) return "invalid";
+  const now = new Date();
+  const invite = await tx.appInvitation.findUnique({ where: { id: row.id, acceptedAt: null, expiresAt: { gt: now } } });
+  if (!invite) return "invalid";
+  const account = await lockedRecipient(tx, invite.email);
+  if (!allowedIdentity(account, invite.email, invite.accountId)) return "invalid";
+  if (signedInId && account?.id !== signedInId) return "differentAccount";
+  const kind = await identityKind(tx, account);
+  if (!intakeOpen && kind !== "APP") return "paused";
+  // An unverified registration can belong to someone who already chose a password for this address.
+  if (account?.hasCredential && !account.emailVerifiedAt && signedInId !== account.id) return "signIn";
+
+  let passwordHash: string | undefined;
+  if (!account?.hasCredential) {
+    if (postgres) {
+      if (!authUserId) return "invalid"; // state changed after the pre-check
+    } else {
       const problem = passwordProblem(password);
       if (problem) return problem;
       if (!terms) return "consent";
       passwordHash = hashPassword(password);
     }
-    const saved = account
-      ? await tx.academyLearner.update({
-        where: { id: account.id },
-        data: { emailVerifiedAt: account.emailVerifiedAt ?? now, ...(passwordHash ? { passwordHash, failedLogins: 0, lockedUntil: null } : {}) },
-        select: { id: true },
-      })
-      : await tx.academyLearner.create({
-        data: { email: invite.email, name: invite.name ?? invite.email.split("@")[0], locale: invite.locale, src: "app", passwordHash, emailVerifiedAt: now },
-        select: { id: true },
-      });
-    await tx.appInvitation.update({
-      where: { id: invite.id }, data: { accountId: saved.id, kind, name: account?.name || invite.name, acceptedAt: now, tokenHash: null },
+  } else if (authUserId) return "invalid"; // someone set a credential meanwhile: drop the user created for this attempt
+  const credential = postgres ? (authUserId ? { authUserId } : {}) : passwordHash ? { passwordHash, failedLogins: 0, lockedUntil: null } : {};
+  const saved = account
+    ? await tx.academyLearner.update({
+      where: { id: account.id },
+      data: { emailVerifiedAt: account.emailVerifiedAt ?? now, ...credential },
+      select: { id: true },
+    })
+    : await tx.academyLearner.create({
+      data: { email: invite.email, name: invite.name ?? invite.email.split("@")[0], locale: invite.locale, src: "app", emailVerifiedAt: now, ...credential },
+      select: { id: true },
     });
-    await tx.adminAccessLog.create({
-      data: {
-        adminEmail: "", capability: "email:verified", accountId: invite.id, targetType: "APP_INVITE",
-        action: "INVITE", reason: "INVITE_ACCEPTED", outcome: "APPLIED",
-      },
-    });
-    return "accepted";
+  await tx.appInvitation.update({
+    where: { id: invite.id }, data: { accountId: saved.id, kind, name: account?.name || invite.name, acceptedAt: now, tokenHash: null },
   });
+  await recordAppAdminAudit(tx, null, { targetId: invite.id, targetType: "APP_INVITE", action: "INVITE", reason: "INVITE_ACCEPTED", field: "email:verified" });
+  return "accepted";
 }

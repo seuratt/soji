@@ -1,8 +1,8 @@
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { isSupportPilotIntakeOpen, lockSupportPilotIntake } from "@/lib/app/settings";
-import { appDb, usingAppPostgres } from "@/lib/app/db";
+import { isSupportPilotIntakeOpen, supportIntakeGate } from "@/lib/app/settings";
+import { appDb } from "@/lib/app/db";
 import { appLocale, type AppLocale } from "@/lib/app/copy";
 import { createExternalSupportTicketInTransaction, externalSupportOpening } from "@/lib/app/support";
 import { sendSupportMail } from "@/lib/app/support-mail";
@@ -45,18 +45,17 @@ async function withinSupportRate(email: string, origin: string, now: Date) {
 }
 
 export async function startExternalSupport(raw: unknown, locale: AppLocale, origin: string): Promise<ExternalRequestResult> {
-  if (usingAppPostgres()) return "UNAVAILABLE";
   if (!(await isSupportPilotIntakeOpen())) return "INTAKE_PAUSED";
   const parsed = opening.safeParse(raw);
   if (!parsed.success) return "INVALID";
   const { requestKey, email, subject, body } = parsed.data;
-  const existing = await prisma.supportExternalRequest.findUnique({ where: { id: requestKey }, select: { id: true } });
+  const existing = await appDb().supportExternalRequest.findUnique({ where: { id: requestKey }, select: { id: true } });
   if (existing) return "WAITING";
   const now = new Date();
   if (!(await withinSupportRate(email, origin, now))) return "LIMIT";
   const token = secretToken();
-  const inserted = await prisma.$transaction(async (tx) => {
-    if (!(await lockSupportPilotIntake(tx))) return null;
+  const inserted = await appDb().$transaction(async (tx) => {
+    if (!(await supportIntakeGate(tx))) return null;
     return tx.supportExternalRequest.createMany({
       data: { id: requestKey, email, locale, subject, body, createdAt: now,
         linkHash: secretDigest(token), lastLinkAt: now, linkExpiresAt: new Date(now.getTime() + SUPPORT_LINK_MS) },
@@ -70,20 +69,19 @@ export async function startExternalSupport(raw: unknown, locale: AppLocale, orig
 }
 
 export async function resendExternalSupport(raw: unknown, origin: string): Promise<ExternalRequestResult> {
-  if (usingAppPostgres()) return "UNAVAILABLE";
   if (!(await isSupportPilotIntakeOpen())) return "INTAKE_PAUSED";
   const parsed = requestId.safeParse(raw);
   if (!parsed.success) return "WAITING";
   const now = new Date();
-  const draft = await prisma.supportExternalRequest.findFirst({
+  const draft = await appDb().supportExternalRequest.findFirst({
     where: { id: parsed.data, verifiedAt: null, createdAt: { gt: new Date(now.getTime() - SUPPORT_DRAFT_MS) } },
     select: { id: true, email: true, locale: true, lastLinkAt: true },
   });
   if (!draft) return "WAITING";
   if (draft.lastLinkAt && now.getTime() - draft.lastLinkAt.getTime() < SUPPORT_LINK_COOLDOWN_MS) return "LIMIT";
   if (!(await withinSupportRate(draft.email, origin, now))) return "LIMIT";
-  const token = await prisma.$transaction(async (tx) => {
-    if (!(await lockSupportPilotIntake(tx))) return undefined;
+  const token = await appDb().$transaction(async (tx) => {
+    if (!(await supportIntakeGate(tx))) return undefined;
     return rotateSupportLink(tx, {
       id: draft.id, verifiedAt: null, lastLinkAt: { lte: new Date(now.getTime() - SUPPORT_LINK_COOLDOWN_MS) },
       createdAt: { gt: new Date(now.getTime() - SUPPORT_DRAFT_MS) },
@@ -96,13 +94,12 @@ export async function resendExternalSupport(raw: unknown, origin: string): Promi
 }
 
 export async function requestExternalSupportAccess(raw: unknown, origin: string): Promise<ExternalRequestResult> {
-  if (usingAppPostgres()) return "UNAVAILABLE";
   const parsed = access.safeParse(raw);
   if (!parsed.success) return "INVALID";
   const { email, reference } = parsed.data;
   const now = new Date();
   if (!(await withinSupportRate(email, origin, now))) return "LIMIT";
-  const rows = await prisma.supportExternalRequest.findMany({
+  const rows = await appDb().supportExternalRequest.findMany({
     where: { email, verifiedAt: { not: null }, ticketId: { endsWith: reference.slice(-8).toLowerCase() } },
     take: 2, select: { id: true, locale: true, ticketId: true },
   });
@@ -112,7 +109,7 @@ export async function requestExternalSupportAccess(raw: unknown, origin: string)
     where: { id: owner.ticketId, externalRequestId: owner.id, accountId: null }, select: { id: true },
   });
   if (!ticket) return "WAITING";
-  const token = await rotateSupportLink(prisma, {
+  const token = await rotateSupportLink(appDb(), {
     id: owner.id, verifiedAt: { not: null }, lastLinkAt: { lte: new Date(now.getTime() - SUPPORT_LINK_COOLDOWN_MS) },
   }, now);
   if (token) await sendSupportMail(email, appLocale(owner.locale), { kind: "access", token });
@@ -120,9 +117,9 @@ export async function requestExternalSupportAccess(raw: unknown, origin: string)
 }
 
 export async function getExternalSupportLink(token: unknown) {
-  if (!validSecret(token) || usingAppPostgres()) return null;
+  if (!validSecret(token)) return null;
   const now = new Date();
-  return prisma.supportExternalRequest.findFirst({
+  return appDb().supportExternalRequest.findFirst({
     where: {
       linkHash: secretDigest(token), linkExpiresAt: { gt: now },
       OR: [{ verifiedAt: { not: null } }, { createdAt: { gt: new Date(now.getTime() - SUPPORT_DRAFT_MS) } }],
@@ -132,11 +129,11 @@ export async function getExternalSupportLink(token: unknown) {
 }
 
 export async function confirmExternalSupport(token: unknown) {
-  if (!validSecret(token) || usingAppPostgres()) return null;
+  if (!validSecret(token)) return null;
   const now = new Date();
   const linkHash = secretDigest(token);
   const session = secretToken();
-  return prisma.$transaction(async (tx) => {
+  return appDb().$transaction(async (tx) => {
     const request = await tx.supportExternalRequest.findUnique({ where: { linkHash } });
     if (!request || !request.linkExpiresAt || request.linkExpiresAt <= now) return null;
     if (!request.verifiedAt && now.getTime() - request.createdAt.getTime() >= SUPPORT_DRAFT_MS) return null;
@@ -164,8 +161,8 @@ export async function confirmExternalSupport(token: unknown) {
 }
 
 export async function readExternalSupportSession(token: unknown, ticketId: string) {
-  if (!validSecret(token) || usingAppPostgres()) return null;
-  return prisma.supportExternalRequest.findFirst({
+  if (!validSecret(token)) return null;
+  return appDb().supportExternalRequest.findFirst({
     where: { ticketId, sessionHash: secretDigest(token), sessionExpiresAt: { gt: new Date() }, verifiedAt: { not: null } },
     select: { id: true },
   });
@@ -174,7 +171,7 @@ export async function readExternalSupportSession(token: unknown, ticketId: strin
 export async function pruneExternalSupport() {
   const now = new Date();
   const [drafts, rateBuckets] = await Promise.all([
-    prisma.supportExternalRequest.deleteMany({ where: { verifiedAt: null, createdAt: { lte: new Date(now.getTime() - SUPPORT_DRAFT_MS) } } }),
+    appDb().supportExternalRequest.deleteMany({ where: { verifiedAt: null, createdAt: { lte: new Date(now.getTime() - SUPPORT_DRAFT_MS) } } }),
     prisma.supportRateBucket.deleteMany({ where: { expiresAt: { lte: now } } }),
   ]);
   return { drafts: drafts.count, rateBuckets: rateBuckets.count };

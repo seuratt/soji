@@ -35,6 +35,7 @@ model AcademyLearner {
   reminderSentAt  DateTime? @db.Timestamptz(3)
 
   supportTickets SupportTicket[]
+  appInvitations AppInvitation[]
   stepProgress AcademyStepProgress[]
   progress     AcademyProgress[]
   attempts     AcademyAttempt[]
@@ -84,6 +85,7 @@ model AcademyLearner {
   /// Supabase Auth user (auth.users.id). Set at the first Supabase login (spec B8); unique.
   authUserId       String?   @unique @db.Uuid
   appAuthSessions  AppAuthSession[]
+  legacyCredential LegacyCredential?
 
   ownedProProfile ProProfile?
   ownedProCvFile ProCvFile?
@@ -1078,6 +1080,48 @@ model SupportDelivery {
   @@index([emailState, createdAt])
 }
 
+/// APP-128 · A pending draft, then the verified identity for exactly one external ticket.
+model SupportExternalRequest {
+  id               String    @id @db.VarChar(36)
+  email            String @db.Citext
+  locale           String    @db.VarChar(8)
+  subject          String?   @db.VarChar(160)
+  body             String?   @db.Text
+  ticketId         String?   @unique
+  verifiedAt       DateTime? @db.Timestamptz(3)
+  createdAt        DateTime @db.Timestamptz(3)  @default(now())
+  lastLinkAt       DateTime? @db.Timestamptz(3)
+  linkHash         String?   @unique @db.VarChar(64)
+  linkExpiresAt    DateTime? @db.Timestamptz(3)
+  sessionHash      String?   @unique @db.VarChar(64)
+  sessionExpiresAt DateTime? @db.Timestamptz(3)
+
+  @@index([email, verifiedAt])
+  @@index([verifiedAt, createdAt])
+}
+
+/// APP-135 · One invitation per normalized email. A resend replaces the token and increments revision.
+model AppInvitation {
+  id            String    @id @default(cuid())
+  email         String @db.Citext    @unique
+  name          String?   @db.VarChar(120)
+  locale        String    @db.VarChar(8)
+  kind          String    @db.VarChar(12)
+  accountId     String?
+  tokenHash     String?   @unique @db.VarChar(64)
+  revision      Int       @default(1)
+  delivery      String    @db.VarChar(12)
+  attemptedAt   DateTime @db.Timestamptz(3)
+  expiresAt     DateTime @db.Timestamptz(3)
+  acceptedAt    DateTime? @db.Timestamptz(3)
+  createdAt     DateTime @db.Timestamptz(3)  @default(now())
+
+  account AcademyLearner? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+  @@index([createdAt])
+}
+
 enum ContractType {
   FULL_TIME
   PART_TIME
@@ -1154,4 +1198,28 @@ model AppDataCleanup {
   readyAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([readyAt])
+}
+
+model AdminAuditOutbox {
+  id         String   @id
+  adminEmail String   @db.VarChar(191)
+  adminId    String?  @db.VarChar(191)
+  accountId  String
+  targetType String   @db.VarChar(24)
+  capability String?  @db.VarChar(32)
+  reason     String?  @db.VarChar(80)
+  outcome    String?  @db.VarChar(16)
+  action     String   @db.VarChar(16)
+  field      String?  @db.VarChar(80)
+  at         DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([at])
+  @@index([targetType, accountId])
+}
+
+model LegacyCredential {
+  accountId    String   @id
+  passwordHash String   @db.VarChar(255)
+  migratedAt   DateTime @default(now()) @db.Timestamptz(3)
+  account      AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAppAdmin } from "@/lib/admin/app-access";
-import { recordAppAdminAudit, requireMysqlAppAdminWrites } from "@/lib/admin/app-audit";
+import { afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
 import { accountTransaction } from "@/lib/app/account-transaction";
 
 function accountTarget(fd: FormData) {
@@ -12,7 +12,6 @@ function accountTarget(fd: FormData) {
 
 export async function editSubscriber(fd: FormData) {
   const access = await requireAppAdmin("accounts:manage");
-  requireMysqlAppAdminWrites();
   const id = accountTarget(fd);
   if (!id) return;
   const name = String(fd.get("name") ?? "").trim().slice(0, 120);
@@ -32,13 +31,13 @@ export async function editSubscriber(fd: FormData) {
       }
     }
   });
+  await afterAuditedWrite();
   revalidatePath(`/admin/app/${id}`);
 }
 
 /** Record a credit locally. Issuing an actual Stripe coupon belongs to APP-121. */
 export async function giveCredit(fd: FormData) {
   const access = await requireAppAdmin("billing:write");
-  requireMysqlAppAdminWrites();
   const id = accountTarget(fd);
   const months = Number(fd.get("months"));
   const note = String(fd.get("note") ?? "").slice(0, 200);
@@ -48,12 +47,12 @@ export async function giveCredit(fd: FormData) {
     await tx.subEvent.create({ data: { accountId: id, type: "CREDIT", meta: { months, note, by: access.actor.email } } });
     await recordAppAdminAudit(tx, access, { targetId: id, action: "CREDIT", field: `${months} months`, reason: "SUBSCRIPTION_CREDIT" });
   });
+  await afterAuditedWrite();
   revalidatePath(`/admin/app/${id}`);
 }
 
 export async function forceDowngrade(fd: FormData) {
   const access = await requireAppAdmin("accounts:manage");
-  requireMysqlAppAdminWrites();
   const id = accountTarget(fd);
   if (!id) return;
   await accountTransaction(id, async (tx) => {
@@ -63,13 +62,13 @@ export async function forceDowngrade(fd: FormData) {
     await tx.subEvent.create({ data: { accountId: id, type: "ENDED", meta: { forcedBy: access.actor.email, from: acc.plan } } });
     await recordAppAdminAudit(tx, access, { targetId: id, action: "DOWNGRADE", field: "plan", reason: "MANUAL_DOWNGRADE" });
   });
+  await afterAuditedWrite();
   revalidatePath(`/admin/app/${id}`);
 }
 
 /** Legacy internal test access. The customer-facing PRO grant belongs to APP-136. */
 export async function grantTestPlan(fd: FormData) {
   const access = await requireAppAdmin("accounts:manage");
-  requireMysqlAppAdminWrites();
   const id = accountTarget(fd);
   if (!id) return;
   await accountTransaction(id, async (tx) => {
@@ -80,5 +79,6 @@ export async function grantTestPlan(fd: FormData) {
     await tx.subEvent.create({ data: { accountId: id, type: "CREDIT", meta: { testPlan: true, from: acc.plan, until: end.toISOString(), by: access.actor.email } } });
     await recordAppAdminAudit(tx, access, { targetId: id, action: "TEST_ACCESS", field: "plan", reason: "INTERNAL_TEST" });
   });
+  await afterAuditedWrite();
   revalidatePath(`/admin/app/${id}`);
 }

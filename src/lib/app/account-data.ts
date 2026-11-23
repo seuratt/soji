@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { unlinkSupportAudit } from "@/lib/admin/app-audit";
+import { unlinkAudit, unlinkSupportAudit } from "@/lib/admin/app-audit";
 import { deleteAccountInvitations } from "./invitation-data";
 import { publicSupportTicketSelect } from "./support-data";
 import { deleteCv, getCv } from "@/lib/app/cv-storage";
@@ -110,7 +110,7 @@ export async function exportAccount(accountId: string) {
       where: { accountId, account: { deletedAt: null } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: publicSupportTicketSelect,
     }),
-    usingAppPostgres() ? [] : prisma.appInvitation.findMany({
+    appDb().appInvitation.findMany({
       where: { accountId, account: { deletedAt: null } },
       select: { locale: true, delivery: true, createdAt: true, attemptedAt: true, acceptedAt: true, expiresAt: true },
     }),
@@ -238,12 +238,21 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
       const account = await tx.academyLearner.findUniqueOrThrow({ where: { id: accountId }, select: { authUserId: true } });
       const cv = await deleteCv(tx, accountId);
       await tx.appAuthSession.deleteMany({ where: { accountId } });
+      await tx.legacyCredential.deleteMany({ where: { accountId } });
       const auth = account.authUserId ? await enqueueCleanup(tx, "auth", account.authUserId) : null;
       const mysqlShape = tx as unknown as Prisma.TransactionClient;
       const pending = [cv, auth?.id].filter((id): id is string => !!id);
       await deleteAccountSupport(mysqlShape, accountId, async (ticketIds) => {
+        await unlinkAudit(tx, "SUPPORT_TICKET", ticketIds);
         for (const ticketId of ticketIds) {
           pending.push((await enqueueCleanup(tx, "supportAudit", ticketId)).id);
+        }
+      });
+      const { email } = await tx.academyLearner.findUniqueOrThrow({ where: { id: accountId }, select: { email: true } });
+      await deleteAccountInvitations(mysqlShape, { id: accountId, email }, async (inviteIds) => {
+        await unlinkAudit(tx, "APP_INVITE", inviteIds);
+        for (const inviteId of inviteIds) {
+          pending.push((await enqueueCleanup(tx, "inviteAudit", inviteId)).id);
         }
       });
       await Promise.all(remove(mysqlShape));

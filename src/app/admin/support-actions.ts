@@ -4,8 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 import { deliverSupportReply } from "@/lib/app/support-delivery";
 import { requireAppAdmin } from "@/lib/admin/app-access";
-import { requireMysqlAppAdminWrites } from "@/lib/admin/app-audit";
-import { prisma } from "@/lib/prisma";
+import { appDb } from "@/lib/app/db";
 import { SupportError, updateOperatorSupportTicket } from "@/lib/app/support";
 
 export async function applySupportCommand(ticketId: string, input: unknown) {
@@ -25,13 +24,12 @@ export async function applySupportCommand(ticketId: string, input: unknown) {
 export async function retrySupportReplyEmail(ticketId: string, eventId: string) {
   try {
     await requireAppAdmin("support:operate");
-    requireMysqlAppAdminWrites();
-    const failed = await prisma.supportDelivery.findFirst({
+    const failed = await appDb().supportDelivery.findFirst({
       where: { eventId, emailState: "FAILED", event: { ticketId, kind: "REPLY" } }, select: { eventId: true },
     });
     if (!failed) return false;
     await deliverSupportReply(eventId, true);
-    return (await prisma.supportDelivery.findUnique({ where: { eventId }, select: { emailState: true } }))?.emailState === "SENT";
+    return (await appDb().supportDelivery.findUnique({ where: { eventId }, select: { emailState: true } }))?.emailState === "SENT";
   } catch (error) {
     unstable_rethrow(error);
     return false;

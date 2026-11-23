@@ -111,3 +111,16 @@ export const lockSupportPilotIntake = (tx: Prisma.TransactionClient) => lockSwit
 /** New App admissions. Sign-in, recovery and existing accounts are unaffected. */
 export const isAppAdmissionsOpen = () => readSwitch(APP_ADMISSIONS_KEY);
 export const lockAppAdmissions = (tx: Prisma.TransactionClient) => lockSwitch(tx, APP_ADMISSIONS_KEY);
+
+/**
+ * Admission gate inside an App transaction. MySQL takes the shared row lock in the same transaction.
+ * On PostgreSQL the switch lives in the other database, so it is read just before the write instead.
+ */
+export async function supportIntakeGate(tx: Prisma.TransactionClient) {
+  const { usingAppPostgres } = await import("./db");
+  return usingAppPostgres() ? isSupportPilotIntakeOpen() : lockSupportPilotIntake(tx);
+}
+export async function appAdmissionsGate(tx: Prisma.TransactionClient) {
+  const { usingAppPostgres } = await import("./db");
+  return usingAppPostgres() ? isAppAdmissionsOpen() : lockAppAdmissions(tx);
+}

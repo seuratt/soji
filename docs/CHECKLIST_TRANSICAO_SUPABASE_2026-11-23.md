@@ -178,3 +178,10 @@ Nada de código. Só o "sim" do Pedro para o deploy.
 1. ~~Código do interruptor `JOBS_MIRROR` (B1)~~ ✅
 2. ~~Schema remoto (B2)~~ ✅
 3. Deploy (fase A já inclui o código B1) + variáveis na Hostinger (B3) + cron (B4)
+
+## Atualização 23/11 (noite) · decisões e ensaio local
+
+- **E+G desbloqueado:** Pedro escolheu a opção B (importar passwords). A migração copia o hash scrypt para `LegacyCredential` e `adoptLegacyPassword` passa-o para o Supabase Auth no primeiro login. Testado no ensaio local.
+- **Supabase local:** `supabase start` (portas 554xx, `supabase/config.toml`) e `scripts/test-integration.sh` correm todas as suites mais o ensaio do corte. A fase C pode ser feita com uma cópia da produção.
+- **Migrações Supabase novas, por aplicar na produção:** `20261123200000_invites_external_audit_outbox`, `20261123210000_legacy_credential`, `20261123220000_cleanup_audit_kinds`. A última corrige um bug: eliminar uma conta com pedidos de suporte falhava em Postgres.
+- **Antes do deploy:** `APP_ADMIN_BOOTSTRAP_EMAILS` na Hostinger e um cron `POST /api/cron/app-support` (envios, cópia da auditoria e limpezas).

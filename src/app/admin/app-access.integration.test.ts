@@ -157,6 +157,23 @@ describe.skipIf(process.env.SOJI_APP123_MYSQL_TEST !== "1")("APP-123 isolated My
     }
   });
 
+  it("bootstraps listed operators once and keeps a later explicit revoke", async () => {
+    const row = await prisma.user.create({ data: { email: "Bootstrap123@Example.test", password: "fixture" } });
+    const before = process.env.APP_ADMIN_BOOTSTRAP_EMAILS;
+    process.env.APP_ADMIN_BOOTSTRAP_EMAILS = " bootstrap123@example.test , not-an-email ";
+    try {
+      expect((await runMigrations()).ok).toBe(true);
+      expect((await getAppAdminActor(row))?.capabilities.size).toBe(6);
+      await prisma.user.update({ where: { id: row.id }, data: { appAdminCapabilities: [] } });
+      expect((await runMigrations()).ok).toBe(true);
+      expect((await getAppAdminActor(row))?.capabilities.size).toBe(0);
+      expect((await getAppAdminActor(manager))?.capabilities.has("billing:write")).toBe(false);
+    } finally {
+      process.env.APP_ADMIN_BOOTSTRAP_EMAILS = before;
+      await prisma.user.delete({ where: { id: row.id } });
+    }
+  });
+
   it("runs the additive migration on an old audit and operator row and skips it on retry", async () => {
     await prisma.adminAccessLog.create({ data: { adminEmail: "legacy@example.test", accountId: account.id, action: "VIEW" } });
     const fields = ["adminId", "targetType", "capability", "reason", "outcome"];

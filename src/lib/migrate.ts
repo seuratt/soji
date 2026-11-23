@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ACADEMY_TABLES } from "@/lib/academy/migration-sql";
 import { APP_STEPS, stepName } from "@/lib/app/migration-sql";
+import { APP_ADMIN_CAPABILITIES, bootstrapAdminEmails } from "@/lib/admin/app-capabilities";
 
 export type MigrationResult = { ok: boolean; applied: string[]; skipped: string[]; error?: string };
 
@@ -182,6 +183,15 @@ export async function runMigrations(): Promise<MigrationResult> {
         for (const fk of s.foreignKeys ?? []) await prisma.$executeRawUnsafe(fk);
         applied.push(stepName(s));
       } else await step(stepName(s), done, s.sql);
+    }
+    // APP-123 · first operators. Without this every admin gets 404 on /admin/app after the capability column ships.
+    const grants = JSON.stringify(APP_ADMIN_CAPABILITIES);
+    for (const email of bootstrapAdminEmails()) {
+      const n = await prisma.$executeRawUnsafe(
+        "UPDATE `User` SET `appAdminCapabilities` = CAST(? AS JSON) WHERE LOWER(`email`) = ? AND `appAdminCapabilities` IS NULL",
+        grants, email,
+      );
+      (n ? applied : skipped).push(`admin bootstrap ${email.replace(/^(.).*@/, "$1…@")}`);
     }
   } catch (err) {
     return { ok: false, applied, skipped, error: err instanceof Error ? err.message : String(err) };

@@ -2,16 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
-const capabilities = [
-  "support:operate",
-  "accounts:manage",
-  "billing:read",
-  "billing:write",
-  "campaigns:manage",
-  "pilot:admin",
-] as const;
+import { APP_ADMIN_CAPABILITIES as capabilities, type AppAdminCapability } from "./app-capabilities";
 
-export type AppAdminCapability = (typeof capabilities)[number];
+export type { AppAdminCapability };
 type Identity = { id?: string; email?: string | null };
 
 export type AppAdminActor = {

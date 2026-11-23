@@ -97,7 +97,8 @@ async function* pages(table: Table) {
     const batch = await db.findMany({
       take: size, orderBy: { [table.key]: "asc" },
       ...(after === undefined ? {} : { cursor: { [table.key]: after }, skip: 1 }),
-      select: Object.fromEntries(table.columns.map((f) => [f.name, true])),
+      // AcademyLearner also reads the scrypt hash for LegacyCredential; payload() and fingerprint() never copy it.
+      select: { ...Object.fromEntries(table.columns.map((f) => [f.name, true])), ...(table.source.name === "AcademyLearner" && { passwordHash: true }) },
     });
     if (!batch.length) return;
     yield batch;
@@ -105,11 +106,16 @@ async function* pages(table: Table) {
   }
 }
 
+/** The throwaway `supabase start` stack (supabase/config.toml): its database is always called postgres. */
+function localSupabaseStack(url: URL) {
+  return ["127.0.0.1", "localhost"].includes(url.hostname) && url.port === "55479" && url.pathname === "/postgres";
+}
+
 export function requireLocalRehearsal() {
   if (!usingAppPostgres()) throw new RehearsalError("Set APP_DB=supabase for a local rehearsal");
   const [source, target] = [process.env.DATABASE_URL, process.env.SUPABASE_DB_URL].map((url) => new URL(url ?? ""));
   if (!/^\/soji_migration_source(?:_[a-z0-9]+)?$/.test(source.pathname) ||
-      !/^\/soji_migration_target(?:_[a-z0-9]+)?$/.test(target.pathname) ||
+      !(/^\/soji_migration_target(?:_[a-z0-9]+)?$/.test(target.pathname) || localSupabaseStack(target)) ||
       source.searchParams.has("socket") || target.searchParams.has("host")) {
     throw new RehearsalError("Use dedicated soji_migration_source and soji_migration_target databases");
   }
@@ -167,6 +173,23 @@ async function ensureIdentity(learner: Row, target: Row) {
   return true;
 }
 
+/**
+ * Cutover option B: the scrypt hash goes to LegacyCredential (Supabase only, no client grants). The first login
+ * after the cutover checks it and moves the password into Supabase Auth (adoptLegacyPassword). Idempotent.
+ */
+async function carryLegacyCredential(learner: Row) {
+  const hash = learner.passwordHash;
+  if (learner.deletedAt || typeof hash !== "string" || !hash) return false;
+  const accountId = String(learner.id);
+  const existing = await sdb().legacyCredential.findUnique({ where: { accountId } });
+  if (existing) {
+    if (existing.passwordHash !== hash) throw new RehearsalError("Conflicting legacy credential");
+    return false;
+  }
+  await sdb().legacyCredential.create({ data: { accountId, passwordHash: hash } });
+  return true;
+}
+
 export async function rehearsalServices() {
   requireLocalRehearsal();
   const { data, error } = await supabaseAdmin().storage.getBucket("cv-files");
@@ -187,11 +210,14 @@ function cvRow(row: Row) {
   return row.fileData;
 }
 
+export { verifyLegacyCredentials };
+
 export async function migrateTables(report: (row: object) => void) {
   await rehearsalServices();
   for (const table of tablePlan()) {
     let inserted = 0;
     let identitiesLinked = 0;
+    let credentials = 0;
     let seen = 0;
     for await (const batch of pages(table)) {
       const db = clientRows(sdb(), table.target.name);
@@ -216,11 +242,12 @@ export async function migrateTables(report: (row: object) => void) {
             throw new RehearsalError(`Conflicting or missing data in ${table.target.name}`);
           }
           if (table.source.name === "AcademyLearner" && await ensureIdentity(row, saved)) identitiesLinked++;
+          if (table.source.name === "AcademyLearner" && await carryLegacyCredential(row)) credentials++;
         }
       }
       seen += batch.length;
     }
-    report({ table: table.target.name, seen, inserted, identitiesLinked });
+    report({ table: table.target.name, seen, inserted, identitiesLinked, ...(credentials && { legacyCredentials: credentials }) });
   }
 }
 
@@ -273,7 +300,39 @@ export async function verifyTables(report: (row: object) => void) {
   `;
   const unbound = Number(auth.unbound);
   report({ service: "Auth", unbound });
-  return totalIssues + unbound;
+  const credentialIssues = await verifyLegacyCredentials(report);
+  return totalIssues + unbound + credentialIssues;
+}
+
+/** Every live MySQL hash is present and identical; nothing extra. Hashes are compared, never printed. */
+async function verifyLegacyCredentials(report: (row: object) => void) {
+  const source = await prisma.academyLearner.findMany({
+    where: { deletedAt: null, passwordHash: { not: null } }, select: { id: true, passwordHash: true },
+  });
+  const target = new Map((await sdb().legacyCredential.findMany()).map((row) => [row.accountId, row.passwordHash]));
+  // A row already adopted (first login done) is no longer expected in LegacyCredential.
+  const adopted = new Set((await sdb().academyLearner.findMany({
+    where: { id: { in: source.map((row) => row.id) }, authUserId: { not: null } }, select: { id: true },
+  })).map((row) => row.id));
+  let missing = 0;
+  let mismatched = 0;
+  for (const row of source) {
+    const copied = target.get(row.id);
+    if (copied === undefined) { if (!adopted.has(row.id) || !(await hasAuthPassword(row.id))) missing++; }
+    else if (copied !== row.passwordHash) mismatched++;
+    target.delete(row.id);
+  }
+  const extra = target.size;
+  report({ table: "LegacyCredential", source: source.length, missing, mismatched, extra });
+  return missing + mismatched + extra;
+}
+
+async function hasAuthPassword(accountId: string) {
+  const [row] = await sdb().$queryRaw<{ ok: boolean }[]>`
+    SELECT (u.encrypted_password IS NOT NULL AND u.encrypted_password <> '') AS ok
+    FROM "AcademyLearner" a JOIN auth.users u ON u.id = a."authUserId" WHERE a.id = ${accountId}
+  `;
+  return !!row?.ok;
 }
 
 export async function runRehearsal(operation: "copy" | "verify") {

@@ -36,5 +36,16 @@ if [ "${SKIP_POSTGRES:-0}" != 1 ]; then
   out=$(APP_DB=supabase SOJI_LOCAL_POSTGRES_TEST=1 SOJI_LOCAL_STORAGE_TEST=1 ./node_modules/.bin/vitest run \
     src/lib/app/postgres.integration.test.ts src/lib/app/backoffice-postgres.integration.test.ts 2>&1) || fail=1
   printf '%s\n' "$out" | grep -E 'Tests |FAIL|×' || true
+  # Cutover rehearsal (option B): empty Supabase, MySQL source with fixtures, copy, verify, first login.
+  echo "== Cutover rehearsal (MySQL soji_migration_source -> fresh local Supabase)"
+  supabase db reset >/dev/null 2>&1
+  ./node_modules/.bin/prisma migrate deploy --schema prisma/supabase/schema.prisma >/dev/null 2>&1
+  $MYSQL -e "DROP DATABASE IF EXISTS soji_migration_source; CREATE DATABASE soji_migration_source CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+  export DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_migration_source"
+  ./node_modules/.bin/prisma db push --skip-generate >/dev/null 2>&1
+  out=$(APP_DB=supabase SOJI_LOCAL_REHEARSAL_TEST=1 ./node_modules/.bin/vitest run src/lib/app/supabase-cutover.integration.test.ts 2>&1) || fail=1
+  printf '%s\n' "$out" | grep -E 'Tests |FAIL|×' || true
+  # Leave the stack ready for the next PostgreSQL run.
+  docker exec -i supabase_db_soji-local psql -U postgres -q < scripts/local-supabase-seed.sql
 fi
 [ "$fail" = 0 ] && echo "ALL INTEGRATION SUITES PASSED" || { echo "SOME SUITES FAILED"; exit 1; }

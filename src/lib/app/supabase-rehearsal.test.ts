@@ -45,4 +45,9 @@ it("allows dedicated rehearsal endpoints and rejects regular databases and remot
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://localhost:54321");
   vi.stubEnv("DATABASE_URL", "mysql://localhost/soji_studio");
   expect(requireLocalRehearsal).toThrow();
+  vi.stubEnv("DATABASE_URL", "mysql://localhost/soji_migration_source_fixture");
+  vi.stubEnv("SUPABASE_DB_URL", "postgresql://postgres:x@127.0.0.1:55479/postgres");
+  expect(requireLocalRehearsal).not.toThrow();
+  vi.stubEnv("SUPABASE_DB_URL", "postgresql://postgres:x@db.example.supabase.co:5432/postgres");
+  expect(requireLocalRehearsal).toThrow();
 });

@@ -1,7 +1,8 @@
 import { isAppAdmissionsOpen } from "./settings";
 import { entrySlug } from "./preparation";
 import { cache } from "react";
-import { passwordProblem } from "@/lib/academy/crypto";
+import { passwordProblem, verifyPassword } from "@/lib/academy/crypto";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Session, User } from "@supabase/supabase-js";
 import { lockAppAccount, usingAppPostgres } from "@/lib/app/db";
 import { requireLocalHttp, supabaseUrl } from "@/lib/supabase/env";
@@ -179,10 +180,46 @@ export async function signUpWithSupabase(input: {
   return !error || error.code === "user_already_exists" || error.code === "email_exists";
 }
 
+/**
+ * Cutover option B. A migrated account keeps its MySQL scrypt hash in LegacyCredential until its first login.
+ * When Supabase rejects the password, check that hash once; on a match set the password in Supabase Auth,
+ * drop the hash and sign in normally. Every call does one scrypt run, so timing does not reveal which
+ * addresses still hold a legacy credential. Returns true when Supabase now holds the password.
+ */
+export async function adoptLegacyPassword(email: string, password: string) {
+  const row = await sdb().academyLearner.findFirst({
+    where: { email, deletedAt: null }, select: { id: true, authUserId: true, emailVerifiedAt: true, name: true, locale: true, legacyCredential: true },
+  });
+  const legacy = row?.legacyCredential?.passwordHash;
+  if (!verifyPassword(password, legacy) || !row) return false;
+  const admin = supabaseAdmin().auth.admin;
+  if (row.authUserId) {
+    const { error } = await admin.updateUserById(row.authUserId, { password });
+    if (error) return false;
+  } else {
+    const { data, error } = await admin.createUser({
+      email, password, email_confirm: !!row.emailVerifiedAt,
+      user_metadata: { name: row.name, locale: row.locale }, app_metadata: { soji_migration_account_id: row.id },
+    });
+    if (error || !data.user) return false;
+    const linked = await sdb().academyLearner.updateMany({ where: { id: row.id, authUserId: null, deletedAt: null }, data: { authUserId: data.user.id } });
+    if (!linked.count) {
+      await admin.deleteUser(data.user.id).catch(() => {});
+      return false;
+    }
+  }
+  // Only after Supabase holds the password: a failure above leaves the legacy hash for the next attempt.
+  await sdb().legacyCredential.deleteMany({ where: { accountId: row.id } });
+  return true;
+}
+
 export async function loginWithSupabase(email: string, password: string, locale: Locale, area: Area) {
   if (!EMAIL.test(email) || !password || Buffer.byteLength(password, "utf8") > 72) return null;
   const client = await supabaseServer();
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  let { data, error } = await client.auth.signInWithPassword({ email, password });
+  if ((error || !data.session) && await adoptLegacyPassword(email, password)) {
+    ({ data, error } = await client.auth.signInWithPassword({ email, password }));
+  }
   if (error || !data.session) return null;
   const account = await acceptAuthSession(data.session, locale, area);
   if (!account) await client.auth.signOut({ scope: "local" });

@@ -1,0 +1,537 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import { Instrument_Serif } from "next/font/google";
+import { setRequestLocale } from "next-intl/server";
+import { Check, ChevronDown, Minus } from "lucide-react";
+import { Container } from "@/components/container";
+import { PricingCards, Points, SeatBar, WaitlistForm } from "@/components/pro/pro-parts";
+import { fill, proCopy, type ProCopy } from "@/lib/pro/copy";
+import { getJobStats, getNewJobCount } from "@/lib/jobs";
+import { PRO_EXAMPLE } from "@/lib/pro/example";
+import { waitlistState } from "@/lib/pro/waitlist";
+import { getAppSettings } from "@/lib/app/settings";
+import { appPath } from "@/lib/app/copy";
+import { PRO_NORMAL, PRO_WAVES } from "@/lib/pro/waves";
+import { countryFromHeaders, regionalEligible, regionalPrice } from "@/lib/pro/regions";
+import { headers } from "next/headers";
+import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl, pageAlternates, socialImages } from "@/lib/seo";
+import { routing } from "@/i18n/routing";
+import { SITE_NAME } from "@/lib/site";
+import { cn } from "@/lib/utils";
+import { proShot } from "@/components/pro/pro-promo";
+import { cleanSource } from "@/lib/pro/waves";
+
+/**
+ * Public SOJI Pro page (spec docs/ESPECIFICACAO_SOJI_PRO_PROMO_2026-11-12.md, ticket APP-110).
+ * The seat counter and the price on offer come from the founder waitlist (src/lib/pro/waitlist.ts).
+ */
+// The seat counter must be fresh after each confirmation.
+export const dynamic = "force-dynamic";
+
+const serif = Instrument_Serif({ weight: "400", style: "italic", subsets: ["latin"], variable: "--font-pro-serif" });
+
+type Params = Promise<{ locale: string }>;
+
+/** Shown under the FAQ ("Updated …"); change it when the offer or the facts on this page change. */
+const PAGE_UPDATED = "2026-11-16";
+
+/** Open Graph locale codes (language_TERRITORY) for the site languages. */
+const OG_LOCALE: Record<string, string> = { en: "en_US", pt: "pt_PT", es: "es_ES", fr: "fr_FR", de: "de_DE", it: "it_IT", hi: "hi_IN" };
+
+export function generateStaticParams() {
+  return [];
+}
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { locale } = await params;
+  const c = proCopy(locale);
+  const social = socialImages(c.meta.title, "SOJI Pro");
+  return {
+    // Absolute: the title already starts with the brand, so the layout's " — SOJI" suffix would repeat it.
+    title: { absolute: c.meta.title },
+    description: c.meta.description,
+    alternates: pageAlternates(locale, "pro"),
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      url: localizedUrl(locale, "/pro"),
+      locale: OG_LOCALE[locale] ?? "en_US",
+      alternateLocale: routing.locales.filter((l) => l !== locale).map((l) => OG_LOCALE[l] ?? l),
+      title: c.meta.title,
+      description: c.meta.description,
+      ...social.openGraph,
+    },
+    twitter: { card: "summary_large_image", title: c.meta.title, description: c.meta.description, ...social.twitter },
+  };
+}
+
+function Serif({ children }: { children: React.ReactNode }) {
+  return <span className="font-[family-name:var(--font-pro-serif)] text-[1.06em] font-normal tracking-[-0.01em] italic">{children}</span>;
+}
+
+function Eyebrow({ children, center }: { children: React.ReactNode; center?: boolean }) {
+  return (
+    <p className={cn("flex", center && "justify-center")}>
+      <span className="inline-flex h-7 items-center gap-2 rounded-full border border-white/[0.14] bg-white/[0.03] px-3 text-[12.5px] text-text-muted">
+        <i className="size-1.5 rounded-full bg-accent-strong shadow-[0_0_10px_var(--color-accent)]" aria-hidden />
+        {children}
+      </span>
+    </p>
+  );
+}
+
+function H2({ title, serif, center, className }: { title: string; serif: string; center?: boolean; className?: string }) {
+  return (
+    <h2 className={cn("mt-5 text-[clamp(30px,4.2vw,50px)] leading-[1.06] font-semibold tracking-[-0.04em] text-balance", center && "text-center", className)}>
+      {title} <Serif>{serif}</Serif>
+    </h2>
+  );
+}
+
+function Shot({ locale, name, alt, priority, className }: { locale: string; name: string; alt: string; priority?: boolean; className?: string }) {
+  return (
+    <div className={cn("overflow-hidden rounded-xl border border-white/[0.14] bg-[#0b0b0f] shadow-[0_0_0_1px_rgba(0,0,0,0.6),0_40px_120px_-30px_rgba(99,102,241,0.45)]", className)}>
+      <div className="flex h-8 items-center gap-1.5 border-b border-white/[0.08] px-3" aria-hidden>
+        <i className="size-2.5 rounded-full bg-white/20" />
+        <i className="size-2.5 rounded-full bg-white/20" />
+        <i className="size-2.5 rounded-full bg-white/20" />
+      </div>
+      <Image src={proShot(locale, name)} alt={alt} width={2560} height={1600} priority={priority} sizes="(min-width: 1152px) 1100px, 100vw" className="block h-auto w-full" />
+    </div>
+  );
+}
+
+function Cell({ v }: { v: string | boolean }) {
+  if (v === true) return <Check className="mx-auto size-4 text-accent-strong" aria-label="✓" />;
+  if (v === false) return <Minus className="mx-auto size-4 text-white/25" aria-label="—" />;
+  return <span className="text-[13px] text-text-muted">{v}</span>;
+}
+
+/** "What you do today" (council 2026-11-16, Dunford): the real alternative, spreadsheet + ChatGPT, next to SOJI Pro. */
+function TodayTable({ c }: { c: ProCopy }) {
+  const t = c.why.table;
+  return (
+    <div className="mt-14 overflow-x-auto rounded-2xl border border-white/10">
+      <table className="w-full min-w-[560px] border-collapse text-sm">
+        <caption className="sr-only">{t.caption}</caption>
+        <thead>
+          <tr className="bg-white/[0.03] text-left">
+            <th scope="col" className="w-[28%] px-4 py-3.5 font-medium text-text-muted sm:px-6">
+              {t.task}
+            </th>
+            <th scope="col" className="px-4 py-3.5 font-semibold">
+              {t.today}
+            </th>
+            <th scope="col" className="bg-accent-soft/60 px-4 py-3.5 font-semibold text-accent-strong">
+              {t.pro}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {t.rows.map((r) => (
+            <tr key={r.label} className="border-t border-white/[0.07]">
+              <th scope="row" className="px-4 py-3.5 text-left font-normal text-text/90 sm:px-6">
+                {r.label}
+              </th>
+              <td className="px-4 py-3.5 text-text-muted">{r.today}</td>
+              <td className="bg-accent-soft/25 px-4 py-3.5">{r.pro}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function CompareTable({ c }: { c: ProCopy }) {
+  const t = c.compare;
+  return (
+    <div className="mx-auto mt-10 max-w-4xl overflow-hidden rounded-2xl border border-white/10">
+      <table className="w-full table-fixed border-collapse text-sm">
+        <caption className="sr-only">
+          {t.free} vs {t.pro}
+        </caption>
+        <thead>
+          <tr className="bg-white/[0.03] text-left">
+            <th scope="col" className="w-[46%] px-4 py-3.5 font-medium text-text-muted sm:px-6">
+              {t.feature}
+            </th>
+            <th scope="col" className="px-2 py-3.5 text-center font-semibold">
+              {t.free}
+            </th>
+            <th scope="col" className="bg-accent-soft/60 px-2 py-3.5 text-center font-semibold text-accent-strong">
+              {t.pro}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {t.rows.map((r) => (
+            <tr key={r.label} className="border-t border-white/[0.07]">
+              <th scope="row" className="px-4 py-3.5 text-left font-normal text-text/90 sm:px-6">
+                {r.label}
+              </th>
+              <td className="px-2 py-3.5 text-center">
+                <Cell v={r.free} />
+              </td>
+              <td className="bg-accent-soft/25 px-2 py-3.5 text-center">
+                <Cell v={r.pro} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default async function ProPage({ params, searchParams }: { params: Params; searchParams: Promise<{ src?: string }> }) {
+  const { locale } = await params;
+  const src = cleanSource((await searchParams).src);
+  setRequestLocale(locale);
+  const [open, settings] = await Promise.all([waitlistState(), getAppSettings()]);
+  const appOn = settings.enabled;
+  const c = proCopy(locale, settings.earlyDays);
+  const [stats, recent] = await Promise.all([getJobStats().catch(() => ({ activeJobs: 0, companies: 0 })), getNewJobCount(7).catch(() => 0)]);
+  // After both founder groups are full the counter shows the last group as full (spec §2: "Avisa-me no lançamento").
+  const total = open.wave ? open.total : PRO_WAVES[PRO_WAVES.length - 1].size;
+  const takenInWave = open.wave ? open.taken : total;
+  const left = open.left;
+  // Owner 2026-11-13: below 10 confirmed founders show "50 founder seats", not "1 of 50 taken".
+  // Regional pricing (owner 2026-11-13): visitors from the regional list see the 50% price.
+  const ipCountry = countryFromHeaders(await headers());
+  const regional = regionalEligible(null, ipCountry);
+  const wave = regional ? regionalPrice(open.price) : open.price;
+  const normalPrice = regional ? regionalPrice(PRO_NORMAL) : PRO_NORMAL;
+  const regionalNote = regional && ipCountry ? fill(c.pricing.regionalNote, { country: new Intl.DisplayNames([locale], { type: "region" }).of(ipCountry) ?? ipCountry }) : null;
+  const priceText = new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(wave.month / 100);
+  const stage = open.wave === 1 ? "1" : open.wave === 2 ? "2" : "full";
+  const pill = fill(stage === "1" ? c.hero.pill : stage === "2" ? c.hero.pill2 : c.hero.pillFull, { total, price: priceText });
+  const after = stage === "1" ? c.hero.after : stage === "2" ? c.hero.after2 : c.hero.afterFull;
+  const few = stage === "1" && takenInWave < 10;
+  const badge = few ? fill(c.pricing.badgeFew, { total }) : stage === "1" ? c.pricing.badge : stage === "2" ? c.pricing.badge2 : c.pricing.badgeFull;
+  const nf = new Intl.NumberFormat(locale);
+  // A figure of 0 (e.g. no new job this week) is left out rather than shown.
+  const counts = { jobs: stats.activeJobs, companies: stats.companies, recent };
+  const figures = c.why.stats
+    .map((s) => ({ label: s.label, n: counts[(s.value.match(/\{(\w+)\}/)?.[1] ?? "") as keyof typeof counts] }))
+    .filter((s) => s.n > 0)
+    .map((s) => ({ label: s.label, value: nf.format(s.n) }));
+  const ex = PRO_EXAMPLE;
+  const exDate = new Intl.DateTimeFormat(locale === "pt" ? "pt-PT" : locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(ex.job.seen));
+
+  const jsonLd = [
+    breadcrumbJsonLd([
+      { name: "SOJI", url: localizedUrl(locale) },
+      { name: "SOJI Pro", url: localizedUrl(locale, "/pro") },
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: "SOJI Pro",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      url: localizedUrl(locale, "/pro"),
+      description: c.meta.description,
+      // The public founder price (not the visitor's regional one); Pro is not on sale yet, so the paid offers are pre-orders.
+      offers: [
+        { "@type": "Offer", name: c.pricing.freeName, price: "0", priceCurrency: "EUR", url: localizedUrl(locale, "/pro") },
+        ...(
+          [
+            [open.price.month, "MON", c.pricing.monthly],
+            [open.price.year, "ANN", c.pricing.yearly],
+          ] as const
+        ).map(([cents, unit, label]) => ({
+          "@type": "Offer",
+          name: `${c.pricing.proName} · ${label}`,
+          price: (cents / 100).toFixed(2),
+          priceCurrency: "EUR",
+          availability: "https://schema.org/PreOrder",
+          url: `${localizedUrl(locale, "/pro")}#price`,
+          priceSpecification: { "@type": "UnitPriceSpecification", price: (cents / 100).toFixed(2), priceCurrency: "EUR", unitCode: unit },
+        })),
+      ],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: c.faq.items.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    },
+  ];
+
+  return (
+    <div className={cn(serif.variable, "relative overflow-x-clip")}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />
+
+      {/* Hero */}
+      <section className="relative pt-16 text-center sm:pt-24" id="join">
+        <div aria-hidden className="pointer-events-none absolute top-[380px] left-1/2 h-[700px] w-[1100px] max-w-[200vw] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(99,102,241,0.38),rgba(99,102,241,0.08)_55%,transparent_75%)] blur-[10px]" />
+        <Container className="relative">
+          <Eyebrow center>{pill}</Eyebrow>
+          <h1 className="mx-auto mt-6 max-w-4xl text-[clamp(38px,6.4vw,76px)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance">
+            {c.hero.title} <Serif>{c.hero.titleSerif}</Serif>
+          </h1>
+          <p className="mx-auto mt-6 max-w-xl text-[clamp(16px,1.6vw,18px)] leading-relaxed text-text-muted">{c.hero.sub}</p>
+          <div className="mx-auto mt-9 max-w-[480px]">
+            <WaitlistForm c={c} locale={locale} source={src ?? "hero"} />
+            {few ? (
+              <p className="mt-4 text-[13px] text-text-muted">{fill(c.hero.seatsFew, { total, price: priceText })}</p>
+            ) : (
+              <SeatBar className="mt-4" taken={takenInWave} total={total} label={c.hero.seats} after={after} />
+            )}
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-[13px] text-text-muted">
+              <Check className="size-3.5 text-accent-strong" aria-hidden />
+              {c.hero.assure}
+            </p>
+            {appOn && (
+              <p className="mt-4 text-[13px] text-text-muted">
+                {c.hero.signIn}{" "}
+                <a href={appPath(locale, "/login")} className="font-semibold text-accent-strong hover:underline">
+                  {c.hero.signInLink}
+                </a>
+              </p>
+            )}
+          </div>
+          <div className="mx-auto mt-16 max-w-5xl">
+            <figure>
+              <div className="pro-tilt"><Shot locale={locale} name="app_matches" alt={c.hero.shotAlt} priority /></div>
+              <figcaption className="mt-3 text-center text-sm text-text-muted">{c.hero.shotAlt} {c.sample.note}</figcaption>
+            </figure>
+          </div>
+        </Container>
+      </section>
+
+      {/* Why */}
+      <section className="py-24 sm:py-32">
+        <Container>
+          <div className="grid gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+            <div>
+              <Eyebrow>{c.why.eyebrow}</Eyebrow>
+              <H2 title={c.why.title} serif={c.why.titleSerif} />
+              <p className="mt-6 max-w-xl leading-relaxed text-text-muted">{c.why.body}</p>
+              <p className="mt-5 flex max-w-xl flex-wrap gap-x-4 gap-y-1.5 text-sm text-text-muted">
+                <span>{c.why.related.lead}</span>
+                {(
+                  [
+                    ["/pay-index", c.why.related.payIndex],
+                    ["/freelance-calculator", c.why.related.calculator],
+                    ["/platforms", c.why.related.platforms],
+                  ] as const
+                ).map(([path, label]) => (
+                  <a key={path} href={localizedPath(locale, path)} className="font-medium text-accent-strong underline-offset-4 hover:underline">
+                    {label}
+                  </a>
+                ))}
+              </p>
+              <dl className={cn("mt-10 grid gap-4 border-t border-white/10 pt-8", figures.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+                {figures.map((s) => (
+                  <div key={s.label}>
+                    <dt className="sr-only">{s.label}</dt>
+                    <dd className="text-3xl font-semibold tracking-[-0.03em] tabular-nums sm:text-4xl">{s.value}</dd>
+                    <dd className="mt-1.5 text-[13px] leading-snug text-text-muted">{s.label}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <ul className="flex flex-col gap-3 self-center">
+              {c.why.pains.map((p) => (
+                <li key={p.title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+                  <p className="text-lg font-semibold tracking-[-0.01em]">{p.title}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-text-muted">{p.body}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <TodayTable c={c} />
+        </Container>
+      </section>
+
+      {/* Pillars (owner 2026-11-13: three pillars, the rest lives in the comparison table) */}
+      <section className="pb-12">
+        <Container>
+          <Eyebrow center>{c.pillarsTitle.eyebrow}</Eyebrow>
+          <H2 center title={c.pillarsTitle.title} serif={c.pillarsTitle.titleSerif} />
+          <div className="mt-16 flex flex-col gap-24 sm:gap-32">
+            {c.pillars.map((f, i) => (
+              <article key={f.key} id={f.key} className={cn("grid scroll-mt-24 items-start gap-10 lg:gap-14", i % 2 === 1 ? "lg:grid-cols-[1.4fr_1fr]" : "lg:grid-cols-[1fr_1.4fr]")}>
+                <div className={cn("lg:sticky lg:top-24", i % 2 === 1 && "lg:order-2")}>
+                  <Eyebrow>{f.eyebrow}</Eyebrow>
+                  <h3 className="mt-5 text-[clamp(26px,3vw,38px)] leading-[1.08] font-semibold tracking-[-0.035em] text-balance">
+                    {f.title} <Serif>{f.titleSerif}</Serif>
+                  </h3>
+                  <p className="mt-4 leading-relaxed text-text-muted">{f.body}</p>
+                  <Points items={f.points} accent />
+                </div>
+                <div className={cn("grid gap-4", i % 2 === 1 && "lg:order-1")}>
+                  <Shot locale={locale} name={f.shots[0]!} alt={f.shotAlts[0]!} />
+                  {f.shots.length > 1 && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {f.shots.slice(1).map((s, j) => (
+                        <Shot key={s} locale={locale} name={s} alt={f.shotAlts[j + 1]!} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </Container>
+      </section>
+
+      {/* Example (labelled: invented person, real ad) */}
+      <section className="py-24 sm:py-32" id="example">
+        <Container>
+          <Eyebrow center>{c.example.eyebrow}</Eyebrow>
+          <H2 center title={c.example.title} serif={c.example.titleSerif} />
+          <p className="mx-auto mt-5 max-w-xl text-center text-sm text-text-muted">{c.example.label}</p>
+          <div className="mx-auto mt-10 max-w-5xl rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-8">
+            <p className="text-[15px] font-semibold">
+              {ex.job.title} <span className="font-normal text-text-muted">· {ex.job.company} · {ex.job.location}</span>
+            </p>
+            <p className="mt-1 text-[13px] text-text-muted">{fill(c.example.seen, { date: exDate })}</p>
+            <div className="mt-6 grid gap-4 lg:grid-cols-2">
+              {(
+                [
+                  [c.example.before, ex.base, false],
+                  [c.example.after, ex.tailored, true],
+                ] as const
+              ).map(([label, cv, tailored]) => (
+                <div key={label} lang="en" className={cn("rounded-xl border p-5 text-sm", tailored ? "border-accent/45 bg-accent-soft/10" : "border-white/10")}>
+                  <p className={cn("text-xs font-semibold tracking-wide uppercase", tailored ? "text-accent-strong" : "text-text-muted")}>{label}</p>
+                  <p className="mt-3 font-semibold">{cv.headline}</p>
+                  <p className="mt-3 text-[13px] text-text-muted">{c.example.summary}</p>
+                  <p className="mt-1 leading-relaxed">{cv.summary}</p>
+                  <p className="mt-4 text-[13px] text-text-muted">
+                    {c.example.role}: {cv.experience[0]!.title}, {cv.experience[0]!.company} ({cv.experience[0]!.start}–{cv.experience[0]!.end})
+                  </p>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-5 leading-relaxed">
+                    {cv.experience[0]!.bullets.map((b) => (
+                      <li key={b}>{b}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-4 text-[13px] text-text-muted">{c.example.skills}</p>
+                  <p className="mt-1">{cv.skills.join(" · ")}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 rounded-xl border border-white/10 p-5 text-sm">
+              <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">{c.example.message}</p>
+              <p lang="en" className="mt-3 leading-relaxed">
+                {ex.message}
+              </p>
+            </div>
+            <p className="mt-5 flex items-start gap-2 text-[13px] text-text-muted">
+              <Check className="mt-0.5 size-3.5 shrink-0 text-accent-strong" aria-hidden />
+              {c.example.locked}
+            </p>
+          </div>
+        </Container>
+      </section>
+
+      {/* Everything else */}
+      <section className="pb-24 sm:pb-32">
+        <Container>
+          <Eyebrow center>{c.rest.eyebrow}</Eyebrow>
+          <H2 center title={c.rest.title} serif={c.rest.titleSerif} />
+          <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {c.rest.items.map((x) => (
+              <li key={x.title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                <p className="font-semibold tracking-[-0.01em]">{x.title}</p>
+                <p className="mt-2 text-sm leading-relaxed text-text-muted">{x.body}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {c.rest.shots.map((name, i) => (
+              <Shot key={name} locale={locale} name={name} alt={c.rest.shotAlts[i]!} />
+            ))}
+          </div>
+        </Container>
+      </section>
+
+      {/* Compare */}
+      <section className="py-24 sm:py-32">
+        <Container>
+          <Eyebrow center>{c.compare.eyebrow}</Eyebrow>
+          <H2 center title={c.compare.title} serif={c.compare.titleSerif} />
+          <CompareTable c={c} />
+        </Container>
+      </section>
+
+      {/* Limits */}
+      <section className="pb-24 sm:pb-32">
+        <Container>
+          <Eyebrow center>{c.limits.eyebrow}</Eyebrow>
+          <H2 center title={c.limits.title} serif={c.limits.titleSerif} />
+          <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {c.limits.items.map((x) => (
+              <li key={x.title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                <p className="font-semibold tracking-[-0.01em]">{x.title}</p>
+                <p className="mt-2 text-sm leading-relaxed text-text-muted">{x.body}</p>
+              </li>
+            ))}
+          </ul>
+        </Container>
+      </section>
+
+      {/* Pricing */}
+      <section className="relative pb-24 sm:pb-32" id="price">
+        <div aria-hidden className="pointer-events-none absolute top-1/3 left-1/2 h-[600px] w-[900px] max-w-[200vw] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(99,102,241,0.22),transparent_70%)]" />
+        <Container className="relative">
+          <Eyebrow center>{c.pricing.eyebrow}</Eyebrow>
+          <H2 center title={c.pricing.title} serif={c.pricing.titleSerif} />
+          <p className="mx-auto mt-5 max-w-xl text-center leading-relaxed text-text-muted">{c.pricing.lead}</p>
+          <PricingCards c={c} locale={locale} wave={wave} normal={normalPrice} left={left} badge={badge} regionalNote={regionalNote} />
+          <ul className="mt-7 flex flex-wrap justify-center gap-x-7 gap-y-2 text-[13px] text-text-muted">
+            {c.pricing.assure.map((a) => (
+              <li key={a} className="flex items-center gap-1.5">
+                <Check className="size-3.5 text-accent-strong" aria-hidden />
+                {a}
+              </li>
+            ))}
+          </ul>
+        </Container>
+      </section>
+
+      {/* FAQ */}
+      <section className="pb-24 sm:pb-32">
+        <Container className="max-w-3xl">
+          <Eyebrow center>{c.faq.eyebrow}</Eyebrow>
+          <H2 center title={c.faq.title} serif={c.faq.titleSerif} />
+          <div className="mt-10 divide-y divide-white/[0.08] border-y border-white/[0.08]">
+            {c.faq.items.map((f) => (
+              <details key={f.q} className="group py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
+                  {f.q}
+                  <ChevronDown className="size-4 shrink-0 text-text-muted transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <p className="mt-3 leading-relaxed text-text-muted">{f.a}</p>
+              </details>
+            ))}
+          </div>
+          <p className="mt-6 text-center text-[13px] text-text-muted">
+            {fill(c.trust.updated, { date: new Intl.DateTimeFormat(locale === "pt" ? "pt-PT" : locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(PAGE_UPDATED)) })}
+            {" · "}
+            <a href={localizedPath(locale, "/about")} className="underline-offset-4 hover:text-text hover:underline">
+              {c.trust.madeBy}
+            </a>
+          </p>
+        </Container>
+      </section>
+
+      {/* Final CTA */}
+      <section className="pb-10 text-center">
+        <Container>
+          <H2 center title={c.final.title} serif={c.final.titleSerif} className="mx-auto max-w-3xl" />
+          <p className="mt-4 text-text-muted">{stage === "full" ? c.final.subFull : fill(few ? c.final.subFew : c.final.sub, { left, total, price: priceText })}</p>
+          <div className="mx-auto mt-8 max-w-[480px]">
+            <WaitlistForm c={c} locale={locale} source={src ?? "final"} id="pro-email-final" />
+            {!few && <SeatBar className="mt-4" taken={takenInWave} total={total} />}
+          </div>
+        </Container>
+        <p aria-hidden className="mt-24 text-[clamp(84px,19vw,250px)] leading-[0.8] font-bold tracking-[-0.06em] text-white/[0.06] select-none">
+          SOJI Pro
+        </p>
+      </section>
+    </div>
+  );
+}

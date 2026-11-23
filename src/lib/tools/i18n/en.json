@@ -1,0 +1,231 @@
+{
+ "hub": {
+  "metaTitle": "Free tools for remote and AI training work",
+  "metaDescription": "Check a job offer for scam signs, convert task pay to an hourly rate, see what to set aside for taxes and compare ways to get paid. Free, no account.",
+  "eyebrow": "Free tools",
+  "title": "Tools for remote work",
+  "intro": "Free, no account, nothing saved. Built for people who apply to and work on AI training and data platforms.",
+  "open": "Open",
+  "tools": {
+   "scam": "Check a job offer for scam signs",
+   "taskRate": "Turn per-task pay into an hourly rate",
+   "vault": "How much to set aside for taxes",
+   "payout": "Wise vs Payoneer vs PayPal",
+   "message": "Write a short application message",
+   "calculator": "Freelance tax calculator",
+   "payIndex": "What platforms pay per hour"
+  }
+ },
+ "scam": {
+  "metaTitle": "Job offer scam checker: paste a message, see the warning signs",
+  "metaDescription": "Paste a job offer, recruiter message or ad and see the scam warning signs it contains: fees, crypto, Telegram, fake checks, look-alike domains. Free; nothing leaves your browser.",
+  "eyebrow": "Scam checker",
+  "title": "Is this job offer a scam?",
+  "titleSerif": "Check the warning signs.",
+  "intro": "Paste the message, e-mail or ad. We look for the signs that official warnings describe and explain each one. Nothing leaves your browser.",
+  "label": "Job offer, message or ad",
+  "placeholder": "Paste the text here…",
+  "button": "Check",
+  "example": "Try an example",
+  "exampleText": "Hi! We found your resume and you have been selected for a remote optimization job. Earn $300 per day, no experience needed. Contact our HR mentor on Telegram t.me/hr_team. To unlock your first commission, deposit 50 USDT. Limited spots, reply today only!",
+  "clear": "Clear",
+  "privacy": "The check runs in your browser. The text is not sent or saved.",
+  "levels": {
+   "high": "Strong warning signs",
+   "low": "Some warning signs",
+   "none": "None of these warning signs found"
+  },
+  "levelBody": {
+   "high": "Do not pay, do not share codes or documents and do not move to a chat app until you have checked the company on its official site.",
+   "low": "Check the points below before you reply. On their own they do not prove a scam.",
+   "none": "That does not prove the offer is real. Always do the checks below before you share documents or start work."
+  },
+  "found": "Found in the text:",
+  "severity": {
+   "high": "High",
+   "medium": "Medium",
+   "low": "Low"
+  },
+  "signals": {
+   "pay_fee": {
+    "title": "Asks you to pay to start",
+    "body": "Real employers and platforms do not charge for registration, training, kits or certificates before you work."
+   },
+   "fake_check": {
+    "title": "Sends a check to buy equipment",
+    "body": "A classic: the check bounces after you have sent money or bought equipment from their supplier."
+   },
+   "crypto": {
+    "title": "Payments in crypto",
+    "body": "Being asked to pay or receive pay in USDT, Bitcoin or other crypto is a common sign of task scams."
+   },
+   "gift_cards": {
+    "title": "Gift cards",
+    "body": "No legitimate job asks you to buy or pay with gift cards."
+   },
+   "deposit_unlock": {
+    "title": "Deposit to unlock earnings",
+    "body": "Being told to deposit or \"recharge\" to unlock tasks, withdraw or clear a negative balance is how task scams take money."
+   },
+   "task_scam": {
+    "title": "Simple \"optimization\" or rating tasks for commission",
+    "body": "Liking videos, rating products or \"optimizing orders\" for commission is the usual cover of task scams."
+   },
+   "chat_app": {
+    "title": "Moves the process to Telegram or WhatsApp",
+    "body": "Platforms run applications on their own site. Interviews and onboarding only by chat app are a warning sign."
+   },
+   "sensitive_data": {
+    "title": "Asks for passwords, codes or ID images early",
+    "body": "Never share passwords, one-time codes, bank logins or both sides of your ID with a recruiter."
+   },
+   "lookalike": {
+    "title": "Link that imitates a known platform",
+    "body": "The link uses a platform's name on a different domain. Open the platform by typing its official address yourself."
+   },
+   "free_email": {
+    "title": "Recruiter on a free e-mail address",
+    "body": "Companies hire from their own domain. A Gmail or Outlook address that claims to be a company is a warning sign."
+   },
+   "unsolicited": {
+    "title": "Selected without applying",
+    "body": "\"We found your CV\" or \"you have been selected\" for a job you did not apply to is how many scams begin."
+   },
+   "too_good": {
+    "title": "Pay that is too good for the effort",
+    "body": "Very high daily pay or high hourly pay with no experience needed is used to rush you."
+   },
+   "urgency": {
+    "title": "Pressure to answer now",
+    "body": "\"Today only\" or \"limited spots\" is meant to stop you from checking."
+   },
+   "short_link": {
+    "title": "Shortened link",
+    "body": "Short links hide where they go. Check the real address before you open it."
+   }
+  },
+  "always": {
+   "title": "Always check",
+   "items": [
+    "Find the company yourself and apply from its official site, not from a link in the message.",
+    "Check that the e-mail domain matches the company's site.",
+    "Never pay to get a job, training or equipment.",
+    "Never share passwords, one-time codes or bank logins."
+   ]
+  },
+  "sources": "Based on the official warnings of the FTC (US) and the FBI IC3.",
+  "sourceFtc": "FTC: Job scams",
+  "sourceIc3": "FBI IC3: Work-from-home task scams",
+  "disclaimer": "An automatic check that looks for known signs. It can miss new tricks and cannot confirm that an offer is real.",
+  "report": "Lost money? Contact your bank right away and report it to the police."
+ },
+ "taskRate": {
+  "metaTitle": "Per-task pay to hourly rate calculator for AI training work",
+  "metaDescription": "See what a task really pays per hour: enter the pay per task and the minutes it takes, compare it with your target rate. Free, no account.",
+  "eyebrow": "Task to hourly",
+  "title": "What does this task pay per hour?",
+  "intro": "Many platforms pay per task. Enter what a task pays and how long it takes you, and see the hourly rate behind it.",
+  "pay": "Pay per task",
+  "minutes": "Minutes per task",
+  "target": "Your target per hour (optional)",
+  "currency": "Currency",
+  "hourly": "Per hour",
+  "tasksPerHour": "Tasks per hour",
+  "above": "{pct}% above your target",
+  "below": "{pct}% below your target",
+  "fastest": "To reach your target, a task can take at most {min} min.",
+  "note": "Count the time to read the instructions and any unpaid review, not only the task itself."
+ },
+ "vault": {
+  "metaTitle": "Freelance tax set-aside calculator: how much to save from each payment",
+  "metaDescription": "Enter your country and expected yearly income and see what share of each payment to set aside for taxes and social security, line by line. An estimate, free.",
+  "eyebrow": "Tax set-aside",
+  "title": "How much should I set aside from each payment?",
+  "intro": "From the same rules as our freelance tax calculator: the share of each payment to keep for taxes and social security, line by line.",
+  "country": "Country",
+  "yearly": "Expected yearly income ({currency})",
+  "payment": "A payment you received ({currency})",
+  "suggested": "Set aside about {pct}% of each payment",
+  "fromPayment": "From this payment",
+  "total": "Total to set aside",
+  "keep": "Yours to spend",
+  "lines": {
+   "incomeTax": "Income tax",
+   "selfEmploymentTax": "Self-employment tax",
+   "socialSecurity": "Social security",
+   "healthInsurance": "Health insurance",
+   "pension": "Pension",
+   "retirement": "Retirement",
+   "nationalInsurance": "National Insurance",
+   "stateTax": "State tax",
+   "provincialTax": "Provincial tax",
+   "solidarity": "Solidarity surcharge",
+   "simplifiedTax": "Simplified tax",
+   "localTax": "Local tax",
+   "churchTax": "Church tax",
+   "surcharge": "Surcharge",
+   "other": "Other"
+  },
+  "regime": "Tax regime: {name} ({year}).",
+  "source": "Source: {label}",
+  "disclaimer": "An estimate with the regime's default options, not tax advice. Your situation can change the numbers; check with an accountant.",
+  "inApp": "In SOJI Pro you save up to 3 sets of percentages and every payment shows what to put aside."
+ },
+ "payout": {
+  "metaTitle": "Wise vs Payoneer vs PayPal: what you keep from a USD payment",
+  "metaDescription": "Compare what you keep when a platform pays you in US dollars and you take it to your own currency with Wise, Payoneer or PayPal. Published fees, with dates and sources.",
+  "eyebrow": "Ways to get paid",
+  "title": "Wise, Payoneer or PayPal:",
+  "titleSerif": "what do you keep?",
+  "intro": "When a platform pays you in US dollars, the way you move the money home costs something. Compare the published fees for the same amount.",
+  "amount": "Amount received (USD)",
+  "currency": "Your currency",
+  "keep": "You keep about",
+  "cost": "Cost",
+  "range": "between {low} and {high}",
+  "live": "Live fee from Wise's calculator, {date}",
+  "checked": "Fees read on {date}",
+  "official": "Official fees",
+  "notes": {
+   "achFree": "Receiving USD by ACH is free; by wire, 6.11 USD.",
+   "midRate": "Converts at the mid-market rate plus a fee.",
+   "marketplaceVaries": "Receiving from a marketplace: varies by marketplace.",
+   "annualFee": "Annual fee of 29.95 USD if you receive less than 6,000 USD in 12 months.",
+   "countryTable": "Each country has its own fee table; this is the US table."
+  },
+  "affiliate": "Partner link: SOJI may earn a commission if you open an account. It never changes the order, which is by what you keep.",
+  "order": "Ordered by what you keep, never by commission.",
+  "disclaimer": "Before the currency rate and any bank fees on your side. Fees change and depend on your country and account: check the official page before you choose.",
+  "which": "Which one can you use? The platform decides how it pays (for example by Wise, PayPal or bank transfer); check its payment page."
+ },
+ "message": {
+  "metaTitle": "Application message generator for AI training and remote jobs",
+  "metaDescription": "Write a short, honest application message for AI training, annotation, translation or engineering roles. Templates, no AI, nothing saved.",
+  "eyebrow": "Application message",
+  "title": "A short application message,",
+  "titleSerif": "in a minute.",
+  "intro": "Fill in what is true about you; empty fields are left out. The message is in English, the language of most of these ads.",
+  "role": "Kind of role",
+  "roles": {
+   "evaluator": "AI evaluator / rater",
+   "annotator": "Data annotator",
+   "linguist": "Translator / linguist",
+   "engineer": "Software engineer",
+   "expert": "Domain expert (law, health, finance…)"
+  },
+  "jobTitle": "Job title",
+  "company": "Company or platform",
+  "name": "Your name",
+  "years": "Years of experience",
+  "field": "Your field",
+  "skills": "Main skills",
+  "languages": "Languages and level",
+  "hours": "Hours per week",
+  "result": "Your message",
+  "copy": "Copy",
+  "copied": "Copied",
+  "words": "{n} words",
+  "tip": "Read it once and change anything that does not sound like you. Never add experience you do not have.",
+  "inApp": "Tailored CV and message available after validation."
+ }
+}

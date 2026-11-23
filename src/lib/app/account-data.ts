@@ -1,0 +1,265 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { unlinkSupportAudit } from "@/lib/admin/app-audit";
+import { deleteAccountInvitations } from "./invitation-data";
+import { publicSupportTicketSelect } from "./support-data";
+import { deleteCv, getCv } from "@/lib/app/cv-storage";
+import { drainDataCleanup, enqueueCleanup } from "@/lib/app/data-cleanup";
+import { sdb } from "@/lib/supabase-db";
+import { appDb, appDbNull, lockAppAccount, usingAppPostgres } from "@/lib/app/db";
+import { open as openSecret } from "./secret-box";
+
+/**
+ * Account data rights for the SOJI App (spec §12, APP-130): e-mail choices, full export, deletion.
+ * Deletion removes every app row of the account and anonymises the account the way the Academy does; SubEvent rows stay
+ * (invoices/tax records, legal retention) but only point to an anonymised id.
+ */
+export type EmailPrefs = { reminders: boolean; weeklyMatch: boolean };
+export function readEmailPrefs(raw: unknown): EmailPrefs {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return { reminders: o.reminders !== false, weeklyMatch: o.weeklyMatch !== false };
+}
+
+/** Every table that holds app data keyed by accountId (keep in sync with prisma/schema.prisma "SOJI App" block). */
+export const ACCOUNT_TABLES = [
+  "proProfile",
+  "proCvFile",
+  "proExperience",
+  "proEducation",
+  "proSkill",
+  "proCertificate",
+  "cvVersion",
+  "proApplication",
+  "jobAlertPref",
+  "appNotification",
+  "calcSim",
+  "finEntry",
+  "finGoal",
+  "finStatement",
+  "weeklyMatch",
+  "cancelReason",
+  "jobReport",
+  "matchFeedback",
+  "aiCvRequest",
+  "proWork",
+  "proReminder",
+  "proReminderCategory",
+  "proReminderOccurrence",
+  "proPlatform",
+  "proSession",
+  "platformPulse",
+  "taxProfile",
+  "interviewSim",
+  "proCredit",
+  "humanReview",
+  "trialNotice",
+  "supportTicket",
+  "appInvitation",
+] as const;
+
+/** Everything SOJI holds about the account, as one JSON document (the CV file is included as base64). */
+export async function exportAccount(accountId: string) {
+  const acc = await appDb().academyLearner.findUnique({
+    where: { id: accountId },
+    select: { entryJobSlug: true, trialCoverage: true, email: true, name: true, locale: true, timezone: true, plan: true, createdAt: true, emailVerifiedAt: true, newsletterOptIn: true, emailPrefs: true, trialUsedAt: true, currentPeriodEnd: true, cvAiConsentAt: true },
+  });
+  const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations] = await Promise.all([
+    appDb().proProfile.findUnique({ where: { accountId } }),
+    getCv(accountId),
+    appDb().proExperience.findMany({ where: { accountId }, orderBy: { order: "asc" } }),
+    appDb().proEducation.findMany({ where: { accountId }, orderBy: { order: "asc" } }),
+    appDb().proSkill.findMany({ where: { accountId } }),
+    appDb().proCertificate.findMany({ where: { accountId } }),
+    appDb().cvVersion.findMany({ where: { accountId } }),
+    appDb().proApplication.findMany({ where: { accountId } }),
+    appDb().jobAlertPref.findUnique({ where: { accountId } }),
+    appDb().appNotification.findMany({ where: { accountId } }),
+    appDb().calcSim.findMany({ where: { accountId } }),
+    appDb().subEvent.findMany({ where: { accountId }, select: { type: true, amountCents: true, at: true } }),
+    appDb().finEntry.findMany({ where: { accountId }, orderBy: { date: "asc" } }),
+    appDb().finStatement.findMany({ where: { accountId } }),
+    appDb().finGoal.findMany({ where: { accountId } }),
+    appDb().weeklyMatch.findMany({ where: { accountId }, select: { id: true, weekOf: true, status: true, jobs: true, gaps: true, deliveredAt: true } }),
+    appDb().aiCvRequest.findMany({ where: { accountId }, select: { kind: true, targetLocale: true, status: true, versionId: true, resultVersionId: true, report: true, createdAt: true, finishedAt: true } }),
+    appDb().proWork.findMany({ where: { accountId } }),
+    appDb().proReminder.findMany({ where: { accountId } }),
+    appDb().proReminderCategory.findMany({ where: { accountId } }),
+    appDb().proReminderOccurrence.findMany({ where: { accountId } }),
+    appDb().proPlatform.findMany({ where: { accountId } }),
+    appDb().proSession.findMany({ where: { accountId }, orderBy: { date: "asc" } }),
+    appDb().platformPulse.findMany({ where: { accountId } }),
+    appDb().taxProfile.findMany({ where: { accountId } }),
+    appDb().interviewSim.findMany({ where: { accountId }, select: { jobTitle: true, company: true, questions: true, answers: true, feedback: true, status: true, createdAt: true, doneAt: true } }),
+    appDb().proCredit.findMany({ where: { accountId }, select: { kind: true, qty: true, createdAt: true } }),
+    appDb().humanReview.findMany({ where: { accountId }, select: { kind: true, via: true, note: true, status: true, response: true, createdAt: true, doneAt: true } }),
+    appDb().trialNotice.findMany({ where: { accountId }, select: { kind: true, dueAt: true, sentAt: true, skippedAt: true } }),
+    appDb().cancelReason.findMany({ where: { accountId } }),
+    appDb().matchFeedback.findMany({ where: { accountId } }),
+    appDb().jobReport.findMany({ where: { accountId } }),
+    appDb().academyProgress.findMany({ where: { learnerId: accountId }, select: { moduleId: true, completedAt: true, bestScore: true } }),
+    appDb().academyStepProgress.findMany({ where: { learnerId: accountId }, select: { stepId: true, completedAt: true } }),
+    appDb().academyAttempt.findMany({
+      where: { learnerId: accountId, submittedAt: { not: null } },
+      select: { startedAt: true, endsAt: true, submittedAt: true, answers: true, score: true, passed: true, locale: true },
+    }),
+    appDb().academyCertificate.findMany({
+      where: { learnerId: accountId },
+      select: { code: true, displayName: true, issuedAt: true, courseVersion: true, revokedAt: true, locale: true },
+    }),
+    appDb().supportTicket.findMany({
+      where: { accountId, account: { deletedAt: null } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: publicSupportTicketSelect,
+    }),
+    usingAppPostgres() ? [] : prisma.appInvitation.findMany({
+      where: { accountId, account: { deletedAt: null } },
+      select: { locale: true, delivery: true, createdAt: true, attemptedAt: true, acceptedAt: true, expiresAt: true },
+    }),
+  ]);
+  const [events, matchItems] = await Promise.all([
+    applications.length ? appDb().proApplicationEvent.findMany({ where: { applicationId: { in: applications.map((a) => a.id) } } }) : [],
+    weeklyMatches.length ? appDb().weeklyMatchItem.findMany({ where: { weeklyMatchId: { in: weeklyMatches.map((w) => w.id) } }, orderBy: { rank: "asc" } }) : [],
+  ]);
+  const itemsByMatch = new Map<string, Omit<(typeof matchItems)[number], "weeklyMatchId">[]>();
+  for (const { weeklyMatchId, ...item } of matchItems) {
+    const items = itemsByMatch.get(weeklyMatchId) ?? [];
+    items.push(item);
+    itemsByMatch.set(weeklyMatchId, items);
+  }
+  const strip = <T extends Record<string, unknown>>(rows: T[]) => rows.map(({ accountId: _a, ...r }) => r);
+  return {
+    exportedAt: new Date().toISOString(),
+    account: acc,
+    profile: profile ? strip([profile])[0] : null,
+    cvFile: cvFile?.fileData ? { fileName: cvFile.fileName, fileType: cvFile.fileType, fileSize: cvFile.fileSize, base64: Buffer.from(cvFile.fileData).toString("base64") } : null,
+    experiences: strip(experiences),
+    education: strip(education),
+    skills: strip(skills),
+    certificates: strip(certificates),
+    cvVersions: strip(cvVersions),
+    applications: strip(applications).map((a) => ({ ...a, history: events.filter((e) => e.applicationId === (a as { id: string }).id).map(({ applicationId: _x, ...e }) => e) })),
+    jobAlerts: alerts ? { frequency: alerts.frequency, lastSentAt: alerts.lastSentAt } : null,
+    notifications: strip(notifications),
+    calculatorSimulations: strip(simulations),
+    // Notes are the person's own words: exported decrypted.
+    finance: { entries: strip(finance).map(({ noteEnc, ...e }) => ({ ...e, note: openSecret(noteEnc), fxRate: e.fxRate?.toString() ?? null, hours: e.hours?.toString() ?? null })), statements: strip(statements), goals: strip(goals) },
+    subscriptionHistory: subscription,
+    weeklyMatches: weeklyMatches.map(({ id, ...match }) => ({ ...match, items: itemsByMatch.get(id) ?? [] })),
+    cancelReasons: strip(cancelReasons),
+    matchFeedback: strip(feedback),
+    jobReports: strip(jobReports),
+    academy: { progress: academyModules, steps: academySteps, attempts: academyAttempts, certificates: academyCertificates },
+    cvAiRequests: aiRequests,
+    works: strip(works),
+    reminders: { series: strip(reminders), categories: strip(reminderCategories), occurrences: strip(reminderOccurrences) },
+    platforms: strip(platforms),
+    platformStatusAnswers: strip(pulses),
+    taxProfiles: strip(taxProfiles),
+    interviewSimulations: interviews,
+    credits,
+    humanReviews,
+    supportTickets,
+    invitations,
+    trialNotices,
+    hourSessions: strip(sessions),
+  };
+}
+
+/**
+ * The caller locks the shared account first. Cascades remove messages and history.
+ * Keep only the administrative audit event, without its ticket reference.
+ */
+export async function deleteAccountSupport(
+  tx: Prisma.TransactionClient,
+  accountId: string,
+  unlink = (ids: string[]) => unlinkSupportAudit(tx, ids),
+) {
+  const tickets = await tx.supportTicket.findMany({ where: { accountId }, select: { id: true } });
+  if (!tickets.length) return;
+  await tx.supportTicket.deleteMany({ where: { accountId } });
+  await unlink(tickets.map((ticket) => ticket.id));
+}
+
+/** Removes the app data and anonymises the account. Returns the Stripe subscription id to cancel (the caller does it). */
+export async function deleteAccountData(accountId: string): Promise<{ stripeSubId: string | null }> {
+  const postgres = usingAppPostgres();
+  const db = appDb();
+  const acc = await db.academyLearner.findUnique({ where: { id: accountId }, select: { stripeSubId: true } });
+  const apps = await db.proApplication.findMany({ where: { accountId }, select: { id: true } });
+  const weekly = await db.weeklyMatch.findMany({ where: { accountId }, select: { id: true } });
+  const remove = (client: Prisma.TransactionClient) => [
+    client.proApplicationEvent.deleteMany({ where: { applicationId: { in: apps.map((a) => a.id) } } }),
+    client.proProfile.deleteMany({ where: { accountId } }),
+    ...(postgres ? [] : [client.proCvFile.deleteMany({ where: { accountId } })]),
+    client.proExperience.deleteMany({ where: { accountId } }),
+    client.proEducation.deleteMany({ where: { accountId } }),
+    client.proSkill.deleteMany({ where: { accountId } }),
+    client.proCertificate.deleteMany({ where: { accountId } }),
+    client.cvVersion.deleteMany({ where: { accountId } }),
+    client.proApplication.deleteMany({ where: { accountId } }),
+    client.jobAlertPref.deleteMany({ where: { accountId } }),
+    client.appNotification.deleteMany({ where: { accountId } }),
+    client.calcSim.deleteMany({ where: { accountId } }),
+    client.finEntry.deleteMany({ where: { accountId } }),
+    client.finStatement.deleteMany({ where: { accountId } }),
+    client.finGoal.deleteMany({ where: { accountId } }),
+    client.weeklyMatchItem.deleteMany({ where: { weeklyMatchId: { in: weekly.map((w) => w.id) } } }),
+    client.weeklyMatch.deleteMany({ where: { accountId } }),
+    client.cancelReason.deleteMany({ where: { accountId } }),
+    client.matchFeedback.deleteMany({ where: { accountId } }),
+    client.jobReport.deleteMany({ where: { accountId } }),
+    client.aiCvRequest.deleteMany({ where: { accountId } }),
+    client.proWork.deleteMany({ where: { accountId } }),
+    client.proReminderOccurrence.deleteMany({ where: { accountId } }),
+    client.proReminder.deleteMany({ where: { accountId } }),
+    client.proReminderCategory.deleteMany({ where: { accountId } }),
+    client.proPlatform.deleteMany({ where: { accountId } }),
+    client.proSession.deleteMany({ where: { accountId } }),
+    client.platformPulse.deleteMany({ where: { accountId } }),
+    client.taxProfile.deleteMany({ where: { accountId } }),
+    client.interviewSim.deleteMany({ where: { accountId } }),
+    client.proCredit.deleteMany({ where: { accountId } }),
+    client.humanReview.deleteMany({ where: { accountId } }),
+    client.trialNotice.deleteMany({ where: { accountId } }),
+    // The founder-list row is its own sign-up (by e-mail): only the link to this account goes.
+    client.proWaitlist.updateMany({ where: { OR: [{ accountId }, { linkAccountId: accountId }] }, data: { accountId: null, linkAccountId: null, linkTokenHash: null, linkTokenAt: null } }),
+    // Same anonymisation as the Academy's deleteAccount (certificates stay valid without a name).
+    client.academyCertificate.updateMany({ where: { learnerId: accountId }, data: { displayName: null } }),
+    ...(postgres ? [] : [client.academyAuthToken.deleteMany({ where: { learnerId: accountId } })]),
+    client.academyAttempt.updateMany({ where: { learnerId: accountId }, data: { answers: null } }),
+    client.academyLearner.update({
+      where: { id: accountId },
+      data: { email: `deleted-${accountId}@deleted.invalid`, name: "", ...(!postgres ? { passwordHash: null } : {}), deletedAt: new Date(), entryJobSlug:null, trialCoverage:null, newsletterOptIn: false, src: null, emailPrefs: appDbNull(), plan: "FREE", stripeSubId: null, calendarToken: null, publicSlug: null, publicOn: false, publicIndex: false },
+    }),
+  ];
+  if (postgres) {
+    const ids = await sdb().$transaction(async (tx) => {
+      const [owner] = await lockAppAccount(tx, accountId);
+      if (!owner || owner.deletedAt) return [];
+      const account = await tx.academyLearner.findUniqueOrThrow({ where: { id: accountId }, select: { authUserId: true } });
+      const cv = await deleteCv(tx, accountId);
+      await tx.appAuthSession.deleteMany({ where: { accountId } });
+      const auth = account.authUserId ? await enqueueCleanup(tx, "auth", account.authUserId) : null;
+      const mysqlShape = tx as unknown as Prisma.TransactionClient;
+      const pending = [cv, auth?.id].filter((id): id is string => !!id);
+      await deleteAccountSupport(mysqlShape, accountId, async (ticketIds) => {
+        for (const ticketId of ticketIds) {
+          pending.push((await enqueueCleanup(tx, "supportAudit", ticketId)).id);
+        }
+      });
+      await Promise.all(remove(mysqlShape));
+      return pending;
+    }, { timeout: 20_000 });
+    await drainDataCleanup(ids).catch(() => {});
+  } else {
+    await db.$transaction(async (tx) => {
+      const [owner] = await tx.$queryRaw<{ deletedAt: Date | null; email: string }[]>`
+        SELECT deletedAt, email FROM AcademyLearner WHERE id = ${accountId} FOR UPDATE
+      `;
+      if (!owner || owner.deletedAt) return;
+      await deleteAccountSupport(tx, accountId);
+      await deleteAccountInvitations(tx, { id: accountId, email: owner.email });
+      await Promise.all(remove(tx));
+    }, { timeout: 20_000 });
+  }
+  return { stripeSubId: acc?.stripeSubId ?? null };
+}

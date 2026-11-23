@@ -1,0 +1,520 @@
+{
+ "meta": {
+  "title": "SOJI Pro : suivi de candidatures pour les missions IA",
+  "description": "Jusqu’à 10 offres par semaine selon les opportunités compatibles disponibles. CV et message adaptés disponibles après validation."
+ },
+ "hero": {
+  "pill": "{total} places fondateur · {price}/mois à vie",
+  "pill2": "Deuxième groupe · {total} places à {price}/mois à vie",
+  "pillFull": "Places fondateur épuisées · liste de lancement ouverte",
+  "title": "Postulez à moins d’offres,",
+  "titleSerif": "et aux bonnes.",
+  "sub": "Chaque semaine, Market Match sélectionne jusqu’à 10 offres pour votre profil selon les opportunités compatibles disponibles. Vous pouvez consulter votre CV et votre message adaptés dans l’application dès leur validation.",
+  "placeholder": "vous@email.com",
+  "cta": "Réserver ma place",
+  "consent": "J’accepte de recevoir l’e-mail de confirmation et l’annonce du lancement.",
+  "privacy": "Confidentialité",
+  "seats": "{taken} places prises sur {total}",
+  "after": "Puis 24 €, ensuite 29 €",
+  "after2": "Puis 29 €",
+  "afterFull": "Prix au lancement : 29 €",
+  "shotAlt": "Exemple de semaine avec trois offres. Le panneau affiche le lieu indiqué dans l’annonce et les documents disponibles.",
+  "signIn": "Vous avez déjà un compte ?",
+  "signInLink": "Se connecter",
+  "seatsFew": "{total} places fondateur à {price}/mois à vie",
+  "assure": "7 jours gratuits au lancement, sans carte · Résiliable à tout moment"
+ },
+ "why": {
+  "eyebrow": "Ce que vous faites aujourd’hui",
+  "title": "Un tableur, ChatGPT",
+  "titleSerif": "et un onglet par plateforme.",
+  "body": "Les personnes qui font de l’entraînement d’IA, de l’annotation de données et du RLHF organisent souvent leur recherche ainsi : un tableur pour les candidatures, ChatGPT pour réécrire le CV, et les tableaux de bord de Mercor, micro1, Outlier et des autres pour voir ce qui est arrivé. Cela marche pour les dix premières candidatures. Ensuite le tableur prend du retard, le CV redevient générique et le tarif horaire réel reste une supposition. SOJI publie et vérifie déjà ces offres chaque jour. SOJI Pro est l’espace de travail autour d’elles.",
+  "stats": [
+   {
+    "value": "{jobs}",
+    "label": "offres à distance ouvertes sur SOJI, vérifiées chaque jour"
+   },
+   {
+    "value": "{companies}",
+    "label": "entreprises et plateformes qui recrutent"
+   },
+   {
+    "value": "{recent}",
+    "label": "nouvelles offres ces 7 derniers jours"
+   }
+  ],
+  "pains": [
+   {
+    "title": "« Où ai-je postulé ? »",
+    "body": "Tableurs et notes lâchent à la dixième candidature. Les relances sont oubliées."
+   },
+   {
+    "title": "« Pourquoi pas de réponse ? »",
+    "body": "Un CV générique ne passe pas le premier tri. L’adapter à la main pour chaque offre prend des heures."
+   },
+   {
+    "title": "« Combien je gagne, au fond ? »",
+    "body": "Les paiements arrivent en dollars, à la tâche ou à l’heure, de plusieurs plateformes. Le vrai taux horaire est une supposition."
+   }
+  ],
+  "related": {
+   "lead": "Avant de choisir une plateforme :",
+   "payIndex": "Ce que paie chaque plateforme",
+   "calculator": "Calculateur de tarif et d’impôts",
+   "platforms": "Avis sur les plateformes"
+  },
+  "table": {
+   "caption": "Tableur et ChatGPT comparés à SOJI Pro",
+   "task": "Tâche",
+   "today": "Tableur + ChatGPT",
+   "pro": "SOJI Pro",
+   "rows": [
+    {
+     "label": "Puis-je postuler depuis mon pays ?",
+     "today": "Vous lisez chaque annonce vous-même",
+     "pro": "Consultez les conditions géographiques de l’annonce. Même pour une offre mondiale, l’inscription et les paiements dans votre pays peuvent rester à confirmer."
+    },
+    {
+     "label": "Un CV pour chaque offre",
+     "today": "Coller, demander, puis vérifier que rien n’a été inventé",
+     "pro": "CV et message adaptés disponibles après validation."
+    },
+    {
+     "label": "Relances",
+     "today": "Si vous y pensez",
+     "pro": "Rappel 7 jours après la candidature"
+    },
+    {
+     "label": "Gain horaire réel",
+     "today": "Additionné à la main depuis chaque tableau de bord",
+     "pro": "Par plateforme, par projet et par mois"
+    }
+   ]
+  }
+ },
+ "pillarsTitle": {
+  "eyebrow": "Ce que seul SOJI Pro fait",
+  "title": "Trois choses",
+  "titleSerif": "qu’un tableur ne fait pas."
+ },
+ "pillars": [
+  {
+   "key": "eligibility",
+   "shots": [
+    "app_jobs"
+   ],
+   "shotAlts": [
+    "Liste des offres SOJI triées par compatibilité, avec la vérification du pays sur chaque offre"
+   ],
+   "eyebrow": "Éligibilité",
+   "title": "Les conditions géographiques",
+   "titleSerif": "pour votre pays.",
+   "body": "Consultez les conditions géographiques de l’annonce. Même pour une offre mondiale, l’inscription et les paiements dans votre pays peuvent rester à confirmer.",
+   "points": [
+    "Les conditions géographiques pour votre pays.",
+    "Offres triées selon leur adéquation à votre profil",
+    "E-mail quotidien avec les nouvelles offres qui vous correspondent"
+   ]
+  },
+  {
+   "key": "tailored",
+   "shots": [
+    "app_cv"
+   ],
+   "shotAlts": [
+    "Versions du CV par poste et par langue, avec relecture par l’IA"
+   ],
+   "eyebrow": "Adapté, pas inventé",
+   "title": "Votre CV et votre message,",
+   "titleSerif": "après validation.",
+   "body": "CV et message adaptés disponibles après validation. Il peut reformuler et réordonner ; il ne peut pas changer les employeurs, les intitulés de poste ni les dates, ni ajouter des compétences que vous n’avez pas. Vous voyez chaque modification avant de l’utiliser.",
+   "points": [
+    "Jusqu’à 10 offres par semaine selon les opportunités compatibles disponibles.",
+    "3 relectures IA du CV par semaine, versions en 6 langues",
+    "Faits verrouillés : employeurs, postes, dates, formation"
+   ]
+  },
+  {
+   "key": "money",
+   "shots": [
+    "app_platforms"
+   ],
+   "shotAlts": [
+    "Panneau des plateformes avec étape, tarif, jour de paie, heures et gain réel par heure"
+   ],
+   "eyebrow": "Argent réel",
+   "title": "Ce que vous gagnez vraiment,",
+   "titleSerif": "par heure et par plateforme.",
+   "body": "Enregistrez les heures et les paiements d’Outlier, Mercor, micro1 ou de toute autre plateforme, dans n’importe quelle devise, et voyez vos euros réels par heure sur chacune, par projet et par mois.",
+   "points": [
+    "Panneau des plateformes : étape, tarif, jour de paie et €/heure réel sur chacune",
+    "Finances par projet et par mois, avec objectifs",
+    "Heures et paiements dans toute devise, avec import CSV"
+   ]
+  }
+ ],
+ "compare": {
+  "eyebrow": "Gratuit vs Pro",
+  "title": "Ce que vous avez gratuitement,",
+  "titleSerif": "et ce que Pro ajoute.",
+  "free": "Gratuit",
+  "pro": "SOJI Pro",
+  "feature": "Fonction",
+  "rows": [
+   {
+    "label": "Toutes les offres SOJI",
+    "free": "{days} jours après leur découverte",
+    "pro": "Dès qu’elles sont trouvées, classées selon votre profil"
+   },
+   {
+    "label": "Calculateur de tarif et d’impôts",
+    "free": true,
+    "pro": true
+   },
+   {
+    "label": "CV check",
+    "free": "3 par mois",
+    "pro": "Illimité"
+   },
+   {
+    "label": "Exporter toutes vos données",
+    "free": true,
+    "pro": true
+   },
+   {
+    "label": "Tableau des candidatures, rappels et calendrier",
+    "free": false,
+    "pro": true
+   },
+   {
+    "label": "Market Match hebdomadaire",
+    "free": false,
+    "pro": "Jusqu’à 10 offres par semaine selon les opportunités compatibles disponibles. CV et message adaptés disponibles après validation."
+   },
+   {
+    "label": "Versions de CV, 5 modèles, 6 langues",
+    "free": false,
+    "pro": true
+   },
+   {
+    "label": "Relecture IA du CV",
+    "free": false,
+    "pro": "3 par semaine"
+   },
+   {
+    "label": "Profil professionnel complet",
+    "free": "Lecture seule",
+    "pro": true
+   },
+   {
+    "label": "Alertes d’offres",
+    "free": false,
+    "pro": "Quotidiennes, selon votre profil"
+   },
+   {
+    "label": "Gestion financière",
+    "free": false,
+    "pro": true
+   },
+   {
+    "label": "Gestion détaillée des projets et missions",
+    "free": false,
+    "pro": true
+   },
+   {
+    "label": "Rappels et calendrier",
+    "free": false,
+    "pro": true
+   },
+   {
+    "label": "SOJI Academy avec certificat",
+    "free": false,
+    "pro": true
+   }
+  ],
+  "freeNoEarly": "Sans score de correspondance",
+  "proNoEarly": "Classées selon votre profil"
+ },
+ "limits": {
+  "eyebrow": "Limites honnêtes",
+  "title": "Ce que SOJI Pro",
+  "titleSerif": "ne fait pas.",
+  "items": [
+   {
+    "title": "Il ne postule pas à votre place",
+    "body": "Vous décidez et vous envoyez chaque candidature. SOJI prépare, vous confirmez."
+   },
+   {
+    "title": "Il ne promet pas d’entretiens",
+    "body": "Un meilleur CV et le bon moment augmentent vos chances. La décision revient à la plateforme."
+   },
+   {
+    "title": "L’IA n’invente rien",
+    "body": "Elle réécrit ce que vous avez déjà. Elle n’ajoute jamais d’emplois, de dates, de diplômes ni de compétences."
+   },
+   {
+    "title": "Ce n’est pas une app mobile",
+    "body": "Il fonctionne dans le navigateur, sur ordinateur et sur téléphone, sans rien installer."
+   },
+   {
+    "title": "Ce n’est pas un conseil fiscal",
+    "body": "Le calculateur et les finances donnent des estimations. Pour vos impôts, parlez à un comptable."
+   }
+  ]
+ },
+ "pricing": {
+  "eyebrow": "Prix",
+  "title": "Commencez gratuitement.",
+  "titleSerif": "Gardez le prix fondateur.",
+  "lead": "Les 50 premiers paient 19 € par mois à vie, tant qu’ils restent abonnés. Les 50 suivants paient 24 €. Ensuite, le prix est de 29 €.",
+  "monthly": "Mensuel",
+  "yearly": "Annuel",
+  "yearlyNote": "2 mois offerts",
+  "freeName": "Gratuit",
+  "freeDesc": "Pour chercher des offres et vérifier votre CV.",
+  "freePrice": "0 €",
+  "freeSuffix": "pour toujours",
+  "freePoints": [
+   "Toutes les offres SOJI",
+   "Calculateur de tarif et d’impôts",
+   "3 CV checks par mois",
+   "Export de vos données"
+  ],
+  "freeCta": "Créer un compte au lancement",
+  "proName": "SOJI Pro",
+  "badge": "Fondateur · {left} places restantes",
+  "badge2": "Deuxième groupe · {left} places restantes",
+  "badgeFull": "Prix de lancement",
+  "proDesc": "Pour celles et ceux qui postulent sérieusement et veulent savoir ce qui marche.",
+  "month": "/ mois",
+  "year": "/ an",
+  "fixed": "Prix fixe tant que vous restez abonné",
+  "proPoints": [
+   "Tout ce qui est dans Gratuit",
+   "Tableau des candidatures avec rappels",
+   "Market Match hebdomadaire",
+   "3 relectures IA du CV par semaine",
+   "Gestion financière et de projets",
+   "Rappels et calendrier",
+   "SOJI Academy avec certificat"
+  ],
+  "proCta": "Réserver ma place",
+  "assure": [
+   "7 jours gratuits, sans carte",
+   "Résiliable à tout moment",
+   "Vos données vous appartiennent",
+   "Paiement sécurisé avec Stripe"
+  ],
+  "badgeFew": "Fondateur · {total} places",
+  "regionalLabel": "Prix pour votre pays",
+  "regionalNote": "Prix réduit pour {country}. Selon votre profil et votre localisation."
+ },
+ "faq": {
+  "eyebrow": "Questions",
+  "title": "Avant de",
+  "titleSerif": "réserver votre place.",
+  "items": [
+   {
+    "q": "SOJI Pro sert-il à suivre ses candidatures ?",
+    "a": "Oui. Il réunit toutes vos candidatures dans un tableau, sur SOJI ou sur n’importe quel autre site, avec statuts, historique et un rappel pour relancer 7 jours après. Jusqu’à 10 offres par semaine selon les opportunités compatibles disponibles."
+   },
+   {
+    "q": "Puis-je importer mes candidatures depuis un tableur ?",
+    "a": "Oui. Importez un CSV exporté de Huntr, Teal, Simplify ou de votre propre tableur ; les colonnes comme titre, entreprise, statut et date sont reconnues. Vous pouvez aussi importer depuis un CSV les heures travaillées sur chaque plateforme."
+   },
+   {
+    "q": "Que veut dire « à vie » ?",
+    "a": "Les 50 premières personnes qui confirment leur e-mail paient 19 € par mois ou 190 € par an tant que leur abonnement reste actif. Si vous résiliez et revenez plus tard, vous payez le prix du moment."
+   },
+   {
+    "q": "Dois-je payer pour rejoindre la liste ?",
+    "a": "Non. Vous laissez votre e-mail et le confirmez. Au lancement, vous recevez un lien pour commencer les 7 jours gratuits, puis vous choisissez mensuel ou annuel."
+   },
+   {
+    "q": "Que se passe-t-il après les 50 places fondateur ?",
+    "a": "Un deuxième groupe de 50 paie 24 € par mois ou 240 € par an, avec la même règle. Ensuite, SOJI Pro coûte 29 € par mois ou 290 € par an."
+   },
+   {
+    "q": "Pourquoi certaines offres apparaissent-elles d’abord dans SOJI Pro ?",
+    "a": "Les nouvelles offres trouvées par SOJI restent {days} jours uniquement dans SOJI Pro ; ensuite elles apparaissent sur le site et dans le plan gratuit. La plupart restent ouvertes plus longtemps, mais certaines ferment vite : l’accès anticipé peut faire la différence."
+   },
+   {
+    "q": "Que comprennent les 7 jours gratuits ?",
+    "a": "Tout ce qui est dans Pro, sauf la relecture IA du CV et les versions dans d’autres langues. Pendant l’essai, vous pouvez recevoir des documents validés pour une offre. Vos données sont conservées à la fin de l’essai."
+   },
+   {
+    "q": "Que deviennent mes données si je résilie ?",
+    "a": "Pro reste actif jusqu’à la fin de la période payée. Ensuite, vos données restent visibles, en lecture seule, et vous pouvez les exporter à tout moment ou supprimer votre compte."
+   },
+   {
+    "q": "L’IA va-t-elle inventer des choses dans mon CV ?",
+    "a": "Non. La relecture ne travaille qu’avec ce qui figure déjà dans votre profil et votre CV. Employeurs, intitulés, dates, formations et certificats ne peuvent pas être modifiés par l’IA, et chaque changement vous est montré avant d’être gardé."
+   },
+   {
+    "q": "Est-ce que je reçois des factures ?",
+    "a": "Oui. Les paiements passent par Stripe et toutes les factures sont dans le portail de paiement, où vous pouvez aussi changer de carte ou résilier."
+   }
+  ]
+ },
+ "final": {
+  "title": "Réservez votre place fondateur",
+  "titleSerif": "avant qu’il n’y en ait plus.",
+  "sub": "Il reste {left} places sur {total} à {price} par mois à vie.",
+  "subFull": "Les groupes fondateurs sont complets. Rejoignez la liste de lancement.",
+  "subFew": "{total} places fondateur à {price} par mois à vie."
+ },
+ "form": {
+  "sent": "Consultez votre e-mail et cliquez sur le lien pour garder votre place. Cela peut prendre quelques minutes.",
+  "sending": "Enregistrement…",
+  "errors": {
+   "email": "Saisissez une adresse e-mail valide.",
+   "consent": "Cochez la case pour recevoir l’e-mail de confirmation.",
+   "rate": "Trop de tentatives. Attendez quelques minutes et réessayez.",
+   "mail": "Impossible d’envoyer l’e-mail pour le moment. Réessayez dans quelques minutes.",
+   "server": "Une erreur s’est produite. Réessayez."
+  }
+ },
+ "home": {
+  "eyebrow": "Nouveau · SOJI Pro",
+  "title": "Votre recherche d’emploi,",
+  "titleSerif": "organisée pour vous.",
+  "body": "Suivez vos candidatures, recevez jusqu’à 10 offres par semaine et comparez vos revenus par projet. Le forfait payant inclut trois relectures de CV par IA par semaine.",
+  "points": [
+   "Candidatures avec rappels",
+   "Market Match hebdomadaire",
+   "Revenus par projet"
+  ],
+  "cta": "Découvrir SOJI Pro"
+ },
+ "cta": {
+  "button": "Découvrir SOJI Pro",
+  "job": {
+   "title": "Ne laissez pas cette candidature tomber dans l'oubli",
+   "body": "Ajoutez-la à votre tableau, recevez un rappel de relance après 7 jours et, chaque lundi, jusqu'à 10 offres compatibles avec votre profil. 7 jours gratuits, sans carte."
+  },
+  "applied": {
+   "title": "Vous avez postulé ? Gardez-la à l’œil",
+   "body": "Enregistrez la candidature dans SOJI Pro pour recevoir un rappel de suivi après sept jours."
+  },
+  "blog": {
+   "title": "Vous postulez sur ces plateformes ?",
+   "body": "Suivez vos candidatures, consultez les documents validés de Market Match et vos revenus par projet."
+  },
+  "calculator": {
+   "title": "Enregistrez vos simulations",
+   "body": "Dans SOJI Pro, votre tarif, vos impôts et vos revenus réels par projet restent au même endroit, mois après mois."
+  },
+  "cv": {
+   "title": "Une sélection hebdomadaire pour votre profil",
+   "body": "Jusqu’à 10 offres par semaine selon les opportunités compatibles disponibles. CV et message adaptés disponibles après validation."
+  },
+  "seats": "Il reste {left} places fondateur à {price}/mois",
+  "seatsFew": "{total} places fondateur à {price}/mois"
+ },
+ "mail": {
+  "subject": "Confirmez votre place fondateur SOJI Pro",
+  "hello": "Bonjour,",
+  "body": "Cliquez sur le bouton pour confirmer votre e-mail et garder votre place sur la liste fondateur de SOJI Pro. Les places sont attribuées dans l’ordre des confirmations.",
+  "button": "Confirmer ma place",
+  "ignore": "Le lien est valable 72 heures. Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail : rien ne se passera.",
+  "alreadySubject": "Vous êtes déjà sur la liste SOJI Pro",
+  "alreadySeat": "Vous avez déjà la place {seat} sur {total}, à {price} par mois tant que vous restez abonné.",
+  "alreadyList": "Vous êtes déjà sur la liste de lancement de SOJI Pro.",
+  "alreadyNext": "Nous vous écrirons à l’ouverture de SOJI Pro, avec le lien pour commencer vos 7 jours gratuits."
+ },
+ "confirm": {
+  "metaTitle": "Confirmez votre place SOJI Pro",
+  "pendingTitle": "Confirmez votre place",
+  "pendingBody": "Cliquez sur le bouton pour confirmer {email} et prendre la prochaine place libre.",
+  "button": "Confirmer ma place",
+  "confirmedTitle": "Votre place est réservée",
+  "seat": "Place {seat} sur {total} · {price} par mois tant que vous restez abonné.",
+  "list": "Les groupes fondateurs sont complets. Vous êtes sur la liste de lancement au prix normal.",
+  "next": "Nous vous écrirons à l’ouverture de SOJI Pro, avec le lien pour commencer vos 7 jours gratuits.",
+  "expiredTitle": "Ce lien a expiré",
+  "expiredBody": "Les liens sont valables 72 heures. Laissez à nouveau votre e-mail sur la page SOJI Pro pour en recevoir un autre.",
+  "invalidTitle": "Ce lien ne fonctionne pas",
+  "invalidBody": "Il a peut-être déjà été utilisé ou été copié incomplètement. Laissez à nouveau votre e-mail sur la page SOJI Pro.",
+  "back": "Retour à SOJI Pro",
+  "leave": "Retirer mon e-mail de la liste",
+  "left": "C’est fait. Votre e-mail a été retiré de la liste SOJI Pro."
+ },
+ "early": {
+  "badge": "Accès anticipé · SOJI Pro",
+  "title": "Pour l’instant, cette offre n’est que dans SOJI Pro",
+  "body": "Elle sera publique le {date}. Les membres SOJI Pro voient les nouvelles offres {days} jours avant tout le monde et peuvent postuler dès maintenant.",
+  "cta": "Découvrir SOJI Pro",
+  "browse": "Voir les offres ouvertes",
+  "jobBadge": "Anticipée · publique dans {days} j"
+ },
+ "trust": {
+  "updated": "Mis à jour le {date}",
+  "madeBy": "Créé par Pedro Serra, SOJI Studio"
+ },
+ "example": {
+  "eyebrow": "Exemple",
+  "title": "Une vraie annonce,",
+  "titleSerif": "un CV adapté.",
+  "label": "Exemple illustratif : la personne est inventée, l’annonce est réelle.",
+  "seen": "Annonce relevée par SOJI le {date}. Rémunération et source à confirmer. Consultez les conditions géographiques de l’annonce. Même pour une offre mondiale, l’inscription et les paiements dans votre pays peuvent rester à confirmer.",
+  "before": "CV de base",
+  "after": "Adapté à cette offre",
+  "summary": "Résumé",
+  "role": "Poste le plus récent",
+  "skills": "Compétences",
+  "message": "Message de candidature",
+  "locked": "Identique au CV de base : employeurs, intitulés de poste, dates, formation et langues. Seuls les mots et l’ordre ont changé."
+ },
+ "rest": {
+  "eyebrow": "Tout le reste",
+  "title": "Et le reste",
+  "titleSerif": "dont vous avez besoin chaque semaine.",
+  "shots": [
+   "app_applications",
+   "app_calendar"
+  ],
+  "shotAlts": [
+   "Tableau de suivi des candidatures avec statuts, historique et rappels de relance",
+   "Calendrier avec entretiens, relances et rappels"
+  ],
+  "items": [
+   {
+    "title": "Suivi des candidatures",
+    "body": "Chaque offre enregistrée ou postulée, sur SOJI ou ailleurs, avec statuts, historique et import CSV depuis Huntr, Teal, Simplify ou un tableur."
+   },
+   {
+    "title": "Calendrier et rappels",
+    "body": "Entretiens, relances, factures et échéances fiscales, synchronisés avec Google ou Apple."
+   },
+   {
+    "title": "Calculateur de tarif et d’impôts",
+    "body": "Le tarif horaire nécessaire après impôts, pour votre pays."
+   },
+   {
+    "title": "Finances par projet",
+    "body": "Paiements dans toute devise et objectifs par mois."
+   },
+   {
+    "title": "SOJI Academy",
+    "body": "Modules courts pour le travail d’entraînement d’IA, avec certificat."
+   },
+   {
+    "title": "Vos données vous appartiennent",
+    "body": "Exportez tout à tout moment, ou supprimez votre compte."
+   }
+  ]
+ },
+ "sample": {
+  "title": "Vos 3 premières offres, tout de suite",
+  "body": "Choisissez votre pays et votre domaine et voyez 3 offres ouvertes dont l’annonce l’accepte. Rien n’est enregistré.",
+  "country": "Pays",
+  "countryOther": "Autre pays",
+  "field": "Domaine",
+  "fieldAny": "Tous les domaines",
+  "button": "Voir 3 offres",
+  "reachCountry": "ouverte à : {country}",
+  "reachWorld": "ouverte au monde entier",
+  "note": "Consultez les conditions géographiques de l’annonce. Même pour une offre mondiale, l’inscription et les paiements dans votre pays peuvent rester à confirmer.",
+  "empty": "Aucune offre ouverte ne correspond pour l’instant. Essayez un autre domaine."
+ }
+}

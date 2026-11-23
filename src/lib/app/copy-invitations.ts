@@ -1,0 +1,51 @@
+import type { AppLocale } from "./copy";
+
+const copy = {
+  en: {
+    title: "You're invited to SOJI",
+    subject: "Your invitation to the SOJI App",
+    body: "Open your invitation to confirm this email address and get started with the SOJI App. The link is valid for seven days and can be used once.\n\nIf you weren't expecting an invitation, you can ignore this message.",
+    open: "Open invitation",
+    accept: "Accept invitation",
+    loading: "Checking your invitation…",
+    invalid: "This invitation has expired or is no longer valid. Ask the SOJI team for a new one.",
+    paused: "New admissions are paused. Try this link again when access reopens.",
+    signIn: "Sign in to the existing account, then reopen this invitation. If you don’t know its password, reset it first.",
+    differentAccount: "You're signed into another account. Open the invitation in a private window or sign out first.",
+    confirm: "Accept to confirm your email. You can then use your existing SOJI password.",
+    setup: "Choose a password to accept your invitation and sign in to SOJI.",
+    accepted: "Invitation accepted. Your email is confirmed.",
+  },
+  pt: {
+    title: "Tens um convite para a SOJI",
+    subject: "O teu convite para a SOJI App",
+    body: "Abre o convite para confirmar este endereço de email e começar a usar a SOJI App. O link é válido durante sete dias e só pode ser usado uma vez.\n\nSe não esperavas um convite, podes ignorar esta mensagem.",
+    open: "Abrir convite",
+    accept: "Aceitar convite",
+    loading: "A verificar o convite…",
+    invalid: "O convite expirou ou deixou de ser válido. Pede um novo à equipa SOJI.",
+    paused: "As novas adesões estão suspensas. Tenta novamente quando o acesso reabrir.",
+    signIn: "Entra na conta existente e volta a abrir o convite. Se não souberes a password, repõe-na primeiro.",
+    differentAccount: "Tens sessão iniciada noutra conta. Abre o convite numa janela privada ou termina essa sessão primeiro.",
+    confirm: "Aceita o convite para confirmar o email. Depois podes entrar com a tua password SOJI.",
+    setup: "Escolhe uma password para aceitar o convite e entrar na SOJI.",
+    accepted: "Convite aceite. O teu email está confirmado.",
+  },
+  es: {
+    title: "Tienes una invitación a SOJI",
+    subject: "Tu invitación a la SOJI App",
+    body: "Abre tu invitación para confirmar esta dirección de correo y empezar a usar la SOJI App. El enlace es válido durante siete días y solo se puede usar una vez.\n\nSi no esperabas una invitación, puedes ignorar este mensaje.",
+    open: "Abrir invitación",
+    accept: "Aceptar invitación",
+    loading: "Comprobando la invitación…",
+    invalid: "La invitación ha caducado o ya no es válida. Pide una nueva al equipo SOJI.",
+    paused: "Las nuevas altas están suspendidas. Inténtalo de nuevo cuando se reabra el acceso.",
+    signIn: "Entra en la cuenta existente y vuelve a abrir la invitación. Si no sabes la contraseña, restablécela primero.",
+    differentAccount: "Has iniciado sesión en otra cuenta. Abre la invitación en una ventana privada o cierra esa sesión primero.",
+    confirm: "Acepta la invitación para confirmar tu correo. Después puedes entrar con tu contraseña actual de SOJI.",
+    setup: "Elige una contraseña para aceptar la invitación y entrar en SOJI.",
+    accepted: "Invitación aceptada. Tu correo está confirmado.",
+  },
+} as const;
+
+export const invitationCopy: Record<AppLocale, Record<keyof typeof copy.en, string>> = copy;

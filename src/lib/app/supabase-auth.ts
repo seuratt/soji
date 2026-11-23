@@ -1,0 +1,221 @@
+import { isSupportPilotIntakeOpen } from "./settings";
+import { entrySlug } from "./preparation";
+import { cache } from "react";
+import { passwordProblem } from "@/lib/academy/crypto";
+import type { Session, User } from "@supabase/supabase-js";
+import { lockAppAccount, usingAppPostgres } from "@/lib/app/db";
+import { requireLocalHttp, supabaseUrl } from "@/lib/supabase/env";
+import { supabaseServer } from "@/lib/supabase/server";
+import { sdb } from "@/lib/supabase-db";
+
+type Locale = "en" | "pt" | "es";
+type Area = "app" | "academy";
+export type AuthFlow = "signup" | "recovery" | "oauth";
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const SESSION_MS = 90 * 86_400_000;
+const RECOVERY_MS = 3_600_000;
+
+export const usingSupabaseAuth = () => process.env.APP_SUPABASE_AUTH === "1" && usingAppPostgres();
+
+export function supabasePasswordProblem(password: string) {
+  return passwordProblem(password) ?? (Buffer.byteLength(password, "utf8") > 72 ? "too_long" : null);
+}
+
+export function authAreaPath(locale: string, area: Area, suffix = "") {
+  return `${locale === "pt" || locale === "es" ? `/${locale}` : ""}/${area}${suffix}`;
+}
+
+export function authOrigin() {
+  return requireLocalHttp(process.env.APP_AUTH_ORIGIN ?? "http://localhost:3000");
+}
+
+export function authCallbackUrl(flow: AuthFlow, locale: string, area: Area, next?: string) {
+  const target = new URL("/auth/callback", authOrigin());
+  target.search = new URLSearchParams({ flow, locale, area, ...(next && { next }) }).toString();
+  return target.toString();
+}
+
+export function availableSocialProviders(): ("google" | "apple")[] {
+  if (!usingSupabaseAuth()) return [];
+  return [
+    ...(process.env.AUTH_GOOGLE_ENABLED === "1" ? ["google" as const] : []),
+    ...(process.env.AUTH_APPLE_ENABLED === "1" ? ["apple" as const] : []),
+  ];
+}
+
+export async function startSocialAuth(provider: "google" | "apple", locale: Locale, area: Area, next?: string) {
+  const client = await supabaseServer();
+  const { data, error } = await client.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: authCallbackUrl("oauth", locale, area, next), skipBrowserRedirect: true },
+  });
+  if (error || !data.url || new URL(data.url).origin !== requireLocalHttp(supabaseUrl())) return null;
+  return data.url;
+}
+
+/** Only call with a user returned by a successful Auth request. */
+export async function resolveAccount(user: User, fallbackLocale: Locale, area: Area) {
+  const email = user.email?.trim().toLowerCase();
+  if (user.is_anonymous || !UUID.test(user.id) || !email || email.length > 190 || !EMAIL.test(email) || !user.email_confirmed_at) return null;
+  const confirmedAt = new Date(user.email_confirmed_at);
+  if (Number.isNaN(confirmedAt.getTime())) return null;
+
+  return sdb().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`soji_auth:${email}`}))`;
+    const linked = await tx.academyLearner.findUnique({ where: { authUserId: user.id } });
+    if (linked) {
+      if (linked.deletedAt) return null;
+      if (linked.emailVerifiedAt || linked.email.trim().toLowerCase() !== email) return linked;
+      // A migrated identity can confirm its existing address after it was already linked.
+      await tx.academyLearner.updateMany({
+        where: { id: linked.id, authUserId: user.id, email, deletedAt: null, emailVerifiedAt: null },
+        data: { emailVerifiedAt: confirmedAt },
+      });
+      const refreshed = await tx.academyLearner.findUnique({ where: { id: linked.id } });
+      return refreshed?.deletedAt ? null : refreshed;
+    }
+    const existing = await tx.academyLearner.findUnique({ where: { email } });
+    if (existing) {
+      if (existing.deletedAt || existing.authUserId) return null;
+      const claimed = await tx.academyLearner.updateMany({
+        where: { id: existing.id, deletedAt: null, authUserId: null },
+        data: { authUserId: user.id, emailVerifiedAt: existing.emailVerifiedAt ?? confirmedAt },
+      });
+      return claimed.count ? tx.academyLearner.findUnique({ where: { id: existing.id } }) : null;
+    }
+    if (area === "app" && !(await isSupportPilotIntakeOpen())) return null;
+    const metadata = user.user_metadata;
+    const name = (typeof metadata.name === "string" ? metadata.name.trim().slice(0, 120) : "") || email.split("@")[0];
+    const locale = metadata.locale === "en" || metadata.locale === "es" || metadata.locale === "pt" ? metadata.locale : fallbackLocale;
+    return tx.academyLearner.create({
+      data: { email, name, locale, src: area, entryJobSlug: area === "app" ? entrySlug(metadata.entryJobSlug) : null, authUserId: user.id, emailVerifiedAt: confirmedAt, newsletterOptIn: metadata.newsletter === true },
+    });
+  });
+}
+
+/** The caller must first validate the access token with Auth or receive it directly from Auth. */
+function sessionId(session: Session, expectedUser: string) {
+  try {
+    const claims = JSON.parse(Buffer.from(session.access_token.split(".")[1], "base64url").toString());
+    return claims.sub === expectedUser && typeof claims.session_id === "string" && UUID.test(claims.session_id)
+      ? claims.session_id as string
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function acceptAuthSession(session: Session, locale: Locale, area: Area, recovery = false) {
+  const id = sessionId(session, session.user.id);
+  if (!id) return null;
+  const account = await resolveAccount(session.user, locale, area);
+  if (!account) return null;
+  return sdb().$transaction(async (tx) => {
+    const [owner] = await lockAppAccount(tx, account.id);
+    if (!owner || owner.deletedAt) return null;
+    const now = Date.now();
+    await tx.appAuthSession.deleteMany({ where: { accountId: account.id, OR: [
+      { createdAt: { lt: new Date(now - SESSION_MS) } },
+      { recovery: true, createdAt: { lt: new Date(now - RECOVERY_MS) } },
+    ] } });
+    const providerSession = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM auth.sessions WHERE id = ${id}::uuid AND user_id = ${session.user.id}::uuid
+    `;
+    if (!providerSession.length) return null;
+    await tx.appAuthSession.upsert({
+      where: { id },
+      create: { id, accountId: account.id, recovery, createdAt: new Date(now) },
+      update: {},
+    });
+    const older = await tx.appAuthSession.findMany({
+      where: { accountId: account.id, recovery, id: { not: id } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: 1,
+      select: { id: true },
+    });
+    const expiredIds = older.map((s) => s.id);
+    if (expiredIds.length) {
+      await tx.$executeRaw`
+        DELETE FROM auth.sessions WHERE user_id = ${session.user.id}::uuid
+          AND id = ANY(string_to_array(${expiredIds.join(",")}, ',')::uuid[])
+      `;
+      await tx.appAuthSession.deleteMany({ where: { id: { in: expiredIds } } });
+    }
+    return account;
+  });
+}
+
+async function readAuthSession(recovery: boolean) {
+  const client = await supabaseServer();
+  // Use the cookie token only as the credential sent to getUser. Validate that same token before reading its session id.
+  const { data: { session } } = await client.auth.getSession();
+  if (!session) return null;
+  const { data: { user }, error } = await client.auth.getUser(session.access_token);
+  if (error || !user?.email_confirmed_at) return null;
+  const id = sessionId(session, user.id);
+  if (!id) return null;
+  const registered = await sdb().appAuthSession.findFirst({
+    where: { id, recovery, createdAt: { gte: new Date(Date.now() - (recovery ? RECOVERY_MS : SESSION_MS)) }, account: { authUserId: user.id, deletedAt: null } },
+    include: { account: true },
+  });
+  return registered ? { registered, client } : null;
+}
+
+export const hasSupabaseRecovery = async () => !!await readAuthSession(true);
+
+export const getSupabaseLearner = cache(async () => (await readAuthSession(false))?.registered.account ?? null);
+
+export async function signUpWithSupabase(input: {
+  email: string; password: string; name: string; locale: Locale; area: Area; newsletter?: boolean; entryJobSlug?: string | null;
+}) {
+  const client = await supabaseServer();
+  const { email, password, name, locale, area, newsletter } = input;
+  const { data, error } = await client.auth.signUp({
+    email, password, options: { data: { ...(input.entryJobSlug && { entryJobSlug: input.entryJobSlug }), name, locale, newsletter: !!newsletter }, emailRedirectTo: authCallbackUrl("signup", locale, area) },
+  });
+  // The local stack must be configured to confirm email. Do not keep a session from an immediate signup.
+  if (data.session) await client.auth.signOut({ scope: "local" });
+  return !error || error.code === "user_already_exists" || error.code === "email_exists";
+}
+
+export async function loginWithSupabase(email: string, password: string, locale: Locale, area: Area) {
+  if (!EMAIL.test(email) || !password || Buffer.byteLength(password, "utf8") > 72) return null;
+  const client = await supabaseServer();
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  if (error || !data.session) return null;
+  const account = await acceptAuthSession(data.session, locale, area);
+  if (!account) await client.auth.signOut({ scope: "local" });
+  return account;
+}
+
+export async function requestSupabaseRecovery(email: string, locale: Locale, area: Area) {
+  if (!EMAIL.test(email)) return;
+  const client = await supabaseServer();
+  await client.auth.resetPasswordForEmail(email, { redirectTo: authCallbackUrl("recovery", locale, area) });
+}
+
+export async function finishSupabaseRecovery(password: string) {
+  const active = await readAuthSession(true);
+  if (!active) return null;
+  const { client, registered } = active;
+  const { error } = await client.auth.updateUser({ password });
+  if (error) return null;
+  await revokeSupabaseSessions(registered.accountId);
+  await client.auth.signOut({ scope: "global" });
+  return registered.account;
+}
+
+export async function revokeSupabaseSessions(accountId: string) {
+  return sdb().$transaction(async (tx) => {
+    await lockAppAccount(tx, accountId);
+    return tx.appAuthSession.deleteMany({ where: { accountId } });
+  });
+}
+
+export async function endSupabaseSession() {
+  const active = await readAuthSession(false);
+  if (active) await revokeSupabaseSessions(active.registered.accountId);
+  const client = active?.client ?? await supabaseServer();
+  await client.auth.signOut({ scope: active ? "global" : "local" });
+}

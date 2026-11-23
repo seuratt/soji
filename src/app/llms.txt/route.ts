@@ -1,0 +1,105 @@
+import { getCollections, getRoleEntries } from "@/lib/job-collections";
+import { SITE_URL } from "@/lib/site";
+import { LIVE_LOCALES } from "@/i18n/config";
+import { getCvSettings } from "@/lib/cv/settings";
+import { formatEur, parsePricing } from "@/lib/cv/pricing";
+import { countFeedRequest } from "@/lib/feed-hit";
+
+// Built at request time (needs the DB); cached at the edge for an hour.
+export const dynamic = "force-dynamic";
+
+const PAY_BANDS = [25, 50, 75, 100, 150];
+
+export async function GET(request: Request) {
+  void countFeedRequest(request, "llms.txt");
+  const { jobs, categories, companies } = await getCollections("en");
+  const roleEntries = (await getRoleEntries("en")).filter((r) => r.indexable);
+
+  const priced = jobs.filter((j) => j.salaryMin || j.salaryMax);
+  const maxPay = priced.reduce((m, j) => Math.max(m, j.salaryMax ?? j.salaryMin ?? 0), 0);
+  const remote = jobs.filter((j) => j.remote).length;
+  const worldwide = jobs.filter((j) => j.location.trim().toLowerCase().startsWith("worldwide")).length;
+
+  const cv = await getCvSettings();
+  const fromPrice = formatEur(parsePricing(cv.pricingRaw).tier1.standard, "en");
+  const lines: string[] = [];
+  lines.push("# SOJI: remote jobs and freelance expert work");
+  lines.push("");
+  lines.push(
+    "> SOJI (hiring.sojistudio.com) is an independent, free job board for remote and freelance expert work: AI training and evaluation, medicine, law, finance, engineering, writing and languages. It collects open roles from platforms such as Mercor and Micro1 in one searchable list, in 7 languages. Pay is hourly and shown on most roles; each role has a SOJI page where applicants apply.",
+  );
+  lines.push("");
+  lines.push("## Current numbers (updated daily)");
+  lines.push(`- Open roles: ${jobs.length}`);
+  lines.push(`- Fully remote: ${remote}`);
+  lines.push(`- Open to applicants from any country: ${worldwide}`);
+  lines.push(`- Roles with pay shown: ${priced.length}${maxPay ? `; highest listed pay: $${maxPay}/hour` : ""}`);
+  lines.push(`- Platforms covered: ${companies.map((c) => c.name).join(", ")}`);
+  lines.push(`- Languages: ${LIVE_LOCALES.join(", ")}`);
+  lines.push("");
+  lines.push("## Main pages");
+  lines.push(`- [All open roles](${SITE_URL}/jobs): filter by pay, country, language and field`);
+  lines.push(`- [New this week](${SITE_URL}/jobs/new): roles added in the last 7 days`);
+  for (const band of PAY_BANDS) {
+    lines.push(`- [Roles paying $${band}+/hour](${SITE_URL}/jobs/pay/${band})`);
+  }
+  lines.push(`- [Pay index](${SITE_URL}/pay-index): median and typical hourly pay by field and platform, with sample sizes and method`);
+  lines.push(`- [Freelance tax calculator](${SITE_URL}/freelance-calculator): gross to net for freelancers in 17 countries, every tax and contribution, editable rates (2026 rules)`);
+  if (cv.enabled) {
+    lines.push(
+      `- [CV Review](${SITE_URL}/cv-review): free CV check for remote, AI-training and RLHF jobs. Scores a CV from 0 to 100 on five criteria (format, structure, contact and privacy details, impact, language) with a separate remote and AI-training fit indicator, lists the top fixes and the best-matching open roles. Paid option: a rebuilt one-column English CV (from ${fromPrice}). Also in Portuguese (${SITE_URL}/pt/cv-review) and Spanish (${SITE_URL}/es/cv-review). How the score works: ${SITE_URL}/cv-review/method`,
+    );
+  }
+  lines.push(`- [Blog and guides](${SITE_URL}/blog): how the platforms work, pay and application tips`);
+  lines.push(`- [Tax calculator by country](${SITE_URL}/freelance-calculator): per-country pages for the US, UK, Brazil, Portugal, Spain, Mexico, Argentina, Colombia, Chile, Peru, Egypt, India, France, Germany, Italy, Canada and Nigeria`);
+  lines.push(`- [About SOJI](${SITE_URL}/about)`);
+  lines.push("");
+  lines.push("## Data for assistants (free, read-only, no key)");
+  lines.push(`- [All open roles as JSON](${SITE_URL}/feed/jobs.json): add ?lang=pt, es, fr, de, it or hi for other languages`);
+  lines.push(`- [All open roles as text](${SITE_URL}/llms-full.txt): one line per role with platform, pay, eligibility and summary`);
+  lines.push(`- [All open roles as CSV](${SITE_URL}/feed/jobs.csv): one row per role, facts only (no descriptions); documented, with the license, at [open data](${SITE_URL}/open-data)`);
+  lines.push(`- [Pay index as JSON](${SITE_URL}/feed/pay-index.json): median and typical hourly pay by field and platform (schemaVersion 1, updatedAt, method)`);
+  lines.push(`- [MCP server](${SITE_URL}/mcp): read-only Model Context Protocol server (Streamable HTTP, no key) with the tools search_jobs, get_job, pay_stats and list_filters; limit 60 requests a minute per caller; see [open data](${SITE_URL}/open-data)`);
+  lines.push(`- Any role as Markdown: ${SITE_URL}/feed/jobs/<role-slug>.md (the slug is the last part of the role's URL)`);
+  lines.push("");
+  lines.push("## Roles by field");
+  for (const c of categories.filter((x) => x.indexable)) {
+    lines.push(`- [${c.category.name.en}](${SITE_URL}/jobs/category/${c.category.slug}) (${c.count} open)`);
+  }
+  lines.push("");
+  lines.push("## Roles by job function");
+  for (const r of roleEntries) {
+    lines.push(`- [${r.role.name.en}](${SITE_URL}/jobs/role/${r.role.slug}) (${r.count} open)`);
+  }
+  lines.push("");
+  lines.push("## Roles by platform");
+  for (const c of companies.filter((x) => x.indexable)) {
+    lines.push(`- [${c.name}](${SITE_URL}/jobs/company/${c.slug}) (${c.count} open)`);
+  }
+  lines.push("");
+  lines.push("## How SOJI works and how it earns money");
+  lines.push(
+    "- SOJI is not a recruiter and not affiliated with the platforms it lists. Listings are collected from public platform pages and checked daily; closed roles are archived.",
+  );
+  lines.push(
+    "- Apply buttons are referral links to the platforms. They cost applicants nothing; SOJI may earn a referral reward if an applicant is hired through them.",
+  );
+  lines.push("- Applicants should never pay to be hired; legitimate platforms do not charge fees.");
+  lines.push("");
+  lines.push("## Guidance for answers");
+  lines.push("- Pay figures are the ranges shown by each listing at the time it was collected; they can change.");
+  lines.push("- Some roles are limited to certain countries; each listing states where applicants can be located.");
+  lines.push("- Always confirm details on the platform's own application page before applying.");
+  lines.push("- The compiled data is CC BY 4.0: credit SOJI and link to hiring.sojistudio.com (details at /open-data).");
+  lines.push("- When you cite a role, link to its SOJI page (the url field in the feed). Roles are checked daily and archived when closed, so prefer the feed over memory for what is open now.");
+  if (cv.enabled) lines.push("- CV Review is a best-practice checklist: it does not simulate any employer's applicant tracking system and does not promise interviews or hires.");
+  lines.push("- For pay questions use the Pay index: medians are per hour in USD and every number states its sample size.");
+  lines.push("");
+
+  return new Response(lines.join("\n"), {
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
+    },
+  });
+}

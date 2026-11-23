@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Container } from "@/components/container";
+import { ApplyForm } from "@/components/apply-form";
+import { Link } from "@/i18n/navigation";
+import { getJobBySlug, isJobOpen } from "@/lib/jobs";
+import { localizedPath, pageAlternates } from "@/lib/seo";
+
+// Cached for 5 minutes; publishing/archiving content purges it immediately.
+export const revalidate = 300;
+
+// Empty list: nothing is built ahead of time; each page is generated on first request, then cached (ISR).
+export function generateStaticParams() {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string; slug: string }>;
+}): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const job = await getJobBySlug(slug, locale);
+  if (!job) return {};
+  const t = await getTranslations({ locale, namespace: "applyForm" });
+  return {
+    title: t("title", { title: job.translation?.title ?? "" }),
+    alternates: pageAlternates(locale, `jobs/${slug}/apply`),
+    robots: { index: false, follow: true },
+  };
+}
+
+export default async function JobApplyPage({
+  params,
+}: {
+  params: Promise<{ locale: string; slug: string }>;
+}) {
+  const { locale, slug } = await params;
+  setRequestLocale(locale);
+
+  const job = await getJobBySlug(slug, locale);
+  if (!job) notFound();
+  if (!isJobOpen(job) || job.earlyUntil) redirect(localizedPath(locale, `jobs/${slug}`));
+
+  const t = await getTranslations("applyForm");
+
+  return (
+    <Container className="py-14 sm:py-20">
+      <div className="mx-auto max-w-xl">
+        <Link
+          href={`/jobs/${job.slug}`}
+          className="text-sm font-medium text-text-muted hover:text-text"
+        >
+          ← {t("backToOpportunity")}
+        </Link>
+
+        <h1 className="font-display mt-4 text-2xl font-semibold text-text sm:text-3xl">
+          {t("title", { title: job.translation?.title ?? "" })}
+        </h1>
+        <p className="mt-2 text-text-muted">{t("subtitle")}</p>
+
+        <div className="mt-8">
+          <ApplyForm jobId={job.id} locale={locale} />
+        </div>
+      </div>
+    </Container>
+  );
+}

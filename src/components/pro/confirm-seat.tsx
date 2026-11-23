@@ -1,0 +1,102 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Link } from "@/i18n/navigation";
+import { confirmProSeat, leaveProWaitlist } from "@/app/actions/pro-waitlist";
+import { fill, type ProCopy } from "@/lib/pro/copy";
+import type { ConfirmView } from "@/lib/pro/waitlist";
+import { SampleJobs } from "@/components/pro/sample-jobs";
+
+type View = ConfirmView | { state: "rate" } | { state: "left" };
+
+/**
+ * The e-mail link opens this page; the seat is taken only when the person presses the button (link scanners do not click).
+ * `prices[wave]` is the monthly price text of each founder group.
+ */
+type Option = { value: string; label: string };
+
+export function ConfirmSeat({
+  c,
+  token,
+  initial,
+  prices,
+  total,
+  sample,
+}: {
+  c: ProCopy;
+  token: string;
+  initial: ConfirmView;
+  prices: Record<number, string>;
+  total: number;
+  sample: { locale: string; countries: Option[]; fields: Option[]; defaultCountry: string };
+}) {
+  const [view, setView] = useState<View>(initial);
+  const [pending, start] = useTransition();
+  const k = c.confirm;
+
+  const leave = (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          if (await leaveProWaitlist(token)) setView({ state: "left" });
+        })
+      }
+      className="mt-8 text-sm text-text-muted underline underline-offset-2 hover:text-text"
+    >
+      {k.leave}
+    </button>
+  );
+
+  let title = k.invalidTitle;
+  let body: React.ReactNode = <p className="mt-3 text-text-muted">{k.invalidBody}</p>;
+  if (view.state === "pending") {
+    title = k.pendingTitle;
+    body = (
+      <>
+        <p className="mt-3 text-text-muted">{fill(k.pendingBody, { email: view.email })}</p>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => start(async () => setView(await confirmProSeat(token)))}
+          className="mt-8 inline-flex h-11 items-center justify-center rounded-xl bg-white px-6 text-sm font-semibold text-[#09090b] hover:bg-white/90 disabled:opacity-70"
+        >
+          {pending ? c.form.sending : k.button}
+        </button>
+        <div>{leave}</div>
+      </>
+    );
+  } else if (view.state === "confirmed") {
+    title = k.confirmedTitle;
+    body = (
+      <>
+        <p className="mt-3 text-lg">{view.wave && view.seat ? fill(k.seat, { seat: view.seat, total, price: prices[view.wave] ?? "" }) : k.list}</p>
+        <p className="mt-3 text-text-muted">{k.next}</p>
+        <SampleJobs c={c} token={token} {...sample} />
+        <div>{leave}</div>
+      </>
+    );
+  } else if (view.state === "expired") {
+    title = k.expiredTitle;
+    body = <p className="mt-3 text-text-muted">{k.expiredBody}</p>;
+  } else if (view.state === "rate") {
+    title = k.invalidTitle;
+    body = <p className="mt-3 text-text-muted">{c.form.errors.rate}</p>;
+  } else if (view.state === "left") {
+    title = k.left;
+    body = null;
+  }
+
+  return (
+    <div className="mx-auto max-w-xl py-24 text-center sm:py-32" aria-live="polite">
+      <h1 className="text-[clamp(30px,4.2vw,46px)] leading-[1.08] font-semibold tracking-[-0.04em] text-balance">{title}</h1>
+      {body}
+      <p className="mt-10">
+        <Link href="/pro" className="text-sm font-semibold text-accent-strong hover:underline">
+          {k.back}
+        </Link>
+      </p>
+    </div>
+  );
+}

@@ -1,0 +1,231 @@
+{
+ "hub": {
+  "metaTitle": "Kostenlose Tools für Remote-Arbeit und KI-Training",
+  "metaDescription": "Prüfen Sie ein Jobangebot auf Betrugsmerkmale, rechnen Sie Aufgabenvergütung in einen Stundensatz um, sehen Sie, was Sie für Steuern zurücklegen sollten, und vergleichen Sie Zahlungswege. Kostenlos, ohne Konto.",
+  "eyebrow": "Kostenlose Tools",
+  "title": "Tools für Remote-Arbeit",
+  "intro": "Kostenlos, ohne Konto, nichts wird gespeichert. Für alle, die sich bei KI-Training- und Datenplattformen bewerben und dort arbeiten.",
+  "open": "Öffnen",
+  "tools": {
+   "scam": "Jobangebot auf Betrugsmerkmale prüfen",
+   "taskRate": "Aufgabenvergütung in Stundensatz umrechnen",
+   "vault": "Wie viel für Steuern zurücklegen",
+   "payout": "Wise vs Payoneer vs PayPal",
+   "message": "Kurzes Anschreiben schreiben",
+   "calculator": "Freelancer-Steuerrechner",
+   "payIndex": "Was Plattformen pro Stunde zahlen"
+  }
+ },
+ "scam": {
+  "metaTitle": "Jobangebot-Betrugscheck: Nachricht einfügen, Warnzeichen sehen",
+  "metaDescription": "Fügen Sie ein Jobangebot, eine Recruiter-Nachricht oder Anzeige ein und sehen Sie die enthaltenen Betrugsmerkmale: Gebühren, Krypto, Telegram, gefälschte Schecks, Fake-Domains. Kostenlos; nichts verlässt Ihren Browser.",
+  "eyebrow": "Betrugscheck",
+  "title": "Ist dieses Jobangebot Betrug?",
+  "titleSerif": "Prüfen Sie die Warnzeichen.",
+  "intro": "Fügen Sie die Nachricht, E-Mail oder Anzeige ein. Wir suchen nach den Zeichen aus offiziellen Warnungen und erklären jedes. Nichts verlässt Ihren Browser.",
+  "label": "Jobangebot, Nachricht oder Anzeige",
+  "placeholder": "Text hier einfügen…",
+  "button": "Prüfen",
+  "example": "Beispiel ausprobieren",
+  "exampleText": "Hi! We found your resume and you have been selected for a remote optimization job. Earn $300 per day, no experience needed. Contact our HR mentor on Telegram t.me/hr_team. To unlock your first commission, deposit 50 USDT. Limited spots, reply today only!",
+  "clear": "Leeren",
+  "privacy": "Die Prüfung läuft in Ihrem Browser. Der Text wird weder gesendet noch gespeichert.",
+  "levels": {
+   "high": "Starke Warnzeichen",
+   "low": "Einige Warnzeichen",
+   "none": "Keines dieser Warnzeichen gefunden"
+  },
+  "levelBody": {
+   "high": "Zahlen Sie nichts, teilen Sie keine Codes oder Dokumente und wechseln Sie nicht in eine Chat-App, bevor Sie die Firma auf ihrer offiziellen Website geprüft haben.",
+   "low": "Prüfen Sie die Punkte unten, bevor Sie antworten. Allein beweisen sie keinen Betrug.",
+   "none": "Das beweist nicht, dass das Angebot echt ist. Machen Sie immer die Prüfungen unten, bevor Sie Dokumente teilen oder anfangen."
+  },
+  "found": "Im Text gefunden:",
+  "severity": {
+   "high": "Hoch",
+   "medium": "Mittel",
+   "low": "Niedrig"
+  },
+  "signals": {
+   "pay_fee": {
+    "title": "Verlangt Geld für den Start",
+    "body": "Echte Firmen und Plattformen verlangen keine Gebühren für Anmeldung, Schulung, Starterkits oder Zertifikate vor der Arbeit."
+   },
+   "fake_check": {
+    "title": "Schickt einen Scheck für Ausrüstung",
+    "body": "Ein Klassiker: Der Scheck platzt, nachdem Sie Geld überwiesen oder Ausrüstung bei deren Lieferanten gekauft haben."
+   },
+   "crypto": {
+    "title": "Zahlungen in Krypto",
+    "body": "In USDT, Bitcoin oder anderer Krypto zahlen oder bezahlt werden ist ein häufiges Zeichen von Aufgabenbetrug."
+   },
+   "gift_cards": {
+    "title": "Geschenkkarten",
+    "body": "Kein seriöser Job verlangt, dass Sie mit Geschenkkarten kaufen oder zahlen."
+   },
+   "deposit_unlock": {
+    "title": "Einzahlung, um Verdienst freizuschalten",
+    "body": "Einzahlen oder „aufladen“, um Aufgaben freizuschalten, Geld abzuheben oder ein negatives Guthaben auszugleichen – so kassiert Aufgabenbetrug."
+   },
+   "task_scam": {
+    "title": "Einfache „Optimierungs“- oder Bewertungsaufgaben gegen Provision",
+    "body": "Videos liken, Produkte bewerten oder „Bestellungen optimieren“ gegen Provision ist die übliche Fassade von Aufgabenbetrug."
+   },
+   "chat_app": {
+    "title": "Verlegt den Ablauf auf Telegram oder WhatsApp",
+    "body": "Plattformen wickeln Bewerbungen auf ihrer eigenen Website ab. Gespräche und Onboarding nur per Chat-App sind ein Warnzeichen."
+   },
+   "sensitive_data": {
+    "title": "Fragt früh nach Passwörtern, Codes oder Ausweisfotos",
+    "body": "Teilen Sie niemals Passwörter, Einmalcodes, Bankzugänge oder Vorder- und Rückseite Ihres Ausweises mit Recruitern."
+   },
+   "lookalike": {
+    "title": "Link, der eine bekannte Plattform nachahmt",
+    "body": "Der Link nutzt den Namen einer Plattform auf einer anderen Domain. Öffnen Sie die Plattform, indem Sie die offizielle Adresse selbst eintippen."
+   },
+   "free_email": {
+    "title": "Recruiter mit kostenloser E-Mail-Adresse",
+    "body": "Firmen stellen über ihre eigene Domain ein. Eine Gmail- oder Outlook-Adresse, die vorgibt, von einer Firma zu sein, ist ein Warnzeichen."
+   },
+   "unsolicited": {
+    "title": "Ausgewählt, ohne sich zu bewerben",
+    "body": "„Wir haben Ihren Lebenslauf gefunden“ oder „Sie wurden ausgewählt“ für eine Stelle ohne Bewerbung – so beginnen viele Betrugsfälle."
+   },
+   "too_good": {
+    "title": "Bezahlung zu gut für den Aufwand",
+    "body": "Sehr hoher Tageslohn oder hoher Stundenlohn ohne Erfahrung soll Sie unter Druck setzen."
+   },
+   "urgency": {
+    "title": "Druck, sofort zu antworten",
+    "body": "„Nur heute“ oder „begrenzte Plätze“ soll Sie vom Prüfen abhalten."
+   },
+   "short_link": {
+    "title": "Gekürzter Link",
+    "body": "Kurzlinks verbergen ihr Ziel. Prüfen Sie die echte Adresse, bevor Sie ihn öffnen."
+   }
+  },
+  "always": {
+   "title": "Prüfen Sie immer",
+   "items": [
+    "Suchen Sie die Firma selbst und bewerben Sie sich auf der offiziellen Website, nicht über einen Link aus der Nachricht.",
+    "Prüfen Sie, ob die E-Mail-Domain zur Website der Firma passt.",
+    "Zahlen Sie nie für einen Job, eine Schulung oder Ausrüstung.",
+    "Teilen Sie nie Passwörter, Einmalcodes oder Bankzugänge."
+   ]
+  },
+  "sources": "Basierend auf den offiziellen Warnungen der FTC (USA) und des FBI IC3.",
+  "sourceFtc": "FTC: Jobbetrug",
+  "sourceIc3": "FBI IC3: Aufgabenbetrug im Homeoffice",
+  "disclaimer": "Automatische Prüfung auf bekannte Zeichen. Sie kann neue Tricks übersehen und bestätigt nicht, dass ein Angebot echt ist.",
+  "report": "Geld verloren? Wenden Sie sich sofort an Ihre Bank und erstatten Sie Anzeige bei der Polizei."
+ },
+ "taskRate": {
+  "metaTitle": "Rechner: Vergütung pro Aufgabe in Stundensatz",
+  "metaDescription": "Sehen Sie, was eine Aufgabe wirklich pro Stunde zahlt: Vergütung pro Aufgabe und Minuten eingeben, mit Ihrem Zielsatz vergleichen. Kostenlos, ohne Konto.",
+  "eyebrow": "Aufgabe zu Stunde",
+  "title": "Was zahlt diese Aufgabe pro Stunde?",
+  "intro": "Viele Plattformen zahlen pro Aufgabe. Geben Sie ein, was eine Aufgabe zahlt und wie lange Sie brauchen, und sehen Sie den Stundensatz dahinter.",
+  "pay": "Vergütung pro Aufgabe",
+  "minutes": "Minuten pro Aufgabe",
+  "target": "Ihr Ziel-Stundensatz (optional)",
+  "currency": "Währung",
+  "hourly": "Pro Stunde",
+  "tasksPerHour": "Aufgaben pro Stunde",
+  "above": "{pct} % über Ihrem Ziel",
+  "below": "{pct} % unter Ihrem Ziel",
+  "fastest": "Um Ihr Ziel zu erreichen, darf eine Aufgabe höchstens {min} Min. dauern.",
+  "note": "Rechnen Sie die Zeit für Anleitungen und unbezahlte Prüfungen mit, nicht nur die Aufgabe."
+ },
+ "vault": {
+  "metaTitle": "Rechner: Wie viel von jeder Zahlung für Steuern zurücklegen",
+  "metaDescription": "Land und erwartetes Jahreseinkommen wählen und sehen, welchen Anteil jeder Zahlung Sie für Steuern und Sozialabgaben zurücklegen sollten, Zeile für Zeile. Schätzung, kostenlos.",
+  "eyebrow": "Für Steuern zurücklegen",
+  "title": "Wie viel sollte ich von jeder Zahlung zurücklegen?",
+  "intro": "Mit denselben Regeln wie unser Freelancer-Steuerrechner: der Anteil jeder Zahlung für Steuern und Sozialabgaben, Zeile für Zeile.",
+  "country": "Land",
+  "yearly": "Erwartetes Jahreseinkommen ({currency})",
+  "payment": "Eine erhaltene Zahlung ({currency})",
+  "suggested": "Legen Sie etwa {pct} % jeder Zahlung zurück",
+  "fromPayment": "Von dieser Zahlung",
+  "total": "Zurückzulegen insgesamt",
+  "keep": "Für Sie",
+  "lines": {
+   "incomeTax": "Einkommensteuer",
+   "selfEmploymentTax": "Selbstständigensteuer",
+   "socialSecurity": "Sozialversicherung",
+   "healthInsurance": "Krankenversicherung",
+   "pension": "Rente",
+   "retirement": "Altersvorsorge",
+   "nationalInsurance": "National Insurance",
+   "stateTax": "Staatssteuer",
+   "provincialTax": "Provinzsteuer",
+   "solidarity": "Solidaritätszuschlag",
+   "simplifiedTax": "Pauschalsteuer",
+   "localTax": "Lokale Steuer",
+   "churchTax": "Kirchensteuer",
+   "surcharge": "Zuschlag",
+   "other": "Sonstiges"
+  },
+  "regime": "Regelung: {name} ({year}).",
+  "source": "Quelle: {label}",
+  "disclaimer": "Schätzung mit den Standardoptionen der Regelung, keine Steuerberatung. Ihre Situation kann die Zahlen ändern; klären Sie es mit einem Steuerberater.",
+  "inApp": "In SOJI Pro speichern Sie bis zu 3 Prozentsätze-Sets, und jede Zahlung zeigt, was zurückzulegen ist."
+ },
+ "payout": {
+  "metaTitle": "Wise vs Payoneer vs PayPal: Was von einer USD-Zahlung bleibt",
+  "metaDescription": "Vergleichen Sie, was bleibt, wenn eine Plattform Sie in US-Dollar bezahlt und Sie das Geld mit Wise, Payoneer oder PayPal in Ihre Währung holen. Veröffentlichte Gebühren mit Datum und Quelle.",
+  "eyebrow": "Zahlungswege",
+  "title": "Wise, Payoneer oder PayPal:",
+  "titleSerif": "Was bleibt Ihnen?",
+  "intro": "Wenn eine Plattform in US-Dollar zahlt, kostet es etwas, das Geld nach Hause zu holen. Vergleichen Sie die veröffentlichten Gebühren für denselben Betrag.",
+  "amount": "Erhaltener Betrag (USD)",
+  "currency": "Ihre Währung",
+  "keep": "Ihnen bleiben etwa",
+  "cost": "Kosten",
+  "range": "zwischen {low} und {high}",
+  "live": "Live-Gebühr aus dem Wise-Rechner, {date}",
+  "checked": "Gebühren gelesen am {date}",
+  "official": "Offizielle Gebühren",
+  "notes": {
+   "achFree": "USD per ACH empfangen ist kostenlos; per Wire 6,11 USD.",
+   "midRate": "Wechselt zum Mittelkurs plus Gebühr.",
+   "marketplaceVaries": "Empfang von einem Marktplatz: je nach Marktplatz.",
+   "annualFee": "Jahresgebühr von 29,95 USD, wenn Sie in 12 Monaten weniger als 6.000 USD empfangen.",
+   "countryTable": "Jedes Land hat eine eigene Gebührentabelle; dies ist die US-Tabelle."
+  },
+  "affiliate": "Partnerlink: SOJI erhält eventuell eine Provision, wenn Sie ein Konto eröffnen. Das ändert nie die Reihenfolge, die sich nach dem richtet, was Ihnen bleibt.",
+  "order": "Sortiert nach dem, was Ihnen bleibt, nie nach Provision.",
+  "disclaimer": "Vor dem Wechselkurs und Gebühren Ihrer Bank. Gebühren ändern sich und hängen von Land und Konto ab: Prüfen Sie die offizielle Seite, bevor Sie wählen.",
+  "which": "Welchen können Sie nutzen? Die Plattform entscheidet, wie sie zahlt (zum Beispiel Wise, PayPal oder Überweisung); sehen Sie auf ihrer Zahlungsseite nach."
+ },
+ "message": {
+  "metaTitle": "Anschreiben-Generator für KI-Training- und Remote-Jobs",
+  "metaDescription": "Schreiben Sie ein kurzes, ehrliches Anschreiben für KI-Training, Annotation, Übersetzung oder Softwareentwicklung. Vorlagen, keine KI, nichts gespeichert.",
+  "eyebrow": "Anschreiben",
+  "title": "Ein kurzes Anschreiben,",
+  "titleSerif": "in einer Minute.",
+  "intro": "Füllen Sie nur aus, was auf Sie zutrifft; leere Felder entfallen. Die Nachricht ist auf Englisch, der Sprache der meisten dieser Anzeigen.",
+  "role": "Art der Stelle",
+  "roles": {
+   "evaluator": "KI-Evaluator / Rater",
+   "annotator": "Datenannotator",
+   "linguist": "Übersetzer / Linguist",
+   "engineer": "Softwareentwickler",
+   "expert": "Fachexperte (Recht, Gesundheit, Finanzen…)"
+  },
+  "jobTitle": "Jobtitel",
+  "company": "Firma oder Plattform",
+  "name": "Ihr Name",
+  "years": "Jahre Erfahrung",
+  "field": "Ihr Fachgebiet",
+  "skills": "Wichtigste Fähigkeiten",
+  "languages": "Sprachen und Niveau",
+  "hours": "Stunden pro Woche",
+  "result": "Ihre Nachricht",
+  "copy": "Kopieren",
+  "copied": "Kopiert",
+  "words": "{n} Wörter",
+  "tip": "Lesen Sie es einmal und ändern Sie, was nicht nach Ihnen klingt. Fügen Sie nie Erfahrung hinzu, die Sie nicht haben.",
+  "inApp": "Angepasster Lebenslauf und Nachricht sind nach der Prüfung verfügbar."
+ }
+}

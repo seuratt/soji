@@ -1,0 +1,167 @@
+import type { AppLocale } from "./copy";
+
+/** Jobs feed + eligibility + alerts copy (APP-080/081). Parity tested in copy.test.ts. */
+type C = {
+  title: string;
+  intro: string;
+  search: string;
+  filter: { all: string; ok: string; check: string; no: string; new: string; match: string };
+  hideNo: string;
+  more: string;
+  count: string;
+  freeNote: string;
+  freeCta: string;
+  noProfile: string;
+  empty: { title: string; body: string; cta: string };
+  none: string;
+  isNew: string;
+  /** SOJI Pro early access badge; {date} = day the job goes public on the site. */
+  early: string;
+  fit: string;
+  pay: string;
+  applied: string;
+  save: string;
+  saved: string;
+  open: string;
+  onBoard: string;
+  elig: {
+    title: string;
+    ok: string;
+    check: string;
+    no: string;
+    worldwide: string;
+    countryOk: string;
+    countryNo: string;
+    countryUnknown: string;
+    languageOk: string;
+    languageMissing: string;
+    excerpt: string;
+    disclaimer: string;
+  };
+  alerts: { label: string; DAILY: string; WEEKLY: string; OFF: string; saved: string; hint: string };
+  mail: { subject: string; heading: string; body: string; button: string; notify: string };
+  locked: { title: string; body: string; cta: string; note: string };
+};
+
+export const JOBS_COPY: Record<AppLocale, C> = {
+  en: {
+    title: "SOJI jobs",
+    intro: "Every open role on SOJI. The ones that fit your profile come first, with what the ad says about who can apply.",
+    search: "Search title or company…",
+    filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "Fit my profile" },
+    hideNo: "Hide the ones I cannot apply to",
+    more: "Show more ({n} left)",
+    count: "{n} open roles",
+    freeNote: "With Pro, the roles that fit your profile come first, with a score and whether you can apply.",
+    freeCta: "See plan",
+    noProfile: "Add your target roles in your profile to see which ones fit you.",
+    empty: { title: "Your profile has no target roles yet.", body: "Pick the kinds of work you want and we show the roles that fit.", cta: "Complete my profile" },
+    none: "No open role fits these filters right now.",
+    isNew: "New",
+    early: "Early · public on {date}",
+    fit: "fit",
+    pay: "{min}–{max} {cur}/h",
+    applied: "I applied",
+    save: "Save",
+    saved: "On your board",
+    open: "View job",
+    onBoard: "On your board: {status}",
+    elig: {
+      title: "Can I apply?",
+      ok: "You can apply",
+      check: "Check first",
+      no: "Not eligible",
+      worldwide: "Open to every country.",
+      countryOk: "Your country ({country}) is accepted.",
+      countryNo: "Only for: {countries}.",
+      countryUnknown: "Add your country to your profile to know for sure.",
+      languageOk: "You have the language this role asks for ({language}).",
+      languageMissing: "The role asks for {language}, which is not in your profile.",
+      excerpt: "From the ad",
+      disclaimer: "Based on what the ad says. The platform makes the final decision.",
+    },
+    alerts: { label: "Job alerts", DAILY: "Daily", WEEKLY: "Weekly", OFF: "Off", saved: "Alerts updated", hint: "New matching roles by e-mail." },
+    mail: { subject: "{n} new roles that fit your profile", heading: "New roles for you", body: "These roles were published since your last alert and fit your profile:\n\n{list}\n\nCheck “Can I apply?” on each one before applying.", button: "See all in SOJI", notify: "{n} new roles fit your profile" },
+    locked: { title: "See the jobs that fit you", body: "Roles matched to your profile, with what each ad says about who can apply, and alerts by e-mail. The jobs stay open on the site; Pro picks the ones for you and tells you if you can apply.", cta: "Start 7 days free", note: "No card needed. Then €19/month." },
+  },
+  pt: {
+    title: "Vagas SOJI",
+    intro: "Todas as vagas abertas na SOJI. As que servem ao teu perfil aparecem primeiro, com o que o anúncio diz sobre quem se pode candidatar.",
+    search: "Procurar título ou empresa…",
+    filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Servem ao meu perfil" },
+    hideNo: "Esconder as que não posso",
+    more: "Ver mais (faltam {n})",
+    count: "{n} vagas abertas",
+    freeNote: "Com o Pro, as vagas que servem ao teu perfil aparecem primeiro, com pontuação e se te podes candidatar.",
+    freeCta: "Ver plano",
+    noProfile: "Acrescenta as funções que procuras no perfil para veres quais te servem.",
+    empty: { title: "O teu perfil ainda não tem funções alvo.", body: "Escolhe os tipos de trabalho que queres e mostramos as vagas que servem.", cta: "Completar o perfil" },
+    none: "Nenhuma vaga aberta serve a estes filtros neste momento.",
+    isNew: "Nova",
+    early: "Antecipada · pública a {date}",
+    fit: "compatibilidade",
+    pay: "{min}–{max} {cur}/h",
+    applied: "Candidatei-me",
+    save: "Guardar",
+    saved: "No teu painel",
+    open: "Ver vaga",
+    onBoard: "No teu painel: {status}",
+    elig: {
+      title: "Posso candidatar-me?",
+      ok: "Podes candidatar-te",
+      check: "Confirma primeiro",
+      no: "Não elegível",
+      worldwide: "Aberta a todos os países.",
+      countryOk: "O teu país ({country}) é aceite.",
+      countryNo: "Só para: {countries}.",
+      countryUnknown: "Junta o teu país ao perfil para saberes ao certo.",
+      languageOk: "Tens a língua que a vaga pede ({language}).",
+      languageMissing: "A vaga pede {language}, que não está no teu perfil.",
+      excerpt: "Do anúncio",
+      disclaimer: "Com base no que o anúncio diz. A decisão final é da plataforma.",
+    },
+    alerts: { label: "Alertas de vagas", DAILY: "Diários", WEEKLY: "Semanais", OFF: "Desligados", saved: "Alertas atualizados", hint: "Vagas novas que servem ao teu perfil, por e-mail." },
+    mail: { subject: "{n} vagas novas que servem ao teu perfil", heading: "Vagas novas para ti", body: "Estas vagas foram publicadas desde o último alerta e servem ao teu perfil:\n\n{list}\n\nConfirma o “Posso candidatar-me?” de cada uma antes de te candidatares.", button: "Ver todas na SOJI", notify: "{n} vagas novas servem ao teu perfil" },
+    locked: { title: "Vê as vagas que te servem", body: "Vagas escolhidas para o teu perfil, com o que cada anúncio diz sobre quem se pode candidatar, e alertas por e-mail. As vagas continuam abertas no site; o Pro escolhe as que servem a ti e diz-te se podes candidatar-te.", cta: "Experimentar 7 dias grátis", note: "Sem cartão. Depois 19 €/mês." },
+  },
+  es: {
+    title: "Ofertas SOJI",
+    intro: "Todas las ofertas abiertas en SOJI. Las que encajan con tu perfil salen primero, con lo que dice el anuncio sobre quién puede presentarse.",
+    search: "Buscar título o empresa…",
+    filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Encajan con mi perfil" },
+    hideNo: "Ocultar las que no puedo",
+    more: "Ver más (quedan {n})",
+    count: "{n} ofertas abiertas",
+    freeNote: "Con Pro, las ofertas que encajan con tu perfil salen primero, con puntuación y si puedes presentarte.",
+    freeCta: "Ver plan",
+    noProfile: "Añade en tu perfil los puestos que buscas para ver cuáles encajan.",
+    empty: { title: "Tu perfil aún no tiene puestos objetivo.", body: "Elige los tipos de trabajo que quieres y te mostramos las ofertas que encajan.", cta: "Completar mi perfil" },
+    none: "Ninguna oferta abierta encaja con estos filtros ahora.",
+    isNew: "Nueva",
+    early: "Anticipada · pública el {date}",
+    fit: "encaje",
+    pay: "{min}–{max} {cur}/h",
+    applied: "Me presenté",
+    save: "Guardar",
+    saved: "En tu panel",
+    open: "Ver oferta",
+    onBoard: "En tu panel: {status}",
+    elig: {
+      title: "¿Puedo presentarme?",
+      ok: "Puedes presentarte",
+      check: "Revisa primero",
+      no: "No elegible",
+      worldwide: "Abierta a todos los países.",
+      countryOk: "Tu país ({country}) está aceptado.",
+      countryNo: "Solo para: {countries}.",
+      countryUnknown: "Añade tu país al perfil para saberlo con certeza.",
+      languageOk: "Tienes el idioma que pide la oferta ({language}).",
+      languageMissing: "La oferta pide {language}, que no está en tu perfil.",
+      excerpt: "Del anuncio",
+      disclaimer: "Según lo que dice el anuncio. La decisión final es de la plataforma.",
+    },
+    alerts: { label: "Alertas de ofertas", DAILY: "Diarias", WEEKLY: "Semanales", OFF: "Desactivadas", saved: "Alertas actualizadas", hint: "Ofertas nuevas que encajan con tu perfil, por correo." },
+    mail: { subject: "{n} ofertas nuevas que encajan con tu perfil", heading: "Ofertas nuevas para ti", body: "Estas ofertas se publicaron desde tu última alerta y encajan con tu perfil:\n\n{list}\n\nRevisa el “¿Puedo presentarme?” de cada una antes de presentarte.", button: "Ver todas en SOJI", notify: "{n} ofertas nuevas encajan con tu perfil" },
+    locked: { title: "Mira las ofertas que encajan contigo", body: "Ofertas elegidas para tu perfil, con lo que dice cada anuncio sobre quién puede presentarse, y alertas por correo. Las ofertas siguen abiertas en el sitio; Pro elige las que encajan contigo y te dice si puedes presentarte.", cta: "Probar 7 días gratis", note: "Sin tarjeta. Después 19 €/mes." },
+  },
+};

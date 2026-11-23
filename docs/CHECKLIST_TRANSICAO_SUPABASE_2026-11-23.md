@@ -1,0 +1,180 @@
+# Checklist · Transição da SOJI App para o Supabase (produção)
+
+Criado a 23/11/2026. Spec base: `ESPECIFICACAO_SUPABASE_APP_FUNDADORES_2026-11-19.md` (§21).
+
+**Regra fixa:** o site público (vagas, candidaturas, CV Review, blog, admin) fica sempre no MySQL da Hostinger. Só a SOJI App e a Academy mudam de base de dados.
+
+**Nada avança sem o "sim" do Pedro:** cada fase marcada com 🔒 precisa de um "sim" explícito antes de começar.
+
+---
+
+## 0. Estado atual (verificado a 23/11)
+
+| Item | Estado |
+|---|---|
+| Projeto Supabase `wecmvpibpwvdrvgmythb` (eu-west-1, Postgres 17) | ✅ existe, acessível pelo MCP |
+| Variáveis no `.env` local: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_DB_URL`, `SUPABASE_DB_DIRECT_URL` | ✅ preenchidas |
+| Tabelas no Supabase remoto (antes de 23/11) | ⚠️ 44 de 51. Faltam 7 tabelas novas do Codex: `AppAuthSession`, `AppDataCleanup`, `FinStatement`, `JobMirror`, `JobTranslationMirror`, `MatchFeedback`, `stripe_events`. Também podem faltar colunas novas, como `founderWindowEndsAt`, `entryJobSlug` e `trialCoverage`. |
+| RLS | ✅ ligado nas 45 tabelas que existem |
+| Bucket `cv-files` (privado) | ✅ existe |
+| `APP_DATA_KEY` (chave de cifra dos CVs) | ❌ não está no `.env` |
+| `APP_DB` | ❌ não definido (por omissão = `mysql`) |
+| Código pode falar com o Supabase remoto? | ❌ **Ainda não.** `usingAppPostgres()` só aceita Postgres **local** (localhost) e recusa sempre em produção. O Codex testou tudo contra um Postgres local, nunca contra o remoto. |
+| Cron `jobs-mirror` em produção | ❌ devolveria 404, porque depende de `usingAppPostgres()` |
+| Variáveis do Supabase na Hostinger | ❌ ainda não existem |
+
+---
+
+## Fase A · Deploy de tudo com `APP_DB=mysql` ✅ DEPLOYED 23/11 10:42 UTC (build 01a207fb, zip `hiring-deploy-2026-11-23-supabase-a.zip`)
+
+Verificado em produção: páginas 200 (/pt/academy 404 = Academy desligada, esperado), /en → 308, cron mirror 404 sem segredo, CTA novo na página de vaga, migrações MySQL do arranque aplicadas (24 passos), 0 erros/avisos nos logs.
+
+
+O objetivo é pôr em produção todo o código feito desde 18/11 (último deploy `01a1efd3`) **sem mudar o comportamento**.
+
+### A1. Preparação (local)
+- [ ] `npx tsc --noEmit` sem erros
+- [ ] `npx vitest run`: 875+ testes passam
+- [ ] `npm run build` OK; apagar `.next/standalone/.env*` depois do build
+- [ ] Teste local ao build de produção (porta 3100), sem `.env.production` no standalone:
+  - páginas `/`, `/pt`, `/jobs/<slug>`, `/pt/jobs/<slug>`, `/pt/pro`, `/pt/cv-review`, `/pt/academy`, `/blog`
+  - `/app/login`, `/pt/app/register`, `/pt/app` (conta de teste), `/pt/app/prepare`, `/pt/app/finance/statement`, `/pt/app/matches`
+  - `/en/...` → 308 para a versão sem prefixo, a manter a query
+  - aplicar e candidatar numa vaga (fluxo do site) → 200
+- [ ] Confirmar que as migrações MySQL novas estão todas em `APP_STEPS` (teste `migration-monthly-value.test.ts` + os existentes)
+- [ ] Confirmar `app_enabled` e `app_billing_enabled` = OFF na BD de produção (não mudar)
+
+### A2. Zip
+- [ ] `sh scripts/make-deploy-zip.sh ../hiring-deploy-2026-11-XX-supabase-a.zip`
+- [ ] `unzip -l` → zero `.env*`, `.mcp.json`, `docs/`, `.agents/`, `.claude/`, `src/generated/`, `scripts/.*`
+- [ ] O script não encontra segredos dentro dos ficheiros
+
+### A3. Variáveis na Hostinger
+- [ ] **Não** acrescentar ainda nenhuma variável do Supabase. `APP_DB` fica ausente (= mysql).
+- [ ] Atenção: a API da Hostinger **substitui todas** as variáveis de uma vez. Ler a lista atual antes de mexer.
+
+### A4. Deploy e verificação
+- [ ] Deploy à hora de menos tráfego
+- [ ] Ver os logs do build até `completed`
+- [ ] No arranque, as migrações `APP_STEPS` correm sem erro (ver logs)
+- [ ] Testar em produção as mesmas páginas de A1, com `curl -I` e no browser
+- [ ] Fazer uma candidatura de teste a uma vaga → aparece no admin
+- [ ] Publicar ou editar uma vaga pela API de publicação → OK (o hook do espelho é ignorado em produção, sem erro)
+- [ ] Ver `/admin` → páginas de erros e de envios sem novidades durante 24 h
+- [ ] Vigiar 7 dias: erros 500, tempo de resposta, candidaturas/dia em linha com a semana anterior (GA4)
+
+---
+
+## Fase B · Espelho de vagas para o Supabase 🔒
+
+> **Nota importante:** o cron que existe copia **só as vagas** (`Job` + traduções) do MySQL para o Supabase. Não copia contas, CVs, finanças nem candidaturas da app. Esses dados mudam **uma única vez**, no corte (fase E), com o script de migração. Não recomendo uma cópia contínua de dados pessoais. Ficaríamos com duas cópias vivas de CVs e dados financeiros, sem nenhuma vantagem, e com mais risco RGPD.
+
+### B1. Código ✅ feito a 23/11
+- [x] Separar o espelho do `usingAppPostgres()`: interruptor próprio `JOBS_MIRROR=1`, que permite ligar ao Supabase **remoto** só para o espelho de vagas
+- [x] O espelho continua a **só ler** do MySQL e a **só escrever** em `JobMirror` / `JobTranslationMirror`
+- [x] Se o Supabase falhar, a publicação de vagas no site **não pode falhar**: try/catch + desiste ao fim de 5 s; o cron repara depois.
+- [x] Cópia por lotes de 100 (cada lote relê o MySQL dentro do lock). Medido de Lisboa: 47 vagas em 1,3 s (antes 10,2 s); 2.ª corrida 0 cópias em 0,4 s. Estimativa para ~2000 vagas: ~15 s.
+- [x] Cron `/api/cron/jobs-mirror`: 404 se desligado, 503 se o Supabase falhar (sem detalhes)
+- [x] Testes: `src/lib/jobs-mirror.test.ts` (7) + teste real contra o Supabase remoto (cópia total, incremental, apagar). 882 testes, build OK.
+
+### B2. Schema remoto ✅ feito a 23/11
+- [x] Aplicar ao Supabase remoto as migrações em falta (7 tabelas + colunas novas), com RLS ligado em cada tabela nova
+- [x] `prisma migrate deploy` aplicou as 4 migrações em falta (o remoto estava vazio, 0 contas). `get_advisors`: só INFO esperados (RLS sem políticas = acesso só pelo servidor; índices por usar = BD vazia)
+- [x] `prisma migrate diff` remoto vs schema: vazio (51 modelos iguais)
+- Nota: o espelho remoto tem agora as 47 vagas da BD **local** (teste). O 1.º cron em produção substitui-as pelas reais.
+
+### B3. Variáveis na Hostinger ✅ (Pedro, 23/11: SUPABASE_DB_URL, SUPABASE_DB_DIRECT_URL, SUPABASE_SECRET_KEY, JOBS_MIRROR, APP_DATA_KEY; sem APP_DB)
+- [ ] Acrescentar só: `SUPABASE_DB_URL` (session pooler, porta 5432), `SUPABASE_DB_DIRECT_URL`, `JOBS_MIRROR=1`
+- [ ] Ainda **sem** `APP_DB=supabase`
+- [ ] Novo build (o Next lê variáveis no build)
+
+### B4. Cron e verificação
+- [x] Corrida manual em produção 23/11: 1312 vagas (635 ativas) + 8628 traduções em 6,2 s; 47 vagas de teste removidas; 2.ª corrida 0 cópias em 1,4 s
+- [x] Cron criado 23/11 (uid LmlvF9g3NG): `7,22,37,52 * * * *` → /api/cron/jobs-mirror
+- [ ] Cron na Hostinger: `POST /api/cron/jobs-mirror` com `x-cron-secret`, de 15 em 15 min
+- [ ] Primeira corrida: contagem de vagas no Supabase = contagem no MySQL
+- [ ] Publicar uma vaga de teste → aparece no espelho em ≤ 15 min; apagá-la → desaparece
+- [ ] 7 dias sem erros no cron
+
+---
+
+## Fase C · Ensaio com cópia de produção (só local) 🔒
+
+- [ ] Exportar um dump da BD de produção para local (nunca para o repo; apagar no fim)
+- [ ] Postgres local limpo com o schema do Supabase
+- [ ] `scripts/migrate-to-supabase.ts` → copia as tabelas da app/Academy
+- [ ] `scripts/verify-supabase-copy.ts` → contagens + amostras iguais em 100%
+- [ ] Os CVs ficam cifrados (AES-256-GCM) no bucket de teste; abrir 3 CVs pela app → OK
+- [ ] Testar a app local contra a cópia: login, candidaturas, finanças, Market Match, Academy, certificados, lugar de fundador
+- [ ] Medir quanto tempo demora a cópia. É esse o tamanho da janela de manutenção.
+- [ ] Repetir até passar 2 vezes seguidas sem diferenças
+- [ ] Gerar `APP_DATA_KEY` (32 bytes aleatórios), guardar no gestor de passwords **e** na Hostinger. Sem ela não há CVs. Nunca no repo nem no chat.
+
+---
+
+## Fase D · Interruptor de produção (código) 🔒
+
+- [ ] Substituir o bloqueio `NODE_ENV === "production"` em `usingAppPostgres()` por um interruptor explícito, `APP_DB_PROD_ALLOWED=1`
+- [ ] Permitir o host remoto do Supabase (pooler) apenas quando esse interruptor estiver ligado
+- [ ] Manter: o site público usa **sempre** o MySQL, qualquer que seja o `APP_DB`
+- [ ] Webhook do Stripe: os eventos da app vão para o Postgres e os do site continuam no MySQL (`stripe_events` na mesma transação que o efeito)
+- [ ] Modo de manutenção só para a app e a Academy (D18): páginas da app mostram "Voltamos em X min", as escritas devolvem 503, e o site não é tocado
+- [ ] Testes de tudo isto + deploy com os interruptores **desligados** (igual à fase A)
+
+---
+
+## Fase E · Corte 🔒
+
+### Antes
+- [ ] Hora de menos tráfego escolhida pelo GA4 (por hora e por dia da semana)
+- [ ] Backup completo do MySQL de produção (Hostinger) + dump local cifrado
+- [ ] Stripe em modo de teste OK (checkout, webhook, reconciliação)
+- [ ] Google OAuth real configurado para o domínio (se for usado no lançamento)
+- [ ] Mensagem de manutenção pronta em EN/PT/ES
+
+### Durante (alvo: 15 a 30 min)
+1. [ ] Ligar o modo de manutenção da app/Academy
+2. [ ] Cópia final: `migrate-to-supabase.ts`
+3. [ ] `verify-supabase-copy.ts` → 100%. **Se falhar: parar e desligar a manutenção, sem mudar nada.**
+4. [ ] Variáveis na Hostinger: `APP_DB=supabase`, `APP_DB_PROD_ALLOWED=1`, `APP_DATA_KEY`, `SUPABASE_SECRET_KEY` + build
+5. [ ] Testes: login, ver candidaturas, abrir um CV, criar uma entrada de finanças, Academy, certificado público
+6. [ ] Desligar o modo de manutenção
+
+### Durante todo o corte
+- [ ] O site, as vagas e as candidaturas continuam a funcionar. Testar uma candidatura **durante** a manutenção.
+
+---
+
+## Fase F · Rede de segurança (30 dias)
+
+- [ ] Tabelas da app no MySQL ficam **congeladas** (nenhuma escrita) durante 30 dias
+- [ ] Rollback documentado: `APP_DB=mysql` + build → cerca de 1 min. Avisar que o que foi escrito no Supabase depois do corte não volta sozinho.
+- [ ] Vigiar diariamente na 1.ª semana: erros, logins, webhooks do Stripe, avisos do Supabase (`get_advisors`)
+- [ ] Ao dia 30, com o "sim" do Pedro: backup final das tabelas da app no MySQL e depois apagá-las
+
+---
+
+## ⚠️ Descoberta 23/11 · E e G não se podem separar
+
+A migração do Supabase remove as passwords (`passwordHash`) e o script de cópia cria cada conta no **Supabase Auth sem password**. Ou seja, depois do corte (E), o login antigo deixa de existir para a app: as contas existentes têm de **definir uma password nova** (e-mail de reposição ou link mágico) logo no corte. Opções a decidir antes de E:
+1. Juntar E e G: no corte, enviar a todas as contas o e-mail "Define a tua password" (texto aprovado + "sim" para enviar).
+2. Importar os hashes atuais para o Supabase Auth (só se o formato scrypt for aceite; a verificar). Evita o e-mail, mas exige código novo.
+Enquanto houver poucas contas reais (app ainda OFF), a opção 1 é a mais simples.
+
+## Fase G · Supabase Auth 🔒
+
+- [ ] Ligar `APP_SUPABASE_AUTH=1` só depois de F estar estável
+- [ ] Contas existentes: e-mail a pedir para definir uma nova password (texto aprovado pelo Pedro; envio só com "sim")
+- [ ] Voucher da Academy para contas só com Auth
+- [ ] Login antigo continua a funcionar em paralelo durante um período de transição
+- [ ] Testar o fluxo de reposição da password, o login social e a sessão em vários dispositivos
+
+---
+
+## O que falta para começar a fase A
+Nada de código. Só o "sim" do Pedro para o deploy.
+
+## O que falta para a fase B
+1. ~~Código do interruptor `JOBS_MIRROR` (B1)~~ ✅
+2. ~~Schema remoto (B2)~~ ✅
+3. Deploy (fase A já inclui o código B1) + variáveis na Hostinger (B3) + cron (B4)

@@ -1,0 +1,231 @@
+{
+ "hub": {
+  "metaTitle": "Ferramentas grátis para trabalho remoto e treino de IA",
+  "metaDescription": "Verifica se uma proposta de trabalho tem sinais de golpe, converte pagamento à tarefa em valor à hora, vê quanto pôr de parte para impostos e compara formas de receber. Grátis, sem conta.",
+  "eyebrow": "Ferramentas grátis",
+  "title": "Ferramentas para trabalho remoto",
+  "intro": "Grátis, sem conta, nada fica guardado. Feitas para quem se candidata e trabalha em plataformas de treino de IA e dados.",
+  "open": "Abrir",
+  "tools": {
+   "scam": "Verificar sinais de golpe numa proposta",
+   "taskRate": "Converter pagamento à tarefa em valor à hora",
+   "vault": "Quanto pôr de parte para impostos",
+   "payout": "Wise vs Payoneer vs PayPal",
+   "message": "Escrever uma mensagem de candidatura curta",
+   "calculator": "Calculadora de impostos freelance",
+   "payIndex": "Quanto pagam as plataformas por hora"
+  }
+ },
+ "scam": {
+  "metaTitle": "Verificador de golpes em propostas de trabalho: cola a mensagem e vê os sinais",
+  "metaDescription": "Cola uma proposta, mensagem de recrutador ou anúncio e vê os sinais de golpe que tem: taxas, cripto, Telegram, cheques falsos, domínios falsos. Grátis; nada sai do teu browser.",
+  "eyebrow": "Verificador de golpes",
+  "title": "Esta proposta é golpe?",
+  "titleSerif": "Verifica os sinais de alerta.",
+  "intro": "Cola a mensagem, o email ou o anúncio. Procuramos os sinais descritos pelos avisos oficiais e explicamos cada um. Nada sai do teu browser.",
+  "label": "Proposta, mensagem ou anúncio",
+  "placeholder": "Cola o texto aqui…",
+  "button": "Verificar",
+  "example": "Experimentar um exemplo",
+  "exampleText": "Hi! We found your resume and you have been selected for a remote optimization job. Earn $300 per day, no experience needed. Contact our HR mentor on Telegram t.me/hr_team. To unlock your first commission, deposit 50 USDT. Limited spots, reply today only!",
+  "clear": "Limpar",
+  "privacy": "A verificação corre no teu browser. O texto não é enviado nem guardado.",
+  "levels": {
+   "high": "Sinais de alerta fortes",
+   "low": "Alguns sinais de alerta",
+   "none": "Nenhum destes sinais de alerta encontrado"
+  },
+  "levelBody": {
+   "high": "Não pagues, não partilhes códigos nem documentos e não passes para uma app de mensagens antes de confirmares a empresa no site oficial.",
+   "low": "Confirma os pontos abaixo antes de responder. Sozinhos não provam que é golpe.",
+   "none": "Isso não prova que a proposta é verdadeira. Faz sempre as verificações abaixo antes de partilhar documentos ou começar a trabalhar."
+  },
+  "found": "Encontrado no texto:",
+  "severity": {
+   "high": "Alto",
+   "medium": "Médio",
+   "low": "Baixo"
+  },
+  "signals": {
+   "pay_fee": {
+    "title": "Pede-te dinheiro para começar",
+    "body": "Empresas e plataformas a sério não cobram inscrição, formação, kits ou certificados antes de trabalhares."
+   },
+   "fake_check": {
+    "title": "Envia um cheque para comprares equipamento",
+    "body": "Um clássico: o cheque é devolvido depois de teres enviado dinheiro ou comprado equipamento ao fornecedor deles."
+   },
+   "crypto": {
+    "title": "Pagamentos em cripto",
+    "body": "Pagar ou receber em USDT, Bitcoin ou outra cripto é um sinal frequente dos golpes de tarefas."
+   },
+   "gift_cards": {
+    "title": "Cartões-presente",
+    "body": "Nenhum trabalho legítimo te pede para comprar ou pagar com cartões-presente."
+   },
+   "deposit_unlock": {
+    "title": "Depósito para desbloquear ganhos",
+    "body": "Pedirem-te para depositar ou \"recarregar\" para desbloquear tarefas, levantar dinheiro ou limpar um saldo negativo é como os golpes de tarefas ficam com o dinheiro."
+   },
+   "task_scam": {
+    "title": "Tarefas simples de \"otimização\" ou avaliação à comissão",
+    "body": "Dar like em vídeos, avaliar produtos ou \"otimizar pedidos\" à comissão é a fachada habitual dos golpes de tarefas."
+   },
+   "chat_app": {
+    "title": "Passa o processo para Telegram ou WhatsApp",
+    "body": "As plataformas fazem as candidaturas no próprio site. Entrevistas e integração só por app de mensagens são um sinal de alerta."
+   },
+   "sensitive_data": {
+    "title": "Pede palavras-passe, códigos ou fotos do documento cedo",
+    "body": "Nunca partilhes palavras-passe, códigos de uso único, acessos ao banco ou as duas faces do documento com um recrutador."
+   },
+   "lookalike": {
+    "title": "Link que imita uma plataforma conhecida",
+    "body": "O link usa o nome de uma plataforma noutro domínio. Abre a plataforma escrevendo tu o endereço oficial."
+   },
+   "free_email": {
+    "title": "Recrutador com email gratuito",
+    "body": "As empresas contratam a partir do próprio domínio. Um Gmail ou Outlook que diz ser de uma empresa é um sinal de alerta."
+   },
+   "unsolicited": {
+    "title": "Selecionado sem te candidatares",
+    "body": "\"Encontrámos o teu CV\" ou \"foste selecionado\" para uma vaga a que não te candidataste é como começam muitos golpes."
+   },
+   "too_good": {
+    "title": "Pagamento bom demais para o esforço",
+    "body": "Pagamento diário muito alto ou à hora alto sem experiência serve para te apressar."
+   },
+   "urgency": {
+    "title": "Pressão para responder já",
+    "body": "\"Só hoje\" ou \"vagas limitadas\" serve para não teres tempo de verificar."
+   },
+   "short_link": {
+    "title": "Link encurtado",
+    "body": "Os links curtos escondem o destino. Vê o endereço real antes de abrir."
+   }
+  },
+  "always": {
+   "title": "Verifica sempre",
+   "items": [
+    "Procura tu a empresa e candidata-te no site oficial, não por um link da mensagem.",
+    "Confirma que o domínio do email é o mesmo do site da empresa.",
+    "Nunca pagues para conseguir um trabalho, formação ou equipamento.",
+    "Nunca partilhes palavras-passe, códigos de uso único ou acessos ao banco."
+   ]
+  },
+  "sources": "Com base nos avisos oficiais da FTC (EUA) e do FBI IC3.",
+  "sourceFtc": "FTC: golpes de emprego",
+  "sourceIc3": "FBI IC3: golpes de tarefas em casa",
+  "disclaimer": "Verificação automática que procura sinais conhecidos. Pode falhar truques novos e não confirma que uma proposta é verdadeira.",
+  "report": "Perdeste dinheiro? Contacta já o teu banco e apresenta queixa à polícia."
+ },
+ "taskRate": {
+  "metaTitle": "Calculadora de pagamento à tarefa para valor à hora",
+  "metaDescription": "Vê quanto uma tarefa paga mesmo por hora: escreve o pagamento por tarefa e os minutos que demora e compara com a tua tarifa alvo. Grátis, sem conta.",
+  "eyebrow": "Tarefa para hora",
+  "title": "Quanto paga esta tarefa por hora?",
+  "intro": "Muitas plataformas pagam à tarefa. Escreve quanto paga uma tarefa e quanto tempo demoras e vê o valor à hora que está por trás.",
+  "pay": "Pagamento por tarefa",
+  "minutes": "Minutos por tarefa",
+  "target": "A tua tarifa alvo por hora (opcional)",
+  "currency": "Moeda",
+  "hourly": "Por hora",
+  "tasksPerHour": "Tarefas por hora",
+  "above": "{pct}% acima da tua tarifa alvo",
+  "below": "{pct}% abaixo da tua tarifa alvo",
+  "fastest": "Para chegares à tua tarifa alvo, cada tarefa pode demorar no máximo {min} min.",
+  "note": "Conta o tempo a ler instruções e revisões não pagas, não só a tarefa."
+ },
+ "vault": {
+  "metaTitle": "Calculadora de quanto pôr de parte para impostos em cada pagamento",
+  "metaDescription": "Escolhe o país e o rendimento anual previsto e vê que parte de cada pagamento pôr de parte para impostos e Segurança Social, linha a linha. Estimativa, grátis.",
+  "eyebrow": "Pôr de parte para impostos",
+  "title": "Quanto devo pôr de parte de cada pagamento?",
+  "intro": "Com as mesmas regras da nossa calculadora de impostos freelance: a parte de cada pagamento a guardar para impostos e Segurança Social, linha a linha.",
+  "country": "País",
+  "yearly": "Rendimento anual previsto ({currency})",
+  "payment": "Um pagamento que recebeste ({currency})",
+  "suggested": "Põe de parte cerca de {pct}% de cada pagamento",
+  "fromPayment": "Deste pagamento",
+  "total": "Total a pôr de parte",
+  "keep": "Fica para ti",
+  "lines": {
+   "incomeTax": "IRS / imposto sobre o rendimento",
+   "selfEmploymentTax": "Imposto de trabalhador independente",
+   "socialSecurity": "Segurança Social",
+   "healthInsurance": "Seguro de saúde",
+   "pension": "Pensão",
+   "retirement": "Reforma",
+   "nationalInsurance": "National Insurance",
+   "stateTax": "Imposto estadual",
+   "provincialTax": "Imposto provincial",
+   "solidarity": "Sobretaxa de solidariedade",
+   "simplifiedTax": "Imposto simplificado",
+   "localTax": "Imposto local",
+   "churchTax": "Imposto religioso",
+   "surcharge": "Sobretaxa",
+   "other": "Outros"
+  },
+  "regime": "Regime: {name} ({year}).",
+  "source": "Fonte: {label}",
+  "disclaimer": "Estimativa com as opções por defeito do regime, não é aconselhamento fiscal. A tua situação pode mudar os números; confirma com um contabilista.",
+  "inApp": "No SOJI Pro guardas até 3 conjuntos de percentagens e cada pagamento mostra quanto pôr de parte."
+ },
+ "payout": {
+  "metaTitle": "Wise vs Payoneer vs PayPal: quanto fica de um pagamento em dólares",
+  "metaDescription": "Compara quanto fica quando uma plataforma te paga em dólares e passas o dinheiro para a tua moeda com Wise, Payoneer ou PayPal. Taxas publicadas, com datas e fontes.",
+  "eyebrow": "Formas de receber",
+  "title": "Wise, Payoneer ou PayPal:",
+  "titleSerif": "quanto fica para ti?",
+  "intro": "Quando uma plataforma te paga em dólares, trazer o dinheiro para casa custa alguma coisa. Compara as taxas publicadas para o mesmo valor.",
+  "amount": "Valor recebido (USD)",
+  "currency": "A tua moeda",
+  "keep": "Fica-te cerca de",
+  "cost": "Custo",
+  "range": "entre {low} e {high}",
+  "live": "Taxa ao vivo da calculadora do Wise, {date}",
+  "checked": "Taxas lidas a {date}",
+  "official": "Taxas oficiais",
+  "notes": {
+   "achFree": "Receber USD por ACH é grátis; por transferência bancária (wire), 6,11 USD.",
+   "midRate": "Converte à taxa média do mercado mais uma comissão.",
+   "marketplaceVaries": "Receber de um marketplace: depende do marketplace.",
+   "annualFee": "Comissão anual de 29,95 USD se receberes menos de 6000 USD em 12 meses.",
+   "countryTable": "Cada país tem a sua tabela de taxas; esta é a dos EUA."
+  },
+  "affiliate": "Link de parceiro: a SOJI pode receber uma comissão se abrires conta. Nunca muda a ordem, que é por quanto te fica.",
+  "order": "Ordenado por quanto te fica, nunca por comissão.",
+  "disclaimer": "Antes da taxa de câmbio e de custos do teu banco. As taxas mudam e dependem do teu país e conta: confirma na página oficial antes de escolher.",
+  "which": "Qual podes usar? É a plataforma que decide como paga (por exemplo Wise, PayPal ou transferência); vê a página de pagamentos dela."
+ },
+ "message": {
+  "metaTitle": "Gerador de mensagem de candidatura para trabalho de IA e remoto",
+  "metaDescription": "Escreve uma mensagem de candidatura curta e honesta para funções de treino de IA, anotação, tradução ou programação. Modelos, sem IA, nada guardado.",
+  "eyebrow": "Mensagem de candidatura",
+  "title": "Uma mensagem de candidatura curta,",
+  "titleSerif": "num minuto.",
+  "intro": "Preenche só o que é verdade sobre ti; os campos vazios ficam de fora. A mensagem é em inglês, a língua da maioria destes anúncios.",
+  "role": "Tipo de função",
+  "roles": {
+   "evaluator": "Avaliador / rater de IA",
+   "annotator": "Anotador de dados",
+   "linguist": "Tradutor / linguista",
+   "engineer": "Programador",
+   "expert": "Especialista (direito, saúde, finanças…)"
+  },
+  "jobTitle": "Título da vaga",
+  "company": "Empresa ou plataforma",
+  "name": "O teu nome",
+  "years": "Anos de experiência",
+  "field": "A tua área",
+  "skills": "Principais competências",
+  "languages": "Línguas e nível",
+  "hours": "Horas por semana",
+  "result": "A tua mensagem",
+  "copy": "Copiar",
+  "copied": "Copiado",
+  "words": "{n} palavras",
+  "tip": "Lê-a uma vez e muda o que não soar a ti. Nunca acrescentes experiência que não tens.",
+  "inApp": "CV e mensagem disponíveis após validação."
+ }
+}

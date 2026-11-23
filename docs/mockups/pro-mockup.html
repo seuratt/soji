@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOJI Pro mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#08080b; --surface:#111114; --surface-2:#16161a; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.14);
+  --text:#f4f4f5; --muted:#a1a1aa; --faint:#8e8e98; --accent:#6366f1; --accent-2:#8b8ff7; --ok:#34d399; --warn:#fbbf24;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.01em}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+/* header */
+header{position:sticky;top:0;z-index:10;backdrop-filter:blur(12px);background:rgba(8,8,11,.72);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:24px;height:60px}
+.logo{font-weight:700;letter-spacing:-.02em;font-size:17px}
+.logo span{color:var(--muted);font-weight:500}
+nav{display:flex;gap:20px;font-size:14px;color:var(--muted);margin-left:8px}
+nav a{color:inherit;text-decoration:none}
+.hdr-right{margin-left:auto;display:flex;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:10px;font-family:inherit;font-weight:600;font-size:14px;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn-white{background:#fff;color:#09090b}
+.btn-ghost{background:transparent;color:var(--text);border-color:var(--line-2)}
+.btn-brand{background:#5457e5;color:#fff}
+.btn-brand small{opacity:.75;font-weight:500}
+
+/* hero */
+.hero{position:relative;padding:88px 0 0;text-align:center}
+.glow{position:absolute;left:50%;top:330px;width:1100px;height:700px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(99,102,241,.38),rgba(99,102,241,.08) 55%,transparent 75%);filter:blur(10px);pointer-events:none}
+.pill{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:rgba(255,255,255,.03);font-size:12.5px;color:var(--muted)}
+.pill i{width:6px;height:6px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 10px var(--accent)}
+h1{font-size:clamp(40px,6.4vw,76px);line-height:1.02;letter-spacing:-.045em;font-weight:600;margin:22px auto 0;max-width:900px}
+h1 .serif{font-size:1.08em}
+.sub{margin:22px auto 0;max-width:560px;color:var(--muted);font-size:clamp(16px,1.6vw,18px);line-height:1.55}
+form.join{margin:34px auto 0;display:flex;gap:8px;max-width:460px;padding:6px;border-radius:14px;background:var(--surface);border:1px solid var(--line-2)}
+form.join input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font-family:inherit;font-size:16px;padding:0 12px}
+form.join input::placeholder{color:var(--faint)}
+.consent{margin:12px auto 0;max-width:460px;font-size:12.5px;color:var(--faint);display:flex;gap:8px;align-items:flex-start;text-align:left}
+.consent input{margin-top:2px;accent-color:var(--accent)}
+.consent a{color:var(--muted)}
+.seats{margin:26px auto 0;max-width:460px}
+.seats-row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.seats-row b{color:var(--text);font-weight:600}
+.bar{margin-top:8px;height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.bar span{display:block;height:100%;width:46%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+
+/* product frame */
+.stage{perspective:1600px;margin-top:64px}
+.frame{position:relative;margin:0 auto;max-width:1040px;border-radius:14px;background:var(--surface);border:1px solid var(--line-2);box-shadow:0 0 0 1px rgba(0,0,0,.6),0 40px 120px -20px rgba(99,102,241,.45),0 30px 60px -30px #000;transform:rotateX(18deg) scale(.96);transform-origin:50% 0;overflow:hidden;text-align:left}
+.frame::after{content:"";position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.chrome{display:flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-bottom:1px solid var(--line)}
+.chrome i{width:10px;height:10px;border-radius:50%;background:#3f3f46}
+.chrome span{margin-left:12px;font-size:12px;color:var(--faint)}
+.app{display:grid;grid-template-columns:190px 1fr;min-height:330px}
+.side{border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted)}
+.side div{padding:7px 10px;border-radius:7px}
+.side .on{background:rgba(255,255,255,.06);color:var(--text)}
+.main{padding:18px 20px}
+.main h3{font-size:15px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.main h3 small{font-weight:500;color:var(--faint);font-size:12px}
+.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.col h4{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:flex;justify-content:space-between;margin-bottom:8px}
+.card{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:10px 11px;margin-bottom:8px;font-size:12.5px}
+.card b{display:block;font-weight:600;font-size:13px}
+.card p{color:var(--faint);margin-top:2px}
+.tag{display:inline-block;margin-top:8px;font-size:10.5px;padding:2px 7px;border-radius:99px;background:rgba(99,102,241,.16);color:var(--accent-2)}
+.tag.ok{background:rgba(52,211,153,.14);color:var(--ok)}
+.tag.warn{background:rgba(251,191,36,.14);color:var(--warn)}
+
+/* section */
+section.block{padding:120px 0 0}
+.eyebrow{display:flex;justify-content:center}
+h2{font-size:clamp(32px,4.4vw,52px);line-height:1.05;letter-spacing:-.04em;font-weight:600;text-align:center;margin-top:18px}
+.lead{color:var(--muted);text-align:center;margin:16px auto 0;max-width:520px;line-height:1.55}
+
+/* pricing */
+.toggle{display:flex;justify-content:center;margin-top:30px}
+.toggle div{display:inline-flex;padding:4px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.toggle button{height:34px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-family:inherit;font-weight:500;font-size:13.5px}
+.toggle .on{background:rgba(255,255,255,.08);color:var(--text)}
+.toggle em{font-style:normal;color:var(--accent-2);font-size:12px;margin-left:6px}
+.plans{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;max-width:880px;margin:30px auto 0;align-items:stretch}
+.plan{border-radius:16px;background:var(--surface);border:1px solid var(--line);padding:28px;display:flex;flex-direction:column}
+.plan.pro{position:relative;border-color:rgba(99,102,241,.55);box-shadow:0 0 0 1px rgba(99,102,241,.25),0 30px 90px -30px rgba(99,102,241,.55);background:linear-gradient(180deg,rgba(99,102,241,.08),transparent 40%),var(--surface)}
+.plan .name{font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:space-between}
+.badge{font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:99px;background:rgba(99,102,241,.18);color:var(--accent-2)}
+.plan .desc{color:var(--muted);font-size:14px;margin-top:6px;line-height:1.5}
+.price{display:flex;align-items:baseline;gap:10px;margin-top:22px}
+.price strong{font-size:48px;letter-spacing:-.04em;font-weight:600}
+.price s{color:var(--faint);font-size:20px}
+.price span{color:var(--muted);font-size:14px}
+.note{font-size:13px;color:var(--accent-2);margin-top:6px}
+.plan ul{list-style:none;padding:0;margin:22px 0 26px;display:flex;flex-direction:column;gap:11px;font-size:14px;color:#d4d4d8}
+.plan li{display:flex;gap:10px;line-height:1.4}
+.plan li::before{content:"";flex:none;width:16px;height:16px;margin-top:1px;border-radius:50%;background:rgba(255,255,255,.08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%23a1a1aa' stroke-width='1.6'/%3E%3C/svg%3E") center/16px no-repeat}
+.plan.pro li::before{background-color:rgba(99,102,241,.22);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%238b8ff7' stroke-width='1.6'/%3E%3C/svg%3E")}
+.plan .btn{margin-top:auto;width:100%;height:44px}
+.plan .seats{margin:16px 0 0;max-width:none}
+.assure{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 26px;margin:26px auto 0;font-size:13px;color:var(--muted)}
+.assure span::before{content:"✓ ";color:var(--accent-2)}
+
+/* footer wordmark */
+.wordmark{margin-top:140px;text-align:center;font-weight:700;letter-spacing:-.06em;font-size:clamp(90px,19vw,250px);line-height:.8;color:rgba(255,255,255,.07);user-select:none;padding-bottom:20px}
+
+@media (max-width:760px){
+  nav{display:none}
+  .hdr-right .btn-ghost{display:none}
+  .hero{padding-top:56px}
+  form.join{flex-direction:column;padding:8px}
+  form.join input{height:44px}
+  form.join .btn{height:46px}
+  .frame{transform:rotateX(10deg)}
+  .app{grid-template-columns:1fr;min-height:280px}
+  .side{display:none}
+  .cols{grid-template-columns:repeat(2,1fr)}
+  .cols .col:nth-child(n+3){display:none}
+  .plans{grid-template-columns:1fr}
+  .plan.pro{order:-1}
+  section.block{padding-top:88px}
+}
+@media (prefers-reduced-motion:reduce){.frame{transform:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="logo">SOJI <span>hiring</span></div>
+  <nav><a>Vagas</a><a>Blog</a><a>Calculadora</a><a>CV Review</a></nav>
+  <div class="hdr-right"><a class="btn btn-ghost">Entrar</a><a class="btn btn-brand">SOJI Pro <small>· Fundadores</small></a></div>
+</div></header>
+
+<main>
+<section class="hero"><div class="glow"></div><div class="wrap" style="position:relative">
+  <span class="pill"><i></i>50 lugares de fundador · 19 €/mês para sempre</span>
+  <h1>Candidaturas, CVs e ganhos, <span class="serif">num só sítio.</span></h1>
+  <p class="sub">O SOJI Pro acompanha cada candidatura, ajusta o teu CV a cada vaga e mostra quanto ganhas por projeto. Feito para quem trabalha remoto.</p>
+  <form class="join" onsubmit="return false"><input type="email" placeholder="o-teu@email.com" aria-label="Email"><button class="btn btn-white">Guardar o meu lugar</button></form>
+  <label class="consent"><input type="checkbox">Aceito receber o email de confirmação e o aviso de lançamento. <a href="#">Privacidade</a></label>
+  <div class="seats"><div class="seats-row"><span><b>23</b> de 50 lugares ocupados</span><span>Depois: 24 € e 29 €</span></div><div class="bar"><span></span></div></div>
+
+  <div class="stage"><div class="frame">
+    <div class="chrome"><i></i><i></i><i></i><span>hiring.sojistudio.com/app/applications</span></div>
+    <div class="app">
+      <div class="side"><div>Início</div><div class="on">Candidaturas</div><div>CVs</div><div>Vagas SOJI</div><div>Market Match</div><div>Trabalhos</div><div>Finanças</div><div>Academia</div></div>
+      <div class="main">
+        <h3>Candidaturas <small>14 ativas · 3 lembretes hoje</small></h3>
+        <div class="cols">
+          <div class="col"><h4>Guardadas <span>4</span></h4>
+            <div class="card"><b>AI Trainer, PT</b><p>Outlier · remoto</p><span class="tag">Match 86</span></div>
+            <div class="card"><b>Content reviewer</b><p>TELUS · remoto</p><span class="tag">Match 72</span></div></div>
+          <div class="col"><h4>Candidatei <span>6</span></h4>
+            <div class="card"><b>Translator EN→PT</b><p>Mercor · há 5 dias</p><span class="tag warn">Lembrete em 2 dias</span></div>
+            <div class="card"><b>Data annotator</b><p>Micro1 · há 8 dias</p><span class="tag warn">Fazer follow-up</span></div></div>
+          <div class="col"><h4>Entrevista <span>2</span></h4>
+            <div class="card"><b>Search evaluator</b><p>Appen · quinta 15:00</p><span class="tag">CV v3 · EN</span></div></div>
+          <div class="col"><h4>A trabalhar <span>2</span></h4>
+            <div class="card"><b>Rater, PT-PT</b><p>Welocalize · 18 €/h</p><span class="tag ok">412 € este mês</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div></section>
+
+<section class="block" id="preco"><div class="wrap">
+  <div class="eyebrow"><span class="pill"><i></i>Preço</span></div>
+  <h2>Começa grátis. <span class="serif">Fica com o preço de fundador.</span></h2>
+  <p class="lead">Os primeiros 50 pagam 19 € por mês para sempre, enquanto não cancelarem. Depois sobe para 24 € e, a seguir, para 29 €.</p>
+  <div class="toggle"><div><button class="on">Mensal</button><button>Anual<em>2 meses grátis</em></button></div></div>
+  <div class="plans">
+    <div class="plan">
+      <div class="name">Grátis</div>
+      <p class="desc">Para organizar as primeiras candidaturas.</p>
+      <div class="price"><strong>0 €</strong><span>para sempre</span></div>
+      <ul><li>Quadro de candidaturas com lembretes</li><li>Calculadora com simulações guardadas</li><li>Todas as vagas SOJI (sem pontuação de match)</li><li>Exportação dos teus dados</li></ul>
+      <a class="btn btn-ghost">Criar conta no lançamento</a>
+    </div>
+    <div class="plan pro">
+      <div class="name">SOJI Pro <span class="badge">Fundador · 27 lugares</span></div>
+      <p class="desc">Para quem se candidata a sério e quer saber o que resulta.</p>
+      <div class="price"><s>29 €</s><strong>19 €</strong><span>/ mês</span></div>
+      <p class="note">Preço fixo enquanto mantiveres a subscrição</p>
+      <ul><li>Tudo o que está no Grátis</li><li>Vagas ordenadas pelo teu match</li><li>Market Match semanal com CV e mensagem ajustados</li><li>CVs em 6 línguas, 5 modelos, revisão IA (3 por semana)</li><li>Trabalhos e finanças por projeto</li><li>Academia completa com certificado</li></ul>
+      <a class="btn btn-white">Guardar o meu lugar</a>
+      <div class="seats"><div class="bar"><span></span></div></div>
+    </div>
+  </div>
+  <div class="assure"><span>7 dias grátis, sem cartão</span><span>Cancelas quando quiseres</span><span>Os teus dados são teus</span><span>Pagamento seguro com Stripe</span></div>
+</div></section>
+
+<div class="wordmark">SOJI Pro</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,21 @@
+CREATE TABLE `AppInvitation` (
+  `id` VARCHAR(191) NOT NULL,
+  `email` VARCHAR(191) NOT NULL,
+  `name` VARCHAR(120) NULL,
+  `locale` VARCHAR(8) NOT NULL,
+  `kind` VARCHAR(12) NOT NULL,
+  `accountId` VARCHAR(191) NULL,
+  `tokenHash` VARCHAR(64) NULL,
+  `revision` INTEGER NOT NULL DEFAULT 1,
+  `delivery` VARCHAR(12) NOT NULL,
+  `attemptedAt` DATETIME(3) NOT NULL,
+  `expiresAt` DATETIME(3) NOT NULL,
+  `acceptedAt` DATETIME(3) NULL,
+  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE INDEX `AppInvitation_email_key`(`email`),
+  UNIQUE INDEX `AppInvitation_tokenHash_key`(`tokenHash`),
+  INDEX `AppInvitation_accountId_createdAt_idx`(`accountId`, `createdAt`),
+  INDEX `AppInvitation_createdAt_idx`(`createdAt`),
+  PRIMARY KEY (`id`),
+  CONSTRAINT `AppInvitation_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `AcademyLearner`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

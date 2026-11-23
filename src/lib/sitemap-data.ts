@@ -1,0 +1,158 @@
+import { appDb } from "@/lib/app/db";
+import { memoizeAsync } from "@/lib/memo";
+import { getRoleEntries } from "@/lib/job-collections";
+import { COUNTRIES } from "@/lib/tax/countries";
+import type { MetadataRoute } from "next";
+import { CLUSTERS } from "@/lib/blog-clusters";
+import { prisma } from "@/lib/prisma";
+import { routing } from "@/i18n/routing";
+import { getCollections } from "@/lib/job-collections";
+import { getFacetCollections } from "@/lib/facet-collections";
+import { localizedUrl, sitemapLanguages } from "@/lib/seo";
+import { CV_LOCALES } from "@/lib/cv/constants";
+import { getAcademySettings } from "@/lib/academy/settings";
+import { getCvSettings } from "@/lib/cv/settings";
+
+export type SitemapEntry = MetadataRoute.Sitemap[number];
+type Entry = SitemapEntry;
+
+function latest(dates: (Date | null | undefined)[]) {
+  const times = dates.filter((d): d is Date => !!d).map((d) => d.getTime());
+  return times.length ? new Date(Math.max(...times)) : undefined;
+}
+
+/** One sitemap entry per locale for a logical page, each carrying the full hreflang set. */
+function entries(path: string, extra: Omit<Entry, "url" | "alternates">): Entry[] {
+  const languages = sitemapLanguages(path);
+  return routing.locales.map((locale) => ({
+    url: localizedUrl(locale, path),
+    alternates: { languages },
+    ...extra,
+  }));
+}
+
+/** Every URL of the site that should be indexed, with its hreflang alternates. Built from the database at request time. */
+export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
+  const [articles, collections] = await Promise.all([
+    prisma.article.findMany({
+      where: { published: true },
+      select: { slug: true, updatedAt: true },
+    }),
+    // Active, non-expired jobs + derived category/company pages (default locale is enough
+    // for membership; classification is locale-independent).
+    getCollections(routing.defaultLocale),
+  ]);
+  const { jobs, categories, companies } = collections;
+  const facets = await getFacetCollections(routing.defaultLocale);
+
+  const jobsUpdated = latest(jobs.map((j) => j.updatedAt));
+  const articlesUpdated = latest(articles.map((a) => a.updatedAt));
+
+  // The CV check is only listed while it is switched on, and only in the languages it is written in.
+  const cvLive = (await getCvSettings()).enabled;
+  const cvLanguages = Object.fromEntries(CV_LOCALES.map((l) => [l, localizedUrl(l, "cv-review")]));
+  const cvEntries: Entry[] = cvLive
+    ? CV_LOCALES.map((l) => ({ url: localizedUrl(l, "cv-review"), alternates: { languages: { ...cvLanguages, "x-default": localizedUrl("en", "cv-review") } }, changeFrequency: "monthly" as const, priority: 0.7 }))
+    : [];
+
+  // The Academy: its sales page and the free modules, only while it is open to the public and only in its three languages.
+  const academyEntries: Entry[] = [];
+  if ((await getAcademySettings()).enabled) {
+    const free = await appDb().academyModule.findMany({ where: { published: true, free: true }, orderBy: { order: "asc" }, select: { slug: true, steps: { select: { order: true } } } }).catch(() => []);
+    const paths = ["academy", ...free.flatMap((m) => m.steps.map((s) => `academy/m/${m.slug}/${s.order}`))];
+    for (const path of paths) {
+      const langs = { ...Object.fromEntries(CV_LOCALES.map((l) => [l, localizedUrl(l, path)])), "x-default": localizedUrl("en", path) };
+      for (const l of CV_LOCALES) academyEntries.push({ url: localizedUrl(l, path), alternates: { languages: langs }, changeFrequency: "monthly" as const, priority: path === "academy" ? 0.7 : 0.5 });
+    }
+  }
+
+  const out: Entry[] = [
+    ...cvEntries,
+    ...academyEntries,
+    ...entries("", { lastModified: latest([jobsUpdated, articlesUpdated]), changeFrequency: "daily", priority: 1 }),
+    ...entries("jobs", { lastModified: jobsUpdated, changeFrequency: "daily", priority: 0.9 }),
+    ...entries("blog", { lastModified: articlesUpdated, changeFrequency: "weekly", priority: 0.7 }),
+    ...entries("pay-index", { lastModified: jobsUpdated, changeFrequency: "weekly", priority: 0.8 }),
+    ...entries("pro", { lastModified: new Date("2026-11-16"), changeFrequency: "weekly", priority: 0.8 }),
+    // Free public tools (spec 2026-11-18 §15)
+    ...["tools", "tools/scam-check", "tools/task-rate", "tools/tax-set-aside", "tools/payout-compare", "tools/application-message", "tools/platform-kit"].flatMap((p) =>
+      entries(p, { lastModified: new Date("2026-11-18"), changeFrequency: "monthly", priority: p === "tools" ? 0.7 : 0.6 }),
+    ),
+    ...entries("open-data", { lastModified: new Date("2026-11-05"), changeFrequency: "monthly", priority: 0.7 }),
+    ...CLUSTERS.flatMap((c) => entries(`blog/category/${c}`, { lastModified: articlesUpdated, changeFrequency: "weekly", priority: 0.6 })),
+    ...entries("platforms", { lastModified: latest([jobsUpdated, articlesUpdated]), changeFrequency: "weekly", priority: 0.8 }),
+    ...entries("freelance-calculator", { lastModified: new Date("2026-10-14"), changeFrequency: "monthly", priority: 0.7 }),
+    ...COUNTRIES.flatMap((c) =>
+      entries(`freelance-calculator/${c.slug}`, { lastModified: new Date("2026-10-14"), changeFrequency: "monthly", priority: 0.6 }),
+    ),
+    // Static pages: no lastModified rather than a fake one.
+    ...["about", "privacy", "terms"].flatMap((p) =>
+      entries(p, { changeFrequency: "yearly", priority: 0.3 }),
+    ),
+  ];
+
+  // Aggregator pages — only those with enough jobs (thin pages are noindex and excluded).
+  for (const c of categories.filter((c) => c.indexable)) {
+    out.push(
+      ...entries(`jobs/category/${c.category.slug}`, {
+        lastModified: c.lastModified ?? undefined,
+        changeFrequency: "daily",
+        priority: 0.8,
+      }),
+    );
+  }
+  for (const r of (await getRoleEntries(routing.defaultLocale)).filter((r) => r.indexable)) {
+    out.push(
+      ...entries(`jobs/role/${r.role.slug}`, {
+        lastModified: r.lastModified ?? undefined,
+        changeFrequency: "daily",
+        priority: 0.8,
+      }),
+    );
+  }
+  for (const c of companies.filter((c) => c.indexable)) {
+    out.push(
+      ...entries(`jobs/company/${c.slug}`, {
+        lastModified: c.lastModified ?? undefined,
+        changeFrequency: "daily",
+        priority: 0.8,
+      }),
+    );
+  }
+
+  // Facet pages (language / pay / country / new this week): only those with enough jobs.
+  const facetEntry = (path: string, lm: Date | null) =>
+    entries(path, { lastModified: lm ?? undefined, changeFrequency: "daily", priority: 0.7 });
+  for (const f of facets.languages.filter((x) => x.indexable)) out.push(...facetEntry(`jobs/language/${f.facet.slug}`, f.lastModified));
+  for (const f of facets.pay.filter((x) => x.indexable)) out.push(...facetEntry(`jobs/pay/${f.band}`, f.lastModified));
+  for (const f of facets.countries.filter((x) => x.indexable)) out.push(...facetEntry(`jobs/country/${f.facet.slug}`, f.lastModified));
+  if (facets.newest.count > 0) out.push(...facetEntry("jobs/new", facets.newest.lastModified));
+
+  for (const job of jobs) {
+    out.push(
+      ...entries(`jobs/${job.slug}`, {
+        lastModified: job.updatedAt,
+        changeFrequency: "daily",
+        priority: 0.9,
+      }),
+    );
+  }
+  for (const article of articles) {
+    out.push(
+      ...entries(`blog/${article.slug}`, {
+        lastModified: article.updatedAt,
+        changeFrequency: "monthly",
+        priority: 0.6,
+      }),
+    );
+  }
+
+  return out;
+}
+
+
+/**
+ * The same entries for every sitemap request for ten minutes. A crawler that reads the index and then its 28 children would otherwise
+ * make the server rebuild the whole list (many database reads) 29 times in a row.
+ */
+export const getSitemapEntries = memoizeAsync(buildSitemapEntries, 10 * 60 * 1000);

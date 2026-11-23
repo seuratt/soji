@@ -1,0 +1,95 @@
+import { z } from "zod";
+export const periodSchema = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/);
+export const groupSchema = z.object({
+  platform: z.string().trim().min(1).max(80),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  period: periodSchema,
+});
+const amount = z
+  .string()
+  .trim()
+  .regex(/^\d+(?:[.,]\d{1,2})?$/)
+  .transform((v) => Math.round(Number(v.replace(",", ".")) * 100))
+  .pipe(z.number().int().positive().max(2147483647));
+export const pasteRow = z
+  .object({
+    date: z.string().date(),
+    platform: z.string().trim().min(1).max(80),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    kind: z.enum(["execution", "qualification", "payment"]),
+    value: amount,
+  })
+  .refine((r) => r.kind === "payment" || r.value <= 2400);
+export function statementTotals(
+  expected: number,
+  receipts: { amountCents: number }[],
+  sessions: { minutes: number; timeKind: string | null }[],
+) {
+  const received = receipts.reduce((sum, r) => sum + r.amountCents, 0);
+  const minutes = sessions.reduce((sum, r) => sum + r.minutes, 0);
+  const execution = sessions.reduce(
+    (sum, r) => sum + (r.timeKind === "qualification" ? 0 : r.minutes),
+    0,
+  );
+  return {
+    received,
+    difference: expected - received,
+    minutes,
+    execution,
+    executionRate:
+      execution && receipts.length ? (received * 60) / execution : null,
+    totalRate: minutes && receipts.length ? (received * 60) / minutes : null,
+  };
+}
+
+export function explainedDifference(history: unknown, difference: number) {
+  const latest = Array.isArray(history)
+    ? history
+        .slice()
+        .reverse()
+        .find((h) => h?.mode === "explain")
+    : null;
+  const amount = Number(latest?.amountCents ?? 0);
+  return difference > 0 && Number.isSafeInteger(amount)
+    ? Math.min(difference, Math.max(amount, 0))
+    : 0;
+}
+
+/** Spreadsheets often have separate columns for paid amounts and hours worked. Keep the
+ * original columns available for remapping. Ambiguous rows require an explicit choice. */
+export function sheetMovementColumns(rows: string[][]): string[][] {
+  const header = rows[0] ?? [];
+  if (header.some((v) => /^(type|tipo|kind)$/i.test(v))) return rows;
+  const hour = header.findIndex((v) =>
+    /^(horas|hours|worked hours|horas trabalhadas)$/i.test(v),
+  );
+  const paid = header.findIndex((v) =>
+    /^(payment|pago|pagamento|recebido|received|amount|importe|valor)$/i.test(
+      v,
+    ),
+  );
+  if (hour < 0 && paid < 0) return rows;
+  return [
+    ["kind", "value", ...header],
+    ...rows.slice(1).map((r) => {
+      const h = r[hour] ?? "",
+        p = r[paid] ?? "";
+      if (Boolean(h) === Boolean(p)) return ["", "", ...r];
+      return [h ? "execution" : "payment", h || p, ...r];
+    }),
+  ];
+}
+
+/** Keep source dates unmodified until the person confirms the sheet's date order. */
+export function sheetDate(raw: string, order: "" | "mdy" | "dmy"): string {
+  if (!order) return raw;
+  const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec(raw.trim());
+  if (!parts) return raw;
+  const [, first, second, year] = parts;
+  const [month, day] = order === "mdy" ? [first!, second!] : [second!, first!];
+  return [
+    year!.length === 2 ? "20" + year : year,
+    month.padStart(2, "0"),
+    day.padStart(2, "0"),
+  ].join("-");
+}

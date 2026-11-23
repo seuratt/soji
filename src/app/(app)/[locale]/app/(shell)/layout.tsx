@@ -1,0 +1,43 @@
+import { getAppSettings } from "@/lib/app/settings";
+import { redirect } from "next/navigation";
+import { localizedPath } from "@/lib/seo";
+import { headers } from "next/headers";
+import { safeNext } from "@/lib/app/auth-helpers";
+import { AppShell } from "@/components/app/app-shell";
+import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
+import { currentAccess } from "@/lib/app/entitlements-server";
+import { FEATURES } from "@/lib/app/entitlements";
+import { appLogout } from "@/app/actions/app-auth";
+import { academyVisible } from "@/lib/academy/gate";
+
+/** Signed-in area with the sidebar (APP-021). Signed out → the app sign-in page. */
+export default async function ShellLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const { account, ent } = await currentAccess();
+  // QA B-08: the proxy passes the requested path (x-app-path), so a deep link (e.g. from a reminder e-mail) survives the sign-in.
+  if (!account) {
+    const next = safeNext((await headers()).get("x-app-path"));
+    // Spec SOJI Pro promo §1: someone signed out opening the app's home sees the public SOJI Pro page (with a sign-in link);
+    // deep links (from e-mails) still go to the sign-in page and come back after it.
+    if (!next || /^\/(?:(?:pt|es)\/)?app\/?$/.test(next)) redirect(localizedPath(locale, "pro"));
+    redirect(appPath(locale, next ? `/login?next=${encodeURIComponent(next)}` : "/login"));
+  }
+  const copy = APP_COPY[appLocale(locale)];
+  return (
+    <AppShell
+      locale={locale}
+      base={appPath(locale)}
+      copy={copy}
+      user={{ name: account.name, email: account.email }}
+      plan={ent.plan}
+      paid={ent.paid}
+      readOnly={ent.readOnly}
+      trialDaysLeft={account.trialEndsAt ? Math.max(0, Math.ceil((account.trialEndsAt.getTime() - Date.now()) / 86_400_000)) : null}
+      locked={FEATURES.filter((f) => !ent.can(f, "view"))}
+      hidden={[...((await academyVisible()) ? [] : ["academy"]), ...((await getAppSettings()).interviewEnabled ? [] : ["interview"]), ...((await getAppSettings()).plusEnabled || (await getAppSettings()).packsEnabled ? [] : ["human-review"])]}
+      signOut={appLogout}
+    >
+      {children}
+    </AppShell>
+  );
+}

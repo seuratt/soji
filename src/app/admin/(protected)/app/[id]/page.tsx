@@ -1,0 +1,243 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { accountsHref, parseAccountsParams } from "@/lib/admin/app-accounts-config";
+import { inboxAccountHref, parseAccountsReturn } from "@/lib/admin/account-support-navigation";
+import { readSubscriberFile } from "@/lib/admin/subscriber-file";
+import { categories, label, languages, parseInboxParams, reopenReasons, resolveReasons, states, type InboxParams } from "@/lib/admin/support-inbox-config";
+import { PageHeader } from "@/components/admin/page-header";
+import { SectionCard } from "@/components/admin/section-card";
+import { StatusPill, type Tone } from "@/components/admin/status-pill";
+import { ResponsiveTable } from "@/components/admin/responsive-table";
+import { ConfirmSubmit } from "@/components/admin/confirm-submit";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { InvitationPill, InvitationTimestamp } from "../invitation-presentation";
+import { editSubscriber, forceDowngrade, giveCredit, grantTestPlan } from "../../../subscriber-actions";
+
+export const dynamic = "force-dynamic";
+const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "—");
+const when = (d: Date) => d.toISOString().slice(0, 16).replace("T", " ");
+const eur = (c: number | null) => (c == null ? "—" : new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(c / 100));
+const dateTime = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Lisbon" });
+const contrast: Partial<Record<Tone, string>> = {
+  neutral: "text-neutral-700 dark:text-neutral-300",
+  info: "text-blue-800 dark:text-blue-300", success: "text-green-800 dark:text-green-300",
+  warning: "text-amber-900 dark:text-amber-300",
+};
+const statusTone: Record<string, Tone> = {
+  NEW: "info", IN_PROGRESS: "neutral", WAITING_CUSTOMER: "warning", WAITING_TEAM: "warning", RESOLVED: "success",
+};
+const auditActions: Record<string, string> = {
+  VIEW: "Consulta", EDIT: "Edição", CREDIT: "Crédito", DOWNGRADE: "Alteração de acesso",
+  TEST_ACCESS: "Acesso de teste", SUPPORT_CHANGE: "Alteração no pedido", INVITE: "Convite",
+};
+const auditReasons: Record<string, string> = {
+  SUBSCRIBER_FILE: "Ficha da conta", SUPPORT_CONVERSATION: "Conversa de suporte", ACCOUNT_CORRECTION: "Correção da conta",
+  SUBSCRIPTION_CREDIT: "Crédito de subscrição", MANUAL_DOWNGRADE: "Mudança para gratuito", INTERNAL_TEST: "Teste interno",
+  REPLY: "Resposta pública", NOTE: "Nota interna", ESCALATE: "Escalamento", ASSIGN: "Atribuição", SET_PRIORITY: "Alteração de prioridade",
+  INVITE_ISSUED: "Convite emitido", INVITE_RESENT: "Convite reenviado", INVITE_SENT: "Email enviado",
+  INVITE_FAILED: "Falha no envio", INVITE_UNKNOWN: "Envio por confirmar", INVITE_ACCEPTED: "Convite aceite", INVITE_FILE: "Ficha do convite",
+  ...resolveReasons, ...reopenReasons,
+};
+const ticketRef = (id: string) => `SA-${id.slice(-8)}`;
+
+export default async function SubscriberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<InboxParams> }) {
+  const [{ id }, origin] = await Promise.all([params, searchParams]);
+  const fromSupport = origin.from === "support";
+  const {
+    account: acc, accessSummary, profile, events, apps, weekly, audit, conversations, conversationCount,
+    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription,
+  } = await readSubscriberFile(id, fromSupport ? origin.ticket : undefined);
+  const accountsBack = canManage
+    ? origin.from === "accounts" ? accountsHref(parseAccountsParams(origin)) : parseAccountsReturn(origin.accountsReturn)
+    : undefined;
+  const inboxFilters = parseInboxParams(fromSupport ? origin : { view: "all" });
+  const supportBack = canSupport && fromSupport ? inboxAccountHref(inboxFilters, sourceTicketId, accountsBack) : undefined;
+  const accountConversationsHref = inboxAccountHref({ ...parseInboxParams({ view: "all" }), account: id }, undefined, accountsBack);
+  const ticketHref = (ticket: string) => inboxAccountHref(inboxFilters, ticket, accountsBack);
+  const subscriptionInProgress = subscription.associated || subscription.checkoutPending;
+  const roles = Array.isArray(profile?.targetRoles) ? profile.targetRoles.filter((role): role is string => typeof role === "string").join(", ") : "—";
+  const fact = (k: string, v: React.ReactNode) => (
+    <div className="flex justify-between gap-4 text-sm">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd className="min-w-0 text-right wrap-anywhere">{v}</dd>
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-6">
+      {(supportBack || accountsBack) && <nav aria-label="Voltar à origem" className="flex flex-wrap gap-x-4">
+        {supportBack && <Link href={supportBack} prefetch={false} className="flex min-h-11 w-fit items-center gap-2 rounded-sm text-sm font-medium underline underline-offset-4">
+          <ArrowLeft className="size-4" aria-hidden /> {sourceTicketId ? "Voltar ao pedido" : "Voltar a Suporte"}
+        </Link>}
+        {accountsBack && <Link href={accountsBack} prefetch={false} className="flex min-h-11 w-fit items-center gap-2 rounded-sm text-sm font-medium underline underline-offset-4">
+          <ArrowLeft className="size-4" aria-hidden /> Voltar a Contas
+        </Link>}
+      </nav>}
+      <PageHeader title={acc.name || acc.email} description={acc.email} className="[&_h1]:wrap-anywhere [&_p]:wrap-anywhere" actions={
+        <StatusPill tone={acc.emailVerifiedAt ? "success" : "warning"} className={contrast[acc.emailVerifiedAt ? "success" : "warning"]}>
+          {acc.emailVerifiedAt ? "Email confirmado" : "Email por confirmar"}
+        </StatusPill>
+      } />
+
+      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+        <SectionCard title="Conta e acesso">
+          <dl className="grid gap-2">
+            {fact("Acesso efetivo", <StatusPill tone={accessSummary.tone} className={`whitespace-normal ${contrast[accessSummary.tone] ?? ""}`}>{accessSummary.label}</StatusPill>)}
+            {fact("Motivo", accessSummary.reason)}
+            {fact("Cobrança", subscription.associated ? (accessSummary.plan === "PAST_DUE" ? "Pagamento em atraso" : "Subscrição associada") : "Sem subscrição")}
+            {fact("Conta criada", day(acc.createdAt))}
+            {fact("Email confirmado em", day(acc.emailVerifiedAt))}
+            {fact("Fim do trial", day(acc.trialEndsAt))}
+            {fact("Fim do período", day(acc.currentPeriodEnd))}
+            {canManage && fact("Onboarding", `${Math.min(acc.onboardingStep ?? 0, 5)}/5`)}
+            {canManage && fact("Lista de espera", day(acc.waitlistAt))}
+            {fact("Idioma", label(languages, acc.locale))}
+            {canManage && fact("Fuso horário", acc.timezone)}
+            {canReadBilling && fact("Meses de crédito", acc.creditMonths)}
+            {canReadBilling && fact("Referência Stripe", subscription.reference ?? "—")}
+          </dl>
+        </SectionCard>
+
+        {conversationCount !== null && <SectionCard title="Conversas de suporte" description={
+          conversationCount === 1 ? "1 pedido em aberto" : `${conversationCount} pedidos em aberto`
+        }>
+          {canSupport && <>
+            {conversations.length ? <ul className="divide-y">
+              {conversations.map(conversation => {
+                const tone = statusTone[conversation.status] ?? "neutral";
+                return <li key={conversation.id} className="grid gap-1 py-2 first:pt-0">
+                  <Link href={ticketHref(conversation.id)} prefetch={false} className="w-fit max-w-full rounded-sm text-sm font-medium underline underline-offset-4 wrap-anywhere">
+                    {ticketRef(conversation.id)} · {conversation.subject}
+                  </Link>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <StatusPill tone={tone} className={contrast[tone]}>{label(states, conversation.status)}</StatusPill>
+                    <span>{label(categories, conversation.category)}</span>
+                    <time dateTime={conversation.lastPublicAt.toISOString()}>{dateTime.format(conversation.lastPublicAt)}</time>
+                  </div>
+                </li>;
+              })}
+            </ul> : <p className="text-sm text-muted-foreground">Sem conversas associadas.</p>}
+            <Button asChild variant="outline" size="sm" className="mt-3 min-h-10">
+              <Link href={accountConversationsHref} prefetch={false}>Ver todos os pedidos da conta</Link>
+            </Button>
+          </>}
+        </SectionCard>}
+      </div>
+
+      {(canManage || canCredit || canReadBilling) && <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+        {canManage && <SectionCard title="Profile" description="Each change is logged.">
+          <dl className="mb-3 grid gap-1.5">
+            {fact("Country", profile?.country ?? "—")}
+            {fact("Field", profile?.targetField ?? "—")}
+            {fact("Target roles", roles)}
+          </dl>
+          {canEdit && <form action={editSubscriber} className="grid gap-3">
+            <input type="hidden" name="id" value={id} />
+            <div className="grid gap-1.5">
+              <Label htmlFor="name">Name</Label>
+              <Input id="name" name="name" defaultValue={acc.name} maxLength={120} />
+            </div>
+            {profile && (
+              <div className="grid gap-1.5">
+                <Label htmlFor="headline">Headline</Label>
+                <Input id="headline" name="headline" defaultValue={profile.headline ?? ""} maxLength={160} />
+              </div>
+            )}
+            <Button type="submit" size="sm" variant="outline" className="justify-self-start">
+              Save
+            </Button>
+          </form>}
+        </SectionCard>}
+
+        {(canEdit || canCredit || canReadBilling) && <SectionCard title="Actions" description="Each one asks for confirmation and is logged.">
+          {canCredit && <form action={giveCredit} className="grid gap-2">
+            <input type="hidden" name="id" value={id} />
+            <Label htmlFor="months">Give free months</Label>
+            <div className="flex gap-2">
+              <Input id="months" name="months" type="number" min={1} max={12} defaultValue={1} className="w-20" />
+              <Input name="note" placeholder="Reason (internal)" maxLength={200} />
+            </div>
+            <p className="text-xs text-muted-foreground">Recorded on the account. The Stripe coupon is applied once billing is live (APP-042).</p>
+            <ConfirmSubmit message="Give these free months to this person?">Give months</ConfirmSubmit>
+          </form>}
+          {canEdit && <form action={grantTestPlan} className="grid gap-2 border-t pt-3">
+            <input type="hidden" name="id" value={id} />
+            <p className="text-sm">Test plan (ACTIVE, 30 days, no Stripe)</p>
+            <p className="text-xs text-muted-foreground">For testing paid features before billing is live. Logged.</p>
+            <ConfirmSubmit message="Give this account ACTIVE for 30 days without payment?" disabled={subscriptionInProgress}>
+              Give test plan
+            </ConfirmSubmit>
+          </form>}
+          {canEdit && <form action={forceDowngrade} className="grid gap-2 border-t pt-3">
+            <input type="hidden" name="id" value={id} />
+            <p className="text-sm">Force read-only (plan FREE)</p>
+            <p className="text-xs text-muted-foreground">{subscriptionInProgress ? "This account has a subscription or a pending checkout." : "Only for accounts without a Stripe subscription."}</p>
+            <ConfirmSubmit message="Move this account to FREE (read-only) now?" variant="destructive" disabled={subscriptionInProgress || acc.plan === "FREE"}>
+              Force downgrade
+            </ConfirmSubmit>
+          </form>}
+          {canReadBilling && <div className="grid gap-1 border-t pt-3">
+            <p className="text-sm">Refund</p>
+            <p className="text-xs text-muted-foreground">Needs Stripe (APP-004). Until then, refunds are done in the Stripe dashboard.</p>
+          </div>}
+        </SectionCard>}
+      </div>}
+
+      {invitation && <SectionCard title="Convite" action={<InvitationPill state={invitation.state} />}>
+        <dl className="grid gap-2">
+          {fact("Última tentativa", <InvitationTimestamp value={invitation.attemptedAt} />)}
+          {fact("Aceite em", <InvitationTimestamp value={invitation.acceptedAt} />)}
+        </dl>
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/admin/app/invites/${invitation.id}`} prefetch={false}>Abrir convite</Link>
+        </Button>
+      </SectionCard>}
+
+      {canManage && <div className="grid gap-4 lg:grid-cols-2">
+        <SectionCard title="Applications by status">
+          {apps.length ? (
+            <ul className="grid gap-1.5 text-sm">
+              {apps.map((a) => (
+                <li key={a.status} className="flex justify-between">
+                  <span>{a.status}</span>
+                  <span className="tabular-nums">{a._count}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">No applications.</p>
+          )}
+        </SectionCard>
+        <SectionCard title="Weekly Market Match" action={canReadAudit ? <Link className="text-sm underline" href="/admin/app/weekly">Queue</Link> : undefined}>
+          <ResponsiveTable data={weekly} rowKey={(w) => w.id} columns={[{ key: "w", header: "Week", primary: true, cell: (w) => day(w.weekOf) }, { key: "s", header: "Status", cell: (w) => w.status }]} empty="None yet." />
+        </SectionCard>
+      </div>}
+
+      {canReadBilling && <SectionCard title="Subscription events" description="Written by the Stripe webhook and by the actions above.">
+        <ResponsiveTable data={events} rowKey={(e) => e.id} columns={[{ key: "at", header: "When", primary: true, cell: (e) => when(e.at) }, { key: "t", header: "Type", cell: (e) => e.type }, { key: "a", header: "Amount", cell: (e) => eur(e.amountCents) }, { key: "m", header: "Details", cell: (e) => <span className="text-xs text-muted-foreground break-all">{e.stripeRef ?? "—"}</span> }]} empty="No events." />
+      </SectionCard>}
+
+      {canReadAudit && <SectionCard title="Auditoria" description="Últimos 30 acessos e alterações à conta e aos pedidos e convites associados.">
+        <ResponsiveTable data={audit} rowKey={(entry) => entry.id} columns={[
+          { key: "at", header: "Data", primary: true, cell: (entry) => <time dateTime={entry.at.toISOString()}>{dateTime.format(entry.at)}</time> },
+          { key: "actor", header: "Operador", cell: (entry) => <span className="wrap-anywhere">{entry.adminEmail || "Titular do email"}
+            {entry.capability && <span className="block text-xs text-muted-foreground">{entry.capability}</span>}
+          </span> },
+          { key: "target", header: "Objeto", cell: (entry) => entry.targetType === "ACCOUNT" ? "Conta"
+            : entry.targetType === "APP_INVITE" ? canManage
+              ? <Link prefetch={false} href={`/admin/app/invites/${entry.accountId}`} className="rounded-sm underline underline-offset-4">Convite</Link>
+              : "Convite"
+            : canSupport
+            ? <Link prefetch={false} href={ticketHref(entry.accountId)} className="rounded-sm underline underline-offset-4">{ticketRef(entry.accountId)}</Link>
+            : `Pedido ${ticketRef(entry.accountId)}` },
+          { key: "action", header: "Ação", cell: (entry) => <>{auditActions[entry.action] ?? entry.action}
+            {entry.field && <span className="block text-xs text-muted-foreground wrap-anywhere">{entry.field}</span>}
+          </> },
+          { key: "reason", header: "Motivo", cell: (entry) => entry.reason ? auditReasons[entry.reason] ?? entry.reason : "—" },
+          { key: "outcome", header: "Resultado", cell: (entry) => ({ APPLIED: "Registado", FAILED: "Falhou", UNKNOWN: "Por confirmar" }[entry.outcome ?? ""] ?? entry.outcome ?? "—") },
+        ]} empty="Sem registos de auditoria." />
+      </SectionCard>}
+    </div>
+  );
+}

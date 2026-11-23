@@ -1,0 +1,81 @@
+import { appDb } from "@/lib/app/db";
+
+/**
+ * Annual income report (spec docs/ESPECIFICACAO_FEATURES_LANCAMENTO_2026-11-18.md §5): totals by platform and by month in the
+ * finance currency (ECB rate frozen when each entry was saved), original currencies, hours, real per-hour and expenses, plus
+ * what the active tax-vault set says to put aside. Pure `aggregate` + a loader.
+ */
+export type ReportEntry = { date: string; kind: "INCOME" | "EXPENSE"; status: "PAID" | "PENDING"; platform: string | null; amountCents: number; currency: string; baseCents: number | null };
+export type ReportSession = { platform: string; minutes: number };
+
+export type AnnualReport = {
+  year: number;
+  base: string;
+  paidCents: number;
+  pendingCents: number;
+  expensesCents: number;
+  netCents: number;
+  minutes: number;
+  months: { month: string; paidCents: number; expensesCents: number }[];
+  platforms: { platform: string; paidCents: number; minutes: number; perHourCents: number | null }[];
+  currencies: { currency: string; cents: number }[];
+  asidePercent: number | null;
+  asideCents: number | null;
+};
+
+export function aggregate(year: number, base: string, entries: ReportEntry[], sessions: ReportSession[], asidePercent: number | null): AnnualReport {
+  const inYear = entries.filter((e) => e.date.startsWith(`${year}-`));
+  const paid = inYear.filter((e) => e.kind === "INCOME" && e.status === "PAID");
+  const b = (e: ReportEntry) => e.baseCents ?? 0;
+  const sum = (xs: ReportEntry[]) => xs.reduce((s, e) => s + b(e), 0);
+  const paidCents = sum(paid);
+  const expensesCents = sum(inYear.filter((e) => e.kind === "EXPENSE"));
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const m = `${year}-${String(i + 1).padStart(2, "0")}`;
+    return { month: m, paidCents: sum(paid.filter((e) => e.date.startsWith(m))), expensesCents: sum(inYear.filter((e) => e.kind === "EXPENSE" && e.date.startsWith(m))) };
+  });
+  const names = new Map<string, string>();
+  for (const e of paid) if (e.platform) names.set(e.platform.toLowerCase(), names.get(e.platform.toLowerCase()) ?? e.platform);
+  for (const s of sessions) names.set(s.platform.toLowerCase(), names.get(s.platform.toLowerCase()) ?? s.platform);
+  const platforms = [...names.entries()]
+    .map(([key, platform]) => {
+      const p = sum(paid.filter((e) => e.platform?.toLowerCase() === key));
+      const minutes = sessions.filter((s) => s.platform.toLowerCase() === key).reduce((s, x) => s + x.minutes, 0);
+      return { platform, paidCents: p, minutes, perHourCents: minutes >= 30 && p > 0 ? Math.round((p * 60) / minutes) : null };
+    })
+    .sort((a, b2) => b2.paidCents - a.paidCents);
+  const byCur = new Map<string, number>();
+  for (const e of paid) byCur.set(e.currency, (byCur.get(e.currency) ?? 0) + e.amountCents);
+  return {
+    year,
+    base,
+    paidCents,
+    pendingCents: sum(inYear.filter((e) => e.kind === "INCOME" && e.status === "PENDING")),
+    expensesCents,
+    netCents: paidCents - expensesCents,
+    minutes: sessions.reduce((s, x) => s + x.minutes, 0),
+    months,
+    platforms,
+    currencies: [...byCur.entries()].map(([currency, cents]) => ({ currency, cents })).sort((a, b2) => b2.cents - a.cents),
+    asidePercent,
+    asideCents: asidePercent == null ? null : Math.round((paidCents * asidePercent) / 100),
+  };
+}
+
+export async function loadAnnualReport(account: { id: string; financeCurrency: string }, year: number): Promise<AnnualReport> {
+  const from = new Date(`${year}-01-01T00:00:00Z`);
+  const to = new Date(`${year + 1}-01-01T00:00:00Z`);
+  const [entries, sessions, vault] = await Promise.all([
+    appDb().finEntry.findMany({ where: { accountId: account.id, date: { gte: from, lt: to } }, orderBy: { date: "asc" } }),
+    appDb().proSession.findMany({ where: { accountId: account.id, date: { gte: from, lt: to } }, select: { platform: true, minutes: true } }),
+    appDb().taxProfile.findFirst({ where: { accountId: account.id, active: true } }),
+  ]);
+  const lines = vault && Array.isArray(vault.lines) ? (vault.lines as { percent: number }[]) : null;
+  return aggregate(
+    year,
+    account.financeCurrency,
+    entries.map((e) => ({ date: e.date.toISOString().slice(0, 10), kind: e.kind as ReportEntry["kind"], status: e.status as ReportEntry["status"], platform: e.platform, amountCents: e.amountCents, currency: e.currency, baseCents: e.baseCurrency === account.financeCurrency ? e.amountBaseCents : null })),
+    sessions,
+    lines ? Math.round(lines.reduce((s, l) => s + (Number(l.percent) || 0), 0) * 10) / 10 : null,
+  );
+}

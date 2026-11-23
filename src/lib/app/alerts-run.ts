@@ -1,0 +1,53 @@
+import { appDb } from "@/lib/app/db";
+import { absoluteUrl } from "@/lib/site";
+import { getEntitlement } from "@/lib/app/entitlements";
+import { jobsForAccount } from "@/lib/app/jobs-feed";
+import { notify } from "@/lib/app/notifications";
+import { appLocale, appPath } from "@/lib/app/copy";
+import { JOBS_COPY } from "@/lib/app/copy-jobs";
+import { sendTransactional } from "@/lib/mail/transactional";
+import { renderAppEmail } from "@/lib/mail/layout";
+
+const BATCH = 100;
+const MAX_IN_MAIL = 10;
+const DAY = 86_400_000;
+
+/**
+ * Job alerts (APP-081), once a day (~08:00 Lisbon): the new jobs that fit the person's profile since the last alert. DAILY
+ * preferences (and old INSTANT ones: owner 2026-11-13, everyone sees jobs at the same time and Pro's edge is this daily
+ * e-mail), WEEKLY ones on Mondays (UTC day). Paid plans only; nothing new → nothing sent.
+ */
+export async function runJobAlerts(now = new Date()) {
+  const monday = now.getUTCDay() === 1;
+  const where = { frequency: { in: monday ? ["DAILY", "INSTANT", "WEEKLY"] : ["DAILY", "INSTANT"] }, OR: [{ lastSentAt: null }, { lastSentAt: { lt: new Date(now.getTime() - 20 * 3_600_000) } }] };
+  const prefs = await appDb().jobAlertPref.findMany({ where, orderBy: { lastSentAt: { sort: "asc", nulls: "first" } }, take: BATCH });
+  const accounts = new Map((await appDb().academyLearner.findMany({ where: { id: { in: prefs.map((p) => p.accountId) }, deletedAt: null } })).map((a) => [a.id, a]));
+
+  let sent = 0;
+  let empty = 0;
+  for (const pref of prefs) {
+    const acc = accounts.get(pref.accountId);
+    if (!acc || !getEntitlement(acc, now).can("alerts", "view")) continue;
+    const back = (pref.frequency === "WEEKLY" ? 7 : 1) * DAY;
+    const since = pref.lastSentAt ?? new Date(now.getTime() - back);
+    const l = appLocale(acc.locale);
+    const jobs = ((await jobsForAccount(acc.id, l, 60, { early: true })) ?? []).filter((j) => new Date(j.createdAt) > since && j.elig.status !== "no" && !j.status);
+    await appDb().jobAlertPref.update({ where: { accountId: acc.id }, data: { lastSentAt: now } });
+    if (!jobs.length) {
+      empty++;
+      continue;
+    }
+    const c = JOBS_COPY[l].mail;
+    const list = jobs
+      .slice(0, MAX_IN_MAIL)
+      .map((j) => `• ${j.title} — ${j.company}\n  ${absoluteUrl(`${l === "en" ? "" : `/${l}`}/jobs/${j.slug}`)}`)
+      .join("\n");
+    const n = String(jobs.length);
+    const href = appPath(l, "/jobs");
+    await notify(acc.id, "NEW_JOBS", c.notify.replace("{n}", n), { href });
+    const { html, text } = renderAppEmail({ locale: l, heading: c.heading, body: c.body.replace("{list}", list), button: { label: c.button, href: absoluteUrl(href) } });
+    await sendTransactional({ to: acc.email, subject: c.subject.replace("{n}", n), html, text, tag: "job_alert", locale: l });
+    sent++;
+  }
+  return { considered: prefs.length, sent, empty };
+}

@@ -1,0 +1,231 @@
+{
+ "hub": {
+  "metaTitle": "Strumenti gratuiti per il lavoro da remoto e l’addestramento di IA",
+  "metaDescription": "Controlla se un’offerta di lavoro ha segnali di truffa, converti il pagamento a compito in tariffa oraria, vedi quanto mettere da parte per le tasse e confronta i modi per farti pagare. Gratis, senza account.",
+  "eyebrow": "Strumenti gratuiti",
+  "title": "Strumenti per il lavoro da remoto",
+  "intro": "Gratis, senza account, non viene salvato nulla. Pensati per chi si candida e lavora su piattaforme di addestramento di IA e dati.",
+  "open": "Apri",
+  "tools": {
+   "scam": "Controllare i segnali di truffa in un’offerta",
+   "taskRate": "Convertire il pagamento a compito in tariffa oraria",
+   "vault": "Quanto mettere da parte per le tasse",
+   "payout": "Wise vs Payoneer vs PayPal",
+   "message": "Scrivere un breve messaggio di candidatura",
+   "calculator": "Calcolatore di tasse freelance",
+   "payIndex": "Quanto pagano le piattaforme all’ora"
+  }
+ },
+ "scam": {
+  "metaTitle": "Controllo truffe nelle offerte di lavoro: incolla il messaggio e vedi i segnali",
+  "metaDescription": "Incolla un’offerta, un messaggio di un recruiter o un annuncio e vedi i segnali di truffa che contiene: quote, cripto, Telegram, assegni falsi, domini falsi. Gratis; nulla esce dal tuo browser.",
+  "eyebrow": "Controllo truffe",
+  "title": "Questa offerta è una truffa?",
+  "titleSerif": "Controlla i segnali d’allarme.",
+  "intro": "Incolla il messaggio, l’email o l’annuncio. Cerchiamo i segnali descritti dagli avvisi ufficiali e spieghiamo ciascuno. Nulla esce dal tuo browser.",
+  "label": "Offerta, messaggio o annuncio",
+  "placeholder": "Incolla il testo qui…",
+  "button": "Controlla",
+  "example": "Prova un esempio",
+  "exampleText": "Hi! We found your resume and you have been selected for a remote optimization job. Earn $300 per day, no experience needed. Contact our HR mentor on Telegram t.me/hr_team. To unlock your first commission, deposit 50 USDT. Limited spots, reply today only!",
+  "clear": "Cancella",
+  "privacy": "Il controllo avviene nel tuo browser. Il testo non viene inviato né salvato.",
+  "levels": {
+   "high": "Segnali d’allarme forti",
+   "low": "Alcuni segnali d’allarme",
+   "none": "Nessuno di questi segnali d’allarme trovato"
+  },
+  "levelBody": {
+   "high": "Non pagare, non condividere codici o documenti e non passare a un’app di messaggi prima di aver verificato l’azienda sul suo sito ufficiale.",
+   "low": "Controlla i punti qui sotto prima di rispondere. Da soli non provano una truffa.",
+   "none": "Questo non prova che l’offerta sia vera. Fai sempre i controlli qui sotto prima di condividere documenti o iniziare."
+  },
+  "found": "Trovato nel testo:",
+  "severity": {
+   "high": "Alto",
+   "medium": "Medio",
+   "low": "Basso"
+  },
+  "signals": {
+   "pay_fee": {
+    "title": "Ti chiede di pagare per iniziare",
+    "body": "Aziende e piattaforme vere non fanno pagare iscrizione, formazione, kit o certificati prima del lavoro."
+   },
+   "fake_check": {
+    "title": "Manda un assegno per comprare attrezzatura",
+    "body": "Un classico: l’assegno risulta scoperto dopo che hai inviato soldi o comprato attrezzatura dal loro fornitore."
+   },
+   "crypto": {
+    "title": "Pagamenti in cripto",
+    "body": "Pagare o essere pagati in USDT, Bitcoin o altre cripto è un segnale frequente delle truffe dei compiti."
+   },
+   "gift_cards": {
+    "title": "Carte regalo",
+    "body": "Nessun lavoro legittimo ti chiede di comprare o pagare con carte regalo."
+   },
+   "deposit_unlock": {
+    "title": "Deposito per sbloccare i guadagni",
+    "body": "Dover depositare o \"ricaricare\" per sbloccare compiti, prelevare o coprire un saldo negativo è il modo in cui le truffe dei compiti si prendono i soldi."
+   },
+   "task_scam": {
+    "title": "Compiti semplici di \"ottimizzazione\" o valutazione a provvigione",
+    "body": "Mettere like ai video, valutare prodotti o \"ottimizzare ordini\" a provvigione è la facciata abituale delle truffe dei compiti."
+   },
+   "chat_app": {
+    "title": "Sposta il processo su Telegram o WhatsApp",
+    "body": "Le piattaforme gestiscono le candidature sul proprio sito. Colloqui e inserimento solo via chat sono un segnale d’allarme."
+   },
+   "sensitive_data": {
+    "title": "Chiede presto password, codici o foto del documento",
+    "body": "Non condividere mai password, codici monouso, accessi bancari o fronte e retro del documento con un recruiter."
+   },
+   "lookalike": {
+    "title": "Link che imita una piattaforma nota",
+    "body": "Il link usa il nome di una piattaforma su un altro dominio. Apri la piattaforma digitando tu l’indirizzo ufficiale."
+   },
+   "free_email": {
+    "title": "Recruiter con email gratuita",
+    "body": "Le aziende assumono dal proprio dominio. Un indirizzo Gmail o Outlook che dice di essere di un’azienda è un segnale d’allarme."
+   },
+   "unsolicited": {
+    "title": "Selezionato senza candidarti",
+    "body": "\"Abbiamo trovato il tuo CV\" o \"sei stato selezionato\" per un ruolo a cui non ti sei candidato: così iniziano molte truffe."
+   },
+   "too_good": {
+    "title": "Paga troppo buona per lo sforzo",
+    "body": "Una paga giornaliera molto alta o oraria alta senza esperienza serve a metterti fretta."
+   },
+   "urgency": {
+    "title": "Pressione a rispondere subito",
+    "body": "\"Solo oggi\" o \"posti limitati\" serve a non farti controllare."
+   },
+   "short_link": {
+    "title": "Link abbreviato",
+    "body": "I link brevi nascondono la destinazione. Controlla l’indirizzo reale prima di aprirlo."
+   }
+  },
+  "always": {
+   "title": "Controlla sempre",
+   "items": [
+    "Cerca tu l’azienda e candidati dal suo sito ufficiale, non da un link nel messaggio.",
+    "Controlla che il dominio dell’email corrisponda al sito dell’azienda.",
+    "Non pagare mai per ottenere un lavoro, una formazione o attrezzatura.",
+    "Non condividere mai password, codici monouso o accessi bancari."
+   ]
+  },
+  "sources": "Basato sugli avvisi ufficiali della FTC (USA) e dell’FBI IC3.",
+  "sourceFtc": "FTC: truffe di lavoro",
+  "sourceIc3": "FBI IC3: truffe dei compiti da casa",
+  "disclaimer": "Controllo automatico che cerca segnali noti. Può non cogliere trucchi nuovi e non conferma che un’offerta sia vera.",
+  "report": "Hai perso soldi? Contatta subito la tua banca e sporgi denuncia."
+ },
+ "taskRate": {
+  "metaTitle": "Calcolatore da pagamento a compito a tariffa oraria",
+  "metaDescription": "Vedi quanto paga davvero un compito all’ora: inserisci il pagamento per compito e i minuti che richiede, confrontalo con la tua tariffa obiettivo. Gratis, senza account.",
+  "eyebrow": "Da compito a ora",
+  "title": "Quanto paga questo compito all’ora?",
+  "intro": "Molte piattaforme pagano a compito. Inserisci quanto paga un compito e quanto ci metti, e vedi la tariffa oraria che c’è dietro.",
+  "pay": "Pagamento per compito",
+  "minutes": "Minuti per compito",
+  "target": "La tua tariffa obiettivo all’ora (facoltativa)",
+  "currency": "Valuta",
+  "hourly": "All’ora",
+  "tasksPerHour": "Compiti all’ora",
+  "above": "{pct}% sopra il tuo obiettivo",
+  "below": "{pct}% sotto il tuo obiettivo",
+  "fastest": "Per raggiungere l’obiettivo, un compito può durare al massimo {min} min.",
+  "note": "Conta il tempo per leggere le istruzioni e le revisioni non pagate, non solo il compito."
+ },
+ "vault": {
+  "metaTitle": "Calcolatore: quanto mettere da parte per le tasse da ogni pagamento",
+  "metaDescription": "Scegli il paese e il reddito annuo previsto e vedi quale parte di ogni pagamento mettere da parte per tasse e contributi, voce per voce. Stima, gratis.",
+  "eyebrow": "Mettere da parte per le tasse",
+  "title": "Quanto devo mettere da parte da ogni pagamento?",
+  "intro": "Con le stesse regole del nostro calcolatore di tasse freelance: la parte di ogni pagamento da tenere per tasse e contributi, voce per voce.",
+  "country": "Paese",
+  "yearly": "Reddito annuo previsto ({currency})",
+  "payment": "Un pagamento ricevuto ({currency})",
+  "suggested": "Metti da parte circa il {pct}% di ogni pagamento",
+  "fromPayment": "Da questo pagamento",
+  "total": "Totale da mettere da parte",
+  "keep": "Per te",
+  "lines": {
+   "incomeTax": "Imposta sul reddito",
+   "selfEmploymentTax": "Imposta degli autonomi",
+   "socialSecurity": "Contributi previdenziali",
+   "healthInsurance": "Assicurazione sanitaria",
+   "pension": "Pensione",
+   "retirement": "Previdenza",
+   "nationalInsurance": "National Insurance",
+   "stateTax": "Imposta statale",
+   "provincialTax": "Imposta provinciale",
+   "solidarity": "Contributo di solidarietà",
+   "simplifiedTax": "Imposta forfettaria",
+   "localTax": "Imposta locale",
+   "churchTax": "Imposta ecclesiastica",
+   "surcharge": "Sovrattassa",
+   "other": "Altro"
+  },
+  "regime": "Regime: {name} ({year}).",
+  "source": "Fonte: {label}",
+  "disclaimer": "Stima con le opzioni predefinite del regime, non è una consulenza fiscale. La tua situazione può cambiare i numeri; verifica con un commercialista.",
+  "inApp": "In SOJI Pro salvi fino a 3 set di percentuali e ogni pagamento mostra quanto mettere da parte."
+ },
+ "payout": {
+  "metaTitle": "Wise vs Payoneer vs PayPal: cosa ti resta di un pagamento in dollari",
+  "metaDescription": "Confronta cosa ti resta quando una piattaforma ti paga in dollari e porti i soldi nella tua valuta con Wise, Payoneer o PayPal. Commissioni pubblicate, con date e fonti.",
+  "eyebrow": "Modi per farsi pagare",
+  "title": "Wise, Payoneer o PayPal:",
+  "titleSerif": "cosa ti resta?",
+  "intro": "Quando una piattaforma ti paga in dollari, portare i soldi a casa ha un costo. Confronta le commissioni pubblicate per lo stesso importo.",
+  "amount": "Importo ricevuto (USD)",
+  "currency": "La tua valuta",
+  "keep": "Ti restano circa",
+  "cost": "Costo",
+  "range": "tra {low} e {high}",
+  "live": "Commissione in tempo reale dal calcolatore di Wise, {date}",
+  "checked": "Commissioni lette il {date}",
+  "official": "Commissioni ufficiali",
+  "notes": {
+   "achFree": "Ricevere USD via ACH è gratis; via bonifico (wire), 6,11 USD.",
+   "midRate": "Converte al tasso medio di mercato più una commissione.",
+   "marketplaceVaries": "Ricevere da un marketplace: dipende dal marketplace.",
+   "annualFee": "Canone annuo di 29,95 USD se ricevi meno di 6.000 USD in 12 mesi.",
+   "countryTable": "Ogni paese ha la sua tabella; questa è quella degli Stati Uniti."
+  },
+  "affiliate": "Link partner: SOJI può ricevere una commissione se apri un conto. Non cambia mai l’ordine, che dipende da cosa ti resta.",
+  "order": "Ordinato per cosa ti resta, mai per commissione.",
+  "disclaimer": "Prima del tasso di cambio e dei costi della tua banca. Le commissioni cambiano e dipendono da paese e conto: controlla la pagina ufficiale prima di scegliere.",
+  "which": "Quale puoi usare? È la piattaforma a decidere come paga (per esempio Wise, PayPal o bonifico); guarda la sua pagina dei pagamenti."
+ },
+ "message": {
+  "metaTitle": "Generatore di messaggio di candidatura per lavori di IA e da remoto",
+  "metaDescription": "Scrivi un messaggio di candidatura breve e onesto per ruoli di addestramento di IA, annotazione, traduzione o sviluppo. Modelli, senza IA, nulla salvato.",
+  "eyebrow": "Messaggio di candidatura",
+  "title": "Un breve messaggio di candidatura,",
+  "titleSerif": "in un minuto.",
+  "intro": "Compila solo ciò che è vero; i campi vuoti restano fuori. Il messaggio è in inglese, la lingua della maggior parte di questi annunci.",
+  "role": "Tipo di ruolo",
+  "roles": {
+   "evaluator": "Valutatore / rater di IA",
+   "annotator": "Annotatore di dati",
+   "linguist": "Traduttore / linguista",
+   "engineer": "Sviluppatore software",
+   "expert": "Esperto di settore (legge, salute, finanza…)"
+  },
+  "jobTitle": "Titolo del ruolo",
+  "company": "Azienda o piattaforma",
+  "name": "Il tuo nome",
+  "years": "Anni di esperienza",
+  "field": "Il tuo settore",
+  "skills": "Competenze principali",
+  "languages": "Lingue e livello",
+  "hours": "Ore a settimana",
+  "result": "Il tuo messaggio",
+  "copy": "Copia",
+  "copied": "Copiato",
+  "words": "{n} parole",
+  "tip": "Rileggilo una volta e cambia ciò che non ti somiglia. Non aggiungere mai esperienza che non hai.",
+  "inApp": "CV e messaggio personalizzati disponibili dopo la verifica."
+ }
+}

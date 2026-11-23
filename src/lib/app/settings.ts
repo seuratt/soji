@@ -1,0 +1,104 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+
+/**
+ * SOJI App switches (spec §6 "Feature flag", §9.7). Same pattern as the Academy: a pure parser plus one read of AppSetting.
+ * Everything defaults to safe values: the app is off, sign-up is open, and the seat cap is 50 while the weekly Market Match runs
+ * on the Claude routine (risk R1).
+ */
+export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
+
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled"];
+
+export const DEFAULT_SEAT_CAP = 50;
+/**
+ * SOJI Pro early access: days a new routine job stays Pro-only before it goes public. Decision 2026-11-12: 3; reversed
+ * 2026-11-13 (competitor analysis: hiding jobs costs search, referral clicks and AI-assistant traffic) → 0, Pro gets instant alerts.
+ */
+export const DEFAULT_EARLY_DAYS = 0;
+export const MAX_EARLY_DAYS = 14;
+const MAX_SEAT_CAP = 100_000;
+
+export type AppSettings = {
+  /** Off: every /app page answers 404 (a signed-in admin still sees it, to test). */
+  enabled: boolean;
+  /** Off: new trials go to the waiting list even below the cap. */
+  signupOpen: boolean;
+  supportPilotIntakeOpen: boolean;
+  /** Most accounts in TRIAL/ACTIVE/PAST_DUE at once. */
+  seatCap: number;
+  /** CV AI review / other language (spec CV IA §13 phase 3). Off by default: only on with the runner tested and the legal text approved. */
+  cvAiEnabled: boolean;
+  /** SOJI Pro checkout and customer portal (APP-040/043). Off by default: the Stripe product is live, so real charges. */
+  billingEnabled: boolean;
+  /** Days new routine jobs stay inside SOJI Pro before the site shows them. */
+  earlyDays: number;
+  /** Platform status pilot (spec 2026-11-18 §3): off until there are users to answer. */
+  pulseEnabled: boolean;
+  /** Interview simulator (§6): off until the interview routine runs. */
+  interviewEnabled: boolean;
+  /** Public expert profiles (§8): off until there are paying subscribers. */
+  publicProfileEnabled: boolean;
+  /** Pro+ plan with human review (§10): off until billing is on and the price is set. */
+  plusEnabled: boolean;
+  /** One-off packs (§11): off until billing is on and prices are set. */
+  packsEnabled: boolean;
+  /**
+   * Free-week and founder-window e-mails plus the 3-day founder window itself (spec 2026-11-19 §5). Off: no e-mails and founders
+   * keep their price after the free week (nobody loses a seat without having been told).
+   */
+  trialEmailsEnabled: boolean;
+};
+
+export function parseAppSettings(get: (k: AppSettingKey) => string | undefined): AppSettings {
+  const raw = get("app_seat_cap")?.trim();
+  const cap = raw ? Number(raw) : NaN;
+  return {
+    enabled: get("app_enabled") === "true",
+    signupOpen: get("app_signup_open") !== "false",
+    supportPilotIntakeOpen: get(SUPPORT_PILOT_INTAKE_KEY) !== "false",
+    seatCap: Number.isInteger(cap) && cap >= 0 && cap <= MAX_SEAT_CAP ? cap : DEFAULT_SEAT_CAP,
+    cvAiEnabled: get("cv_ai_enabled") === "true",
+    billingEnabled: get("app_billing_enabled") === "true",
+    // Owner 2026-11-13: everyone sees new jobs at the same time. Early access is off for good, whatever the stored value.
+    earlyDays: 0,
+    pulseEnabled: get("app_pulse_enabled") === "true",
+    interviewEnabled: get("app_interview_enabled") === "true",
+    publicProfileEnabled: get("app_public_profile_enabled") === "true",
+    plusEnabled: get("app_plus_enabled") === "true",
+    packsEnabled: get("app_packs_enabled") === "true",
+    trialEmailsEnabled: get("app_trial_emails_enabled") === "true",
+  };
+}
+
+export function parseEarlyDays(raw: string | undefined): number {
+  const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+  return Number.isInteger(n) && n >= 0 && n <= MAX_EARLY_DAYS ? n : DEFAULT_EARLY_DAYS;
+}
+
+export async function getAppSettings(): Promise<AppSettings> {
+  const rows = await prisma.appSetting.findMany({ where: { key: { in: APP_SETTING_KEYS } } }).catch(() => []);
+  return parseAppSettings((k) => rows.find((r) => r.key === k)?.value);
+}
+
+/** Writes one switch. Callers (admin actions) must check the admin session first. */
+export async function setAppSetting(key: AppSettingKey, value: string, db: Pick<typeof prisma, "appSetting"> = prisma) {
+  await db.appSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+}
+
+/** Read the independent support pilot switch from MySQL, including from public pages. */
+export async function isSupportPilotIntakeOpen() {
+  const setting = await prisma.appSetting.findUnique({
+    where: { key: SUPPORT_PILOT_INTAKE_KEY }, select: { value: true },
+  });
+  return setting?.value !== "false";
+}
+
+/** Serialize admission with a pilot close. Existing tickets do not acquire this lock. */
+export async function lockSupportPilotIntake(tx: Prisma.TransactionClient) {
+  const [setting] = await tx.$queryRaw<{ value: string }[]>`
+    SELECT value FROM AppSetting WHERE \`key\` = ${SUPPORT_PILOT_INTAKE_KEY} LOCK IN SHARE MODE
+  `;
+  return setting?.value !== "false";
+}

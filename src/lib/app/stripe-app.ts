@@ -1,0 +1,64 @@
+import type Stripe from "stripe";
+import { getStripe, stripeTestMode } from "@/lib/cv/stripe";
+import { usingAppPostgres } from "./db";
+import { getAppSettings } from "./settings";
+import { PRO_NORMAL, type Price } from "@/lib/pro/waves";
+
+/**
+ * SOJI Pro in Stripe (APP-004/040). The product is fixed per mode; its recurring EUR prices are read from Stripe and cached.
+ * Each price group (src/lib/pro/waves.ts) is matched by amount, so the founder prices stay separate from the normal one. STRIPE_APP_PRODUCT overrides the product (sandbox tests).
+ */
+export const APP_PRODUCT = { live: "prod_VcBFPioSlqq5eR", test: "" } as const;
+export const appProductId = () => process.env.STRIPE_APP_PRODUCT || APP_PRODUCT[stripeTestMode() ? "test" : "live"];
+
+export const getAppStripe = () => usingAppPostgres() && !stripeTestMode() ? null : getStripe();
+
+export type AppPrices = { month: Stripe.Price | null; year: Stripe.Price | null };
+let cache: { at: number; product: string; list: Stripe.Price[] } | null = null;
+const TTL = 10 * 60_000;
+
+/**
+ * Billing-portal configuration per price group (live), so a subscriber can switch monthly ↔ yearly only inside their own group
+ * and the founder price is never lost or swapped (spec SOJI Pro promo §3). Keyed by monthly amount in cents.
+ */
+export const PORTAL_CONFIG_BY_MONTH: Record<number, string> = {
+  1900: "bpc_1Uaz1mICNTyIz6eAkrE13uPq",
+  2400: "bpc_1Ub1MCICNTyIz6eAzYZZPu0t",
+  2900: "bpc_1Ub1MGICNTyIz6eAF9hK1doK",
+  // Regional (50%), owner decision 2026-11-13
+  900: "bpc_1UbFNOICNTyIz6eAlE7X4KDe",
+  1200: "bpc_1UbFNTICNTyIz6eAzM30sh50",
+  1400: "bpc_1UbFNWICNTyIz6eA8mtwbxfT",
+};
+/** Yearly amount → the monthly amount of the same group (to pick the portal configuration from a subscription's price). */
+export const MONTH_OF_YEAR: Record<number, number> = { 19000: 1900, 24000: 2400, 29000: 2900, 9000: 900, 12000: 1200, 14000: 1400 };
+
+async function activePrices(): Promise<Stripe.Price[]> {
+  const stripe = getAppStripe();
+  const product = appProductId();
+  if (!stripe || !product) return [];
+  if (cache && cache.product === product && Date.now() - cache.at < TTL) return cache.list;
+  const res = await stripe.prices.list({ product, active: true, type: "recurring", limit: 50 });
+  const list = res.data.filter((p) => p.recurring?.interval_count === 1 && p.currency === "eur");
+  cache = { at: Date.now(), product, list };
+  return list;
+}
+
+/** Pure: the active prices whose amounts match the person's group (founders 19/190, group 2 24/240, normal 29/290). */
+export function pickPrices(list: Pick<Stripe.Price, "unit_amount" | "recurring" | "created">[], want: Price): AppPrices {
+  const pick = (interval: "month" | "year", cents: number) =>
+    (list.filter((p) => p.recurring?.interval === interval && p.unit_amount === cents).sort((a, b) => b.created - a.created)[0] as Stripe.Price | undefined) ?? null;
+  return { month: pick("month", want.month), year: pick("year", want.year) };
+}
+
+/** The Stripe prices for a given group price (amounts in cents). */
+export async function getAppPrices(want: Price = PRO_NORMAL): Promise<AppPrices> {
+  return pickPrices(await activePrices(), want);
+}
+
+/** Checkout can open: flag on, Stripe key set, and the monthly price of this group exists. */
+export async function billingReady(want: Price = PRO_NORMAL): Promise<{ ready: boolean; prices: AppPrices }> {
+  if (!(await getAppSettings()).billingEnabled || !getAppStripe()) return { ready: false, prices: { month: null, year: null } };
+  const prices = await getAppPrices(want).catch(() => ({ month: null, year: null }));
+  return { ready: !!prices.month, prices };
+}

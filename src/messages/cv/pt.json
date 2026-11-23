@@ -1,0 +1,2305 @@
+{
+  "cv": {
+    "meta": {
+      "title": "Analisar CV Grátis para ATS e Trabalho Remoto",
+      "description": "Analisa o teu CV grátis para ATS, trabalho remoto, treino de IA e RLHF. Recebe um score, o que corrigir e as vagas que combinam. CV reconstruído desde €9.",
+      "ogTag": "Verificação grátis de CV"
+    },
+    "badge": "Verificação de CV grátis",
+    "h1": "O teu CV pronto para trabalho remoto e de IA — e as vagas que mais combinam contigo",
+    "lead": "Verificação grátis, no ecrã. Depois, um CV reconstruído para trabalho remoto, treino de IA e RLHF, mais vagas que combinam contigo. Desde €9.",
+    "subtitle": "Uma lista de boas práticas de CV para candidaturas remotas e de treino de IA. Não simula o sistema de nenhum empregador.",
+    "form": {
+      "title": "Verificar o meu CV",
+      "fileLabel": "O teu CV",
+      "drop": "Larga aqui o teu CV ou escolhe um ficheiro",
+      "dropHint": "PDF ou DOCX, até 5 MB",
+      "replace": "Substituir",
+      "pasteInstead": "Colar texto em vez disso",
+      "uploadInstead": "Carregar um ficheiro",
+      "pasteLabel": "Cola o texto do teu CV",
+      "pastePlaceholder": "Cola aqui o texto do teu CV (200–20 000 caracteres)",
+      "counter": "{n} caracteres",
+      "targetField": "A tua área principal",
+      "targetFieldPlaceholder": "Escolhe a área",
+      "role": "Função que procuras (ex.: redator médico)",
+      "rolePlaceholder": "ex.: redator médico, Outlier",
+      "reportLocale": "Idioma do relatório",
+      "country": "País",
+      "countryPlaceholder": "Escolhe o teu país",
+      "detected": "Idioma do CV detetado: {lang}",
+      "email": "Email",
+      "emailPlaceholder": "tu@exemplo.com",
+      "consentAnalysis": "Aceito que a SOJI processe o meu CV para produzir esta análise, incluindo com ferramentas de IA. Posso pedir a eliminação a qualquer momento.",
+      "consentNewsletter": "Quero também receber por email vagas remotas verificadas (semanalmente). Posso cancelar quando quiser.",
+      "privacyLink": "Política de privacidade",
+      "submit": "Verificar o meu CV — grátis",
+      "submitting": "A carregar…",
+      "microcopy": "Enviamos-te uma cópia do resultado por email. Não podemos prometer nenhum resultado.",
+      "optionalTitle": "Ajuda-nos a ajustar o teu CV (opcional)",
+      "platform": "Plataforma a que te queres candidatar",
+      "platformNotSure": "Ainda não sei",
+      "platformOther": "Outra plataforma",
+      "jobTailored": "Ajustado a: {title}",
+      "jobRemove": "Remover",
+      "experience": "Experiência em plataformas de AI training",
+      "expNone": "Nunca trabalhei numa plataforma",
+      "expLt6": "Menos de 6 meses",
+      "expGt6": "6 meses ou mais",
+      "goal": "O que queres mais?",
+      "goalPlaceholder": "Escolhe uma opção",
+      "goals": {
+        "first_role": "O meu primeiro trabalho remoto ou em AI training",
+        "specific_platform": "Ser aceite numa plataforma específica",
+        "switch_field": "Mudar de área",
+        "raise_rate": "Subir o meu valor/hora",
+        "just_checking": "Só quero verificar o CV"
+      },
+      "firstName": "Primeiro nome",
+      "countryHelp": "Usamo-lo para ajustar avisos e mostrar o teu preço.",
+      "fromJob": "Escolhido a partir da página que estavas a ler.",
+      "countryCommon": "Mais comuns",
+      "countryAll": "Todos os países",
+      "optionalWord": "opcional",
+      "errorSummary": "Corrige o seguinte:",
+      "dropPrivacy": "Apagado em 7 dias. Nunca partilhado com plataformas ou empregadores."
+    },
+    "errors": {
+      "missing_fields": "Preenche os campos obrigatórios.",
+      "invalid_email": "Indica um email válido.",
+      "invalid_file_type": "Usa um ficheiro PDF ou DOCX (não .doc, ficheiros com macros ou outros tipos).",
+      "file_too_large": "Este ficheiro tem mais de 5 MB. Tenta um mais pequeno ou cola o texto.",
+      "file_unreadable": "Não conseguimos ler esse ficheiro. Tenta outra exportação ou cola o texto.",
+      "file_encrypted": "O ficheiro tem palavra-passe. Remove-a ou cola o texto.",
+      "text_too_short": "O texto é demasiado curto (mínimo 200 caracteres).",
+      "text_too_long": "O texto é demasiado longo (máximo 20 000 caracteres).",
+      "consent_required": "Confirma o consentimento para analisar o teu CV.",
+      "rate_limited": "Demasiados pedidos. Tenta mais tarde.",
+      "already_used_free": "Já usaste a verificação grátis com este email. Vê a caixa de entrada para o resultado anterior, ou apaga os teus dados e tenta de novo.",
+      "service_paused": "A verificação de CV está em pausa. Tenta de novo em breve.",
+      "generic": "Algo correu mal. Tenta de novo.",
+      "missing_file": "Escolhe outra vez o ficheiro do CV (ou cola o texto) e tenta de novo.",
+      "missing_area": "Escolhe a tua área principal.",
+      "missing_country": "Escolhe o teu país de residência."
+    },
+    "fields": {
+      "healthcare": "Saúde e medicina",
+      "legal": "Jurídico",
+      "finance_accounting": "Finanças e contabilidade",
+      "software_engineering": "Engenharia de software",
+      "data_science_ml": "Ciência de dados e machine learning",
+      "stem_science": "STEM e ciência",
+      "languages_translation": "Línguas e tradução",
+      "writing_editing": "Escrita e edição",
+      "education": "Educação",
+      "customer_support": "Apoio ao cliente",
+      "creative_media": "Criativo e media",
+      "other_expert": "Outra área de especialista"
+    },
+    "checks": {
+      "title": "O que verificamos",
+      "format": [
+        "Formato e legibilidade",
+        "O teu ficheiro pode ser lido como texto, pela ordem certa?"
+      ],
+      "structure": [
+        "Estrutura",
+        "Secções claras, datas e ordem cronológica inversa."
+      ],
+      "contact": [
+        "Contactos e dados privados",
+        "Contactos presentes; foto, data de nascimento e documentos assinalados."
+      ],
+      "impact": [
+        "Impacto e resultados",
+        "Números, verbos fortes e conquistas em vez de tarefas."
+      ],
+      "remote_fit": [
+        "Encaixe remoto e treino de IA",
+        "Credenciais, disponibilidade, nível de inglês e experiência relevante."
+      ],
+      "language": [
+        "Língua e clareza",
+        "Língua do CV, repetições, palavras genéricas e enchimento."
+      ]
+    },
+    "example": {
+      "title": "Exemplo de resultado",
+      "label": "Exemplo",
+      "note": "Um CV inventado, só para ilustrar."
+    },
+    "how": {
+      "title": "Como funciona",
+      "s1": [
+        "Responde a algumas perguntas curtas",
+        "Que trabalho procuras, que funções, de onde podes trabalhar e quanto tempo tens. Cinco passos curtos; podes saltá-los."
+      ],
+      "s2": [
+        "Envia o teu CV",
+        "PDF, DOCX ou texto colado. O score, todos os problemas e as vagas que combinam contigo aparecem no ecrã."
+      ],
+      "s3": [
+        "Recebe o diagnóstico grátis e escolhe um pacote",
+        "Recebes uma cópia por email. Só compras um pacote se quiseres o CV reconstruído e a lista completa de vagas."
+      ]
+    },
+    "faq": {
+      "title": "Perguntas",
+      "items": [
+        [
+          "É mesmo grátis?",
+          "Sim. A pontuação, todos os problemas que encontramos, as verificações de formato para ATS e a verificação bullet a bullet são grátis. Um relatório pago detalhado, com o CV reescrito, é opcional."
+        ],
+        [
+          "O que acontece ao meu CV?",
+          "É usado só para produzir o teu resultado. Apagamos o ficheiro e o texto extraído até 7 dias após a entrega, ou 30 dias se nunca pedires mais. Podes apagá-lo tu mesmo a qualquer momento na página do resultado."
+        ],
+        [
+          "Isto garante-me uma entrevista?",
+          "Não podemos prometer nenhum resultado. Isto verifica boas práticas; não influencia a decisão de nenhuma plataforma nem simula o sistema de nenhum empregador."
+        ],
+        [
+          "Que ficheiros posso usar?",
+          "PDF ou DOCX até 5 MB, ou texto colado. Não aceitamos ficheiros .doc antigos, com macros ou com palavra-passe."
+        ],
+        [
+          "Que idiomas são suportados?",
+          "O CV pode estar em qualquer língua. Os relatórios são escritos em inglês, português ou espanhol, com exemplos em inglês que podes copiar."
+        ],
+        [
+          "A SOJI trabalha com estas plataformas?",
+          "Não. A SOJI é independente. Este serviço não afeta o ranking nem as decisões de nenhuma plataforma."
+        ]
+      ]
+    },
+    "disclosure": "A SOJI é independente. Este serviço não influencia o ranking nem as decisões de nenhuma plataforma. Alguns links do site são de referência; vê a nossa divulgação.",
+    "legalLinks": {
+      "privacy": "Privacidade",
+      "terms": "Termos",
+      "method": "Como funciona a pontuação"
+    },
+    "sent": {
+      "title": "Vê a tua caixa de entrada",
+      "body": "Enviámos um link de confirmação para {email}. Clica nele para ver a tua pontuação. O link funciona durante 48 horas.",
+      "resend": "Reenviar email",
+      "resendWait": "Podes reenviar dentro de {s}s",
+      "resent": "Email enviado outra vez.",
+      "spam": "Nada aí? Vê a pasta de spam."
+    },
+    "result": {
+      "title": "A tua pontuação de prontidão do CV",
+      "outOf": "/100",
+      "categories": {
+        "format": "Formato e legibilidade",
+        "structure": "Estrutura",
+        "contact": "Contactos e dados privados",
+        "impact": "Impacto e resultados",
+        "remote_fit": "Encaixe remoto e treino de IA",
+        "language": "Língua e clareza"
+      },
+      "weakest": "Maior oportunidade",
+      "topIssues": "Os principais problemas que afetam o teu CV",
+      "why": "Porque importa",
+      "fix": "Como corrigir",
+      "example": "Exemplo que podes copiar",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "severity": {
+        "critical": "Importante",
+        "warning": "Vale a pena corrigir",
+        "info": "Sugestão"
+      },
+      "regionTitle": "Dados a remover em candidaturas em inglês",
+      "regionBody": "Estas convenções são comuns em alguns países, mas costumam ficar de fora dos CVs para funções em inglês.",
+      "signalsTitle": "Sinais de trabalho remoto e treino de IA que encontrámos",
+      "signals": {
+        "remote": "Trabalho remoto ou assíncrono",
+        "expert": "Credencial de especialista",
+        "ai": "Experiência em treino de IA",
+        "english": "Nível de inglês indicado",
+        "availability": "Disponibilidade e fuso horário",
+        "samples": "Amostras de trabalho ou links"
+      },
+      "present": "Encontrado",
+      "absent": "Não encontrado",
+      "moreTitle": "Relatório completo",
+      "moreBody": "Mais {n} pontos estão no relatório completo: cada problema com correções, reescritas de frases em inglês e um CV de uma coluna refeito.",
+      "moreSoon": "O relatório completo ainda não está disponível. Avisamos-te quando estiver.",
+      "moreCta": "Avisem-me quando estiver pronto",
+      "jobsTitle": "Vagas abertas na tua área",
+      "jobsMore": "Ver todas as vagas abertas",
+      "deleteNow": "Apagar os meus dados agora",
+      "helpfulQ": "Foi útil?",
+      "helpfulYes": "Sim",
+      "helpfulNo": "Não muito",
+      "helpfulThanks": "Obrigado pelo feedback.",
+      "flags": {
+        "scanned_pdf": "O teu PDF não tem texto selecionável, por isso a pontuação abaixo é limitada.",
+        "injection_suspected": "O teu CV contém texto que parece instruções para uma IA. Ignoramo-lo, mas convém removê-lo.",
+        "hidden_text_suspected": "O teu CV contém caracteres ocultos ou invisíveis. Remove-os antes de candidatares.",
+        "truncated": "Análise parcial: não foi possível ler todo o texto. Confirma a extração antes de te baseares nesta nota.",
+        "many_images": "Foram detetadas várias imagens; confirma que o texto importante continua selecionável."
+      },
+      "pendingTitle": "À espera da tua confirmação",
+      "pendingBody": "Abre o link do email que enviámos para {email} para ver o resultado.",
+      "purged": "Os teus dados foram apagados.",
+      "paused": "A verificação de CV está em pausa.",
+      "notFound": "Este link não é válido ou expirou.",
+      "verdict": "A maior oportunidade: {topic}.",
+      "evidence": {
+        "title": "Corrige três pontos agora",
+        "intro": "Estes pontos não mostram escala nem resultado mensuráveis. Diz-nos o que consegues medir e montamos a frase com os teus números, e mostramos quanto valeria numa nova verificação.",
+        "cardOf": "Ponto {n} de {total}",
+        "kindVolume": "Quanto ou quantos",
+        "kindChange": "Antes e depois",
+        "number": "Número",
+        "unit": "De quê",
+        "unitHint": "ex.: revisões, encomendas, alunos",
+        "per": {
+          "total": "no total",
+          "day": "por dia",
+          "week": "por semana",
+          "month": "por mês",
+          "year": "por ano"
+        },
+        "approx": "É um número aproximado",
+        "direction": {
+          "reduce": "Reduziu",
+          "increase": "Aumentou"
+        },
+        "measure": "O que mudou",
+        "measureHint": "ex.: erros, tempo de resposta, custos",
+        "show": "Ver a frase",
+        "working": "A calcular…",
+        "sentence": "Frase sugerida",
+        "copy": "Copiar frase",
+        "copied": "Copiado",
+        "gain": "Numa nova verificação, estas correções valeriam +{n} pontos.",
+        "noGain": "Estas frases ainda não mudam a nota. Acrescenta mais pontos com resultado mensurável.",
+        "notCounted": "O verificador ainda não reconhece esta frase como escala ou resultado. Usa palavras como erros, tempo, custos ou uma unidade por dia, semana ou mês.",
+        "invalid": "Precisamos de um número e, num volume, do que ele conta. Confirma os campos.",
+        "truth": "Usa uma frase só se for verdadeira e a puderes sustentar. Nunca acrescentamos números nossos, e esta prévia não altera a tua nota.",
+        "more": "Mais {n} pontos podem ser melhorados.",
+        "cta": "O CV Rebuild reescreve-os todos com os teus factos e entrega o PDF.",
+        "error": "Algo correu mal. Tenta outra vez."
+      },
+      "exampleLabel": "Exemplo genérico — não é o teu CV",
+      "teaserTitle": "O teu bullet mais fraco",
+      "teaserFrom": "Do teu CV",
+      "before": "Antes",
+      "after": "Depois",
+      "locked": "Bloqueado: incluído no CV Rebuild",
+      "afterHint": "Esta prévia permite apenas pequenos ajustes de formulação.",
+      "rewritePart": "A reescrita faz parte do CV Rebuild.",
+      "noNumber": "Escala ou resultado por clarificar",
+      "weakOpening": "Início fraco",
+      "detailsTitle": "Mais detalhes",
+      "full": {
+        "allTitle": "Tudo o resto que encontrámos",
+        "allIntro": "Há mais {n} verificações que pedem atenção. Cada uma mostra o motivo e como corrigir.",
+        "allNone": "Não encontrámos mais problemas. A tua checklist está limpa.",
+        "atsTitle": "Verificações de formato para CVs compatíveis com ATS",
+        "atsIntro": "São boas práticas de formato que os leitores de CV tratam melhor. Não simulamos o sistema de nenhuma empresa nem prometemos qualquer resultado.",
+        "atsOk": "OK",
+        "atsFix": "Rever",
+        "ats": {
+          "text": "Texto selecionável (não é uma digitalização)",
+          "columns": "Sem alerta de espaçamento no texto",
+          "graphics": "Sem alerta de quantidade de imagens ou barras de competências",
+          "length": "Comprimento adequado",
+          "header": "Sem alerta de linha de contactos repetida",
+          "chars": "Sem caracteres partidos",
+          "sections": "Secções padrão presentes",
+          "order": "Funções por ordem cronológica inversa",
+          "dates": "Datas consistentes",
+          "contact": "Um meio de contacto no texto",
+          "summary": "Resumo profissional curto",
+          "declaration": "Sem “Declaração” nem objetivo genérico"
+        },
+        "bulletsTitle": "Verificação bullet a bullet",
+        "bulletsIntro": "Um bullet útil apresenta uma ação, uma tarefa e evidência de escala ou de um resultado concreto. Nem todos os bullets precisam de números.",
+        "colVerb": "Verbo de ação",
+        "colTask": "Tarefa",
+        "colResult": "Escala ou resultado",
+        "bulletsSummary": "{n} de {total} bullets têm os três.",
+        "bulletsMore": "+{n} bullets não mostrados",
+        "bulletsPaid": "O CV Rebuild reescreve todos os bullets com esta fórmula.",
+        "colBullet": "Bullet",
+        "bulletsAll": "Ver os {n} bullets",
+        "bulletsWorst": "Os {n} bullets que mais precisam de trabalho"
+      },
+      "band": {
+        "high": "Estás acima de 85: o CV está em boa forma e faltam alguns detalhes.",
+        "mid": "Bom ponto de partida. Corrige estes pontos antes de te candidatares.",
+        "low": "Este CV tem problemas que te podem custar candidaturas."
+      },
+      "gain": "Estes {n} problemas valem até {x} pontos dos teus {s}/100.",
+      "assessment": {
+        "title": "O que esta análise avalia",
+        "version": "Checklist versão {version}. As notas de versões diferentes não são diretamente comparáveis.",
+        "legacy": "Esta nota foi guardada com uma checklist anterior. A análise dos bullets abaixo usa as regras atuais e não recalcula a nota guardada.",
+        "basic": "Apenas verificações básicas do texto. Não foram avaliadas a gramática completa, a veracidade dos factos nem a adequação a uma descrição de vaga específica.",
+        "limited": "Análise parcial: não foi possível ler todo o texto. Confirma a extração antes de te baseares nesta nota.",
+        "textOnly": "Texto colado: não foram avaliados o layout original, as imagens, os cabeçalhos nem o número real de páginas.",
+        "estimated": "O número de páginas do DOCX é estimado; o layout visual e a posição das imagens não foram avaliados.",
+        "insufficient": "Não foram identificados bullets de experiência suficientes para avaliar o impacto. Uma categoria com nota máxima não significa que tenha sido verificada.",
+        "unsupported": "As verificações detalhadas de língua e impacto não estão disponíveis no idioma deste CV.",
+        "evidence": "Entre os bullets apresentados: {outcome} resultados quantificados · {scope} exemplos de escala quantificada · {qualitative} mudanças qualitativas concretas. Estes sinais não verificam a veracidade das afirmações.",
+        "notEvaluated": "Não avaliado",
+        "partial": "Checklist parcial: algumas dimensões não foram avaliadas. Consulta os limites abaixo antes de interpretar a nota."
+      },
+      "read": {
+        "title": "O que lemos do teu CV",
+        "intro": "Antes de avaliar a escrita, confirma que lemos bem o teu CV. Se faltar algo aqui, o problema é o ficheiro, não és tu.",
+        "pages": "Páginas",
+        "words": "Palavras",
+        "bullets": "Pontos de conquistas",
+        "sectionsFound": "Secções encontradas",
+        "sectionsNone": "Não encontrámos títulos de secção padrão",
+        "sections": {
+          "experience": "Experiência",
+          "education": "Formação",
+          "skills": "Competências",
+          "summary": "Resumo"
+        },
+        "contactFound": "Contactos",
+        "email": "Email",
+        "phone": "Telefone",
+        "links": "Links",
+        "yes": "encontrado",
+        "no": "não encontrado",
+        "limited": "Só conseguimos ler parte deste ficheiro. Exporta outra vez como PDF de texto, ou cola o texto.",
+        "seeText": "Ver o texto que lemos",
+        "textNote": "É o texto simples extraído do teu ficheiro, tal como um sistema o lê. É apagado com o teu CV."
+      },
+      "included": {
+        "title": "O que o CV Rebuild acrescenta",
+        "intro": "A verificação grátis encontra problemas. O CV Rebuild pago reescreve o teu CV e vai mais longe. Incluído, cada parte revista por uma pessoa:",
+        "items": [
+          "O teu CV reescrito em inglês a partir dos teus factos, com cada alteração ao lado da frase original",
+          "Perguntas que um entrevistador pode fazer sobre o que afirmas, com um esboço de resposta tirado do teu CV",
+          "Âmbito e contribuição por função: o que fizeste, com outros e a liderar",
+          "Cada competência frente à prova que o teu CV dá dela",
+          "Opcional: cola uma vaga e vê, requisito a requisito, o que o teu CV mostra e o que não mostra"
+        ],
+        "note": "Nada é acrescentado que o teu CV não sustente: sem números, empregadores ou cargos novos."
+      },
+      "report": {
+        "title": "O teu CV, verificação a verificação",
+        "intro": "Cada verificação abaixo faz parte da nota acima. Mostra a gravidade, quantos pontos custa e onde acontece. As que não puderam correr dizem-no, e nunca aparecem como aprovadas.",
+        "nav": "Categorias",
+        "severity": {
+          "critical": "Crítico",
+          "warning": "Importante",
+          "info": "Sugestão"
+        },
+        "pointsMany": "−{n} pts",
+        "pointsOne": "−1 pt",
+        "affected": "{n} de {total} afetados",
+        "excerpts": "Exemplos afetados",
+        "why": "Porque importa",
+        "fix": "Como corrigir",
+        "example": "Exemplo",
+        "words": "Palavras: {words}",
+        "states": {
+          "ok": "Sem problema detetado",
+          "issue": "A rever",
+          "advisory": "Nota, sem desconto",
+          "notEvaluated": "Não avaliado",
+          "notApplicable": "Não se aplica"
+        },
+        "groupScore": "{score}/{max}",
+        "problemsOne": "1 problema",
+        "problemsMany": "{n} problemas",
+        "noProblems": "sem problemas",
+        "fitNone": "Responde às perguntas sobre o que procuras para avaliar isto.",
+        "fitTitle": "Encaixe com o teu objetivo",
+        "fitNote": "Uma nota à parte. Não altera a qualidade do CV.",
+        "groups": {
+          "format": "Formato e legibilidade",
+          "structure": "Estrutura e datas",
+          "contact": "Contactos e dados pessoais",
+          "impact": "Impacto e clareza",
+          "language": "Língua",
+          "fit": "Encaixe com o teu objetivo"
+        },
+        "checks": {
+          "parse": {
+            "t": "Leitura do CV",
+            "ok": "O texto foi lido sem problemas."
+          },
+          "design": {
+            "t": "Layout e gráficos",
+            "ok": "Uma coluna, sem gráficos nem barras de competências que um leitor automático perca.",
+            "ne": "Não se avalia a partir de texto colado ou DOCX."
+          },
+          "length": {
+            "t": "Extensão",
+            "ok": "Uma extensão adequada a um CV.",
+            "ne": "Não se avalia a partir de texto colado ou DOCX."
+          },
+          "size": {
+            "t": "Tamanho do ficheiro",
+            "ok": "Um tamanho normal.",
+            "ne": "Não enviaste um ficheiro."
+          },
+          "filename": {
+            "t": "Nome do ficheiro",
+            "ok": "Um nome de ficheiro claro.",
+            "ne": "Não enviaste um ficheiro, por isso não há nome para verificar."
+          },
+          "essential": {
+            "t": "Secções essenciais e resumo",
+            "ok": "Encontrámos experiência, formação, competências e um resumo curto."
+          },
+          "order": {
+            "t": "Ordem das funções",
+            "ok": "Função mais recente primeiro, ou poucas funções para avaliar."
+          },
+          "dates": {
+            "t": "Datas",
+            "ok": "Formatos de data consistentes e todos os intervalos fazem sentido."
+          },
+          "oldDates": {
+            "t": "Datas muito antigas",
+            "ok": "Não aparecem empregos com mais de 20 anos."
+          },
+          "gaps": {
+            "t": "Pausas entre funções",
+            "ok": "Sem pausas entre funções que precisem de explicação."
+          },
+          "contact": {
+            "t": "Contactos",
+            "ok": "Há um email ou um telefone."
+          },
+          "personal": {
+            "t": "Dados pessoais",
+            "ok": "Sem foto, data de nascimento, estado civil nem números de documentos."
+          },
+          "links": {
+            "t": "Links de portefólio e perfil",
+            "ok": "Há um link para o teu trabalho ou perfil onde ajuda."
+          },
+          "declaration": {
+            "t": "Declarações e objetivos",
+            "ok": "Sem secção de declaração ou objetivo desatualizada."
+          },
+          "impact": {
+            "t": "Escala e resultados",
+            "ok": "A maioria dos pontos mostra escala ou resultado.",
+            "ne": "Precisa de um CV em inglês, português ou espanhol com pontos de experiência."
+          },
+          "weak": {
+            "t": "Inícios fracos",
+            "ok": "Os pontos não começam com expressões como “responsável por” ou “ajudei com”.",
+            "ne": "Precisa de pontos de experiência em inglês, português ou espanhol."
+          },
+          "long": {
+            "t": "Pontos longos",
+            "ok": "Os pontos têm um tamanho legível.",
+            "ne": "Precisa de pontos de experiência em inglês, português ou espanhol."
+          },
+          "repetition": {
+            "t": "Repetição",
+            "ok": "Nenhum verbo ou início é usado em excesso.",
+            "ne": "Precisa de um CV em inglês, português ou espanhol."
+          },
+          "verbs": {
+            "t": "Verbos de ação",
+            "ok": "Os pontos começam com verbos de ação.",
+            "ne": "Precisa de pontos de experiência em inglês, português ou espanhol."
+          },
+          "consistency": {
+            "t": "Consistência dos pontos",
+            "ok": "Pontuação e tempos verbais consistentes.",
+            "ne": "Precisa de pontos de experiência em inglês, português ou espanhol."
+          },
+          "language": {
+            "t": "Língua do CV",
+            "ok": "O CV está em inglês."
+          },
+          "spelling": {
+            "t": "Verificações básicas de escrita",
+            "ok": "O corretor não encontrou palavras repetidas nem gralhas prováveis. Não é uma revisão gramatical completa.",
+            "ne": "O corretor não está disponível para esta língua. A revisão completa da língua faz parte do CV Rebuild."
+          },
+          "style": {
+            "t": "Estilo",
+            "ok": "Sem clichés, palavras de enchimento nem mistura de pessoas.",
+            "ne": "Precisa de um CV em inglês, português ou espanhol."
+          },
+          "remote": {
+            "t": "Sinais de trabalho remoto",
+            "ok": "O teu CV mostra trabalho remoto ou assíncrono.",
+            "ne": "Responde às perguntas sobre o que procuras para avaliar isto."
+          },
+          "expert": {
+            "t": "Credenciais e especialização",
+            "ok": "Há uma credencial ou um percurso de especialista visível.",
+            "ne": "Responde às perguntas sobre o que procuras para avaliar isto."
+          },
+          "ai": {
+            "t": "Experiência com IA e avaliação",
+            "ok": "O teu CV mostra trabalho com IA, anotação ou avaliação.",
+            "ne": "Responde às perguntas sobre o que procuras para avaliar isto.",
+            "na": "Não é necessário para o objetivo que escolheste."
+          },
+          "english": {
+            "t": "Nível de inglês",
+            "ok": "O teu nível de inglês está indicado.",
+            "ne": "Responde às perguntas sobre o que procuras para avaliar isto."
+          },
+          "availability": {
+            "t": "Disponibilidade",
+            "ok": "Horas ou fuso horário indicados.",
+            "ne": "Responde às perguntas sobre o que procuras para avaliar isto."
+          },
+          "samples": {
+            "t": "Amostras e links de trabalho",
+            "ok": "Há links para o teu trabalho ou perfil.",
+            "ne": "Responde às perguntas sobre o que procuras para avaliar isto."
+          }
+        },
+        "included": {
+          "title": "Não avaliado aqui: incluído no CV Rebuild",
+          "intro": "Isto exige mais do que regras e a revisão de uma pessoa. Não faz parte da nota grátis e não aparece como aprovado.",
+          "items": {
+            "credibility": {
+              "t": "Credibilidade",
+              "ok": "Cada afirmação com números fica ligada à frase do teu CV e é verificada contra o original. Sinal grátis: {n} de {total} pontos têm números que um recrutador pode questionar."
+            },
+            "interview": {
+              "t": "Riscos de entrevista",
+              "ok": "Três a cinco perguntas que um entrevistador pode fazer sobre o teu CV, com um esboço de resposta tirado dos teus factos."
+            },
+            "ownership": {
+              "t": "Âmbito e responsabilidade",
+              "ok": "Mostra o que fizeste sozinho, com outros ou a liderar, cada um com uma citação do teu CV. Sinal grátis: {lead} pontos com verbos de liderança e {support} com verbos de apoio."
+            },
+            "skillgap": {
+              "t": "Competências e a prova delas",
+              "ok": "Cada competência relevante frente ao exemplo que o teu CV dá. Competências sem prova nunca entram como experiência."
+            },
+            "hardskills": {
+              "t": "Competências técnicas para uma vaga",
+              "ok": "Cola uma vaga e vê, requisito a requisito, que competências técnicas o teu CV mostra e quais não mostra."
+            },
+            "softskills": {
+              "t": "Competências interpessoais para uma vaga",
+              "ok": "A mesma comparação para colaboração, comunicação e responsabilidade, só com o que o teu CV afirma."
+            },
+            "title": {
+              "t": "Título adaptado",
+              "ok": "Um título e um resumo escritos para a vaga que queres, só com factos teus."
+            }
+          }
+        }
+      },
+      "roleSuggest": {
+        "title": "Cargos para os quais o teu CV também aponta",
+        "hint": "Com base nas palavras do teu CV. Adiciona os que queres que procuremos.",
+        "add": "Adicionar",
+        "added": "adicionado",
+        "error": "Não foi possível adicionar. Tenta outra vez."
+      }
+    },
+    "delete": {
+      "title": "Apagar os meus dados",
+      "body": "Isto apaga o ficheiro do CV, o texto extraído e o teu resultado. Não pode ser desfeito.",
+      "button": "Apagar os meus dados agora",
+      "done": "Os teus dados foram apagados.",
+      "back": "Voltar à SOJI"
+    },
+    "popup": {
+      "badge": "Verificação de CV grátis",
+      "title": "O teu CV está pronto para funções remotas e de treino de IA?",
+      "subtitle": "Vê no ecrã a tua pontuação e tudo o que há para corrigir. Grátis.",
+      "b1": "Verifica os sinais que as plataformas de treino de IA procuram",
+      "b2": "Assinala foto, idade ou documentos a remover para funções em inglês",
+      "b3": "Escrito na tua língua, com exemplos em inglês que podes copiar",
+      "button": "Verificar o meu CV",
+      "notNow": "Agora não",
+      "legal": "Apagamos o teu CV em 7 dias. Não podemos prometer nenhum resultado."
+    },
+    "cta": {
+      "title": "O teu CV está pronto para candidaturas?",
+      "body": "Verificação grátis: o teu score e o que corrigir, no ecrã.",
+      "button": "Verificar o meu CV",
+      "jobTitle": "Verifica o teu CV para esta função",
+      "applied": "Melhora o teu CV para a próxima"
+    },
+    "email": {
+      "verifySubject": "Confirma o teu email para ver a pontuação do CV",
+      "verifyIntro": "Obrigado por enviares o teu CV para a área {field}.",
+      "verifyButton": "Confirmar e ver a minha pontuação",
+      "verifyValid": "O link funciona durante 48 horas.",
+      "retention": "Apagamos o teu CV em 7 dias.",
+      "resultSubject": "A tua pontuação de prontidão do CV: {score}/100",
+      "resultIntro": "Aqui está a tua pontuação de prontidão do CV e as 3 principais correções.",
+      "resultCta": "Ver o resultado completo",
+      "resultJobs": "Vagas abertas na tua área",
+      "resultDelete": "Apagar os meus dados",
+      "disclaimer": "Esta é uma lista de boas práticas de CV. Não simula o sistema de nenhum empregador e não pode prometer nenhum resultado. A SOJI não influencia as decisões de nenhuma plataforma.",
+      "unsubscribeNote": "Recebeste isto porque pediste uma verificação de CV na SOJI.",
+      "confirmNews": "Marcaste a caixa para receber vagas verificadas. Confirma o teu email para começar:",
+      "confirmButton": "Confirmar o meu email"
+    },
+    "method": {
+      "title": "Como funciona a pontuação de prontidão do CV",
+      "intro": "A pontuação é uma lista de boas práticas de CV para candidaturas remotas e de treino de IA. Não simula o sistema de nenhum empregador ou plataforma e não consegue prever nenhum resultado.",
+      "how": "A versão 3 dá-te dois números. A nota de qualidade do CV é sobre 100, em cinco categorias (formato, estrutura, contactos, impacto, língua). Cada problema pontuado tira um número inteiro de pontos, uma categoria não pode perder mais do que o seu máximo, e o relatório lista cada problema com os seus pontos, por isso a lista soma a nota. A nota de encaixe é separada, também sobre 100: mede quão bem o CV mostra o que procuras (trabalho remoto, credenciais, experiência com IA quando é esse o objetivo) e só existe depois de nos dizeres o teu objetivo. Conselhos sobre privacidade, datas e pausas de carreira aparecem mas nunca tiram pontos. As verificações que não puderam correr ficam “não avaliadas”, nunca como aprovadas. Os resultados de versões anteriores mantêm a sua checklist.",
+      "weights": "Pesos das categorias (sobre 100)",
+      "rules": "Algumas verificações usam linguagem cautelosa (“possível foto”, “possíveis colunas”) porque o ficheiro pode ser lido de forma diferente por ferramentas diferentes. As regras sobre fotos, datas de nascimento, estado civil e números de documentos descrevem convenções para candidaturas em inglês; segue as instruções do empregador se as pedir.",
+      "limits": "Limites: as heurísticas de texto identificam sinais de evidência; não verificam conquistas nem fazem uma revisão gramatical completa. Sem descrição de vaga, a adequação específica não é avaliada. Indicamos idiomas sem suporte, falta de bullets e extração incompleta. Não treinamos modelos com o teu CV. Na evidência dos bullets, menos de 20% de sinais identificáveis gera um aviso e menos de 50% uma sugestão. São heurísticas do produto, não referências estatísticas do setor. Uma métrica só indica escala ou resultado quando está ligada a uma unidade ou objeto significativo. Mudanças qualitativas concretas também podem contar.",
+      "back": "Voltar à verificação de CV",
+      "moreThanks": "Obrigado. Enviamos-te um email quando o relatório completo estiver pronto."
+    },
+    "lead2": "Queres o CV pronto? Recebe-o reconstruído em inglês.",
+    "rebuild": {
+      "title": "O resultado final: CV Rebuild",
+      "lead": "Um PDF de uma coluna, em inglês, reconstruído a partir dos factos do teu CV.",
+      "example": "Exemplo — CV fictício",
+      "illustrative": "Ilustrativo",
+      "beforeEx": "Responsible for reviewing clinical notes and helping with quality checks.",
+      "afterEx": "Reviewed [ADD: number] clinical notes per week against a medical-accuracy rubric.",
+      "cta": "Verificar primeiro o meu CV"
+    },
+    "offer": {
+      "title": "CV Rebuild",
+      "titleHigh": "Ajusta o teu CV à plataforma que queres",
+      "lead": "O teu CV, reconstruído em inglês e pronto a enviar.",
+      "b1": "PDF de uma coluna construído com os factos do teu CV",
+      "b2": "Bullets reescritos — lacunas marcadas [ADD: …], nunca números inventados",
+      "b3": "Relatório detalhado: veredicto honesto, revisão para ATS, todos os bullets reescritos, tom e skills",
+      "b4": "Nova verificação grátis do CV corrigido durante 14 dias",
+      "delivery": "Entregue por email em até 24 horas",
+      "priceLaunch": "{price} preço de lançamento",
+      "priceFor": "Preço para {country}",
+      "ctaSoon": "Avisa-me quando estiver pronto",
+      "soon": "Em breve. Preço previsto: {price}. Não cobramos nada agora.",
+      "soonBadge": "Em breve",
+      "thanks": "Obrigado. Enviamos-te um email quando estiver pronto.",
+      "noPromise": "Não podemos prometer entrevistas nem a decisão de nenhuma empresa.",
+      "refund": "Política de reembolso",
+      "bar": "CV Rebuild · {price}",
+      "barCta": "Detalhes",
+      "barDismiss": "Fechar",
+      "peekLead": "Queres o \"Depois\" para todos os bullets?",
+      "peekMore": "O que inclui",
+      "titleFor": "Reconstrói o teu CV para {platform}",
+      "recip": "Grátis: o que corrigir. CV Rebuild: o CV já corrigido."
+    },
+    "jobCta": {
+      "title": "Ajusta o teu CV a esta vaga",
+      "button": "Ajustar o meu CV",
+      "body": "Primeiro a verificação grátis: o teu score e o que corrigir, no ecrã.",
+      "inlineButton": "Ver como o meu CV encaixa nesta vaga",
+      "inlineNote": "Grátis. Vê o teu CV face a esta vaga antes de candidatares."
+    },
+    "jobFit": {
+      "title": "Esta vaga: {title}",
+      "note": "Uma verificação rápida face ao anúncio. Compara palavras e as condições que o anúncio indica, por isso vê-a como uma pista e não como um veredicto.",
+      "countryOpen": "Aberta ao teu país ({country}).",
+      "countryClosed": "O anúncio não indica {country}. Confirma na plataforma antes de candidatares.",
+      "countryUnknown": "Confirma no anúncio as regras de localização.",
+      "langNone": "Não é pedida nenhuma língua além do inglês.",
+      "langOk": "Língua pedida: {langs}. Indicaste que a tens.",
+      "langMissing": "A vaga pede {langs}, que não consta das tuas respostas.",
+      "langCheck": "A vaga pede {langs}. Confirma que cumpres.",
+      "fieldOk": "A vaga pede uma profissão da tua área.",
+      "fieldOther": "A vaga pede uma profissão diferente da área do teu CV.",
+      "roleClose": "O título da vaga partilha palavras com os títulos do teu CV.",
+      "roleDifferent": "O título da vaga aponta para um trabalho diferente dos títulos do teu CV. Lê bem os requisitos.",
+      "termsPresent": "Palavras que o anúncio repete e o teu CV usa: {list}.",
+      "termsMissing": "Palavras que o anúncio repete e o teu CV não menciona: {list}.",
+      "termsNote": "Só palavras: um sinónimo não conta. Acrescenta uma apenas se for verdade para ti."
+    },
+    "rebuildFaq": [
+      [
+        "O que recebo exatamente com o CV Rebuild?",
+        "Um PDF de uma coluna em inglês reconstruído a partir dos factos do teu CV, com lacunas marcadas [ADD: …] para preencheres, mais o relatório completo e uma nova verificação grátis durante 14 dias. Ainda não está à venda."
+      ],
+      [
+        "Isto vai fazer-me ser contratado?",
+        "Ninguém pode prometer isso. Tornamos o teu CV mais claro e fácil de ler."
+      ],
+      [
+        "Posso pedir reembolso?",
+        "Sim. A política de reembolso aparece junto ao botão de compra antes de cobrarmos qualquer valor."
+      ]
+    ],
+    "paid": {
+      "offer": {
+        "cta": "Quero o meu CV Rebuild — {price}",
+        "bar": "CV Rebuild · {price}",
+        "barCta": "Quero",
+        "launchUntil": "Preço de lançamento até {date}",
+        "regular": "Preço normal {price}",
+        "left": "Hoje: {n} vagas",
+        "soldOut": "As vagas de hoje esgotaram. Volta amanhã.",
+        "proof": "{n} CVs reconstruídos até agora",
+        "refund": "Reembolso total em 14 dias se não corresponder ao que descrevemos.",
+        "launchNote": "preço de lançamento",
+        "unavailableBadge": "Indisponível",
+        "expired": "Este resultado tem mais de 7 dias, por isso o teu CV já foi apagado. Faz uma nova verificação grátis para pedires o CV Rebuild.",
+        "titleMid": "Corrige estes pontos antes de te candidatares",
+        "leadEn": "O teu CV, afinado e pronto a enviar.",
+        "ctaHigh": "Ajustar o meu CV — {price}",
+        "ctaMid": "Corrigir o meu CV — {price}",
+        "ctaLow": "Reconstruir o meu CV — {price}",
+        "oneTime": "Pagamento único. Sem subscrição."
+      },
+      "checkout": {
+        "title": "Resumo do pedido",
+        "product": "CV Rebuild",
+        "priceFor": "Preço para {country}",
+        "total": "Total",
+        "emailLabel": "Entrega e recibo para",
+        "consent": "Peço a entrega imediata deste serviço digital e percebo que perco o direito de livre resolução de 14 dias quando a entrega começar. Posso sempre pedir reembolso segundo a política de reembolso da SOJI.",
+        "pay": "Pagar {price} com Stripe",
+        "opening": "A abrir o Stripe…",
+        "notNow": "Agora não",
+        "secure": "Pagamento seguro pelo Stripe. Nunca vemos os dados do teu cartão.",
+        "refundLink": "Política de reembolso",
+        "deleteLink": "Apagar os meus dados agora",
+        "includes": "O que recebes",
+        "back": "Voltar ao meu resultado",
+        "errConsent": "Marca a caixa para confirmar a entrega imediata.",
+        "errUnavailable": "Os pagamentos ainda não estão abertos. O teu resultado fica aqui.",
+        "errSoldOut": "As vagas de hoje esgotaram. Volta amanhã.",
+        "errNotBuyable": "Este resultado não pode ser comprado (já pago ou já não disponível).",
+        "errGeneric": "Não conseguimos abrir a página de pagamento. Tenta outra vez.",
+        "testMode": "Modo de teste: não é cobrado dinheiro real.",
+        "jobLabel": "Opcional: cola uma vaga para adaptares o CV",
+        "jobHint": "Comparamos o anúncio com o teu CV e mostramos, requisito a requisito, o que o CV prova e o que não prova. Até 6 000 caracteres. Deixa vazio para adaptar só ao teu objetivo.",
+        "jobPlaceholder": "Cola aqui a descrição da vaga"
+      },
+      "status": {
+        "paidTitle": "Pagamento recebido",
+        "preparingTitle": "Estamos a preparar o teu CV Rebuild",
+        "preparingBody": "Vais receber um email em 24 horas com um link para esta página. Pago em {when}.",
+        "refundedTitle": "O teu pagamento foi reembolsado",
+        "refundedBody": "O dinheiro está a voltar ao teu cartão. Os bancos costumam demorar 5 a 10 dias a mostrá-lo.",
+        "failedTitle": "Não conseguimos concluir o teu CV Rebuild",
+        "failedBody": "Pedimos desculpa, algo falhou do nosso lado. Escreve-nos para info@sojistudio.com e refazemos o trabalho ou tratamos do reembolso.",
+        "thanksBack": "Pagamento recebido. Estamos a preparar o teu CV Rebuild.",
+        "progress": {
+          "title": "Em que ponto está o teu CV",
+          "paid": "Pagamento recebido",
+          "rules": "Leitura e verificações automáticas",
+          "analysis": "Análise do conteúdo",
+          "review": "Revisão por uma pessoa",
+          "delivery": "Entrega",
+          "done": "Concluído",
+          "doing": "A decorrer",
+          "waiting": "À espera na fila",
+          "review_wait": "À espera da revisão",
+          "pending": "A seguir"
+        }
+      },
+      "delivery": {
+        "title": "O teu CV está pronto. Envia‑o hoje.",
+        "intro": "Reconstruído em inglês, com formato legível por ATS e sem números inventados. Ajusta o que quiseres antes de o enviar.",
+        "downloadDraft": "Descarregar PDF rascunho",
+        "downloadFinal": "Descarregar PDF",
+        "finalHint": "O PDF final fica pronto quando não restar nenhum campo por preencher.",
+        "gapsTitle": "Completa o teu CV",
+        "gapsIntro": "Preenche estas {n} lacunas. Nunca acrescentamos números por ti.",
+        "noGaps": "Não há nada por preencher. O teu PDF final está pronto.",
+        "contactTitle": "Os teus contactos",
+        "contactHint": "Só servem para montar o PDF. Nunca foram para a análise.",
+        "name": "Nome completo",
+        "email": "Email",
+        "phone": "Telefone (opcional)",
+        "location": "Localização (opcional)",
+        "markerHint": "Até 200 caracteres. Só texto simples.",
+        "update": "Atualizar o meu PDF",
+        "removeUnfilled": "Remover o que ficou por preencher",
+        "removeHint": "Tira os campos vazios e as palavras que dependem deles.",
+        "copyText": "Copiar texto",
+        "copied": "Copiado",
+        "saved": "Guardado. Descarrega o PDF outra vez.",
+        "updatesLeft": "Restam {n} atualizações até {date}",
+        "limit": "Já usaste todas as alterações deste CV Rebuild.",
+        "windowEnded": "O prazo de alterações terminou a {date}. Os downloads continuam disponíveis.",
+        "recheckTitle": "Vê quanto subiu a tua pontuação",
+        "recheckBody": "1 verificação grátis até {date}. Compara com a pontuação anterior.",
+        "recheckButton": "Reverificar agora",
+        "recheckResult": "O teu CV corrigido tem {score}/100 (antes: {before}).",
+        "recheckUsed": "Verificação feita: {score}/100 (antes: {before}).",
+        "reportTitle": "Relatório completo",
+        "summary": "Resumo",
+        "strengths": "O que já funciona",
+        "priorities": "Prioridades",
+        "issues": "Todos os problemas, com correção",
+        "rewrites": "Frases reescritas",
+        "before": "Antes",
+        "after": "Depois (inglês)",
+        "fit": "Encaixe em vagas remotas e de treino de IA",
+        "have": "Sinais que já mostras",
+        "missing": "Sinais a acrescentar",
+        "region": "Detalhes a remover ou rever",
+        "refundCta": "Pedir reembolso por email",
+        "refundNote": "Reembolso total até {date} se o CV não for o que descrevemos.",
+        "refundDone": "Reembolso pedido. Respondemos por email em 2 dias úteis.",
+        "deleteNote": "Apagar os meus dados agora",
+        "errGeneric": "Algo correu mal. Tenta outra vez.",
+        "gapsIntroOne": "Preenche esta lacuna. Nunca acrescentamos números por ti.",
+        "verdictTitle": "O veredicto honesto",
+        "atsTitle": "Revisão para ATS",
+        "atsFormat": "Formato",
+        "atsHave": "Palavras-chave que já mostras",
+        "atsMissing": "Palavras-chave a acrescentar, se forem verdade",
+        "atsSections": "Secções e títulos",
+        "toneTitle": "Tom da indústria e resumo",
+        "summaryNew": "Resumo sugerido (inglês)",
+        "summaryNote": "Confirma cada facto antes de o usares.",
+        "toneNotes": "Notas de tom",
+        "skillsTitle": "Skills",
+        "skillsAdd": "Acrescentar, só se for verdade",
+        "skillsRemove": "Considerar remover",
+        "formulaVerb": "Verbo de ação",
+        "formulaTask": "Tarefa",
+        "formulaResult": "Resultado",
+        "saveLinkTitle": "Guarda este link",
+        "saveLinkBody": "É o teu acesso ao CV e ao relatório. Também o enviamos por email, mas guarda-o aqui caso o email demore.",
+        "copyLink": "Copiar link",
+        "linkCopied": "Link copiado",
+        "confirmStrip": "Pagamento confirmado · CV Rebuild · {amount} · recibo para {email}",
+        "confirmRefund": "Reembolso total até {date}.",
+        "previewTitle": "O teu CV",
+        "previewHint": "Desliza para ver tudo. O PDF tem exatamente este conteúdo.",
+        "beforeSendTitle": "Antes de enviar",
+        "beforeSend1": "Lê-o uma vez: só tu sabes se números, datas e empregadores estão certos.",
+        "beforeSend2": "Usa o botão Ajustar o meu CV para corrigir o que não estiver 100% teu.",
+        "beforeSend3": "Descarrega o PDF e guarda uma cópia.",
+        "changedTitle": "O que mudámos",
+        "reportSummary": "{issues} problemas encontrados · {rewrites} frases reescritas",
+        "footerPayment": "Pagamento",
+        "footerPrivacy": "Privacidade",
+        "noPhone": "O teu CV não tem telefone. Podes juntá-lo em Ajustar o meu CV (opcional).",
+        "packTitle": "O teu pacote de mercado",
+        "packBody": "Vagas verificadas fora da SOJI, com mensagem de candidatura para as 3 melhores.",
+        "packCta": "Ver o pacote",
+        "refundSubject": "Pedido de reembolso CV Rebuild"
+      },
+      "refundPage": {
+        "title": "Política de reembolso",
+        "p1": "O CV Rebuild é um serviço digital de pagamento único. Tens reembolso total nos 14 dias a seguir ao pagamento se o teu CV Rebuild não for entregue ou se não corresponder ao que descrevemos na oferta.",
+        "p2": "Não reembolsamos por não teres conseguido emprego ou entrevista. Nunca prometemos nenhum dos dois, e ninguém o pode fazer.",
+        "p3": "Se a reconstrução falhar do nosso lado, avisamos-te e refazemos o trabalho ou tratamos do reembolso contigo. Não há reembolsos automáticos: cada pedido é visto por uma pessoa.",
+        "p4": "Para pedir reembolso, escreve para info@sojistudio.com, com o email que usaste na compra. Respondemos em 2 dias úteis.",
+        "p5": "Ao marcar a caixa no pagamento, pedes a entrega imediata e aceitas que o direito legal de livre resolução de 14 dias termina quando a entrega começa. Isto não retira a política de reembolso acima.",
+        "back": "Voltar"
+      },
+      "email": {
+        "receiptSubject": "Recebemos o teu pagamento — o teu CV Rebuild está em curso",
+        "receiptTitle": "Pagamento recebido",
+        "receiptBody": "Obrigado. Estamos a preparar o teu CV Rebuild e enviamos um email em 24 horas. O recibo é enviado à parte pelo Stripe.",
+        "statusCta": "Ver o estado",
+        "deliverSubject": "O teu CV Rebuild está pronto",
+        "deliverTitle": "O teu CV Rebuild está pronto",
+        "deliverBody": "Abre a tua página para descarregar o PDF e ler o relatório completo.",
+        "deliverGaps": "Há {n} campos realçados para completares. Nunca acrescentamos números por ti.",
+        "deliverCta": "Abrir o meu CV Rebuild",
+        "refundSubject": "O teu reembolso do CV Rebuild",
+        "refundTitle": "O teu reembolso está a caminho",
+        "refundBody": "Pedimos desculpa por não termos conseguido entregar. O pagamento foi reembolsado na totalidade. Os bancos costumam mostrá-lo em 5 a 10 dias."
+      },
+      "landing": {
+        "faq": [
+          [
+            "O que recebo exatamente com o CV Rebuild?",
+            "Um PDF de uma coluna em inglês, reconstruído a partir dos factos do teu CV, com as lacunas marcadas [ADD: …] para preencheres, mais o relatório completo e uma nova verificação grátis durante 14 dias. Primeiro fazes a verificação grátis, depois compras a partir do resultado."
+          ],
+          [
+            "Vai fazer-me ser contratado?",
+            "Ninguém pode prometer isso. Tornamos o teu CV mais claro e mais fácil de ler."
+          ],
+          [
+            "Posso pedir reembolso?",
+            "Sim. Reembolso total em 14 dias se o teu CV Rebuild não for entregue ou não corresponder ao que descrevemos. Vê a política de reembolso."
+          ]
+        ],
+        "price": "Preço: {std}, ou {low} em alguns países. Vês o preço exato para o teu país antes de pagar."
+      },
+      "edit": {
+        "open": "Ajustar o meu CV",
+        "title": "Ajusta o teu CV",
+        "intro": "Confirma o teu nome e os teus contactos. O PDF atualiza logo que guardares.",
+        "s1": "Os teus dados",
+        "s2": "Título e resumo",
+        "s3": "Competências",
+        "s4": "Experiência",
+        "stepOf": "Passo {n} de {total}",
+        "name": "Nome completo",
+        "email": "Email",
+        "phone": "Telefone",
+        "location": "Cidade e país",
+        "links": "Links (um por linha)",
+        "linksHint": "Portefólio, LinkedIn, GitHub…",
+        "headline": "Título",
+        "summary": "Resumo",
+        "skillsHint": "Remove o que não usas e acrescenta o que sabes mesmo.",
+        "skillAdd": "Adicionar competência",
+        "skillAddBtn": "Adicionar",
+        "removeSkill": "Remover {skill}",
+        "removeBullet": "Remover este ponto",
+        "addBullet": "Acrescentar ponto",
+        "honesty": "Escreve só o que é verdade. Se acrescentares números ou datas, têm de ser teus.",
+        "back": "Voltar",
+        "next": "Seguinte",
+        "save": "Guardar e atualizar o PDF",
+        "saving": "A guardar…",
+        "close": "Fechar",
+        "reset": "Repor a versão original",
+        "saved": "CV atualizado.",
+        "errLimit": "Atingiste o limite de alterações.",
+        "errWindow": "O prazo de alterações terminou.",
+        "errGeneric": "Não foi possível guardar. Tenta outra vez.",
+        "resetConfirm": "Repor o CV como foi entregue? As tuas alterações serão perdidas.",
+        "phoneHint": "Opcional. Formato internacional, por exemplo +351 912 345 678."
+      },
+      "modules": {
+        "interviewTitle": "Perguntas que um recrutador pode fazer sobre o teu CV",
+        "interviewIntro": "Cada pergunta liga-se a algo que o teu CV afirma. Prepara-te para explicar com os teus factos.",
+        "why": "Porque perguntam",
+        "outline": "Esboço de resposta com base no teu CV",
+        "scopeTitle": "Âmbito e contribuição",
+        "scopeIntro": "O que o teu CV mostra que fizeste sozinho, com outros ou a liderar. Nunca promovemos trabalho de apoio a liderança.",
+        "contribution": {
+          "execution": "Trabalho direto",
+          "collaboration": "Com outros",
+          "leadership": "Liderou ou geriu",
+          "people_management": "Geriu pessoas",
+          "strategy": "Definiu direção"
+        },
+        "skillProofTitle": "Competências e a prova delas",
+        "skillProofIntro": "Uma competência vale tanto quanto o exemplo que a sustenta. Competências sem prova não entram no CV como experiência.",
+        "skillStatus": {
+          "demonstrated": "Mostrada no CV",
+          "declared": "Listada, sem exemplo",
+          "insufficient": "Informação insuficiente"
+        },
+        "jobTitle": "Como o teu CV responde à vaga que colaste",
+        "jobIntro": "Requisito a requisito. “Não mostrado” quer dizer que o CV não o mostra, não que não saibas fazê-lo.",
+        "required": "Obrigatório",
+        "preferred": "Preferencial",
+        "reqStatus": {
+          "demonstrated": "Mostrado",
+          "partial": "Parcialmente mostrado",
+          "not_shown": "Não mostrado"
+        },
+        "evidence": "Evidência no teu CV",
+        "action": "O que fazer",
+        "notShownNote": "Nada no teu CV mostra isto ainda."
+      },
+      "details": {
+        "title": "Melhora o CV com mais detalhes",
+        "intro": "Opcional. Responde ao que souberes: só usamos factos que acrescentes se forem verdadeiros e os puderes sustentar. Depois fazemos uma nova análise e enviamos a versão atualizada.",
+        "unknown": "Não sei",
+        "priv": "Prefiro não dizer",
+        "answerHint": "A tua resposta, por palavras tuas",
+        "jobLabel": "Adaptar a uma vaga (opcional)",
+        "jobHint": "Cola a descrição da vaga. Até 6 000 caracteres.",
+        "submit": "Enviar os meus detalhes",
+        "sending": "A enviar…",
+        "sent": "Recebido. Vamos rever os teus detalhes e enviamos um email quando o CV atualizado estiver pronto.",
+        "sentWait": "Os teus detalhes estão connosco. Enviamos um email quando o CV atualizado estiver pronto. O teu CV atual continua disponível.",
+        "errors": {
+          "limit": "Já enviaste detalhes duas vezes para este CV.",
+          "window": "O prazo para acrescentar detalhes terminou.",
+          "empty": "Acrescenta primeiro uma resposta ou uma vaga.",
+          "generic": "Algo correu mal. Tenta outra vez."
+        }
+      },
+      "guided": {
+        "title": "Revê cada alteração",
+        "intro": "Cada ponto é uma escolha: manter a proposta, voltar à tua frase original ou escrever a tua. Nada muda até guardares, e guardar conta como uma atualização.",
+        "proposal": "Proposta",
+        "original": "O teu original",
+        "useProposal": "Usar a proposta",
+        "useOriginal": "Usar o meu original",
+        "reset": "Desfazer",
+        "changed": "{n} ponto(s) alterado(s)",
+        "score": "nota estimada {score}/100 ({delta})",
+        "save": "Guardar as minhas escolhas",
+        "saving": "A guardar…",
+        "saved": "Guardado. Descarrega o PDF outra vez.",
+        "noChange": "Sem alterações ainda.",
+        "errors": {
+          "limit": "Já usaste todas as atualizações deste CV.",
+          "window": "O prazo para alterar este CV terminou.",
+          "generic": "Algo correu mal. Tenta outra vez."
+        }
+      },
+      "templates": {
+        "title": "Escolhe um layout",
+        "intro": "Três layouts de uma coluna com o mesmo texto, por isso todos se leem igual para o software de um recrutador. Ver abre o teu CV nesse layout.",
+        "names": {
+          "classic": "Clássico",
+          "compact": "Compacto",
+          "modern": "Moderno"
+        },
+        "hints": {
+          "classic": "Títulos a azul, espaçamento equilibrado.",
+          "compact": "Texto e margens mais pequenos: cabe mais numa página.",
+          "modern": "Nome maior, margens largas, linhas cinzentas."
+        },
+        "preview": "Ver PDF",
+        "use": "Usar este layout",
+        "current": "Em uso",
+        "error": "Não foi possível guardar o layout. Tenta outra vez."
+      },
+      "wizard": {
+        "readyTitle": "O teu CV está pronto para descarregar",
+        "readyBody": "É o CV que construíste, no modelo que escolheste. A nossa revisão chega em até 24 horas e vais poder compará-la com o teu.",
+        "download": "Descarregar o meu CV (PDF)",
+        "preview": "Abrir no navegador",
+        "compareTitle": "Compara a revisão com o teu CV",
+        "compareIntro": "Em cada parte, escolhe que versão entra no teu CV final. Os teus nomes, datas, empresas e a ordem das secções ficam sempre teus.",
+        "mine": "O teu",
+        "reviewed": "Revisto",
+        "useMine": "Manter o meu",
+        "useReviewed": "Usar o revisto",
+        "headline": "Título",
+        "summary": "Resumo",
+        "skills": "Competências",
+        "roles": "Experiência",
+        "noMatch": "A revisão não tem uma função correspondente, por isso fica a tua.",
+        "same": "Igual nos dois",
+        "save": "Guardar as minhas escolhas",
+        "saving": "A guardar…",
+        "saved": "Guardado",
+        "downloadMine": "Descarregar a minha versão",
+        "downloadMerged": "Descarregar com as minhas escolhas",
+        "error": "Não foi possível guardar. Tenta outra vez."
+      }
+    },
+    "honest": "Não prometemos entrevistas nem emprego. Tornamos o teu CV mais claro e poupamos-te tempo de pesquisa.",
+    "updated": "Última atualização: {date}",
+    "pillars": {
+      "p1": [
+        "CV melhorado para trabalho remoto, treino de IA e RLHF",
+        "Reescrevemos o teu CV em inglês, numa coluna, só com factos do teu CV. Onde faltar um número, deixamos [ADD: …] para o preencheres."
+      ],
+      "p2": [
+        "As vagas abertas com mais probabilidade de combinar contigo",
+        "Dizes-nos o que procuras e onde podes trabalhar. Recebes vagas na SOJI e, no pacote completo, vagas verificadas noutras plataformas e empresas."
+      ]
+    },
+    "qa": {
+      "title": "Perguntas que as pessoas fazem antes de começar",
+      "items": [
+        [
+          "Como preparo o meu CV para trabalhos de treino de IA?",
+          "Usa uma coluna, inglês e um resumo curto que diga o trabalho que procuras, como RLHF ou anotação de dados. Põe a tua especialidade primeiro, dá a cada ponto um verbo de ação, uma tarefa e um resultado mensurável, e retira foto, idade e dados de identificação. A verificação grátis testa cada um destes pontos."
+        ],
+        [
+          "O que é trabalho de RLHF?",
+          "RLHF (reinforcement learning from human feedback — avaliar e ordenar respostas de IA) é trabalho pago em que pessoas avaliam e ordenam respostas de IA para o modelo aprender quais são melhores. Inclui comparar duas respostas, pontuá-las com uma grelha e escrever justificações curtas. As plataformas procuram especialistas, boa escrita e inglês fluente."
+        ],
+        [
+          "O que inclui o CV Rebuild?",
+          "Um PDF numa coluna, em inglês, reconstruído com os factos do teu CV e adaptado ao trabalho que escolheste, com lacunas marcadas [ADD: …] em vez de números inventados. Recebes também o relatório completo, até 10 vagas abertas na SOJI que combinam contigo com o motivo de cada uma, e uma nova verificação grátis durante 14 dias."
+        ],
+        [
+          "Como funciona a seleção de vagas?",
+          "É um conjunto de regras fixas, sem IA. Só usamos vagas remotas abertas na SOJI que aceitem um país que escolheste e peçam uma língua que falas. Cada vaga ganha pontos pelo objetivo, função, país, língua, tipo de contrato e pagamento mínimo, e só mostramos as que passam um limiar, com os motivos."
+        ],
+        [
+          "O que é o Market Match?",
+          "O Market Match é o pacote maior. Junta entre 3 e 20 vagas fora da SOJI, em plataformas de IA, empresas e quadros de emprego, cada uma verificada como aberta numa data indicada, até 3 versões do teu CV (uma para cada uma das melhores vagas), uma mensagem de candidatura para cada e um resumo do mercado. Ainda não está à venda. Se encontrarmos menos de 3 vagas verificadas, devolvemos a diferença."
+        ],
+        [
+          "Quanto custa e posso pedir reembolso?",
+          "A verificação é grátis. O CV Rebuild custa €9 e o CV Rebuild + Market Match €15, com preços mais baixos em alguns países; vês o preço exato antes de pagar. Se o pacote não for entregue ou não corresponder ao que descrevemos, pede o reembolso em 14 dias, segundo a política de reembolso."
+        ],
+        [
+          "O que acontece aos dados do meu CV?",
+          "O teu CV só serve para produzir o teu resultado e o pacote que comprares. Num pacote pago, o CV sem dados de contacto é processado por um modelo de IA. Apagamos o ficheiro e o texto até 7 dias após a entrega, e podes apagar tudo quando quiseres na página do resultado. As respostas nunca são vendidas."
+        ]
+      ]
+    },
+    "wizard": {
+      "progress": "Passo {n} de {total}",
+      "continue": "Continuar",
+      "back": "Voltar",
+      "skip": "Saltar e enviar o CV",
+      "steps": {
+        "s1": {
+          "title": "Que tipo de trabalho procuras?",
+          "help": "Podes mudar de ideias depois."
+        },
+        "s2": {
+          "title": "Que funções combinam contigo? Escolhe até 3.",
+          "help": "Usamo-las para escolher as vagas que te mostramos e para adaptar o teu CV."
+        },
+        "s3": {
+          "title": "De onde podes trabalhar?",
+          "help": "O país onde vives e onde podes trabalhar legalmente. Não pedimos nacionalidade nem dados de visto."
+        },
+        "s4": {
+          "title": "Quanto tempo tens e que experiência?",
+          "help": "O pagamento é opcional."
+        },
+        "s5": {
+          "title": "Envia o teu CV"
+        }
+      },
+      "goals": {
+        "ai_training": "Treino de IA e RLHF (anotação, avaliação, ranking)",
+        "remote_general": "Trabalho remoto em geral",
+        "both": "Os dois",
+        "unsure": "Ainda não sei"
+      },
+      "roles": {
+        "annotation": "Anotação e etiquetagem de dados",
+        "rlhf": "RLHF: ranking e avaliação",
+        "domain_expert": "Especialista (código, matemática, ciência, medicina, direito, finanças)",
+        "language": "Línguas e tradução",
+        "writing_review": "Escrita e revisão de conteúdo",
+        "data_qa": "Controlo de qualidade de dados",
+        "support": "Apoio ao cliente",
+        "writing": "Escrita e conteúdo",
+        "software_it": "Software e TI",
+        "design": "Design",
+        "admin_va": "Administração e assistente virtual",
+        "sales_marketing": "Vendas e marketing",
+        "operations": "Operações"
+      },
+      "rolesCount": "{n} de 3 escolhidas",
+      "countries": "Países (até 5)",
+      "countryAdd": "Adicionar um país",
+      "countryRemove": "Remover {country}",
+      "anywhere": "Qualquer lugar / todo o mundo",
+      "anywhereHelp": "Só se podes trabalhar legalmente a partir de mais de um país.",
+      "languages": "Línguas em que podes trabalhar",
+      "langs": {
+        "en": "Inglês",
+        "pt": "Português",
+        "es": "Espanhol",
+        "fr": "Francês",
+        "de": "Alemão",
+        "it": "Italiano",
+        "hi": "Hindi",
+        "other": "Outra"
+      },
+      "english": "O teu inglês",
+      "englishLevels": {
+        "basic": "Básico",
+        "good": "Bom",
+        "fluent": "Fluente"
+      },
+      "hours": "Horas por semana",
+      "hoursBands": {
+        "lt10": "Menos de 10",
+        "10_20": "10–20",
+        "20_40": "20–40",
+        "40p": "40+"
+      },
+      "types": "Tipo de trabalho (um ou mais)",
+      "jobTypes": {
+        "contract": "Freelance / contrato",
+        "part_time": "Part-time",
+        "full_time": "Tempo inteiro"
+      },
+      "experience": "Experiência em plataformas de treino de IA",
+      "pay": "Pagamento mínimo por hora",
+      "payFloors": {
+        "any": "Qualquer",
+        "10": "$10 ou mais",
+        "20": "$20 ou mais",
+        "35": "$35 ou mais"
+      },
+      "errors": {
+        "goal": "Escolhe uma opção para continuar.",
+        "roles": "Escolhe pelo menos uma função para continuar.",
+        "countries": "Adiciona pelo menos um país ou escolhe Qualquer lugar.",
+        "languages": "Escolhe pelo menos uma língua.",
+        "hours": "Escolhe as horas por semana.",
+        "types": "Escolhe pelo menos um tipo de trabalho.",
+        "experience": "Escolhe a tua experiência.",
+        "area": "Escolhe a tua área para continuar."
+      },
+      "target": "O teu CV para: {target}",
+      "save": "Mostrar vagas compatíveis",
+      "dialogTitle": "Verificação grátis do CV",
+      "close": "Fechar",
+      "closeSaved": "As tuas respostas ficam guardadas neste dispositivo. Podes continuar depois.",
+      "next": "Seguinte",
+      "see": "Ver o meu score",
+      "welcome": {
+        "title": "Olá! Vamos preparar o teu CV.",
+        "body": "7 perguntas curtas e depois o teu CV. No fim vês o teu score e as vagas abertas que combinam contigo.",
+        "name": "Como te chamas?",
+        "namePlaceholder": "Primeiro nome (opcional)",
+        "start": "Começar"
+      },
+      "screens": {
+        "goal": {
+          "title": "Que tipo de trabalho procuras?",
+          "help": "RLHF = avaliar e ordenar respostas de IA. Podes mudar de ideias depois."
+        },
+        "roles": {
+          "title": "Que funções combinam contigo?",
+          "help": "Escolhe até 3."
+        },
+        "area": {
+          "title": "Em que área tens mais experiência?",
+          "help": "Usamo-la para verificar o teu CV face ao que essa área espera."
+        },
+        "where": {
+          "title": "De onde podes trabalhar?",
+          "help": "Escolhe onde vives ou onde podes trabalhar legalmente. Não pedimos nacionalidade nem visto."
+        },
+        "langs": {
+          "title": "Em que línguas trabalhas?",
+          "help": "Escolhe todas em que consegues trabalhar."
+        },
+        "time": {
+          "title": "Quanto tempo tens?",
+          "help": "Horas por semana e o tipo de trabalho que procuras."
+        },
+        "exp": {
+          "title": "Já trabalhaste em plataformas de treino de IA?",
+          "help": "O pagamento mínimo é opcional."
+        },
+        "cv": {
+          "title": "Envia o teu CV",
+          "help": "O score aparece no ecrã. Também te enviamos uma cópia por email."
+        }
+      },
+      "goalIcons": {
+        "ai_training": "🤖",
+        "remote_general": "🏠",
+        "both": "✨",
+        "unsure": "🤔"
+      },
+      "maxReached": "Máximo atingido. Remove uma para trocar.",
+      "anywhereSwitch": "Posso trabalhar de qualquer país",
+      "on": "Ligado",
+      "off": "Desligado",
+      "countryOther": "Outro país",
+      "noEnglish": "Quase todas as vagas de treino de IA pedem inglês. Podes continuar na mesma.",
+      "basicEnglish": "Com inglês básico, combinam menos vagas. Mostramos as que combinam.",
+      "englishDesc": {
+        "basic": "Leio textos simples",
+        "good": "Trabalho em inglês com alguma ajuda",
+        "fluent": "Escrevo e revejo em inglês sem ajuda"
+      },
+      "payLabel": "Pagamento mínimo (opcional)",
+      "payHint": "A maioria das vagas paga em dólares americanos por hora.",
+      "payValues": {
+        "any": "Qualquer",
+        "10": "10 USD/h+",
+        "20": "20 USD/h+",
+        "35": "35 USD/h+"
+      },
+      "reward": "Já há {n} vagas abertas na SOJI que combinam com as tuas respostas.",
+      "rewardOne": "Já há 1 vaga aberta na SOJI que combina com as tuas respostas.",
+      "fileTab": "Ficheiro",
+      "pasteTab": "Colar texto",
+      "chooseFile": "Escolher ficheiro",
+      "fileReplace": "Trocar",
+      "fileRemove": "Remover ficheiro",
+      "residence": "País de residência: {country}",
+      "residenceChange": "Mudar",
+      "newsletterSwitch": "Enviem-me vagas remotas verificadas todas as semanas",
+      "newsletterHint": "Podes cancelar quando quiseres.",
+      "analysing": {
+        "title": "A ler o teu CV…",
+        "items": [
+          "A ler o texto",
+          "A verificar formato e estrutura",
+          "A verificar cada bullet",
+          "A procurar vagas abertas para ti"
+        ],
+        "note": "Normalmente demora alguns segundos."
+      },
+      "honest": "Não prometemos entrevistas.",
+      "expShort": {
+        "none": "Nunca",
+        "lt6m": "Menos de 6 meses",
+        "gt6m": "6+ meses"
+      }
+    },
+    "matches": {
+      "title": "Vagas SOJI abertas que combinam contigo",
+      "count": "Encontrámos {n} vagas abertas na SOJI compatíveis com o que procuras.",
+      "countOne": "Encontrámos 1 vaga aberta na SOJI compatível com o que procuras.",
+      "none": "Ainda não temos vagas abertas na SOJI para este perfil. O pacote completo procura também noutras fontes.",
+      "shownOne": "Esta é a melhor. O CV Rebuild lista até 10, cada uma com o motivo.",
+      "public": "As vagas da SOJI são públicas: podes vê-las todas. O pacote ordena-as para ti e adapta o teu CV.",
+      "fits": "Combina",
+      "reason": {
+        "ai": "treino de IA",
+        "remote": "remoto",
+        "worldwide": "aberta a todo o mundo",
+        "country": "aberta a {country}",
+        "language": "{language}",
+        "type": "o teu tipo de trabalho",
+        "pay": "o teu pagamento mínimo"
+      },
+      "askTitle": "Queres ver vagas para ti?",
+      "askBody": "Responde a 4 perguntas curtas. O teu CV já está carregado.",
+      "askButton": "Responder a 4 perguntas",
+      "browse": "Ver todas as vagas SOJI"
+    },
+    "tiers": {
+      "title": "Escolhe um pacote",
+      "intro": "Dois pacotes. Nenhum vem escolhido; escolhe o que quiseres, ou nenhum.",
+      "from": "Desde {price} · vagas incluídas",
+      "t1": {
+        "title": "CV Rebuild",
+        "items": [
+          "O teu CV reconstruído em PDF pronto a enviar, adaptado a: {target}",
+          "Vagas abertas na SOJI que combinam contigo, com o motivo de cada uma",
+          "Relatório completo",
+          "Entrega em 24 h"
+        ],
+        "cta": "Quero o CV Rebuild — {price}"
+      },
+      "t2": {
+        "title": "CV Rebuild + Market Match",
+        "items": [
+          "Tudo o que está no CV Rebuild",
+          "Entre 3 e 20 vagas verificadas noutras plataformas e empresas, cada uma com data de verificação",
+          "Até 3 versões do teu CV, uma para cada uma das melhores vagas, com uma mensagem de candidatura para cada",
+          "Resumo do mercado para o teu perfil",
+          "Entrega em 48 h"
+        ],
+        "cta": "Quero o pacote completo — {price}",
+        "soon": "Em breve. Não te cobramos nada agora.",
+        "ctaSoon": "Avisa-me quando estiver pronto"
+      },
+      "guarantee": "Se não for útil, pede o reembolso em 14 dias (política de reembolso).",
+      "guarantee2": "Se encontrarmos menos de 3 vagas verificadas, devolvemos a diferença (tratamos nós do reembolso).",
+      "targetGeneric": "trabalho remoto e treino de IA",
+      "bar": "CV desde {price} · vagas incluídas"
+    },
+    "deliveryJobs": {
+      "title": "Vagas SOJI abertas que combinam contigo",
+      "intro": "Ordenadas por adequação. Só vagas ainda abertas na SOJI, com o motivo ao lado.",
+      "none": "Hoje nenhuma vaga aberta na SOJI combina com as tuas respostas. Entram vagas novas todas as semanas.",
+      "titleN": "{n} vagas abertas hoje que combinam contigo",
+      "applyWith": "Candidatar-me com este CV"
+    },
+    "hero": {
+      "h1": "O teu CV está pronto para trabalho remoto e de IA?",
+      "sub": "Descobre no ecrã, grátis. Depois vê as vagas abertas que combinam contigo — e, se quiseres, um CV reconstruído para trabalho remoto, treino de IA e RLHF (avaliar respostas de IA).",
+      "cta": "Começar a verificação grátis",
+      "resume": "Continuar onde ficaste",
+      "note": "PDF, DOCX ou texto · Sem criar conta",
+      "paused": "A verificação grátis está em pausa. Volta mais tarde."
+    },
+    "band": {
+      "title": "O que recebes",
+      "jobs": "Vagas abertas que combinam com o que procuras, com o motivo de cada uma."
+    },
+    "stepper": {
+      "title": "Como funciona",
+      "items": [
+        [
+          "Responde a algumas perguntas",
+          "Que trabalho, que funções, onde e quanto tempo. Podes saltá-las."
+        ],
+        [
+          "Envia o teu CV",
+          "PDF, DOCX ou texto colado."
+        ],
+        [
+          "Vê o score e as tuas vagas",
+          "Todos os problemas, no ecrã. Uma cópia por email."
+        ]
+      ]
+    },
+    "checks2": {
+      "title": "O que verificamos",
+      "intro": "Exemplo de resultado de um CV fictício. Cada barra é uma das seis áreas que verificamos."
+    },
+    "faqGroups": {
+      "title": "Perguntas",
+      "how": "Como funciona",
+      "price": "Preço e reembolso",
+      "data": "O teu CV e os teus dados",
+      "jobs": "Vagas e seleção"
+    },
+    "plans": {
+      "title": "O teu próximo passo",
+      "intro": "O grátis é o que já tens. Os dois pacotes são opcionais.",
+      "free": {
+        "title": "Grátis",
+        "badge": "O teu plano",
+        "items": [
+          "Score e todos os problemas que encontramos",
+          "Formato ATS e verificação bullet a bullet",
+          "A vaga SOJI que mais combina contigo",
+          "No ecrã, agora"
+        ],
+        "price": "€0"
+      },
+      "regional": "Preço para {country}"
+    },
+    "result2": {
+      "h1Score": "O teu CV tem {n} em 100",
+      "afterRule": "Reescrito pelas nossas regras: verbo de ação + tarefa + resultado. Troca o [ADD: …] pelo teu número real.",
+      "afterRest": "O CV Rebuild reescreve os teus outros {n} bullets da mesma forma, com os factos do teu CV.",
+      "fullReport": "Relatório completo",
+      "fullReportSummary": "Mais {issues} problemas · formato ATS · {bullets} bullets verificados · grátis",
+      "viewJob": "Ver vaga",
+      "recommended": "Recomendado para o teu score",
+      "soonSide": "Pacotes em breve",
+      "soonSideBody": "A verificação grátis já é tua. Avisamos-te por email quando os pacotes abrirem.",
+      "notify": "Avisa-me quando estiver pronto",
+      "notifyDone": "Feito. Avisamos {email} quando abrir. Sem custo.",
+      "planned": "Preço previsto: {price}",
+      "seePacks": "Ver os pacotes",
+      "unlock": "Desbloquear o teu CV preparado e otimizado",
+      "onlyProblems": "Só quero ver os problemas"
+    },
+    "result3": {
+      "title": "Faltam {n} pontos para os 100",
+      "sub": "Estas {n} correções valem até +{x} pontos.",
+      "subOne": "Esta correção vale até +{x} pontos.",
+      "pts": "+{n} pts",
+      "ptsOne": "+1 pt",
+      "levels": {
+        "critical": "Crítico",
+        "important": "Importante",
+        "suggestion": "Sugestão"
+      },
+      "chip": "{n} de {total} bullets",
+      "done": "Já corrigi",
+      "undo": "Desfazer",
+      "doneTag": "Corrigido",
+      "preview": "Pré-visualização: {s}/100 com o que marcaste como corrigido. O score oficial só muda com uma nova verificação.",
+      "copy": "Copiar frase",
+      "copied": "Copiado",
+      "instruction": "Confirma que a formulação corresponde à tua experiência antes de copiar. Acrescenta apenas factos que consigas sustentar.",
+      "exitTitle": "Não queres fazer isto à mão?",
+      "exitBody": "O CV Rebuild reescreve todos os teus bullets assim, só com factos do teu CV.",
+      "exitCta": "Reescrever o meu CV — {price}",
+      "missing": "em falta",
+      "weakTitle": "Um bullet começa com “{phrase}”"
+    },
+    "plans2": {
+      "title": "Do diagnóstico ao CV pronto a enviar",
+      "subN": "Há {n} vagas abertas que combinam contigo.",
+      "subOne": "Há 1 vaga aberta que combina contigo.",
+      "subNone": "Ainda não há vagas SOJI abertas para as tuas respostas. O Market Match procura também fora da SOJI.",
+      "subNoPrefs": "Escolhe até onde queres ir. A verificação grátis já é tua.",
+      "haveFree": "O que já tens",
+      "yourPlan": "O teu plano",
+      "soon": "Em breve · lista de espera",
+      "deliveryFree": "No ecrã, agora",
+      "delivery1": "Entrega em 24 h",
+      "delivery2": "Entrega em 48 h",
+      "recommended": "Recomendado para ti",
+      "why1": "porque já há {n} vagas SOJI para ti",
+      "why2": "porque há poucas vagas SOJI para o teu perfil, e procura também fora da SOJI",
+      "notifyRec": "Quero este — avisa-me",
+      "notify": "Avisa-me",
+      "t1Items": [
+        "CV reescrito em PDF, em inglês; confirma os campos por completar",
+        "Até 10 vagas SOJI compatíveis, quando existirem, com o motivo",
+        "Revisão das descrições e recomendações para o CV",
+        "Nova verificação grátis durante 14 dias"
+      ],
+      "t2Base": "Tudo do CV Rebuild, e ainda:",
+      "t2Plus": [
+        "Entre 3 e 20 vagas verificadas fora da SOJI, cada uma com data",
+        "Até 3 versões do teu CV, uma para cada uma das melhores vagas, com uma mensagem de candidatura para cada",
+        "Resumo do mercado para o teu perfil"
+      ],
+      "t2Note": "Menos de 3 vagas verificadas? Devolvemos a diferença.",
+      "refundLine": "Reembolso em 14 dias",
+      "noPromise": "Não prometemos entrevistas.",
+      "ctaLive": "Reescrever o meu CV — {price}",
+      "bar": "{plan} · em breve",
+      "ctaLive2": "Quero o pacote completo — {price}"
+    },
+    "report2": {
+      "summary": "{ok} de {total} verificações OK · {n} por resolver",
+      "summaryAll": "Todas as {total} verificações OK",
+      "toFix": "Por resolver ({n})",
+      "good": "Já está bem ({n})",
+      "seeAll": "Ver todas",
+      "groupAts": "Formato ATS: {ok} de {total} OK",
+      "groupSignals": "Sinais de trabalho remoto e IA: {ok} de {total}",
+      "groupBullets": "Bullets: {ok} de {total} completos",
+      "seeFix": "Ver correção ↑",
+      "status": {
+        "ok": "OK",
+        "review": "Rever",
+        "missing": "Não encontrado"
+      },
+      "signalMissing": "Não encontrado: {signal}",
+      "samplesTitle": "Falta um link ao teu trabalho",
+      "samplesDetail": "É um dos sinais que as plataformas de treino de IA procuram. Acrescenta um link (portefólio, GitHub, LinkedIn).",
+      "bulletsToFixOne": "1 bullet por melhorar",
+      "bulletsToFix": "{n} bullets por melhorar",
+      "bulletsOthers": "Os outros {n} já têm verbo, tarefa e resultado ✓",
+      "bulletsOthersOne": "O outro já tem verbo, tarefa e resultado ✓",
+      "bulletsAllGood": "Os {n} bullets têm verbo, tarefa e resultado ✓",
+      "sellTitle": "Não queres reescrever à mão?",
+      "sellBody": "O CV Rebuild faz isto em todos os bullets.",
+      "sellCta": "Ver os pacotes",
+      "more": "Ver os outros {n}",
+      "bulletsSection": "Ponto a ponto"
+    },
+    "landing2": {
+      "sub": "Vê o teu score, o que corrigir e as vagas abertas que combinam contigo. Grátis, no ecrã.",
+      "jobsLive": "Há {n} vagas remotas abertas na SOJI hoje.",
+      "exampleTitle": "Assim vês onde ganhas pontos",
+      "exampleLabel": "Exemplo — CV fictício",
+      "exampleMissing": "Faltam {n} pontos para os 100",
+      "exampleProblem": "Poucos números ou resultados mensuráveis",
+      "exampleWhy": "Os números transformam tarefas em evidência.",
+      "getTitle": "O que recebes",
+      "howTitle": "Como funciona",
+      "plansTitle": "Depois do diagnóstico grátis",
+      "plansSub": "O diagnóstico é grátis. Se quiseres, reescrevemos o CV por ti.",
+      "freeItems": [
+        "Score e todos os problemas que encontramos",
+        "Formato ATS e verificação bullet a bullet",
+        "As vagas SOJI que combinam contigo"
+      ],
+      "finalTitle": "Pronto para ver o teu score?",
+      "finalBody": "Algumas perguntas curtas e o teu CV. O teu CV é apagado em 7 dias.",
+      "faqTitle": "Perguntas",
+      "answer": "O CV Review da SOJI avalia o teu CV em cinco critérios (formato, estrutura, contactos e dados privados, impacto e língua) e devolve um score de 0 a 100 com as correções principais, mais um indicador separado de encaixe em trabalho remoto e de IA, grátis e no ecrã. É uma lista de boas práticas: não simula o ATS de nenhuma empresa nem garante entrevistas."
+    },
+    "waitlist": {
+      "subject": "O CV Rebuild já está disponível",
+      "body": "Pediste para te avisarmos quando o CV Rebuild abrisse. Já abriu: o teu CV reescrito em PDF pronto a enviar, com as vagas SOJI que combinam contigo, por {price}.",
+      "body2": "Como prometido, apagámos o CV que enviaste antes. Faz uma nova verificação grátis e escolhe o CV Rebuild no teu resultado.",
+      "cta": "Verificar o meu CV de novo",
+      "footer": "Recebes este email uma só vez, porque carregaste em “avisa-me quando estiver pronto”. Não voltamos a escrever-te sobre isto."
+    },
+    "pack": {
+      "title": "O teu pacote de mercado",
+      "intro": "{n} vagas abertas fora da SOJI, verificadas a {date}. Cada uma abre ao teu país ou a todo o mundo.",
+      "none": "Não encontrámos vagas verificadas para o teu perfil. Fala connosco por email.",
+      "worldwide": "Aberta a todo o mundo",
+      "open": "Abrir a vaga",
+      "verifiedOn": "Verificada a {date}",
+      "postedOn": "Publicada a {date}",
+      "via": "via {source}",
+      "messageTitle": "Mensagem de candidatura (em inglês)",
+      "copyMessage": "Copiar mensagem",
+      "copied": "Copiado",
+      "marketTitle": "Resumo do mercado",
+      "marketNote": "Só factos tirados destas vagas, a {date}. Nada é estimado.",
+      "marketTotal": "{n} vagas verificadas, {w} delas abertas a todo o mundo.",
+      "marketTerms": "Palavras do teu CV que mais aparecem nestas vagas: {terms}.",
+      "marketSources": "Fontes: {sources}.",
+      "marketSalary": "{title}, {company}: {salary} (fonte: {source}).",
+      "linkedinTitle": "Procurar também no LinkedIn",
+      "linkedinBody": "Abre uma pesquisa já preparada com palavras do teu CV. Não recolhemos nada do LinkedIn: a pesquisa abre na tua conta.",
+      "linkedinCta": "Abrir pesquisa no LinkedIn",
+      "closedTitle": "Encontraste uma vaga fechada?",
+      "closedBody": "Envia-nos um email com uma captura de ecrã ou o link que mostra que está fechada, até {date} ({days} dias depois da entrega). Vemos cada caso e decidimos o reembolso à mão. Não há reembolso automático.",
+      "closedBodyNoDate": "Envia-nos um email com a prova de que está fechada. Vemos cada caso e decidimos o reembolso à mão.",
+      "closedCta": "Enviar email",
+      "reportSubject": "Vaga fechada",
+      "reportBody": "Vaga (título e empresa):\n\nProva (captura de ecrã ou link):\n",
+      "footnote": "As vagas são de terceiros e podem fechar a qualquer momento. Não prometemos entrevistas nem a decisão de nenhuma empresa. Se um link é de referência, o site diz-o ao lado.",
+      "backToCv": "Voltar ao teu CV",
+      "notFoundTitle": "Pacote não encontrado",
+      "notFoundBody": "O link pode estar incompleto, o pacote ainda não estar pronto ou os dados já terem sido apagados.",
+      "previewNote": "Pré-visualização do administrador: o cliente ainda não vê esta página.",
+      "buildingTitle": "A construir o pacote",
+      "buildingBody": "Ainda a recolher e verificar vagas. Volta a carregar a página dentro de um minuto.",
+      "whyTitle": "Porque combina contigo",
+      "cvForRole": "CV para esta vaga (PDF)",
+      "cvForRoleNote": "O mesmo CV, com o título, o resumo e as competências escritos para esta vaga. Os factos são os do teu CV: confirma que tudo é verdade antes de enviares.",
+      "fit": "{n}% de encaixe"
+    },
+    "campaign": {
+      "badge": "−60% com SOJICV",
+      "condition": "Preço exclusivo com o código SOJICV no checkout.",
+      "copy": "Copiar código",
+      "copied": "Código copiado",
+      "withCode": "{price} com SOJICV",
+      "from": "Desde {price} com SOJICV",
+      "priceWithout": "Preço sem código",
+      "priceWith": "Preço com SOJICV",
+      "codeLabel": "Código",
+      "faqQ": "Há algum código de desconto?",
+      "faqA": "Sim: com o código SOJICV pagas {p1} em vez de {b1} no CV Rebuild e {p2} em vez de {b2} no CV Rebuild + Market Match. Introduzes o código no checkout e vês o novo total antes de pagar. Aplica-se à primeira compra de qualquer pacote, não ao upgrade entre eles, e não se junta a outros códigos.",
+      "checkout": {
+        "label": "Código de desconto",
+        "apply": "Aplicar",
+        "remove": "Remover código",
+        "applying": "A validar…",
+        "help": "Usa SOJICV para obter 60% de desconto.",
+        "potential": "Com SOJICV: {price}",
+        "subtotal": "Subtotal",
+        "discountLine": "SOJICV · −60%",
+        "total": "Total",
+        "applied": "Código SOJICV aplicado. Poupas {amount}.",
+        "pay": "Pagar {price} com Stripe",
+        "errors": {
+          "code_invalid": "Este código não é válido. Confirma e tenta novamente.",
+          "code_inactive": "A campanha SOJICV já não está disponível.",
+          "price_changed": "O total mudou. Confirma o novo total antes de pagar.",
+          "generic": "Não foi possível validar o código. Tenta outra vez."
+        }
+      },
+      "email": {
+        "line": "Com o código SOJICV: {promo} em vez de {base}."
+      }
+    },
+    "flow": {
+      "upload": {
+        "title": "Carrega o teu currículo e melhora-o",
+        "drop": "Arrasta o CV para aqui ou clica para procurar",
+        "dropHint": "PDF ou DOCX · até 5 MB",
+        "replace": "Mudar ficheiro",
+        "paste": "Prefiro colar o texto",
+        "file": "Prefiro carregar um ficheiro",
+        "pasteLabel": "Cola o texto do teu CV",
+        "pastePlaceholder": "Cola aqui o texto do teu CV (200 a 20 000 caracteres)",
+        "email": "O teu email",
+        "emailHint": "Enviamos-te o link para continuar e uma cópia do resultado.",
+        "consent": "Aceito que a SOJI processe o meu CV para produzir esta análise. Posso pedir a eliminação a qualquer momento.",
+        "privacy": "Política de privacidade",
+        "residence": "País: {country}",
+        "change": "Mudar",
+        "submit": "Analisar o meu CV",
+        "trust": "Grátis · sem conta · apagas os teus dados quando quiseres",
+        "working": "A trabalhar…",
+        "exampleLabel": "Exemplo",
+        "exampleTitle": "Exemplo de nota do CV",
+        "example": {
+          "structure": "Estrutura",
+          "experience": "Experiência profissional",
+          "skills": "Competências"
+        }
+      },
+      "phases": {
+        "title": "A analisar o teu CV",
+        "progress": "Progresso",
+        "items": [
+          [
+            "A ler o teu CV",
+            "A enviar o ficheiro em segurança · A extrair texto, secções e estrutura"
+          ],
+          [
+            "A verificar contra boas práticas",
+            "Formato, conteúdo, datas, evidência e língua"
+          ],
+          [
+            "A preparar os teus passos",
+            "A ver o que melhorar primeiro"
+          ]
+        ],
+        "error": "Algo correu mal. Tenta outra vez ou cola o texto."
+      },
+      "score": {
+        "title": "O teu CV pode ser melhorado",
+        "title2": "O teu CV está em boa forma",
+        "outOf": "/100",
+        "fit": "Encaixe com o teu objetivo",
+        "fitNone": "Diz-nos o cargo para o medir",
+        "band": {
+          "low": "Há várias coisas a travá-lo. Os passos seguintes resolvem-nas uma a uma.",
+          "mid": "Uma boa base com algumas falhas claras. Os passos seguintes fecham-nas.",
+          "high": "Já está forte. Faltam alguns detalhes."
+        },
+        "reasons": "O que trava a nota",
+        "more": "E mais {n} pontos menores.",
+        "plan": "Vamos passar por {n} passos, uns {min} minutos. Decides tu o que manter.",
+        "cont": "Continuar",
+        "categories": {
+          "format": "Formato e legibilidade",
+          "structure": "Estrutura e datas",
+          "contact": "Contactos e dados pessoais",
+          "impact": "Impacto e clareza",
+          "language": "Língua"
+        },
+        "unsupported": "Só conseguimos verificar o formato e a estrutura: o resto precisa de um CV em inglês, português ou espanhol."
+      },
+      "role": {
+        "title": "Para que cargo é este currículo?",
+        "hint": "Escolhe até três. O primeiro é o cargo principal: o teu CV é escrito para ele.",
+        "fromCv": "Do teu CV",
+        "suggested": "Sugestões para ti",
+        "search": "Procurar outro cargo",
+        "searchPlaceholder": "ex.: Product Designer",
+        "use": "Usar “{q}”",
+        "main": "Principal",
+        "pick": "Escolhe pelo menos um cargo para continuar.",
+        "unsure": "Ainda não tenho a certeza",
+        "next": "Continuar",
+        "back": "Voltar",
+        "remove": "Remover {t}"
+      },
+      "where": {
+        "title": "Onde te estás a candidatar?",
+        "remote": "Remoto, de qualquer lugar",
+        "country": "Num país específico",
+        "countries": "Países (até 5)",
+        "city": "Cidade (opcional)",
+        "cityPlaceholder": "ex.: Lisboa",
+        "language": "Língua das candidaturas",
+        "languages": {
+          "en": "Inglês",
+          "pt": "Português",
+          "es": "Espanhol"
+        },
+        "next": "Continuar",
+        "back": "Voltar",
+        "pick": "Escolhe pelo menos um país.",
+        "hintRemote": "Procuramos vagas remotas abertas a ti e adaptamos o CV ao trabalho remoto.",
+        "hintCountry": "Adaptamos o CV às convenções dos países que escolheres."
+      },
+      "template": {
+        "title": "Escolhe um modelo",
+        "hint": "O mesmo texto, três aspetos. Todos de uma coluna e legíveis pelo software dos recrutadores.",
+        "suggested": "Sugerido",
+        "use": "Usar este modelo",
+        "next": "Continuar",
+        "back": "Voltar",
+        "names": {
+          "classic": "Clássico",
+          "compact": "Compacto",
+          "modern": "Moderno"
+        }
+      },
+      "confirm": {
+        "title": "Foi isto que lemos?",
+        "intro": "Corrige o que estiver errado antes de melhorarmos. As frases editam-se nos passos seguintes.",
+        "low": "Não tivemos a certeza de partes do teu CV. Confirma cada função com cuidado.",
+        "roles": "Experiência profissional",
+        "role": "Cargo",
+        "company": "Empresa",
+        "start": "Início",
+        "end": "Fim",
+        "bullets": "{n} ponto(s)",
+        "removeRole": "Remover esta função",
+        "addRole": "Adicionar função",
+        "education": "Formação",
+        "degree": "Grau",
+        "institution": "Escola",
+        "year": "Ano",
+        "skills": "Competências",
+        "skillsHint": "Separa por vírgulas.",
+        "summary": "Resumo",
+        "ok": "Sim, continuar",
+        "back": "Voltar",
+        "none": "Não encontrámos experiência profissional. Adiciona as tuas funções abaixo, ou volta atrás e cola o texto."
+      },
+      "done": {
+        "title": "O teu CV está pronto para finalizar",
+        "body": "Corrigimos o que as verificações apanham. Vê o relatório completo e escolhe um plano para receberes o PDF, a revisão completa e, se quiseres, vagas que combinam contigo.",
+        "cta": "Ver o meu relatório e os planos"
+      },
+      "saving": "A guardar…",
+      "error": "Não foi possível guardar. Tenta outra vez.",
+      "fix": {
+        "next": "Continuar",
+        "skip": "Saltar este passo",
+        "finish": "Finalizar agora",
+        "back": "Voltar",
+        "score": "Nota atual",
+        "viewCv": "Ver o meu CV",
+        "closeCv": "Fechar",
+        "points": "{n} pts",
+        "nothing": "Nada a corrigir aqui.",
+        "summary": {
+          "title": "Um resumo que diz quem és",
+          "hint": "Escolhe um. São feitos só com o que o teu CV já diz, e podes editá-los.",
+          "use": "Usar este",
+          "own": "Escrever o meu",
+          "keep": "Manter o meu",
+          "current": "O teu resumo atual",
+          "none": "O teu CV ainda não tem resumo.",
+          "needRole": "Escolhe primeiro um cargo para escrevermos o resumo.",
+          "edit": "Editar o resumo"
+        },
+        "dates": {
+          "title": "Datas e ordem das secções",
+          "hint": "O mesmo estilo de datas em todo o lado, e as secções pela ordem que serve o teu momento de carreira.",
+          "styleLabel": "Estilo das datas",
+          "styles": {
+            "month-year": "Mês e ano (Mar 2021)",
+            "year": "Só o ano (2021)"
+          },
+          "changes": "{n} data(s) vão mudar",
+          "before": "Antes",
+          "after": "Depois",
+          "apply": "Aplicar",
+          "applied": "Aplicado",
+          "ok": "As tuas datas já usam um só estilo.",
+          "impossible": "Estas datas não batem certo: {roles}. Corrige-as no passo “Foi isto que lemos?”.",
+          "orderTitle": "Ordem das secções",
+          "orderHint": "Sugerida para o teu momento de carreira.",
+          "sections": {
+            "summary": "Resumo",
+            "experience": "Experiência",
+            "education": "Formação",
+            "skills": "Competências",
+            "languages": "Línguas"
+          },
+          "up": "Subir",
+          "down": "Descer",
+          "suggested": "Usar a ordem sugerida"
+        },
+        "experience": {
+          "title": "Mostra o impacto do teu trabalho",
+          "weakTitle": "Começa com um verbo de ação",
+          "weakHint": "Estes pontos começam de forma fraca. Escolhe uma versão, ou edita à mão.",
+          "pick": "Usar esta",
+          "evidenceTitle": "Pontos sem escala nem resultado",
+          "evidenceHint": "Diz-nos o que consegues medir. Montamos a frase com os teus números.",
+          "apply": "Aplicar ao meu CV",
+          "applied": "Aplicado",
+          "edit": "Editar à mão",
+          "more": "Mais {n} pontos podem ser melhorados. O CV Rebuild reescreve-os todos.",
+          "none": "Não há mais pontos a melhorar aqui.",
+          "truth": "Usa uma frase só se for verdadeira e a puderes sustentar."
+        },
+        "contact": {
+          "title": "Contactos e links",
+          "hint": "Os recrutadores têm de te conseguir encontrar.",
+          "email": "Email",
+          "phone": "Telefone (opcional)",
+          "location": "Cidade e país (opcional)",
+          "links": "Links de perfil e portefólio",
+          "linkPlaceholder": "linkedin.com/in/o-teu-nome",
+          "add": "Adicionar link",
+          "remove": "Remover",
+          "personalTitle": "O que deixamos fora do teu CV novo",
+          "personalBody": "Sem foto, data de nascimento, estado civil nem números de documentos. É a escolha mais segura para a maioria das candidaturas."
+        },
+        "skills": {
+          "title": "Competências",
+          "hint": "Fica só com as que são verdade e que consegues mostrar.",
+          "yours": "As tuas competências",
+          "suggested": "Sugeridas para {role}",
+          "add": "Adicionar",
+          "addPlaceholder": "Outra competência",
+          "none": "Sem sugestões para este cargo.",
+          "remove": "Remover {t}"
+        }
+      },
+      "workplace": {
+        "remote": "remoto",
+        "hybrid": "híbrido",
+        "onsite": "presencial"
+      },
+      "counts": {
+        "title": "Vagas abertas que conseguimos ver agora",
+        "line": "{country}: {remote} remotas · {hybrid} híbridas · {onsite} presenciais",
+        "anywhere": "Qualquer lugar: {remote} vagas remotas abertas a toda a gente",
+        "note": "Contagem de {date} nas empresas que acompanhamos. Híbrido e presencial dependem do que cada país publica.",
+        "none": "Ainda não há contagem disponível.",
+        "low": "Há poucas vagas deste tipo no teu país. O remoto costuma ter mais."
+      },
+      "jobtype": {
+        "title": "Que tipo de vagas devemos procurar?",
+        "hint": "Escolhe um ou mais. Temos mais vagas remotas; híbrido e presencial dependem do teu país.",
+        "save": "Guardar e procurar",
+        "saving": "A guardar…",
+        "saved": "Guardado. Estamos a procurar.",
+        "types": {
+          "remote": "Remoto",
+          "hybrid": "Híbrido",
+          "onsite": "Presencial"
+        },
+        "note": "Algumas fontes não distinguem híbrido de presencial, por isso “presencial” pode incluir vagas híbridas.",
+        "error": "Não foi possível guardar. Tenta outra vez."
+      },
+      "intro": {
+        "notes": {
+          "next": {
+            "title": "O que fazemos",
+            "body": "Lemos o teu CV e dizemos-te, com razões concretas, o que o está a travar.",
+            "points": [
+              "Damos-te uma pontuação e os motivos, com contagens reais do teu CV",
+              "Corriges passo a passo, com pré-visualização e a pontuação a atualizar",
+              "A análise é grátis; só pagas se quiseres o PDF final e a revisão"
+            ]
+          }
+        },
+        "uploadTitle": "Carrega o teu CV",
+        "cont": "Continuar",
+        "back": "Voltar",
+        "close": "Fechar",
+        "progress": "Progresso",
+        "skip": "Saltar para o envio do CV"
+      },
+      "paywall": {
+        "title": "Finaliza o teu CV",
+        "choose": "Escolhe o plano",
+        "once": "pagamento único",
+        "whyTitle": "O que recebes",
+        "guaranteesTitle": "Garantias",
+        "guarantees": [
+          "Pagamento único, sem subscrição",
+          "Reembolso em 14 dias",
+          "Uma pessoa revê o resultado antes de o receberes",
+          "Pagamento seguro via Stripe",
+          "Apagamos o teu CV quando pedires"
+        ],
+        "guarantee2": "Se encontrarmos menos de 3 vagas, devolvemos a diferença",
+        "secure": "Não prometemos entrevistas: melhoramos o CV e mostramos o que muda.",
+        "why1": [
+          "O PDF do CV que montaste, no teu modelo, logo após o pagamento"
+        ],
+        "popular": "Recomendado"
+      }
+    },
+    "landing3": {
+      "h1": "O teu CV está pronto para trabalhos remotos e de IA?",
+      "sub": "Recebe um diagnóstico grátis e descobre vagas remotas e de IA selecionadas pelo teu perfil.",
+      "cta": "Analisar o meu CV grátis",
+      "trust": "PDF, DOCX ou texto · Sem criar conta",
+      "price": "Diagnóstico grátis. CV reescrito desde {price}, só se quiseres.",
+      "skip": "Saltar as perguntas e enviar já o CV",
+      "paidNotice": "O diagnóstico é gratuito. Podes optar por uma reescrita paga depois de veres o resultado.",
+      "paidNoticeV2": "A análise e os passos de melhoria são gratuitos. A exportação do PDF e a revisão final são pagas; vês as opções antes de decidir.",
+      "exampleTitle": "O diagnóstico, por dentro",
+      "exampleLabel": "Exemplo fictício",
+      "quality": "Qualidade do CV",
+      "qualityHint": "Vê o que merece atenção e por onde começar.",
+      "fit": "Adequação a remoto e IA",
+      "fitHint": "Indicador independente da qualidade do CV. Não representa a probabilidade de contratação.",
+      "issue": "A experiência precisa de mais contexto",
+      "issueText": "“Tratava de faturas e falava com fornecedores.”",
+      "issueWhy": "A tarefa está identificada, mas falta explicar como a realizavas e qual era o teu contributo.",
+      "issueNext": "Próximo passo: que verificações fazias? Que volume tratavas? Como resolvias divergências?",
+      "methodLink": "Como calculamos a nota",
+      "scoreLimit": "A nota resume boas práticas. Não simula o ATS de uma empresa nem prevê entrevistas.",
+      "freeTitle": "O diagnóstico em detalhe",
+      "freeBody": "O diagnóstico gratuito mostra a nota, os problemas encontrados e as recomendações. Podes usar essas indicações para rever o teu CV.",
+      "freeItems": [
+        "Verificações de formato e estrutura, com os limites da leitura do ficheiro",
+        "Análise das descrições da tua experiência e do seu contexto",
+        "Vagas SOJI selecionadas pelas tuas preferências, quando houver correspondências"
+      ],
+      "howTitle": "Como funciona",
+      "how": [
+        [
+          "Partilha o teu objetivo e o CV",
+          "Responde às perguntas ou salta para o envio. Aceitamos PDF, DOCX ou texto."
+        ],
+        [
+          "Compreende o diagnóstico",
+          "Vê a nota, os problemas encontrados e o que merece atenção no texto."
+        ],
+        [
+          "Escolhe como melhorar",
+          "Usa as recomendações ou consulta a reescrita paga. O preço aparece na escolha final, antes de pagar."
+        ]
+      ],
+      "howV2": [
+        [
+          "Envia o teu CV",
+          "Podes saltar as perguntas iniciais e enviar PDF, DOCX ou texto."
+        ],
+        [
+          "Revê cada secção",
+          "Confirma o que foi lido e melhora o CV com os passos guiados gratuitos."
+        ],
+        [
+          "Escolhe a entrega",
+          "Vê o documento e as opções pagas de exportação e revisão no final do percurso."
+        ]
+      ],
+      "rewriteBadge": "Reescrita paga · opcional",
+      "rewriteTitle": "A tua experiência, mais clara",
+      "rewriteBody": "Reorganizamos o documento e revemos as descrições com base nos factos que partilhaste. Quando falta informação, assinalamos o que precisas de confirmar.",
+      "before": "Antes",
+      "after": "Depois",
+      "contextTitle": "O contexto que permite melhorar",
+      "context": "Neste cenário fictício, a pessoa confirmou que conferia cerca de 80 faturas por semana com as encomendas e contactava fornecedores para esclarecer divergências.",
+      "afterText": "Conferi cerca de 80 faturas por semana com as encomendas e esclareci divergências com fornecedores.",
+      "change": "A nova versão mostra a tarefa, a escala e a intervenção. O volume vem do contexto fornecido, não foi inferido da frase original.",
+      "delivery": "O CV Rebuild inclui um PDF em inglês e uma revisão das descrições. Confirma e completa eventuais campos [ADD] antes de o enviar. Vês o prazo e as condições na escolha final.",
+      "deliveryV2": "No final dos passos gratuitos podes escolher a exportação do PDF e a revisão final pagas. Confirma os dados do documento antes de o enviar.",
+      "preview": "Excerto ilustrativo do documento em inglês",
+      "jobsTitle": "Vagas selecionadas para o teu perfil",
+      "jobsBody": "Cruzamos as preferências de país, idioma e função com as vagas abertas e explicamos os motivos de cada seleção.",
+      "jobsLimit": "A seleção depende dos requisitos e das vagas disponíveis. Pode haver menos correspondências ou nenhuma adequada.",
+      "jobsLive": "Há {n} vagas abertas na SOJI. Este total não indica quantas correspondem ao teu perfil.",
+      "jobsLink": "Explorar as vagas SOJI",
+      "trustTitle": "Método, pessoas e dados",
+      "operator": "O CV Review é um serviço da SOJI, um job board independente. Para dúvidas sobre o serviço, escreve-nos.",
+      "aboutLink": "Sobre a SOJI",
+      "dataTitle": "Tu controlas os teus dados",
+      "dataBody": "Podes pedir a eliminação na página do resultado. A política de privacidade distingue os prazos do ficheiro, do texto extraído e do restante registo, na análise gratuita e na revisão paga.",
+      "privacyLink": "Tratamento e prazos dos dados",
+      "faqTitle": "Antes de começares",
+      "finalTitle": "Analisa o teu CV grátis.",
+      "finalBody": "Recebe o diagnóstico grátis e identifica o que merece atenção antes da próxima candidatura.",
+      "faq": [
+        [
+          "O que posso fazer gratuitamente?",
+          "Consultar a nota, os problemas encontrados e as recomendações do diagnóstico. A reescrita do CV é uma opção paga; o preço aparece na escolha final, antes de pagar."
+        ],
+        [
+          "Que ficheiros posso enviar?",
+          "PDF ou DOCX até 5 MB, ou texto colado. Não aceitamos ficheiros .doc antigos, com macros ou com palavra-passe."
+        ],
+        [
+          "O que significa a nota?",
+          "É um resumo de verificações de boas práticas de formato, estrutura, contactos, experiência e linguagem. A adequação a remoto e IA é um indicador separado. A nota não simula o sistema de um empregador nem garante entrevistas."
+        ],
+        [
+          "O que inclui a reescrita paga?",
+          "Um PDF numa coluna em inglês, reconstruído com os factos do teu CV, e revisão das descrições. As informações em falta ficam assinaladas com [ADD] para confirmares e completares antes de enviar. Recebes ainda até 10 vagas SOJI compatíveis, quando existirem, e uma nova verificação durante 14 dias. Os detalhes da entrega aparecem antes de pagar."
+        ],
+        [
+          "Como são escolhidas as vagas?",
+          "Usamos regras para cruzar país, idioma, função e outras preferências com vagas SOJI abertas. Mostramos os motivos das correspondências. Não é uma previsão de contratação e pode não haver vagas adequadas."
+        ],
+        [
+          "O que acontece ao meu CV e como posso apagá-lo?",
+          "Podes pedir a eliminação na página do resultado. Na análise gratuita, o ficheiro e o texto extraído são eliminados 7 dias após o resultado. Se comprares uma revisão, o prazo passa a ser de até 14 dias após o pagamento e, quando recebes a entrega, de 7 dias após essa entrega. O restante registo é anonimizado após 30 dias, contados do envio se não comprares, ou da entrega se comprares. Os dados de faturação têm retenção própria. Consulta os prazos detalhados na política de privacidade."
+        ],
+        [
+          "Quando conheço o preço e o prazo?",
+          "Na escolha final da entrega, antes de pagar. Podes continuar a consultar o diagnóstico gratuito. As condições e a política de reembolso ficam disponíveis junto da oferta."
+        ]
+      ],
+      "heroProblem": "A experiência precisa de mais contexto.",
+      "heroImprovement": "Com os factos confirmados",
+      "exampleLink": "Ver diagnóstico de exemplo"
+    }
+  },
+  "cvRules": {
+    "R-A01": {
+      "title": "O teu PDF não tem texto selecionável",
+      "why": "Muitos sistemas e pessoas não conseguem pesquisar nem copiar texto de um PDF digitalizado ou feito só de imagem, por isso o conteúdo pode nem ser lido.",
+      "fix": "Exporta o CV outra vez do Word, Google Docs ou Canva como PDF com texto. Se só tens uma digitalização, cola o texto no formulário."
+    },
+    "R-A02": {
+      "title": "Possível layout em várias colunas ou tabelas",
+      "why": "O texto em colunas e tabelas é muitas vezes lido pela ordem errada, misturando empregos e datas.",
+      "fix": "Usa uma só coluna. Põe as datas na mesma linha do cargo e deixa cada função como um título simples seguido de pontos."
+    },
+    "R-A03": {
+      "title": "Possíveis ícones, gráficos ou barras de competências",
+      "why": "Ícones, imagens e barras de avaliação (pontos, estrelas, percentagens) não têm texto legível e ocupam o lugar de evidência real.",
+      "fix": "Troca as barras por uma lista simples de competências. Remove ícones e imagens decorativas."
+    },
+    "R-A04": {
+      "title": "O tamanho do CV pode não estar certo",
+      "why": "CVs muito curtos têm pouca evidência e CVs com mais de duas ou três páginas raramente são lidos até ao fim.",
+      "fix": "Aponta para uma ou duas páginas (três se fores muito sénior). Corta funções antigas ou sem relação e mantém a evidência mais forte."
+    },
+    "R-A05": {
+      "title": "Os contactos podem estar num cabeçalho ou rodapé",
+      "why": "Alguns leitores de CV ignoram cabeçalhos e rodapés, por isso uma linha com o teu email ou telefone repetida em todas as páginas pode não ser lida.",
+      "fix": "Põe o email e o telefone uma só vez, no topo da primeira página, no texto principal."
+    },
+    "R-A06": {
+      "title": "Caracteres estranhos no texto",
+      "why": "Caracteres partidos ou ligaduras separadas (como “ﬁ”) mostram que o texto não exportou bem e pode ser mal lido.",
+      "fix": "Exporta o PDF de novo com fontes padrão embutidas, ou cola o texto num editor simples e refaz o ficheiro."
+    },
+    "R-B01": {
+      "title": "Faltam secções padrão",
+      "why": "Leitores e ferramentas procuram títulos claros como Experiência, Formação e Competências para encontrar o que precisam depressa.",
+      "fix": "Acrescenta títulos simples com estes nomes: Experience, Education, Skills. Mantém-nos em texto simples."
+    },
+    "R-B02": {
+      "title": "As funções podem não estar por ordem cronológica inversa",
+      "why": "A maioria espera ver primeiro a função mais recente. A ordem do mais antigo para o mais recente esconde a experiência mais relevante.",
+      "fix": "Lista os empregos do mais recente para o mais antigo, cada um com datas de início e fim."
+    },
+    "R-B03": {
+      "title": "Formatos de datas inconsistentes",
+      "why": "Misturar formatos de datas pode dificultar a leitura do percurso profissional. As pausas de carreira não reduzem esta nota.",
+      "fix": "Usa o mesmo formato de datas. Explica pausas de carreira apenas quando forem relevantes para a candidatura."
+    },
+    "R-B04": {
+      "title": "Sem resumo profissional curto",
+      "why": "Um resumo de duas a quatro linhas diz em segundos quem és e porque encaixas em trabalho remoto e de treino de IA.",
+      "fix": "Acrescenta um resumo no topo: a tua área, anos de experiência, credenciais principais e disponibilidade."
+    },
+    "R-C01": {
+      "title": "Nenhum meio de contacto identificado",
+      "why": "Não identificámos um email nem um telefone no texto extraído.",
+      "fix": "Inclui pelo menos um meio de contacto fiável em texto selecionável. O telefone é opcional, salvo se o empregador o pedir."
+    },
+    "R-C02": {
+      "title": "Possível fotografia no CV",
+      "why": "Os CVs para funções nos EUA, Reino Unido, Canadá e muitos países da UE em inglês costumam não ter foto. Uma foto pode desviar a atenção da tua evidência.",
+      "fix": "Remove a foto nas candidaturas em inglês. Mantém-na só se o empregador a pedir."
+    },
+    "R-C03": {
+      "title": "Data de nascimento ou idade encontrada",
+      "why": "Empregadores de língua inglesa normalmente não precisam da tua idade ou data de nascimento, e muitos preferem não as ver.",
+      "fix": "Apaga a data de nascimento, a idade e o local de nascimento do CV."
+    },
+    "R-C04": {
+      "title": "Estado civil ou dados familiares encontrados",
+      "why": "Estado civil, filhos, religião, nacionalidade ou nomes dos pais não são esperados num CV para funções em inglês.",
+      "fix": "Remove estes dados pessoais. Mantém só o que é relevante para o trabalho: competências, experiência, credenciais e localização ou fuso horário."
+    },
+    "R-C05": {
+      "title": "Números de documentos ou morada completa encontrados",
+      "why": "Números de documentos (como CPF, Aadhaar ou DNI), de passaporte e a tua morada expõem-te a fraude e não são precisos para candidatar.",
+      "fix": "Apaga números de documentos e passaporte e a morada. A cidade e o país bastam."
+    },
+    "R-C06": {
+      "title": "Sem link para portefólio ou perfil",
+      "why": "Em escrita, código, dados e trabalho criativo, um link permite ver exemplos reais.",
+      "fix": "Acrescenta o teu LinkedIn e, se tiveres, um link para portefólio, GitHub ou trabalho publicado."
+    },
+    "R-C07": {
+      "title": "Secção de “Declaração” ou objetivo genérico",
+      "why": "Um bloco “Declaro que…” e um objetivo de carreira genérico ocupam espaço sem acrescentar evidência.",
+      "fix": "Apaga a declaração. Troca o objetivo por um resumo curto do que fazes e das tuas credenciais mais fortes."
+    },
+    "R-D01": {
+      "title": "Pouca evidência de escala ou resultados",
+      "why": "Poucos bullets de experiência apresentam escala identificável, resultados quantificados ou mudanças qualitativas concretas. É um sinal textual, não um juízo sobre o teu trabalho.",
+      "fix": "Clarifica a escala ou o que mudou nos teus principais bullets. Usa métricas reais quando existirem; caso contrário, descreve um resultado qualitativo concreto. Não acrescentes números só para subir a nota."
+    },
+    "R-D02": {
+      "title": "Inícios fracos como “responsável por”",
+      "why": "Diz o que fizeste, não só o que te pediram.",
+      "fix": "Começa os pontos com um verbo forte (revi, liderei, criei, reduzi) e diz o que mudou."
+    },
+    "R-D03": {
+      "title": "Pontos muito longos ou parágrafos",
+      "why": "Blocos longos de texto são difíceis de percorrer. Os leitores passam os olhos durante poucos segundos.",
+      "fix": "Mantém cada ponto com menos de cerca de 30 palavras e uma ideia por ponto."
+    },
+    "R-D04": {
+      "title": "Muitos pontos começam com a mesma palavra",
+      "why": "Repetir o mesmo verbo inicial torna o CV monótono e esconde variedade.",
+      "fix": "Varia o primeiro verbo entre os pontos."
+    },
+    "R-D05": {
+      "title": "Poucas ações claramente descritas",
+      "why": "Poucos bullets contêm um verbo de ação identificável. Isto não determina se o trabalho teve impacto.",
+      "fix": "Descreve o que fizeste com um verbo preciso, mantendo o nível de responsabilidade do original."
+    },
+    "R-E01": {
+      "title": "Sem sinais de trabalho remoto",
+      "why": "Os empregadores remotos procuram prova de que consegues trabalhar de forma independente entre fusos horários e ferramentas.",
+      "fix": "Se for relevante, descreve como trabalhaste remotamente ou de forma assíncrona e entre fusos horários. Um nome de ferramenta, por si só, não demonstra experiência remota."
+    },
+    "R-E02": {
+      "title": "Sem credencial de especialista clara",
+      "why": "As plataformas de treino de IA pagam mais por especialização verificável: licença, grau ou experiência especializada.",
+      "fix": "Indica as tuas credenciais com clareza (por exemplo RN, MD, JD, CPA, PhD, MSc) e os anos de prática."
+    },
+    "R-E03": {
+      "title": "Sem sinais de treino de IA",
+      "why": "Experiência em anotação, avaliação, rubricas, red teaming ou verificação de factos é diretamente relevante para estas funções.",
+      "fix": "Se tiveres alguma, acrescenta: revisão ou etiquetagem de dados, avaliação de respostas de modelos, escrita de prompts ou rubricas, verificação de factos."
+    },
+    "R-E04": {
+      "title": "Nível de inglês não indicado",
+      "why": "A maioria das plataformas remotas e de treino de IA precisa de inglês escrito claro. O teu CV não diz qual é o teu nível.",
+      "fix": "Acrescenta uma linha de Idiomas com o teu nível (por exemplo “Inglês: C1” ou uma pontuação como IELTS 7.5)."
+    },
+    "R-E05": {
+      "title": "Disponibilidade não indicada",
+      "why": "A disponibilidade pode ajudar no planeamento, mas não é obrigatória em todos os CVs.",
+      "fix": "Se for útil, indica a disponibilidade no perfil de candidatura ou no CV. Inclui horas e fuso apenas quando forem relevantes para o empregador; este aviso não reduz a nota."
+    },
+    "R-E06": {
+      "title": "Sem amostras de trabalho",
+      "why": "Em escrita, código ou trabalho criativo, as amostras são evidência forte.",
+      "fix": "Põe link para duas ou três amostras: artigos publicados, repositórios ou um portefólio."
+    },
+    "R-F01": {
+      "title": "O CV pode não estar em inglês",
+      "why": "A maioria das plataformas remotas e de treino de IA trabalha em inglês, e um CV noutra língua pode ser posto de lado.",
+      "fix": "Acrescenta uma versão em inglês. O relatório pago inclui texto em inglês pronto a copiar; por agora, traduz o resumo e a função mais recente."
+    },
+    "R-F02": {
+      "title": "Pequenos erros de escrita",
+      "why": "Palavras repetidas ou espaços a mais parecem descuido num documento curto.",
+      "fix": "Lê o CV em voz alta uma vez, ou cola-o num corretor ortográfico, e corrige palavras repetidas."
+    },
+    "R-F03": {
+      "title": "Primeira e terceira pessoa misturadas",
+      "why": "Alternar entre “eu” e “ele/ela” lê-se de forma inconsistente.",
+      "fix": "Escreve os pontos sem pronome (“Revi 300 notas…”) ou mantém um só estilo."
+    },
+    "R-F04": {
+      "title": "Palavras genéricas",
+      "why": "Palavras como “espírito de equipa” ou “trabalhador” não dizem nada que o leitor possa verificar.",
+      "fix": "Troca-as por um facto: um resultado, uma credencial ou uma ferramenta."
+    },
+    "R-F05": {
+      "title": "Palavras de enchimento",
+      "why": "Palavras como “muito”, “vários” e “com sucesso” aumentam o texto, não a evidência.",
+      "fix": "Corta as palavras de enchimento e mantém o número ou o resultado."
+    },
+    "R-C01:phone": {
+      "title": "Número de telefone não encontrado",
+      "why": "O email está lá, mas falta o telefone. Algumas plataformas e recrutadores pedem um.",
+      "fix": "Opcional: inclui telefone apenas se for útil ou solicitado."
+    },
+    "R-C01:email": {
+      "title": "Endereço de email não encontrado",
+      "why": "Um telefone pode ser suficiente. Inclui email se preferires ser contactado por essa via.",
+      "fix": "Acrescenta um email profissional à linha de contacto no topo."
+    },
+    "R-A04:long": {
+      "title": "O teu CV tem {pages} páginas. Aponta para 1–2.",
+      "why": "CVs longos raramente são lidos até ao fim.",
+      "fix": "Corta funções antigas ou sem relação e mantém a evidência mais forte (três páginas só se fores muito sénior)."
+    },
+    "R-A04:short": {
+      "title": "O teu CV tem só cerca de {words} palavras",
+      "why": "Um CV muito curto mostra pouca evidência do que sabes fazer.",
+      "fix": "Acrescenta os principais resultados, ferramentas e o trabalho que fizeste em cada função."
+    },
+    "R-B05": {
+      "title": "Um intervalo de datas parece errado",
+      "why": "Um intervalo que acaba antes de começar, ou que começa muito no futuro, é um deslize que quem lê repara logo.",
+      "fix": "Confirma cada data de início e de fim e corrige a que não bate certo."
+    },
+    "R-D06": {
+      "title": "Um verbo repete-se muitas vezes",
+      "why": "O mesmo verbo de ação aparece em vários pontos, e as conquistas acabam por soar todas iguais.",
+      "fix": "Mantém o verbo onde encaixa melhor e varia os outros (construí, lancei, melhorei, formei, revi)."
+    },
+    "R-A07": {
+      "title": "O nome do ficheiro diz pouco",
+      "why": "Um nome como CV.pdf ou resume_final_v3 parece inacabado, e quem o guarda não o volta a encontrar.",
+      "fix": "Renomeia para Nome_Apelido_Funcao_2026.pdf, sem versões nem parênteses."
+    },
+    "R-A08": {
+      "title": "O ficheiro é grande",
+      "why": "Ficheiros pesados demoram a enviar e alguns formulários rejeitam-nos. As imagens são a causa habitual.",
+      "fix": "Exporta outra vez com menor tamanho, ou tira fotos e imagens decorativas."
+    },
+    "R-B06": {
+      "title": "Aparecem datas muito antigas",
+      "why": "Mostrar empregos com mais de 20 anos pode levar a suposições sobre a idade sem ajudar a candidatura. É uma nota, não um desconto.",
+      "fix": "Considera detalhar os últimos 10 a 15 anos e resumir as funções anteriores numa linha."
+    },
+    "R-B07": {
+      "title": "Uma pausa entre funções",
+      "why": "Há um intervalo de vários meses entre duas funções. As pausas não baixam a nota, mas quem lê pode estranhar.",
+      "fix": "Se for relevante para a vaga, uma linha curta chega (estudos, cuidados, trabalho freelance). Nunca tens de dar detalhes médicos ou familiares."
+    },
+    "R-D07": {
+      "title": "Os pontos terminam de forma diferente",
+      "why": "Alguns pontos acabam com ponto final e outros não, o que dá um aspeto irregular.",
+      "fix": "Escolhe um estilo, com ou sem ponto final, e usa-o em todos os pontos."
+    },
+    "R-D08": {
+      "title": "Passado e presente misturados",
+      "why": "Os pontos começam com uma mistura de verbos no passado e no presente. O presente só serve para a função atual. É uma nota, não um desconto.",
+      "fix": "Usa o passado nas funções terminadas e o presente na função que tens agora."
+    },
+    "R-F06": {
+      "title": "Possíveis gralhas",
+      "why": "Estas palavras não estão no dicionário e podem ser gralhas. Nomes e termos técnicos podem aparecer por engano, por isso confirma cada uma.",
+      "fix": "Lê cada palavra abaixo e corrige as que forem mesmo gralhas."
+    }
+  }
+}

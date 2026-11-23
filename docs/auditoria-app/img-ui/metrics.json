@@ -1,0 +1,1425 @@
+{
+ "pt-home-768": {
+  "finalUrl": "/pt/app",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "h2.truncate.text-sm.font-semibold:Vagas SOJI novas para ti 168>144",
+   "h2.truncate.text-sm.font-semibold:Matches externos novos 166>144"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "a.inline-flex.shrink-0.items-center:Continuar 90x32",
+   "a.inline-flex.shrink-0.items-center:Ver tudo 83x32",
+   "button.grid.size-8.place-items-center: 32x32",
+   "button.rounded-md.px-2.5.py-1:Todos 55x24",
+   "button.rounded-md.px-2.5.py-1:Entrevistas 82x24",
+   "button.rounded-md.px-2.5.py-1:Testes 57x24",
+   "button.mt-0.5.grid.size-4: 16x16"
+  ],
+  "h": 2467
+ },
+ "pt-matches-768": {
+  "finalUrl": "/pt/app/matches",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.block.truncate.font-medium:Senior Multilingual Linguistic 479>203"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.rounded-md.px-2.5.py-1:Todas 54x24",
+   "button.rounded-md.px-2.5.py-1:Top 3 52x24",
+   "button.rounded-md.px-2.5.py-1:Com CV e mensagem 143x24"
+  ],
+  "h": 922
+ },
+ "pt-jobs-768": {
+  "finalUrl": "/pt/app/jobs",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.sr-only:Alertas de vagas 111>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.shrink-0.rounded-md.px-2.5:Todas 54x24",
+   "button.shrink-0.rounded-md.px-2.5:Novas esta semana 131x24",
+   "button.shrink-0.rounded-md.px-2.5:Podes candidatar-te 135x24",
+   "button.shrink-0.rounded-md.px-2.5:Confirma primeiro 123x24",
+   "button.shrink-0.rounded-md.px-2.5:Não elegível 90x24"
+  ],
+  "h": 900
+ },
+ "pt-applications-768": {
+  "finalUrl": "/pt/app/applications",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.inline-flex.items-center.gap-1.5:Tabela 78x24",
+   "button.inline-flex.items-center.gap-1.5:Quadro 82x24",
+   "button.text-left.font-medium.hover:underline:Translator 68x20",
+   "button.text-left.font-medium.hover:underline:RLHF Evaluator 102x20",
+   "button.text-left.font-medium.hover:underline:Data Annotator 101x20",
+   "button.text-left.font-medium.hover:underline:Transcriber 77x20",
+   "button.text-left.font-medium.hover:underline:Reviewer 61x20",
+   "button.text-left.font-medium.hover:underline:Linguist 53x20"
+  ],
+  "h": 1771
+ },
+ "pt-profile-768": {
+  "finalUrl": "/pt/app/profile",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28"
+  ],
+  "h": 900
+ },
+ "pt-cv-768": {
+  "finalUrl": "/pt/app/cv",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28"
+  ],
+  "h": 900
+ },
+ "pt-cv-check-768": {
+  "finalUrl": "/pt/app/cv-check",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28"
+  ],
+  "h": 900
+ },
+ "pt-academy-768": {
+  "finalUrl": "/pt/app/academy",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28"
+  ],
+  "h": 900
+ },
+ "pt-calculator-768": {
+  "finalUrl": "/pt/app/calculator",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.flex-1.rounded-md.px-3:Tarifa alvo 93x32",
+   "button.flex-1.rounded-md.px-3:Comparar vagas 133x32",
+   "button.flex-1.rounded-md.px-3:Moeda e taxas 121x32"
+  ],
+  "h": 1450
+ },
+ "pt-finance-768": {
+  "finalUrl": "/pt/app/finance",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.grid.size-8.place-items-center: 32x32",
+   "button.inline-flex.shrink-0.items-center: 32x32",
+   "button.inline-flex.shrink-0.items-center:Editar 65x32",
+   "button.rounded-md.px-2.5.py-1:7D 35x24",
+   "button.rounded-md.px-2.5.py-1:30D 44x24",
+   "button.rounded-md.px-2.5.py-1:90D 44x24"
+  ],
+  "h": 2147
+ },
+ "pt-billing-768": {
+  "finalUrl": "/pt/app/billing",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28"
+  ],
+  "h": 900
+ },
+ "pt-settings-768": {
+  "finalUrl": "/pt/app/settings",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.peer.group/switch.inline-flex: 32x18"
+  ],
+  "h": 1199
+ },
+ "pt-home-375": {
+  "finalUrl": "/pt/app",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [
+   "a.inline-flex.shrink-0.items-center:Continuar 90x32",
+   "a.inline-flex.shrink-0.items-center:Ver tudo 83x32",
+   "button.grid.size-8.place-items-center: 32x32",
+   "button.rounded-md.px-2.5.py-1:Todos 55x24",
+   "button.rounded-md.px-2.5.py-1:Entrevistas 82x24",
+   "button.rounded-md.px-2.5.py-1:Testes 57x24",
+   "button.mt-0.5.grid.size-4: 16x16"
+  ],
+  "h": 2917
+ },
+ "pt-matches-375": {
+  "finalUrl": "/pt/app/matches",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.block.truncate.font-medium:Role 1 – Mercor 101>82",
+   "span.block.truncate.font-medium:Senior Multilingual Linguistic 479>82",
+   "span.block.truncate.font-medium:Role 3 – Mercor 104>82"
+  ],
+  "small": [
+   "button.rounded-md.px-2.5.py-1:Todas 54x24",
+   "button.rounded-md.px-2.5.py-1:Top 3 52x24",
+   "button.rounded-md.px-2.5.py-1:Com CV e mensagem 143x24"
+  ],
+  "h": 1026
+ },
+ "pt-jobs-375": {
+  "finalUrl": "/pt/app/jobs",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Alertas de vagas 111>1"
+  ],
+  "small": [
+   "button.shrink-0.rounded-md.px-2.5:Todas 54x24",
+   "button.shrink-0.rounded-md.px-2.5:Novas esta semana 131x24",
+   "button.shrink-0.rounded-md.px-2.5:Podes candidatar-te 135x24",
+   "button.shrink-0.rounded-md.px-2.5:Confirma primeiro 123x24",
+   "button.shrink-0.rounded-md.px-2.5:Não elegível 90x24"
+  ],
+  "h": 812
+ },
+ "pt-applications-375": {
+  "finalUrl": "/pt/app/applications",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.block.truncate.font-medium:Senior Linguistic Quality Revi 544>309",
+   "span.block.truncate.text-xs:Welocalize Global Language Ser 326>309"
+  ],
+  "small": [
+   "button.inline-flex.items-center.gap-1.5:Tabela 78x24",
+   "button.inline-flex.items-center.gap-1.5:Quadro 82x24"
+  ],
+  "h": 1762
+ },
+ "pt-profile-375": {
+  "finalUrl": "/pt/app/profile",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "pt-cv-375": {
+  "finalUrl": "/pt/app/cv",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "pt-cv-check-375": {
+  "finalUrl": "/pt/app/cv-check",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "pt-academy-375": {
+  "finalUrl": "/pt/app/academy",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "pt-calculator-375": {
+  "finalUrl": "/pt/app/calculator",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [
+   "button.flex-1.rounded-md.px-3:Tarifa alvo 93x32",
+   "button.flex-1.rounded-md.px-3:Comparar vagas 133x32",
+   "button.flex-1.rounded-md.px-3:Moeda e taxas 121x32"
+  ],
+  "h": 1756
+ },
+ "pt-finance-375": {
+  "finalUrl": "/pt/app/finance",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "p.truncate.text-xs.text-muted-foreground:Convertidos à taxa do dia de c 236>170",
+   "p.truncate.text-xs.text-muted-foreground:2026-11-05 · Projeto de avalia 229>218"
+  ],
+  "small": [
+   "button.grid.size-8.place-items-center: 32x32",
+   "button.inline-flex.shrink-0.items-center: 32x32",
+   "button.inline-flex.shrink-0.items-center:Editar 65x32",
+   "button.rounded-md.px-2.5.py-1:7D 35x24",
+   "button.rounded-md.px-2.5.py-1:30D 44x24",
+   "button.rounded-md.px-2.5.py-1:90D 44x24"
+  ],
+  "h": 2293
+ },
+ "pt-billing-375": {
+  "finalUrl": "/pt/app/billing",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "pt-settings-375": {
+  "finalUrl": "/pt/app/settings",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "p.truncate.text-xs.text-muted-foreground:Os e-mails de faturação e de s 355>301"
+  ],
+  "small": [
+   "button.peer.group/switch.inline-flex: 32x18"
+  ],
+  "h": 1467
+ },
+ "pt-home-1024": {
+  "finalUrl": "/pt/app",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.truncate:Candidatada · 3 102>97"
+  ],
+  "small": [],
+  "h": 1939
+ },
+ "pt-matches-1024": {
+  "finalUrl": "/pt/app/matches",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.block.truncate.font-medium:Role 1 – Mercor 101>32",
+   "span.block.truncate.text-xs:Mercor 41>32",
+   "span.block.truncate.font-medium:Senior Multilingual Linguistic 479>32",
+   "span.block.truncate.font-medium:Role 3 – Mercor 104>32",
+   "span.block.truncate.font-medium:Role 4 – Mercor 105>60",
+   "span.block.truncate.font-medium:Role 9 – Mercor 104>72",
+   "span.block.truncate.font-medium:Role 10 – Mercor 110>60"
+  ],
+  "small": [],
+  "h": 1075
+ },
+ "pt-jobs-1024": {
+  "finalUrl": "/pt/app/jobs",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.sr-only:Alertas de vagas 111>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-applications-1024": {
+  "finalUrl": "/pt/app/applications",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1463
+ },
+ "pt-profile-1024": {
+  "finalUrl": "/pt/app/profile",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-cv-1024": {
+  "finalUrl": "/pt/app/cv",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-cv-check-1024": {
+  "finalUrl": "/pt/app/cv-check",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-academy-1024": {
+  "finalUrl": "/pt/app/academy",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-calculator-1024": {
+  "finalUrl": "/pt/app/calculator",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "p.truncate.text-xs.text-muted-foreground:Atualizado a 7 de outubro de 2 196>187"
+  ],
+  "small": [],
+  "h": 948
+ },
+ "pt-finance-1024": {
+  "finalUrl": "/pt/app/finance",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "h2.truncate.text-sm.font-semibold:Meta de novembro de 2026 186>115"
+  ],
+  "small": [],
+  "h": 1994
+ },
+ "pt-billing-1024": {
+  "finalUrl": "/pt/app/billing",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-settings-1024": {
+  "finalUrl": "/pt/app/settings",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1159
+ },
+ "pt-home-1440": {
+  "finalUrl": "/pt/app",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1581
+ },
+ "pt-matches-1440": {
+  "finalUrl": "/pt/app/matches",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.block.truncate.font-medium:Senior Multilingual Linguistic 479>205"
+  ],
+  "small": [],
+  "h": 959
+ },
+ "pt-jobs-1440": {
+  "finalUrl": "/pt/app/jobs",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.sr-only:Alertas de vagas 111>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-applications-1440": {
+  "finalUrl": "/pt/app/applications",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1395
+ },
+ "pt-profile-1440": {
+  "finalUrl": "/pt/app/profile",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-cv-1440": {
+  "finalUrl": "/pt/app/cv",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-cv-check-1440": {
+  "finalUrl": "/pt/app/cv-check",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-academy-1440": {
+  "finalUrl": "/pt/app/academy",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-calculator-1440": {
+  "finalUrl": "/pt/app/calculator",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 918
+ },
+ "pt-finance-1440": {
+  "finalUrl": "/pt/app/finance",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1870
+ },
+ "pt-billing-1440": {
+  "finalUrl": "/pt/app/billing",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-settings-1440": {
+  "finalUrl": "/pt/app/settings",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1159
+ },
+ "es-home-1440": {
+  "finalUrl": "/es/app",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1581
+ },
+ "es-matches-1440": {
+  "finalUrl": "/es/app/matches",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.block.truncate.font-medium:Senior Multilingual Linguistic 479>209"
+  ],
+  "small": [],
+  "h": 979
+ },
+ "es-jobs-1440": {
+  "finalUrl": "/es/app/jobs",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.sr-only:Alertas de ofertas 118>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-applications-1440": {
+  "finalUrl": "/es/app/applications",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1395
+ },
+ "es-profile-1440": {
+  "finalUrl": "/es/app/profile",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-cv-1440": {
+  "finalUrl": "/es/app/cv",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-cv-check-1440": {
+  "finalUrl": "/es/app/cv-check",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-academy-1440": {
+  "finalUrl": "/es/app/academy",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-calculator-1440": {
+  "finalUrl": "/es/app/calculator",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 918
+ },
+ "es-finance-1440": {
+  "finalUrl": "/es/app/finance",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1870
+ },
+ "es-billing-1440": {
+  "finalUrl": "/es/app/billing",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-settings-1440": {
+  "finalUrl": "/es/app/settings",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1159
+ },
+ "es-home-1024": {
+  "finalUrl": "/es/app",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "section.min-w-0.overflow-hidden.rounded-xl:Calendarionoviembre de 2026LMX 234>227"
+  ],
+  "small": [],
+  "h": 1939
+ },
+ "es-matches-1024": {
+  "finalUrl": "/es/app/matches",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.block.truncate.font-medium:Role 1 – Mercor 101>36",
+   "span.block.truncate.text-xs:Mercor 41>36",
+   "span.block.truncate.font-medium:Senior Multilingual Linguistic 479>36",
+   "span.block.truncate.font-medium:Role 3 – Mercor 104>36",
+   "span.block.truncate.font-medium:Role 4 – Mercor 105>64",
+   "span.block.truncate.font-medium:Role 9 – Mercor 104>91",
+   "span.block.truncate.font-medium:Role 10 – Mercor 110>64"
+  ],
+  "small": [],
+  "h": 1055
+ },
+ "es-jobs-1024": {
+  "finalUrl": "/es/app/jobs",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.sr-only:Alertas de ofertas 118>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-applications-1024": {
+  "finalUrl": "/es/app/applications",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1463
+ },
+ "es-profile-1024": {
+  "finalUrl": "/es/app/profile",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-cv-1024": {
+  "finalUrl": "/es/app/cv",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-cv-check-1024": {
+  "finalUrl": "/es/app/cv-check",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-academy-1024": {
+  "finalUrl": "/es/app/academy",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-calculator-1024": {
+  "finalUrl": "/es/app/calculator",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "p.truncate.text-xs.text-muted-foreground:Actualizado el 7 de octubre de 206>187"
+  ],
+  "small": [],
+  "h": 948
+ },
+ "es-finance-1024": {
+  "finalUrl": "/es/app/finance",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "h2.truncate.text-sm.font-semibold:Meta de noviembre de 2026 190>115"
+  ],
+  "small": [],
+  "h": 2010
+ },
+ "es-billing-1024": {
+  "finalUrl": "/es/app/billing",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "es-settings-1024": {
+  "finalUrl": "/es/app/settings",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1159
+ },
+ "es-home-768": {
+  "finalUrl": "/es/app",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "h2.truncate.text-sm.font-semibold:Ofertas SOJI nuevas para ti 185>144",
+   "h2.truncate.text-sm.font-semibold:Matches externos nuevos 175>144",
+   "h2.truncate.text-sm.font-semibold:Entrevistas y pruebas 147>144"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "a.inline-flex.shrink-0.items-center:Continuar 90x32",
+   "a.inline-flex.shrink-0.items-center:Ver todo 83x32",
+   "button.grid.size-8.place-items-center: 32x32",
+   "button.rounded-md.px-2.5.py-1:Todos 55x24",
+   "button.rounded-md.px-2.5.py-1:Entrevistas 82x24",
+   "button.rounded-md.px-2.5.py-1:Pruebas 67x24",
+   "button.mt-0.5.grid.size-4: 16x16"
+  ],
+  "h": 2467
+ },
+ "es-matches-768": {
+  "finalUrl": "/es/app/matches",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.block.truncate.font-medium:Senior Multilingual Linguistic 479>206"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.rounded-md.px-2.5.py-1:Todas 54x24",
+   "button.rounded-md.px-2.5.py-1:Top 3 52x24",
+   "button.rounded-md.px-2.5.py-1:Con CV y mensaje 125x24"
+  ],
+  "h": 922
+ },
+ "es-jobs-768": {
+  "finalUrl": "/es/app/jobs",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.sr-only:Alertas de ofertas 118>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.shrink-0.rounded-md.px-2.5:Todas 54x24",
+   "button.shrink-0.rounded-md.px-2.5:Nuevas esta semana 138x24",
+   "button.shrink-0.rounded-md.px-2.5:Puedes presentarte 131x24",
+   "button.shrink-0.rounded-md.px-2.5:Revisa primero 104x24",
+   "button.shrink-0.rounded-md.px-2.5:No elegible 84x24"
+  ],
+  "h": 900
+ },
+ "es-applications-768": {
+  "finalUrl": "/es/app/applications",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.inline-flex.items-center.gap-1.5:Tabla 71x24",
+   "button.inline-flex.items-center.gap-1.5:Tablero 82x24",
+   "button.text-left.font-medium.hover:underline:Translator 68x20",
+   "button.text-left.font-medium.hover:underline:RLHF Evaluator 102x20",
+   "button.text-left.font-medium.hover:underline:Data Annotator 101x20",
+   "button.text-left.font-medium.hover:underline:Transcriber 77x20",
+   "button.text-left.font-medium.hover:underline:Reviewer 61x20",
+   "button.text-left.font-medium.hover:underline:Linguist 53x20"
+  ],
+  "h": 1787
+ },
+ "es-profile-768": {
+  "finalUrl": "/es/app/profile",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28"
+  ],
+  "h": 900
+ },
+ "es-cv-768": {
+  "finalUrl": "/es/app/cv",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28"
+  ],
+  "h": 900
+ },
+ "es-cv-check-768": {
+  "finalUrl": "/es/app/cv-check",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28"
+  ],
+  "h": 900
+ },
+ "es-academy-768": {
+  "finalUrl": "/es/app/academy",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28"
+  ],
+  "h": 900
+ },
+ "es-calculator-768": {
+  "finalUrl": "/es/app/calculator",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.flex-1.rounded-md.px-3:Tarifa objetivo 118x32",
+   "button.flex-1.rounded-md.px-3:Comparar ofertas 141x32",
+   "button.flex-1.rounded-md.px-3:Moneda y comisiones 169x32"
+  ],
+  "h": 1464
+ },
+ "es-finance-768": {
+  "finalUrl": "/es/app/finance",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.grid.size-8.place-items-center: 32x32",
+   "button.inline-flex.shrink-0.items-center: 32x32",
+   "button.inline-flex.shrink-0.items-center:Editar 65x32",
+   "button.rounded-md.px-2.5.py-1:7D 35x24",
+   "button.rounded-md.px-2.5.py-1:30D 44x24",
+   "button.rounded-md.px-2.5.py-1:90D 44x24"
+  ],
+  "h": 2147
+ },
+ "es-billing-768": {
+  "finalUrl": "/es/app/billing",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28"
+  ],
+  "h": 900
+ },
+ "es-settings-768": {
+  "finalUrl": "/es/app/settings",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [
+   "button.shrink-0.items-center.justify-center:Toggle Sidebar 28x28",
+   "button.peer.group/switch.inline-flex: 32x18"
+  ],
+  "h": 1219
+ },
+ "es-home-375": {
+  "finalUrl": "/es/app",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [
+   "a.inline-flex.shrink-0.items-center:Continuar 90x32",
+   "a.inline-flex.shrink-0.items-center:Ver todo 83x32",
+   "button.grid.size-8.place-items-center: 32x32",
+   "button.rounded-md.px-2.5.py-1:Todos 55x24",
+   "button.rounded-md.px-2.5.py-1:Entrevistas 82x24",
+   "button.rounded-md.px-2.5.py-1:Pruebas 67x24",
+   "button.mt-0.5.grid.size-4: 16x16"
+  ],
+  "h": 2897
+ },
+ "es-matches-375": {
+  "finalUrl": "/es/app/matches",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.block.truncate.font-medium:Role 1 – Mercor 101>85",
+   "span.block.truncate.font-medium:Senior Multilingual Linguistic 479>85",
+   "span.block.truncate.font-medium:Role 3 – Mercor 104>85"
+  ],
+  "small": [
+   "button.rounded-md.px-2.5.py-1:Todas 54x24",
+   "button.rounded-md.px-2.5.py-1:Top 3 52x24",
+   "button.rounded-md.px-2.5.py-1:Con CV y mensaje 125x24"
+  ],
+  "h": 1026
+ },
+ "es-jobs-375": {
+  "finalUrl": "/es/app/jobs",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Alertas de ofertas 118>1"
+  ],
+  "small": [
+   "button.shrink-0.rounded-md.px-2.5:Todas 54x24",
+   "button.shrink-0.rounded-md.px-2.5:Nuevas esta semana 138x24",
+   "button.shrink-0.rounded-md.px-2.5:Puedes presentarte 131x24",
+   "button.shrink-0.rounded-md.px-2.5:Revisa primero 104x24",
+   "button.shrink-0.rounded-md.px-2.5:No elegible 84x24"
+  ],
+  "h": 812
+ },
+ "es-applications-375": {
+  "finalUrl": "/es/app/applications",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.block.truncate.font-medium:Senior Linguistic Quality Revi 544>309",
+   "span.block.truncate.text-xs:Welocalize Global Language Ser 336>309"
+  ],
+  "small": [
+   "button.inline-flex.items-center.gap-1.5:Tabla 71x24",
+   "button.inline-flex.items-center.gap-1.5:Tablero 82x24"
+  ],
+  "h": 1718
+ },
+ "es-profile-375": {
+  "finalUrl": "/es/app/profile",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "es-cv-375": {
+  "finalUrl": "/es/app/cv",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "es-cv-check-375": {
+  "finalUrl": "/es/app/cv-check",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "es-academy-375": {
+  "finalUrl": "/es/app/academy",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "es-calculator-375": {
+  "finalUrl": "/es/app/calculator",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [
+   "button.flex-1.rounded-md.px-3:Tarifa objetivo 118x32",
+   "button.flex-1.rounded-md.px-3:Comparar ofertas 141x32",
+   "button.flex-1.rounded-md.px-3:Moneda y comisiones 169x32"
+  ],
+  "h": 1756
+ },
+ "es-finance-375": {
+  "finalUrl": "/es/app/finance",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "p.truncate.text-xs.text-muted-foreground:Convertidos al tipo del día de 243>174",
+   "p.truncate.text-xs.text-muted-foreground:2026-11-05 · Projeto de avalia 229>218"
+  ],
+  "small": [
+   "button.grid.size-8.place-items-center: 32x32",
+   "button.inline-flex.shrink-0.items-center: 32x32",
+   "button.inline-flex.shrink-0.items-center:Editar 65x32",
+   "button.rounded-md.px-2.5.py-1:7D 35x24",
+   "button.rounded-md.px-2.5.py-1:30D 44x24",
+   "button.rounded-md.px-2.5.py-1:90D 44x24"
+  ],
+  "h": 2293
+ },
+ "es-billing-375": {
+  "finalUrl": "/es/app/billing",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "es-settings-375": {
+  "finalUrl": "/es/app/settings",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "p.truncate.text-xs.text-muted-foreground:Los correos de facturación y s 333>301"
+  ],
+  "small": [
+   "button.peer.group/switch.inline-flex: 32x18"
+  ],
+  "h": 1483
+ },
+ "pt-home-1440-dark": {
+  "finalUrl": "/pt/app",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1581
+ },
+ "pt-matches-1440-dark": {
+  "finalUrl": "/pt/app/matches",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.block.truncate.font-medium:Senior Multilingual Linguistic 479>205"
+  ],
+  "small": [],
+  "h": 959
+ },
+ "pt-jobs-1440-dark": {
+  "finalUrl": "/pt/app/jobs",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1",
+   "span.sr-only:Alertas de vagas 111>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-applications-1440-dark": {
+  "finalUrl": "/pt/app/applications",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1395
+ },
+ "pt-profile-1440-dark": {
+  "finalUrl": "/pt/app/profile",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-cv-1440-dark": {
+  "finalUrl": "/pt/app/cv",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-cv-check-1440-dark": {
+  "finalUrl": "/pt/app/cv-check",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-academy-1440-dark": {
+  "finalUrl": "/pt/app/academy",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-calculator-1440-dark": {
+  "finalUrl": "/pt/app/calculator",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 918
+ },
+ "pt-finance-1440-dark": {
+  "finalUrl": "/pt/app/finance",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1870
+ },
+ "pt-billing-1440-dark": {
+  "finalUrl": "/pt/app/billing",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 900
+ },
+ "pt-settings-1440-dark": {
+  "finalUrl": "/pt/app/settings",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Toggle Sidebar 101>1"
+  ],
+  "small": [],
+  "h": 1159
+ },
+ "pt-home-375-dark": {
+  "finalUrl": "/pt/app",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [
+   "a.inline-flex.shrink-0.items-center:Continuar 90x32",
+   "a.inline-flex.shrink-0.items-center:Ver tudo 83x32",
+   "button.grid.size-8.place-items-center: 32x32",
+   "button.rounded-md.px-2.5.py-1:Todos 55x24",
+   "button.rounded-md.px-2.5.py-1:Entrevistas 82x24",
+   "button.rounded-md.px-2.5.py-1:Testes 57x24",
+   "button.mt-0.5.grid.size-4: 16x16"
+  ],
+  "h": 2917
+ },
+ "pt-matches-375-dark": {
+  "finalUrl": "/pt/app/matches",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.block.truncate.font-medium:Role 1 – Mercor 101>82",
+   "span.block.truncate.font-medium:Senior Multilingual Linguistic 479>82",
+   "span.block.truncate.font-medium:Role 3 – Mercor 104>82"
+  ],
+  "small": [
+   "button.rounded-md.px-2.5.py-1:Todas 54x24",
+   "button.rounded-md.px-2.5.py-1:Top 3 52x24",
+   "button.rounded-md.px-2.5.py-1:Com CV e mensagem 143x24"
+  ],
+  "h": 1026
+ },
+ "pt-jobs-375-dark": {
+  "finalUrl": "/pt/app/jobs",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.sr-only:Alertas de vagas 111>1"
+  ],
+  "small": [
+   "button.shrink-0.rounded-md.px-2.5:Todas 54x24",
+   "button.shrink-0.rounded-md.px-2.5:Novas esta semana 131x24",
+   "button.shrink-0.rounded-md.px-2.5:Podes candidatar-te 135x24",
+   "button.shrink-0.rounded-md.px-2.5:Confirma primeiro 123x24",
+   "button.shrink-0.rounded-md.px-2.5:Não elegível 90x24"
+  ],
+  "h": 812
+ },
+ "pt-applications-375-dark": {
+  "finalUrl": "/pt/app/applications",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "span.block.truncate.font-medium:Senior Linguistic Quality Revi 544>309",
+   "span.block.truncate.text-xs:Welocalize Global Language Ser 326>309"
+  ],
+  "small": [
+   "button.inline-flex.items-center.gap-1.5:Tabela 78x24",
+   "button.inline-flex.items-center.gap-1.5:Quadro 82x24"
+  ],
+  "h": 1762
+ },
+ "pt-profile-375-dark": {
+  "finalUrl": "/pt/app/profile",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "pt-cv-375-dark": {
+  "finalUrl": "/pt/app/cv",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "pt-cv-check-375-dark": {
+  "finalUrl": "/pt/app/cv-check",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "pt-academy-375-dark": {
+  "finalUrl": "/pt/app/academy",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "pt-calculator-375-dark": {
+  "finalUrl": "/pt/app/calculator",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [
+   "button.flex-1.rounded-md.px-3:Tarifa alvo 93x32",
+   "button.flex-1.rounded-md.px-3:Comparar vagas 133x32",
+   "button.flex-1.rounded-md.px-3:Moeda e taxas 121x32"
+  ],
+  "h": 1756
+ },
+ "pt-finance-375-dark": {
+  "finalUrl": "/pt/app/finance",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "p.truncate.text-xs.text-muted-foreground:Convertidos à taxa do dia de c 236>170",
+   "p.truncate.text-xs.text-muted-foreground:2026-11-05 · Projeto de avalia 229>218"
+  ],
+  "small": [
+   "button.grid.size-8.place-items-center: 32x32",
+   "button.inline-flex.shrink-0.items-center: 32x32",
+   "button.inline-flex.shrink-0.items-center:Editar 65x32",
+   "button.rounded-md.px-2.5.py-1:7D 35x24",
+   "button.rounded-md.px-2.5.py-1:30D 44x24",
+   "button.rounded-md.px-2.5.py-1:90D 44x24"
+  ],
+  "h": 2293
+ },
+ "pt-billing-375-dark": {
+  "finalUrl": "/pt/app/billing",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [],
+  "small": [],
+  "h": 812
+ },
+ "pt-settings-375-dark": {
+  "finalUrl": "/pt/app/settings",
+  "pageOverflowX": 0,
+  "offscreen": [],
+  "clipped": [
+   "p.truncate.text-xs.text-muted-foreground:Os e-mails de faturação e de s 355>301"
+  ],
+  "small": [
+   "button.peer.group/switch.inline-flex: 32x18"
+  ],
+  "h": 1467
+ }
+}

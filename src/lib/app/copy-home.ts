@@ -1,0 +1,96 @@
+import type { AppLocale } from "./copy";
+
+/** Home copy (APP-100). Parity tested in copy.test.ts. Placeholders are honest: no invented numbers. */
+type C = {
+  hello: string;
+  helloNoName: string;
+  sub: string;
+  rows: { search: string; progress: string };
+  kpi: { sojiNew: string; sojiNewCap: string; external: string; externalCap: string; active: string; activeCap: string; interviews: string; interviewsCap: string; earnings: string; earningsCap: string; goalOf: string; profile: string; profileLabel: string; academy: string };
+  cards: { forYou: string; forYouSub: string; seeAll: string; calendar: string; reminders: string; addReminder: string; funnel: string; funnelSub: string };
+  responses: { sent: string; replied: string; unknown: string; markedNoReply: string; followUps: string };
+  reminders: { noReply: string; noReplySub: string; event: string; empty: string; today: string; tomorrow: string; inDays: string; overdue: string; priority: { high: string; medium: string; low: string } };
+  cal: { all: string; interviews: string; tests: string; prev: string; next: string; empty: string; interview: string; test: string };
+  emptyJobs: string;
+  completeProfile: string;
+  onboarding: { title: string; body: string; cta: string };
+  free: { title: string; body: string; cta: string; check: string; checkBody: string; calc: string; calcBody: string; open: string };
+  actions: { add: string; matches: string };
+  /** Home "Today" (council 2026-11-18). */
+  today: {
+    title: string;
+    sub: string;
+    empty: string;
+    week: string;
+    mmReady: string;
+    mmReadySub: string;
+    mmOpen: string;
+    hours: string;
+    hoursSub: string;
+    hoursCta: string;
+    profile: string;
+    profileSub: string;
+    profileCta: string;
+    followCta: string;
+    eventCta: string;
+    nextMM: string;
+    nextMMSub: string;
+  };
+};
+
+export const HOME_COPY: Record<AppLocale, C> = {
+  en: {
+    hello: "Hello, {name}",
+    helloNoName: "Hello",
+    sub: "{date}",
+    rows: { search: "Search", progress: "Progress" },
+    kpi: { sojiNew: "New SOJI jobs for you", sojiNewCap: "published in the last 7 days", external: "New external matches", externalCap: "Arrives with the weekly Market Match", active: "Active applications", activeCap: "{n} saved", interviews: "Interviews and tests", interviewsCap: "now in progress", earnings: "Earnings this month", earningsCap: "Add your income in Finance",
+      goalOf: "of {goal} goal", profile: "Profile and Academy", profileLabel: "Profile", academy: "Academy · {done} of {total} modules" },
+    cards: { forYou: "Jobs for you", forYouSub: "best fit first", seeAll: "See all", calendar: "Calendar", reminders: "Reminders", addReminder: "Application", funnel: "Applications funnel", funnelSub: "current status" },
+    responses: { sent: "Applications sent", replied: "Recorded replies", unknown: "Response unknown", markedNoReply: "Marked as no reply", followUps: "Scheduled follow-ups" },
+    reminders: { noReply: "No reply yet · {job}", noReplySub: "Applied on {date}. Follow up or mark it as “no reply”.", event: "{kind} · {job}", empty: "Nothing pending. Good work.", today: "Today", tomorrow: "Tomorrow", inDays: "In {n} days", overdue: "To do", priority: { high: "High", medium: "Medium", low: "Low" } },
+    cal: { all: "All", interviews: "Interviews", tests: "Tests", prev: "Previous month", next: "Next month", empty: "Nothing on this day.", interview: "Interview", test: "Test" },
+    emptyJobs: "No open role fits your profile right now.",
+    completeProfile: "Complete your profile to see jobs that fit you.",
+    onboarding: { title: "Finish setting up", body: "Five quick steps: your CV, what you are looking for and where you can work.", cta: "Continue setup" },
+    free: { title: "Your search, in one place", body: "SOJI Pro adds the weekly Market Match, jobs that fit your profile, the application tracker with reminders, and the Academy.", cta: "Start 7 days free", check: "CV check", checkBody: "Free: up to 3 checks a month.", calc: "Freelance calculator", calcBody: "Target rate, compare offers, currency.", open: "Open" },
+    actions: { add: "Application", matches: "See jobs" },
+    today: { title: "Today", sub: "What to do now, most urgent first", empty: "Nothing to do right now. Your next Market Match arrives on {date}.", week: "This week", mmReady: "Your Market Match is ready", mmReadySub: "{n} jobs this week", mmOpen: "Open", hours: "Log today's hours", hoursSub: "{n} active work · one line is enough", hoursCta: "Log", profile: "Complete your profile ({p}%)", profileSub: "A fuller profile gives a better Market Match", profileCta: "Complete", followCta: "Follow up", eventCta: "Prepare", nextMM: "Next Market Match", nextMMSub: "08:00, Lisbon time" },
+  },
+  pt: {
+    hello: "Olá, {name}",
+    helloNoName: "Olá",
+    sub: "{date}",
+    rows: { search: "Procura", progress: "Progresso" },
+    kpi: { sojiNew: "Vagas SOJI novas para ti", sojiNewCap: "publicadas nos últimos 7 dias", external: "Matches externos novos", externalCap: "Chegam com o Market Match semanal", active: "Candidaturas ativas", activeCap: "{n} guardadas", interviews: "Entrevistas e testes", interviewsCap: "em curso", earnings: "Ganhos do mês", earningsCap: "Junta os teus ganhos em Finanças",
+      goalOf: "de {goal} de meta", profile: "Perfil e Academy", profileLabel: "Perfil", academy: "Academy · módulo {done} de {total}" },
+    cards: { forYou: "Vagas para ti", forYouSub: "mais compatíveis primeiro", seeAll: "Ver tudo", calendar: "Calendário", reminders: "Lembretes", addReminder: "Candidatura", funnel: "Funil de candidaturas", funnelSub: "estado atual" },
+    responses: { sent: "Candidaturas enviadas", replied: "Respostas registadas", unknown: "Resposta desconhecida", markedNoReply: "Marcadas sem resposta", followUps: "Acompanhamentos previstos" },
+    reminders: { noReply: "Sem resposta · {job}", noReplySub: "Candidatura a {date}. Envia um seguimento ou marca como “sem resposta”.", event: "{kind} · {job}", empty: "Nada pendente. Bom trabalho.", today: "Hoje", tomorrow: "Amanhã", inDays: "Daqui a {n} dias", overdue: "Por fazer", priority: { high: "Alta", medium: "Média", low: "Baixa" } },
+    cal: { all: "Todos", interviews: "Entrevistas", tests: "Testes", prev: "Mês anterior", next: "Mês seguinte", empty: "Nada neste dia.", interview: "Entrevista", test: "Teste" },
+    emptyJobs: "Nenhuma vaga aberta serve ao teu perfil neste momento.",
+    completeProfile: "Completa o perfil para veres as vagas que te servem.",
+    onboarding: { title: "Termina a configuração", body: "Cinco passos rápidos: o teu CV, o que procuras e onde podes trabalhar.", cta: "Continuar" },
+    free: { title: "A tua procura num só sítio", body: "O SOJI Pro junta o Market Match semanal, as vagas que servem ao teu perfil, o painel de candidaturas com lembretes e a Academy.", cta: "Experimentar 7 dias grátis", check: "CV check", checkBody: "Grátis: até 3 verificações por mês.", calc: "Calculadora de freelance", calcBody: "Tarifa alvo, comparar propostas, moeda.", open: "Abrir" },
+    actions: { add: "Candidatura", matches: "Ver vagas" },
+    today: { title: "Hoje", sub: "O que fazer agora, o mais urgente primeiro", empty: "Nada para fazer agora. O próximo Market Match chega {date}.", week: "Esta semana", mmReady: "O teu Market Match está pronto", mmReadySub: "{n} vagas esta semana", mmOpen: "Abrir", hours: "Regista as horas de hoje", hoursSub: "{n} trabalho(s) ativo(s) · basta uma linha", hoursCta: "Registar", profile: "Completa o perfil ({p}%)", profileSub: "Um perfil mais completo dá um Market Match melhor", profileCta: "Completar", followCta: "Fazer seguimento", eventCta: "Preparar", nextMM: "Próximo Market Match", nextMMSub: "08:00, hora de Lisboa" },
+  },
+  es: {
+    hello: "Hola, {name}",
+    helloNoName: "Hola",
+    sub: "{date}",
+    rows: { search: "Búsqueda", progress: "Progreso" },
+    kpi: { sojiNew: "Ofertas SOJI nuevas para ti", sojiNewCap: "publicadas en los últimos 7 días", external: "Matches externos nuevos", externalCap: "Llegan con el Market Match semanal", active: "Candidaturas activas", activeCap: "{n} guardadas", interviews: "Entrevistas y pruebas", interviewsCap: "en curso", earnings: "Ingresos del mes", earningsCap: "Añade tus ingresos en Finanzas",
+      goalOf: "de {goal} de meta", profile: "Perfil y Academy", profileLabel: "Perfil", academy: "Academy · módulo {done} de {total}" },
+    cards: { forYou: "Ofertas para ti", forYouSub: "las que más encajan primero", seeAll: "Ver todo", calendar: "Calendario", reminders: "Recordatorios", addReminder: "Candidatura", funnel: "Embudo de candidaturas", funnelSub: "estado actual" },
+    responses: { sent: "Candidaturas enviadas", replied: "Respuestas registradas", unknown: "Respuesta desconocida", markedNoReply: "Marcadas sin respuesta", followUps: "Seguimientos previstos" },
+    reminders: { noReply: "Sin respuesta · {job}", noReplySub: "Enviada el {date}. Haz un seguimiento o márcala como “sin respuesta”.", event: "{kind} · {job}", empty: "Nada pendiente. Buen trabajo.", today: "Hoy", tomorrow: "Mañana", inDays: "En {n} días", overdue: "Pendiente", priority: { high: "Alta", medium: "Media", low: "Baja" } },
+    cal: { all: "Todos", interviews: "Entrevistas", tests: "Pruebas", prev: "Mes anterior", next: "Mes siguiente", empty: "Nada este día.", interview: "Entrevista", test: "Prueba" },
+    emptyJobs: "Ninguna oferta abierta encaja con tu perfil ahora.",
+    completeProfile: "Completa tu perfil para ver las ofertas que encajan contigo.",
+    onboarding: { title: "Termina la configuración", body: "Cinco pasos rápidos: tu CV, qué buscas y dónde puedes trabajar.", cta: "Continuar" },
+    free: { title: "Tu búsqueda en un solo sitio", body: "SOJI Pro añade el Market Match semanal, las ofertas que encajan con tu perfil, el panel de candidaturas con recordatorios y la Academy.", cta: "Probar 7 días gratis", check: "CV check", checkBody: "Gratis: hasta 3 revisiones al mes.", calc: "Calculadora freelance", calcBody: "Tarifa objetivo, comparar ofertas, moneda.", open: "Abrir" },
+    actions: { add: "Candidatura", matches: "Ver ofertas" },
+    today: { title: "Hoy", sub: "Qué hacer ahora, lo más urgente primero", empty: "Nada que hacer ahora. Tu próximo Market Match llega el {date}.", week: "Esta semana", mmReady: "Tu Market Match está listo", mmReadySub: "{n} ofertas esta semana", mmOpen: "Abrir", hours: "Registra las horas de hoy", hoursSub: "{n} trabajo(s) activo(s) · basta una línea", hoursCta: "Registrar", profile: "Completa tu perfil ({p}%)", profileSub: "Un perfil más completo da un Market Match mejor", profileCta: "Completar", followCta: "Hacer seguimiento", eventCta: "Preparar", nextMM: "Próximo Market Match", nextMMSub: "08:00, hora de Lisboa" },
+  },
+};

@@ -1,0 +1,123 @@
+import { prisma } from "./prisma";
+import { classifyTitle } from "./job-taxonomy";
+import { detectLanguages } from "./job-facets";
+import { pickShowcase } from "./showcase";
+
+function withMeta<
+  J extends { translations: { locale: string; title: string }[] },
+>(job: J, locale: string) {
+  const translation = pickTranslation(job.translations, locale) as J["translations"][number] | undefined;
+  // Classify on the English title so taxonomy is stable across locales.
+  const enTitle = job.translations.find((t) => t.locale === "en")?.title ?? translation?.title ?? "";
+  const categories = classifyTitle(enTitle).map((c) => c.slug);
+  const languages = detectLanguages(enTitle);
+  return { ...job, translation, categories, languages, enTitle };
+}
+
+function pickTranslation<T extends { locale: string }>(
+  translations: T[],
+  locale: string,
+) {
+  return (
+    translations.find((t) => t.locale === locale) ??
+    translations.find((t) => t.locale === "en") ??
+    translations[0]
+  );
+}
+
+/**
+ * SOJI Pro early access (spec 2026-11-12): a job with `publicAt` in the future is visible only inside SOJI Pro. Everything
+ * public (site, feeds, sitemap, MCP, newsletter, alerts, free app plan) uses `publicJobWhere`. Null publicAt = public.
+ */
+export function openJobWhere(now = new Date()) {
+  return { active: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
+}
+export function publicJobWhere(now = new Date()) {
+  return { ...openJobWhere(now), AND: [{ OR: [{ publicAt: null }, { publicAt: { lte: now } }] }] };
+}
+/** Until when a job is Pro-only, or null when it is public. */
+export const earlyUntil = (job: { publicAt?: Date | null }, now = new Date()) => (job.publicAt && job.publicAt > now ? job.publicAt : null);
+
+/**
+ * Open jobs. By default only public ones, and `createdAt` reads as the day the job went public, so "new this week", sorting
+ * and feeds follow what the public saw. `{ early: true }` (SOJI Pro) also returns jobs still in early access.
+ */
+export async function getActiveJobs(locale: string, opts: { early?: boolean; source?: Pick<typeof prisma.job, "findMany"> } = {}) {
+  const now = new Date();
+  const jobs = await (opts.source ?? prisma.job).findMany({
+    where: opts.early ? openJobWhere(now) : publicJobWhere(now),
+    include: { translations: true },
+    orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+  });
+
+  return jobs.map((job) => ({ ...withMeta(job, locale), createdAt: job.publicAt && job.publicAt <= now ? job.publicAt : job.createdAt, addedAt: job.createdAt, earlyUntil: earlyUntil(job, now) }));
+}
+
+export async function getShowcaseJobs(locale: string, limit = 6) {
+  // The home page promises remote work, so on-site and hybrid roles stay out of the showcase.
+  return pickShowcase((await getActiveJobs(locale)).filter((j) => j.remote), locale, limit);
+}
+
+export async function getJobStats() {
+  const jobs = await prisma.job.findMany({
+    where: publicJobWhere(),
+    select: { company: true },
+  });
+
+  return {
+    activeJobs: jobs.length,
+    companies: new Set(jobs.map((j) => j.company)).size,
+  };
+}
+
+/**
+ * Public jobs that went public in the last `days` days (the /pro "new this week" figure). Not "re-checked": every open job is
+ * re-checked daily, so that count always equalled the open-jobs count (council 2026-11-16).
+ */
+export async function getNewJobCount(days = 7, now = new Date()) {
+  const since = new Date(now.getTime() - days * 86_400_000);
+  return prisma.job.count({ where: { AND: [publicJobWhere(now), { OR: [{ publicAt: { gte: since } }, { publicAt: null, createdAt: { gte: since } }] }] } });
+}
+
+/** Public jobs added or re-checked as open in the last 30 days. */
+export async function getRecentJobCount(now = new Date()) {
+  const since = new Date(now.getTime() - 30 * 86_400_000);
+  return prisma.job.count({ where: { ...publicJobWhere(now), OR: [{ createdAt: { gte: since } }, { verifiedAt: { gte: since } }] } });
+}
+
+export async function getJobBySlug(slug: string, locale: string) {
+  const job = await prisma.job.findUnique({
+    where: { slug },
+    include: { translations: true },
+  });
+  if (!job) return null;
+  const now = new Date();
+  // Same shape as getActiveJobs. Callers on public pages must check `earlyUntil` (SOJI Pro early access).
+  return { ...withMeta(job, locale), createdAt: job.publicAt && job.publicAt <= now ? job.publicAt : job.createdAt, addedAt: job.createdAt, earlyUntil: earlyUntil(job, now) };
+}
+
+export async function getRelatedJobs(
+  currentSlug: string,
+  company: string,
+  locale: string,
+  limit = 3,
+  categories: string[] = [],
+) {
+  const jobs = await getActiveJobs(locale);
+  const primary = categories[0];
+  const score = (j: (typeof jobs)[number]) =>
+    (primary && j.categories[0] === primary ? 4 : 0) +
+    (j.categories.some((c) => categories.includes(c)) ? 2 : 0) +
+    (j.company === company ? 1 : 0);
+  return jobs
+    .filter((j) => j.slug !== currentSlug)
+    .map((j, i) => ({ j, i, s: score(j) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .slice(0, limit)
+    .map((x) => x.j);
+}
+
+/** A job is open when active and not past its expiry date. */
+export function isJobOpen(job: { active: boolean; expiresAt: Date | null }) {
+  return job.active && (!job.expiresAt || job.expiresAt > new Date());
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SOJI · offline</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f5f5f5; --card:#fff; --fg:#0a0a0a; --muted:#6b6b6b; --border:#e5e5e5 }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0a0a0a; --card:#141414; --fg:#fafafa; --muted:#a3a3a3; --border:#262626 } }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; padding:16px }
+  .card { max-width:360px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:24px; text-align:center }
+  .logo { display:inline-grid; place-items:center; width:32px; height:32px; border-radius:8px; background:#2f5fe0; color:#fff; font-weight:700 }
+  p { color:var(--muted); margin:8px 0 0 }
+  button { margin-top:16px; height:40px; padding:0 18px; border:0; border-radius:8px; background:#2f5fe0; color:#fff; font:inherit; font-weight:600; cursor:pointer }
+</style>
+</head>
+<body>
+  <div class="card">
+    <span class="logo">S</span>
+    <h1 style="font-size:18px;margin:12px 0 0">No connection</h1>
+    <p lang="pt">Sem ligação. Liga-te à internet e tenta outra vez.</p>
+    <p lang="es">Sin conexión. Conéctate a internet e inténtalo de nuevo.</p>
+    <button onclick="location.reload()">Try again · Tentar outra vez</button>
+  </div>
+</body>
+</html>

@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SEAT_CAP, parseAppSettings, type AppSettingKey } from "./settings";
+
+const from = (o: Partial<Record<AppSettingKey, string>>) => (k: AppSettingKey) => o[k];
+
+describe("parseAppSettings", () => {
+  it("defaults to off, sign-up open, cap 50, CV AI off", () => {
+    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false });
+  });
+  it("early access is always off (owner 2026-11-13), whatever is stored", () => {
+    expect(parseAppSettings(from({ pro_early_days: "0" })).earlyDays).toBe(0);
+    expect(parseAppSettings(from({ pro_early_days: "5" })).earlyDays).toBe(0);
+    expect(parseAppSettings(from({ pro_early_days: "30" })).earlyDays).toBe(0);
+    expect(parseAppSettings(from({ pro_early_days: "x" })).earlyDays).toBe(0);
+  });
+  it("CV AI turns on only with the exact string true", () => {
+    expect(parseAppSettings(from({ cv_ai_enabled: "true" })).cvAiEnabled).toBe(true);
+    expect(parseAppSettings(from({ cv_ai_enabled: "on" })).cvAiEnabled).toBe(false);
+  });
+  it("turns on only with the exact string true", () => {
+    expect(parseAppSettings(from({ app_enabled: "true" })).enabled).toBe(true);
+    expect(parseAppSettings(from({ app_enabled: "1" })).enabled).toBe(false);
+    expect(parseAppSettings(from({ app_enabled: "TRUE" })).enabled).toBe(false);
+  });
+  it("closes sign-up only with false", () => {
+    expect(parseAppSettings(from({ app_signup_open: "false" })).signupOpen).toBe(false);
+    expect(parseAppSettings(from({ app_signup_open: "no" })).signupOpen).toBe(true);
+  });
+  it("pauses support pilot intake independently of the app and trial settings", () => {
+    expect(parseAppSettings(from({ app_enabled: "true", app_signup_open: "true", support_pilot_intake_open: "false" })))
+      .toMatchObject({ enabled: true, signupOpen: true, supportPilotIntakeOpen: false });
+  });
+  it("accepts a whole seat cap, rejects junk", () => {
+    expect(parseAppSettings(from({ app_seat_cap: "10" })).seatCap).toBe(10);
+    expect(parseAppSettings(from({ app_seat_cap: "0" })).seatCap).toBe(0);
+    for (const bad of ["-1", "2.5", "abc", "", "1000001"]) expect(parseAppSettings(from({ app_seat_cap: bad })).seatCap).toBe(DEFAULT_SEAT_CAP);
+  });
+});

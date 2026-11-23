@@ -1,0 +1,263 @@
+import type { Metadata } from "next";
+import { notFound, permanentRedirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
+import { JobListingView } from "@/components/job-listing-view";
+import { getCategoryCollection, getCompanyCollection, getRoleCollection, getRoleEntries, payParts } from "@/lib/job-collections";
+import { pickLoc } from "@/lib/job-roles";
+import { companyIntro, pick } from "@/lib/job-taxonomy";
+import { PAGE_SIZE, parsePage, slicePage, totalPagesFor } from "@/lib/pagination";
+import { localizedPath, pageAlternates } from "@/lib/seo";
+
+const withPage = (base: string, p: number) => (p === 1 ? base : `${base}/page/${p}`);
+
+/** Resolve a `[n]` route param into a valid page (404 / redirect when not). */
+export function resolvePage(raw: string | undefined, locale: string, base: string) {
+  const page = parsePage(raw);
+  if (!page) notFound();
+  if (raw !== undefined && page === 1) permanentRedirect(localizedPath(locale, base));
+  return page;
+}
+
+/* ------------------------------ category ------------------------------ */
+
+export async function categoryMetadata(locale: string, category: string, page: number): Promise<Metadata> {
+  const data = await getCategoryCollection(category, locale);
+  if (!data) return {};
+  const t = await getTranslations({ locale, namespace: "browse" });
+  const root = await getTranslations({ locale });
+  const name = pick(data.category.name, locale);
+  const pay = payParts(data.stats);
+  const suffix = page > 1 ? ` — ${root("pageSuffix", { page })}` : "";
+  return {
+    title: t("categoryMetaTitle", { name }) + suffix,
+    description: t("categoryMetaDescription", {
+      count: data.stats.count,
+      name,
+      pay: pay ? t("payRangeShort", pay) : t("payNone"),
+      companies: data.stats.companies.join(", "),
+    }),
+    alternates: pageAlternates(locale, withPage(`jobs/category/${category}`, page)),
+    robots: data.indexable ? undefined : { index: false, follow: true },
+  };
+}
+
+export async function CategoryView({ locale, category, page }: { locale: string; category: string; page: number }) {
+  const data = await getCategoryCollection(category, locale);
+  if (!data) notFound();
+  const totalPages = totalPagesFor(data.jobs.length);
+  if (page > totalPages) notFound();
+
+  const t = await getTranslations({ locale, namespace: "browse" });
+  const name = pick(data.category.name, locale);
+  const pay = payParts(data.stats);
+  const base = `jobs/category/${category}`;
+
+  // The introduction only appears on page 1 (later pages would repeat it).
+  const paragraphs =
+    page > 1
+      ? []
+      : [
+          pick(data.category.blurb, locale),
+          [
+            t("statsLine", { count: data.stats.count, companies: data.stats.companies.join(", ") }) + ".",
+            pay ? t("payRange", pay) : "",
+            data.stats.sampleTitles.length ? t("sampleRoles", { roles: data.stats.sampleTitles.join(", ") }) : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+          t("categoryHow", { name }),
+        ];
+
+  return (
+    <JobListingView
+      locale={locale}
+      path={withPage(base, page)}
+      title={t("categoryH1", { name })}
+      paragraphs={paragraphs}
+      jobs={slicePage(data.jobs, page)}
+      totalCount={data.jobs.length}
+      payRange={pay}
+      pagination={{ page, totalPages, hrefFor: (p) => `/${withPage(base, p)}` }}
+      thin={!data.indexable}
+      crumbs={[
+        { name: t("allJobs"), path: "jobs" },
+        { name, path: base },
+      ]}
+      activeCategory={category}
+      savePrefill={{ fields: [category], label: name }}
+    />
+  );
+}
+
+/* -------------------------------- role -------------------------------- */
+
+export async function roleMetadata(locale: string, role: string, page: number): Promise<Metadata> {
+  const data = await getRoleCollection(role, locale);
+  if (!data) return {};
+  const t = await getTranslations({ locale, namespace: "roles" });
+  const tb = await getTranslations({ locale, namespace: "browse" });
+  const root = await getTranslations({ locale });
+  const name = pickLoc(data.role.name, locale);
+  const pay = payParts(data.stats);
+  const suffix = page > 1 ? ` — ${root("pageSuffix", { page })}` : "";
+  return {
+    title: t("metaTitle", { name }) + suffix,
+    description: t("metaDescription", { count: data.stats.count, name, pay: pay ? `${tb("payRange", pay)} ` : "" }),
+    alternates: pageAlternates(locale, withPage(`jobs/role/${role}`, page)),
+    robots: data.indexable ? undefined : { index: false, follow: true },
+  };
+}
+
+export async function RoleView({ locale, role, page }: { locale: string; role: string; page: number }) {
+  const data = await getRoleCollection(role, locale);
+  if (!data) notFound();
+  const totalPages = totalPagesFor(data.jobs.length);
+  if (page > totalPages) notFound();
+
+  const t = await getTranslations({ locale, namespace: "browse" });
+  const tr = await getTranslations({ locale, namespace: "roles" });
+  const name = pickLoc(data.role.name, locale);
+  const pay = payParts(data.stats);
+  const base = `jobs/role/${role}`;
+  const others = (await getRoleEntries(locale)).filter((r) => r.role.slug !== role && r.indexable);
+
+  const paragraphs =
+    page > 1
+      ? []
+      : [
+          pickLoc(data.role.intro, locale),
+          [
+            t("statsLine", { count: data.stats.count, companies: data.stats.companies.join(", ") }) + ".",
+            pay ? t("payRange", pay) : "",
+            data.stats.sampleTitles.length ? t("sampleRoles", { roles: data.stats.sampleTitles.join(", ") }) : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+          tr("how"),
+        ];
+
+  return (
+    <JobListingView
+      locale={locale}
+      path={withPage(base, page)}
+      title={name}
+      paragraphs={paragraphs}
+      jobs={slicePage(data.jobs, page)}
+      totalCount={data.jobs.length}
+      payRange={pay}
+      pagination={{ page, totalPages, hrefFor: (p) => `/${withPage(base, p)}` }}
+      thin={!data.indexable}
+      crumbs={[
+        { name: t("allJobs"), path: "jobs" },
+        { name, path: base },
+      ]}
+      extra={
+        others.length > 0 ? (
+          <div className="mt-14">
+            <h2 className="text-sm font-semibold text-text">{tr("otherRoles")}</h2>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {others.map((r) => (
+                <li key={r.role.slug}>
+                  <Link
+                    href={`/jobs/role/${r.role.slug}`}
+                    className="inline-flex rounded-full border border-line px-3.5 py-1.5 text-sm text-text-muted transition-colors hover:border-accent/50 hover:text-text"
+                  >
+                    {pickLoc(r.role.name, locale)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null
+      }
+    />
+  );
+}
+
+/* ------------------------------- company ------------------------------ */
+
+export async function companyMetadata(locale: string, company: string, page: number): Promise<Metadata> {
+  const data = await getCompanyCollection(company, locale);
+  if (!data) return {};
+  const t = await getTranslations({ locale, namespace: "browse" });
+  const root = await getTranslations({ locale });
+  const pay = payParts(data.stats);
+  const suffix = page > 1 ? ` — ${root("pageSuffix", { page })}` : "";
+  return {
+    title: t("companyMetaTitle", { company: data.company }) + suffix,
+    description: t("companyMetaDescription", {
+      count: data.stats.count,
+      company: data.company,
+      pay: pay ? t("payRangeShort", pay) : t("payNone"),
+    }),
+    alternates: pageAlternates(locale, withPage(`jobs/company/${company}`, page)),
+    robots: data.indexable ? undefined : { index: false, follow: true },
+  };
+}
+
+export async function CompanyView({ locale, company, page }: { locale: string; company: string; page: number }) {
+  const data = await getCompanyCollection(company, locale);
+  if (!data) notFound();
+  const totalPages = totalPagesFor(data.jobs.length);
+  if (page > totalPages) notFound();
+
+  const t = await getTranslations({ locale, namespace: "browse" });
+  const pay = payParts(data.stats);
+  const base = `jobs/company/${company}`;
+
+  const paragraphs =
+    page > 1
+      ? []
+      : [
+          companyIntro(data.company, locale) ?? t("companyGeneric", { company: data.company }),
+          [
+            t("statsLine", { count: data.stats.count, companies: data.company }) + ".",
+            pay ? t("payRange", pay) : "",
+            data.stats.sampleTitles.length ? t("sampleRoles", { roles: data.stats.sampleTitles.join(", ") }) : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+          t("companyHow"),
+        ];
+
+  return (
+    <JobListingView
+      locale={locale}
+      path={withPage(base, page)}
+      title={t("companyH1", { company: data.company })}
+      paragraphs={paragraphs}
+      jobs={slicePage(data.jobs, page)}
+      totalCount={data.jobs.length}
+      payRange={pay}
+      pagination={{ page, totalPages, hrefFor: (p) => `/${withPage(base, p)}` }}
+      thin={!data.indexable}
+      crumbs={[
+        { name: t("allJobs"), path: "jobs" },
+        { name: data.company, path: base },
+      ]}
+      activeCompany={company}
+      extra={
+        data.categories.length > 0 ? (
+          <div className="mt-14">
+            <h2 className="text-sm font-semibold text-text">{t("fieldsHere", { company: data.company })}</h2>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {data.categories.map((c) => (
+                <li key={c.slug}>
+                  <Link
+                    href={`/jobs/category/${c.slug}`}
+                    className="inline-flex rounded-full border border-line px-3.5 py-1.5 text-sm text-text-muted transition-colors hover:border-accent/50 hover:text-text"
+                  >
+                    {pick(c.name, locale)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null
+      }
+    />
+  );
+}
+
+export { PAGE_SIZE };

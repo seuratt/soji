@@ -1,0 +1,827 @@
+@import "tailwindcss";
+
+:root {
+  --color-ink: #0b0e17;
+  --color-ink-soft: #141826;
+  --color-paper: #fafaf8;
+  --color-paper-soft: #f2f1ec;
+  --color-line: #e6e4db;
+  --color-line-dark: #262b3d;
+  --color-text: #14161c;
+  --color-text-muted: #5b5f6b;
+  --color-text-inverse: #f3f4f7;
+  --color-text-inverse-muted: #9aa0b4;
+  --color-accent: #2f5fe0;
+  --color-accent-strong: #2347b8;
+  --color-accent-soft: #e7edfc;
+  --color-accent-button: #2f5fe0; /* white text on it must reach 4.5:1 */
+  --color-danger: #b91c1c;
+  --color-success: #15803d; /* 5:1 on white */
+  --color-warning: #92400e;
+  --color-signal: #b9822f;
+  --color-surface: #ffffff;
+  --color-surface-hover: #ffffff;
+  --color-surface-border: var(--color-line);
+}
+
+/* Site-wide dark theme, matching the Mercury Command reference. Scoped to a
+   class (rather than swapping :root) so the internal admin tool, which reuses
+   the same tokens, stays on the light palette. */
+.theme-dark {
+  --color-ink: #05060a;
+  --color-ink-soft: #0c0e17;
+  --color-paper: #08090f;
+  --color-paper-soft: #0d0f18;
+  --color-line: rgba(255, 255, 255, 0.1);
+  --color-line-dark: rgba(255, 255, 255, 0.14);
+  --color-text: #f3f4f7;
+  --color-text-muted: #9ba0b4;
+  --color-text-inverse: #f3f4f7;
+  --color-text-inverse-muted: #9ba0b4;
+  --color-accent: #6366f1;
+  --color-accent-strong: #8b8ff7;
+  --color-accent-soft: rgba(99, 102, 241, 0.16);
+  --color-accent-button: #5457e5; /* #6366f1 with white text is ~4.47:1, just under AA */
+  --color-danger: #f87171;
+  --color-success: #4ade80;
+  --color-warning: #e0ab5a;
+  --color-signal: #e0ab5a;
+  --color-surface: rgba(255, 255, 255, 0.035);
+  --color-surface-hover: rgba(255, 255, 255, 0.065);
+  --color-surface-border: rgba(255, 255, 255, 0.1);
+}
+
+@theme inline {
+  --color-ink: var(--color-ink);
+  --color-ink-soft: var(--color-ink-soft);
+  --color-paper: var(--color-paper);
+  --color-paper-soft: var(--color-paper-soft);
+  --color-line: var(--color-line);
+  --color-line-dark: var(--color-line-dark);
+  --color-text: var(--color-text);
+  --color-text-muted: var(--color-text-muted);
+  --color-text-inverse: var(--color-text-inverse);
+  --color-text-inverse-muted: var(--color-text-inverse-muted);
+  --color-accent: var(--color-accent);
+  --color-accent-strong: var(--color-accent-strong);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-accent-button: var(--color-accent-button);
+  --color-danger: var(--color-danger);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-signal: var(--color-signal);
+  --color-surface: var(--color-surface);
+  --color-surface-hover: var(--color-surface-hover);
+  --color-surface-border: var(--color-surface-border);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-inter);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.input {
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-line);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  background: white;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+::selection {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-sans), ui-sans-serif, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.bg-noise-dots {
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.14) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+/* Particle / starfield backdrop ------------------------------------------ */
+
+.particle-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.particle-glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(24px);
+  opacity: 0.35;
+  will-change: transform;
+}
+
+.particle-glow--a {
+  top: -10%;
+  left: 15%;
+  width: 42rem;
+  height: 42rem;
+  background: radial-gradient(closest-side, var(--color-accent), transparent 70%);
+  animation: drift-a 22s ease-in-out infinite;
+}
+
+.particle-glow--b {
+  bottom: -20%;
+  right: 5%;
+  width: 36rem;
+  height: 36rem;
+  background: radial-gradient(closest-side, #3f4bd6, transparent 70%);
+  animation: drift-b 26s ease-in-out infinite;
+}
+
+@keyframes drift-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(10%, 12%) scale(1.15); }
+  66% { transform: translate(-6%, 8%) scale(0.92); }
+}
+
+@keyframes drift-b {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(-12%, -9%) scale(1.12); }
+  66% { transform: translate(7%, -6%) scale(0.9); }
+}
+
+/* Scroll reveal ------------------------------------------------------------ */
+
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Mini card animations (gif-style loops, CSS only) ------------------------- */
+
+.mock-card {
+  position: relative;
+  border-radius: 1rem;
+  border: 1px solid var(--color-surface-border);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.mock-chart-line {
+  stroke-dasharray: 340;
+  stroke-dashoffset: 340;
+  animation: draw-line 3.2s ease-in-out infinite;
+}
+
+@keyframes draw-line {
+  0% { stroke-dashoffset: 340; }
+  55% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 0; }
+}
+
+.mock-chart-dot {
+  animation: pulse-dot 3.2s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 45% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.2); }
+  75%, 100% { opacity: 1; transform: scale(1); }
+}
+
+.mock-type-line {
+  overflow: hidden;
+  white-space: nowrap;
+  width: 0;
+  animation: type-in 4.5s steps(30, end) infinite;
+}
+
+.mock-type-line--2 { animation-delay: 0.15s; }
+.mock-type-line--3 { animation-delay: 0.3s; }
+
+@keyframes type-in {
+  0% { width: 0; }
+  35% { width: 100%; }
+  85% { width: 100%; }
+  100% { width: 0; }
+}
+
+.mock-chip {
+  animation: chip-cycle 3.6s ease-in-out infinite;
+}
+
+.mock-chip--1 { animation-delay: 0s; }
+.mock-chip--2 { animation-delay: 0.4s; }
+.mock-chip--3 { animation-delay: 0.8s; }
+.mock-chip--4 { animation-delay: 1.2s; }
+
+@keyframes chip-cycle {
+  0%, 100% {
+    background: var(--color-surface-hover);
+    border-color: var(--color-surface-border);
+    color: var(--color-text-muted);
+  }
+  15%, 35% {
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent);
+    color: var(--color-text);
+  }
+}
+
+.mock-scan {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.06) 45%,
+    transparent 60%
+  );
+  animation: scan-sweep 3.5s ease-in-out infinite;
+}
+
+.texture-pan {
+  animation: texture-pan 6s linear infinite;
+}
+
+@keyframes texture-pan {
+  from { background-position: 0 0; }
+  to { background-position: 160px 96px; }
+}
+
+.orbit-spin {
+  animation: orbit-spin 50s linear infinite;
+}
+
+@keyframes orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes scan-sweep {
+  0% { transform: translateX(-100%); }
+  60%, 100% { transform: translateX(100%); }
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Step visuals (How it works screenshots) ----------------------------------- */
+
+.step-visual {
+  border-radius: 1.25rem;
+  border: 1px solid var(--color-surface-border);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.step-visual-chrome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-surface-border);
+}
+
+.step-visual-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.live-dot {
+  animation: live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5); }
+  50% { opacity: 0.6; box-shadow: 0 0 0 4px rgba(52, 211, 153, 0); }
+}
+
+.feed-row {
+  animation: feed-row-in 4.8s ease-in-out infinite;
+  opacity: 0;
+}
+
+.feed-row--1 { animation-delay: 0s; }
+.feed-row--2 { animation-delay: 0.35s; }
+.feed-row--3 { animation-delay: 0.7s; }
+.feed-row--4 { animation-delay: 1.05s; }
+
+@keyframes feed-row-in {
+  0% { opacity: 0; transform: translateY(6px); }
+  10%, 90% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.check-row {
+  opacity: 0.35;
+  animation: check-row-on 4.5s ease-in-out infinite;
+}
+
+.check-row--1 { animation-delay: 0s; }
+.check-row--2 { animation-delay: 1s; }
+.check-row--3 { animation-delay: 2s; }
+
+@keyframes check-row-on {
+  0%, 12% { opacity: 0.35; }
+  20%, 100% { opacity: 1; }
+}
+
+.check-mark {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: check-draw 4.5s ease-in-out infinite;
+}
+
+.check-row--1 .check-mark { animation-delay: 0.1s; }
+.check-row--2 .check-mark { animation-delay: 1.1s; }
+.check-row--3 .check-mark { animation-delay: 2.1s; }
+
+@keyframes check-draw {
+  0%, 15% { stroke-dashoffset: 20; }
+  28%, 100% { stroke-dashoffset: 0; }
+}
+
+.cursor-move {
+  animation: cursor-travel 3.6s ease-in-out infinite;
+}
+
+@keyframes cursor-travel {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  55% { transform: translate(86px, 34px); opacity: 1; }
+  70% { transform: translate(86px, 34px); opacity: 1; }
+  85%, 100% { transform: translate(86px, 34px); opacity: 0; }
+}
+
+.click-ripple {
+  animation: click-ripple 3.6s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes click-ripple {
+  0%, 62% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 0.6; transform: scale(1); }
+  85%, 100% { opacity: 0; transform: scale(1.5); }
+}
+
+.apply-btn-flash {
+  animation: apply-flash 3.6s ease-in-out infinite;
+}
+
+@keyframes apply-flash {
+  0%, 64% { background: var(--color-accent); }
+  72%, 82% { background: var(--color-accent-strong); }
+  90%, 100% { background: var(--color-accent); }
+}
+
+/* Article typography -------------------------------------------------------- */
+
+.prose-article {
+  max-width: 68ch;
+}
+
+.prose-article h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-top: 2.5rem;
+  margin-bottom: 1rem;
+  letter-spacing: -0.01em;
+}
+
+.prose-article h3 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+.prose-article p {
+  margin-bottom: 1.25rem;
+  line-height: 1.8;
+  color: var(--color-text);
+}
+
+.prose-article ul,
+.prose-article ol {
+  margin-bottom: 1.25rem;
+  padding-left: 1.5rem;
+  line-height: 1.8;
+}
+
+.prose-article li {
+  margin-bottom: 0.4rem;
+}
+
+.prose-lists ul {
+  list-style: disc;
+}
+
+.prose-lists ol {
+  list-style: decimal;
+}
+
+.prose-article a {
+  color: var(--color-accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.prose-article strong {
+  font-weight: 600;
+}
+
+.prose-article table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin-bottom: 1.5rem;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.prose-article th,
+.prose-article td {
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose-article th {
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom-color: var(--color-line-dark);
+}
+
+.prose-article td {
+  color: var(--color-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    transition: none;
+    opacity: 1;
+    transform: none;
+  }
+  .particle-glow,
+  .mock-chart-line,
+  .mock-chart-dot,
+  .mock-type-line,
+  .mock-chip,
+  .mock-scan {
+    animation: none !important;
+  }
+}
+
+/* Hindi: Devanagari glyphs come from Noto Sans Devanagari; Latin text keeps Inter. */
+html[lang="hi"] body,
+html[lang="hi"] .font-display {
+  font-family: var(--font-devanagari), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Announcement bar: each message slides in; a hairline shows time until the next one. */
+@keyframes announce-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes announce-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+.announce-in {
+  animation: announce-in 350ms ease-out both;
+}
+.announce-progress {
+  animation-name: announce-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .announce-in {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- CV Review wizard (designer doc §5.3) */
+/* Full-screen sheet on phones, centred modal from 640 px. */
+.cv-dialog {
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+}
+@media (min-width: 640px) {
+  .cv-dialog {
+    margin: auto;
+    width: min(640px, calc(100vw - 2rem));
+    height: fit-content;
+    max-height: 90vh;
+  }
+}
+@media (min-width: 640px) {
+  .cv-dialog.cv-dialog-fixed {
+    height: min(640px, 90vh);
+  }
+}
+.cv-dialog::backdrop {
+  background: rgb(5 6 15 / 0.6);
+  backdrop-filter: blur(6px);
+}
+.cv-dialog[open] {
+  animation: cv-sheet-up 280ms ease-out;
+}
+@media (min-width: 640px) {
+  .cv-dialog[open] {
+    animation: cv-modal-in 280ms ease-out;
+  }
+}
+@keyframes cv-sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes cv-modal-in {
+  from { transform: scale(0.96); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.cv-step-in {
+  animation: cv-step-in 220ms ease-in-out;
+}
+@keyframes cv-step-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.cv-pop:has(input:checked) {
+  animation: cv-pop 180ms ease-out;
+}
+.cv-pop:has(input:checked) .cv-emoji {
+  animation: cv-bounce 320ms ease-out;
+}
+@keyframes cv-pop {
+  50% { transform: scale(1.04); }
+}
+@keyframes cv-bounce {
+  40% { transform: translateY(-4px) scale(1.12); }
+}
+.cv-shake {
+  animation: cv-shake 180ms ease-in-out;
+}
+@keyframes cv-shake {
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+.cv-fade-in {
+  animation: cv-fade-in 300ms ease-out both;
+}
+@keyframes cv-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.cv-wave {
+  display: inline-block;
+  transform-origin: 70% 70%;
+  animation: cv-wave 1.2s ease-in-out 1;
+}
+@keyframes cv-wave {
+  20% { transform: rotate(14deg); }
+  40% { transform: rotate(-8deg); }
+  60% { transform: rotate(14deg); }
+  80% { transform: rotate(-4deg); }
+}
+.cv-spin {
+  animation: cv-spin 0.9s linear infinite;
+}
+@keyframes cv-spin {
+  to { transform: rotate(360deg); }
+}
+.cv-confetti {
+  position: absolute;
+  top: -8px;
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  animation: cv-confetti 1s ease-in forwards;
+}
+@keyframes cv-confetti {
+  to { transform: translateY(160px) rotate(540deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-dialog[open],
+  .cv-step-in,
+  .cv-pop:has(input:checked),
+  .cv-pop:has(input:checked) .cv-emoji,
+  .cv-shake,
+  .cv-wave {
+    animation: cv-fade-in 1ms both;
+  }
+  .cv-confetti {
+    display: none;
+  }
+  .cv-spin {
+    animation-duration: 2.4s;
+  }
+}
+/* the padlock on the unlock button nudges every few seconds */
+.cv-lock {
+  animation: cv-lock-nudge 4s ease-in-out 1.5s infinite;
+  transform-origin: 50% 30%;
+}
+@keyframes cv-lock-nudge {
+  0%, 86%, 100% { transform: none; }
+  89% { transform: rotate(-12deg); }
+  92% { transform: rotate(10deg); }
+  95% { transform: rotate(-6deg); }
+}
+/* glass: translucent fill and a light gradient edge, both blurring what is behind */
+.cv-glass {
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.04));
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 -1px 0 rgb(255 255 255 / 0.06),
+    0 8px 32px rgb(99 102 241 / 0.28);
+}
+.cv-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.45), rgb(139 143 247 / 0.25) 45%, rgb(255 255 255 / 0.08));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.cv-glass:hover {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -1px 0 rgb(255 255 255 / 0.08),
+    0 10px 44px rgb(99 102 241 / 0.5);
+}
+/* particles drifting calmly around the unlock button */
+.cv-particle {
+  position: absolute;
+  border-radius: 9999px;
+  background: var(--color-accent-strong);
+  box-shadow: 0 0 6px var(--color-accent);
+  animation-name: cv-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+@keyframes cv-drift {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(var(--dx), calc(var(--dy) * -1)); }
+  100% { transform: translate(calc(var(--dx) * -0.6), var(--dy)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-lock { animation: none; }
+  .cv-particle { animation: none; }
+}
+/* the missing part of the score bar pulses once when it comes into view */
+.cv-pulse-once {
+  animation: cv-pulse-once 1.2s ease-in-out 1;
+}
+@keyframes cv-pulse-once {
+  50% { background-color: rgb(139 143 247 / 0.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-pulse-once { animation: none; }
+}
+/* a card reached from "See the fix" is outlined once */
+.cv-flash {
+  animation: cv-flash 1.6s ease-out 1;
+}
+@keyframes cv-flash {
+  0%, 30% { box-shadow: 0 0 0 2px var(--color-accent-strong); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-flash { animation: none; outline: 2px solid var(--color-accent-strong); outline-offset: 2px; }
+}
+
+/* Guided CV flow: the dialog opens, each screen enters, the options follow one after another. Ease-out from a visible default. */
+.cv-dialog-in { animation: cv-dialog-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.cv-step-in { animation: cv-step-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.cv-step-back { animation: cv-step-back 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.cv-rise { animation: cv-rise 460ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i, 0) * 55ms + 80ms); }
+.cv-pop { animation: cv-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes cv-dialog-in { from { opacity: 0; transform: scale(0.97); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes cv-step-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes cv-step-back { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes cv-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes cv-pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .cv-dialog-in, .cv-step-in, .cv-step-back, .cv-rise, .cv-pop { animation: none; }
+}
+
+/* CV Review landing: keep the SOJI atmosphere near the introduction, clear the reading area. */
+body:has(.cv-review-landing) .particle-field {
+  position: absolute;
+  bottom: auto;
+  height: 44rem;
+  opacity: 0.22;
+  mask-image: linear-gradient(#000, #000 25%, transparent);
+}
+body:has(.cv-review-landing) .particle-glow {
+  animation: none;
+  will-change: auto;
+}
+.cv-review-landing .cv-particle {
+  display: none;
+}
+.cv-review-landing .cv-glass {
+  min-height: 3.5rem;
+  background: var(--color-accent-button);
+  color: white;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  transform: none;
+  transition: background-color 120ms, opacity 120ms;
+}
+.cv-review-landing .cv-glass::before {
+  display: none;
+}
+.cv-review-landing .cv-glass:hover {
+  box-shadow: none;
+  opacity: 0.9;
+  transform: none;
+}
+.cv-review-landing .cv-glass:active {
+  opacity: 0.78;
+}
+.cv-review-landing .cv-lock {
+  animation: none;
+}
+@media (max-width: 639px) {
+  .cv-review-landing [data-cv-cta] > span,
+  .cv-review-landing .cv-glass {
+    width: 100%;
+  }
+  .cv-review-landing .cv-glass {
+    justify-content: center;
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+}
+
+/* SOJI Pro page (/pro): the hero screenshot starts tilted and straightens as it scrolls into view (Linear-style).
+   Without scroll-driven animations it stays slightly tilted; with reduced motion it is flat. */
+.pro-tilt {
+  transform: perspective(1600px) rotateX(12deg) scale(0.97);
+  transform-origin: 50% 0;
+}
+@supports (animation-timeline: view()) {
+  .pro-tilt {
+    animation: pro-straighten linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 45%;
+  }
+}
+@keyframes pro-straighten {
+  from { transform: perspective(1600px) rotateX(18deg) scale(0.95); }
+  to { transform: perspective(1600px) rotateX(0deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pro-tilt { animation: none; transform: none; }
+}

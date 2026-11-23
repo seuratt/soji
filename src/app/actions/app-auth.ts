@@ -1,6 +1,6 @@
 "use server";
 
-import { isSupportPilotIntakeOpen, lockSupportPilotIntake } from "@/lib/app/settings";
+import { isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/app/settings";
 import { entrySlug } from "@/lib/app/preparation";
 import { redirect } from "next/navigation";
 import { finishSupabaseRecovery, loginWithSupabase, requestSupabaseRecovery, signUpWithSupabase, supabasePasswordProblem, usingSupabaseAuth } from "@/lib/app/supabase-auth";
@@ -65,7 +65,7 @@ export async function sendAppVerification(learner: { id: string; email: string; 
 
 export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppAuthState> {
   if (!(await appVisible())) return { error: "unavailable" };
-  if (!(await isSupportPilotIntakeOpen())) return { error: "pilot_intake_paused" };
+  if (!(await isAppAdmissionsOpen())) return { error: "pilot_intake_paused" };
   if (clean(fd.get("website"))) return { ok: true }; // honeypot
   const name = clean(fd.get("name"), 120);
   const email = clean(fd.get("email"), 190).toLowerCase();
@@ -87,7 +87,7 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   if (usingAppPostgres()) return { error: "unavailable" };
   const passwordHash = hashPassword(password);
   const learner = await prisma.$transaction(async (tx) => {
-    if (!(await lockSupportPilotIntake(tx))) return false;
+    if (!(await lockAppAdmissions(tx))) return false;
     if (await tx.academyLearner.findUnique({ where: { email }, select: { id: true } })) return null;
     return tx.academyLearner.create({ data: { email, name, locale, passwordHash, src: "app", entryJobSlug } });
   });

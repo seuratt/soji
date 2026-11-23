@@ -8,7 +8,7 @@ import type { MailMessage, MailResult } from "@/lib/mail/transactional";
 import { prisma } from "@/lib/prisma";
 import { deleteAccountData, exportAccount } from "./account-data";
 import { acceptAppInvitation, checkAppInvitation, issueAppInvitation, resendAppInvitation } from "./invitations";
-import { SUPPORT_PILOT_INTAKE_KEY } from "./settings";
+import { APP_ADMISSIONS_KEY } from "./settings";
 
 type Identity = { id: string; email: string };
 let operator: Identity | null;
@@ -37,7 +37,7 @@ describe.skipIf(process.env.SOJI_APP135_MYSQL_TEST !== "1")("APP-135 invitations
     return value;
   };
   const pause = (enabled: boolean) => prisma.appSetting.upsert({
-    where: { key: SUPPORT_PILOT_INTAKE_KEY }, create: { key: SUPPORT_PILOT_INTAKE_KEY, value: String(enabled) },
+    where: { key: APP_ADMISSIONS_KEY }, create: { key: APP_ADMISSIONS_KEY, value: String(enabled) },
     update: { value: String(enabled) },
   });
 

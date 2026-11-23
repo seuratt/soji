@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAppAdmin } from "@/lib/admin/app-access";
 import { appDb, usingAppPostgres } from "@/lib/app/db";
 import { appAccountEvidence, academyOnlyAccount } from "@/lib/app/account-scope";
-import { isSupportPilotIntakeOpen } from "@/lib/app/settings";
+import { isAppAdmissionsOpen } from "@/lib/app/settings";
 import { invitationState } from "@/lib/app/invitation-status";
 import { invitationSummarySelect } from "./app-invitations";
 import { effectivePlan, WEBHOOK_GRACE_MS } from "@/lib/app/entitlements";
@@ -86,7 +86,7 @@ export async function readAppAccounts(params: AccountsParams) {
   if (filters.scope === "disabled" && !canViewDisabled) notFound();
   const canReadInvitations = !usingAppPostgres();
   if (filters.scope === "invites" && !canReadInvitations) notFound();
-  const intake = canReadInvitations && await isSupportPilotIntakeOpen();
+  const intake = canReadInvitations && await isAppAdmissionsOpen();
   const now = new Date();
   const where = accountsWhere(filters, now, canReadInvitations);
   const common = { canViewDisabled, canViewSupport: actor.capabilities.has("support:operate"), canReadInvitations, intake };

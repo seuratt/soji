@@ -51,8 +51,9 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
 
       {(canSupport || canManage) && <AppTabs current="overview" canViewSupport={canSupport} canViewAccounts={canManage} />}
 
-      {canConfigure && <SectionCard title="Piloto de suporte" description="Controla novas adesões e a abertura de pedidos. As conversas existentes continuam acessíveis.">
-        <PilotIntakeControl open={settings.supportPilotIntakeOpen} />
+      {canConfigure && <SectionCard title="Entradas do piloto" description="Dois interruptores independentes. Nenhum fecha conversas, contas ou sessões que já existem.">
+        <PilotIntakeControl which="support" open={settings.supportPilotIntakeOpen} />
+        <PilotIntakeControl which="admissions" open={settings.appAdmissionsOpen} />
       </SectionCard>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

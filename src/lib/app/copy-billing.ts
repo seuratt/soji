@@ -22,7 +22,7 @@ export const BILLING_COPY = {
     pastDue: { title: "Payment due", body: "Your last payment did not go through. Stripe will try again; update your card to keep SOJI Pro." },
     canceled: { title: "Subscription cancelled", body: "You keep SOJI Pro until {date}. You can resume it before then." },
     full: { title: "All places are taken", body: "We keep the number of members small while we grow the weekly Market Match (prepared automatically, with every job checked by rules). Join the waiting list and we will e-mail you.", cta: "Join the waiting list", joined: "You are on the waiting list. We will e-mail you." },
-    errors: { signed_out: "Sign in again.", used: "You have already used your 7 free days.", full: "All places are taken right now.", not_free: "You already have a plan.", pilot_intake_paused: "New pilot admissions are paused.", verify_email: "Confirm your e-mail first: open the link we sent you." },
+    errors: { signed_out: "Sign in again.", used: "You have already used your 7 free days.", full: "All places are taken right now.", not_free: "You already have a plan.", pilot_intake_paused: "New sign-ups are paused for now.", verify_email: "Confirm your e-mail first: open the link we sent you." },
     started: "Your 7 free days have started.",
   },
   pt: {
@@ -47,7 +47,7 @@ export const BILLING_COPY = {
     pastDue: { title: "Pagamento em falta", body: "O último pagamento não passou. O Stripe volta a tentar; atualiza o cartão para manteres o SOJI Pro." },
     canceled: { title: "Subscrição cancelada", body: "Manténs o SOJI Pro até {date}. Podes retomá-la antes disso." },
     full: { title: "As vagas estão todas ocupadas", body: "Mantemos o número de membros pequeno enquanto fazemos crescer o Market Match semanal (preparado automaticamente, com cada vaga verificada por regras). Entra na lista de espera e avisamos-te por e-mail.", cta: "Entrar na lista de espera", joined: "Estás na lista de espera. Avisamos-te por e-mail." },
-    errors: { signed_out: "Entra outra vez.", used: "Já usaste os teus 7 dias grátis.", full: "Neste momento as vagas estão todas ocupadas.", not_free: "Já tens um plano.", pilot_intake_paused: "As novas adesões ao piloto estão suspensas.", verify_email: "Confirma primeiro o teu e-mail: abre o link que te enviámos." },
+    errors: { signed_out: "Entra outra vez.", used: "Já usaste os teus 7 dias grátis.", full: "Neste momento as vagas estão todas ocupadas.", not_free: "Já tens um plano.", pilot_intake_paused: "As novas adesões estão suspensas de momento.", verify_email: "Confirma primeiro o teu e-mail: abre o link que te enviámos." },
     started: "Os teus 7 dias grátis começaram.",
   },
   es: {
@@ -72,7 +72,7 @@ export const BILLING_COPY = {
     pastDue: { title: "Pago pendiente", body: "El último pago no se completó. Stripe lo intentará de nuevo; actualiza la tarjeta para mantener SOJI Pro." },
     canceled: { title: "Suscripción cancelada", body: "Mantienes SOJI Pro hasta el {date}. Puedes reanudarla antes." },
     full: { title: "Todas las plazas están ocupadas", body: "Mantenemos pocos miembros mientras hacemos crecer el Market Match semanal (preparado automáticamente, con cada oferta verificada por reglas). Únete a la lista de espera y te avisaremos por e-mail.", cta: "Unirme a la lista de espera", joined: "Estás en la lista de espera. Te avisaremos por e-mail." },
-    errors: { signed_out: "Vuelve a entrar.", used: "Ya usaste tus 7 días gratis.", full: "Ahora mismo todas las plazas están ocupadas.", not_free: "Ya tienes un plan.", pilot_intake_paused: "Las nuevas altas del piloto están suspendidas.", verify_email: "Confirma primero tu e-mail: abre el enlace que te enviamos." },
+    errors: { signed_out: "Vuelve a entrar.", used: "Ya usaste tus 7 días gratis.", full: "Ahora mismo todas las plazas están ocupadas.", not_free: "Ya tienes un plan.", pilot_intake_paused: "Las nuevas altas están suspendidas por ahora.", verify_email: "Confirma primero tu e-mail: abre el enlace que te enviamos." },
     started: "Tus 7 días gratis han empezado.",
   },
 } as const;

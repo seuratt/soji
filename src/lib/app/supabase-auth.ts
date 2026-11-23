@@ -1,4 +1,4 @@
-import { isSupportPilotIntakeOpen } from "./settings";
+import { isAppAdmissionsOpen } from "./settings";
 import { entrySlug } from "./preparation";
 import { cache } from "react";
 import { passwordProblem } from "@/lib/academy/crypto";
@@ -84,7 +84,7 @@ export async function resolveAccount(user: User, fallbackLocale: Locale, area: A
       });
       return claimed.count ? tx.academyLearner.findUnique({ where: { id: existing.id } }) : null;
     }
-    if (area === "app" && !(await isSupportPilotIntakeOpen())) return null;
+    if (area === "app" && !(await isAppAdmissionsOpen())) return null;
     const metadata = user.user_metadata;
     const name = (typeof metadata.name === "string" ? metadata.name.trim().slice(0, 120) : "") || email.split("@")[0];
     const locale = metadata.locale === "en" || metadata.locale === "es" || metadata.locale === "pt" ? metadata.locale : fallbackLocale;

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { runMigrations } from "@/lib/migrate";
 import { appSignup } from "@/app/actions/app-auth";
 import { startTrial, joinWaitlist } from "@/app/actions/app-billing";
-import { setSupportPilotIntake } from "@/app/admin/app-actions";
+import { setIntakeSwitch } from "@/app/admin/app-actions";
 import { applySupportCommand, retrySupportReplyEmail } from "@/app/admin/support-actions";
 import type { MailMessage } from "@/lib/mail/transactional";
 import { deleteAccountData } from "@/lib/app/account-data";
@@ -16,7 +16,7 @@ import {
   requestExternalSupportAccess, resendExternalSupport, startExternalSupport,
 } from "./support-external";
 import { secretDigest } from "./support-external-keys";
-import { SUPPORT_PILOT_INTAKE_KEY } from "./settings";
+import { APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY } from "./settings";
 import { supportReference } from "./support-mail";
 
 type Identity = { id: string; email: string };
@@ -237,20 +237,20 @@ describe.skipIf(process.env.SOJI_SUPPORT127_128_MYSQL_TEST !== "1")("APP-127/128
     const pendingLink = tokenAt()!;
 
     const priorOperator = operator;
-    await expect(setSupportPilotIntake("pause")).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    await expect(setIntakeSwitch("support", "pause")).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
     const pilot = await prisma.user.create({
       data: { email: `pilot-${run}@example.test`, password: "fixture", appAdminCapabilities: ["pilot:admin"] },
     });
     try {
       operator = pilot;
-      await setSupportPilotIntake("pause");
-      expect(await prisma.adminAccessLog.count({ where: { adminId: pilot.id, reason: "SUPPORT_PILOT_PAUSED" } })).toBe(1);
+      await setIntakeSwitch("support", "pause");
+      expect(await prisma.adminAccessLog.count({ where: { adminId: pilot.id, reason: "SUPPORT_INTAKE_PAUSED" } })).toBe(1);
       operator = priorOperator;
       await prisma.appSetting.create({ data: { key: "app_enabled", value: "true" } });
       learner = await prisma.academyLearner.findUniqueOrThrow({ where: { id: owner.id } });
-      expect(await appSignup({}, new FormData())).toMatchObject({ error: "pilot_intake_paused" });
-      expect(await startTrial()).toEqual({ ok: false, error: "pilot_intake_paused" });
-      expect(await joinWaitlist()).toEqual({ ok: false });
+      // Pausing support leaves App admissions alone.
+      expect(await appSignup({}, new FormData())).not.toMatchObject({ error: "pilot_intake_paused" });
+      expect(await startTrial()).not.toEqual({ ok: false, error: "pilot_intake_paused" });
       expect(await createAccountSupportTicket(request)).toEqual(ticket);
       expect(await createVerifiedExternalSupportTicket(guest.requestKey, {
         requestKey: guest.requestKey, subject: guest.subject, body: guest.body,
@@ -270,12 +270,23 @@ describe.skipIf(process.env.SOJI_SUPPORT127_128_MYSQL_TEST !== "1")("APP-127/128
       expect(await prisma.appNotification.count({ where: { accountId: owner.id, kind: "SUPPORT_REPLY" } })).toBe(0);
 
       operator = pilot;
-      await setSupportPilotIntake("open");
+      await setIntakeSwitch("support", "open");
+      await setIntakeSwitch("admissions", "pause");
+      expect(await prisma.adminAccessLog.count({ where: { adminId: pilot.id, reason: "APP_ADMISSIONS_PAUSED" } })).toBe(1);
+      operator = priorOperator;
+      await prisma.academyLearner.update({ where: { id: owner.id }, data: { trialUsedAt: null, plan: "FREE" } });
+      expect(await appSignup({}, new FormData())).toMatchObject({ error: "pilot_intake_paused" });
+      expect(await startTrial()).toEqual({ ok: false, error: "pilot_intake_paused" });
+      expect(await joinWaitlist()).toEqual({ ok: false });
+      // Pausing admissions leaves support open.
+      await expect(createAccountSupportTicket({ ...request, requestKey: randomUUID() })).resolves.toMatchObject({ id: expect.any(String) });
+      operator = pilot;
+      await setIntakeSwitch("admissions", "open");
       expect(await confirmExternalSupport(pendingLink)).toMatchObject({ ticketId: expect.any(String) });
       await expect(createAccountSupportTicket({ ...request, requestKey: randomUUID() })).resolves.toMatchObject({ id: expect.any(String) });
     } finally {
       operator = priorOperator;
-      await prisma.appSetting.deleteMany({ where: { key: { in: [SUPPORT_PILOT_INTAKE_KEY, "app_enabled"] } } });
+      await prisma.appSetting.deleteMany({ where: { key: { in: [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled"] } } });
       await prisma.adminAccessLog.deleteMany({ where: { adminId: pilot.id } });
       await prisma.user.delete({ where: { id: pilot.id } });
     }

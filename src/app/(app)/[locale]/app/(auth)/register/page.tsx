@@ -1,4 +1,4 @@
-import { isSupportPilotIntakeOpen } from "@/lib/app/settings";
+import { isAppAdmissionsOpen } from "@/lib/app/settings";
 import { entrySlug } from "@/lib/app/preparation";
 import { STATEMENT_COPY } from "@/lib/app/copy-statement";
 import Link from "next/link";
@@ -21,7 +21,7 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
   const next = appPath(l, job ? `/prepare?job=${job}` : "");
   if (await getLearner()) redirect(next);
   const c = APP_AUTH_COPY[l];
-  const intakeOpen = await isSupportPilotIntakeOpen();
+  const intakeOpen = await isAppAdmissionsOpen();
   // Subscription terms are pending (APP-003); the site terms + privacy apply until then.
   const legalHref = `${l === "en" ? "" : `/${l}`}/terms`;
   return (

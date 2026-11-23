@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAppAdmin } from "@/lib/admin/app-access";
 import { founderRestoreReasons, recordAppAdminAudit, requireMysqlAppAdminWrites } from "@/lib/admin/app-audit";
 import { prisma } from "@/lib/prisma";
-import { setAppSetting, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
+import { setAppSetting, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
 
 export async function saveAppSettings(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
@@ -35,14 +35,22 @@ export async function saveAppSettings(fd: FormData) {
   revalidatePath("/admin/app");
 }
 
-export async function setSupportPilotIntake(mode: "open" | "pause") {
+const INTAKE_SWITCHES = {
+  support: { key: SUPPORT_PILOT_INTAKE_KEY, reason: "SUPPORT_INTAKE" },
+  admissions: { key: APP_ADMISSIONS_KEY, reason: "APP_ADMISSIONS" },
+} as const;
+export type IntakeSwitch = keyof typeof INTAKE_SWITCHES;
+
+/** The two pilot entry switches are independent: pausing support never closes App sign-up, and vice versa. */
+export async function setIntakeSwitch(which: IntakeSwitch, mode: "open" | "pause") {
   const access = await requireAppAdmin("pilot:admin");
-  if (mode !== "open" && mode !== "pause") return;
+  if (!Object.hasOwn(INTAKE_SWITCHES, which) || (mode !== "open" && mode !== "pause")) return;
+  const { key, reason } = INTAKE_SWITCHES[which];
   await prisma.$transaction(async (tx) => {
-    await setAppSetting(SUPPORT_PILOT_INTAKE_KEY, mode === "open" ? "true" : "false", tx);
+    await setAppSetting(key, mode === "open" ? "true" : "false", tx);
     await recordAppAdminAudit(tx, access, {
       targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE",
-      field: SUPPORT_PILOT_INTAKE_KEY, reason: mode === "open" ? "SUPPORT_PILOT_OPEN" : "SUPPORT_PILOT_PAUSED",
+      field: key, reason: `${reason}_${mode === "open" ? "OPEN" : "PAUSED"}`,
     });
   });
   revalidatePath("/admin/app");

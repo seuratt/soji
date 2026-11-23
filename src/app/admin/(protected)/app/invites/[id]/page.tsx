@@ -6,7 +6,7 @@ import { SectionCard } from "@/components/admin/section-card";
 import { parseAccountsReturn } from "@/lib/admin/account-support-navigation";
 import { accountsHref, type AccountsParams } from "@/lib/admin/app-accounts-config";
 import { readAdminInvitation } from "@/lib/admin/app-invitations";
-import { isSupportPilotIntakeOpen } from "@/lib/app/settings";
+import { isAppAdmissionsOpen } from "@/lib/app/settings";
 import { InvitationPill, InvitationTimestamp, invitationKindLabel } from "../../invitation-presentation";
 import { ResendInvite } from "../../invite-controls";
 
@@ -17,7 +17,7 @@ export default async function InviteDetail({ params, searchParams }: { params: P
   const invite = await readAdminInvitation(id);
   const back = parseAccountsReturn(query.back) ?? accountsHref({ scope: "invites" });
   const canResend = invite.state !== "PENDING" && invite.state !== "ACCEPTED";
-  const intake = canResend && await isSupportPilotIntakeOpen();
+  const intake = canResend && await isAppAdmissionsOpen();
 
   return (
     <div lang="pt-PT" className="flex flex-col gap-6">

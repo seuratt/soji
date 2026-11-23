@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { effectivePlan } from "@/lib/app/entitlements";
 import { occupiedSeats, seatTransaction } from "@/lib/app/seats";
 import { currentAccess } from "@/lib/app/entitlements-server";
-import { getAppSettings, isSupportPilotIntakeOpen, lockSupportPilotIntake } from "@/lib/app/settings";
+import { getAppSettings, isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/app/settings";
 import { queueTrialFirstMatch } from "@/lib/app/weekly/service";
 import { appVisible } from "@/lib/app/gate";
 import { providerFromEnv } from "@/lib/mail/transactional";
@@ -27,11 +27,11 @@ export async function startTrial(): Promise<{ ok: true } | { ok: false; error: "
   if (canVerify && !account.emailVerifiedAt) return { ok: false, error: "verify_email" };
   if (ent.plan !== "FREE") return { ok: false, error: "not_free" };
   if (account.trialUsedAt) return { ok: false, error: "used" };
-  if (!(await isSupportPilotIntakeOpen())) return { ok: false, error: "pilot_intake_paused" };
+  if (!(await isAppAdmissionsOpen())) return { ok: false, error: "pilot_intake_paused" };
   const { preparationList } = await import("@/lib/app/preparation-load");
   const coverage = await preparationList(account.id, account.locale, true).then(jobs => jobs.some(j => j.status === "ok") ? "eligible" : jobs.some(j => j.status === "check") ? "unknown" : "zero").catch(() => "unknown");
   const result = await seatTransaction(async (tx, now, settings) => {
-    if (!(await (usingAppPostgres() ? isSupportPilotIntakeOpen() : lockSupportPilotIntake(tx)))) return "pilot_intake_paused" as const;
+    if (!(await (usingAppPostgres() ? isAppAdmissionsOpen() : lockAppAdmissions(tx)))) return "pilot_intake_paused" as const;
     const fresh = await tx.academyLearner.findUnique({ where: { id: account.id } });
     if (!fresh || fresh.deletedAt) return "signed_out" as const;
     if (fresh.trialUsedAt) return "used" as const;
@@ -53,12 +53,12 @@ export async function startTrial(): Promise<{ ok: true } | { ok: false; error: "
 }
 
 export async function joinWaitlist(): Promise<{ ok: boolean }> {
-  if (!(await appVisible()) || !(await isSupportPilotIntakeOpen())) return { ok: false };
+  if (!(await appVisible()) || !(await isAppAdmissionsOpen())) return { ok: false };
   const { account } = await currentAccess();
   if (!account) return { ok: false };
   if (!account.waitlistAt) {
     const admitted = await appDb().$transaction(async (tx) => {
-      if (!(await (usingAppPostgres() ? isSupportPilotIntakeOpen() : lockSupportPilotIntake(tx)))) return false;
+      if (!(await (usingAppPostgres() ? isAppAdmissionsOpen() : lockAppAdmissions(tx)))) return false;
       await tx.academyLearner.updateMany({
         where: { id: account.id, deletedAt: null, waitlistAt: null }, data: { waitlistAt: new Date() },
       });

@@ -1,4 +1,4 @@
-import { isSupportPilotIntakeOpen } from "@/lib/app/settings";
+import { isAppAdmissionsOpen } from "@/lib/app/settings";
 import { ExternalSupportLink } from "@/components/app/external-support-link";
 import { SocialLogin } from "@/components/app/social-login";
 import Link from "next/link";
@@ -21,7 +21,7 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
   const l = appLocale(locale);
   if (await getLearner()) redirect(safeNext(next) ?? appPath(l));
   const c = APP_AUTH_COPY[l];
-  const intakeOpen = await isSupportPilotIntakeOpen();
+  const intakeOpen = await isAppAdmissionsOpen();
   return (
     <>
       <h1 className="text-xl font-semibold tracking-tight">{c.login.title}</h1>

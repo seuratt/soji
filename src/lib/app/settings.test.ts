@@ -5,7 +5,7 @@ const from = (o: Partial<Record<AppSettingKey, string>>) => (k: AppSettingKey) =
 
 describe("parseAppSettings", () => {
   it("defaults to off, sign-up open, cap 50, CV AI off", () => {
-    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false });
+    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, appAdmissionsOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false });
   });
   it("early access is always off (owner 2026-11-13), whatever is stored", () => {
     expect(parseAppSettings(from({ pro_early_days: "0" })).earlyDays).toBe(0);
@@ -29,6 +29,10 @@ describe("parseAppSettings", () => {
   it("pauses support pilot intake independently of the app and trial settings", () => {
     expect(parseAppSettings(from({ app_enabled: "true", app_signup_open: "true", support_pilot_intake_open: "false" })))
       .toMatchObject({ enabled: true, signupOpen: true, supportPilotIntakeOpen: false });
+  });
+  it("keeps the support and admissions switches independent", () => {
+    expect(parseAppSettings(from({ support_pilot_intake_open: "false" }))).toMatchObject({ supportPilotIntakeOpen: false, appAdmissionsOpen: true });
+    expect(parseAppSettings(from({ app_admissions_open: "false" }))).toMatchObject({ supportPilotIntakeOpen: true, appAdmissionsOpen: false });
   });
   it("accepts a whole seat cap, rejects junk", () => {
     expect(parseAppSettings(from({ app_seat_cap: "10" })).seatCap).toBe(10);

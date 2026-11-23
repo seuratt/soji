@@ -12,7 +12,7 @@ import { appLocale, appPath } from "./copy";
 import { invitationCopy } from "./copy-invitations";
 import { appDb, usingAppPostgres } from "./db";
 import { invitationState, INVITATION_VALID_MS } from "./invitation-status";
-import { isSupportPilotIntakeOpen, lockSupportPilotIntake } from "./settings";
+import { isAppAdmissionsOpen, lockAppAdmissions } from "./settings";
 
 const recipientInput = z.object({
   email: z.string().trim().toLowerCase().max(190).pipe(z.email()),
@@ -88,7 +88,7 @@ export async function issueAppInvitation(raw: unknown) {
   const { email, name, locale } = parsed.data;
   const token = newSecret();
   const result = await retryInvitationTransaction(async tx => {
-    if (!(await lockSupportPilotIntake(tx))) return { status: "paused" } as const;
+    if (!(await lockAppAdmissions(tx))) return { status: "paused" } as const;
     const existing = await tx.appInvitation.findUnique({ where: { email }, select: { id: true, email: true } });
     if (existing) return existing.email === email ? { status: "duplicate", id: existing.id } as const : { status: "unavailable" } as const;
 
@@ -116,7 +116,7 @@ export async function resendAppInvitation(id: string, revision: number) {
   if (!keyInput.safeParse(id).success || !revisionInput.safeParse(revision).success) return "invalid";
   const token = newSecret();
   const result = await retryInvitationTransaction(async tx => {
-    if (!(await lockSupportPilotIntake(tx))) return { status: "paused" } as const;
+    if (!(await lockAppAdmissions(tx))) return { status: "paused" } as const;
     const invite = await tx.appInvitation.findUnique({ where: { id } });
     if (!invite || invite.revision !== revision || invite.acceptedAt || invitationState(invite) === "PENDING") return { status: "changed" } as const;
     const account = await lockedRecipient(tx, invite.email);
@@ -149,7 +149,7 @@ export async function checkAppInvitation(token: string, signedInId?: string): Pr
   const account = await appDb().academyLearner.findUnique({ where: { email: invite.email }, select: identitySelect });
   if (!allowedIdentity(account, invite.email, invite.accountId)) return "invalid";
   if (signedInId && account?.id !== signedInId) return "differentAccount";
-  if (!(await isSupportPilotIntakeOpen()) && await identityKind(appDb(), account) !== "APP") return "paused";
+  if (!(await isAppAdmissionsOpen()) && await identityKind(appDb(), account) !== "APP") return "paused";
   if (account?.passwordHash && !account.emailVerifiedAt && signedInId !== account.id) return "signIn";
   return account?.passwordHash ? "confirm" : "setup";
 }
@@ -157,7 +157,7 @@ export async function checkAppInvitation(token: string, signedInId?: string): Pr
 export async function acceptAppInvitation(token: string, password: string, terms: boolean, signedInId?: string) {
   if (usingAppPostgres() || !validToken.test(token)) return "invalid";
   return retryInvitationTransaction(async tx => {
-    const intakeOpen = await lockSupportPilotIntake(tx);
+    const intakeOpen = await lockAppAdmissions(tx);
     const [row] = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM AppInvitation WHERE tokenHash = ${hashToken(token)} FOR UPDATE
     `;

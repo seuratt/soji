@@ -7,9 +7,11 @@ import { prisma } from "@/lib/prisma";
  * on the Claude routine (risk R1).
  */
 export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
+/** New App identities: registration, social sign-up, trial, waitlist and invitations for people without App access. */
+export const APP_ADMISSIONS_KEY = "app_admissions_open";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -26,6 +28,7 @@ export type AppSettings = {
   /** Off: new trials go to the waiting list even below the cap. */
   signupOpen: boolean;
   supportPilotIntakeOpen: boolean;
+  appAdmissionsOpen: boolean;
   /** Most accounts in TRIAL/ACTIVE/PAST_DUE at once. */
   seatCap: number;
   /** CV AI review / other language (spec CV IA §13 phase 3). Off by default: only on with the runner tested and the legal text approved. */
@@ -58,6 +61,7 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     enabled: get("app_enabled") === "true",
     signupOpen: get("app_signup_open") !== "false",
     supportPilotIntakeOpen: get(SUPPORT_PILOT_INTAKE_KEY) !== "false",
+    appAdmissionsOpen: get(APP_ADMISSIONS_KEY) !== "false",
     seatCap: Number.isInteger(cap) && cap >= 0 && cap <= MAX_SEAT_CAP ? cap : DEFAULT_SEAT_CAP,
     cvAiEnabled: get("cv_ai_enabled") === "true",
     billingEnabled: get("app_billing_enabled") === "true",
@@ -87,18 +91,23 @@ export async function setAppSetting(key: AppSettingKey, value: string, db: Pick<
   await db.appSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
 }
 
-/** Read the independent support pilot switch from MySQL, including from public pages. */
-export async function isSupportPilotIntakeOpen() {
-  const setting = await prisma.appSetting.findUnique({
-    where: { key: SUPPORT_PILOT_INTAKE_KEY }, select: { value: true },
-  });
+async function readSwitch(key: string) {
+  const setting = await prisma.appSetting.findUnique({ where: { key }, select: { value: true } });
   return setting?.value !== "false";
 }
 
-/** Serialize admission with a pilot close. Existing tickets do not acquire this lock. */
-export async function lockSupportPilotIntake(tx: Prisma.TransactionClient) {
+/** Serialize an admission with a close of the same switch. Rows that already exist never take this lock. */
+async function lockSwitch(tx: Prisma.TransactionClient, key: string) {
   const [setting] = await tx.$queryRaw<{ value: string }[]>`
-    SELECT value FROM AppSetting WHERE \`key\` = ${SUPPORT_PILOT_INTAKE_KEY} LOCK IN SHARE MODE
+    SELECT value FROM AppSetting WHERE \`key\` = ${key} LOCK IN SHARE MODE
   `;
   return setting?.value !== "false";
 }
+
+/** New support requests (App and public form). Existing conversations stay readable and answerable. */
+export const isSupportPilotIntakeOpen = () => readSwitch(SUPPORT_PILOT_INTAKE_KEY);
+export const lockSupportPilotIntake = (tx: Prisma.TransactionClient) => lockSwitch(tx, SUPPORT_PILOT_INTAKE_KEY);
+
+/** New App admissions. Sign-in, recovery and existing accounts are unaffected. */
+export const isAppAdmissionsOpen = () => readSwitch(APP_ADMISSIONS_KEY);
+export const lockAppAdmissions = (tx: Prisma.TransactionClient) => lockSwitch(tx, APP_ADMISSIONS_KEY);

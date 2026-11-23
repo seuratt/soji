@@ -44,7 +44,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const date = (d: Date | null) => (d ? new Intl.DateTimeFormat(intl, { day: "numeric", month: "long" }).format(d) : "—");
   const now = new Date();
   const settings = await getAppSettings();
-  const canTrial = settings.supportPilotIntakeOpen && ent.plan === "FREE" && !account.trialUsedAt;
+  const canTrial = settings.appAdmissionsOpen && ent.plan === "FREE" && !account.trialUsedAt;
   let full = false;
   if (canTrial) {
     const seats = await occupiedSeats(appDb(), now, settings.trialEmailsEnabled);

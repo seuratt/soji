@@ -4,7 +4,7 @@ export const accountScopes = { app: "Contas da App", academy: "Só Academy", inv
 export const accountOrigins = { app: "SOJI App", academy: "Academy", unknown: "Por confirmar" } as const;
 export const accountStates = {
   free: "Gratuito", readonly: "Só de leitura", trial: "Em trial", active: "PRO ativo",
-  late: "Pagamento em atraso", ending: "Cancelamento agendado",
+  late: "Pagamento em atraso", ending: "Cancelamento agendado", offered: "PRO oferecido",
 } as const;
 export const accountVerification = { confirmed: "Email confirmado", pending: "Email por confirmar" } as const;
 export const accountSorts = {

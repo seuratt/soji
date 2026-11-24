@@ -65,6 +65,8 @@ export type ShellProps = {
   user: { name: string; email: string };
   plan: Plan;
   paid: boolean;
+  /** Offered PRO (APP-136): labelled on its own, never as a subscription. */
+  granted?: boolean;
   readOnly: boolean;
   trialDaysLeft: number | null;
   /** Features the account may not even view: shown with a lock (DS5). */
@@ -230,7 +232,7 @@ export function AppShell(props: ShellProps) {
   );
 }
 
-function AppSidebar({ copy, base, locked, plan, paid, readOnly, trialDaysLeft, hidden }: ShellProps) {
+function AppSidebar({ copy, base, locked, plan, paid, granted, readOnly, trialDaysLeft, hidden }: ShellProps) {
   const pathname = usePathname() ?? "";
   const { setOpenMobile } = useSidebar();
   return (
@@ -239,7 +241,7 @@ function AppSidebar({ copy, base, locked, plan, paid, readOnly, trialDaysLeft, h
         <div className="flex items-center gap-2.5 px-1 pb-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand-button text-[13px] font-bold text-white">S</span>
           <span className="font-semibold group-data-[collapsible=icon]:hidden">SOJI</span>
-          <span className="ml-auto rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand group-data-[collapsible=icon]:hidden">{copy.plan[plan]}</span>
+          <span className="ml-auto rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand group-data-[collapsible=icon]:hidden">{copy.plan[granted ? "GRANTED" : plan]}</span>
         </div>
       </SidebarHeader>
       <SidebarContent className="px-1 pb-3 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]">

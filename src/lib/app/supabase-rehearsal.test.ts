@@ -6,8 +6,8 @@ afterEach(() => vi.unstubAllEnvs());
 it("covers application models and job mirrors while excluding MySQL credentials and provider tables", () => {
   const plan = tablePlan();
   const names = plan.map((table) => table.target.name);
-  expect(new Set(names).size).toBe(54);
-  expect(names).toEqual(expect.arrayContaining(["MatchFeedback", "FinStatement", "SupportTicket", "SupportEvent", "SupportMessage", "SupportDelivery", "SupportExternalRequest", "AppInvitation"]));
+  expect(new Set(names).size).toBe(55);
+  expect(names).toEqual(expect.arrayContaining(["MatchFeedback", "ProGrant", "FinStatement", "SupportTicket", "SupportEvent", "SupportMessage", "SupportDelivery", "SupportExternalRequest", "AppInvitation"]));
   expect(names).not.toContain("AcademySession");
   expect(names).not.toContain("CvVoucher");
   expect(names).not.toContain("StripeEventApp");

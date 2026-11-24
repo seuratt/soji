@@ -6,7 +6,7 @@ import { appAccountEvidence, academyOnlyAccount } from "@/lib/app/account-scope"
 import { isAppAdmissionsOpen } from "@/lib/app/settings";
 import { invitationState } from "@/lib/app/invitation-status";
 import { invitationSummarySelect } from "./app-invitations";
-import { effectivePlan, WEBHOOK_GRACE_MS } from "@/lib/app/entitlements";
+import { effectivePlan, grantActive, WEBHOOK_GRACE_MS } from "@/lib/app/entitlements";
 import { parseAccountsParams, type AccountsFilters, type AccountsParams, type accountStates } from "./app-accounts-config";
 
 const paidPlans = ["ACTIVE", "PAST_DUE", "CANCELED_UNTIL_END"];
@@ -16,12 +16,20 @@ type Where = Prisma.AcademyLearnerWhereInput;
 
 function stateWhere(state: AccountState, now: Date): Where {
   const cutoff = new Date(now.getTime() - WEBHOOK_GRACE_MS);
+  const stripeLive = { plan: { in: paidPlans }, OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gte: cutoff } }] };
+  // APP-136: offered PRO is its own state; a live Stripe subscription still wins.
+  if (state === "offered") return { proGrantEndsAt: { gt: now }, NOT: stripeLive };
   if (state === "trial") return { plan: "TRIAL", OR: [{ trialEndsAt: null }, { trialEndsAt: { gt: now } }] };
   if (state === "active" || state === "late" || state === "ending") {
     return { plan: plansByState[state], OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gte: cutoff } }] };
   }
   return {
-    trialUsedAt: state === "readonly" ? { not: null } : null,
+    AND: [
+      state === "readonly"
+        ? { OR: [{ trialUsedAt: { not: null } }, { proGrantEndsAt: { lte: now } }] }
+        : { trialUsedAt: null, proGrantEndsAt: null },
+      { OR: [{ proGrantEndsAt: null }, { proGrantEndsAt: { lte: now } }] },
+    ],
     OR: [
       { plan: { notIn: ["TRIAL", ...paidPlans] } },
       { plan: "TRIAL", trialEndsAt: { lte: now } },
@@ -64,12 +72,14 @@ const orderBy = {
 const accountSelect = {
   id: true, name: true, email: true, src: true, createdAt: true, emailVerifiedAt: true,
   plan: true, tier: true, trialEndsAt: true, trialUsedAt: true, currentPeriodEnd: true, stripeSubId: true, checkoutRef: true,
+  proGrantEndsAt: true,
 } satisfies Prisma.AcademyLearnerSelect;
 
 function summarizeAccount(account: Prisma.AcademyLearnerGetPayload<{ select: typeof accountSelect }>, now: Date) {
   const plan = effectivePlan(account, now);
-  const state = {
-    FREE: account.trialUsedAt ? "readonly" : "free", TRIAL: "trial", ACTIVE: "active", PAST_DUE: "late", CANCELED_UNTIL_END: "ending",
+  const granted = !paidPlans.includes(plan) && grantActive(account, now);
+  const state = granted ? "offered" : {
+    FREE: account.trialUsedAt || account.proGrantEndsAt ? "readonly" : "free", TRIAL: "trial", ACTIVE: "active", PAST_DUE: "late", CANCELED_UNTIL_END: "ending",
   }[plan] as AccountState;
   const origin = account.src === "app" ? "app" : account.src ? "academy" : "unknown";
   return {

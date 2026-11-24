@@ -36,6 +36,7 @@ model AcademyLearner {
 
   supportTickets SupportTicket[]
   appInvitations AppInvitation[]
+  proGrants      ProGrant[]
   stepProgress AcademyStepProgress[]
   progress     AcademyProgress[]
   attempts     AcademyAttempt[]
@@ -77,6 +78,9 @@ model AcademyLearner {
   financeCurrency  String    @default("EUR") @db.VarChar(3)
   /// CV AI (spec CV IA §11): first time the person agreed to send a CV (no name or contacts) to an AI service.
   cvAiConsentAt    DateTime? @db.Timestamptz(3)
+  /// APP-136: when the latest offered PRO access ends (end, or the revocation instant). Mirror of ProGrant, written in the same
+  /// transaction; access ends exactly at this instant, no Stripe grace. Never touches plan, Stripe fields or payer counts.
+  proGrantEndsAt   DateTime? @db.Timestamptz(3)
   /// SOJI Pro calendar: secret for the read-only .ics subscription link (revocable).
   calendarToken    String?   @unique @db.VarChar(64)
 
@@ -1100,7 +1104,6 @@ model SupportExternalRequest {
   @@index([verifiedAt, createdAt])
 }
 
-/// APP-135 · One invitation per normalized email. A resend replaces the token and increments revision.
 model AppInvitation {
   id            String    @id @default(cuid())
   email         String @db.Citext    @unique
@@ -1115,11 +1118,43 @@ model AppInvitation {
   expiresAt     DateTime @db.Timestamptz(3)
   acceptedAt    DateTime? @db.Timestamptz(3)
   createdAt     DateTime @db.Timestamptz(3)  @default(now())
+  /// APP-136 · PRO offered with the invitation. OFFERED holds one seat until grantUntil (the first expiry; a resend keeps it).
+  /// APPLIED | LAPSED | SUSPENDED (conflict at acceptance) | WITHDRAWN after that.
+  grantState    String?   @db.VarChar(12)
+  grantDays     Int?
+  grantReason   String?   @db.VarChar(200)
+  grantTicket   String?   @db.VarChar(191)
+  grantBy       String?   @db.VarChar(191)
+  grantUntil    DateTime? @db.Timestamptz(3)
 
   account AcademyLearner? @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId, createdAt])
   @@index([createdAt])
+}
+
+/// APP-135 · One invitation per normalized email. A resend replaces the token and increments revision.
+/// APP-136 · Offered PRO access, separate from Stripe. One row per grant; the history stays for audit until the account is erased.
+/// origin ADMIN (account file), INVITE (applied at acceptance) or TEST (internal test access, replaces the old ACTIVE write).
+model ProGrant {
+  id           String    @id @default(cuid())
+  accountId    String
+  origin       String    @db.VarChar(8)
+  invitationId String?   @db.VarChar(191)
+  reason       String    @db.VarChar(200)
+  ticketRef    String?   @db.VarChar(191)
+  grantedBy    String    @db.VarChar(191)
+  startsAt     DateTime @db.Timestamptz(3)
+  endsAt       DateTime @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  revokedBy    String?   @db.VarChar(191)
+  revokeReason String?   @db.VarChar(200)
+  createdAt    DateTime @db.Timestamptz(3)  @default(now())
+
+  account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, startsAt])
+  @@index([endsAt])
 }
 
 enum ContractType {

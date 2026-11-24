@@ -55,6 +55,7 @@ export const ACCOUNT_TABLES = [
   "trialNotice",
   "supportTicket",
   "appInvitation",
+  "proGrant",
 ] as const;
 
 /** Everything SOJI holds about the account, as one JSON document (the CV file is included as base64). */
@@ -63,7 +64,7 @@ export async function exportAccount(accountId: string) {
     where: { id: accountId },
     select: { entryJobSlug: true, trialCoverage: true, email: true, name: true, locale: true, timezone: true, plan: true, createdAt: true, emailVerifiedAt: true, newsletterOptIn: true, emailPrefs: true, trialUsedAt: true, currentPeriodEnd: true, cvAiConsentAt: true },
   });
-  const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations] = await Promise.all([
+  const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations, proGrants] = await Promise.all([
     appDb().proProfile.findUnique({ where: { accountId } }),
     getCv(accountId),
     appDb().proExperience.findMany({ where: { accountId }, orderBy: { order: "asc" } }),
@@ -112,7 +113,12 @@ export async function exportAccount(accountId: string) {
     }),
     appDb().appInvitation.findMany({
       where: { accountId, account: { deletedAt: null } },
-      select: { locale: true, delivery: true, createdAt: true, attemptedAt: true, acceptedAt: true, expiresAt: true },
+      select: { locale: true, delivery: true, createdAt: true, attemptedAt: true, acceptedAt: true, expiresAt: true, grantState: true },
+    }),
+    // Offered PRO periods, without internal notes or who on the team gave them.
+    appDb().proGrant.findMany({
+      where: { accountId }, orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      select: { origin: true, startsAt: true, endsAt: true, revokedAt: true },
     }),
   ]);
   const [events, matchItems] = await Promise.all([
@@ -159,6 +165,7 @@ export async function exportAccount(accountId: string) {
     humanReviews,
     supportTickets,
     invitations,
+    offeredPro: proGrants,
     trialNotices,
     hourSessions: strip(sessions),
   };
@@ -220,6 +227,7 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.proCredit.deleteMany({ where: { accountId } }),
     client.humanReview.deleteMany({ where: { accountId } }),
     client.trialNotice.deleteMany({ where: { accountId } }),
+    client.proGrant.deleteMany({ where: { accountId } }),
     // The founder-list row is its own sign-up (by e-mail): only the link to this account goes.
     client.proWaitlist.updateMany({ where: { OR: [{ accountId }, { linkAccountId: accountId }] }, data: { accountId: null, linkAccountId: null, linkTokenHash: null, linkTokenAt: null } }),
     // Same anonymisation as the Academy's deleteAccount (certificates stay valid without a name).
@@ -228,7 +236,7 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.academyAttempt.updateMany({ where: { learnerId: accountId }, data: { answers: null } }),
     client.academyLearner.update({
       where: { id: accountId },
-      data: { email: `deleted-${accountId}@deleted.invalid`, name: "", ...(!postgres ? { passwordHash: null } : {}), deletedAt: new Date(), entryJobSlug:null, trialCoverage:null, newsletterOptIn: false, src: null, emailPrefs: appDbNull(), plan: "FREE", stripeSubId: null, calendarToken: null, publicSlug: null, publicOn: false, publicIndex: false },
+      data: { email: `deleted-${accountId}@deleted.invalid`, name: "", ...(!postgres ? { passwordHash: null } : {}), deletedAt: new Date(), entryJobSlug:null, trialCoverage:null, newsletterOptIn: false, src: null, emailPrefs: appDbNull(), plan: "FREE", stripeSubId: null, proGrantEndsAt: null, calendarToken: null, publicSlug: null, publicOn: false, publicIndex: false },
     }),
   ];
   if (postgres) {

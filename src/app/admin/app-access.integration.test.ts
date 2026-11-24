@@ -43,8 +43,9 @@ describe.skipIf(process.env.SOJI_APP123_MYSQL_TEST !== "1")("APP-123 isolated My
     await prisma.subEvent.deleteMany();
     await prisma.academyLearner.update({
       where: { id: account.id },
-      data: { name: "Client", plan: "FREE", creditMonths: 0, checkoutRef: null, stripeSubId: null, deletedAt: null },
+      data: { name: "Client", plan: "FREE", creditMonths: 0, checkoutRef: null, stripeSubId: null, deletedAt: null, proGrantEndsAt: null },
     });
+    await prisma.proGrant.deleteMany({ where: { accountId: account.id } });
     await prisma.proProfile.update({ where: { accountId: account.id }, data: { headline: "Original" } });
   });
 
@@ -90,8 +91,11 @@ describe.skipIf(process.env.SOJI_APP123_MYSQL_TEST !== "1")("APP-123 isolated My
   it("records authorised profile edits, test access and downgrade with stable identifiers", async () => {
     direct(manager);
     await editSubscriber(form({ id: account.id, name: "Corrected", headline: "Corrected headline" }));
-    await grantTestPlan(form({ id: account.id }));
-    expect(await prisma.academyLearner.findUnique({ where: { id: account.id } })).toMatchObject({ name: "Corrected", plan: "ACTIVE" });
+    // APP-136: test access is an offered grant (origin TEST), no longer a paying ACTIVE plan.
+    await expect(grantTestPlan(form({ id: account.id }))).rejects.toThrow("NEXT_REDIRECT");
+    expect(await prisma.academyLearner.findUnique({ where: { id: account.id } })).toMatchObject({ name: "Corrected", plan: "FREE" });
+    expect(await prisma.proGrant.findFirst({ where: { accountId: account.id } })).toMatchObject({ origin: "TEST" });
+    await prisma.academyLearner.update({ where: { id: account.id }, data: { plan: "ACTIVE" } }); // a legacy test plan
     await forceDowngrade(form({ id: account.id }));
     expect(await prisma.academyLearner.findUnique({ where: { id: account.id } })).toMatchObject({ plan: "FREE" });
     expect(await prisma.proProfile.findUnique({ where: { accountId: account.id } })).toMatchObject({ headline: "Corrected headline" });
@@ -128,7 +132,8 @@ describe.skipIf(process.env.SOJI_APP123_MYSQL_TEST !== "1")("APP-123 isolated My
       await expect(grantTestPlan(form({ id: account.id }))).rejects.toThrow("app123_reject_audit");
       direct(billing);
       await expect(giveCredit(form({ id: account.id, months: "3" }))).rejects.toThrow("app123_reject_audit");
-      expect(await prisma.academyLearner.findUnique({ where: { id: account.id } })).toMatchObject({ plan: "FREE", name: "Client", creditMonths: 0 });
+      expect(await prisma.academyLearner.findUnique({ where: { id: account.id } })).toMatchObject({ plan: "FREE", name: "Client", creditMonths: 0, proGrantEndsAt: null });
+      expect(await prisma.proGrant.count({ where: { accountId: account.id } })).toBe(0);
       expect(await prisma.subEvent.count()).toBe(0);
       expect(await prisma.adminAccessLog.count()).toBe(0);
     } finally {

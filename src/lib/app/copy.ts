@@ -68,7 +68,7 @@ type Copy = {
   file: { pick: string; hint: string };
   example: string;
   soon: { title: string; body: string };
-  plan: Record<"FREE" | "TRIAL" | "ACTIVE" | "PAST_DUE" | "CANCELED_UNTIL_END", string>;
+  plan: Record<"FREE" | "TRIAL" | "ACTIVE" | "PAST_DUE" | "CANCELED_UNTIL_END" | "GRANTED", string>;
 };
 
 export const APP_COPY: Record<AppLocale, Copy> = {
@@ -129,7 +129,7 @@ export const APP_COPY: Record<AppLocale, Copy> = {
     example: "Example",
     locked: "Pro feature",
     soon: { title: "Coming soon", body: "This page is being built." },
-    plan: { FREE: "Free", TRIAL: "7 days free", ACTIVE: "Pro", PAST_DUE: "Pro · payment due", CANCELED_UNTIL_END: "Pro · ends soon" },
+    plan: { FREE: "Free", TRIAL: "7 days free", ACTIVE: "Pro", PAST_DUE: "Pro · payment due", CANCELED_UNTIL_END: "Pro · ends soon", GRANTED: "Pro · offered" },
   },
   pt: {
     nav: {
@@ -188,7 +188,7 @@ export const APP_COPY: Record<AppLocale, Copy> = {
     example: "Exemplo",
     locked: "Funcionalidade Pro",
     soon: { title: "Em construção", body: "Esta página está a ser feita." },
-    plan: { FREE: "Grátis", TRIAL: "7 dias grátis", ACTIVE: "Pro", PAST_DUE: "Pro · pagamento pendente", CANCELED_UNTIL_END: "Pro · termina em breve" },
+    plan: { FREE: "Grátis", TRIAL: "7 dias grátis", ACTIVE: "Pro", PAST_DUE: "Pro · pagamento pendente", CANCELED_UNTIL_END: "Pro · termina em breve", GRANTED: "Pro oferecido" },
   },
   es: {
     nav: {
@@ -247,6 +247,6 @@ export const APP_COPY: Record<AppLocale, Copy> = {
     example: "Ejemplo",
     locked: "Función Pro",
     soon: { title: "En construcción", body: "Esta página se está creando." },
-    plan: { FREE: "Gratis", TRIAL: "7 días gratis", ACTIVE: "Pro", PAST_DUE: "Pro · pago pendiente", CANCELED_UNTIL_END: "Pro · termina pronto" },
+    plan: { FREE: "Gratis", TRIAL: "7 días gratis", ACTIVE: "Pro", PAST_DUE: "Pro · pago pendiente", CANCELED_UNTIL_END: "Pro · termina pronto", GRANTED: "Pro regalado" },
   },
 };

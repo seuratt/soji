@@ -25,7 +25,8 @@ export async function startTrial(): Promise<{ ok: true } | { ok: false; error: "
   // Audit S8: a verified e-mail before the free week, as soon as verification e-mails can actually be sent.
   const canVerify = ["brevo", "resend", "dev"].includes(providerFromEnv());
   if (canVerify && !account.emailVerifiedAt) return { ok: false, error: "verify_email" };
-  if (ent.plan !== "FREE") return { ok: false, error: "not_free" };
+  // Offered PRO (APP-136) does not consume the free week, but the two never run at the same time.
+  if (ent.plan !== "FREE" || ent.granted) return { ok: false, error: "not_free" };
   if (account.trialUsedAt) return { ok: false, error: "used" };
   if (!(await isAppAdmissionsOpen())) return { ok: false, error: "pilot_intake_paused" };
   const { preparationList } = await import("@/lib/app/preparation-load");
@@ -35,7 +36,7 @@ export async function startTrial(): Promise<{ ok: true } | { ok: false; error: "
     const fresh = await tx.academyLearner.findUnique({ where: { id: account.id } });
     if (!fresh || fresh.deletedAt) return "signed_out" as const;
     if (fresh.trialUsedAt) return "used" as const;
-    if (fresh.plan !== "FREE" || fresh.checkoutRef) return "not_free" as const;
+    if (fresh.plan !== "FREE" || fresh.checkoutRef || (fresh.proGrantEndsAt && fresh.proGrantEndsAt > now)) return "not_free" as const;
     const seats = await occupiedSeats(tx, now, settings.trialEmailsEnabled);
     if (!settings.signupOpen || seats.size >= settings.seatCap) {
       await tx.academyLearner.update({ where: { id: fresh.id }, data: { waitlistAt: fresh.waitlistAt ?? now } });
@@ -80,7 +81,8 @@ export async function startCheckout(interval: "month" | "year"): Promise<{ ok: t
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
   if (interval !== "month" && interval !== "year") return { ok: false, error: "no_price" };
-  if (ent.paid && ent.plan !== "TRIAL") return { ok: false, error: "already" };
+  // Offered PRO may move to a real subscription at any time; Stripe then takes precedence (APP-122 §5).
+  if (ent.paid && !ent.granted && ent.plan !== "TRIAL") return { ok: false, error: "already" };
   const [{ billingReady }, { priceForAccount }] = await Promise.all([import("@/lib/app/stripe-app"), import("@/lib/pro/account-price")]);
   const [{ getAppStripe }, { absoluteUrl }, { appLocale, appPath }, { groupPriceFor }, { reconcileCheckout }] = await Promise.all([
     import("@/lib/app/stripe-app"), import("@/lib/site"), import("@/lib/app/copy"), import("@/lib/pro/waitlist"), import("@/lib/app/checkout-reconcile"),

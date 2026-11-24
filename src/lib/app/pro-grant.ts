@@ -1,0 +1,110 @@
+import type { Prisma } from "@prisma/client";
+import { asPlan } from "./account";
+import { appDb, usingAppPostgres } from "./db";
+import { effectivePlan, grantActive } from "./entitlements";
+import { lockAdmission, occupiedSeats } from "./seats";
+
+/**
+ * Offered PRO access (APP-136, contract APP-122 §5). Separate from Stripe: it never writes plan, tier, Stripe fields,
+ * SubEvent or the trial, so it never shows up as revenue or as a paying account. Access is AcademyLearner.proGrantEndsAt,
+ * a mirror of the latest ProGrant written in the same transaction, and ends exactly at that instant.
+ */
+export const GRANT_DAYS = 30;
+export const GRANT_MS = GRANT_DAYS * 86_400_000;
+export const GRANT_ORIGINS = ["ADMIN", "INVITE", "TEST"] as const;
+export type GrantOrigin = (typeof GRANT_ORIGINS)[number];
+
+export type GrantConflict = "unavailable" | "unverified" | "trial" | "subscription" | "checkout" | "granted" | "offered";
+export type GrantAccount = {
+  deletedAt: Date | null; emailVerifiedAt: Date | null; plan: string; trialEndsAt: Date | null;
+  currentPeriodEnd: Date | null; stripeSubId: string | null; checkoutRef: string | null; proGrantEndsAt: Date | null;
+};
+
+/** Why this account cannot receive offered PRO now. Pure, so the rule is tested with a fixed clock. */
+export function grantConflict(a: GrantAccount | null, now: Date, opts: { requireVerified?: boolean } = {}): GrantConflict | null {
+  if (!a || a.deletedAt) return "unavailable";
+  if (opts.requireVerified !== false && !a.emailVerifiedAt) return "unverified";
+  if (a.checkoutRef) return "checkout";
+  const plan = effectivePlan(a, now);
+  // A live or unpaid subscription always wins (APP-122 §5 "Cobrança"); a cancelled one still runs to its period end.
+  if (plan === "ACTIVE" || plan === "PAST_DUE" || plan === "CANCELED_UNTIL_END") return "subscription";
+  if (a.stripeSubId && asPlan(a.plan) !== "FREE") return "subscription";
+  if (plan === "TRIAL") return "trial";
+  if (grantActive(a, now)) return "granted";
+  return null;
+}
+
+export const grantAccountSelect = {
+  deletedAt: true, emailVerifiedAt: true, plan: true, trialEndsAt: true, currentPeriodEnd: true,
+  stripeSubId: true, checkoutRef: true, proGrantEndsAt: true, email: true,
+} as const;
+
+/** An invitation still offering PRO to this person holds their seat; a second grant would stack (APP-122 §5). */
+export async function pendingOffer(tx: Pick<Prisma.TransactionClient, "appInvitation">, email: string, now: Date, exceptInvite?: string) {
+  return tx.appInvitation.findFirst({
+    where: { email, grantState: "OFFERED", acceptedAt: null, grantUntil: { gt: now }, ...(exceptInvite ? { id: { not: exceptInvite } } : {}) },
+    select: { id: true },
+  });
+}
+
+/** Seat check under the admission lock. The person already holding a seat (trial, checkout, offer) is not counted twice. */
+export async function seatAvailable(tx: Prisma.TransactionClient, now: Date, holder: string | null) {
+  const settings = await lockAdmission(tx);
+  const seats = await occupiedSeats(tx, now, settings.trialEmailsEnabled);
+  return (!!holder && seats.has(holder)) || seats.size < settings.seatCap;
+}
+
+export async function lockGrantAccount(tx: Prisma.TransactionClient, accountId: string) {
+  const rows = usingAppPostgres()
+    ? await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "AcademyLearner" WHERE id = ${accountId} FOR UPDATE`
+    : await tx.$queryRaw<{ id: string }[]>`SELECT id FROM AcademyLearner WHERE id = ${accountId} FOR UPDATE`;
+  if (!rows.length) return null;
+  return tx.academyLearner.findUnique({ where: { id: accountId }, select: grantAccountSelect });
+}
+
+/** Writes the grant and its mirror. Callers hold the account lock and have checked grantConflict. */
+export async function writeGrant(tx: Prisma.TransactionClient, g: {
+  accountId: string; origin: GrantOrigin; reason: string; ticketRef?: string | null; grantedBy: string;
+  invitationId?: string | null; now: Date; days?: number;
+}) {
+  const endsAt = new Date(g.now.getTime() + (g.days ?? GRANT_DAYS) * 86_400_000);
+  const grant = await tx.proGrant.create({
+    data: {
+      accountId: g.accountId, origin: g.origin, reason: g.reason, ticketRef: g.ticketRef || null, grantedBy: g.grantedBy,
+      invitationId: g.invitationId ?? null, startsAt: g.now, endsAt,
+    },
+    select: { id: true, endsAt: true },
+  });
+  await tx.academyLearner.update({ where: { id: g.accountId }, data: { proGrantEndsAt: endsAt } });
+  return grant;
+}
+
+/** Ends the running grant now. The row stays (with who and why) for audit. */
+export async function endGrant(tx: Prisma.TransactionClient, accountId: string, by: string, reason: string, now: Date) {
+  const running = await tx.proGrant.findFirst({
+    where: { accountId, revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } },
+    orderBy: [{ startsAt: "desc" }, { id: "desc" }], select: { id: true },
+  });
+  if (!running) return null;
+  await tx.proGrant.update({ where: { id: running.id }, data: { revokedAt: now, revokedBy: by, revokeReason: reason } });
+  await tx.academyLearner.update({ where: { id: accountId }, data: { proGrantEndsAt: now } });
+  return running;
+}
+
+/** ReadCommitted so that reads after the admission lock see every committed seat on both backends. */
+export function grantTransaction<T>(work: (tx: Prisma.TransactionClient, now: Date) => Promise<T>) {
+  return appDb().$transaction((tx) => work(tx as unknown as Prisma.TransactionClient, new Date()), {
+    isolationLevel: "ReadCommitted", maxWait: 10_000, timeout: 30_000,
+  });
+}
+
+/** Effective state for the account file and the App: one of the grant rows, read in display order. */
+export type GrantRow = {
+  id: string; origin: string; reason: string; ticketRef: string | null; grantedBy: string;
+  startsAt: Date; endsAt: Date; revokedAt: Date | null; revokedBy: string | null; revokeReason: string | null;
+};
+export function grantStatus(g: Pick<GrantRow, "startsAt" | "endsAt" | "revokedAt">, now: Date) {
+  if (g.revokedAt) return "REVOKED" as const;
+  if (now < g.startsAt) return "SCHEDULED" as const;
+  return now < g.endsAt ? "ACTIVE" as const : "ENDED" as const;
+}

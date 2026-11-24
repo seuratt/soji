@@ -31,6 +31,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
       user={{ name: account.name, email: account.email }}
       plan={ent.plan}
       paid={ent.paid}
+      granted={ent.granted}
       readOnly={ent.readOnly}
       trialDaysLeft={account.trialEndsAt ? Math.max(0, Math.ceil((account.trialEndsAt.getTime() - Date.now()) / 86_400_000)) : null}
       locked={FEATURES.filter((f) => !ent.can(f, "view"))}

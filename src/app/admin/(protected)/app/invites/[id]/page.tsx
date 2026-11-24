@@ -8,7 +8,12 @@ import { accountsHref, type AccountsParams } from "@/lib/admin/app-accounts-conf
 import { readAdminInvitation } from "@/lib/admin/app-invitations";
 import { isAppAdmissionsOpen } from "@/lib/app/settings";
 import { InvitationPill, InvitationTimestamp, invitationKindLabel } from "../../invitation-presentation";
-import { ResendInvite } from "../../invite-controls";
+import { ResendInvite, WithdrawOffer } from "../../invite-controls";
+
+const offerLabel: Record<string, string> = {
+  OFFERED: "Oferecido, a aguardar aceitação", APPLIED: "Aplicado na aceitação", LAPSED: "Expirou antes da aceitação",
+  SUSPENDED: "Suspenso: conflito na aceitação (trial, subscrição, pagamento ou outra oferta)", WITHDRAWN: "Retirado pela equipa",
+};
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +47,16 @@ export default async function InviteDetail({ params, searchParams }: { params: P
         </div>
         {canResend && !intake && <p className="text-sm text-muted-foreground">As novas adesões estão suspensas.</p>}
       </SectionCard>
+      {invite.grantState && <SectionCard title="PRO oferecido" description="30 dias a contar da aceitação, sem cobrança nem renovação.">
+        <dl className="grid gap-2 text-sm">
+          <div className="flex justify-between gap-3"><dt>Estado</dt><dd className="text-right">{offerLabel[invite.grantState] ?? invite.grantState}</dd></div>
+          <div className="flex justify-between gap-3"><dt>Lugar reservado até</dt><dd><InvitationTimestamp value={invite.grantUntil} /></dd></div>
+          <div className="flex justify-between gap-3"><dt>Motivo</dt><dd className="text-right wrap-anywhere">{invite.grantReason ?? "—"}</dd></div>
+          <div className="flex justify-between gap-3"><dt>Pedido</dt><dd className="text-right wrap-anywhere">{invite.grantTicket ?? "—"}</dd></div>
+          <div className="flex justify-between gap-3"><dt>Oferecido por</dt><dd className="text-right wrap-anywhere">{invite.grantBy ?? "—"}</dd></div>
+        </dl>
+        {invite.grantState === "OFFERED" && !invite.acceptedAt && <WithdrawOffer id={invite.id} />}
+      </SectionCard>}
     </div>
   );
 }

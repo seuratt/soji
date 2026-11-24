@@ -5,21 +5,30 @@ import { appDb, usingAppPostgres } from "@/lib/app/db";
 import { asPlan } from "@/lib/app/account";
 import { getEntitlement, type AccountLike } from "@/lib/app/entitlements";
 import { invitationState } from "@/lib/app/invitation-status";
+import { grantConflict, grantStatus, pendingOffer } from "@/lib/app/pro-grant";
 import { invitationSummarySelect } from "./app-invitations";
 import { requireAppAdmin } from "./app-access";
 import { afterAuditedWrite, recordAppAdminAudit } from "./app-audit";
 import { parseInboxTicketId } from "./support-inbox-config";
 
+const shortDate = new Intl.DateTimeFormat("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Lisbon" });
+
 export function summarizeSubscriberAccess(
   account: AccountLike & { stripeSubId: string | null },
   now = new Date(),
 ) {
-  const { plan, readOnly, plus } = getEntitlement(account, now);
+  const { plan, readOnly, plus, granted, grantEndsAt } = getEntitlement(account, now);
+  // APP-136: offered PRO is shown on its own, never as a subscription (contract label "PRO oferecido até [data]").
+  if (granted && grantEndsAt) {
+    return { plan, label: `PRO oferecido até ${shortDate.format(grantEndsAt)}`, tone: "success",
+      reason: "Acesso oferecido pela equipa, sem cobrança nem renovação." } as const;
+  }
   switch (plan) {
     case "FREE":
       return {
         plan, label: readOnly ? "Só de leitura" : "Gratuito", tone: "neutral",
-        reason: account.plan === "TRIAL" ? "O período de trial terminou."
+        reason: account.proGrantEndsAt && account.proGrantEndsAt <= now && asPlan(account.plan) === "FREE" ? "O PRO oferecido terminou."
+          : account.plan === "TRIAL" ? "O período de trial terminou."
           : asPlan(account.plan) !== "FREE" ? "O período de acesso PRO terminou."
             : readOnly ? "O acesso anterior terminou e os dados continuam consultáveis." : "Acesso ao plano gratuito.",
       } as const;
@@ -106,14 +115,15 @@ export async function readSubscriberFile(id: string, originatingTicket?: string 
     select: {
       id: true, name: true, email: true, emailVerifiedAt: true, plan: true, tier: true, createdAt: true,
       trialEndsAt: true, trialUsedAt: true, currentPeriodEnd: true, cvChecksUsed: true, cvChecksMonth: true,
-      stripeSubId: true, checkoutRef: canManage, creditMonths: canReadBilling,
+      stripeSubId: true, checkoutRef: true, creditMonths: canReadBilling, proGrantEndsAt: true, deletedAt: true,
       locale: true, timezone: canManage, onboardingStep: canManage, waitlistAt: canManage,
     },
   });
   if (!account) notFound();
   await recordAppAdminAudit(prisma, access, { targetId: id, action: "VIEW", reason: "SUBSCRIBER_FILE" });
   const candidate = canSupport ? parseInboxTicketId(originatingTicket) : undefined;
-  const [profile, events, apps, weekly, audit, conversations, conversationCount, sourceTicket, invitation] = await Promise.all([
+  const now = new Date();
+  const [profile, events, apps, weekly, audit, conversations, conversationCount, sourceTicket, invitation, grants, offer] = await Promise.all([
     canManage ? db.proProfile.findUnique({ where: { accountId: id }, select: { headline: true, country: true, targetField: true, targetRoles: true } }) : null,
     canReadBilling ? db.subEvent.findMany({
       where: { accountId: id }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 50,
@@ -131,9 +141,15 @@ export async function readSubscriberFile(id: string, originatingTicket?: string 
     canEdit ? appDb().appInvitation.findFirst({
       where: { accountId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: invitationSummarySelect,
     }) : null,
+    canManage ? db.proGrant.findMany({
+      where: { accountId: id }, orderBy: [{ startsAt: "desc" }, { id: "desc" }], take: 10,
+      select: { id: true, origin: true, reason: true, ticketRef: true, grantedBy: true, startsAt: true, endsAt: true, revokedAt: true, revokedBy: true, revokeReason: true },
+    }) : [],
+    canManage ? pendingOffer(db as unknown as Prisma.TransactionClient, account.email, now) : null,
   ]);
 
-  const accessSummary = summarizeSubscriberAccess(account);
+  const accessSummary = summarizeSubscriberAccess(account, now);
+  const conflict = grantConflict(account, now);
   const {
     name, email, emailVerifiedAt, plan, createdAt, trialEndsAt, currentPeriodEnd, locale, timezone,
     onboardingStep, waitlistAt, creditMonths, stripeSubId, checkoutRef,
@@ -145,6 +161,13 @@ export async function readSubscriberFile(id: string, originatingTicket?: string 
     sourceTicketId: sourceTicket?.id, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit,
     subscription: {
       associated: !!stripeSubId, checkoutPending: !!checkoutRef, reference: canReadBilling ? stripeSubId : undefined,
+    },
+    proGrant: {
+      rows: grants.map((g) => ({ ...g, status: grantStatus(g, now) })),
+      active: grants.some((g) => grantStatus(g, now) === "ACTIVE"),
+      // The dialog states the predictable effect before confirming (APP-122 §5 "Revogação"/"Cobrança").
+      conflict: conflict === "granted" ? null : conflict ?? (offer ? "offered" as const : null),
+      pendingInvite: offer?.id ?? null,
     },
     audit: audit.map(row => ({ ...row, field: row.action === "CREDIT" && !canReadBilling ? null : row.field })),
   };

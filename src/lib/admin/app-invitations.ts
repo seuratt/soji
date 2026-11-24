@@ -8,6 +8,7 @@ import { recordAppAdminAudit } from "./app-audit";
 export const invitationSummarySelect = {
   id: true, accountId: true, name: true, email: true, locale: true, kind: true, revision: true,
   delivery: true, attemptedAt: true, expiresAt: true, acceptedAt: true, createdAt: true,
+  grantState: true, grantUntil: true, grantReason: true, grantTicket: true, grantBy: true,
 } as const;
 
 export async function readAdminInvitation(id: string) {

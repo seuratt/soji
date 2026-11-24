@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { requireAppAdmin } from "@/lib/admin/app-access";
 import { parseAccountsReturn } from "./account-support-navigation";
 import { appDb, usingAppPostgres } from "@/lib/app/db";
-import { effectivePlan } from "@/lib/app/entitlements";
+import { effectivePlan, grantActive } from "@/lib/app/entitlements";
 import { readOperatorSupportTicket, SupportError } from "@/lib/app/support";
 import { prisma } from "@/lib/prisma";
 import { languages, parseInboxParams, type InboxFilters, type InboxParams } from "./support-inbox-config";
@@ -64,14 +64,17 @@ async function readAccountContext(accountId: string) {
     where: { id: accountId, deletedAt: null },
     select: {
       id: true, name: true, email: true, emailVerifiedAt: true, locale: true, stripeSubId: true,
-      plan: true, trialEndsAt: true, trialUsedAt: true, currentPeriodEnd: true, cvChecksMonth: true, cvChecksUsed: true,
+      plan: true, trialEndsAt: true, trialUsedAt: true, currentPeriodEnd: true, cvChecksMonth: true, cvChecksUsed: true, proGrantEndsAt: true,
     },
   });
   if (!account) return null;
-  const effective = effectivePlan(account, new Date());
+  const now = new Date();
+  const effective = effectivePlan(account, now);
+  const granted = effective !== "ACTIVE" && effective !== "PAST_DUE" && effective !== "CANCELED_UNTIL_END" && grantActive(account, now);
   return {
     id: account.id, name: account.name, email: account.email, verified: !!account.emailVerifiedAt, locale: account.locale,
-    access: effective === "FREE" ? (account.trialUsedAt ? "Só de leitura" : "Gratuito") : effective === "TRIAL" ? "Em trial"
+    access: granted ? "PRO oferecido"
+      : effective === "FREE" ? (account.trialUsedAt || account.proGrantEndsAt ? "Só de leitura" : "Gratuito") : effective === "TRIAL" ? "Em trial"
       : account.stripeSubId ? "Acesso PRO" : "Acesso interno",
     billing: account.stripeSubId ? (account.plan === "PAST_DUE" ? "Pagamento em atraso" : "Subscrição associada") : "Sem subscrição",
   };

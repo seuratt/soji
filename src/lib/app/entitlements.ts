@@ -25,9 +25,17 @@ export type AccountLike = {
   cvChecksUsed: number;
   /** PRO | PRO_PLUS (spec 2026-11-18 §10). Optional so older callers and tests keep working. */
   tier?: string | null;
+  /** APP-136: end of the latest offered PRO access (or the revocation instant). Optional so older callers keep working. */
+  proGrantEndsAt?: Date | null;
 };
 
 const PAID: ReadonlySet<Plan> = new Set(["TRIAL", "ACTIVE", "PAST_DUE", "CANCELED_UNTIL_END"]);
+/** Plans that come from a real Stripe subscription. They take precedence over offered access (APP-122 §5). */
+const STRIPE_PAID: ReadonlySet<Plan> = new Set(["ACTIVE", "PAST_DUE", "CANCELED_UNTIL_END"]);
+
+/** Offered PRO is on until the exact end instant, with no grace (APP-122 §5 "Após o fim"). */
+export const grantActive = (a: Pick<AccountLike, "proGrantEndsAt"> | null, now: Date) =>
+  !!a?.proGrantEndsAt && now.getTime() < a.proGrantEndsAt.getTime();
 
 /** The plan that really applies now: a paid state whose dates are long past reads as FREE (the webhook is the normal path). */
 export function effectivePlan(a: Pick<AccountLike, "plan" | "trialEndsAt" | "currentPeriodEnd">, now: Date): Plan {
@@ -52,6 +60,9 @@ export type Entitlement = {
   cvChecksLeft: number | "unlimited";
   /** Pro+ (one human review a month) while the plan is paid. */
   plus: boolean;
+  /** Access comes from an offered PRO (APP-136), not from Stripe or the free week. No invoice, never counted as paying. */
+  granted: boolean;
+  grantEndsAt: Date | null;
   can: (feature: Feature, mode: Mode) => boolean;
 };
 
@@ -63,8 +74,12 @@ export function cvChecksUsedThisMonth(a: Pick<AccountLike, "cvChecksMonth" | "cv
 
 export function getEntitlement(a: AccountLike | null, now: Date): Entitlement {
   const plan = a ? effectivePlan(a, now) : "FREE";
-  const paid = PAID.has(plan);
-  const readOnly = !paid && !!a?.trialUsedAt;
+  // A live Stripe subscription wins; otherwise an offered PRO gives the base PRO (no trial limits, no PRO+).
+  const granted = !STRIPE_PAID.has(plan) && grantActive(a, now);
+  const paid = PAID.has(plan) || granted;
+  const trial = plan === "TRIAL" && !granted;
+  // After a paid period, a free week or an offered PRO: data stays readable (D7, APP-122 §5).
+  const readOnly = !paid && (!!a?.trialUsedAt || !!a?.proGrantEndsAt);
   const used = a ? cvChecksUsedThisMonth(a, now) : 0;
   const cvChecksLeft = paid ? "unlimited" : Math.max(0, FREE_CV_CHECKS_PER_MONTH - used);
 
@@ -88,7 +103,7 @@ export function getEntitlement(a: AccountLike | null, now: Date): Entitlement {
         return mode === "view" ? paid || readOnly : paid;
       case "cvAi":
         // Fully paid only (spec CV IA §4.1): ACTIVE, PAST_DUE, CANCELED_UNTIL_END. TRIAL sees the buttons switched off; FREE does not get it.
-        return mode === "view" ? paid : paid && plan !== "TRIAL";
+        return mode === "view" ? paid : paid && !trial;
       case "applications":
       case "weeklyMatch":
       case "cvVersions":
@@ -97,5 +112,8 @@ export function getEntitlement(a: AccountLike | null, now: Date): Entitlement {
     }
   };
 
-  return { plan, paid, readOnly, trialLimited: plan === "TRIAL", aiTrialBlocked: plan === "TRIAL", cvChecksLeft, plus: paid && plan !== "TRIAL" && a?.tier === "PRO_PLUS", can };
+  return {
+    plan, paid, readOnly, trialLimited: trial, aiTrialBlocked: trial, cvChecksLeft,
+    plus: STRIPE_PAID.has(plan) && a?.tier === "PRO_PLUS", granted, grantEndsAt: granted ? a!.proGrantEndsAt! : null, can,
+  };
 }

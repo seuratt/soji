@@ -21,7 +21,7 @@ type Account = Result["rows"][number];
 const date = new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium", timeZone: "Europe/Lisbon" });
 const number = new Intl.NumberFormat("pt-PT");
 const tones: Record<Account["state"], Tone> = {
-  free: "neutral", readonly: "neutral", trial: "info", active: "success", late: "warning", ending: "warning",
+  free: "neutral", readonly: "neutral", trial: "info", active: "success", late: "warning", ending: "warning", offered: "success",
 };
 const contrast: Partial<Record<Tone, string>> = {
   neutral: "text-neutral-700 dark:text-neutral-300",

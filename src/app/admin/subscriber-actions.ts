@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { requireAppAdmin } from "@/lib/admin/app-access";
 import { afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
+import { redirect } from "next/navigation";
+import { z } from "zod";
 import { accountTransaction } from "@/lib/app/account-transaction";
+import {
+  endGrant, grantConflict, grantTransaction, lockGrantAccount, pendingOffer, seatAvailable, writeGrant, type GrantConflict,
+} from "@/lib/app/pro-grant";
 
 function accountTarget(fd: FormData) {
   const id = fd.get("id");
@@ -66,19 +71,78 @@ export async function forceDowngrade(fd: FormData) {
   revalidatePath(`/admin/app/${id}`);
 }
 
-/** Legacy internal test access. The customer-facing PRO grant belongs to APP-136. */
+const grantText = z.string().trim().min(3).max(200);
+const ticketText = z.string().trim().max(191).optional().transform((v) => v || null);
+type GrantOutcome = "granted" | "granted_already" | "revoked" | "full" | "invalid" | "none" | Exclude<GrantConflict, "granted">;
+const refused = (c: GrantConflict) => (c === "granted" ? "granted_already" : c);
+
+function done(id: string, outcome: GrantOutcome): never {
+  revalidatePath(`/admin/app/${id}`);
+  redirect(`/admin/app/${encodeURIComponent(id)}?pro=${outcome}#pro`);
+}
+
+/**
+ * Offer PRO for 30 days (APP-136). Separate from Stripe: no plan change, no invoice, not a paying account.
+ * Under the admission lock: eligibility, no stacking, no pending invitation offer, and the seat cap.
+ */
+export async function grantPro(fd: FormData) {
+  const access = await requireAppAdmin("accounts:manage");
+  const id = accountTarget(fd);
+  if (!id) return;
+  const reason = grantText.safeParse(fd.get("reason"));
+  const ticket = ticketText.safeParse(fd.get("ticket") ?? undefined);
+  if (!reason.success || !ticket.success) done(id, "invalid");
+  const outcome = await grantTransaction(async (tx, now): Promise<GrantOutcome> => {
+    const free = await seatAvailable(tx, now, id);
+    const account = await lockGrantAccount(tx, id);
+    const conflict = grantConflict(account, now);
+    if (conflict) return refused(conflict);
+    if (await pendingOffer(tx, account!.email, now)) return "offered";
+    if (!free) return "full";
+    const grant = await writeGrant(tx, { accountId: id, origin: "ADMIN", reason: reason.data!, ticketRef: ticket.data, grantedBy: access.actor.email, now });
+    await recordAppAdminAudit(tx, access, { targetId: id, action: "PRO_GRANT", field: `until ${grant.endsAt.toISOString().slice(0, 16)}Z`, reason: "PRO_OFFERED" });
+    return "granted";
+  });
+  await afterAuditedWrite();
+  done(id, outcome);
+}
+
+/** End the offered PRO now, with a mandatory reason. Data stays readable as after any paid period. */
+export async function revokePro(fd: FormData) {
+  const access = await requireAppAdmin("accounts:manage");
+  const id = accountTarget(fd);
+  if (!id) return;
+  const reason = grantText.safeParse(fd.get("reason"));
+  if (!reason.success) done(id, "invalid");
+  const outcome = await grantTransaction(async (tx, now): Promise<GrantOutcome> => {
+    if (!(await lockGrantAccount(tx, id))) return "none";
+    const ended = await endGrant(tx, id, access.actor.email, reason.data!, now);
+    if (!ended) return "none";
+    await recordAppAdminAudit(tx, access, { targetId: id, action: "PRO_REVOKE", field: "access:ended", reason: "PRO_REVOKED" });
+    return "revoked";
+  });
+  await afterAuditedWrite();
+  done(id, outcome);
+}
+
+/**
+ * Internal test access. It used to write plan ACTIVE without Stripe, which counted as a paying account; it is now an
+ * offered grant with origin TEST (APP-122 §5: the test access keeps its internal nature and the file shows the origin).
+ * Internal, so it may go to an unverified test account and does not wait for a free seat; it still holds one while it runs.
+ */
 export async function grantTestPlan(fd: FormData) {
   const access = await requireAppAdmin("accounts:manage");
   const id = accountTarget(fd);
   if (!id) return;
-  await accountTransaction(id, async (tx) => {
-    const acc = await tx.academyLearner.findUniqueOrThrow({ where: { id }, select: { stripeSubId: true, checkoutRef: true, plan: true } });
-    if (acc.stripeSubId || acc.checkoutRef) return;
-    const end = new Date(Date.now() + 30 * 86_400_000);
-    await tx.academyLearner.update({ where: { id }, data: { plan: "ACTIVE", currentPeriodEnd: end } });
-    await tx.subEvent.create({ data: { accountId: id, type: "CREDIT", meta: { testPlan: true, from: acc.plan, until: end.toISOString(), by: access.actor.email } } });
-    await recordAppAdminAudit(tx, access, { targetId: id, action: "TEST_ACCESS", field: "plan", reason: "INTERNAL_TEST" });
+  const outcome = await grantTransaction(async (tx, now): Promise<GrantOutcome> => {
+    await seatAvailable(tx, now, id);
+    const account = await lockGrantAccount(tx, id);
+    const conflict = grantConflict(account, now, { requireVerified: false });
+    if (conflict) return refused(conflict);
+    await writeGrant(tx, { accountId: id, origin: "TEST", reason: "INTERNAL_TEST", grantedBy: access.actor.email, now });
+    await recordAppAdminAudit(tx, access, { targetId: id, action: "TEST_ACCESS", field: "pro:test", reason: "INTERNAL_TEST" });
+    return "granted";
   });
   await afterAuditedWrite();
-  revalidatePath(`/admin/app/${id}`);
+  done(id, outcome);
 }

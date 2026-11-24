@@ -11,7 +11,7 @@ export type Learner = ({ paidAt: Date | null; refundedAt: Date | null } & Partia
 const subscribed = (l: NonNullable<Learner>) =>
   typeof l.plan === "string" &&
   getEntitlement(
-    { plan: l.plan, trialEndsAt: l.trialEndsAt ?? null, trialUsedAt: l.trialUsedAt ?? null, currentPeriodEnd: l.currentPeriodEnd ?? null, cvChecksMonth: null, cvChecksUsed: 0 },
+    { plan: l.plan, trialEndsAt: l.trialEndsAt ?? null, trialUsedAt: l.trialUsedAt ?? null, currentPeriodEnd: l.currentPeriodEnd ?? null, cvChecksMonth: null, cvChecksUsed: 0, proGrantEndsAt: l.proGrantEndsAt ?? null },
     new Date(),
   ).can("academy", "view");
 

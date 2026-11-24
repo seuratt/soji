@@ -60,7 +60,7 @@ export async function preselect(accountId: string, locale: string, now: Date): P
 export async function queueWeek(now: Date, opts: { onlyAccountId?: string; priority?: number } = {}) {
   const weekOf = asDate(deliveryMonday(now));
   const accounts = await appDb().academyLearner.findMany({
-    where: { deletedAt: null, plan: { in: ["TRIAL", "ACTIVE", "CANCELED_UNTIL_END"] }, onboardingStep: { gte: 4 }, ...(opts.onlyAccountId ? { id: opts.onlyAccountId } : {}) },
+    where: { deletedAt: null, OR: [{ plan: { in: ["TRIAL", "ACTIVE", "CANCELED_UNTIL_END"] } }, { proGrantEndsAt: { gt: now } }], onboardingStep: { gte: 4 }, ...(opts.onlyAccountId ? { id: opts.onlyAccountId } : {}) },
   });
   let queued = 0;
   let skipped = 0;

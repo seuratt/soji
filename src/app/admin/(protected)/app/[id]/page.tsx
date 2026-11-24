@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InvitationPill, InvitationTimestamp } from "../invitation-presentation";
-import { editSubscriber, forceDowngrade, giveCredit, grantTestPlan } from "../../../subscriber-actions";
+import { editSubscriber, forceDowngrade, giveCredit, grantPro, grantTestPlan, revokePro } from "../../../subscriber-actions";
 
 export const dynamic = "force-dynamic";
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "—");
@@ -31,6 +31,7 @@ const statusTone: Record<string, Tone> = {
 const auditActions: Record<string, string> = {
   VIEW: "Consulta", EDIT: "Edição", CREDIT: "Crédito", DOWNGRADE: "Alteração de acesso",
   TEST_ACCESS: "Acesso de teste", SUPPORT_CHANGE: "Alteração no pedido", INVITE: "Convite",
+  PRO_GRANT: "PRO oferecido", PRO_REVOKE: "PRO revogado",
 };
 const auditReasons: Record<string, string> = {
   SUBSCRIBER_FILE: "Ficha da conta", SUPPORT_CONVERSATION: "Conversa de suporte", ACCOUNT_CORRECTION: "Correção da conta",
@@ -38,17 +39,35 @@ const auditReasons: Record<string, string> = {
   REPLY: "Resposta pública", NOTE: "Nota interna", ESCALATE: "Escalamento", ASSIGN: "Atribuição", SET_PRIORITY: "Alteração de prioridade",
   INVITE_ISSUED: "Convite emitido", INVITE_RESENT: "Convite reenviado", INVITE_SENT: "Email enviado",
   INVITE_FAILED: "Falha no envio", INVITE_UNKNOWN: "Envio por confirmar", INVITE_ACCEPTED: "Convite aceite", INVITE_FILE: "Ficha do convite",
+  PRO_OFFERED: "PRO oferecido na ficha", PRO_REVOKED: "Revogação", INVITE_OFFER: "PRO oferecido no convite",
+  INVITE_OFFER_APPLIED: "PRO aplicado na aceitação", INVITE_OFFER_WITHDRAWN: "Oferta retirada",
   ...resolveReasons, ...reopenReasons,
 };
 const ticketRef = (id: string) => `SA-${id.slice(-8)}`;
+const grantOrigins: Record<string, string> = { ADMIN: "Ficha da conta", INVITE: "Convite", TEST: "Teste interno" };
+const grantStates: Record<string, { label: string; tone: Tone }> = {
+  ACTIVE: { label: "Em curso", tone: "success" }, ENDED: { label: "Terminado", tone: "neutral" },
+  REVOKED: { label: "Revogado", tone: "warning" }, SCHEDULED: { label: "Agendado", tone: "info" },
+};
+const grantFeedback: Record<string, string> = {
+  granted: "PRO oferecido registado. O acesso começou agora.", revoked: "PRO oferecido terminado. Os dados continuam consultáveis.",
+  full: "Não há lugares livres. Nada foi alterado.", invalid: "Indica um motivo entre 3 e 200 caracteres.",
+  none: "Não há PRO oferecido em curso.", unavailable: "A conta já não está disponível.",
+  unverified: "O email da conta ainda não foi confirmado.", trial: "A conta está em trial. Espera pelo fim do trial.",
+  subscription: "A conta tem uma subscrição Stripe vigente ou em atraso, que tem precedência. Encaminha compensações para Faturação.",
+  checkout: "A conta tem um pagamento pendente.", granted_already: "A conta já tem PRO oferecido em curso.",
+  offered: "Já existe um convite com PRO oferecido para este endereço.",
+};
 
 export default async function SubscriberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<InboxParams> }) {
   const [{ id }, origin] = await Promise.all([params, searchParams]);
   const fromSupport = origin.from === "support";
   const {
     account: acc, accessSummary, profile, events, apps, weekly, audit, conversations, conversationCount,
-    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription,
+    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant,
   } = await readSubscriberFile(id, fromSupport ? origin.ticket : undefined);
+  const proOutcome = typeof origin.pro === "string" ? origin.pro : undefined;
+  const proMessage = proOutcome && Object.hasOwn(grantFeedback, proOutcome) ? grantFeedback[proOutcome] : undefined;
   const accountsBack = canManage
     ? origin.from === "accounts" ? accountsHref(parseAccountsParams(origin)) : parseAccountsReturn(origin.accountsReturn)
     : undefined;
@@ -163,10 +182,10 @@ export default async function SubscriberPage({ params, searchParams }: { params:
           </form>}
           {canEdit && <form action={grantTestPlan} className="grid gap-2 border-t pt-3">
             <input type="hidden" name="id" value={id} />
-            <p className="text-sm">Test plan (ACTIVE, 30 days, no Stripe)</p>
-            <p className="text-xs text-muted-foreground">For testing paid features before billing is live. Logged.</p>
-            <ConfirmSubmit message="Give this account ACTIVE for 30 days without payment?" disabled={subscriptionInProgress}>
-              Give test plan
+            <p className="text-sm">Acesso de teste interno (30 dias, sem Stripe)</p>
+            <p className="text-xs text-muted-foreground">Registado como PRO oferecido com origem «Teste interno». Não altera o plano nem conta como pagante.</p>
+            <ConfirmSubmit message="Dar 30 dias de acesso de teste interno a esta conta?" disabled={subscriptionInProgress || proGrant.active}>
+              Dar acesso de teste
             </ConfirmSubmit>
           </form>}
           {canEdit && <form action={forceDowngrade} className="grid gap-2 border-t pt-3">
@@ -183,6 +202,47 @@ export default async function SubscriberPage({ params, searchParams }: { params:
           </div>}
         </SectionCard>}
       </div>}
+
+      {canManage && <section id="pro" className="scroll-mt-24">
+        <SectionCard title="PRO oferecido" description="Acesso PRO base com prazo, separado do Stripe: sem fatura, sem renovação e sem contar como pagante.">
+          {proMessage && <p role="status" className="mb-3 text-sm font-medium">{proMessage}</p>}
+          <dl className="mb-3 grid gap-2">
+            {fact("Cobrança Stripe", subscription.associated ? (accessSummary.plan === "PAST_DUE" ? "Pagamento em atraso (tem precedência)" : "Subscrição associada (tem precedência)") : subscription.checkoutPending ? "Pagamento pendente" : "Sem cobrança programada")}
+            {fact("Impacto financeiro", "Nenhum. Não cria fatura nem altera preços, trial futuro ou janela de fundador.")}
+            {proGrant.pendingInvite && fact("Convite pendente", <Link href={`/admin/app/invites/${proGrant.pendingInvite}`} prefetch={false} className="underline underline-offset-4">Oferta a aguardar aceitação</Link>)}
+          </dl>
+          {proGrant.rows.length ? <ul className="mb-3 divide-y">
+            {proGrant.rows.map((g) => <li key={g.id} className="grid gap-1 py-2 text-sm first:pt-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusPill tone={grantStates[g.status].tone} className={contrast[grantStates[g.status].tone]}>{grantStates[g.status].label}</StatusPill>
+                <span>{grantOrigins[g.origin] ?? g.origin}</span>
+                <span className="text-muted-foreground"><time dateTime={g.startsAt.toISOString()}>{dateTime.format(g.startsAt)}</time> → <time dateTime={(g.revokedAt ?? g.endsAt).toISOString()}>{dateTime.format(g.revokedAt ?? g.endsAt)}</time></span>
+              </div>
+              <p className="text-xs text-muted-foreground wrap-anywhere">{g.reason === "INTERNAL_TEST" ? "Teste interno" : g.reason}{g.ticketRef ? ` · ${g.ticketRef}` : ""} · {g.grantedBy || "Convite"}</p>
+              {g.revokedAt && <p className="text-xs text-muted-foreground wrap-anywhere">Revogado por {g.revokedBy} · {g.revokeReason}</p>}
+            </li>)}
+          </ul> : <p className="mb-3 text-sm text-muted-foreground">Sem PRO oferecido nesta conta.</p>}
+          {canEdit && (proGrant.active ? <form action={revokePro} className="grid gap-2 border-t pt-3">
+            <input type="hidden" name="id" value={id} />
+            <Label htmlFor="pro-revoke-reason">Motivo da revogação (obrigatório)</Label>
+            <Input id="pro-revoke-reason" name="reason" required minLength={3} maxLength={200} />
+            <p className="text-xs text-muted-foreground">O acesso PRO termina de imediato. Os dados ficam consultáveis e exportáveis, como no fim de um trial. O lugar fica livre.</p>
+            <ConfirmSubmit message="Terminar já o PRO oferecido desta conta?" variant="destructive">Revogar PRO oferecido</ConfirmSubmit>
+          </form> : <form action={grantPro} className="grid gap-2 border-t pt-3">
+            <input type="hidden" name="id" value={id} />
+            <div className="grid gap-1.5">
+              <Label htmlFor="pro-reason">Motivo (obrigatório)</Label>
+              <Input id="pro-reason" name="reason" required minLength={3} maxLength={200} disabled={!!proGrant.conflict} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="pro-ticket">Referência do pedido (opcional)</Label>
+              <Input id="pro-ticket" name="ticket" maxLength={191} placeholder="SA-1234abcd" disabled={!!proGrant.conflict} />
+            </div>
+            <p className="text-xs text-muted-foreground">{proGrant.conflict ? grantFeedback[proGrant.conflict] : "30 dias de 24 h a partir da confirmação. Ocupa um lugar enquanto durar."}</p>
+            <ConfirmSubmit message="Oferecer 30 dias de PRO a esta conta, sem cobrança?" disabled={!!proGrant.conflict}>Oferecer PRO</ConfirmSubmit>
+          </form>)}
+        </SectionCard>
+      </section>}
 
       {invitation && <SectionCard title="Convite" action={<InvitationPill state={invitation.state} />}>
         <dl className="grid gap-2">

@@ -14,11 +14,17 @@ import { invitationState, INVITATION_VALID_MS } from "./invitation-status";
 import { appAdmissionsGate, isAppAdmissionsOpen } from "./settings";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabasePasswordProblem } from "./supabase-auth";
+import { grantConflict, lockGrantAccount, seatAvailable, writeGrant, GRANT_DAYS } from "./pro-grant";
 
 const recipientInput = z.object({
   email: z.string().trim().toLowerCase().max(190).pipe(z.email()),
   name: z.string().trim().max(120),
   locale: z.enum(["pt", "en", "es"]),
+});
+/** APP-136 · optional PRO offered with the invitation: mandatory reason, optional ticket reference. */
+const offerInput = z.object({
+  reason: z.string().trim().min(3).max(200),
+  ticket: z.string().trim().max(191).optional().transform((v) => v || null),
 });
 const validToken = /^[a-f0-9]{64}$/;
 const keyInput = z.string().regex(/^[a-zA-Z0-9_-]{1,191}$/);
@@ -32,7 +38,7 @@ type Identity = { id: string; email: string; name: string; deletedAt: Date | nul
 type RawIdentity = Omit<Identity, "hasCredential"> & { hasCredential: boolean | number | bigint };
 const normal = (row: RawIdentity | undefined): Identity | null => row ? { ...row, hasCredential: !!Number(row.hasCredential) } : null;
 type Access = Awaited<ReturnType<typeof requireAppAdmin>>;
-type InviteAction = "INVITE_ISSUED" | "INVITE_RESENT" | "INVITE_SENT" | "INVITE_FAILED" | "INVITE_UNKNOWN";
+type InviteAction = "INVITE_ISSUED" | "INVITE_RESENT" | "INVITE_SENT" | "INVITE_FAILED" | "INVITE_UNKNOWN" | "INVITE_OFFER_WITHDRAWN";
 
 function auditDelivery(tx: Prisma.TransactionClient, access: Access, id: string, reason: InviteAction, outcome?: "FAILED" | "UNKNOWN") {
   return recordAppAdminAudit(tx, access, { targetId: id, targetType: "APP_INVITE", action: "INVITE", reason, outcome });
@@ -88,40 +94,58 @@ async function deliverInvitation(invite: { id: string; email: string; locale: st
   await afterAuditedWrite();
 }
 
-async function retryInvitationTransaction<T>(apply: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+async function retryInvitationTransaction<T>(
+  apply: (tx: Prisma.TransactionClient) => Promise<T>,
+  isolationLevel: "RepeatableRead" | "ReadCommitted" = "RepeatableRead",
+): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await appDb().$transaction(apply, { isolationLevel: "RepeatableRead" });
+      // ReadCommitted when a seat is counted: reads after the admission lock must see every committed seat.
+      return await appDb().$transaction(apply, { isolationLevel });
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || !["P2002", "P2034"].includes(error.code) || attempt >= 2) throw error;
     }
   }
 }
 
-export async function issueAppInvitation(raw: unknown) {
+export async function issueAppInvitation(raw: unknown, rawOffer?: unknown) {
   const access = await requireAppAdmin("accounts:manage");
   const parsed = recipientInput.safeParse(raw);
-  if (!parsed.success) return { status: "invalid" } as const;
+  const offer = rawOffer === undefined ? null : offerInput.safeParse(rawOffer);
+  if (!parsed.success || (offer && !offer.success)) return { status: "invalid" } as const;
   const { email, name, locale } = parsed.data;
   const token = newSecret();
   const result = await retryInvitationTransaction(async tx => {
     if (!(await appAdmissionsGate(tx))) return { status: "paused" } as const;
+    const now = new Date();
+    // Admission lock before the account lock, the same order as the account file grant.
+    const free = offer ? await seatAvailable(tx, now, null) : true;
     const existing = await tx.appInvitation.findUnique({ where: { email }, select: { id: true, email: true } });
     if (existing) return existing.email === email ? { status: "duplicate", id: existing.id } as const : { status: "unavailable" } as const;
 
     const account = await lockedRecipient(tx, email);
     if (!allowedIdentity(account, email, null)) return { status: "unavailable" } as const;
-    const now = new Date();
+    if (offer && account) {
+      // Ownership is checked again at acceptance; here only what already rules the offer out (APP-122 §5).
+      if (grantConflict(await lockGrantAccount(tx, account.id), now, { requireVerified: false })) return { status: "ineligible" } as const;
+    }
+    if (!free) return { status: "full" } as const;
+    const expiresAt = new Date(now.getTime() + INVITATION_VALID_MS);
     const invite = await tx.appInvitation.create({
       data: {
         email, name: account?.name || name || null, locale, kind: await identityKind(tx, account), accountId: account?.id,
-        tokenHash: hashToken(token), delivery: "PENDING", attemptedAt: now, expiresAt: new Date(now.getTime() + INVITATION_VALID_MS),
+        tokenHash: hashToken(token), delivery: "PENDING", attemptedAt: now, expiresAt,
+        ...(offer?.success ? {
+          grantState: "OFFERED", grantDays: GRANT_DAYS, grantReason: offer.data.reason, grantTicket: offer.data.ticket,
+          grantBy: access.actor.email, grantUntil: expiresAt,
+        } : {}),
       },
       select: { id: true, email: true, locale: true, revision: true },
     });
     await auditDelivery(tx, access, invite.id, "INVITE_ISSUED");
+    if (offer) await recordAppAdminAudit(tx, access, { targetId: invite.id, targetType: "APP_INVITE", action: "PRO_GRANT", reason: "INVITE_OFFER", field: `${GRANT_DAYS} days` });
     return { status: "created", invite } as const;
-  });
+  }, offer ? "ReadCommitted" : "RepeatableRead");
   await afterAuditedWrite();
   if (result.status !== "created") return result;
   await deliverInvitation(result.invite, token, access);
@@ -145,6 +169,8 @@ export async function resendAppInvitation(id: string, revision: number) {
         revision: { increment: 1 }, tokenHash: hashToken(token), delivery: "PENDING", attemptedAt: now,
         expiresAt: new Date(now.getTime() + INVITATION_VALID_MS), accountId: account?.id ?? null,
         kind: await identityKind(tx, account), name: account?.name || invite.name,
+        // A resend keeps the original seat limit of an offer (APP-122 §5); past it, the offer has lapsed.
+        ...(invite.grantState === "OFFERED" && (!invite.grantUntil || invite.grantUntil <= now) ? { grantState: "LAPSED" } : {}),
       },
     });
     if (!updated.count) return { status: "changed" } as const;
@@ -248,9 +274,43 @@ async function acceptInTransaction(
       data: { email: invite.email, name: invite.name ?? invite.email.split("@")[0], locale: invite.locale, src: "app", emailVerifiedAt: now, ...credential },
       select: { id: true },
     });
+  const grantState = invite.grantState === "OFFERED" ? await applyInvitationOffer(tx, invite, saved.id, now) : invite.grantState;
   await tx.appInvitation.update({
-    where: { id: invite.id }, data: { accountId: saved.id, kind, name: account?.name || invite.name, acceptedAt: now, tokenHash: null },
+    where: { id: invite.id }, data: { accountId: saved.id, kind, name: account?.name || invite.name, acceptedAt: now, tokenHash: null, grantState },
   });
   await recordAppAdminAudit(tx, null, { targetId: invite.id, targetType: "APP_INVITE", action: "INVITE", reason: "INVITE_ACCEPTED", field: "email:verified" });
   return "accepted";
+}
+
+/**
+ * The offer starts at acceptance (APP-122 §5) and is checked again now: past the original limit it lapsed; a trial,
+ * subscription, checkout or running grant that appeared meanwhile suspends it. The seat it held passes to the grant.
+ */
+async function applyInvitationOffer(
+  tx: Prisma.TransactionClient,
+  invite: { id: string; grantUntil: Date | null; grantDays: number | null; grantReason: string | null; grantTicket: string | null; grantBy: string | null },
+  accountId: string, now: Date,
+) {
+  if (!invite.grantUntil || now >= invite.grantUntil) return "LAPSED";
+  if (grantConflict(await lockGrantAccount(tx, accountId), now)) return "SUSPENDED";
+  const grant = await writeGrant(tx, {
+    accountId, origin: "INVITE", reason: invite.grantReason ?? "INVITE_OFFER", ticketRef: invite.grantTicket, grantedBy: invite.grantBy ?? "",
+    invitationId: invite.id, now, days: invite.grantDays ?? GRANT_DAYS,
+  });
+  await recordAppAdminAudit(tx, null, { targetId: accountId, action: "PRO_GRANT", reason: "INVITE_OFFER_APPLIED", field: `until ${grant.endsAt.toISOString().slice(0, 16)}Z` });
+  return "APPLIED";
+}
+
+/** Withdraw a PRO offer that was not accepted yet; the invitation itself stays valid and the seat is freed. */
+export async function withdrawInvitationOffer(id: string) {
+  const access = await requireAppAdmin("accounts:manage");
+  if (!keyInput.safeParse(id).success) return "invalid" as const;
+  const result = await appDb().$transaction(async tx => {
+    const updated = await tx.appInvitation.updateMany({ where: { id, grantState: "OFFERED", acceptedAt: null }, data: { grantState: "WITHDRAWN" } });
+    if (!updated.count) return "changed" as const;
+    await auditDelivery(tx as unknown as Prisma.TransactionClient, access, id, "INVITE_OFFER_WITHDRAWN");
+    return "withdrawn" as const;
+  });
+  await afterAuditedWrite();
+  return result;
 }

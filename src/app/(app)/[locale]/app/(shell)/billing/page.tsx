@@ -44,7 +44,9 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const date = (d: Date | null) => (d ? new Intl.DateTimeFormat(intl, { day: "numeric", month: "long" }).format(d) : "—");
   const now = new Date();
   const settings = await getAppSettings();
-  const canTrial = settings.appAdmissionsOpen && ent.plan === "FREE" && !account.trialUsedAt;
+  const canTrial = settings.appAdmissionsOpen && ent.plan === "FREE" && !ent.granted && !account.trialUsedAt;
+  // Offered PRO that has ended (APP-136), and the account never had its own free week or subscription.
+  const grantEnded = !ent.paid && !!account.proGrantEndsAt && account.proGrantEndsAt <= now && !account.trialUsedAt;
   let full = false;
   if (canTrial) {
     const seats = await occupiedSeats(appDb(), now, settings.trialEmailsEnabled);
@@ -74,7 +76,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
         <SupportLink locale={l} className="mt-2" />
       </div>
 
-      <CardShell title={c.current} action={<Pill tone={ent.paid ? "brand" : "neutral"}>{c.plans[ent.plan]}</Pill>}>
+      <CardShell title={c.current} action={<Pill tone={ent.paid ? "brand" : "neutral"}>{c.plans[ent.granted ? "GRANTED" : ent.plan]}</Pill>}>
         {canTrial && !full && (
           <div className="grid gap-3">
             <h2 className="text-lg font-semibold">{c.start.title}</h2>
@@ -115,13 +117,19 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
             {cvAiOn && <p className="text-sm text-muted-foreground">{c.trial.ai}</p>}
           </div>
         )}
-        {ent.readOnly && (
+        {ent.granted && ent.grantEndsAt && (
           <div className="grid gap-2">
-            <h2 className="text-lg font-semibold">{c.ended.title}</h2>
-            <p className="text-sm text-muted-foreground">{c.ended.body}</p>
+            <h2 className="text-lg font-semibold">{c.granted.title.replace("{date}", date(ent.grantEndsAt))}</h2>
+            <p className="text-sm text-muted-foreground">{c.granted.body}</p>
           </div>
         )}
-        {justPaid && !(ent.paid && ent.plan !== "TRIAL") && <PaidRefresher c={c} />}
+        {ent.readOnly && (
+          <div className="grid gap-2">
+            <h2 className="text-lg font-semibold">{grantEnded ? c.grantEnded.title : c.ended.title}</h2>
+            <p className="text-sm text-muted-foreground">{grantEnded ? c.grantEnded.body : c.ended.body}</p>
+          </div>
+        )}
+        {justPaid && !(ent.paid && !ent.granted && ent.plan !== "TRIAL") && <PaidRefresher c={c} />}
         {ent.plan === "ACTIVE" && (
           <div className="grid gap-2">
             <h2 className="text-lg font-semibold">{c.active.title}</h2>
@@ -140,7 +148,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
             <p className="text-sm text-muted-foreground">{c.canceled.body.replace("{date}", date(account.currentPeriodEnd))}</p>
           </div>
         )}
-        {ent.paid && ent.plan !== "TRIAL" && account.stripeCustomerId && billing.ready && (
+        {ent.paid && !ent.granted && ent.plan !== "TRIAL" && account.stripeCustomerId && billing.ready && (
           <div>
             <ManageButton c={c} />
           </div>

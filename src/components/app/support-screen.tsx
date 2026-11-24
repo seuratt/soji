@@ -102,7 +102,7 @@ function Conversation({ ticket, locale, base, sent, formatter, intakeOpen }: {
   );
 }
 
-export async function SupportScreen({ locale, ticketId, sent = false }: { locale: AppLocale; ticketId?: string; sent?: boolean }) {
+export async function SupportScreen({ locale, ticketId, sent = false, before }: { locale: AppLocale; ticketId?: string; sent?: boolean; before?: React.ReactNode }) {
   const c = SUPPORT_COPY[locale];
   const base = appPath(locale, "/help");
   const formatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
@@ -144,6 +144,7 @@ export async function SupportScreen({ locale, ticketId, sent = false }: { locale
         {rows.length > 0 && <div className={ticket ? "hidden lg:block" : undefined}>{newButton}</div>}
       </header>
       {!intakeOpen && !ticket && <p className="text-sm text-muted-foreground">{c.intakePaused}</p>}
+      {!ticket && before}
       {rows.length === 0
         ? <EmptyState icon={<LifeBuoy />} title={c.empty} action={newButton} />
         : <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">

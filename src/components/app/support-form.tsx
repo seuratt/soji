@@ -21,6 +21,8 @@ type FormProps = {
       ticketId?: never;
       context?: { kind: keyof SupportCopy["contexts"]; id: string };
       previous?: { id: string; subject: string; category: string };
+      /** APP-144: preselected after reading a help article. */
+      defaultCategory?: string;
       backLabel: string;
     }
 );
@@ -90,7 +92,7 @@ export function SupportForm(props: FormProps) {
           <>
             <div className="grid gap-2">
               <Label htmlFor="support-category">{c.category}</Label>
-              <select id="support-category" name="category" required defaultValue={props.previous?.category ?? ""} className="h-11 min-w-0 w-full rounded-md border bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring md:text-sm">
+              <select id="support-category" name="category" required defaultValue={props.previous?.category ?? ("defaultCategory" in props ? props.defaultCategory : undefined) ?? ""} className="h-11 min-w-0 w-full rounded-md border bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring md:text-sm">
                 <option disabled value="">{c.categoryHint}</option>
                 {SUPPORT_CATEGORIES.map((category) => <option key={category} value={category}>{c.categoryNames[category]}</option>)}
               </select>

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { isSupportPilotIntakeOpen } from "@/lib/app/settings";
 import { SUPPORT_COPY } from "@/lib/app/copy-support";
+import { SUPPORT_CATEGORIES } from "@/lib/app/support-data";
 import { readAccountSupportContext, readAccountSupportFollowUp, SupportError } from "@/lib/app/support";
 
 type Props = {
@@ -26,7 +27,8 @@ export default async function NewSupportRequestPage({ params, searchParams }: Pr
       action={<Button asChild variant="outline" className="min-h-11"><Link href={base}>{c.title}</Link></Button>}
     />;
   }
-  const { contextKind, contextId, previous } = await searchParams;
+  const { contextKind, contextId, previous, category } = await searchParams;
+  const defaultCategory = typeof category === "string" && (SUPPORT_CATEGORIES as readonly string[]).includes(category) ? category : undefined;
   let reference: Awaited<ReturnType<typeof readAccountSupportContext>> | undefined;
   let priorTicket: Awaited<ReturnType<typeof readAccountSupportFollowUp>> | undefined;
 
@@ -66,6 +68,7 @@ export default async function NewSupportRequestPage({ params, searchParams }: Pr
           signInHref={appPath(locale, `/login?next=${encodeURIComponent(next)}`)}
           context={reference}
           previous={priorTicket && { id: priorTicket.id, subject: priorTicket.subject, category: priorTicket.category }}
+          defaultCategory={defaultCategory}
           backLabel={c.title}
         />
       </div>

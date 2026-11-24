@@ -79,12 +79,14 @@ export async function POST(req: Request) {
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
-        await syncSubscription(sub.metadata?.checkoutRef ? await stripe.subscriptions.retrieve(sub.id) : sub);
+        // APP-138: a retrieved subscription is current; an event payload is as old as the event.
+        if (sub.metadata?.checkoutRef) await syncSubscription(await stripe.subscriptions.retrieve(sub.id));
+        else await syncSubscription(sub, undefined, new Date(event.created * 1000));
         break;
       }
       case "invoice.paid":
       case "invoice.payment_failed":
-        await handleAppInvoice(event.data.object as Stripe.Invoice, event.type === "invoice.paid");
+        await handleAppInvoice(event.data.object as Stripe.Invoice, event.type === "invoice.paid", new Date(event.created * 1000));
         break;
       default:
         break;

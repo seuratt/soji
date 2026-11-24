@@ -6,6 +6,7 @@ import { asPlan } from "@/lib/app/account";
 import { getEntitlement, type AccountLike } from "@/lib/app/entitlements";
 import { invitationState } from "@/lib/app/invitation-status";
 import { grantConflict, grantStatus, pendingOffer } from "@/lib/app/pro-grant";
+import { billingSummary } from "@/lib/app/billing-state";
 import { invitationSummarySelect } from "./app-invitations";
 import { requireAppAdmin } from "./app-access";
 import { afterAuditedWrite, recordAppAdminAudit } from "./app-audit";
@@ -123,7 +124,7 @@ export async function readSubscriberFile(id: string, originatingTicket?: string 
   await recordAppAdminAudit(prisma, access, { targetId: id, action: "VIEW", reason: "SUBSCRIBER_FILE" });
   const candidate = canSupport ? parseInboxTicketId(originatingTicket) : undefined;
   const now = new Date();
-  const [profile, events, apps, weekly, audit, conversations, conversationCount, sourceTicket, invitation, grants, offer] = await Promise.all([
+  const [profile, events, apps, weekly, audit, conversations, conversationCount, sourceTicket, invitation, grants, offer, billingState] = await Promise.all([
     canManage ? db.proProfile.findUnique({ where: { accountId: id }, select: { headline: true, country: true, targetField: true, targetRoles: true } }) : null,
     canReadBilling ? db.subEvent.findMany({
       where: { accountId: id }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 50,
@@ -146,6 +147,7 @@ export async function readSubscriberFile(id: string, originatingTicket?: string 
       select: { id: true, origin: true, reason: true, ticketRef: true, grantedBy: true, startsAt: true, endsAt: true, revokedAt: true, revokedBy: true, revokeReason: true },
     }) : [],
     canManage ? pendingOffer(db as unknown as Prisma.TransactionClient, account.email, now) : null,
+    canReadBilling ? db.billingState.findUnique({ where: { accountId: id } }) : null,
   ]);
 
   const accessSummary = summarizeSubscriberAccess(account, now);
@@ -162,6 +164,7 @@ export async function readSubscriberFile(id: string, originatingTicket?: string 
     subscription: {
       associated: !!stripeSubId, checkoutPending: !!checkoutRef, reference: canReadBilling ? stripeSubId : undefined,
     },
+    billing: canReadBilling ? billingSummary(billingState) : undefined,
     proGrant: {
       rows: grants.map((g) => ({ ...g, status: grantStatus(g, now) })),
       active: grants.some((g) => grantStatus(g, now) === "ACTIVE"),

@@ -13,6 +13,7 @@ import { getAppStripe } from "@/lib/app/stripe-app";
 import { sendTransactional } from "@/lib/mail/transactional";
 import { renderAppEmail } from "@/lib/mail/layout";
 import { absoluteUrl } from "@/lib/site";
+import { markBillingUnconfirmed, recordInvoiceState, recordSubscriptionState, type InvoiceShape, type SubShape } from "./billing-state";
 
 /**
  * Stripe → account (APP-041). The webhook is the source of truth for the plan; every handler is idempotent (it sets the state
@@ -28,7 +29,7 @@ export function isAppSubscription(sub: Stripe.Subscription) {
   return !!product && sub.items.data.some((i) => idOf(i.price.product as string | { id: string }) === product);
 }
 
-async function findAccount(sub: Stripe.Subscription) {
+export async function findAccount(sub: Stripe.Subscription) {
   const customer = idOf(sub.customer as string | { id: string });
   return (
     (await appDb().academyLearner.findFirst({ where: { stripeSubId: sub.id } })) ??
@@ -51,7 +52,7 @@ async function tell(acc: { id: string; email: string; locale: string; deletedAt:
 }
 
 /** Applies a subscription's current state to the account. Returns false when it is not a SOJI Pro subscription. */
-export async function syncSubscription(sub: Stripe.Subscription, confirmedCheckoutRef?: string): Promise<boolean> {
+export async function syncSubscription(sub: Stripe.Subscription, confirmedCheckoutRef?: string, sourceAt = new Date()): Promise<boolean> {
   if (!isAppSubscription(sub)) return false;
   const acc = await findAccount(sub);
   if (!acc) {
@@ -63,6 +64,8 @@ export async function syncSubscription(sub: Stripe.Subscription, confirmedChecko
   const managedRef = sub.metadata?.checkoutRef;
   if (managedRef && acc.stripeSubId !== sub.id &&
       (managedRef !== confirmedCheckoutRef || acc.checkoutRef !== managedRef)) return true;
+  // APP-138: an event older than the state already recorded (out of order) changes neither the projection nor the plan.
+  if (!(await recordSubscriptionState(acc.id, sub as unknown as SubShape, sourceAt))) return true;
   const before = asPlan(acc.plan);
   const end = periodEnd(sub as unknown as Parameters<typeof periodEnd>[0]);
   const after = planFromSubscription({ status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: end });
@@ -159,17 +162,37 @@ export async function handleAppCheckout(s: Stripe.Checkout.Session) {
 }
 
 /** invoice.paid / invoice.payment_failed: history, the "update your card" message, and a resync of the plan. */
-export async function handleAppInvoice(inv: Stripe.Invoice, paid: boolean) {
+export async function handleAppInvoice(inv: Stripe.Invoice, paid: boolean, sourceAt = new Date()) {
   const subId = idOf((inv as unknown as { subscription?: string | { id: string } | null }).subscription ?? inv.parent?.subscription_details?.subscription ?? null);
   if (!subId) return;
   const stripe = getAppStripe();
   if (!stripe) return;
-  const sub = await stripe.subscriptions.retrieve(subId);
+  let sub: Stripe.Subscription;
+  try {
+    sub = await stripe.subscriptions.retrieve(subId);
+  } catch (error) {
+    // APP-138: keep the last known state, flagged "por confirmar"; the webhook answers 500 and Stripe retries.
+    const customer = idOf(inv.customer as string | { id: string } | null);
+    const acc = (await appDb().academyLearner.findFirst({ where: { stripeSubId: subId } })) ??
+      (customer ? await appDb().academyLearner.findFirst({ where: { stripeCustomerId: customer } }) : null);
+    if (acc) await markBillingUnconfirmed(acc.id, `subscription retrieve failed (${invoiceEvent(paid)})`);
+    throw error;
+  }
   if (!isAppSubscription(sub)) return;
   const acc = await findAccount(sub);
   if (acc && (!sub.metadata?.checkoutRef || acc.stripeSubId === sub.id || (paid && acc.checkoutRef === sub.metadata.checkoutRef))) {
-    await appDb().subEvent.create({ data: { accountId: acc.id, type: paid ? "PAID" : "PAYMENT_FAILED", amountCents: paid ? inv.amount_paid : inv.amount_due, stripeRef: inv.id ?? null, meta: { invoice: true, attempt: inv.attempt_count } } });
-    if (!paid && inv.attempt_count <= 1) await tell(acc, "failed", null);
+    // One history row per invoice outcome and attempt, even if Stripe sends the same fact in another event.
+    const type = paid ? "PAID" : "PAYMENT_FAILED";
+    const seen = inv.id ? await appDb().subEvent.findMany({ where: { accountId: acc.id, type, stripeRef: inv.id }, select: { meta: true } }) : [];
+    const repeated = seen.some((row) => paid || (row.meta as { attempt?: number } | null)?.attempt === inv.attempt_count);
+    if (!repeated) {
+      await appDb().subEvent.create({ data: { accountId: acc.id, type, amountCents: paid ? inv.amount_paid : inv.amount_due, stripeRef: inv.id ?? null, meta: { invoice: true, attempt: inv.attempt_count } } });
+      if (!paid && inv.attempt_count <= 1) await tell(acc, "failed", null);
+    }
+    await recordInvoiceState(acc.id, inv as unknown as InvoiceShape, paid, sourceAt);
   }
-  await syncSubscription(sub);
+  // The subscription was just read from Stripe: it is the freshest state there is.
+  await syncSubscription(sub, undefined, new Date());
 }
+
+const invoiceEvent = (paid: boolean) => (paid ? "invoice.paid" : "invoice.payment_failed");

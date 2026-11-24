@@ -44,6 +44,17 @@ const auditReasons: Record<string, string> = {
   ...resolveReasons, ...reopenReasons,
 };
 const ticketRef = (id: string) => `SA-${id.slice(-8)}`;
+const cadences: Record<string, string> = { MONTHLY: "Mensal", YEARLY: "Anual", OTHER: "Outra periodicidade" };
+const stripeStatuses: Record<string, string> = {
+  active: "Ativa", trialing: "Em período experimental", past_due: "Pagamento em atraso", unpaid: "Por pagar", canceled: "Cancelada",
+  incomplete: "Primeiro pagamento por concluir", incomplete_expired: "Expirou sem pagamento", paused: "Em pausa",
+};
+const invoiceKinds: Record<string, string> = {
+  PAID: "Paga", ZERO: "Fatura de 0", RECOVERED: "Paga após falha", FAILED: "Falhou", RETRY: "Nova tentativa falhou",
+  ONE_OFF: "Cobrança avulsa", OPEN: "Em aberto",
+};
+const money = (cents: number | null, currency: string | null) => cents == null || !currency ? "—"
+  : new Intl.NumberFormat("pt-PT", { style: "currency", currency }).format(cents / 100);
 const grantOrigins: Record<string, string> = { ADMIN: "Ficha da conta", INVITE: "Convite", TEST: "Teste interno" };
 const grantStates: Record<string, { label: string; tone: Tone }> = {
   ACTIVE: { label: "Em curso", tone: "success" }, ENDED: { label: "Terminado", tone: "neutral" },
@@ -64,7 +75,7 @@ export default async function SubscriberPage({ params, searchParams }: { params:
   const fromSupport = origin.from === "support";
   const {
     account: acc, accessSummary, profile, events, apps, weekly, audit, conversations, conversationCount,
-    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant,
+    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant, billing,
   } = await readSubscriberFile(id, fromSupport ? origin.ticket : undefined);
   const proOutcome = typeof origin.pro === "string" ? origin.pro : undefined;
   const proMessage = proOutcome && Object.hasOwn(grantFeedback, proOutcome) ? grantFeedback[proOutcome] : undefined;
@@ -143,6 +154,23 @@ export default async function SubscriberPage({ params, searchParams }: { params:
           </>}
         </SectionCard>}
       </div>
+
+      {canReadBilling && <SectionCard title="Subscrição Stripe" description={billing
+        ? `Origem: ${billing.source} · atualizado ${dateTime.format(billing.syncedAt)}`
+        : "Ainda sem dados do Stripe para esta conta."} action={billing && !billing.confirmed
+          ? <StatusPill tone="warning" className={contrast.warning}>Por confirmar</StatusPill> : undefined}>
+        {billing?.subscriptionId ? <dl className="grid gap-2">
+          {fact("Estado no Stripe", billing.status ? stripeStatuses[billing.status] ?? billing.status : "—")}
+          {fact("Periodicidade", billing.cadence ? cadences[billing.cadence] ?? billing.cadence : "—")}
+          {fact("Valor", money(billing.amountCents, billing.currency))}
+          {fact("Período", `${day(billing.periodStart)} → ${day(billing.periodEnd)}`)}
+          {fact(billing.cancelAtPeriodEnd ? "Termina em" : "Renova em", day(billing.periodEnd))}
+          {fact("Última fatura", billing.invoiceKind ? `${invoiceKinds[billing.invoiceKind] ?? billing.invoiceKind} · ${money(billing.invoiceAmountCents, billing.invoiceCurrency)} · ${day(billing.invoiceAt)}` : "—")}
+          {billing.nextAttemptAt && fact("Próxima tentativa", dateTime.format(billing.nextAttemptAt))}
+          {!billing.confirmed && fact("Aviso", billing.syncError ?? "A última sincronização não chegou ao Stripe.")}
+        </dl> : <p className="text-sm text-muted-foreground">{subscription.associated ? "Cobrança por confirmar: a conta tem uma subscrição associada, mas o Stripe ainda não enviou o estado." : "Sem cobrança programada."}</p>}
+        <p className="mt-3 text-xs text-muted-foreground">O acesso efetivo segue as regras da App, indicadas em «Conta e acesso».</p>
+      </SectionCard>}
 
       {(canManage || canCredit || canReadBilling) && <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         {canManage && <SectionCard title="Profile" description="Each change is logged.">

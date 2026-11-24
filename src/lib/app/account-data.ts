@@ -56,6 +56,7 @@ export const ACCOUNT_TABLES = [
   "supportTicket",
   "appInvitation",
   "proGrant",
+  "billingState",
 ] as const;
 
 /** Everything SOJI holds about the account, as one JSON document (the CV file is included as base64). */
@@ -64,7 +65,7 @@ export async function exportAccount(accountId: string) {
     where: { id: accountId },
     select: { entryJobSlug: true, trialCoverage: true, email: true, name: true, locale: true, timezone: true, plan: true, createdAt: true, emailVerifiedAt: true, newsletterOptIn: true, emailPrefs: true, trialUsedAt: true, currentPeriodEnd: true, cvAiConsentAt: true },
   });
-  const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations, proGrants] = await Promise.all([
+  const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations, proGrants, billing] = await Promise.all([
     appDb().proProfile.findUnique({ where: { accountId } }),
     getCv(accountId),
     appDb().proExperience.findMany({ where: { accountId }, orderBy: { order: "asc" } }),
@@ -120,6 +121,11 @@ export async function exportAccount(accountId: string) {
       where: { accountId }, orderBy: [{ startsAt: "asc" }, { id: "asc" }],
       select: { origin: true, startsAt: true, endsAt: true, revokedAt: true },
     }),
+    // What Stripe last reported about the subscription (APP-138), without internal sync details.
+    appDb().billingState.findUnique({
+      where: { accountId },
+      select: { status: true, cadence: true, amountCents: true, currency: true, periodStart: true, periodEnd: true, cancelAtPeriodEnd: true, invoiceKind: true, invoiceAt: true },
+    }),
   ]);
   const [events, matchItems] = await Promise.all([
     applications.length ? appDb().proApplicationEvent.findMany({ where: { applicationId: { in: applications.map((a) => a.id) } } }) : [],
@@ -166,6 +172,7 @@ export async function exportAccount(accountId: string) {
     supportTickets,
     invitations,
     offeredPro: proGrants,
+    subscriptionState: billing,
     trialNotices,
     hourSessions: strip(sessions),
   };
@@ -228,6 +235,7 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.humanReview.deleteMany({ where: { accountId } }),
     client.trialNotice.deleteMany({ where: { accountId } }),
     client.proGrant.deleteMany({ where: { accountId } }),
+    client.billingState.deleteMany({ where: { accountId } }),
     // The founder-list row is its own sign-up (by e-mail): only the link to this account goes.
     client.proWaitlist.updateMany({ where: { OR: [{ accountId }, { linkAccountId: accountId }] }, data: { accountId: null, linkAccountId: null, linkTokenHash: null, linkTokenAt: null } }),
     // Same anonymisation as the Academy's deleteAccount (certificates stay valid without a name).

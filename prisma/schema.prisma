@@ -907,6 +907,36 @@ model AppNotification {
 }
 
 /// APP-016 · Subscription history (kept for the legal period even after account deletion).
+/// APP-138 · What Stripe last told us about the account's SOJI Pro subscription and invoice, for support. A projection only:
+/// access still follows AcademyLearner.plan (webhook) and the App rules. sourceAt is the Stripe time of the data; an older
+/// event never overwrites a newer one. syncState UNCONFIRMED when the last attempt could not reach Stripe.
+model BillingState {
+  accountId           String    @id
+  subscriptionId      String?   @db.VarChar(191)
+  status              String?   @db.VarChar(24)
+  cadence             String?   @db.VarChar(8)
+  priceId             String?   @db.VarChar(191)
+  amountCents         Int?
+  currency            String?   @db.VarChar(3)
+  periodStart         DateTime?
+  periodEnd           DateTime?
+  cancelAtPeriodEnd   Boolean   @default(false)
+  canceledAt          DateTime?
+  invoiceId           String?   @db.VarChar(191)
+  invoiceKind         String?   @db.VarChar(12)
+  invoiceStatus       String?   @db.VarChar(16)
+  invoiceAmountCents  Int?
+  invoiceCurrency     String?   @db.VarChar(3)
+  invoiceAt           DateTime?
+  invoiceAttempts     Int?
+  nextAttemptAt       DateTime?
+  subscriptionSourceAt DateTime?
+  invoiceSourceAt     DateTime?
+  syncState           String    @default("CONFIRMED") @db.VarChar(12)
+  syncError           String?   @db.VarChar(120)
+  syncedAt            DateTime  @default(now())
+}
+
 model SubEvent {
   id          String   @id @default(cuid())
   accountId   String

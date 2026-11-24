@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const acc = { id: "acc1", email: "a@example.test", locale: "pt", plan: "TRIAL", stripeSubId: null as string | null, stripeCustomerId: "cus_1", trialUsedAt: new Date(), deletedAt: null };
 const updates: Record<string, unknown>[] = [];
 const events: { type: string }[] = [];
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", () => {
+  const billingState = { upsert: vi.fn(async () => ({})), findUnique: vi.fn(async () => ({ subscriptionSourceAt: null })), update: vi.fn(async () => ({})) };
+  const client: Record<string, unknown> = {
+    billingState,
+    $queryRaw: vi.fn(async () => []),
     academyLearner: {
       findFirst: vi.fn(async ({ where }: { where: { stripeSubId?: string; stripeCustomerId?: string } }) => (where.stripeCustomerId === "cus_1" ? acc : null)),
       findUnique: vi.fn(async () => acc),
@@ -15,8 +18,10 @@ vi.mock("@/lib/prisma", () => ({
       }),
     },
     subEvent: { create: vi.fn(async ({ data }: { data: { type: string } }) => events.push(data)) },
-  },
-}));
+  };
+  client.$transaction = vi.fn(async (work: (tx: unknown) => unknown) => work(client));
+  return { prisma: client };
+});
 vi.mock("@/lib/app/notifications", () => ({ notify: vi.fn(async () => undefined) }));
 vi.mock("@/lib/mail/transactional", () => ({ sendTransactional: vi.fn(async () => ({ ok: true, provider: "test" })) }));
 vi.mock("@/lib/cv/stripe", () => ({ getStripe: () => null, stripeTestMode: () => false }));

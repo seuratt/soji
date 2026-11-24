@@ -99,6 +99,7 @@ export function ApplicationsBoard({
     try {
       const saved = localStorage.getItem(VIEW_KEY);
       // UI audit §3.4: without a saved choice, wide screens open on the board (the product is a pipeline people move cards in).
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only state (storage, cookie or URL) read once after mount so the first client render matches the server HTML
       if (saved === "board" || (!saved && window.matchMedia("(min-width: 1280px)").matches)) setView("board");
     } catch {}
   }, []);

@@ -6,18 +6,15 @@ import { redirect } from "next/navigation";
 import { finishSupabaseRecovery, loginWithSupabase, requestSupabaseRecovery, signUpWithSupabase, supabasePasswordProblem, usingSupabaseAuth } from "@/lib/app/supabase-auth";
 import { usingAppPostgres } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
-import { absoluteUrl } from "@/lib/site";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { hashPassword, hashToken, newSecret, passwordProblem, verifyPassword } from "@/lib/academy/crypto";
+import { hashPassword, hashToken, passwordProblem, verifyPassword } from "@/lib/academy/crypto";
 import { endSession, getLearner, resolveSessionLearner, revokeAllSessions, senderIp, startSession } from "@/lib/academy/session";
 import { appVisible } from "@/lib/app/gate";
 import { appLocale, appPath } from "@/lib/app/copy";
-import { APP_AUTH_COPY } from "@/lib/app/copy-auth";
 import { safeNext } from "@/lib/app/auth-helpers";
-import { sendTransactional } from "@/lib/mail/transactional";
-import { renderAppEmail } from "@/lib/mail/layout";
 import { clearAppHint, setAppHint } from "@/lib/app/hint-cookie";
 import { importSavedJobs } from "@/lib/app/saved-import";
+import { sendAppReset, sendAppVerification } from "@/lib/app/auth-mail";
 
 /**
  * Sign-in for the SOJI App (APP-030). Same account, password rules, lockout and session as the Academy
@@ -30,38 +27,12 @@ export type AppAuthState = { error?: string; ok?: boolean; message?: string; val
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60_000;
-const VERIFY_MS = 24 * 3_600_000;
-const RESET_MS = 3_600_000;
 
 const signupLimit = createRateLimiter({ limit: 5, windowMs: 3_600_000, globalLimit: 300 });
 const loginLimit = createRateLimiter({ limit: 20, windowMs: 15 * 60_000, globalLimit: 3000 });
 const forgotLimit = createRateLimiter({ limit: 5, windowMs: 3_600_000, globalLimit: 300 });
 
 const clean = (v: FormDataEntryValue | null, max = 200) => String(v ?? "").trim().slice(0, max);
-const firstName = (n: string) => n.split(" ")[0] || n;
-
-async function issueToken(learnerId: string, purpose: "verify_email" | "reset_password") {
-  const secret = newSecret();
-  await prisma.academyAuthToken.updateMany({ where: { learnerId, purpose, usedAt: null }, data: { usedAt: new Date() } });
-  await prisma.academyAuthToken.create({ data: { learnerId, purpose, tokenHash: hashToken(secret), expiresAt: new Date(Date.now() + (purpose === "verify_email" ? VERIFY_MS : RESET_MS)) } });
-  return secret;
-}
-
-async function mail(to: string, locale: string, kind: "verify" | "reset", name: string, url: string) {
-  const c = APP_AUTH_COPY[appLocale(locale)].mail;
-  const { html, text } = renderAppEmail({
-    locale,
-    heading: kind === "verify" ? c.verifyHeading : c.resetHeading,
-    body: (kind === "verify" ? c.verifyBody : c.resetBody).replace("{name}", firstName(name)),
-    button: { label: kind === "verify" ? c.verifyButton : c.resetButton, href: url },
-  });
-  return sendTransactional({ to, subject: kind === "verify" ? c.verifySubject : c.resetSubject, html, text, tag: kind === "verify" ? "verify_email" : "reset_password", locale });
-}
-
-export async function sendAppVerification(learner: { id: string; email: string; name: string; locale: string }) {
-  const l = appLocale(learner.locale);
-  return mail(learner.email, l, "verify", learner.name, absoluteUrl(appPath(l, `/verify-email/${await issueToken(learner.id, "verify_email")}`)));
-}
 
 export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppAuthState> {
   if (!(await appVisible())) return { error: "unavailable" };
@@ -150,8 +121,7 @@ export async function appForgot(_prev: AppAuthState, fd: FormData): Promise<AppA
   }
   const learner = EMAIL_RE.test(email) ? await prisma.academyLearner.findUnique({ where: { email } }) : null;
   if (learner && !learner.deletedAt) {
-    const l = appLocale(learner.locale);
-    await mail(learner.email, l, "reset", learner.name, absoluteUrl(appPath(l, `/reset/${await issueToken(learner.id, "reset_password")}`)));
+    await sendAppReset(learner);
   }
   // Same answer whether or not the account exists.
   return { ok: true, message: (await import("@/lib/academy/copy-auth")).AUTH_COPY[locale].forgot.sent };

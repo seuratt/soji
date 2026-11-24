@@ -134,7 +134,7 @@ async function deliver(kind: ServiceKind, account: Target): Promise<MailResult> 
       const { error } = await supabaseAdmin().auth.resend({ type: "signup", email: account.email, options: { emailRedirectTo: authCallbackUrl("signup", appLocale(account.locale), "app") } });
       return error ? { ok: false, provider: "supabase", error: error.message } : { ok: true, provider: "supabase" };
     }
-    const { sendAppVerification } = await import("@/app/actions/app-auth");
+    const { sendAppVerification } = await import("./auth-mail");
     return sendAppVerification(account);
   }
   const t = template(kind, account);

@@ -12,6 +12,9 @@ import { academyVisible } from "@/lib/academy/gate";
 import { TopBanner } from "@/components/app/top-banner";
 import { incidentBannerFor } from "@/lib/admin/incidents";
 
+/** Whole days left until `end` (request time; a server component renders once per request). */
+const daysUntil = (end: Date | null) => (end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) : null);
+
 /** Signed-in area with the sidebar (APP-021). Signed out → the app sign-in page. */
 export default async function ShellLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -38,7 +41,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
       paid={ent.paid}
       granted={ent.granted}
       readOnly={ent.readOnly}
-      trialDaysLeft={account.trialEndsAt ? Math.max(0, Math.ceil((account.trialEndsAt.getTime() - Date.now()) / 86_400_000)) : null}
+      trialDaysLeft={daysUntil(account.trialEndsAt)}
       locked={FEATURES.filter((f) => !ent.can(f, "view"))}
       hidden={[...((await academyVisible()) ? [] : ["academy"]), ...((await getAppSettings()).interviewEnabled ? [] : ["interview"]), ...((await getAppSettings()).plusEnabled || (await getAppSettings()).packsEnabled ? [] : ["human-review"])]}
       signOut={appLogout}

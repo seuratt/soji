@@ -11,19 +11,18 @@ import { prisma } from "@/lib/prisma";
 import { absoluteUrl } from "@/lib/site";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { getAcademySettings } from "@/lib/academy/settings";
-import { hashPassword, hashToken, newSecret, passwordProblem, verifyPassword } from "@/lib/academy/crypto";
+import { hashPassword, hashToken, passwordProblem, verifyPassword } from "@/lib/academy/crypto";
 import { endSession, getLearner, resolveSessionLearner, revokeAllSessions, senderIp, startSession } from "@/lib/academy/session";
 import { academyLocale, academyPath, fill } from "@/lib/academy/locale";
 import { AUTH_COPY } from "@/lib/academy/copy-auth";
 import { sendAcademyMail } from "@/lib/academy/mail";
+import { issueAuthToken, sendAcademyVerification } from "@/lib/academy/auth-tokens";
 
 export type AuthState = { error?: string; ok?: boolean; message?: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60_000;
-const VERIFY_MS = 24 * 3_600_000;
-const RESET_MS = 3_600_000;
 
 const signupLimit = createRateLimiter({ limit: 5, windowMs: 3_600_000, globalLimit: 300 });
 const loginLimit = createRateLimiter({ limit: 20, windowMs: 15 * 60_000, globalLimit: 3000 });
@@ -31,20 +30,6 @@ const forgotLimit = createRateLimiter({ limit: 5, windowMs: 3_600_000, globalLim
 
 const clean = (v: FormDataEntryValue | null, max = 200) => String(v ?? "").trim().slice(0, max);
 const cleanSrc = (v: FormDataEntryValue | null) => String(v ?? "").toLowerCase().replace(/[^a-z0-9._:/-]/g, "").slice(0, 80) || null;
-
-async function issueToken(learnerId: string, purpose: "verify_email" | "reset_password") {
-  const secret = newSecret();
-  await prisma.academyAuthToken.updateMany({ where: { learnerId, purpose, usedAt: null }, data: { usedAt: new Date() } });
-  await prisma.academyAuthToken.create({ data: { learnerId, purpose, tokenHash: hashToken(secret), expiresAt: new Date(Date.now() + (purpose === "verify_email" ? VERIFY_MS : RESET_MS)) } });
-  return secret;
-}
-
-export async function sendVerification(learner: { id: string; email: string; name: string; locale: string }) {
-  const l = academyLocale(learner.locale);
-  const c = AUTH_COPY[l].mail;
-  const url = absoluteUrl(academyPath(l, `/academy/verify-email/${await issueToken(learner.id, "verify_email")}`));
-  await sendAcademyMail({ to: learner.email, subject: c.verifySubject, text: fill(c.verifyBody, { name: learner.name.split(" ")[0] || learner.name, url }) });
-}
 
 export async function signup(_prev: AuthState, fd: FormData): Promise<AuthState> {
   if (!(await getAcademySettings()).enabled && !(await isAdmin())) return { error: "unavailable" };
@@ -70,7 +55,7 @@ export async function signup(_prev: AuthState, fd: FormData): Promise<AuthState>
   const learner = await prisma.academyLearner.create({
     data: { email, name, locale, passwordHash: hashPassword(password), newsletterOptIn: fd.get("newsletter") === "on", src: cleanSrc(fd.get("src")) },
   });
-  await sendVerification(learner).catch((e) => console.error("academy verify mail failed", e instanceof Error ? e.message : e));
+  await sendAcademyVerification(learner).catch((e) => console.error("academy verify mail failed", e instanceof Error ? e.message : e));
   await startSession(learner.id);
   redirect(academyPath(locale, "/academy/me?welcome=1"));
 }
@@ -122,7 +107,7 @@ export async function forgotPassword(_prev: AuthState, fd: FormData): Promise<Au
   if (learner && !learner.deletedAt) {
     const l = academyLocale(learner.locale);
     const c = AUTH_COPY[l].mail;
-    const url = absoluteUrl(academyPath(l, `/academy/reset/${await issueToken(learner.id, "reset_password")}`));
+    const url = absoluteUrl(academyPath(l, `/academy/reset/${await issueAuthToken(learner.id, "reset_password")}`));
     await sendAcademyMail({ to: learner.email, subject: c.resetSubject, text: fill(c.resetBody, { name: learner.name.split(" ")[0] || learner.name, url }) }).catch((e) => console.error("academy reset mail failed", e instanceof Error ? e.message : e));
   }
   // Same answer whether or not the account exists.
@@ -165,7 +150,7 @@ export async function resendVerification(): Promise<AuthState> {
   const l = await getLearner();
   if (!l || l.emailVerifiedAt) return { ok: true };
   if (!forgotLimit.check(`v:${l.id}`).ok) return { error: "rate_limited" };
-  await sendVerification(l).catch((e) => console.error("academy verify mail failed", e instanceof Error ? e.message : e));
+  await sendAcademyVerification(l).catch((e) => console.error("academy verify mail failed", e instanceof Error ? e.message : e));
   return { ok: true, message: AUTH_COPY[academyLocale(l.locale)].verify.sent };
 }
 

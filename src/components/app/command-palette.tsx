@@ -37,24 +37,23 @@ export function CommandPalette({ items, labels }: { items: PaletteItem[]; labels
     };
   }, []);
 
+  // Short queries show no applications; stale results are hidden below instead of being cleared from an effect.
+  const searching = q.trim().length >= 2;
   useEffect(() => {
-    if (q.trim().length < 2) {
-      setApps([]);
-      return;
-    }
+    if (!searching) return;
     const t = setTimeout(() => {
       searchApplications(q)
         .then((rows) => setApps(rows.map((r) => ({ id: `a-${r.id}`, label: r.company ? `${r.title} · ${r.company}` : r.title, group: labels.applications, href: items.find((i) => i.id === "applications")?.href ?? "#" }))))
         .catch(() => setApps([]));
     }, 200);
     return () => clearTimeout(t);
-  }, [q, items, labels.applications]);
+  }, [q, searching, items, labels.applications]);
 
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();
     const base = term ? items.filter((i) => `${i.label} ${i.keywords ?? ""}`.toLowerCase().includes(term)) : items;
-    return [...base, ...apps];
-  }, [q, items, apps]);
+    return [...base, ...(searching ? apps : [])];
+  }, [q, items, apps, searching]);
 
   const go = (i: PaletteItem | undefined) => {
     if (!i) return;

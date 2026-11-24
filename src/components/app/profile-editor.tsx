@@ -88,7 +88,8 @@ export function ProfileEditor({
     });
 
   const locked = !paid;
-  const SaveBar = ({ section, payload, allowFree = false }: { section: ProfileSection; payload: () => unknown; allowFree?: boolean }) =>
+  // A render helper, not a component: a component declared here would be a new type on every render and remount.
+  const saveBar = ({ section, payload, allowFree = false }: { section: ProfileSection; payload: () => unknown; allowFree?: boolean }) =>
     !locked || allowFree ? (
       <div className="flex justify-end border-t pt-4">
         <Button disabled={pending} onClick={() => save(section, payload())} className="bg-brand-button text-white hover:bg-brand-button/90">
@@ -151,7 +152,7 @@ export function ProfileEditor({
                   <Label htmlFor="p-summary">{c.about.summary}</Label>
                   <Textarea id="p-summary" rows={6} value={about.summary} maxLength={4000} disabled={locked} onChange={(e) => setAbout({ ...about, summary: e.target.value })} />
                 </div>
-                <SaveBar section="about" payload={() => ({ headline: about.headline || null, summary: about.summary || null })} />
+                {saveBar({ section: "about", payload: () => ({ headline: about.headline || null, summary: about.summary || null }) })}
               </>
             )}
 
@@ -199,10 +200,7 @@ export function ProfileEditor({
                     <Plus /> {c.add}
                   </Button>
                 )}
-                <SaveBar
-                  section="experience"
-                  payload={() => ({ items: exps.filter((e) => e.title.trim()).map((e) => ({ ...e, company: e.company || null, bullets: e.bullets.map((b) => b.trim()).filter(Boolean) })) })}
-                />
+                {saveBar({ section: "experience", payload: () => ({ items: exps.filter((e) => e.title.trim()).map((e) => ({ ...e, company: e.company || null, bullets: e.bullets.map((b) => b.trim()).filter(Boolean) })) }) })}
               </>
             )}
 
@@ -233,7 +231,7 @@ export function ProfileEditor({
                     <Plus /> {c.add}
                   </Button>
                 )}
-                <SaveBar section="education" payload={() => ({ items: edus.filter((e) => e.school.trim()).map((e) => ({ ...e, degree: e.degree || null, field: e.field || null })) })} />
+                {saveBar({ section: "education", payload: () => ({ items: edus.filter((e) => e.school.trim()).map((e) => ({ ...e, degree: e.degree || null, field: e.field || null })) }) })}
               </>
             )}
 
@@ -276,13 +274,10 @@ export function ProfileEditor({
                     </Button>
                   )}
                 </div>
-                <SaveBar
-                  section="skills"
-                  payload={() => ({
+                {saveBar({ section: "skills", payload: () => ({
                     skills: csv(skills).map((name) => ({ name })),
                     certificates: certs.filter((x) => !x.academy && x.name.trim()).map((x) => ({ name: x.name, issuer: x.issuer || null, date: x.date || null, url: x.url || null })),
-                  })}
-                />
+                  }) })}
               </>
             )}
 
@@ -343,7 +338,7 @@ export function ProfileEditor({
                   <Input id="p-ex" value={prefs.excludedPlatforms.join(", ")} disabled={locked} onChange={(e) => setPrefs({ ...prefs, excludedPlatforms: csv(e.target.value) })} />
                   <p className="text-xs text-muted-foreground">{c.prefs.excludedHint}</p>
                 </div>
-                <SaveBar section="preferences" payload={() => prefs} />
+                {saveBar({ section: "preferences", payload: () => prefs })}
               </>
             )}
 
@@ -432,11 +427,7 @@ export function ProfileEditor({
                     </Button>
                   )}
                 </div>
-                <SaveBar
-                  allowFree
-                  section="eligibility"
-                  payload={() => ({ country: elig.country || null, languages: elig.languages, workAuth: elig.workAuth.filter((w) => w.status.trim()), paymentMethods: elig.paymentMethods })}
-                />
+                {saveBar({ allowFree: true, section: "eligibility", payload: () => ({ country: elig.country || null, languages: elig.languages, workAuth: elig.workAuth.filter((w) => w.status.trim()), paymentMethods: elig.paymentMethods }) })}
               </>
             )}
 
@@ -465,7 +456,7 @@ export function ProfileEditor({
                     <Plus /> {c.add}
                   </Button>
                 )}
-                <SaveBar section="links" payload={() => ({ links: links.filter((l) => l.url.trim()) })} />
+                {saveBar({ section: "links", payload: () => ({ links: links.filter((l) => l.url.trim()) }) })}
               </>
             )}
           </fieldset>

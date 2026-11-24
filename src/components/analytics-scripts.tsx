@@ -11,6 +11,7 @@ export function AnalyticsScripts() {
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only state (storage, cookie or URL) read once after mount so the first client render matches the server HTML
     setEnabled(hasAnalyticsConsent());
 
     function onConsentChange(e: Event) {

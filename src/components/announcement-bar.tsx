@@ -34,6 +34,7 @@ export function AnnouncementBar({ items }: { items: BarItem[] }) {
   // Per-visitor conveniences: a closed bar stays closed for the session; subscribers do not see the signup item.
   useEffect(() => {
     try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only state (storage, cookie or URL) read once after mount so the first client render matches the server HTML
       if (window.sessionStorage.getItem(DISMISS_KEY)) setDismissed(true);
       const raw = window.localStorage.getItem(SUBSCRIBED_KEY);
       if (raw && (JSON.parse(raw) as { state?: string }).state === "subscribed") {

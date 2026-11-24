@@ -59,6 +59,7 @@ export function FreelanceCalculator({ rates, liveRates, countryCode }: Props) {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const get = (k: string) => q.get(k);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only state (storage, cookie or URL) read once after mount so the first client render matches the server HTML
     if (get("a")) setAmount(get("a")!);
     if (get("p") && ["hour", "day", "month", "year"].includes(get("p")!)) setPeriod(get("p") as Period);
     if (get("h")) setHours(get("h")!);

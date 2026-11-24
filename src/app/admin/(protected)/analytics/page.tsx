@@ -67,6 +67,9 @@ function sessionsPhrase(n: number, total: number) {
   return n === 1 ? "1 session" : `${n} sessions`;
 }
 
+/** Request-time cutoff (server component, rendered once per request). */
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+
 export default async function AdminAnalyticsPage({
   searchParams,
 }: {
@@ -84,7 +87,7 @@ export default async function AdminAnalyticsPage({
   const feeds = await summarizeFeedHits(days).catch(() => null);
   const aiHealth = await getAiHealth();
   const funnel = await applyFunnel(days).catch(() => []);
-  const since30 = new Date(Date.now() - 30 * 86_400_000);
+  const since30 = daysAgo(30);
   const [subs, lifecycle] = await Promise.all([
     prisma.newsletterSubscriber.findMany({ select: { signupSource: true, createdAt: true, unsubscribedAt: true } }).catch(() => []),
     prisma.emailLog.groupBy({ by: ["kind", "status"], where: { kind: { in: ["WELCOME", "DAY3"] }, createdAt: { gte: since30 } }, _count: true }).catch(() => []),

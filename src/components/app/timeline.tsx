@@ -10,23 +10,8 @@ export type TimelineItem = { id: string; title: string; meta?: string; at?: stri
  * Vertical history (order-timeline reference, image 1): "in progress" first, finished steps struck through below,
  * older finished steps folded behind "N items hidden". Used for the state history of an application (DS10).
  */
-export function Timeline({
-  items,
-  labels,
-  visibleDone = 3,
-}: {
-  items: TimelineItem[];
-  /** `hidden` uses {n} for the count (plain strings so a server page can pass them). */
-  labels: { inProgress: string; done: string; hidden: string };
-  visibleDone?: number;
-}) {
-  const [open, setOpen] = useState(false);
-  const active = items.filter((i) => i.state !== "done");
-  const done = items.filter((i) => i.state === "done");
-  const shownDone = open ? done : done.slice(0, visibleDone);
-  const hidden = done.length - shownDone.length;
-
-  const Row = ({ it }: { it: TimelineItem }) => (
+function Row({ it }: { it: TimelineItem }) {
+  return (
     <li className="relative flex gap-3 pb-4 last:pb-0">
       <span
         className={cn(
@@ -47,8 +32,10 @@ export function Timeline({
       </div>
     </li>
   );
+}
 
-  const Group = ({ label, list }: { label: string; list: TimelineItem[] }) =>
+function Group({ label, list }: { label: string; list: TimelineItem[] }) {
+  return (
     list.length ? (
       <div>
         <p className="mb-2 pl-8 text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
@@ -58,7 +45,25 @@ export function Timeline({
           ))}
         </ol>
       </div>
-    ) : null;
+    ) : null
+  );
+}
+
+export function Timeline({
+  items,
+  labels,
+  visibleDone = 3,
+}: {
+  items: TimelineItem[];
+  /** `hidden` uses {n} for the count (plain strings so a server page can pass them). */
+  labels: { inProgress: string; done: string; hidden: string };
+  visibleDone?: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const active = items.filter((i) => i.state !== "done");
+  const done = items.filter((i) => i.state === "done");
+  const shownDone = open ? done : done.slice(0, visibleDone);
+  const hidden = done.length - shownDone.length;
 
   return (
     <div className="flex flex-col gap-5">

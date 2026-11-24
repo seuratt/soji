@@ -32,6 +32,7 @@ export function TopBanner({
   useEffect(() => {
     if (!dismissKey) return;
     try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only state (storage, cookie or URL) read once after mount so the first client render matches the server HTML
       if (sessionStorage.getItem(`banner:${dismissKey}`) === "1") setHidden(true);
     } catch {}
   }, [dismissKey]);

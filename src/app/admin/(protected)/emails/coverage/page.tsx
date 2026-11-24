@@ -112,7 +112,7 @@ export default async function EmailCoveragePage() {
       <section className="mt-8">
         <h2 className="text-base font-semibold">Sends per day (last 14 days, application emails only)</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Hostinger limits outgoing mail. "Rate-limited" counts attempts the server refused with the rate-limit error; those people are retried every 30 minutes.
+          Hostinger limits outgoing mail. &ldquo;Rate-limited&rdquo; counts attempts the server refused with the rate-limit error; those people are retried every 30 minutes.
         </p>
         <Table className="mt-3">
           <TableHeader><TableRow><TableHead>Day (UTC)</TableHead><TableHead>Sent</TableHead><TableHead>Confirmations</TableHead><TableHead>Reminders</TableHead><TableHead>Failed</TableHead><TableHead>Rate-limited</TableHead></TableRow></TableHeader>

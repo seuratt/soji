@@ -148,7 +148,13 @@ O objetivo é pôr em produção todo o código feito desde 18/11 (último deplo
 ## Fase F · Rede de segurança (30 dias)
 
 - [ ] Tabelas da app no MySQL ficam **congeladas** (nenhuma escrita) durante 30 dias
-- [ ] Rollback documentado: `APP_DB=mysql` + build → cerca de 1 min. Avisar que o que foi escrito no Supabase depois do corte não volta sozinho.
+- [ ] Rollback documentado: `APP_DB=mysql` + build → cerca de 1 min. O que foi escrito no Supabase depois do corte volta com `scripts/rollback-to-mysql.ts` (APP-137, ensaiado localmente):
+  1. Fechar escritas: `app_enabled` OFF (ou manutenção) para a cópia não correr com a App a escrever.
+  2. `npx tsx scripts/rollback-to-mysql.ts` (simulação: conta o que muda) e depois `--apply`.
+  3. Ordem: copia primeiro os recibos de auditoria pendentes (outbox), depois cria/atualiza por id em ordem de dependências, e no fim apaga do MySQL o que foi eliminado no Supabase (filhos antes de pais). Contas nunca são apagadas (anonimizadas dos dois lados). Espelhos de vagas ficam de fora (o MySQL é a fonte).
+  4. Passwords: o hash MySQL fica só para quem ainda tem `LegacyCredential` (nunca entrou no Supabase). Quem entrou ou se registou no Supabase fica sem hash no MySQL e usa "Esqueci a password".
+  5. Correr a cópia duas vezes: a segunda tem de dar 0 criadas, 0 alteradas, 0 apagadas.
+  6. Só então `APP_DB=mysql` + build. Hoje o guarda do script só aceita as bases locais de ensaio; correr em produção exige o "sim" do Pedro e uma alteração revista do guarda.
 - [ ] Vigiar diariamente na 1.ª semana: erros, logins, webhooks do Stripe, avisos do Supabase (`get_advisors`)
 - [ ] Ao dia 30, com o "sim" do Pedro: backup final das tabelas da app no MySQL e depois apagá-las
 

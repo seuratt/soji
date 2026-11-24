@@ -15,7 +15,7 @@ describe.skipIf(process.env.SOJI_APP133_MYSQL_TEST !== "1")("APP-133 accounts ag
   const at = (days: number) => new Date(now + days * 86_400_000);
   let connected = false;
   const email = (local: string) => `${prefix}-${local}@example.test`;
-  const expectedApp = 129;
+  const expectedApp = 132;
 
   const special: Prisma.AcademyLearnerCreateManyInput[] = [
     { name: "Ágata Antiga", email: email("historic"), src: "app", createdAt: at(-100) },
@@ -29,6 +29,10 @@ describe.skipIf(process.env.SOJI_APP133_MYSQL_TEST !== "1")("APP-133 accounts ag
     { name: "Verificação pendente 100x areal", email: email("wildcard"), src: "app" },
     { name: "Academy puro", email: email("academy"), src: "academy", paidAt: at(-10) },
     { name: "Legado sem origem", email: email("unknown-academy"), src: null },
+    // APP-136: offered PRO is its own state; an ended offer reads as read-only; Stripe still wins over a running offer.
+    { name: "PRO oferecido", email: email("offered"), src: "academy", proGrantEndsAt: at(10) },
+    { name: "Oferta terminada", email: email("offer-ended"), src: "academy", proGrantEndsAt: at(-1) },
+    { name: "Paga com oferta", email: email("offer-paid"), src: "app", plan: "ACTIVE", currentPeriodEnd: at(20), stripeSubId: `sub-${prefix}-paid`, proGrantEndsAt: at(10) },
     { name: "Conta desativada com dados antigos", email: email("removed"), src: "app", deletedAt: at(-1), plan: "ACTIVE" },
   ];
 
@@ -68,7 +72,7 @@ describe.skipIf(process.env.SOJI_APP133_MYSQL_TEST !== "1")("APP-133 accounts ag
     const first = await readAppAccounts({ sort: "email", size: "50", q: prefix });
     const next = await readAppAccounts({ sort: "email", size: "50", q: prefix, page: "2" });
     const last = await readAppAccounts({ sort: "email", size: "50", q: prefix, page: "999" });
-    expect([first.rows.length, next.rows.length, last.rows.length, last.filters.page]).toEqual([50, 50, 29, 3]);
+    expect([first.rows.length, next.rows.length, last.rows.length, last.filters.page]).toEqual([50, 50, 32, 3]);
     const sorted = [...first.rows, ...next.rows, ...last.rows].map(row => row.email);
     expect(new Set(sorted).size).toBe(expectedApp);
     expect(sorted).toEqual([...sorted].sort());
@@ -78,12 +82,16 @@ describe.skipIf(process.env.SOJI_APP133_MYSQL_TEST !== "1")("APP-133 accounts ag
   it("filters on effective access, verified email and the recorded origin", async () => {
     operator = users[0];
     const readOnly = await readAppAccounts({ state: "readonly" });
-    expect(readOnly.rows.map(row => row.email).sort()).toEqual([email("expired"), email("used")]);
+    expect(readOnly.rows.map(row => row.email).sort()).toEqual([email("expired"), email("offer-ended"), email("used")]);
+    const offered = await readAppAccounts({ state: "offered" });
+    expect(offered.rows).toEqual([expect.objectContaining({ email: email("offered"), state: "offered", hasStripeSubscription: false })]);
+    expect((await readAppAccounts({ state: "active" })).rows.map(row => row.email)).toContain(email("offer-paid"));
+    expect((await readAppAccounts({ state: "free" })).rows.map(row => row.email)).not.toContain(email("offered"));
     const late = await readAppAccounts({ state: "late" });
     expect(late.rows).toEqual([expect.objectContaining({ email: email("grace"), state: "late", hasStripeSubscription: true })]);
     expect(JSON.stringify(late)).not.toContain(`sub-${prefix}`);
     const legacy = await readAppAccounts({ origin: "academy", verification: "pending" });
-    expect(legacy.rows.map(row => row.email).sort()).toEqual([email("legacy"), email("used"), email("waiting")]);
+    expect(legacy.rows.map(row => row.email).sort()).toEqual([email("legacy"), email("offer-ended"), email("offered"), email("used"), email("waiting")]);
     expect((await readAppAccounts({ origin: "unknown" })).rows).toEqual([expect.objectContaining({ email: email("unknown"), origin: "unknown" })]);
     expect((await readAppAccounts({ verification: "confirmed" })).total).toBe(60);
     expect((await readAppAccounts({ scope: "academy" })).rows.map(row => row.email).sort()).toEqual([email("academy"), email("unknown-academy")]);

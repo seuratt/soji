@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FEATURES, getEntitlement, type AccountLike } from "./entitlements";
 import { grantConflict, grantStatus, type GrantAccount } from "./pro-grant";
+import { boughtCourse, hasPaid } from "@/lib/academy/access";
 
 const NOW = new Date("2026-11-24T12:00:00Z");
 const DAY = 86_400_000;
@@ -72,5 +73,15 @@ describe("grantStatus", () => {
     expect(grantStatus({ startsAt: at(-31), endsAt: at(-1), revokedAt: null }, NOW)).toBe("ENDED");
     expect(grantStatus({ startsAt: at(-1), endsAt: at(29), revokedAt: NOW }, NOW)).toBe("REVOKED");
     expect(grantStatus({ startsAt: at(1), endsAt: at(31), revokedAt: null }, NOW)).toBe("SCHEDULED");
+  });
+});
+
+describe("Academy access (APP-137 regression)", () => {
+  const learner = (o: Record<string, unknown> = {}) => ({ paidAt: null, refundedAt: null, plan: "FREE", trialEndsAt: null, trialUsedAt: null, currentPeriodEnd: null, ...o });
+  it("offered PRO opens the paid course while it runs and closes it at the end; a bought course stays", () => {
+    expect(hasPaid(learner({ proGrantEndsAt: new Date(Date.now() + DAY) }))).toBe(true);
+    expect(hasPaid(learner({ proGrantEndsAt: new Date(Date.now() - 1) }))).toBe(false);
+    const bought = learner({ paidAt: at(-40), proGrantEndsAt: new Date(Date.now() - 1) });
+    expect([hasPaid(bought), boughtCourse(bought)]).toEqual([true, true]);
   });
 });

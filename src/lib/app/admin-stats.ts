@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 export async function appAdminStats(now = new Date()) {
   const since30 = new Date(now.getTime() - 30 * DAY);
   const since7 = new Date(now.getTime() - 7 * DAY);
-  const [byPlan, appAccounts, onboarded, trials7, paid30, cancels30, reasons, waitlist, occupied] = await Promise.all([
+  const [byPlan, appAccounts, onboarded, trials7, paid30, cancels30, reasons, waitlist, occupied, offered] = await Promise.all([
     appDb().academyLearner.groupBy({ by: ["plan"], where: { deletedAt: null }, _count: true }),
     appDb().academyLearner.count({ where: { deletedAt: null, OR: [appAccountEvidence, { appInvitations: { some: { acceptedAt: { not: null } } } }] } }),
     appDb().academyLearner.count({ where: { deletedAt: null, onboardingStep: { gte: 5 } } }),
@@ -23,12 +23,15 @@ export async function appAdminStats(now = new Date()) {
     appDb().cancelReason.groupBy({ by: ["reason"], _count: true }),
     appDb().academyLearner.count({ where: { deletedAt: null, waitlistAt: { not: null }, plan: "FREE" } }),
     getAppSettings().then((settings) => occupiedSeats(appDb(), now, settings.trialEmailsEnabled)),
+    // APP-136: offered PRO running now, without a live Stripe subscription. Never counted as paying.
+    appDb().academyLearner.count({ where: { deletedAt: null, proGrantEndsAt: { gt: now }, plan: { notIn: ["ACTIVE", "PAST_DUE", "CANCELED_UNTIL_END"] } } }),
   ]);
   const plans = Object.fromEntries(PLANS.map((p) => [p, 0])) as Record<(typeof PLANS)[number], number>;
   for (const r of byPlan) if (r.plan in plans) plans[r.plan as keyof typeof plans] = r._count;
   return {
     plans,
     seatsUsed: occupied.size,
+    offered,
     appAccounts,
     onboarded,
     trials7,

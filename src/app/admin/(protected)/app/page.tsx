@@ -57,14 +57,14 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
       </SectionCard>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Paying + trial seats" value={`${s.seatsUsed} / ${settings.seatCap}`} icon={<Users />} info="TRIAL + ACTIVE + PAST_DUE against the seat cap (spec §9.7)." progress={settings.seatCap ? (s.seatsUsed / settings.seatCap) * 100 : 0} />
+        <KpiCard label="Seats in use" value={`${s.seatsUsed} / ${settings.seatCap}`} icon={<Users />} info="Trial, paying, pending checkout, offered PRO and invitations that still hold an offer, against the seat cap (spec §9.7, APP-136)." progress={settings.seatCap ? (s.seatsUsed / settings.seatCap) * 100 : 0} />
         <KpiCard label="Received, last 30 days" value={eur(s.revenue30Cents)} icon={<CreditCard />} footer={`${s.payments30} payments · from SubEvent PAID`} />
         <KpiCard label="Trials started, 7 days" value={s.trials7} icon={<UserPlus />} />
         <KpiCard label="Cancellations, 30 days" value={s.cancels30} icon={<LogOut />} />
         <KpiCard label="App accounts" value={s.appAccounts} icon={<Users />} footer={`${s.onboarded} finished onboarding`} />
         <KpiCard label="Waiting list" value={s.waitlist} icon={<Hourglass />} />
         <KpiCard label="Active / past due" value={`${s.plans.ACTIVE} / ${s.plans.PAST_DUE}`} icon={<ListChecks />} footer={`Ending at period end: ${s.plans.CANCELED_UNTIL_END}`} />
-        <KpiCard label="Free accounts" value={s.plans.FREE} icon={<Users />} footer="Includes Academy-only accounts" />
+        <KpiCard label="Free accounts" value={s.plans.FREE} icon={<Users />} footer={`Includes Academy-only accounts · ${s.offered} with offered PRO (not paying)`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

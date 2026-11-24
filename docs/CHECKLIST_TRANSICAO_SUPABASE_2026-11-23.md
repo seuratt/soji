@@ -191,3 +191,17 @@ Nada de código. Só o "sim" do Pedro para o deploy.
 - **Supabase local:** `supabase start` (portas 554xx, `supabase/config.toml`) e `scripts/test-integration.sh` correm todas as suites mais o ensaio do corte. A fase C pode ser feita com uma cópia da produção.
 - **Migrações Supabase novas, por aplicar na produção:** `20261123200000_invites_external_audit_outbox`, `20261123210000_legacy_credential`, `20261123220000_cleanup_audit_kinds`. A última corrige um bug: eliminar uma conta com pedidos de suporte falhava em Postgres.
 - **Antes do deploy:** `APP_ADMIN_BOOTSTRAP_EMAILS` na Hostinger e um cron `POST /api/cron/app-support` (envios, cópia da auditoria e limpezas).
+
+## Atualização 24/11 · backoffice completo (APP-135 a 147)
+
+Todos os tickets do plano de backoffice estão em REVIEW no ramo `feat/backoffice-support-accounts`. Antes do deploy, além do que já está acima:
+
+- [ ] Aplicar no Supabase de produção, por ordem, as migrações pendentes: `20261123200000_invites_external_audit_outbox`, `20261123210000_legacy_credential`, `20261123220000_cleanup_audit_kinds`, `20261124090000_pro_grant`, `20261124120000_billing_state`, `20261124140000_service_message`, `20261124160000_support_incidents`, `20261124180000_subscription_change`. No MySQL as tabelas e colunas novas entram sozinhas pelos `APP_STEPS` no arranque.
+- [ ] Variáveis da Hostinger (lista completa, a API substitui todas): juntar `APP_ADMIN_BOOTSTRAP_EMAILS`.
+- [ ] Cron `POST /api/cron/app-support` (copia recibos de auditoria e trata limpezas pendentes).
+- [ ] Stripe live: confirmar que existem os preços mensal e anual de cada grupo (19/190, 24/240, 29/290 e regionais) no produto `prod_VcBFPioSlqq5eR`, porque a mudança de cadência procura o par do mesmo grupo. Sem o par, a ficha diz "Não existe o preço equivalente".
+- [ ] Webhook Stripe live com os eventos `customer.subscription.*`, `invoice.paid`, `invoice.payment_failed`, `checkout.session.*`.
+- [ ] Contas com o antigo "plano de teste" (`plan = ACTIVE` sem `stripeSubId`) em produção: decidir se passam a PRO oferecido (origem TEST) ou a FREE.
+- [ ] Sandbox: `SOJI_STRIPE_SANDBOX=1 sh scripts/test-integration.sh` com `.env.stripe-test` (chave de teste, fora do git) volta a validar APP-138/139/147 contra o Stripe de teste.
+- [ ] APP-140 (QA da F1 e checklist de deploy) continua por fazer.
+

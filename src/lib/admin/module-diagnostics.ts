@@ -1,0 +1,58 @@
+import { AI_REQUESTS_PER_WEEK } from "@/lib/app/cv-ai/core";
+import { PER_WEEK as INTERVIEWS_PER_WEEK } from "@/lib/app/interview/core";
+import { appDb } from "@/lib/app/db";
+
+/**
+ * APP-143 · Per-account diagnostics for support: Market Match, CV AI and interview queues, human reviews, Academy and
+ * notifications. States, attempts, technical IDs and a short error only: never CV content, answers, feedback, job lists or
+ * notification text. The caller has already checked the account file capabilities.
+ */
+const DAY = 86_400_000;
+const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
+/** First line of an error, without addresses, so it can be pasted into an escalation. */
+export const errorSummary = (e: string | null | undefined) => e ? e.split("\n")[0]!.replace(EMAIL, "[email]").slice(0, 120) : null;
+const leaseExpired = (r: { status: string; leaseUntil: Date | null }, now: Date) => r.status === "CLAIMED" && !!r.leaseUntil && r.leaseUntil < now;
+const monday = (now: Date) => {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d;
+};
+
+export async function readModuleDiagnostics(accountId: string, now = new Date()) {
+  const db = appDb();
+  const week = monday(now);
+  const [weekly, cvAi, cvAiWeek, interviews, interviewsWeek, reviews, progress, certificates, notifications] = await Promise.all([
+    db.weeklyMatch.findMany({
+      where: { accountId }, orderBy: { weekOf: "desc" }, take: 4,
+      select: { id: true, weekOf: true, status: true, priority: true, attempts: true, claimedAt: true, leaseUntil: true, deliveredAt: true, emailedAt: true, lateNotifiedAt: true, error: true, jobs: true },
+    }),
+    db.aiCvRequest.findMany({
+      where: { accountId }, orderBy: { createdAt: "desc" }, take: 5,
+      select: { id: true, kind: true, targetLocale: true, status: true, attempts: true, leaseUntil: true, createdAt: true, finishedAt: true, error: true },
+    }),
+    db.aiCvRequest.count({ where: { accountId, weekOf: week, status: { not: "FAILED" } } }),
+    db.interviewSim.findMany({
+      where: { accountId, status: { not: "DRAFT" } }, orderBy: { createdAt: "desc" }, take: 5,
+      select: { id: true, status: true, attempts: true, leaseUntil: true, submittedAt: true, doneAt: true, error: true },
+    }),
+    db.interviewSim.count({ where: { accountId, submittedAt: { gte: week } } }),
+    db.humanReview.findMany({ where: { accountId }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, kind: true, via: true, status: true, createdAt: true, doneAt: true } }),
+    db.academyProgress.count({ where: { learnerId: accountId, completedAt: { not: null } } }),
+    db.academyCertificate.count({ where: { learnerId: accountId } }),
+    db.appNotification.findMany({ where: { accountId }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, kind: true, readAt: true, createdAt: true } }),
+  ]);
+  return {
+    weekly: weekly.map(({ jobs, error, ...w }) => {
+      const due = new Date(w.weekOf.getTime() + DAY); // delivered on the Monday; late from Tuesday
+      return {
+        ...w, items: Array.isArray(jobs) ? jobs.length : 0, error: errorSummary(error), stuck: leaseExpired(w, now),
+        late: !["DELIVERED", "SKIPPED"].includes(w.status) && now > due, noticeSent: !!w.emailedAt || !!w.lateNotifiedAt,
+      };
+    }),
+    cvAi: { quota: AI_REQUESTS_PER_WEEK, usedThisWeek: cvAiWeek, rows: cvAi.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now) })) },
+    interviews: { quota: INTERVIEWS_PER_WEEK, usedThisWeek: interviewsWeek, rows: interviews.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now) })) },
+    reviews,
+    academy: { modulesDone: progress, certificates },
+    notifications,
+  };
+}

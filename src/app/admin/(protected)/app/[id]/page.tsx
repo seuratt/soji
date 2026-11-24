@@ -10,11 +10,13 @@ import { StatusPill, type Tone } from "@/components/admin/status-pill";
 import { ResponsiveTable } from "@/components/admin/responsive-table";
 import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InvitationPill, InvitationTimestamp } from "../invitation-presentation";
 import { editSubscriber, forceDowngrade, giveCredit, grantPro, grantTestPlan, revokePro } from "../../../subscriber-actions";
 import { sendServiceMessageAction } from "../../../service-message-actions";
+import { weeklyAction } from "../../../app-actions";
 
 export const dynamic = "force-dynamic";
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "—");
@@ -45,6 +47,12 @@ const auditReasons: Record<string, string> = {
   ...resolveReasons, ...reopenReasons,
 };
 const ticketRef = (id: string) => `SA-${id.slice(-8)}`;
+const queueStates: Record<string, string> = {
+  QUEUED: "Em fila", CLAIMED: "Em processamento", READY: "Pronto a entregar", DELIVERED: "Entregue", FAILED: "Falhou",
+  SKIPPED: "Saltado", DONE: "Concluído", REQUESTED: "Pedido", IN_PROGRESS: "Em curso", CANCELLED: "Cancelado",
+};
+const queueTone = (status: string, flagged: boolean): Tone => flagged || status === "FAILED" ? "warning"
+  : ["DELIVERED", "DONE", "READY"].includes(status) ? "success" : status === "SKIPPED" || status === "CANCELLED" ? "neutral" : "info";
 const serviceKinds: Record<string, string> = { PAYMENT_INSTRUCTIONS: "Instruções de pagamento", VERIFY_EMAIL: "Confirmação de email" };
 const serviceStates: Record<string, { label: string; tone: Tone }> = {
   QUEUED: { label: "Em fila", tone: "info" }, ACCEPTED: { label: "Aceite pelo fornecedor", tone: "success" },
@@ -101,7 +109,7 @@ export default async function SubscriberPage({ params, searchParams }: { params:
   const fromSupport = origin.from === "support";
   const {
     account: acc, accessSummary, profile, events, apps, weekly, audit, conversations, conversationCount,
-    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant, billing, service,
+    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant, billing, service, diagnostics, canRequeue,
   } = await readSubscriberFile(id, fromSupport ? origin.ticket : undefined);
   const serviceOutcome = typeof origin.msg === "string" && Object.hasOwn(serviceRefusals, origin.msg) ? serviceRefusals[origin.msg] : undefined;
   const proOutcome = typeof origin.pro === "string" ? origin.pro : undefined;
@@ -296,6 +304,58 @@ export default async function SubscriberPage({ params, searchParams }: { params:
             <p className="text-xs text-muted-foreground">{proGrant.conflict ? grantFeedback[proGrant.conflict] : "30 dias de 24 h a partir da confirmação. Ocupa um lugar enquanto durar."}</p>
             <ConfirmSubmit message="Oferecer 30 dias de PRO a esta conta, sem cobrança?" disabled={!!proGrant.conflict}>Oferecer PRO</ConfirmSubmit>
           </form>)}
+        </SectionCard>
+      </section>}
+
+      {diagnostics && <section id="diagnostics" className="scroll-mt-24">
+        <SectionCard title="Diagnóstico dos módulos" description="Estado das filas desta conta. Sem conteúdo de CV, respostas ou vagas; o ID técnico serve para escalar.">
+          <div className="grid gap-4 xl:grid-cols-3">
+            <div className="grid content-start gap-2">
+              <h3 className="text-sm font-semibold">Market Match semanal</h3>
+              {diagnostics.weekly.length ? <ul className="grid gap-2">{diagnostics.weekly.map((w) => <li key={w.id} className="grid gap-1 rounded-lg border p-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusPill tone={queueTone(w.status, w.late || w.stuck)} className={contrast[queueTone(w.status, w.late || w.stuck)]}>{queueStates[w.status] ?? w.status}</StatusPill>
+                  <span>Semana de {day(w.weekOf)}</span>
+                  {w.late && <span className="font-medium text-amber-900 dark:text-amber-300">Atrasado</span>}
+                  {w.stuck && <span className="font-medium text-amber-900 dark:text-amber-300">Processamento parado</span>}
+                </div>
+                <span className="text-muted-foreground">{w.items} vagas · {w.attempts} tentativas · aviso {w.noticeSent ? "enviado" : "não enviado"}{w.deliveredAt ? ` · entregue ${dateTime.format(w.deliveredAt)}` : ""}</span>
+                {w.error && <span className="wrap-anywhere text-muted-foreground">Erro: {w.error}</span>}
+                <code className="text-[11px] text-muted-foreground">{w.id}</code>
+                {canRequeue && (w.status === "FAILED" || w.stuck) && <form action={weeklyAction}>
+                  <input type="hidden" name="id" value={w.id} /><input type="hidden" name="op" value="requeue" />
+                  <ConfirmSubmit message="Voltar a pôr este Market Match na fila? Fica registado.">Voltar a pôr na fila</ConfirmSubmit>
+                </form>}
+              </li>)}</ul> : <p className="text-xs text-muted-foreground">Sem Market Match.</p>}
+            </div>
+            <div className="grid content-start gap-2">
+              <h3 className="text-sm font-semibold">CV com IA <span className="font-normal text-muted-foreground">· {diagnostics.cvAi.usedThisWeek}/{diagnostics.cvAi.quota} esta semana</span></h3>
+              {diagnostics.cvAi.rows.length ? <ul className="grid gap-2">{diagnostics.cvAi.rows.map((r) => <li key={r.id} className="grid gap-1 rounded-lg border p-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusPill tone={queueTone(r.status, r.stuck)} className={contrast[queueTone(r.status, r.stuck)]}>{queueStates[r.status] ?? r.status}</StatusPill>
+                  <span>{r.kind === "LANGUAGE" ? `Outra língua (${r.targetLocale})` : "Revisão"}</span>
+                </div>
+                <span className="text-muted-foreground">{r.attempts} tentativas · pedido {dateTime.format(r.createdAt)}{r.finishedAt ? ` · fim ${dateTime.format(r.finishedAt)}` : ""}</span>
+                {r.error && <span className="wrap-anywhere text-muted-foreground">Erro: {r.error}</span>}
+                <code className="text-[11px] text-muted-foreground">{r.id}</code>
+              </li>)}</ul> : <p className="text-xs text-muted-foreground">Sem pedidos.</p>}
+            </div>
+            <div className="grid content-start gap-2">
+              <h3 className="text-sm font-semibold">Entrevistas <span className="font-normal text-muted-foreground">· {diagnostics.interviews.usedThisWeek}/{diagnostics.interviews.quota} esta semana</span></h3>
+              {diagnostics.interviews.rows.length ? <ul className="grid gap-2">{diagnostics.interviews.rows.map((r) => <li key={r.id} className="grid gap-1 rounded-lg border p-2 text-xs">
+                <StatusPill tone={queueTone(r.status, r.stuck)} className={cn("w-fit", contrast[queueTone(r.status, r.stuck)])}>{queueStates[r.status] ?? r.status}</StatusPill>
+                <span className="text-muted-foreground">{r.attempts} tentativas{r.submittedAt ? ` · enviada ${dateTime.format(r.submittedAt)}` : ""}{r.doneAt ? ` · fim ${dateTime.format(r.doneAt)}` : ""}</span>
+                {r.error && <span className="wrap-anywhere text-muted-foreground">Erro: {r.error}</span>}
+                <code className="text-[11px] text-muted-foreground">{r.id}</code>
+              </li>)}</ul> : <p className="text-xs text-muted-foreground">Sem entrevistas submetidas.</p>}
+            </div>
+          </div>
+          <dl className="mt-4 grid gap-2 border-t pt-3 sm:grid-cols-3">
+            {fact("Revisões humanas", diagnostics.reviews.length ? diagnostics.reviews.map((r) => queueStates[r.status] ?? r.status).join(", ") : "Nenhuma")}
+            {fact("Academy", `${diagnostics.academy.modulesDone} módulos · ${diagnostics.academy.certificates} certificados`)}
+            {fact("Notificações recentes", diagnostics.notifications.length ? `${diagnostics.notifications.filter((n) => !n.readAt).length} por ler de ${diagnostics.notifications.length}` : "Nenhuma")}
+          </dl>
+          {canRequeue && <Link href="/admin/app/weekly" prefetch={false} className="mt-3 inline-block text-sm underline underline-offset-4">Abrir a fila do Market Match</Link>}
         </SectionCard>
       </section>}
 

@@ -58,6 +58,7 @@ export const ACCOUNT_TABLES = [
   "proGrant",
   "billingState",
   "serviceMessage",
+  "supportIncidentNotice",
 ] as const;
 
 /** Everything SOJI holds about the account, as one JSON document (the CV file is included as base64). */
@@ -241,6 +242,7 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.proGrant.deleteMany({ where: { accountId } }),
     client.billingState.deleteMany({ where: { accountId } }),
     client.serviceMessage.deleteMany({ where: { accountId } }),
+    client.supportIncidentNotice.deleteMany({ where: { accountId } }),
     // The founder-list row is its own sign-up (by e-mail): only the link to this account goes.
     client.proWaitlist.updateMany({ where: { OR: [{ accountId }, { linkAccountId: accountId }] }, data: { accountId: null, linkAccountId: null, linkTokenHash: null, linkTokenAt: null } }),
     // Same anonymisation as the Academy's deleteAccount (certificates stay valid without a name).

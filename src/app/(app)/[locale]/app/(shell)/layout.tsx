@@ -9,6 +9,8 @@ import { currentAccess } from "@/lib/app/entitlements-server";
 import { FEATURES } from "@/lib/app/entitlements";
 import { appLogout } from "@/app/actions/app-auth";
 import { academyVisible } from "@/lib/academy/gate";
+import { TopBanner } from "@/components/app/top-banner";
+import { incidentBannerFor } from "@/lib/admin/incidents";
 
 /** Signed-in area with the sidebar (APP-021). Signed out → the app sign-in page. */
 export default async function ShellLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
@@ -23,6 +25,9 @@ export default async function ShellLayout({ children, params }: { children: Reac
     redirect(appPath(locale, next ? `/login?next=${encodeURIComponent(next)}` : "/login"));
   }
   const copy = APP_COPY[appLocale(locale)];
+  // APP-145: only people with a ticket linked to an open incident see its public message. Never blocks the page.
+  const incident = await incidentBannerFor(account).catch(() => null);
+  const dismiss = { pt: "Fechar aviso", es: "Cerrar aviso", en: "Dismiss notice" }[appLocale(locale)];
   return (
     <AppShell
       locale={locale}
@@ -38,6 +43,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
       hidden={[...((await academyVisible()) ? [] : ["academy"]), ...((await getAppSettings()).interviewEnabled ? [] : ["interview"]), ...((await getAppSettings()).plusEnabled || (await getAppSettings()).packsEnabled ? [] : ["human-review"])]}
       signOut={appLogout}
     >
+      {incident && <div className="mb-4"><TopBanner tone="info" dismissKey={incident.key} dismissLabel={dismiss}>{incident.message}</TopBanner></div>}
       {children}
     </AppShell>
   );

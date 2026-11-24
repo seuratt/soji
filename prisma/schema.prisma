@@ -961,6 +961,69 @@ model ServiceMessage {
   @@index([kind, reference])
 }
 
+/// APP-145 · An incident groups support tickets about the same problem. Description and updates' notes are internal;
+/// only publicPt/En/Es reach the affected people (banner + bell), versioned so a resend never repeats a version.
+model SupportIncident {
+  id          String    @id @default(cuid())
+  title       String    @db.VarChar(160)
+  description String?   @db.Text
+  /// OPEN | MONITORING | RESOLVED
+  status      String    @default("OPEN") @db.VarChar(12)
+  ownerEmail  String    @db.VarChar(191)
+  startedAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+  version     Int       @default(0)
+  publicPt    String?   @db.VarChar(300)
+  publicEn    String?   @db.VarChar(300)
+  publicEs    String?   @db.VarChar(300)
+  updatedAt   DateTime  @updatedAt
+
+  tickets SupportIncidentTicket[]
+  updates SupportIncidentUpdate[]
+
+  @@index([status, startedAt])
+}
+
+model SupportIncidentTicket {
+  ticketId   String   @id
+  incidentId String
+  linkedBy   String   @db.VarChar(191)
+  linkedAt   DateTime @default(now())
+
+  incident SupportIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  ticket   SupportTicket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId])
+}
+
+model SupportIncidentUpdate {
+  id         String   @id @default(cuid())
+  incidentId String
+  version    Int
+  status     String   @db.VarChar(12)
+  note       String?  @db.VarChar(500)
+  published  Boolean  @default(false)
+  notified   Int      @default(0)
+  byEmail    String   @db.VarChar(191)
+  createdAt  DateTime @default(now())
+
+  incident SupportIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, createdAt])
+}
+
+/// One in-app notice per incident, account and public version (resending the same version never repeats it).
+model SupportIncidentNotice {
+  id         String   @id @default(cuid())
+  incidentId String
+  accountId  String
+  version    Int
+  createdAt  DateTime @default(now())
+
+  @@unique([incidentId, accountId, version])
+  @@index([accountId])
+}
+
 model SubEvent {
   id          String   @id @default(cuid())
   accountId   String
@@ -1454,6 +1517,7 @@ model SupportTicket {
 
   account AcademyLearner? @relation(fields: [accountId], references: [id], onDelete: Cascade)
   events  SupportEvent[]
+  incidentLink SupportIncidentTicket?
 
   @@unique([accountId, requestKey])
   @@index([accountId, lastPublicAt])

@@ -20,6 +20,9 @@ import { PilotIntakeControl } from "./support/pilot-intake-control";
 import { AppAccounts } from "./accounts";
 import { SupportInbox } from "./support/inbox";
 import { AppSubscriptions } from "./subscriptions";
+import { readSupportMetrics } from "@/lib/admin/support-metrics";
+import { parsePeriod, PERIODS } from "@/components/admin/period-switch";
+import { categories, inboxHref, label as optionLabel } from "@/lib/admin/support-inbox-config";
 
 export const dynamic = "force-dynamic";
 const eur = (c: number) => new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(c / 100);
@@ -39,7 +42,10 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
   const canConfigure = actor.capabilities.has("pilot:admin");
   const query = parseAccountsParams({ q: params.q }).q;
   if (canManage && query) redirect(accountsHref({ q: query }));
-  const [settings, s, plusCap] = await Promise.all([getAppSettings(), appAdminStats(), plusCapacity()]);
+  const days = parsePeriod(params.days, 28);
+  const showMetrics = canSupport || canConfigure;
+  const [settings, s, plusCap, metrics] = await Promise.all([getAppSettings(), appAdminStats(), plusCapacity(), showMetrics ? readSupportMetrics(days) : null]);
+  const h = (v: number | null) => (v == null ? "—" : `${v} h`);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -60,6 +66,50 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
         <PilotIntakeControl which="support" open={settings.supportPilotIntakeOpen} />
         <PilotIntakeControl which="admissions" open={settings.appAdmissionsOpen} />
       </SectionCard>}
+
+      {metrics && <section id="support-metrics" aria-labelledby="support-metrics-title" lang="pt-PT" className="grid scroll-mt-24 gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="support-metrics-title" className="text-lg font-semibold">Indicadores de suporte</h2>
+          <nav aria-label="Período dos indicadores" className="inline-flex rounded-lg bg-muted p-0.5 text-sm">
+            {PERIODS.map((p) => <Link key={p} href={`/admin/app?days=${p}#support-metrics`} prefetch={false} aria-current={p === days ? "page" : undefined}
+              className={`rounded-md px-3 py-1 font-medium ${p === days ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{p} dias</Link>)}
+          </nav>
+        </div>
+        {!metrics.available ? <p role="status" className="text-sm">Fonte indisponível: não foi possível ler os pedidos agora. Os números não são zero, estão por confirmar.</p> : <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiCard label="Pedidos em aberto" value={<Link href={inboxHref()} prefetch={false} className="underline-offset-4 hover:underline">{metrics.backlog.open}</Link>}
+              info="Pedidos que não estão resolvidos neste momento, em todas as categorias. Fonte: SupportTicket."
+              footer={`${metrics.backlog.unanswered} ainda sem resposta da equipa`} />
+            <KpiCard label="Primeira resposta (mediana)" value={h(metrics.firstResponse.medianHours)}
+              info={`Pedidos abertos nos últimos ${days} dias: tempo até à primeira resposta pública de um operador (notas internas não contam). P90 só com ${5}+ casos.`}
+              footer={metrics.firstResponse.opened ? `P90 ${h(metrics.firstResponse.p90Hours)} · ${metrics.firstResponse.answered}/${metrics.firstResponse.opened} respondidos` : "Sem pedidos neste período"} />
+            <KpiCard label="Reaberturas" value={metrics.reopens.count}
+              info="Reaberturas no período, sobre os pedidos resolvidos no mesmo período. Taxa só com 5+ resoluções."
+              footer={metrics.reopens.rate == null ? `${metrics.reopens.resolved} resolvidos · taxa com poucos casos` : `${metrics.reopens.rate}% de ${metrics.reopens.resolved} resolvidos`} />
+            <KpiCard label="Faturas recuperadas" value={metrics.recovery.invoices}
+              info="Faturas que falharam e foram pagas neste período. «Com aviso antes» conta as que tiveram instruções de pagamento enviadas antes do pagamento: é uma associação, não prova que o aviso causou o pagamento."
+              footer={`${metrics.recovery.withNoticeBefore} com aviso antes do pagamento`} />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <SectionCard title="Primeira resposta por categoria" description="Mediana em horas. Categorias com menos de 5 casos aparecem sem número.">
+              {Object.keys(metrics.firstResponse.byCategory).length ? <ul className="grid gap-1.5 text-sm">
+                {Object.entries(metrics.firstResponse.byCategory).map(([c, v]) => <li key={c} className="flex justify-between gap-3">
+                  <span>{optionLabel(categories, c)}</span><span className="tabular-nums">{v.medianHours == null ? `— (${v.n} casos, poucos)` : `${v.medianHours} h · ${v.n} casos`}</span>
+                </li>)}
+              </ul> : <p className="text-sm text-muted-foreground">Sem pedidos respondidos neste período.</p>}
+            </SectionCard>
+            <SectionCard title="Avisos enviados pela equipa" description="Comunicações de serviço (APP-141) no período.">
+              <dl className="grid gap-1.5 text-sm">
+                <div className="flex justify-between"><dt>Enviados</dt><dd className="tabular-nums">{metrics.delivery.notices}</dd></div>
+                <div className="flex justify-between"><dt>Aceites pelo fornecedor</dt><dd className="tabular-nums">{metrics.delivery.accepted}</dd></div>
+                <div className="flex justify-between"><dt>Falhados ou por confirmar</dt><dd className="tabular-nums">{metrics.delivery.failed}</dd></div>
+                <div className="flex justify-between"><dt>Taxa de devolução</dt><dd className="tabular-nums">{metrics.delivery.bounceRate == null ? "—" : `${metrics.delivery.bounceRate}%`}</dd></div>
+              </dl>
+              {!metrics.delivery.deliveryDataAvailable && <p className="mt-2 text-xs font-medium text-amber-900 dark:text-amber-300">O fornecedor de email ainda não informa entregas nem devoluções: a taxa de devolução não pode ser calculada.</p>}
+            </SectionCard>
+          </div>
+        </>}
+      </section>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Seats in use" value={`${s.seatsUsed} / ${settings.seatCap}`} icon={<Users />} info="Trial, paying, pending checkout, offered PRO and invitations that still hold an offer, against the seat cap (spec §9.7, APP-136)." progress={settings.seatCap ? (s.seatsUsed / settings.seatCap) * 100 : 0} />

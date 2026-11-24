@@ -123,7 +123,7 @@ function accountColumns(filters: AccountsFilters, canReadInvitations: boolean): 
     { key: "origin", header: "Origem", cell: row => accountOrigins[row.origin] },
     {
       key: "billing", header: "Cobrança", cell: row => row.hasStripeSubscription
-        ? <div className="grid gap-0.5"><span>Subscrição registada</span><span className="text-xs text-muted-foreground">Cadência por confirmar</span></div>
+        ? <div className="grid gap-0.5"><span>Subscrição registada</span><span className="text-xs text-muted-foreground">{row.cadence === "MONTHLY" ? "Mensal" : row.cadence === "YEARLY" ? "Anual" : "Cadência por confirmar"}</span></div>
         : row.checkoutPending ? "Cobrança por confirmar" : "Sem subscrição",
     },
     ...(canReadInvitations ? [{
@@ -172,7 +172,7 @@ export async function AppAccounts({ params }: { params: AccountsParams }) {
     <div lang="pt-PT" className="flex min-w-0 flex-col gap-4">
       <PageHeader title="Contas" description="Consulta identidades, acessos e convites da SOJI App."
         actions={data.intake && !disabled ? <InvitePerson back={back} /> : undefined} />
-      <AppTabs current="accounts" canViewSupport={data.canViewSupport} canViewAccounts />
+      <AppTabs current="accounts" canViewSupport={data.canViewSupport} canViewAccounts canViewSubscriptions={data.canViewSubscriptions} />
       <SectionCard title={accountScopes[filters.scope]} action={<span className="text-sm tabular-nums text-muted-foreground">
         {number.format(total)} {invites ? (total === 1 ? "convite" : "convites") : (total === 1 ? "conta" : "contas")}
       </span>}>

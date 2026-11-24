@@ -28,7 +28,8 @@ vi.mock("@/lib/mail/transactional", () => ({
   providerFromEnv: () => "dev",
   sendTransactional: vi.fn(async (m: MailMessage) => { sent.push(m); return { ok: true, provider: "dev", id: "local" }; }),
 }));
-vi.mock("@/auth", () => ({ auth: vi.fn(async () => null) }));
+let operator: { id: string; email: string } | null = null;
+vi.mock("@/auth", () => ({ auth: vi.fn(async () => operator ? { user: operator } : null) }));
 
 const postgres = process.env.APP_DB === "supabase";
 const T = Math.floor(Date.now() / 1000);
@@ -87,6 +88,8 @@ describe.skipIf(process.env.SOJI_APP138_TEST !== "1")(`APP-138 Stripe projection
     await db().subEvent.deleteMany({ where: { accountId: { in: ids } } });
     await db().appNotification.deleteMany({ where: { accountId: { in: ids } } });
     await db().academyLearner.deleteMany({ where: { id: { in: ids } } });
+    await prisma.adminAccessLog.deleteMany({ where: { adminEmail: { contains: run } } });
+    await prisma.user.deleteMany({ where: { email: { contains: run } } });
     vi.unstubAllEnvs();
   });
 
@@ -171,5 +174,54 @@ describe.skipIf(process.env.SOJI_APP138_TEST !== "1")(`APP-138 Stripe projection
     expect(fixed!.resynced).toBeGreaterThanOrEqual(1);
     expect(await plan(a.id)).toBe("ACTIVE");
     stripeSubs.delete(orphan.id);
+  });
+
+  it("APP-139 queue: cadence views, debt only when unpaid, offered PRO never listed as paying, billing capability only", async () => {
+    const view = await import("@/lib/admin/app-subscriptions");
+    const billing = await prisma.user.create({ data: { email: `billing-${run}@example.test`, password: "x", appAdminCapabilities: ["billing:read"] }, select: { id: true, email: true } });
+    const support = await prisma.user.create({ data: { email: `support-${run}@example.test`, password: "x", appAdminCapabilities: ["support:operate"] }, select: { id: true, email: true } });
+    const now = Date.now();
+    const rows = {
+      monthly: { status: "active", cadence: "MONTHLY", amountCents: 1900, currency: "EUR" },
+      yearly: { status: "active", cadence: "YEARLY", amountCents: 19000, currency: "EUR" },
+      overdue: { status: "past_due", cadence: "MONTHLY", invoiceKind: "FAILED", invoiceStatus: "open" },
+      settled: { status: "past_due", cadence: "MONTHLY", invoiceKind: "PAID", invoiceStatus: "paid" },
+      recovered: { status: "active", cadence: "MONTHLY", invoiceKind: "RECOVERED", invoiceStatus: "paid", invoiceAt: new Date(now - 86_400_000) },
+      ending: { status: "active", cadence: "YEARLY", cancelAtPeriodEnd: true },
+      unconfirmed: { status: "active", cadence: "MONTHLY", syncState: "UNCONFIRMED" },
+    } as const;
+    const ids: Record<string, string> = {};
+    for (const [name, data] of Object.entries(rows)) {
+      const a = await account(`q-${name}`);
+      ids[name] = a.id;
+      await db().billingState.create({ data: { accountId: a.id, subscriptionId: `sub_${run}_${name}`, ...data } });
+    }
+    const offered = await account("q-offered");
+    await db().academyLearner.update({ where: { id: offered.id }, data: { proGrantEndsAt: new Date(now + 86_400_000) } });
+
+    operator = support;
+    await expect(view.readAppSubscriptions({ view: "all" })).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    operator = billing;
+    const listed = async (v: string) => {
+      const out = new Set<string>();
+      for (let page = 1; ; page++) {
+        const r = await view.readAppSubscriptions({ view: v, page: String(page) });
+        r.rows.forEach((row) => out.add(row.accountId));
+        if (page >= r.pages) return out;
+      }
+    };
+    const mine = (set: Set<string>) => Object.entries(ids).filter(([, id]) => set.has(id)).map(([n]) => n).sort();
+    expect(mine(await listed("monthly"))).toEqual(["monthly", "overdue", "recovered", "settled", "unconfirmed"]);
+    expect(mine(await listed("yearly"))).toEqual(["ending", "yearly"]);
+    expect(mine(await listed("overdue"))).toEqual(["overdue"]);
+    expect(mine(await listed("recovered"))).toEqual(["recovered"]);
+    expect(mine(await listed("ending"))).toEqual(["ending"]);
+    expect(mine(await listed("unconfirmed"))).toEqual(["unconfirmed"]);
+    expect((await listed("all")).has(offered.id)).toBe(false);
+    const first = await view.readAppSubscriptions({});
+    expect(first.canManage).toBe(false);
+    expect(first.monthlyEquivalent.find((m) => m.currency === "EUR")!.cents).toBeGreaterThanOrEqual(1900 + Math.round(19000 / 12));
+    expect(await prisma.adminAccessLog.count({ where: { adminId: billing.id, action: "VIEW", targetType: "BILLING_QUEUE" } })).toBeGreaterThan(0);
+    operator = null;
   });
 });

@@ -99,7 +99,7 @@ export async function readAppAccounts(params: AccountsParams) {
   const intake = canReadInvitations && await isAppAdmissionsOpen();
   const now = new Date();
   const where = accountsWhere(filters, now, canReadInvitations);
-  const common = { canViewDisabled, canViewSupport: actor.capabilities.has("support:operate"), canReadInvitations, intake };
+  const common = { canViewDisabled, canViewSupport: actor.capabilities.has("support:operate"), canViewSubscriptions: actor.capabilities.has("billing:read"), canReadInvitations, intake };
   const q = filters.q.replace(/[\\%_]/g, c => `\\${c}`);
   const inviteWhere: Prisma.AppInvitationWhereInput = {
     AND: [
@@ -141,9 +141,14 @@ export async function readAppAccounts(params: AccountsParams) {
         })
       : [];
     const byAccount = new Map(invitations.map(invite => [invite.accountId, invitationState(invite, now)]));
+    // APP-139: cadence confirmed by Stripe, only for operators who may read billing.
+    const cadence = common.canViewSubscriptions && accounts.length
+      ? new Map((await tx.billingState.findMany({ where: { accountId: { in: accounts.map(a => a.id) } }, select: { accountId: true, cadence: true } }))
+        .map(b => [b.accountId, b.cadence]))
+      : new Map<string, string | null>();
     return {
       ...common, total, pages, filters: { ...filters, page },
-      rows: accounts.map(a => ({ ...summarizeAccount(a, now), invitation: byAccount.get(a.id) })), inviteRows: [],
+      rows: accounts.map(a => ({ ...summarizeAccount(a, now), invitation: byAccount.get(a.id), cadence: cadence.get(a.id) ?? null })), inviteRows: [],
       disabledRows: privateRows.map((row, index) => ({ key: String(index), disabledAt: row.deletedAt! })),
     };
   }, { isolationLevel: "RepeatableRead" });

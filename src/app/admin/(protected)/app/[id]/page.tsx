@@ -17,7 +17,6 @@ import { editSubscriber, forceDowngrade, giveCredit, grantPro, grantTestPlan, re
 
 export const dynamic = "force-dynamic";
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "—");
-const when = (d: Date) => d.toISOString().slice(0, 16).replace("T", " ");
 const eur = (c: number | null) => (c == null ? "—" : new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(c / 100));
 const dateTime = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Lisbon" });
 const contrast: Partial<Record<Tone, string>> = {
@@ -44,6 +43,11 @@ const auditReasons: Record<string, string> = {
   ...resolveReasons, ...reopenReasons,
 };
 const ticketRef = (id: string) => `SA-${id.slice(-8)}`;
+const subEventLabels: Record<string, string> = {
+  TRIAL_START: "Início do trial", SUBSCRIBED: "Subscrição iniciada", PAID: "Fatura paga", PAYMENT_FAILED: "Pagamento falhou",
+  PAST_DUE: "Pagamento em atraso", CANCELED: "Cancelamento agendado", ENDED: "Subscrição terminada", REACTIVATED: "Reativada",
+  REFUND: "Reembolso", CREDIT: "Crédito",
+};
 const cadences: Record<string, string> = { MONTHLY: "Mensal", YEARLY: "Anual", OTHER: "Outra periodicidade" };
 const stripeStatuses: Record<string, string> = {
   active: "Ativa", trialing: "Em período experimental", past_due: "Pagamento em atraso", unpaid: "Por pagar", canceled: "Cancelada",
@@ -302,8 +306,13 @@ export default async function SubscriberPage({ params, searchParams }: { params:
         </SectionCard>
       </div>}
 
-      {canReadBilling && <SectionCard title="Subscription events" description="Written by the Stripe webhook and by the actions above.">
-        <ResponsiveTable data={events} rowKey={(e) => e.id} columns={[{ key: "at", header: "When", primary: true, cell: (e) => when(e.at) }, { key: "t", header: "Type", cell: (e) => e.type }, { key: "a", header: "Amount", cell: (e) => eur(e.amountCents) }, { key: "m", header: "Details", cell: (e) => <span className="text-xs text-muted-foreground break-all">{e.stripeRef ?? "—"}</span> }]} empty="No events." />
+      {canReadBilling && <SectionCard title="Cronologia de cobrança" description="Faturas e mudanças de subscrição escritas pelo webhook Stripe e pelas ações acima. Uma tentativa repetida não cria nova linha.">
+        <ResponsiveTable data={events} rowKey={(e) => e.id} columns={[
+          { key: "at", header: "Data", primary: true, cell: (e) => <time dateTime={e.at.toISOString()}>{dateTime.format(e.at)}</time> },
+          { key: "t", header: "Evento", cell: (e) => subEventLabels[e.type] ?? e.type },
+          { key: "a", header: "Valor", cell: (e) => eur(e.amountCents) },
+          { key: "m", header: "Referência Stripe", cell: (e) => <span className="text-xs text-muted-foreground break-all">{e.stripeRef ?? "—"}</span> },
+        ]} empty="Sem eventos de cobrança." />
       </SectionCard>}
 
       {canReadAudit && <SectionCard title="Auditoria" description="Últimos 30 acessos e alterações à conta e aos pedidos e convites associados.">

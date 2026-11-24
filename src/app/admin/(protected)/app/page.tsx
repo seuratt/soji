@@ -19,6 +19,7 @@ import { AppTabs } from "./app-tabs";
 import { PilotIntakeControl } from "./support/pilot-intake-control";
 import { AppAccounts } from "./accounts";
 import { SupportInbox } from "./support/inbox";
+import { AppSubscriptions } from "./subscriptions";
 
 export const dynamic = "force-dynamic";
 const eur = (c: number) => new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(c / 100);
@@ -29,6 +30,10 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
   if (params.tab === "accounts") return <AppAccounts params={params} />;
   if (params.tab === "support") return <SupportInbox params={params} />;
   const { actor } = await requireAppAdmin("accounts:manage", "support:operate", "billing:read", "pilot:admin");
+  const canBilling = actor.capabilities.has("billing:read");
+  if (params.tab === "subscriptions") {
+    return <AppSubscriptions params={params} canViewSupport={actor.capabilities.has("support:operate")} canViewAccounts={actor.capabilities.has("accounts:manage")} />;
+  }
   const canManage = actor.capabilities.has("accounts:manage");
   const canSupport = actor.capabilities.has("support:operate");
   const canConfigure = actor.capabilities.has("pilot:admin");
@@ -49,7 +54,7 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
         }
       />
 
-      {(canSupport || canManage) && <AppTabs current="overview" canViewSupport={canSupport} canViewAccounts={canManage} />}
+      {(canSupport || canManage || canBilling) && <AppTabs current="overview" canViewSupport={canSupport} canViewAccounts={canManage} canViewSubscriptions={canBilling} />}
 
       {canConfigure && <SectionCard title="Entradas do piloto" description="Dois interruptores independentes. Nenhum fecha conversas, contas ou sessões que já existem.">
         <PilotIntakeControl which="support" open={settings.supportPilotIntakeOpen} />

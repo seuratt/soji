@@ -38,7 +38,7 @@ function stateWhere(state: AccountState, now: Date): Where {
   };
 }
 
-function accountsWhere(filters: AccountsFilters, now: Date, canReadInvitations: boolean): Where {
+export function accountsWhere(filters: AccountsFilters, now: Date, canReadInvitations: boolean): Where {
   if (filters.scope === "disabled") return { deletedAt: { not: null } };
   const accepted = { appInvitations: { some: { acceptedAt: { not: null } } } };
   const scope = filters.scope === "academy" ? academyOnlyAccount : appAccountEvidence;

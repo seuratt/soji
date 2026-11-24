@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { absoluteUrl } from "@/lib/site";
 import { DAILY_LIMIT, getNewsletterMode, manageUrl, sendViaBrevo, unsubscribeUrl } from "@/lib/newsletter";
 import { cachedBrevoEvents } from "@/lib/newsletter-stats";
+import { appSegmentEmails, parseAppSegment } from "@/lib/app-segments";
 import {
   aggregateCampaignEvents,
   contentLocale,
@@ -47,7 +48,10 @@ export async function audienceSubscribers(c: Pick<Newsletter, "audience" | "prom
     select: { id: true, email: true, locale: true, token: true, country: true, fields: true, marketingConsentAt: true },
     orderBy: { createdAt: "asc" },
   });
-  return subs.filter((s) => inAudience(s, audience, c.promotional));
+  const segment = parseAppSegment(audience.appSegment);
+  // APP-142: an App segment narrows the audience, evaluated now (consent, unsubscribes and erasures are current).
+  const inSegment = segment ? await appSegmentEmails(segment) : null;
+  return subs.filter((s) => inAudience(s, audience, c.promotional) && (!inSegment || inSegment.has(s.email.trim().toLowerCase())));
 }
 
 /** Recipients by subscriber locale and by the version they would get. */

@@ -14,6 +14,8 @@ import {
 } from "@/lib/admin/app-accounts-config";
 import { AppTabs } from "./app-tabs";
 import { InvitePerson } from "./invite-controls";
+import { createCampaignFromSegment } from "../../segment-actions";
+import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { InvitationPill, InvitationTimestamp, invitationKindLabel } from "./invitation-presentation";
 
 type Result = Awaited<ReturnType<typeof readAppAccounts>>;
@@ -177,6 +179,13 @@ export async function AppAccounts({ params }: { params: AccountsParams }) {
         {number.format(total)} {invites ? (total === 1 ? "convite" : "convites") : (total === 1 ? "conta" : "contas")}
       </span>}>
         <AccountFilters key={accountsHref({ ...filters, page: 1 })} filters={filters} canViewDisabled={data.canViewDisabled} canReadInvitations={data.canReadInvitations} />
+        {!disabled && !invites && <form action={createCampaignFromSegment} className="flex flex-wrap items-end gap-2 border-t pt-3">
+          {(["scope", "q", "state", "origin", "verification"] as const).map((k) => <input key={k} type="hidden" name={k} value={filters[k] ?? ""} />)}
+          <label className="grid gap-1.5 text-sm font-medium">Nome do segmento
+            <Input name="label" maxLength={120} placeholder="Ex.: trials a terminar" className="min-h-11 w-64" />
+          </label>
+          <ConfirmSubmit message="Criar um rascunho de campanha Newsletter com estes filtros? Só recebem pessoas com subscrição ativa e consentimento de marketing; nada é enviado agora.">Criar campanha com este segmento</ConfirmSubmit>
+        </form>}
         {disabled ? (
           <ResponsiveTable data={data.disabledRows} rowKey={row => row.key} empty={empty} columns={[
             { key: "state", header: "Conta", primary: true, cell: () => "Conta desativada" },

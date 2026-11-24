@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { ALL_LOCALES } from "@/i18n/config";
 import { ALERT_COUNTRY_OPTIONS, ALERT_FIELD_OPTIONS } from "@/lib/alerts";
-import { CAMPAIGN_LOCALES, utmSlug, type Audience, type CampaignLocale } from "@/lib/newsletter-campaign-render";
+import { CAMPAIGN_LOCALES, parseAudience, utmSlug, type Audience, type CampaignLocale } from "@/lib/newsletter-campaign-render";
 import { audienceCount, retryFailed, sendCampaignTest, syncCampaignStats } from "@/lib/newsletter-campaigns";
 
 async function requireAdmin() {
@@ -48,10 +48,13 @@ export async function saveCampaign(id: string | null, formData: FormData) {
   if (!data.subject || !data.body.trim()) redirect(id ? `/admin/newsletter/${id}/edit?msg=${encodeURIComponent("English subject and HTML are required")}` : `/admin/newsletter/new`);
   let campaignId = id;
   if (id) {
-    const c = await prisma.newsletter.findUnique({ where: { id }, select: { startedAt: true } });
+    const c = await prisma.newsletter.findUnique({ where: { id }, select: { startedAt: true, audience: true } });
     if (!c) redirect("/admin/newsletter?tab=campaigns");
     if (c.startedAt) redirect(detail(id, "Already started: content can no longer change"));
-    await prisma.newsletter.update({ where: { id }, data: { ...data, audience: data.audience ?? Prisma.DbNull } });
+    // APP-142: the App segment is not part of the form; keep it when the content or filters are edited.
+    const segment = parseAudience(c.audience).appSegment;
+    const audience = segment ? { ...((data.audience as Audience | null) ?? {}), appSegment: segment } : data.audience;
+    await prisma.newsletter.update({ where: { id }, data: { ...data, audience: (audience ?? Prisma.DbNull) as Prisma.InputJsonValue } });
   } else {
     campaignId = (await prisma.newsletter.create({ data: { ...data, audience: data.audience ?? Prisma.DbNull, status: "DRAFT" } })).id;
   }

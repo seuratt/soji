@@ -6,7 +6,8 @@
 export const CAMPAIGN_LOCALES = ["en", "pt", "es"] as const;
 export type CampaignLocale = (typeof CAMPAIGN_LOCALES)[number];
 
-export type Audience = { locales?: string[]; country?: string; fields?: string[] };
+/** appSegment (APP-142): App Accounts filter kept as saved; parsed and evaluated by src/lib/app-segments.ts at send time. */
+export type Audience = { locales?: string[]; country?: string; fields?: string[]; appSegment?: Record<string, unknown> };
 
 export type CampaignContent = {
   subject: string;
@@ -46,6 +47,7 @@ export function parseAudience(raw: unknown): Audience {
   if (locales.length) out.locales = locales;
   if (fields.length) out.fields = fields;
   if (typeof a.country === "string" && /^[a-z0-9-]{1,40}$/.test(a.country)) out.country = a.country;
+  if (a.appSegment && typeof a.appSegment === "object" && !Array.isArray(a.appSegment)) out.appSegment = a.appSegment as Record<string, unknown>;
   return out;
 }
 

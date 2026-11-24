@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { DAILY_LIMIT, getNewsletterMode } from "@/lib/newsletter";
 import { audienceCount } from "@/lib/newsletter-campaigns";
+import { appSegmentReport, parseAppSegment } from "@/lib/app-segments";
+import { accountsHref } from "@/lib/admin/app-accounts-config";
 import {
   CAMPAIGN_LOCALES,
   campaignState,
@@ -47,6 +49,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const mode = getNewsletterMode();
   const audience = parseAudience(c.audience);
   const count = c.startedAt ? null : await audienceCount(c);
+  // APP-142: App segment, its saved version and the current auditable count.
+  const segment = parseAppSegment(audience.appSegment);
+  const segmentNow = segment && !c.startedAt ? await appSegmentReport(segment, c.promotional) : null;
   const totals = campaignTotals(sends as SendRow[]);
   const has = versions(c);
   const links = (Array.isArray(c.linkStats) ? c.linkStats : []) as { url: string; clicks: number; people: number }[];
@@ -72,6 +77,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
     audience.locales?.length ? `languages ${audience.locales.join(", ").toUpperCase()}` : null,
     audience.fields?.length ? `fields ${audience.fields.join(", ")}` : null,
     audience.country ? `country ${audience.country}` : null,
+    segment ? `App segment "${segment.label}" v${segment.version}` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -100,6 +106,18 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           </div>
         }
       />
+      {segment && <SectionCard title={`App segment · ${segment.label} (v${segment.version})`}
+        description={`Saved ${segment.createdAt.slice(0, 16).replace("T", " ")} by ${segment.createdBy}. Only active newsletter subscribers${c.promotional ? " with marketing consent" : ""} who match the App filter receive it; the segment is checked again at every send run.`}>
+        {segmentNow ? <dl className="grid gap-1.5 text-sm sm:grid-cols-2">
+          <div className="flex justify-between gap-3"><dt>App accounts in the segment</dt><dd className="tabular-nums">{segmentNow.accounts}</dd></div>
+          <div className="flex justify-between gap-3"><dt>Eligible now</dt><dd className="tabular-nums font-semibold">{segmentNow.eligible}</dd></div>
+          <div className="flex justify-between gap-3"><dt>Not subscribed (excluded)</dt><dd className="tabular-nums">{segmentNow.notSubscribed}</dd></div>
+          <div className="flex justify-between gap-3"><dt>Unsubscribed or bounced (excluded)</dt><dd className="tabular-nums">{segmentNow.unsubscribed}</dd></div>
+          <div className="flex justify-between gap-3"><dt>No marketing consent (excluded)</dt><dd className="tabular-nums">{segmentNow.noConsent}</dd></div>
+          <div className="flex justify-between gap-3"><dt>Eligible by language</dt><dd className="tabular-nums">{Object.entries(segmentNow.byLocale).map(([l, n]) => `${l.toUpperCase()} ${n}`).join(" · ") || "—"}</dd></div>
+        </dl> : <p className="text-sm text-muted-foreground">Sending started: the segment was applied at each send run.</p>}
+        <Link href={accountsHref({ ...segment.filters })} className="mt-3 inline-block text-sm underline underline-offset-4">Open these accounts in the App backoffice</Link>
+      </SectionCard>}
       {msg && (
         <p role="status" className="rounded-lg border bg-muted/40 px-4 py-2 text-sm">
           {msg}

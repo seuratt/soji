@@ -80,7 +80,8 @@ type BillingRow = Awaited<ReturnType<Tx["billingState"]["findUnique"]>>;
 /** One row per account, locked for the read-compare-write. Joins the Stripe webhook transaction when there is one. */
 async function withRow<T>(accountId: string, work: (tx: Tx, row: NonNullable<BillingRow>) => Promise<T>) {
   const run = async (tx: Tx) => {
-    await tx.billingState.upsert({ where: { accountId }, create: { accountId }, update: {} });
+    // Two first events for the same account may both try to create the row; the loser just uses it.
+    await tx.billingState.createMany({ data: [{ accountId }], skipDuplicates: true });
     if (usingAppPostgres()) await tx.$queryRaw`SELECT 1 FROM "BillingState" WHERE "accountId" = ${accountId} FOR UPDATE`;
     else await tx.$queryRaw`SELECT 1 FROM BillingState WHERE accountId = ${accountId} FOR UPDATE`;
     return work(tx, (await tx.billingState.findUnique({ where: { accountId } }))!);
@@ -137,7 +138,7 @@ export function billingSummary(row: NonNullable<BillingRow> | null) {
   if (!row) return null;
   return {
     ...row,
-    source: "Stripe (webhook)",
+    source: "Stripe",
     confirmed: row.syncState === "CONFIRMED",
   };
 }

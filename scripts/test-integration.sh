@@ -30,6 +30,7 @@ mysql_suite SOJI_APP141_TEST soji_app141_test src/lib/app/service-messages.integ
 mysql_suite SOJI_APP143_TEST soji_app143_test src/lib/admin/module-diagnostics.integration.test.ts
 mysql_suite SOJI_APP145_TEST soji_app145_test src/lib/admin/incidents.integration.test.ts
 mysql_suite SOJI_APP142_TEST soji_app142_test src/lib/app-segments.integration.test.ts
+mysql_suite SOJI_APP147_TEST soji_app147_test src/lib/app/subscription-changes.integration.test.ts
 mysql_suite SOJI_MONTHLY_MYSQL_TEST soji_monthly_value_test src/lib/app/statement.integration.test.ts src/lib/app/weekly
 mysql_suite SOJI_FOUNDER_MYSQL_TEST soji_founder_047_test src/lib/app/account-export.integration.test.ts src/lib/app/founder-launch.integration.test.ts
 if [ "${SKIP_POSTGRES:-0}" != 1 ]; then
@@ -39,11 +40,11 @@ if [ "${SKIP_POSTGRES:-0}" != 1 ]; then
   docker exec -i supabase_db_soji-local psql -U postgres -q < scripts/local-supabase-seed.sql
   ./node_modules/.bin/prisma db push --skip-generate >/dev/null 2>&1
   echo "== PostgreSQL (local Supabase)"
-  out=$(APP_DB=supabase SOJI_LOCAL_POSTGRES_TEST=1 SOJI_LOCAL_STORAGE_TEST=1 SOJI_APP136_TEST=1 SOJI_APP138_TEST=1 SOJI_APP141_TEST=1 SOJI_APP143_TEST=1 SOJI_APP145_TEST=1 SOJI_APP142_TEST=1 ./node_modules/.bin/vitest run --no-file-parallelism \
+  out=$(APP_DB=supabase SOJI_LOCAL_POSTGRES_TEST=1 SOJI_LOCAL_STORAGE_TEST=1 SOJI_APP136_TEST=1 SOJI_APP138_TEST=1 SOJI_APP141_TEST=1 SOJI_APP143_TEST=1 SOJI_APP145_TEST=1 SOJI_APP142_TEST=1 SOJI_APP147_TEST=1 ./node_modules/.bin/vitest run --no-file-parallelism \
     src/lib/app/postgres.integration.test.ts src/lib/app/backoffice-postgres.integration.test.ts src/lib/app/pro-grant.integration.test.ts \
     src/lib/app/billing-state.integration.test.ts src/lib/app/service-messages.integration.test.ts \
     src/lib/admin/module-diagnostics.integration.test.ts src/lib/admin/incidents.integration.test.ts \
-    src/lib/app-segments.integration.test.ts 2>&1) || fail=1
+    src/lib/app-segments.integration.test.ts src/lib/app/subscription-changes.integration.test.ts 2>&1) || fail=1
   printf '%s\n' "$out" | grep -E 'Tests |FAIL|×' || true
   # Cutover rehearsal (option B): empty Supabase, MySQL source with fixtures, copy, verify, first login.
   echo "== Cutover rehearsal (MySQL soji_migration_source -> fresh local Supabase)"
@@ -56,5 +57,14 @@ if [ "${SKIP_POSTGRES:-0}" != 1 ]; then
   printf '%s\n' "$out" | grep -E 'Tests |FAIL|×' || true
   # Leave the stack ready for the next PostgreSQL run.
   docker exec -i supabase_db_soji-local psql -U postgres -q < scripts/local-supabase-seed.sql
+fi
+# Optional: real Stripe sandbox (network, test key in .env.stripe-test, product from scripts/stripe-sandbox-setup.ts).
+if [ "${SOJI_STRIPE_SANDBOX:-0}" = 1 ] && [ -f .env.stripe-test ]; then
+  $MYSQL -e "DROP DATABASE IF EXISTS soji_stripe_sandbox; CREATE DATABASE soji_stripe_sandbox CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+  DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_stripe_sandbox" ./node_modules/.bin/prisma db push --skip-generate >/dev/null 2>&1
+  echo "== Stripe sandbox (APP-138/139/147)"
+  out=$(set -a; . ./.env.stripe-test; set +a; env SOJI_STRIPE_SANDBOX_TEST=1 APP_DB=mysql AUTH_SECRET=local-integration-only \
+    DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_stripe_sandbox" ./node_modules/.bin/vitest run src/lib/app/stripe-sandbox.integration.test.ts 2>&1) || fail=1
+  printf '%s\n' "$out" | grep -E 'Tests |FAIL|×' || true
 fi
 [ "$fail" = 0 ] && echo "ALL INTEGRATION SUITES PASSED" || { echo "SOME SUITES FAILED"; exit 1; }

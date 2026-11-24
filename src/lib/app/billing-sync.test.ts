@@ -4,7 +4,7 @@ const acc = { id: "acc1", email: "a@example.test", locale: "pt", plan: "TRIAL", 
 const updates: Record<string, unknown>[] = [];
 const events: { type: string }[] = [];
 vi.mock("@/lib/prisma", () => {
-  const billingState = { upsert: vi.fn(async () => ({})), findUnique: vi.fn(async () => ({ subscriptionSourceAt: null })), update: vi.fn(async () => ({})) };
+  const billingState = { createMany: vi.fn(async () => ({ count: 1 })), findUnique: vi.fn(async () => ({ subscriptionSourceAt: null })), update: vi.fn(async () => ({})) };
   const client: Record<string, unknown> = {
     billingState,
     $queryRaw: vi.fn(async () => []),

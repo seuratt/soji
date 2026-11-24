@@ -17,6 +17,8 @@ import { InvitationPill, InvitationTimestamp } from "../invitation-presentation"
 import { editSubscriber, forceDowngrade, giveCredit, grantPro, grantTestPlan, revokePro } from "../../../subscriber-actions";
 import { sendServiceMessageAction } from "../../../service-message-actions";
 import { weeklyAction } from "../../../app-actions";
+import { applySubscriptionChangeAction } from "../../../subscription-change-actions";
+import { CHANGE_KINDS, previewSubscriptionChange, type ChangeKind } from "@/lib/app/subscription-changes";
 
 export const dynamic = "force-dynamic";
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "—");
@@ -33,7 +35,7 @@ const statusTone: Record<string, Tone> = {
 const auditActions: Record<string, string> = {
   VIEW: "Consulta", EDIT: "Edição", CREDIT: "Crédito", DOWNGRADE: "Alteração de acesso",
   TEST_ACCESS: "Acesso de teste", SUPPORT_CHANGE: "Alteração no pedido", INVITE: "Convite",
-  PRO_GRANT: "PRO oferecido", PRO_REVOKE: "PRO revogado", SERVICE_MESSAGE: "Comunicação de serviço",
+  PRO_GRANT: "PRO oferecido", PRO_REVOKE: "PRO revogado", SERVICE_MESSAGE: "Comunicação de serviço", SUBSCRIPTION: "Alteração de subscrição",
 };
 const auditReasons: Record<string, string> = {
   SUBSCRIBER_FILE: "Ficha da conta", SUPPORT_CONVERSATION: "Conversa de suporte", ACCOUNT_CORRECTION: "Correção da conta",
@@ -44,9 +46,27 @@ const auditReasons: Record<string, string> = {
   PRO_OFFERED: "PRO oferecido na ficha", PRO_REVOKED: "Revogação", INVITE_OFFER: "PRO oferecido no convite",
   INVITE_OFFER_APPLIED: "PRO aplicado na aceitação", INVITE_OFFER_WITHDRAWN: "Oferta retirada",
   PAYMENT_INSTRUCTIONS: "Instruções de pagamento", VERIFY_EMAIL: "Confirmação de email",
+  TO_YEARLY: "Passar a anual", TO_MONTHLY: "Passar a mensal", CANCEL_AT_END: "Cancelar no fim do período", UNDO_CANCEL: "Retirar cancelamento",
   ...resolveReasons, ...reopenReasons,
 };
 const ticketRef = (id: string) => `SA-${id.slice(-8)}`;
+const changeLabels: Record<string, string> = {
+  TO_YEARLY: "Passar a anual", TO_MONTHLY: "Passar a mensal no fim do ano", CANCEL_AT_END: "Cancelar no fim do período", UNDO_CANCEL: "Retirar o cancelamento",
+};
+const changeOutcomes: Record<string, string> = {
+  confirmed: "Alteração confirmada pelo Stripe. O estado acima atualiza com a sincronização.",
+  unknown: "O Stripe não respondeu. Repetir a mesma confirmação não cria uma segunda operação.",
+  failed: "O Stripe recusou a alteração. Nada mudou na cobrança.", stale: "A subscrição mudou depois da pré-visualização (portal ou outro operador). Foi sincronizada; volta a pré-visualizar.",
+  invalid: "Indica um motivo entre 3 e 200 caracteres.", no_subscription: "Não há subscrição Stripe associada.",
+  unavailable: "A subscrição não está ativa.", not_monthly: "A subscrição já não é mensal.", not_yearly: "A subscrição já não é anual.",
+  cancel_pending: "Há um cancelamento agendado. Retira-o primeiro.", not_cancelling: "Não há cancelamento agendado.",
+  pending_change: "Já há uma mudança agendada nesta subscrição.", past_due: "Pagamento em atraso: regulariza antes de mudar a cadência.",
+  no_price: "Não existe o preço equivalente do mesmo grupo no Stripe.",
+};
+const changeStates: Record<string, { label: string; tone: Tone }> = {
+  PENDING: { label: "Por confirmar", tone: "warning" }, CONFIRMED: { label: "Confirmada", tone: "success" },
+  FAILED: { label: "Falhou", tone: "warning" }, STALE: { label: "Desatualizada", tone: "neutral" },
+};
 const queueStates: Record<string, string> = {
   QUEUED: "Em fila", CLAIMED: "Em processamento", READY: "Pronto a entregar", DELIVERED: "Entregue", FAILED: "Falhou",
   SKIPPED: "Saltado", DONE: "Concluído", REQUESTED: "Pedido", IN_PROGRESS: "Em curso", CANCELLED: "Cancelado",
@@ -109,8 +129,11 @@ export default async function SubscriberPage({ params, searchParams }: { params:
   const fromSupport = origin.from === "support";
   const {
     account: acc, accessSummary, profile, events, apps, weekly, audit, conversations, conversationCount,
-    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant, billing, service, diagnostics, canRequeue,
+    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant, billing, service, diagnostics, canRequeue, canChangeBilling, subscriptionChanges,
   } = await readSubscriberFile(id, fromSupport ? origin.ticket : undefined);
+  const changeKind = typeof origin.change === "string" && (CHANGE_KINDS as readonly string[]).includes(origin.change) ? origin.change as ChangeKind : null;
+  const changePreview = canChangeBilling && changeKind ? await previewSubscriptionChange(id, changeKind).catch(() => null) : null;
+  const subOutcome = typeof origin.sub === "string" && Object.hasOwn(changeOutcomes, origin.sub) ? changeOutcomes[origin.sub] : undefined;
   const serviceOutcome = typeof origin.msg === "string" && Object.hasOwn(serviceRefusals, origin.msg) ? serviceRefusals[origin.msg] : undefined;
   const proOutcome = typeof origin.pro === "string" ? origin.pro : undefined;
   const proMessage = proOutcome && Object.hasOwn(grantFeedback, proOutcome) ? grantFeedback[proOutcome] : undefined;
@@ -190,7 +213,7 @@ export default async function SubscriberPage({ params, searchParams }: { params:
         </SectionCard>}
       </div>
 
-      {canReadBilling && <SectionCard title="Subscrição Stripe" description={billing
+      {canReadBilling && <section id="billing" className="scroll-mt-24"><SectionCard title="Subscrição Stripe" description={billing
         ? `Origem: ${billing.source} · atualizado ${dateTime.format(billing.syncedAt)}`
         : "Ainda sem dados do Stripe para esta conta."} action={billing && !billing.confirmed
           ? <StatusPill tone="warning" className={contrast.warning}>Por confirmar</StatusPill> : undefined}>
@@ -205,7 +228,39 @@ export default async function SubscriberPage({ params, searchParams }: { params:
           {!billing.confirmed && fact("Aviso", billing.syncError ?? "A última sincronização não chegou ao Stripe.")}
         </dl> : <p className="text-sm text-muted-foreground">{subscription.associated ? "Cobrança por confirmar: a conta tem uma subscrição associada, mas o Stripe ainda não enviou o estado." : "Sem cobrança programada."}</p>}
         <p className="mt-3 text-xs text-muted-foreground">O acesso efetivo segue as regras da App, indicadas em «Conta e acesso».</p>
-      </SectionCard>}
+        {subOutcome && <p role="status" className="mt-3 text-sm font-medium">{subOutcome}</p>}
+        {canChangeBilling && <div className="mt-3 grid gap-3 border-t pt-3">
+          <p className="text-sm font-semibold">Alterar a subscrição</p>
+          <div className="flex flex-wrap gap-2">
+            {CHANGE_KINDS.map((k) => <Button key={k} asChild size="sm" variant={k === changeKind ? "default" : "outline"} className="min-h-10">
+              <Link href={`/admin/app/${id}?change=${k}#billing`} prefetch={false}>{changeLabels[k]}</Link>
+            </Button>)}
+          </div>
+          {changeKind && changePreview && (changePreview.ok ? <form action={applySubscriptionChangeAction} className="grid gap-2 rounded-lg border p-3">
+            <input type="hidden" name="id" value={id} /><input type="hidden" name="kind" value={changeKind} />
+            <input type="hidden" name="fingerprint" value={changePreview.fingerprint} /><input type="hidden" name="prorationDate" value={changePreview.prorationDate} />
+            <p className="text-sm">{changeKind === "TO_YEARLY"
+              ? `Passa de ${money(changePreview.fromAmount, "EUR")}/mês a ${money(changePreview.toAmount, "EUR")}/ano (mesmo grupo). Cobrado hoje: ${money(changePreview.amountDueCents, changePreview.currency)}, já descontada a parte do mês por usar. O ano começa hoje.`
+              : changeKind === "TO_MONTHLY"
+                ? `Mantém ${money(changePreview.fromAmount, "EUR")}/ano até ${day(changePreview.effectiveAt ? new Date(changePreview.effectiveAt) : null)}; depois passa a ${money(changePreview.toAmount, "EUR")}/mês (mesmo grupo). Sem créditos nem reembolsos.`
+                : changeKind === "CANCEL_AT_END"
+                  ? `Mantém o PRO até ${day(changePreview.effectiveAt ? new Date(changePreview.effectiveAt) : null)} e não renova. Sem reembolso. Pode ser retirado até lá; se terminar, um lugar de fundador perde-se.`
+                  : `A subscrição volta a renovar em ${day(changePreview.effectiveAt ? new Date(changePreview.effectiveAt) : null)}, com o mesmo preço.`}</p>
+            <Label htmlFor="chg-reason">Motivo (obrigatório)</Label>
+            <Input id="chg-reason" name="reason" required minLength={3} maxLength={200} />
+            <Label htmlFor="chg-ticket">Referência do pedido (opcional)</Label>
+            <Input id="chg-ticket" name="ticket" maxLength={191} placeholder="SA-1234abcd" />
+            <ConfirmSubmit message={`Confirmar «${changeLabels[changeKind]}» no Stripe?`}>Confirmar no Stripe</ConfirmSubmit>
+          </form> : <p className="text-sm text-muted-foreground">{changeOutcomes[changePreview.refusal]}</p>)}
+          {subscriptionChanges.length > 0 && <ul className="divide-y text-sm">{subscriptionChanges.map((c) => <li key={c.id} className="grid gap-1 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill tone={changeStates[c.state]?.tone ?? "neutral"} className={contrast[changeStates[c.state]?.tone ?? "neutral"]}>{changeStates[c.state]?.label ?? c.state}</StatusPill>
+              <span>{changeLabels[c.kind] ?? c.kind}</span>
+            </div>
+            <span className="text-xs text-muted-foreground wrap-anywhere">{c.operatorEmail} · {c.reason}{c.ticketRef ? ` · ${c.ticketRef}` : ""} · {dateTime.format(c.createdAt)}{c.error ? ` · ${c.error}` : ""}</span>
+          </li>)}</ul>}
+        </div>}
+      </SectionCard></section>}
 
       {(canManage || canCredit || canReadBilling) && <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         {canManage && <SectionCard title="Profile" description="Each change is logged.">

@@ -59,6 +59,7 @@ export const ACCOUNT_TABLES = [
   "billingState",
   "serviceMessage",
   "supportIncidentNotice",
+  "subscriptionChange",
 ] as const;
 
 /** Everything SOJI holds about the account, as one JSON document (the CV file is included as base64). */
@@ -67,7 +68,7 @@ export async function exportAccount(accountId: string) {
     where: { id: accountId },
     select: { entryJobSlug: true, trialCoverage: true, email: true, name: true, locale: true, timezone: true, plan: true, createdAt: true, emailVerifiedAt: true, newsletterOptIn: true, emailPrefs: true, trialUsedAt: true, currentPeriodEnd: true, cvAiConsentAt: true },
   });
-  const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations, proGrants, billing, serviceMessages] = await Promise.all([
+  const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations, proGrants, billing, serviceMessages, subscriptionChanges] = await Promise.all([
     appDb().proProfile.findUnique({ where: { accountId } }),
     getCv(accountId),
     appDb().proExperience.findMany({ where: { accountId }, orderBy: { order: "asc" } }),
@@ -130,6 +131,7 @@ export async function exportAccount(accountId: string) {
     }),
     // Service messages sent to the person (APP-141): what and when, not the team's notes.
     appDb().serviceMessage.findMany({ where: { accountId }, orderBy: { createdAt: "asc" }, select: { kind: true, locale: true, state: true, createdAt: true, sentAt: true } }),
+    appDb().subscriptionChange.findMany({ where: { accountId }, orderBy: { createdAt: "asc" }, select: { kind: true, state: true, effectiveAt: true, createdAt: true } }),
   ]);
   const [events, matchItems] = await Promise.all([
     applications.length ? appDb().proApplicationEvent.findMany({ where: { applicationId: { in: applications.map((a) => a.id) } } }) : [],
@@ -178,6 +180,7 @@ export async function exportAccount(accountId: string) {
     offeredPro: proGrants,
     subscriptionState: billing,
     serviceMessages,
+    subscriptionChanges,
     trialNotices,
     hourSessions: strip(sessions),
   };
@@ -243,6 +246,7 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.billingState.deleteMany({ where: { accountId } }),
     client.serviceMessage.deleteMany({ where: { accountId } }),
     client.supportIncidentNotice.deleteMany({ where: { accountId } }),
+    client.subscriptionChange.deleteMany({ where: { accountId } }),
     // The founder-list row is its own sign-up (by e-mail): only the link to this account goes.
     client.proWaitlist.updateMany({ where: { OR: [{ accountId }, { linkAccountId: accountId }] }, data: { accountId: null, linkAccountId: null, linkTokenHash: null, linkTokenAt: null } }),
     // Same anonymisation as the Academy's deleteAccount (certificates stay valid without a name).

@@ -126,6 +126,7 @@ model AcademyLearner {
   ownedBillingState BillingState?
   ownedServiceMessage ServiceMessage[]
   ownedSupportIncidentNotice SupportIncidentNotice[]
+  ownedSubscriptionChange SubscriptionChange[]
 }
 
 model AcademyModule {
@@ -1280,6 +1281,35 @@ model SupportIncidentNotice {
 
   @@unique([incidentId, accountId, version])
   @@index([accountId])
+
+  account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+/// APP-147 · A subscription change asked by the billing team (cadence or cancellation at period end), sent to Stripe once.
+/// idempotencyKey is also the Stripe idempotency key: a retry or a lost answer never creates a second financial operation.
+/// state PENDING (sent, answer unknown) | CONFIRMED | FAILED | STALE (Stripe changed meanwhile, e.g. through the portal).
+model SubscriptionChange {
+  id             String    @id @default(cuid())
+  accountId      String
+  kind           String    @db.VarChar(16)
+  subscriptionId String    @db.VarChar(191)
+  fromPriceId    String?   @db.VarChar(191)
+  toPriceId      String?   @db.VarChar(191)
+  expectedState  String    @db.VarChar(400)
+  idempotencyKey String    @unique @db.VarChar(80)
+  reason         String    @db.VarChar(200)
+  ticketRef      String?   @db.VarChar(191)
+  operatorEmail  String    @db.VarChar(191)
+  state          String    @db.VarChar(12)
+  amountDueCents Int?
+  currency       String?   @db.VarChar(3)
+  effectiveAt    DateTime? @db.Timestamptz(3)
+  stripeRef      String?   @db.VarChar(191)
+  error          String?   @db.VarChar(160)
+  createdAt      DateTime @db.Timestamptz(3)  @default(now())
+  finishedAt     DateTime? @db.Timestamptz(3)
+
+  @@index([accountId, createdAt])
 
   account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }

@@ -7,6 +7,7 @@ import { getEntitlement, type AccountLike } from "@/lib/app/entitlements";
 import { invitationState } from "@/lib/app/invitation-status";
 import { grantConflict, grantStatus, pendingOffer } from "@/lib/app/pro-grant";
 import { billingSummary } from "@/lib/app/billing-state";
+import { previewServiceMessage, serviceHistory } from "@/lib/app/service-messages";
 import { invitationSummarySelect } from "./app-invitations";
 import { requireAppAdmin } from "./app-access";
 import { afterAuditedWrite, recordAppAdminAudit } from "./app-audit";
@@ -110,6 +111,8 @@ export async function readSubscriberFile(id: string, originatingTicket?: string 
   const writesAvailable = true;
   const canEdit = writesAvailable && canManage;
   const canCredit = writesAvailable && capabilities.has("billing:write");
+  const canSendPayment = capabilities.has("billing:write");
+  const canSendService = canSupport || canManage;
   const db = appDb();
   const account = await db.academyLearner.findUnique({
     where: { id, deletedAt: null },
@@ -165,6 +168,13 @@ export async function readSubscriberFile(id: string, originatingTicket?: string 
       associated: !!stripeSubId, checkoutPending: !!checkoutRef, reference: canReadBilling ? stripeSubId : undefined,
     },
     billing: canReadBilling ? billingSummary(billingState) : undefined,
+    service: canSendService || canSendPayment ? {
+      history: await serviceHistory(id, email),
+      previews: [
+        ...(canSendPayment ? [await previewServiceMessage(id, "PAYMENT_INSTRUCTIONS")] : []),
+        ...(canSendService ? [await previewServiceMessage(id, "VERIFY_EMAIL")] : []),
+      ],
+    } : undefined,
     proGrant: {
       rows: grants.map((g) => ({ ...g, status: grantStatus(g, now) })),
       active: grants.some((g) => grantStatus(g, now) === "ACTIVE"),

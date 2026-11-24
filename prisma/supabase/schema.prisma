@@ -124,6 +124,7 @@ model AcademyLearner {
   ownedProWaitlist ProWaitlist?
   ownedTrialNotice TrialNotice[]
   ownedBillingState BillingState?
+  ownedServiceMessage ServiceMessage[]
 }
 
 model AcademyModule {
@@ -1186,6 +1187,32 @@ model BillingState {
   syncState           String    @default("CONFIRMED") @db.VarChar(12)
   syncError           String?   @db.VarChar(120)
   syncedAt            DateTime @db.Timestamptz(3)  @default(now())
+
+  account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+/// APP-141 · Service messages a team member sent about an account or invoice (payment instructions, email confirmation).
+/// One row per attempt; the history shows who, why, which template and what the provider answered. State QUEUED, ACCEPTED,
+/// FAILED, UNKNOWN (provider did not confirm), CANCELED (no longer needed at send time), DELIVERED / BOUNCED when confirmed.
+model ServiceMessage {
+  id            String    @id @default(cuid())
+  accountId     String
+  kind          String    @db.VarChar(24)
+  reference     String?   @db.VarChar(191)
+  ticketRef     String?   @db.VarChar(191)
+  reason        String    @db.VarChar(200)
+  locale        String    @db.VarChar(8)
+  template      String    @db.VarChar(40)
+  state         String    @db.VarChar(12)
+  provider      String?   @db.VarChar(16)
+  providerId    String?   @db.VarChar(191)
+  error         String?   @db.VarChar(160)
+  operatorEmail String    @db.VarChar(191)
+  createdAt     DateTime @db.Timestamptz(3)  @default(now())
+  sentAt        DateTime? @db.Timestamptz(3)
+
+  @@index([accountId, createdAt])
+  @@index([kind, reference])
 
   account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }

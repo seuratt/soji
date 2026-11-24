@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InvitationPill, InvitationTimestamp } from "../invitation-presentation";
 import { editSubscriber, forceDowngrade, giveCredit, grantPro, grantTestPlan, revokePro } from "../../../subscriber-actions";
+import { sendServiceMessageAction } from "../../../service-message-actions";
 
 export const dynamic = "force-dynamic";
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "—");
@@ -30,7 +31,7 @@ const statusTone: Record<string, Tone> = {
 const auditActions: Record<string, string> = {
   VIEW: "Consulta", EDIT: "Edição", CREDIT: "Crédito", DOWNGRADE: "Alteração de acesso",
   TEST_ACCESS: "Acesso de teste", SUPPORT_CHANGE: "Alteração no pedido", INVITE: "Convite",
-  PRO_GRANT: "PRO oferecido", PRO_REVOKE: "PRO revogado",
+  PRO_GRANT: "PRO oferecido", PRO_REVOKE: "PRO revogado", SERVICE_MESSAGE: "Comunicação de serviço",
 };
 const auditReasons: Record<string, string> = {
   SUBSCRIBER_FILE: "Ficha da conta", SUPPORT_CONVERSATION: "Conversa de suporte", ACCOUNT_CORRECTION: "Correção da conta",
@@ -40,9 +41,30 @@ const auditReasons: Record<string, string> = {
   INVITE_FAILED: "Falha no envio", INVITE_UNKNOWN: "Envio por confirmar", INVITE_ACCEPTED: "Convite aceite", INVITE_FILE: "Ficha do convite",
   PRO_OFFERED: "PRO oferecido na ficha", PRO_REVOKED: "Revogação", INVITE_OFFER: "PRO oferecido no convite",
   INVITE_OFFER_APPLIED: "PRO aplicado na aceitação", INVITE_OFFER_WITHDRAWN: "Oferta retirada",
+  PAYMENT_INSTRUCTIONS: "Instruções de pagamento", VERIFY_EMAIL: "Confirmação de email",
   ...resolveReasons, ...reopenReasons,
 };
 const ticketRef = (id: string) => `SA-${id.slice(-8)}`;
+const serviceKinds: Record<string, string> = { PAYMENT_INSTRUCTIONS: "Instruções de pagamento", VERIFY_EMAIL: "Confirmação de email" };
+const serviceStates: Record<string, { label: string; tone: Tone }> = {
+  QUEUED: { label: "Em fila", tone: "info" }, ACCEPTED: { label: "Aceite pelo fornecedor", tone: "success" },
+  DELIVERED: { label: "Entregue", tone: "success" }, FAILED: { label: "Falhou", tone: "warning" },
+  UNKNOWN: { label: "Por confirmar", tone: "warning" }, BOUNCED: { label: "Devolvido", tone: "warning" },
+  CANCELED: { label: "Cancelado: já não era preciso", tone: "neutral" },
+};
+const serviceRefusals: Record<string, string> = {
+  sent: "Mensagem aceite pelo fornecedor de email.", failed: "O fornecedor recusou o envio. Podes tentar outra vez.",
+  unknown: "O fornecedor não confirmou o envio. Confirma o histórico antes de repetir.",
+  canceled: "A fatura foi paga entretanto. Nada foi enviado.", settled: "A fatura já não está por pagar.",
+  no_invoice: "Não há fatura de subscrição por pagar.", verified: "O email já está confirmado.",
+  duplicate: "Já foi enviada uma mensagem igual nas últimas 24 horas.", unavailable: "A conta já não está disponível.",
+  invalid: "Indica um motivo entre 3 e 200 caracteres.",
+};
+const automaticKinds: Record<string, string> = {
+  app_billing_failed: "Aviso automático: pagamento falhou", app_billing_paid: "Aviso automático: subscrição ativa",
+  app_billing_canceled: "Aviso automático: cancelamento", app_billing_ended: "Aviso automático: fim do PRO",
+  app_verify_email: "Confirmação de email (registo ou pedido)",
+};
 const subEventLabels: Record<string, string> = {
   TRIAL_START: "Início do trial", SUBSCRIBED: "Subscrição iniciada", PAID: "Fatura paga", PAYMENT_FAILED: "Pagamento falhou",
   PAST_DUE: "Pagamento em atraso", CANCELED: "Cancelamento agendado", ENDED: "Subscrição terminada", REACTIVATED: "Reativada",
@@ -79,8 +101,9 @@ export default async function SubscriberPage({ params, searchParams }: { params:
   const fromSupport = origin.from === "support";
   const {
     account: acc, accessSummary, profile, events, apps, weekly, audit, conversations, conversationCount,
-    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant, billing,
+    sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant, billing, service,
   } = await readSubscriberFile(id, fromSupport ? origin.ticket : undefined);
+  const serviceOutcome = typeof origin.msg === "string" && Object.hasOwn(serviceRefusals, origin.msg) ? serviceRefusals[origin.msg] : undefined;
   const proOutcome = typeof origin.pro === "string" ? origin.pro : undefined;
   const proMessage = proOutcome && Object.hasOwn(grantFeedback, proOutcome) ? grantFeedback[proOutcome] : undefined;
   const accountsBack = canManage
@@ -273,6 +296,48 @@ export default async function SubscriberPage({ params, searchParams }: { params:
             <p className="text-xs text-muted-foreground">{proGrant.conflict ? grantFeedback[proGrant.conflict] : "30 dias de 24 h a partir da confirmação. Ocupa um lugar enquanto durar."}</p>
             <ConfirmSubmit message="Oferecer 30 dias de PRO a esta conta, sem cobrança?" disabled={!!proGrant.conflict}>Oferecer PRO</ConfirmSubmit>
           </form>)}
+        </SectionCard>
+      </section>}
+
+      {service && <section id="service" className="scroll-mt-24">
+        <SectionCard title="Comunicações de serviço" description="Envio controlado pelos circuitos existentes. Destinatário, idioma, modelo e motivo ficam registados.">
+          {serviceOutcome && <p role="status" className="mb-3 text-sm font-medium">{serviceOutcome}</p>}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {service.previews.map((p) => <form key={p.kind} action={sendServiceMessageAction} className="grid content-start gap-2 rounded-lg border p-3">
+              <input type="hidden" name="id" value={id} />
+              <input type="hidden" name="kind" value={p.kind} />
+              <p className="text-sm font-semibold">{serviceKinds[p.kind]}</p>
+              {"recipient" in p && <dl className="grid gap-1 text-xs">
+                {fact("Destinatário", p.recipient)}
+                {fact("Idioma", label(languages, p.locale ?? ""))}
+                {fact("Modelo", `${p.template} · ${p.subject}`)}
+                {p.reference && fact("Fatura", p.reference)}
+              </dl>}
+              {p.refusal ? <p className="text-xs text-muted-foreground">{serviceRefusals[p.refusal]}</p> : <>
+                <Label htmlFor={`svc-reason-${p.kind}`}>Motivo (obrigatório)</Label>
+                <Input id={`svc-reason-${p.kind}`} name="reason" required minLength={3} maxLength={200} />
+                <Label htmlFor={`svc-ticket-${p.kind}`}>Referência do pedido (opcional)</Label>
+                <Input id={`svc-ticket-${p.kind}`} name="ticket" maxLength={191} placeholder="SA-1234abcd" />
+                {p.kind === "PAYMENT_INSTRUCTIONS" && <p className="text-xs text-muted-foreground">{"checksStripe" in p && p.checksStripe ? "Antes de enviar, confirmamos no Stripe que a fatura continua por pagar." : "Sem ligação ao Stripe: usa o último estado recebido pelo webhook."}</p>}
+                <ConfirmSubmit message={`Enviar «${serviceKinds[p.kind]}» para ${"recipient" in p ? p.recipient : "esta conta"}?`}>Enviar</ConfirmSubmit>
+              </>}
+            </form>)}
+          </div>
+          <h3 className="mt-4 text-sm font-semibold">Histórico</h3>
+          {service.history.manual.length || service.history.automatic.length ? <ul className="mt-2 divide-y text-sm">
+            {[...service.history.manual.map((m) => ({ key: m.id, at: m.createdAt, node: <div className="grid gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusPill tone={serviceStates[m.state]?.tone ?? "neutral"} className={contrast[serviceStates[m.state]?.tone ?? "neutral"]}>{serviceStates[m.state]?.label ?? m.state}</StatusPill>
+                <span>{serviceKinds[m.kind] ?? m.kind}</span>
+              </div>
+              <p className="text-xs text-muted-foreground wrap-anywhere">{m.operatorEmail} · {m.reason}{m.ticketRef ? ` · ${m.ticketRef}` : ""}{m.reference ? ` · ${m.reference}` : ""}{m.provider ? ` · ${m.provider}` : ""}{m.error ? ` · ${m.error}` : ""}</p>
+            </div> })), ...service.history.automatic.map((a) => ({ key: a.id, at: a.createdAt, node: <div className="flex flex-wrap items-center gap-2">
+              <StatusPill tone={a.status === "SENT" ? "success" : "warning"} className={contrast[a.status === "SENT" ? "success" : "warning"]}>{a.status === "SENT" ? "Aceite pelo fornecedor" : "Falhou"}</StatusPill>
+              <span>{automaticKinds[a.kind] ?? a.kind}</span>
+            </div> }))].sort((x, y) => y.at.getTime() - x.at.getTime()).map((row) => <li key={row.key} className="grid gap-1 py-2">
+              {row.node}<time className="text-xs text-muted-foreground" dateTime={row.at.toISOString()}>{dateTime.format(row.at)}</time>
+            </li>)}
+          </ul> : <p className="mt-2 text-sm text-muted-foreground">Sem comunicações de serviço.</p>}
         </SectionCard>
       </section>}
 

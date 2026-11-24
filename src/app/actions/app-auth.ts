@@ -55,12 +55,12 @@ async function mail(to: string, locale: string, kind: "verify" | "reset", name: 
     body: (kind === "verify" ? c.verifyBody : c.resetBody).replace("{name}", firstName(name)),
     button: { label: kind === "verify" ? c.verifyButton : c.resetButton, href: url },
   });
-  await sendTransactional({ to, subject: kind === "verify" ? c.verifySubject : c.resetSubject, html, text, tag: kind === "verify" ? "verify_email" : "reset_password", locale });
+  return sendTransactional({ to, subject: kind === "verify" ? c.verifySubject : c.resetSubject, html, text, tag: kind === "verify" ? "verify_email" : "reset_password", locale });
 }
 
 export async function sendAppVerification(learner: { id: string; email: string; name: string; locale: string }) {
   const l = appLocale(learner.locale);
-  await mail(learner.email, l, "verify", learner.name, absoluteUrl(appPath(l, `/verify-email/${await issueToken(learner.id, "verify_email")}`)));
+  return mail(learner.email, l, "verify", learner.name, absoluteUrl(appPath(l, `/verify-email/${await issueToken(learner.id, "verify_email")}`)));
 }
 
 export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppAuthState> {

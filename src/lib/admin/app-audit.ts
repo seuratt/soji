@@ -13,7 +13,7 @@ export const founderRestoreReasons = {
 type AuditEntry = {
   targetId: string;
   targetType?: "ACCOUNT" | "SETTINGS" | "WEEKLY_MATCH" | "JOB" | "FOUNDER_LIST" | "SUPPORT_TICKET" | "APP_INVITE" | "BILLING_QUEUE";
-  action: "VIEW" | "EDIT" | "CREDIT" | "DOWNGRADE" | "TEST_ACCESS" | "CONFIGURE" | "QUEUE_CHANGE" | "REPORT_CLEAR" | "FOUNDER_RESTORE" | "EXPORT" | "SUPPORT_CHANGE" | "INVITE" | "PRO_GRANT" | "PRO_REVOKE";
+  action: "VIEW" | "EDIT" | "CREDIT" | "DOWNGRADE" | "TEST_ACCESS" | "CONFIGURE" | "QUEUE_CHANGE" | "REPORT_CLEAR" | "FOUNDER_RESTORE" | "EXPORT" | "SUPPORT_CHANGE" | "INVITE" | "PRO_GRANT" | "PRO_REVOKE" | "SERVICE_MESSAGE";
   field?: string;
   reason: string;
   outcome?: "APPLIED" | "FAILED" | "UNKNOWN";

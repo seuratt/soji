@@ -18,6 +18,9 @@ export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ locale: string; slug: string }>; searchParams: Promise<{ limit?: string }> };
 
+/** A short one-line paragraph without closing punctuation reads as a section title ("About the role", "Requirements:"). */
+const isSubheading = (lines: string[]) => lines.length === 1 && lines[0].length <= 70 && !/[.,;!?]$/.test(lines[0]);
+
 const prefixed = (locale: string, path: string) => `${locale === "en" ? "" : `/${locale}`}${path}`;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -64,6 +67,10 @@ export default async function TechJobPage({ params, searchParams }: Props) {
   const goHref = `/go/tech/${job.id}?l=${locale}`;
   const page = localizedPath(locale, `${TECH_LIST.slice(1)}/${job.slug}`);
   const blocks = toBlocks(job.description);
+  const apply = {
+    href: goHref, cvHref: prefixed(locale, "/cv-review?src=tech-1"), week: lisbonWeekKey(),
+    copy: { apply: c.apply, applyNote: c.applyNote, firstInviteTitle: c.firstInviteTitle, firstInviteBody: c.firstInviteBody, firstInviteCta: c.firstInviteCta, close: c.close },
+  };
 
   const jsonLd = {
     "@context": "https://schema.org/",
@@ -82,7 +89,7 @@ export default async function TechJobPage({ params, searchParams }: Props) {
   };
 
   return (
-    <Container className="pb-20 pt-10">
+    <Container className="pb-28 pt-10 lg:pb-20">
       {job.words >= MIN_INDEX_WORDS && locale === "en" && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
       <Link href={TECH_LIST} className="text-sm font-medium text-text-muted hover:text-text">← {c.listTitle}</Link>
       {limit === "anon" || limit === "free" ? (
@@ -117,18 +124,19 @@ export default async function TechJobPage({ params, searchParams }: Props) {
             <div className="mt-4 space-y-4 leading-relaxed text-text-muted">
               {blocks.map((b, i) => b.kind === "list"
                 ? <ul key={i} className="list-disc space-y-1 pl-5">{b.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>
+                : isSubheading(b.lines) ? <h3 key={i} className="pt-2 font-semibold text-text">{b.lines[0]}</h3>
                 : <p key={i}>{b.lines.map((l, k) => <span key={k}>{k > 0 && <br />}{l}</span>)}</p>)}
             </div>
           </section>
           <p className="mt-10 text-sm text-text-muted">{c.source(job.company, ats)} <a href={job.url} rel="nofollow noopener" target="_blank" className="underline underline-offset-4 hover:text-text">{job.url.replace(/^https?:\/\//, "").slice(0, 60)}</a></p>
           <p className="mt-2 text-xs text-text-muted">{c.removal}</p>
         </article>
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <TechApplyButton href={goHref} cvHref={prefixed(locale, "/cv-review?src=tech-1")} week={lisbonWeekKey()}
-            copy={{ apply: c.apply, applyNote: c.applyNote, firstInviteTitle: c.firstInviteTitle, firstInviteBody: c.firstInviteBody, firstInviteCta: c.firstInviteCta }} />
+        <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+          <TechApplyButton {...apply} />
           <p className="mt-6 text-center text-xs text-text-muted"><a href={techListPath(locale)} className="hover:text-text">{c.more}</a></p>
         </aside>
       </div>
+      <TechApplyButton {...apply} sticky />
     </Container>
   );
 }

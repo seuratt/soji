@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -25,6 +26,7 @@ import { CLOSED, FUNNEL, funnelCounts } from "@/lib/app/applications";
 import { APPLICATION_STATUSES, type ApplicationStatus } from "@/lib/app/profile-schema";
 import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { intlLocale } from "@/lib/app/money";
+import { appPath } from "@/lib/app/copy";
 import { CsvImportDialog } from "./csv-import-dialog";
 import { importApplications } from "@/app/actions/app-platforms";
 import { readApplicationsCsv } from "@/lib/app/csv-import";
@@ -209,7 +211,19 @@ export function ApplicationsBoard({
           icon={<KanbanSquare />}
           title={c.empty.title}
           body={c.empty.body}
-          action={!readOnly && <Button onClick={() => setAdding(true)}>{c.add}</Button>}
+          action={
+            // Audit 2026-11-25: most applications start from a job; adding one by hand is the second way.
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild className="bg-brand-button text-white hover:bg-brand-button/90">
+                <Link href={appPath(locale, "/jobs")}>{c.emptyCta}</Link>
+              </Button>
+              {!readOnly && (
+                <Button variant="outline" onClick={() => setAdding(true)}>
+                  {c.add}
+                </Button>
+              )}
+            </div>
+          }
         />
       ) : (
         <>

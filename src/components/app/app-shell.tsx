@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import {
-  CalendarDays,
   CreditCard,
   Files,
   GraduationCap,
@@ -23,7 +22,6 @@ import {
   Sun,
   Wallet,
   type LucideIcon,
-  Layers,
 } from "lucide-react";
 import {
   Sidebar,
@@ -97,22 +95,21 @@ function allGroups(c: Copy, base: string): { label: string | null; items: Item[]
       label: null,
       items: [
         { key: "home", href: base, label: c.nav.today, icon: LayoutDashboard },
-        { key: "calendar", href: `${base}/calendar`, label: c.nav.agenda, icon: CalendarDays, feature: "reminders" },
       ],
     },
     {
       label: c.nav.groups.search,
       items: [
         { key: "matches", href: `${base}/jobs`, label: c.nav.jobsSection, icon: Sparkles, match: [`${base}/matches`, `${base}/scam-check`] },
-        { key: "applications", href: `${base}/applications`, label: c.nav.applications, icon: KanbanSquare, feature: "applications", match: [`${base}/interview`] },
+        { key: "applications", href: `${base}/applications`, label: c.nav.applications, icon: KanbanSquare, feature: "applications", match: [`${base}/interview`, `${base}/calendar`] },
         { key: "profile", href: `${base}/profile`, label: c.nav.cv, icon: Files, match: [`${base}/cv`, `${base}/cv-check`, `${base}/human-review`] },
       ],
     },
     {
       label: c.nav.groups.work,
       items: [
-        { key: "platforms", href: `${base}/platforms`, label: c.nav.platforms, icon: Layers, feature: "finance", match: [`${base}/work`] },
-        { key: "finance", href: `${base}/finance`, label: c.nav.money, icon: Wallet, match: [`${base}/calculator`, `${base}/vault`, `${base}/report`, `${base}/year`, `${base}/payouts`] },
+        // Audit 2026-11-25 (phase 2): one "Money" entry; platforms, hours and work are tabs inside it.
+        { key: "finance", href: `${base}/finance`, label: c.nav.money, icon: Wallet, match: [`${base}/platforms`, `${base}/work`, `${base}/calculator`, `${base}/vault`, `${base}/report`, `${base}/year`, `${base}/payouts`] },
       ],
     },
     { label: c.nav.groups.learn, items: [{ key: "academy", href: `${base}/academy`, label: c.nav.academy, icon: GraduationCap, feature: "academy" }] },
@@ -136,6 +133,7 @@ function sections(c: Copy, base: string): { key: string; href: string; label: st
     ],
     [
       { key: "applications", href: `${base}/applications`, label: c.nav.applications },
+      { key: "calendar", href: `${base}/calendar`, label: c.nav.agenda },
       { key: "interview", href: `${base}/interview`, label: c.nav.interview },
     ],
     [
@@ -145,15 +143,12 @@ function sections(c: Copy, base: string): { key: string; href: string; label: st
       { key: "human-review", href: `${base}/human-review`, label: c.nav.humanReview },
     ],
     [
+      // "Your year" and "Ways to get paid" are reached from Report and Platforms (audit 2026-11-25, phase 2).
+      { key: "finance", href: `${base}/finance`, label: c.nav.finance },
       { key: "platforms", href: `${base}/platforms`, label: c.nav.platforms },
       { key: "work", href: `${base}/work`, label: c.nav.work },
-    ],
-    [
-      { key: "finance", href: `${base}/finance`, label: c.nav.finance },
       { key: "vault", href: `${base}/vault`, label: c.nav.vault },
       { key: "report", href: `${base}/report`, label: c.nav.report },
-      { key: "payouts", href: `${base}/payouts`, label: c.nav.payouts },
-      { key: "year", href: `${base}/year`, label: c.nav.year },
       { key: "calculator", href: `${base}/calculator`, label: c.nav.calculator },
     ],
   ];

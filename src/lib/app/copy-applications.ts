@@ -14,6 +14,7 @@ type C = {
   table: { job: string; status: string; applied: string; updated: string };
   view: { table: string; board: string };
   empty: { title: string; body: string };
+  emptyCta: string;
   status: Record<ApplicationStatus, string>;
   sheet: { history: string; inProgress: string; done: string; hidden: string; notes: string; notesHint: string; save: string; saved: string; move: string; event: string; eventKind: string; interview: string; test: string; clear: string; open: string; remove: string; removeConfirm: string; removed: string; appliedOn: string; reminderOn: string };
   form: { title: string; heading: string; company: string; url: string; urlHint: string; statusLabel: string; create: string; cancel: string; added: string; titleRequired: string; urlInvalid: string };
@@ -39,7 +40,8 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     all: "All",
     table: { job: "Role", status: "Status", applied: "Applied", updated: "Updated" },
     view: { table: "Table", board: "Board" },
-    empty: { title: "No applications yet.", body: "Add the first one, or press “I applied” on a job." },
+    empty: { title: "No applications yet.", body: "Open a job you like and save it, or prepare your CV and message for it." },
+    emptyCta: "See jobs for you",
     status: { SAVED: "Saved", APPLIED: "Applied", TEST: "Test", INTERVIEW: "Interview", OFFER: "Offer", WORKING: "Working", REJECTED: "Rejected", NO_REPLY: "No reply", WITHDRAWN: "Withdrawn" },
     hired: { title: "You're hired. Well done!", body: "Add the rate and when you get paid. SOJI uses it for your real hourly pay and the platform's payday. You can change it later in Platforms.", rate: "Rate", currency: "Currency", payType: "Paid", hourly: "Per hour", task: "Per task", cadence: "How often", payDay: "Payday", payDayHint: "e.g. Tuesday, the 15th", save: "Save", skip: "Later", saved: "Saved. You'll find it in Platforms." },
     sheet: {
@@ -82,7 +84,8 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     all: "Todas",
     table: { job: "Vaga", status: "Estado", applied: "Candidatura", updated: "Atualizada" },
     view: { table: "Tabela", board: "Quadro" },
-    empty: { title: "Ainda não registaste candidaturas.", body: "Adiciona a primeira, ou carrega em “Candidatei-me” numa vaga." },
+    empty: { title: "Ainda não registaste candidaturas.", body: "Abre uma vaga de que gostes e guarda-a, ou prepara o CV e a mensagem para ela." },
+    emptyCta: "Ver vagas para ti",
     status: { SAVED: "Guardada", APPLIED: "Candidatada", TEST: "Teste", INTERVIEW: "Entrevista", OFFER: "Oferta", WORKING: "A trabalhar", REJECTED: "Rejeitada", NO_REPLY: "Sem resposta", WITHDRAWN: "Desisti" },
     hired: { title: "Foste contratado. Parabéns!", body: "Junta a tarifa e quando te pagam. A SOJI usa isto para o teu ganho real por hora e para o dia de pagamento da plataforma. Podes mudar depois em Plataformas.", rate: "Tarifa", currency: "Moeda", payType: "Pagamento", hourly: "À hora", task: "À tarefa", cadence: "Frequência", payDay: "Dia de pagamento", payDayHint: "ex.: terça, dia 15", save: "Guardar", skip: "Mais tarde", saved: "Guardado. Encontras em Plataformas." },
     sheet: {
@@ -125,7 +128,8 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     all: "Todas",
     table: { job: "Oferta", status: "Estado", applied: "Candidatura", updated: "Actualizada" },
     view: { table: "Tabla", board: "Tablero" },
-    empty: { title: "Aún no has registrado candidaturas.", body: "Añade la primera, o pulsa “Me presenté” en una oferta." },
+    empty: { title: "Aún no has registrado candidaturas.", body: "Abre una oferta que te guste y guárdala, o prepara el CV y el mensaje para ella." },
+    emptyCta: "Ver ofertas para ti",
     status: { SAVED: "Guardada", APPLIED: "Enviada", TEST: "Prueba", INTERVIEW: "Entrevista", OFFER: "Oferta", WORKING: "Trabajando", REJECTED: "Rechazada", NO_REPLY: "Sin respuesta", WITHDRAWN: "Retirada" },
     hired: { title: "Te han contratado. ¡Enhorabuena!", body: "Añade la tarifa y cuándo te pagan. SOJI lo usa para tu ingreso real por hora y el día de pago de la plataforma. Puedes cambiarlo después en Plataformas.", rate: "Tarifa", currency: "Moneda", payType: "Pago", hourly: "Por hora", task: "Por tarea", cadence: "Frecuencia", payDay: "Día de pago", payDayHint: "ej.: martes, el día 15", save: "Guardar", skip: "Más tarde", saved: "Guardado. Lo encuentras en Plataformas." },
     sheet: {

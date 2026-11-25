@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { appDb } from "@/lib/app/db";
 import { Layers } from "lucide-react";
 import { currentAccess } from "@/lib/app/entitlements-server";
-import { appLocale, appPath } from "@/lib/app/copy";
+import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { PLATFORMS_COPY } from "@/lib/app/copy-platforms";
 import { loadPlatforms } from "@/lib/app/platforms-load";
 import { PlatformsBoard } from "@/components/app/platforms-board";
@@ -58,6 +59,9 @@ export default async function PlatformsPage({ params }: { params: Promise<{ loca
   return (
     <div className="flex flex-col gap-6">
       <PlatformsBoard rows={rows} sessions={sessions} base={baseCurrency} c={c} locale={l} readOnly={!ent.can("finance", "edit")} />
+      <Link href={appPath(l, "/payouts")} className="self-start text-sm font-medium text-brand hover:underline">
+        {APP_COPY[l].nav.payouts} →
+      </Link>
       {pulse && <PulseCard rows={pulse} c={c.pulse} />}
     </div>
   );

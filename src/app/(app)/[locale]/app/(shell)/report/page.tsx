@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FileDown } from "lucide-react";
 import { currentAccess } from "@/lib/app/entitlements-server";
-import { appLocale, appPath } from "@/lib/app/copy";
+import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { REPORT_COPY } from "@/lib/app/copy-report";
 import { loadAnnualReport } from "@/lib/app/annual-report";
 import { formatMoney, intlLocale } from "@/lib/app/money";
@@ -57,6 +57,9 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
               </Button>
             ))}
           </nav>
+          <Button asChild variant="ghost" size="sm">
+            <Link href={appPath(l, "/year")}>{APP_COPY[l].nav.year}</Link>
+          </Button>
           <Button asChild variant="outline" size="sm">
             <a href={`${appPath(l, "/report/csv")}?y=${year}`}>
               <FileDown /> {c.csv}

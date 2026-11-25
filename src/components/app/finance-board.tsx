@@ -417,6 +417,8 @@ export function FinanceBoard({
               )}
             </ul>
           </CardShell>
+          {/* Audit 2026-11-25: a new account sees no empty 12-month chart. */}
+          {s.monthly.some((x) => x.paid || x.expenses) && (
           <CardShell title={c.reports.title} subtitle={c.reports.sub}>
             <ChartContainer
               config={chartConfig}
@@ -457,6 +459,7 @@ export function FinanceBoard({
               </tbody>
             </table>
           </CardShell>
+          )}
         </div>
 
         <div className="grid gap-4 xl:col-span-4">
@@ -493,7 +496,8 @@ export function FinanceBoard({
               <p className="text-sm text-muted-foreground">{c.goal.none}</p>
             )}
           </CardShell>
-          {fx && fx.points.length > 1 && (
+          {/* Audit 2026-11-25: the exchange rate only matters once there is money in another currency. */}
+          {fx && fx.points.length > 1 && s.balances.some((b) => b.currency !== base) && (
             <CardShell
               title={c.fx.title}
               subtitle={

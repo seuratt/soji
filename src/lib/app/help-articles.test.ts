@@ -7,7 +7,7 @@ describe("help centre (APP-144)", () => {
   it("answers the four reference questions in every language", () => {
     expect([first("pt", "esqueci a password"), first("en", "forgot password"), first("es", "olvidé contraseña")]).toEqual(["sign-in", "sign-in", "sign-in"]);
     expect([first("pt", "fatura do cartão"), first("en", "invoice card"), first("es", "factura tarjeta")]).toEqual(["payments", "payments", "payments"]);
-    expect([first("pt", "market match atrasado"), first("en", "market match late"), first("es", "market match retraso")]).toEqual(["market-match", "market-match", "market-match"]);
+    expect([first("pt", "preparar cv mensagem"), first("en", "prepare cv message"), first("es", "preparar cv mensaje")]).toEqual(["jobs-for-you", "jobs-for-you", "jobs-for-you"]);
     expect([first("pt", "apagar conta"), first("en", "export data"), first("es", "eliminar cuenta")]).toEqual(["your-data", "your-data", "your-data"]);
   });
 
@@ -16,8 +16,8 @@ describe("help centre (APP-144)", () => {
     expect(first("es", "contrasena")).toBe("sign-in");
     expect(searchHelp("pt", "xyzzy inexistente")).toEqual([]);
     expect(searchHelp("en", "").length).toBe(HELP_ARTICLES.length);
-    expect(searchHelp("en", "market match", { publicOnly: true })).toEqual([]);
-    expect(helpArticle("market-match", { publicOnly: true })).toBeUndefined();
+    expect(searchHelp("en", "jobs for you", { publicOnly: true })).toEqual([]);
+    expect(helpArticle("jobs-for-you", { publicOnly: true })).toBeUndefined();
     expect(helpArticle("sign-in", { publicOnly: true })?.slug).toBe("sign-in");
   });
 

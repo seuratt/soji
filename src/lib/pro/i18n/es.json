@@ -1,7 +1,7 @@
 {
  "meta": {
   "title": "SOJI Pro: seguimiento de candidaturas para trabajos de IA",
-  "description": "Hasta 10 ofertas semanales, según las oportunidades compatibles disponibles. CV y mensaje adaptados disponibles tras su validación."
+  "description": "CV y mensaje preparados para cada oferta que eliges (10 por semana) y las 10 ofertas que mejor encajan contigo, cada semana."
  },
  "hero": {
   "pill": "{total} plazas de fundador · {price}/mes para siempre",
@@ -9,7 +9,7 @@
   "pillFull": "Plazas de fundador agotadas · lista de lanzamiento abierta",
   "title": "Postúlate a menos ofertas,",
   "titleSerif": "y a las adecuadas.",
-  "sub": "Cada semana, Market Match selecciona hasta 10 ofertas para tu perfil. El número depende de las oportunidades compatibles disponibles. Cuando tu CV y tu mensaje adaptados estén listos y validados, podrás verlos en la app.",
+  "sub": "Elige una oferta y SOJI prepara tu CV y un mensaje de presentación para ella, solo con lo que dice tu CV. Cada semana recibes también las 10 ofertas que mejor encajan contigo, con lo que cada anuncio dice sobre quién puede presentarse.",
   "placeholder": "tu@email.com",
   "cta": "Guardar mi plaza",
   "consent": "Acepto recibir el email de confirmación y el aviso de lanzamiento.",
@@ -77,7 +77,7 @@
     {
      "label": "Un CV para cada oferta",
      "today": "Pegar, pedir y comprobar que no se inventó nada",
-     "pro": "CV y mensaje adaptados disponibles tras su validación."
+     "pro": "Preparados con IA para las ofertas que eliges, solo con lo que dice tu CV."
     },
     {
      "label": "Seguimientos",
@@ -126,10 +126,10 @@
    ],
    "eyebrow": "Adaptado, no inventado",
    "title": "Tu currículum y tu mensaje,",
-   "titleSerif": "una vez validados.",
-   "body": "CV y mensaje adaptados disponibles tras su validación. Puede reescribir y reordenar; no puede cambiar empresas, cargos ni fechas, ni añadir habilidades que no tienes. Ves cada cambio antes de usarlo.",
+   "titleSerif": "para cada oferta que eliges.",
+   "body": "Elige una oferta y SOJI prepara el CV y el mensaje. Puede reescribir y reordenar; no puede cambiar empresas, cargos ni fechas, ni añadir habilidades que no tienes. Revisas todo antes de presentarte.",
    "points": [
-    "Hasta 10 ofertas semanales, según las oportunidades compatibles disponibles.",
+    "CV y mensaje para hasta 10 ofertas por semana, a tu elección.",
     "3 revisiones IA del CV por semana, versiones en 6 idiomas",
     "Datos bloqueados: empresas, cargos, fechas, formación"
    ]
@@ -187,9 +187,9 @@
     "pro": true
    },
    {
-    "label": "Market Match semanal",
+    "label": "CV y mensaje preparados para cada oferta (10 por semana)",
     "free": false,
-    "pro": "Hasta 10 ofertas semanales, según las oportunidades compatibles disponibles. CV y mensaje adaptados disponibles tras su validación."
+    "pro": "Hasta 10 por semana, para las ofertas que eliges. Solo con lo que dice tu CV."
    },
    {
     "label": "Versiones de CV, 5 plantillas, 6 idiomas",
@@ -292,7 +292,7 @@
   "proPoints": [
    "Todo lo de Gratis",
    "Tablero de candidaturas con recordatorios",
-   "Market Match semanal",
+   "CV y mensaje preparados con IA para las ofertas que eliges · 10 por semana",
    "3 revisiones IA del CV por semana",
    "Gestión financiera y de proyectos",
    "Recordatorios y calendario",
@@ -316,7 +316,7 @@
   "items": [
    {
     "q": "¿SOJI Pro sirve para hacer seguimiento de candidaturas?",
-    "a": "Sí. Reúne todas tus candidaturas en un tablero, a ofertas de SOJI o de cualquier otra web, con estados, historial y un recordatorio para hacer seguimiento 7 días después. Hasta 10 ofertas semanales, según las oportunidades compatibles disponibles."
+    "a": "Sí. Reúne todas tus candidaturas en un tablero, a ofertas de SOJI o de cualquier otra web, con estados, historial y un recordatorio para hacer seguimiento 7 días después. Cada semana recibes también las 10 ofertas que mejor encajan contigo."
    },
    {
     "q": "¿Puedo importar mis candidaturas desde una hoja de cálculo?",
@@ -378,10 +378,10 @@
   "eyebrow": "Nuevo · SOJI Pro",
   "title": "Tu búsqueda de trabajo,",
   "titleSerif": "organizada por ti.",
-  "body": "Sigue tus candidaturas, recibe hasta 10 ofertas semanales y compara tus ingresos por proyecto. El plan de pago incluye tres revisiones de CV con IA por semana.",
+  "body": "Sigue tus candidaturas, recibe las 10 ofertas de la semana que mejor encajan contigo, prepara el CV y el mensaje para cada una y compara tus ingresos por proyecto. Incluye tres revisiones del CV con IA por semana en el plan de pago.",
   "points": [
    "Candidaturas con recordatorios",
-   "Market Match semanal",
+   "Una candidatura preparada para cada oferta que eliges",
    "Ingresos por proyecto"
   ],
   "cta": "Ver SOJI Pro"
@@ -398,15 +398,15 @@
   },
   "blog": {
    "title": "¿Vas a postularte a estas plataformas?",
-   "body": "Sigue tus candidaturas, consulta los materiales validados de Market Match y revisa tus ingresos por proyecto."
+   "body": "Sigue tus candidaturas, prepara el CV y el mensaje para cada oferta y mira cuánto ganas por proyecto."
   },
   "calculator": {
    "title": "Guarda tus simulaciones",
    "body": "En SOJI Pro tu tarifa, los impuestos y los ingresos reales por proyecto quedan en un solo lugar, mes a mes."
   },
   "cv": {
-   "title": "Selección semanal para tu perfil",
-   "body": "Hasta 10 ofertas semanales, según las oportunidades compatibles disponibles. CV y mensaje adaptados disponibles tras su validación."
+   "title": "Una candidatura preparada para cada oferta",
+   "body": "Elige la oferta y SOJI prepara el CV y el mensaje de presentación, solo con lo que dice tu CV. Hasta 10 por semana."
   },
   "seats": "Quedan {left} plazas de fundador a {price}/mes",
   "seatsFew": "{total} plazas de fundador a {price}/mes"

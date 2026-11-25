@@ -1,7 +1,7 @@
 {
  "meta": {
   "title": "SOJI Pro: job application tracker for AI training work",
-  "description": "Up to 10 jobs a week, depending on the matching opportunities available. Tailored CV and message available after validation."
+  "description": "A CV and message prepared for each role you pick (10 a week), plus the 10 roles that fit you best, every week."
  },
  "hero": {
   "pill": "{total} founder seats · {price}/month for life",
@@ -9,7 +9,7 @@
   "pillFull": "Founder seats taken · launch list open",
   "title": "Apply to fewer jobs,",
   "titleSerif": "and to the right ones.",
-  "sub": "Each week, Market Match selects up to 10 jobs for your profile. The number depends on the matching opportunities available. Once your tailored CV and message are ready and validated, you can view them in the app.",
+  "sub": "Pick a role and SOJI prepares your CV and an intro message for it, using only what your CV says. Every week you also get the 10 roles that fit you best, with what each ad says about who can apply.",
   "placeholder": "you@email.com",
   "cta": "Save my seat",
   "consent": "I agree to receive the confirmation e-mail and the launch notice.",
@@ -77,7 +77,7 @@
     {
      "label": "A CV for each job",
      "today": "Paste, prompt, then check nothing was invented",
-     "pro": "Tailored CV and message available after validation."
+     "pro": "Prepared with AI for the roles you pick, using only what your CV says."
     },
     {
      "label": "Follow-ups",
@@ -126,10 +126,10 @@
    ],
    "eyebrow": "Tailored, not invented",
    "title": "Your resume and message,",
-   "titleSerif": "once validated.",
-   "body": "Tailored CV and message available after validation. It may reword and reorder; it may not change employers, job titles or dates, or add skills you do not have. You see every change before you use it.",
+   "titleSerif": "for each role you pick.",
+   "body": "Pick a role and SOJI prepares the CV and the message. It may reword and reorder; it may not change employers, job titles or dates, or add skills you do not have. You review everything before you apply.",
    "points": [
-    "Up to 10 jobs a week, depending on the matching opportunities available.",
+    "CV and message for up to 10 roles a week, your choice.",
     "3 AI CV reviews a week, CV versions in 6 languages",
     "Locked facts: employers, titles, dates, education"
    ]
@@ -187,9 +187,9 @@
     "pro": true
    },
    {
-    "label": "Weekly Market Match",
+    "label": "CV and message prepared for each role (10 a week)",
     "free": false,
-    "pro": "Up to 10 jobs a week, depending on the matching opportunities available. Tailored CV and message available after validation."
+    "pro": "Up to 10 a week, for the roles you pick. Only what your CV says."
    },
    {
     "label": "CV versions, 5 templates, 6 languages",
@@ -292,7 +292,7 @@
   "proPoints": [
    "Everything in Free",
    "Application board with reminders",
-   "Weekly Market Match",
+   "CV and message prepared with AI for the roles you pick · 10 a week",
    "3 AI CV reviews a week",
    "Financial and project management",
    "Reminders and calendar",
@@ -316,7 +316,7 @@
   "items": [
    {
     "q": "Is SOJI Pro a job application tracker?",
-    "a": "Yes. It keeps every application in one board, from SOJI or from any other site, with statuses, history and a reminder to follow up 7 days after you apply. Up to 10 jobs a week, depending on the matching opportunities available."
+    "a": "Yes. It keeps every application in one board, from SOJI or from any other site, with statuses, history and a reminder to follow up 7 days after you apply. Every week you also get the 10 roles that fit you best."
    },
    {
     "q": "Can I import my applications from a spreadsheet?",
@@ -378,10 +378,10 @@
   "eyebrow": "New · SOJI Pro",
   "title": "Your job search,",
   "titleSerif": "organised for you.",
-  "body": "Track applications, get up to 10 weekly matches and compare earnings by project. The paid plan includes three AI CV reviews per week.",
+  "body": "Track applications, get the 10 roles that fit you best each week, prepare your CV and message for each one and compare your earnings per project. Includes three AI CV reviews a week on the paid plan.",
   "points": [
    "Applications with reminders",
-   "Weekly Market Match",
+   "An application prepared for each role you pick",
    "Earnings by project"
   ],
   "cta": "See SOJI Pro"
@@ -398,15 +398,15 @@
   },
   "blog": {
    "title": "Applying to these platforms?",
-   "body": "Track your applications, view validated Market Match materials and see what you earn per project."
+   "body": "Track your applications, prepare your CV and message for each role and see what you earn per project."
   },
   "calculator": {
    "title": "Save your simulations",
    "body": "In SOJI Pro your rate, taxes and real earnings per project stay in one place, month after month."
   },
   "cv": {
-   "title": "Weekly matches for your profile",
-   "body": "Up to 10 jobs a week, depending on the matching opportunities available. Tailored CV and message available after validation."
+   "title": "An application prepared for each role",
+   "body": "Pick the role and SOJI prepares your CV and intro message, using only what your CV says. Up to 10 a week."
   },
   "seats": "{left} founder seats left at {price}/month",
   "seatsFew": "{total} founder seats at {price}/month"

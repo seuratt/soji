@@ -4,7 +4,7 @@ import type { CvDoc } from "@/lib/cv/render";
  * The labelled example on /pro (council 2026-11-16, owner chose "illustrative example, clearly labelled").
  * The person is invented; the job is a real Mercor ad listed on SOJI on 2026-11-16. The tailored CV and message follow the
  * runner rules (soji-app-agent/prompt.md) and example.test.ts passes them through validateRunnerResult, the same check that
- * guards every real Market Match: same employers, titles and dates as the base CV.
+ * guards every tailored CV: same employers, titles and dates as the base CV.
  * CV and message stay in English on every page language: the ad is in English.
  */
 export const PRO_EXAMPLE = {

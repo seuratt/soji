@@ -2,7 +2,7 @@ import type { AppLocale } from "./copy";
 import type { SUPPORT_CATEGORIES } from "./support-data";
 
 /**
- * APP-144 · Help centre. Short articles for the questions support already sees (sign-in, payments, Market Match, data).
+ * APP-144 · Help centre. Short articles for the questions support already sees (sign-in, payments, jobs and AI preparation, data).
  * Each article names who keeps it current and when it was last reviewed; the texts quote the real button names of the App.
  * Shared by the signed-in App (/app/help) and the sessionless channel (/ajuda-soji-app). Plain search, no AI.
  */
@@ -96,43 +96,43 @@ export const HELP_ARTICLES: HelpArticle[] = [
     },
   },
   {
-    slug: "market-match", category: "MARKET_MATCH", owner: OWNER, reviewedAt: "2026-11-24", public: false,
+    slug: "jobs-for-you", category: "MARKET_MATCH", owner: OWNER, reviewedAt: "2026-11-25", public: false,
     body: {
       pt: {
-        title: "Quando chega o Market Match",
-        summary: "Dia e hora de entrega, quantas vagas recebes e o que fazer se atrasar.",
+        title: "Vagas para ti e preparação com IA",
+        summary: "Quando chegam as 10 vagas da semana, como preparar o CV e a mensagem para uma vaga e onde os encontras.",
         steps: [
-          "O Market Match chega todas as segundas-feiras às 08:00 (hora de Lisboa), com até 10 vagas, consoante as oportunidades que servem ao teu perfil nessa semana.",
-          "Para o receberes, termina o perfil e as preferências no início da App e mantém um plano ativo.",
-          "Se uma semana atrasar, aparece um aviso na página do Market Match e chega nesse dia.",
-          "Recebes um e-mail quando fica pronto. Podes desligar esse e-mail em «Definições», em «Market Match semanal por e-mail».",
-          "Se uma vaga não te serve, diz-nos porquê no próprio Market Match: isso ajusta as semanas seguintes.",
+          "Todas as segundas-feiras às 08:00 (hora de Lisboa) recebes as 10 vagas que mais servem ao teu perfil nessa semana, no sino e por e-mail. Podes desligar o e-mail em «Definições».",
+          "Em «Vagas», abre uma vaga para a ver toda e carrega em «Preparar CV e mensagem com IA». O Pro tem 10 preparações por semana (renovam à segunda); a semana grátis tem 2.",
+          "Avisamos-te no sino e por e-mail quando estiver pronto. Encontras o CV e a mensagem na própria vaga (filtro «Preparadas») e no cartão da candidatura.",
+          "A preparação só usa o que o teu CV diz: nunca junta empresas, datas, números ou competências que não tens. Se falhar, não conta para o teu limite.",
+          "Se uma vaga diz que não podes candidatar-te a partir do teu país, não gastamos uma preparação nela.",
         ],
-        keywords: "market match semanal segunda vagas atrasado não chegou email entrega",
+        keywords: "vagas para ti semana segunda preparar cv mensagem ia preparação limite pronto email market match",
       },
       en: {
-        title: "When Market Match arrives",
-        summary: "Delivery day and time, how many jobs you get and what to do if it is late.",
+        title: "Jobs for you and AI preparation",
+        summary: "When the week's 10 jobs arrive, how to prepare your CV and message for a role and where to find them.",
         steps: [
-          "Market Match arrives every Monday at 08:00 (Lisbon time), with up to 10 jobs, depending on the opportunities that fit your profile that week.",
-          "To get it, finish your profile and preferences at the start of the App and keep an active plan.",
-          "If a week is late, a notice appears on the Market Match page and it arrives that day.",
-          "You get an e-mail when it is ready. You can turn that e-mail off in “Settings”, under “Weekly Market Match by e-mail”.",
-          "If a job does not fit you, tell us why in Market Match itself: it tunes the following weeks.",
+          "Every Monday at 08:00 (Lisbon time) you get the 10 jobs that fit your profile best that week, in the bell and by e-mail. You can turn the e-mail off in “Settings”.",
+          "In “Jobs”, open a role to see all of it and press “Prepare CV and message with AI”. Pro has 10 preparations a week (they come back on Monday); the free week has 2.",
+          "We let you know in the bell and by e-mail when it is ready. You find the CV and the message on the role itself (the “Prepared” filter) and on the application card.",
+          "The preparation only uses what your CV says: it never adds employers, dates, numbers or skills you do not have. If it fails, it does not count towards your limit.",
+          "If a role says you cannot apply from your country, we do not spend a preparation on it.",
         ],
-        keywords: "market match weekly monday jobs late not arrived email delivery",
+        keywords: "jobs for you weekly monday prepare cv message ai preparation limit ready email market match",
       },
       es: {
-        title: "Cuándo llega el Market Match",
-        summary: "Día y hora de entrega, cuántas ofertas recibes y qué hacer si se retrasa.",
+        title: "Ofertas para ti y preparación con IA",
+        summary: "Cuándo llegan las 10 ofertas de la semana, cómo preparar el CV y el mensaje para una oferta y dónde encontrarlos.",
         steps: [
-          "El Market Match llega todos los lunes a las 08:00 (hora de Lisboa), con hasta 10 ofertas, según las oportunidades que encajan con tu perfil esa semana.",
-          "Para recibirlo, termina el perfil y las preferencias al inicio de la App y mantén un plan activo.",
-          "Si una semana se retrasa, aparece un aviso en la página del Market Match y llega ese día.",
-          "Recibes un correo cuando está listo. Puedes desactivarlo en «Ajustes», en «Market Match semanal por correo».",
-          "Si una oferta no encaja contigo, dinos por qué en el propio Market Match: ajusta las semanas siguientes.",
+          "Cada lunes a las 08:00 (hora de Lisboa) recibes las 10 ofertas que mejor encajan con tu perfil esa semana, en la campana y por correo. Puedes desactivar el correo en «Ajustes».",
+          "En «Ofertas», abre una oferta para verla entera y pulsa «Preparar CV y mensaje con IA». Pro tiene 10 preparaciones por semana (vuelven el lunes); la semana gratis tiene 2.",
+          "Te avisamos en la campana y por correo cuando esté listo. Encuentras el CV y el mensaje en la propia oferta (filtro «Preparadas») y en la tarjeta de la candidatura.",
+          "La preparación solo usa lo que dice tu CV: nunca añade empresas, fechas, números ni habilidades que no tienes. Si falla, no cuenta para tu límite.",
+          "Si una oferta dice que no puedes presentarte desde tu país, no gastamos una preparación en ella.",
         ],
-        keywords: "market match semanal lunes ofertas retraso no llegó correo entrega",
+        keywords: "ofertas para ti semana lunes preparar cv mensaje ia preparación límite listo correo market match",
       },
     },
   },

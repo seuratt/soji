@@ -1,7 +1,7 @@
 {
  "meta": {
   "title": "SOJI Pro: Bewerbungen für KI-Training-Jobs im Blick",
-  "description": "Je nach Angebot bis zu 10 passende Stellen pro Woche. Angepasster Lebenslauf und Nachricht sind nach der Prüfung verfügbar."
+  "description": "Lebenslauf und Nachricht für jede Stelle, die du wählst (10 pro Woche), und jede Woche die 10 Stellen, die am besten zu dir passen."
  },
  "hero": {
   "pill": "{total} Gründerplätze · {price}/Monat dauerhaft",
@@ -9,7 +9,7 @@
   "pillFull": "Gründerplätze vergeben · Launch-Liste offen",
   "title": "Bewerben Sie sich seltener,",
   "titleSerif": "und bei den richtigen Stellen.",
-  "sub": "Market Match wählt jede Woche bis zu 10 Stellen für Ihr Profil aus. Die Anzahl hängt vom Angebot passender Stellen ab. Sobald Ihr angepasster Lebenslauf und Ihre Nachricht geprüft sind, finden Sie sie in der App.",
+  "sub": "Wähle eine Stelle, und SOJI bereitet deinen Lebenslauf und eine kurze Vorstellungsnachricht dafür vor – nur mit dem, was in deinem Lebenslauf steht. Jede Woche bekommst du außerdem die 10 Stellen, die am besten zu dir passen, mit dem, was jede Anzeige darüber sagt, wer sich bewerben kann.",
   "placeholder": "sie@email.com",
   "cta": "Platz sichern",
   "consent": "Ich möchte die Bestätigungs-E-Mail und die Launch-Benachrichtigung erhalten.",
@@ -77,7 +77,7 @@
     {
      "label": "Ein Lebenslauf pro Stelle",
      "today": "Einfügen, prompten, dann prüfen, dass nichts erfunden wurde",
-     "pro": "Angepasster Lebenslauf und Nachricht sind nach der Prüfung verfügbar."
+     "pro": "Mit KI für die Stellen vorbereitet, die du wählst – nur mit dem, was in deinem Lebenslauf steht."
     },
     {
      "label": "Nachfassen",
@@ -126,10 +126,10 @@
    ],
    "eyebrow": "Angepasst, nicht erfunden",
    "title": "Ihr Lebenslauf und Anschreiben,",
-   "titleSerif": "nach der Prüfung.",
-   "body": "Angepasster Lebenslauf und Nachricht sind nach der Prüfung verfügbar. Es darf umformulieren und umsortieren; es darf keine Arbeitgeber, Jobtitel oder Daten ändern und keine Fähigkeiten hinzufügen, die Sie nicht haben. Sie sehen jede Änderung, bevor Sie sie nutzen.",
+   "titleSerif": "für jede Stelle, die du wählst.",
+   "body": "Wähle eine Stelle, und SOJI bereitet Lebenslauf und Nachricht vor. Es darf umformulieren und umsortieren; es darf keine Arbeitgeber, Jobtitel oder Daten ändern und keine Fähigkeiten hinzufügen, die du nicht hast. Du prüfst alles, bevor du dich bewirbst.",
    "points": [
-    "Je nach Angebot bis zu 10 passende Stellen pro Woche.",
+    "Lebenslauf und Nachricht für bis zu 10 Stellen pro Woche, nach deiner Wahl.",
     "3 KI-Prüfungen pro Woche, Lebenslauf-Versionen in 6 Sprachen",
     "Gesperrte Fakten: Arbeitgeber, Titel, Daten, Ausbildung"
    ]
@@ -187,9 +187,9 @@
     "pro": true
    },
    {
-    "label": "Wöchentlicher Market Match",
+    "label": "Lebenslauf und Nachricht für jede Stelle vorbereitet (10 pro Woche)",
     "free": false,
-    "pro": "Je nach Angebot bis zu 10 passende Stellen pro Woche. Angepasster Lebenslauf und Nachricht sind nach der Prüfung verfügbar."
+    "pro": "Bis zu 10 pro Woche, für die Stellen, die du wählst. Nur mit dem, was in deinem Lebenslauf steht."
    },
    {
     "label": "Lebenslauf-Versionen, 5 Vorlagen, 6 Sprachen",
@@ -292,7 +292,7 @@
   "proPoints": [
    "Alles aus Kostenlos",
    "Bewerbungs-Board mit Erinnerungen",
-   "Wöchentlicher Market Match",
+   "Lebenslauf und Nachricht mit KI für die Stellen vorbereitet, die du wählst · 10 pro Woche",
    "3 KI-Prüfungen des Lebenslaufs pro Woche",
    "Finanz- und Projektverwaltung",
    "Erinnerungen und Kalender",
@@ -316,7 +316,7 @@
   "items": [
    {
     "q": "Ist SOJI Pro ein Tool zur Bewerbungsverfolgung?",
-    "a": "Ja. Es sammelt alle Bewerbungen in einem Board, ob von SOJI oder von jeder anderen Website, mit Status, Verlauf und einer Erinnerung zum Nachfassen 7 Tage nach der Bewerbung. Je nach Angebot bis zu 10 passende Stellen pro Woche."
+    "a": "Ja. Es sammelt alle Bewerbungen in einem Board, ob von SOJI oder von jeder anderen Website, mit Status, Verlauf und einer Erinnerung zum Nachfassen 7 Tage nach der Bewerbung. Jede Woche bekommst du außerdem die 10 Stellen, die am besten zu dir passen."
    },
    {
     "q": "Kann ich meine Bewerbungen aus einer Tabelle importieren?",
@@ -378,10 +378,10 @@
   "eyebrow": "Neu · SOJI Pro",
   "title": "Ihre Jobsuche,",
   "titleSerif": "für Sie organisiert.",
-  "body": "Verfolgen Sie Bewerbungen, erhalten Sie bis zu 10 Stellen pro Woche und vergleichen Sie Ihre Einnahmen pro Projekt. Im kostenpflichtigen Tarif sind drei KI-Prüfungen Ihres Lebenslaufs pro Woche enthalten.",
+  "body": "Verfolge Bewerbungen, erhalte jede Woche die 10 Stellen, die am besten zu dir passen, bereite Lebenslauf und Nachricht für jede vor und vergleiche deine Einnahmen pro Projekt. Im bezahlten Plan sind drei KI-Lebenslaufprüfungen pro Woche enthalten.",
   "points": [
    "Bewerbungen mit Erinnerungen",
-   "Wöchentlicher Market Match",
+   "Eine vorbereitete Bewerbung für jede Stelle, die du wählst",
    "Einnahmen pro Projekt"
   ],
   "cta": "SOJI Pro ansehen"
@@ -398,15 +398,15 @@
   },
   "blog": {
    "title": "Sie bewerben sich bei diesen Plattformen?",
-   "body": "Verfolgen Sie Ihre Bewerbungen und sehen Sie die geprüften Unterlagen von Market Match sowie Ihre Einnahmen pro Projekt."
+   "body": "Verfolge deine Bewerbungen, bereite Lebenslauf und Nachricht für jede Stelle vor und sieh, was du pro Projekt verdienst."
   },
   "calculator": {
    "title": "Speichern Sie Ihre Simulationen",
    "body": "In SOJI Pro bleiben Ihr Satz, die Steuern und die echten Einnahmen pro Projekt an einem Ort, Monat für Monat."
   },
   "cv": {
-   "title": "Wöchentliche Auswahl für Ihr Profil",
-   "body": "Je nach Angebot bis zu 10 passende Stellen pro Woche. Angepasster Lebenslauf und Nachricht sind nach der Prüfung verfügbar."
+   "title": "Eine vorbereitete Bewerbung für jede Stelle",
+   "body": "Wähle die Stelle, und SOJI bereitet Lebenslauf und Vorstellungsnachricht vor – nur mit dem, was in deinem Lebenslauf steht. Bis zu 10 pro Woche."
   },
   "seats": "Noch {left} Gründerplätze für {price}/Monat",
   "seatsFew": "{total} Gründerplätze für {price}/Monat"

@@ -38,9 +38,9 @@ export const SUPPORT_COPY = {
     signedOut: "A sessão terminou. Abre a página de entrada noutro separador para manteres o rascunho.",
     signIn: "Entrar",
     expired: "Terminou o prazo de reabertura. Podes copiar a mensagem para um novo pedido relacionado.",
-    categoryNames: { ACCOUNT_ACCESS: "Conta e acesso", PAYMENTS: "Pagamentos", MARKET_MATCH: "Market Match", CV: "CV", ACADEMY: "Academia", TECHNICAL: "Problema técnico", OTHER: "Outro" },
+    categoryNames: { ACCOUNT_ACCESS: "Conta e acesso", PAYMENTS: "Pagamentos", MARKET_MATCH: "Vagas e preparação", CV: "CV", ACADEMY: "Academia", TECHNICAL: "Problema técnico", OTHER: "Outro" },
     statuses: { NEW: "Novo", IN_PROGRESS: "Em tratamento", WAITING_CUSTOMER: "A aguardar a tua resposta", WAITING_TEAM: "Em tratamento", RESOLVED: "Resolvido" },
-    contexts: { APPLICATION: "Candidatura", MARKET_MATCH: "Market Match", CV_REQUEST: "Pedido de CV" },
+    contexts: { APPLICATION: "Candidatura", MARKET_MATCH: "Vagas e preparação", CV_REQUEST: "Pedido de CV" },
   },
   en: {
     title: "My requests",
@@ -79,9 +79,9 @@ export const SUPPORT_COPY = {
     signedOut: "Your session ended. Open the sign-in page in another tab to keep your draft.",
     signIn: "Sign in",
     expired: "The reopening period ended. You can copy your message into a new related request.",
-    categoryNames: { ACCOUNT_ACCESS: "Account and access", PAYMENTS: "Payments", MARKET_MATCH: "Market Match", CV: "CV", ACADEMY: "Academy", TECHNICAL: "Technical issue", OTHER: "Other" },
+    categoryNames: { ACCOUNT_ACCESS: "Account and access", PAYMENTS: "Payments", MARKET_MATCH: "Jobs and preparation", CV: "CV", ACADEMY: "Academy", TECHNICAL: "Technical issue", OTHER: "Other" },
     statuses: { NEW: "New", IN_PROGRESS: "In progress", WAITING_CUSTOMER: "Waiting for your reply", WAITING_TEAM: "In progress", RESOLVED: "Resolved" },
-    contexts: { APPLICATION: "Application", MARKET_MATCH: "Market Match", CV_REQUEST: "CV request" },
+    contexts: { APPLICATION: "Application", MARKET_MATCH: "Jobs and preparation", CV_REQUEST: "CV request" },
   },
   es: {
     title: "Mis solicitudes",
@@ -120,9 +120,9 @@ export const SUPPORT_COPY = {
     signedOut: "Tu sesión ha caducado. Abre la página de inicio de sesión en otra pestaña para conservar el borrador.",
     signIn: "Iniciar sesión",
     expired: "El plazo de reapertura ha terminado. Puedes copiar tu mensaje en una nueva solicitud relacionada.",
-    categoryNames: { ACCOUNT_ACCESS: "Cuenta y acceso", PAYMENTS: "Pagos", MARKET_MATCH: "Market Match", CV: "CV", ACADEMY: "Academia", TECHNICAL: "Problema técnico", OTHER: "Otro" },
+    categoryNames: { ACCOUNT_ACCESS: "Cuenta y acceso", PAYMENTS: "Pagos", MARKET_MATCH: "Ofertas y preparación", CV: "CV", ACADEMY: "Academia", TECHNICAL: "Problema técnico", OTHER: "Otro" },
     statuses: { NEW: "Nueva", IN_PROGRESS: "En curso", WAITING_CUSTOMER: "En espera de tu respuesta", WAITING_TEAM: "En curso", RESOLVED: "Resuelta" },
-    contexts: { APPLICATION: "Candidatura", MARKET_MATCH: "Market Match", CV_REQUEST: "Solicitud de CV" },
+    contexts: { APPLICATION: "Candidatura", MARKET_MATCH: "Ofertas y preparación", CV_REQUEST: "Solicitud de CV" },
   },
 };
 

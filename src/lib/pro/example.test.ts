@@ -3,7 +3,7 @@ import { cvDocSchema } from "@/lib/app/cv-doc";
 import { runnerResultSchema, validateRunnerResult } from "@/lib/app/weekly/core";
 import { PRO_EXAMPLE as X } from "./example";
 
-describe("/pro example passes the Market Match checks", () => {
+describe("/pro example passes the tailored-CV checks", () => {
   const result = {
     ranking: [{ ref: X.job.ref, score: 88, why: "Spreadsheet checks and workbook upkeep are the core of the role." }],
     items: [{ ref: X.job.ref, cv: X.tailored, message: X.message, messageLocale: "en" }],

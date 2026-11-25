@@ -48,6 +48,20 @@ const AUTH_BLOCK_MS = 6 * 60 * 60 * 1000;
 const isRateLimit = (err: unknown) =>
   /ratelimit|rate limit|\b451\b|4\.7\.1/i.test(err instanceof Error ? err.message : String(err));
 
+/**
+ * The connection dropped before the message was accepted ("Connection closed unexpectedly", reset, timeout, no greeting).
+ * Nothing was sent, so it is safe to try again: once on the same mailbox, then on the next one. Seen on 2026-11-25 when an
+ * application notice and a CV Review result were lost after a single attempt.
+ */
+export const isTransientMailError = (err: unknown) => {
+  const code = (err as { code?: string } | null)?.code ?? "";
+  return /^(ECONNRESET|ETIMEDOUT|ESOCKET|ECONNECTION|EPIPE|ECONNREFUSED|EAI_AGAIN)$/.test(code) ||
+    /connection closed|greeting never received|socket hang up|timed? ?out|ECONNRESET|ETIMEDOUT/i.test(err instanceof Error ? err.message : String(err));
+};
+/** Pause before retrying a dropped connection (tests set it to 0). */
+let transientRetryMs = 1500;
+export const configureMailRetry = (ms: number) => { transientRetryMs = ms; };
+
 /** Wrong or locked login (535, "Too many failed logins", "Temporarily blacklisted IP/Login Tuple"). */
 export const isAuthFailure = (err: unknown) =>
   /\b535\b|authentication failed|invalid login|EAUTH|blacklisted|too many failed logins/i.test(err instanceof Error ? err.message : String(err));
@@ -143,23 +157,28 @@ export async function sendMailStrict(opts: {
 
   let lastErr: unknown;
   const tried: string[] = [];
+  const message = (box: Mailbox) => ({
+    from: `"${fromName}" <${box.user}>`, to: opts.to, subject: opts.subject, html: opts.html, text: opts.text, headers: opts.headers,
+  });
   for (const box of order) {
-    try {
-      return await box.transport.sendMail({
-        from: `"${fromName}" <${box.user}>`,
-        to: opts.to,
-        subject: opts.subject,
-        html: opts.html,
-        text: opts.text,
-        headers: opts.headers,
-      });
-    } catch (err) {
-      lastErr = err;
-      const msg = (err instanceof Error ? err.message : String(err)).slice(0, 120);
-      if (isAuthFailure(err)) box.authBlockedUntil = Date.now() + AUTH_BLOCK_MS;
-      else if (isRateLimit(err)) box.blockedUntil = Date.now() + BLOCK_MS;
-      else throw err;
-      tried.push(`${box.user}: ${msg}`);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        return await box.transport.sendMail(message(box));
+      } catch (err) {
+        lastErr = err;
+        const msg = (err instanceof Error ? err.message : String(err)).slice(0, 120);
+        if (isTransientMailError(err)) {
+          // A dropped connection: one more try on this mailbox, then the next mailbox (not blocked: the limit was not hit).
+          if (attempt === 1) { if (transientRetryMs) await new Promise((r) => setTimeout(r, transientRetryMs)); continue; }
+          tried.push(`${box.user}: ${msg}`);
+          break;
+        }
+        if (isAuthFailure(err)) box.authBlockedUntil = Date.now() + AUTH_BLOCK_MS;
+        else if (isRateLimit(err)) box.blockedUntil = Date.now() + BLOCK_MS;
+        else throw err;
+        tried.push(`${box.user}: ${msg}`);
+        break;
+      }
     }
   }
   // Say which mailboxes were tried (and how many exist), so a stalled queue shows whether the extra mailboxes are loaded and what each one answered.

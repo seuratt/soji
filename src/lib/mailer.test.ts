@@ -82,4 +82,27 @@ describe("mailbox order", () => {
     await expect(sendMailStrict(mail)).rejects.toThrow("550");
     expect(attempts).toEqual(["pedro.serra@sojistudio.com"]);
   });
+
+  it("retries a dropped connection on the same mailbox, then moves to the next one", async () => {
+    setup(["pedro.serra@sojistudio.com", "info@sojistudio.com"]);
+    failing.set("pedro.serra@sojistudio.com", "Connection closed unexpectedly");
+    const { sendMailStrict, configureMailRetry } = await import("./mailer");
+    configureMailRetry(0);
+    await sendMailStrict(mail);
+    expect(attempts).toEqual(["pedro.serra@sojistudio.com", "pedro.serra@sojistudio.com", "info@sojistudio.com"]);
+  });
+
+  it("does not block a mailbox after a dropped connection, and reports every mailbox when all drop", async () => {
+    setup(["pedro.serra@sojistudio.com", "info@sojistudio.com"]);
+    failing.set("pedro.serra@sojistudio.com", "Connection closed unexpectedly");
+    failing.set("info@sojistudio.com", "Greeting never received");
+    const { sendMailStrict, configureMailRetry } = await import("./mailer");
+    configureMailRetry(0);
+    const err = await sendMailStrict(mail).catch((e) => e as Error);
+    expect(err.message).toMatch(/all 2 of 2 mailbox/);
+    expect(attempts).toHaveLength(4);
+    failing.clear();
+    await sendMailStrict(mail);
+    expect(attempts[4]).toBe("pedro.serra@sojistudio.com"); // not skipped afterwards
+  });
 });

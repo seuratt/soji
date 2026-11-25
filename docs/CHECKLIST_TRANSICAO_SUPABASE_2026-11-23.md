@@ -282,3 +282,41 @@ O código da fase D está feito no commit `bf81724` e as correções da QA no `c
 1. **Cópia em produção.** Os scripts `migrate-to-supabase.ts`, `migrate-cvs-to-supabase.ts` e `verify-supabase-copy.ts` só aceitam bases locais. Falta um modo de produção com guarda: interruptor, confirmação explícita e manutenção ligada. Tem de correr num sítio que chegue ao MySQL de produção, que só aceita ligações a partir do servidor da Hostinger. Proposta: uma ação no admin, só disponível com a manutenção ligada, que corre a cópia e a verificação no próprio servidor e mostra o relatório.
 2. **Variáveis do corte:** `APP_DB=supabase`, `APP_DB_PROD_ALLOWED=1` e `APP_SUPABASE_AUTH=1`. O Pedro tem de as juntar no hPanel, porque a API só substitui a lista toda e os valores atuais não se conseguem ler.
 3. **`APP_DATA_KEY` de produção:** já está na Hostinger desde a fase B. Confirmar que está no gestor de passwords.
+
+## Botão "Passagem para o Supabase" · 25/11 ✅ testado em local (commit `baaab65`, por publicar)
+
+Fica em `/admin/app`, por baixo do cartão da manutenção (`#cutover`), e tem dois botões: **Copiar e verificar** e **Só verificar**.
+
+**Em produção só funciona quando estas três condições se juntam:**
+1. a App já está no Supabase, ou seja, com `APP_DB=supabase` e `APP_DB_PROD_ALLOWED=1`;
+2. a manutenção está ligada;
+3. a pessoa escreve exatamente «COPIAR PARA O SUPABASE».
+
+**Comportamento:**
+- Sincroniza primeiro o espelho de vagas e só depois copia.
+- O que já foi copiado não é tocado. Uma linha que mudou nos dois lados pára a cópia, sem substituir nada.
+- O relatório mostra só nomes de tabelas e contagens, nunca dados pessoais. Cada execução fica na auditoria.
+
+**Teste local no browser** (build de produção, MySQL e Supabase locais com dados fictícios):
+
+| Cenário | Resultado |
+|---|---|
+| Manutenção desligada | Recusa |
+| Primeira cópia | 0 diferenças |
+| Cópia repetida | 0 diferenças, sem duplicados |
+| Linha alterada na origem, nova cópia | Parou, «nada foi substituído» |
+| Só verificar, com a linha alterada | 1 diferença |
+| Só verificar, depois de repor a linha | 0 diferenças |
+
+**Testes automáticos:** a guarda de produção tem teste de integração (7/7), o ensaio do corte passou (6/6) e os testes unitários passaram (913).
+
+**Correção encontrada:** `readMaintenance(0)` devolvia o valor em cache em vez de ler a base de dados. Corrigido. Afetava também a guarda da reversão.
+
+### Dia do corte (fase E), passo a passo
+1. **Deploy** deste código, com tudo igual ao que está hoje.
+2. **Manutenção:** em `/admin/app`, ligar a manutenção (por exemplo, 60 min).
+3. **Variáveis:** o Pedro junta no hPanel `APP_DB=supabase`, `APP_DB_PROD_ALLOWED=1` e `APP_SUPABASE_AUTH=1`, e reinicia. Eu aviso quando.
+4. **Cópia:** em `/admin/app#cutover`, escrever «COPIAR PARA O SUPABASE» e carregar em **Copiar e verificar**. Tem de dar 0 diferenças.
+   - **Se não der 0:** tirar `APP_DB` no hPanel e desligar a manutenção. Fica tudo como estava, porque o MySQL não foi alterado.
+5. **Testes:** login (a password antiga passa para o Supabase), ver o CV, finanças, Market Match e Academy. O browser de quem ligou a manutenção continua a ver a App.
+6. **Reabrir:** desligar a manutenção.

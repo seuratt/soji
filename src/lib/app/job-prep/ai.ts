@@ -4,11 +4,12 @@ import type { CvDoc } from "@/lib/cv/render";
 import { jobPrepApiSchema } from "./core";
 
 /**
- * One Messages API call per preparation (audit 2026-11-25 step 4, Pedro: "minutes", API worker). Server only: the key comes from
+ * One Messages API call per preparation (audit 2026-11-25 step 4). Pedro 2026-11-25: the Claude routine does the work until there
+ * are 3 paying subscribers; then this worker, on Sonnet 5.5. Server only: the key comes from
  * ANTHROPIC_API_KEY on the host and never reaches the browser or the repository. Structured output, so the answer is parsed
  * against the same schema the blocking checks use.
  */
-export const JOB_PREP_MODEL = process.env.JOB_PREP_MODEL?.trim() || "claude-opus-5-5";
+export const JOB_PREP_MODEL = process.env.JOB_PREP_MODEL?.trim() || "claude-sonnet-5-5";
 const EFFORT = "medium" as const;
 
 const SYSTEM = `You prepare a job application for one person and one role: a CV tailored to the role and a short intro message.

@@ -187,8 +187,9 @@ export async function runMigrations(): Promise<MigrationResult> {
     // APP-123 · first operators. Without this every admin gets 404 on /admin/app after the capability column ships.
     const grants = JSON.stringify(APP_ADMIN_CAPABILITIES);
     for (const email of bootstrapAdminEmails()) {
+      // Plain string parameter: MariaDB (production) has no CAST(... AS JSON); its JSON column is LONGTEXT with a JSON check.
       const n = await prisma.$executeRawUnsafe(
-        "UPDATE `User` SET `appAdminCapabilities` = CAST(? AS JSON) WHERE LOWER(`email`) = ? AND `appAdminCapabilities` IS NULL",
+        "UPDATE `User` SET `appAdminCapabilities` = ? WHERE LOWER(`email`) = ? AND `appAdminCapabilities` IS NULL",
         grants, email,
       );
       (n ? applied : skipped).push(`admin bootstrap ${email.replace(/^(.).*@/, "$1…@")}`);

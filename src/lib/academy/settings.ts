@@ -36,7 +36,8 @@ export function parseAcademySettings(get: (k: AcademySettingKey) => string | und
     priceCents: int(get("academy_price_cents"), DEFAULT_PRICE_CENTS),
     launchPriceCents: int(get("academy_launch_price_cents"), DEFAULT_LAUNCH_PRICE_CENTS),
     launchUntil: d && !Number.isNaN(d.getTime()) ? d : null,
-    voucherLevel: get("academy_voucher_level") === "1" ? 1 : 2,
+    // Pedro 2026-11-25: the CV Rebuild + Market Match pack is withdrawn; new Academy vouchers are for the CV Rebuild.
+    voucherLevel: 1,
     legalApproved: get("academy_legal_approved") === "true",
   };
 }

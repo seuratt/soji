@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CardShell } from "./card-shell";
-import { buyPack, startPlus, spendMatchCredit } from "@/app/actions/app-plus";
+import { buyPack, startPlus } from "@/app/actions/app-plus";
 import type { PLUS_COPY } from "@/lib/app/copy-plus";
 import type { CreditKind, PackId } from "@/lib/app/plus";
 
@@ -79,11 +79,6 @@ export function PlusExtras({ c, plus, plusPrice, isPlus, packs, credits }: { c: 
                 </li>
               ))}
             </ul>
-            {credits.MATCH > 0 && (
-              <Button size="sm" className="mt-3" variant="outline" disabled={pending} onClick={() => go(spendMatchCredit(), c.matchQueued)}>
-                {c.useMatch}
-              </Button>
-            )}
           </div>
         )}
       </div>

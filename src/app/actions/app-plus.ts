@@ -7,7 +7,6 @@ import { currentAccess } from "@/lib/app/entitlements-server";
 import { getAppSettings } from "@/lib/app/settings";
 import { appVisible } from "@/lib/app/gate";
 import { creditBalance, isPackId, monthKey, packPriceId, plusCapacity, plusPriceId } from "@/lib/app/plus";
-import { queueExtraMatch } from "@/lib/app/weekly/service";
 
 /**
  * Pro+ and one-off packs (spec 2026-11-18 §10–11). Selling needs payments on, the feature switch on and the Stripe price id.
@@ -102,19 +101,6 @@ export async function startPlus(): Promise<R> {
     console.error("[app] plus checkout failed", e instanceof Error ? e.message : e);
     return { ok: false, error: "stripe" };
   }
-}
-
-/** Spend one MATCH credit on an extra Market Match (delivered as soon as it is ready). */
-export async function spendMatchCredit(): Promise<R> {
-  const { account, ent } = await currentAccess();
-  if (!account) return { ok: false, error: "signed_out" };
-  if (!ent.can("weeklyMatch", "edit")) return { ok: false, error: "not_paid" };
-  if ((await creditBalance(account.id)).MATCH <= 0) return { ok: false, error: "no_credit" };
-  const r = await queueExtraMatch(account.id, new Date());
-  if (r !== "queued") return { ok: false, error: r };
-  await appDb().proCredit.create({ data: { accountId: account.id, kind: "MATCH", qty: -1, ref: "extra-match" } });
-  revalidatePath("/[locale]/app", "layout");
-  return { ok: true };
 }
 
 const reviewSchema = z.object({ kind: z.enum(["CV", "APPLICATION"]), cvVersionId: z.string().max(191).nullable(), jobUrl: z.string().trim().max(500).nullable(), note: z.string().trim().max(2000).nullable() });

@@ -44,7 +44,7 @@ export default async function AcademySalesPage({ params }: { params: Params }) {
   const hours = Math.max(1, Math.round(minutes / 60));
   const firstFree = course.find((m) => m.free) ?? course[0];
   const freeHref = firstFree ? `/academy/m/${firstFree.slug}/1` : "/academy/signup";
-  const value = formatEur(parsePricing(cv.pricingRaw).tier2.standard);
+  const value = formatEur(parsePricing(cv.pricingRaw).tier1.standard);
   const vars = { q: EXAM.questions, m: EXAM.minutes, p: EXAM.passPercent, a: EXAM.maxAttempts, h: hours, days: VOUCHER_DAYS, value };
   const priceText = fill(c.hero.price, { price: formatEur(price.amountCents) });
   const launchText = price.launch && price.until && price.regularCents ? fill(c.hero.launch, { price: formatEur(price.amountCents), date: fmtDate(price.until), regular: formatEur(price.regularCents) }) : null;

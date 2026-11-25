@@ -1108,12 +1108,12 @@
           "Es un conjunto de reglas fijas, sin IA. Solo usamos ofertas remotas abiertas en SOJI que acepten un país que elegiste y pidan un idioma que hablas. Cada oferta suma puntos por objetivo, puesto, país, idioma, tipo de contrato y pago mínimo, y solo mostramos las que superan un umbral, con los motivos."
         ],
         [
-          "¿Qué es Market Match?",
-          "Market Match es el paquete grande. Añade entre 3 y 20 ofertas fuera de SOJI, en plataformas de IA, empresas y portales de empleo, cada una verificada como abierta en una fecha indicada, hasta 3 versiones de tu CV (una para cada una de las mejores ofertas), un mensaje de candidatura para cada una y un resumen del mercado. Aún no está a la venta. Si encontramos menos de 3 ofertas verificadas, te devolvemos la diferencia."
+          "¿Y después del CV Rebuild?",
+          "Con SOJI Pro eliges las ofertas que te interesan y SOJI prepara el CV y un mensaje de presentación para cada una, solo con lo que dice tu CV (hasta 10 por semana). Cada semana recibes también las 10 ofertas que mejor encajan contigo. 7 días gratis, sin tarjeta."
         ],
         [
           "¿Cuánto cuesta y puedo pedir un reembolso?",
-          "La revisión es gratis. El CV Rebuild cuesta 9 € y el CV Rebuild + Market Match 15 €, con precios más bajos en algunos países; ves tu precio exacto antes de pagar. Si el paquete no se entrega o no coincide con lo que describimos, pide el reembolso en 14 días según la política de reembolso."
+          "La revisión es gratis. El CV Rebuild cuesta 9 €, con precios más bajos en algunos países; ves tu precio exacto antes de pagar. Si no se entrega o no coincide con lo que describimos, pide el reembolso en 14 días según la política de reembolso."
         ],
         [
           "¿Qué pasa con los datos de mi CV?",
@@ -1487,7 +1487,7 @@
       "title": "Del diagnóstico al CV listo para enviar",
       "subN": "Hay {n} ofertas abiertas que encajan contigo.",
       "subOne": "Hay 1 oferta abierta que encaja contigo.",
-      "subNone": "Aún no hay ofertas SOJI abiertas para tus respuestas. Market Match también busca fuera de SOJI.",
+      "subNone": "Aún no hay ofertas SOJI abiertas para tus respuestas. Volvemos a mirar cada día.",
       "subNoPrefs": "Elige hasta dónde quieres llegar. La revisión gratis ya es tuya.",
       "haveFree": "Lo que ya tienes",
       "yourPlan": "Tu plan",
@@ -1627,7 +1627,7 @@
       "priceWith": "Precio con SOJICV",
       "codeLabel": "Código",
       "faqQ": "¿Hay algún código de descuento?",
-      "faqA": "Sí: con el código SOJICV pagas {p1} en lugar de {b1} por el CV Rebuild y {p2} en lugar de {b2} por el CV Rebuild + Market Match. Lo introduces al pagar y ves el nuevo total antes de confirmar. Se aplica a la primera compra de cualquiera de los paquetes, no a la mejora entre ellos, y no se combina con otros códigos.",
+      "faqA": "Sí: con el código SOJICV pagas {p1} en lugar de {b1} por el CV Rebuild. Lo introduces al pagar y ves el nuevo total antes de confirmar. Se aplica a la primera compra y no se combina con otros códigos.",
       "checkout": {
         "label": "Código de descuento",
         "apply": "Aplicar",

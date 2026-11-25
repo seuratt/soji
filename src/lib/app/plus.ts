@@ -8,11 +8,11 @@ import { prisma } from "@/lib/prisma";
 export const PACKS = {
   interview5: { kind: "INTERVIEW", qty: 5, env: "STRIPE_PRICE_PACK_INTERVIEW5" },
   cv5: { kind: "CV_REVIEW", qty: 5, env: "STRIPE_PRICE_PACK_CV5" },
-  match1: { kind: "MATCH", qty: 1, env: "STRIPE_PRICE_PACK_MATCH1" },
   human1: { kind: "HUMAN_REVIEW", qty: 1, env: "STRIPE_PRICE_PACK_HUMAN1" },
 } as const;
 export type PackId = keyof typeof PACKS;
-export type CreditKind = (typeof PACKS)[PackId]["kind"];
+/** "MATCH" stays readable for credits bought before the Market Match pack was withdrawn (Pedro, 2026-11-25). */
+export type CreditKind = (typeof PACKS)[PackId]["kind"] | "MATCH";
 export const isPackId = (x: string): x is PackId => x in PACKS;
 
 export const plusPriceId = () => process.env.STRIPE_PRICE_PLUS_MONTH || null;

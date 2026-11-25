@@ -9,7 +9,7 @@ describe("academy settings and price", () => {
   it("is off by default and uses the normal price", () => {
     const s = settings();
     expect(s.enabled).toBe(false);
-    expect(s.voucherLevel).toBe(2);
+    expect(s.voucherLevel).toBe(1); // Market Match pack withdrawn 2026-11-25: vouchers are for the CV Rebuild
     expect(academyPrice(s)).toMatchObject({ amountCents: 3900, launch: false, regularCents: null });
   });
   it("uses the launch price only before the end date, and shows the normal price only then", () => {
@@ -25,7 +25,7 @@ describe("academy settings and price", () => {
     const s = settings({ academy_price_cents: "abc", academy_launch_price_until: "not a date", academy_voucher_level: "9" });
     expect(s.priceCents).toBe(3900);
     expect(s.launchUntil).toBeNull();
-    expect(s.voucherLevel).toBe(2);
+    expect(s.voucherLevel).toBe(1); // Market Match pack withdrawn 2026-11-25: vouchers are for the CV Rebuild
   });
 });
 

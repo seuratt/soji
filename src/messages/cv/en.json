@@ -1108,12 +1108,12 @@
           "It is a set of fixed rules, not AI. We only use open remote roles on SOJI that accept a country you chose and need a language you speak. Each role scores points for your goal, role, country, language, contract type and pay floor, and we show only roles above a threshold, with the reasons."
         ],
         [
-          "What is Market Match?",
-          "Market Match is the larger pack. It adds 3 to 20 openings outside SOJI on AI platforms, companies and job boards, each checked as open on a stated date, up to 3 versions of your CV (one for each of your best roles), an application message for each of them and a short market summary. It is not on sale yet. If fewer than 3 verified openings are found, you get the difference back."
+          "What comes after the CV Rebuild?",
+          "With SOJI Pro you pick the roles you want and SOJI prepares a CV and an intro message for each one, using only what your CV says (up to 10 a week). Every week you also get the 10 roles that fit you best. 7 days free, no card."
         ],
         [
           "How much does it cost and can I get a refund?",
-          "The check is free. CV Rebuild costs €9 and CV Rebuild + Market Match €15, with lower prices in some countries; you see your exact price before paying. If the pack is not delivered or does not match what we describe, ask for a refund within 14 days under our refund policy."
+          "The check is free. CV Rebuild costs €9, with lower prices in some countries; you see your exact price before paying. If it is not delivered or does not match what we describe, ask for a refund within 14 days under our refund policy."
         ],
         [
           "What happens to my CV data?",
@@ -1487,7 +1487,7 @@
       "title": "From diagnosis to a CV ready to send",
       "subN": "{n} open roles match you right now.",
       "subOne": "1 open role matches you right now.",
-      "subNone": "No open SOJI role matches your answers yet. Market Match also looks outside SOJI.",
+      "subNone": "No open SOJI role matches your answers yet. We check again every day.",
       "subNoPrefs": "Choose how far you want to go. The free check is already yours.",
       "haveFree": "What you already have",
       "yourPlan": "Your plan",
@@ -1627,7 +1627,7 @@
       "priceWith": "Price with SOJICV",
       "codeLabel": "Code",
       "faqQ": "Is there a discount code?",
-      "faqA": "Yes: with the code SOJICV you pay {p1} instead of {b1} for the CV Rebuild and {p2} instead of {b2} for the CV Rebuild + Market Match. You enter it at checkout and see the new total before paying. It applies to a first purchase of either pack, not to the upgrade between them, and it does not combine with other codes.",
+      "faqA": "Yes: with the code SOJICV you pay {p1} instead of {b1} for the CV Rebuild. You enter it at checkout and see the new total before paying. It applies to a first purchase and does not combine with other codes.",
       "checkout": {
         "label": "Discount code",
         "apply": "Apply",

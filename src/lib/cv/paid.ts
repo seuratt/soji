@@ -49,7 +49,8 @@ export async function getPaidOffer(tier: string, now = new Date()): Promise<Paid
   return {
     campaign: s.campaignActive,
     live,
-    marketLive: live && (s.marketEnabled || admin),
+    // Pedro 2026-11-25: the CV Rebuild + Market Match pack is withdrawn (SOJI Pro is promoted instead); level 2 is never sold.
+    marketLive: false,
     testMode,
     price: effectivePrice(tier, pricing, 1),
     price2: effectivePrice(tier, pricing, 2),

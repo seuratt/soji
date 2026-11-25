@@ -28,7 +28,7 @@ export async function saveAcademySettings(fd: FormData) {
   await requireAdmin();
   await setting("academy_enabled", fd.get("enabled") === "on" ? "true" : "false");
   await setting("academy_legal_approved", fd.get("legal") === "on" ? "true" : "false");
-  await setting("academy_voucher_level", fd.get("voucherLevel") === "1" ? "1" : "2");
+  await setting("academy_voucher_level", "1");
   await setting("academy_price_cents", String(int(fd.get("price"), 3900, 100, 100_000)));
   await setting("academy_launch_price_cents", String(int(fd.get("launchPrice"), 2900, 100, 100_000)));
   const until = str(fd.get("launchUntil"), 40);

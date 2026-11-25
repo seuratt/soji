@@ -100,7 +100,7 @@ async function Overview({ settings }: { settings: Awaited<ReturnType<typeof getA
           <div className="space-y-1"><Label htmlFor="launchPrice">Launch price (cents)</Label><Input id="launchPrice" name="launchPrice" type="number" min={100} defaultValue={settings.launchPriceCents} /></div>
           <div className="space-y-1 sm:col-span-2"><Label htmlFor="launchUntil">Launch price ends (real date: the price must go up then)</Label><Input id="launchUntil" name="launchUntil" type="datetime-local" defaultValue={until} /><p className="text-xs text-muted-foreground">Leave empty for no launch price. The crossed-out price only shows while this date is in the future.</p></div>
           <div className="space-y-1"><Label htmlFor="voucherLevel">CV review voucher level</Label>
-            <select id="voucherLevel" name="voucherLevel" defaultValue={String(settings.voucherLevel)} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"><option value="2">2: CV Rebuild + Market Match</option><option value="1">1: CV Rebuild</option></select></div>
+            <select id="voucherLevel" name="voucherLevel" defaultValue={String(settings.voucherLevel)} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"><option value="1">1: CV Rebuild (the Market Match pack was withdrawn on 2026-11-25)</option></select></div>
           <div className="sm:col-span-2"><Button type="submit">Save settings</Button></div>
         </form>
       </SectionCard>

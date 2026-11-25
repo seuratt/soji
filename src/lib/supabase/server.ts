@@ -1,6 +1,6 @@
 import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { localSupabaseFetch, requireLocalHttp, supabasePublishableKey, supabaseUrl } from "./env";
+import { localSupabaseFetch, requireSupabaseOrigin, supabasePublishableKey, supabaseUrl } from "./env";
 
 /**
  * Supabase client for the signed-in person, in server components, actions and route handlers (spec B4/B9).
@@ -8,7 +8,7 @@ import { localSupabaseFetch, requireLocalHttp, supabasePublishableKey, supabaseU
  * client: app tables are read with Prisma (DEC-18).
  */
 export function supabaseWithCookies(store: CookieMethodsServer) {
-  return createServerClient(requireLocalHttp(supabaseUrl()), supabasePublishableKey(), {
+  return createServerClient(requireSupabaseOrigin(supabaseUrl()), supabasePublishableKey(), {
     global: { fetch: localSupabaseFetch },
     cookieOptions: { httpOnly: true, sameSite: "lax" },
     cookies: store,

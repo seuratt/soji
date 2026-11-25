@@ -13,7 +13,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { getAppSettings } from "@/lib/app/settings";
 import { appAdminStats } from "@/lib/app/admin-stats";
-import { saveAppSettings } from "../../app-actions";
+import { saveAppSettings, setAppMaintenance } from "../../app-actions";
+import { convertLegacyTestPlansAction } from "../../subscriber-actions";
+import { countLegacyTestPlans } from "@/lib/app/pro-grant";
+import { readMaintenance } from "@/lib/app/maintenance";
+import { ConfirmSubmit } from "@/components/admin/confirm-submit";
 import { plusCapacity } from "@/lib/app/plus";
 import { AppTabs } from "./app-tabs";
 import { PilotIntakeControl } from "./support/pilot-intake-control";
@@ -43,6 +47,9 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
   const query = parseAccountsParams({ q: params.q }).q;
   if (canManage && query) redirect(accountsHref({ q: query }));
   const days = parsePeriod(params.days, 28);
+  const maintenance = canConfigure ? await readMaintenance(0) : null;
+  const legacyTestPlans = canConfigure ? await countLegacyTestPlans() : 0;
+  const mxMessage = { on: "Manutenção ligada. Este browser continua a ver a App para verificares antes de reabrir.", off: "Manutenção desligada: a App e a Academy voltaram ao normal.", invalid: "Indica entre 5 e 720 minutos." }[String(params.mx ?? "")];
   const showMetrics = canSupport || canConfigure;
   const [settings, s, plusCap, metrics] = await Promise.all([getAppSettings(), appAdminStats(), plusCapacity(), showMetrics ? readSupportMetrics(days) : null]);
   const h = (v: number | null) => (v == null ? "—" : `${v} h`);
@@ -61,6 +68,33 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
       />
 
       {(canSupport || canManage || canBilling) && <AppTabs current="overview" canViewSupport={canSupport} canViewAccounts={canManage} canViewSubscriptions={canBilling} />}
+
+      {maintenance && <section id="maintenance" lang="pt-PT" className="scroll-mt-24"><SectionCard title="Manutenção da App e da Academy"
+        description="Para o corte para o Supabase ou uma reversão. Páginas, ações e APIs da App e da Academy respondem «Voltamos por volta das…» (503); os eventos Stripe da App esperam e o Stripe repete-os depois. O site público não muda."
+        action={<StatusPill tone={maintenance.on ? "warning" : "success"} className={maintenance.on ? "text-amber-900 dark:text-amber-300" : "text-green-800 dark:text-green-300"}>{maintenance.on ? "Em manutenção" : "Normal"}</StatusPill>}>
+        {mxMessage && <p role="status" className="mb-3 text-sm font-medium">{mxMessage}</p>}
+        {maintenance.on ? <form action={setAppMaintenance} className="grid gap-2">
+          <input type="hidden" name="mode" value="off" />
+          <p className="text-sm">Regresso anunciado: {maintenance.until ? new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Lisbon" }).format(maintenance.until) : "sem hora"}.</p>
+          <ConfirmSubmit message="Reabrir a App e a Academy a toda a gente?">Terminar manutenção</ConfirmSubmit>
+        </form> : <form action={setAppMaintenance} className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="mode" value="on" />
+          <label className="grid gap-1.5 text-sm font-medium">Duração anunciada (minutos)
+            <Input name="minutes" type="number" min={5} max={720} defaultValue={60} className="w-32" />
+          </label>
+          <ConfirmSubmit message="Pôr a App e a Academy em manutenção agora? As pessoas deixam de as poder usar até terminares." variant="destructive">Ligar manutenção</ConfirmSubmit>
+        </form>}
+      </SectionCard></section>}
+
+      {canConfigure && (legacyTestPlans > 0 || params.legacy !== undefined) && <section id="legacy-test-plans" lang="pt-PT" className="scroll-mt-24">
+        <SectionCard title="Planos de teste antigos" description="Contas com plano ativo sem subscrição Stripe, criadas pelo antigo «plano de teste». Contavam como pagantes. Passam a PRO oferecido (origem teste) com a mesma data de fim.">
+          {params.legacy !== undefined && <p role="status" className="mb-3 text-sm font-medium">{`Convertidas: ${params.legacy}.`}</p>}
+          {legacyTestPlans > 0 ? <form action={convertLegacyTestPlansAction} className="flex flex-wrap items-center gap-3">
+            <p className="text-sm">{legacyTestPlans === 1 ? "1 conta por converter." : `${legacyTestPlans} contas por converter.`}</p>
+            <ConfirmSubmit message="Converter estas contas para PRO oferecido (origem teste), mantendo a data de fim?">Converter para PRO oferecido</ConfirmSubmit>
+          </form> : <p className="text-sm text-muted-foreground">Nenhuma conta por converter.</p>}
+        </SectionCard>
+      </section>}
 
       {canConfigure && <SectionCard title="Entradas do piloto" description="Dois interruptores independentes. Nenhum fecha conversas, contas ou sessões que já existem.">
         <PilotIntakeControl which="support" open={settings.supportPilotIntakeOpen} />

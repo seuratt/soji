@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { localSupabaseFetch, requireLocalHttp, supabaseUrl } from "./env";
+import { localSupabaseFetch, requireSupabaseOrigin, supabaseUrl } from "./env";
 
 /**
  * Service client (secret key): Auth admin (create users at migration, end sessions, delete users) and the private
@@ -8,7 +8,7 @@ import { localSupabaseFetch, requireLocalHttp, supabaseUrl } from "./env";
 let client: { url: string; key: string; instance: SupabaseClient } | undefined;
 
 export function supabaseAdmin(): SupabaseClient {
-  const url = requireLocalHttp(supabaseUrl());
+  const url = requireSupabaseOrigin(supabaseUrl());
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!supabaseUrl() || !key) throw new Error("Supabase admin is not configured (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SECRET_KEY)");
   if (client?.url !== url || client.key !== key) {

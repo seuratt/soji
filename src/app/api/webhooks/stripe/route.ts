@@ -8,6 +8,9 @@ import { markPaid } from "@/lib/cv/mark-paid";
 import { finishAcademyPaid, finishAcademyRefunded, markAcademyPaid, markAcademyRefunded } from "@/lib/academy/payments";
 import { releaseCheckout } from "@/lib/app/checkout-reconcile";
 import { handleAppCheckout, handleAppInvoice, isAppSubscription, syncSubscription } from "@/lib/app/billing-sync";
+import { readMaintenance } from "@/lib/app/maintenance";
+import { appRelated } from "@/lib/app/stripe-event-scope";
+
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +27,12 @@ export async function POST(req: Request) {
     event = stripe.webhooks.constructEvent(raw, sig, secret);
   } catch {
     return new NextResponse(null, { status: 400 });
+  }
+
+  // Maintenance (cutover/rollback): App/Academy events wait. Stripe retries them for days, so they land in the database that
+  // holds the App once maintenance ends. Public-site payments (CV Review) keep flowing.
+  if ((await readMaintenance()).on && await appRelated(event, stripe)) {
+    return NextResponse.json({ retry: "maintenance" }, { status: 503 });
   }
 
   const apply = async () => {
@@ -97,7 +106,8 @@ export async function POST(req: Request) {
   // Payments for public CV Review remain on the existing MySQL path.
   try {
     if (usingAppPostgres()) {
-      if (event.livemode) return new NextResponse(null, { status: 400 });
+      // Live events reach the PostgreSQL backend only after the cutover switch (APP_DB_PROD_ALLOWED=1).
+      if (event.livemode && process.env.APP_DB_PROD_ALLOWED !== "1") return new NextResponse(null, { status: 400 });
       const object = event.data.object;
       if ((event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
           "metadata" in object && object.metadata?.kind === "academy") {

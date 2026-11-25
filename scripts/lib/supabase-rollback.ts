@@ -3,7 +3,36 @@ import { cvHash, getCv } from "@/lib/app/cv-storage";
 import { flushAdminAuditOutbox } from "@/lib/admin/app-audit";
 import { prisma } from "@/lib/prisma";
 import { sdb } from "@/lib/supabase-db";
-import { canonical, rehearsalServices, tablePlan } from "./supabase-rehearsal";
+import { canonical, rehearsalServices, requireLocalRehearsal, tablePlan } from "./supabase-rehearsal";
+import { usingAppPostgres } from "@/lib/app/db";
+import { readMaintenance } from "@/lib/app/maintenance";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+/** The exact confirmation a production rollback needs, on top of the cutover switch and maintenance (when writing). */
+export const PROD_ROLLBACK_CONFIRMATION = "copy-supabase-back-to-mysql";
+
+/**
+ * Local rehearsal databases always; production only with APP_DB_PROD_ALLOWED=1 (the App is on Supabase), the explicit
+ * SOJI_ROLLBACK_PROD confirmation and, for a real copy, App maintenance on so nothing writes while it runs.
+ */
+export async function requireRollbackTarget(dryRun: boolean, env: NodeJS.ProcessEnv = process.env) {
+  try {
+    requireLocalRehearsal();
+    return "local" as const;
+  } catch {
+    if (env.SOJI_ROLLBACK_PROD !== PROD_ROLLBACK_CONFIRMATION || env.APP_DB_PROD_ALLOWED !== "1" || !usingAppPostgres()) {
+      throw new Error(`Rollback outside the local rehearsal needs APP_DB_PROD_ALLOWED=1, APP_DB=supabase and SOJI_ROLLBACK_PROD=${PROD_ROLLBACK_CONFIRMATION}`);
+    }
+    if (!dryRun && !(await readMaintenance(0)).on) throw new Error("Turn App maintenance on before a production rollback copy");
+    return "production" as const;
+  }
+}
+
+async function rollbackServices(dryRun: boolean) {
+  if ((await requireRollbackTarget(dryRun)) === "local") return rehearsalServices();
+  const { data, error } = await supabaseAdmin().storage.getBucket("cv-files");
+  if (error || !data || data.public) throw new Error("Private bucket cv-files is unavailable");
+}
 
 /**
  * Rollback after the cutover (APP-137): MySQL becomes again an exact copy of what the App wrote on Supabase, so going back to
@@ -57,7 +86,7 @@ async function* targetPages(table: Plan) {
 
 export async function rollbackTables(report: (row: object) => void, opts: { dryRun?: boolean } = {}) {
   const dryRun = opts.dryRun !== false;
-  await rehearsalServices();
+  await rollbackServices(dryRun);
   const receipts = dryRun ? { copied: 0 } : await flushAdminAuditOutbox(10_000);
   report({ step: "audit outbox", copied: receipts.copied, pending: await sdb().adminAuditOutbox.count() });
 

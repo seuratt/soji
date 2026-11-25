@@ -5,7 +5,8 @@ import { passwordProblem, verifyPassword } from "@/lib/academy/crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Session, User } from "@supabase/supabase-js";
 import { lockAppAccount, usingAppPostgres } from "@/lib/app/db";
-import { requireLocalHttp, supabaseUrl } from "@/lib/supabase/env";
+import { requireAppOrigin, requireSupabaseOrigin, supabaseUrl } from "@/lib/supabase/env";
+import { SITE_URL } from "@/lib/site";
 import { supabaseServer } from "@/lib/supabase/server";
 import { sdb } from "@/lib/supabase-db";
 
@@ -28,7 +29,7 @@ export function authAreaPath(locale: string, area: Area, suffix = "") {
 }
 
 export function authOrigin() {
-  return requireLocalHttp(process.env.APP_AUTH_ORIGIN ?? "http://localhost:3000");
+  return requireAppOrigin(process.env.APP_AUTH_ORIGIN ?? "http://localhost:3000", SITE_URL);
 }
 
 export function authCallbackUrl(flow: AuthFlow, locale: string, area: Area, next?: string) {
@@ -51,7 +52,7 @@ export async function startSocialAuth(provider: "google" | "apple", locale: Loca
     provider,
     options: { redirectTo: authCallbackUrl("oauth", locale, area, next), skipBrowserRedirect: true },
   });
-  if (error || !data.url || new URL(data.url).origin !== requireLocalHttp(supabaseUrl())) return null;
+  if (error || !data.url || new URL(data.url).origin !== requireSupabaseOrigin(supabaseUrl())) return null;
   return data.url;
 }
 

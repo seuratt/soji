@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
+import { BYPASS_COOKIE, maintenanceBypass, maintenancePage, maintenanceScope, readMaintenance, retryAfter } from "@/lib/app/maintenance";
 
 const intl = createMiddleware(routing);
 // In the app the URL decides the language (QA B-11): a NEXT_LOCALE cookie or the browser language must not move /app to /pt/app.
@@ -19,14 +20,26 @@ export default async function proxy(req: NextRequest) {
     canonical.pathname = p.slice(3) || "/";
     return NextResponse.redirect(canonical, 308);
   }
+  // App + Academy maintenance (cutover/rollback): their pages, server actions and APIs answer 503; the site is untouched.
+  const scope = maintenanceScope(p);
+  if (scope) {
+    const m = await readMaintenance();
+    if (m.on && !(await maintenanceBypass(req.cookies.get(BYPASS_COOKIE)?.value))) {
+      const headers = { "Retry-After": retryAfter(m.until), "Cache-Control": "no-store" };
+      if (scope === "api" || req.method !== "GET") return NextResponse.json({ error: "maintenance" }, { status: 503, headers });
+      return new NextResponse(maintenancePage(p, m.until), { status: 503, headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
+    }
+  }
+  if (p.startsWith("/api/")) return NextResponse.next();
   if (p === "/auth/callback") return NextResponse.next();
   const appPath = /^\/(?:(?:pt|es)\/)?app(?:\/|$)/.test(p);
   const externalSupportPath = /^\/(?:(?:pt|es)\/)?ajuda-soji-app(?:\/|$)/.test(p);
   const academyPath = /^\/(?:(?:pt|es)\/)?academy(?:\/|$)/.test(p);
   const refreshed = new NextResponse();
-  // Cheap env pre-check first: the proxy runs on every page request, and the Supabase/Prisma modules are only loaded when the
-  // local Supabase Auth pilot is on (never in production, where usingAppPostgres() is always false).
-  const authPilot = process.env.APP_SUPABASE_AUTH === "1" && process.env.APP_DB === "supabase" && process.env.NODE_ENV !== "production";
+  // Cheap env pre-check first: the proxy runs on every page request, and the Supabase/Prisma modules are only loaded when
+  // Supabase Auth is on (local runs, or production after the cutover switch APP_DB_PROD_ALLOWED=1).
+  const authPilot = process.env.APP_SUPABASE_AUTH === "1" && process.env.APP_DB === "supabase" &&
+    (process.env.NODE_ENV !== "production" || process.env.APP_DB_PROD_ALLOWED === "1");
   if (authPilot && (appPath || academyPath) && req.cookies.getAll().some(({ name }) => /^sb-.+-auth-token(?:\.\d+)?$/.test(name)) &&
       (await import("@/lib/app/supabase-auth")).usingSupabaseAuth()) {
     const { supabaseWithCookies } = await import("@/lib/supabase/server");
@@ -60,5 +73,6 @@ export default async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|admin|go/|og/|feed/|mcp(?:/|$)|_next|_vercel|.*\\..*).*)"],
+  // /api is matched only so App/Academy APIs can answer 503 during maintenance; every other API passes straight through.
+  matcher: ["/((?!admin|go/|og/|feed/|mcp(?:/|$)|_next|_vercel|.*\\..*).*)", "/api/:path*"],
 };

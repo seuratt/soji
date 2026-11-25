@@ -19,9 +19,33 @@ export function requireLocalHttp(raw: string) {
   return url.origin;
 }
 
+/**
+ * Cutover switch (APP_DB_PROD_ALLOWED=1, set only at the Supabase cutover with Pedro's approval). Without it the App and
+ * Academy stay on MySQL in production whatever APP_DB says, and every Supabase service must be on this machine.
+ */
+export const prodSupabaseAllowed = (env: NodeJS.ProcessEnv = process.env) => env.APP_DB_PROD_ALLOWED === "1";
+const LOCAL = ["localhost", "127.0.0.1", "[::1]"];
+const bareOrigin = (url: URL) => !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash;
+
+/** Supabase API origin: a local service, or with the cutover switch the project's https://<ref>.supabase.co. */
+export function requireSupabaseOrigin(raw: string) {
+  const url = new URL(raw);
+  if (bareOrigin(url) && ["http:", "https:"].includes(url.protocol) && LOCAL.includes(url.hostname)) return url.origin;
+  if (prodSupabaseAllowed() && bareOrigin(url) && url.protocol === "https:" && /^[a-z0-9]{20}\.supabase\.co$/.test(url.hostname)) return url.origin;
+  throw new Error("The Supabase integration requires a local origin, or the project origin with APP_DB_PROD_ALLOWED=1");
+}
+
+/** Origin the auth e-mails and OAuth return to: local, or with the cutover switch the public site over https. */
+export function requireAppOrigin(raw: string, site: string) {
+  const url = new URL(raw);
+  if (bareOrigin(url) && ["http:", "https:"].includes(url.protocol) && LOCAL.includes(url.hostname)) return url.origin;
+  if (prodSupabaseAllowed() && bareOrigin(url) && url.protocol === "https:" && url.host === new URL(site).host) return url.origin;
+  throw new Error("Auth must return to a local origin, or to the site with APP_DB_PROD_ALLOWED=1");
+}
+
 export function localSupabaseFetch(input: RequestInfo | URL, init?: RequestInit) {
   const url = new URL(input instanceof Request ? input.url : input);
-  if (url.origin !== requireLocalHttp(supabaseUrl())) throw new Error("Supabase request left the local origin");
+  if (url.origin !== requireSupabaseOrigin(supabaseUrl())) throw new Error("Supabase request left the configured origin");
   const timeout = AbortSignal.timeout(12_000);
   return fetch(input, {
     ...init,

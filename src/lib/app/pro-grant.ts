@@ -108,3 +108,33 @@ export function grantStatus(g: Pick<GrantRow, "startsAt" | "endsAt" | "revokedAt
   if (now < g.startsAt) return "SCHEDULED" as const;
   return now < g.endsAt ? "ACTIVE" as const : "ENDED" as const;
 }
+
+/**
+ * Accounts on the old internal test plan (before APP-136 it wrote plan ACTIVE with no Stripe subscription, which counted as
+ * paying). Pedro, 2026-11-25: they become offered PRO with origin TEST, keeping the same end date.
+ */
+const LEGACY_WHERE: Prisma.AcademyLearnerWhereInput = { deletedAt: null, plan: { in: ["ACTIVE", "PAST_DUE", "CANCELED_UNTIL_END"] }, stripeSubId: null, checkoutRef: null };
+
+export const countLegacyTestPlans = () => appDb().academyLearner.count({ where: LEGACY_WHERE });
+
+/** Idempotent: each account is re-checked under its lock; plan back to FREE, the period becomes a TEST grant with the same end. */
+export async function convertLegacyTestPlans(by: string, onEach?: (tx: Prisma.TransactionClient, accountId: string, endsAt: Date) => Promise<void>) {
+  const ids = (await appDb().academyLearner.findMany({ where: LEGACY_WHERE, select: { id: true } })).map((a) => a.id);
+  let converted = 0;
+  for (const id of ids) {
+    const done = await grantTransaction(async (tx, now) => {
+      if (!(await lockGrantAccount(tx, id))) return false;
+      const acc = await tx.academyLearner.findFirst({ where: { id, ...LEGACY_WHERE }, select: { currentPeriodEnd: true } });
+      if (!acc) return false;
+      const endsAt = acc.currentPeriodEnd ?? now;
+      await tx.proGrant.create({
+        data: { accountId: id, origin: "TEST", reason: "LEGACY_TEST_PLAN", grantedBy: by, startsAt: new Date(Math.min(now.getTime(), endsAt.getTime() - GRANT_MS)), endsAt },
+      });
+      await tx.academyLearner.update({ where: { id }, data: { plan: "FREE", currentPeriodEnd: null, proGrantEndsAt: endsAt } });
+      await onEach?.(tx, id, endsAt);
+      return true;
+    });
+    if (done) converted++;
+  }
+  return { found: ids.length, converted };
+}

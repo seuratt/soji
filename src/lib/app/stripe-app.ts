@@ -11,7 +11,8 @@ import { PRO_NORMAL, type Price } from "@/lib/pro/waves";
 export const APP_PRODUCT = { live: "prod_VcBFPioSlqq5eR", test: "" } as const;
 export const appProductId = () => process.env.STRIPE_APP_PRODUCT || APP_PRODUCT[stripeTestMode() ? "test" : "live"];
 
-export const getAppStripe = () => usingAppPostgres() && !stripeTestMode() ? null : getStripe();
+/** Live Stripe on the PostgreSQL backend only after the cutover switch; before it, PostgreSQL runs are tests with a test key. */
+export const getAppStripe = () => usingAppPostgres() && !stripeTestMode() && process.env.APP_DB_PROD_ALLOWED !== "1" ? null : getStripe();
 
 export type AppPrices = { month: Stripe.Price | null; year: Stripe.Price | null };
 let cache: { at: number; product: string; list: Stripe.Price[] } | null = null;

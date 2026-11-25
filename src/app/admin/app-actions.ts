@@ -103,3 +103,27 @@ export async function restoreFounderSeat(fd: FormData) {
   revalidatePath("/admin/app/pro-list");
   redirect(`/admin/app/pro-list?restore=${result}`);
 }
+
+/**
+ * App + Academy maintenance for the cutover or a rollback (pilot:admin, audited). The operator who turns it on gets a cookie
+ * that lets this browser keep using the App, to check it before reopening; it stops working when the window changes.
+ */
+export async function setAppMaintenance(fd: FormData) {
+  const access = await requireAppAdmin("pilot:admin");
+  const { MAINTENANCE_KEY, BYPASS_COOKIE, bypassToken, resetMaintenanceCache } = await import("@/lib/app/maintenance");
+  const { cookies } = await import("next/headers");
+  const on = fd.get("mode") === "on";
+  const minutes = Number(fd.get("minutes"));
+  if (on && (!Number.isInteger(minutes) || minutes < 5 || minutes > 720)) redirect("/admin/app?mx=invalid#maintenance");
+  const value = on ? new Date(Date.now() + minutes * 60_000).toISOString() : "";
+  await prisma.$transaction(async (tx) => {
+    await tx.appSetting.upsert({ where: { key: MAINTENANCE_KEY }, create: { key: MAINTENANCE_KEY, value }, update: { value } });
+    await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: on ? "APP_MAINTENANCE_ON" : "APP_MAINTENANCE_OFF", field: on ? `${minutes} min` : undefined });
+  });
+  resetMaintenanceCache();
+  const jar = await cookies();
+  if (on) jar.set(BYPASS_COOKIE, bypassToken(value), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 12 * 3600 });
+  else jar.delete(BYPASS_COOKIE);
+  revalidatePath("/admin/app");
+  redirect(`/admin/app?mx=${on ? "on" : "off"}#maintenance`);
+}

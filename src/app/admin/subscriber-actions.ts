@@ -146,3 +146,14 @@ export async function grantTestPlan(fd: FormData) {
   await afterAuditedWrite();
   done(id, outcome);
 }
+
+/** Pedro 2026-11-25: old test-plan accounts (ACTIVE without Stripe) become offered PRO with origin TEST. Audited per account. */
+export async function convertLegacyTestPlansAction() {
+  const access = await requireAppAdmin("pilot:admin");
+  const { convertLegacyTestPlans } = await import("@/lib/app/pro-grant");
+  const result = await convertLegacyTestPlans(access.actor.email, (tx, accountId, endsAt) =>
+    recordAppAdminAudit(tx, access, { targetId: accountId, action: "TEST_ACCESS", reason: "LEGACY_TEST_PLAN_CONVERTED", field: `until ${endsAt.toISOString().slice(0, 16)}Z` }));
+  await afterAuditedWrite();
+  revalidatePath("/admin/app");
+  redirect(`/admin/app?legacy=${result.converted}#legacy-test-plans`);
+}

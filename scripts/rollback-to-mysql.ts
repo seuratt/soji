@@ -2,8 +2,9 @@ import { rollbackTables } from "./lib/supabase-rollback";
 
 /**
  * APP-137 rollback: copy what the App wrote on Supabase back into MySQL before switching APP_DB=mysql.
- * Dry run by default; pass --apply to write. Today it only runs against the local rehearsal databases
- * (requireLocalRehearsal); a production run needs Pedro's explicit approval and a reviewed guard change.
+ * Dry run by default; pass --apply to write. Local rehearsal databases, or production with APP_DB_PROD_ALLOWED=1,
+ * APP_DB=supabase, SOJI_ROLLBACK_PROD=copy-supabase-back-to-mysql and App maintenance on (requireRollbackTarget).
+ * A production run is a decision for Pedro: see the rollback procedure in docs/CHECKLIST_TRANSICAO_SUPABASE_2026-11-23.md.
  */
 const apply = process.argv.includes("--apply");
 rollbackTables((row) => console.log(JSON.stringify(row)), { dryRun: !apply })

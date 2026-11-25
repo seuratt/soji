@@ -277,4 +277,22 @@ describe.skipIf(process.env.SOJI_APP136_TEST !== "1")(`APP-136 offered PRO (${po
     expect(await db().proGrant.count({ where: { accountId: a.id } })).toBe(0);
     expect((await row(a.id)).proGrantEndsAt).toBeNull();
   });
+
+  it("converts old test-plan accounts (ACTIVE without Stripe) into offered PRO with the same end, once", async () => {
+    const end = new Date(Date.now() + 12 * DAY);
+    const legacy = await account("legacy", { plan: "ACTIVE", currentPeriodEnd: end });
+    const paying = await account("legacy-paying", { plan: "ACTIVE", currentPeriodEnd: end, stripeSubId: `sub_legacy_${run}` });
+    const digest = await m.actions.convertLegacyTestPlansAction().then(() => "", (e: { digest?: string }) => e.digest ?? "");
+    expect(Number(/legacy=(\d+)/.exec(digest)?.[1])).toBeGreaterThanOrEqual(1);
+    const saved = await row(legacy.id);
+    expect(saved).toMatchObject({ plan: "FREE", currentPeriodEnd: null, proGrantEndsAt: end });
+    expect(await db().proGrant.findFirst({ where: { accountId: legacy.id } })).toMatchObject({ origin: "TEST", reason: "LEGACY_TEST_PLAN", endsAt: end });
+    expect(m.ent.getEntitlement(saved, new Date())).toMatchObject({ granted: true, paid: true });
+    expect((await row(paying.id)).plan).toBe("ACTIVE"); // a real subscription is never touched
+    const { convertLegacyTestPlans } = await import("./pro-grant");
+    await convertLegacyTestPlans(manager.email);
+    expect(await db().proGrant.count({ where: { accountId: legacy.id } })).toBe(1);
+    await m.audit.afterAuditedWrite();
+    expect(await prisma.adminAccessLog.count({ where: { accountId: legacy.id, reason: "LEGACY_TEST_PLAN_CONVERTED" } })).toBe(1);
+  });
 });

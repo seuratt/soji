@@ -4,12 +4,21 @@ import { Prisma as PostgresPrisma } from "@/generated/prisma-supabase";
 import { prisma } from "@/lib/prisma";
 import { appDbTarget, sdb } from "@/lib/supabase-db";
 
+/**
+ * Whether App + Academy data live in PostgreSQL (Supabase) right now. In production only with the cutover switch
+ * APP_DB_PROD_ALLOWED=1; without it production stays on MySQL even if APP_DB=supabase. Outside the switch the database must
+ * be local (tests, rehearsals); with it, the Supabase pooler of the project. The MySQL bridge is always on this server.
+ */
 export function usingAppPostgres() {
   const env = process.env;
-  if (appDbTarget(env) !== "supabase" || env.NODE_ENV === "production") return false;
+  if (appDbTarget(env) !== "supabase") return false;
+  const allowed = env.APP_DB_PROD_ALLOWED === "1";
+  if (env.NODE_ENV === "production" && !allowed) return false;
   const url = new URL(env.SUPABASE_DB_URL ?? "");
-  if (!["postgresql:", "postgres:"].includes(url.protocol) || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
-    throw new Error("The app PostgreSQL integration requires a local connection");
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const project = allowed && /(^|\.)pooler\.supabase\.com$|^db\.[a-z0-9]{20}\.supabase\.co$/.test(url.hostname);
+  if (!["postgresql:", "postgres:"].includes(url.protocol) || !(local || project)) {
+    throw new Error("The app PostgreSQL integration requires a local connection, or the Supabase project with APP_DB_PROD_ALLOWED=1");
   }
   const mysql = new URL(env.DATABASE_URL ?? "");
   if (mysql.protocol !== "mysql:" || !["localhost", "127.0.0.1", "[::1]"].includes(mysql.hostname)) {

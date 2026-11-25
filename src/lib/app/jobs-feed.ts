@@ -3,6 +3,9 @@ import { matchJobs, sojiMatches } from "@/lib/cv/match";
 import { profileToPrefs } from "./match-adapter";
 import { checkPreparation } from "./preparation";
 import { canApply, type CanApply } from "./eligibility";
+import { loadTechRows, type TechRow } from "./tech-feed";
+import { getTechSettings } from "@/lib/tech-jobs/settings";
+import { regionsOf } from "@/lib/tech-jobs/classify";
 
 /**
  * Jobs that fit an account's profile (APP-080), used by /app/jobs, the home KPIs (APP-100) and the alerts (APP-081).
@@ -58,7 +61,20 @@ export async function jobsForAccount(accountId: string, locale: string, limit = 
 export const isNewJob = (createdAt: string, now: Date) => now.getTime() - new Date(createdAt).getTime() <= NEW_DAYS * 86_400_000;
 
 /** One row of "SOJI jobs" (spec 2026-11-12 §4): every open job; score and eligibility only for paid plans with a profile. */
-export type SojiJob = Omit<FeedJob, "score" | "elig"> & { score: number | null; elig: CanApply | null; matched: boolean };
+export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
+  score: number | null;
+  elig: CanApply | null;
+  matched: boolean;
+  /** "tech": Tech & Startups employer role (slug is "tech:<slug>"; techId for the apply route). */
+  source: "soji" | "tech";
+  techId?: string;
+  salaryText?: string | null;
+};
+
+/** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */
+export const TECH_FREE_ROWS = 40;
+export const TECH_PAID_ROWS = 80;
+const TECH_POOL = 1500;
 
 /**
  * Every open SOJI job for the app's "SOJI jobs" page. Paid (`scored`): jobs that fit first (by score, eligible), then the other
@@ -77,8 +93,26 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     salary: { min: j.salaryMin, max: j.salaryMax, currency: j.salaryCurrency },
     status: statusBySlug.get(j.slug) ?? null,
     earlyUntil: j.earlyUntil?.toISOString() ?? null,
+    source: "soji" as const,
   });
-  if (!opts.scored) return jobs.map((j) => ({ ...base(j), score: null, elig: null, matched: false }));
+  const techOn = (await getTechSettings()).publicOn;
+  const techBase = (t: TechRow) => ({
+    slug: t.rowSlug,
+    title: t.title,
+    company: t.company,
+    createdAt: t.createdAt,
+    salary: { min: null, max: null, currency: "USD" },
+    status: statusBySlug.get(t.rowSlug) ?? null,
+    earlyUntil: null,
+    source: "tech" as const,
+    techId: t.id,
+    salaryText: t.salaryText,
+  });
+  if (!opts.scored) {
+    const tech = techOn ? await loadTechRows({ regions: ["WW", "EU"], take: TECH_FREE_ROWS }) : [];
+    return [...jobs.map((j) => ({ ...base(j), score: null, elig: null, matched: false })), ...tech.map((t) => ({ ...techBase(t), score: null, elig: null, matched: false }))]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
 
   const [p, exps, skills] = await Promise.all([
     appDb().proProfile.findUnique({ where: { accountId } }),
@@ -87,8 +121,9 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   ]);
   const input = p ? profileToPrefs(p) : null;
   const scoreBy = new Map<string, number>();
+  let text: string | null = null;
   if (p && input) {
-    const text = [p.headline, p.summary, ...exps.map((e) => `${e.title} ${arr<string>(e.bullets).join(" ")}`), ...skills.map((s) => s.name)].filter(Boolean).join("\n");
+    text = [p.headline, p.summary, ...exps.map((e) => `${e.title} ${arr<string>(e.bullets).join(" ")}`), ...skills.map((s) => s.name)].filter(Boolean).join("\n");
     const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
     for (const m of matchJobs(jobs, input.prefs, input.targetField, text)) if (!excluded.some((x) => m.job.company.toLowerCase().includes(x))) scoreBy.set(m.job.slug, m.score);
   }
@@ -98,6 +133,21 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     matched: scoreBy.has(j.slug),
     elig: p ? canApply(j, p) : null,
   }));
+  if (techOn) {
+    const region = p?.country ? regionsOf([p.country]).split(",").filter(Boolean) : [];
+    const pool = await loadTechRows({ regions: region.length ? ["WW", ...region] : null, take: TECH_POOL });
+    const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
+    const fits = p && input ? matchJobs(pool, input.prefs, input.targetField, text).filter((m) => !excluded.some((x) => m.job.company.toLowerCase().includes(x))) : [];
+    // Best fits first; then the newest roles in the person's regions, unscored, so the Tech filter is never near empty.
+    const picked: { t: TechRow; score: number | null }[] = fits.slice(0, TECH_PAID_ROWS).map((m) => ({ t: m.job, score: m.score }));
+    const seen = new Set(picked.map((x) => x.t.id));
+    for (const t of pool) {
+      if (picked.length >= TECH_FREE_ROWS) break;
+      if (!seen.has(t.id)) picked.push({ t, score: null });
+    }
+    for (const { t, score } of picked)
+      rows.push({ ...techBase(t), score, matched: score !== null, elig: p ? canApply(t, p, { platform: false }) : null });
+  }
   return sortSojiJobs(rows);
 }
 

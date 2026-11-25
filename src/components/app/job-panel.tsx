@@ -59,7 +59,7 @@ export function JobPanel({
 
   const d = detail?.slug === slug ? detail.data : undefined; // undefined = loading, null = gone
   const intl = locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en";
-  const salary = job && job.salary.min != null ? c.pay.replace("{min}", String(job.salary.min)).replace("{max}", String(job.salary.max ?? job.salary.min)).replace("{cur}", job.salary.currency) : null;
+  const salary = job && job.salary.min != null ? c.pay.replace("{min}", String(job.salary.min)).replace("{max}", String(job.salary.max ?? job.salary.min)).replace("{cur}", job.salary.currency) : (job?.salaryText ?? null);
   const long = (d?.description.length ?? 0) > 900;
 
   return (
@@ -73,6 +73,7 @@ export function JobPanel({
             <SheetHeader className="gap-1.5 border-b px-5 pt-5 pb-4 pr-12">
               <SheetTitle className="text-lg leading-snug">{job.title}</SheetTitle>
               <SheetDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {job.source === "tech" && <span className="rounded border px-1.5 py-px text-xs font-medium text-foreground/80">{c.source.tech}</span>}
                 <span className="font-medium text-foreground">{job.company}</span>
                 {d && (
                   <span className="inline-flex items-center gap-1">
@@ -104,7 +105,7 @@ export function JobPanel({
               <div className="grid gap-6">
                 {job.elig && (
                   <section className="rounded-xl border bg-card p-4">
-                    <EligibilityBox elig={job.elig} c={c} names={names} />
+                    <EligibilityBox elig={job.elig} c={c} names={names} employer={job.source === "tech"} />
                   </section>
                 )}
                 <section aria-labelledby="job-panel-about" className="grid gap-2">

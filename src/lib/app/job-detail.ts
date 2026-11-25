@@ -1,5 +1,7 @@
 import { getJobBySlug } from "@/lib/jobs";
 import { entrySlug } from "./preparation";
+import { getTechJob, countryList } from "@/lib/tech-jobs/queries";
+import { parseTechRowSlug, techLocation } from "./tech-feed";
 
 /** What the App's job panel shows (audit 2026-11-25, step 2). Plain data, no AI; the eligibility comes from the list row. */
 export type JobDetail = {
@@ -9,6 +11,8 @@ export type JobDetail = {
   location: string;
   remote: boolean;
   salary: { min: number | null; max: number | null; currency: string };
+  /** Free-text pay from an employer posting (Tech & Startups), when it gives one. */
+  salaryText: string | null;
   /** Markdown from the listing, in the person's language when we have it. */
   description: string;
   verifiedAt: string | null;
@@ -20,7 +24,27 @@ export type JobDetail = {
  * One open role for the panel. Closed roles and unknown slugs return null. Roles still in SOJI Pro early access are only
  * returned when `early` (paid plans), exactly as in the list.
  */
+/** Employer postings are stored as plain text with "• " list items; the panel reads Markdown. */
+export const techTextToMarkdown = (text: string) => text.replace(/^• /gm, "- ");
+
 export async function loadJobDetail(slug: string, locale: string, opts: { early: boolean }): Promise<JobDetail | null> {
+  const tech = parseTechRowSlug(slug);
+  if (tech) {
+    const t = await getTechJob(tech);
+    if (!t || t.closedAt) return null;
+    return {
+      slug,
+      title: t.title,
+      company: t.company,
+      location: techLocation(countryList(t.countries)) || t.location,
+      remote: true,
+      salary: { min: null, max: null, currency: "USD" },
+      salaryText: t.salary,
+      description: techTextToMarkdown(t.description),
+      verifiedAt: t.lastSeenAt.toISOString(),
+      applyHref: `/go/tech/${t.id}?l=${locale}`,
+    };
+  }
   const clean = entrySlug(slug);
   if (!clean) return null;
   const job = await getJobBySlug(clean, locale);
@@ -33,6 +57,7 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
     location: job.location,
     remote: job.remote,
     salary: { min: job.salaryMin, max: job.salaryMax, currency: job.salaryCurrency },
+    salaryText: null,
     description: job.translation?.description ?? "",
     verifiedAt: job.verifiedAt?.toISOString() ?? null,
     applyHref: `${prefix}/jobs/${job.slug}/apply`,

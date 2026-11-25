@@ -23,7 +23,7 @@ const TONE: Record<EligibilityStatus, PillTone> = { ok: "success", check: "warni
 const ICON = { ok: Check, check: AlertTriangle, no: X };
 
 /** Eligibility box (APP-080): result, reasons and the ad's own words. Reused by the weekly Market Match (APP-207). */
-export function EligibilityBox({ elig, c, names }: { elig: FeedJob["elig"]; c: C; names: { country: (code: string) => string; language: (code: string) => string } }) {
+export function EligibilityBox({ elig, c, names, employer = false }: { elig: FeedJob["elig"]; c: C; names: { country: (code: string) => string; language: (code: string) => string }; employer?: boolean }) {
   const Icon = ICON[elig.status];
   const line = (r: EligibilityReason) => {
     switch (r.kind) {
@@ -71,7 +71,7 @@ export function EligibilityBox({ elig, c, names }: { elig: FeedJob["elig"]; c: C
           </span>
         </blockquote>
       )}
-      <p className="text-xs text-muted-foreground">{c.elig.disclaimer}</p>
+      <p className="text-xs text-muted-foreground">{employer ? c.elig.disclaimerEmployer : c.elig.disclaimer}</p>
     </div>
   );
 }
@@ -111,7 +111,7 @@ export function JobsFeed({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | "match" | "ok" | "check" | "new">("all");
+  const [filter, setFilter] = useState<"all" | "match" | "ok" | "check" | "new" | "tech">("all");
   const [hideNo, setHideNo] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const pathname = usePathname();
@@ -144,11 +144,12 @@ export function JobsFeed({
   const langs = new Intl.DisplayNames([intl], { type: "language" });
   const names = { country: (code: string) => regions.of(code) ?? code, language: (code: string) => langs.of(code) ?? code };
   const isNew = (iso: string) => new Date(now).getTime() - new Date(iso).getTime() <= 7 * 86_400_000;
-  const tabs = (scored ? (["all", "match", "new", "ok", "check"] as const) : (["all", "new"] as const)).filter((f) => f !== "match" || hasProfile);
+  const hasTech = jobs.some((j) => j.source === "tech");
+  const tabs = (scored ? (["all", "match", "new", "ok", "check", "tech"] as const) : (["all", "new", "tech"] as const)).filter((f) => (f !== "match" || hasProfile) && (f !== "tech" || hasTech));
 
   const shown = jobs.filter(
     (j) =>
-      (filter === "all" || (filter === "new" ? isNew(j.createdAt) : filter === "match" ? j.matched : j.elig?.status === filter)) &&
+      (filter === "all" || (filter === "new" ? isNew(j.createdAt) : filter === "match" ? j.matched : filter === "tech" ? j.source === "tech" : j.elig?.status === filter)) &&
       (!hideNo || j.elig?.status !== "no") &&
       (!q || `${j.title} ${j.company}`.toLowerCase().includes(q.toLowerCase())),
   );
@@ -289,7 +290,9 @@ export function JobsFeed({
                       )}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
+                      {j.source === "tech" && <span className="mr-1.5 rounded border px-1 py-px text-[11px] font-medium text-foreground/80">{c.source.tech}</span>}
                       {j.company}
+                      {j.salaryText && ` · ${j.salaryText}`}
                       {j.salary.min != null && ` · ${c.pay.replace("{min}", String(j.salary.min)).replace("{max}", String(j.salary.max ?? j.salary.min)).replace("{cur}", j.salary.currency)}`}
                       {j.status && ` · ${c.onBoard.replace("{status}", statusLabel[j.status] ?? j.status)}`}
                     </span>

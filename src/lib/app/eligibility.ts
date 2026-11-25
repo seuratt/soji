@@ -86,7 +86,9 @@ const asList = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
  * "Can I apply?" for every App screen (jobs list, job panel, preparation, home, weekly selection). The ad decides country and
  * language; reviewed platform rules (job.meta.applicationRules) can only rule a person out. Unreviewed conditions become notes.
  */
-export function canApply(job: CanApplyJob, profile: CanApplyProfile): CanApply {
+export function canApply(job: CanApplyJob, profile: CanApplyProfile, opts: { platform?: boolean } = {}): CanApply {
+  // Employer roles (Tech & Startups) have no platform sign-up or payout to confirm.
+  const platformNotes: CanApplyNote[] = opts.platform === false ? [] : ["authorization", "signup", "payment"];
   const prof: EligProfile = {
     country: profile.country,
     workAuth: asList<{ country?: string }>(profile.workAuth).filter((w): w is { country: string } => typeof w?.country === "string"),
@@ -94,7 +96,7 @@ export function canApply(job: CanApplyJob, profile: CanApplyProfile): CanApply {
   };
   const base = eligibility(job, prof);
   const r = reviewedRules(job.meta);
-  if (!r) return { ...base, notes: ["authorization", "signup", "payment"] };
+  if (!r) return { ...base, notes: platformNotes };
   const country = prof.country?.toUpperCase() ?? null;
   const mine = new Set([country, ...prof.workAuth.map((w) => w.country.toUpperCase())].filter((c): c is string => !!c));
   const COUNTRY = new Set(["worldwide", "country_ok", "country_no", "country_unknown"]);

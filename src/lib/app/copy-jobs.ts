@@ -5,7 +5,8 @@ type C = {
   title: string;
   intro: string;
   search: string;
-  filter: { all: string; ok: string; check: string; no: string; new: string; match: string };
+  filter: { all: string; ok: string; check: string; no: string; new: string; match: string; tech: string };
+  source: { tech: string };
   hideNo: string;
   more: string;
   count: string;
@@ -43,6 +44,7 @@ type C = {
     note: { authorization: string; signup: string; payment: string };
     excerpt: string;
     disclaimer: string;
+    disclaimerEmployer: string;
   };
   alerts: { label: string; DAILY: string; WEEKLY: string; OFF: string; saved: string; hint: string };
   mail: { subject: string; heading: string; body: string; button: string; notify: string };
@@ -54,7 +56,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     title: "SOJI jobs",
     intro: "Every open role on SOJI. The ones that fit your profile come first, with what the ad says about who can apply.",
     search: "Search title or company…",
-    filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "Fit my profile" },
+    filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "Fit my profile", tech: "Tech & Startups" },
+    source: { tech: "Tech & Startups" },
     hideNo: "Hide the ones I cannot apply to",
     more: "Show more ({n} left)",
     count: "{n} open roles",
@@ -91,6 +94,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       note: { authorization: "work permit", signup: "sign-up from your country", payment: "how you get paid" },
       excerpt: "From the ad",
       disclaimer: "Based on what the ad says. The platform makes the final decision.",
+      disclaimerEmployer: "Based on what the ad says. The company makes the final decision.",
     },
     alerts: { label: "Job alerts", DAILY: "Daily", WEEKLY: "Weekly", OFF: "Off", saved: "Alerts updated", hint: "New matching roles by e-mail." },
     mail: { subject: "{n} new roles that fit your profile", heading: "New roles for you", body: "These roles were published since your last alert and fit your profile:\n\n{list}\n\nCheck “Can I apply?” on each one before applying.", button: "See all in SOJI", notify: "{n} new roles fit your profile" },
@@ -100,7 +104,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     title: "Vagas SOJI",
     intro: "Todas as vagas abertas na SOJI. As que servem ao teu perfil aparecem primeiro, com o que o anúncio diz sobre quem se pode candidatar.",
     search: "Procurar título ou empresa…",
-    filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Servem ao meu perfil" },
+    filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Servem ao meu perfil", tech: "Tech & Startups" },
+    source: { tech: "Tech & Startups" },
     hideNo: "Esconder as que não posso",
     more: "Ver mais (faltam {n})",
     count: "{n} vagas abertas",
@@ -137,6 +142,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       note: { authorization: "autorização de trabalho", signup: "inscrição a partir do teu país", payment: "como recebes" },
       excerpt: "Do anúncio",
       disclaimer: "Com base no que o anúncio diz. A decisão final é da plataforma.",
+      disclaimerEmployer: "Com base no que o anúncio diz. A decisão final é da empresa.",
     },
     alerts: { label: "Alertas de vagas", DAILY: "Diários", WEEKLY: "Semanais", OFF: "Desligados", saved: "Alertas atualizados", hint: "Vagas novas que servem ao teu perfil, por e-mail." },
     mail: { subject: "{n} vagas novas que servem ao teu perfil", heading: "Vagas novas para ti", body: "Estas vagas foram publicadas desde o último alerta e servem ao teu perfil:\n\n{list}\n\nConfirma o “Posso candidatar-me?” de cada uma antes de te candidatares.", button: "Ver todas na SOJI", notify: "{n} vagas novas servem ao teu perfil" },
@@ -146,7 +152,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     title: "Ofertas SOJI",
     intro: "Todas las ofertas abiertas en SOJI. Las que encajan con tu perfil salen primero, con lo que dice el anuncio sobre quién puede presentarse.",
     search: "Buscar título o empresa…",
-    filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Encajan con mi perfil" },
+    filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Encajan con mi perfil", tech: "Tech & Startups" },
+    source: { tech: "Tech & Startups" },
     hideNo: "Ocultar las que no puedo",
     more: "Ver más (quedan {n})",
     count: "{n} ofertas abiertas",
@@ -183,6 +190,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       note: { authorization: "permiso de trabajo", signup: "registro desde tu país", payment: "cómo cobras" },
       excerpt: "Del anuncio",
       disclaimer: "Según lo que dice el anuncio. La decisión final es de la plataforma.",
+      disclaimerEmployer: "Según lo que dice el anuncio. La decisión final es de la empresa.",
     },
     alerts: { label: "Alertas de ofertas", DAILY: "Diarias", WEEKLY: "Semanales", OFF: "Desactivadas", saved: "Alertas actualizadas", hint: "Ofertas nuevas que encajan con tu perfil, por correo." },
     mail: { subject: "{n} ofertas nuevas que encajan con tu perfil", heading: "Ofertas nuevas para ti", body: "Estas ofertas se publicaron desde tu última alerta y encajan con tu perfil:\n\n{list}\n\nRevisa el “¿Puedo presentarme?” de cada una antes de presentarte.", button: "Ver todas en SOJI", notify: "{n} ofertas nuevas encajan con tu perfil" },

@@ -7,6 +7,8 @@ import { PAY_CADENCES } from "@/lib/app/platforms";
 import { requireFeature, AppAccessError } from "@/lib/app/entitlements-server";
 import { cleanExternalUrl, isStatus, snoozeUntil, statusPatch } from "@/lib/app/applications";
 import type { ApplicationStatus } from "@/lib/app/profile-schema";
+import { prisma } from "@/lib/prisma";
+import { parseTechRowSlug, techRowSlug } from "@/lib/app/tech-feed";
 
 /**
  * Applications board actions (APP-070). Every action: signed in + `applications:edit` (paid plans) + the row belongs to the account.
@@ -56,7 +58,19 @@ export async function createApplication(input: {
   let jobSlug: string | null = null;
   let externalUrl: string | null = null;
 
-  if (input.jobSlug) {
+  const techSlug = input.jobSlug ? parseTechRowSlug(input.jobSlug) : null;
+  if (techSlug) {
+    // Tech & Startups role (audit 2026-11-25, step 3): tracked as "tech:<slug>", linked to the employer's posting.
+    const t = await prisma.techJob.findUnique({ where: { slug: techSlug }, select: { slug: true, title: true, company: true, url: true } });
+    if (!t) return { ok: false, error: "not_found" };
+    const rowSlug = techRowSlug(t.slug);
+    const existing = await appDb().proApplication.findFirst({ where: { accountId: g.accountId, jobSlug: rowSlug } });
+    if (existing) return status === "APPLIED" ? changeStatus(existing.id, "APPLIED") : { ok: true, id: existing.id };
+    jobSlug = rowSlug;
+    externalUrl = cleanExternalUrl(t.url);
+    title = t.title.slice(0, 200);
+    company = t.company.slice(0, 120);
+  } else if (input.jobSlug) {
     const job = await appJobReader().findUnique({ where: { slug: input.jobSlug }, select: { slug: true, company: true, translations: { where: { locale: "en" }, select: { title: true } } } });
     if (!job) return { ok: false, error: "not_found" };
     // One row per job per account: pressing "I applied" twice updates the same row.

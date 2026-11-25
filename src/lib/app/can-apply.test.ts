@@ -46,4 +46,10 @@ describe("canApply", () => {
     expect(canApply(de, ptProfile).reasons).toContainEqual({ kind: "language_missing", language: "de" });
     expect(canApply({ ...de, meta: rules({ languages: ["en"] }) }, ptProfile).status).toBe("ok");
   });
+
+  it("employer roles (Tech & Startups) carry no platform notes: there is no platform sign-up or payout to confirm", () => {
+    const e = canApply({ location: "Portugal, Spain", remote: true, languages: [], meta: null }, ptProfile, { platform: false });
+    expect(e.status).toBe("ok");
+    expect(e.notes).toEqual([]);
+  });
 });

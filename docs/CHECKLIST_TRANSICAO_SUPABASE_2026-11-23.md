@@ -100,14 +100,14 @@ O objetivo é pôr em produção todo o código feito desde 18/11 (último deplo
 
 ## Fase C · Ensaio com cópia de produção (só local) 🔒
 
-- [ ] Exportar um dump da BD de produção para local (nunca para o repo; apagar no fim)
-- [ ] Postgres local limpo com o schema do Supabase
-- [ ] `scripts/migrate-to-supabase.ts` → copia as tabelas da app/Academy
-- [ ] `scripts/verify-supabase-copy.ts` → contagens + amostras iguais em 100%
+- [x] Exportar um dump da BD de produção para local (nunca para o repo; apagar no fim). Feito a 25/11 a partir do backup Hostinger de 24/11 20:58 (`u226701972_soji_hiring`, 809 MB comprimido). Apagado no fim.
+- [x] Postgres local limpo com o schema do Supabase
+- [x] `scripts/migrate-to-supabase.ts` → copia as tabelas da app/Academy
+- [x] `scripts/verify-supabase-copy.ts` → contagens + amostras iguais em 100%
 - [ ] Os CVs ficam cifrados (AES-256-GCM) no bucket de teste; abrir 3 CVs pela app → OK
 - [ ] Testar a app local contra a cópia: login, candidaturas, finanças, Market Match, Academy, certificados, lugar de fundador
-- [ ] Medir quanto tempo demora a cópia. É esse o tamanho da janela de manutenção.
-- [ ] Repetir até passar 2 vezes seguidas sem diferenças
+- [x] Medir quanto tempo demora a cópia: 4 s de cópia, 2 s de verificação e menos de 1 s para os CVs.
+- [x] Repetir até passar 2 vezes seguidas sem diferenças (2/2, 0 diferenças)
 - [ ] Gerar `APP_DATA_KEY` (32 bytes aleatórios), guardar no gestor de passwords **e** na Hostinger. Sem ela não há CVs. Nunca no repo nem no chat.
 
 ---
@@ -257,3 +257,28 @@ O código da fase D está feito no commit `bf81724` e as correções da QA no `c
   - o cron sem segredo responde 404.
 - **Cron `app-support`:** a primeira execução terminou com 0 erros.
 - **Falta:** o Pedro abrir `/admin/app` para confirmar as permissões de admin e carregar no botão "Converter" das contas do antigo plano de teste (`#legacy-test-plans`).
+
+## Ensaio da fase C · 25/11 ✅ (só local)
+
+- **Fonte:** o backup Hostinger de 24/11 20:58, importado num MariaDB 11.8 local, a mesma versão da produção, em 29 s. As migrações de arranque da fase D foram aplicadas por cima (29 passos), como na produção.
+- **Dados reais da App:**
+  - 1 conta, com password;
+  - 1 CV, 5 experiências, 40 competências e 2 versões de CV;
+  - 1 Market Match;
+  - 2 entradas de finanças;
+  - 18 inscrições na lista de fundadores;
+  - 0 contas do antigo plano de teste;
+  - conteúdo da Academy: 8 módulos e 84 perguntas.
+  Os espelhos têm 1312 vagas e 8628 traduções.
+- **Resultado:** 2 passagens seguidas a partir de um Supabase vazio, com **0 diferenças** em todas as tabelas.
+  - Auth: 0 contas sem ligação.
+  - LegacyCredential: 1 de 1.
+  - CVs: 1 copiado e verificado, cifrado com uma chave de teste.
+- **Tempos:** cópia 4 s, CVs menos de 1 s, verificação 2 s. A janela de manutenção depende da troca das variáveis e do reinício, e não da cópia.
+- **Limpeza:** o dump foi apagado e o contentor removido. O Supabase local foi reposto sem dados reais. Os logs não têm e-mails.
+- **Não testado:** o login real da conta. Exige a password da pessoa; o primeiro login com uma password antiga está coberto pelo teste de integração `supabase-cutover`.
+
+### O que falta antes da fase E
+1. **Cópia em produção.** Os scripts `migrate-to-supabase.ts`, `migrate-cvs-to-supabase.ts` e `verify-supabase-copy.ts` só aceitam bases locais. Falta um modo de produção com guarda: interruptor, confirmação explícita e manutenção ligada. Tem de correr num sítio que chegue ao MySQL de produção, que só aceita ligações a partir do servidor da Hostinger. Proposta: uma ação no admin, só disponível com a manutenção ligada, que corre a cópia e a verificação no próprio servidor e mostra o relatório.
+2. **Variáveis do corte:** `APP_DB=supabase`, `APP_DB_PROD_ALLOWED=1` e `APP_SUPABASE_AUTH=1`. O Pedro tem de as juntar no hPanel, porque a API só substitui a lista toda e os valores atuais não se conseguem ler.
+3. **`APP_DATA_KEY` de produção:** já está na Hostinger desde a fase B. Confirmar que está no gestor de passwords.

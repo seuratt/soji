@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { PAY_CADENCES } from "@/lib/app/platforms";
 import { requireFeature, AppAccessError } from "@/lib/app/entitlements-server";
+import { applicationRoom, CLOSED_APPLICATION_STATUSES } from "@/lib/app/entitlements";
 import { cleanExternalUrl, isStatus, snoozeUntil, statusPatch } from "@/lib/app/applications";
 import type { ApplicationStatus } from "@/lib/app/profile-schema";
 import { prisma } from "@/lib/prisma";
@@ -14,12 +15,15 @@ import { parseTechRowSlug, techRowSlug } from "@/lib/app/tech-feed";
  * Applications board actions (APP-070). Every action: signed in + `applications:edit` (paid plans) + the row belongs to the account.
  * Results are plain objects so client components can show a toast; nothing throws to the browser.
  */
-export type ActionResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" };
+export type ActionResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" };
 
-async function guard(): Promise<{ accountId: string } | ActionResult> {
+const activeApplications = (accountId: string) =>
+  appDb().proApplication.count({ where: { accountId, status: { notIn: CLOSED_APPLICATION_STATUSES } } });
+
+async function guard(): Promise<{ accountId: string; paid: boolean } | ActionResult> {
   try {
-    const { account } = await requireFeature("applications", "edit");
-    return { accountId: account.id };
+    const { account, ent } = await requireFeature("applications", "edit");
+    return { accountId: account.id, paid: ent.paid };
   } catch (e) {
     if (e instanceof AppAccessError) return { ok: false, error: e.reason };
     throw e;
@@ -49,6 +53,11 @@ export async function createApplication(input: {
 }): Promise<ActionResult> {
   const g = await guard();
   if (isErr(g)) return g;
+  // Free plan: up to 15 active applications (Pedro 2026-11-25). Updating one already on the board is always fine.
+  if (!g.paid && input.jobSlug) {
+    const known = await appDb().proApplication.findFirst({ where: { accountId: g.accountId, jobSlug: input.jobSlug }, select: { id: true } });
+    if (!known && !applicationRoom({ paid: false }, await activeApplications(g.accountId))) return { ok: false, error: "free_limit" };
+  } else if (!g.paid && !applicationRoom({ paid: false }, await activeApplications(g.accountId))) return { ok: false, error: "free_limit" };
   const cvVersionId =
     input.cvVersionId && (await appDb().cvVersion.findFirst({ where: { id: input.cvVersionId, accountId: g.accountId }, select: { id: true } })) ? input.cvVersionId : null;
   const status: ApplicationStatus = input.status === "APPLIED" ? "APPLIED" : "SAVED";

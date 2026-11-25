@@ -16,7 +16,7 @@ type R = { ok: true; id?: string } | { ok: false; error: "off" | "forbidden" | "
 async function gate(): Promise<{ id: string; locale: string } | R> {
   if (!(await getAppSettings()).interviewEnabled) return { ok: false, error: "off" };
   try {
-    const { account } = await requireFeature("applications", "edit");
+    const { account } = await requireFeature("aiTools", "edit");
     return { id: account.id, locale: account.locale };
   } catch (e) {
     if (e instanceof AppAccessError) return { ok: false, error: "forbidden" };

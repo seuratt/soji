@@ -8,6 +8,7 @@ type C = {
   filter: { all: string; ok: string; check: string; no: string; new: string; match: string; tech: string; prepared: string };
   source: { tech: string };
   prep: { ready: string; running: string };
+  fitWord: { high: string; good: string; fair: string };
   hideNo: string;
   more: string;
   count: string;
@@ -59,6 +60,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     search: "Search title or company…",
     filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "For you", tech: "Tech & Startups", prepared: "Prepared" },
     prep: { ready: "CV + message ready", running: "Preparing…" },
+    fitWord: { high: "Strong fit", good: "Good fit", fair: "Partial fit" },
     source: { tech: "Tech & Startups" },
     hideNo: "Hide the ones I cannot apply to",
     more: "Show more ({n} left)",
@@ -108,6 +110,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     search: "Procurar título ou empresa…",
     filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
     prep: { ready: "CV + mensagem prontos", running: "A preparar…" },
+    fitWord: { high: "Muito compatível", good: "Compatível", fair: "Em parte" },
     source: { tech: "Tech & Startups" },
     hideNo: "Esconder as que não posso",
     more: "Ver mais (faltam {n})",
@@ -157,6 +160,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     search: "Buscar título o empresa…",
     filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
     prep: { ready: "CV + mensaje listos", running: "Preparando…" },
+    fitWord: { high: "Muy compatible", good: "Compatible", fair: "En parte" },
     source: { tech: "Tech & Startups" },
     hideNo: "Ocultar las que no puedo",
     more: "Ver más (quedan {n})",

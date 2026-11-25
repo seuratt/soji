@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FEATURES, FREE_CV_CHECKS_PER_MONTH, getEntitlement, type AccountLike, type Feature } from "./entitlements";
+import { applicationRoom, FEATURES, FREE_ACTIVE_APPLICATIONS, FREE_CV_CHECKS_PER_MONTH, getEntitlement, type AccountLike, type Feature } from "./entitlements";
 
 const NOW = new Date("2026-11-10T12:00:00Z");
 const DAY = 86_400_000;
@@ -19,9 +19,9 @@ const matrix = (a: AccountLike | null) => {
 };
 
 describe("getEntitlement — spec §5 table", () => {
-  it("never-paid FREE: calculator and CV check only; paid areas locked", () => {
+  it("never-paid FREE: calculator, CV check and up to 15 active applications; paid areas locked", () => {
     expect(matrix(acc())).toEqual({
-      profile: "v-", applications: "--", alerts: "--", weeklyMatch: "--", cvVersions: "--",
+      profile: "v-", applications: "ve", alerts: "--", weeklyMatch: "--", cvVersions: "--",
       academy: "--", finance: "--", aiTools: "--", cvCheck: "ve", calculator: "ve", cvAi: "--", reminders: "--",
     });
   });
@@ -49,7 +49,7 @@ describe("getEntitlement — spec §5 table", () => {
     const e = getEntitlement(acc({ trialUsedAt: later(-60) }), NOW);
     expect(e.readOnly).toBe(true);
     expect(matrix(acc({ trialUsedAt: later(-60) }))).toEqual({
-      profile: "v-", applications: "v-", alerts: "--", weeklyMatch: "v-", cvVersions: "v-",
+      profile: "v-", applications: "ve", alerts: "--", weeklyMatch: "v-", cvVersions: "v-",
       academy: "--", finance: "v-", aiTools: "--", cvCheck: "ve", calculator: "ve", cvAi: "--", reminders: "v-",
     });
   });
@@ -101,5 +101,15 @@ describe("CV checks on the free plan", () => {
   });
   it("paid plans are unlimited", () => {
     expect(getEntitlement(acc({ plan: "ACTIVE", currentPeriodEnd: later(10), cvChecksMonth: "2026-11", cvChecksUsed: 50 }), NOW).cvChecksLeft).toBe("unlimited");
+  });
+});
+
+describe("applications on the free plan (Pedro 2026-11-25: up to 15 active)", () => {
+  it("free can add while fewer than 15 are active; paid has no limit", () => {
+    const free = getEntitlement(acc(), NOW);
+    expect(applicationRoom(free, 14)).toBe(true);
+    expect(applicationRoom(free, FREE_ACTIVE_APPLICATIONS)).toBe(false);
+    const paid = getEntitlement(acc({ plan: "ACTIVE", currentPeriodEnd: later(20), trialUsedAt: later(-10) }), NOW);
+    expect(applicationRoom(paid, 500)).toBe(true);
   });
 });

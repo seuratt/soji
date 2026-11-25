@@ -13,6 +13,11 @@ export type Mode = "view" | "edit";
 
 /** Free CV checks per calendar month (UTC) on the free plan (decision: 3/month). */
 export const FREE_CV_CHECKS_PER_MONTH = 3;
+/** Active applications (not rejected, no reply or withdrawn) the free plan can track (Pedro, 2026-11-25). */
+export const FREE_ACTIVE_APPLICATIONS = 15;
+/** Statuses that no longer count as active on the free plan. */
+export const CLOSED_APPLICATION_STATUSES = ["REJECTED", "NO_REPLY", "WITHDRAWN"];
+
 /** Margin after a paid period ends before access is cut, in case a webhook arrives late (not used for the free week). */
 export const WEBHOOK_GRACE_MS = 2 * 86_400_000;
 
@@ -105,6 +110,8 @@ export function getEntitlement(a: AccountLike | null, now: Date): Entitlement {
         // Fully paid only (spec CV IA §4.1): ACTIVE, PAST_DUE, CANCELED_UNTIL_END. TRIAL sees the buttons switched off; FREE does not get it.
         return mode === "view" ? paid : paid && !trial;
       case "applications":
+        // Pedro 2026-11-25 (audit): every plan tracks applications; the free plan up to 15 active (applicationRoom).
+        return true;
       case "weeklyMatch":
       case "cvVersions":
       case "finance":
@@ -117,3 +124,6 @@ export function getEntitlement(a: AccountLike | null, now: Date): Entitlement {
     plus: STRIPE_PAID.has(plan) && a?.tier === "PRO_PLUS", granted, grantEndsAt: granted ? a!.proGrantEndsAt! : null, can,
   };
 }
+
+/** Room for one more application: paid plans always; the free plan while fewer than 15 are active. */
+export const applicationRoom = (ent: Pick<Entitlement, "paid">, activeCount: number) => ent.paid || activeCount < FREE_ACTIVE_APPLICATIONS;

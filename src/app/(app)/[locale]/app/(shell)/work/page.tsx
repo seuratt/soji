@@ -19,7 +19,7 @@ export default async function WorkPage({ params }: { params: Promise<{ locale: s
   const c = WORK_COPY[l];
   const { account, ent } = await currentAccess();
   if (!account) return null;
-  if (!ent.can("applications", "view")) {
+  if (!ent.can("finance", "view")) {
     const previewPrice = await trialPreviewPrice(account, l);
     return (
       <div className="flex flex-col gap-4">
@@ -47,7 +47,7 @@ export default async function WorkPage({ params }: { params: Promise<{ locale: s
       base={base}
       c={c}
       locale={l}
-      readOnly={!ent.can("applications", "edit")}
+      readOnly={!ent.can("finance", "edit")}
       financeHref={appPath(l, "/finance")}
     />
   );

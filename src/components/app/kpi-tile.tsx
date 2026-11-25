@@ -42,7 +42,7 @@ export function KpiTile({
   children?: React.ReactNode;
 }) {
   return (
-    <CardShell title={label} icon={icon}>
+    <CardShell title={label} icon={icon} titleClassName="hyphens-auto break-words">
       {children ?? (
         <>
           <div className="text-[28px] leading-9 font-semibold tracking-tight tabular-nums md:text-[32px] md:leading-10">{value}</div>

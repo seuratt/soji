@@ -1,5 +1,4 @@
 import { appDb } from "@/lib/app/db";
-import { PREP } from "@/lib/app/copy-preparation";
 import Link from "next/link";
 import {
   Calculator,
@@ -82,17 +81,14 @@ export default async function AppHome({
           {c.sub.replace("{date}", dateFmt.format(now))}
         </p>
       </div>
-      <Button variant="outline" asChild><Link href={appPath(l, "/prepare")}>{PREP[l].title}</Link></Button>
+      {/* Audit 2026-11-25 C4: one primary action. Adding an application by hand lives in Applications. */}
       {ent.paid && (
         <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <Link href={appPath(l, "/applications")}>+ {c.actions.add}</Link>
-          </Button>
           <Button
             asChild
             className="bg-brand-button text-white hover:bg-brand-button/90"
           >
-            <Link href={appPath(l, "/jobs")}>
+            <Link href={appPath(l, "/jobs?view=foryou")}>
               <Sparkles /> {c.actions.matches}
             </Link>
           </Button>

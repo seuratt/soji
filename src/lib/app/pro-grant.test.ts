@@ -28,7 +28,8 @@ describe("offered PRO entitlement (APP-136, contract APP-122 §5)", () => {
     expect(getEntitlement(acc({ proGrantEndsAt: end }), NOW).granted).toBe(true);
     const after = getEntitlement(acc({ proGrantEndsAt: NOW }), NOW);
     expect(after).toMatchObject({ paid: false, granted: false, grantEndsAt: null, readOnly: true });
-    expect([after.can("applications", "view"), after.can("applications", "edit"), after.can("academy", "view")]).toEqual([true, false, false]);
+    // Pedro 2026-11-25: applications stay editable on the free plan (up to 15 active); the rest of the paid data is read-only.
+    expect([after.can("applications", "view"), after.can("applications", "edit"), after.can("cvVersions", "edit"), after.can("academy", "view")]).toEqual([true, true, false, false]);
   });
 
   it("a live, late or cancelling Stripe subscription takes precedence and keeps its own label", () => {

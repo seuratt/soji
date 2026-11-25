@@ -13,6 +13,7 @@ import { TopBanner } from "./top-banner";
 import { JobPanel } from "./job-panel";
 import { pickForYou } from "@/lib/app/for-you-pick";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
+import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { createApplication } from "@/app/actions/app-applications";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
@@ -121,6 +122,10 @@ export function JobsFeed({
   const params = useSearchParams();
   // "For you" (audit 2026-11-25 step 5): the 10 best fits of the week, the default view for paid plans with a profile.
   const forYouTop = new Set(pickForYou(jobs).map((j) => j.slug));
+  // Audit 2026-11-25 C6: when the scores barely differ, a number does not help to choose; show a word instead.
+  const scores = jobs.map((j) => j.score).filter((x): x is number => x !== null);
+  const flat = scores.length > 1 && Math.max(...scores) - Math.min(...scores) < 8;
+  const fitWord = (n: number) => (n >= 85 ? c.fitWord.high : n >= 70 ? c.fitWord.good : c.fitWord.fair);
   const [filter, setFilter] = useState<"all" | "match" | "ok" | "check" | "new" | "tech" | "prepared">(
     scored && hasProfile && forYouTop.size > 0 && params.get("view") !== "all" ? "match" : "all",
   );
@@ -174,7 +179,7 @@ export function JobsFeed({
       if (r.ok) {
         toast.success(c.saved);
         router.refresh();
-      } else toast.error(r.error);
+      } else toast.error(r.error === "free_limit" ? APPLICATIONS_COPY[appLocale(locale)].errors.free_limit : r.error);
     });
 
   return (
@@ -206,7 +211,7 @@ export function JobsFeed({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>
-          <p className="text-muted-foreground">{c.intro}</p>
+          <p className="hidden text-muted-foreground sm:block">{c.intro}</p>
         </div>
         {scored && (
           <label className="flex items-center gap-2 text-sm">
@@ -285,7 +290,7 @@ export function JobsFeed({
             return (
               <li key={j.slug} className={cn(j.elig?.status === "no" && "bg-muted/30")}>
                 <button type="button" aria-haspopup="dialog" onClick={() => setOpen(j.slug)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 sm:px-5">
-                  {scored && (
+                  {scored && !flat && (
                     <span
                       className={cn("grid size-10 shrink-0 place-items-center rounded-[10px] font-semibold tabular-nums", j.score !== null && j.score >= 85 ? "bg-brand-soft text-brand" : "bg-muted text-muted-foreground")}
                       aria-label={j.score !== null ? `${j.score} ${c.fit}` : undefined}
@@ -296,6 +301,7 @@ export function JobsFeed({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <span className={cn("truncate font-medium", j.elig?.status === "no" && "text-muted-foreground")}>{j.title}</span>
+                      {flat && j.score !== null && <Pill tone={j.score >= 85 ? "brand" : "neutral"}>{fitWord(j.score)}</Pill>}
                       {prepared[j.slug] && (
                         <Pill tone={prepared[j.slug] === "READY" ? "success" : "brand"}>{prepared[j.slug] === "READY" ? c.prep.ready : c.prep.running}</Pill>
                       )}

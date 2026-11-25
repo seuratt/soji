@@ -29,7 +29,7 @@ export default async function InterviewPage({ params }: { params: Promise<{ loca
     </div>
   );
   if (!(await getAppSettings()).interviewEnabled) return <div className="flex flex-col gap-4">{head}<p className="rounded-xl border border-dashed bg-card px-5 py-6 text-sm text-muted-foreground">{c.off}</p></div>;
-  if (!ent.can("applications", "edit")) return <div className="flex flex-col gap-4">{head}<LockedPreview title={c.title} body={c.locked} cta="SOJI Pro" href={appPath(l, "/billing")}><div className="h-32 rounded-xl border bg-card" /></LockedPreview></div>;
+  if (!ent.can("aiTools", "edit")) return <div className="flex flex-col gap-4">{head}<LockedPreview title={c.title} body={c.locked} cta="SOJI Pro" href={appPath(l, "/billing")}><div className="h-32 rounded-xl border bg-card" /></LockedPreview></div>;
   const now = new Date();
   const [sims, apps, a] = await Promise.all([
     appDb().interviewSim.findMany({ where: { accountId: account.id }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, jobTitle: true, company: true, status: true, createdAt: true } }),

@@ -13,7 +13,7 @@ export type WorkResult = { ok: true; id?: string } | { ok: false; error: "signed
 
 async function guard() {
   try {
-    return (await requireFeature("applications", "edit")).account;
+    return (await requireFeature("finance", "edit")).account;
   } catch (e) {
     if (e instanceof AppAccessError) return e.reason;
     throw e;

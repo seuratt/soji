@@ -380,14 +380,13 @@ function TopBar({ copy, user, base, signOut, locale }: ShellProps) {
 function TabBar({ copy, base, locked }: ShellProps) {
   const pathname = usePathname() ?? "";
   const { setOpenMobile } = useSidebar();
-  const work = locked.includes("finance")
-    ? { href: `${base}/calculator`, label: copy.nav.money, icon: Wallet, match: [`${base}/finance`] }
-    : { href: `${base}/platforms`, label: copy.nav.platforms, icon: Layers, match: [`${base}/work`] };
+  // Audit 2026-11-25 C5: daily tasks only (Today, Jobs, Applications, CV); Platforms and Money are in "More".
+  void locked;
   const tabs: { href: string; label: string; icon: LucideIcon; match?: string[] }[] = [
     { href: base, label: copy.nav.today, icon: LayoutDashboard },
     { href: `${base}/jobs`, label: copy.nav.jobsSection, icon: Sparkles, match: [`${base}/matches`, `${base}/scam-check`] },
-    { href: `${base}/applications`, label: copy.nav.applications, icon: KanbanSquare },
-    work,
+    { href: `${base}/applications`, label: copy.nav.applications, icon: KanbanSquare, match: [`${base}/interview`] },
+    { href: `${base}/profile`, label: copy.nav.cv, icon: Files, match: [`${base}/cv`, `${base}/cv-check`, `${base}/human-review`] },
   ];
   return (
     <nav
@@ -401,14 +400,14 @@ function TabBar({ copy, base, locked }: ShellProps) {
             key={t.href}
             href={t.href}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 text-xs ${active ? "text-brand" : "text-muted-foreground"}`}
+            className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] ${active ? "text-brand" : "text-muted-foreground"}`}
           >
-            <t.icon className="size-5" />
-            {t.label}
+            <t.icon className="size-5 shrink-0" />
+            <span className="max-w-full truncate">{t.label}</span>
           </Link>
         );
       })}
-      <button type="button" onClick={() => setOpenMobile(true)} className="flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground">
+      <button type="button" onClick={() => setOpenMobile(true)} className="flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] text-muted-foreground">
         <Menu className="size-5" />
         {copy.nav.more}
       </button>

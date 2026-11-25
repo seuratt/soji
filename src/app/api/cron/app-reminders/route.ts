@@ -40,7 +40,7 @@ async function handle(req: Request) {
     const acc = byId.get(app.accountId);
     // Mark first: a crash after this point loses one reminder rather than sending it twice.
     await appDb().proApplication.update({ where: { id: app.id }, data: { remindSentAt: now } });
-    if (!acc || !getEntitlement(acc, now).can("applications", "edit")) {
+    if (!acc || !getEntitlement(acc, now).can("reminders", "edit")) {
       skipped++;
       continue;
     }

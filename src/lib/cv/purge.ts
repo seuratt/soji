@@ -6,8 +6,9 @@ const DAY = 86_400_000;
 
 /** Stage 2 / user request: clears everything personal and keeps only anonymous aggregates (score, field, country tier, timestamps). */
 export async function purgeCv(id: string) {
-  const row = await prisma.cvReview.findUnique({ where: { id }, select: { paidAt: true } });
-  if (!row) return false;
+  const row = await prisma.cvReview.findUnique({ where: { id }, select: { paidAt: true, status: true } });
+  // Already anonymised: nothing left to clear, and no second PURGED event.
+  if (!row || row.status === "PURGED") return false;
   await prisma.cvReview.update({
     where: { id },
     data: {

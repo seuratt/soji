@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { revalidatePath } from "next/cache";
 import { setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
@@ -17,7 +18,11 @@ export default async function CvDeletePage({ params }: { params: Promise<{ local
 
   async function remove() {
     "use server";
-    if (row && row.status !== "PURGED") await purgeCv(row.id);
+    // Read the status now (not the one captured when the page opened), then re-render so the person sees "deleted".
+    // Before 2026-11-25 the page stayed unchanged after the click and people pressed the button again and again.
+    const fresh = /^[a-f0-9]{48}$/.test(token) ? await prisma.cvReview.findUnique({ where: { token }, select: { id: true, status: true } }) : null;
+    if (fresh && fresh.status !== "PURGED") await purgeCv(fresh.id);
+    revalidatePath("/[locale]/cv-review/delete/[token]", "page");
   }
 
   const done = !row || row.status === "PURGED";

@@ -44,12 +44,29 @@ export const earlyUntil = (job: { publicAt?: Date | null }, now = new Date()) =>
  */
 export async function getActiveJobs(locale: string, opts: { early?: boolean; source?: Pick<typeof prisma.job, "findMany"> } = {}) {
   const now = new Date();
-  const jobs = await (opts.source ?? prisma.job).findMany({
+  if (opts.source) return appReaderJobs(locale, opts.source, !!opts.early, now);
+  const jobs = await prisma.job.findMany({
     where: opts.early ? openJobWhere(now) : publicJobWhere(now),
     include: { translations: true },
     orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
   });
 
+  return jobs.map((job) => ({ ...withMeta(job, locale), createdAt: job.publicAt && job.publicAt <= now ? job.publicAt : job.createdAt, addedAt: job.createdAt, earlyUntil: earlyUntil(job, now) }));
+}
+
+/**
+ * The App reads jobs from the Supabase mirror, where egress is billed: only the page language and English, and no long
+ * description (the job panel reads it for one role). `description` carries the summary so matching keeps a short text.
+ * A full read with every language and description was ~18 MB; ~300 of them exceeded the monthly allowance (2026-11-25).
+ */
+async function appReaderJobs(locale: string, source: Pick<typeof prisma.job, "findMany">, early: boolean, now: Date) {
+  const rows = await source.findMany({
+    where: early ? openJobWhere(now) : publicJobWhere(now),
+    include: { translations: { where: { locale: { in: [...new Set([locale, "en"])] } }, select: { id: true, jobId: true, locale: true, title: true, summary: true } } },
+    orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+  });
+  type Full = Awaited<ReturnType<typeof prisma.job.findMany<{ include: { translations: true } }>>>[number];
+  const jobs = rows.map((r) => ({ ...r, translations: r.translations.map((t) => ({ ...t, description: t.summary ?? "" })) })) as unknown as Full[];
   return jobs.map((job) => ({ ...withMeta(job, locale), createdAt: job.publicAt && job.publicAt <= now ? job.publicAt : job.createdAt, addedAt: job.createdAt, earlyUntil: earlyUntil(job, now) }));
 }
 

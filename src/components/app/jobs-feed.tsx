@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, Bell, Check, ChevronDown, Quote, Search, X } from "lucide-react";
+import { AlertTriangle, Bell, Check, ChevronRight, Quote, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Pill, EmptyState, type PillTone } from "./states";
 import { TopBanner } from "./top-banner";
+import { JobPanel } from "./job-panel";
 import { createApplication } from "@/app/actions/app-applications";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
 import type { FeedJob, SojiJob } from "@/lib/app/jobs-feed";
@@ -113,7 +114,30 @@ export function JobsFeed({
   const [filter, setFilter] = useState<"all" | "match" | "ok" | "check" | "new">("all");
   const [hideNo, setHideNo] = useState(false);
   const [limit, setLimit] = useState(PAGE);
-  const [open, setOpen] = useState<string | null>(null);
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const open = params.get("job");
+  const pushed = useRef(false);
+  // ?job=<slug> opens the panel: links from emails and notifications land on the role, and "back" closes it.
+  const setOpen = useCallback(
+    (slug: string | null) => {
+      const next = new URLSearchParams(params.toString());
+      if (slug) next.set("job", slug);
+      else next.delete("job");
+      const url = next.size ? `${pathname}?${next}` : pathname;
+      if (slug) {
+        router.push(url, { scroll: false });
+        pushed.current = true;
+      } else if (pushed.current) {
+        pushed.current = false;
+        router.back();
+      } else router.replace(url, { scroll: false });
+    },
+    [params, pathname, router],
+  );
+  useEffect(() => {
+    if (!open) pushed.current = false;
+  }, [open]);
   const [freq, setFreq] = useState(alert === "INSTANT" ? "DAILY" : alert);
   const intl = locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en";
   const regions = new Intl.DisplayNames([intl], { type: "region" });
@@ -243,11 +267,10 @@ export function JobsFeed({
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {page.map((j) => {
-            const expanded = open === j.slug;
             const Icon = j.elig ? ICON[j.elig.status] : null;
             return (
               <li key={j.slug} className={cn(j.elig?.status === "no" && "bg-muted/30")}>
-                <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : j.slug)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 sm:px-5">
+                <button type="button" aria-haspopup="dialog" onClick={() => setOpen(j.slug)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 sm:px-5">
                   {scored && (
                     <span
                       className={cn("grid size-10 shrink-0 place-items-center rounded-[10px] font-semibold tabular-nums", j.score !== null && j.score >= 85 ? "bg-brand-soft text-brand" : "bg-muted text-muted-foreground")}
@@ -276,35 +299,23 @@ export function JobsFeed({
                       {c.elig[j.elig.status]}
                     </Pill>
                   )}
-                  <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-180")} aria-hidden />
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 </button>
-                {expanded && (
-                  <div className="grid gap-4 border-t bg-card-header px-4 py-4 sm:px-5">
-                    {j.elig && <EligibilityBox elig={j.elig} c={c} names={names} />}
-                    <div className="flex flex-wrap gap-2">
-                      {canEdit && j.status !== "APPLIED" && (
-                        <Button size="sm" disabled={pending} onClick={() => track(j.slug, "APPLIED")} className="bg-brand-button text-white hover:bg-brand-button/90">
-                          {c.applied}
-                        </Button>
-                      )}
-                      {canEdit && !j.status && (
-                        <Button size="sm" variant="outline" disabled={pending} onClick={() => track(j.slug, "SAVED")}>
-                          {c.save}
-                        </Button>
-                      )}
-                      <Button size="sm" variant="outline" asChild>
-                        <Link href={`${locale === "en" ? "" : `/${locale}`}/jobs/${j.slug}`} target="_blank">
-                          {c.open}
-                        </Link>
-                      </Button>
-                    </div>
-                  </div>
-                )}
               </li>
             );
           })}
         </ul>
       )}
+      <JobPanel
+        job={jobs.find((j) => j.slug === open) ?? null}
+        locale={locale}
+        c={c}
+        names={names}
+        canEdit={canEdit}
+        pending={pending}
+        onClose={() => setOpen(null)}
+        onTrack={track}
+      />
       {shown.length > limit && (
         <Button variant="outline" className="self-center" onClick={() => setLimit(limit + PAGE)}>
           {c.more.replace("{n}", String(shown.length - limit))}

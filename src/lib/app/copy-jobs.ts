@@ -24,6 +24,7 @@ type C = {
   saved: string;
   open: string;
   onBoard: string;
+  panel: { close: string; about: string; readMore: string; readLess: string; applyExternal: string; loading: string; gone: string; verified: string; notVerified: string; remote: string };
   elig: {
     title: string;
     ok: string;
@@ -71,6 +72,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     saved: "On your board",
     open: "View job",
     onBoard: "On your board: {status}",
+    panel: { close: "Close", about: "About the role", readMore: "Read all", readLess: "Show less", applyExternal: "Open the listing", loading: "Loading the role…", gone: "This role is no longer open.", verified: "Checked on {date}", notVerified: "Not checked yet", remote: "Remote" },
     elig: {
       title: "Can I apply?",
       ok: "You can apply",
@@ -116,6 +118,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     saved: "No teu painel",
     open: "Ver vaga",
     onBoard: "No teu painel: {status}",
+    panel: { close: "Fechar", about: "Sobre a vaga", readMore: "Ler tudo", readLess: "Mostrar menos", applyExternal: "Abrir anúncio", loading: "A carregar a vaga…", gone: "Esta vaga já não está aberta.", verified: "Verificada a {date}", notVerified: "Ainda não verificada", remote: "Remoto" },
     elig: {
       title: "Posso candidatar-me?",
       ok: "Podes candidatar-te",
@@ -161,6 +164,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     saved: "En tu panel",
     open: "Ver oferta",
     onBoard: "En tu panel: {status}",
+    panel: { close: "Cerrar", about: "Sobre la oferta", readMore: "Leer todo", readLess: "Mostrar menos", applyExternal: "Abrir el anuncio", loading: "Cargando la oferta…", gone: "Esta oferta ya no está abierta.", verified: "Verificada el {date}", notVerified: "Aún sin verificar", remote: "Remoto" },
     elig: {
       title: "¿Puedo presentarme?",
       ok: "Puedes presentarte",

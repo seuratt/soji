@@ -1,6 +1,6 @@
 import { requireApp } from "@/lib/app/gate";
 import { currentAccess } from "@/lib/app/entitlements-server";
-import { exportAccount } from "@/lib/app/account-data";
+import { exportAccount, recordDataEvent } from "@/lib/app/account-data";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +10,7 @@ export async function GET() {
   const { account } = await currentAccess();
   if (!account) return new Response(null, { status: 401 });
   const data = await exportAccount(account.id);
+  await recordDataEvent(account.id, "DATA_EXPORT");
   return new Response(JSON.stringify(data, null, 2), {
     headers: {
       "content-type": "application/json; charset=utf-8",

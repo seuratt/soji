@@ -68,12 +68,15 @@ export function MiniCalendar({
         </button>
       </div>
       <div ref={gridRef} role="grid" aria-label={title} tabIndex={0} onKeyDown={onKey} className="grid grid-cols-7 gap-0.5 rounded-lg text-center outline-offset-2">
-        {weekdays.map((w, i) => (
-          <span key={i} role="columnheader" className="py-1 text-xs text-muted-foreground uppercase">
-            {w}
-          </span>
-        ))}
-        {grid.map((d) => {
+        {/* Rows use display:contents so the CSS grid stays one 7-column grid while the ARIA grid gets its rows (WCAG 1.3.1). */}
+        <div role="row" className="contents">
+          {weekdays.map((w, i) => (
+            <span key={i} role="columnheader" className="py-1 text-xs text-muted-foreground uppercase">
+              {w}
+            </span>
+          ))}
+        </div>
+        {Array.from({ length: grid.length / 7 }, (_, week) => <div key={week} role="row" className="contents">{grid.slice(week * 7, week * 7 + 7).map((d) => {
           const has = byDay.has(d.iso);
           const sel = d.iso === selected;
           return (
@@ -87,7 +90,8 @@ export function MiniCalendar({
               onClick={() => select(d.iso)}
               className={cn(
                 "relative rounded-lg pt-1.5 pb-2.5 text-[13px] tabular-nums hover:bg-muted",
-                !d.inMonth && "text-muted-foreground/50",
+                // Days of the next/previous month stay readable (4.5:1); being outside the month is said by the date label.
+                !d.inMonth && "text-muted-foreground",
                 d.iso === today && !sel && "font-semibold text-brand",
                 sel && "bg-primary text-primary-foreground hover:bg-primary",
               )}
@@ -96,7 +100,7 @@ export function MiniCalendar({
               {has && <span className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-current" aria-hidden />}
             </button>
           );
-        })}
+        })}</div>)}
       </div>
       {filters.length > 1 && (
         <div className="mt-3 inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-muted p-[3px]" role="tablist">

@@ -147,7 +147,7 @@ export function SettingsForm({
 
       <CardShell title={c.danger} className="border-destructive/30">
         <p className="text-sm text-muted-foreground">{c.deleteBody}</p>
-        <Button variant="outline" className="mt-3 border-destructive/40 text-destructive hover:text-destructive" onClick={() => setDel(true)}>
+        <Button variant="outline" className="mt-3 border-destructive/60 text-red-700 hover:text-red-700 dark:text-destructive dark:hover:text-destructive" onClick={() => setDel(true)}>
           <Trash2 /> {c.deleteTitle}
         </Button>
       </CardShell>

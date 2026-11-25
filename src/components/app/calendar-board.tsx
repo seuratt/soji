@@ -139,7 +139,7 @@ export function CalendarBoard({
         e.stopPropagation();
         setDetail(i);
       }}
-      className={cn("flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-xs hover:bg-muted", i.status && "opacity-55", i.status === "DONE" && "line-through")}
+      className={cn("flex min-h-6 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-xs hover:bg-muted", i.status && "opacity-55", i.status === "DONE" && "line-through")}
       title={i.title}
     >
       <span className="size-2 shrink-0 rounded-full" style={{ background: hex(i.color) }} aria-hidden />
@@ -179,7 +179,7 @@ export function CalendarBoard({
           {(["month", "week", "year", "list"] as View[]).map((v) => {
             const Icon = v === "month" ? LayoutGrid : v === "week" ? Rows3 : v === "year" ? CalendarDays : List;
             return (
-              <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-sm text-muted-foreground", view === v && "bg-card text-foreground shadow-xs")}>
+              <button key={v} type="button" role="tab" aria-selected={view === v} aria-label={c.views[v]} onClick={() => setView(v)} className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 text-sm text-muted-foreground", view === v && "bg-card text-foreground shadow-xs")}>
                 <Icon className="size-4" aria-hidden />
                 <span className="hidden sm:inline">{c.views[v]}</span>
               </button>
@@ -254,15 +254,22 @@ export function CalendarBoard({
               {monthGrid(y, m0).map((d) => {
                 const list = byDay.get(d.iso) ?? [];
                 return (
+                  // The cell is a click area for the mouse; keyboard and screen readers use the day-number button
+                  // (a button that holds the event buttons would be nested interactive content, WCAG 4.1.2).
                   <div
                     key={d.iso}
-                    role="button"
-                    tabIndex={0}
                     onClick={() => setSelected(d.iso)}
-                    onKeyDown={(e) => e.key === "Enter" && setSelected(d.iso)}
-                    className={cn("flex min-h-24 flex-col gap-0.5 border-r border-b p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring [&:nth-child(7n)]:border-r-0", !d.inMonth && "bg-muted/40 text-muted-foreground", selected === d.iso && "bg-accent/40")}
+                    className={cn("flex min-h-24 flex-col gap-0.5 border-r border-b p-1 text-left [&:nth-child(7n)]:border-r-0", !d.inMonth && "bg-muted/40 text-muted-foreground", selected === d.iso && "bg-accent/40")}
                   >
-                    <span className={cn("mb-0.5 grid size-6 place-items-center rounded-full text-xs tabular-nums", d.iso === today && "bg-brand-button font-semibold text-white")}>{d.day}</span>
+                    <button
+                      type="button"
+                      aria-pressed={selected === d.iso}
+                      aria-label={fmt(d.iso, { weekday: "long", day: "numeric", month: "long" }) + (list.length ? ` · ${list.length}` : "")}
+                      onClick={(e) => { e.stopPropagation(); setSelected(d.iso); }}
+                      className={cn("mb-0.5 grid size-6 place-items-center rounded-full text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring", d.iso === today && "bg-brand-button font-semibold text-white")}
+                    >
+                      {d.day}
+                    </button>
                     <span className="hidden flex-col gap-0.5 sm:flex">
                       {list.slice(0, 3).map((i) => chip(i, true))}
                       {list.length > 3 && <span className="px-1.5 text-xs text-muted-foreground">{c.more.replace("{n}", String(list.length - 3))}</span>}

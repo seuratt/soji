@@ -7,7 +7,7 @@ import { z } from "zod";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { endSession, revokeAllSessions } from "@/lib/academy/session";
 import { clearAppHint } from "@/lib/app/hint-cookie";
-import { deleteAccountData } from "@/lib/app/account-data";
+import { deleteAccountData, recordDataEvent } from "@/lib/app/account-data";
 import { getAppStripe } from "@/lib/app/stripe-app";
 import { appLocale, appPath } from "@/lib/app/copy";
 
@@ -63,6 +63,7 @@ export async function deleteMyAccount(confirmEmail: string): Promise<{ ok: false
     }
   }
   await deleteAccountData(account.id);
+  await recordDataEvent(account.id, "ACCOUNT_DELETED");
   await revokeAllSessions(account.id);
   await endSession();
   await clearAppHint();

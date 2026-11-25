@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { exportAccount } from "./account-data";
+import { deleteAccountData, exportAccount, recordDataEvent } from "./account-data";
 
 describe.skipIf(process.env.SOJI_FOUNDER_MYSQL_TEST !== "1")("account export against local MySQL", () => {
   let local = false;
@@ -58,6 +58,25 @@ describe.skipIf(process.env.SOJI_FOUNDER_MYSQL_TEST !== "1")("account export aga
       await prisma.cancelReason.deleteMany({ where: { accountId: { in: ids } } });
       await prisma.jobReport.deleteMany({ where: { accountId: { in: ids } } });
       await prisma.academyLearner.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
+  it("keeps a receipt of the export and of the deletion, with no personal data, after the account is erased", async () => {
+    if (new URL(process.env.DATABASE_URL ?? "").pathname !== "/soji_founder_047_test") throw new Error("Use only the isolated local soji_founder_047_test database");
+    local = true;
+    const acc = await prisma.academyLearner.create({ data: { email: `app140-gdpr-${randomUUID().slice(0, 8)}@example.test`, name: "gdpr" } });
+    try {
+      await recordDataEvent(acc.id, "DATA_EXPORT");
+      await deleteAccountData(acc.id);
+      await recordDataEvent(acc.id, "ACCOUNT_DELETED");
+      const rows = await prisma.subEvent.findMany({ where: { accountId: acc.id }, orderBy: { at: "asc" }, select: { type: true, meta: true, amountCents: true } });
+      expect(rows.map((r) => r.type).sort()).toEqual(["ACCOUNT_DELETED", "DATA_EXPORT"]);
+      expect(rows.every((r) => r.meta === null && r.amountCents === null)).toBe(true);
+      const after = await prisma.academyLearner.findUnique({ where: { id: acc.id }, select: { email: true, deletedAt: true } });
+      expect(after?.deletedAt).toBeTruthy();
+      expect(after?.email).toBe(`deleted-${acc.id}@deleted.invalid`);
+    } finally {
+      await prisma.subEvent.deleteMany({ where: { accountId: acc.id } });
+      await prisma.academyLearner.deleteMany({ where: { id: acc.id } });
     }
   });
 });

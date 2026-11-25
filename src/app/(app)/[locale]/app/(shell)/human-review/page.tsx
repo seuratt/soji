@@ -43,7 +43,7 @@ export default async function HumanReviewPage({ params }: { params: Promise<{ lo
       ) : (
         <p className="rounded-xl border border-dashed bg-card px-5 py-6 text-sm text-muted-foreground">
           {r.unavailable}{" "}
-          <Link href={appPath(l, "/billing")} className="text-brand underline-offset-4 hover:underline">
+          <Link href={appPath(l, "/billing")} className="text-brand underline underline-offset-4">
             {c.extras}
           </Link>
         </p>

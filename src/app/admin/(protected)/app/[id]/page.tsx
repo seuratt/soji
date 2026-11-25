@@ -96,7 +96,7 @@ const automaticKinds: Record<string, string> = {
 const subEventLabels: Record<string, string> = {
   TRIAL_START: "Início do trial", SUBSCRIBED: "Subscrição iniciada", PAID: "Fatura paga", PAYMENT_FAILED: "Pagamento falhou",
   PAST_DUE: "Pagamento em atraso", CANCELED: "Cancelamento agendado", ENDED: "Subscrição terminada", REACTIVATED: "Reativada",
-  REFUND: "Reembolso", CREDIT: "Crédito",
+  REFUND: "Reembolso", CREDIT: "Crédito", DATA_EXPORT: "Exportou os dados", ACCOUNT_DELETED: "Conta apagada a pedido",
 };
 const cadences: Record<string, string> = { MONTHLY: "Mensal", YEARLY: "Anual", OTHER: "Outra periodicidade" };
 const stripeStatuses: Record<string, string> = {

@@ -201,6 +201,19 @@ export async function deleteAccountSupport(
   await unlink(tickets.map((ticket) => ticket.id));
 }
 
+/**
+ * Receipt of a GDPR request (APP-140, spec §12 "ficam registados"): DATA_EXPORT when the file is downloaded, ACCOUNT_DELETED
+ * after erasure. SubEvent rows are kept on deletion (billing history), carry no personal data and only the account id.
+ * Never blocks the request itself.
+ */
+export async function recordDataEvent(accountId: string, type: "DATA_EXPORT" | "ACCOUNT_DELETED") {
+  try {
+    await appDb().subEvent.create({ data: { accountId, type } });
+  } catch (e) {
+    console.error("[app] data event record failed", type, e instanceof Error ? e.message : e);
+  }
+}
+
 /** Removes the app data and anonymises the account. Returns the Stripe subscription id to cancel (the caller does it). */
 export async function deleteAccountData(accountId: string): Promise<{ stripeSubId: string | null }> {
   const postgres = usingAppPostgres();

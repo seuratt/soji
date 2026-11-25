@@ -320,3 +320,11 @@ Fica em `/admin/app`, por baixo do cartão da manutenção (`#cutover`), e tem d
    - **Se não der 0:** tirar `APP_DB` no hPanel e desligar a manutenção. Fica tudo como estava, porque o MySQL não foi alterado.
 5. **Testes:** login (a password antiga passa para o Supabase), ver o CV, finanças, Market Match e Academy. O browser de quem ligou a manutenção continua a ver a App.
 6. **Reabrir:** desligar a manutenção.
+
+## Corte concluído · 25/11 ✅
+
+- **Variáveis:** `APP_DB=supabase`, `APP_DB_PROD_ALLOWED=1`, `APP_SUPABASE_AUTH=1`, `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` estão na Hostinger. As `NEXT_PUBLIC_*` só entram no build, por isso exigiram novo deploy (build `01a21292`).
+- **Cópia em produção (12:06):** 0 diferenças em 10,5 s. Ficaram copiadas 1 conta, 19 inscrições de fundadores e 1 CV no armazenamento cifrado.
+- **Primeiro login do Pedro (12:19):** a password antiga passou para o Supabase Auth e a `LegacyCredential` ficou com 0 linhas.
+- **Manutenção:** desligada pelo Pedro.
+- **Rede de segurança (fase F):** durante 30 dias, as tabelas da App no MySQL ficam congeladas. A reversão é retirar `APP_DB` e correr `rollback-to-mysql.ts`, com a respetiva guarda.

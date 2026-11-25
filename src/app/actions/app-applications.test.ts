@@ -12,7 +12,7 @@ vi.mock("@/lib/app/entitlements-server", () => {
     AppAccessError,
     requireFeature: vi.fn(async () => {
       if (access.reason) throw new AppAccessError(access.reason);
-      return { account: { id: "acc1" } };
+      return { account: { id: "acc1" }, ent: { paid: true } };
     }),
   };
 });

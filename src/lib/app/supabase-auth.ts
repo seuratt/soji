@@ -28,8 +28,10 @@ export function authAreaPath(locale: string, area: Area, suffix = "") {
   return `${locale === "pt" || locale === "es" ? `/${locale}` : ""}/${area}${suffix}`;
 }
 
-export function authOrigin() {
-  return requireAppOrigin(process.env.APP_AUTH_ORIGIN ?? "http://localhost:3000", SITE_URL);
+/** Where Supabase sends people back. Production defaults to the site itself; an explicit APP_AUTH_ORIGIN is only for local runs. */
+export function authOrigin(env: NodeJS.ProcessEnv = process.env) {
+  const fallback = env.NODE_ENV === "production" ? SITE_URL : "http://localhost:3000";
+  return requireAppOrigin(env.APP_AUTH_ORIGIN || fallback, SITE_URL);
 }
 
 export function authCallbackUrl(flow: AuthFlow, locale: string, area: Area, next?: string) {

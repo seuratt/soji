@@ -44,4 +44,14 @@ describe("cutover switch", () => {
     }
     expect(() => requireAppOrigin("https://evil.example.com", "https://hiring.sojistudio.com")).toThrow();
   });
+
+  it("sends people back to the site in production when APP_AUTH_ORIGIN is not set, never to localhost", async () => {
+    const { authOrigin } = await import("./supabase-auth");
+    const base = { APP_DB_PROD_ALLOWED: "1" } as unknown as NodeJS.ProcessEnv;
+    vi.stubEnv("APP_DB_PROD_ALLOWED", "1");
+    expect(authOrigin({ ...base, NODE_ENV: "production" } as NodeJS.ProcessEnv)).toBe("https://hiring.sojistudio.com");
+    expect(authOrigin({ ...base, NODE_ENV: "production", APP_AUTH_ORIGIN: "" } as NodeJS.ProcessEnv)).toBe("https://hiring.sojistudio.com");
+    expect(authOrigin({ ...base, NODE_ENV: "development" } as NodeJS.ProcessEnv)).toBe("http://localhost:3000");
+    expect(() => authOrigin({ ...base, NODE_ENV: "production", APP_AUTH_ORIGIN: "https://evil.example.com" } as NodeJS.ProcessEnv)).toThrow();
+  });
 });

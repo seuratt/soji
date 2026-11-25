@@ -131,7 +131,7 @@ O objetivo é pôr em produção todo o código feito desde 18/11 (último deplo
 - [ ] Stripe em modo de teste OK (checkout, webhook, reconciliação)
 - [ ] Google OAuth real configurado para o domínio (se for usado no lançamento)
 - [x] Mensagem de manutenção pronta em EN/PT/ES (no código, 25/11)
-- [ ] ⚠️ **OBRIGATÓRIO.** No Supabase de produção (`wecmvpibpwvdrvgmythb`), em Authentication › URL Configuration:
+- [x] ⚠️ **OBRIGATÓRIO** (Pedro confirmou a 25/11 que já está feito). No Supabase de produção (`wecmvpibpwvdrvgmythb`), em Authentication › URL Configuration:
   - Site URL = `https://hiring.sojistudio.com`;
   - em Redirect URLs, juntar `https://hiring.sojistudio.com/auth/callback**`.
   Sem isto, o link de confirmação do email vai para o localhost. Confirmar com um registo de teste logo a seguir ao corte.

@@ -9,6 +9,8 @@ import { parseLever } from "@/lib/cv/market/sources/lever";
 import { parseAshby } from "@/lib/cv/market/sources/ashby";
 import { ASHBY_BOARDS, GREENHOUSE_BOARDS, LEVER_BOARDS } from "@/lib/cv/market/sources/ats-companies";
 import { htmlToStructuredText, wordCount } from "./text";
+import { parsePersonio, parseRecruitee, readSmartRecruiters, type Load, type Read } from "./sources/extra";
+import { TECH_EXTRA } from "./sources/boards";
 import { areaOf, regionsOf } from "./classify";
 
 /**
@@ -17,13 +19,10 @@ import { areaOf, regionsOf } from "./classify";
  * cursor; a role missing from 2 successful reads of its board in a row is closed. A board that fails to load changes nothing.
  */
 type RawSource = {
-  id: "greenhouse" | "lever" | "ashby";
+  id: string;
   boards: readonly string[];
-  url: (board: string) => string;
-  items: (data: unknown) => unknown[];
-  parse: (board: string, data: unknown) => MarketJob[];
-  /** Full posting HTML of one raw item, as the employer wrote it. */
-  html: (raw: Record<string, unknown>) => string;
+  /** Reads one board: its remote roles and each role's full HTML by `${board}:${id}`. Throws when the board cannot be read. */
+  read: (board: string, load: Load) => Promise<Read>;
 };
 
 const lever = (raw: Record<string, unknown>) => [
@@ -32,14 +31,27 @@ const lever = (raw: Record<string, unknown>) => [
   str(raw.additional),
 ].join("\n");
 
-export const TECH_SOURCES: RawSource[] = [
-  { id: "greenhouse", boards: GREENHOUSE_BOARDS, url: (b) => `https://boards-api.greenhouse.io/v1/boards/${b}/jobs?content=true`,
-    items: (d) => (isRecord(d) ? asArray(d.jobs) : []), parse: (b, d) => parseGreenhouse(b, d), html: (r) => str(r.content) },
-  { id: "lever", boards: LEVER_BOARDS, url: (b) => `https://api.lever.co/v0/postings/${b}?mode=json`,
-    items: (d) => asArray(d), parse: (b, d) => parseLever(b, d), html: lever },
-  { id: "ashby", boards: ASHBY_BOARDS, url: (b) => `https://api.ashbyhq.com/posting-api/job-board/${b}?includeCompensation=true`,
-    items: (d) => (isRecord(d) ? asArray(d.jobs) : []), parse: (b, d) => parseAshby(b, d), html: (r) => str(r.descriptionHtml) || str(r.descriptionPlain) },
-];
+/** Greenhouse/Lever/Ashby: one JSON document per board, parsed by the Market Match parsers. */
+const jsonBoard = (url: (b: string) => string, items: (d: unknown) => unknown[], parse: (b: string, d: unknown) => MarketJob[], html: (r: Record<string, unknown>) => string) =>
+  async (board: string, load: Load): Promise<Read> => {
+    const data = await load(url(board));
+    return {
+      jobs: parse(board, data),
+      html: new Map<string, string>(items(data).flatMap((r): [string, string][] => (isRecord(r) ? [[`${board}:${str(r.id)}`, html(r)]] : []))),
+    };
+  };
+
+export const TECH_SOURCES: RawSource[] = ([
+  { id: "greenhouse", boards: [...GREENHOUSE_BOARDS, ...TECH_EXTRA.greenhouse],
+    read: jsonBoard((b) => `https://boards-api.greenhouse.io/v1/boards/${b}/jobs?content=true`, (d) => (isRecord(d) ? asArray(d.jobs) : []), (b, d) => parseGreenhouse(b, d), (r) => str(r.content)) },
+  { id: "lever", boards: [...LEVER_BOARDS, ...TECH_EXTRA.lever],
+    read: jsonBoard((b) => `https://api.lever.co/v0/postings/${b}?mode=json`, (d) => asArray(d), (b, d) => parseLever(b, d), lever) },
+  { id: "ashby", boards: [...ASHBY_BOARDS, ...TECH_EXTRA.ashby],
+    read: jsonBoard((b) => `https://api.ashbyhq.com/posting-api/job-board/${b}?includeCompensation=true`, (d) => (isRecord(d) ? asArray(d.jobs) : []), (b, d) => parseAshby(b, d), (r) => str(r.descriptionHtml) || str(r.descriptionPlain)) },
+  { id: "personio", boards: TECH_EXTRA.personio, read: async (b: string, load: Load) => parsePersonio(b, String(await load(`https://${b}.jobs.personio.de/xml?language=en`, "text"))) },
+  { id: "recruitee", boards: TECH_EXTRA.recruitee, read: async (b: string, load: Load) => parseRecruitee(b, await load(`https://${b}.recruitee.com/api/offers/`)) },
+  { id: "smartrecruiters", boards: TECH_EXTRA.smartrecruiters, read: (b: string, load: Load) => readSmartRecruiters(b, load) },
+] satisfies RawSource[]).filter((s) => s.boards.length > 0);
 
 /** Boards whose employer asked to be removed (`source:board`). Removal within 48 h of a request (spec §16, condition 6). */
 export const TECH_JOBS_OPT_OUT: readonly string[] = [];
@@ -55,17 +67,17 @@ export const techSlug = (title: string, company: string, externalId: string) =>
 export type BoardResult = { board: string; ok: boolean; open: number; added: number; closed: number };
 
 /** Reads one board and reconciles it with the table. Exported for tests (fetch is injected). */
-export async function syncBoard(source: RawSource, board: string, load: (url: string) => Promise<unknown>, now = new Date()): Promise<BoardResult> {
+export async function syncBoard(source: RawSource, board: string, load: Load, now = new Date()): Promise<BoardResult> {
   const key = `${source.id}:${board}`;
-  let data: unknown;
+  let read: Read;
   try {
-    data = await load(source.url(board));
+    read = await source.read(board, load);
   } catch {
     return { board: key, ok: false, open: 0, added: 0, closed: 0 };
   }
   const optedOut = TECH_JOBS_OPT_OUT.includes(key);
-  const htmlById = new Map<string, string>(source.items(data).flatMap((r): [string, string][] => (isRecord(r) ? [[`${board}:${str(r.id)}`, source.html(r)]] : [])));
-  const jobs = optedOut ? [] : source.parse(board, data).filter((j) => j.workplace === "remote" && isRealRole(j.title));
+  const htmlById = read.html;
+  const jobs = optedOut ? [] : read.jobs.filter((j) => j.workplace === "remote" && isRealRole(j.title));
   let added = 0;
   for (const job of jobs) {
     const description = htmlToStructuredText(htmlById.get(job.id.slice(source.id.length + 1)) ?? "") || job.description;
@@ -95,14 +107,14 @@ export async function syncBoard(source: RawSource, board: string, load: (url: st
   return { board: key, ok: true, open: jobs.length, added, closed };
 }
 
-const loadJson = async (url: string) => {
+const loadJson: Load = async (url, as = "json") => {
   const res = await fetchText(url, { timeoutMs: 20_000 });
   if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
-  return JSON.parse(res.text) as unknown;
+  return as === "text" ? res.text : (JSON.parse(res.text) as unknown);
 };
 
 /** One cron call: every source advances in parallel until the time budget ends, then saves its cursor. */
-export async function crawlSlice(budgetMs = 80_000, load: (url: string) => Promise<unknown> = loadJson) {
+export async function crawlSlice(budgetMs = 80_000, load: Load = loadJson) {
   const deadline = Date.now() + budgetMs;
   const report = await Promise.all(TECH_SOURCES.map(async (source) => {
     const state = await prisma.techCrawlState.upsert({ where: { source: source.id }, create: { source: source.id }, update: {} });

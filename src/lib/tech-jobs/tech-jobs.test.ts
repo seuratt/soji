@@ -77,3 +77,27 @@ describe("filters (area and region)", () => {
     expect(regionsOf([])).toBe("");
   });
 });
+
+describe("Personio and Recruitee readers", () => {
+  it("keeps remote Personio roles with the full description and a link to the company's Personio page", async () => {
+    const { parsePersonio } = await import("./sources/extra");
+    const xml = `<?xml version="1.0"?><workzag-jobs>
+      <position><id>11</id><office>Remote (Europe)</office><department>Engineering</department><name>Backend Engineer (m/f/d)</name><createdAt>2026-11-20T10:00:00+00:00</createdAt>
+        <jobDescriptions><jobDescription><name>Your role</name><value><![CDATA[<p>Build APIs.</p><ul><li>Go</li></ul>]]></value></jobDescription></jobDescriptions></position>
+      <position><id>12</id><office>Berlin</office><name>Office Manager</name><jobDescriptions></jobDescriptions></position>
+    </workzag-jobs>`;
+    const r = parsePersonio("acme", xml);
+    expect(r.jobs).toHaveLength(1);
+    expect(r.jobs[0]).toMatchObject({ id: "personio:acme:11", title: "Backend Engineer (m/f/d)", url: "https://acme.jobs.personio.de/job/11", workplace: "remote" });
+    expect(r.html.get("acme:11")).toContain("Build APIs.");
+  });
+  it("keeps remote Recruitee offers and uses the country code when the text has none", async () => {
+    const { parseRecruitee } = await import("./sources/extra");
+    const r = parseRecruitee("acme", { offers: [
+      { id: 1, title: "Product Designer", remote: true, location: "Lisbon", country_code: "PT", careers_url: "https://acme.recruitee.com/o/designer", description: "<p>Design.</p>", published_at: "2026-11-20 10:00:00 UTC", status: "published" },
+      { id: 2, title: "Barista", remote: false, location: "Amsterdam", careers_url: "https://acme.recruitee.com/o/barista", description: "<p>Coffee.</p>" },
+    ] });
+    expect(r.jobs.map((j) => j.title)).toEqual(["Product Designer"]);
+    expect(r.jobs[0].countries).toEqual(["PT"]);
+  });
+});

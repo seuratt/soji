@@ -7,7 +7,7 @@ const en = {
   clear: "Clear filters",
   listTitle: "Remote jobs at tech companies and startups",
   listMetaTitle: "Remote tech & startup jobs",
-  listIntro: "Remote roles read twice a day from the companies' own career sites (Greenhouse, Lever and Ashby). You apply on the company's site.",
+  listIntro: "Remote roles read twice a day from the companies' own career sites (Greenhouse, Lever, Ashby, Personio and Recruitee). You apply on the company's site.",
   listHow: "Each role links to the original posting. A role that disappears from the company's site is removed here.",
   search: "Search role or company",
   searchButton: "Search",
@@ -52,7 +52,7 @@ const pt: Copy = {
   regions: { WW: "Qualquer país", EU: "Europa", NA: "EUA e Canadá", LATAM: "América Latina", APAC: "Ásia-Pacífico", MEA: "Médio Oriente e África" },
   clear: "Limpar filtros",
   listMetaTitle: "Vagas remotas tech e startups",
-  listIntro: "Vagas remotas lidas duas vezes por dia nos sites de carreiras das próprias empresas (Greenhouse, Lever e Ashby). Candidatas-te no site da empresa.",
+  listIntro: "Vagas remotas lidas duas vezes por dia nos sites de carreiras das próprias empresas (Greenhouse, Lever, Ashby, Personio e Recruitee). Candidatas-te no site da empresa.",
   listHow: "Cada vaga liga ao anúncio original. Uma vaga que desaparece do site da empresa sai daqui.",
   search: "Procurar função ou empresa",
   searchButton: "Procurar",
@@ -96,7 +96,7 @@ const es: Copy = {
   regions: { WW: "Cualquier país", EU: "Europa", NA: "EE. UU. y Canadá", LATAM: "América Latina", APAC: "Asia-Pacífico", MEA: "Oriente Medio y África" },
   clear: "Borrar filtros",
   listMetaTitle: "Empleos remotos tech y startups",
-  listIntro: "Ofertas remotas leídas dos veces al día en las webs de empleo de las propias empresas (Greenhouse, Lever y Ashby). Te postulas en la web de la empresa.",
+  listIntro: "Ofertas remotas leídas dos veces al día en las webs de empleo de las propias empresas (Greenhouse, Lever, Ashby, Personio y Recruitee). Te postulas en la web de la empresa.",
   listHow: "Cada oferta enlaza al anuncio original. Una oferta que desaparece de la web de la empresa sale de aquí.",
   search: "Buscar puesto o empresa",
   searchButton: "Buscar",
@@ -135,4 +135,4 @@ const es: Copy = {
 export const techCopy = (locale: string): Copy => (locale === "pt" ? pt : locale === "es" ? es : en);
 /** Locales whose listing is indexed (the App's languages); the role pages are indexed in English only. */
 export const TECH_LIST_INDEXED = ["en", "pt", "es"];
-export const ATS_NAME: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby" };
+export const ATS_NAME: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", personio: "Personio", recruitee: "Recruitee", smartrecruiters: "SmartRecruiters" };

@@ -1,6 +1,6 @@
-import { z } from "zod";
 import { countryCode, describeLocation } from "@/lib/location";
 import { getLanguageFacet } from "@/lib/job-facets";
+import { canApply, reviewedRules } from "./eligibility";
 
 export function entrySlug(value: unknown) {
   return typeof value === "string" && /^[a-z0-9][a-z0-9-]{0,190}$/.test(value)
@@ -8,21 +8,7 @@ export function entrySlug(value: unknown) {
     : null;
 }
 
-const isoCountry = z.string().regex(/^[A-Z]{2}$/);
-export const rulesSchema = z.object({
-  source: z
-    .string()
-    .url()
-    .regex(/^https?:\/\//),
-  checkedAt: z.string().date(),
-  residence: z.array(isoCountry).optional(),
-  excluded: z.array(isoCountry).default([]),
-  authorization: isoCountry.nullable().optional(),
-  languages: z.array(z.string()).optional(),
-  payoutCountries: z.array(isoCountry).optional(),
-  signupCountries: z.array(isoCountry).optional(),
-  rateOrigin: z.enum(["listing", "platform", "estimate"]).optional(),
-});
+export { rulesSchema } from "./eligibility";
 export const OUTLIER = {
   location: "https://outlier.ai/legal/flexible-working-guidelines",
   payment: "https://outlier.ai/faq",
@@ -47,8 +33,7 @@ export type PreparationJob = {
 };
 const list = (v: unknown) => (Array.isArray(v) ? v : []);
 export function checkPreparation(job: PreparationJob, p: Profile | null) {
-  const meta = z.object({ applicationRules: rulesSchema }).safeParse(job.meta);
-  const r = meta.success ? meta.data.applicationRules : null;
+  const r = reviewedRules(job.meta);
   const country = p?.country?.toUpperCase();
   const loc = describeLocation(
     job.location.replace(
@@ -107,12 +92,8 @@ export function checkPreparation(job: PreparationJob, p: Profile | null) {
   // A globally advertised payout method alone does not confirm availability for a specific project.
   const payment: Check = countryCheck(r?.payoutCountries);
   const checks = { residence, authorization, language, signup, payment };
-  const values: Check[] = Object.values(checks);
-  const status: Check = values.includes("no")
-    ? "no"
-    : values.includes("check")
-      ? "check"
-      : "ok";
+  // One rule for every screen (audit 2026-11-25 C1): the checks above are the detail shown here; the status comes from canApply.
+  const status: Check = canApply(job, p ?? { country: null, workAuth: [], languages: [] }).status;
   const rate = {
     min: job.salaryMin,
     max: job.salaryMax,

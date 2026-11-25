@@ -12,7 +12,7 @@ import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { WeeklyMatchView, type WeekJob } from "@/components/app/weekly-match";
 import { EmptyState, LockedPreview, Pill } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
-import { eligibility } from "@/lib/app/eligibility";
+import { canApply } from "@/lib/app/eligibility";
 import { verifyJob } from "@/lib/app/weekly/verify";
 import { cvDocSchema } from "@/lib/app/cv-doc";
 import { docToText, type CvDoc } from "@/lib/cv/render";
@@ -116,7 +116,7 @@ export default async function MatchesPage({ params, searchParams }: { params: Pr
   ]);
   const weekJobs = arr<{ ref: string; slug: string; title: string; company: string; score: number; why: string; verified: boolean; checkedAt: string; preparation?: string; rate?:{min:number|null;max:number|null;currency:string;origin:string} }>(wm.jobs);
   const [rows, versions, modules] = await Promise.all([
-    appJobReader().findMany({ where: { slug: { in: weekJobs.map((j) => j.slug) } }, select: { slug: true, location: true, remote: true, active: true, verifiedAt: true, referralUrl: true, translations: { where: { locale: "en" }, select: { title: true, description: true } } } }),
+    appJobReader().findMany({ where: { slug: { in: weekJobs.map((j) => j.slug) } }, select: { slug: true, location: true, remote: true, meta: true, active: true, verifiedAt: true, referralUrl: true, translations: { where: { locale: "en" }, select: { title: true, description: true } } } }),
     appDb().cvVersion.findMany({ where: { id: { in: items.map((i) => i.cvVersionId).filter((x): x is string => !!x) }, accountId: account.id } }),
     appDb().academyModuleTranslation.findMany({ where: { locale: l }, select: { title: true, module: { select: { slug: true } } } }).catch(() => []),
   ]);
@@ -139,7 +139,7 @@ export default async function MatchesPage({ params, searchParams }: { params: Pr
       verified: j.verified,
       checkedAt: j.checkedAt,
       checks: row ? verifyJob({ active: row.active, verifiedAt: row.verifiedAt, referralUrl: row.referralUrl, text: row.translations[0]?.description ?? "" }, new Date(j.checkedAt)).checks : null,
-      elig: eligibility({ location: row?.location ?? "", remote: row?.remote ?? true, languages: detectLanguages(row?.translations[0]?.title ?? j.title) }, prof),
+      elig: canApply({ location: row?.location ?? "", remote: row?.remote ?? true, languages: detectLanguages(row?.translations[0]?.title ?? j.title), meta: row?.meta ?? null }, prof),
       jobHref: `${l === "en" ? "" : `/${l}`}/jobs/${j.slug}`,
       status: status.get(j.slug) ?? null,
       item: item ? { cvText: doc?.success ? docToText(doc.data as CvDoc, contact) : "", cvVersionId: v?.id ?? null, message: item.message } : null,

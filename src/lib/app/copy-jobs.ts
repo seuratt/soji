@@ -35,6 +35,11 @@ type C = {
     countryUnknown: string;
     languageOk: string;
     languageMissing: string;
+    rulesExcluded: string;
+    signupNo: string;
+    payoutNo: string;
+    notes: string;
+    note: { authorization: string; signup: string; payment: string };
     excerpt: string;
     disclaimer: string;
   };
@@ -77,6 +82,11 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       countryUnknown: "Add your country to your profile to know for sure.",
       languageOk: "You have the language this role asks for ({language}).",
       languageMissing: "The role asks for {language}, which is not in your profile.",
+      rulesExcluded: "The platform's rules exclude {country}.",
+      signupNo: "The platform only accepts sign-ups from {countries}.",
+      payoutNo: "The platform only pays to {countries}.",
+      notes: "Confirm on the platform",
+      note: { authorization: "work permit", signup: "sign-up from your country", payment: "how you get paid" },
       excerpt: "From the ad",
       disclaimer: "Based on what the ad says. The platform makes the final decision.",
     },
@@ -117,6 +127,11 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       countryUnknown: "Junta o teu país ao perfil para saberes ao certo.",
       languageOk: "Tens a língua que a vaga pede ({language}).",
       languageMissing: "A vaga pede {language}, que não está no teu perfil.",
+      rulesExcluded: "As regras da plataforma excluem {country}.",
+      signupNo: "A plataforma só aceita inscrições de {countries}.",
+      payoutNo: "A plataforma só paga para {countries}.",
+      notes: "Confirma na plataforma",
+      note: { authorization: "autorização de trabalho", signup: "inscrição a partir do teu país", payment: "como recebes" },
       excerpt: "Do anúncio",
       disclaimer: "Com base no que o anúncio diz. A decisão final é da plataforma.",
     },
@@ -157,6 +172,11 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       countryUnknown: "Añade tu país al perfil para saberlo con certeza.",
       languageOk: "Tienes el idioma que pide la oferta ({language}).",
       languageMissing: "La oferta pide {language}, que no está en tu perfil.",
+      rulesExcluded: "Las reglas de la plataforma excluyen {country}.",
+      signupNo: "La plataforma solo acepta registros de {countries}.",
+      payoutNo: "La plataforma solo paga a {countries}.",
+      notes: "Confírmalo en la plataforma",
+      note: { authorization: "permiso de trabajo", signup: "registro desde tu país", payment: "cómo cobras" },
       excerpt: "Del anuncio",
       disclaimer: "Según lo que dice el anuncio. La decisión final es de la plataforma.",
     },

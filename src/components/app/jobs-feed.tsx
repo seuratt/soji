@@ -38,6 +38,12 @@ export function EligibilityBox({ elig, c, names }: { elig: FeedJob["elig"]; c: C
         return c.elig.languageOk.replace("{language}", names.language(r.language));
       case "language_missing":
         return c.elig.languageMissing.replace("{language}", names.language(r.language));
+      case "rules_excluded":
+        return c.elig.rulesExcluded.replace("{country}", names.country(r.country));
+      case "signup_no":
+        return c.elig.signupNo.replace("{countries}", r.allowed.slice(0, 6).map(names.country).join(", "));
+      case "payout_no":
+        return c.elig.payoutNo.replace("{countries}", r.allowed.slice(0, 6).map(names.country).join(", "));
     }
   };
   return (
@@ -50,6 +56,11 @@ export function EligibilityBox({ elig, c, names }: { elig: FeedJob["elig"]; c: C
         {elig.reasons.map((r, i) => (
           <li key={i}>{line(r)}</li>
         ))}
+        {elig.status !== "no" && elig.notes.length > 0 && (
+          <li>
+            {c.elig.notes}: {elig.notes.map((n) => c.elig.note[n]).join(" · ")}
+          </li>
+        )}
       </ul>
       {elig.excerpt && (
         <blockquote className="flex gap-2 rounded-r-lg border-l-[3px] bg-muted px-3 py-2 text-sm text-muted-foreground italic">

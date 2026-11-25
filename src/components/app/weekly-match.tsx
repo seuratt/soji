@@ -15,7 +15,7 @@ import { createApplication } from "@/app/actions/app-applications";
 import { reportJob } from "@/app/actions/app-weekly";
 import type { WEEKLY_COPY } from "@/lib/app/copy-weekly";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
-import type { Eligibility } from "@/lib/app/eligibility";
+import type { CanApply } from "@/lib/app/eligibility";
 
 type C = (typeof WEEKLY_COPY)["en"];
 type J = (typeof JOBS_COPY)["en"];
@@ -29,7 +29,7 @@ export type WeekJob = {
   verified: boolean;
   checkedAt: string;
   checks: { open: boolean; officialDomain: boolean; noPaymentAsked: boolean; recent: boolean } | null;
-  elig: Eligibility;
+  elig: CanApply;
   jobHref: string;
   status: string | null;
   item: { cvText: string; cvVersionId: string | null; message: string | null } | null;

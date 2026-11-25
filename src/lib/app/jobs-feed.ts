@@ -2,7 +2,7 @@ import { appDb, appJobReader } from "@/lib/app/db";
 import { matchJobs, sojiMatches } from "@/lib/cv/match";
 import { profileToPrefs } from "./match-adapter";
 import { checkPreparation } from "./preparation";
-import { eligibility, type Eligibility } from "./eligibility";
+import { canApply, type CanApply } from "./eligibility";
 
 /**
  * Jobs that fit an account's profile (APP-080), used by /app/jobs, the home KPIs (APP-100) and the alerts (APP-081).
@@ -16,7 +16,7 @@ export type FeedJob = {
   score: number;
   createdAt: string;
   salary: { min: number | null; max: number | null; currency: string };
-  elig: Eligibility;
+  elig: CanApply;
   status: string | null;
   /** SOJI Pro early access: the job is not public yet; ISO date when it goes public. */
   earlyUntil?: string | null;
@@ -49,7 +49,7 @@ export async function jobsForAccount(accountId: string, locale: string, limit = 
     score: m.score,
     createdAt: m.job.createdAt.toISOString(),
     salary: { min: m.job.salaryMin, max: m.job.salaryMax, currency: m.job.salaryCurrency },
-    elig: eligibility({ location: m.job.location, remote: m.job.remote, languages: m.job.languages }, prof),
+    elig: canApply(m.job, p),
     status: statusBySlug.get(m.job.slug) ?? null,
     earlyUntil: m.job.earlyUntil?.toISOString() ?? null,
   }));
@@ -58,7 +58,7 @@ export async function jobsForAccount(accountId: string, locale: string, limit = 
 export const isNewJob = (createdAt: string, now: Date) => now.getTime() - new Date(createdAt).getTime() <= NEW_DAYS * 86_400_000;
 
 /** One row of "SOJI jobs" (spec 2026-11-12 §4): every open job; score and eligibility only for paid plans with a profile. */
-export type SojiJob = Omit<FeedJob, "score" | "elig"> & { score: number | null; elig: Eligibility | null; matched: boolean };
+export type SojiJob = Omit<FeedJob, "score" | "elig"> & { score: number | null; elig: CanApply | null; matched: boolean };
 
 /**
  * Every open SOJI job for the app's "SOJI jobs" page. Paid (`scored`): jobs that fit first (by score, eligible), then the other
@@ -92,12 +92,11 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
     for (const m of matchJobs(jobs, input.prefs, input.targetField, text)) if (!excluded.some((x) => m.job.company.toLowerCase().includes(x))) scoreBy.set(m.job.slug, m.score);
   }
-  const prof = p ? { country: p.country, workAuth: arr<{ country: string }>(p.workAuth), languages: arr<{ code: string }>(p.languages) } : null;
   const rows: SojiJob[] = jobs.map((j) => ({
     ...base(j),
     score: scoreBy.get(j.slug) ?? null,
     matched: scoreBy.has(j.slug),
-    elig: prof ? eligibility({ location: j.location, remote: j.remote, languages: j.languages }, prof) : null,
+    elig: p ? canApply(j, p) : null,
   }));
   return sortSojiJobs(rows);
 }

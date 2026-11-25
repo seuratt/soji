@@ -6,19 +6,31 @@ export const TECH_PAGE_SIZE = 30;
 /** Role pages are indexed only with a real description (spec §9/§15). */
 export const MIN_INDEX_WORDS = 150;
 
-const cardSelect = { id: true, slug: true, title: true, company: true, location: true, postedAt: true, firstSeenAt: true, source: true } as const;
+const cardSelect = { id: true, slug: true, title: true, company: true, location: true, postedAt: true, firstSeenAt: true, lastSeenAt: true, source: true, description: true } as const;
 
-export async function listTechJobs(q: string, page: number) {
-  const term = q.trim().slice(0, 80);
+export type TechFilters = { q: string; area?: string; region?: string };
+
+export async function listTechJobs(f: TechFilters, page: number) {
+  const term = f.q.trim().slice(0, 80);
   const where: Prisma.TechJobWhereInput = {
     closedAt: null,
     ...(term && { OR: [{ title: { contains: term } }, { company: { contains: term } }] }),
+    ...(f.area && { area: f.area }),
+    // A worldwide role is open to every region.
+    ...(f.region && { AND: [{ OR: [{ regions: { contains: `,${f.region},` } }, { regions: { contains: ",WW," } }] }] }),
   };
-  const [total, jobs] = await Promise.all([
+  const [total, rows] = await Promise.all([
     prisma.techJob.count({ where }),
     prisma.techJob.findMany({ where, select: cardSelect, orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }], skip: (page - 1) * TECH_PAGE_SIZE, take: TECH_PAGE_SIZE }),
   ]);
+  const jobs = rows.map(({ description, ...j }) => ({ ...j, summary: summaryOf(description) }));
   return { total, jobs, totalPages: Math.max(1, Math.ceil(total / TECH_PAGE_SIZE)) };
+}
+
+/** First real sentence(s) of the posting for the card (headings and bullets skipped). */
+export function summaryOf(text: string) {
+  const para = toBlocks(text).find((b) => b.kind === "p" && b.lines.join(" ").length > 80)?.lines.join(" ") ?? text.replace(/\s+/g, " ");
+  return para.length > 200 ? `${para.slice(0, 197).trimEnd()}…` : para;
 }
 
 export const getTechJob = (slug: string) => prisma.techJob.findUnique({ where: { slug } });

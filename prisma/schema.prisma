@@ -1707,6 +1707,10 @@ model TechJob {
   words       Int
   tags        Json
   salary      String?   @db.VarChar(160)
+  /// Filter area from the title (classify.ts).
+  area        String    @default("other") @db.VarChar(16)
+  /// ",WW," or ",EU,NA,"…; "" when the posting names no country (classify.ts).
+  regions     String    @default("") @db.VarChar(40)
   firstSeenAt DateTime  @default(now())
   lastSeenAt  DateTime
   /// Successful reads of the board in a row without this role; 2 closes it.
@@ -1715,6 +1719,7 @@ model TechJob {
 
   @@index([closedAt, postedAt])
   @@index([board])
+  @@index([area])
 }
 
 /// One click on "apply" for a Tech & Startups role (the soft weekly counter). accountId is the App account (Supabase), no FK.

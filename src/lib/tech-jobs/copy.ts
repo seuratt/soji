@@ -1,6 +1,10 @@
 /** Interface copy of the Tech & Startups section (spec §3: EN, PT, ES; other site locales fall back to EN and stay noindex). */
 const en = {
   badge: "Tech & Startups",
+  area: "Area", region: "Work from", all: "All",
+  areas: { engineering: "Engineering", data: "Data & AI", product: "Product & Design", sales: "Sales & Marketing", operations: "Operations & People", support: "Customer support", other: "Other" } as Record<string, string>,
+  regions: { WW: "Anywhere", EU: "Europe", NA: "USA & Canada", LATAM: "Latin America", APAC: "Asia-Pacific", MEA: "Middle East & Africa" } as Record<string, string>,
+  clear: "Clear filters",
   listTitle: "Remote jobs at tech companies and startups",
   listMetaTitle: "Remote tech & startup jobs",
   listIntro: "Remote roles read twice a day from the companies' own career sites (Greenhouse, Lever and Ashby). You apply on the company's site.",
@@ -43,6 +47,10 @@ type Copy = typeof en;
 const pt: Copy = {
   ...en,
   listTitle: "Vagas remotas em empresas tech e startups",
+  area: "Área", region: "Trabalhar a partir de", all: "Todas",
+  areas: { engineering: "Engenharia", data: "Dados e IA", product: "Produto e Design", sales: "Vendas e Marketing", operations: "Operações e Pessoas", support: "Apoio ao cliente", other: "Outras" },
+  regions: { WW: "Qualquer país", EU: "Europa", NA: "EUA e Canadá", LATAM: "América Latina", APAC: "Ásia-Pacífico", MEA: "Médio Oriente e África" },
+  clear: "Limpar filtros",
   listMetaTitle: "Vagas remotas tech e startups",
   listIntro: "Vagas remotas lidas duas vezes por dia nos sites de carreiras das próprias empresas (Greenhouse, Lever e Ashby). Candidatas-te no site da empresa.",
   listHow: "Cada vaga liga ao anúncio original. Uma vaga que desaparece do site da empresa sai daqui.",
@@ -83,6 +91,10 @@ const pt: Copy = {
 const es: Copy = {
   ...en,
   listTitle: "Empleos remotos en empresas tech y startups",
+  area: "Área", region: "Trabajar desde", all: "Todas",
+  areas: { engineering: "Ingeniería", data: "Datos e IA", product: "Producto y Diseño", sales: "Ventas y Marketing", operations: "Operaciones y Personas", support: "Atención al cliente", other: "Otras" },
+  regions: { WW: "Cualquier país", EU: "Europa", NA: "EE. UU. y Canadá", LATAM: "América Latina", APAC: "Asia-Pacífico", MEA: "Oriente Medio y África" },
+  clear: "Borrar filtros",
   listMetaTitle: "Empleos remotos tech y startups",
   listIntro: "Ofertas remotas leídas dos veces al día en las webs de empleo de las propias empresas (Greenhouse, Lever y Ashby). Te postulas en la web de la empresa.",
   listHow: "Cada oferta enlaza al anuncio original. Una oferta que desaparece de la web de la empresa sale de aquí.",

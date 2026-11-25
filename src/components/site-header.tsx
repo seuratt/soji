@@ -43,15 +43,17 @@ function ToolsMenu({ label, items }: { label: string; items: { href: string; lab
 }
 
 /**
- * `academyLabel` is set only while the Academy is open to the public; `techLabel` only while Tech & Startups is public.
+ * `techLabel` is set only while Tech & Startups is public. The Academy is not in the site menu (Pedro, 2026-11-25: it lives in
+ * the App); CV Review sits in the Free tools dropdown.
  * Saved roles are a heart with a counter next to the language switcher (an account will be required at the App launch).
  */
-export function SiteHeader({ academyLabel, techLabel }: { academyLabel?: string; techLabel?: string }) {
+export function SiteHeader({ techLabel }: { techLabel?: string }) {
   const t = useTranslations("nav");
   const ts = useTranslations("saved");
   const { saved } = useSavedJobs();
   const [open, setOpen] = useState(false);
   const tools = [
+    { href: "/cv-review", label: t("cvReview") },
     { href: "/pay-index", label: t("payIndex") },
     { href: "/freelance-calculator", label: t("calcShort") },
     { href: "/tools", label: t("allTools") },
@@ -83,8 +85,6 @@ export function SiteHeader({ academyLabel, techLabel }: { academyLabel?: string;
           {techLabel && <Link href="/jobs/tech-startups" className={linkCls}>{techLabel}</Link>}
           <ToolsMenu label={t("tools")} items={tools} />
           <Link href="/blog" className={linkCls}>{t("guides")}</Link>
-          <Link href="/cv-review" className={linkCls}>{t("cvReview")}</Link>
-          {academyLabel && <Link href="/academy" className={linkCls}>{academyLabel}</Link>}
           <Link href="/about" className={linkCls}>{t("about")}</Link>
         </nav>
 
@@ -140,22 +140,6 @@ export function SiteHeader({ academyLabel, techLabel }: { academyLabel?: string;
             >
               {t("guides")}
             </Link>
-            <Link
-              href="/cv-review"
-              onClick={() => setOpen(false)}
-              className="rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft"
-            >
-              {t("cvReview")}
-            </Link>
-            {academyLabel && (
-              <Link
-                href="/academy"
-                onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft"
-              >
-                {academyLabel}
-              </Link>
-            )}
             <Link
               href="/about"
               onClick={() => setOpen(false)}

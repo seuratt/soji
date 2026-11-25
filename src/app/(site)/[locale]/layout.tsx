@@ -19,8 +19,6 @@ import { SITE_URL, SITE_NAME } from "@/lib/site";
 import { getCvSettings } from "@/lib/cv/settings";
 import { getAcademySettings } from "@/lib/academy/settings";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
-import { LEARN_COPY } from "@/lib/academy/copy-learn";
-import { academyLocale } from "@/lib/academy/locale";
 import { socialImages } from "@/lib/seo";
 import "../../globals.css";
 
@@ -127,7 +125,7 @@ export default async function LocaleLayout({
           <div className="relative z-10 flex min-h-full flex-1 flex-col">
             <SiteChrome>
               <Announcements locale={locale} />
-              <SiteHeader academyLabel={academyOpen ? LEARN_COPY[academyLocale(locale)].nav.academy : undefined} techLabel={techOpen ? "Tech & Startups" : undefined} />
+              <SiteHeader techLabel={techOpen ? "Tech & Startups" : undefined} />
             </SiteChrome>
             <main className="flex-1">{children}</main>
             <SiteChrome>

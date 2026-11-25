@@ -12,7 +12,8 @@ export type JobCardData = {
   companyLogo?: string | null;
   location: string;
   remote: boolean;
-  contractType: "FULL_TIME" | "PART_TIME" | "CONTRACT" | "FREELANCE";
+  /** Absent for roles whose source does not say (Tech & Startups). */
+  contractType?: "FULL_TIME" | "PART_TIME" | "CONTRACT" | "FREELANCE";
   salaryMin: number | null;
   salaryMax: number | null;
   salaryCurrency: string;
@@ -20,6 +21,12 @@ export type JobCardData = {
   title: string;
   summary: string;
   verifiedAt?: Date | null;
+  /** Page of the role; default /jobs/{slug}. */
+  href?: string;
+  /** Small label next to the logo (e.g. "Tech & Startups"). */
+  badge?: string;
+  /** Saved roles only know the referral jobs table. */
+  saveable?: boolean;
 };
 
 export function JobCard({ job }: { job: JobCardData }) {
@@ -36,12 +43,15 @@ export function JobCard({ job }: { job: JobCardData }) {
         <div className="flex items-center justify-between">
           <CompanyLogo company={job.company} />
           <div className="flex items-center gap-2">
+            {job.badge && (
+              <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-strong">{job.badge}</span>
+            )}
             {job.featured && (
               <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-strong">
                 {t("featured")}
               </span>
             )}
-            <SaveJobButton slug={job.slug} locale={locale} />
+            {job.saveable !== false && <SaveJobButton slug={job.slug} locale={locale} />}
           </div>
         </div>
 
@@ -50,7 +60,7 @@ export function JobCard({ job }: { job: JobCardData }) {
         </span>
         <h3 className="mt-1.5 text-lg font-semibold leading-snug text-text">
           {/* The link text is just the title; the overlay makes the whole card clickable. */}
-          <Link href={`/jobs/${job.slug}`} className="after:absolute after:inset-0 after:content-['']">
+          <Link href={job.href ?? `/jobs/${job.slug}`} className="after:absolute after:inset-0 after:content-['']">
             {job.title}
           </Link>
         </h3>
@@ -61,8 +71,12 @@ export function JobCard({ job }: { job: JobCardData }) {
         <span>
           {job.remote ? `${t("remote")} · ${place.shortLabel}` : place.label}
         </span>
-        <span className="opacity-40">·</span>
-        <span>{t(`contract.${job.contractType}`)}</span>
+        {job.contractType && (
+          <>
+            <span className="opacity-40">·</span>
+            <span>{t(`contract.${job.contractType}`)}</span>
+          </>
+        )}
         {salary && (
           <>
             <span className="opacity-40">·</span>

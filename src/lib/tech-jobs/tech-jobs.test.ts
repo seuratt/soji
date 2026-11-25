@@ -60,3 +60,20 @@ describe("real roles only", () => {
     for (const t of ["Senior Backend Engineer", "Talent Acquisition Partner", "Community Manager"]) expect(isRealRole(t), t).toBe(true);
   });
 });
+
+describe("filters (area and region)", () => {
+  it("classifies titles and countries", async () => {
+    const { areaOf, regionsOf } = await import("./classify");
+    expect(areaOf("Senior Data Engineer")).toBe("data");
+    expect(areaOf("Product Security Engineer")).toBe("engineering");
+    expect(areaOf("Senior Product Designer")).toBe("product");
+    expect(areaOf("Account Executive, Enterprise")).toBe("sales");
+    expect(areaOf("Payroll Specialist (France)")).toBe("operations");
+    expect(areaOf("Technical Support Engineer")).toBe("support");
+    expect(areaOf("Chief of Staff")).toBe("other");
+    expect(regionsOf(["worldwide"])).toBe(",WW,");
+    expect(regionsOf(["PT", "DE", "US"])).toBe(",EU,NA,");
+    expect(regionsOf(["BR"])).toBe(",LATAM,");
+    expect(regionsOf([])).toBe("");
+  });
+});

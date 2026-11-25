@@ -9,6 +9,7 @@ import { parseLever } from "@/lib/cv/market/sources/lever";
 import { parseAshby } from "@/lib/cv/market/sources/ashby";
 import { ASHBY_BOARDS, GREENHOUSE_BOARDS, LEVER_BOARDS } from "@/lib/cv/market/sources/ats-companies";
 import { htmlToStructuredText, wordCount } from "./text";
+import { areaOf, regionsOf } from "./classify";
 
 /**
  * Tech & Startups crawl (spec ESPECIFICACAO_STARTUP_JOBS_2026-11-25 §15–16). Reads the employers' own public job boards,
@@ -73,6 +74,7 @@ export async function syncBoard(source: RawSource, board: string, load: (url: st
       applyUrl: job.applyUrl?.slice(0, 1000) ?? null, location: job.location.slice(0, 300),
       countries: job.countries === "worldwide" ? ["worldwide"] : job.countries, postedAt: job.postedAt ? new Date(job.postedAt) : null,
       description, words: wordCount(description), tags: job.tags, salary: job.salary?.slice(0, 160) ?? null,
+      area: areaOf(job.title), regions: regionsOf(job.countries === "worldwide" ? ["worldwide"] : job.countries),
       lastSeenAt: now, missCount: 0, closedAt: null,
     };
     const existing = await prisma.techJob.findUnique({ where: { externalId: job.id }, select: { id: true } });

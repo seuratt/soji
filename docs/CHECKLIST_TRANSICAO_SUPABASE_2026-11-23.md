@@ -114,11 +114,11 @@ O objetivo é pôr em produção todo o código feito desde 18/11 (último deplo
 
 ## Fase D · Interruptor de produção (código) 🔒
 
-- [ ] Substituir o bloqueio `NODE_ENV === "production"` em `usingAppPostgres()` por um interruptor explícito, `APP_DB_PROD_ALLOWED=1`
-- [ ] Permitir o host remoto do Supabase (pooler) apenas quando esse interruptor estiver ligado
-- [ ] Manter: o site público usa **sempre** o MySQL, qualquer que seja o `APP_DB`
-- [ ] Webhook do Stripe: os eventos da app vão para o Postgres e os do site continuam no MySQL (`stripe_events` na mesma transação que o efeito)
-- [ ] Modo de manutenção só para a app e a Academy (D18): páginas da app mostram "Voltamos em X min", as escritas devolvem 503, e o site não é tocado
+- [x] Substituir o bloqueio `NODE_ENV === "production"` em `usingAppPostgres()` por um interruptor explícito, `APP_DB_PROD_ALLOWED=1`
+- [x] Permitir o host remoto do Supabase (pooler) apenas quando esse interruptor estiver ligado
+- [x] Manter: o site público usa **sempre** o MySQL, qualquer que seja o `APP_DB`
+- [x] Webhook do Stripe: os eventos da app vão para o Postgres e os do site continuam no MySQL (`stripe_events` na mesma transação que o efeito)
+- [x] Modo de manutenção só para a app e a Academy (D18): páginas da app mostram "Voltamos em X min", as escritas devolvem 503, e o site não é tocado
 - [ ] Testes de tudo isto + deploy com os interruptores **desligados** (igual à fase A)
 
 ---
@@ -201,7 +201,41 @@ Todos os tickets do plano de backoffice estão em REVIEW no ramo `feat/backoffic
 - [ ] Cron `POST /api/cron/app-support` (copia recibos de auditoria e trata limpezas pendentes).
 - [ ] Stripe live: confirmar que existem os preços mensal e anual de cada grupo (19/190, 24/240, 29/290 e regionais) no produto `prod_VcBFPioSlqq5eR`, porque a mudança de cadência procura o par do mesmo grupo. Sem o par, a ficha diz "Não existe o preço equivalente".
 - [ ] Webhook Stripe live com os eventos `customer.subscription.*`, `invoice.paid`, `invoice.payment_failed`, `checkout.session.*`.
-- [ ] Contas com o antigo "plano de teste" (`plan = ACTIVE` sem `stripeSubId`) em produção: decidir se passam a PRO oferecido (origem TEST) ou a FREE.
+- [x] Contas com o antigo "plano de teste" (`plan = ACTIVE` sem `stripeSubId`) em produção: decidir se passam a PRO oferecido (origem TEST) ou a FREE.
 - [ ] Sandbox: `SOJI_STRIPE_SANDBOX=1 sh scripts/test-integration.sh` com `.env.stripe-test` (chave de teste, fora do git) volta a validar APP-138/139/147 contra o Stripe de teste.
-- [ ] APP-140 (QA da F1 e checklist de deploy) continua por fazer.
+- [x] APP-140 em REVIEW (25/11), ver `soji-app/QA_F1.md`.
 
+
+## Atualização 25/11 · Código da transição (fase D) e QA da F1
+
+O código da fase D está feito no commit `bf81724` e as correções da QA no `ca073ee`, com testes. Falta o deploy com os interruptores **desligados**. Antes e durante o corte:
+
+### Variáveis (a API da Hostinger substitui a lista toda)
+- [ ] Deploy da fase D **sem** `APP_DB_PROD_ALLOWED` e com `APP_DB=mysql`. Assim nada muda.
+- [ ] No corte (fase E/G): `APP_DB=supabase`, `APP_DB_PROD_ALLOWED=1`, `APP_SUPABASE_AUTH=1` e `APP_AUTH_ORIGIN=https://hiring.sojistudio.com`. Este último tem de coincidir com o host de `SITE_URL`.
+- [ ] No Supabase de produção, em Auth › URL Configuration, juntar `https://hiring.sojistudio.com/auth/callback**` aos redirect URLs. Sem isto, o link de confirmação vai para o localhost.
+
+### Manutenção (no corte e na reversão)
+- [ ] Em `/admin/app#maintenance`, ligar com a hora prevista de regresso (5 a 720 min). O browser de quem liga recebe o cookie de bypass `soji_mx`.
+- [ ] Verificar:
+  - `/pt/app` responde 503 numa janela anónima;
+  - `/pt/vagas` responde 200;
+  - o cron `app-support` responde 503;
+  - o webhook Stripe responde 503 só a eventos da App. O Stripe volta a tentar mais tarde.
+- [ ] No fim, desligar no mesmo cartão. As mudanças ficam no registo como `APP_MAINTENANCE_ON` e `APP_MAINTENANCE_OFF`.
+
+### Depois do deploy
+- [ ] Em `/admin/app#legacy-test-plans`, converter as contas do antigo plano de teste em PRO oferecido (origem TEST, mesma data de fim). A conversão pode repetir-se sem efeitos duplicados.
+
+### Reversão em produção (só se for preciso)
+- [ ] Ligar a manutenção.
+- [ ] Ensaio sem escrita: `APP_DB=supabase APP_DB_PROD_ALLOWED=1 SOJI_ROLLBACK_PROD=copy-supabase-back-to-mysql npx tsx scripts/rollback-to-mysql.ts`.
+- [ ] Repetir com `--apply`.
+- [ ] Mudar as variáveis para `APP_DB=mysql` e tirar `APP_DB_PROD_ALLOWED`.
+- [ ] Desligar a manutenção.
+
+### Exceções da QA à espera do Pedro (ver `soji-app/QA_F1.md` §7)
+- [ ] A meta de 95 % do MM só se mede em produção.
+- [ ] Os 2 cliques do cancelamento dependem do portal Stripe live.
+- [ ] Os emails do trial estão desligados.
+- [ ] A regra de elegibilidade grátis/Pro mudou depois do §17.

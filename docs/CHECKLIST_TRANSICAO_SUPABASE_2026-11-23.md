@@ -201,8 +201,8 @@ Nada de código. Só o "sim" do Pedro para o deploy.
 Todos os tickets do plano de backoffice estão em REVIEW no ramo `feat/backoffice-support-accounts`. Antes do deploy, além do que já está acima:
 
 - [ ] Aplicar no Supabase de produção, por ordem, as migrações pendentes: `20261123200000_invites_external_audit_outbox`, `20261123210000_legacy_credential`, `20261123220000_cleanup_audit_kinds`, `20261124090000_pro_grant`, `20261124120000_billing_state`, `20261124140000_service_message`, `20261124160000_support_incidents`, `20261124180000_subscription_change`. No MySQL as tabelas e colunas novas entram sozinhas pelos `APP_STEPS` no arranque.
-- [ ] Variáveis da Hostinger (lista completa, a API substitui todas): juntar `APP_ADMIN_BOOTSTRAP_EMAILS`.
-- [ ] Cron `POST /api/cron/app-support` (copia recibos de auditoria e trata limpezas pendentes).
+- [x] Não é preciso `APP_ADMIN_BOOTSTRAP_EMAILS`: sem ela, o bootstrap usa `ADMIN_EMAIL` (`15cf622`).
+- [x] Cron `POST /api/cron/app-support` (25/11, a cada 5 min, uid `looK7c5E6b`) (copia recibos de auditoria e trata limpezas pendentes).
 - [ ] Stripe live: confirmar que existem os preços mensal e anual de cada grupo (19/190, 24/240, 29/290 e regionais) no produto `prod_VcBFPioSlqq5eR`, porque a mudança de cadência procura o par do mesmo grupo. Sem o par, a ficha diz "Não existe o preço equivalente".
 - [ ] Webhook Stripe live com os eventos `customer.subscription.*`, `invoice.paid`, `invoice.payment_failed`, `checkout.session.*`.
 - [x] Contas com o antigo "plano de teste" (`plan = ACTIVE` sem `stripeSubId`) em produção: decidir se passam a PRO oferecido (origem TEST) ou a FREE.
@@ -215,7 +215,7 @@ Todos os tickets do plano de backoffice estão em REVIEW no ramo `feat/backoffic
 O código da fase D está feito no commit `bf81724` e as correções da QA no `ca073ee`, com testes. Falta o deploy com os interruptores **desligados**. Antes e durante o corte:
 
 ### Variáveis (a API da Hostinger substitui a lista toda)
-- [ ] Deploy da fase D **sem** `APP_DB_PROD_ALLOWED` e com `APP_DB=mysql`. Assim nada muda.
+- [x] Deploy da fase D **sem** `APP_DB_PROD_ALLOWED` e com `APP_DB=mysql`. Assim nada muda. ✅ 25/11, builds `01a21216` e `01a2121e`.
 - [ ] No corte (fase E/G): `APP_DB=supabase`, `APP_DB_PROD_ALLOWED=1` e `APP_SUPABASE_AUTH=1`. Não é preciso `APP_AUTH_ORIGIN`: desde o `58a5cb6`, a produção usa o próprio site. Se a variável for definida, tem de ser exatamente `https://hiring.sojistudio.com`.
 - [ ] No Supabase de produção, em Auth › URL Configuration, juntar `https://hiring.sojistudio.com/auth/callback**` aos redirect URLs. Sem isto, o link de confirmação vai para o localhost.
 
@@ -243,3 +243,17 @@ O código da fase D está feito no commit `bf81724` e as correções da QA no `c
 - [x] Cancelamento pelo portal Stripe: opção A aceite. Os 6 portais live estão em `at_period_end` (verificado a 25/11).
 - [x] Os emails do trial ficam desligados até ligar a faturação (aceite).
 - [x] A regra de elegibilidade grátis/Pro mudou depois do §17 (aceite).
+
+## Deploy da fase D · 25/11 ✅
+
+- **Migrações no Supabase de produção:** apliquei as 10 que faltavam (`20261123124500_app_support` … `20261124180000_subscription_change`). A diferença de schema ficou vazia, o RLS está em todas as tabelas e anon/authenticated não têm permissões. Havia 0 contas e 1312 vagas no espelho.
+- **Build `01a21216`:** as migrações MySQL do arranque foram todas aplicadas, mas o último passo, o bootstrap do admin, falhou. A causa é que o MariaDB não aceita `CAST(? AS JSON)` (erro 1064).
+- **Build `01a2121e`:** a correção `8d91754` resolveu o bootstrap e o arranque ficou sem erros.
+- **Smoke em produção:**
+  - o site e uma vaga real com candidatura respondem 200;
+  - `/pt/academy` responde 404, porque a Academy está desligada;
+  - `/pt/app` responde 307 para `/pt/pro`, porque `app_enabled` está desligado;
+  - `/en/...` responde 308;
+  - o cron sem segredo responde 404.
+- **Cron `app-support`:** a primeira execução terminou com 0 erros.
+- **Falta:** o Pedro abrir `/admin/app` para confirmar as permissões de admin e carregar no botão "Converter" das contas do antigo plano de teste (`#legacy-test-plans`).

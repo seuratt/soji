@@ -27,6 +27,21 @@ export async function listTechJobs(f: TechFilters, page: number) {
   return { total, jobs, totalPages: Math.max(1, Math.ceil(total / TECH_PAGE_SIZE)) };
 }
 
+/** Open roles per area and per region (a worldwide role counts in every region), for the filter menus. */
+export async function techFacetCounts() {
+  const [areas, regionRows] = await Promise.all([
+    prisma.techJob.groupBy({ by: ["area"], where: { closedAt: null }, _count: true }),
+    prisma.techJob.groupBy({ by: ["regions"], where: { closedAt: null }, _count: true }),
+  ]);
+  const area = Object.fromEntries(areas.map((a) => [a.area, a._count]));
+  const region: Record<string, number> = {};
+  const ww = regionRows.filter((r) => r.regions.includes(",WW,")).reduce((n, r) => n + r._count, 0);
+  for (const r of regionRows) for (const code of r.regions.split(",").filter(Boolean)) if (code !== "WW") region[code] = (region[code] ?? 0) + r._count;
+  for (const code of Object.keys(region)) region[code] += ww;
+  region.WW = ww;
+  return { area, region };
+}
+
 /** First real sentence(s) of the posting for the card (headings and bullets skipped). */
 export function summaryOf(text: string) {
   const para = toBlocks(text).find((b) => b.kind === "p" && b.lines.join(" ").length > 80)?.lines.join(" ") ?? text.replace(/\s+/g, " ");

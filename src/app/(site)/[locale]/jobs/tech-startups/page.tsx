@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { JobCard } from "@/components/job-card";
+import { FilterMenu } from "@/components/filter-menu";
+import { Pagination } from "@/components/pagination";
 import { localizedPath } from "@/lib/seo";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
-import { listTechJobs } from "@/lib/tech-jobs/queries";
+import { listTechJobs, techFacetCounts } from "@/lib/tech-jobs/queries";
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { TECH_LIST_INDEXED, techCopy } from "@/lib/tech-jobs/copy";
 import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
@@ -53,21 +55,15 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
   const region = (TECH_REGIONS as readonly string[]).includes(sp.region ?? "") ? sp.region : undefined;
   const p = pageOf(sp.page);
   const c = techCopy(locale);
-  const data = await listTechJobs({ q, area, region }, p);
+  const [data, counts] = await Promise.all([listTechJobs({ q, area, region }, p), techFacetCounts()]);
   if (p > data.totalPages) notFound();
   const href = (over: { page?: number; area?: string | null; region?: string | null }) => {
     const next = { q, area: over.area === undefined ? area : over.area ?? undefined, region: over.region === undefined ? region : over.region ?? undefined, page: over.page ?? 1 };
     const qs = new URLSearchParams({ ...(next.q && { q: next.q }), ...(next.area && { area: next.area }), ...(next.region && { region: next.region }), ...(next.page > 1 && { page: String(next.page) }) });
     return `${techListPath(locale)}${qs.size ? `?${qs}` : ""}`;
   };
-  const chip = (on: boolean) => `rounded-full border px-3 py-1 text-xs font-medium ${on ? "border-accent bg-accent-soft text-accent-strong" : "border-line text-text-muted hover:border-accent/50 hover:text-text"}`;
-  const chipRow = (label: string, current: string | undefined, values: readonly string[], names: Record<string, string>, key: "area" | "region") => (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={label}>
-      <span className="text-sm text-text-muted">{label}:</span>
-      <a href={href({ [key]: null })} aria-current={!current ? "true" : undefined} className={chip(!current)}>{c.all}</a>
-      {values.map((v) => <a key={v} href={href({ [key]: v })} aria-current={current === v ? "true" : undefined} className={chip(current === v)}>{names[v]}</a>)}
-    </div>
-  );
+  /** Same URL without the locale prefix, for the shared Link-based menus and pagination. */
+  const path = (over: Parameters<typeof href>[0]) => href(over).replace(/^\/(pt|es|fr|de|it|hi)(?=\/)/, "");
   return (
     <Container className="py-14 sm:py-20">
       <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
@@ -82,10 +78,18 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
         {region && <input type="hidden" name="region" value={region} />}
         <button type="submit" className="shrink-0 rounded-full bg-accent-button px-5 py-3 text-sm font-semibold text-white hover:opacity-90">{c.searchButton}</button>
       </form>
-      <div className="mt-8 grid gap-3">
-        {chipRow(c.area, area, TECH_AREAS, c.areas, "area")}
-        {chipRow(c.region, region, TECH_REGIONS, c.regions, "region")}
-      </div>
+      <nav aria-label={c.filters} className="mt-8">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
+          <FilterMenu label={c.area} closeLabel={c.close} items={[
+            ...(area ? [{ href: path({ area: null }), label: c.all }] : []),
+            ...TECH_AREAS.map((v) => ({ href: path({ area: v }), label: c.areas[v], count: counts.area[v] ?? 0, active: area === v })),
+          ]} />
+          <FilterMenu label={c.region} closeLabel={c.close} items={[
+            ...(region ? [{ href: path({ region: null }), label: c.all }] : []),
+            ...TECH_REGIONS.map((v) => ({ href: path({ region: v }), label: c.regions[v], count: counts.region[v] ?? 0, active: region === v })),
+          ]} />
+        </div>
+      </nav>
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         <span className="text-text-muted" role="status">{c.results(data.total)}</span>
         {(q || area || region) && <a href={techListPath(locale)} className="font-semibold text-accent-strong hover:underline">{c.clear}</a>}
@@ -101,13 +105,7 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
           ))}
         </div>
       )}
-      {data.totalPages > 1 && (
-        <nav aria-label={c.page(p, data.totalPages)} className="mt-12 flex items-center justify-between text-sm">
-          {p > 1 ? <a href={href({ page: p - 1 })} rel="prev" className="font-medium text-text-muted hover:text-text">← {c.prev}</a> : <span />}
-          <span className="text-text-muted">{c.page(p, data.totalPages)}</span>
-          {p < data.totalPages ? <a href={href({ page: p + 1 })} rel="next" className="font-medium text-text-muted hover:text-text">{c.next} →</a> : <span />}
-        </nav>
-      )}
+      <Pagination locale={locale} page={p} totalPages={data.totalPages} hrefFor={(n) => path({ page: n })} />
     </Container>
   );
 }

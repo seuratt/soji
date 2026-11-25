@@ -21,6 +21,18 @@ type Props = { params: Promise<{ locale: string; slug: string }>; searchParams: 
 /** A short one-line paragraph without closing punctuation reads as a section title ("About the role", "Requirements:"). */
 const isSubheading = (lines: string[]) => lines.length === 1 && lines[0].length <= 70 && !/[.,;!?]$/.test(lines[0]);
 
+/** SOJI Pro, above the apply button (desktop) and right under the role header (mobile). */
+function ProCard({ c, href }: { c: ReturnType<typeof techCopy>; href: string }) {
+  return (
+    <section className="rounded-2xl border border-accent/50 bg-gradient-to-br from-accent/25 via-accent-soft to-transparent p-5">
+      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent-strong"><span aria-hidden>✨</span> SOJI Pro</p>
+      <h2 className="mt-2 text-lg font-semibold leading-snug text-text">{c.proTitle}</h2>
+      <p className="mt-2 text-sm text-text-muted">{c.proBody}</p>
+      <a href={href} className="mt-4 inline-flex w-full items-center justify-center rounded-full border border-accent bg-paper/40 px-4 py-2.5 text-sm font-semibold text-text hover:bg-accent-soft">{c.proCta} →</a>
+    </section>
+  );
+}
+
 const prefixed = (locale: string, path: string) => `${locale === "en" ? "" : `/${locale}`}${path}`;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -114,10 +126,10 @@ export default async function TechJobPage({ params, searchParams }: Props) {
             <div><dt className="inline">{c.posted}: </dt><dd className="inline text-text">{formatDate(job.postedAt ?? job.firstSeenAt, locale)}</dd></div>
             <div><dt className="inline">{c.checked}: </dt><dd className="inline text-text">{formatDate(job.lastSeenAt, locale)}</dd></div>
           </dl>
+          <div className="mt-6 lg:hidden"><ProCard c={c} href={prefixed(locale, "/pro?src=tech-job")} /></div>
           <section className="mt-8 rounded-2xl border border-line p-5">
             <h2 className="text-sm font-semibold text-text">{c.where}</h2>
             <p className="mt-2 text-sm text-text-muted">{where}</p>
-            <p className="mt-2 text-sm text-text-muted">{c.eligibilityPro}</p>
           </section>
           <section className="mt-10">
             <h2 className="text-xl font-semibold text-text">{c.description}</h2>
@@ -132,6 +144,7 @@ export default async function TechJobPage({ params, searchParams }: Props) {
           <p className="mt-2 text-xs text-text-muted">{c.removal}</p>
         </article>
         <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+          <div className="mb-5"><ProCard c={c} href={prefixed(locale, "/pro?src=tech-job")} /></div>
           <TechApplyButton {...apply} />
           <p className="mt-6 text-center text-xs text-text-muted"><a href={techListPath(locale)} className="hover:text-text">{c.more}</a></p>
         </aside>

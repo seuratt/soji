@@ -130,7 +130,11 @@ O objetivo é pôr em produção todo o código feito desde 18/11 (último deplo
 - [ ] Backup completo do MySQL de produção (Hostinger) + dump local cifrado
 - [ ] Stripe em modo de teste OK (checkout, webhook, reconciliação)
 - [ ] Google OAuth real configurado para o domínio (se for usado no lançamento)
-- [ ] Mensagem de manutenção pronta em EN/PT/ES
+- [x] Mensagem de manutenção pronta em EN/PT/ES (no código, 25/11)
+- [ ] ⚠️ **OBRIGATÓRIO.** No Supabase de produção (`wecmvpibpwvdrvgmythb`), em Authentication › URL Configuration:
+  - Site URL = `https://hiring.sojistudio.com`;
+  - em Redirect URLs, juntar `https://hiring.sojistudio.com/auth/callback**`.
+  Sem isto, o link de confirmação do email vai para o localhost. Confirmar com um registo de teste logo a seguir ao corte.
 
 ### Durante (alvo: 15 a 30 min)
 1. [ ] Ligar o modo de manutenção da app/Academy
@@ -212,7 +216,7 @@ O código da fase D está feito no commit `bf81724` e as correções da QA no `c
 
 ### Variáveis (a API da Hostinger substitui a lista toda)
 - [ ] Deploy da fase D **sem** `APP_DB_PROD_ALLOWED` e com `APP_DB=mysql`. Assim nada muda.
-- [ ] No corte (fase E/G): `APP_DB=supabase`, `APP_DB_PROD_ALLOWED=1`, `APP_SUPABASE_AUTH=1` e `APP_AUTH_ORIGIN=https://hiring.sojistudio.com`. Este último tem de coincidir com o host de `SITE_URL`.
+- [ ] No corte (fase E/G): `APP_DB=supabase`, `APP_DB_PROD_ALLOWED=1` e `APP_SUPABASE_AUTH=1`. Não é preciso `APP_AUTH_ORIGIN`: desde o `58a5cb6`, a produção usa o próprio site. Se a variável for definida, tem de ser exatamente `https://hiring.sojistudio.com`.
 - [ ] No Supabase de produção, em Auth › URL Configuration, juntar `https://hiring.sojistudio.com/auth/callback**` aos redirect URLs. Sem isto, o link de confirmação vai para o localhost.
 
 ### Manutenção (no corte e na reversão)
@@ -235,7 +239,7 @@ O código da fase D está feito no commit `bf81724` e as correções da QA no `c
 - [ ] Desligar a manutenção.
 
 ### Exceções da QA à espera do Pedro (ver `soji-app/QA_F1.md` §7)
-- [ ] A meta de 95 % do MM só se mede em produção.
+- [x] A meta de 95 % do MM só se mede em produção (aceite).
 - [ ] Os 2 cliques do cancelamento dependem do portal Stripe live.
-- [ ] Os emails do trial estão desligados.
-- [ ] A regra de elegibilidade grátis/Pro mudou depois do §17.
+- [x] Os emails do trial ficam desligados até ligar a faturação (aceite).
+- [x] A regra de elegibilidade grátis/Pro mudou depois do §17 (aceite).

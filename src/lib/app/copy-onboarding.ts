@@ -28,7 +28,7 @@ export const ONBOARDING_COPY: Record<AppLocale, C> = {
     s2: { title: "Is this right?", body: "This is what we read. You can change any of it later in your profile.", roles: "Roles", skills: "Skills", languages: "Languages", nothing: "Nothing found yet. You can add it in your profile.", save: "Looks right" },
     s3: { title: "What are you looking for?", body: "Pick up to 5 kinds of work, your field, and your minimum rate." },
     s4: { title: "Where can you work?", body: "Your country and languages decide which jobs you can apply to." },
-    s5: { title: "Your first matches", body: "Open roles on SOJI that fit your profile now. Your full weekly Market Match arrives on Monday at 08:00 (Lisbon).", none: "No open role fits your profile right now. We check again every day.", score: "fit", open: "View job", next: "Next weekly Market Match: Monday 08:00" },
+    s5: { title: "Your first matches", body: "Open roles on SOJI that fit your profile now. Open one to see it and prepare your CV and message with AI.", none: "No open role fits your profile right now. We check again every day.", score: "fit", open: "View job", next: "Your 10 picks for the week: Monday 08:00" },
     locked: { title: "Your profile is ready", body: "SOJI Pro · Up to 10 jobs a week, depending on the matching opportunities available. Tailored CV and message available after validation. 7 days free, no card.", aiNote: "The AI review of your CV comes with Pro, not with the 7 free days.", cta: "Start 7 days free", later: "Go to the home page" },
   },
   pt: {
@@ -42,7 +42,7 @@ export const ONBOARDING_COPY: Record<AppLocale, C> = {
     s2: { title: "Está certo?", body: "Isto é o que lemos. Podes mudar qualquer coisa mais tarde no perfil.", roles: "Funções", skills: "Skills", languages: "Línguas", nothing: "Ainda não encontrámos nada. Podes adicionar no perfil.", save: "Está certo" },
     s3: { title: "O que procuras?", body: "Escolhe até 5 tipos de trabalho, a tua área e a tarifa mínima." },
     s4: { title: "Onde podes trabalhar?", body: "O teu país e as tuas línguas decidem a que vagas te podes candidatar." },
-    s5: { title: "Os teus primeiros matches", body: "Vagas abertas na SOJI que servem ao teu perfil agora. O Market Match semanal completo chega à segunda às 08:00 (Lisboa).", none: "Nenhuma vaga aberta serve ao teu perfil neste momento. Voltamos a ver todos os dias.", score: "compatibilidade", open: "Ver vaga", next: "Próximo Market Match semanal: segunda às 08:00" },
+    s5: { title: "Os teus primeiros matches", body: "Vagas abertas na SOJI que servem ao teu perfil agora. Abre uma para a ver e preparar o CV e a mensagem com IA.", none: "Nenhuma vaga aberta serve ao teu perfil neste momento. Voltamos a ver todos os dias.", score: "compatibilidade", open: "Ver vaga", next: "As tuas 10 vagas da semana: segunda às 08:00" },
     locked: { title: "O teu perfil está pronto", body: "SOJI Pro · Até 10 vagas por semana, conforme as oportunidades compatíveis disponíveis. CV e mensagem disponíveis após validação. 7 dias grátis, sem cartão.", aiNote: "A revisão IA do CV vem com o Pro, não está nos 7 dias grátis.", cta: "Experimentar 7 dias grátis", later: "Ir para o início" },
   },
   es: {
@@ -56,7 +56,7 @@ export const ONBOARDING_COPY: Record<AppLocale, C> = {
     s2: { title: "¿Es correcto?", body: "Esto es lo que leímos. Puedes cambiar cualquier cosa después en tu perfil.", roles: "Puestos", skills: "Skills", languages: "Idiomas", nothing: "Aún no encontramos nada. Puedes añadirlo en tu perfil.", save: "Es correcto" },
     s3: { title: "¿Qué buscas?", body: "Elige hasta 5 tipos de trabajo, tu área y tu tarifa mínima." },
     s4: { title: "¿Dónde puedes trabajar?", body: "Tu país y tus idiomas deciden a qué ofertas puedes presentarte." },
-    s5: { title: "Tus primeros matches", body: "Ofertas abiertas en SOJI que encajan con tu perfil ahora. Tu Market Match semanal completo llega el lunes a las 08:00 (Lisboa).", none: "Ninguna oferta abierta encaja con tu perfil ahora. Volvemos a mirar cada día.", score: "encaje", open: "Ver oferta", next: "Próximo Market Match semanal: lunes 08:00" },
+    s5: { title: "Tus primeros matches", body: "Ofertas abiertas en SOJI que encajan con tu perfil ahora. Abre una para verla y preparar el CV y el mensaje con IA.", none: "Ninguna oferta abierta encaja con tu perfil ahora. Volvemos a mirar cada día.", score: "encaje", open: "Ver oferta", next: "Tus 10 ofertas de la semana: lunes a las 08:00" },
     locked: { title: "Tu perfil está listo", body: "SOJI Pro · Hasta 10 ofertas semanales, según las oportunidades compatibles disponibles. CV y mensaje adaptados disponibles tras su validación. 7 días gratis, sin tarjeta.", aiNote: "La revisión IA del CV viene con Pro, no está en los 7 días gratis.", cta: "Probar 7 días gratis", later: "Ir al inicio" },
   },
 };

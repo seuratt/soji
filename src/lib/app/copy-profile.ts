@@ -26,7 +26,7 @@ type C = {
 export const PROFILE_COPY: Record<AppLocale, C> = {
   en: {
     title: "Profile",
-    intro: "Your professional details. The weekly Market Match and job alerts use them.",
+    intro: "Your professional details. Your picks for you, job alerts and AI preparations use them.",
     complete: "Profile {n}% complete",
     tabs: { about: "About", experience: "Experience", education: "Education", skills: "Skills & certificates", preferences: "Preferences", eligibility: "Eligibility", links: "Links" },
     save: "Save",
@@ -47,7 +47,7 @@ export const PROFILE_COPY: Record<AppLocale, C> = {
   },
   pt: {
     title: "Perfil",
-    intro: "Os teus dados profissionais. O Market Match semanal e os alertas de vagas usam-nos.",
+    intro: "Os teus dados profissionais. As vagas para ti, os alertas e as preparações com IA usam-nos.",
     complete: "Perfil {n}% completo",
     tabs: { about: "Dados", experience: "Experiência", education: "Educação", skills: "Skills e certificados", preferences: "Preferências", eligibility: "Elegibilidade", links: "Links" },
     save: "Guardar",
@@ -68,7 +68,7 @@ export const PROFILE_COPY: Record<AppLocale, C> = {
   },
   es: {
     title: "Perfil",
-    intro: "Tus datos profesionales. El Market Match semanal y las alertas de ofertas los usan.",
+    intro: "Tus datos profesionales. Tus ofertas para ti, las alertas y las preparaciones con IA los usan.",
     complete: "Perfil {n}% completo",
     tabs: { about: "Datos", experience: "Experiencia", education: "Educación", skills: "Skills y certificados", preferences: "Preferencias", eligibility: "Elegibilidad", links: "Enlaces" },
     save: "Guardar",

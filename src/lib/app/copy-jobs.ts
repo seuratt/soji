@@ -54,10 +54,10 @@ type C = {
 
 export const JOBS_COPY: Record<AppLocale, C> = {
   en: {
-    title: "SOJI jobs",
-    intro: "Every open role on SOJI. The ones that fit your profile come first, with what the ad says about who can apply.",
+    title: "Jobs",
+    intro: "Remote roles on SOJI and at tech companies and startups. Open one to see it and prepare your CV and message with AI.",
     search: "Search title or company…",
-    filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "Fit my profile", tech: "Tech & Startups", prepared: "Prepared" },
+    filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "For you", tech: "Tech & Startups", prepared: "Prepared" },
     prep: { ready: "CV + message ready", running: "Preparing…" },
     source: { tech: "Tech & Startups" },
     hideNo: "Hide the ones I cannot apply to",
@@ -103,10 +103,10 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     locked: { title: "See the jobs that fit you", body: "Roles matched to your profile, with what each ad says about who can apply, and alerts by e-mail. The jobs stay open on the site; Pro picks the ones for you and tells you if you can apply.", cta: "Start 7 days free", note: "No card needed. Then €19/month." },
   },
   pt: {
-    title: "Vagas SOJI",
-    intro: "Todas as vagas abertas na SOJI. As que servem ao teu perfil aparecem primeiro, com o que o anúncio diz sobre quem se pode candidatar.",
+    title: "Vagas",
+    intro: "Vagas remotas da SOJI e de empresas tech e startups. Abre uma para a ver e preparar o CV e a mensagem com IA.",
     search: "Procurar título ou empresa…",
-    filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Servem ao meu perfil", tech: "Tech & Startups", prepared: "Preparadas" },
+    filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
     prep: { ready: "CV + mensagem prontos", running: "A preparar…" },
     source: { tech: "Tech & Startups" },
     hideNo: "Esconder as que não posso",
@@ -152,10 +152,10 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     locked: { title: "Vê as vagas que te servem", body: "Vagas escolhidas para o teu perfil, com o que cada anúncio diz sobre quem se pode candidatar, e alertas por e-mail. As vagas continuam abertas no site; o Pro escolhe as que servem a ti e diz-te se podes candidatar-te.", cta: "Experimentar 7 dias grátis", note: "Sem cartão. Depois 19 €/mês." },
   },
   es: {
-    title: "Ofertas SOJI",
-    intro: "Todas las ofertas abiertas en SOJI. Las que encajan con tu perfil salen primero, con lo que dice el anuncio sobre quién puede presentarse.",
+    title: "Ofertas",
+    intro: "Ofertas remotas de SOJI y de empresas tech y startups. Abre una para verla y preparar el CV y el mensaje con IA.",
     search: "Buscar título o empresa…",
-    filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Encajan con mi perfil", tech: "Tech & Startups", prepared: "Preparadas" },
+    filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
     prep: { ready: "CV + mensaje listos", running: "Preparando…" },
     source: { tech: "Tech & Startups" },
     hideNo: "Ocultar las que no puedo",

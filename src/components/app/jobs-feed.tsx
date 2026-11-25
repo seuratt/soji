@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { Pill, EmptyState, type PillTone } from "./states";
 import { TopBanner } from "./top-banner";
 import { JobPanel } from "./job-panel";
+import { pickForYou } from "@/lib/app/for-you-pick";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { createApplication } from "@/app/actions/app-applications";
@@ -116,11 +117,15 @@ export function JobsFeed({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | "match" | "ok" | "check" | "new" | "tech" | "prepared">("all");
-  const [hideNo, setHideNo] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
   const pathname = usePathname();
   const params = useSearchParams();
+  // "For you" (audit 2026-11-25 step 5): the 10 best fits of the week, the default view for paid plans with a profile.
+  const forYouTop = new Set(pickForYou(jobs).map((j) => j.slug));
+  const [filter, setFilter] = useState<"all" | "match" | "ok" | "check" | "new" | "tech" | "prepared">(
+    scored && hasProfile && forYouTop.size > 0 && params.get("view") !== "all" ? "match" : "all",
+  );
+  const [hideNo, setHideNo] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
   const open = params.get("job");
   const pushed = useRef(false);
   // ?job=<slug> opens the panel: links from emails and notifications land on the role, and "back" closes it.
@@ -157,7 +162,7 @@ export function JobsFeed({
 
   const shown = jobs.filter(
     (j) =>
-      (filter === "all" || (filter === "new" ? isNew(j.createdAt) : filter === "match" ? j.matched : filter === "tech" ? j.source === "tech" : filter === "prepared" ? !!prepared[j.slug] : j.elig?.status === filter)) &&
+      (filter === "all" || (filter === "new" ? isNew(j.createdAt) : filter === "match" ? forYouTop.has(j.slug) : filter === "tech" ? j.source === "tech" : filter === "prepared" ? !!prepared[j.slug] : j.elig?.status === filter)) &&
       (!hideNo || j.elig?.status !== "no") &&
       (!q || `${j.title} ${j.company}`.toLowerCase().includes(q.toLowerCase())),
   );

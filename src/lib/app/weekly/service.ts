@@ -96,7 +96,10 @@ export async function queueExtraMatch(accountId: string, now: Date): Promise<"qu
 
 /** Trial started mid-week (§9.6): a first match that does not wait for Monday (priority, delivered as soon as READY). */
 export async function queueTrialFirstMatch(accountId: string, now: Date) {
-  return queueWeek(now, { onlyAccountId: accountId, priority: 1 });
+  // Audit 2026-11-25 step 5: the free week starts with AI preparation per role (2) instead of a first AI Market Match.
+  void accountId;
+  void now;
+  return { weekOf: "", queued: 0, skipped: 0 };
 }
 
 export type AgentItem = {

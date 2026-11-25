@@ -88,7 +88,7 @@ function navGroups(c: Copy, base: string, hidden: string[] = []): { label: strin
 
 /**
  * Menu by the person's journey (council 2026-11-18): find → apply → work → get paid. Pages that belong together are one entry
- * with tabs on top (SECTIONS): Jobs = Market Match + all jobs; CV = profile + versions + check; Platforms = platforms + work;
+ * with tabs on top (SECTIONS): Jobs = jobs (For you, all, prepared) + scam check; CV = profile + versions + check; Platforms = platforms + work;
  * Money = finance + calculator. Every page keeps its own address.
  */
 function allGroups(c: Copy, base: string): { label: string | null; items: Item[] }[] {
@@ -103,7 +103,7 @@ function allGroups(c: Copy, base: string): { label: string | null; items: Item[]
     {
       label: c.nav.groups.search,
       items: [
-        { key: "matches", href: `${base}/matches`, label: c.nav.jobsSection, icon: Sparkles, match: [`${base}/jobs`, `${base}/scam-check`] },
+        { key: "matches", href: `${base}/jobs`, label: c.nav.jobsSection, icon: Sparkles, match: [`${base}/matches`, `${base}/scam-check`] },
         { key: "applications", href: `${base}/applications`, label: c.nav.applications, icon: KanbanSquare, feature: "applications", match: [`${base}/interview`] },
         { key: "profile", href: `${base}/profile`, label: c.nav.cv, icon: Files, match: [`${base}/cv`, `${base}/cv-check`, `${base}/human-review`] },
       ],
@@ -131,7 +131,6 @@ function allGroups(c: Copy, base: string): { label: string | null; items: Item[]
 function sections(c: Copy, base: string): { key: string; href: string; label: string }[][] {
   return [
     [
-      { key: "matches", href: `${base}/matches`, label: c.nav.matches },
       { key: "jobs", href: `${base}/jobs`, label: c.nav.allJobs },
       { key: "scam-check", href: `${base}/scam-check`, label: c.nav.scamCheck },
     ],
@@ -386,7 +385,7 @@ function TabBar({ copy, base, locked }: ShellProps) {
     : { href: `${base}/platforms`, label: copy.nav.platforms, icon: Layers, match: [`${base}/work`] };
   const tabs: { href: string; label: string; icon: LucideIcon; match?: string[] }[] = [
     { href: base, label: copy.nav.today, icon: LayoutDashboard },
-    { href: `${base}/matches`, label: copy.nav.jobsSection, icon: Sparkles, match: [`${base}/jobs`, `${base}/scam-check`] },
+    { href: `${base}/jobs`, label: copy.nav.jobsSection, icon: Sparkles, match: [`${base}/matches`, `${base}/scam-check`] },
     { href: `${base}/applications`, label: copy.nav.applications, icon: KanbanSquare },
     work,
   ];

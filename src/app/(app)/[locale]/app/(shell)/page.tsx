@@ -169,10 +169,10 @@ export default async function AppHome({
       jobsForAccount(account.id, l, 40, { early: ent.paid }),
       appDb().proApplication.findMany({ where: { accountId: account.id } }),
       loadProfile(account.id),
-      // This week's Market Match, when it is already delivered (council 2026-11-18: "your Market Match is ready").
+      // This week's picks for you, once sent (audit 2026-11-25 step 5; older weeks were Market Match deliveries).
       ent.can("weeklyMatch", "view")
         ? appDb().weeklyMatch.findFirst({
-            where: { accountId: account.id, status: "DELIVERED", deliveredAt: { gte: new Date(now.getTime() - 7 * DAY) } },
+            where: { accountId: account.id, status: { in: ["DIGEST", "DELIVERED"] }, deliveredAt: { gte: new Date(now.getTime() - 7 * DAY) } },
             orderBy: { weekOf: "desc" },
             select: { id: true, jobs: true },
           })
@@ -281,7 +281,7 @@ export default async function AppHome({
         tone: "brand" as const,
       })),
     ...(mm && Array.isArray(mm.jobs) && mm.jobs.length > 0
-      ? [{ id: "mm", title: t.mmReady, sub: t.mmReadySub.replace("{n}", String(mm.jobs.length)), href: appPath(l, "/matches"), cta: t.mmOpen, tone: "brand" as const }]
+      ? [{ id: "mm", title: t.mmReady, sub: t.mmReadySub.replace("{n}", String(mm.jobs.length)), href: appPath(l, "/jobs?view=foryou"), cta: t.mmOpen, tone: "brand" as const }]
       : []),
     ...apps
       .filter((a) => a.status === "APPLIED" && a.remindAt && a.remindAt.getTime() <= now.getTime() + 2 * DAY)
@@ -354,7 +354,7 @@ export default async function AppHome({
             bodyClassName="p-0"
             action={
               <Button asChild variant="outline" size="sm">
-                <Link href={appPath(l, "/jobs")}>{c.cards.seeAll}</Link>
+                <Link href={appPath(l, "/jobs?view=foryou")}>{c.cards.seeAll}</Link>
               </Button>
             }
           >
@@ -374,10 +374,8 @@ export default async function AppHome({
             ) : (
               <ul className="divide-y">
                 {jobs.slice(0, 3).map((j) => (
-                  <li
-                    key={j.slug}
-                    className="flex items-center gap-3 px-5 py-3.5"
-                  >
+                  <li key={j.slug}>
+                    <Link href={appPath(l, `/jobs?job=${encodeURIComponent(j.slug)}`)} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50">
                     <span
                       className={`grid size-10 shrink-0 place-items-center rounded-lg font-semibold tabular-nums ${j.score >= 85 ? "bg-brand-soft text-brand" : "bg-muted"}`}
                     >
@@ -401,6 +399,7 @@ export default async function AppHome({
                     >
                       {JOBS_COPY[l].elig[j.elig.status]}
                     </Pill>
+                  </Link>
                   </li>
                 ))}
               </ul>

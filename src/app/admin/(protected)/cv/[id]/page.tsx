@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
-import { adminDeleteCv, adminPack, adminResendCvDelivery, adminReviewCv } from "@/app/admin/actions";
+import { adminDeleteCv, adminPack, adminResendCvDelivery, adminResendCvResult, adminReviewCv } from "@/app/admin/actions";
 import { packJobs } from "@/lib/cv/pack";
 import { absoluteUrl } from "@/lib/site";
 import { extraOf, validationSource } from "@/lib/cv/extra";
@@ -57,6 +57,12 @@ export default async function AdminCvDetail({ params, searchParams }: { params: 
           <form action={adminResendCvDelivery}>
             <input type="hidden" name="id" value={r.id} />
             <Button type="submit" size="sm">Resend delivery email</Button>
+          </form>
+        )}
+        {r.status !== "PURGED" && r.ruleResult != null && (
+          <form action={adminResendCvResult}>
+            <input type="hidden" name="id" value={r.id} />
+            <Button type="submit" variant="outline" size="sm">Resend result email</Button>
           </form>
         )}
         {r.status !== "PURGED" && (

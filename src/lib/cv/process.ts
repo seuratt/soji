@@ -104,19 +104,29 @@ export async function completeCvReview(id: string): Promise<boolean> {
     await prisma.cvReview.update({ where: { id }, data: { matchCount: matched.length, matchedJobIds: matched.slice(0, 20).map((m) => m.job.id) } }).catch(() => {});
   }
   try {
-    // With answers, the email carries the best match (as the free page does); without, the field's newest roles.
-    const jobs = prefs ? matched.slice(0, 1).map((m) => m.job) : await relevantJobs(row.targetField, row.reportLocale);
-    const emailJobs: EmailJob[] = jobs.map((j) => ({
-      title: j.translation?.title ?? j.slug,
-      company: j.company,
-      url: absoluteUrl(localizedPath(row.reportLocale, `jobs/${j.slug}`)),
-    }));
-    const confirmUrl = row.consentNewsletterAt && row.verifyToken ? absoluteUrl(localizedPath(row.reportLocale, `cv-review/verify/${row.verifyToken}`)) : undefined;
-    await sendResultEmail({ email: row.email, reportLocale: row.reportLocale, token: row.token, targetField: row.targetField }, analysis, emailJobs, confirmUrl);
+    await sendCvResultCopy(row, analysis, matched.map((m) => m.job), !!prefs);
   } catch (e) {
-    console.error("cv-review: result email failed", e instanceof Error ? e.message : e);
+    const why = e instanceof Error ? e.message : String(e);
+    console.error("cv-review: result email failed", why);
+    // Visible on the admin CV page, which can send it again ("Resend result email").
+    await prisma.cvEvent.create({ data: { cvId: id, to: "EMAIL_FAILED", note: `result: ${why}`.slice(0, 190) } }).catch(() => {});
   }
   return true;
+}
+
+type ResultRow = { id: string; email: string; reportLocale: string; token: string; targetField: string; consentNewsletterAt: Date | null; verifyToken: string | null };
+
+/** The copy of the free result by email (with the newsletter confirmation link when the box was ticked). Throws when it fails. */
+export async function sendCvResultCopy(row: ResultRow, analysis: Parameters<typeof sendResultEmail>[1], matchedJobs: Awaited<ReturnType<typeof relevantJobs>>, withAnswers: boolean) {
+  // With answers, the email carries the best match (as the free page does); without, the field's newest roles.
+  const jobs = withAnswers ? matchedJobs.slice(0, 1) : await relevantJobs(row.targetField, row.reportLocale);
+  const emailJobs: EmailJob[] = jobs.map((j) => ({
+    title: j.translation?.title ?? j.slug,
+    company: j.company,
+    url: absoluteUrl(localizedPath(row.reportLocale, `jobs/${j.slug}`)),
+  }));
+  const confirmUrl = row.consentNewsletterAt && row.verifyToken ? absoluteUrl(localizedPath(row.reportLocale, `cv-review/verify/${row.verifyToken}`)) : undefined;
+  await sendResultEmail({ email: row.email, reportLocale: row.reportLocale, token: row.token, targetField: row.targetField }, analysis, emailJobs, confirmUrl);
 }
 
 /**

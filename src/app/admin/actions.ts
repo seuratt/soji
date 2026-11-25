@@ -696,6 +696,30 @@ export async function adminResendCvDelivery(formData: FormData) {
   back("Delivery email sent again.");
 }
 
+/** Sends the free result copy again (e.g. after "Connection closed unexpectedly", 2026-11-25). Same content as the first send. */
+export async function adminResendCvResult(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const back = (msg: string) => redirect(`/admin/cv/${id}?msg=${encodeURIComponent(msg.slice(0, 300))}`);
+  const row = await prisma.cvReview.findUnique({ where: { id } });
+  if (!row) redirect("/admin/cv");
+  if (row.status === "PURGED" || !row.ruleResult) back("No result to send: the request has no analysis or its data was deleted.");
+  const { sendCvResultCopy } = await import("@/lib/cv/process");
+  const { sojiMatches } = await import("@/lib/cv/match");
+  const { parsePrefs } = await import("@/lib/cv/prefs");
+  const prefs = parsePrefs(row.prefs as Record<string, unknown> | null);
+  const matched = prefs && row.extractedText ? await sojiMatches(prefs, row.targetField, row.reportLocale, row.extractedText).catch(() => []) : [];
+  try {
+    await sendCvResultCopy(row, row.ruleResult as never, matched.map((m) => m.job), matched.length > 0);
+  } catch (e) {
+    const why = e instanceof Error ? e.message : "unknown";
+    await prisma.cvEvent.create({ data: { cvId: id, to: "EMAIL_FAILED", note: `result resend: ${why}`.slice(0, 190) } }).catch(() => {});
+    back(`Email not sent: ${why}`);
+  }
+  await prisma.cvEvent.create({ data: { cvId: id, to: "EMAIL_RESENT", note: "result email resent by admin" } }).catch(() => {});
+  back("Result email sent again.");
+}
+
 /**
  * One email to everyone who clicked "tell me when it's ready" and has not paid: only with payments really on (live key),
  * once per address (WAITLIST_SENT event), never to anonymised rows.

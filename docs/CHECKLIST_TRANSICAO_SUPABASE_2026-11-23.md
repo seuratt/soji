@@ -240,6 +240,6 @@ O código da fase D está feito no commit `bf81724` e as correções da QA no `c
 
 ### Exceções da QA à espera do Pedro (ver `soji-app/QA_F1.md` §7)
 - [x] A meta de 95 % do MM só se mede em produção (aceite).
-- [ ] Os 2 cliques do cancelamento dependem do portal Stripe live.
+- [x] Cancelamento pelo portal Stripe: opção A aceite. Os 6 portais live estão em `at_period_end` (verificado a 25/11).
 - [x] Os emails do trial ficam desligados até ligar a faturação (aceite).
 - [x] A regra de elegibilidade grátis/Pro mudou depois do §17 (aceite).

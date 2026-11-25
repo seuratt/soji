@@ -11,7 +11,28 @@ export async function register() {
   // logged "failed to get redirect response: fetch failed" after every admin action. Prefer IPv4 and use 127.0.0.1.
   const dns = await import("node:dns");
   dns.setDefaultResultOrder("ipv4first");
-  if (process.env.__NEXT_PRIVATE_ORIGIN) process.env.__NEXT_PRIVATE_ORIGIN = process.env.__NEXT_PRIVATE_ORIGIN.replace("://localhost:", "://127.0.0.1:");
+  // Next may set the origin after this hook (when the server starts listening), so pin it now and again shortly after.
+  const pin = () => {
+    const before = process.env.__NEXT_PRIVATE_ORIGIN;
+    const port = process.env.PORT || (before && /:(\d+)$/.exec(before)?.[1]) || "3000";
+    // Reach the server on the address it listens on: all IPv4 interfaces (the host, HOSTNAME=0.0.0.0) → 127.0.0.1.
+    const bind = process.env.HOSTNAME?.trim();
+    const host = !bind || bind === "0.0.0.0" ? "127.0.0.1" : bind === "::" ? "[::1]" : bind;
+    process.env.__NEXT_PRIVATE_ORIGIN = `http://${host}:${port}`;
+    return before;
+  };
+  const initial = pin();
+  setTimeout(async () => {
+    const later = pin();
+    // One diagnostic line per start: which origin Next had chosen and whether the server can reach itself on the pinned one.
+    try {
+      const r = await fetch(`${process.env.__NEXT_PRIVATE_ORIGIN}/robots.txt`, { signal: AbortSignal.timeout(5000) });
+      console.log("[origin] pinned", process.env.__NEXT_PRIVATE_ORIGIN, "was", initial ?? "unset", "/", later ?? "unset", "self-fetch", r.status);
+    } catch (e) {
+      const cause = (e as { cause?: { code?: string; message?: string } }).cause;
+      console.error("[origin] self-fetch failed", process.env.__NEXT_PRIVATE_ORIGIN, "was", initial ?? "unset", "/", later ?? "unset", "HOSTNAME", process.env.HOSTNAME ?? "unset", cause?.code ?? cause?.message ?? String(e));
+    }
+  }, 3000);
   if (!process.env.DATABASE_URL || process.env.MIGRATE_ON_START === "off") return;
   // Not awaited: the server accepts requests while the check runs (it is a handful of information_schema reads when nothing is new).
   void import("@/lib/migrate")

@@ -5,6 +5,7 @@ import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { JobsFeed } from "@/components/app/jobs-feed";
+import { preparedRefs } from "@/lib/app/job-prep/service";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +21,11 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
   if (!account) return null;
   // Spec 2026-11-12 §4: everyone sees every open SOJI job; paid plans get score, eligibility, order by profile and alerts.
   const scored = ent.can("alerts", "view");
-  const [jobs, pref, profile] = await Promise.all([
+  const [jobs, pref, profile, prepared] = await Promise.all([
     allJobsForAccount(account.id, l, { scored }),
     appDb().jobAlertPref.findUnique({ where: { accountId: account.id } }),
     appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true } }),
+    ent.paid ? preparedRefs(account.id) : {},
   ]);
   return (
     <JobsFeed
@@ -38,6 +40,7 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
       profileHref={appPath(l, "/profile")}
       statusLabel={APPLICATIONS_COPY[l].status}
       now={new Date().toISOString()}
+      prepared={prepared}
     />
   );
 }

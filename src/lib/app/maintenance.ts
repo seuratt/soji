@@ -31,7 +31,7 @@ export const resetMaintenanceCache = () => { cache = null; };
 
 /** Paths that read or write App/Academy data: pages, their server actions, sessionless support, auth callback and app APIs. */
 const PAGES = /^\/(?:(?:pt|es)\/)?(?:app|academy|ajuda-soji-app)(?:\/|$)|^\/auth\/callback$/;
-const APIS = /^\/api\/(?:app|academy|calendar)\/|^\/api\/cron\/(?:academy-reminders|app-alerts|app-data-cleanup|app-reminders|app-support|app-weekly)(?:\/|$)/;
+const APIS = /^\/api\/(?:app|academy|calendar)\/|^\/api\/cron\/(?:academy-reminders|app-alerts|app-data-cleanup|app-reminders|app-support|app-weekly|job-prep)(?:\/|$)/;
 export const maintenanceScope = (path: string) => (PAGES.test(path) ? "page" : APIS.test(path) ? "api" : null);
 
 const COPY = {

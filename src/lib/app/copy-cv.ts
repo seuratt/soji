@@ -8,7 +8,7 @@ type C = {
   baseLabel: string;
   present: string;
   native: string;
-  source: { BASE: string; MANUAL: string; MM_WEEKLY: string; AI_REVIEW: string; AI_LANG: string };
+  source: { BASE: string; MANUAL: string; MM_WEEKLY: string; AI_REVIEW: string; AI_LANG: string; AI_JOB: string };
   updated: string;
   edit: string;
   duplicate: string;
@@ -97,7 +97,7 @@ export const CV_COPY: Record<AppLocale, C> = {
     baseLabel: "Base CV",
     present: "Present",
     native: "Native",
-    source: { BASE: "From profile", MANUAL: "Copy", MM_WEEKLY: "Market Match", AI_REVIEW: "AI review", AI_LANG: "Other language" },
+    source: { BASE: "From profile", MANUAL: "Copy", MM_WEEKLY: "Market Match", AI_REVIEW: "AI review", AI_LANG: "Other language", AI_JOB: "For a role (AI)" },
     updated: "Updated {date}",
     edit: "Edit",
     duplicate: "Duplicate",
@@ -239,7 +239,7 @@ export const CV_COPY: Record<AppLocale, C> = {
     baseLabel: "CV base",
     present: "Atual",
     native: "Nativo",
-    source: { BASE: "Do perfil", MANUAL: "Cópia", MM_WEEKLY: "Market Match", AI_REVIEW: "Revisão IA", AI_LANG: "Outra língua" },
+    source: { BASE: "Do perfil", MANUAL: "Cópia", MM_WEEKLY: "Market Match", AI_REVIEW: "Revisão IA", AI_LANG: "Outra língua", AI_JOB: "Para uma vaga (IA)" },
     updated: "Atualizado a {date}",
     edit: "Editar",
     duplicate: "Duplicar",
@@ -381,7 +381,7 @@ export const CV_COPY: Record<AppLocale, C> = {
     baseLabel: "CV base",
     present: "Actualidad",
     native: "Nativo",
-    source: { BASE: "Del perfil", MANUAL: "Copia", MM_WEEKLY: "Market Match", AI_REVIEW: "Revisión IA", AI_LANG: "Otro idioma" },
+    source: { BASE: "Del perfil", MANUAL: "Copia", MM_WEEKLY: "Market Match", AI_REVIEW: "Revisión IA", AI_LANG: "Otro idioma", AI_JOB: "Para una oferta (IA)" },
     updated: "Actualizado el {date}",
     edit: "Editar",
     duplicate: "Duplicar",

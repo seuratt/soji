@@ -41,6 +41,7 @@ export const ACCOUNT_TABLES = [
   "jobReport",
   "matchFeedback",
   "aiCvRequest",
+  "jobPrep",
   "proWork",
   "proReminder",
   "proReminderCategory",
@@ -70,7 +71,7 @@ export async function exportAccount(accountId: string) {
     where: { id: accountId },
     select: { entryJobSlug: true, trialCoverage: true, email: true, name: true, locale: true, timezone: true, plan: true, createdAt: true, emailVerifiedAt: true, newsletterOptIn: true, emailPrefs: true, trialUsedAt: true, currentPeriodEnd: true, cvAiConsentAt: true },
   });
-  const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations, proGrants, billing, serviceMessages, subscriptionChanges] = await Promise.all([
+  const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, jobPreps, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations, proGrants, billing, serviceMessages, subscriptionChanges] = await Promise.all([
     appDb().proProfile.findUnique({ where: { accountId } }),
     getCv(accountId),
     appDb().proExperience.findMany({ where: { accountId }, orderBy: { order: "asc" } }),
@@ -88,6 +89,7 @@ export async function exportAccount(accountId: string) {
     appDb().finGoal.findMany({ where: { accountId } }),
     appDb().weeklyMatch.findMany({ where: { accountId }, select: { id: true, weekOf: true, status: true, jobs: true, gaps: true, deliveredAt: true } }),
     appDb().aiCvRequest.findMany({ where: { accountId }, select: { kind: true, targetLocale: true, status: true, versionId: true, resultVersionId: true, report: true, createdAt: true, finishedAt: true } }),
+    appDb().jobPrep.findMany({ where: { accountId }, select: { jobRef: true, jobTitle: true, company: true, note: true, status: true, versionId: true, resultVersionId: true, message: true, report: true, createdAt: true, finishedAt: true } }),
     appDb().proWork.findMany({ where: { accountId } }),
     appDb().proReminder.findMany({ where: { accountId } }),
     appDb().proReminderCategory.findMany({ where: { accountId } }),
@@ -172,6 +174,7 @@ export async function exportAccount(accountId: string) {
     jobReports: strip(jobReports),
     academy: { progress: academyModules, steps: academySteps, attempts: academyAttempts, certificates: academyCertificates },
     cvAiRequests: aiRequests,
+    jobPreparations: jobPreps,
     works: strip(works),
     reminders: { series: strip(reminders), categories: strip(reminderCategories), occurrences: strip(reminderOccurrences) },
     platforms: strip(platforms),
@@ -249,6 +252,7 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.matchFeedback.deleteMany({ where: { accountId } }),
     client.jobReport.deleteMany({ where: { accountId } }),
     client.aiCvRequest.deleteMany({ where: { accountId } }),
+    client.jobPrep.deleteMany({ where: { accountId } }),
     client.proWork.deleteMany({ where: { accountId } }),
     client.proReminderOccurrence.deleteMany({ where: { accountId } }),
     client.proReminder.deleteMany({ where: { accountId } }),

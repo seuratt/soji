@@ -1,0 +1,189 @@
+import type { AppLocale } from "./copy";
+
+/** "Prepare CV and message with AI" (audit 2026-11-25 step 4). Bell, e-mail, job panel and dialog. */
+type C = {
+  cta: string;
+  left: string;
+  leftTrial: string;
+  none: string;
+  noneTrial: string;
+  locked: { title: string; body: string; cta: string };
+  notEligible: string;
+  checkFirst: string;
+  dialog: { title: string; body: string; cv: string; cvBase: string; note: string; notePlaceholder: string; consent: string; submit: string; cancel: string };
+  queued: string;
+  queuedBody: string;
+  failed: string;
+  retry: string;
+  tab: { job: string; prep: string };
+  cvTab: string;
+  messageTab: string;
+  copy: string;
+  copied: string;
+  pdf: string;
+  word: string;
+  edit: string;
+  tips: string;
+  markApplied: string;
+  errors: Record<"disabled" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "signed_out", string>;
+  ready: { bell: string; subject: string; heading: string; body: string; button: string };
+};
+
+export const JOBPREP_COPY: Record<AppLocale, C> = {
+  en: {
+    cta: "Prepare CV and message with AI",
+    left: "{n} of {limit} left this week · back on Monday",
+    leftTrial: "{n} of {limit} left in your free week",
+    none: "You have used this week's {limit}. They come back on Monday.",
+    noneTrial: "You have used the {limit} of your free week. With Pro you get 10 a week.",
+    locked: { title: "A CV and a message for this role, in minutes", body: "With Pro, the AI tailors your CV to the role and writes a short intro message, using only what your CV says. 10 a week.", cta: "See Pro" },
+    notEligible: "The ad rules you out, so we do not spend a preparation on it.",
+    checkFirst: "Check the conditions above before you apply.",
+    dialog: {
+      title: "Prepare for this role",
+      body: "The AI rewrites your headline, summary, skills and bullets for this role and writes a short message. It never adds employers, dates, numbers or skills you do not have. Ready in a few minutes; we let you know.",
+      cv: "Start from",
+      cvBase: "My profile (new base CV)",
+      note: "Anything to highlight? (optional)",
+      notePlaceholder: "e.g. I used this tool daily in my last job",
+      consent: "Your CV text (without contact details) and the job ad are sent to our AI provider (Anthropic) only to prepare this.",
+      submit: "Prepare",
+      cancel: "Cancel",
+    },
+    queued: "Preparing your CV and message…",
+    queuedBody: "Usually ready in a few minutes. You can close this; we let you know in the bell and by e-mail.",
+    failed: "We could not prepare this one. It did not count towards your limit.",
+    retry: "Try again",
+    tab: { job: "Role", prep: "Your preparation" },
+    cvTab: "CV",
+    messageTab: "Message",
+    copy: "Copy",
+    copied: "Copied",
+    pdf: "PDF",
+    word: "Word",
+    edit: "Edit CV",
+    tips: "Tips for this role",
+    markApplied: "I applied",
+    errors: {
+      disabled: "AI preparation is not available yet.",
+      quota: "No preparations left for now.",
+      not_found: "This role is no longer open.",
+      not_eligible: "The ad rules you out for this role.",
+      contact_in_text: "Your CV has contact details inside the text (e-mail, phone). Move them to the contact fields and try again.",
+      no_profile: "Add your experience to your profile first.",
+      invalid: "Something is missing. Try again.",
+      signed_out: "Sign in again.",
+    },
+    ready: {
+      bell: "Your CV and message are ready",
+      subject: "Ready: your CV and message for {title}",
+      heading: "Your application is ready",
+      body: "We tailored your CV and wrote an intro message for {title} at {company}.\n\nOpen it, check it, and apply.",
+      button: "Open my preparation",
+    },
+  },
+  pt: {
+    cta: "Preparar CV e mensagem com IA",
+    left: "Restam {n} de {limit} esta semana · renovam à segunda",
+    leftTrial: "Restam {n} de {limit} na tua semana grátis",
+    none: "Já usaste as {limit} desta semana. Voltam na segunda.",
+    noneTrial: "Já usaste as {limit} da semana grátis. Com o Pro tens 10 por semana.",
+    locked: { title: "Um CV e uma mensagem para esta vaga, em minutos", body: "Com o Pro, a IA ajusta o teu CV à vaga e escreve uma mensagem de apresentação curta, só com o que o teu CV diz. 10 por semana.", cta: "Ver Pro" },
+    notEligible: "O anúncio exclui-te, por isso não gastamos uma preparação nesta vaga.",
+    checkFirst: "Confirma as condições acima antes de te candidatares.",
+    dialog: {
+      title: "Preparar para esta vaga",
+      body: "A IA reescreve o título, o resumo, as competências e os pontos do teu CV para esta vaga e escreve uma mensagem curta. Nunca junta empresas, datas, números ou competências que não tens. Fica pronto em poucos minutos; avisamos-te.",
+      cv: "Partir de",
+      cvBase: "O meu perfil (novo CV base)",
+      note: "Queres destacar alguma coisa? (opcional)",
+      notePlaceholder: "ex.: usei esta ferramenta todos os dias no último trabalho",
+      consent: "O texto do teu CV (sem contactos) e o anúncio vão para o nosso fornecedor de IA (Anthropic) só para preparar isto.",
+      submit: "Preparar",
+      cancel: "Cancelar",
+    },
+    queued: "A preparar o teu CV e a mensagem…",
+    queuedBody: "Costuma ficar pronto em poucos minutos. Podes fechar; avisamos no sino e por email.",
+    failed: "Não conseguimos preparar esta. Não contou para o teu limite.",
+    retry: "Tentar outra vez",
+    tab: { job: "Vaga", prep: "A tua preparação" },
+    cvTab: "CV",
+    messageTab: "Mensagem",
+    copy: "Copiar",
+    copied: "Copiado",
+    pdf: "PDF",
+    word: "Word",
+    edit: "Editar CV",
+    tips: "Dicas para esta vaga",
+    markApplied: "Já me candidatei",
+    errors: {
+      disabled: "A preparação com IA ainda não está disponível.",
+      quota: "Não tens preparações disponíveis agora.",
+      not_found: "Esta vaga já não está aberta.",
+      not_eligible: "O anúncio exclui-te desta vaga.",
+      contact_in_text: "O teu CV tem contactos dentro do texto (email, telefone). Passa-os para os campos de contacto e tenta outra vez.",
+      no_profile: "Junta primeiro a tua experiência ao perfil.",
+      invalid: "Falta alguma coisa. Tenta outra vez.",
+      signed_out: "Entra outra vez.",
+    },
+    ready: {
+      bell: "O teu CV e a mensagem estão prontos",
+      subject: "Pronto: o teu CV e a mensagem para {title}",
+      heading: "A tua candidatura está pronta",
+      body: "Ajustámos o teu CV e escrevemos uma mensagem de apresentação para {title} na {company}.\n\nAbre, revê e candidata-te.",
+      button: "Abrir a minha preparação",
+    },
+  },
+  es: {
+    cta: "Preparar CV y mensaje con IA",
+    left: "Te quedan {n} de {limit} esta semana · vuelven el lunes",
+    leftTrial: "Te quedan {n} de {limit} en tu semana gratis",
+    none: "Ya usaste las {limit} de esta semana. Vuelven el lunes.",
+    noneTrial: "Ya usaste las {limit} de la semana gratis. Con Pro tienes 10 por semana.",
+    locked: { title: "Un CV y un mensaje para esta oferta, en minutos", body: "Con Pro, la IA adapta tu CV a la oferta y escribe un mensaje de presentación corto, solo con lo que dice tu CV. 10 por semana.", cta: "Ver Pro" },
+    notEligible: "El anuncio te excluye, así que no gastamos una preparación en esta oferta.",
+    checkFirst: "Revisa las condiciones de arriba antes de presentarte.",
+    dialog: {
+      title: "Preparar para esta oferta",
+      body: "La IA reescribe el titular, el resumen, las habilidades y los puntos de tu CV para esta oferta y escribe un mensaje corto. Nunca añade empresas, fechas, números ni habilidades que no tienes. Listo en pocos minutos; te avisamos.",
+      cv: "Partir de",
+      cvBase: "Mi perfil (nuevo CV base)",
+      note: "¿Algo que destacar? (opcional)",
+      notePlaceholder: "p. ej.: usé esta herramienta a diario en mi último trabajo",
+      consent: "El texto de tu CV (sin contactos) y el anuncio van a nuestro proveedor de IA (Anthropic) solo para prepararlo.",
+      submit: "Preparar",
+      cancel: "Cancelar",
+    },
+    queued: "Preparando tu CV y el mensaje…",
+    queuedBody: "Suele estar listo en pocos minutos. Puedes cerrar; te avisamos en la campana y por correo.",
+    failed: "No pudimos preparar esta. No contó para tu límite.",
+    retry: "Intentar de nuevo",
+    tab: { job: "Oferta", prep: "Tu preparación" },
+    cvTab: "CV",
+    messageTab: "Mensaje",
+    copy: "Copiar",
+    copied: "Copiado",
+    pdf: "PDF",
+    word: "Word",
+    edit: "Editar CV",
+    tips: "Consejos para esta oferta",
+    markApplied: "Ya me presenté",
+    errors: {
+      disabled: "La preparación con IA aún no está disponible.",
+      quota: "No te quedan preparaciones ahora.",
+      not_found: "Esta oferta ya no está abierta.",
+      not_eligible: "El anuncio te excluye de esta oferta.",
+      contact_in_text: "Tu CV tiene contactos dentro del texto (correo, teléfono). Pásalos a los campos de contacto e inténtalo de nuevo.",
+      no_profile: "Añade primero tu experiencia al perfil.",
+      invalid: "Falta algo. Inténtalo de nuevo.",
+      signed_out: "Vuelve a entrar.",
+    },
+    ready: {
+      bell: "Tu CV y el mensaje están listos",
+      subject: "Listo: tu CV y el mensaje para {title}",
+      heading: "Tu candidatura está lista",
+      body: "Adaptamos tu CV y escribimos un mensaje de presentación para {title} en {company}.\n\nÁbrelo, revísalo y preséntate.",
+      button: "Abrir mi preparación",
+    },
+  },
+};

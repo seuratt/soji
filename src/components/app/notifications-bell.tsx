@@ -9,7 +9,7 @@ import { getBell, readAllBell, type BellItem } from "@/app/actions/app-notificat
 import { intlLocale } from "@/lib/app/money";
 import { cn } from "@/lib/utils";
 
-const ICON: Record<string, typeof BellIcon> = { MM_READY: Sparkles, REMINDER: AlarmClock, NEW_JOBS: Briefcase, BILLING: CreditCard, SYSTEM: Info, CV_AI_READY: FileText, SUPPORT_REPLY: LifeBuoy };
+const ICON: Record<string, typeof BellIcon> = { MM_READY: Sparkles, REMINDER: AlarmClock, NEW_JOBS: Briefcase, BILLING: CreditCard, SYSTEM: Info, CV_AI_READY: FileText, SUPPORT_REPLY: LifeBuoy, JOB_PREP_READY: Sparkles };
 
 /** Bell in the top bar (DS8, APP-025): red dot when unread, list in a popover, "mark all as read". Refreshes when opened. */
 export function NotificationsBell({ locale, labels }: { locale: string; labels: { title: string; empty: string; readAll: string; open: string } }) {

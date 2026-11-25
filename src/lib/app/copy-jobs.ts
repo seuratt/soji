@@ -5,8 +5,9 @@ type C = {
   title: string;
   intro: string;
   search: string;
-  filter: { all: string; ok: string; check: string; no: string; new: string; match: string; tech: string };
+  filter: { all: string; ok: string; check: string; no: string; new: string; match: string; tech: string; prepared: string };
   source: { tech: string };
+  prep: { ready: string; running: string };
   hideNo: string;
   more: string;
   count: string;
@@ -56,7 +57,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     title: "SOJI jobs",
     intro: "Every open role on SOJI. The ones that fit your profile come first, with what the ad says about who can apply.",
     search: "Search title or company…",
-    filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "Fit my profile", tech: "Tech & Startups" },
+    filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "Fit my profile", tech: "Tech & Startups", prepared: "Prepared" },
+    prep: { ready: "CV + message ready", running: "Preparing…" },
     source: { tech: "Tech & Startups" },
     hideNo: "Hide the ones I cannot apply to",
     more: "Show more ({n} left)",
@@ -104,7 +106,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     title: "Vagas SOJI",
     intro: "Todas as vagas abertas na SOJI. As que servem ao teu perfil aparecem primeiro, com o que o anúncio diz sobre quem se pode candidatar.",
     search: "Procurar título ou empresa…",
-    filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Servem ao meu perfil", tech: "Tech & Startups" },
+    filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Servem ao meu perfil", tech: "Tech & Startups", prepared: "Preparadas" },
+    prep: { ready: "CV + mensagem prontos", running: "A preparar…" },
     source: { tech: "Tech & Startups" },
     hideNo: "Esconder as que não posso",
     more: "Ver mais (faltam {n})",
@@ -152,7 +155,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     title: "Ofertas SOJI",
     intro: "Todas las ofertas abiertas en SOJI. Las que encajan con tu perfil salen primero, con lo que dice el anuncio sobre quién puede presentarse.",
     search: "Buscar título o empresa…",
-    filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Encajan con mi perfil", tech: "Tech & Startups" },
+    filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Encajan con mi perfil", tech: "Tech & Startups", prepared: "Preparadas" },
+    prep: { ready: "CV + mensaje listos", running: "Preparando…" },
     source: { tech: "Tech & Startups" },
     hideNo: "Ocultar las que no puedo",
     more: "Ver más (quedan {n})",

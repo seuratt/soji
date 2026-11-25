@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: CV_COPY[appLocale((await params).locale)].title };
 }
 
-const SOURCES = ["BASE", "MANUAL", "MM_WEEKLY", "AI_REVIEW", "AI_LANG"] as const;
+const SOURCES = ["BASE", "MANUAL", "MM_WEEKLY", "AI_REVIEW", "AI_LANG", "AI_JOB"] as const;
 const asSource = (s: string): VersionRow["source"] => ((SOURCES as readonly string[]).includes(s) ? (s as VersionRow["source"]) : "MANUAL");
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 

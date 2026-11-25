@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { Pill, EmptyState, type PillTone } from "./states";
 import { TopBanner } from "./top-banner";
 import { JobPanel } from "./job-panel";
+import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
+import { appLocale, appPath } from "@/lib/app/copy";
 import { createApplication } from "@/app/actions/app-applications";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
 import type { FeedJob, SojiJob } from "@/lib/app/jobs-feed";
@@ -49,7 +51,7 @@ export function EligibilityBox({ elig, c, names, employer = false }: { elig: Fee
   };
   return (
     <div className="grid gap-2">
-      <p className="flex items-center gap-1.5 font-semibold">
+      <p className="flex flex-wrap items-center gap-1.5 font-semibold">
         <Icon className={cn("size-4", elig.status === "ok" ? "text-success" : elig.status === "check" ? "text-warning" : "text-destructive")} aria-hidden />
         {c.elig.title} <Pill tone={TONE[elig.status]}>{c.elig[elig.status]}</Pill>
       </p>
@@ -94,6 +96,7 @@ export function JobsFeed({
   profileHref,
   statusLabel,
   now,
+  prepared = {},
 }: {
   jobs: SojiJob[];
   c: C;
@@ -107,11 +110,13 @@ export function JobsFeed({
   profileHref: string;
   statusLabel: Record<string, string>;
   now: string;
+  /** Roles with an AI preparation (asked, running or ready), by row slug. */
+  prepared?: Record<string, string>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | "match" | "ok" | "check" | "new" | "tech">("all");
+  const [filter, setFilter] = useState<"all" | "match" | "ok" | "check" | "new" | "tech" | "prepared">("all");
   const [hideNo, setHideNo] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const pathname = usePathname();
@@ -145,11 +150,14 @@ export function JobsFeed({
   const names = { country: (code: string) => regions.of(code) ?? code, language: (code: string) => langs.of(code) ?? code };
   const isNew = (iso: string) => new Date(now).getTime() - new Date(iso).getTime() <= 7 * 86_400_000;
   const hasTech = jobs.some((j) => j.source === "tech");
-  const tabs = (scored ? (["all", "match", "new", "ok", "check", "tech"] as const) : (["all", "new", "tech"] as const)).filter((f) => (f !== "match" || hasProfile) && (f !== "tech" || hasTech));
+  const hasPrepared = Object.keys(prepared).length > 0;
+  const tabs = (scored ? (["all", "match", "prepared", "new", "ok", "check", "tech"] as const) : (["all", "new", "tech"] as const)).filter(
+    (f) => (f !== "match" || hasProfile) && (f !== "tech" || hasTech) && (f !== "prepared" || hasPrepared),
+  );
 
   const shown = jobs.filter(
     (j) =>
-      (filter === "all" || (filter === "new" ? isNew(j.createdAt) : filter === "match" ? j.matched : filter === "tech" ? j.source === "tech" : j.elig?.status === filter)) &&
+      (filter === "all" || (filter === "new" ? isNew(j.createdAt) : filter === "match" ? j.matched : filter === "tech" ? j.source === "tech" : filter === "prepared" ? !!prepared[j.slug] : j.elig?.status === filter)) &&
       (!hideNo || j.elig?.status !== "no") &&
       (!q || `${j.title} ${j.company}`.toLowerCase().includes(q.toLowerCase())),
   );
@@ -283,6 +291,9 @@ export function JobsFeed({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <span className={cn("truncate font-medium", j.elig?.status === "no" && "text-muted-foreground")}>{j.title}</span>
+                      {prepared[j.slug] && (
+                        <Pill tone={prepared[j.slug] === "READY" ? "success" : "brand"}>{prepared[j.slug] === "READY" ? c.prep.ready : c.prep.running}</Pill>
+                      )}
                       {j.earlyUntil ? (
                         <Pill tone="brand">{c.early.replace("{date}", new Date(j.earlyUntil).toLocaleDateString(locale, { day: "numeric", month: "short" }))}</Pill>
                       ) : (
@@ -318,6 +329,9 @@ export function JobsFeed({
         pending={pending}
         onClose={() => setOpen(null)}
         onTrack={track}
+        prepCopy={JOBPREP_COPY[appLocale(locale)]}
+        billingHref={billingHref}
+        cvBase={appPath(locale, "/cv")}
       />
       {shown.length > limit && (
         <Button variant="outline" className="self-center" onClick={() => setLimit(limit + PAGE)}>

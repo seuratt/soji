@@ -188,6 +188,13 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
             </label>
             <label className="flex items-center justify-between gap-4 text-sm">
               <span>
+                <b>AI preparation per role (CV + message)</b>
+                <span className="block text-muted-foreground">Off: the job panel hides the button and no request runs. Needs ANTHROPIC_API_KEY on the host and the privacy text naming Anthropic. Pro 10/week, trial 2.</span>
+              </span>
+              <Switch name="jobPrepEnabled" defaultChecked={settings.jobPrepEnabled} />
+            </label>
+            <label className="flex items-center justify-between gap-4 text-sm">
+              <span>
                 <b>Payments (Stripe checkout + portal)</b>
                 <span className="block text-muted-foreground">Off: the Plan page says &quot;payments open soon&quot;. On: real charges with the live SOJI Pro product. Turn on only with VAT/invoicing and the legal texts settled.</span>
               </span>

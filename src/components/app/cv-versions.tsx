@@ -24,7 +24,7 @@ import type { CvDoc } from "@/lib/cv/render";
 import type { DocScore } from "@/lib/app/cv-score";
 
 type C = (typeof CV_COPY)["en"];
-type Source = "BASE" | "MANUAL" | "MM_WEEKLY" | "AI_REVIEW" | "AI_LANG";
+type Source = "BASE" | "MANUAL" | "MM_WEEKLY" | "AI_REVIEW" | "AI_LANG" | "AI_JOB";
 type Change = { field: string; role?: number; bullet?: number; before: string; after: string; why: string };
 export type VersionRow = {
   id: string;
@@ -139,7 +139,7 @@ export function CvVersions({
   const shown = rows
     .filter((r) => filter === "ALL" || r.source === filter)
     .sort((a, b) => (sort === "score" ? (b.score ?? -1) - (a.score ?? -1) : b.updatedAt.localeCompare(a.updatedAt)));
-  const sourcesPresent = (["BASE", "MANUAL", "MM_WEEKLY", "AI_REVIEW", "AI_LANG"] as const).filter((s) => rows.some((r) => r.source === s));
+  const sourcesPresent = (["BASE", "MANUAL", "MM_WEEKLY", "AI_REVIEW", "AI_LANG", "AI_JOB"] as const).filter((s) => rows.some((r) => r.source === s));
   const atLimit = rows.length >= 20;
 
   return (

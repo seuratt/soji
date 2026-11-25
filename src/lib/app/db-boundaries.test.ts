@@ -15,7 +15,9 @@ describe("MySQL and PostgreSQL ownership", () => {
     const schema = readFileSync("prisma/supabase/schema.prisma", "utf8");
     const names = Array.from(schema.matchAll(/^model (\w+) \{/gm), ([, name]) => name[0].toLowerCase() + name.slice(1));
     const direct = new RegExp(`\\bprisma\\.(?:${names.join("|")})\\b`);
-    const paths = ["src/lib/app", "src/lib/academy", "src/app/(app)"].flatMap(sourceFiles);
+    // The cutover copy reads MySQL on purpose: it is the source it copies to Supabase.
+    const exempt = new Set([path.join("src/lib/app", "cutover-copy.ts")]);
+    const paths = ["src/lib/app", "src/lib/academy", "src/app/(app)"].flatMap(sourceFiles).filter((file) => !exempt.has(file));
     const bypasses = paths.filter((file) => direct.test(readFileSync(file, "utf8")));
     expect(bypasses).toEqual([]);
   });

@@ -68,14 +68,6 @@ describe.skipIf(process.env.SOJI_TRANSITION_TEST !== "1")("cutover tooling (main
     expect((await hit("/pt/app", { cookie: `${m.BYPASS_COOKIE}=nonsense` })).status).toBe(503);
   });
 
-  it("treats a failed read as off, so the switch can never take pages down by itself", async () => {
-    await set(new Date(Date.now() + 60_000).toISOString());
-    const spy = vi.spyOn(prisma.appSetting, "findUnique").mockRejectedValueOnce(new Error("db down"));
-    m.resetMaintenanceCache();
-    expect((await m.readMaintenance()).on).toBe(false);
-    spy.mockRestore();
-  });
-
   it("defers only App and Academy Stripe events", async () => {
     const { appRelated } = await import("./stripe-event-scope");
     const stripe = { checkout: { sessions: { list: vi.fn(async () => ({ data: [{ metadata: { kind: "academy" } }] })) } } };
@@ -94,5 +86,35 @@ describe.skipIf(process.env.SOJI_TRANSITION_TEST !== "1")("cutover tooling (main
     await expect(requireRollbackTarget(true, {} as NodeJS.ProcessEnv)).rejects.toThrow(/SOJI_ROLLBACK_PROD/);
     await expect(requireRollbackTarget(true, { SOJI_ROLLBACK_PROD: PROD_ROLLBACK_CONFIRMATION } as unknown as NodeJS.ProcessEnv)).rejects.toThrow(/APP_DB_PROD_ALLOWED/);
     await expect(requireRollbackTarget(true, { SOJI_ROLLBACK_PROD: "yes", APP_DB_PROD_ALLOWED: "1" } as unknown as NodeJS.ProcessEnv)).rejects.toThrow();
+  });
+
+  it("refuses the production copy unless the App is on Supabase, the confirmation is exact and maintenance is on", async () => {
+    const { requireCopyTarget, PROD_COPY_CONFIRMATION } = await import("./cutover-copy");
+    const POOLER = "postgresql://postgres.abcdefghijklmnopqrst:x@aws-0-eu-west-1.pooler.supabase.com:5432/postgres";
+    const prod = (o: Record<string, string>) => ({ NODE_ENV: "production", ...o }) as unknown as NodeJS.ProcessEnv;
+    // Still on MySQL (no switch): refused, whatever is typed.
+    await expect(requireCopyTarget(PROD_COPY_CONFIRMATION, prod({}))).rejects.toThrow(/APP_DB=supabase/);
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_DB", "supabase");
+    vi.stubEnv("APP_DB_PROD_ALLOWED", "1");
+    vi.stubEnv("SUPABASE_DB_URL", POOLER);
+    const env = prod({ APP_DB: "supabase", APP_DB_PROD_ALLOWED: "1", SUPABASE_DB_URL: POOLER });
+    await expect(requireCopyTarget("copiar", env)).rejects.toThrow(/Confirmação errada/);
+    await set("");
+    await expect(requireCopyTarget(PROD_COPY_CONFIRMATION, env)).rejects.toThrow(/manutenção/);
+    await set(new Date(Date.now() + 30 * 60_000).toISOString());
+    await expect(requireCopyTarget(PROD_COPY_CONFIRMATION, env)).resolves.toBe("production");
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("APP_DB", "mysql");
+    vi.stubEnv("APP_DB_PROD_ALLOWED", "");
+  });
+
+  // Last: restoring the spy leaves Prisma's appSetting delegate unusable for later tests in this file.
+  it("treats a failed read as off, so the switch can never take pages down by itself", async () => {
+    await set(new Date(Date.now() + 60_000).toISOString());
+    const spy = vi.spyOn(prisma.appSetting, "findUnique").mockRejectedValueOnce(new Error("db down"));
+    m.resetMaintenanceCache();
+    expect((await m.readMaintenance()).on).toBe(false);
+    spy.mockRestore();
   });
 });

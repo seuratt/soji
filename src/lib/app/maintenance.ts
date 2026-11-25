@@ -11,8 +11,10 @@ export const MAINTENANCE_KEY = "app_maintenance_until";
 const TTL = 5_000;
 let cache: { at: number; until: Date | null; on: boolean } | null = null;
 
-export async function readMaintenance(now = Date.now()) {
-  if (cache && now - cache.at < TTL) return cache;
+/** maxAgeMs = 0 always reads the stored value (guards, the admin card); the default serves the proxy from the cache. */
+export async function readMaintenance(maxAgeMs = TTL) {
+  const now = Date.now();
+  if (cache && now - cache.at < maxAgeMs) return cache;
   try {
     const row = await prisma.appSetting.findUnique({ where: { key: MAINTENANCE_KEY } });
     const value = row?.value.trim() ?? "";

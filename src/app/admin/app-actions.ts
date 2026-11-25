@@ -127,3 +127,26 @@ export async function setAppMaintenance(fd: FormData) {
   revalidatePath("/admin/app");
   redirect(`/admin/app?mx=${on ? "on" : "off"}#maintenance`);
 }
+
+/**
+ * Passagem para o Supabase (fase E): copy the App and Academy from MySQL and verify, or verify only. Production needs the App
+ * already on Supabase, maintenance on and the typed confirmation (checked again inside cutoverCopy). Idempotent: rows already
+ * copied are kept, a row that changed on either side stops the copy instead of overwriting it.
+ */
+export async function runCutoverCopy(fd: FormData) {
+  const access = await requireAppAdmin("pilot:admin");
+  const { cutoverCopy, CUTOVER_REPORT_KEY } = await import("@/lib/app/cutover-copy");
+  const copy = fd.get("mode") === "copy";
+  const result = await cutoverCopy({ copy, confirmation: String(fd.get("confirmation") ?? "").trim() });
+  const value = JSON.stringify(result);
+  await prisma.$transaction(async (tx) => {
+    await tx.appSetting.upsert({ where: { key: CUTOVER_REPORT_KEY }, create: { key: CUTOVER_REPORT_KEY, value }, update: { value } });
+    await recordAppAdminAudit(tx, access, {
+      targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE",
+      reason: copy ? "APP_CUTOVER_COPY" : "APP_CUTOVER_VERIFY",
+      field: result.error ? "error" : `${result.target}: ${result.differences} differences`,
+    });
+  });
+  revalidatePath("/admin/app");
+  redirect("/admin/app?cutover=1#cutover");
+}

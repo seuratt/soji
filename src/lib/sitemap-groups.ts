@@ -9,7 +9,8 @@ export function groupOf(url: string): string {
   const locale = path.match(LOCALE_RE)?.[1] ?? "en";
   const rest = path.replace(LOCALE_RE, "") || "/";
   let kind = "pages";
-  if (/^\/jobs\/[^/]+$/.test(rest) && !/^\/jobs\/(new|search)$/.test(rest)) kind = "jobs";
+  if (/^\/jobs\/tech-startups\/[^/]+$/.test(rest)) kind = "tech";
+  else if (/^\/jobs\/[^/]+$/.test(rest) && !/^\/jobs\/(new|search|tech-startups)$/.test(rest)) kind = "jobs";
   else if (/^\/blog\/category\//.test(rest) || /^\/jobs\//.test(rest)) kind = "lists";
   else if (/^\/blog\/[^/]+$/.test(rest)) kind = "blog";
   return `${kind}-${locale}`;
@@ -58,4 +59,4 @@ export function renderIndex(groups: Map<string, SitemapEntry[]>, origin = SITE_O
 }
 
 /** Group names are lowercase kind-locale only: anything else is not one of ours. */
-export const GROUP_NAME_RE = /^(jobs|blog|lists|pages)-(en|pt|es|fr|de|it|hi)$/;
+export const GROUP_NAME_RE = /^(jobs|blog|lists|pages|tech)-(en|pt|es|fr|de|it|hi)$/;

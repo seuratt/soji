@@ -65,8 +65,11 @@ describe.skipIf(process.env.SOJI_FOUNDER_MYSQL_TEST !== "1")("account export aga
     local = true;
     const acc = await prisma.academyLearner.create({ data: { email: `app140-gdpr-${randomUUID().slice(0, 8)}@example.test`, name: "gdpr" } });
     try {
+      await prisma.techJobApply.create({ data: { jobId: "tech-job-x", accountId: acc.id, weekKey: "2026-W48" } });
+      expect((await exportAccount(acc.id)).techStartupApplications).toMatchObject([{ week: "2026-W48" }]);
       await recordDataEvent(acc.id, "DATA_EXPORT");
       await deleteAccountData(acc.id);
+      expect(await prisma.techJobApply.count({ where: { accountId: acc.id } })).toBe(0);
       await recordDataEvent(acc.id, "ACCOUNT_DELETED");
       const rows = await prisma.subEvent.findMany({ where: { accountId: acc.id }, orderBy: { at: "asc" }, select: { type: true, meta: true, amountCents: true } });
       expect(rows.map((r) => r.type).sort()).toEqual(["ACCOUNT_DELETED", "DATA_EXPORT"]);

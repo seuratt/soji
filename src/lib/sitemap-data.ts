@@ -12,6 +12,9 @@ import { localizedUrl, sitemapLanguages } from "@/lib/seo";
 import { CV_LOCALES } from "@/lib/cv/constants";
 import { getAcademySettings } from "@/lib/academy/settings";
 import { getCvSettings } from "@/lib/cv/settings";
+import { getTechSettings } from "@/lib/tech-jobs/settings";
+import { MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
+import { TECH_LIST_INDEXED } from "@/lib/tech-jobs/copy";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 type Entry = SitemapEntry;
@@ -145,6 +148,14 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         priority: 0.6,
       }),
     );
+  }
+
+  // Tech & Startups (spec §9/§15): only while the section is public. Listing in EN/PT/ES; role pages in English with a real description.
+  if ((await getTechSettings()).publicOn) {
+    const tech = await prisma.techJob.findMany({ where: { closedAt: null, words: { gte: MIN_INDEX_WORDS } }, select: { slug: true, lastSeenAt: true } });
+    const listLangs = Object.fromEntries([...TECH_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/tech-startups")]), ["x-default", localizedUrl("en", "jobs/tech-startups")]]);
+    for (const l of TECH_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/tech-startups"), alternates: { languages: listLangs }, lastModified: latest(tech.map((t) => t.lastSeenAt)), changeFrequency: "daily", priority: 0.6 });
+    for (const t of tech) out.push({ url: localizedUrl("en", `jobs/tech-startups/${t.slug}`), lastModified: t.lastSeenAt, changeFrequency: "daily", priority: 0.5 });
   }
 
   return out;

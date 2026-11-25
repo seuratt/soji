@@ -60,6 +60,8 @@ export const ACCOUNT_TABLES = [
   "serviceMessage",
   "supportIncidentNotice",
   "subscriptionChange",
+  // Site table (MySQL): Tech & Startups clicks, exported and deleted with the account.
+  "techJobApply",
 ] as const;
 
 /** Everything SOJI holds about the account, as one JSON document (the CV file is included as base64). */
@@ -137,6 +139,9 @@ export async function exportAccount(accountId: string) {
     applications.length ? appDb().proApplicationEvent.findMany({ where: { applicationId: { in: applications.map((a) => a.id) } } }) : [],
     weeklyMatches.length ? appDb().weeklyMatchItem.findMany({ where: { weeklyMatchId: { in: weeklyMatches.map((w) => w.id) } }, orderBy: { rank: "asc" } }) : [],
   ]);
+  // Tech & Startups clicks live with the site in MySQL, keyed by the account id (no personal data besides that link).
+  const techApplies = await prisma.techJobApply.findMany({ where: { accountId }, orderBy: { createdAt: "asc" }, select: { jobId: true, weekKey: true, createdAt: true } });
+  const techTitles = new Map((techApplies.length ? await prisma.techJob.findMany({ where: { id: { in: [...new Set(techApplies.map((t) => t.jobId))] } }, select: { id: true, title: true, company: true } }) : []).map((j) => [j.id, j]));
   const itemsByMatch = new Map<string, Omit<(typeof matchItems)[number], "weeklyMatchId">[]>();
   for (const { weeklyMatchId, ...item } of matchItems) {
     const items = itemsByMatch.get(weeklyMatchId) ?? [];
@@ -173,6 +178,7 @@ export async function exportAccount(accountId: string) {
     platformStatusAnswers: strip(pulses),
     taxProfiles: strip(taxProfiles),
     interviewSimulations: interviews,
+    techStartupApplications: techApplies.map((t) => ({ week: t.weekKey, at: t.createdAt, role: techTitles.get(t.jobId)?.title ?? null, company: techTitles.get(t.jobId)?.company ?? null })),
     credits,
     humanReviews,
     supportTickets,
@@ -310,5 +316,7 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
       await Promise.all(remove(tx));
     }, { timeout: 20_000 });
   }
+  // Tech & Startups clicks (site, MySQL) go on both backends; on MySQL this runs after the account is anonymised.
+  await prisma.techJobApply.deleteMany({ where: { accountId } });
   return { stripeSubId: acc?.stripeSubId ?? null };
 }

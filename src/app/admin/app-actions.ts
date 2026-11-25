@@ -150,3 +150,17 @@ export async function runCutoverCopy(fd: FormData) {
   revalidatePath("/admin/app");
   redirect("/admin/app?cutover=1#cutover");
 }
+
+/** Tech & Startups switches (section public; soft weekly counter). pilot:admin only, audited. */
+export async function setTechJobsSwitch(fd: FormData) {
+  const access = await requireAppAdmin("pilot:admin");
+  const { TECH_PUBLIC_KEY, TECH_LIMIT_KEY } = await import("@/lib/tech-jobs/settings");
+  const key = fd.get("key") === "limit" ? TECH_LIMIT_KEY : TECH_PUBLIC_KEY;
+  const value = fd.get("on") === "true" ? "true" : "false";
+  await prisma.$transaction(async (tx) => {
+    await tx.appSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
+    await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "TECH_JOBS_SWITCH", field: `${key}=${value}` });
+  });
+  revalidatePath("/admin/app");
+  redirect("/admin/app#tech-jobs");
+}

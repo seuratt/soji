@@ -1,0 +1,134 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { setRequestLocale } from "next-intl/server";
+import { Container } from "@/components/container";
+import { Link } from "@/i18n/navigation";
+import { TechApplyButton } from "@/components/tech-jobs/apply-button";
+import { formatDate } from "@/lib/utils";
+import { absoluteUrl } from "@/lib/site";
+import { jobValidThrough, jsonLdString, localizedPath } from "@/lib/seo";
+import { getTechSettings } from "@/lib/tech-jobs/settings";
+import { countryList, countryNames, descriptionHtml, getTechJob, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
+import { toBlocks } from "@/lib/tech-jobs/text";
+import { lisbonWeekKey } from "@/lib/tech-jobs/week";
+import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
+import { ATS_NAME, techCopy } from "@/lib/tech-jobs/copy";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ locale: string; slug: string }>; searchParams: Promise<{ limit?: string }> };
+
+const prefixed = (locale: string, path: string) => `${locale === "en" ? "" : `/${locale}`}${path}`;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const job = await getTechJob(slug);
+  if (!job) return { robots: { index: false } };
+  // Role pages: English only, open, with a real description (spec §9/§15); other languages are noindex with their own canonical.
+  const index = locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS;
+  return {
+    title: `${job.title} · ${job.company}`,
+    description: job.description.slice(0, 155),
+    robots: index ? undefined : { index: false, follow: true },
+    alternates: { canonical: localizedPath(locale, `${TECH_LIST.slice(1)}/${job.slug}`) },
+  };
+}
+
+export default async function TechJobPage({ params, searchParams }: Props) {
+  const { locale, slug } = await params;
+  setRequestLocale(locale);
+  const settings = await getTechSettings();
+  if (!settings.publicOn) notFound();
+  const job = await getTechJob(slug);
+  if (!job) notFound();
+  const c = techCopy(locale);
+  const { limit } = await searchParams;
+
+  if (job.closedAt) {
+    return (
+      <Container className="pb-20 pt-10">
+        <h1 className="font-display text-3xl font-semibold text-text">{c.closedTitle}</h1>
+        <p className="mt-3 text-text-muted">{job.title} · {job.company}</p>
+        <p className="mt-2 text-text-muted">{c.closedBody}</p>
+        <Link href={TECH_LIST} className="mt-6 inline-flex rounded-full bg-accent-button px-5 py-3 text-sm font-semibold text-white hover:opacity-90">{c.more}</Link>
+      </Container>
+    );
+  }
+
+  const codes = countryList(job.countries);
+  const worldwide = codes.includes("worldwide");
+  const names = countryNames(codes, locale);
+  const shown = names.length > 8 ? `${names.slice(0, 8).join(", ")} ${c.andMore(names.length - 8)}` : names.join(", ");
+  const where = worldwide ? c.worldwide : names.length ? c.countriesSaid(shown) : c.unknownPlace;
+  const ats = ATS_NAME[job.source] ?? job.source;
+  const goHref = `/go/tech/${job.id}?l=${locale}`;
+  const page = localizedPath(locale, `${TECH_LIST.slice(1)}/${job.slug}`);
+  const blocks = toBlocks(job.description);
+
+  const jsonLd = {
+    "@context": "https://schema.org/",
+    "@type": "JobPosting",
+    title: job.title,
+    description: descriptionHtml(job.description),
+    url: absoluteUrl(page),
+    directApply: false,
+    identifier: { "@type": "PropertyValue", name: job.company, value: job.id },
+    datePosted: (job.postedAt ?? job.firstSeenAt).toISOString(),
+    validThrough: jobValidThrough(null),
+    hiringOrganization: { "@type": "Organization", name: job.company },
+    jobLocationType: "TELECOMMUTE",
+    // Always present for remote roles: without it Google marks the job invalid (verified 2026-10-12); "Worldwide" when unknown.
+    applicantLocationRequirements: (worldwide || names.length === 0 ? ["Worldwide"] : names).map((name) => ({ "@type": "Country", name })),
+  };
+
+  return (
+    <Container className="pb-20 pt-10">
+      {job.words >= MIN_INDEX_WORDS && locale === "en" && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
+      <Link href={TECH_LIST} className="text-sm font-medium text-text-muted hover:text-text">← {c.listTitle}</Link>
+      {limit === "anon" || limit === "free" ? (
+        <section role="status" className="mt-6 rounded-2xl border border-accent/40 bg-accent-soft p-6">
+          <h2 className="text-lg font-semibold text-text">{limit === "anon" ? c.limitAnonTitle : c.limitFreeTitle}</h2>
+          <p className="mt-2 text-sm text-text-muted">{limit === "anon" ? c.limitAnonBody : c.limitFreeBody}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <a href={limit === "anon" ? prefixed(locale, "/app/register?src=tech-limit-anon") : prefixed(locale, "/pro?src=tech-limit")}
+              className="rounded-full bg-accent-button px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">{limit === "anon" ? c.limitAnonCta : c.limitFreeCta}</a>
+            <a href={`${goHref}&continue=1`} target="_blank" rel="noopener" className="text-sm font-medium text-text-muted underline underline-offset-4 hover:text-text">{c.continue}</a>
+          </div>
+          <p className="mt-3 text-xs text-text-muted">{c.renews}</p>
+        </section>
+      ) : null}
+      <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_320px]">
+        <article>
+          <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
+          <p className="mt-4 text-sm font-medium uppercase tracking-wide text-text-muted">{job.company}</p>
+          <h1 className="font-display mt-1 text-3xl font-semibold leading-tight text-text sm:text-4xl">{job.title}</h1>
+          <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-text-muted">
+            <div><dt className="inline">{c.location}: </dt><dd className="inline text-text">{job.location || "Remote"}</dd></div>
+            <div><dt className="inline">{c.posted}: </dt><dd className="inline text-text">{formatDate(job.postedAt ?? job.firstSeenAt, locale)}</dd></div>
+            <div><dt className="inline">{c.checked}: </dt><dd className="inline text-text">{formatDate(job.lastSeenAt, locale)}</dd></div>
+          </dl>
+          <section className="mt-8 rounded-2xl border border-line p-5">
+            <h2 className="text-sm font-semibold text-text">{c.where}</h2>
+            <p className="mt-2 text-sm text-text-muted">{where}</p>
+            <p className="mt-2 text-sm text-text-muted">{c.eligibilityPro}</p>
+          </section>
+          <section className="mt-10">
+            <h2 className="text-xl font-semibold text-text">{c.description}</h2>
+            <div className="mt-4 space-y-4 leading-relaxed text-text-muted">
+              {blocks.map((b, i) => b.kind === "list"
+                ? <ul key={i} className="list-disc space-y-1 pl-5">{b.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>
+                : <p key={i}>{b.lines.map((l, k) => <span key={k}>{k > 0 && <br />}{l}</span>)}</p>)}
+            </div>
+          </section>
+          <p className="mt-10 text-sm text-text-muted">{c.source(job.company, ats)} <a href={job.url} rel="nofollow noopener" target="_blank" className="underline underline-offset-4 hover:text-text">{job.url.replace(/^https?:\/\//, "").slice(0, 60)}</a></p>
+          <p className="mt-2 text-xs text-text-muted">{c.removal}</p>
+        </article>
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <TechApplyButton href={goHref} cvHref={prefixed(locale, "/cv-review?src=tech-1")} week={lisbonWeekKey()}
+            copy={{ apply: c.apply, applyNote: c.applyNote, firstInviteTitle: c.firstInviteTitle, firstInviteBody: c.firstInviteBody, firstInviteCta: c.firstInviteCta }} />
+          <p className="mt-6 text-center text-xs text-text-muted"><a href={techListPath(locale)} className="hover:text-text">{c.more}</a></p>
+        </aside>
+      </div>
+    </Container>
+  );
+}

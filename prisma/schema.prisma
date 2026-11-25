@@ -1684,3 +1684,59 @@ model AppInvitation {
   @@index([accountId, createdAt])
   @@index([createdAt])
 }
+
+/// Tech & Startups (site, MySQL only): remote roles read from employers' own job boards (Greenhouse, Lever, Ashby).
+/// Spec docs/ESPECIFICACAO_STARTUP_JOBS_2026-11-25.md §15. Not part of the App data moved to Supabase.
+model TechJob {
+  id          String    @id @default(cuid())
+  /// `${source}:${board}:${id}`, as built by the market fetchers.
+  externalId  String    @unique @db.VarChar(191)
+  source      String    @db.VarChar(16)
+  board       String    @db.VarChar(80)
+  slug        String    @unique @db.VarChar(191)
+  company     String    @db.VarChar(160)
+  title       String    @db.VarChar(300)
+  url         String    @db.VarChar(1000)
+  applyUrl    String?   @db.VarChar(1000)
+  location    String    @db.VarChar(300)
+  /// ISO-3166 alpha-2 codes, ["worldwide"], or [] when the posting does not say.
+  countries   Json
+  postedAt    DateTime?
+  /// Full posting as plain text: paragraphs separated by a blank line, list items start with "• ".
+  description String    @db.MediumText
+  words       Int
+  tags        Json
+  salary      String?   @db.VarChar(160)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime
+  /// Successful reads of the board in a row without this role; 2 closes it.
+  missCount   Int       @default(0)
+  closedAt    DateTime?
+
+  @@index([closedAt, postedAt])
+  @@index([board])
+}
+
+/// One click on "apply" for a Tech & Startups role (the soft weekly counter). accountId is the App account (Supabase), no FK.
+model TechJobApply {
+  id        String   @id @default(cuid())
+  jobId     String
+  accountId String?  @db.VarChar(191)
+  anonKey   String?  @db.VarChar(64)
+  /// ISO week in Lisbon time, e.g. 2026-W48.
+  weekKey   String   @db.VarChar(8)
+  createdAt DateTime @default(now())
+
+  @@index([accountId, weekKey])
+  @@index([anonKey, weekKey])
+  @@index([jobId])
+}
+
+/// Crawl cursor per source, so each cron call reads a slice of boards within the host's request time limit.
+model TechCrawlState {
+  source     String    @id @db.VarChar(16)
+  cursor     Int       @default(0)
+  passes     Int       @default(0)
+  lastRunAt  DateTime?
+  lastPassAt DateTime?
+}

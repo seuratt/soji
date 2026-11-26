@@ -48,7 +48,11 @@ export async function listHighlightedTechJobs(limit = 6) {
     .map((r, i) => ({ r, i, rank: highlightRank(r.regions) ?? 9 }))
     .sort((a, b) => a.rank - b.rank || a.i - b.i)
     .slice(0, limit)
-    .map(({ r: { description, regions: _regions, ...j } }) => ({ ...j, summary: summaryOf(description) }));
+    .map(({ r }) => {
+      const { description, regions, ...j } = r;
+      void regions;
+      return { ...j, summary: summaryOf(description) };
+    });
 }
 
 /** Open roles per area and per region (a worldwide role counts in every region), for the filter menus. */

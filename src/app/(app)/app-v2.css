@@ -274,3 +274,170 @@
     animation-iteration-count: infinite !important;
   }
 }
+
+/* ───────────────────────── §4.5 Buttons (APP-504) ─────────────────────────
+ * One class per variant; every state of the matrix lives here so the component only composes classes.
+ * [data-force] mirrors a state for the kit (/app/kit) and the screenshot bank; never used in screens.
+ */
+.soji-app[data-ui="v2"] {
+  --v2-danger-btn: #c62828;
+  --v2-danger-btn-hover: #b02121;
+  --v2-danger-btn-press: #981b1b;
+}
+.soji-app[data-ui="v2"] .v2-btn {
+  --v2-btn-h: 40px;
+  --v2-btn-spin: currentColor;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--v2-btn-h);
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--v2-r-md);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 550;
+  white-space: nowrap;
+  text-decoration: none;
+  user-select: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  transition:
+    background-color var(--v2-dur-quick) var(--v2-ease-out),
+    border-color var(--v2-dur-quick) var(--v2-ease-out),
+    color var(--v2-dur-quick) var(--v2-ease-out),
+    box-shadow var(--v2-dur-quick) var(--v2-ease-out),
+    transform var(--v2-dur-instant) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-btn svg { width: 18px; height: 18px; flex-shrink: 0; pointer-events: none; }
+.soji-app[data-ui="v2"] .v2-btn--sm { --v2-btn-h: 34px; padding: 0 12px; font-size: 13px; line-height: 18px; gap: 6px; }
+.soji-app[data-ui="v2"] .v2-btn--sm svg { width: 16px; height: 16px; }
+.soji-app[data-ui="v2"] .v2-btn--lg { --v2-btn-h: 48px; padding: 0 20px; font-size: 15px; line-height: 22px; }
+.soji-app[data-ui="v2"] .v2-btn--block { width: 100%; }
+
+/* focus */
+.soji-app[data-ui="v2"] .v2-btn:focus-visible,
+.soji-app[data-ui="v2"] .v2-btn[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+
+/* pressed: scale on every active variant except the text link */
+.soji-app[data-ui="v2"] .v2-btn:not(.v2-btn--link):not(:disabled):not([aria-disabled="true"]):not([data-loading]):active,
+.soji-app[data-ui="v2"] .v2-btn:not(.v2-btn--link)[data-force="press"] { transform: scale(.97); }
+
+/* primary */
+.soji-app[data-ui="v2"] .v2-btn--primary { --v2-btn-spin: #fff; background: var(--v2-brand-btn); color: #fff; }
+.soji-app[data-ui="v2"] .v2-btn--primary:hover,
+.soji-app[data-ui="v2"] .v2-btn--primary[data-force="hover"] { background: var(--v2-brand-btn-hover); }
+.soji-app[data-ui="v2"] .v2-btn--primary:active,
+.soji-app[data-ui="v2"] .v2-btn--primary[data-force="press"] { background: var(--v2-brand-btn-press); }
+
+/* secondary */
+.soji-app[data-ui="v2"] .v2-btn--secondary { background: var(--v2-surface); border-color: var(--v2-border-strong); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-btn--secondary:hover,
+.soji-app[data-ui="v2"] .v2-btn--secondary[data-force="hover"] { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-btn--secondary:active,
+.soji-app[data-ui="v2"] .v2-btn--secondary[data-force="press"] { background: var(--v2-surface-3); }
+
+/* ghost and icon */
+.soji-app[data-ui="v2"] .v2-btn--ghost,
+.soji-app[data-ui="v2"] .v2-btn--icon { background: transparent; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-btn--ghost:hover,
+.soji-app[data-ui="v2"] .v2-btn--ghost[data-force="hover"],
+.soji-app[data-ui="v2"] .v2-btn--icon:hover,
+.soji-app[data-ui="v2"] .v2-btn--icon[data-force="hover"] { background: var(--v2-surface-2); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-btn--ghost:active,
+.soji-app[data-ui="v2"] .v2-btn--ghost[data-force="press"],
+.soji-app[data-ui="v2"] .v2-btn--icon:active,
+.soji-app[data-ui="v2"] .v2-btn--icon[data-force="press"] { background: var(--v2-surface-3); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-btn--icon { width: var(--v2-btn-h); padding: 0; }
+/* touch targets: 44 px on mobile (the App container arrives in APP-511) */
+@container app (max-width: 899px) {
+  .soji-app[data-ui="v2"] .v2-btn--icon { --v2-btn-h: 44px; }
+}
+
+/* danger */
+.soji-app[data-ui="v2"] .v2-btn--danger { --v2-btn-spin: #fff; background: var(--v2-danger-btn); color: #fff; }
+.soji-app[data-ui="v2"] .v2-btn--danger:hover,
+.soji-app[data-ui="v2"] .v2-btn--danger[data-force="hover"] { background: var(--v2-danger-btn-hover); }
+.soji-app[data-ui="v2"] .v2-btn--danger:active,
+.soji-app[data-ui="v2"] .v2-btn--danger[data-force="press"] { background: var(--v2-danger-btn-press); }
+
+/* text link */
+.soji-app[data-ui="v2"] .v2-btn--link { height: auto; padding: 0; border: 0; border-radius: var(--v2-r-sm); background: none; color: var(--v2-brand-text); text-underline-offset: 3px; }
+.soji-app[data-ui="v2"] .v2-btn--link:hover,
+.soji-app[data-ui="v2"] .v2-btn--link[data-force="hover"] { text-decoration: underline; }
+.soji-app[data-ui="v2"] .v2-btn--link:active,
+.soji-app[data-ui="v2"] .v2-btn--link[data-force="press"] { text-decoration: underline; color: var(--v2-fg); }
+
+/* disabled: never opacity; neutral fill, muted text, no hover/press change (§4.5) */
+.soji-app[data-ui="v2"] .v2-btn:disabled,
+.soji-app[data-ui="v2"] .v2-btn[aria-disabled="true"] {
+  background: var(--v2-surface-2);
+  border-color: transparent;
+  color: var(--v2-fg-3);
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+.soji-app[data-ui="v2"] .v2-btn--ghost:disabled,
+.soji-app[data-ui="v2"] .v2-btn--ghost[aria-disabled="true"],
+.soji-app[data-ui="v2"] .v2-btn--icon:disabled,
+.soji-app[data-ui="v2"] .v2-btn--icon[aria-disabled="true"],
+.soji-app[data-ui="v2"] .v2-btn--link:disabled,
+.soji-app[data-ui="v2"] .v2-btn--link[aria-disabled="true"] { background: transparent; }
+
+/* loading: label kept for width, made transparent; spinner centred */
+.soji-app[data-ui="v2"] .v2-btn[data-loading] { color: transparent !important; cursor: progress; }
+.soji-app[data-ui="v2"] .v2-btn[data-loading] > * { visibility: hidden; }
+.soji-app[data-ui="v2"] .v2-btn[data-loading]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  border: 2px solid var(--v2-btn-spin);
+  border-right-color: transparent;
+  animation: v2-spin .7s linear infinite;
+}
+/* loading keeps the resting colour: no hover or pressed change */
+.soji-app[data-ui="v2"] .v2-btn--primary[data-loading] { background: var(--v2-brand-btn); }
+.soji-app[data-ui="v2"] .v2-btn--secondary[data-loading] { background: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-btn--ghost[data-loading],
+.soji-app[data-ui="v2"] .v2-btn--icon[data-loading],
+.soji-app[data-ui="v2"] .v2-btn--link[data-loading] { background: transparent; text-decoration: none; }
+.soji-app[data-ui="v2"] .v2-btn--danger[data-loading] { background: var(--v2-danger-btn); }
+.soji-app[data-ui="v2"] .v2-btn--secondary[data-loading] { --v2-btn-spin: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-btn--ghost[data-loading],
+.soji-app[data-ui="v2"] .v2-btn--icon[data-loading],
+.soji-app[data-ui="v2"] .v2-btn--link[data-loading] { --v2-btn-spin: var(--v2-fg-2); }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-btn[data-loading]::after {
+    animation-duration: .7s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* disabled reason (below the button) and its tooltip variant */
+.soji-app[data-ui="v2"] .v2-btn-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; vertical-align: top; }
+.soji-app[data-ui="v2"] .v2-btn-wrap--block { display: flex; align-items: stretch; width: 100%; }
+.soji-app[data-ui="v2"] .v2-btn-reason { font-size: 12px; line-height: 16px; color: var(--v2-fg-3); text-align: left; }
+.soji-app[data-ui="v2"] .v2-btn-wrap--block .v2-btn-reason { text-align: center; }
+.v2-tooltip {
+  z-index: 70;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: var(--v2-r-sm);
+  background: var(--v2-fg);
+  color: var(--v2-bg);
+  font-size: 12px;
+  line-height: 16px;
+  box-shadow: var(--v2-shadow-pop);
+  animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out);
+}

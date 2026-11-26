@@ -1,0 +1,137 @@
+/*
+ * SOJI App v2 tokens (PLANO_REDESIGN_UX_UI.md §4.1, §4.2, §4.4; APP-501).
+ * Only defined under [data-ui="v2"] (set on <body class="soji-app"> by the App root layout, APP-500), so they never touch v1.
+ * Dark values follow next-themes (class "dark" on <html>).
+ * Imported by app.css so the @theme block below shares its Tailwind context.
+ */
+
+/* Tailwind utilities (bg-v2-surface, text-v2-fg-3, border-v2-border…). They resolve to nothing outside v2. */
+@theme inline {
+  --color-v2-bg: var(--v2-bg);
+  --color-v2-surface: var(--v2-surface);
+  --color-v2-surface-2: var(--v2-surface-2);
+  --color-v2-surface-3: var(--v2-surface-3);
+  --color-v2-border: var(--v2-border);
+  --color-v2-border-strong: var(--v2-border-strong);
+  --color-v2-fg: var(--v2-fg);
+  --color-v2-fg-2: var(--v2-fg-2);
+  --color-v2-fg-3: var(--v2-fg-3);
+  --color-v2-brand: var(--v2-brand);
+  --color-v2-brand-btn: var(--v2-brand-btn);
+  --color-v2-brand-btn-hover: var(--v2-brand-btn-hover);
+  --color-v2-brand-btn-press: var(--v2-brand-btn-press);
+  --color-v2-brand-soft: var(--v2-brand-soft);
+  --color-v2-brand-text: var(--v2-brand-text);
+  --color-v2-success: var(--v2-success);
+  --color-v2-success-soft: var(--v2-success-soft);
+  --color-v2-warn: var(--v2-warn);
+  --color-v2-warn-soft: var(--v2-warn-soft);
+  --color-v2-danger: var(--v2-danger);
+  --color-v2-danger-soft: var(--v2-danger-soft);
+  --color-v2-scrim: var(--v2-scrim);
+  --color-v2-st-guardada: var(--v2-st-guardada);
+  --color-v2-st-candidatada: var(--v2-st-candidatada);
+  --color-v2-st-teste: var(--v2-st-teste);
+  --color-v2-st-entrevista: var(--v2-st-entrevista);
+  --color-v2-st-oferta: var(--v2-st-oferta);
+  --color-v2-st-trabalhar: var(--v2-st-trabalhar);
+  --radius-v2-sm: var(--v2-r-sm);
+  --radius-v2-md: var(--v2-r-md);
+  --radius-v2-lg: var(--v2-r-lg);
+  --radius-v2-xl: var(--v2-r-xl);
+  --radius-v2-pill: var(--v2-r-pill);
+  --shadow-v2-pop: var(--v2-shadow-pop);
+  --shadow-v2-lift: var(--v2-shadow-lift);
+}
+
+/* §4.1 colour · §4.2 surfaces · §4.4 spacing — light */
+.soji-app[data-ui="v2"] {
+  --v2-bg: #f6f6f7;
+  --v2-surface: #ffffff;
+  --v2-surface-2: #f2f2f4;
+  --v2-surface-3: #e9e9ec;
+  --v2-border: #e5e5e8;
+  --v2-border-strong: #d2d2d7;
+  --v2-fg: #0b0b0f;
+  --v2-fg-2: #3f3f46;
+  --v2-fg-3: #6b6b74;
+  --v2-brand: #2f5fe0;
+  --v2-brand-btn: #2f5fe0;
+  --v2-brand-btn-hover: #2852c9;
+  --v2-brand-btn-press: #2146ad;
+  --v2-brand-soft: #ebf0fd;
+  --v2-brand-text: #2a55cc;
+  --v2-success: #15803d;
+  --v2-success-soft: #e8f6ed;
+  --v2-warn: #a85d06;
+  --v2-warn-soft: #fdf3e2;
+  --v2-danger: #c62828;
+  --v2-danger-soft: #fdeceb;
+  --v2-scrim: rgba(10, 10, 15, 0.42);
+
+  /* Application states — always shown with text, never alone */
+  --v2-st-guardada: #a1a1aa;
+  --v2-st-candidatada: #60a5fa;
+  --v2-st-teste: #f59e0b;
+  --v2-st-entrevista: #8b5cf6;
+  --v2-st-oferta: #10b981;
+  --v2-st-trabalhar: var(--v2-brand);
+
+  /* Radii */
+  --v2-r-sm: 8px;
+  --v2-r-md: 10px;
+  --v2-r-lg: 14px;
+  --v2-r-xl: 20px;
+  --v2-r-pill: 999px;
+
+  /* Elevation: layers only (menus, dialogs, sheets; drag and the + button). No brand colour in shadows. */
+  --v2-shadow-pop: 0 12px 32px -8px rgba(15, 15, 30, 0.18), 0 2px 6px rgba(15, 15, 30, 0.06);
+  --v2-shadow-lift: 0 6px 18px -6px rgba(15, 15, 30, 0.22);
+
+  /* Spacing scale 4 · 8 · 12 · 16 · 20 · 24 · 28 · 32 · 40 · 48 */
+  --v2-s1: 4px;
+  --v2-s2: 8px;
+  --v2-s3: 12px;
+  --v2-s4: 16px;
+  --v2-s5: 20px;
+  --v2-s6: 24px;
+  --v2-s7: 28px;
+  --v2-s8: 32px;
+  --v2-s10: 40px;
+  --v2-s12: 48px;
+  --v2-page-x: 16px;
+}
+
+@media (min-width: 900px) {
+  .soji-app[data-ui="v2"] {
+    --v2-page-x: 32px;
+  }
+}
+
+/* Dark */
+.dark .soji-app[data-ui="v2"] {
+  --v2-bg: #09090b;
+  --v2-surface: #111114;
+  --v2-surface-2: #1a1a1f;
+  --v2-surface-3: #24242a;
+  --v2-border: #25252b;
+  --v2-border-strong: #34343c;
+  --v2-fg: #f7f7f8;
+  --v2-fg-2: #d0d0d6;
+  --v2-fg-3: #a0a0aa;
+  --v2-brand: #6b70f5;
+  --v2-brand-btn: #5a5fe6;
+  --v2-brand-btn-hover: #4f54dc; /* plan had #6a6ff0 (4.08:1 with white, fails AA); darker on interaction, like light */
+  --v2-brand-btn-press: #464bcf;
+  --v2-brand-soft: rgba(107, 112, 245, 0.16);
+  --v2-brand-text: #9599ff;
+  --v2-success: #4ade80;
+  --v2-success-soft: rgba(74, 222, 128, 0.12);
+  --v2-warn: #fbbf24;
+  --v2-warn-soft: rgba(251, 191, 36, 0.12);
+  --v2-danger: #f87171;
+  --v2-danger-soft: rgba(248, 113, 113, 0.12);
+  --v2-scrim: rgba(0, 0, 0, 0.6);
+  --v2-shadow-pop: 0 16px 40px -8px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--v2-border);
+  --v2-shadow-lift: 0 8px 22px -6px rgba(0, 0, 0, 0.6);
+}

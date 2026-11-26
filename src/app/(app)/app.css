@@ -1,6 +1,8 @@
 /* SOJI App tokens (APP_DESIGN_SYSTEM.md §2, values from the approved mockup). Built from admin.css so src/components/ui/* work unchanged. */
 @import "tailwindcss";
 @import "tw-animate-css";
+/* App v2 tokens (APP-501): only active under [data-ui="v2"]. */
+@import "./app-v2.css";
 
 @custom-variant dark (&:is(.dark *));
 

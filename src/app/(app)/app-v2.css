@@ -103,6 +103,7 @@
   --v2-s10: 40px;
   --v2-s12: 48px;
   --v2-page-x: 16px;
+  --v2-fab-clearance: 164px; /* 84 (bottom bar + gap) + 56 (+ button) + 24 (gap above it). APP-521 */
 }
 
 /* Page gutter: 32 px when the shell is at least 900 px wide (APP-511, container "shell"). */
@@ -1644,8 +1645,10 @@
 .soji-app[data-ui="v2"] .v2-main { flex: 1; outline: none; }
 .soji-app[data-ui="v2"] .v2-page {
   width: 100%; max-width: 1120px; margin: 0 auto;
-  /* bottom: room for the + button (bottom 84 + 56 high) and a 16 px gap, so the last content is never under it */
-  padding: 20px var(--v2-page-x) calc(156px + env(safe-area-inset-bottom));
+  /* bottom (APP-521): room for the + button (84 px from the bottom, 56 high) plus a 24 px gap, so when the page is
+     scrolled to the end the last row (and its chevron) is never under the +. Kept on by default below 900 px (the + shows
+     there), so the first paint has the same padding as after hydration; ≥ 900 px uses 64 px (no + nor bottom bar). */
+  padding: 20px var(--v2-page-x) calc(var(--v2-fab-clearance) + env(safe-area-inset-bottom));
 }
 
 /* bottom bar + floating + (< 900 px) */

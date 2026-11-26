@@ -27,7 +27,6 @@ type Ent = ReturnType<typeof getEntitlement>;
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 const plural = (n: number, [one, many]: [string, string]) => fill(n === 1 ? one : many, { n });
 const capital = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
-const noDot = (s: string) => s.replace(/\.(?=\s|$)/g, "");
 
 /**
  * Hoje v2 data (APP-521, PLANO_REDESIGN_UX_UI.md §6 Hoje). Same sources as the v1 home (no schema change): applications
@@ -185,18 +184,15 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   const next = apps
     .filter((a) => a.eventAt && a.eventAt.getTime() >= now.getTime())
     .sort((a, b) => a.eventAt!.getTime() - b.eventAt!.getTime())[0]?.eventAt;
-  let nextLabel: string | undefined;
+  let nextLabel: string = c.stats.noneBooked;
   if (next) {
     const gap = daysBetween(today, todayIn(tz, next));
-    const tag = l === "en" ? "en-GB" : intlLocale(l);
     const when =
       gap === 0
         ? fill(c.stats.today, { time: time(next) })
         : gap === 1
           ? fill(c.stats.tomorrow, { time: time(next) })
-          : gap < 7
-            ? `${noDot(new Intl.DateTimeFormat(tag, { timeZone: tz, weekday: "short" }).format(next))}, ${time(next)}`
-            : fmtDate(next, "list", l, { timeZone: tz, now });
+          : `${fmtDate(next, "detail", l, { timeZone: tz, now })}, ${time(next)}`;
     nextLabel = fill(c.stats.next, { when });
   }
 

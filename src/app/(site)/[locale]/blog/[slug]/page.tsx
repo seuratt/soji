@@ -25,6 +25,8 @@ import { ArticleCard } from "@/components/article-card";
 import { getPublishedArticles } from "@/lib/articles";
 import { getPayIndex, platformOf, usd } from "@/lib/pay-index";
 import { REVIEW_SLUG, platformForSlug } from "@/lib/platforms";
+import { vsCopy, vsFacts, vsPlatformsOf } from "@/lib/vs-facts";
+import { describeLocation } from "@/lib/location";
 import { pickShowcase } from "@/lib/showcase";
 import { clusterOf } from "@/lib/blog-clusters";
 import { estimateReadMinutes, extractHeadings } from "@/lib/content";
@@ -147,7 +149,13 @@ export default async function ArticlePage({
   }
 
   // Facts box for platform reviews: only numbers that come from the site's own data.
-  const payIndex = platform && review ? await getPayIndex(locale) : null;
+  const vsPlatforms = vsPlatformsOf(slug);
+  const payIndex = (platform && review) || vsPlatforms.some((p) => p.company) ? await getPayIndex(locale) : null;
+  // "X vs Y" articles (traffic plan P4): live numbers from SOJI's own listings, for the platforms SOJI lists.
+  const vsRows = vsPlatforms.some((p) => p.company)
+    ? vsFacts(vsPlatforms, allJobs.map((j) => ({ company: j.company, remote: j.remote, worldwide: describeLocation(j.location, j.remote, "en").worldwide })), payIndex)
+    : [];
+  const vc = vsCopy(locale);
   const payStat = platform?.company ? payIndex?.platforms.find((p) => p.name === platform.company)?.stat : undefined;
   const platformRoles = platform?.company ? allJobs.filter((j) => platformOf(j.company) === platform.company).length : 0;
 
@@ -281,6 +289,29 @@ export default async function ArticlePage({
                 </Link>
               </div>
             </div>
+          )}
+
+          {vsRows.length > 0 && (
+            <section aria-labelledby="vs-live" className="mt-6 rounded-2xl border border-surface-border bg-surface p-5">
+              <h2 id="vs-live" className="text-sm font-semibold text-text">{vc.title}</h2>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                {vsRows.map((r) => (
+                  <div key={r.name} className="rounded-xl border border-line p-4">
+                    <p className="font-semibold text-text">{r.name}</p>
+                    {r.listed ? (
+                      <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                        <div><dt className="text-xs text-text-muted">{vc.roles}</dt><dd className="mt-0.5 font-semibold text-text">{r.roles}</dd></div>
+                        <div><dt className="text-xs text-text-muted">{vc.worldwide}</dt><dd className="mt-0.5 font-semibold text-text">{r.worldwide}</dd></div>
+                        <div><dt className="text-xs text-text-muted">{vc.median}</dt><dd className="mt-0.5 font-semibold text-text">{r.median !== null ? `${usd(r.median)}/h` : "n/d"}</dd></div>
+                      </dl>
+                    ) : (
+                      <p className="mt-2 text-sm text-text-muted">{vc.notListed}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-text-muted">{vc.note}</p>
+            </section>
           )}
 
           <div className="prose-article mt-8">

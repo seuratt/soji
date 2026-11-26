@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRightLeft } from "lucide-react";
+import { ArrowRightLeft, MoveHorizontal } from "lucide-react";
 import { Button } from "@/components/app/v2/ui/button";
 import { Menu, MenuTrigger } from "@/components/app/v2/ui/menu";
 import { StatusDot } from "@/components/app/v2/ui/count-filters";
@@ -77,7 +77,9 @@ export function ApplicationsBoard({
         ref={ref}
         role="region"
         aria-label={t.label}
-        tabIndex={0}
+        // Focusable only when it overflows, so the keyboard can scroll it (axe scrollable-region-focusable).
+        tabIndex={fade ? 0 : undefined}
+        aria-describedby={fade ? "board-scroll-hint" : undefined}
         className="v2-board v2-edge-fade"
         data-fade={fade}
         data-dragging={dragging ? "" : undefined}
@@ -159,6 +161,12 @@ export function ApplicationsBoard({
           </section>
         ))}
       </div>
+      {fade && (
+        <p id="board-scroll-hint" className="v2-caption v2-board-hint">
+          <MoveHorizontal aria-hidden />
+          {t.scrollHint}
+        </p>
+      )}
       <p id="bcard-hint" className="sr-only">
         {t.cardHint}
       </p>

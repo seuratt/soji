@@ -63,6 +63,8 @@ describe("Candidaturas › Quadro (APP-520)", () => {
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain("2 encerradas na lista");
     expect(html).toContain('role="region"');
+    // Not focusable until it overflows (the edge fade decides on the client).
+    expect(html).not.toMatch(/class="v2-board[^"]*"[^>]*tabindex/);
   });
 
   it("a stage filter shows only that column (and no closed note)", () => {
@@ -73,8 +75,11 @@ describe("Candidaturas › Quadro (APP-520)", () => {
 
   it("scrolls only inside itself; empty columns are 56 px; drag visuals as the ticket", () => {
     expect(CSS).toMatch(/\.v2-board \{[^}]*overflow-x: auto/);
-    expect(CSS).toMatch(/\.v2-bcol\[data-empty\] \{ width: 56px/);
+    expect(CSS).toMatch(/\.v2-bcol\[data-empty\] \{ flex: 0 0 56px; min-width: 56px; max-width: 56px/);
     expect(CSS).toMatch(/\.v2-bcard\[data-dragging\] \{ cursor: grabbing; transform: rotate\(1deg\) scale\(1\.02\)/);
-    expect(CSS).toMatch(/\.v2-bcol \{[^}]*width: 260px/);
+    // Non-empty columns flex between 220 and 300 px so every live stage fits at 1440 when it can.
+    expect(CSS).toMatch(/\.v2-bcol \{[^}]*flex: 1 1 220px; min-width: 220px; max-width: 300px/);
+    // With a mouse the move button appears on hover/focus-within; on touch it stays visible.
+    expect(CSS).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.soji-app\[data-ui="v2"\] \.v2-bcard-move \{ opacity: 0/);
   });
 });

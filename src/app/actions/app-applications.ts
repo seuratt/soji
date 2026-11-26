@@ -11,12 +11,14 @@ import type { ApplicationStatus } from "@/lib/app/profile-schema";
 import { prisma } from "@/lib/prisma";
 import { parseTechRowSlug, techRowSlug } from "@/lib/app/tech-feed";
 import { signUndo, verifyUndo } from "@/lib/app/undo-token";
+import { accountToday, eventDateError } from "@/lib/app/date-guards";
+import { eventParts } from "@/lib/app/application-event";
 
 /**
  * Applications board actions (APP-070). Every action: signed in + `applications:edit` (paid plans) + the row belongs to the account.
  * Results are plain objects so client components can show a toast; nothing throws to the browser.
  */
-export type ActionResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" };
+export type ActionResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" | "date_too_far" | "date_too_old" };
 /**
  * createApplication's result (APP-517 QA I2): `created` says whether THIS call made the row, so an "Undo" only ever
  * deletes what it created; `status` is the row's status after the call (the real one when it already existed).
@@ -26,10 +28,10 @@ export type CreateResult = { ok: true; id?: string; created: boolean; status: Ap
 const activeApplications = (accountId: string) =>
   appDb().proApplication.count({ where: { accountId, status: { notIn: CLOSED_APPLICATION_STATUSES } } });
 
-async function guard(): Promise<{ accountId: string; paid: boolean } | ActionResult> {
+async function guard(): Promise<{ accountId: string; paid: boolean; timezone: string | null } | ActionResult> {
   try {
     const { account, ent } = await requireFeature("applications", "edit");
-    return { accountId: account.id, paid: ent.paid };
+    return { accountId: account.id, paid: ent.paid, timezone: (account as { timezone?: string | null }).timezone ?? null };
   } catch (e) {
     if (e instanceof AppAccessError) return { ok: false, error: e.reason };
     throw e;
@@ -190,6 +192,12 @@ export async function updateApplication(
   if (input.eventAt !== undefined) {
     const d = input.eventAt ? new Date(input.eventAt) : null;
     if (d && Number.isNaN(d.getTime())) return { ok: false, error: "invalid" };
+    // Interview or test date (APP-520): up to 365 days ahead or back, "today" in the account's time zone.
+    if (d) {
+      const tz = g.timezone || "Europe/Lisbon";
+      const dateErr = eventDateError(eventParts(d.toISOString(), tz).date, accountToday(tz));
+      if (dateErr) return { ok: false, error: dateErr };
+    }
     data.eventAt = d;
     data.eventKind = d ? (input.eventKind === "TEST" ? "TEST" : "INTERVIEW") : null;
   }

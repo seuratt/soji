@@ -22,9 +22,14 @@ import {
 import { Button } from "@/components/app/v2/ui/button";
 import { Menu, MenuTrigger } from "@/components/app/v2/ui/menu";
 import { StatusDot } from "@/components/app/v2/ui/count-filters";
-import { Field, Textarea } from "@/components/app/v2/ui/field";
+import { Field, Input, Textarea } from "@/components/app/v2/ui/field";
+import { Segmented } from "@/components/app/v2/ui/segmented";
+import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
+import { ActionRefused } from "@/components/app/v2/hooks/undoable";
+import { restoreFocusSoon } from "@/components/app/v2/hooks/focus-return";
+import { accountToday, eventDateError } from "@/lib/app/date-guards";
+import { eventParts, eventToUtc } from "@/lib/app/application-event";
 import { Select } from "@/components/app/v2/ui/select";
-import { List } from "@/components/app/v2/ui/list";
 import { Row, RowIcon } from "@/components/app/v2/ui/row";
 import { Skeleton } from "@/components/app/v2/ui/skeleton";
 import { toast } from "@/components/app/v2/ui/toast";
@@ -245,6 +250,7 @@ function PanelBody({
               </h3>
               {data ? (
                 <Reminders
+                  appId={row.id}
                   data={data}
                   c={c}
                   locale={locale}
@@ -267,16 +273,16 @@ function PanelBody({
             </section>
 
             {row.status === "INTERVIEW" && links.interview && (
+              // A plain row (no frame inside the panel, APP-517 rule).
               <section className="v2-apanel-sec" aria-label={t.train}>
-                <List>
-                  <Row
-                    href={`${links.interview}?app=${encodeURIComponent(row.id)}`}
-                    leading={<RowIcon icon={<MessagesSquare />} tone="brand" />}
-                    title={t.train}
-                    meta={t.trainBody}
-                    chevron
-                  />
-                </List>
+                <Row
+                  className="v2-apanel-row"
+                  href={`${links.interview}?app=${encodeURIComponent(row.id)}`}
+                  leading={<RowIcon icon={<MessagesSquare />} tone="brand" />}
+                  title={t.train}
+                  meta={t.trainBody}
+                  chevron
+                />
               </section>
             )}
           </>
@@ -344,7 +350,7 @@ function History({
             data-current={i === 0 ? "" : undefined}
             aria-current={i === 0 ? "step" : undefined}
           >
-            <span className="v2-tl-dot" aria-hidden="true" />
+            <span className={`v2-tl-dot v2-tl-dot--${STATUS_DOT[e.to]}`} aria-hidden="true" />
             <span className="v2-tl-title">{c.status[e.to]}</span>
             <time className="v2-tl-at num" dateTime={e.at}>
               {d(e.at)}
@@ -550,45 +556,128 @@ function LinkedCv({
   );
 }
 
-function Reminders({
-  data,
-  c,
-  locale,
-  now,
-  timeZone,
-}: {
-  data: ApplicationPanelData;
-  c: C;
-  locale: string;
-  now: Date;
-  timeZone?: string | null;
-}) {
+function Reminders({ appId, data, c, locale, now, timeZone }: { appId: string; data: ApplicationPanelData; c: C; locale: string; now: Date; timeZone?: string | null }) {
   const t = c.v2.panel;
-  const items: string[] = [];
-  if (data.eventAt && Date.parse(data.eventAt) >= now.getTime() - 86_400_000) {
-    const kind = data.eventKind === "TEST" ? c.sheet.test : c.sheet.interview;
-    items.push(
-      fill(t.nextEvent, {
-        kind,
-        when: `${fmtDate(data.eventAt, "detail", locale, { timeZone, now })}, ${fmtTime(data.eventAt, locale, { timeZone })}`,
-      }),
-    );
-  }
-  if (data.remindAt)
-    items.push(
-      fill(t.autoReminder, {
-        date: fmtDate(data.remindAt, "detail", locale, { timeZone, now }),
-      }),
-    );
-  if (!items.length)
-    return <p className="v2-body text-v2-fg-3">{t.noReminders}</p>;
+  const e = t.event;
+  const run = useUndoable();
+  const [event, setEvent] = React.useState<{ at: string | null; kind: "INTERVIEW" | "TEST" }>({ at: data.eventAt, kind: data.eventKind ?? "INTERVIEW" });
+  const [editing, setEditing] = React.useState(false);
+  const [form, setForm] = React.useState({ kind: event.kind, date: "", time: "" });
+  const [error, setError] = React.useState<string | null>(null);
+  const [pending, setPending] = React.useState(false);
+  const editBtn = React.useRef<HTMLButtonElement>(null);
+  const dateRef = React.useRef<HTMLInputElement>(null);
+  // Opening the form moves focus to the date (the "Alterar" button it replaced is gone).
+  React.useEffect(() => {
+    if (editing) dateRef.current?.focus({ preventScroll: true });
+  }, [editing]);
+  const tz = timeZone || "Europe/Lisbon";
+  const kindLabel = (k: "INTERVIEW" | "TEST") => (k === "TEST" ? e.test : e.interview);
+  const when = (iso: string) => `${fmtDate(iso, "detail", locale, { timeZone, now })}, ${fmtTime(iso, locale, { timeZone })}`;
+
+  const startEdit = () => {
+    const parts = event.at ? eventParts(event.at, tz) : { date: accountToday(tz, now), time: "10:00" };
+    setForm({ kind: event.kind, ...parts });
+    setError(null);
+    setEditing(true);
+  };
+  const stopEdit = () => {
+    setEditing(false);
+    restoreFocusSoon(() => editBtn.current);
+  };
+  // Saves (or removes, `next` null) the date with the existing updateApplication; Desfazer puts the previous one back.
+  const apply = async (next: { at: string | null; kind: "INTERVIEW" | "TEST" }, message: string) => {
+    const prev = event;
+    setPending(true);
+    await run({
+      do: async () => {
+        const r = await updateApplication(appId, { eventAt: next.at, eventKind: next.kind });
+        if (!r.ok) throw new ActionRefused(c.errors[r.error]);
+        setEvent(next);
+        setEditing(false);
+      },
+      undo: async () => {
+        const r = await updateApplication(appId, { eventAt: prev.at, eventKind: prev.kind });
+        if (!r.ok) throw new ActionRefused(c.errors[r.error]);
+        setEvent(prev);
+      },
+      message,
+      errorMessage: c.v2.undo.network,
+      undoErrorMessage: c.v2.undo.network,
+      focusAfter: () => editBtn.current,
+    });
+    setPending(false);
+  };
+  const save = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const bad = eventDateError(form.date, accountToday(tz, now));
+    const at = bad ? null : eventToUtc(form.date, form.time, tz);
+    if (bad || !at) {
+      setError(c.errors[bad ?? "invalid"]);
+      return;
+    }
+    const iso = at.toISOString();
+    void apply({ at: iso, kind: form.kind }, fill(e.saved, { kind: kindLabel(form.kind), when: when(iso) }));
+  };
+
+  const upcoming = event.at && Date.parse(event.at) >= now.getTime() - 86_400_000;
   return (
-    <ul className="flex flex-col gap-1.5">
-      {items.map((s) => (
-        <li key={s} className="v2-body text-v2-fg-2">
-          {s}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      {editing ? (
+        <form className="flex flex-col gap-3" onSubmit={save} aria-label={event.at ? e.change : e.add}>
+          <Segmented
+            ariaLabel={e.kind}
+            size="sm"
+            value={form.kind}
+            onChange={(v) => setForm((f) => ({ ...f, kind: v as "INTERVIEW" | "TEST" }))}
+            options={[
+              { value: "INTERVIEW", label: e.interview },
+              { value: "TEST", label: e.test },
+            ]}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={e.date} required error={error ?? undefined}>
+              <Input ref={dateRef} type="date" value={form.date} onChange={(x) => setForm((f) => ({ ...f, date: x.target.value }))} />
+            </Field>
+            <Field label={e.time} required>
+              <Input type="time" value={form.time} onChange={(x) => setForm((f) => ({ ...f, time: x.target.value }))} />
+            </Field>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" loading={pending}>
+              {e.save}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={stopEdit}>
+              {e.cancel}
+            </Button>
+            {event.at && (
+              <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => void apply({ at: null, kind: event.kind }, e.removed)}>
+                {e.remove}
+              </Button>
+            )}
+          </div>
+        </form>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {event.at && (
+            <li className="flex min-w-0 items-center justify-between gap-3">
+              <span className={upcoming ? "v2-body text-v2-fg-2" : "v2-body text-v2-fg-3"}>{fill(t.nextEvent, { kind: kindLabel(event.kind), when: when(event.at) })}</span>
+              <Button ref={editBtn} variant="link" size="sm" onClick={startEdit} aria-label={`${e.change}: ${kindLabel(event.kind)}`}>
+                {e.change}
+              </Button>
+            </li>
+          )}
+          {data.remindAt && <li className="v2-body text-v2-fg-2">{fill(t.autoReminder, { date: fmtDate(data.remindAt, "detail", locale, { timeZone, now }) })}</li>}
+          {!event.at && !data.remindAt && <li className="v2-body text-v2-fg-3">{t.noReminders}</li>}
+          {!event.at && (
+            <li>
+              <Button ref={editBtn} variant="link" size="sm" onClick={startEdit}>
+                {e.add}
+              </Button>
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
   );
 }

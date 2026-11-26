@@ -20,7 +20,7 @@ type C = {
   form: { title: string; heading: string; company: string; url: string; urlHint: string; statusLabel: string; create: string; cancel: string; added: string; titleRequired: string; urlInvalid: string };
   locked: { title: string; body: string };
   readOnly: string;
-  errors: Record<"signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit", string>;
+  errors: Record<"signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" | "date_too_far" | "date_too_old", string>;
   /** The "hired" moment (council 2026-11-18). */
   hired: { title: string; body: string; rate: string; currency: string; payType: string; hourly: string; task: string; cadence: string; payDay: string; payDayHint: string; save: string; skip: string; saved: string };
   /** Spec CV IA §10.1: which CV version went with the application. */
@@ -63,7 +63,7 @@ type C = {
     noteDialog: { title: string; hint: string; save: string; saved: string; tooLong: string };
     /** APP-520: Lista/Quadro, the board, the application panel and the import. */
     view: { label: string; list: string; board: string };
-    board: { label: string; dropHere: string; moveTo: string; moved: string; closedNote: string; closedNoteOne: string; openList: string; cardHint: string };
+    board: { label: string; dropHere: string; moveTo: string; moved: string; closedNote: string; closedNoteOne: string; scrollHint: string; openList: string; cardHint: string };
     panel: {
       close: string;
       loadError: string;
@@ -87,6 +87,7 @@ type C = {
       autoReminder: string;
       noReminders: string;
       newReminder: string;
+      event: { change: string; add: string; kind: string; interview: string; test: string; date: string; time: string; save: string; cancel: string; remove: string; saved: string; removed: string };
       train: string;
       trainBody: string;
       openJob: string;
@@ -139,7 +140,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     locked: { title: "Organise your applications", body: "Status per job, a reminder after 7 days without reply, interviews in the calendar." },
     cv: { label: "CV used", none: "None", deleted: "CV deleted", ask: "Which CV did you apply with?", askBody: "Pick the version you sent, so you can see later which CV gets replies.", skip: "Not now", saved: "CV saved on the application", filtered: "Applications sent with “{cv}”", clearFilter: "Show all", manage: "Manage CVs" },
     readOnly: "Read-only: renew to edit your applications again.",
-    errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That application no longer exists.", invalid: "Check the fields and try again.", free_limit: "The free plan tracks up to 15 active applications. Close one (rejected, no reply) or try SOJI Pro." },
+    errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That application no longer exists.", invalid: "Check the fields and try again.", free_limit: "The free plan tracks up to 15 active applications. Close one (rejected, no reply) or try SOJI Pro.", date_too_far: "Pick a date within the next 12 months.", date_too_old: "Pick a date within the last 12 months." },
     sample: ["Example · AI trainer", "Example · Response rating", "Example · Annotation", "Example · Translation"],
     v2: {
       intro: "Everything you saved or applied to.",
@@ -176,7 +177,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       undo: { changed: "This application changed meanwhile, so it can no longer be undone.", freeLimit: "The free plan keeps up to 15 active. Close one to restore this.", duplicate: "This job is already back in your applications.", network: "No connection. Try again." },
       noteDialog: { title: "Note", hint: "Only you see this.", save: "Save note", saved: "Note saved", tooLong: "Keep it under 5,000 characters." },
       view: { label: "View", list: "List", board: "Board" },
-      board: { label: "Applications board", dropHere: "Drag here", moveTo: "Move to", moved: "{t} moved to {s}.", closedNote: "{n} closed in the list", closedNoteOne: "1 closed in the list", openList: "See in the list", cardHint: "Enter opens it, M moves it." },
+      board: { label: "Applications board", dropHere: "Drag here", moveTo: "Move to", moved: "{t} moved to {s}.", closedNote: "{n} closed in the list", closedNoteOne: "1 closed in the list", scrollHint: "More columns: scroll sideways", openList: "See in the list", cardHint: "Enter opens it, M moves it." },
       panel: {
         close: "Close",
         loadError: "Could not load this application.",
@@ -200,6 +201,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
         autoReminder: "Reminder on {date} if there is no reply",
         noReminders: "No reminders for this application.",
         newReminder: "New reminder",
+        event: { change: "Change", add: "Book an interview or test", kind: "Type", interview: "Interview", test: "Test", date: "Date", time: "Time", save: "Save", cancel: "Cancel", remove: "Remove date", saved: "{kind} on {when}", removed: "Date removed" },
         train: "Practise the interview",
         trainBody: "Questions for this role, with feedback.",
         openJob: "Open job",
@@ -264,7 +266,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     locked: { title: "Organiza as tuas candidaturas", body: "Estado de cada vaga, lembrete aos 7 dias sem resposta e entrevistas no calendário." },
     cv: { label: "CV usado", none: "Nenhum", deleted: "CV apagado", ask: "Com que CV te candidataste?", askBody: "Escolhe a versão que enviaste, para veres depois que CV tem mais respostas.", skip: "Agora não", saved: "CV guardado na candidatura", filtered: "Candidaturas enviadas com “{cv}”", clearFilter: "Mostrar todas", manage: "Gerir CVs" },
     readOnly: "Só leitura: renova para voltar a editar as candidaturas.",
-    errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Essa candidatura já não existe.", invalid: "Verifica os campos e tenta outra vez.", free_limit: "O plano grátis acompanha até 15 candidaturas ativas. Fecha uma (rejeitada, sem resposta) ou experimenta o SOJI Pro." },
+    errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Essa candidatura já não existe.", invalid: "Verifica os campos e tenta outra vez.", free_limit: "O plano grátis acompanha até 15 candidaturas ativas. Fecha uma (rejeitada, sem resposta) ou experimenta o SOJI Pro.", date_too_far: "Escolhe uma data nos próximos 12 meses.", date_too_old: "Escolhe uma data nos últimos 12 meses." },
     sample: ["Exemplo · AI trainer", "Exemplo · Avaliação de respostas", "Exemplo · Anotação", "Exemplo · Tradução"],
     v2: {
       intro: "Tudo o que guardaste ou a que te candidataste.",
@@ -301,7 +303,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       undo: { changed: "Esta candidatura mudou entretanto; já não dá para desfazer.", freeLimit: "No Grátis tens no máximo 15 ativas. Encerra uma para repor esta.", duplicate: "Esta vaga já voltou às tuas candidaturas.", network: "Sem ligação. Tenta outra vez." },
       noteDialog: { title: "Nota", hint: "Só tu vês isto.", save: "Guardar nota", saved: "Nota guardada", tooLong: "Escreve menos de 5000 caracteres." },
       view: { label: "Vista", list: "Lista", board: "Quadro" },
-      board: { label: "Quadro de candidaturas", dropHere: "Arrasta para aqui", moveTo: "Mover para", moved: "{t} movida para {s}.", closedNote: "{n} encerradas na lista", closedNoteOne: "1 encerrada na lista", openList: "Ver na lista", cardHint: "Enter abre, M move." },
+      board: { label: "Quadro de candidaturas", dropHere: "Arrasta para aqui", moveTo: "Mover para", moved: "{t} movida para {s}.", closedNote: "{n} encerradas na lista", closedNoteOne: "1 encerrada na lista", scrollHint: "Há mais colunas: desliza para o lado", openList: "Ver na lista", cardHint: "Enter abre, M move." },
       panel: {
         close: "Fechar",
         loadError: "Não foi possível carregar esta candidatura.",
@@ -325,6 +327,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
         autoReminder: "Lembrete a {date} se não houver resposta",
         noReminders: "Sem lembretes para esta candidatura.",
         newReminder: "Novo lembrete",
+        event: { change: "Alterar", add: "Marcar entrevista ou teste", kind: "Tipo", interview: "Entrevista", test: "Teste", date: "Data", time: "Hora", save: "Guardar", cancel: "Cancelar", remove: "Tirar a data", saved: "{kind} a {when}", removed: "Data retirada" },
         train: "Treinar entrevista",
         trainBody: "Perguntas para esta vaga, com feedback.",
         openJob: "Abrir vaga",
@@ -389,7 +392,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     locked: { title: "Organiza tus candidaturas", body: "Estado de cada oferta, recordatorio a los 7 días sin respuesta y entrevistas en el calendario." },
     cv: { label: "CV usado", none: "Ninguno", deleted: "CV eliminado", ask: "¿Con qué CV te presentaste?", askBody: "Elige la versión que enviaste, para ver después qué CV recibe más respuestas.", skip: "Ahora no", saved: "CV guardado en la candidatura", filtered: "Candidaturas enviadas con “{cv}”", clearFilter: "Mostrar todas", manage: "Gestionar CVs" },
     readOnly: "Solo lectura: renueva para volver a editar tus candidaturas.",
-    errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Esa candidatura ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", free_limit: "El plan gratis sigue hasta 15 candidaturas activas. Cierra una (rechazada, sin respuesta) o prueba SOJI Pro." },
+    errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Esa candidatura ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", free_limit: "El plan gratis sigue hasta 15 candidaturas activas. Cierra una (rechazada, sin respuesta) o prueba SOJI Pro.", date_too_far: "Elige una fecha en los próximos 12 meses.", date_too_old: "Elige una fecha de los últimos 12 meses." },
     sample: ["Ejemplo · AI trainer", "Ejemplo · Evaluación de respuestas", "Ejemplo · Anotación", "Ejemplo · Traducción"],
     v2: {
       intro: "Todo lo que guardaste o a lo que te presentaste.",
@@ -426,7 +429,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       undo: { changed: "Esta candidatura cambió mientras tanto; ya no se puede deshacer.", freeLimit: "En el plan gratis tienes como máximo 15 activas. Cierra una para restaurar esta.", duplicate: "Esta oferta ya volvió a tus candidaturas.", network: "Sin conexión. Inténtalo de nuevo." },
       noteDialog: { title: "Nota", hint: "Solo tú la ves.", save: "Guardar nota", saved: "Nota guardada", tooLong: "Escribe menos de 5000 caracteres." },
       view: { label: "Vista", list: "Lista", board: "Tablero" },
-      board: { label: "Tablero de candidaturas", dropHere: "Arrastra aquí", moveTo: "Mover a", moved: "{t} movida a {s}.", closedNote: "{n} cerradas en la lista", closedNoteOne: "1 cerrada en la lista", openList: "Ver en la lista", cardHint: "Enter la abre, M la mueve." },
+      board: { label: "Tablero de candidaturas", dropHere: "Arrastra aquí", moveTo: "Mover a", moved: "{t} movida a {s}.", closedNote: "{n} cerradas en la lista", closedNoteOne: "1 cerrada en la lista", scrollHint: "Hay más columnas: desliza hacia el lado", openList: "Ver en la lista", cardHint: "Enter la abre, M la mueve." },
       panel: {
         close: "Cerrar",
         loadError: "No se pudo cargar esta candidatura.",
@@ -450,6 +453,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
         autoReminder: "Recordatorio el {date} si no hay respuesta",
         noReminders: "Sin recordatorios para esta candidatura.",
         newReminder: "Nuevo recordatorio",
+        event: { change: "Cambiar", add: "Programar entrevista o prueba", kind: "Tipo", interview: "Entrevista", test: "Prueba", date: "Fecha", time: "Hora", save: "Guardar", cancel: "Cancelar", remove: "Quitar la fecha", saved: "{kind} el {when}", removed: "Fecha quitada" },
         train: "Practicar la entrevista",
         trainBody: "Preguntas para este puesto, con comentarios.",
         openJob: "Abrir vacante",

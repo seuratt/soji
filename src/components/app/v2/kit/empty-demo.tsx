@@ -7,7 +7,7 @@ import { Illustration, type IllustrationName } from "../ui/illustration";
 import { List } from "../ui/list";
 import { Row } from "../ui/row";
 import { Section } from "../ui/section";
-import { RowSkeleton } from "../ui/skeleton";
+import { LoadingStatus, RowSkeleton } from "../ui/skeleton";
 import { useDelayedFlag } from "../hooks/use-delayed-flag";
 
 const NAMES: IllustrationName[] = ["jobs-saved", "applications", "money", "hours", "prep", "notifications", "offline"];
@@ -73,9 +73,10 @@ export function EmptyDemo() {
           </span>
         }
       >
-        <List>
+        <LoadingStatus loading={showSkeleton} label="A carregar…" />
+        <List aria-busy={loading || undefined}>
           {showSkeleton ? (
-            <RowSkeleton count={3} label="A carregar vagas" />
+            <RowSkeleton count={3} />
           ) : (
             <>
               <Row title="Avaliador de QA de Folhas de Cálculo" meta={["Mercor", "45–60 US$/h", "há 2 dias"]} chevron onClick={() => {}} />
@@ -88,7 +89,7 @@ export function EmptyDemo() {
 
       <Section title="Skeleton fixo" meta="com ícone, para comparar alturas">
         <List>
-          <RowSkeleton count={2} leading label="A carregar tarefas" />
+          <RowSkeleton count={2} leading />
         </List>
       </Section>
     </div>

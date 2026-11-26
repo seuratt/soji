@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 /**
  * Empty-state illustrations (PLANO_REDESIGN_UX_UI.md §4.9, APP-509).
  *
- * Provisional set: minimal line drawings, 2 px rounded strokes in `--v2-fg-3` (changes with the theme) and one element in
+ * Provisional set: minimal line drawings, 2 px rounded strokes in `--v2-fg-3` (changes with the theme) and exactly one element in
  * `--v2-brand`, no text, 148×112. Pedro generates the final ones from the prompts in AUDITORIA_UX_UI_2026-11-26.md §7.
  *
  * To switch one name to the final art, change its entry in `ILLUSTRATIONS` to
@@ -17,7 +17,6 @@ type Entry = { kind: "inline"; draw: () => React.ReactNode } | { kind: "asset"; 
 
 const S = { stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" } as const;
 const BRAND = "var(--v2-brand)";
-const SOFT = "var(--v2-brand-soft)";
 
 export const ILLUSTRATIONS: Record<IllustrationName, Entry> = {
   "jobs-saved": {
@@ -28,8 +27,7 @@ export const ILLUSTRATIONS: Record<IllustrationName, Entry> = {
         <path d="M58 32v-8a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v8" {...S} />
         <path d="M22 56h104" {...S} />
         <path d="M66 50h16v20l-8-5-8 5z" fill={BRAND} />
-        <circle cx="114" cy="24" r="11" fill={SOFT} />
-        <path d="M114 18v12M108 24h12" stroke={BRAND} strokeWidth={2.4} strokeLinecap="round" />
+        <path d="M114 18v12M108 24h12" {...S} />
       </>
     ),
   },
@@ -55,7 +53,7 @@ export const ILLUSTRATIONS: Record<IllustrationName, Entry> = {
         <path d="M100 68h22v16h-22a8 8 0 0 1 0-16z" {...S} />
         <circle cx="104" cy="76" r="2.5" fill="currentColor" />
         <circle cx="66" cy="24" r="10" fill={BRAND} />
-        <path d="M66 38v6" stroke={BRAND} strokeWidth={2.4} strokeLinecap="round" strokeDasharray="2 4" />
+        <path d="M66 38v6" {...S} strokeDasharray="2 4" />
       </>
     ),
   },
@@ -66,7 +64,6 @@ export const ILLUSTRATIONS: Record<IllustrationName, Entry> = {
         <circle cx="70" cy="60" r="34" {...S} />
         <path d="M70 40v20l13 9" {...S} />
         <path d="M70 28v-4M70 96v-4M38 60h-4M106 60h-4" {...S} />
-        <circle cx="106" cy="30" r="12" fill={SOFT} />
         <path d="M106 24v12M100 30h12" stroke={BRAND} strokeWidth={2.4} strokeLinecap="round" />
       </>
     ),
@@ -79,7 +76,7 @@ export const ILLUSTRATIONS: Record<IllustrationName, Entry> = {
         <path d="M84 16v20h20" {...S} />
         <path d="M50 54h30M50 66h22M50 78h14" {...S} />
         <path d="M96 62l14-14 6 6-14 14-8 2z" fill={BRAND} />
-        <path d="M80 66h12" stroke={BRAND} strokeWidth={2.4} strokeLinecap="round" />
+        <path d="M80 66h12" {...S} />
       </>
     ),
   },

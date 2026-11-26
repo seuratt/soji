@@ -1317,7 +1317,9 @@
 .soji-app[data-ui="v2"] .v2-empty-ill { margin-bottom: 6px; }
 .soji-app[data-ui="v2"] .v2-empty-title { margin: 4px 0 0; text-wrap: balance; }
 .soji-app[data-ui="v2"] .v2-empty-body { margin: 0; max-width: 340px; font-size: 14px; line-height: 20px; color: var(--v2-fg-2); text-wrap: pretty; }
-.soji-app[data-ui="v2"] .v2-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+.soji-app[data-ui="v2"] .v2-empty-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
+/* Same 12 px gap and same 40 px line box whether the quiet action is ghost or link, so both sit centred beside the primary. */
+.soji-app[data-ui="v2"] .v2-empty-actions .v2-btn--link { height: var(--v2-btn-h); display: inline-flex; align-items: center; }
 
 /* Illustrations: stroke follows the theme (fg-3), one brand element. Asset variant shows the image for the theme. */
 .soji-app[data-ui="v2"] .v2-ill { display: block; width: 148px; height: 112px; flex-shrink: 0; color: var(--v2-fg-3); }

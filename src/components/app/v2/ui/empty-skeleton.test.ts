@@ -3,7 +3,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EmptyState } from "./empty-state";
 import { Illustration, ILLUSTRATIONS, type IllustrationName } from "./illustration";
-import { RowSkeleton } from "./skeleton";
+import { LoadingStatus, RowSkeleton } from "./skeleton";
 import { createDelayedFlag } from "../hooks/delayed-flag";
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
@@ -17,7 +17,8 @@ describe("Illustration (APP-509)", () => {
       expect(out).toMatch(/^<svg class="v2-ill" viewBox="0 0 148 112" aria-hidden="true" focusable="false"/);
       expect(out).not.toMatch(/<text/);
       expect(out).not.toMatch(/#[0-9a-f]{3,6}\b/i);
-      expect(out).toContain("var(--v2-brand)"); // one brand element
+      expect(out.match(/var\(--v2-brand\)/g)?.length, name).toBe(1); // exactly one brand element
+      expect(out).not.toContain("--v2-brand-soft");
       expect(out).toContain('stroke="currentColor"'); // stroke follows the theme (fg-3)
     }
   });
@@ -64,14 +65,22 @@ describe("EmptyState (APP-509)", () => {
 });
 
 describe("RowSkeleton (APP-509)", () => {
-  it("keeps the Row box and announces loading once", () => {
-    const out = html(h(RowSkeleton, { count: 3, leading: true, label: "A carregar vagas" }));
-    expect(out.match(/class="v2-row v2-row-skel"/g)?.length).toBe(3);
-    expect(out.match(/role="status"/g)?.length).toBe(1);
-    expect(out).toContain("A carregar vagas");
+  it("keeps the Row box and is hidden from assistive tech", () => {
+    const out = html(h(RowSkeleton, { count: 3, leading: true }));
+    expect(out.match(/class="v2-row v2-row-skel" aria-hidden="true"/g)?.length).toBe(3);
+    expect(out).not.toContain('role="status"');
     expect(out).toContain("v2-skel-line--title");
     expect(out).toContain("v2-skel-line--meta");
     expect(out.match(/v2-skel-icon/g)?.length).toBe(3);
+  });
+});
+
+describe("LoadingStatus (APP-509)", () => {
+  it("is always present, empty when idle and carries the label while loading", () => {
+    const idle = html(h(LoadingStatus, { loading: false, label: "A carregar…" }));
+    const busy = html(h(LoadingStatus, { loading: true, label: "A carregar…" }));
+    expect(idle).toMatch(/^<span role="status" aria-live="polite" class="sr-only"[^>]*><\/span>$/);
+    expect(busy).toMatch(/^<span role="status" aria-live="polite" class="sr-only"[^>]*>A carregar…<\/span>$/);
   });
 });
 

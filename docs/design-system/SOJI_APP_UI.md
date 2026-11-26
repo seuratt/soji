@@ -469,14 +469,146 @@ const show = useDelayedFlag(loading);
 ### 7.1 Cabeçalho de página
 O título (`h1.v2-title`) leva por baixo uma descrição de uma linha (`.v2-meta`). As ações ficam à direita: **um** primário, no máximo um secundário, e o resto no ⋯. No telemóvel as ações escondem-se e o primário fica acessível pelo + ou pela barra de ferramentas da página. A ordem é sempre: título → `PageTabs` → barra de ferramentas → conteúdo. (O componente `PageHeader` chega no APP-512 e passa a ser a forma obrigatória.)
 
-### 7.2 Lista com painel de detalhe
-`Section` + `List` + `Row` com `href="?job=slug"` (ou `onClick` com `useUrlLayer().open`) + `Sheet` controlado por `useUrlLayer`. O painel tem um primário no rodapé e o resto em secundários ou no ⋯.
+**Textos nos exemplos:** vêm sempre de um `copy-*.ts`, com o padrão `const c = APPLICATIONS_COPY[appLocale(locale)]`. Num componente cliente, `locale` vem de `useParams()`; numa página, de `params`. O teste `v2-docs-tokens.test.ts` confirma que todas as importações `@/…` destes exemplos existem no disco.
 
-### 7.3 Formulário curto
-`Dialog` com `Field`s, primário `lg` em largura total, `loading` durante o pedido e erros no campo. Quando corre bem: fechar, `toast.success` e `router.refresh()`.
+### 7.2 Lista com painel de detalhe (por URL)
+Lista de linhas, com o painel aberto por `?app=<id>`. O botão voltar fecha o painel e uma ligação direta abre-o.
 
-### 7.4 Apagar ou mudar estado
-`Menu` ⋯ → `MenuItem danger` → `useUndoable().run({ … , focusAfter })`. Nunca `window.confirm`.
+```tsx
+"use client";
+import { useParams } from "next/navigation";
+import { Section } from "@/components/app/v2/ui/section";
+import { List } from "@/components/app/v2/ui/list";
+import { Row } from "@/components/app/v2/ui/row";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
+import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
+import { fmtDate } from "@/lib/app/format";
+import { appLocale } from "@/lib/app/copy";
+import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
+import type { ApplicationStatus } from "@/lib/app/profile-schema";
+
+type App = { id: string; title: string; company: string; status: ApplicationStatus; updatedAt: string };
+
+export function ApplicationsList({ apps }: { apps: App[] }) {
+  const { locale } = useParams<{ locale: string }>();
+  const c = APPLICATIONS_COPY[appLocale(locale)];
+  const panel = useUrlLayer("app");
+  const open = apps.find((a) => a.id === panel.value);
+  return (
+    <>
+      {/* Substituir por <PageHeader title={c.title} description={c.intro} /> após o APP-512. */}
+      <h1 className="v2-title">{c.title}</h1>
+      <p className="v2-meta">{c.intro}</p>
+      <Section title={c.funnel}>
+        <List>
+          {apps.map((a) => (
+            <Row key={a.id} title={a.title} meta={[a.company, c.status[a.status], fmtDate(a.updatedAt, "list", locale)]} chevron onClick={() => panel.open(a.id)} />
+          ))}
+        </List>
+      </Section>
+      <Sheet open={panel.isOpen && !!open} onOpenChange={panel.onOpenChange}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>{open?.title}</SheetTitle>
+            <SheetDescription>{open?.company}</SheetDescription>
+          </SheetHeader>
+          <SheetBody>{/* histórico, notas, CV ligado… */}</SheetBody>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+```
+
+### 7.3 Formulário curto em diálogo
+Campo com label e erro, botão a carregar durante o pedido e, quando corre bem, `toast.success` e `router.refresh()`.
+
+```tsx
+"use client";
+import * as React from "react";
+import { useParams, useRouter } from "next/navigation";
+import { Button } from "@/components/app/v2/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
+import { Field, Input } from "@/components/app/v2/ui/field";
+import { toast } from "@/components/app/v2/ui/toast";
+import { setGoal } from "@/app/actions/app-finance";
+import { appLocale } from "@/lib/app/copy";
+import { FINANCE_COPY } from "@/lib/app/copy-finance";
+
+export function GoalDialog({ month, open, onOpenChange }: { month: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { locale } = useParams<{ locale: string }>();
+  const c = FINANCE_COPY[appLocale(locale)];
+  const router = useRouter();
+  const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPending(true);
+    const r = await setGoal(month, Number(new FormData(e.currentTarget).get("amount")));
+    setPending(false);
+    if (!r.ok) return setError(r.error);
+    onOpenChange(false);
+    toast.success(c.goal.save);
+    router.refresh();
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{c.goal.amount}</DialogTitle></DialogHeader>
+        <form onSubmit={submit}>
+          <Field label={c.goal.amount} required error={error}>
+            <Input name="amount" inputMode="decimal" data-v2-autofocus />
+          </Field>
+          <DialogFooter><Button type="submit" size="lg" block loading={pending}>{c.goal.save}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+```
+Num ecrã real, o código de erro (`r.error`) passa por um mapa de mensagens do copy, e nunca se mostra o código em bruto.
+
+### 7.4 Mudar estado ou apagar, com Desfazer
+⋯ na linha, `Menu` e `useUndoable`. A ação real corre logo e o Desfazer chama a inversa. Usa `focusAfter` quando a linha sai da vista atual. Apagar segue o mesmo padrão, com a ação inversa de repor (APP-519 cria `restoreApplication`).
+
+```tsx
+"use client";
+import { useParams, useRouter } from "next/navigation";
+import { Ellipsis } from "lucide-react";
+import { Button } from "@/components/app/v2/ui/button";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/app/v2/ui/menu";
+import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
+import { changeStatus } from "@/app/actions/app-applications";
+import { appLocale } from "@/lib/app/copy";
+import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
+import type { ApplicationStatus } from "@/lib/app/profile-schema";
+
+export function MoveMenu({ id, from, nextRow }: { id: string; from: ApplicationStatus; nextRow: () => HTMLElement | null }) {
+  const { locale } = useParams<{ locale: string }>();
+  const c = APPLICATIONS_COPY[appLocale(locale)];
+  const run = useUndoable();
+  const router = useRouter();
+  const move = (to: ApplicationStatus) =>
+    run({
+      do: async () => { const r = await changeStatus(id, to); if (!r.ok) throw new Error(r.error); router.refresh(); },
+      undo: async () => { const r = await changeStatus(id, from); if (!r.ok) throw new Error(r.error); router.refresh(); },
+      message: `${c.sheet.move}: ${c.status[to]}`,
+      focusAfter: nextRow,
+    });
+  return (
+    <Menu>
+      <MenuTrigger asChild><Button variant="icon" aria-label={c.sheet.move}><Ellipsis aria-hidden /></Button></MenuTrigger>
+      <MenuContent>
+        <MenuLabel>{c.sheet.move}</MenuLabel>
+        {(["APPLIED", "INTERVIEW", "OFFER"] as const).filter((s) => s !== from).map((s) => (
+          <MenuItem key={s} onSelect={() => move(s)}>{c.status[s]}</MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
+  );
+}
+```
+O `MoveMenu` entra na linha como `hoverActions={<MoveMenu … />}`. Na lista, `nextRow` devolve o título da linha seguinte (`.v2-row-hit`), ou o da anterior se esta for a última.
 
 ### 7.5 Estado vazio, carregamento e erro
 - **Vazio:** `EmptyState` com ilustração, nunca uma lista ou gráfico vazios.
@@ -516,6 +648,11 @@ Abaixo de 900 px:
 4. **Secção neste documento:** importação, props, exemplo, quando usar e quando não usar, e a âncora do kit. O teste de cobertura falha se faltar.
 5. **Testes:** a lógica pura em Vitest e o comportamento com o banco de capturas (`scripts/ux/shots.mjs`).
 6. **Revisão do Lead Designer** antes de o usar num ecrã.
+
+**Manutenção (regra):**
+- Qualquer mudança a um componente, token, hook ou padrão atualiza este documento **no mesmo commit**.
+- Cada ticket que crie um componente ou padrão novo acrescenta aqui a sua secção. Por exemplo: APP-511 o shell (navegação, barra inferior, botão +), APP-512 o `PageHeader` (que substitui o markup do §7.1/7.2), APP-513 o Registar rápido.
+- Os testes de cobertura falham quando falta um ficheiro de `v2/ui` ou um token.
 
 Um token novo segue o mesmo caminho: valor em claro e escuro em `app-v2.css`, linha na tabela do §3 e par de contraste no teste `v2-contrast.test.ts` quando for cor de texto ou de borda de controlo.
 
@@ -567,6 +704,7 @@ Um token novo segue o mesmo caminho: valor em claro e escuro em `app-v2.css`, li
 - [ ] `npx tsc --noEmit`, `npm run lint` e `npm test` a passar.
 - [ ] `node scripts/ux/shots.mjs --ticket <ID> --phase depois --routes <rotas> --accounts pro,free --ui v2`: 0 overflow, 0 texto abaixo de 12 px, 0 violações axe (WCAG 2.0, 2.1 e 2.2) nas 6 variantes.
 - [ ] Componente novo? Demo no kit, secção neste documento e testes (§8).
+- [ ] Mudou um componente, token, hook ou padrão? Este documento foi atualizado no mesmo commit.
 - [ ] Revisão de design do Lead Designer registada no ticket.
 
 ---

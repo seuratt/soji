@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -35,5 +35,59 @@ describe("SOJI_APP_UI.md covers the library (APP-541)", () => {
 
   it("links every kit section", () => {
     for (const anchor of ["#fundacoes", "#botoes", "#listas", "#controlos", "#camadas", "#vazios"]) expect(DOC).toContain(anchor);
+  });
+});
+
+/** `@/x/y` → the file on disk (src/x/y.ts, .tsx or index), or null. */
+export function resolveAlias(spec: string): string | null {
+  const base = join(ROOT, "src", spec.replace(/^@\//, ""));
+  for (const c of [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts"), join(base, "index.tsx")]) if (existsSync(c) && !c.endsWith("/")) {
+    try {
+      readFileSync(c);
+      return c;
+    } catch {
+      /* a directory */
+    }
+  }
+  return null;
+}
+
+/** Every `import { A, type B } from "@/…"` in the ```tsx blocks of a markdown text. */
+export function docImports(md: string): { names: string[]; spec: string }[] {
+  const blocks = [...md.matchAll(/```tsx\n([\s\S]*?)```/g)].map((m) => m[1]);
+  return blocks.flatMap((b) =>
+    [...b.matchAll(/import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["'](@\/[^"']+)["']/g)].map((m) => ({
+      names: m[1].split(",").map((n) => n.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]).filter(Boolean),
+      spec: m[2],
+    })),
+  );
+}
+
+describe("SOJI_APP_UI.md examples only import what exists (APP-541)", () => {
+  it("every @/ import in the TSX examples resolves to a file that exports the imported names", () => {
+    const imports = docImports(DOC);
+    expect(imports.length).toBeGreaterThan(10);
+    const problems: string[] = [];
+    for (const { names, spec } of imports) {
+      const file = resolveAlias(spec);
+      if (!file) {
+        problems.push(`${spec}: file not found`);
+        continue;
+      }
+      const src = readFileSync(file, "utf8");
+      for (const n of names) {
+        const exported = new RegExp(`export\\s+(?:async\\s+)?(?:function|const|let|class|type|interface)\\s+${n}\\b|export\\s*\\{[^}]*\\b${n}\\b`).test(src);
+        if (!exported) problems.push(`${spec}: no export named ${n}`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("flags a missing path or name", () => {
+    const md = "```tsx\nimport { Nope } from \"@/components/app/v2/ui/button\";\nimport { X } from \"@/does/not/exist\";\n```";
+    const imports = docImports(md);
+    expect(imports.map((i) => i.spec)).toEqual(["@/components/app/v2/ui/button", "@/does/not/exist"]);
+    expect(resolveAlias("@/does/not/exist")).toBeNull();
+    expect(resolveAlias("@/components/app/v2/ui/button")).not.toBeNull();
   });
 });

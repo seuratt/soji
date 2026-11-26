@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSource, normalizeEmail, openWave, placeFor, priceForWave, tokenExpired, TOKEN_TTL_MS } from "./waves";
+import { cleanJobRef, cleanSource, normalizeEmail, openWave, placeFor, priceForWave, tokenExpired, TOKEN_TTL_MS } from "./waves";
 
 describe("placeFor", () => {
   it("fills group 1, then group 2, then nothing", () => {
@@ -53,4 +53,22 @@ describe("helpers", () => {
     expect(cleanSource("job")).toBe("job");
     expect(cleanSource("<script>")).toBeNull();
   });
+});
+
+describe("cleanJobRef", () => {
+  it("keeps SOJI and Tech row slugs from the apply popup", () => {
+    expect(cleanJobRef("ai-trainer-portuguese-mercor")).toBe("ai-trainer-portuguese-mercor");
+    expect(cleanJobRef(" tech:acme-backend-engineer ")).toBe("tech:acme-backend-engineer");
+  });
+  it("drops anything else", () => {
+    expect(cleanJobRef("")).toBeNull();
+    expect(cleanJobRef("../etc/passwd")).toBeNull();
+    expect(cleanJobRef("<script>")).toBeNull();
+    expect(cleanJobRef("a".repeat(201))).toBeNull();
+    expect(cleanJobRef(42)).toBeNull();
+  });
+});
+
+describe("apply popup source", () => {
+  it("is accepted", () => expect(cleanSource("apply")).toBe("apply"));
 });

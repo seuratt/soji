@@ -4,13 +4,14 @@ import { setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
 import { TechApplyButton } from "@/components/tech-jobs/apply-button";
+import { proApplyGate } from "@/lib/pro/apply-gate";
+import { techRowSlug } from "@/lib/app/tech-feed";
 import { formatDate } from "@/lib/utils";
 import { absoluteUrl } from "@/lib/site";
 import { jobValidThrough, jsonLdString, localizedPath } from "@/lib/seo";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { countryList, countryNames, descriptionHtml, getTechJob, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
 import { toBlocks } from "@/lib/tech-jobs/text";
-import { lisbonWeekKey } from "@/lib/tech-jobs/week";
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { ATS_NAME, techCopy } from "@/lib/tech-jobs/copy";
 
@@ -80,8 +81,10 @@ export default async function TechJobPage({ params, searchParams }: Props) {
   const page = localizedPath(locale, `${TECH_LIST.slice(1)}/${job.slug}`);
   const blocks = toBlocks(job.description);
   const apply = {
-    href: goHref, cvHref: prefixed(locale, "/cv-review?src=tech-1"), week: lisbonWeekKey(),
-    copy: { apply: c.apply, applyNote: c.applyNote, firstInviteTitle: c.firstInviteTitle, firstInviteBody: c.firstInviteBody, firstInviteCta: c.firstInviteCta, close: c.close },
+    href: goHref,
+    copy: { apply: c.apply, applyNote: c.applyNote },
+    gate: await proApplyGate(locale),
+    job: { ref: techRowSlug(job.slug), title: job.title },
   };
 
   const jsonLd = {

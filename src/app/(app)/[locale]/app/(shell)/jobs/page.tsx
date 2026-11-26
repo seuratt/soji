@@ -6,6 +6,7 @@ import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { JobsFeed } from "@/components/app/jobs-feed";
 import { preparedRefs } from "@/lib/app/job-prep/service";
+import { groupPriceFor } from "@/lib/pro/waitlist";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,8 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
     appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true } }),
     ent.paid ? preparedRefs(account.id) : {},
   ]);
+  // SOJI Pro popup on "Open the listing" for free accounts (2026-11-26): the price this account would pay (its founder group or the normal one).
+  const proMonthCents = ent.paid && !ent.readOnly ? null : await groupPriceFor(account).then((g) => g.price.month).catch(() => null);
   return (
     <JobsFeed
       jobs={jobs}
@@ -41,6 +44,7 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
       statusLabel={APPLICATIONS_COPY[l].status}
       now={new Date().toISOString()}
       prepared={prepared}
+      proMonthCents={proMonthCents}
     />
   );
 }

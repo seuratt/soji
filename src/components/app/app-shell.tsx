@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import {
   CreditCard,
@@ -53,6 +53,7 @@ import { CommandPalette, type PaletteItem } from "./command-palette";
 import type { APP_COPY } from "@/lib/app/copy";
 import type { Feature } from "@/lib/app/entitlements";
 import type { Plan } from "@/lib/app/account";
+import { PRO_MEMBER_KEY } from "@/lib/pro/gate-storage";
 
 type Copy = (typeof APP_COPY)["en"];
 
@@ -203,6 +204,16 @@ function useTabletWidth() {
 
 export function AppShell(props: ShellProps) {
   const tablet = useTabletWidth();
+  // Tells the public site this browser belongs to a paid account, so the SOJI Pro popup on "Apply" stays away (2026-11-26).
+  const paidNow = props.paid && !props.readOnly;
+  useEffect(() => {
+    try {
+      if (paidNow) window.localStorage.setItem(PRO_MEMBER_KEY, "1");
+      else window.localStorage.removeItem(PRO_MEMBER_KEY);
+    } catch {
+      /* ignore */
+    }
+  }, [paidNow]);
   // The person's own toggle wins, but only for the width class it was made in.
   const [choice, setChoice] = useState<{ tablet: boolean; open: boolean } | null>(null);
   const open = choice && choice.tablet === tablet ? choice.open : !tablet;

@@ -516,5 +516,22 @@
   "reachWorld": "aperta in tutto il mondo",
   "note": "Consulta i requisiti geografici dell’annuncio. Anche per un’offerta mondiale, la registrazione e i pagamenti nel tuo paese potrebbero essere da confermare.",
   "empty": "Al momento nessuna offerta aperta corrisponde. Prova un altro settore."
+ },
+ "applyPopup": {
+  "eyebrow": "SOJI Pro",
+  "title": "Vuoi che SOJI prepari questa candidatura?",
+  "body": "Per «{job}», SOJI adatta il tuo CV e scrive il messaggio di presentazione, solo con quello che dice il tuo CV. Tu lo rivedi e lo invii.",
+  "points": [
+   "CV e messaggio preparati per ogni offerta che scegli · 10 a settimana",
+   "Le 10 offerte più adatte a te, ogni lunedì",
+   "Candidature, promemoria e guadagni in un solo posto"
+  ],
+  "perDay": "≈ {price} al giorno",
+  "terms": "7 giorni gratis, poi {month}/mese. Disdici quando vuoi.",
+  "primary": "Prepara questa candidatura",
+  "seatNote": "L’abbonamento apre presto. Prenota ora il tuo posto da fondatore e questa offerta: ti scriviamo quando potrai iniziare.",
+  "continue": "Continua alla candidatura",
+  "hideToday": "Non mostrare oggi",
+  "close": "Chiudi"
  }
 }

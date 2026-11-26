@@ -32,6 +32,10 @@ type T = {
   cvKicker: string;
   cvLeadDefault: string;
   newKicker: string;
+  /** Same kicker when the list is ordered by reach (reader without a country, T2). */
+  newKickerReach: string;
+  /** Invitation to set field and country, for readers without preferences (T4). */
+  setPrefs: string;
   nextReadLabel: string;
   viewRole: string;
   /** SOJI Pro card, shown instead of the CV card every other week (spec SOJI Pro promo §4). */
@@ -59,6 +63,8 @@ export const TEXTS: Record<string, T> = {
     cvKicker: "Free · 3 minutes",
     cvLeadDefault: "Is your CV ready for your next application?",
     newKicker: "New this week · highest pay first",
+    newKickerReach: "New this week · open to most countries first",
+    setPrefs: "Get only roles in your field and your country",
     nextReadLabel: "Next to read",
     viewRole: "View role",
     proKicker: "New · SOJI Pro",
@@ -83,6 +89,8 @@ export const TEXTS: Record<string, T> = {
     cvKicker: "Grátis · 3 minutos",
     cvLeadDefault: "O teu CV está pronto para a próxima candidatura?",
     newKicker: "Novas esta semana · mais bem pagas primeiro",
+    newKickerReach: "Novas esta semana · abertas a mais países primeiro",
+    setPrefs: "Recebe só vagas da tua área e do teu país",
     nextReadLabel: "A seguir, lê",
     viewRole: "Ver vaga",
     proKicker: "Novo · SOJI Pro",
@@ -107,6 +115,8 @@ export const TEXTS: Record<string, T> = {
     cvKicker: "Gratis · 3 minutos",
     cvLeadDefault: "¿Tu CV está listo para tu próxima candidatura?",
     newKicker: "Nuevas esta semana · mejor pagadas primero",
+    newKickerReach: "Nuevas esta semana · abiertas a más países primero",
+    setPrefs: "Recibe solo vacantes de tu área y tu país",
     nextReadLabel: "Para leer después",
     viewRole: "Ver vacante",
     proKicker: "Nuevo · SOJI Pro",
@@ -131,6 +141,8 @@ export const TEXTS: Record<string, T> = {
     cvKicker: "Gratuit · 3 minutes",
     cvLeadDefault: "Votre CV est-il prêt pour votre prochaine candidature ?",
     newKicker: "Nouveautés de la semaine · les mieux payées d'abord",
+    newKickerReach: "Nouveautés de la semaine · ouvertes au plus de pays d'abord",
+    setPrefs: "Ne recevez que les offres de votre domaine et de votre pays",
     nextReadLabel: "À lire ensuite",
     viewRole: "Voir l'offre",
     proKicker: "Nouveau · SOJI Pro",
@@ -155,6 +167,8 @@ export const TEXTS: Record<string, T> = {
     cvKicker: "Kostenlos · 3 Minuten",
     cvLeadDefault: "Ist Ihr Lebenslauf bereit für die nächste Bewerbung?",
     newKicker: "Neu diese Woche · bestbezahlte zuerst",
+    newKickerReach: "Neu diese Woche · für die meisten Länder offene zuerst",
+    setPrefs: "Nur Stellen aus deinem Bereich und deinem Land erhalten",
     nextReadLabel: "Als Nächstes lesen",
     viewRole: "Stelle ansehen",
     proKicker: "Neu · SOJI Pro",
@@ -179,6 +193,8 @@ export const TEXTS: Record<string, T> = {
     cvKicker: "Gratis · 3 minuti",
     cvLeadDefault: "Il tuo CV è pronto per la prossima candidatura?",
     newKicker: "Novità della settimana · prima le meglio pagate",
+    newKickerReach: "Novità della settimana · prima quelle aperte a più paesi",
+    setPrefs: "Ricevi solo ruoli del tuo settore e del tuo paese",
     nextReadLabel: "Da leggere dopo",
     viewRole: "Vedi offerta",
     proKicker: "Novità · SOJI Pro",
@@ -203,6 +219,8 @@ export const TEXTS: Record<string, T> = {
     cvKicker: "मुफ़्त · 3 मिनट",
     cvLeadDefault: "क्या आपका सीवी अगले आवेदन के लिए तैयार है?",
     newKicker: "इस हफ़्ते नई · सबसे अधिक वेतन पहले",
+    newKickerReach: "इस हफ़्ते नई · ज़्यादा देशों के लिए खुली पहले",
+    setPrefs: "सिर्फ़ अपने क्षेत्र और अपने देश की नौकरियाँ पाएँ",
     nextReadLabel: "आगे पढ़ें",
     viewRole: "भूमिका देखें",
     proKicker: "नया · SOJI Pro",
@@ -273,6 +291,10 @@ export function renderDigest(opts: {
   story?: StoryLocale | null;
   /** The Tuesday of the edition, shown in the header. */
   edition?: Date;
+  /** The list is ordered by reach (no country chosen): use the matching kicker. */
+  byReach?: boolean;
+  /** The reader has no preferences: invite them to set field and country (links to manageUrl). */
+  askPrefs?: boolean;
   /** Which product card the edition carries. Default: SOJI Pro on odd ISO weeks of the edition, CV Review otherwise. */
   promo?: "cv" | "pro";
 }) {
@@ -291,6 +313,8 @@ export function renderDigest(opts: {
   const proUrl = utm(`${absoluteUrl(localizedPath(loc, "pro"))}?src=newsletter`, "weekly-digest", "pro-card");
   const date = opts.edition ? new Intl.DateTimeFormat(loc, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(opts.edition) : "";
   const pill = [t.weekly, date].filter(Boolean).join(" · ");
+  const kicker = opts.byReach ? t.newKickerReach : t.newKicker;
+  const prefsUrl = opts.askPrefs && opts.manageUrl ? utm(opts.manageUrl, "weekly-digest", "set-prefs") : null;
 
   const header = `<tr><td class="pad" style="padding:0 8px 18px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td style="font-size:20px;font-weight:800;letter-spacing:-0.5px;color:${C.text}">SOJI</td>
@@ -338,7 +362,7 @@ ${j.pay ? `<td style="font-size:12px;font-weight:600;color:${C.cvLabel};backgrou
 ${header}
 ${storyCard}${cvCard}
 ${gap(26)}
-<tr><td class="pad" style="padding:0 8px 10px 8px"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:${C.muted};font-weight:600">${esc(t.newKicker)}</div>${opts.alertSummary ? `<div style="margin-top:6px;font-size:13px;color:${C.muted}">${esc(t.alertLabel)}: <strong style="color:${C.body}">${esc(opts.alertSummary)}</strong></div>` : ""}</td></tr>
+<tr><td class="pad" style="padding:0 8px 10px 8px"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:${C.muted};font-weight:600">${esc(kicker)}</div>${opts.alertSummary ? `<div style="margin-top:6px;font-size:13px;color:${C.muted}">${esc(t.alertLabel)}: <strong style="color:${C.body}">${esc(opts.alertSummary)}</strong></div>` : ""}${prefsUrl ? `<div style="margin-top:6px;font-size:13px"><a href="${prefsUrl}" style="color:${C.label};font-weight:600;text-decoration:none">${esc(t.setPrefs)} →</a></div>` : ""}</td></tr>
 ${jobCards}
 <tr><td class="pad" style="padding:18px 8px 0 8px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border:1px solid ${C.outline};border-radius:999px"><a href="${allUrl}" style="display:inline-block;padding:11px 22px;font-size:14px;font-weight:600;color:${C.text};text-decoration:none;border-radius:999px">${esc(t.cta)}</a></td></tr></table></td></tr>
 ${nextUrl && story?.nextRead ? `${gap(28)}<tr><td bgcolor="${C.card}" class="pad" style="background:${C.card};border:1px solid ${C.line};border-radius:16px;padding:18px 24px"><div style="font-size:13px;line-height:20px;color:${C.muted}">${esc(t.nextReadLabel)}: <a href="${nextUrl}" style="color:${C.label};font-weight:600;text-decoration:none">${esc(story.nextRead.label)} →</a></div></td></tr>` : ""}
@@ -352,8 +376,9 @@ ${opts.manageUrl ? `<a href="${opts.manageUrl}" style="color:${C.muted};text-dec
     `${t.cvKicker}: ${cvLead}`,
     `${t.cvCta}: ${cvUrl}`,
     "",
-    t.newKicker,
+    kicker,
     ...(opts.alertSummary ? [`${t.alertLabel}: ${opts.alertSummary}`] : []),
+    ...(prefsUrl ? [`${t.setPrefs}: ${prefsUrl}`] : []),
     "",
     ...opts.jobs.map((j, i) => `- ${j.title} (${j.company})${j.pay ? ` — ${j.pay}` : ""}${j.where ? ` — ${j.where}` : ""}\n  ${jobUrl(j.slug, i + 1)}`),
     "",

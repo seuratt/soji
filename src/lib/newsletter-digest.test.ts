@@ -114,3 +114,22 @@ describe("approved story of 2026-12-01", () => {
     }
   });
 });
+
+describe("readers without preferences (T2/T4)", () => {
+  it("invites them to set field and country, tagged set-prefs, above the jobs", () => {
+    const m = renderDigest({ ...base, locale: "pt", byReach: true, askPrefs: true });
+    expect(m.html).toContain("Recebe só vagas da tua área e do teu país");
+    expect(m.html).toContain("https://x/m?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=weekly-digest&amp;utm_content=set-prefs".replace(/&amp;/g, "&"));
+    expect(m.html.indexOf("set-prefs")).toBeLessThan(m.html.indexOf("job-1"));
+    expect(m.html).toContain(TEXTS.pt.newKickerReach);
+    expect(m.text).toContain("utm_content=set-prefs");
+  });
+  it("shows neither for readers with an alert", () => {
+    const m = renderDigest({ ...base, locale: "en", alertSummary: "Legal · Portugal" });
+    expect(m.html).not.toContain("set-prefs");
+    expect(m.html).toContain(TEXTS.en.newKicker);
+  });
+  it("every language has the new texts", () => {
+    for (const l of Object.keys(TEXTS)) expect(TEXTS[l].setPrefs && TEXTS[l].newKickerReach).toBeTruthy();
+  });
+});

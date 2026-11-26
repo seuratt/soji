@@ -8,7 +8,7 @@ import { formatSalary } from "@/lib/utils";
 import { describeLocation } from "@/lib/location";
 import { renderDigest, type DigestJob } from "@/lib/newsletter-templates";
 import { storyFor } from "@/lib/newsletter-stories";
-import { NO_PREFS, alertSummary, hasPrefs, matchesPrefs, prefsFromRow, type AlertPrefs } from "@/lib/alerts";
+import { NO_PREFS, alertSummary, hasPrefs, matchesPrefs, orderByReach, prefsFromRow, type AlertPrefs } from "@/lib/alerts";
 
 type Mode = "off" | "dry-run" | "on";
 
@@ -68,8 +68,10 @@ async function candidates(locale: string, now: Date): Promise<Candidate[]> {
   });
 }
 
-function select(all: Candidate[], prefs: AlertPrefs): DigestJob[] {
-  return all.filter((c) => matchesPrefs(c.match, prefs)).slice(0, MAX_JOBS).map((c) => c.job);
+/** Jobs that fit the alert, highest paid first; without a country, roles open to more countries come first (T2). */
+export function select(all: Candidate[], prefs: AlertPrefs): DigestJob[] {
+  const fit = all.filter((c) => matchesPrefs(c.match, prefs));
+  return (prefs.country ? fit : orderByReach(fit, (c) => c.match)).slice(0, MAX_JOBS).map((c) => c.job);
 }
 
 /** The jobs of the digest for a locale and (optionally) a subscriber's alert preferences. */
@@ -82,7 +84,7 @@ export async function previewDigest(locale: string) {
   const jobs = await digestJobs(locale);
   return {
     count: jobs.length,
-    ...renderDigest({ locale, jobs, unsubscribeUrl: unsubscribeUrl(locale, "preview"), manageUrl: manageUrl(locale, "preview"), ...editionContent(locale) }),
+    ...renderDigest({ locale, jobs, unsubscribeUrl: unsubscribeUrl(locale, "preview"), manageUrl: manageUrl(locale, "preview"), byReach: true, askPrefs: true, ...editionContent(locale) }),
   };
 }
 
@@ -127,7 +129,7 @@ export async function sendViaBrevo(opts: { to: string; subject: string; html: st
 export async function sendTestDigest(to: string, locale = "en") {
   const jobs = await digestJobs(locale);
   const unsub = unsubscribeUrl(locale, "test");
-  const mail = renderDigest({ locale, jobs, unsubscribeUrl: unsub, manageUrl: manageUrl(locale, "test"), ...editionContent(locale) });
+  const mail = renderDigest({ locale, jobs, unsubscribeUrl: unsub, manageUrl: manageUrl(locale, "test"), byReach: true, askPrefs: true, ...editionContent(locale) });
   await sendViaBrevo({ to, subject: `[TEST] ${mail.subject}`, html: mail.html, text: mail.text, unsubscribe: unsub });
 }
 
@@ -206,6 +208,8 @@ export async function runNewsletter(now = new Date()): Promise<NewsletterSummary
       unsubscribeUrl: unsub,
       manageUrl: manageUrl(locale, token),
       alertSummary: hasPrefs(prefs) ? alertSummary(prefs, locale) : undefined,
+      byReach: !prefs.country,
+      askPrefs: !hasPrefs(prefs),
       story: storyFor(edition, locale),
       edition: weekStart,
     });

@@ -79,6 +79,25 @@ export function matchesPrefs(job: MatchJob, prefs: AlertPrefs) {
   return true;
 }
 
+/**
+ * How widely a role is open, for readers who did not pick a country: 0 worldwide, 1 several countries (or a region),
+ * 2 one country, 3 on-site. Lower first, so a reader in Lagos or São Paulo sees roles they can apply to before US-only ones.
+ */
+export function reachGroup(job: Pick<MatchJob, "location" | "remote">): number {
+  const e = eligibility(job);
+  if (e.onsite) return 3;
+  if (e.worldwide) return 0;
+  return e.countries.length > 1 ? 1 : 2;
+}
+
+/** Stable sort by reach group: the existing order (highest pay first) is kept inside each group. */
+export function orderByReach<T>(list: T[], get: (t: T) => Pick<MatchJob, "location" | "remote">): T[] {
+  return list
+    .map((t, i) => ({ t, i, g: reachGroup(get(t)) }))
+    .sort((a, b) => a.g - b.g || a.i - b.i)
+    .map((x) => x.t);
+}
+
 /** Short human label of the alert, e.g. "Legal & Law, Finance & Accounting · $50+/h · Portugal". */
 export function alertSummary(prefs: AlertPrefs, locale: string) {
   const parts: string[] = [];

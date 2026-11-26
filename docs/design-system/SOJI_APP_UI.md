@@ -18,6 +18,7 @@
 4. [Tipografia e classes de texto](#tipografia)
 5. [Componentes](#componentes)
    - [Ações: Button](#button)
+   - [Cabeçalho de página: PageHeader, BackLink](#page-header)
    - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon](#estrutura)
    - [Controlos: Segmented, PageTabs, Field, Input, Select, Checkbox](#controlos)
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, Toast](#camadas)
@@ -206,6 +207,56 @@ import { Button } from "@/components/app/v2/ui/button";
 - **Quando usar:** qualquer ação. Mantém um só `primary` por ecrã.
 - **Quando não usar:** para navegar entre secções da página (usar `PageTabs`) ou para escolher uma vista (usar `Segmented`). Para uma ação destrutiva frequente, usar `ghost` no menu ⋯ com Desfazer e não `danger`, que fica reservado para a confirmação final do `AlertDialog`.
 - **Utilitário:** `buttonClasses({ variant, size, block })` aplica o visual a outro elemento (raro; prefere `asChild`).
+
+<a id="page-header"></a>
+### Cabeçalho de página · `v2/ui/page-header.tsx` · kit `#cabecalhos`
+
+```tsx
+import { PageHeader, BackLink, type PageAction, type PageMenuAction } from "@/components/app/v2/ui/page-header";
+```
+
+**`PageHeader`** (props em `PageHeaderProps`) é a cabeça de todas as páginas da App, sempre por esta ordem: `back` (opcional) → título + descrição, com as ações à direita → `tabs` → conteúdo da página.
+
+| Prop | Tipo | Notas |
+|---|---|---|
+| `title` | ReactNode | `h1.v2-title`. Um só `h1` por página. |
+| `description` | ReactNode | Meta de 13 px. Uma linha a partir de 900 px, duas abaixo. |
+| `primary` | `PageAction & { mobile?: "menu" \| "hide" }` | **Um só** objeto (não uma lista): a regra "um primário por ecrã" vem no tipo. |
+| `secondary` | `PageAction` | No máximo um, em botão secundário. |
+| `menu` | `PageMenuAction[]` | O resto das ações, no ⋯ (`danger` para apagar). |
+| `menuLabel` | string | Nome acessível do ⋯. Se faltar, usa o texto da App (`LAYERS_COPY.moreActions`: "Mais ações" / "More actions" / "Más acciones"), nunca "…". |
+| `back` | `{ href, label }` | Mostra o `BackLink` por cima do título. |
+| `tabs` | ReactNode | Normalmente `PageTabs`, logo por baixo do título. |
+
+`PageAction` = `{ label, icon?, href?, onSelect?, disabled?, disabledReason?, loading? }`. Com `href` é uma ligação (`Link`); sem `href`, um botão. Um primário desligado mostra o motivo num tooltip.
+
+**Regras do ⋯** (funções puras exportadas, testadas):
+- `actionUsable(a)`: uma ação só se pode escolher quando não está `disabled` nem `loading`.
+- `menuItemState(a, textoACarregar)`: no menu, um item em `loading` fica desligado (`aria-disabled`, não dispara, `aria-busy`) e acrescenta " · A carregar…". Um item desligado acrescenta o seu motivo.
+- `pageMenuPlan(primary, secondary, menu)`: decide se há ⋯ a partir de 900 px (itens do `menu`) e abaixo (primário, secundário e `menu`). Um ⋯ em que **todos** os itens estariam indisponíveis não aparece, para nunca haver um menu morto. Consequência: abaixo de 900 px, o motivo de um primário desligado não se vê no cabeçalho; se for importante, a página mostra-o no conteúdo.
+
+- **A partir de 900 px** (`data-app-w="wide"`): o secundário e o primário aparecem como botões, e o ⋯ só aparece se houver `menu`.
+- **Abaixo de 900 px:** só ficam o título e a descrição, mais o ⋯. O primário e o secundário passam para o topo do menu ⋯. Exceção: `primary.mobile: "hide"`, quando a página já oferece essa ação no telemóvel (o + do shell abre o Registar, por isso o "+ Ganho" de Dinheiro usa `mobile: "hide"`).
+- **Margens:** 12/24 px a partir de 900 px e 4/20 px abaixo.
+
+```tsx
+<PageHeader
+  title={c.title}
+  description={c.intro}
+  primary={{ label: c.add, icon: <Plus />, onSelect: () => openCapture("app") }}
+  menuLabel={c.more}
+  menu={[
+    { label: c.agenda, icon: <CalendarDays />, href: appPath(locale, "/calendar") },
+    { label: c.exportCsv, icon: <Download />, onSelect: exportCsv },
+  ]}
+/>
+```
+
+**`BackLink({ href, label })`**: "← Dinheiro", discreto (meta de 13 px, fg-3, sublinhado no hover, alvo de 44 px no telemóvel). Usa-se nas páginas abertas a partir do menu de um destino: Ferramentas de Dinheiro, ou páginas de Perfil como a Revisão humana. Normalmente entra pela prop `back` do `PageHeader`.
+
+- **Quando usar:** em todas as páginas da App em v2.
+- **Quando não usar:** dentro de painéis e diálogos, que têm o seu próprio cabeçalho (`SheetHeader`, `DialogHeader`), e para títulos de secção (`Section`).
+- **Não fazer:** pôr separadores ou filtros por cima do título; ter dois botões índigo; meter ações soltas fora do `PageHeader`.
 
 <a id="estrutura"></a>
 ### Estrutura · kit `#listas` e `#fundacoes`
@@ -454,7 +505,7 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 - **Conteúdo:** `<main id="app-main" tabIndex={-1}>` com largura máxima de 1120 px e margens `--v2-page-x` (16 px, ou 32 px a partir de 900 px). Ao mudar de página, o foco vai para o `main` sem scroll e o conteúdo entra com `v2-view-in`. O link "Saltar para o conteúdo" é o primeiro elemento focável.
 - **Nota do plano:** Grátis vê "7 dias de Pro grátis · Ver o que ganhas →" como link (escondida enquanto a configuração inicial não acabar, para Hoje ter um só primário); Pro e trial veem as preparações IA disponíveis com uma barra; só leitura vê o convite para renovar.
 - **Registar:** `useCapture().openCapture(tipo?)` (de `v2/capture/capture-provider.tsx`) abre o diálogo de registo a partir de qualquer ecrã. A tecla **N** faz o mesmo, exceto quando se está a escrever num campo ou há uma camada aberta. Até ao APP-513 o diálogo diz "Em breve".
-- **Peças ainda v1:** o sino, a paleta ⌘K e os separadores de secção v1 entram pelo `src/components/app/shell-v2-bridge.tsx`, fora de `v2/`, para o shell nunca importar código v1. Saem nos APP-512 e APP-514.
+- **Peças ainda v1:** o sino, a paleta ⌘K e os separadores de secção v1 entram pelo `src/components/app/shell-v2-bridge.tsx`, fora de `v2/`, para o shell nunca importar código v1. O sino e a paleta saem no APP-514. Os separadores v1 só aparecem nos destinos cujo ecrã v2 ainda não está pronto (§7.8).
 
 **Larguras: dois contentores e uma classe de dispositivo.**
 
@@ -501,7 +552,7 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 ## 7. Padrões de ecrã
 
 ### 7.1 Cabeçalho de página
-O título (`h1.v2-title`) leva por baixo uma descrição de uma linha (`.v2-meta`). As ações ficam à direita: **um** primário, no máximo um secundário, e o resto no ⋯. No telemóvel as ações escondem-se e o primário fica acessível pelo + ou pela barra de ferramentas da página. A ordem é sempre: título → `PageTabs` → barra de ferramentas → conteúdo. (O componente `PageHeader` chega no APP-512 e passa a ser a forma obrigatória.)
+Usa-se sempre o `PageHeader` (§5, [`#page-header`](#page-header)). A ordem é sempre esta: `BackLink` → título e descrição, com as ações à direita (**um** primário, no máximo um secundário, e o resto no ⋯) → `PageTabs` → barra de ferramentas → conteúdo. Abaixo de 900 px, as ações passam para o ⋯, exceto o primário com `mobile: "hide"`.
 
 **Textos nos exemplos:** vêm sempre de um `copy-*.ts`, com o padrão `const c = APPLICATIONS_COPY[appLocale(locale)]`. Num componente cliente, `locale` vem de `useParams()`; numa página, de `params`. O teste `v2-docs-tokens.test.ts` confirma que todas as importações `@/…` destes exemplos existem no disco.
 
@@ -511,6 +562,7 @@ Lista de linhas, com o painel aberto por `?app=<id>`. O botão voltar fecha o pa
 ```tsx
 "use client";
 import { useParams } from "next/navigation";
+import { PageHeader } from "@/components/app/v2/ui/page-header";
 import { Section } from "@/components/app/v2/ui/section";
 import { List } from "@/components/app/v2/ui/list";
 import { Row } from "@/components/app/v2/ui/row";
@@ -530,9 +582,7 @@ export function ApplicationsList({ apps }: { apps: App[] }) {
   const open = apps.find((a) => a.id === panel.value);
   return (
     <>
-      {/* Substituir por <PageHeader title={c.title} description={c.intro} /> após o APP-512. */}
-      <h1 className="v2-title">{c.title}</h1>
-      <p className="v2-meta">{c.intro}</p>
+      <PageHeader title={c.title} description={c.intro} />
       <Section title={c.funnel}>
         <List>
           {apps.map((a) => (
@@ -665,6 +715,23 @@ Pela classe de dispositivo (`data-app-w`, ver "Shell" no §5):
 - `narrow` e `compact` (< 900 px): inputs a 16 px, botões de ícone de 44 px, camadas em ecrã inteiro ou em folha de baixo, avisos acima do botão + (ou da barra inferior).
 
 ---
+
+### 7.8 Ecrãs v2 ainda por fazer, separadores v1 e redirecionamentos
+
+Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que ainda mostram as páginas v1 dentro do shell v2. Quem decide é o `V2_SCREENS`, em `src/lib/app/v2-screens.ts`: um booleano por destino, que passa a `true` no ticket que entrega esse ecrã.
+
+- **Destino ainda v1** (`false`): o shell mostra os separadores de secção v1 por cima das páginas v1. São a única entrada visível para sub-páginas como Plataformas, Cofre, CV check ou Agenda, por isso não se tiram antes de o ecrã v2 trazer o seu `PageHeader`, `PageTabs` e menus.
+- **Destino com ecrã v2** (`true`): o shell deixa de mostrar os separadores v1 nesse destino. A página usa o `PageHeader` e, em Dinheiro, os `PageTabs`.
+- **Redirecionamentos** (`src/lib/app/v2-redirects.ts`, chamados com `await v2Redirect("rota", locale, searchParams)` no topo da página antiga): só para contas em v2 e só quando o destino de chegada já está pronto. Usam 308 e mantêm a query.
+
+| Rota antiga | Vai para | Liga com |
+|---|---|---|
+| `/app/platforms`, `/app/work` | `/app/finance?tab=platforms` | `money` (APP-525) |
+| `/app/cv` | `/app/profile#cvs` | `profile` (APP-529/530) |
+| `/app/cv-check` | `/app/profile?check=1` | `profile` (APP-529) |
+
+- **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
+- **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11.
 
 <a id="novo-componente"></a>
 ## 8. Acrescentar um componente

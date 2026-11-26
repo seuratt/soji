@@ -45,7 +45,7 @@ describe("SOJI_APP_UI.md covers the library (APP-541)", () => {
   });
 
   it("links every kit section", () => {
-    for (const anchor of ["#fundacoes", "#botoes", "#listas", "#controlos", "#camadas", "#vazios"]) expect(DOC).toContain(anchor);
+    for (const anchor of ["#fundacoes", "#botoes", "#cabecalhos", "#listas", "#controlos", "#camadas", "#vazios"]) expect(DOC).toContain(anchor);
   });
 });
 

@@ -1,0 +1,66 @@
+"use client";
+
+import * as React from "react";
+import { useSearchParams } from "next/navigation";
+import { CalendarDays, Download, MessagesSquare, Plus, Upload, Wrench } from "lucide-react";
+import { PageHeader } from "../ui/page-header";
+import { PageTabs } from "../ui/page-tabs";
+import { toast } from "../ui/toast";
+
+/**
+ * PageHeader and BackLink for the v2 kit (/app/kit, APP-512): the four shapes the App uses. Below 900 px of App width
+ * the actions fold into the ⋯ (primary first), so resize the window to see both.
+ */
+export function HeaderDemo() {
+  const params = useSearchParams();
+  const tab = (params.get("htab") as "summary" | "movements" | "platforms" | null) ?? "summary";
+  const href = (t: string) => {
+    const q = new URLSearchParams(params.toString());
+    q.set("htab", t);
+    return `?${q.toString()}#cabecalhos`;
+  };
+  const say = (msg: string) => () => toast(msg);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <PageHeader
+        title="Candidaturas"
+        description="Tudo o que guardaste ou a que te candidataste."
+        primary={{ label: "Candidatura", icon: <Plus />, onSelect: say("Abre o Registar (APP-513)") }}
+        menuLabel="Mais ações"
+        menu={[
+          { label: "Agenda", icon: <CalendarDays />, onSelect: say("Agenda") },
+          { label: "Treino de entrevista", icon: <MessagesSquare />, onSelect: say("Treino de entrevista") },
+          { label: "Importar candidaturas", icon: <Upload />, onSelect: say("Importar") },
+          { label: "Exportar CSV", icon: <Download />, onSelect: say("Exportar") },
+        ]}
+      />
+      <PageHeader
+        title="Dinheiro"
+        description="Registo pessoal, não é contabilidade."
+        primary={{ label: "Ganho", icon: <Plus />, onSelect: say("Abre o Registar com Ganho"), mobile: "hide" }}
+        secondary={{ label: "Ferramentas", icon: <Wrench />, onSelect: say("Abre o menu Ferramentas") }}
+        menuLabel="Mais ações"
+        tabs={
+          <PageTabs
+            ariaLabel="Secções de Dinheiro"
+            value={tab}
+            hrefFor={href}
+            tabs={[
+              { value: "summary", label: "Resumo" },
+              { value: "movements", label: "Movimentos" },
+              { value: "platforms", label: "Plataformas" },
+            ]}
+          />
+        }
+      />
+      <PageHeader title="Cofre de impostos" description="Até 3 perfis. Não é aconselhamento fiscal." back={{ href: "#cabecalhos", label: "Dinheiro" }} />
+      <PageHeader
+        title="Vagas"
+        description="Escolhe uma vaga, vê se te serve e prepara CV e mensagem com IA."
+        primary={{ label: "Preparar com IA", disabled: true, disabledReason: "Usaste as 10 desta semana. Renovam segunda." }}
+        menuLabel="Mais ações"
+      />
+    </div>
+  );
+}

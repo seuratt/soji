@@ -5,12 +5,14 @@ import { ButtonsDemo } from "./buttons-demo";
 import { ControlsDemo } from "./controls-demo";
 import { EmptyDemo } from "./empty-demo";
 import { FoundationsDemo } from "./foundations-demo";
+import { HeaderDemo } from "./header-demo";
 import { LayersDemo } from "./layers-demo";
 import { ListsDemo } from "./lists-demo";
 
 const PARTS = [
   { id: "fundacoes", label: "Fundações", doc: "tokens", node: <FoundationsDemo /> },
   { id: "botoes", label: "Botões", doc: "button", node: <ButtonsDemo /> },
+  { id: "cabecalhos", label: "Cabeçalhos", doc: "page-header", node: <HeaderDemo /> },
   { id: "listas", label: "Listas", doc: "estrutura", node: <ListsDemo /> },
   { id: "controlos", label: "Controlos", doc: "controlos", node: <ControlsDemo /> },
   { id: "camadas", label: "Camadas", doc: "camadas", node: <LayersDemo /> },

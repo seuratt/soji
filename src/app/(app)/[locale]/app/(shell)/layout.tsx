@@ -1,4 +1,5 @@
 import { getAppSettings } from "@/lib/app/settings";
+import { readyOverride, V2_SCREENS } from "@/lib/app/v2-screens";
 import { redirect } from "next/navigation";
 import { localizedPath } from "@/lib/seo";
 import { headers } from "next/headers";
@@ -47,6 +48,9 @@ export default async function ShellLayout({ children, params }: { children: Reac
   if (uiVersion(settings, account, { query: uiQueryFromPath((await headers()).get("x-app-path")) }) === "v2") {
     const lc = appLocale(locale);
     const sc = SHELL_COPY[lc];
+    // APP-512: destinations whose v2 screen is live (development: `?v2ready=` override for QA).
+    const xPath = (await headers()).get("x-app-path") ?? "";
+    const appPathQuery = xPath.includes("?") ? xPath.slice(xPath.indexOf("?") + 1) : "";
     const tz = account.timezone || undefined;
     const days = daysUntil(account.trialEndsAt);
     const endsAt = ent.granted ? ent.grantEndsAt : account.currentPeriodEnd;
@@ -79,6 +83,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
         counts={{ applications: active }}
         hidden={hidden}
         hiddenTabs={hidden}
+        ready={readyOverride(appPathQuery) ?? V2_SCREENS}
         signOut={appLogout}
       >
         {banner}

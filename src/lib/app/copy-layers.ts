@@ -10,6 +10,10 @@ type C = {
   failed: string;
   undoFailed: string;
   toasts: string;
+  /** Default accessible name of the ⋯ of a PageHeader (APP-512). */
+  moreActions: string;
+  /** Suffix of a menu item while its action runs. */
+  loading: string;
 };
 
 export const LAYERS_COPY: Record<AppLocale, C> = {
@@ -22,6 +26,8 @@ export const LAYERS_COPY: Record<AppLocale, C> = {
     failed: "That didn't work. Try again.",
     undoFailed: "Couldn't undo that.",
     toasts: "Notifications",
+    moreActions: "More actions",
+    loading: "Loading…",
   },
   pt: {
     close: "Fechar",
@@ -32,6 +38,8 @@ export const LAYERS_COPY: Record<AppLocale, C> = {
     failed: "Não foi possível concluir. Tenta outra vez.",
     undoFailed: "Não foi possível desfazer.",
     toasts: "Notificações",
+    moreActions: "Mais ações",
+    loading: "A carregar…",
   },
   es: {
     close: "Cerrar",
@@ -42,5 +50,7 @@ export const LAYERS_COPY: Record<AppLocale, C> = {
     failed: "No se ha podido completar. Inténtalo de nuevo.",
     undoFailed: "No se ha podido deshacer.",
     toasts: "Notificaciones",
+    moreActions: "Más acciones",
+    loading: "Cargando…",
   },
 };

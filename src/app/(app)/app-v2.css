@@ -1553,3 +1553,62 @@
   .soji-app[data-ui="v2"] .v2-top-sp { display: block; flex: 1; }
   .soji-app[data-ui="v2"] .v2-page { padding-top: 8px; padding-bottom: 64px; }
 }
+
+/* ───────────────────── §6 PageHeader and BackLink (APP-512) ─────────────────────
+ * Order: BackLink → title + description | actions → tabs. Actions (primary, secondary, ⋯) from 900 px of App
+ * (data-app-w="wide"); below it only the ⋯ shows, carrying the primary and secondary first.
+ */
+.soji-app[data-ui="v2"] .v2-ph { margin: 12px 0 24px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-ph-row { display: flex; align-items: flex-end; gap: 16px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-ph-text { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-ph-title { margin: 0; overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-ph-desc {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--v2-fg-3);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
+}
+.soji-app[data-ui="v2"] .v2-ph-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-ph-tabs { margin-top: 16px; }
+.soji-app[data-ui="v2"] .v2-ph-narrow,
+.soji-app[data-ui="v2"] .v2-menu .v2-ph-narrow-item { display: none; }
+
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-ph { margin: 4px 0 20px; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-ph-row { align-items: flex-start; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-ph-desc { -webkit-line-clamp: 2; line-clamp: 2; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-ph-wide { display: none; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-ph-narrow { display: inline-flex; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-menu .v2-ph-narrow-item { display: flex; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-menu .v2-menu-sep.v2-ph-narrow-item { display: block; }
+@media (max-width: 899px) {
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-ph { margin: 4px 0 20px; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-ph-row { align-items: flex-start; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-ph-desc { -webkit-line-clamp: 2; line-clamp: 2; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-ph-wide { display: none; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-ph-narrow { display: inline-flex; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-menu .v2-ph-narrow-item { display: flex; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-menu .v2-menu-sep.v2-ph-narrow-item { display: block; }
+}
+
+.soji-app[data-ui="v2"] .v2-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--v2-fg-3);
+  border-radius: var(--v2-r-sm);
+  transition: color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-back svg { width: 16px; height: 16px; transition: transform var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-back:hover { color: var(--v2-fg); text-decoration: underline; text-underline-offset: 3px; }
+.soji-app[data-ui="v2"] .v2-back:hover svg { transform: translateX(-2px); }
+.soji-app[data-ui="v2"] .v2-back:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-back { min-height: 44px; margin: -10px 0 -2px; }

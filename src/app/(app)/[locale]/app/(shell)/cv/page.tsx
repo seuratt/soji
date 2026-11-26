@@ -14,6 +14,7 @@ import type { CvDoc } from "@/lib/cv/render";
 import { CvVersions, type AiState, type VersionRow } from "@/components/app/cv-versions";
 import { LockedPreview } from "@/components/app/states";
 import { FileText } from "lucide-react";
+import { v2Redirect } from "@/lib/app/v2-redirect-server";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,9 @@ const asSource = (s: string): VersionRow["source"] => ((SOURCES as readonly stri
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
 /** CV versions (APP-063 + spec CV IA). Free never-paid: locked preview; downgraded: download only. */
-export default async function CvPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function CvPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // APP-512: v2 accounts move to the new home of this route once that v2 screen is live (V2_SCREENS).
+  await v2Redirect("cv", (await params).locale, searchParams);
   const l = appLocale((await params).locale);
   const c = CV_COPY[l];
   const { account, ent } = await currentAccess();

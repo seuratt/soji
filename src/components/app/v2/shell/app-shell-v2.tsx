@@ -1,5 +1,6 @@
 "use client";
 
+import { screenReady, type V2Ready } from "@/lib/app/v2-screens";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -61,8 +62,13 @@ export type AppShellV2Props = {
   /** Existing pieces reused until APP-514 restyles them (passed in so the shell never imports v1 code). */
   bell?: React.ReactNode;
   palette?: React.ReactNode;
-  /** v1 section tabs, shown above v1 page content until APP-512 moves each destination to PageTabs/menus. */
+  /**
+   * v1 section tabs over v1 page content. Shown only while the current destination's v2 screen is not live
+   * (`ready`, from `V2_SCREENS`, APP-512): a v2 screen brings its own PageHeader/PageTabs and never shows them.
+   */
   sectionNav?: React.ReactNode;
+  /** Destinations whose v2 screen is live (`V2_SCREENS`, with the development `?v2ready=` override). */
+  ready?: V2Ready;
   children: React.ReactNode;
 };
 
@@ -142,7 +148,7 @@ export function AppShellV2(props: AppShellV2Props) {
   );
 }
 
-function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], signOut, bell, palette, sectionNav, children }: AppShellV2Props) {
+function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], signOut, bell, palette, sectionNav, ready, children }: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(locale)];
   const pathname = usePathname() ?? "";
   const active = activeDestination(pathname, base);
@@ -236,7 +242,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
           </header>
           <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main">
             <div key={pathname} className="v2-page v2-view-in">
-              {sectionNav}
+              {!screenReady(active, ready) && sectionNav}
               {children}
             </div>
           </main>

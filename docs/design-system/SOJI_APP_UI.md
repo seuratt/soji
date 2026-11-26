@@ -20,7 +20,7 @@
    - [Ações: Button](#button)
    - [Cabeçalho de página: PageHeader, BackLink](#page-header)
    - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon](#estrutura)
-   - [Controlos: Segmented, PageTabs, Field, Input, Select, Checkbox](#controlos)
+   - [Controlos: Segmented, PageTabs, Field, Input, Select, Combobox, Checkbox](#controlos)
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
    - [Internos](#internos)
@@ -389,6 +389,21 @@ Põe um controlo personalizado por cima do alvo esticado da linha.
 - **Valor:** é sempre controlado. `""` mostra o placeholder.
 - **Proibido:** `<select>` nativo à mão num ecrã. Usa sempre este componente.
 
+#### Combobox · `v2/ui/combobox.tsx` · APP-513
+```tsx
+<Field label="Plataforma" required>
+  <Combobox value={platform} onValueChange={setPlatform} options={platforms.map((p) => ({ value: p, label: p }))} placeholder="Ex.: Mercor" />
+</Field>
+```
+- **O que é:** um campo de texto com sugestões (nomes de plataformas, títulos de vagas). O texto escrito é o valor; escolher uma sugestão preenche o campo e chama `onSelect(option)` (por exemplo, para guardar o slug da vaga). Texto livre continua válido.
+- **Acessibilidade:** padrão ARIA 1.2: o input tem `role="combobox"`, `aria-expanded`, `aria-controls` e `aria-activedescendant`; a lista é um `listbox` de `option`, opcionalmente em `group` com cabeçalho. O foco nunca sai do input.
+- **Teclado:** ↓/↑ movem (↓ abre), Enter escolhe, Esc fecha a lista (o segundo Esc chega ao diálogo), Tab fecha e segue.
+- **Abrir:** só ao escrever, com ↓/↑ ou com um clique. Nunca só por receber foco: o foco no primeiro campo inválido, depois de submeter, deixa a mensagem de erro visível.
+- **Lista:** Radix Popover ancorado ao campo (em portal, por isso o scroll de um diálogo não a corta), com a largura do campo, por baixo e a virar para cima perto do fundo. Os itens têm o aspeto dos do Select, com 44 px de altura.
+- **Filtrar:** por omissão, "contém" sem diferenças de maiúsculas e acentos, no rótulo e na descrição. Com opções já filtradas no servidor, passa `filter={false}`; `loading` e `loadingText` mostram a procura; `emptyText` aparece quando nada coincide. Mostra no máximo `max` (8).
+- **Exportações puras para testes:** `comboboxMatches(options, query, { filter, max })` e `comboboxStep(items, from, dir)`.
+- **Quando usar:** escolher entre muitas opções conhecidas, ou escrever uma nova. **Quando não usar:** poucas opções fixas (usa `Select` ou `Segmented`).
+
 #### Checkbox · `v2/ui/checkbox.tsx`
 `<Checkbox label="Só as que posso" checked={only} onCheckedChange={(v) => setOnly(v === true)} />`
 - **O que é:** Radix, com caixa de 22 px e alvo de toque de 44 px. Suporta `checked="indeterminate"`. Com `label`, a caixa e o texto formam um só `<label>`.
@@ -460,6 +475,7 @@ toast.success("Ganho registado");
 toast.error("Não foi possível guardar", { action: { label: "Tentar outra vez", onClick: retry } });
 ```
 - **Duração e posição:** dura 3,2 s, ou 5 s quando tem ação. Fica no canto inferior direito no desktop e acima da barra inferior no telemóvel.
+- **Com uma camada aberta** (Sheet, Dialog ou AlertDialog): os avisos passam para o topo do ecrã, por baixo da barra de topo, e continuam clicáveis por cima do scrim. Um Desfazer pendente nunca se perde. `useLayerOpen()` (no mesmo ficheiro) diz se há uma camada aberta; as camadas ignoram cliques e foco vindos de um aviso (`keepLayerOnToast` e `withToastGuard` em `v2/hooks/toast-layer.ts`), por isso clicar num aviso não fecha o diálogo.
 - **`ToasterV2`:** já está montado no layout raiz, para quem está em v2.
 - **Importação:** nunca se importa `toast` de `"sonner"` diretamente no v2.
 - **Para apagar ou mudar estado:** usar `useUndoable`, que cria o aviso com Desfazer.
@@ -493,6 +509,19 @@ const show = useDelayedFlag(loading);
 - **Forma:** o `RowSkeleton` tem exatamente a caixa de uma `Row`.
 - **Leitores de ecrã:** o skeleton está escondido deles. O anúncio é feito pelo `LoadingStatus`, uma região que existe sempre, e o contentor leva `aria-busy`.
 
+### Registar · `v2/capture/` · APP-513
+
+Uma só porta para registar um ganho, horas, uma candidatura ou um lembrete, a partir de qualquer ecrã: botão **Registar** da sidebar, **+** no telemóvel, tecla **N**, ou uma ação de ecrã (`openCapture("horas", { platform: "Outlier" })` numa linha de plataforma).
+
+- **Diálogo** (`capture-dialog.tsx`): `Dialog` (folha de baixo abaixo de 900 px), título com a dica "atalho N" só em ecrã largo, `Segmented` em largura total para o tipo, formulário que troca com `v2-fade` 150 ms e mantém o que já foi escrito, botão primário `lg` em largura total com `loading`.
+- **Campos:** Ganho (plataforma em `Combobox`, valor com `inputMode="decimal"`, moeda, data, pago/pendente, trabalho quando a plataforma tem trabalhos ativos); Horas (trabalho ou plataforma em `Combobox` com grupos, horas como "3,5", "3:30" ou "45 min", data); Candidatura (vaga em `Combobox`: vagas SOJI lidas uma vez ao abrir, Tech & Startups procuradas no servidor com 250 ms de espera; sem vaga escolhida pede a empresa; estado Guardada/Candidatei-me; no Grátis, "X de 15"); Lembrete (o quê, dia, hora e atalhos "Amanhã 09:00", "Segunda", "Daqui a 7 dias").
+- **Escrita:** só pelas actions existentes (`addEntry`, `logSession`, `createApplication`, `createReminders`). Os dados de leitura vêm de `src/app/actions/app-capture.ts` (`captureContext`, `captureGoal`, `captureSojiJobs`, `captureTechJobs`).
+- **Depois de guardar:** fecha, `router.refresh()`, aviso com **Desfazer** (chama `deleteEntry`, `deleteSession`, `deleteApplication` ou `deleteReminder`) e evento `window` `capture:saved` com `{ type, crossedGoal }` (APP-535).
+- **Erros:** por campo antes de enviar (foco no primeiro); erro do servidor no topo do formulário com "Tentar outra vez", e o que foi escrito fica.
+- **Plano:** tipos que o plano não inclui mostram um cadeado no segmentado e, no lugar do formulário, a explicação e a ligação "Ver planos" (nunca um botão cinzento com aspeto de primário). Candidaturas no Grátis param às 15 ativas. Aberto pela tecla N ou pelo +, o diálogo abre no primeiro tipo que o plano permite (no Grátis, Candidatura); um tipo pedido por um ecrã fica, para explicar o bloqueio. Enquanto o plano não é conhecido, o corpo mostra um esqueleto.
+- **Datas:** "hoje" é sempre o do fuso da conta (`ctx.today`), nunca o UTC do browser; enquanto o contexto não chega, o corpo está em esqueleto e a data não é pré-preenchida, e uma data mexida pela pessoa nunca é substituída. Ganhos pagos, despesas e horas são de hoje ou antes (até 10 anos); um ganho **pendente** pode ser até 365 dias à frente (pagamento previsto); um lembrete único é de hoje ou depois. O formulário verifica (erro no campo) e o servidor também recusa, com códigos próprios nas finanças (`date_future_paid`, `date_too_far`, `date_too_old`) em `addEntry` e `updateEntry` (v1 incluído), e em `logSession` e `createReminders` com `unit: "NONE"`. Regras em `src/lib/app/date-guards.ts`.
+- **Regras puras** (`capture-logic.ts`, com testes): `lockReason`, `resolveType`, `dateError`, `maxDate`, `parseAmount`, `addDays`, `nextMonday`, `crossedGoal`, `errorKey`, `initialType`.
+
 <a id="internos"></a>
 <a id="shell"></a>
 ### Shell · `v2/shell/app-shell-v2.tsx` · APP-511
@@ -504,7 +533,7 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 - **< 900 px:** barra de topo de 56 px (título do destino, pesquisa, sino, tema e conta), barra inferior fixa com os 5 destinos (etiqueta curta "Candidat.") e o botão **+** flutuante. O conteúdo reserva espaço em baixo para ambos.
 - **Conteúdo:** `<main id="app-main" tabIndex={-1}>` com largura máxima de 1120 px e margens `--v2-page-x` (16 px, ou 32 px a partir de 900 px). Ao mudar de página, o foco vai para o `main` sem scroll e o conteúdo entra com `v2-view-in`. O link "Saltar para o conteúdo" é o primeiro elemento focável.
 - **Nota do plano:** Grátis vê "7 dias de Pro grátis · Ver o que ganhas →" como link (escondida enquanto a configuração inicial não acabar, para Hoje ter um só primário); Pro e trial veem as preparações IA disponíveis com uma barra; só leitura vê o convite para renovar.
-- **Registar:** `useCapture().openCapture(tipo?)` (de `v2/capture/capture-provider.tsx`) abre o diálogo de registo a partir de qualquer ecrã. A tecla **N** faz o mesmo, exceto quando se está a escrever num campo ou há uma camada aberta. Até ao APP-513 o diálogo diz "Em breve".
+- **Registar:** `useCapture().openCapture(tipo?, preset?)` (de `v2/capture/capture-provider.tsx`) abre o diálogo de registo a partir de qualquer ecrã. A tecla **N** faz o mesmo (com o último tipo usado), exceto quando se está a escrever num campo ou há uma camada aberta. Ver a secção Registar abaixo.
 - **Peças ainda v1:** o sino, a paleta ⌘K e os separadores de secção v1 entram pelo `src/components/app/shell-v2-bridge.tsx`, fora de `v2/`, para o shell nunca importar código v1. O sino e a paleta saem no APP-514. Os separadores v1 só aparecem nos destinos cujo ecrã v2 ainda não está pronto (§7.8).
 
 **Larguras: dois contentores e uma classe de dispositivo.**

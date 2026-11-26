@@ -8,6 +8,7 @@ import { requireFeature, AppAccessError } from "@/lib/app/entitlements-server";
 import { isDate } from "@/lib/app/reminders/engine";
 import { reminderSchema, type ReminderInput } from "@/lib/app/reminders/schema";
 import { PALETTE } from "@/lib/app/reminders/templates";
+import { accountToday, reminderDateOk } from "@/lib/app/date-guards";
 
 /**
  * Reminders and calendar actions (spec ESPECIFICACAO_LEMBRETES_CALENDARIO_2026-11-12). Paid Pro only (not the free week).
@@ -63,6 +64,9 @@ export async function createReminders(inputs: ReminderInput[]): Promise<RemResul
   if (!inputs.length || inputs.length > 4) return { ok: false, error: "invalid" };
   const parsed = inputs.map((i) => reminderSchema.safeParse(i));
   if (parsed.some((p) => !p.success)) return { ok: false, error: "invalid" };
+  // APP-513 QA F1: a one-off reminder is for today or later (a repeating series may start in the past and keep going).
+  const today = accountToday(a.timezone);
+  if (parsed.some((p) => p.data!.unit === "NONE" && !reminderDateOk(p.data!.startDate, today))) return { ok: false, error: "invalid" };
   if ((await appDb().proReminder.count({ where: { accountId: a.id, archivedAt: null } })) + inputs.length > 300) return { ok: false, error: "invalid" };
   let first: string | undefined;
   for (const p of parsed) {

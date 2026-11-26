@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { useLayersCopy } from "../hooks/use-layers-copy";
 import { returnFocus } from "../hooks/focus-return";
+import { withToastGuard } from "../hooks/toast-layer";
 
 /**
  * Dialog v2 (PLANO_REDESIGN_UX_UI.md §4.7, APP-507): a short task (Registar, compare jobs, edit a goal).
@@ -25,6 +26,8 @@ export function DialogContent({
   wide,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onInteractOutside,
+  onFocusOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { wide?: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -36,6 +39,9 @@ export function DialogContent({
         ref={ref}
         className={cn("v2-dialog", wide && "v2-dialog--wide", className)}
         aria-modal="true"
+        // A pending "Desfazer" toast stays usable above the layer (APP-513 QA F2).
+        onInteractOutside={withToastGuard(onInteractOutside)}
+        onFocusOutside={withToastGuard(onFocusOutside)}
         onOpenAutoFocus={(e) => {
           returnTo.current = document.activeElement as HTMLElement | null;
           onOpenAutoFocus?.(e);

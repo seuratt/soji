@@ -9,6 +9,7 @@ import { PAY_CADENCES, PLATFORM_STAGES, parseHours } from "@/lib/app/platforms";
 import { isDate } from "@/lib/app/reminders/engine";
 import type { ImportedApplication, ImportedSession } from "@/lib/app/csv-import";
 import { mapStatus } from "@/lib/app/csv-import";
+import { accountToday, loggedDateOk } from "@/lib/app/date-guards";
 
 /**
  * Platforms panel, hour sessions and CSV imports (spec docs/ESPECIFICACAO_PRO_V2_2026-11-13.md §5–7). Paid plans edit (finance
@@ -74,6 +75,8 @@ export async function logSession(input: z.input<typeof sessionSchema>): Promise<
   const p = sessionSchema.safeParse(input);
   const minutes = p.success ? parseHours(p.data.hours) : null;
   if (!p.success || !minutes) return { ok: false, error: "invalid" };
+  // APP-513 QA F1: hours are logged for today or earlier.
+  if (!loggedDateOk(p.data.date, accountToday(a.timezone))) return { ok: false, error: "invalid" };
   const workId = p.data.workId ? ((await appDb().proWork.findFirst({ where: { id: p.data.workId, accountId: a.id }, select: { id: true } }))?.id ?? null) : null;
   const s = await appDb().proSession.create({ data: { accountId: a.id, platform: p.data.platform, workId, date: new Date(`${p.data.date}T00:00:00Z`), minutes, note: p.data.note || null } });
   return ok({ id: s.id });

@@ -516,8 +516,11 @@ toast.error("Não foi possível guardar", { action: { label: "Tentar outra vez",
 #### Illustration · `v2/ui/illustration.tsx`
 - **Uso:** `<Illustration name="money" />`.
 - **Nomes:** `jobs-saved`, `applications`, `money`, `hours`, `prep`, `notifications`, `offline`.
-- **Desenho:** 148×112, decorativa. O traço segue o tema e há um só elemento índigo.
-- **Ilustrações finais do Pedro:** muda-se a entrada em `ILLUSTRATIONS` para `{ kind: "asset", light, dark }` e põem-se os ficheiros em `public/app/ill/`. Nenhum ecrã muda.
+- **Arte:** as 7 finais do Pedro (APP-542), em PNG transparente de 296×224 (2× de 148×112), todas na mesma escala, em `public/app/ill/<nome>-{light,dark}.png`. Claro: traço `#3f3f48`, acento `#2f5fe0`. Escuro: traço `#a0a0aa`, acento `#6b70f5`. Decorativas (`aria-hidden`, `alt=""`).
+- **Acento:** um elemento índigo por ilustração; a `jobs-saved` tem marcador e estrela em índigo, como foi desenhada (DECISIONS 26/11).
+- **Tema sem piscar:** o componente desenha as duas imagens, ambas carregadas logo (sem `loading="lazy"`), e o CSS mostra a do tema atual. Uma imagem lazy escondida nunca é pedida, por isso a 1.ª troca de tema mostrava a caixa vazia. Custo: ~5 KB a mais por vazio.
+- **Trocar ou acrescentar uma ilustração:** gerar a arte clara e escura com os prompts da auditoria (§7), recortar com `ilustracoes-finais/recortar.py` (mesma escala), pôr os dois PNG em `public/app/ill/` e acrescentar o nome a `IllustrationName` e `ILLUSTRATIONS`. O teste confirma ficheiros, 296×224 e peso total ≤ 500 KB.
+- **Desenho em código (`kind: "inline"`):** continua possível; o teste obriga a traço `currentColor` de 2 px, um só elemento `--v2-brand`, sem texto nem cores escritas à mão.
 
 #### Skeleton, RowSkeleton e LoadingStatus · `v2/ui/skeleton.tsx`
 ```tsx

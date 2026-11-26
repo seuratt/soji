@@ -702,3 +702,335 @@
 @media (max-width: 560px) {
   .soji-app[data-ui="v2"] .v2-hide-narrow { display: none !important; }
 }
+
+/* ───────────────────── §4.5/§4.6 Controls (APP-506) ─────────────────────
+ * Segmented, PageTabs, Field/Input, Select, Checkbox. [data-force] mirrors a state for the kit and the screenshot bank.
+ */
+
+/* Segmented: radio group on a surface-2 track; one indicator slides under the selected item. */
+.soji-app[data-ui="v2"] .v2-seg {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--v2-surface-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.soji-app[data-ui="v2"] .v2-seg::-webkit-scrollbar { display: none; }
+.soji-app[data-ui="v2"] .v2-seg--block { display: flex; width: 100%; }
+.soji-app[data-ui="v2"] .v2-seg--block .v2-seg-item { flex: 1 0 auto; }
+.soji-app[data-ui="v2"] .v2-seg-item {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--v2-fg-3);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  transition: color var(--v2-dur-quick) var(--v2-ease-out), transform var(--v2-dur-instant) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-seg--sm .v2-seg-item { height: 30px; padding: 0 12px; font-size: 13px; line-height: 18px; }
+.soji-app[data-ui="v2"] .v2-seg-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-seg-item:hover:not(:disabled),
+.soji-app[data-ui="v2"] .v2-seg-item[data-state="on"] { color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-seg-item:active:not(:disabled):not([data-state="on"]) { transform: scale(.97); }
+.soji-app[data-ui="v2"] .v2-seg-item:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
+.soji-app[data-ui="v2"] .v2-seg-item:disabled { color: var(--v2-fg-3); cursor: not-allowed; opacity: 1; }
+/* The indicator: absolute, below the labels. Position by transform, size by width (absolute: never reflows the items). */
+.soji-app[data-ui="v2"] .v2-seg-ind {
+  position: absolute;
+  z-index: 0;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--v2-ind-w, 0);
+  transform: translateX(var(--v2-ind-x, 0));
+  border-radius: 9px;
+  background: var(--v2-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 0 0 1px var(--v2-border);
+  opacity: 0;
+}
+.dark .soji-app[data-ui="v2"] .v2-seg-ind { background: var(--v2-surface-3); box-shadow: 0 0 0 1px var(--v2-border-strong); }
+.soji-app[data-ui="v2"] .v2-seg[data-ready] .v2-seg-ind {
+  opacity: 1;
+  transition: transform var(--v2-dur-base) var(--v2-ease-out), width var(--v2-dur-base) var(--v2-ease-out);
+}
+/* Before the indicator is measured (server HTML, first paint) the selected item paints its own background. */
+.soji-app[data-ui="v2"] .v2-seg:not([data-ready]) .v2-seg-item[data-state="on"] {
+  background: var(--v2-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 0 0 1px var(--v2-border);
+}
+.dark .soji-app[data-ui="v2"] .v2-seg:not([data-ready]) .v2-seg-item[data-state="on"] { background: var(--v2-surface-3); box-shadow: 0 0 0 1px var(--v2-border-strong); }
+
+/* PageTabs: links under the page title, 2 px underline that slides with transform only. */
+.soji-app[data-ui="v2"] .v2-ptabs {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--v2-border);
+}
+.soji-app[data-ui="v2"] .v2-ptabs-list {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.soji-app[data-ui="v2"] .v2-ptabs-list::-webkit-scrollbar { display: none; }
+.soji-app[data-ui="v2"] .v2-ptabs-end { display: flex; align-items: center; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-ptab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 12px;
+  color: var(--v2-fg-3);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 550;
+  white-space: nowrap;
+  text-decoration: none;
+  border-radius: var(--v2-r-sm) var(--v2-r-sm) 0 0;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--v2-dur-quick) var(--v2-ease-out), background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-ptab svg { width: 16px; height: 16px; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-ptab:hover { color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-ptab:active { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-ptab[aria-current="page"] { color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-ptab:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
+/* A 1 px line moved and stretched by transform (origin left). */
+.soji-app[data-ui="v2"] .v2-ptabs-ind {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 2px;
+  background: var(--v2-fg);
+  transform-origin: left center;
+  transform: translateX(var(--v2-ind-x, 0)) scaleX(var(--v2-ind-w-n, 0));
+  opacity: 0;
+}
+.soji-app[data-ui="v2"] .v2-ptabs-list[data-ready] .v2-ptabs-ind {
+  opacity: 1;
+  transition: transform var(--v2-dur-base) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-ptabs-list:not([data-ready]) .v2-ptab[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--v2-fg); }
+
+/* Field */
+.soji-app[data-ui="v2"] .v2-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-field-label { font-size: 13px; line-height: 18px; font-weight: 550; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-field-req { color: var(--v2-danger); }
+.soji-app[data-ui="v2"] .v2-field-hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--v2-danger);
+}
+.soji-app[data-ui="v2"] .v2-field-error svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+
+/* Input box (also the look of the Select trigger and native select) */
+.soji-app[data-ui="v2"] :is(.v2-input, .v2-select-trigger, .v2-select-native) {
+  --v2-input-h: 40px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: var(--v2-input-h);
+  padding: 0 12px;
+  border: 1px solid var(--v2-border-strong);
+  border-radius: var(--v2-r-md);
+  background: var(--v2-surface);
+  color: var(--v2-fg);
+  transition: border-color var(--v2-dur-quick) var(--v2-ease-out), box-shadow var(--v2-dur-quick) var(--v2-ease-out), background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-input input,
+.soji-app[data-ui="v2"] .v2-select-native select {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  outline: none;
+  font-family: inherit;
+}
+.soji-app[data-ui="v2"] .v2-input input::placeholder { color: var(--v2-fg-3); opacity: 1; }
+.soji-app[data-ui="v2"] :is(.v2-input-icon, .v2-input-end) { display: inline-flex; color: var(--v2-fg-3); flex-shrink: 0; }
+.soji-app[data-ui="v2"] :is(.v2-input-icon, .v2-input-end) svg { width: 18px; height: 18px; }
+/* hover */
+.soji-app[data-ui="v2"] .v2-input:hover:not([data-disabled]),
+.soji-app[data-ui="v2"] .v2-input[data-force="hover"],
+.soji-app[data-ui="v2"] .v2-select-trigger:hover:not([data-disabled]),
+.soji-app[data-ui="v2"] .v2-select-trigger[data-force="hover"],
+.soji-app[data-ui="v2"] .v2-select-native:hover:not(:has(select:disabled)) { border-color: var(--v2-fg-3); }
+/* focus: brand border + 3 px brand-soft halo */
+.soji-app[data-ui="v2"] .v2-input:focus-within,
+.soji-app[data-ui="v2"] .v2-input[data-force="focus"],
+.soji-app[data-ui="v2"] .v2-select-trigger:focus-visible,
+.soji-app[data-ui="v2"] .v2-select-trigger[data-state="open"],
+.soji-app[data-ui="v2"] .v2-select-trigger[data-force="focus"],
+.soji-app[data-ui="v2"] .v2-select-native:focus-within,
+.soji-app[data-ui="v2"] .v2-select-native[data-force="focus"] {
+  outline: none;
+  border-color: var(--v2-brand);
+  box-shadow: 0 0 0 3px var(--v2-brand-soft);
+}
+/* error */
+.soji-app[data-ui="v2"] :is(.v2-input[data-invalid], [data-invalid] .v2-select-trigger, [data-invalid] .v2-select-native) { border-color: var(--v2-danger); }
+.soji-app[data-ui="v2"] :is(.v2-input[data-invalid]:focus-within, [data-invalid] .v2-select-trigger:focus-visible, [data-invalid] .v2-select-native:focus-within) {
+  border-color: var(--v2-danger);
+  box-shadow: 0 0 0 3px var(--v2-danger-soft);
+}
+/* disabled */
+.soji-app[data-ui="v2"] :is(.v2-input[data-disabled], .v2-select-trigger[data-disabled], .v2-select-native:has(select:disabled)) {
+  background: var(--v2-surface-2);
+  border-color: var(--v2-border);
+  color: var(--v2-fg-3);
+  cursor: not-allowed;
+}
+.soji-app[data-ui="v2"] :is(.v2-input[data-disabled] input, .v2-select-native select:disabled) { cursor: not-allowed; }
+
+/* Select: Radix trigger on wide screens, native select on narrow ones (switched by CSS only). */
+.soji-app[data-ui="v2"] .v2-select { position: relative; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-select-rich { display: block; }
+.soji-app[data-ui="v2"] .v2-select-native { display: none; }
+.soji-app[data-ui="v2"] .v2-select-trigger {
+  justify-content: space-between;
+  font-size: 15px;
+  line-height: 22px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+.soji-app[data-ui="v2"] .v2-select-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-select-trigger[data-placeholder] { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-select-chev { display: inline-flex; color: var(--v2-fg-3); flex-shrink: 0; pointer-events: none; }
+.soji-app[data-ui="v2"] svg.v2-select-chev,
+.soji-app[data-ui="v2"] .v2-select-chev svg { width: 18px; height: 18px; }
+.soji-app[data-ui="v2"] .v2-select-native select { appearance: none; -webkit-appearance: none; padding-right: 24px; cursor: pointer; }
+.soji-app[data-ui="v2"] .v2-select-native svg.v2-select-chev { position: absolute; right: 12px; }
+.soji-app[data-ui="v2"] .v2-select-content {
+  z-index: 60;
+  min-width: var(--radix-select-trigger-width);
+  max-height: min(320px, var(--radix-select-content-available-height));
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid var(--v2-border);
+  border-radius: 12px;
+  background: var(--v2-surface);
+  color: var(--v2-fg);
+  box-shadow: var(--v2-shadow-pop);
+  transform-origin: var(--radix-select-content-transform-origin);
+  animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-select-viewport { max-height: inherit; }
+.soji-app[data-ui="v2"] .v2-select-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 32px 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-select-item[data-highlighted] { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-select-item[data-state="checked"] { font-weight: 550; }
+.soji-app[data-ui="v2"] .v2-select-item[data-disabled] { color: var(--v2-fg-3); cursor: not-allowed; }
+.soji-app[data-ui="v2"] .v2-select-check { position: absolute; right: 10px; display: inline-flex; color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-select-check svg { width: 16px; height: 16px; }
+
+/* Checkbox: 22 px box, 44 px hit area on touch screens. */
+.soji-app[data-ui="v2"] .v2-check {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid var(--v2-border-strong);
+  border-radius: 7px;
+  background: var(--v2-surface);
+  color: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  transition:
+    background-color var(--v2-dur-quick) var(--v2-ease-out),
+    border-color var(--v2-dur-quick) var(--v2-ease-out),
+    transform var(--v2-dur-instant) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-check::after { content: ""; position: absolute; inset: -5px; border-radius: 10px; }
+@media (hover: none) {
+  .soji-app[data-ui="v2"] .v2-check::after { inset: -11px; }
+}
+.soji-app[data-ui="v2"] .v2-check:hover:not(:disabled),
+.soji-app[data-ui="v2"] .v2-check[data-force="hover"] { border-color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-check:active:not(:disabled),
+.soji-app[data-ui="v2"] .v2-check[data-force="press"] { transform: scale(.9); }
+.soji-app[data-ui="v2"] .v2-check:focus-visible,
+.soji-app[data-ui="v2"] .v2-check[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-check:is([data-state="checked"], [data-state="indeterminate"]) {
+  background: var(--v2-brand-btn);
+  border-color: var(--v2-brand-btn);
+  color: #fff;
+}
+.soji-app[data-ui="v2"] .v2-check:is([data-state="checked"], [data-state="indeterminate"]):hover:not(:disabled) { background: var(--v2-brand-btn-hover); border-color: var(--v2-brand-btn-hover); }
+.soji-app[data-ui="v2"] .v2-check:disabled { background: var(--v2-surface-2); border-color: var(--v2-border); cursor: not-allowed; }
+.soji-app[data-ui="v2"] .v2-check:disabled:is([data-state="checked"], [data-state="indeterminate"]) { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-check-ind { display: inline-flex; }
+.soji-app[data-ui="v2"] .v2-check-ind svg { width: 14px; height: 14px; stroke-width: 3; }
+.soji-app[data-ui="v2"] .v2-check[data-state="unchecked"] .v2-check-ind { visibility: hidden; }
+.soji-app[data-ui="v2"] .v2-check-row { display: inline-flex; align-items: center; gap: 10px; min-height: 24px; }
+.soji-app[data-ui="v2"] .v2-check-label { font-size: 14px; line-height: 20px; color: var(--v2-fg); cursor: pointer; }
+.soji-app[data-ui="v2"] .v2-check-row[data-disabled] .v2-check-label { color: var(--v2-fg-3); cursor: not-allowed; }
+
+/* Narrow (< 560 px of App width): taller inputs (44 px) and the native select. */
+@container app (max-width: 560px) {
+  .soji-app[data-ui="v2"] :is(.v2-input, .v2-select-trigger, .v2-select-native) { --v2-input-h: 44px; }
+  .soji-app[data-ui="v2"] .v2-select-rich { display: none; }
+  .soji-app[data-ui="v2"] .v2-select-native { display: flex; }
+}
+/* TODO APP-511: remover fallback (viewport until the App container exists) */
+@media (max-width: 560px) {
+  .soji-app[data-ui="v2"] :is(.v2-input, .v2-select-trigger, .v2-select-native) { --v2-input-h: 44px; }
+  .soji-app[data-ui="v2"] .v2-select-rich { display: none; }
+  .soji-app[data-ui="v2"] .v2-select-native { display: flex; }
+}

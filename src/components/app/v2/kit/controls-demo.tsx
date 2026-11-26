@@ -1,0 +1,161 @@
+"use client";
+
+import * as React from "react";
+import { useSearchParams } from "next/navigation";
+import { Columns3, List as ListIcon, Search } from "lucide-react";
+import { Checkbox } from "../ui/checkbox";
+import { Field, Input } from "../ui/field";
+import { PageTabs } from "../ui/page-tabs";
+import { Section } from "../ui/section";
+import { Segmented } from "../ui/segmented";
+import { Select } from "../ui/select";
+
+/**
+ * Controls for the v2 kit (/app/kit, APP-510) and the screenshot bank: Segmented (normal, sm, block, with icons),
+ * PageTabs bound to `?tab=`, Field + Input (hint, error, icon, disabled, forced states), Select (Radix ≥ 560 px, native
+ * below), Checkbox (states, label, indeterminate). Same look as the prototype's Vagas, Dinheiro and Registar.
+ */
+export function ControlsDemo() {
+  const params = useSearchParams();
+  const tab = (params.get("tab") as "summary" | "movements" | "platforms" | null) ?? "summary";
+  const [view, setView] = React.useState("foryou");
+  const [kind, setKind] = React.useState("ganho");
+  const [layout, setLayout] = React.useState("list");
+  const [currency, setCurrency] = React.useState("USD");
+  const [alerts, setAlerts] = React.useState<string>("");
+  const [a, setA] = React.useState(false);
+  const [b, setB] = React.useState(true);
+
+  const href = (t: string) => {
+    const q = new URLSearchParams(params.toString());
+    q.set("tab", t);
+    return `?${q.toString()}`;
+  };
+
+  return (
+    <div className="v2-body" style={{ maxWidth: 760 }}>
+      <Section title="Segmentado" meta={`vista: ${view} · tipo: ${kind}`}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "flex-start" }}>
+          <Segmented
+            ariaLabel="Vista"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "foryou", label: "Para ti" },
+              { value: "all", label: "Todas" },
+              { value: "saved", label: "Guardadas" },
+              { value: "prepared", label: "Preparadas" },
+            ]}
+          />
+          <Segmented
+            ariaLabel="Vista de candidaturas"
+            size="sm"
+            value={layout}
+            onChange={setLayout}
+            options={[
+              { value: "list", label: "Lista", icon: <ListIcon aria-hidden="true" /> },
+              { value: "board", label: "Quadro", icon: <Columns3 aria-hidden="true" /> },
+              { value: "off", label: "Indisponível", disabled: true },
+            ]}
+          />
+          <div style={{ width: "100%", maxWidth: 440 }}>
+            <Segmented
+              ariaLabel="Tipo de registo"
+              block
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: "ganho", label: "Ganho" },
+                { value: "horas", label: "Horas" },
+                { value: "app", label: "Candidatura" },
+                { value: "lembrete", label: "Lembrete" },
+              ]}
+            />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Separadores de página" meta={`?tab=${tab}`}>
+        <PageTabs
+          ariaLabel="Secções de Dinheiro"
+          value={tab}
+          hrefFor={href}
+          tabs={[
+            { value: "summary", label: "Resumo" },
+            { value: "movements", label: "Movimentos" },
+            { value: "platforms", label: "Plataformas" },
+          ]}
+        />
+      </Section>
+
+      <Section title="Campos">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", columnGap: 16 }}>
+          <Field label="Plataforma" hint="Escreve ou escolhe da lista.">
+            <Input placeholder="Ex.: Mercor" />
+          </Field>
+          <Field label="Procurar" >
+            <Input icon={<Search />} placeholder="Título ou empresa" type="search" />
+          </Field>
+          <Field label="Valor" error="Escreve um valor maior do que 0." required>
+            <Input inputMode="decimal" defaultValue="0" />
+          </Field>
+          <Field label="Data" disabled hint="Definida pela plataforma.">
+            <Input defaultValue="26 nov" />
+          </Field>
+          <Field label="Hover (forçado)">
+            <Input force="hover" defaultValue="Mercor" />
+          </Field>
+          <Field label="Focus (forçado)">
+            <Input force="focus" defaultValue="Mercor" />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Seleção" meta={`moeda: ${currency} · alertas: ${alerts || "—"}`}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", columnGap: 16 }}>
+          <Field label="Moeda">
+            <Select
+              name="currency"
+              value={currency}
+              onValueChange={setCurrency}
+              options={[
+                { value: "EUR", label: "Euro (EUR)" },
+                { value: "USD", label: "Dólar (USD)" },
+                { value: "GBP", label: "Libra (GBP)" },
+                { value: "BRL", label: "Real (BRL)", disabled: true },
+              ]}
+            />
+          </Field>
+          <Field label="Alertas de vagas" error={alerts ? undefined : "Escolhe uma frequência."}>
+            <Select
+              value={alerts}
+              onValueChange={setAlerts}
+              placeholder="Escolher…"
+              options={[
+                { value: "daily", label: "Diários · 08:00" },
+                { value: "weekly", label: "Semanais · segunda" },
+                { value: "off", label: "Desligados" },
+              ]}
+            />
+          </Field>
+          <Field label="Período" disabled>
+            <Select value="nov" onValueChange={() => {}} options={[{ value: "nov", label: "Novembro 2026" }]} />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Caixas de seleção" meta={`a: ${a} · b: ${b}`}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center" }}>
+          <Checkbox aria-label="Comparar vaga A" checked={a} onCheckedChange={(v) => setA(v === true)} />
+          <Checkbox label="Só as que posso" checked={b} onCheckedChange={(v) => setB(v === true)} />
+          <Checkbox label="Algumas" checked="indeterminate" onCheckedChange={() => {}} />
+          <Checkbox label="Desligada" disabled />
+          <Checkbox label="Desligada marcada" disabled checked />
+          <Checkbox aria-label="Hover" force="hover" />
+          <Checkbox aria-label="Pressed" force="press" checked />
+          <Checkbox aria-label="Focus" force="focus" />
+        </div>
+      </Section>
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { classifySource, countryFromHeaders, isBot, normalizePath } from "@/lib/page-hit";
+import { campaignEventPath, classifySource, countryFromHeaders, isBot, normalizePath } from "@/lib/page-hit";
 import { trustedClientIp } from "@/lib/client-ip";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     if (isBot(req.headers.get("user-agent"))) return done;
     const text = await req.text();
     if (text.length > 1000) return done;
-    const body = JSON.parse(text) as { path?: string; ref?: string; utm?: string };
+    const body = JSON.parse(text) as { path?: string; ref?: string; utm?: string; src?: string; cmp?: string; cnt?: string };
     const norm = normalizePath(String(body.path ?? ""));
     if (!norm) return done;
 
@@ -40,7 +40,8 @@ export async function POST(req: Request) {
     } catch {
       refHost = null;
     }
-    const source = classifySource(refHost, String(body.utm ?? "").slice(0, 30), ownHost);
+    const utmSource = String(body.src ?? "").slice(0, 40);
+    const source = classifySource(refHost, String(body.utm ?? "").slice(0, 30), ownHost, utmSource);
     const country = countryFromHeaders(req.headers);
 
     // The sender key lives in memory for the length of the window only; it is not stored.
@@ -48,15 +49,20 @@ export async function POST(req: Request) {
     if (!allowed(sender, Date.now())) return done;
 
     const day = new Date().toISOString().slice(0, 10);
-    await prisma.$executeRawUnsafe(
-      "INSERT INTO `PageHit` (`id`, `day`, `path`, `locale`, `source`, `country`, `count`) VALUES (?, ?, ?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE `count` = `count` + 1",
-      randomUUID(),
-      day,
-      norm.path,
-      norm.locale,
-      source,
-      country,
-    );
+    const count = (path: string) =>
+      prisma.$executeRawUnsafe(
+        "INSERT INTO `PageHit` (`id`, `day`, `path`, `locale`, `source`, `country`, `count`) VALUES (?, ?, ?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE `count` = `count` + 1",
+        randomUUID(),
+        day,
+        path,
+        norm.locale,
+        source,
+        country,
+      );
+    await count(norm.path);
+    // Landing on a tagged link (newsletter, share): one more row per campaign and content, so each link can be measured.
+    const event = body.cmp ? campaignEventPath({ source: utmSource, campaign: String(body.cmp).slice(0, 80), content: String(body.cnt ?? "").slice(0, 80) }) : null;
+    if (event) await count(event);
   } catch {
     /* counting must never break a page */
   }

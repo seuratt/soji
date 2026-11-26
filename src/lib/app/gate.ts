@@ -1,4 +1,6 @@
 import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { carryUtm } from "@/lib/utm-carry";
 import { localizedPath } from "@/lib/seo";
 import { getAppSettings } from "./settings";
 import { isAdminSession } from "@/lib/academy/gate";
@@ -15,6 +17,7 @@ export async function appVisible(): Promise<boolean> {
  */
 export async function requireApp(locale?: string) {
   if (await appVisible()) return;
-  if (locale) redirect(localizedPath(locale, "pro"));
+  // Tagged links (newsletter "app-cta") keep their utm_* on /pro so the visit counter still sees them.
+  if (locale) redirect(carryUtm(localizedPath(locale, "pro"), (await headers()).get("x-app-path")));
   notFound();
 }

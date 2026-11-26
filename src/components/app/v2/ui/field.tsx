@@ -9,19 +9,48 @@ import { cn } from "@/lib/utils";
  *
  * - The label is always visible (never placeholder-only). Hint and error sit under the control and are linked with
  *   `aria-describedby`; the error sets `aria-invalid` and shows an icon + text (never colour alone).
- * - Field hands the ids to its control through context, so `<Input>`, `<Select>` and `<Checkbox>` inside a Field are wired
- *   without props. A control outside a Field works on its own.
- * - Input: 40 px (44 on narrow screens), strong border, hover fg-3, focus brand border + 3 px brand-soft halo, error danger.
+ * - Field hands the ids, `required` and the error state to its control through context, so `<Input>`, `<Select>` and
+ *   `<Checkbox>` inside a Field are wired without props. A control outside a Field works on its own.
+ * - Native validation: when the browser rejects the control on submit (`invalid` event), the Field shows the message in
+ *   its own error slot (the `invalidMessage` prop, or the control's default) instead of the browser bubble, and the
+ *   message clears as soon as the value changes. An explicit `error` prop always wins.
+ * - Input: 40 px (44 on narrow screens), control border (≥ 3:1), hover fg-3, focus brand border + 3 px brand-soft halo.
  */
-type FieldCtx = { id: string; labelId: string; describedBy?: string; invalid: boolean; disabled?: boolean };
+type FieldCtx = {
+  id: string;
+  labelId: string;
+  describedBy?: string;
+  invalid: boolean;
+  required?: boolean;
+  disabled?: boolean;
+  /** Called by the control on a native `invalid` event; `fallback` is the control's default message. */
+  reportInvalid: (fallback: string) => void;
+  clearInvalid: () => void;
+};
 const FieldContext = React.createContext<FieldCtx | null>(null);
+
+/**
+ * On submit the browser fires `invalid` on every failing control, in document order. Only the first one takes focus
+ * (like the browser's own behaviour); the flag resets on the next task.
+ */
+let focusTaken = false;
+export function focusFirstInvalid(el: HTMLElement | null | undefined) {
+  if (focusTaken || !el) return;
+  focusTaken = true;
+  el.focus();
+  setTimeout(() => {
+    focusTaken = false;
+  }, 0);
+}
 export const useField = () => React.useContext(FieldContext);
 
 export type FieldProps = {
   label: React.ReactNode;
   hint?: React.ReactNode;
   error?: React.ReactNode;
-  /** Visually marks the field as required (the control still needs `required` for the browser). */
+  /** Message shown when native validation fails (e.g. a required field left empty). */
+  invalidMessage?: string;
+  /** Marks the field as required: the `*` is drawn and the control gets `required` (and `aria-required`). */
   required?: boolean;
   disabled?: boolean;
   id?: string;
@@ -29,30 +58,39 @@ export type FieldProps = {
   children: React.ReactNode;
 };
 
-export function Field({ label, hint, error, required, disabled, id: idProp, className, children }: FieldProps) {
+export function Field({ label, hint, error, invalidMessage, required, disabled, id: idProp, className, children }: FieldProps) {
   const auto = React.useId();
   const id = idProp ?? `f${auto}`;
+  const [nativeError, setNativeError] = React.useState<string | null>(null);
+  const shown = error ?? nativeError;
   const hintId = hint ? `${id}-hint` : undefined;
-  const errorId = error ? `${id}-error` : undefined;
+  const errorId = shown ? `${id}-error` : undefined;
+
+  const reportInvalid = React.useCallback((fallback: string) => setNativeError(invalidMessage ?? fallback), [invalidMessage]);
+  const clearInvalid = React.useCallback(() => setNativeError(null), []);
+
   const ctx: FieldCtx = {
     id,
     labelId: `${id}-label`,
     describedBy: [errorId, hintId].filter(Boolean).join(" ") || undefined,
-    invalid: Boolean(error),
+    invalid: Boolean(shown),
+    required,
     disabled,
+    reportInvalid,
+    clearInvalid,
   };
   return (
     <FieldContext.Provider value={ctx}>
-      <div className={cn("v2-field", className)} data-slot="v2-field" data-invalid={error ? "" : undefined}>
+      <div className={cn("v2-field", className)} data-slot="v2-field" data-invalid={shown ? "" : undefined}>
         <label className="v2-field-label" id={ctx.labelId} htmlFor={id}>
           {label}
           {required ? <span className="v2-field-req" aria-hidden="true"> *</span> : null}
         </label>
         {children}
-        {error ? (
+        {shown ? (
           <p className="v2-field-error" id={errorId}>
             <CircleAlert aria-hidden="true" />
-            <span>{error}</span>
+            <span>{shown}</span>
           </p>
         ) : null}
         {hint ? (
@@ -76,12 +114,13 @@ export type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
 };
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
-  { icon, end, invalid, force, className, id, disabled, "aria-describedby": describedBy, ...rest },
+  { icon, end, invalid, force, className, id, disabled, required, onInvalid, onChange, "aria-describedby": describedBy, ...rest },
   ref,
 ) {
   const field = useField();
   const isInvalid = Boolean(invalid ?? field?.invalid);
   const off = Boolean(disabled ?? field?.disabled);
+  const isRequired = Boolean(required ?? field?.required);
   return (
     <div
       className={cn("v2-input", className)}
@@ -95,8 +134,22 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
         ref={ref}
         id={id ?? field?.id}
         disabled={off}
+        required={isRequired || undefined}
+        aria-required={isRequired || undefined}
         aria-invalid={isInvalid || undefined}
         aria-describedby={[describedBy, field?.describedBy].filter(Boolean).join(" ") || undefined}
+        onInvalid={(e) => {
+          onInvalid?.(e);
+          if (field && !e.defaultPrevented) {
+            e.preventDefault(); // the Field shows the message; no browser bubble
+            field.reportInvalid(e.currentTarget.validity.valueMissing ? "Preenche este campo." : e.currentTarget.validationMessage || "Verifica este campo.");
+            focusFirstInvalid(e.currentTarget);
+          }
+        }}
+        onChange={(e) => {
+          field?.clearInvalid();
+          onChange?.(e);
+        }}
         {...rest}
       />
       {end ? <span className="v2-input-end">{end}</span> : null}

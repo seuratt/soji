@@ -14,7 +14,7 @@ import { PageTabs } from "./page-tabs";
 import { Field, Input } from "./field";
 import { Select } from "./select";
 import { Checkbox } from "./checkbox";
-import { measureIndicator } from "./sliding-indicator";
+import { fadeFor, measureIndicator } from "./sliding-indicator";
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 const noop = () => {};
@@ -79,18 +79,29 @@ describe("Select (APP-506)", () => {
     { value: "EUR", label: "Euro" },
     { value: "USD", label: "Dólar" },
   ];
-  it("renders a Radix trigger with the field id and a native select named by the label", () => {
-    const out = html(h(Field, { id: "cur", label: "Moeda", children: h(Select, { options, value: "USD", onValueChange: noop, name: "currency" }) }));
-    expect(out).toMatch(/<button[^>]*id="cur"[^>]*class="v2-select-trigger"/);
-    expect(out).toMatch(/<select id="cur-native" name="currency"[^>]*aria-labelledby="cur-label"/);
+  it("server HTML is one native select (mobile-first) with the field id, name and required", () => {
+    const out = html(h(Field, { id: "cur", label: "Moeda", required: true, children: h(Select, { options, value: "USD", onValueChange: noop, name: "currency" }) }));
+    expect(out).toContain('data-mode="native"');
+    expect(out).toMatch(/<select id="cur" name="currency" required=""/);
     expect(out).toMatch(/<option value="USD" selected="">Dólar<\/option>/);
-    // name only on the native select: the value is posted once
-    expect(out.match(/name="currency"/g)?.length).toBe(1);
+    expect(out.match(/<select/g)?.length).toBe(1);
+    expect(out).not.toContain("v2-select-trigger");
   });
-  it("empty value shows the placeholder option in the native select", () => {
+  it("empty value shows the placeholder option", () => {
     const out = html(h(Select, { options, value: "", onValueChange: noop, placeholder: "Escolher…", "aria-label": "Moeda" }));
     expect(out).toContain('<option value="" disabled="" selected="">Escolher…</option>');
     expect(out).toContain('aria-label="Moeda"');
+  });
+});
+
+describe("Field required (APP-506)", () => {
+  it("passes required and aria-required to the Input", () => {
+    const out = html(h(Field, { id: "n", label: "Nome", required: true, children: h(Input, {}) }));
+    expect(out).toMatch(/<input id="n" required="" aria-required="true"/);
+  });
+  it("passes required to the Checkbox", () => {
+    const out = html(h(Field, { id: "t", label: "Termos", required: true, children: h(Checkbox, { label: "Aceito" }) }));
+    expect(out).toMatch(/role="checkbox"[^>]*aria-required="true"/);
   });
 });
 
@@ -110,5 +121,14 @@ describe("measureIndicator (APP-506)", () => {
     expect(measureIndicator(root, "x")).toEqual({ x: 42, w: 90 });
     expect(measureIndicator({ querySelector: () => null } as unknown as HTMLElement, "x")).toBeNull();
     expect(measureIndicator(null, "x")).toBeNull();
+  });
+});
+
+describe("fadeFor (APP-506)", () => {
+  it("fades only the side with hidden content", () => {
+    expect(fadeFor(0, 300, 300)).toBeUndefined();
+    expect(fadeFor(0, 300, 500)).toBe("end");
+    expect(fadeFor(100, 300, 500)).toBe("both");
+    expect(fadeFor(200, 300, 500)).toBe("start");
   });
 });

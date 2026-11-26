@@ -27,11 +27,11 @@ export type PageTabsProps<T extends string = string> = {
 
 export function PageTabs<T extends string = string>({ tabs, value, hrefFor, ariaLabel, end, className }: PageTabsProps<T>) {
   const rootRef = React.useRef<HTMLDivElement>(null);
-  const { ready, style } = useSlidingIndicator(rootRef, value, '[aria-current="page"]');
+  const { ready, style, fade } = useSlidingIndicator(rootRef, value, '[aria-current="page"]');
 
   return (
     <nav aria-label={ariaLabel} className={cn("v2-ptabs", className)} data-slot="v2-page-tabs">
-      <div ref={rootRef} className="v2-ptabs-list" data-ready={ready ? "" : undefined}>
+      <div ref={rootRef} className="v2-ptabs-list" data-ready={ready ? "" : undefined} data-fade={fade}>
         <span className="v2-ptabs-ind" aria-hidden="true" style={style} />
         {tabs.map((t) => (
           <Link

@@ -25,6 +25,8 @@ export function ControlsDemo() {
   const [alerts, setAlerts] = React.useState<string>("");
   const [a, setA] = React.useState(false);
   const [b, setB] = React.useState(true);
+  const [freq, setFreq] = React.useState<string>("");
+  const [sent, setSent] = React.useState<string | null>(null);
 
   const href = (t: string) => {
     const q = new URLSearchParams(params.toString());
@@ -144,8 +146,29 @@ export function ControlsDemo() {
         </div>
       </Section>
 
+      <Section title="Formulário (validação nativa)" meta={sent ?? "por enviar"}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSent(`enviado: ${new URLSearchParams(new FormData(e.currentTarget) as unknown as Record<string, string>).toString()}`);
+          }}
+          style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", columnGap: 16, alignItems: "start" }}
+        >
+          <Field label="Frequência" required>
+            <Select name="freq" value={freq} onValueChange={setFreq} placeholder="Escolher…" options={[{ value: "daily", label: "Diários" }, { value: "weekly", label: "Semanais" }]} />
+          </Field>
+          <Field label="Nome" required>
+            <Input name="nome" />
+          </Field>
+          <Field label="Termos" required invalidMessage="Aceita os termos para continuar.">
+            <Checkbox name="termos" value="sim" label="Aceito" />
+          </Field>
+          <div><button type="submit" className="v2-btn v2-btn--primary">Enviar</button></div>
+        </form>
+      </Section>
+
       <Section title="Caixas de seleção" meta={`a: ${a} · b: ${b}`}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "center" }}>
           <Checkbox aria-label="Comparar vaga A" checked={a} onCheckedChange={(v) => setA(v === true)} />
           <Checkbox label="Só as que posso" checked={b} onCheckedChange={(v) => setB(v === true)} />
           <Checkbox label="Algumas" checked="indeterminate" onCheckedChange={() => {}} />

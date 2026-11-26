@@ -11,7 +11,7 @@
 /* ============ 1. TOKENS ============ */
 :root{
   --bg:#f6f6f7; --surface:#ffffff; --surface-2:#f2f2f4; --surface-3:#e9e9ec;
-  --border:#e5e5e8; --border-strong:#d2d2d7;
+  --border:#e5e5e8; --border-strong:#d2d2d7; --border-control:#8a8a93;
   --fg:#0b0b0f; --fg-2:#3f3f46; --fg-3:#6b6b74;
   --brand:#2f5fe0; --brand-hover:#2852c9; --brand-press:#2146ad; --brand-soft:#ebf0fd; --brand-fg:#ffffff; --brand-text:#2a55cc;
   --success:#116b32; --success-soft:#e8f6ed; --warn:#8f4f05; --warn-soft:#fdf3e2; --danger:#c62828; --danger-soft:#fdeceb;
@@ -26,7 +26,7 @@
 }
 :root[data-theme="dark"]{
   --bg:#09090b; --surface:#111114; --surface-2:#1a1a1f; --surface-3:#24242a;
-  --border:#25252b; --border-strong:#34343c;
+  --border:#25252b; --border-strong:#34343c; --border-control:#656570;
   --fg:#f7f7f8; --fg-2:#d0d0d6; --fg-3:#a0a0aa;
   --brand:#6b70f5; --brand-hover:#7d82f7; --brand-press:#5a5fe6; --brand-soft:rgba(107,112,245,.16); --brand-fg:#ffffff; --brand-text:#9599ff;
   --success:#4ade80; --success-soft:rgba(74,222,128,.12); --warn:#fbbf24; --warn-soft:rgba(251,191,36,.12); --danger:#f87171; --danger-soft:rgba(248,113,113,.12);
@@ -210,7 +210,7 @@ button.row:active,a.row:active,.row.click:active{background:var(--surface-3)}
 .ph .act-desk{display:none}
 @container app (min-width:900px){.ph{margin:12px 0 24px}.ph .act-desk{display:flex;gap:8px}}
 .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
-.input{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--fg-3);flex:1;min-width:180px;transition:border-color var(--dur-quick),box-shadow var(--dur-quick)}
+.input{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border:1px solid var(--border-control);border-radius:var(--r-md);background:var(--surface);color:var(--fg-3);flex:1;min-width:180px;transition:border-color var(--dur-quick),box-shadow var(--dur-quick)}
 .input:hover{border-color:var(--fg-3)}
 .input:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
 .input input{border:0;background:none;outline:none;flex:1;min-width:0;font-size:15px;color:var(--fg)}
@@ -318,7 +318,7 @@ button.row:active,a.row:active,.row.click:active{background:var(--surface-3)}
 .cmpbar.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 @container app (min-width:900px){.cmpbar{bottom:28px}}
 .cmpbar .btn{--h:36px;background:var(--bg);color:var(--fg)}
-.check{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--border-strong);display:grid;place-items:center;background:var(--surface);color:transparent;flex-shrink:0;transition:background var(--dur-quick),border-color var(--dur-quick),transform var(--dur-instant)}
+.check{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--border-control);display:grid;place-items:center;background:var(--surface);color:transparent;flex-shrink:0;transition:background var(--dur-quick),border-color var(--dur-quick),transform var(--dur-instant)}
 .check:active{transform:scale(.9)}
 .check[aria-checked="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
 .check [data-lucide]{width:14px;height:14px;stroke-width:3}

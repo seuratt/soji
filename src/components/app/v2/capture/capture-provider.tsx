@@ -1,17 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogClose } from "../ui/dialog";
-import { Button } from "../ui/button";
-import { useLayersCopy } from "../hooks/use-layers-copy";
+import { CaptureDialog, readLastType, type CapturePreset } from "./capture-dialog";
+import { initialType, type CaptureType } from "./capture-logic";
 
 /**
- * "Registar" (quick capture) entry point (APP-511 placeholder; the real form is APP-513).
- * `openCapture(type?)` is available to every v2 screen through `useCapture()`. The sidebar button, the floating + on
- * phones and the N shortcut all call it. APP-513 only replaces the dialog body; the API stays.
+ * "Registar" (quick capture, APP-511 entry point + APP-513 form). `openCapture(type?, preset?)` is available to every v2
+ * screen through `useCapture()`: the sidebar button, the floating + on phones, the N shortcut, and screen actions such as
+ * "Registar horas" on a platform row (`openCapture("horas", { platform })`). Without a type it opens on the last one used.
  */
-export type CaptureType = "ganho" | "horas" | "candidatura" | "lembrete";
-type Ctx = { openCapture: (type?: CaptureType, preset?: Record<string, string>) => void };
+export type { CaptureType } from "./capture-logic";
+type Ctx = { openCapture: (type?: CaptureType, preset?: CapturePreset) => void };
 
 const CaptureContext = React.createContext<Ctx>({ openCapture: () => {} });
 
@@ -27,39 +26,34 @@ function typingTarget(e: KeyboardEvent) {
   return !!t.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]');
 }
 
-export function CaptureProvider({ labels, children }: { labels: { title: string; soon: string; body: string }; children: React.ReactNode }) {
+/** `labels` is kept for the shell API (APP-511); the dialog reads its own copy (copy-capture.ts). */
+export function CaptureProvider({ children }: { labels?: unknown; children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
-  const c = useLayersCopy();
-  const value = React.useMemo<Ctx>(() => ({ openCapture: () => setOpen(true) }), []);
+  const [type, setType] = React.useState<CaptureType>("ganho");
+  const [preset, setPreset] = React.useState<CapturePreset | undefined>(undefined);
+
+  const openCapture = React.useCallback((t?: CaptureType, p?: CapturePreset) => {
+    setType(initialType(t, readLastType()));
+    setPreset(p);
+    setOpen(true);
+  }, []);
+  const value = React.useMemo<Ctx>(() => ({ openCapture }), [openCapture]);
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "n" || e.metaKey || e.ctrlKey || e.altKey || e.repeat || typingTarget(e)) return;
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
       e.preventDefault();
-      setOpen(true);
+      openCapture();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [openCapture]);
 
   return (
     <CaptureContext.Provider value={value}>
       {children}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader closeLabel={c.close}>
-            <DialogTitle>{labels.title}</DialogTitle>
-          </DialogHeader>
-          <DialogDescription>
-            <strong>{labels.soon}.</strong> {labels.body}
-          </DialogDescription>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="secondary">{c.close}</Button>
-            </DialogClose>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CaptureDialog open={open} onOpenChange={setOpen} type={type} onTypeChange={setType} preset={preset} />
     </CaptureContext.Provider>
   );
 }

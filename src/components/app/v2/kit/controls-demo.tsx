@@ -9,6 +9,7 @@ import { PageTabs } from "../ui/page-tabs";
 import { Section } from "../ui/section";
 import { Segmented } from "../ui/segmented";
 import { Select } from "../ui/select";
+import { Combobox } from "../ui/combobox";
 
 /**
  * Controls for the v2 kit (/app/kit, APP-510) and the screenshot bank: Segmented (normal, sm, block, with icons),
@@ -27,6 +28,9 @@ export function ControlsDemo() {
   const [b, setB] = React.useState(true);
   const [freq, setFreq] = React.useState<string>("");
   const [sent, setSent] = React.useState<string | null>(null);
+  const [plat, setPlat] = React.useState("");
+  const [job, setJob] = React.useState("");
+  const [jobSlug, setJobSlug] = React.useState("");
 
   const href = (t: string) => {
     const q = new URLSearchParams(params.toString());
@@ -142,6 +146,28 @@ export function ControlsDemo() {
           </Field>
           <Field label="Período" disabled>
             <Select value="nov" onValueChange={() => {}} options={[{ value: "nov", label: "Novembro 2026" }]} />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Combobox" meta={`plataforma: ${plat || "—"} · vaga: ${jobSlug || (job ? "texto livre" : "—")}`}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", columnGap: 16 }}>
+          <Field label="Plataforma" hint="Escreve ou escolhe da lista.">
+            <Combobox value={plat} onValueChange={setPlat} placeholder="Ex.: Mercor" options={["Appen", "Mercor", "Micro1", "Outlier", "Scale AI", "TELUS Digital", "Welocalize"].map((x) => ({ value: x, label: x }))} />
+          </Field>
+          <Field label="Vaga" hint="Grupos e descrição; texto livre continua válido.">
+            <Combobox
+              value={job}
+              onValueChange={(v) => { setJob(v); setJobSlug(""); }}
+              onSelect={(o) => setJobSlug(o.value)}
+              placeholder="Procura nas vagas SOJI"
+              emptyText="Não está na SOJI: fica com o título que escreveste."
+              options={[
+                { value: "qa-sheets", label: "Avaliador de QA de Folhas de Cálculo", description: "Mercor", group: "Vagas SOJI" },
+                { value: "red-teamer", label: "AI Safety Red Teamer", description: "Mercor", group: "Vagas SOJI" },
+                { value: "tech:red-team-lead", label: "Red Team Lead", description: "Supabase", group: "Tech & Startups" },
+              ]}
+            />
           </Field>
         </div>
       </Section>

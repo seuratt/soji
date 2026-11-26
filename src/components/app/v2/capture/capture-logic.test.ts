@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { addDays, crossedGoal, errorKey, initialType, lockReason, nextMonday, parseAmount, type CaptureAccess } from "./capture-logic";
+import { comboboxMatches, comboboxStep } from "../ui/combobox";
+
+const access = (o: Partial<CaptureAccess> = {}): CaptureAccess => ({
+  plan: { paid: true, readOnly: false },
+  can: { finance: true, applications: true, reminders: true },
+  applications: { active: 3, limit: null },
+  ...o,
+});
+
+describe("lockReason", () => {
+  it("paid plan: nothing locked", () => {
+    for (const t of ["ganho", "horas", "candidatura", "lembrete"] as const) expect(lockReason(t, access())).toBeNull();
+  });
+  it("free plan: finance and reminders need Pro, applications free under 15", () => {
+    const free = access({ plan: { paid: false, readOnly: false }, can: { finance: false, applications: true, reminders: false }, applications: { active: 14, limit: 15 } });
+    expect(lockReason("ganho", free)).toBe("pro");
+    expect(lockReason("horas", free)).toBe("pro");
+    expect(lockReason("lembrete", free)).toBe("pro");
+    expect(lockReason("candidatura", free)).toBeNull();
+    expect(lockReason("candidatura", { ...free, applications: { active: 15, limit: 15 } })).toBe("limit");
+  });
+  it("read-only account explains the ended plan", () => {
+    const ro = access({ plan: { paid: false, readOnly: true }, can: { finance: false, applications: true, reminders: false } });
+    expect(lockReason("ganho", ro)).toBe("readOnly");
+  });
+  it("no context yet: not locked (the form shows while loading)", () => {
+    expect(lockReason("ganho", null)).toBeNull();
+  });
+});
+
+describe("parseAmount", () => {
+  it.each([
+    ["450", 450],
+    ["450,5", 450.5],
+    ["450.50", 450.5],
+    ["1 234,56", 1234.56],
+    ["1.234,56", 1234.56],
+    ["1,234.56", 1234.56],
+    ["12,30", 12.3],
+  ])("%s → %s", (raw, n) => expect(parseAmount(raw)).toBe(n));
+  it.each(["", "0", "-5", "abc", "1,2345", "12.345"])("%s → null", (raw) => expect(parseAmount(raw)).toBeNull());
+});
+
+describe("dates", () => {
+  it("addDays crosses months and years", () => {
+    expect(addDays("2026-11-30", 1)).toBe("2026-12-01");
+    expect(addDays("2026-12-31", 7)).toBe("2027-01-07");
+  });
+  it("nextMonday is never the same day", () => {
+    expect(nextMonday("2026-11-26")).toBe("2026-11-30"); // Thursday
+    expect(nextMonday("2026-11-30")).toBe("2026-12-07"); // Monday → next one
+    expect(nextMonday("2026-11-29")).toBe("2026-11-30"); // Sunday
+  });
+});
+
+describe("crossedGoal", () => {
+  it("true only when the save takes the total across the goal", () => {
+    expect(crossedGoal({ targetCents: 2000_00, paidCents: 1592_67 }, { targetCents: 2000_00, paidCents: 2003_22 })).toBe(true);
+    expect(crossedGoal({ targetCents: 2000_00, paidCents: 1500_00 }, { targetCents: 2000_00, paidCents: 1900_00 })).toBe(false);
+    expect(crossedGoal({ targetCents: 2000_00, paidCents: 2100_00 }, { targetCents: 2000_00, paidCents: 2300_00 })).toBe(false);
+    expect(crossedGoal(null, { targetCents: 1, paidCents: 2 })).toBe(false);
+  });
+});
+
+describe("errorKey and initialType", () => {
+  it("maps server errors", () => {
+    expect(errorKey("free_limit")).toBe("freeLimit");
+    expect(errorKey("weird")).toBe("generic");
+  });
+  it("asked type wins, then the last used, then ganho", () => {
+    expect(initialType("horas", "lembrete")).toBe("horas");
+    expect(initialType(undefined, "lembrete")).toBe("lembrete");
+    expect(initialType(undefined, "nope")).toBe("ganho");
+    expect(initialType(undefined, null)).toBe("ganho");
+  });
+});
+
+describe("Combobox logic", () => {
+  const opts = [{ value: "a", label: "Mercor" }, { value: "b", label: "Outlier", description: "Scale" }, { value: "c", label: "Appen", disabled: true }, { value: "d", label: "Ação Íntegra" }];
+  it("filters case- and accent-insensitive on label and description", () => {
+    expect(comboboxMatches(opts, "merc").map((o) => o.value)).toEqual(["a"]);
+    expect(comboboxMatches(opts, "scale").map((o) => o.value)).toEqual(["b"]);
+    expect(comboboxMatches(opts, "acao").map((o) => o.value)).toEqual(["d"]);
+    expect(comboboxMatches(opts, "").length).toBe(4);
+  });
+  it("filter={false} keeps the given order and caps at max", () => {
+    expect(comboboxMatches(opts, "zzz", { filter: false, max: 2 }).map((o) => o.value)).toEqual(["a", "b"]);
+  });
+  it("arrow steps skip disabled options and wrap", () => {
+    expect(comboboxStep(opts, -1, 1)).toBe(0);
+    expect(comboboxStep(opts, 1, 1)).toBe(3); // skips the disabled Appen
+    expect(comboboxStep(opts, 3, 1)).toBe(0);
+    expect(comboboxStep(opts, 0, -1)).toBe(3);
+    expect(comboboxStep([{ disabled: true }], -1, 1)).toBe(-1);
+  });
+});

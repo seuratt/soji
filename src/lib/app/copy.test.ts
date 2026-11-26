@@ -20,6 +20,7 @@ import { CALENDAR_COPY } from "./copy-calendar";
 import { PLATFORMS_COPY } from "./copy-platforms";
 import { LAYERS_COPY } from "./copy-layers";
 import { SHELL_COPY } from "./copy-shell";
+import { CAPTURE_COPY } from "./copy-capture";
 
 /** Every leaf string, keyed by its path, e.g. "nav.groups.search". */
 function leaves(o: unknown, prefix = ""): Record<string, string> {
@@ -27,7 +28,7 @@ function leaves(o: unknown, prefix = ""): Record<string, string> {
   return Object.entries(o as Record<string, unknown>).reduce((acc, [k, v]) => ({ ...acc, ...leaves(v, prefix ? `${prefix}.${k}` : k) }), {});
 }
 
-const SETS = { APP_COPY, APPLICATIONS_COPY, APP_AUTH_COPY, REMINDER_COPY, PROFILE_COPY, ONBOARDING_COPY, CALC_COPY, JOBS_COPY, HOME_COPY, SETTINGS_COPY, CV_COPY, CVCHECK_COPY, FINANCE_COPY, WEEKLY_COPY, BILLING_COPY, WORK_COPY, BILLING_MAIL_COPY, CALENDAR_COPY, PLATFORMS_COPY, LAYERS_COPY, SHELL_COPY } as const;
+const SETS = { APP_COPY, APPLICATIONS_COPY, APP_AUTH_COPY, REMINDER_COPY, PROFILE_COPY, ONBOARDING_COPY, CALC_COPY, JOBS_COPY, HOME_COPY, SETTINGS_COPY, CV_COPY, CVCHECK_COPY, FINANCE_COPY, WEEKLY_COPY, BILLING_COPY, WORK_COPY, BILLING_MAIL_COPY, CALENDAR_COPY, PLATFORMS_COPY, LAYERS_COPY, SHELL_COPY, CAPTURE_COPY } as const;
 
 for (const [name, set] of Object.entries(SETS)) describe(`${name} parity (APP-026)`, () => {
   const en = leaves(set.en);

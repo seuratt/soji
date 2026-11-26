@@ -995,6 +995,55 @@
 .soji-app[data-ui="v2"] .v2-select-check { position: absolute; right: 10px; display: inline-flex; color: var(--v2-brand-text); }
 .soji-app[data-ui="v2"] .v2-select-check svg { width: 16px; height: 16px; }
 
+/* Combobox (APP-513): the field is a .v2-input; the list reuses the Select item look, in a Radix Popover below the field. */
+.soji-app[data-ui="v2"] .v2-combobox-content {
+  z-index: 60;
+  width: var(--radix-popover-trigger-width);
+  min-width: 200px;
+  max-height: min(320px, var(--radix-popover-content-available-height));
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid var(--v2-border);
+  border-radius: 12px;
+  background: var(--v2-surface-raised);
+  color: var(--v2-fg);
+  box-shadow: var(--v2-shadow-pop);
+  transform-origin: var(--radix-popover-content-transform-origin);
+  animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-combobox-content .v2-select-viewport { max-height: min(306px, calc(var(--radix-popover-content-available-height) - 14px)); }
+.soji-app[data-ui="v2"] .v2-combobox-item { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+.soji-app[data-ui="v2"] .v2-combobox-text { display: flex; flex-direction: column; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-combobox-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-combobox-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-combobox-group { padding: 8px 10px 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-combobox-status { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 10px; font-size: 14px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-combobox-spin { width: 16px; height: 16px; animation: v2-spin .7s linear infinite; }
+
+/* Registar (APP-513): quick capture dialog. */
+.soji-app[data-ui="v2"] .v2-capture-kbd { margin-left: 10px; font-weight: 400; letter-spacing: 0; }
+.soji-app[data-ui="v2"] .v2-capture-form { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.soji-app[data-ui="v2"] .v2-capture-body { display: flex; flex-direction: column; gap: 14px; animation: v2-fade var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-capture-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.soji-app[data-ui="v2"] .v2-capture-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-capture-save { margin-top: 4px; }
+.soji-app[data-ui="v2"] .v2-capture-lock { width: 14px; height: 14px; }
+/* The four types (with a lock on the ones the plan lacks) fit one row without scrolling: on a 358 px phone and in the
+   460 px dialog. Tighter text and gap; same height. */
+.soji-app[data-ui="v2"] .v2-capture-types .v2-seg-item { gap: 4px; }
+.soji-app[data-ui="v2"] .v2-capture-types:has(.v2-capture-lock) .v2-seg-item { padding: 0 8px; font-size: 13px; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], :not([data-app-w])) .v2-capture-types .v2-seg-item { padding: 0 6px; font-size: 13px; }
+.soji-app[data-ui="v2"] .v2-capture-error {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--v2-r-md);
+  background: var(--v2-danger-soft); color: var(--v2-danger); font-size: 14px; line-height: 20px;
+}
+.soji-app[data-ui="v2"] .v2-capture-error > svg { width: 18px; height: 18px; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-capture-error > span { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-capture-locked { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--v2-r-md); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-capture-locked > svg { width: 18px; height: 18px; margin-top: 1px; color: var(--v2-fg-3); flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-capture-locked p { margin: 0 0 4px; }
+.soji-app[data-ui="v2"] .v2-capture-locked .v2-btn--link { margin-top: 4px; }
+
 /* Checkbox: 22 px box, 44 px hit area on touch screens. */
 .soji-app[data-ui="v2"] .v2-check {
   position: relative;

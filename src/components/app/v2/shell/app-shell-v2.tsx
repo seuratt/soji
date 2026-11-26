@@ -74,12 +74,18 @@ export type AppShellV2Props = {
 const ICONS: Record<DestinationKey, LucideIcon> = { today: Sun, jobs: Search, applications: Layers, money: Wallet, profile: UserRound };
 const SIDE_KEY = "soji.v2.sidebar";
 
-const initials = (name: string, email: string) =>
+/** First grapheme of a word: an emoji or a letter with an accent stays whole (APP-521 QA M4: "M\uFFFD" before). */
+const firstGrapheme = (word: string) => {
+  const seg = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+  return seg ? (seg.segment(word)[Symbol.iterator]().next().value?.segment ?? "") : (Array.from(word)[0] ?? "");
+};
+
+export const initials = (name: string, email: string) =>
   (name.trim() || email)
     .split(/[\s@._-]+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
+    .map((p) => firstGrapheme(p).toUpperCase())
     .join("");
 
 /** Writes the device class on <body> while the shell is mounted (layers are portalled there). */

@@ -97,3 +97,26 @@ export function stateLine(day: string, tasks: number, newJobs: number, c: StateC
 export function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 }
+
+/** Stages where a booked interview or test still matters (the same filter as the "Entrevistas e testes" count). */
+export const EVENT_STAGES = ["TEST", "INTERVIEW"] as const;
+/** An interview in progress still shows ("agora") for this long after its start. APP-521 QA M1. */
+export const EVENT_GRACE_MS = 30 * 60_000;
+
+/**
+ * APP-521 QA I1/M1: an event counts only on a live stage (Teste/Entrevista; a rejected or withdrawn application with a
+ * date never does) and only while it has not passed (with 30 min of grace, so an interview in progress shows "agora").
+ */
+export function isLiveEvent(a: { status: string; eventAt: Date | null }, now: Date): boolean {
+  return a.eventAt != null && (EVENT_STAGES as readonly string[]).includes(a.status) && a.eventAt.getTime() >= now.getTime() - EVENT_GRACE_MS;
+}
+
+/** The next live event (earliest first), or null. */
+export function nextLiveEvent<T extends { status: string; eventAt: Date | null }>(apps: T[], now: Date): T | null {
+  return apps.filter((a) => isLiveEvent(a, now)).sort((a, b) => a.eventAt!.getTime() - b.eventAt!.getTime())[0] ?? null;
+}
+
+/** true while the event is under way (started, inside the grace). */
+export function eventInProgress(eventAt: Date, now: Date): boolean {
+  return eventAt.getTime() <= now.getTime();
+}

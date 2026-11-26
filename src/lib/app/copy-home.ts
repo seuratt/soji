@@ -40,10 +40,10 @@ type C = {
   v2: {
     greeting: { morning: string; afternoon: string; evening: string; noName: { morning: string; afternoon: string; evening: string } };
     state: { things: [string, string]; jobs: [string, string]; forToday: string; forYou: string; and: string; allClear: string };
-    stats: { label: string; active: string; replied: [string, string]; saved: [string, string]; interviews: string; next: string; today: string; tomorrow: string; earnings: string; goalOf: string; goalLabel: string; setGoal: string; noneBooked: string; noEarnings: string };
+    stats: { label: string; active: string; replied: [string, string]; saved: [string, string]; interviews: string; next: string; today: string; tomorrow: string; earnings: string; goalOf: string; goalLabel: string; setGoal: string; noneBooked: string; now: string; noEarnings: string };
     todo: { title: string; meta: string; seeAll: string; seeLess: string; empty: string };
     tasks: {
-      interview: string; test: string; eventMeta: string; eventCta: string;
+      interview: string; test: string; eventMeta: string; eventNow: string; eventCta: string;
       reminderMeta: string; reminderAllDay: string; reminderOverdue: string; reminderCta: string;
       followup: string; followupMeta: string; followupCta: string;
       prep: string; prepMeta: string; prepCta: string;
@@ -76,10 +76,10 @@ export const HOME_COPY: Record<AppLocale, C> = {
     v2: {
       greeting: { morning: "Good morning, {name}", afternoon: "Good afternoon, {name}", evening: "Good evening, {name}", noName: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" } },
       state: { things: ["{n} thing", "{n} things"], jobs: ["{n} new job", "{n} new jobs"], forToday: "for today", forYou: "for you", and: "and", allClear: "You're all caught up." },
-      stats: { label: "Summary", active: "Active applications", replied: ["{n} with a reply", "{n} with a reply"], saved: ["{n} saved", "{n} saved"], interviews: "Interviews and tests", next: "next: {when}", today: "today, {time}", tomorrow: "tomorrow, {time}", earnings: "Earnings in {month}", goalOf: "{p}% of {goal}", goalLabel: "{p}% of the {goal} goal", setGoal: "Set a goal", noneBooked: "none booked", noEarnings: "Log your income" },
+      stats: { label: "Summary", active: "Active applications", replied: ["{n} with a reply", "{n} with a reply"], saved: ["{n} saved", "{n} saved"], interviews: "Interviews and tests", next: "next: {when}", today: "today, {time}", tomorrow: "tomorrow, {time}", earnings: "Earnings in {month}", goalOf: "{p}% of {goal}", goalLabel: "{p}% of the {goal} goal", setGoal: "Set a goal", noneBooked: "none booked", now: "now", noEarnings: "Log your income" },
       todo: { title: "To do", meta: "most urgent first", seeAll: "See all ({n})", seeLess: "Show fewer", empty: "Nothing to do right now. Your next picks for you arrive on {date}." },
       tasks: {
-        interview: "Interview: {job}", test: "Test: {job}", eventMeta: "{company} · today, {time}", eventCta: "Open",
+        interview: "Interview: {job}", test: "Test: {job}", eventMeta: "{company} · today, {time}", eventNow: "{company} · now", eventCta: "Open",
         reminderMeta: "Reminder · {time}", reminderAllDay: "all day", reminderOverdue: "overdue", reminderCta: "Open",
         followup: "Follow-up: {job}", followupMeta: "{company} · applied {n} days ago, no reply", followupCta: "Open",
         prep: "Your preparation for {job} is ready", prepMeta: "CV and message · {company}", prepCta: "Open",
@@ -110,10 +110,10 @@ export const HOME_COPY: Record<AppLocale, C> = {
     v2: {
       greeting: { morning: "Bom dia, {name}", afternoon: "Boa tarde, {name}", evening: "Boa noite, {name}", noName: { morning: "Bom dia", afternoon: "Boa tarde", evening: "Boa noite" } },
       state: { things: ["{n} coisa", "{n} coisas"], jobs: ["{n} vaga nova", "{n} vagas novas"], forToday: "para hoje", forYou: "para ti", and: "e", allClear: "Está tudo em dia." },
-      stats: { label: "Resumo", active: "Candidaturas ativas", replied: ["{n} com resposta", "{n} com resposta"], saved: ["{n} guardada", "{n} guardadas"], interviews: "Entrevistas e testes", next: "próxima: {when}", today: "hoje, {time}", tomorrow: "amanhã, {time}", earnings: "Ganhos de {month}", goalOf: "{p} % de {goal}", goalLabel: "{p} % da meta de {goal}", setGoal: "Definir meta", noneBooked: "nenhuma marcada", noEarnings: "Regista os teus ganhos" },
+      stats: { label: "Resumo", active: "Candidaturas ativas", replied: ["{n} com resposta", "{n} com resposta"], saved: ["{n} guardada", "{n} guardadas"], interviews: "Entrevistas e testes", next: "próxima: {when}", today: "hoje, {time}", tomorrow: "amanhã, {time}", earnings: "Ganhos de {month}", goalOf: "{p} % de {goal}", goalLabel: "{p} % da meta de {goal}", setGoal: "Definir meta", noneBooked: "nenhuma marcada", now: "agora", noEarnings: "Regista os teus ganhos" },
       todo: { title: "Para fazer", meta: "por ordem de urgência", seeAll: "Ver todas ({n})", seeLess: "Ver menos", empty: "Nada para fazer agora. As próximas vagas para ti chegam {date}." },
       tasks: {
-        interview: "Entrevista: {job}", test: "Teste: {job}", eventMeta: "{company} · hoje, {time}", eventCta: "Abrir",
+        interview: "Entrevista: {job}", test: "Teste: {job}", eventMeta: "{company} · hoje, {time}", eventNow: "{company} · agora", eventCta: "Abrir",
         reminderMeta: "Lembrete · {time}", reminderAllDay: "o dia todo", reminderOverdue: "em atraso", reminderCta: "Abrir",
         followup: "Seguimento: {job}", followupMeta: "{company} · candidatura há {n} dias sem resposta", followupCta: "Abrir",
         prep: "A preparação para {job} está pronta", prepMeta: "CV e mensagem · {company}", prepCta: "Abrir",
@@ -144,10 +144,10 @@ export const HOME_COPY: Record<AppLocale, C> = {
     v2: {
       greeting: { morning: "Buenos días, {name}", afternoon: "Buenas tardes, {name}", evening: "Buenas noches, {name}", noName: { morning: "Buenos días", afternoon: "Buenas tardes", evening: "Buenas noches" } },
       state: { things: ["{n} cosa", "{n} cosas"], jobs: ["{n} oferta nueva", "{n} ofertas nuevas"], forToday: "para hoy", forYou: "para ti", and: "y", allClear: "Lo tienes todo al día." },
-      stats: { label: "Resumen", active: "Candidaturas activas", replied: ["{n} con respuesta", "{n} con respuesta"], saved: ["{n} guardada", "{n} guardadas"], interviews: "Entrevistas y pruebas", next: "próxima: {when}", today: "hoy, {time}", tomorrow: "mañana, {time}", earnings: "Ingresos de {month}", goalOf: "{p} % de {goal}", goalLabel: "{p} % de la meta de {goal}", setGoal: "Definir meta", noneBooked: "ninguna programada", noEarnings: "Registra tus ingresos" },
+      stats: { label: "Resumen", active: "Candidaturas activas", replied: ["{n} con respuesta", "{n} con respuesta"], saved: ["{n} guardada", "{n} guardadas"], interviews: "Entrevistas y pruebas", next: "próxima: {when}", today: "hoy, {time}", tomorrow: "mañana, {time}", earnings: "Ingresos de {month}", goalOf: "{p} % de {goal}", goalLabel: "{p} % de la meta de {goal}", setGoal: "Definir meta", noneBooked: "ninguna programada", now: "ahora", noEarnings: "Registra tus ingresos" },
       todo: { title: "Por hacer", meta: "por orden de urgencia", seeAll: "Ver todas ({n})", seeLess: "Ver menos", empty: "Nada que hacer ahora. Tus próximas ofertas para ti llegan el {date}." },
       tasks: {
-        interview: "Entrevista: {job}", test: "Prueba: {job}", eventMeta: "{company} · hoy, {time}", eventCta: "Abrir",
+        interview: "Entrevista: {job}", test: "Prueba: {job}", eventMeta: "{company} · hoy, {time}", eventNow: "{company} · ahora", eventCta: "Abrir",
         reminderMeta: "Recordatorio · {time}", reminderAllDay: "todo el día", reminderOverdue: "atrasado", reminderCta: "Abrir",
         followup: "Seguimiento: {job}", followupMeta: "{company} · candidatura hace {n} días sin respuesta", followupCta: "Abrir",
         prep: "La preparación para {job} está lista", prepMeta: "CV y mensaje · {company}", prepCta: "Abrir",

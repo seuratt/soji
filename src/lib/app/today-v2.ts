@@ -14,7 +14,7 @@ import { addDays as addDaysIso } from "@/lib/app/reminders/engine";
 import { deliveryMonday } from "@/lib/app/weekly/core";
 import { intlLocale } from "@/lib/app/money";
 import { fmtDate, fmtMoney, fmtTime } from "@/lib/app/format";
-import { dayPart, daysBetween, localHour, pickTasks, stateLine, type TodayTask } from "@/lib/app/today-tasks";
+import { dayPart, daysBetween, eventInProgress, isLiveEvent, localHour, nextLiveEvent, pickTasks, stateLine, type TodayTask } from "@/lib/app/today-tasks";
 import type { TodayData } from "@/components/app/v2/screens/today/today-screen";
 import type { getEntitlement } from "@/lib/app/entitlements";
 
@@ -27,6 +27,11 @@ type Ent = ReturnType<typeof getEntitlement>;
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 const plural = (n: number, [one, many]: [string, string]) => fill(n === 1 ? one : many, { n });
 const capital = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+/** Short weekday for tight places (APP-521 QA M2): pt "sáb", "ter"; es "sáb"; en "Sat". */
+const shortDay = (d: Date, l: AppLocale, timeZone: string) => {
+  if (l === "pt") return new Intl.DateTimeFormat("pt-PT", { timeZone, weekday: "long" }).format(d).replace(/-feira$/, "").slice(0, 3);
+  return new Intl.DateTimeFormat(l === "en" ? "en-GB" : intlLocale(l), { timeZone, weekday: "short" }).format(d).replace(/\.$/, "");
+};
 
 /**
  * Hoje v2 data (APP-521, PLANO_REDESIGN_UX_UI.md §6 Hoje). Same sources as the v1 home (no schema change): applications
@@ -82,14 +87,15 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   const tasks: TodayTask[] = [];
 
   // 1. Interview or test today.
+  // Live stages only and not yet past (30 min of grace: an interview in progress shows "agora"). APP-521 QA I1/M1.
   for (const a of apps) {
-    if (!a.eventAt || todayIn(tz, a.eventAt) !== today) continue;
+    if (!isLiveEvent(a, now) || todayIn(tz, a.eventAt!) !== today) continue;
     tasks.push({
       id: `event-${a.id}`,
       kind: "event",
-      at: a.eventAt.toISOString(),
+      at: a.eventAt!.toISOString(),
       title: fill(a.eventKind === "TEST" ? t.test : t.interview, { job: a.title }),
-      meta: fill(t.eventMeta, { company: a.company ?? a.title, time: time(a.eventAt) }).replace(/^ · /, ""),
+      meta: fill(eventInProgress(a.eventAt!, now) ? t.eventNow : t.eventMeta, { company: a.company ?? a.title, time: time(a.eventAt!) }),
       action: t.eventCta,
       href: appHref(a.id),
     });
@@ -181,18 +187,18 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   const active = apps.filter((a) => ACTIVE.includes(a.status)).length;
   const saved = apps.filter((a) => a.status === "SAVED").length;
   const inProgress = apps.filter((a) => a.status === "TEST" || a.status === "INTERVIEW").length;
-  const next = apps
-    .filter((a) => a.eventAt && a.eventAt.getTime() >= now.getTime())
-    .sort((a, b) => a.eventAt!.getTime() - b.eventAt!.getTime())[0]?.eventAt;
+  // Same filter as the count (Teste/Entrevista) and not yet past. APP-521 QA I1.
+  const next = nextLiveEvent(apps, now)?.eventAt ?? null;
   let nextLabel: string = c.stats.noneBooked;
   if (next) {
     const gap = daysBetween(today, todayIn(tz, next));
-    const when =
-      gap === 0
+    const when = eventInProgress(next, now)
+      ? c.stats.now
+      : gap === 0
         ? fill(c.stats.today, { time: time(next) })
         : gap === 1
           ? fill(c.stats.tomorrow, { time: time(next) })
-          : `${fmtDate(next, "detail", l, { timeZone: tz, now })}, ${time(next)}`;
+          : `${shortDay(next, l, tz)}, ${fmtDate(next, "list", l, { timeZone: tz, now })}, ${time(next)}`;
     nextLabel = fill(c.stats.next, { when });
   }
 
@@ -223,7 +229,8 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
         sub: pct != null ? fill(c.stats.goalOf, { p: pct, goal: goalMoney }) : fin.length ? c.stats.setGoal : c.stats.noEarnings,
         progress: pct ?? undefined,
         progressLabel: pct != null ? fill(c.stats.goalLabel, { p: pct, goal: goalMoney }) : undefined,
-        href: appPath(l, "/finance"),
+        // No goal yet and the plan can set one: the item goes straight to the goal dialog ("Definir meta", QA M3).
+        href: pct == null && fin.length && ent.can("finance", "edit") ? `${appPath(l, "/finance")}?goal=1` : appPath(l, "/finance"),
       },
     },
     todo: {

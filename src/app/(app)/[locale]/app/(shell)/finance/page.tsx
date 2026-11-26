@@ -29,7 +29,7 @@ const shiftMonth = (ym: string, by: number) => {
 };
 
 /** Finance ("Balances", APP-221…224). Pro feature; downgraded accounts read and export; free never-paid see a locked preview. */
-export default async function FinancePage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ m?: string; add?: string; work?: string }> }) {
+export default async function FinancePage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ m?: string; add?: string; work?: string; goal?: string }> }) {
   const l = appLocale((await params).locale);
   const c = FINANCE_COPY[l];
   const { account, ent } = await currentAccess();
@@ -52,7 +52,7 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
   }
   const today = todayIn(account.timezone);
   const current = today.slice(0, 7);
-  const { m, add, work: openWork } = await searchParams;
+  const { m, add, work: openWork, goal: goalParam } = await searchParams;
   const month = m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : current;
   const from = shiftMonth(current, -11);
   const base = account.financeCurrency;
@@ -121,6 +121,7 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
       monthHref={`${appPath(l, "/finance")}?m=`}
       exportHref={appPath(l, "/finance/export")}
       work={{ works, wc, byWork, suggestions, openWith: typeof openWork === "string" ? openWork : null, openIncome: add === "income" }}
+      openGoal={goalParam === "1"}
     /></>
   );
 }

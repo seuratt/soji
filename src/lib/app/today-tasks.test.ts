@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayPart, daysBetween, localHour, pickTasks, stateLine, type StateCopy, type TodayTask } from "./today-tasks";
+import { dayPart, daysBetween, eventInProgress, isLiveEvent, localHour, nextLiveEvent, pickTasks, stateLine, type StateCopy, type TodayTask } from "./today-tasks";
 
 const t = (id: string, kind: TodayTask["kind"], at = ""): TodayTask => ({ id, kind, at, title: id, meta: "", action: "" });
 
@@ -59,5 +59,33 @@ describe("today tasks (APP-521)", () => {
   it("days between two calendar dates", () => {
     expect(daysBetween("2026-11-07", "2026-11-26")).toBe(19);
     expect(daysBetween("2026-11-26", "2026-11-26")).toBe(0);
+  });
+});
+
+
+describe("live events (APP-521 QA I1/M1)", () => {
+  const now = new Date("2026-11-26T22:00:00Z");
+  const at = (iso: string) => new Date(iso);
+  it("only Teste and Entrevista count; a rejected application with a future date never does", () => {
+    expect(isLiveEvent({ status: "INTERVIEW", eventAt: at("2026-11-28T10:00:00Z") }, now)).toBe(true);
+    expect(isLiveEvent({ status: "TEST", eventAt: at("2026-11-28T10:00:00Z") }, now)).toBe(true);
+    expect(isLiveEvent({ status: "REJECTED", eventAt: at("2026-11-28T10:00:00Z") }, now)).toBe(false);
+    expect(isLiveEvent({ status: "WITHDRAWN", eventAt: at("2026-11-28T10:00:00Z") }, now)).toBe(false);
+    expect(isLiveEvent({ status: "APPLIED", eventAt: at("2026-11-28T10:00:00Z") }, now)).toBe(false);
+  });
+  it("past events drop after 30 min of grace", () => {
+    expect(isLiveEvent({ status: "INTERVIEW", eventAt: at("2026-11-26T21:40:00Z") }, now)).toBe(true);
+    expect(isLiveEvent({ status: "INTERVIEW", eventAt: at("2026-11-26T21:29:00Z") }, now)).toBe(false);
+    expect(eventInProgress(at("2026-11-26T21:40:00Z"), now)).toBe(true);
+    expect(eventInProgress(at("2026-11-26T22:10:00Z"), now)).toBe(false);
+  });
+  it("next live event skips closed applications", () => {
+    const apps = [
+      { id: "rej", status: "REJECTED", eventAt: at("2026-11-28T10:00:00Z") },
+      { id: "int", status: "INTERVIEW", eventAt: at("2026-12-01T15:00:00Z") },
+      { id: "none", status: "TEST", eventAt: null },
+    ];
+    expect(nextLiveEvent(apps, now)?.id).toBe("int");
+    expect(nextLiveEvent([apps[0]], now)).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ import type { DestinationKey } from "@/components/app/v2/shell/nav-config";
  */
 export const V2_SCREENS: Readonly<Record<DestinationKey, boolean>> = {
   today: false,
-  jobs: false,
+  jobs: true, // APP-518: Vagas v2 complete (list, bar, panel, compare)
   applications: false,
   money: false,
   profile: false,

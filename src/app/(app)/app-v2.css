@@ -1826,3 +1826,79 @@
 .soji-app[data-ui="v2"] .v2-bell-item .v2-menu-text { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; white-space: normal; overflow: visible; }
 .soji-app[data-ui="v2"] .v2-bell-item-text { flex: 1; }
 .soji-app[data-ui="v2"] .v2-bell-readall[data-disabled] { color: var(--v2-fg-3); cursor: default; }
+
+/* ───────────────────── FloatingBar (APP-518, SOJI_APP_UI.md §5 Camadas) ─────────────────────
+ * Sticky at the end of the content it belongs to: sticks to the bottom while that content scrolls and ends with it, so
+ * the last row is never covered. Inverted (fg background, bg text). Above the bottom bar and the + on phones/tablets. */
+.soji-app[data-ui="v2"] .v2-fbar-wrap {
+  position: sticky; z-index: 5;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: flex; justify-content: center;
+  margin-top: 4px; pointer-events: none;
+}
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-fbar-wrap { bottom: calc(var(--v2-tabbar-h) + 12px + env(safe-area-inset-bottom)); }
+.soji-app[data-ui="v2"][data-app-fab="1"] .v2-fbar-wrap { bottom: calc(152px + env(safe-area-inset-bottom)); }
+@media (max-width: 899px) {
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-fbar-wrap { bottom: calc(152px + env(safe-area-inset-bottom)); }
+}
+.soji-app[data-ui="v2"] .v2-fbar {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  max-width: min(100%, 760px); min-width: 0;
+  padding: 8px 8px 8px 16px; border-radius: 14px;
+  background: var(--v2-fg); color: var(--v2-bg);
+  box-shadow: var(--v2-shadow-pop);
+  font-size: 14px; line-height: 20px;
+  animation: v2-fbar-in var(--v2-dur-base) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-fbar { width: 100%; padding: 8px; }
+.soji-app[data-ui="v2"] .v2-fbar[data-hidden] { visibility: hidden; }
+@keyframes v2-fbar-in { from { opacity: 0; transform: translateY(20px); } }
+/* Buttons on the inverted surface: ghost/icon read in bg colour; secondary is a bg-filled pill. */
+.soji-app[data-ui="v2"] .v2-fbar :is(.v2-btn--ghost, .v2-btn--icon) { color: var(--v2-bg); }
+.soji-app[data-ui="v2"] .v2-fbar :is(.v2-btn--ghost, .v2-btn--icon):hover { background: color-mix(in srgb, var(--v2-bg) 14%, transparent); color: var(--v2-bg); }
+.soji-app[data-ui="v2"] .v2-fbar :is(.v2-btn--ghost, .v2-btn--icon):active { background: color-mix(in srgb, var(--v2-bg) 22%, transparent); color: var(--v2-bg); }
+.soji-app[data-ui="v2"] .v2-fbar .v2-btn--secondary { background: var(--v2-bg); border-color: transparent; color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-fbar .v2-btn--secondary:hover { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-fbar .v2-btn:focus-visible { outline-color: var(--v2-bg); }
+.soji-app[data-ui="v2"] .v2-fbar .v2-btn[aria-disabled="true"],
+.soji-app[data-ui="v2"] .v2-fbar .v2-btn:disabled { background: color-mix(in srgb, var(--v2-bg) 16%, transparent); color: color-mix(in srgb, var(--v2-bg) 72%, var(--v2-fg)); }
+
+/* Compare bar content (APP-518): picked roles as chips with ×, then count + actions. */
+.soji-app[data-ui="v2"] .v2-cmp-chips { display: flex; gap: 6px; min-width: 0; flex: 1 1 auto; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 0; list-style: none; }
+.soji-app[data-ui="v2"] .v2-cmp-chips::-webkit-scrollbar { display: none; }
+.soji-app[data-ui="v2"] .v2-cmp-chip {
+  display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
+  max-width: 180px; height: 32px; padding: 0 2px 0 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--v2-bg) 14%, transparent);
+  font-size: 13px; line-height: 18px; font-weight: 550;
+}
+.soji-app[data-ui="v2"] .v2-cmp-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-cmp-chip .v2-btn--icon { --v2-btn-h: 28px; border-radius: 999px; }
+.soji-app[data-ui="v2"] .v2-cmp-chip .v2-btn--icon svg { width: 14px; height: 14px; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-chip .v2-btn--icon { --v2-btn-h: 32px; }
+.soji-app[data-ui="v2"] .v2-cmp-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-cmp-count { padding: 0 8px 0 4px; font-size: 13px; line-height: 18px; white-space: nowrap; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-chips { flex-basis: 100%; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-actions { flex-basis: 100%; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-count { flex: 1; }
+
+/* Compare table (APP-518): real <table>, discreet label column (sticky on phones), pay row emphasised. */
+.soji-app[data-ui="v2"] .v2-cmp-scroll { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.soji-app[data-ui="v2"] .v2-cmp-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; min-width: calc(136px + var(--v2-cmp-cols, 2) * 168px); }
+.soji-app[data-ui="v2"] .v2-cmp-table :is(th, td) { padding: 12px 12px; border-top: 1px solid var(--v2-border); text-align: left; vertical-align: top; font-size: 14px; line-height: 20px; color: var(--v2-fg-2); overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-cmp-table thead th { border-top: 0; padding-top: 4px; color: var(--v2-fg); font-weight: 600; font-size: 15px; line-height: 22px; }
+.soji-app[data-ui="v2"] .v2-cmp-table thead th .v2-cmp-company { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-cmp-table tbody th { width: 136px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--v2-fg-3); background: var(--v2-surface-raised); overflow-wrap: normal; hyphens: auto; }
+.soji-app[data-ui="v2"] .v2-cmp-table thead td { width: 136px; border-top: 0; background: var(--v2-surface-raised); }
+.soji-app[data-ui="v2"] .v2-cmp-table tr[data-row="pay"] td { color: var(--v2-fg); font-weight: 550; }
+.soji-app[data-ui="v2"] .v2-cmp-table tr[data-row="open"] td { border-top: 0; padding-top: 4px; }
+.soji-app[data-ui="v2"] .v2-cmp-elig { display: inline-flex; align-items: center; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-cmp-why { margin: 0; padding-left: 18px; list-style: disc; }
+.soji-app[data-ui="v2"] .v2-cmp-why li + li { margin-top: 2px; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-table :is(tbody th, thead td) { position: sticky; left: 0; z-index: 1; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-cmp-table { min-width: calc(104px + var(--v2-cmp-cols, 2) * 156px); }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-cmp-table :is(tbody th, thead td) { width: 104px; padding-left: 4px; padding-right: 8px; }
+@media (max-width: 899px) {
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-cmp-table :is(tbody th, thead td) { position: sticky; left: 0; z-index: 1; }
+}

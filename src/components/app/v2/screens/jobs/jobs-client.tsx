@@ -156,6 +156,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         alerts={freq ? { value: freq, onChange: changeAlert } : undefined}
         onLocked={() => router.push(billingHref)}
         onOpen={panel.open}
+        scamHref={scamHref}
       />
       <JobPanel
         job={panelJob}

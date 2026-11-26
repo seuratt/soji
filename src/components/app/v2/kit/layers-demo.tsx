@@ -10,6 +10,7 @@ import { AlertDialog } from "../ui/alert-dialog";
 import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CommandDialog, commandMatches, type CommandGroup } from "../ui/command-dialog";
+import { FloatingBar } from "../ui/floating-bar";
 import { useUndoable } from "../hooks/use-undoable";
 import { useUrlLayer } from "../hooks/use-url-layer";
 
@@ -215,7 +216,29 @@ export function LayersDemo() {
           onConfirm={async () => { await wait(400); add("cv-deleted"); }}
         />
       </Section>
+
+      <FloatingBarDemo />
     </div>
+  );
+}
+
+/** FloatingBar (APP-518): sticky at the end of its container, inverted; open with 1–3 picks. */
+function FloatingBarDemo() {
+  const [n, setN] = React.useState(2);
+  return (
+    <Section title="Barra flutuante (FloatingBar)" meta={`${n} escolhidas`}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", gap: 8 }}>
+          <Button variant="secondary" size="sm" data-testid="fbar-add" onClick={() => setN((v) => Math.min(3, v + 1))}>Escolher mais</Button>
+          <Button variant="ghost" size="sm" onClick={() => setN(0)}>Fechar barra</Button>
+        </div>
+        <FloatingBar open={n > 0} label="Exemplo de seleção">
+          <span className="num" aria-live="polite" style={{ padding: "0 4px" }}>{n} de 3 selecionadas</span>
+          <Button variant="ghost" size="sm" onClick={() => setN(0)}>Limpar</Button>
+          <Button variant="secondary" size="sm" disabledReason={n < 2 ? "Marca pelo menos 2" : undefined} reasonPlacement="tooltip">Comparar</Button>
+        </FloatingBar>
+      </div>
+    </Section>
   );
 }
 

@@ -154,7 +154,7 @@ function sections(c: Copy, base: string): { key: string; href: string; label: st
   ];
 }
 
-function SectionNav({ copy, base, hidden = [] }: Pick<ShellProps, "copy" | "base" | "hidden">) {
+export function SectionNav({ copy, base, hidden = [] }: Pick<ShellProps, "copy" | "base" | "hidden">) {
   const pathname = usePathname() ?? "";
   for (const tabs of sections(copy, base)) {
     const current = tabs.find((t) => isActive(pathname, t.href, base));
@@ -164,7 +164,7 @@ function SectionNav({ copy, base, hidden = [] }: Pick<ShellProps, "copy" | "base
   return null;
 }
 
-function paletteItems(c: Copy, base: string, hidden: string[] = []): PaletteItem[] {
+export function paletteItems(c: Copy, base: string, hidden: string[] = []): PaletteItem[] {
   const seen = new Set(navGroups(c, base, hidden).flatMap((g) => g.items.map((it) => it.key)));
   // Every page is findable by its own name, including the tabs inside a menu entry.
   const tabs = sections(c, base).flat().filter((t) => !seen.has(t.key) && !hidden.includes(t.key));

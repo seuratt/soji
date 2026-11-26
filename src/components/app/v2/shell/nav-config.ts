@@ -1,0 +1,36 @@
+/**
+ * v2 navigation (PLANO_REDESIGN_UX_UI.md §5.1, APP-511): five fixed destinations, the same on phones and desktop.
+ * Academy, Plan, Settings and Help live in the account menu. Pure functions so the active rules are unit tested.
+ */
+export type DestinationKey = "today" | "jobs" | "applications" | "money" | "profile";
+
+export type Destination = { key: DestinationKey; href: string; match: string[] };
+
+/** Sub-routes that keep a destination highlighted (they are reached from inside it). */
+export function destinations(base: string): Destination[] {
+  const p = (s: string) => `${base}/${s}`;
+  return [
+    { key: "today", href: base, match: [] },
+    { key: "jobs", href: p("jobs"), match: [p("matches"), p("scam-check"), p("prepare")] },
+    { key: "applications", href: p("applications"), match: [p("calendar"), p("interview")] },
+    { key: "money", href: p("finance"), match: [p("platforms"), p("work"), p("vault"), p("report"), p("year"), p("calculator"), p("payouts")] },
+    { key: "profile", href: p("profile"), match: [p("cv"), p("cv-check"), p("human-review")] },
+  ];
+}
+
+const strip = (s: string) => (s.length > 1 && s.endsWith("/") ? s.slice(0, -1) : s);
+
+/** `href` matches the path itself or any path below it; the home only matches itself. */
+export function pathMatches(pathname: string, href: string, base: string): boolean {
+  const path = strip(pathname);
+  if (strip(href) === strip(base)) return path === strip(base);
+  return path === href || path.startsWith(`${href}/`);
+}
+
+/** The destination the current path belongs to, or null (account pages such as Plan, Settings, Help, Academy). */
+export function activeDestination(pathname: string, base: string): DestinationKey | null {
+  for (const d of destinations(base)) {
+    if (pathMatches(pathname, d.href, base) || d.match.some((m) => pathMatches(pathname, m, base))) return d.key;
+  }
+  return null;
+}

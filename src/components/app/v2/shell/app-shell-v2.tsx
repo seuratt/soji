@@ -1,0 +1,386 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
+import { Tooltip as TooltipPrimitive } from "radix-ui";
+import {
+  ChevronsUpDown,
+  CreditCard,
+  GraduationCap,
+  Layers,
+  LifeBuoy,
+  LogOut,
+  Moon,
+  PanelLeft,
+  Plus,
+  Search,
+  Settings,
+  Sun,
+  UserRound,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { Button } from "../ui/button";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { CaptureProvider, useCapture } from "../capture/capture-provider";
+import { appWidthFor } from "../hooks/use-app-width";
+import { activeDestination, destinations, type DestinationKey } from "./nav-config";
+import { SHELL_COPY } from "@/lib/app/copy-shell";
+import { appLocale } from "@/lib/app/copy";
+
+/**
+ * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
+ *
+ * - Two containers: `shell` (the whole App width; decides sidebar vs bottom bar, page gutter) and `app` (the content
+ *   column; space rules such as StatStrip 2+1 and hidden labels). Both are CSS container queries, so the layout is
+ *   right on the server render, before JavaScript.
+ * - Portalled layers (sheets, dialogs, menus, toasts) live outside both containers, so the shell also writes the device
+ *   class on `<body data-app-w="narrow|compact|wide">` (+ `data-app-fab="1"` while the + is visible) from a
+ *   ResizeObserver; layer CSS and `useAppWidth()` read it.
+ * - ≥ 900 px: sidebar 232 px (collapsible to 72 px icons, remembered per browser). < 900 px: top bar 56 px, bottom bar with
+ *   the five destinations and the floating + (Registar).
+ */
+export type ShellNote =
+  | { kind: "free"; href: string; hidden: boolean }
+  | { kind: "quota"; left: number; limit: number; trial: boolean }
+  | { kind: "readOnly"; href: string }
+  | { kind: "none" };
+
+export type AppShellV2Props = {
+  locale: string;
+  base: string;
+  user: { name: string; email: string };
+  planLabel: string;
+  note: ShellNote;
+  counts: { applications?: number };
+  /** Account-menu entries switched off (e.g. "academy" while closed). */
+  hidden?: string[];
+  signOut: () => Promise<void>;
+  /** Existing pieces reused until APP-514 restyles them (passed in so the shell never imports v1 code). */
+  bell?: React.ReactNode;
+  palette?: React.ReactNode;
+  /** v1 section tabs, shown above v1 page content until APP-512 moves each destination to PageTabs/menus. */
+  sectionNav?: React.ReactNode;
+  children: React.ReactNode;
+};
+
+const ICONS: Record<DestinationKey, LucideIcon> = { today: Sun, jobs: Search, applications: Layers, money: Wallet, profile: UserRound };
+const SIDE_KEY = "soji.v2.sidebar";
+
+const initials = (name: string, email: string) =>
+  (name.trim() || email)
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
+
+/** Writes the device class on <body> while the shell is mounted (layers are portalled there). */
+function useDeviceClass(ref: React.RefObject<HTMLDivElement | null>) {
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const body = document.body;
+    const write = (w: number) => {
+      const cls = appWidthFor(w);
+      if (body.dataset.appW !== cls) body.dataset.appW = cls;
+      const fab = cls === "wide" ? "0" : "1";
+      if (body.dataset.appFab !== fab) body.dataset.appFab = fab;
+    };
+    write(el.getBoundingClientRect().width);
+    const ro = new ResizeObserver((entries) => write(entries[0]!.contentRect.width));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      delete body.dataset.appW;
+      delete body.dataset.appFab;
+    };
+  }, [ref]);
+}
+
+/** Sidebar collapsed to icons, remembered per browser (a per-viewer convenience; expanded when storage is blocked). */
+const SIDE_EVENT = "soji:v2-sidebar";
+let memoCollapsed: boolean | null = null; // fallback when storage is blocked
+function readCollapsed() {
+  if (memoCollapsed !== null) return memoCollapsed;
+  try {
+    return window.localStorage.getItem(SIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function subscribeCollapsed(cb: () => void) {
+  window.addEventListener("storage", cb);
+  window.addEventListener(SIDE_EVENT, cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(SIDE_EVENT, cb);
+  };
+}
+function useCollapsed(): [boolean, (v: boolean) => void] {
+  const collapsed = React.useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false);
+  const set = React.useCallback((v: boolean) => {
+    memoCollapsed = v;
+    try {
+      window.localStorage.setItem(SIDE_KEY, v ? "1" : "0");
+    } catch {
+      /* storage blocked: the change lasts until reload */
+    }
+    window.dispatchEvent(new Event(SIDE_EVENT));
+  }, []);
+  return [collapsed, set];
+}
+
+export function AppShellV2(props: AppShellV2Props) {
+  const c = SHELL_COPY[appLocale(props.locale)];
+  return (
+    <CaptureProvider labels={c.capture}>
+      <ShellFrame {...props} />
+    </CaptureProvider>
+  );
+}
+
+function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], signOut, bell, palette, sectionNav, children }: AppShellV2Props) {
+  const c = SHELL_COPY[appLocale(locale)];
+  const pathname = usePathname() ?? "";
+  const active = activeDestination(pathname, base);
+  const shellRef = React.useRef<HTMLDivElement>(null);
+  const mainRef = React.useRef<HTMLElement>(null);
+  const [collapsed, setCollapsed] = useCollapsed();
+  const { openCapture } = useCapture();
+  useDeviceClass(shellRef);
+
+  // Route change: focus the main region (without scrolling) so keyboard and screen-reader users start at the new page.
+  // Compares with the previous path (not a "first render" flag), so React StrictMode's double effect never steals focus on load.
+  const prevPath = React.useRef(pathname);
+  React.useEffect(() => {
+    if (prevPath.current === pathname) return;
+    prevPath.current = pathname;
+    mainRef.current?.focus({ preventScroll: true });
+  }, [pathname]);
+
+  const label = (k: DestinationKey) => c.nav[k];
+  const title = active ? label(active) : "";
+  const meProps = { c, base, user, hidden, signOut, planLabel };
+
+  return (
+    <div ref={shellRef} className="v2-shell">
+      <a href="#app-main" className="v2-skip">{c.top.skip}</a>
+      <div className="v2-shell-grid" data-collapsed={collapsed ? "" : undefined}>
+        <aside className="v2-side" aria-label={c.nav.label}>
+          <div className="v2-side-brand">
+            <span className="v2-logo" aria-hidden="true">S</span>
+            <span className="v2-side-brand-text">
+              <span className="v2-side-name">SOJI</span>
+              <span className="v2-side-plan">{planLabel}</span>
+            </span>
+          </div>
+          <SideTip label={c.capture.register} show={collapsed}>
+            <Button className="v2-side-register" block onClick={() => openCapture()} aria-label={collapsed ? c.capture.register : undefined}>
+              <Plus aria-hidden="true" />
+              <span className="v2-side-label">{c.capture.register}</span>
+            </Button>
+          </SideTip>
+          <nav className="v2-side-nav" aria-label={c.nav.label}>
+            {destinations(base).map((d) => {
+              const Icon = ICONS[d.key];
+              const count = d.key === "applications" ? counts.applications : undefined;
+              return (
+                <SideTip key={d.key} label={label(d.key)} show={collapsed}>
+                  <Link href={d.href} className="v2-side-item" aria-current={active === d.key ? "page" : undefined}>
+                    <Icon aria-hidden="true" />
+                    <span className="v2-side-label">{label(d.key)}</span>
+                    {!!count && (
+                      <span className="v2-side-count num">
+                        <span aria-hidden="true">{count}</span>
+                        <span className="sr-only">{c.counts.applications.replace("{n}", String(count))}</span>
+                      </span>
+                    )}
+                  </Link>
+                </SideTip>
+              );
+            })}
+          </nav>
+          <div className="v2-side-foot">
+            <SideNote note={note} c={c} />
+            <AccountMenu {...meProps} variant="side" />
+          </div>
+        </aside>
+
+        <div className="v2-col">
+          <header className="v2-top">
+            <Button
+              variant="icon"
+              className="v2-top-collapse"
+              aria-label={collapsed ? c.top.expand : c.top.collapse}
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsed(!collapsed)}
+            >
+              <PanelLeft aria-hidden="true" />
+            </Button>
+            <span className="v2-top-title">{title}</span>
+            <button type="button" className="v2-search" onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
+              <Search aria-hidden="true" />
+              <span className="v2-search-text">{c.top.search}</span>
+              <kbd className="v2-kbd">⌘K</kbd>
+            </button>
+            <span className="v2-top-sp" />
+            <Button variant="icon" className="v2-top-search" aria-label={c.top.searchShort} onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
+              <Search aria-hidden="true" />
+            </Button>
+            {bell}
+            <ThemeMenu c={c} />
+            <AccountMenu {...meProps} variant="top" />
+          </header>
+          <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main">
+            <div key={pathname} className="v2-page v2-view-in">
+              {sectionNav}
+              {children}
+            </div>
+          </main>
+        </div>
+      </div>
+
+      <nav className="v2-tabbar" aria-label={c.nav.label}>
+        {destinations(base).map((d) => {
+          const Icon = ICONS[d.key];
+          return (
+            <Link key={d.key} href={d.href} className="v2-tab" aria-current={active === d.key ? "page" : undefined}>
+              <Icon aria-hidden="true" />
+              <span>{d.key === "applications" ? c.nav.applicationsShort : label(d.key)}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <button type="button" className="v2-fab" aria-label={c.capture.registerShort} onClick={() => openCapture()}>
+        <Plus aria-hidden="true" />
+      </button>
+      {palette}
+    </div>
+  );
+}
+
+/** Tooltip with the label, only while the sidebar is collapsed to icons. */
+function SideTip({ label, show, children }: { label: string; show: boolean; children: React.ReactElement }) {
+  if (!show) return children;
+  return (
+    <TooltipPrimitive.Provider delayDuration={150}>
+      <TooltipPrimitive.Root>
+        <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+        <TooltipPrimitive.Portal>
+          <TooltipPrimitive.Content side="right" sideOffset={8} className="v2-tooltip">
+            {label}
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      </TooltipPrimitive.Root>
+    </TooltipPrimitive.Provider>
+  );
+}
+
+function SideNote({ note, c }: { note: ShellNote; c: (typeof SHELL_COPY)["en"] }) {
+  if (note.kind === "none" || (note.kind === "free" && note.hidden)) return null;
+  if (note.kind === "quota") {
+    const pct = note.limit ? Math.round(((note.limit - note.left) / note.limit) * 100) : 0;
+    return (
+      <div className="v2-side-note">
+        <span className="v2-side-note-k">{note.trial ? c.side.quotaTrial : c.side.quotaWeek}</span>
+        <span className="v2-side-note-v num">{c.side.quotaValue.replace("{left}", String(note.left)).replace("{limit}", String(note.limit))}</span>
+        <span className="v2-side-note-bar" aria-hidden="true">
+          <i style={{ transform: `scaleX(${(100 - pct) / 100})` }} />
+        </span>
+      </div>
+    );
+  }
+  const [title, link] = note.kind === "free" ? [c.side.freeTitle, c.side.freeLink] : [c.side.readOnlyTitle, c.side.readOnlyLink];
+  return (
+    <div className="v2-side-note">
+      <span className="v2-side-note-v">{title}</span>
+      <Link href={note.href} className="v2-side-note-link">{link}</Link>
+    </div>
+  );
+}
+
+function ThemeMenu({ c }: { c: (typeof SHELL_COPY)["en"] }) {
+  const { theme, setTheme } = useTheme();
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="icon" aria-label={c.me.theme}>
+          <Sun aria-hidden="true" className="v2-theme-light" />
+          <Moon aria-hidden="true" className="v2-theme-dark" />
+        </Button>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
+          <MenuRadioItem value="light">{c.me.light}</MenuRadioItem>
+          <MenuRadioItem value="dark">{c.me.dark}</MenuRadioItem>
+          <MenuRadioItem value="system">{c.me.system}</MenuRadioItem>
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+type MeProps = {
+  c: (typeof SHELL_COPY)["en"];
+  base: string;
+  user: { name: string; email: string };
+  hidden: string[];
+  signOut: () => Promise<void>;
+  planLabel: string;
+  variant: "side" | "top";
+};
+
+function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeProps) {
+  const router = useRouter();
+  const { theme, setTheme } = useTheme();
+  const ini = initials(user.name, user.email);
+  const go = (p: string) => router.push(`${base}/${p}`);
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        {variant === "side" ? (
+          <button type="button" className="v2-me">
+            <span className="v2-avatar" aria-hidden="true">{ini}</span>
+            <span className="v2-me-text">
+              <span className="v2-me-name">{user.name || user.email}</span>
+              <span className="v2-me-sub">{c.me.sub}</span>
+            </span>
+            <ChevronsUpDown aria-hidden="true" className="v2-me-chev" />
+            <span className="sr-only">{c.me.open}</span>
+          </button>
+        ) : (
+          // Name = visible initials + "Account menu" (WCAG 2.5.3 label in name: the visible text is part of the name).
+          <button type="button" className="v2-me-top">
+            <span className="v2-avatar">{ini}</span>
+            <span className="sr-only">{c.me.open}</span>
+          </button>
+        )}
+      </MenuTrigger>
+      <MenuContent align={variant === "side" ? "start" : "end"} side={variant === "side" ? "top" : "bottom"} className="v2-me-menu">
+        <MenuLabel>
+          <span className="v2-me-menu-name">{user.name || user.email}</span>
+          <span className="v2-me-menu-plan">{planLabel}</span>
+        </MenuLabel>
+        {!hidden.includes("academy") && (
+          <MenuItem icon={<GraduationCap />} onSelect={() => go("academy")}>{c.me.academy}</MenuItem>
+        )}
+        <MenuItem icon={<CreditCard />} onSelect={() => go("billing")}>{c.me.billing}</MenuItem>
+        <MenuItem icon={<Settings />} onSelect={() => go("settings")}>{c.me.settings}</MenuItem>
+        <MenuItem icon={<LifeBuoy />} onSelect={() => go("help")}>{c.me.help}</MenuItem>
+        <MenuSeparator />
+        <MenuLabel>{c.me.theme}</MenuLabel>
+        <MenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
+          <MenuRadioItem value="light">{c.me.light}</MenuRadioItem>
+          <MenuRadioItem value="dark">{c.me.dark}</MenuRadioItem>
+          <MenuRadioItem value="system">{c.me.system}</MenuRadioItem>
+        </MenuRadioGroup>
+        <MenuSeparator />
+        <MenuItem icon={<LogOut />} onSelect={() => void signOut()}>{c.me.signOut}</MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+

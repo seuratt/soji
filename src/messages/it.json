@@ -964,7 +964,7 @@
     "method": "La paga è quella indicata da ogni annuncio, non un guadagno garantito, e le tariffe variano in base al progetto e all'esperienza. SOJI controlla ogni annuncio ogni giorno e rimuove le offerte che chiudono.",
     "apply": "Prima di candidarti, apri un annuncio per leggere i requisiti, le località ammesse e come la piattaforma seleziona i candidati. Candidarsi tramite SOJI è gratuito, e SOJI può ricevere una commissione di referral se vieni assunto.",
     "qPay": "Quanto pagano queste offerte?",
-    "aPay": "La tariffa mediana indicata è di {median} l'ora sulle {priced, plural, one {# offerta} other {# offerte}} che mostrano la paga, da {lowest} a {highest}. È ciò che mostrano gli annunci, non un guadagno garantito.",
+    "aPay": "La tariffa mediana indicata è di {median} l'ora {priced, plural, one {sulla # offerta che mostra} other {sulle # offerte che mostrano}} la paga, da {lowest} a {highest}. È ciò che mostrano gli annunci, non un guadagno garantito.",
     "qCountries": "Da quali paesi posso candidarmi?",
     "aCountries": "{worldwide} delle {count, plural, one {# offerta} other {# offerte}} {worldwide, plural, one {accetta} other {accettano}} candidati da qualsiasi paese.",
     "qCount": "Quante offerte sono aperte adesso?",

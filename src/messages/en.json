@@ -964,7 +964,7 @@
     "method": "Pay is what each listing shows, not guaranteed earnings, and rates vary by project and seniority. SOJI checks every listing daily and removes roles that close.",
     "apply": "Before you apply, open a listing to read the requirements, the eligible locations and how the platform screens candidates. Applying through SOJI is free, and SOJI may earn a referral commission if you are hired.",
     "qPay": "How much do these roles pay?",
-    "aPay": "The median listed rate is {median} per hour across the {priced, plural, one {# role} other {# roles}} that show pay, from {lowest} to {highest}. This is what the listings show, not guaranteed earnings.",
+    "aPay": "The median listed rate is {median} per hour across the {priced, plural, one {# role that shows} other {# roles that show}} pay, from {lowest} to {highest}. This is what the listings show, not guaranteed earnings.",
     "qCountries": "Which countries can apply?",
     "aCountries": "{worldwide} of the {count, plural, one {# role} other {# roles}} {worldwide, plural, one {accepts} other {accept}} applicants from any country.",
     "qCount": "How many roles are open right now?",

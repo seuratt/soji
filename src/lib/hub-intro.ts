@@ -1,5 +1,5 @@
 import { MIN_JOBS_INDEXABLE } from "./job-taxonomy";
-import { describeLocation } from "./location";
+import { countryCode, describeLocation } from "./location";
 import { priceJobs, statOf, type PayJob } from "./pay-index";
 
 /**
@@ -30,6 +30,20 @@ export type HubFacts = {
   updatedAt: Date | null;
 };
 
+const EN_REGION = new Intl.DisplayNames(["en"], { type: "region" });
+
+/** Country names named on a listing ("United States, UK, or Australia"), as English names; anything that is not a country is dropped. */
+function namedCountries(explicit: string[]) {
+  const out = new Set<string>();
+  for (const token of explicit) {
+    for (const part of token.split(/\s+or\s+|^\s*(?:or|and)\s+/i)) {
+      const code = part.trim() ? countryCode(part) : undefined;
+      if (code) out.add(EN_REGION.of(code) ?? part.trim());
+    }
+  }
+  return [...out];
+}
+
 export function hubFacts(jobs: HubFactJob[]): HubFacts {
   const stat = statOf(priceJobs(jobs).items);
   const countries = new Map<string, number>();
@@ -37,7 +51,7 @@ export function hubFacts(jobs: HubFactJob[]): HubFacts {
   for (const j of jobs) {
     const info = describeLocation(j.location, j.remote, "en");
     if (j.remote && info.worldwide) worldwide++;
-    for (const c of info.explicitCountries) countries.set(c, (countries.get(c) ?? 0) + 1);
+    for (const c of namedCountries(info.explicitCountries)) countries.set(c, (countries.get(c) ?? 0) + 1);
   }
   const times = jobs.map((j) => j.updatedAt.getTime());
   return {

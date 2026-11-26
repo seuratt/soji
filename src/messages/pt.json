@@ -964,7 +964,7 @@
     "method": "O pagamento é o que cada anúncio mostra, não um rendimento garantido, e os valores variam com o projeto e a experiência. O SOJI verifica todos os anúncios diariamente e retira as vagas que fecham.",
     "apply": "Antes de te candidatares, abre um anúncio para ler os requisitos, os locais elegíveis e a forma como a plataforma seleciona candidatos. Candidatar-se através do SOJI é gratuito, e o SOJI pode receber uma comissão de referência se fores contratado.",
     "qPay": "Quanto pagam estas vagas?",
-    "aPay": "O valor mediano anunciado é {median} por hora nas {priced, plural, one {# vaga} other {# vagas}} que mostram pagamento, entre {lowest} e {highest}. É o que os anúncios mostram, não um rendimento garantido.",
+    "aPay": "O valor mediano anunciado é {median} por hora {priced, plural, one {na # vaga que mostra} other {nas # vagas que mostram}} pagamento, entre {lowest} e {highest}. É o que os anúncios mostram, não um rendimento garantido.",
     "qCountries": "De que países posso candidatar-me?",
     "aCountries": "{worldwide} das {count, plural, one {# vaga} other {# vagas}} {worldwide, plural, one {aceita} other {aceitam}} candidatos de qualquer país.",
     "qCount": "Quantas vagas estão abertas agora?",

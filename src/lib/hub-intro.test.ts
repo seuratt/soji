@@ -42,6 +42,15 @@ describe("hub facts", () => {
     expect(f.updatedAt?.toISOString()).toBe("2026-11-25T08:00:00.000Z");
   });
 
+  it("reads country lists written with 'or' and ignores tokens that are not countries", () => {
+    const f = hubFacts([
+      job({ location: "United States, United Kingdom, or Australia" }),
+      job({ location: "United States or Canada" }),
+      job({ location: "Remote (US time zones)" }),
+    ]);
+    expect(f.topCountries).toEqual(["United States", "United Kingdom", "Australia"]);
+  });
+
   it("has no median when no role shows hourly USD pay", () => {
     const f = hubFacts([job({ salaryMin: null, salaryMax: null }), job({ salaryCurrency: "EUR" })]);
     expect(f.priced).toBe(0);
@@ -116,6 +125,12 @@ describe("hub FAQ", () => {
     expect(faq[0].a).toContain("$10");
     expect(faq[0].a).toContain("$60");
     expect(faq[1].a).toContain("1 of the 4 roles");
+  });
+
+  it("uses the singular when only one role shows pay", () => {
+    const one = hubFacts([job({ salaryMin: 150, salaryMax: 350 }), job({ salaryMin: null, salaryMax: null })]);
+    expect(hubFaq(one, tFor("en"), "en")[0].a).toContain("across the 1 role that shows pay");
+    expect(hubFaq(one, tFor("pt"), "pt")[0].a).toContain("na 1 vaga que mostra pagamento");
   });
 
   it("drops the pay question when no role shows pay", () => {

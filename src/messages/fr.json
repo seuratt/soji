@@ -964,7 +964,7 @@
     "method": "La rémunération est celle qu'affiche chaque annonce, pas un revenu garanti, et les tarifs varient selon le projet et l'expérience. SOJI vérifie chaque annonce tous les jours et retire les offres qui ferment.",
     "apply": "Avant de postuler, ouvrez une annonce pour lire les exigences, les lieux éligibles et la façon dont la plateforme sélectionne les candidats. Postuler via SOJI est gratuit, et SOJI peut toucher une commission de parrainage si vous êtes embauché.",
     "qPay": "Combien paient ces offres ?",
-    "aPay": "Le tarif médian annoncé est de {median} de l'heure sur les {priced, plural, one {# offre} other {# offres}} qui affichent une rémunération, de {lowest} à {highest}. C'est ce qu'affichent les annonces, pas un revenu garanti.",
+    "aPay": "Le tarif médian annoncé est de {median} de l'heure {priced, plural, one {sur la # offre qui affiche} other {sur les # offres qui affichent}} une rémunération, de {lowest} à {highest}. C'est ce qu'affichent les annonces, pas un revenu garanti.",
     "qCountries": "Depuis quels pays peut-on postuler ?",
     "aCountries": "{worldwide} des {count, plural, one {# offre} other {# offres}} {worldwide, plural, one {accepte} other {acceptent}} des candidats de n'importe quel pays.",
     "qCount": "Combien d'offres sont ouvertes en ce moment ?",

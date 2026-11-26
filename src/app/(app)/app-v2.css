@@ -506,7 +506,7 @@
 .soji-app[data-ui="v2"] .v2-row[data-interactive]:not([data-stretched]):active .v2-row-meta,
 .soji-app[data-ui="v2"] .v2-row[data-stretched]:has(.v2-row-hit:active) .v2-row-meta,
 .soji-app[data-ui="v2"] .v2-row[data-force="press"] .v2-row-meta,
-.soji-app[data-ui="v2"] .v2-row[data-force="press"] .v2-row-mi::before { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-row[data-force="press"] .v2-row-dot { color: var(--v2-fg-2); }
 .soji-app[data-ui="v2"] .v2-row[data-interactive]:not([data-stretched]):focus-visible,
 .soji-app[data-ui="v2"] .v2-row[data-stretched]:has(.v2-row-hit:focus-visible),
 .soji-app[data-ui="v2"] .v2-row[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
@@ -542,19 +542,19 @@
   white-space: nowrap;
 }
 .soji-app[data-ui="v2"] .v2-row-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 6px;
-  row-gap: 2px;
+  display: block;
+  overflow: hidden; /* clips the separator of an item that starts a line (see .v2-row-meta-in) */
   margin-top: 2px;
   font-size: 13px;
   line-height: 18px;
   color: var(--v2-fg-3);
 }
-/* Each meta item stays whole; the "·" belongs to the next item, so a wrap happens before the separator. */
-.soji-app[data-ui="v2"] .v2-row-mi { white-space: nowrap; }
-.soji-app[data-ui="v2"] .v2-row-mi + .v2-row-mi::before { content: "·"; margin-right: 6px; color: var(--v2-fg-3); }
+/* Meta items stay whole and wrap between items. Every item carries its "·" in the 18 px gap to its left; the row of items
+   is shifted 18 px left inside a clipping box, so the separator of an item that starts a line falls outside and is never
+   seen (no dangling "·" at the end or the start of a line). No JavaScript. */
+.soji-app[data-ui="v2"] .v2-row-meta-in { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; margin-left: -18px; }
+.soji-app[data-ui="v2"] .v2-row-mi { position: relative; margin-left: 18px; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-row-dot { position: absolute; left: -12px; width: 6px; text-align: center; color: var(--v2-fg-3); }
 .soji-app[data-ui="v2"] .v2-row-end { --v2-row-hover-w: 40px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .soji-app[data-ui="v2"] .v2-row-trailing { order: 1; display: flex; align-items: center; gap: 8px; }
 .soji-app[data-ui="v2"] .v2-row-hover { order: 2; }
@@ -637,8 +637,8 @@
 .soji-app[data-ui="v2"] .v2-stat-value { font-size: 24px; line-height: 30px; font-weight: 650; letter-spacing: -.02em; color: var(--v2-fg); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .soji-app[data-ui="v2"] .v2-stat-sub { font-size: 12px; line-height: 16px; color: var(--v2-fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .soji-app[data-ui="v2"] .v2-stat-bar { height: 6px; margin-top: 8px; border-radius: 6px; background: var(--v2-surface-3); overflow: hidden; }
-.soji-app[data-ui="v2"] .v2-stat-bar > i { display: block; height: 100%; border-radius: 6px; background: var(--v2-brand); transform-origin: left center; animation: v2-bar-in var(--v2-dur-count) var(--v2-ease-out) both; }
-@keyframes v2-bar-in { from { transform: scaleX(0); } }
+/* The fill is full width and scaled; it shows the final value on first paint and transitions when the value changes. */
+.soji-app[data-ui="v2"] .v2-stat-bar > i { display: block; width: 100%; height: 100%; border-radius: 6px; background: var(--v2-brand); transform-origin: left center; transition: transform var(--v2-dur-base) var(--v2-ease-out); }
 @container app (max-width: 560px) {
   .soji-app[data-ui="v2"] .v2-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .soji-app[data-ui="v2"] .v2-stat:nth-child(odd) { border-left: 0; }

@@ -13,8 +13,10 @@ export type StatItem = {
   sub?: React.ReactNode;
   href?: string;
   onClick?: () => void;
-  /** 0–100, drawn as a thin brand bar under the value. */
+  /** 0–100, drawn as a thin brand bar under the value (decorative; the value is in the name). */
   progress?: number;
+  /** Optional description read after the name, e.g. "80 % da meta". */
+  progressLabel?: string;
   /** Kit and screenshot bank only. */
   force?: "hover" | "press" | "focus";
 };
@@ -26,19 +28,33 @@ function StatValue({ value, format }: { value: number | string; format?: (n: num
 
 function Stat({ item }: { item: StatItem }) {
   const interactive = Boolean(item.href || item.onClick);
+  const descId = React.useId();
+  const pct = item.progress == null ? null : Math.max(0, Math.min(100, item.progress));
   const inner = (
     <>
       <span className="v2-stat-label">{item.label}</span>
       <StatValue value={item.value} format={item.format} />
       {item.sub != null && <span className="v2-stat-sub">{item.sub}</span>}
-      {item.progress != null && (
-        <span className="v2-stat-bar" role="progressbar" aria-label={item.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.max(0, Math.min(100, item.progress)))}>
-          <i style={{ width: `${Math.max(0, Math.min(100, item.progress))}%` }} />
+      {pct != null && (
+        // Decorative: the name already has label + value + sub. Scaled, so it transitions when the value changes.
+        <span className="v2-stat-bar" aria-hidden>
+          <i style={{ transform: `scaleX(${pct / 100})` }} />
+        </span>
+      )}
+      {item.progressLabel && (
+        // hidden: kept out of the button's name, still read as its description (aria-describedby uses hidden nodes).
+        <span id={descId} hidden>
+          {item.progressLabel}
         </span>
       )}
     </>
   );
-  const common = { className: "v2-stat", "data-interactive": interactive ? "" : undefined, "data-force": item.force };
+  const common = {
+    className: "v2-stat",
+    "data-interactive": interactive ? "" : undefined,
+    "data-force": item.force,
+    "aria-describedby": interactive && item.progressLabel ? descId : undefined,
+  };
   if (item.href) return <Link href={item.href} {...common}>{inner}</Link>;
   if (item.onClick) return <button type="button" {...common} onClick={item.onClick}>{inner}</button>;
   return <div {...common}>{inner}</div>;

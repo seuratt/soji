@@ -31,7 +31,7 @@ export function ListsDemo() {
           items={[
             { label: "Candidaturas ativas", value: 6, sub: "2 com resposta", href: "#candidaturas" },
             { label: "Entrevistas e testes", value: 2, sub: "próxima ter, 15:00", href: "#entrevistas" },
-            { label: "Ganhos de novembro", value: earned, format: eur, progress: Math.min(100, (earned / 200000) * 100), onClick: () => setEarned((v) => v + 41055) },
+            { label: "Ganhos de novembro", value: earned, format: eur, progress: Math.min(100, (earned / 200000) * 100), progressLabel: `${Math.round(Math.min(100, (earned / 200000) * 100))} % da meta de 2 000 €`, onClick: () => setEarned((v) => v + 41055) },
           ]}
         />
       </Section>

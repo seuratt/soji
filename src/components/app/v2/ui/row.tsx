@@ -54,7 +54,10 @@ export function RowControl({ children, className }: { children: React.ReactNode;
 }
 
 export function Row({ href, onClick, leading, title, titleText, meta, trailing, actionLabel, hoverActions, chevron, hasControls, force, className, "aria-label": ariaLabel, ...rest }: RowProps) {
-  const metaId = React.useId();
+  const baseId = React.useId();
+  const titleId = `${baseId}t`;
+  const metaId = `${baseId}m`;
+  const trailingId = `${baseId}r`;
   const actionable = Boolean(onClick || href);
   const stretched = actionable && Boolean(hoverActions || hasControls);
   const nativeTitle = titleText ?? (typeof title === "string" ? title : undefined);
@@ -64,14 +67,24 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
         .filter((m) => m !== null && m !== undefined && m !== false && m !== "")
         .map((m, i) => (
           <span key={i} className="v2-row-mi">
+            <span className="v2-row-dot" aria-hidden>
+              ·
+            </span>
             {m}
           </span>
         ))
     : meta;
   const hasMeta = metaNode != null && (!Array.isArray(metaNode) || metaNode.length > 0);
 
+  const hasTrailing = trailing != null || actionLabel != null;
+  // Accessible name = the title; meta and the trailing status (eligibility, action label) are the description.
+  const a11y = {
+    "aria-label": ariaLabel,
+    "aria-labelledby": ariaLabel ? undefined : titleId,
+    "aria-describedby": [hasMeta ? metaId : null, hasTrailing ? trailingId : null].filter(Boolean).join(" ") || undefined,
+  };
   const titleEl = (
-    <span className="v2-row-title" title={nativeTitle}>
+    <span className="v2-row-title" id={titleId} title={nativeTitle}>
       {title}
     </span>
   );
@@ -79,11 +92,11 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
   const hit = !stretched ? (
     titleEl
   ) : href ? (
-    <Link href={href} className="v2-row-hit" aria-label={ariaLabel} aria-describedby={hasMeta ? metaId : undefined} onClick={onClick as React.MouseEventHandler<HTMLAnchorElement> | undefined}>
+    <Link href={href} className="v2-row-hit" {...a11y} onClick={onClick as React.MouseEventHandler<HTMLAnchorElement> | undefined}>
       {titleEl}
     </Link>
   ) : (
-    <button type="button" className="v2-row-hit" aria-label={ariaLabel} aria-describedby={hasMeta ? metaId : undefined} onClick={onClick as React.MouseEventHandler<HTMLButtonElement> | undefined}>
+    <button type="button" className="v2-row-hit" {...a11y} onClick={onClick as React.MouseEventHandler<HTMLButtonElement> | undefined}>
       {titleEl}
     </button>
   );
@@ -95,14 +108,14 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
         {hit}
         {hasMeta && (
           <span className="v2-row-meta" id={metaId}>
-            {metaNode}
+            <span className="v2-row-meta-in">{metaNode}</span>
           </span>
         )}
       </span>
       {(trailing != null || actionLabel != null || hoverActions != null || chevron) && (
         <span className="v2-row-end">
           {(trailing != null || actionLabel != null) && (
-            <span className="v2-row-trailing">
+            <span className="v2-row-trailing" id={trailingId}>
               {trailing}
               {actionLabel != null && <span className="v2-row-action v2-hide-narrow">{actionLabel}</span>}
             </span>
@@ -125,14 +138,14 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
 
   if (actionable && !stretched && href) {
     return (
-      <Link href={href} {...(common as object)} aria-label={ariaLabel} onClick={onClick as React.MouseEventHandler<HTMLAnchorElement> | undefined}>
+      <Link href={href} {...(common as object)} {...a11y} onClick={onClick as React.MouseEventHandler<HTMLAnchorElement> | undefined}>
         {body}
       </Link>
     );
   }
   if (actionable && !stretched) {
     return (
-      <button type="button" {...(common as object)} aria-label={ariaLabel} onClick={onClick as React.MouseEventHandler<HTMLButtonElement> | undefined}>
+      <button type="button" {...(common as object)} {...a11y} onClick={onClick as React.MouseEventHandler<HTMLButtonElement> | undefined}>
         {body}
       </button>
     );

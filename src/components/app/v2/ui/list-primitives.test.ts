@@ -25,27 +25,44 @@ describe("Row element kind (APP-505)", () => {
       const out = html(h(Row, { title: "A", onClick: noop, meta: ["m"], ...extra }));
       expect(out).toMatch(/^<div class="v2-row"[^>]*data-interactive=""[^>]*data-stretched=""/);
       expect(out).not.toContain('role="button"');
-      expect(out).toMatch(/<button type="button" class="v2-row-hit" aria-describedby="[^"]+"><span class="v2-row-title"/);
+      expect(out).toMatch(/<button type="button" class="v2-row-hit" aria-labelledby="[^"]+" aria-describedby="[^"]+"><span class="v2-row-title"/);
     }
   });
 
   it("href with inner controls stretches a link over the row", () => {
     const out = html(h(Row, { title: "A", href: "/app/jobs?job=x", hasControls: true }));
     expect(out).toMatch(/^<div class="v2-row"/);
-    expect(out).toMatch(/<a class="v2-row-hit" href="\/app\/jobs\?job=x"/);
+    expect(out).toMatch(/<a class="v2-row-hit"[^>]*href="\/app\/jobs\?job=x"/);
   });
 
   it("joins meta items with a hidden separator and keeps the full title in title=", () => {
     const out = html(h(Row, { title: "Um título longo", meta: ["Mercor", null, "há 2 dias"], chevron: true }));
     expect(out).toContain('title="Um título longo"');
     expect(out.match(/class="v2-row-mi"/g)).toHaveLength(2);
-    expect(out).not.toContain("·");
+    expect(out.match(/<span class="v2-row-dot" aria-hidden="true">·<\/span>/g)).toHaveLength(2);
+    expect(out).toContain('class="v2-row-meta-in"');
     expect(out).toContain("v2-row-chevron");
+  });
+
+  it("accessible name is the title; meta and trailing are the description (button, link and stretched)", () => {
+    const cases = [
+      h(Row, { title: "T", onClick: noop, meta: ["m"], trailing: "s" }),
+      h(Row, { title: "T", href: "/x", meta: ["m"], trailing: "s" }),
+      h(Row, { title: "T", onClick: noop, hasControls: true, meta: ["m"], trailing: "s" }),
+    ];
+    for (const el of cases) {
+      const out = html(el);
+      const tid = out.match(/class="v2-row-title" id="([^"]+)"/)![1];
+      const mid = out.match(/class="v2-row-meta" id="([^"]+)"/)![1];
+      const rid = out.match(/class="v2-row-trailing" id="([^"]+)"/)![1];
+      expect(out).toContain(`aria-labelledby="${tid}"`);
+      expect(out).toContain(`aria-describedby="${mid} ${rid}"`);
+    }
   });
 
   it("actionLabel is a narrow-hidden label inside the trailing group", () => {
     const out = html(h(Row, { title: "A", onClick: noop, actionLabel: "Escrever", chevron: true }));
-    expect(out).toContain('<span class="v2-row-trailing"><span class="v2-row-action v2-hide-narrow">Escrever</span></span>');
+    expect(out).toMatch(/<span class="v2-row-trailing" id="[^"]+"><span class="v2-row-action v2-hide-narrow">Escrever<\/span><\/span>/);
   });
 
   it("hoverActions sit in the reveal wrapper", () => {
@@ -74,7 +91,8 @@ describe("Section, StatStrip, Chip, EligibilityIcon", () => {
     expect(out).toContain(">6</span>");
     expect(out).toContain(">159267 c</span>");
     expect(out).toContain('href="/app/applications"');
-    expect(out).toContain('aria-valuenow="80"');
+    expect(out).toContain('<span class="v2-stat-bar" aria-hidden="true"><i style="transform:scaleX(0.8)">');
+    expect(out).not.toContain("progressbar");
     expect(out).toContain(">—</span>");
   });
 

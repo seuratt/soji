@@ -88,6 +88,8 @@ describe("readDetail", () => {
     expect((await readDetail(site, "/x", one(404, null))).kind).toBe("gone");
     expect((await readDetail(site, "/x", one(200, detail({ posted: false })))).kind).toBe("gone");
     expect((await readDetail(site, "/x", one(503, null)))).toEqual({ kind: "error", status: 503 });
+    expect((await readDetail(site, "/x", one(403, { errorCode: "S22", httpStatus: 403, message: "permission denied" }))).kind).toBe("gone");
+    expect((await readDetail(site, "/x", one(403, null))).kind).toBe("error");
   });
   it("is not remote when remoteType says Not eligible or Hybrid", async () => {
     for (const remoteType of ["Remote Type - Not eligible", "Remote Type - Hybrid", "On Site"]) {
@@ -129,5 +131,16 @@ describe("workdayBaseTitle", async () => {
     expect(workdayBaseTitle("Engineer - AI", ["Remote, USA"])).toBe("Engineer - AI");
     expect(workdayBaseTitle("Analyst II", ["Remote"])).toBe("Analyst II");
     expect(workdayBaseTitle("Interpreter - Spanish Speaker", ["Remote"])).toBe("Interpreter - Spanish Speaker");
+  });
+});
+
+describe("place labels without work-from-home words", async () => {
+  const { placeLabel, locationLine, workdayBaseTitle } = await import("./sync");
+  it("drops Work from Home / Teletravail and stray separators", () => {
+    expect(placeLabel("Work from Home, France")).toBe("France");
+    expect(placeLabel("TELETRAVAIL, QC, CAN")).toBe("QC, CAN");
+    expect(placeLabel("WA Work From Home")).toBe("WA");
+    expect(locationLine(["Work from Home, France", "Work from Home, Italy"])).toBe("Remote · France, Italy");
+    expect(workdayBaseTitle("Clinical Education Specialist (CES) -", ["Remote"])).toBe("Clinical Education Specialist (CES)");
   });
 });

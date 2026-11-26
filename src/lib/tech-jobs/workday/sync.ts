@@ -127,9 +127,10 @@ async function dropSite(site: string, now: Date): Promise<number> {
 }
 
 // ── Roles: create, group, detach ─────────────────────────────────────────────────────────────────────────────────────
-const REMOTE_WORDS = /\b(fully\s+)?remote\b\s*[-–—,:/|]*\s*|\s*[-–—,:/|]\s*remote\b/gi;
+const REMOTE_WORDS = /\b(?:fully\s+|100%\s+)?(?:remote|virtual|work from home|wfh|home ?office|home.?based|t[ée]l[ée]travail|teletrabajo|telecommute)\b/gi;
 /** "Remote, Bulgaria" → "Bulgaria"; "Remote-MO" → "MO"; "Remote" → "Remote". */
-export const placeLabel = (loc: string) => loc.replace(REMOTE_WORDS, " ").replace(/^[\s\-–—,:/|]+|[\s\-–—,:/|]+$/g, "").trim() || "Remote";
+export const placeLabel = (loc: string) =>
+  loc.replace(REMOTE_WORDS, " ").replace(/\s*([-–—,:/|])\s*(?=[-–—,:/|]|$)/g, "").replace(/^[\s\-–—,:/|]+|[\s\-–—,:/|]+$/g, "").replace(/\s+/g, " ").trim() || "Remote";
 
 /** "Remote · Bulgaria, Romania, Serbia +3" (or the single location as written). */
 export function locationLine(locations: string[]): string {
@@ -181,7 +182,7 @@ export function workdayBaseTitle(title: string, locations: string[]): string {
     if (!place) break;
     t = m[1].replace(/[\s\-–—|,:/(]+$/, "").trim();
   }
-  return t || title.trim();
+  return t.replace(/[\s\-–—|,:/(]+$/, "").trim() || title.trim();
 }
 
 /** An open role of the same employer that this new posting is a copy of (same title without the place, similar description). */
@@ -245,6 +246,9 @@ async function detach(postingId: string, externalId: string, path: string, now: 
   });
 }
 
+/** Field roles some employers file as "Remote" (home-based, but on the road in one territory): not remote work. */
+const FIELD_ROLE = /\bfield (service|engineer|technician|consultant|clinical|specialist|representative)|\bservice (technician|engineer)\b|(?<!pharmacy )\btechni(cian|k|czka)\b|\bmechanic\b|\bdriver\b|\binstaller\b/i;
+
 export type DetailOutcome = "added" | "linked" | "copy" | "skipped" | "gone" | "retry";
 
 /** Phase C for one pending posting. */
@@ -258,7 +262,7 @@ export async function storePosting(p: { id: string; site: string; path: string }
     return "skipped";
   }
   const role = r.role;
-  if (!role.remote || !role.title || !isRealRole(role.title) || !role.description) {
+  if (!role.remote || !role.title || !isRealRole(role.title) || FIELD_ROLE.test(role.title) || !role.description) {
     await prisma.workdayPosting.update({ where: { id: p.id }, data: { state: "skipped" } });
     return "skipped";
   }

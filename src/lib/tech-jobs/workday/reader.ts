@@ -160,7 +160,9 @@ export function cleanCompany(name: string, tenant: string): string {
 
 export async function readDetail(s: WorkdaySite, path: string, fetch: Fetch): Promise<DetailResult> {
   const res = await fetch(`${api(s)}${path}`);
+  // A role taken down answers 404, or 403 "permission denied" (errorCode S22) on some tenants (seen 2026-11-26).
   if (res.status === 404 || res.status === 410) return { kind: "gone" };
+  if (res.status === 403 && isRecord(res.json) && (str(res.json.errorCode) === "S22" || /permission denied/i.test(str(res.json.message)))) return { kind: "gone" };
   if (res.status !== 200 || !isRecord(res.json) || !isRecord(res.json.jobPostingInfo)) return { kind: "error", status: res.status };
   const i = res.json.jobPostingInfo;
   if (i.posted === false || i.canApply === false) return { kind: "gone" };

@@ -26,6 +26,41 @@ type C = {
   /** Spec CV IA §10.1: which CV version went with the application. */
   cv: { label: string; none: string; deleted: string; ask: string; askBody: string; skip: string; saved: string; filtered: string; clearFilter: string; manage: string };
   sample: string[];
+  /** Candidaturas v2 (APP-519). */
+  v2: {
+    intro: string;
+    freeIntro: string;
+    freeFull: string;
+    add: string;
+    agenda: string;
+    interview: string;
+    import: string;
+    exportCsv: string;
+    funnelLabel: string;
+    search: string;
+    searchLabel: string;
+    clearSearch: string;
+    closedGroup: string;
+    count: string;
+    countOne: string;
+    changeStatus: string;
+    moveTo: string;
+    closeAs: string;
+    rowMenu: string;
+    openJob: string;
+    note: string;
+    reminder: string;
+    reminderWhat: string;
+    remove: string;
+    moved: string;
+    removed: string;
+    noReply: string;
+    event: { INTERVIEW: string; TEST: string };
+    prepared: string;
+    empty: { title: string; body: string; primary: string; primaryFree: string; secondary: string };
+    noResults: { title: string; stageTitle: string; body: string; clearSearch: string; clearStage: string };
+    noteDialog: { title: string; hint: string; save: string; saved: string; tooLong: string };
+  };
 };
 
 export const APPLICATIONS_COPY: Record<AppLocale, C> = {
@@ -72,6 +107,40 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     readOnly: "Read-only: renew to edit your applications again.",
     errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That application no longer exists.", invalid: "Check the fields and try again.", free_limit: "The free plan tracks up to 15 active applications. Close one (rejected, no reply) or try SOJI Pro." },
     sample: ["Example · AI trainer", "Example · Response rating", "Example · Annotation", "Example · Translation"],
+    v2: {
+      intro: "Everything you saved or applied to.",
+      freeIntro: "{n} of {max} active applications on the free plan.",
+      freeFull: "You've reached the free plan's {max} active applications. Close one (rejected, no reply) to add another, or try SOJI Pro.",
+      add: "Application",
+      agenda: "Calendar",
+      interview: "Interview practice",
+      import: "Import applications",
+      exportCsv: "Export CSV",
+      funnelLabel: "Filter by status",
+      search: "Role or company",
+      searchLabel: "Search applications",
+      clearSearch: "Clear search",
+      closedGroup: "Closed",
+      count: "{n} applications",
+      countOne: "1 application",
+      changeStatus: "change status",
+      moveTo: "Move to",
+      closeAs: "Close as",
+      rowMenu: "More actions for {t}",
+      openJob: "Open job",
+      note: "Note",
+      reminder: "Reminder",
+      reminderWhat: "Follow up: {t}",
+      remove: "Delete",
+      moved: "Moved to {s}",
+      removed: "Application deleted",
+      noReply: "No reply for {n} days",
+      event: { INTERVIEW: "Interview · {when}", TEST: "Test · {when}" },
+      prepared: "Preparation ready",
+      empty: { title: "No applications saved yet", body: "Save a job in Jobs, or add an application you made somewhere else.", primary: "See jobs for you", primaryFree: "See jobs", secondary: "Add by hand" },
+      noResults: { title: "No application matches “{q}”", stageTitle: "Nothing in {s}", body: "Try another word or see every status.", clearSearch: "Clear search", clearStage: "See all" },
+      noteDialog: { title: "Note", hint: "Only you see this.", save: "Save note", saved: "Note saved", tooLong: "Keep it under 5,000 characters." },
+    },
   },
   pt: {
     title: "Candidaturas",
@@ -116,6 +185,40 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     readOnly: "Só leitura: renova para voltar a editar as candidaturas.",
     errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Essa candidatura já não existe.", invalid: "Verifica os campos e tenta outra vez.", free_limit: "O plano grátis acompanha até 15 candidaturas ativas. Fecha uma (rejeitada, sem resposta) ou experimenta o SOJI Pro." },
     sample: ["Exemplo · AI trainer", "Exemplo · Avaliação de respostas", "Exemplo · Anotação", "Exemplo · Tradução"],
+    v2: {
+      intro: "Tudo o que guardaste ou a que te candidataste.",
+      freeIntro: "{n} de {max} candidaturas ativas no plano Grátis.",
+      freeFull: "Chegaste às {max} candidaturas ativas do plano Grátis. Fecha uma (rejeitada, sem resposta) para juntar outra, ou experimenta o SOJI Pro.",
+      add: "Candidatura",
+      agenda: "Agenda",
+      interview: "Treino de entrevista",
+      import: "Importar candidaturas",
+      exportCsv: "Exportar CSV",
+      funnelLabel: "Filtrar por estado",
+      search: "Título ou empresa",
+      searchLabel: "Procurar candidaturas",
+      clearSearch: "Limpar pesquisa",
+      closedGroup: "Encerradas",
+      count: "{n} candidaturas",
+      countOne: "1 candidatura",
+      changeStatus: "mudar estado",
+      moveTo: "Mover para",
+      closeAs: "Encerrar como",
+      rowMenu: "Mais ações para {t}",
+      openJob: "Abrir vaga",
+      note: "Nota",
+      reminder: "Lembrete",
+      reminderWhat: "Seguimento: {t}",
+      remove: "Apagar",
+      moved: "Movida para {s}",
+      removed: "Candidatura apagada",
+      noReply: "Sem resposta há {n} dias",
+      event: { INTERVIEW: "Entrevista · {when}", TEST: "Teste · {when}" },
+      prepared: "Preparação pronta",
+      empty: { title: "Ainda não guardaste candidaturas", body: "Guarda uma vaga em Vagas ou junta uma candidatura que fizeste noutro sítio.", primary: "Ver vagas para ti", primaryFree: "Ver vagas", secondary: "Adicionar à mão" },
+      noResults: { title: "Nenhuma candidatura com «{q}»", stageTitle: "Nada em {s}", body: "Experimenta outra palavra ou vê todos os estados.", clearSearch: "Limpar pesquisa", clearStage: "Ver todas" },
+      noteDialog: { title: "Nota", hint: "Só tu vês isto.", save: "Guardar nota", saved: "Nota guardada", tooLong: "Escreve menos de 5000 caracteres." },
+    },
   },
   es: {
     title: "Candidaturas",
@@ -160,5 +263,39 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     readOnly: "Solo lectura: renueva para volver a editar tus candidaturas.",
     errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Esa candidatura ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", free_limit: "El plan gratis sigue hasta 15 candidaturas activas. Cierra una (rechazada, sin respuesta) o prueba SOJI Pro." },
     sample: ["Ejemplo · AI trainer", "Ejemplo · Evaluación de respuestas", "Ejemplo · Anotación", "Ejemplo · Traducción"],
+    v2: {
+      intro: "Todo lo que guardaste o a lo que te presentaste.",
+      freeIntro: "{n} de {max} candidaturas activas en el plan gratis.",
+      freeFull: "Has llegado a las {max} candidaturas activas del plan gratis. Cierra una (rechazada, sin respuesta) para añadir otra, o prueba SOJI Pro.",
+      add: "Candidatura",
+      agenda: "Agenda",
+      interview: "Práctica de entrevista",
+      import: "Importar candidaturas",
+      exportCsv: "Exportar CSV",
+      funnelLabel: "Filtrar por estado",
+      search: "Título o empresa",
+      searchLabel: "Buscar candidaturas",
+      clearSearch: "Borrar búsqueda",
+      closedGroup: "Cerradas",
+      count: "{n} candidaturas",
+      countOne: "1 candidatura",
+      changeStatus: "cambiar estado",
+      moveTo: "Mover a",
+      closeAs: "Cerrar como",
+      rowMenu: "Más acciones para {t}",
+      openJob: "Abrir oferta",
+      note: "Nota",
+      reminder: "Recordatorio",
+      reminderWhat: "Seguimiento: {t}",
+      remove: "Eliminar",
+      moved: "Movida a {s}",
+      removed: "Candidatura eliminada",
+      noReply: "Sin respuesta desde hace {n} días",
+      event: { INTERVIEW: "Entrevista · {when}", TEST: "Prueba · {when}" },
+      prepared: "Preparación lista",
+      empty: { title: "Aún no has guardado candidaturas", body: "Guarda una oferta en Ofertas o añade una candidatura que hiciste en otro sitio.", primary: "Ver ofertas para ti", primaryFree: "Ver ofertas", secondary: "Añadir a mano" },
+      noResults: { title: "Ninguna candidatura con «{q}»", stageTitle: "Nada en {s}", body: "Prueba otra palabra o mira todos los estados.", clearSearch: "Borrar búsqueda", clearStage: "Ver todas" },
+      noteDialog: { title: "Nota", hint: "Solo tú la ves.", save: "Guardar nota", saved: "Nota guardada", tooLong: "Escribe menos de 5000 caracteres." },
+    },
   },
 };

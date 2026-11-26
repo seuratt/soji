@@ -30,7 +30,8 @@ import { Skeleton } from "../ui/skeleton";
  * screen. Writes only through the existing actions; "Desfazer" calls their delete action. Fires `capture:saved`
  * (`{ type, crossedGoal }`) on window after every save (APP-535 celebration, metrics).
  */
-export type CapturePreset = { platform?: string; workId?: string };
+/** `what`: the reminder text, filled in (APP-519: "Lembrete" on an application row, "Seguimento: <vaga>"). */
+export type CapturePreset = { platform?: string; workId?: string; what?: string };
 export const CAPTURE_SAVED_EVENT = "capture:saved";
 const LAST_TYPE_KEY = "soji.capture.lastType";
 
@@ -118,6 +119,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
         target: preset?.platform ?? f.target,
         workId: preset?.workId ?? f.workId,
         targetWorkId: preset?.workId ?? f.targetWorkId,
+        what: preset?.what ?? f.what,
       }));
     });
     return () => {
@@ -125,7 +127,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
     };
     // Only on open: the type and `asked` are read as they were when the dialog opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, preset?.platform, preset?.workId]);
+  }, [open, preset?.platform, preset?.workId, preset?.what]);
 
   // SOJI jobs once per open, when the application type is in use.
   React.useEffect(() => {

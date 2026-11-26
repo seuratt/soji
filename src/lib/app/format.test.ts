@@ -91,3 +91,12 @@ describe("fmtHours", () => {
     expect(fmtHours(0, "pt")).toBe("0 h");
   });
 });
+
+describe("fmtTime (APP-519)", () => {
+  it("24 h clock in the account's time zone", async () => {
+    const { fmtTime } = await import("./format");
+    expect(fmtTime("2026-12-01T15:00:00Z", "pt", { timeZone: "Europe/Lisbon" })).toBe("15:00");
+    expect(fmtTime("2026-12-01T15:00:00Z", "en", { timeZone: "America/New_York" })).toBe("10:00");
+    expect(fmtTime("2026-12-01T00:05:00Z", "es", { timeZone: "UTC" })).toBe("00:05");
+  });
+});

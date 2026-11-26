@@ -185,3 +185,44 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
     </div>
   );
 });
+
+export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  invalid?: boolean;
+  /** Visible rows before it grows by dragging (default 5). */
+  rows?: number;
+  /** Kit and screenshot bank only. */
+  force?: "hover" | "focus";
+};
+
+/**
+ * Multi-line text (APP-519, the application note): the same box, states and Field wiring as `Input` (label, hint, error,
+ * required, disabled), 22 px lines, resizable vertically only. 16 px text on phones (no iOS zoom), 15 px on desktop.
+ */
+export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
+  { invalid, force, className, id, disabled, required, rows = 5, onChange, "aria-describedby": describedBy, ...rest },
+  ref,
+) {
+  const field = useField();
+  const isInvalid = Boolean(invalid ?? field?.invalid);
+  const off = Boolean(disabled ?? field?.disabled);
+  const isRequired = Boolean(required ?? field?.required);
+  return (
+    <div className={cn("v2-input v2-input--area", className)} data-slot="v2-textarea" data-invalid={isInvalid ? "" : undefined} data-disabled={off ? "" : undefined} data-force={force}>
+      <textarea
+        ref={ref}
+        id={id ?? field?.id}
+        rows={rows}
+        disabled={off}
+        required={isRequired || undefined}
+        aria-required={isRequired || undefined}
+        aria-invalid={isInvalid || undefined}
+        aria-describedby={[describedBy, field?.describedBy].filter(Boolean).join(" ") || undefined}
+        onChange={(e) => {
+          field?.clearInvalid();
+          onChange?.(e);
+        }}
+        {...rest}
+      />
+    </div>
+  );
+});

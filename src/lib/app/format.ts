@@ -95,3 +95,9 @@ export function fmtHours(minutes: number, locale: string): string {
   const n = new Intl.NumberFormat(intlLocale(locale === "en" ? "en-GB" : locale), { maximumFractionDigits: 1, minimumFractionDigits: 0 }).format(h);
   return `${n} h`;
 }
+
+/** Clock time in the account's time zone, 24 h: "15:00" (pt/es), "15:00" (en-GB). APP-519 (next interview or test). */
+export function fmtTime(date: Date | string | number, locale: string, opts: Pick<Opts, "timeZone"> = {}): string {
+  const tag = locale === "en" ? "en-GB" : intlLocale(locale);
+  return new Intl.DateTimeFormat(tag, { timeZone: tz(opts.timeZone), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(date));
+}

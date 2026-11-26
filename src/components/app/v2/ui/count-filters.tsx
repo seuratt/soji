@@ -1,0 +1,68 @@
+"use client";
+
+import * as React from "react";
+import { cn } from "@/lib/utils";
+import { useEdgeFade } from "../hooks/use-edge-fade";
+
+/**
+ * Colour dot of a pipeline stage (APP-519): 8 px (10 in group headers), decorative, from the `--v2-st-*` tokens.
+ * `closed` uses fg-3 for the closed outcomes. Always beside the stage name: colour never carries meaning alone.
+ */
+export type StatusDotTone = "guardada" | "candidatada" | "teste" | "entrevista" | "oferta" | "trabalhar" | "closed";
+
+export function StatusDot({ tone, size = "sm", className }: { tone: StatusDotTone; size?: "sm" | "md"; className?: string }) {
+  return <span aria-hidden className={cn("v2-sdot", `v2-sdot--${tone}`, size === "md" && "v2-sdot--md", className)} data-slot="v2-sdot" />;
+}
+
+export type CountFilterItem<K extends string = string> = { key: K; label: string; count: number; dot?: StatusDotTone };
+export type CountFiltersForce = "hover" | "press" | "focus";
+
+/**
+ * Count filters (APP-519, Candidaturas funnel): a row of light tiles, each a number (20/26) and a label with an
+ * optional stage dot. Each tile is a toggle button (`aria-pressed`); pressing the pressed one clears the filter
+ * (`onChange(null)`). One frame-less row: the tiles are the only borders, never inside a List or Panel.
+ * - Narrow screens: internal horizontal scroll with the library edge fade; tiles keep a minimum width; 44 px targets.
+ * - States: hover (border-strong), pressed (scale .98), focus ring, on (brand border + brand-soft).
+ */
+export function CountFilters<K extends string>({
+  items,
+  value,
+  onChange,
+  ariaLabel,
+  force,
+  className,
+}: {
+  items: CountFilterItem<K>[];
+  value: K | null;
+  onChange: (key: K | null) => void;
+  ariaLabel: string;
+  /** Kit and screenshot bank only: draws a state on the first tile. */
+  force?: CountFiltersForce;
+  className?: string;
+}) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const fade = useEdgeFade(ref, items.length);
+  return (
+    <div ref={ref} role="group" aria-label={ariaLabel} className={cn("v2-cfilters v2-edge-fade", className)} data-fade={fade} data-slot="v2-count-filters">
+      {items.map((it, i) => {
+        const on = value === it.key;
+        return (
+          <button
+            key={it.key}
+            type="button"
+            className="v2-cfilter"
+            aria-pressed={on}
+            data-force={i === 0 ? force : undefined}
+            onClick={() => onChange(on ? null : it.key)}
+          >
+            <b className="v2-cfilter-n num">{it.count}</b>
+            <span className="v2-cfilter-l">
+              {it.dot && <StatusDot tone={it.dot} />}
+              {it.label}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

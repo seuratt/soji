@@ -10,6 +10,7 @@ import { cleanExternalUrl, isStatus, snoozeUntil, statusPatch } from "@/lib/app/
 import type { ApplicationStatus } from "@/lib/app/profile-schema";
 import { prisma } from "@/lib/prisma";
 import { parseTechRowSlug, techRowSlug } from "@/lib/app/tech-feed";
+import { signUndo, verifyUndo } from "@/lib/app/undo-token";
 
 /**
  * Applications board actions (APP-070). Every action: signed in + `applications:edit` (paid plans) + the row belongs to the account.
@@ -250,4 +251,188 @@ export async function setupHired(id: string, input: HiredInput): Promise<ActionR
     }
   }
   return done(id);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// App v2 (APP-519): move and delete answer with a signed undo token, so "Desfazer" puts back exactly what was there.
+// The v1 board keeps using changeStatus / deleteApplication above.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** `undo`: signed token for undoMove/restoreApplication. `hired`: the move opened a work (ask for rate and payday). */
+export type UndoableResult = { ok: true; id?: string; undo?: string; hired?: boolean } | Extract<ActionResult, { ok: false }>;
+
+type MovePrev = { status: string; appliedAt: string | null; lastChangeAt: string; remindAt: string | null; remindSentAt: string | null };
+type MoveUndo = { id: string; to: ApplicationStatus; prev: MovePrev; eventId: string; workId: string | null };
+
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+const date = (s: string | null | undefined) => {
+  if (!s) return null;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+const isClosed = (s: string) => CLOSED_APPLICATION_STATUSES.includes(s);
+
+/**
+ * Move an application (APP-519). Like changeStatus, plus:
+ * - the free plan cannot bring a closed application back to an active stage beyond its 15 active (`free_limit`);
+ * - the answer carries a signed undo token with the previous fields, the history event it wrote and the work it
+ *   opened (first move to WORKING), so undoMove restores the row exactly and removes both.
+ */
+export async function moveApplication(id: string, to: string): Promise<UndoableResult> {
+  const g = await guard();
+  if (isErr(g)) return g as Extract<ActionResult, { ok: false }>;
+  if (!isStatus(to)) return { ok: false, error: "invalid" };
+  const row = await own(g.accountId, id);
+  if (!row) return { ok: false, error: "not_found" };
+  if (!g.paid && isClosed(row.status) && !isClosed(to) && !applicationRoom({ paid: false }, await activeApplications(g.accountId))) {
+    return { ok: false, error: "free_limit" };
+  }
+  const patch = statusPatch(row, to, new Date());
+  if (!patch) return { ok: true, id };
+  const [, event] = await appDb().$transaction([
+    appDb().proApplication.update({ where: { id }, data: patch }),
+    appDb().proApplicationEvent.create({ data: { applicationId: id, from: row.status, to } }),
+  ]);
+  let workId: string | null = null;
+  if (to === "WORKING" && !(await appDb().proWork.findFirst({ where: { accountId: g.accountId, applicationId: id }, select: { id: true } }))) {
+    const work = await appDb().proWork.create({
+      data: { accountId: g.accountId, applicationId: id, title: row.title, company: row.company, startDate: new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z") },
+    });
+    workId = work.id;
+  }
+  const prev: MovePrev = { status: row.status, appliedAt: iso(row.appliedAt), lastChangeAt: row.lastChangeAt.toISOString(), remindAt: iso(row.remindAt), remindSentAt: iso(row.remindSentAt) };
+  const undo = signUndo<MoveUndo>("app-move", g.accountId, { id, to, prev, eventId: (event as { id: string }).id, workId });
+  revalidatePath("/[locale]/app", "layout");
+  return { ok: true, id, undo, hired: to === "WORKING" && row.status !== "WORKING" };
+}
+
+/** Puts back what moveApplication changed: the previous fields, without its history event or the work it opened. */
+export async function undoMove(token: string): Promise<ActionResult> {
+  const g = await guard();
+  if (isErr(g)) return g;
+  const u = verifyUndo<MoveUndo>(token, "app-move", g.accountId);
+  if (!u || !isStatus(u.prev.status)) return { ok: false, error: "invalid" };
+  const row = await own(g.accountId, u.id);
+  if (!row) return { ok: false, error: "not_found" };
+  // Changed again since (another tab, a later move): do not overwrite the newer state.
+  if (row.status !== u.to) return { ok: false, error: "invalid" };
+  await appDb().$transaction([
+    appDb().proApplication.update({
+      where: { id: u.id },
+      data: { status: u.prev.status, appliedAt: date(u.prev.appliedAt), lastChangeAt: date(u.prev.lastChangeAt) ?? new Date(), remindAt: date(u.prev.remindAt), remindSentAt: date(u.prev.remindSentAt) },
+    }),
+    appDb().proApplicationEvent.deleteMany({ where: { id: u.eventId, applicationId: u.id } }),
+  ]);
+  // The work opened by that move goes too, unless money or hours were already logged against it.
+  if (u.workId) {
+    const [entries, sessions] = await Promise.all([
+      appDb().finEntry.count({ where: { accountId: g.accountId, workId: u.workId } }),
+      appDb().proSession.count({ where: { accountId: g.accountId, workId: u.workId } }),
+    ]);
+    if (!entries && !sessions) await appDb().proWork.deleteMany({ where: { id: u.workId, accountId: g.accountId, applicationId: u.id } });
+  }
+  return done(u.id);
+}
+
+type RowSnapshot = {
+  id: string;
+  jobSlug: string | null;
+  externalUrl: string | null;
+  title: string;
+  company: string | null;
+  status: string;
+  appliedAt: string | null;
+  lastChangeAt: string;
+  remindAt: string | null;
+  remindSentAt: string | null;
+  eventAt: string | null;
+  eventKind: string | null;
+  cvVersionId: string | null;
+  notes: string | null;
+  source: string;
+  createdAt: string;
+  preparedAt: string | null;
+  preparedMessage: string | null;
+  preparedRate: unknown;
+};
+type DeleteUndo = { row: RowSnapshot; events: { id: string; from: string | null; to: string; at: string }[] };
+
+/** Delete an application and its history (APP-519); the answer's undo token holds both for restoreApplication. */
+export async function removeApplication(id: string): Promise<UndoableResult> {
+  const g = await guard();
+  if (isErr(g)) return g as Extract<ActionResult, { ok: false }>;
+  const row = await own(g.accountId, id);
+  if (!row) return { ok: false, error: "not_found" };
+  const events = await appDb().proApplicationEvent.findMany({ where: { applicationId: id }, orderBy: { at: "asc" } });
+  await appDb().$transaction([appDb().proApplicationEvent.deleteMany({ where: { applicationId: id } }), appDb().proApplication.delete({ where: { id } })]);
+  const snap: RowSnapshot = {
+    id: row.id,
+    jobSlug: row.jobSlug,
+    externalUrl: row.externalUrl,
+    title: row.title,
+    company: row.company,
+    status: row.status,
+    appliedAt: iso(row.appliedAt),
+    lastChangeAt: row.lastChangeAt.toISOString(),
+    remindAt: iso(row.remindAt),
+    remindSentAt: iso(row.remindSentAt),
+    eventAt: iso(row.eventAt),
+    eventKind: row.eventKind,
+    cvVersionId: row.cvVersionId,
+    notes: row.notes,
+    source: row.source,
+    createdAt: row.createdAt.toISOString(),
+    preparedAt: iso(row.preparedAt),
+    preparedMessage: row.preparedMessage,
+    preparedRate: row.preparedRate ?? null,
+  };
+  const undo = signUndo<DeleteUndo>("app-delete", g.accountId, { row: snap, events: events.map((e) => ({ id: e.id, from: e.from, to: e.to, at: e.at.toISOString() })) });
+  revalidatePath("/[locale]/app", "layout");
+  return { ok: true, undo };
+}
+
+/**
+ * Recreates a deleted application with the same id, fields and history (APP-519, "Desfazer" after deleting). Refused when
+ * the id is taken again, when the same job is already on the board (re-added meanwhile), or on the free plan when an
+ * active application would pass the 15 active.
+ */
+export async function restoreApplication(token: string): Promise<ActionResult> {
+  const g = await guard();
+  if (isErr(g)) return g;
+  const u = verifyUndo<DeleteUndo>(token, "app-delete", g.accountId);
+  if (!u || !isStatus(u.row.status)) return { ok: false, error: "invalid" };
+  const r = u.row;
+  if (await appDb().proApplication.findUnique({ where: { id: r.id }, select: { id: true } })) return { ok: false, error: "invalid" };
+  if (r.jobSlug && (await appDb().proApplication.findFirst({ where: { accountId: g.accountId, jobSlug: r.jobSlug }, select: { id: true } }))) {
+    return { ok: false, error: "invalid" };
+  }
+  if (!g.paid && !isClosed(r.status) && !applicationRoom({ paid: false }, await activeApplications(g.accountId))) return { ok: false, error: "free_limit" };
+  await appDb().$transaction([
+    appDb().proApplication.create({
+      data: {
+        id: r.id,
+        accountId: g.accountId,
+        jobSlug: r.jobSlug,
+        externalUrl: r.externalUrl,
+        title: r.title,
+        company: r.company,
+        status: r.status,
+        appliedAt: date(r.appliedAt),
+        lastChangeAt: date(r.lastChangeAt) ?? new Date(),
+        remindAt: date(r.remindAt),
+        remindSentAt: date(r.remindSentAt),
+        eventAt: date(r.eventAt),
+        eventKind: r.eventKind,
+        cvVersionId: r.cvVersionId,
+        notes: r.notes,
+        source: r.source,
+        createdAt: date(r.createdAt) ?? new Date(),
+        preparedAt: date(r.preparedAt),
+        preparedMessage: r.preparedMessage,
+        ...(r.preparedRate != null ? { preparedRate: r.preparedRate as object } : {}),
+      },
+    }),
+    appDb().proApplicationEvent.createMany({ data: u.events.map((e) => ({ id: e.id, applicationId: r.id, from: e.from, to: e.to, at: date(e.at) ?? new Date() })) }),
+  ]);
+  return done(r.id);
 }

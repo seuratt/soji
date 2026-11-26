@@ -19,8 +19,8 @@
 5. [Componentes](#componentes)
    - [Ações: Button](#button)
    - [Cabeçalho de página: PageHeader, BackLink](#page-header)
-   - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon](#estrutura)
-   - [Controlos: Segmented, PageTabs, Field, Input, Select, Combobox, Checkbox](#controlos)
+   - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon, CountFilters, StatusDot, RowGroup](#estrutura)
+   - [Controlos: Segmented, PageTabs, Field, Input, Textarea, Select, Combobox, Checkbox](#controlos)
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, CommandDialog, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
    - [Internos](#internos)
@@ -254,7 +254,7 @@ import { PageHeader, BackLink, type PageAction, type PageMenuAction } from "@/co
 <PageHeader
   title={c.title}
   description={c.intro}
-  primary={{ label: c.add, icon: <Plus />, onSelect: () => openCapture("app") }}
+  primary={{ label: c.add, icon: <Plus />, onSelect: () => openCapture("candidatura") }}
   menuLabel={c.more}
   menu={[
     { label: c.agenda, icon: <CalendarDays />, href: appPath(locale, "/calendar") },
@@ -315,6 +315,7 @@ import { PageHeader, BackLink, type PageAction, type PageMenuAction } from "@/co
   - A linha é uma `div`; o título é o `<button>` ou `<Link>` real, esticado sobre a linha toda. Um clique em qualquer ponto ativa a linha e Cmd+clique abre a ligação num separador novo.
   - Nome acessível = título. O meta e o estado à direita são a descrição.
   - Os controlos (checkbox, ⋯, botão de estado) ficam por cima do título esticado e nunca disparam a linha. Assim não há botão dentro de botão.
+  - No telemóvel e no tablet, um botão `sm` dentro de uma linha (o botão de estado de Candidaturas) mantém o aspeto de 34 px mas ganha uma área de toque de 44 px (`::after`, APP-519).
   - Um controlo personalizado que não seja `button`, `a` ou `input` vai dentro de `<RowControl>`.
 - **Estados:** hover em `surface-2` com o chevron a avançar 3 px, pressionado em `surface-3` e anel de foco interior. As `hoverActions` aparecem no hover com rato e ficam sempre visíveis em ecrãs táteis.
 - **Meta:**
@@ -347,6 +348,34 @@ Põe um controlo personalizado por cima do alvo esticado da linha.
 - **Tom:** `neutral`, `ok`, `warn`, `no` ou `brand`.
 - **Tamanho:** `sm` tem 20 px, para usar dentro de linhas.
 - **Regras:** só para estados e etiquetas curtas, nunca como botão, e no máximo um chip colorido por linha.
+
+#### CountFilters e StatusDot · `v2/ui/count-filters.tsx` · APP-519
+```tsx
+import { CountFilters, StatusDot } from "@/components/app/v2/ui/count-filters";
+
+<CountFilters ariaLabel="Filtrar por estado" value={st} onChange={setSt}
+  items={[{ key: "SAVED", label: "Guardada", count: 3, dot: "guardada" }, { key: "OFFER", label: "Oferta", count: 1, dot: "oferta" }]} />
+<StatusDot tone="entrevista" />
+```
+- **O que é:** uma fila de mosaicos leves, cada um com um número (20/26, `num`) e um rótulo de 12 px com o ponto do estado. Cada mosaico é um botão de alternar (`aria-pressed`); carregar no que está ativo limpa o filtro (`onChange(null)`). O grupo tem `role="group"` e nome (`ariaLabel`). Kit: `#listas`, "Filtros com contagem e grupos".
+- **Estados:** hover (borda `border-strong`, `surface-2`), pressionado (escala .98, `surface-3`), foco (contorno brand), ativo (borda brand + `brand-soft`). `force` só no kit.
+- **Estreito:** scroll horizontal interno com o esbatido da biblioteca (`useEdgeFade`), mosaicos com largura mínima de 96 px e 56 px de altura (alvo de toque acima de 44).
+- **`StatusDot({ tone, size? })`:** ponto decorativo de 8 px (10 com `size="md"`) com as cores dos tokens de estado (`--v2-st-guardada` e seguintes: `guardada`, `candidatada`, `teste`, `entrevista`, `oferta`, `trabalhar`) ou `closed` (fg-3) para os estados encerrados. Vai sempre ao lado do nome do estado: a cor nunca tem significado sozinha. Tipo: `StatusDotTone`.
+- **Quando usar:** filtrar uma lista por uma de poucas categorias em que o número importa (o funil de Candidaturas). **Quando não usar:** para escolher uma vista (é o `Segmented`) ou para KPI (é o `StatStrip`).
+
+#### RowGroup · `v2/ui/row-group.tsx` · APP-519
+```tsx
+import { RowGroup } from "@/components/app/v2/ui/row-group";
+import { List } from "@/components/app/v2/ui/list";
+
+<RowGroup label="Entrevista" count={2} dot="entrevista" open={open} onOpenChange={setOpen}>
+  <List>…</List>
+</RowGroup>
+```
+- **O que é:** um grupo de linhas que recolhe. O cabeçalho é um `<button aria-expanded aria-controls>` dentro de um `h2` (ou `h3` com `headingLevel`): chevron que roda 90° ao recolher (`--v2-dur-base`), ponto do estado (`StatusDot md`), rótulo de 13/600 em maiúsculas com tracking .05em e a contagem em fg-3. Alvo de 44 px. Recolhido, o conteúdo sai do DOM.
+- **Controlado:** `open` + `onOpenChange`. O ecrã decide onde se lembra (Candidaturas guarda por conta no `localStorage`).
+- **Espaço:** 12 px entre grupos; o conteúdo é normalmente uma `List` (a única moldura).
+- **Quando usar:** listas agrupadas por estado ou categoria, em que a pessoa quer esconder grupos que não interessam. **Quando não usar:** para secções de página com título fixo (é a `Section`).
 
 #### EligibilityIcon · `v2/ui/eligibility-icon.tsx`
 `<EligibilityIcon status="warn" label="Confirma no anúncio" />`
@@ -390,6 +419,7 @@ Põe um controlo personalizado por cima do alvo esticado da linha.
 - **Input:** `icon?`, `end?`, `invalid?`, `onClear?` + `clearLabel?` e os atributos de `<input>`. Mede 40 px (44 no telemóvel). A borda usa `--v2-border-control` e o foco mostra a borda brand com um halo.
 - **Limpar (`onClear`, APP-516):** um × aparece só enquanto o campo tem valor (controlado, com `value`). Visual de 28 px, área de toque de 36 px (44 no telemóvel); `clearLabel` é obrigatório na prática ("Limpar pesquisa"). Depois de limpar, o foco fica no campo. Para pesquisa, usar `role="searchbox"` com `type="text"` (um `type="search"` desenha um segundo × do browser) e limpar também com Esc no ecrã.
 - **Helpers:** `useField()` e `focusFirstInvalid()`, para controlos novos que queiram integrar o Field.
+- **`Textarea`** (APP-519; tipo `TextareaProps`): texto de várias linhas com a mesma caixa, estados e ligação ao `Field` do `Input` (label, hint, erro, `required`, `disabled`). `rows` (5 por omissão), linhas de 22 px, só redimensiona na vertical, 16 px no telemóvel. Exemplo: `<Field label="Nota" hint="Só tu vês isto."><Textarea value={t} onChange={…} /></Field>`. Kit: `#controlos`, campo "Nota".
 
 #### Select · `v2/ui/select.tsx`
 ```tsx
@@ -574,6 +604,7 @@ Uma só porta para registar um ganho, horas, uma candidatura ou um lembrete, a p
 - **Diálogo** (`capture-dialog.tsx`): `Dialog` (folha de baixo abaixo de 900 px), título com a dica "atalho N" só em ecrã largo, `Segmented` em largura total para o tipo, formulário que troca com `v2-fade` 150 ms e mantém o que já foi escrito, botão primário `lg` em largura total com `loading`.
 - **Campos:** Ganho (plataforma em `Combobox`, valor com `inputMode="decimal"`, moeda, data, pago/pendente, trabalho quando a plataforma tem trabalhos ativos); Horas (trabalho ou plataforma em `Combobox` com grupos, horas como "3,5", "3:30" ou "45 min", data); Candidatura (vaga em `Combobox`: vagas SOJI lidas uma vez ao abrir, Tech & Startups procuradas no servidor com 250 ms de espera; sem vaga escolhida pede a empresa; estado Guardada/Candidatei-me; no Grátis, "X de 15"); Lembrete (o quê, dia, hora e atalhos "Amanhã 09:00", "Segunda", "Daqui a 7 dias").
 - **Escrita:** só pelas actions existentes (`addEntry`, `logSession`, `createApplication`, `createReminders`). Os dados de leitura vêm de `src/app/actions/app-capture.ts` (`captureContext`, `captureGoal`, `captureSojiJobs`, `captureTechJobs`).
+- **Pré-preenchimento:** `CapturePreset` = `{ platform?, workId?, what? }`; `what` é o texto do lembrete (APP-519: "Lembrete" no ⋯ de uma candidatura abre `openCapture("lembrete", { what: "Seguimento: <vaga>" })`).
 - **Depois de guardar:** fecha, `router.refresh()`, aviso com **Desfazer** (chama `deleteEntry`, `deleteSession`, `deleteApplication` ou `deleteReminder`) e evento `window` `capture:saved` com `{ type, crossedGoal }` (APP-535).
 - **Erros:** por campo antes de enviar (foco no primeiro); erro do servidor no topo do formulário com "Tentar outra vez", e o que foi escrito fica.
 - **Plano:** tipos que o plano não inclui mostram um cadeado no segmentado e, no lugar do formulário, a explicação e a ligação "Ver planos" (nunca um botão cinzento com aspeto de primário). Candidaturas no Grátis param às 15 ativas. Aberto pela tecla N ou pelo +, o diálogo abre no primeiro tipo que o plano permite (no Grátis, Candidatura); um tipo pedido por um ecrã fica, para explicar o bloqueio. Enquanto o plano não é conhecido, o corpo mostra um esqueleto.
@@ -745,7 +776,9 @@ export function GoalDialog({ month, open, onOpenChange }: { month: string; open:
 Num ecrã real, o código de erro (`r.error`) passa por um mapa de mensagens do copy, e nunca se mostra o código em bruto.
 
 ### 7.4 Mudar estado ou apagar, com Desfazer
-⋯ na linha, `Menu` e `useUndoable`. A ação real corre logo e o Desfazer chama a inversa. Usa `focusAfter` quando a linha sai da vista atual. Apagar segue o mesmo padrão, com a ação inversa de repor (APP-519 cria `restoreApplication`).
+⋯ na linha, `Menu` e `useUndoable`. A ação real corre logo e o Desfazer chama a inversa. Usa `focusAfter` quando a linha sai da vista atual. Apagar segue o mesmo padrão, com a ação inversa de repor.
+
+**Desfazer exato (APP-519):** quando a ação inversa não consegue reconstruir o estado anterior sozinha (uma mudança de estado mexe em datas e no histórico; apagar leva o histórico), a action devolve um **token de desfazer assinado** (`src/lib/app/undo-token.ts`: `signUndo(kind, accountId, payload)` / `verifyUndo`, HMAC com o segredo da app, só para a mesma conta e o mesmo tipo, válido 15 min). O browser guarda-o só enquanto o aviso vive e manda-o à inversa. Em Candidaturas: `moveApplication` → `undoMove(token)` repõe os campos anteriores, apaga o evento de histórico que escreveu e o trabalho que abriu (se nada foi registado nele) e recusa se a candidatura já mudou outra vez; `removeApplication` → `restoreApplication(token)` recria a linha com o mesmo id, campos e histórico. Sem mudança de schema e nada guardado no servidor.
 
 ```tsx
 "use client";
@@ -824,6 +857,7 @@ Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que a
 
 - **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
 - **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 (`/matches` sem escrever `view`, porque Para ti já é a vista de omissão; APP-518 QA M8) e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
+- **Candidaturas (APP-519/520):** `V2_SCREENS.applications` continua `false` até ao APP-520 (quadro e painel). Para ver o ecrã v2 em desenvolvimento: `?ui=v2&v2ready=applications`.
 - **Vagas (APP-515 a 518):** `V2_SCREENS.jobs = true` desde o APP-518. Contas em v2 veem o ecrã v2 de Vagas (§7.9) sem `?v2ready`, e o shell deixa de mostrar os separadores v1 de Vagas. "Verificar proposta" (`/app/scam-check`), que era um separador, passa para o ⋯ do cabeçalho de Vagas ("Verificar uma proposta"), além do ⌘K e do ⋯ do painel. O v1 não muda.
 
 ### 7.9 Ecrãs v2 (`v2/screens/`)
@@ -899,6 +933,15 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **Forçar cada estado para capturas:** `scripts/ux/job-panel-states.mjs` (só base de dados local) explica que vaga e conta mostra cada estado e, com `up [running] [pro] [listing]` / `down`, cria e repõe exatamente: uma preparação RUNNING na conta trial (estados `running` e `quota`), a semana grátis usada na conta Grátis (`pro`) e o switch `job_prep_enabled` desligado (`listing`). O `report.json` do banco de capturas junta as várias corridas na mesma pasta (`runs` + capturas).
 - Dados: `SojiJob` (`src/lib/app/jobs-feed.ts`) traz agora `location` e `remote`. Regras puras em `src/lib/app/format-pay.ts` e `src/lib/app/job-row.ts`, com testes.
 
+**Candidaturas** · `v2/screens/applications/` · APP-519 (decisão R3.2: lista agrupada por omissão em todas as larguras; o quadro e o painel são o APP-520)
+- `ApplicationsScreen` (`applications-screen.tsx`): `PageHeader` ("Candidaturas"; descrição "Tudo o que guardaste ou a que te candidataste." ou, no Grátis, "X de 15 candidaturas ativas no plano Grátis." e, a 15/15, a explicação de como juntar outra; primário "+ Candidatura" → `openCapture("candidatura")`, que explica o limite do Grátis, nunca um botão cinzento; ⋯ com Agenda, Treino de entrevista (planos pagos) e Exportar CSV) → `CountFilters` com os 6 estados vivos (Guardada, Candidatada, Teste, Entrevista, Oferta, A trabalhar), cada um um filtro `?st=` (`pushState`: voltar desfaz) → pesquisa `?q=` (`Input` com lupa e ×, 250 ms, `replaceState`, Esc limpa) → grupos.
+- Grupos (`src/lib/app/applications-view.ts`, regras puras com testes): ordem de urgência Entrevista, Oferta, Candidatada, Teste, Guardada, A trabalhar e, no fim, **Encerradas** (rejeitada, sem resposta, desisti), recolhido por omissão (decisão do Lead 26/11: o ticket não dizia onde ficavam os estados encerrados). Grupos vazios não aparecem; dentro de cada grupo, a mais recente primeiro. Cada grupo é um `RowGroup` com uma `List .v2-stagger`; os grupos recolhidos ficam por conta no `localStorage` (`soji.apps.collapsed.<hash da conta>`, com try/catch). Filtrar por um estado abre o grupo dele. Região viva `sr-only` com "N candidaturas".
+- Linha (`ApplicationRow`, `application-row.tsx`): título; meta = empresa · data (`fmtDate list`, fuso da conta) · nota de estado (`statusNote`): entrevista ou teste marcado ("Entrevista · terça, 1 dez, 15:00", com `fmtTime`), "Sem resposta há 19 dias" em warn (Candidatada há ≥ 7 dias) ou "Preparação pronta". À direita, o **botão de estado** (secundário `sm`, ponto + estado + chevron; 136 px de largura mínima a partir de 560 px, para alinhar) abre o `Menu` "Mover para" (os outros estados vivos) + "Encerrar como" (os encerrados). Abaixo de 560 px o botão mostra só o ponto e o chevron, porque o cabeçalho do grupo já diz o estado; o nome acessível é sempre "<estado>, mudar estado". ⋯ (`hoverActions`): Abrir vaga, Nota (`NoteDialog` com `Textarea`, `updateApplication`), Lembrete (`openCapture("lembrete", { what })`), Apagar (`danger`).
+- Clique na linha: abre a vaga em Vagas v2 (`/jobs?job=<slug>`, que abre o painel da vaga) ou o anúncio externo num separador novo; sem nenhum dos dois, a linha não é clicável. O APP-520 troca isto pelo painel da candidatura (`?app=`).
+- Mudar de estado e apagar (`useUndoable`, tokens de desfazer do §7.4): a ação real corre logo; se a linha sai da vista, anima com `.v2-removing` (`--v2-dur-base`, instantâneo com reduzir movimento) e o foco vai para a linha seguinte, a anterior ou o cabeçalho do grupo (escolhido antes da mudança). Aviso "Movida para X" / "Candidatura apagada" com Desfazer. Mover para A trabalhar pela primeira vez abre o `HiredDialog` (tarifa e dia de pagamento, `setupHired`, como no v1). Chegar a Oferta dispara `window` `applications:offer` (`APPLICATION_OFFER_EVENT`, `{ id, title, company }`) para a celebração do APP-535. No Grátis, trazer uma encerrada de volta a um estado vivo ou repor uma apagada para lá das 15 ativas é recusado com a explicação do limite.
+- Vazio (sem candidaturas): `EmptyState` com a ilustração `applications`, "Ainda não guardaste candidaturas", primário "Ver vagas para ti" ("Ver vagas" no Grátis, que não tem Para ti) e ghost "Adicionar à mão". Sem resultados: "Nenhuma candidatura com «q»" + "Limpar pesquisa", ou "Nada em <estado>" + "Ver todas".
+- Capturas com dados variados: `node scripts/ux/apps-states.mjs up` / `down` (só base local) junta 7 candidaturas às contas trial e Grátis de teste e tira-as depois.
+
 <a id="novo-componente"></a>
 ## 8. Acrescentar um componente
 
@@ -930,7 +973,8 @@ Um token novo segue o mesmo caminho: valor em claro e escuro em `app-v2.css`, li
   - `fmtDate(d, "list" | "detail" | "full", locale)`, por exemplo "12 nov", "quinta, 12 nov", "quinta-feira, 26 de novembro";
   - `fmtRelative(d, locale)`, por exemplo "há 2 dias";
   - `fmtMoney(cêntimos, moeda, locale, { sign })`, por exemplo "1 592,67 €";
-  - `fmtHours(minutos, locale)`, por exemplo "3,5 h".
+  - `fmtHours(minutos, locale)`, por exemplo "3,5 h";
+  - `fmtTime(d, locale, { timeZone })`, por exemplo "15:00" (24 h, fuso da conta; APP-519).
   - Tarifa de uma vaga: `formatPay(job, locale)` de `src/lib/app/format-pay.ts`, por exemplo "45–60 US$/h", "14 €/h", "$45–60/h" (en), "90–120 k US$/ano"; o período deduz-se do valor (< 1 000 por hora, < 20 000 por mês, acima por ano); nas vagas Tech & Startups mostra o texto do anúncio, cortado com "…" a 40 caracteres (`PAY_TEXT_MAX`); sem tarifa devolve `null`.
 - **Proibido:** emoji na interface (incluindo bandeiras de moeda). Ícones só Lucide.
 - **Honestidade:** nenhum texto promete resultados nem mostra contadores inventados.

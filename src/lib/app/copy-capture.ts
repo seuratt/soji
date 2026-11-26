@@ -12,7 +12,7 @@ type C = {
   horas: { target: string; targetPlaceholder: string; worksGroup: string; platformsGroup: string; hours: string; hoursHint: string; date: string; saved: string };
   candidatura: { job: string; jobPlaceholder: string; sojiGroup: string; techGroup: string; searching: string; notFound: string; company: string; status: string; saved_: string; applied: string; room: string; saved: string };
   lembrete: { what: string; whatPlaceholder: string; date: string; time: string; quick: string; tomorrow: string; monday: string; week: string; saved: string };
-  errors: { required: string; amount: string; hours: string; dateFuture: string; dateOld: string; datePast: string; signedOut: string; forbidden: string; invalid: string; freeLimit: string; notFound: string; rateLimited: string; generic: string; retry: string };
+  errors: { required: string; amount: string; hours: string; dateFuture: string; dateFuturePaid: string; dateTooFar: string; dateOld: string; datePast: string; signedOut: string; forbidden: string; invalid: string; freeLimit: string; notFound: string; rateLimited: string; generic: string; retry: string };
 };
 
 export const CAPTURE_COPY: Record<AppLocale, C> = {
@@ -39,6 +39,8 @@ export const CAPTURE_COPY: Record<AppLocale, C> = {
       amount: "Type an amount above 0.",
       hours: "Type the hours as 3.5, 3:30 or 45 min.",
       dateFuture: "Pick today or an earlier day.",
+      dateFuturePaid: "A paid earning is today or earlier. Not paid yet? Choose Pending.",
+      dateTooFar: "A pending payment can be at most a year ahead.",
       dateOld: "Pick a day in the last 10 years.",
       datePast: "Pick today or a later day.",
       signedOut: "Your session ended. Sign in again.",
@@ -74,6 +76,8 @@ export const CAPTURE_COPY: Record<AppLocale, C> = {
       amount: "Escreve um valor maior do que 0.",
       hours: "Escreve as horas como 3,5, 3:30 ou 45 min.",
       dateFuture: "Escolhe hoje ou um dia anterior.",
+      dateFuturePaid: "Um ganho pago é de hoje ou antes. Ainda não recebeste? Escolhe Pendente.",
+      dateTooFar: "Um pagamento pendente pode ser no máximo daqui a um ano.",
       dateOld: "Escolhe um dia dos últimos 10 anos.",
       datePast: "Escolhe hoje ou um dia a seguir.",
       signedOut: "A tua sessão terminou. Entra outra vez.",
@@ -109,6 +113,8 @@ export const CAPTURE_COPY: Record<AppLocale, C> = {
       amount: "Escribe un importe mayor que 0.",
       hours: "Escribe las horas como 3,5, 3:30 o 45 min.",
       dateFuture: "Elige hoy o un día anterior.",
+      dateFuturePaid: "Un ingreso pagado es de hoy o antes. ¿Aún no cobrado? Elige Pendiente.",
+      dateTooFar: "Un pago pendiente puede ser como mucho dentro de un año.",
       dateOld: "Elige un día de los últimos 10 años.",
       datePast: "Elige hoy o un día posterior.",
       signedOut: "Tu sesión ha terminado. Vuelve a entrar.",

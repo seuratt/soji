@@ -9,14 +9,14 @@ import { getEcbHistory, FX_CURRENCIES, type FxDay } from "@/lib/app/fx";
 import { rateOn } from "@/lib/app/fx-rate";
 import { seal } from "@/lib/app/secret-box";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { accountToday, loggedDateOk } from "@/lib/app/date-guards";
+import { accountToday, entryDateError, type EntryDateError } from "@/lib/app/date-guards";
 
 /**
  * Finance actions (APP-221/222/224). `finance:edit` = paid plans; every row is checked against the account.
  * The exchange rate is frozen when an entry is saved: ECB reference rate of that day (or the last published before it),
  * falling back to the live feed of the public calculator. If no rate exists, the entry is kept but left out of the totals.
  */
-export type FinResult = { ok: true; id?: string; count?: number } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "rate_limited" };
+export type FinResult = { ok: true; id?: string; count?: number } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "rate_limited" | EntryDateError };
 
 const CURRENCIES = FX_CURRENCIES as readonly string[];
 const entrySchema = z.object({
@@ -83,8 +83,9 @@ export async function addEntry(input: EntryInput): Promise<FinResult> {
   if (typeof a === "string") return { ok: false, error: a };
   const p = entrySchema.safeParse(input);
   if (!p.success) return { ok: false, error: "invalid" };
-  // APP-513 QA F1: an entry is something that already happened (never after today in the account's zone, not absurdly old).
-  if (!loggedDateOk(p.data.date, accountToday(a.timezone))) return { ok: false, error: "invalid" };
+  // APP-513: paid earnings and expenses are today or earlier; a pending earning may be up to 365 days ahead (account zone).
+  const dateError = entryDateError(p.data.date, accountToday(a.timezone), p.data);
+  if (dateError) return { ok: false, error: dateError };
   p.data.workId = await ownWork(a.id, p.data.workId);
   const row = await appDb().finEntry.create({ data: await toRow(a.id, a.financeCurrency, p.data) });
   return done({ id: row.id });
@@ -97,6 +98,9 @@ export async function updateEntry(id: string, input: EntryInput): Promise<FinRes
   if (!p.success) return { ok: false, error: "invalid" };
   const old = await appDb().finEntry.findFirst({ where: { id, accountId: a.id } });
   if (!old) return { ok: false, error: "not_found" };
+  // Same date rules as addEntry (APP-513).
+  const dateError = entryDateError(p.data.date, accountToday(a.timezone), p.data);
+  if (dateError) return { ok: false, error: dateError };
   p.data.workId = p.data.workId === undefined ? old.workId : await ownWork(a.id, p.data.workId);
   const data = await toRow(a.id, old.baseCurrency, p.data);
   // Keep the stored note when the edit form did not send one.

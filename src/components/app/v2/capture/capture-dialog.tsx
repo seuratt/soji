@@ -21,7 +21,7 @@ import { addEntry, deleteEntry } from "@/app/actions/app-finance";
 import { deleteSession, logSession } from "@/app/actions/app-platforms";
 import { createApplication, deleteApplication } from "@/app/actions/app-applications";
 import { createReminders, deleteReminder } from "@/app/actions/app-reminders";
-import { addDays, CAPTURE_TYPES, crossedGoal, dateError, errorKey, lockReason, nextMonday, parseAmount, resolveType, type CaptureType } from "./capture-logic";
+import { addDays, CAPTURE_TYPES, crossedGoal, dateError, errorKey, lockReason, maxDate, nextMonday, parseAmount, resolveType, type CaptureType } from "./capture-logic";
 import { comboboxMatches } from "../ui/combobox";
 import { Skeleton } from "../ui/skeleton";
 
@@ -51,12 +51,15 @@ type Form = {
   what: string;
   remDate: string;
   remTime: string;
+  /** The person changed the date (then a fresh context never replaces it). */
+  dateTouched: boolean;
+  remDateTouched: boolean;
 };
 type Errors = Partial<Record<"platform" | "amount" | "target" | "hours" | "job" | "what" | "date", string>>;
 
 const emptyForm = (today: string): Form => ({
   platform: "", amount: "", currency: "", date: today, workId: "", status: "PAID", target: "", targetWorkId: "", hours: "",
-  job: "", jobSlug: "", company: "", appStatus: "SAVED", what: "", remDate: today, remTime: "",
+  job: "", jobSlug: "", company: "", appStatus: "SAVED", what: "", remDate: today, remTime: "", dateTouched: false, remDateTouched: false,
 });
 
 export function readLastType(): string | null {
@@ -90,7 +93,8 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
   const run = useUndoable();
   const wide = useAppWidth() === "wide";
   const [ctx, setCtx] = React.useState<CaptureContext | null>(null);
-  const [form, setForm] = React.useState<Form>(() => emptyForm(new Date().toISOString().slice(0, 10)));
+  // No date until the account context arrives: "today" is the account's time zone, never the browser's UTC (QA R1).
+  const [form, setForm] = React.useState<Form>(() => emptyForm(""));
   const [errors, setErrors] = React.useState<Errors>({});
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -108,8 +112,8 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
       setForm((f) => ({
         ...f,
         currency: f.currency || r.lastCurrency,
-        date: f.date || r.today,
-        remDate: f.remDate || r.today,
+        date: f.dateTouched ? f.date : r.today,
+        remDate: f.remDateTouched ? f.remDate : r.today,
         platform: preset?.platform ?? f.platform,
         target: preset?.platform ?? f.target,
         workId: preset?.workId ?? f.workId,
@@ -157,11 +161,11 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
   };
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
-    setForm((f) => ({ ...f, [k]: v }));
+    setForm((f) => ({ ...f, [k]: v, ...(k === "date" ? { dateTouched: true } : k === "remDate" ? { remDateTouched: true } : {}) }));
     clearError(k);
   };
   const lock = lockReason(type, ctx);
-  const today = ctx?.today ?? form.date;
+  const today = ctx?.today ?? "";
 
   const changeType = (t: CaptureType) => {
     onTypeChange(t);
@@ -197,7 +201,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
       if (!form.what.trim()) e.what = c.errors.required;
     }
     if (type !== "candidatura") {
-      const d = dateError(type, type === "lembrete" ? form.remDate : form.date, today);
+      const d = dateError(type, type === "lembrete" ? form.remDate : form.date, today, form.status);
       if (d) e.date = c.errors[d];
     }
     return e;
@@ -349,7 +353,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
                 </div>
                 <div className="v2-capture-row">
                   <Field label={c.ganho.date} error={errors.date} required id="cap-date">
-                    <Input type="date" value={form.date} min={addDays(today, -3650)} max={today} onChange={(e) => set("date", e.target.value)} />
+                    <Input type="date" value={form.date} min={addDays(today, -3650)} max={maxDate(type, today, form.status)} onChange={(e) => set("date", e.target.value)} />
                   </Field>
                   <Field label={c.ganho.status}>
                     <Segmented<"PAID" | "PENDING">
@@ -357,7 +361,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
                       block
                       ariaLabel={c.ganho.status}
                       value={form.status}
-                      onChange={(v) => set("status", v)}
+                      onChange={(v) => { set("status", v); clearError("date"); }}
                       options={[
                         { value: "PAID", label: c.ganho.paid },
                         { value: "PENDING", label: c.ganho.pending },
@@ -391,7 +395,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
                     <Input inputMode="decimal" autoComplete="off" value={form.hours} onChange={(e) => set("hours", e.target.value)} className="num" />
                   </Field>
                   <Field label={c.horas.date} error={errors.date} required id="cap-date">
-                    <Input type="date" value={form.date} min={addDays(today, -3650)} max={today} onChange={(e) => set("date", e.target.value)} />
+                    <Input type="date" value={form.date} min={addDays(today, -3650)} max={maxDate(type, today, form.status)} onChange={(e) => set("date", e.target.value)} />
                   </Field>
                 </div>
               </>
@@ -441,13 +445,13 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
                   </Field>
                 </div>
                 <div className="v2-capture-quick" role="group" aria-label={c.lembrete.quick}>
-                  <Button type="button" variant="secondary" size="sm" onClick={() => setForm((f) => ({ ...f, remDate: addDays(today, 1), remTime: "09:00" }))}>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setForm((f) => ({ ...f, remDate: addDays(today, 1), remTime: "09:00", remDateTouched: true }))}>
                     {c.lembrete.tomorrow}
                   </Button>
-                  <Button type="button" variant="secondary" size="sm" onClick={() => setForm((f) => ({ ...f, remDate: nextMonday(today), remTime: f.remTime || "09:00" }))}>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setForm((f) => ({ ...f, remDate: nextMonday(today), remTime: f.remTime || "09:00", remDateTouched: true }))}>
                     {c.lembrete.monday}
                   </Button>
-                  <Button type="button" variant="secondary" size="sm" onClick={() => setForm((f) => ({ ...f, remDate: addDays(today, 7) }))}>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setForm((f) => ({ ...f, remDate: addDays(today, 7), remDateTouched: true }))}>
                     {c.lembrete.week}
                   </Button>
                 </div>

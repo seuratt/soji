@@ -38,6 +38,7 @@ export function parseAmount(raw: string): number | null {
 
 /** YYYY-MM-DD plus `days`, in UTC (the date strings carry no time zone). */
 export function addDays(ymd: string, days: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return "";
   const d = new Date(`${ymd}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
@@ -55,24 +56,21 @@ export function crossedGoal(before: { targetCents: number; paidCents: number } |
   return before.paidCents < before.targetCents && after.paidCents >= after.targetCents;
 }
 
-export type ServerError = "signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" | "rate_limited";
-export function errorKey(e: string | undefined): "signedOut" | "forbidden" | "notFound" | "invalid" | "freeLimit" | "rateLimited" | "generic" {
-  switch (e) {
-    case "signed_out":
-      return "signedOut";
-    case "forbidden":
-      return "forbidden";
-    case "not_found":
-      return "notFound";
-    case "invalid":
-      return "invalid";
-    case "free_limit":
-      return "freeLimit";
-    case "rate_limited":
-      return "rateLimited";
-    default:
-      return "generic";
-  }
+export type ServerError = "signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" | "rate_limited" | "date_future_paid" | "date_too_far" | "date_too_old";
+export type ErrorKey = "signedOut" | "forbidden" | "notFound" | "invalid" | "freeLimit" | "rateLimited" | "dateFuturePaid" | "dateTooFar" | "dateOld" | "generic";
+const ERROR_KEYS: Record<ServerError, ErrorKey> = {
+  signed_out: "signedOut",
+  forbidden: "forbidden",
+  not_found: "notFound",
+  invalid: "invalid",
+  free_limit: "freeLimit",
+  rate_limited: "rateLimited",
+  date_future_paid: "dateFuturePaid",
+  date_too_far: "dateTooFar",
+  date_too_old: "dateOld",
+};
+export function errorKey(e: string | undefined): ErrorKey {
+  return (e && ERROR_KEYS[e as ServerError]) || "generic";
 }
 
 /** The type to open with: the asked one, else the last used (if still known), else "ganho". */
@@ -90,13 +88,30 @@ export function resolveType(type: CaptureType, asked: boolean, a: CaptureAccess 
   return CAPTURE_TYPES.find((t) => !lockReason(t, a)) ?? type;
 }
 
-/** Date rules of the form, mirroring the server (APP-513 QA F1). Returns the error key or null. */
-export function dateError(type: CaptureType, ymd: string, today: string): "required" | "dateFuture" | "dateOld" | "datePast" | null {
+/**
+ * Date rules of the form, mirroring the server (`src/lib/app/date-guards.ts`; product decision 26/11/2026). Returns the
+ * error key or null. Paid earnings and hours: today or earlier (10 years back at most). Pending earnings: up to 365 days
+ * ahead. One-off reminders: today or later.
+ */
+export function dateError(
+  type: CaptureType,
+  ymd: string,
+  today: string,
+  status: "PAID" | "PENDING" = "PAID",
+): "required" | "dateFuture" | "dateFuturePaid" | "dateTooFar" | "dateOld" | "datePast" | null {
   if (!ymd) return "required";
   if (type === "lembrete") return ymd < today ? "datePast" : null;
   if (type === "ganho" || type === "horas") {
-    if (ymd > today) return "dateFuture";
     if (ymd < addDays(today, -3650)) return "dateOld";
+    if (type === "ganho" && status === "PENDING") return ymd > addDays(today, 365) ? "dateTooFar" : null;
+    if (ymd > today) return type === "ganho" ? "dateFuturePaid" : "dateFuture";
   }
   return null;
+}
+
+/** Latest date the form offers for a type (input `max`). */
+export function maxDate(type: CaptureType, today: string, status: "PAID" | "PENDING" = "PAID"): string | undefined {
+  if (type === "ganho") return status === "PENDING" ? addDays(today, 365) : today;
+  if (type === "horas") return today;
+  return undefined;
 }

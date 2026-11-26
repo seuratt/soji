@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, crossedGoal, dateError, errorKey, initialType, lockReason, nextMonday, parseAmount, resolveType, type CaptureAccess } from "./capture-logic";
+import { addDays, crossedGoal, dateError, errorKey, initialType, lockReason, maxDate, nextMonday, parseAmount, resolveType, type CaptureAccess } from "./capture-logic";
 import { comboboxMatches, comboboxStep } from "../ui/combobox";
 
 const access = (o: Partial<CaptureAccess> = {}): CaptureAccess => ({
@@ -116,17 +116,34 @@ describe("resolveType (free plan opens on an allowed type)", () => {
   });
 });
 
-describe("dateError (mirrors the server, QA F1)", () => {
+describe("dateError (mirrors the server, QA F1/R1)", () => {
   const today = "2026-11-26";
-  it("earnings and hours: not in the future, not older than 10 years", () => {
+  it("paid earnings and hours: not in the future, not older than 10 years", () => {
     expect(dateError("ganho", "2026-11-26", today)).toBeNull();
-    expect(dateError("ganho", "2026-11-27", today)).toBe("dateFuture");
+    expect(dateError("ganho", "2026-11-27", today)).toBe("dateFuturePaid");
     expect(dateError("horas", "2099-01-01", today)).toBe("dateFuture");
     expect(dateError("ganho", "2010-01-01", today)).toBe("dateOld");
     expect(dateError("horas", "", today)).toBe("required");
   });
+  it("pending earnings: up to 365 days ahead", () => {
+    expect(dateError("ganho", "2026-12-15", today, "PENDING")).toBeNull();
+    expect(dateError("ganho", "2027-11-26", today, "PENDING")).toBeNull();
+    expect(dateError("ganho", "2027-11-27", today, "PENDING")).toBe("dateTooFar");
+  });
   it("reminders: today or later", () => {
     expect(dateError("lembrete", "2026-11-26", today)).toBeNull();
     expect(dateError("lembrete", "2020-01-01", today)).toBe("datePast");
+  });
+  it("maxDate follows the status", () => {
+    expect(maxDate("ganho", today)).toBe(today);
+    expect(maxDate("ganho", today, "PENDING")).toBe("2027-11-26");
+    expect(maxDate("horas", today)).toBe(today);
+    expect(maxDate("lembrete", today)).toBeUndefined();
+    expect(addDays("", 3)).toBe("");
+  });
+  it("server date codes map to their own messages", () => {
+    expect(errorKey("date_future_paid")).toBe("dateFuturePaid");
+    expect(errorKey("date_too_far")).toBe("dateTooFar");
+    expect(errorKey("date_too_old")).toBe("dateOld");
   });
 });

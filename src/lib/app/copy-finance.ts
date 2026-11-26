@@ -21,7 +21,7 @@ type C = {
   csv: { title: string; intro: string; choose: string; map: string; columns: Record<"date" | "amount" | "currency" | "platform" | "hours" | "status", string>; none: string; preview: string; import: string; done: string; kind: string; defaultCurrency: string };
   disclaimer: string;
   saved: string;
-  errors: Record<"signed_out" | "forbidden" | "not_found" | "invalid" | "rate_limited", string>;
+  errors: Record<"signed_out" | "forbidden" | "not_found" | "invalid" | "rate_limited" | "date_future_paid" | "date_too_far" | "date_too_old", string>;
   locked: { title: string; body: string };
   readOnly: string;
 };
@@ -47,7 +47,7 @@ export const FINANCE_COPY: Record<AppLocale, C> = {
     csv: { title: "Import from CSV", intro: "Export your payments from the platform as CSV, then match the columns. Up to 2 000 rows; repeated rows are skipped.", choose: "Choose CSV file", map: "Which column is…", columns: { date: "Date", amount: "Amount", currency: "Currency", platform: "Platform", hours: "Hours", status: "Status" }, none: "— none —", preview: "{n} rows ready", import: "Import", done: "{n} entries imported", kind: "These rows are", defaultCurrency: "Currency when the file has none" },
     disclaimer: "This is a personal record. It is not accounting or tax advice; for taxes, talk to a certified accountant.",
     saved: "Saved",
-    errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That entry no longer exists.", invalid: "Check the fields and try again.", rate_limited: "Too many imports. Try again later." },
+    errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That entry no longer exists.", invalid: "Check the fields and try again.", rate_limited: "Too many imports. Try again later.", date_future_paid: "A paid entry can't be in the future. Mark it as pending or pick today or earlier.", date_too_far: "A pending payment can be at most a year ahead.", date_too_old: "Pick a date in the last 10 years." },
     locked: { title: "Keep track of what you earn", body: "Income per platform and currency, real hourly rate, expenses and a monthly goal." },
     readOnly: "Read-only: you can still see and export your records. Renew to add new ones.",
   },
@@ -71,7 +71,7 @@ export const FINANCE_COPY: Record<AppLocale, C> = {
     csv: { title: "Importar de CSV", intro: "Exporta os pagamentos da plataforma em CSV e liga as colunas. Até 2 000 linhas; linhas repetidas são ignoradas.", choose: "Escolher ficheiro CSV", map: "Que coluna é…", columns: { date: "Data", amount: "Valor", currency: "Moeda", platform: "Plataforma", hours: "Horas", status: "Estado" }, none: "— nenhuma —", preview: "{n} linhas prontas", import: "Importar", done: "{n} registos importados", kind: "Estas linhas são", defaultCurrency: "Moeda quando o ficheiro não tem" },
     disclaimer: "Isto é um registo pessoal. Não é contabilidade nem aconselhamento fiscal; para impostos, fala com um contabilista certificado.",
     saved: "Guardado",
-    errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Esse registo já não existe.", invalid: "Verifica os campos e tenta outra vez.", rate_limited: "Demasiadas importações. Tenta mais tarde." },
+    errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Esse registo já não existe.", invalid: "Verifica os campos e tenta outra vez.", rate_limited: "Demasiadas importações. Tenta mais tarde.", date_future_paid: "Um registo pago não pode ter data futura. Marca-o como pendente ou escolhe hoje ou antes.", date_too_far: "Um pagamento pendente pode ser no máximo daqui a um ano.", date_too_old: "Escolhe uma data dos últimos 10 anos." },
     locked: { title: "Acompanha o que ganhas", body: "Ganhos por plataforma e moeda, €/hora real, despesas e uma meta mensal." },
     readOnly: "Só leitura: continuas a ver e a exportar os registos. Renova para juntar novos.",
   },
@@ -95,7 +95,7 @@ export const FINANCE_COPY: Record<AppLocale, C> = {
     csv: { title: "Importar desde CSV", intro: "Exporta los pagos de la plataforma en CSV y une las columnas. Hasta 2 000 filas; las repetidas se ignoran.", choose: "Elegir archivo CSV", map: "Qué columna es…", columns: { date: "Fecha", amount: "Importe", currency: "Moneda", platform: "Plataforma", hours: "Horas", status: "Estado" }, none: "— ninguna —", preview: "{n} filas listas", import: "Importar", done: "{n} registros importados", kind: "Estas filas son", defaultCurrency: "Moneda cuando el archivo no la tiene" },
     disclaimer: "Esto es un registro personal. No es contabilidad ni asesoramiento fiscal; para impuestos, habla con un asesor certificado.",
     saved: "Guardado",
-    errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Ese registro ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", rate_limited: "Demasiadas importaciones. Inténtalo más tarde." },
+    errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Ese registro ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", rate_limited: "Demasiadas importaciones. Inténtalo más tarde.", date_future_paid: "Un registro pagado no puede tener fecha futura. Márcalo como pendiente o elige hoy o antes.", date_too_far: "Un pago pendiente puede ser como mucho dentro de un año.", date_too_old: "Elige una fecha de los últimos 10 años." },
     locked: { title: "Controla lo que ganas", body: "Ingresos por plataforma y moneda, €/hora real, gastos y una meta mensual." },
     readOnly: "Solo lectura: puedes seguir viendo y exportando tus registros. Renueva para añadir nuevos.",
   },

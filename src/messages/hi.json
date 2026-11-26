@@ -753,7 +753,8 @@
     "guideLink": "गाइड पढ़ें: {title}",
     "headlinePaid": "{headline} (घंटे के हिसाब से भुगतान)",
     "remoteHourly": "भूमिकाएँ रिमोट और घंटे के हिसाब से भुगतान वाली हैं।",
-    "remote": "भूमिकाएँ रिमोट हैं।"
+    "remote": "भूमिकाएँ रिमोट हैं।",
+    "metaDescriptionNoHourly": "{count, plural, one {# खुली भूमिका} other {# खुली भूमिकाएँ}}: {name}। रोज़ जाँचा जाता है, मुफ़्त।"
   },
   "alertCapture": {
     "eyebrow": "साप्ताहिक अलर्ट",

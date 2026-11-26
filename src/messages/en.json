@@ -753,7 +753,8 @@
     "guideLink": "Read the guide: {title}",
     "headlinePaid": "{headline} (Paid Hourly)",
     "remoteHourly": "Roles are remote and paid by the hour.",
-    "remote": "Roles are remote."
+    "remote": "Roles are remote.",
+    "metaDescriptionNoHourly": "{count, plural, one {# open role} other {# open roles}}: {name}. Checked daily, free."
   },
   "alertCapture": {
     "eyebrow": "Weekly alerts",

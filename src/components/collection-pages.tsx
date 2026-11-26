@@ -110,7 +110,10 @@ export async function roleMetadata(locale: string, role: string, page: number): 
   const headline = roleHeadline(data, locale, t);
   return {
     title: (headline ?? t("metaTitle", { name })) + suffix,
-    description: t("metaDescription", { count: data.stats.count, name, pay: pay ? `${tb("payRange", pay)} ` : "" }),
+    // Hourly pay (range and "hourly pay shown") is mentioned only when every listed role shows hourly USD pay.
+    description: everyRoleShowsHourlyPay(data.jobs)
+      ? t("metaDescription", { count: data.stats.count, name, pay: pay ? `${tb("payRange", pay)} ` : "" })
+      : t("metaDescriptionNoHourly", { count: data.stats.count, name }),
     alternates: pageAlternates(locale, withPage(`jobs/role/${role}`, page)),
     robots: data.indexable ? undefined : { index: false, follow: true },
   };

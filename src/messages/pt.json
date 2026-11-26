@@ -753,7 +753,8 @@
     "guideLink": "Ler o guia: {title}",
     "headlinePaid": "{headline} (Pagas à Hora)",
     "remoteHourly": "As vagas são remotas e pagas à hora.",
-    "remote": "As vagas são remotas."
+    "remote": "As vagas são remotas.",
+    "metaDescriptionNoHourly": "{count, plural, one {# vaga aberta} other {# vagas abertas}}: {name}. Verificado todos os dias, grátis."
   },
   "alertCapture": {
     "eyebrow": "Alertas semanais",

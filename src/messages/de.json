@@ -753,7 +753,8 @@
     "guideLink": "Zum Ratgeber: {title}",
     "headlinePaid": "{headline} (stundenweise bezahlt)",
     "remoteHourly": "Die Stellen sind remote und stundenweise bezahlt.",
-    "remote": "Die Stellen sind remote."
+    "remote": "Die Stellen sind remote.",
+    "metaDescriptionNoHourly": "{count, plural, one {# offene Stelle} other {# offene Stellen}}: {name}. Täglich geprüft, kostenlos."
   },
   "alertCapture": {
     "eyebrow": "Wöchentliche Alerts",

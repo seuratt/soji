@@ -753,7 +753,8 @@
     "guideLink": "Leggi la guida: {title}",
     "headlinePaid": "{headline} (pagati a ore)",
     "remoteHourly": "Le offerte sono da remoto e pagate a ore.",
-    "remote": "Le offerte sono da remoto."
+    "remote": "Le offerte sono da remoto.",
+    "metaDescriptionNoHourly": "{count, plural, one {# offerta aperta} other {# offerte aperte}}: {name}. Verificata ogni giorno, gratis."
   },
   "alertCapture": {
     "eyebrow": "Avvisi settimanali",

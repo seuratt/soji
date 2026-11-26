@@ -753,7 +753,8 @@
     "guideLink": "Leer la guía: {title}",
     "headlinePaid": "{headline} (Pago por Hora)",
     "remoteHourly": "Los puestos son remotos y pagados por hora.",
-    "remote": "Los puestos son remotos."
+    "remote": "Los puestos son remotos.",
+    "metaDescriptionNoHourly": "{count, plural, one {# oferta abierta} other {# ofertas abiertas}}: {name}. Verificado a diario, gratis."
   },
   "alertCapture": {
     "eyebrow": "Alertas semanales",

@@ -99,6 +99,7 @@ export function JobsFeed({
   statusLabel,
   now,
   prepared = {},
+  proMonthCents = null,
 }: {
   jobs: SojiJob[];
   c: C;
@@ -114,6 +115,8 @@ export function JobsFeed({
   now: string;
   /** Roles with an AI preparation (asked, running or ready), by row slug. */
   prepared?: Record<string, string>;
+  /** Free accounts: the SOJI Pro price for the popup on "Open the listing" (null = paid, no popup). */
+  proMonthCents?: number | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -343,6 +346,7 @@ export function JobsFeed({
         prepCopy={JOBPREP_COPY[appLocale(locale)]}
         billingHref={billingHref}
         cvBase={appPath(locale, "/cv")}
+        proMonthCents={proMonthCents}
       />
       {shown.length > limit && (
         <Button variant="outline" className="self-center" onClick={() => setLimit(limit + PAGE)}>

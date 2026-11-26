@@ -13,7 +13,8 @@ import { ShareButtons } from "@/components/share-buttons";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { jobPageTitle } from "@/lib/job-title";
 import { getExperimentConfig } from "@/lib/experiments";
-import { TrackLink } from "@/components/track-link";
+import { ProApplyLink } from "@/components/pro/pro-apply-link";
+import { proApplyGate } from "@/lib/pro/apply-gate";
 import { SaveJobButton } from "@/components/save-job-button";
 import { JobTrackButtons } from "@/components/app/job-track-buttons";
 import { CvCta } from "@/components/cv-cta";
@@ -187,6 +188,9 @@ export default async function JobDetailPage({
   const primaryCategory = job.categories[0] ? getCategory(job.categories[0]) : undefined;
   const tb = await getTranslations("browse");
   const tp = await getTranslations("popup");
+  // SOJI Pro popup on every "Apply" (spec POPUP_PRO_CANDIDATAR_2026-11-26); never blocks the form.
+  const applyGate = await proApplyGate(locale);
+  const applyJob = { ref: job.slug, title: job.translation?.title ?? job.slug };
 
   const jsonLd = {
     "@context": "https://schema.org/",
@@ -347,14 +351,16 @@ export default async function JobDetailPage({
           />
 
           {/* Mobile: the aside with the apply button sits below the description, so offer it at the top as well. */}
-          <TrackLink
+          <ProApplyLink
+            gate={applyGate}
+            job={applyJob}
             href={`/jobs/${job.slug}/apply`}
             event="apply_click"
             eventParams={{ job_slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, locale, source: "top" }}
             className="mt-6 block w-full rounded-full bg-accent-button px-5 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:opacity-90 lg:hidden"
           >
             {t("apply")} →
-          </TrackLink>
+          </ProApplyLink>
           {cvEnabled && <div className="lg:hidden"><CvCta variant="inline" src={`job:${job.slug}`.slice(0, 80)} job={job.slug} field={fieldForCategories(job.categories)} /></div>}
 
           <div className="mt-6 grid gap-4 rounded-2xl border border-surface-border bg-surface p-5 sm:grid-cols-2">
@@ -439,14 +445,16 @@ export default async function JobDetailPage({
                 {t("openToNotice", { where: place.label })}
               </p>
             )}
-            <TrackLink
+            <ProApplyLink
+              gate={applyGate}
+              job={applyJob}
               href={`/jobs/${job.slug}/apply`}
               event="apply_click"
               eventParams={{ job_slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, locale, source: "bottom" }}
               className="block w-full rounded-full bg-accent-button px-5 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:opacity-90"
             >
               {t("apply")} →
-            </TrackLink>
+            </ProApplyLink>
             {cvEnabled && <CvCta variant="inline" src={`job:${job.slug}`.slice(0, 80)} job={job.slug} field={fieldForCategories(job.categories)} />}
             <div className="mt-4"><AcademyPromo variant="job" locale={locale} src="job" /></div>
             <div className="mt-3">
@@ -501,14 +509,16 @@ export default async function JobDetailPage({
         className="fixed inset-x-0 z-40 border-t border-line bg-surface/95 px-4 py-2.5 backdrop-blur-md lg:hidden"
         style={{ bottom: "var(--cookie-banner-h, 0px)" }}
       >
-        <TrackLink
+        <ProApplyLink
+          gate={applyGate}
+          job={applyJob}
           href={`/jobs/${job.slug}/apply`}
           event="apply_click"
           eventParams={{ job_slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, locale, source: "sticky" }}
           className="block w-full rounded-full bg-accent-button px-5 py-3 text-center text-sm font-semibold text-white transition-colors hover:opacity-90"
         >
           {t("apply")} →
-        </TrackLink>
+        </ProApplyLink>
       </div>
     </Container>
   );

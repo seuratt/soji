@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { dailyCents, eurFromCents, lisbonDay } from "./gate-storage";
+
+describe("apply popup price", () => {
+  it("shows each founder price per day on a 30-day month", () => {
+    expect(dailyCents(1900)).toBe(63);
+    expect(dailyCents(2400)).toBe(80);
+    expect(dailyCents(2900)).toBe(97);
+  });
+  it("formats euros the European Portuguese way", () => {
+    expect(eurFromCents(63, "pt", 2).replace(/\s/g, " ")).toBe("0,63 €");
+    expect(eurFromCents(1900, "pt", 0).replace(/\s/g, " ")).toBe("19 €");
+    expect(eurFromCents(63, "en", 2)).toBe("€0.63");
+  });
+  it("falls back to English for an unknown locale tag", () => {
+    expect(eurFromCents(1900, "not a locale!!", 0)).toBe("€19");
+  });
+});
+
+describe("lisbonDay", () => {
+  it("uses the Lisbon calendar day", () => {
+    expect(lisbonDay(new Date("2026-11-26T23:30:00Z"))).toBe("2026-11-26");
+    expect(lisbonDay(new Date("2026-07-01T23:30:00Z"))).toBe("2026-07-02"); // summer time, UTC+1
+  });
+});

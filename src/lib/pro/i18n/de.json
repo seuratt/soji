@@ -516,5 +516,22 @@
   "reachWorld": "weltweit offen",
   "note": "Prüfen Sie die Standortvorgaben der Anzeige. Auch bei weltweiten Angeboten können die Registrierung und die Auszahlung in Ihrem Land noch ungeklärt sein.",
   "empty": "Gerade passt kein offener Job. Versuchen Sie einen anderen Bereich."
+ },
+ "applyPopup": {
+  "eyebrow": "SOJI Pro",
+  "title": "Soll SOJI diese Bewerbung vorbereiten?",
+  "body": "Für „{job}“ passt SOJI deinen Lebenslauf an und schreibt das Anschreiben, nur mit dem, was in deinem Lebenslauf steht. Du prüfst es und schickst es ab.",
+  "points": [
+   "Lebenslauf und Anschreiben für jede gewählte Stelle · 10 pro Woche",
+   "Jeden Montag die 10 Stellen, die am besten zu dir passen",
+   "Bewerbungen, Erinnerungen und Einnahmen an einem Ort"
+  ],
+  "perDay": "≈ {price} pro Tag",
+  "terms": "7 Tage gratis, danach {month}/Monat. Jederzeit kündbar.",
+  "primary": "Diese Bewerbung vorbereiten",
+  "seatNote": "Das Abo startet bald. Sichere dir jetzt deinen Gründerplatz und diese Stelle: Wir schreiben dir, sobald du loslegen kannst.",
+  "continue": "Weiter zur Bewerbung",
+  "hideToday": "Heute nicht mehr anzeigen",
+  "close": "Schließen"
  }
 }

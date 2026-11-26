@@ -120,15 +120,18 @@ async function sendAlready(row: { id: string; email: string; locale: string; wav
  * Sign-up. Always answers the same way to the caller (no account enumeration): a new or unconfirmed e-mail gets a fresh
  * confirmation link; an already confirmed one gets a reminder of its seat.
  */
-export async function joinWaitlist(input: { email: string; locale: string; source: string | null; now?: Date }) {
+export async function joinWaitlist(input: { email: string; locale: string; source: string | null; jobRef?: string | null; now?: Date }) {
   const now = input.now ?? new Date();
+  const jobRef = input.jobRef ?? null;
   const existing = await appDb().proWaitlist.findUnique({ where: { email: input.email } });
   if (existing?.confirmedAt) {
+    // The apply popup: keep the latest job the person wanted prepared, so the launch invite can start from it.
+    if (jobRef) await appDb().proWaitlist.update({ where: { id: existing.id }, data: { jobRef } }).catch(() => {});
     await sendAlready(existing);
     return { mailed: true };
   }
   const secret = newSecret();
-  const data = { tokenHash: hashToken(secret), tokenAt: now, consentAt: now, locale: input.locale };
+  const data = { tokenHash: hashToken(secret), tokenAt: now, consentAt: now, locale: input.locale, ...(jobRef ? { jobRef } : {}) };
   const row = existing
     ? await appDb().proWaitlist.update({ where: { id: existing.id }, data })
     : await appDb().proWaitlist.create({ data: { ...data, email: input.email, source: input.source } });

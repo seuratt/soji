@@ -14,6 +14,7 @@ import type { SojiJob } from "@/lib/app/jobs-feed";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { JobPrepAction, JobPrepResult, useJobPrep } from "./job-prep";
+import { useAppProGate } from "./pro-apply-dialog";
 import { EligibilityBox } from "./jobs-feed";
 import { Pill } from "./states";
 
@@ -36,7 +37,10 @@ export function JobPanel({
   prepCopy,
   billingHref,
   cvBase,
+  proMonthCents = null,
 }: {
+  /** Price on offer for free accounts (SOJI Pro popup on "Open the listing"); null for paid accounts: no popup. */
+  proMonthCents?: number | null;
   prepCopy: (typeof JOBPREP_COPY)["en"];
   billingHref: string;
   cvBase: string;
@@ -54,6 +58,7 @@ export function JobPanel({
   const slug = job?.slug ?? null;
   const full = !!slug && fullFor === slug;
   const { state: prep, reload } = useJobPrep(slug);
+  const proGate = useAppProGate({ monthCents: proMonthCents, billingHref, copy: c.proGate, locale });
   const [tabFor, setTabFor] = useState<{ slug: string; tab: "job" | "prep" } | null>(null);
   const hasPrep = !!prep?.prep && prep.prep.status !== "FAILED";
   // A role with a preparation opens on it (links from the bell and the e-mail); the person can switch back to the role.
@@ -182,7 +187,7 @@ export function JobPanel({
               )}
               {d && (
                 <Button asChild variant={prepAction && prep?.paid ? "outline" : "default"} className={cn("col-span-2", !(prepAction && prep?.paid) && "bg-brand-button text-white hover:bg-brand-button/90", prepAction && prep?.paid && "sm:col-span-1")}>
-                  <a href={d.applyHref} target="_blank" rel="noopener">
+                  <a href={d.applyHref} target="_blank" rel="noopener" onClick={(e) => proGate.intercept(e, job.title, () => window.open(d.applyHref, "_blank", "noopener"))}>
                     <ExternalLink /> {c.panel.applyExternal}
                   </a>
                 </Button>
@@ -201,6 +206,7 @@ export function JobPanel({
           </>
         )}
       </SheetContent>
+      {proGate.dialog}
     </Sheet>
   );
 }

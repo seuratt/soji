@@ -21,6 +21,17 @@ describe("SOJI_APP_UI.md covers the library (APP-541)", () => {
     expect(missing, "add a section (or the Internos list) in docs/design-system/SOJI_APP_UI.md").toEqual([]);
   });
 
+  it("names every exported component, hook and constant of v2/ui", () => {
+    const missing: string[] = [];
+    for (const n of readdirSync(UI_DIR).filter((f) => /\.tsx?$/.test(f) && !/\.(test|typecheck)\./.test(f))) {
+      const src = readFileSync(join(UI_DIR, n), "utf8");
+      for (const m of src.matchAll(/export\s+(?:async\s+)?(?:function|const|class)\s+([A-Za-z0-9_]+)/g)) {
+        if (!new RegExp(`\\b${m[1]}\\b`).test(DOC)) missing.push(`${n}: ${m[1]}`);
+      }
+    }
+    expect(missing, "add the export to its section (or to the Internos list) in SOJI_APP_UI.md").toEqual([]);
+  });
+
   it("documents every --v2-* token defined in app-v2.css", () => {
     const defined = tokensIn(CSS, true);
     const documented = tokensIn(DOC, false);

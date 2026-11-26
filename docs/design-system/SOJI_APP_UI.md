@@ -192,7 +192,7 @@ import { Button } from "@/components/app/v2/ui/button";
 
 - **Props:**
   - `variant`: `primary` (por omissão), `secondary`, `ghost`, `link`, `danger`, `icon`;
-  - `size`: `sm` 34, `md` 40 ou `lg` 48;
+  - `size`: `sm` 34, `md` 40 (por omissão) ou `lg` 48;
   - `block`: largura total;
   - `loading`;
   - `disabled`;
@@ -443,8 +443,15 @@ const show = useDelayedFlag(loading);
 
 <a id="internos"></a>
 ### Internos (não se usam diretamente nos ecrãs)
-- `v2/ui/frame.tsx`: aviso de molduras aninhadas, usado por `List` e `Panel`.
-- `v2/ui/sliding-indicator.ts`: hook do indicador deslizante e do esbatimento, usado por `Segmented` e `PageTabs`.
+- `v2/ui/frame.tsx`: aviso de molduras aninhadas, usado por `List` e `Panel` (`useFrameGuard`, `FrameProvider`; `resetFrameWarnings` só para testes).
+- `v2/ui/sliding-indicator.ts`: indicador deslizante e esbatimento, usados por `Segmented` e `PageTabs` (`useSlidingIndicator`; a lógica pura `measureIndicator` e `fadeFor` é testada à parte).
+
+**Exportações auxiliares** (existem para testes e para componentes da biblioteca; nos ecrãs usa os componentes):
+- `select.tsx`:
+  - `useNarrowSelect()` indica o modo nativo ou rico;
+  - `radixSelectValue()` mantém o valor sempre controlado;
+  - `SELECT_DEFAULT_INVALID` é a mensagem por omissão.
+- `toast.tsx`: `V2_TOASTER_ID` (o id do Toaster v2), `TOAST_MS` (3,2 s) e `TOAST_ACTION_MS` (5 s).
 - `v2/ui/button.typecheck.tsx`: prova de tipos (o botão de ícone exige `aria-label`).
 
 ---
@@ -675,13 +682,19 @@ Um token novo segue o mesmo caminho: valor em claro e escuro em `app-v2.css`, li
 <a id="guard"></a>
 ## 10. Regras automáticas (guard)
 
-`src/lib/app/v2-library-guard.test.ts` corre no `npm test`. Verifica:
+`src/lib/app/v2-library-guard.test.ts` corre no `npm test`.
+
+**Como lê o código:** cada ficheiro passa pelo compilador TypeScript. Assim os comentários nunca escondem nem inventam falhas, uma URL numa string é só uma string, e as importações são todas vistas e resolvidas para um caminho absoluto antes de se aplicarem as regras: `import`, `export … from`, `import()` e `require()`, com alias `@/` ou caminho relativo.
+
+**Cores:** contam só em strings, templates e valores de atributos JSX. `href`, `id` e semelhantes (âncoras como `#cafe`) não contam.
+
+Verifica:
 
 | Onde | Proibido | Usar em vez disso |
 |---|---|---|
-| `v2/screens/**`, `v2/shell/**`, `v2/capture/**` | `import … from "@/components/ui/…"` (shadcn do v1) | o componente equivalente em `v2/ui/` |
-| idem | importar de `@/components/app/…` fora de `v2/`, exceto a lista de exceções do teste | a versão v2, ou um ticket de migração |
-| idem | `<select`, `window.confirm`, `confirm(`, `CardShell`, `LockedPreview`, `toast` importado de `"sonner"` | `Select`, `useUndoable`/`AlertDialog`, `List`/`Panel`, regras do §7.6, `toast` de `v2/ui/toast` |
+| `v2/screens/**`, `v2/shell/**`, `v2/capture/**` | qualquer importação que vá parar a `src/components/ui/**` (shadcn do v1) | o componente equivalente em `v2/ui/` |
+| idem | qualquer importação que vá parar a `src/components/app/**` fora de `v2/`, exceto a lista de exceções do teste | a versão v2, ou um ticket de migração |
+| idem | elemento JSX `<select>` (mesmo em várias linhas), `confirm()` e `window.confirm()`, `CardShell`, `LockedPreview`, importar de `"sonner"` | `Select`, `useUndoable`/`AlertDialog`, `List`/`Panel`, regras do §7.6, `toast` de `v2/ui/toast` |
 | idem e `v2/ui/**` | cores literais (`#hex`, `rgb(`, `hsl(`) e classes de cor da paleta Tailwind (`bg-red-500`, `text-gray-…`) | tokens `--v2-*` e utilitários `v2-*` |
 | idem e `v2/ui/**` | tamanhos de letra arbitrários (`text-[13px]`) | classes do §4 |
 

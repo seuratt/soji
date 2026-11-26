@@ -1,0 +1,81 @@
+"use client";
+
+import * as React from "react";
+import { AlertDialog as AlertPrimitive } from "radix-ui";
+import { cn } from "@/lib/utils";
+import { Button } from "./button";
+import { useLayersCopy } from "../hooks/use-layers-copy";
+
+/**
+ * AlertDialog v2 (PLANO_REDESIGN_UX_UI.md §4.7, APP-507): only for the three losses that cannot be undone
+ * (delete a whole CV, delete the account, cancel the subscription). Everything else uses `useUndoable`.
+ *
+ * Title, one sentence with the consequence, Cancel (secondary, initial focus) and the action (danger).
+ * `onConfirm` may return a promise: the action button shows loading and the dialog stays open until it settles;
+ * if it throws, the dialog stays open so the person can try again.
+ */
+export function AlertDialog({
+  open,
+  onOpenChange,
+  trigger,
+  title,
+  description,
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  trigger?: React.ReactNode;
+  title: React.ReactNode;
+  description: React.ReactNode;
+  confirmLabel: string;
+  cancelLabel?: string;
+  onConfirm: () => void | Promise<void>;
+}) {
+  const c = useLayersCopy();
+  const [internal, setInternal] = React.useState(false);
+  const isOpen = open ?? internal;
+  const setOpen = (o: boolean) => {
+    if (open === undefined) setInternal(o);
+    onOpenChange?.(o);
+  };
+  const [busy, setBusy] = React.useState(false);
+
+  return (
+    <AlertPrimitive.Root open={isOpen} onOpenChange={(o) => !busy && setOpen(o)}>
+      {trigger && <AlertPrimitive.Trigger asChild>{trigger}</AlertPrimitive.Trigger>}
+      <AlertPrimitive.Portal>
+        <AlertPrimitive.Overlay className="v2-scrim" />
+        <AlertPrimitive.Content className={cn("v2-dialog v2-alert")}>
+          <span className="v2-dialog-handle" aria-hidden="true" />
+          <AlertPrimitive.Title className="v2-layer-title v2-dialog-title">{title}</AlertPrimitive.Title>
+          <AlertPrimitive.Description className="v2-body v2-dialog-desc">{description}</AlertPrimitive.Description>
+          <div className="v2-dialog-f v2-alert-f">
+            <AlertPrimitive.Cancel asChild>
+              <Button variant="secondary" disabled={busy}>
+                {cancelLabel ?? c.cancel}
+              </Button>
+            </AlertPrimitive.Cancel>
+            <Button
+              variant="danger"
+              loading={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await onConfirm();
+                  setBusy(false);
+                  setOpen(false);
+                } catch {
+                  setBusy(false);
+                }
+              }}
+            >
+              {confirmLabel}
+            </Button>
+          </div>
+        </AlertPrimitive.Content>
+      </AlertPrimitive.Portal>
+    </AlertPrimitive.Root>
+  );
+}

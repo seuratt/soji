@@ -1,0 +1,192 @@
+"use client";
+
+import * as React from "react";
+import { Bookmark, Copy, ExternalLink, Pencil, ShieldCheck, Trash2, Ellipsis } from "lucide-react";
+import { Button } from "../ui/button";
+import { Section } from "../ui/section";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "../ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "../ui/dialog";
+import { AlertDialog } from "../ui/alert-dialog";
+import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { toast } from "../ui/toast";
+import { useUndoable } from "../hooks/use-undoable";
+import { useUrlLayer } from "../hooks/use-url-layer";
+
+/**
+ * Layers for the v2 kit (/app/kit, APP-510) and the screenshot bank: Sheet (button and URL `?panel=`), Dialog (normal
+ * and wide), Menu (items, danger, label, checkbox, radio), toasts (plain, success, error, with Desfazer through
+ * useUndoable, a failing action) and the AlertDialog. Counters let tests check what ran.
+ */
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function LayersDemo() {
+  const panel = useUrlLayer("panel");
+  const run = useUndoable();
+  const [log, setLog] = React.useState<string[]>([]);
+  const add = (s: string) => setLog((l) => [...l, s]);
+  const [alerts, setAlerts] = React.useState("daily");
+  const [onlyMine, setOnlyMine] = React.useState(true);
+
+  return (
+    <div data-demo="layers">
+      <Section title="Painel (Sheet)" meta={<span data-testid="layers-log">{log.join(" · ") || "—"}</span>}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="secondary" data-testid="open-sheet">Abrir painel</Button>
+            </SheetTrigger>
+            <SheetContent aria-describedby={undefined}>
+              <SheetHeader>
+                <SheetTitle>Avaliador de QA de Folhas de Cálculo</SheetTitle>
+                <SheetDescription>Mercor · Remoto · Mundo · há 2 dias</SheetDescription>
+              </SheetHeader>
+              <SheetBody>
+                <p className="v2-body" style={{ color: "var(--v2-fg-2)", marginTop: 0 }}>
+                  A Mercor procura especialistas para rever e avaliar respostas geradas por IA quanto a precisão, clareza e rigor técnico.
+                </p>
+                {Array.from({ length: 14 }, (_, i) => (
+                  <p key={i} className="v2-body" style={{ color: "var(--v2-fg-2)" }}>Parágrafo {i + 1} da descrição, para o corpo fazer scroll.</p>
+                ))}
+              </SheetBody>
+              <SheetFooter>
+                <Button size="lg" block onClick={() => add("prep")}>Preparar CV e mensagem com IA</Button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <Button variant="secondary" style={{ flex: 1 }}><Bookmark aria-hidden="true" />Guardar</Button>
+                  <Button variant="secondary" style={{ flex: 1 }}><ExternalLink aria-hidden="true" />Anúncio</Button>
+                </div>
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
+
+          <Button variant="secondary" data-testid="open-url-sheet" onClick={() => panel.open("demo")}>Abrir por URL (?panel=demo)</Button>
+          <Sheet open={panel.isOpen} onOpenChange={panel.onOpenChange}>
+            <SheetContent aria-describedby={undefined}>
+              <SheetHeader>
+                <SheetTitle>Painel pelo URL · {panel.value}</SheetTitle>
+              </SheetHeader>
+              <SheetBody>
+                <p className="v2-body" style={{ marginTop: 0 }}>O botão voltar do browser fecha este painel.</p>
+              </SheetBody>
+              <SheetFooter>
+                <Button variant="secondary" block onClick={panel.close}>Fechar</Button>
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </Section>
+
+      <Section title="Diálogo">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="secondary" data-testid="open-dialog">Abrir diálogo</Button>
+            </DialogTrigger>
+            <DialogContent aria-describedby={undefined}>
+              <DialogHeader>
+                <DialogTitle>Registar</DialogTitle>
+              </DialogHeader>
+              <p className="v2-body" style={{ margin: 0, color: "var(--v2-fg-2)" }}>Formulário do APP-513.</p>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="secondary">Cancelar</Button>
+                </DialogClose>
+                <DialogClose asChild>
+                  <Button onClick={() => add("saved")}>Guardar</Button>
+                </DialogClose>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="secondary" data-testid="open-dialog-wide">Diálogo largo</Button>
+            </DialogTrigger>
+            <DialogContent wide>
+              <DialogHeader>
+                <DialogTitle>Comparar 3 vagas</DialogTitle>
+                <DialogDescription>Tabela do APP-518.</DialogDescription>
+              </DialogHeader>
+              <div style={{ height: 160, borderRadius: 14, background: "var(--v2-surface-2)" }} />
+            </DialogContent>
+          </Dialog>
+        </div>
+      </Section>
+
+      <Section title="Menu" meta={`alertas: ${alerts} · só as minhas: ${onlyMine ? "sim" : "não"}`}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <Menu>
+            <MenuTrigger asChild>
+              <Button variant="icon" aria-label="Mais ações" data-testid="open-menu"><Ellipsis aria-hidden="true" /></Button>
+            </MenuTrigger>
+            <MenuContent>
+              <MenuItem icon={<Pencil />} onSelect={() => add("edit")}>Editar</MenuItem>
+              <MenuItem icon={<Copy />} onSelect={() => add("dup")}>Duplicar</MenuItem>
+              <MenuItem icon={<ShieldCheck />} disabled>Indisponível</MenuItem>
+              <MenuSeparator />
+              <MenuItem icon={<Trash2 />} danger onSelect={() => add("delete")}>Apagar</MenuItem>
+            </MenuContent>
+          </Menu>
+          <Menu>
+            <MenuTrigger asChild>
+              <Button variant="secondary" data-testid="open-filter-menu">Filtros</Button>
+            </MenuTrigger>
+            <MenuContent>
+              <MenuLabel>Filtros</MenuLabel>
+              <MenuCheckboxItem checked={onlyMine} onCheckedChange={(v) => setOnlyMine(v === true)} onSelect={(e) => e.preventDefault()}>Só as que posso</MenuCheckboxItem>
+              <MenuSeparator />
+              <MenuLabel>Alertas de vagas por email</MenuLabel>
+              <MenuRadioGroup value={alerts} onValueChange={setAlerts}>
+                <MenuRadioItem value="daily">Diários · 08:00</MenuRadioItem>
+                <MenuRadioItem value="weekly">Semanais · segunda</MenuRadioItem>
+                <MenuRadioItem value="off">Desligados</MenuRadioItem>
+              </MenuRadioGroup>
+            </MenuContent>
+          </Menu>
+        </div>
+      </Section>
+
+      <Section title="Avisos (toast)">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <Button variant="secondary" data-testid="toast-plain" onClick={() => toast("Guardada em Candidaturas")}>Simples</Button>
+          <Button variant="secondary" data-testid="toast-success" onClick={() => toast.success("Ganho registado")}>Sucesso</Button>
+          <Button variant="secondary" data-testid="toast-error" onClick={() => toast.error("Não foi possível guardar.")}>Erro</Button>
+          <Button
+            variant="secondary"
+            data-testid="toast-undo"
+            onClick={() =>
+              run({
+                do: async () => { await wait(150); add("do"); },
+                undo: async () => { await wait(150); add("undo"); },
+                message: "Movimento apagado",
+              })
+            }
+          >
+            Apagar com Desfazer
+          </Button>
+          <Button
+            variant="secondary"
+            data-testid="toast-fail"
+            onClick={() =>
+              run({
+                do: async () => { await wait(150); add("fail"); throw new Error("x"); },
+                undo: async () => undefined,
+                message: "Nunca aparece",
+              })
+            }
+          >
+            Ação que falha
+          </Button>
+        </div>
+      </Section>
+
+      <Section title="Confirmação (AlertDialog)">
+        <AlertDialog
+          trigger={<Button variant="danger" data-testid="open-alert">Apagar CV</Button>}
+          title="Apagar “CV base”?"
+          description="Está ligado a 1 candidatura, que fica sem CV. Não dá para desfazer."
+          confirmLabel="Apagar CV"
+          onConfirm={async () => { await wait(400); add("cv-deleted"); }}
+        />
+      </Section>
+    </div>
+  );
+}

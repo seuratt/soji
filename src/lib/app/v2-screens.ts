@@ -1,0 +1,42 @@
+import type { DestinationKey } from "@/components/app/v2/shell/nav-config";
+
+/**
+ * Which of the five destinations already render their v2 screen (PLANO_REDESIGN_UX_UI.md §5, APP-512).
+ *
+ * One switch per destination, flipped to `true` by the ticket that ships that screen:
+ * - jobs → APP-515/516/517; applications → APP-519/520; today → APP-521/522/523;
+ *   money → APP-525 (with 526–528); profile → APP-529/530.
+ *
+ * While a destination is `false`, the v2 shell keeps the v1 section tabs above its v1 pages (otherwise sub-pages such as
+ * Platforms, Vault or CV check would lose their only visible entry point), and the v2 redirects that point into that
+ * destination stay off (their targets, e.g. `/finance?tab=platforms`, only exist in the v2 screen).
+ */
+export const V2_SCREENS: Readonly<Record<DestinationKey, boolean>> = {
+  today: false,
+  jobs: false,
+  applications: false,
+  money: false,
+  profile: false,
+};
+
+export type V2Ready = Partial<Record<DestinationKey, boolean>>;
+
+export function screenReady(key: DestinationKey | null, ready: V2Ready = V2_SCREENS): boolean {
+  return key != null && ready[key] === true;
+}
+
+const KEYS: DestinationKey[] = ["today", "jobs", "applications", "money", "profile"];
+
+/**
+ * Development-only override for QA and the screenshot bank: `?v2ready=all` or `?v2ready=money,profile` marks those
+ * destinations as ready for one request. Ignored outside `NODE_ENV=development`.
+ */
+export function readyOverride(search: string | URLSearchParams | null | undefined, env: string | undefined = process.env.NODE_ENV): V2Ready | undefined {
+  if (env !== "development" || search == null) return undefined;
+  const raw = (typeof search === "string" ? new URLSearchParams(search) : search).get("v2ready");
+  if (!raw) return undefined;
+  const wanted = raw === "all" ? KEYS : raw.split(",").map((s) => s.trim());
+  const out: V2Ready = { ...V2_SCREENS };
+  for (const k of wanted) if ((KEYS as string[]).includes(k)) out[k as DestinationKey] = true;
+  return out;
+}

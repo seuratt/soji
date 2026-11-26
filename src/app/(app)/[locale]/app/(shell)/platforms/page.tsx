@@ -10,6 +10,7 @@ import { LockedPreview } from "@/components/app/states";
 import { PulseCard, type PulseRow } from "@/components/app/pulse-card";
 import { getAppSettings } from "@/lib/app/settings";
 import { PULSE_PLATFORMS, pulseWeek, summarize } from "@/lib/app/pulse";
+import { v2Redirect } from "@/lib/app/v2-redirect-server";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /** Platforms panel (spec PRO v2 §5–6). Same access as finance: paid edit, downgraded read, others a locked preview. */
-export default async function PlatformsPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function PlatformsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // APP-512: v2 accounts move to the new home of this route once that v2 screen is live (V2_SCREENS).
+  await v2Redirect("platforms", (await params).locale, searchParams);
   const l = appLocale((await params).locale);
   const c = PLATFORMS_COPY[l];
   const { account, ent } = await currentAccess();

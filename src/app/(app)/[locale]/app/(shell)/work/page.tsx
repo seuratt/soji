@@ -6,6 +6,7 @@ import { loadWorks } from "@/lib/app/work-load";
 import { WorkBoard } from "@/components/app/work-board";
 import { LockedPreview } from "@/components/app/states";
 import { BriefcaseBusiness } from "lucide-react";
+import { v2Redirect } from "@/lib/app/v2-redirect-server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /** "My work" (spec 2026-11-12 §5). Same access as applications: paid edit, downgraded read, never-paid locked preview. */
-export default async function WorkPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function WorkPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // APP-512: v2 accounts move to the new home of this route once that v2 screen is live (V2_SCREENS).
+  await v2Redirect("work", (await params).locale, searchParams);
   const l = appLocale((await params).locale);
   const c = WORK_COPY[l];
   const { account, ent } = await currentAccess();

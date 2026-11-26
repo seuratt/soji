@@ -19,7 +19,7 @@ vi.mock("@/lib/app/entitlements-server", () => {
 });
 
 import { prisma } from "@/lib/prisma";
-import { moveApplication, removeApplication, restoreApplication, undoMove } from "./app-applications";
+import { moveApplication, removeApplication, restoreApplication, setupHired, undoMove } from "./app-applications";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
 
@@ -116,6 +116,26 @@ describe.skipIf(!run)("APP-519 applications in local MySQL", () => {
     await prisma.proApplication.deleteMany({ where: { id: { in: filler.map((f) => f.id) } } });
     expect((await restoreApplication(del.undo)).ok).toBe(true);
     user.paid = true;
+  });
+
+  it("a move token is single use: replayed after the row came back to the same stage, it is refused (QA M4)", async () => {
+    const row = await make("SAVED");
+    const r = (await moveApplication(row.id, "APPLIED")) as { undo: string };
+    expect((await undoMove(r.undo)).ok).toBe(true);
+    await moveApplication(row.id, "APPLIED");
+    expect(await undoMove(r.undo)).toEqual({ ok: false, error: "invalid" });
+    expect((await prisma.proApplication.findUniqueOrThrow({ where: { id: row.id } })).status).toBe("APPLIED");
+  });
+
+  it("setupHired only saves while the application is Working (QA M3); a restore of a job already back is `duplicate`", async () => {
+    const row = await make("OFFER");
+    const r = (await moveApplication(row.id, "WORKING")) as { undo: string };
+    await undoMove(r.undo);
+    expect(await setupHired(row.id, { rate: 10, currency: "USD", payType: "HOURLY", payCadence: null, payDay: null })).toEqual({ ok: false, error: "invalid" });
+    const withJob = await prisma.proApplication.create({ data: { accountId: account, title: "QA job", status: "SAVED", source: "SITE", jobSlug: `qa-519-${randomUUID().slice(0, 6)}` } });
+    const del = (await removeApplication(withJob.id)) as { undo: string };
+    await prisma.proApplication.create({ data: { accountId: account, title: "QA job again", status: "SAVED", source: "SITE", jobSlug: withJob.jobSlug } });
+    expect(await restoreApplication(del.undo)).toEqual({ ok: false, error: "duplicate" });
   });
 
   it("another account's application is not found", async () => {

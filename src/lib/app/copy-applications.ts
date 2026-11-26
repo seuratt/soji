@@ -58,7 +58,8 @@ type C = {
     event: { INTERVIEW: string; TEST: string };
     prepared: string;
     empty: { title: string; body: string; primary: string; primaryFree: string; secondary: string };
-    noResults: { title: string; stageTitle: string; body: string; clearSearch: string; clearStage: string };
+    noResults: { title: string; stageTitle: string; body: string; stageBody: string; clearSearch: string; clearStage: string };
+    undo: { changed: string; freeLimit: string; duplicate: string; network: string };
     noteDialog: { title: string; hint: string; save: string; saved: string; tooLong: string };
   };
 };
@@ -138,7 +139,8 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       event: { INTERVIEW: "Interview · {when}", TEST: "Test · {when}" },
       prepared: "Preparation ready",
       empty: { title: "No applications saved yet", body: "Save a job in Jobs, or add an application you made somewhere else.", primary: "See jobs for you", primaryFree: "See jobs", secondary: "Add by hand" },
-      noResults: { title: "No application matches “{q}”", stageTitle: "Nothing in {s}", body: "Try another word or see every status.", clearSearch: "Clear search", clearStage: "See all" },
+      noResults: { title: "No application matches “{q}”", stageTitle: "No applications in {s}", body: "Try another word or see every status.", stageBody: "When one reaches this status, it shows here.", clearSearch: "Clear search", clearStage: "See all" },
+      undo: { changed: "This application changed meanwhile, so it can no longer be undone.", freeLimit: "The free plan keeps up to 15 active. Close one to restore this.", duplicate: "This job is already back in your applications.", network: "No connection. Try again." },
       noteDialog: { title: "Note", hint: "Only you see this.", save: "Save note", saved: "Note saved", tooLong: "Keep it under 5,000 characters." },
     },
   },
@@ -216,7 +218,8 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       event: { INTERVIEW: "Entrevista · {when}", TEST: "Teste · {when}" },
       prepared: "Preparação pronta",
       empty: { title: "Ainda não guardaste candidaturas", body: "Guarda uma vaga em Vagas ou junta uma candidatura que fizeste noutro sítio.", primary: "Ver vagas para ti", primaryFree: "Ver vagas", secondary: "Adicionar à mão" },
-      noResults: { title: "Nenhuma candidatura com «{q}»", stageTitle: "Nada em {s}", body: "Experimenta outra palavra ou vê todos os estados.", clearSearch: "Limpar pesquisa", clearStage: "Ver todas" },
+      noResults: { title: "Nenhuma candidatura com «{q}»", stageTitle: "Nenhuma candidatura em {s}", body: "Experimenta outra palavra ou vê todos os estados.", stageBody: "Quando uma chegar a este estado, aparece aqui.", clearSearch: "Limpar pesquisa", clearStage: "Ver todas" },
+      undo: { changed: "Esta candidatura mudou entretanto; já não dá para desfazer.", freeLimit: "No Grátis tens no máximo 15 ativas. Encerra uma para repor esta.", duplicate: "Esta vaga já voltou às tuas candidaturas.", network: "Sem ligação. Tenta outra vez." },
       noteDialog: { title: "Nota", hint: "Só tu vês isto.", save: "Guardar nota", saved: "Nota guardada", tooLong: "Escreve menos de 5000 caracteres." },
     },
   },
@@ -294,7 +297,8 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       event: { INTERVIEW: "Entrevista · {when}", TEST: "Prueba · {when}" },
       prepared: "Preparación lista",
       empty: { title: "Aún no has guardado candidaturas", body: "Guarda una oferta en Ofertas o añade una candidatura que hiciste en otro sitio.", primary: "Ver ofertas para ti", primaryFree: "Ver ofertas", secondary: "Añadir a mano" },
-      noResults: { title: "Ninguna candidatura con «{q}»", stageTitle: "Nada en {s}", body: "Prueba otra palabra o mira todos los estados.", clearSearch: "Borrar búsqueda", clearStage: "Ver todas" },
+      noResults: { title: "Ninguna candidatura con «{q}»", stageTitle: "Ninguna candidatura en {s}", body: "Prueba otra palabra o mira todos los estados.", stageBody: "Cuando una llegue a este estado, aparecerá aquí.", clearSearch: "Borrar búsqueda", clearStage: "Ver todas" },
+      undo: { changed: "Esta candidatura cambió mientras tanto; ya no se puede deshacer.", freeLimit: "En el plan gratis tienes como máximo 15 activas. Cierra una para restaurar esta.", duplicate: "Esta oferta ya volvió a tus candidaturas.", network: "Sin conexión. Inténtalo de nuevo." },
       noteDialog: { title: "Nota", hint: "Solo tú la ves.", save: "Guardar nota", saved: "Nota guardada", tooLong: "Escribe menos de 5000 caracteres." },
     },
   },

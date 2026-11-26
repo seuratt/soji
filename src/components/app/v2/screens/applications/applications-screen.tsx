@@ -11,6 +11,8 @@ import { Input } from "@/components/app/v2/ui/field";
 import { EmptyState } from "@/components/app/v2/ui/empty-state";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
+import { ActionRefused } from "@/components/app/v2/hooks/undoable";
+import { flushSync } from "react-dom";
 import { useCapture } from "@/components/app/v2/capture/capture-provider";
 import { moveApplication, removeApplication, restoreApplication, setupHired, undoMove, updateApplication } from "@/app/actions/app-applications";
 import {
@@ -155,10 +157,25 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       setMemory(next);
     }
   };
-  const onStage = (st: ApplicationStatus | null) => {
-    // Filtering by a stage opens its group (a filter that shows a collapsed group would look empty).
-    if (st) setGroupOpen(groupOf(st), true);
+  // A stage filter shows its group open while the filter is on, without touching the saved preference (QA M2). Toggling
+  // that group by hand ends the override and writes the preference as usual.
+  const [handled, setHandled] = React.useState<GroupKey | null>(null);
+  const forcedOpen = query.st && handled !== groupOf(query.st) ? groupOf(query.st) : null;
+  const isOpen = (key: GroupKey) => key === forcedOpen || !collapsed.includes(key);
+  const toggleGroup = (key: GroupKey, open: boolean) => {
+    if (key === forcedOpen) setHandled(key);
+    setGroupOpen(key, open);
+  };
+  // Empty-state buttons disappear with what they cleared: focus the first row's title, else the search (QA I4).
+  const focusList = React.useRef(false);
+  const onStage = (st: ApplicationStatus | null, fromEmpty = false) => {
+    setHandled(null);
+    if (fromEmpty) focusList.current = true;
     commit({ ...current(), q: typed.current, st }, "push");
+  };
+  const clearSearchFromEmpty = () => {
+    focusList.current = true;
+    onSearch("");
   };
 
   const counts = funnelChipCounts(list);
@@ -167,6 +184,16 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
   const active = list.filter((r) => !CLOSED_APPLICATION_STATUSES.includes(r.status)).length;
 
   const errorText = (code: string) => c.errors[(code in c.errors ? code : "invalid") as ErrorCode];
+  // Server refusals that trying again will not fix (QA I2): the message, no retry button.
+  const undoRefusal = (code: string) =>
+    new ActionRefused(code === "free_limit" ? t.undo.freeLimit : code === "duplicate" ? t.undo.duplicate : code === "signed_out" || code === "forbidden" ? errorText(code) : t.undo.changed);
+
+  React.useEffect(() => {
+    if (!focusList.current) return;
+    focusList.current = false;
+    const root = bodyRef.current;
+    (root?.querySelector<HTMLElement>(".v2-row-hit, .v2-app-status") ?? root?.querySelector<HTMLElement>('[role="searchbox"] input, input[role="searchbox"]'))?.focus();
+  });
 
   // Focus after a row leaves the view: the next row in its group, else the previous, else the group header.
   const bodyRef = React.useRef<HTMLDivElement>(null);
@@ -188,6 +215,11 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       : null;
     return () => (target?.isConnected ? target : (root?.querySelector<HTMLElement>(".v2-row-hit, .v2-rgroup-btn") ?? null));
   };
+  /** Apply a local change synchronously, then move focus at once (QA I3: not after router.refresh). */
+  const applyThenFocus = (change: () => void, focus?: () => HTMLElement | null) => {
+    flushSync(change);
+    focus?.()?.focus({ preventScroll: true });
+  };
   // The row animates out (v2-removing, --v2-dur-base) before the list changes; reduced motion makes it instant.
   const animateOut = (id: string) =>
     new Promise<void>((resolve) => {
@@ -204,20 +236,20 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
     let token: string | undefined;
     const leavesView = (query.st != null && query.st !== to) || groupOf(from) !== groupOf(to);
     const focusAfter = leavesView ? neighbour(row.id) : undefined;
-    // `errorMessage` is read by useUndoable after `do` fails: set it from the server's code (free limit explained).
-    const job: Parameters<typeof run>[0] = {
+    void run({
       do: async () => {
-        const res = moveApplication(row.id, to);
-        if (leavesView) await animateOut(row.id);
-        const r = await res;
-        if (!r.ok) {
+        let r: Awaited<ReturnType<typeof moveApplication>>;
+        try {
+          const res = moveApplication(row.id, to);
+          if (leavesView) await animateOut(row.id);
+          r = await res;
+        } finally {
+          // Any exit (refused, network error, 500): the row comes back into view (QA I1).
           setLeaving(null);
-          job.errorMessage = errorText(r.error);
-          throw new Error(r.error);
         }
+        if (!r.ok) throw new ActionRefused(errorText(r.error));
         token = r.undo;
-        setMoved((m) => ({ ...m, [row.id]: to }));
-        setLeaving(null);
+        applyThenFocus(() => setMoved((m) => ({ ...m, [row.id]: to })), focusAfter);
         if (to === "OFFER" && from !== "OFFER") {
           window.dispatchEvent(new CustomEvent<ApplicationOfferDetail>(APPLICATION_OFFER_EVENT, { detail: { id: row.id, title: row.title, company: row.company } }));
         }
@@ -227,37 +259,41 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       undo: async () => {
         if (!token) return;
         const r = await undoMove(token);
-        if (!r.ok) throw new Error(r.error);
+        if (!r.ok) throw undoRefusal(r.error);
+        // The hired dialog belongs to the move that was just undone (QA M3).
+        setHiredFor((h) => (h === row.id ? null : h));
         setMoved((m) => ({ ...m, [row.id]: from }));
         router.refresh();
       },
       message: fill(t.moved, { s: c.status[to] }),
+      errorMessage: t.undo.network,
+      undoErrorMessage: t.undo.network,
       focusAfter,
-    };
-    void run(job);
+    });
   };
 
   const onRemove = (row: AppRowData) => {
     let token: string | undefined;
-    const job: Parameters<typeof run>[0] = {
+    const focusAfter = neighbour(row.id);
+    void run({
       do: async () => {
-        const res = removeApplication(row.id);
-        await animateOut(row.id);
-        const r = await res;
-        if (!r.ok) {
+        let r: Awaited<ReturnType<typeof removeApplication>>;
+        try {
+          const res = removeApplication(row.id);
+          await animateOut(row.id);
+          r = await res;
+        } finally {
           setLeaving(null);
-          job.errorMessage = errorText(r.error);
-          throw new Error(r.error);
         }
+        if (!r.ok) throw new ActionRefused(errorText(r.error));
         token = r.undo;
-        setRemoved((m) => ({ ...m, [row.id]: true }));
-        setLeaving(null);
+        applyThenFocus(() => setRemoved((m) => ({ ...m, [row.id]: true })), focusAfter);
         router.refresh();
       },
       undo: async () => {
         if (!token) return;
         const r = await restoreApplication(token);
-        if (!r.ok) throw new Error(r.error);
+        if (!r.ok) throw undoRefusal(r.error);
         setRemoved((m) => {
           const next = { ...m };
           delete next[row.id];
@@ -266,9 +302,10 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
         router.refresh();
       },
       message: t.removed,
-      focusAfter: neighbour(row.id),
-    };
-    void run(job);
+      errorMessage: t.undo.network,
+      undoErrorMessage: t.undo.network,
+      focusAfter,
+    });
   };
 
   const saveNote = async (text: string) => {
@@ -326,7 +363,7 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
             ariaLabel={t.funnelLabel}
             items={FUNNEL_CHIPS.map((s) => ({ key: s, label: c.status[s], count: counts[s], dot: STATUS_DOT[s] }))}
             value={query.st}
-            onChange={onStage}
+            onChange={(st) => onStage(st)}
           />
           <Input
             type="text"
@@ -357,11 +394,11 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
           {groups.length === 0 ? (
             <EmptyState
               title={query.q ? fill(t.noResults.title, { q: query.q }) : fill(t.noResults.stageTitle, { s: query.st ? c.status[query.st] : "" })}
-              body={t.noResults.body}
+              body={query.q ? t.noResults.body : t.noResults.stageBody}
               primary={
                 query.q
-                  ? { label: t.noResults.clearSearch, onClick: () => onSearch("") }
-                  : { label: t.noResults.clearStage, onClick: () => onStage(null) }
+                  ? { label: t.noResults.clearSearch, onClick: clearSearchFromEmpty }
+                  : { label: t.noResults.clearStage, onClick: () => onStage(null, true) }
               }
             />
           ) : (
@@ -372,8 +409,8 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
                   label={groupLabel(g.key)}
                   count={g.rows.length}
                   dot={g.key === "CLOSED" ? "closed" : STATUS_DOT[g.key]}
-                  open={!collapsed.includes(g.key)}
-                  onOpenChange={(o) => setGroupOpen(g.key, o)}
+                  open={isOpen(g.key)}
+                  onOpenChange={(o) => toggleGroup(g.key, o)}
                 >
                   <List className="v2-stagger">
                     {g.rows.map((r) => (

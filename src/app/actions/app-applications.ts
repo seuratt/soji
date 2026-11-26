@@ -234,6 +234,8 @@ export async function setupHired(id: string, input: HiredInput): Promise<ActionR
   if (isErr(g)) return g;
   const row = await own(g.accountId, id);
   if (!row) return { ok: false, error: "not_found" };
+  // Only while the application is still "Working" (APP-519 QA M3: the move may have been undone meanwhile).
+  if (row.status !== "WORKING") return { ok: false, error: "invalid" };
   const p = hiredSchema.safeParse(input);
   if (!p.success) return { ok: false, error: "invalid" };
   const v = p.data;
@@ -316,6 +318,9 @@ export async function undoMove(token: string): Promise<ActionResult> {
   if (!row) return { ok: false, error: "not_found" };
   // Changed again since (another tab, a later move): do not overwrite the newer state.
   if (row.status !== u.to) return { ok: false, error: "invalid" };
+  // Single use (APP-519 QA M4): the token is bound to the history event its move wrote, which the undo deletes. A
+  // replayed token (the row came back to the same stage later) finds no event and is refused.
+  if (!(await appDb().proApplicationEvent.findFirst({ where: { id: u.eventId, applicationId: u.id }, select: { id: true } }))) return { ok: false, error: "invalid" };
   await appDb().$transaction([
     appDb().proApplication.update({
       where: { id: u.id },
@@ -396,7 +401,10 @@ export async function removeApplication(id: string): Promise<UndoableResult> {
  * the id is taken again, when the same job is already on the board (re-added meanwhile), or on the free plan when an
  * active application would pass the 15 active.
  */
-export async function restoreApplication(token: string): Promise<ActionResult> {
+/** restoreApplication adds `duplicate`: the same job is already back on the board. */
+export type RestoreResult = ActionResult | { ok: false; error: "duplicate" };
+
+export async function restoreApplication(token: string): Promise<RestoreResult> {
   const g = await guard();
   if (isErr(g)) return g;
   const u = verifyUndo<DeleteUndo>(token, "app-delete", g.accountId);
@@ -404,7 +412,7 @@ export async function restoreApplication(token: string): Promise<ActionResult> {
   const r = u.row;
   if (await appDb().proApplication.findUnique({ where: { id: r.id }, select: { id: true } })) return { ok: false, error: "invalid" };
   if (r.jobSlug && (await appDb().proApplication.findFirst({ where: { accountId: g.accountId, jobSlug: r.jobSlug }, select: { id: true } }))) {
-    return { ok: false, error: "invalid" };
+    return { ok: false, error: "duplicate" };
   }
   if (!g.paid && !isClosed(r.status) && !applicationRoom({ paid: false }, await activeApplications(g.accountId))) return { ok: false, error: "free_limit" };
   await appDb().$transaction([

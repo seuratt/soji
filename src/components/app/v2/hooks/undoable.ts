@@ -18,16 +18,29 @@ export type UndoableRun = {
   message: string;
   undoneMessage?: string;
   errorMessage?: string;
+  /** Message when `undo` fails with a retryable error (e.g. "Sem ligação. Tenta outra vez."); default `undoFailed`. */
+  undoErrorMessage?: string;
   /** Where focus goes after `do` succeeds (e.g. the next row). Default: leave it, or the page fallback if it vanished. */
   focusAfter?: () => HTMLElement | null;
 };
+
+/**
+ * Thrown by `do` or `undo` when the server refused for a reason that trying again will not fix (the item changed
+ * meanwhile, a plan limit, a duplicate). Its message is shown as is, with no "Try again" / "Undo" button (APP-519 QA).
+ * Any other error (network, 500) keeps the retry.
+ */
+export class ActionRefused extends Error {
+  readonly refused = true;
+}
+const isRefused = (e: unknown): e is ActionRefused => e instanceof ActionRefused || (typeof e === "object" && e !== null && (e as { refused?: unknown }).refused === true);
 
 export function createUndoable(toast: UndoToastApi, copy: UndoCopy, refocus?: (after?: () => HTMLElement | null) => void) {
   async function run(r: UndoableRun): Promise<boolean> {
     try {
       await r.do();
-    } catch {
-      toast.error(r.errorMessage ?? copy.failed, { action: { label: copy.retry, onClick: () => void run(r) } });
+    } catch (e) {
+      if (isRefused(e)) toast.error(e.message);
+      else toast.error(r.errorMessage ?? copy.failed, { action: { label: copy.retry, onClick: () => void run(r) } });
       return false;
     }
     refocus?.(r.focusAfter);
@@ -39,9 +52,14 @@ export function createUndoable(toast: UndoToastApi, copy: UndoCopy, refocus?: (a
         await r.undo();
         state = "done";
         toast.show(r.undoneMessage ?? copy.undone, { tone: "success" });
-      } catch {
+      } catch (e) {
+        if (isRefused(e)) {
+          state = "done"; // nothing to retry
+          toast.error(e.message);
+          return;
+        }
         state = "idle";
-        toast.error(copy.undoFailed, { action: { label: copy.undo, onClick: () => void undo() } });
+        toast.error(r.undoErrorMessage ?? copy.undoFailed, { action: { label: copy.undo, onClick: () => void undo() } });
       }
     };
     toast.show(r.message, { action: { label: copy.undo, onClick: () => void undo() } });

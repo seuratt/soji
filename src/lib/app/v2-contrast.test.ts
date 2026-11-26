@@ -77,8 +77,23 @@ describe("v2 tokens contrast (WCAG AA 4.5:1)", () => {
       expect(failing).toEqual([]);
     });
   }
+  /** Non-text contrast (WCAG 1.4.11): control borders that define the control (input, select, unchecked checkbox). */
+  const UI_PAIRS: [string, string][] = [
+    ["v2-border-control", "v2-surface"],
+    ["v2-border-control", "v2-bg"],
+  ];
+  for (const [name, vars] of [["light", light], ["dark", dark]] as const) {
+    it(`${name}: control borders ≥ 3:1 (APP-506)`, () => {
+      const rows = UI_PAIRS.map(([t, b]) => {
+        const bg = parse(vars[b], vars);
+        return { pair: `${t} / ${b}`, ratio: Math.round(ratio(over(parse(vars[t], vars), bg), bg) * 100) / 100 };
+      });
+      console.table(rows);
+      expect(rows.filter((r) => r.ratio < 3)).toEqual([]);
+    });
+  }
   it("defines every token in both themes", () => {
-    for (const k of ["v2-bg", "v2-surface", "v2-fg-3", "v2-brand", "v2-brand-soft", "v2-scrim", "v2-r-lg", "v2-shadow-pop", "v2-s12", "v2-st-oferta"]) {
+    for (const k of ["v2-bg", "v2-surface", "v2-fg-3", "v2-brand", "v2-brand-soft", "v2-scrim", "v2-r-lg", "v2-shadow-pop", "v2-s12", "v2-st-oferta", "v2-border-control"]) {
       expect(light[k], k).toBeTruthy();
       expect(dark[k], k).toBeTruthy();
     }

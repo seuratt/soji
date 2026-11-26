@@ -408,6 +408,7 @@ Põe um controlo personalizado por cima do alvo esticado da linha.
 `<Checkbox label="Só as que posso" checked={only} onCheckedChange={(v) => setOnly(v === true)} />`
 - **O que é:** Radix, com caixa de 22 px e alvo de toque de 44 px. Suporta `checked="indeterminate"`. Com `label`, a caixa e o texto formam um só `<label>`.
 - **Espaço:** checkboxes vizinhas sem texto precisam de ≥ 24 px entre si.
+- **Indisponível com motivo** (`unavailableReasonId`, APP-515): como o `disabledReason` do Button. A caixa continua focável com `aria-disabled="true"`, ignora cliques, Espaço e Enter, e o `aria-describedby` aponta para o id de um motivo **visível** (por exemplo a legenda da lista "3 de 3 marcadas · desmarca uma para trocar"). Usa `disabled` só quando não há nada a explicar; com os dois, ganha o `disabled`. Kit: `#controlos`, a última linha das caixas.
 
 <a id="camadas"></a>
 ### Camadas · kit `#camadas`
@@ -762,7 +763,7 @@ O `MoveMenu` entra na linha como `hoverActions={<MoveMenu … />}`. Na lista, `n
 
 ### 7.7 Ecrã estreito
 Pelo espaço da coluna de conteúdo (`@container app`, < 560 px):
-- a ação escrita das linhas e o meta das secções escondem-se;
+- a ação escrita das linhas e o meta das secções escondem-se (`.v2-hide-narrow`);
 - o `StatStrip` passa a 2 + 1.
 
 Pela classe de dispositivo (`data-app-w`, ver "Shell" no §5):
@@ -786,7 +787,24 @@ Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que a
 | `/app/cv-check` | `/app/profile?check=1` | `profile` (APP-529) |
 
 - **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
-- **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11.
+- **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
+- **Vagas (APP-515):** com `?v2ready=jobs` em desenvolvimento, `/app/jobs` mostra o ecrã v2 (§7.9). Até ao APP-517, o painel da vaga ainda é o v1, montado pela ponte `src/components/app/jobs-v2-bridge.tsx` (fora de `v2/`, porque os ecrãs v2 não podem importar v1). O `V2_SCREENS.jobs` passa a `true` quando a barra (APP-516) e o painel (APP-517) estiverem prontos.
+
+### 7.9 Ecrãs v2 (`v2/screens/`)
+
+Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os ecrãs compõem a biblioteca; não criam estilos próprios, além de utilitários Tailwind com tokens (`text-v2-fg-2`, `font-[550]`). Quando uma peça de ecrã servir a mais de um destino, sobe para `v2/ui/` seguindo o §8.
+
+**Vagas** · `v2/screens/jobs/` · APP-515
+- `JobRow({ job, c, locale, now, locked?, selectable?, selected?, selectDisabled?, selectReasonId?, onSelectedChange?, onOpen })`: `Row` com título numa linha e meta em dois grupos, nunca mais de duas linhas no telemóvel e sem corte seco até 320 px (WCAG 1.4.10):
+  - **A** = empresa · **tarifa** (`formatPay`, fg-2, 550, ou "Tarifa não indicada" em fg-3). Só a empresa encolhe (reticências); a tarifa fica inteira (no máximo 160 px, com reticências, para texto Tech muito longo).
+  - **B** = região · idade (`fmtRelative`) + chips. Só a região encolhe (reticências, lista completa em `title`); a idade e os chips ficam inteiros. Chips: "Nova" (< 72 h, `isFreshJob`) ou "Acesso antecipado" (brand, no máximo um) sempre; "Tech & Startups" (neutro) só a partir de 560 px (`.v2-hide-narrow`; decisão do Lead 26/11: a origem continua visível no painel e no filtro, APP-516/517).
+  - No ecrã largo os dois grupos ficam numa só linha, separados pelo "·" da `Row`; no estreito, B começa a segunda linha.
+  - Região (`jobWhere`, decisão do Lead 26/11, desvia do item 1 do ticket): como todas as vagas são remotas, uma vaga remota mostra só a região ("Mundo", "Reino Unido", "Áustria, Bélgica +109"); só uma vaga não remota leva o modo à frente ("Presencial · Porto"; os dados não distinguem híbrido). Nomes de países em pt-PT/es-ES ("Estónia"); o rótulo calcula-se no servidor (`SojiJob.where`), porque o ICU do Node e o do browser dão nomes diferentes e a hidratação falhava.
+  - À direita, `EligibilityIcon` (ok/warn/no; `locked` no Grátis) e chevron. A pontuação nunca aparece na linha (vai para o painel, R3.1).
+  - Checkbox de comparar (só Pro e trial) à esquerda; não abre o painel. Com 3 escolhidas, as outras ficam **indisponíveis com motivo** (`Checkbox unavailableReasonId`): focáveis, `aria-disabled`, e descritas pela legenda da lista, que passa a "3 de 3 marcadas · desmarca uma para trocar".
+- `JobsList`: legenda "N vagas · ordenadas por compatibilidade · marca até 3 para comparar" (`jobsCaption`; "mais recentes primeiro" sem perfil ou no Grátis; a dica de comparar só quando se pode marcar; a 3/3 dá o motivo acima; região `aria-live`), `List` com `.v2-stagger`, "Mostrar mais N" em páginas de 30 (o foco passa para o título da primeira linha nova), carregamento com `RowSkeleton` × 6 depois de 300 ms (`loading`) e vazio com ilustração `jobs-saved` (`empty`). Hoje só existe o vazio "sem resultados", sem primário (ainda não há filtros para limpar); os vazios Guardadas e Preparadas, com o seu primário, entram com as vistas da barra no APP-516.
+- `JobsScreen`: `PageHeader` + `JobsList`, e guarda a seleção para comparar (máx. 3, `COMPARE_MAX`), que a barra de comparar (APP-518) vai ler.
+- Dados: `SojiJob` (`src/lib/app/jobs-feed.ts`) traz agora `location` e `remote`. Regras puras em `src/lib/app/format-pay.ts` e `src/lib/app/job-row.ts`, com testes.
 
 <a id="novo-componente"></a>
 ## 8. Acrescentar um componente
@@ -820,6 +838,7 @@ Um token novo segue o mesmo caminho: valor em claro e escuro em `app-v2.css`, li
   - `fmtRelative(d, locale)`, por exemplo "há 2 dias";
   - `fmtMoney(cêntimos, moeda, locale, { sign })`, por exemplo "1 592,67 €";
   - `fmtHours(minutos, locale)`, por exemplo "3,5 h".
+  - Tarifa de uma vaga: `formatPay(job, locale)` de `src/lib/app/format-pay.ts`, por exemplo "45–60 US$/h", "14 €/h", "$45–60/h" (en), "90–120 k US$/ano"; o período deduz-se do valor (< 1 000 por hora, < 20 000 por mês, acima por ano); nas vagas Tech & Startups mostra o texto do anúncio, cortado com "…" a 40 caracteres (`PAY_TEXT_MAX`); sem tarifa devolve `null`.
 - **Proibido:** emoji na interface (incluindo bandeiras de moeda). Ícones só Lucide.
 - **Honestidade:** nenhum texto promete resultados nem mostra contadores inventados.
 

@@ -1084,7 +1084,10 @@
   color: #fff;
 }
 .soji-app[data-ui="v2"] .v2-check:is([data-state="checked"], [data-state="indeterminate"]):hover:not(:disabled) { background: var(--v2-brand-btn-hover); border-color: var(--v2-brand-btn-hover); }
-.soji-app[data-ui="v2"] .v2-check:disabled { background: var(--v2-surface-2); border-color: var(--v2-border); cursor: not-allowed; }
+.soji-app[data-ui="v2"] .v2-check:disabled,
+.soji-app[data-ui="v2"] .v2-check[data-unavailable] { background: var(--v2-surface-2); border-color: var(--v2-border); cursor: not-allowed; }
+.soji-app[data-ui="v2"] .v2-check[data-unavailable]:hover { border-color: var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-check[data-unavailable]:active { transform: none; }
 .soji-app[data-ui="v2"] .v2-check:disabled:is([data-state="checked"], [data-state="indeterminate"]) { color: var(--v2-fg-3); }
 .soji-app[data-ui="v2"] .v2-check-ind { display: inline-flex; }
 .soji-app[data-ui="v2"] .v2-check-ind svg { width: 14px; height: 14px; stroke-width: 3; }

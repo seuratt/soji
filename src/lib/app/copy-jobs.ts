@@ -51,6 +51,28 @@ type C = {
   alerts: { label: string; DAILY: string; WEEKLY: string; OFF: string; saved: string; hint: string };
   mail: { subject: string; heading: string; body: string; button: string; notify: string };
   locked: { title: string; body: string; cta: string; note: string };
+  /** App v2 job row and list (APP-515). */
+  v2: {
+    count: string;
+    countOne: string;
+    byFit: string;
+    byNew: string;
+    compareHint: string;
+    payNone: string;
+    world: string;
+    onsite: string;
+    early: string;
+    eligLocked: string;
+    compare: string;
+    compareFull: string;
+    loading: string;
+    more: string;
+    empty: {
+      saved: { title: string; body: string; cta: string };
+      prepared: { title: string; body: string; cta: string };
+      none: { title: string; body: string; cta: string };
+    };
+  };
 };
 
 export const JOBS_COPY: Record<AppLocale, C> = {
@@ -103,6 +125,27 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     alerts: { label: "Job alerts", DAILY: "Daily", WEEKLY: "Weekly", OFF: "Off", saved: "Alerts updated", hint: "New matching roles by e-mail." },
     mail: { subject: "{n} new roles that fit your profile", heading: "New roles for you", body: "These roles were published since your last alert and fit your profile:\n\n{list}\n\nCheck “Can I apply?” on each one before applying.", button: "See all in SOJI", notify: "{n} new roles fit your profile" },
     locked: { title: "See the jobs that fit you", body: "Roles matched to your profile, with what each ad says about who can apply, and alerts by e-mail. The jobs stay open on the site; Pro picks the ones for you and tells you if you can apply.", cta: "Start 7 days free", note: "No card needed. Then €19/month." },
+    v2: {
+      count: "{n} roles",
+      countOne: "1 role",
+      byFit: "sorted by fit",
+      byNew: "newest first",
+      compareHint: "tick up to 3 to compare",
+      payNone: "Pay not stated",
+      world: "Worldwide",
+      onsite: "On-site",
+      early: "Early access",
+      eligLocked: "Eligibility with Pro",
+      compare: "Compare {title}",
+      compareFull: "3 of 3 ticked · untick one to swap",
+      loading: "Loading roles…",
+      more: "Show {n} more",
+      empty: {
+        saved: { title: "You have not saved any roles yet", body: "Tap Save on a role and it shows up here and in Applications, with a reminder to apply.", cta: "See roles for you" },
+        prepared: { title: "No prepared roles yet", body: "Open a role and prepare your CV and message with AI. It shows up here when it is ready.", cta: "See roles for you" },
+        none: { title: "No role matches this search", body: "Try another word, or clear the filters to see every open role.", cta: "Clear filters" },
+      },
+    },
   },
   pt: {
     title: "Vagas",
@@ -153,6 +196,27 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     alerts: { label: "Alertas de vagas", DAILY: "Diários", WEEKLY: "Semanais", OFF: "Desligados", saved: "Alertas atualizados", hint: "Vagas novas que servem ao teu perfil, por e-mail." },
     mail: { subject: "{n} vagas novas que servem ao teu perfil", heading: "Vagas novas para ti", body: "Estas vagas foram publicadas desde o último alerta e servem ao teu perfil:\n\n{list}\n\nConfirma o “Posso candidatar-me?” de cada uma antes de te candidatares.", button: "Ver todas na SOJI", notify: "{n} vagas novas servem ao teu perfil" },
     locked: { title: "Vê as vagas que te servem", body: "Vagas escolhidas para o teu perfil, com o que cada anúncio diz sobre quem se pode candidatar, e alertas por e-mail. As vagas continuam abertas no site; o Pro escolhe as que servem a ti e diz-te se podes candidatar-te.", cta: "Experimentar 7 dias grátis", note: "Sem cartão. Depois 19 €/mês." },
+    v2: {
+      count: "{n} vagas",
+      countOne: "1 vaga",
+      byFit: "ordenadas por compatibilidade",
+      byNew: "mais recentes primeiro",
+      compareHint: "marca até 3 para comparar",
+      payNone: "Tarifa não indicada",
+      world: "Mundo",
+      onsite: "Presencial",
+      early: "Acesso antecipado",
+      eligLocked: "Elegibilidade no Pro",
+      compare: "Comparar {title}",
+      compareFull: "3 de 3 marcadas · desmarca uma para trocar",
+      loading: "A carregar vagas…",
+      more: "Mostrar mais {n}",
+      empty: {
+        saved: { title: "Ainda não guardaste vagas", body: "Toca em Guardar numa vaga e ela aparece aqui e em Candidaturas, com lembrete para te candidatares.", cta: "Ver vagas para ti" },
+        prepared: { title: "Ainda não preparaste vagas", body: "Abre uma vaga e prepara o CV e a mensagem com IA. Aparece aqui quando estiver pronta.", cta: "Ver vagas para ti" },
+        none: { title: "Nenhuma vaga com esta pesquisa", body: "Experimenta outra palavra ou limpa os filtros para veres todas as vagas abertas.", cta: "Limpar filtros" },
+      },
+    },
   },
   es: {
     title: "Ofertas",
@@ -203,5 +267,26 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     alerts: { label: "Alertas de ofertas", DAILY: "Diarias", WEEKLY: "Semanales", OFF: "Desactivadas", saved: "Alertas actualizadas", hint: "Ofertas nuevas que encajan con tu perfil, por correo." },
     mail: { subject: "{n} ofertas nuevas que encajan con tu perfil", heading: "Ofertas nuevas para ti", body: "Estas ofertas se publicaron desde tu última alerta y encajan con tu perfil:\n\n{list}\n\nRevisa el “¿Puedo presentarme?” de cada una antes de presentarte.", button: "Ver todas en SOJI", notify: "{n} ofertas nuevas encajan con tu perfil" },
     locked: { title: "Mira las ofertas que encajan contigo", body: "Ofertas elegidas para tu perfil, con lo que dice cada anuncio sobre quién puede presentarse, y alertas por correo. Las ofertas siguen abiertas en el sitio; Pro elige las que encajan contigo y te dice si puedes presentarte.", cta: "Probar 7 días gratis", note: "Sin tarjeta. Después 19 €/mes." },
+    v2: {
+      count: "{n} ofertas",
+      countOne: "1 oferta",
+      byFit: "ordenadas por compatibilidad",
+      byNew: "más recientes primero",
+      compareHint: "marca hasta 3 para comparar",
+      payNone: "Tarifa no indicada",
+      world: "Mundo",
+      onsite: "Presencial",
+      early: "Acceso anticipado",
+      eligLocked: "Elegibilidad con Pro",
+      compare: "Comparar {title}",
+      compareFull: "3 de 3 marcadas · desmarca una para cambiar",
+      loading: "Cargando ofertas…",
+      more: "Mostrar {n} más",
+      empty: {
+        saved: { title: "Aún no has guardado ofertas", body: "Toca Guardar en una oferta y aparece aquí y en Candidaturas, con un recordatorio para presentarte.", cta: "Ver ofertas para ti" },
+        prepared: { title: "Aún no has preparado ofertas", body: "Abre una oferta y prepara el CV y el mensaje con IA. Aparece aquí cuando esté lista.", cta: "Ver ofertas para ti" },
+        none: { title: "Ninguna oferta con esta búsqueda", body: "Prueba otra palabra o borra los filtros para ver todas las ofertas abiertas.", cta: "Borrar filtros" },
+      },
+    },
   },
 };

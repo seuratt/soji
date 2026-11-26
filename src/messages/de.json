@@ -228,7 +228,7 @@
     "askA3": "Zuletzt geprüft am {date}. Bezahlung und Regeln ändern sich, bestätige sie vor der Bewerbung bei der Plattform.",
     "hubBanner": "{name}: {count, plural, one {# offene Stelle} other {# offene Stellen}} gerade jetzt.",
     "hubBannerCta": "Zur Liste",
-    "hubBannerVa": "{count, plural, one {# offene Remote-Stelle in Kundenservice und Verwaltung} other {# offene Remote-Stellen in Kundenservice und Verwaltung}} gerade jetzt."
+    "hubBannerVa": "{count, plural, one {# offene Remote-Stelle im Kundenservice} other {# offene Remote-Stellen im Kundenservice}} gerade jetzt."
   },
   "about": {
     "title": "Über SOJI",

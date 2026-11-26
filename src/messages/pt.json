@@ -228,7 +228,7 @@
     "askA3": "Foi verificado pela última vez em {date}. O pagamento e as regras mudam, por isso confirma na plataforma antes de te candidatares.",
     "hubBanner": "{name}: {count, plural, one {# vaga aberta neste momento} other {# vagas abertas neste momento}}.",
     "hubBannerCta": "Ver a lista",
-    "hubBannerVa": "{count, plural, one {# vaga remota de apoio ao cliente e administração aberta agora} other {# vagas remotas de apoio ao cliente e administração abertas agora}}."
+    "hubBannerVa": "{count, plural, one {# vaga remota de apoio ao cliente aberta agora} other {# vagas remotas de apoio ao cliente abertas agora}}."
   },
   "about": {
     "title": "Sobre a SOJI",

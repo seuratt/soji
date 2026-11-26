@@ -228,7 +228,7 @@
     "askA3": "It was last checked on {date}. Pay and policies change, so confirm on the platform before applying.",
     "hubBanner": "{name}: {count, plural, one {# open role right now} other {# open roles right now}}.",
     "hubBannerCta": "See the list",
-    "hubBannerVa": "{count, plural, one {# remote customer-support and admin role open now} other {# remote customer-support and admin roles open now}}."
+    "hubBannerVa": "{count, plural, one {# remote customer-support role open now} other {# remote customer-support roles open now}}."
   },
   "about": {
     "title": "About SOJI",

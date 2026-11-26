@@ -140,6 +140,25 @@ type C = {
       missing: string;
       newTab: string;
     };
+    /** APP-518 · compare jobs: floating bar and dialog. "Verificar uma proposta" in the page ⋯ (the v1 tab leaves with V2_SCREENS.jobs). */
+    scamCheck: string;
+    compareUi: {
+      bar: string;
+      count: string;
+      untick: string;
+      clear: string;
+      open: string;
+      needTwo: string;
+      title: string;
+      tableCaption: string;
+      rows: { pay: string; where: string; hours: string; elig: string; fit: string; why: string };
+      openJob: string;
+      openJobLabel: string;
+      unknown: string;
+      showAll: string;
+      showLess: string;
+      scrollLabel: string;
+    };
   };
 };
 
@@ -276,6 +295,24 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         missing: "This role no longer exists.",
         newTab: "(opens in a new tab)",
       },
+      scamCheck: "Check an offer",
+      compareUi: {
+        bar: "Roles to compare",
+        count: "{n} of 3 selected",
+        untick: "Untick {title}",
+        clear: "Clear",
+        open: "Compare",
+        needTwo: "Tick at least 2 to compare",
+        title: "Compare {n} roles",
+        tableCaption: "Roles side by side",
+        rows: { pay: "Pay", where: "Where", hours: "Hours", elig: "Eligibility", fit: "Fit", why: "Why it fits you" },
+        openJob: "Open",
+        openJobLabel: "Open {title}",
+        unknown: "Not stated",
+        showAll: "Show all ({n})",
+        showLess: "Show less",
+        scrollLabel: "Comparison table, scroll to see more",
+      },
     },
   },
   pt: {
@@ -410,6 +447,24 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         missing: "Esta vaga já não existe.",
         newTab: "(abre noutro separador)",
       },
+      scamCheck: "Verificar uma proposta",
+      compareUi: {
+        bar: "Vagas para comparar",
+        count: "{n} de 3 selecionadas",
+        untick: "Desmarcar {title}",
+        clear: "Limpar",
+        open: "Comparar",
+        needTwo: "Marca pelo menos 2 para comparar",
+        title: "Comparar {n} vagas",
+        tableCaption: "Vagas lado a lado",
+        rows: { pay: "Tarifa", where: "Onde", hours: "Horas", elig: "Elegibilidade", fit: "Compatibilidade", why: "Porque te serve" },
+        openJob: "Abrir",
+        openJobLabel: "Abrir {title}",
+        unknown: "Não indicado",
+        showAll: "Ver todos ({n})",
+        showLess: "Mostrar menos",
+        scrollLabel: "Tabela de comparação, desliza para ver mais",
+      },
     },
   },
   es: {
@@ -543,6 +598,24 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         otherJobs: "Ver otras ofertas",
         missing: "Esta oferta ya no existe.",
         newTab: "(se abre en otra pestaña)",
+      },
+      scamCheck: "Verificar una oferta",
+      compareUi: {
+        bar: "Ofertas para comparar",
+        count: "{n} de 3 seleccionadas",
+        untick: "Desmarcar {title}",
+        clear: "Limpiar",
+        open: "Comparar",
+        needTwo: "Marca al menos 2 para comparar",
+        title: "Comparar {n} ofertas",
+        tableCaption: "Ofertas lado a lado",
+        rows: { pay: "Tarifa", where: "Dónde", hours: "Horas", elig: "Elegibilidad", fit: "Compatibilidad", why: "Por qué te encaja" },
+        openJob: "Abrir",
+        openJobLabel: "Abrir {title}",
+        unknown: "No indicado",
+        showAll: "Ver todos ({n})",
+        showLess: "Mostrar menos",
+        scrollLabel: "Tabla de comparación, desliza para ver más",
       },
     },
   },

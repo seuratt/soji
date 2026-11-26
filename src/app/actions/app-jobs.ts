@@ -28,3 +28,24 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
   const prep = detail && opts.prep ? await jobPrepState(slug) : undefined;
   return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep };
 }
+
+/**
+ * Facts the compare dialog (APP-518) needs and the list rows do not carry: hours per week, for up to 3 roles, in ONE
+ * server action (the rows already give pay, place, eligibility, score and reasons). Paid plans only (compare is a Pro
+ * tool); unknown, closed or repeated slugs are left out.
+ */
+export type JobsCompareFacts = Record<string, { hoursPerWeek: string | null }>;
+
+export async function jobsCompareFacts(locale: string, slugs: string[]): Promise<JobsCompareFacts> {
+  const { account, ent } = await currentAccess();
+  if (!account || !ent.paid || !Array.isArray(slugs)) return {};
+  const list = [...new Set(slugs.filter((s): s is string => typeof s === "string" && s.length > 0 && s.length <= 200))].slice(0, 3);
+  const out: JobsCompareFacts = {};
+  await Promise.all(
+    list.map(async (slug) => {
+      const d = await loadJobDetail(slug, appLocale(locale), { early: true });
+      if (d) out[slug] = { hoursPerWeek: d.hoursPerWeek };
+    }),
+  );
+  return out;
+}

@@ -68,6 +68,34 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
     [router],
   );
 
+  // QA M7: "Abrir" in the compare dialog pushes a new entry with the panel instead of the dialog, so back from the panel
+  // reopens the dialog. Closing the panel with Esc/×/scrim only closes it, and focus goes to "Comparar" (the dialog's
+  // trigger) instead of the row; after back, the reopened dialog takes focus itself.
+  const fromCompare = React.useRef<string | null>(null);
+  const openFromCompare = React.useCallback((slug: string) => {
+    const p = new URLSearchParams(window.location.search);
+    p.delete("compare");
+    p.set("job", slug);
+    fromCompare.current = slug;
+    window.history.pushState(null, "", `${window.location.pathname}?${p.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":")}`);
+  }, []);
+  const panelReturnFocus = React.useCallback((): boolean => {
+    if (!fromCompare.current) return false;
+    fromCompare.current = null;
+    // Back: the dialog reopens in the same render as the panel closes, so move focus to its title once the panel's focus
+    // scope has let go. Esc/×/scrim: the bar is inert until the panel has gone; focus Comparar once it is usable again.
+    const target = new URLSearchParams(window.location.search).has("compare") ? '.v2-dialog[data-state="open"] .v2-layer-title' : "[data-compare-open]";
+    // Layers animate out (and the bar stays inert while one is open), so retry until focus sticks (max ~1 s).
+    let tries = 0;
+    const tick = () => {
+      const el = document.querySelector<HTMLElement>(target);
+      if (el && !el.closest("[inert]")) el.focus({ preventScroll: true });
+      if ((!el || document.activeElement !== el) && ++tries < 20) setTimeout(tick, 50);
+    };
+    setTimeout(tick, 50);
+    return true;
+  }, []);
+
   const [freq, setFreq] = React.useState(alert);
   const seq = React.useRef(0);
   const confirmed = React.useRef(alert);
@@ -156,6 +184,8 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         alerts={freq ? { value: freq, onChange: changeAlert } : undefined}
         onLocked={() => router.push(billingHref)}
         onOpen={panel.open}
+        onOpenFromCompare={openFromCompare}
+        scamHref={scamHref}
       />
       <JobPanel
         job={panelJob}
@@ -174,6 +204,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         appsHref={appsHref}
         scamHref={scamHref}
         onClose={panel.close}
+        onReturnFocus={panelReturnFocus}
         onStatus={onStatus}
       />
     </>

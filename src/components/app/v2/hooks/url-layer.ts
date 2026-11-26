@@ -6,6 +6,7 @@ export function layerHref(pathname: string, search: string, param: string, value
   const q = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   if (value === null) q.delete(param);
   else q.set(param, value);
-  const s = q.toString();
+  // Commas and colons stay readable (`cmp=a,tech:b`, APP-518 QA M3); both are valid in a query string.
+  const s = q.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":");
   return s ? `${pathname}?${s}` : pathname;
 }

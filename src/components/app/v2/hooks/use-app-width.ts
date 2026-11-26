@@ -33,7 +33,7 @@ function viewportClass(): AppWidth {
 
 function subscribe(cb: () => void) {
   const mo = new MutationObserver(cb);
-  mo.observe(document.body, { attributes: true, attributeFilter: ["data-app-w", "data-app-fab"] });
+  mo.observe(document.body, { attributes: true, attributeFilter: ["data-app-w", "data-app-fab", "data-app-fbar"] });
   const queries = [APP_NARROW_MAX, APP_COMPACT_MAX].map((px) => window.matchMedia(`(max-width: ${px}px)`));
   queries.forEach((q) => q.addEventListener("change", cb));
   return () => {
@@ -55,4 +55,12 @@ export function useAppWidth(): AppWidth {
 /** true while the shell shows the floating + button (phones and tablets): toasts sit above it. */
 export function useAppFab(): boolean {
   return React.useSyncExternalStore(subscribe, () => document.body.dataset.appFab === "1", () => false);
+}
+
+/**
+ * Height in px of the visible FloatingBar (APP-518), written by it on `<body data-app-fbar>`; 0 when there is none or it
+ * is hidden under a layer. Toasts sit above it, so a "Desfazer" never covers "Comparar".
+ */
+export function useAppFloatingBar(): number {
+  return React.useSyncExternalStore(subscribe, () => Number(document.body.dataset.appFbar) || 0, () => 0);
 }

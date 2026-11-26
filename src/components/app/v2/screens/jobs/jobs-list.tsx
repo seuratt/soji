@@ -8,6 +8,7 @@ import { LoadingStatus, RowSkeleton } from "@/components/app/v2/ui/skeleton";
 import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
+import { COMPARE_MAX } from "@/lib/app/jobs-compare";
 import { JobRow } from "./job-row";
 
 type C = (typeof JOBS_COPY)["en"];
@@ -16,7 +17,7 @@ type C = (typeof JOBS_COPY)["en"];
 export type JobsEmptyKind = "saved" | "prepared" | "search" | "none";
 
 export const JOBS_PAGE = 30;
-export const COMPARE_MAX = 3;
+export { COMPARE_MAX };
 
 /**
  * "30 vagas · ordenadas por compatibilidade · marca até 3 para comparar" (the last part only when rows can be ticked).

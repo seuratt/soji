@@ -10,7 +10,7 @@ import type { SHELL_COPY } from "@/lib/app/copy-shell";
 type Copy = (typeof SHELL_COPY)["en"];
 
 export type PaletteEntry =
-  | { id: string; group: "destinations" | "tools"; label: string; keywords: string; href: string; icon: string }
+  | { id: string; group: "destinations" | "tools"; label: string; keywords: string; href: string; icon: string; keepQuery?: boolean }
   | { id: string; group: "actions"; label: string; keywords: string; capture: CaptureType; icon: string };
 
 /** Tools: [key, href (under base), keywords]. Keys hidden by the account (`hidden`) are left out. */
@@ -21,7 +21,9 @@ const TOOLS: [keyof Copy["palette"]["tools"], string, string][] = [
   ["report", "report", "annual report relatório anual informe"],
   ["year", "year", "year ano card"],
   ["calculator", "calculator", "rate tarifa calculator calculadora"],
-  ["compare", "calculator?tab=compare", "compare comparar vagas jobs ofertas"],
+  // The calculator's tab compares offers by rate and fees ("Comparar propostas"); "Comparar vagas" is the Vagas tool (APP-518).
+  ["compare", "calculator?tab=compare", "compare comparar propostas offers ofertas tarifa rate fees taxas"],
+  ["compareJobs", "jobs", "compare comparar vagas jobs empleos vacantes lado a lado side"],
   ["payouts", "payouts", "payouts receber wise paypal cobrar"],
   ["statement", "finance/statement", "statement conferência extrato monthly"],
   ["calendar", "calendar", "calendar agenda entrevistas interviews"],
@@ -64,6 +66,8 @@ export function paletteEntries(c: Copy, base: string, hidden: string[] = []): Pa
     keywords: kw,
     href: `${base}/${path}`,
     icon: k,
+    // "Comparar vagas" from Vagas itself keeps the current selection (`cmp`) and filters (APP-518 QA I1).
+    ...(k === "compareJobs" ? { keepQuery: true } : {}),
   }));
   const actions: PaletteEntry[] = ACTIONS.map(([k, type, kw]) => ({ id: `a-${k}`, group: "actions", label: c.palette.actions[k], keywords: kw, capture: type, icon: k }));
   return [...dest, ...actions, ...tools];

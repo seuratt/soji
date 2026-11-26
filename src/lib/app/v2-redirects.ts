@@ -53,7 +53,7 @@ export function v2RedirectTarget(
 
 /**
  * `path` with every parameter of `search` kept (utm, ref, `ui`…), minus `drop`, plus `set` (which wins). Used by the
- * redirects that already apply to everyone (`/matches` → `/jobs?view=foryou`, `/prepare?job=` → `/jobs?job=`, APP-515),
+ * redirects that already apply to everyone (`/matches` → `/jobs` (Para ti is the default view), `/prepare?job=` → `/jobs?job=`, APP-515),
  * so links from e-mails and notifications keep their tracking and options.
  */
 export function withQuery(path: string, search: SearchInput, set: Record<string, string> = {}, drop: string[] = []): string {

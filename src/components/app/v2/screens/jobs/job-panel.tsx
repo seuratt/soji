@@ -42,6 +42,8 @@ const DESC_LINE_PX = 22;
 export type JobPanelProps = {
   /** The row that was opened (from the list); null closes the panel. */
   job: SojiJob | null;
+  /** On close: return true when the caller moved (or will move) focus itself (opened from compare, APP-518 QA M7). */
+  onReturnFocus?: () => boolean;
   c: C;
   prepCopy: PrepC;
   appsCopy: (typeof APPLICATIONS_COPY)["en"];
@@ -90,8 +92,14 @@ export function JobPanel(props: JobPanelProps) {
   const open = current !== null;
   const slug = job?.slug ?? null;
 
+  const { onReturnFocus } = props;
   const onCloseAutoFocus = React.useCallback(
     (e: Event) => {
+      // Opened from the compare dialog (APP-518 QA M7): the client decides (Comparar, or the reopened dialog).
+      if (onReturnFocus?.()) {
+        e.preventDefault();
+        return;
+      }
       // Back to the row that opened it (also after the back button or a direct link). Only if it is in the list.
       const row = slug ? document.querySelector<HTMLElement>(`[data-job="${CSS.escape(slug)}"] .v2-row-hit`) : null;
       if (row) {
@@ -99,7 +107,7 @@ export function JobPanel(props: JobPanelProps) {
         row.focus({ preventScroll: false });
       }
     },
-    [slug],
+    [slug, onReturnFocus],
   );
 
   return (

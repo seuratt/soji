@@ -508,11 +508,32 @@ toast("Guardada em Candidaturas");
 toast.success("Ganho registado");
 toast.error("Não foi possível guardar", { action: { label: "Tentar outra vez", onClick: retry } });
 ```
-- **Duração e posição:** dura 3,2 s, ou 5 s quando tem ação. Fica no canto inferior direito no desktop e acima da barra inferior no telemóvel.
+- **Duração e posição:** dura 3,2 s, ou 5 s quando tem ação. Fica no canto inferior direito no desktop e acima da barra inferior no telemóvel. Com uma `FloatingBar` visível, sobe a altura da barra + 8 px (APP-518).
 - **Com uma camada aberta** (Sheet, Dialog ou AlertDialog): os avisos passam para o topo do ecrã, por baixo da barra de topo, e continuam clicáveis por cima do scrim. Um Desfazer pendente nunca se perde. `useLayerOpen()` (no mesmo ficheiro) diz se há uma camada aberta; as camadas ignoram cliques e foco vindos de um aviso (`keepLayerOnToast` e `withToastGuard` em `v2/hooks/toast-layer.ts`), por isso clicar num aviso não fecha o diálogo.
 - **`ToasterV2`:** já está montado no layout raiz, para quem está em v2.
 - **Importação:** nunca se importa `toast` de `"sonner"` diretamente no v2.
 - **Para apagar ou mudar estado:** usar `useUndoable`, que cria o aviso com Desfazer.
+
+#### FloatingBar · `v2/ui/floating-bar.tsx` · APP-518
+```tsx
+import { FloatingBar } from "@/components/app/v2/ui/floating-bar";
+
+<FloatingBar open={picked.length > 0} label="Vagas para comparar">
+  <span className="num" aria-live="polite">2 de 3 selecionadas</span>
+  <Button variant="ghost" size="sm" onClick={clear}>Limpar</Button>
+  <Button variant="secondary" size="sm" onClick={compare}>Comparar</Button>
+</FloatingBar>
+```
+- **O que é:** barra pequena e invertida (fundo `--v2-fg`, texto `--v2-bg`, raio 14, `--v2-shadow-pop`) para uma seleção que a página está a construir. Kit: `#camadas`, "Barra flutuante".
+- **Props:** `open` (renderiza só com seleção), `label` (nome da região, `role="region"`), `children`, `className`.
+- **Sticky, não fixa:** fica no fim do conteúdo a que pertence e cola ao fundo do ecrã enquanto esse conteúdo faz scroll; quando o conteúdo acaba, a barra acaba com ele, por isso **nunca tapa a última linha** (sem espaçador). Põe-na como último filho do contentor da lista.
+- **Posição:** 24 px do fundo no desktop; no telemóvel e no tablet acima da barra inferior e do botão + (`data-app-fab`), com a área segura.
+- **Com uma camada aberta** (Sheet, Dialog, AlertDialog): `inert` e invisível, nem se lê nem recebe Tab.
+- **Avisos por cima dela:** enquanto está visível, escreve a sua altura em `<body data-app-fbar>` (lida por `useAppFloatingBar()`, em `v2/hooks/use-app-width.ts`), e o `ToasterV2` sobe os avisos essa altura + 8 px. Um "Desfazer" nunca tapa "Comparar".
+- **Motion:** entra com translateY 20 → 0 em `--v2-dur-base` (`v2-fbar-in`); com reduzir movimento, aparece.
+- **Alvos no telemóvel:** os botões de tamanho normal têm 44 px pela regra da biblioteca; um botão `icon` pequeno dentro da barra mantém o aspeto mas ganha uma área de toque de 44 px (`::after`).
+- **Botões dentro:** `ghost` e `icon` leem na cor do fundo da página; `secondary` é um botão cheio com `--v2-bg`; desligados com fundo translúcido. Anuncia as mudanças com um texto `aria-live` teu, dentro da barra.
+- **Quando usar:** ações sobre uma seleção de vários itens (comparar vagas; no futuro, mover várias candidaturas). **Quando não usar:** a ação principal do ecrã (é o `PageHeader`) ou avisos (é o `toast`).
 
 <a id="vazios"></a>
 ### Vazios e carregamento · kit `#vazios`
@@ -612,6 +633,8 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 | `useDelayedFlag(isLoading, 300)` | Fica `true` só se a carga passar o tempo indicado. Serve para não piscar skeletons. |
 | `useLayersCopy()` | Textos das camadas na língua da App. |
 | `useAppWidth()` / `useAppFab()` | Classe de dispositivo (`narrow`, `compact`, `wide`) escrita pelo shell no `<body>`, e se o botão + está visível. `appWidthFor(px)` converte uma largura. Ver "Shell" no §5. |
+| `useEdgeFade(ref, key?)` | Esbatido de 40 px nas pontas de qualquer contentor com scroll horizontal (o mesmo do `Segmented`, `EDGE_FADE`): devolve `data-fade` e acompanha scroll e tamanho. Põe `className="v2-edge-fade"` e `data-fade={fade}` no contentor (APP-518: chips da barra de comparar). |
+| `useAppFloatingBar()` | Altura em px da `FloatingBar` visível (`<body data-app-fbar>`), 0 sem barra ou com uma camada aberta. O `ToasterV2` usa-a para subir os avisos (APP-518). |
 | `shortcuts.ts` | Regras dos atalhos globais (N = Registar, ⌘K = pesquisa): `modalLayerOpen(root, except?)` (há uma camada modal aberta? os atalhos nunca disparam por cima de outra), `typingTarget(e)` (a tecla foi para um campo, camada, menu ou lista) e `isSearchShortcut(e)`. Qualquer atalho novo usa estas funções. |
 | `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. | Os títulos de camada focados ao abrir (`.v2-layer-title`, `tabIndex=-1`) não desenham anel de foco (APP-517).
 
@@ -800,8 +823,8 @@ Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que a
 | `/app/cv-check` | `/app/profile?check=1` | `profile` (APP-529) |
 
 - **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
-- **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
-- **Vagas (APP-515/516/517):** com `?v2ready=jobs` em desenvolvimento, `/app/jobs` mostra o ecrã v2 (§7.9), já com o painel v2 (a ponte v1 do APP-515 saiu no APP-517). O `V2_SCREENS.jobs` passa a `true` no fecho do APP-518 (comparar).
+- **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 (`/matches` sem escrever `view`, porque Para ti já é a vista de omissão; APP-518 QA M8) e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
+- **Vagas (APP-515 a 518):** `V2_SCREENS.jobs = true` desde o APP-518. Contas em v2 veem o ecrã v2 de Vagas (§7.9) sem `?v2ready`, e o shell deixa de mostrar os separadores v1 de Vagas. "Verificar proposta" (`/app/scam-check`), que era um separador, passa para o ⋯ do cabeçalho de Vagas ("Verificar uma proposta"), além do ⌘K e do ⋯ do painel. O v1 não muda.
 
 ### 7.9 Ecrãs v2 (`v2/screens/`)
 
@@ -835,9 +858,15 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - Sem pesquisa nem filtros, sem primário.
   - Depois de um destes botões, o foco vai para o título da primeira linha, ou para a vista escolhida se não houver linhas (o botão desaparece com o vazio).
 - Leitor de ecrã: a legenda é a **única região viva** e nunca sai do DOM. Com linhas diz "N vagas · …"; sem linhas fica escondida (`sr-only`) e diz "0 vagas · <título do vazio>". O `EmptyState` não é vivo, para não anunciar duas vezes.
-- Comparar: a seleção é **global** (todas as vistas e filtros; decisão do Lead 26/11, QA I3). As vagas marcadas que a vista ou um filtro escondem continuam a contar. Com 1–2 marcadas a legenda diz "N marcadas", seguida de "· Limpar seleção" (botão `link`, em todas as vistas); a 3/3 diz o motivo ("3 de 3 marcadas · desmarca uma para trocar"). Limpar a seleção leva o foco para a primeira linha. A barra de comparar (APP-518) mostra todas as marcadas, estejam ou não na vista.
+- Comparar (APP-518): a seleção vive na URL, `?cmp=a,b,c` (`src/lib/app/jobs-compare.ts`: `parseCompare`, `toggleCompare`, `writeCompare`, slugs validados, sem repetidos, máx. 3 `COMPARE_MAX`), por isso sobrevive a recarregar, a mudar de vista ou de filtro e a ligações partilhadas. Marcar usa `replaceState` (não cria entradas no histórico). Slugs que não estão na lista (vaga fechada) e qualquer `cmp` no Grátis são ignorados. A seleção é **global** (todas as vistas e filtros; decisão do Lead 26/11, QA I3). As vagas marcadas que a vista ou um filtro escondem continuam a contar. Com 1–2 marcadas a legenda diz "N marcadas", seguida de "· Limpar seleção" (botão `link`, em todas as vistas); a 3/3 diz o motivo ("3 de 3 marcadas · desmarca uma para trocar"). Limpar a seleção leva o foco para a primeira linha. A barra de comparar mostra todas as marcadas, estejam ou não na vista.
+  - **Barra** (`CompareBar`, em `compare.tsx`, sobre o `FloatingBar`): chips com o título de cada vaga marcada e × ("Desmarcar <título>"; o foco passa para Comparar, ou para a lista quando não sobra nenhuma), "N de 3 selecionadas" (`aria-live`), "Limpar" e "Comparar" (botões de tamanho normal, 44 px no telemóvel). Com 1 marcada, o motivo "Marca pelo menos 2 para comparar" substitui a contagem, em texto visível, e "Comparar" fica focável com `aria-disabled` e `aria-describedby` para esse texto. Os chips fazem scroll horizontal com o esbatido da biblioteca (`useEdgeFade`); o × tem 44 px de toque. Enquanto a barra está visível, a legenda da lista não mostra "Limpar seleção" (quem limpa é a barra); a contagem e o motivo dos 3/3 ficam. No telemóvel ocupa a largura, chips numa linha com scroll e ações na seguinte. À 4.ª não há aviso: as caixas ficam indisponíveis com o motivo na legenda (APP-515 QA I5, substitui o item 1 do ticket).
+  - **Diálogo** (`CompareDialog`, `Dialog wide`; folha de baixo no telemóvel): `<table>` real com legenda `sr-only`, cabeçalhos de coluna = vagas (título + empresa, `scope="col"`) e de linha (`scope="row"`): Tarifa (destacada, fg 550; `PayCell`), Onde (`WhereCell`: o mesmo formatador da linha, nomes pt-PT/es-ES calculados no servidor, curto "Áustria, Bélgica +40", com "Ver todos (42)" que expande no sítio, `aria-expanded`), Horas, Elegibilidade (`EligibilityIcon` + texto), Compatibilidade (n/100) e Porque te serve (até 3), e por fim "Abrir" por coluna. A coluna de rótulos é discreta (13 px, fg-3, sem hifenização; 136 px, 120 no telemóvel) e fica fixa à esquerda no telemóvel, onde a tabela faz scroll lateral. Tudo vem das linhas, exceto as horas, carregadas para as vagas escolhidas numa só server action (`jobsCompareFacts`, só planos pagos), com skeleton enquanto chegam.
+  - **URL e foco:** o diálogo é uma camada na URL (`?compare=1`, `useUrlLayer` shallow), por isso voltar fecha-o; ao fechar, o foco volta a Comparar. "Abrir" troca o diálogo pelo painel numa **nova** entrada do histórico (QA M7): voltar fecha o painel e reabre o diálogo (o foco vai para o título dele); Esc, × ou fundo só fecham o painel, e o foco vai para "Comparar" (`JobPanel onReturnFocus`).
+  - A tabela fica dentro de uma região com scroll (`tabIndex=0`, `role="region"`, "Tabela de comparação, desliza para ver mais", anel de foco).
+  - **URL arrumada ao carregar** (QA M3/M6, `replaceState`): itens de `cmp` inválidos ou fora da lista saem, `cmp` escreve-se com vírgulas literais (também no `layerHref` da biblioteca), um `compare` sem 2 vagas ou com `job` sai (o painel ganha).
+  - **⌘K:** "Comparar vagas" abre Vagas e, se já estás em Vagas, mantém a seleção e os filtros; a ferramenta da calculadora chama-se agora "Comparar propostas" (en "Compare offers", es "Comparar ofertas"). O v1 não muda.
 - Alertas (cabeçalho, a partir de 900 px): `secondary` com `choices` — "Alertas: diários" com Diários · 08:00 / Semanais · segunda / Desligados, a mesma action do v1 (`setAlertFrequency`), otimista, com aviso "Alertas atualizados". Se falhar, volta o último valor confirmado e o erro diz-se em frase ("A sessão terminou. Entra outra vez." · "O teu plano não permite alertas." · "Não foi possível guardar. Tenta outra vez."), nunca o código. Só o pedido mais recente pode desfazer (contador de pedidos), para duas mudanças rápidas não se pisarem. Só aparece quando o plano pode editar alertas.
-- `JobsScreen`: `PageHeader` (+ Alertas) + `JobsToolbar` + `JobsList`, e guarda a seleção para comparar (máx. 3, `COMPARE_MAX`), que a barra de comparar (APP-518) vai ler.
+- `JobsScreen`: `PageHeader` (+ Alertas e ⋯ "Verificar uma proposta") + `JobsToolbar` + `JobsList` + `CompareBar` e `CompareDialog` (APP-518), com a seleção lida da URL (`cmp`).
 - `JobsClient` (`jobs-client.tsx`, APP-517): o lado cliente da página. Junta `JobsScreen` e `JobPanel`, guarda o painel na URL com `useUrlLayer("job", { shallow: true })`, os estados mudados no painel (guardar, desfazer, candidatei-me) por cima dos da lista até ao próximo render do servidor, e os Alertas (action do v1, otimista).
 - `JobPanel` (`job-panel.tsx`, APP-517), o momento de decisão: em 5 segundos, posso candidatar-me, quanto paga e o que fazer.
   - **Abre logo** com os dados da linha (título, empresa, tarifa, região, elegibilidade, pontuação). A descrição, as horas e o estado da preparação chegam numa **só** server action (`jobPanelData`; as server actions correm uma a seguir à outra, por isso duas chamadas dobravam a espera), com skeleton só depois de 300 ms (`useDelayedFlag`) e `LoadingStatus`. O URL muda sem ida ao servidor, por isso nenhum clique se perde enquanto a página compila.
@@ -945,7 +974,7 @@ Verifica:
 - [ ] Estados vazio, a carregar e erro tratados.
 - [ ] Textos em todas as línguas (`copy.test.ts` passa).
 - [ ] `npx tsc --noEmit`, `npm run lint` e `npm test` a passar.
-- [ ] `node scripts/ux/shots.mjs --ticket <ID> --phase depois --routes <rotas> --accounts pro,free --ui v2`: 0 overflow, 0 texto abaixo de 12 px, 0 violações axe (WCAG 2.0, 2.1 e 2.2) nas 6 variantes.
+- [ ] `node scripts/ux/shots.mjs --ticket <ID> --phase depois --routes <rotas> --accounts pro,free --ui v2`: 0 overflow, 0 texto abaixo de 12 px, 0 violações axe (WCAG 2.0, 2.1 e 2.2) nas 6 variantes. Única exceção (decisão do Lead, APP-518): um `target-size` em que tudo o que tapa o alvo é a `FloatingBar`, a barra inferior ou o + do shell não conta como falha (o conteúdo passa por baixo dessas camadas e o alvo fica alcançável), mas fica no `report.json` como `axeAccepted` / `accepted:floating-layer`.
 - [ ] Componente novo? Demo no kit, secção neste documento e testes (§8).
 - [ ] Mudou um componente, token, hook ou padrão? Este documento foi atualizado no mesmo commit.
 - [ ] Revisão de design do Lead Designer registada no ticket.

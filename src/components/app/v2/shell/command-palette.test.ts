@@ -81,3 +81,26 @@ describe("v1 palette compare entry (APP-514)", () => {
     expect(APP_COPY.es.palette.compareJobs).toBe("Comparar ofertas");
   });
 });
+
+import { isSearchShortcut, modalLayerOpen, typingTarget } from "../hooks/shortcuts";
+
+describe("shortcut guards (APP-514 QA F2)", () => {
+  const fakeRoot = (els: { matches: (s: string) => boolean }[]) => ({ querySelectorAll: () => els }) as unknown as ParentNode;
+  it("sees an open modal layer, except the ones excluded", () => {
+    const palette = { matches: (s: string) => s === ".v2-command" };
+    const dialog = { matches: () => false };
+    expect(modalLayerOpen(fakeRoot([]))).toBe(false);
+    expect(modalLayerOpen(fakeRoot([dialog]))).toBe(true);
+    expect(modalLayerOpen(fakeRoot([palette]), ".v2-command")).toBe(false);
+    expect(modalLayerOpen(fakeRoot([palette, dialog]), ".v2-command")).toBe(true);
+  });
+  it("recognises ⌘K / Ctrl+K but not with Alt", () => {
+    expect(isSearchShortcut({ key: "k", metaKey: true, ctrlKey: false, altKey: false })).toBe(true);
+    expect(isSearchShortcut({ key: "K", metaKey: false, ctrlKey: true, altKey: false })).toBe(true);
+    expect(isSearchShortcut({ key: "k", metaKey: true, ctrlKey: false, altKey: true })).toBe(false);
+    expect(isSearchShortcut({ key: "j", metaKey: true, ctrlKey: false, altKey: false })).toBe(false);
+  });
+  it("treats events without a DOM target as not typing", () => {
+    expect(typingTarget({ target: null })).toBe(false);
+  });
+});

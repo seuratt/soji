@@ -1743,3 +1743,4 @@
 /* Bell items: title/body/time on the left, unread dot on the right (inside the menu item's text slot). */
 .soji-app[data-ui="v2"] .v2-bell-item .v2-menu-text { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; white-space: normal; overflow: visible; }
 .soji-app[data-ui="v2"] .v2-bell-item-text { flex: 1; }
+.soji-app[data-ui="v2"] .v2-bell-readall[data-disabled] { color: var(--v2-fg-3); cursor: default; }

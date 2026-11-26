@@ -36,6 +36,9 @@ export function NotificationsBellV2({ locale }: { locale: string }) {
   const router = useRouter();
   const [data, setData] = React.useState<{ items: BellItem[]; unread: number }>({ items: [], unread: 0 });
   const [busy, setBusy] = React.useState(false);
+  // After "Mark all as read" the item stays (disabled, "All read") until the menu closes, so keyboard focus is not
+  // dropped to <body> when the item it sits on would otherwise disappear (APP-514 QA F1).
+  const [cleared, setCleared] = React.useState(false);
 
   const load = React.useCallback(() => {
     getBell()
@@ -53,13 +56,19 @@ export function NotificationsBellV2({ locale }: { locale: string }) {
     try {
       await readAllBell();
       setData((d) => ({ unread: 0, items: d.items.map((i) => ({ ...i, read: true })) }));
+      setCleared(true);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Menu onOpenChange={(o) => o && load()}>
+    <Menu
+      onOpenChange={(o) => {
+        if (o) load();
+        else setCleared(false);
+      }}
+    >
       <MenuTrigger asChild>
         <Button variant="icon" className="v2-bell" aria-label={bellLabel(c, data.unread)}>
           <Bell aria-hidden="true" />
@@ -69,17 +78,17 @@ export function NotificationsBellV2({ locale }: { locale: string }) {
       <MenuContent className="v2-bell-menu" aria-label={c.title}>
         <div className="v2-bell-head">
           <span className="v2-bell-title">{c.title}</span>
-          {data.unread > 0 && (
+          {(data.unread > 0 || cleared) && (
             // A menu item (not a loose button) so arrow keys reach it; it keeps the menu open.
             <MenuItem
               className="v2-bell-readall"
-              disabled={busy}
+              disabled={busy || cleared}
               onSelect={(e) => {
                 e.preventDefault();
                 void readAll();
               }}
             >
-              {c.readAll}
+              {cleared ? c.allRead : c.readAll}
             </MenuItem>
           )}
         </div>

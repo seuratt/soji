@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { CommandDialog, commandMatches, type CommandGroup } from "../ui/command-dialog";
 import { useCapture } from "../capture/capture-provider";
+import { isSearchShortcut, modalLayerOpen } from "../hooks/shortcuts";
 import { paletteEntries } from "./palette-items";
 import { searchApplications } from "@/app/actions/app-search";
 import { captureSojiJobs, type CaptureJob } from "@/app/actions/app-capture";
@@ -90,12 +91,15 @@ export function CommandPaletteV2({ locale, base, hidden = [] }: { locale: string
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setOpen((o) => !o);
-      }
+      if (!isSearchShortcut(e)) return;
+      // Same rule as the N key: never on top of another modal layer (the ⌘K itself can still be closed with ⌘K).
+      if (modalLayerOpen(document, ".v2-command")) return;
+      e.preventDefault();
+      setOpen((o) => !o);
     };
-    const onOpen = () => setOpen(true);
+    const onOpen = () => {
+      if (!modalLayerOpen(document, ".v2-command")) setOpen(true);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("soji:palette", onOpen);
     return () => {

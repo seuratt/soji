@@ -20,7 +20,7 @@ type C = {
     actions: { earning: string; hours: string; application: string; reminder: string };
   };
   /** Notifications bell (APP-514). */
-  bell: { open: string; openUnread: string; title: string; empty: string; readAll: string };
+  bell: { open: string; openUnread: string; title: string; empty: string; readAll: string; allRead: string };
 };
 
 export const SHELL_COPY: Record<AppLocale, C> = {
@@ -49,7 +49,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
       tools: { platforms: "Platforms", work: "Work", vault: "Tax vault", report: "Annual report", year: "Your year", calculator: "Rate calculator", compare: "Compare jobs", payouts: "Ways to get paid", statement: "Monthly check", calendar: "Calendar", interview: "Interview practice", scamCheck: "Is this offer safe?", cvVersions: "CV versions", cvCheck: "CV check", humanReview: "Human review", academy: "Academy", billing: "Plan", settings: "Settings", help: "Help" },
       actions: { earning: "Log earnings", hours: "Log hours", application: "New application", reminder: "New reminder" },
     },
-    bell: { open: "Notifications", openUnread: "Notifications ({n} new)", title: "Notifications", empty: "Nothing new.", readAll: "Mark all as read" },
+    bell: { open: "Notifications", openUnread: "Notifications ({n} new)", title: "Notifications", empty: "Nothing new.", readAll: "Mark all as read", allRead: "All read" },
   },
   pt: {
     nav: { label: "Navegação principal", today: "Hoje", jobs: "Vagas", applications: "Candidaturas", applicationsShort: "Candidat.", money: "Dinheiro", profile: "Perfil" },
@@ -76,7 +76,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
       tools: { platforms: "Plataformas", work: "Trabalhos", vault: "Cofre de impostos", report: "Relatório anual", year: "O teu ano", calculator: "Calculadora de tarifa", compare: "Comparar vagas", payouts: "Formas de receber", statement: "Conferência mensal", calendar: "Agenda", interview: "Treino de entrevista", scamCheck: "Esta proposta é segura?", cvVersions: "Versões do CV", cvCheck: "CV check", humanReview: "Revisão humana", academy: "Academy", billing: "Plano", settings: "Definições", help: "Ajuda" },
       actions: { earning: "Registar ganho", hours: "Registar horas", application: "Nova candidatura", reminder: "Novo lembrete" },
     },
-    bell: { open: "Notificações", openUnread: "Notificações ({n} novas)", title: "Notificações", empty: "Nada de novo.", readAll: "Marcar tudo como lido" },
+    bell: { open: "Notificações", openUnread: "Notificações ({n} novas)", title: "Notificações", empty: "Nada de novo.", readAll: "Marcar tudo como lido", allRead: "Tudo lido" },
   },
   es: {
     nav: { label: "Navegación principal", today: "Hoy", jobs: "Ofertas", applications: "Candidaturas", applicationsShort: "Candidat.", money: "Dinero", profile: "Perfil" },
@@ -103,6 +103,6 @@ export const SHELL_COPY: Record<AppLocale, C> = {
       tools: { platforms: "Plataformas", work: "Trabajos", vault: "Hucha de impuestos", report: "Informe anual", year: "Tu año", calculator: "Calculadora de tarifa", compare: "Comparar ofertas", payouts: "Formas de cobrar", statement: "Revisión mensual", calendar: "Agenda", interview: "Práctica de entrevista", scamCheck: "¿Es segura esta oferta?", cvVersions: "Versiones del CV", cvCheck: "CV check", humanReview: "Revisión humana", academy: "Academy", billing: "Plan", settings: "Ajustes", help: "Ayuda" },
       actions: { earning: "Registrar ingreso", hours: "Registrar horas", application: "Nueva candidatura", reminder: "Nuevo recordatorio" },
     },
-    bell: { open: "Notificaciones", openUnread: "Notificaciones ({n} nuevas)", title: "Notificaciones", empty: "Nada nuevo.", readAll: "Marcar todo como leído" },
+    bell: { open: "Notificaciones", openUnread: "Notificaciones ({n} nuevas)", title: "Notificaciones", empty: "Nada nuevo.", readAll: "Marcar todo como leído", allRead: "Todo leído" },
   },
 };

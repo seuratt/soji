@@ -10,8 +10,8 @@ export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
 /** New App identities: registration, social sign-up, trial, waitlist and invitations for people without App access. */
 export const APP_ADMISSIONS_KEY = "app_admissions_open";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -54,7 +54,26 @@ export type AppSettings = {
   trialEmailsEnabled: boolean;
   /** "Prepare CV and message with AI" per role (audit 2026-11-25 step 4). Off until the API key is set and Pedro says yes. */
   jobPrepEnabled: boolean;
+  /**
+   * UX/UI redesign v2 (PLANO_REDESIGN_UX_UI.md §3, APP-500). off: everyone sees v1; preview: only the e-mails in `uiV2Preview`;
+   * on: everyone. Any other stored value counts as off.
+   */
+  uiV2: UiV2Mode;
+  /** Lower-case e-mails allowed to see v2 while `uiV2` is "preview". */
+  uiV2Preview: string[];
 };
+
+export type UiV2Mode = "off" | "preview" | "on";
+
+export function parseUiV2Mode(raw: string | undefined): UiV2Mode {
+  const v = raw?.trim();
+  return v === "preview" || v === "on" ? v : "off";
+}
+
+/** "a@x.com, B@Y.com" → ["a@x.com", "b@y.com"]; empty and malformed entries dropped. */
+export function parseUiV2Preview(raw: string | undefined): string[] {
+  return [...new Set((raw ?? "").split(",").map((e) => e.trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+$/.test(e)))];
+}
 
 export function parseAppSettings(get: (k: AppSettingKey) => string | undefined): AppSettings {
   const raw = get("app_seat_cap")?.trim();
@@ -76,6 +95,8 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     packsEnabled: get("app_packs_enabled") === "true",
     trialEmailsEnabled: get("app_trial_emails_enabled") === "true",
     jobPrepEnabled: get("job_prep_enabled") === "true",
+    uiV2: parseUiV2Mode(get("app_v2")),
+    uiV2Preview: parseUiV2Preview(get("app_v2_preview")),
   };
 }
 

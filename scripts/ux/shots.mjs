@@ -34,6 +34,9 @@
  *   --scope main            check only the page content (#app-main): use it while the v1 shell is still around (until APP-511);
  *                           screenshots stay full page
  *   --variants 390-light,1440-dark   subset of the 6 variants
+ *   --storage "soji.apps.view.=board"   (APP-520) localStorage preferences for the run: every key starting with the
+ *                           prefix reads as the value (per-account keys such as the Lista/Quadro choice); comma separated
+ *   --tag board             (APP-520) added to the file names, so a run with --storage does not overwrite the plain one
  */
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
@@ -100,6 +103,12 @@ const locale = String(args.locale || "pt");
 const outRoot = String(args["out-root"] || DEFAULT_OUT_ROOT);
 const ignoreSelector = typeof args["ignore-selector"] === "string" ? args["ignore-selector"] : null;
 const scopeMain = args.scope === "main";
+const storagePrefs = String(args.storage || "")
+  .split(",")
+  .map((p) => p.split("="))
+  .filter((kv) => kv.length === 2 && kv[0])
+  .map(([k, v]) => [k.trim(), v.trim()]);
+const tag = typeof args.tag === "string" && /^[a-z0-9-]{1,20}$/.test(args.tag) ? args.tag : null;
 const variants = args.variants
   ? String(args.variants).split(",").map((v) => {
       const [w, theme] = v.split("-");
@@ -284,11 +293,18 @@ try {
         hasTouch: v.w < 768,
       });
       await ctx.addCookies([{ name: "acad_s", value: sessions[key], domain: host, path: "/" }]);
-      await ctx.addInitScript((theme) => {
+      await ctx.addInitScript(({ theme, prefs }) => {
         try {
           localStorage.setItem("theme", theme);
         } catch {
           /* storage blocked */
+        }
+        if (prefs.length) {
+          const get = Storage.prototype.getItem;
+          Storage.prototype.getItem = function (k) {
+            const hit = prefs.find(([p]) => String(k).startsWith(p));
+            return hit ? hit[1] : get.call(this, k);
+          };
         }
         window.__confirmCalls = 0;
         // Never confirm destructive actions during captures: count the call and answer "cancel".
@@ -296,13 +312,13 @@ try {
           window.__confirmCalls++;
           return false;
         };
-      }, v.theme);
+      }, { theme: v.theme, prefs: storagePrefs });
       const page = await ctx.newPage();
       const consoleErrors = [];
       page.on("pageerror", (e) => consoleErrors.push(String(e.message).slice(0, 200)));
       for (const route of routes) {
         const url = withUi(route);
-        const file = `${key}_${slug(route)}_${v.w}_${v.theme}.png`;
+        const file = `${key}_${slug(route)}${tag ? `_${tag}` : ""}_${v.w}_${v.theme}.png`;
         const cap = { account: key, route, url, width: v.w, theme: v.theme, file, path: path.join(outDir, file) };
         try {
           const res = await page.goto(url, { waitUntil: "networkidle", timeout: 90_000 });

@@ -79,6 +79,27 @@ export function groupApplications<T extends AppsRow>(rows: T[], query: AppsQuery
     .filter((g) => g.rows.length > 0);
 }
 
+/**
+ * Board columns (APP-520): the live stages in pipeline order (Guardada → A trabalhar), each with its rows (most recently
+ * changed first). Closed applications are not on the board (they stay in the list). With a stage filter only that column.
+ * The rows given are already filtered by search.
+ */
+export function boardColumns<T extends AppsRow>(rows: T[], stage: ApplicationStatus | null): { status: ApplicationStatus; rows: T[] }[] {
+  const stages = stage ? FUNNEL_CHIPS.filter((s) => s === stage) : FUNNEL_CHIPS;
+  return stages.map((status) => ({ status, rows: rows.filter((r) => r.status === status).sort((a, b) => Date.parse(b.lastChangeAt) - Date.parse(a.lastChangeAt)) }));
+}
+
+/** Rows matching the search (accents and case ignored), any stage. */
+export function searchApplications<T extends AppsRow>(rows: T[], q: string): T[] {
+  const f = fold(q);
+  return f ? rows.filter((r) => fold(`${r.title} ${r.company ?? ""}`).includes(f)) : rows;
+}
+
+/** Lista or Quadro (APP-520), remembered per account in this browser; the board only exists at ≥ 900 px. */
+export type AppsView = "list" | "board";
+export const viewKey = (accountKey: string) => `soji.apps.view.${accountKey}`;
+export const readView = (raw: string | null): AppsView => (raw === "board" ? "board" : "list");
+
 /** "Mover para": the other live stages, then the closed outcomes (the current one is left out). */
 export function moveTargets(current: ApplicationStatus): { live: ApplicationStatus[]; closed: ApplicationStatus[] } {
   return { live: FUNNEL_CHIPS.filter((s) => s !== current), closed: CLOSED_GROUP.filter((s) => s !== current) };

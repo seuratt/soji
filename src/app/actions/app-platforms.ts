@@ -9,13 +9,15 @@ import { PAY_CADENCES, PLATFORM_STAGES, parseHours } from "@/lib/app/platforms";
 import { isDate } from "@/lib/app/reminders/engine";
 import type { ImportedApplication, ImportedSession } from "@/lib/app/csv-import";
 import { mapStatus } from "@/lib/app/csv-import";
+import { CLOSED_APPLICATION_STATUSES, FREE_ACTIVE_APPLICATIONS } from "@/lib/app/entitlements";
 import { accountToday, loggedDateOk } from "@/lib/app/date-guards";
 
 /**
  * Platforms panel, hour sessions and CSV imports (spec docs/ESPECIFICACAO_PRO_V2_2026-11-13.md §5–7). Paid plans edit (finance
  * access for platforms and hours, applications access for the applications import); every row is checked against the account.
  */
-export type PlatResult = { ok: true; id?: string; added?: number; skipped?: number } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" };
+/** `limited` (APP-520): rows left out of an applications import because the free plan's 15 active were reached (also counted in `skipped`). */
+export type PlatResult = { ok: true; id?: string; added?: number; skipped?: number; limited?: number } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" };
 
 async function guard(feature: "finance" | "applications") {
   try {
@@ -105,9 +107,21 @@ export async function importSessions(rows: ImportedSession[]): Promise<PlatResul
  * rows never trigger the 7-day "no reply" e-mail (old applications would all fire at once).
  */
 export async function importApplications(rows: ImportedApplication[]): Promise<PlatResult> {
-  const a = await guard("applications");
-  if (typeof a === "string") return { ok: false, error: a };
+  let a: Awaited<ReturnType<typeof requireFeature>>["account"];
+  let paid: boolean;
+  try {
+    const r = await requireFeature("applications", "edit");
+    a = r.account;
+    paid = r.ent.paid;
+  } catch (e) {
+    if (e instanceof AppAccessError) return { ok: false, error: e.reason };
+    throw e;
+  }
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > 500) return { ok: false, error: "invalid" };
+  // Free plan (APP-520, rule of entitlements.ts): an import never takes the account past 15 active applications. Closed
+  // outcomes (rejected, no reply, withdrawn) do not count and always come in; the active ones beyond the room are left out.
+  let room = paid ? Infinity : Math.max(0, FREE_ACTIVE_APPLICATIONS - (await appDb().proApplication.count({ where: { accountId: a.id, status: { notIn: CLOSED_APPLICATION_STATUSES } } })));
+  let limited = 0;
   const have = new Set((await appDb().proApplication.findMany({ where: { accountId: a.id }, select: { title: true, company: true } })).map((x) => `${x.title.toLowerCase()}|${(x.company ?? "").toLowerCase()}`));
   const now = new Date();
   const data: Prisma.ProApplicationCreateManyInput[] = [];
@@ -120,8 +134,16 @@ export async function importApplications(rows: ImportedApplication[]): Promise<P
       skipped++;
       continue;
     }
-    have.add(key);
     const status = mapStatus(String(r.status ?? ""));
+    if (!CLOSED_APPLICATION_STATUSES.includes(status)) {
+      if (room <= 0) {
+        skipped++;
+        limited++;
+        continue;
+      }
+      room--;
+    }
+    have.add(key);
     const appliedAt = typeof r.appliedAt === "string" && isDate(r.appliedAt) ? new Date(`${r.appliedAt}T12:00:00Z`) : null;
     data.push({
       accountId: a.id,
@@ -138,5 +160,5 @@ export async function importApplications(rows: ImportedApplication[]): Promise<P
     });
   }
   if (data.length) await appDb().proApplication.createMany({ data });
-  return ok({ added: data.length, skipped });
+  return ok({ added: data.length, skipped, ...(limited ? { limited } : {}) });
 }

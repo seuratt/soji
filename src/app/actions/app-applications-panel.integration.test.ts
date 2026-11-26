@@ -1,0 +1,91 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+/**
+ * APP-520 · application panel data and the free-plan limit on CSV import, against the local MySQL (never remote).
+ * Run with: SOJI_APPS_MYSQL_TEST=1 npx vitest run src/app/actions/app-applications-panel.integration.test.ts
+ * Throwaway account ids; everything created is removed at the end.
+ */
+const user = vi.hoisted(() => ({ id: "", paid: true }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/app/entitlements-server", () => {
+  class AppAccessError extends Error {
+    constructor(public reason: string) {
+      super(reason);
+    }
+  }
+  return { AppAccessError, requireFeature: async () => ({ account: { id: user.id }, ent: { paid: user.paid } }) };
+});
+
+import { prisma } from "@/lib/prisma";
+import { applicationPanelData } from "./app-applications";
+import { importApplications } from "./app-platforms";
+
+const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
+
+describe.skipIf(!run)("APP-520 applications in local MySQL", () => {
+  const paid = `app520-${randomUUID().slice(0, 12)}`;
+  const free = `app520-free-${randomUUID().slice(0, 8)}`;
+  const other = `app520-other-${randomUUID().slice(0, 8)}`;
+
+  beforeAll(() => {
+    const u = new URL(process.env.DATABASE_URL ?? "");
+    if (!["localhost", "127.0.0.1"].includes(u.hostname)) throw Error("Local MySQL only");
+    user.id = paid;
+    user.paid = true;
+  });
+  afterAll(async () => {
+    for (const acc of [paid, free, other]) {
+      const apps = await prisma.proApplication.findMany({ where: { accountId: acc }, select: { id: true } });
+      await prisma.proApplicationEvent.deleteMany({ where: { applicationId: { in: apps.map((a) => a.id) } } });
+      await prisma.proApplication.deleteMany({ where: { accountId: acc } });
+    }
+  });
+
+  it("panel data: history oldest first, no CV, the automatic reminder only while Applied; other accounts get not_found", async () => {
+    const row = await prisma.proApplication.create({
+      data: { accountId: paid, title: "Panel role", company: "Co", status: "APPLIED", source: "MANUAL", appliedAt: new Date("2026-11-20T10:00:00Z"), remindAt: new Date("2026-11-27T10:00:00Z") },
+    });
+    await prisma.proApplicationEvent.createMany({
+      data: [
+        { applicationId: row.id, from: null, to: "SAVED", at: new Date("2026-11-19T10:00:00Z") },
+        { applicationId: row.id, from: "SAVED", to: "APPLIED", at: new Date("2026-11-20T10:00:00Z") },
+      ],
+    });
+    const r = await applicationPanelData(row.id);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.events.map((e) => e.to)).toEqual(["SAVED", "APPLIED"]);
+    expect(r.cv).toBeNull();
+    expect(r.remindAt).toBe("2026-11-27T10:00:00.000Z");
+    user.id = other;
+    expect(await applicationPanelData(row.id)).toEqual({ ok: false, error: "not_found" });
+    user.id = paid;
+  });
+
+  it("free plan: an import never passes 15 active; closed outcomes always come in", async () => {
+    user.id = free;
+    user.paid = false;
+    await prisma.proApplication.createMany({
+      data: Array.from({ length: 13 }, (_, i) => ({ accountId: free, title: `Existing ${i}`, company: "Co", status: "APPLIED", source: "MANUAL" })),
+    });
+    const rows = [
+      ...Array.from({ length: 4 }, (_, i) => ({ title: `New active ${i}`, company: "Co", status: "applied", appliedAt: null, url: null, notes: null })),
+      { title: "Old rejected", company: "Co", status: "rejected", appliedAt: null, url: null, notes: null },
+    ];
+    const r = await importApplications(rows);
+    expect(r).toMatchObject({ ok: true, added: 3, limited: 2 });
+    const active = await prisma.proApplication.count({ where: { accountId: free, status: { notIn: ["REJECTED", "NO_REPLY", "WITHDRAWN"] } } });
+    expect(active).toBe(15);
+    expect(await prisma.proApplication.count({ where: { accountId: free, title: "Old rejected" } })).toBe(1);
+    user.id = paid;
+    user.paid = true;
+  });
+
+  it("paid plan: no limit", async () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({ title: `Paid ${i}`, company: "Co", status: "applied", appliedAt: null, url: null, notes: null }));
+    const r = await importApplications(rows);
+    expect(r).toMatchObject({ ok: true, added: 20 });
+    expect((r as { limited?: number }).limited).toBeUndefined();
+  });
+});

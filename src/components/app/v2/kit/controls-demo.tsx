@@ -4,6 +4,7 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { Columns3, List as ListIcon, Search } from "lucide-react";
 import { Checkbox } from "../ui/checkbox";
+import { FileDrop } from "../ui/file-drop";
 import { Field, Input, Textarea } from "../ui/field";
 import { PageTabs } from "../ui/page-tabs";
 import { Section } from "../ui/section";
@@ -215,6 +216,39 @@ export function ControlsDemo() {
           </span>
         </div>
       </Section>
+
+      <FileDropDemo />
     </div>
+  );
+}
+
+/** FileDrop (APP-520): rest, chosen and error, side by side. */
+function FileDropDemo() {
+  const [name, setName] = React.useState<string | null>(null);
+  const [err, setErr] = React.useState<string | null>(null);
+  return (
+    <Section title="Largar ficheiro" meta="FileDrop · APP-520">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16, alignItems: "start" }}>
+        <FileDrop
+          label="Escolher ficheiro CSV"
+          hint="ou arrasta-o para aqui · .csv até 2 MB"
+          accept=".csv,text/csv"
+          extensions={[".csv"]}
+          maxBytes={2_000_000}
+          fileName={name}
+          error={err}
+          onFile={(f) => {
+            setErr(null);
+            setName(f.name);
+          }}
+          onError={(why) => {
+            setName(null);
+            setErr(why === "size" ? "Este ficheiro tem mais de 2 MB." : "Escolhe um ficheiro .csv.");
+          }}
+        />
+        <FileDrop label="Escolher ficheiro CSV" hint=".csv até 2 MB" fileName="candidaturas-huntr.csv" onFile={() => {}} />
+        <FileDrop label="Escolher ficheiro CSV" hint=".csv até 2 MB" error="Escolhe um ficheiro .csv." onFile={() => {}} />
+      </div>
+    </Section>
   );
 }

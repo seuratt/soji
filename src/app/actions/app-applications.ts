@@ -444,3 +444,48 @@ export async function restoreApplication(token: string): Promise<RestoreResult> 
   ]);
   return done(r.id);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// App v2 (APP-520): the application panel opens at once with the row's data and loads the rest in one call.
+// ---------------------------------------------------------------------------------------------------------------
+
+export type ApplicationPanelData = {
+  ok: true;
+  /** History, oldest first. */
+  events: { id: string; from: string | null; to: ApplicationStatus; at: string }[];
+  /** The CV version sent with it; `deleted` when the version no longer exists. */
+  cv: { id: string; label: string | null; deleted: boolean } | null;
+  /** The account's CV versions, newest first (to link one). */
+  cvs: { id: string; label: string }[];
+  notes: string | null;
+  appliedAt: string | null;
+  /** Automatic "no reply" reminder (Applied only). */
+  remindAt: string | null;
+  eventAt: string | null;
+  eventKind: "INTERVIEW" | "TEST" | null;
+};
+
+/** Everything the panel shows beyond the row: history, linked CV, CV versions, reminder dates. */
+export async function applicationPanelData(id: string): Promise<ApplicationPanelData | Extract<ActionResult, { ok: false }>> {
+  const g = await guard();
+  if (isErr(g)) return g as Extract<ActionResult, { ok: false }>;
+  if (typeof id !== "string" || id.length > 40) return { ok: false, error: "invalid" };
+  const row = await own(g.accountId, id);
+  if (!row) return { ok: false, error: "not_found" };
+  const [events, cvs] = await Promise.all([
+    appDb().proApplicationEvent.findMany({ where: { applicationId: id }, orderBy: { at: "asc" } }),
+    appDb().cvVersion.findMany({ where: { accountId: g.accountId }, orderBy: { updatedAt: "desc" }, select: { id: true, label: true }, take: 50 }),
+  ]);
+  const linked = row.cvVersionId ? cvs.find((v) => v.id === row.cvVersionId) : undefined;
+  return {
+    ok: true,
+    events: events.filter((e) => isStatus(e.to)).map((e) => ({ id: e.id, from: e.from, to: e.to as ApplicationStatus, at: e.at.toISOString() })),
+    cv: row.cvVersionId ? { id: row.cvVersionId, label: linked?.label ?? null, deleted: !linked } : null,
+    cvs,
+    notes: row.notes,
+    appliedAt: iso(row.appliedAt),
+    remindAt: row.status === "APPLIED" ? iso(row.remindAt) : null,
+    eventAt: iso(row.eventAt),
+    eventKind: row.eventKind === "TEST" ? "TEST" : row.eventKind === "INTERVIEW" ? "INTERVIEW" : null,
+  };
+}

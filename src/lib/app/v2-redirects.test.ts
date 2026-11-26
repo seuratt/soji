@@ -16,9 +16,10 @@ describe("v2 redirects (APP-512)", () => {
     expect(v2RedirectTarget("cv", { locale: "pt", ui: "v2", ready: { ...allReady, profile: false } })).toBeNull();
   });
 
-  it("follows V2_SCREENS by default (only Vagas is live, APP-518; no redirect targets Vagas)", () => {
+  it("follows V2_SCREENS by default (Vagas, APP-518, and Candidaturas, APP-520, are live; no redirect targets them)", () => {
     expect(V2_SCREENS.jobs).toBe(true);
-    expect(Object.entries(V2_SCREENS).filter(([k]) => k !== "jobs").every(([, v]) => v === false)).toBe(true);
+    expect(V2_SCREENS.applications).toBe(true);
+    expect(Object.entries(V2_SCREENS).filter(([k]) => k !== "jobs" && k !== "applications").every(([, v]) => v === false)).toBe(true);
     expect(v2RedirectTarget("platforms", { locale: "pt", ui: "v2" })).toBeNull();
   });
 

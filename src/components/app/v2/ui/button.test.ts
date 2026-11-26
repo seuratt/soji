@@ -64,4 +64,19 @@ describe("Button v2 (APP-504)", () => {
   it("forced states are exposed for the kit", () => {
     expect(html({ force: "press" })).toContain('data-force="press"');
   });
+
+  it("loadingLabel shows a spinner and the text instead of the label, and stays busy (APP-517)", () => {
+    const out = html({ loading: true, loadingLabel: "A preparar…" }, "Preparar");
+    expect(out).toContain('aria-busy="true"');
+    expect(out).toContain("data-loading-label");
+    expect(out).toContain('<span class="v2-btn-spinner" aria-hidden="true"></span><span>A preparar…</span>');
+    expect(out).not.toContain(">Preparar<");
+  });
+
+  it("loading without loadingLabel keeps the label (width) and has no inline spinner", () => {
+    const out = html({ loading: true }, "Guardar");
+    expect(out).toContain("Guardar");
+    expect(out).not.toContain("v2-btn-spinner");
+    expect(out).not.toContain("data-loading-label");
+  });
 });

@@ -194,6 +194,29 @@
   font-weight: 400;
   color: var(--v2-fg-3);
 }
+/* Prose (APP-517): long text from Markdown (job descriptions, AI preparation notes). Body 15/22 fg-2; inner headings and
+   bold-only lines at label 14/600 fg, so they never outrank the screen's own section titles (heading 16/600). */
+.soji-app[data-ui="v2"] .v2-prose { font-size: 15px; line-height: 22px; font-weight: 400; color: var(--v2-fg-2); overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-prose :is(p, ul, ol, blockquote, pre) { margin: 0 0 12px; }
+.soji-app[data-ui="v2"] .v2-prose :is(p, ul, ol):last-child { margin-bottom: 0; }
+.soji-app[data-ui="v2"] .v2-prose ul { list-style: disc; padding-left: 20px; }
+.soji-app[data-ui="v2"] .v2-prose ol { list-style: decimal; padding-left: 20px; }
+.soji-app[data-ui="v2"] .v2-prose li { margin-bottom: 4px; }
+.soji-app[data-ui="v2"] .v2-prose :is(h1, h2, h3, h4, h5, h6),
+.soji-app[data-ui="v2"] .v2-prose p > strong:only-child {
+  display: block;
+  margin: 16px 0 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--v2-fg);
+}
+.soji-app[data-ui="v2"] .v2-prose p > strong:only-child { margin: 0; }
+.soji-app[data-ui="v2"] .v2-prose p:has(> strong:only-child) { margin: 16px 0 6px; }
+.soji-app[data-ui="v2"] .v2-prose > :first-child { margin-top: 0; }
+.soji-app[data-ui="v2"] .v2-prose strong { font-weight: 600; color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-prose a { color: var(--v2-brand-text); text-decoration: underline; text-underline-offset: 2px; }
 /* Inputs: 16 px on phones and tablets so iOS does not zoom on focus; 15 px on desktop.
    Device class (APP-511): the shell writes data-app-w="narrow|compact|wide" on <body>, so the rule also reaches inputs
    inside portalled layers (dialogs, sheets). Without the shell (sign-in pages) the viewport decides. */
@@ -415,6 +438,22 @@
   border-right-color: transparent;
   animation: v2-spin .7s linear infinite;
 }
+/* loading with a label (loadingLabel): spinner + text, nothing hidden (long waits keep saying what is happening) */
+.soji-app[data-ui="v2"] .v2-btn[data-loading][data-loading-label] { color: inherit !important; }
+.soji-app[data-ui="v2"] .v2-btn--primary[data-loading][data-loading-label],
+.soji-app[data-ui="v2"] .v2-btn--danger[data-loading][data-loading-label] { color: #fff !important; }
+.soji-app[data-ui="v2"] .v2-btn--secondary[data-loading][data-loading-label] { color: var(--v2-fg) !important; }
+.soji-app[data-ui="v2"] .v2-btn[data-loading][data-loading-label] > * { visibility: visible; }
+.soji-app[data-ui="v2"] .v2-btn[data-loading][data-loading-label]::after { content: none; }
+.soji-app[data-ui="v2"] .v2-btn-spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--v2-btn-spin);
+  border-right-color: transparent;
+  animation: v2-spin .7s linear infinite;
+}
 /* loading keeps the resting colour: no hover or pressed change */
 .soji-app[data-ui="v2"] .v2-btn--primary[data-loading] { background: var(--v2-brand-btn); }
 .soji-app[data-ui="v2"] .v2-btn--secondary[data-loading] { background: var(--v2-surface); }
@@ -427,6 +466,7 @@
 .soji-app[data-ui="v2"] .v2-btn--icon[data-loading],
 .soji-app[data-ui="v2"] .v2-btn--link[data-loading] { --v2-btn-spin: var(--v2-fg-2); }
 @media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-btn-spinner,
   .soji-app[data-ui="v2"] .v2-btn[data-loading]::after {
     animation-duration: .7s !important;
     animation-iteration-count: infinite !important;
@@ -1190,7 +1230,9 @@
 .soji-app[data-ui="v2"] .v2-scrim[data-state="closed"] { animation: v2-scrim-out var(--v2-dur-exit) var(--v2-ease-in) forwards; }
 
 .soji-app[data-ui="v2"] .v2-layer-title { outline: none; margin: 0; color: var(--v2-fg); }
-.soji-app[data-ui="v2"] .v2-layer-title:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; border-radius: var(--v2-r-sm); }
+/* The title gets programmatic focus on open (tabindex=-1, not interactive): screen readers start there, no ring is drawn (APP-517). */
+.soji-app[data-ui="v2"] .v2-layer-title[tabindex="-1"]:focus,
+.soji-app[data-ui="v2"] .v2-layer-title[tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
 
 /* Sheet: desktop 560 px on the right */
 .soji-app[data-ui="v2"] .v2-sheet {

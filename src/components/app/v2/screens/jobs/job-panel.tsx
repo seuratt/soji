@@ -16,7 +16,7 @@ import { Skeleton, LoadingStatus } from "@/components/app/v2/ui/skeleton";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
 import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
-import { jobDetail } from "@/app/actions/app-jobs";
+import { jobPanelData } from "@/app/actions/app-jobs";
 import { createApplication, deleteApplication } from "@/app/actions/app-applications";
 import { fmtDate, fmtRelative } from "@/lib/app/format";
 import { formatPay } from "@/lib/app/format-pay";
@@ -27,7 +27,7 @@ import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import type { SojiJob } from "@/lib/app/jobs-feed";
-import { useJobPrep } from "./use-job-prep";
+import { useJobPrep, type JobPrepState } from "./use-job-prep";
 import { PrepDialog, TrialDialog } from "./job-panel-dialogs";
 
 type C = (typeof JOBS_COPY)["en"];
@@ -115,22 +115,32 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   const t = c.v2.panel;
   const run = useUndoable();
 
-  // Detail: description, hours, listing link. undefined = loading, null = gone.
+  // One server call on open (APP-517 Lead review): detail (description, hours, listing) + preparation state (paid).
+  // detail: undefined = loading, null = gone.
   const [detail, setDetail] = React.useState<JobDetail | null | undefined>(undefined);
+  const [seed, setSeed] = React.useState<JobPrepState | null | undefined>(undefined);
   React.useEffect(() => {
     let alive = true;
-    jobDetail(locale, job.slug)
-      .then((d) => alive && setDetail(d))
-      .catch(() => alive && setDetail(null));
+    jobPanelData(locale, job.slug, { prep: paid })
+      .then((d) => {
+        if (!alive) return;
+        setDetail(d.detail);
+        setSeed(d.prep ?? null);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setDetail(null);
+        setSeed(null);
+      });
     return () => {
       alive = false;
     };
-  }, [job.slug, locale]);
+  }, [job.slug, locale, paid]);
   const loadingDetail = detail === undefined;
   const showSkeleton = useDelayedFlag(loadingDetail);
 
-  // AI preparation (paid plans only; the free plan never asks).
-  const { state: prep, reload } = useJobPrep(paid ? job.slug : null);
+  // AI preparation (paid plans only; the free plan never asks). Polls while it is being prepared.
+  const { state: prep, reload } = useJobPrep(paid ? job.slug : null, { manual: true, seed });
   const kind = primaryState({
     paid,
     elig: job.elig?.status ?? null,
@@ -261,7 +271,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
 
           {paid && prep?.prep && prep.prep.status !== "FAILED" && (
             <section aria-labelledby="jp-prep" className="flex flex-col gap-3">
-              <h3 id="jp-prep" className="v2-label">
+              <h3 id="jp-prep" className="v2-heading">
                 {t.prepTitle}
               </h3>
               <PrepResult c={prepCopy} t={t} prep={prep.prep} cvBase={cvBase} />
@@ -270,20 +280,22 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
 
           {why.length > 0 && (
             <section aria-labelledby="jp-why" className="flex flex-col gap-2">
-              <h3 id="jp-why" className="v2-label">
+              <h3 id="jp-why" className="v2-heading">
                 {t.why}
                 {score !== null && <span className="num font-medium text-v2-fg-3"> · {t.score.replace("{n}", String(score))}</span>}
               </h3>
-              <ul className="v2-body list-disc pl-[18px] text-v2-fg-2">
-                {why.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
+              <div className="v2-prose">
+                <ul>
+                  {why.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              </div>
             </section>
           )}
 
           <section aria-labelledby="jp-about" className="flex flex-col gap-2" aria-busy={loadingDetail || undefined}>
-            <h3 id="jp-about" className="v2-label">
+            <h3 id="jp-about" className="v2-heading">
               {c.panel.about}
             </h3>
             <LoadingStatus loading={showSkeleton} label={c.panel.loading} />
@@ -428,7 +440,7 @@ function Primary({
     case "running":
       return (
         <div className="flex flex-col gap-1.5">
-          <Button size="lg" block loading>
+          <Button size="lg" block loading loadingLabel={t.running}>
             {icon} {t.running}
           </Button>
           <p className="v2-caption text-center" role="status">
@@ -511,7 +523,7 @@ function Description({ markdown, more, less }: { markdown: string; more: string;
       <div
         id={id}
         ref={ref}
-        className="v2-body text-v2-fg-2 [&_a]:text-v2-brand-text [&_a]:underline [&_h1]:mt-4 [&_h1]:font-semibold [&_h1]:text-v2-fg [&_h2]:mt-4 [&_h2]:font-semibold [&_h2]:text-v2-fg [&_h3]:mt-3 [&_h3]:font-medium [&_h3]:text-v2-fg [&_li]:mb-1 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-3 [&_strong]:font-semibold [&_strong]:text-v2-fg [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5"
+        className="v2-prose"
         style={long && !full ? { maxHeight: max, overflow: "hidden", maskImage: "linear-gradient(to bottom, black 70%, transparent)" } : undefined}
       >
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{markdown}</ReactMarkdown>
@@ -553,7 +565,7 @@ function PrepResult({ c, t, prep, cvBase }: { c: PrepC; t: C["v2"]["panel"]; pre
           { value: "cv", label: c.cvTab },
         ]}
       />
-      <pre className="v2-body max-h-96 overflow-y-auto rounded-v2-md bg-v2-surface-2 p-4 font-sans whitespace-pre-wrap text-v2-fg" tabIndex={0}>
+      <pre className="v2-prose max-h-96 overflow-y-auto rounded-v2-md bg-v2-surface-2 p-4 font-sans whitespace-pre-wrap text-v2-fg" tabIndex={0}>
         {text}
       </pre>
       <div className="flex flex-wrap gap-2">
@@ -586,11 +598,13 @@ function PrepResult({ c, t, prep, cvBase }: { c: PrepC; t: C["v2"]["panel"]; pre
       {prep.notes.length > 0 && (
         <div className="flex flex-col gap-1">
           <p className="v2-label">{c.tips}</p>
-          <ul className="v2-meta list-disc pl-5">
-            {prep.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
+          <div className="v2-prose">
+            <ul>
+              {prep.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
     </div>

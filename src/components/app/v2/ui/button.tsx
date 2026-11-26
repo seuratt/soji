@@ -22,6 +22,12 @@ type Base = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> & 
   size?: ButtonSize;
   block?: boolean;
   loading?: boolean;
+  /**
+   * With `loading`: show a spinner AND this text instead of the label (a long wait, e.g. "A preparar…"), so the button
+   * keeps saying what is happening. Without it, loading keeps the label's width and shows the spinner alone (short
+   * waits). Ignored with `asChild`.
+   */
+  loadingLabel?: React.ReactNode;
   /** Why the button is disabled. Shown below the button (default) or in a tooltip. Implies disabled. */
   disabledReason?: string;
   reasonPlacement?: "below" | "tooltip";
@@ -37,13 +43,14 @@ export function buttonClasses({ variant = "primary", size = "md", block = false 
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = "primary", size = "md", block, loading, disabled, disabledReason, reasonPlacement = "below", asChild, force, className, onClick, children, type, ...rest },
+  { variant = "primary", size = "md", block, loading, loadingLabel, disabled, disabledReason, reasonPlacement = "below", asChild, force, className, onClick, children, type, ...rest },
   ref,
 ) {
   const reasonId = React.useId();
   const off = Boolean(disabled || disabledReason);
   const soft = Boolean(disabledReason); // focusable, aria-disabled
   const Comp: React.ElementType = asChild ? Slot.Root : "button";
+  const labelled = Boolean(loading && loadingLabel != null && !asChild);
 
   // Capture phase: runs before any onClick, including a child's own handler when `asChild` (Slot calls the child's first).
   const blockWhenOff = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -64,6 +71,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       data-variant={variant}
       data-force={force}
       data-loading={loading ? "" : undefined}
+      data-loading-label={labelled ? "" : undefined}
       aria-busy={loading || undefined}
       disabled={!asChild && off && !soft ? true : undefined}
       aria-disabled={soft || (asChild && off) ? true : undefined}
@@ -73,7 +81,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       onClickCapture={blockWhenOff}
       onClick={onClick}
     >
-      {children}
+      {labelled ? (
+        <>
+          <span className="v2-btn-spinner" aria-hidden="true" />
+          <span>{loadingLabel}</span>
+        </>
+      ) : (
+        children
+      )}
     </Comp>
   );
 

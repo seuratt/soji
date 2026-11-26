@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createUndoable, type UndoToastApi } from "./undoable";
 import { layerHref } from "./url-layer";
@@ -117,5 +119,13 @@ describe("createUndoable refocus (APP-507, QA O2)", () => {
     refocus.mockClear();
     await createUndoable(api, copy, refocus)({ do: () => Promise.reject(new Error()), undo: vi.fn(), message: "x" });
     expect(refocus).not.toHaveBeenCalled();
+  });
+});
+
+describe("layer title focus (APP-517)", () => {
+  const css = readFileSync(path.join(process.cwd(), "src/app/(app)/app-v2.css"), "utf8");
+  it("the programmatically focused title (tabindex=-1) draws no focus ring", () => {
+    expect(css).toMatch(/\.v2-layer-title\[tabindex="-1"\]:focus-visible\s*\{\s*outline:\s*none/);
+    expect(css).not.toMatch(/\.v2-layer-title:focus-visible\s*\{[^}]*outline:\s*2px/);
   });
 });

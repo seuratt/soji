@@ -168,6 +168,7 @@ Inter variável (pesos 400–700, incluindo 550 e 650). Todos os números levam 
 | `.v2-label` | 14/20/500 | Botões, títulos de linha |
 | `.v2-meta` | 13/18/400 `fg-3` | Segunda linha, descrições |
 | `.v2-caption` | 12/16/400 `fg-3` | Mínimo absoluto |
+| `.v2-prose` | corpo 15/22 `fg-2`; títulos internos e linhas só a negrito 14/20/600 `fg` | Texto longo vindo de Markdown (descrição da vaga, dicas da IA). Os títulos internos nunca passam o título de secção do ecrã (`.v2-heading`). APP-517 |
 
 Os inputs ficam a 16 px no telemóvel (o iOS não faz zoom) e a 15 px no desktop. Os títulos `h1`–`h3` têm `text-wrap: balance`.
 
@@ -188,6 +189,7 @@ import { Button } from "@/components/app/v2/ui/button";
 <Button variant="secondary" size="sm">Exportar</Button>
 <Button variant="icon" aria-label="Mais ações"><Ellipsis aria-hidden /></Button>
 <Button loading={pending}>Guardar</Button>
+<Button loading loadingLabel="A preparar…">Preparar com IA</Button>
 <Button disabledReason="Usaste as 10 desta semana. Renovam segunda.">Preparar com IA</Button>
 <Button asChild variant="secondary"><Link href="/app/jobs">Ver vagas</Link></Button>
 ```
@@ -197,11 +199,12 @@ import { Button } from "@/components/app/v2/ui/button";
   - `size`: `sm` 34, `md` 40 (por omissão; **44 no telemóvel**, `data-app-w="narrow"`, APP-516) ou `lg` 48. Os botões de ícone têm 44 no telemóvel e no tablet;
   - `block`: largura total;
   - `loading`;
+  - `loadingLabel` (APP-517): com `loading`, mostra o spinner **e** este texto no lugar do rótulo, para esperas longas (uma preparação de ~30 s diz "A preparar…" em vez de um spinner sozinho). Sem ele, `loading` mantém a largura do rótulo e mostra só o spinner (esperas curtas). Ignorado com `asChild`. Kit: `#botoes`, linha "loading-label";
   - `disabled`;
   - `disabledReason` e `reasonPlacement`, que pode ser `below` (por omissão) ou `tooltip`;
   - `asChild`;
   - todos os atributos de `<button>`.
-- **Estados:** hover, pressionado (escala .97 com o tom *press*), foco (contorno de 2 px brand), desligado (fundo `surface-2`, texto `fg-3`, nunca com opacidade) e a carregar (spinner, largura mantida, `aria-busy`, clique bloqueado).
+- **Estados:** hover, pressionado (escala .97 com o tom *press*), foco (contorno de 2 px brand), desligado (fundo `surface-2`, texto `fg-3`, nunca com opacidade) e a carregar (spinner, largura mantida, `aria-busy`, clique bloqueado; com `loadingLabel`, spinner + texto).
 - **Desligado com motivo:** com `disabledReason`, o botão continua focável (`aria-disabled`). O motivo é lido pelo leitor de ecrã (`aria-describedby`) e aparece por baixo ou num tooltip. Sem motivo, usa o `disabled` nativo e sai da ordem do Tab.
 - **`variant="icon"`:** obriga a `aria-label` (o TypeScript impõe-no).
 - **Quando usar:** qualquer ação. Mantém um só `primary` por ecrã.
@@ -436,7 +439,7 @@ const panel = useUrlLayer("job");
 ```
 - **Exports:** `Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`, `SheetHeader` (com o botão fechar), `SheetTitle`, `SheetDescription`, `SheetBody` e `SheetFooter`.
 - **Tamanho:** no desktop, 560 px à direita; abaixo de 900 px, ecrã inteiro a entrar de baixo.
-- **Foco:** vai para o título (ou para um elemento com `data-v2-autofocus`), fica preso no painel e volta ao elemento de origem. Se esse elemento já não existir, vai para o recurso da página.
+- **Foco:** vai para o título (ou para um elemento com `data-v2-autofocus`), fica preso no painel e volta ao elemento de origem. Se esse elemento já não existir, vai para o recurso da página. O título (`tabIndex=-1`, não interativo) recebe o foco só para o leitor de ecrã começar ali: **não desenha anel de foco** (APP-517; um anel colado ao texto parecia um campo).
 - **Fechar e rodapé:** Esc e o clique no fundo fecham. O rodapé respeita a área segura do telemóvel e o fundo usa `--v2-surface-raised`.
 - **Quando usar:** para o detalhe de um objeto (vaga, candidatura, plataforma), sempre com `useUrlLayer`.
 
@@ -610,7 +613,7 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 | `useLayersCopy()` | Textos das camadas na língua da App. |
 | `useAppWidth()` / `useAppFab()` | Classe de dispositivo (`narrow`, `compact`, `wide`) escrita pelo shell no `<body>`, e se o botão + está visível. `appWidthFor(px)` converte uma largura. Ver "Shell" no §5. |
 | `shortcuts.ts` | Regras dos atalhos globais (N = Registar, ⌘K = pesquisa): `modalLayerOpen(root, except?)` (há uma camada modal aberta? os atalhos nunca disparam por cima de outra), `typingTarget(e)` (a tecla foi para um campo, camada, menu ou lista) e `isSearchShortcut(e)`. Qualquer atalho novo usa estas funções. |
-| `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. |
+| `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. | Os títulos de camada focados ao abrir (`.v2-layer-title`, `tabIndex=-1`) não desenham anel de foco (APP-517).
 
 ---
 
@@ -837,8 +840,9 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - `JobsScreen`: `PageHeader` (+ Alertas) + `JobsToolbar` + `JobsList`, e guarda a seleção para comparar (máx. 3, `COMPARE_MAX`), que a barra de comparar (APP-518) vai ler.
 - `JobsClient` (`jobs-client.tsx`, APP-517): o lado cliente da página. Junta `JobsScreen` e `JobPanel`, guarda o painel na URL com `useUrlLayer("job", { shallow: true })`, os estados mudados no painel (guardar, desfazer, candidatei-me) por cima dos da lista até ao próximo render do servidor, e os Alertas (action do v1, otimista).
 - `JobPanel` (`job-panel.tsx`, APP-517), o momento de decisão: em 5 segundos, posso candidatar-me, quanto paga e o que fazer.
-  - **Abre logo** com os dados da linha (título, empresa, tarifa, região, elegibilidade, pontuação). A descrição, as horas e o estado da preparação carregam no painel, com skeleton só depois de 300 ms (`useDelayedFlag`) e `LoadingStatus`. O URL muda sem ida ao servidor, por isso nenhum clique se perde enquanto a página compila.
+  - **Abre logo** com os dados da linha (título, empresa, tarifa, região, elegibilidade, pontuação). A descrição, as horas e o estado da preparação chegam numa **só** server action (`jobPanelData`; as server actions correm uma a seguir à outra, por isso duas chamadas dobravam a espera), com skeleton só depois de 300 ms (`useDelayedFlag`) e `LoadingStatus`. O URL muda sem ida ao servidor, por isso nenhum clique se perde enquanto a página compila.
   - **Cabeçalho:** título (foco inicial) · empresa (fg-2, 550) · região · idade, e chips com ícone: tarifa (`Banknote`, ou "Tarifa não indicada"), horas (`Clock`, de `job.meta.hoursPerWeek` via `JobDetail.hoursPerWeek`, só quando existe) e "Tech & Startups". Tarifa e horas visíveis sem scroll a 390.
+  - **Hierarquia:** os títulos das secções do painel ("A tua preparação", "Porque te serve", "Sobre a vaga") são `.v2-heading` (16/600); a descrição e as dicas usam `.v2-prose`, onde os títulos internos do Markdown ficam a 14/600, sempre abaixo das secções.
   - **Corpo, sem molduras:** elegibilidade em linha (`EligibilityIcon` + resultado + frases de `eligLines`, citação do anúncio e aviso em `caption`); no Grátis, a linha com cadeado "Podes candidatar-te? · Porque te serve" e a explicação. Depois "A tua preparação" quando existe (a preparar: skeleton; pronta: `Segmented` Mensagem/CV, texto, Copiar, PDF, Word, Editar CV e dicas). Depois "Porque te serve · 94/100" (só Pro/trial; até 3 fatores do perfil que pontuaram, calculados no servidor com `matchReasonList`; a pontuação fica limitada a 100 com `fitScore`). Por fim "Sobre a vaga" (Markdown cortado a 12 linhas com "Ler tudo"/"Mostrar menos", que expande no sítio) e "Confirmada aberta a …".
   - **Rodapé:** um só primário, decidido por `primaryState` (`src/lib/app/job-panel.ts`, função pura com testes), e a linha Guardar · Anúncio · ⋯.
 
@@ -847,7 +851,7 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
     | `prepare` | Preparar CV e mensagem com IA | "Restam 7 de 10 esta semana · renovam à segunda" |
     | `check` | o mesmo, ativo | "Confirma as condições acima… · Restam…" |
     | `retry` | o mesmo (a última falhou e não contou) | a frase da falha |
-    | `running` | "A preparar…" a carregar | "Avisamos-te no sino e por email." (`role=status`) |
+    | `running` | `loading` com `loadingLabel` "A preparar…" (spinner + texto) | "Avisamos-te no sino e por email." (`role=status`) |
     | `ready` | Abrir o anúncio para te candidatares | "Copia a mensagem acima…"; o secundário passa a "Já me candidatei" |
     | `no` | desligado com motivo visível (`disabledReason`) | "O anúncio exclui-te…" |
     | `quota` | desligado com motivo visível | "Já usaste as 10 desta semana. Voltam na segunda." |
@@ -858,8 +862,8 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **⋯:** "Esta vaga é segura?" (verificador de ofertas), "Copiar ligação" (`?job=`) e "Já me candidatei" (quando ainda não está pronta). "Esconder vagas desta empresa" não existe ainda, por isso fica fora.
   - **Diálogos** (`job-panel-dialogs.tsx`): `PrepDialog` (CV de partida com `Select`, nota curta com `Input`, consentimento com `Checkbox`; o botão Preparar fica indisponível com motivo enquanto o consentimento não está marcado) e `TrialDialog` ("7 dias de Pro, grátis", sem cartão; erros com os textos da página do plano).
   - **Fechar** (Esc, fundo, ×, voltar do browser): o foco volta ao título da linha que abriu o painel, também depois de uma ligação direta, se a linha estiver na lista; senão vai para o recurso da página.
-  - **Estado da preparação:** `useJobPrep` (`use-job-prep.ts`, partilhado com o painel v1), que repete o pedido a cada 4 s enquanto está a preparar.
-  - **Forçar cada estado para capturas:** `scripts/ux/job-panel-states.mjs` (só base de dados local) explica que vaga e conta mostra cada estado e, com `up`/`down`, cria e remove uma preparação RUNNING na conta trial (estados `running` e `quota`).
+  - **Estado da preparação:** `useJobPrep` (`use-job-prep.ts`, partilhado com o painel v1), que repete o pedido a cada 4 s enquanto está a preparar. No painel v2 corre em modo `manual`: o primeiro estado chega como `seed` com o `jobPanelData`.
+  - **Forçar cada estado para capturas:** `scripts/ux/job-panel-states.mjs` (só base de dados local) explica que vaga e conta mostra cada estado e, com `up [running] [pro] [listing]` / `down`, cria e repõe exatamente: uma preparação RUNNING na conta trial (estados `running` e `quota`), a semana grátis usada na conta Grátis (`pro`) e o switch `job_prep_enabled` desligado (`listing`). O `report.json` do banco de capturas junta as várias corridas na mesma pasta (`runs` + capturas).
 - Dados: `SojiJob` (`src/lib/app/jobs-feed.ts`) traz agora `location` e `remote`. Regras puras em `src/lib/app/format-pay.ts` e `src/lib/app/job-row.ts`, com testes.
 
 <a id="novo-componente"></a>

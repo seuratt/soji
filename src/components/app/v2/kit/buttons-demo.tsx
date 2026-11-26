@@ -68,6 +68,12 @@ export function ButtonsDemo() {
         <Button asChild variant="secondary" disabled><a href="#kit-buttons" data-kit="link-off">Ligação desligada</a></Button>
       </div>
 
+      {/* loadingLabel (APP-517): long waits keep saying what is happening (spinner + text). */}
+      <div className="flex flex-wrap items-center gap-3" data-kit="loading-label">
+        <Button size="lg" loading loadingLabel="A preparar…"><Sparkles />Preparar com IA</Button>
+        <Button variant="secondary" loading loadingLabel="A exportar…"><Download />Exportar</Button>
+      </div>
+
       <div className="flex flex-wrap items-start gap-6" data-kit="reasons">
         <Button size="lg" disabledReason="Indisponível: esta vaga não aceita a tua região.">
           <Sparkles />Preparar com IA

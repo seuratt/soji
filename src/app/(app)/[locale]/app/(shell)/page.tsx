@@ -37,6 +37,11 @@ import { TodayList, type TodayItem } from "@/components/app/today-list";
 import { deliveryMonday } from "@/lib/app/weekly/core";
 import { Pill, LockedPreview } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
+import { TodayScreen } from "@/components/app/v2/screens/today/today-screen";
+import { loadTodayV2 } from "@/lib/app/today-v2";
+import { currentUiVersion } from "@/lib/app/v2-redirect-server";
+import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
+import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
 
@@ -52,14 +57,25 @@ const DAY = 86_400_000;
 /** Home (APP-100, DS9/DS11). Free plan: what is free (CV check, calculator) + a locked preview of the dashboard. */
 export default async function AppHome({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<SearchInput>;
 }) {
   const l = appLocale((await params).locale);
   const c = HOME_COPY[l];
   const ac = APPLICATIONS_COPY[l];
   const { account, ent } = await currentAccess();
   if (!account) return null;
+  // APP-521: Hoje v2 for paid and read-only plans once Hoje is marked ready (APP-523 flips V2_SCREENS.today and adds the
+  // free plan; development: `?v2ready=today`). The free plan keeps the v1 home until then.
+  if (
+    (ent.paid || ent.readOnly) &&
+    (await currentUiVersion()) === "v2" &&
+    screenReady("today", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS)
+  ) {
+    return <TodayScreen data={await loadTodayV2(account, ent, l)} />;
+  }
   const now = new Date();
   const first = account.name.split(" ")[0];
   const dateFmt = new Intl.DateTimeFormat(intlLocale(l), {

@@ -103,6 +103,7 @@
   --v2-s10: 40px;
   --v2-s12: 48px;
   --v2-page-x: 16px;
+  --v2-fab-clearance: 164px; /* 84 (bottom bar + gap) + 56 (+ button) + 24 (gap above it). APP-521 */
 }
 
 /* Page gutter: 32 px when the shell is at least 900 px wide (APP-511, container "shell"). */
@@ -398,7 +399,10 @@
 .soji-app[data-ui="v2"] .v2-btn--danger[data-force="press"] { background: var(--v2-danger-btn-press); }
 
 /* text link */
-.soji-app[data-ui="v2"] .v2-btn--link { height: auto; padding: 0; border: 0; border-radius: var(--v2-r-sm); background: none; color: var(--v2-brand-text); text-underline-offset: 3px; }
+.soji-app[data-ui="v2"] .v2-btn--link { height: auto; min-height: 24px; padding: 0; border: 0; border-radius: var(--v2-r-sm); background: none; color: var(--v2-brand-text); text-underline-offset: 3px; position: relative; }
+/* APP-521 QA I2: link buttons ("Ver todas", "Ler tudo", "Definir meta") get a 24 px target on desktop (min-height, WCAG
+   2.5.8) and a 44 px touch area on phones and tablets, drawn by ::after so the text line does not grow. */
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-btn--link:not([data-loading])::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
 .soji-app[data-ui="v2"] .v2-btn--link:hover,
 .soji-app[data-ui="v2"] .v2-btn--link[data-force="hover"] { text-decoration: underline; }
 .soji-app[data-ui="v2"] .v2-btn--link:active,
@@ -686,7 +690,9 @@
 .soji-app[data-ui="v2"] .v2-stat[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
 .soji-app[data-ui="v2"] .v2-stat-label { font-size: 13px; line-height: 18px; color: var(--v2-fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .soji-app[data-ui="v2"] .v2-stat-value { font-size: 24px; line-height: 30px; font-weight: 650; letter-spacing: -.02em; color: var(--v2-fg); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.soji-app[data-ui="v2"] .v2-stat-sub { font-size: 12px; line-height: 16px; color: var(--v2-fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* APP-521 QA M2: the sub line may wrap to 2 lines (then ellipsis), so "próxima: sáb, 28 nov, 10:00" is readable in the
+   2-column layout at 390 px; never a single-line hard cut. */
+.soji-app[data-ui="v2"] .v2-stat-sub { font-size: 12px; line-height: 16px; color: var(--v2-fg-3); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .soji-app[data-ui="v2"] .v2-stat-bar { height: 6px; margin-top: 8px; border-radius: 6px; background: var(--v2-surface-3); overflow: hidden; }
 /* The fill is full width and scaled; it shows the final value on first paint and transitions when the value changes. */
 .soji-app[data-ui="v2"] .v2-stat-bar > i { display: block; width: 100%; height: 100%; border-radius: 6px; background: var(--v2-brand); transform-origin: left center; transition: transform var(--v2-dur-base) var(--v2-ease-out); }
@@ -1644,8 +1650,10 @@
 .soji-app[data-ui="v2"] .v2-main { flex: 1; outline: none; }
 .soji-app[data-ui="v2"] .v2-page {
   width: 100%; max-width: 1120px; margin: 0 auto;
-  /* bottom: room for the + button (bottom 84 + 56 high) and a 16 px gap, so the last content is never under it */
-  padding: 20px var(--v2-page-x) calc(156px + env(safe-area-inset-bottom));
+  /* bottom (APP-521): room for the + button (84 px from the bottom, 56 high) plus a 24 px gap, so when the page is
+     scrolled to the end the last row (and its chevron) is never under the +. Kept on by default below 900 px (the + shows
+     there), so the first paint has the same padding as after hydration; ≥ 900 px uses 64 px (no + nor bottom bar). */
+  padding: 20px var(--v2-page-x) calc(var(--v2-fab-clearance) + env(safe-area-inset-bottom));
 }
 
 /* bottom bar + floating + (< 900 px) */
@@ -1716,6 +1724,18 @@
   line-clamp: 1;
   overflow: hidden;
 }
+/* APP-521: Hoje's greeting. The display title is the strongest element; the state line is body text that wraps. */
+.soji-app[data-ui="v2"] .v2-ph--greeting { margin: 8px 0 22px; }
+.soji-app[data-ui="v2"] .v2-ph--greeting .v2-ph-desc {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--v2-fg-2);
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+}
+.soji-app[data-ui="v2"] .v2-ph--greeting .v2-ph-desc b { font-weight: 600; color: var(--v2-fg); }
 .soji-app[data-ui="v2"] .v2-ph-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .soji-app[data-ui="v2"] .v2-ph-tabs { margin-top: 16px; }
 .soji-app[data-ui="v2"] .v2-ph-narrow,

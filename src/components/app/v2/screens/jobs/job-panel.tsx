@@ -629,8 +629,8 @@ function Description({ markdown, more, less, newTab }: { markdown: string; more:
         </ReactMarkdown>
       </div>
       {long && (
-        // QA M4: a 24 px target on desktop, 44 px on phones (padding, not a bigger font).
-        <Button variant="link" className="min-h-6 self-start px-1 -mx-1 [body[data-app-w=narrow]_&]:min-h-11" aria-expanded={full} aria-controls={id} onClick={() => setFull((f) => !f)}>
+        // QA M4: 24 px target on desktop, 44 px on phones — now from the library's link button (APP-521).
+        <Button variant="link" className="self-start" aria-expanded={full} aria-controls={id} onClick={() => setFull((f) => !f)}>
           {full ? less : more}
         </Button>
       )}

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -78,5 +80,15 @@ describe("Button v2 (APP-504)", () => {
     expect(out).toContain("Guardar");
     expect(out).not.toContain("v2-btn-spinner");
     expect(out).not.toContain("data-loading-label");
+  });
+});
+
+describe("link button target size (APP-521 QA I2)", () => {
+  const CSS = readFileSync(path.join(process.cwd(), "src/app/(app)/app-v2.css"), "utf8");
+  it("has at least 24 px on desktop", () => {
+    expect(CSS).toMatch(/\.v2-btn--link \{[^}]*min-height: 24px/);
+  });
+  it("gets a 44 px touch area on phones and tablets without growing the line", () => {
+    expect(CSS).toMatch(/\[data-app-w="narrow"\], \[data-app-w="compact"\]\) \.v2-btn--link:not\(\[data-loading\]\)::after \{[^}]*height: 44px/);
   });
 });

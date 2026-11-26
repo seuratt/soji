@@ -107,6 +107,7 @@ export function FinanceBoard({
   monthHref,
   exportHref,
   work,
+  openGoal = false,
 }: {
   c: C;
   locale: string;
@@ -126,6 +127,8 @@ export function FinanceBoard({
   monthHref: string;
   exportHref: string;
   work?: FinWorkProps;
+  /** APP-521: `?goal=1` (from Hoje's "Definir meta") opens the goal dialog once, when the plan can edit. */
+  openGoal?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -139,7 +142,14 @@ export function FinanceBoard({
     u.searchParams.delete("work");
     window.history.replaceState(null, "", u.toString());
   }, [work?.openIncome]);
-  const [goalOpen, setGoalOpen] = useState(false);
+  const [goalOpen, setGoalOpen] = useState(openGoal && canEdit);
+  // Drop ?goal=1 so a reload does not open the dialog again.
+  useEffect(() => {
+    if (!openGoal) return;
+    const u = new URL(window.location.href);
+    u.searchParams.delete("goal");
+    window.history.replaceState(null, "", u.toString());
+  }, [openGoal]);
   const m = (cents: number, cur = base) => formatMoney(cents, cur, locale);
   const monthLabel = months.find((x) => x.key === month)?.label ?? month;
   const run = (p: Promise<FinResult>, msg?: string) =>

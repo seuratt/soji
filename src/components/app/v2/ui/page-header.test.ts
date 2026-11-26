@@ -15,6 +15,15 @@ describe("PageHeader (APP-512)", () => {
     expect(out).not.toContain("v2-ph-actions");
   });
 
+  it("greeting variant (APP-521): display h1 and the state line as body text, still one h1", () => {
+    const out = html({ title: "Bom dia, Ana", description: h("span", null, "Quinta · ", h("b", null, "4 coisas"), " para hoje."), variant: "greeting" });
+    expect(out.match(/<h1/g)).toHaveLength(1);
+    expect(out).toContain('class="v2-ph v2-ph--greeting"');
+    expect(out).toContain('<h1 class="v2-display v2-ph-title">Bom dia, Ana</h1>');
+    expect(out).toContain("<b>4 coisas</b>");
+    expect(html({ title: "T" })).not.toContain("v2-ph--greeting");
+  });
+
   it("order: back link, then title row, then tabs", () => {
     const out = html({ title: "Cofre", back: { href: "/pt/app/finance", label: "Dinheiro" }, tabs: h("nav", { id: "tabs" }) });
     const back = out.indexOf("v2-back");

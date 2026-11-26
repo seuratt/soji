@@ -26,6 +26,16 @@ export function HeaderDemo() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {/* APP-521: Hoje's greeting (variant="greeting"): display title + state line in body text. */}
+      <PageHeader
+        variant="greeting"
+        title="Bom dia, Ana"
+        description={
+          <>
+            Quinta, 26 de novembro · <b>4 coisas</b> para hoje e <b>2 vagas novas</b> para ti.
+          </>
+        }
+      />
       <PageHeader
         title="Candidaturas"
         description="Tudo o que guardaste ou a que te candidataste."

@@ -11,6 +11,9 @@ import { ASHBY_BOARDS, GREENHOUSE_BOARDS, LEVER_BOARDS } from "@/lib/cv/market/s
 import { htmlToStructuredText, wordCount } from "./text";
 import { parsePersonio, parseRecruitee, readSmartRecruiters, type Load, type Read } from "./sources/extra";
 import { TECH_EXTRA } from "./sources/boards";
+import { TECH_WAVE2 } from "@/lib/cv/market/sources/tech-wave2";
+import { groupClones, mergeGroup, type CloneInput } from "./clones";
+import { Prisma } from "@prisma/client";
 import { areaOf, regionsOf } from "./classify";
 
 /**
@@ -42,11 +45,11 @@ const jsonBoard = (url: (b: string) => string, items: (d: unknown) => unknown[],
   };
 
 export const TECH_SOURCES: RawSource[] = ([
-  { id: "greenhouse", boards: [...GREENHOUSE_BOARDS, ...TECH_EXTRA.greenhouse],
+  { id: "greenhouse", boards: [...GREENHOUSE_BOARDS, ...TECH_EXTRA.greenhouse, ...TECH_WAVE2.greenhouse],
     read: jsonBoard((b) => `https://boards-api.greenhouse.io/v1/boards/${b}/jobs?content=true`, (d) => (isRecord(d) ? asArray(d.jobs) : []), (b, d) => parseGreenhouse(b, d), (r) => str(r.content)) },
-  { id: "lever", boards: [...LEVER_BOARDS, ...TECH_EXTRA.lever],
+  { id: "lever", boards: [...LEVER_BOARDS, ...TECH_EXTRA.lever, ...TECH_WAVE2.lever],
     read: jsonBoard((b) => `https://api.lever.co/v0/postings/${b}?mode=json`, (d) => asArray(d), (b, d) => parseLever(b, d), lever) },
-  { id: "ashby", boards: [...ASHBY_BOARDS, ...TECH_EXTRA.ashby],
+  { id: "ashby", boards: [...ASHBY_BOARDS, ...TECH_EXTRA.ashby, ...TECH_WAVE2.ashby],
     read: jsonBoard((b) => `https://api.ashbyhq.com/posting-api/job-board/${b}?includeCompensation=true`, (d) => (isRecord(d) ? asArray(d.jobs) : []), (b, d) => parseAshby(b, d), (r) => str(r.descriptionHtml) || str(r.descriptionPlain)) },
   { id: "personio", boards: TECH_EXTRA.personio, read: async (b: string, load: Load) => parsePersonio(b, String(await load(`https://${b}.jobs.personio.de/xml?language=en`, "text"))) },
   { id: "recruitee", boards: TECH_EXTRA.recruitee, read: async (b: string, load: Load) => parseRecruitee(b, await load(`https://${b}.recruitee.com/api/offers/`)) },
@@ -78,33 +81,48 @@ export async function syncBoard(source: RawSource, board: string, load: Load, no
   const optedOut = TECH_JOBS_OPT_OUT.includes(key);
   const htmlById = read.html;
   const jobs = optedOut ? [] : read.jobs.filter((j) => j.workplace === "remote" && isRealRole(j.title));
+  type Item = CloneInput & { job: (typeof jobs)[number] };
+  const items: Item[] = jobs.map((job) => ({
+    job, id: job.id, company: job.company, title: job.title, location: job.location, countries: job.countries, url: job.url,
+    applyUrl: job.applyUrl ?? null, postedAt: job.postedAt ?? null,
+    description: htmlToStructuredText(htmlById.get(job.id.slice(source.id.length + 1)) ?? "") || job.description,
+  }));
+  // Copies of one role (one per country or city) become a single role; the row already stored keeps its page.
+  const stored = new Set((await prisma.techJob.findMany({ where: { board: key, externalId: { in: items.length ? items.map((i) => i.id) : ["-"] } }, select: { externalId: true } })).map((r) => r.externalId));
+  const groups = groupClones(items).map((g) => mergeGroup(g, stored));
   let added = 0;
-  for (const job of jobs) {
-    const description = htmlToStructuredText(htmlById.get(job.id.slice(source.id.length + 1)) ?? "") || job.description;
+  for (const g of groups) {
+    const job = g.primary.job;
+    const description = g.primary.description;
+    const countries = g.countries === "worldwide" ? ["worldwide"] : g.countries;
     const fields = {
-      source: source.id, board: key, company: job.company.slice(0, 160), title: job.title.slice(0, 300), url: job.url.slice(0, 1000),
-      applyUrl: job.applyUrl?.slice(0, 1000) ?? null, location: job.location.slice(0, 300),
-      countries: job.countries === "worldwide" ? ["worldwide"] : job.countries, postedAt: job.postedAt ? new Date(job.postedAt) : null,
+      source: source.id, board: key, company: job.company.slice(0, 160), title: g.title.slice(0, 300), url: job.url.slice(0, 1000),
+      applyUrl: job.applyUrl?.slice(0, 1000) ?? null, location: g.location.slice(0, 300),
+      countries, postedAt: g.postedAt ? new Date(g.postedAt) : null,
       description, words: wordCount(description), tags: job.tags, salary: job.salary?.slice(0, 160) ?? null,
-      area: areaOf(job.title), regions: regionsOf(job.countries === "worldwide" ? ["worldwide"] : job.countries),
+      area: areaOf(g.title), regions: regionsOf(countries),
+      variants: g.variants ?? Prisma.DbNull,
       lastSeenAt: now, missCount: 0, closedAt: null,
     };
     const existing = await prisma.techJob.findUnique({ where: { externalId: job.id }, select: { id: true } });
     if (existing) await prisma.techJob.update({ where: { id: existing.id }, data: fields });
     else {
-      await prisma.techJob.create({ data: { externalId: job.id, slug: techSlug(job.title, job.company, job.id), firstSeenAt: now, ...fields } });
+      await prisma.techJob.create({ data: { externalId: job.id, slug: techSlug(g.title, job.company, job.id), firstSeenAt: now, ...fields } });
       added++;
     }
   }
-  const seen = jobs.map((j) => j.id);
-  const missing = await prisma.techJob.findMany({ where: { board: key, closedAt: null, externalId: { notIn: seen.length ? seen : ["-"] } }, select: { id: true, missCount: true } });
+  // Copies stored as separate roles before grouping close now: they are part of the grouped role.
+  const absorbed = groups.flatMap((g) => g.absorbed);
   let closed = 0;
+  if (absorbed.length) closed += (await prisma.techJob.updateMany({ where: { board: key, closedAt: null, externalId: { in: absorbed } }, data: { closedAt: now, missCount: 2 } })).count;
+  const seen = [...groups.map((g) => g.primary.id), ...absorbed];
+  const missing = await prisma.techJob.findMany({ where: { board: key, closedAt: null, externalId: { notIn: seen.length ? seen : ["-"] } }, select: { id: true, missCount: true } });
   for (const m of missing) {
     const missCount = optedOut ? 2 : m.missCount + 1;
     await prisma.techJob.update({ where: { id: m.id }, data: { missCount, ...(missCount >= 2 && { closedAt: now }) } });
     if (missCount >= 2) closed++;
   }
-  return { board: key, ok: true, open: jobs.length, added, closed };
+  return { board: key, ok: true, open: groups.length, added, closed };
 }
 
 const loadJson: Load = async (url, as = "json") => {

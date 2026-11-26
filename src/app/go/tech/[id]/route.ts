@@ -6,6 +6,7 @@ import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { registerApply, type Applicant } from "@/lib/tech-jobs/apply";
 import { techPath } from "@/lib/tech-jobs/paths";
 import { absoluteUrl } from "@/lib/site";
+import { variantList } from "@/lib/tech-jobs/clones";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +17,17 @@ const ANON_COOKIE = "sj_anon";
  * employer's own posting. With the counter on and the weekly number reached, the role page shows one screen first; its
  * "continue to the posting" link comes back here with ?continue=1 and still opens the posting (never a block).
  */
+/** ?v=<n> picks one location's own posting of a grouped role (clones.ts); anything else falls back to the main posting. */
+function variantTarget(raw: unknown, v: string | null): string | null {
+  if (v === null || !/^\d{1,3}$/.test(v)) return null;
+  const item = variantList(raw)[Number(v)];
+  return item ? item.applyUrl || item.url : null;
+}
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const locale = req.nextUrl.searchParams.get("l") ?? "en";
-  const job = await prisma.techJob.findUnique({ where: { id }, select: { id: true, slug: true, url: true, applyUrl: true, closedAt: true } });
+  const job = await prisma.techJob.findUnique({ where: { id }, select: { id: true, slug: true, url: true, applyUrl: true, closedAt: true, variants: true } });
   const settings = await getTechSettings();
   if (!job || job.closedAt || !settings.publicOn) return new NextResponse(null, { status: 404 });
 
@@ -34,7 +42,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const target = state.showLimit
     ? absoluteUrl(`${techPath(locale, job.slug)}?limit=${who.kind}`)
-    : job.applyUrl || job.url;
+    : variantTarget(job.variants, req.nextUrl.searchParams.get("v")) ?? (job.applyUrl || job.url);
   const res = NextResponse.redirect(target, 302);
   res.headers.set("Cache-Control", "no-store");
   res.headers.set("X-Robots-Tag", "noindex");

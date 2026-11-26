@@ -48,6 +48,9 @@ const en = {
   limitFreeBody: "SOJI Pro picks the roles that accept your country, adjusts your CV and message for each one, and has no weekly number.",
   limitFreeCta: "See SOJI Pro",
   continue: "Continue to the posting",
+  variantsTitle: (n: number) => `Open in ${n} locations`,
+  variantsBody: "The company posts this role once per location. Apply through the posting for the place you will work from.",
+  variantApply: "Apply",
 };
 type Copy = typeof en;
 const pt: Copy = {
@@ -99,6 +102,9 @@ const pt: Copy = {
   limitFreeBody: "A SOJI Pro escolhe as vagas que aceitam o teu país, ajusta o CV e a mensagem a cada uma e não tem número semanal.",
   limitFreeCta: "Ver a SOJI Pro",
   continue: "Continuar para o anúncio",
+  variantsTitle: (n) => `Aberta em ${n} locais`,
+  variantsBody: "A empresa publica esta vaga uma vez por local. Candidata-te pelo anúncio do sítio de onde vais trabalhar.",
+  variantApply: "Candidatar",
 };
 const es: Copy = {
   ...en,
@@ -149,6 +155,9 @@ const es: Copy = {
   limitFreeBody: "SOJI Pro elige las ofertas que aceptan tu país, ajusta el CV y el mensaje a cada una y no tiene número semanal.",
   limitFreeCta: "Ver SOJI Pro",
   continue: "Continuar al anuncio",
+  variantsTitle: (n) => `Abierta en ${n} ubicaciones`,
+  variantsBody: "La empresa publica esta oferta una vez por ubicación. Postúlate por el anuncio del lugar desde donde vas a trabajar.",
+  variantApply: "Postularme",
 };
 export const techCopy = (locale: string): Copy => (locale === "pt" ? pt : locale === "es" ? es : en);
 /** Locales whose listing is indexed (the App's languages); the role pages are indexed in English only. */

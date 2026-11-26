@@ -5,32 +5,61 @@ import { EmptyState } from "./empty-state";
 import { Illustration, ILLUSTRATIONS, type IllustrationName } from "./illustration";
 import { LoadingStatus, RowSkeleton } from "./skeleton";
 import { createDelayedFlag } from "../hooks/delayed-flag";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 const NAMES: IllustrationName[] = ["jobs-saved", "applications", "money", "hours", "prep", "notifications", "offline"];
 
-describe("Illustration (APP-509)", () => {
-  it("has the 7 names, all decorative SVGs with no text and no raw colours", () => {
+describe("Illustration (APP-509, APP-542)", () => {
+  it("has the 7 names, each mapped to the final light and dark PNG in public/app/ill", () => {
     expect(Object.keys(ILLUSTRATIONS).sort()).toEqual([...NAMES].sort());
     for (const name of NAMES) {
-      const out = html(h(Illustration, { name }));
-      expect(out).toMatch(/^<svg class="v2-ill" viewBox="0 0 148 112" aria-hidden="true" focusable="false"/);
-      expect(out).not.toMatch(/<text/);
-      expect(out).not.toMatch(/#[0-9a-f]{3,6}\b/i);
-      expect(out.match(/var\(--v2-brand\)/g)?.length, name).toBe(1); // exactly one brand element
-      expect(out).not.toContain("--v2-brand-soft");
-      expect(out).toContain('stroke="currentColor"'); // stroke follows the theme (fg-3)
+      expect(ILLUSTRATIONS[name], name).toEqual({ kind: "asset", light: `/app/ill/${name}-light.png`, dark: `/app/ill/${name}-dark.png` });
+      for (const theme of ["light", "dark"] as const) {
+        const file = join(process.cwd(), "public", "app", "ill", `${name}-${theme}.png`);
+        expect(existsSync(file), file).toBe(true);
+        const buf = readFileSync(file);
+        expect(buf.readUInt32BE(16), `${name}-${theme} width`).toBe(296); // 2× of 148
+        expect(buf.readUInt32BE(20), `${name}-${theme} height`).toBe(224); // 2× of 112
+      }
     }
   });
 
-  it("an asset entry renders both theme images, hidden from assistive tech", () => {
+  it("final art weighs at most 500 KB in total", () => {
+    const dir = join(process.cwd(), "public", "app", "ill");
+    const total = readdirSync(dir).filter((f) => f.endsWith(".png")).reduce((sum, f) => sum + statSync(join(dir, f)).size, 0);
+    expect(total).toBeLessThanOrEqual(500 * 1024);
+  });
+
+  it("an asset entry renders both theme images eagerly (no flash on theme switch), hidden from assistive tech", () => {
+    const out = html(h(Illustration, { name: "money" }));
+    // React may hoist <link rel="preload" as="image"> for eager images during SSR; that is fine (fetched even earlier).
+    expect(out).toMatch(/<span class="v2-ill" aria-hidden="true"/);
+    expect(out).toContain('class="v2-ill-light" src="/app/ill/money-light.png" alt=""');
+    expect(out).toContain('class="v2-ill-dark" src="/app/ill/money-dark.png" alt=""');
+    expect(out).not.toContain('loading="lazy"'); // a hidden lazy image is never fetched, so the first toggle would flash
+  });
+
+  it("an inline entry follows the drawing rules: decorative SVG, currentColor stroke, exactly one brand element, no text or raw colours", () => {
     const saved = ILLUSTRATIONS.money;
-    ILLUSTRATIONS.money = { kind: "asset", light: "/app/ill/money-light.svg", dark: "/app/ill/money-dark.svg" };
+    ILLUSTRATIONS.money = {
+      kind: "inline",
+      draw: () => [
+        h("rect", { key: "a", x: 26, y: 40, width: 96, height: 56, rx: 12, stroke: "currentColor", strokeWidth: 2, fill: "none" }),
+        h("circle", { key: "b", cx: 66, cy: 24, r: 10, fill: "var(--v2-brand)" }),
+      ],
+    };
     try {
-      const out = html(h(Illustration, { name: "money" }));
-      expect(out).toMatch(/^<span class="v2-ill" aria-hidden="true"/);
-      expect(out).toContain('class="v2-ill-light" src="/app/ill/money-light.svg" alt=""');
-      expect(out).toContain('class="v2-ill-dark" src="/app/ill/money-dark.svg" alt=""');
+      for (const name of NAMES.filter((n) => ILLUSTRATIONS[n].kind === "inline")) {
+        const out = html(h(Illustration, { name }));
+        expect(out).toMatch(/^<svg class="v2-ill" viewBox="0 0 148 112" aria-hidden="true" focusable="false"/);
+        expect(out).not.toMatch(/<text/);
+        expect(out).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+        expect(out.match(/var\(--v2-brand\)/g)?.length, name).toBe(1);
+        expect(out).not.toContain("--v2-brand-soft");
+        expect(out).toContain('stroke="currentColor"');
+      }
     } finally {
       ILLUSTRATIONS.money = saved;
     }

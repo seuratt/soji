@@ -2,105 +2,38 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Empty-state illustrations (PLANO_REDESIGN_UX_UI.md §4.9, APP-509).
+ * Empty-state illustrations (PLANO_REDESIGN_UX_UI.md §4.9, APP-509, APP-542).
  *
- * Provisional set: minimal line drawings, 2 px rounded strokes in `--v2-fg-3` (changes with the theme) and exactly one element in
- * `--v2-brand`, no text, 148×112. Pedro generates the final ones from the prompts in AUDITORIA_UX_UI_2026-11-26.md §7.
+ * Final set: Pedro's 7 line drawings (26/11/2026), cropped to transparent PNG at 296×224 (2× of 148×112) on one shared scale,
+ * in a light version (stroke #3f3f48, accent #2f5fe0) and a dark one (stroke #a0a0aa, accent #6b70f5). Files live in
+ * `public/app/ill/<name>-{light,dark}.png`; the source sheet and crop script are in the planning folder (`ilustracoes-finais/`).
  *
- * To switch one name to the final art, change its entry in `ILLUSTRATIONS` to
- * `{ kind: "asset", light: "/app/ill/<name>-light.svg", dark: "/app/ill/<name>-dark.svg" }` and drop the files in
- * `public/app/ill/`. The component renders both images (lazy, so neither is preloaded) and CSS shows the one for the current theme. No screen changes.
+ * Theme switch without a flash (APP-542, O3): both images are rendered and loaded eagerly (each ~4–5 KB), and CSS shows the
+ * one for the current theme (`.dark` class set by next-themes, also when the theme follows the system). Because the other
+ * image is already decoded, toggling the theme swaps instantly. `loading="lazy"` must not come back: a `display:none` lazy
+ * image is never fetched, so the first toggle would show an empty box while it downloads.
+ *
+ * `kind: "inline"` stays available for a future drawing done in code (2 px `currentColor` strokes, exactly one `--v2-brand`
+ * element, no text, 148×112); the test enforces those rules for inline entries.
  */
 export type IllustrationName = "jobs-saved" | "applications" | "money" | "hours" | "prep" | "notifications" | "offline";
 
-type Entry = { kind: "inline"; draw: () => React.ReactNode } | { kind: "asset"; light: string; dark: string };
+export type IllustrationEntry = { kind: "inline"; draw: () => React.ReactNode } | { kind: "asset"; light: string; dark: string };
 
-const S = { stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" } as const;
-const BRAND = "var(--v2-brand)";
+const asset = (name: IllustrationName): IllustrationEntry => ({
+  kind: "asset",
+  light: `/app/ill/${name}-light.png`,
+  dark: `/app/ill/${name}-dark.png`,
+});
 
-export const ILLUSTRATIONS: Record<IllustrationName, Entry> = {
-  "jobs-saved": {
-    kind: "inline",
-    draw: () => (
-      <>
-        <rect x="22" y="32" width="104" height="64" rx="12" {...S} />
-        <path d="M58 32v-8a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v8" {...S} />
-        <path d="M22 56h104" {...S} />
-        <path d="M66 50h16v20l-8-5-8 5z" fill={BRAND} />
-        <path d="M114 18v12M108 24h12" {...S} />
-      </>
-    ),
-  },
-  applications: {
-    kind: "inline",
-    draw: () => (
-      <>
-        <rect x="38" y="20" width="72" height="20" rx="6" {...S} />
-        <rect x="32" y="44" width="84" height="22" rx="7" {...S} />
-        <rect x="26" y="70" width="96" height="26" rx="8" {...S} />
-        <path d="M40 83h40" {...S} />
-        <circle cx="104" cy="83" r="8" fill={BRAND} />
-        <path d="M100.5 83l2.5 2.5 4.5-5" stroke="var(--v2-surface)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      </>
-    ),
-  },
-  money: {
-    kind: "inline",
-    draw: () => (
-      <>
-        <rect x="26" y="40" width="96" height="56" rx="12" {...S} />
-        <path d="M26 56h96" {...S} />
-        <path d="M100 68h22v16h-22a8 8 0 0 1 0-16z" {...S} />
-        <circle cx="104" cy="76" r="2.5" fill="currentColor" />
-        <circle cx="66" cy="24" r="10" fill={BRAND} />
-        <path d="M66 38v6" {...S} strokeDasharray="2 4" />
-      </>
-    ),
-  },
-  hours: {
-    kind: "inline",
-    draw: () => (
-      <>
-        <circle cx="70" cy="60" r="34" {...S} />
-        <path d="M70 40v20l13 9" {...S} />
-        <path d="M70 28v-4M70 96v-4M38 60h-4M106 60h-4" {...S} />
-        <path d="M106 24v12M100 30h12" stroke={BRAND} strokeWidth={2.4} strokeLinecap="round" />
-      </>
-    ),
-  },
-  prep: {
-    kind: "inline",
-    draw: () => (
-      <>
-        <path d="M44 16h40l20 20v60a6 6 0 0 1-6 6H44a6 6 0 0 1-6-6V22a6 6 0 0 1 6-6z" {...S} />
-        <path d="M84 16v20h20" {...S} />
-        <path d="M50 54h30M50 66h22M50 78h14" {...S} />
-        <path d="M96 62l14-14 6 6-14 14-8 2z" fill={BRAND} />
-        <path d="M80 66h12" {...S} />
-      </>
-    ),
-  },
-  notifications: {
-    kind: "inline",
-    draw: () => (
-      <>
-        <path d="M74 22a24 24 0 0 0-24 24v16l-8 14h64l-8-14V46a24 24 0 0 0-24-24z" {...S} />
-        <path d="M66 84a8 8 0 0 0 16 0" {...S} />
-        <path d="M74 22v-4" {...S} />
-        <circle cx="102" cy="30" r="7" fill={BRAND} />
-      </>
-    ),
-  },
-  offline: {
-    kind: "inline",
-    draw: () => (
-      <>
-        <path d="M46 84h58a18 18 0 0 0 2-35.9A26 26 0 0 0 56 42a20 20 0 0 0-10 42z" {...S} />
-        <path d="M68 60l-6 8h10l-6 8" {...S} />
-        <path d="M30 98c20-12 68-12 88 0" stroke={BRAND} strokeWidth={2.4} strokeLinecap="round" strokeDasharray="4 6" fill="none" />
-      </>
-    ),
-  },
+export const ILLUSTRATIONS: Record<IllustrationName, IllustrationEntry> = {
+  "jobs-saved": asset("jobs-saved"), // bookmark + star both indigo, as drawn (DECISIONS 26/11)
+  applications: asset("applications"),
+  money: asset("money"),
+  hours: asset("hours"),
+  prep: asset("prep"),
+  notifications: asset("notifications"),
+  offline: asset("offline"),
 };
 
 export function Illustration({ name, className }: { name: IllustrationName; className?: string }) {
@@ -109,9 +42,9 @@ export function Illustration({ name, className }: { name: IllustrationName; clas
     return (
       <span className={cn("v2-ill", className)} aria-hidden data-slot="v2-illustration" data-name={name}>
         {/* eslint-disable-next-line @next/next/no-img-element -- static decorative art, sized by CSS */}
-        <img className="v2-ill-light" src={entry.light} alt="" width={148} height={112} loading="lazy" decoding="async" />
+        <img className="v2-ill-light" src={entry.light} alt="" width={148} height={112} decoding="async" draggable={false} />
         {/* eslint-disable-next-line @next/next/no-img-element -- static decorative art, sized by CSS */}
-        <img className="v2-ill-dark" src={entry.dark} alt="" width={148} height={112} loading="lazy" decoding="async" />
+        <img className="v2-ill-dark" src={entry.dark} alt="" width={148} height={112} decoding="async" draggable={false} />
       </span>
     );
   }

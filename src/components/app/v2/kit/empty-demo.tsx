@@ -48,7 +48,7 @@ export function EmptyDemo() {
         />
       </Section>
 
-      <Section title="Ilustrações provisórias" meta="7 nomes">
+      <Section title="Ilustrações" meta="7 nomes · claro e escuro">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 16 }}>
           {NAMES.map((n) => (
             <figure key={n} style={{ margin: 0, display: "grid", justifyItems: "center", gap: 6 }}>

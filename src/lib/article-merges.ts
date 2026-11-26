@@ -11,9 +11,9 @@
 export type ArticleMerge = { from: string; to: string; active: boolean; since?: string };
 
 export const ARTICLE_MERGES: ArticleMerge[] = [
-  // Candidates for the test. The direction is provisional until Search Console says which article is weaker.
-  { from: "is-alignerr-legit-pay-and-alternatives", to: "is-alignerr-legit-what-to-check-before-you-apply", active: false },
-  { from: "is-handshake-ai-legit-pay-and-alternatives", to: "is-handshake-ai-legit-what-to-check-before-you-apply", active: false },
+  // Test started 2026-11-26 (Pedro approved these two, in this direction). Measure 28 days before merging other platforms.
+  { from: "is-alignerr-legit-pay-and-alternatives", to: "is-alignerr-legit-what-to-check-before-you-apply", active: true, since: "2026-11-26" },
+  { from: "is-handshake-ai-legit-pay-and-alternatives", to: "is-handshake-ai-legit-what-to-check-before-you-apply", active: true, since: "2026-11-26" },
 ];
 
 /** The article a slug is merged into, or null. */

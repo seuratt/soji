@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BackLink, PageHeader } from "./page-header";
+import { BackLink, PageHeader, menuItemState, pageMenuPlan } from "./page-header";
+import { LAYERS_COPY } from "@/lib/app/copy-layers";
 
 const html = (props: Parameters<typeof PageHeader>[0]) => renderToStaticMarkup(h(PageHeader, props));
 const noop = () => {};
@@ -56,6 +57,33 @@ describe("PageHeader (APP-512)", () => {
     const out = html({ title: "T", primary: { label: "Preparar", disabled: true, disabledReason: "Usaste as 10." } });
     expect(out).toContain("Usaste as 10.");
     expect(out).toMatch(/aria-disabled="true"/);
+  });
+});
+
+describe("PageHeader ⋯ rules (APP-512, review)", () => {
+  it("without menuLabel the ⋯ uses the copy default, never an ellipsis", () => {
+    const out = html({ title: "T", menu: [{ label: "Exportar", onSelect: noop }] });
+    expect(out).not.toContain('aria-label="…"');
+    // Outside a route the locale falls back to the default App locale.
+    expect(Object.values(LAYERS_COPY).some((c) => out.includes(`aria-label="${c.moreActions}"`))).toBe(true);
+    expect(LAYERS_COPY.pt.moreActions).toBe("Mais ações");
+    expect(LAYERS_COPY.en.moreActions).toBe("More actions");
+    expect(LAYERS_COPY.es.moreActions).toBe("Más acciones");
+  });
+
+  it("a loading menu item is disabled, busy and says it is loading", () => {
+    expect(menuItemState({ label: "Exportar", loading: true, onSelect: noop }, "A carregar…")).toEqual({ disabled: true, busy: true, suffix: " · A carregar…" });
+    expect(menuItemState({ label: "Preparar", disabled: true, disabledReason: "Sem quota." }, "A carregar…")).toEqual({ disabled: true, busy: false, suffix: " · Sem quota." });
+    expect(menuItemState({ label: "Exportar", onSelect: noop }, "A carregar…")).toEqual({ disabled: false, busy: false, suffix: "" });
+  });
+
+  it("a ⋯ with only unavailable items is not rendered", () => {
+    expect(pageMenuPlan(undefined, undefined, [{ label: "A", disabled: true }, { label: "B", loading: true }])).toMatchObject({ desktop: false, mobile: false });
+    expect(pageMenuPlan({ label: "P", disabled: true }, undefined, [])).toMatchObject({ mobile: false });
+    expect(pageMenuPlan({ label: "P", onSelect: noop }, undefined, [{ label: "A", disabled: true }])).toMatchObject({ desktop: false, mobile: true });
+    const out = html({ title: "T", primary: { label: "Preparar", disabled: true, disabledReason: "Sem quota." }, menu: [{ label: "A", disabled: true }] });
+    expect(out).not.toContain("v2-ph-narrow");
+    expect(out).not.toMatch(/<span class=""><button/);
   });
 });
 

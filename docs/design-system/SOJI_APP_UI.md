@@ -224,11 +224,16 @@ import { PageHeader, BackLink, type PageAction, type PageMenuAction } from "@/co
 | `primary` | `PageAction & { mobile?: "menu" \| "hide" }` | **Um só** objeto (não uma lista): a regra "um primário por ecrã" vem no tipo. |
 | `secondary` | `PageAction` | No máximo um, em botão secundário. |
 | `menu` | `PageMenuAction[]` | O resto das ações, no ⋯ (`danger` para apagar). |
-| `menuLabel` | string | Nome acessível do ⋯ ("Mais ações"), vindo do `copy-*.ts`. Obrigatório quando o ⋯ pode aparecer. |
+| `menuLabel` | string | Nome acessível do ⋯. Se faltar, usa o texto da App (`LAYERS_COPY.moreActions`: "Mais ações" / "More actions" / "Más acciones"), nunca "…". |
 | `back` | `{ href, label }` | Mostra o `BackLink` por cima do título. |
 | `tabs` | ReactNode | Normalmente `PageTabs`, logo por baixo do título. |
 
 `PageAction` = `{ label, icon?, href?, onSelect?, disabled?, disabledReason?, loading? }`. Com `href` é uma ligação (`Link`); sem `href`, um botão. Um primário desligado mostra o motivo num tooltip.
+
+**Regras do ⋯** (funções puras exportadas, testadas):
+- `actionUsable(a)`: uma ação só se pode escolher quando não está `disabled` nem `loading`.
+- `menuItemState(a, textoACarregar)`: no menu, um item em `loading` fica desligado (`aria-disabled`, não dispara, `aria-busy`) e acrescenta " · A carregar…". Um item desligado acrescenta o seu motivo.
+- `pageMenuPlan(primary, secondary, menu)`: decide se há ⋯ a partir de 900 px (itens do `menu`) e abaixo (primário, secundário e `menu`). Um ⋯ em que **todos** os itens estariam indisponíveis não aparece, para nunca haver um menu morto. Consequência: abaixo de 900 px, o motivo de um primário desligado não se vê no cabeçalho; se for importante, a página mostra-o no conteúdo.
 
 - **A partir de 900 px** (`data-app-w="wide"`): o secundário e o primário aparecem como botões, e o ⋯ só aparece se houver `menu`.
 - **Abaixo de 900 px:** só ficam o título e a descrição, mais o ⋯. O primário e o secundário passam para o topo do menu ⋯. Exceção: `primary.mobile: "hide"`, quando a página já oferece essa ação no telemóvel (o + do shell abre o Registar, por isso o "+ Ganho" de Dinheiro usa `mobile: "hide"`).

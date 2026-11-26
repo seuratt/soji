@@ -7,6 +7,7 @@ import { ArrowLeft, Ellipsis } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./menu";
+import { useLayersCopy } from "../hooks/use-layers-copy";
 
 /**
  * PageHeader v2 (PLANO_REDESIGN_UX_UI.md §6, APP-512): the head of every App page, always in this order —
@@ -18,6 +19,8 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./menu"
  * - below 900 px the header shows only title and description (+ the ⋯ when there is anything to show): the primary
  *   and the secondary move into the ⋯ menu, first, unless `primary.mobile === "hide"` because the page already
  *   offers it elsewhere (the floating + of the shell, a toolbar button).
+ * - a running action (`loading`) is disabled in the menu and says "A carregar…"; a ⋯ whose items would all be
+ *   unavailable is not rendered (so a disabled primary's reason is not shown below 900 px — show it in the page).
  */
 export type PageAction = {
   label: string;
@@ -30,7 +33,7 @@ export type PageAction = {
   loading?: boolean;
 };
 
-export type PageMenuAction = Omit<PageAction, "loading" | "disabledReason"> & { danger?: boolean };
+export type PageMenuAction = Omit<PageAction, "disabledReason"> & { danger?: boolean };
 
 export type PageHeaderProps = {
   title: React.ReactNode;
@@ -39,7 +42,7 @@ export type PageHeaderProps = {
   primary?: PageAction & { mobile?: "menu" | "hide" };
   secondary?: PageAction;
   menu?: PageMenuAction[];
-  /** Accessible name of the ⋯ button (e.g. "Mais ações"). Required when the ⋯ can appear. */
+  /** Accessible name of the ⋯ button. Defaults to the App copy ("Mais ações" / "More actions" / "Más acciones"). */
   menuLabel?: string;
   back?: { href: string; label: string };
   /** PageTabs (or another bar) that must sit right under the title. */
@@ -75,22 +78,52 @@ function ActionButton({ action, variant }: { action: PageAction; variant: "prima
   );
 }
 
-function ActionItem({ action, danger, className }: { action: PageMenuAction | PageAction; danger?: boolean; className?: string }) {
+/** An action can be chosen only when it is neither disabled nor running. */
+export function actionUsable(a: Pick<PageAction, "disabled" | "loading">): boolean {
+  return !a.disabled && !a.loading;
+}
+
+/**
+ * Menu item state for an action (APP-512): a running action is disabled (aria-disabled, never fires) and says so;
+ * a disabled one carries its reason after the label.
+ */
+export function menuItemState(a: PageMenuAction | PageAction, loadingText: string): { disabled: boolean; busy: boolean; suffix: string } {
+  const busy = !!a.loading;
+  const reason = "disabledReason" in a && a.disabled && a.disabledReason ? a.disabledReason : "";
+  return { disabled: !actionUsable(a), busy, suffix: busy ? ` · ${loadingText}` : reason ? ` · ${reason}` : "" };
+}
+
+/**
+ * Which ⋯ menus exist (APP-512): below 900 px it carries the primary (unless `mobile: "hide"`), the secondary and the
+ * menu; from 900 px only the menu. A ⋯ whose items would all be unavailable is not rendered at all (no dead menu).
+ */
+export function pageMenuPlan(primary: PageHeaderProps["primary"], secondary: PageAction | undefined, menu: PageMenuAction[]) {
+  const mobileFirst = [primary && primary.mobile !== "hide" ? primary : null, secondary ?? null].filter(Boolean) as PageAction[];
+  return {
+    mobileFirst,
+    desktop: menu.some(actionUsable),
+    mobile: [...mobileFirst, ...menu].some(actionUsable),
+  };
+}
+
+function ActionItem({ action, danger, className, loadingText }: { action: PageMenuAction | PageAction; danger?: boolean; className?: string; loadingText: string }) {
   const router = useRouter();
-  const reason = "disabledReason" in action && action.disabled && action.disabledReason ? ` · ${action.disabledReason}` : "";
+  const st = menuItemState(action, loadingText);
   const onSelect = action.href ? () => router.push(action.href as string) : action.onSelect;
   return (
-    <MenuItem icon={action.icon} danger={danger} disabled={action.disabled} onSelect={onSelect} className={className}>
+    <MenuItem icon={action.icon} danger={danger} disabled={st.disabled} aria-busy={st.busy || undefined} onSelect={onSelect} className={className}>
       {action.label}
-      {reason}
+      {st.suffix}
     </MenuItem>
   );
 }
 
 export function PageHeader({ title, description, primary, secondary, menu = [], menuLabel, back, tabs, className }: PageHeaderProps) {
-  const mobileFirst = [primary && primary.mobile !== "hide" ? primary : null, secondary ?? null].filter(Boolean) as PageAction[];
-  const hasDesktopMenu = menu.length > 0;
-  const hasMobileMenu = mobileFirst.length > 0 || menu.length > 0;
+  const lc = useLayersCopy();
+  const plan = pageMenuPlan(primary, secondary, menu);
+  const { mobileFirst } = plan;
+  const hasDesktopMenu = plan.desktop;
+  const hasMobileMenu = plan.mobile;
   return (
     <header className={cn("v2-ph", className)} data-slot="v2-page-header">
       {back && <BackLink href={back.href} label={back.label} />}
@@ -110,17 +143,17 @@ export function PageHeader({ title, description, primary, secondary, menu = [], 
               <span className={cn(!hasDesktopMenu && "v2-ph-narrow")}>
                 <Menu>
                   <MenuTrigger asChild>
-                    <Button variant="icon" aria-label={menuLabel ?? "…"}>
+                    <Button variant="icon" aria-label={menuLabel ?? lc.moreActions}>
                       <Ellipsis />
                     </Button>
                   </MenuTrigger>
                   <MenuContent>
                     {mobileFirst.map((a, i) => (
-                      <ActionItem key={`m${i}`} action={a} className="v2-ph-narrow-item" />
+                      <ActionItem key={`m${i}`} action={a} className="v2-ph-narrow-item" loadingText={lc.loading} />
                     ))}
                     {mobileFirst.length > 0 && menu.length > 0 && <MenuSeparator className="v2-ph-narrow-item" />}
                     {menu.map((a, i) => (
-                      <ActionItem key={i} action={a} danger={a.danger} />
+                      <ActionItem key={i} action={a} danger={a.danger} loadingText={lc.loading} />
                     ))}
                   </MenuContent>
                 </Menu>

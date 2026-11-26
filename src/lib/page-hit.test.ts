@@ -15,6 +15,11 @@ describe("classifySource", () => {
     expect(classifySource(null, "share", own, "evil<script>")).toBe("share");
     expect(classifySource(null, "share", own)).toBe("share");
   });
+  it("counts job-aggregator links per aggregator", () => {
+    expect(classifySource("jooble.org", "aggregator", own, "jooble")).toBe("agg:jooble");
+    expect(classifySource(null, "aggregator", own, "other")).toBe("aggregator");
+    expect("agg:jobrapido".length).toBeLessThanOrEqual(16);
+  });
   it("keeps the AI, search and social classes", () => {
     expect(classifySource("chatgpt.com", null, own)).toBe("ai");
     expect(classifySource("www.perplexity.ai", null, own)).toBe("ai");

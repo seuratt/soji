@@ -3,10 +3,11 @@
  * no IP address, no user agent, no visitor id, no fingerprint. Known bots are dropped, not stored.
  */
 import { routing } from "@/i18n/routing";
+import { AGGREGATORS, type Aggregator } from "@/lib/aggregator-feed";
 
 export type SourceClass = "ai" | "organic" | "social" | "email" | "referral" | "direct" | "share";
 /** A source class, or "share:<network>" for a visit from one of the site's own share buttons (fits the 16-character column). */
-export type HitSource = SourceClass | `share:${ShareNetwork}`;
+export type HitSource = SourceClass | `share:${ShareNetwork}` | "aggregator" | `agg:${Aggregator}`;
 
 /** Networks of the share buttons (components/share-buttons.tsx sets utm_source to one of these and utm_medium=share). */
 export const SHARE_NETWORKS = ["whatsapp", "linkedin", "x", "facebook", "telegram", "copy"] as const;
@@ -21,6 +22,10 @@ const MAIL = ["mail.google.com", "outlook.live.com", "outlook.office.com", "mail
 export function classifySource(refHost: string | null | undefined, utmMedium: string | null | undefined, ownHost: string, utmSource?: string | null): HitSource {
   const medium = (utmMedium ?? "").toLowerCase();
   if (medium === "email" || medium === "newsletter") return "email";
+  if (medium === "aggregator") {
+    const agg = (utmSource ?? "").toLowerCase();
+    return (AGGREGATORS as readonly string[]).includes(agg) ? `agg:${agg as Aggregator}` : "aggregator";
+  }
   if (medium === "share") {
     const net = (utmSource ?? "").toLowerCase();
     return (SHARE_NETWORKS as readonly string[]).includes(net) ? `share:${net as ShareNetwork}` : "share";

@@ -88,3 +88,29 @@ describe("weekly digest product card", () => {
   });
 });
 
+
+describe("approved story of 2026-12-01", () => {
+  const s = STORIES.find((x) => x.edition === "2026-12-01");
+  it("is loaded, valid and in EN/PT/ES", () => {
+    expect(s).toBeDefined();
+    expect(storyProblems(s!)).toEqual([]);
+    for (const l of ["en", "pt", "es"]) expect(storyFor("2026-12-01", l)).not.toBeNull();
+  });
+  it("speaks to the PT reader as tu", () => {
+    const pt = s!.pt!;
+    const all = [pt.subject, pt.preheader, pt.title, pt.body, pt.cvLead].join(" ");
+    expect(all).toContain("o teu currículo");
+    expect(all).toContain("Vê ");
+    expect(all).not.toMatch(/\bo seu\b|\bVeja\b/);
+  });
+  it("renders in every language with its subject, title and next read", () => {
+    for (const l of ["en", "pt", "es"] as const) {
+      const st = storyFor("2026-12-01", l)!;
+      const m = renderDigest({ ...base, locale: l, story: st, edition: new Date("2026-12-01T10:00:00Z") });
+      expect(m.subject).toBe(st.subject);
+      expect(m.html).toContain(st.title.replace(/&/g, "&amp;"));
+      expect(m.html).toContain(`blog/${st.nextRead!.slug}`);
+      expect(m.text).toContain(st.body);
+    }
+  });
+});

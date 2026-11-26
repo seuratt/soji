@@ -11,6 +11,7 @@ import { formatPay } from "@/lib/app/format-pay";
 import { jobWhere } from "@/lib/app/job-row";
 import { COMPARE_MAX } from "@/lib/app/jobs-compare";
 import { jobsCompareFacts, type JobsCompareFacts } from "@/app/actions/app-jobs";
+import { useEdgeFade } from "@/components/app/v2/hooks/use-edge-fade";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 
@@ -39,9 +40,15 @@ export function CompareBar({
 }) {
   const t = c.v2.compareUi;
   const n = jobs.length;
+  const chipsRef = React.useRef<HTMLUListElement>(null);
+  const fade = useEdgeFade(chipsRef, jobs.map((j) => j.slug).join(","));
+  const statusId = React.useId();
+  // QA M1: with 1 picked the reason replaces the count, as visible text; Comparar stays focusable (aria-disabled) and
+  // points at it. Clicks do nothing until there are 2.
+  const short = n < 2;
   return (
     <FloatingBar open={n > 0} label={t.bar}>
-      <ul className="v2-cmp-chips">
+      <ul ref={chipsRef} className="v2-cmp-chips v2-edge-fade" data-fade={fade}>
         {jobs.map((j) => (
           <li key={j.slug} className="v2-cmp-chip">
             <span className="v2-cmp-chip-text" title={j.title}>
@@ -54,13 +61,22 @@ export function CompareBar({
         ))}
       </ul>
       <div className="v2-cmp-actions">
-        <span className="v2-cmp-count num" aria-live="polite">
-          {t.count.replace("{n}", String(n))}
+        <span id={statusId} className="v2-cmp-count num" aria-live="polite">
+          {short ? t.needTwo : t.count.replace("{n}", String(n))}
         </span>
-        <Button variant="ghost" size="sm" onClick={onClear}>
+        <Button variant="ghost" onClick={onClear}>
           {t.clear}
         </Button>
-        <Button ref={compareRef} variant="secondary" size="sm" onClick={onCompare} disabledReason={n < 2 ? t.needTwo : undefined} reasonPlacement="tooltip">
+        <Button
+          ref={compareRef}
+          variant="secondary"
+          data-compare-open=""
+          aria-disabled={short || undefined}
+          aria-describedby={short ? statusId : undefined}
+          onClick={() => {
+            if (!short) onCompare();
+          }}
+        >
           {t.open}
         </Button>
       </div>
@@ -171,11 +187,22 @@ export function CompareDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent wide aria-describedby={undefined}>
+      <DialogContent
+        wide
+        aria-describedby={undefined}
+        onCloseAutoFocus={(e) => {
+          // "Abrir" swaps the dialog for the panel (QA M7): the panel keeps focus on its title.
+          const panelTitle = document.querySelector<HTMLElement>('.v2-sheet[data-state="open"] .v2-layer-title');
+          if (panelTitle) {
+            e.preventDefault();
+            panelTitle.focus({ preventScroll: true });
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t.title.replace("{n}", String(jobs.length))}</DialogTitle>
         </DialogHeader>
-        <div className="v2-cmp-scroll">
+        <div className="v2-cmp-scroll" tabIndex={0} role="region" aria-label={t.scrollLabel}>
           <table className="v2-cmp-table" style={{ "--v2-cmp-cols": Math.max(2, Math.min(COMPARE_MAX, jobs.length)) } as React.CSSProperties}>
             <caption className="sr-only">{t.tableCaption}</caption>
             <thead>

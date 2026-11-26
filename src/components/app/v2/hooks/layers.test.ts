@@ -78,6 +78,8 @@ describe("layerHref (APP-507)", () => {
     expect(layerHref("/pt/app/jobs", "view=all&q=qa", "job", "a-b")).toBe("/pt/app/jobs?view=all&q=qa&job=a-b");
     expect(layerHref("/pt/app/jobs", "?view=all&job=x", "job", "y")).toBe("/pt/app/jobs?view=all&job=y");
     expect(layerHref("/pt/app/jobs", "view=all&job=x", "job", null)).toBe("/pt/app/jobs?view=all");
+    // APP-518 QA M3: commas and colons stay literal.
+    expect(layerHref("/pt/app/jobs", "cmp=a%2Ctech%3Ab", "compare", "1")).toBe("/pt/app/jobs?cmp=a,tech:b&compare=1");
     expect(layerHref("/pt/app/jobs", "job=x", "job", null)).toBe("/pt/app/jobs");
     expect(layerHref("/pt/app", "", "app", "12")).toBe("/pt/app?app=12");
   });

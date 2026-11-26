@@ -46,6 +46,8 @@ export type JobsScreenProps = {
   onOpen: (slug: string) => void;
   /** "Verificar uma proposta" in the page ⋯ (the v1 section tab leaves once Vagas v2 is live, APP-518). */
   scamHref?: string;
+  /** "Abrir" in the compare dialog: the client pushes the panel entry (QA M7). Defaults to `onOpen`. */
+  onOpenFromCompare?: (slug: string) => void;
 };
 
 /**
@@ -64,7 +66,7 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref }: JobsScreenProps) {
+export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare }: JobsScreenProps) {
   const params = useSearchParams();
   const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, forYou: hasForYou(jobs, scored, hasProfile) }), [jobs, scored, hasProfile]);
   const query = React.useMemo(() => parseJobsQuery(params, ctx), [params, ctx]);
@@ -174,21 +176,29 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     requestAnimationFrame(() => (next.length ? compareRef.current?.focus() : focusList()));
   };
 
-  // The compare dialog is a URL layer (`?compare=1`): the back button closes it. "Abrir" closes it, then opens the panel
-  // once the URL no longer has `compare` (closing may go back in history, which is asynchronous).
+  // The compare dialog is a URL layer (`?compare=1`): the back button closes it. "Abrir" replaces it with the panel in a
+  // new history entry (QA M7): back from the panel reopens the dialog; Esc just closes the panel.
   const compareLayer = useUrlLayer("compare", { shallow: true });
-  const compareOpen = compareLayer.isOpen && pickedJobs.length >= 2;
-  const pendingOpen = React.useRef<string | null>(null);
+  // The panel wins over the dialog (QA M6): never both, also before the URL is tidied.
+  const compareOpen = compareLayer.isOpen && !params.get("job") && pickedJobs.length >= 2;
+  const openFromCompare = (slug: string) => (onOpenFromCompare ?? onOpen)(slug);
+
+  // QA M3/M6: tidy the URL once on load (replaceState, no history entry): invalid or unknown cmp items out, cmp with
+  // literal commas, a stray or unusable `compare` out, and a link with both `job` and `compare` keeps the panel.
+  const tidied = React.useRef(false);
   React.useEffect(() => {
-    if (compareLayer.isOpen || !pendingOpen.current) return;
-    const slug = pendingOpen.current;
-    pendingOpen.current = null;
-    onOpen(slug);
-  }, [compareLayer.isOpen, onOpen]);
-  const openFromCompare = (slug: string) => {
-    pendingOpen.current = slug;
-    compareLayer.close();
-  };
+    if (tidied.current) return;
+    tidied.current = true;
+    const clean = (q: URLSearchParams) => q.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":");
+    const p = new URLSearchParams(window.location.search);
+    const before = clean(p);
+    const list = scored ? parseCompare(p, allowed) : [];
+    if (list.length) p.set("cmp", list.join(","));
+    else p.delete("cmp");
+    if (p.has("compare") && (p.has("job") || p.get("compare") !== "1" || list.length < 2)) p.delete("compare");
+    const after = clean(p);
+    if (after !== before) window.history.replaceState(null, "", `${window.location.pathname}${after ? `?${after}` : ""}`);
+  }, [scored, allowed]);
 
   const alertChoices: JobsAlerts | undefined = alerts
     ? {
@@ -246,7 +256,6 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           emptyAction={emptyAction}
           emptyLabel={emptyLabel}
           emptyQuery={query.q}
-          onClearSelection={clearSelection}
         />
         {scored && (
           <CompareBar jobs={pickedJobs} c={c} onUntick={untick} onClear={clearSelection} onCompare={() => compareLayer.open("1")} compareRef={compareRef} />

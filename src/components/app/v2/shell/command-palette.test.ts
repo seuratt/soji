@@ -53,6 +53,13 @@ describe("paletteEntries", () => {
     expect(e.filter((x) => x.group === "actions").map((x) => ("capture" in x ? x.capture : ""))).toEqual(["ganho", "horas", "candidatura", "lembrete"]);
     const compare = e.find((x) => x.id === "t-compare");
     expect(compare && "href" in compare ? compare.href : "").toBe("/pt/app/calculator?tab=compare");
+    // APP-518 QA I1: the calculator tab compares offers; "Comparar vagas" opens Vagas and keeps its query.
+    expect(compare?.label).toBe("Comparar propostas");
+    const jobs = e.find((x) => x.id === "t-compareJobs");
+    expect(jobs?.label).toBe("Comparar vagas");
+    expect(jobs && "href" in jobs ? [jobs.href, jobs.keepQuery] : []).toEqual(["/pt/app/jobs", true]);
+    expect(SHELL_COPY.en.palette.tools.compare).toBe("Compare offers");
+    expect(SHELL_COPY.es.palette.tools.compare).toBe("Comparar ofertas");
   });
   it("leaves out tools switched off for the account", () => {
     const ids = paletteEntries(c, "/app", ["academy", "interview", "human-review"]).map((x) => x.id);

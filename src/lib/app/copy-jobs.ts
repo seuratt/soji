@@ -157,6 +157,7 @@ type C = {
       unknown: string;
       showAll: string;
       showLess: string;
+      scrollLabel: string;
     };
   };
 };
@@ -301,7 +302,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         untick: "Untick {title}",
         clear: "Clear",
         open: "Compare",
-        needTwo: "Tick at least 2 roles",
+        needTwo: "Tick at least 2 to compare",
         title: "Compare {n} roles",
         tableCaption: "Roles side by side",
         rows: { pay: "Pay", where: "Where", hours: "Hours", elig: "Eligibility", fit: "Fit", why: "Why it fits you" },
@@ -310,6 +311,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         unknown: "Not stated",
         showAll: "Show all ({n})",
         showLess: "Show less",
+        scrollLabel: "Comparison table, scroll to see more",
       },
     },
   },
@@ -452,7 +454,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         untick: "Desmarcar {title}",
         clear: "Limpar",
         open: "Comparar",
-        needTwo: "Marca pelo menos 2 vagas",
+        needTwo: "Marca pelo menos 2 para comparar",
         title: "Comparar {n} vagas",
         tableCaption: "Vagas lado a lado",
         rows: { pay: "Tarifa", where: "Onde", hours: "Horas", elig: "Elegibilidade", fit: "Compatibilidade", why: "Porque te serve" },
@@ -461,6 +463,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         unknown: "Não indicado",
         showAll: "Ver todos ({n})",
         showLess: "Mostrar menos",
+        scrollLabel: "Tabela de comparação, desliza para ver mais",
       },
     },
   },
@@ -603,7 +606,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         untick: "Desmarcar {title}",
         clear: "Limpiar",
         open: "Comparar",
-        needTwo: "Marca al menos 2 ofertas",
+        needTwo: "Marca al menos 2 para comparar",
         title: "Comparar {n} ofertas",
         tableCaption: "Ofertas lado a lado",
         rows: { pay: "Tarifa", where: "Dónde", hours: "Horas", elig: "Elegibilidad", fit: "Compatibilidad", why: "Por qué te encaja" },
@@ -612,6 +615,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         unknown: "No indicado",
         showAll: "Ver todos ({n})",
         showLess: "Mostrar menos",
+        scrollLabel: "Tabla de comparación, desliza para ver más",
       },
     },
   },

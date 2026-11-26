@@ -19,6 +19,7 @@ import {
   ListChecks,
   MessagesSquare,
   Scale,
+  Columns3,
   Search,
   Settings,
   ShieldCheck,
@@ -61,6 +62,7 @@ const ICON: Record<string, LucideIcon> = {
   year: Sparkles,
   calculator: Calculator,
   compare: Scale,
+  compareJobs: Columns3,
   payouts: ArrowLeftRight,
   statement: FileCheck,
   calendar: CalendarDays,
@@ -141,6 +143,15 @@ export function CommandPaletteV2({ locale, base, hidden = [] }: { locale: string
 
   const groups = React.useMemo<CommandGroup[]>(() => {
     const go = (href: string) => () => router.push(href);
+    // Same page: keep its query (Vagas' `cmp`, view and filters), minus open layers (APP-518 QA I1).
+    const goKeep = (href: string) => () => {
+      if (window.location.pathname !== href) return router.push(href);
+      const q = new URLSearchParams(window.location.search);
+      q.delete("job");
+      q.delete("compare");
+      const s = q.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":");
+      router.push(s ? `${href}?${s}` : href);
+    };
     const byGroup = (g: "destinations" | "tools" | "actions") =>
       entries
         .filter((e) => e.group === g)
@@ -149,7 +160,7 @@ export function CommandPaletteV2({ locale, base, hidden = [] }: { locale: string
           label: e.label,
           keywords: e.keywords,
           icon: icon(e.icon),
-          onSelect: "capture" in e ? () => openCapture(e.capture) : go(e.href),
+          onSelect: "capture" in e ? () => openCapture(e.capture) : e.keepQuery ? goKeep(e.href) : go(e.href),
         }));
     const jobItems = searching
       ? (jobs ?? []).map((j) => ({ id: `j-${j.slug}`, label: j.title, description: j.company, icon: <Briefcase />, onSelect: go(`${base}/jobs?job=${encodeURIComponent(j.slug)}`) }))

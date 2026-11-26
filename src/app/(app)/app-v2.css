@@ -771,15 +771,17 @@
   outline: none;
 }
 .soji-app[data-ui="v2"] .v2-seg-scroll::-webkit-scrollbar { display: none; }
-.soji-app[data-ui="v2"] :is(.v2-seg-scroll, .v2-ptabs-list)[data-fade="end"] {
+/* Any horizontal scroller with useEdgeFade (APP-518): same 40 px mask as the Segmented (EDGE_FADE). */
+.soji-app[data-ui="v2"] .v2-edge-fade { --v2-fade: 40px; }
+.soji-app[data-ui="v2"] :is(.v2-seg-scroll, .v2-ptabs-list, .v2-edge-fade)[data-fade="end"] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--v2-fade, 24px)), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - var(--v2-fade, 24px)), transparent);
 }
-.soji-app[data-ui="v2"] :is(.v2-seg-scroll, .v2-ptabs-list)[data-fade="start"] {
+.soji-app[data-ui="v2"] :is(.v2-seg-scroll, .v2-ptabs-list, .v2-edge-fade)[data-fade="start"] {
   -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--v2-fade, 24px)), transparent);
   mask-image: linear-gradient(to left, #000 calc(100% - var(--v2-fade, 24px)), transparent);
 }
-.soji-app[data-ui="v2"] :is(.v2-seg-scroll, .v2-ptabs-list)[data-fade="both"] {
+.soji-app[data-ui="v2"] :is(.v2-seg-scroll, .v2-ptabs-list, .v2-edge-fade)[data-fade="both"] {
   -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--v2-fade, 24px), #000 calc(100% - var(--v2-fade, 24px)), transparent);
   mask-image: linear-gradient(to right, transparent, #000 var(--v2-fade, 24px), #000 calc(100% - var(--v2-fade, 24px)), transparent);
 }
@@ -1866,6 +1868,7 @@
 
 /* Compare bar content (APP-518): picked roles as chips with ×, then count + actions. */
 .soji-app[data-ui="v2"] .v2-cmp-chips { display: flex; gap: 6px; min-width: 0; flex: 1 1 auto; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 0; list-style: none; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-chips { padding: 6px 0; margin: -6px 0; }
 .soji-app[data-ui="v2"] .v2-cmp-chips::-webkit-scrollbar { display: none; }
 .soji-app[data-ui="v2"] .v2-cmp-chip {
   display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
@@ -1877,14 +1880,18 @@
 .soji-app[data-ui="v2"] .v2-cmp-chip .v2-btn--icon { --v2-btn-h: 28px; border-radius: 999px; }
 .soji-app[data-ui="v2"] .v2-cmp-chip .v2-btn--icon svg { width: 14px; height: 14px; }
 .soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-chip .v2-btn--icon { --v2-btn-h: 32px; }
+/* FloatingBar on phones (APP-518 QA I2): a small icon button keeps its look but gets a 44 px touch area. */
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-fbar .v2-btn--icon { position: relative; overflow: visible; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-fbar .v2-btn--icon::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .soji-app[data-ui="v2"] .v2-cmp-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
 .soji-app[data-ui="v2"] .v2-cmp-count { padding: 0 8px 0 4px; font-size: 13px; line-height: 18px; white-space: nowrap; }
 .soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-chips { flex-basis: 100%; }
 .soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-actions { flex-basis: 100%; }
-.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-count { flex: 1; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-count { flex: 1; min-width: 0; white-space: normal; }
 
 /* Compare table (APP-518): real <table>, discreet label column (sticky on phones), pay row emphasised. */
-.soji-app[data-ui="v2"] .v2-cmp-scroll { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.soji-app[data-ui="v2"] .v2-cmp-scroll { overflow-x: auto; margin: 0 -4px; padding: 0 4px; border-radius: var(--v2-r-md); outline: none; }
+.soji-app[data-ui="v2"] .v2-cmp-scroll:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
 .soji-app[data-ui="v2"] .v2-cmp-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; min-width: calc(136px + var(--v2-cmp-cols, 2) * 168px); }
 .soji-app[data-ui="v2"] .v2-cmp-table :is(th, td) { padding: 12px 12px; border-top: 1px solid var(--v2-border); text-align: left; vertical-align: top; font-size: 14px; line-height: 20px; color: var(--v2-fg-2); overflow-wrap: anywhere; }
 .soji-app[data-ui="v2"] .v2-cmp-table thead th { border-top: 0; padding-top: 4px; color: var(--v2-fg); font-weight: 600; font-size: 15px; line-height: 22px; }

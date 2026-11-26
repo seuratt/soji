@@ -45,13 +45,15 @@ export type JobsListProps = {
   empty?: JobsEmptyKind;
   /** Primary action of the empty state; its label comes from the copy ("Ver vagas para ti", "Limpar filtros"). */
   emptyAction?: { href: string } | { onClick: () => void };
+  /** Overrides the copy's label of that action (Guardadas without Para ti: "Ver todas as vagas"). */
+  emptyLabel?: string;
 };
 
 /**
  * Jobs list v2 (APP-515): caption, one `List` of `JobRow` entering with `.v2-stagger`, "Mostrar mais" by pages of 30,
  * empty state per view (illustration `jobs-saved`) and loading skeleton (6 rows, only after 300 ms).
  */
-export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction }: JobsListProps) {
+export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel }: JobsListProps) {
   const [limit, setLimit] = React.useState(JOBS_PAGE);
   const showSkeleton = useDelayedFlag(loading);
   // A new list (filters, search) starts at the first page again.
@@ -90,7 +92,8 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
 
   if (jobs.length === 0) {
     const e = c.v2.empty[empty];
-    const primary = emptyAction ? ("href" in emptyAction ? { label: e.cta, href: emptyAction.href } : { label: e.cta, onClick: emptyAction.onClick }) : undefined;
+    const label = emptyLabel ?? e.cta;
+    const primary = emptyAction ? ("href" in emptyAction ? { label, href: emptyAction.href } : { label, onClick: emptyAction.onClick }) : undefined;
     return (
       <List>
         <EmptyState illustration="jobs-saved" title={e.title} body={e.body} primary={primary} />

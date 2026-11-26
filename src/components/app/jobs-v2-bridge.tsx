@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "./v2/ui/toast";
 import { JobPanel } from "./job-panel";
@@ -10,6 +10,7 @@ import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { createApplication } from "@/app/actions/app-applications";
+import { setAlertFrequency } from "@/app/actions/app-alerts";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 
@@ -29,6 +30,8 @@ export function JobsV2Bridge({
   hasProfile,
   canEdit,
   billingHref,
+  prepared,
+  alert,
 }: {
   jobs: SojiJob[];
   c: C;
@@ -38,6 +41,9 @@ export function JobsV2Bridge({
   hasProfile: boolean;
   canEdit: boolean;
   billingHref: string;
+  prepared: Record<string, string>;
+  /** Current job alert frequency when the plan can edit alerts (APP-516); null hides Alertas. */
+  alert: "DAILY" | "WEEKLY" | "OFF" | null;
 }) {
   const router = useRouter();
   const panel = useUrlLayer("job");
@@ -49,6 +55,26 @@ export function JobsV2Bridge({
     const langs = new Intl.DisplayNames([intl], { type: "language" });
     return { country: (code: string) => regions.of(code) ?? code, language: (code: string) => langs.of(code) ?? code };
   }, [locale]);
+  // Alertas (APP-516): the same action as v1, optimistic; on error the previous value comes back.
+  const [freq, setFreq] = useState(alert);
+  const changeAlert = (v: "DAILY" | "WEEKLY" | "OFF") => {
+    if (v === freq) return;
+    const before = freq;
+    setFreq(v);
+    void setAlertFrequency(v).then(
+      (r) => {
+        if (r.ok) toast.success(c.alerts.saved);
+        else {
+          setFreq(before);
+          toast.error(r.error ?? "error");
+        }
+      },
+      () => {
+        setFreq(before);
+        toast.error("error");
+      },
+    );
+  };
   const track = (slug: string, status: "SAVED" | "APPLIED") =>
     start(async () => {
       const r = await createApplication({ jobSlug: slug, status, source: "SITE" });
@@ -59,7 +85,18 @@ export function JobsV2Bridge({
     });
   return (
     <>
-      <JobsScreen jobs={jobs} c={c} locale={locale} now={now} scored={scored} hasProfile={hasProfile} onOpen={panel.open} />
+      <JobsScreen
+        jobs={jobs}
+        c={c}
+        locale={locale}
+        now={now}
+        scored={scored}
+        hasProfile={hasProfile}
+        prepared={prepared}
+        alerts={freq ? { value: freq, onChange: changeAlert } : undefined}
+        onLocked={() => router.push(billingHref)}
+        onOpen={panel.open}
+      />
       <JobPanel
         job={jobs.find((j) => j.slug === panel.value) ?? null}
         locale={locale}

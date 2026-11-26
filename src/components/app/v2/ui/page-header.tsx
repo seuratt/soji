@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Ellipsis } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./menu";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./menu";
 import { useLayersCopy } from "../hooks/use-layers-copy";
 
 /**
@@ -31,6 +31,19 @@ export type PageAction = {
   /** Why it is unavailable (shown under the button on desktop; appended to the menu item label on mobile). */
   disabledReason?: string;
   loading?: boolean;
+  /**
+   * A setting with a few values ("Alertas: diários", APP-516): the button opens a Menu with one radio group instead of
+   * running an action. `label` already shows the current value. In the ⋯ below 900 px it becomes a labelled group.
+   */
+  choices?: PageChoices;
+};
+
+export type PageChoices = {
+  /** Group label inside the menu ("Alertas de vagas por e-mail"). Defaults to `label`. */
+  heading?: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
 };
 
 export type PageMenuAction = Omit<PageAction, "disabledReason"> & { danger?: boolean };
@@ -40,7 +53,8 @@ export type PageHeaderProps = {
   description?: React.ReactNode;
   /** The page's single main action. `mobile: "hide"` when the page offers it elsewhere below 900 px. */
   primary?: PageAction & { mobile?: "menu" | "hide" };
-  secondary?: PageAction;
+  /** `mobile: "hide"` when the page offers it elsewhere below 900 px (Vagas puts Alertas at the end of Filtros). */
+  secondary?: PageAction & { mobile?: "menu" | "hide" };
   menu?: PageMenuAction[];
   /** Accessible name of the ⋯ button. Defaults to the App copy ("Mais ações" / "More actions" / "Más acciones"). */
   menuLabel?: string;
@@ -50,6 +64,18 @@ export type PageHeaderProps = {
   className?: string;
 };
 
+function ChoiceGroup({ choices, className }: { choices: PageChoices; className?: string }) {
+  return (
+    <MenuRadioGroup value={choices.value} onValueChange={choices.onChange}>
+      {choices.options.map((o) => (
+        <MenuRadioItem key={o.value} value={o.value} className={className}>
+          {o.label}
+        </MenuRadioItem>
+      ))}
+    </MenuRadioGroup>
+  );
+}
+
 function ActionButton({ action, variant }: { action: PageAction; variant: "primary" | "secondary" }) {
   const content = (
     <>
@@ -57,6 +83,27 @@ function ActionButton({ action, variant }: { action: PageAction; variant: "prima
       {action.label}
     </>
   );
+  if (action.choices) {
+    const off = action.disabled || action.loading;
+    if (off) {
+      return (
+        <Button variant={variant} disabled={action.disabled} disabledReason={action.disabledReason} reasonPlacement="tooltip" loading={action.loading}>
+          {content}
+        </Button>
+      );
+    }
+    return (
+      <Menu>
+        <MenuTrigger asChild>
+          <Button variant={variant}>{content}</Button>
+        </MenuTrigger>
+        <MenuContent>
+          <MenuLabel>{action.choices.heading ?? action.label}</MenuLabel>
+          <ChoiceGroup choices={action.choices} />
+        </MenuContent>
+      </Menu>
+    );
+  }
   if (action.href && !action.disabled && !action.loading) {
     return (
       <Button asChild variant={variant}>
@@ -97,8 +144,8 @@ export function menuItemState(a: PageMenuAction | PageAction, loadingText: strin
  * Which ⋯ menus exist (APP-512): below 900 px it carries the primary (unless `mobile: "hide"`), the secondary and the
  * menu; from 900 px only the menu. A ⋯ whose items would all be unavailable is not rendered at all (no dead menu).
  */
-export function pageMenuPlan(primary: PageHeaderProps["primary"], secondary: PageAction | undefined, menu: PageMenuAction[]) {
-  const mobileFirst = [primary && primary.mobile !== "hide" ? primary : null, secondary ?? null].filter(Boolean) as PageAction[];
+export function pageMenuPlan(primary: PageHeaderProps["primary"], secondary: PageHeaderProps["secondary"], menu: PageMenuAction[]) {
+  const mobileFirst = [primary && primary.mobile !== "hide" ? primary : null, secondary && secondary.mobile !== "hide" ? secondary : null].filter(Boolean) as PageAction[];
   return {
     mobileFirst,
     desktop: menu.some(actionUsable),
@@ -109,6 +156,14 @@ export function pageMenuPlan(primary: PageHeaderProps["primary"], secondary: Pag
 function ActionItem({ action, danger, className, loadingText }: { action: PageMenuAction | PageAction; danger?: boolean; className?: string; loadingText: string }) {
   const router = useRouter();
   const st = menuItemState(action, loadingText);
+  if ("choices" in action && action.choices && !st.disabled) {
+    return (
+      <>
+        <MenuLabel className={className}>{action.choices.heading ?? action.label}</MenuLabel>
+        <ChoiceGroup choices={action.choices} className={className} />
+      </>
+    );
+  }
   const onSelect = action.href ? () => router.push(action.href as string) : action.onSelect;
   return (
     <MenuItem icon={action.icon} danger={danger} disabled={st.disabled} aria-busy={st.busy || undefined} onSelect={onSelect} className={className}>

@@ -72,6 +72,28 @@ type C = {
       prepared: { title: string; body: string; cta: string };
       none: { title: string; body: string; cta: string };
     };
+    /** APP-516 · Vagas bar: view, search, Filtros, Alertas. */
+    bar: {
+      viewLabel: string;
+      views: { foryou: string; all: string; saved: string; prepared: string };
+      search: string;
+      searchLabel: string;
+      clearSearch: string;
+      filters: string;
+      filtersCount: string;
+      can: string;
+      canLocked: string;
+      fresh: string;
+      origin: string;
+      originAny: string;
+      originSoji: string;
+      clear: string;
+      alertsHeading: string;
+      alertsButton: string;
+      alertShort: { DAILY: string; WEEKLY: string; OFF: string };
+      alertOptions: { DAILY: string; WEEKLY: string; OFF: string };
+      allCta: string;
+    };
   };
 };
 
@@ -145,6 +167,27 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         prepared: { title: "No prepared roles yet", body: "Open a role and prepare your CV and message with AI. It shows up here when it is ready.", cta: "See roles for you" },
         none: { title: "No role matches this search", body: "Try another word, or clear the filters to see every open role.", cta: "Clear filters" },
       },
+      bar: {
+        viewLabel: "View",
+        views: { foryou: "For you", all: "All", saved: "Saved", prepared: "Prepared" },
+        search: "Title or company",
+        searchLabel: "Search roles",
+        clearSearch: "Clear search",
+        filters: "Filters",
+        filtersCount: "Filters · {n}",
+        can: "Only the ones I can apply to",
+        canLocked: "with Pro",
+        fresh: "New this week",
+        origin: "Source",
+        originAny: "All sources",
+        originSoji: "SOJI",
+        clear: "Clear filters",
+        alertsHeading: "Job alerts by e-mail",
+        alertsButton: "Alerts: {f}",
+        alertShort: { DAILY: "daily", WEEKLY: "weekly", OFF: "off" },
+        alertOptions: { DAILY: "Daily · 08:00", WEEKLY: "Weekly · Monday", OFF: "Off" },
+        allCta: "See all roles",
+      },
     },
   },
   pt: {
@@ -216,6 +259,27 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         prepared: { title: "Ainda não preparaste vagas", body: "Abre uma vaga e prepara o CV e a mensagem com IA. Aparece aqui quando estiver pronta.", cta: "Ver vagas para ti" },
         none: { title: "Nenhuma vaga com esta pesquisa", body: "Experimenta outra palavra ou limpa os filtros para veres todas as vagas abertas.", cta: "Limpar filtros" },
       },
+      bar: {
+        viewLabel: "Vista",
+        views: { foryou: "Para ti", all: "Todas", saved: "Guardadas", prepared: "Preparadas" },
+        search: "Título ou empresa",
+        searchLabel: "Procurar vagas",
+        clearSearch: "Limpar pesquisa",
+        filters: "Filtros",
+        filtersCount: "Filtros · {n}",
+        can: "Só as que posso",
+        canLocked: "no Pro",
+        fresh: "Novas esta semana",
+        origin: "Origem",
+        originAny: "Todas as origens",
+        originSoji: "SOJI",
+        clear: "Limpar filtros",
+        alertsHeading: "Alertas de vagas por e-mail",
+        alertsButton: "Alertas: {f}",
+        alertShort: { DAILY: "diários", WEEKLY: "semanais", OFF: "desligados" },
+        alertOptions: { DAILY: "Diários · 08:00", WEEKLY: "Semanais · segunda", OFF: "Desligados" },
+        allCta: "Ver todas as vagas",
+      },
     },
   },
   es: {
@@ -286,6 +350,27 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         saved: { title: "Aún no has guardado ofertas", body: "Toca Guardar en una oferta y aparece aquí y en Candidaturas, con un recordatorio para presentarte.", cta: "Ver ofertas para ti" },
         prepared: { title: "Aún no has preparado ofertas", body: "Abre una oferta y prepara el CV y el mensaje con IA. Aparece aquí cuando esté lista.", cta: "Ver ofertas para ti" },
         none: { title: "Ninguna oferta con esta búsqueda", body: "Prueba otra palabra o borra los filtros para ver todas las ofertas abiertas.", cta: "Borrar filtros" },
+      },
+      bar: {
+        viewLabel: "Vista",
+        views: { foryou: "Para ti", all: "Todas", saved: "Guardadas", prepared: "Preparadas" },
+        search: "Título o empresa",
+        searchLabel: "Buscar ofertas",
+        clearSearch: "Borrar búsqueda",
+        filters: "Filtros",
+        filtersCount: "Filtros · {n}",
+        can: "Solo las que puedo",
+        canLocked: "con Pro",
+        fresh: "Nuevas esta semana",
+        origin: "Origen",
+        originAny: "Todos los orígenes",
+        originSoji: "SOJI",
+        clear: "Borrar filtros",
+        alertsHeading: "Alertas de ofertas por correo",
+        alertsButton: "Alertas: {f}",
+        alertShort: { DAILY: "diarias", WEEKLY: "semanales", OFF: "desactivadas" },
+        alertOptions: { DAILY: "Diarias · 08:00", WEEKLY: "Semanales · lunes", OFF: "Desactivadas" },
+        allCta: "Ver todas las ofertas",
       },
     },
   },

@@ -12,7 +12,7 @@ vi.mock("next/link", () => ({
 import { Segmented } from "./segmented";
 import { PageTabs } from "./page-tabs";
 import { Field, Input } from "./field";
-import { Select } from "./select";
+import { Select, radixSelectValue } from "./select";
 import { Checkbox } from "./checkbox";
 import { fadeFor, measureIndicator } from "./sliding-indicator";
 
@@ -130,5 +130,14 @@ describe("fadeFor (APP-506)", () => {
     expect(fadeFor(0, 300, 500)).toBe("end");
     expect(fadeFor(100, 300, 500)).toBe("both");
     expect(fadeFor(200, 300, 500)).toBe("start");
+  });
+});
+
+describe("Select stays controlled (APP-507 fix of APP-506)", () => {
+  it("hands Radix a string from the first render, empty for no choice", () => {
+    expect(radixSelectValue("")).toBe("");
+    expect(radixSelectValue(undefined)).toBe("");
+    expect(radixSelectValue(null)).toBe("");
+    expect(radixSelectValue("usd")).toBe("usd");
   });
 });

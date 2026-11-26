@@ -15,9 +15,6 @@ export function StatusDot({ tone, size = "sm", className }: { tone: StatusDotTon
 }
 
 export type CountFilterItem<K extends string = string> = { key: K; label: string; count: number; dot?: StatusDotTone };
-/** Accessible name of an item: label first, then the count ("Guardada: 3"), whatever the visual order (APP-519 QA M6). */
-export const countFilterLabel = (it: Pick<CountFilterItem, "label" | "count">) => `${it.label}: ${it.count}`;
-
 export type CountFiltersForce = "hover" | "press" | "focus";
 
 /**
@@ -55,15 +52,16 @@ export function CountFilters<K extends string>({
             type="button"
             className="v2-cfilter"
             aria-pressed={on}
-            aria-label={countFilterLabel(it)}
             data-force={i === 0 ? force : undefined}
             onClick={() => onChange(on ? null : it.key)}
           >
-            <b className="v2-cfilter-n num">{it.count}</b>
+            {/* Label first in the DOM, so the name reads "Guardada 3" (QA M6) and matches the visible text (WCAG 2.5.3);
+                the number is drawn on top with column-reverse. */}
             <span className="v2-cfilter-l">
               {it.dot && <StatusDot tone={it.dot} />}
               {it.label}
             </span>
+            <b className="v2-cfilter-n num"> {it.count}</b>
           </button>
         );
       })}

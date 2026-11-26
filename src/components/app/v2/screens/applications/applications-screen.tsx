@@ -188,12 +188,13 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
   const undoRefusal = (code: string) =>
     new ActionRefused(code === "free_limit" ? t.undo.freeLimit : code === "duplicate" ? t.undo.duplicate : code === "signed_out" || code === "forbidden" ? errorText(code) : t.undo.changed);
 
+  // Runs once the URL (and so the list) reflects the cleared search or filter, not on the click's own render.
   React.useEffect(() => {
     if (!focusList.current) return;
     focusList.current = false;
     const root = bodyRef.current;
-    (root?.querySelector<HTMLElement>(".v2-row-hit, .v2-app-status") ?? root?.querySelector<HTMLElement>('[role="searchbox"] input, input[role="searchbox"]'))?.focus();
-  });
+    (root?.querySelector<HTMLElement>(".v2-row-hit, .v2-app-status") ?? root?.querySelector<HTMLElement>('input[role="searchbox"]'))?.focus();
+  }, [query.q, query.st]);
 
   // Focus after a row leaves the view: the next row in its group, else the previous, else the group header.
   const bodyRef = React.useRef<HTMLDivElement>(null);

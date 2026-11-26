@@ -54,7 +54,14 @@ export function LayersDemo() {
               <SheetFooter>
                 <Button size="lg" block onClick={() => add("prep")}>Preparar CV e mensagem com IA</Button>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <Button variant="secondary" style={{ flex: 1 }}><Bookmark aria-hidden="true" />Guardar</Button>
+                  <Button
+                    variant="secondary"
+                    style={{ flex: 1 }}
+                    data-testid="sheet-toast"
+                    onClick={() => run({ do: () => add("save"), undo: () => add("unsave"), message: "Guardada em Candidaturas" })}
+                  >
+                    <Bookmark aria-hidden="true" />Guardar
+                  </Button>
                   <Button variant="secondary" style={{ flex: 1 }}><ExternalLink aria-hidden="true" />Anúncio</Button>
                 </div>
               </SheetFooter>

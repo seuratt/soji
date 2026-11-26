@@ -3,9 +3,10 @@
 import * as React from "react";
 import { Toaster as Sonner, toast as sonner, type ExternalToast } from "sonner";
 import { CircleAlert, CircleCheck } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useLayersCopy } from "../hooks/use-layers-copy";
 import { useAppFab, useAppFloatingBar, useAppWidth } from "../hooks/use-app-width";
-import { OPEN_LAYER_SELECTOR, TOASTER_SELECTOR } from "../hooks/toast-layer";
+import { OPEN_LAYER_SELECTOR, TOASTER_SELECTOR, layerToastPlacement, parseOpenLayer, readOpenLayer } from "../hooks/toast-layer";
 import { createToastTimers } from "../hooks/toast-timers";
 
 /**
@@ -18,6 +19,9 @@ import { createToastTimers } from "../hooks/toast-timers";
  * ("Desfazer") lasts 8 s of unattended time: its clock stops while it is hovered or focused and while a modal layer is
  * open, and resumes after (`toast-timers.ts`, APP-520 QA I3). Position: bottom right on desktop; above the bottom bar (88 px + safe area) below 900 px, or above the + button
  * of the shell (152 px + safe area) while it is visible.
+ * With a layer open (APP-543): a dialog sends them to the top; a side sheet to the bottom of the free area on its left,
+ * or just above the sheet's footer when there is no room (`layerToastPlacement` in `hooks/toast-layer.ts`), so a toast
+ * never covers the panel's title or status button.
  */
 export const V2_TOASTER_ID = "v2";
 export const TOAST_MS = 3200;
@@ -69,9 +73,6 @@ const ABOVE_BAR = "calc(88px + env(safe-area-inset-bottom))";
 /** Above the floating + button of the shell (bottom 84 + 56 px high + 12 px gap). */
 const ABOVE_FAB = "calc(152px + env(safe-area-inset-bottom))";
 
-/** Below the top bar (56 px on phones, 60 on desktop) and the safe area. */
-const BELOW_TOP_BAR = "calc(68px + env(safe-area-inset-top))";
-
 /** true while a v2 Sheet, Dialog or AlertDialog is open (watched on <body>, where Radix portals them). */
 export function useLayerOpen(): boolean {
   return React.useSyncExternalStore(
@@ -85,6 +86,26 @@ export function useLayerOpen(): boolean {
   );
 }
 
+/**
+ * The open layer and its box ("sheet:<width>:<footer height>", "dialog" or ""), for placing toasts (APP-543).
+ * Re-read on DOM changes under <body> and on resize.
+ */
+function useOpenLayerKey(): string {
+  return React.useSyncExternalStore(
+    (cb) => {
+      const mo = new MutationObserver(cb);
+      mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state", "class", "style"] });
+      window.addEventListener("resize", cb);
+      return () => {
+        mo.disconnect();
+        window.removeEventListener("resize", cb);
+      };
+    },
+    () => readOpenLayer(),
+    () => "",
+  );
+}
+
 export function ToasterV2() {
   const c = useLayersCopy();
   // Device class from the shell (APP-511): phones and tablets get full-width toasts above the bottom bar and the + button.
@@ -95,9 +116,12 @@ export function ToasterV2() {
   const fbar = useAppFloatingBar();
   const lift = fbar > 0 ? fbar + 8 : 0;
   const bottom = lift ? `calc(${fab ? 152 : 88}px + ${lift}px + env(safe-area-inset-bottom))` : fab ? ABOVE_FAB : ABOVE_BAR;
-  // With a layer open the toasts go to the top (APP-513 QA F2): a bottom sheet or dialog would hide them, and the
-  // toaster stays clickable above the scrim (pointer-events in CSS, outside clicks ignored by the layers).
-  const layer = useLayerOpen();
+  // With a layer open the toasts move so the layer never hides them and they never hide the layer (APP-513 QA F2,
+  // APP-543): a dialog sends them to the top; a side sheet to the free area on its left, or just above its footer when
+  // there is no room. The toaster stays clickable above the scrim (pointer-events in CSS, outside clicks ignored).
+  const layerKey = useOpenLayerKey();
+  const openLayer = parseOpenLayer(layerKey);
+  const layer = openLayer !== null;
   // Action toasts keep their time while a layer is open (the hired dialog after a move, the panel) …
   React.useEffect(() => {
     if (!layer) return;
@@ -122,16 +146,17 @@ export function ToasterV2() {
       document.removeEventListener("focusout", fout);
     };
   }, []);
-  const position = layer ? "top-center" : narrow ? "bottom-center" : "bottom-right";
-  const offset = layer ? { top: BELOW_TOP_BAR, left: 16, right: 16 } : narrow ? { bottom, left: 16, right: 16 } : lift ? { bottom: 24 + lift, right: 24 } : 24;
+  const placed = openLayer ? layerToastPlacement(openLayer, typeof window === "undefined" ? 0 : window.innerWidth) : null;
+  const position = placed ? placed.position : narrow ? "bottom-center" : "bottom-right";
+  const offset = placed ? placed.offset : narrow ? { bottom, left: 16, right: 16 } : lift ? { bottom: 24 + lift, right: 24 } : 24;
   return (
     <Sonner
       id={V2_TOASTER_ID}
-      className="v2-toaster"
+      className={cn("v2-toaster", placed && `v2-toaster--${openLayer?.kind === "dialog" ? "top" : placed.position === "bottom-left" ? "beside-sheet" : "above-footer"}`)}
       containerAriaLabel={c.toasts}
       position={position}
       offset={offset}
-      mobileOffset={layer ? { top: BELOW_TOP_BAR, left: 16, right: 16 } : { bottom, left: 16, right: 16 }}
+      mobileOffset={placed ? placed.offset : { bottom, left: 16, right: 16 }}
       gap={8}
       visibleToasts={3}
       toastOptions={{

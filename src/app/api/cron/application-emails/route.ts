@@ -1,5 +1,5 @@
 import { usingAppPostgres } from "@/lib/app/db";
-import { syncJobsMirror } from "@/lib/jobs-mirror";
+import { reconcileJobsMirrorIfDue } from "@/lib/jobs-mirror";
 import { drainDataCleanup } from "@/lib/app/data-cleanup";
 import { NextResponse } from "next/server";
 import { cronSecretOk } from "@/lib/cron-auth";
@@ -43,7 +43,7 @@ async function handle(req: Request) {
     return null;
   });
   const [jobsMirror, dataCleanup] = usingAppPostgres() ? await Promise.all([
-    syncJobsMirror().catch(() => { console.error("[jobs-mirror] periodic reconciliation failed"); return null; }),
+    reconcileJobsMirrorIfDue().catch(() => { console.error("[jobs-mirror] periodic reconciliation failed"); return null; }),
     drainDataCleanup().catch(() => { console.error("[app] data cleanup failed"); return null; }),
   ]) : [undefined, undefined];
   const appSettings = await getAppSettings();

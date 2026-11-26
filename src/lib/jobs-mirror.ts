@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Job, JobTranslation } from "@prisma/client";
 import { Prisma } from "@/generated/prisma-supabase";
@@ -95,6 +96,23 @@ export async function mirrorAfterJobWrite(where: import("@prisma/client").Prisma
   }
 }
 
+type MirrorText = { id: string; jobId: string; locale: string; title: string; description: string; summary: string };
+
+const md5 = (text: string) => createHash("md5").update(text, "utf8").digest("hex");
+const byLocale = <T extends { locale: string }>(rows: T[]) => [...rows].sort((a, b) => (a.locale < b.locale ? -1 : a.locale > b.locale ? 1 : 0));
+
+/** A MySQL job as the reconciliation compares it: every field, with description and summary as md5 hex (like the mirror query). */
+export function sourceFingerprint(job: SourceJob) {
+  return { ...job, translations: byLocale(job.translations.map((t) => ({ id: t.id, jobId: t.jobId, locale: t.locale, title: t.title, description: md5(t.description), summary: md5(t.summary) }))) };
+}
+
+/** Mirror jobs joined with their hashed translations, in the same shape as `sourceFingerprint`. */
+export function mirrorFingerprints<J extends { id: string; slug: string }>(jobs: J[], texts: MirrorText[]) {
+  const grouped = new Map<string, MirrorText[]>();
+  for (const t of texts) grouped.set(t.jobId, [...(grouped.get(t.jobId) ?? []), { id: t.id, jobId: t.jobId, locale: t.locale, title: t.title, description: t.description, summary: t.summary }]);
+  return jobs.map((job) => ({ ...job, translations: byLocale(grouped.get(job.id) ?? []) }));
+}
+
 /**
  * Reconcile the whole mirror with MySQL, including closed vacancies and deletions. The snapshot only decides which ids differ;
  * each batch re-reads those jobs from MySQL inside the lock, so a newer incremental write is never overwritten by older data.
@@ -107,10 +125,16 @@ export async function syncJobsMirror() {
     orderBy: { id: "asc" },
   }), { isolationLevel: "RepeatableRead" });
   const byId = new Map(source.map((job) => [job.id, job.slug]));
-  const existing = await sdb().jobMirror.findMany({ include: { translations: { orderBy: { locale: "asc" } } } });
+  // Egress (Supabase usage alert 2026-11-26): never pull the long texts back. The mirror sends md5 of description and summary
+  // (32 characters each) and the MySQL side is hashed the same way here, so the comparison stays exact.
+  const [jobs, texts] = await Promise.all([
+    sdb().jobMirror.findMany(),
+    sdb().$queryRaw<MirrorText[]>`SELECT "id", "jobId", "locale", "title", md5("description") AS "description", md5("summary") AS "summary" FROM "JobTranslationMirror"`,
+  ]);
+  const existing = mirrorFingerprints(jobs, texts);
   const current = new Map(existing.map((job) => [job.id, job]));
   const stale = existing.filter((job) => byId.get(job.id) !== job.slug).map((job) => job.id);
-  const changed = source.filter((job) => !isDeepStrictEqual(current.get(job.id), job)).map((job) => job.id);
+  const changed = source.filter((job) => !isDeepStrictEqual(current.get(job.id), sourceFingerprint(job))).map((job) => job.id);
   const ids = [...new Set([...stale, ...changed])];
   for (let i = 0; i < ids.length; i += BATCH) {
     const batch = ids.slice(i, i + BATCH);
@@ -120,4 +144,15 @@ export async function syncJobsMirror() {
     });
   }
   return { copied: changed.length, removed: existing.filter((job) => !byId.has(job.id)).length };
+}
+
+/** The periodic safety net: job writes already sync the mirror right away, so a full reconciliation every 6 hours is enough. */
+export const RECONCILE_EVERY_MS = 6 * 3_600_000;
+let lastReconcile = 0;
+
+/** Called from the frequent cron: runs `syncJobsMirror` at most once per RECONCILE_EVERY_MS in this server process. */
+export async function reconcileJobsMirrorIfDue(now = Date.now()) {
+  if (now - lastReconcile < RECONCILE_EVERY_MS) return { skipped: true as const };
+  lastReconcile = now;
+  return syncJobsMirror();
 }

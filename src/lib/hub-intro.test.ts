@@ -30,6 +30,12 @@ describe("'(Paid Hourly)' claim", () => {
     expect(everyRoleShowsHourlyPay([job({ salaryMin: 40, salaryMax: null })])).toBe(false);
     expect(everyRoleShowsHourlyPay([])).toBe(false);
   });
+
+  it("needs USD and an hourly period (per-task pay does not count)", () => {
+    expect(everyRoleShowsHourlyPay([job({ salaryMin: 18, salaryMax: 28, salaryCurrency: "EUR" })])).toBe(false);
+    expect(everyRoleShowsHourlyPay([{ ...job({ salaryMin: 18, salaryMax: 28 }), meta: { payCadence: "per_task" } }])).toBe(false);
+    expect(everyRoleShowsHourlyPay([{ ...job({ salaryMin: 18, salaryMax: 28 }), meta: { payCadence: "weekly" } }])).toBe(true);
+  });
 });
 
 describe("hub facts", () => {

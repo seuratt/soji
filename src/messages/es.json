@@ -759,7 +759,9 @@
     "otherRoles": "Más empleos remotos",
     "headlineCount": "{headline}: {count, plural, one {# oferta abierta} other {# ofertas abiertas}}",
     "guideLink": "Leer la guía: {title}",
-    "headlinePaid": "{headline} (Pago por Hora)"
+    "headlinePaid": "{headline} (Pago por Hora)",
+    "remoteHourly": "Los puestos son remotos y pagados por hora.",
+    "remote": "Los puestos son remotos."
   },
   "alertCapture": {
     "eyebrow": "Alertas semanales",

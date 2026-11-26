@@ -135,7 +135,7 @@ export async function RoleView({ locale, role, page }: { locale: string; role: s
     page > 1
       ? []
       : [
-          pickLoc(data.role.intro, locale),
+          `${pickLoc(data.role.intro, locale)} ${tr(everyRoleShowsHourlyPay(data.jobs) ? "remoteHourly" : "remote")}`,
           tr("how"),
         ];
 

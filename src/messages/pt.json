@@ -759,7 +759,9 @@
     "otherRoles": "Mais vagas remotas",
     "headlineCount": "{headline}: {count, plural, one {# vaga aberta} other {# vagas abertas}}",
     "guideLink": "Ler o guia: {title}",
-    "headlinePaid": "{headline} (Pagas à Hora)"
+    "headlinePaid": "{headline} (Pagas à Hora)",
+    "remoteHourly": "As vagas são remotas e pagas à hora.",
+    "remote": "As vagas são remotas."
   },
   "alertCapture": {
     "eyebrow": "Alertas semanais",

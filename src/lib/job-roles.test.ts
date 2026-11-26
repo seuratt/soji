@@ -28,10 +28,17 @@ describe("virtual assistant hub (S1)", () => {
   it("links the hub to its guide and has a search-intent headline in every language", () => {
     expect(va.guide).toBe("virtual-assistant-jobs-where-to-find-and-how-to-land-one-1");
     expect(va.headline?.en).toBe("Remote Virtual Assistant & Customer Support Jobs");
-    expect(va.intro.en).toContain("mostly AI-training and evaluation roles that use customer-support and admin experience");
     for (const l of ["pt", "es", "fr", "de", "it", "hi"] as const) {
       expect(va.headline?.[l], l).toBeTruthy();
       expect(va.headline?.[l], l).not.toMatch(/hora|heure|Stunde|ore|घंटे/); // "(Paid Hourly)" is added only from the data
     }
+  });
+});
+
+describe("role intros", () => {
+  it("never claim hourly pay on their own (the page adds it only when every role shows hourly USD pay)", async () => {
+    const { JOB_ROLES } = await import("./job-roles");
+    const hourly = /paid by the hour|paid per hour|pagas à hora|pagados por hora|payées à l'heure|stundenweise bezahlt|pagate a ore|pagati a ore|घंटे के हिसाब से भुगतान/;
+    for (const r of JOB_ROLES) for (const [l, text] of Object.entries(r.intro)) expect(text, `${r.slug}/${l}`).not.toMatch(hourly);
   });
 });

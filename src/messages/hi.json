@@ -759,7 +759,9 @@
     "otherRoles": "और रिमोट भूमिकाएँ",
     "headlineCount": "{headline}: {count, plural, one {# खुली भूमिका} other {# खुली भूमिकाएँ}}",
     "guideLink": "गाइड पढ़ें: {title}",
-    "headlinePaid": "{headline} (घंटे के हिसाब से भुगतान)"
+    "headlinePaid": "{headline} (घंटे के हिसाब से भुगतान)",
+    "remoteHourly": "भूमिकाएँ रिमोट और घंटे के हिसाब से भुगतान वाली हैं।",
+    "remote": "भूमिकाएँ रिमोट हैं।"
   },
   "alertCapture": {
     "eyebrow": "साप्ताहिक अलर्ट",

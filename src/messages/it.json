@@ -759,7 +759,9 @@
     "otherRoles": "Altre offerte da remoto",
     "headlineCount": "{headline}: {count, plural, one {# offerta aperta} other {# offerte aperte}}",
     "guideLink": "Leggi la guida: {title}",
-    "headlinePaid": "{headline} (pagati a ore)"
+    "headlinePaid": "{headline} (pagati a ore)",
+    "remoteHourly": "Le offerte sono da remoto e pagate a ore.",
+    "remote": "Le offerte sono da remoto."
   },
   "alertCapture": {
     "eyebrow": "Avvisi settimanali",

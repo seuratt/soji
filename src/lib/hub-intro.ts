@@ -67,9 +67,17 @@ export function hubFacts(jobs: HubFactJob[]): HubFacts {
   };
 }
 
-/** "(Paid Hourly)" may be claimed only when every listed role shows an hourly pay range (minimum and maximum). */
-export function everyRoleShowsHourlyPay(jobs: Pick<HubFactJob, "salaryMin" | "salaryMax">[]) {
-  return jobs.length > 0 && jobs.every((j) => !!j.salaryMin && !!j.salaryMax);
+type PayShown = Pick<HubFactJob, "salaryMin" | "salaryMax" | "salaryCurrency"> & { meta?: unknown };
+
+/** Pay period of a listing. Stored rates are hourly (JobPosting unitText HOUR, feed period "hour") unless the listing is paid per task. */
+function payPeriod(j: PayShown): "hour" | "task" {
+  const m = j.meta && typeof j.meta === "object" ? (j.meta as { payCadence?: unknown }) : {};
+  return m.payCadence === "per_task" ? "task" : "hour";
+}
+
+/** "Paid hourly" may be claimed only when every listed role shows an hourly USD pay range (minimum and maximum). */
+export function everyRoleShowsHourlyPay(jobs: PayShown[]) {
+  return jobs.length > 0 && jobs.every((j) => !!j.salaryMin && !!j.salaryMax && j.salaryCurrency === "USD" && payPeriod(j) === "hour");
 }
 
 /** A translator bound to the `hubIntro` namespace (next-intl `getTranslations` / `createTranslator`). */

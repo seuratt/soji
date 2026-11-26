@@ -759,7 +759,9 @@
     "otherRoles": "More remote roles",
     "headlineCount": "{headline}: {count} Open Now",
     "guideLink": "Read the guide: {title}",
-    "headlinePaid": "{headline} (Paid Hourly)"
+    "headlinePaid": "{headline} (Paid Hourly)",
+    "remoteHourly": "Roles are remote and paid by the hour.",
+    "remote": "Roles are remote."
   },
   "alertCapture": {
     "eyebrow": "Weekly alerts",

@@ -759,7 +759,9 @@
     "otherRoles": "Weitere Remote-Stellen",
     "headlineCount": "{headline}: {count, plural, one {# offene Stelle} other {# offene Stellen}}",
     "guideLink": "Zum Ratgeber: {title}",
-    "headlinePaid": "{headline} (stundenweise bezahlt)"
+    "headlinePaid": "{headline} (stundenweise bezahlt)",
+    "remoteHourly": "Die Stellen sind remote und stundenweise bezahlt.",
+    "remote": "Die Stellen sind remote."
   },
   "alertCapture": {
     "eyebrow": "Wöchentliche Alerts",

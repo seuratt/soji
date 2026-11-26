@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { useLayersCopy } from "../hooks/use-layers-copy";
 import { returnFocus } from "../hooks/focus-return";
+import { keepLayerOnToast } from "../hooks/toast-layer";
 
 /**
  * AlertDialog v2 (PLANO_REDESIGN_UX_UI.md §4.7, APP-507): only for the three losses that cannot be undone
@@ -52,6 +53,7 @@ export function AlertDialog({
         <AlertPrimitive.Content
           className={cn("v2-dialog v2-alert")}
           aria-modal="true"
+          onFocusOutside={keepLayerOnToast}
           onOpenAutoFocus={() => {
             returnTo.current = document.activeElement as HTMLElement | null; // Radix then focuses Cancel
           }}

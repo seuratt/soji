@@ -5,6 +5,7 @@ import { Toaster as Sonner, toast as sonner, type ExternalToast } from "sonner";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { useLayersCopy } from "../hooks/use-layers-copy";
 import { useAppFab, useAppWidth } from "../hooks/use-app-width";
+import { OPEN_LAYER_SELECTOR } from "../hooks/toast-layer";
 
 /**
  * Toasts v2 (PLANO_REDESIGN_UX_UI.md §4.7, APP-507).
@@ -45,6 +46,22 @@ const ABOVE_BAR = "calc(88px + env(safe-area-inset-bottom))";
 /** Above the floating + button of the shell (bottom 84 + 56 px high + 12 px gap). */
 const ABOVE_FAB = "calc(152px + env(safe-area-inset-bottom))";
 
+/** Below the top bar (56 px on phones, 60 on desktop) and the safe area. */
+const BELOW_TOP_BAR = "calc(68px + env(safe-area-inset-top))";
+
+/** true while a v2 Sheet, Dialog or AlertDialog is open (watched on <body>, where Radix portals them). */
+export function useLayerOpen(): boolean {
+  return React.useSyncExternalStore(
+    (cb) => {
+      const mo = new MutationObserver(cb);
+      mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state"] });
+      return () => mo.disconnect();
+    },
+    () => Boolean(document.querySelector(OPEN_LAYER_SELECTOR)),
+    () => false,
+  );
+}
+
 export function ToasterV2() {
   const c = useLayersCopy();
   // Device class from the shell (APP-511): phones and tablets get full-width toasts above the bottom bar and the + button.
@@ -52,14 +69,19 @@ export function ToasterV2() {
   const fab = useAppFab();
   const narrow = width !== "wide";
   const bottom = fab ? ABOVE_FAB : ABOVE_BAR;
+  // With a layer open the toasts go to the top (APP-513 QA F2): a bottom sheet or dialog would hide them, and the
+  // toaster stays clickable above the scrim (pointer-events in CSS, outside clicks ignored by the layers).
+  const layer = useLayerOpen();
+  const position = layer ? "top-center" : narrow ? "bottom-center" : "bottom-right";
+  const offset = layer ? { top: BELOW_TOP_BAR, left: 16, right: 16 } : narrow ? { bottom, left: 16, right: 16 } : 24;
   return (
     <Sonner
       id={V2_TOASTER_ID}
       className="v2-toaster"
       containerAriaLabel={c.toasts}
-      position={narrow ? "bottom-center" : "bottom-right"}
-      offset={narrow ? { bottom, left: 16, right: 16 } : 24}
-      mobileOffset={{ bottom, left: 16, right: 16 }}
+      position={position}
+      offset={offset}
+      mobileOffset={layer ? { top: BELOW_TOP_BAR, left: 16, right: 16 } : { bottom, left: 16, right: 16 }}
       gap={8}
       visibleToasts={3}
       toastOptions={{

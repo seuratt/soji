@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, crossedGoal, errorKey, initialType, lockReason, nextMonday, parseAmount, type CaptureAccess } from "./capture-logic";
+import { addDays, crossedGoal, dateError, errorKey, initialType, lockReason, nextMonday, parseAmount, resolveType, type CaptureAccess } from "./capture-logic";
 import { comboboxMatches, comboboxStep } from "../ui/combobox";
 
 const access = (o: Partial<CaptureAccess> = {}): CaptureAccess => ({
@@ -94,5 +94,39 @@ describe("Combobox logic", () => {
     expect(comboboxStep(opts, 3, 1)).toBe(0);
     expect(comboboxStep(opts, 0, -1)).toBe(3);
     expect(comboboxStep([{ disabled: true }], -1, 1)).toBe(-1);
+  });
+});
+
+describe("resolveType (free plan opens on an allowed type)", () => {
+  const free = access({ plan: { paid: false, readOnly: false }, can: { finance: false, applications: true, reminders: false }, applications: { active: 0, limit: 15 } });
+  it("N / + on a locked last type → first allowed (Candidatura)", () => {
+    expect(resolveType("ganho", false, free)).toBe("candidatura");
+    expect(resolveType("lembrete", false, free)).toBe("candidatura");
+  });
+  it("a type asked by a screen stays, to explain its lock", () => {
+    expect(resolveType("horas", true, free)).toBe("horas");
+  });
+  it("paid plan or unknown context: unchanged", () => {
+    expect(resolveType("ganho", false, access())).toBe("ganho");
+    expect(resolveType("ganho", false, null)).toBe("ganho");
+  });
+  it("nothing allowed: unchanged", () => {
+    const none = { ...free, applications: { active: 15, limit: 15 } };
+    expect(resolveType("ganho", false, none)).toBe("ganho");
+  });
+});
+
+describe("dateError (mirrors the server, QA F1)", () => {
+  const today = "2026-11-26";
+  it("earnings and hours: not in the future, not older than 10 years", () => {
+    expect(dateError("ganho", "2026-11-26", today)).toBeNull();
+    expect(dateError("ganho", "2026-11-27", today)).toBe("dateFuture");
+    expect(dateError("horas", "2099-01-01", today)).toBe("dateFuture");
+    expect(dateError("ganho", "2010-01-01", today)).toBe("dateOld");
+    expect(dateError("horas", "", today)).toBe("required");
+  });
+  it("reminders: today or later", () => {
+    expect(dateError("lembrete", "2026-11-26", today)).toBeNull();
+    expect(dateError("lembrete", "2020-01-01", today)).toBe("datePast");
   });
 });

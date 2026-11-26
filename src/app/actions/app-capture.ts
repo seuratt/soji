@@ -85,6 +85,11 @@ export async function captureGoal(month: string): Promise<GoalProgress | null> {
   return goalFor(account.id, account.financeCurrency || "EUR", month);
 }
 
+/** Escapes `%`, `_` and `\\` so a LIKE/contains search treats them as literal characters. */
+function likeLiteral(s: string) {
+  return s.replace(/[\\%_]/g, (m) => `\\${m}`);
+}
+
 export type CaptureJob = { slug: string; title: string; company: string; source: "soji" | "tech" };
 
 /**
@@ -112,8 +117,10 @@ export async function captureSojiJobs(locale: string): Promise<CaptureJob[]> {
 /** Tech & Startups roles matching the typed text (server side: thousands of rows). Empty when the section is off. */
 export async function captureTechJobs(q: string): Promise<CaptureJob[]> {
   const { account } = await currentAccess();
-  const text = q.trim().slice(0, 80);
-  if (!account || text.length < 2 || !(await getTechSettings()).publicOn) return [];
+  const raw = q.trim().slice(0, 80);
+  if (!account || raw.length < 2 || !(await getTechSettings()).publicOn) return [];
+  // LIKE wildcards typed by the person are literal characters (QA observation 5).
+  const text = likeLiteral(raw);
   const rows = await prisma.techJob.findMany({
     where: { closedAt: null, OR: [{ title: { contains: text } }, { company: { contains: text } }] },
     orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }],

@@ -9,6 +9,7 @@ import { getEcbHistory, FX_CURRENCIES, type FxDay } from "@/lib/app/fx";
 import { rateOn } from "@/lib/app/fx-rate";
 import { seal } from "@/lib/app/secret-box";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { accountToday, loggedDateOk } from "@/lib/app/date-guards";
 
 /**
  * Finance actions (APP-221/222/224). `finance:edit` = paid plans; every row is checked against the account.
@@ -82,6 +83,8 @@ export async function addEntry(input: EntryInput): Promise<FinResult> {
   if (typeof a === "string") return { ok: false, error: a };
   const p = entrySchema.safeParse(input);
   if (!p.success) return { ok: false, error: "invalid" };
+  // APP-513 QA F1: an entry is something that already happened (never after today in the account's zone, not absurdly old).
+  if (!loggedDateOk(p.data.date, accountToday(a.timezone))) return { ok: false, error: "invalid" };
   p.data.workId = await ownWork(a.id, p.data.workId);
   const row = await appDb().finEntry.create({ data: await toRow(a.id, a.financeCurrency, p.data) });
   return done({ id: row.id });

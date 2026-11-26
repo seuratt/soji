@@ -1024,6 +1024,8 @@
 .soji-app[data-ui="v2"] .v2-capture-kbd { margin-left: 10px; font-weight: 400; letter-spacing: 0; }
 .soji-app[data-ui="v2"] .v2-capture-form { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
 .soji-app[data-ui="v2"] .v2-capture-body { display: flex; flex-direction: column; gap: 14px; animation: v2-fade var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-capture-loading { display: flex; flex-direction: column; gap: 10px; min-height: 160px; }
+.soji-app[data-ui="v2"] .v2-capture-loading .v2-skel { display: block; }
 .soji-app[data-ui="v2"] .v2-capture-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .soji-app[data-ui="v2"] .v2-capture-quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .soji-app[data-ui="v2"] .v2-capture-save { margin-top: 4px; }
@@ -1263,6 +1265,9 @@
 
 /* Toasts (sonner Toaster id="v2", unstyled) */
 .soji-app[data-ui="v2"] .v2-toaster { --width: 380px; z-index: var(--v2-z-toast); }
+/* Clickable above a modal layer: Radix sets pointer-events:none on <body> while a Sheet/Dialog is open (APP-513 QA F2). */
+.soji-app[data-ui="v2"] .v2-toaster,
+.soji-app[data-ui="v2"] .v2-toaster [data-sonner-toast] { pointer-events: auto; }
 .soji-app[data-ui="v2"] .v2-toaster [data-sonner-toast] {
   transition:
     transform var(--v2-dur-base) var(--v2-ease-out),

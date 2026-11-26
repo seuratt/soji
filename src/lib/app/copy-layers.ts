@@ -14,6 +14,8 @@ type C = {
   moreActions: string;
   /** Suffix of a menu item while its action runs. */
   loading: string;
+  /** Default message of a required text control left empty (Combobox, APP-513). */
+  required: string;
 };
 
 export const LAYERS_COPY: Record<AppLocale, C> = {
@@ -28,6 +30,7 @@ export const LAYERS_COPY: Record<AppLocale, C> = {
     toasts: "Notifications",
     moreActions: "More actions",
     loading: "Loading…",
+    required: "Fill in this field.",
   },
   pt: {
     close: "Fechar",
@@ -40,6 +43,7 @@ export const LAYERS_COPY: Record<AppLocale, C> = {
     toasts: "Notificações",
     moreActions: "Mais ações",
     loading: "A carregar…",
+    required: "Preenche este campo.",
   },
   es: {
     close: "Cerrar",
@@ -52,5 +56,6 @@ export const LAYERS_COPY: Record<AppLocale, C> = {
     toasts: "Notificaciones",
     moreActions: "Más acciones",
     loading: "Cargando…",
+    required: "Rellena este campo.",
   },
 };

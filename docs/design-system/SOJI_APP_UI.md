@@ -398,6 +398,7 @@ Põe um controlo personalizado por cima do alvo esticado da linha.
 - **O que é:** um campo de texto com sugestões (nomes de plataformas, títulos de vagas). O texto escrito é o valor; escolher uma sugestão preenche o campo e chama `onSelect(option)` (por exemplo, para guardar o slug da vaga). Texto livre continua válido.
 - **Acessibilidade:** padrão ARIA 1.2: o input tem `role="combobox"`, `aria-expanded`, `aria-controls` e `aria-activedescendant`; a lista é um `listbox` de `option`, opcionalmente em `group` com cabeçalho. O foco nunca sai do input.
 - **Teclado:** ↓/↑ movem (↓ abre), Enter escolhe, Esc fecha a lista (o segundo Esc chega ao diálogo), Tab fecha e segue.
+- **Abrir:** só ao escrever, com ↓/↑ ou com um clique. Nunca só por receber foco: o foco no primeiro campo inválido, depois de submeter, deixa a mensagem de erro visível.
 - **Lista:** Radix Popover ancorado ao campo (em portal, por isso o scroll de um diálogo não a corta), com a largura do campo, por baixo e a virar para cima perto do fundo. Os itens têm o aspeto dos do Select, com 44 px de altura.
 - **Filtrar:** por omissão, "contém" sem diferenças de maiúsculas e acentos, no rótulo e na descrição. Com opções já filtradas no servidor, passa `filter={false}`; `loading` e `loadingText` mostram a procura; `emptyText` aparece quando nada coincide. Mostra no máximo `max` (8).
 - **Exportações puras para testes:** `comboboxMatches(options, query, { filter, max })` e `comboboxStep(items, from, dir)`.
@@ -474,6 +475,7 @@ toast.success("Ganho registado");
 toast.error("Não foi possível guardar", { action: { label: "Tentar outra vez", onClick: retry } });
 ```
 - **Duração e posição:** dura 3,2 s, ou 5 s quando tem ação. Fica no canto inferior direito no desktop e acima da barra inferior no telemóvel.
+- **Com uma camada aberta** (Sheet, Dialog ou AlertDialog): os avisos passam para o topo do ecrã, por baixo da barra de topo, e continuam clicáveis por cima do scrim. Um Desfazer pendente nunca se perde. `useLayerOpen()` (no mesmo ficheiro) diz se há uma camada aberta; as camadas ignoram cliques e foco vindos de um aviso (`keepLayerOnToast` e `withToastGuard` em `v2/hooks/toast-layer.ts`), por isso clicar num aviso não fecha o diálogo.
 - **`ToasterV2`:** já está montado no layout raiz, para quem está em v2.
 - **Importação:** nunca se importa `toast` de `"sonner"` diretamente no v2.
 - **Para apagar ou mudar estado:** usar `useUndoable`, que cria o aviso com Desfazer.
@@ -516,8 +518,9 @@ Uma só porta para registar um ganho, horas, uma candidatura ou um lembrete, a p
 - **Escrita:** só pelas actions existentes (`addEntry`, `logSession`, `createApplication`, `createReminders`). Os dados de leitura vêm de `src/app/actions/app-capture.ts` (`captureContext`, `captureGoal`, `captureSojiJobs`, `captureTechJobs`).
 - **Depois de guardar:** fecha, `router.refresh()`, aviso com **Desfazer** (chama `deleteEntry`, `deleteSession`, `deleteApplication` ou `deleteReminder`) e evento `window` `capture:saved` com `{ type, crossedGoal }` (APP-535).
 - **Erros:** por campo antes de enviar (foco no primeiro); erro do servidor no topo do formulário com "Tentar outra vez", e o que foi escrito fica.
-- **Plano:** tipos que o plano não inclui mostram um cadeado no segmentado e, no lugar do formulário, a explicação e a ligação "Ver planos" (nunca um botão cinzento com aspeto de primário). Candidaturas no Grátis param às 15 ativas.
-- **Regras puras** (`capture-logic.ts`, com testes): `lockReason`, `parseAmount`, `addDays`, `nextMonday`, `crossedGoal`, `errorKey`, `initialType`.
+- **Plano:** tipos que o plano não inclui mostram um cadeado no segmentado e, no lugar do formulário, a explicação e a ligação "Ver planos" (nunca um botão cinzento com aspeto de primário). Candidaturas no Grátis param às 15 ativas. Aberto pela tecla N ou pelo +, o diálogo abre no primeiro tipo que o plano permite (no Grátis, Candidatura); um tipo pedido por um ecrã fica, para explicar o bloqueio. Enquanto o plano não é conhecido, o corpo mostra um esqueleto.
+- **Datas:** ganhos e horas são de hoje ou de antes (até 10 anos), no fuso da conta; um lembrete único é de hoje ou depois. O formulário verifica (erro no campo) e o servidor também recusa (`addEntry`, `logSession`, `createReminders` com `unit: "NONE"`; regra em `src/lib/app/date-guards.ts`).
+- **Regras puras** (`capture-logic.ts`, com testes): `lockReason`, `resolveType`, `dateError`, `parseAmount`, `addDays`, `nextMonday`, `crossedGoal`, `errorKey`, `initialType`.
 
 <a id="internos"></a>
 <a id="shell"></a>

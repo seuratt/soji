@@ -80,3 +80,23 @@ export function initialType(asked: CaptureType | undefined, last: string | null)
   if (asked) return asked;
   return CAPTURE_TYPES.includes(last as CaptureType) ? (last as CaptureType) : "ganho";
 }
+
+/**
+ * The type actually shown once the plan is known (APP-513 review): a type asked by a screen stays (it explains its lock);
+ * otherwise (N, the + button, the last type used) a locked type gives way to the first one the plan allows.
+ */
+export function resolveType(type: CaptureType, asked: boolean, a: CaptureAccess | null): CaptureType {
+  if (asked || !a || !lockReason(type, a)) return type;
+  return CAPTURE_TYPES.find((t) => !lockReason(t, a)) ?? type;
+}
+
+/** Date rules of the form, mirroring the server (APP-513 QA F1). Returns the error key or null. */
+export function dateError(type: CaptureType, ymd: string, today: string): "required" | "dateFuture" | "dateOld" | "datePast" | null {
+  if (!ymd) return "required";
+  if (type === "lembrete") return ymd < today ? "datePast" : null;
+  if (type === "ganho" || type === "horas") {
+    if (ymd > today) return "dateFuture";
+    if (ymd < addDays(today, -3650)) return "dateOld";
+  }
+  return null;
+}

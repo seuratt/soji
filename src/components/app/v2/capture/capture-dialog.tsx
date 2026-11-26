@@ -21,7 +21,9 @@ import { addEntry, deleteEntry } from "@/app/actions/app-finance";
 import { deleteSession, logSession } from "@/app/actions/app-platforms";
 import { createApplication, deleteApplication } from "@/app/actions/app-applications";
 import { createReminders, deleteReminder } from "@/app/actions/app-reminders";
-import { addDays, CAPTURE_TYPES, crossedGoal, errorKey, lockReason, nextMonday, parseAmount, type CaptureType } from "./capture-logic";
+import { addDays, CAPTURE_TYPES, crossedGoal, dateError, errorKey, lockReason, nextMonday, parseAmount, resolveType, type CaptureType } from "./capture-logic";
+import { comboboxMatches } from "../ui/combobox";
+import { Skeleton } from "../ui/skeleton";
 
 /**
  * Quick capture dialog (APP-513, PLANO §8 F1): one door to log an earning, hours, an application or a reminder from any
@@ -72,10 +74,12 @@ function writeLastType(t: CaptureType) {
   }
 }
 
-export function CaptureDialog({ open, onOpenChange, type, onTypeChange, preset }: {
+export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeChange, preset }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   type: CaptureType;
+  /** true when a screen asked for this type (it then stays even if locked, to explain the lock). */
+  asked?: boolean;
   onTypeChange: (t: CaptureType) => void;
   preset?: CapturePreset;
 }) {
@@ -99,6 +103,8 @@ export function CaptureDialog({ open, onOpenChange, type, onTypeChange, preset }
     void captureContext().then((r) => {
       if (!alive || !r.ok) return;
       setCtx(r);
+      const shown = resolveType(type, asked, r);
+      if (shown !== type) onTypeChange(shown);
       setForm((f) => ({
         ...f,
         currency: f.currency || r.lastCurrency,
@@ -113,6 +119,8 @@ export function CaptureDialog({ open, onOpenChange, type, onTypeChange, preset }
     return () => {
       alive = false;
     };
+    // Only on open: the type and `asked` are read as they were when the dialog opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, preset?.platform, preset?.workId]);
 
   // SOJI jobs once per open, when the application type is in use.
@@ -142,6 +150,12 @@ export function CaptureDialog({ open, onOpenChange, type, onTypeChange, preset }
     if (e) setErrors((x) => (x[e] ? { ...x, [e]: undefined } : x));
     setServerError(null);
   };
+  // Closing forgets the context, so the next open shows the skeleton and re-reads plan and limits.
+  const changeOpen = (o: boolean) => {
+    if (!o) setCtx(null);
+    onOpenChange(o);
+  };
+
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
     clearError(k);
@@ -174,22 +188,23 @@ export function CaptureDialog({ open, onOpenChange, type, onTypeChange, preset }
     if (type === "ganho") {
       if (!form.platform.trim()) e.platform = c.errors.required;
       if (parseAmount(form.amount) == null) e.amount = c.errors.amount;
-      if (!form.date) e.date = c.errors.required;
     } else if (type === "horas") {
       if (!form.target.trim()) e.target = c.errors.required;
       if (parseHours(form.hours) == null) e.hours = c.errors.hours;
-      if (!form.date) e.date = c.errors.required;
     } else if (type === "candidatura") {
       if (!form.job.trim()) e.job = c.errors.required;
     } else {
       if (!form.what.trim()) e.what = c.errors.required;
-      if (!form.remDate) e.date = c.errors.required;
+    }
+    if (type !== "candidatura") {
+      const d = dateError(type, type === "lembrete" ? form.remDate : form.date, today);
+      if (d) e.date = c.errors[d];
     }
     return e;
   }
 
   const done = (t: CaptureType, gotGoal: boolean) => {
-    onOpenChange(false);
+    changeOpen(false);
     setForm((f) => ({ ...emptyForm(today), currency: f.currency }));
     setErrors({});
     router.refresh();
@@ -271,7 +286,7 @@ export function CaptureDialog({ open, onOpenChange, type, onTypeChange, preset }
   const billing = appPath(locale, "/billing");
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="v2-capture" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>
@@ -298,14 +313,22 @@ export function CaptureDialog({ open, onOpenChange, type, onTypeChange, preset }
             </div>
           ) : null}
           <div key={type} className="v2-capture-body">
-            {lock ? (
+            {!ctx ? (
+              // Until the plan is known: no locked panel flashing on the free plan, no form that cannot save yet.
+              <div className="v2-capture-loading" aria-hidden="true">
+                <Skeleton height={14} width="30%" />
+                <Skeleton height={40} radius={10} />
+                <Skeleton height={14} width="24%" />
+                <Skeleton height={40} radius={10} />
+              </div>
+            ) : lock ? (
               <div className="v2-capture-locked">
                 <Lock aria-hidden="true" />
                 <div>
                   <p className="v2-label">{lock === "limit" ? c.locked.limitTitle : c.locked.proTitle}</p>
                   <p className="v2-meta">{lock === "limit" ? c.locked.limitBody : lock === "readOnly" ? c.locked.readOnlyBody : c.locked.proBody}</p>
                   <Button asChild variant="link">
-                    <Link href={billing} onClick={() => onOpenChange(false)}>
+                    <Link href={billing} onClick={() => changeOpen(false)}>
                       {c.locked.cta}
                     </Link>
                   </Button>
@@ -326,7 +349,7 @@ export function CaptureDialog({ open, onOpenChange, type, onTypeChange, preset }
                 </div>
                 <div className="v2-capture-row">
                   <Field label={c.ganho.date} error={errors.date} required id="cap-date">
-                    <Input type="date" value={form.date} max={addDays(today, 365)} onChange={(e) => set("date", e.target.value)} />
+                    <Input type="date" value={form.date} min={addDays(today, -3650)} max={today} onChange={(e) => set("date", e.target.value)} />
                   </Field>
                   <Field label={c.ganho.status}>
                     <Segmented<"PAID" | "PENDING">
@@ -368,13 +391,13 @@ export function CaptureDialog({ open, onOpenChange, type, onTypeChange, preset }
                     <Input inputMode="decimal" autoComplete="off" value={form.hours} onChange={(e) => set("hours", e.target.value)} className="num" />
                   </Field>
                   <Field label={c.horas.date} error={errors.date} required id="cap-date">
-                    <Input type="date" value={form.date} max={today} onChange={(e) => set("date", e.target.value)} />
+                    <Input type="date" value={form.date} min={addDays(today, -3650)} max={today} onChange={(e) => set("date", e.target.value)} />
                   </Field>
                 </div>
               </>
             ) : type === "candidatura" ? (
               <>
-                <Field label={c.candidatura.job} error={errors.job} required id="cap-job" hint={!form.jobSlug && form.job.trim().length >= 2 && !techLoading && !jobOptions.length ? c.candidatura.notFound : undefined}>
+                <Field label={c.candidatura.job} error={errors.job} required id="cap-job" hint={!form.jobSlug && form.job.trim().length >= 2 && !techLoading && comboboxMatches(jobOptions, form.job).length === 0 ? c.candidatura.notFound : undefined}>
                   <Combobox
                     value={form.job}
                     onValueChange={(v) => { setForm((f) => ({ ...f, job: v, jobSlug: "" })); clearError("job"); }}

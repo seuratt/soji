@@ -31,9 +31,11 @@ export function CaptureProvider({ children }: { labels?: unknown; children: Reac
   const [open, setOpen] = React.useState(false);
   const [type, setType] = React.useState<CaptureType>("ganho");
   const [preset, setPreset] = React.useState<CapturePreset | undefined>(undefined);
+  const [asked, setAsked] = React.useState(false);
 
   const openCapture = React.useCallback((t?: CaptureType, p?: CapturePreset) => {
     setType(initialType(t, readLastType()));
+    setAsked(Boolean(t));
     setPreset(p);
     setOpen(true);
   }, []);
@@ -53,7 +55,7 @@ export function CaptureProvider({ children }: { labels?: unknown; children: Reac
   return (
     <CaptureContext.Provider value={value}>
       {children}
-      <CaptureDialog open={open} onOpenChange={setOpen} type={type} onTypeChange={setType} preset={preset} />
+      <CaptureDialog open={open} onOpenChange={setOpen} type={type} asked={asked} onTypeChange={setType} preset={preset} />
     </CaptureContext.Provider>
   );
 }

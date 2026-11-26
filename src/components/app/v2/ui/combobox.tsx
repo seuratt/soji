@@ -5,6 +5,7 @@ import { Popover } from "radix-ui";
 import { Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { focusFirstInvalid, useField } from "./field";
+import { useLayersCopy } from "../hooks/use-layers-copy";
 
 /**
  * Combobox v2 (APP-513, biblioteca §8): a text field with suggestions (platform names, job titles). The typed text is the
@@ -15,6 +16,8 @@ import { focusFirstInvalid, useField } from "./field";
  *   the list is a `listbox` of `option`s (optionally in `group`s). Focus never leaves the input.
  * - Keyboard: ↓/↑ move (↓ opens), Enter picks the active option, Esc closes the list (a second Esc reaches the dialog),
  *   Home/End stay in the text. Tab closes and moves on.
+ * - The list opens only on typing, ↓/↑ or a click: never on focus alone, so focusing the first invalid field after a
+ *   submit leaves its error message visible (APP-513 review).
  * - The list is a Radix Popover anchored to the field (portal, so a dialog's scroll never clips it), same width,
  *   below the field, flips up near the bottom. Options look like the Select's.
  * - Filtering: by default case- and accent-insensitive "contains" on label and description; pass `filter={false}` when
@@ -79,6 +82,7 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(functi
   ref,
 ) {
   const field = useField();
+  const copy = useLayersCopy();
   const auto = React.useId();
   const id = idProp ?? field?.id ?? `c${auto}`;
   const listId = `${id}-list`;
@@ -174,15 +178,12 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(functi
               setOpen(true);
               setActive(-1);
             }}
-            onFocus={() => {
-              if (options.length) setOpen(true);
-            }}
             onClick={() => setOpen(true)}
             onKeyDown={onKeyDown}
             onInvalid={(e) => {
               if (field && !e.defaultPrevented) {
                 e.preventDefault();
-                field.reportInvalid("Preenche este campo.");
+                field.reportInvalid(copy.required);
                 focusFirstInvalid(e.currentTarget);
               }
             }}

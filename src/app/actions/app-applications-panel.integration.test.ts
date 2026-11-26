@@ -18,7 +18,7 @@ vi.mock("@/lib/app/entitlements-server", () => {
 });
 
 import { prisma } from "@/lib/prisma";
-import { applicationPanelData } from "./app-applications";
+import { applicationPanelData, moveApplication, undoMove } from "./app-applications";
 import { importApplications } from "./app-platforms";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
@@ -64,6 +64,22 @@ describe.skipIf(!run)("APP-520 applications in local MySQL", () => {
     user.id = other;
     expect(await applicationPanelData(row.id)).toEqual({ ok: false, error: "not_found" });
     user.id = paid;
+  });
+
+  it("panel data follows a move and its undo (the panel re-reads it when the status changes)", async () => {
+    const row = await prisma.proApplication.create({
+      data: { accountId: paid, title: "Timeline role", company: "Co", status: "SAVED", source: "MANUAL" },
+    });
+    await prisma.proApplicationEvent.create({ data: { applicationId: row.id, from: null, to: "SAVED", at: new Date("2026-11-19T10:00:00Z") } });
+    const moved = await moveApplication(row.id, "APPLIED");
+    expect(moved.ok).toBe(true);
+    if (!moved.ok) return;
+    const after = await applicationPanelData(row.id);
+    expect(after.ok && after.events.map((e) => e.to)).toEqual(["SAVED", "APPLIED"]);
+    const undone = await undoMove(moved.undo!);
+    expect(undone.ok).toBe(true);
+    const back = await applicationPanelData(row.id);
+    expect(back.ok && back.events.map((e) => e.to)).toEqual(["SAVED"]);
   });
 
   it("free plan: an import never passes 15 active; closed outcomes always come in", async () => {

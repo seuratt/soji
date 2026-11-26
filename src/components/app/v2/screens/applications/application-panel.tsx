@@ -165,6 +165,24 @@ function PanelBody({
       alive = false;
     };
   }, [row.id, attempt]);
+  // After a status move or its undo (from the panel, the board or the list), the screen changes `row.status` only once
+  // the server has confirmed it, so the history is read again then. Quietly: the current data stays on screen until the
+  // new one arrives, and a failed refresh keeps it (fix after APP-520, timeline did not follow moves).
+  const seenStatus = React.useRef(row.status);
+  React.useEffect(() => {
+    if (seenStatus.current === row.status) return;
+    seenStatus.current = row.status;
+    let alive = true;
+    applicationPanelData(row.id).then(
+      (r) => {
+        if (alive && r.ok) setLoad((l) => (l.state === "loading" ? l : { state: "ready", data: r }));
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [row.id, row.status]);
   const slow = useDelayedFlag(load.state === "loading", 300);
   const retry = () => {
     setLoad({ state: "loading" });

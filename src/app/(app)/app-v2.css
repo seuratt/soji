@@ -1304,3 +1304,33 @@
   .soji-app[data-ui="v2"] .v2-toast { width: 100%; }
   .soji-app[data-ui="v2"] .v2-toaster[data-sonner-toaster] { left: 16px !important; right: 16px !important; width: auto !important; transform: none !important; }
 }
+
+/* ===== Empty states, illustrations and skeletons (APP-509, §4.9) ===== */
+.soji-app[data-ui="v2"] .v2-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  text-align: center;
+}
+.soji-app[data-ui="v2"] .v2-empty-ill { margin-bottom: 6px; }
+.soji-app[data-ui="v2"] .v2-empty-title { margin: 4px 0 0; text-wrap: balance; }
+.soji-app[data-ui="v2"] .v2-empty-body { margin: 0; max-width: 340px; font-size: 14px; line-height: 20px; color: var(--v2-fg-2); text-wrap: pretty; }
+.soji-app[data-ui="v2"] .v2-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+
+/* Illustrations: stroke follows the theme (fg-3), one brand element. Asset variant shows the image for the theme. */
+.soji-app[data-ui="v2"] .v2-ill { display: block; width: 148px; height: 112px; flex-shrink: 0; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-ill img { display: block; width: 100%; height: 100%; }
+.soji-app[data-ui="v2"] .v2-ill .v2-ill-dark { display: none; }
+.dark .soji-app[data-ui="v2"] .v2-ill .v2-ill-light { display: none; }
+.dark .soji-app[data-ui="v2"] .v2-ill .v2-ill-dark { display: block; }
+
+/* Skeletons: blocks in the final shape; RowSkeleton keeps the Row box (padding, min-height, 21 + 2 + 18 line boxes). */
+.soji-app[data-ui="v2"] .v2-skel { display: block; max-width: 100%; }
+.soji-app[data-ui="v2"] .v2-row-skel { cursor: default; }
+.soji-app[data-ui="v2"] .v2-skel-line { display: flex; align-items: center; }
+.soji-app[data-ui="v2"] .v2-skel-line--title { height: 21px; }
+.soji-app[data-ui="v2"] .v2-skel-line--meta { height: 18px; margin-top: 2px; }
+.soji-app[data-ui="v2"] .v2-skel-icon,
+.soji-app[data-ui="v2"] .v2-skel-end { flex-shrink: 0; }

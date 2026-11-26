@@ -75,6 +75,13 @@ export function ListsDemo() {
         </List>
       </Section>
 
+      <Section title="Meta longo" meta="1 item quebra; 2+ itens com reticências">
+        <List data-testid="long-meta">
+          <Row title="Nó único longo" meta="Uma descrição longa que tem de quebrar em várias linhas no telemóvel sem cortar nada no fim nem esconder letras" />
+          <Row title="Vários itens com um longo" meta={["Mercor", "Remoto em qualquer país da União Europeia, com horário flexível e pagamento semanal", "há 2 dias"]} />
+        </List>
+      </Section>
+
       <Section title="Estados forçados" meta="kit">
         <List>
           {(["hover", "press", "focus"] as RowForce[]).map((f) => (

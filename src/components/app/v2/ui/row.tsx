@@ -62,18 +62,25 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
   const stretched = actionable && Boolean(hoverActions || hasControls);
   const nativeTitle = titleText ?? (typeof title === "string" ? title : undefined);
 
-  // Always a list: a single node becomes one item, so it gets the same 18 px gap the clipping box takes back
-  // (otherwise its first letters would be cut). The first item's separator is the one that is clipped.
+  // One item: plain text that wraps normally (no shifted box, no clip).
+  // Two or more: items stay whole and wrap between them; each carries its "·" in the gap to its left and the shifted,
+  // clipping box hides the separator of an item that starts a line. An item longer than the line ends in an ellipsis
+  // (full text in title= when it is a string), never a hard cut.
   const metaItems = (Array.isArray(meta) ? meta : [meta]).filter((m) => m !== null && m !== undefined && m !== false && m !== "");
-  const metaNode = metaItems.map((m, i) => (
-    <span key={i} className="v2-row-mi">
-      <span className="v2-row-dot" aria-hidden>
-        ·
-      </span>
-      {m}
-    </span>
-  ));
-  const hasMeta = metaNode.length > 0;
+  const single = metaItems.length === 1;
+  const metaNode = single
+    ? metaItems[0]
+    : metaItems.map((m, i) => (
+        <span key={i} className="v2-row-mi">
+          <span className="v2-row-dot" aria-hidden>
+            ·
+          </span>
+          <span className="v2-row-mi-text" title={typeof m === "string" ? m : undefined}>
+            {m}
+          </span>
+        </span>
+      ));
+  const hasMeta = metaItems.length > 0;
 
   const hasTrailing = trailing != null || actionLabel != null;
   // Accessible name = the title; meta and the trailing status (eligibility, action label) are the description.
@@ -106,8 +113,8 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
       <span className="v2-row-main">
         {hit}
         {hasMeta && (
-          <span className="v2-row-meta" id={metaId}>
-            <span className="v2-row-meta-in">{metaNode}</span>
+          <span className={cn("v2-row-meta", single && "v2-row-meta--single")} id={metaId}>
+            {single ? metaNode : <span className="v2-row-meta-in">{metaNode}</span>}
           </span>
         )}
       </span>

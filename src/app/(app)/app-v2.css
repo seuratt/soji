@@ -553,7 +553,10 @@
    is shifted 18 px left inside a clipping box, so the separator of an item that starts a line falls outside and is never
    seen (no dangling "·" at the end or the start of a line). No JavaScript. */
 .soji-app[data-ui="v2"] .v2-row-meta-in { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; margin-left: -18px; }
-.soji-app[data-ui="v2"] .v2-row-mi { position: relative; margin-left: 18px; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-row-mi { position: relative; display: inline-flex; min-width: 0; max-width: calc(100% - 18px); margin-left: 18px; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-row-mi-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A single meta item is plain text: no shifted box, no clip, normal wrapping (long tokens may break anywhere). */
+.soji-app[data-ui="v2"] .v2-row-meta--single { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .soji-app[data-ui="v2"] .v2-row-dot { position: absolute; left: -12px; width: 6px; text-align: center; color: var(--v2-fg-3); }
 .soji-app[data-ui="v2"] .v2-row-end { --v2-row-hover-w: 40px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .soji-app[data-ui="v2"] .v2-row-trailing { order: 1; display: flex; align-items: center; gap: 8px; }

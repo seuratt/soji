@@ -44,21 +44,24 @@ describe("Row element kind (APP-505)", () => {
     expect(out).toContain("v2-row-chevron");
   });
 
-  it("meta is always a list of items, whatever its shape (string, element, fragment, array)", () => {
-    const shapes: [unknown, number][] = [
-      ["Sem ação: linha estática", 1],
-      [h("b", null, "45 US$/h"), 1],
-      [h(Fragment, null, "a", " b"), 1],
-      [["Mercor", "há 2 dias", null, ""], 2],
-    ];
-    for (const [meta, n] of shapes) {
+  it("a single meta node (short or long, string, element or fragment) is plain wrapping text: no shifted box", () => {
+    const long = "Uma descrição muito longa que tem de quebrar em várias linhas no telemóvel sem cortar nada no fim";
+    for (const meta of ["Sem ação: linha estática", long, h("b", null, "45 US$/h"), h(Fragment, null, "a", " b"), [long, null, ""]]) {
       const out = html(h(Row, { title: "T", meta: meta as never }));
-      expect(out).toContain('<span class="v2-row-meta-in">');
-      expect(out.match(/class="v2-row-mi"/g)).toHaveLength(n);
-      // nothing sits directly in the shifted box outside an item
-      expect(out).toMatch(/<span class="v2-row-meta-in"><span class="v2-row-mi">/);
+      expect(out).toMatch(/<span class="v2-row-meta v2-row-meta--single" id="[^"]+">/);
+      expect(out).not.toContain("v2-row-meta-in");
+      expect(out).not.toContain("v2-row-dot");
     }
     expect(html(h(Row, { title: "T", meta: "" }))).not.toContain("v2-row-meta");
+  });
+
+  it("two or more meta items keep the clip; a long item ends in an ellipsis with its full text in title=", () => {
+    const long = "Remoto em qualquer país da União Europeia, com horário flexível e pagamento semanal";
+    const out = html(h(Row, { title: "T", meta: ["Mercor", long, h("b", null, "45 US$/h")] }));
+    expect(out).toContain('<span class="v2-row-meta-in">');
+    expect(out.match(/class="v2-row-mi"/g)).toHaveLength(3);
+    expect(out).toContain(`<span class="v2-row-mi-text" title="${long}">${long}</span>`);
+    expect(out).toContain('<span class="v2-row-mi-text"><b>45 US$/h</b></span>');
   });
 
   it("accessible name is the title; meta and trailing are the description (button, link and stretched)", () => {
@@ -70,7 +73,7 @@ describe("Row element kind (APP-505)", () => {
     for (const el of cases) {
       const out = html(el);
       const tid = out.match(/class="v2-row-title" id="([^"]+)"/)![1];
-      const mid = out.match(/class="v2-row-meta" id="([^"]+)"/)![1];
+      const mid = out.match(/class="v2-row-meta[^"]*" id="([^"]+)"/)![1];
       const rid = out.match(/class="v2-row-trailing" id="([^"]+)"/)![1];
       expect(out).toContain(`aria-labelledby="${tid}"`);
       expect(out).toContain(`aria-describedby="${mid} ${rid}"`);

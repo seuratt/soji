@@ -2113,3 +2113,4 @@
 .soji-app[data-ui="v2"] .v2-autosave[data-state="error"] { color: var(--v2-danger); }
 .soji-app[data-ui="v2"] .v2-autosave svg { width: 14px; height: 14px; }
 .soji-app[data-ui="v2"] .v2-autosave:empty { min-height: 0; margin-top: -10px; }
+.soji-app[data-ui="v2"] .v2-autosave .v2-autosave-retry { min-height: 0; padding: 0; font-size: 12px; line-height: 16px; }

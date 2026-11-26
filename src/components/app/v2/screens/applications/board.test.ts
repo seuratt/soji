@@ -32,7 +32,6 @@ const render = (stage: "SAVED" | null = null) =>
       locale: "pt",
       now: new Date("2026-11-26T10:00:00Z"),
       leaving: null,
-      announce: "",
       onMove: () => {},
       onOpen: () => {},
       onShowClosed: () => {},
@@ -56,11 +55,11 @@ describe("Candidaturas › Quadro (APP-520)", () => {
     expect(html).toContain('draggable="true"');
   });
 
-  it("has the 6 live columns, narrow empty ones, a polite live region and the closed note", () => {
+  it("has the 6 live columns, narrow empty ones, no second live region (the toast announces) and the closed note", () => {
     const html = render();
     expect(html.match(/class="v2-bcol"/g)?.length).toBe(6);
     expect(html.match(/data-empty=""/g)?.length).toBe(4);
-    expect(html).toContain('aria-live="polite"');
+    expect(html).not.toContain("aria-live");
     expect(html).toContain("2 encerradas na lista");
     expect(html).toContain('role="region"');
     // Not focusable until it overflows (the edge fade decides on the client).

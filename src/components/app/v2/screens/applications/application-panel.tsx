@@ -27,7 +27,8 @@ import { Segmented } from "@/components/app/v2/ui/segmented";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
 import { ActionRefused } from "@/components/app/v2/hooks/undoable";
 import { restoreFocusSoon } from "@/components/app/v2/hooks/focus-return";
-import { accountToday, eventDateError } from "@/lib/app/date-guards";
+import { accountToday, EVENT_RANGE_DAYS, eventDateError } from "@/lib/app/date-guards";
+import { addDays } from "@/lib/app/calendar";
 import { eventParts, eventToUtc } from "@/lib/app/application-event";
 import { Select } from "@/components/app/v2/ui/select";
 import { Row, RowIcon } from "@/components/app/v2/ui/row";
@@ -68,6 +69,11 @@ export type ApplicationPanelProps = {
   onOpenJob: (href: string) => void;
   /** The note was saved (the list's row follows without a reload). */
   onNotes: (id: string, text: string | null) => void;
+  /** Unsaved notes per application (a save that failed when the panel closed), so reopening shows them. */
+  drafts: Record<string, string>;
+  onDraft: (id: string, text: string | null) => void;
+  /** The save on close failed: the screen shows "As notas não foram guardadas" with "Abrir". */
+  onLost: (id: string) => void;
 };
 
 /** The last non-null value, so the panel keeps its content during the exit animation. */
@@ -139,6 +145,9 @@ function PanelBody({
   onReminder,
   onOpenJob,
   onNotes,
+  drafts,
+  onDraft,
+  onLost,
 }: ApplicationPanelProps & { row: AppRowData }) {
   const t = c.v2.panel;
   const [load, setLoad] = React.useState<Load>({ state: "loading" });
@@ -231,7 +240,7 @@ function PanelBody({
               ) : null}
             </section>
 
-            <Notes key={row.id} row={row} c={c} onNotes={onNotes} />
+            <Notes key={row.id} row={row} c={c} locale={locale} draft={drafts[row.id]} onNotes={onNotes} onDraft={onDraft} onLost={onLost} />
 
             <section className="v2-apanel-sec" aria-labelledby="ap-cv">
               <h3 id="ap-cv" className="v2-heading">
@@ -369,76 +378,110 @@ function History({
   );
 }
 
-/** Notes, saved as you type (debounce), at once on blur and when the panel closes. */
+/** Shown once the note gets close to the limit (5 000). */
+export const NOTES_COUNTER_FROM = 4500;
+
+/**
+ * Notes, saved as you type (debounce), at once on blur, when the connection comes back and when the panel closes
+ * (APP-520 QA I1). A failed save keeps the text and the "dirty" state and says "Não guardado · Tentar outra vez".
+ * If the save on close fails too, the screen keeps the text as a draft and offers to reopen the panel (`onLost`):
+ * text is never lost silently.
+ */
 function Notes({
   row,
   c,
+  locale,
+  draft,
   onNotes,
+  onDraft,
+  onLost,
 }: {
   row: AppRowData;
   c: C;
+  locale: string;
+  /** Unsaved text from an earlier opening (a save that failed on close). */
+  draft?: string;
   onNotes: (id: string, text: string | null) => void;
+  onDraft: (id: string, text: string | null) => void;
+  onLost: (id: string) => void;
 }) {
   const t = c.v2.panel;
-  const [text, setText] = React.useState(row.notes ?? "");
-  const [save, setSave] = React.useState<Save>("idle");
+  const [text, setText] = React.useState(draft ?? row.notes ?? "");
+  const [save, setSave] = React.useState<Save>(draft != null ? "error" : "idle");
   const saved = React.useRef(row.notes ?? "");
-  const pending = React.useRef<string | null>(null);
+  const pending = React.useRef<string | null>(draft ?? null);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = React.useRef(0);
+  const alive = React.useRef(true);
   const tooLong = text.length > NOTE_MAX;
+  const num = React.useMemo(() => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en"), [locale]);
 
-  const flush = React.useCallback(async () => {
+  /** Saves what is pending; true when nothing is left unsaved. */
+  const flush = React.useCallback(async (): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     const value = pending.current;
-    if (value === null || value === saved.current || value.length > NOTE_MAX)
-      return;
-    pending.current = null;
+    if (value === null || value === saved.current) {
+      pending.current = null;
+      return true;
+    }
+    if (value.length > NOTE_MAX) return false;
     const id = ++seq.current;
-    setSave("saving");
+    if (alive.current) setSave("saving");
     try {
       const r = await updateApplication(row.id, { notes: value });
       if (!r.ok) throw new Error(r.error);
       saved.current = value;
+      if (pending.current === value) pending.current = null;
       onNotes(row.id, value || null);
-      if (id === seq.current) setSave("saved");
+      onDraft(row.id, null);
+      if (alive.current && id === seq.current) setSave("saved");
+      return pending.current === null;
     } catch {
-      // Keep the text; it is tried again on the next change or on blur.
-      pending.current = value;
-      if (id === seq.current) setSave("error");
+      // Keep the text and the dirty flag: tried again on the next change, on blur, when back online and on close.
+      if (pending.current === null) pending.current = value;
+      onDraft(row.id, pending.current);
+      if (alive.current && id === seq.current) setSave("error");
+      return false;
     }
-  }, [row.id, onNotes]);
+  }, [row.id, onNotes, onDraft]);
 
-  // Closing the panel (unmount) saves what was typed in the last moments.
   const flushRef = React.useRef(flush);
   React.useEffect(() => {
     flushRef.current = flush;
   }, [flush]);
-  React.useEffect(() => () => void flushRef.current(), []);
+  // Reopened with unsaved text from an earlier failure: try again at once.
+  React.useEffect(() => {
+    if (draft != null) void flushRef.current();
+    // Only on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Back online: save what is waiting.
+  React.useEffect(() => {
+    const online = () => void flushRef.current();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, []);
+  const onLostRef = React.useRef(onLost);
+  React.useEffect(() => {
+    onLostRef.current = onLost;
+  }, [onLost]);
+  // Closing the panel (unmount) saves what is left; if that fails too, the screen offers to reopen it.
+  React.useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      if (pending.current === null || pending.current === saved.current) return;
+      void flushRef.current().then((ok) => !ok && onLostRef.current(row.id));
+    };
+  }, [row.id]);
 
   const onChange = (v: string) => {
     setText(v);
     pending.current = v;
     if (timer.current) clearTimeout(timer.current);
-    if (v.length <= NOTE_MAX)
-      timer.current = setTimeout(() => void flush(), NOTES_DEBOUNCE);
+    if (v.length <= NOTE_MAX) timer.current = setTimeout(() => void flush(), NOTES_DEBOUNCE);
   };
-
-  const status =
-    save === "saving" ? (
-      t.saving
-    ) : save === "saved" ? (
-      <>
-        <Check aria-hidden="true" />
-        {t.saved}
-      </>
-    ) : save === "error" ? (
-      <>
-        <CircleAlert aria-hidden="true" />
-        {t.saveError}
-      </>
-    ) : null;
 
   return (
     <section className="v2-apanel-sec" aria-labelledby="ap-notes">
@@ -449,26 +492,47 @@ function Notes({
       <Textarea
         rows={5}
         value={text}
+        maxLength={NOTE_MAX}
         aria-labelledby="ap-notes"
-        aria-describedby={
-          tooLong ? "ap-notes-hint ap-notes-err" : "ap-notes-hint"
-        }
+        aria-describedby={tooLong ? "ap-notes-hint ap-notes-err" : "ap-notes-hint"}
         aria-invalid={tooLong || undefined}
         onChange={(e) => onChange(e.target.value)}
         onBlur={() => void flush()}
       />
-      <p id="ap-notes-hint" className="v2-caption">
-        {t.notesHint}
-      </p>
+      <div className="flex items-baseline justify-between gap-3">
+        <p id="ap-notes-hint" className="v2-caption">
+          {t.notesHint}
+        </p>
+        {text.length >= NOTES_COUNTER_FROM && (
+          <p className="v2-caption num shrink-0" data-state={text.length >= NOTE_MAX ? "full" : undefined}>
+            {fill(t.count, { n: num.format(text.length), max: num.format(NOTE_MAX) })}
+          </p>
+        )}
+      </div>
       {tooLong && (
         <p id="ap-notes-err" role="alert" className="v2-field-error">
           <CircleAlert aria-hidden="true" />
           {c.v2.noteDialog.tooLong}
         </p>
       )}
-      <p className="v2-autosave" role="status" data-state={save}>
-        {status}
-      </p>
+      <div className="v2-autosave" role="status" data-state={save}>
+        {save === "saving" ? (
+          t.saving
+        ) : save === "saved" ? (
+          <>
+            <Check aria-hidden="true" />
+            {t.saved}
+          </>
+        ) : save === "error" ? (
+          <>
+            <CircleAlert aria-hidden="true" />
+            <span>{t.saveError} ·</span>
+            <Button variant="link" size="sm" className="v2-autosave-retry" onClick={() => void flush()}>
+              {t.retrySave}
+            </Button>
+          </>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -637,7 +701,7 @@ function Reminders({ appId, data, c, locale, now, timeZone }: { appId: string; d
           />
           <div className="grid grid-cols-2 gap-3">
             <Field label={e.date} required error={error ?? undefined}>
-              <Input ref={dateRef} type="date" value={form.date} onChange={(x) => setForm((f) => ({ ...f, date: x.target.value }))} />
+              <Input ref={dateRef} type="date" min={addDays(accountToday(tz, now), -EVENT_RANGE_DAYS)} max={addDays(accountToday(tz, now), EVENT_RANGE_DAYS)} value={form.date} onChange={(x) => setForm((f) => ({ ...f, date: x.target.value }))} />
             </Field>
             <Field label={e.time} required>
               <Input type="time" value={form.time} onChange={(x) => setForm((f) => ({ ...f, time: x.target.value }))} />

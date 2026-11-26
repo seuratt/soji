@@ -26,7 +26,8 @@ export const isMoveKey = (e: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | 
  *   ("N encerradas na lista"). The board scrolls only inside itself (with the edge fade): the page never does.
  * - Empty columns are 56 px with the name on its side; while a card is dragged they open up and say "Arrasta para aqui".
  * - Drag a card onto a column, or use the keyboard: Enter opens the panel, M (or the ⇄ button) opens "Mover para".
- *   Both call the same `onMove` (same toast with Desfazer); the result is announced in a polite live region.
+ *   Both call the same `onMove`: one announcement, the toast ("Movida para Y" with Desfazer, then "Reposta"), which
+ *   sonner reads out; the board has no second live region (APP-520 QA M1).
  */
 export function ApplicationsBoard({
   rows,
@@ -37,7 +38,6 @@ export function ApplicationsBoard({
   now,
   timeZone,
   leaving,
-  announce,
   onMove,
   onOpen,
   onShowClosed,
@@ -51,8 +51,6 @@ export function ApplicationsBoard({
   now: Date;
   timeZone?: string | null;
   leaving: string | null;
-  /** Last move, for the live region ("X movida para Y."). */
-  announce: string;
   onMove: (row: AppRowData, to: ApplicationStatus) => void;
   onOpen: (row: AppRowData) => void;
   onShowClosed: () => void;
@@ -169,9 +167,6 @@ export function ApplicationsBoard({
       )}
       <p id="bcard-hint" className="sr-only">
         {t.cardHint}
-      </p>
-      <p className="sr-only" aria-live="polite">
-        {announce}
       </p>
       {closedCount > 0 && !stage && (
         <p className="v2-caption">

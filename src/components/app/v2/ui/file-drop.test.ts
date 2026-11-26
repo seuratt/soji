@@ -22,8 +22,11 @@ describe("FileDrop (APP-520)", () => {
     const chosen = renderToStaticMarkup(h(FileDrop, { label: "CSV", fileName: "a.csv", onFile: noop, id: "x" }));
     expect(chosen).toContain('aria-label="CSV: a.csv"');
     expect(chosen).toContain("data-chosen");
+    // The alert region is there before any error (announced when the message appears), not described by default.
+    expect(chosen).toContain('id="x-err" role="alert"');
+    expect(chosen).not.toContain('aria-describedby="x-err"');
     const bad = renderToStaticMarkup(h(FileDrop, { label: "CSV", error: "Escolhe um .csv.", onFile: noop, id: "y" }));
-    expect(bad).toContain('role="alert"');
+    expect(bad).toContain('id="y-err" role="alert"');
     expect(bad).toContain('aria-invalid="true"');
     expect(bad).toContain('aria-describedby="y-err"');
   });

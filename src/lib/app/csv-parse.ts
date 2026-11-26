@@ -67,3 +67,26 @@ export function parseAmount(raw: string): number | null {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : null;
 }
+
+/**
+ * Line (1-based) where a quoted field starts and is never closed, or null (APP-520 QA M3). `parseCsv` would read the rest
+ * of the file into that one field; the import shows this line as an error and reads only the lines before it.
+ */
+export function unclosedQuoteLine(text: string): number | null {
+  const t = text.replace(/^﻿/, "");
+  let line = 1;
+  let openedAt = 0;
+  let q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i]!;
+    if (ch === "\n") line++;
+    if (q) {
+      if (ch === '"' && t[i + 1] === '"') i++;
+      else if (ch === '"') q = false;
+    } else if (ch === '"') {
+      q = true;
+      openedAt = line;
+    }
+  }
+  return q ? openedAt : null;
+}

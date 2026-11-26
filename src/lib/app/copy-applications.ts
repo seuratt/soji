@@ -63,7 +63,9 @@ type C = {
     noteDialog: { title: string; hint: string; save: string; saved: string; tooLong: string };
     /** APP-520: Lista/Quadro, the board, the application panel and the import. */
     view: { label: string; list: string; board: string };
-    board: { label: string; dropHere: string; moveTo: string; moved: string; closedNote: string; closedNoteOne: string; scrollHint: string; openList: string; cardHint: string };
+    /** Gender-neutral title of the "hired" dialog in v2 (APP-520 QA M8); v1 keeps `hired.title`. */
+    hiredTitle: string;
+    board: { label: string; dropHere: string; moveTo: string; closedNote: string; closedNoteOne: string; scrollHint: string; openList: string; cardHint: string };
     panel: {
       close: string;
       loadError: string;
@@ -77,6 +79,10 @@ type C = {
       saving: string;
       saved: string;
       saveError: string;
+      retrySave: string;
+      lost: string;
+      reopen: string;
+      count: string;
       cv: string;
       cvNone: string;
       cvDeleted: string;
@@ -94,7 +100,7 @@ type C = {
       appliedOn: string;
       missing: string;
     };
-    importDialog: { title: string; intro: string; file: string; fileHint: string; preview: string; columns: string; none: string; import: string; done: string; limited: string; error: string; tooBig: string; wrongType: string };
+    importDialog: { title: string; intro: string; file: string; fileHint: string; preview: string; dupes: string; dupesOne: string; unclosed: string; columns: string; none: string; import: string; done: string; limited: string; error: string; tooBig: string; wrongType: string };
   };
 };
 
@@ -177,7 +183,8 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       undo: { changed: "This application changed meanwhile, so it can no longer be undone.", freeLimit: "The free plan keeps up to 15 active. Close one to restore this.", duplicate: "This job is already back in your applications.", network: "No connection. Try again." },
       noteDialog: { title: "Note", hint: "Only you see this.", save: "Save note", saved: "Note saved", tooLong: "Keep it under 5,000 characters." },
       view: { label: "View", list: "List", board: "Board" },
-      board: { label: "Applications board", dropHere: "Drag here", moveTo: "Move to", moved: "{t} moved to {s}.", closedNote: "{n} closed in the list", closedNoteOne: "1 closed in the list", scrollHint: "More columns: scroll sideways", openList: "See in the list", cardHint: "Enter opens it, M moves it." },
+      hiredTitle: "You got the job!",
+      board: { label: "Applications board", dropHere: "Drag here", moveTo: "Move to", closedNote: "{n} closed in the list", closedNoteOne: "1 closed in the list", scrollHint: "More columns: scroll sideways", openList: "See in the list", cardHint: "Enter opens it, M moves it." },
       panel: {
         close: "Close",
         loadError: "Could not load this application.",
@@ -190,7 +197,11 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
         notesHint: "Only you see these. Saved as you type.",
         saving: "Saving…",
         saved: "Saved",
-        saveError: "Not saved. Check your connection.",
+        saveError: "Not saved",
+        retrySave: "Try again",
+        lost: "Your notes were not saved.",
+        reopen: "Open",
+        count: "{n} / {max}",
         cv: "CV sent",
         cvNone: "No CV linked",
         cvDeleted: "CV deleted",
@@ -214,6 +225,9 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
         file: "Choose a CSV file",
         fileHint: "or drag it here · .csv up to 2 MB",
         preview: "{n} rows ready · {skipped} skipped",
+        dupes: "{n} repeated in the file, ignored",
+        dupesOne: "1 repeated in the file, ignored",
+        unclosed: "Line {line}: a quote is never closed. That line and the ones after it were left out; fix the file and choose it again.",
         columns: "Columns found: {cols}",
         none: "No rows could be read. Check the header row.",
         import: "Import {n}",
@@ -303,7 +317,8 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       undo: { changed: "Esta candidatura mudou entretanto; já não dá para desfazer.", freeLimit: "No Grátis tens no máximo 15 ativas. Encerra uma para repor esta.", duplicate: "Esta vaga já voltou às tuas candidaturas.", network: "Sem ligação. Tenta outra vez." },
       noteDialog: { title: "Nota", hint: "Só tu vês isto.", save: "Guardar nota", saved: "Nota guardada", tooLong: "Escreve menos de 5000 caracteres." },
       view: { label: "Vista", list: "Lista", board: "Quadro" },
-      board: { label: "Quadro de candidaturas", dropHere: "Arrasta para aqui", moveTo: "Mover para", moved: "{t} movida para {s}.", closedNote: "{n} encerradas na lista", closedNoteOne: "1 encerrada na lista", scrollHint: "Há mais colunas: desliza para o lado", openList: "Ver na lista", cardHint: "Enter abre, M move." },
+      hiredTitle: "Conseguiste o trabalho!",
+      board: { label: "Quadro de candidaturas", dropHere: "Arrasta para aqui", moveTo: "Mover para", closedNote: "{n} encerradas na lista", closedNoteOne: "1 encerrada na lista", scrollHint: "Há mais colunas: desliza para o lado", openList: "Ver na lista", cardHint: "Enter abre, M move." },
       panel: {
         close: "Fechar",
         loadError: "Não foi possível carregar esta candidatura.",
@@ -316,7 +331,11 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
         notesHint: "Só tu vês isto. Guardamos enquanto escreves.",
         saving: "A guardar…",
         saved: "Guardado",
-        saveError: "Não guardado. Verifica a ligação.",
+        saveError: "Não guardado",
+        retrySave: "Tentar outra vez",
+        lost: "As notas não foram guardadas.",
+        reopen: "Abrir",
+        count: "{n} / {max}",
         cv: "CV enviado",
         cvNone: "Sem CV ligado",
         cvDeleted: "CV apagado",
@@ -340,6 +359,9 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
         file: "Escolher ficheiro CSV",
         fileHint: "ou arrasta-o para aqui · .csv até 2 MB",
         preview: "{n} linhas prontas · {skipped} de fora",
+        dupes: "{n} repetidas no ficheiro, ignoradas",
+        dupesOne: "1 repetida no ficheiro, ignorada",
+        unclosed: "Linha {line}: há umas aspas por fechar. Essa linha e as seguintes ficaram de fora; corrige o ficheiro e escolhe-o outra vez.",
         columns: "Colunas encontradas: {cols}",
         none: "Não conseguimos ler nenhuma linha. Verifica a linha de cabeçalho.",
         import: "Importar {n}",
@@ -429,7 +451,8 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       undo: { changed: "Esta candidatura cambió mientras tanto; ya no se puede deshacer.", freeLimit: "En el plan gratis tienes como máximo 15 activas. Cierra una para restaurar esta.", duplicate: "Esta oferta ya volvió a tus candidaturas.", network: "Sin conexión. Inténtalo de nuevo." },
       noteDialog: { title: "Nota", hint: "Solo tú la ves.", save: "Guardar nota", saved: "Nota guardada", tooLong: "Escribe menos de 5000 caracteres." },
       view: { label: "Vista", list: "Lista", board: "Tablero" },
-      board: { label: "Tablero de candidaturas", dropHere: "Arrastra aquí", moveTo: "Mover a", moved: "{t} movida a {s}.", closedNote: "{n} cerradas en la lista", closedNoteOne: "1 cerrada en la lista", scrollHint: "Hay más columnas: desliza hacia el lado", openList: "Ver en la lista", cardHint: "Enter la abre, M la mueve." },
+      hiredTitle: "¡Conseguiste el trabajo!",
+      board: { label: "Tablero de candidaturas", dropHere: "Arrastra aquí", moveTo: "Mover a", closedNote: "{n} cerradas en la lista", closedNoteOne: "1 cerrada en la lista", scrollHint: "Hay más columnas: desliza hacia el lado", openList: "Ver en la lista", cardHint: "Enter la abre, M la mueve." },
       panel: {
         close: "Cerrar",
         loadError: "No se pudo cargar esta candidatura.",
@@ -442,7 +465,11 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
         notesHint: "Solo tú las ves. Se guardan mientras escribes.",
         saving: "Guardando…",
         saved: "Guardado",
-        saveError: "No guardado. Revisa la conexión.",
+        saveError: "No guardado",
+        retrySave: "Intentar de nuevo",
+        lost: "Las notas no se guardaron.",
+        reopen: "Abrir",
+        count: "{n} / {max}",
         cv: "CV enviado",
         cvNone: "Sin CV vinculado",
         cvDeleted: "CV eliminado",
@@ -466,6 +493,9 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
         file: "Elegir archivo CSV",
         fileHint: "o arrástralo aquí · .csv hasta 2 MB",
         preview: "{n} filas listas · {skipped} omitidas",
+        dupes: "{n} repetidas en el archivo, ignoradas",
+        dupesOne: "1 repetida en el archivo, ignorada",
+        unclosed: "Línea {line}: hay unas comillas sin cerrar. Esa línea y las siguientes se omitieron; corrige el archivo y elígelo de nuevo.",
         columns: "Columnas encontradas: {cols}",
         none: "No se pudo leer ninguna fila. Revisa la fila de encabezado.",
         import: "Importar {n}",

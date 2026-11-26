@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/app/v2/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
 import { FileDrop } from "@/components/app/v2/ui/file-drop";
@@ -9,7 +10,7 @@ import { List } from "@/components/app/v2/ui/list";
 import { toast } from "@/components/app/v2/ui/toast";
 import { importApplications } from "@/app/actions/app-platforms";
 import { readApplicationsCsv, type ImportedApplication } from "@/lib/app/csv-import";
-import { parseCsv } from "@/lib/app/csv-parse";
+import { parseCsv, unclosedQuoteLine } from "@/lib/app/csv-parse";
 import type { ApplicationStatus } from "@/lib/app/profile-schema";
 import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 
@@ -19,7 +20,20 @@ const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w
 export const IMPORT_MAX_BYTES = 2_000_000;
 const PREVIEW_ROWS = 5;
 
-type Parsed = { rows: ImportedApplication[]; skipped: number; cols: string[] };
+type Parsed = { rows: ImportedApplication[]; skipped: number; dupes: number; cols: string[]; unclosed: number | null };
+
+/** Same rule as the server (`importApplications`): one row per title + company, ignoring case and spaces around. */
+export function dedupeImport(rows: ImportedApplication[]): { rows: ImportedApplication[]; dupes: number } {
+  const seen = new Set<string>();
+  const out: ImportedApplication[] = [];
+  for (const r of rows) {
+    const key = `${r.title.trim().toLowerCase()}|${(r.company ?? "").trim().toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
+  }
+  return { rows: out, dupes: rows.length - out.length };
+}
 
 /**
  * "Importar candidaturas" (APP-520, carried over from APP-519): FileDrop (library) → the file is read in the browser
@@ -43,16 +57,20 @@ export function ImportDialog({ open, onOpenChange, c }: { open: boolean; onOpenC
   const read = async (f: File) => {
     setError(null);
     setFile(f.name);
-    const text = await f.slice(0, IMPORT_MAX_BYTES).text();
+    const raw = await f.slice(0, IMPORT_MAX_BYTES).text();
+    // A quote that is never closed would swallow the rest of the file into one title: read only the lines before it.
+    const unclosed = unclosedQuoteLine(raw);
+    const text = unclosed ? raw.split(/\r?\n/).slice(0, unclosed - 1).join("\n") : raw;
     const r = readApplicationsCsv(text);
+    const unique = dedupeImport(r.rows);
     const header = parseCsv(text.slice(0, 5000))[0] ?? [];
     const cols = Object.values(r.columns ?? {})
       .filter((i) => i >= 0)
       .sort((a, b) => a - b)
       .map((i) => header[i]?.trim())
       .filter((x): x is string => !!x);
-    setParsed({ rows: r.rows, skipped: r.skipped, cols });
-    if (!r.rows.length) setError(t.none);
+    setParsed({ rows: unique.rows, skipped: r.skipped, dupes: unique.dupes, cols, unclosed });
+    if (!unique.rows.length) setError(unclosed ? fill(t.unclosed, { line: unclosed }) : t.none);
   };
 
   const submit = async () => {
@@ -64,7 +82,7 @@ export function ImportDialog({ open, onOpenChange, c }: { open: boolean; onOpenC
       toast.error(t.error);
       return;
     }
-    toast.success(fill(t.done, { n: r.added ?? 0, skipped: (r.skipped ?? 0) + parsed.skipped }));
+    toast.success(fill(t.done, { n: r.added ?? 0, skipped: (r.skipped ?? 0) + parsed.skipped + parsed.dupes }));
     if (r.limited) toast(fill(t.limited, { n: r.limited }));
     reset();
     onOpenChange(false);
@@ -81,7 +99,16 @@ export function ImportDialog({ open, onOpenChange, c }: { open: boolean; onOpenC
         onOpenChange(o);
       }}
     >
-      <DialogContent>
+      <DialogContent
+        // Opened from the header ⋯ (the menu item is gone): focus goes back to that ⋯ (APP-507 note, QA M5).
+        onCloseAutoFocus={(e) => {
+          const more = [...document.querySelectorAll<HTMLElement>('[data-slot="v2-page-header"] button[aria-haspopup="menu"]')].find((b) => b.offsetParent !== null);
+          if (more) {
+            e.preventDefault();
+            more.focus({ preventScroll: true });
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t.title}</DialogTitle>
           <DialogDescription>{t.intro}</DialogDescription>
@@ -106,6 +133,13 @@ export function ImportDialog({ open, onOpenChange, c }: { open: boolean; onOpenC
           {parsed && parsed.rows.length > 0 && (
             <div className="flex flex-col gap-2" aria-live="polite">
               <p className="v2-label num">{fill(t.preview, { n: parsed.rows.length, skipped: parsed.skipped })}</p>
+              {parsed.dupes > 0 && <p className="v2-caption num">{parsed.dupes === 1 ? t.dupesOne : fill(t.dupes, { n: parsed.dupes })}</p>}
+              {parsed.unclosed && (
+                <p className="v2-field-error">
+                  <CircleAlert aria-hidden="true" />
+                  {fill(t.unclosed, { line: parsed.unclosed })}
+                </p>
+              )}
               {parsed.cols.length > 0 && <p className="v2-caption">{fill(t.columns, { cols: parsed.cols.join(", ") })}</p>}
               <List>
                 <ul className="m-0 list-none divide-y divide-v2-border p-0">

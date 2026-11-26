@@ -10,6 +10,7 @@ import { isDate } from "@/lib/app/reminders/engine";
 import type { ImportedApplication, ImportedSession } from "@/lib/app/csv-import";
 import { mapStatus } from "@/lib/app/csv-import";
 import { CLOSED_APPLICATION_STATUSES, FREE_ACTIVE_APPLICATIONS } from "@/lib/app/entitlements";
+import { accountTransaction } from "@/lib/app/account-transaction";
 import { accountToday, loggedDateOk } from "@/lib/app/date-guards";
 
 /**
@@ -120,45 +121,52 @@ export async function importApplications(rows: ImportedApplication[]): Promise<P
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > 500) return { ok: false, error: "invalid" };
   // Free plan (APP-520, rule of entitlements.ts): an import never takes the account past 15 active applications. Closed
   // outcomes (rejected, no reply, withdrawn) do not count and always come in; the active ones beyond the room are left out.
-  let room = paid ? Infinity : Math.max(0, FREE_ACTIVE_APPLICATIONS - (await appDb().proApplication.count({ where: { accountId: a.id, status: { notIn: CLOSED_APPLICATION_STATUSES } } })));
-  let limited = 0;
-  const have = new Set((await appDb().proApplication.findMany({ where: { accountId: a.id }, select: { title: true, company: true } })).map((x) => `${x.title.toLowerCase()}|${(x.company ?? "").toLowerCase()}`));
-  const now = new Date();
-  const data: Prisma.ProApplicationCreateManyInput[] = [];
-  let skipped = 0;
-  for (const r of rows) {
-    const title = typeof r.title === "string" ? r.title.trim().slice(0, 200) : "";
-    const company = typeof r.company === "string" ? r.company.trim().slice(0, 120) || null : null;
-    const key = `${title.toLowerCase()}|${(company ?? "").toLowerCase()}`;
-    if (!title || have.has(key)) {
-      skipped++;
-      continue;
-    }
-    const status = mapStatus(String(r.status ?? ""));
-    if (!CLOSED_APPLICATION_STATUSES.includes(status)) {
-      if (room <= 0) {
+  // Count and insert run in one transaction that locks the account row (APP-520 QA M6), so two imports at once cannot
+  // both see the same room. Paid plans have no limit and skip the lock.
+  const accountId = a.id;
+  const work = async (db: Pick<Prisma.TransactionClient, "proApplication">) => {
+    let room = paid ? Infinity : Math.max(0, FREE_ACTIVE_APPLICATIONS - (await db.proApplication.count({ where: { accountId, status: { notIn: CLOSED_APPLICATION_STATUSES } } })));
+    let limited = 0;
+    const have = new Set((await db.proApplication.findMany({ where: { accountId }, select: { title: true, company: true } })).map((x) => `${x.title.toLowerCase()}|${(x.company ?? "").toLowerCase()}`));
+    const now = new Date();
+    const data: Prisma.ProApplicationCreateManyInput[] = [];
+    let skipped = 0;
+    for (const r of rows) {
+      const title = typeof r.title === "string" ? r.title.trim().slice(0, 200) : "";
+      const company = typeof r.company === "string" ? r.company.trim().slice(0, 120) || null : null;
+      const key = `${title.toLowerCase()}|${(company ?? "").toLowerCase()}`;
+      if (!title || have.has(key)) {
         skipped++;
-        limited++;
         continue;
       }
-      room--;
+      const status = mapStatus(String(r.status ?? ""));
+      if (!CLOSED_APPLICATION_STATUSES.includes(status)) {
+        if (room <= 0) {
+          skipped++;
+          limited++;
+          continue;
+        }
+        room--;
+      }
+      have.add(key);
+      const appliedAt = typeof r.appliedAt === "string" && isDate(r.appliedAt) ? new Date(`${r.appliedAt}T12:00:00Z`) : null;
+      data.push({
+        accountId,
+        title,
+        company,
+        status,
+        appliedAt: status === "SAVED" ? null : (appliedAt ?? now),
+        lastChangeAt: now,
+        remindAt: null,
+        remindSentAt: now,
+        externalUrl: typeof r.url === "string" && /^https?:\/\/\S+$/i.test(r.url) ? r.url.slice(0, 500) : null,
+        notes: typeof r.notes === "string" ? r.notes.slice(0, 2000) || null : null,
+        source: "MANUAL",
+      });
     }
-    have.add(key);
-    const appliedAt = typeof r.appliedAt === "string" && isDate(r.appliedAt) ? new Date(`${r.appliedAt}T12:00:00Z`) : null;
-    data.push({
-      accountId: a.id,
-      title,
-      company,
-      status,
-      appliedAt: status === "SAVED" ? null : (appliedAt ?? now),
-      lastChangeAt: now,
-      remindAt: null,
-      remindSentAt: now,
-      externalUrl: typeof r.url === "string" && /^https?:\/\/\S+$/i.test(r.url) ? r.url.slice(0, 500) : null,
-      notes: typeof r.notes === "string" ? r.notes.slice(0, 2000) || null : null,
-      source: "MANUAL",
-    });
-  }
-  if (data.length) await appDb().proApplication.createMany({ data });
-  return ok({ added: data.length, skipped, ...(limited ? { limited } : {}) });
+    if (data.length) await db.proApplication.createMany({ data });
+    return { added: data.length, skipped, limited };
+  };
+  const r = paid ? await work(appDb()) : await accountTransaction(accountId, (tx) => work(tx));
+  return ok({ added: r.added, skipped: r.skipped, ...(r.limited ? { limited: r.limited } : {}) });
 }

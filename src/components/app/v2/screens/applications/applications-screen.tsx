@@ -225,7 +225,6 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
   };
   const wide = width === "wide";
   const boardMode = wide && view === "board";
-  const [boardAnnounce, setBoardAnnounce] = React.useState("");
 
   // The open application: from the list; a link to one that no longer exists → a toast and the parameter goes.
   const panelRow = panel.value ? (list.find((r) => r.id === panel.value) ?? null) : null;
@@ -279,6 +278,9 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       : null;
     return () => (target?.isConnected ? target : (root?.querySelector<HTMLElement>(".v2-row-hit, .v2-rgroup-btn") ?? null));
   };
+  /** The row's title (list) or the card's (board) for an application, if it is on screen. */
+  const findItem = (id: string) =>
+    document.querySelector<HTMLElement>(`[data-bcard="${CSS.escape(id)}"] .v2-bcard-hit, [data-app-id="${CSS.escape(id)}"] .v2-row-hit, [data-app-id="${CSS.escape(id)}"] .v2-app-status`);
   /** Apply a local change synchronously, then move focus at once (QA I3: not after router.refresh). */
   const applyThenFocus = (change: () => void, focus?: () => HTMLElement | null) => {
     flushSync(change);
@@ -323,7 +325,6 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
         if (!r.ok) throw new ActionRefused(errorText(r.error));
         token = r.undo;
         applyThenFocus(() => setMoved((m) => ({ ...m, [row.id]: to })), focusAfter);
-        if (onBoard) setBoardAnnounce(fill(t.board.moved, { t: row.title, s: c.status[to] }));
         if (to === "OFFER" && from !== "OFFER") {
           window.dispatchEvent(new CustomEvent<ApplicationOfferDetail>(APPLICATION_OFFER_EVENT, { detail: { id: row.id, title: row.title, company: row.company } }));
         }
@@ -343,6 +344,8 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       errorMessage: t.undo.network,
       undoErrorMessage: t.undo.network,
       focusAfter,
+      // Back where it was: focus the restored card or row (remounted in its old column or group). From the panel, stay.
+      focusAfterUndo: inPanel ? undefined : () => findItem(row.id),
     });
   };
 
@@ -379,6 +382,7 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       errorMessage: t.undo.network,
       undoErrorMessage: t.undo.network,
       focusAfter,
+      focusAfterUndo: () => findItem(row.id),
     });
   };
 
@@ -396,6 +400,26 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
   };
 
   const onPanelNotes = React.useCallback((id: string, text: string | null) => setNotes((n) => ({ ...n, [id]: text })), []);
+  // Unsaved notes (APP-520 QA I1): kept here so closing the panel never loses them; reopening shows them and retries.
+  const [drafts, setDrafts] = React.useState<Record<string, string>>({});
+  const onDraft = React.useCallback(
+    (id: string, text: string | null) =>
+      setDrafts((d) => {
+        if (text === null) {
+          if (!(id in d)) return d;
+          const next = { ...d };
+          delete next[id];
+          return next;
+        }
+        return d[id] === text ? d : { ...d, [id]: text };
+      }),
+    [],
+  );
+  const openPanel = panel.open;
+  const onNotesLost = React.useCallback(
+    (id: string) => toast.error(t.panel.lost, { action: { label: t.panel.reopen, onClick: () => openPanel(id) } }),
+    [openPanel, t.panel.lost, t.panel.reopen],
+  );
 
   const saveHired = async (v: HiredValues) => {
     if (!hiredFor) return false;
@@ -492,7 +516,6 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
               now={now}
               timeZone={timeZone}
               leaving={leaving}
-              announce={boardAnnounce}
               onMove={onMove}
               onOpen={(r) => panel.open(r.id)}
               onShowClosed={() => {
@@ -558,10 +581,13 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
         onReminder={(row) => openCapture("lembrete", { what: fill(t.reminderWhat, { t: row.title }) })}
         onOpenJob={(href) => router.push(href)}
         onNotes={onPanelNotes}
+        drafts={drafts}
+        onDraft={onDraft}
+        onLost={onNotesLost}
       />
       <ImportDialog open={importing} onOpenChange={setImporting} c={c} />
       <NoteDialog key={noteFor?.id ?? "none"} open={noteFor != null} onOpenChange={(o) => !o && setNoteFor(null)} c={c} title={noteFor?.title ?? ""} initial={noteFor?.notes ?? ""} onSave={saveNote} />
-      <HiredDialog open={hiredFor != null} onOpenChange={(o) => !o && setHiredFor(null)} c={c.hired} cadences={cadences} onSave={saveHired} />
+      <HiredDialog open={hiredFor != null} onOpenChange={(o) => !o && setHiredFor(null)} c={{ ...c.hired, title: t.hiredTitle }} cadences={cadences} onSave={saveHired} />
     </>
   );
 }

@@ -5,7 +5,8 @@ import { Toaster as Sonner, toast as sonner, type ExternalToast } from "sonner";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { useLayersCopy } from "../hooks/use-layers-copy";
 import { useAppFab, useAppFloatingBar, useAppWidth } from "../hooks/use-app-width";
-import { OPEN_LAYER_SELECTOR } from "../hooks/toast-layer";
+import { OPEN_LAYER_SELECTOR, TOASTER_SELECTOR } from "../hooks/toast-layer";
+import { createToastTimers } from "../hooks/toast-timers";
 
 /**
  * Toasts v2 (PLANO_REDESIGN_UX_UI.md §4.7, APP-507).
@@ -13,24 +14,43 @@ import { OPEN_LAYER_SELECTOR } from "../hooks/toast-layer";
  * A second sonner `Toaster` with `id="v2"` lives next to the v1 one (rendered by the App root layout only when the
  * account sees v2). Sonner sends a toast with `toasterId: "v2"` only to this Toaster, and toasts without it only to
  * the v1 one, so v1 screens that still call `toast()` from "sonner" keep their look while v2 code imports `toast` from
- * here. Look: inverted surface (near-black on light, near-white on dark), radius 12, 3.2 s, or 5 s when there is an
- * action ("Desfazer"). Position: bottom right on desktop; above the bottom bar (88 px + safe area) below 900 px, or above the + button
+ * here. Look: inverted surface (near-black on light, near-white on dark), radius 12, 3.2 s. A toast with an action
+ * ("Desfazer") lasts 8 s of unattended time: its clock stops while it is hovered or focused and while a modal layer is
+ * open, and resumes after (`toast-timers.ts`, APP-520 QA I3). Position: bottom right on desktop; above the bottom bar (88 px + safe area) below 900 px, or above the + button
  * of the shell (152 px + safe area) while it is visible.
  */
 export const V2_TOASTER_ID = "v2";
 export const TOAST_MS = 3200;
-export const TOAST_ACTION_MS = 5000;
+export const TOAST_ACTION_MS = 8000;
+
+/** One clock for every toast with an action (module-level: toasts are called from anywhere, not only components). */
+const actionTimers = createToastTimers((id) => sonner.dismiss(id));
+let seq = 0;
 
 type Opts = { action?: { label: string; onClick: () => void }; icon?: React.ReactNode; duration?: number; id?: string | number };
 
 function base(o: Opts = {}): ExternalToast {
-  return {
-    toasterId: V2_TOASTER_ID,
-    id: o.id,
-    icon: o.icon,
-    duration: o.duration ?? (o.action ? TOAST_ACTION_MS : TOAST_MS),
-    action: o.action ? { label: o.action.label, onClick: () => o.action!.onClick() } : undefined,
-  };
+  if (o.action) {
+    // Sonner never closes it by itself; our clock does (pauses on hover, focus and open layers).
+    const id = o.id ?? `v2a-${++seq}`;
+    actionTimers.add(id, o.duration ?? TOAST_ACTION_MS);
+    return {
+      toasterId: V2_TOASTER_ID,
+      id,
+      icon: o.icon,
+      duration: Infinity,
+      onDismiss: () => actionTimers.remove(id),
+      onAutoClose: () => actionTimers.remove(id),
+      action: {
+        label: o.action.label,
+        onClick: () => {
+          actionTimers.remove(id);
+          o.action!.onClick();
+        },
+      },
+    };
+  }
+  return { toasterId: V2_TOASTER_ID, id: o.id, icon: o.icon, duration: o.duration ?? TOAST_MS };
 }
 
 /** v2 toast. `toast("Guardada", { action: { label: "Desfazer", onClick } })`. */
@@ -40,7 +60,10 @@ export function toast(message: React.ReactNode, o?: Opts) {
 toast.success = (message: React.ReactNode, o?: Opts) => sonner(message, base({ icon: <CircleCheck aria-hidden="true" />, ...o }));
 toast.error = (message: React.ReactNode, o?: Opts) =>
   sonner(message, { ...base({ icon: <CircleAlert aria-hidden="true" />, ...o }), className: "v2-toast--error" });
-toast.dismiss = (id?: string | number) => sonner.dismiss(id);
+toast.dismiss = (id?: string | number) => {
+  if (id != null) actionTimers.remove(id);
+  return sonner.dismiss(id);
+};
 
 const ABOVE_BAR = "calc(88px + env(safe-area-inset-bottom))";
 /** Above the floating + button of the shell (bottom 84 + 56 px high + 12 px gap). */
@@ -75,6 +98,30 @@ export function ToasterV2() {
   // With a layer open the toasts go to the top (APP-513 QA F2): a bottom sheet or dialog would hide them, and the
   // toaster stays clickable above the scrim (pointer-events in CSS, outside clicks ignored by the layers).
   const layer = useLayerOpen();
+  // Action toasts keep their time while a layer is open (the hired dialog after a move, the panel) …
+  React.useEffect(() => {
+    if (!layer) return;
+    actionTimers.pause("layer");
+    return () => actionTimers.resume("layer");
+  }, [layer]);
+  // … and while the pointer or the focus is inside the toaster.
+  React.useEffect(() => {
+    const inside = (n: EventTarget | null) => n instanceof Element && !!n.closest(TOASTER_SELECTOR);
+    const over = (e: PointerEvent) => inside(e.target) && actionTimers.pause("hover");
+    const out = (e: PointerEvent) => inside(e.target) && !inside(e.relatedTarget) && actionTimers.resume("hover");
+    const fin = (e: FocusEvent) => (inside(e.target) ? actionTimers.pause("focus") : actionTimers.resume("focus"));
+    const fout = (e: FocusEvent) => inside(e.target) && !inside(e.relatedTarget) && actionTimers.resume("focus");
+    document.addEventListener("pointerover", over);
+    document.addEventListener("pointerout", out);
+    document.addEventListener("focusin", fin);
+    document.addEventListener("focusout", fout);
+    return () => {
+      document.removeEventListener("pointerover", over);
+      document.removeEventListener("pointerout", out);
+      document.removeEventListener("focusin", fin);
+      document.removeEventListener("focusout", fout);
+    };
+  }, []);
   const position = layer ? "top-center" : narrow ? "bottom-center" : "bottom-right";
   const offset = layer ? { top: BELOW_TOP_BAR, left: 16, right: 16 } : narrow ? { bottom, left: 16, right: 16 } : lift ? { bottom: 24 + lift, right: 24 } : 24;
   return (

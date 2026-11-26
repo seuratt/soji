@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
  * - A real `<input type="file">` covers the whole zone (click, keyboard, screen readers and drag-and-drop all reach the
  *   native control); its accessible name is `label` and its description the hint and the error.
  * - States: rest (dashed border-control), hover (layer-hover), dragging a file over it (brand border + brand-soft), focus
- *   (2 px brand ring on the zone), chosen (file name with a check), error (danger border + message below, `role="alert"`).
+ *   (2 px brand ring on the zone), chosen (file name with a check), error (danger border + message below, in a
+ *   `role="alert"` region that is always mounted, so the message is announced when it appears).
  * - At least 112 px tall; the whole zone is the touch target (≥ 44 px on every side).
  * - `accept` and `maxBytes` are checked here too (a drop ignores `accept`): a wrong file calls `onError` and never `onFile`.
  */
@@ -90,12 +91,16 @@ export function FileDrop({ label, hint, accept, extensions, maxBytes, fileName, 
           </span>
         )}
       </div>
-      {error && (
-        <p id={errId} role="alert" className="v2-field-error">
-          <CircleAlert aria-hidden="true" />
-          {error}
-        </p>
-      )}
+      {/* The alert region is always in the page, so a message that appears after the native picker closes is read out
+          (APP-520 QA M4: a region inserted together with its text is often missed by screen readers). */}
+      <div id={errId} role="alert" aria-atomic="true">
+        {error && (
+          <p className="v2-field-error">
+            <CircleAlert aria-hidden="true" />
+            {error}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

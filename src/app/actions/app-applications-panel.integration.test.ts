@@ -28,14 +28,17 @@ describe.skipIf(!run)("APP-520 applications in local MySQL", () => {
   const free = `app520-free-${randomUUID().slice(0, 8)}`;
   const other = `app520-other-${randomUUID().slice(0, 8)}`;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     const u = new URL(process.env.DATABASE_URL ?? "");
     if (!["localhost", "127.0.0.1"].includes(u.hostname)) throw Error("Local MySQL only");
     user.id = paid;
     user.paid = true;
+    // The free-plan import locks the account row (QA M6): the throwaway free accounts need one.
+    for (const id of [free, `${free}-race`]) await prisma.academyLearner.create({ data: { id, email: `${id}@example.test`, name: "APP-520 test" } });
   });
   afterAll(async () => {
-    for (const acc of [paid, free, other]) {
+    await prisma.academyLearner.deleteMany({ where: { id: { in: [free, `${free}-race`] } } });
+    for (const acc of [paid, free, `${free}-race`, other]) {
       const apps = await prisma.proApplication.findMany({ where: { accountId: acc }, select: { id: true } });
       await prisma.proApplicationEvent.deleteMany({ where: { applicationId: { in: apps.map((a) => a.id) } } });
       await prisma.proApplication.deleteMany({ where: { accountId: acc } });
@@ -78,6 +81,18 @@ describe.skipIf(!run)("APP-520 applications in local MySQL", () => {
     const active = await prisma.proApplication.count({ where: { accountId: free, status: { notIn: ["REJECTED", "NO_REPLY", "WITHDRAWN"] } } });
     expect(active).toBe(15);
     expect(await prisma.proApplication.count({ where: { accountId: free, title: "Old rejected" } })).toBe(1);
+    user.id = paid;
+    user.paid = true;
+  });
+
+  it("free plan: two imports at the same time still stop at 15 active (one transaction with the account locked)", async () => {
+    user.id = `${free}-race`;
+    user.paid = false;
+    const batch = (tag: string) => Array.from({ length: 12 }, (_, i) => ({ title: `Race ${tag} ${i}`, company: "Co", status: "applied", appliedAt: null, url: null, notes: null }));
+    const [a, b] = await Promise.all([importApplications(batch("a")), importApplications(batch("b"))]);
+    expect(a.ok && b.ok).toBe(true);
+    const active = await prisma.proApplication.count({ where: { accountId: `${free}-race`, status: { notIn: ["REJECTED", "NO_REPLY", "WITHDRAWN"] } } });
+    expect(active).toBe(15);
     user.id = paid;
     user.paid = true;
   });

@@ -133,3 +133,15 @@ describe("readers without preferences (T2/T4)", () => {
     for (const l of Object.keys(TEXTS)) expect(TEXTS[l].setPrefs && TEXTS[l].newKickerReach).toBeTruthy();
   });
 });
+
+describe("story link (T3)", () => {
+  it("renders the optional link tagged utm_content=story inside the story card", () => {
+    const st = { ...story.en, link: { path: "jobs/inpatient-facility-coder-icd-10-drg-review", label: "See the role" } };
+    const m = renderDigest({ ...base, promo: "cv", locale: "pt", story: st });
+    expect(m.html).toContain("/pt/jobs/inpatient-facility-coder-icd-10-drg-review?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=weekly-digest&amp;utm_content=story".replace(/&amp;/g, "&"));
+    expect(m.html.indexOf("utm_content=story")).toBeLessThan(m.html.indexOf("cv-card"));
+    expect(m.text).toContain("See the role: https://");
+    expect(storyProblems({ ...story, en: st })).toEqual([]);
+    expect(storyProblems({ ...story, en: { ...st, link: { path: "https://evil.com", label: "x" } } })).not.toEqual([]);
+  });
+});

@@ -305,6 +305,7 @@ export function renderDigest(opts: {
   const allUrl = utm(absoluteUrl(localizedPath(loc, "jobs/new")), "weekly-digest", "all-jobs");
   const cvUrl = utm(`${absoluteUrl(localizedPath(loc, "cv-review"))}?src=email-newsletter`, "weekly-digest", "cv-card");
   const privacyUrl = absoluteUrl(localizedPath(loc, "privacy"));
+  const storyLinkUrl = story?.link ? utm(absoluteUrl(localizedPath(loc, story.link.path)), "weekly-digest", "story") : null;
   const nextUrl = story?.nextRead ? utm(absoluteUrl(localizedPath(loc, `blog/${story.nextRead.slug}`)), "weekly-digest", "next-read") : null;
   const subject = story?.subject || t.subject(opts.jobs.length);
   const preheader = story?.preheader || t.preheader;
@@ -327,6 +328,7 @@ export function renderDigest(opts: {
 <h1 class="h1" style="margin:12px 0 0 0;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-0.8px;color:${C.text}">${esc(story.title)}</h1>
 <p style="margin:16px 0 0 0;font-size:16px;line-height:26px;color:${C.body}">${esc(story.body)}</p>
 ${story.note ? `<p style="margin:12px 0 0 0;font-size:13px;line-height:20px;color:${C.fine}">${esc(story.note)}</p>` : ""}
+${storyLinkUrl && story.link ? `<p style="margin:16px 0 0 0;font-size:15px;line-height:22px"><a href="${storyLinkUrl}" style="color:${C.label};font-weight:600;text-decoration:none">${esc(story.link.label)} →</a></p>` : ""}
 </td></tr>
 ${gap(14)}`
     : "";
@@ -372,7 +374,7 @@ ${opts.manageUrl ? `<a href="${opts.manageUrl}" style="color:${C.muted};text-dec
 </table></td></tr></table></body></html>`;
 
   const text = [
-    ...(story ? [story.kicker.toUpperCase(), story.title, "", story.body, ...(story.note ? ["", story.note] : []), ""] : []),
+    ...(story ? [story.kicker.toUpperCase(), story.title, "", story.body, ...(story.note ? ["", story.note] : []), ...(storyLinkUrl && story.link ? ["", `${story.link.label}: ${storyLinkUrl}`] : []), ""] : []),
     `${t.cvKicker}: ${cvLead}`,
     `${t.cvCta}: ${cvUrl}`,
     "",

@@ -16,6 +16,9 @@ export type StoryLocale = {
   note?: string;
   /** The line above the CV Review button. */
   cvLead: string;
+  /** Optional link at the end of the story card (e.g. the role the story is about); `path` is a site path without the
+   * locale, such as "jobs/<slug>". Tagged utm_content=story so clicks the story brings can be counted. */
+  link?: { path: string; label: string };
   /** Blog article to read next; `slug` is the post's slug on the site. */
   nextRead?: { slug: string; label: string };
 };
@@ -110,6 +113,7 @@ export function storyProblems(story: Story): string[] {
     if (story.type === "illustrative" && !s.note?.trim()) out.push(`${at}: illustrative stories need a note`);
     if (!s.cvLead) out.push(`${at}: cvLead is empty`);
     if (s.nextRead && !/^[a-z0-9-]+$/.test(s.nextRead.slug)) out.push(`${at}: nextRead.slug is not a slug`);
+    if (s.link && (!/^[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(s.link.path) || !s.link.label.trim())) out.push(`${at}: link needs a site path (e.g. jobs/<slug>) and a label`);
   }
   return out;
 }

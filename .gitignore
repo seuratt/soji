@@ -51,3 +51,6 @@ next-env.d.ts
 /.tmp-plan.ts
 /docs/LOCAL_TEST_ACCOUNT.md
 *.zip
+
+# APP-510 screenshot bank: state left by an interrupted run
+scripts/ux/.shots-state.json

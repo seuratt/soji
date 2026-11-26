@@ -6,8 +6,8 @@
  * screenshots and writes report.json with automatic checks:
  *   (a) horizontal overflow  (elements past the viewport, ignoring content clipped by an overflow-x auto/scroll/hidden ancestor)
  *   (b) visible text under 12 px
- *   (c) axe (wcag2a, wcag2aa, wcag22aa): serious + critical violations
- *   (d) window.confirm calls (stubbed; reported, not a failure)
+ *   (c) axe (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa; no best-practice): serious + critical violations
+ *   (d) window.confirm calls (stubbed to return false, so nothing destructive is confirmed; reported, not a failure)
  *   (e) page height
  * Exits 1 if (a), (b) or (c) fail on any capture.
  *
@@ -31,7 +31,7 @@
  *   --variants 390-light,1440-dark   subset of the 6 variants
  */
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
@@ -49,6 +49,8 @@ const ACCOUNTS = {
   trial: { email: "qa-f1-percurso@example.test" },
   free: { email: "academy.test@example.test" },
 };
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const STATE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".shots-state.json");
 const ALL_VARIANTS = [
   { w: 390, h: 844, theme: "light" },
   { w: 390, h: 844, theme: "dark" },
@@ -182,11 +184,26 @@ function pageChecks({ ignore, scopeMain }) {
 const prisma = new PrismaClient();
 const created = [];
 const restore = [];
-const report = { ticket, phase, base, ui, routes, accounts, ignoreSelector, scope: scopeMain ? "main" : "page", startedAt: new Date().toISOString(), captures: [] };
+const report = { ticket, phase, outDir, base, ui, routes, accounts, axeTags: AXE_TAGS, ignoreSelector, scope: scopeMain ? "main" : "page", startedAt: new Date().toISOString(), captures: [] };
 let failed = false;
 let browser;
 
 try {
+  // O1: clean up after a previous run that was killed (kill -9 skips `finally`).
+  const stale = await prisma.academySession.deleteMany({ where: { id: { startsWith: "shots_" } } });
+  if (stale.count) console.warn(`Removed ${stale.count} stale shots_* session(s) from a previous run.`);
+  if (existsSync(STATE_FILE)) {
+    const prev = JSON.parse(readFileSync(STATE_FILE, "utf8"));
+    for (const r of prev.restore || []) {
+      await prisma.academyLearner.update({
+        where: { id: r.id },
+        data: { plan: r.data.plan, currentPeriodEnd: r.data.currentPeriodEnd ? new Date(r.data.currentPeriodEnd) : null },
+      });
+    }
+    unlinkSync(STATE_FILE);
+    console.warn(`Restored ${prev.restore?.length || 0} account(s) left changed by a previous run.`);
+  }
+
   // Sessions (and Pro state) per account.
   const sessions = {};
   for (const key of accounts) {
@@ -195,6 +212,8 @@ try {
     if (!learner) throw new Error(`Test account ${spec.email} not found in the local database.`);
     if (spec.forcePro) {
       restore.push({ id: learner.id, data: { plan: learner.plan, currentPeriodEnd: learner.currentPeriodEnd } });
+      // Written before the change, so a killed run can be undone at the next start.
+      writeFileSync(STATE_FILE, JSON.stringify({ savedAt: new Date().toISOString(), restore }, null, 2));
       await prisma.academyLearner.update({
         where: { id: learner.id },
         data: { plan: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 30 * 86400_000) },
@@ -229,9 +248,10 @@ try {
           /* storage blocked */
         }
         window.__confirmCalls = 0;
+        // Never confirm destructive actions during captures: count the call and answer "cancel".
         window.confirm = () => {
           window.__confirmCalls++;
-          return true;
+          return false;
         };
       }, v.theme);
       const page = await ctx.newPage();
@@ -240,13 +260,13 @@ try {
       for (const route of routes) {
         const url = withUi(route);
         const file = `${key}_${slug(route)}_${v.w}_${v.theme}.png`;
-        const cap = { account: key, route, url, width: v.w, theme: v.theme, file };
+        const cap = { account: key, route, url, width: v.w, theme: v.theme, file, path: path.join(outDir, file) };
         try {
           const res = await page.goto(url, { waitUntil: "networkidle", timeout: 90_000 });
           cap.status = res?.status() ?? null;
           await page.waitForTimeout(500);
           Object.assign(cap, await page.evaluate(pageChecks, { ignore: ignoreSelector, scopeMain }));
-          let axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]);
+          let axe = new AxeBuilder({ page }).withTags(AXE_TAGS);
           if (scopeMain) axe = axe.include("#app-main");
           if (ignoreSelector) axe = axe.exclude(ignoreSelector);
           const result = await axe.analyze();
@@ -274,7 +294,9 @@ try {
 } finally {
   if (browser) await browser.close().catch(() => {});
   if (created.length) await prisma.academySession.deleteMany({ where: { id: { in: created } } }).catch(() => {});
-  for (const r of restore) await prisma.academyLearner.update({ where: { id: r.id }, data: r.data }).catch(() => {});
+  let restored = true;
+  for (const r of restore) await prisma.academyLearner.update({ where: { id: r.id }, data: r.data }).catch(() => (restored = false));
+  if (restored && existsSync(STATE_FILE)) unlinkSync(STATE_FILE);
   await prisma.$disconnect().catch(() => {});
   report.finishedAt = new Date().toISOString();
   report.ok = !failed;

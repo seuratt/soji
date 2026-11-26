@@ -39,6 +39,15 @@ describe("formatPay", () => {
     expect(formatPay(job(null, null, "USD", "   "), "en")).toBeNull();
   });
 
+  it("long values: years in thousands stay short, long Tech text capped with an ellipsis", () => {
+    expect(formatPay(job(120000, 180000), "pt")).toBe("120–180 k US$/ano");
+    const long = "USD 120,000 - 180,000 per year plus equity and bonus";
+    const out = formatPay(job(null, null, "USD", long), "en")!;
+    expect(out.length).toBe(40);
+    expect(out.endsWith("…")).toBe(true);
+    expect(formatPay(job(null, null, "USD", "x".repeat(40)), "en")).toBe("x".repeat(40));
+  });
+
   it("unknown locale falls back to en; bad currency code shows the code", () => {
     expect(formatPay(job(10, 12), "fr")).toBe("$10–12/h");
     expect(formatPay(job(10, 12, "XX1"), "pt")).toBe("10–12 XX1/h");

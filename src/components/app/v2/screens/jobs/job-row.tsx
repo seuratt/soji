@@ -88,10 +88,20 @@ export function JobRow({ job, c, locale, now, locked, selectable, selected, sele
   // on a narrow one B starts the second line (the Row clips its leading "·"). Inside a group the "·" reuses the Row's
   // separator style. The chips may wrap below B only as a last resort.
   const meta: React.ReactNode[] = [
-    <span key="a" className="inline-flex min-w-0">
-      <span className="truncate">{job.company}</span>
+    // Only the company shrinks (ellipsis); the pay never gets cut. A long Tech free text is capped (formatPay, 40
+    // characters) and, as a last guard, at 10rem (160 px) with an ellipsis, never a hard clip.
+    <span key="a" className="flex w-full min-w-0">
+      <span className="min-w-0 shrink truncate" title={job.company}>
+        {job.company}
+      </span>
       <Sep />
-      {pay ? <span className="num font-[550] text-v2-fg-2 whitespace-nowrap">{pay}</span> : <span className="whitespace-nowrap">{c.v2.payNone}</span>}
+      {pay ? (
+        <span className="num max-w-[10rem] shrink-0 truncate font-[550] text-v2-fg-2" title={pay}>
+          {pay}
+        </span>
+      ) : (
+        <span className="shrink-0 whitespace-nowrap">{c.v2.payNone}</span>
+      )}
     </span>,
     <span key="b" className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-normal">
       <span className="inline-flex whitespace-nowrap">

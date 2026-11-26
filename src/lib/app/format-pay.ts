@@ -4,12 +4,15 @@
  * - SOJI jobs store `salaryMin`/`salaryMax` (whole units) and a currency. The publish API stores hourly rates; a value of
  *   1 000 or more cannot be an hourly rate, so the period is inferred: < 1 000 → per hour, < 20 000 → per month,
  *   otherwise per year (shown in thousands: "90–120 k US$/ano").
- * - Tech & Startups roles only have the ATS's free text (`salaryText`), shown as it is (trimmed).
+ * - Tech & Startups roles only have the ATS's free text (`salaryText`), trimmed and capped at 40 characters with "…".
  * - No pay → `null`; the row shows "Tarifa não indicada" in fg-3.
  *
  * Format by locale: pt/es put the symbol after the number ("45–60 US$/h", "14 €/h"); en before it ("$45–60/h").
  * Ranges use an en dash without spaces. Numbers are grouped by locale.
  */
+/** Tech free text longer than this is cut with "…" (the panel shows it whole). */
+export const PAY_TEXT_MAX = 40;
+
 export type PayPeriod = "hour" | "month" | "year";
 
 export type PayInput = {
@@ -50,7 +53,8 @@ export function formatPay(job: PayInput, locale: string): string | null {
   const hi = max ?? min;
   if (lo == null || hi == null || lo <= 0) {
     const text = job.salaryText?.replace(/\s+/g, " ").trim();
-    return text ? text : null;
+    if (!text) return null;
+    return text.length > PAY_TEXT_MAX ? `${text.slice(0, PAY_TEXT_MAX - 1).trimEnd()}…` : text;
   }
   const top = Math.max(lo, hi);
   const period = payPeriod(top);

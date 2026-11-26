@@ -22,6 +22,9 @@ export function measureIndicator(root: HTMLElement | null, selector: string): { 
   return { x: el.offsetLeft, w: el.offsetWidth };
 }
 
+/** Width of the Segmented edge fade (`--v2-fade` on `.v2-seg-scroll`); the selected item is scrolled clear of it. */
+export const EDGE_FADE = 40;
+
 export function fadeFor(scrollLeft: number, clientWidth: number, scrollWidth: number): Fade {
   if (scrollWidth - clientWidth <= 1) return undefined;
   const start = scrollLeft > 1;
@@ -46,7 +49,7 @@ export function useSlidingIndicator(rootRef: React.RefObject<HTMLElement | null>
     const root = rootRef.current;
     const el = root?.querySelector<HTMLElement>(selector);
     if (root && el && root.scrollWidth > root.clientWidth) {
-      const pad = 24; // the fade width
+      const pad = EDGE_FADE;
       const left = el.offsetLeft;
       const right = left + el.offsetWidth;
       if (left - pad < root.scrollLeft) root.scrollTo({ left: Math.max(0, left - pad) });

@@ -31,6 +31,7 @@ export function ControlsDemo() {
   const [plat, setPlat] = React.useState("");
   const [job, setJob] = React.useState("");
   const [jobSlug, setJobSlug] = React.useState("");
+  const [q, setQ] = React.useState("Mercor");
 
   const href = (t: string) => {
     const q = new URLSearchParams(params.toString());
@@ -99,8 +100,8 @@ export function ControlsDemo() {
           <Field label="Plataforma" hint="Escreve ou escolhe da lista.">
             <Input placeholder="Ex.: Mercor" />
           </Field>
-          <Field label="Procurar" >
-            <Input icon={<Search />} placeholder="Título ou empresa" type="search" />
+          <Field label="Procurar" hint="Com × para limpar (onClear, APP-516).">
+            <Input icon={<Search />} placeholder="Título ou empresa" role="searchbox" value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ("")} clearLabel="Limpar pesquisa" />
           </Field>
           <Field label="Valor" error="Escreve um valor maior do que 0." required>
             <Input inputMode="decimal" defaultValue="0" />

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { CalendarDays, Download, MessagesSquare, Plus, Upload, Wrench } from "lucide-react";
+import { BellRing, CalendarDays, Download, MessagesSquare, Plus, Upload, Wrench } from "lucide-react";
 import { PageHeader } from "../ui/page-header";
 import { PageTabs } from "../ui/page-tabs";
 import { toast } from "../ui/toast";
@@ -20,6 +20,9 @@ export function HeaderDemo() {
     return `?${q.toString()}#cabecalhos`;
   };
   const say = (msg: string) => () => toast(msg);
+  // APP-516: a secondary that is a setting (radio group in a menu); hidden below 900 px, the page offers it in Filtros.
+  const [alerts, setAlerts] = React.useState("DAILY");
+  const ALERTS: Record<string, [string, string]> = { DAILY: ["diários", "Diários · 08:00"], WEEKLY: ["semanais", "Semanais · segunda"], OFF: ["desligados", "Desligados"] };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -53,6 +56,24 @@ export function HeaderDemo() {
             ]}
           />
         }
+      />
+      <PageHeader
+        title="Vagas"
+        description="Secundário com escolhas (APP-516): abre um menu com uma só opção marcada."
+        secondary={{
+          label: `Alertas: ${ALERTS[alerts][0]}`,
+          icon: <BellRing />,
+          mobile: "hide",
+          choices: {
+            heading: "Alertas de vagas por e-mail",
+            value: alerts,
+            options: Object.entries(ALERTS).map(([value, [, label]]) => ({ value, label })),
+            onChange: (v) => {
+              setAlerts(v);
+              toast.success("Alertas atualizados");
+            },
+          },
+        }}
       />
       <PageHeader title="Cofre de impostos" description="Até 3 perfis. Não é aconselhamento fiscal." back={{ href: "#cabecalhos", label: "Dinheiro" }} />
       <PageHeader

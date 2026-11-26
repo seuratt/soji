@@ -716,7 +716,9 @@
 }
 .soji-app[data-ui="v2"] .v2-seg--block { display: flex; width: 100%; }
 .soji-app[data-ui="v2"] .v2-seg-scroll {
-  --v2-fade: 24px;
+  /* 40 px (APP-516 QA M7): a clear "more this way" on phones; a static mask, so nothing moves with reduced motion.
+     Keep in sync with EDGE_FADE in sliding-indicator.ts. */
+  --v2-fade: 40px;
   position: relative;
   display: flex;
   flex: 1;
@@ -908,6 +910,28 @@
 .soji-app[data-ui="v2"] .v2-input input::placeholder { color: var(--v2-fg-3); opacity: 1; }
 .soji-app[data-ui="v2"] :is(.v2-input-icon, .v2-input-end) { display: inline-flex; color: var(--v2-fg-3); flex-shrink: 0; }
 .soji-app[data-ui="v2"] :is(.v2-input-icon, .v2-input-end) svg { width: 18px; height: 18px; }
+/* Input clear button (APP-516): 28 px visual inside the box, hit area 36 px (44 px on phones, below). */
+.soji-app[data-ui="v2"] .v2-input-clear {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--v2-r-sm);
+  background: transparent;
+  color: var(--v2-fg-3);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out), color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-input-clear::after { content: ""; position: absolute; inset: -4px; }
+.soji-app[data-ui="v2"] .v2-input-clear svg { width: 16px; height: 16px; }
+.soji-app[data-ui="v2"] .v2-input-clear:hover { background: var(--v2-surface-2); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-input-clear:active { background: var(--v2-surface-3); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-input-clear:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 1px; }
 /* hover */
 .soji-app[data-ui="v2"] .v2-input:hover:not([data-disabled]),
 .soji-app[data-ui="v2"] .v2-input[data-force="hover"],
@@ -1101,10 +1125,23 @@
 .soji-app[data-ui="v2"][data-app-w="narrow"] :is(.v2-input, .v2-select-trigger, .v2-select-native) { --v2-input-h: 44px; }
 .soji-app[data-ui="v2"][data-app-w="narrow"] .v2-seg-item { padding: 0 10px; }
 .soji-app[data-ui="v2"][data-app-w="narrow"] .v2-seg--block .v2-seg-item { padding: 0 8px; }
+/* 44 px touch targets on phones (APP-516 QA I4, the house rule from APP-511): text buttons of the default size, the
+   segmented (40 px items in a 2 px track = 44 px, each item's hit area reaches the track edge) and the input's clear
+   button (28 px visual, 44 px hit area). Small and large buttons keep their sizes; icon buttons are 44 px above. */
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-btn:not(.v2-btn--sm, .v2-btn--lg, .v2-btn--link) { --v2-btn-h: 44px; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-seg:not(.v2-seg--sm) { padding: 2px; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-seg:not(.v2-seg--sm) .v2-seg-item { height: 40px; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-seg:not(.v2-seg--sm) .v2-seg-item::after { content: ""; position: absolute; inset: -2px 0; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-input-clear::after { inset: -8px; }
 @media (max-width: 559px) {
   .soji-app[data-ui="v2"]:not([data-app-w]) :is(.v2-input, .v2-select-trigger, .v2-select-native) { --v2-input-h: 44px; }
   .soji-app[data-ui="v2"]:not([data-app-w]) .v2-seg-item { padding: 0 10px; }
   .soji-app[data-ui="v2"]:not([data-app-w]) .v2-seg--block .v2-seg-item { padding: 0 8px; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-btn:not(.v2-btn--sm, .v2-btn--lg, .v2-btn--link) { --v2-btn-h: 44px; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-seg:not(.v2-seg--sm) { padding: 2px; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-seg:not(.v2-seg--sm) .v2-seg-item { height: 40px; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-seg:not(.v2-seg--sm) .v2-seg-item::after { content: ""; position: absolute; inset: -2px 0; }
+  .soji-app[data-ui="v2"]:not([data-app-w]) .v2-input-clear::after { inset: -8px; }
 }
 
 /* ===== APP-507 · Layers and feedback (PLANO_REDESIGN_UX_UI.md §4.7) =====

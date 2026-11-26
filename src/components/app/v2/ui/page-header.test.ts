@@ -87,6 +87,30 @@ describe("PageHeader ⋯ rules (APP-512, review)", () => {
   });
 });
 
+describe("PageHeader secondary with choices (APP-516)", () => {
+  const choices = { heading: "Alertas de vagas por e-mail", value: "DAILY", options: [{ value: "DAILY", label: "Diários · 08:00" }, { value: "OFF", label: "Desligados" }], onChange: noop };
+
+  it("renders a secondary button that opens a menu (no action of its own)", () => {
+    const out = html({ title: "Vagas", secondary: { label: "Alertas: diários", choices } });
+    expect(out.match(/v2-btn--secondary/g)).toHaveLength(1);
+    expect(out).toContain('aria-haspopup="menu"');
+    expect(out).toContain("Alertas: diários");
+  });
+
+  it("mobile: 'hide' keeps it out of the ⋯ (the page offers it elsewhere below 900 px)", () => {
+    expect(pageMenuPlan(undefined, { label: "Alertas", choices, mobile: "hide" }, [])).toMatchObject({ mobileFirst: [], mobile: false });
+    expect(pageMenuPlan(undefined, { label: "Alertas", choices }, []).mobileFirst).toHaveLength(1);
+    const out = html({ title: "Vagas", secondary: { label: "Alertas: diários", choices, mobile: "hide" } });
+    expect(out).not.toContain("v2-ph-narrow");
+  });
+
+  it("a disabled setting renders a plain disabled button, not a menu", () => {
+    const out = html({ title: "Vagas", secondary: { label: "Alertas", choices, disabled: true, disabledReason: "Só no Pro." } });
+    expect(out).not.toContain('aria-haspopup="menu"');
+    expect(out).toContain("disabled");
+  });
+});
+
 describe("BackLink (APP-512)", () => {
   it("is a link with a decorative arrow and the label as its name", () => {
     const out = renderToStaticMarkup(h(BackLink, { href: "/pt/app/finance", label: "Dinheiro" }));

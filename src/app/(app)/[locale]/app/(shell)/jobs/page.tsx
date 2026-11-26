@@ -14,6 +14,11 @@ import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
 
+/** Stored frequency → one of the three choices (INSTANT was retired 2026-11-13 and reads as daily, as in v1). */
+function alertFreq(f: string | undefined): "DAILY" | "WEEKLY" | "OFF" {
+  return f === "OFF" ? "OFF" : f === "WEEKLY" || !f ? "WEEKLY" : "DAILY";
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   return { title: JOBS_COPY[appLocale((await params).locale)].title };
 }
@@ -45,6 +50,8 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         hasProfile={hasProfile}
         canEdit={ent.can("applications", "edit")}
         billingHref={appPath(l, "/billing")}
+        prepared={prepared}
+        alert={ent.can("alerts", "edit") ? alertFreq(pref?.frequency) : null}
       />
     );
   }

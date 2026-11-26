@@ -194,7 +194,7 @@ import { Button } from "@/components/app/v2/ui/button";
 
 - **Props:**
   - `variant`: `primary` (por omissão), `secondary`, `ghost`, `link`, `danger`, `icon`;
-  - `size`: `sm` 34, `md` 40 (por omissão) ou `lg` 48;
+  - `size`: `sm` 34, `md` 40 (por omissão; **44 no telemóvel**, `data-app-w="narrow"`, APP-516) ou `lg` 48. Os botões de ícone têm 44 no telemóvel e no tablet;
   - `block`: largura total;
   - `loading`;
   - `disabled`;
@@ -222,13 +222,21 @@ import { PageHeader, BackLink, type PageAction, type PageMenuAction } from "@/co
 | `title` | ReactNode | `h1.v2-title`. Um só `h1` por página. |
 | `description` | ReactNode | Meta de 13 px. Uma linha a partir de 900 px, duas abaixo. |
 | `primary` | `PageAction & { mobile?: "menu" \| "hide" }` | **Um só** objeto (não uma lista): a regra "um primário por ecrã" vem no tipo. |
-| `secondary` | `PageAction` | No máximo um, em botão secundário. |
+| `secondary` | `PageAction & { mobile?: "menu" \| "hide" }` | No máximo um, em botão secundário. `mobile: "hide"` quando a página o oferece noutro sítio abaixo de 900 px (Vagas põe os Alertas no fim de Filtros). |
 | `menu` | `PageMenuAction[]` | O resto das ações, no ⋯ (`danger` para apagar). |
 | `menuLabel` | string | Nome acessível do ⋯. Se faltar, usa o texto da App (`LAYERS_COPY.moreActions`: "Mais ações" / "More actions" / "Más acciones"), nunca "…". |
 | `back` | `{ href, label }` | Mostra o `BackLink` por cima do título. |
 | `tabs` | ReactNode | Normalmente `PageTabs`, logo por baixo do título. |
 
-`PageAction` = `{ label, icon?, href?, onSelect?, disabled?, disabledReason?, loading? }`. Com `href` é uma ligação (`Link`); sem `href`, um botão. Um primário desligado mostra o motivo num tooltip.
+`PageAction` = `{ label, icon?, href?, onSelect?, disabled?, disabledReason?, loading?, choices? }`. Com `href` é uma ligação (`Link`); sem `href`, um botão. Um primário desligado mostra o motivo num tooltip.
+
+**`choices`** (APP-516) transforma a ação numa **definição com poucos valores**, como "Alertas: diários": o botão abre um `Menu` com o título do grupo (`heading`, ou o `label`) e um só grupo de opções (`MenuRadioGroup`). O `label` já mostra o valor atual. `PageChoices` = `{ heading?, value, options: { value, label }[], onChange }`. No ⋯ abaixo de 900 px vira um grupo com título; desligada ou a carregar, é um botão desligado normal (sem menu). Usar só para definições da página; uma ação continua a ser `onSelect`.
+
+```tsx
+<PageHeader title="Vagas" description={c.intro}
+  secondary={{ label: `Alertas: ${short[freq]}`, icon: <BellRing />, mobile: "hide",
+    choices: { heading: "Alertas de vagas por e-mail", value: freq, options, onChange: setFreq } }} />
+```
 
 **Regras do ⋯** (funções puras exportadas, testadas):
 - `actionUsable(a)`: uma ação só se pode escolher quando não está `disabled` nem `loading`.
@@ -354,7 +362,8 @@ Põe um controlo personalizado por cima do alvo esticado da linha.
 - **Props:** `options` (cada uma com `value`, `label`, `icon?`, `disabled?`), `value`, `onChange`, `ariaLabel`, `block?`, `size` (`md` ou `sm`).
 - **Semântica:** é um grupo de rádio (`role="radiogroup"`), com setas, Home e End. Não é tablist, porque não tem painéis.
 - **Indicador:** desliza com `transform` + `width`.
-- **Ecrã estreito:** com `block` reparte a largura; quando não cabe, rola dentro de si com esbatimento e mantém o item escolhido visível.
+- **Ecrã estreito:** com `block` reparte a largura; quando não cabe, rola dentro de si com um esbatimento de 40 px só no lado que tem mais (`EDGE_FADE`, máscara estática, nada se mexe com reduzir movimento) e mantém o item escolhido visível, afastado do esbatimento.
+- **Toque:** no telemóvel (`data-app-w="narrow"`) os itens têm 40 px dentro de uma calha de 2 px, e a área de toque de cada item chega à borda da calha: 44 px (APP-516). O tamanho `sm` não muda.
 - **Quando usar:** 2 a 5 vistas da mesma lista.
 - **Quando não usar:** para navegar para outra página (usar `PageTabs`), nem para filtros combináveis (usar `Menu` com `MenuCheckboxItem`).
 
@@ -375,7 +384,8 @@ Põe um controlo personalizado por cima do alvo esticado da linha.
 ```
 - **Field:** `label` (sempre visível), `hint?`, `error?`, `invalidMessage?`, `required?`, `disabled?`, `id?`. Passa ao controlo, por contexto, o id, o `aria-describedby`, o `required` e o estado de erro.
 - **Erro:** aparece por baixo do campo, com ícone e texto, e o controlo fica com `aria-invalid`. Quando a validação nativa falha, a mensagem aparece no Field em vez do balão do browser e o foco vai para o primeiro campo inválido.
-- **Input:** `icon?`, `end?`, `invalid?` e os atributos de `<input>`. Mede 40 px (44 no telemóvel). A borda usa `--v2-border-control` e o foco mostra a borda brand com um halo.
+- **Input:** `icon?`, `end?`, `invalid?`, `onClear?` + `clearLabel?` e os atributos de `<input>`. Mede 40 px (44 no telemóvel). A borda usa `--v2-border-control` e o foco mostra a borda brand com um halo.
+- **Limpar (`onClear`, APP-516):** um × aparece só enquanto o campo tem valor (controlado, com `value`). Visual de 28 px, área de toque de 36 px (44 no telemóvel); `clearLabel` é obrigatório na prática ("Limpar pesquisa"). Depois de limpar, o foco fica no campo. Para pesquisa, usar `role="searchbox"` com `type="text"` (um `type="search"` desenha um segundo × do browser) e limpar também com Esc no ecrã.
 - **Helpers:** `useField()` e `focusFirstInvalid()`, para controlos novos que queiram integrar o Field.
 
 #### Select · `v2/ui/select.tsx`
@@ -802,8 +812,29 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - Região (`jobWhere`, decisão do Lead 26/11, desvia do item 1 do ticket): como todas as vagas são remotas, uma vaga remota mostra só a região ("Mundo", "Reino Unido", "Áustria, Bélgica +109"); só uma vaga não remota leva o modo à frente ("Presencial · Porto"; os dados não distinguem híbrido). Nomes de países em pt-PT/es-ES ("Estónia"); o rótulo calcula-se no servidor (`SojiJob.where`), porque o ICU do Node e o do browser dão nomes diferentes e a hidratação falhava.
   - À direita, `EligibilityIcon` (ok/warn/no; `locked` no Grátis) e chevron. A pontuação nunca aparece na linha (vai para o painel, R3.1).
   - Checkbox de comparar (só Pro e trial) à esquerda; não abre o painel. Com 3 escolhidas, as outras ficam **indisponíveis com motivo** (`Checkbox unavailableReasonId`): focáveis, `aria-disabled`, e descritas pela legenda da lista, que passa a "3 de 3 marcadas · desmarca uma para trocar".
-- `JobsList`: legenda "N vagas · ordenadas por compatibilidade · marca até 3 para comparar" (`jobsCaption`; "mais recentes primeiro" sem perfil ou no Grátis; a dica de comparar só quando se pode marcar; a 3/3 dá o motivo acima; região `aria-live`), `List` com `.v2-stagger`, "Mostrar mais N" em páginas de 30 (o foco passa para o título da primeira linha nova), carregamento com `RowSkeleton` × 6 depois de 300 ms (`loading`) e vazio com ilustração `jobs-saved` (`empty`). Hoje só existe o vazio "sem resultados", sem primário (ainda não há filtros para limpar); os vazios Guardadas e Preparadas, com o seu primário, entram com as vistas da barra no APP-516.
-- `JobsScreen`: `PageHeader` + `JobsList`, e guarda a seleção para comparar (máx. 3, `COMPARE_MAX`), que a barra de comparar (APP-518) vai ler.
+- `JobsList`: legenda "N vagas · ordenadas por compatibilidade · marca até 3 para comparar" (`jobsCaption`; "mais recentes primeiro" sem perfil ou no Grátis; a dica de comparar só quando se pode marcar; a 3/3 dá o motivo acima; região `aria-live`), `List` com `.v2-stagger`, "Mostrar mais N" em páginas de 30 (o foco passa para o título da primeira linha nova), carregamento com `RowSkeleton` × 6 depois de 300 ms (`loading`) e vazio com ilustração `jobs-saved` (`empty`). Os vazios por vista e o "Limpar filtros" vêm da barra (APP-516, abaixo); `emptyLabel` troca o texto do primário quando não há Para ti.
+- `JobsToolbar` (APP-516): separa **o que vejo** (vista) de **como restrinjo** (pesquisa e filtros). Por ordem: `Segmented` de vista (`block`), `Input` de pesquisa (ícone de lupa, máx. 360 px, `role="searchbox"`, × para limpar, Esc limpa) e botão "Filtros" (secundário, "Filtros · N" com filtros ativos) que abre um `Menu`:
+  - "Só as que posso" (`MenuCheckboxItem`; no Grátis é um item com cadeado "Só as que posso · no Pro" que abre o plano, nunca um item cinzento);
+  - "Novas esta semana" (7 dias);
+  - Origem (só quando há vagas Tech): uma escolha, "Todas as origens" · "SOJI" · "Tech & Startups" (`MenuRadioGroup`);
+  - "Limpar filtros" no fim, só com filtros ativos (limpa só os filtros; a pesquisa tem o seu ×);
+  - abaixo de 900 px, o grupo "Alertas de vagas por e-mail" no fim (itens com `v2-ph-narrow-item`, que funciona em qualquer menu v2), porque o cabeçalho não mostra ações.
+  - Os itens de escolha não fecham o menu (várias mudanças seguidas); "Limpar filtros" e o item bloqueado fecham.
+  - Pesquisa e Filtros andam sempre juntos (grupo com mínimo de 20rem). Largo: tudo numa linha. Quando as três peças não cabem (por exemplo entre 900 e 960 px, ou no telemóvel), a vista fica sozinha na primeira linha e pesquisa + Filtros na segunda; nunca há um Filtros sozinho.
+  - No telemóvel tudo tem 44 px de alvo (vista, pesquisa, × e Filtros), pelas regras da biblioteca.
+- Estado na URL (`src/lib/app/jobs-query.ts`, funções puras com testes): `view` (`foryou` · `all` · `saved` · `prepared`), `q` (até 80 caracteres; ignora acentos e maiúsculas) e `f` (`can,new,soji|tech`). As vistas dependem do plano (`jobsViews`): Pro/trial com perfil e escolhas: Para ti · Todas · Guardadas · Preparadas; sem perfil: sem Para ti; Grátis: Todas · Guardadas. A primeira é a de omissão e nunca se escreve na URL; valores desconhecidos caem na omissão. Os outros parâmetros (`job`, `v2ready`) ficam.
+  - A URL muda com `history.pushState` (vista e filtros: "voltar" desfaz) ou `replaceState` (pesquisa, 250 ms depois de parar de escrever; limpar é imediato), sem ida ao servidor: o Next mantém o `useSearchParams` sincronizado e a lista filtra-se no browser. Cada mudança parte da URL atual, não do último render, para dois cliques rápidos não se anularem.
+  - Mudar de vista mantém a pesquisa e os filtros.
+- Vazios, por causa (QA M1):
+  - Guardadas e Preparadas vazias (a vista em si, antes da pesquisa) mostram o seu vazio com "Ver vagas para ti" (ou "Ver todas as vagas" quando não há Para ti), que limpa tudo e muda para a primeira vista.
+  - Só pesquisa, sem filtros: "Nenhuma vaga com «q»" + "Limpar pesquisa".
+  - Com filtros (com ou sem pesquisa): "Nenhuma vaga com esta pesquisa … limpa os filtros" + "Limpar filtros" (limpa pesquisa e filtros).
+  - Sem pesquisa nem filtros, sem primário.
+  - Depois de um destes botões, o foco vai para o título da primeira linha, ou para a vista escolhida se não houver linhas (o botão desaparece com o vazio).
+- Leitor de ecrã: a legenda é a **única região viva** e nunca sai do DOM. Com linhas diz "N vagas · …"; sem linhas fica escondida (`sr-only`) e diz "0 vagas · <título do vazio>". O `EmptyState` não é vivo, para não anunciar duas vezes.
+- Comparar: a seleção é **global** (todas as vistas e filtros; decisão do Lead 26/11, QA I3). As vagas marcadas que a vista ou um filtro escondem continuam a contar. Com 1–2 marcadas a legenda diz "N marcadas", seguida de "· Limpar seleção" (botão `link`, em todas as vistas); a 3/3 diz o motivo ("3 de 3 marcadas · desmarca uma para trocar"). Limpar a seleção leva o foco para a primeira linha. A barra de comparar (APP-518) mostra todas as marcadas, estejam ou não na vista.
+- Alertas (cabeçalho, a partir de 900 px): `secondary` com `choices` — "Alertas: diários" com Diários · 08:00 / Semanais · segunda / Desligados, a mesma action do v1 (`setAlertFrequency`), otimista, com aviso "Alertas atualizados". Se falhar, volta o último valor confirmado e o erro diz-se em frase ("A sessão terminou. Entra outra vez." · "O teu plano não permite alertas." · "Não foi possível guardar. Tenta outra vez."), nunca o código. Só o pedido mais recente pode desfazer (contador de pedidos), para duas mudanças rápidas não se pisarem. Só aparece quando o plano pode editar alertas.
+- `JobsScreen`: `PageHeader` (+ Alertas) + `JobsToolbar` + `JobsList`, e guarda a seleção para comparar (máx. 3, `COMPARE_MAX`), que a barra de comparar (APP-518) vai ler.
 - Dados: `SojiJob` (`src/lib/app/jobs-feed.ts`) traz agora `location` e `remote`. Regras puras em `src/lib/app/format-pay.ts` e `src/lib/app/job-row.ts`, com testes.
 
 <a id="novo-componente"></a>

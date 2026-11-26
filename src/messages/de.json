@@ -225,7 +225,9 @@
     "askQ2": "Wie viele Stellen von {platform} sind bei SOJI offen?",
     "askA2": "{count, plural, =0 {Aktuell keine.} one {# Stelle ist heute bei SOJI offen.} other {# Stellen sind heute bei SOJI offen.}}",
     "askQ3": "Wann wurde dieser Leitfaden zuletzt geprüft?",
-    "askA3": "Zuletzt geprüft am {date}. Bezahlung und Regeln ändern sich, bestätige sie vor der Bewerbung bei der Plattform."
+    "askA3": "Zuletzt geprüft am {date}. Bezahlung und Regeln ändern sich, bestätige sie vor der Bewerbung bei der Plattform.",
+    "hubBanner": "{name}: {count, plural, one {# offene Stelle} other {# offene Stellen}} gerade jetzt.",
+    "hubBannerCta": "Zur Liste"
   },
   "about": {
     "title": "Über SOJI",
@@ -751,7 +753,9 @@
     "metaTitle": "{name}: Freelance und Teilzeit, Bezahlung sichtbar",
     "metaDescription": "{count, plural, one {# offene Stelle} other {# offene Stellen}}: {name}. {pay}Stundenlohn angezeigt, täglich geprüft, kostenlos.",
     "how": "Jede Anzeige führt zu einer vollständigen Beschreibung mit Anforderungen, Bezahlung und Bewerbungsweg. Eine Stelle erscheint hier, wenn ihr Titel zu diesem Bereich passt, und neue Stellen kommen hinzu, sobald sie öffnen.",
-    "otherRoles": "Weitere Remote-Stellen"
+    "otherRoles": "Weitere Remote-Stellen",
+    "headlineCount": "{headline}: {count, plural, one {# offene Stelle} other {# offene Stellen}}",
+    "guideLink": "Zum Ratgeber: {title}"
   },
   "alertCapture": {
     "eyebrow": "Wöchentliche Alerts",

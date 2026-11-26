@@ -13,6 +13,10 @@ export type JobRole = {
   /** Full page title, e.g. "Remote developer jobs". */
   name: Loc;
   intro: Loc;
+  /** Search-intent H1/title used instead of `name`, followed by the live count (traffic plan S1). */
+  headline?: Loc;
+  /** Slug of the blog guide this hub links to (and whose article shows the "N open now" block). */
+  guide?: string;
 };
 
 export const JOB_ROLES: JobRole[] = [
@@ -172,16 +176,27 @@ export const JOB_ROLES: JobRole[] = [
   },
   {
     slug: "virtual-assistant",
-    match: /virtual assistant|executive assistant|administrative|office manager|secretar/i,
+    // Includes remote customer support: in the live data those are the assistant-style roles searchers of "virtual assistant jobs" want (S1).
+    match: /virtual assistant|executive assistant|personal assistant|administrative|admin (assistant|support)|office (manager|assistant|administrator)|secretar|receptionist|data entry|customer (service|support|success|experience)|support (specialist|agent)|help ?desk/i,
+    headline: {
+      en: "Virtual Assistant Jobs (Remote, Paid Hourly)",
+      pt: "Vagas de Assistente Virtual (Remotas, Pagas à Hora)",
+      es: "Empleos de Asistente Virtual (Remotos, Pago por Hora)",
+      fr: "Emplois d'assistant virtuel (à distance, payés à l'heure)",
+      de: "Jobs als virtueller Assistent (remote, stundenweise bezahlt)",
+      it: "Lavori come assistente virtuale (da remoto, pagati a ore)",
+      hi: "वर्चुअल असिस्टेंट जॉब (रिमोट, घंटे के हिसाब से भुगतान)",
+    },
+    guide: "virtual-assistant-jobs-where-to-find-and-how-to-land-one-1",
     name: { en: "Remote virtual assistant jobs", pt: "Vagas remotas de assistente virtual", es: "Empleos remotos de asistente virtual", fr: "Emplois d'assistant virtuel à distance", de: "Remote-Jobs als virtueller Assistent", it: "Lavori da remoto come assistente virtuale", hi: "रिमोट वर्चुअल असिस्टेंट जॉब" },
     intro: {
-      en: "Virtual and administrative assistants test AI assistants on scheduling, email and everyday admin tasks and grade the results. Roles are remote and paid by the hour.",
-      pt: "Assistentes virtuais e administrativos testam assistentes de IA em agendamento, email e tarefas administrativas do dia a dia e avaliam os resultados. As vagas são remotas e pagas à hora.",
-      es: "Asistentes virtuales y administrativos prueban asistentes de IA en agenda, correo y tareas administrativas cotidianas y evalúan los resultados. Los puestos son remotos y pagados por hora.",
-      fr: "Les assistants virtuels et administratifs testent des assistants d'IA sur la planification, les e-mails et les tâches administratives courantes et évaluent les résultats. Les offres sont à distance et payées à l'heure.",
-      de: "Virtuelle und Verwaltungsassistenten testen KI-Assistenten bei Terminplanung, E-Mail und alltäglichen Verwaltungsaufgaben und bewerten die Ergebnisse. Die Stellen sind remote und stundenweise bezahlt.",
-      it: "Assistenti virtuali e amministrativi testano assistenti IA su agenda, email e attività amministrative quotidiane e valutano i risultati. Le offerte sono da remoto e pagate a ore.",
-      hi: "वर्चुअल और प्रशासनिक असिस्टेंट शेड्यूलिंग, ईमेल और रोज़मर्रा के प्रशासनिक कामों पर AI असिस्टेंट को परखते हैं और नतीजे आँकते हैं। भूमिकाएँ रिमोट और घंटे के हिसाब से भुगतान वाली हैं।",
+      en: "Virtual assistants, administrative assistants and customer support specialists test AI assistants on scheduling, email, customer conversations and everyday admin tasks and grade the results. Roles are remote and paid by the hour.",
+      pt: "Assistentes virtuais, assistentes administrativos e especialistas de apoio ao cliente testam assistentes de IA em agendamento, email, conversas com clientes e tarefas administrativas do dia a dia e avaliam os resultados. As vagas são remotas e pagas à hora.",
+      es: "Asistentes virtuales, asistentes administrativos y especialistas de atención al cliente prueban asistentes de IA en agenda, correo, conversaciones con clientes y tareas administrativas cotidianas y evalúan los resultados. Los puestos son remotos y pagados por hora.",
+      fr: "Les assistants virtuels, assistants administratifs et spécialistes du service client testent des assistants d'IA sur la planification, les e-mails, les échanges avec les clients et les tâches administratives courantes et évaluent les résultats. Les offres sont à distance et payées à l'heure.",
+      de: "Virtuelle Assistenten, Verwaltungsassistenten und Kundenservice-Fachkräfte testen KI-Assistenten bei Terminplanung, E-Mail, Kundengesprächen und alltäglichen Verwaltungsaufgaben und bewerten die Ergebnisse. Die Stellen sind remote und stundenweise bezahlt.",
+      it: "Assistenti virtuali, assistenti amministrativi e specialisti dell'assistenza clienti testano assistenti IA su agenda, email, conversazioni con i clienti e attività amministrative quotidiane e valutano i risultati. Le offerte sono da remoto e pagate a ore.",
+      hi: "वर्चुअल असिस्टेंट, प्रशासनिक असिस्टेंट और ग्राहक सहायता विशेषज्ञ शेड्यूलिंग, ईमेल, ग्राहक बातचीत और रोज़मर्रा के प्रशासनिक कामों पर AI असिस्टेंट को परखते हैं और नतीजे आँकते हैं। भूमिकाएँ रिमोट और घंटे के हिसाब से भुगतान वाली हैं।",
     },
   },
   {

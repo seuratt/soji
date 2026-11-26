@@ -225,7 +225,9 @@
     "askQ2": "How many {platform} roles are open on SOJI?",
     "askA2": "{count, plural, =0 {None right now.} one {# role is open on SOJI today.} other {# roles are open on SOJI today.}}",
     "askQ3": "When was this guide last checked?",
-    "askA3": "It was last checked on {date}. Pay and policies change, so confirm on the platform before applying."
+    "askA3": "It was last checked on {date}. Pay and policies change, so confirm on the platform before applying.",
+    "hubBanner": "{name}: {count, plural, one {# open role right now} other {# open roles right now}}.",
+    "hubBannerCta": "See the list"
   },
   "about": {
     "title": "About SOJI",
@@ -751,7 +753,9 @@
     "metaTitle": "{name}: freelance & part-time, pay shown",
     "metaDescription": "{count, plural, one {# open role} other {# open roles}}: {name}. {pay}Hourly pay shown, checked daily, free.",
     "how": "Each listing links to a full description with requirements, pay and how to apply. A role appears here when its title matches this field, and new roles are added as they open.",
-    "otherRoles": "More remote roles"
+    "otherRoles": "More remote roles",
+    "headlineCount": "{headline}: {count} Open Now",
+    "guideLink": "Read the guide: {title}"
   },
   "alertCapture": {
     "eyebrow": "Weekly alerts",

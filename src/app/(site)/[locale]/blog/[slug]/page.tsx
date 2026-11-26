@@ -32,6 +32,9 @@ import { pickShowcase } from "@/lib/showcase";
 import { clusterOf } from "@/lib/blog-clusters";
 import { estimateReadMinutes, extractHeadings } from "@/lib/content";
 import { formatDate } from "@/lib/utils";
+import { articleHubBanner } from "@/lib/article-hubs";
+import { englishTitle } from "@/lib/job-collections";
+import { pickLoc } from "@/lib/job-roles";
 
 // Cached for 5 minutes; publishing/archiving content purges it immediately.
 export const revalidate = 300;
@@ -124,6 +127,9 @@ export default async function ArticlePage({
   const [midBefore, midAfter] = capture ? splitAtSecondH2(content) : [content, ""];
   const audience = audienceCountry(locale);
   const audienceName = audience ? new Intl.DisplayNames([locale], { type: "region" }).of(audience.iso) : undefined;
+
+  // List-intent articles (S1): "N open now" block linking to the matching hub, only when at least one role is open.
+  const hubBanner = articleHubBanner(slug, allJobs.map((j) => ({ englishTitle: englishTitle(j) })));
 
   const faq = extractFaq(content);
   const hub = hubForGuide(slug);
@@ -263,6 +269,18 @@ export default async function ArticlePage({
             </Link>{" "}
             · {t("updated")} {formatDate(article.updatedAt, locale)}
           </p>
+
+          {hubBanner && (
+            <Link
+              href={hubBanner.href}
+              className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-surface-border bg-surface p-5 hover:border-accent/50"
+            >
+              <span className="text-base font-semibold text-text">
+                {t("hubBanner", { name: pickLoc(hubBanner.role.name, locale), count: hubBanner.count })}
+              </span>
+              <span className="text-sm font-semibold text-accent-strong">{t("hubBannerCta")} →</span>
+            </Link>
+          )}
 
           {platform && review && (
             <div className="mt-6 rounded-2xl border border-surface-border bg-surface p-5">

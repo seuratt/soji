@@ -124,7 +124,7 @@ export function payParts(s: { payMin: number | null; payMax: number | null; curr
 }
 
 /** English title of a job, used to classify roles independently of the page language. */
-const englishTitle = (j: ActiveJob) => j.translations.find((t) => t.locale === "en")?.title ?? j.translation?.title ?? "";
+export const englishTitle = (j: Pick<ActiveJob, "translations" | "translation">) => j.translations.find((t) => t.locale === "en")?.title ?? j.translation?.title ?? "";
 
 export async function getRoleCollection(slug: string, locale: string) {
   const role = ROLE_BY_SLUG.get(slug);

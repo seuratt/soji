@@ -8,6 +8,7 @@ import { pickLoc } from "@/lib/job-roles";
 import { companyIntro, pick } from "@/lib/job-taxonomy";
 import { PAGE_SIZE, parsePage, slicePage, totalPagesFor } from "@/lib/pagination";
 import { localizedPath, pageAlternates } from "@/lib/seo";
+import { getArticleBySlug } from "@/lib/articles";
 
 const withPage = (base: string, p: number) => (p === 1 ? base : `${base}/page/${p}`);
 
@@ -93,8 +94,9 @@ export async function roleMetadata(locale: string, role: string, page: number): 
   const name = pickLoc(data.role.name, locale);
   const pay = payParts(data.stats);
   const suffix = page > 1 ? ` — ${root("pageSuffix", { page })}` : "";
+  const headline = data.role.headline ? pickLoc(data.role.headline, locale) : null;
   return {
-    title: t("metaTitle", { name }) + suffix,
+    title: (headline ? t("headlineCount", { headline, count: data.stats.count }) : t("metaTitle", { name })) + suffix,
     description: t("metaDescription", { count: data.stats.count, name, pay: pay ? `${tb("payRange", pay)} ` : "" }),
     alternates: pageAlternates(locale, withPage(`jobs/role/${role}`, page)),
     robots: data.indexable ? undefined : { index: false, follow: true },
@@ -112,6 +114,9 @@ export async function RoleView({ locale, role, page }: { locale: string; role: s
   const name = pickLoc(data.role.name, locale);
   const base = `jobs/role/${role}`;
   const others = (await getRoleEntries(locale)).filter((r) => r.role.slug !== role && r.indexable);
+  const headline = data.role.headline ? tr("headlineCount", { headline: pickLoc(data.role.headline, locale), count: data.jobs.length }) : null;
+  const guide = data.role.guide ? await getArticleBySlug(data.role.guide, locale) : null;
+  const guideTitle = guide?.published ? guide.translation?.title : null;
 
   const paragraphs =
     page > 1
@@ -125,7 +130,7 @@ export async function RoleView({ locale, role, page }: { locale: string; role: s
     <JobListingView
       locale={locale}
       path={withPage(base, page)}
-      title={name}
+      title={headline ?? name}
       paragraphs={paragraphs}
       jobs={slicePage(data.jobs, page)}
       totalCount={data.jobs.length}
@@ -137,23 +142,32 @@ export async function RoleView({ locale, role, page }: { locale: string; role: s
         { name, path: base },
       ]}
       extra={
-        others.length > 0 ? (
-          <div className="mt-14">
-            <h2 className="text-sm font-semibold text-text">{tr("otherRoles")}</h2>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {others.map((r) => (
-                <li key={r.role.slug}>
-                  <Link
-                    href={`/jobs/role/${r.role.slug}`}
-                    className="inline-flex rounded-full border border-line px-3.5 py-1.5 text-sm text-text-muted transition-colors hover:border-accent/50 hover:text-text"
-                  >
-                    {pickLoc(r.role.name, locale)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null
+        <>
+          {guideTitle && (
+            <p className="mt-12 max-w-3xl">
+              <Link href={`/blog/${data.role.guide}`} className="text-sm font-semibold text-accent-strong hover:underline">
+                {tr("guideLink", { title: guideTitle })} →
+              </Link>
+            </p>
+          )}
+          {others.length > 0 ? (
+            <div className="mt-14">
+              <h2 className="text-sm font-semibold text-text">{tr("otherRoles")}</h2>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {others.map((r) => (
+                  <li key={r.role.slug}>
+                    <Link
+                      href={`/jobs/role/${r.role.slug}`}
+                      className="inline-flex rounded-full border border-line px-3.5 py-1.5 text-sm text-text-muted transition-colors hover:border-accent/50 hover:text-text"
+                    >
+                      {pickLoc(r.role.name, locale)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </>
       }
     />
   );

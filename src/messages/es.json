@@ -225,7 +225,9 @@
     "askQ2": "¿Cuántas vacantes de {platform} hay abiertas en SOJI?",
     "askA2": "{count, plural, =0 {Ninguna ahora mismo.} one {# vacante está abierta hoy en SOJI.} other {# vacantes están abiertas hoy en SOJI.}}",
     "askQ3": "¿Cuándo se revisó esta guía por última vez?",
-    "askA3": "Se revisó por última vez el {date}. El pago y las políticas cambian, así que confirma en la plataforma antes de postularte."
+    "askA3": "Se revisó por última vez el {date}. El pago y las políticas cambian, así que confirma en la plataforma antes de postularte.",
+    "hubBanner": "{name}: {count, plural, one {# oferta abierta ahora mismo} other {# ofertas abiertas ahora mismo}}.",
+    "hubBannerCta": "Ver la lista"
   },
   "about": {
     "title": "Acerca de SOJI",
@@ -751,7 +753,9 @@
     "metaTitle": "{name}: freelance y part-time, pago visible",
     "metaDescription": "{count, plural, one {# oferta abierta} other {# ofertas abiertas}}: {name}. {pay}Pago por hora visible, verificado a diario, gratis.",
     "how": "Cada oferta lleva a una descripción completa con requisitos, pago y cómo postularte. Una oferta aparece aquí cuando su título corresponde a esta área, y las nuevas se añaden cuando abren.",
-    "otherRoles": "Más empleos remotos"
+    "otherRoles": "Más empleos remotos",
+    "headlineCount": "{headline}: {count, plural, one {# oferta abierta} other {# ofertas abiertas}}",
+    "guideLink": "Leer la guía: {title}"
   },
   "alertCapture": {
     "eyebrow": "Alertas semanales",

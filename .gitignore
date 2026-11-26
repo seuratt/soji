@@ -54,3 +54,4 @@ next-env.d.ts
 
 # APP-510 screenshot bank: state left by an interrupted run
 scripts/ux/.shots-state.json
+scripts/ux/.job-panel-state.json

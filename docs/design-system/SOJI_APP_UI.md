@@ -168,6 +168,7 @@ Inter variável (pesos 400–700, incluindo 550 e 650). Todos os números levam 
 | `.v2-label` | 14/20/500 | Botões, títulos de linha |
 | `.v2-meta` | 13/18/400 `fg-3` | Segunda linha, descrições |
 | `.v2-caption` | 12/16/400 `fg-3` | Mínimo absoluto |
+| `.v2-prose` | corpo 15/22 `fg-2`; títulos internos e linhas só a negrito 14/20/600 `fg` | Texto longo vindo de Markdown (descrição da vaga, dicas da IA). Os títulos internos nunca passam o título de secção do ecrã (`.v2-heading`). APP-517 |
 
 Os inputs ficam a 16 px no telemóvel (o iOS não faz zoom) e a 15 px no desktop. Os títulos `h1`–`h3` têm `text-wrap: balance`.
 
@@ -188,6 +189,7 @@ import { Button } from "@/components/app/v2/ui/button";
 <Button variant="secondary" size="sm">Exportar</Button>
 <Button variant="icon" aria-label="Mais ações"><Ellipsis aria-hidden /></Button>
 <Button loading={pending}>Guardar</Button>
+<Button loading loadingLabel="A preparar…">Preparar com IA</Button>
 <Button disabledReason="Usaste as 10 desta semana. Renovam segunda.">Preparar com IA</Button>
 <Button asChild variant="secondary"><Link href="/app/jobs">Ver vagas</Link></Button>
 ```
@@ -197,11 +199,12 @@ import { Button } from "@/components/app/v2/ui/button";
   - `size`: `sm` 34, `md` 40 (por omissão; **44 no telemóvel**, `data-app-w="narrow"`, APP-516) ou `lg` 48. Os botões de ícone têm 44 no telemóvel e no tablet;
   - `block`: largura total;
   - `loading`;
+  - `loadingLabel` (APP-517): com `loading`, mostra o spinner **e** este texto no lugar do rótulo, para esperas longas (uma preparação de ~30 s diz "A preparar…" em vez de um spinner sozinho). Sem ele, `loading` mantém a largura do rótulo e mostra só o spinner (esperas curtas). Ignorado com `asChild`. Kit: `#botoes`, linha "loading-label";
   - `disabled`;
   - `disabledReason` e `reasonPlacement`, que pode ser `below` (por omissão) ou `tooltip`;
   - `asChild`;
   - todos os atributos de `<button>`.
-- **Estados:** hover, pressionado (escala .97 com o tom *press*), foco (contorno de 2 px brand), desligado (fundo `surface-2`, texto `fg-3`, nunca com opacidade) e a carregar (spinner, largura mantida, `aria-busy`, clique bloqueado).
+- **Estados:** hover, pressionado (escala .97 com o tom *press*), foco (contorno de 2 px brand), desligado (fundo `surface-2`, texto `fg-3`, nunca com opacidade) e a carregar (spinner, largura mantida, `aria-busy`, clique bloqueado; com `loadingLabel`, spinner + texto).
 - **Desligado com motivo:** com `disabledReason`, o botão continua focável (`aria-disabled`). O motivo é lido pelo leitor de ecrã (`aria-describedby`) e aparece por baixo ou num tooltip. Sem motivo, usa o `disabled` nativo e sai da ordem do Tab.
 - **`variant="icon"`:** obriga a `aria-label` (o TypeScript impõe-no).
 - **Quando usar:** qualquer ação. Mantém um só `primary` por ecrã.
@@ -436,7 +439,7 @@ const panel = useUrlLayer("job");
 ```
 - **Exports:** `Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`, `SheetHeader` (com o botão fechar), `SheetTitle`, `SheetDescription`, `SheetBody` e `SheetFooter`.
 - **Tamanho:** no desktop, 560 px à direita; abaixo de 900 px, ecrã inteiro a entrar de baixo.
-- **Foco:** vai para o título (ou para um elemento com `data-v2-autofocus`), fica preso no painel e volta ao elemento de origem. Se esse elemento já não existir, vai para o recurso da página.
+- **Foco:** vai para o título (ou para um elemento com `data-v2-autofocus`), fica preso no painel e volta ao elemento de origem. Se esse elemento já não existir, vai para o recurso da página. O título (`tabIndex=-1`, não interativo) recebe o foco só para o leitor de ecrã começar ali: **não desenha anel de foco** (APP-517; um anel colado ao texto parecia um campo).
 - **Fechar e rodapé:** Esc e o clique no fundo fecham. O rodapé respeita a área segura do telemóvel e o fundo usa `--v2-surface-raised`.
 - **Quando usar:** para o detalhe de um objeto (vaga, candidatura, plataforma), sempre com `useUrlLayer`.
 
@@ -604,13 +607,13 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 | Hook | Para quê |
 |---|---|
 | `useUndoable()` | `run({ do, undo, message, undoneMessage?, errorMessage?, focusAfter? })`. A ação real corre logo e o aviso tem Desfazer, que chama a ação inversa uma só vez. Se a ação falhar, o aviso de erro tem "Tentar outra vez". `focusAfter` indica para onde vai o foco quando a linha desaparece (a seguinte ou a anterior). |
-| `useUrlLayer(param)` | Guarda no URL se uma camada está aberta (`?job=`, `?app=`). Devolve `{ value, isOpen, open, close, onOpenChange }`. O botão voltar fecha a camada, e uma ligação direta abre-a. |
+| `useUrlLayer(param, { shallow? })` | Guarda no URL se uma camada está aberta (`?job=`, `?app=`). Devolve `{ value, isOpen, open, close, onOpenChange }`. O botão voltar fecha a camada, e uma ligação direta abre-a. Com o painel já aberto noutro id, `open` substitui a entrada (voltar continua a fechar o painel); `remove()` tira o parâmetro sem entrada no histórico (ligação para um objeto que não existe). Com `shallow: true` (APP-517) abre e fecha com `history.pushState` / `back` / `replaceState`, sem ida ao servidor: usar quando a página já tem os dados para começar a camada (o painel da vaga abre com os dados da linha e carrega o resto). Sem `shallow`, o router volta a pedir a página ao servidor em cada abrir e fechar. |
 | `useCountUp(value, { format? })` | Número que anima do valor anterior para o novo. Na primeira pintura já está no valor final. |
 | `useDelayedFlag(isLoading, 300)` | Fica `true` só se a carga passar o tempo indicado. Serve para não piscar skeletons. |
 | `useLayersCopy()` | Textos das camadas na língua da App. |
 | `useAppWidth()` / `useAppFab()` | Classe de dispositivo (`narrow`, `compact`, `wide`) escrita pelo shell no `<body>`, e se o botão + está visível. `appWidthFor(px)` converte uma largura. Ver "Shell" no §5. |
 | `shortcuts.ts` | Regras dos atalhos globais (N = Registar, ⌘K = pesquisa): `modalLayerOpen(root, except?)` (há uma camada modal aberta? os atalhos nunca disparam por cima de outra), `typingTarget(e)` (a tecla foi para um campo, camada, menu ou lista) e `isSearchShortcut(e)`. Qualquer atalho novo usa estas funções. |
-| `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. |
+| `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. | Os títulos de camada focados ao abrir (`.v2-layer-title`, `tabIndex=-1`) não desenham anel de foco (APP-517).
 
 ---
 
@@ -798,7 +801,7 @@ Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que a
 
 - **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
 - **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
-- **Vagas (APP-515):** com `?v2ready=jobs` em desenvolvimento, `/app/jobs` mostra o ecrã v2 (§7.9). Até ao APP-517, o painel da vaga ainda é o v1, montado pela ponte `src/components/app/jobs-v2-bridge.tsx` (fora de `v2/`, porque os ecrãs v2 não podem importar v1). O `V2_SCREENS.jobs` passa a `true` quando a barra (APP-516) e o painel (APP-517) estiverem prontos.
+- **Vagas (APP-515/516/517):** com `?v2ready=jobs` em desenvolvimento, `/app/jobs` mostra o ecrã v2 (§7.9), já com o painel v2 (a ponte v1 do APP-515 saiu no APP-517). O `V2_SCREENS.jobs` passa a `true` no fecho do APP-518 (comparar).
 
 ### 7.9 Ecrãs v2 (`v2/screens/`)
 
@@ -835,6 +838,36 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - Comparar: a seleção é **global** (todas as vistas e filtros; decisão do Lead 26/11, QA I3). As vagas marcadas que a vista ou um filtro escondem continuam a contar. Com 1–2 marcadas a legenda diz "N marcadas", seguida de "· Limpar seleção" (botão `link`, em todas as vistas); a 3/3 diz o motivo ("3 de 3 marcadas · desmarca uma para trocar"). Limpar a seleção leva o foco para a primeira linha. A barra de comparar (APP-518) mostra todas as marcadas, estejam ou não na vista.
 - Alertas (cabeçalho, a partir de 900 px): `secondary` com `choices` — "Alertas: diários" com Diários · 08:00 / Semanais · segunda / Desligados, a mesma action do v1 (`setAlertFrequency`), otimista, com aviso "Alertas atualizados". Se falhar, volta o último valor confirmado e o erro diz-se em frase ("A sessão terminou. Entra outra vez." · "O teu plano não permite alertas." · "Não foi possível guardar. Tenta outra vez."), nunca o código. Só o pedido mais recente pode desfazer (contador de pedidos), para duas mudanças rápidas não se pisarem. Só aparece quando o plano pode editar alertas.
 - `JobsScreen`: `PageHeader` (+ Alertas) + `JobsToolbar` + `JobsList`, e guarda a seleção para comparar (máx. 3, `COMPARE_MAX`), que a barra de comparar (APP-518) vai ler.
+- `JobsClient` (`jobs-client.tsx`, APP-517): o lado cliente da página. Junta `JobsScreen` e `JobPanel`, guarda o painel na URL com `useUrlLayer("job", { shallow: true })`, os estados mudados no painel (guardar, desfazer, candidatei-me) por cima dos da lista até ao próximo render do servidor, e os Alertas (action do v1, otimista).
+- `JobPanel` (`job-panel.tsx`, APP-517), o momento de decisão: em 5 segundos, posso candidatar-me, quanto paga e o que fazer.
+  - **Abre logo** com os dados da linha (título, empresa, tarifa, região, elegibilidade, pontuação). A descrição, as horas e o estado da preparação chegam numa **só** server action (`jobPanelData`; as server actions correm uma a seguir à outra, por isso duas chamadas dobravam a espera), com skeleton só depois de 300 ms (`useDelayedFlag`) e `LoadingStatus`. O URL muda sem ida ao servidor, por isso nenhum clique se perde enquanto a página compila.
+  - **Cabeçalho:** título (foco inicial) · empresa (fg-2, 550) · região · idade, e chips com ícone: tarifa (`Banknote`, ou "Tarifa não indicada"), horas (`Clock`, de `job.meta.hoursPerWeek` via `JobDetail.hoursPerWeek`, só quando existe) e "Tech & Startups". Tarifa e horas visíveis sem scroll a 390.
+  - **Hierarquia:** os títulos das secções do painel ("A tua preparação", "Porque te serve", "Sobre a vaga") são `.v2-heading` (16/600); a descrição e as dicas usam `.v2-prose`, onde os títulos internos do Markdown ficam a 14/600, sempre abaixo das secções.
+  - **Corpo, sem molduras:** elegibilidade em linha (`EligibilityIcon` + resultado + frases de `eligLines`, citação do anúncio e aviso em `caption`); no Grátis, a linha com cadeado "Podes candidatar-te? · Porque te serve" e a explicação. Depois "A tua preparação" quando existe (a preparar: skeleton; pronta: `Segmented` Mensagem/CV, texto, Copiar, PDF, Word, Editar CV e dicas). Depois "Porque te serve · 94/100" (só Pro/trial; até 3 fatores do perfil que pontuaram, calculados no servidor com `matchReasonList`; a pontuação fica limitada a 100 com `fitScore`). Por fim "Sobre a vaga" (Markdown cortado a 12 linhas com "Ler tudo"/"Mostrar menos", que expande no sítio) e "Confirmada aberta a …".
+  - **Rodapé:** um só primário, decidido por `primaryState` (`src/lib/app/job-panel.ts`, função pura com testes), e a linha Guardar · Anúncio · ⋯.
+
+    | Estado | Primário | Legenda |
+    |---|---|---|
+    | `prepare` | Preparar CV e mensagem com IA | "Restam 7 de 10 esta semana · renovam à segunda" |
+    | `check` | o mesmo, ativo | "Confirma as condições acima… · Restam…" |
+    | `retry` | o mesmo (a última falhou e não contou) | a frase da falha |
+    | `running` | `loading` com `loadingLabel` "A preparar…" (spinner + texto) | nenhuma; a secção "A tua preparação" diz "Avisamos-te no sino e por email." (`role=status`) |
+    | `ready` | Abrir o anúncio para te candidatares | "Copia a mensagem acima…"; o secundário passa a "Já me candidatei" |
+    | `no` | desligado com motivo visível (`disabledReason`) | "O anúncio exclui-te…" |
+    | `quota` | desligado com motivo visível | "Já usaste as 10 desta semana. Voltam na segunda." |
+    | `trial` (Grátis) | Preparar com IA · 7 dias grátis → diálogo do trial (`startTrial`) | — |
+    | `pro` (Grátis, semana grátis já usada) | Ver o Pro → plano | o texto do Pro |
+    | `listing` (preparação IA desligada) | Abrir o anúncio para te candidatares | — |
+    | `error` (o pedido falhou) | nenhum; o corpo mostra "Não foi possível carregar esta vaga." + "Tentar outra vez" (o foco volta ao título) | — |
+    | `closed` (a vaga fechou) | Ver outras vagas → fecha o painel | — |
+  - **Guardar** (QA I2–I4): um pedido de cada vez (cliques repetidos são ignorados, o botão mostra que está a carregar). `createApplication` devolve `created` e o estado real: só quando **esta** ação criou a linha há aviso com Desfazer (`useUndoable`), que apaga essa linha; se já existia, o aviso diz "Já estava nas tuas candidaturas", sem Desfazer, e o botão mostra o estado real. O foco passa para "Guardada" (ligação para Candidaturas, `BookmarkCheck`) e, depois de Desfazer, volta a "Guardar". No servidor, dois pedidos ao mesmo tempo nunca deixam duas linhas: depois de criar, a linha mais antiga ganha e a duplicada é apagada (sem mudar o schema). O limite do Grátis aparece no aviso de erro, com "Tentar outra vez".
+  - **⋯:** "Esta vaga é segura?" (verificador de ofertas, com `?job=`), "Copiar ligação" (`?job=`) e "Já me candidatei" (quando ainda não está pronta). "Esconder vagas desta empresa" não existe ainda, por isso fica fora.
+  - **Diálogos** (`job-panel-dialogs.tsx`): `PrepDialog` (CV de partida com `Select`, nota curta com `Input`, consentimento com `Checkbox`; o botão Preparar fica indisponível com motivo enquanto o consentimento não está marcado) e `TrialDialog` ("7 dias de Pro, grátis", sem cartão; erros com os textos da página do plano).
+  - **Ligações para vagas fora da lista** (sino, e-mail, "Copiar ligação"; QA I5): o `JobsClient` pergunta ao servidor (`jobPanelData`). Vaga aberta: o painel abre com os dados do detalhe. Vaga que fechou: o painel mostra título, empresa e "Esta vaga fechou a 25 nov.", com o primário "Ver outras vagas". Vaga desconhecida: aviso "Esta vaga já não existe." e o `?job=` sai da URL sem entrada no histórico.
+  - **Descrição:** ligações do anúncio abrem num separador novo (`rel="noopener noreferrer"`, ícone e "(abre noutro separador)" para o leitor de ecrã). "Ler tudo" tem alvo de 24 px (44 no telemóvel).
+  - **Fechar** (Esc, fundo, ×, voltar do browser): o foco volta ao título da linha que abriu o painel, também depois de uma ligação direta, se a linha estiver na lista; senão vai para o recurso da página.
+  - **Estado da preparação:** `useJobPrep` (`use-job-prep.ts`, partilhado com o painel v1), que repete o pedido a cada 4 s enquanto está a preparar. No painel v2 corre em modo `manual`: o primeiro estado chega como `seed` com o `jobPanelData`.
+  - **Forçar cada estado para capturas:** `scripts/ux/job-panel-states.mjs` (só base de dados local) explica que vaga e conta mostra cada estado e, com `up [running] [pro] [listing]` / `down`, cria e repõe exatamente: uma preparação RUNNING na conta trial (estados `running` e `quota`), a semana grátis usada na conta Grátis (`pro`) e o switch `job_prep_enabled` desligado (`listing`). O `report.json` do banco de capturas junta as várias corridas na mesma pasta (`runs` + capturas).
 - Dados: `SojiJob` (`src/lib/app/jobs-feed.ts`) traz agora `location` e `remote`. Regras puras em `src/lib/app/format-pay.ts` e `src/lib/app/job-row.ts`, com testes.
 
 <a id="novo-componente"></a>

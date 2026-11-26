@@ -33,6 +33,34 @@ function regionName(code: string, locale: string): string | null {
   }
 }
 
+// QA M2 (APP-517): one ad token can name several places: "United States or Canada", "UK and Ireland", "Spain/Portugal".
+const JOIN = /\s+(or|and)\s+|\s*\/\s*/i;
+const LIST = new Map<string, Intl.ListFormat>();
+function joinNames(names: string[], type: "disjunction" | "conjunction", locale: string): string {
+  const tag = TAG[locale] ?? "en";
+  try {
+    const k = `${tag}:${type}`;
+    let f = LIST.get(k);
+    if (!f) LIST.set(k, (f = new Intl.ListFormat(tag, { type, style: "long" })));
+    return f.format(names);
+  } catch {
+    return names.join(", ");
+  }
+}
+
+/** "United States or Canada" → "Estados Unidos ou Canadá" (pt-PT), "Estados Unidos o Canadá" (es-ES). Null when no part is a country. */
+function compoundName(token: string, locale: string): string | null {
+  if (!JOIN.test(token)) return null;
+  const and = /\s+and\s+/i.test(token) && !/\s+or\s+|\//i.test(token);
+  const parts = token.split(/\s+(?:or|and)\s+|\s*\/\s*/i).map((p) => p.trim()).filter(Boolean);
+  const names = parts.map((p) => {
+    const code = countryCode(p);
+    return (code && regionName(code, locale)) || null;
+  });
+  if (names.every((n) => n === null)) return null;
+  return joinNames(names.map((n, i) => n ?? parts[i]), and ? "conjunction" : "disjunction", locale);
+}
+
 export function jobWhere(job: { location?: string | null; remote?: boolean | null }, locale: string, c: WhereCopy): JobWhere {
   const remote = job.remote !== false;
   const raw = job.location ?? "";
@@ -46,8 +74,9 @@ export function jobWhere(job: { location?: string | null; remote?: boolean | nul
   const enTokens = en.label.split(", ");
   const localTokens = local.label.split(", ");
   const names = enTokens.map((t, i) => {
-    const code = countryCode(stripNote(t));
-    return (code && regionName(code, locale)) || stripNote(localTokens[i] ?? t);
+    const clean = stripNote(t);
+    const code = countryCode(clean);
+    return (code && regionName(code, locale)) || compoundName(clean, locale) || stripNote(localTokens[i] ?? t);
   });
   const unique = [...new Set(names.filter(Boolean))];
   if (unique.length === 0) return { label: c.world, full: null };

@@ -6,7 +6,11 @@ import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { JobsFeed } from "@/components/app/jobs-feed";
 import { preparedRefs } from "@/lib/app/job-prep/service";
-import { JobsV2Bridge } from "@/components/app/jobs-v2-bridge";
+import { JobsClient } from "@/components/app/v2/screens/jobs/jobs-client";
+import { BILLING_COPY } from "@/lib/app/copy-billing";
+import { cvMessages } from "@/lib/cv/i18n";
+import { matchReasonList } from "@/lib/cv/target";
+import { WHY_MAX } from "@/lib/app/job-panel";
 import { jobWhere } from "@/lib/app/job-row";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
@@ -38,18 +42,28 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
     ent.paid ? preparedRefs(account.id) : {},
   ]);
   const hasProfile = Array.isArray(profile?.targetRoles) && (profile!.targetRoles as unknown[]).length > 0;
-  // APP-515: the v2 screen once Jobs is marked ready (APP-516/517 flip V2_SCREENS.jobs; development: `?v2ready=jobs`).
+  // APP-515: the v2 screen once Jobs is marked ready (APP-518 flips V2_SCREENS.jobs; development: `?v2ready=jobs`).
   if ((await currentUiVersion()) === "v2" && screenReady("jobs", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS)) {
+    // "Porque te serve" (APP-517): the factors that scored, as texts, computed here (site CV texts, pt-PT country names).
+    const m = cvMessages(l);
+    const intl = l === "pt" ? "pt-PT" : l === "es" ? "es-ES" : "en";
+    // The site texts are written to be joined inline ("treino de IA · aberta a todo o mundo"); as list items they start upper case.
+    const item = (x: string) => x.charAt(0).toLocaleUpperCase(intl) + x.slice(1);
     return (
-      <JobsV2Bridge
-        jobs={jobs.map((j) => ({ ...j, where: jobWhere(j, l, c.v2) }))}
+      <JobsClient
+        jobs={jobs.map((j) => ({ ...j, where: jobWhere(j, l, c.v2), why: j.reason ? matchReasonList(m, j.reason, intl).slice(0, WHY_MAX).map(item) : undefined }))}
         c={c}
         locale={l}
         now={new Date().toISOString()}
         scored={scored}
         hasProfile={hasProfile}
         canEdit={ent.can("applications", "edit")}
+        trialAvailable={!ent.paid && !account.trialUsedAt}
+        trialErrors={BILLING_COPY[l].errors}
         billingHref={appPath(l, "/billing")}
+        cvBase={appPath(l, "/cv")}
+        appsHref={appPath(l, "/applications")}
+        scamHref={appPath(l, "/scam-check")}
         prepared={prepared}
         alert={ent.can("alerts", "edit") ? alertFreq(pref?.frequency) : null}
       />

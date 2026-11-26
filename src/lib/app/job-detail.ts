@@ -16,6 +16,10 @@ export type JobDetail = {
   /** Markdown from the listing, in the person's language when we have it. */
   description: string;
   verifiedAt: string | null;
+  /** Hours per week from the job's key facts ("10-20" or "15"), when the team filled them (APP-517 header chip). */
+  hoursPerWeek: string | null;
+  /** Publication date (ISO), for the panel opened from a link to a role that is not in the list (APP-517 QA I5). */
+  createdAt: string;
   /** Counts the click and sends the person to the listing (same route as the public job page). */
   applyHref: string;
 };
@@ -24,6 +28,12 @@ export type JobDetail = {
  * One open role for the panel. Closed roles and unknown slugs return null. Roles still in SOJI Pro early access are only
  * returned when `early` (paid plans), exactly as in the list.
  */
+/** `job.meta.hoursPerWeek` as the public job page reads it: "15" or "10-20", anything else ignored. */
+export function hoursFact(meta: unknown): string | null {
+  const h = (meta && typeof meta === "object" ? (meta as { hoursPerWeek?: unknown }).hoursPerWeek : null) ?? null;
+  return typeof h === "string" && /^\d{1,3}(-\d{1,3})?$/.test(h) ? h : null;
+}
+
 /** Employer postings are stored as plain text with "• " list items; the panel reads Markdown. */
 export const techTextToMarkdown = (text: string) => text.replace(/^• /gm, "- ");
 
@@ -42,6 +52,8 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
       salaryText: t.salary,
       description: techTextToMarkdown(t.description),
       verifiedAt: t.lastSeenAt.toISOString(),
+      hoursPerWeek: null,
+      createdAt: (t.postedAt ?? t.firstSeenAt).toISOString(),
       applyHref: `/go/tech/${t.id}?l=${locale}`,
     };
   }
@@ -60,6 +72,29 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
     salaryText: null,
     description: job.translation?.description ?? "",
     verifiedAt: job.verifiedAt?.toISOString() ?? null,
+    hoursPerWeek: hoursFact(job.meta),
+    createdAt: job.createdAt.toISOString(),
     applyHref: `${prefix}/jobs/${job.slug}/apply`,
   };
+}
+
+/** A role that exists but is no longer open (APP-517 QA I5): what the panel says about it. */
+export type ClosedJob = { slug: string; title: string; company: string; closedAt: string | null };
+
+/**
+ * The job panel's view of a slug: open (`detail`), closed but known (`closed`), or unknown (`missing`). Early-access roles
+ * read as missing for the free plan, exactly as in the list.
+ */
+export async function loadJobPanel(slug: string, locale: string, opts: { early: boolean }): Promise<{ detail: JobDetail } | { closed: ClosedJob } | { missing: true }> {
+  const detail = await loadJobDetail(slug, locale, opts);
+  if (detail) return { detail };
+  const tech = parseTechRowSlug(slug);
+  if (tech) {
+    const t = await getTechJob(tech);
+    return t?.closedAt ? { closed: { slug, title: t.title, company: t.company, closedAt: t.closedAt.toISOString() } } : { missing: true };
+  }
+  const clean = entrySlug(slug);
+  const job = clean ? await getJobBySlug(clean, locale) : null;
+  if (!job || job.active || (job.earlyUntil && !opts.early)) return { missing: true };
+  return { closed: { slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, closedAt: (job.expiresAt ?? job.updatedAt ?? null)?.toISOString() ?? null } };
 }

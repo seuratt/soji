@@ -1,5 +1,5 @@
 import { appDb, appJobReader } from "@/lib/app/db";
-import { matchJobs, sojiMatches } from "@/lib/cv/match";
+import { matchJobs, sojiMatches, type MatchReason } from "@/lib/cv/match";
 import { profileToPrefs } from "./match-adapter";
 import { checkPreparation } from "./preparation";
 import { canApply, type CanApply } from "./eligibility";
@@ -74,6 +74,10 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   remote?: boolean;
   /** Region label of the v2 row, computed on the server (Node and browser ICU disagree on country names). */
   where?: { label: string; full: string | null };
+  /** Which factors of the profile scored (paid plans with a profile), for the panel's "Porque te serve" (APP-517). */
+  reason?: MatchReason | null;
+  /** Those factors as texts in the App's language, computed on the server for the v2 panel (APP-517). */
+  why?: string[];
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */
@@ -130,15 +134,21 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   ]);
   const input = p ? profileToPrefs(p) : null;
   const scoreBy = new Map<string, number>();
+  const reasonBy = new Map<string, MatchReason>();
   let text: string | null = null;
   if (p && input) {
     text = [p.headline, p.summary, ...exps.map((e) => `${e.title} ${arr<string>(e.bullets).join(" ")}`), ...skills.map((s) => s.name)].filter(Boolean).join("\n");
     const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
-    for (const m of matchJobs(jobs, input.prefs, input.targetField, text)) if (!excluded.some((x) => m.job.company.toLowerCase().includes(x))) scoreBy.set(m.job.slug, m.score);
+    for (const m of matchJobs(jobs, input.prefs, input.targetField, text)) {
+      if (excluded.some((x) => m.job.company.toLowerCase().includes(x))) continue;
+      scoreBy.set(m.job.slug, m.score);
+      reasonBy.set(m.job.slug, m.reason);
+    }
   }
   const rows: SojiJob[] = jobs.map((j) => ({
     ...base(j),
     score: scoreBy.get(j.slug) ?? null,
+    reason: reasonBy.get(j.slug) ?? null,
     matched: scoreBy.has(j.slug),
     elig: p ? canApply(j, p) : null,
   }));
@@ -148,14 +158,14 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
     const fits = p && input ? matchJobs(pool, input.prefs, input.targetField, text).filter((m) => !excluded.some((x) => m.job.company.toLowerCase().includes(x))) : [];
     // Best fits first; then the newest roles in the person's regions, unscored, so the Tech filter is never near empty.
-    const picked: { t: TechRow; score: number | null }[] = fits.slice(0, TECH_PAID_ROWS).map((m) => ({ t: m.job, score: m.score }));
+    const picked: { t: TechRow; score: number | null; reason?: MatchReason }[] = fits.slice(0, TECH_PAID_ROWS).map((m) => ({ t: m.job, score: m.score, reason: m.reason }));
     const seen = new Set(picked.map((x) => x.t.id));
     for (const t of pool) {
       if (picked.length >= TECH_FREE_ROWS) break;
       if (!seen.has(t.id)) picked.push({ t, score: null });
     }
-    for (const { t, score } of picked)
-      rows.push({ ...techBase(t), score, matched: score !== null, elig: p ? canApply(t, p, { platform: false }) : null });
+    for (const { t, score, reason } of picked)
+      rows.push({ ...techBase(t), score, reason: reason ?? null, matched: score !== null, elig: p ? canApply(t, p, { platform: false }) : null });
   }
   return sortSojiJobs(rows);
 }

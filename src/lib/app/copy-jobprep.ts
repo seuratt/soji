@@ -10,7 +10,7 @@ type C = {
   locked: { title: string; body: string; cta: string };
   notEligible: string;
   checkFirst: string;
-  dialog: { title: string; body: string; cv: string; cvBase: string; note: string; notePlaceholder: string; consent: string; submit: string; cancel: string };
+  dialog: { title: string; body: string; cv: string; cvBase: string; note: string; notePlaceholder: string; consent: string; consentNeeded: string; submit: string; cancel: string };
   queued: string;
   queuedBody: string;
   failed: string;
@@ -47,6 +47,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       note: "Anything to highlight? (optional)",
       notePlaceholder: "e.g. I used this tool daily in my last job",
       consent: "Your CV text (without contact details) and the job ad are sent to our AI provider (Anthropic) only to prepare this.",
+      consentNeeded: "Tick the box above to prepare.",
       submit: "Prepare",
       cancel: "Cancel",
     },
@@ -99,6 +100,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       note: "Queres destacar alguma coisa? (opcional)",
       notePlaceholder: "ex.: usei esta ferramenta todos os dias no último trabalho",
       consent: "O texto do teu CV (sem contactos) e o anúncio vão para o nosso fornecedor de IA (Anthropic) só para preparar isto.",
+      consentNeeded: "Marca a caixa acima para preparar.",
       submit: "Preparar",
       cancel: "Cancelar",
     },
@@ -151,6 +153,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       note: "¿Algo que destacar? (opcional)",
       notePlaceholder: "p. ej.: usé esta herramienta a diario en mi último trabajo",
       consent: "El texto de tu CV (sin contactos) y el anuncio van a nuestro proveedor de IA (Anthropic) solo para prepararlo.",
+      consentNeeded: "Marca la casilla de arriba para preparar.",
       submit: "Preparar",
       cancel: "Cancelar",
     },

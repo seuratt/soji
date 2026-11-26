@@ -27,8 +27,8 @@ export function regionName(code: string, locale: string) {
   }
 }
 
-/** "AI training · RLHF: ranking & evaluation · open to Portugal · English": only the factors that scored. */
-export function matchReasonText(m: M, rs: MatchReason, locale: string) {
+/** The factors that scored, one per item ("AI training", "RLHF: ranking & evaluation", "open to Portugal", "English"). */
+export function matchReasonList(m: M, rs: MatchReason, locale: string): string[] {
   const w = m.cv.wizard;
   const mt = m.cv.matches;
   return [
@@ -38,7 +38,10 @@ export function matchReasonText(m: M, rs: MatchReason, locale: string) {
     rs.language ? (w.langs[rs.language as keyof typeof w.langs] ?? rs.language) : null,
     rs.type ? mt.reason.type : null,
     rs.pay ? mt.reason.pay : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ].filter((x): x is string => !!x);
+}
+
+/** "AI training · RLHF: ranking & evaluation · open to Portugal · English": only the factors that scored. */
+export function matchReasonText(m: M, rs: MatchReason, locale: string) {
+  return matchReasonList(m, rs, locale).join(" · ");
 }

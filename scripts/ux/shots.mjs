@@ -3,7 +3,7 @@
  * Screenshot bank for the App v2 redesign (APP-510, PLANO_REDESIGN_UX_UI.md §2.1).
  *
  * Visits each route in 6 variants (390×844, 768×1024, 1440×900 × light/dark) with local test accounts, saves full-page
- * screenshots and writes report.json with automatic checks:
+ * screenshots and writes report.json (merged across runs into the same folder, see mergeReport) with automatic checks:
  *   (a) horizontal overflow  (elements past the viewport, ignoring content clipped by an overflow-x auto/scroll/hidden ancestor)
  *   (b) visible text under 12 px
  *   (c) axe (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa; no best-practice): serious + critical violations
@@ -300,7 +300,30 @@ try {
   await prisma.$disconnect().catch(() => {});
   report.finishedAt = new Date().toISOString();
   report.ok = !failed;
-  writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
+  writeFileSync(path.join(outDir, "report.json"), JSON.stringify(mergeReport(path.join(outDir, "report.json"), report), null, 2));
+}
+
+/**
+ * Several runs can write to the same folder (APP-517: one per account or seeded state). report.json keeps them all: the
+ * captures of this run replace the same capture (account + route + width + theme) from an earlier run, the others stay,
+ * and `runs` lists every run. `ok` is true only if every capture kept is OK.
+ */
+function mergeReport(file, run) {
+  let prev = null;
+  try {
+    prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+  } catch {
+    prev = null;
+  }
+  const key = (c) => `${c.account} ${c.route} ${c.width} ${c.theme}`;
+  const mine = new Set(run.captures.map(key));
+  const kept = (prev?.captures ?? []).filter((c) => !mine.has(key(c)));
+  const { captures: _c, runs: _r, ...meta } = run;
+  void _c;
+  void _r;
+  const runs = [...(prev?.runs ?? (prev ? [{ startedAt: prev.startedAt, finishedAt: prev.finishedAt, ok: prev.ok, fatal: prev.fatal }] : [])), { startedAt: run.startedAt, finishedAt: run.finishedAt, ok: run.ok, fatal: run.fatal, routes: run.routes, accounts: run.accounts, captures: run.captures.length }];
+  const captures = [...kept, ...run.captures];
+  return { ...meta, ok: !run.fatal && runs.every((r) => !r.fatal) && captures.every((c) => c.ok), runs, captures };
 }
 
 // Console summary.

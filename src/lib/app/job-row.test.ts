@@ -36,3 +36,16 @@ describe("isFreshJob", () => {
     expect(isFreshJob("2026-11-27T12:00:00Z", now)).toBe(false);
   });
 });
+
+describe("jobWhere · places joined in one token (APP-517 QA M2)", () => {
+  const c = { world: "Mundo", onsite: "Presencial" };
+  it("'or' reads as a disjunction in the App's language", () => {
+    expect(jobWhere({ location: "United States or Canada", remote: true }, "pt", c).label).toBe("Estados Unidos ou Canadá");
+    expect(jobWhere({ location: "United States or Canada", remote: true }, "es", c).label).toBe("Estados Unidos o Canadá");
+    expect(jobWhere({ location: "United States or Canada", remote: true }, "en", c).label).toBe("United States or Canada");
+  });
+  it("'/' is a choice too; 'and' a conjunction", () => {
+    expect(jobWhere({ location: "Spain/Portugal", remote: true }, "pt", c).label).toBe("Espanha ou Portugal");
+    expect(jobWhere({ location: "United Kingdom and Ireland", remote: true }, "pt", c).label).toBe("Reino Unido e Irlanda");
+  });
+});

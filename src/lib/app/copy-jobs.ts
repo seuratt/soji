@@ -101,6 +101,45 @@ type C = {
       allCta: string;
       alertErrors: { signed_out: string; forbidden: string; default: string };
     };
+    /** APP-517 · job panel v2. */
+    panel: {
+      hours: string;
+      prepTitle: string;
+      why: string;
+      score: string;
+      lockedTitle: string;
+      lockedBody: string;
+      trialCta: string;
+      seePro: string;
+      save: string;
+      saved: string;
+      savedToast: string;
+      unsavedToast: string;
+      listing: string;
+      applyListing: string;
+      readyCaption: string;
+      running: string;
+      runningReason: string;
+      failed: string;
+      more: string;
+      safe: string;
+      copyLink: string;
+      linkCopied: string;
+      appliedToast: string;
+      readMore: string;
+      readLess: string;
+      checked: string;
+      trial: { title: string; body: string; cta: string; later: string; started: string; error: string };
+      /** APP-517 QA: load error, already saved, closed or unknown role, links in the description. */
+      loadError: string;
+      retry: string;
+      alreadySaved: string;
+      closedOn: string;
+      closed: string;
+      otherJobs: string;
+      missing: string;
+      newTab: string;
+    };
   };
 };
 
@@ -200,6 +239,43 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         allCta: "See all roles",
         alertErrors: { signed_out: "Your session ended. Sign in again.", forbidden: "Your plan does not include alerts.", default: "Could not save. Try again." },
       },
+      panel: {
+        hours: "{h} h/week",
+        prepTitle: "Your preparation",
+        why: "Why it fits you",
+        score: "{n}/100",
+        lockedTitle: "Can you apply? · Why it fits you",
+        lockedBody: "With Pro you see your eligibility and how well each role fits you.",
+        trialCta: "Prepare with AI · 7 days free",
+        seePro: "See Pro",
+        save: "Save",
+        saved: "Saved",
+        savedToast: "Saved to Applications",
+        unsavedToast: "Removed from Applications",
+        listing: "Listing",
+        applyListing: "Open the listing to apply",
+        readyCaption: "Copy the message above and paste it in the listing's form.",
+        running: "Preparing…",
+        runningReason: "Preparing your CV and message. We let you know in the bell and by e-mail.",
+        failed: "The last attempt failed and did not count. You can try again.",
+        more: "More actions",
+        safe: "Is this role safe?",
+        copyLink: "Copy link",
+        linkCopied: "Link copied",
+        appliedToast: "Marked as applied",
+        readMore: "Read all",
+        readLess: "Show less",
+        checked: "Checked open on {date}",
+        trial: { title: "7 days of Pro, free", body: "See why each role fits you, whether you can apply, and prepare your CV and message with AI. No card. Cancel any time.", cta: "Start 7 days free", later: "Not now", started: "Your 7 free days have started", error: "Could not start it now. Try again." },
+        loadError: "Could not load this role.",
+        retry: "Try again",
+        alreadySaved: "It was already in your applications",
+        closedOn: "This role closed on {date}.",
+        closed: "This role is no longer open.",
+        otherJobs: "See other roles",
+        missing: "This role no longer exists.",
+        newTab: "(opens in a new tab)",
+      },
     },
   },
   pt: {
@@ -297,6 +373,43 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         allCta: "Ver todas as vagas",
         alertErrors: { signed_out: "A sessão terminou. Entra outra vez.", forbidden: "O teu plano não permite alertas.", default: "Não foi possível guardar. Tenta outra vez." },
       },
+      panel: {
+        hours: "{h} h/semana",
+        prepTitle: "A tua preparação",
+        why: "Porque te serve",
+        score: "{n}/100",
+        lockedTitle: "Podes candidatar-te? · Porque te serve",
+        lockedBody: "Vês a elegibilidade e a compatibilidade com o Pro.",
+        trialCta: "Preparar com IA · 7 dias grátis",
+        seePro: "Ver o Pro",
+        save: "Guardar",
+        saved: "Guardada",
+        savedToast: "Guardada em Candidaturas",
+        unsavedToast: "Removida das Candidaturas",
+        listing: "Anúncio",
+        applyListing: "Abrir o anúncio para te candidatares",
+        readyCaption: "Copia a mensagem acima e cola-a no formulário do anúncio.",
+        running: "A preparar…",
+        runningReason: "A preparar o teu CV e a mensagem. Avisamos-te no sino e por email.",
+        failed: "A última tentativa falhou e não contou. Podes tentar outra vez.",
+        more: "Mais ações",
+        safe: "Esta vaga é segura?",
+        copyLink: "Copiar ligação",
+        linkCopied: "Ligação copiada",
+        appliedToast: "Marcada como candidatada",
+        readMore: "Ler tudo",
+        readLess: "Mostrar menos",
+        checked: "Confirmada aberta a {date}",
+        trial: { title: "7 dias de Pro, grátis", body: "Vês porque cada vaga te serve, se podes candidatar-te e preparas CV e mensagem com IA. Sem cartão. Cancelas quando quiseres.", cta: "Começar 7 dias grátis", later: "Agora não", started: "Os teus 7 dias grátis começaram", error: "Não foi possível começar agora. Tenta outra vez." },
+        loadError: "Não foi possível carregar esta vaga.",
+        retry: "Tentar outra vez",
+        alreadySaved: "Já estava nas tuas candidaturas",
+        closedOn: "Esta vaga fechou a {date}.",
+        closed: "Esta vaga já não está aberta.",
+        otherJobs: "Ver outras vagas",
+        missing: "Esta vaga já não existe.",
+        newTab: "(abre noutro separador)",
+      },
     },
   },
   es: {
@@ -393,6 +506,43 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         alertOptions: { DAILY: "Diarias · 08:00", WEEKLY: "Semanales · lunes", OFF: "Desactivadas" },
         allCta: "Ver todas las ofertas",
         alertErrors: { signed_out: "La sesión terminó. Vuelve a entrar.", forbidden: "Tu plan no incluye alertas.", default: "No se pudo guardar. Inténtalo de nuevo." },
+      },
+      panel: {
+        hours: "{h} h/semana",
+        prepTitle: "Tu preparación",
+        why: "Por qué te encaja",
+        score: "{n}/100",
+        lockedTitle: "¿Puedes presentarte? · Por qué te encaja",
+        lockedBody: "Con Pro ves si puedes presentarte y cuánto te encaja cada oferta.",
+        trialCta: "Preparar con IA · 7 días gratis",
+        seePro: "Ver Pro",
+        save: "Guardar",
+        saved: "Guardada",
+        savedToast: "Guardada en Candidaturas",
+        unsavedToast: "Quitada de Candidaturas",
+        listing: "Anuncio",
+        applyListing: "Abrir el anuncio para presentarte",
+        readyCaption: "Copia el mensaje de arriba y pégalo en el formulario del anuncio.",
+        running: "Preparando…",
+        runningReason: "Preparando tu CV y tu mensaje. Te avisamos en la campana y por e-mail.",
+        failed: "El último intento falló y no contó. Puedes intentarlo de nuevo.",
+        more: "Más acciones",
+        safe: "¿Es segura esta oferta?",
+        copyLink: "Copiar enlace",
+        linkCopied: "Enlace copiado",
+        appliedToast: "Marcada como presentada",
+        readMore: "Leer todo",
+        readLess: "Mostrar menos",
+        checked: "Comprobada abierta el {date}",
+        trial: { title: "7 días de Pro, gratis", body: "Ves por qué te encaja cada oferta, si puedes presentarte y preparas CV y mensaje con IA. Sin tarjeta. Cancelas cuando quieras.", cta: "Empezar 7 días gratis", later: "Ahora no", started: "Tus 7 días gratis han empezado", error: "No se pudo empezar ahora. Inténtalo de nuevo." },
+        loadError: "No se pudo cargar esta oferta.",
+        retry: "Intentar de nuevo",
+        alreadySaved: "Ya estaba en tus candidaturas",
+        closedOn: "Esta oferta cerró el {date}.",
+        closed: "Esta oferta ya no está abierta.",
+        otherJobs: "Ver otras ofertas",
+        missing: "Esta oferta ya no existe.",
+        newTab: "(se abre en otra pestaña)",
       },
     },
   },

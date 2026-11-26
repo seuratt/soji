@@ -8,6 +8,14 @@ import { ApplicationsBoard, STATUS_TONE, type AppRow } from "@/components/app/ap
 import { LockedPreview, Pill } from "@/components/app/states";
 import { CardShell } from "@/components/app/card-shell";
 import { isStatus } from "@/lib/app/applications";
+import { createHash } from "node:crypto";
+import { FREE_ACTIVE_APPLICATIONS } from "@/lib/app/entitlements";
+import { PLATFORMS_COPY } from "@/lib/app/copy-platforms";
+import { ApplicationsScreen } from "@/components/app/v2/screens/applications/applications-screen";
+import type { AppRowData } from "@/components/app/v2/screens/applications/application-row";
+import { currentUiVersion } from "@/lib/app/v2-redirect-server";
+import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
+import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +24,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /** Applications board (APP-071/072). Free plan: locked preview with sample rows marked as examples. */
-export default async function ApplicationsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ cv?: string }> }) {
+export default async function ApplicationsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<SearchInput & { cv?: string }> }) {
   const { locale } = await params;
-  const cvParam = (await searchParams).cv;
+  const search = await searchParams;
+  const cvParam = typeof search.cv === "string" ? search.cv : undefined;
   const l = appLocale(locale);
   const c = APPLICATIONS_COPY[l];
   const { account, ent } = await currentAccess();
@@ -47,6 +56,44 @@ export default async function ApplicationsPage({ params, searchParams }: { param
           </CardShell>
         </LockedPreview>
       </div>
+    );
+  }
+
+  // APP-519: the v2 grouped list once Candidaturas is marked ready (APP-520 flips V2_SCREENS.applications; development:
+  // `?v2ready=applications`). Same data as v1, plus the preparation and next-event fields for the status note.
+  if ((await currentUiVersion()) === "v2" && screenReady("applications", readyOverride(toSearchParams(search)) ?? V2_SCREENS)) {
+    const apps = await appDb().proApplication.findMany({ where: { accountId: account.id }, orderBy: { lastChangeAt: "desc" }, take: 500 });
+    const rows: AppRowData[] = apps
+      .filter((a) => isStatus(a.status))
+      .map((a) => {
+        const internal = a.jobSlug ? `${appPath(l, "/jobs")}?job=${encodeURIComponent(a.jobSlug).replace(/%3A/gi, ":")}` : null;
+        return {
+          id: a.id,
+          title: a.title,
+          company: a.company,
+          status: a.status as AppRowData["status"],
+          lastChangeAt: a.lastChangeAt.toISOString(),
+          appliedAt: a.appliedAt?.toISOString() ?? null,
+          eventAt: a.eventAt?.toISOString() ?? null,
+          eventKind: a.eventKind,
+          preparedAt: a.preparedAt?.toISOString() ?? null,
+          notes: a.notes,
+          href: internal ?? a.externalUrl,
+          external: !internal && !!a.externalUrl,
+        };
+      });
+    return (
+      <ApplicationsScreen
+        rows={rows}
+        c={c}
+        locale={l}
+        now={new Date().toISOString()}
+        timeZone={account.timezone}
+        free={ent.paid ? null : { max: FREE_ACTIVE_APPLICATIONS }}
+        accountKey={createHash("sha256").update(account.id).digest("hex").slice(0, 16)}
+        links={{ jobs: appPath(l, "/jobs"), calendar: appPath(l, "/calendar"), interview: ent.paid ? appPath(l, "/interview") : null, exportCsv: appPath(l, "/applications/export") }}
+        cadences={PLATFORMS_COPY[l].cadences}
+      />
     );
   }
 

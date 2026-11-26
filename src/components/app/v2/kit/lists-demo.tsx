@@ -10,6 +10,8 @@ import { Panel } from "../ui/panel";
 import { Row, RowIcon, type RowForce } from "../ui/row";
 import { Section } from "../ui/section";
 import { StatStrip } from "../ui/stat-strip";
+import { CountFilters, StatusDot } from "../ui/count-filters";
+import { RowGroup } from "../ui/row-group";
 
 /**
  * List primitives for the v2 kit (/app/kit, APP-510) and the screenshot bank: Section, List, Row (every element kind and
@@ -21,6 +23,8 @@ export function ListsDemo() {
   const [controlClicks, setControlClicks] = React.useState(0);
   const [checked, setChecked] = React.useState(false);
   const [earned, setEarned] = React.useState(159267);
+  const [stage, setStage] = React.useState<string | null>(null);
+  const [openGroups, setOpenGroups] = React.useState<Record<string, boolean>>({ entrevista: true, encerradas: false });
   const eur = (cents: number) => (cents / 100).toLocaleString("pt-PT", { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions);
 
   return (
@@ -88,6 +92,42 @@ export function ListsDemo() {
             <Row key={f} force={f} onClick={() => {}} title={`Linha · ${f}`} meta={["Mercor", "há 2 dias"]} hoverActions={<Button variant="icon" aria-label="Mais ações"><Ellipsis /></Button>} chevron />
           ))}
         </List>
+      </Section>
+
+      <Section title="Filtros com contagem e grupos" meta="CountFilters · RowGroup · StatusDot (APP-519)">
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <CountFilters
+            ariaLabel="Filtrar por estado"
+            value={stage}
+            onChange={setStage}
+            items={[
+              { key: "guardada", label: "Guardada", count: 3, dot: "guardada" },
+              { key: "candidatada", label: "Candidatada", count: 2, dot: "candidatada" },
+              { key: "teste", label: "Teste", count: 1, dot: "teste" },
+              { key: "entrevista", label: "Entrevista", count: 1, dot: "entrevista" },
+              { key: "oferta", label: "Oferta", count: 1, dot: "oferta" },
+              { key: "trabalhar", label: "A trabalhar", count: 0, dot: "trabalhar" },
+            ]}
+          />
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            {(["hover", "press", "focus"] as const).map((f) => (
+              <CountFilters key={f} force={f} ariaLabel={`Estado forçado ${f}`} value={null} onChange={() => {}} items={[{ key: f, label: f, count: 4, dot: "oferta" }]} />
+            ))}
+          </div>
+          <div>
+            <RowGroup label="Entrevista" count={1} dot="entrevista" open={openGroups.entrevista} onOpenChange={(o) => setOpenGroups((g) => ({ ...g, entrevista: o }))}>
+              <List>
+                <Row onClick={() => {}} title="AI Trainer · Portuguese" meta={["Outlier", "24 nov", "Entrevista · ter, 1 dez, 15:00"]} trailing={<Button variant="secondary" size="sm"><StatusDot tone="entrevista" />Entrevista</Button>} />
+              </List>
+            </RowGroup>
+            <RowGroup label="Encerradas" count={2} dot="closed" open={openGroups.encerradas} onOpenChange={(o) => setOpenGroups((g) => ({ ...g, encerradas: o }))}>
+              <List>
+                <Row onClick={() => {}} title="Content Moderator" meta={["Appen", "14 nov"]} />
+                <Row onClick={() => {}} title="Translator" meta={["Welocalize", "2 nov"]} />
+              </List>
+            </RowGroup>
+          </div>
+        </div>
       </Section>
 
       <Section title="Chips e elegibilidade">

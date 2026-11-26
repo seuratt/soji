@@ -950,6 +950,11 @@
   font-family: inherit;
 }
 .soji-app[data-ui="v2"] .v2-input input::placeholder { color: var(--v2-fg-3); opacity: 1; }
+/* Textarea (APP-519): the same box, growing in height. */
+.soji-app[data-ui="v2"] .v2-input--area { height: auto; align-items: stretch; padding: 9px 12px; }
+.soji-app[data-ui="v2"] .v2-input--area textarea { flex: 1; min-width: 0; min-height: 88px; border: 0; padding: 0; background: transparent; color: inherit; outline: none; font-family: inherit; line-height: 22px; resize: vertical; }
+.soji-app[data-ui="v2"] .v2-input--area textarea::placeholder { color: var(--v2-fg-3); opacity: 1; }
+.soji-app[data-ui="v2"] .v2-input--area[data-disabled] textarea { cursor: not-allowed; }
 .soji-app[data-ui="v2"] :is(.v2-input-icon, .v2-input-end) { display: inline-flex; color: var(--v2-fg-3); flex-shrink: 0; }
 .soji-app[data-ui="v2"] :is(.v2-input-icon, .v2-input-end) svg { width: 18px; height: 18px; }
 /* Input clear button (APP-516): 28 px visual inside the box, hit area 36 px (44 px on phones, below). */
@@ -1909,3 +1914,95 @@
 @media (max-width: 899px) {
   .soji-app[data-ui="v2"]:not([data-app-w]) .v2-cmp-table :is(tbody th, thead td) { position: sticky; left: 0; z-index: 1; }
 }
+
+/* Stage dot (APP-519): decorative, from the --v2-st-* tokens; closed outcomes in fg-3. */
+.soji-app[data-ui="v2"] .v2-sdot { display: inline-block; flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-sdot--md { width: 10px; height: 10px; }
+.soji-app[data-ui="v2"] .v2-sdot--guardada { background: var(--v2-st-guardada); }
+.soji-app[data-ui="v2"] .v2-sdot--candidatada { background: var(--v2-st-candidatada); }
+.soji-app[data-ui="v2"] .v2-sdot--teste { background: var(--v2-st-teste); }
+.soji-app[data-ui="v2"] .v2-sdot--entrevista { background: var(--v2-st-entrevista); }
+.soji-app[data-ui="v2"] .v2-sdot--oferta { background: var(--v2-st-oferta); }
+.soji-app[data-ui="v2"] .v2-sdot--trabalhar { background: var(--v2-st-trabalhar); }
+.soji-app[data-ui="v2"] .v2-sdot--closed { background: var(--v2-fg-3); }
+
+/* Count filters (APP-519, Candidaturas funnel; Lead review): one frameless strip. Items separated by hairline dividers,
+   hover = layer-hover, on = brand-soft + aria-pressed; internal scroll with the edge fade on narrow. */
+.soji-app[data-ui="v2"] .v2-cfilters { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+.soji-app[data-ui="v2"] .v2-cfilters::-webkit-scrollbar { display: none; }
+.soji-app[data-ui="v2"] .v2-cfilter {
+  position: relative;
+  flex: 1 0 92px;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--v2-r-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out), transform var(--v2-dur-instant) var(--v2-ease-out);
+}
+/* Hairline divider between items (hidden next to the hovered or pressed item, which has its own background). */
+.soji-app[data-ui="v2"] .v2-cfilter + .v2-cfilter::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--v2-border); }
+.soji-app[data-ui="v2"] :is(.v2-cfilter:hover, .v2-cfilter[aria-pressed="true"], .v2-cfilter[data-force])::before,
+.soji-app[data-ui="v2"] :is(.v2-cfilter:hover, .v2-cfilter[aria-pressed="true"], .v2-cfilter[data-force]) + .v2-cfilter::before { opacity: 0; }
+.soji-app[data-ui="v2"] .v2-cfilter:hover,
+.soji-app[data-ui="v2"] .v2-cfilter[data-force="hover"] { background: var(--v2-layer-hover); }
+.soji-app[data-ui="v2"] .v2-cfilter:active,
+.soji-app[data-ui="v2"] .v2-cfilter[data-force="press"] { transform: scale(.98); background: var(--v2-layer-press); }
+.soji-app[data-ui="v2"] .v2-cfilter:focus-visible,
+.soji-app[data-ui="v2"] .v2-cfilter[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
+.soji-app[data-ui="v2"] .v2-cfilter[aria-pressed="true"] { background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-cfilter-n { font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -.01em; color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-cfilter-l { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--v2-fg-2); white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-cfilter[aria-pressed="true"] :is(.v2-cfilter-n, .v2-cfilter-l) { color: var(--v2-brand-text); }
+
+/* Row group (APP-519): collapsible header above a List. */
+.soji-app[data-ui="v2"] .v2-rgroup { min-width: 0; }
+.soji-app[data-ui="v2"] .v2-rgroup + .v2-rgroup { margin-top: 12px; }
+.soji-app[data-ui="v2"] .v2-rgroup-h { margin: 0; font: inherit; }
+.soji-app[data-ui="v2"] .v2-rgroup-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: var(--v2-r-sm);
+  background: transparent;
+  color: var(--v2-fg-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  touch-action: manipulation;
+  transition: color var(--v2-dur-quick) var(--v2-ease-out), background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-rgroup-btn:hover { color: var(--v2-fg); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-rgroup-btn:active { background: var(--v2-surface-3); }
+.soji-app[data-ui="v2"] .v2-rgroup-btn:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
+.soji-app[data-ui="v2"] .v2-rgroup-chev { width: 16px; height: 16px; flex-shrink: 0; transition: transform var(--v2-dur-base) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-rgroup-btn[aria-expanded="false"] .v2-rgroup-chev { transform: rotate(-90deg); }
+.soji-app[data-ui="v2"] .v2-rgroup-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-rgroup-n { color: var(--v2-fg-3); font-weight: 500; letter-spacing: 0; }
+.soji-app[data-ui="v2"] .v2-rgroup > div > .v2-list { margin-top: 2px; }
+
+/* Small buttons inside rows on phones (APP-519, the stage button of Candidaturas): same look, 44 px touch area. */
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-row .v2-btn--sm { overflow: visible; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-row .v2-btn--sm::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }

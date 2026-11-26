@@ -4,7 +4,7 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { Columns3, List as ListIcon, Search } from "lucide-react";
 import { Checkbox } from "../ui/checkbox";
-import { Field, Input } from "../ui/field";
+import { Field, Input, Textarea } from "../ui/field";
 import { PageTabs } from "../ui/page-tabs";
 import { Section } from "../ui/section";
 import { Segmented } from "../ui/segmented";
@@ -105,6 +105,9 @@ export function ControlsDemo() {
           </Field>
           <Field label="Valor" error="Escreve um valor maior do que 0." required>
             <Input inputMode="decimal" defaultValue="0" />
+          </Field>
+          <Field label="Nota" hint="Textarea (APP-519): a mesma caixa, cresce na vertical.">
+            <Textarea placeholder="Falar com a recrutadora na terça." rows={3} />
           </Field>
           <Field label="Data" disabled hint="Definida pela plataforma.">
             <Input defaultValue="26 nov" />

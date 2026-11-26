@@ -131,3 +131,31 @@ describe("layer title focus (APP-517)", () => {
     expect(css).not.toMatch(/\.v2-layer-title:focus-visible\s*\{[^}]*outline:\s*2px/);
   });
 });
+
+describe("ActionRefused (APP-519 QA I1/I2)", () => {
+  it("a refused do shows its message with no retry; a network error keeps the retry", async () => {
+    const { ActionRefused } = await import("./undoable");
+    const { api, shown } = fakeToast();
+    await createUndoable(api, copy)({ do: () => Promise.reject(new ActionRefused("Limite do Grátis")), undo: vi.fn(), message: "x" });
+    expect(shown.at(-1)).toEqual({ kind: "error", message: "Limite do Grátis", action: undefined });
+    await createUndoable(api, copy)({ do: () => Promise.reject(new TypeError("Failed to fetch")), undo: vi.fn(), message: "x", errorMessage: "Sem ligação" });
+    expect(shown.at(-1)).toMatchObject({ kind: "error", message: "Sem ligação", action: { label: "Tentar outra vez" } });
+  });
+  it("a refused undo shows its message once and cannot be retried; a network failure offers Desfazer again", async () => {
+    const { ActionRefused } = await import("./undoable");
+    const { api, shown } = fakeToast();
+    const undo = vi.fn().mockRejectedValue(new ActionRefused("Mudou entretanto"));
+    await createUndoable(api, copy)({ do: vi.fn(), undo, message: "Movida" });
+    shown[0].action!.onClick();
+    await flush();
+    expect(shown.at(-1)).toEqual({ kind: "error", message: "Mudou entretanto", action: undefined });
+    shown[0].action!.onClick();
+    await flush();
+    expect(undo).toHaveBeenCalledTimes(1);
+    const { api: api2, shown: shown2 } = fakeToast();
+    await createUndoable(api2, copy)({ do: vi.fn(), undo: vi.fn().mockRejectedValue(new TypeError("x")), message: "Movida", undoErrorMessage: "Sem ligação" });
+    shown2[0].action!.onClick();
+    await flush();
+    expect(shown2.at(-1)).toMatchObject({ kind: "error", message: "Sem ligação", action: { label: "Desfazer" } });
+  });
+});

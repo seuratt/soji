@@ -200,3 +200,75 @@
     font-size: 15px;
   }
 }
+
+/* ===== APP-503 · Motion (PLANO_REDESIGN_UX_UI.md §4.6) =====
+ * Only transform and opacity are animated. Keyframes are prefixed v2- so they never collide with tw-animate-css or v1.
+ * Every duration and curve used by v2 components comes from these tokens. */
+.soji-app[data-ui="v2"] {
+  --v2-dur-instant: 80ms;  /* pressed, checkbox */
+  --v2-dur-quick: 150ms;   /* hover, colour, menus, tooltips */
+  --v2-dur-base: 220ms;    /* tabs, dialogs, list entrance, expand */
+  --v2-dur-slow: 320ms;    /* job panel, mobile sheets */
+  --v2-dur-exit: 200ms;    /* sheet exit (≈ 60–70 % of the entrance) */
+  --v2-dur-count: 600ms;   /* number count-up */
+  --v2-ease-out: cubic-bezier(.2, .8, .2, 1);  /* entering */
+  --v2-ease-in: cubic-bezier(.4, 0, 1, 1);     /* leaving */
+  --v2-stagger-step: 30ms;
+}
+
+@keyframes v2-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes v2-fade { from { opacity: 0; transform: translateY(4px); } }
+@keyframes v2-pop { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
+@keyframes v2-toast-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes v2-toast-out { to { opacity: 0; transform: translateY(8px); } }
+/* Row removal: fade and slide out; the row's height is collapsed by the component (grid-template-rows 1fr → 0fr) so layout never animates height. */
+@keyframes v2-collapse { to { opacity: 0; transform: translateX(-8px); } }
+@keyframes v2-shim { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+@keyframes v2-spin { to { transform: rotate(360deg); } }
+
+/* List entrance: each child rises, 30 ms apart, capped at 8 (0–210 ms). Pure CSS, no JavaScript. */
+.soji-app[data-ui="v2"] .v2-stagger > * {
+  animation: v2-rise var(--v2-dur-base) var(--v2-ease-out) both;
+}
+.soji-app[data-ui="v2"] .v2-stagger > :nth-child(2) { animation-delay: calc(var(--v2-stagger-step) * 1); }
+.soji-app[data-ui="v2"] .v2-stagger > :nth-child(3) { animation-delay: calc(var(--v2-stagger-step) * 2); }
+.soji-app[data-ui="v2"] .v2-stagger > :nth-child(4) { animation-delay: calc(var(--v2-stagger-step) * 3); }
+.soji-app[data-ui="v2"] .v2-stagger > :nth-child(5) { animation-delay: calc(var(--v2-stagger-step) * 4); }
+.soji-app[data-ui="v2"] .v2-stagger > :nth-child(6) { animation-delay: calc(var(--v2-stagger-step) * 5); }
+.soji-app[data-ui="v2"] .v2-stagger > :nth-child(7) { animation-delay: calc(var(--v2-stagger-step) * 6); }
+.soji-app[data-ui="v2"] .v2-stagger > :nth-child(n + 8) { animation-delay: calc(var(--v2-stagger-step) * 7); }
+
+/* Page content on route change (applied per route by the v2 shell, APP-511). */
+.soji-app[data-ui="v2"] .v2-view-in { animation: v2-fade var(--v2-dur-base) var(--v2-ease-out); }
+
+/* Utility animations for the v2 components (menus, toasts, removal, skeleton, spinner). */
+.soji-app[data-ui="v2"] .v2-pop { animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-toast-in { animation: v2-toast-in var(--v2-dur-base) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-toast-out { animation: v2-toast-out 160ms var(--v2-ease-in) forwards; }
+.soji-app[data-ui="v2"] .v2-removing { animation: v2-collapse var(--v2-dur-base) var(--v2-ease-in) forwards; }
+.soji-app[data-ui="v2"] .v2-shim {
+  background: linear-gradient(90deg, var(--v2-surface-2) 25%, var(--v2-surface-3) 37%, var(--v2-surface-2) 63%);
+  background-size: 400% 100%;
+  animation: v2-shim 1.3s ease infinite;
+}
+.soji-app[data-ui="v2"] .v2-spin { animation: v2-spin .7s linear infinite; }
+
+/* Reduce motion: everything to 1 ms, one iteration, no smooth scroll. */
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"],
+  .soji-app[data-ui="v2"] *,
+  .soji-app[data-ui="v2"] *::before,
+  .soji-app[data-ui="v2"] *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* A loading spinner is information, not decoration: it keeps turning. */
+  .soji-app[data-ui="v2"] .v2-spin {
+    animation-duration: .7s !important;
+    animation-iteration-count: infinite !important;
+  }
+}

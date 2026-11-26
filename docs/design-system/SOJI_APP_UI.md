@@ -604,7 +604,7 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 | Hook | Para quê |
 |---|---|
 | `useUndoable()` | `run({ do, undo, message, undoneMessage?, errorMessage?, focusAfter? })`. A ação real corre logo e o aviso tem Desfazer, que chama a ação inversa uma só vez. Se a ação falhar, o aviso de erro tem "Tentar outra vez". `focusAfter` indica para onde vai o foco quando a linha desaparece (a seguinte ou a anterior). |
-| `useUrlLayer(param)` | Guarda no URL se uma camada está aberta (`?job=`, `?app=`). Devolve `{ value, isOpen, open, close, onOpenChange }`. O botão voltar fecha a camada, e uma ligação direta abre-a. |
+| `useUrlLayer(param, { shallow? })` | Guarda no URL se uma camada está aberta (`?job=`, `?app=`). Devolve `{ value, isOpen, open, close, onOpenChange }`. O botão voltar fecha a camada, e uma ligação direta abre-a. Com `shallow: true` (APP-517) abre e fecha com `history.pushState` / `back` / `replaceState`, sem ida ao servidor: usar quando a página já tem os dados para começar a camada (o painel da vaga abre com os dados da linha e carrega o resto). Sem `shallow`, o router volta a pedir a página ao servidor em cada abrir e fechar. |
 | `useCountUp(value, { format? })` | Número que anima do valor anterior para o novo. Na primeira pintura já está no valor final. |
 | `useDelayedFlag(isLoading, 300)` | Fica `true` só se a carga passar o tempo indicado. Serve para não piscar skeletons. |
 | `useLayersCopy()` | Textos das camadas na língua da App. |
@@ -798,7 +798,7 @@ Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que a
 
 - **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
 - **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
-- **Vagas (APP-515):** com `?v2ready=jobs` em desenvolvimento, `/app/jobs` mostra o ecrã v2 (§7.9). Até ao APP-517, o painel da vaga ainda é o v1, montado pela ponte `src/components/app/jobs-v2-bridge.tsx` (fora de `v2/`, porque os ecrãs v2 não podem importar v1). O `V2_SCREENS.jobs` passa a `true` quando a barra (APP-516) e o painel (APP-517) estiverem prontos.
+- **Vagas (APP-515/516/517):** com `?v2ready=jobs` em desenvolvimento, `/app/jobs` mostra o ecrã v2 (§7.9), já com o painel v2 (a ponte v1 do APP-515 saiu no APP-517). O `V2_SCREENS.jobs` passa a `true` no fecho do APP-518 (comparar).
 
 ### 7.9 Ecrãs v2 (`v2/screens/`)
 
@@ -835,6 +835,31 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - Comparar: a seleção é **global** (todas as vistas e filtros; decisão do Lead 26/11, QA I3). As vagas marcadas que a vista ou um filtro escondem continuam a contar. Com 1–2 marcadas a legenda diz "N marcadas", seguida de "· Limpar seleção" (botão `link`, em todas as vistas); a 3/3 diz o motivo ("3 de 3 marcadas · desmarca uma para trocar"). Limpar a seleção leva o foco para a primeira linha. A barra de comparar (APP-518) mostra todas as marcadas, estejam ou não na vista.
 - Alertas (cabeçalho, a partir de 900 px): `secondary` com `choices` — "Alertas: diários" com Diários · 08:00 / Semanais · segunda / Desligados, a mesma action do v1 (`setAlertFrequency`), otimista, com aviso "Alertas atualizados". Se falhar, volta o último valor confirmado e o erro diz-se em frase ("A sessão terminou. Entra outra vez." · "O teu plano não permite alertas." · "Não foi possível guardar. Tenta outra vez."), nunca o código. Só o pedido mais recente pode desfazer (contador de pedidos), para duas mudanças rápidas não se pisarem. Só aparece quando o plano pode editar alertas.
 - `JobsScreen`: `PageHeader` (+ Alertas) + `JobsToolbar` + `JobsList`, e guarda a seleção para comparar (máx. 3, `COMPARE_MAX`), que a barra de comparar (APP-518) vai ler.
+- `JobsClient` (`jobs-client.tsx`, APP-517): o lado cliente da página. Junta `JobsScreen` e `JobPanel`, guarda o painel na URL com `useUrlLayer("job", { shallow: true })`, os estados mudados no painel (guardar, desfazer, candidatei-me) por cima dos da lista até ao próximo render do servidor, e os Alertas (action do v1, otimista).
+- `JobPanel` (`job-panel.tsx`, APP-517), o momento de decisão: em 5 segundos, posso candidatar-me, quanto paga e o que fazer.
+  - **Abre logo** com os dados da linha (título, empresa, tarifa, região, elegibilidade, pontuação). A descrição, as horas e o estado da preparação carregam no painel, com skeleton só depois de 300 ms (`useDelayedFlag`) e `LoadingStatus`. O URL muda sem ida ao servidor, por isso nenhum clique se perde enquanto a página compila.
+  - **Cabeçalho:** título (foco inicial) · empresa (fg-2, 550) · região · idade, e chips com ícone: tarifa (`Banknote`, ou "Tarifa não indicada"), horas (`Clock`, de `job.meta.hoursPerWeek` via `JobDetail.hoursPerWeek`, só quando existe) e "Tech & Startups". Tarifa e horas visíveis sem scroll a 390.
+  - **Corpo, sem molduras:** elegibilidade em linha (`EligibilityIcon` + resultado + frases de `eligLines`, citação do anúncio e aviso em `caption`); no Grátis, a linha com cadeado "Podes candidatar-te? · Porque te serve" e a explicação. Depois "A tua preparação" quando existe (a preparar: skeleton; pronta: `Segmented` Mensagem/CV, texto, Copiar, PDF, Word, Editar CV e dicas). Depois "Porque te serve · 94/100" (só Pro/trial; até 3 fatores do perfil que pontuaram, calculados no servidor com `matchReasonList`; a pontuação fica limitada a 100 com `fitScore`). Por fim "Sobre a vaga" (Markdown cortado a 12 linhas com "Ler tudo"/"Mostrar menos", que expande no sítio) e "Confirmada aberta a …".
+  - **Rodapé:** um só primário, decidido por `primaryState` (`src/lib/app/job-panel.ts`, função pura com testes), e a linha Guardar · Anúncio · ⋯.
+
+    | Estado | Primário | Legenda |
+    |---|---|---|
+    | `prepare` | Preparar CV e mensagem com IA | "Restam 7 de 10 esta semana · renovam à segunda" |
+    | `check` | o mesmo, ativo | "Confirma as condições acima… · Restam…" |
+    | `retry` | o mesmo (a última falhou e não contou) | a frase da falha |
+    | `running` | "A preparar…" a carregar | "Avisamos-te no sino e por email." (`role=status`) |
+    | `ready` | Abrir o anúncio para te candidatares | "Copia a mensagem acima…"; o secundário passa a "Já me candidatei" |
+    | `no` | desligado com motivo visível (`disabledReason`) | "O anúncio exclui-te…" |
+    | `quota` | desligado com motivo visível | "Já usaste as 10 desta semana. Voltam na segunda." |
+    | `trial` (Grátis) | Preparar com IA · 7 dias grátis → diálogo do trial (`startTrial`) | — |
+    | `pro` (Grátis, semana grátis já usada) | Ver o Pro → plano | o texto do Pro |
+    | `listing` (preparação IA desligada) | Abrir o anúncio para te candidatares | — |
+  - **Guardar:** `useUndoable`, com criação e remoção reais da candidatura Guardada (`createApplication` / `deleteApplication` da linha criada). Depois passa a "Guardada" (`BookmarkCheck`), uma ligação para Candidaturas, nunca um botão cinzento. O limite do Grátis aparece no aviso de erro.
+  - **⋯:** "Esta vaga é segura?" (verificador de ofertas), "Copiar ligação" (`?job=`) e "Já me candidatei" (quando ainda não está pronta). "Esconder vagas desta empresa" não existe ainda, por isso fica fora.
+  - **Diálogos** (`job-panel-dialogs.tsx`): `PrepDialog` (CV de partida com `Select`, nota curta com `Input`, consentimento com `Checkbox`; o botão Preparar fica indisponível com motivo enquanto o consentimento não está marcado) e `TrialDialog` ("7 dias de Pro, grátis", sem cartão; erros com os textos da página do plano).
+  - **Fechar** (Esc, fundo, ×, voltar do browser): o foco volta ao título da linha que abriu o painel, também depois de uma ligação direta, se a linha estiver na lista; senão vai para o recurso da página.
+  - **Estado da preparação:** `useJobPrep` (`use-job-prep.ts`, partilhado com o painel v1), que repete o pedido a cada 4 s enquanto está a preparar.
+  - **Forçar cada estado para capturas:** `scripts/ux/job-panel-states.mjs` (só base de dados local) explica que vaga e conta mostra cada estado e, com `up`/`down`, cria e remove uma preparação RUNNING na conta trial (estados `running` e `quota`).
 - Dados: `SojiJob` (`src/lib/app/jobs-feed.ts`) traz agora `location` e `remote`. Regras puras em `src/lib/app/format-pay.ts` e `src/lib/app/job-row.ts`, com testes.
 
 <a id="novo-componente"></a>

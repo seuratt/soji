@@ -16,6 +16,8 @@ export type JobDetail = {
   /** Markdown from the listing, in the person's language when we have it. */
   description: string;
   verifiedAt: string | null;
+  /** Hours per week from the job's key facts ("10-20" or "15"), when the team filled them (APP-517 header chip). */
+  hoursPerWeek: string | null;
   /** Counts the click and sends the person to the listing (same route as the public job page). */
   applyHref: string;
 };
@@ -24,6 +26,12 @@ export type JobDetail = {
  * One open role for the panel. Closed roles and unknown slugs return null. Roles still in SOJI Pro early access are only
  * returned when `early` (paid plans), exactly as in the list.
  */
+/** `job.meta.hoursPerWeek` as the public job page reads it: "15" or "10-20", anything else ignored. */
+export function hoursFact(meta: unknown): string | null {
+  const h = (meta && typeof meta === "object" ? (meta as { hoursPerWeek?: unknown }).hoursPerWeek : null) ?? null;
+  return typeof h === "string" && /^\d{1,3}(-\d{1,3})?$/.test(h) ? h : null;
+}
+
 /** Employer postings are stored as plain text with "• " list items; the panel reads Markdown. */
 export const techTextToMarkdown = (text: string) => text.replace(/^• /gm, "- ");
 
@@ -42,6 +50,7 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
       salaryText: t.salary,
       description: techTextToMarkdown(t.description),
       verifiedAt: t.lastSeenAt.toISOString(),
+      hoursPerWeek: null,
       applyHref: `/go/tech/${t.id}?l=${locale}`,
     };
   }
@@ -60,6 +69,7 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
     salaryText: null,
     description: job.translation?.description ?? "",
     verifiedAt: job.verifiedAt?.toISOString() ?? null,
+    hoursPerWeek: hoursFact(job.meta),
     applyHref: `${prefix}/jobs/${job.slug}/apply`,
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Copy, Lock, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,39 +9,15 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { jobPrepState, prepareForJob } from "@/app/actions/app-job-prep";
+import { prepareForJob } from "@/app/actions/app-job-prep";
+import type { JobPrepState } from "./v2/screens/jobs/use-job-prep";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 
 type C = (typeof JOBPREP_COPY)["en"];
-type State = NonNullable<Awaited<ReturnType<typeof jobPrepState>>>;
+type State = JobPrepState;
 
-/** Loads and keeps the preparation state of one role; polls every 4 s while it is being prepared. */
-export function useJobPrep(jobRef: string | null) {
-  const [state, setState] = useState<{ ref: string; data: State | null } | null>(null);
-  const load = useCallback(async () => {
-    if (!jobRef) return;
-    const data = await jobPrepState(jobRef).catch(() => null);
-    setState({ ref: jobRef, data });
-  }, [jobRef]);
-  const current = state?.ref === jobRef ? state.data : undefined;
-  const running = current?.prep?.status === "QUEUED" || current?.prep?.status === "RUNNING";
-  useEffect(() => {
-    if (!jobRef) return;
-    let alive = true;
-    jobPrepState(jobRef)
-      .catch(() => null)
-      .then((data) => alive && setState({ ref: jobRef, data }));
-    return () => {
-      alive = false;
-    };
-  }, [jobRef]);
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(load, 4000);
-    return () => clearInterval(t);
-  }, [running, load]);
-  return { state: current, reload: load };
-}
+/** Shared with the v2 panel (APP-517): one hook for the preparation state of a role. */
+export { useJobPrep } from "./v2/screens/jobs/use-job-prep";
 
 /** Primary action in the job panel footer: prepare, the allowance under it, or the locked preview on the free plan. */
 export function JobPrepAction({ c, jobRef, state, eligible, billingHref, onRequested }: { c: C; jobRef: string; state: State | undefined; eligible: "ok" | "check" | "no" | null; billingHref: string; onRequested: () => void }) {

@@ -441,3 +441,236 @@
   box-shadow: var(--v2-shadow-pop);
   animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out);
 }
+
+/* ───────────────────── §4.2/§4.5 List primitives (APP-505) ─────────────────────
+ * One frame only: List (clickable rows) and Panel (reading). Sections are separated by heading + space, never by a frame.
+ * [data-force] mirrors a row/stat state for the kit and the screenshot bank; never used in screens. */
+
+/* Section: heading + optional meta/action, no frame. 28 px between sections, 10 px to the content. */
+.soji-app[data-ui="v2"] .v2-section { margin-top: 28px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-section:first-child { margin-top: 0; }
+.soji-app[data-ui="v2"] .v2-section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-section-title { flex: 1; min-width: 0; margin: 0; }
+.soji-app[data-ui="v2"] .v2-section-meta { font-size: 13px; line-height: 18px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-section-action { flex-shrink: 0; }
+
+/* List and Panel: the only frames. */
+.soji-app[data-ui="v2"] .v2-list {
+  min-width: 0;
+  background: var(--v2-surface);
+  border: 1px solid var(--v2-border);
+  border-radius: var(--v2-r-lg);
+  overflow: hidden;
+}
+.soji-app[data-ui="v2"] .v2-panel {
+  min-width: 0;
+  padding: 18px;
+  background: var(--v2-surface);
+  border: 1px solid var(--v2-border);
+  border-radius: var(--v2-r-lg);
+}
+
+/* Row */
+.soji-app[data-ui="v2"] .v2-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: 0;
+  border-top: 1px solid var(--v2-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-row:first-child { border-top: 0; }
+.soji-app[data-ui="v2"] .v2-row[data-interactive] { cursor: pointer; touch-action: manipulation; }
+.soji-app[data-ui="v2"] .v2-row[data-interactive]:hover,
+.soji-app[data-ui="v2"] .v2-row[data-force="hover"] { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-row[data-interactive]:not([data-stretched]):active,
+.soji-app[data-ui="v2"] .v2-row[data-stretched]:has(.v2-row-hit:active),
+.soji-app[data-ui="v2"] .v2-row[data-force="press"] { background: var(--v2-surface-3); }
+/* fg-3 on surface-3 is 4.35:1; while pressed the secondary text steps up to fg-2 so it stays AA. */
+.soji-app[data-ui="v2"] .v2-row[data-interactive]:not([data-stretched]):active .v2-row-meta,
+.soji-app[data-ui="v2"] .v2-row[data-stretched]:has(.v2-row-hit:active) .v2-row-meta,
+.soji-app[data-ui="v2"] .v2-row[data-force="press"] .v2-row-meta,
+.soji-app[data-ui="v2"] .v2-row[data-force="press"] .v2-row-sep { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-row[data-interactive]:not([data-stretched]):focus-visible,
+.soji-app[data-ui="v2"] .v2-row[data-stretched]:has(.v2-row-hit:focus-visible),
+.soji-app[data-ui="v2"] .v2-row[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
+/* Stretched target (rows with inner controls): the title button/link covers the row; controls sit above it. */
+.soji-app[data-ui="v2"] .v2-row-hit {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.soji-app[data-ui="v2"] .v2-row-hit::after { content: ""; position: absolute; inset: 0; }
+.soji-app[data-ui="v2"] .v2-row[data-stretched] :is(button, a, input, select, textarea, label, [role="checkbox"], [role="switch"], [data-row-control]):not(.v2-row-hit) { position: relative; z-index: 1; }
+.soji-app[data-ui="v2"] .v2-row-leading { display: flex; align-items: center; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-row-main { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-row-title {
+  display: block;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 550;
+  color: var(--v2-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soji-app[data-ui="v2"] .v2-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 2px;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--v2-fg-3);
+}
+.soji-app[data-ui="v2"] .v2-row-sep { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-row-end { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-row-chevron {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--v2-fg-3);
+  transition: transform var(--v2-dur-quick) var(--v2-ease-out), color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-row[data-interactive]:hover .v2-row-chevron,
+.soji-app[data-ui="v2"] .v2-row[data-force="hover"] .v2-row-chevron { transform: translateX(3px); color: var(--v2-fg-2); }
+/* Secondary actions: revealed on hover or keyboard focus with a mouse; always visible on touch screens. */
+.soji-app[data-ui="v2"] .v2-row-hover { display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-row:hover .v2-row-hover,
+.soji-app[data-ui="v2"] .v2-row:focus-within .v2-row-hover,
+.soji-app[data-ui="v2"] .v2-row[data-force] .v2-row-hover { opacity: 1; }
+@media (hover: none) {
+  .soji-app[data-ui="v2"] .v2-row-hover { opacity: 1; }
+}
+
+/* RowIcon: 36 px tile beside a row's text */
+.soji-app[data-ui="v2"] .v2-row-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--v2-r-md);
+  background: var(--v2-surface-2);
+  color: var(--v2-fg-2);
+}
+.soji-app[data-ui="v2"] .v2-row-icon svg { width: 18px; height: 18px; }
+.soji-app[data-ui="v2"] .v2-row-icon--brand { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-row-icon--warn { background: var(--v2-warn-soft); color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-row-icon--ok { background: var(--v2-success-soft); color: var(--v2-success); }
+
+/* StatStrip: numbers in one frame, vertical dividers, no frame per number. 2 + 1 below 560 px of App width. */
+.soji-app[data-ui="v2"] .v2-stats {
+  display: grid;
+  grid-template-columns: repeat(var(--v2-stats-n, 3), minmax(0, 1fr));
+  min-width: 0;
+  background: var(--v2-surface);
+  border: 1px solid var(--v2-border);
+  border-radius: var(--v2-r-lg);
+  overflow: hidden;
+}
+.soji-app[data-ui="v2"] .v2-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-left: 1px solid var(--v2-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  outline: none;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-stat:first-child { border-left: 0; }
+.soji-app[data-ui="v2"] .v2-stat[data-interactive] { cursor: pointer; touch-action: manipulation; }
+.soji-app[data-ui="v2"] .v2-stat[data-interactive]:hover,
+.soji-app[data-ui="v2"] .v2-stat[data-force="hover"] { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-stat[data-interactive]:active,
+.soji-app[data-ui="v2"] .v2-stat[data-force="press"] { background: var(--v2-surface-3); }
+.soji-app[data-ui="v2"] .v2-stat[data-interactive]:focus-visible,
+.soji-app[data-ui="v2"] .v2-stat[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
+.soji-app[data-ui="v2"] .v2-stat-label { font-size: 13px; line-height: 18px; color: var(--v2-fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-stat-value { font-size: 24px; line-height: 30px; font-weight: 650; letter-spacing: -.02em; color: var(--v2-fg); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-stat-sub { font-size: 12px; line-height: 16px; color: var(--v2-fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-stat-bar { height: 6px; margin-top: 8px; border-radius: 6px; background: var(--v2-surface-3); overflow: hidden; }
+.soji-app[data-ui="v2"] .v2-stat-bar > i { display: block; height: 100%; border-radius: 6px; background: var(--v2-brand); transform-origin: left center; animation: v2-bar-in var(--v2-dur-count) var(--v2-ease-out) both; }
+@keyframes v2-bar-in { from { transform: scaleX(0); } }
+@container app (max-width: 560px) {
+  .soji-app[data-ui="v2"] .v2-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .soji-app[data-ui="v2"] .v2-stat:nth-child(odd) { border-left: 0; }
+  .soji-app[data-ui="v2"] .v2-stat:nth-child(n + 3) { border-top: 1px solid var(--v2-border); }
+  .soji-app[data-ui="v2"] .v2-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* TODO APP-511: remover fallback (same rules by viewport until the App container exists) */
+@media (max-width: 560px) {
+  .soji-app[data-ui="v2"] .v2-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .soji-app[data-ui="v2"] .v2-stat:nth-child(odd) { border-left: 0; }
+  .soji-app[data-ui="v2"] .v2-stat:nth-child(n + 3) { border-top: 1px solid var(--v2-border); }
+  .soji-app[data-ui="v2"] .v2-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+/* Chip */
+.soji-app[data-ui="v2"] .v2-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--v2-r-pill);
+  background: var(--v2-surface-2);
+  color: var(--v2-fg-2);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.soji-app[data-ui="v2"] .v2-chip--sm { height: 20px; padding: 0 8px; }
+.soji-app[data-ui="v2"] .v2-chip svg { width: 13px; height: 13px; stroke-width: 2.2; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-chip--ok { background: var(--v2-success-soft); color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-chip--warn { background: var(--v2-warn-soft); color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-chip--no { background: var(--v2-danger-soft); color: var(--v2-danger); }
+.soji-app[data-ui="v2"] .v2-chip--brand { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
+
+/* EligibilityIcon: 28 px circle with an icon; the text is in a tooltip and in sr-only. */
+.soji-app[data-ui="v2"] .v2-elig {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.soji-app[data-ui="v2"] .v2-elig svg { width: 15px; height: 15px; stroke-width: 2.4; }
+.soji-app[data-ui="v2"] .v2-elig--ok { background: var(--v2-success-soft); color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-elig--warn { background: var(--v2-warn-soft); color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-elig--no { background: var(--v2-danger-soft); color: var(--v2-danger); }
+.soji-app[data-ui="v2"] .v2-elig--locked { background: var(--v2-surface-2); color: var(--v2-fg-3); }

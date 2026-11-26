@@ -405,7 +405,8 @@
     "filterClose": "Schließen",
     "filterRole": "Rolle",
     "languageLead": "Remote-Freelance-Stellen, die {name} erfordern: KI-Training, Bewertung, Transkription und Expertenarbeit.",
-    "countryLead": "Markt: {country}. Zuerst kommen Stellen, die speziell für Bewerber aus diesem Markt offen oder dort gefragt sind, danach weltweit offene Stellen."
+    "countryLead": "Markt: {country}. Zuerst kommen Stellen, die speziell für Bewerber aus diesem Markt offen oder dort gefragt sind, danach weltweit offene Stellen.",
+    "payLead": "Die Stellen auf dieser Seite nennen ein Minimum von ${amount} pro Stunde oder mehr."
   },
   "popup": {
     "title": "Neue Remote-Jobs per E-Mail erhalten",

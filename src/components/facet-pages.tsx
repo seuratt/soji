@@ -56,13 +56,12 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
     const c = await getPayCollection(key, locale);
     if (!c) return null;
     const amount = String(c.band);
-    const companies = c.stats.companies.join(", ");
     return {
       base: `jobs/pay/${key}`,
       title: t("payH1", { amount }),
       metaTitle: t("payMetaTitle", { amount }),
       description: t("payMetaDescription", { count: c.stats.count, amount }),
-      paragraphs: [t("payIntro", { count: c.stats.count, amount, companies }), t("payNote")],
+      paragraphs: [t("payLead", { amount }), t("payNote")],
       crumbName: t("payChip", { amount }),
       jobs: c.jobs,
       indexable: c.indexable,

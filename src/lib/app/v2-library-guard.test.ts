@@ -95,8 +95,12 @@ function isModuleSpecifier(node: ts.Node): boolean {
   return false;
 }
 
-/** Scans one file. `screen` turns on the import/element rules; style rules always run. */
-export function scan(file: Src, opts: { screen: boolean }): Hit[] {
+/**
+ * Scans one file. `screen` turns on every screen rule (imports, <select>, confirm, CardShell, LockedPreview); `imports`
+ * turns on only the import rules (used for the library itself, so a barrel in v2/ui cannot re-export shadcn or v1).
+ * Style rules always run.
+ */
+export function scan(file: Src, opts: { screen: boolean; imports?: boolean }): Hit[] {
   const hits: Hit[] = [];
   if (file.path.endsWith(".css")) {
     const text = file.text.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
@@ -110,8 +114,9 @@ export function scan(file: Src, opts: { screen: boolean }): Hit[] {
     const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
     hits.push({ rule, at: `${file.path}:${line + 1}`, use: USE[rule] });
   };
+  const checkImports = opts.screen || opts.imports === true;
   const visit = (node: ts.Node) => {
-    if (opts.screen) {
+    if (checkImports) {
       // Imports in every form.
       let spec: string | null = null;
       if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) spec = node.moduleSpecifier.text;
@@ -121,8 +126,11 @@ export function scan(file: Src, opts: { screen: boolean }): Hit[] {
       }
       if (spec) {
         const r = importRule(spec, file.path);
-        if (r) add(r, node);
+        // The library wraps sonner (v2/ui/toast.tsx), so the sonner rule is for screens only.
+        if (r && (opts.screen || r !== "sonner-import")) add(r, node);
       }
+    }
+    if (opts.screen) {
       // Native <select>, in any layout across lines.
       if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(sf) === "select") add("native-select", node);
       // confirm() and window.confirm().
@@ -165,8 +173,8 @@ describe("v2 library guard (APP-541)", () => {
     expect(fmt(read(SCREEN_DIRS).flatMap((f) => scan(f, { screen: true })))).toEqual([]);
   });
 
-  it("the library itself uses tokens, never literal colours or sizes", () => {
-    expect(fmt(read(LIBRARY_DIRS).flatMap((f) => scan(f, { screen: false })))).toEqual([]);
+  it("the library itself uses tokens and never imports or re-exports shadcn v1 or v1 App components", () => {
+    expect(fmt(read(LIBRARY_DIRS).flatMap((f) => scan(f, { screen: false, imports: true })))).toEqual([]);
   });
 
   it("every exception is documented", () => {
@@ -189,6 +197,14 @@ describe("guard rules (fixtures)", () => {
     expect(rules('const m = await import("@/components/ui/button");')).toContain("shadcn-v1-import");
     expect(rules('const m = require("../../../jobs-feed");')).toContain("v1-app-import");
     expect(rules('import { toast } from "sonner";')).toContain("sonner-import");
+  });
+
+  it("a barrel in the library cannot re-export shadcn or v1 App components", () => {
+    const lib = (text: string) => scan({ path: "src/components/app/v2/ui/index.ts", text }, { screen: false, imports: true }).map((h) => h.rule);
+    expect(lib('export { Button } from "@/components/ui/button";')).toContain("shadcn-v1-import");
+    expect(lib('export * from "../../../ui/dialog";')).toContain("shadcn-v1-import");
+    expect(lib('export { CardShell } from "../../card-shell";')).toContain("v1-app-import");
+    expect(lib('export { Button } from "./button";\nexport * from "../hooks/use-undoable";\nimport { toast } from "sonner";')).toEqual([]);
   });
 
   it("allows v2 imports by alias or relative path, and packages", () => {

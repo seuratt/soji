@@ -694,6 +694,7 @@ Verifica:
 |---|---|---|
 | `v2/screens/**`, `v2/shell/**`, `v2/capture/**` | qualquer importação que vá parar a `src/components/ui/**` (shadcn do v1) | o componente equivalente em `v2/ui/` |
 | idem | qualquer importação que vá parar a `src/components/app/**` fora de `v2/`, exceto a lista de exceções do teste | a versão v2, ou um ticket de migração |
+| `v2/ui/**`, `v2/hooks/**` (a própria biblioteca) | importar ou reexportar de `src/components/ui/**` ou de `src/components/app/**` fora de `v2/` (um barrel não pode reexportar o shadcn) | construir a peça na biblioteca; só `v2/ui/toast.tsx` pode importar `sonner`, porque é quem o embrulha |
 | idem | elemento JSX `<select>` (mesmo em várias linhas), `confirm()` e `window.confirm()`, `CardShell`, `LockedPreview`, importar de `"sonner"` | `Select`, `useUndoable`/`AlertDialog`, `List`/`Panel`, regras do §7.6, `toast` de `v2/ui/toast` |
 | idem e `v2/ui/**` | cores literais (`#hex`, `rgb(`, `hsl(`) e classes de cor da paleta Tailwind (`bg-red-500`, `text-gray-…`) | tokens `--v2-*` e utilitários `v2-*` |
 | idem e `v2/ui/**` | tamanhos de letra arbitrários (`text-[13px]`) | classes do §4 |

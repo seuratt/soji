@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyCents, eurFromCents, lisbonDay } from "./gate-storage";
+import { applyGateMode, applyRegisterHref, dailyCents, eurFromCents, lisbonDay } from "./gate-storage";
 
 describe("apply popup price", () => {
   it("shows each founder price per day on a 30-day month", () => {
@@ -21,5 +21,26 @@ describe("lisbonDay", () => {
   it("uses the Lisbon calendar day", () => {
     expect(lisbonDay(new Date("2026-11-26T23:30:00Z"))).toBe("2026-11-26");
     expect(lisbonDay(new Date("2026-07-01T23:30:00Z"))).toBe("2026-07-02"); // summer time, UTC+1
+  });
+});
+
+describe("applyGateMode", () => {
+  const on = { enabled: true, billingEnabled: true, signupOpen: true, appAdmissionsOpen: true };
+  it("offers the free week once the App, billing and sign-ups are all on", () => expect(applyGateMode(on)).toBe("open"));
+  it("keeps the founder seat while any of them is off", () => {
+    expect(applyGateMode({ ...on, enabled: false })).toBe("seat");
+    expect(applyGateMode({ ...on, billingEnabled: false })).toBe("seat");
+    expect(applyGateMode({ ...on, signupOpen: false })).toBe("seat");
+    expect(applyGateMode({ ...on, appAdmissionsOpen: false })).toBe("seat");
+  });
+});
+
+describe("applyRegisterHref", () => {
+  it("carries a SOJI job slug to the sign-up", () => {
+    expect(applyRegisterHref("pt", "mercor-ai-trainer")).toBe("/pt/app/register?src=apply&job=mercor-ai-trainer");
+    expect(applyRegisterHref("en", "mercor-ai-trainer")).toBe("/app/register?src=apply&job=mercor-ai-trainer");
+  });
+  it("leaves Tech refs out (the sign-up only knows SOJI jobs)", () => {
+    expect(applyRegisterHref("pt", "tech:acme-engineer")).toBe("/pt/app/register?src=apply");
   });
 });

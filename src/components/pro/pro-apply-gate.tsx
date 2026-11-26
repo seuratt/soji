@@ -7,16 +7,17 @@ import { PopupShell } from "@/components/popup-shell";
 import { WaitlistForm, type WaitlistCopy } from "@/components/pro/pro-parts";
 import { fill, type ProCopy } from "@/lib/pro/copy";
 import { track } from "@/lib/track";
-import { dailyCents, eurFromCents, hideProGateToday, skipProGate } from "@/lib/pro/gate-storage";
+import { applyRegisterHref, dailyCents, eurFromCents, hideProGateToday, skipProGate } from "@/lib/pro/gate-storage";
 
 /**
  * SOJI Pro popup on every "Apply" click (spec POPUP_PRO_CANDIDATAR_2026-11-26; Pedro: everyone, no A/B test). It never blocks the
  * application: "Continue to the application" and every way of closing it go on to the form or the employer's site.
  * Skipped for paid accounts (the App marks the browser) and for the rest of the day after "Don't show again today".
- * While subscriptions are closed the primary action saves a founder seat together with the job (double opt-in e-mail).
+ * While subscriptions are closed the primary action saves a founder seat together with the job (double opt-in e-mail); once the
+ * App, billing and sign-ups are on (mode "open") it goes straight to the free week, with no code change.
  */
 
-export type ProApplyGate = { copy: { popup: ProCopy["applyPopup"]; waitlist: WaitlistCopy }; locale: string; monthCents: number };
+export type ProApplyGate = { copy: { popup: ProCopy["applyPopup"]; waitlist: WaitlistCopy }; locale: string; mode: "open" | "seat"; monthCents: number };
 export type ApplyJob = { ref: string; title: string };
 
 /** The newsletter / CV popup's once-per-session flag: after this popup, no second popup in the same visit. */
@@ -70,7 +71,7 @@ function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: Ap
   const close = useCallback(() => onContinue("close"), [onContinue]);
   const ref = job.ref.slice(0, 80);
   return (
-    <PopupShell titleId="pro-apply-title" closeLabel={c.close} onClose={close} focusSelector={step === "seat" ? "input[type=email]" : "button[data-primary]"}>
+    <PopupShell titleId="pro-apply-title" closeLabel={c.close} onClose={close} focusSelector={step === "seat" ? "input[type=email]" : "[data-primary]"}>
       <p className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent-strong">
         <Sparkles className="size-3.5" aria-hidden />
         {c.eyebrow}
@@ -94,17 +95,29 @@ function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: Ap
             <p className="text-lg font-semibold text-text tabular-nums">{fill(c.perDay, { price: eurFromCents(dailyCents(gate.monthCents), gate.locale, 2) })}</p>
             <p className="mt-0.5 text-sm text-text/80">{fill(c.terms, { month: eurFromCents(gate.monthCents, gate.locale, 0) })}</p>
           </div>
-          <button
-            type="button"
-            data-primary
-            onClick={() => {
-              track("pro_popup_primary", { job: ref });
-              setStep("seat");
-            }}
-            className="mt-5 w-full rounded-full bg-accent-button px-5 py-3.5 text-base font-semibold text-white transition-colors hover:opacity-90"
-          >
-            {c.primary}
-          </button>
+          {gate.mode === "open" ? (
+            // Subscriptions open: straight to the free week (sign-up, then the App opens this job).
+            <a
+              href={applyRegisterHref(gate.locale, job.ref)}
+              data-primary
+              onClick={() => track("pro_popup_primary", { job: ref, mode: "open" })}
+              className="mt-5 block w-full rounded-full bg-accent-button px-5 py-3.5 text-center text-base font-semibold text-white transition-colors hover:opacity-90"
+            >
+              {c.primary}
+            </a>
+          ) : (
+            <button
+              type="button"
+              data-primary
+              onClick={() => {
+                track("pro_popup_primary", { job: ref, mode: "seat" });
+                setStep("seat");
+              }}
+              className="mt-5 w-full rounded-full bg-accent-button px-5 py-3.5 text-base font-semibold text-white transition-colors hover:opacity-90"
+            >
+              {c.primary}
+            </button>
+          )}
         </>
       ) : (
         <div className="mt-4">

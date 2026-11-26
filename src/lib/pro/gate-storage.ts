@@ -37,3 +37,17 @@ export function eurFromCents(cents: number, locale: string, digits: number) {
     return new Intl.NumberFormat("en", opts).format(cents / 100);
   }
 }
+
+/**
+ * What the apply popup offers (Pedro 2026-11-26: switch by itself). "open" once the App is on, billing is on and sign-ups are
+ * open: straight to the free week of SOJI Pro. Otherwise "seat": save a founder seat with the job.
+ */
+export function applyGateMode(s: { enabled: boolean; billingEnabled: boolean; signupOpen: boolean; appAdmissionsOpen: boolean }): "open" | "seat" {
+  return s.enabled && s.billingEnabled && s.signupOpen && s.appAdmissionsOpen ? "open" : "seat";
+}
+
+/** Sign-up link for the "open" popup. SOJI job slugs ride along (the App opens that job after sign-up); Tech refs do not. */
+export function applyRegisterHref(locale: string, jobRef: string) {
+  const base = `${locale === "en" ? "" : `/${locale}`}/app/register?src=apply`;
+  return /^[a-z0-9][a-z0-9-]{0,190}$/.test(jobRef) ? `${base}&job=${jobRef}` : base;
+}

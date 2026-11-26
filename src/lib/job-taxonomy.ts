@@ -41,7 +41,7 @@ export const JOB_CATEGORIES: JobCategory[] = [
   },
   {
     slug: "healthcare-medicine",
-    match: /medic|clinic|physician|hospitalist|health|pharma|psychiatr|oncolog|nurs|biostat|regulatory affairs|life sciences|\bmd\b/i,
+    match: /medic|clinic|physician|hospitalist|health|inpatient|outpatient|\bicd\b|\bdrg\b|\bccs\b|pharma|psychiatr|oncolog|nurs|biostat|regulatory affairs|life sciences|\bmd\b/i,
     name: { en: "Healthcare & Medicine", pt: "Saúde e Medicina", es: "Salud y Medicina" },
     blurb: {
       en: "Physicians, clinicians and life-science experts grade medical answers for accuracy and safety and help build clinical benchmarks for AI systems.",
@@ -131,7 +131,7 @@ export const JOB_CATEGORIES: JobCategory[] = [
   },
   {
     slug: "design-creative",
-    match: /\b(ux|ui)\b|designer|design expert|animator|motion graphics|graphic|video editor|colorist|editor \(|media composer|final cut|producer|music|fl studio|audio expert|brand & creative|\b3d\b|cgi/i,
+    match: /\b(ux|ui)\b|designer|design expert|animator|motion graphics|graphic|video editor|colorist|editor \(|media composer|final cut|producer|music(?!\s+teacher)|fl studio|audio expert|brand & creative|\b3d\b|cgi/i,
     name: { en: "Design & Creative", pt: "Design e Criatividade", es: "Diseño y Creatividad" },
     blurb: {
       en: "Designers, editors and creatives judge AI-generated visuals, layouts and media and produce high-quality reference work.",
@@ -141,7 +141,7 @@ export const JOB_CATEGORIES: JobCategory[] = [
   },
   {
     slug: "writing-editing",
-    match: /writer|writing|editor|author|journalist|reporter|publications|communications|linguistics/i,
+    match: /writer|writing|editor|author|journalist|reporter|publications|(?<!tele)communications|linguistics/i,
     name: { en: "Writing & Editing", pt: "Escrita e Edição", es: "Escritura y Edición" },
     blurb: {
       en: "Writers and editors grade long-form answers, craft high-quality responses and improve how AI communicates.",
@@ -201,7 +201,7 @@ export const JOB_CATEGORIES: JobCategory[] = [
   },
   {
     slug: "admin-support",
-    match: /assistant|secretary|data entry|travel agent|document reviewer|clio|toast pos|buildium|transactions associate|personal trainer|data partnerships/i,
+    match: /assistant|secretary|data entry|customer support|travel agent|document reviewer|clio|toast pos|buildium|transactions associate|personal trainer|data partnerships/i,
     name: { en: "Administrative & Support", pt: "Administrativo e Apoio", es: "Administrativo y Soporte" },
     blurb: {
       en: "Administrative, support and operations specialists evaluate AI on everyday office tools, record-keeping and assistant-style tasks.",
@@ -232,8 +232,12 @@ for (const c of JOB_CATEGORIES) {
 
 export const MIN_JOBS_INDEXABLE = 3;
 
+/** Medical (health-information) coding: "coder" here means ICD/DRG coding, not programming. */
+const MEDICAL_CODING = /\b(inpatient|outpatient|medical|clinical|records|facility|icd|drg|ccs|cic|cpc|hcc|cpt)\b[^]*\bcod(er|ing)\b|\bcod(er|ing)\b[^]*\b(icd|drg|ccs|cic|cpc|hcc|cpt)\b/i;
+
 export function classifyTitle(title: string): JobCategory[] {
-  return JOB_CATEGORIES.filter((c) => c.match.test(title));
+  const found = JOB_CATEGORIES.filter((c) => c.match.test(title));
+  return MEDICAL_CODING.test(title) ? found.filter((c) => c.slug !== "software-engineering") : found;
 }
 
 export function getCategory(slug: string) {

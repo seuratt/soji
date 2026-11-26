@@ -402,7 +402,9 @@
     "filterLanguage": "Lingua",
     "filterCountry": "Paese",
     "filterClose": "Chiudi",
-    "filterRole": "Ruolo"
+    "filterRole": "Ruolo",
+    "languageLead": "Offerte freelance da remoto che richiedono {name}: addestramento di IA, valutazione, trascrizione e lavoro da esperto.",
+    "countryLead": "Mercato: {country}. Prima compaiono le offerte aperte specificamente, o richieste, per candidati di questo mercato, poi quelle aperte in tutto il mondo."
   },
   "popup": {
     "title": "Ricevi i nuovi lavori da remoto via email",

@@ -38,13 +38,13 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
     const c = await getLanguageCollection(key, locale);
     if (!c) return null;
     const name = languageName(c.facet.code, locale);
-    const companies = c.stats.companies.join(", ");
     return {
       base: `jobs/language/${key}`,
       title: t("languageH1", { name }),
       metaTitle: t("languageMetaTitle", { name }),
       description: t("languageMetaDescription", { count: c.stats.count, name }),
-      paragraphs: [t("languageIntro", { count: c.stats.count, name, companies }), t("languageHow")],
+      // The count lives in the generated intro (job-listing-view); the lead line stays count-free to avoid saying it twice.
+      paragraphs: [t("languageLead", { name }), t("languageHow")],
       crumbName: name,
       jobs: c.jobs,
       indexable: c.indexable,
@@ -80,7 +80,7 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
       title: t("countryH1", { country }),
       metaTitle: t("countryMetaTitle", { country }),
       description: t("countryMetaDescription", { specific: c.specificCount, country }),
-      paragraphs: [t("countryIntro", { specific: c.specificCount, open: c.openCount, country }), t("countryNote")],
+      paragraphs: [t("countryLead", { country }), t("countryNote")],
       crumbName: country,
       jobs: c.jobs,
       indexable: c.indexable,

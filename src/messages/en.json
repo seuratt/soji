@@ -402,7 +402,9 @@
     "filterLanguage": "Language",
     "filterCountry": "Country",
     "filterClose": "Close",
-    "filterRole": "Role"
+    "filterRole": "Role",
+    "languageLead": "Remote freelance roles that need {name}: AI training, evaluation, transcription and expert work.",
+    "countryLead": "Market: {country}. Roles specifically open to, or in demand for, candidates from this market come first, followed by roles open worldwide."
   },
   "popup": {
     "title": "Get new remote jobs by email",

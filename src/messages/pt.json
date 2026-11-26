@@ -402,7 +402,9 @@
     "filterLanguage": "Idioma",
     "filterCountry": "País",
     "filterClose": "Fechar",
-    "filterRole": "Função"
+    "filterRole": "Função",
+    "languageLead": "Vagas freelance remotas que exigem {name}: treino de IA, avaliação, transcrição e trabalho de especialista.",
+    "countryLead": "Mercado: {country}. Primeiro aparecem as vagas especificamente abertas, ou com procura, para candidatos deste mercado, e depois as vagas abertas a todo o mundo."
   },
   "popup": {
     "title": "Recebe novas vagas remotas por email",

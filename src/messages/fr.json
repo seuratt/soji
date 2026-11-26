@@ -402,7 +402,9 @@
     "filterLanguage": "Langue",
     "filterCountry": "Pays",
     "filterClose": "Fermer",
-    "filterRole": "Poste"
+    "filterRole": "Poste",
+    "languageLead": "Missions freelance à distance nécessitant {name} : entraînement d'IA, évaluation, transcription et travail d'expert.",
+    "countryLead": "Marché : {country}. Les offres spécifiquement ouvertes, ou recherchées, pour les candidats de ce marché apparaissent d'abord, puis celles ouvertes dans le monde entier."
   },
   "popup": {
     "title": "Recevez les nouveaux emplois à distance par email",

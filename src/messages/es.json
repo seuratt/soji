@@ -402,7 +402,9 @@
     "filterLanguage": "Idioma",
     "filterCountry": "País",
     "filterClose": "Cerrar",
-    "filterRole": "Puesto"
+    "filterRole": "Puesto",
+    "languageLead": "Ofertas freelance remotas que requieren {name}: entrenamiento de IA, evaluación, transcripción y trabajo de especialista.",
+    "countryLead": "Mercado: {country}. Primero aparecen las ofertas específicamente abiertas, o con demanda, para candidatos de este mercado, y después las abiertas a todo el mundo."
   },
   "popup": {
     "title": "Recibe nuevos empleos remotos por email",

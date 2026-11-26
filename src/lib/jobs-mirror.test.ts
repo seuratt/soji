@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const transaction = vi.fn();
@@ -6,7 +7,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: { job: { findMany: vi.fn(async () => []
 vi.mock("@/lib/app/db", () => ({ usingAppPostgres: () => false }));
 vi.mock("@/generated/prisma-supabase", () => ({ Prisma: { DbNull: null } }));
 
-const { jobsMirrorEnabled, mirrorAfterJobWrite } = await import("./jobs-mirror");
+const { jobsMirrorEnabled, mirrorAfterJobWrite, mirrorFingerprints, sourceFingerprint } = await import("./jobs-mirror");
 
 const PROD = {
   JOBS_MIRROR: "1",
@@ -64,5 +65,28 @@ describe("mirrorAfterJobWrite", () => {
     await vi.advanceTimersByTimeAsync(200);
     await run;
     expect(done).toBe(true);
+  });
+});
+
+describe("reconciliation fingerprints (egress fix 2026-11-26)", () => {
+  const job = { id: "j1", slug: "ai-trainer", company: "Acme" };
+  const tr = (locale: string, description: string) => ({ id: `t-${locale}`, jobId: "j1", locale, title: `T ${locale}`, description, summary: "Avalia a segurança dos modelos." });
+  // md5 hex as Postgres md5() returns it for the same UTF-8 text.
+  const md5 = (s: string) => createHash("md5").update(s, "utf8").digest("hex");
+
+  it("a MySQL job equals its mirror when the texts are the same", () => {
+    const source = sourceFingerprint({ ...job, translations: [tr("pt", "Descrição longa"), tr("en", "Long description")] } as never);
+    const mirror = mirrorFingerprints([job], [tr("en", md5("Long description")), tr("pt", md5("Descrição longa"))].map((t) => ({ ...t, summary: md5(t.summary) })));
+    expect(mirror[0]).toEqual(source);
+  });
+
+  it("a changed description makes them differ", () => {
+    const source = sourceFingerprint({ ...job, translations: [tr("en", "New text")] } as never);
+    const mirror = mirrorFingerprints([job], [{ ...tr("en", md5("Old text")), summary: md5(tr("en", "").summary) }]);
+    expect(mirror[0]).not.toEqual(source);
+  });
+
+  it("a job without translations in the mirror differs from one with translations", () => {
+    expect(mirrorFingerprints([job], [])[0]).not.toEqual(sourceFingerprint({ ...job, translations: [tr("en", "x")] } as never));
   });
 });

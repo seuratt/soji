@@ -9,6 +9,11 @@ import { requireApp } from "@/lib/app/gate";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { routing } from "@/i18n/routing";
 import { PwaRegister } from "@/components/app/pwa";
+import { headers } from "next/headers";
+import { getAppSettings } from "@/lib/app/settings";
+import { uiQueryFromPath, uiVersion } from "@/lib/app/ui-version";
+import { getLearner } from "@/lib/academy/session";
+import { UiVersionProvider } from "@/components/app/v2/ui-version-context";
 import "../../app.css";
 
 /**
@@ -41,12 +46,16 @@ export default async function AppRootLayout({ children, params }: { children: Re
   // The app exists in EN/PT/ES only: other site languages go to the English app.
   if (appLocale(locale) !== locale) redirect(appPath("en"));
   setRequestLocale(locale);
+  // APP-500: v1 or v2 once per request. The session is only read in "preview" (the only mode that depends on who is signed in).
+  const settings = await getAppSettings();
+  const account = settings.uiV2 === "preview" ? await getLearner().catch(() => null) : null;
+  const ui = uiVersion(settings, account, { query: uiQueryFromPath((await headers()).get("x-app-path")) });
 
   return (
     <html lang={locale} className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
-      <body className="soji-app min-h-full">
+      <body className="soji-app min-h-full" data-ui={ui === "v2" ? "v2" : undefined}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider>{children}</TooltipProvider>
+          <UiVersionProvider value={ui}><TooltipProvider>{children}</TooltipProvider></UiVersionProvider>
           <Toaster richColors closeButton />
           <PwaRegister />
         </ThemeProvider>

@@ -9,6 +9,7 @@ import { StatusPill } from "@/components/admin/status-pill";
 import { ResponsiveTable } from "@/components/admin/responsive-table";
 import { REMOVED_PREFIX, seatsGiven } from "@/lib/pro/waitlist";
 import { openWave, PRO_WAVES } from "@/lib/pro/waves";
+import { bfBonusMonth, shownGiven } from "@/lib/pro/black-friday";
 import { restoreFounderSeat } from "@/app/admin/app-actions";
 import { Button } from "@/components/ui/button";
 
@@ -42,7 +43,7 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
   const sentBy = new Map<string, string[]>();
   for (const n of notices) sentBy.set(n.accountId, [...(sentBy.get(n.accountId) ?? []), n.kind.replace("window_", "").replace("trial_", "")]);
   const accountOf = (r: (typeof rows)[number]) => r.accountId ?? accByEmail.get(r.email.toLowerCase()) ?? null;
-  const open = openWave(given);
+  const open = openWave(shownGiven(given));
   const confirmed = rows.filter((r) => r.confirmedAt);
   const failed = rows.filter((r) => r.mailError && !r.confirmedAt);
   // Released seats still count: the number is never handed out again (DEC-10).
@@ -81,6 +82,7 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
             { key: "email", header: "E-mail", primary: true, cell: (r) => <span className="break-all">{r.email.startsWith(REMOVED_PREFIX) ? "(removed by the person)" : r.email}</span> },
             { key: "seat", header: "Seat", cell: (r) => (r.confirmedAt ? (r.wave ? `G${r.wave} · ${r.seat}` : "Launch list") : "—") },
             { key: "st", header: "Status", cell: (r) => <StatusPill tone={r.forfeitedAt ? "danger" : r.confirmedAt ? "success" : r.mailError ? "danger" : "neutral"}>{r.forfeitedAt ? "Released" : r.confirmedAt ? "Confirmed" : r.mailError ? "Mail failed" : "Unconfirmed"}</StatusPill> },
+            { key: "bf", header: "Black Friday +1 month", cell: (r) => (r.confirmedAt && bfBonusMonth(r) ? "Yes" : "—") },
             { key: "src", header: "Source", cell: (r) => r.source ?? "—" },
             { key: "loc", header: "Lang", cell: (r) => r.locale },
             { key: "at", header: "Signed up / confirmed", cell: (r) => <span className="text-xs">{day(r.createdAt)} / {day(r.confirmedAt)}</span> },

@@ -4,6 +4,7 @@ import { sendMailStrict } from "@/lib/mailer";
 import { localizedUrl } from "@/lib/seo";
 import { fill, proCopy } from "./copy";
 import { openWave, placeFor, priceForWave, PRO_WAVES, tokenExpired } from "./waves";
+import { bfOn, nextPosition, shownGiven } from "./black-friday";
 import { prisma } from "@/lib/prisma";
 import { seatTransaction } from "@/lib/app/seats";
 import { founderWindowNotices, holdsSeat, keepsGroupPrice, windowState, type WindowAccount } from "./window";
@@ -62,14 +63,15 @@ export async function groupPriceFor(acc: WindowAccount & { id: string; email: st
   const state = windowState(ruled, row, now).kind;
   const lost = !!row?.wave && (state === "forfeited" || state === "closing");
   if (lost) {
-    const open = openWave(await seatsGiven(db));
+    const open = openWave(shownGiven(await seatsGiven(db), now));
     return { wave: open.wave, forfeited: true, closing: state === "closing", price: open.price };
   }
   return { wave: null, forfeited: false, price: priceForWave(null) };
 }
 
-export async function waitlistState() {
-  return openWave(await seatsGiven().catch(() => 0));
+/** The group open to new seats now: after the Black Friday deadline group 1 is closed to newcomers (black-friday.ts). */
+export async function waitlistState(now = new Date()) {
+  return openWave(shownGiven(await seatsGiven().catch(() => 0), now));
 }
 
 const eur = (cents: number, locale: string) => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(cents / 100);
@@ -169,7 +171,14 @@ export async function confirmToken(secret: string, now = new Date()): Promise<Co
         const row = await tx.proWaitlist.findUnique({ where: { tokenHash } });
         if (!row) return { state: "invalid" } as const;
         if (row.confirmedAt) return { state: "confirmed", wave: row.wave, seat: row.seat } as const;
-        const place = placeFor((await seatsGiven(tx)) + 1);
+        // Black Friday (2026-11-26): signed up before the deadline → group 1 while it has room, even when the e-mail is
+        // confirmed after midnight; signed up after it → group 2 onwards (black-friday.ts).
+        const given = await seatsGiven(tx);
+        let place = placeFor(nextPosition(given, row.consentAt));
+        if (bfOn(row.consentAt) && place?.wave !== 1) {
+          const lastInGroup1 = (await tx.proWaitlist.findFirst({ where: { wave: 1 }, orderBy: { seat: "desc" }, select: { seat: true } }))?.seat ?? 0;
+          if (lastInGroup1 < PRO_WAVES[0].size) place = { wave: 1, seat: lastInGroup1 + 1 };
+        }
         await tx.proWaitlist.update({ where: { id: row.id }, data: { confirmedAt: now, wave: place?.wave ?? null, seat: place?.seat ?? null } });
         return { state: "confirmed", wave: place?.wave ?? null, seat: place?.seat ?? null } as const;
       } finally {

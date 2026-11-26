@@ -38,9 +38,10 @@ describe("groupPriceFor", () => {
     rows.push(seat(1, { email: acc.email }));
     expect(await groupPriceFor(acc, at(2 * DAY), true)).toMatchObject({ wave: 1, forfeited: false, price: { month: 1900 } });
   });
-  it("founder past the window pays the open group (here group 1 still open → 19 €; group 2 open → 24 €)", async () => {
+  it("founder past the window pays the open group (after the Black Friday deadline group 1 is closed → 24 €)", async () => {
     rows.push(seat(1, { email: acc.email }));
-    expect(await groupPriceFor(acc, at(3 * DAY), true)).toMatchObject({ forfeited: true, price: { month: 1900 } });
+    // `at(3 * DAY)` is 4/12, past the 30/11 deadline (black-friday.ts): group 1 no longer takes newcomers.
+    expect(await groupPriceFor(acc, at(3 * DAY), true)).toMatchObject({ forfeited: true, wave: 2, price: { month: 2400 } });
     for (let n = 2; n <= 50; n++) rows.push(seat(n));
     expect(await groupPriceFor(acc, at(3 * DAY), true)).toMatchObject({ forfeited: true, wave: 2, price: { month: 2400 } });
   });

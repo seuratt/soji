@@ -16,6 +16,10 @@ type C = {
   loading: string;
   /** Default message of a required text control left empty (Combobox, APP-513). */
   required: string;
+  /** Live announcement of the number of results in a command list (CommandDialog, APP-514). */
+  results: string;
+  /** Same, with a single result. */
+  resultsOne: string;
 };
 
 export const LAYERS_COPY: Record<AppLocale, C> = {
@@ -31,6 +35,8 @@ export const LAYERS_COPY: Record<AppLocale, C> = {
     moreActions: "More actions",
     loading: "Loading…",
     required: "Fill in this field.",
+    results: "{n} results",
+    resultsOne: "1 result",
   },
   pt: {
     close: "Fechar",
@@ -44,6 +50,8 @@ export const LAYERS_COPY: Record<AppLocale, C> = {
     moreActions: "Mais ações",
     loading: "A carregar…",
     required: "Preenche este campo.",
+    results: "{n} resultados",
+    resultsOne: "1 resultado",
   },
   es: {
     close: "Cerrar",
@@ -57,5 +65,7 @@ export const LAYERS_COPY: Record<AppLocale, C> = {
     moreActions: "Más acciones",
     loading: "Cargando…",
     required: "Rellena este campo.",
+    results: "{n} resultados",
+    resultsOne: "1 resultado",
   },
 };

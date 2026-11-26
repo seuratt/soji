@@ -49,7 +49,7 @@ type Copy = {
     money: string;
   };
   bell: { title: string; empty: string; readAll: string };
-  palette: { title: string; placeholder: string; empty: string; applications: string; pages: string; actions: string; newApplication: string; importCv: string; addReminder: string };
+  palette: { title: string; placeholder: string; empty: string; applications: string; pages: string; actions: string; newApplication: string; importCv: string; compareJobs: string };
   top: { skip: string; search: string; notifications: string; theme: string; light: string; dark: string; system: string; collapse: string; account: string; signOut: string };
   side: {
     freeTitle: string;
@@ -110,7 +110,7 @@ export const APP_COPY: Record<AppLocale, Copy> = {
       money: "Money",
     },
     bell: { title: "Notifications", empty: "Nothing new.", readAll: "Mark all as read" },
-    palette: { title: "Search", placeholder: "Search pages, actions and applications…", empty: "No results.", applications: "Application", pages: "Page", actions: "Action", newApplication: "Add application", importCv: "Import from CV", addReminder: "Compare jobs" },
+    palette: { title: "Search", placeholder: "Search pages, actions and applications…", empty: "No results.", applications: "Application", pages: "Page", actions: "Action", newApplication: "Add application", importCv: "Import from CV", compareJobs: "Compare jobs" },
     top: { skip: "Skip to content", search: "Search…", notifications: "Notifications", theme: "Theme", light: "Light", dark: "Dark", system: "System", collapse: "Toggle sidebar", account: "Account", signOut: "Sign out" },
     side: {
       freeTitle: "Try SOJI Pro",
@@ -169,7 +169,7 @@ export const APP_COPY: Record<AppLocale, Copy> = {
       money: "Dinheiro",
     },
     bell: { title: "Notificações", empty: "Nada de novo.", readAll: "Marcar tudo como lido" },
-    palette: { title: "Pesquisa", placeholder: "Procurar páginas, ações e candidaturas…", empty: "Sem resultados.", applications: "Candidatura", pages: "Página", actions: "Ação", newApplication: "Adicionar candidatura", importCv: "Importar do CV", addReminder: "Comparar vagas" },
+    palette: { title: "Pesquisa", placeholder: "Procurar páginas, ações e candidaturas…", empty: "Sem resultados.", applications: "Candidatura", pages: "Página", actions: "Ação", newApplication: "Adicionar candidatura", importCv: "Importar do CV", compareJobs: "Comparar vagas" },
     top: { skip: "Saltar para o conteúdo", search: "Procurar…", notifications: "Notificações", theme: "Tema", light: "Claro", dark: "Escuro", system: "Sistema", collapse: "Mostrar ou esconder menu", account: "Conta", signOut: "Sair" },
     side: {
       freeTitle: "Experimenta o SOJI Pro",
@@ -228,7 +228,7 @@ export const APP_COPY: Record<AppLocale, Copy> = {
       money: "Dinero",
     },
     bell: { title: "Notificaciones", empty: "Nada nuevo.", readAll: "Marcar todo como leído" },
-    palette: { title: "Búsqueda", placeholder: "Buscar páginas, acciones y candidaturas…", empty: "Sin resultados.", applications: "Candidatura", pages: "Página", actions: "Acción", newApplication: "Añadir candidatura", importCv: "Importar del CV", addReminder: "Comparar ofertas" },
+    palette: { title: "Búsqueda", placeholder: "Buscar páginas, acciones y candidaturas…", empty: "Sin resultados.", applications: "Candidatura", pages: "Página", actions: "Acción", newApplication: "Añadir candidatura", importCv: "Importar del CV", compareJobs: "Comparar ofertas" },
     top: { skip: "Saltar al contenido", search: "Buscar…", notifications: "Notificaciones", theme: "Tema", light: "Claro", dark: "Oscuro", system: "Sistema", collapse: "Mostrar u ocultar menú", account: "Cuenta", signOut: "Cerrar sesión" },
     side: {
       freeTitle: "Prueba SOJI Pro",

@@ -173,7 +173,8 @@ export function paletteItems(c: Copy, base: string, hidden: string[] = []): Pale
     ...pages,
     { id: "act-new", label: c.palette.newApplication, group: c.palette.actions, href: `${base}/applications`, keywords: "application candidatura" },
     { id: "act-import", label: c.palette.importCv, group: c.palette.actions, href: `${base}/profile`, keywords: "cv upload" },
-    { id: "act-compare", label: c.palette.addReminder, group: c.palette.actions, href: `${base}/calculator`, keywords: "compare comparar" },
+    // Was labelled with the "add reminder" key (APP-514): it opens the calculator on its "Compare jobs" tab.
+    { id: "act-compare", label: c.palette.compareJobs, group: c.palette.actions, href: `${base}/calculator?tab=compare`, keywords: "compare comparar vagas jobs" },
   ];
 }
 

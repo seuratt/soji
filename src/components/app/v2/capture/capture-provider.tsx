@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { modalLayerOpen, typingTarget } from "../hooks/shortcuts";
 import { CaptureDialog, readLastType, type CapturePreset } from "./capture-dialog";
 import { initialType, type CaptureType } from "./capture-logic";
 
@@ -19,12 +20,6 @@ export function useCapture() {
 }
 
 /** true when the key press comes from a field or an open layer, where N must type a letter. */
-function typingTarget(e: KeyboardEvent) {
-  const t = e.target as HTMLElement | null;
-  if (!t) return false;
-  if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return true;
-  return !!t.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]');
-}
 
 /** `labels` is kept for the shell API (APP-511); the dialog reads its own copy (copy-capture.ts). */
 export function CaptureProvider({ children }: { labels?: unknown; children: React.ReactNode }) {
@@ -44,7 +39,7 @@ export function CaptureProvider({ children }: { labels?: unknown; children: Reac
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "n" || e.metaKey || e.ctrlKey || e.altKey || e.repeat || typingTarget(e)) return;
-      if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
+      if (modalLayerOpen()) return;
       e.preventDefault();
       openCapture();
     };

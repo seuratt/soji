@@ -21,7 +21,7 @@
    - [Cabeçalho de página: PageHeader, BackLink](#page-header)
    - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon](#estrutura)
    - [Controlos: Segmented, PageTabs, Field, Input, Select, Combobox, Checkbox](#controlos)
-   - [Camadas: Sheet, Dialog, AlertDialog, Menu, Toast](#camadas)
+   - [Camadas: Sheet, Dialog, AlertDialog, Menu, CommandDialog, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
    - [Internos](#internos)
 6. [Hooks](#hooks)
@@ -467,6 +467,26 @@ const panel = useUrlLayer("job");
 - **Exports:** `Menu` (não modal por omissão), `MenuTrigger`, `MenuContent` (alinhado ao fim), `MenuItem` (com `icon` e `danger`), `MenuCheckboxItem`, `MenuRadioGroup`, `MenuRadioItem`, `MenuLabel`, `MenuSeparator` e `MenuGroup`.
 - **Quando usar:** ⋯ das linhas e dos cabeçalhos, Filtros, Alertas, "Mover para…" e Ferramentas.
 
+#### CommandDialog · `v2/ui/command-dialog.tsx` · APP-514
+```tsx
+import { CommandDialog, commandMatches, type CommandGroup } from "@/components/app/v2/ui/command-dialog";
+
+const groups: CommandGroup[] = commandMatches(
+  [
+    { id: "go", label: c.groups.destinations, items: [{ id: "today", label: c.nav.today, icon: <Sun />, onSelect: () => router.push(base) }] },
+    { id: "apps", label: c.groups.applications, items: serverRows, filter: false },
+  ],
+  query,
+  { max: 5 },
+);
+<CommandDialog open={open} onOpenChange={setOpen} title={c.title} placeholder={c.placeholder} query={query} onQueryChange={setQuery} groups={groups} emptyText={c.empty} loading={searching} loadingText={c.searching} />
+```
+- **O que é:** caixa de pesquisa sobre comandos agrupados (o ⌘K do shell). Combobox ARIA 1.2 (o input) que controla uma listbox com grupos; `aria-activedescendant` segue ↓/↑ (dá a volta e salta itens desligados), Enter executa, Esc fecha. O foco fica sempre no input.
+- **Exports:** `CommandDialog`, os tipos `CommandItem` (`id`, `label`, `description?`, `icon?`, `keywords?`, `disabled?`, `onSelect`) e `CommandGroup` (`id`, `label`, `items`, `filter?`), e as funções puras `commandMatches(groups, query, { max })` (filtro sem acentos nem maiúsculas sobre `label`, `description` e `keywords`; grupos vazios saem; `filter: false` para resultados já filtrados no servidor) e `commandStep(items, from, dir)`.
+- **Comportamento:** quem chama filtra e passa os grupos; o item ativo volta ao primeiro sempre que os resultados mudam. O número de resultados é anunciado numa região `aria-live` (textos `results`/`resultsOne` da copy das camadas). `loading` mostra o texto de procura em vez do vazio.
+- **Layout:** o mesmo `Dialog`. No desktop: 600 px, preso a 12vh do topo e com altura fixa, para não saltar enquanto os resultados mudam. Abaixo de 900 px: folha de baixo com 85dvh, input a 16 px e itens de 48 px.
+- **Quando usar:** pesquisa global de comandos e destinos. **Quando não usar:** escolher um valor num formulário (é o `Combobox`) ou filtrar uma lista que está no ecrã (é um `Input` na barra da lista).
+
 #### Toast · `v2/ui/toast.tsx`
 ```tsx
 import { toast } from "@/components/app/v2/ui/toast";
@@ -534,7 +554,9 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 - **Conteúdo:** `<main id="app-main" tabIndex={-1}>` com largura máxima de 1120 px e margens `--v2-page-x` (16 px, ou 32 px a partir de 900 px). Ao mudar de página, o foco vai para o `main` sem scroll e o conteúdo entra com `v2-view-in`. O link "Saltar para o conteúdo" é o primeiro elemento focável.
 - **Nota do plano:** Grátis vê "7 dias de Pro grátis · Ver o que ganhas →" como link (escondida enquanto a configuração inicial não acabar, para Hoje ter um só primário); Pro e trial veem as preparações IA disponíveis com uma barra; só leitura vê o convite para renovar.
 - **Registar:** `useCapture().openCapture(tipo?, preset?)` (de `v2/capture/capture-provider.tsx`) abre o diálogo de registo a partir de qualquer ecrã. A tecla **N** faz o mesmo (com o último tipo usado), exceto quando se está a escrever num campo ou há uma camada aberta. Ver a secção Registar abaixo.
-- **Peças ainda v1:** o sino, a paleta ⌘K e os separadores de secção v1 entram pelo `src/components/app/shell-v2-bridge.tsx`, fora de `v2/`, para o shell nunca importar código v1. O sino e a paleta saem no APP-514. Os separadores v1 só aparecem nos destinos cujo ecrã v2 ainda não está pronto (§7.8).
+- **⌘K** (`v2/shell/command-palette-v2.tsx`, APP-514): abre com ⌘K / Ctrl+K, com a pesquisa da barra de topo e com a lupa do telemóvel (evento `soji:palette`). Como a tecla N, não abre por cima de outra camada modal (`modalLayerOpen` em `v2/hooks/shortcuts.ts`); com o próprio ⌘K aberto, ⌘K fecha-o. Grupos: **Ir para** (os 5 destinos), **Ações** (Registar ganho, horas, candidatura e lembrete, que chamam `openCapture`), **Ferramentas** (Plataformas, Trabalhos, Cofre, Relatório, O teu ano, Calculadora, Comparar vagas, Formas de receber, Conferência mensal, Agenda, Treino de entrevista, Esta proposta é segura?, Versões do CV, CV check, Revisão humana, Academy, Plano, Definições e Ajuda; as que a conta não tem, via `hidden`, ficam de fora), **Vagas** (vagas SOJI lidas uma vez por abertura e filtradas no browser; abrem `/jobs?job=`) e **Candidaturas** (pesquisa no servidor a partir de 2 letras, 200 ms depois de parar de escrever; abrem `/applications?app=`). As entradas fixas vêm de `paletteEntries(copy, base, hidden)` em `v2/shell/palette-items.ts`, testado.
+- **Sino** (`v2/shell/notifications-bell-v2.tsx`, APP-514): `Menu` da biblioteca com um cabeçalho, "Marcar tudo como lido" (item de menu, para as setas lá chegarem; o menu fica aberto e o item passa a "Tudo lido", desligado, até o menu fechar, para o foco não cair no `<body>`) e um item por notificação, com ícone por tipo (`BELL_ICON`), tempo relativo (`fmtRelative`) e negrito + ponto enquanto não lida. O botão mede 44 px no telemóvel, o ponto de não lidas é índigo e a contagem vai no nome acessível (`bellLabel`: "Notificações (2 novas)"). Mesmos dados do v1 (`getBell`, `readAllBell`), atualizados ao abrir e a cada 5 minutos.
+- **Peça ainda v1:** só os separadores de secção v1, que entram pelo `src/components/app/shell-v2-bridge.tsx`, fora de `v2/`, para o shell nunca importar código v1. Só aparecem nos destinos cujo ecrã v2 ainda não está pronto (§7.8); a ponte desaparece quando todos estiverem (APP-539).
 
 **Larguras: dois contentores e uma classe de dispositivo.**
 
@@ -573,6 +595,7 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 | `useDelayedFlag(isLoading, 300)` | Fica `true` só se a carga passar o tempo indicado. Serve para não piscar skeletons. |
 | `useLayersCopy()` | Textos das camadas na língua da App. |
 | `useAppWidth()` / `useAppFab()` | Classe de dispositivo (`narrow`, `compact`, `wide`) escrita pelo shell no `<body>`, e se o botão + está visível. `appWidthFor(px)` converte uma largura. Ver "Shell" no §5. |
+| `shortcuts.ts` | Regras dos atalhos globais (N = Registar, ⌘K = pesquisa): `modalLayerOpen(root, except?)` (há uma camada modal aberta? os atalhos nunca disparam por cima de outra), `typingTarget(e)` (a tecla foi para um campo, camada, menu ou lista) e `isSearchShortcut(e)`. Qualquer atalho novo usa estas funções. |
 | `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. |
 
 ---

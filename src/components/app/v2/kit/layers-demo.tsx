@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Bookmark, Copy, ExternalLink, Pencil, ShieldCheck, Trash2, Ellipsis } from "lucide-react";
+import { Bookmark, Copy, ExternalLink, Pencil, ShieldCheck, Trash2, Ellipsis, Sun, Search, Banknote, Clock, Settings } from "lucide-react";
 import { Button } from "../ui/button";
 import { Section } from "../ui/section";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "../ui/sheet";
@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog } from "../ui/alert-dialog";
 import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { CommandDialog, commandMatches, type CommandGroup } from "../ui/command-dialog";
 import { useUndoable } from "../hooks/use-undoable";
 import { useUrlLayer } from "../hooks/use-url-layer";
 
@@ -145,6 +146,8 @@ export function LayersDemo() {
         </div>
       </Section>
 
+      <CommandDemo onRun={add} />
+
       <Section title="Avisos (toast)">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <Button variant="secondary" data-testid="toast-plain" onClick={() => toast("Guardada em Candidaturas")}>Simples</Button>
@@ -213,5 +216,35 @@ export function LayersDemo() {
         />
       </Section>
     </div>
+  );
+}
+
+/** CommandDialog (APP-514): the same component as the ⌘K of the shell, with sample groups. */
+function CommandDemo({ onRun }: { onRun: (s: string) => void }) {
+  const [open, setOpen] = React.useState(false);
+  const [q, setQ] = React.useState("");
+  const item = (id: string, label: string, icon: React.ReactNode, extra: { description?: string; keywords?: string; disabled?: boolean } = {}) => ({ id, label, icon, ...extra, onSelect: () => onRun(`cmd:${id}`) });
+  const base: CommandGroup[] = [
+    { id: "go", label: "Ir para", items: [item("today", "Hoje", <Sun />), item("jobs", "Vagas", <Search />)] },
+    { id: "act", label: "Ações", items: [item("earning", "Registar ganho", <Banknote />, { keywords: "pagamento" }), item("hours", "Registar horas", <Clock />), item("off", "Ação indisponível", <Clock />, { disabled: true })] },
+    { id: "tools", label: "Ferramentas", items: [item("settings", "Definições", <Settings />, { description: "Conta, notificações e dados" })] },
+  ];
+  return (
+    <Section title="Comandos (CommandDialog)" meta="⌘K do shell">
+      <Button variant="secondary" data-testid="open-command" onClick={() => setOpen(true)}>Abrir comandos</Button>
+      <CommandDialog
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setQ("");
+        }}
+        title="Pesquisa"
+        placeholder="Procurar páginas e ações…"
+        query={q}
+        onQueryChange={setQ}
+        groups={commandMatches(base, q)}
+        emptyText="Sem resultados."
+      />
+    </Section>
   );
 }

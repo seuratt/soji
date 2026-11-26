@@ -53,6 +53,14 @@ describe("Button v2 (APP-504)", () => {
     expect(out).not.toContain('type="button"');
   });
 
+  it("asChild disabled without reason leaves the tab order and is aria-disabled", () => {
+    const out = renderToStaticMarkup(h(Button as never, { asChild: true, disabled: true }, h("a", { href: "/x" }, "Ir")));
+    expect(out).toContain('aria-disabled="true"');
+    expect(out).toContain('tabindex="-1"');
+    const soft = renderToStaticMarkup(h(Button as never, { asChild: true, disabledReason: "Porque não." }, h("a", { href: "/x" }, "Ir")));
+    expect(soft).not.toContain('tabindex="-1"');
+  });
+
   it("forced states are exposed for the kit", () => {
     expect(html({ force: "press" })).toContain('data-force="press"');
   });

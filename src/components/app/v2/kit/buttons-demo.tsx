@@ -58,12 +58,14 @@ export function ButtonsDemo() {
         </table>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3" data-kit="sizes">
+      <div className="flex flex-wrap items-center gap-3" data-kit="sizes">
         <Button size="sm"><Plus />Pequeno</Button>
         <Button><Plus />Médio</Button>
         <Button size="lg"><Sparkles />Grande</Button>
         <Button variant="secondary" size="sm"><Download />Descarregar</Button>
         <Button variant="icon" aria-label="Apagar"><Trash2 /></Button>
+        <Button asChild variant="secondary"><a href="#kit-buttons">Ligação</a></Button>
+        <Button asChild variant="secondary" disabled><a href="#kit-buttons" data-kit="link-off">Ligação desligada</a></Button>
       </div>
 
       <div className="flex flex-wrap items-start gap-6" data-kit="reasons">

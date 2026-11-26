@@ -406,6 +406,13 @@
   border-right-color: transparent;
   animation: v2-spin .7s linear infinite;
 }
+/* loading keeps the resting colour: no hover or pressed change */
+.soji-app[data-ui="v2"] .v2-btn--primary[data-loading] { background: var(--v2-brand-btn); }
+.soji-app[data-ui="v2"] .v2-btn--secondary[data-loading] { background: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-btn--ghost[data-loading],
+.soji-app[data-ui="v2"] .v2-btn--icon[data-loading],
+.soji-app[data-ui="v2"] .v2-btn--link[data-loading] { background: transparent; text-decoration: none; }
+.soji-app[data-ui="v2"] .v2-btn--danger[data-loading] { background: var(--v2-danger-btn); }
 .soji-app[data-ui="v2"] .v2-btn--secondary[data-loading] { --v2-btn-spin: var(--v2-fg); }
 .soji-app[data-ui="v2"] .v2-btn--ghost[data-loading],
 .soji-app[data-ui="v2"] .v2-btn--icon[data-loading],
@@ -418,9 +425,10 @@
 }
 
 /* disabled reason (below the button) and its tooltip variant */
-.soji-app[data-ui="v2"] .v2-btn-wrap { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
+.soji-app[data-ui="v2"] .v2-btn-wrap { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 100%; vertical-align: top; }
 .soji-app[data-ui="v2"] .v2-btn-wrap--block { display: flex; align-items: stretch; width: 100%; }
-.soji-app[data-ui="v2"] .v2-btn-reason { font-size: 12px; line-height: 16px; color: var(--v2-fg-3); text-align: center; }
+.soji-app[data-ui="v2"] .v2-btn-reason { font-size: 12px; line-height: 16px; color: var(--v2-fg-3); text-align: left; }
+.soji-app[data-ui="v2"] .v2-btn-wrap--block .v2-btn-reason { text-align: center; }
 .v2-tooltip {
   z-index: 70;
   max-width: 260px;

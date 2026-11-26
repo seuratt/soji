@@ -45,13 +45,12 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
   const soft = Boolean(disabledReason); // focusable, aria-disabled
   const Comp: React.ElementType = asChild ? Slot.Root : "button";
 
-  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+  // Capture phase: runs before any onClick, including a child's own handler when `asChild` (Slot calls the child's first).
+  const blockWhenOff = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (off || loading) {
       e.preventDefault();
       e.stopPropagation();
-      return;
     }
-    onClick?.(e);
   };
 
   const describedBy = [rest["aria-describedby"], soft ? reasonId : null].filter(Boolean).join(" ") || undefined;
@@ -68,9 +67,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       aria-busy={loading || undefined}
       disabled={!asChild && off && !soft ? true : undefined}
       aria-disabled={soft || (asChild && off) ? true : undefined}
+      tabIndex={asChild && off && !soft ? -1 : undefined}
       {...rest}
       aria-describedby={describedBy}
-      onClick={handleClick}
+      onClickCapture={blockWhenOff}
+      onClick={onClick}
     >
       {children}
     </Comp>

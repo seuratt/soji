@@ -37,4 +37,13 @@ describe("FloatingBar (APP-518)", () => {
     expect(bar).toContain("animation: v2-fbar-in var(--v2-dur-base) var(--v2-ease-out)");
     expect(CSS).toContain("@keyframes v2-fbar-in { from { opacity: 0; transform: translateY(20px); } }");
   });
+
+  it("lifts the toasts above itself (body data-app-fbar → useAppFloatingBar → Toaster offset)", () => {
+    const bar = readFileSync(path.join(process.cwd(), "src/components/app/v2/ui/floating-bar.tsx"), "utf8");
+    const toast = readFileSync(path.join(process.cwd(), "src/components/app/v2/ui/toast.tsx"), "utf8");
+    const width = readFileSync(path.join(process.cwd(), "src/components/app/v2/hooks/use-app-width.ts"), "utf8");
+    expect(bar).toContain("document.body.dataset.appFbar");
+    expect(width).toContain('"data-app-fbar"');
+    expect(toast).toContain("useAppFloatingBar()");
+  });
 });

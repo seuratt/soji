@@ -1889,7 +1889,7 @@
 .soji-app[data-ui="v2"] .v2-cmp-table :is(th, td) { padding: 12px 12px; border-top: 1px solid var(--v2-border); text-align: left; vertical-align: top; font-size: 14px; line-height: 20px; color: var(--v2-fg-2); overflow-wrap: anywhere; }
 .soji-app[data-ui="v2"] .v2-cmp-table thead th { border-top: 0; padding-top: 4px; color: var(--v2-fg); font-weight: 600; font-size: 15px; line-height: 22px; }
 .soji-app[data-ui="v2"] .v2-cmp-table thead th .v2-cmp-company { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--v2-fg-3); }
-.soji-app[data-ui="v2"] .v2-cmp-table tbody th { width: 136px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--v2-fg-3); background: var(--v2-surface-raised); overflow-wrap: normal; hyphens: auto; }
+.soji-app[data-ui="v2"] .v2-cmp-table tbody th { width: 136px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--v2-fg-3); background: var(--v2-surface-raised); overflow-wrap: normal; word-break: normal; hyphens: none; }
 .soji-app[data-ui="v2"] .v2-cmp-table thead td { width: 136px; border-top: 0; background: var(--v2-surface-raised); }
 .soji-app[data-ui="v2"] .v2-cmp-table tr[data-row="pay"] td { color: var(--v2-fg); font-weight: 550; }
 .soji-app[data-ui="v2"] .v2-cmp-table tr[data-row="open"] td { border-top: 0; padding-top: 4px; }
@@ -1897,8 +1897,8 @@
 .soji-app[data-ui="v2"] .v2-cmp-why { margin: 0; padding-left: 18px; list-style: disc; }
 .soji-app[data-ui="v2"] .v2-cmp-why li + li { margin-top: 2px; }
 .soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-cmp-table :is(tbody th, thead td) { position: sticky; left: 0; z-index: 1; }
-.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-cmp-table { min-width: calc(104px + var(--v2-cmp-cols, 2) * 156px); }
-.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-cmp-table :is(tbody th, thead td) { width: 104px; padding-left: 4px; padding-right: 8px; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-cmp-table { min-width: calc(120px + var(--v2-cmp-cols, 2) * 156px); }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-cmp-table :is(tbody th, thead td) { width: 120px; padding-left: 4px; padding-right: 8px; }
 @media (max-width: 899px) {
   .soji-app[data-ui="v2"]:not([data-app-w]) .v2-cmp-table :is(tbody th, thead td) { position: sticky; left: 0; z-index: 1; }
 }

@@ -15,6 +15,8 @@ import { useLayerOpen } from "./toast";
  * - **Hidden while a layer is open** (Sheet, Dialog, AlertDialog): `inert` and invisible, so it is not read or tabbed to.
  * - Enters with translateY 20 → 0 in `--v2-dur-base`; with reduced motion it just appears.
  * - A `role="region"` with `label`, so screen readers can find it; announce changes with your own live text inside.
+ * - **Toasts sit above it:** while visible it writes its height on `<body data-app-fbar>` (read by `useAppFloatingBar`),
+ *   and the v2 Toaster lifts its bottom offset by that height.
  *
  * Render it only while there is a selection (`open`), as the last child of the list's container.
  */
@@ -28,10 +30,24 @@ export type FloatingBarProps = {
 
 export function FloatingBar({ open, label, children, className }: FloatingBarProps) {
   const layer = useLayerOpen();
+  const ref = React.useRef<HTMLDivElement>(null);
+  const visible = open && !layer;
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!visible || !el) return;
+    const write = () => (document.body.dataset.appFbar = String(Math.ceil(el.getBoundingClientRect().height)));
+    write();
+    const ro = new ResizeObserver(write);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      delete document.body.dataset.appFbar;
+    };
+  }, [visible]);
   if (!open) return null;
   return (
     <div className="v2-fbar-wrap" data-slot="v2-floating-bar">
-      <div role="region" aria-label={label} className={cn("v2-fbar", className)} data-hidden={layer ? "" : undefined} inert={layer || undefined}>
+      <div ref={ref} role="region" aria-label={label} className={cn("v2-fbar", className)} data-hidden={layer ? "" : undefined} inert={layer || undefined}>
         {children}
       </div>
     </div>

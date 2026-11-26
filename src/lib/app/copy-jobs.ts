@@ -155,6 +155,8 @@ type C = {
       openJob: string;
       openJobLabel: string;
       unknown: string;
+      showAll: string;
+      showLess: string;
     };
   };
 };
@@ -302,10 +304,12 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         needTwo: "Tick at least 2 roles",
         title: "Compare {n} roles",
         tableCaption: "Roles side by side",
-        rows: { pay: "Pay", where: "Where", hours: "Hours", elig: "Can I apply?", fit: "Fit", why: "Why it fits you" },
+        rows: { pay: "Pay", where: "Where", hours: "Hours", elig: "Eligibility", fit: "Fit", why: "Why it fits you" },
         openJob: "Open",
         openJobLabel: "Open {title}",
         unknown: "Not stated",
+        showAll: "Show all ({n})",
+        showLess: "Show less",
       },
     },
   },
@@ -451,10 +455,12 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         needTwo: "Marca pelo menos 2 vagas",
         title: "Comparar {n} vagas",
         tableCaption: "Vagas lado a lado",
-        rows: { pay: "Tarifa", where: "Onde", hours: "Horas", elig: "Podes candidatar-te?", fit: "Compatibilidade", why: "Porque te serve" },
+        rows: { pay: "Tarifa", where: "Onde", hours: "Horas", elig: "Elegibilidade", fit: "Compatibilidade", why: "Porque te serve" },
         openJob: "Abrir",
         openJobLabel: "Abrir {title}",
         unknown: "Não indicado",
+        showAll: "Ver todos ({n})",
+        showLess: "Mostrar menos",
       },
     },
   },
@@ -600,10 +606,12 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         needTwo: "Marca al menos 2 ofertas",
         title: "Comparar {n} ofertas",
         tableCaption: "Ofertas lado a lado",
-        rows: { pay: "Tarifa", where: "Dónde", hours: "Horas", elig: "¿Puedes postularte?", fit: "Compatibilidad", why: "Por qué te encaja" },
+        rows: { pay: "Tarifa", where: "Dónde", hours: "Horas", elig: "Elegibilidad", fit: "Compatibilidad", why: "Por qué te encaja" },
         openJob: "Abrir",
         openJobLabel: "Abrir {title}",
         unknown: "No indicado",
+        showAll: "Ver todos ({n})",
+        showLess: "Mostrar menos",
       },
     },
   },

@@ -68,6 +68,33 @@ export function CompareBar({
   );
 }
 
+/** Pay cell: the formatted pay (the row's `tr[data-row="pay"]` CSS makes it fg 550), or "Não indicado" in fg-3. */
+export function PayCell({ job, c, locale }: { job: SojiJob; c: C; locale: string }) {
+  const pay = formatPay(job, locale);
+  return pay ? <>{pay}</> : <span className="text-v2-fg-3">{c.v2.compareUi.unknown}</span>;
+}
+
+/**
+ * "Onde" cell: the same App formatter as the row (pt-PT/es-ES names, computed on the server as `SojiJob.where`), short
+ * ("Áustria, Bélgica +40"); a long list expands in place with "Ver todos (42)" (aria-expanded) and folds back.
+ */
+export function WhereCell({ job, c, locale }: { job: SojiJob; c: C; locale: string }) {
+  const [all, setAll] = React.useState(false);
+  const id = React.useId();
+  const w = job.where ?? jobWhere(job, locale, c.v2);
+  if (!w.full) return <>{w.label}</>;
+  const n = w.full.split(", ").length;
+  const t = c.v2.compareUi;
+  return (
+    <>
+      <span id={id}>{all ? w.full : w.label}</span>{" "}
+      <Button variant="link" size="sm" aria-expanded={all} aria-controls={id} onClick={() => setAll((v) => !v)}>
+        {all ? t.showLess : t.showAll.replace("{n}", String(n))}
+      </Button>
+    </>
+  );
+}
+
 /**
  * Compare dialog (APP-518): a real `<table>` (column headers = roles with `scope="col"`, row headers = what is compared
  * with `scope="row"`), discreet label column (sticky on phones, where the table scrolls sideways), pay row emphasised.
@@ -107,11 +134,9 @@ export function CompareDialog({
   const cell = (j: SojiJob, row: string): React.ReactNode => {
     switch (row) {
       case "pay":
-        return formatPay(j, locale) ?? <span className="text-v2-fg-3">{t.unknown}</span>;
-      case "where": {
-        const w = j.where ?? jobWhere(j, locale, c.v2);
-        return w.full ?? w.label;
-      }
+        return <PayCell job={j} c={c} locale={locale} />;
+      case "where":
+        return <WhereCell job={j} c={c} locale={locale} />;
       case "hours": {
         if (!loaded) return <Skeleton width={64} height={14} />;
         const h = loaded[j.slug]?.hoursPerWeek;

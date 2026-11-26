@@ -4,7 +4,7 @@ import * as React from "react";
 import { Toaster as Sonner, toast as sonner, type ExternalToast } from "sonner";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { useLayersCopy } from "../hooks/use-layers-copy";
-import { useAppFab, useAppWidth } from "../hooks/use-app-width";
+import { useAppFab, useAppFloatingBar, useAppWidth } from "../hooks/use-app-width";
 import { OPEN_LAYER_SELECTOR } from "../hooks/toast-layer";
 
 /**
@@ -68,12 +68,15 @@ export function ToasterV2() {
   const width = useAppWidth();
   const fab = useAppFab();
   const narrow = width !== "wide";
-  const bottom = fab ? ABOVE_FAB : ABOVE_BAR;
+  // A visible FloatingBar (APP-518) lifts the toasts by its height + 8 px, so a toast never covers it.
+  const fbar = useAppFloatingBar();
+  const lift = fbar > 0 ? fbar + 8 : 0;
+  const bottom = lift ? `calc(${fab ? 152 : 88}px + ${lift}px + env(safe-area-inset-bottom))` : fab ? ABOVE_FAB : ABOVE_BAR;
   // With a layer open the toasts go to the top (APP-513 QA F2): a bottom sheet or dialog would hide them, and the
   // toaster stays clickable above the scrim (pointer-events in CSS, outside clicks ignored by the layers).
   const layer = useLayerOpen();
   const position = layer ? "top-center" : narrow ? "bottom-center" : "bottom-right";
-  const offset = layer ? { top: BELOW_TOP_BAR, left: 16, right: 16 } : narrow ? { bottom, left: 16, right: 16 } : 24;
+  const offset = layer ? { top: BELOW_TOP_BAR, left: 16, right: 16 } : narrow ? { bottom, left: 16, right: 16 } : lift ? { bottom: 24 + lift, right: 24 } : 24;
   return (
     <Sonner
       id={V2_TOASTER_ID}

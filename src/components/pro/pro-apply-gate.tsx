@@ -7,7 +7,7 @@ import { PopupShell } from "@/components/popup-shell";
 import { WaitlistForm, type WaitlistCopy } from "@/components/pro/pro-parts";
 import { fill, type ProCopy } from "@/lib/pro/copy";
 import { track } from "@/lib/track";
-import { applyRegisterHref, dailyCents, eurFromCents, hideProGateToday, rememberProSeat, skipProGate } from "@/lib/pro/gate-storage";
+import { applyRegisterHref, dailyCents, eurFromCents, hideProGateToday, skipProGate } from "@/lib/pro/gate-storage";
 
 /**
  * SOJI Pro popup on every "Apply" click (spec POPUP_PRO_CANDIDATAR_2026-11-26; Pedro: everyone, no A/B test). It never blocks the
@@ -126,7 +126,6 @@ function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: Ap
             {fill(c.perDay, { price: eurFromCents(dailyCents(gate.monthCents), gate.locale, 2) })} · {fill(c.terms, { month: eurFromCents(gate.monthCents, gate.locale, 0) })}
           </p>
           <WaitlistForm c={gate.copy.waitlist} locale={gate.locale} source="apply" job={job.ref} id="pro-apply-email" className="mt-3" onSent={() => {
-              rememberProSeat();
               setStep("saved");
               track("pro_popup_seat", { job: ref });
             }}

@@ -25,6 +25,15 @@ export function skipProGate(mode: "open" | "seat" = "seat"): boolean {
   }
 }
 
+/** Leaving the founder list (link in the e-mail) gives the popup back to this browser. */
+export function forgetProSeat() {
+  try {
+    window.localStorage.removeItem(SEAT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function rememberProSeat() {
   try {
     window.localStorage.setItem(SEAT_KEY, "1");

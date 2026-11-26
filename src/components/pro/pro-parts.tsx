@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { fill, type ProCopy } from "@/lib/pro/copy";
 import { joinProWaitlist } from "@/app/actions/pro-waitlist";
+import { rememberProSeat } from "@/lib/pro/gate-storage";
 
 type JoinError = "email" | "consent" | "rate" | "mail" | "server";
 
@@ -46,7 +47,11 @@ export function WaitlistForm({ c, locale, source, job, onSent, className, id = "
         start(async () => {
           const r = await joinProWaitlist(fd);
           setState(r.ok ? "sent" : r.error);
-          if (r.ok) onSent?.();
+          if (r.ok) {
+            // Any founder sign-up (the /pro page too): the apply popup stops asking this browser for a seat.
+            rememberProSeat();
+            onSent?.();
+          }
         });
       }}
     >

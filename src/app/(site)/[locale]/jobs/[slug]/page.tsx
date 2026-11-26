@@ -11,6 +11,8 @@ import { NewsletterForm } from "@/components/newsletter-form";
 import { JobCard } from "@/components/job-card";
 import { ShareButtons } from "@/components/share-buttons";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
+import { jobPageTitle } from "@/lib/job-title";
+import { getExperimentConfig } from "@/lib/experiments";
 import { TrackLink } from "@/components/track-link";
 import { SaveJobButton } from "@/components/save-job-button";
 import { JobTrackButtons } from "@/components/app/job-track-buttons";
@@ -53,8 +55,14 @@ export async function generateMetadata({
   const job = await getJobBySlug(slug, locale);
   if (!job) return {};
 
-  // Language-neutral format (no English "at" in the PT/ES/FR/DE/IT titles).
-  const title = `${job.translation?.title} (${job.company})`;
+  // A: language-neutral "Title (Platform)". B (experiment e8, traffic plan P4): remote, pay and where in the title.
+  const exp = (await getExperimentConfig().catch(() => null))?.["e8-job-titles"] ?? { on: false, split: 0 };
+  const place = describeLocation(job.location, job.remote, locale);
+  const title = jobPageTitle(
+    { slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, remote: job.remote, salaryMin: job.salaryMin, salaryMax: job.salaryMax, salaryCurrency: job.salaryCurrency, where: job.remote ? place.shortLabel : place.label },
+    locale,
+    exp,
+  );
   // SOJI Pro early access: the page exists but stays out of the index until the job is public.
   if (job.earlyUntil) return { title, robots: { index: false, follow: true } };
   if (!isJobOpen(job)) {

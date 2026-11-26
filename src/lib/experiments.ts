@@ -9,6 +9,7 @@ export const EXPERIMENTS = [
   { id: "e5-cookie-banner", label: "E5 · Cookie banner", a: "current", b: "compact", metric: "accept rate + mobile engagement" },
   { id: "e7-popup-kind", label: "E7 · Popup kind", a: "CV check", b: "newsletter", metric: "newsletter_signup + cv_submit per 100 sessions (guard-rail: apply_click)" },
   { id: "e6-titles", label: "E6 · Article titles", a: "current", b: "new", metric: "Search Console CTR (3 articles)" },
+  { id: "e8-job-titles", label: "E8 · Job page titles", a: "Title (Platform)", b: "Remote Title — $X/h, Where (Platform)", metric: "Search Console CTR of job pages, A vs B, 28 days (pages split by slug, the share is of pages)" },
 ] as const;
 
 export type ExperimentId = (typeof EXPERIMENTS)[number]["id"];

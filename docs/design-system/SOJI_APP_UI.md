@@ -556,7 +556,12 @@ toast.success("Ganho registado");
 toast.error("Não foi possível guardar", { action: { label: "Tentar outra vez", onClick: retry } });
 ```
 - **Duração e posição:** dura 3,2 s. Com ação ("Desfazer", "Tentar outra vez"), **8 s de tempo não atendido** (APP-520 QA I3): o relógio para enquanto o rato ou o foco estão dentro dos avisos e enquanto há uma camada modal aberta (Sheet, Dialog, AlertDialog: por exemplo o diálogo de contratação logo a seguir a mover), e continua com o tempo que faltava quando todos os motivos passam (`v2/hooks/toast-timers.ts`, `createToastTimers`, testado; o sonner recebe `duration: Infinity` e quem fecha é este relógio). Fica no canto inferior direito no desktop e acima da barra inferior no telemóvel. Com uma `FloatingBar` visível, sobe a altura da barra + 8 px (APP-518).
-- **Com uma camada aberta** (Sheet, Dialog ou AlertDialog): os avisos passam para o topo do ecrã, por baixo da barra de topo, e continuam clicáveis por cima do scrim. Um Desfazer pendente nunca se perde. `useLayerOpen()` (no mesmo ficheiro) diz se há uma camada aberta; as camadas ignoram cliques e foco vindos de um aviso (`keepLayerOnToast` e `withToastGuard` em `v2/hooks/toast-layer.ts`), por isso clicar num aviso não fecha o diálogo.
+- **Com uma camada aberta** (APP-543), os avisos continuam clicáveis por cima do scrim e nunca tapam o cabeçalho de um painel:
+  - **Dialog ou AlertDialog** (ao centro): topo do ecrã, por baixo da barra de topo.
+  - **Sheet lateral com espaço à esquerda** (≥ largura do aviso + 2 × 24 px, por exemplo a 1440): em baixo, centrado na área livre à esquerda do painel, fora dele.
+  - **Sheet sem esse espaço** (ecrã inteiro no telemóvel e no tablet, ou uma janela de computador estreita): logo acima do rodapé fixo do painel; sem rodapé, a 16 px do fundo.
+  - A regra é uma função pura, `layerToastPlacement(layer, viewport)` em `v2/hooks/toast-layer.ts`, testada; o `ToasterV2` lê a camada aberta do DOM (`readOpenLayer`) e acrescenta a classe `v2-toaster--top | --beside-sheet | --above-footer`. Demo no kit: Painel (Sheet) → Guardar.
+- **Camadas e cliques nos avisos:** Um Desfazer pendente nunca se perde. `useLayerOpen()` (no mesmo ficheiro) diz se há uma camada aberta; as camadas ignoram cliques e foco vindos de um aviso (`keepLayerOnToast` e `withToastGuard` em `v2/hooks/toast-layer.ts`), por isso clicar num aviso não fecha o diálogo.
 - **`ToasterV2`:** já está montado no layout raiz, para quem está em v2.
 - **Importação:** nunca se importa `toast` de `"sonner"` diretamente no v2.
 - **Para apagar ou mudar estado:** usar `useUndoable`, que cria o aviso com Desfazer.

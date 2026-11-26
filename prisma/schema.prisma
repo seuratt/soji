@@ -1777,6 +1777,33 @@ model TechJobApply {
 }
 
 /// Crawl cursor per source, so each cron call reads a slice of boards within the host's request time limit.
+/// Workday list memory for Tech & Startups (workday/sync.ts): every remote role seen on a Workday site's list. The list is read
+/// every 2 days without descriptions; a role's detail is read once (pending → stored/skipped) and again only to confirm it left.
+model WorkdayPosting {
+  id          String    @id @default(cuid())
+  /// sha1 of `${site}${path}`.
+  key         String    @unique @db.VarChar(40)
+  /// "tenant/site".
+  site        String    @db.VarChar(120)
+  path        String    @db.VarChar(600)
+  title       String    @db.VarChar(300)
+  /// pending (detail not read yet) | stored (a TechJob holds it) | skipped (not remote or not a role) | closed
+  state       String    @default("pending") @db.VarChar(12)
+  /// TechJob.externalId once stored (several postings can share one role: same requisition on two sites, or grouped copies).
+  externalId  String?   @db.VarChar(191)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime
+  /// Complete list scans in a row without this posting.
+  missCount   Int       @default(0)
+  /// Set when a complete scan missed it: the next slice reads its detail to confirm it left.
+  checkAt     DateTime?
+
+  @@index([state])
+  @@index([site])
+  @@index([checkAt])
+  @@index([externalId])
+}
+
 model TechCrawlState {
   source     String    @id @db.VarChar(16)
   cursor     Int       @default(0)

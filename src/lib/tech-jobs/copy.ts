@@ -10,7 +10,7 @@ const en = {
   proCta: "See SOJI Pro",
   listTitle: "Remote jobs at tech companies and startups",
   listMetaTitle: "Remote tech & startup jobs",
-  listIntro: "Remote roles read twice a day from the companies' own career sites (Greenhouse, Lever, Ashby, Personio and Recruitee). You apply on the company's site.",
+  listIntro: "Remote roles read from the companies' own career sites (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio and Recruitee), checked at least every 2 days. You apply on the company's site.",
   listHow: "Each role links to the original posting. A role that disappears from the company's site is removed here.",
   highlightTitle: "Open to more than the US",
   highlightBody: "Newest roles open to applicants in any country, in Latin America or in Europe.",
@@ -64,7 +64,7 @@ const pt: Copy = {
   proBody: "A SOJI Pro compara os países que esta vaga aceita com o teu e, todas as semanas, traz-te as vagas abertas que combinam com o teu perfil.",
   proCta: "Ver a SOJI Pro",
   listMetaTitle: "Vagas remotas tech e startups",
-  listIntro: "Vagas remotas lidas duas vezes por dia nos sites de carreiras das próprias empresas (Greenhouse, Lever, Ashby, Personio e Recruitee). Candidatas-te no site da empresa.",
+  listIntro: "Vagas remotas lidas nos sites de carreiras das próprias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio e Recruitee), verificadas pelo menos de 2 em 2 dias. Candidatas-te no site da empresa.",
   listHow: "Cada vaga liga ao anúncio original. Uma vaga que desaparece do site da empresa sai daqui.",
   highlightTitle: "Abertas a mais do que os EUA",
   highlightBody: "As vagas mais recentes abertas a candidatos de qualquer país, da América Latina ou da Europa.",
@@ -117,7 +117,7 @@ const es: Copy = {
   proBody: "SOJI Pro compara los países que acepta esta oferta con el tuyo y, cada semana, te trae las ofertas abiertas que encajan con tu perfil.",
   proCta: "Ver SOJI Pro",
   listMetaTitle: "Empleos remotos tech y startups",
-  listIntro: "Ofertas remotas leídas dos veces al día en las webs de empleo de las propias empresas (Greenhouse, Lever, Ashby, Personio y Recruitee). Te postulas en la web de la empresa.",
+  listIntro: "Ofertas remotas leídas en las webs de empleo de las propias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio y Recruitee), revisadas al menos cada 2 días. Te postulas en la web de la empresa.",
   listHow: "Cada oferta enlaza al anuncio original. Una oferta que desaparece de la web de la empresa sale de aquí.",
   highlightTitle: "Abiertas a más que EE. UU.",
   highlightBody: "Las ofertas más recientes abiertas a candidatos de cualquier país, de América Latina o de Europa.",
@@ -162,4 +162,4 @@ const es: Copy = {
 export const techCopy = (locale: string): Copy => (locale === "pt" ? pt : locale === "es" ? es : en);
 /** Locales whose listing is indexed (the App's languages); the role pages are indexed in English only. */
 export const TECH_LIST_INDEXED = ["en", "pt", "es"];
-export const ATS_NAME: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", personio: "Personio", recruitee: "Recruitee", smartrecruiters: "SmartRecruiters" };
+export const ATS_NAME: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", personio: "Personio", recruitee: "Recruitee", smartrecruiters: "SmartRecruiters", workday: "Workday" };

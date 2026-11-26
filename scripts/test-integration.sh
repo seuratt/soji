@@ -33,6 +33,7 @@ mysql_suite SOJI_APP142_TEST soji_app142_test src/lib/app-segments.integration.t
 mysql_suite SOJI_APP147_TEST soji_app147_test src/lib/app/subscription-changes.integration.test.ts
 mysql_suite SOJI_TRANSITION_TEST soji_transition_test src/lib/app/transition.integration.test.ts
 mysql_suite SOJI_TECH_JOBS_TEST soji_tech_jobs_test src/lib/tech-jobs/tech-jobs.integration.test.ts
+mysql_suite SOJI_TECH_WORKDAY_TEST soji_tech_workday_test src/lib/tech-jobs/workday/workday.integration.test.ts
 mysql_suite SOJI_MONTHLY_MYSQL_TEST soji_monthly_value_test src/lib/app/statement.integration.test.ts src/lib/app/weekly
 mysql_suite SOJI_FOUNDER_MYSQL_TEST soji_founder_047_test src/lib/app/account-export.integration.test.ts src/lib/app/founder-launch.integration.test.ts
 if [ "${SKIP_POSTGRES:-0}" != 1 ]; then

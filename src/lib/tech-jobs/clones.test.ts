@@ -84,3 +84,10 @@ describe("variantList", () => {
     expect(variantList("x")).toEqual([]);
   });
 });
+
+describe("baseTitle 2-letter segments", () => {
+  it("keeps a title word that looks like a country code", () => {
+    expect(baseTitle("Engineer - AI", "Remote, USA")).toBe("Engineer - AI");
+    expect(baseTitle("Engineer - BR", "São Paulo, BR")).toBe("Engineer");
+  });
+});

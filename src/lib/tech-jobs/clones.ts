@@ -24,8 +24,12 @@ function isPlace(segment: string, location: string): boolean {
   if (PLACE_WORD.test(s)) return true;
   if (location && location.toLowerCase().includes(s.toLowerCase()) && s.length >= 3) return true;
   const words = s.split(/\s+/);
-  // A 2-letter word is a country code only when it is the whole segment ("BR"); inside a phrase it is a word ("AI Data").
-  if (words.length > 1 && words.some((w) => w.replace(/[^A-Za-z]/g, "").length <= 2)) return false;
+  // A 2-letter word is a country code only when it is the whole segment and the location says it too ("… - BR" in Brazil);
+  // inside a phrase, or alone without that, it is a title word ("AI Data", "Engineer - AI", not Anguilla).
+  if (words.some((w) => w.replace(/[^A-Za-z]/g, "").length <= 2)) {
+    if (words.length > 1) return false;
+    return new RegExp(`\\b${s.replace(/[^A-Za-z]/g, "")}\\b`, "i").test(location);
+  }
   const c = countriesFromLocation(s);
   // A country or city the eligibility parser recognises, and nothing else in the segment (so "German Speaker" stays a title).
   return (c === "worldwide" || c.length > 0) && words.length <= 4 && !/\b(speaker|speaking|language|native|fluent|bilingual)\b/i.test(s);
@@ -62,6 +66,9 @@ function similarity(a: Set<string>, b: Set<string>): number {
   for (const w of a) if (b.has(w)) common++;
   return common / (a.size + b.size - common);
 }
+
+/** True when two descriptions are close enough to be copies of one posting (used by the Workday reader). */
+export const sameDescription = (a: string, b: string) => similarity(wordSet(a), wordSet(b)) >= CLONE_SIMILARITY;
 
 /** Copies must share this much of their description. Measured 2026-11-26: same-title postings below 0.6 are other teams or roles. */
 export const CLONE_SIMILARITY = 0.6;

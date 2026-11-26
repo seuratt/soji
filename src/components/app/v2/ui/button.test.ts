@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Button, buttonClasses } from "./button";
+
+const html = (props: Record<string, unknown>, label = "Guardar") => renderToStaticMarkup(h(Button as never, props, label));
+
+describe("Button v2 (APP-504)", () => {
+  it("composes variant, size and block classes", () => {
+    expect(buttonClasses({})).toBe("v2-btn v2-btn--primary");
+    expect(buttonClasses({ variant: "secondary", size: "sm", block: true })).toBe("v2-btn v2-btn--secondary v2-btn--sm v2-btn--block");
+    expect(buttonClasses({ variant: "icon", size: "lg" })).toBe("v2-btn v2-btn--icon v2-btn--lg");
+  });
+
+  it("is a type=button by default and never uses the shadcn opacity classes", () => {
+    const out = html({});
+    expect(out).toContain('type="button"');
+    expect(out).toContain('data-variant="primary"');
+    expect(out).not.toMatch(/opacity|disabled:/);
+  });
+
+  it("plain disabled is natively disabled", () => {
+    const out = html({ disabled: true });
+    expect(out).toContain('disabled=""');
+    expect(out).not.toContain("aria-disabled");
+  });
+
+  it("disabledReason keeps the button focusable and describes it with a visible text below", () => {
+    const out = html({ disabledReason: "Sem quota esta semana." });
+    expect(out).not.toMatch(/\sdisabled=""/);
+    expect(out).toContain('aria-disabled="true"');
+    const id = /aria-describedby="([^"]+)"/.exec(out)?.[1];
+    expect(id).toBeTruthy();
+    expect(out).toContain(`<span id="${id}" class="v2-btn-reason">Sem quota esta semana.</span>`);
+  });
+
+  it("tooltip placement still has an always-present description for screen readers", () => {
+    const out = html({ variant: "icon", "aria-label": "Registar horas", disabledReason: "Sem trabalhos ativos.", reasonPlacement: "tooltip" }, "");
+    const id = /aria-describedby="([^"]+)"/.exec(out)?.[1];
+    expect(out).toContain(`<span id="${id}" class="sr-only">Sem trabalhos ativos.</span>`);
+    expect(out).toContain('aria-label="Registar horas"');
+  });
+
+  it("loading sets aria-busy and the loading hook for the spinner", () => {
+    const out = html({ loading: true });
+    expect(out).toContain('aria-busy="true"');
+    expect(out).toContain('data-loading=""');
+  });
+
+  it("asChild renders the child element with the button classes", () => {
+    const out = renderToStaticMarkup(h(Button as never, { asChild: true, variant: "secondary" }, h("a", { href: "/app/jobs" }, "Ver vagas")));
+    expect(out).toMatch(/^<a [^>]*class="v2-btn v2-btn--secondary"/);
+    expect(out).not.toContain('type="button"');
+  });
+
+  it("forced states are exposed for the kit", () => {
+    expect(html({ force: "press" })).toContain('data-force="press"');
+  });
+});

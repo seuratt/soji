@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createElement as h } from "react";
+import { createElement as h, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { List } from "./list";
 import { Panel } from "./panel";
@@ -42,6 +42,23 @@ describe("Row element kind (APP-505)", () => {
     expect(out.match(/<span class="v2-row-dot" aria-hidden="true">·<\/span>/g)).toHaveLength(2);
     expect(out).toContain('class="v2-row-meta-in"');
     expect(out).toContain("v2-row-chevron");
+  });
+
+  it("meta is always a list of items, whatever its shape (string, element, fragment, array)", () => {
+    const shapes: [unknown, number][] = [
+      ["Sem ação: linha estática", 1],
+      [h("b", null, "45 US$/h"), 1],
+      [h(Fragment, null, "a", " b"), 1],
+      [["Mercor", "há 2 dias", null, ""], 2],
+    ];
+    for (const [meta, n] of shapes) {
+      const out = html(h(Row, { title: "T", meta: meta as never }));
+      expect(out).toContain('<span class="v2-row-meta-in">');
+      expect(out.match(/class="v2-row-mi"/g)).toHaveLength(n);
+      // nothing sits directly in the shifted box outside an item
+      expect(out).toMatch(/<span class="v2-row-meta-in"><span class="v2-row-mi">/);
+    }
+    expect(html(h(Row, { title: "T", meta: "" }))).not.toContain("v2-row-meta");
   });
 
   it("accessible name is the title; meta and trailing are the description (button, link and stretched)", () => {

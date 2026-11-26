@@ -62,19 +62,18 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
   const stretched = actionable && Boolean(hoverActions || hasControls);
   const nativeTitle = titleText ?? (typeof title === "string" ? title : undefined);
 
-  const metaNode = Array.isArray(meta)
-    ? meta
-        .filter((m) => m !== null && m !== undefined && m !== false && m !== "")
-        .map((m, i) => (
-          <span key={i} className="v2-row-mi">
-            <span className="v2-row-dot" aria-hidden>
-              ·
-            </span>
-            {m}
-          </span>
-        ))
-    : meta;
-  const hasMeta = metaNode != null && (!Array.isArray(metaNode) || metaNode.length > 0);
+  // Always a list: a single node becomes one item, so it gets the same 18 px gap the clipping box takes back
+  // (otherwise its first letters would be cut). The first item's separator is the one that is clipped.
+  const metaItems = (Array.isArray(meta) ? meta : [meta]).filter((m) => m !== null && m !== undefined && m !== false && m !== "");
+  const metaNode = metaItems.map((m, i) => (
+    <span key={i} className="v2-row-mi">
+      <span className="v2-row-dot" aria-hidden>
+        ·
+      </span>
+      {m}
+    </span>
+  ));
+  const hasMeta = metaNode.length > 0;
 
   const hasTrailing = trailing != null || actionLabel != null;
   // Accessible name = the title; meta and the trailing status (eligibility, action label) are the description.

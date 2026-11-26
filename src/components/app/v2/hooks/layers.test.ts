@@ -1,0 +1,121 @@
+import { describe, expect, it, vi } from "vitest";
+import { createUndoable, type UndoToastApi } from "./undoable";
+import { layerHref } from "./url-layer";
+
+const copy = { undo: "Desfazer", undone: "Reposto", retry: "Tentar outra vez", failed: "Falhou", undoFailed: "Não desfez" };
+
+function fakeToast() {
+  const shown: { kind: "show" | "error"; message: string; action?: { label: string; onClick: () => void }; tone?: string }[] = [];
+  const api: UndoToastApi = {
+    show: (message, o) => void shown.push({ kind: "show", message, action: o?.action, tone: o?.tone }),
+    error: (message, o) => void shown.push({ kind: "error", message, action: o?.action }),
+  };
+  return { api, shown };
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe("createUndoable (APP-507)", () => {
+  it("runs the action at once and offers Desfazer", async () => {
+    const { api, shown } = fakeToast();
+    const doFn = vi.fn();
+    const ok = await createUndoable(api, copy)({ do: doFn, undo: vi.fn(), message: "Apagado" });
+    expect(ok).toBe(true);
+    expect(doFn).toHaveBeenCalledTimes(1);
+    expect(shown[0]).toMatchObject({ kind: "show", message: "Apagado", action: { label: "Desfazer" } });
+  });
+
+  it("Desfazer calls the inverse once even when clicked twice, then says Reposto", async () => {
+    const { api, shown } = fakeToast();
+    let resolve!: () => void;
+    const undo = vi.fn(() => new Promise<void>((r) => (resolve = r)));
+    await createUndoable(api, copy)({ do: vi.fn(), undo, message: "Apagado" });
+    shown[0].action!.onClick();
+    shown[0].action!.onClick();
+    resolve();
+    await flush();
+    shown[0].action!.onClick();
+    await flush();
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(shown.at(-1)).toMatchObject({ kind: "show", message: "Reposto", tone: "success" });
+  });
+
+  it("a failing action shows an error with Tentar outra vez, which runs it again", async () => {
+    const { api, shown } = fakeToast();
+    const doFn = vi.fn().mockRejectedValueOnce(new Error("x")).mockResolvedValueOnce(undefined);
+    const ok = await createUndoable(api, copy)({ do: doFn, undo: vi.fn(), message: "Apagado" });
+    expect(ok).toBe(false);
+    expect(shown[0]).toMatchObject({ kind: "error", message: "Falhou", action: { label: "Tentar outra vez" } });
+    shown[0].action!.onClick();
+    await flush();
+    expect(doFn).toHaveBeenCalledTimes(2);
+    expect(shown.at(-1)).toMatchObject({ kind: "show", message: "Apagado" });
+  });
+
+  it("a failing undo shows an error and lets the person try once more", async () => {
+    const { api, shown } = fakeToast();
+    const undo = vi.fn().mockRejectedValueOnce(new Error("x")).mockResolvedValueOnce(undefined);
+    await createUndoable(api, copy)({ do: vi.fn(), undo, message: "Apagado", undoneMessage: "Voltou" });
+    shown[0].action!.onClick();
+    await flush();
+    expect(shown.at(-1)).toMatchObject({ kind: "error", message: "Não desfez", action: { label: "Desfazer" } });
+    shown.at(-1)!.action!.onClick();
+    await flush();
+    expect(undo).toHaveBeenCalledTimes(2);
+    expect(shown.at(-1)).toMatchObject({ message: "Voltou" });
+  });
+
+  it("uses a custom error message", async () => {
+    const { api, shown } = fakeToast();
+    await createUndoable(api, copy)({ do: () => Promise.reject(new Error()), undo: vi.fn(), message: "x", errorMessage: "Não apagou" });
+    expect(shown[0].message).toBe("Não apagou");
+  });
+});
+
+describe("layerHref (APP-507)", () => {
+  it("sets, replaces and removes the parameter, keeping the others in order", () => {
+    expect(layerHref("/pt/app/jobs", "view=all&q=qa", "job", "a-b")).toBe("/pt/app/jobs?view=all&q=qa&job=a-b");
+    expect(layerHref("/pt/app/jobs", "?view=all&job=x", "job", "y")).toBe("/pt/app/jobs?view=all&job=y");
+    expect(layerHref("/pt/app/jobs", "view=all&job=x", "job", null)).toBe("/pt/app/jobs?view=all");
+    expect(layerHref("/pt/app/jobs", "job=x", "job", null)).toBe("/pt/app/jobs");
+    expect(layerHref("/pt/app", "", "app", "12")).toBe("/pt/app?app=12");
+  });
+});
+
+import { chooseFocus, FALLBACK_SELECTORS } from "./focus-return";
+
+const el = (connected = true) => ({ isConnected: connected, focus: vi.fn() });
+
+describe("chooseFocus (APP-507, QA O2)", () => {
+  it("prefers an explicit target that is still in the page", () => {
+    const after = el();
+    expect(chooseFocus({ active: el(), isBody: false, after, fallback: el() })).toBe(after);
+  });
+  it("leaves focus alone when the focused element still exists", () => {
+    expect(chooseFocus({ active: el(), isBody: false, fallback: el() })).toBeNull();
+  });
+  it("falls back when the focused element was removed or focus is on <body>", () => {
+    const fb = el();
+    expect(chooseFocus({ active: el(false), isBody: false, fallback: fb })).toBe(fb);
+    expect(chooseFocus({ active: null, isBody: true, fallback: fb })).toBe(fb);
+    expect(chooseFocus({ active: el(), isBody: true, after: el(false), fallback: fb })).toBe(fb);
+  });
+  it("does nothing when there is no fallback", () => {
+    expect(chooseFocus({ active: null, isBody: true, fallback: null })).toBeNull();
+  });
+  it("fallback order: v2 main, v1 main, page h1, main", () => {
+    expect(FALLBACK_SELECTORS).toEqual(["#main", "#app-main", "main h1", "h1", "main"]);
+  });
+});
+
+describe("createUndoable refocus (APP-507, QA O2)", () => {
+  it("asks to refocus with focusAfter after a successful action, never after a failure", async () => {
+    const { api } = fakeToast();
+    const refocus = vi.fn();
+    const after = () => null;
+    await createUndoable(api, copy, refocus)({ do: vi.fn(), undo: vi.fn(), message: "x", focusAfter: after });
+    expect(refocus).toHaveBeenCalledWith(after);
+    refocus.mockClear();
+    await createUndoable(api, copy, refocus)({ do: () => Promise.reject(new Error()), undo: vi.fn(), message: "x" });
+    expect(refocus).not.toHaveBeenCalled();
+  });
+});

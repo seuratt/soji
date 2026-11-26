@@ -53,6 +53,15 @@ export function useNarrowSelect() {
 
 export const SELECT_DEFAULT_INVALID = "Escolhe uma opção.";
 
+/**
+ * Value handed to Radix: always a string, so the Root is controlled from the first render. `""` shows the placeholder
+ * (Radix `shouldShowPlaceholder`). Passing `undefined` first and a value later made Radix warn about switching from
+ * uncontrolled to controlled on the first pick.
+ */
+export function radixSelectValue(value: string | null | undefined): string {
+  return value ?? "";
+}
+
 export function Select<T extends string = string>({
   options, value, onValueChange, placeholder, id: idProp, name, disabled, invalid, required, "aria-label": ariaLabel, className, force,
 }: SelectProps<T>) {
@@ -127,7 +136,7 @@ export function Select<T extends string = string>({
           <ChevronDown className="v2-select-chev" aria-hidden="true" />
         </div>
       ) : (
-        <SelectPrimitive.Root value={value || undefined} onValueChange={change} disabled={off} required={isRequired} name={name}>
+        <SelectPrimitive.Root value={radixSelectValue(value)} onValueChange={change} disabled={off} required={isRequired} name={name}>
           <SelectPrimitive.Trigger
             ref={(el) => {
               controlRef.current = el;

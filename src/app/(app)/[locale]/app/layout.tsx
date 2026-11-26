@@ -14,6 +14,7 @@ import { getAppSettings } from "@/lib/app/settings";
 import { uiQueryFromPath, uiVersion } from "@/lib/app/ui-version";
 import { getLearner } from "@/lib/academy/session";
 import { UiVersionProvider } from "@/components/app/v2/ui-version-context";
+import { ToasterV2 } from "@/components/app/v2/ui/toast";
 import "../../app.css";
 
 /**
@@ -57,6 +58,7 @@ export default async function AppRootLayout({ children, params }: { children: Re
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <UiVersionProvider value={ui}><TooltipProvider>{children}</TooltipProvider></UiVersionProvider>
           <Toaster richColors closeButton />
+          {ui === "v2" && <ToasterV2 />}
           <PwaRegister />
         </ThemeProvider>
       </body>

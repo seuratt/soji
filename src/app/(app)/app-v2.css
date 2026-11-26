@@ -51,6 +51,7 @@
   --v2-surface: #ffffff;
   --v2-surface-2: #f2f2f4;
   --v2-surface-3: #e9e9ec;
+  --v2-surface-raised: #ffffff; /* layers (sheet, dialog, menu, popovers): same as surface in light */
   --v2-border: #e5e5e8;
   --v2-border-strong: #d2d2d7;
   --v2-border-control: #8a8a93; /* input, select, unchecked checkbox: ≥ 3:1 on surface and bg (WCAG 1.4.11) */
@@ -116,6 +117,7 @@
   --v2-surface: #111114;
   --v2-surface-2: #1a1a1f;
   --v2-surface-3: #24242a;
+  --v2-surface-raised: #17171c; /* layers stand out from the near-black page, where the scrim barely shows */
   --v2-border: #25252b;
   --v2-border-strong: #34343c;
   --v2-border-control: #656570;
@@ -973,7 +975,7 @@
   padding: 6px;
   border: 1px solid var(--v2-border);
   border-radius: 12px;
-  background: var(--v2-surface);
+  background: var(--v2-surface-raised);
   color: var(--v2-fg);
   box-shadow: var(--v2-shadow-pop);
   transform-origin: var(--radix-select-content-transform-origin);
@@ -995,7 +997,7 @@
   user-select: none;
   transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
 }
-.soji-app[data-ui="v2"] .v2-select-item[data-highlighted] { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-select-item[data-highlighted] { background: var(--v2-layer-hover); }
 .soji-app[data-ui="v2"] .v2-select-item[data-state="checked"] { font-weight: 550; }
 .soji-app[data-ui="v2"] .v2-select-item[data-disabled] { color: var(--v2-fg-3); cursor: not-allowed; }
 .soji-app[data-ui="v2"] .v2-select-check { position: absolute; right: 10px; display: inline-flex; color: var(--v2-brand-text); }
@@ -1059,4 +1061,246 @@
   .soji-app[data-ui="v2"] :is(.v2-input, .v2-select-trigger, .v2-select-native) { --v2-input-h: 44px; }
   .soji-app[data-ui="v2"] .v2-seg-item { padding: 0 10px; }
   .soji-app[data-ui="v2"] .v2-seg--block .v2-seg-item { padding: 0 8px; }
+}
+
+/* ===== APP-507 · Layers and feedback (PLANO_REDESIGN_UX_UI.md §4.7) =====
+ * Radix portals render into <body class="soji-app" data-ui="v2">, so every token reaches the layers.
+ * Exit animations run on data-state="closed" (Radix Presence waits for animationend). Only transform and opacity. */
+.soji-app[data-ui="v2"] {
+  --v2-z-scrim: 40;
+  --v2-z-layer: 41;
+  --v2-z-menu: 60;
+  --v2-z-toast: 80;
+  --v2-toast-bg: #111114;
+  --v2-toast-fg: #f7f7f8;
+  --v2-toast-action: #9fb4ff;
+  --v2-toast-action-hover: rgba(255, 255, 255, .1);
+  --v2-layer-hover: var(--v2-surface-2); /* item highlight inside raised layers */
+  --v2-layer-press: var(--v2-surface-3);
+}
+.dark .soji-app[data-ui="v2"] {
+  --v2-toast-bg: #f4f4f6;
+  --v2-toast-fg: #0b0b0f;
+  --v2-toast-action: #2a55cc;
+  --v2-toast-action-hover: rgba(0, 0, 0, .06);
+  --v2-layer-hover: var(--v2-surface-3); /* surface-2 is too close to surface-raised in dark */
+  --v2-layer-press: var(--v2-border-strong);
+}
+
+.dark .soji-app[data-ui="v2"] .v2-dialog { border: 1px solid var(--v2-border); }
+
+@keyframes v2-scrim-in { from { opacity: 0; } }
+@keyframes v2-scrim-out { to { opacity: 0; } }
+@keyframes v2-from-right { from { transform: translateX(100%); } }
+@keyframes v2-to-right { to { transform: translateX(100%); } }
+@keyframes v2-from-bottom { from { transform: translateY(100%); } }
+@keyframes v2-to-bottom { to { transform: translateY(100%); } }
+@keyframes v2-dialog-in { from { opacity: 0; transform: translate(-50%, -48%) scale(.97); } }
+@keyframes v2-dialog-out { to { opacity: 0; transform: translate(-50%, -48%) scale(.97); } }
+
+/* scrim */
+.soji-app[data-ui="v2"] .v2-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--v2-z-scrim);
+  background: var(--v2-scrim);
+}
+.soji-app[data-ui="v2"] .v2-scrim[data-state="open"] { animation: v2-scrim-in var(--v2-dur-base) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-scrim[data-state="closed"] { animation: v2-scrim-out var(--v2-dur-exit) var(--v2-ease-in) forwards; }
+
+.soji-app[data-ui="v2"] .v2-layer-title { outline: none; margin: 0; color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-layer-title:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; border-radius: var(--v2-r-sm); }
+
+/* Sheet: desktop 560 px on the right */
+.soji-app[data-ui="v2"] .v2-sheet {
+  position: fixed;
+  z-index: var(--v2-z-layer);
+  inset: 0 0 0 auto;
+  width: min(560px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--v2-surface-raised);
+  color: var(--v2-fg);
+  border-left: 1px solid var(--v2-border);
+  box-shadow: var(--v2-shadow-pop);
+  outline: none;
+}
+.soji-app[data-ui="v2"] .v2-sheet[data-state="open"] { animation: v2-from-right var(--v2-dur-slow) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-sheet[data-state="closed"] { animation: v2-to-right var(--v2-dur-exit) var(--v2-ease-in) forwards; }
+.soji-app[data-ui="v2"] .v2-sheet-h {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--v2-border);
+}
+.soji-app[data-ui="v2"] .v2-sheet-h-main { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-sheet-h > .v2-btn { margin: -6px -8px 0 0; }
+.soji-app[data-ui="v2"] .v2-sheet-title { font-size: 19px; line-height: 25px; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
+.soji-app[data-ui="v2"] .v2-sheet-desc { margin: 6px 0 0; }
+.soji-app[data-ui="v2"] .v2-sheet-b { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px 24px; outline: none; }
+.soji-app[data-ui="v2"] .v2-sheet-b:focus-visible { box-shadow: inset 0 0 0 2px var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-sheet-f {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 24px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--v2-border);
+  background: var(--v2-surface-raised);
+}
+
+/* Dialog: desktop centred */
+.soji-app[data-ui="v2"] .v2-dialog {
+  position: fixed;
+  z-index: var(--v2-z-layer);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 22px 24px 24px;
+  background: var(--v2-surface-raised);
+  color: var(--v2-fg);
+  border-radius: 18px;
+  box-shadow: var(--v2-shadow-pop);
+  outline: none;
+}
+.soji-app[data-ui="v2"] .v2-dialog--wide { width: min(860px, calc(100vw - 32px)); }
+.soji-app[data-ui="v2"] .v2-dialog[data-state="open"] { animation: v2-dialog-in var(--v2-dur-base) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-dialog[data-state="closed"] { animation: v2-dialog-out var(--v2-dur-exit) var(--v2-ease-in) forwards; }
+.soji-app[data-ui="v2"] .v2-dialog-handle { display: none; }
+.soji-app[data-ui="v2"] .v2-dialog-h { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 14px; }
+.soji-app[data-ui="v2"] .v2-dialog-h-main { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-dialog-h > .v2-btn { margin: -8px -10px 0 0; }
+.soji-app[data-ui="v2"] .v2-dialog-title { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
+.soji-app[data-ui="v2"] .v2-dialog-desc { margin: 8px 0 0; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-dialog-f { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+.soji-app[data-ui="v2"] .v2-alert .v2-dialog-desc { margin-bottom: 0; }
+
+/* Menu */
+.soji-app[data-ui="v2"] .v2-menu {
+  z-index: var(--v2-z-menu);
+  min-width: 200px;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--v2-border);
+  border-radius: 12px;
+  background: var(--v2-surface-raised);
+  color: var(--v2-fg);
+  box-shadow: var(--v2-shadow-pop);
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  outline: none;
+}
+.soji-app[data-ui="v2"] .v2-menu[data-state="open"] { animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: var(--v2-r-sm);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--v2-fg);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-menu-item[data-highlighted] { background: var(--v2-layer-hover); }
+.soji-app[data-ui="v2"] .v2-menu-item:active { background: var(--v2-layer-press); }
+.soji-app[data-ui="v2"] .v2-menu-item[data-disabled] { color: var(--v2-fg-3); cursor: not-allowed; }
+.soji-app[data-ui="v2"] .v2-menu-item--danger { color: var(--v2-danger); }
+.soji-app[data-ui="v2"] .v2-menu-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; flex-shrink: 0; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-menu-item--danger .v2-menu-icon { color: currentColor; }
+.soji-app[data-ui="v2"] .v2-menu-icon svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.soji-app[data-ui="v2"] .v2-menu-item--check .v2-menu-icon svg { width: 16px; height: 16px; stroke-width: 2.4; color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-menu-text { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-menu-label { padding: 6px 10px 4px; font-size: 12px; line-height: 16px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-menu-sep { height: 1px; margin: 6px 4px; background: var(--v2-border); }
+
+/* Toasts (sonner Toaster id="v2", unstyled) */
+.soji-app[data-ui="v2"] .v2-toaster { --width: 380px; z-index: var(--v2-z-toast); }
+.soji-app[data-ui="v2"] .v2-toaster [data-sonner-toast] {
+  transition:
+    transform var(--v2-dur-base) var(--v2-ease-out),
+    opacity var(--v2-dur-base) var(--v2-ease-out),
+    height var(--v2-dur-base) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: var(--width);
+  min-height: 48px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 12px;
+  background: var(--v2-toast-bg);
+  color: var(--v2-toast-fg);
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: 0 12px 30px -8px rgba(0, 0, 0, .4);
+}
+.soji-app[data-ui="v2"] .v2-toast-content { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-toast-title { font-weight: 500; }
+.soji-app[data-ui="v2"] .v2-toast-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; flex-shrink: 0; margin: 0; }
+.soji-app[data-ui="v2"] .v2-toast-icon svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.soji-app[data-ui="v2"] .v2-toast-action {
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--v2-r-sm);
+  background: transparent;
+  color: var(--v2-toast-action);
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-toast-action:hover { background: var(--v2-toast-action-hover); }
+.soji-app[data-ui="v2"] .v2-toast-action:focus-visible { outline: 2px solid var(--v2-toast-action); outline-offset: 1px; }
+
+/* Below 900 px of App width: full-screen sheet from the bottom, dialog as a bottom sheet, full-width toasts. */
+@container app (max-width: 899px) {
+  .soji-app[data-ui="v2"] .v2-sheet { inset: 0; width: 100%; border-left: 0; box-shadow: none; }
+  .soji-app[data-ui="v2"] .v2-sheet[data-state="open"] { animation-name: v2-from-bottom; }
+  .soji-app[data-ui="v2"] .v2-sheet[data-state="closed"] { animation-name: v2-to-bottom; }
+  .soji-app[data-ui="v2"] .v2-sheet-h { padding: 16px 16px 12px; }
+  .soji-app[data-ui="v2"] .v2-sheet-b { padding: 16px; }
+  .soji-app[data-ui="v2"] .v2-sheet-f { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .soji-app[data-ui="v2"] .v2-dialog,
+  .soji-app[data-ui="v2"] .v2-dialog--wide {
+    left: 0; right: 0; top: auto; bottom: 0; width: 100%; transform: none;
+    max-height: 90dvh; border-radius: var(--v2-r-xl) var(--v2-r-xl) 0 0;
+    padding: 8px 16px max(24px, env(safe-area-inset-bottom));
+  }
+  .soji-app[data-ui="v2"] .v2-dialog[data-state="open"] { animation: v2-from-bottom var(--v2-dur-slow) var(--v2-ease-out); }
+  .soji-app[data-ui="v2"] .v2-dialog[data-state="closed"] { animation: v2-to-bottom var(--v2-dur-exit) var(--v2-ease-in) forwards; }
+  .soji-app[data-ui="v2"] .v2-dialog-handle { display: block; width: 36px; height: 4px; margin: 0 auto 12px; border-radius: 4px; background: var(--v2-border-strong); }
+  .soji-app[data-ui="v2"] .v2-toast { width: 100%; }
+  .soji-app[data-ui="v2"] .v2-toaster[data-sonner-toaster] { left: 16px !important; right: 16px !important; width: auto !important; transform: none !important; }
+}
+/* TODO APP-511: remover fallback (viewport until the App container exists) */
+@media (max-width: 899px) {
+  .soji-app[data-ui="v2"] .v2-sheet { inset: 0; width: 100%; border-left: 0; box-shadow: none; }
+  .soji-app[data-ui="v2"] .v2-sheet[data-state="open"] { animation-name: v2-from-bottom; }
+  .soji-app[data-ui="v2"] .v2-sheet[data-state="closed"] { animation-name: v2-to-bottom; }
+  .soji-app[data-ui="v2"] .v2-sheet-h { padding: 16px 16px 12px; }
+  .soji-app[data-ui="v2"] .v2-sheet-b { padding: 16px; }
+  .soji-app[data-ui="v2"] .v2-sheet-f { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .soji-app[data-ui="v2"] .v2-dialog,
+  .soji-app[data-ui="v2"] .v2-dialog--wide {
+    left: 0; right: 0; top: auto; bottom: 0; width: 100%; transform: none;
+    max-height: 90dvh; border-radius: var(--v2-r-xl) var(--v2-r-xl) 0 0;
+    padding: 8px 16px max(24px, env(safe-area-inset-bottom));
+  }
+  .soji-app[data-ui="v2"] .v2-dialog[data-state="open"] { animation: v2-from-bottom var(--v2-dur-slow) var(--v2-ease-out); }
+  .soji-app[data-ui="v2"] .v2-dialog[data-state="closed"] { animation: v2-to-bottom var(--v2-dur-exit) var(--v2-ease-in) forwards; }
+  .soji-app[data-ui="v2"] .v2-dialog-handle { display: block; width: 36px; height: 4px; margin: 0 auto 12px; border-radius: 4px; background: var(--v2-border-strong); }
+  .soji-app[data-ui="v2"] .v2-toast { width: 100%; }
+  .soji-app[data-ui="v2"] .v2-toaster[data-sonner-toaster] { left: 16px !important; right: 16px !important; width: auto !important; transform: none !important; }
 }

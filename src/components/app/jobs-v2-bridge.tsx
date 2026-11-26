@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "./v2/ui/toast";
 import { JobPanel } from "./job-panel";
@@ -42,10 +42,13 @@ export function JobsV2Bridge({
   const router = useRouter();
   const panel = useUrlLayer("job");
   const [pending, start] = useTransition();
-  const intl = locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en";
-  const regions = new Intl.DisplayNames([intl], { type: "region" });
-  const langs = new Intl.DisplayNames([intl], { type: "language" });
-  const names = { country: (code: string) => regions.of(code) ?? code, language: (code: string) => langs.of(code) ?? code };
+  // QA M6: one pair of formatters per locale, not two new ones on every render.
+  const names = useMemo(() => {
+    const intl = locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en";
+    const regions = new Intl.DisplayNames([intl], { type: "region" });
+    const langs = new Intl.DisplayNames([intl], { type: "language" });
+    return { country: (code: string) => regions.of(code) ?? code, language: (code: string) => langs.of(code) ?? code };
+  }, [locale]);
   const track = (slug: string, status: "SAVED" | "APPLIED") =>
     start(async () => {
       const r = await createApplication({ jobSlug: slug, status, source: "SITE" });

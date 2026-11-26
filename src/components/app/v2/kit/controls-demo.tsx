@@ -204,6 +204,12 @@ export function ControlsDemo() {
           <Checkbox aria-label="Pressed" force="press" checked />
           <Checkbox aria-label="Focus" force="focus" />
         </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", marginTop: 16 }}>
+          <Checkbox aria-label="Comparar vaga D" unavailableReasonId="kit-check-reason" />
+          <span id="kit-check-reason" className="v2-caption">
+            Indisponível com motivo (unavailableReasonId): focável, aria-disabled, não muda · 3 de 3 marcadas · desmarca uma para trocar
+          </span>
+        </div>
       </Section>
     </div>
   );

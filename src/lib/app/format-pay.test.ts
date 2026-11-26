@@ -28,6 +28,23 @@ describe("formatPay", () => {
     expect(formatPay(job(85500, 85500), "es")).toBe("85,5 k US$/año");
   });
 
+  it("min ≤ 0 with a max → up to (QA M1)", () => {
+    expect(formatPay(job(0, 60), "pt")).toBe("até 60 US$/h");
+    expect(formatPay(job(0, 60), "en")).toBe("up to $60/h");
+    expect(formatPay(job(-5, 60), "es")).toBe("hasta 60 US$/h");
+  });
+
+  it("negatives are missing (QA M2)", () => {
+    expect(formatPay(job(10, -5), "en")).toBe("$10/h");
+    expect(formatPay(job(-10, -5), "pt")).toBeNull();
+  });
+
+  it("no symbol → upper-case code after the number in every locale (QA M3)", () => {
+    expect(formatPay(job(50, 50, "XYZ"), "en")).toBe("50 XYZ/h");
+    expect(formatPay(job(50, 60, "us"), "en")).toBe("50–60 US/h");
+    expect(formatPay(job(20, 30, "GBP"), "es")).toBe("20–30 GBP/h");
+  });
+
   it("orders a reversed range", () => {
     expect(formatPay(job(60, 45), "pt")).toBe("45–60 US$/h");
   });

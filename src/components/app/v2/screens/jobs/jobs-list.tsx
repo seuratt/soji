@@ -18,10 +18,15 @@ export type JobsEmptyKind = "saved" | "prepared" | "none";
 export const JOBS_PAGE = 30;
 export const COMPARE_MAX = 3;
 
-/** "30 vagas · ordenadas por compatibilidade · marca até 3 para comparar" (the last part only when rows can be ticked). */
-export function jobsCaption(c: C, n: number, opts: { byFit: boolean; selectable: boolean }): string {
+/**
+ * "30 vagas · ordenadas por compatibilidade · marca até 3 para comparar" (the last part only when rows can be ticked).
+ * With 3 of 3 ticked the hint becomes the reason the other boxes are unavailable: "3 de 3 marcadas · desmarca uma para
+ * trocar" (QA I5; the boxes point at this caption with aria-describedby).
+ */
+export function jobsCaption(c: C, n: number, opts: { byFit: boolean; selectable: boolean; full?: boolean }): string {
   const count = n === 1 ? c.v2.countOne : c.v2.count.replace("{n}", String(n));
-  return [count, opts.byFit ? c.v2.byFit : c.v2.byNew, opts.selectable ? c.v2.compareHint : null].filter(Boolean).join(" · ");
+  const hint = opts.selectable ? (opts.full ? c.v2.compareFull : c.v2.compareHint) : null;
+  return [count, opts.byFit ? c.v2.byFit : c.v2.byNew, hint].filter(Boolean).join(" · ");
 }
 
 export type JobsListProps = {
@@ -57,6 +62,16 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
     setLimit(JOBS_PAGE);
   }
   const full = selected.size >= COMPARE_MAX;
+  const captionId = React.useId();
+  const listRef = React.useRef<HTMLDivElement>(null);
+  // "Mostrar mais": focus moves to the first new row's title, so keyboard users continue where the list grew (QA I4).
+  const focusFrom = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    const from = focusFrom.current;
+    if (from == null) return;
+    focusFrom.current = null;
+    listRef.current?.querySelectorAll<HTMLElement>(".v2-row-hit")[from]?.focus();
+  }, [limit]);
   const page = jobs.slice(0, limit);
   const left = jobs.length - page.length;
 
@@ -85,7 +100,10 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="v2-caption num px-0.5">{jobsCaption(c, jobs.length, { byFit, selectable: selectable && !locked })}</p>
+      <p id={captionId} className="v2-caption num px-0.5" aria-live="polite">
+        {jobsCaption(c, jobs.length, { byFit, selectable: selectable && !locked, full })}
+      </p>
+      <div ref={listRef}>
       <List className="v2-stagger">
         {page.map((j) => (
           <JobRow
@@ -98,14 +116,22 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
             selectable={selectable}
             selected={selected.has(j.slug)}
             selectDisabled={full}
+            selectReasonId={captionId}
             onSelectedChange={onSelectedChange}
             onOpen={onOpen}
           />
         ))}
       </List>
+      </div>
       {left > 0 && (
         <div className="flex justify-center pt-2">
-          <Button variant="secondary" onClick={() => setLimit((n) => n + JOBS_PAGE)}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              focusFrom.current = page.length;
+              setLimit((n) => n + JOBS_PAGE);
+            }}
+          >
             {c.v2.more.replace("{n}", String(Math.min(left, JOBS_PAGE)))}
           </Button>
         </div>

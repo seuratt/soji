@@ -105,6 +105,21 @@ describe("Field required (APP-506)", () => {
   });
 });
 
+describe("Checkbox unavailable with a reason (APP-515)", () => {
+  it("stays focusable: aria-disabled, no native disabled, described by the visible reason", () => {
+    const out = html(h(Checkbox, { "aria-label": "Comparar", unavailableReasonId: "why" }));
+    expect(out).toMatch(/role="checkbox"[^>]*aria-describedby="why"/);
+    expect(out).toMatch(/role="checkbox"[^>]*aria-disabled="true"/);
+    expect(out).toMatch(/data-unavailable=""/);
+    expect(out).not.toMatch(/role="checkbox"[^>]*\sdisabled=""/);
+  });
+  it("native disabled wins over the reason", () => {
+    const out = html(h(Checkbox, { "aria-label": "Comparar", unavailableReasonId: "why", disabled: true }));
+    expect(out).not.toMatch(/aria-disabled="true"/);
+    expect(out).toMatch(/disabled=""/);
+  });
+});
+
 describe("Checkbox (APP-506)", () => {
   it("is a Radix checkbox; with label the text is a label for it", () => {
     const out = html(h(Checkbox, { label: "Só as que posso", defaultChecked: true }));

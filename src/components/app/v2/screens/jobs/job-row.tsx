@@ -28,6 +28,8 @@ export type JobRowProps = {
   selected?: boolean;
   /** The selection is full (3) and this row is not in it. */
   selectDisabled?: boolean;
+  /** Id of the visible caption that explains the full selection ("3 de 3 marcadas · desmarca uma para trocar"). */
+  selectReasonId?: string;
   onSelectedChange?: (slug: string, selected: boolean) => void;
   /** Opens the job panel (`?job=slug`, APP-517). */
   onOpen: (slug: string) => void;
@@ -49,47 +51,24 @@ function Sep() {
   );
 }
 
-export function JobRow({ job, c, locale, now, locked, selectable, selected, selectDisabled, onSelectedChange, onOpen }: JobRowProps) {
+export function JobRow({ job, c, locale, now, locked, selectable, selected, selectDisabled, selectReasonId, onSelectedChange, onOpen }: JobRowProps) {
   const at = new Date(now);
   const pay = formatPay(job, locale);
   const early = job.earlyUntil && new Date(job.earlyUntil).getTime() > at.getTime();
   const fresh = !early && isFreshJob(job.createdAt, at);
-  const chips =
-    early || fresh || job.source === "tech" ? (
-      <span className="inline-flex items-center gap-1.5">
-        {early ? (
-          <Chip tone="brand" size="sm">
-            {c.v2.early}
-          </Chip>
-        ) : fresh ? (
-          <Chip tone="brand" size="sm">
-            {c.isNew}
-          </Chip>
-        ) : null}
-        {job.source === "tech" && (
-          <Chip size="sm">
-            <span className="sr-only">{c.source.tech}</span>
-            <span className="v2-hide-narrow" aria-hidden>
-              {c.source.tech}
-            </span>
-            <span className="v2-show-narrow" aria-hidden>
-              {c.v2.techShort}
-            </span>
-          </Chip>
-        )}
-      </span>
-    ) : null;
+  const brandChip = early ? c.v2.early : fresh ? c.isNew : null;
   const age = fmtRelative(job.createdAt, locale, { now: at });
   // Server-computed (page.tsx) so the HTML and the hydrated row agree; computed here only as a fallback.
   const where = job.where ?? jobWhere(job, locale, c.v2);
 
-  // Two meta groups so the row reads in at most two lines on a phone (Lead review 26/11):
-  // A = company · pay, B = region · age + chips. On a wide row both sit on one line, separated by the Row's "·";
-  // on a narrow one B starts the second line (the Row clips its leading "·"). Inside a group the "·" reuses the Row's
-  // separator style. The chips may wrap below B only as a last resort.
+  // Two meta groups, never more than two lines on a phone (Lead review + QA 26/11), down to 320 px without a hard clip:
+  // A = company · pay: only the company shrinks (ellipsis); the pay stays whole. A long Tech free text is capped
+  //     (formatPay, 40 characters) and, as a last guard, at 10rem with an ellipsis.
+  // B = region · age + chips: only the region shrinks (ellipsis, full list in title); the age and the chips stay whole.
+  //     "Nova"/"Acesso antecipado" always; "Tech & Startups" only from 560 px (Lead decision: the origin stays visible in
+  //     the panel and the filter, APP-516/517).
+  // On a wide row both groups sit on one line, separated by the Row's "·"; on a narrow one B starts the second line.
   const meta: React.ReactNode[] = [
-    // Only the company shrinks (ellipsis); the pay never gets cut. A long Tech free text is capped (formatPay, 40
-    // characters) and, as a last guard, at 10rem (160 px) with an ellipsis, never a hard clip.
     <span key="a" className="flex w-full min-w-0">
       <span className="min-w-0 shrink truncate" title={job.company}>
         {job.company}
@@ -103,13 +82,22 @@ export function JobRow({ job, c, locale, now, locked, selectable, selected, sele
         <span className="shrink-0 whitespace-nowrap">{c.v2.payNone}</span>
       )}
     </span>,
-    <span key="b" className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-normal">
-      <span className="inline-flex whitespace-nowrap">
-        <span title={where.full ?? undefined}>{where.label}</span>
-        <Sep />
-        <span>{age}</span>
+    <span key="b" className="flex w-full min-w-0">
+      <span className="min-w-0 shrink truncate" title={where.full ?? where.label}>
+        {where.label}
       </span>
-      {chips && <span className="inline-flex">{chips}</span>}
+      <Sep />
+      <span className="shrink-0 whitespace-nowrap">{age}</span>
+      {brandChip && (
+        <Chip tone="brand" size="sm" className="ml-2 shrink-0 self-center">
+          {brandChip}
+        </Chip>
+      )}
+      {job.source === "tech" && (
+        <Chip size="sm" className="v2-hide-narrow ml-1.5 shrink-0 self-center">
+          {c.source.tech}
+        </Chip>
+      )}
     </span>,
   ];
 
@@ -123,9 +111,9 @@ export function JobRow({ job, c, locale, now, locked, selectable, selected, sele
     selectable && !locked ? (
       <Checkbox
         checked={!!selected}
-        disabled={selectDisabled && !selected}
+        // At 3 of 3 the others stay focusable (aria-disabled) and point at the caption that says why (QA I5).
+        unavailableReasonId={selectDisabled && !selected ? selectReasonId : undefined}
         aria-label={c.v2.compare.replace("{title}", job.title)}
-        title={selectDisabled && !selected ? c.v2.compareFull : undefined}
         onCheckedChange={(v) => onSelectedChange?.(job.slug, v === true)}
       />
     ) : undefined;

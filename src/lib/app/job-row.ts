@@ -20,9 +20,14 @@ export type JobWhere = { label: string; full: string | null };
 const TAG: Record<string, string> = { en: "en", pt: "pt-PT", es: "es-ES" };
 const stripNote = (s: string) => s.replace(/\s*\(.*\)\s*$/, "").trim();
 
+// QA M6: one formatter per locale for the whole list, not one per country token.
+const DISPLAY = new Map<string, Intl.DisplayNames>();
 function regionName(code: string, locale: string): string | null {
+  const tag = TAG[locale] ?? "en";
   try {
-    return new Intl.DisplayNames([TAG[locale] ?? "en"], { type: "region" }).of(code) ?? null;
+    let d = DISPLAY.get(tag);
+    if (!d) DISPLAY.set(tag, (d = new Intl.DisplayNames([tag], { type: "region" })));
+    return d.of(code) ?? null;
   } catch {
     return null;
   }

@@ -694,12 +694,9 @@
 .soji-app[data-ui="v2"] .v2-elig--no { background: var(--v2-danger-soft); color: var(--v2-danger); }
 .soji-app[data-ui="v2"] .v2-elig--locked { background: var(--v2-surface-2); color: var(--v2-fg-3); }
 
-/* Narrow-screen utilities (< 560 px of App width): .v2-hide-narrow hides secondary text such as row action labels and
- * section meta; .v2-show-narrow is its inverse, for a short form shown only there ("Tech" for "Tech & Startups"). */
-.soji-app[data-ui="v2"] .v2-show-narrow { display: none; }
+/* Narrow-screen utility (< 560 px of App width): hides secondary text such as row action labels and section meta. */
 @container app (max-width: 560px) {
   .soji-app[data-ui="v2"] .v2-hide-narrow { display: none !important; }
-  .soji-app[data-ui="v2"] .v2-show-narrow { display: inline !important; }
   .soji-app[data-ui="v2"] .v2-row-end { --v2-row-hover-w: 44px; }
 }
 
@@ -1087,7 +1084,10 @@
   color: #fff;
 }
 .soji-app[data-ui="v2"] .v2-check:is([data-state="checked"], [data-state="indeterminate"]):hover:not(:disabled) { background: var(--v2-brand-btn-hover); border-color: var(--v2-brand-btn-hover); }
-.soji-app[data-ui="v2"] .v2-check:disabled { background: var(--v2-surface-2); border-color: var(--v2-border); cursor: not-allowed; }
+.soji-app[data-ui="v2"] .v2-check:disabled,
+.soji-app[data-ui="v2"] .v2-check[data-unavailable] { background: var(--v2-surface-2); border-color: var(--v2-border); cursor: not-allowed; }
+.soji-app[data-ui="v2"] .v2-check[data-unavailable]:hover { border-color: var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-check[data-unavailable]:active { transform: none; }
 .soji-app[data-ui="v2"] .v2-check:disabled:is([data-state="checked"], [data-state="indeterminate"]) { color: var(--v2-fg-3); }
 .soji-app[data-ui="v2"] .v2-check-ind { display: inline-flex; }
 .soji-app[data-ui="v2"] .v2-check-ind svg { width: 14px; height: 14px; stroke-width: 3; }

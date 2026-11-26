@@ -11,6 +11,11 @@ import { formatDate } from "./utils";
  */
 export const FACT_ARTICLES: Record<string, string[]> = {
   "micro1-vs-mercor-which-platform-fits-your-profile": ["micro1", "mercor"],
+  "is-micro1-legit-what-to-check-before-you-apply": ["micro1"],
+  "micro1-ai-interview-real-or-fake-what-to-expect": ["micro1"],
+  "is-mercor-legit-what-to-check-before-you-apply": ["mercor"],
+  "how-getting-hired-on-mercor-works-step-by-step": ["mercor"],
+  "how-to-pass-the-mercor-interview-and-assessment": ["mercor"],
 };
 
 /** Articles about the platforms in the running merge/control tests (until 24/12) are never changed. */

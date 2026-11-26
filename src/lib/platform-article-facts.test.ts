@@ -6,6 +6,14 @@ describe("live-data block: article -> platforms (wave 2)", () => {
     expect(factPlatformsFor("micro1-vs-mercor-which-platform-fits-your-profile").map((p) => p.id)).toEqual(["micro1", "mercor"]);
   });
 
+  it("shows one platform on its legit / how-it-works / interview articles", () => {
+    expect(factPlatformsFor("is-micro1-legit-what-to-check-before-you-apply").map((p) => p.id)).toEqual(["micro1"]);
+    expect(factPlatformsFor("micro1-ai-interview-real-or-fake-what-to-expect").map((p) => p.id)).toEqual(["micro1"]);
+    expect(factPlatformsFor("is-mercor-legit-what-to-check-before-you-apply").map((p) => p.id)).toEqual(["mercor"]);
+    expect(factPlatformsFor("how-getting-hired-on-mercor-works-step-by-step").map((p) => p.id)).toEqual(["mercor"]);
+    expect(factPlatformsFor("how-to-pass-the-mercor-interview-and-assessment").map((p) => p.id)).toEqual(["mercor"]);
+  });
+
   it("never touches articles of the platforms under test, nor unmapped articles", () => {
     for (const slug of [
       "alignerr-vs-mercor-which-fits-your-profile",

@@ -16,6 +16,11 @@ import { parseTechRowSlug, techRowSlug } from "@/lib/app/tech-feed";
  * Results are plain objects so client components can show a toast; nothing throws to the browser.
  */
 export type ActionResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" };
+/**
+ * createApplication's result (APP-517 QA I2): `created` says whether THIS call made the row, so an "Undo" only ever
+ * deletes what it created; `status` is the row's status after the call (the real one when it already existed).
+ */
+export type CreateResult = { ok: true; id?: string; created: boolean; status: ApplicationStatus } | Extract<ActionResult, { ok: false }>;
 
 const activeApplications = (accountId: string) =>
   appDb().proApplication.count({ where: { accountId, status: { notIn: CLOSED_APPLICATION_STATUSES } } });
@@ -50,9 +55,9 @@ export async function createApplication(input: {
   source?: "SITE" | "MM_WEEKLY" | "MANUAL";
   /** CV version sent with it (Market Match fills it with the tailored version, spec CV IA §10.1). Must belong to the account. */
   cvVersionId?: string | null;
-}): Promise<ActionResult> {
+}): Promise<CreateResult> {
   const g = await guard();
-  if (isErr(g)) return g;
+  if (isErr(g)) return g as Extract<ActionResult, { ok: false }>;
   // Free plan: up to 15 active applications (Pedro 2026-11-25). Updating one already on the board is always fine.
   if (!g.paid && input.jobSlug) {
     const known = await appDb().proApplication.findFirst({ where: { accountId: g.accountId, jobSlug: input.jobSlug }, select: { id: true } });
@@ -74,7 +79,7 @@ export async function createApplication(input: {
     if (!t) return { ok: false, error: "not_found" };
     const rowSlug = techRowSlug(t.slug);
     const existing = await appDb().proApplication.findFirst({ where: { accountId: g.accountId, jobSlug: rowSlug } });
-    if (existing) return status === "APPLIED" ? changeStatus(existing.id, "APPLIED") : { ok: true, id: existing.id };
+    if (existing) return already(existing, status);
     jobSlug = rowSlug;
     externalUrl = cleanExternalUrl(t.url);
     title = t.title.slice(0, 200);
@@ -86,7 +91,7 @@ export async function createApplication(input: {
     const existing = await appDb().proApplication.findFirst({ where: { accountId: g.accountId, jobSlug: job.slug } });
     if (existing) {
       if (cvVersionId && !existing.cvVersionId) await appDb().proApplication.update({ where: { id: existing.id }, data: { cvVersionId } });
-      return status === "APPLIED" ? changeStatus(existing.id, "APPLIED") : { ok: true, id: existing.id };
+      return already(existing, status);
     }
     jobSlug = job.slug;
     title = job.translations[0]?.title ?? title;
@@ -113,7 +118,29 @@ export async function createApplication(input: {
     },
   });
   await appDb().proApplicationEvent.create({ data: { applicationId: row.id, from: null, to: status } });
-  return done(row.id);
+  // Idempotency without a schema change (APP-517 QA I4): two simultaneous requests for the same job can both pass the
+  // findFirst above. After creating, the oldest row for this job wins; a younger duplicate (this one) is removed and the
+  // call answers like "it already existed".
+  if (jobSlug) {
+    const rows = await appDb().proApplication.findMany({ where: { accountId: g.accountId, jobSlug }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true } });
+    const keep = rows[0];
+    if (keep && keep.id !== row.id) {
+      await appDb().$transaction([appDb().proApplicationEvent.deleteMany({ where: { applicationId: row.id } }), appDb().proApplication.deleteMany({ where: { id: row.id } })]);
+      return already(keep as { id: string; status: string }, status);
+    }
+  }
+  revalidatePath("/[locale]/app", "layout");
+  return { ok: true, id: row.id, created: true, status };
+}
+
+/** The job was already on the board: APPLIED moves it forward, SAVED leaves it as it is. Never `created`. */
+async function already(row: { id: string; status: string }, want: ApplicationStatus): Promise<CreateResult> {
+  if (want === "APPLIED" && row.status !== "APPLIED") {
+    const r = await changeStatus(row.id, "APPLIED");
+    if (!r.ok) return r;
+    return { ok: true, id: row.id, created: false, status: "APPLIED" };
+  }
+  return { ok: true, id: row.id, created: false, status: (isStatus(row.status) ? row.status : "SAVED") as ApplicationStatus };
 }
 
 export async function changeStatus(id: string, to: string): Promise<ActionResult> {

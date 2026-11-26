@@ -47,6 +47,27 @@ describe("primaryState (APP-517)", () => {
   });
 });
 
+describe("primaryState · panel data (APP-517 QA I1, I5)", () => {
+  it("a failed load gives no primary on paid plans, never a spinner", () => {
+    expect(primaryState({ paid: true, elig: "ok", prep: undefined, trialAvailable: false, data: "error" })).toBe("error");
+    // Even if a preparation state is cached, the error wins (the listing link is unknown).
+    expect(primaryState({ paid: true, elig: "ok", prep: prep({ status: "READY" }), trialAvailable: false, data: "error" })).toBe("error");
+  });
+
+  it("the free plan's trial does not depend on the panel's data", () => {
+    expect(primaryState({ paid: false, elig: null, prep: undefined, trialAvailable: true, data: "error" })).toBe("trial");
+  });
+
+  it("a closed role is closed for every plan, also when it had a ready preparation", () => {
+    expect(primaryState({ paid: true, elig: "ok", prep: prep({ status: "READY" }), trialAvailable: false, data: "closed" })).toBe("closed");
+    expect(primaryState({ paid: false, elig: null, prep: undefined, trialAvailable: true, data: "closed" })).toBe("closed");
+  });
+
+  it("waits while the data loads", () => {
+    expect(primaryState({ paid: true, elig: "ok", prep: prep(), trialAvailable: false, data: "loading" })).toBe("loading");
+  });
+});
+
 describe("eligLines", () => {
   const c = JOBS_COPY.pt.elig;
   const names = { country: (x: string) => ({ PT: "Portugal", BR: "Brasil" })[x] ?? x, language: (x: string) => ({ es: "espanhol" })[x] ?? x };

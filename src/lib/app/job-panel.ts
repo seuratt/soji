@@ -43,7 +43,14 @@ export type PrimaryKind =
   /** Free plan, free week already used: goes to the plan page. */
   | "pro"
   /** AI preparation is switched off for everyone: the listing is the primary. */
-  | "listing";
+  | "listing"
+  /** The panel's data failed to load (network): no primary; the body offers "Tentar outra vez" (QA I1). */
+  | "error"
+  /** The role is no longer open: "Ver outras vagas" closes the panel (QA I5). */
+  | "closed";
+
+/** Where the panel's server data stands: still loading, loaded (open role), failed, or the role is closed/unknown. */
+export type PanelData = "loading" | "ok" | "error" | "closed";
 
 export function primaryState(o: {
   /** Paid plan (Pro or trial). */
@@ -52,9 +59,15 @@ export function primaryState(o: {
   prep: PrepInput;
   /** Free plan only: the 7 free days were never used. */
   trialAvailable: boolean;
+  /** The panel's data (detail + preparation state). Default "ok" for callers that only ask about the preparation. */
+  data?: PanelData;
 }): PrimaryKind {
+  const data = o.data ?? "ok";
+  if (data === "closed") return "closed";
   if (!o.paid) return o.trialAvailable ? "trial" : "pro";
-  if (o.prep === undefined) return "loading";
+  // A failed load never leaves a spinner: no primary until "Tentar outra vez" works.
+  if (data === "error") return "error";
+  if (data === "loading" || o.prep === undefined) return "loading";
   if (!o.prep.enabled) return "listing";
   // A read-only paid account (trial ended) behaves like the free plan for AI.
   if (!o.prep.paid) return o.trialAvailable ? "trial" : "pro";

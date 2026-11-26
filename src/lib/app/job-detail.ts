@@ -18,6 +18,8 @@ export type JobDetail = {
   verifiedAt: string | null;
   /** Hours per week from the job's key facts ("10-20" or "15"), when the team filled them (APP-517 header chip). */
   hoursPerWeek: string | null;
+  /** Publication date (ISO), for the panel opened from a link to a role that is not in the list (APP-517 QA I5). */
+  createdAt: string;
   /** Counts the click and sends the person to the listing (same route as the public job page). */
   applyHref: string;
 };
@@ -51,6 +53,7 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
       description: techTextToMarkdown(t.description),
       verifiedAt: t.lastSeenAt.toISOString(),
       hoursPerWeek: null,
+      createdAt: (t.postedAt ?? t.firstSeenAt).toISOString(),
       applyHref: `/go/tech/${t.id}?l=${locale}`,
     };
   }
@@ -70,6 +73,28 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
     description: job.translation?.description ?? "",
     verifiedAt: job.verifiedAt?.toISOString() ?? null,
     hoursPerWeek: hoursFact(job.meta),
+    createdAt: job.createdAt.toISOString(),
     applyHref: `${prefix}/jobs/${job.slug}/apply`,
   };
+}
+
+/** A role that exists but is no longer open (APP-517 QA I5): what the panel says about it. */
+export type ClosedJob = { slug: string; title: string; company: string; closedAt: string | null };
+
+/**
+ * The job panel's view of a slug: open (`detail`), closed but known (`closed`), or unknown (`missing`). Early-access roles
+ * read as missing for the free plan, exactly as in the list.
+ */
+export async function loadJobPanel(slug: string, locale: string, opts: { early: boolean }): Promise<{ detail: JobDetail } | { closed: ClosedJob } | { missing: true }> {
+  const detail = await loadJobDetail(slug, locale, opts);
+  if (detail) return { detail };
+  const tech = parseTechRowSlug(slug);
+  if (tech) {
+    const t = await getTechJob(tech);
+    return t?.closedAt ? { closed: { slug, title: t.title, company: t.company, closedAt: t.closedAt.toISOString() } } : { missing: true };
+  }
+  const clean = entrySlug(slug);
+  const job = clean ? await getJobBySlug(clean, locale) : null;
+  if (!job || job.active || (job.earlyUntil && !opts.early)) return { missing: true };
+  return { closed: { slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, closedAt: (job.expiresAt ?? job.updatedAt ?? null)?.toISOString() ?? null } };
 }

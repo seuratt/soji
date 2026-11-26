@@ -129,7 +129,16 @@ type C = {
       readMore: string;
       readLess: string;
       checked: string;
-      trial: { title: string; body: string; cta: string; later: string; started: string };
+      trial: { title: string; body: string; cta: string; later: string; started: string; error: string };
+      /** APP-517 QA: load error, already saved, closed or unknown role, links in the description. */
+      loadError: string;
+      retry: string;
+      alreadySaved: string;
+      closedOn: string;
+      closed: string;
+      otherJobs: string;
+      missing: string;
+      newTab: string;
     };
   };
 };
@@ -257,7 +266,15 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         readMore: "Read all",
         readLess: "Show less",
         checked: "Checked open on {date}",
-        trial: { title: "7 days of Pro, free", body: "See why each role fits you, whether you can apply, and prepare your CV and message with AI. No card. Cancel any time.", cta: "Start 7 days free", later: "Not now", started: "Your 7 free days have started" },
+        trial: { title: "7 days of Pro, free", body: "See why each role fits you, whether you can apply, and prepare your CV and message with AI. No card. Cancel any time.", cta: "Start 7 days free", later: "Not now", started: "Your 7 free days have started", error: "Could not start it now. Try again." },
+        loadError: "Could not load this role.",
+        retry: "Try again",
+        alreadySaved: "It was already in your applications",
+        closedOn: "This role closed on {date}.",
+        closed: "This role is no longer open.",
+        otherJobs: "See other roles",
+        missing: "This role no longer exists.",
+        newTab: "(opens in a new tab)",
       },
     },
   },
@@ -383,7 +400,15 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         readMore: "Ler tudo",
         readLess: "Mostrar menos",
         checked: "Confirmada aberta a {date}",
-        trial: { title: "7 dias de Pro, grátis", body: "Vês porque cada vaga te serve, se podes candidatar-te e preparas CV e mensagem com IA. Sem cartão. Cancelas quando quiseres.", cta: "Começar 7 dias grátis", later: "Agora não", started: "Os teus 7 dias grátis começaram" },
+        trial: { title: "7 dias de Pro, grátis", body: "Vês porque cada vaga te serve, se podes candidatar-te e preparas CV e mensagem com IA. Sem cartão. Cancelas quando quiseres.", cta: "Começar 7 dias grátis", later: "Agora não", started: "Os teus 7 dias grátis começaram", error: "Não foi possível começar agora. Tenta outra vez." },
+        loadError: "Não foi possível carregar esta vaga.",
+        retry: "Tentar outra vez",
+        alreadySaved: "Já estava nas tuas candidaturas",
+        closedOn: "Esta vaga fechou a {date}.",
+        closed: "Esta vaga já não está aberta.",
+        otherJobs: "Ver outras vagas",
+        missing: "Esta vaga já não existe.",
+        newTab: "(abre noutro separador)",
       },
     },
   },
@@ -509,7 +534,15 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         readMore: "Leer todo",
         readLess: "Mostrar menos",
         checked: "Comprobada abierta el {date}",
-        trial: { title: "7 días de Pro, gratis", body: "Ves por qué te encaja cada oferta, si puedes presentarte y preparas CV y mensaje con IA. Sin tarjeta. Cancelas cuando quieras.", cta: "Empezar 7 días gratis", later: "Ahora no", started: "Tus 7 días gratis han empezado" },
+        trial: { title: "7 días de Pro, gratis", body: "Ves por qué te encaja cada oferta, si puedes presentarte y preparas CV y mensaje con IA. Sin tarjeta. Cancelas cuando quieras.", cta: "Empezar 7 días gratis", later: "Ahora no", started: "Tus 7 días gratis han empezado", error: "No se pudo empezar ahora. Inténtalo de nuevo." },
+        loadError: "No se pudo cargar esta oferta.",
+        retry: "Intentar de nuevo",
+        alreadySaved: "Ya estaba en tus candidaturas",
+        closedOn: "Esta oferta cerró el {date}.",
+        closed: "Esta oferta ya no está abierta.",
+        otherJobs: "Ver otras ofertas",
+        missing: "Esta oferta ya no existe.",
+        newTab: "(se abre en otra pestaña)",
       },
     },
   },

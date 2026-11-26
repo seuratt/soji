@@ -16,13 +16,14 @@ import { Skeleton, LoadingStatus } from "@/components/app/v2/ui/skeleton";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
 import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
+import { restoreFocusSoon } from "@/components/app/v2/hooks/focus-return";
 import { jobPanelData } from "@/app/actions/app-jobs";
 import { createApplication, deleteApplication } from "@/app/actions/app-applications";
 import { fmtDate, fmtRelative } from "@/lib/app/format";
 import { formatPay } from "@/lib/app/format-pay";
 import { jobWhere } from "@/lib/app/job-row";
 import { eligLines, fitScore, hoursLabel, primaryState, WHY_MAX, type Names } from "@/lib/app/job-panel";
-import type { JobDetail } from "@/lib/app/job-detail";
+import type { ClosedJob, JobDetail } from "@/lib/app/job-detail";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
@@ -110,33 +111,53 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onStatus }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus }: JobPanelProps & { job: SojiJob }) {
   const router = useRouter();
   const t = c.v2.panel;
   const run = useUndoable();
 
   // One server call on open (APP-517 Lead review): detail (description, hours, listing) + preparation state (paid).
-  // detail: undefined = loading, null = gone.
-  const [detail, setDetail] = React.useState<JobDetail | null | undefined>(undefined);
+  // QA I1: a failed call is its own state ("error", with "Tentar outra vez"), never "closed"; QA I5: closed roles too.
+  type Data = { state: "loading" } | { state: "ok"; detail: JobDetail } | { state: "error" } | { state: "closed"; closed: ClosedJob | null };
+  const [data, setData] = React.useState<Data>({ state: "loading" });
   const [seed, setSeed] = React.useState<JobPrepState | null | undefined>(undefined);
+  const [attempt, setAttempt] = React.useState(0);
+  const refocusTitle = React.useRef(false);
   React.useEffect(() => {
     let alive = true;
     jobPanelData(locale, job.slug, { prep: paid })
       .then((d) => {
         if (!alive) return;
-        setDetail(d.detail);
-        setSeed(d.prep ?? null);
+        if (d.detail) {
+          setData({ state: "ok", detail: d.detail });
+          setSeed(d.prep ?? null);
+        } else setData({ state: "closed", closed: d.closed });
       })
-      .catch(() => {
-        if (!alive) return;
-        setDetail(null);
-        setSeed(null);
-      });
+      .catch(() => alive && setData({ state: "error" }));
     return () => {
       alive = false;
     };
-  }, [job.slug, locale, paid]);
-  const loadingDetail = detail === undefined;
+  }, [job.slug, locale, paid, attempt]);
+  const retry = () => {
+    refocusTitle.current = true;
+    setData({ state: "loading" });
+    setAttempt((n) => n + 1);
+  };
+  const titleRef = React.useRef<HTMLHeadingElement>(null);
+  React.useEffect(() => {
+    // "Tentar outra vez" disappears with the error, and the closed view replaces the title element: focus goes to the
+    // (new) title, never to <body> or the sheet container.
+    const lost = () => {
+      const a = document.activeElement as HTMLElement | null;
+      return !a || a === document.body || a.classList.contains("v2-sheet");
+    };
+    if ((refocusTitle.current && data.state !== "loading") || (data.state === "closed" && lost())) {
+      refocusTitle.current = false;
+      titleRef.current?.focus({ preventScroll: true });
+    }
+  }, [data.state]);
+  const detail = data.state === "ok" ? data.detail : null;
+  const loadingDetail = data.state === "loading";
   const showSkeleton = useDelayedFlag(loadingDetail);
 
   // AI preparation (paid plans only; the free plan never asks). Polls while it is being prepared.
@@ -146,6 +167,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
     elig: job.elig?.status ?? null,
     prep: prep === undefined ? undefined : prep === null ? { enabled: false, paid, status: null, left: 0 } : { enabled: prep.enabled, paid: prep.paid, status: prep.prep?.status ?? null, left: prep.usage.left },
     trialAvailable,
+    data: data.state,
   });
   const [prepOpen, setPrepOpen] = React.useState(false);
   const [trialOpen, setTrialOpen] = React.useState(false);
@@ -158,38 +180,49 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   const why = paid ? (job.why ?? []).slice(0, WHY_MAX) : [];
   const elig = paid ? job.elig : null;
 
-  // Save → "Guardada", with Desfazer (real create, real delete of the row this action made).
+  // Save → "Guardada", with Desfazer (QA I2–I4): one request at a time; Desfazer only deletes a row THIS click created;
+  // focus moves to the element that takes the button's place ("Guardada" after saving, "Guardar" after undoing).
   const [status, setStatus] = React.useState(job.status);
-  const savedId = React.useRef<string | null>(null);
-  // The error toast says why (free plan limit), not a generic failure: `errorMessage` is read after `do` throws.
-  const saveError = React.useRef<string | undefined>(undefined);
-  const saveTracked = () =>
-    void run({
-      do: async () => {
-        const r = await createApplication({ jobSlug: job.slug, status: "SAVED", source: "SITE" });
-        if (!r.ok) {
-          saveError.current = r.error === "free_limit" ? appsCopy.errors.free_limit : undefined;
-          throw new Error(r.error);
-        }
-        savedId.current = r.id ?? null;
-        setStatus("SAVED");
-        onStatus(job.slug, "SAVED");
-      },
-      undo: async () => {
-        const id = savedId.current;
-        if (!id) throw new Error("no_id");
-        const r = await deleteApplication(id);
-        if (!r.ok) throw new Error(r.error);
-        savedId.current = null;
-        setStatus(null);
-        onStatus(job.slug, null);
-      },
-      message: t.savedToast,
-      undoneMessage: t.unsavedToast,
-      get errorMessage() {
-        return saveError.current;
-      },
-    });
+  const [saving, setSaving] = React.useState(false);
+  const inFlight = React.useRef(false);
+  const savedLinkRef = React.useRef<HTMLAnchorElement>(null);
+  const saveBtnRef = React.useRef<HTMLButtonElement>(null);
+  const saveTracked = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      const r = await createApplication({ jobSlug: job.slug, status: "SAVED", source: "SITE" }).catch(() => null);
+      if (!r || !r.ok) {
+        toast.error(r && !r.ok && r.error === "free_limit" ? appsCopy.errors.free_limit : c.v2.bar.alertErrors.default, { action: { label: t.retry, onClick: () => void saveTracked() } });
+        return;
+      }
+      setStatus(r.status);
+      onStatus(job.slug, r.status);
+      if (!r.created || !r.id) {
+        toast(t.alreadySaved);
+        restoreFocusSoon(() => savedLinkRef.current);
+        return;
+      }
+      const id = r.id;
+      void run({
+        do: () => undefined, // already done above; run() only offers Desfazer and moves focus
+        undo: async () => {
+          const d = await deleteApplication(id);
+          if (!d.ok) throw new Error(d.error);
+          setStatus(null);
+          onStatus(job.slug, null);
+          restoreFocusSoon(() => saveBtnRef.current);
+        },
+        message: t.savedToast,
+        undoneMessage: t.unsavedToast,
+        focusAfter: () => savedLinkRef.current,
+      });
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  };
 
   const markApplied = async () => {
     const r = await createApplication({ jobSlug: job.slug, status: "APPLIED", source: "SITE" });
@@ -212,10 +245,44 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   const usage = prep?.usage;
   const quotaText = usage ? (usage.trial ? prepCopy.leftTrial : prepCopy.left).replace("{n}", String(usage.left)).replace("{limit}", String(usage.limit)) : "";
 
+  if (data.state === "closed") {
+    // QA I5 (Lead decision): the role exists but closed. Title, company, when it closed; the only action goes back to the list.
+    const cl = data.closed;
+    return (
+      <>
+        <SheetHeader closeLabel={c.panel.close}>
+          <SheetTitle ref={titleRef}>{cl?.title ?? job.title}</SheetTitle>
+          <SheetDescription>
+            <span className="font-[550] text-v2-fg-2">{cl?.company ?? job.company}</span>
+          </SheetDescription>
+        </SheetHeader>
+        <SheetBody>
+          <p className="v2-body text-v2-fg-2" role="status">
+            {cl?.closedAt ? t.closedOn.replace("{date}", fmtDate(cl.closedAt, "list", locale)) : t.closed}
+          </p>
+        </SheetBody>
+        <SheetFooter>
+          <Primary
+            kind="closed"
+            t={t}
+            prepCopy={prepCopy}
+            quotaText=""
+            listingHref={null}
+            billingHref={billingHref}
+            onPrepare={() => undefined}
+            onTrial={() => undefined}
+            onOtherJobs={onClose}
+            usage={undefined}
+          />
+        </SheetFooter>
+      </>
+    );
+  }
+
   return (
     <>
       <SheetHeader closeLabel={c.panel.close}>
-        <SheetTitle>{job.title}</SheetTitle>
+        <SheetTitle ref={titleRef}>{job.title}</SheetTitle>
         <SheetDescription asChild>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-[550] text-v2-fg-2">{job.company}</span>
@@ -308,11 +375,16 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                   <Skeleton width="60%" />
                 </div>
               )
-            ) : detail === null ? (
-              <p className="v2-body text-v2-fg-2">{c.panel.gone}</p>
-            ) : (
-              <Description markdown={detail.description} more={t.readMore} less={t.readLess} />
-            )}
+            ) : data.state === "error" ? (
+              <div className="flex flex-col items-start gap-2" role="alert">
+                <p className="v2-body text-v2-fg-2">{t.loadError}</p>
+                <Button variant="secondary" size="sm" onClick={retry}>
+                  {t.retry}
+                </Button>
+              </div>
+            ) : detail ? (
+              <Description markdown={detail.description} more={t.readMore} less={t.readLess} newTab={t.newTab} />
+            ) : null}
             {detail?.verifiedAt && <p className="v2-caption">{t.checked.replace("{date}", fmtDate(detail.verifiedAt, "list", locale))}</p>}
           </section>
         </div>
@@ -328,18 +400,19 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
           billingHref={billingHref}
           onPrepare={() => setPrepOpen(true)}
           onTrial={() => setTrialOpen(true)}
+          onOtherJobs={onClose}
           usage={usage}
         />
         <div className="flex gap-2">
           {canEdit &&
             (status ? (
               <Button asChild variant="secondary" className="flex-1">
-                <Link href={appsHref}>
+                <Link href={appsHref} ref={savedLinkRef}>
                   <BookmarkCheck aria-hidden /> {status === "SAVED" ? t.saved : appsCopy.status[status as keyof typeof appsCopy.status] ?? t.saved}
                 </Link>
               </Button>
             ) : (
-              <Button variant="secondary" className="flex-1" onClick={saveTracked}>
+              <Button ref={saveBtnRef} variant="secondary" className="flex-1" loading={saving} onClick={() => void saveTracked()}>
                 <Bookmark aria-hidden /> {t.save}
               </Button>
             ))}
@@ -368,7 +441,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
               </Button>
             </MenuTrigger>
             <MenuContent>
-              <MenuItem icon={<ShieldCheck />} onSelect={() => router.push(scamHref)}>
+              <MenuItem icon={<ShieldCheck />} onSelect={() => router.push(`${scamHref}?job=${encodeURIComponent(job.slug)}`)}>
                 {t.safe}
               </MenuItem>
               <MenuItem icon={<Link2 />} onSelect={copyLink}>
@@ -409,6 +482,7 @@ function Primary({
   billingHref,
   onPrepare,
   onTrial,
+  onOtherJobs,
   usage,
 }: {
   kind: ReturnType<typeof primaryState>;
@@ -419,10 +493,20 @@ function Primary({
   billingHref: string;
   onPrepare: () => void;
   onTrial: () => void;
+  onOtherJobs: () => void;
   usage: { left: number; limit: number; trial: boolean } | undefined;
 }) {
   const icon = <Sparkles aria-hidden />;
   switch (kind) {
+    case "error":
+      // QA I1: no primary while the data failed; the body offers "Tentar outra vez".
+      return null;
+    case "closed":
+      return (
+        <Button size="lg" block onClick={onOtherJobs}>
+          {t.otherJobs}
+        </Button>
+      );
     case "loading":
       // Keeps the footer's height while the preparation state loads (no jump when the button arrives).
       return <div className="h-12" aria-hidden />;
@@ -439,14 +523,10 @@ function Primary({
       );
     case "running":
       return (
-        <div className="flex flex-col gap-1.5">
-          <Button size="lg" block loading loadingLabel={t.running}>
-            {icon} {t.running}
-          </Button>
-          <p className="v2-caption text-center" role="status">
-            {t.runningReason}
-          </p>
-        </div>
+        // QA M1: one message only; the preparation section says what happens (role=status there).
+        <Button size="lg" block loading loadingLabel={t.running}>
+          {icon} {t.running}
+        </Button>
       );
     case "ready":
       return listingHref ? (
@@ -508,7 +588,7 @@ function Primary({
 }
 
 /** Markdown description, cut at 12 lines with "Ler tudo" when longer (expands in place, the scroll does not jump). */
-function Description({ markdown, more, less }: { markdown: string; more: string; less: string }) {
+function Description({ markdown, more, less, newTab }: { markdown: string; more: string; less: string; newTab: string }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [long, setLong] = React.useState(false);
   const [full, setFull] = React.useState(false);
@@ -520,16 +600,29 @@ function Description({ markdown, more, less }: { markdown: string; more: string;
   const id = React.useId();
   return (
     <>
-      <div
-        id={id}
-        ref={ref}
-        className="v2-prose"
-        style={long && !full ? { maxHeight: max, overflow: "hidden", maskImage: "linear-gradient(to bottom, black 70%, transparent)" } : undefined}
-      >
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{markdown}</ReactMarkdown>
+      <div id={id} ref={ref} className="v2-prose" style={long && !full ? { maxHeight: max, overflow: "hidden", maskImage: "linear-gradient(to bottom, black 70%, transparent)" } : undefined}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          components={{
+            // QA M7: links in an ad never take the person out of the App; they open in a new tab and say so.
+            a: ({ href, children }) =>
+              href && /^https?:\/\//i.test(href) ? (
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  {children}
+                  <ExternalLink className="ml-0.5 inline size-3.5 align-[-2px]" aria-hidden />
+                  <span className="sr-only"> {newTab}</span>
+                </a>
+              ) : (
+                <a href={href}>{children}</a>
+              ),
+          }}
+        >
+          {markdown}
+        </ReactMarkdown>
       </div>
       {long && (
-        <Button variant="link" className="self-start" aria-expanded={full} aria-controls={id} onClick={() => setFull((f) => !f)}>
+        // QA M4: a 24 px target on desktop, 44 px on phones (padding, not a bigger font).
+        <Button variant="link" className="min-h-6 self-start px-1 -mx-1 [body[data-app-w=narrow]_&]:min-h-11" aria-expanded={full} aria-controls={id} onClick={() => setFull((f) => !f)}>
           {full ? less : more}
         </Button>
       )}
@@ -544,11 +637,15 @@ function PrepResult({ c, t, prep, cvBase }: { c: PrepC; t: C["v2"]["panel"]; pre
   const [tab, setTab] = React.useState<"message" | "cv">("message");
   if (prep.status === "QUEUED" || prep.status === "RUNNING") {
     return (
-      <div className="flex flex-col gap-2" aria-hidden>
-        <p className="v2-meta">{c.queuedBody}</p>
-        <Skeleton width="90%" />
-        <Skeleton width="76%" />
-        <Skeleton width="82%" />
+      <div className="flex flex-col gap-2">
+        <p className="v2-meta" role="status">
+          {t.runningReason}
+        </p>
+        <div className="flex flex-col gap-2" aria-hidden>
+          <Skeleton width="90%" />
+          <Skeleton width="76%" />
+          <Skeleton width="82%" />
+        </div>
       </div>
     );
   }

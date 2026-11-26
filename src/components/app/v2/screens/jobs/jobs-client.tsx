@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
+import { jobPanelData } from "@/app/actions/app-jobs";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { appLocale } from "@/lib/app/copy";
@@ -93,6 +94,55 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
     );
   };
 
+  // QA I5: a link (bell, e-mail, "Copiar ligação") to a role that is not in the list. Ask the server once: open role →
+  // a row built from its detail; closed → the panel's closed view; unknown → a toast and the parameter is removed.
+  const inList = panel.value ? list.find((j) => j.slug === panel.value) ?? null : null;
+  const [outside, setOutside] = React.useState<{ slug: string; job: SojiJob } | null>(null);
+  const lookingUp = panel.value && !inList ? panel.value : null;
+  const removeParam = panel.remove;
+  React.useEffect(() => {
+    if (!lookingUp || outside?.slug === lookingUp) return;
+    let alive = true;
+    jobPanelData(locale, lookingUp, { prep: false })
+      .then((d) => {
+        if (!alive) return;
+        const base = d.detail ?? d.closed;
+        if (!base) {
+          toast(c.v2.panel.missing);
+          removeParam();
+          return;
+        }
+        setOutside({
+          slug: lookingUp,
+          job: {
+            slug: lookingUp,
+            title: base.title,
+            company: base.company,
+            createdAt: d.detail?.createdAt ?? now,
+            salary: d.detail?.salary ?? { min: null, max: null, currency: "USD" },
+            salaryText: d.detail?.salaryText ?? null,
+            status: null,
+            earlyUntil: null,
+            source: lookingUp.startsWith("tech:") ? "tech" : "soji",
+            location: d.detail?.location,
+            remote: d.detail?.remote,
+            score: null,
+            elig: null,
+            matched: false,
+          },
+        });
+      })
+      .catch(() => {
+        if (!alive) return;
+        toast.error(c.v2.panel.loadError);
+        removeParam();
+      });
+    return () => {
+      alive = false;
+    };
+  }, [lookingUp, outside, locale, now, c, removeParam]);
+  const panelJob = inList ?? (outside && outside.slug === panel.value ? outside.job : null);
+
   return (
     <>
       <JobsScreen
@@ -108,7 +158,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         onOpen={panel.open}
       />
       <JobPanel
-        job={list.find((j) => j.slug === panel.value) ?? null}
+        job={panelJob}
         c={c}
         prepCopy={JOBPREP_COPY[l]}
         appsCopy={APPLICATIONS_COPY[l]}

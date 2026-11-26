@@ -127,7 +127,7 @@ export function TrialDialog({
                   onOpenChange(false);
                   router.refresh();
                 } else {
-                  toast.error(errors[r.error] ?? errors.signed_out);
+                  toast.error(errors[r.error] ?? t.error);
                   router.refresh();
                 }
               })

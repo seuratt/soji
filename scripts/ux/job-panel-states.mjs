@@ -21,6 +21,10 @@
  *   trial    free (academy.test) · any job (free week never used)
  *   pro      after `up pro`: free · any job
  *   listing  after `up listing`: trial or pro · any eligible job without a preparation
+ *   closed   any account · tech:account-executive-enterprise-future-opportunities-san-francisco-chicago-new-york-1password-a94d10
+ *            (a closed Tech & Startups role in the local data; no SOJI job is inactive locally)
+ *   missing  any account · ?job=nao-existe-xyz (toast + the parameter leaves the URL; no panel to capture)
+ *   error    not seedable: block the server action in the browser (QA did it with a fetch override)
  */
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";

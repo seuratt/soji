@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { commandMatches, commandStep, type CommandGroup } from "../ui/command-dialog";
+import { paletteEntries } from "./palette-items";
+import { bellLabel } from "./notifications-bell-v2";
+import { SHELL_COPY } from "@/lib/app/copy-shell";
+import { APP_COPY } from "@/lib/app/copy";
+
+const noop = () => {};
+const g = (id: string, labels: string[], extra: Partial<CommandGroup> = {}): CommandGroup => ({
+  id,
+  label: id,
+  items: labels.map((l, i) => ({ id: `${id}-${i}`, label: l, onSelect: noop })),
+  ...extra,
+});
+
+describe("commandMatches", () => {
+  it("shows everything for an empty query and drops empty groups", () => {
+    const r = commandMatches([g("a", ["Hoje", "Vagas"]), g("b", [])], "");
+    expect(r.map((x) => x.id)).toEqual(["a"]);
+    expect(r[0]!.items).toHaveLength(2);
+  });
+  it("is accent and case insensitive and also matches keywords and descriptions", () => {
+    const groups: CommandGroup[] = [
+      { id: "t", label: "t", items: [{ id: "1", label: "Definições", onSelect: noop }, { id: "2", label: "Plano", keywords: "billing subscrição", onSelect: noop }, { id: "3", label: "X", description: "Mercor", onSelect: noop }] },
+    ];
+    expect(commandMatches(groups, "definicoes")[0]!.items.map((i) => i.id)).toEqual(["1"]);
+    expect(commandMatches(groups, "SUBSCRICAO")[0]!.items.map((i) => i.id)).toEqual(["2"]);
+    expect(commandMatches(groups, "merc")[0]!.items.map((i) => i.id)).toEqual(["3"]);
+  });
+  it("keeps server-filtered groups as they are and caps each group", () => {
+    const r = commandMatches([g("srv", ["zzz", "yyy"], { filter: false }), g("loc", ["a1", "a2", "a3"])], "a", { max: 2 });
+    expect(r.find((x) => x.id === "srv")!.items).toHaveLength(2);
+    expect(r.find((x) => x.id === "loc")!.items).toHaveLength(2);
+  });
+});
+
+describe("commandStep", () => {
+  it("wraps and skips disabled items", () => {
+    const items = [{ disabled: false }, { disabled: true }, { disabled: false }];
+    expect(commandStep(items, 0, 1)).toBe(2);
+    expect(commandStep(items, 2, 1)).toBe(0);
+    expect(commandStep(items, 0, -1)).toBe(2);
+    expect(commandStep([{ disabled: true }], 0, 1)).toBe(-1);
+    expect(commandStep([], -1, 1)).toBe(-1);
+  });
+});
+
+describe("paletteEntries", () => {
+  const c = SHELL_COPY.pt;
+  it("lists the 5 destinations, the 4 capture actions and the tools", () => {
+    const e = paletteEntries(c, "/pt/app");
+    expect(e.filter((x) => x.group === "destinations").map((x) => ("href" in x ? x.href : ""))).toEqual(["/pt/app", "/pt/app/jobs", "/pt/app/applications", "/pt/app/finance", "/pt/app/profile"]);
+    expect(e.filter((x) => x.group === "actions").map((x) => ("capture" in x ? x.capture : ""))).toEqual(["ganho", "horas", "candidatura", "lembrete"]);
+    const compare = e.find((x) => x.id === "t-compare");
+    expect(compare && "href" in compare ? compare.href : "").toBe("/pt/app/calculator?tab=compare");
+  });
+  it("leaves out tools switched off for the account", () => {
+    const ids = paletteEntries(c, "/app", ["academy", "interview", "human-review"]).map((x) => x.id);
+    expect(ids).not.toContain("t-academy");
+    expect(ids).not.toContain("t-interview");
+    expect(ids).not.toContain("t-humanReview");
+    expect(ids).toContain("t-settings");
+  });
+  it("has unique ids", () => {
+    const ids = paletteEntries(c, "/app").map((x) => x.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("bellLabel", () => {
+  it("puts the unread count in the accessible name", () => {
+    expect(bellLabel(SHELL_COPY.pt.bell, 0)).toBe("Notificações");
+    expect(bellLabel(SHELL_COPY.pt.bell, 2)).toBe("Notificações (2 novas)");
+  });
+});
+
+describe("v1 palette compare entry (APP-514)", () => {
+  it("is labelled 'compare jobs' in every language", () => {
+    expect(APP_COPY.pt.palette.compareJobs).toBe("Comparar vagas");
+    expect(APP_COPY.en.palette.compareJobs).toBe("Compare jobs");
+    expect(APP_COPY.es.palette.compareJobs).toBe("Comparar ofertas");
+  });
+});

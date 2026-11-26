@@ -1,0 +1,189 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlarmClock,
+  Banknote,
+  Briefcase,
+  Calculator,
+  CalendarDays,
+  Clock,
+  CreditCard,
+  FileCheck,
+  FileText,
+  GraduationCap,
+  Landmark,
+  Layers,
+  LifeBuoy,
+  ListChecks,
+  MessagesSquare,
+  Scale,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  UserRound,
+  UserRoundCheck,
+  Wallet,
+  ArrowLeftRight,
+  type LucideIcon,
+} from "lucide-react";
+import { CommandDialog, commandMatches, type CommandGroup } from "../ui/command-dialog";
+import { useCapture } from "../capture/capture-provider";
+import { paletteEntries } from "./palette-items";
+import { searchApplications } from "@/app/actions/app-search";
+import { captureSojiJobs, type CaptureJob } from "@/app/actions/app-capture";
+import { SHELL_COPY } from "@/lib/app/copy-shell";
+import { appLocale } from "@/lib/app/copy";
+
+/**
+ * ⌘K of the v2 shell (APP-514). Opens with ⌘K / Ctrl+K and the "soji:palette" event (top-bar search and the mobile
+ * magnifier). Groups: Go to (the 5 destinations), Actions (quick capture → openCapture), Tools, Jobs (SOJI jobs read once
+ * per opening and filtered here) and Applications (server search, 200 ms after typing, from 2 characters).
+ */
+const ICON: Record<string, LucideIcon> = {
+  sun: Sun,
+  search: Search,
+  layers: Layers,
+  wallet: Wallet,
+  user: UserRound,
+  earning: Banknote,
+  hours: Clock,
+  application: Briefcase,
+  reminder: AlarmClock,
+  platforms: Layers,
+  work: ListChecks,
+  vault: Landmark,
+  report: FileText,
+  year: Sparkles,
+  calculator: Calculator,
+  compare: Scale,
+  payouts: ArrowLeftRight,
+  statement: FileCheck,
+  calendar: CalendarDays,
+  interview: MessagesSquare,
+  scamCheck: ShieldCheck,
+  cvVersions: FileText,
+  cvCheck: UserRoundCheck,
+  humanReview: UserRoundCheck,
+  academy: GraduationCap,
+  billing: CreditCard,
+  settings: Settings,
+  help: LifeBuoy,
+};
+
+const icon = (k: string) => {
+  const I = ICON[k] ?? Search;
+  return <I />;
+};
+
+export function CommandPaletteV2({ locale, base, hidden = [] }: { locale: string; base: string; hidden?: string[] }) {
+  const c = SHELL_COPY[appLocale(locale)];
+  const router = useRouter();
+  const { openCapture } = useCapture();
+  const [open, setOpen] = React.useState(false);
+  const [q, setQ] = React.useState("");
+  const [jobs, setJobs] = React.useState<CaptureJob[] | null>(null);
+  const [apps, setApps] = React.useState<{ q: string; rows: { id: string; title: string; company: string | null }[] } | null>(null);
+
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    };
+    const onOpen = () => setOpen(true);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("soji:palette", onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("soji:palette", onOpen);
+    };
+  }, []);
+
+  // SOJI jobs: read once per opening (titles only), filtered in the browser.
+  React.useEffect(() => {
+    if (!open || jobs) return;
+    let live = true;
+    captureSojiJobs(locale)
+      .then((rows) => live && setJobs(rows))
+      .catch(() => live && setJobs([]));
+    return () => {
+      live = false;
+    };
+  }, [open, jobs, locale]);
+
+  // Applications: server search from 2 characters, 200 ms after typing; stale answers are ignored.
+  const term = q.trim();
+  const searching = term.length >= 2;
+  React.useEffect(() => {
+    if (!open || !searching) return;
+    let live = true;
+    const t = setTimeout(() => {
+      searchApplications(term)
+        .then((rows) => live && setApps({ q: term, rows }))
+        .catch(() => live && setApps({ q: term, rows: [] }));
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [open, searching, term]);
+
+  const entries = React.useMemo(() => paletteEntries(c, base, hidden), [c, base, hidden]);
+
+  const groups = React.useMemo<CommandGroup[]>(() => {
+    const go = (href: string) => () => router.push(href);
+    const byGroup = (g: "destinations" | "tools" | "actions") =>
+      entries
+        .filter((e) => e.group === g)
+        .map((e) => ({
+          id: e.id,
+          label: e.label,
+          keywords: e.keywords,
+          icon: icon(e.icon),
+          onSelect: "capture" in e ? () => openCapture(e.capture) : go(e.href),
+        }));
+    const jobItems = searching
+      ? (jobs ?? []).map((j) => ({ id: `j-${j.slug}`, label: j.title, description: j.company, icon: <Briefcase />, onSelect: go(`${base}/jobs?job=${encodeURIComponent(j.slug)}`) }))
+      : [];
+    const appItems =
+      searching && apps?.q === term
+        ? apps.rows.map((r) => ({ id: `p-${r.id}`, label: r.title, description: r.company ?? undefined, icon: <Layers />, onSelect: go(`${base}/applications?app=${encodeURIComponent(r.id)}`) }))
+        : [];
+    return commandMatches(
+      [
+        { id: "destinations", label: c.palette.groups.destinations, items: byGroup("destinations") },
+        { id: "actions", label: c.palette.groups.actions, items: byGroup("actions") },
+        { id: "tools", label: c.palette.groups.tools, items: byGroup("tools") },
+        { id: "jobs", label: c.palette.groups.jobs, items: jobItems },
+        { id: "applications", label: c.palette.groups.applications, items: appItems, filter: false },
+      ],
+      q,
+      { max: term ? 5 : 20 },
+    );
+  }, [entries, jobs, apps, searching, term, q, base, c, router, openCapture]);
+
+  const loading = open && searching && (apps?.q !== term || jobs === null);
+
+  return (
+    <CommandDialog
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setQ("");
+      }}
+      title={c.palette.title}
+      placeholder={c.palette.placeholder}
+      query={q}
+      onQueryChange={setQ}
+      groups={groups}
+      emptyText={c.palette.empty}
+      loading={loading}
+      loadingText={c.palette.searching}
+    />
+  );
+}

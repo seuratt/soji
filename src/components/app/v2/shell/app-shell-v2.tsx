@@ -28,6 +28,8 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, 
 import { CaptureProvider, useCapture } from "../capture/capture-provider";
 import { appWidthFor } from "../hooks/use-app-width";
 import { activeDestination, destinations, type DestinationKey } from "./nav-config";
+import { CommandPaletteV2 } from "./command-palette-v2";
+import { NotificationsBellV2 } from "./notifications-bell-v2";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
 
@@ -59,9 +61,6 @@ export type AppShellV2Props = {
   /** Account-menu entries switched off (e.g. "academy" while closed). */
   hidden?: string[];
   signOut: () => Promise<void>;
-  /** Existing pieces reused until APP-514 restyles them (passed in so the shell never imports v1 code). */
-  bell?: React.ReactNode;
-  palette?: React.ReactNode;
   /**
    * v1 section tabs over v1 page content. Shown only while the current destination's v2 screen is not live
    * (`ready`, from `V2_SCREENS`, APP-512): a v2 screen brings its own PageHeader/PageTabs and never shows them.
@@ -148,7 +147,7 @@ export function AppShellV2(props: AppShellV2Props) {
   );
 }
 
-function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], signOut, bell, palette, sectionNav, ready, children }: AppShellV2Props) {
+function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], signOut, sectionNav, ready, children }: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(locale)];
   const pathname = usePathname() ?? "";
   const active = activeDestination(pathname, base);
@@ -236,7 +235,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             <Button variant="icon" className="v2-top-search" aria-label={c.top.searchShort} onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
               <Search aria-hidden="true" />
             </Button>
-            {bell}
+            <NotificationsBellV2 locale={locale} />
             <ThemeMenu c={c} />
             <AccountMenu {...meProps} variant="top" />
           </header>
@@ -263,7 +262,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
       <button type="button" className="v2-fab" aria-label={c.capture.registerShort} onClick={() => openCapture()}>
         <Plus aria-hidden="true" />
       </button>
-      {palette}
+      <CommandPaletteV2 locale={locale} base={base} hidden={hidden} />
     </div>
   );
 }

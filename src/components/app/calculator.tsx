@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeftRight, Info, Plus, Trash2, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -65,7 +65,12 @@ export function Calculator({
   limitNote: string | null;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<(typeof TABS)[number]>("target");
+  const params = useSearchParams();
+  // "?tab=compare" opens a tab directly (⌘K "Compare jobs", APP-514).
+  const [tab, setTab] = useState<(typeof TABS)[number]>(() => {
+    const t = params?.get("tab");
+    return (TABS as readonly string[]).includes(t ?? "") ? (t as (typeof TABS)[number]) : "target";
+  });
   const [pending, start] = useTransition();
   const [t, setT] = useState({ net: "2000", currency: defaultCurrency, hours: "30", vacation: "4", expenses: "100", fee: "3", country: defaultCountry });
   const [jobs, setJobs] = useState<{ id: string; label: string; rate: string; currency: string; hours: string; fee: string }[]>([

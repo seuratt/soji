@@ -101,3 +101,14 @@ describe("Personio and Recruitee readers", () => {
     expect(r.jobs[0].countries).toEqual(["PT"]);
   });
 });
+
+describe("highlight of roles open beyond the US (traffic plan P1)", async () => {
+  const { highlightRank } = await import("./queries");
+  it("ranks anywhere, then Latin America, then Europe; others are not highlighted", () => {
+    expect(highlightRank(",WW,")).toBe(0);
+    expect(highlightRank(",NA,LATAM,")).toBe(1);
+    expect(highlightRank(",EU,NA,")).toBe(2);
+    expect(highlightRank(",NA,")).toBeNull();
+    expect(highlightRank("")).toBeNull();
+  });
+});

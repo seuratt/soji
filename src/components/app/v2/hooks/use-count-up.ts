@@ -1,43 +1,51 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { countUpValue } from "./count-up";
+import { countUpValue, initialCountUp, shouldCountUp } from "./count-up";
 
 /**
- * Counts a number up to `value` (APP-503, PLANO_REDESIGN_UX_UI.md §4.6): on first mount from 0, and from the previous
- * value whenever it changes. 600 ms ease-out by default. With prefers-reduced-motion the final value is returned at once.
- * Returns the formatted string (`format`, default rounding) so the caller renders it inside a `.num` element.
+ * Animates a number when it changes (APP-503, PLANO_REDESIGN_UX_UI.md §4.6).
+ * - First paint (server and hydration) shows `value` already: nothing counts on mount.
+ * - When `value` changes after mount, it counts from the number currently on screen to the new one (600 ms ease-out).
+ *   A change in the middle of a count restarts from wherever the count was.
+ * - Reduced motion: jumps straight to the new value.
+ * StrictMode-safe: `shownRef` always holds what is on screen, so the double mount effect sees displayed === target and
+ * does nothing; the cleanup only cancels the frame.
+ * Returns the formatted string (`format`, default rounding); the caller renders it inside a `.num` element.
  */
 export function useCountUp(
   value: number,
   { duration = 600, format = (n: number) => String(Math.round(n)) }: { duration?: number; format?: (n: number) => string } = {},
 ): string {
-  const instant = prefersReducedMotion() || duration <= 0;
-  const [shown, setShown] = useState(() => (instant ? value : 0));
-  const fromRef = useRef(shown);
+  const [shown, setShown] = useState(() => initialCountUp(value));
+  const shownRef = useRef(shown);
 
   useEffect(() => {
-    if (instant) {
-      fromRef.current = value;
+    const from = shownRef.current;
+    if (!shouldCountUp(from, value, { reducedMotion: prefersReducedMotion(), duration })) {
+      if (from !== value) {
+        // Reduced motion (or zero duration): jump on the next frame, never synchronously inside the effect.
+        const f = requestAnimationFrame(() => {
+          shownRef.current = value;
+          setShown(value);
+        });
+        return () => cancelAnimationFrame(f);
+      }
       return;
     }
-    const from = fromRef.current;
     const start = performance.now();
     let frame = 0;
     const tick = (now: number) => {
       const v = countUpValue(from, value, now - start, duration);
+      shownRef.current = v;
       setShown(v);
       if (v !== value) frame = requestAnimationFrame(tick);
-      else fromRef.current = value;
     };
     frame = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(frame);
-      fromRef.current = value;
-    };
-  }, [value, duration, instant]);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
 
-  return format(instant ? value : shown);
+  return format(shown);
 }
 
 function prefersReducedMotion(): boolean {

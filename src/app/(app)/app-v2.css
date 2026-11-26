@@ -210,6 +210,8 @@
   --v2-dur-base: 220ms;    /* tabs, dialogs, list entrance, expand */
   --v2-dur-slow: 320ms;    /* job panel, mobile sheets */
   --v2-dur-exit: 200ms;    /* sheet exit (≈ 60–70 % of the entrance) */
+  --v2-dur-toast-exit: 160ms; /* toast leaving */
+  --v2-dur-shimmer: 1.3s;  /* one skeleton shimmer sweep */
   --v2-dur-count: 600ms;   /* number count-up */
   --v2-ease-out: cubic-bezier(.2, .8, .2, 1);  /* entering */
   --v2-ease-in: cubic-bezier(.4, 0, 1, 1);     /* leaving */
@@ -244,12 +246,12 @@
 /* Utility animations for the v2 components (menus, toasts, removal, skeleton, spinner). */
 .soji-app[data-ui="v2"] .v2-pop { animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out); }
 .soji-app[data-ui="v2"] .v2-toast-in { animation: v2-toast-in var(--v2-dur-base) var(--v2-ease-out); }
-.soji-app[data-ui="v2"] .v2-toast-out { animation: v2-toast-out 160ms var(--v2-ease-in) forwards; }
+.soji-app[data-ui="v2"] .v2-toast-out { animation: v2-toast-out var(--v2-dur-toast-exit) var(--v2-ease-in) forwards; }
 .soji-app[data-ui="v2"] .v2-removing { animation: v2-collapse var(--v2-dur-base) var(--v2-ease-in) forwards; }
 .soji-app[data-ui="v2"] .v2-shim {
   background: linear-gradient(90deg, var(--v2-surface-2) 25%, var(--v2-surface-3) 37%, var(--v2-surface-2) 63%);
   background-size: 400% 100%;
-  animation: v2-shim 1.3s ease infinite;
+  animation: v2-shim var(--v2-dur-shimmer) ease infinite;
 }
 .soji-app[data-ui="v2"] .v2-spin { animation: v2-spin .7s linear infinite; }
 

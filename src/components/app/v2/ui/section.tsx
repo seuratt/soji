@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Section (§4.2): heading + optional meta and action, then the content. No frame: sections are separated by space
- * (28 px; 0 for the first one) and the heading sits 10 px above its content.
+ * (28 px; 0 for the first one) and the heading sits 10 px above its content. The title stays on one line (ellipsis);
+ * `meta` hides below 560 px of App width, the action stays on the right.
  */
 export function Section({
   title,
@@ -31,7 +32,7 @@ export function Section({
         <H id={headingId} className="v2-heading v2-section-title">
           {title}
         </H>
-        {meta != null && <span className="v2-section-meta">{meta}</span>}
+        {meta != null && <span className="v2-section-meta v2-hide-narrow">{meta}</span>}
         {action != null && <span className="v2-section-action">{action}</span>}
       </div>
       {children}

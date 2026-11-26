@@ -450,7 +450,8 @@
 .soji-app[data-ui="v2"] .v2-section { margin-top: 28px; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-section:first-child { margin-top: 0; }
 .soji-app[data-ui="v2"] .v2-section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; min-width: 0; }
-.soji-app[data-ui="v2"] .v2-section-title { flex: 1; min-width: 0; margin: 0; }
+.soji-app[data-ui="v2"] .v2-section-title { flex: 1; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.soji-app[data-ui="v2"] .v2-section-meta, .soji-app[data-ui="v2"] .v2-section-action { white-space: nowrap; }
 .soji-app[data-ui="v2"] .v2-section-meta { font-size: 13px; line-height: 18px; color: var(--v2-fg-3); }
 .soji-app[data-ui="v2"] .v2-section-action { flex-shrink: 0; }
 
@@ -492,6 +493,9 @@
   transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
 }
 .soji-app[data-ui="v2"] .v2-row:first-child { border-top: 0; }
+/* The inner focus ring and hover follow the List corners (radius 14 minus the 1 px border). */
+.soji-app[data-ui="v2"] .v2-list > .v2-row:first-child { border-top-left-radius: calc(var(--v2-r-lg) - 1px); border-top-right-radius: calc(var(--v2-r-lg) - 1px); }
+.soji-app[data-ui="v2"] .v2-list > .v2-row:last-child { border-bottom-left-radius: calc(var(--v2-r-lg) - 1px); border-bottom-right-radius: calc(var(--v2-r-lg) - 1px); }
 .soji-app[data-ui="v2"] .v2-row[data-interactive] { cursor: pointer; touch-action: manipulation; }
 .soji-app[data-ui="v2"] .v2-row[data-interactive]:hover,
 .soji-app[data-ui="v2"] .v2-row[data-force="hover"] { background: var(--v2-surface-2); }
@@ -502,7 +506,7 @@
 .soji-app[data-ui="v2"] .v2-row[data-interactive]:not([data-stretched]):active .v2-row-meta,
 .soji-app[data-ui="v2"] .v2-row[data-stretched]:has(.v2-row-hit:active) .v2-row-meta,
 .soji-app[data-ui="v2"] .v2-row[data-force="press"] .v2-row-meta,
-.soji-app[data-ui="v2"] .v2-row[data-force="press"] .v2-row-sep { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-row[data-force="press"] .v2-row-mi::before { color: var(--v2-fg-2); }
 .soji-app[data-ui="v2"] .v2-row[data-interactive]:not([data-stretched]):focus-visible,
 .soji-app[data-ui="v2"] .v2-row[data-stretched]:has(.v2-row-hit:focus-visible),
 .soji-app[data-ui="v2"] .v2-row[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
@@ -548,8 +552,19 @@
   line-height: 18px;
   color: var(--v2-fg-3);
 }
-.soji-app[data-ui="v2"] .v2-row-sep { color: var(--v2-fg-3); }
-.soji-app[data-ui="v2"] .v2-row-end { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+/* Each meta item stays whole; the "·" belongs to the next item, so a wrap happens before the separator. */
+.soji-app[data-ui="v2"] .v2-row-mi { white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-row-mi + .v2-row-mi::before { content: "·"; margin-right: 6px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-row-end { --v2-row-hover-w: 40px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-row-trailing { order: 1; display: flex; align-items: center; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-row-hover { order: 2; }
+.soji-app[data-ui="v2"] .v2-row-chevron { order: 3; }
+/* Same right column in every row of a List: rows without hoverActions reserve the width of one icon action.
+   Set --v2-row-hover-w on the List when its hoverActions are wider than one icon button. */
+.soji-app[data-ui="v2"] .v2-list:has(.v2-row-hover) .v2-row:not(:has(.v2-row-hover)) .v2-row-end::before { content: ""; order: 2; flex: 0 0 var(--v2-row-hover-w); }
+.soji-app[data-ui="v2"] .v2-list:has(.v2-row-hover) .v2-row:not(:has(.v2-row-hover)):not(:has(.v2-row-end)) .v2-row-main { margin-right: calc(var(--v2-row-hover-w) + 8px); }
+/* Action label beside the chevron ("Escrever", "Registar"): hidden on narrow screens so the title has room. */
+.soji-app[data-ui="v2"] .v2-row-action { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--v2-brand-text); white-space: nowrap; }
 .soji-app[data-ui="v2"] .v2-row-chevron {
   width: 18px;
   height: 18px;
@@ -674,3 +689,13 @@
 .soji-app[data-ui="v2"] .v2-elig--warn { background: var(--v2-warn-soft); color: var(--v2-warn); }
 .soji-app[data-ui="v2"] .v2-elig--no { background: var(--v2-danger-soft); color: var(--v2-danger); }
 .soji-app[data-ui="v2"] .v2-elig--locked { background: var(--v2-surface-2); color: var(--v2-fg-3); }
+
+/* Narrow-screen utility (< 560 px of App width): hides secondary text such as row action labels and section meta. */
+@container app (max-width: 560px) {
+  .soji-app[data-ui="v2"] .v2-hide-narrow { display: none !important; }
+  .soji-app[data-ui="v2"] .v2-row-end { --v2-row-hover-w: 44px; }
+}
+/* TODO APP-511: remover fallback (viewport until the App container exists) */
+@media (max-width: 560px) {
+  .soji-app[data-ui="v2"] .v2-hide-narrow { display: none !important; }
+}

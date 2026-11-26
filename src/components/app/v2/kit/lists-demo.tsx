@@ -38,8 +38,8 @@ export function ListsDemo() {
 
       <Section title="Para fazer" meta="4 por ordem de urgência" action={<Button variant="link">Ver todas</Button>}>
         <List data-testid="tasks">
-          <Row leading={<RowIcon icon={<Send />} tone="warn" />} title="Seguimento: Translator EN to PT" meta={["Mercor", "candidatura há 19 dias sem resposta"]} trailing={<span className="v2-label" style={{ color: "var(--v2-brand-text)" }}>Escrever</span>} chevron onClick={() => setRowClicks((n) => n + 1)} />
-          <Row leading={<RowIcon icon={<Clock />} />} title="Regista as horas de hoje" meta={["3 trabalhos ativos", "basta uma linha"]} trailing={<span className="v2-label" style={{ color: "var(--v2-brand-text)" }}>Registar</span>} chevron onClick={() => setRowClicks((n) => n + 1)} />
+          <Row leading={<RowIcon icon={<Send />} tone="warn" />} title="Seguimento: Translator EN to PT" meta={["Mercor", "candidatura há 19 dias sem resposta"]} actionLabel="Escrever" chevron onClick={() => setRowClicks((n) => n + 1)} />
+          <Row leading={<RowIcon icon={<Clock />} />} title="Regista as horas de hoje" meta={["3 trabalhos ativos", "basta uma linha"]} actionLabel="Registar" chevron onClick={() => setRowClicks((n) => n + 1)} />
           <Row leading={<RowIcon icon={<Sparkles />} tone="brand" />} title="A preparação para Content Reviewer está pronta" meta={["CV e mensagem", "TELUS Digital"]} chevron href="#preparacao" />
           <Row leading={<RowIcon icon={<UserRoundCheck />} tone="ok" />} title="Perfil completo" meta="Sem ação: linha estática" />
         </List>

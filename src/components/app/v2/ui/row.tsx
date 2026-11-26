@@ -31,6 +31,8 @@ type RowProps = {
   /** Items are joined with "·". A single node is rendered as is. */
   meta?: React.ReactNode | React.ReactNode[];
   trailing?: React.ReactNode;
+  /** Text action beside the chevron ("Escrever", "Registar"); hidden below 560 px of App width. */
+  actionLabel?: React.ReactNode;
   hoverActions?: React.ReactNode;
   chevron?: boolean;
   /** The row holds interactive controls in `leading`/`trailing` (checkbox, state button). */
@@ -51,7 +53,7 @@ export function RowControl({ children, className }: { children: React.ReactNode;
   );
 }
 
-export function Row({ href, onClick, leading, title, titleText, meta, trailing, hoverActions, chevron, hasControls, force, className, "aria-label": ariaLabel, ...rest }: RowProps) {
+export function Row({ href, onClick, leading, title, titleText, meta, trailing, actionLabel, hoverActions, chevron, hasControls, force, className, "aria-label": ariaLabel, ...rest }: RowProps) {
   const metaId = React.useId();
   const actionable = Boolean(onClick || href);
   const stretched = actionable && Boolean(hoverActions || hasControls);
@@ -61,14 +63,9 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
     ? meta
         .filter((m) => m !== null && m !== undefined && m !== false && m !== "")
         .map((m, i) => (
-          <React.Fragment key={i}>
-            {i > 0 && (
-              <span className="v2-row-sep" aria-hidden>
-                ·
-              </span>
-            )}
-            <span className="min-w-0">{m}</span>
-          </React.Fragment>
+          <span key={i} className="v2-row-mi">
+            {m}
+          </span>
         ))
     : meta;
   const hasMeta = metaNode != null && (!Array.isArray(metaNode) || metaNode.length > 0);
@@ -102,9 +99,14 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
           </span>
         )}
       </span>
-      {(trailing != null || hoverActions != null || chevron) && (
+      {(trailing != null || actionLabel != null || hoverActions != null || chevron) && (
         <span className="v2-row-end">
-          {trailing}
+          {(trailing != null || actionLabel != null) && (
+            <span className="v2-row-trailing">
+              {trailing}
+              {actionLabel != null && <span className="v2-row-action v2-hide-narrow">{actionLabel}</span>}
+            </span>
+          )}
           {hoverActions != null && <span className="v2-row-hover">{hoverActions}</span>}
           {chevron && <ChevronRight className="v2-row-chevron" aria-hidden />}
         </span>

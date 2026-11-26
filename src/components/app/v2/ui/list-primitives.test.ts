@@ -38,9 +38,14 @@ describe("Row element kind (APP-505)", () => {
   it("joins meta items with a hidden separator and keeps the full title in title=", () => {
     const out = html(h(Row, { title: "Um título longo", meta: ["Mercor", null, "há 2 dias"], chevron: true }));
     expect(out).toContain('title="Um título longo"');
-    expect(out.match(/v2-row-sep/g)).toHaveLength(1);
-    expect(out).toContain('aria-hidden="true">·</span>');
+    expect(out.match(/class="v2-row-mi"/g)).toHaveLength(2);
+    expect(out).not.toContain("·");
     expect(out).toContain("v2-row-chevron");
+  });
+
+  it("actionLabel is a narrow-hidden label inside the trailing group", () => {
+    const out = html(h(Row, { title: "A", onClick: noop, actionLabel: "Escrever", chevron: true }));
+    expect(out).toContain('<span class="v2-row-trailing"><span class="v2-row-action v2-hide-narrow">Escrever</span></span>');
   });
 
   it("hoverActions sit in the reveal wrapper", () => {
@@ -60,6 +65,7 @@ describe("Section, StatStrip, Chip, EligibilityIcon", () => {
     expect(out).toContain('aria-labelledby="tasks-title"');
     expect(out).toContain('<h2 id="tasks-title" class="v2-heading v2-section-title">Para fazer</h2>');
     expect(out).not.toMatch(/v2-list|v2-panel/);
+    expect(out).toContain('class="v2-section-meta v2-hide-narrow"');
   });
 
   it("StatStrip renders final values on the server, links and a progress bar", () => {

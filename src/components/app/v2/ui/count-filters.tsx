@@ -18,11 +18,11 @@ export type CountFilterItem<K extends string = string> = { key: K; label: string
 export type CountFiltersForce = "hover" | "press" | "focus";
 
 /**
- * Count filters (APP-519, Candidaturas funnel): a row of light tiles, each a number (20/26) and a label with an
- * optional stage dot. Each tile is a toggle button (`aria-pressed`); pressing the pressed one clears the filter
- * (`onChange(null)`). One frame-less row: the tiles are the only borders, never inside a List or Panel.
- * - Narrow screens: internal horizontal scroll with the library edge fade; tiles keep a minimum width; 44 px targets.
- * - States: hover (border-strong), pressed (scale .98), focus ring, on (brand border + brand-soft).
+ * Count filters (APP-519, Candidaturas funnel): one frameless strip of toggles, each a number (20/26) over a label with
+ * an optional stage dot, separated by hairline dividers. Each item is a toggle button (`aria-pressed`); pressing the
+ * pressed one clears the filter (`onChange(null)`). No borders of its own (Lead review: no cards above the List).
+ * - Narrow screens: internal horizontal scroll with the library edge fade; items keep a minimum width; 52 px tall.
+ * - States: hover (layer-hover), pressed (scale .98, layer-press), focus ring, on (brand-soft, brand text).
  */
 export function CountFilters<K extends string>({
   items,

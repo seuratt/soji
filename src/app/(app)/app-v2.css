@@ -1926,20 +1926,23 @@
 .soji-app[data-ui="v2"] .v2-sdot--trabalhar { background: var(--v2-st-trabalhar); }
 .soji-app[data-ui="v2"] .v2-sdot--closed { background: var(--v2-fg-3); }
 
-/* Count filters (APP-519, Candidaturas funnel): light toggle tiles, internal scroll with the edge fade on narrow. */
-.soji-app[data-ui="v2"] .v2-cfilters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+/* Count filters (APP-519, Candidaturas funnel; Lead review): one frameless strip. Items separated by hairline dividers,
+   hover = layer-hover, on = brand-soft + aria-pressed; internal scroll with the edge fade on narrow. */
+.soji-app[data-ui="v2"] .v2-cfilters { display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
 .soji-app[data-ui="v2"] .v2-cfilters::-webkit-scrollbar { display: none; }
 .soji-app[data-ui="v2"] .v2-cfilter {
-  flex: 1 0 96px;
-  min-height: 56px;
+  position: relative;
+  flex: 1 0 92px;
+  min-height: 52px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
   gap: 2px;
-  padding: 8px 12px;
-  border: 1px solid var(--v2-border);
-  border-radius: var(--v2-r-lg);
-  background: var(--v2-surface);
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--v2-r-md);
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
@@ -1947,18 +1950,22 @@
   outline: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: border-color var(--v2-dur-quick) var(--v2-ease-out), background-color var(--v2-dur-quick) var(--v2-ease-out), transform var(--v2-dur-instant) var(--v2-ease-out);
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out), transform var(--v2-dur-instant) var(--v2-ease-out);
 }
+/* Hairline divider between items (hidden next to the hovered or pressed item, which has its own background). */
+.soji-app[data-ui="v2"] .v2-cfilter + .v2-cfilter::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--v2-border); }
+.soji-app[data-ui="v2"] :is(.v2-cfilter:hover, .v2-cfilter[aria-pressed="true"], .v2-cfilter[data-force])::before,
+.soji-app[data-ui="v2"] :is(.v2-cfilter:hover, .v2-cfilter[aria-pressed="true"], .v2-cfilter[data-force]) + .v2-cfilter::before { opacity: 0; }
 .soji-app[data-ui="v2"] .v2-cfilter:hover,
-.soji-app[data-ui="v2"] .v2-cfilter[data-force="hover"] { border-color: var(--v2-border-strong); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-cfilter[data-force="hover"] { background: var(--v2-layer-hover); }
 .soji-app[data-ui="v2"] .v2-cfilter:active,
-.soji-app[data-ui="v2"] .v2-cfilter[data-force="press"] { transform: scale(.98); background: var(--v2-surface-3); }
+.soji-app[data-ui="v2"] .v2-cfilter[data-force="press"] { transform: scale(.98); background: var(--v2-layer-press); }
 .soji-app[data-ui="v2"] .v2-cfilter:focus-visible,
-.soji-app[data-ui="v2"] .v2-cfilter[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
-.soji-app[data-ui="v2"] .v2-cfilter[aria-pressed="true"] { border-color: var(--v2-brand); background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-cfilter[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
+.soji-app[data-ui="v2"] .v2-cfilter[aria-pressed="true"] { background: var(--v2-brand-soft); }
 .soji-app[data-ui="v2"] .v2-cfilter-n { font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -.01em; color: var(--v2-fg); }
 .soji-app[data-ui="v2"] .v2-cfilter-l { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--v2-fg-2); white-space: nowrap; }
-.soji-app[data-ui="v2"] .v2-cfilter[aria-pressed="true"] .v2-cfilter-l { color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-cfilter[aria-pressed="true"] :is(.v2-cfilter-n, .v2-cfilter-l) { color: var(--v2-brand-text); }
 
 /* Row group (APP-519): collapsible header above a List. */
 .soji-app[data-ui="v2"] .v2-rgroup { min-width: 0; }

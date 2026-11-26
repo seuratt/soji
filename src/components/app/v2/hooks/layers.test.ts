@@ -80,3 +80,42 @@ describe("layerHref (APP-507)", () => {
     expect(layerHref("/pt/app", "", "app", "12")).toBe("/pt/app?app=12");
   });
 });
+
+import { chooseFocus, FALLBACK_SELECTORS } from "./focus-return";
+
+const el = (connected = true) => ({ isConnected: connected, focus: vi.fn() });
+
+describe("chooseFocus (APP-507, QA O2)", () => {
+  it("prefers an explicit target that is still in the page", () => {
+    const after = el();
+    expect(chooseFocus({ active: el(), isBody: false, after, fallback: el() })).toBe(after);
+  });
+  it("leaves focus alone when the focused element still exists", () => {
+    expect(chooseFocus({ active: el(), isBody: false, fallback: el() })).toBeNull();
+  });
+  it("falls back when the focused element was removed or focus is on <body>", () => {
+    const fb = el();
+    expect(chooseFocus({ active: el(false), isBody: false, fallback: fb })).toBe(fb);
+    expect(chooseFocus({ active: null, isBody: true, fallback: fb })).toBe(fb);
+    expect(chooseFocus({ active: el(), isBody: true, after: el(false), fallback: fb })).toBe(fb);
+  });
+  it("does nothing when there is no fallback", () => {
+    expect(chooseFocus({ active: null, isBody: true, fallback: null })).toBeNull();
+  });
+  it("fallback order: v2 main, v1 main, page h1, main", () => {
+    expect(FALLBACK_SELECTORS).toEqual(["#main", "#app-main", "main h1", "h1", "main"]);
+  });
+});
+
+describe("createUndoable refocus (APP-507, QA O2)", () => {
+  it("asks to refocus with focusAfter after a successful action, never after a failure", async () => {
+    const { api } = fakeToast();
+    const refocus = vi.fn();
+    const after = () => null;
+    await createUndoable(api, copy, refocus)({ do: vi.fn(), undo: vi.fn(), message: "x", focusAfter: after });
+    expect(refocus).toHaveBeenCalledWith(after);
+    refocus.mockClear();
+    await createUndoable(api, copy, refocus)({ do: () => Promise.reject(new Error()), undo: vi.fn(), message: "x" });
+    expect(refocus).not.toHaveBeenCalled();
+  });
+});

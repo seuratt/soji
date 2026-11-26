@@ -44,7 +44,7 @@ function ratio(fg: RGBA, bg: RGBA) {
 
 /** [text token, background token, base surface the background is composed on (for translucent backgrounds)]. "white" = #fff text. */
 const PAIRS: [string, string, string?][] = [
-  ...["v2-fg", "v2-fg-2", "v2-fg-3"].flatMap((t) => ["v2-bg", "v2-surface", "v2-surface-2"].map((b) => [t, b] as [string, string])),
+  ...["v2-fg", "v2-fg-2", "v2-fg-3"].flatMap((t) => ["v2-bg", "v2-surface", "v2-surface-2", "v2-surface-raised"].map((b) => [t, b] as [string, string])),
   ["v2-brand-text", "v2-surface"],
   ["v2-brand-text", "v2-bg"],
   ["v2-brand-text", "v2-brand-soft", "v2-surface"],

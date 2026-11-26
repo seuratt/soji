@@ -5,6 +5,7 @@ import { AlertDialog as AlertPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { useLayersCopy } from "../hooks/use-layers-copy";
+import { returnFocus } from "../hooks/focus-return";
 
 /**
  * AlertDialog v2 (PLANO_REDESIGN_UX_UI.md §4.7, APP-507): only for the three losses that cannot be undone
@@ -41,13 +42,24 @@ export function AlertDialog({
     onOpenChange?.(o);
   };
   const [busy, setBusy] = React.useState(false);
+  const returnTo = React.useRef<HTMLElement | null>(null);
 
   return (
     <AlertPrimitive.Root open={isOpen} onOpenChange={(o) => !busy && setOpen(o)}>
       {trigger && <AlertPrimitive.Trigger asChild>{trigger}</AlertPrimitive.Trigger>}
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className="v2-scrim" />
-        <AlertPrimitive.Content className={cn("v2-dialog v2-alert")}>
+        <AlertPrimitive.Content
+          className={cn("v2-dialog v2-alert")}
+          aria-modal="true"
+          onOpenAutoFocus={() => {
+            returnTo.current = document.activeElement as HTMLElement | null; // Radix then focuses Cancel
+          }}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            returnFocus(returnTo.current);
+          }}
+        >
           <span className="v2-dialog-handle" aria-hidden="true" />
           <AlertPrimitive.Title className="v2-layer-title v2-dialog-title">{title}</AlertPrimitive.Title>
           <AlertPrimitive.Description className="v2-body v2-dialog-desc">{description}</AlertPrimitive.Description>

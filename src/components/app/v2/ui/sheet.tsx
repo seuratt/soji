@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { useLayersCopy } from "../hooks/use-layers-copy";
+import { returnFocus } from "../hooks/focus-return";
 
 /**
  * Sheet v2 (PLANO_REDESIGN_UX_UI.md §4.7, APP-507): the side panel for an object (job, application, platform).
@@ -24,23 +25,35 @@ export const SheetClose = SheetPrimitive.Close;
 export function SheetContent({
   className,
   children,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content>) {
   const ref = React.useRef<HTMLDivElement>(null);
+  const returnTo = React.useRef<HTMLElement | null>(null);
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay className="v2-scrim" />
       <SheetPrimitive.Content
         ref={ref}
         className={cn("v2-sheet", className)}
+        aria-modal="true"
         onOpenAutoFocus={(e) => {
-          props.onOpenAutoFocus?.(e);
+          returnTo.current = document.activeElement as HTMLElement | null;
+          onOpenAutoFocus?.(e);
           if (e.defaultPrevented) return;
           const target = ref.current?.querySelector<HTMLElement>("[data-v2-autofocus], .v2-layer-title");
           if (target) {
             e.preventDefault();
             target.focus({ preventScroll: true });
           }
+        }}
+        onCloseAutoFocus={(e) => {
+          onCloseAutoFocus?.(e);
+          if (e.defaultPrevented) return;
+          // The trigger may be gone (deleted row, closed menu): fall back to the page main/h1 instead of <body>.
+          e.preventDefault();
+          returnFocus(returnTo.current);
         }}
         {...props}
       >

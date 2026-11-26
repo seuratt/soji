@@ -18,9 +18,11 @@ export type UndoableRun = {
   message: string;
   undoneMessage?: string;
   errorMessage?: string;
+  /** Where focus goes after `do` succeeds (e.g. the next row). Default: leave it, or the page fallback if it vanished. */
+  focusAfter?: () => HTMLElement | null;
 };
 
-export function createUndoable(toast: UndoToastApi, copy: UndoCopy) {
+export function createUndoable(toast: UndoToastApi, copy: UndoCopy, refocus?: (after?: () => HTMLElement | null) => void) {
   async function run(r: UndoableRun): Promise<boolean> {
     try {
       await r.do();
@@ -28,6 +30,7 @@ export function createUndoable(toast: UndoToastApi, copy: UndoCopy) {
       toast.error(r.errorMessage ?? copy.failed, { action: { label: copy.retry, onClick: () => void run(r) } });
       return false;
     }
+    refocus?.(r.focusAfter);
     let state: "idle" | "running" | "done" = "idle";
     const undo = async () => {
       if (state !== "idle") return;

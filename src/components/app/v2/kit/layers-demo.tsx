@@ -26,6 +26,7 @@ export function LayersDemo() {
   const add = (s: string) => setLog((l) => [...l, s]);
   const [alerts, setAlerts] = React.useState("daily");
   const [onlyMine, setOnlyMine] = React.useState(true);
+  const [rows, setRows] = React.useState(["A", "B", "C"]);
 
   return (
     <div data-demo="layers">
@@ -175,6 +176,30 @@ export function LayersDemo() {
           >
             Ação que falha
           </Button>
+        </div>
+      </Section>
+
+      <Section title="Foco depois de apagar">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {rows.map((r, i) => (
+            <Button
+              key={r}
+              variant="secondary"
+              data-row={r}
+              data-testid={`del-${r}`}
+              onClick={() =>
+                run({
+                  do: () => setRows((x) => x.filter((y) => y !== r)),
+                  undo: () => setRows((x) => (x.includes(r) ? x : [...x, r].sort())),
+                  message: `Linha ${r} apagada`,
+                  // A: no target (falls back to the page main); B and C: the next or previous row.
+                  focusAfter: r === "A" ? undefined : () => document.querySelector<HTMLElement>(`[data-row="${rows[i + 1] ?? rows[i - 1]}"]`),
+                })
+              }
+            >
+              Apagar {r}
+            </Button>
+          ))}
         </div>
       </Section>
 

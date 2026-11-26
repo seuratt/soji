@@ -51,6 +51,7 @@
   --v2-surface: #ffffff;
   --v2-surface-2: #f2f2f4;
   --v2-surface-3: #e9e9ec;
+  --v2-surface-raised: #ffffff; /* layers (sheet, dialog, menu, popovers): same as surface in light */
   --v2-border: #e5e5e8;
   --v2-border-strong: #d2d2d7;
   --v2-border-control: #8a8a93; /* input, select, unchecked checkbox: ≥ 3:1 on surface and bg (WCAG 1.4.11) */
@@ -116,6 +117,7 @@
   --v2-surface: #111114;
   --v2-surface-2: #1a1a1f;
   --v2-surface-3: #24242a;
+  --v2-surface-raised: #17171c; /* layers stand out from the near-black page, where the scrim barely shows */
   --v2-border: #25252b;
   --v2-border-strong: #34343c;
   --v2-border-control: #656570;
@@ -973,7 +975,7 @@
   padding: 6px;
   border: 1px solid var(--v2-border);
   border-radius: 12px;
-  background: var(--v2-surface);
+  background: var(--v2-surface-raised);
   color: var(--v2-fg);
   box-shadow: var(--v2-shadow-pop);
   transform-origin: var(--radix-select-content-transform-origin);
@@ -995,7 +997,7 @@
   user-select: none;
   transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
 }
-.soji-app[data-ui="v2"] .v2-select-item[data-highlighted] { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-select-item[data-highlighted] { background: var(--v2-layer-hover); }
 .soji-app[data-ui="v2"] .v2-select-item[data-state="checked"] { font-weight: 550; }
 .soji-app[data-ui="v2"] .v2-select-item[data-disabled] { color: var(--v2-fg-3); cursor: not-allowed; }
 .soji-app[data-ui="v2"] .v2-select-check { position: absolute; right: 10px; display: inline-flex; color: var(--v2-brand-text); }
@@ -1073,13 +1075,19 @@
   --v2-toast-fg: #f7f7f8;
   --v2-toast-action: #9fb4ff;
   --v2-toast-action-hover: rgba(255, 255, 255, .1);
+  --v2-layer-hover: var(--v2-surface-2); /* item highlight inside raised layers */
+  --v2-layer-press: var(--v2-surface-3);
 }
 .dark .soji-app[data-ui="v2"] {
   --v2-toast-bg: #f4f4f6;
   --v2-toast-fg: #0b0b0f;
   --v2-toast-action: #2a55cc;
   --v2-toast-action-hover: rgba(0, 0, 0, .06);
+  --v2-layer-hover: var(--v2-surface-3); /* surface-2 is too close to surface-raised in dark */
+  --v2-layer-press: var(--v2-border-strong);
 }
+
+.dark .soji-app[data-ui="v2"] .v2-dialog { border: 1px solid var(--v2-border); }
 
 @keyframes v2-scrim-in { from { opacity: 0; } }
 @keyframes v2-scrim-out { to { opacity: 0; } }
@@ -1111,7 +1119,7 @@
   width: min(560px, 100vw);
   display: flex;
   flex-direction: column;
-  background: var(--v2-surface);
+  background: var(--v2-surface-raised);
   color: var(--v2-fg);
   border-left: 1px solid var(--v2-border);
   box-shadow: var(--v2-shadow-pop);
@@ -1138,7 +1146,7 @@
   gap: 8px;
   padding: 14px 24px max(14px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--v2-border);
-  background: var(--v2-surface);
+  background: var(--v2-surface-raised);
 }
 
 /* Dialog: desktop centred */
@@ -1153,7 +1161,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 22px 24px 24px;
-  background: var(--v2-surface);
+  background: var(--v2-surface-raised);
   color: var(--v2-fg);
   border-radius: 18px;
   box-shadow: var(--v2-shadow-pop);
@@ -1180,7 +1188,7 @@
   padding: 6px;
   border: 1px solid var(--v2-border);
   border-radius: 12px;
-  background: var(--v2-surface);
+  background: var(--v2-surface-raised);
   color: var(--v2-fg);
   box-shadow: var(--v2-shadow-pop);
   transform-origin: var(--radix-dropdown-menu-content-transform-origin);
@@ -1202,8 +1210,8 @@
   outline: none;
   transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
 }
-.soji-app[data-ui="v2"] .v2-menu-item[data-highlighted] { background: var(--v2-surface-2); }
-.soji-app[data-ui="v2"] .v2-menu-item:active { background: var(--v2-surface-3); }
+.soji-app[data-ui="v2"] .v2-menu-item[data-highlighted] { background: var(--v2-layer-hover); }
+.soji-app[data-ui="v2"] .v2-menu-item:active { background: var(--v2-layer-press); }
 .soji-app[data-ui="v2"] .v2-menu-item[data-disabled] { color: var(--v2-fg-3); cursor: not-allowed; }
 .soji-app[data-ui="v2"] .v2-menu-item--danger { color: var(--v2-danger); }
 .soji-app[data-ui="v2"] .v2-menu-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; flex-shrink: 0; color: var(--v2-fg-2); }

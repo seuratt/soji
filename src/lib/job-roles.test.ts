@@ -27,7 +27,11 @@ describe("virtual assistant hub (S1)", () => {
 
   it("links the hub to its guide and has a search-intent headline in every language", () => {
     expect(va.guide).toBe("virtual-assistant-jobs-where-to-find-and-how-to-land-one-1");
-    expect(va.headline?.en).toBe("Virtual Assistant Jobs (Remote, Paid Hourly)");
-    for (const l of ["pt", "es", "fr", "de", "it", "hi"] as const) expect(va.headline?.[l], l).toBeTruthy();
+    expect(va.headline?.en).toBe("Remote Virtual Assistant & Customer Support Jobs");
+    expect(va.intro.en).toContain("mostly AI-training and evaluation roles that use customer-support and admin experience");
+    for (const l of ["pt", "es", "fr", "de", "it", "hi"] as const) {
+      expect(va.headline?.[l], l).toBeTruthy();
+      expect(va.headline?.[l], l).not.toMatch(/hora|heure|Stunde|ore|घंटे/); // "(Paid Hourly)" is added only from the data
+    }
   });
 });

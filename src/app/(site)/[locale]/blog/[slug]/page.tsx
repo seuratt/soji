@@ -276,7 +276,7 @@ export default async function ArticlePage({
               className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-surface-border bg-surface p-5 hover:border-accent/50"
             >
               <span className="text-base font-semibold text-text">
-                {t("hubBanner", { name: pickLoc(hubBanner.role.name, locale), count: hubBanner.count })}
+                {t(hubBanner.messageKey, { name: pickLoc(hubBanner.role.name, locale), count: hubBanner.count })}
               </span>
               <span className="text-sm font-semibold text-accent-strong">{t("hubBannerCta")} →</span>
             </Link>

@@ -67,6 +67,11 @@ export function hubFacts(jobs: HubFactJob[]): HubFacts {
   };
 }
 
+/** "(Paid Hourly)" may be claimed only when every listed role shows an hourly pay range (minimum and maximum). */
+export function everyRoleShowsHourlyPay(jobs: Pick<HubFactJob, "salaryMin" | "salaryMax">[]) {
+  return jobs.length > 0 && jobs.every((j) => !!j.salaryMin && !!j.salaryMax);
+}
+
 /** A translator bound to the `hubIntro` namespace (next-intl `getTranslations` / `createTranslator`). */
 export type HubT = (key: string, values?: Record<string, string | number>) => string;
 

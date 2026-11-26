@@ -9,6 +9,7 @@ import { companyIntro, pick } from "@/lib/job-taxonomy";
 import { PAGE_SIZE, parsePage, slicePage, totalPagesFor } from "@/lib/pagination";
 import { localizedPath, pageAlternates } from "@/lib/seo";
 import { getArticleBySlug } from "@/lib/articles";
+import { everyRoleShowsHourlyPay } from "@/lib/hub-intro";
 
 const withPage = (base: string, p: number) => (p === 1 ? base : `${base}/page/${p}`);
 
@@ -85,6 +86,18 @@ export async function CategoryView({ locale, category, page }: { locale: string;
 
 /* -------------------------------- role -------------------------------- */
 
+/** Search-intent H1/title with the live count; "(Paid Hourly)" only when every listed role shows an hourly pay range. */
+function roleHeadline(
+  data: NonNullable<Awaited<ReturnType<typeof getRoleCollection>>>,
+  locale: string,
+  t: (key: "headlineCount" | "headlinePaid", values: Record<string, string | number>) => string,
+) {
+  if (!data.role.headline) return null;
+  const base = pickLoc(data.role.headline, locale);
+  const headline = everyRoleShowsHourlyPay(data.jobs) ? t("headlinePaid", { headline: base }) : base;
+  return t("headlineCount", { headline, count: data.jobs.length });
+}
+
 export async function roleMetadata(locale: string, role: string, page: number): Promise<Metadata> {
   const data = await getRoleCollection(role, locale);
   if (!data) return {};
@@ -94,9 +107,9 @@ export async function roleMetadata(locale: string, role: string, page: number): 
   const name = pickLoc(data.role.name, locale);
   const pay = payParts(data.stats);
   const suffix = page > 1 ? ` — ${root("pageSuffix", { page })}` : "";
-  const headline = data.role.headline ? pickLoc(data.role.headline, locale) : null;
+  const headline = roleHeadline(data, locale, t);
   return {
-    title: (headline ? t("headlineCount", { headline, count: data.stats.count }) : t("metaTitle", { name })) + suffix,
+    title: (headline ?? t("metaTitle", { name })) + suffix,
     description: t("metaDescription", { count: data.stats.count, name, pay: pay ? `${tb("payRange", pay)} ` : "" }),
     alternates: pageAlternates(locale, withPage(`jobs/role/${role}`, page)),
     robots: data.indexable ? undefined : { index: false, follow: true },
@@ -114,7 +127,7 @@ export async function RoleView({ locale, role, page }: { locale: string; role: s
   const name = pickLoc(data.role.name, locale);
   const base = `jobs/role/${role}`;
   const others = (await getRoleEntries(locale)).filter((r) => r.role.slug !== role && r.indexable);
-  const headline = data.role.headline ? tr("headlineCount", { headline: pickLoc(data.role.headline, locale), count: data.jobs.length }) : null;
+  const headline = roleHeadline(data, locale, tr);
   const guide = data.role.guide ? await getArticleBySlug(data.role.guide, locale) : null;
   const guideTitle = guide?.published ? guide.translation?.title : null;
 

@@ -227,7 +227,8 @@
     "askQ3": "Wann wurde dieser Leitfaden zuletzt geprüft?",
     "askA3": "Zuletzt geprüft am {date}. Bezahlung und Regeln ändern sich, bestätige sie vor der Bewerbung bei der Plattform.",
     "hubBanner": "{name}: {count, plural, one {# offene Stelle} other {# offene Stellen}} gerade jetzt.",
-    "hubBannerCta": "Zur Liste"
+    "hubBannerCta": "Zur Liste",
+    "hubBannerVa": "{count, plural, one {# offene Remote-Stelle in Kundenservice und Verwaltung} other {# offene Remote-Stellen in Kundenservice und Verwaltung}} gerade jetzt."
   },
   "about": {
     "title": "Über SOJI",
@@ -757,7 +758,8 @@
     "how": "Jede Anzeige führt zu einer vollständigen Beschreibung mit Anforderungen, Bezahlung und Bewerbungsweg. Eine Stelle erscheint hier, wenn ihr Titel zu diesem Bereich passt, und neue Stellen kommen hinzu, sobald sie öffnen.",
     "otherRoles": "Weitere Remote-Stellen",
     "headlineCount": "{headline}: {count, plural, one {# offene Stelle} other {# offene Stellen}}",
-    "guideLink": "Zum Ratgeber: {title}"
+    "guideLink": "Zum Ratgeber: {title}",
+    "headlinePaid": "{headline} (stundenweise bezahlt)"
   },
   "alertCapture": {
     "eyebrow": "Wöchentliche Alerts",

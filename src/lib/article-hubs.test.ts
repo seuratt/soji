@@ -7,7 +7,7 @@ const job = (title: string) => ({ englishTitle: title });
 describe("article -> hub block (S1)", () => {
   it("shows the live count and the hub path for a mapped article", () => {
     const b = articleHubBanner(VA, [job("Airline Customer Service Specialist"), job("Executive Assistant"), job("Software Engineer")]);
-    expect(b).toMatchObject({ count: 2, href: "/jobs/role/virtual-assistant" });
+    expect(b).toMatchObject({ count: 2, href: "/jobs/role/virtual-assistant", messageKey: "hubBannerVa" });
   });
 
   it("shows nothing when the hub has no open role", () => {

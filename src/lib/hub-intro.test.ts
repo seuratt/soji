@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hubFacts, hubIndexable } from "./hub-intro";
+import { everyRoleShowsHourlyPay, hubFacts, hubIndexable } from "./hub-intro";
 
 const job = (over: Partial<Parameters<typeof hubFacts>[0][number]> = {}) => ({
   company: "Mercor",
@@ -20,6 +20,15 @@ describe("hub indexing rule (S6)", () => {
     expect(hubIndexable(2)).toBe(false);
     expect(hubIndexable(3)).toBe(true);
     expect(hubIndexable(40)).toBe(true);
+  });
+});
+
+describe("'(Paid Hourly)' claim", () => {
+  it("holds only when every listed role shows an hourly pay range", () => {
+    expect(everyRoleShowsHourlyPay([job({ salaryMin: 18, salaryMax: 28 }), job({ salaryMin: 40, salaryMax: 60 })])).toBe(true);
+    expect(everyRoleShowsHourlyPay([job({ salaryMin: 18, salaryMax: 28 }), job({ salaryMin: null, salaryMax: null })])).toBe(false);
+    expect(everyRoleShowsHourlyPay([job({ salaryMin: 40, salaryMax: null })])).toBe(false);
+    expect(everyRoleShowsHourlyPay([])).toBe(false);
   });
 });
 

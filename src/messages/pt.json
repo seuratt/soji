@@ -227,7 +227,8 @@
     "askQ3": "Quando foi verificado este guia pela última vez?",
     "askA3": "Foi verificado pela última vez em {date}. O pagamento e as regras mudam, por isso confirma na plataforma antes de te candidatares.",
     "hubBanner": "{name}: {count, plural, one {# vaga aberta neste momento} other {# vagas abertas neste momento}}.",
-    "hubBannerCta": "Ver a lista"
+    "hubBannerCta": "Ver a lista",
+    "hubBannerVa": "{count, plural, one {# vaga remota de apoio ao cliente e administração aberta agora} other {# vagas remotas de apoio ao cliente e administração abertas agora}}."
   },
   "about": {
     "title": "Sobre a SOJI",
@@ -757,7 +758,8 @@
     "how": "Cada vaga leva a uma descrição completa com requisitos, pagamento e como candidatar-te. Uma vaga aparece aqui quando o título corresponde a esta área, e as novas vagas são acrescentadas quando abrem.",
     "otherRoles": "Mais vagas remotas",
     "headlineCount": "{headline}: {count, plural, one {# vaga aberta} other {# vagas abertas}}",
-    "guideLink": "Ler o guia: {title}"
+    "guideLink": "Ler o guia: {title}",
+    "headlinePaid": "{headline} (Pagas à Hora)"
   },
   "alertCapture": {
     "eyebrow": "Alertas semanais",

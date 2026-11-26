@@ -227,7 +227,8 @@
     "askQ3": "Quando è stata verificata l'ultima volta questa guida?",
     "askA3": "È stata verificata l'ultima volta il {date}. Paga e regole cambiano, quindi conferma sulla piattaforma prima di candidarti.",
     "hubBanner": "{name}: {count, plural, one {# offerta aperta in questo momento} other {# offerte aperte in questo momento}}.",
-    "hubBannerCta": "Vedi la lista"
+    "hubBannerCta": "Vedi la lista",
+    "hubBannerVa": "{count, plural, one {# offerta da remoto di assistenza clienti e amministrazione aperta ora} other {# offerte da remoto di assistenza clienti e amministrazione aperte ora}}."
   },
   "about": {
     "title": "Chi è SOJI",
@@ -757,7 +758,8 @@
     "how": "Ogni offerta porta a una descrizione completa con requisiti, paga e come candidarsi. Un'offerta compare qui quando il titolo corrisponde a questo ambito, e le nuove offerte vengono aggiunte quando aprono.",
     "otherRoles": "Altre offerte da remoto",
     "headlineCount": "{headline}: {count, plural, one {# offerta aperta} other {# offerte aperte}}",
-    "guideLink": "Leggi la guida: {title}"
+    "guideLink": "Leggi la guida: {title}",
+    "headlinePaid": "{headline} (pagati a ore)"
   },
   "alertCapture": {
     "eyebrow": "Avvisi settimanali",

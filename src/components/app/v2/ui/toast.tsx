@@ -4,6 +4,7 @@ import * as React from "react";
 import { Toaster as Sonner, toast as sonner, type ExternalToast } from "sonner";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { useLayersCopy } from "../hooks/use-layers-copy";
+import { useAppFab, useAppWidth } from "../hooks/use-app-width";
 
 /**
  * Toasts v2 (PLANO_REDESIGN_UX_UI.md §4.7, APP-507).
@@ -12,7 +13,8 @@ import { useLayersCopy } from "../hooks/use-layers-copy";
  * account sees v2). Sonner sends a toast with `toasterId: "v2"` only to this Toaster, and toasts without it only to
  * the v1 one, so v1 screens that still call `toast()` from "sonner" keep their look while v2 code imports `toast` from
  * here. Look: inverted surface (near-black on light, near-white on dark), radius 12, 3.2 s, or 5 s when there is an
- * action ("Desfazer"). Position: bottom right on desktop; above the bottom bar (88 px + safe area) below 900 px.
+ * action ("Desfazer"). Position: bottom right on desktop; above the bottom bar (88 px + safe area) below 900 px, or above the + button
+ * of the shell (152 px + safe area) while it is visible.
  */
 export const V2_TOASTER_ID = "v2";
 export const TOAST_MS = 3200;
@@ -39,29 +41,25 @@ toast.error = (message: React.ReactNode, o?: Opts) =>
   sonner(message, { ...base({ icon: <CircleAlert aria-hidden="true" />, ...o }), className: "v2-toast--error" });
 toast.dismiss = (id?: string | number) => sonner.dismiss(id);
 
-const NARROW = "(max-width: 899px)"; // TODO APP-511: follow the App container (bottom bar) instead of the viewport
-function subscribe(cb: () => void) {
-  const m = window.matchMedia(NARROW);
-  m.addEventListener("change", cb);
-  return () => m.removeEventListener("change", cb);
-}
-function useNarrow() {
-  return React.useSyncExternalStore(subscribe, () => window.matchMedia(NARROW).matches, () => true);
-}
-
 const ABOVE_BAR = "calc(88px + env(safe-area-inset-bottom))";
+/** Above the floating + button of the shell (bottom 84 + 56 px high + 12 px gap). */
+const ABOVE_FAB = "calc(152px + env(safe-area-inset-bottom))";
 
 export function ToasterV2() {
   const c = useLayersCopy();
-  const narrow = useNarrow();
+  // Device class from the shell (APP-511): phones and tablets get full-width toasts above the bottom bar and the + button.
+  const width = useAppWidth();
+  const fab = useAppFab();
+  const narrow = width !== "wide";
+  const bottom = fab ? ABOVE_FAB : ABOVE_BAR;
   return (
     <Sonner
       id={V2_TOASTER_ID}
       className="v2-toaster"
       containerAriaLabel={c.toasts}
       position={narrow ? "bottom-center" : "bottom-right"}
-      offset={narrow ? { bottom: ABOVE_BAR, left: 16, right: 16 } : 24}
-      mobileOffset={{ bottom: ABOVE_BAR, left: 16, right: 16 }}
+      offset={narrow ? { bottom, left: 16, right: 16 } : 24}
+      mobileOffset={{ bottom, left: 16, right: 16 }}
       gap={8}
       visibleToasts={3}
       toastOptions={{

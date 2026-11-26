@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useAppWidth } from "../hooks/use-app-width";
 import { Select as SelectPrimitive } from "radix-ui";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -13,9 +14,8 @@ import { focusFirstInvalid, useField } from "./field";
  * - **Wide:** Radix Select (listbox in a popover below the trigger, keyboard, typeahead). Radix renders its own hidden
  *   `<select>` inside forms, so `name` and `required` go to it and the form posts and validates exactly one control.
  *
- * The mode comes from `matchMedia` through `useSyncExternalStore`. Server HTML and the hydration pass are native
+ * The mode comes from the App device class (`useAppWidth`, APP-511: measured on the shell, the viewport without it). Server HTML and the hydration pass are native
  * (mobile-first); a wide screen switches to Radix right after hydration. No `display:none` copy is left behind.
- * TODO APP-511: follow the App container width instead of the viewport.
  *
  * Validation: a native `invalid` event (required and empty) is caught on the wrapper (capture phase, so the hidden Radix
  * select is covered too); inside a Field the message goes to the Field's error slot ("Escolhe uma opção." by default)
@@ -40,15 +40,9 @@ export type SelectProps<T extends string = string> = {
   force?: "hover" | "focus";
 };
 
-const NARROW = "(max-width: 559px)";
-function subscribe(cb: () => void) {
-  const m = window.matchMedia(NARROW);
-  m.addEventListener("change", cb);
-  return () => m.removeEventListener("change", cb);
-}
-/** true on narrow screens; true on the server and during hydration (mobile-first). */
+/** true on phones (device class "narrow" from the shell); true on the server and during hydration (mobile-first). */
 export function useNarrowSelect() {
-  return React.useSyncExternalStore(subscribe, () => window.matchMedia(NARROW).matches, () => true);
+  return useAppWidth() === "narrow";
 }
 
 export const SELECT_DEFAULT_INVALID = "Escolhe uma opção.";

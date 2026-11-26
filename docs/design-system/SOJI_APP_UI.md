@@ -149,6 +149,7 @@ Não se usam diretamente nos ecrãs. Estão aqui para estarem documentadas:
 - `--v2-btn-h` e `--v2-btn-spin`: altura e cor do spinner do botão.
 - `--v2-input-h`: altura de input e select (40, ou 44 em ecrã estreito).
 - `--v2-row-hover-w`: coluna reservada às ações da linha (40, ou 44 em ecrã estreito).
+- Shell (APP-511): `--v2-side-w` (232 px) e `--v2-side-w-collapsed` (72 px) para a sidebar, `--v2-top-h` (56 px) para a barra de topo em telemóvel, `--v2-tabbar-h` (62 px) para a barra inferior, `--v2-z-shell` (20) e `--v2-z-fab` (21) para as camadas fixas do shell.
 
 ---
 
@@ -442,6 +443,31 @@ const show = useDelayedFlag(loading);
 - **Leitores de ecrã:** o skeleton está escondido deles. O anúncio é feito pelo `LoadingStatus`, uma região que existe sempre, e o contentor leva `aria-busy`.
 
 <a id="internos"></a>
+<a id="shell"></a>
+### Shell · `v2/shell/app-shell-v2.tsx` · APP-511
+
+O shell é a moldura de todas as páginas da App em v2: navegação com 5 destinos, barra de topo, barra inferior, botão + e menu da conta. Os ecrãs **não** o usam diretamente: o layout `(shell)` escolhe-o quando a conta vê o v2 e passa-lhe os dados (plano, nota, contagens). Os ecrãs só escrevem o conteúdo da página.
+
+- **Destinos** (`v2/shell/nav-config.ts`): Hoje, Vagas, Candidaturas, Dinheiro e Perfil, iguais no telemóvel e no computador. `destinations(base)` lista-os e `activeDestination(pathname, base)` diz qual está ativo, incluindo as sub-rotas (`/calendar` e `/interview` contam como Candidaturas; `/platforms`, `/vault`… como Dinheiro; `/cv` e `/cv-check` como Perfil). Plano, Definições, Ajuda e Academy vivem no menu da conta.
+- **≥ 900 px de largura:** sidebar de 232 px (recolhível para 72 px só com ícones e tooltips; a escolha fica guardada no browser), com o logótipo e o plano, o botão **Registar**, os 5 destinos (contagem de candidaturas ativas), a nota do plano e o botão da pessoa. Na barra de topo: recolher, pesquisa (⌘K), sino, tema e conta.
+- **< 900 px:** barra de topo de 56 px (título do destino, pesquisa, sino, tema e conta), barra inferior fixa com os 5 destinos (etiqueta curta "Candidat.") e o botão **+** flutuante. O conteúdo reserva espaço em baixo para ambos.
+- **Conteúdo:** `<main id="app-main" tabIndex={-1}>` com largura máxima de 1120 px e margens `--v2-page-x` (16 px, ou 32 px a partir de 900 px). Ao mudar de página, o foco vai para o `main` sem scroll e o conteúdo entra com `v2-view-in`. O link "Saltar para o conteúdo" é o primeiro elemento focável.
+- **Nota do plano:** Grátis vê "7 dias de Pro grátis · Ver o que ganhas →" como link (escondida enquanto a configuração inicial não acabar, para Hoje ter um só primário); Pro e trial veem as preparações IA disponíveis com uma barra; só leitura vê o convite para renovar.
+- **Registar:** `useCapture().openCapture(tipo?)` (de `v2/capture/capture-provider.tsx`) abre o diálogo de registo a partir de qualquer ecrã. A tecla **N** faz o mesmo, exceto quando se está a escrever num campo ou há uma camada aberta. Até ao APP-513 o diálogo diz "Em breve".
+- **Peças ainda v1:** o sino, a paleta ⌘K e os separadores de secção v1 entram pelo `src/components/app/shell-v2-bridge.tsx`, fora de `v2/`, para o shell nunca importar código v1. Saem nos APP-512 e APP-514.
+
+**Larguras: dois contentores e uma classe de dispositivo.**
+
+| O quê | Onde se lê | Para quê |
+|---|---|---|
+| Contentor `shell` | `.v2-shell` (toda a largura da App) | Sidebar ou barra inferior; margem da página |
+| Contentor `app` | `.v2-col` (coluna do conteúdo, sem a sidebar) | Regras de espaço: `StatStrip` 2 + 1, `.v2-hide-narrow`, linhas do kit |
+| Classe de dispositivo | `<body data-app-w="narrow\|compact\|wide">` e `data-app-fab="1"`, escritos pelo shell com um `ResizeObserver` | Tudo o que vive em portais (camadas, menus, avisos, popover do Select) e regras de toque: inputs de 44 px e 16 px, botões de ícone de 44 px, camadas em folha de baixo, avisos acima do + |
+
+- `narrow` < 560 px, `compact` 560–899 px, `wide` ≥ 900 px, medidos na largura do shell.
+- Nos componentes, `useAppWidth()` e `useAppFab()` (de `v2/hooks/use-app-width.ts`) devolvem a classe atual. No servidor a resposta é `narrow` (mobile-first). Sem shell (páginas de entrada) o atributo não existe e decide a largura do ecrã, com os mesmos limites.
+- Porquê: as camadas do Radix vão para o `<body>`, fora de qualquer contentor, por isso uma regra `@container` nunca as alcança.
+
 ### Internos (não se usam diretamente nos ecrãs)
 - `v2/ui/frame.tsx`: aviso de molduras aninhadas, usado por `List` e `Panel` (`useFrameGuard`, `FrameProvider`; `resetFrameWarnings` só para testes).
 - `v2/ui/sliding-indicator.ts`: indicador deslizante e esbatimento, usados por `Segmented` e `PageTabs` (`useSlidingIndicator`; a lógica pura `measureIndicator` e `fadeFor` é testada à parte).
@@ -466,6 +492,7 @@ const show = useDelayedFlag(loading);
 | `useCountUp(value, { format? })` | Número que anima do valor anterior para o novo. Na primeira pintura já está no valor final. |
 | `useDelayedFlag(isLoading, 300)` | Fica `true` só se a carga passar o tempo indicado. Serve para não piscar skeletons. |
 | `useLayersCopy()` | Textos das camadas na língua da App. |
+| `useAppWidth()` / `useAppFab()` | Classe de dispositivo (`narrow`, `compact`, `wide`) escrita pelo shell no `<body>`, e se o botão + está visível. `appWidthFor(px)` converte uma largura. Ver "Shell" no §5. |
 | `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. |
 
 ---
@@ -629,16 +656,13 @@ O `MoveMenu` entra na linha como `hoverActions={<MoveMenu … />}`. Na lista, `n
 - **Nada de pré-visualizações desfocadas:** o `LockedPreview` está proibido.
 
 ### 7.7 Ecrã estreito
-Abaixo de 560 px:
+Pelo espaço da coluna de conteúdo (`@container app`, < 560 px):
 - a ação escrita das linhas e o meta das secções escondem-se;
-- o `StatStrip` passa a 2 + 1;
-- o `Select` passa a nativo.
+- o `StatStrip` passa a 2 + 1.
 
-Abaixo de 900 px:
-- camadas em ecrã inteiro ou em folha;
-- avisos acima da barra inferior.
-
-> **Provisório até ao APP-511:** estas regras usam a largura do ecrã. Com o shell v2 passam à largura do contentor da App (`@container app`).
+Pela classe de dispositivo (`data-app-w`, ver "Shell" no §5):
+- `narrow` (< 560 px): `Select` nativo, inputs de 44 px;
+- `narrow` e `compact` (< 900 px): inputs a 16 px, botões de ícone de 44 px, camadas em ecrã inteiro ou em folha de baixo, avisos acima do botão + (ou da barra inferior).
 
 ---
 

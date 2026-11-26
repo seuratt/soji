@@ -11,6 +11,14 @@ import { appLogout } from "@/app/actions/app-auth";
 import { academyVisible } from "@/lib/academy/gate";
 import { TopBanner } from "@/components/app/top-banner";
 import { incidentBannerFor } from "@/lib/admin/incidents";
+import { uiQueryFromPath, uiVersion } from "@/lib/app/ui-version";
+import { ShellV2Bridge } from "@/components/app/shell-v2-bridge";
+import { SHELL_COPY } from "@/lib/app/copy-shell";
+import { fmtDate } from "@/lib/app/format";
+import { jobPrepUsage } from "@/lib/app/job-prep/service";
+import { appDb } from "@/lib/app/db";
+import { CLOSED_APPLICATION_STATUSES } from "@/lib/app/entitlements";
+import type { ShellNote } from "@/components/app/v2/shell/app-shell-v2";
 
 /** Whole days left until `end` (request time; a server component renders once per request). */
 const daysUntil = (end: Date | null) => (end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) : null);
@@ -31,6 +39,54 @@ export default async function ShellLayout({ children, params }: { children: Reac
   // APP-145: only people with a ticket linked to an open incident see its public message. Never blocks the page.
   const incident = await incidentBannerFor(account).catch(() => null);
   const dismiss = { pt: "Fechar aviso", es: "Cerrar aviso", en: "Dismiss notice" }[appLocale(locale)];
+  const settings = await getAppSettings();
+  const hidden = [...((await academyVisible()) ? [] : ["academy"]), ...(settings.interviewEnabled ? [] : ["interview"]), ...(settings.plusEnabled || settings.packsEnabled ? [] : ["human-review"])];
+  const banner = incident && <div className="mb-4"><TopBanner tone="info" dismissKey={incident.key} dismissLabel={dismiss}>{incident.message}</TopBanner></div>;
+
+  // APP-511: the v2 shell when the account sees v2 (same decision as the App root layout).
+  if (uiVersion(settings, account, { query: uiQueryFromPath((await headers()).get("x-app-path")) }) === "v2") {
+    const lc = appLocale(locale);
+    const sc = SHELL_COPY[lc];
+    const tz = account.timezone || undefined;
+    const days = daysUntil(account.trialEndsAt);
+    const endsAt = ent.granted ? ent.grantEndsAt : account.currentPeriodEnd;
+    const planLabel = ent.granted
+      ? sc.plan.granted.replace("{date}", endsAt ? fmtDate(endsAt, "list", lc, { timeZone: tz }) : "")
+      : ent.plan === "TRIAL"
+        ? days === 1 ? sc.plan.trialOne : sc.plan.trial.replace("{days}", String(days ?? 0))
+        : ent.paid
+          ? endsAt ? sc.plan.pro.replace("{date}", fmtDate(endsAt, "list", lc, { timeZone: tz })) : sc.plan.proNoDate
+          : ent.readOnly ? sc.plan.readOnly : sc.plan.free;
+    const [active, quota] = await Promise.all([
+      appDb().proApplication.count({ where: { accountId: account.id, status: { notIn: CLOSED_APPLICATION_STATUSES } } }).catch(() => 0),
+      ent.paid ? jobPrepUsage(account.id, ent, new Date()).catch(() => null) : Promise.resolve(null),
+    ]);
+    const billing = appPath(locale, "/billing");
+    const note: ShellNote = ent.paid
+      ? quota && quota.limit ? { kind: "quota", left: quota.left, limit: quota.limit, trial: quota.trial } : { kind: "none" }
+      : ent.readOnly
+        ? { kind: "readOnly", href: billing }
+        // While the set-up banner shows on Today (onboarding not done), the sidebar does not repeat the trial invite (§7).
+        : { kind: "free", href: billing, hidden: (account.onboardingStep ?? 0) < 5 };
+    return (
+      <ShellV2Bridge
+        locale={locale}
+        base={appPath(locale)}
+        copy={copy}
+        user={{ name: account.name, email: account.email }}
+        planLabel={planLabel}
+        note={note}
+        counts={{ applications: active }}
+        hidden={hidden}
+        hiddenTabs={hidden}
+        signOut={appLogout}
+      >
+        {banner}
+        {children}
+      </ShellV2Bridge>
+    );
+  }
+
   return (
     <AppShell
       locale={locale}
@@ -43,10 +99,10 @@ export default async function ShellLayout({ children, params }: { children: Reac
       readOnly={ent.readOnly}
       trialDaysLeft={daysUntil(account.trialEndsAt)}
       locked={FEATURES.filter((f) => !ent.can(f, "view"))}
-      hidden={[...((await academyVisible()) ? [] : ["academy"]), ...((await getAppSettings()).interviewEnabled ? [] : ["interview"]), ...((await getAppSettings()).plusEnabled || (await getAppSettings()).packsEnabled ? [] : ["human-review"])]}
+      hidden={hidden}
       signOut={appLogout}
     >
-      {incident && <div className="mb-4"><TopBanner tone="info" dismissKey={incident.key} dismissLabel={dismiss}>{incident.message}</TopBanner></div>}
+      {banner}
       {children}
     </AppShell>
   );

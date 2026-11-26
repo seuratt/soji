@@ -13,7 +13,7 @@ import { JobRow } from "./job-row";
 type C = (typeof JOBS_COPY)["en"];
 
 /** Which empty state the list shows when it has no rows (APP-516 picks the view; "none" = search/filters). */
-export type JobsEmptyKind = "saved" | "prepared" | "none";
+export type JobsEmptyKind = "saved" | "prepared" | "search" | "none";
 
 export const JOBS_PAGE = 30;
 export const COMPARE_MAX = 3;
@@ -23,9 +23,11 @@ export const COMPARE_MAX = 3;
  * With 3 of 3 ticked the hint becomes the reason the other boxes are unavailable: "3 de 3 marcadas · desmarca uma para
  * trocar" (QA I5; the boxes point at this caption with aria-describedby).
  */
-export function jobsCaption(c: C, n: number, opts: { byFit: boolean; selectable: boolean; full?: boolean }): string {
+export function jobsCaption(c: C, n: number, opts: { byFit: boolean; selectable: boolean; selected?: number }): string {
   const count = n === 1 ? c.v2.countOne : c.v2.count.replace("{n}", String(n));
-  const hint = opts.selectable ? (opts.full ? c.v2.compareFull : c.v2.compareHint) : null;
+  const k = opts.selected ?? 0;
+  // The selection is global across views (APP-516 QA I3): ticked roles hidden by the view or a filter still count.
+  const hint = !opts.selectable ? null : k >= COMPARE_MAX ? c.v2.compareFull : k > 0 ? (k === 1 ? c.v2.selectedOne : c.v2.selected.replace("{n}", String(k))) : c.v2.compareHint;
   return [count, opts.byFit ? c.v2.byFit : c.v2.byNew, hint].filter(Boolean).join(" · ");
 }
 
@@ -47,13 +49,17 @@ export type JobsListProps = {
   emptyAction?: { href: string } | { onClick: () => void };
   /** Overrides the copy's label of that action (Guardadas without Para ti: "Ver todas as vagas"). */
   emptyLabel?: string;
+  /** The search, for the "search" empty state title ("Nenhuma vaga com «q»"). */
+  emptyQuery?: string;
+  /** "Limpar seleção" next to the caption while roles are ticked (in every view). */
+  onClearSelection?: () => void;
 };
 
 /**
  * Jobs list v2 (APP-515): caption, one `List` of `JobRow` entering with `.v2-stagger`, "Mostrar mais" by pages of 30,
  * empty state per view (illustration `jobs-saved`) and loading skeleton (6 rows, only after 300 ms).
  */
-export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel }: JobsListProps) {
+export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", onClearSelection }: JobsListProps) {
   const [limit, setLimit] = React.useState(JOBS_PAGE);
   const showSkeleton = useDelayedFlag(loading);
   // A new list (filters, search) starts at the first page again.
@@ -77,35 +83,48 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
   const page = jobs.slice(0, limit);
   const left = jobs.length - page.length;
 
-  if (loading) {
-    return (
-      <>
-        <LoadingStatus loading={showSkeleton} label={c.v2.loading} />
-        {showSkeleton && (
-          <List aria-busy>
-            <RowSkeleton count={6} />
-          </List>
-        )}
-      </>
-    );
-  }
+  const canTick = selectable && !locked;
+  const e = jobs.length === 0 && !loading ? c.v2.empty[empty] : null;
+  const emptyTitle = e ? e.title.replace("{q}", emptyQuery) : "";
+  // One live region, always mounted (QA I2): "N vagas · …" over the list; with no rows it says "0 vagas · <empty title>"
+  // for screen readers only (the EmptyState below is not live, so nothing is announced twice). Empty while loading.
+  const caption = loading ? "" : e ? `${c.v2.count.replace("{n}", "0")} · ${emptyTitle}` : jobsCaption(c, jobs.length, { byFit, selectable: canTick, selected: selected.size });
+  const head = (
+    <div className={e ? "sr-only" : "flex flex-wrap items-baseline gap-x-3 gap-y-1 px-0.5"}>
+      <p id={captionId} className="v2-caption num" aria-live="polite">
+        {caption}
+      </p>
+      {/* No "·" before the link: when it wraps it would start the line (separators never dangle). */}
+      {!e && canTick && selected.size > 0 && onClearSelection && (
+        <Button variant="link" size="sm" onClick={onClearSelection}>
+          {c.v2.clearSelection}
+        </Button>
+      )}
+    </div>
+  );
 
-  if (jobs.length === 0) {
-    const e = c.v2.empty[empty];
-    const label = emptyLabel ?? e.cta;
-    const primary = emptyAction ? ("href" in emptyAction ? { label, href: emptyAction.href } : { label, onClick: emptyAction.onClick }) : undefined;
-    return (
-      <List>
-        <EmptyState illustration="jobs-saved" title={e.title} body={e.body} primary={primary} />
-      </List>
-    );
-  }
+  const label = e ? (emptyLabel ?? e.cta) : "";
+  const primary = e && emptyAction ? ("href" in emptyAction ? { label, href: emptyAction.href } : { label, onClick: emptyAction.onClick }) : undefined;
 
+  // One structure for every state, so the live caption is never unmounted and re-created.
   return (
     <div className="flex flex-col gap-2">
-      <p id={captionId} className="v2-caption num px-0.5" aria-live="polite">
-        {jobsCaption(c, jobs.length, { byFit, selectable: selectable && !locked, full })}
-      </p>
+      {head}
+      {loading ? (
+        <>
+          <LoadingStatus loading={showSkeleton} label={c.v2.loading} />
+          {showSkeleton && (
+            <List aria-busy>
+              <RowSkeleton count={6} />
+            </List>
+          )}
+        </>
+      ) : e ? (
+        <List>
+          <EmptyState illustration="jobs-saved" title={emptyTitle} body={e.body} primary={primary} />
+        </List>
+      ) : (
+        <>
       <div ref={listRef}>
       <List className="v2-stagger">
         {page.map((j) => (
@@ -138,6 +157,8 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
             {c.v2.more.replace("{n}", String(Math.min(left, JOBS_PAGE)))}
           </Button>
         </div>
+      )}
+        </>
       )}
     </div>
   );

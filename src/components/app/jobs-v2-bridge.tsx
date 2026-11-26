@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "./v2/ui/toast";
 import { JobPanel } from "./job-panel";
@@ -55,24 +55,31 @@ export function JobsV2Bridge({
     const langs = new Intl.DisplayNames([intl], { type: "language" });
     return { country: (code: string) => regions.of(code) ?? code, language: (code: string) => langs.of(code) ?? code };
   }, [locale]);
-  // Alertas (APP-516): the same action as v1, optimistic; on error the previous value comes back.
+  // Alertas (APP-516): the same action as v1, optimistic. Only the latest request may put the old value back (QA M3),
+  // and errors read as sentences, never codes (QA M2).
   const [freq, setFreq] = useState(alert);
+  const seq = useRef(0);
+  const confirmed = useRef(alert);
+  const alertError = (code?: string) => {
+    const e = c.v2.bar.alertErrors;
+    return code === "signed_out" ? e.signed_out : code === "forbidden" ? e.forbidden : e.default;
+  };
   const changeAlert = (v: "DAILY" | "WEEKLY" | "OFF") => {
     if (v === freq) return;
-    const before = freq;
+    const id = ++seq.current;
     setFreq(v);
+    const fail = (code?: string) => {
+      if (id !== seq.current) return; // a newer choice is on its way; it decides
+      setFreq(confirmed.current);
+      toast.error(alertError(code));
+    };
     void setAlertFrequency(v).then(
       (r) => {
-        if (r.ok) toast.success(c.alerts.saved);
-        else {
-          setFreq(before);
-          toast.error(r.error ?? "error");
-        }
+        if (!r.ok) return fail(r.error);
+        confirmed.current = v;
+        if (id === seq.current) toast.success(c.alerts.saved);
       },
-      () => {
-        setFreq(before);
-        toast.error("error");
-      },
+      () => fail(),
     );
   };
   const track = (slug: string, status: "SAVED" | "APPLIED") =>

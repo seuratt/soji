@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -106,17 +106,33 @@ export function Field({ label, hint, error, invalidMessage, required, disabled, 
 export type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
   /** Lucide icon on the left (decorative). */
   icon?: React.ReactNode;
-  /** Content on the right inside the box (e.g. a clear button or a unit). */
+  /** Content on the right inside the box (e.g. a unit). For a clear button use `onClear`. */
   end?: React.ReactNode;
+  /**
+   * Clear button (×) shown while the field has a value (APP-516): 28 px visual, 36 px hit area (44 px on phones).
+   * Needs `clearLabel` ("Limpar pesquisa"). Focus stays in the field after clearing.
+   */
+  onClear?: () => void;
+  clearLabel?: string;
   invalid?: boolean;
   /** Kit and screenshot bank only. */
   force?: "hover" | "focus";
 };
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
-  { icon, end, invalid, force, className, id, disabled, required, onInvalid, onChange, "aria-describedby": describedBy, ...rest },
+  { icon, end, onClear, clearLabel, invalid, force, className, id, disabled, required, onInvalid, onChange, "aria-describedby": describedBy, ...rest },
   ref,
 ) {
+  const inner = React.useRef<HTMLInputElement | null>(null);
+  const setRef = React.useCallback(
+    (el: HTMLInputElement | null) => {
+      inner.current = el;
+      if (typeof ref === "function") ref(el);
+      else if (ref) ref.current = el;
+    },
+    [ref],
+  );
+  const hasValue = rest.value != null ? String(rest.value) !== "" : false;
   const field = useField();
   const isInvalid = Boolean(invalid ?? field?.invalid);
   const off = Boolean(disabled ?? field?.disabled);
@@ -131,7 +147,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
     >
       {icon ? <span className="v2-input-icon" aria-hidden="true">{icon}</span> : null}
       <input
-        ref={ref}
+        ref={setRef}
         id={id ?? field?.id}
         disabled={off}
         required={isRequired || undefined}
@@ -152,6 +168,19 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
         }}
         {...rest}
       />
+      {onClear && hasValue && !off ? (
+        <button
+          type="button"
+          className="v2-input-clear"
+          aria-label={clearLabel}
+          onClick={() => {
+            onClear();
+            inner.current?.focus();
+          }}
+        >
+          <X aria-hidden="true" />
+        </button>
+      ) : null}
       {end ? <span className="v2-input-end">{end}</span> : null}
     </div>
   );

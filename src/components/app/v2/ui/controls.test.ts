@@ -14,7 +14,8 @@ import { PageTabs } from "./page-tabs";
 import { Field, Input } from "./field";
 import { Select, radixSelectValue } from "./select";
 import { Checkbox } from "./checkbox";
-import { fadeFor, measureIndicator } from "./sliding-indicator";
+import { EDGE_FADE, fadeFor, measureIndicator } from "./sliding-indicator";
+import { readFileSync } from "node:fs";
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 const noop = () => {};
@@ -136,6 +137,36 @@ describe("measureIndicator (APP-506)", () => {
     expect(measureIndicator(root, "x")).toEqual({ x: 42, w: 90 });
     expect(measureIndicator({ querySelector: () => null } as unknown as HTMLElement, "x")).toBeNull();
     expect(measureIndicator(null, "x")).toBeNull();
+  });
+});
+
+describe("Segmented edge fade (APP-516 QA M7)", () => {
+  it("the CSS fade width matches EDGE_FADE (the selected item scrolls clear of it)", () => {
+    const css = readFileSync("src/app/(app)/app-v2.css", "utf8");
+    const block = css.slice(css.indexOf('.v2-seg-scroll {'), css.indexOf('}', css.indexOf('.v2-seg-scroll {')));
+    expect(block).toContain(`--v2-fade: ${EDGE_FADE}px`);
+  });
+});
+
+describe("Input clear button (APP-516)", () => {
+  it("shows a labelled × only while there is a value", () => {
+    const withValue = renderToStaticMarkup(h(Input, { value: "qa", onChange: () => {}, onClear: () => {}, clearLabel: "Limpar pesquisa" }));
+    expect(withValue).toContain('class="v2-input-clear"');
+    expect(withValue).toContain('aria-label="Limpar pesquisa"');
+    expect(withValue).toContain('type="button"');
+    const empty = renderToStaticMarkup(h(Input, { value: "", onChange: () => {}, onClear: () => {}, clearLabel: "Limpar pesquisa" }));
+    expect(empty).not.toContain("v2-input-clear");
+  });
+});
+
+describe("44 px touch targets on phones (APP-516 QA I4)", () => {
+  const css = readFileSync("src/app/(app)/app-v2.css", "utf8");
+  it("default buttons, segmented items (40 + 2 px track) and the input clear hit area", () => {
+    expect(css).toContain('[data-app-w="narrow"] .v2-btn:not(.v2-btn--sm, .v2-btn--lg, .v2-btn--link) { --v2-btn-h: 44px; }');
+    expect(css).toContain('[data-app-w="narrow"] .v2-seg:not(.v2-seg--sm) { padding: 2px; }');
+    expect(css).toContain('[data-app-w="narrow"] .v2-seg:not(.v2-seg--sm) .v2-seg-item { height: 40px; }');
+    expect(css).toContain('[data-app-w="narrow"] .v2-input-clear::after { inset: -8px; }');
+    expect(css).toContain('[data-app-w="narrow"] :is(.v2-input, .v2-select-trigger, .v2-select-native) { --v2-input-h: 44px; }');
   });
 });
 

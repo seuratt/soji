@@ -65,11 +65,17 @@ type C = {
     eligLocked: string;
     compare: string;
     compareFull: string;
+    /** APP-516 QA I3: ticked roles (global across views) and the link to untick them all. */
+    selected: string;
+    selectedOne: string;
+    clearSelection: string;
     loading: string;
     more: string;
     empty: {
       saved: { title: string; body: string; cta: string };
       prepared: { title: string; body: string; cta: string };
+      /** Search only, no filters ("{q}" = the search). */
+      search: { title: string; body: string; cta: string };
       none: { title: string; body: string; cta: string };
     };
     /** APP-516 · Vagas bar: view, search, Filtros, Alertas. */
@@ -93,6 +99,7 @@ type C = {
       alertShort: { DAILY: string; WEEKLY: string; OFF: string };
       alertOptions: { DAILY: string; WEEKLY: string; OFF: string };
       allCta: string;
+      alertErrors: { signed_out: string; forbidden: string; default: string };
     };
   };
 };
@@ -160,11 +167,15 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       eligLocked: "Eligibility with Pro",
       compare: "Compare {title}",
       compareFull: "3 of 3 ticked · untick one to swap",
+      selected: "{n} ticked",
+      selectedOne: "1 ticked",
+      clearSelection: "Clear selection",
       loading: "Loading roles…",
       more: "Show {n} more",
       empty: {
         saved: { title: "You have not saved any roles yet", body: "Tap Save on a role and it shows up here and in Applications, with a reminder to apply.", cta: "See roles for you" },
         prepared: { title: "No prepared roles yet", body: "Open a role and prepare your CV and message with AI. It shows up here when it is ready.", cta: "See roles for you" },
+        search: { title: "No role matches “{q}”", body: "Check the spelling or try a shorter word.", cta: "Clear search" },
         none: { title: "No role matches this search", body: "Try another word, or clear the filters to see every open role.", cta: "Clear filters" },
       },
       bar: {
@@ -187,6 +198,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         alertShort: { DAILY: "daily", WEEKLY: "weekly", OFF: "off" },
         alertOptions: { DAILY: "Daily · 08:00", WEEKLY: "Weekly · Monday", OFF: "Off" },
         allCta: "See all roles",
+        alertErrors: { signed_out: "Your session ended. Sign in again.", forbidden: "Your plan does not include alerts.", default: "Could not save. Try again." },
       },
     },
   },
@@ -252,11 +264,15 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       eligLocked: "Elegibilidade no Pro",
       compare: "Comparar {title}",
       compareFull: "3 de 3 marcadas · desmarca uma para trocar",
+      selected: "{n} marcadas",
+      selectedOne: "1 marcada",
+      clearSelection: "Limpar seleção",
       loading: "A carregar vagas…",
       more: "Mostrar mais {n}",
       empty: {
         saved: { title: "Ainda não guardaste vagas", body: "Toca em Guardar numa vaga e ela aparece aqui e em Candidaturas, com lembrete para te candidatares.", cta: "Ver vagas para ti" },
         prepared: { title: "Ainda não preparaste vagas", body: "Abre uma vaga e prepara o CV e a mensagem com IA. Aparece aqui quando estiver pronta.", cta: "Ver vagas para ti" },
+        search: { title: "Nenhuma vaga com «{q}»", body: "Confirma a ortografia ou experimenta uma palavra mais curta.", cta: "Limpar pesquisa" },
         none: { title: "Nenhuma vaga com esta pesquisa", body: "Experimenta outra palavra ou limpa os filtros para veres todas as vagas abertas.", cta: "Limpar filtros" },
       },
       bar: {
@@ -279,6 +295,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         alertShort: { DAILY: "diários", WEEKLY: "semanais", OFF: "desligados" },
         alertOptions: { DAILY: "Diários · 08:00", WEEKLY: "Semanais · segunda", OFF: "Desligados" },
         allCta: "Ver todas as vagas",
+        alertErrors: { signed_out: "A sessão terminou. Entra outra vez.", forbidden: "O teu plano não permite alertas.", default: "Não foi possível guardar. Tenta outra vez." },
       },
     },
   },
@@ -344,11 +361,15 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       eligLocked: "Elegibilidad con Pro",
       compare: "Comparar {title}",
       compareFull: "3 de 3 marcadas · desmarca una para cambiar",
+      selected: "{n} marcadas",
+      selectedOne: "1 marcada",
+      clearSelection: "Borrar selección",
       loading: "Cargando ofertas…",
       more: "Mostrar {n} más",
       empty: {
         saved: { title: "Aún no has guardado ofertas", body: "Toca Guardar en una oferta y aparece aquí y en Candidaturas, con un recordatorio para presentarte.", cta: "Ver ofertas para ti" },
         prepared: { title: "Aún no has preparado ofertas", body: "Abre una oferta y prepara el CV y el mensaje con IA. Aparece aquí cuando esté lista.", cta: "Ver ofertas para ti" },
+        search: { title: "Ninguna oferta con «{q}»", body: "Revisa la ortografía o prueba una palabra más corta.", cta: "Borrar búsqueda" },
         none: { title: "Ninguna oferta con esta búsqueda", body: "Prueba otra palabra o borra los filtros para ver todas las ofertas abiertas.", cta: "Borrar filtros" },
       },
       bar: {
@@ -371,6 +392,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         alertShort: { DAILY: "diarias", WEEKLY: "semanales", OFF: "desactivadas" },
         alertOptions: { DAILY: "Diarias · 08:00", WEEKLY: "Semanales · lunes", OFF: "Desactivadas" },
         allCta: "Ver todas las ofertas",
+        alertErrors: { signed_out: "La sesión terminó. Vuelve a entrar.", forbidden: "Tu plan no incluye alertas.", default: "No se pudo guardar. Inténtalo de nuevo." },
       },
     },
   },

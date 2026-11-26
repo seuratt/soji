@@ -104,16 +104,33 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     setSearch("");
     typed.current = "";
     const now = current();
+    focusAfter.current = true;
     commit({ ...now, view: view ?? now.view, q: "", can: false, fresh: false, origin: null }, "push");
   };
 
   const { inView, rows } = React.useMemo(() => applyJobsQuery(jobs, query, { now: new Date(now), prepared }), [jobs, query, now, prepared]);
+
+  // The empty state's button (or "Limpar seleção") disappears with what it cleared; focus moves to the first row's
+  // title when there are rows, otherwise to the checked view (QA I1). Runs once the new list has rendered.
+  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const focusAfter = React.useRef(false);
+  const focusList = React.useCallback(() => {
+    const root = bodyRef.current;
+    const target = root?.querySelector<HTMLElement>(".v2-row-hit") ?? root?.querySelector<HTMLElement>('[data-slot="v2-seg-item"][data-state="on"]');
+    target?.focus();
+  }, []);
+  React.useEffect(() => {
+    if (!focusAfter.current) return;
+    focusAfter.current = false;
+    focusList();
+  }, [rows, focusList]);
   const filterCount = jobsFilterCount(query, ctx);
   const narrowed = filterCount > 0 || query.q !== "";
 
   // Empty: the view's own state (nothing saved / prepared yet) only when the view itself is empty; otherwise "no results".
   const viewEmpty = inView.length === 0 && (query.view === "saved" || query.view === "prepared");
-  const empty: JobsEmptyKind = viewEmpty ? (query.view as "saved" | "prepared") : "none";
+  // By cause (QA M1): search only → "Nenhuma vaga com «q»" + "Limpar pesquisa"; any filter → "… limpa os filtros" + "Limpar filtros".
+  const empty: JobsEmptyKind = viewEmpty ? (query.view as "saved" | "prepared") : filterCount === 0 && query.q ? "search" : "none";
   const firstView = views[0];
   const emptyAction = viewEmpty
     ? { onClick: () => clearAll(firstView) }
@@ -123,7 +140,12 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   // "Ver vagas para ti" only makes sense when Para ti exists; otherwise "Ver todas as vagas".
   const emptyLabel = viewEmpty && firstView !== "foryou" ? t.allCta : undefined;
 
+  // The selection to compare is global across views and filters (Lead decision, QA I3): hidden ticked roles still count.
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(() => new Set());
+  const clearSelection = () => {
+    setSelected(new Set());
+    requestAnimationFrame(focusList);
+  };
   const onSelectedChange = React.useCallback((slug: string, on: boolean) => {
     setSelected((prev) => {
       if (on === prev.has(slug) || (on && prev.size >= COMPARE_MAX)) return prev;
@@ -158,7 +180,7 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
             : undefined
         }
       />
-      <div className="flex flex-col gap-3">
+      <div ref={bodyRef} className="flex flex-col gap-3">
         <JobsToolbar
           c={c}
           views={views}
@@ -188,6 +210,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           empty={empty}
           emptyAction={emptyAction}
           emptyLabel={emptyLabel}
+          emptyQuery={query.q}
+          onClearSelection={clearSelection}
         />
       </div>
     </>

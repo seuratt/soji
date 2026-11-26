@@ -21,7 +21,11 @@ import type { JobsOrigin, JobsQuery, JobsView } from "@/lib/app/jobs-query";
 
 type C = (typeof JOBS_COPY)["en"];
 
-export type JobsAlerts = { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void };
+export type JobsAlerts = {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+};
 
 export type JobsToolbarProps = {
   c: C;
@@ -31,7 +35,9 @@ export type JobsToolbarProps = {
   search: string;
   onSearch: (text: string) => void;
   onView: (view: JobsView) => void;
-  onFilters: (patch: Partial<Pick<JobsQuery, "can" | "fresh" | "origin">>) => void;
+  onFilters: (
+    patch: Partial<Pick<JobsQuery, "can" | "fresh" | "origin">>,
+  ) => void;
   /** "Limpar filtros" at the end of the menu: filters only (the search has its own ×). */
   onClearFilters: () => void;
   filterCount: number;
@@ -49,116 +55,148 @@ export type JobsToolbarProps = {
  * line (scrolls inside itself if it must), search and Filtros share the second.
  */
 export function JobsToolbar(props: JobsToolbarProps) {
-  const { c, views, query, search, onSearch, onView, onFilters, onClearFilters, filterCount, scored, onLocked, hasTech, alerts } = props;
+  const {
+    c,
+    views,
+    query,
+    search,
+    onSearch,
+    onView,
+    onFilters,
+    onClearFilters,
+    filterCount,
+    scored,
+    onLocked,
+    hasTech,
+    alerts,
+  } = props;
   const t = c.v2.bar;
-  const inputRef = React.useRef<HTMLInputElement>(null);
   const keep = (e: Event) => e.preventDefault(); // checkbox and radio items keep the menu open
   return (
     <div className="flex flex-wrap items-center gap-2" data-slot="jobs-toolbar">
       <div className="min-w-0 @max-[560px]/app:basis-full">
-        <Segmented<JobsView> block options={views.map((v) => ({ value: v, label: t.views[v] }))} value={query.view} onChange={onView} ariaLabel={t.viewLabel} />
+        <Segmented<JobsView>
+          block
+          options={views.map((v) => ({ value: v, label: t.views[v] }))}
+          value={query.view}
+          onChange={onView}
+          ariaLabel={t.viewLabel}
+        />
       </div>
-      <Input
-        ref={inputRef}
-        // type="text" + role="searchbox": a native search field draws its own × next to ours.
-        type="text"
-        role="searchbox"
-        inputMode="search"
-        enterKeyHint="search"
-        autoComplete="off"
-        className="min-w-0 flex-1 basis-48 md:max-w-[360px] @max-[560px]/app:max-w-none"
-        icon={<Search />}
-        value={search}
-        maxLength={80}
-        placeholder={t.search}
-        aria-label={t.searchLabel}
-        onChange={(e) => onSearch(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && search) {
-            e.preventDefault();
-            e.stopPropagation();
-            onSearch("");
-          }
-        }}
-        end={
-          search ? (
-            <Button
-              variant="icon"
-              size="sm"
-              aria-label={t.clearSearch}
-              className="-mr-2"
-              style={{ "--v2-btn-h": "32px" } as React.CSSProperties}
-              onClick={() => {
-                onSearch("");
-                inputRef.current?.focus();
-              }}
-            >
-              <X />
+      {/* Search and Filtros stay together (QA M4): when the three do not fit, the view takes its own line. */}
+      <div className="flex min-w-[min(100%,20rem)] flex-1 items-center gap-2">
+        <Input
+          // type="text" + role="searchbox": a native search field draws its own × next to ours.
+          type="text"
+          role="searchbox"
+          inputMode="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          className="min-w-0 flex-1 md:max-w-[360px] @max-[560px]/app:max-w-none"
+          icon={<Search />}
+          value={search}
+          maxLength={80}
+          placeholder={t.search}
+          aria-label={t.searchLabel}
+          onChange={(e) => onSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && search) {
+              e.preventDefault();
+              e.stopPropagation();
+              onSearch("");
+            }
+          }}
+          onClear={() => onSearch("")}
+          clearLabel={t.clearSearch}
+        />
+        <Menu>
+          <MenuTrigger asChild>
+            <Button variant="secondary">
+              <SlidersHorizontal aria-hidden="true" />
+              {filterCount
+                ? t.filtersCount.replace("{n}", String(filterCount))
+                : t.filters}
             </Button>
-          ) : null
-        }
-      />
-      <Menu>
-        <MenuTrigger asChild>
-          <Button variant="secondary">
-            <SlidersHorizontal aria-hidden="true" />
-            {filterCount ? t.filtersCount.replace("{n}", String(filterCount)) : t.filters}
-          </Button>
-        </MenuTrigger>
-        <MenuContent className="min-w-60">
-          <MenuLabel>{t.filters}</MenuLabel>
-          {scored ? (
-            <MenuCheckboxItem checked={query.can} onSelect={keep} onCheckedChange={(on) => onFilters({ can: on === true })}>
-              {t.can}
-            </MenuCheckboxItem>
-          ) : (
-            <MenuItem icon={<Lock />} onSelect={onLocked}>
-              {t.can} · {t.canLocked}
-            </MenuItem>
-          )}
-          <MenuCheckboxItem checked={query.fresh} onSelect={keep} onCheckedChange={(on) => onFilters({ fresh: on === true })}>
-            {t.fresh}
-          </MenuCheckboxItem>
-          {hasTech && (
-            <>
-              <MenuSeparator />
-              <MenuLabel>{t.origin}</MenuLabel>
-              <MenuRadioGroup value={query.origin ?? "any"} onValueChange={(v) => onFilters({ origin: v === "any" ? null : (v as JobsOrigin) })}>
-                <MenuRadioItem value="any" onSelect={keep}>
-                  {t.originAny}
-                </MenuRadioItem>
-                <MenuRadioItem value="soji" onSelect={keep}>
-                  {t.originSoji}
-                </MenuRadioItem>
-                <MenuRadioItem value="tech" onSelect={keep}>
-                  {c.source.tech}
-                </MenuRadioItem>
-              </MenuRadioGroup>
-            </>
-          )}
-          {filterCount > 0 && (
-            <>
-              <MenuSeparator />
-              <MenuItem icon={<X />} onSelect={onClearFilters}>
-                {t.clear}
+          </MenuTrigger>
+          <MenuContent className="min-w-60">
+            <MenuLabel>{t.filters}</MenuLabel>
+            {scored ? (
+              <MenuCheckboxItem
+                checked={query.can}
+                onSelect={keep}
+                onCheckedChange={(on) => onFilters({ can: on === true })}
+              >
+                {t.can}
+              </MenuCheckboxItem>
+            ) : (
+              <MenuItem icon={<Lock />} onSelect={onLocked}>
+                {t.can} · {t.canLocked}
               </MenuItem>
-            </>
-          )}
-          {alerts && (
-            <>
-              <MenuSeparator className="v2-ph-narrow-item" />
-              <MenuLabel className="v2-ph-narrow-item">{t.alertsHeading}</MenuLabel>
-              <MenuRadioGroup value={alerts.value} onValueChange={alerts.onChange}>
-                {alerts.options.map((o) => (
-                  <MenuRadioItem key={o.value} value={o.value} className="v2-ph-narrow-item">
-                    {o.label}
+            )}
+            <MenuCheckboxItem
+              checked={query.fresh}
+              onSelect={keep}
+              onCheckedChange={(on) => onFilters({ fresh: on === true })}
+            >
+              {t.fresh}
+            </MenuCheckboxItem>
+            {hasTech && (
+              <>
+                <MenuSeparator />
+                <MenuLabel>{t.origin}</MenuLabel>
+                <MenuRadioGroup
+                  value={query.origin ?? "any"}
+                  onValueChange={(v) =>
+                    onFilters({
+                      origin: v === "any" ? null : (v as JobsOrigin),
+                    })
+                  }
+                >
+                  <MenuRadioItem value="any" onSelect={keep}>
+                    {t.originAny}
                   </MenuRadioItem>
-                ))}
-              </MenuRadioGroup>
-            </>
-          )}
-        </MenuContent>
-      </Menu>
+                  <MenuRadioItem value="soji" onSelect={keep}>
+                    {t.originSoji}
+                  </MenuRadioItem>
+                  <MenuRadioItem value="tech" onSelect={keep}>
+                    {c.source.tech}
+                  </MenuRadioItem>
+                </MenuRadioGroup>
+              </>
+            )}
+            {filterCount > 0 && (
+              <>
+                <MenuSeparator />
+                <MenuItem icon={<X />} onSelect={onClearFilters}>
+                  {t.clear}
+                </MenuItem>
+              </>
+            )}
+            {alerts && (
+              <>
+                <MenuSeparator className="v2-ph-narrow-item" />
+                <MenuLabel className="v2-ph-narrow-item">
+                  {t.alertsHeading}
+                </MenuLabel>
+                <MenuRadioGroup
+                  value={alerts.value}
+                  onValueChange={alerts.onChange}
+                >
+                  {alerts.options.map((o) => (
+                    <MenuRadioItem
+                      key={o.value}
+                      value={o.value}
+                      className="v2-ph-narrow-item"
+                    >
+                      {o.label}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </>
+            )}
+          </MenuContent>
+        </Menu>
+      </div>
     </div>
   );
 }

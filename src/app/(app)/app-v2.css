@@ -135,3 +135,68 @@
   --v2-shadow-pop: 0 16px 40px -8px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--v2-border);
   --v2-shadow-lift: 0 8px 22px -6px rgba(0, 0, 0, 0.6);
 }
+
+/* ===== APP-502 · Typography (PLANO_REDESIGN_UX_UI.md §4.3) =====
+   Inter comes from next/font without a weight list, so the variable font (wght axis) is loaded: 550 and 650 render as real weights.
+   Scale: display 28 · title 22 · heading 16 · body 15 · label 14 · meta 13 · caption 12 (nothing below 12 px). */
+.soji-app[data-ui="v2"] {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 22px;
+}
+.soji-app[data-ui="v2"] :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+.soji-app[data-ui="v2"] .num {
+  font-variant-numeric: tabular-nums;
+}
+.soji-app[data-ui="v2"] .v2-display {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.soji-app[data-ui="v2"] .v2-title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.soji-app[data-ui="v2"] .v2-heading {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.soji-app[data-ui="v2"] .v2-body {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 400;
+}
+.soji-app[data-ui="v2"] .v2-label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.soji-app[data-ui="v2"] .v2-meta {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--v2-fg-3);
+}
+.soji-app[data-ui="v2"] .v2-caption {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--v2-fg-3);
+}
+/* Inputs: 16 px below 900 px so iOS does not zoom on focus; 15 px above.
+   Viewport query for now; APP-511 adds the App container (container-name: app) and may switch this to @container. */
+.soji-app[data-ui="v2"] :is(input, textarea, select) {
+  font-size: 16px;
+}
+@media (min-width: 900px) {
+  .soji-app[data-ui="v2"] :is(input, textarea, select) {
+    font-size: 15px;
+  }
+}

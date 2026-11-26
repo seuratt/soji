@@ -102,7 +102,7 @@ describe("hub intro text", () => {
   it("states the real numbers in English", () => {
     const text = hubIntro(rich, tFor("en"), "en");
     expect(text).toContain("4 open roles");
-    expect(text).toContain("2 platforms: Mercor, Micro1");
+    expect(text).toContain("2 platforms: Mercor and Micro1");
     expect(text).toContain("3 of them show hourly pay");
     expect(text).toContain("median listed rate is $25 per hour");
     expect(text).toContain("1 of them accepts applicants from any country");
@@ -128,6 +128,8 @@ describe("hub intro text", () => {
       expect(text, locale).not.toMatch(/hubIntro\.|\{|\}/);
     }
     expect(hubIntro(rich, tFor("pt"), "pt")).toContain("Estados Unidos");
+    expect(hubIntro(rich, tFor("pt"), "pt")).toContain("Mercor e Micro1");
+    expect(hubIntro(rich, tFor("de"), "de")).toContain("Mercor und Micro1");
     expect(hubIntro(rich, tFor("de"), "de")).toContain("Vereinigte Staaten");
   });
 });

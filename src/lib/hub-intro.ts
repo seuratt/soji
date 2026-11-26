@@ -108,7 +108,7 @@ const countryList = (f: HubFacts, locale: string) => list(f.topCountries.map((c)
 /** One paragraph (about 120–200 words in English) built only from the hub's open listings. */
 export function hubIntro(f: HubFacts, t: HubT, locale: string): string {
   const parts = [
-    t("count", { count: f.count, platforms: f.companies.length, companies: f.companies.join(", ") }),
+    t("count", { count: f.count, platforms: f.companies.length, companies: list(f.companies, locale) }),
     f.median !== null
       ? t("pay", { priced: f.priced, median: usd(f.median), lowest: usd(f.lowest!), highest: usd(f.highest!) })
       : t("payNone"),
@@ -131,7 +131,7 @@ export function hubFaq(f: HubFacts, t: HubT, locale: string): { q: string; a: st
     const where = f.topCountries.length ? ` ${t("countries", { countries: countryList(f, locale) })}` : "";
     out.push({ q: t("qCountries"), a: t("aCountries", { worldwide: f.worldwide, count: f.count }) + where });
     if (f.updatedAt) {
-      out.push({ q: t("qCount"), a: t("aCount", { count: f.count, date: date(f.updatedAt, locale), companies: f.companies.join(", ") }) });
+      out.push({ q: t("qCount"), a: t("aCount", { count: f.count, date: date(f.updatedAt, locale), companies: list(f.companies, locale) }) });
     }
   }
   return out;

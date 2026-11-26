@@ -2006,3 +2006,111 @@
 /* Small buttons inside rows on phones (APP-519, the stage button of Candidaturas): same look, 44 px touch area. */
 .soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-row .v2-btn--sm { overflow: visible; }
 .soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-row .v2-btn--sm::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+
+/* FileDrop (APP-520): a real file input over a dashed zone. */
+.soji-app[data-ui="v2"] .v2-filedrop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 112px;
+  padding: 20px 16px;
+  border: 1.5px dashed var(--v2-border-control);
+  border-radius: var(--v2-r-lg);
+  background: var(--v2-surface);
+  text-align: center;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out), border-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-filedrop-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.soji-app[data-ui="v2"] .v2-filedrop-input:disabled { cursor: not-allowed; }
+.soji-app[data-ui="v2"] .v2-filedrop:hover:not([data-disabled]) { background: var(--v2-layer-hover, var(--v2-surface-2)); }
+.soji-app[data-ui="v2"] .v2-filedrop[data-over] { border-color: var(--v2-brand); background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-filedrop:has(.v2-filedrop-input:focus-visible) { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-filedrop[data-invalid] { border-color: var(--v2-danger); }
+.soji-app[data-ui="v2"] .v2-filedrop[data-chosen]:not([data-invalid]) { border-style: solid; border-color: var(--v2-border-strong); }
+.soji-app[data-ui="v2"] .v2-filedrop[data-disabled] { opacity: .6; }
+.soji-app[data-ui="v2"] .v2-filedrop-body { pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.soji-app[data-ui="v2"] .v2-filedrop-body .v2-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-filedrop-icon { width: 24px; height: 24px; color: var(--v2-fg-3); margin-bottom: 2px; }
+.soji-app[data-ui="v2"] .v2-filedrop[data-over] .v2-filedrop-icon,
+.soji-app[data-ui="v2"] .v2-filedrop[data-chosen]:not([data-invalid]) .v2-filedrop-icon { color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-filedrop[data-invalid] .v2-filedrop-icon { color: var(--v2-danger); }
+
+/* Applications board (APP-520): scrolls only inside itself; empty columns are narrow. */
+.soji-app[data-ui="v2"] .v2-board { display: flex; align-items: flex-start; gap: 12px; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; outline: none; }
+.soji-app[data-ui="v2"] .v2-board:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-bcol { display: flex; flex-direction: column; gap: 8px; flex: 1 1 220px; min-width: 220px; max-width: 300px; min-height: 160px; padding: 8px; border-radius: var(--v2-r-lg); background: var(--v2-surface-2); transition: width var(--v2-dur-base) var(--v2-ease-out), box-shadow var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-bcol[data-drop] { box-shadow: inset 0 0 0 2px var(--v2-brand); outline: 2px dashed var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-bcol-h { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 6px; font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-bcol-h .v2-bcol-n { margin-left: auto; color: var(--v2-fg-3); font-weight: 500; letter-spacing: 0; }
+.soji-app[data-ui="v2"] .v2-bcol[data-empty] { flex: 0 0 56px; min-width: 56px; max-width: 56px; align-items: center; }
+.soji-app[data-ui="v2"] .v2-bcol[data-empty] .v2-bcol-h { writing-mode: vertical-rl; transform: rotate(180deg); min-height: 0; padding: 6px 0; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-bcol[data-empty] .v2-bcol-h .v2-bcol-n { margin: 0; }
+.soji-app[data-ui="v2"] .v2-bcol-drop { display: none; font-size: 12px; line-height: 16px; color: var(--v2-fg-3); text-align: center; padding: 8px 4px; }
+.soji-app[data-ui="v2"] .v2-board[data-dragging] .v2-bcol[data-empty] { flex-basis: 160px; min-width: 160px; max-width: 160px; align-items: stretch; }
+.soji-app[data-ui="v2"] .v2-board[data-dragging] .v2-bcol[data-empty] .v2-bcol-h { writing-mode: horizontal-tb; transform: none; padding: 0 6px; }
+.soji-app[data-ui="v2"] .v2-board[data-dragging] .v2-bcol[data-empty] .v2-bcol-drop,
+.soji-app[data-ui="v2"] .v2-bcol[data-empty]:hover .v2-bcol-drop { display: block; }
+.soji-app[data-ui="v2"] .v2-bcol[data-empty]:hover:not([data-drop]) .v2-bcol-drop { writing-mode: vertical-rl; transform: rotate(180deg); }
+.soji-app[data-ui="v2"] .v2-board[data-dragging] .v2-bcol[data-empty]:hover .v2-bcol-drop { writing-mode: horizontal-tb; transform: none; }
+.soji-app[data-ui="v2"] .v2-bcards { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.soji-app[data-ui="v2"] .v2-bcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 44px 10px 12px;
+  border: 1px solid var(--v2-border);
+  border-radius: var(--v2-r-md);
+  background: var(--v2-surface);
+  cursor: grab;
+  transition: box-shadow var(--v2-dur-quick) var(--v2-ease-out), transform var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-bcard:hover { box-shadow: var(--v2-shadow-lift); transform: translateY(-1px); }
+.soji-app[data-ui="v2"] .v2-bcard[data-dragging] { cursor: grabbing; transform: rotate(1deg) scale(1.02); box-shadow: var(--v2-shadow-pop); opacity: .9; }
+.soji-app[data-ui="v2"] .v2-bcard:has(.v2-bcard-hit:focus-visible) { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-bcard[data-leaving] { opacity: .4; }
+.soji-app[data-ui="v2"] .v2-bcard-hit { all: unset; display: block; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 550; color: var(--v2-fg); overflow-wrap: anywhere; cursor: pointer; }
+.soji-app[data-ui="v2"] .v2-bcard-hit::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.soji-app[data-ui="v2"] .v2-bcard-meta { font-size: 12px; line-height: 16px; color: var(--v2-fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-bcard-move { position: absolute; top: 4px; right: 4px; z-index: 1; }
+/* With a mouse the ⇄ button shows on hover or keyboard focus inside the card (M and Tab still reach it); on touch it stays. */
+@media (hover: hover) and (pointer: fine) {
+  .soji-app[data-ui="v2"] .v2-bcard-move { opacity: 0; transition: opacity var(--v2-dur-quick) var(--v2-ease-out); }
+  .soji-app[data-ui="v2"] :is(.v2-bcard:hover, .v2-bcard:focus-within) .v2-bcard-move,
+  .soji-app[data-ui="v2"] .v2-bcard-move[data-state="open"] { opacity: 1; }
+}
+.soji-app[data-ui="v2"] .v2-board-hint { display: inline-flex; align-items: center; gap: 6px; }
+.soji-app[data-ui="v2"] .v2-board-hint svg { width: 14px; height: 14px; }
+.soji-app[data-ui="v2"] .v2-bcard-more { padding: 4px 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-bcard:hover,
+  .soji-app[data-ui="v2"] .v2-bcard[data-dragging] { transform: none; }
+}
+
+/* Application panel (APP-520). */
+.soji-app[data-ui="v2"] .v2-apanel-sec { display: flex; flex-direction: column; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-apanel-sec + .v2-apanel-sec { margin-top: 24px; }
+.soji-app[data-ui="v2"] .v2-tl { position: relative; margin: 0; padding: 0; list-style: none; }
+.soji-app[data-ui="v2"] .v2-tl::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: 7px; width: 2px; border-radius: 2px; background: var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-tl-item { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 6px 0; }
+.soji-app[data-ui="v2"] .v2-tl-dot { position: relative; z-index: 1; align-self: center; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--v2-border-strong); background: var(--v2-surface-raised, var(--v2-surface)); }
+/* Each step in its stage colour (the same as the StatusDot); the current one filled, the earlier ones as rings. */
+.soji-app[data-ui="v2"] .v2-tl-dot--guardada { --v2-tl-c: var(--v2-st-guardada); }
+.soji-app[data-ui="v2"] .v2-tl-dot--candidatada { --v2-tl-c: var(--v2-st-candidatada); }
+.soji-app[data-ui="v2"] .v2-tl-dot--teste { --v2-tl-c: var(--v2-st-teste); }
+.soji-app[data-ui="v2"] .v2-tl-dot--entrevista { --v2-tl-c: var(--v2-st-entrevista); }
+.soji-app[data-ui="v2"] .v2-tl-dot--oferta { --v2-tl-c: var(--v2-st-oferta); }
+.soji-app[data-ui="v2"] .v2-tl-dot--trabalhar { --v2-tl-c: var(--v2-st-trabalhar); }
+.soji-app[data-ui="v2"] .v2-tl-dot--closed { --v2-tl-c: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-tl-dot[class*="v2-tl-dot--"] { border-color: var(--v2-tl-c); }
+.soji-app[data-ui="v2"] .v2-tl-item[data-current] .v2-tl-dot { background: var(--v2-tl-c, var(--v2-brand)); border-color: var(--v2-tl-c, var(--v2-brand)); box-shadow: 0 0 0 3px var(--v2-surface-2); }
+/* A plain row inside the panel (no frame): flush with the panel's text. */
+.soji-app[data-ui="v2"] .v2-apanel-row { margin: 0 -12px; padding-left: 12px; padding-right: 12px; border-radius: var(--v2-r-md); }
+.soji-app[data-ui="v2"] .v2-tl-item[data-current] .v2-tl-title { color: var(--v2-fg); font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-tl-title { font-size: 14px; line-height: 20px; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-tl-at { font-size: 12px; line-height: 16px; color: var(--v2-fg-3); white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-autosave { display: inline-flex; align-items: center; gap: 6px; min-height: 16px; font-size: 12px; line-height: 16px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-autosave[data-state="error"] { color: var(--v2-danger); }
+.soji-app[data-ui="v2"] .v2-autosave svg { width: 14px; height: 14px; }
+.soji-app[data-ui="v2"] .v2-autosave:empty { min-height: 0; margin-top: -10px; }
+.soji-app[data-ui="v2"] .v2-autosave .v2-autosave-retry { min-height: 0; padding: 0; font-size: 12px; line-height: 16px; }

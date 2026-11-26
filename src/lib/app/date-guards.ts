@@ -36,3 +36,13 @@ export function loggedDateOk(ymd: string, today: string): boolean {
 export function reminderDateOk(ymd: string, today: string): boolean {
   return isYmd(ymd) && ymd >= today;
 }
+
+/**
+ * Interview or test date of an application (APP-520 Lead review, v1 parity): it may be in the future, up to 365 days
+ * ahead, or a past one being recorded, up to 365 days back.
+ */
+export const EVENT_RANGE_DAYS = 365;
+export function eventDateError(ymd: string, today: string): "date_too_far" | "date_too_old" | null {
+  if (!isYmd(ymd) || ymd < addDays(today, -EVENT_RANGE_DAYS)) return "date_too_old";
+  return ymd > addDays(today, EVENT_RANGE_DAYS) ? "date_too_far" : null;
+}

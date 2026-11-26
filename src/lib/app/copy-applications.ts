@@ -20,7 +20,7 @@ type C = {
   form: { title: string; heading: string; company: string; url: string; urlHint: string; statusLabel: string; create: string; cancel: string; added: string; titleRequired: string; urlInvalid: string };
   locked: { title: string; body: string };
   readOnly: string;
-  errors: Record<"signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit", string>;
+  errors: Record<"signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" | "date_too_far" | "date_too_old", string>;
   /** The "hired" moment (council 2026-11-18). */
   hired: { title: string; body: string; rate: string; currency: string; payType: string; hourly: string; task: string; cadence: string; payDay: string; payDayHint: string; save: string; skip: string; saved: string };
   /** Spec CV IA §10.1: which CV version went with the application. */
@@ -61,6 +61,46 @@ type C = {
     noResults: { title: string; stageTitle: string; body: string; stageBody: string; clearSearch: string; clearStage: string };
     undo: { changed: string; freeLimit: string; duplicate: string; network: string };
     noteDialog: { title: string; hint: string; save: string; saved: string; tooLong: string };
+    /** APP-520: Lista/Quadro, the board, the application panel and the import. */
+    view: { label: string; list: string; board: string };
+    /** Gender-neutral title of the "hired" dialog in v2 (APP-520 QA M8); v1 keeps `hired.title`. */
+    hiredTitle: string;
+    board: { label: string; dropHere: string; moveTo: string; closedNote: string; closedNoteOne: string; scrollHint: string; openList: string; cardHint: string };
+    panel: {
+      close: string;
+      loadError: string;
+      retry: string;
+      history: string;
+      inProgress: string;
+      done: string;
+      hidden: string;
+      notes: string;
+      notesHint: string;
+      saving: string;
+      saved: string;
+      saveError: string;
+      retrySave: string;
+      lost: string;
+      reopen: string;
+      count: string;
+      cv: string;
+      cvNone: string;
+      cvDeleted: string;
+      cvLink: string;
+      download: string;
+      reminders: string;
+      nextEvent: string;
+      autoReminder: string;
+      noReminders: string;
+      newReminder: string;
+      event: { change: string; add: string; kind: string; interview: string; test: string; date: string; time: string; save: string; cancel: string; remove: string; saved: string; removed: string };
+      train: string;
+      trainBody: string;
+      openJob: string;
+      appliedOn: string;
+      missing: string;
+    };
+    importDialog: { title: string; intro: string; file: string; fileHint: string; preview: string; dupes: string; dupesOne: string; unclosed: string; columns: string; none: string; import: string; done: string; limited: string; error: string; tooBig: string; wrongType: string };
   };
 };
 
@@ -106,7 +146,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     locked: { title: "Organise your applications", body: "Status per job, a reminder after 7 days without reply, interviews in the calendar." },
     cv: { label: "CV used", none: "None", deleted: "CV deleted", ask: "Which CV did you apply with?", askBody: "Pick the version you sent, so you can see later which CV gets replies.", skip: "Not now", saved: "CV saved on the application", filtered: "Applications sent with “{cv}”", clearFilter: "Show all", manage: "Manage CVs" },
     readOnly: "Read-only: renew to edit your applications again.",
-    errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That application no longer exists.", invalid: "Check the fields and try again.", free_limit: "The free plan tracks up to 15 active applications. Close one (rejected, no reply) or try SOJI Pro." },
+    errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That application no longer exists.", invalid: "Check the fields and try again.", free_limit: "The free plan tracks up to 15 active applications. Close one (rejected, no reply) or try SOJI Pro.", date_too_far: "Pick a date within the next 12 months.", date_too_old: "Pick a date within the last 12 months." },
     sample: ["Example · AI trainer", "Example · Response rating", "Example · Annotation", "Example · Translation"],
     v2: {
       intro: "Everything you saved or applied to.",
@@ -142,6 +182,61 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       noResults: { title: "No application matches “{q}”", stageTitle: "No applications in {s}", body: "Try another word or see every status.", stageBody: "When one reaches this status, it shows here.", clearSearch: "Clear search", clearStage: "See all" },
       undo: { changed: "This application changed meanwhile, so it can no longer be undone.", freeLimit: "The free plan keeps up to 15 active. Close one to restore this.", duplicate: "This job is already back in your applications.", network: "No connection. Try again." },
       noteDialog: { title: "Note", hint: "Only you see this.", save: "Save note", saved: "Note saved", tooLong: "Keep it under 5,000 characters." },
+      view: { label: "View", list: "List", board: "Board" },
+      hiredTitle: "You got the job!",
+      board: { label: "Applications board", dropHere: "Drag here", moveTo: "Move to", closedNote: "{n} closed in the list", closedNoteOne: "1 closed in the list", scrollHint: "More columns: scroll sideways", openList: "See in the list", cardHint: "Enter opens it, M moves it." },
+      panel: {
+        close: "Close",
+        loadError: "Could not load this application.",
+        retry: "Try again",
+        history: "History",
+        inProgress: "Now",
+        done: "Before",
+        hidden: "{n} earlier steps",
+        notes: "Notes",
+        notesHint: "Only you see these. Saved as you type.",
+        saving: "Saving…",
+        saved: "Saved",
+        saveError: "Not saved",
+        retrySave: "Try again",
+        lost: "Your notes were not saved.",
+        reopen: "Open",
+        count: "{n} / {max}",
+        cv: "CV sent",
+        cvNone: "No CV linked",
+        cvDeleted: "CV deleted",
+        cvLink: "CV version",
+        download: "Download PDF",
+        reminders: "Reminders",
+        nextEvent: "{kind} on {when}",
+        autoReminder: "Reminder on {date} if there is no reply",
+        noReminders: "No reminders for this application.",
+        newReminder: "New reminder",
+        event: { change: "Change", add: "Book an interview or test", kind: "Type", interview: "Interview", test: "Test", date: "Date", time: "Time", save: "Save", cancel: "Cancel", remove: "Remove date", saved: "{kind} on {when}", removed: "Date removed" },
+        train: "Practise the interview",
+        trainBody: "Questions for this role, with feedback.",
+        openJob: "Open job",
+        appliedOn: "Applied on {date}",
+        missing: "That application no longer exists.",
+      },
+      importDialog: {
+        title: "Import applications",
+        intro: "A CSV exported from Huntr, Teal, Simplify or your own sheet. We recognise the job title, company, status, date, link and notes; duplicates are skipped.",
+        file: "Choose a CSV file",
+        fileHint: "or drag it here · .csv up to 2 MB",
+        preview: "{n} rows ready · {skipped} skipped",
+        dupes: "{n} repeated in the file, ignored",
+        dupesOne: "1 repeated in the file, ignored",
+        unclosed: "Line {line}: a quote is never closed. That line and the ones after it were left out; fix the file and choose it again.",
+        columns: "Columns found: {cols}",
+        none: "No rows could be read. Check the header row.",
+        import: "Import {n}",
+        done: "{n} imported, {skipped} skipped.",
+        limited: "{n} active applications were left out: the free plan tracks up to 15 active.",
+        error: "Could not import. Try again.",
+        tooBig: "This file is over 2 MB.",
+        wrongType: "Choose a .csv file.",
+      },
     },
   },
   pt: {
@@ -185,7 +280,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     locked: { title: "Organiza as tuas candidaturas", body: "Estado de cada vaga, lembrete aos 7 dias sem resposta e entrevistas no calendário." },
     cv: { label: "CV usado", none: "Nenhum", deleted: "CV apagado", ask: "Com que CV te candidataste?", askBody: "Escolhe a versão que enviaste, para veres depois que CV tem mais respostas.", skip: "Agora não", saved: "CV guardado na candidatura", filtered: "Candidaturas enviadas com “{cv}”", clearFilter: "Mostrar todas", manage: "Gerir CVs" },
     readOnly: "Só leitura: renova para voltar a editar as candidaturas.",
-    errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Essa candidatura já não existe.", invalid: "Verifica os campos e tenta outra vez.", free_limit: "O plano grátis acompanha até 15 candidaturas ativas. Fecha uma (rejeitada, sem resposta) ou experimenta o SOJI Pro." },
+    errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Essa candidatura já não existe.", invalid: "Verifica os campos e tenta outra vez.", free_limit: "O plano grátis acompanha até 15 candidaturas ativas. Fecha uma (rejeitada, sem resposta) ou experimenta o SOJI Pro.", date_too_far: "Escolhe uma data nos próximos 12 meses.", date_too_old: "Escolhe uma data nos últimos 12 meses." },
     sample: ["Exemplo · AI trainer", "Exemplo · Avaliação de respostas", "Exemplo · Anotação", "Exemplo · Tradução"],
     v2: {
       intro: "Tudo o que guardaste ou a que te candidataste.",
@@ -221,6 +316,61 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       noResults: { title: "Nenhuma candidatura com «{q}»", stageTitle: "Nenhuma candidatura em {s}", body: "Experimenta outra palavra ou vê todos os estados.", stageBody: "Quando uma chegar a este estado, aparece aqui.", clearSearch: "Limpar pesquisa", clearStage: "Ver todas" },
       undo: { changed: "Esta candidatura mudou entretanto; já não dá para desfazer.", freeLimit: "No Grátis tens no máximo 15 ativas. Encerra uma para repor esta.", duplicate: "Esta vaga já voltou às tuas candidaturas.", network: "Sem ligação. Tenta outra vez." },
       noteDialog: { title: "Nota", hint: "Só tu vês isto.", save: "Guardar nota", saved: "Nota guardada", tooLong: "Escreve menos de 5000 caracteres." },
+      view: { label: "Vista", list: "Lista", board: "Quadro" },
+      hiredTitle: "Conseguiste o trabalho!",
+      board: { label: "Quadro de candidaturas", dropHere: "Arrasta para aqui", moveTo: "Mover para", closedNote: "{n} encerradas na lista", closedNoteOne: "1 encerrada na lista", scrollHint: "Há mais colunas: desliza para o lado", openList: "Ver na lista", cardHint: "Enter abre, M move." },
+      panel: {
+        close: "Fechar",
+        loadError: "Não foi possível carregar esta candidatura.",
+        retry: "Tentar outra vez",
+        history: "Linha do tempo",
+        inProgress: "Agora",
+        done: "Antes",
+        hidden: "{n} passos anteriores",
+        notes: "Notas",
+        notesHint: "Só tu vês isto. Guardamos enquanto escreves.",
+        saving: "A guardar…",
+        saved: "Guardado",
+        saveError: "Não guardado",
+        retrySave: "Tentar outra vez",
+        lost: "As notas não foram guardadas.",
+        reopen: "Abrir",
+        count: "{n} / {max}",
+        cv: "CV enviado",
+        cvNone: "Sem CV ligado",
+        cvDeleted: "CV apagado",
+        cvLink: "Versão do CV",
+        download: "Descarregar PDF",
+        reminders: "Lembretes",
+        nextEvent: "{kind} a {when}",
+        autoReminder: "Lembrete a {date} se não houver resposta",
+        noReminders: "Sem lembretes para esta candidatura.",
+        newReminder: "Novo lembrete",
+        event: { change: "Alterar", add: "Marcar entrevista ou teste", kind: "Tipo", interview: "Entrevista", test: "Teste", date: "Data", time: "Hora", save: "Guardar", cancel: "Cancelar", remove: "Tirar a data", saved: "{kind} a {when}", removed: "Data retirada" },
+        train: "Treinar entrevista",
+        trainBody: "Perguntas para esta vaga, com feedback.",
+        openJob: "Abrir vaga",
+        appliedOn: "Candidatura a {date}",
+        missing: "Esta candidatura já não existe.",
+      },
+      importDialog: {
+        title: "Importar candidaturas",
+        intro: "Um CSV exportado do Huntr, Teal, Simplify ou da tua folha. Reconhecemos o título, empresa, estado, data, ligação e notas; as repetidas ficam de fora.",
+        file: "Escolher ficheiro CSV",
+        fileHint: "ou arrasta-o para aqui · .csv até 2 MB",
+        preview: "{n} linhas prontas · {skipped} de fora",
+        dupes: "{n} repetidas no ficheiro, ignoradas",
+        dupesOne: "1 repetida no ficheiro, ignorada",
+        unclosed: "Linha {line}: há umas aspas por fechar. Essa linha e as seguintes ficaram de fora; corrige o ficheiro e escolhe-o outra vez.",
+        columns: "Colunas encontradas: {cols}",
+        none: "Não conseguimos ler nenhuma linha. Verifica a linha de cabeçalho.",
+        import: "Importar {n}",
+        done: "{n} importadas, {skipped} de fora.",
+        limited: "{n} candidaturas ativas ficaram de fora: no Grátis acompanhas até 15 ativas.",
+        error: "Não foi possível importar. Tenta outra vez.",
+        tooBig: "Este ficheiro tem mais de 2 MB.",
+        wrongType: "Escolhe um ficheiro .csv.",
+      },
     },
   },
   es: {
@@ -264,7 +414,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
     locked: { title: "Organiza tus candidaturas", body: "Estado de cada oferta, recordatorio a los 7 días sin respuesta y entrevistas en el calendario." },
     cv: { label: "CV usado", none: "Ninguno", deleted: "CV eliminado", ask: "¿Con qué CV te presentaste?", askBody: "Elige la versión que enviaste, para ver después qué CV recibe más respuestas.", skip: "Ahora no", saved: "CV guardado en la candidatura", filtered: "Candidaturas enviadas con “{cv}”", clearFilter: "Mostrar todas", manage: "Gestionar CVs" },
     readOnly: "Solo lectura: renueva para volver a editar tus candidaturas.",
-    errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Esa candidatura ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", free_limit: "El plan gratis sigue hasta 15 candidaturas activas. Cierra una (rechazada, sin respuesta) o prueba SOJI Pro." },
+    errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Esa candidatura ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", free_limit: "El plan gratis sigue hasta 15 candidaturas activas. Cierra una (rechazada, sin respuesta) o prueba SOJI Pro.", date_too_far: "Elige una fecha en los próximos 12 meses.", date_too_old: "Elige una fecha de los últimos 12 meses." },
     sample: ["Ejemplo · AI trainer", "Ejemplo · Evaluación de respuestas", "Ejemplo · Anotación", "Ejemplo · Traducción"],
     v2: {
       intro: "Todo lo que guardaste o a lo que te presentaste.",
@@ -300,6 +450,61 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       noResults: { title: "Ninguna candidatura con «{q}»", stageTitle: "Ninguna candidatura en {s}", body: "Prueba otra palabra o mira todos los estados.", stageBody: "Cuando una llegue a este estado, aparecerá aquí.", clearSearch: "Borrar búsqueda", clearStage: "Ver todas" },
       undo: { changed: "Esta candidatura cambió mientras tanto; ya no se puede deshacer.", freeLimit: "En el plan gratis tienes como máximo 15 activas. Cierra una para restaurar esta.", duplicate: "Esta oferta ya volvió a tus candidaturas.", network: "Sin conexión. Inténtalo de nuevo." },
       noteDialog: { title: "Nota", hint: "Solo tú la ves.", save: "Guardar nota", saved: "Nota guardada", tooLong: "Escribe menos de 5000 caracteres." },
+      view: { label: "Vista", list: "Lista", board: "Tablero" },
+      hiredTitle: "¡Conseguiste el trabajo!",
+      board: { label: "Tablero de candidaturas", dropHere: "Arrastra aquí", moveTo: "Mover a", closedNote: "{n} cerradas en la lista", closedNoteOne: "1 cerrada en la lista", scrollHint: "Hay más columnas: desliza hacia el lado", openList: "Ver en la lista", cardHint: "Enter la abre, M la mueve." },
+      panel: {
+        close: "Cerrar",
+        loadError: "No se pudo cargar esta candidatura.",
+        retry: "Intentar de nuevo",
+        history: "Historial",
+        inProgress: "Ahora",
+        done: "Antes",
+        hidden: "{n} pasos anteriores",
+        notes: "Notas",
+        notesHint: "Solo tú las ves. Se guardan mientras escribes.",
+        saving: "Guardando…",
+        saved: "Guardado",
+        saveError: "No guardado",
+        retrySave: "Intentar de nuevo",
+        lost: "Las notas no se guardaron.",
+        reopen: "Abrir",
+        count: "{n} / {max}",
+        cv: "CV enviado",
+        cvNone: "Sin CV vinculado",
+        cvDeleted: "CV eliminado",
+        cvLink: "Versión del CV",
+        download: "Descargar PDF",
+        reminders: "Recordatorios",
+        nextEvent: "{kind} el {when}",
+        autoReminder: "Recordatorio el {date} si no hay respuesta",
+        noReminders: "Sin recordatorios para esta candidatura.",
+        newReminder: "Nuevo recordatorio",
+        event: { change: "Cambiar", add: "Programar entrevista o prueba", kind: "Tipo", interview: "Entrevista", test: "Prueba", date: "Fecha", time: "Hora", save: "Guardar", cancel: "Cancelar", remove: "Quitar la fecha", saved: "{kind} el {when}", removed: "Fecha quitada" },
+        train: "Practicar la entrevista",
+        trainBody: "Preguntas para este puesto, con comentarios.",
+        openJob: "Abrir vacante",
+        appliedOn: "Candidatura el {date}",
+        missing: "Esta candidatura ya no existe.",
+      },
+      importDialog: {
+        title: "Importar candidaturas",
+        intro: "Un CSV exportado de Huntr, Teal, Simplify o de tu hoja. Reconocemos el título, empresa, estado, fecha, enlace y notas; las repetidas se omiten.",
+        file: "Elegir archivo CSV",
+        fileHint: "o arrástralo aquí · .csv hasta 2 MB",
+        preview: "{n} filas listas · {skipped} omitidas",
+        dupes: "{n} repetidas en el archivo, ignoradas",
+        dupesOne: "1 repetida en el archivo, ignorada",
+        unclosed: "Línea {line}: hay unas comillas sin cerrar. Esa línea y las siguientes se omitieron; corrige el archivo y elígelo de nuevo.",
+        columns: "Columnas encontradas: {cols}",
+        none: "No se pudo leer ninguna fila. Revisa la fila de encabezado.",
+        import: "Importar {n}",
+        done: "{n} importadas, {skipped} omitidas.",
+        limited: "{n} candidaturas activas se quedaron fuera: el plan Gratis sigue hasta 15 activas.",
+        error: "No se pudo importar. Inténtalo de nuevo.",
+        tooBig: "Este archivo supera 2 MB.",
+        wrongType: "Elige un archivo .csv.",
+      },
     },
   },
 };

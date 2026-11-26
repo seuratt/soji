@@ -8,7 +8,7 @@ import { restoreFocusSoon } from "./focus-return";
 
 /**
  * `const run = useUndoable(); run({ do: () => deleteTx(id), undo: () => restoreTx(id), message: "Movimento apagado" })`.
- * The server action runs at once (no 5 s wait), so the state is always real; "Desfazer" calls the inverse action.
+ * The server action runs at once (no wait), so the state is always real; "Desfazer" calls the inverse action.
  * Pass `focusAfter` (next or previous row) when the action removes the focused element; otherwise focus falls back to
  * the page main/h1 if it vanished.
  */

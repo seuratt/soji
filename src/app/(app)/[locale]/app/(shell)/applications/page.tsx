@@ -91,7 +91,7 @@ export default async function ApplicationsPage({ params, searchParams }: { param
         timeZone={account.timezone}
         free={ent.paid ? null : { max: FREE_ACTIVE_APPLICATIONS }}
         accountKey={createHash("sha256").update(account.id).digest("hex").slice(0, 16)}
-        links={{ jobs: appPath(l, "/jobs"), calendar: appPath(l, "/calendar"), interview: ent.paid ? appPath(l, "/interview") : null, exportCsv: appPath(l, "/applications/export") }}
+        links={{ jobs: appPath(l, "/jobs"), calendar: appPath(l, "/calendar"), interview: ent.paid ? appPath(l, "/interview") : null, exportCsv: appPath(l, "/applications/export"), cvBase: appPath(l, "/cv") }}
         cadences={PLATFORMS_COPY[l].cadences}
       />
     );

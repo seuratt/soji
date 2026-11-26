@@ -14,7 +14,7 @@ import type { DestinationKey } from "@/components/app/v2/shell/nav-config";
 export const V2_SCREENS: Readonly<Record<DestinationKey, boolean>> = {
   today: false,
   jobs: true, // APP-518: Vagas v2 complete (list, bar, panel, compare)
-  applications: false,
+  applications: true, // APP-520: Candidaturas v2 complete (list, board, panel, import)
   money: false,
   profile: false,
 };

@@ -22,6 +22,11 @@ export type UndoableRun = {
   undoErrorMessage?: string;
   /** Where focus goes after `do` succeeds (e.g. the next row). Default: leave it, or the page fallback if it vanished. */
   focusAfter?: () => HTMLElement | null;
+  /**
+   * Where focus goes after "Desfazer" succeeded (APP-520 QA I2): the restored row or card, which the undo remounts.
+   * Resolved after the next paint, so the element can be looked up once it is back. Default: leave focus as it is.
+   */
+  focusAfterUndo?: () => HTMLElement | null;
 };
 
 /**
@@ -51,6 +56,7 @@ export function createUndoable(toast: UndoToastApi, copy: UndoCopy, refocus?: (a
       try {
         await r.undo();
         state = "done";
+        if (r.focusAfterUndo) refocus?.(r.focusAfterUndo);
         toast.show(r.undoneMessage ?? copy.undone, { tone: "success" });
       } catch (e) {
         if (isRefused(e)) {

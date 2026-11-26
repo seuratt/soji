@@ -25,7 +25,7 @@ const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w
 /**
  * One application in the grouped list (APP-519): title; meta = company · date (`fmtDate list`) · status note (warn for
  * "no reply"); on the right the status button (secondary sm, current stage + chevron → "Mover para") and ⋯ (Abrir vaga,
- * Nota, Lembrete, Apagar) in `hoverActions`. Clicking the row opens the job (APP-520 will open the application panel).
+ * Nota, Lembrete, Apagar) in `hoverActions`. Clicking the row opens the application panel (`?app=id`, APP-520).
  */
 export function ApplicationRow({
   row,
@@ -39,6 +39,7 @@ export function ApplicationRow({
   onReminder,
   onRemove,
   onOpenJob,
+  onOpen,
 }: {
   row: AppRowData;
   c: C;
@@ -51,6 +52,8 @@ export function ApplicationRow({
   onReminder: (row: AppRowData) => void;
   onRemove: (row: AppRowData) => void;
   onOpenJob: (href: string) => void;
+  /** Opens the application panel (`?app=id`, APP-520). */
+  onOpen: (row: AppRowData) => void;
 }) {
   const t = c.v2;
   const note = statusNote(row, now);
@@ -63,7 +66,6 @@ export function ApplicationRow({
       t.prepared
     ) : null;
   const meta = [row.company, fmtDate(row.lastChangeAt, "list", locale, { timeZone, now }), noteNode].filter(Boolean) as React.ReactNode[];
-  const targets = moveTargets(row.status);
   const status = c.status[row.status];
 
   return (
@@ -72,8 +74,7 @@ export function ApplicationRow({
       className={leaving ? "v2-removing" : undefined}
       title={row.title}
       meta={meta}
-      href={row.href && !row.external ? row.href : undefined}
-      onClick={row.href && row.external ? () => window.open(row.href!, "_blank", "noopener,noreferrer") : undefined}
+      onClick={() => onOpen(row)}
       trailing={
         <Menu>
           <MenuTrigger asChild>
@@ -87,25 +88,7 @@ export function ApplicationRow({
               <ChevronDown aria-hidden />
             </Button>
           </MenuTrigger>
-          <MenuContent>
-            <MenuLabel>{t.moveTo}</MenuLabel>
-            <MenuGroup>
-              {targets.live.map((s) => (
-                <MenuItem key={s} icon={<StatusDot tone={STATUS_DOT[s]} />} onSelect={() => onMove(row, s)}>
-                  {c.status[s]}
-                </MenuItem>
-              ))}
-            </MenuGroup>
-            <MenuSeparator />
-            <MenuLabel>{t.closeAs}</MenuLabel>
-            <MenuGroup>
-              {targets.closed.map((s) => (
-                <MenuItem key={s} icon={<StatusDot tone="closed" />} onSelect={() => onMove(row, s)}>
-                  {c.status[s]}
-                </MenuItem>
-              ))}
-            </MenuGroup>
-          </MenuContent>
+          <StatusMenuContent status={row.status} c={c} onSelect={(to) => onMove(row, to)} />
         </Menu>
       }
       hoverActions={
@@ -138,5 +121,35 @@ export function ApplicationRow({
         </Menu>
       }
     />
+  );
+}
+
+/**
+ * "Mover para" (the other live stages) then "Encerrar como" (the closed outcomes): the same menu on the row's status
+ * button, on the board card (button or the M key) and in the application panel's header (APP-520).
+ */
+export function StatusMenuContent({ status, c, onSelect }: { status: ApplicationStatus; c: C; onSelect: (to: ApplicationStatus) => void }) {
+  const t = c.v2;
+  const targets = moveTargets(status);
+  return (
+    <MenuContent>
+      <MenuLabel>{t.moveTo}</MenuLabel>
+      <MenuGroup>
+        {targets.live.map((s) => (
+          <MenuItem key={s} icon={<StatusDot tone={STATUS_DOT[s]} />} onSelect={() => onSelect(s)}>
+            {c.status[s]}
+          </MenuItem>
+        ))}
+      </MenuGroup>
+      <MenuSeparator />
+      <MenuLabel>{t.closeAs}</MenuLabel>
+      <MenuGroup>
+        {targets.closed.map((s) => (
+          <MenuItem key={s} icon={<StatusDot tone="closed" />} onSelect={() => onSelect(s)}>
+            {c.status[s]}
+          </MenuItem>
+        ))}
+      </MenuGroup>
+    </MenuContent>
   );
 }

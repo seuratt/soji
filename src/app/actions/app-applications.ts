@@ -11,12 +11,14 @@ import type { ApplicationStatus } from "@/lib/app/profile-schema";
 import { prisma } from "@/lib/prisma";
 import { parseTechRowSlug, techRowSlug } from "@/lib/app/tech-feed";
 import { signUndo, verifyUndo } from "@/lib/app/undo-token";
+import { accountToday, eventDateError } from "@/lib/app/date-guards";
+import { eventParts } from "@/lib/app/application-event";
 
 /**
  * Applications board actions (APP-070). Every action: signed in + `applications:edit` (paid plans) + the row belongs to the account.
  * Results are plain objects so client components can show a toast; nothing throws to the browser.
  */
-export type ActionResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" };
+export type ActionResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "free_limit" | "date_too_far" | "date_too_old" };
 /**
  * createApplication's result (APP-517 QA I2): `created` says whether THIS call made the row, so an "Undo" only ever
  * deletes what it created; `status` is the row's status after the call (the real one when it already existed).
@@ -26,10 +28,10 @@ export type CreateResult = { ok: true; id?: string; created: boolean; status: Ap
 const activeApplications = (accountId: string) =>
   appDb().proApplication.count({ where: { accountId, status: { notIn: CLOSED_APPLICATION_STATUSES } } });
 
-async function guard(): Promise<{ accountId: string; paid: boolean } | ActionResult> {
+async function guard(): Promise<{ accountId: string; paid: boolean; timezone: string | null } | ActionResult> {
   try {
     const { account, ent } = await requireFeature("applications", "edit");
-    return { accountId: account.id, paid: ent.paid };
+    return { accountId: account.id, paid: ent.paid, timezone: (account as { timezone?: string | null }).timezone ?? null };
   } catch (e) {
     if (e instanceof AppAccessError) return { ok: false, error: e.reason };
     throw e;
@@ -190,6 +192,12 @@ export async function updateApplication(
   if (input.eventAt !== undefined) {
     const d = input.eventAt ? new Date(input.eventAt) : null;
     if (d && Number.isNaN(d.getTime())) return { ok: false, error: "invalid" };
+    // Interview or test date (APP-520): up to 365 days ahead or back, "today" in the account's time zone.
+    if (d) {
+      const tz = g.timezone || "Europe/Lisbon";
+      const dateErr = eventDateError(eventParts(d.toISOString(), tz).date, accountToday(tz));
+      if (dateErr) return { ok: false, error: dateErr };
+    }
     data.eventAt = d;
     data.eventKind = d ? (input.eventKind === "TEST" ? "TEST" : "INTERVIEW") : null;
   }
@@ -443,4 +451,49 @@ export async function restoreApplication(token: string): Promise<RestoreResult> 
     appDb().proApplicationEvent.createMany({ data: u.events.map((e) => ({ id: e.id, applicationId: r.id, from: e.from, to: e.to, at: date(e.at) ?? new Date() })) }),
   ]);
   return done(r.id);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// App v2 (APP-520): the application panel opens at once with the row's data and loads the rest in one call.
+// ---------------------------------------------------------------------------------------------------------------
+
+export type ApplicationPanelData = {
+  ok: true;
+  /** History, oldest first. */
+  events: { id: string; from: string | null; to: ApplicationStatus; at: string }[];
+  /** The CV version sent with it; `deleted` when the version no longer exists. */
+  cv: { id: string; label: string | null; deleted: boolean } | null;
+  /** The account's CV versions, newest first (to link one). */
+  cvs: { id: string; label: string }[];
+  notes: string | null;
+  appliedAt: string | null;
+  /** Automatic "no reply" reminder (Applied only). */
+  remindAt: string | null;
+  eventAt: string | null;
+  eventKind: "INTERVIEW" | "TEST" | null;
+};
+
+/** Everything the panel shows beyond the row: history, linked CV, CV versions, reminder dates. */
+export async function applicationPanelData(id: string): Promise<ApplicationPanelData | Extract<ActionResult, { ok: false }>> {
+  const g = await guard();
+  if (isErr(g)) return g as Extract<ActionResult, { ok: false }>;
+  if (typeof id !== "string" || id.length > 40) return { ok: false, error: "invalid" };
+  const row = await own(g.accountId, id);
+  if (!row) return { ok: false, error: "not_found" };
+  const [events, cvs] = await Promise.all([
+    appDb().proApplicationEvent.findMany({ where: { applicationId: id }, orderBy: { at: "asc" } }),
+    appDb().cvVersion.findMany({ where: { accountId: g.accountId }, orderBy: { updatedAt: "desc" }, select: { id: true, label: true }, take: 50 }),
+  ]);
+  const linked = row.cvVersionId ? cvs.find((v) => v.id === row.cvVersionId) : undefined;
+  return {
+    ok: true,
+    events: events.filter((e) => isStatus(e.to)).map((e) => ({ id: e.id, from: e.from, to: e.to as ApplicationStatus, at: e.at.toISOString() })),
+    cv: row.cvVersionId ? { id: row.cvVersionId, label: linked?.label ?? null, deleted: !linked } : null,
+    cvs,
+    notes: row.notes,
+    appliedAt: iso(row.appliedAt),
+    remindAt: row.status === "APPLIED" ? iso(row.remindAt) : null,
+    eventAt: iso(row.eventAt),
+    eventKind: row.eventKind === "TEST" ? "TEST" : row.eventKind === "INTERVIEW" ? "INTERVIEW" : null,
+  };
 }

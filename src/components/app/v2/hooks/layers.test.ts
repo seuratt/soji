@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createUndoable, type UndoToastApi } from "./undoable";
+import { ActionRefused, createUndoable, type UndoToastApi } from "./undoable";
 import { layerHref } from "./url-layer";
 
 const copy = { undo: "Desfazer", undone: "Reposto", retry: "Tentar outra vez", failed: "Falhou", undoFailed: "Não desfez" };
@@ -120,6 +120,25 @@ describe("createUndoable refocus (APP-507, QA O2)", () => {
     expect(refocus).toHaveBeenCalledWith(after);
     refocus.mockClear();
     await createUndoable(api, copy, refocus)({ do: () => Promise.reject(new Error()), undo: vi.fn(), message: "x" });
+    expect(refocus).not.toHaveBeenCalled();
+  });
+});
+
+describe("createUndoable focusAfterUndo (APP-520 QA I2)", () => {
+  it("refocuses with focusAfterUndo once the undo succeeded, not when it is refused", async () => {
+    const { api, shown } = fakeToast();
+    const refocus = vi.fn();
+    const back = () => null;
+    await createUndoable(api, copy, refocus)({ do: vi.fn(), undo: vi.fn(), message: "x", focusAfterUndo: back });
+    refocus.mockClear();
+    await shown.at(-1)!.action!.onClick();
+    await flush();
+    expect(refocus).toHaveBeenCalledWith(back);
+    refocus.mockClear();
+    await createUndoable(api, copy, refocus)({ do: vi.fn(), undo: () => Promise.reject(new ActionRefused("mudou")), message: "y", focusAfterUndo: back });
+    refocus.mockClear();
+    await shown.at(-1)!.action!.onClick();
+    await flush();
     expect(refocus).not.toHaveBeenCalled();
   });
 });

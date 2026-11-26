@@ -9,13 +9,16 @@ import { PAY_CADENCES, PLATFORM_STAGES, parseHours } from "@/lib/app/platforms";
 import { isDate } from "@/lib/app/reminders/engine";
 import type { ImportedApplication, ImportedSession } from "@/lib/app/csv-import";
 import { mapStatus } from "@/lib/app/csv-import";
+import { CLOSED_APPLICATION_STATUSES, FREE_ACTIVE_APPLICATIONS } from "@/lib/app/entitlements";
+import { accountTransaction } from "@/lib/app/account-transaction";
 import { accountToday, loggedDateOk } from "@/lib/app/date-guards";
 
 /**
  * Platforms panel, hour sessions and CSV imports (spec docs/ESPECIFICACAO_PRO_V2_2026-11-13.md §5–7). Paid plans edit (finance
  * access for platforms and hours, applications access for the applications import); every row is checked against the account.
  */
-export type PlatResult = { ok: true; id?: string; added?: number; skipped?: number } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" };
+/** `limited` (APP-520): rows left out of an applications import because the free plan's 15 active were reached (also counted in `skipped`). */
+export type PlatResult = { ok: true; id?: string; added?: number; skipped?: number; limited?: number } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" };
 
 async function guard(feature: "finance" | "applications") {
   try {
@@ -105,38 +108,65 @@ export async function importSessions(rows: ImportedSession[]): Promise<PlatResul
  * rows never trigger the 7-day "no reply" e-mail (old applications would all fire at once).
  */
 export async function importApplications(rows: ImportedApplication[]): Promise<PlatResult> {
-  const a = await guard("applications");
-  if (typeof a === "string") return { ok: false, error: a };
-  if (!Array.isArray(rows) || rows.length === 0 || rows.length > 500) return { ok: false, error: "invalid" };
-  const have = new Set((await appDb().proApplication.findMany({ where: { accountId: a.id }, select: { title: true, company: true } })).map((x) => `${x.title.toLowerCase()}|${(x.company ?? "").toLowerCase()}`));
-  const now = new Date();
-  const data: Prisma.ProApplicationCreateManyInput[] = [];
-  let skipped = 0;
-  for (const r of rows) {
-    const title = typeof r.title === "string" ? r.title.trim().slice(0, 200) : "";
-    const company = typeof r.company === "string" ? r.company.trim().slice(0, 120) || null : null;
-    const key = `${title.toLowerCase()}|${(company ?? "").toLowerCase()}`;
-    if (!title || have.has(key)) {
-      skipped++;
-      continue;
-    }
-    have.add(key);
-    const status = mapStatus(String(r.status ?? ""));
-    const appliedAt = typeof r.appliedAt === "string" && isDate(r.appliedAt) ? new Date(`${r.appliedAt}T12:00:00Z`) : null;
-    data.push({
-      accountId: a.id,
-      title,
-      company,
-      status,
-      appliedAt: status === "SAVED" ? null : (appliedAt ?? now),
-      lastChangeAt: now,
-      remindAt: null,
-      remindSentAt: now,
-      externalUrl: typeof r.url === "string" && /^https?:\/\/\S+$/i.test(r.url) ? r.url.slice(0, 500) : null,
-      notes: typeof r.notes === "string" ? r.notes.slice(0, 2000) || null : null,
-      source: "MANUAL",
-    });
+  let a: Awaited<ReturnType<typeof requireFeature>>["account"];
+  let paid: boolean;
+  try {
+    const r = await requireFeature("applications", "edit");
+    a = r.account;
+    paid = r.ent.paid;
+  } catch (e) {
+    if (e instanceof AppAccessError) return { ok: false, error: e.reason };
+    throw e;
   }
-  if (data.length) await appDb().proApplication.createMany({ data });
-  return ok({ added: data.length, skipped });
+  if (!Array.isArray(rows) || rows.length === 0 || rows.length > 500) return { ok: false, error: "invalid" };
+  // Free plan (APP-520, rule of entitlements.ts): an import never takes the account past 15 active applications. Closed
+  // outcomes (rejected, no reply, withdrawn) do not count and always come in; the active ones beyond the room are left out.
+  // Count and insert run in one transaction that locks the account row (APP-520 QA M6), so two imports at once cannot
+  // both see the same room. Paid plans have no limit and skip the lock.
+  const accountId = a.id;
+  const work = async (db: Pick<Prisma.TransactionClient, "proApplication">) => {
+    let room = paid ? Infinity : Math.max(0, FREE_ACTIVE_APPLICATIONS - (await db.proApplication.count({ where: { accountId, status: { notIn: CLOSED_APPLICATION_STATUSES } } })));
+    let limited = 0;
+    const have = new Set((await db.proApplication.findMany({ where: { accountId }, select: { title: true, company: true } })).map((x) => `${x.title.toLowerCase()}|${(x.company ?? "").toLowerCase()}`));
+    const now = new Date();
+    const data: Prisma.ProApplicationCreateManyInput[] = [];
+    let skipped = 0;
+    for (const r of rows) {
+      const title = typeof r.title === "string" ? r.title.trim().slice(0, 200) : "";
+      const company = typeof r.company === "string" ? r.company.trim().slice(0, 120) || null : null;
+      const key = `${title.toLowerCase()}|${(company ?? "").toLowerCase()}`;
+      if (!title || have.has(key)) {
+        skipped++;
+        continue;
+      }
+      const status = mapStatus(String(r.status ?? ""));
+      if (!CLOSED_APPLICATION_STATUSES.includes(status)) {
+        if (room <= 0) {
+          skipped++;
+          limited++;
+          continue;
+        }
+        room--;
+      }
+      have.add(key);
+      const appliedAt = typeof r.appliedAt === "string" && isDate(r.appliedAt) ? new Date(`${r.appliedAt}T12:00:00Z`) : null;
+      data.push({
+        accountId,
+        title,
+        company,
+        status,
+        appliedAt: status === "SAVED" ? null : (appliedAt ?? now),
+        lastChangeAt: now,
+        remindAt: null,
+        remindSentAt: now,
+        externalUrl: typeof r.url === "string" && /^https?:\/\/\S+$/i.test(r.url) ? r.url.slice(0, 500) : null,
+        notes: typeof r.notes === "string" ? r.notes.slice(0, 2000) || null : null,
+        source: "MANUAL",
+      });
+    }
+    if (data.length) await db.proApplication.createMany({ data });
+    return { added: data.length, skipped, limited };
+  };
+  const r = paid ? await work(appDb()) : await accountTransaction(accountId, (tx) => work(tx));
+  return ok({ added: r.added, skipped: r.skipped, ...(r.limited ? { limited: r.limited } : {}) });
 }

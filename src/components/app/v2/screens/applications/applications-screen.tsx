@@ -2,13 +2,16 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, Download, MessagesSquare, Plus, Search } from "lucide-react";
+import { CalendarDays, Columns3, Download, List as ListIcon, MessagesSquare, Plus, Search, Upload } from "lucide-react";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
 import { CountFilters } from "@/components/app/v2/ui/count-filters";
 import { RowGroup } from "@/components/app/v2/ui/row-group";
 import { List } from "@/components/app/v2/ui/list";
 import { Input } from "@/components/app/v2/ui/field";
 import { EmptyState } from "@/components/app/v2/ui/empty-state";
+import { Segmented } from "@/components/app/v2/ui/segmented";
+import { useAppWidth } from "@/components/app/v2/hooks/use-app-width";
+import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
 import { ActionRefused } from "@/components/app/v2/hooks/undoable";
@@ -26,7 +29,11 @@ import {
   groupOf,
   parseAppsQuery,
   readCollapsed,
+  readView,
+  searchApplications,
   STATUS_DOT,
+  viewKey,
+  type AppsView,
   writeAppsQuery,
   type ApplicationOfferDetail,
   type AppsQuery,
@@ -38,6 +45,9 @@ import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import type { PAY_CADENCES } from "@/lib/app/platforms";
 import { ApplicationRow, type AppRowData } from "./application-row";
 import { HiredDialog, NoteDialog, type HiredValues } from "./applications-dialogs";
+import { ApplicationsBoard } from "./board";
+import { ApplicationPanel } from "./application-panel";
+import { ImportDialog } from "./applications-import";
 
 type C = (typeof APPLICATIONS_COPY)["en"];
 type ErrorCode = keyof C["errors"];
@@ -54,13 +64,22 @@ export type ApplicationsScreenProps = {
   free: { max: number } | null;
   /** Per-account key for remembering collapsed groups in this browser. */
   accountKey: string;
-  links: { jobs: string; calendar: string; interview: string | null; exportCsv: string };
+  links: { jobs: string; calendar: string; interview: string | null; exportCsv: string; cvBase: string };
   cadences: Record<(typeof PAY_CADENCES)[number], string>;
 };
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
 
 const COLLAPSED_EVENT = "soji:apps-collapsed";
+const VIEW_EVENT = "soji:apps-view";
+function subscribeView(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(VIEW_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(VIEW_EVENT, onChange);
+  };
+}
 function subscribeCollapsed(onChange: () => void) {
   window.addEventListener("storage", onChange);
   window.addEventListener(COLLAPSED_EVENT, onChange);
@@ -91,6 +110,9 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
   const { openCapture } = useCapture();
   const now = React.useMemo(() => new Date(nowIso), [nowIso]);
   const query = React.useMemo(() => parseAppsQuery(params), [params]);
+  // Application panel in the URL (`?app=id`, APP-520): opens at once with the row's data, back closes it.
+  const panel = useUrlLayer("app", { shallow: true });
+  const width = useAppWidth();
 
   // Local state over the server rows until the next server render: moved (status) and removed rows.
   const [moved, setMoved] = React.useState<Record<string, ApplicationStatus>>({});
@@ -178,6 +200,46 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
     onSearch("");
   };
 
+  // Lista or Quadro (APP-520): remembered per account in this browser; the board only at ≥ 900 px (else the list).
+  const vKey = viewKey(accountKey);
+  const [viewMemory, setViewMemory] = React.useState<AppsView | null>(null);
+  const rawView = React.useSyncExternalStore(
+    subscribeView,
+    () => {
+      try {
+        return window.localStorage.getItem(vKey);
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+  const view: AppsView = viewMemory ?? readView(rawView);
+  const setView = (v: AppsView) => {
+    try {
+      window.localStorage.setItem(vKey, v);
+      window.dispatchEvent(new Event(VIEW_EVENT));
+    } catch {
+      setViewMemory(v);
+    }
+  };
+  const wide = width === "wide";
+  const boardMode = wide && view === "board";
+
+  // The open application: from the list; a link to one that no longer exists → a toast and the parameter goes.
+  const panelRow = panel.value ? (list.find((r) => r.id === panel.value) ?? null) : null;
+  const missing = panel.value != null && !panelRow && !rows.some((r) => r.id === panel.value) ? panel.value : null;
+  const removeParam = panel.remove;
+  const warned = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!missing) return;
+    removeParam();
+    // Once per link (React's development double effect would show it twice).
+    if (warned.current === missing) return;
+    warned.current = missing;
+    toast(t.panel.missing);
+  }, [missing, removeParam, t.panel.missing]);
+
   const counts = funnelChipCounts(list);
   const groups = groupApplications(list, query);
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
@@ -216,6 +278,9 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       : null;
     return () => (target?.isConnected ? target : (root?.querySelector<HTMLElement>(".v2-row-hit, .v2-rgroup-btn") ?? null));
   };
+  /** The row's title (list) or the card's (board) for an application, if it is on screen. */
+  const findItem = (id: string) =>
+    document.querySelector<HTMLElement>(`[data-bcard="${CSS.escape(id)}"] .v2-bcard-hit, [data-app-id="${CSS.escape(id)}"] .v2-row-hit, [data-app-id="${CSS.escape(id)}"] .v2-app-status`);
   /** Apply a local change synchronously, then move focus at once (QA I3: not after router.refresh). */
   const applyThenFocus = (change: () => void, focus?: () => HTMLElement | null) => {
     flushSync(change);
@@ -230,13 +295,22 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
     });
 
   const [hiredFor, setHiredFor] = React.useState<string | null>(null);
+  const [importing, setImporting] = React.useState(false);
   const [noteFor, setNoteFor] = React.useState<AppRowData | null>(null);
 
   const onMove = (row: AppRowData, to: ApplicationStatus) => {
     const from = row.status;
     let token: string | undefined;
-    const leavesView = (query.st != null && query.st !== to) || groupOf(from) !== groupOf(to);
-    const focusAfter = leavesView ? neighbour(row.id) : undefined;
+    // From the open panel, focus stays in the panel. On the board the card moves to another column: focus follows it
+    // (drag or keyboard alike). In the list, a row that leaves its group hands focus to its neighbour.
+    const inPanel = panel.value === row.id;
+    const onBoard = boardMode && !inPanel;
+    const leavesView = !inPanel && !onBoard && ((query.st != null && query.st !== to) || groupOf(from) !== groupOf(to));
+    const focusAfter = onBoard
+      ? () => document.querySelector<HTMLElement>(`[data-bcard="${CSS.escape(row.id)}"] .v2-bcard-hit`) ?? bodyRef.current?.querySelector<HTMLElement>(".v2-board") ?? null
+      : leavesView
+        ? neighbour(row.id)
+        : undefined;
     void run({
       do: async () => {
         let r: Awaited<ReturnType<typeof moveApplication>>;
@@ -270,6 +344,8 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       errorMessage: t.undo.network,
       undoErrorMessage: t.undo.network,
       focusAfter,
+      // Back where it was: focus the restored card or row (remounted in its old column or group). From the panel, stay.
+      focusAfterUndo: inPanel ? undefined : () => findItem(row.id),
     });
   };
 
@@ -306,6 +382,7 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       errorMessage: t.undo.network,
       undoErrorMessage: t.undo.network,
       focusAfter,
+      focusAfterUndo: () => findItem(row.id),
     });
   };
 
@@ -321,6 +398,28 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
     router.refresh();
     return true;
   };
+
+  const onPanelNotes = React.useCallback((id: string, text: string | null) => setNotes((n) => ({ ...n, [id]: text })), []);
+  // Unsaved notes (APP-520 QA I1): kept here so closing the panel never loses them; reopening shows them and retries.
+  const [drafts, setDrafts] = React.useState<Record<string, string>>({});
+  const onDraft = React.useCallback(
+    (id: string, text: string | null) =>
+      setDrafts((d) => {
+        if (text === null) {
+          if (!(id in d)) return d;
+          const next = { ...d };
+          delete next[id];
+          return next;
+        }
+        return d[id] === text ? d : { ...d, [id]: text };
+      }),
+    [],
+  );
+  const openPanel = panel.open;
+  const onNotesLost = React.useCallback(
+    (id: string) => toast.error(t.panel.lost, { action: { label: t.panel.reopen, onClick: () => openPanel(id) } }),
+    [openPanel, t.panel.lost, t.panel.reopen],
+  );
 
   const saveHired = async (v: HiredValues) => {
     if (!hiredFor) return false;
@@ -347,6 +446,7 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
         menu={[
           { label: t.agenda, icon: <CalendarDays />, href: links.calendar },
           ...(links.interview ? [{ label: t.interview, icon: <MessagesSquare />, href: links.interview }] : []),
+          { label: t.import, icon: <Upload />, onSelect: () => setImporting(true) },
           { label: t.exportCsv, icon: <Download />, href: links.exportCsv },
         ]}
       />
@@ -366,33 +466,64 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
             value={query.st}
             onChange={(st) => onStage(st)}
           />
-          <Input
-            type="text"
-            role="searchbox"
-            inputMode="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            className="md:max-w-[360px]"
-            icon={<Search />}
-            value={search}
-            maxLength={APPS_Q_MAX}
-            placeholder={t.search}
-            aria-label={t.searchLabel}
-            onChange={(e) => onSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && search) {
-                e.preventDefault();
-                e.stopPropagation();
-                onSearch("");
-              }
-            }}
-            onClear={() => onSearch("")}
-            clearLabel={t.clearSearch}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Input
+              type="text"
+              role="searchbox"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              className="min-w-0 flex-1 md:max-w-[360px]"
+              icon={<Search />}
+              value={search}
+              maxLength={APPS_Q_MAX}
+              placeholder={t.search}
+              aria-label={t.searchLabel}
+              onChange={(e) => onSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && search) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onSearch("");
+                }
+              }}
+              onClear={() => onSearch("")}
+              clearLabel={t.clearSearch}
+            />
+            {/* Lista/Quadro only where the board fits (≥ 900 px of App width); below it the list is forced. */}
+            {wide && (
+              <Segmented
+                ariaLabel={t.view.label}
+                value={view}
+                onChange={(v) => setView(v as AppsView)}
+                options={[
+                  { value: "list", label: t.view.list, icon: <ListIcon /> },
+                  { value: "board", label: t.view.board, icon: <Columns3 /> },
+                ]}
+              />
+            )}
+          </div>
           <p className="sr-only" aria-live="polite">
             {announce}
           </p>
-          {groups.length === 0 ? (
+          {boardMode && (groups.length > 0 || !query.st) ? (
+            <ApplicationsBoard
+              rows={searchApplications(list, query.q).filter((r) => !CLOSED_APPLICATION_STATUSES.includes(r.status))}
+              closedCount={searchApplications(list, query.q).filter((r) => CLOSED_APPLICATION_STATUSES.includes(r.status)).length}
+              stage={query.st}
+              c={c}
+              locale={locale}
+              now={now}
+              timeZone={timeZone}
+              leaving={leaving}
+              onMove={onMove}
+              onOpen={(r) => panel.open(r.id)}
+              onShowClosed={() => {
+                setView("list");
+                setGroupOpen("CLOSED", true);
+              }}
+            />
+          ) : groups.length === 0 ? (
             <EmptyState
               title={query.q ? fill(t.noResults.title, { q: query.q }) : fill(t.noResults.stageTitle, { s: query.st ? c.status[query.st] : "" })}
               body={query.q ? t.noResults.body : t.noResults.stageBody}
@@ -428,6 +559,7 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
                         onReminder={(row) => openCapture("lembrete", { what: fill(t.reminderWhat, { t: row.title }) })}
                         onRemove={onRemove}
                         onOpenJob={(href) => router.push(href)}
+                        onOpen={(row) => panel.open(row.id)}
                       />
                     ))}
                   </List>
@@ -437,8 +569,25 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
           )}
         </div>
       )}
+      <ApplicationPanel
+        row={panelRow}
+        c={c}
+        locale={locale}
+        now={now}
+        timeZone={timeZone}
+        links={{ interview: links.interview, cvBase: links.cvBase }}
+        onClose={panel.close}
+        onMove={onMove}
+        onReminder={(row) => openCapture("lembrete", { what: fill(t.reminderWhat, { t: row.title }) })}
+        onOpenJob={(href) => router.push(href)}
+        onNotes={onPanelNotes}
+        drafts={drafts}
+        onDraft={onDraft}
+        onLost={onNotesLost}
+      />
+      <ImportDialog open={importing} onOpenChange={setImporting} c={c} />
       <NoteDialog key={noteFor?.id ?? "none"} open={noteFor != null} onOpenChange={(o) => !o && setNoteFor(null)} c={c} title={noteFor?.title ?? ""} initial={noteFor?.notes ?? ""} onSave={saveNote} />
-      <HiredDialog open={hiredFor != null} onOpenChange={(o) => !o && setHiredFor(null)} c={c.hired} cadences={cadences} onSave={saveHired} />
+      <HiredDialog open={hiredFor != null} onOpenChange={(o) => !o && setHiredFor(null)} c={{ ...c.hired, title: t.hiredTitle }} cadences={cadences} onSave={saveHired} />
     </>
   );
 }

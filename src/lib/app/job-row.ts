@@ -1,26 +1,53 @@
-import { describeLocation } from "@/lib/location";
+import { countryCode, describeLocation } from "@/lib/location";
 
 /**
  * Facts of the App v2 job row (APP-515, PLANO_REDESIGN_UX_UI.md §6 Vagas).
- * - `jobWhere`: work mode and region, "Remoto · Mundo", "Remoto · Reino Unido", "Remoto · Estados Unidos, Canadá".
- *   Uses the same location parser as eligibility and the public site (`describeLocation`), short form ("A, B +3").
- *   A worldwide note in the ad ("Worldwide (no mainframe access needed)") is left for the panel.
- *   On-site and hybrid roles store a place, shown as it is.
+ * - `jobWhere`: the region where the role is open. Every SOJI role is remote (the page says "Vagas remotas"), so a remote
+ *   role shows only the region: "Mundo", "Reino Unido", "Áustria, Bélgica +109" (Lead decision 26/11, deviates from spec
+ *   item 1, which had "Remoto · Mundo"). A role that is not remote gets the mode in front: "Presencial · Porto" (the
+ *   data has no hybrid flag, so every non-remote role reads "Presencial").
+ *   Tokens come from the same parser as eligibility and the public site (`describeLocation`); country names are
+ *   localised here with the App's regional locale (pt-PT, es-ES), because the shared parser uses Intl "pt" (pt-BR:
+ *   "Estônia"). Public pages are not touched. Repeated names are shown once; more than 3 → "A, B +N", with the full list
+ *   in `full` (for a tooltip). A worldwide note in the ad stays for the panel.
  * - `isFreshJob`: the "Nova" chip, published less than 72 h ago.
  */
 export const FRESH_HOURS = 72;
 
-export type WhereCopy = { remote: string; world: string };
+export type WhereCopy = { world: string; onsite: string };
+export type JobWhere = { label: string; full: string | null };
 
-export function jobWhere(job: { location?: string | null; remote?: boolean | null }, locale: string, c: WhereCopy): string {
+const TAG: Record<string, string> = { en: "en", pt: "pt-PT", es: "es-ES" };
+const stripNote = (s: string) => s.replace(/\s*\(.*\)\s*$/, "").trim();
+
+function regionName(code: string, locale: string): string | null {
+  try {
+    return new Intl.DisplayNames([TAG[locale] ?? "en"], { type: "region" }).of(code) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function jobWhere(job: { location?: string | null; remote?: boolean | null }, locale: string, c: WhereCopy): JobWhere {
   const remote = job.remote !== false;
-  const info = describeLocation(job.location ?? "", remote, locale);
-  if (!remote) return info.shortLabel || c.remote;
-  if (info.worldwide) return `${c.remote} · ${c.world}`;
-  // Same short form as describeLocation ("A, B +3"), without repeated names (some ATS list a country twice).
-  const names = [...new Set(info.label.split(", ").map((s) => s.trim()).filter(Boolean))];
-  const short = names.length > 3 ? `${names.slice(0, 2).join(", ")} +${names.length - 2}` : names.join(", ");
-  return `${c.remote} · ${short || c.world}`;
+  const raw = job.location ?? "";
+  if (!remote) {
+    const place = raw.trim();
+    return { label: place ? `${c.onsite} · ${place}` : c.onsite, full: null };
+  }
+  const en = describeLocation(raw, true, "en");
+  if (en.worldwide) return { label: c.world, full: null };
+  const local = describeLocation(raw, true, locale);
+  const enTokens = en.label.split(", ");
+  const localTokens = local.label.split(", ");
+  const names = enTokens.map((t, i) => {
+    const code = countryCode(stripNote(t));
+    return (code && regionName(code, locale)) || stripNote(localTokens[i] ?? t);
+  });
+  const unique = [...new Set(names.filter(Boolean))];
+  if (unique.length === 0) return { label: c.world, full: null };
+  if (unique.length <= 3) return { label: unique.join(", "), full: null };
+  return { label: `${unique.slice(0, 2).join(", ")} +${unique.length - 2}`, full: unique.join(", ") };
 }
 
 export function isFreshJob(createdAt: string | Date, now: Date): boolean {

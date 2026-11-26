@@ -72,6 +72,8 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   /** Location text as stored (eligibility list or place) and work mode, for the v2 row's "Remoto · Mundo" (APP-515). */
   location?: string;
   remote?: boolean;
+  /** Region label of the v2 row, computed on the server (Node and browser ICU disagree on country names). */
+  where?: { label: string; full: string | null };
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */

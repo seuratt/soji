@@ -4,21 +4,26 @@ import { JOBS_COPY } from "./copy-jobs";
 
 describe("jobWhere", () => {
   const pt = JOBS_COPY.pt.v2;
-  it("worldwide → Remoto · Mundo (the ad's note stays for the panel)", () => {
-    expect(jobWhere({ location: "Worldwide", remote: true }, "pt", pt)).toBe("Remoto · Mundo");
-    expect(jobWhere({ location: "Worldwide (no mainframe access needed)", remote: true }, "pt", pt)).toBe("Remoto · Mundo");
-    expect(jobWhere({ location: "", remote: true }, "en", JOBS_COPY.en.v2)).toBe("Remote · Worldwide");
+  it("remote roles show only the region; worldwide → Mundo (the ad's note stays for the panel)", () => {
+    expect(jobWhere({ location: "Worldwide", remote: true }, "pt", pt)).toEqual({ label: "Mundo", full: null });
+    expect(jobWhere({ location: "Worldwide (no mainframe access needed)", remote: true }, "pt", pt).label).toBe("Mundo");
+    expect(jobWhere({ location: "", remote: true }, "en", JOBS_COPY.en.v2).label).toBe("Worldwide");
+    expect(jobWhere({ location: "Worldwide" }, "es", JOBS_COPY.es.v2).label).toBe("Mundo");
   });
-  it("countries localised, long lists shortened", () => {
-    expect(jobWhere({ location: "United Kingdom", remote: true }, "pt", pt)).toBe("Remoto · Reino Unido");
-    expect(jobWhere({ location: "Australia, Austria, Belgium, Canada, France, Germany", remote: true }, "pt", pt)).toBe("Remoto · Austrália, Áustria +4");
+  it("countries in pt-PT, not pt-BR", () => {
+    expect(jobWhere({ location: "United Kingdom", remote: true }, "pt", pt).label).toBe("Reino Unido");
+    expect(jobWhere({ location: "Estonia", remote: true }, "pt", pt).label).toBe("Estónia");
   });
-  it("repeated countries are shown once", () => {
-    expect(jobWhere({ location: "France, France, Germany", remote: true }, "pt", pt)).toBe("Remoto · França, Alemanha");
+  it("long lists shortened, full list kept for the tooltip; repeated names once", () => {
+    expect(jobWhere({ location: "Australia, Austria, Belgium, Canada, France, Germany", remote: true }, "pt", pt)).toEqual({
+      label: "Austrália, Áustria +4",
+      full: "Austrália, Áustria, Bélgica, Canadá, França, Alemanha",
+    });
+    expect(jobWhere({ location: "France, France, Germany", remote: true }, "pt", pt)).toEqual({ label: "França, Alemanha", full: null });
   });
-  it("missing remote counts as remote; on-site shows the place", () => {
-    expect(jobWhere({ location: "Worldwide" }, "es", JOBS_COPY.es.v2)).toBe("Remoto · Mundo");
-    expect(jobWhere({ location: "Lisboa", remote: false }, "pt", pt)).toBe("Lisboa");
+  it("not remote: mode in front of the place", () => {
+    expect(jobWhere({ location: "Porto", remote: false }, "pt", pt).label).toBe("Presencial · Porto");
+    expect(jobWhere({ location: "", remote: false }, "en", JOBS_COPY.en.v2).label).toBe("On-site");
   });
 });
 

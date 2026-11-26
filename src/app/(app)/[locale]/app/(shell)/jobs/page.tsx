@@ -7,6 +7,7 @@ import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { JobsFeed } from "@/components/app/jobs-feed";
 import { preparedRefs } from "@/lib/app/job-prep/service";
 import { JobsV2Bridge } from "@/components/app/jobs-v2-bridge";
+import { jobWhere } from "@/lib/app/job-row";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
@@ -36,7 +37,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
   if ((await currentUiVersion()) === "v2" && screenReady("jobs", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS)) {
     return (
       <JobsV2Bridge
-        jobs={jobs}
+        jobs={jobs.map((j) => ({ ...j, where: jobWhere(j, l, c.v2) }))}
         c={c}
         locale={l}
         now={new Date().toISOString()}

@@ -40,6 +40,15 @@ export type JobRowProps = {
  * Right: eligibility icon (lock on the free plan) and chevron. Row pattern: stretched title, so the checkbox never
  * opens the panel.
  */
+/** Separator inside a meta group, same look as the Row's own "·" (18 px gap, centred dot). */
+function Sep() {
+  return (
+    <span className="relative ml-[18px]" aria-hidden>
+      <span className="v2-row-dot">·</span>
+    </span>
+  );
+}
+
 export function JobRow({ job, c, locale, now, locked, selectable, selected, selectDisabled, onSelectedChange, onOpen }: JobRowProps) {
   const at = new Date(now);
   const pay = formatPay(job, locale);
@@ -57,30 +66,41 @@ export function JobRow({ job, c, locale, now, locked, selectable, selected, sele
             {c.isNew}
           </Chip>
         ) : null}
-        {job.source === "tech" && <Chip size="sm">{c.source.tech}</Chip>}
+        {job.source === "tech" && (
+          <Chip size="sm">
+            <span className="sr-only">{c.source.tech}</span>
+            <span className="v2-hide-narrow" aria-hidden>
+              {c.source.tech}
+            </span>
+            <span className="v2-show-narrow" aria-hidden>
+              {c.v2.techShort}
+            </span>
+          </Chip>
+        )}
       </span>
     ) : null;
   const age = fmtRelative(job.createdAt, locale, { now: at });
+  // Server-computed (page.tsx) so the HTML and the hydrated row agree; computed here only as a fallback.
+  const where = job.where ?? jobWhere(job, locale, c.v2);
 
+  // Two meta groups so the row reads in at most two lines on a phone (Lead review 26/11):
+  // A = company · pay, B = region · age + chips. On a wide row both sit on one line, separated by the Row's "·";
+  // on a narrow one B starts the second line (the Row clips its leading "·"). Inside a group the "·" reuses the Row's
+  // separator style. The chips may wrap below B only as a last resort.
   const meta: React.ReactNode[] = [
-    job.company,
-    pay ? (
-      <span key="pay" className="num font-[550] text-v2-fg-2">
-        {pay}
+    <span key="a" className="inline-flex min-w-0">
+      <span className="truncate">{job.company}</span>
+      <Sep />
+      {pay ? <span className="num font-[550] text-v2-fg-2 whitespace-nowrap">{pay}</span> : <span className="whitespace-nowrap">{c.v2.payNone}</span>}
+    </span>,
+    <span key="b" className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-normal">
+      <span className="inline-flex whitespace-nowrap">
+        <span title={where.full ?? undefined}>{where.label}</span>
+        <Sep />
+        <span>{age}</span>
       </span>
-    ) : (
-      <span key="pay">{c.v2.payNone}</span>
-    ),
-    jobWhere(job, locale, c.v2),
-    // The chips ride with the age so the "·" never sits in front of a chip.
-    chips ? (
-      <span key="age" className="inline-flex items-center gap-2">
-        {age}
-        {chips}
-      </span>
-    ) : (
-      age
-    ),
+      {chips && <span className="inline-flex">{chips}</span>}
+    </span>,
   ];
 
   const trailing = locked ? (

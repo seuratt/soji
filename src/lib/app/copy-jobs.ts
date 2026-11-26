@@ -59,9 +59,11 @@ type C = {
     byNew: string;
     compareHint: string;
     payNone: string;
-    remote: string;
     world: string;
+    onsite: string;
     early: string;
+    /** Short form of the Tech & Startups chip below 560 px. */
+    techShort: string;
     eligLocked: string;
     compare: string;
     compareFull: string;
@@ -132,9 +134,10 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       byNew: "newest first",
       compareHint: "tick up to 3 to compare",
       payNone: "Pay not stated",
-      remote: "Remote",
       world: "Worldwide",
+      onsite: "On-site",
       early: "Early access",
+      techShort: "Tech",
       eligLocked: "Eligibility with Pro",
       compare: "Compare {title}",
       compareFull: "You can compare up to 3 roles",
@@ -203,9 +206,10 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       byNew: "mais recentes primeiro",
       compareHint: "marca até 3 para comparar",
       payNone: "Tarifa não indicada",
-      remote: "Remoto",
       world: "Mundo",
+      onsite: "Presencial",
       early: "Acesso antecipado",
+      techShort: "Tech",
       eligLocked: "Elegibilidade no Pro",
       compare: "Comparar {title}",
       compareFull: "Podes comparar até 3 vagas",
@@ -274,9 +278,10 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       byNew: "más recientes primero",
       compareHint: "marca hasta 3 para comparar",
       payNone: "Tarifa no indicada",
-      remote: "Remoto",
       world: "Mundo",
+      onsite: "Presencial",
       early: "Acceso anticipado",
+      techShort: "Tech",
       eligLocked: "Elegibilidad con Pro",
       compare: "Comparar {title}",
       compareFull: "Puedes comparar hasta 3 ofertas",

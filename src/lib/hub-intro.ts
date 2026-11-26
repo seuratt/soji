@@ -13,7 +13,10 @@ export function hubIndexable(openRoles: number) {
   return openRoles >= MIN_JOBS_INDEXABLE;
 }
 
-export type HubFactJob = Pick<PayJob, "company" | "location" | "remote" | "salaryMin" | "salaryMax" | "salaryCurrency" | "referralUrl" | "categories" | "updatedAt">;
+export type HubFactJob = Pick<PayJob, "company" | "location" | "remote" | "salaryMin" | "salaryMax" | "salaryCurrency" | "referralUrl" | "categories" | "updatedAt"> & {
+  /** Job meta; `payCadence: "per_task"` marks per-task pay, which is not an hourly rate. */
+  meta?: unknown;
+};
 
 export type HubFacts = {
   count: number;
@@ -45,7 +48,8 @@ function namedCountries(explicit: string[]) {
 }
 
 export function hubFacts(jobs: HubFactJob[]): HubFacts {
-  const stat = statOf(priceJobs(jobs).items);
+  // Same rule as everyRoleShowsHourlyPay: only hourly USD rates count (priceJobs drops non-USD, per-task is dropped here).
+  const stat = statOf(priceJobs(jobs.filter((j) => payPeriod(j) === "hour")).items);
   const countries = new Map<string, number>();
   let worldwide = 0;
   for (const j of jobs) {
@@ -67,7 +71,7 @@ export function hubFacts(jobs: HubFactJob[]): HubFacts {
   };
 }
 
-type PayShown = Pick<HubFactJob, "salaryMin" | "salaryMax" | "salaryCurrency"> & { meta?: unknown };
+type PayShown = Pick<HubFactJob, "salaryMin" | "salaryMax" | "salaryCurrency" | "meta">;
 
 /** Pay period of a listing. Stored rates are hourly (JobPosting unitText HOUR, feed period "hour") unless the listing is paid per task. */
 function payPeriod(j: PayShown): "hour" | "task" {

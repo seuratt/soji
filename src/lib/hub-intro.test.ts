@@ -66,6 +66,18 @@ describe("hub facts", () => {
     expect(f.topCountries).toEqual(["United States", "United Kingdom", "Australia"]);
   });
 
+  it("counts as priced only hourly USD rates: per-task and non-USD pay are left out", () => {
+    const f = hubFacts([
+      job({ salaryMin: 20, salaryMax: 30 }),
+      { ...job({ salaryMin: 5, salaryMax: 9 }), meta: { payCadence: "per_task" } },
+      job({ salaryMin: 40, salaryMax: 60, salaryCurrency: "EUR" }),
+    ]);
+    expect(f.count).toBe(3);
+    expect(f.priced).toBe(1);
+    expect(f.median).toBe(25);
+    expect(f.lowest).toBe(20);
+  });
+
   it("has no median when no role shows hourly USD pay", () => {
     const f = hubFacts([job({ salaryMin: null, salaryMax: null }), job({ salaryCurrency: "EUR" })]);
     expect(f.priced).toBe(0);

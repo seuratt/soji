@@ -10,6 +10,7 @@ import { PipelineBar } from "@/components/app/pipeline-bar";
 import { Timeline } from "@/components/app/timeline";
 import { ReminderList } from "@/components/app/reminder-list";
 import { MiniCalendar } from "@/components/app/mini-calendar";
+import { KitSwitch } from "@/components/app/v2/kit/kit-v2";
 import { BalanceTile, FxChart, ThinBars, TxList } from "@/components/app/money";
 
 /**
@@ -19,6 +20,7 @@ import { BalanceTile, FxChart, ThinBars, TxList } from "@/components/app/money";
 export default function Kit() {
   if (process.env.NODE_ENV === "production") notFound();
   return (
+    <KitSwitch>
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Component kit</h1>
@@ -151,5 +153,6 @@ export default function Kit() {
         </CardShell>
       </LockedPreview>
     </div>
+    </KitSwitch>
   );
 }

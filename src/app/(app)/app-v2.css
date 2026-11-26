@@ -1336,3 +1336,33 @@
 .soji-app[data-ui="v2"] .v2-skel-line--meta { height: 18px; margin-top: 2px; }
 .soji-app[data-ui="v2"] .v2-skel-icon,
 .soji-app[data-ui="v2"] .v2-skel-end { flex-shrink: 0; }
+
+/* ---------- APP-510 · kit v2 (/app/kit, development only) ---------- */
+.soji-app[data-ui="v2"] .v2-kit { display: flex; flex-direction: column; gap: var(--v2-s10); padding-bottom: var(--v2-s12); }
+.soji-app[data-ui="v2"] .v2-kit-head { display: flex; flex-direction: column; gap: var(--v2-s1); }
+.soji-app[data-ui="v2"] .v2-kit-index { display: flex; flex-wrap: wrap; gap: var(--v2-s2); margin-top: var(--v2-s3); }
+.soji-app[data-ui="v2"] .v2-kit-index-link {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--v2-s3);
+  border-radius: var(--v2-r-pill); background: var(--v2-surface-2); color: var(--v2-fg-2);
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out), color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-kit-index-link:hover { background: var(--v2-surface-3); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-kit-index-link:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-kit-part { scroll-margin-top: var(--v2-s6); }
+.soji-app[data-ui="v2"] .v2-kit-part-title { text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 var(--v2-s3); font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-kit-swatch-group + .v2-kit-swatch-group { margin-top: var(--v2-s5); }
+.soji-app[data-ui="v2"] .v2-kit-swatch-row { display: flex; flex-wrap: wrap; gap: var(--v2-s3); margin-top: var(--v2-s2); }
+.soji-app[data-ui="v2"] .v2-kit-swatch { display: flex; flex-direction: column; gap: var(--v2-s1); width: 104px; }
+.soji-app[data-ui="v2"] .v2-kit-swatch-chip { display: block; height: 44px; border-radius: var(--v2-r-md); border: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-kit-surfaces { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--v2-s4); }
+.soji-app[data-ui="v2"] .v2-kit-surface { display: flex; flex-direction: column; gap: var(--v2-s1); padding: 18px; border-radius: var(--v2-r-lg); }
+.soji-app[data-ui="v2"] .v2-kit-surface-raised { background: var(--v2-surface-raised); box-shadow: var(--v2-shadow-pop); }
+.soji-app[data-ui="v2"] .v2-kit-type-row { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: var(--v2-s4); align-items: baseline; padding: var(--v2-s2) 0; }
+.soji-app[data-ui="v2"] .v2-kit-type-row + .v2-kit-type-row { border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-kit-dl { display: grid; grid-template-columns: minmax(0, 160px) minmax(0, 1fr); gap: var(--v2-s2) var(--v2-s4); margin: 0; }
+.soji-app[data-ui="v2"] .v2-kit-dl dd { margin: 0; }
+.soji-app[data-ui="v2"] .v2-kit-actions { display: flex; gap: var(--v2-s3); margin-top: var(--v2-s3); }
+@media (max-width: 559px) {
+  /* TODO APP-511: passar para @container app */
+  .soji-app[data-ui="v2"] .v2-kit-type-row, .soji-app[data-ui="v2"] .v2-kit-dl { grid-template-columns: minmax(0, 1fr); gap: var(--v2-s1); }
+}

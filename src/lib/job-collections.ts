@@ -1,9 +1,9 @@
 import { getActiveJobs } from "./jobs";
 import { JOB_ROLES, ROLE_BY_SLUG, matchesRole } from "./job-roles";
 import { formatSalary } from "./utils";
+import { hubIndexable } from "./hub-intro";
 import {
   JOB_CATEGORIES,
-  MIN_JOBS_INDEXABLE,
   companySlug,
   getCategory,
   type JobCategory,
@@ -50,7 +50,7 @@ export async function getCollections(locale: string) {
     return {
       category,
       count: members.length,
-      indexable: members.length >= MIN_JOBS_INDEXABLE,
+      indexable: hubIndexable(members.length),
       lastModified: stats(members).lastModified,
     };
   }).filter((c) => c.count > 0);
@@ -66,7 +66,7 @@ export async function getCollections(locale: string) {
       slug: companySlug(name),
       name,
       count: members.length,
-      indexable: members.length >= MIN_JOBS_INDEXABLE,
+      indexable: hubIndexable(members.length),
       lastModified: stats(members).lastModified,
     }))
     .sort((a, b) => b.count - a.count);
@@ -80,7 +80,7 @@ export async function getCategoryCollection(slug: string, locale: string) {
   const all = await getActiveJobs(locale);
   const jobs = all.filter((j) => j.categories.includes(slug));
   if (jobs.length === 0) return null;
-  return { category, jobs, stats: stats(jobs), indexable: jobs.length >= MIN_JOBS_INDEXABLE };
+  return { category, jobs, stats: stats(jobs), indexable: hubIndexable(jobs.length) };
 }
 
 export async function getCompanyCollection(slug: string, locale: string) {
@@ -91,7 +91,7 @@ export async function getCompanyCollection(slug: string, locale: string) {
     company: jobs[0].company,
     jobs,
     stats: stats(jobs),
-    indexable: jobs.length >= MIN_JOBS_INDEXABLE,
+    indexable: hubIndexable(jobs.length),
     categories: JOB_CATEGORIES.filter((c) => jobs.some((j) => j.categories.includes(c.slug))),
   };
 }
@@ -132,7 +132,7 @@ export async function getRoleCollection(slug: string, locale: string) {
   const all = await getActiveJobs(locale);
   const jobs = all.filter((j) => matchesRole(role, englishTitle(j)));
   if (jobs.length === 0) return null;
-  return { role, jobs, stats: stats(jobs), indexable: jobs.length >= MIN_JOBS_INDEXABLE };
+  return { role, jobs, stats: stats(jobs), indexable: hubIndexable(jobs.length) };
 }
 
 /** Every role with at least one open job, for navigation and the sitemap. */
@@ -143,7 +143,7 @@ export async function getRoleEntries(locale: string) {
     return {
       role,
       count: members.length,
-      indexable: members.length >= MIN_JOBS_INDEXABLE,
+      indexable: hubIndexable(members.length),
       lastModified: stats(members).lastModified,
     };
   }).filter((r) => r.count > 0);

@@ -11,7 +11,6 @@ import {
   getPayCollection,
 } from "@/lib/facet-collections";
 import { countryName, languageName } from "@/lib/job-facets";
-import { payParts } from "@/lib/job-collections";
 import { slicePage, totalPagesFor } from "@/lib/pagination";
 import { pageAlternates } from "@/lib/seo";
 
@@ -29,7 +28,6 @@ type Loaded = {
   jobs: Awaited<ReturnType<typeof getLanguageCollection>> extends infer T ? (T extends { jobs: infer J } ? J : never) : never;
   indexable: boolean;
   paginate: boolean;
-  payRange?: { min: string; max: string } | null;
   savePrefill?: { fields?: string[]; country?: string | null; minPay?: number | null; label: string };
 };
 
@@ -48,7 +46,6 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
       description: t("languageMetaDescription", { count: c.stats.count, name }),
       paragraphs: [t("languageIntro", { count: c.stats.count, name, companies }), t("languageHow")],
       crumbName: name,
-      payRange: payParts(c.stats),
       jobs: c.jobs,
       indexable: c.indexable,
       paginate: true,
@@ -67,7 +64,6 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
       description: t("payMetaDescription", { count: c.stats.count, amount }),
       paragraphs: [t("payIntro", { count: c.stats.count, amount, companies }), t("payNote")],
       crumbName: t("payChip", { amount }),
-      payRange: payParts(c.stats),
       jobs: c.jobs,
       indexable: c.indexable,
       paginate: true,
@@ -135,7 +131,7 @@ export async function FacetView({ kind, facetKey, locale, page }: { kind: FacetK
       paragraphs={page > 1 ? [] : f.paragraphs}
       jobs={f.paginate ? slicePage(f.jobs, page) : f.jobs}
       totalCount={f.jobs.length}
-      payRange={f.payRange}
+      allJobs={f.jobs}
       savePrefill={f.savePrefill}
       pagination={f.paginate ? { page, totalPages, hrefFor: (p) => `/${withPage(f.base, p)}` } : undefined}
       thin={!f.indexable}

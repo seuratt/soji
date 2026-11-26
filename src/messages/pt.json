@@ -949,5 +949,21 @@
     "mcpToolPay": "Pagamento horário mediano e típico por área e plataforma.",
     "mcpToolFilters": "As áreas, plataformas e países em uso, com contagens.",
     "mcpLimits": "Até 60 pedidos por minuto por utilizador. As respostas são CC BY 4.0: cita a SOJI e liga a cada vaga."
+  },
+  "hubIntro": {
+    "count": "Esta página lista {count, plural, one {# vaga aberta} other {# vagas abertas}} neste momento, de {platforms, plural, one {# plataforma} other {# plataformas}}: {companies}.",
+    "pay": "{priced, plural, one {# delas mostra} other {# delas mostram}} pagamento à hora, e o valor mediano anunciado é {median} por hora, com anúncios entre {lowest} e {highest}.",
+    "payNone": "Nenhum destes anúncios mostra ainda um valor à hora, por isso o pagamento é definido por projeto em cada plataforma.",
+    "worldwide": "{worldwide, plural, =0 {Nenhuma delas aceita} one {# delas aceita} other {# delas aceitam}} candidatos de qualquer país.",
+    "countries": "Quando uma vaga está limitada por localização, os países elegíveis mais comuns são {countries}.",
+    "updated": "Estes números são contados a partir dos anúncios ativos e foram atualizados pela última vez a {date}.",
+    "method": "O pagamento é o que cada anúncio mostra, não um rendimento garantido, e os valores variam com o projeto e a experiência. O SOJI verifica todos os anúncios diariamente e retira as vagas que fecham.",
+    "apply": "Antes de te candidatares, abre um anúncio para ler os requisitos, os locais elegíveis e a forma como a plataforma seleciona candidatos. Candidatar-se através do SOJI é gratuito, e o SOJI pode receber uma comissão de referência se fores contratado.",
+    "qPay": "Quanto pagam estas vagas?",
+    "aPay": "O valor mediano anunciado é {median} por hora nas {priced, plural, one {# vaga} other {# vagas}} que mostram pagamento, entre {lowest} e {highest}. É o que os anúncios mostram, não um rendimento garantido.",
+    "qCountries": "De que países posso candidatar-me?",
+    "aCountries": "{worldwide} das {count, plural, one {# vaga} other {# vagas}} {worldwide, plural, one {aceita} other {aceitam}} candidatos de qualquer país.",
+    "qCount": "Quantas vagas estão abertas agora?",
+    "aCount": "{count, plural, one {# vaga está aberta} other {# vagas estão abertas}} nesta página a {date}, de {companies}. As vagas que fecham são retiradas após a verificação diária."
   }
 }

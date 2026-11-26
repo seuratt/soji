@@ -949,5 +949,21 @@
     "mcpToolPay": "Median und typische Stundenvergütung nach Bereich und Plattform.",
     "mcpToolFilters": "Die verwendeten Bereiche, Plattformen und Länder mit Anzahl.",
     "mcpLimits": "Bis zu 60 Anfragen pro Minute und Nutzer. Die Antworten stehen unter CC BY 4.0: Nennen Sie SOJI und verlinken Sie jede Stelle."
+  },
+  "hubIntro": {
+    "count": "Diese Seite listet derzeit {count, plural, one {# offene Stelle} other {# offene Stellen}} von {platforms, plural, one {# Plattform} other {# Plattformen}}: {companies}.",
+    "pay": "{priced, plural, one {# davon zeigt} other {# davon zeigen}} einen Stundensatz, und der mittlere angegebene Satz (Median) liegt bei {median} pro Stunde, bei Angeboten von {lowest} bis {highest}.",
+    "payNone": "Keine dieser Anzeigen nennt bisher einen Stundensatz, die Bezahlung wird also je Projekt auf der jeweiligen Plattform festgelegt.",
+    "worldwide": "{worldwide, plural, =0 {Keine davon nimmt} one {# davon nimmt} other {# davon nehmen}} Bewerbungen aus jedem Land an.",
+    "countries": "Wo eine Stelle auf bestimmte Orte beschränkt ist, sind die häufigsten zugelassenen Länder {countries}.",
+    "updated": "Diese Zahlen werden aus den aktiven Anzeigen gezählt und wurden zuletzt am {date} aktualisiert.",
+    "method": "Die Bezahlung ist das, was jede Anzeige nennt, kein garantiertes Einkommen, und die Sätze hängen von Projekt und Erfahrung ab. SOJI prüft jede Anzeige täglich und entfernt Stellen, die schließen.",
+    "apply": "Öffne vor der Bewerbung eine Anzeige, um die Anforderungen, die zugelassenen Orte und das Auswahlverfahren der Plattform zu lesen. Die Bewerbung über SOJI ist kostenlos, und SOJI kann eine Vermittlungsprovision erhalten, wenn du eingestellt wirst.",
+    "qPay": "Wie viel zahlen diese Stellen?",
+    "aPay": "Der mittlere angegebene Satz (Median) liegt bei {median} pro Stunde über die {priced, plural, one {# Stelle} other {# Stellen}} mit Bezahlungsangabe, von {lowest} bis {highest}. Das ist, was die Anzeigen nennen, kein garantiertes Einkommen.",
+    "qCountries": "Aus welchen Ländern kann ich mich bewerben?",
+    "aCountries": "{worldwide} von {count, plural, one {# Stelle} other {# Stellen}} {worldwide, plural, one {nimmt} other {nehmen}} Bewerbungen aus jedem Land an.",
+    "qCount": "Wie viele Stellen sind gerade offen?",
+    "aCount": "{count, plural, one {# Stelle ist} other {# Stellen sind}} auf dieser Seite mit Stand {date} offen, von {companies}. Geschlossene Stellen werden nach der täglichen Prüfung entfernt."
   }
 }

@@ -949,5 +949,21 @@
     "mcpToolPay": "Pago por hora mediano y típico por campo y plataforma.",
     "mcpToolFilters": "Los campos, plataformas y países en uso, con recuentos.",
     "mcpLimits": "Hasta 60 solicitudes por minuto por usuario. Las respuestas son CC BY 4.0: cita a SOJI y enlaza cada oferta."
+  },
+  "hubIntro": {
+    "count": "Esta página muestra {count, plural, one {# oferta abierta} other {# ofertas abiertas}} ahora mismo, de {platforms, plural, one {# plataforma} other {# plataformas}}: {companies}.",
+    "pay": "{priced, plural, one {# de ellas muestra} other {# de ellas muestran}} pago por hora, y la tarifa mediana anunciada es {median} por hora, con anuncios entre {lowest} y {highest}.",
+    "payNone": "Ninguno de estos anuncios muestra todavía una tarifa por hora, así que el pago se fija por proyecto en cada plataforma.",
+    "worldwide": "{worldwide, plural, =0 {Ninguna de ellas acepta} one {# de ellas acepta} other {# de ellas aceptan}} candidatos de cualquier país.",
+    "countries": "Cuando una oferta está limitada por ubicación, los países elegibles más comunes son {countries}.",
+    "updated": "Estas cifras se cuentan a partir de los anuncios activos y se actualizaron por última vez el {date}.",
+    "method": "El pago es el que muestra cada anuncio, no un ingreso garantizado, y las tarifas varían según el proyecto y la experiencia. SOJI revisa todos los anuncios a diario y retira las ofertas que cierran.",
+    "apply": "Antes de postularte, abre un anuncio para leer los requisitos, las ubicaciones elegibles y cómo la plataforma selecciona candidatos. Postularte a través de SOJI es gratis, y SOJI puede recibir una comisión de referido si te contratan.",
+    "qPay": "¿Cuánto pagan estas ofertas?",
+    "aPay": "La tarifa mediana anunciada es {median} por hora en las {priced, plural, one {# oferta} other {# ofertas}} que muestran pago, entre {lowest} y {highest}. Es lo que muestran los anuncios, no un ingreso garantizado.",
+    "qCountries": "¿Desde qué países puedo postularme?",
+    "aCountries": "{worldwide} de las {count, plural, one {# oferta} other {# ofertas}} {worldwide, plural, one {acepta} other {aceptan}} candidatos de cualquier país.",
+    "qCount": "¿Cuántas ofertas hay abiertas ahora?",
+    "aCount": "{count, plural, one {# oferta está abierta} other {# ofertas están abiertas}} en esta página a fecha de {date}, de {companies}. Las ofertas que cierran se retiran tras la revisión diaria."
   }
 }

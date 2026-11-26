@@ -949,5 +949,21 @@
     "mcpToolPay": "Rémunération horaire médiane et typique par domaine et plateforme.",
     "mcpToolFilters": "Les domaines, plateformes et pays utilisés, avec les effectifs.",
     "mcpLimits": "Jusqu'à 60 requêtes par minute et par utilisateur. Les réponses sont en CC BY 4.0 : citez SOJI et renvoyez vers chaque offre."
+  },
+  "hubIntro": {
+    "count": "Cette page liste {count, plural, one {# offre ouverte} other {# offres ouvertes}} en ce moment, sur {platforms, plural, one {# plateforme} other {# plateformes}} : {companies}.",
+    "pay": "{priced, plural, one {# d'entre elles affiche} other {# d'entre elles affichent}} un tarif horaire, et le tarif médian annoncé est de {median} de l'heure, avec des annonces allant de {lowest} à {highest}.",
+    "payNone": "Aucune de ces annonces n'affiche encore de tarif horaire : la rémunération est fixée par projet sur chaque plateforme.",
+    "worldwide": "{worldwide, plural, =0 {Aucune n'accepte} one {# d'entre elles accepte} other {# d'entre elles acceptent}} des candidats de n'importe quel pays.",
+    "countries": "Lorsqu'une offre est limitée par la localisation, les pays éligibles les plus fréquents sont {countries}.",
+    "updated": "Ces chiffres sont calculés à partir des annonces en ligne et ont été mis à jour pour la dernière fois le {date}.",
+    "method": "La rémunération est celle qu'affiche chaque annonce, pas un revenu garanti, et les tarifs varient selon le projet et l'expérience. SOJI vérifie chaque annonce tous les jours et retire les offres qui ferment.",
+    "apply": "Avant de postuler, ouvrez une annonce pour lire les exigences, les lieux éligibles et la façon dont la plateforme sélectionne les candidats. Postuler via SOJI est gratuit, et SOJI peut toucher une commission de parrainage si vous êtes embauché.",
+    "qPay": "Combien paient ces offres ?",
+    "aPay": "Le tarif médian annoncé est de {median} de l'heure sur les {priced, plural, one {# offre} other {# offres}} qui affichent une rémunération, de {lowest} à {highest}. C'est ce qu'affichent les annonces, pas un revenu garanti.",
+    "qCountries": "Depuis quels pays peut-on postuler ?",
+    "aCountries": "{worldwide} des {count, plural, one {# offre} other {# offres}} {worldwide, plural, one {accepte} other {acceptent}} des candidats de n'importe quel pays.",
+    "qCount": "Combien d'offres sont ouvertes en ce moment ?",
+    "aCount": "{count, plural, one {# offre est ouverte} other {# offres sont ouvertes}} sur cette page au {date}, chez {companies}. Les offres qui ferment sont retirées après la vérification quotidienne."
   }
 }

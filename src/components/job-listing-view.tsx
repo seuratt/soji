@@ -7,6 +7,7 @@ import { AlertCapture } from "@/components/alert-capture";
 import { Pagination } from "@/components/pagination";
 import { toCardData } from "@/lib/job-collections";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl } from "@/lib/seo";
+import { hubFacts, hubFaq, hubIntro, type HubT } from "@/lib/hub-intro";
 
 type Job = Parameters<typeof toCardData>[0];
 
@@ -25,7 +26,7 @@ export async function JobListingView({
   savePrefill,
   pagination,
   totalCount,
-  payRange,
+  allJobs,
 }: {
   locale: string;
   path: string;
@@ -42,23 +43,27 @@ export async function JobListingView({
   pagination?: { page: number; totalPages: number; hrefFor: (page: number) => string };
   /** Total jobs in the whole collection (jobs prop is only the current page). */
   totalCount?: number;
-  /** Listed hourly pay range of the collection (shown in the FAQ when known). */
-  payRange?: { min: string; max: string } | null;
+  /** Every job of the collection (all pages): the data intro and FAQ are computed from it (traffic plan S6). */
+  allJobs: Job[];
 }) {
   const t = await getTranslations({ locale, namespace: "browse" });
   const tf = await getTranslations({ locale, namespace: "listingFaq" });
+  const th = (await getTranslations({ locale, namespace: "hubIntro" })) as unknown as HubT;
   const page1 = (pagination?.page ?? 1) === 1;
-  const faq = [
-    { q: tf("q1"), a: tf("a1") },
-    ...(payRange ? [{ q: tf("q2"), a: tf("a2", payRange) }] : []),
-    { q: tf("q3"), a: tf("a3") },
-    { q: tf("q4"), a: tf("a4") },
-  ];
-  const faqJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
-  };
+  // Intro and FAQ come from the collection's own numbers; only the factual answers go into FAQPage markup.
+  const facts = hubFacts(allJobs);
+  const dataFaq = hubFaq(facts, th, locale);
+  const faq = [...dataFaq, { q: tf("q4"), a: tf("a4") }];
+  const faqJsonLd =
+    page1 && dataFaq.length > 0
+      ? {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: dataFaq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+        }
+      : null;
+  // The generated paragraph follows the hub's own introduction (first paragraph), on page 1 only.
+  const shown = page1 && paragraphs.length > 0 ? [paragraphs[0], hubIntro(facts, th, locale), ...paragraphs.slice(1)] : paragraphs;
 
   const itemList = {
     "@context": "https://schema.org",
@@ -87,7 +92,7 @@ export async function JobListingView({
     <Container className="py-14 sm:py-20">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLdString([itemList, breadcrumbs, faqJsonLd]) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(faqJsonLd ? [itemList, breadcrumbs, faqJsonLd] : [itemList, breadcrumbs]) }}
       />
       <Link href="/jobs" className="text-sm font-medium text-text-muted hover:text-text">
         ← {t("allJobs")}
@@ -98,7 +103,7 @@ export async function JobListingView({
           {title}
         </h1>
         <div className="mt-4 space-y-3 leading-relaxed text-text-muted">
-          {paragraphs.map((p, i) => (
+          {shown.map((p, i) => (
             <p key={i}>{p}</p>
           ))}
         </div>

@@ -50,7 +50,6 @@ export async function CategoryView({ locale, category, page }: { locale: string;
 
   const t = await getTranslations({ locale, namespace: "browse" });
   const name = pick(data.category.name, locale);
-  const pay = payParts(data.stats);
   const base = `jobs/category/${category}`;
 
   // The introduction only appears on page 1 (later pages would repeat it).
@@ -59,13 +58,6 @@ export async function CategoryView({ locale, category, page }: { locale: string;
       ? []
       : [
           pick(data.category.blurb, locale),
-          [
-            t("statsLine", { count: data.stats.count, companies: data.stats.companies.join(", ") }) + ".",
-            pay ? t("payRange", pay) : "",
-            data.stats.sampleTitles.length ? t("sampleRoles", { roles: data.stats.sampleTitles.join(", ") }) : "",
-          ]
-            .filter(Boolean)
-            .join(" "),
           t("categoryHow", { name }),
         ];
 
@@ -77,7 +69,7 @@ export async function CategoryView({ locale, category, page }: { locale: string;
       paragraphs={paragraphs}
       jobs={slicePage(data.jobs, page)}
       totalCount={data.jobs.length}
-      payRange={pay}
+      allJobs={data.jobs}
       pagination={{ page, totalPages, hrefFor: (p) => `/${withPage(base, p)}` }}
       thin={!data.indexable}
       crumbs={[
@@ -118,7 +110,6 @@ export async function RoleView({ locale, role, page }: { locale: string; role: s
   const t = await getTranslations({ locale, namespace: "browse" });
   const tr = await getTranslations({ locale, namespace: "roles" });
   const name = pickLoc(data.role.name, locale);
-  const pay = payParts(data.stats);
   const base = `jobs/role/${role}`;
   const others = (await getRoleEntries(locale)).filter((r) => r.role.slug !== role && r.indexable);
 
@@ -127,13 +118,6 @@ export async function RoleView({ locale, role, page }: { locale: string; role: s
       ? []
       : [
           pickLoc(data.role.intro, locale),
-          [
-            t("statsLine", { count: data.stats.count, companies: data.stats.companies.join(", ") }) + ".",
-            pay ? t("payRange", pay) : "",
-            data.stats.sampleTitles.length ? t("sampleRoles", { roles: data.stats.sampleTitles.join(", ") }) : "",
-          ]
-            .filter(Boolean)
-            .join(" "),
           tr("how"),
         ];
 
@@ -145,7 +129,7 @@ export async function RoleView({ locale, role, page }: { locale: string; role: s
       paragraphs={paragraphs}
       jobs={slicePage(data.jobs, page)}
       totalCount={data.jobs.length}
-      payRange={pay}
+      allJobs={data.jobs}
       pagination={{ page, totalPages, hrefFor: (p) => `/${withPage(base, p)}` }}
       thin={!data.indexable}
       crumbs={[
@@ -203,7 +187,6 @@ export async function CompanyView({ locale, company, page }: { locale: string; c
   if (page > totalPages) notFound();
 
   const t = await getTranslations({ locale, namespace: "browse" });
-  const pay = payParts(data.stats);
   const base = `jobs/company/${company}`;
 
   const paragraphs =
@@ -211,13 +194,6 @@ export async function CompanyView({ locale, company, page }: { locale: string; c
       ? []
       : [
           companyIntro(data.company, locale) ?? t("companyGeneric", { company: data.company }),
-          [
-            t("statsLine", { count: data.stats.count, companies: data.company }) + ".",
-            pay ? t("payRange", pay) : "",
-            data.stats.sampleTitles.length ? t("sampleRoles", { roles: data.stats.sampleTitles.join(", ") }) : "",
-          ]
-            .filter(Boolean)
-            .join(" "),
           t("companyHow"),
         ];
 
@@ -229,7 +205,7 @@ export async function CompanyView({ locale, company, page }: { locale: string; c
       paragraphs={paragraphs}
       jobs={slicePage(data.jobs, page)}
       totalCount={data.jobs.length}
-      payRange={pay}
+      allJobs={data.jobs}
       pagination={{ page, totalPages, hrefFor: (p) => `/${withPage(base, p)}` }}
       thin={!data.indexable}
       crumbs={[

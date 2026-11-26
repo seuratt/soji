@@ -9,7 +9,7 @@ import {
   getPayBand,
 } from "./job-facets";
 import { collectionStats } from "./job-collections";
-import { MIN_JOBS_INDEXABLE } from "./job-taxonomy";
+import { hubIndexable } from "./hub-intro";
 
 type ActiveJob = Awaited<ReturnType<typeof getActiveJobs>>[number];
 
@@ -71,12 +71,12 @@ export async function getFacetCollections(locale: string) {
 
   const languages = LANGUAGE_FACETS.map((f) => {
     const list = languageJobs(jobs, f.slug);
-    return { facet: f, count: list.length, indexable: list.length >= MIN_JOBS_INDEXABLE, lastModified: lastModified(list) };
+    return { facet: f, count: list.length, indexable: hubIndexable(list.length), lastModified: lastModified(list) };
   }).filter((x) => x.count > 0);
 
   const pay = PAY_BANDS.map((band) => {
     const list = payJobs(jobs, band);
-    return { band, count: list.length, indexable: list.length >= MIN_JOBS_INDEXABLE, lastModified: lastModified(list) };
+    return { band, count: list.length, indexable: hubIndexable(list.length), lastModified: lastModified(list) };
   }).filter((x) => x.count > 0);
 
   const countries = COUNTRY_FACETS.map((f) => {
@@ -85,7 +85,7 @@ export async function getFacetCollections(locale: string) {
       facet: f,
       specific: c.specific.length,
       // Indexed only when enough roles are genuinely specific to the market (avoids near-duplicate pages).
-      indexable: c.own >= MIN_JOBS_INDEXABLE,
+      indexable: hubIndexable(c.own),
       lastModified: lastModified([...c.specific, ...c.open]),
     };
   }).filter((x) => x.specific > 0);
@@ -106,7 +106,7 @@ export async function getLanguageCollection(slug: string, locale: string) {
   if (!facet) return null;
   const list = languageJobs(await getActiveJobs(locale), slug);
   if (!list.length) return null;
-  return { facet, jobs: list, stats: collectionStats(list), indexable: list.length >= MIN_JOBS_INDEXABLE };
+  return { facet, jobs: list, stats: collectionStats(list), indexable: hubIndexable(list.length) };
 }
 
 export async function getPayCollection(slug: string, locale: string) {
@@ -114,7 +114,7 @@ export async function getPayCollection(slug: string, locale: string) {
   if (!band) return null;
   const list = payJobs(await getActiveJobs(locale), band);
   if (!list.length) return null;
-  return { band, jobs: list, stats: collectionStats(list), indexable: list.length >= MIN_JOBS_INDEXABLE };
+  return { band, jobs: list, stats: collectionStats(list), indexable: hubIndexable(list.length) };
 }
 
 export async function getCountryCollection(slug: string, locale: string) {
@@ -127,7 +127,7 @@ export async function getCountryCollection(slug: string, locale: string) {
     specificCount: c.specific.length,
     openCount: c.open.length,
     stats: collectionStats(jobs),
-    indexable: c.own >= MIN_JOBS_INDEXABLE,
+    indexable: hubIndexable(c.own),
   };
 }
 

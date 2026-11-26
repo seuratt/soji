@@ -7,7 +7,7 @@ import { PopupShell } from "@/components/popup-shell";
 import { WaitlistForm, type WaitlistCopy } from "@/components/pro/pro-parts";
 import { fill, type ProCopy } from "@/lib/pro/copy";
 import { track } from "@/lib/track";
-import { applyRegisterHref, dailyCents, eurFromCents, hideProGateToday, skipProGate } from "@/lib/pro/gate-storage";
+import { applyRegisterHref, dailyCents, eurFromCents, hideProGateToday, rememberProSeat, skipProGate } from "@/lib/pro/gate-storage";
 
 /**
  * SOJI Pro popup on every "Apply" click (spec POPUP_PRO_CANDIDATAR_2026-11-26; Pedro: everyone, no A/B test). It never blocks the
@@ -32,7 +32,7 @@ export function useProApplyGate(gate: ProApplyGate | null) {
 
   const intercept = useCallback(
     (e: MouseEvent, job: ApplyJob, go: () => void) => {
-      if (!gate || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || skipProGate()) return false;
+      if (!gate || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || skipProGate(gate.mode)) return false;
       e.preventDefault();
       try {
         window.sessionStorage.setItem(POPUP_SESSION_KEY, "1");
@@ -67,11 +67,11 @@ export function useProApplyGate(gate: ProApplyGate | null) {
 
 function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: ApplyJob; onContinue: (via: "button" | "close" | "hide") => void }) {
   const c = gate.copy.popup;
-  const [step, setStep] = useState<"offer" | "seat">("offer");
+  const [step, setStep] = useState<"offer" | "seat" | "saved">("offer");
   const close = useCallback(() => onContinue("close"), [onContinue]);
   const ref = job.ref.slice(0, 80);
   return (
-    <PopupShell titleId="pro-apply-title" closeLabel={c.close} onClose={close} focusSelector={step === "seat" ? "input[type=email]" : "[data-primary]"}>
+    <PopupShell titleId="pro-apply-title" closeLabel={c.close} onClose={close} focusSelector={step === "offer" ? "[data-primary]" : step === "seat" ? "input[type=email]" : "[data-continue]"}>
       <p className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent-strong">
         <Sparkles className="size-3.5" aria-hidden />
         {c.eyebrow}
@@ -121,15 +121,30 @@ function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: Ap
         </>
       ) : (
         <div className="mt-4">
-          <p className="text-sm leading-relaxed text-text/85">{c.seatNote}</p>
+          <p className="text-sm leading-relaxed text-text/85">{step === "saved" ? c.savedNote : c.seatNote}</p>
           <p className="mt-2 text-sm text-text/80">
             {fill(c.perDay, { price: eurFromCents(dailyCents(gate.monthCents), gate.locale, 2) })} · {fill(c.terms, { month: eurFromCents(gate.monthCents, gate.locale, 0) })}
           </p>
-          <WaitlistForm c={gate.copy.waitlist} locale={gate.locale} source="apply" job={job.ref} id="pro-apply-email" className="mt-3" onSent={() => track("pro_popup_seat", { job: ref })} />
+          <WaitlistForm c={gate.copy.waitlist} locale={gate.locale} source="apply" job={job.ref} id="pro-apply-email" className="mt-3" onSent={() => {
+              rememberProSeat();
+              setStep("saved");
+              track("pro_popup_seat", { job: ref });
+            }}
+          />
         </div>
       )}
 
-      <button type="button" onClick={() => onContinue("button")} className="mt-3 min-h-11 w-full rounded-full border border-line px-5 text-sm font-medium text-text-muted transition-colors hover:text-text">
+      {/* After the seat is saved, going on with the application is the next step: it becomes the main button. */}
+      <button
+        type="button"
+        data-continue
+        onClick={() => onContinue("button")}
+        className={
+          step === "saved"
+            ? "mt-3 min-h-12 w-full rounded-full bg-accent-button px-5 text-base font-semibold text-white transition-colors hover:opacity-90"
+            : "mt-3 min-h-11 w-full rounded-full border border-line px-5 text-sm font-medium text-text-muted transition-colors hover:text-text"
+        }
+      >
         {c.continue}
       </button>
       <div className="mt-2 text-center">

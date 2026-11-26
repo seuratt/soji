@@ -9,12 +9,27 @@ export const PRO_MEMBER_KEY = "soji-pro-member";
 
 export const lisbonDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(d);
 
-/** True for paid accounts and for the rest of the Lisbon day after "Don't show again today". */
-export function skipProGate(): boolean {
+/** Set when this browser saved a founder seat from the popup: no point asking again while subscriptions are closed. */
+const SEAT_KEY = "soji-pro-seat";
+
+/**
+ * True for paid accounts, for the rest of the Lisbon day after "Don't show again today", and (while the popup offers the
+ * founder seat) once this browser has saved one. When subscriptions open (mode "open") the seat no longer hides it.
+ */
+export function skipProGate(mode: "open" | "seat" = "seat"): boolean {
   try {
-    return window.localStorage.getItem(PRO_MEMBER_KEY) === "1" || window.localStorage.getItem(HIDE_KEY) === lisbonDay();
+    const ls = window.localStorage;
+    return ls.getItem(PRO_MEMBER_KEY) === "1" || ls.getItem(HIDE_KEY) === lisbonDay() || (mode === "seat" && ls.getItem(SEAT_KEY) === "1");
   } catch {
     return false;
+  }
+}
+
+export function rememberProSeat() {
+  try {
+    window.localStorage.setItem(SEAT_KEY, "1");
+  } catch {
+    /* ignore */
   }
 }
 

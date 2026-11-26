@@ -1,0 +1,111 @@
+"use client";
+
+import * as React from "react";
+import { Clock, Ellipsis, Send, Sparkles, UserRoundCheck } from "lucide-react";
+import { Button } from "../ui/button";
+import { Chip } from "../ui/chip";
+import { EligibilityIcon } from "../ui/eligibility-icon";
+import { List } from "../ui/list";
+import { Panel } from "../ui/panel";
+import { Row, RowIcon, type RowForce } from "../ui/row";
+import { Section } from "../ui/section";
+import { StatStrip } from "../ui/stat-strip";
+
+/**
+ * List primitives for the v2 kit (/app/kit, APP-510) and the screenshot bank: Section, List, Row (every element kind and
+ * forced state), RowIcon, StatStrip, Chip, EligibilityIcon, Panel. Same look as the prototype's Hoje and Vagas.
+ * The click counters are there for QA (row vs inner control).
+ */
+export function ListsDemo() {
+  const [rowClicks, setRowClicks] = React.useState(0);
+  const [controlClicks, setControlClicks] = React.useState(0);
+  const [checked, setChecked] = React.useState(false);
+  const [earned, setEarned] = React.useState(159267);
+  const eur = (cents: number) => (cents / 100).toLocaleString("pt-PT", { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions);
+
+  return (
+    <div className="v2-body" style={{ maxWidth: 760 }}>
+      <Section title="Números" meta="StatStrip">
+        <StatStrip
+          aria-label="Resumo"
+          items={[
+            { label: "Candidaturas ativas", value: 6, sub: "2 com resposta", href: "#candidaturas" },
+            { label: "Entrevistas e testes", value: 2, sub: "próxima ter, 15:00", href: "#entrevistas" },
+            { label: "Ganhos de novembro", value: earned, format: eur, progress: Math.min(100, (earned / 200000) * 100), progressLabel: `${Math.round(Math.min(100, (earned / 200000) * 100))} % da meta de 2 000 €`, onClick: () => setEarned((v) => v + 41055) },
+          ]}
+        />
+      </Section>
+
+      <Section title="Para fazer" meta="4 por ordem de urgência" action={<Button variant="link">Ver todas</Button>}>
+        <List data-testid="tasks">
+          <Row leading={<RowIcon icon={<Send />} tone="warn" />} title="Seguimento: Translator EN to PT" meta={["Mercor", "candidatura há 19 dias sem resposta"]} actionLabel="Escrever" chevron onClick={() => setRowClicks((n) => n + 1)} />
+          <Row leading={<RowIcon icon={<Clock />} />} title="Regista as horas de hoje" meta={["3 trabalhos ativos", "basta uma linha"]} actionLabel="Registar" chevron onClick={() => setRowClicks((n) => n + 1)} />
+          <Row leading={<RowIcon icon={<Sparkles />} tone="brand" />} title="A preparação para Content Reviewer está pronta" meta={["CV e mensagem", "TELUS Digital"]} chevron href="#preparacao" />
+          <Row leading={<RowIcon icon={<UserRoundCheck />} tone="ok" />} title="Perfil completo" meta="Sem ação: linha estática" />
+        </List>
+      </Section>
+
+      <Section title="Vagas" meta={`linha: ${rowClicks} · controlo: ${controlClicks}`}>
+        <List data-testid="jobs">
+          <Row
+            data-testid="job-row"
+            hasControls
+            onClick={() => setRowClicks((n) => n + 1)}
+            leading={
+              <input
+                type="checkbox"
+                aria-label="Comparar Avaliador de QA"
+                checked={checked}
+                onChange={(e) => {
+                  setChecked(e.target.checked);
+                  setControlClicks((n) => n + 1);
+                }}
+                style={{ width: 22, height: 22 }}
+              />
+            }
+            title="Avaliador de QA de Folhas de Cálculo e Manutenção de Workbooks para equipas"
+            meta={["Mercor", <b key="r" className="num" style={{ color: "var(--v2-fg-2)", fontWeight: 550 }}>45–60 US$/h</b>, "Remoto · Mundo", "há 2 dias", <Chip key="n" tone="brand" size="sm">Nova</Chip>]}
+            trailing={<EligibilityIcon status="ok" label="Podes candidatar-te" />}
+            hoverActions={<Button variant="icon" aria-label="Mais ações" onClick={() => setControlClicks((n) => n + 1)}><Ellipsis /></Button>}
+            chevron
+          />
+          <Row onClick={() => setRowClicks((n) => n + 1)} hasControls title="AI Safety Red Teamer" meta={["Mercor", "60–80 US$/h", "Remoto · Mundo", "há 1 dia"]} trailing={<EligibilityIcon status="warn" label="Confirma no anúncio" />} hoverActions={<Button variant="icon" aria-label="Mais ações"><Ellipsis /></Button>} chevron />
+          <Row onClick={() => setRowClicks((n) => n + 1)} title="Data Annotator (Spanish)" meta={["Micro1", "20 US$/h", "Remoto · LATAM"]} trailing={<EligibilityIcon status="no" label="Não podes (região)" />} chevron />
+          <Row onClick={() => setRowClicks((n) => n + 1)} title="Search Quality Rater · Portugal" meta={["TELUS Digital", "14 €/h", <Chip key="t" size="sm">Tech & Startups</Chip>]} trailing={<EligibilityIcon status="locked" label="Elegibilidade no Pro" />} chevron />
+        </List>
+      </Section>
+
+      <Section title="Meta longo" meta="1 item quebra; 2+ itens com reticências">
+        <List data-testid="long-meta">
+          <Row title="Nó único longo" meta="Uma descrição longa que tem de quebrar em várias linhas no telemóvel sem cortar nada no fim nem esconder letras" />
+          <Row title="Vários itens com um longo" meta={["Mercor", "Remoto em qualquer país da União Europeia, com horário flexível e pagamento semanal", "há 2 dias"]} />
+        </List>
+      </Section>
+
+      <Section title="Estados forçados" meta="kit">
+        <List>
+          {(["hover", "press", "focus"] as RowForce[]).map((f) => (
+            <Row key={f} force={f} onClick={() => {}} title={`Linha · ${f}`} meta={["Mercor", "há 2 dias"]} hoverActions={<Button variant="icon" aria-label="Mais ações"><Ellipsis /></Button>} chevron />
+          ))}
+        </List>
+      </Section>
+
+      <Section title="Chips e elegibilidade">
+        <Panel>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <Chip>Neutro</Chip>
+            <Chip tone="ok">Ativo</Chip>
+            <Chip tone="warn">Confirma</Chip>
+            <Chip tone="no">Não podes</Chip>
+            <Chip tone="brand">Avaliação</Chip>
+            <Chip size="sm" tone="brand">Nova</Chip>
+            <EligibilityIcon status="ok" label="Podes candidatar-te" />
+            <EligibilityIcon status="warn" label="Confirma no anúncio" />
+            <EligibilityIcon status="no" label="Não podes (região)" />
+            <EligibilityIcon status="locked" label="Elegibilidade no Pro" />
+          </div>
+        </Panel>
+      </Section>
+    </div>
+  );
+}

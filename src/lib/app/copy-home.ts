@@ -36,6 +36,23 @@ type C = {
     nextMM: string;
     nextMMSub: string;
   };
+  /** Hoje v2 (APP-521). */
+  v2: {
+    greeting: { morning: string; afternoon: string; evening: string; noName: { morning: string; afternoon: string; evening: string } };
+    state: { things: [string, string]; jobs: [string, string]; forToday: string; forYou: string; and: string; allClear: string };
+    stats: { label: string; active: string; replied: [string, string]; saved: [string, string]; interviews: string; next: string; today: string; tomorrow: string; earnings: string; goalOf: string; goalLabel: string; setGoal: string; noEarnings: string };
+    todo: { title: string; meta: string; seeAll: string; seeLess: string; empty: string };
+    tasks: {
+      interview: string; test: string; eventMeta: string; eventCta: string;
+      reminderMeta: string; reminderAllDay: string; reminderOverdue: string; reminderCta: string;
+      followup: string; followupMeta: string; followupCta: string;
+      prep: string; prepMeta: string; prepCta: string;
+      hours: string; hoursMeta: [string, string]; hoursCta: string;
+      picks: string; picksMeta: string; picksCta: string;
+      setup: string; setupMeta: string; setupCta: string;
+      profile: string; profileMeta: string; profileCta: string;
+    };
+  };
 };
 
 export const HOME_COPY: Record<AppLocale, C> = {
@@ -56,6 +73,22 @@ export const HOME_COPY: Record<AppLocale, C> = {
     free: { title: "Your search, in one place", body: "SOJI Pro adds a CV and message prepared with AI for the roles you pick, jobs that fit your profile, the application tracker with reminders, and the Academy.", cta: "Start 7 days free", check: "CV check", checkBody: "Free: up to 3 checks a month.", calc: "Freelance calculator", calcBody: "Target rate, compare offers, currency.", open: "Open" },
     actions: { add: "Application", matches: "See jobs" },
     today: { title: "Today", sub: "What to do now, most urgent first", empty: "Nothing to do right now. Your next 10 picks for you arrive on {date}.", week: "This week", mmReady: "Your 10 picks for this week are in", mmReadySub: "{n} roles that fit you · prepare the ones you like", mmOpen: "Open", hours: "Log today's hours", hoursSub: "{n} active work · one line is enough", hoursCta: "Log", profile: "Complete your profile ({p}%)", profileSub: "A fuller profile gives better picks for you", profileCta: "Complete", followCta: "Follow up", eventCta: "Prepare", nextMM: "Next picks for you", nextMMSub: "08:00, Lisbon time" },
+    v2: {
+      greeting: { morning: "Good morning, {name}", afternoon: "Good afternoon, {name}", evening: "Good evening, {name}", noName: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" } },
+      state: { things: ["{n} thing", "{n} things"], jobs: ["{n} new job", "{n} new jobs"], forToday: "for today", forYou: "for you", and: "and", allClear: "You're all caught up." },
+      stats: { label: "Summary", active: "Active applications", replied: ["{n} with a reply", "{n} with a reply"], saved: ["{n} saved", "{n} saved"], interviews: "Interviews and tests", next: "next {when}", today: "today, {time}", tomorrow: "tomorrow, {time}", earnings: "Earnings in {month}", goalOf: "{p}% of {goal}", goalLabel: "{p}% of the {goal} goal", setGoal: "Set a goal", noEarnings: "Log your income" },
+      todo: { title: "To do", meta: "most urgent first", seeAll: "See all ({n})", seeLess: "Show fewer", empty: "Nothing to do right now. Your next picks for you arrive on {date}." },
+      tasks: {
+        interview: "Interview: {job}", test: "Test: {job}", eventMeta: "{company} · today, {time}", eventCta: "Open",
+        reminderMeta: "Reminder · {time}", reminderAllDay: "all day", reminderOverdue: "overdue", reminderCta: "Open",
+        followup: "Follow-up: {job}", followupMeta: "{company} · applied {n} days ago, no reply", followupCta: "Write",
+        prep: "Your preparation for {job} is ready", prepMeta: "CV and message · {company}", prepCta: "Open",
+        hours: "Log today's hours", hoursMeta: ["{n} active job · one line is enough", "{n} active jobs · one line is enough"], hoursCta: "Log",
+        picks: "Your picks for this week are in", picksMeta: "{n} roles that fit you", picksCta: "Open",
+        setup: "Finish setting up", setupMeta: "Step {n} of 5 · your CV, what you look for and where you can work", setupCta: "Continue",
+        profile: "Complete your profile ({p}%)", profileMeta: "A fuller profile gives better picks for you", profileCta: "Complete",
+      },
+    },
   },
   pt: {
     hello: "Olá, {name}",
@@ -74,6 +107,22 @@ export const HOME_COPY: Record<AppLocale, C> = {
     free: { title: "A tua procura num só sítio", body: "O SOJI Pro junta CV e mensagem preparados com IA para as vagas que escolhes, as vagas que servem ao teu perfil, o painel de candidaturas com lembretes e a Academy.", cta: "Experimentar 7 dias grátis", check: "CV check", checkBody: "Grátis: até 3 verificações por mês.", calc: "Calculadora de freelance", calcBody: "Tarifa alvo, comparar propostas, moeda.", open: "Abrir" },
     actions: { add: "Candidatura", matches: "Ver vagas" },
     today: { title: "Hoje", sub: "O que fazer agora, o mais urgente primeiro", empty: "Nada para fazer agora. As próximas 10 vagas para ti chegam {date}.", week: "Esta semana", mmReady: "Já chegaram as tuas 10 vagas da semana", mmReadySub: "{n} vagas que servem ao teu perfil · prepara as que gostares", mmOpen: "Abrir", hours: "Regista as horas de hoje", hoursSub: "{n} trabalho(s) ativo(s) · basta uma linha", hoursCta: "Registar", profile: "Completa o perfil ({p}%)", profileSub: "Um perfil mais completo dá melhores vagas para ti", profileCta: "Completar", followCta: "Fazer seguimento", eventCta: "Preparar", nextMM: "Próximas vagas para ti", nextMMSub: "08:00, hora de Lisboa" },
+    v2: {
+      greeting: { morning: "Bom dia, {name}", afternoon: "Boa tarde, {name}", evening: "Boa noite, {name}", noName: { morning: "Bom dia", afternoon: "Boa tarde", evening: "Boa noite" } },
+      state: { things: ["{n} coisa", "{n} coisas"], jobs: ["{n} vaga nova", "{n} vagas novas"], forToday: "para hoje", forYou: "para ti", and: "e", allClear: "Está tudo em dia." },
+      stats: { label: "Resumo", active: "Candidaturas ativas", replied: ["{n} com resposta", "{n} com resposta"], saved: ["{n} guardada", "{n} guardadas"], interviews: "Entrevistas e testes", next: "próxima {when}", today: "hoje, {time}", tomorrow: "amanhã, {time}", earnings: "Ganhos de {month}", goalOf: "{p} % de {goal}", goalLabel: "{p} % da meta de {goal}", setGoal: "Definir meta", noEarnings: "Regista os teus ganhos" },
+      todo: { title: "Para fazer", meta: "por ordem de urgência", seeAll: "Ver todas ({n})", seeLess: "Ver menos", empty: "Nada para fazer agora. As próximas vagas para ti chegam {date}." },
+      tasks: {
+        interview: "Entrevista: {job}", test: "Teste: {job}", eventMeta: "{company} · hoje, {time}", eventCta: "Abrir",
+        reminderMeta: "Lembrete · {time}", reminderAllDay: "o dia todo", reminderOverdue: "em atraso", reminderCta: "Abrir",
+        followup: "Seguimento: {job}", followupMeta: "{company} · candidatura há {n} dias sem resposta", followupCta: "Escrever",
+        prep: "A preparação para {job} está pronta", prepMeta: "CV e mensagem · {company}", prepCta: "Abrir",
+        hours: "Regista as horas de hoje", hoursMeta: ["{n} trabalho ativo · basta uma linha", "{n} trabalhos ativos · basta uma linha"], hoursCta: "Registar",
+        picks: "Já chegaram as tuas vagas da semana", picksMeta: "{n} vagas que servem ao teu perfil", picksCta: "Abrir",
+        setup: "Termina a configuração", setupMeta: "Passo {n} de 5 · o teu CV, o que procuras e onde podes trabalhar", setupCta: "Continuar",
+        profile: "Completa o perfil ({p} %)", profileMeta: "Um perfil mais completo dá melhores vagas para ti", profileCta: "Completar",
+      },
+    },
   },
   es: {
     hello: "Hola, {name}",
@@ -92,5 +141,21 @@ export const HOME_COPY: Record<AppLocale, C> = {
     free: { title: "Tu búsqueda en un solo sitio", body: "SOJI Pro añade CV y mensaje preparados con IA para las ofertas que eliges, las ofertas que encajan con tu perfil, el panel de candidaturas con recordatorios y la Academy.", cta: "Probar 7 días gratis", check: "CV check", checkBody: "Gratis: hasta 3 revisiones al mes.", calc: "Calculadora freelance", calcBody: "Tarifa objetivo, comparar ofertas, moneda.", open: "Abrir" },
     actions: { add: "Candidatura", matches: "Ver ofertas" },
     today: { title: "Hoy", sub: "Qué hacer ahora, lo más urgente primero", empty: "Nada que hacer ahora. Tus próximas 10 ofertas para ti llegan el {date}.", week: "Esta semana", mmReady: "Ya llegaron tus 10 ofertas de la semana", mmReadySub: "{n} ofertas que encajan contigo · prepara las que te gusten", mmOpen: "Abrir", hours: "Registra las horas de hoy", hoursSub: "{n} trabajo(s) activo(s) · basta una línea", hoursCta: "Registrar", profile: "Completa tu perfil ({p}%)", profileSub: "Un perfil más completo da mejores ofertas para ti", profileCta: "Completar", followCta: "Hacer seguimiento", eventCta: "Preparar", nextMM: "Próximas ofertas para ti", nextMMSub: "08:00, hora de Lisboa" },
+    v2: {
+      greeting: { morning: "Buenos días, {name}", afternoon: "Buenas tardes, {name}", evening: "Buenas noches, {name}", noName: { morning: "Buenos días", afternoon: "Buenas tardes", evening: "Buenas noches" } },
+      state: { things: ["{n} cosa", "{n} cosas"], jobs: ["{n} oferta nueva", "{n} ofertas nuevas"], forToday: "para hoy", forYou: "para ti", and: "y", allClear: "Lo tienes todo al día." },
+      stats: { label: "Resumen", active: "Candidaturas activas", replied: ["{n} con respuesta", "{n} con respuesta"], saved: ["{n} guardada", "{n} guardadas"], interviews: "Entrevistas y pruebas", next: "próxima {when}", today: "hoy, {time}", tomorrow: "mañana, {time}", earnings: "Ingresos de {month}", goalOf: "{p} % de {goal}", goalLabel: "{p} % de la meta de {goal}", setGoal: "Definir meta", noEarnings: "Registra tus ingresos" },
+      todo: { title: "Por hacer", meta: "por orden de urgencia", seeAll: "Ver todas ({n})", seeLess: "Ver menos", empty: "Nada que hacer ahora. Tus próximas ofertas para ti llegan el {date}." },
+      tasks: {
+        interview: "Entrevista: {job}", test: "Prueba: {job}", eventMeta: "{company} · hoy, {time}", eventCta: "Abrir",
+        reminderMeta: "Recordatorio · {time}", reminderAllDay: "todo el día", reminderOverdue: "atrasado", reminderCta: "Abrir",
+        followup: "Seguimiento: {job}", followupMeta: "{company} · candidatura hace {n} días sin respuesta", followupCta: "Escribir",
+        prep: "La preparación para {job} está lista", prepMeta: "CV y mensaje · {company}", prepCta: "Abrir",
+        hours: "Registra las horas de hoy", hoursMeta: ["{n} trabajo activo · basta una línea", "{n} trabajos activos · basta una línea"], hoursCta: "Registrar",
+        picks: "Ya llegaron tus ofertas de la semana", picksMeta: "{n} ofertas que encajan contigo", picksCta: "Abrir",
+        setup: "Termina la configuración", setupMeta: "Paso {n} de 5 · tu CV, qué buscas y dónde puedes trabajar", setupCta: "Continuar",
+        profile: "Completa tu perfil ({p} %)", profileMeta: "Un perfil más completo da mejores ofertas para ti", profileCta: "Completar",
+      },
+    },
   },
 };

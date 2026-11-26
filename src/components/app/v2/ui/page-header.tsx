@@ -61,6 +61,11 @@ export type PageHeaderProps = {
   back?: { href: string; label: string };
   /** PageTabs (or another bar) that must sit right under the title. */
   tabs?: React.ReactNode;
+  /**
+   * `greeting` (APP-521, Hoje only): the title is the display greeting (28/34/650) and the description is the state
+   * line in body text (15/22, fg-2, wraps, may contain <b>). Same h1, actions and ⋯ rules as the default.
+   */
+  variant?: "default" | "greeting";
   className?: string;
 };
 
@@ -173,18 +178,18 @@ function ActionItem({ action, danger, className, loadingText }: { action: PageMe
   );
 }
 
-export function PageHeader({ title, description, primary, secondary, menu = [], menuLabel, back, tabs, className }: PageHeaderProps) {
+export function PageHeader({ title, description, primary, secondary, menu = [], menuLabel, back, tabs, variant = "default", className }: PageHeaderProps) {
   const lc = useLayersCopy();
   const plan = pageMenuPlan(primary, secondary, menu);
   const { mobileFirst } = plan;
   const hasDesktopMenu = plan.desktop;
   const hasMobileMenu = plan.mobile;
   return (
-    <header className={cn("v2-ph", className)} data-slot="v2-page-header">
+    <header className={cn("v2-ph", variant === "greeting" && "v2-ph--greeting", className)} data-slot="v2-page-header">
       {back && <BackLink href={back.href} label={back.label} />}
       <div className="v2-ph-row">
         <div className="v2-ph-text">
-          <h1 className="v2-title v2-ph-title">{title}</h1>
+          <h1 className={cn(variant === "greeting" ? "v2-display" : "v2-title", "v2-ph-title")}>{title}</h1>
           {description != null && <p className="v2-ph-desc">{description}</p>}
         </div>
         {(primary || secondary || hasMobileMenu) && (

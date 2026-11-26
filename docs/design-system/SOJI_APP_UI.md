@@ -1,0 +1,740 @@
+# Biblioteca SOJI App · referência obrigatória
+
+**Estado:** em vigor desde 26/11/2026, decidido pelo Pedro.
+**Aplica-se a:** tudo o que se constrói ou muda na SOJI App (`/[locale]/app`): funcionalidades novas, melhorias, correções visuais e ecrãs novos. Não se aplica ao site público nem ao `/admin`.
+**Código:**
+- componentes em `src/components/app/v2/ui/`, hooks em `src/components/app/v2/hooks/`;
+- tokens em `src/app/(app)/app-v2.css`, formatos em `src/lib/app/format.ts`.
+
+**Catálogo vivo:** `/app/kit?ui=v2` em `npm run dev`. Cada secção do kit tem a ligação para a secção deste documento.
+
+> **Regra única:** um ecrã da App usa só componentes desta biblioteca, tokens `--v2-*` e os formatos de `format.ts`. Se nenhum componente servir, não se improvisa no ecrã: acrescenta-se um componente à biblioteca (§8). O teste `src/lib/app/v2-library-guard.test.ts` falha quando esta regra é quebrada.
+
+## Índice
+
+1. [Princípios](#principios)
+2. [Como ativar o v2](#ativar)
+3. [Tokens](#tokens)
+4. [Tipografia e classes de texto](#tipografia)
+5. [Componentes](#componentes)
+   - [Ações: Button](#button)
+   - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon](#estrutura)
+   - [Controlos: Segmented, PageTabs, Field, Input, Select, Checkbox](#controlos)
+   - [Camadas: Sheet, Dialog, AlertDialog, Menu, Toast](#camadas)
+   - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
+   - [Internos](#internos)
+6. [Hooks](#hooks)
+7. [Padrões de ecrã](#padroes)
+8. [Acrescentar um componente](#novo-componente)
+9. [Textos, línguas e formatos](#textos)
+10. [Regras automáticas (guard)](#guard)
+11. [Checklist de entrega](#checklist)
+12. [Decisões já tomadas (não reabrir sem motivo)](#decisoes)
+
+---
+
+<a id="principios"></a>
+## 1. Princípios
+
+1. **Uma só moldura.** A página é o fundo. As secções separam-se por título e espaço. Só existem duas molduras: `List` (grupo de linhas clicáveis) e `Panel` (bloco de leitura), e nunca uma dentro da outra. Não há cartões dentro de cartões.
+2. **Um primário por ecrã.** Um só botão índigo cheio por vista; o resto é secundário, ghost, link ou fica no menu ⋯.
+3. **Desfazer em vez de confirmar.** Apagar ou mudar de estado faz-se logo e mostra um aviso com **Desfazer** (`useUndoable`). Pedem diálogo só três perdas: apagar um CV inteiro, apagar a conta e cancelar a subscrição (`AlertDialog`).
+4. **Mobile-first.** Desenha-se para 390 px primeiro. O desktop adapta-se a partir de 900 px.
+5. **Estados completos.** Tudo o que se clica tem hover, pressionado, foco visível, desligado com motivo e, quando é assíncrono, estado de carregamento.
+6. **Cor com significado.** O índigo só marca a ação principal, o item ativo e as ligações. Verde, amarelo e vermelho mostram estados e vêm sempre acompanhados de texto.
+7. **Motion subtil e funcional.** Só animam `transform` e `opacity`, sempre com os tokens. Com reduzir movimento, tudo fica parado.
+8. **Acessível por omissão.** Contraste ≥ 4,5:1 no texto e ≥ 3:1 nas bordas de controlo. Teclado completo. O nome lido em voz alta coincide com o texto visível. Alvos de toque de 44 px.
+
+---
+
+<a id="ativar"></a>
+## 2. Como ativar o v2
+
+- O switch `app_v2` vive no admin (`/admin/app`): `off`, `preview` (só para os e-mails em `app_v2_preview`) ou `on`. A versão escolhe-se uma vez por pedido em `src/app/(app)/[locale]/app/layout.tsx`, com `uiVersion()` de `src/lib/app/ui-version.ts`.
+- Com o v2, o `<body class="soji-app">` recebe `data-ui="v2"`. Todos os tokens e estilos v2 só existem dentro desse atributo.
+- Num componente: `const ui = useUiVersion()` (de `src/components/app/v2/ui-version-context.tsx`). Numa página: `return ui === "v2" ? <EcraV2 … /> : <EcraV1 … />`, com os mesmos dados do servidor e as mesmas server actions.
+- Em desenvolvimento, `?ui=v2` ou `?ui=v1` força a versão. Em produção é ignorado.
+
+---
+
+<a id="tokens"></a>
+## 3. Tokens
+
+Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="v2"]`; em escuro, sob `.dark .soji-app[data-ui="v2"]`. As cores principais também existem como utilitários Tailwind (`bg-v2-surface`, `text-v2-fg-3`, `border-v2-border`, `rounded-v2-lg`, `shadow-v2-pop`…).
+
+**Nunca** se escrevem cores, tamanhos ou durações literais num ecrã. Usa-se sempre o token. O teste `src/lib/app/v2-docs-tokens.test.ts` garante que esta tabela e o CSS têm os mesmos nomes.
+
+### 3.1 Cor
+
+| Token | Claro | Escuro | Uso |
+|---|---|---|---|
+| `--v2-bg` | `#f6f6f7` | `#09090b` | Fundo da página |
+| `--v2-surface` | `#ffffff` | `#111114` | `List`, `Panel` |
+| `--v2-surface-2` | `#f2f2f4` | `#1a1a1f` | Hover de linhas e botões, trilho do segmentado |
+| `--v2-surface-3` | `#e9e9ec` | `#24242a` | Pressionado, trilho de barras |
+| `--v2-surface-raised` | `#ffffff` | `#17171c` | Fundo das camadas (Sheet, Dialog, Menu, lista do Select) |
+| `--v2-border` | `#e5e5e8` | `#25252b` | Divisórias e borda das molduras |
+| `--v2-border-strong` | `#d2d2d7` | `#34343c` | Borda do botão secundário |
+| `--v2-border-control` | `#8a8a93` | `#656570` | Borda de input, select e checkbox (≥ 3:1) |
+| `--v2-fg` | `#0b0b0f` | `#f7f7f8` | Texto principal |
+| `--v2-fg-2` | `#3f3f46` | `#d0d0d6` | Texto secundário |
+| `--v2-fg-3` | `#6b6b74` | `#a0a0aa` | Meta, legendas (≥ 4,5:1) |
+| `--v2-brand` | `#2f5fe0` | `#6b70f5` | Acento único: item ativo, foco, série principal |
+| `--v2-brand-btn` | `#2f5fe0` | `#5a5fe6` | Botão primário |
+| `--v2-brand-btn-hover` | `#2852c9` | `#4f54dc` | Hover do primário |
+| `--v2-brand-btn-press` | `#2146ad` | `#464bcf` | Pressionado do primário |
+| `--v2-brand-soft` | `#ebf0fd` | `rgba(107,112,245,.16)` | Item ativo, seleção, halo de foco do input |
+| `--v2-brand-text` | `#2a55cc` | `#9599ff` | Ligações e ações em texto |
+| `--v2-success` / `--v2-success-soft` | `#116b32` / `#e8f6ed` | `#4ade80` / `rgba(74,222,128,.12)` | Elegível, valores positivos |
+| `--v2-warn` / `--v2-warn-soft` | `#8f4f05` / `#fdf3e2` | `#fbbf24` / `rgba(251,191,36,.12)` | Confirmar, sem resposta |
+| `--v2-danger` / `--v2-danger-soft` | `#c62828` / `#fdeceb` | `#f87171` / `rgba(248,113,113,.12)` | Erro, apagar (texto) |
+| `--v2-danger-btn` / `--v2-danger-btn-hover` / `--v2-danger-btn-press` | `#c62828` / `#b02121` / `#981b1b` | iguais | Botão `danger` (branco sobre vermelho, AA nos dois temas) |
+| `--v2-scrim` | `rgba(10,10,15,.42)` | `rgba(0,0,0,.6)` | Fundo atrás de camadas |
+| `--v2-layer-hover` / `--v2-layer-press` | `surface-2` / `surface-3` | `surface-3` / `border-strong` | Destaque de itens dentro de camadas |
+| `--v2-toast-bg` / `--v2-toast-fg` | `#111114` / `#f7f7f8` | `#f4f4f6` / `#0b0b0f` | Aviso (superfície invertida) |
+| `--v2-toast-action` / `--v2-toast-action-hover` | `#9fb4ff` / `rgba(255,255,255,.1)` | `#2a55cc` / `rgba(0,0,0,.06)` | Ação do aviso ("Desfazer") |
+
+**Estados de candidatura** (sempre com o nome do estado ao lado):
+- `--v2-st-guardada` `#a1a1aa`
+- `--v2-st-candidatada` `#60a5fa`
+- `--v2-st-teste` `#f59e0b`
+- `--v2-st-entrevista` `#8b5cf6`
+- `--v2-st-oferta` `#10b981`
+- `--v2-st-trabalhar` (= `--v2-brand`)
+
+### 3.2 Forma, sombra e espaço
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--v2-r-sm` | 8px | Elementos pequenos |
+| `--v2-r-md` | 10px | Botões, inputs, ícones de linha |
+| `--v2-r-lg` | 14px | `List`, `Panel` |
+| `--v2-r-xl` | 20px | Diálogos e folhas |
+| `--v2-r-pill` | 999px | Chips |
+| `--v2-shadow-pop` | ver CSS | Só camadas: menus, diálogos, painéis |
+| `--v2-shadow-lift` | ver CSS | Arrasto e botão + |
+| `--v2-s1` … `--v2-s12` | 4, 8, 12, 16, 20, 24, 28, 32, 40, 48 px (`--v2-s1`, `--v2-s2`, `--v2-s3`, `--v2-s4`, `--v2-s5`, `--v2-s6`, `--v2-s7`, `--v2-s8`, `--v2-s10`, `--v2-s12`) | Escala de espaço |
+| `--v2-page-x` | 16px (32px ≥ 900) | Margem lateral da página |
+| `--v2-fade` | 24px | Largura do esbatimento nas barras que rolam |
+| `--v2-z-scrim` / `--v2-z-layer` / `--v2-z-menu` / `--v2-z-toast` | 40 / 41 / 60 / 80 | Ordem das camadas |
+
+**Superfícies estáticas nunca têm sombra.** Na escala de espaço: 28 px entre secções, 10 px entre o título de secção e o conteúdo, e 16 px de padding horizontal nas linhas.
+
+### 3.3 Motion
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--v2-dur-instant` | 80ms | Pressionado, checkbox |
+| `--v2-dur-quick` | 150ms | Hover, cor, menus, tooltips |
+| `--v2-dur-base` | 220ms | Separadores, diálogos, entrada de listas, expandir |
+| `--v2-dur-slow` | 320ms | Painel lateral, folhas em mobile |
+| `--v2-dur-exit` | 200ms | Saída de camadas |
+| `--v2-dur-toast-exit` | 160ms | Saída de avisos |
+| `--v2-dur-shimmer` | 1.3s | Brilho do skeleton |
+| `--v2-dur-count` | 600ms | Números que animam quando mudam |
+| `--v2-ease-out` | `cubic-bezier(.2,.8,.2,1)` | Entradas |
+| `--v2-ease-in` | `cubic-bezier(.4,0,1,1)` | Saídas |
+| `--v2-stagger-step` | 30ms | Atraso entre itens de uma lista que entra (máx. 8) |
+
+**Classes de motion:**
+- `.v2-stagger`: os filhos entram em sequência.
+- `.v2-view-in`: entrada de uma vista.
+- `.v2-pop`, `.v2-toast-in`, `.v2-toast-out`, `.v2-removing`, `.v2-shim`, `.v2-spin`.
+
+Os keyframes têm prefixo `v2-` (`v2-rise`, `v2-fade`, `v2-pop`, `v2-collapse`…).
+
+### 3.4 Variáveis internas de componentes
+
+Não se usam diretamente nos ecrãs. Estão aqui para estarem documentadas:
+- `--v2-btn-h` e `--v2-btn-spin`: altura e cor do spinner do botão.
+- `--v2-input-h`: altura de input e select (40, ou 44 em ecrã estreito).
+- `--v2-row-hover-w`: coluna reservada às ações da linha (40, ou 44 em ecrã estreito).
+
+---
+
+<a id="tipografia"></a>
+## 4. Tipografia e classes de texto
+
+Inter variável (pesos 400–700, incluindo 550 e 650). Todos os números levam `.num` (algarismos tabulares). Nunca há texto abaixo de 12 px.
+
+| Classe | Tamanho / altura / peso | Uso |
+|---|---|---|
+| `.v2-display` | 28/34/650, −0,025em | Saudação de Hoje, valor principal de Dinheiro |
+| `.v2-title` | 22/28/650, −0,02em | Título de página (`h1`) |
+| `.v2-heading` | 16/22/600, −0,01em | Título de secção e de camada |
+| `.v2-body` | 15/22/400 | Texto corrido |
+| `.v2-label` | 14/20/500 | Botões, títulos de linha |
+| `.v2-meta` | 13/18/400 `fg-3` | Segunda linha, descrições |
+| `.v2-caption` | 12/16/400 `fg-3` | Mínimo absoluto |
+
+Os inputs ficam a 16 px no telemóvel (o iOS não faz zoom) e a 15 px no desktop. Os títulos `h1`–`h3` têm `text-wrap: balance`.
+
+---
+
+<a id="componentes"></a>
+## 5. Componentes
+
+As importações são sempre da biblioteca: `import { Button } from "@/components/app/v2/ui/button"`. Os exemplos usam textos em PT para ler melhor, mas nos ecrãs reais os textos vêm dos ficheiros `copy-*` (§9). A prop `force` existe em vários componentes só para o kit e o banco de capturas, e **nunca se usa num ecrã**.
+
+<a id="button"></a>
+### Button · `v2/ui/button.tsx` · kit `#botoes`
+
+```tsx
+import { Button } from "@/components/app/v2/ui/button";
+
+<Button onClick={save}>Guardar</Button>
+<Button variant="secondary" size="sm">Exportar</Button>
+<Button variant="icon" aria-label="Mais ações"><Ellipsis aria-hidden /></Button>
+<Button loading={pending}>Guardar</Button>
+<Button disabledReason="Usaste as 10 desta semana. Renovam segunda.">Preparar com IA</Button>
+<Button asChild variant="secondary"><Link href="/app/jobs">Ver vagas</Link></Button>
+```
+
+- **Props:**
+  - `variant`: `primary` (por omissão), `secondary`, `ghost`, `link`, `danger`, `icon`;
+  - `size`: `sm` 34, `md` 40 (por omissão) ou `lg` 48;
+  - `block`: largura total;
+  - `loading`;
+  - `disabled`;
+  - `disabledReason` e `reasonPlacement`, que pode ser `below` (por omissão) ou `tooltip`;
+  - `asChild`;
+  - todos os atributos de `<button>`.
+- **Estados:** hover, pressionado (escala .97 com o tom *press*), foco (contorno de 2 px brand), desligado (fundo `surface-2`, texto `fg-3`, nunca com opacidade) e a carregar (spinner, largura mantida, `aria-busy`, clique bloqueado).
+- **Desligado com motivo:** com `disabledReason`, o botão continua focável (`aria-disabled`). O motivo é lido pelo leitor de ecrã (`aria-describedby`) e aparece por baixo ou num tooltip. Sem motivo, usa o `disabled` nativo e sai da ordem do Tab.
+- **`variant="icon"`:** obriga a `aria-label` (o TypeScript impõe-no).
+- **Quando usar:** qualquer ação. Mantém um só `primary` por ecrã.
+- **Quando não usar:** para navegar entre secções da página (usar `PageTabs`) ou para escolher uma vista (usar `Segmented`). Para uma ação destrutiva frequente, usar `ghost` no menu ⋯ com Desfazer e não `danger`, que fica reservado para a confirmação final do `AlertDialog`.
+- **Utilitário:** `buttonClasses({ variant, size, block })` aplica o visual a outro elemento (raro; prefere `asChild`).
+
+<a id="estrutura"></a>
+### Estrutura · kit `#listas` e `#fundacoes`
+
+#### Section · `v2/ui/section.tsx`
+```tsx
+<Section title="Para fazer" meta="4 por ordem de urgência" action={<Button variant="link">Ver todas</Button>}>
+  <List>…</List>
+</Section>
+```
+- **Props:** `title`, `meta?`, `action?`, `id?`, `headingLevel` (2 por omissão, ou 3), `className?`.
+- **Comportamento:** a secção não tem moldura e fica a 28 px da anterior; o título fica a 10 px do conteúdo. O título nunca parte em duas linhas e o `meta` esconde-se abaixo de 560 px.
+- **Quando usar:** para agrupar conteúdo da página.
+- **Quando não usar:** como cartão, porque não tem fundo de propósito.
+
+#### List · `v2/ui/list.tsx` e Panel · `v2/ui/panel.tsx`
+```tsx
+<List>{items.map((j) => <Row key={j.id} … />)}</List>
+<Panel><dl>…</dl></Panel>
+```
+- **O que são:** as duas únicas molduras. `List` agrupa linhas clicáveis; `Panel` é um bloco de leitura com 18 px de padding (resumo de dinheiro, preferências).
+- **Regra:** nunca se põe uma dentro da outra. Em desenvolvimento aparece um aviso na consola quando isso acontece (`v2/ui/frame.tsx`).
+
+#### Row · `v2/ui/row.tsx`
+```tsx
+<Row
+  title="Avaliador de QA de Folhas de Cálculo"
+  meta={["Mercor", <b key="r" className="num">45–60 US$/h</b>, "Remoto · Mundo", "há 2 dias"]}
+  leading={<Checkbox aria-label="Comparar" />}
+  trailing={<EligibilityIcon status="ok" label="Podes candidatar-te" />}
+  hoverActions={<RowMenu />}
+  chevron
+  href="/app/jobs?job=avaliador-qa"
+/>
+```
+- **Props:**
+  - `title`, `titleText?` (texto simples para o tooltip quando o título não é texto);
+  - `meta?`: um nó ou uma lista; com lista, os itens são separados por "·";
+  - `leading?`, `trailing?`;
+  - `actionLabel?`: texto ao lado do chevron, escondido abaixo de 560 px;
+  - `hoverActions?`, `chevron?`;
+  - `href?` ou `onClick?`;
+  - `aria-label?`, só quando o título não chega.
+- **Padrão único das linhas clicáveis (decisão 26/11):**
+  - A linha é uma `div`; o título é o `<button>` ou `<Link>` real, esticado sobre a linha toda. Um clique em qualquer ponto ativa a linha e Cmd+clique abre a ligação num separador novo.
+  - Nome acessível = título. O meta e o estado à direita são a descrição.
+  - Os controlos (checkbox, ⋯, botão de estado) ficam por cima do título esticado e nunca disparam a linha. Assim não há botão dentro de botão.
+  - Um controlo personalizado que não seja `button`, `a` ou `input` vai dentro de `<RowControl>`.
+- **Estados:** hover em `surface-2` com o chevron a avançar 3 px, pressionado em `surface-3` e anel de foco interior. As `hoverActions` aparecem no hover com rato e ficam sempre visíveis em ecrãs táteis.
+- **Meta:**
+  - um só item quebra linha normalmente;
+  - com vários itens, cada um fica inteiro, o "·" nunca fica no início nem no fim de uma linha, e um item longo termina em reticências.
+- **Coluna da direita:** fica alinhada entre linhas com e sem `hoverActions`.
+- **Quando usar:** qualquer objeto numa lista (vaga, candidatura, movimento, CV, tarefa).
+- **Quando não usar:** para conteúdo de leitura longa (usar `Panel`) ou dentro de um `Panel`.
+
+#### RowIcon · em `v2/ui/row.tsx`
+`<RowIcon icon={<Send />} tone="warn" />`: quadrado de 36 px. O tom pode ser `neutral`, `brand`, `warn` ou `ok`. É decorativo (`aria-hidden`).
+
+#### RowControl · em `v2/ui/row.tsx`
+Põe um controlo personalizado por cima do alvo esticado da linha.
+
+#### StatStrip · `v2/ui/stat-strip.tsx`
+```tsx
+<StatStrip aria-label="Resumo" items={[
+  { label: "Candidaturas ativas", value: 6, sub: "2 com resposta", href: "/app/applications" },
+  { label: "Ganhos de novembro", value: 159267, format: (c) => fmtMoney(c, "EUR", locale), progress: 80, progressLabel: "80 % da meta" },
+]} />
+```
+- **O que é:** até 3 números numa só moldura, com divisórias verticais. Abaixo de 560 px passa a 2 + 1.
+- **Números:** aparecem já no valor final e só animam quando mudam (`useCountUp`).
+- **Barra (`progress`):** é decorativa. A percentagem lê-se pelo `progressLabel`.
+- **Quando não usar:** para mais de 3 números, ou para números que não sejam KPI (uma data, por exemplo).
+
+#### Chip · `v2/ui/chip.tsx`
+`<Chip tone="ok" size="sm" icon={<Check />}>Ativo</Chip>`
+- **Tom:** `neutral`, `ok`, `warn`, `no` ou `brand`.
+- **Tamanho:** `sm` tem 20 px, para usar dentro de linhas.
+- **Regras:** só para estados e etiquetas curtas, nunca como botão, e no máximo um chip colorido por linha.
+
+#### EligibilityIcon · `v2/ui/eligibility-icon.tsx`
+`<EligibilityIcon status="warn" label="Confirma no anúncio" />`
+- **O que é:** círculo de 28 px.
+- **Estado:** `ok`, `warn`, `no` ou `locked`. `locked` é para a conta Grátis.
+- **Texto:** aparece num tooltip e em `sr-only`. O estado nunca depende só da cor.
+
+<a id="controlos"></a>
+### Controlos · kit `#controlos`
+
+#### Segmented · `v2/ui/segmented.tsx`
+```tsx
+<Segmented ariaLabel="Vista" value={view} onChange={setView}
+  options={[{ value: "foryou", label: "Para ti" }, { value: "all", label: "Todas" }]} />
+```
+- **Props:** `options` (cada uma com `value`, `label`, `icon?`, `disabled?`), `value`, `onChange`, `ariaLabel`, `block?`, `size` (`md` ou `sm`).
+- **Semântica:** é um grupo de rádio (`role="radiogroup"`), com setas, Home e End. Não é tablist, porque não tem painéis.
+- **Indicador:** desliza com `transform` + `width`.
+- **Ecrã estreito:** com `block` reparte a largura; quando não cabe, rola dentro de si com esbatimento e mantém o item escolhido visível.
+- **Quando usar:** 2 a 5 vistas da mesma lista.
+- **Quando não usar:** para navegar para outra página (usar `PageTabs`), nem para filtros combináveis (usar `Menu` com `MenuCheckboxItem`).
+
+#### PageTabs · `v2/ui/page-tabs.tsx`
+```tsx
+<PageTabs ariaLabel="Dinheiro" value={tab} hrefFor={(t) => `?tab=${t}`}
+  tabs={[{ value: "summary", label: "Resumo" }, { value: "movements", label: "Movimentos" }]} />
+```
+- **O que é:** secções de uma página, sempre **por baixo** do título. São ligações (`<nav>` com `aria-current="page"`) e o botão voltar troca de separador.
+- **Sublinhado:** desliza só com `transform`.
+- **`end?`:** conteúdo no fim da barra (por exemplo, "Ferramentas" no telemóvel).
+
+#### Field e Input · `v2/ui/field.tsx`
+```tsx
+<Field label="Valor" hint="Convertemos à taxa BCE do dia." required error={errors.amount}>
+  <Input inputMode="decimal" name="amount" />
+</Field>
+```
+- **Field:** `label` (sempre visível), `hint?`, `error?`, `invalidMessage?`, `required?`, `disabled?`, `id?`. Passa ao controlo, por contexto, o id, o `aria-describedby`, o `required` e o estado de erro.
+- **Erro:** aparece por baixo do campo, com ícone e texto, e o controlo fica com `aria-invalid`. Quando a validação nativa falha, a mensagem aparece no Field em vez do balão do browser e o foco vai para o primeiro campo inválido.
+- **Input:** `icon?`, `end?`, `invalid?` e os atributos de `<input>`. Mede 40 px (44 no telemóvel). A borda usa `--v2-border-control` e o foco mostra a borda brand com um halo.
+- **Helpers:** `useField()` e `focusFirstInvalid()`, para controlos novos que queiram integrar o Field.
+
+#### Select · `v2/ui/select.tsx`
+```tsx
+<Field label="Moeda" required>
+  <Select name="currency" value={cur} onValueChange={setCur} placeholder="Escolher…" options={[{ value: "EUR", label: "Euro (EUR)" }]} />
+</Field>
+```
+- **Um só controlo no DOM:** nativo abaixo de 560 px (o seletor do sistema) e Radix acima, com a lista a abrir por baixo do gatilho. O HTML do servidor é sempre o nativo, porque o desenho é mobile-first.
+- **Formulário:** `name` e `required` funcionam nos dois modos, que submetem e validam exatamente um controlo.
+- **Valor:** é sempre controlado. `""` mostra o placeholder.
+- **Proibido:** `<select>` nativo à mão num ecrã. Usa sempre este componente.
+
+#### Checkbox · `v2/ui/checkbox.tsx`
+`<Checkbox label="Só as que posso" checked={only} onCheckedChange={(v) => setOnly(v === true)} />`
+- **O que é:** Radix, com caixa de 22 px e alvo de toque de 44 px. Suporta `checked="indeterminate"`. Com `label`, a caixa e o texto formam um só `<label>`.
+- **Espaço:** checkboxes vizinhas sem texto precisam de ≥ 24 px entre si.
+
+<a id="camadas"></a>
+### Camadas · kit `#camadas`
+
+#### Sheet (painel) · `v2/ui/sheet.tsx`
+```tsx
+const panel = useUrlLayer("job");
+<Sheet open={panel.isOpen} onOpenChange={panel.onOpenChange}>
+  <SheetContent>
+    <SheetHeader><SheetTitle>{job.title}</SheetTitle><SheetDescription>{job.company}</SheetDescription></SheetHeader>
+    <SheetBody>…</SheetBody>
+    <SheetFooter><Button block size="lg">Preparar CV e mensagem com IA</Button></SheetFooter>
+  </SheetContent>
+</Sheet>
+```
+- **Exports:** `Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`, `SheetHeader` (com o botão fechar), `SheetTitle`, `SheetDescription`, `SheetBody` e `SheetFooter`.
+- **Tamanho:** no desktop, 560 px à direita; abaixo de 900 px, ecrã inteiro a entrar de baixo.
+- **Foco:** vai para o título (ou para um elemento com `data-v2-autofocus`), fica preso no painel e volta ao elemento de origem. Se esse elemento já não existir, vai para o recurso da página.
+- **Fechar e rodapé:** Esc e o clique no fundo fecham. O rodapé respeita a área segura do telemóvel e o fundo usa `--v2-surface-raised`.
+- **Quando usar:** para o detalhe de um objeto (vaga, candidatura, plataforma), sempre com `useUrlLayer`.
+
+#### Dialog · `v2/ui/dialog.tsx`
+```tsx
+<Dialog open={open} onOpenChange={setOpen}>
+  <DialogContent>
+    <DialogHeader><DialogTitle>Registar</DialogTitle></DialogHeader>
+    …
+    <DialogFooter><Button>Guardar</Button></DialogFooter>
+  </DialogContent>
+</Dialog>
+```
+- **Exports:** `Dialog`, `DialogTrigger`, `DialogClose`, `DialogContent` (com a opção `wide`), `DialogHeader` (com `hideClose?`), `DialogTitle`, `DialogDescription` e `DialogFooter`.
+- **Tamanho:** no desktop, centrado com 460 px (860 px com `wide`); abaixo de 900 px, folha de baixo com pega.
+- **Quando usar:** para uma tarefa curta (Registar, comparar, editar uma meta).
+- **Quando não usar:** para mostrar o detalhe de um objeto (usar `Sheet`) ou para confirmar ações reversíveis (usar `useUndoable`).
+
+#### AlertDialog · `v2/ui/alert-dialog.tsx`
+```tsx
+<AlertDialog trigger={<Button variant="ghost">Apagar CV</Button>} title={`Apagar "${cv.name}"?`}
+  description="Está ligado a 1 candidatura, que fica sem CV. Não dá para desfazer." confirmLabel="Apagar CV" onConfirm={() => deleteCv(cv.id)} />
+```
+- **Só para três casos:** apagar um CV inteiro, apagar a conta e cancelar a subscrição.
+- **Comportamento:** o foco começa em Cancelar. Se `onConfirm` for assíncrono, o botão mostra que está a carregar e o diálogo só fecha quando a ação termina.
+
+#### Menu · `v2/ui/menu.tsx`
+```tsx
+<Menu>
+  <MenuTrigger asChild><Button variant="icon" aria-label="Mais ações"><Ellipsis aria-hidden /></Button></MenuTrigger>
+  <MenuContent>
+    <MenuLabel>Mover para</MenuLabel>
+    <MenuItem icon={<Pencil />}>Editar</MenuItem>
+    <MenuSeparator />
+    <MenuItem danger icon={<Trash2 />} onSelect={remove}>Apagar</MenuItem>
+  </MenuContent>
+</Menu>
+```
+- **Exports:** `Menu` (não modal por omissão), `MenuTrigger`, `MenuContent` (alinhado ao fim), `MenuItem` (com `icon` e `danger`), `MenuCheckboxItem`, `MenuRadioGroup`, `MenuRadioItem`, `MenuLabel`, `MenuSeparator` e `MenuGroup`.
+- **Quando usar:** ⋯ das linhas e dos cabeçalhos, Filtros, Alertas, "Mover para…" e Ferramentas.
+
+#### Toast · `v2/ui/toast.tsx`
+```tsx
+import { toast } from "@/components/app/v2/ui/toast";
+toast("Guardada em Candidaturas");
+toast.success("Ganho registado");
+toast.error("Não foi possível guardar", { action: { label: "Tentar outra vez", onClick: retry } });
+```
+- **Duração e posição:** dura 3,2 s, ou 5 s quando tem ação. Fica no canto inferior direito no desktop e acima da barra inferior no telemóvel.
+- **`ToasterV2`:** já está montado no layout raiz, para quem está em v2.
+- **Importação:** nunca se importa `toast` de `"sonner"` diretamente no v2.
+- **Para apagar ou mudar estado:** usar `useUndoable`, que cria o aviso com Desfazer.
+
+<a id="vazios"></a>
+### Vazios e carregamento · kit `#vazios`
+
+#### EmptyState · `v2/ui/empty-state.tsx`
+```tsx
+<EmptyState illustration="jobs-saved" title="Ainda não guardaste vagas"
+  body="Toca em Guardar numa vaga e ela aparece aqui, com lembrete para te candidatares."
+  primary={{ label: "Ver vagas para ti", href: "/app/jobs?view=foryou" }}
+  secondary={{ label: "Adicionar à mão", onClick: openCapture }} />
+```
+- **Composição:** ilustração, título, uma frase, no máximo um primário e um secundário discreto (`ghost` ou `link`). Os tipos impedem ter dois primários.
+- **Onde se põe:** dentro de uma `List` ou `Panel`, ou diretamente na página.
+
+#### Illustration · `v2/ui/illustration.tsx`
+- **Uso:** `<Illustration name="money" />`.
+- **Nomes:** `jobs-saved`, `applications`, `money`, `hours`, `prep`, `notifications`, `offline`.
+- **Desenho:** 148×112, decorativa. O traço segue o tema e há um só elemento índigo.
+- **Ilustrações finais do Pedro:** muda-se a entrada em `ILLUSTRATIONS` para `{ kind: "asset", light, dark }` e põem-se os ficheiros em `public/app/ill/`. Nenhum ecrã muda.
+
+#### Skeleton, RowSkeleton e LoadingStatus · `v2/ui/skeleton.tsx`
+```tsx
+const show = useDelayedFlag(loading);
+<LoadingStatus loading={show} label="A carregar…" />
+<List aria-busy={loading || undefined}>{show ? <RowSkeleton count={3} /> : rows}</List>
+```
+- **Quando aparece:** o skeleton só aparece se a espera passar 300 ms (`useDelayedFlag`).
+- **Forma:** o `RowSkeleton` tem exatamente a caixa de uma `Row`.
+- **Leitores de ecrã:** o skeleton está escondido deles. O anúncio é feito pelo `LoadingStatus`, uma região que existe sempre, e o contentor leva `aria-busy`.
+
+<a id="internos"></a>
+### Internos (não se usam diretamente nos ecrãs)
+- `v2/ui/frame.tsx`: aviso de molduras aninhadas, usado por `List` e `Panel` (`useFrameGuard`, `FrameProvider`; `resetFrameWarnings` só para testes).
+- `v2/ui/sliding-indicator.ts`: indicador deslizante e esbatimento, usados por `Segmented` e `PageTabs` (`useSlidingIndicator`; a lógica pura `measureIndicator` e `fadeFor` é testada à parte).
+
+**Exportações auxiliares** (existem para testes e para componentes da biblioteca; nos ecrãs usa os componentes):
+- `select.tsx`:
+  - `useNarrowSelect()` indica o modo nativo ou rico;
+  - `radixSelectValue()` mantém o valor sempre controlado;
+  - `SELECT_DEFAULT_INVALID` é a mensagem por omissão.
+- `toast.tsx`: `V2_TOASTER_ID` (o id do Toaster v2), `TOAST_MS` (3,2 s) e `TOAST_ACTION_MS` (5 s).
+- `v2/ui/button.typecheck.tsx`: prova de tipos (o botão de ícone exige `aria-label`).
+
+---
+
+<a id="hooks"></a>
+## 6. Hooks · `src/components/app/v2/hooks/`
+
+| Hook | Para quê |
+|---|---|
+| `useUndoable()` | `run({ do, undo, message, undoneMessage?, errorMessage?, focusAfter? })`. A ação real corre logo e o aviso tem Desfazer, que chama a ação inversa uma só vez. Se a ação falhar, o aviso de erro tem "Tentar outra vez". `focusAfter` indica para onde vai o foco quando a linha desaparece (a seguinte ou a anterior). |
+| `useUrlLayer(param)` | Guarda no URL se uma camada está aberta (`?job=`, `?app=`). Devolve `{ value, isOpen, open, close, onOpenChange }`. O botão voltar fecha a camada, e uma ligação direta abre-a. |
+| `useCountUp(value, { format? })` | Número que anima do valor anterior para o novo. Na primeira pintura já está no valor final. |
+| `useDelayedFlag(isLoading, 300)` | Fica `true` só se a carga passar o tempo indicado. Serve para não piscar skeletons. |
+| `useLayersCopy()` | Textos das camadas na língua da App. |
+| `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. |
+
+---
+
+<a id="padroes"></a>
+## 7. Padrões de ecrã
+
+### 7.1 Cabeçalho de página
+O título (`h1.v2-title`) leva por baixo uma descrição de uma linha (`.v2-meta`). As ações ficam à direita: **um** primário, no máximo um secundário, e o resto no ⋯. No telemóvel as ações escondem-se e o primário fica acessível pelo + ou pela barra de ferramentas da página. A ordem é sempre: título → `PageTabs` → barra de ferramentas → conteúdo. (O componente `PageHeader` chega no APP-512 e passa a ser a forma obrigatória.)
+
+**Textos nos exemplos:** vêm sempre de um `copy-*.ts`, com o padrão `const c = APPLICATIONS_COPY[appLocale(locale)]`. Num componente cliente, `locale` vem de `useParams()`; numa página, de `params`. O teste `v2-docs-tokens.test.ts` confirma que todas as importações `@/…` destes exemplos existem no disco.
+
+### 7.2 Lista com painel de detalhe (por URL)
+Lista de linhas, com o painel aberto por `?app=<id>`. O botão voltar fecha o painel e uma ligação direta abre-o.
+
+```tsx
+"use client";
+import { useParams } from "next/navigation";
+import { Section } from "@/components/app/v2/ui/section";
+import { List } from "@/components/app/v2/ui/list";
+import { Row } from "@/components/app/v2/ui/row";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
+import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
+import { fmtDate } from "@/lib/app/format";
+import { appLocale } from "@/lib/app/copy";
+import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
+import type { ApplicationStatus } from "@/lib/app/profile-schema";
+
+type App = { id: string; title: string; company: string; status: ApplicationStatus; updatedAt: string };
+
+export function ApplicationsList({ apps }: { apps: App[] }) {
+  const { locale } = useParams<{ locale: string }>();
+  const c = APPLICATIONS_COPY[appLocale(locale)];
+  const panel = useUrlLayer("app");
+  const open = apps.find((a) => a.id === panel.value);
+  return (
+    <>
+      {/* Substituir por <PageHeader title={c.title} description={c.intro} /> após o APP-512. */}
+      <h1 className="v2-title">{c.title}</h1>
+      <p className="v2-meta">{c.intro}</p>
+      <Section title={c.funnel}>
+        <List>
+          {apps.map((a) => (
+            <Row key={a.id} title={a.title} meta={[a.company, c.status[a.status], fmtDate(a.updatedAt, "list", locale)]} chevron onClick={() => panel.open(a.id)} />
+          ))}
+        </List>
+      </Section>
+      <Sheet open={panel.isOpen && !!open} onOpenChange={panel.onOpenChange}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>{open?.title}</SheetTitle>
+            <SheetDescription>{open?.company}</SheetDescription>
+          </SheetHeader>
+          <SheetBody>{/* histórico, notas, CV ligado… */}</SheetBody>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+```
+
+### 7.3 Formulário curto em diálogo
+Campo com label e erro, botão a carregar durante o pedido e, quando corre bem, `toast.success` e `router.refresh()`.
+
+```tsx
+"use client";
+import * as React from "react";
+import { useParams, useRouter } from "next/navigation";
+import { Button } from "@/components/app/v2/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
+import { Field, Input } from "@/components/app/v2/ui/field";
+import { toast } from "@/components/app/v2/ui/toast";
+import { setGoal } from "@/app/actions/app-finance";
+import { appLocale } from "@/lib/app/copy";
+import { FINANCE_COPY } from "@/lib/app/copy-finance";
+
+export function GoalDialog({ month, open, onOpenChange }: { month: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { locale } = useParams<{ locale: string }>();
+  const c = FINANCE_COPY[appLocale(locale)];
+  const router = useRouter();
+  const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPending(true);
+    const r = await setGoal(month, Number(new FormData(e.currentTarget).get("amount")));
+    setPending(false);
+    if (!r.ok) return setError(r.error);
+    onOpenChange(false);
+    toast.success(c.goal.save);
+    router.refresh();
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{c.goal.amount}</DialogTitle></DialogHeader>
+        <form onSubmit={submit}>
+          <Field label={c.goal.amount} required error={error}>
+            <Input name="amount" inputMode="decimal" data-v2-autofocus />
+          </Field>
+          <DialogFooter><Button type="submit" size="lg" block loading={pending}>{c.goal.save}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+```
+Num ecrã real, o código de erro (`r.error`) passa por um mapa de mensagens do copy, e nunca se mostra o código em bruto.
+
+### 7.4 Mudar estado ou apagar, com Desfazer
+⋯ na linha, `Menu` e `useUndoable`. A ação real corre logo e o Desfazer chama a inversa. Usa `focusAfter` quando a linha sai da vista atual. Apagar segue o mesmo padrão, com a ação inversa de repor (APP-519 cria `restoreApplication`).
+
+```tsx
+"use client";
+import { useParams, useRouter } from "next/navigation";
+import { Ellipsis } from "lucide-react";
+import { Button } from "@/components/app/v2/ui/button";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/app/v2/ui/menu";
+import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
+import { changeStatus } from "@/app/actions/app-applications";
+import { appLocale } from "@/lib/app/copy";
+import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
+import type { ApplicationStatus } from "@/lib/app/profile-schema";
+
+export function MoveMenu({ id, from, nextRow }: { id: string; from: ApplicationStatus; nextRow: () => HTMLElement | null }) {
+  const { locale } = useParams<{ locale: string }>();
+  const c = APPLICATIONS_COPY[appLocale(locale)];
+  const run = useUndoable();
+  const router = useRouter();
+  const move = (to: ApplicationStatus) =>
+    run({
+      do: async () => { const r = await changeStatus(id, to); if (!r.ok) throw new Error(r.error); router.refresh(); },
+      undo: async () => { const r = await changeStatus(id, from); if (!r.ok) throw new Error(r.error); router.refresh(); },
+      message: `${c.sheet.move}: ${c.status[to]}`,
+      focusAfter: nextRow,
+    });
+  return (
+    <Menu>
+      <MenuTrigger asChild><Button variant="icon" aria-label={c.sheet.move}><Ellipsis aria-hidden /></Button></MenuTrigger>
+      <MenuContent>
+        <MenuLabel>{c.sheet.move}</MenuLabel>
+        {(["APPLIED", "INTERVIEW", "OFFER"] as const).filter((s) => s !== from).map((s) => (
+          <MenuItem key={s} onSelect={() => move(s)}>{c.status[s]}</MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
+  );
+}
+```
+O `MoveMenu` entra na linha como `hoverActions={<MoveMenu … />}`. Na lista, `nextRow` devolve o título da linha seguinte (`.v2-row-hit`), ou o da anterior se esta for a última.
+
+### 7.5 Estado vazio, carregamento e erro
+- **Vazio:** `EmptyState` com ilustração, nunca uma lista ou gráfico vazios.
+- **Carregamento:** `useDelayedFlag` + `RowSkeleton` + `LoadingStatus`.
+- **Erro de página:** `EmptyState` com a ilustração `offline` e um primário "Tentar outra vez".
+- **Erro de ação:** `toast.error` com "Tentar outra vez".
+
+### 7.6 Grátis e Pro
+- **Valor escondido, dados reais:** os títulos das vagas são reais; a elegibilidade usa `EligibilityIcon status="locked"`.
+- **Um só primário índigo por ecrã:** os convites ao trial são `variant="link"`.
+- **Nada de pré-visualizações desfocadas:** o `LockedPreview` está proibido.
+
+### 7.7 Ecrã estreito
+Abaixo de 560 px:
+- a ação escrita das linhas e o meta das secções escondem-se;
+- o `StatStrip` passa a 2 + 1;
+- o `Select` passa a nativo.
+
+Abaixo de 900 px:
+- camadas em ecrã inteiro ou em folha;
+- avisos acima da barra inferior.
+
+> **Provisório até ao APP-511:** estas regras usam a largura do ecrã. Com o shell v2 passam à largura do contentor da App (`@container app`).
+
+---
+
+<a id="novo-componente"></a>
+## 8. Acrescentar um componente
+
+1. **Primeiro confirma que nenhum existente serve.** Muitas vezes a resposta é compor (`Row` + `Menu`) ou acrescentar uma prop a um componente que já existe.
+2. **Cria-o em `src/components/app/v2/ui/<nome>.tsx`:**
+   - estilos em `app-v2.css`, com classes `.v2-<nome>*` e só tokens;
+   - motion com os tokens;
+   - todos os estados;
+   - acessibilidade (nome, teclado, foco, contraste).
+3. **Demo em `src/components/app/v2/kit/`:** com todos os estados (podes usar `force`), ligada à `/app/kit` e com uma âncora estável.
+4. **Secção neste documento:** importação, props, exemplo, quando usar e quando não usar, e a âncora do kit. O teste de cobertura falha se faltar.
+5. **Testes:** a lógica pura em Vitest e o comportamento com o banco de capturas (`scripts/ux/shots.mjs`).
+6. **Revisão do Lead Designer** antes de o usar num ecrã.
+
+**Manutenção (regra):**
+- Qualquer mudança a um componente, token, hook ou padrão atualiza este documento **no mesmo commit**.
+- Cada ticket que crie um componente ou padrão novo acrescenta aqui a sua secção. Por exemplo: APP-511 o shell (navegação, barra inferior, botão +), APP-512 o `PageHeader` (que substitui o markup do §7.1/7.2), APP-513 o Registar rápido.
+- Os testes de cobertura falham quando falta um ficheiro de `v2/ui` ou um token.
+
+Um token novo segue o mesmo caminho: valor em claro e escuro em `app-v2.css`, linha na tabela do §3 e par de contraste no teste `v2-contrast.test.ts` quando for cor de texto ou de borda de controlo.
+
+---
+
+<a id="textos"></a>
+## 9. Textos, línguas e formatos
+
+- **Onde ficam os textos:** em `src/lib/app/copy-*.ts`, em todas as línguas de `AppLocale` (en, pt, es). O teste de paridade (`copy.test.ts`) falha se faltar uma chave. Nunca há texto escrito à mão dentro de um componente de ecrã.
+- **Formatos:** só os de `src/lib/app/format.ts`.
+  - `fmtDate(d, "list" | "detail" | "full", locale)`, por exemplo "12 nov", "quinta, 12 nov", "quinta-feira, 26 de novembro";
+  - `fmtRelative(d, locale)`, por exemplo "há 2 dias";
+  - `fmtMoney(cêntimos, moeda, locale, { sign })`, por exemplo "1 592,67 €";
+  - `fmtHours(minutos, locale)`, por exemplo "3,5 h".
+- **Proibido:** emoji na interface (incluindo bandeiras de moeda). Ícones só Lucide.
+- **Honestidade:** nenhum texto promete resultados nem mostra contadores inventados.
+
+---
+
+<a id="guard"></a>
+## 10. Regras automáticas (guard)
+
+`src/lib/app/v2-library-guard.test.ts` corre no `npm test`.
+
+**Como lê o código:** cada ficheiro passa pelo compilador TypeScript. Assim os comentários nunca escondem nem inventam falhas, uma URL numa string é só uma string, e as importações são todas vistas e resolvidas para um caminho absoluto antes de se aplicarem as regras: `import`, `export … from`, `import()` e `require()`, com alias `@/` ou caminho relativo.
+
+**Cores:** contam só em strings, templates e valores de atributos JSX. `href`, `id` e semelhantes (âncoras como `#cafe`) não contam.
+
+Verifica:
+
+| Onde | Proibido | Usar em vez disso |
+|---|---|---|
+| `v2/screens/**`, `v2/shell/**`, `v2/capture/**` | qualquer importação que vá parar a `src/components/ui/**` (shadcn do v1) | o componente equivalente em `v2/ui/` |
+| idem | qualquer importação que vá parar a `src/components/app/**` fora de `v2/`, exceto a lista de exceções do teste | a versão v2, ou um ticket de migração |
+| `v2/ui/**`, `v2/hooks/**` (a própria biblioteca) | importar ou reexportar de `src/components/ui/**` ou de `src/components/app/**` fora de `v2/` (um barrel não pode reexportar o shadcn) | construir a peça na biblioteca; só `v2/ui/toast.tsx` pode importar `sonner`, porque é quem o embrulha |
+| idem | elemento JSX `<select>` (mesmo em várias linhas), `confirm()` e `window.confirm()`, `CardShell`, `LockedPreview`, importar de `"sonner"` | `Select`, `useUndoable`/`AlertDialog`, `List`/`Panel`, regras do §7.6, `toast` de `v2/ui/toast` |
+| idem e `v2/ui/**` | cores literais (`#hex`, `rgb(`, `hsl(`) e classes de cor da paleta Tailwind (`bg-red-500`, `text-gray-…`) | tokens `--v2-*` e utilitários `v2-*` |
+| idem e `v2/ui/**` | tamanhos de letra arbitrários (`text-[13px]`) | classes do §4 |
+
+- **Exceções:** ficam listadas no próprio teste, cada uma com motivo e com o ticket que a remove.
+- **Kit:** as demos em `v2/kit/**` estão fora das regras de importação, porque podem forçar estados.
+- **Outros testes:**
+  - `v2-docs-tokens.test.ts`: este documento cobre todos os ficheiros de `v2/ui/` e todos os tokens.
+  - `v2-contrast.test.ts`: contraste.
+  - `v2-no-small-text.test.ts`, `v2-no-raw-motion.test.ts` e `v2-no-window-confirm.test.ts`.
+
+---
+
+<a id="checklist"></a>
+## 11. Checklist de entrega (todo o trabalho na App)
+
+- [ ] Só componentes, tokens e formatos da biblioteca. Nenhuma exceção nova ao guard, a não ser que o Lead Designer a tenha aprovado com ticket.
+- [ ] Um primário por ecrã, uma moldura, Desfazer em vez de confirmar.
+- [ ] Estados vazio, a carregar e erro tratados.
+- [ ] Textos em todas as línguas (`copy.test.ts` passa).
+- [ ] `npx tsc --noEmit`, `npm run lint` e `npm test` a passar.
+- [ ] `node scripts/ux/shots.mjs --ticket <ID> --phase depois --routes <rotas> --accounts pro,free --ui v2`: 0 overflow, 0 texto abaixo de 12 px, 0 violações axe (WCAG 2.0, 2.1 e 2.2) nas 6 variantes.
+- [ ] Componente novo? Demo no kit, secção neste documento e testes (§8).
+- [ ] Mudou um componente, token, hook ou padrão? Este documento foi atualizado no mesmo commit.
+- [ ] Revisão de design do Lead Designer registada no ticket.
+
+---
+
+<a id="decisoes"></a>
+## 12. Decisões já tomadas (não reabrir sem motivo)
+
+Fontes: `soji-app/DECISIONS.md` e as revisões no fim de cada ticket APP-500 a 510.
+
+- **Linhas:** padrão único do título esticado, por causa das regras axe `nested-interactive` e `label-content-name-mismatch` (WCAG 2.5.3).
+- **Segmentado e separadores:** o segmentado é um radiogroup e os PageTabs são ligações com `aria-current`.
+- **Select:** um só controlo no DOM, nativo na primeira pintura.
+- **Bordas de controlo:** `--v2-border-control`, com ≥ 3:1.
+- **Camadas:** `--v2-surface-raised` no escuro, `aria-modal` explícito, menu não modal e corpo do Sheet focável.
+- **Números:** aparecem já no valor final e só animam quando mudam.
+- **Desfazer:** ação real imediata e ação inversa real. O foco tem sempre um sítio para onde ir.
+- **Spinner:** continua a rodar com reduzir movimento (é informação).
+- **Botões danger:** usam tokens próprios. No escuro, o hover e o pressionado do primário escurecem.
+- **Datas:** o mês abreviado nunca leva ponto final ("nov").

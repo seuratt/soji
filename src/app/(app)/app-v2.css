@@ -1349,6 +1349,7 @@
 .soji-app[data-ui="v2"] .v2-kit-index-link:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
 .soji-app[data-ui="v2"] .v2-kit-part { scroll-margin-top: var(--v2-s6); }
 .soji-app[data-ui="v2"] .v2-kit-part-title { text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 var(--v2-s3); font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-kit-doc { margin: calc(var(--v2-s2) * -1) 0 var(--v2-s3); }
 .soji-app[data-ui="v2"] .v2-kit-swatch-group + .v2-kit-swatch-group { margin-top: var(--v2-s5); }
 .soji-app[data-ui="v2"] .v2-kit-swatch-row { display: flex; flex-wrap: wrap; gap: var(--v2-s3); margin-top: var(--v2-s2); }
 .soji-app[data-ui="v2"] .v2-kit-swatch { display: flex; flex-direction: column; gap: var(--v2-s1); width: 104px; }

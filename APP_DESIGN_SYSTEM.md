@@ -1,3 +1,5 @@
+> **Substituído.** Para todo o trabalho novo na SOJI App usar `docs/design-system/SOJI_APP_UI.md` (biblioteca v2, obrigatória desde 26/11/2026). Este documento descreve o v1 e fica só como histórico até o v1 ser removido (APP-539).
+
 # SOJI App design system (`/[locale]/app` only)
 
 Status: decided 2026-11-10 with Pedro, nothing built. Product spec: `Candidaturas em Bulk/Estrategia Social/ESPECIFICACAO_SOJI_APP_SUBSCRICAO_2026-11-10.md`.

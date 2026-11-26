@@ -968,5 +968,12 @@
     "aCountries": "{worldwide} of the {count, plural, one {# role} other {# roles}} {worldwide, plural, one {accepts} other {accept}} applicants from any country.",
     "qCount": "How many roles are open right now?",
     "aCount": "{count, plural, one {# role is} other {# roles are}} open on this page as of {date}, from {companies}. Roles that close are removed after the daily check."
+  },
+  "liveFacts": {
+    "title": "Live data on SOJI today",
+    "range": "Typical range (middle half)",
+    "method": "Data from the roles listed on SOJI; median of the midpoint of each hourly USD range; not a guarantee of earnings.",
+    "seeRoles": "Open {platform} roles",
+    "payIndex": "Pay Index"
   }
 }

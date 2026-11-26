@@ -968,5 +968,12 @@
     "aCountries": "{worldwide} das {count, plural, one {# vaga} other {# vagas}} {worldwide, plural, one {aceita} other {aceitam}} candidatos de qualquer país.",
     "qCount": "Quantas vagas estão abertas agora?",
     "aCount": "{count, plural, one {# vaga está aberta} other {# vagas estão abertas}} nesta página a {date}, de {companies}. As vagas que fecham são retiradas após a verificação diária."
+  },
+  "liveFacts": {
+    "title": "Dados de hoje no SOJI",
+    "range": "Intervalo típico (metade central)",
+    "method": "Dados das vagas listadas no SOJI; mediana do ponto médio de cada intervalo à hora em USD; não é garantia de rendimento.",
+    "seeRoles": "Vagas abertas na {platform}",
+    "payIndex": "Índice de pagamentos"
   }
 }

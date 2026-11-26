@@ -968,5 +968,12 @@
     "aCountries": "{worldwide} von {count, plural, one {# Stelle} other {# Stellen}} {worldwide, plural, one {nimmt} other {nehmen}} Bewerbungen aus jedem Land an.",
     "qCount": "Wie viele Stellen sind gerade offen?",
     "aCount": "{count, plural, one {# Stelle ist} other {# Stellen sind}} auf dieser Seite mit Stand {date} offen, von {companies}. Geschlossene Stellen werden nach der täglichen Prüfung entfernt."
+  },
+  "liveFacts": {
+    "title": "Live-Daten bei SOJI",
+    "range": "Typische Spanne (mittlere Hälfte)",
+    "method": "Daten aus den bei SOJI gelisteten Stellen; Median der Mittelpunkte jeder stündlichen USD-Spanne; keine Einkommensgarantie.",
+    "seeRoles": "Offene Stellen bei {platform}",
+    "payIndex": "Pay-Index"
   }
 }

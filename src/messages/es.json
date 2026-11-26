@@ -968,5 +968,12 @@
     "aCountries": "{worldwide} de las {count, plural, one {# oferta} other {# ofertas}} {worldwide, plural, one {acepta} other {aceptan}} candidatos de cualquier país.",
     "qCount": "¿Cuántas ofertas hay abiertas ahora?",
     "aCount": "{count, plural, one {# oferta está abierta} other {# ofertas están abiertas}} en esta página a fecha de {date}, de {companies}. Las ofertas que cierran se retiran tras la revisión diaria."
+  },
+  "liveFacts": {
+    "title": "Datos de hoy en SOJI",
+    "range": "Rango típico (mitad central)",
+    "method": "Datos de las ofertas listadas en SOJI; mediana del punto medio de cada rango por hora en USD; no es garantía de ingresos.",
+    "seeRoles": "Ofertas abiertas en {platform}",
+    "payIndex": "Índice de pagos"
   }
 }

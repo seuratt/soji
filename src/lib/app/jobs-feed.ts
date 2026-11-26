@@ -69,6 +69,9 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   source: "soji" | "tech";
   techId?: string;
   salaryText?: string | null;
+  /** Location text as stored (eligibility list or place) and work mode, for the v2 row's "Remoto · Mundo" (APP-515). */
+  location?: string;
+  remote?: boolean;
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */
@@ -94,6 +97,8 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     status: statusBySlug.get(j.slug) ?? null,
     earlyUntil: j.earlyUntil?.toISOString() ?? null,
     source: "soji" as const,
+    location: j.location,
+    remote: j.remote,
   });
   const techOn = (await getTechSettings()).publicOn;
   const techBase = (t: TechRow) => ({
@@ -107,6 +112,8 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     source: "tech" as const,
     techId: t.id,
     salaryText: t.salaryText,
+    location: t.location,
+    remote: true,
   });
   if (!opts.scored) {
     const tech = techOn ? await loadTechRows({ regions: ["WW", "EU"], take: TECH_FREE_ROWS }) : [];

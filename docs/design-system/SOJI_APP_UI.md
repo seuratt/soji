@@ -786,7 +786,18 @@ Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que a
 | `/app/cv-check` | `/app/profile?check=1` | `profile` (APP-529) |
 
 - **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
-- **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11.
+- **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
+- **Vagas (APP-515):** com `?v2ready=jobs` em desenvolvimento, `/app/jobs` mostra o ecrã v2 (§7.9). Até ao APP-517, o painel da vaga ainda é o v1, montado pela ponte `src/components/app/jobs-v2-bridge.tsx` (fora de `v2/`, porque os ecrãs v2 não podem importar v1). O `V2_SCREENS.jobs` passa a `true` quando a barra (APP-516) e o painel (APP-517) estiverem prontos.
+
+### 7.9 Ecrãs v2 (`v2/screens/`)
+
+Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os ecrãs compõem a biblioteca; não criam estilos próprios, além de utilitários Tailwind com tokens (`text-v2-fg-2`, `font-[550]`). Quando uma peça de ecrã servir a mais de um destino, sobe para `v2/ui/` seguindo o §8.
+
+**Vagas** · `v2/screens/jobs/` · APP-515
+- `JobRow({ job, c, locale, now, locked?, selectable?, selected?, selectDisabled?, onSelectedChange?, onOpen })`: `Row` com título numa linha; meta = empresa · **tarifa** (`formatPay`, fg-2, 550, ou "Tarifa não indicada" em fg-3) · modo e região (`jobWhere`: "Remoto · Mundo", "Remoto · Reino Unido", "Remoto · Áustria, Bélgica +40") · idade (`fmtRelative`). Os chips vão no último item, junto à idade, para o "·" nunca ficar à frente de um chip: "Nova" (< 72 h, `isFreshJob`) ou "Acesso antecipado" (brand, no máximo um) e "Tech & Startups" (neutro). À direita, `EligibilityIcon` (ok/warn/no; `locked` no Grátis) e chevron. A pontuação nunca aparece na linha (vai para o painel, R3.1). A checkbox de comparar (só Pro e trial) fica à esquerda e não abre o painel; com 3 escolhidas, as outras ficam desligadas.
+- `JobsList`: legenda "N vagas · ordenadas por compatibilidade · marca até 3 para comparar" (`jobsCaption`; "mais recentes primeiro" sem perfil ou no Grátis; a dica de comparar só quando se pode marcar), `List` com `.v2-stagger`, "Mostrar mais N" em páginas de 30, vazio por vista (`empty`: `saved`, `prepared` ou `none`, ilustração `jobs-saved`, primário vindo de `emptyAction`) e carregamento com `RowSkeleton` × 6 depois de 300 ms (`loading`).
+- `JobsScreen`: `PageHeader` + `JobsList`, e guarda a seleção para comparar (máx. 3, `COMPARE_MAX`), que a barra de comparar (APP-518) vai ler.
+- Dados: `SojiJob` (`src/lib/app/jobs-feed.ts`) traz agora `location` e `remote`. Regras puras em `src/lib/app/format-pay.ts` e `src/lib/app/job-row.ts`, com testes.
 
 <a id="novo-componente"></a>
 ## 8. Acrescentar um componente
@@ -820,6 +831,7 @@ Um token novo segue o mesmo caminho: valor em claro e escuro em `app-v2.css`, li
   - `fmtRelative(d, locale)`, por exemplo "há 2 dias";
   - `fmtMoney(cêntimos, moeda, locale, { sign })`, por exemplo "1 592,67 €";
   - `fmtHours(minutos, locale)`, por exemplo "3,5 h".
+  - Tarifa de uma vaga: `formatPay(job, locale)` de `src/lib/app/format-pay.ts`, por exemplo "45–60 US$/h", "14 €/h", "$45–60/h" (en), "90–120 k US$/ano"; o período deduz-se do valor (< 1 000 por hora, < 20 000 por mês, acima por ano); nas vagas Tech & Startups mostra o texto do anúncio; sem tarifa devolve `null`.
 - **Proibido:** emoji na interface (incluindo bandeiras de moeda). Ícones só Lucide.
 - **Honestidade:** nenhum texto promete resultados nem mostra contadores inventados.
 

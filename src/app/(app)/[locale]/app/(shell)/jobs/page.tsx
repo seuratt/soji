@@ -6,6 +6,10 @@ import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { JobsFeed } from "@/components/app/jobs-feed";
 import { preparedRefs } from "@/lib/app/job-prep/service";
+import { JobsV2Bridge } from "@/components/app/jobs-v2-bridge";
+import { currentUiVersion } from "@/lib/app/v2-redirect-server";
+import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
+import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /** "SOJI jobs" (spec 2026-11-12 §4): every open job for everyone; score, eligibility, order by profile and alerts for paid plans. */
-export default async function JobsPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function JobsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<SearchInput> }) {
   const l = appLocale((await params).locale);
   const c = JOBS_COPY[l];
   const { account, ent } = await currentAccess();
@@ -27,6 +31,22 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
     appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true } }),
     ent.paid ? preparedRefs(account.id) : {},
   ]);
+  const hasProfile = Array.isArray(profile?.targetRoles) && (profile!.targetRoles as unknown[]).length > 0;
+  // APP-515: the v2 screen once Jobs is marked ready (APP-516/517 flip V2_SCREENS.jobs; development: `?v2ready=jobs`).
+  if ((await currentUiVersion()) === "v2" && screenReady("jobs", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS)) {
+    return (
+      <JobsV2Bridge
+        jobs={jobs}
+        c={c}
+        locale={l}
+        now={new Date().toISOString()}
+        scored={scored}
+        hasProfile={hasProfile}
+        canEdit={ent.can("applications", "edit")}
+        billingHref={appPath(l, "/billing")}
+      />
+    );
+  }
   return (
     <JobsFeed
       jobs={jobs}
@@ -35,7 +55,7 @@ export default async function JobsPage({ params }: { params: Promise<{ locale: s
       alert={pref?.frequency ?? "WEEKLY"}
       canEdit={ent.can("applications", "edit")}
       scored={scored}
-      hasProfile={Array.isArray(profile?.targetRoles) && (profile!.targetRoles as unknown[]).length > 0}
+      hasProfile={hasProfile}
       billingHref={appPath(l, "/billing")}
       profileHref={appPath(l, "/profile")}
       statusLabel={APPLICATIONS_COPY[l].status}

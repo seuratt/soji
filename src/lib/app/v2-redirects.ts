@@ -50,3 +50,16 @@ export function v2RedirectTarget(
   const qs = q.toString();
   return `${appPath(opts.locale, rule.to)}${qs ? `?${qs}` : ""}${rule.hash ? `#${rule.hash}` : ""}`;
 }
+
+/**
+ * `path` with every parameter of `search` kept (utm, ref, `ui`…), minus `drop`, plus `set` (which wins). Used by the
+ * redirects that already apply to everyone (`/matches` → `/jobs?view=foryou`, `/prepare?job=` → `/jobs?job=`, APP-515),
+ * so links from e-mails and notifications keep their tracking and options.
+ */
+export function withQuery(path: string, search: SearchInput, set: Record<string, string> = {}, drop: string[] = []): string {
+  const q = toSearchParams(search);
+  for (const k of drop) q.delete(k);
+  for (const [k, v] of Object.entries(set)) q.set(k, v);
+  const qs = q.toString();
+  return qs ? `${path}?${qs}` : path;
+}

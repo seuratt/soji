@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toSearchParams, v2RedirectTarget, V2_REDIRECTS } from "./v2-redirects";
+import { toSearchParams, v2RedirectTarget, V2_REDIRECTS, withQuery } from "./v2-redirects";
 import { readyOverride, screenReady, V2_SCREENS } from "./v2-screens";
 
 const allReady = { today: true, jobs: true, applications: true, money: true, profile: true };
@@ -57,5 +57,14 @@ describe("v2 screen readiness (APP-512)", () => {
     expect(readyOverride("x=1", "development")).toBeUndefined();
     expect(readyOverride("v2ready=all", "development")).toEqual(allReady);
     expect(readyOverride("v2ready=money,nope", "development")).toEqual({ ...V2_SCREENS, money: true });
+  });
+});
+
+describe("withQuery (APP-515)", () => {
+  it("keeps every parameter, drops and sets", () => {
+    expect(withQuery("/pt/app/jobs", "utm_source=mail&view=all", { view: "foryou" })).toBe("/pt/app/jobs?utm_source=mail&view=foryou");
+    expect(withQuery("/pt/app/jobs", { job: "bad slug", ref: "x" }, { job: "good" }, ["job"])).toBe("/pt/app/jobs?ref=x&job=good");
+    expect(withQuery("/app/jobs", { job: "x" }, {}, ["job"])).toBe("/app/jobs");
+    expect(withQuery("/app/jobs", null)).toBe("/app/jobs");
   });
 });

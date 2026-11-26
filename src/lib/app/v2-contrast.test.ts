@@ -55,6 +55,8 @@ const PAIRS: [string, string, string?][] = [
   ["v2-warn", "v2-warn-soft", "v2-surface"],
   ["v2-danger", "v2-danger-soft", "v2-surface"],
   ["v2-danger", "v2-surface"],
+  ["v2-success", "v2-surface"],
+  ["v2-warn", "v2-surface"],
 ];
 
 function measure(vars: Record<string, string>) {

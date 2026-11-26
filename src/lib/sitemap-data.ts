@@ -4,6 +4,7 @@ import { getRoleEntries } from "@/lib/job-collections";
 import { COUNTRIES } from "@/lib/tax/countries";
 import type { MetadataRoute } from "next";
 import { CLUSTERS } from "@/lib/blog-clusters";
+import { mergedInto } from "@/lib/article-merges";
 import { prisma } from "@/lib/prisma";
 import { routing } from "@/i18n/routing";
 import { getCollections } from "@/lib/job-collections";
@@ -141,6 +142,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     );
   }
   for (const article of articles) {
+    if (mergedInto(article.slug)) continue; // merged duplicates redirect (traffic plan P4)
     out.push(
       ...entries(`blog/${article.slug}`, {
         lastModified: article.updatedAt,

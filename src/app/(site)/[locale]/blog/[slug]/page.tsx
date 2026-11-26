@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { ProCta } from "@/components/pro/pro-promo";
 import { AcademyPromo } from "@/components/academy/academy-promo";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { mergedInto } from "@/lib/article-merges";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -16,7 +17,7 @@ import { Container } from "@/components/container";
 import { JobCard } from "@/components/job-card";
 import { Link } from "@/i18n/navigation";
 import { getArticleBySlug } from "@/lib/articles";
-import { jsonLdString, localizedUrl, pageAlternates, socialImages } from "@/lib/seo";
+import { jsonLdString, localizedPath, localizedUrl, pageAlternates, socialImages } from "@/lib/seo";
 import { extractFaq, hubForGuide } from "@/lib/guides";
 import { getCategory, pick } from "@/lib/job-taxonomy";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
@@ -102,6 +103,9 @@ export default async function ArticlePage({
 }) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
+  // Merged duplicate (traffic plan P4): 301 to the article that absorbed it, in the same language.
+  const target = mergedInto(slug);
+  if (target) permanentRedirect(localizedPath(locale, `blog/${target}`));
 
   const article = await getArticleBySlug(slug, locale);
   if (!article || !article.published) notFound();

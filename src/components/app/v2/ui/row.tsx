@@ -10,12 +10,14 @@ import { cn } from "@/lib/utils";
  * surface-3, inner focus ring. Secondary actions (`hoverActions`) show on hover/focus with a mouse and are always
  * visible on touch screens.
  *
- * Element chosen from the props:
- * - `onClick` or `href`, no inner controls → the whole row is a `<button>` or a Next `<Link>`;
- * - `onClick` or `href` with inner controls (`hoverActions`, or `hasControls` for a checkbox/state button in
- *   `leading`/`trailing`) → a plain `<div>` whose title is the real `<button>`/`<Link>`, stretched over the row with
- *   `::after`. Controls sit above it (z-index), so they never trigger the row and there is no button inside a button
- *   (axe `nested-interactive`). Keyboard: Tab reaches the title (Enter/Space are native), then each control.
+ * One pattern for every clickable row (decided 2026-11-26 after axe `label-content-name-mismatch`, WCAG 2.5.3):
+ * - `onClick` or `href` → a plain `<div>` whose title is the real `<button>`/Next `<Link>`, stretched over the row
+ *   with `::after`, so a click anywhere on the row triggers it and Cmd+click opens links in a new tab. Meta, trailing
+ *   and actions stay outside the control: its name is exactly its visible text (the title) and the meta and the
+ *   trailing status are its description (`aria-describedby`). Controls (`hoverActions`, a checkbox or state button in
+ *   `leading`/`trailing`) sit above the stretched target (z-index), so they never trigger the row and there is no
+ *   button inside a button (axe `nested-interactive`). Keyboard: Tab reaches the title (Enter/Space are native),
+ *   then each control. Hover, pressed and focus are drawn on the row.
  * - neither → a static `<div>` (no hover, no cursor).
  * Wrap a custom control that is not a button/link/input in `<RowControl>` so it sits above the stretched target.
  */
@@ -35,7 +37,7 @@ type RowProps = {
   actionLabel?: React.ReactNode;
   hoverActions?: React.ReactNode;
   chevron?: boolean;
-  /** The row holds interactive controls in `leading`/`trailing` (checkbox, state button). */
+  /** Kept for compatibility: every clickable row now uses the stretched title, with or without inner controls. */
   hasControls?: boolean;
   /** Kit and screenshot bank only. */
   force?: RowForce;
@@ -53,13 +55,15 @@ export function RowControl({ children, className }: { children: React.ReactNode;
   );
 }
 
-export function Row({ href, onClick, leading, title, titleText, meta, trailing, actionLabel, hoverActions, chevron, hasControls, force, className, "aria-label": ariaLabel, ...rest }: RowProps) {
+export function Row({ href, onClick, leading, title, titleText, meta, trailing, actionLabel, hoverActions, chevron, hasControls: _hasControls, force, className, "aria-label": ariaLabel, ...rest }: RowProps) {
   const baseId = React.useId();
   const titleId = `${baseId}t`;
   const metaId = `${baseId}m`;
   const trailingId = `${baseId}r`;
+  void _hasControls;
   const actionable = Boolean(onClick || href);
-  const stretched = actionable && Boolean(hoverActions || hasControls);
+  // Every clickable row uses the stretched title (no "whole row is a button/link" variant any more).
+  const stretched = actionable;
   const nativeTitle = titleText ?? (typeof title === "string" ? title : undefined);
 
   // One item: plain text that wraps normally (no shifted box, no clip).
@@ -142,20 +146,6 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
     "data-force": force,
   };
 
-  if (actionable && !stretched && href) {
-    return (
-      <Link href={href} {...(common as object)} {...a11y} onClick={onClick as React.MouseEventHandler<HTMLAnchorElement> | undefined}>
-        {body}
-      </Link>
-    );
-  }
-  if (actionable && !stretched) {
-    return (
-      <button type="button" {...(common as object)} {...a11y} onClick={onClick as React.MouseEventHandler<HTMLButtonElement> | undefined}>
-        {body}
-      </button>
-    );
-  }
   return <div {...(common as object)}>{body}</div>;
 }
 

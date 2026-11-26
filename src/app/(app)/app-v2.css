@@ -504,18 +504,15 @@
 .soji-app[data-ui="v2"] .v2-row[data-interactive] { cursor: pointer; touch-action: manipulation; }
 .soji-app[data-ui="v2"] .v2-row[data-interactive]:hover,
 .soji-app[data-ui="v2"] .v2-row[data-force="hover"] { background: var(--v2-surface-2); }
-.soji-app[data-ui="v2"] .v2-row[data-interactive]:not([data-stretched]):active,
 .soji-app[data-ui="v2"] .v2-row[data-stretched]:has(.v2-row-hit:active),
 .soji-app[data-ui="v2"] .v2-row[data-force="press"] { background: var(--v2-surface-3); }
 /* fg-3 on surface-3 is 4.35:1; while pressed the secondary text steps up to fg-2 so it stays AA. */
-.soji-app[data-ui="v2"] .v2-row[data-interactive]:not([data-stretched]):active .v2-row-meta,
 .soji-app[data-ui="v2"] .v2-row[data-stretched]:has(.v2-row-hit:active) .v2-row-meta,
 .soji-app[data-ui="v2"] .v2-row[data-force="press"] .v2-row-meta,
 .soji-app[data-ui="v2"] .v2-row[data-force="press"] .v2-row-dot { color: var(--v2-fg-2); }
-.soji-app[data-ui="v2"] .v2-row[data-interactive]:not([data-stretched]):focus-visible,
 .soji-app[data-ui="v2"] .v2-row[data-stretched]:has(.v2-row-hit:focus-visible),
 .soji-app[data-ui="v2"] .v2-row[data-force="focus"] { outline: 2px solid var(--v2-brand); outline-offset: -2px; }
-/* Stretched target (rows with inner controls): the title button/link covers the row; controls sit above it. */
+/* Stretched target (every clickable row): the title button/link covers the row; controls sit above it. */
 .soji-app[data-ui="v2"] .v2-row-hit {
   display: block;
   min-width: 0;
@@ -532,8 +529,10 @@
   outline: none;
   -webkit-tap-highlight-color: transparent;
 }
-.soji-app[data-ui="v2"] .v2-row-hit::after { content: ""; position: absolute; inset: 0; }
-.soji-app[data-ui="v2"] .v2-row[data-stretched] :is(button, a, input, select, textarea, label, [role="checkbox"], [role="switch"], [data-row-control]):not(.v2-row-hit) { position: relative; z-index: 1; }
+/* z-index 1: the target covers positioned content in the row (the meta items are position:relative for the separators);
+   inner controls sit above it at z-index 2. */
+.soji-app[data-ui="v2"] .v2-row-hit::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.soji-app[data-ui="v2"] .v2-row[data-stretched] :is(button, a, input, select, textarea, label, [role="checkbox"], [role="switch"], [data-row-control]):not(.v2-row-hit) { position: relative; z-index: 2; }
 .soji-app[data-ui="v2"] .v2-row-leading { display: flex; align-items: center; flex-shrink: 0; }
 .soji-app[data-ui="v2"] .v2-row-main { flex: 1; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-row-title {

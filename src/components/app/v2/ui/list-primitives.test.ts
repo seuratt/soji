@@ -14,10 +14,21 @@ const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticM
 const noop = () => {};
 
 describe("Row element kind (APP-505)", () => {
-  it("onClick without inner controls is a <button>", () => {
-    const out = html(h(Row, { title: "A", onClick: noop }));
-    expect(out).toMatch(/^<button type="button" class="v2-row"/);
-    expect(out).toContain("data-interactive");
+  it("every clickable row is a plain div whose title is the stretched control (no whole-row button/link)", () => {
+    for (const props of [{ onClick: noop }, { href: "/app/jobs" }]) {
+      const out = html(h(Row, { title: "A", meta: ["Mercor", "há 2 dias"], trailing: "ok", ...props }));
+      expect(out).toMatch(/^<div class="v2-row"[^>]*data-interactive=""[^>]*data-stretched=""/);
+      expect(out).not.toMatch(/^<(button|a)\b/);
+      // The control holds only the title, so its name equals its visible text (WCAG 2.5.3 Label in Name).
+      expect(out).toMatch(/<(button type="button"|a) class="v2-row-hit"[^>]*><span class="v2-row-title" id="[^"]+"[^>]*>A<\/span><\/(button|a)>/);
+    }
+  });
+
+  it("a row without onClick or href is static", () => {
+    const out = html(h(Row, { title: "A", meta: ["m"] }));
+    expect(out).toMatch(/^<div class="v2-row"/);
+    expect(out).not.toContain("data-interactive");
+    expect(out).not.toContain("v2-row-hit");
   });
 
   it("with inner controls the row is a plain div and the title is the stretched button (no nested interactive)", () => {
@@ -64,7 +75,7 @@ describe("Row element kind (APP-505)", () => {
     expect(out).toContain('<span class="v2-row-mi-text"><b>45 US$/h</b></span>');
   });
 
-  it("accessible name is the title; meta and trailing are the description (button, link and stretched)", () => {
+  it("accessible name is the title; meta and trailing are the description (button, link, with controls)", () => {
     const cases = [
       h(Row, { title: "T", onClick: noop, meta: ["m"], trailing: "s" }),
       h(Row, { title: "T", href: "/x", meta: ["m"], trailing: "s" }),

@@ -974,7 +974,7 @@ Verifica:
 - [ ] Estados vazio, a carregar e erro tratados.
 - [ ] Textos em todas as línguas (`copy.test.ts` passa).
 - [ ] `npx tsc --noEmit`, `npm run lint` e `npm test` a passar.
-- [ ] `node scripts/ux/shots.mjs --ticket <ID> --phase depois --routes <rotas> --accounts pro,free --ui v2`: 0 overflow, 0 texto abaixo de 12 px, 0 violações axe (WCAG 2.0, 2.1 e 2.2) nas 6 variantes.
+- [ ] `node scripts/ux/shots.mjs --ticket <ID> --phase depois --routes <rotas> --accounts pro,free --ui v2`: 0 overflow, 0 texto abaixo de 12 px, 0 violações axe (WCAG 2.0, 2.1 e 2.2) nas 6 variantes. Única exceção (decisão do Lead, APP-518): um `target-size` em que tudo o que tapa o alvo é a `FloatingBar`, a barra inferior ou o + do shell não conta como falha (o conteúdo passa por baixo dessas camadas e o alvo fica alcançável), mas fica no `report.json` como `axeAccepted` / `accepted:floating-layer`.
 - [ ] Componente novo? Demo no kit, secção neste documento e testes (§8).
 - [ ] Mudou um componente, token, hook ou padrão? Este documento foi atualizado no mesmo commit.
 - [ ] Revisão de design do Lead Designer registada no ticket.

@@ -6,7 +6,12 @@
  * screenshots and writes report.json (merged across runs into the same folder, see mergeReport) with automatic checks:
  *   (a) horizontal overflow  (elements past the viewport, ignoring content clipped by an overflow-x auto/scroll/hidden ancestor)
  *   (b) visible text under 12 px
- *   (c) axe (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa; no best-practice): serious + critical violations
+ *   (c) axe (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa; no best-practice): serious + critical violations.
+ *       One narrow, documented exception (Lead decision, APP-518): a `target-size` node is accepted when EVERY node axe
+ *       relates to it (the elements that obscure or crowd it) is the v2 FloatingBar or the shell bottom bar/+ button
+ *       (FLOATING_LAYERS). Content scrolls out from under these sticky/fixed layers, so the target stays fully reachable
+ *       (WCAG 2.5.8 judges the target). Accepted nodes are not failures but stay visible in report.json as
+ *       `axeAccepted: [{ id, reason: "accepted:floating-layer", ... }]`. Every other target-size result still fails.
  *   (d) window.confirm calls (stubbed to return false, so nothing destructive is confirmed; reported, not a failure)
  *   (e) page height
  * Exits 1 if (a), (b) or (c) fail on any capture.
@@ -184,6 +189,44 @@ function pageChecks({ ignore, scopeMain }) {
 const prisma = new PrismaClient();
 const created = [];
 const restore = [];
+/** Sticky/fixed layers that content scrolls out from under (see the (c) note at the top). */
+const FLOATING_LAYERS = ".v2-fbar, .v2-tabbar, .v2-fab";
+
+/**
+ * Splits serious axe violations into failures and target-size nodes accepted because only a floating layer obscures
+ * them. A node is accepted only if it has related nodes and every one of them resolves inside FLOATING_LAYERS.
+ */
+async function splitFloatingLayer(page, violations) {
+  const bad = [];
+  const accepted = [];
+  for (const v of violations) {
+    if (v.id !== "target-size") {
+      bad.push(v);
+      continue;
+    }
+    const keep = [];
+    for (const n of v.nodes) {
+      const related = [...(n.any ?? []), ...(n.all ?? []), ...(n.none ?? [])].flatMap((c) => c.relatedNodes ?? []).map((r) => r.target);
+      const allFloating =
+        related.length > 0 &&
+        (await page.evaluate(
+          ({ targets, sel }) =>
+            targets.every((t) => {
+              // axe's selector may be short (".v2-btn--ghost"): accept only if EVERY element it matches is in a floating
+              // layer, so an ambiguous selector can never excuse a node obscured by something else.
+              const els = [...document.querySelectorAll(Array.isArray(t) ? t[t.length - 1] : t)];
+              return els.length > 0 && els.every((el) => el.closest(sel));
+            }),
+          { targets: related, sel: FLOATING_LAYERS },
+        ));
+      if (allFloating) accepted.push({ id: v.id, reason: "accepted:floating-layer", target: n.target?.join(" "), obscuredBy: related.map((t) => (Array.isArray(t) ? t.join(" ") : t)) });
+      else keep.push(n);
+    }
+    if (keep.length) bad.push({ ...v, nodes: keep });
+  }
+  return { bad, accepted };
+}
+
 const report = { ticket, phase, outDir, base, ui, routes, accounts, axeTags: AXE_TAGS, ignoreSelector, scope: scopeMain ? "main" : "page", startedAt: new Date().toISOString(), captures: [] };
 let failed = false;
 let browser;
@@ -270,7 +313,9 @@ try {
           if (scopeMain) axe = axe.include("#app-main");
           if (ignoreSelector) axe = axe.exclude(ignoreSelector);
           const result = await axe.analyze();
-          const bad = result.violations.filter((x) => x.impact === "serious" || x.impact === "critical");
+          const serious = result.violations.filter((x) => x.impact === "serious" || x.impact === "critical");
+          const { bad, accepted } = await splitFloatingLayer(page, serious);
+          cap.axeAccepted = accepted;
           cap.axe = bad.map((x) => ({ id: x.id, impact: x.impact, nodes: x.nodes.length, sample: x.nodes[0]?.target?.join(" ") }));
           cap.axeCount = bad.length;
           cap.confirmCalls = await page.evaluate(() => window.__confirmCalls || 0);

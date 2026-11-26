@@ -10,6 +10,7 @@ import { AlertCapture } from "@/components/alert-capture";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { JobCard } from "@/components/job-card";
 import { ShareButtons } from "@/components/share-buttons";
+import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { TrackLink } from "@/components/track-link";
 import { SaveJobButton } from "@/components/save-job-button";
 import { JobTrackButtons } from "@/components/app/job-track-buttons";
@@ -327,6 +328,15 @@ export default async function JobDetailPage({
               </span>
             )}
           </div>
+          <WhatsAppShareButton
+            className="mt-5"
+            locale={locale}
+            url={path}
+            title={job.translation?.title ?? job.slug}
+            pay={salary}
+            where={{ remote: job.remote, worldwide: place.worldwide, label: place.label }}
+            content="job-page"
+          />
 
           {/* Mobile: the aside with the apply button sits below the description, so offer it at the top as well. */}
           <TrackLink

@@ -5,8 +5,9 @@ import { ROLE_BY_SLUG, matchesRole, type JobRole } from "./job-roles";
  * now and link to the hub (traffic plan S1). The map lives in code, not in the article content: article slug -> hub.
  */
 export const ARTICLE_HUBS: Record<string, { kind: "role"; slug: string; messageKey?: string }> = {
-  // The VA hub is mostly customer-support AI-training roles: the block says so (blog.hubBannerVa).
-  "virtual-assistant-jobs-where-to-find-and-how-to-land-one-1": { kind: "role", slug: "virtual-assistant", messageKey: "hubBannerVa" },
+  // The live supply behind "virtual assistant jobs" is remote customer-support work, so the VA guide points to that hub and
+  // says so (blog.hubBannerVa). QA decision 2026-11-26.
+  "virtual-assistant-jobs-where-to-find-and-how-to-land-one-1": { kind: "role", slug: "customer-service", messageKey: "hubBannerVa" },
 };
 
 type BannerJob = { englishTitle: string };

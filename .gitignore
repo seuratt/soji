@@ -57,3 +57,4 @@ scripts/ux/.shots-state.json
 scripts/ux/.job-panel-state.json
 scripts/ux/.apps-state.json
 scripts/ux/.billing-state.json
+scripts/ux/.demo-seed-state.json

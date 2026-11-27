@@ -20,7 +20,8 @@ import { useUpgrade } from "@/components/app/v2/trial/trial-dialog";
 import { calendarRange, createReminders, deleteReminder, occurrenceAction } from "@/app/actions/app-reminders";
 import { monthGrid } from "@/lib/app/calendar";
 import { DEFAULT_CATEGORIES, templateStart, type Template } from "@/lib/app/reminders/templates";
-import { CAL_KINDS, byDay, calRange, filterItems, gridKey, seriesToInput, shiftMonth, type CalView, type ListMode, type SeriesRowV2 } from "@/lib/app/calendar-v2";
+import { addDays } from "@/lib/app/calendar";
+import { CAL_KINDS, weekStart, byDay, calRange, filterItems, gridKey, seriesToInput, shiftMonth, type CalView, type ListMode, type SeriesRowV2 } from "@/lib/app/calendar-v2";
 import type { CalItem, CalKind } from "@/lib/app/reminders/service";
 import type { CalendarCopy } from "@/lib/app/copy-calendar";
 import type { SecondaryV2Copy } from "@/lib/app/copy-secondary-v2";
@@ -106,6 +107,11 @@ export function CalendarScreen({
   const m0 = Number(anchor.slice(5, 7)) - 1;
   const grid = monthGrid(y, m0);
   const monthTitle = fmt(`${y}-${String(m0 + 1).padStart(2, "0")}-15`, { month: "long", year: "numeric" });
+  const wk = weekStart(anchor);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
+  // "23 nov – 29 nov 2026" (Intl gives "23/11" for day + short month in pt-PT, so the parts are joined by hand).
+  const dm = (iso: string) => `${fmt(iso, { day: "numeric" })} ${fmt(iso, { month: "short" })}`;
+  const weekTitle = `${dm(weekDays[0]!)} – ${dm(weekDays[6]!)} ${weekDays[6]!.slice(0, 4)}`;
   const count = (n: number) => (n === 1 ? v.dayCount.one : v.dayCount.other.replace("{n}", String(n)));
   const kindLabel = (i: CalItem) => (i.kind === "reminder" ? catName(i.categoryId) || c.kinds.reminder : c.one[i.kind]);
 
@@ -214,6 +220,7 @@ export function CalendarScreen({
           onChange={setView}
           options={[
             { value: "month", label: v.month },
+            { value: "week", label: v.week },
             { value: "list", label: v.list },
           ]}
         />
@@ -229,16 +236,25 @@ export function CalendarScreen({
           />
         ) : (
           <div className="v2-cal-nav">
-            <Button variant="icon" aria-label={c.prev} onClick={() => setAnchor(shiftMonth(anchor, -1))}>
+            <Button variant="icon" aria-label={c.prev} onClick={() => setAnchor(view === "week" ? addDays(anchor, -7) : shiftMonth(anchor, -1))}>
               <ChevronLeft aria-hidden="true" />
             </Button>
             <h2 className="v2-heading v2-cal-month" aria-live="polite">
-              {monthTitle}
+              {view === "week" ? weekTitle : monthTitle}
             </h2>
-            <Button variant="icon" aria-label={c.next} onClick={() => setAnchor(shiftMonth(anchor, 1))}>
+            <Button variant="icon" aria-label={c.next} onClick={() => setAnchor(view === "week" ? addDays(anchor, 7) : shiftMonth(anchor, 1))}>
               <ChevronRight aria-hidden="true" />
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => pick(today, true)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (view === "week") {
+                  setAnchor(today);
+                  setSelected(today);
+                } else pick(today, true);
+              }}
+            >
               {c.today}
             </Button>
           </div>
@@ -294,6 +310,21 @@ export function CalendarScreen({
           <Section title={fmt(selected, { weekday: "long", day: "numeric", month: "long" })} meta={dayItems.length ? count(dayItems.length) : undefined} className="v2-cal-daylist">
             {dayItems.length ? <List>{dayItems.map((i) => itemRow(i))}</List> : <p className="v2-meta">{c.emptyDay}</p>}
           </Section>
+        </div>
+      ) : view === "week" ? (
+        <div className="v2-cal-week" aria-label={weekTitle} role="group">
+          {weekDays.map((d) => {
+            const list = days.get(d) ?? [];
+            return (
+              <section key={d} className="v2-cal-wday" data-today={d === today ? "" : undefined}>
+                <h3 className="v2-label v2-cal-wday-h">
+                  <span>{`${fmt(d, { weekday: "long" })}, ${dm(d)}`}</span>
+                  {list.length > 0 && <span className="v2-meta">{count(list.length)}</span>}
+                </h3>
+                {list.length ? <List>{list.map((i) => itemRow(i))}</List> : <p className="v2-meta">{c.emptyDay}</p>}
+              </section>
+            );
+          })}
         </div>
       ) : (
         <Section title={c.list[mode]}>{listItems.length ? <List>{listItems.map((i) => itemRow(i, true))}</List> : <EmptyState title={c.list.empty} headingLevel={3} />}</Section>

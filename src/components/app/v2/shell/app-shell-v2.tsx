@@ -28,6 +28,7 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, 
 import { CaptureProvider, useCapture } from "../capture/capture-provider";
 import { appWidthFor } from "../hooks/use-app-width";
 import { activeDestination, destinations, type DestinationKey } from "./nav-config";
+import { PageTitleProvider, shellTitle } from "../hooks/page-title";
 import { CommandPaletteV2 } from "./command-palette-v2";
 import { UpgradeProvider, type UpgradeConfig } from "../trial/trial-dialog";
 import { NotificationsBellV2 } from "./notifications-bell-v2";
@@ -203,10 +204,14 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   }, [pathname]);
 
   const label = (k: DestinationKey) => c.nav[k];
-  const title = active ? label(active) : "";
+  const [pageTitle, setPageTitle] = React.useState<string | null>(null);
+  const titleCtx = React.useMemo(() => ({ set: setPageTitle }), []);
+  const root = active ? destinations(base).find((d) => d.key === active)!.href : null;
+  const title = shellTitle({ destinationLabel: active ? label(active) : null, atDestinationRoot: !!root && pathname.replace(/\/$/, "") === root.replace(/\/$/, ""), pageTitle });
   const meProps = { c, base, user, hidden, signOut, planLabel };
 
   return (
+    <PageTitleProvider value={titleCtx}>
     <div ref={shellRef} className="v2-shell">
       <a href="#app-main" className="v2-skip">{c.top.skip}</a>
       <div className="v2-shell-grid" data-collapsed={collapsed ? "" : undefined}>
@@ -306,6 +311,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
       </button>
       <CommandPaletteV2 locale={locale} base={base} hidden={hidden} locked={upgrade?.lockedTools} />
     </div>
+    </PageTitleProvider>
   );
 }
 

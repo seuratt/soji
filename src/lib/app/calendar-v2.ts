@@ -7,7 +7,7 @@ import type { Unit } from "./reminders/engine";
  * Pure helpers of Agenda v2 (APP-532 part A). Kept out of the screen so the month maths, filters and the "undo a delete"
  * re-creation are tested without a browser.
  */
-export type CalView = "month" | "list";
+export type CalView = "month" | "week" | "list";
 export type ListMode = "upcoming" | "past";
 
 export type SeriesRowV2 = {
@@ -31,8 +31,17 @@ export type SeriesRowV2 = {
 
 export const CAL_KINDS: CalKind[] = ["reminder", "interview", "test", "followup", "payment", "workEnd", "match"];
 
-/** The dates a view loads: the 6-week month grid around `anchor`, or a year ahead / behind for the list. */
+/** Monday of the week that holds `iso`. */
+export function weekStart(iso: string): string {
+  return addDays(iso, -((new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7));
+}
+
+/** The dates a view loads: the 6-week month grid around `anchor`, its Monday-to-Sunday week, or a year ahead / behind for the list. */
 export function calRange(view: CalView, anchor: string, mode: ListMode, today: string): [string, string] {
+  if (view === "week") {
+    const start = weekStart(anchor);
+    return [start, addDays(start, 6)];
+  }
   if (view === "list") return mode === "upcoming" ? [today, addDays(today, 365)] : [addDays(today, -365), addDays(today, -1)];
   const grid = monthGrid(Number(anchor.slice(0, 4)), Number(anchor.slice(5, 7)) - 1);
   return [grid[0]!.iso, grid[41]!.iso];

@@ -35,6 +35,7 @@ const en = {
   calendar: {
     view: "View",
     month: "Month",
+    week: "Week",
     list: "List",
     monthPicker: "Go to month",
     kindFilter: "Type",
@@ -88,6 +89,7 @@ const pt: C = {
   calendar: {
     view: "Vista",
     month: "Mês",
+    week: "Semana",
     list: "Lista",
     monthPicker: "Ir para o mês",
     kindFilter: "Tipo",
@@ -139,6 +141,7 @@ const es: C = {
   calendar: {
     view: "Vista",
     month: "Mes",
+    week: "Semana",
     list: "Lista",
     monthPicker: "Ir al mes",
     kindFilter: "Tipo",

@@ -709,6 +709,8 @@ Uma só porta para registar um ganho, horas, uma candidatura ou um lembrete, a p
 <a id="shell"></a>
 ### Shell · `v2/shell/app-shell-v2.tsx` · APP-511
 
+- **Título da barra de topo no telemóvel** (APP-532 A): na página de um destino, o nome do destino; numa sub-página (Agenda em Candidaturas, ferramentas do Dinheiro) ou numa página da conta (Definições, Ajuda), o título da própria página. O `PageHeader` comunica o seu título (texto) pelo contexto `PageTitleProvider` / `useReportPageTitle` (`v2/hooks/page-title.ts`); a regra é pura (`shellTitle`) e testada.
+
 O shell é a moldura de todas as páginas da App em v2: navegação com 5 destinos, barra de topo, barra inferior, botão + e menu da conta. Os ecrãs **não** o usam diretamente: o layout `(shell)` escolhe-o quando a conta vê o v2 e passa-lhe os dados (plano, nota, contagens). Os ecrãs só escrevem o conteúdo da página.
 
 - **Destinos** (`v2/shell/nav-config.ts`): Hoje, Vagas, Candidaturas, Dinheiro e Perfil, iguais no telemóvel e no computador. `destinations(base)` lista-os e `activeDestination(pathname, base)` diz qual está ativo, incluindo as sub-rotas (`/calendar` e `/interview` contam como Candidaturas; `/platforms`, `/vault`… como Dinheiro; `/cv` e `/cv-check` como Perfil). Plano, Definições, Ajuda e Academy vivem no menu da conta.
@@ -1142,7 +1144,8 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 
 #### Agenda · `v2/screens/calendar/` · APP-532 A
 
-- **Barra:** `Segmented` Mês · Lista; no mês, ← mês →, o nome do mês e "Hoje"; na lista, Próximos · Passados; filtros de tipo e categoria em `Select`.
+- **Barra:** `Segmented` Mês · Semana · Lista; no mês e na semana, ← → (um mês ou uma semana), o título e "Hoje"; na lista, Próximos · Passados; filtros de tipo e categoria em `Select`.
+- **Semana** (revisão do Lead): os 7 dias de segunda a domingo (`weekStart`, `calRange("week")`), cada um com o seu título (hoje em brand-text) e as mesmas linhas da lista do dia. A vista Ano do v1 saiu (pouco valor; decisão do Lead).
 - **Grelha do mês:** dias de 40 px (botões com `aria-pressed`, `aria-current="date"` em hoje), hoje em brand-text, o dia escolhido sólido (fg; no escuro surface-3 + fg), até 3 pontos de cor por dia (`StatusDot` com `categoryDot`). Setas, Home e End mudam de dia (`gridKey`, puro em `src/lib/app/calendar-v2.ts`), com uma só paragem de Tab. A lista do dia escolhido vem logo por baixo, em `Section` + `List`.
 - **Detalhe:** diálogo com a data, notas, fonte oficial e as ações do lembrete (Marcar feito com Desfazer, Adiar num `Menu`, Saltar, Editar) ou "Abrir" para os outros tipos.
 - **Lembretes:** o formulário do v1 refeito com a biblioteca (`ReminderDialog`), as mesmas ações. Apagar uma série tem Desfazer, que a recria com os mesmos campos (`seriesToInput`; as marcas de cada ocorrência não voltam). Modelos, categorias (amostras de cor com `role="radio"`) e o link ICS no ⋯ do cabeçalho.

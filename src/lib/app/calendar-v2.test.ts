@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byDay, calRange, filterItems, gridKey, leadOf, seriesToInput, shiftMonth, type SeriesRowV2 } from "./calendar-v2";
+import { weekStart, byDay, calRange, filterItems, gridKey, leadOf, seriesToInput, shiftMonth, type SeriesRowV2 } from "./calendar-v2";
 import type { CalItem } from "./reminders/service";
 
 const item = (p: Partial<CalItem>): CalItem => ({ id: "x", kind: "reminder", date: "2026-11-27", time: null, title: "T", color: "slate", ...p });
@@ -7,6 +7,12 @@ const item = (p: Partial<CalItem>): CalItem => ({ id: "x", kind: "reminder", dat
 describe("calendar v2 helpers (APP-532)", () => {
   it("month range is the 6-week grid, Monday first", () => {
     expect(calRange("month", "2026-11-27", "upcoming", "2026-11-27")).toEqual(["2026-10-26", "2026-12-06"]);
+  });
+  it("week range is Monday to Sunday around the anchor", () => {
+    expect(calRange("week", "2026-11-27", "upcoming", "2026-11-27")).toEqual(["2026-11-23", "2026-11-29"]);
+    expect(weekStart("2026-11-23")).toBe("2026-11-23");
+    expect(weekStart("2026-11-29")).toBe("2026-11-23");
+    expect(calRange("week", "2027-01-01", "upcoming", "2026-11-27")).toEqual(["2026-12-28", "2027-01-03"]);
   });
   it("list ranges look a year ahead or behind", () => {
     expect(calRange("list", "2026-11-27", "upcoming", "2026-11-27")).toEqual(["2026-11-27", "2027-11-27"]);

@@ -2494,3 +2494,11 @@
 .soji-app[data-ui="v2"] .v2-swatch--violet { background: var(--v2-cat-violet); }
 .soji-app[data-ui="v2"] .v2-swatch--slate { background: var(--v2-cat-slate); }
 .soji-app[data-ui="v2"] .v2-swatch--orange { background: var(--v2-cat-orange); }
+
+/* Agenda v2 · Semana (APP-532 A Lead review): seven days, each a heading and its rows. */
+.soji-app[data-ui="v2"] .v2-cal-week { display: grid; gap: 20px; margin-top: 24px; max-width: 720px; }
+.soji-app[data-ui="v2"] .v2-cal-wday { display: grid; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-cal-wday-h { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.soji-app[data-ui="v2"] .v2-cal-wday-h > span:first-child::first-letter { text-transform: uppercase; }
+.soji-app[data-ui="v2"] .v2-cal-wday[data-today] .v2-cal-wday-h > span:first-child { color: var(--v2-brand-text); font-weight: 650; }
+.soji-app[data-ui="v2"] .v2-cal-wday > .v2-meta { margin: 0; }

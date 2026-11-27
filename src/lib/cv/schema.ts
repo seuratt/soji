@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CV_DOC_LIMITS as CL } from "./cv-limits";
 
 const Severity = z.enum(["critical", "warning", "info"]);
 
@@ -122,8 +123,8 @@ export const CvAnalysisResult = z.object({
   /** Where the analyst's own read of the original CV differs from the checker's (ENGINE_REPORT): a finding it does not agree with, or something the checker missed. For the reviewer only; the customer never sees it. */
   engineDisagreements: z.array(z.object({ kind: z.enum(["disagree", "missed"]), id: z.string().max(40), note: z.string().max(300), evidenceQuote: z.string().max(200).optional() })).max(15).optional(),
   improvedCv: z.object({
-    headline: z.string().max(120),
-    summary: z.string().max(600),
+    headline: z.string().max(CL.headline),
+    summary: z.string().max(CL.summary),
     experience: z
       .array(
         z.object({
@@ -132,12 +133,12 @@ export const CvAnalysisResult = z.object({
           start: z.string().max(20),
           end: z.string().max(20),
           location: z.string().max(80).optional(),
-          bullets: z.array(z.string().max(300)).max(8),
+          bullets: z.array(z.string().max(CL.bulletLength)).max(CL.bullets),
         }),
       )
-      .max(12),
+      .max(CL.roles),
     education: z.array(z.object({ institution: z.string().max(140), degree: z.string().max(140), year: z.string().max(20).optional() })).max(8),
-    skills: z.array(z.string().max(60)).max(30),
+    skills: z.array(z.string().max(CL.skillLength)).max(CL.skills),
     languages: z.array(z.object({ language: z.string().max(40), level: z.string().max(40) })).max(8),
     certifications: z.array(z.string().max(140)).max(12),
     links: z.array(z.string().max(200)).max(6),

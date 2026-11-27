@@ -26,12 +26,16 @@ export const SheetClose = SheetPrimitive.Close;
 export function SheetContent({
   className,
   children,
+  size = "default",
   onOpenAutoFocus,
   onCloseAutoFocus,
   onInteractOutside,
   onFocusOutside,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Content>) {
+}: React.ComponentProps<typeof SheetPrimitive.Content> & {
+  /** `wide` (APP-532 D): up to 1160 px, for an editor with a live preview beside it. Full screen below 900 px either way. */
+  size?: "default" | "wide";
+}) {
   const ref = React.useRef<HTMLDivElement>(null);
   const returnTo = React.useRef<HTMLElement | null>(null);
   return (
@@ -39,7 +43,7 @@ export function SheetContent({
       <SheetPrimitive.Overlay className="v2-scrim" />
       <SheetPrimitive.Content
         ref={ref}
-        className={cn("v2-sheet", className)}
+        className={cn("v2-sheet", size === "wide" && "v2-sheet--wide", className)}
         aria-modal="true"
         // A pending "Desfazer" toast stays usable above the layer (APP-513 QA F2).
         onInteractOutside={withToastGuard(onInteractOutside)}

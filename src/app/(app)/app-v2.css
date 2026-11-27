@@ -89,6 +89,16 @@
   --v2-cat-violet: #8b5cf6;
   --v2-cat-slate: #64748b;
   --v2-cat-orange: #f97316;
+  /* CV preview paper (APP-532 D): the page stays white in both themes, like the PDF. Accents follow the five models. */
+  --v2-paper: #ffffff;
+  --v2-paper-fg: #0f172a;
+  --v2-paper-muted: #64748b;
+  --v2-paper-rule: #cbd5e1;
+  --v2-cv-classic: #2f5fe0;
+  --v2-cv-compact: #1f2937;
+  --v2-cv-modern: #1f2937;
+  --v2-cv-executive: #334155;
+  --v2-cv-minimal: #000000;
 
   /* Radii */
   --v2-r-sm: 8px;
@@ -1251,8 +1261,12 @@
 .soji-app[data-ui="v2"] {
   --v2-z-scrim: 40;
   --v2-z-layer: 41;
-  /* An AlertDialog over a v1 modal (shadcn z-50) during the migration (APP-530 bridge: the v1 CV editor). */
-  --v2-z-stacked: 70;
+  /* Layer scale (APP-532 D QA M4): sheet < dialog < alert < menu < toast. Each modal brings its own scrim, so a
+     dialog or an alert opened over a sheet dims it. */
+  --v2-z-dialog-scrim: 50;
+  --v2-z-dialog: 51;
+  --v2-z-alert-scrim: 54;
+  --v2-z-alert: 55;
   --v2-z-menu: 60;
   --v2-z-toast: 80;
   --v2-toast-bg: #111114;
@@ -1289,8 +1303,6 @@
   z-index: var(--v2-z-scrim);
   background: var(--v2-scrim);
 }
-.soji-app[data-ui="v2"] .v2-scrim.v2-scrim--stacked { z-index: var(--v2-z-stacked); }
-.soji-app[data-ui="v2"] .v2-dialog.v2-alert--stacked { z-index: calc(var(--v2-z-stacked) + 1); }
 .soji-app[data-ui="v2"] .v2-scrim[data-state="open"] { animation: v2-scrim-in var(--v2-dur-base) var(--v2-ease-out); }
 .soji-app[data-ui="v2"] .v2-scrim[data-state="closed"] { animation: v2-scrim-out var(--v2-dur-exit) var(--v2-ease-in) forwards; }
 
@@ -1315,6 +1327,8 @@
 }
 .soji-app[data-ui="v2"] .v2-sheet[data-state="open"] { animation: v2-from-right var(--v2-dur-slow) var(--v2-ease-out); }
 .soji-app[data-ui="v2"] .v2-sheet[data-state="closed"] { animation: v2-to-right var(--v2-dur-exit) var(--v2-ease-in) forwards; }
+/* Wide sheet (APP-532 D): an editor with a live preview beside it. Full screen below 900 px like any sheet. */
+.soji-app[data-ui="v2"] .v2-sheet.v2-sheet--wide { width: min(1160px, calc(100vw - 48px)); }
 .soji-app[data-ui="v2"] .v2-sheet-h {
   display: flex;
   align-items: flex-start;
@@ -1337,10 +1351,13 @@
   background: var(--v2-surface-raised);
 }
 
+.soji-app[data-ui="v2"] .v2-scrim.v2-scrim--dialog { z-index: var(--v2-z-dialog-scrim); }
+.soji-app[data-ui="v2"] .v2-scrim.v2-scrim--alert { z-index: var(--v2-z-alert-scrim); }
+
 /* Dialog: desktop centred */
 .soji-app[data-ui="v2"] .v2-dialog {
   position: fixed;
-  z-index: var(--v2-z-layer);
+  z-index: var(--v2-z-dialog);
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
@@ -2664,3 +2681,94 @@
 .soji-app[data-ui="v2"] .v2-prose--pre { white-space: pre-line; }
 .soji-app[data-ui="v2"] .v2-iv-quota { margin: 0; }
 .soji-app[data-ui="v2"] .v2-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: -1px; }
+
+/* ── CV editor (APP-532 D) ─────────────────────────────────────────────── */
+.soji-app[data-ui="v2"] .v2-cved { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; }
+.soji-app[data-ui="v2"] .v2-cved-nav { display: none; overflow: auto; padding: 12px; border-right: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-cved-steps { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.soji-app[data-ui="v2"] .v2-cved-step {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 10px; border-radius: var(--v2-r-sm);
+  background: none; border: 0; color: var(--v2-fg-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  transition: background-color var(--v2-dur-fast) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-cved-step:hover { background: var(--v2-layer-hover); }
+.soji-app[data-ui="v2"] .v2-cved-step:active { background: var(--v2-layer-press); }
+.soji-app[data-ui="v2"] .v2-cved-step:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 1px; }
+.soji-app[data-ui="v2"] .v2-cved-step[aria-current="step"] { background: var(--v2-brand-soft); color: var(--v2-brand-text); font-weight: 550; }
+.soji-app[data-ui="v2"] .v2-cved-num {
+  display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 999px;
+  border: 1px solid var(--v2-border-control); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.soji-app[data-ui="v2"] .v2-cved-step[data-done] .v2-cved-num { background: var(--v2-brand-btn); border-color: var(--v2-brand-btn); color: #fff; }
+.soji-app[data-ui="v2"] .v2-cved-step[aria-current="step"] .v2-cved-num { border-color: var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-cved-step-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-cved-body { overflow: auto; overscroll-behavior: contain; padding: 20px 24px; outline: none; }
+.soji-app[data-ui="v2"] .v2-cved-body:focus-visible { box-shadow: inset 0 0 0 2px var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-cved-preview { display: none; overflow: auto; padding: 20px; background: var(--v2-surface-2); border-left: 1px solid var(--v2-border); outline: none; }
+.soji-app[data-ui="v2"] .v2-cved-preview:focus-visible { box-shadow: inset 0 0 0 2px var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-cved[data-view="preview"] .v2-cved-body { display: none; }
+.soji-app[data-ui="v2"] .v2-cved[data-view="preview"] .v2-cved-preview { display: block; border-left: 0; }
+.soji-app[data-ui="v2"] .v2-cved-items { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.soji-app[data-ui="v2"] .v2-cved-item { display: flex; align-items: flex-start; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-cved-item > :first-child { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-cved-tools { display: flex; flex-direction: column; gap: 2px; padding-top: 26px; }
+.soji-app[data-ui="v2"] .v2-cved-row { display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 4px 0 12px; border-bottom: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-cved-row:last-child { border-bottom: 0; }
+.soji-app[data-ui="v2"] .v2-cved-row-n { width: 24px; flex: none; color: var(--v2-fg-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.soji-app[data-ui="v2"] .v2-cved-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-cved-footer { display: flex; align-items: center; gap: 8px; flex-direction: row; flex-wrap: wrap; }
+.soji-app[data-ui="v2"] .v2-cved-footer-end { display: flex; gap: 8px; margin-left: auto; }
+@media (min-width: 900px) {
+  .soji-app[data-ui="v2"] .v2-cved { grid-template-columns: 220px minmax(0, 1fr); }
+  .soji-app[data-ui="v2"] .v2-cved-nav { display: block; }
+  .soji-app[data-ui="v2"] .v2-cved-stepsel { display: none; }
+  .soji-app[data-ui="v2"] .v2-cved[data-view="preview"] { grid-template-columns: 220px minmax(0, 1fr); }
+}
+@media (min-width: 1200px) {
+  .soji-app[data-ui="v2"] .v2-cved,
+  .soji-app[data-ui="v2"] .v2-cved[data-view="preview"] { grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); }
+  .soji-app[data-ui="v2"] .v2-cved .v2-cved-body { display: block; }
+  .soji-app[data-ui="v2"] .v2-cved .v2-cved-preview { display: block; border-left: 1px solid var(--v2-border); }
+  .soji-app[data-ui="v2"] .v2-cved-view { display: none; }
+}
+@media (max-width: 899.98px) {
+  .soji-app[data-ui="v2"] .v2-cved-body { padding: 16px; }
+  .soji-app[data-ui="v2"] .v2-cved-footer-end { width: 100%; }
+  .soji-app[data-ui="v2"] .v2-cved-footer-end > .v2-btn { flex: 1; }
+  .soji-app[data-ui="v2"] .v2-cved-close { display: none; }
+}
+
+/* The paper: white in both themes (it's the page that goes in the PDF), accent per model. */
+.soji-app[data-ui="v2"] .v2-cv-paper {
+  --acc: var(--v2-cv-classic);
+  max-width: 620px; margin: 0 auto; padding: 28px; border-radius: var(--v2-r-sm);
+  background: var(--v2-paper); color: var(--v2-paper-fg); box-shadow: var(--v2-shadow-lift);
+  font-size: 12px; line-height: 1.45;
+}
+.soji-app[data-ui="v2"] .v2-cv-paper[data-template="compact"] { --acc: var(--v2-cv-compact); padding: 20px; font-size: 12px; line-height: 1.35; }
+.soji-app[data-ui="v2"] .v2-cv-paper[data-template="modern"] { --acc: var(--v2-cv-modern); }
+.soji-app[data-ui="v2"] .v2-cv-paper[data-template="executive"] { --acc: var(--v2-cv-executive); }
+.soji-app[data-ui="v2"] .v2-cv-paper[data-template="executive"] .v2-cv-h { letter-spacing: .12em; }
+.soji-app[data-ui="v2"] .v2-cv-paper[data-template="minimal"] { --acc: var(--v2-cv-minimal); padding: 36px; }
+.soji-app[data-ui="v2"] .v2-cv-paper[data-template="minimal"] .v2-cv-h { border-bottom-color: transparent; }
+.soji-app[data-ui="v2"] .v2-cv-head { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-cv-h {
+  margin: 16px 0 4px; padding-bottom: 2px; border-bottom: 1px solid var(--v2-paper-rule);
+  color: var(--acc); font-size: 12px; font-weight: 650; text-transform: uppercase;
+}
+.soji-app[data-ui="v2"] .v2-cv-paper[data-template="classic"] .v2-cv-h { border-bottom-color: var(--acc); }
+.soji-app[data-ui="v2"] .v2-cv-paper p { margin: 4px 0 0; }
+.soji-app[data-ui="v2"] .v2-cv-role { margin-top: 8px; }
+.soji-app[data-ui="v2"] .v2-cv-role-h { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-cv-role-d { flex: none; color: var(--v2-paper-muted); font-weight: 400; }
+.soji-app[data-ui="v2"] .v2-cv-paper ul { margin: 2px 0 0; padding-left: 16px; list-style: disc; }
+.soji-app[data-ui="v2"] .v2-cv-link { overflow-wrap: anywhere; }
+
+.soji-app[data-ui="v2"] .v2-cv-paper > div:first-child .v2-cv-h { margin-top: 0; }
+.soji-app[data-ui="v2"] .v2-cved-bar { display: flex; flex-direction: column; gap: 12px; padding: 12px 24px; border-bottom: 1px solid var(--v2-border); }
+@media (max-width: 899.98px) { .soji-app[data-ui="v2"] .v2-cved-bar { padding: 12px 16px; } }
+@media (min-width: 1200px) { .soji-app[data-ui="v2"] .v2-cved-bar { display: none; } }
+.soji-app[data-ui="v2"] .v2-dialog.v2-alert { z-index: var(--v2-z-alert); }
+.soji-app[data-ui="v2"] .v2-cv-name { margin: 0; color: var(--acc); font-size: 18px; line-height: 1.25; font-weight: 650; }
+.soji-app[data-ui="v2"] .v2-cv-paper[data-template="minimal"] .v2-cv-name { color: var(--v2-paper-fg); }
+.soji-app[data-ui="v2"] .v2-cv-paper .v2-cv-contact { margin: 2px 0 12px; color: var(--v2-paper-muted); }

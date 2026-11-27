@@ -20,7 +20,7 @@ type C = {
   editor: { title: string; label: string; headline: string; summary: string; skills: string; skillsHint: string; bullets: string; bulletsHint: string; save: string; cancel: string; facts: string };
   sections: { experience: string; education: string; skills: string; languages: string; certifications: string; links: string };
   saved: string;
-  errors: Record<"signed_out" | "forbidden" | "not_found" | "invalid" | "limit", string>;
+  errors: Record<"signed_out" | "forbidden" | "not_found" | "invalid" | "limit" | "damaged", string>;
   locked: { title: string; body: string };
   readOnly: string;
 } & CvExtra;
@@ -109,7 +109,7 @@ export const CV_COPY: Record<AppLocale, C> = {
     editor: { title: "Edit version", label: "Version name", headline: "Headline", summary: "Summary", skills: "Skills", skillsHint: "Separate with commas; order matters.", bullets: "{role} — points", bulletsHint: "One per line.", save: "Save", cancel: "Cancel", facts: "Roles, employers and dates come from your profile and cannot be changed here." },
     sections: { experience: "Experience", education: "Education", skills: "Skills", languages: "Languages", certifications: "Certificates", links: "Links" },
     saved: "Saved",
-    errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That version no longer exists.", invalid: "Check the fields and try again.", limit: "You can keep up to 20 versions." },
+    errors: { signed_out: "Sign in again.", forbidden: "This needs SOJI Pro.", not_found: "That version no longer exists.", invalid: "Check the fields and try again.", limit: "You can keep up to 20 versions.", damaged: "This version can no longer be edited. Make a new one from your profile." },
     locked: { title: "A CV for every kind of role", body: "Keep versions of your CV and download them as PDF, Word or text." },
     newVersion: { title: "New CV version", name: "Version name", namePh: "For example: AI rater · EN", language: "Language of the CV", note: "Section titles, dates and language names come out in this language. Your own words stay as you wrote them in your profile: edit them here, or use “Other language” with Pro.", create: "Create version", cancel: "Cancel" },
     check: {
@@ -251,7 +251,7 @@ export const CV_COPY: Record<AppLocale, C> = {
     editor: { title: "Editar versão", label: "Nome da versão", headline: "Título", summary: "Resumo", skills: "Skills", skillsHint: "Separa com vírgulas; a ordem conta.", bullets: "{role} — pontos", bulletsHint: "Um por linha.", save: "Guardar", cancel: "Cancelar", facts: "Funções, empregadores e datas vêm do teu perfil e não se mudam aqui." },
     sections: { experience: "Experiência", education: "Educação", skills: "Skills", languages: "Línguas", certifications: "Certificados", links: "Links" },
     saved: "Guardado",
-    errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Essa versão já não existe.", invalid: "Verifica os campos e tenta outra vez.", limit: "Podes guardar até 20 versões." },
+    errors: { signed_out: "Entra outra vez.", forbidden: "Isto precisa do SOJI Pro.", not_found: "Essa versão já não existe.", invalid: "Verifica os campos e tenta outra vez.", limit: "Podes guardar até 20 versões.", damaged: "Esta versão já não se pode editar. Cria uma nova a partir do teu perfil." },
     locked: { title: "Um CV para cada tipo de função", body: "Guarda versões do teu CV e descarrega-as em PDF, Word ou texto." },
     newVersion: { title: "Nova versão do CV", name: "Nome da versão", namePh: "Por exemplo: Avaliador de IA · EN", language: "Língua do CV", note: "Os títulos das secções, as datas e os nomes das línguas saem nesta língua. O teu texto fica como o escreveste no perfil: edita-o aqui ou usa “Outra língua” com o Pro.", create: "Criar versão", cancel: "Cancelar" },
     check: {
@@ -393,7 +393,7 @@ export const CV_COPY: Record<AppLocale, C> = {
     editor: { title: "Editar versión", label: "Nombre de la versión", headline: "Título", summary: "Resumen", skills: "Skills", skillsHint: "Separa con comas; el orden importa.", bullets: "{role} — puntos", bulletsHint: "Uno por línea.", save: "Guardar", cancel: "Cancelar", facts: "Puestos, empleadores y fechas vienen de tu perfil y no se cambian aquí." },
     sections: { experience: "Experiencia", education: "Formación", skills: "Skills", languages: "Idiomas", certifications: "Certificados", links: "Enlaces" },
     saved: "Guardado",
-    errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Esa versión ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", limit: "Puedes guardar hasta 20 versiones." },
+    errors: { signed_out: "Vuelve a entrar.", forbidden: "Esto necesita SOJI Pro.", not_found: "Esa versión ya no existe.", invalid: "Revisa los campos e inténtalo de nuevo.", limit: "Puedes guardar hasta 20 versiones.", damaged: "Esta versión ya no se puede editar. Crea una nueva desde tu perfil." },
     locked: { title: "Un CV para cada tipo de puesto", body: "Guarda versiones de tu CV y descárgalas en PDF, Word o texto." },
     newVersion: { title: "Nueva versión del CV", name: "Nombre de la versión", namePh: "Por ejemplo: Evaluador de IA · EN", language: "Idioma del CV", note: "Los títulos de las secciones, las fechas y los nombres de idiomas salen en este idioma. Tu texto queda como lo escribiste en el perfil: edítalo aquí o usa “Otro idioma” con Pro.", create: "Crear versión", cancel: "Cancelar" },
     check: {

@@ -2,7 +2,7 @@
  * Finance maths for the SOJI App (spec §11, APP-221…224). Pure functions on entries already converted to the base currency
  * (fx frozen when each entry was saved). No taxes, no advice: income − expenses only.
  */
-import { realHourly, type HourlySession } from "./money";
+import { hourlyPlatform, realHourly, type HourlySession } from "./money";
 
 export type Entry = {
   kind: "INCOME" | "EXPENSE";
@@ -52,11 +52,12 @@ export function byCurrency(entries: Entry[]) {
 export function hourlyByPlatform(entries: (Entry & { workId?: string | null })[], sessions: HourlySession[] = [], workCompany: Map<string, string> = new Map()) {
   const payments = entries
     .filter((e) => e.kind === "INCOME")
-    .map((e) => ({ platform: (e.workId && workCompany.get(e.workId)) || e.platform, status: e.status, baseCents: e.amountBaseCents, hours: e.hours }));
+    .map((e) => ({ platform: hourlyPlatform(e, workCompany), status: e.status, baseCents: e.amountBaseCents, hours: e.hours }));
   return [...realHourly({ payments, sessions }).values()]
-    .filter((r): r is typeof r & { perHourCents: number } => r.perHourCents != null)
-    .map((r) => ({ platform: r.platform, perHourCents: r.perHourCents, hours: Math.round((r.minutes / 60) * 100) / 100 }))
-    .sort((a, b) => b.perHourCents - a.perHourCents);
+    // A missing exchange rate shows the platform with "—" (and a tooltip) rather than hiding it or showing a lower number.
+    .filter((r) => r.perHourCents != null || r.reason === "missing_fx")
+    .map((r) => ({ platform: r.platform, perHourCents: r.perHourCents, reason: r.reason, hours: Math.round((r.minutes / 60) * 100) / 100 }))
+    .sort((a, b) => (b.perHourCents ?? -1) - (a.perHourCents ?? -1));
 }
 
 /** Month-by-month paid income, expenses and net for the report chart (oldest first), between two YYYY-MM months inclusive. */

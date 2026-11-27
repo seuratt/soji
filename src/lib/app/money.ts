@@ -26,7 +26,11 @@ export function currencyFlag(code: string) {
  * - Money: PAID income only, in the account's current base currency (cents already converted with the rate frozen when the
  *   entry was saved, i.e. the payment day). Pending income never counts. Entries in another base currency are skipped.
  * - Hours: minutes from the hour log (ProSession) of the same platform and period. When the platform has no logged minutes in
- *   the period, the `hours` typed on its PAID income entries are used instead. The two sources are never added together.
+ *   the period, the `hours` typed on its PAID income entries are used instead. The two sources are never added together, even
+ *   when sessions cover only part of the period: mixing them double-counts work logged both ways, so a platform with some
+ *   sessions uses sessions only (its €/h can read high if the rest of the hours were only typed on entries).
+ * - A PAID entry without a base-currency value (no ECB rate that day, or saved in another base currency) makes the rate
+ *   unknown: `perHourCents` is null with `reason: "missing_fx"`, never a silently lower number.
  * - Shown only with ≥ 30 minutes and > 0 paid; otherwise `perHourCents` is null ("—").
  * - Rows are keyed by `hourlyKey` (trimmed, lower case, single spaces). The caller decides the period and, when it knows the
  *   work an entry belongs to, passes the work's company as the platform.
@@ -37,16 +41,21 @@ export const hourlyKey = (name: string) => name.trim().toLowerCase().replace(/\s
 
 export type HourlyPayment = { platform: string | null; status: "PAID" | "PENDING" | string; baseCents: number | null; hours?: number | null };
 export type HourlySession = { platform: string; minutes: number };
-export type HourlyRow = { key: string; platform: string; paidCents: number; minutes: number; source: "sessions" | "entries" | null; perHourCents: number | null };
+export type HourlyReason = "missing_fx" | "too_few_minutes" | "nothing_paid";
+export type HourlyRow = { key: string; platform: string; paidCents: number; minutes: number; source: "sessions" | "entries" | null; perHourCents: number | null; reason: HourlyReason | null };
+
+/** The platform an income entry counts for: the linked work's company when there is one, else the platform typed on it. */
+export const hourlyPlatform = (e: { platform: string | null; workId?: string | null }, workCompany: Map<string, string>) =>
+  (e.workId && workCompany.get(e.workId)) || e.platform;
 
 export function realHourly(input: { payments: HourlyPayment[]; sessions: HourlySession[] }): Map<string, HourlyRow> {
-  const rows = new Map<string, HourlyRow & { entryMinutes: number }>();
+  const rows = new Map<string, HourlyRow & { entryMinutes: number; missingBase: boolean }>();
   const row = (name: string) => {
     const key = hourlyKey(name);
     if (!key) return null;
     let r = rows.get(key);
     if (!r) {
-      r = { key, platform: name.trim(), paidCents: 0, minutes: 0, source: null, perHourCents: null, entryMinutes: 0 };
+      r = { key, platform: name.trim(), paidCents: 0, minutes: 0, source: null, perHourCents: null, reason: null, entryMinutes: 0, missingBase: false };
       rows.set(key, r);
     }
     return r;
@@ -56,6 +65,7 @@ export function realHourly(input: { payments: HourlyPayment[]; sessions: HourlyS
     const r = row(p.platform);
     if (!r) continue;
     if (p.baseCents != null) r.paidCents += p.baseCents;
+    else r.missingBase = true;
     if (p.hours != null && p.hours > 0) r.entryMinutes += Math.round(p.hours * 60);
   }
   for (const s of input.sessions) {
@@ -64,13 +74,14 @@ export function realHourly(input: { payments: HourlyPayment[]; sessions: HourlyS
     if (r) r.minutes += s.minutes;
   }
   const out = new Map<string, HourlyRow>();
-  for (const { entryMinutes, ...r } of rows.values()) {
+  for (const { entryMinutes, missingBase, ...r } of rows.values()) {
     if (r.minutes > 0) r.source = "sessions";
     else if (entryMinutes > 0) {
       r.minutes = entryMinutes;
       r.source = "entries";
     }
-    r.perHourCents = r.minutes >= REAL_HOURLY_MIN_MINUTES && r.paidCents > 0 ? Math.round((r.paidCents * 60) / r.minutes) : null;
+    r.reason = missingBase ? "missing_fx" : r.paidCents <= 0 ? "nothing_paid" : r.minutes < REAL_HOURLY_MIN_MINUTES ? "too_few_minutes" : null;
+    r.perHourCents = r.reason ? null : Math.round((r.paidCents * 60) / r.minutes);
     out.set(r.key, r);
   }
   return out;
@@ -78,7 +89,14 @@ export function realHourly(input: { payments: HourlyPayment[]; sessions: HourlyS
 
 /** Shared help text for every "€/h real" number. */
 export const REAL_HOURLY_HELP: Record<string, string> = {
-  pt: "Valor recebido ÷ horas registadas, à taxa do dia do pagamento.",
-  en: "Money received ÷ hours logged, at the rate of the payment day.",
-  es: "Importe recibido ÷ horas registradas, al cambio del día del pago.",
+  pt: "Valor recebido ÷ horas registadas, ao câmbio do dia em que registaste o ganho.",
+  en: "Money received ÷ hours logged, at the exchange rate of the day you logged the income.",
+  es: "Importe recibido ÷ horas registradas, al cambio del día en que registraste el ingreso.",
+};
+
+/** Why a "€/h real" shows "—" when the cause is a missing exchange rate (tooltip). */
+export const REAL_HOURLY_MISSING_FX: Record<string, string> = {
+  pt: "Falta o câmbio de uma entrada.",
+  en: "One entry is missing its exchange rate.",
+  es: "Falta el cambio de una entrada.",
 };

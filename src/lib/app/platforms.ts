@@ -2,7 +2,7 @@
  * SOJI Pro platforms panel (spec docs/ESPECIFICACAO_PRO_V2_2026-11-13.md §5–6). Pure: no database.
  * One row per platform: the ones the person added plus every company seen in applications, works, finance and hours.
  */
-import { realHourly, type HourlyPayment } from "./money";
+import { hourlyPlatform, realHourly, type HourlyPayment } from "./money";
 
 export const PLATFORM_STAGES = ["APPLYING", "ASSESSMENT", "WAITLIST", "ACTIVE", "PAUSED", "ENDED"] as const;
 export type PlatformStage = (typeof PLATFORM_STAGES)[number];
@@ -53,6 +53,8 @@ export type PanelRow = {
   minutes: number;
   /** Real income per hour this month (base currency, cents); null without hours. */
   perHourCents: number | null;
+  /** APP-524: why `perHourCents` is null ("missing_fx" shows a tooltip). */
+  perHourReason?: string | null;
 };
 
 const STAGE_ORDER: Record<string, number> = { ACTIVE: 0, ASSESSMENT: 1, APPLYING: 2, WAITLIST: 3, PAUSED: 4, ENDED: 5 };
@@ -83,18 +85,18 @@ export function buildPanel(input: PanelInput): PanelRow[] {
     appStatus.set(r.key, [...(appStatus.get(r.key) ?? []), a.status]);
   }
   const workStatus = new Map<string, string[]>();
-  const workCompany = new Map<string, string>();
   for (const w of input.works) {
     if (!w.company) continue;
     const r = row(w.company);
     if (!r) continue;
-    workCompany.set(w.id, r.key);
     if (w.status === "ACTIVE") r.activeWorks++;
     workStatus.set(r.key, [...(workStatus.get(r.key) ?? []), w.status]);
   }
   const payments: HourlyPayment[] = [];
+  const workCompanyName = new Map(input.works.filter((w) => w.company).map((w) => [w.id, w.company!]));
   for (const e of input.income) {
-    const key = (e.workId && workCompany.get(e.workId)) || (e.platform ? platformKey(e.platform) : null);
+    const name = hourlyPlatform(e, workCompanyName);
+    const key = name ? platformKey(name) : null;
     if (!key) continue;
     const r = rows.get(key) ?? row(e.platform ?? key);
     if (!r) continue;
@@ -111,6 +113,7 @@ export function buildPanel(input: PanelInput): PanelRow[] {
   for (const r of rows.values()) {
     if (!r.stageManual) r.stage = autoStage(appStatus.get(r.key) ?? [], workStatus.get(r.key) ?? []);
     r.perHourCents = hourly.get(r.key)?.perHourCents ?? null;
+    r.perHourReason = hourly.get(r.key)?.reason ?? null;
   }
   return [...rows.values()].sort((a, b) => (STAGE_ORDER[a.stage ?? ""] ?? 9) - (STAGE_ORDER[b.stage ?? ""] ?? 9) || b.earnedCents - a.earnedCents || a.name.localeCompare(b.name));
 }

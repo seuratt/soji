@@ -19,7 +19,7 @@ describe("money helpers", () => {
   });
 });
 
-import { REAL_HOURLY_HELP, realHourly } from "./money";
+import { REAL_HOURLY_HELP, hourlyPlatform, realHourly } from "./money";
 
 describe("realHourly (APP-524)", () => {
   // Local app.test data, November 2026 (audit §2.7: TELUS showed 17,83 € in Plataformas and 18,84 € in Finanças).
@@ -62,15 +62,34 @@ describe("realHourly (APP-524)", () => {
     expect(both.get("y")).toMatchObject({ minutes: 240, source: "sessions", perHourCents: 1000 });
   });
 
-  it("uses the converted amount frozen at the payment day and skips entries without it", () => {
+  it("uses the converted amount frozen when the entry was saved", () => {
+    const r = realHourly({ payments: [{ platform: "Z", status: "PAID", baseCents: 9000 }], sessions: [{ platform: "Z", minutes: 60 }] });
+    expect(r.get("z")?.perHourCents).toBe(9000);
+  });
+
+  it("a paid entry without a base value makes the rate unknown, never lower (QA I2)", () => {
     const r = realHourly({
       payments: [
-        { platform: "Z", status: "PAID", baseCents: 9000 }, // USD 100 at the payment-day rate
-        { platform: "Z", status: "PAID", baseCents: null }, // saved in another base currency
+        { platform: "Z", status: "PAID", baseCents: 10000 },
+        { platform: "Z", status: "PAID", baseCents: null }, // no ECB rate that day, or another base currency
       ],
-      sessions: [{ platform: "Z", minutes: 60 }],
+      sessions: [{ platform: "Z", minutes: 600 }],
     });
-    expect(r.get("z")?.perHourCents).toBe(9000);
+    expect(r.get("z")).toMatchObject({ perHourCents: null, reason: "missing_fx" });
+    expect(realHourly({ payments: [{ platform: "Z", status: "PENDING", baseCents: null }, { platform: "Z", status: "PAID", baseCents: 6000 }], sessions: [{ platform: "Z", minutes: 60 }] }).get("z")?.reason).toBeNull();
+  });
+
+  it("gives a reason for every empty rate", () => {
+    expect(realHourly({ payments: [{ platform: "X", status: "PAID", baseCents: 5000 }], sessions: [{ platform: "X", minutes: 10 }] }).get("x")?.reason).toBe("too_few_minutes");
+    expect(realHourly({ payments: [], sessions: [{ platform: "X", minutes: 120 }] }).get("x")?.reason).toBe("nothing_paid");
+  });
+
+  it("resolves the platform from the linked work first (one resolver for every screen)", () => {
+    const works = new Map([["w1", "TELUS Digital"]]);
+    expect(hourlyPlatform({ platform: null, workId: "w1" }, works)).toBe("TELUS Digital");
+    expect(hourlyPlatform({ platform: "TELUS", workId: "w1" }, works)).toBe("TELUS Digital");
+    expect(hourlyPlatform({ platform: "Appen", workId: null }, works)).toBe("Appen");
+    expect(hourlyPlatform({ platform: "Appen", workId: "gone" }, works)).toBe("Appen");
   });
 
   it("only pending, no paid → no rate even with hours", () => {

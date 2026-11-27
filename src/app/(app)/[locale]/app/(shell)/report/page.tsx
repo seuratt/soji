@@ -1,3 +1,4 @@
+import { REAL_HOURLY_MISSING_FX } from "@/lib/app/money";
 import { accountYear } from "@/lib/app/periods";
 import Link from "next/link";
 import { FileDown } from "lucide-react";
@@ -96,7 +97,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
                   <tr key={p.platform}>
                     <td className="px-5 py-2.5">{p.platform}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{m(p.paidCents)}</td>
-                    <td className="px-5 py-2.5 text-right tabular-nums">{p.perHourCents == null ? "—" : m(p.perHourCents)}</td>
+                    <td className="px-5 py-2.5 text-right tabular-nums" title={p.perHourReason === "missing_fx" ? (REAL_HOURLY_MISSING_FX[l] ?? REAL_HOURLY_MISSING_FX.en) : undefined}>{p.perHourCents == null ? "—" : m(p.perHourCents)}</td>
                   </tr>
                 ))}
               </tbody>

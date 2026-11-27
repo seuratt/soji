@@ -1411,6 +1411,10 @@ model JobMirror {
   /// "Verified by a person" (spec 2026-11-18 §14): set only from the admin, with the date it was checked.
   humanVerifiedAt DateTime? @db.Timestamptz(3)
 
+  /// APP-547 · structured facts for matching (src/lib/jobs/facts.ts JobFacts): employment types, workplace, offices,
+  /// remote regions, normalized salary, visa sponsorship, time-zone overlap. Null until extracted.
+  facts Json?
+
   translations JobTranslationMirror[]
 
   @@index([publicAt])

@@ -50,6 +50,10 @@ model Job {
   /// "Verified by a person" (spec 2026-11-18 §14): set only from the admin, with the date it was checked.
   humanVerifiedAt DateTime?
 
+  /// APP-547 · structured facts for matching (src/lib/jobs/facts.ts JobFacts): employment types, workplace, offices,
+  /// remote regions, normalized salary, visa sponsorship, time-zone overlap. Null until extracted.
+  facts Json?
+
   translations JobTranslation[]
   applications JobApplication[]
 
@@ -1776,6 +1780,8 @@ model TechJob {
   /// Successful reads of the board in a row without this role; 2 closes it.
   missCount   Int       @default(0)
   closedAt    DateTime?
+  /// APP-547 · structured facts for matching (src/lib/jobs/facts.ts JobFacts). Null until extracted.
+  facts       Json?
 
   @@index([closedAt, postedAt])
   @@index([board])

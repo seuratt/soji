@@ -17,14 +17,28 @@ type V = PagesCV2Copy["scam"];
 
 const SEV: Record<Severity, ChipTone> = { high: "no", medium: "warn", low: "neutral" };
 
+/** Pure: the short live announcement, e.g. "Risco baixo · 2 avisos". Tested. */
+export function scamSummary(r: ScamResult, c: Pick<C, "levels">, v: Pick<V, "count">): string {
+  const n = r.signals.length;
+  const count = n === 0 ? v.count.none : n === 1 ? v.count.one : v.count.other.replace("{n}", String(n));
+  return `${c.levels[r.level]} · ${count}`;
+}
+
 /**
  * Verificar proposta v2 (APP-532 C): the same browser-only check as the public tool (`checkOffer`; the text is never sent).
  * `?job=<slug>` (from the job panel's ⋯, APP-517) pastes that ad and runs the check once.
  */
-export function ScamCheckScreen({ c, v, prefill }: { c: C; v: V; prefill: { title: string; text: string } | null }) {
+export function ScamCheckScreen({ c, v, prefill, jobMissing = false }: { c: C; v: V; prefill: { title: string; text: string } | null; jobMissing?: boolean }) {
   const [text, setText] = React.useState(prefill?.text ?? "");
   const [result, setResult] = React.useState<ScamResult | null>(() => (prefill?.text.trim() ? checkOffer(prefill.text) : null));
-  const run = (t: string) => setResult(t.trim() ? checkOffer(t) : null);
+  const [said, setSaid] = React.useState("");
+  const textRef = React.useRef<HTMLTextAreaElement>(null);
+  const run = (t: string) => {
+    const r = t.trim() ? checkOffer(t) : null;
+    setResult(r);
+    // QA M4: a short live summary; the details stay in the page (not inside the live region).
+    setSaid(r ? scamSummary(r, c, v) : "");
+  };
 
   return (
     <>
@@ -38,8 +52,9 @@ export function ScamCheckScreen({ c, v, prefill }: { c: C; v: V; prefill: { titl
           }}
         >
           {prefill && <p className="v2-meta">{fillC(v.fromJob, { title: prefill.title })}</p>}
+          {jobMissing && !prefill && <p className="v2-meta">{v.jobMissing}</p>}
           <Field label={c.label} id="scam-text" hint={c.privacy}>
-            <Textarea rows={8} maxLength={20000} value={text} placeholder={c.placeholder} onChange={(e) => setText(e.target.value)} />
+            <Textarea ref={textRef} rows={8} maxLength={20000} value={text} placeholder={c.placeholder} onChange={(e) => setText(e.target.value)} />
           </Field>
           <div className="v2-form-actions v2-form-actions--start">
             <Button type="submit" disabledReason={!text.trim() ? v.pasteFirst : undefined}>
@@ -62,6 +77,8 @@ export function ScamCheckScreen({ c, v, prefill }: { c: C; v: V; prefill: { titl
                 onClick={() => {
                   setText("");
                   setResult(null);
+                  setSaid("");
+                  textRef.current?.focus();
                 }}
               >
                 {c.clear}
@@ -71,7 +88,10 @@ export function ScamCheckScreen({ c, v, prefill }: { c: C; v: V; prefill: { titl
         </form>
       </Panel>
 
-      <div aria-live="polite">
+      <p className="v2-sr-only" aria-live="polite">
+        {said}
+      </p>
+      <div>
         {result && (
           <Section
             title={

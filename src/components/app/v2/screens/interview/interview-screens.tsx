@@ -27,6 +27,11 @@ type Status = "DRAFT" | "QUEUED" | "CLAIMED" | "DONE" | "FAILED";
 const TYPE = "__type__";
 const TONE: Record<Status, ChipTone> = { DRAFT: "warn", QUEUED: "brand", CLAIMED: "brand", DONE: "ok", FAILED: "no" };
 
+/** Pure: saved answers fitted to the questions (QA M6: older rows may have fewer). Tested. */
+export function fitAnswers(saved: readonly unknown[] | null, n: number): string[] {
+  return Array.from({ length: n }, (_, i) => (typeof saved?.[i] === "string" ? (saved[i] as string) : ""));
+}
+
 /** Pure: why "Começar" can't run yet, or null. Tested. */
 export function startBlock(o: { canStart: boolean; fromApp: boolean; title: string }, v: V): string | null {
   if (!o.canStart) return v.limitReason;
@@ -79,8 +84,8 @@ export function InterviewListScreen({
   return (
     <>
       {header}
-      <Section title={c.new} meta={meta}>
-        <NewForm c={c} v={v} apps={apps} base={base} canStart={canStart} />
+      <Section title={c.new}>
+        <NewForm c={c} v={v} apps={apps} base={base} canStart={canStart} quota={meta} />
       </Section>
       <Section title={c.list}>
         {sims.length ? (
@@ -114,7 +119,7 @@ function Locked({ v, body }: { v: V; body: string }) {
   return <EmptyState illustration="prep" title={v.lockedTitle} body={body} primary={{ label: upgrade.trialAvailable ? v.trial : v.plan, onClick: () => upgrade.open() }} />;
 }
 
-function NewForm({ c, v, apps, base, canStart }: { c: C; v: V; apps: { id: string; label: string }[]; base: string; canStart: boolean }) {
+function NewForm({ c, v, apps, base, canStart, quota }: { c: C; v: V; apps: { id: string; label: string }[]; base: string; canStart: boolean; quota: string }) {
   const router = useRouter();
   const [source, setSource] = React.useState<string>(TYPE);
   const [title, setTitle] = React.useState("");
@@ -145,6 +150,7 @@ function NewForm({ c, v, apps, base, canStart }: { c: C; v: V; apps: { id: strin
           }
         }}
       >
+        <p className="v2-meta v2-iv-quota">{quota}</p>
         {apps.length > 0 && (
           <Field label={v.source} id="iv-source">
             <Select options={[{ value: TYPE, label: v.typeIt }, ...apps.map((a) => ({ value: a.id, label: a.label }))]} value={source} onValueChange={setSource} />
@@ -224,7 +230,7 @@ export function InterviewSessionScreen({
       {header}
       <Section title={c.overall}>
         <Panel>
-          <p className="v2-prose">{feedback.overall}</p>
+          <p className="v2-prose v2-prose--pre">{feedback.overall}</p>
         </Panel>
       </Section>
       {questions.map((q, i) => {
@@ -244,19 +250,19 @@ export function InterviewSessionScreen({
               <div className="v2-iv-fb">
                 <div>
                   <p className="v2-label">{v.yourAnswer}</p>
-                  <p className="v2-prose v2-iv-pre">{saved?.[i]?.trim() || v.noAnswer}</p>
+                  <p className="v2-prose v2-prose--pre">{saved?.[i]?.trim() || v.noAnswer}</p>
                 </div>
                 <div>
                   <p className="v2-label">{c.strengths}</p>
-                  <p className="v2-prose">{f.strengths}</p>
+                  <p className="v2-prose v2-prose--pre">{f.strengths}</p>
                 </div>
                 <div>
                   <p className="v2-label">{c.improve}</p>
-                  <p className="v2-prose">{f.improve}</p>
+                  <p className="v2-prose v2-prose--pre">{f.improve}</p>
                 </div>
                 <div className="v2-iv-better">
                   <p className="v2-label">{c.better}</p>
-                  <p className="v2-prose v2-iv-pre">{f.better}</p>
+                  <p className="v2-prose v2-prose--pre">{f.better}</p>
                 </div>
               </div>
             </Panel>
@@ -269,10 +275,15 @@ export function InterviewSessionScreen({
 
 function AnswerForm({ c, v, id, questions, saved, maxAnswer }: { c: C; v: V; id: string; questions: string[]; saved: string[] | null; maxAnswer: number }) {
   const router = useRouter();
-  const [answers, setAnswers] = React.useState<string[]>(saved ?? questions.map(() => ""));
+  const [answers, setAnswers] = React.useState<string[]>(() => fitAnswers(saved, questions.length));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState(false);
+  const [focusTick, setFocusTick] = React.useState(0);
   const formRef = React.useRef<HTMLFormElement>(null);
+  // QA M1: focus the invalid answer after the error is in the DOM.
+  React.useEffect(() => {
+    if (focusTick) focusFirstInvalid(formRef.current);
+  }, [focusTick]);
   return (
     <form
       ref={formRef}
@@ -282,7 +293,7 @@ function AnswerForm({ c, v, id, questions, saved, maxAnswer }: { c: C; v: V; id:
         if (busy) return;
         if (answers.every((a) => !a.trim())) {
           setError(true);
-          requestAnimationFrame(() => focusFirstInvalid(formRef.current));
+          setFocusTick((n) => n + 1);
           return;
         }
         setBusy(true);

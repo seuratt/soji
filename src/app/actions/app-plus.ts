@@ -113,7 +113,9 @@ export async function requestHumanReview(input: z.input<typeof reviewSchema>): P
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
   if (!ent.paid) return { ok: false, error: "not_paid" };
-  const p = reviewSchema.safeParse(input);
+  const parsed = reviewSchema.safeParse(input);
+  // APP-532 C QA I1: a field that does not belong to the chosen type is ignored (a CV review never carries a job link).
+  const p = parsed.success ? { ...parsed, data: { ...parsed.data, jobUrl: parsed.data.kind === "CV" ? null : parsed.data.jobUrl } } : parsed;
   if (!p.success || (p.data.kind === "CV" && !p.data.cvVersionId) || (p.data.jobUrl && !/^https:\/\//.test(p.data.jobUrl))) return { ok: false, error: "invalid" };
   if (p.data.cvVersionId && !(await appDb().cvVersion.findFirst({ where: { id: p.data.cvVersionId, accountId: account.id }, select: { id: true } }))) return { ok: false, error: "invalid" };
   const month = monthKey(new Date());

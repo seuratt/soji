@@ -77,6 +77,11 @@ export type PageHeaderProps = {
    * person's name). Decorative or labelled by the title; never an action.
    */
   leading?: React.ReactNode;
+  /**
+   * APP-532 C (QA M5): the description wraps in full instead of being clipped to 1 line (2 below 900 px). Use only when
+   * the description carries something the person must read (e.g. "avisamos-te no sino" on Revisão humana).
+   */
+  descriptionWrap?: boolean;
   className?: string;
 };
 
@@ -217,7 +222,7 @@ function ActionItem({ action, danger, className, loadingText }: { action: PageMe
   );
 }
 
-export function PageHeader({ title, description, primary, secondary, menu = [], menuLabel, back, tabs, variant = "default", leading, className }: PageHeaderProps) {
+export function PageHeader({ title, description, primary, secondary, menu = [], menuLabel, back, tabs, variant = "default", leading, descriptionWrap, className }: PageHeaderProps) {
   const lc = useLayersCopy();
   useReportPageTitle(title);
   const plan = pageMenuPlan(primary, secondary, menu);
@@ -225,7 +230,7 @@ export function PageHeader({ title, description, primary, secondary, menu = [], 
   const hasDesktopMenu = plan.desktop;
   const hasMobileMenu = plan.mobile;
   return (
-    <header className={cn("v2-ph", variant === "greeting" && "v2-ph--greeting", leading != null && "v2-ph--lead", className)} data-slot="v2-page-header">
+    <header className={cn("v2-ph", variant === "greeting" && "v2-ph--greeting", leading != null && "v2-ph--lead", descriptionWrap && "v2-ph--wrapdesc", className)} data-slot="v2-page-header">
       {back && <BackLink href={back.href} label={back.label} />}
       <div className="v2-ph-row">
         {leading != null && <span className="v2-ph-lead">{leading}</span>}

@@ -32,7 +32,7 @@ export default async function AppScamCheck({ params, searchParams }: { params: P
       const job = await loadJobDetail(slug, l, { early: ent.paid }).catch(() => null);
       if (job) prefill = { title: job.title, text: [job.title, job.company, "", job.description].join("\n").slice(0, 20000) };
     }
-    return <ScamCheckScreen c={c} v={PAGES_C_V2_COPY[l].scam} prefill={prefill} />;
+    return <ScamCheckScreen c={c} v={PAGES_C_V2_COPY[l].scam} prefill={prefill} jobMissing={raw != null && raw !== "" && !prefill} />;
   }
   return (
     <div className="flex max-w-3xl flex-col gap-4">

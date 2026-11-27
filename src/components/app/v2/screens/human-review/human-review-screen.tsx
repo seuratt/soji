@@ -25,12 +25,17 @@ type ReviewRow = { id: string; kind: Kind; date: string; via: "PLUS" | "CREDIT";
 
 const TONE: Record<ReviewRow["status"], ChipTone> = { REQUESTED: "neutral", IN_PROGRESS: "brand", DONE: "ok", CANCELLED: "no" };
 
-/** Pure: the field errors before sending (same rules as `requestHumanReview`). Tested. */
+/** Pure: the field errors before sending, only for the fields the chosen type shows (same rules as `requestHumanReview`). Tested. */
 export function reviewErrors(o: { kind: Kind; cv: string; hasCvs: boolean; url: string }, v: V): { cv?: string; url?: string } {
   const out: { cv?: string; url?: string } = {};
   if (o.kind === "CV" && (!o.hasCvs || !o.cv)) out.cv = v.cvNeeded;
-  if (o.url.trim() && !/^https:\/\//.test(o.url.trim())) out.url = v.urlInvalid;
+  if (o.kind === "APPLICATION" && o.url.trim() && !/^https:\/\//.test(o.url.trim())) out.url = v.urlInvalid;
   return out;
+}
+
+/** Pure: what is sent for the chosen type (APP-532 C QA I1): a CV review never carries a job link. Tested. */
+export function reviewPayload(o: { kind: Kind; cv: string; url: string; note: string }) {
+  return { kind: o.kind, cvVersionId: o.cv || null, jobUrl: o.kind === "APPLICATION" ? o.url.trim() || null : null, note: o.note.trim() || null };
 }
 
 /**
@@ -42,7 +47,7 @@ export function HumanReviewScreen({ c, v, can, cvs, rows, billingHref }: { c: C;
   const r = c.review;
   return (
     <>
-      <PageHeader title={r.title} description={v.intro} />
+      <PageHeader title={r.title} description={v.intro} descriptionWrap />
       {can ? (
         <Section title={v.request}>
           <RequestForm c={c} v={v} cvs={cvs} />
@@ -69,7 +74,7 @@ export function HumanReviewScreen({ c, v, can, cvs, rows, billingHref }: { c: C;
                 {x.response && (
                   <div className="v2-hr-response">
                     <p className="v2-label">{v.response}</p>
-                    <p className="v2-prose">{x.response}</p>
+                    <p className="v2-prose v2-prose--pre">{x.response}</p>
                   </div>
                 )}
               </li>
@@ -108,7 +113,7 @@ function RequestForm({ c, v, cvs }: { c: C; v: V; cvs: { id: string; label: stri
           }
           setBusy(true);
           try {
-            const res = await requestHumanReview({ kind, cvVersionId: cv || null, jobUrl: url.trim() || null, note: note.trim() || null });
+            const res = await requestHumanReview(reviewPayload({ kind, cv, url, note }));
             if (res.ok) {
               toast.success(r.sent);
               setNote("");
@@ -134,7 +139,11 @@ function RequestForm({ c, v, cvs }: { c: C; v: V; cvs: { id: string; label: stri
               { value: "APPLICATION", label: r.application },
             ]}
             value={kind}
-            onChange={setKind}
+            onChange={(k) => {
+              setKind(k);
+              setShown(false);
+              if (k === "CV") setUrl("");
+            }}
           />
         </div>
         {cvs.length > 0 ? (

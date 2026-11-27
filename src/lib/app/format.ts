@@ -91,9 +91,11 @@ export function fmtMoney(cents: number, currency: string, locale: string, opts: 
 
 /** Hours from minutes: "3,5 h" (pt/es), "3.5 h" (en); whole hours without decimals; at most one decimal. */
 export function fmtHours(minutes: number, locale: string): string {
+  const fmt = new Intl.NumberFormat(intlLocale(locale === "en" ? "en-GB" : locale), { maximumFractionDigits: 1, minimumFractionDigits: 0 });
+  // APP-528 (note from APP-508): a few logged minutes are not "0 h": under 6 min (0,1 h) reads "< 0,1 h".
+  if (minutes > 0 && minutes < 6) return `< ${fmt.format(0.1)} h`;
   const h = Math.round((minutes / 60) * 10) / 10;
-  const n = new Intl.NumberFormat(intlLocale(locale === "en" ? "en-GB" : locale), { maximumFractionDigits: 1, minimumFractionDigits: 0 }).format(h);
-  return `${n} h`;
+  return `${fmt.format(h)} h`;
 }
 
 /** Clock time in the account's time zone, 24 h: "15:00" (pt/es), "15:00" (en-GB). APP-519 (next interview or test). */

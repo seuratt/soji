@@ -8,7 +8,11 @@ import { FINANCE_COPY } from "@/lib/app/copy-finance";
 import { LockedPreview } from "@/components/app/states";
 import { BalanceTile } from "@/components/app/money";
 import { FinanceSection } from "@/components/app/finance-section";
-import { PlatformsSection } from "@/components/app/platforms-section";
+import { MoneyPlatformsView } from "@/components/app/v2/screens/money/platforms";
+import { loadMoneyPlatforms } from "@/lib/app/money-platforms-load";
+import { MONEY_PLATFORMS_COPY } from "@/lib/app/copy-money-platforms";
+import { PLATFORMS_COPY } from "@/lib/app/copy-platforms";
+import { WORK_COPY } from "@/lib/app/copy-work";
 import { MoneyPage } from "@/components/app/v2/screens/money/money-page";
 import { MoneySummaryView } from "@/components/app/v2/screens/money/summary";
 import { loadMoneySummary } from "@/lib/app/money-summary-load";
@@ -49,16 +53,12 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
   const openWork = one(search.work);
   const goalParam = one(search.goal);
 
-  // APP-525: the v2 Dinheiro page (three tabs + Ferramentas) once Dinheiro is marked ready (APP-528 flips
-  // V2_SCREENS.money; development: `?v2ready=money`). Until APP-526–528 each tab shows the v1 board for it.
+  // APP-525–528: the v2 Dinheiro page (three tabs + Ferramentas); V2_SCREENS.money is on since APP-528.
   if ((await currentUiVersion()) === "v2" && screenReady("money", readyOverride(toSearchParams(search)) ?? V2_SCREENS)) {
     const mc = MONEY_V2_COPY[l];
     const tab = moneyTab(search.tab);
     const canView = ent.can("finance", "view");
     const canEdit = ent.can("finance", "edit");
-    const q = toSearchParams(search);
-    q.delete("m");
-    const qs = q.toString();
     const tools = {
       vault: appPath(l, "/vault"),
       report: appPath(l, "/report"),
@@ -67,15 +67,16 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
       payouts: appPath(l, "/payouts"),
       statement: appPath(l, "/finance/statement"),
     };
-    // APP-526: the Summary tab is v2 (one main number, goal, last months, real €/h per platform). Movements and Platforms
-    // keep the v1 board until APP-527/528.
+    // APP-526–528: the three tabs are v2 (Resumo, Movimentos, Plataformas); the v1 boards stay for v1 only.
     const summary = canView && tab === "summary" ? await loadMoneySummary(account) : null;
     // APP-527: Movimentos is v2 (period ?p=, type ?t=, grouped by day, ⋯ with Desfazer).
     const movements = canView && tab === "movements" ? await loadMoneyMovements(account, parsePeriod(search.p, accountMonth(account.timezone))) : null;
+    // APP-528: Plataformas is v2 (list, platform panel with works and hours, pulse dialog).
+    const platforms = canView && tab === "platforms" ? await loadMoneyPlatforms(account, canEdit) : null;
     const monthFmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(l), { ...opts, timeZone: "UTC" });
     const nameOf = (ym: string, opts: Intl.DateTimeFormatOptions) => monthFmt(opts).format(new Date(`${ym}-15T12:00:00Z`)).replace(".", "");
     return (
-      <MoneyPage c={mc} tab={tab} access={!canView ? "locked" : canEdit ? "edit" : "read"} tools={tools} showFootnote={canView} hidePrimary={summary ? !summary.hasRecords : movements ? movements.rows.length === 0 : false}>
+      <MoneyPage c={mc} tab={tab} access={!canView ? "locked" : canEdit ? "edit" : "read"} tools={tools} showFootnote={canView} hidePrimary={summary ? !summary.hasRecords : movements ? movements.rows.length === 0 : platforms ? platforms.rows.length === 0 : false}>
         {canView &&
           (tab === "summary" && summary ? (
             <MoneySummaryView
@@ -121,21 +122,20 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
                 ),
               }}
             />
-          ) : tab === "platforms" ? (
-            <PlatformsSection account={account} l={l} canEdit={canEdit} embedded />
-          ) : (
-            <FinanceSection
-              account={account}
-              l={l}
+          ) : tab === "platforms" && platforms ? (
+            <MoneyPlatformsView
+              c={MONEY_PLATFORMS_COPY[l]}
+              pc={PLATFORMS_COPY[l]}
+              wc={WORK_COPY[l]}
+              locale={l}
+              data={platforms}
+              monthName={nameOf(platforms.month, { month: "long" })}
+              today={accountToday(account.timezone)}
               canEdit={canEdit}
-              m={m}
-              add={add}
-              openWork={openWork}
-              goalParam={goalParam}
-              embedded
-              monthHref={`${appPath(l, "/finance")}?${qs ? `${qs}&` : ""}m=`}
+              currencies={[...FX_CURRENCIES]}
+              payoutsHref={tools.payouts}
             />
-          ))}
+          ) : null)}
       </MoneyPage>
     );
   }

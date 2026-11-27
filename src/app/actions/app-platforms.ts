@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { requireFeature, AppAccessError } from "@/lib/app/entitlements-server";
-import { PAY_CADENCES, PLATFORM_STAGES, parseHours } from "@/lib/app/platforms";
+import { PAY_CADENCES, PLATFORM_STAGES, dedupeSessions, parseHours, sessionDupKey } from "@/lib/app/platforms";
 import { isDate } from "@/lib/app/reminders/engine";
 import type { ImportedApplication, ImportedSession } from "@/lib/app/csv-import";
 import { mapStatus } from "@/lib/app/csv-import";
@@ -18,7 +18,7 @@ import { accountToday, loggedDateOk } from "@/lib/app/date-guards";
  * access for platforms and hours, applications access for the applications import); every row is checked against the account.
  */
 /** `limited` (APP-520): rows left out of an applications import because the free plan's 15 active were reached (also counted in `skipped`). */
-export type PlatResult = { ok: true; id?: string; added?: number; skipped?: number; limited?: number } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" };
+export type PlatResult = { ok: true; id?: string; added?: number; skipped?: number; limited?: number; duplicates?: number } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" };
 
 async function guard(feature: "finance" | "applications") {
   try {
@@ -97,10 +97,38 @@ export async function importSessions(rows: ImportedSession[]): Promise<PlatResul
   const a = await guard("finance");
   if (typeof a === "string") return { ok: false, error: a };
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > 2000) return { ok: false, error: "invalid" };
-  const clean = rows.filter((r) => isDate(r.date) && typeof r.platform === "string" && r.platform.trim() && Number.isInteger(r.minutes) && r.minutes > 0 && r.minutes <= 1440);
+  // APP-528: imported hours follow the same date rule as hours logged by hand (today or earlier, at most 10 years back).
+  const today = accountToday(a.timezone);
+  const clean = rows.filter((r) => isDate(r.date) && loggedDateOk(r.date, today) && typeof r.platform === "string" && r.platform.trim() && Number.isInteger(r.minutes) && r.minutes > 0 && r.minutes <= 1440);
   if (!clean.length) return { ok: false, error: "invalid" };
-  await appDb().proSession.createMany({ data: clean.map((r) => ({ accountId: a.id, platform: r.platform.trim().slice(0, 80), date: new Date(`${r.date}T00:00:00Z`), minutes: r.minutes, note: r.note ? String(r.note).slice(0, 300) : null })) });
-  return ok({ added: clean.length, skipped: rows.length - clean.length });
+  // APP-528 QA I3: repeats inside the file and sessions already saved are skipped (v1 and v2), so a sheet imported twice
+  // does not double the hours. `duplicates` is part of `skipped`.
+  const fresh = dedupeSessions(clean, await existingSessionKeys(a.id, clean));
+  const duplicates = fresh.inFile + fresh.existing;
+  if (fresh.rows.length) await appDb().proSession.createMany({ data: fresh.rows.map((r) => ({ accountId: a.id, platform: r.platform.trim().slice(0, 80), date: new Date(`${r.date}T00:00:00Z`), minutes: r.minutes, note: r.note ? String(r.note).slice(0, 300) : null })) });
+  return ok({ added: fresh.rows.length, skipped: rows.length - fresh.rows.length, duplicates });
+}
+
+/** Keys (sessionDupKey) of the account's saved sessions on the days of `rows`. */
+async function existingSessionKeys(accountId: string, rows: { date: string }[]): Promise<string[]> {
+  const days = [...new Set(rows.map((r) => r.date))].sort();
+  if (!days.length) return [];
+  const saved = await appDb().proSession.findMany({ where: { accountId, date: { gte: new Date(`${days[0]}T00:00:00Z`), lte: new Date(`${days[days.length - 1]}T00:00:00Z`) } }, select: { platform: true, date: true, minutes: true } });
+  return saved.map((s) => sessionDupKey({ platform: s.platform, date: s.date.toISOString().slice(0, 10), minutes: s.minutes }));
+}
+
+/** Import preview (APP-528 QA I3): how many readable rows already exist as saved sessions. Read-only. */
+export async function countExistingSessions(rows: ImportedSession[]): Promise<{ ok: true; existing: number } | { ok: false }> {
+  let accountId: string;
+  try {
+    accountId = (await requireFeature("finance", "view")).account.id;
+  } catch (e) {
+    if (e instanceof AppAccessError) return { ok: false };
+    throw e;
+  }
+  if (!Array.isArray(rows) || rows.length > 2000) return { ok: false };
+  const clean = rows.filter((r) => r && isDate(r.date) && typeof r.platform === "string" && r.platform.trim() && Number.isInteger(r.minutes) && r.minutes > 0);
+  return { ok: true, existing: dedupeSessions(clean, await existingSessionKeys(accountId, clean)).existing };
 }
 
 /**

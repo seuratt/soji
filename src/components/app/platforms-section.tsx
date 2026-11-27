@@ -21,7 +21,7 @@ export async function PlatformsSection({ account, l, canEdit, embedded = false }
   // Platform status pilot (spec 2026-11-18 §3): this week's answers, shown only in aggregate.
   let pulse: PulseRow[] | null = null;
   if ((await getAppSettings()).pulseEnabled && canEdit) {
-    const week = pulseWeek(now);
+    const week = pulseWeek(now, account.timezone);
     const answers = await appDb().platformPulse.findMany({ where: { week, platform: { in: [...PULSE_PLATFORMS] } }, select: { accountId: true, platform: true, hadTasks: true, paidOnTime: true } });
     pulse = PULSE_PLATFORMS.map((p) => {
       const of = answers.filter((a) => a.platform === p);

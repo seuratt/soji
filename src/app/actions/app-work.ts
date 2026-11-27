@@ -3,7 +3,8 @@
 import { appDb } from "@/lib/app/db";
 import { revalidatePath } from "next/cache";
 import { requireFeature, AppAccessError } from "@/lib/app/entitlements-server";
-import { workSchema, type WorkInput } from "@/lib/app/work";
+import { workDatesOk, workSchema, type WorkInput } from "@/lib/app/work";
+import { accountToday } from "@/lib/app/date-guards";
 
 /**
  * "My work" actions (spec 2026-11-12 §5). Same access as the applications board: paid plans edit, a downgraded account reads.
@@ -24,9 +25,10 @@ const done = (id?: string): WorkResult => {
   return { ok: true, id };
 };
 const day = (s: string | null | undefined) => (s ? new Date(`${s}T00:00:00Z`) : null);
-const today = () => new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
+/** APP-528 QA M7: "today" is the account's day (an ended work on the evening of the 30th in Lisbon ends on the 30th). */
+const todayOf = (timeZone: string | null | undefined) => day(accountToday(timeZone))!;
 
-function toData(i: ReturnType<typeof workSchema.parse>) {
+function toData(i: ReturnType<typeof workSchema.parse>, today: Date) {
   return {
     title: i.title,
     company: i.company || null,
@@ -35,7 +37,7 @@ function toData(i: ReturnType<typeof workSchema.parse>) {
     rateCents: i.rate == null ? null : Math.round(i.rate * 100),
     currency: i.currency,
     startDate: day(i.startDate),
-    endDate: i.status === "ENDED" ? (day(i.endDate) ?? today()) : day(i.endDate),
+    endDate: i.status === "ENDED" ? (day(i.endDate) ?? today) : day(i.endDate),
     status: i.status,
     notes: i.notes || null,
   };
@@ -45,9 +47,9 @@ export async function createWork(input: WorkInput & { applicationId?: string | n
   const a = await guard();
   if (typeof a === "string") return { ok: false, error: a };
   const p = workSchema.safeParse(input);
-  if (!p.success) return { ok: false, error: "invalid" };
+  if (!p.success || !workDatesOk(p.data, accountToday(a.timezone))) return { ok: false, error: "invalid" };
   const app = input.applicationId ? await appDb().proApplication.findFirst({ where: { id: input.applicationId, accountId: a.id }, select: { id: true } }) : null;
-  const row = await appDb().proWork.create({ data: { accountId: a.id, applicationId: app?.id ?? null, ...toData(p.data), startDate: day(p.data.startDate) ?? today() } });
+  const row = await appDb().proWork.create({ data: { accountId: a.id, applicationId: app?.id ?? null, ...toData(p.data, todayOf(a.timezone)), startDate: day(p.data.startDate) ?? todayOf(a.timezone) } });
   return done(row.id);
 }
 
@@ -55,10 +57,10 @@ export async function updateWork(id: string, input: WorkInput): Promise<WorkResu
   const a = await guard();
   if (typeof a === "string") return { ok: false, error: a };
   const p = workSchema.safeParse(input);
-  if (!p.success) return { ok: false, error: "invalid" };
+  if (!p.success || !workDatesOk(p.data, accountToday(a.timezone))) return { ok: false, error: "invalid" };
   const old = await appDb().proWork.findFirst({ where: { id, accountId: a.id } });
   if (!old) return { ok: false, error: "not_found" };
-  await appDb().proWork.update({ where: { id }, data: toData(p.data) });
+  await appDb().proWork.update({ where: { id }, data: toData(p.data, todayOf(a.timezone)) });
   return done(id);
 }
 
@@ -69,7 +71,7 @@ export async function setWorkStatus(id: string, status: "ACTIVE" | "PAUSED" | "E
   if (!["ACTIVE", "PAUSED", "ENDED"].includes(status)) return { ok: false, error: "invalid" };
   const old = await appDb().proWork.findFirst({ where: { id, accountId: a.id } });
   if (!old) return { ok: false, error: "not_found" };
-  await appDb().proWork.update({ where: { id }, data: { status, endDate: status === "ENDED" ? (old.endDate ?? today()) : null } });
+  await appDb().proWork.update({ where: { id }, data: { status, endDate: status === "ENDED" ? (old.endDate ?? todayOf(a.timezone)) : null } });
   return done(id);
 }
 

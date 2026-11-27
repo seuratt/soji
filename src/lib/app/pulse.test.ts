@@ -5,6 +5,12 @@ describe("platform status pilot", () => {
   it("weeks start on Monday (UTC)", () => {
     expect(pulseWeek(new Date("2026-11-18T23:00:00Z")).toISOString().slice(0, 10)).toBe("2026-11-16");
     expect(pulseWeek(new Date("2026-11-16T00:10:00Z")).toISOString().slice(0, 10)).toBe("2026-11-16");
+    // APP-528 QA M3: the account's local week. Sunday 23:30 in New York is already Monday in UTC.
+    expect(pulseWeek(new Date("2026-11-23T04:30:00Z"), "America/New_York").toISOString().slice(0, 10)).toBe("2026-11-16");
+    expect(pulseWeek(new Date("2026-11-23T04:30:00Z")).toISOString().slice(0, 10)).toBe("2026-11-23");
+    expect(pulseWeek(new Date("2026-11-22T23:30:00Z"), "Europe/Lisbon").toISOString().slice(0, 10)).toBe("2026-11-16");
+    expect(pulseWeek(new Date("2026-11-22T23:30:00Z"), "Asia/Tokyo").toISOString().slice(0, 10)).toBe("2026-11-23");
+    expect(pulseWeek(new Date("2026-11-22T23:30:00Z"), "Not/AZone").toISOString().slice(0, 10)).toBe("2026-11-16");
     expect(pulseWeek(new Date("2026-11-22T12:00:00Z")).toISOString().slice(0, 10)).toBe("2026-11-16");
   });
 

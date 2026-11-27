@@ -15,7 +15,7 @@ export const V2_SCREENS: Readonly<Record<DestinationKey, boolean>> = {
   today: true, // APP-523: Hoje v2 complete (top, week, for you, Academy, free plan)
   jobs: true, // APP-518: Vagas v2 complete (list, bar, panel, compare)
   applications: true, // APP-520: Candidaturas v2 complete (list, board, panel, import)
-  money: false,
+  money: true, // APP-528: Dinheiro v2 complete (Resumo, Movimentos, Plataformas with panel and works)
   profile: false,
 };
 

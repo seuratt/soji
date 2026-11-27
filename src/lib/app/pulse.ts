@@ -11,9 +11,26 @@ export type Tasks = (typeof TASKS)[number];
 export type Paid = (typeof PAID)[number];
 export const MIN_ANSWERS = 5;
 
-/** Monday (UTC) of the week `now` is in, as a Date at 00:00 UTC. */
-export function pulseWeek(now: Date): Date {
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+/**
+ * Monday of the week `now` is in, as a Date at 00:00 UTC. With `timeZone` (APP-528 QA M3) the week is the account's local
+ * week, so "you can change your answers until Sunday" is the person's Sunday; without it, UTC (older callers, tests).
+ */
+export function pulseWeek(now: Date, timeZone?: string | null): Date {
+  let y = now.getUTCFullYear();
+  let m = now.getUTCMonth();
+  let day = now.getUTCDate();
+  if (timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+      const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+      y = get("year");
+      m = get("month") - 1;
+      day = get("day");
+    } catch {
+      // Unknown time zone: UTC.
+    }
+  }
+  const d = new Date(Date.UTC(y, m, day));
   const back = (d.getUTCDay() + 6) % 7;
   d.setUTCDate(d.getUTCDate() - back);
   return d;

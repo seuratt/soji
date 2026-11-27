@@ -52,6 +52,8 @@ export function MoneyPage({
   const hrefFor = React.useCallback(
     (t: MoneyTab) => {
       const q = new URLSearchParams(search?.toString() ?? "");
+      // Layers and filters of one tab never travel to another (APP-528 QA M1: a stale `platform=` in Resumo's link).
+      for (const k of ["platform", "p", "t", "goal"]) q.delete(k);
       if (t === "summary") q.delete("tab");
       else q.set("tab", t);
       const qs = q.toString();

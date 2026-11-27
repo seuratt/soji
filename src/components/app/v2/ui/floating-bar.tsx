@@ -35,13 +35,19 @@ export function FloatingBar({ open, label, children, className }: FloatingBarPro
   React.useEffect(() => {
     const el = ref.current;
     if (!visible || !el) return;
-    const write = () => (document.body.dataset.appFbar = String(Math.ceil(el.getBoundingClientRect().height)));
+    const write = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      document.body.dataset.appFbar = String(h);
+      // Read by html's scroll-padding-bottom, so a focused row is never scrolled under the bar (APP-537, WCAG 2.4.11).
+      document.documentElement.style.setProperty("--v2-fbar-h", `${h}px`);
+    };
     write();
     const ro = new ResizeObserver(write);
     ro.observe(el);
     return () => {
       ro.disconnect();
       delete document.body.dataset.appFbar;
+      document.documentElement.style.removeProperty("--v2-fbar-h");
     };
   }, [visible]);
   if (!open) return null;

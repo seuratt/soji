@@ -195,9 +195,7 @@ export function CalendarScreen({
         if (restoredId) {
           const sel = `[data-cal-row^="${CSS.escape(restoredId)}:"] :is(button, a)`;
           await waitFor(sel);
-          // Sonner hands focus back to whatever had it before the toast once the toast leaves (~0.4 s), which would undo
-          // the move below; put it on the restored row again after that.
-          window.setTimeout(() => document.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true }), 500);
+          // focusAfterUndo below puts focus on it; the library guards it against Sonner's focus return (APP-537).
         }
       },
       focusAfter: focusNext,

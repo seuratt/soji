@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { cutTitle } from "./cut-title";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -79,7 +80,7 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
           <span className="v2-row-dot" aria-hidden>
             ·
           </span>
-          <span className="v2-row-mi-text" title={typeof m === "string" ? m : undefined}>
+          <span className="v2-row-mi-text" {...cutTitle(typeof m === "string" ? m : undefined)}>
             {m}
           </span>
         </span>
@@ -94,7 +95,7 @@ export function Row({ href, onClick, leading, title, titleText, meta, trailing, 
     "aria-describedby": [hasMeta ? metaId : null, hasTrailing ? trailingId : null].filter(Boolean).join(" ") || undefined,
   };
   const titleEl = (
-    <span className="v2-row-title" id={titleId} title={nativeTitle}>
+    <span className="v2-row-title" id={titleId} {...cutTitle(nativeTitle)}>
       {title}
     </span>
   );

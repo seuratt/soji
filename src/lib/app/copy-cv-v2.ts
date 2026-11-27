@@ -40,6 +40,8 @@ type Copy = {
     fix: string;
     invalid: string;
     templateHint: string;
+    moved: string;
+    removed: string;
   };
 };
 
@@ -87,6 +89,8 @@ export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
       fix: "Fix the marked fields.",
       invalid: "That change can't be saved: roles, employers, dates, schools and languages come from your profile.",
       templateHint: "Changes the fonts and headings of the PDF and Word file. The text stays the same.",
+      moved: "Moved to position {n} of {total}.",
+      removed: "Removed.",
     },
   },
   pt: {
@@ -132,6 +136,8 @@ export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
       fix: "Corrige os campos marcados.",
       invalid: "Essa alteração não se pode guardar: funções, empregadores, datas, escolas e línguas vêm do teu perfil.",
       templateHint: "Muda as letras e os títulos do PDF e do Word. O texto fica igual.",
+      moved: "Movido para a posição {n} de {total}.",
+      removed: "Removido.",
     },
   },
   es: {
@@ -177,6 +183,8 @@ export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
       fix: "Corrige los campos marcados.",
       invalid: "Ese cambio no se puede guardar: puestos, empleadores, fechas, centros e idiomas vienen de tu perfil.",
       templateHint: "Cambia las letras y los títulos del PDF y del Word. El texto no cambia.",
+      moved: "Movido a la posición {n} de {total}.",
+      removed: "Eliminado.",
     },
   },
 };

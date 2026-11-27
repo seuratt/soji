@@ -10,17 +10,25 @@ import type { CvEditorInput } from "@/lib/app/cv-rows";
  */
 
 type Role = CvDoc["experience"][number];
+/** A list item with a stable key (not its index), so reordering keeps React state and focus with the item (QA I1). */
+export type Keyed = { key: string; text: string };
+export type EditorRole = Omit<Role, "bullets"> & { key: string; bullets: Keyed[] };
 export type CvEditorState = {
   label: string;
   headline: string;
   summary: string;
-  roles: Role[];
-  skills: string[];
+  roles: EditorRole[];
+  skills: Keyed[];
   order: CvSectionKey[];
   template: CvTemplate;
 };
 
 export type CvEditorSource = { label: string; doc: CvDoc; template: string; sectionOrder: unknown };
+
+let seq = 0;
+/** A new stable key for a list item. */
+export const newKey = () => `k${++seq}`;
+const keyed = (text: string): Keyed => ({ key: newKey(), text });
 
 export function editorStateFrom(v: CvEditorSource, initial?: CvEditorInput | null): CvEditorState {
   const doc = initial?.doc ?? v.doc;
@@ -28,8 +36,8 @@ export function editorStateFrom(v: CvEditorSource, initial?: CvEditorInput | nul
     label: initial?.label ?? v.label,
     headline: doc.headline,
     summary: doc.summary,
-    roles: doc.experience.map((e) => ({ ...e, bullets: [...e.bullets] })),
-    skills: [...doc.skills],
+    roles: doc.experience.map((e) => ({ ...e, key: newKey(), bullets: e.bullets.map(keyed) })),
+    skills: doc.skills.map(keyed),
     order: initial?.sectionOrder ?? normalizeOrder(v.sectionOrder),
     template: initial?.template ?? ((CV_TEMPLATES as readonly string[]).includes(v.template) ? (v.template as CvTemplate) : "classic"),
   };
@@ -45,8 +53,12 @@ export function editorInput(s: CvEditorState, base: CvDoc): CvEditorInput {
       ...base,
       headline: s.headline.trim(),
       summary: s.summary.trim(),
-      experience: s.roles.map((r) => ({ ...r, bullets: r.bullets.map((b) => b.trim()).filter(Boolean) })),
-      skills: s.skills.map((x) => x.trim()).filter(Boolean),
+      experience: s.roles.map((r) => {
+        const { key, ...role } = r;
+        void key; // UI-only stable key, not part of the document
+        return { ...role, bullets: r.bullets.map((b) => b.text.trim()).filter(Boolean) };
+      }),
+      skills: s.skills.map((x) => x.text.trim()).filter(Boolean),
     },
   };
 }
@@ -80,19 +92,25 @@ export function validateCvEditor(s: CvEditorState): CvEditorErrors {
   if (s.headline.trim().length > L.headline) e["cv-headline"] = { key: "tooLong", n: L.headline };
   if (s.summary.trim().length > L.summary) e["cv-summary"] = { key: "tooLong", n: L.summary };
   s.roles.forEach((r, i) => {
-    const kept = r.bullets.filter((b) => b.trim());
+    const kept = r.bullets.filter((b) => b.text.trim());
     if (kept.length > L.bullets) e[`cv-role-${i}-bullets`] = { key: "tooMany", n: L.bullets };
     r.bullets.forEach((b, k) => {
-      if (b.trim().length > L.bulletLength) e[`cv-role-${i}-b-${k}`] = { key: "tooLong", n: L.bulletLength };
+      if (b.text.trim().length > L.bulletLength) e[`cv-role-${i}-b-${k}`] = { key: "tooLong", n: L.bulletLength };
     });
   });
-  const skills = s.skills.map((x) => x.trim()).filter(Boolean);
+  const skills = s.skills.map((x) => x.text.trim()).filter(Boolean);
   if (skills.length > L.skills) e["cv-skills"] = { key: "tooMany", n: L.skills };
   s.skills.forEach((x, k) => {
-    if (x.trim().length > L.skillLength) e[`cv-skill-${k}`] = { key: "tooLong", n: L.skillLength };
+    if (x.text.trim().length > L.skillLength) e[`cv-skill-${k}`] = { key: "tooLong", n: L.skillLength };
   });
   return e;
 }
+
+/** Short text of an item for button names ("Descer: Liderei a migração…"). */
+export const itemName = (text: string, max = 40) => {
+  const t = text.trim().replace(/\s+/g, " ");
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+};
 
 /** The step that holds a field id (to jump there when saving finds an error). */
 export function stepOfField(id: string, steps: CvStep[]): number {
@@ -103,12 +121,13 @@ export function stepOfField(id: string, steps: CvStep[]): number {
 }
 
 /** Can a new skill be added (not empty, not a repeat, under the limit)? Returns the reason it can't, or null. */
-export function skillBlock(skills: readonly string[], raw: string): CvEditorError | "empty" | null {
+export function skillBlock(skills: readonly (string | Keyed)[], raw: string): CvEditorError | "empty" | null {
   const s = raw.trim();
+  const list = skills.map((x) => (typeof x === "string" ? x : x.text).trim()).filter(Boolean);
   if (!s) return "empty";
   if (s.length > L.skillLength) return { key: "tooLong", n: L.skillLength };
-  if (skills.filter((x) => x.trim()).length >= L.skills) return { key: "tooMany", n: L.skills };
-  if (skills.some((x) => x.trim().toLowerCase() === s.toLowerCase())) return { key: "duplicate" };
+  if (list.length >= L.skills) return { key: "tooMany", n: L.skills };
+  if (list.some((x) => x.toLowerCase() === s.toLowerCase())) return { key: "duplicate" };
   return null;
 }
 

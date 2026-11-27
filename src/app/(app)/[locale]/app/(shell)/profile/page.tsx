@@ -81,6 +81,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           exportBase: appPath(l, "/cv"),
           jobsHref: appPath(l, "/jobs"),
           billingHref: appPath(l, "/billing"),
+          contact: { name: account.name || undefined, email: account.email },
         }}
         openCheck={search.get("check") === "1"}
         currentMonth={accountToday(account.timezone).slice(0, 7)}

@@ -45,7 +45,7 @@ export function DialogContent({
   const returnTo = React.useRef<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="v2-scrim" />
+      <DialogPrimitive.Overlay className="v2-scrim v2-scrim--dialog" />
       <DialogPrimitive.Content
         ref={ref}
         className={cn("v2-dialog", wide && "v2-dialog--wide", className)}

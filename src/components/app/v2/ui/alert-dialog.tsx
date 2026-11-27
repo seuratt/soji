@@ -59,7 +59,7 @@ export function AlertDialog({
     <AlertPrimitive.Root open={isOpen} onOpenChange={(o) => !busy && setOpen(o)}>
       {trigger && <AlertPrimitive.Trigger asChild>{trigger}</AlertPrimitive.Trigger>}
       <AlertPrimitive.Portal>
-        <AlertPrimitive.Overlay className="v2-scrim" />
+        <AlertPrimitive.Overlay className="v2-scrim v2-scrim--alert" />
         <AlertPrimitive.Content
           className="v2-dialog v2-alert"
           aria-modal="true"

@@ -48,6 +48,8 @@ export type CvListProps = {
   exportBase: string;
   jobsHref: string;
   billingHref: string;
+  /** Name and e-mail printed at the top of the CV (preview, text, PDF). */
+  contact: { name?: string; email?: string };
   c: C;
 };
 
@@ -304,6 +306,7 @@ export function CvList(props: CvListProps) {
             return { ok: true };
           }}
           onDiscardRequest={(discard) => setLeaving(() => discard)}
+          contact={p.contact}
         />
       )}
       <AlertDialog

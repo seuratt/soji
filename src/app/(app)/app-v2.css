@@ -1261,7 +1261,12 @@
 .soji-app[data-ui="v2"] {
   --v2-z-scrim: 40;
   --v2-z-layer: 41;
-  /* An AlertDialog over a v1 modal (shadcn z-50) during the migration (APP-530 bridge: the v1 CV editor). */
+  /* Layer scale (APP-532 D QA M4): sheet < dialog < alert < menu < toast. Each modal brings its own scrim, so a
+     dialog or an alert opened over a sheet dims it. */
+  --v2-z-dialog-scrim: 50;
+  --v2-z-dialog: 51;
+  --v2-z-alert-scrim: 54;
+  --v2-z-alert: 55;
   --v2-z-menu: 60;
   --v2-z-toast: 80;
   --v2-toast-bg: #111114;
@@ -1346,10 +1351,13 @@
   background: var(--v2-surface-raised);
 }
 
+.soji-app[data-ui="v2"] .v2-scrim.v2-scrim--dialog { z-index: var(--v2-z-dialog-scrim); }
+.soji-app[data-ui="v2"] .v2-scrim.v2-scrim--alert { z-index: var(--v2-z-alert-scrim); }
+
 /* Dialog: desktop centred */
 .soji-app[data-ui="v2"] .v2-dialog {
   position: fixed;
-  z-index: var(--v2-z-layer);
+  z-index: var(--v2-z-dialog);
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
@@ -2760,3 +2768,7 @@
 .soji-app[data-ui="v2"] .v2-cved-bar { display: flex; flex-direction: column; gap: 12px; padding: 12px 24px; border-bottom: 1px solid var(--v2-border); }
 @media (max-width: 899.98px) { .soji-app[data-ui="v2"] .v2-cved-bar { padding: 12px 16px; } }
 @media (min-width: 1200px) { .soji-app[data-ui="v2"] .v2-cved-bar { display: none; } }
+.soji-app[data-ui="v2"] .v2-dialog.v2-alert { z-index: var(--v2-z-alert); }
+.soji-app[data-ui="v2"] .v2-cv-name { margin: 0; color: var(--acc); font-size: 18px; line-height: 1.25; font-weight: 650; }
+.soji-app[data-ui="v2"] .v2-cv-paper[data-template="minimal"] .v2-cv-name { color: var(--v2-paper-fg); }
+.soji-app[data-ui="v2"] .v2-cv-paper .v2-cv-contact { margin: 2px 0 12px; color: var(--v2-paper-muted); }

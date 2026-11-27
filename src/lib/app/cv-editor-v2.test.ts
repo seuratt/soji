@@ -3,7 +3,7 @@ import { CV_DOC_LIMITS as L } from "@/lib/cv/cv-limits";
 import { CvAnalysisResult } from "@/lib/cv/schema";
 import { CV_SECTION_LABELS } from "@/lib/cv/cv-options";
 import { docToText, type CvDoc } from "@/lib/cv/render";
-import { editorInput, editorStateFrom, editorSteps, moveItem, previewBlocks, previewText, skillBlock, stepOfField, validateCvEditor } from "./cv-editor-v2";
+import { itemName, editorInput, editorStateFrom, editorSteps, moveItem, previewBlocks, previewText, skillBlock, stepOfField, validateCvEditor } from "./cv-editor-v2";
 
 const doc: CvDoc = {
   headline: "AI data rater",
@@ -25,7 +25,8 @@ describe("v2 CV editor state (APP-532 D)", () => {
     const s = editorStateFrom(v);
     expect(s.template).toBe("modern");
     expect(s.order[0]).toBe("skills");
-    expect(s.roles[0]!.bullets).not.toBe(doc.experience[0]!.bullets);
+    expect(s.roles[0]!.bullets.map((b) => b.text)).toEqual(doc.experience[0]!.bullets);
+    expect(new Set([...s.roles.map((r) => r.key), ...s.skills.map((x) => x.key)]).size).toBe(s.roles.length + s.skills.length);
     const d = editorStateFrom(v, { label: "Draft", doc: { ...doc, headline: "X" }, template: "minimal", sectionOrder: ["links"] as never });
     expect([d.label, d.headline, d.template]).toEqual(["Draft", "X", "minimal"]);
   });
@@ -37,11 +38,12 @@ describe("v2 CV editor state (APP-532 D)", () => {
   it("builds the save input: trimmed, empty points and skills dropped, facts untouched", () => {
     const s = editorStateFrom(v);
     s.label = "  Rater CV ";
-    s.roles[0]!.bullets = [" One ", "", "  "];
-    s.skills = ["RLHF", " "];
+    s.roles[0]!.bullets = [" One ", "", "  "].map((text, i) => ({ key: `b${i}`, text }));
+    s.skills = ["RLHF", " "].map((text, i) => ({ key: `s${i}`, text }));
     const out = editorInput(s, doc);
     expect(out.label).toBe("Rater CV");
     expect(out.doc.experience[0]!.bullets).toEqual(["One"]);
+    expect(out.doc.experience[0]).not.toHaveProperty("key");
     expect(out.doc.skills).toEqual(["RLHF"]);
     expect(out.doc.education).toBe(doc.education);
     expect(CvAnalysisResult.shape.improvedCv.safeParse(out.doc).success).toBe(true);
@@ -67,8 +69,8 @@ describe("validation with the shared limits (same numbers as the server schema)"
     s.label = " ";
     s.headline = "x".repeat(L.headline + 1);
     s.summary = "x".repeat(L.summary + 1);
-    s.roles[0]!.bullets = Array.from({ length: L.bullets + 1 }, (_, i) => (i === 0 ? "x".repeat(L.bulletLength + 1) : "ok"));
-    s.skills = [...Array.from({ length: L.skills + 1 }, (_, i) => `s${i}`), "y".repeat(L.skillLength + 1)];
+    s.roles[0]!.bullets = Array.from({ length: L.bullets + 1 }, (_, i) => ({ key: `b${i}`, text: i === 0 ? "x".repeat(L.bulletLength + 1) : "ok" }));
+    s.skills = [...Array.from({ length: L.skills + 1 }, (_, i) => `s${i}`), "y".repeat(L.skillLength + 1)].map((text, i) => ({ key: `k${i}`, text }));
     const e = validateCvEditor(s);
     expect(e["cv-label"]).toEqual({ key: "required" });
     expect(e["cv-headline"]).toEqual({ key: "tooLong", n: L.headline });
@@ -117,5 +119,12 @@ describe("preview parity with the text export / PDF content", () => {
   it("empty sections leave no heading", () => {
     const blocks = previewBlocks({ ...doc, certifications: [], links: [] } as CvDoc, [], CV_SECTION_LABELS.en);
     expect(blocks.map((b) => b.key)).not.toContain("links");
+  });
+});
+
+describe("item names for move/remove buttons", () => {
+  it("uses the item text, shortened", () => {
+    expect(itemName("  Liderei   a migração ")).toBe("Liderei a migração");
+    expect(itemName("x".repeat(60), 10)).toBe(`${"x".repeat(9)}…`);
   });
 });

@@ -19,7 +19,7 @@ vi.mock("@/lib/app/entitlements-server", () => {
 });
 
 import { prisma } from "@/lib/prisma";
-import { deleteVersion } from "./app-cv";
+import { deleteVersion, updateVersion } from "./app-cv";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
 const doc = { name: "QA", headline: "", summary: "", experience: [], education: [], skills: [], languages: [], certifications: [], links: [] };
@@ -58,5 +58,18 @@ describe.skipIf(!run)("APP-530 delete CV version in local MySQL", () => {
     const theirs = await prisma.cvVersion.create({ data: { accountId: other, label: "Not mine", source: "BASE", locale: "en", doc } });
     expect(await deleteVersion(theirs.id)).toEqual({ ok: false, error: "not_found" });
     expect(await prisma.cvVersion.findUnique({ where: { id: theirs.id } })).not.toBeNull();
+  });
+
+  it("refuses to save over a stored document that no longer matches the schema (APP-532 D QA M2)", async () => {
+    const broken = await prisma.cvVersion.create({ data: { accountId: account, label: "Broken", source: "BASE", locale: "en", doc: { experience: "not a list" } } });
+    const good = { headline: "QA", summary: "", experience: [], education: [], skills: ["SQL"], languages: [], certifications: [], links: [] };
+    expect(await updateVersion(broken.id, { doc: good as never })).toEqual({ ok: false, error: "damaged" });
+    expect((await prisma.cvVersion.findUnique({ where: { id: broken.id } }))?.doc).toEqual({ experience: "not a list" });
+  });
+
+  it("still refuses changed facts on a valid stored document", async () => {
+    const cv = await prisma.cvVersion.create({ data: { accountId: account, label: "Facts", source: "BASE", locale: "en", doc } });
+    const changed = { ...doc, education: [{ institution: "Invented", degree: "PhD" }] };
+    expect(await updateVersion(cv.id, { doc: changed as never })).toEqual({ ok: false, error: "invalid" });
   });
 });

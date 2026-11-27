@@ -7,11 +7,14 @@ import { Field, Input, Textarea, focusFirstInvalid } from "@/components/app/v2/u
 import { Segmented } from "@/components/app/v2/ui/segmented";
 import { Select } from "@/components/app/v2/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
+import { useReorder, type MoveDir } from "@/components/app/v2/hooks/use-reorder";
 import { CV_DOC_LIMITS as L } from "@/lib/cv/cv-limits";
 import { CV_SECTION_LABELS, CV_TEMPLATES, isCvDocLocale, type CvSectionKey, type CvTemplate } from "@/lib/cv/cv-options";
 import {
   editorInput,
   editorStateFrom,
+  itemName,
+  newKey,
   editorSteps,
   moveItem,
   previewBlocks,
@@ -55,6 +58,7 @@ export function CvEditorV2({
   onDiscardRequest,
   initial,
   onDraft,
+  contact,
 }: {
   v: VersionRow;
   c: C;
@@ -64,6 +68,8 @@ export function CvEditorV2({
   onDiscardRequest: (discard: () => void) => void;
   initial: CvEditorInput | null;
   onDraft: (input: CvEditorInput | null) => void;
+  /** Name and e-mail at the top of the page, as the text export and the PDF print them (QA M1). */
+  contact: { name?: string; email?: string };
 }) {
   const w = c.wizard;
   const [s, setS] = React.useState<CvEditorState>(() => editorStateFrom(v, initial));
@@ -77,6 +83,7 @@ export function CvEditorV2({
   const [skillError, setSkillError] = React.useState<string | null>(null);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const pendingFocus = React.useRef<string | null>(null);
+  const reorder = useReorder();
 
   const steps = React.useMemo(() => editorSteps(s.roles.length), [s.roles.length]);
   const step: CvStep = steps[Math.min(at, steps.length - 1)]!;
@@ -137,11 +144,24 @@ export function CvEditorV2({
     const block = skillBlock(s.skills, newSkill);
     if (block === "empty") return;
     if (block) return setSkillError(msg(block) ?? null);
-    update((x) => ({ ...x, skills: [...x.skills, newSkill.trim()] }), ["cv-skills"]);
+    update((x) => ({ ...x, skills: [...x.skills, { key: newKey(), text: newSkill.trim() }] }), ["cv-skills"]);
     setNewSkill("");
     setSkillError(null);
   };
 
+  const movedMsg = (to: number, total: number) => fill(t.editor.moved, { n: to + 1, total });
+  /** Moves item `i` of a keyed list and keeps focus with it (QA I1). */
+  const moveIn = <T extends { key: string },>(list: T[], i: number, dir: MoveDir, listId: string, apply: (next: T[]) => void) => {
+    const to = dir === "up" ? i - 1 : i + 1;
+    if (to < 0 || to >= list.length) return;
+    apply(moveItem(list, i, dir === "up" ? -1 : 1));
+    reorder.moved({ listId, id: list[i]!.key, to, total: list.length, dir, message: movedMsg(to, list.length) });
+  };
+  /** Removes item `i` of a keyed list; focus goes to the next/previous item or `fallback` (QA I2). */
+  const removeIn = <T extends { key: string },>(list: T[], i: number, listId: string, apply: (next: T[]) => void, fallback: string) => {
+    apply(list.filter((_, j) => j !== i));
+    reorder.removed({ listId, ids: list.map((x) => x.key), index: i, fallback: () => document.getElementById(fallback), message: t.editor.removed });
+  };
   const role = step.kind === "role" ? s.roles[step.i] : undefined;
   const setRole = (i: number, fn: (r: CvEditorState["roles"][number]) => CvEditorState["roles"][number], clear?: string[]) =>
     update((x) => ({ ...x, roles: x.roles.map((r, j) => (j === i ? fn(r) : r)) }), clear);
@@ -149,7 +169,7 @@ export function CvEditorV2({
 
   return (
     <Sheet open onOpenChange={(o) => !o && close()}>
-      <SheetContent size="wide" aria-describedby={undefined} onCloseAutoFocus={(e) => e.preventDefault()}>
+      <SheetContent size="wide" onCloseAutoFocus={(e) => e.preventDefault()}>
         <SheetHeader closeLabel={w.close}>
           <SheetTitle>{c.editor.title}</SheetTitle>
           <SheetDescription>
@@ -211,33 +231,46 @@ export function CvEditorV2({
                 <p className="v2-meta text-v2-fg-2">
                   {[role.start, role.end].filter(Boolean).join(" – ")} · {c.editor.facts}
                 </p>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2" data-reorder="cv-roles">
                   <span className="v2-meta text-v2-fg-2">{w.roleOrder}</span>
-                  <Button variant="secondary" disabled={step.i === 0} onClick={() => (update((x) => ({ ...x, roles: moveItem(x.roles, step.i, -1) })), goTo(at - 1))}>
-                    <ArrowUp aria-hidden="true" /> {w.moveUp}
-                  </Button>
-                  <Button variant="secondary" disabled={step.i === s.roles.length - 1} onClick={() => (update((x) => ({ ...x, roles: moveItem(x.roles, step.i, 1) })), goTo(at + 1))}>
-                    <ArrowDown aria-hidden="true" /> {w.moveDown}
-                  </Button>
+                  <span className="contents" data-reorder-item={role.key}>
+                    {(["up", "down"] as const).map((dir) => (
+                      <Button
+                        key={dir}
+                        variant="secondary"
+                        data-move={dir}
+                        aria-label={`${dir === "up" ? w.moveUp : w.moveDown}: ${itemName(role.title)}`}
+                        disabled={dir === "up" ? step.i === 0 : step.i === s.roles.length - 1}
+                        onClick={() => {
+                          const i = step.i;
+                          moveIn(s.roles, i, dir, "cv-roles", (roles) => update((x) => ({ ...x, roles })));
+                          setAt(at + (dir === "up" ? -1 : 1));
+                        }}
+                      >
+                        {dir === "up" ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />} {dir === "up" ? w.moveUp : w.moveDown}
+                      </Button>
+                    ))}
+                  </span>
                 </div>
                 {role.bullets.length === 0 && <p className="v2-meta text-v2-fg-3">{w.noBullets}</p>}
-                <ol className="v2-cved-items">
+                <ol className="v2-cved-items" data-reorder={`cv-role-${role.key}`}>
                   {role.bullets.map((b, k) => {
                     const id = `cv-role-${step.i}-b-${k}`;
                     const name = `${fill(c.editor.bullets, { role: role.title })} ${k + 1}`;
+                    const short = itemName(b.text) || name;
                     return (
-                      <li key={k} className="v2-cved-item">
-                        <Field id={id} label={name} hint={`${b.length}/${L.bulletLength}`} error={err(id)}>
-                          <Textarea rows={2} value={b} placeholder={w.bulletPh} onChange={(e) => setRole(step.i, (r) => ({ ...r, bullets: r.bullets.map((x, j) => (j === k ? e.target.value : x)) }), [id])} />
+                      <li key={b.key} className="v2-cved-item" data-reorder-item={b.key}>
+                        <Field id={id} label={name} hint={`${b.text.length}/${L.bulletLength}`} error={err(id)}>
+                          <Textarea rows={2} value={b.text} placeholder={w.bulletPh} onChange={(e) => setRole(step.i, (r) => ({ ...r, bullets: r.bullets.map((x, j) => (j === k ? { ...x, text: e.target.value } : x)) }), [id])} />
                         </Field>
                         <div className="v2-cved-tools">
-                          <Button variant="icon" aria-label={`${w.moveUp}: ${name}`} disabled={k === 0} onClick={() => setRole(step.i, (r) => ({ ...r, bullets: moveItem(r.bullets, k, -1) }))}>
+                          <Button variant="icon" data-move="up" aria-label={`${w.moveUp}: ${short}`} disabled={k === 0} onClick={() => moveIn(role.bullets, k, "up", `cv-role-${role.key}`, (bullets) => setRole(step.i, (r) => ({ ...r, bullets })))}>
                             <ArrowUp aria-hidden="true" />
                           </Button>
-                          <Button variant="icon" aria-label={`${w.moveDown}: ${name}`} disabled={k === role.bullets.length - 1} onClick={() => setRole(step.i, (r) => ({ ...r, bullets: moveItem(r.bullets, k, 1) }))}>
+                          <Button variant="icon" data-move="down" aria-label={`${w.moveDown}: ${short}`} disabled={k === role.bullets.length - 1} onClick={() => moveIn(role.bullets, k, "down", `cv-role-${role.key}`, (bullets) => setRole(step.i, (r) => ({ ...r, bullets })))}>
                             <ArrowDown aria-hidden="true" />
                           </Button>
-                          <Button variant="icon" aria-label={`${w.remove}: ${name}`} onClick={() => setRole(step.i, (r) => ({ ...r, bullets: r.bullets.filter((_, j) => j !== k) }), [`cv-role-${step.i}-bullets`])}>
+                          <Button variant="icon" data-remove="" aria-label={`${w.remove}: ${short}`} onClick={() => removeIn(role.bullets, k, `cv-role-${role.key}`, (bullets) => setRole(step.i, (r) => ({ ...r, bullets }), [`cv-role-${step.i}-bullets`]), "cv-add-bullet")}>
                             <X aria-hidden="true" />
                           </Button>
                         </div>
@@ -248,9 +281,10 @@ export function CvEditorV2({
                 {err(`cv-role-${step.i}-bullets`) && <p className="v2-meta text-v2-danger" role="alert">{err(`cv-role-${step.i}-bullets`)}</p>}
                 <div>
                   <Button
+                    id="cv-add-bullet"
                     variant="secondary"
                     disabledReason={role.bullets.length >= L.bullets ? fill(t.editor.tooMany, { n: L.bullets }) : undefined}
-                    onClick={() => setRole(step.i, (r) => ({ ...r, bullets: [...r.bullets, ""] }))}
+                    onClick={() => setRole(step.i, (r) => ({ ...r, bullets: [...r.bullets, { key: newKey(), text: "" }] }))}
                   >
                     <Plus aria-hidden="true" /> {w.addBullet}
                   </Button>
@@ -304,19 +338,19 @@ export function CvEditorV2({
                   </Button>
                 </div>
                 {s.skills.length > 0 && (
-                  <ol className="v2-panel m-0 list-none p-0">
+                  <ol className="v2-panel m-0 list-none p-0" data-reorder="cv-skills">
                     {s.skills.map((x, k) => (
-                      <li key={`${x}-${k}`} className="v2-cved-row">
+                      <li key={x.key} className="v2-cved-row" data-reorder-item={x.key}>
                         <span className="v2-cved-row-n" aria-hidden="true">{k + 1}</span>
-                        <span className="v2-cved-row-name">{x}</span>
+                        <span className="v2-cved-row-name">{x.text}</span>
                         {errors[`cv-skill-${k}`] && <span className="v2-meta text-v2-danger">{err(`cv-skill-${k}`)}</span>}
-                        <Button variant="icon" aria-label={`${w.moveUp}: ${x}`} disabled={k === 0} onClick={() => update((y) => ({ ...y, skills: moveItem(y.skills, k, -1) }))}>
+                        <Button variant="icon" data-move="up" aria-label={`${w.moveUp}: ${itemName(x.text)}`} disabled={k === 0} onClick={() => moveIn(s.skills, k, "up", "cv-skills", (skills) => update((y) => ({ ...y, skills })))}>
                           <ArrowUp aria-hidden="true" />
                         </Button>
-                        <Button variant="icon" aria-label={`${w.moveDown}: ${x}`} disabled={k === s.skills.length - 1} onClick={() => update((y) => ({ ...y, skills: moveItem(y.skills, k, 1) }))}>
+                        <Button variant="icon" data-move="down" aria-label={`${w.moveDown}: ${itemName(x.text)}`} disabled={k === s.skills.length - 1} onClick={() => moveIn(s.skills, k, "down", "cv-skills", (skills) => update((y) => ({ ...y, skills })))}>
                           <ArrowDown aria-hidden="true" />
                         </Button>
-                        <Button variant="icon" aria-label={`${w.remove}: ${x}`} onClick={() => update((y) => ({ ...y, skills: y.skills.filter((_, j) => j !== k) }), ["cv-skills", `cv-skill-${k}`])}>
+                        <Button variant="icon" data-remove="" aria-label={`${w.remove}: ${itemName(x.text)}`} onClick={() => removeIn(s.skills, k, "cv-skills", (skills) => update((y) => ({ ...y, skills }), ["cv-skills", `cv-skill-${k}`]), "cv-skill-new")}>
                           <X aria-hidden="true" />
                         </Button>
                       </li>
@@ -331,15 +365,15 @@ export function CvEditorV2({
                 <section>
                   <h3 className="v2-label">{w.sectionsTitle}</h3>
                   <p className="v2-meta mb-2 text-v2-fg-2">{w.sectionsHint}</p>
-                  <ol className="v2-panel m-0 list-none p-0">
+                  <ol className="v2-panel m-0 list-none p-0" data-reorder="cv-sections">
                     {s.order.map((k, i) => (
-                      <li key={k} className="v2-cved-row">
+                      <li key={k} className="v2-cved-row" data-reorder-item={k}>
                         <span className="v2-cved-row-n" aria-hidden="true">{i + 1}</span>
                         <span className="v2-cved-row-name">{sectionName(k)}</span>
-                        <Button variant="icon" aria-label={`${w.moveUp}: ${sectionName(k)}`} disabled={i === 0} onClick={() => update((x) => ({ ...x, order: moveItem(x.order, i, -1) }))}>
+                        <Button variant="icon" data-move="up" aria-label={`${w.moveUp}: ${sectionName(k)}`} disabled={i === 0} onClick={() => moveIn(s.order.map((key) => ({ key })), i, "up", "cv-sections", (o) => update((x) => ({ ...x, order: o.map((y) => y.key as CvSectionKey) })))}>
                           <ArrowUp aria-hidden="true" />
                         </Button>
-                        <Button variant="icon" aria-label={`${w.moveDown}: ${sectionName(k)}`} disabled={i === s.order.length - 1} onClick={() => update((x) => ({ ...x, order: moveItem(x.order, i, 1) }))}>
+                        <Button variant="icon" data-move="down" aria-label={`${w.moveDown}: ${sectionName(k)}`} disabled={i === s.order.length - 1} onClick={() => moveIn(s.order.map((key) => ({ key })), i, "down", "cv-sections", (o) => update((x) => ({ ...x, order: o.map((y) => y.key as CvSectionKey) })))}>
                           <ArrowDown aria-hidden="true" />
                         </Button>
                       </li>
@@ -360,10 +394,11 @@ export function CvEditorV2({
           </div>
 
           <aside className="v2-cved-preview" aria-label={w.preview} tabIndex={0}>
-            <CvPaper headline={input.doc.headline} blocks={previewBlocks(input.doc, s.order, labels)} template={s.template} />
+            <CvPaper contact={contact} headline={input.doc.headline} blocks={previewBlocks(input.doc, s.order, labels)} template={s.template} />
           </aside>
         </div>
 
+        {reorder.live}
         <SheetFooter className="v2-cved-footer">
           {formError && (
             <p className="v2-meta w-full text-v2-danger" role="alert">
@@ -374,9 +409,11 @@ export function CvEditorV2({
             {w.close}
           </Button>
           <div className="v2-cved-footer-end">
-            <Button variant="secondary" disabled={at === 0} onClick={() => goTo(at - 1)}>
-              {w.back}
-            </Button>
+            {at > 0 && (
+              <Button variant="secondary" onClick={() => goTo(at - 1)}>
+                {w.back}
+              </Button>
+            )}
             {isLast ? (
               <Button variant="primary" loading={saving} onClick={save}>
                 {w.save}
@@ -399,9 +436,11 @@ export function CvEditorV2({
 }
 
 /** The page: same strings and order as the text export and the PDF (previewBlocks), drawn on white paper. */
-export function CvPaper({ headline, blocks, template }: { headline: string; blocks: PreviewBlock[]; template: CvTemplate }) {
+export function CvPaper({ contact, headline, blocks, template }: { contact: { name?: string; email?: string }; headline: string; blocks: PreviewBlock[]; template: CvTemplate }) {
   return (
     <div className="v2-cv-paper" data-template={template}>
+      {contact.name && <p className="v2-cv-name">{contact.name}</p>}
+      {contact.email && <p className="v2-cv-contact">{contact.email}</p>}
       {headline && <p className="v2-cv-head">{headline}</p>}
       {blocks.map((b) => (
         <div key={b.key}>

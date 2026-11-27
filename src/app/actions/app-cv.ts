@@ -16,7 +16,7 @@ import type { CvDoc } from "@/lib/cv/render";
 import { nextCopyLabel } from "@/lib/app/cv-rows";
 
 /** CV versions (APP-063). Writing needs `cvVersions:edit` (paid plans); every action checks the row belongs to the account. */
-export type CvResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "limit" };
+export type CvResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "limit" | "damaged" };
 const MAX_VERSIONS = 20;
 
 async function guard() {
@@ -88,8 +88,11 @@ export async function updateVersion(id: string, input: { label?: string; doc?: C
   if (input.doc !== undefined) {
     const parsed = cvDocSchema.safeParse(input.doc);
     if (!parsed.success) return { ok: false, error: "invalid" };
+    // A stored document that no longer matches the schema can't be compared, so the facts rule can't be checked:
+    // refuse instead of skipping the check (APP-532 D QA M2). The person can make a new version from the profile.
     const old = cvDocSchema.safeParse(v.doc);
-    if (old.success && !sameFacts(old.data as CvDoc, parsed.data as CvDoc)) return { ok: false, error: "invalid" };
+    if (!old.success) return { ok: false, error: "damaged" };
+    if (!sameFacts(old.data as CvDoc, parsed.data as CvDoc)) return { ok: false, error: "invalid" };
     data.doc = parsed.data;
     Object.assign(data, await scoreFields(account, parsed.data as CvDoc, v.locale));
   }

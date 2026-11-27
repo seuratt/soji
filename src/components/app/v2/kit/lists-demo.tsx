@@ -94,7 +94,7 @@ export function ListsDemo() {
         </List>
       </Section>
 
-      <Section title="Filtros com contagem e grupos" meta="CountFilters · RowGroup · StatusDot (APP-519)">
+      <Section title="Filtros com contagem e grupos" meta="CountFilters · RowGroup · StatusDot (APP-519, APP-522)">
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <CountFilters
             ariaLabel="Filtrar por estado"
@@ -126,6 +126,12 @@ export function ListsDemo() {
                 <Row onClick={() => {}} title="Translator" meta={["Welocalize", "2 nov"]} />
               </List>
             </RowGroup>
+          </div>
+          {/* APP-522: dots for events that are not stages (Hoje › Esta semana). Always beside a text. */}
+          <div className="v2-meta" style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StatusDot tone="brand" />Vagas para ti · 08:00</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StatusDot tone="success" />Pagamento previsto · Welocalize</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StatusDot tone="closed" />Lembrete</span>
           </div>
         </div>
       </Section>

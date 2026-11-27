@@ -11,6 +11,12 @@ import { Button } from "@/components/app/v2/ui/button";
 import { useCapture } from "@/components/app/v2/capture/capture-provider";
 import { fmtMoney } from "@/lib/app/format";
 import { TODAY_TASKS_MAX, type Segment, type TodayTask, type TodayTaskKind } from "@/lib/app/today-tasks";
+import type { WeekKind } from "@/lib/app/today-week";
+import type { SojiJob } from "@/lib/app/jobs-feed";
+import type { JOBS_COPY } from "@/lib/app/copy-jobs";
+import { WeekAgenda } from "./week-agenda";
+import { ForYou } from "./for-you";
+import { AcademyRow } from "./academy-row";
 
 /** Everything the screen shows, computed on the server (text in the account's locale and time zone: no hydration drift). */
 export type TodayData = {
@@ -27,6 +33,19 @@ export type TodayData = {
   todo: { title: string; meta: string; seeAll: string; seeLess: string; empty: string };
   /** Every task, already sorted by urgency (`pickTasks`). The screen shows the first 5. */
   tasks: TodayTask[];
+  /** APP-522 · Esta semana: today plus the days with something (≤ 5 days). null when it could not be loaded. */
+  week: {
+    title: string;
+    label: string;
+    agenda: string;
+    agendaHref: string;
+    todayEmpty: string;
+    days: { date: string; isToday: boolean; weekday: string; day: string; full: string; events: { id: string; kind: WeekKind; text: string; href?: string }[] }[];
+  } | null;
+  /** APP-522 · Vagas para ti: the first 4 picks (no score on the row). */
+  forYou: { title: string; seeAll: string; allHref: string; empty: string; emptyLink: string; emptyHref: string; now: string; jobs: SojiJob[]; total: number } | null;
+  /** APP-522 · Academy: the module of the next step, only with access. */
+  academy: { title: string; module: string; meta: string; href: string } | null;
 };
 
 const ICON: Record<TodayTaskKind, { icon: React.ReactNode; tone: "neutral" | "brand" | "warn" | "ok" }> = {
@@ -51,10 +70,10 @@ function StateLine({ segments }: { segments: Segment[] }) {
 /**
  * Hoje v2, top part (APP-521, PLANO_REDESIGN_UX_UI.md §6 Hoje): the greeting is the strongest element, then the three
  * numbers in one StatStrip (no frame per number) and "Para fazer" (up to 5 tasks, most urgent first; each row does its
- * action in one tap). `forYou` and `aside` are filled by APP-522 (Vagas para ti; Esta semana and Academy). The grid
- * (1.7fr / 1fr from 900 px) is always there; on phones one column in reading order.
+ * action in one tap). APP-522 adds Vagas para ti (under Para fazer) and, in the right column from 900 px, Esta semana
+ * and Academy. On phones one column in reading order: numbers, Para fazer, Vagas para ti, Esta semana, Academy.
  */
-export function TodayScreen({ data, forYou, aside }: { data: TodayData; forYou?: React.ReactNode; aside?: React.ReactNode }) {
+export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (typeof JOBS_COPY)["en"] }) {
   const { openCapture } = useCapture();
   const [expanded, setExpanded] = React.useState(false);
   const listId = React.useId();
@@ -111,14 +130,19 @@ export function TodayScreen({ data, forYou, aside }: { data: TodayData; forYou?:
           <p className="v2-body text-v2-fg-2">{todo.empty}</p>
         )}
       </Section>
-      {forYou}
+      {data.forYou && <ForYou data={data.forYou} c={jobsCopy} locale={locale} />}
     </div>
   );
+  const aside = data.week || data.academy ? (
+    <>
+      {data.week && <WeekAgenda week={data.week} />}
+      {data.academy && <AcademyRow academy={data.academy} />}
+    </>
+  ) : null;
 
   return (
     <>
       <PageHeader variant="greeting" title={data.greeting} description={<StateLine segments={data.state} />} />
-      {/* The grid is always there, so the task actions sit near their text even before APP-522 fills the aside. */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-7 @min-[900px]/app:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] @min-[900px]/app:items-start">
         {main}
         {aside != null && <div className="flex min-w-0 flex-col">{aside}</div>}

@@ -1615,7 +1615,7 @@
 
 /* collapsed sidebar (icons + tooltips) */
 .soji-app[data-ui="v2"] .v2-shell-grid[data-collapsed] .v2-side { padding: 16px 12px; align-items: stretch; }
-.soji-app[data-ui="v2"] .v2-shell-grid[data-collapsed] :is(.v2-side-brand-text, .v2-side-label, .v2-side-count, .v2-side-note, .v2-me-text, .v2-me-chev) { display: none; }
+.soji-app[data-ui="v2"] .v2-shell-grid[data-collapsed] :is(.v2-side-brand-text, .v2-side-label, .v2-side-count, .v2-side-badge, .v2-side-note, .v2-me-text, .v2-me-chev) { display: none; }
 .soji-app[data-ui="v2"] .v2-shell-grid[data-collapsed] .v2-side-brand { justify-content: center; padding: 4px 0 16px; }
 .soji-app[data-ui="v2"] .v2-shell-grid[data-collapsed] .v2-side-item { justify-content: center; padding: 0; }
 .soji-app[data-ui="v2"] .v2-shell-grid[data-collapsed] .v2-side-register { padding: 0; }
@@ -1945,6 +1945,8 @@
 .soji-app[data-ui="v2"] .v2-sdot--oferta { background: var(--v2-st-oferta); }
 .soji-app[data-ui="v2"] .v2-sdot--trabalhar { background: var(--v2-st-trabalhar); }
 .soji-app[data-ui="v2"] .v2-sdot--closed { background: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-sdot--brand { background: var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-sdot--success { background: var(--v2-success); }
 
 /* Count filters (APP-519, Candidaturas funnel; Lead review): one frameless strip. Items separated by hairline dividers,
    hover = layer-hover, on = brand-soft + aria-pressed; internal scroll with the edge fade on narrow. */
@@ -2134,3 +2136,24 @@
 .soji-app[data-ui="v2"] .v2-autosave svg { width: 14px; height: 14px; }
 .soji-app[data-ui="v2"] .v2-autosave:empty { min-height: 0; margin-top: -10px; }
 .soji-app[data-ui="v2"] .v2-autosave .v2-autosave-retry { min-height: 0; padding: 0; font-size: 12px; line-height: 16px; }
+
+/* Hoje › Esta semana (APP-522): one framed list, a row per day; 44 px date column (weekday caption + day number). */
+.soji-app[data-ui="v2"] .v2-week { margin: 0; padding: 0; list-style: none; min-width: 0; background: var(--v2-surface); border: 1px solid var(--v2-border); border-radius: var(--v2-r-lg); overflow: hidden; }
+.soji-app[data-ui="v2"] .v2-week-day { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 16px; border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-week-day:first-child { border-top: 0; }
+.soji-app[data-ui="v2"] .v2-week-date { display: flex; flex-direction: column; align-items: flex-start; padding-top: 2px; }
+.soji-app[data-ui="v2"] .v2-week-wd { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-week-num { font-size: 18px; line-height: 24px; font-weight: 650; color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-week-day[data-today] :is(.v2-week-wd, .v2-week-num) { color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-week-events { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-week-ev { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0; min-width: 0; font-size: 14px; line-height: 20px; color: var(--v2-fg); text-decoration: none; border-radius: var(--v2-r-sm); }
+.soji-app[data-ui="v2"] .v2-week-ev-text { min-width: 0; overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-week-ev--link { margin-inline: -6px; padding-inline: 6px; transition: background-color var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-week-ev--link:hover { background: var(--v2-layer-hover); }
+.soji-app[data-ui="v2"] .v2-week-ev--link:active { background: var(--v2-layer-press); }
+.soji-app[data-ui="v2"] .v2-week-ev--link:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 0; }
+.soji-app[data-ui="v2"] .v2-week-empty { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-week-ev--link { min-height: 44px; }
+
+/* Vagas › "novas para ti" in the side nav (APP-522): a small brand pill beside the destination. */
+.soji-app[data-ui="v2"] .v2-side-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--v2-brand-text); background: var(--v2-brand-soft); }

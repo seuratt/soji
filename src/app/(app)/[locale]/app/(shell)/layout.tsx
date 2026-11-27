@@ -20,6 +20,8 @@ import { jobPrepUsage } from "@/lib/app/job-prep/service";
 import { appDb } from "@/lib/app/db";
 import { CLOSED_APPLICATION_STATUSES } from "@/lib/app/entitlements";
 import type { ShellNote } from "@/components/app/v2/shell/app-shell-v2";
+import { allJobsForAccount } from "@/lib/app/jobs-feed";
+import { cachedFreshForYouCount, freshForYouCount } from "@/lib/app/for-you-badge";
 
 /** Whole days left until `end` (request time; a server component renders once per request). */
 const daysUntil = (end: Date | null) => (end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) : null);
@@ -61,9 +63,13 @@ export default async function ShellLayout({ children, params }: { children: Reac
         : ent.paid
           ? endsAt ? sc.plan.pro.replace("{date}", fmtDate(endsAt, "list", lc, { timeZone: tz })) : sc.plan.proNoDate
           : ent.readOnly ? sc.plan.readOnly : sc.plan.free;
-    const [active, quota] = await Promise.all([
+    const [active, quota, jobsNew] = await Promise.all([
       appDb().proApplication.count({ where: { accountId: account.id, status: { notIn: CLOSED_APPLICATION_STATUSES } } }).catch(() => 0),
       ent.paid ? jobPrepUsage(account.id, ent, new Date()).catch(() => null) : Promise.resolve(null),
+      // APP-522: new picks for you on Vagas (paid plans with scoring; the same list as Vagas › Para ti), cached 5 min.
+      ent.can("alerts", "view")
+        ? cachedFreshForYouCount(`${account.id}:${lc}`, async () => freshForYouCount(await allJobsForAccount(account.id, lc, { scored: true }), new Date())).catch(() => 0)
+        : Promise.resolve(0),
     ]);
     const billing = appPath(locale, "/billing");
     const note: ShellNote = ent.paid
@@ -80,7 +86,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
         user={{ name: account.name, email: account.email }}
         planLabel={planLabel}
         note={note}
-        counts={{ applications: active }}
+        counts={{ applications: active, jobsNew }}
         hidden={hidden}
         hiddenTabs={hidden}
         ready={readyOverride(appPathQuery) ?? V2_SCREENS}

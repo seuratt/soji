@@ -52,6 +52,10 @@ type C = {
       setup: string; setupMeta: string; setupCta: string;
       profile: string; profileMeta: string; profileCta: string;
     };
+    /** APP-522: Esta semana, Vagas para ti, Academy. */
+    week: { title: string; agenda: string; todayEmpty: string; interview: string; test: string; payment: string; payday: string; picks: string; workEnd: string; label: string };
+    forYou: { title: string; seeAll: string; empty: string; emptyLink: string };
+    academy: { title: string; meta: string };
   };
 };
 
@@ -88,6 +92,9 @@ export const HOME_COPY: Record<AppLocale, C> = {
         setup: "Finish setting up", setupMeta: "Step {n} of 5 · your CV, what you look for and where you can work", setupCta: "Continue",
         profile: "Complete your profile ({p}%)", profileMeta: "A fuller profile gives better picks for you", profileCta: "Complete",
       },
+      week: { title: "This week", agenda: "Calendar", todayEmpty: "Nothing booked", interview: "Interview · {company}", test: "Test · {company}", payment: "Expected payment · {platform}", payday: "Payday · {platform}", picks: "Jobs for you", workEnd: "Work ends · {title}", label: "Your next days" },
+      forYou: { title: "Jobs for you", seeAll: "See all {n}", empty: "Jobs for you arrive on Monday at 08:00.", emptyLink: "See all jobs" },
+      academy: { title: "Academy", meta: "Module {n} of {total} · {min} min" },
     },
   },
   pt: {
@@ -122,6 +129,9 @@ export const HOME_COPY: Record<AppLocale, C> = {
         setup: "Termina a configuração", setupMeta: "Passo {n} de 5 · o teu CV, o que procuras e onde podes trabalhar", setupCta: "Continuar",
         profile: "Completa o perfil ({p} %)", profileMeta: "Um perfil mais completo dá melhores vagas para ti", profileCta: "Completar",
       },
+      week: { title: "Esta semana", agenda: "Agenda", todayEmpty: "Nada marcado", interview: "Entrevista · {company}", test: "Teste · {company}", payment: "Pagamento previsto · {platform}", payday: "Dia de pagamento · {platform}", picks: "Vagas para ti", workEnd: "Fim do trabalho · {title}", label: "Os teus próximos dias" },
+      forYou: { title: "Vagas para ti", seeAll: "Ver as {n}", empty: "As vagas para ti chegam segunda às 08:00.", emptyLink: "Ver todas as vagas" },
+      academy: { title: "Academy", meta: "Módulo {n} de {total} · {min} min" },
     },
   },
   es: {
@@ -156,6 +166,9 @@ export const HOME_COPY: Record<AppLocale, C> = {
         setup: "Termina la configuración", setupMeta: "Paso {n} de 5 · tu CV, qué buscas y dónde puedes trabajar", setupCta: "Continuar",
         profile: "Completa tu perfil ({p} %)", profileMeta: "Un perfil más completo da mejores ofertas para ti", profileCta: "Completar",
       },
+      week: { title: "Esta semana", agenda: "Agenda", todayEmpty: "Nada programado", interview: "Entrevista · {company}", test: "Prueba · {company}", payment: "Pago previsto · {platform}", payday: "Día de pago · {platform}", picks: "Ofertas para ti", workEnd: "Fin del trabajo · {title}", label: "Tus próximos días" },
+      forYou: { title: "Ofertas para ti", seeAll: "Ver las {n}", empty: "Las ofertas para ti llegan el lunes a las 08:00.", emptyLink: "Ver todas las ofertas" },
+      academy: { title: "Academy", meta: "Módulo {n} de {total} · {min} min" },
     },
   },
 };

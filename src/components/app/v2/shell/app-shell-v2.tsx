@@ -57,7 +57,7 @@ export type AppShellV2Props = {
   user: { name: string; email: string };
   planLabel: string;
   note: ShellNote;
-  counts: { applications?: number };
+  counts: { applications?: number; /** Vagas: new picks for you (< 72 h, APP-522). */ jobsNew?: number };
   /** Account-menu entries switched off (e.g. "academy" while closed). */
   hidden?: string[];
   signOut: () => Promise<void>;
@@ -207,6 +207,12 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
                       <span className="v2-side-count num">
                         <span aria-hidden="true">{count}</span>
                         <span className="sr-only">{c.counts.applications.replace("{n}", String(count))}</span>
+                      </span>
+                    )}
+                    {d.key === "jobs" && !!counts.jobsNew && (
+                      <span className="v2-side-badge num">
+                        <span aria-hidden="true">{counts.jobsNew}</span>
+                        <span className="sr-only">{c.counts.jobsNew[counts.jobsNew === 1 ? 0 : 1].replace("{n}", String(counts.jobsNew))}</span>
                       </span>
                     )}
                   </Link>

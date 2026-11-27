@@ -74,7 +74,7 @@ export default async function AppHome({
     (await currentUiVersion()) === "v2" &&
     screenReady("today", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS)
   ) {
-    return <TodayScreen data={await loadTodayV2(account, ent, l)} />;
+    return <TodayScreen data={await loadTodayV2(account, ent, l)} jobsCopy={JOBS_COPY[l]} />;
   }
   const now = new Date();
   const first = account.name.split(" ")[0];

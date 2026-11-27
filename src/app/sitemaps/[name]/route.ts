@@ -1,5 +1,8 @@
 import { getSitemapEntries } from "@/lib/sitemap-data";
-import { GROUP_NAME_RE, groupEntries, renderUrlset } from "@/lib/sitemap-groups";
+import { GROUP_NAME_RE, WORLD_FILE_RE, groupEntries, renderUrlset } from "@/lib/sitemap-groups";
+import { localizedUrl } from "@/lib/seo";
+import { worldEnabled } from "@/lib/world/db";
+import { worldSitemapPage } from "@/lib/world/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +10,15 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: Request, ctx: { params: Promise<{ name: string }> }) {
   const { name: file } = await ctx.params;
   const name = file.replace(/\.xml$/, "");
+  const world = WORLD_FILE_RE.exec(name);
+  if (world && worldEnabled()) {
+    const rows = await worldSitemapPage(Number(world[1]) - 1);
+    if (!rows.length) return new Response("Not found", { status: 404 });
+    const entries = rows.map((r) => ({ url: localizedUrl("en", `jobs/worldwide/${r.slug}`), lastModified: r.lastSeenAt, changeFrequency: "daily" as const, priority: 0.5 }));
+    return new Response(renderUrlset(entries), {
+      headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400" },
+    });
+  }
   if (!GROUP_NAME_RE.test(name)) return new Response("Not found", { status: 404 });
   const entries = groupEntries(await getSitemapEntries()).get(name);
   if (!entries) return new Response("Not found", { status: 404 });

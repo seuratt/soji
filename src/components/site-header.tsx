@@ -47,7 +47,7 @@ function ToolsMenu({ label, items }: { label: string; items: { href: string; lab
  * the App); CV Review sits in the Free tools dropdown.
  * Saved roles are a heart with a counter next to the language switcher (an account will be required at the App launch).
  */
-export function SiteHeader({ techLabel }: { techLabel?: string }) {
+export function SiteHeader({ techLabel, worldLabel }: { techLabel?: string; worldLabel?: string }) {
   const t = useTranslations("nav");
   const ts = useTranslations("saved");
   const { saved } = useSavedJobs();
@@ -83,6 +83,7 @@ export function SiteHeader({ techLabel }: { techLabel?: string }) {
         <nav className="hidden items-center gap-7 md:flex">
           <Link href="/jobs" className={linkCls}>{t("jobs")}</Link>
           {techLabel && <Link href="/jobs/tech-startups" className={linkCls}>{techLabel}</Link>}
+          {worldLabel && <Link href="/jobs/worldwide" className={linkCls}>{worldLabel}</Link>}
           <ToolsMenu label={t("tools")} items={tools} />
           <Link href="/blog" className={linkCls}>{t("guides")}</Link>
           <Link href="/about" className={linkCls}>{t("about")}</Link>
@@ -125,6 +126,11 @@ export function SiteHeader({ techLabel }: { techLabel?: string }) {
             {techLabel && (
               <Link href="/jobs/tech-startups" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft">
                 {techLabel}
+              </Link>
+            )}
+            {worldLabel && (
+              <Link href="/jobs/worldwide" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft">
+                {worldLabel}
               </Link>
             )}
             <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">{t("tools")}</p>

@@ -1,0 +1,130 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { setRequestLocale } from "next-intl/server";
+import { Container } from "@/components/container";
+import { JobCard } from "@/components/job-card";
+import { FilterMenu } from "@/components/filter-menu";
+import { Pagination } from "@/components/pagination";
+import { localizedPath } from "@/lib/seo";
+import { worldEnabled } from "@/lib/world/db";
+import { listWorldJobs, worldFacetCounts, WORLD_MAX_PAGE } from "@/lib/world/queries";
+import { WORK_MODES, type WorkMode } from "@/lib/world/store";
+import { WORLD_LIST, WORLD_LIST_INDEXED, worldCopy, worldListPath } from "@/lib/world/copy";
+import { TECH_LIST } from "@/lib/tech-jobs/paths";
+import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
+import { countryNames } from "@/lib/tech-jobs/queries";
+
+export const dynamic = "force-dynamic";
+
+type SP = { q?: string; page?: string; mode?: string; country?: string; area?: string; region?: string; loc?: string };
+type Props = { params: Promise<{ locale: string }>; searchParams: Promise<SP> };
+
+const pageOf = (raw?: string) => Math.max(1, Math.min(WORLD_MAX_PAGE, Number.parseInt(raw ?? "1", 10) || 1));
+const clean = (sp: SP) => ({
+  q: (sp.q ?? "").slice(0, 80),
+  loc: (sp.loc ?? "").slice(0, 60) || undefined,
+  mode: (WORK_MODES as readonly string[]).includes(sp.mode ?? "") ? (sp.mode as WorkMode) : undefined,
+  country: /^[A-Z]{2}$/.test(sp.country ?? "") ? sp.country : undefined,
+  area: (TECH_AREAS as readonly string[]).includes(sp.area ?? "") ? sp.area : undefined,
+  region: (TECH_REGIONS as readonly string[]).includes(sp.region ?? "") ? sp.region : undefined,
+});
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  const sp = await searchParams;
+  const f = clean(sp);
+  const c = worldCopy(locale);
+  // Indexed: EN/PT/ES, every page of the plain list; a search or a filter is not (same rule as Tech & Startups).
+  const index = WORLD_LIST_INDEXED.includes(locale) && !f.q && !f.loc && !f.mode && !f.country && !f.area && !f.region;
+  const p = pageOf(sp.page);
+  return {
+    title: p > 1 ? `${c.listMetaTitle} · ${p}` : c.listMetaTitle,
+    description: c.listIntro,
+    robots: index ? undefined : { index: false, follow: true },
+    alternates: {
+      canonical: `${localizedPath(locale, WORLD_LIST.slice(1))}${p > 1 ? `?page=${p}` : ""}`,
+      languages: p > 1 ? undefined : Object.fromEntries([...WORLD_LIST_INDEXED.map((l) => [l, localizedPath(l, WORLD_LIST.slice(1))]), ["x-default", localizedPath("en", WORLD_LIST.slice(1))]]),
+    },
+  };
+}
+
+type Row = Awaited<ReturnType<typeof listWorldJobs>>["jobs"][number];
+
+export default async function WorldJobsPage({ params, searchParams }: Props) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  if (!worldEnabled()) notFound();
+  const sp = await searchParams;
+  const f = clean(sp);
+  const p = pageOf(sp.page);
+  const c = worldCopy(locale);
+  const [data, counts] = await Promise.all([listWorldJobs(f, p), worldFacetCounts()]);
+  if (p > data.totalPages) notFound();
+
+  const href = (over: Partial<Record<"mode" | "country" | "area" | "region", string | null>> & { page?: number }) => {
+    const pick = (k: "mode" | "country" | "area" | "region") => (over[k] === undefined ? f[k] : over[k] ?? undefined);
+    const next = { q: f.q, loc: f.loc, mode: pick("mode"), country: pick("country"), area: pick("area"), region: pick("region"), page: over.page ?? 1 };
+    const qs = new URLSearchParams(Object.entries(next).flatMap(([k, v]) => (v && !(k === "page" && v === 1) ? [[k, String(v)]] : [])));
+    return `${worldListPath(locale)}${qs.size ? `?${qs}` : ""}`;
+  };
+  /** Same URL without the locale prefix, for the Link-based menus and pagination. */
+  const path = (over: Parameters<typeof href>[0]) => href(over).replace(/^\/(pt|es|fr|de|it|hi)(?=\/)/, "");
+  const names = countryNames(counts.country.map((x) => x.code), locale);
+  const card = (j: Row) => ({
+    slug: j.slug,
+    // Remote roles keep their page in Tech & Startups.
+    href: j.techSlug ? `${TECH_LIST}/${j.techSlug}` : `${WORLD_LIST}/${j.slug}`,
+    company: j.company, location: j.location || c.modes[j.workMode], remote: j.workMode === "remote",
+    badge: j.workMode === "remote" ? undefined : c.modes[j.workMode],
+    salaryMin: null, salaryMax: null, salaryCurrency: "USD", title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
+  });
+  const filtered = Boolean(f.q || f.loc || f.mode || f.country || f.area || f.region);
+  return (
+    <Container className="py-14 sm:py-20">
+      <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
+      <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{c.listTitle}</h1>
+      <p className="mt-3 max-w-2xl text-text-muted">{c.listIntro}</p>
+      <p className="mt-2 max-w-2xl text-sm text-text-muted">{c.listHow}</p>
+      <form method="get" action={worldListPath(locale)} className="mt-8 flex max-w-2xl flex-col gap-2.5 sm:flex-row" role="search">
+        <label htmlFor="world-q" className="sr-only">{c.search}</label>
+        <input id="world-q" name="q" defaultValue={f.q} placeholder={c.search} maxLength={80}
+          className="w-full rounded-full border border-line bg-white/[0.03] px-5 py-3 text-sm text-text placeholder:text-text-muted focus:border-accent/60 focus:outline-none" />
+        <label htmlFor="world-loc" className="sr-only">{c.locPlaceholder}</label>
+        <input id="world-loc" name="loc" defaultValue={f.loc ?? ""} placeholder={c.locPlaceholder} maxLength={60}
+          className="w-full rounded-full border border-line bg-white/[0.03] px-5 py-3 text-sm text-text placeholder:text-text-muted focus:border-accent/60 focus:outline-none sm:max-w-[14rem]" />
+        {(["mode", "country", "area", "region"] as const).map((k) => (f[k] ? <input key={k} type="hidden" name={k} value={f[k]} /> : null))}
+        <button type="submit" className="shrink-0 rounded-full bg-accent-button px-5 py-3 text-sm font-semibold text-white hover:opacity-90">{c.searchButton}</button>
+      </form>
+      <nav aria-label={c.filters} className="mt-8">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
+          <FilterMenu label={c.mode} closeLabel={c.close} items={[
+            ...(f.mode ? [{ href: path({ mode: null }), label: c.all }] : []),
+            ...WORK_MODES.map((v) => ({ href: path({ mode: v }), label: c.modes[v], count: counts.mode[v] ?? 0, active: f.mode === v })),
+          ]} />
+          <FilterMenu label={c.country} closeLabel={c.close} items={[
+            ...(f.country ? [{ href: path({ country: null }), label: c.all }] : []),
+            ...counts.country.map((x, i) => ({ href: path({ country: x.code }), label: names[i] ?? x.code, count: x.n, active: f.country === x.code })),
+          ]} />
+          <FilterMenu label={c.area} closeLabel={c.close} items={[
+            ...(f.area ? [{ href: path({ area: null }), label: c.all }] : []),
+            ...TECH_AREAS.map((v) => ({ href: path({ area: v }), label: c.areas[v], count: counts.area[v] ?? 0, active: f.area === v })),
+          ]} />
+          <FilterMenu label={c.region} closeLabel={c.close} items={[
+            ...(f.region ? [{ href: path({ region: null }), label: c.all }] : []),
+            ...TECH_REGIONS.map((v) => ({ href: path({ region: v }), label: c.regions[v], count: counts.region[v] ?? 0, active: f.region === v })),
+          ]} />
+        </div>
+      </nav>
+      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <span className="text-text-muted" role="status">{c.results(data.total)}</span>
+        {filtered && <a href={worldListPath(locale)} className="font-semibold text-accent-strong hover:underline">{c.clear}</a>}
+      </div>
+      {data.jobs.length === 0 ? <p className="mt-16 text-center text-text-muted">{c.none}</p> : (
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {data.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}
+        </div>
+      )}
+      <Pagination locale={locale} page={p} totalPages={data.totalPages} hrefFor={(n) => path({ page: n })} />
+    </Container>
+  );
+}

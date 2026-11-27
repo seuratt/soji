@@ -10,7 +10,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "test": "vitest run",
     "check:claims": "tsx scripts/forbidden-claims.ts",
-    "postinstall": "prisma generate && prisma generate --schema prisma/supabase/schema.prisma",
+    "postinstall": "prisma generate && prisma generate --schema prisma/supabase/schema.prisma && prisma generate --schema prisma/world/schema.prisma",
     "db:supabase:schema": "python3 scripts/gen-supabase-schema.py"
   },
   "prisma": {

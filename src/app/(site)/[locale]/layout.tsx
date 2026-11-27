@@ -19,6 +19,8 @@ import { SITE_URL, SITE_NAME } from "@/lib/site";
 import { getCvSettings } from "@/lib/cv/settings";
 import { getAcademySettings } from "@/lib/academy/settings";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
+import { worldEnabled } from "@/lib/world/db";
+import { worldNavLabel } from "@/lib/world/copy";
 import { socialImages } from "@/lib/seo";
 import "../../globals.css";
 
@@ -125,7 +127,7 @@ export default async function LocaleLayout({
           <div className="relative z-10 flex min-h-full flex-1 flex-col">
             <SiteChrome>
               <Announcements locale={locale} />
-              <SiteHeader techLabel={techOpen ? "Tech & Startups" : undefined} />
+              <SiteHeader techLabel={techOpen ? "Tech & Startups" : undefined} worldLabel={worldEnabled() ? worldNavLabel(locale) : undefined} />
             </SiteChrome>
             <main className="flex-1">{children}</main>
             <SiteChrome>

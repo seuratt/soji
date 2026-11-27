@@ -1,0 +1,93 @@
+// Worldwide Jobs (site, MySQL): remote, hybrid and on-site roles from employers' own job boards, in a database of their own
+// (u226701972_soji_world on Hostinger; the site database has a 3 GB cap). Analysis:
+// Candidaturas em Bulk/Estrategia Social/worldwide-jobs-2026-11-27/ANALISE_WORLDWIDE_JOBS.md. Tables are created by
+// src/lib/world/migrate.ts (idempotent), run from /api/cron/migrate.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../src/generated/prisma-world"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("WORLD_DATABASE_URL")
+}
+
+/// One open or closed role. Remote roles live in TechJob (site database) and appear here only as a short entry pointing to
+/// their Tech & Startups page (techSlug set, no description), so every role has exactly one page.
+model WorldJob {
+  id          String    @id @default(cuid())
+  /// `${source}:${board}:${id}` (Greenhouse/Lever/Ashby) or `workday:${tenant}:${requisition}`; the same id as TechJob for mirrored remote roles.
+  externalId  String    @unique @db.VarChar(191)
+  source      String    @db.VarChar(16)
+  board       String    @db.VarChar(120)
+  slug        String    @unique @db.VarChar(191)
+  company     String    @db.VarChar(160)
+  title       String    @db.VarChar(300)
+  url         String    @db.VarChar(1000)
+  applyUrl    String?   @db.VarChar(1000)
+  location    String    @db.VarChar(300)
+  /// ISO-3166 alpha-2 codes, ["worldwide"], or [] when the posting does not say.
+  countries   Json
+  /// First country of the role ("" when none or worldwide), for the country filter.
+  country     String    @default("") @db.VarChar(2)
+  /// ",EU,NA," like TechJob.regions.
+  regions     String    @default("") @db.VarChar(40)
+  /// remote | hybrid | onsite
+  workMode    String    @db.VarChar(8)
+  area        String    @default("other") @db.VarChar(16)
+  summary     String    @default("") @db.VarChar(220)
+  /// gzip of the plain-text description (paragraphs split by a blank line, list items start with "• "); null for mirrored remote roles.
+  descZ       Bytes?    @db.MediumBlob
+  words       Int       @default(0)
+  salary      String?   @db.VarChar(160)
+  /// Copies of the role per city or country: [{location, countries, url, applyUrl}]; null for one posting.
+  variants    Json?
+  /// Slug of the TechJob page for a mirrored remote role.
+  techSlug    String?   @db.VarChar(191)
+  /// sha1 of company + title without places + work mode: the same role from two boards is stored once.
+  dedupKey    String    @db.VarChar(40)
+  postedAt    DateTime?
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime
+  missCount   Int       @default(0)
+  closedAt    DateTime?
+
+  @@index([closedAt, postedAt])
+  @@index([closedAt, workMode])
+  @@index([closedAt, country])
+  @@index([board])
+  @@index([dedupKey])
+  @@index([area])
+}
+
+/// Crawl cursor per source (one cron call reads a slice).
+model WorldCrawlState {
+  source     String    @id @db.VarChar(32)
+  cursor     Int       @default(0)
+  passes     Int       @default(0)
+  lastPassAt DateTime?
+  lastRunAt  DateTime?
+}
+
+/// Every posting seen on a Workday site's full list (all work modes). Same life cycle as WorkdayPosting in the site database:
+/// pending → stored | skipped | remote (held by Tech & Startups) | closed.
+model WorldWorkdayPosting {
+  id          String    @id @default(cuid())
+  /// sha1(site + path), the same key as WorkdayPosting.
+  key         String    @unique @db.VarChar(40)
+  site        String    @db.VarChar(120)
+  path        String    @db.VarChar(600)
+  title       String    @db.VarChar(300)
+  state       String    @default("pending") @db.VarChar(10)
+  externalId  String?   @db.VarChar(191)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime
+  missCount   Int       @default(0)
+  checkAt     DateTime?
+
+  @@index([state])
+  @@index([site])
+  @@index([checkAt])
+  @@index([externalId])
+}

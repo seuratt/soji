@@ -126,10 +126,80 @@ export async function listRemote(s: WorkdaySite, fetch: Fetch): Promise<ListResu
   return { ok: true, total, postings: [...byPath.values()] };
 }
 
+// ── Full list (every work mode), resumable ──────────────────────────────────────────────────────────────────────────
+/** Workday never reports more than this many roles for one query (seen 2026-11-27: total 2000 on a site with 2177). */
+export const LIST_CAP = 2000;
+
+type FacetValue = { id: string; count: number };
+
+/** Every facet's values with their counts, by facet parameter (nested groups such as locationMainGroup flattened). */
+export function facetValues(facets: unknown): Map<string, FacetValue[]> {
+  const out = new Map<string, FacetValue[]>();
+  const walk = (f: unknown, param: string) => {
+    if (!isRecord(f)) return;
+    for (const v of asArray(f.values)) {
+      if (!isRecord(v)) continue;
+      if (Array.isArray(v.values)) { walk(v, str(v.facetParameter) || param); continue; }
+      const id = str(v.id);
+      const count = Number(v.count ?? 0);
+      if (id && count > 0) (out.get(param) ?? out.set(param, []).get(param)!).push({ id, count });
+    }
+  };
+  for (const f of asArray(facets)) if (isRecord(f)) walk(f, str(f.facetParameter));
+  return out;
+}
+
+/** Facets that split a big site into parts under the cap, best first (job family, then country). */
+const SPLIT_PREFERENCE = ["jobFamilyGroup", "locationCountry", "jobFamily", "Location_Country", "locations", "timeType", "workerSubType"];
+
+/** One request of a full list read: the facets applied and the offset. */
+export type ListUnit = { facets: Record<string, string[]>; offset: number };
+
+/**
+ * The requests that read a site's whole list, in a fixed order so a read can stop after any unit and continue later.
+ * Under the cap: plain pages. Over it: one facet's values (each under the cap), paged; a value still over the cap is split again
+ * by a second facet (counts from the facet list are estimates, so the read itself checks how many roles it got).
+ */
+export function listUnits(total: number, facets: Map<string, FacetValue[]>): ListUnit[] {
+  const pages = (applied: Record<string, string[]>, n: number) => Array.from({ length: Math.ceil(Math.min(n, LIST_CAP) / PAGE) }, (_, i) => ({ facets: applied, offset: i * PAGE }));
+  // Capped: the total hit the cap, or a facet each role has once (job family, time type) adds up to more roles than the total
+  // (ABB 2026-11-27: total 2000, job families 2177).
+  const sum = (p: string) => (facets.get(p) ?? []).reduce((n, v) => n + v.count, 0);
+  const capped = total >= LIST_CAP || ["jobFamilyGroup", "timeType", "workerSubType"].some((p) => sum(p) > total);
+  if (!capped) return pages({}, total);
+  const params = [...facets.keys()].sort((a, b) => {
+    const ia = SPLIT_PREFERENCE.indexOf(a), ib = SPLIT_PREFERENCE.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  const fits = params.find((p) => Math.max(...facets.get(p)!.map((v) => v.count)) < LIST_CAP && facets.get(p)!.reduce((n, v) => n + v.count, 0) >= total);
+  if (fits) return facets.get(fits)!.flatMap((v) => pages({ [fits]: [v.id] }, v.count));
+  const first = params.find((p) => facets.get(p)!.reduce((n, v) => n + v.count, 0) >= total) ?? params[0];
+  if (!first) return pages({}, total);
+  const second = params.find((p) => p !== first && Math.max(...facets.get(p)!.map((v) => v.count)) < LIST_CAP);
+  return facets.get(first)!.flatMap((v) => v.count < LIST_CAP || !second
+    ? pages({ [first]: [v.id] }, v.count)
+    // Over the cap: every value of the second facet inside it (estimated with the second facet's site-wide counts).
+    : facets.get(second)!.flatMap((w) => pages({ [first]: [v.id], [second]: [w.id] }, Math.min(w.count, v.count))));
+}
+
+/** The first page of a site with no facet applied: the total (capped) and the facets used to plan the read. */
+export async function listHead(s: WorkdaySite, fetch: Fetch): Promise<{ ok: true; total: number; facets: Map<string, FacetValue[]> } | { ok: false; reason: string }> {
+  const r = await fetch(`${api(s)}/jobs`, { method: "POST", body: { appliedFacets: {}, limit: PAGE, offset: 0, searchText: "" } });
+  if (r.status !== 200 || !isRecord(r.json)) return { ok: false, reason: `list ${r.status}` };
+  return { ok: true, total: Number(r.json.total ?? 0), facets: facetValues(r.json.facets) };
+}
+
+/** One unit of a full list read. null when the request failed. */
+export async function readUnit(s: WorkdaySite, u: ListUnit, fetch: Fetch): Promise<Listed[] | null> {
+  const r = await fetch(`${api(s)}/jobs`, { method: "POST", body: { appliedFacets: u.facets, limit: PAGE, offset: u.offset, searchText: "" } });
+  if (r.status !== 200 || !isRecord(r.json)) return null;
+  return asArray(r.json.jobPostings).flatMap((it) => (isRecord(it) && str(it.externalPath) ? [{ path: str(it.externalPath), title: str(it.title) }] : []));
+}
+
 // ── Detail ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type WorkdayRole = {
   externalId: string; company: string; title: string; location: string; locations: string[]; countries: string[] | "worldwide";
-  url: string; postedAt: string | null; description: string; remote: boolean;
+  url: string; postedAt: string | null; description: string; remote: boolean; workMode: "remote" | "hybrid" | "onsite";
 };
 export type DetailResult = { kind: "open"; role: WorkdayRole } | { kind: "gone" } | { kind: "error"; status: number };
 
@@ -145,6 +215,14 @@ export function workdayLocationCountries(loc: string): string[] | "worldwide" {
   if (/^[A-Z]{2}$/.test(rest) && US_STATES.has(rest)) return ["US"];
   if (/^(US|USA)\s+[A-Z]{2}$/.test(rest)) return ["US"];
   return countriesFromLocation(loc);
+}
+
+/** Work mode from Workday's remoteType ("Remote", "Hybrid", "On Site", "Remote Type - Not eligible"…) or, without one, the locations. */
+export function workModeOf(remoteType: string, locations: string[]): "remote" | "hybrid" | "onsite" {
+  if (/hybrid/i.test(remoteType)) return "hybrid";
+  if (remoteType) return isRemote(remoteType, locations) ? "remote" : "onsite";
+  if (locations.some((l) => /hybrid/i.test(l))) return "hybrid";
+  return isRemote("", locations) ? "remote" : "onsite";
 }
 
 const isRemote = (remoteType: string, locations: string[]) => {
@@ -187,6 +265,7 @@ export async function readDetail(s: WorkdaySite, path: string, fetch: Fetch): Pr
       postedAt: /^\d{4}-\d{2}-\d{2}/.test(str(i.startDate)) ? `${str(i.startDate).slice(0, 10)}T12:00:00.000Z` : null,
       description: htmlToStructuredText(i.jobDescription),
       remote: isRemote(str(i.remoteType), locations),
+      workMode: workModeOf(str(i.remoteType), locations),
     },
   };
 }

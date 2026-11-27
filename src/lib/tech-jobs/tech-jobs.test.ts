@@ -56,7 +56,7 @@ describe("slugs and sitemap groups", () => {
 
 describe("real roles only", () => {
   it("drops talent pools and open applications", () => {
-    for (const t of ["Your Chance to Join Our Talent Community!", "Oyster Talent Community Sign Up", "Account Executive – Future Opportunities", "General Application", "Don't see a role that fits?"]) expect(isRealRole(t), t).toBe(false);
+    for (const t of ["Your Chance to Join Our Talent Community!", "Oyster Talent Community Sign Up", "Account Executive – Future Opportunities", "General Application", "Don't see a role that fits?", "Initiativbewerbung (m/w/d)", "Candidature spontanée"]) expect(isRealRole(t), t).toBe(false);
     for (const t of ["Senior Backend Engineer", "Talent Acquisition Partner", "Community Manager"]) expect(isRealRole(t), t).toBe(true);
   });
 });

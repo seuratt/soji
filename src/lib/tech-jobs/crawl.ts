@@ -15,6 +15,12 @@ import { TECH_WAVE2 } from "@/lib/cv/market/sources/tech-wave2";
 import { groupClones, mergeGroup, type CloneInput } from "./clones";
 import { Prisma } from "@prisma/client";
 import { areaOf, regionsOf } from "./classify";
+import type { Workplace } from "@/lib/cv/market/types";
+import { worldEnabled } from "@/lib/world/db";
+import { qualified, syncWorldBoard, type WorldBoardResult, type WorldInput } from "@/lib/world/store";
+
+/** Greenhouse, Lever and Ashby give every work mode in one read: remote roles go to Tech & Startups, the rest to Worldwide Jobs. */
+const ALL_MODES: Workplace[] = ["remote", "hybrid", "onsite"];
 
 /**
  * Tech & Startups crawl (spec ESPECIFICACAO_STARTUP_JOBS_2026-11-25 §15–16). Reads the employers' own public job boards,
@@ -46,11 +52,11 @@ const jsonBoard = (url: (b: string) => string, items: (d: unknown) => unknown[],
 
 export const TECH_SOURCES: RawSource[] = ([
   { id: "greenhouse", boards: [...GREENHOUSE_BOARDS, ...TECH_EXTRA.greenhouse, ...TECH_WAVE2.greenhouse],
-    read: jsonBoard((b) => `https://boards-api.greenhouse.io/v1/boards/${b}/jobs?content=true`, (d) => (isRecord(d) ? asArray(d.jobs) : []), (b, d) => parseGreenhouse(b, d), (r) => str(r.content)) },
+    read: jsonBoard((b) => `https://boards-api.greenhouse.io/v1/boards/${b}/jobs?content=true`, (d) => (isRecord(d) ? asArray(d.jobs) : []), (b, d) => parseGreenhouse(b, d, ALL_MODES), (r) => str(r.content)) },
   { id: "lever", boards: [...LEVER_BOARDS, ...TECH_EXTRA.lever, ...TECH_WAVE2.lever],
-    read: jsonBoard((b) => `https://api.lever.co/v0/postings/${b}?mode=json`, (d) => asArray(d), (b, d) => parseLever(b, d), lever) },
+    read: jsonBoard((b) => `https://api.lever.co/v0/postings/${b}?mode=json`, (d) => asArray(d), (b, d) => parseLever(b, d, ALL_MODES), lever) },
   { id: "ashby", boards: [...ASHBY_BOARDS, ...TECH_EXTRA.ashby, ...TECH_WAVE2.ashby],
-    read: jsonBoard((b) => `https://api.ashbyhq.com/posting-api/job-board/${b}?includeCompensation=true`, (d) => (isRecord(d) ? asArray(d.jobs) : []), (b, d) => parseAshby(b, d), (r) => str(r.descriptionHtml) || str(r.descriptionPlain)) },
+    read: jsonBoard((b) => `https://api.ashbyhq.com/posting-api/job-board/${b}?includeCompensation=true`, (d) => (isRecord(d) ? asArray(d.jobs) : []), (b, d) => parseAshby(b, d, ALL_MODES), (r) => str(r.descriptionHtml) || str(r.descriptionPlain)) },
   { id: "personio", boards: TECH_EXTRA.personio, read: async (b: string, load: Load) => parsePersonio(b, String(await load(`https://${b}.jobs.personio.de/xml?language=en`, "text"))) },
   { id: "recruitee", boards: TECH_EXTRA.recruitee, read: async (b: string, load: Load) => parseRecruitee(b, await load(`https://${b}.recruitee.com/api/offers/`)) },
   { id: "smartrecruiters", boards: TECH_EXTRA.smartrecruiters, read: (b: string, load: Load) => readSmartRecruiters(b, load) },
@@ -60,14 +66,14 @@ export const TECH_SOURCES: RawSource[] = ([
 export const TECH_JOBS_OPT_OUT: readonly string[] = [];
 
 /** Talent pools and "send us your CV" postings are not open roles: they never get a page. */
-const NOT_A_ROLE = /talent (community|pool|network)|general application|open application|future (opportunit|role)|spontaneous application|expression of interest|don.t see (a|the|your)|not seeing (a|the|your)/i;
+const NOT_A_ROLE = /talent (community|pool|network)|general application|open application|future (opportunit|role)|spontaneous application|unsolicited application|expression of interest|don.t see (a|the|your)|not seeing (a|the|your)|initiativbewerbung|spontanbewerbung|candidature spontan[ée]e|candidatura espont[áa]nea|candidatura spontanea|open sollicitatie/i;
 export const isRealRole = (title: string) => !NOT_A_ROLE.test(title);
 
 export const techSlug = (title: string, company: string, externalId: string) =>
   [slugify(title).slice(0, 80), slugify(company).slice(0, 40), createHash("sha256").update(externalId).digest("hex").slice(0, 6)]
     .filter(Boolean).join("-");
 
-export type BoardResult = { board: string; ok: boolean; open: number; added: number; closed: number };
+export type BoardResult = { board: string; ok: boolean; open: number; added: number; closed: number; world?: WorldBoardResult };
 
 /** Reads one board and reconciles it with the table. Exported for tests (fetch is injected). */
 export async function syncBoard(source: RawSource, board: string, load: Load, now = new Date()): Promise<BoardResult> {
@@ -122,7 +128,23 @@ export async function syncBoard(source: RawSource, board: string, load: Load, no
     await prisma.techJob.update({ where: { id: m.id }, data: { missCount, ...(missCount >= 2 && { closedAt: now }) } });
     if (missCount >= 2) closed++;
   }
-  return { board: key, ok: true, open: groups.length, added, closed };
+  // Worldwide Jobs: the same read, hybrid and on-site roles. A failure there never changes the Tech & Startups result.
+  let world: WorldBoardResult | undefined;
+  if (worldEnabled() && !optedOut) {
+    const others: WorldInput[] = read.jobs
+      .filter((j) => j.workplace && j.workplace !== "remote" && isRealRole(j.title) && qualified(j.title))
+      .map((j) => ({
+        id: j.id, company: j.company, title: j.title, location: j.location, countries: j.countries, url: j.url, applyUrl: j.applyUrl ?? null,
+        postedAt: j.postedAt ?? null, source: source.id, board: key, workMode: j.workplace === "hybrid" ? "hybrid" : "onsite", salary: j.salary ?? null,
+        description: htmlToStructuredText(htmlById.get(j.id.slice(source.id.length + 1)) ?? "") || j.description,
+      }));
+    try {
+      world = await syncWorldBoard(key, others, now);
+    } catch (e) {
+      console.error("[world] board failed", key, e instanceof Error ? e.message.slice(0, 200) : "error");
+    }
+  }
+  return { board: key, ok: true, open: groups.length, added, closed, world };
 }
 
 const loadJson: Load = async (url, as = "json") => {
@@ -149,6 +171,7 @@ export async function crawlSlice(budgetMs = 80_000, load: Load = loadJson) {
     return {
       source: source.id, boards: results.length, failed: results.filter((r) => !r.ok).length,
       open: results.reduce((n, r) => n + r.open, 0), added: results.reduce((n, r) => n + r.added, 0), closed: results.reduce((n, r) => n + r.closed, 0),
+      worldAdded: results.reduce((n, r) => n + (r.world?.added ?? 0), 0), worldDuplicates: results.reduce((n, r) => n + (r.world?.duplicates ?? 0), 0), worldClosed: results.reduce((n, r) => n + (r.world?.closed ?? 0), 0),
     };
   }));
   return report;

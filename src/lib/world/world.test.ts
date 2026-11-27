@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { dedupKeyOf, gunz, gz, primaryCountry, qualified } from "./store";
+import { facetValues, LIST_CAP, listUnits, workModeOf } from "@/lib/tech-jobs/workday/reader";
+import { worldLocationLine } from "./workday";
+import { WORLD_WORKDAY_SITES } from "@/lib/tech-jobs/workday/world-sites";
+
+describe("storage", () => {
+  it("compresses and restores descriptions", () => {
+    const text = "About the role\n\n• Build things\n• Ship them\n\nOlá, ¿qué tal? 日本語".repeat(50);
+    const z = gz(text);
+    expect(z.length).toBeLessThan(text.length / 3);
+    expect(gunz(z)).toBe(text);
+    expect(gunz(null)).toBe("");
+  });
+  it("keeps qualified work, internships included; leaves retail floor, warehouse and driving out", () => {
+    for (const t of ["Software Engineer", "Registered Nurse", "Finance Intern", "Graduate Analyst", "Sales Development Representative", "Field Service Engineer"]) expect(qualified(t)).toBe(true);
+    for (const t of ["Cashier", "Warehouse Associate", "Delivery Driver", "Crew Member", "Retail Sales Associate", "Barista", "Housekeeper"]) expect(qualified(t)).toBe(false);
+  });
+  it("gives one key to the same role on two boards, and different keys to different places or work modes", () => {
+    const a = dedupKeyOf("Acme Inc.", "Data Analyst - Lisbon", "Lisbon, Portugal", "onsite");
+    expect(dedupKeyOf("ACME", "Data Analyst", "Lisbon", "onsite")).toBe(a);
+    expect(dedupKeyOf("Acme", "Data Analyst", "Porto, Portugal", "onsite")).not.toBe(a);
+    expect(dedupKeyOf("Acme", "Data Analyst", "Lisbon, Portugal", "hybrid")).not.toBe(a);
+    expect(dedupKeyOf("Other Co", "Data Analyst", "Lisbon, Portugal", "onsite")).not.toBe(a);
+  });
+  it("picks the first country", () => {
+    expect(primaryCountry(["pt", "ES"])).toBe("PT");
+    expect(primaryCountry(["worldwide"])).toBe("");
+    expect(primaryCountry([])).toBe("");
+  });
+});
+
+describe("Workday work mode", () => {
+  it("reads remoteType first, then the locations", () => {
+    expect(workModeOf("Hybrid", ["Lisbon"])).toBe("hybrid");
+    expect(workModeOf("Remote Type - Hybrid", ["Lisbon"])).toBe("hybrid");
+    expect(workModeOf("Remote", ["Lisbon"])).toBe("remote");
+    expect(workModeOf("On Site", ["Lisbon"])).toBe("onsite");
+    expect(workModeOf("Remote Type - Not eligible", ["Remote, US"])).toBe("onsite");
+    expect(workModeOf("", ["Remote - Germany"])).toBe("remote");
+    expect(workModeOf("", ["Berlin, Germany"])).toBe("onsite");
+    expect(workModeOf("", ["Hybrid - London"])).toBe("hybrid");
+  });
+  it("location line of several locations", () => {
+    expect(worldLocationLine(["Lisbon, Portugal"])).toBe("Lisbon, Portugal");
+    expect(worldLocationLine(["Lisbon, Portugal", "Porto, Portugal", "Madrid, Spain"])).toBe("Lisbon, Portugal +2");
+  });
+});
+
+describe("Workday full list plan", () => {
+  const facets = (o: Record<string, number[]>) => new Map(Object.entries(o).map(([p, counts]) => [p, counts.map((count, i) => ({ id: `${p}${i}`, count }))]));
+  it("plain pages under the cap", () => {
+    const u = listUnits(45, new Map());
+    expect(u.map((x) => x.offset)).toEqual([0, 20, 40]);
+    expect(u.every((x) => Object.keys(x.facets).length === 0)).toBe(true);
+  });
+  it("over the cap: splits by job family when every family is under it", () => {
+    const u = listUnits(LIST_CAP, facets({ jobFamilyGroup: [640, 1500, 37], timeType: [2069, 30] }));
+    expect(u.length).toBe(32 + 75 + 2);
+    expect(u[0].facets).toEqual({ jobFamilyGroup: ["jobFamilyGroup0"] });
+  });
+  it("a value still over the cap is split again by a second facet", () => {
+    const u = listUnits(LIST_CAP, facets({ jobFamilyGroup: [2600, 100], locationCountry: [900, 1000] }));
+    expect(u.some((x) => x.facets.jobFamilyGroup?.[0] === "jobFamilyGroup0" && x.facets.locationCountry)).toBe(true);
+    expect(u.some((x) => x.facets.jobFamilyGroup?.[0] === "jobFamilyGroup1" && !x.facets.locationCountry)).toBe(true);
+  });
+  it("reads nested facet groups with counts", () => {
+    const f = facetValues([
+      { facetParameter: "jobFamilyGroup", values: [{ descriptor: "Eng", id: "a", count: 10 }, { descriptor: "Ops", id: "b", count: 0 }] },
+      { facetParameter: "locationMainGroup", values: [{ facetParameter: "locationCountry", values: [{ descriptor: "Portugal", id: "pt", count: 4 }] }] },
+    ]);
+    expect(f.get("jobFamilyGroup")).toEqual([{ id: "a", count: 10 }]);
+    expect(f.get("locationCountry")).toEqual([{ id: "pt", count: 4 }]);
+  });
+});
+
+describe("sites", () => {
+  it("has every Workday site found, no internal ones, no repeats", () => {
+    expect(WORLD_WORKDAY_SITES.length).toBeGreaterThan(1400);
+    expect(WORLD_WORKDAY_SITES.some((s) => /alumni|redeploy|confidential|referral|campus/i.test(s))).toBe(false);
+    expect(new Set(WORLD_WORKDAY_SITES.map((s) => s.toLowerCase().split("|").filter((_, i) => i !== 1).join("/"))).size).toBe(WORLD_WORKDAY_SITES.length);
+  });
+});

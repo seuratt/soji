@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Eye, Pencil, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,9 +11,10 @@ import { cn } from "@/lib/utils";
 import { CV_SECTION_LABELS, CV_TEMPLATES, isCvDocLocale, normalizeOrder, type CvSectionKey, type CvTemplate } from "@/lib/cv/cv-options";
 import type { CV_COPY } from "@/lib/app/copy-cv";
 import type { CvDoc } from "@/lib/cv/render";
+import type { CvEditorInput } from "@/lib/app/cv-rows";
 
 type C = (typeof CV_COPY)["en"];
-export type EditorInput = { label: string; doc: CvDoc; template: CvTemplate; sectionOrder: CvSectionKey[] };
+export type EditorInput = CvEditorInput;
 type Step = { kind: "intro" } | { kind: "role"; i: number } | { kind: "facts" } | { kind: "skills" } | { kind: "layout" } | { kind: "review" };
 
 const move = <T,>(a: T[], i: number, d: -1 | 1): T[] => {
@@ -35,25 +36,38 @@ export function CvEditor({
   pending,
   onClose,
   onSave,
+  onDiscardRequest,
+  initial,
+  onDraft,
 }: {
   v: { label: string; doc: CvDoc; locale: string; template: string; sectionOrder: unknown };
   c: C;
   pending: boolean;
   onClose: () => void;
   onSave: (input: EditorInput) => void;
+  /**
+   * APP-530 (v2 bridge): ask "close without saving?" with the v2 AlertDialog instead of window.confirm. Called with the
+   * function that closes; the v1 page leaves it out and keeps window.confirm.
+   */
+  onDiscardRequest?: (discard: () => void) => void;
+  /** APP-530 QA I1: unsaved changes kept by the v2 list (closed with the browser back button) start the editor again. */
+  initial?: EditorInput | null;
+  /** APP-530 QA I1: the current input while there are unsaved changes (null when clean), so the v2 list can keep it. */
+  onDraft?: (input: EditorInput | null) => void;
 }) {
   const w = c.wizard;
-  const [label, setLabel] = useState(v.label);
-  const [headline, setHeadline] = useState(v.doc.headline);
-  const [summary, setSummary] = useState(v.doc.summary);
-  const [roles, setRoles] = useState(v.doc.experience.map((e) => ({ ...e, bullets: [...e.bullets] })));
-  const [skills, setSkills] = useState([...v.doc.skills]);
+  const start = initial ?? null;
+  const [label, setLabel] = useState(start?.label ?? v.label);
+  const [headline, setHeadline] = useState(start?.doc.headline ?? v.doc.headline);
+  const [summary, setSummary] = useState(start?.doc.summary ?? v.doc.summary);
+  const [roles, setRoles] = useState((start?.doc ?? v.doc).experience.map((e) => ({ ...e, bullets: [...e.bullets] })));
+  const [skills, setSkills] = useState([...(start?.doc ?? v.doc).skills]);
   const [newSkill, setNewSkill] = useState("");
-  const [order, setOrder] = useState<CvSectionKey[]>(normalizeOrder(v.sectionOrder));
-  const [template, setTemplate] = useState<CvTemplate>((CV_TEMPLATES as readonly string[]).includes(v.template) ? (v.template as CvTemplate) : "classic");
+  const [order, setOrder] = useState<CvSectionKey[]>(start?.sectionOrder ?? normalizeOrder(v.sectionOrder));
+  const [template, setTemplate] = useState<CvTemplate>(start?.template ?? ((CV_TEMPLATES as readonly string[]).includes(v.template) ? (v.template as CvTemplate) : "classic"));
   const [at, setAt] = useState(0);
   const [tab, setTab] = useState<"edit" | "preview">("edit");
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(!!start);
   const touch = <T,>(set: (x: T) => void) => (x: T) => {
     setDirty(true);
     set(x);
@@ -72,9 +86,20 @@ export function CvEditor({
     experience: roles.map((r) => ({ ...r, bullets: r.bullets.map((b) => b.trim()).filter(Boolean).slice(0, 8).map((b) => b.slice(0, 300)) })),
     skills: skills.map((s) => s.trim()).filter(Boolean).slice(0, 30).map((s) => s.slice(0, 60)),
   };
+  // Report the unsaved input to the v2 list (QA I1); the v1 page passes no onDraft.
+  const draftKey = dirty ? JSON.stringify([label, doc, template, order]) : "";
+  useEffect(() => {
+    if (!onDraft) return;
+    onDraft(draftKey ? { label, doc, template, sectionOrder: order } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- draftKey covers label, doc, template and order
+  }, [draftKey]);
   const title = (s: Step) =>
     s.kind === "role" ? w.roleOf.replace("{n}", String(s.i + 1)).replace("{total}", String(roles.length)) : w.steps[s.kind];
-  const close = () => (!dirty || window.confirm(w.discard)) && onClose();
+  const close = () => {
+    if (!dirty) return onClose();
+    if (onDiscardRequest) return onDiscardRequest(onClose);
+    if (window.confirm(w.discard)) onClose();
+  };
   const setRole = (i: number, fn: (r: (typeof roles)[number]) => (typeof roles)[number]) => touch(setRoles)(roles.map((r, j) => (j === i ? fn(r) : r)));
   const addSkill = () => {
     const s = newSkill.trim();

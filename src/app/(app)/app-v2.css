@@ -512,6 +512,8 @@
 
 /* Section: heading + optional meta/action, no frame. 28 px between sections, 10 px to the content. */
 .soji-app[data-ui="v2"] .v2-section { margin-top: 28px; min-width: 0; }
+/* Anchored sections (`/profile#cvs`) and anything marked `data-v2-anchor` land below the sticky top bar (APP-530 QA I3). */
+.soji-app[data-ui="v2"] :is(.v2-section[id], [data-v2-anchor]) { scroll-margin-top: calc(var(--v2-top-h, 56px) + 16px); }
 .soji-app[data-ui="v2"] .v2-section:first-child { margin-top: 0; }
 .soji-app[data-ui="v2"] .v2-section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-section-title { flex: 1; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1239,6 +1241,8 @@
 .soji-app[data-ui="v2"] {
   --v2-z-scrim: 40;
   --v2-z-layer: 41;
+  /* An AlertDialog over a v1 modal (shadcn z-50) during the migration (APP-530 bridge: the v1 CV editor). */
+  --v2-z-stacked: 70;
   --v2-z-menu: 60;
   --v2-z-toast: 80;
   --v2-toast-bg: #111114;
@@ -1275,6 +1279,8 @@
   z-index: var(--v2-z-scrim);
   background: var(--v2-scrim);
 }
+.soji-app[data-ui="v2"] .v2-scrim.v2-scrim--stacked { z-index: var(--v2-z-stacked); }
+.soji-app[data-ui="v2"] .v2-dialog.v2-alert--stacked { z-index: calc(var(--v2-z-stacked) + 1); }
 .soji-app[data-ui="v2"] .v2-scrim[data-state="open"] { animation: v2-scrim-in var(--v2-dur-base) var(--v2-ease-out); }
 .soji-app[data-ui="v2"] .v2-scrim[data-state="closed"] { animation: v2-scrim-out var(--v2-dur-exit) var(--v2-ease-in) forwards; }
 

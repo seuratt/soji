@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useParams } from "next/navigation";
-import { FileText, FileUp, Lock, Pencil, ScanSearch, Sparkles, UserRoundCheck } from "lucide-react";
+import { FileUp, Lock, Pencil, ScanSearch, Sparkles, UserRoundCheck } from "lucide-react";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
 import { Section } from "@/components/app/v2/ui/section";
 import { List } from "@/components/app/v2/ui/list";
@@ -21,6 +21,8 @@ import { EDITOR_SECTIONS, nextProfileStep, type EditorSection, type ProfileData 
 import { ProfileEditorSheet } from "./profile-editor-sheet";
 import { CvCheckDialog } from "./cv-check-dialog";
 import { ImportCvDialog } from "./import-cv-dialog";
+import { CvList, type CvEditorSlot, type CvListProps } from "./cv-list";
+import { CV_COPY } from "@/lib/app/copy-cv";
 
 export type ProfileScreenProps = {
   data: ProfileData;
@@ -37,8 +39,10 @@ export type ProfileScreenProps = {
   hasProfileCv: boolean;
   /** Pro+ (or a review credit): the human review page; null hides the row. */
   humanReviewHref: string | null;
-  /** The CVs page until APP-530 lists the CVs here (`#cvs`). */
-  cvsHref: string;
+  /** Os teus CVs (`#cvs`, APP-530): the versions, AI state and links; the editor comes through `renderCvEditor`. */
+  cvs: Omit<CvListProps, "c" | "locale" | "renderEditor">;
+  /** The CV editor (v1 component injected by `profile-v2-bridge.tsx` until APP-532; guard: no v1 import in v2). */
+  renderCvEditor: CvEditorSlot;
   /** `?check=1` (old /cv-check route, Hoje "Faz o CV check grátis"): open the CV check once. */
   openCheck: boolean;
   /** YYYY-MM in the account's time zone (experience can't start after it). */
@@ -49,7 +53,7 @@ export type ProfileScreenProps = {
  * Perfil v2 (APP-529, PLANO_REDESIGN_UX_UI.md §6 Perfil, prototype Perfil): one destination for the profile and the CV
  * tools. Header without a frame (64 px avatar, name, role · country · languages, "Editar perfil"); completeness as an
  * action (the heaviest missing step, opening the editor on that field); "O que procuras" as a read-only Panel; CV
- * check; Revisão humana for Pro+; "Os teus CVs" (`#cvs`) until APP-530 brings the list. No primary on the page: the
+ * check; Revisão humana for Pro+; "Os teus CVs" (`#cvs`, APP-530: the list of versions, `cv-list.tsx`). No primary on the page: the
  * editor's "Guardar alterações" and the CV check's "Verificar" are the primaries of their own layers. Free plan: the
  * only invitation to Pro is one invite row (useUpgrade), never a filled button.
  */
@@ -161,11 +165,7 @@ export function ProfileScreen(p: ProfileScreenProps) {
         </List>
       )}
 
-      <Section id="cvs" title={c.cvs.title}>
-        <List>
-          <Row leading={<RowIcon icon={<FileText />} />} title={c.cvs.row} meta={c.cvs.meta} chevron href={p.cvsHref} />
-        </List>
-      </Section>
+      <CvList {...p.cvs} c={CV_COPY[l]} locale={l} renderEditor={p.renderCvEditor} />
 
       <Section title={c.wants.title} action={<Button variant="link" aria-label={`${c.wants.edit} · ${c.wants.title}`} onClick={() => openEditor("preferences", "pf-sec-preferences")}>{c.wants.edit}</Button>}>
         <Panel>

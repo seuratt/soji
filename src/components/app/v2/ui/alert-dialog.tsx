@@ -25,6 +25,7 @@ export function AlertDialog({
   confirmLabel,
   cancelLabel,
   onConfirm,
+  stacked,
 }: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -34,6 +35,11 @@ export function AlertDialog({
   confirmLabel: string;
   cancelLabel?: string;
   onConfirm: () => void | Promise<void>;
+  /**
+   * Shown over a v1 modal (shadcn, z-50) that is still open: the scrim and the dialog go above it. Only for the migration
+   * bridges (APP-530: "Sair sem guardar?" over the v1 CV editor); remove with the bridge (APP-532).
+   */
+  stacked?: boolean;
 }) {
   const c = useLayersCopy();
   const [internal, setInternal] = React.useState(false);
@@ -43,15 +49,17 @@ export function AlertDialog({
     onOpenChange?.(o);
   };
   const [busy, setBusy] = React.useState(false);
+  // A second click while onConfirm runs is ignored (state updates land a render later; APP-530 QA M1).
+  const inFlight = React.useRef(false);
   const returnTo = React.useRef<HTMLElement | null>(null);
 
   return (
     <AlertPrimitive.Root open={isOpen} onOpenChange={(o) => !busy && setOpen(o)}>
       {trigger && <AlertPrimitive.Trigger asChild>{trigger}</AlertPrimitive.Trigger>}
       <AlertPrimitive.Portal>
-        <AlertPrimitive.Overlay className="v2-scrim" />
+        <AlertPrimitive.Overlay className={cn("v2-scrim", stacked && "v2-scrim--stacked")} />
         <AlertPrimitive.Content
-          className={cn("v2-dialog v2-alert")}
+          className={cn("v2-dialog v2-alert", stacked && "v2-alert--stacked")}
           aria-modal="true"
           onFocusOutside={keepLayerOnToast}
           onOpenAutoFocus={() => {
@@ -75,6 +83,8 @@ export function AlertDialog({
               variant="danger"
               loading={busy}
               onClick={async () => {
+                if (inFlight.current) return;
+                inFlight.current = true;
                 setBusy(true);
                 try {
                   await onConfirm();
@@ -82,6 +92,8 @@ export function AlertDialog({
                   setOpen(false);
                 } catch {
                   setBusy(false);
+                } finally {
+                  inFlight.current = false;
                 }
               }}
             >

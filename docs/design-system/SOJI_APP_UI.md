@@ -119,6 +119,7 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 | `--v2-fab-clearance` | 164px | Espaço livre no fundo da página abaixo de 900 px: barra inferior + botão + (84 + 56) + 24 px. Com a página no fim, a última linha nunca fica por baixo do +. APP-521 |
 | `--v2-fade` | 24px | Largura do esbatimento nas barras que rolam |
 | `--v2-z-scrim` / `--v2-z-layer` / `--v2-z-menu` / `--v2-z-toast` | 40 / 41 / 60 / 80 | Ordem das camadas |
+| `--v2-z-stacked` | 70 | `AlertDialog stacked` por cima de um modal v1 durante a migração (APP-530; sai no APP-532) |
 
 **Superfícies estáticas nunca têm sombra.** Na escala de espaço: 28 px entre secções, 10 px entre o título de secção e o conteúdo, e 16 px de padding horizontal nas linhas.
 
@@ -288,6 +289,7 @@ import { PageHeader, BackLink, type PageAction, type PageMenuAction } from "@/co
 </Section>
 ```
 - **Props:** `title`, `meta?`, `action?`, `id?`, `headingLevel` (2 por omissão, ou 3), `className?`.
+- **Âncoras:** uma `Section` com `id` (ex. `/profile#cvs`) e qualquer elemento com `data-v2-anchor` ficam abaixo da barra de topo fixa quando o browser salta para eles (`scroll-margin-top` = `--v2-top-h` + 16 px, APP-530 QA I3).
 - **Comportamento:** a secção não tem moldura e fica a 28 px da anterior; o título fica a 10 px do conteúdo. O título nunca parte em duas linhas e o `meta` esconde-se abaixo de 560 px.
 - **Quando usar:** para agrupar conteúdo da página.
 - **Quando não usar:** como cartão, porque não tem fundo de propósito.
@@ -551,7 +553,8 @@ const panel = useUrlLayer("job");
   description="Está ligado a 1 candidatura, que fica sem CV. Não dá para desfazer." confirmLabel="Apagar CV" onConfirm={() => deleteCv(cv.id)} />
 ```
 - **Só para três casos:** apagar um CV inteiro, apagar a conta e cancelar a subscrição. Mais um, aprovado pelo Lead (APP-529): fechar um formulário longo com alterações por guardar ("Sair sem guardar?" no editor do Perfil); o botão voltar do browser fecha sem perguntar, mas guarda o rascunho.
-- **Comportamento:** o foco começa em Cancelar. Se `onConfirm` for assíncrono, o botão mostra que está a carregar e o diálogo só fecha quando a ação termina.
+- **Comportamento:** o foco começa em Cancelar. Se `onConfirm` for assíncrono, o botão mostra que está a carregar e o diálogo só fecha quando a ação termina (se lançar um erro, fica aberto). Um segundo clique enquanto a ação corre é ignorado (APP-530 QA M1).
+- **`stacked`** (APP-530, temporário): por cima de um modal v1 (shadcn, z-50) ainda aberto, o scrim e o diálogo sobem para `--v2-z-stacked` (70/71). Só nas pontes da migração ("Sair sem guardar?" sobre o editor v1 dos CVs); sai com a ponte (APP-532).
 
 #### Menu · `v2/ui/menu.tsx`
 ```tsx
@@ -925,12 +928,13 @@ Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que a
 | Rota antiga | Vai para | Liga com |
 |---|---|---|
 | `/app/platforms`, `/app/work` | `/app/finance?tab=platforms` | `money` (APP-525; em desenvolvimento com `?v2ready=money`, liga a sério no APP-528) |
-| `/app/cv` | `/app/profile#cvs` | `profile` (APP-529/530) |
-| `/app/cv-check` | `/app/profile?check=1` | `profile` (APP-529; em desenvolvimento `?v2ready=profile`, liga a sério no APP-530) |
+| `/app/cv` | `/app/profile#cvs` | `profile` (ligado desde o APP-530) |
+| `/app/cv-check` | `/app/profile?check=1` | `profile` (ligado desde o APP-530) |
 
 - **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
 - **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 (`/matches` sem escrever `view`, porque Para ti já é a vista de omissão; APP-518 QA M8) e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
 - **Candidaturas (APP-519/520):** `V2_SCREENS.applications = true` desde o APP-520 (lista, quadro, painel e importar). Contas em v2 veem o ecrã v2 de Candidaturas sem `?v2ready`, e o shell deixa de mostrar os separadores v1 de Candidaturas por cima de `/calendar` e `/interview` (Agenda e Treino de entrevista ficam no ⋯ do cabeçalho de Candidaturas e no ⌘K). O v1 não muda.
+- **Perfil (APP-529/530):** `V2_SCREENS.profile = true` desde o APP-530: os cinco destinos estão em v2. Contas em v2 veem o Perfil v2 (com os CVs em `#cvs`) e o shell deixa de mostrar os separadores v1 de Perfil. O v1 não muda.
 - **Vagas (APP-515 a 518):** `V2_SCREENS.jobs = true` desde o APP-518. Contas em v2 veem o ecrã v2 de Vagas (§7.9) sem `?v2ready`, e o shell deixa de mostrar os separadores v1 de Vagas. "Verificar proposta" (`/app/scam-check`), que era um separador, passa para o ⋯ do cabeçalho de Vagas ("Verificar uma proposta"), além do ⌘K e do ⋯ do painel. O v1 não muda.
 
 ### 7.9 Ecrãs v2 (`v2/screens/`)
@@ -1064,11 +1068,23 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - **`V2_SCREENS.money = true`** (APP-528): Dinheiro v2 completo; `/platforms` e `/work` redirecionam contas v2 para `?tab=platforms`. As páginas v1 (`FinanceSection`, `PlatformsSection`, `WorkBoard`) ficam só para o v1.
 - Nota de rodapé "Isto é um registo pessoal…" só no Resumo, em `caption`.
 
-**Perfil** · `v2/screens/profile/` · APP-529 (`V2_SCREENS.profile` liga no APP-530, com os CVs; em desenvolvimento `?v2ready=profile`)
+**Perfil** · `v2/screens/profile/` · APP-529/530 (`V2_SCREENS.profile = true` desde o APP-530, com os CVs; `/cv` → `/profile#cvs` e `/cv-check` → `/profile?check=1` para contas v2)
 - `ProfileScreen(props: ProfileScreenProps)`: dados de `loadProfile(account.id)` (os mesmos do v1) mais `cvChecksLeft`, `hasProfileCv`, `humanReviewHref` (Pro+ com o Plus ligado, ou um crédito de revisão: a mesma regra da página da Revisão humana) e `openCheck` (`?check=1`). Textos em `PROFILE_V2_COPY` (`src/lib/app/copy-profile-v2.ts`); rótulos dos campos em `PROFILE_COPY` e do CV check em `CVCHECK_COPY`.
 - **Cabeçalho sem moldura:** `PageHeader` com `leading` = avatar de 64 px (iniciais por grafema, `initials` do shell, fundo neutro em gradiente suave), título = nome (ou a parte local do e-mail), descrição = título profissional (ou a 1.ª função alvo) · país · línguas ("PT, EN"); sem nada, "Junta o que fazes e onde vives…". Secundário "Editar perfil" (no ⋯ abaixo de 900 px) e ⋯ "Importar do CV". **Sem primário na página**: os primários vivem nas camadas (Guardar no editor, Verificar no CV check).
 - **Completude como ação:** uma `List` com uma `Row`: `ProgressRing`, "Perfil 88% completo", meta com o passo em falta e porquê ("Faltam as funções que procuras · são a base das vagas para ti"), ação "Completar" que abre o editor nesse campo (`nextProfileStep(data, paid)` em `src/lib/app/profile-v2.ts`: o passo mais pesado que o plano pode editar, com os mesmos pesos de `completeness()`; testado). Escondida a 100 %. No Grátis, se só faltam passos do Pro, a linha diz "faz parte do Pro" com cadeado e abre o `useUpgrade()`; e há uma linha de convite ("O perfil completo faz parte do Pro"), o único caminho de upsell da página.
-- **Os teus CVs** (`#cvs`): por agora uma linha para a página dos CVs (v1); o APP-530 põe aqui a lista.
+- **Os teus CVs** (`#cvs`, `cv-list.tsx`, APP-530): `CvList(props: CvListProps)` com as versões de `loadCvVersions(account, ent, l)` (`src/lib/app/cv-rows-load.ts`, a mesma leitura da página v1 dos CVs; tipos `VersionRow`/`AiState` em `src/lib/app/cv-rows.ts`). Textos novos em `CV_V2_COPY` (`src/lib/app/copy-cv-v2.ts`); o resto vem de `CV_COPY`.
+  - **Linha:** `RowIcon` file-text (sparkles brand para versões feitas com IA ou para uma vaga), nome, meta = `Chip` da língua · "Para: {vaga}" ou a origem ("Do perfil", "Cópia", "Preparado com IA"…) · "atualizado 12 nov" · "em N candidaturas" (escondido abaixo de 560 px) · estado da IA ("A preparar com IA…", ou a falha em warn). À direita a pontuação "71/100" (escondida abaixo de 560 px, com texto para leitor de ecrã) e **uma ação visível**, "Descarregar" (PDF; só ícone no estreito). Clicar na linha abre o editor (só leitura: a análise).
+  - **⋯:** Editar · Melhorar com IA · Traduzir com IA (diálogo com a língua) · O que a IA mudou (versões IA) · Analisar esta versão (`Sheet`) · Modelo: {nome} (diálogo com `Select`, hint do modelo e "Pré-visualizar" o PDF) · Ver em Vagas (versões para uma vaga) · Descarregar Word · Descarregar texto simples · Duplicar · Apagar CV (danger).
+  - **IA nunca cinzenta:** `cvAiBlock(ai, v)` (puro, testado) dá o motivo pela ordem em que a pessoa pode agir (teste → Grátis → em breve → pedido em curso → versão para uma vaga → quota); escolher a ação mostra o motivo num aviso (no teste, com "Ver plano"). Consentimento para enviar à IA: o mesmo `Dialog` do v1.
+  - **Apagar CV:** `AlertDialog` (um dos três casos) "Apagar "{nome}"?" + a consequência real (`removeConsequence`: "Está ligado a 2 candidaturas, que ficam sem CV. Não dá para desfazer."), Cancelar com o foco. Sem Desfazer (exceção explícita). Descartar uma versão da IA usa o mesmo padrão.
+  - **Nova versão:** secundário no cabeçalho da secção (no limite de 20, motivo em tooltip); `Dialog` com nome (cursor no campo, `initialFocus="field"`) e língua (`Select`). Sem versões: `EmptyState` com "Criar a primeira versão".
+  - **Foco:** ao fechar uma camada aberta a partir de uma linha, o foco volta ao ⋯ dessa linha (apagar: à linha seguinte); duas tentativas, para passar à frente do regresso de foco do Radix e da animação de saída do editor v1.
+  - **Editor:** ainda o v1 (`cv-editor.tsx`, modal por passos com pré-visualização), injetado pela ponte `src/components/app/profile-v2-bridge.tsx` (o guard proíbe imports v1 dentro de `v2/`). Abre na URL (`?cv=<id>`, `useUrlLayer` shallow), por isso o voltar do browser fecha-o; como no editor do Perfil (APP-529), o voltar não pergunta mas guarda o rascunho dessa versão (`onDraft`/`initial` do editor) e ao reabrir avisa "Recuperámos as alterações por guardar."; Esc, × e o fundo com alterações perguntam "Sair sem guardar?" com o `AlertDialog` v2 (`stacked`, por cima do modal v1) em vez de `window.confirm`; recarregar ou fechar o separador com alterações pergunta (`beforeunload`). Guardar sem mexer no nome mantém o nome guardado (o editor mostra o nome de apresentação). Reconstruir o editor com a biblioteca fica para o APP-532.
+  - **Apagar e foco:** a linha seguinte (ou a anterior, ou "Nova versão") escolhe-se antes de a linha sair; a linha sai logo (`flushSync`) e o foco vai para lá, antes da página atualizada chegar (APP-530 QA I2).
+  - **Duplicar:** "Nome (2)", depois "Nome (3)" (`nextCopyLabel`, testado), nunca "Nome (2) (2)".
+  - **Telemóvel:** "Descarregar" e "Nova versão" em tamanho normal (44 px); "em N candidaturas" sai da meta (um item escondido deixava o "·" pendurado).
+  - **Grátis** (`cvVersions:view` falso): uma linha com cadeado "Um CV para cada tipo de função · Faz parte do Pro", sem ação (o convite da página é a linha de convite do topo). **Só leitura:** frase "Só leitura…", Descarregar e Analisar.
+  - "Market Match" nunca aparece no v2 (teste em `cv-rows.test.ts`): a origem lê "Preparado com IA" e os nomes guardados pelo serviço semanal ("Market Match · {vaga}") mostram-se como "Preparado com IA · {vaga}" (`cvDisplayLabel`, só na apresentação, também no nome do ficheiro descarregado e no título do PDF). Desde o APP-530 o serviço semanal já grava "Preparado com IA · {vaga}" (na língua da conta); as linhas antigas não foram migradas.
 - **O que procuras:** `Section` com "Editar" (link → editor em Preferências) e um `Panel` com `dl` em 2 colunas (Funções, Área, Tarifa mínima, Horas, Onde podes trabalhar = país · fusos); valores em falta em fg-3 "Por definir".
 - **Verificar um CV:** `List` com "CV check" (meta "Pontuação e correções em 30 segundos · 2 de 3 este mês" / "ilimitado" / "Usaste as 3 deste mês") e, só com Pro+, "Revisão humana" → `/human-review`.
 - **CV check** (`cv-check-dialog.tsx`): `Dialog` com `FileDrop` (.pdf/.docx até 5 MB) ou "Usar o CV guardado no meu perfil" (`Checkbox`; escolher um ficheiro desmarca-a), a mesma action do v1 (`runCvCheck`, mesmo limite mensal) e o resultado no diálogo (largo): `ProgressRing lg`, categorias "x/max" e "O que corrigir primeiro" (`Chip` de gravidade + porquê + como corrigir), sem molduras. Sem verificações (Grátis): a explicação e um link para o Pro (`useUpgrade`), nunca um botão cinzento. `?check=1` abre-o uma vez e tira o parâmetro.

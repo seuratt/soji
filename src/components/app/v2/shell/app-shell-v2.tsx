@@ -32,6 +32,7 @@ import { CommandPaletteV2 } from "./command-palette-v2";
 import { NotificationsBellV2 } from "./notifications-bell-v2";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
+import { getJobsNewCount } from "@/app/actions/app-jobs-badge";
 
 /**
  * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
@@ -57,7 +58,11 @@ export type AppShellV2Props = {
   user: { name: string; email: string };
   planLabel: string;
   note: ShellNote;
-  counts: { applications?: number; /** Vagas: new picks for you (< 72 h, APP-522). */ jobsNew?: number };
+  counts: {
+    applications?: number;
+    /** Vagas badge (new picks for you, < 72 h, APP-522): true = the plan has picks; the number loads after paint (QA M3). */
+    jobsNew?: boolean;
+  };
   /** Account-menu entries switched off (e.g. "academy" while closed). */
   hidden?: string[];
   signOut: () => Promise<void>;
@@ -153,6 +158,22 @@ export function AppShellV2(props: AppShellV2Props) {
   );
 }
 
+/** The Vagas badge count, loaded after paint so no page waits for the scored job list (APP-522 QA M3). */
+function useJobsNewCount(enabled: boolean, locale: string): number {
+  const [n, setN] = React.useState(0);
+  React.useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    getJobsNewCount(locale)
+      .then((v) => alive && setN(v))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [enabled, locale]);
+  return n;
+}
+
 function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], signOut, sectionNav, ready, children }: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(locale)];
   const pathname = usePathname() ?? "";
@@ -162,6 +183,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   const [collapsed, setCollapsed] = useCollapsed();
   const { openCapture } = useCapture();
   useDeviceClass(shellRef);
+  const jobsNew = useJobsNewCount(counts.jobsNew === true, locale);
 
   // Route change: focus the main region (without scrolling) so keyboard and screen-reader users start at the new page.
   // Compares with the previous path (not a "first render" flag), so React StrictMode's double effect never steals focus on load.
@@ -209,10 +231,10 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
                         <span className="sr-only">{c.counts.applications.replace("{n}", String(count))}</span>
                       </span>
                     )}
-                    {d.key === "jobs" && !!counts.jobsNew && (
+                    {d.key === "jobs" && jobsNew > 0 && (
                       <span className="v2-side-badge num">
-                        <span aria-hidden="true">{counts.jobsNew}</span>
-                        <span className="sr-only">{c.counts.jobsNew[counts.jobsNew === 1 ? 0 : 1].replace("{n}", String(counts.jobsNew))}</span>
+                        <span aria-hidden="true">{jobsNew}</span>
+                        <span className="sr-only">{c.counts.jobsNew[jobsNew === 1 ? 0 : 1].replace("{n}", String(jobsNew))}</span>
                       </span>
                     )}
                   </Link>

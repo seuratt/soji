@@ -29,7 +29,15 @@ describe("cachedFreshForYouCount", () => {
     expect(await cachedFreshForYouCount("acc:pt", load, 0)).toBe(3);
     expect(await cachedFreshForYouCount("acc:pt", load, 4 * 60_000)).toBe(3);
     expect(load).toHaveBeenCalledTimes(1);
-    expect(await cachedFreshForYouCount("acc:pt", load, 6 * 60_000)).toBe(3);
+  });
+  it("after 5 minutes returns the stale value at once and refreshes in the background (QA M3)", async () => {
+    let value = 3;
+    const load = vi.fn(async () => value);
+    await cachedFreshForYouCount("acc:es", load, 0);
+    value = 5;
+    expect(await cachedFreshForYouCount("acc:es", load, 6 * 60_000)).toBe(3);
+    await new Promise((r) => setTimeout(r, 0));
     expect(load).toHaveBeenCalledTimes(2);
+    expect(await cachedFreshForYouCount("acc:es", load, 7 * 60_000)).toBe(5);
   });
 });

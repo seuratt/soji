@@ -40,6 +40,8 @@ export type TodayData = {
     agenda: string;
     agendaHref: string;
     todayEmpty: string;
+    /** "+N dias com eventos" when the 5-day cap hid days (QA M1), else null. */
+    more: string | null;
     days: { date: string; isToday: boolean; weekday: string; day: string; full: string; events: { id: string; kind: WeekKind; text: string; href?: string }[] }[];
   } | null;
   /** APP-522 · Vagas para ti: the first 4 picks (no score on the row). */

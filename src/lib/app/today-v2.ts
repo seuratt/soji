@@ -9,7 +9,7 @@ import { allJobsForAccount, jobsForAccount, type SojiJob } from "@/lib/app/jobs-
 import { pickForYou } from "@/lib/app/for-you-pick";
 import { jobWhere } from "@/lib/app/job-row";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
-import { groupWeek, weekEvents, WEEK_SPAN } from "@/lib/app/today-week";
+import { weekEvents, weekWindow, WEEK_SPAN } from "@/lib/app/today-week";
 import { zonedToUtc } from "@/lib/app/reminders/engine";
 import { academyVisible } from "@/lib/academy/gate";
 import { boughtCourse } from "@/lib/academy/access";
@@ -197,7 +197,9 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   const inProgress = apps.filter((a) => a.status === "TEST" || a.status === "INTERVIEW").length;
   // Same filter as the count (Teste/Entrevista) and not yet past. APP-521 QA I1.
   const next = nextLiveEvent(apps, now)?.eventAt ?? null;
-  let nextLabel: string = c.stats.noneBooked;
+  // APP-522 QA I2: "nenhuma marcada" only when the count is 0; with applications in Teste/Entrevista but no dated
+  // event ahead, "sem data marcada".
+  let nextLabel: string = inProgress > 0 ? c.stats.noDate : c.stats.noneBooked;
   if (next) {
     const gap = daysBetween(today, todayIn(tz, next));
     const when = eventInProgress(next, now)
@@ -278,7 +280,7 @@ async function loadWeek(account: Account, ent: Ent, l: AppLocale, now: Date, tod
       : Promise.resolve([]),
     appDb().proWork.findMany({ where: { accountId: account.id, endDate: { gte: from, lte: to } }, select: { id: true, title: true, endDate: true } }),
     ent.can("finance", "view")
-      ? appDb().proPlatform.findMany({ where: { accountId: account.id, stage: "ACTIVE", payCadence: { not: null } }, select: { name: true, payCadence: true, payDay: true } })
+      ? appDb().proPlatform.findMany({ where: { accountId: account.id, stage: "ACTIVE", payCadence: { not: null } }, select: { id: true, name: true, payCadence: true, payDay: true } })
       : Promise.resolve([]),
   ]);
   // The Monday delivery of "Vagas para ti" (08:00, Lisbon time), shown at the account's local time.
@@ -310,13 +312,15 @@ async function loadWeek(account: Account, ent: Ent, l: AppLocale, now: Date, tod
     },
   });
   const dayNum = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric" });
+  const { days, hidden } = weekWindow(events, today);
   return {
     title: c.title,
     label: c.label,
     agenda: c.agenda,
     agendaHref: appPath(l, "/calendar"),
     todayEmpty: c.todayEmpty,
-    days: groupWeek(events, today).map((d) => {
+    more: hidden > 0 ? plural(hidden, c.more) : null,
+    days: days.map((d) => {
       const at = new Date(`${d.date}T12:00:00Z`);
       return {
         date: d.date,

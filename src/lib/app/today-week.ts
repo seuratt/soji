@@ -26,6 +26,11 @@ const KIND_ORDER: Record<WeekKind, number> = { interview: 0, test: 1, picks: 2, 
 
 /** Today always, then the days with events (earliest first), at most `max` days; events by time (all-day last). */
 export function groupWeek(events: WeekEvent[], today: string, max = WEEK_MAX_DAYS): WeekDay[] {
+  return weekWindow(events, today, max).days;
+}
+
+/** `groupWeek` plus how many days with events did not fit (APP-522 QA M1: "+N dias com eventos · Agenda"). */
+export function weekWindow(events: WeekEvent[], today: string, max = WEEK_MAX_DAYS): { days: WeekDay[]; hidden: number } {
   const end = addDays(today, WEEK_SPAN);
   const byDay = new Map<string, WeekEvent[]>();
   for (const e of events) {
@@ -34,52 +39,89 @@ export function groupWeek(events: WeekEvent[], today: string, max = WEEK_MAX_DAY
     if (!list.some((x) => x.id === e.id)) list.push(e);
     byDay.set(e.date, list);
   }
-  const dates = [...new Set([today, ...byDay.keys()])].sort().slice(0, max);
-  return dates.map((date) => ({
+  const all = [...new Set([today, ...byDay.keys()])].sort();
+  const dates = all.slice(0, max);
+  const days = dates.map((date) => ({
     date,
     isToday: date === today,
     events: (byDay.get(date) ?? []).sort(
       (a, b) => (a.time ?? "99:99").localeCompare(b.time ?? "99:99") || KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.text.localeCompare(b.text),
     ),
   }));
+  return { days, hidden: all.length - dates.length };
 }
 
-const strip = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const strip = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
-/** Weekday words in pt, en and es (full names and the usual 3-letter forms), 0 = Sunday. */
+/**
+ * Payday text is free (the hired dialog and Plataformas). APP-522 QA I1: never invent a day. Only explicit patterns
+ * count (pt, en, es); anything else, or anything with a hint that the day is relative or not a calendar day, gives
+ * null and no event:
+ *   weekly  · "todas as sextas", "toda a terça-feira", "todos os sábados" · "every Friday", "weekly on Friday" · "cada viernes"
+ *   monthly · "dia 15 de cada mês" · "on the 15th of each month", "monthly on the 15th" · "el día 15 de cada mes"
+ * Rejected: "net 30", "within 7 days", "30 dias após…", "2x/month", "dia 5 útil", "business day", ranges ("lunes a
+ * viernes", "1st and 15th"), more than one weekday or day number.
+ */
+const REJECT = /\b(net|within|after|apos|despues|depois|util|uteis|business|habil|habiles)\b|x\s*\/|\/\s*(mes|month|mo)\b/;
+
 const WEEKDAY: Record<string, number> = {
-  domingo: 0, dom: 0, sunday: 0, sun: 0,
-  segunda: 1, seg: 1, monday: 1, mon: 1, lunes: 1, lun: 1,
-  terca: 2, ter: 2, tuesday: 2, tue: 2, martes: 2, mar: 2,
-  quarta: 3, qua: 3, wednesday: 3, wed: 3, miercoles: 3, mie: 3,
-  quinta: 4, qui: 4, thursday: 4, thu: 4, jueves: 4, jue: 4,
-  sexta: 5, sex: 5, friday: 5, fri: 5, viernes: 5, vie: 5,
-  sabado: 6, sab: 6, saturday: 6, sat: 6,
+  domingo: 0, domingos: 0, sunday: 0, sundays: 0,
+  segunda: 1, segundas: 1, monday: 1, mondays: 1, lunes: 1,
+  terca: 2, tercas: 2, tuesday: 2, tuesdays: 2, martes: 2,
+  quarta: 3, quartas: 3, wednesday: 3, wednesdays: 3, miercoles: 3,
+  quinta: 4, quintas: 4, thursday: 4, thursdays: 4, jueves: 4,
+  sexta: 5, sextas: 5, friday: 5, fridays: 5, viernes: 5,
+  sabado: 6, sabados: 6, saturday: 6, saturdays: 6,
 };
+const WD = Object.keys(WEEKDAY).join("|");
+const WEEKLY = [
+  new RegExp(`^(?:todas? as?|todos os) (${WD})(?:-feiras?)?$`),
+  new RegExp(`^(?:every|weekly on) (${WD})$`),
+  new RegExp(`^cada (${WD})$`),
+];
+const MONTHLY = [
+  /^dia (\d{1,2}) de cada mes$/,
+  /^on the (\d{1,2})(?:st|nd|rd|th)? of (?:each|every) month$/,
+  /^monthly on the (\d{1,2})(?:st|nd|rd|th)?$/,
+  /^el dia (\d{1,2}) de cada mes$/,
+];
 
-/** The weekday named in a free-text payday ("terça", "every Friday", "los viernes"), or null. */
+const clean = (text: string) => strip(text).replace(/[.,;!]+$/, "");
+
+/** The weekday of an explicit weekly payday ("todas as sextas", "every Friday", "cada viernes"), else null. */
 export function payWeekday(text: string | null | undefined): number | null {
   if (!text) return null;
-  for (const token of strip(text).split(/[^a-z]+/)) {
-    const day = WEEKDAY[token.replace(/(feira|s)$/, "")] ?? WEEKDAY[token];
-    if (day !== undefined) return day;
+  const t = clean(text);
+  if (REJECT.test(t)) return null;
+  for (const re of WEEKLY) {
+    const m = t.match(re);
+    if (m) return WEEKDAY[m[1]] ?? null;
   }
   return null;
 }
 
-/** The day of the month named in a free-text payday ("dia 15", "15th", "el 1"), or null. */
+/** The day of an explicit monthly payday ("dia 15 de cada mês", "on the 15th of each month"), else null. */
 export function payMonthDay(text: string | null | undefined): number | null {
-  const m = text?.match(/(?<!\d)(3[01]|[12]\d|[1-9])(?!\d)/);
-  return m ? Number(m[1]) : null;
+  if (!text) return null;
+  const t = clean(text);
+  if (REJECT.test(t)) return null;
+  for (const re of MONTHLY) {
+    const m = t.match(re);
+    if (m) {
+      const n = Number(m[1]);
+      return n >= 1 && n <= 31 ? n : null;
+    }
+  }
+  return null;
 }
 
 const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /**
- * Paydays of a platform between two dates (inclusive), from its cadence and free-text payday. Weekly + a weekday →
- * every such weekday; monthly + a day number → that day (the month's last day when shorter). Every 2 weeks, per task
- * or a payday that cannot be read → none (no anchor to count from, so nothing is guessed).
+ * Paydays of a platform between two dates (inclusive), from its cadence and an explicit payday (`payWeekday` /
+ * `payMonthDay`). Weekly → every such weekday; monthly → that day (the month's last day when shorter). Every 2 weeks,
+ * per task or a payday that is not explicit → none: nothing is guessed (APP-522 QA I1).
  */
 export function paydays(p: { payCadence: string | null; payDay: string | null }, from: string, to: string): string[] {
   const out: string[] = [];
@@ -107,7 +149,7 @@ export type WeekInput = {
   /** Calendar items already resolved to local dates (reminders, pending income, works that end). */
   items: { id: string; kind: string; date: string; time: string | null; title: string; status?: string | null; platform?: string | null; href?: string | null }[];
   /** Platforms the person works on now (active), with cadence and payday. */
-  platforms: { name: string; payCadence: string | null; payDay: string | null }[];
+  platforms: { id: string; name: string; payCadence: string | null; payDay: string | null }[];
   /** The instant of each Monday delivery of "Vagas para ti" in the window, or [] when the plan has none. */
   picks: Date[];
   c: { interview: string; test: string; payment: string; payday: string; picks: string; workEnd: string };
@@ -148,7 +190,7 @@ export function weekEvents(input: WeekInput): WeekEvent[] {
   for (const p of input.platforms) {
     for (const date of paydays(p, today, end)) {
       if (paidOn.has(`${date}|${p.name.toLowerCase()}`)) continue;
-      out.push({ id: `payday:${p.name}:${date}`, date, time: null, kind: "payment", text: fill(c.payday, { platform: p.name }), href: input.href.finance });
+      out.push({ id: `payday:${p.id}:${date}`, date, time: null, kind: "payment", text: fill(c.payday, { platform: p.name }), href: input.href.finance });
     }
   }
   for (const at of input.picks) {

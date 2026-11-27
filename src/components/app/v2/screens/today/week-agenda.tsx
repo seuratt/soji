@@ -56,6 +56,13 @@ export function WeekAgenda({ week }: { week: NonNullable<TodayData["week"]> }) {
             )}
           </li>
         ))}
+        {week.more && (
+          <li className="v2-week-more">
+            <Link href={week.agendaHref} className="v2-week-ev v2-week-ev--link">
+              {week.more} · {week.agenda}
+            </Link>
+          </li>
+        )}
       </ol>
     </Section>
   );

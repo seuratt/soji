@@ -2153,6 +2153,8 @@
 .soji-app[data-ui="v2"] .v2-week-ev--link:active { background: var(--v2-layer-press); }
 .soji-app[data-ui="v2"] .v2-week-ev--link:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 0; }
 .soji-app[data-ui="v2"] .v2-week-empty { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-week-more { padding: 6px 16px 6px 72px; border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-week-more .v2-week-ev { color: var(--v2-brand-text); font-weight: 550; }
 .soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-week-ev--link { min-height: 44px; }
 
 /* Vagas › "novas para ti" in the side nav (APP-522): a small brand pill beside the destination. */

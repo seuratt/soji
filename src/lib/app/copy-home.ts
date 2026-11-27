@@ -40,7 +40,7 @@ type C = {
   v2: {
     greeting: { morning: string; afternoon: string; evening: string; noName: { morning: string; afternoon: string; evening: string } };
     state: { things: [string, string]; jobs: [string, string]; forToday: string; forYou: string; and: string; allClear: string };
-    stats: { label: string; active: string; replied: [string, string]; saved: [string, string]; interviews: string; next: string; today: string; tomorrow: string; earnings: string; goalOf: string; goalLabel: string; setGoal: string; noneBooked: string; now: string; noEarnings: string };
+    stats: { label: string; active: string; replied: [string, string]; saved: [string, string]; interviews: string; next: string; today: string; tomorrow: string; earnings: string; goalOf: string; goalLabel: string; setGoal: string; noneBooked: string; noDate: string; now: string; noEarnings: string };
     todo: { title: string; meta: string; seeAll: string; seeLess: string; empty: string };
     tasks: {
       interview: string; test: string; eventMeta: string; eventNow: string; eventCta: string;
@@ -53,7 +53,7 @@ type C = {
       profile: string; profileMeta: string; profileCta: string;
     };
     /** APP-522: Esta semana, Vagas para ti, Academy. */
-    week: { title: string; agenda: string; todayEmpty: string; interview: string; test: string; payment: string; payday: string; picks: string; workEnd: string; label: string };
+    week: { title: string; agenda: string; todayEmpty: string; interview: string; test: string; payment: string; payday: string; picks: string; workEnd: string; label: string; more: [string, string] };
     forYou: { title: string; seeAll: string; empty: string; emptyLink: string };
     academy: { title: string; meta: string };
   };
@@ -80,7 +80,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
     v2: {
       greeting: { morning: "Good morning, {name}", afternoon: "Good afternoon, {name}", evening: "Good evening, {name}", noName: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" } },
       state: { things: ["{n} thing", "{n} things"], jobs: ["{n} new job", "{n} new jobs"], forToday: "for today", forYou: "for you", and: "and", allClear: "You're all caught up." },
-      stats: { label: "Summary", active: "Active applications", replied: ["{n} with a reply", "{n} with a reply"], saved: ["{n} saved", "{n} saved"], interviews: "Interviews and tests", next: "next: {when}", today: "today, {time}", tomorrow: "tomorrow, {time}", earnings: "Earnings in {month}", goalOf: "{p}% of {goal}", goalLabel: "{p}% of the {goal} goal", setGoal: "Set a goal", noneBooked: "none booked", now: "now", noEarnings: "Log your income" },
+      stats: { label: "Summary", active: "Active applications", replied: ["{n} with a reply", "{n} with a reply"], saved: ["{n} saved", "{n} saved"], interviews: "Interviews and tests", next: "next: {when}", today: "today, {time}", tomorrow: "tomorrow, {time}", earnings: "Earnings in {month}", goalOf: "{p}% of {goal}", goalLabel: "{p}% of the {goal} goal", setGoal: "Set a goal", noneBooked: "none booked", noDate: "no date set", now: "now", noEarnings: "Log your income" },
       todo: { title: "To do", meta: "most urgent first", seeAll: "See all ({n})", seeLess: "Show fewer", empty: "Nothing to do right now. Your next picks for you arrive on {date}." },
       tasks: {
         interview: "Interview: {job}", test: "Test: {job}", eventMeta: "{company} · today, {time}", eventNow: "{company} · now", eventCta: "Open",
@@ -92,7 +92,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
         setup: "Finish setting up", setupMeta: "Step {n} of 5 · your CV, what you look for and where you can work", setupCta: "Continue",
         profile: "Complete your profile ({p}%)", profileMeta: "A fuller profile gives better picks for you", profileCta: "Complete",
       },
-      week: { title: "This week", agenda: "Calendar", todayEmpty: "Nothing booked", interview: "Interview · {company}", test: "Test · {company}", payment: "Expected payment · {platform}", payday: "Payday · {platform}", picks: "Jobs for you", workEnd: "Work ends · {title}", label: "Your next days" },
+      week: { title: "This week", agenda: "Calendar", todayEmpty: "Nothing booked", interview: "Interview · {company}", test: "Test · {company}", payment: "Expected payment · {platform}", payday: "Payday · {platform}", picks: "Jobs for you", workEnd: "Work ends · {title}", label: "Your next days", more: ["+{n} more day with events", "+{n} more days with events"] },
       forYou: { title: "Jobs for you", seeAll: "See all {n}", empty: "Jobs for you arrive on Monday at 08:00.", emptyLink: "See all jobs" },
       academy: { title: "Academy", meta: "Module {n} of {total} · {min} min" },
     },
@@ -117,7 +117,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
     v2: {
       greeting: { morning: "Bom dia, {name}", afternoon: "Boa tarde, {name}", evening: "Boa noite, {name}", noName: { morning: "Bom dia", afternoon: "Boa tarde", evening: "Boa noite" } },
       state: { things: ["{n} coisa", "{n} coisas"], jobs: ["{n} vaga nova", "{n} vagas novas"], forToday: "para hoje", forYou: "para ti", and: "e", allClear: "Está tudo em dia." },
-      stats: { label: "Resumo", active: "Candidaturas ativas", replied: ["{n} com resposta", "{n} com resposta"], saved: ["{n} guardada", "{n} guardadas"], interviews: "Entrevistas e testes", next: "próxima: {when}", today: "hoje, {time}", tomorrow: "amanhã, {time}", earnings: "Ganhos de {month}", goalOf: "{p} % de {goal}", goalLabel: "{p} % da meta de {goal}", setGoal: "Definir meta", noneBooked: "nenhuma marcada", now: "agora", noEarnings: "Regista os teus ganhos" },
+      stats: { label: "Resumo", active: "Candidaturas ativas", replied: ["{n} com resposta", "{n} com resposta"], saved: ["{n} guardada", "{n} guardadas"], interviews: "Entrevistas e testes", next: "próxima: {when}", today: "hoje, {time}", tomorrow: "amanhã, {time}", earnings: "Ganhos de {month}", goalOf: "{p} % de {goal}", goalLabel: "{p} % da meta de {goal}", setGoal: "Definir meta", noneBooked: "nenhuma marcada", noDate: "sem data marcada", now: "agora", noEarnings: "Regista os teus ganhos" },
       todo: { title: "Para fazer", meta: "por ordem de urgência", seeAll: "Ver todas ({n})", seeLess: "Ver menos", empty: "Nada para fazer agora. As próximas vagas para ti chegam {date}." },
       tasks: {
         interview: "Entrevista: {job}", test: "Teste: {job}", eventMeta: "{company} · hoje, {time}", eventNow: "{company} · agora", eventCta: "Abrir",
@@ -129,7 +129,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
         setup: "Termina a configuração", setupMeta: "Passo {n} de 5 · o teu CV, o que procuras e onde podes trabalhar", setupCta: "Continuar",
         profile: "Completa o perfil ({p} %)", profileMeta: "Um perfil mais completo dá melhores vagas para ti", profileCta: "Completar",
       },
-      week: { title: "Esta semana", agenda: "Agenda", todayEmpty: "Nada marcado", interview: "Entrevista · {company}", test: "Teste · {company}", payment: "Pagamento previsto · {platform}", payday: "Dia de pagamento · {platform}", picks: "Vagas para ti", workEnd: "Fim do trabalho · {title}", label: "Os teus próximos dias" },
+      week: { title: "Esta semana", agenda: "Agenda", todayEmpty: "Nada marcado", interview: "Entrevista · {company}", test: "Teste · {company}", payment: "Pagamento previsto · {platform}", payday: "Dia de pagamento · {platform}", picks: "Vagas para ti", workEnd: "Fim do trabalho · {title}", label: "Os teus próximos dias", more: ["+{n} dia com eventos", "+{n} dias com eventos"] },
       forYou: { title: "Vagas para ti", seeAll: "Ver as {n}", empty: "As vagas para ti chegam segunda às 08:00.", emptyLink: "Ver todas as vagas" },
       academy: { title: "Academy", meta: "Módulo {n} de {total} · {min} min" },
     },
@@ -154,7 +154,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
     v2: {
       greeting: { morning: "Buenos días, {name}", afternoon: "Buenas tardes, {name}", evening: "Buenas noches, {name}", noName: { morning: "Buenos días", afternoon: "Buenas tardes", evening: "Buenas noches" } },
       state: { things: ["{n} cosa", "{n} cosas"], jobs: ["{n} oferta nueva", "{n} ofertas nuevas"], forToday: "para hoy", forYou: "para ti", and: "y", allClear: "Lo tienes todo al día." },
-      stats: { label: "Resumen", active: "Candidaturas activas", replied: ["{n} con respuesta", "{n} con respuesta"], saved: ["{n} guardada", "{n} guardadas"], interviews: "Entrevistas y pruebas", next: "próxima: {when}", today: "hoy, {time}", tomorrow: "mañana, {time}", earnings: "Ingresos de {month}", goalOf: "{p} % de {goal}", goalLabel: "{p} % de la meta de {goal}", setGoal: "Definir meta", noneBooked: "ninguna programada", now: "ahora", noEarnings: "Registra tus ingresos" },
+      stats: { label: "Resumen", active: "Candidaturas activas", replied: ["{n} con respuesta", "{n} con respuesta"], saved: ["{n} guardada", "{n} guardadas"], interviews: "Entrevistas y pruebas", next: "próxima: {when}", today: "hoy, {time}", tomorrow: "mañana, {time}", earnings: "Ingresos de {month}", goalOf: "{p} % de {goal}", goalLabel: "{p} % de la meta de {goal}", setGoal: "Definir meta", noneBooked: "ninguna programada", noDate: "sin fecha", now: "ahora", noEarnings: "Registra tus ingresos" },
       todo: { title: "Por hacer", meta: "por orden de urgencia", seeAll: "Ver todas ({n})", seeLess: "Ver menos", empty: "Nada que hacer ahora. Tus próximas ofertas para ti llegan el {date}." },
       tasks: {
         interview: "Entrevista: {job}", test: "Prueba: {job}", eventMeta: "{company} · hoy, {time}", eventNow: "{company} · ahora", eventCta: "Abrir",
@@ -166,7 +166,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
         setup: "Termina la configuración", setupMeta: "Paso {n} de 5 · tu CV, qué buscas y dónde puedes trabajar", setupCta: "Continuar",
         profile: "Completa tu perfil ({p} %)", profileMeta: "Un perfil más completo da mejores ofertas para ti", profileCta: "Completar",
       },
-      week: { title: "Esta semana", agenda: "Agenda", todayEmpty: "Nada programado", interview: "Entrevista · {company}", test: "Prueba · {company}", payment: "Pago previsto · {platform}", payday: "Día de pago · {platform}", picks: "Ofertas para ti", workEnd: "Fin del trabajo · {title}", label: "Tus próximos días" },
+      week: { title: "Esta semana", agenda: "Agenda", todayEmpty: "Nada programado", interview: "Entrevista · {company}", test: "Prueba · {company}", payment: "Pago previsto · {platform}", payday: "Día de pago · {platform}", picks: "Ofertas para ti", workEnd: "Fin del trabajo · {title}", label: "Tus próximos días", more: ["+{n} día con eventos", "+{n} días con eventos"] },
       forYou: { title: "Ofertas para ti", seeAll: "Ver las {n}", empty: "Las ofertas para ti llegan el lunes a las 08:00.", emptyLink: "Ver todas las ofertas" },
       academy: { title: "Academy", meta: "Módulo {n} de {total} · {min} min" },
     },

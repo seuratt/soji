@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupWeek, paydays, payMonthDay, payWeekday, weekEvents, type WeekEvent, type WeekInput } from "./today-week";
+import { groupWeek, paydays, payMonthDay, payWeekday, weekEvents, weekWindow, type WeekEvent, type WeekInput } from "./today-week";
 
 const c = { interview: "Entrevista · {company}", test: "Teste · {company}", payment: "Pagamento previsto · {platform}", payday: "Dia de pagamento · {platform}", picks: "Vagas para ti", workEnd: "Fim do trabalho · {title}" };
 const href = { application: (id: string) => `/app/applications?app=${id}`, calendar: "/app/calendar", finance: "/app/finance", jobs: "/app/jobs" };
@@ -20,37 +20,79 @@ describe("groupWeek", () => {
     const [day] = groupWeek([ev("allday", "2026-11-27"), ev("late", "2026-11-27", "15:00"), ev("early", "2026-11-27", "09:00")], "2026-11-27");
     expect(day.events.map((e) => e.id)).toEqual(["early", "late", "allday"]);
   });
+  it("says how many days with events did not fit (QA M1)", () => {
+    const evs = ["2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"].map((d) => ev(d, d));
+    const w = weekWindow(evs, "2026-11-27");
+    expect(w.days.map((d) => d.date)).toEqual(["2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01"]);
+    expect(w.hidden).toBe(2);
+    expect(weekWindow([ev("a", "2026-11-28")], "2026-11-27").hidden).toBe(0);
+  });
   it("crosses the month and the year", () => {
     const days = groupWeek([ev("a", "2027-01-01"), ev("b", "2027-01-02")], "2026-12-30");
     expect(days.map((d) => d.date)).toEqual(["2026-12-30", "2027-01-01", "2027-01-02"]);
   });
 });
 
-describe("payday parsing", () => {
-  it("reads weekdays in pt, en and es", () => {
-    expect(payWeekday("terça-feira")).toBe(2);
-    expect(payWeekday("ex.: terça, dia 15")).toBe(2);
-    expect(payWeekday("every Friday")).toBe(5);
-    expect(payWeekday("los viernes")).toBe(5);
-    expect(payWeekday("Sábado")).toBe(6);
-    expect(payWeekday("dia 15")).toBeNull();
-    expect(payWeekday(null)).toBeNull();
+describe("payday parsing (QA I1: only explicit patterns, never invent)", () => {
+  const weekly: [string, number][] = [
+    ["todas as sextas", 5],
+    ["toda a terça-feira", 2],
+    ["Todas as Segundas-feiras.", 1],
+    ["todos os sábados", 6],
+    ["every Friday", 5],
+    ["Weekly on Tuesday", 2],
+    ["cada viernes", 5],
+    ["cada miércoles", 3],
+  ];
+  it.each(weekly)("weekly %j → %i", (text, day) => expect(payWeekday(text)).toBe(day));
+
+  const monthly: [string, number][] = [
+    ["dia 15 de cada mês", 15],
+    ["Dia 1 de cada mes", 1],
+    ["on the 15th of each month", 15],
+    ["on the 1st of every month", 1],
+    ["monthly on the 30th", 30],
+    ["el día 5 de cada mes", 5],
+  ];
+  it.each(monthly)("monthly %j → %i", (text, day) => expect(payMonthDay(text)).toBe(day));
+
+  const nothing = [
+    "net 30",
+    "Net 15",
+    "within 7 days",
+    "30 dias após a fatura",
+    "pago 15 dias depois do fim do mês",
+    "PayPal 2x/month",
+    "dia 5 útil",
+    "5th business day",
+    "1st and 15th",
+    "pago depois de ter 50 horas",
+    "Mar 15",
+    "lunes a viernes",
+    "terça",
+    "sexta, dia 15",
+    "ex.: terça, dia 15",
+    "dia 15",
+    "15th",
+    "every Friday and Monday",
+    "on the 45th of each month",
+    "",
+  ];
+  it.each(nothing)("%j → no payday", (text) => {
+    expect(payWeekday(text)).toBeNull();
+    expect(payMonthDay(text)).toBeNull();
   });
-  it("reads the day of the month", () => {
-    expect(payMonthDay("dia 15")).toBe(15);
-    expect(payMonthDay("15th")).toBe(15);
-    expect(payMonthDay("el 1")).toBe(1);
-    expect(payMonthDay("terça")).toBeNull();
-  });
+
   it("weekly cadence gives every matching weekday; monthly the day, clamped to the month's end", () => {
-    expect(paydays({ payCadence: "weekly", payDay: "terça" }, "2026-11-27", "2026-12-03")).toEqual(["2026-12-01"]);
-    expect(paydays({ payCadence: "monthly", payDay: "dia 31" }, "2026-11-27", "2026-12-03")).toEqual(["2026-11-30"]);
-    expect(paydays({ payCadence: "monthly", payDay: "dia 1" }, "2026-11-27", "2026-12-03")).toEqual(["2026-12-01"]);
+    expect(paydays({ payCadence: "weekly", payDay: "todas as terças" }, "2026-11-27", "2026-12-03")).toEqual(["2026-12-01"]);
+    expect(paydays({ payCadence: "monthly", payDay: "dia 31 de cada mês" }, "2026-11-27", "2026-12-03")).toEqual(["2026-11-30"]);
+    expect(paydays({ payCadence: "monthly", payDay: "on the 1st of each month" }, "2026-11-27", "2026-12-03")).toEqual(["2026-12-01"]);
   });
-  it("guesses nothing for every 2 weeks, per task or an unreadable payday", () => {
-    expect(paydays({ payCadence: "biweekly", payDay: "sexta" }, "2026-11-27", "2026-12-03")).toEqual([]);
+  it("guesses nothing for every 2 weeks, per task, a vague payday or a pattern of the other cadence", () => {
+    expect(paydays({ payCadence: "biweekly", payDay: "todas as sextas" }, "2026-11-27", "2026-12-03")).toEqual([]);
     expect(paydays({ payCadence: "per_task", payDay: null }, "2026-11-27", "2026-12-03")).toEqual([]);
-    expect(paydays({ payCadence: "weekly", payDay: "quando calha" }, "2026-11-27", "2026-12-03")).toEqual([]);
+    expect(paydays({ payCadence: "monthly", payDay: "net 30" }, "2026-11-27", "2026-12-03")).toEqual([]);
+    expect(paydays({ payCadence: "weekly", payDay: "dia 1 de cada mês" }, "2026-11-27", "2026-12-03")).toEqual([]);
   });
 });
 
@@ -83,8 +125,8 @@ describe("weekEvents", () => {
   it("adds paydays from platform settings unless that payment is already expected that day", () => {
     const items = [{ id: "p1", kind: "payment", date: "2026-12-01", time: null, title: "", platform: "Welocalize" }];
     const platforms = [
-      { name: "Welocalize", payCadence: "weekly", payDay: "terça" },
-      { name: "Appen", payCadence: "monthly", payDay: "dia 30" },
+      { id: "p-welo", name: "Welocalize", payCadence: "weekly", payDay: "todas as terças" },
+      { id: "p-appen", name: "Appen", payCadence: "monthly", payDay: "dia 30 de cada mês" },
     ];
     const out = weekEvents(base({ items, platforms }));
     expect(out.filter((e) => e.kind === "payment").map((e) => [e.date, e.text])).toEqual([

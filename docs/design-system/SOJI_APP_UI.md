@@ -1290,6 +1290,15 @@ Cinco páginas (`V2_PAGES.interview | scamCheck | humanReview | academy | matchF
 - **Gravações parciais:** o onboarding só envia o que pergunta; `saveProfileSection` guarda só os campos presentes nas secções Preferências e Elegibilidade (fusos, plataformas excluídas, autorização de trabalho e formas de receber ficam como estão).
 - **Decisão:** "Continuar" só fica indisponível no passo 1 (sem ficheiro); nos outros passos as respostas são opcionais (como no v1), por isso não há nada a explicar.
 
+#### Wizard de perfil · `v2/screens/onboarding/onboarding-screen.tsx` · APP-544
+
+Substitui o onboarding v2 de 5 passos (o v1 não muda). **10 ecrãs**, uma pergunta cada, no mesmo `FlowShell` (o progresso tem tantos segmentos quantos os passos): 1 objetivo · 2 CV (ler e confirmar no mesmo ecrã) · 3 tipo de trabalho e área · 4 línguas · 5 país · 6 horas por semana e quando começar · 7 tarifa mínima · 8 experiência · 9 equipamento · 10 resultado. Regras puras em `src/lib/app/profile-wizard.ts`, textos em `copy-wizard-v2.ts`.
+
+- **Cada resposta é usada** (regra do ticket): objetivo e "quando começar" → linha do Hoje e tarefa "Candidata-te a 3 vagas esta semana" (`todayNudge`); experiência e equipamento → avisos no painel da vaga quando o anúncio pede o que a pessoa disse não ter (`profileHints`, só com as palavras do anúncio; sem resposta = sem aviso); tudo aparece em Perfil › O que procuras, com "Rever respostas". Formas de receber não se pergunta porque nada as usa ainda.
+- **Progresso:** `wizardStep` 0..10 (ecrãs completos; o servidor só avança até 2 de cada vez, `wizardStepAllowed`). `onboardingStep` acompanha (3 com o tipo de trabalho, 4 com línguas e país, 5 no fim, `legacyOnboardingStep`) para o e-mail semanal, o banner do Hoje e as estatísticas. "Feito" = `setupDone` (wizard ou onboarding antigo).
+- **Resultado:** "N vagas abertas encaixam no teu perfil" é **contado no servidor** (`wizardResult`, `forYouCandidates` sobre a mesma lista de Vagas; Para ti são as 10 primeiras). Sem loader encenado nem números inventados: skeleton só depois de 300 ms. Grátis: a mesma contagem e 3 títulos (sem acesso antecipado, sem pontuação nem elegibilidade) e o diálogo partilhado do teste quando pode começar (senão "Ver o SOJI Pro").
+- **Gravações:** cada ecrã grava só o que pergunta (`saveProfileSection` parcial e `saveWizardAnswers` parcial). Todos os ecrãs se podem saltar.
+
 #### Autenticação · `v2/screens/auth/` · APP-534
 - **Mesmas ações e regras do v1** (`app-auth.ts`, convites em `app-invitation.ts`): o fluxo, os tokens, os limites e os e-mails não mudam. Só muda o formulário.
 - **Campos:** `Field` + `Input` da biblioteca com o `autocomplete` certo (`email`, `current-password`, `new-password`, `name`); o e-mail com teclado de e-mail, sem maiúscula nem correção automática. **Colar nunca é bloqueado** (nenhum `onPaste`/`onCopy`/filtro de teclas; um teste garante). A password tem o botão "Mostrar password" (`aria-pressed`). Não há campos de código (`one-time-code`) nestas páginas.

@@ -552,6 +552,8 @@ model AcademyLearner {
   publicName       String    @default("INITIALS") @db.VarChar(8)
   /// 0..5; 5 = onboarding finished.
   onboardingStep   Int       @default(0)
+  /// APP-544: v2 profile wizard progress 0..10 (10 = finished). onboardingStep is kept in step (3, 4, 5) for the rest of the App.
+  wizardStep       Int       @default(0)
   timezone         String    @default("Europe/Lisbon") @db.VarChar(40)
   /// Free months granted (old Market Match buyers, admin credits).
   creditMonths     Int       @default(0)
@@ -716,6 +718,14 @@ model ProProfile {
   excludedPlatforms Json?
   /// [{type: linkedin|github|portfolio|other, url}] URLs only, never scraped.
   links             Json?
+  /// APP-544 wizard: what the person wants (extra | fulltime | switch | explore). Hoje status line.
+  goal              String?  @db.VarChar(20)
+  /// APP-544 wizard: when to start (now | month | later). Hoje task and status line.
+  startWhen         String?  @db.VarChar(12)
+  /// APP-544 wizard: years of experience bucket (lt1 | y1_3 | y3_5 | y5p). Job panel hints, Perfil.
+  experience        String?  @db.VarChar(12)
+  /// APP-544 wizard: ["laptop","internet","headset","webcam"]. Job panel hints.
+  equipment         Json?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }

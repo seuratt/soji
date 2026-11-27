@@ -39,6 +39,7 @@ export function FlowShell({
           <div className="v2-flow-col">
             <div
               className="v2-flow-progress"
+              style={{ "--v2-flow-n": progress.total } as React.CSSProperties}
               role="progressbar"
               aria-label={progress.label}
               aria-valuemin={1}

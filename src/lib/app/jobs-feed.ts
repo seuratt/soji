@@ -89,10 +89,11 @@ const TECH_POOL = 1500;
  * Every open SOJI job for the app's "SOJI jobs" page. Paid (`scored`): jobs that fit first (by score, eligible), then the other
  * eligible ones (newest first), then the ones the person cannot apply to, marked. Free: the full list, newest first, no score.
  */
-export async function allJobsForAccount(accountId: string, locale: string, opts: { scored: boolean }): Promise<SojiJob[]> {
+/** `early`: include SOJI Pro early-access jobs (defaults to `scored`; the wizard scores for the free plan without them, APP-544). */
+export async function allJobsForAccount(accountId: string, locale: string, opts: { scored: boolean; early?: boolean }): Promise<SojiJob[]> {
   const [{ getActiveJobs }, apps] = await Promise.all([import("@/lib/jobs"), appDb().proApplication.findMany({ where: { accountId, jobSlug: { not: null } }, select: { jobSlug: true, status: true } })]);
   // Paid plans see SOJI Pro early-access jobs; the free plan sees the same public list as the site.
-  const jobs = await getActiveJobs(locale, { early: opts.scored, source: appJobReader() });
+  const jobs = await getActiveJobs(locale, { early: opts.early ?? opts.scored, source: appJobReader() });
   const statusBySlug = new Map(apps.map((a) => [a.jobSlug!, a.status]));
   const base = (j: (typeof jobs)[number]) => ({
     slug: j.slug,

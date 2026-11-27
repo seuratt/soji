@@ -69,7 +69,7 @@ export const ACCOUNT_TABLES = [
 export async function exportAccount(accountId: string) {
   const acc = await appDb().academyLearner.findUnique({
     where: { id: accountId },
-    select: { entryJobSlug: true, trialCoverage: true, email: true, name: true, locale: true, timezone: true, plan: true, createdAt: true, emailVerifiedAt: true, newsletterOptIn: true, emailPrefs: true, uiTips: true, trialUsedAt: true, currentPeriodEnd: true, cvAiConsentAt: true },
+    select: { entryJobSlug: true, trialCoverage: true, email: true, name: true, locale: true, timezone: true, plan: true, createdAt: true, emailVerifiedAt: true, newsletterOptIn: true, emailPrefs: true, uiTips: true, wizardStep: true, trialUsedAt: true, currentPeriodEnd: true, cvAiConsentAt: true },
   });
   const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, jobPreps, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations, proGrants, billing, serviceMessages, subscriptionChanges] = await Promise.all([
     appDb().proProfile.findUnique({ where: { accountId } }),

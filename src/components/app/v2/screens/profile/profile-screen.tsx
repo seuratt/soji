@@ -43,6 +43,8 @@ export type ProfileScreenProps = {
   cvs: Omit<CvListProps, "c" | "locale">;
   /** `?check=1` (old /cv-check route, Hoje "Faz o CV check grátis"): open the CV check once. */
   openCheck: boolean;
+  /** APP-544: the wizard answers (goal, start, experience, equipment) as texts, and where to review them. */
+  wizard?: { rows: { label: string; value: string | null }[]; reviewLabel: string; reviewHref: string; experience: string | null; none: string };
   /** YYYY-MM in the account's time zone (experience can't start after it). */
   currentMonth: string;
 };
@@ -106,7 +108,7 @@ export function ProfileScreen(p: ProfileScreenProps) {
   const country = d.eligibility.country ? (p.countries.find((x) => x.code === d.eligibility.country)?.name ?? d.eligibility.country) : "";
   const role = d.about.headline.trim() || (d.preferences.targetRoles[0] ? (p.roles.find((r) => r.slug === d.preferences.targetRoles[0])?.label ?? "") : "");
   const langs = d.eligibility.languages.map((x) => x.code.toUpperCase()).join(", ");
-  const metaParts = [role, country, langs].filter(Boolean);
+  const metaParts = [role, country, langs, p.wizard?.experience ?? ""].filter(Boolean);
   const name = p.name.trim() || p.email.split("@")[0] || c.title;
 
   const next = nextProfileStep(d, p.paid);
@@ -178,7 +180,18 @@ export function ProfileScreen(p: ProfileScreenProps) {
             <dd className="num">{d.preferences.hoursPerWeek != null ? c.wants.hoursValue.replace("{n}", String(d.preferences.hoursPerWeek)) : unset}</dd>
             <dt className="v2-meta">{c.wants.where}</dt>
             <dd>{where || unset}</dd>
+            {p.wizard?.rows.map((r) => (
+              <React.Fragment key={r.label}>
+                <dt className="v2-meta">{r.label}</dt>
+                <dd>{r.value ?? <span className="text-v2-fg-3">{p.wizard!.none}</span>}</dd>
+              </React.Fragment>
+            ))}
           </dl>
+          {p.wizard ? (
+            <Button variant="link" asChild className="mt-2">
+              <a href={p.wizard.reviewHref}>{p.wizard.reviewLabel}</a>
+            </Button>
+          ) : null}
         </Panel>
       </Section>
 

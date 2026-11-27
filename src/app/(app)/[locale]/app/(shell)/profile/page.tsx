@@ -14,6 +14,8 @@ import { creditBalance } from "@/lib/app/plus";
 import { PROFILE_V2_COPY } from "@/lib/app/copy-profile-v2";
 import { accountToday } from "@/lib/app/date-guards";
 import { ProfileScreen } from "@/components/app/v2/screens/profile/profile-screen";
+import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
+import { asExperience, asGoal, asStart, equipmentAnswer } from "@/lib/app/profile-wizard";
 import { loadCvVersions } from "@/lib/app/cv-rows-load";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
@@ -50,11 +52,12 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   // APP-529/530: Perfil v2 (with the CV versions at #cvs) for v2 accounts (V2_SCREENS.profile; development: `?v2ready=profile`).
   if ((await currentUiVersion()) === "v2" && screenReady("profile", readyOverride(search) ?? V2_SCREENS)) {
     const viewable = ent.can("cvVersions", "view");
-    const [kept, settings, credits, cv] = await Promise.all([
+    const [kept, settings, credits, cv, answers] = await Promise.all([
       appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
       getAppSettings(),
       ent.paid ? creditBalance(account.id) : Promise.resolve(null),
       viewable ? loadCvVersions(account, ent, l) : Promise.resolve(null),
+      appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, startWhen: true, experience: true, equipment: true } }),
     ]);
     // Same rule as the human review page: Pro+ with the feature on, or a one-off review credit.
     const review = ent.paid && ((ent.plus && settings.plusEnabled) || (credits?.HUMAN_REVIEW ?? 0) > 0);
@@ -84,6 +87,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           contact: { name: account.name || undefined, email: account.email },
         }}
         openCheck={search.get("check") === "1"}
+        wizard={wizardRows(l, answers ?? { goal: null, startWhen: null, experience: null, equipment: null })}
         currentMonth={accountToday(account.timezone).slice(0, 7)}
       />
     );
@@ -105,4 +109,25 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
       file={APP_COPY[l].file}
     />
   );
+}
+
+/** APP-544: Perfil › O que procuras shows the wizard answers (and links back to the wizard to change them). */
+function wizardRows(l: ReturnType<typeof appLocale>, a: { goal: string | null; startWhen: string | null; experience: string | null; equipment: unknown }) {
+  const w = WIZARD_V2_COPY[l];
+  const goal = asGoal(a.goal);
+  const start = asStart(a.startWhen);
+  const exp = asExperience(a.experience);
+  const equip = equipmentAnswer(a.equipment);
+  return {
+    rows: [
+      { label: w.summary.goal, value: goal ? w.goal.options[goal] : null },
+      { label: w.summary.start, value: start ? w.avail.start[start] : null },
+      { label: w.summary.experience, value: exp ? w.exp.options[exp] : null },
+      { label: w.summary.equipment, value: equip == null ? null : equip.length ? equip.map((e) => w.equip.options[e]).join(", ") : "—" },
+    ],
+    reviewLabel: w.summary.review,
+    reviewHref: appPath(l, "/onboarding?step=1"),
+    experience: exp ? w.exp.options[exp] : null,
+    none: w.summary.none,
+  };
 }

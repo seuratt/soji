@@ -202,6 +202,9 @@ describe("guardFocus / shouldReclaim (APP-537, Sonner focus return)", () => {
   it("never fights a key or pointer press", () => {
     expect(shouldReclaim({ userActed: true, targetConnected: true, nowFocused: other, target })).toBe(false);
   });
+  it("leaves focus in a layer that opened meanwhile", () => {
+    expect(shouldReclaim({ userActed: false, targetConnected: true, nowFocused: other, target, inLayer: true })).toBe(false);
+  });
   it("does nothing when the target left the page or still has focus", () => {
     expect(shouldReclaim({ userActed: false, targetConnected: false, nowFocused: other, target })).toBe(false);
     expect(shouldReclaim({ userActed: false, targetConnected: true, nowFocused: target, target })).toBe(false);

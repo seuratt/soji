@@ -4,10 +4,11 @@
  * zoom 200 % and "focus not obscured". Complements shots.mjs (axe, overflow, small text) with checks axe cannot do.
  *
  * Usage (dev server already running, e.g. on :3040; LOCAL database only):
- *   node scripts/ux/a11y-walk.mjs --out <folder> [--base http://localhost:3040] [--only keyboard,announce,motion,zoom,obscured]
+ *   node scripts/ux/a11y-walk.mjs --out <folder> [--base http://localhost:3040] [--only keyboard,announce,undo,motion,zoom,obscured]
  *
  * Writes <out>/a11y-walk.json with one entry per check: { area, step, ok, detail }.
- * Read-only for data: it opens layers and presses Esc; it never confirms, saves or deletes anything.
+ * Data: it opens layers and presses Esc; the only write is the `undo` check, which moves one application of the trial
+ * test account and then clicks Desfazer (the state is checked back). It never confirms, saves or deletes anything else.
  * Sessions are created for the local trial test account and removed at the end (same pattern as shots.mjs).
  */
 import path from "node:path";
@@ -28,7 +29,7 @@ const args = Object.fromEntries(
 const base = args.base || "http://localhost:3040";
 const out = args.out;
 if (!out) throw new Error("--out is required");
-const only = new Set((args.only || "keyboard,announce,motion,zoom,obscured").split(","));
+const only = new Set((args.only || "keyboard,announce,undo,motion,zoom,obscured").split(","));
 const dbUrl = process.env.DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(dbUrl)) throw new Error("Refusing to run: DATABASE_URL is not local.");
 
@@ -165,7 +166,7 @@ try {
 
     // Vagas: row Enter opens panel; Esc returns to row title.
     await page.goto(P("/app/jobs"), { waitUntil: "networkidle" });
-    const firstTitle = page.locator("main .v2-row-title :is(a,button)").first();
+    const firstTitle = page.locator("main .v2-row-hit").first();
     await firstTitle.focus();
     const rowName = await focused(page);
     await page.keyboard.press("Enter");
@@ -187,7 +188,7 @@ try {
       await page.keyboard.press("ArrowDown");
       log("keyboard", "Filtros · setas movem dentro do menu", await page.evaluate(() => !!document.activeElement?.closest('[role="menu"]')), await focused(page));
       await page.keyboard.press("Escape");
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(700);
       log("keyboard", "Filtros · Esc devolve ao botão", /Filtros/.test(await focused(page)), await focused(page));
     }
 
@@ -201,8 +202,36 @@ try {
       await page.waitForTimeout(300);
       log("keyboard", "Candidaturas · menu de estado abre com Enter", (await page.locator('[role="menu"]').count()) > 0);
       await page.keyboard.press("Escape");
-      await page.waitForTimeout(200);
-      log("keyboard", "Candidaturas · Esc devolve ao botão de estado", (await focused(page)) === sName, await focused(page));
+      await page.waitForTimeout(700);
+      log("keyboard", "Candidaturas · Esc devolve ao botão do menu", (await focused(page)) === sName, await focused(page));
+    }
+
+    // Candidaturas: move a row by keyboard, then Desfazer; focus must end on the restored row and stay there after the
+    // toast leaves (Sonner focus return, APP-537). The undo restores the data.
+    if (only.has("undo")) {
+      const st = page.locator("main [aria-haspopup='menu'][aria-label*='mudar estado']").first();
+      if (await st.count()) {
+        const before = await st.getAttribute("aria-label");
+        const movedTitle = (await st.evaluate((e) => e.closest("[data-app-id]")?.querySelector(".v2-row-title")?.textContent?.trim() || "")).slice(0, 20);
+        await st.focus();
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(400);
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(1500);
+        const ann1 = await takeAnnounced(page);
+        log("announce", "Candidaturas · mover anuncia", ann1.length > 0, JSON.stringify(ann1.slice(-2)));
+        log("keyboard", "Candidaturas · depois de mover o foco não cai no body", (await focused(page)) !== "body", await focused(page));
+        const undo = page.getByRole("button", { name: /Desfazer/ }).first();
+        await undo.click();
+        await page.waitForTimeout(2500); // toast exit + Sonner focus return window
+        const ann2 = await takeAnnounced(page);
+        log("announce", "Candidaturas · Desfazer anuncia", ann2.length > 0, JSON.stringify(ann2.slice(-2)));
+        const after = await focused(page);
+        log("keyboard", "Candidaturas · depois de Desfazer o foco fica na linha reposta (2,5 s)", movedTitle !== "" && after.includes(movedTitle), `${after} (esperado "${movedTitle}…")`);
+        const restored = await page.locator("main [aria-haspopup='menu'][aria-label*='mudar estado']").first().getAttribute("aria-label");
+        log("undo", "Candidaturas · estado reposto", restored === before, `${restored} (antes ${before})`);
+      }
     }
 
     // Dinheiro: tabs by keyboard.

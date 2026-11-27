@@ -1,3 +1,4 @@
+import { accountMonth, monthRange } from "@/lib/app/periods";
 import { trialPreviewPrice } from "@/lib/pro/account-price";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -51,17 +52,19 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
     );
   }
   const today = todayIn(account.timezone);
-  const current = today.slice(0, 7);
+  const current = accountMonth(account.timezone); // APP-524: same month definition as Plataformas
   const { m, add, work: openWork, goal: goalParam } = await searchParams;
   const month = m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : current;
   const from = shiftMonth(current, -11);
   const base = account.financeCurrency;
 
-  const [all, goal, ecb, works] = await Promise.all([
+  const [all, goal, ecb, works, monthSessions] = await Promise.all([
     appDb().finEntry.findMany({ where: { accountId: account.id, date: { gte: new Date(`${shiftMonth(month < from ? month : from, 0)}-01T00:00:00Z`) } }, orderBy: { date: "desc" } }),
     appDb().finGoal.findUnique({ where: { accountId_month: { accountId: account.id, month } } }),
     getEcbHistory(),
     appDb().proWork.findMany({ where: { accountId: account.id }, select: { id: true, title: true, company: true, payType: true, rateCents: true, currency: true, status: true } }),
+    // APP-524: the month's hour log, so "€/h real" uses the same rule as Plataformas and the annual report.
+    appDb().proSession.findMany({ where: { accountId: account.id, date: { gte: monthRange(month).from, lt: monthRange(month).to } }, select: { platform: true, minutes: true } }),
   ]);
   const toEntry = (e: (typeof all)[number]): Entry & { id: string; project: string | null; category: string | null; workId: string | null } => ({
     id: e.id,
@@ -110,7 +113,7 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
       s={{
         totals: t,
         balances: byCurrency(inMonth),
-        hourly: hourlyByPlatform(inMonth),
+        hourly: hourlyByPlatform(inMonth, monthSessions, new Map(works.filter((w) => w.company).map((w) => [w.id, w.company!]))),
         monthly: monthly(entries, from, current),
         goalCents: goal?.targetCents ?? null,
         projectionCents: projection(t.paid, month, today),

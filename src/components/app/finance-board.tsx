@@ -41,7 +41,7 @@ import {
   type EntryInput,
   type FinResult,
 } from "@/app/actions/app-finance";
-import { formatMoney, intlLocale } from "@/lib/app/money";
+import { formatMoney, intlLocale, REAL_HOURLY_HELP, REAL_HOURLY_MISSING_FX } from "@/lib/app/money";
 import { parseAmount, parseCsv, parseDate } from "@/lib/app/csv-parse";
 import type { FINANCE_COPY } from "@/lib/app/copy-finance";
 import type { WORK_COPY } from "@/lib/app/copy-work";
@@ -77,7 +77,7 @@ export type FinWorkProps = {
 type Summary = {
   totals: { paid: number; pending: number; expenses: number; net: number };
   balances: { currency: string; cents: number; platforms: number }[];
-  hourly: { platform: string; perHourCents: number; hours: number }[];
+  hourly: { platform: string; perHourCents: number | null; reason?: string | null; hours: number }[];
   monthly: {
     month: string;
     paid: number;
@@ -538,7 +538,7 @@ export function FinanceBoard({
                     className="flex items-center justify-between px-5 py-3 text-sm"
                   >
                     <span className="truncate">{h.platform}</span>
-                    <b className="tabular-nums">{m(h.perHourCents)}</b>
+                    <b className="tabular-nums" title={h.perHourCents == null ? (REAL_HOURLY_MISSING_FX[locale] ?? REAL_HOURLY_MISSING_FX.en) : (REAL_HOURLY_HELP[locale] ?? REAL_HOURLY_HELP.en)}>{h.perHourCents == null ? "—" : m(h.perHourCents)}</b>
                   </li>
                 ))}
               </ul>

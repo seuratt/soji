@@ -1,3 +1,5 @@
+import { REAL_HOURLY_MISSING_FX } from "@/lib/app/money";
+import { accountYear } from "@/lib/app/periods";
 import Link from "next/link";
 import { FileDown } from "lucide-react";
 import { currentAccess } from "@/lib/app/entitlements-server";
@@ -5,7 +7,6 @@ import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { REPORT_COPY } from "@/lib/app/copy-report";
 import { loadAnnualReport } from "@/lib/app/annual-report";
 import { formatMoney, intlLocale } from "@/lib/app/money";
-import { todayIn } from "@/lib/app/calendar";
 import { CardShell } from "@/components/app/card-shell";
 import { KpiTile } from "@/components/app/kpi-tile";
 import { LockedPreview } from "@/components/app/states";
@@ -33,7 +34,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
       </div>
     );
   }
-  const thisYear = Number(todayIn(account.timezone, new Date()).slice(0, 4));
+  const thisYear = accountYear(account.timezone);
   const { y } = await searchParams;
   const year = y && /^\d{4}$/.test(y) && Number(y) >= 2020 && Number(y) <= thisYear ? Number(y) : thisYear;
   const r = await loadAnnualReport(account, year);
@@ -96,7 +97,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
                   <tr key={p.platform}>
                     <td className="px-5 py-2.5">{p.platform}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{m(p.paidCents)}</td>
-                    <td className="px-5 py-2.5 text-right tabular-nums">{p.perHourCents == null ? "—" : m(p.perHourCents)}</td>
+                    <td className="px-5 py-2.5 text-right tabular-nums" title={p.perHourReason === "missing_fx" ? (REAL_HOURLY_MISSING_FX[l] ?? REAL_HOURLY_MISSING_FX.en) : undefined}>{p.perHourCents == null ? "—" : m(p.perHourCents)}</td>
                   </tr>
                 ))}
               </tbody>

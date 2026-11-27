@@ -1,3 +1,4 @@
+import { accountYear } from "@/lib/app/periods";
 import { requireApp } from "@/lib/app/gate";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { toCsv } from "@/lib/app/csv";
@@ -12,7 +13,7 @@ export async function GET(req: Request) {
   if (!account) return new Response(null, { status: 401 });
   if (!ent.can("finance", "view")) return new Response(null, { status: 403 });
   const y = Number(new URL(req.url).searchParams.get("y"));
-  const year = Number.isInteger(y) && y >= 2020 && y <= 2100 ? y : new Date().getUTCFullYear();
+  const year = Number.isInteger(y) && y >= 2020 && y <= 2100 ? y : accountYear(account.timezone);
   const r = await loadAnnualReport(account, year);
   const money = (c: number) => (c / 100).toFixed(2);
   const rows: string[][] = [

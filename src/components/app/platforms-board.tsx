@@ -35,7 +35,7 @@ import {
   type PlatformStage,
 } from "@/lib/app/platforms";
 import { readSessionsCsv } from "@/lib/app/csv-import";
-import { formatMoney, intlLocale } from "@/lib/app/money";
+import { formatMoney, intlLocale, REAL_HOURLY_HELP, REAL_HOURLY_MISSING_FX } from "@/lib/app/money";
 import { parseUserNumber } from "@/lib/app/numbers";
 import { FX_CURRENCIES } from "@/lib/app/fx";
 import type { PlatformsCopy } from "@/lib/app/copy-platforms";
@@ -172,9 +172,9 @@ export function PlatformsBoard({
                   </div>
                   <div className="text-right">
                     <p className="text-lg font-semibold tabular-nums">
-                      {r.perHourCents != null ? money(r.perHourCents) : "—"}
+                      {r.perHourCents != null ? money(r.perHourCents) : <span title={r.perHourReason === "missing_fx" ? (REAL_HOURLY_MISSING_FX[locale] ?? REAL_HOURLY_MISSING_FX.en) : undefined}>—</span>}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground" title={REAL_HOURLY_HELP[locale] ?? REAL_HOURLY_HELP.en}>
                       {c.cols.perHour}
                     </p>
                   </div>
@@ -231,7 +231,7 @@ export function PlatformsBoard({
                   <th className="px-3 py-2.5 text-right font-medium">
                     {c.cols.hours}
                   </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
+                  <th className="px-4 py-2.5 text-right font-medium" title={REAL_HOURLY_HELP[locale] ?? REAL_HOURLY_HELP.en}>
                     {c.cols.perHour}
                   </th>
                 </tr>
@@ -316,7 +316,7 @@ export function PlatformsBoard({
                       )}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">
-                      {r.perHourCents != null ? money(r.perHourCents) : "—"}
+                      {r.perHourCents != null ? money(r.perHourCents) : <span title={r.perHourReason === "missing_fx" ? (REAL_HOURLY_MISSING_FX[locale] ?? REAL_HOURLY_MISSING_FX.en) : undefined}>—</span>}
                     </td>
                   </tr>
                 ))}

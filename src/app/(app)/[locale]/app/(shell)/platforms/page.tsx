@@ -47,7 +47,7 @@ export default async function PlatformsPage({ params, searchParams }: { params: 
     );
   }
   const now = new Date();
-  const { rows, baseCurrency, sessions } = await loadPlatforms(account.id, now);
+  const { rows, baseCurrency, sessions } = await loadPlatforms(account.id, account.timezone, now);
   // Platform status pilot (spec 2026-11-18 §3): this week's answers, shown only in aggregate.
   let pulse: PulseRow[] | null = null;
   if ((await getAppSettings()).pulseEnabled && ent.can("finance", "edit")) {

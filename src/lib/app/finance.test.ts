@@ -23,8 +23,8 @@ describe("finance maths", () => {
   });
   it("real hourly rate per platform, best first", () => {
     expect(hourlyByPlatform(rows)).toEqual([
-      { platform: "B", perHourCents: 2700, hours: 8 },
-      { platform: "A", perHourCents: 1980, hours: 12.5 },
+      { platform: "B", perHourCents: 2700, reason: null, hours: 8 },
+      { platform: "A", perHourCents: 1980, reason: null, hours: 12.5 },
     ]);
   });
   it("monthly series across a year end", () => {

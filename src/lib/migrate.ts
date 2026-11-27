@@ -89,6 +89,8 @@ export async function runMigrations(): Promise<MigrationResult> {
       "CREATE TABLE `SavedJob` (`id` VARCHAR(191) NOT NULL, `subscriberId` VARCHAR(191) NOT NULL, `jobSlug` VARCHAR(191) NOT NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), UNIQUE INDEX `SavedJob_subscriberId_jobSlug_key`(`subscriberId`, `jobSlug`), INDEX `SavedJob_subscriberId_idx`(`subscriberId`), PRIMARY KEY (`id`)) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
     );
     await step("Job.meta", () => columnExists("Job", "meta"), "ALTER TABLE `Job` ADD COLUMN `meta` JSON NULL");
+    // APP-547 · structured job facts for matching (prisma/migrations/20261128120000_job_facts).
+    await step("Job.facts", () => columnExists("Job", "facts"), "ALTER TABLE `Job` ADD COLUMN `facts` JSON NULL");
     await step(
       "CvReview",
       () => tableExists("CvReview"),

@@ -222,6 +222,8 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "ProProfile", column: "experience", sql: "ALTER TABLE `ProProfile` ADD COLUMN `experience` VARCHAR(12) NULL" },
   { kind: "column", table: "ProProfile", column: "equipment", sql: "ALTER TABLE `ProProfile` ADD COLUMN `equipment` JSON NULL" },
   col("wizardStep", "INTEGER NOT NULL DEFAULT 0"),
+  // APP-547 · structured facts on Tech & Startups roles (prisma/migrations/20261128120000_job_facts; site table, MySQL only).
+  { kind: "column", table: "TechJob", column: "facts", sql: "ALTER TABLE `TechJob` ADD COLUMN `facts` JSON NULL" },
 ];
 
 /** Stable name used in the migration report. */

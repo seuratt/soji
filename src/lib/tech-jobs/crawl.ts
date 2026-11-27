@@ -12,6 +12,8 @@ import { htmlToStructuredText, wordCount } from "./text";
 import { parsePersonio, parseRecruitee, readSmartRecruiters, type Load, type Read } from "./sources/extra";
 import { TECH_EXTRA } from "./sources/boards";
 import { areaOf, regionsOf } from "./classify";
+import { factsForTechJob } from "@/lib/jobs/facts";
+import type { Prisma } from "@prisma/client";
 
 /**
  * Tech & Startups crawl (spec ESPECIFICACAO_STARTUP_JOBS_2026-11-25 §15–16). Reads the employers' own public job boards,
@@ -87,6 +89,11 @@ export async function syncBoard(source: RawSource, board: string, load: Load, no
       countries: job.countries === "worldwide" ? ["worldwide"] : job.countries, postedAt: job.postedAt ? new Date(job.postedAt) : null,
       description, words: wordCount(description), tags: job.tags, salary: job.salary?.slice(0, 160) ?? null,
       area: areaOf(job.title), regions: regionsOf(job.countries === "worldwide" ? ["worldwide"] : job.countries),
+      // APP-547 · structured facts for matching (ATS tags and fields first, then explicit phrases in the posting).
+      facts: factsForTechJob({
+        title: job.title, location: job.location, countries: job.countries === "worldwide" ? ["worldwide"] : job.countries,
+        tags: job.tags, salary: job.salary ?? null, description,
+      }) as unknown as Prisma.InputJsonValue,
       lastSeenAt: now, missCount: 0, closedAt: null,
     };
     const existing = await prisma.techJob.findUnique({ where: { externalId: job.id }, select: { id: true } });

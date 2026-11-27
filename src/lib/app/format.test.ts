@@ -91,6 +91,13 @@ describe("fmtHours", () => {
     expect(fmtHours(20, "pt")).toBe("0,3 h");
     expect(fmtHours(0, "pt")).toBe("0 h");
   });
+
+  it("a few minutes are not 0 h (APP-528): under 6 min reads < 0,1 h", () => {
+    expect(fmtHours(1, "pt")).toBe("< 0,1 h");
+    expect(fmtHours(5, "en")).toBe("< 0.1 h");
+    expect(fmtHours(6, "pt")).toBe("0,1 h");
+    expect(fmtHours(3, "es")).toBe("< 0,1 h");
+  });
 });
 
 describe("fmtTime (APP-519)", () => {

@@ -97,7 +97,9 @@ export async function importSessions(rows: ImportedSession[]): Promise<PlatResul
   const a = await guard("finance");
   if (typeof a === "string") return { ok: false, error: a };
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > 2000) return { ok: false, error: "invalid" };
-  const clean = rows.filter((r) => isDate(r.date) && typeof r.platform === "string" && r.platform.trim() && Number.isInteger(r.minutes) && r.minutes > 0 && r.minutes <= 1440);
+  // APP-528: imported hours follow the same date rule as hours logged by hand (today or earlier, at most 10 years back).
+  const today = accountToday(a.timezone);
+  const clean = rows.filter((r) => isDate(r.date) && loggedDateOk(r.date, today) && typeof r.platform === "string" && r.platform.trim() && Number.isInteger(r.minutes) && r.minutes > 0 && r.minutes <= 1440);
   if (!clean.length) return { ok: false, error: "invalid" };
   await appDb().proSession.createMany({ data: clean.map((r) => ({ accountId: a.id, platform: r.platform.trim().slice(0, 80), date: new Date(`${r.date}T00:00:00Z`), minutes: r.minutes, note: r.note ? String(r.note).slice(0, 300) : null })) });
   return ok({ added: clean.length, skipped: rows.length - clean.length });

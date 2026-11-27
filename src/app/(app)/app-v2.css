@@ -2263,3 +2263,25 @@
 .soji-app[data-ui="v2"] .v2-csv-sample li { display: flex; gap: 8px; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-csv-sample li > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .soji-app[data-ui="v2"] .v2-csv-amt { font-variant-numeric: tabular-nums; }
+
+/* APP-528 · Dinheiro › Plataformas: caption + actions bar, one row per platform (no table), €/h column, pulse row, panel. */
+.soji-app[data-ui="v2"] .v2-plat { display: flex; flex-direction: column; gap: 16px; }
+.soji-app[data-ui="v2"] .v2-plat-bar { display: flex; align-items: center; gap: 12px; min-height: 36px; }
+.soji-app[data-ui="v2"] .v2-plat-bar > p { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-plat-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.soji-app[data-ui="v2"] .v2-menu .v2-plat-log-item { display: none; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-menu .v2-plat-log-item { display: flex; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-plat-log { display: none; }
+.soji-app[data-ui="v2"] .v2-plat-value { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-plat-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-plat-value .v2-caption { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-plat-row--ended .v2-row-title { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-plat-stage { margin-top: 10px; gap: 6px; }
+.soji-app[data-ui="v2"] .v2-plat-error { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.soji-app[data-ui="v2"] .v2-plat-dl { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+.soji-app[data-ui="v2"] .v2-plat-dl > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.soji-app[data-ui="v2"] .v2-plat-dl dd { margin: 0; overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-plat-dl-wide { grid-column: 1 / -1; }
+.soji-app[data-ui="v2"] .v2-plat-remove { margin-top: 8px; align-self: flex-start; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-plat-dl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.soji-app[data-ui="v2"] .v2-plat-payouts { margin-top: 28px; }

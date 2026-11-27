@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { NO_PLATFORM_KEY, monthMinutes, panelWorks, pulsePending, stageTone } from "./platforms-v2";
+import { NO_PLATFORM_KEY, monthMinutes, panelWorks, pulsePending, resolvePlatformParam, stageTone } from "./platforms-v2";
+import { dedupeSessions, sessionDupKey } from "./platforms";
+import { workDatesOk } from "./work";
 import { importableSessions } from "@/components/app/v2/screens/money/hours-import";
 import { MONEY_PLATFORMS_COPY } from "./copy-money-platforms";
 
@@ -38,6 +40,43 @@ describe("Dinheiro › Plataformas v2 (APP-528)", () => {
     const r = importableSessions(rows, "2026-11-27");
     expect(r.ok.map((x) => x.date)).toEqual(["2026-11-27"]);
     expect(r.out).toBe(2);
+  });
+
+  it("?platform= resolution (QA B1): normalised key, unknown values, the no-platform row only when it exists", () => {
+    const keys = ["mercor", "telus digital"];
+    expect(resolvePlatformParam(null, keys, false)).toBeNull();
+    expect(resolvePlatformParam("Mercor", keys, false)).toBe("mercor");
+    expect(resolvePlatformParam("MERCOR", keys, false)).toBe("mercor");
+    expect(resolvePlatformParam("  TELUS   Digital ", keys, false)).toBe("telus digital");
+    expect(resolvePlatformParam("zzz", keys, false)).toBe("unknown");
+    expect(resolvePlatformParam("<script>", keys, false)).toBe("unknown");
+    expect(resolvePlatformParam(NO_PLATFORM_KEY, keys, false)).toBe("unknown");
+    expect(resolvePlatformParam(NO_PLATFORM_KEY, keys, true)).toBe(NO_PLATFORM_KEY);
+  });
+
+  it("imported hours dedupe (QA I3): same platform key, day and duration; inside the file and against saved ones", () => {
+    const rows = [
+      { platform: "Outlier", date: "2026-11-10", minutes: 60 },
+      { platform: "outlier ", date: "2026-11-10", minutes: 60 },
+      { platform: "Outlier", date: "2026-11-10", minutes: 90 },
+      { platform: "Mercor", date: "2026-11-11", minutes: 30 },
+    ];
+    const saved = [sessionDupKey({ platform: "MERCOR", date: "2026-11-11", minutes: 30 })];
+    const r = dedupeSessions(rows, saved);
+    expect(r.rows.map((x) => x.minutes)).toEqual([60, 90]);
+    expect(r.inFile).toBe(1);
+    expect(r.existing).toBe(1);
+  });
+
+  it("work dates (QA M7): today or earlier, ≤ 10 years back, end not before start", () => {
+    const today = "2026-11-27";
+    expect(workDatesOk({ startDate: "2026-11-01", status: "ACTIVE" }, today)).toBe(true);
+    expect(workDatesOk({ startDate: "2026-11-28", status: "ACTIVE" }, today)).toBe(false);
+    expect(workDatesOk({ startDate: "2026-11-10", endDate: "2026-11-05", status: "ENDED" }, today)).toBe(false);
+    expect(workDatesOk({ startDate: "2026-11-10", endDate: "2026-11-20", status: "ENDED" }, today)).toBe(true);
+    expect(workDatesOk({ startDate: "2026-11-10", endDate: "2026-11-05", status: "ACTIVE" }, today)).toBe(true);
+    expect(workDatesOk({ startDate: "2010-01-01", status: "ACTIVE" }, today)).toBe(false);
+    expect(workDatesOk({ startDate: null, endDate: null, status: "ENDED" }, today)).toBe(true);
   });
 
   it("copy: same keys in every language, placeholders kept, honest pulse line (totals only, no anonymity claim)", () => {

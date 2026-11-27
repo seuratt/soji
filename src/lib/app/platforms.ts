@@ -123,9 +123,37 @@ export function parseHours(raw: string): number | null {
   const s = raw.trim().toLowerCase().replace(",", ".");
   let m: number | null = null;
   let r: RegExpMatchArray | null;
-  if ((r = s.match(/^(\d{1,2}):(\d{2})$/))) m = Number(r[1]) * 60 + Number(r[2]);
-  else if ((r = s.match(/^(\d{1,2})\s*h\s*(\d{1,2})?\s*(m|min)?$/))) m = Number(r[1]) * 60 + Number(r[2] ?? 0);
+  // APP-528 QA M7: minutes after ":" or "h" are 0–59 ("1:75" is not 2h15).
+  if ((r = s.match(/^(\d{1,2}):([0-5]\d)$/))) m = Number(r[1]) * 60 + Number(r[2]);
+  else if ((r = s.match(/^(\d{1,2})\s*h\s*([0-5]?\d)?\s*(m|min)?$/))) m = Number(r[1]) * 60 + Number(r[2] ?? 0);
   else if ((r = s.match(/^(\d{1,4})\s*(m|min)$/))) m = Number(r[1]);
   else if (/^\d{1,2}(\.\d+)?$/.test(s)) m = Math.round(Number(s) * 60);
   return m !== null && m > 0 && m <= 24 * 60 ? m : null;
+}
+
+/**
+ * APP-528 QA I3: the identity of an hour session for imports. Same platform (platformKey), day and duration = the same
+ * session (the model has no start time). Re-importing a sheet must not double the hours (it halves the real €/h).
+ */
+export const sessionDupKey = (s: { platform: string; date: string; minutes: number }) => `${platformKey(s.platform)}|${s.date}|${s.minutes}`;
+
+/** Rows to import: drops repeats inside the file and rows already saved. `inFile` and `existing` count what was left out. */
+export function dedupeSessions<R extends { platform: string; date: string; minutes: number }>(rows: R[], existing: Iterable<string>): { rows: R[]; inFile: number; existing: number } {
+  const have = new Set(existing);
+  const seen = new Set<string>();
+  const out: R[] = [];
+  let inFile = 0;
+  let already = 0;
+  for (const r of rows) {
+    const k = sessionDupKey(r);
+    if (seen.has(k)) inFile++;
+    else if (have.has(k)) {
+      already++;
+      seen.add(k);
+    } else {
+      seen.add(k);
+      out.push(r);
+    }
+  }
+  return { rows: out, inFile, existing: already };
 }

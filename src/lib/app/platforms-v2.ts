@@ -21,6 +21,8 @@ export type PanelWork = {
   /** Linked income this month / in total, base currency cents (incomes without an FX value are left out). */
   monthCents: number;
   totalCents: number;
+  /** Linked incomes left out of the totals because they have no value in the base currency (QA M5). */
+  missingFx: number;
 };
 
 export type PanelSession = { id: string; date: string; minutes: number; note: string | null };
@@ -53,4 +55,16 @@ export const monthMinutes = (rows: Pick<PanelRow, "minutes">[]) => rows.reduce((
 /** The week's pulse state for the single survey row: how many platforms still to answer. */
 export function pulsePending(rows: { mine: unknown }[]): number {
   return rows.filter((r) => !r.mine).length;
+}
+
+/**
+ * `?platform=` → the panel to open (APP-528 QA B1). The value is normalised with platformKey (a link with "Mercor" or
+ * "MERCOR" opens "mercor"); NO_PLATFORM_KEY only when that row exists; anything else is "unknown" (the screen says so and
+ * drops the parameter). null = no parameter.
+ */
+export function resolvePlatformParam(value: string | null, keys: readonly string[], hasNoPlatform: boolean): string | null | "unknown" {
+  if (value === null) return null;
+  if (value === NO_PLATFORM_KEY) return hasNoPlatform ? NO_PLATFORM_KEY : "unknown";
+  const k = platformKey(value.slice(0, 120));
+  return k && keys.includes(k) ? k : "unknown";
 }

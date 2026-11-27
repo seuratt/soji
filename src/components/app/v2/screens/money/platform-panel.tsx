@@ -289,6 +289,12 @@ function PanelBody({ row, c, pc, wc, locale, today, canEdit, currencies, payouts
                   {works.map((w) => {
                     const meta: React.ReactNode[] = [wc.status[w.status], payLabel(w)];
                     if (w.monthCents) meta.push(fill(t.workMonth, { a: fmtMoney(w.monthCents, data.base, locale) }));
+                    if (w.missingFx > 0)
+                      meta.push(
+                        <span key="fx" className="text-v2-warn" title={t.noFxHint}>
+                          {fill(t.noFx, { n: w.missingFx })}
+                        </span>,
+                      );
                     if (w.status === "ENDED" && w.endDate) meta.push(fill(t.workEnded, { d: d(w.endDate) }));
                     else if (w.startDate) meta.push(fill(t.workSince, { d: d(w.startDate) }));
                     return (

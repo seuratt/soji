@@ -50,5 +50,10 @@ describe("parseHours", () => {
     expect(parseHours("25")).toBeNull();
     expect(parseHours("abc")).toBeNull();
     expect(parseHours("0")).toBeNull();
+    // APP-528 QA M7: minutes 0–59 only.
+    expect(parseHours("1:75")).toBeNull();
+    expect(parseHours("1:59")).toBe(119);
+    expect(parseHours("2h75")).toBeNull();
+    expect(parseHours("2h05")).toBe(125);
   });
 });

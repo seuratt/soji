@@ -14,7 +14,7 @@ import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { useCapture } from "@/components/app/v2/capture/capture-provider";
 import { fmtHours, fmtMoney } from "@/lib/app/format";
 import { REAL_HOURLY_HELP, REAL_HOURLY_MISSING_FX } from "@/lib/app/money";
-import { NO_PLATFORM_KEY, monthMinutes, pulsePending, stageTone } from "@/lib/app/platforms-v2";
+import { NO_PLATFORM_KEY, monthMinutes, pulsePending, resolvePlatformParam, stageTone } from "@/lib/app/platforms-v2";
 import type { PanelRow } from "@/lib/app/platforms";
 import type { PulseRowV2 } from "@/lib/app/money-platforms-load";
 import type { MoneyPlatformsCopy } from "@/lib/app/copy-money-platforms";
@@ -73,17 +73,37 @@ export function MoneyPlatformsView({
   const refresh = React.useCallback(() => router.refresh(), [router]);
 
   const rows = data.rows;
-  const panelRow =
-    panel.value === null
-      ? null
-      : panel.value === NO_PLATFORM_KEY
-        ? { key: NO_PLATFORM_KEY as typeof NO_PLATFORM_KEY, name: c.noPlatform.title }
-        : (rows.find((r) => r.key === panel.value) ?? null);
-  // A link to a platform that is not in the list (renamed, removed): drop the parameter quietly.
-  const { value: openKey, remove: dropKey } = panel;
+  // QA B1: the Sheet opens only for a resolved platform, and the resolution is read from the live URL (also after back/
+  // forward), so a stale or unknown `?platform=` can never leave it stuck open. Unknown → toast + parameter dropped.
+  const keys = React.useMemo(() => rows.map((r) => r.key), [rows]);
+  const hasNone = data.noPlatformWorks > 0;
+  const [shown, setShown] = React.useState<string | null>(null);
+  const { value: urlValue, remove: dropParam } = panel;
+  const warned = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (openKey !== null && openKey !== NO_PLATFORM_KEY && !rows.some((r) => r.key === openKey)) dropKey();
-  }, [openKey, dropKey, rows]);
+    const sync = () => {
+      const raw = new URLSearchParams(window.location.search).get("platform");
+      const r = resolvePlatformParam(raw, keys, hasNone);
+      if (r === "unknown") {
+        if (warned.current !== raw) toast(c.toast.unknownPlatform);
+        warned.current = raw;
+        dropParam();
+        setShown(null);
+      } else setShown(r);
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, [urlValue, keys, hasNone, dropParam, c.toast.unknownPlatform]);
+  const openPanel = (key: string) => {
+    setShown(key);
+    panel.open(key);
+  };
+  const closePanel = () => {
+    setShown(null);
+    panel.close();
+  };
+  const panelRow = shown === null ? null : shown === NO_PLATFORM_KEY ? { key: NO_PLATFORM_KEY as typeof NO_PLATFORM_KEY, name: c.noPlatform.title } : (rows.find((r) => r.key === shown) ?? null);
 
   const minutes = monthMinutes(rows);
   const caption = fill(rows.length === 1 ? c.captionOne : c.caption, { n: rows.length, month: monthName, h: fmtHours(minutes, locale) });
@@ -134,7 +154,7 @@ export function MoneyPlatformsView({
       ) : (
         <List aria-label={c.listLabel} className="v2-plat-list">
           {rows.map((r) => (
-            <PlatformRow key={r.key} row={r} c={c} pc={pc} locale={locale} base={data.base} canEdit={canEdit} onOpen={() => panel.open(r.key)} onLog={() => openCapture("horas", { platform: r.name })} />
+            <PlatformRow key={r.key} row={r} c={c} pc={pc} locale={locale} base={data.base} canEdit={canEdit} onOpen={() => openPanel(r.key)} onLog={() => openCapture("horas", { platform: r.name })} />
           ))}
           {data.noPlatformWorks > 0 && (
             <Row
@@ -142,7 +162,7 @@ export function MoneyPlatformsView({
               leading={<RowIcon icon={<BriefcaseBusiness />} />}
               title={c.noPlatform.title}
               meta={fill(data.noPlatformWorks === 1 ? c.noPlatform.metaOne : c.noPlatform.meta, { n: data.noPlatformWorks })}
-              onClick={() => panel.open(NO_PLATFORM_KEY)}
+              onClick={() => openPanel(NO_PLATFORM_KEY)}
               chevron
             />
           )}
@@ -181,7 +201,7 @@ export function MoneyPlatformsView({
         canEdit={canEdit}
         currencies={currencies}
         payoutsHref={payoutsHref}
-        onClose={panel.close}
+        onClose={closePanel}
         onChanged={refresh}
       />
       {adding && (

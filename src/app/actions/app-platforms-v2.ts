@@ -38,12 +38,18 @@ export async function platformPanelData(key: string): Promise<({ ok: true } & Pl
   const k = key === NO_PLATFORM_KEY ? NO_PLATFORM_KEY : platformKey(key);
   if (!k) return { ok: false, error: "not_found" };
   const { from, to } = monthRange(accountMonth(a.timezone));
-  const [platforms, works, sessions, acc] = await Promise.all([
+  const [platforms, works, names, acc] = await Promise.all([
     appDb().proPlatform.findMany({ where: { accountId: a.id } }),
     appDb().proWork.findMany({ where: { accountId: a.id }, orderBy: [{ startDate: "desc" }] }),
-    appDb().proSession.findMany({ where: { accountId: a.id }, orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 400, select: { id: true, platform: true, date: true, minutes: true, note: true } }),
+    // QA M4: the platform names written on this account's sessions, so the query below reads only this platform's hours
+    // (a platform used rarely still shows its recent hours, whatever the other platforms logged).
+    k === NO_PLATFORM_KEY ? Promise.resolve([] as { platform: string }[]) : appDb().proSession.findMany({ where: { accountId: a.id }, distinct: ["platform"], select: { platform: true } }),
     appDb().academyLearner.findUnique({ where: { id: a.id }, select: { financeCurrency: true } }),
   ]);
+  const spellings = names.map((n) => n.platform).filter((n) => platformKey(n) === k);
+  const sessions = spellings.length
+    ? await appDb().proSession.findMany({ where: { accountId: a.id, platform: { in: spellings } }, orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 30, select: { id: true, platform: true, date: true, minutes: true, note: true } })
+    : [];
   const base = acc?.financeCurrency ?? "EUR";
   const mine = panelWorks(works, k);
   const entries = mine.length
@@ -55,7 +61,9 @@ export async function platformPanelData(key: string): Promise<({ ok: true } & Pl
     base,
     platform: p ? { id: p.id, name: p.name, stage: p.stage, rateCents: p.rateCents, currency: p.currency, payCadence: p.payCadence, payDay: p.payDay, notes: p.notes } : null,
     works: mine.map((w) => {
-      const of = entries.filter((e) => e.workId === w.id && e.baseCurrency === base);
+      const linked = entries.filter((e) => e.workId === w.id);
+      // QA M5: incomes without a value in the base currency are left out of the totals and counted, like the Resumo.
+      const of = linked.filter((e) => e.baseCurrency === base && e.amountBaseCents != null);
       return {
         id: w.id,
         title: w.title,
@@ -70,15 +78,10 @@ export async function platformPanelData(key: string): Promise<({ ok: true } & Pl
         notes: w.notes,
         monthCents: of.filter((e) => e.date >= from && e.date < to).reduce((s, e) => s + (e.amountBaseCents ?? 0), 0),
         totalCents: of.reduce((s, e) => s + (e.amountBaseCents ?? 0), 0),
+        missingFx: linked.length - of.length,
       };
     }),
-    sessions:
-      k === NO_PLATFORM_KEY
-        ? []
-        : sessions
-            .filter((s) => platformKey(s.platform) === k)
-            .slice(0, 30)
-            .map((s) => ({ id: s.id, date: s.date.toISOString().slice(0, 10), minutes: s.minutes, note: s.note })),
+    sessions: sessions.map((s) => ({ id: s.id, date: s.date.toISOString().slice(0, 10), minutes: s.minutes, note: s.note })),
   };
 }
 
@@ -231,8 +234,11 @@ export async function restorePlatform(token: string): Promise<PlatV2Result> {
   if (typeof a === "string") return { ok: false, error: a };
   const p = verifyUndo<PlatformSnap>(token, "platform-delete", a.id);
   if (!p) return { ok: false, error: "invalid" };
-  // Same id, or the same name saved again meanwhile (unique per account): refuse rather than overwrite.
-  if (await appDb().proPlatform.findFirst({ where: { OR: [{ id: p.id }, { accountId: a.id, name: p.name }] }, select: { id: true } })) return { ok: false, error: "invalid" };
+  // Same id, or the same platform saved again meanwhile under any spelling (QA M6: platform key, case-insensitive):
+  // refuse rather than create a second row for the same platform.
+  if (await appDb().proPlatform.findUnique({ where: { id: p.id }, select: { id: true } })) return { ok: false, error: "invalid" };
+  const same = (await appDb().proPlatform.findMany({ where: { accountId: a.id }, select: { name: true } })).some((x) => platformKey(x.name) === platformKey(p.name));
+  if (same) return { ok: false, error: "invalid" };
   await appDb().proPlatform.create({ data: { id: p.id, accountId: a.id, name: p.name, stage: p.stage, rateCents: p.rateCents, currency: p.currency, payCadence: p.payCadence, payDay: p.payDay, notes: p.notes, createdAt: new Date(p.createdAt) } });
   revalidate();
   return { ok: true, id: p.id };

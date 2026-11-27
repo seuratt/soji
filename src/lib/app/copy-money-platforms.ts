@@ -60,6 +60,8 @@ export type MoneyPlatformsCopy = {
     end: string;
     noPlatformTitle: string;
     noPlatformBody: string;
+    noFx: string;
+    noFxHint: string;
   };
   toast: {
     stage: string;
@@ -76,10 +78,11 @@ export type MoneyPlatformsCopy = {
     error: string;
     signedOut: string;
     forbidden: string;
+    unknownPlatform: string;
   };
   details: { title: string; rate: string; rateHint: string; rateInvalid: string; currency: string; cadence: string; payDay: string; payDayHint: string; notes: string; save: string; cancel: string; nameTitle: string; name: string; nameRequired: string };
   work: { titleNew: string; titleEdit: string; name: string; nameRequired: string; company: string; payType: string; rate: string; rateInvalid: string; currency: string; period: string; start: string; end: string; status: string; notes: string; save: string; cancel: string };
-  csv: { title: string; intro: string; file: string; fileHint: string; fileError: string; ready: string; readyNone: string; skipped: string; sample: string; import: string; done: string; doneSkipped: string; rule: string; error: string };
+  csv: { title: string; intro: string; file: string; fileHint: string; fileError: string; ready: string; readyNone: string; skipped: string; dupInFile: string; dupExisting: string; sample: string; import: string; done: string; doneSkipped: string; rule: string; error: string };
   pulse: {
     row: string;
     rowOne: string;
@@ -95,6 +98,9 @@ export type MoneyPlatformsCopy = {
     send: string;
     sent: string;
     needAnswer: string;
+    needOne: string;
+    skip: string;
+    skipped: string;
     resultsTitle: string;
     error: string;
   };
@@ -156,6 +162,8 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       end: "End",
       noPlatformTitle: "Work without a platform",
       noPlatformBody: "Write the platform or client in a job to group it with that platform.",
+      noFx: "{n} incomes without exchange rate left out",
+      noFxHint: "These incomes have no value in your base currency, so they are not in the totals. Check them in Transactions.",
     },
     toast: {
       stage: "Stage: {s}",
@@ -172,6 +180,7 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       error: "Could not save. Try again.",
       signedOut: "Your session ended. Sign in again.",
       forbidden: "Your plan does not allow this.",
+      unknownPlatform: "This platform is not in your list.",
     },
     details: { title: "Details of {p}", rate: "Rate per hour", rateHint: "e.g. 25 or 25.50", rateInvalid: "Write a rate of 0 or more, e.g. 25.50.", currency: "Currency", cadence: "Paid", payDay: "Payday", payDayHint: "e.g. every Friday, the 15th of each month", notes: "Notes", save: "Save", cancel: "Cancel", nameTitle: "Add platform", name: "Name", nameRequired: "Write the platform's name." },
     work: { titleNew: "New work", titleEdit: "Edit work", name: "What you do", nameRequired: "Write what you do, e.g. AI rater.", company: "Platform or client", payType: "Pay", rate: "Rate", rateInvalid: "Write a rate of 0 or more.", currency: "Currency", period: "Period", start: "Started", end: "Ended", status: "Status", notes: "Notes", save: "Save", cancel: "Cancel" },
@@ -184,6 +193,8 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       ready: "{n} rows ready",
       readyNone: "No row has a date, a platform and hours yet. Check the header row.",
       skipped: "{n} rows left out (date, platform or hours missing, or a date in the future)",
+      dupInFile: "{n} repeated in the file, left out",
+      dupExisting: "{n} already saved, left out",
       sample: "First rows",
       import: "Import {n}",
       done: "{n} rows of hours imported",
@@ -206,6 +217,9 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       send: "Send",
       sent: "Answers sent. Thank you.",
       needAnswer: "Choose one answer to each question.",
+      needOne: "Answer for at least one platform.",
+      skip: "I don't use this platform",
+      skipped: "Skipped",
       resultsTitle: "Everyone's answers this week",
       error: "Could not send. Try again.",
     },
@@ -265,6 +279,8 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       end: "Terminar",
       noPlatformTitle: "Trabalhos sem plataforma",
       noPlatformBody: "Escreve a plataforma ou o cliente num trabalho para o juntar a essa plataforma.",
+      noFx: "{n} ganhos sem câmbio ficam de fora",
+      noFxHint: "Estes ganhos não têm valor na tua moeda base, por isso não entram nos totais. Revê-os em Movimentos.",
     },
     toast: {
       stage: "Fase: {s}",
@@ -281,6 +297,7 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       error: "Não foi possível guardar. Tenta outra vez.",
       signedOut: "A sessão terminou. Entra outra vez.",
       forbidden: "O teu plano não permite isto.",
+      unknownPlatform: "Esta plataforma não está na tua lista.",
     },
     details: { title: "Detalhes de {p}", rate: "Tarifa por hora", rateHint: "ex.: 25 ou 25,50", rateInvalid: "Escreve uma tarifa de 0 ou mais, ex.: 25,50.", currency: "Moeda", cadence: "Pagamento", payDay: "Dia de pagamento", payDayHint: "ex.: todas as sextas, dia 15 de cada mês", notes: "Notas", save: "Guardar", cancel: "Cancelar", nameTitle: "Adicionar plataforma", name: "Nome", nameRequired: "Escreve o nome da plataforma." },
     work: { titleNew: "Novo trabalho", titleEdit: "Editar trabalho", name: "O que fazes", nameRequired: "Escreve o que fazes, ex.: avaliador de IA.", company: "Plataforma ou cliente", payType: "Pagamento", rate: "Tarifa", rateInvalid: "Escreve uma tarifa de 0 ou mais.", currency: "Moeda", period: "Período", start: "Começou", end: "Terminou", status: "Estado", notes: "Notas", save: "Guardar", cancel: "Cancelar" },
@@ -293,6 +310,8 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       ready: "{n} linhas prontas",
       readyNone: "Nenhuma linha tem data, plataforma e horas. Verifica a linha dos cabeçalhos.",
       skipped: "{n} linhas ficam de fora (sem data, plataforma ou horas, ou com data no futuro)",
+      dupInFile: "{n} repetidas no ficheiro, ignoradas",
+      dupExisting: "{n} já existiam, ignoradas",
       sample: "Primeiras linhas",
       import: "Importar {n}",
       done: "{n} linhas de horas importadas",
@@ -315,6 +334,9 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       send: "Enviar",
       sent: "Respostas enviadas. Obrigado.",
       needAnswer: "Escolhe uma resposta a cada pergunta.",
+      needOne: "Responde sobre pelo menos uma plataforma.",
+      skip: "Não uso esta plataforma",
+      skipped: "Saltada",
       resultsTitle: "As respostas de todos esta semana",
       error: "Não foi possível enviar. Tenta outra vez.",
     },
@@ -374,6 +396,8 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       end: "Terminar",
       noPlatformTitle: "Trabajos sin plataforma",
       noPlatformBody: "Escribe la plataforma o el cliente en un trabajo para juntarlo con esa plataforma.",
+      noFx: "{n} ingresos sin tipo de cambio quedan fuera",
+      noFxHint: "Estos ingresos no tienen valor en tu moneda base, así que no entran en los totales. Revísalos en Movimientos.",
     },
     toast: {
       stage: "Fase: {s}",
@@ -390,6 +414,7 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       error: "No se pudo guardar. Inténtalo de nuevo.",
       signedOut: "Tu sesión terminó. Vuelve a entrar.",
       forbidden: "Tu plan no permite esto.",
+      unknownPlatform: "Esta plataforma no está en tu lista.",
     },
     details: { title: "Detalles de {p}", rate: "Tarifa por hora", rateHint: "ej.: 25 o 25,50", rateInvalid: "Escribe una tarifa de 0 o más, ej.: 25,50.", currency: "Moneda", cadence: "Pago", payDay: "Día de pago", payDayHint: "ej.: cada viernes, el día 15 de cada mes", notes: "Notas", save: "Guardar", cancel: "Cancelar", nameTitle: "Añadir plataforma", name: "Nombre", nameRequired: "Escribe el nombre de la plataforma." },
     work: { titleNew: "Nuevo trabajo", titleEdit: "Editar trabajo", name: "Qué haces", nameRequired: "Escribe qué haces, ej.: evaluador de IA.", company: "Plataforma o cliente", payType: "Pago", rate: "Tarifa", rateInvalid: "Escribe una tarifa de 0 o más.", currency: "Moneda", period: "Periodo", start: "Empezó", end: "Terminó", status: "Estado", notes: "Notas", save: "Guardar", cancel: "Cancelar" },
@@ -402,6 +427,8 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       ready: "{n} filas listas",
       readyNone: "Ninguna fila tiene fecha, plataforma y horas. Revisa la fila de cabeceras.",
       skipped: "{n} filas quedan fuera (sin fecha, plataforma u horas, o con fecha en el futuro)",
+      dupInFile: "{n} repetidas en el archivo, ignoradas",
+      dupExisting: "{n} ya existían, ignoradas",
       sample: "Primeras filas",
       import: "Importar {n}",
       done: "{n} filas de horas importadas",
@@ -424,6 +451,9 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
       send: "Enviar",
       sent: "Respuestas enviadas. Gracias.",
       needAnswer: "Elige una respuesta a cada pregunta.",
+      needOne: "Responde sobre al menos una plataforma.",
+      skip: "No uso esta plataforma",
+      skipped: "Saltada",
       resultsTitle: "Las respuestas de todos esta semana",
       error: "No se pudo enviar. Inténtalo de nuevo.",
     },

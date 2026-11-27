@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FX_CURRENCIES } from "./fx";
+import { loggedDateOk } from "./date-guards";
 
 /**
  * "My work" (spec 2026-11-12 §5): jobs the person got. Pure helpers: the input schema, what an income is worth from hours or
@@ -45,4 +46,17 @@ export function suggestWork<W extends { id: string; title: string; company: stri
   if (!keys.length) return null;
   const hits = works.filter((w) => keys.includes(norm(w.title)) || (w.company && keys.includes(norm(w.company))));
   return hits.length === 1 ? hits[0]! : null;
+}
+
+/**
+ * APP-528 QA M7: a work's dates. Start and end (when written) are real days, today or earlier in the account's time zone and
+ * at most 10 years back (the hours rule), and the end is not before the start. Returns true when the dates are fine.
+ */
+export function workDatesOk(i: { startDate?: string | null; endDate?: string | null; status?: string | null }, today: string): boolean {
+  const start = i.startDate || null;
+  const end = i.status === "ENDED" ? i.endDate || null : null;
+  if (start && !loggedDateOk(start, today)) return false;
+  if (end && !loggedDateOk(end, today)) return false;
+  if (start && end && end < start) return false;
+  return true;
 }

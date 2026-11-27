@@ -24,7 +24,7 @@ export async function loadMoneyPlatforms(
   ]);
   let pulse: PulseRowV2[] | null = null;
   if (settings.pulseEnabled && canEdit) {
-    const week = pulseWeek(now);
+    const week = pulseWeek(now, account.timezone);
     const answers = await appDb().platformPulse.findMany({ where: { week, platform: { in: [...PULSE_PLATFORMS] } }, select: { accountId: true, platform: true, hadTasks: true, paidOnTime: true } });
     pulse = PULSE_PLATFORMS.map((p) => {
       const of = answers.filter((a) => a.platform === p);

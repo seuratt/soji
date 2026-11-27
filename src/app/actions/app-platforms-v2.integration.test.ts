@@ -19,7 +19,7 @@ vi.mock("@/lib/app/entitlements-server", () => {
 
 import { prisma } from "@/lib/prisma";
 import { platformPanelData, removePlatform, removeSession, removeWork, restorePlatform, restoreSession, restoreWork, setPlatformStage } from "./app-platforms-v2";
-import { importSessions } from "./app-platforms";
+import { countExistingSessions, importSessions } from "./app-platforms";
 import { accountToday } from "@/lib/app/date-guards";
 import { addDays } from "@/lib/app/calendar";
 
@@ -123,5 +123,32 @@ describe.skipIf(!run)("APP-528 platforms in local MySQL", () => {
       { date: addDays(today, 3), platform: "Import QA", minutes: 60, note: null },
     ]);
     expect(r).toMatchObject({ ok: true, added: 1, skipped: 1 });
+  });
+
+  it("re-importing the same hours adds nothing (QA I3): repeats in the file and saved sessions are skipped", async () => {
+    const day = addDays(accountToday(user.timezone), -2);
+    const rows = [
+      { date: day, platform: "Dup QA", minutes: 45, note: null },
+      { date: day, platform: "dup qa", minutes: 45, note: null },
+      { date: day, platform: "Dup QA", minutes: 50, note: null },
+    ];
+    expect(await importSessions(rows)).toMatchObject({ ok: true, added: 2, duplicates: 1 });
+    expect(await countExistingSessions(rows)).toEqual({ ok: true, existing: 2 });
+    expect(await importSessions(rows)).toMatchObject({ ok: true, added: 0, duplicates: 3 });
+    expect(await prisma.proSession.count({ where: { accountId: account, platform: { in: ["Dup QA", "dup qa"] } } })).toBe(2);
+  });
+
+  it("panel hours are this platform's even when other platforms logged many more (QA M4)", async () => {
+    await prisma.proSession.createMany({ data: Array.from({ length: 450 }, (_, i) => ({ accountId: account, platform: "Busy QA", date: new Date(Date.UTC(2026, 10, 20, 0, 0, i)), minutes: 10 })) });
+    await prisma.proSession.create({ data: { accountId: account, platform: "rare qa", date: new Date("2020-01-01T00:00:00Z"), minutes: 20 } });
+    const r = await platformPanelData("Rare QA");
+    expect(r.ok && r.sessions.map((s) => s.minutes)).toEqual([20]);
+  });
+
+  it("restore details is refused when the same platform was saved again in another spelling (QA M6)", async () => {
+    const p = await prisma.proPlatform.create({ data: { accountId: account, name: "Case QA" } });
+    const r = await removePlatform(p.id);
+    await prisma.proPlatform.create({ data: { accountId: account, name: "case qa" } });
+    expect((await restorePlatform((r as { undo: string }).undo)).ok).toBe(false);
   });
 });

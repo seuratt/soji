@@ -5,7 +5,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FileDrop } from "@/components/app/v2/ui/file-drop";
 import { Button } from "@/components/app/v2/ui/button";
 import { toast } from "@/components/app/v2/ui/toast";
-import { importSessions } from "@/app/actions/app-platforms";
+import { countExistingSessions, importSessions } from "@/app/actions/app-platforms";
+import { dedupeSessions } from "@/lib/app/platforms";
 import { readSessionsCsv, type ImportedSession } from "@/lib/app/csv-import";
 import { loggedDateOk } from "@/lib/app/date-guards";
 import { fmtDate, fmtHours } from "@/lib/app/format";
@@ -14,10 +15,15 @@ import type { MoneyPlatformsCopy } from "@/lib/app/copy-money-platforms";
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
 const MAX_BYTES = 2 * 1024 * 1024;
 
-/** Rows the server will accept: readable, and dated today or earlier (at most 10 years back; same rule as importSessions). */
-export function importableSessions(rows: ImportedSession[], today: string): { ok: ImportedSession[]; out: number } {
-  const ok = rows.filter((r) => loggedDateOk(r.date, today));
-  return { ok, out: rows.length - ok.length };
+/**
+ * Rows the server will accept: readable, dated today or earlier (at most 10 years back; same rule as importSessions), and
+ * not repeated inside the file (QA I3: same platform, day and duration). Sessions already saved are counted by the server
+ * (countExistingSessions) and shown apart.
+ */
+export function importableSessions(rows: ImportedSession[], today: string): { ok: ImportedSession[]; out: number; dupInFile: number } {
+  const dated = rows.filter((r) => loggedDateOk(r.date, today));
+  const d = dedupeSessions(dated, []);
+  return { ok: d.rows, out: rows.length - dated.length, dupInFile: d.inFile };
 }
 
 /**
@@ -30,6 +36,8 @@ export function HoursImport({ c, locale, today, onClose, onDone }: { c: MoneyPla
   const [error, setError] = React.useState<string | null>(null);
   const [rows, setRows] = React.useState<ImportedSession[] | null>(null);
   const [skipped, setSkipped] = React.useState(0);
+  const [dupInFile, setDupInFile] = React.useState(0);
+  const [existing, setExisting] = React.useState(0);
   const [pending, setPending] = React.useState(false);
 
   const onFile = async (file: File) => {
@@ -37,9 +45,16 @@ export function HoursImport({ c, locale, today, onClose, onDone }: { c: MoneyPla
     setError(null);
     try {
       const read = readSessionsCsv(await file.text());
-      const { ok, out } = importableSessions(read.rows, today);
+      const { ok, out, dupInFile: dup } = importableSessions(read.rows, today);
       setRows(ok);
       setSkipped(read.skipped + out);
+      setDupInFile(dup);
+      setExisting(0);
+      // Already saved: asked to the server (read-only); the import skips them either way.
+      countExistingSessions(ok).then(
+        (r) => r.ok && setExisting(r.existing),
+        () => undefined,
+      );
     } catch {
       setRows(null);
       setError(t.fileError);
@@ -56,7 +71,7 @@ export function HoursImport({ c, locale, today, onClose, onDone }: { c: MoneyPla
         return;
       }
       const added = r.added ?? rows.length;
-      const left = (r.skipped ?? 0) + skipped;
+      const left = (r.skipped ?? 0) + skipped + dupInFile;
       toast.success(left > 0 ? fill(t.doneSkipped, { n: added, s: left }) : fill(t.done, { n: added }));
       onDone();
       onClose();
@@ -88,7 +103,7 @@ export function HoursImport({ c, locale, today, onClose, onDone }: { c: MoneyPla
           />
           {rows && (
             <div className="v2-csv-preview" aria-live="polite">
-              <p className="v2-label">{rows.length ? fill(t.ready, { n: rows.length }) : t.readyNone}</p>
+              <p className="v2-label">{rows.length - existing > 0 ? fill(t.ready, { n: rows.length - existing }) : t.readyNone}</p>
               {rows.length > 0 && (
                 <>
                   <p className="v2-caption">{t.sample}</p>
@@ -104,13 +119,15 @@ export function HoursImport({ c, locale, today, onClose, onDone }: { c: MoneyPla
                 </>
               )}
               {skipped > 0 && <p className="v2-meta text-v2-warn">{fill(t.skipped, { n: skipped })}</p>}
+              {dupInFile > 0 && <p className="v2-meta text-v2-fg-2">{fill(t.dupInFile, { n: dupInFile })}</p>}
+              {existing > 0 && <p className="v2-meta text-v2-fg-2">{fill(t.dupExisting, { n: existing })}</p>}
               <p className="v2-caption">{t.rule}</p>
             </div>
           )}
         </div>
         <DialogFooter>
-          <Button size="lg" block loading={pending} disabledReason={!rows?.length ? (rows ? t.readyNone : undefined) : undefined} disabled={!rows?.length} onClick={run}>
-            {fill(t.import, { n: rows?.length ?? 0 })}
+          <Button size="lg" block loading={pending} disabledReason={rows && rows.length - existing <= 0 ? t.readyNone : undefined} disabled={!rows} onClick={run}>
+            {fill(t.import, { n: Math.max(0, (rows?.length ?? 0) - existing) })}
           </Button>
           <Button variant="ghost" block disabled={pending} onClick={onClose}>
             {c.details.cancel}

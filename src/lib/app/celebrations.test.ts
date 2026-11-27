@@ -66,3 +66,19 @@ describe("APP-535 celebrations", () => {
     }
   });
 });
+
+describe("APP-535 QA M4 · uiTips cap", () => {
+  it("keeps every tip seen and prunes the oldest celebrated keys first (200 in all)", () => {
+    let t = withCelebrated(readUiTips({ seen: ["cmdk", "compare-jobs", "status-menu"], celebrated: [] }), "goal:2020-01");
+    for (let i = 0; i < 250; i++) t = withCelebrated(t, `offer:cmx${String(i).padStart(8, "0")}`);
+    expect(t.seen).toEqual(["cmdk", "compare-jobs", "status-menu"]);
+    expect(t.seen.length + t.celebrated.length).toBe(200);
+    expect(t.celebrated).not.toContain("goal:2020-01");
+    expect(t.celebrated.at(-1)).toBe("offer:cmx00000249");
+    // reading stored data applies the same cap
+    const big = { seen: ["cmdk"], celebrated: Array.from({ length: 260 }, (_, i) => `goal:${2000 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`) };
+    const r = readUiTips(big);
+    expect(r.seen).toEqual(["cmdk"]);
+    expect(r.celebrated).toHaveLength(199);
+  });
+});

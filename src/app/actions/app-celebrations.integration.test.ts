@@ -6,12 +6,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
  * (Oferta, goal reached, first application) and one celebration per key.
  * Run with: SOJI_APPS_MYSQL_TEST=1 npx vitest run src/app/actions/app-celebrations.integration.test.ts
  */
-const user = vi.hoisted(() => ({ id: "", other: "" }));
+const user = vi.hoisted(() => ({ id: "", other: "", readOnly: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/app/entitlements-server", () => ({
   currentAccess: async () => ({
     account: user.id ? { id: user.id, name: "Ana Teste", timezone: "Europe/Lisbon", financeCurrency: "EUR" } : null,
-    ent: { can: () => true },
+    ent: { can: () => true, readOnly: user.readOnly },
   }),
 }));
 
@@ -55,6 +55,12 @@ describe.skipIf(!run)("APP-535 claimCelebration in local MySQL", () => {
     user.id = id;
   });
 
+  it("refuses read-only accounts", async () => {
+    user.readOnly = true;
+    expect(await claimCelebration("first-application")).toEqual({ ok: false, error: "forbidden" });
+    user.readOnly = false;
+  });
+
   it("first application: only with exactly one recent application, once", async () => {
     expect(await claimCelebration("first-application")).toEqual({ ok: true, celebrate: false });
     await prisma.proApplication.create({ data: { accountId: id, title: "Rater", company: "Mercor", status: "SAVED", source: "MANUAL" } });
@@ -87,5 +93,11 @@ describe.skipIf(!run)("APP-535 claimCelebration in local MySQL", () => {
     const t = typeof row?.uiTips === "string" ? JSON.parse(row.uiTips) : row?.uiTips;
     expect(t.celebrated).toEqual(expect.arrayContaining(["first-application", `goal:${month}`]));
     expect(t.celebrated.some((k: string) => k.startsWith("offer:"))).toBe(true);
+  });
+
+  it("parallel claims of a new key: exactly one celebrates (locked write)", async () => {
+    const app = await prisma.proApplication.create({ data: { accountId: id, title: "Parallel", company: "Appen", status: "OFFER", source: "MANUAL" } });
+    const results = await Promise.all([1, 2, 3].map(() => claimCelebration("offer", app.id)));
+    expect(results.filter((r) => r.ok && r.celebrate)).toHaveLength(1);
   });
 });

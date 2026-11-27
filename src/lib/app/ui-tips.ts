@@ -36,7 +36,17 @@ export function readUiTips(raw: unknown): UiTips {
     }
   }
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  return { seen: list(o.seen), celebrated: list(o.celebrated) };
+  const seen = list(o.seen);
+  return { seen, celebrated: capCelebrated(list(o.celebrated), seen.length) };
+}
+
+/**
+ * At most 200 entries in all (APP-535 QA M4): tips seen are a small fixed set and never pruned; when the total would
+ * pass 200 the oldest celebrated keys go first.
+ */
+function capCelebrated(celebrated: string[], seenCount: number): string[] {
+  const room = Math.max(0, MAX_ITEMS - seenCount);
+  return celebrated.length > room ? celebrated.slice(celebrated.length - room) : celebrated;
 }
 
 /** Adds one entry to a list, keeping order, no repeats and at most 200 entries (oldest dropped). */
@@ -46,7 +56,8 @@ function add(items: string[], item: string): string[] {
 }
 
 export const withSeen = (t: UiTips, id: TipId): UiTips => ({ ...t, seen: add(t.seen, id) });
-export const withCelebrated = (t: UiTips, key: string): UiTips => (ITEM.test(key) ? { ...t, celebrated: add(t.celebrated, key) } : t);
+export const withCelebrated = (t: UiTips, key: string): UiTips =>
+  ITEM.test(key) ? { ...t, celebrated: capCelebrated(t.celebrated.includes(key) ? t.celebrated : [...t.celebrated, key], t.seen.length) } : t;
 
 /** Browser counters (localStorage), read by the tip rules. */
 export type TipCounters = { todayVisits: number; sessions: number };

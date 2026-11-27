@@ -16,7 +16,7 @@ describe("uiTips migration is mirrored in APP_STEPS", () => {
   });
   it("Supabase migration adds the same nullable column", () => {
     const st = statements(read("prisma/supabase/migrations/20261127120000_ui_tips/migration.sql"));
-    expect(st).toEqual(['ALTER TABLE "AcademyLearner" ADD COLUMN "uiTips" JSONB']);
+    expect(st).toEqual(['ALTER TABLE "AcademyLearner" ADD COLUMN IF NOT EXISTS "uiTips" JSONB']);
   });
   it("is a column step, so it is skipped when the column exists (idempotent)", () => {
     const s = APP_STEPS.find((x) => x.kind === "column" && x.column === "uiTips");

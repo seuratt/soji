@@ -3,6 +3,7 @@
 import { appDb } from "@/lib/app/db";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { readUiTips, withCelebrated } from "@/lib/app/ui-tips";
+import { updateUiTips } from "@/lib/app/ui-tips-store";
 import { alreadyCelebrated, celebrationKey, isCelebrationKind, type CelebrationFacts } from "@/lib/app/celebrations";
 import { accountMonth } from "@/lib/app/periods";
 import { loadMoneySummary } from "@/lib/app/money-summary-load";
@@ -10,7 +11,7 @@ import { loadMoneySummary } from "@/lib/app/money-summary-load";
 /** How recent the only application must be to count as the account's first (APP-535). */
 const FIRST_WINDOW_MS = 10 * 60 * 1000;
 
-type ClaimResult = { ok: true; celebrate: false } | { ok: true; celebrate: true; facts: CelebrationFacts } | { ok: false; error: "signed_out" | "invalid" | "error" };
+type ClaimResult = { ok: true; celebrate: false } | { ok: true; celebrate: true; facts: CelebrationFacts } | { ok: false; error: "signed_out" | "forbidden" | "invalid" | "error" };
 
 /**
  * APP-535 · claims a celebration for the signed-in account. The server decides whether the moment is real (never the
@@ -22,15 +23,20 @@ type ClaimResult = { ok: true; celebrate: false } | { ok: true; celebrate: true;
 export async function claimCelebration(kind: unknown, ref?: unknown): Promise<ClaimResult> {
   if (!isCelebrationKind(kind)) return { ok: false, error: "invalid" };
   if (ref != null && typeof ref !== "string") return { ok: false, error: "invalid" };
-  const { account } = await currentAccess();
+  const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
+  // Read-only accounts (trial or gift ended) cannot change anything, so nothing to celebrate (QA M2).
+  if (ent.readOnly) return { ok: false, error: "forbidden" };
   try {
+    // Cheap check first (QA M3): a key already celebrated skips the database work below (the locked write still decides).
+    const stored = readUiTips((await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { uiTips: true } }))?.uiTips);
     let key: string | null = null;
     const facts: CelebrationFacts = { kind, name: account.name || null, company: null, month: null };
 
     if (kind === "offer") {
       key = celebrationKey("offer", ref);
       if (!key) return { ok: false, error: "invalid" };
+      if (alreadyCelebrated(stored.celebrated, key)) return { ok: true, celebrate: false };
       const app = await appDb().proApplication.findFirst({ where: { id: ref as string, accountId: account.id }, select: { status: true, company: true } });
       if (!app || app.status !== "OFFER") return { ok: true, celebrate: false };
       facts.company = app.company || null;
@@ -39,21 +45,22 @@ export async function claimCelebration(kind: unknown, ref?: unknown): Promise<Cl
       const month = accountMonth(account.timezone);
       key = celebrationKey("goal", month);
       if (!key) return { ok: false, error: "invalid" };
+      if (alreadyCelebrated(stored.celebrated, key)) return { ok: true, celebrate: false };
       const { summary } = await loadMoneySummary(account);
       if (summary.goal?.state !== "done") return { ok: true, celebrate: false };
       facts.month = month;
     } else {
-      key = celebrationKey("first-application");
+      key = celebrationKey("first-application")!;
+      if (alreadyCelebrated(stored.celebrated, key)) return { ok: true, celebrate: false };
       // Exactly one application, created in the last few minutes: re-saving an old single row never counts as "first".
       const rows = await appDb().proApplication.findMany({ where: { accountId: account.id }, select: { createdAt: true }, take: 2 });
       if (rows.length !== 1 || Date.now() - rows[0]!.createdAt.getTime() > FIRST_WINDOW_MS) return { ok: true, celebrate: false };
     }
 
-    const row = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { uiTips: true } });
-    const before = readUiTips(row?.uiTips);
-    if (alreadyCelebrated(before.celebrated, key!)) return { ok: true, celebrate: false };
-    await appDb().academyLearner.update({ where: { id: account.id }, data: { uiTips: withCelebrated(before, key!) } });
-    return { ok: true, celebrate: true, facts };
+    // Locked write (QA I1): with parallel claims only the one that adds the key celebrates.
+    const k = key!;
+    const { changed } = await updateUiTips(account.id, (t) => (alreadyCelebrated(t.celebrated, k) ? t : withCelebrated(t, k)));
+    return changed ? { ok: true, celebrate: true, facts } : { ok: true, celebrate: false };
   } catch {
     return { ok: false, error: "error" };
   }

@@ -1402,7 +1402,12 @@
   line-height: 20px;
   transform-origin: var(--radix-popover-content-transform-origin);
 }
-.soji-app[data-ui="v2"] .v2-tip[data-state="open"] { animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-tip[data-state="open"][data-placed] { animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out); }
+/* QA I2: only the "Percebi" button takes clicks; a click on a control under the text goes through to it (the outside
+   pointerdown also closes the tip). */
+.soji-app[data-ui="v2"] .v2-tip,
+.soji-app[data-ui="v2"] [data-radix-popper-content-wrapper]:has(> .v2-tip) { pointer-events: none; }
+.soji-app[data-ui="v2"] .v2-tip .v2-tip-ok { pointer-events: auto; }
 .soji-app[data-ui="v2"] .v2-tip-text { margin: 0; }
 .soji-app[data-ui="v2"] .v2-tip-ok {
   display: block;

@@ -46,6 +46,17 @@ describe.skipIf(!run)("APP-536 markTip in local MySQL", () => {
     expect(t).toEqual({ seen: ["cmdk", "compare-jobs"], celebrated: [] });
   });
 
+  it("parallel marks are all kept (locked writes, no lost update)", async () => {
+    const ids = ["capture-key", "status-menu", "paste-sheet", "cmdk", "compare-jobs"] as const;
+    await prisma.academyLearner.update({ where: { id }, data: { uiTips: { seen: [], celebrated: ["goal:2026-11"] } } });
+    const r = await Promise.all(ids.map((x) => markTip(x)));
+    expect(r.every((x) => x.ok)).toBe(true);
+    const row = await prisma.academyLearner.findUnique({ where: { id }, select: { uiTips: true } });
+    const t = typeof row?.uiTips === "string" ? JSON.parse(row.uiTips) : row?.uiTips;
+    expect([...t.seen].sort()).toEqual([...ids].sort());
+    expect(t.celebrated).toEqual(["goal:2026-11"]);
+  });
+
   it("refuses when signed out", async () => {
     user.id = "";
     expect(await markTip("cmdk")).toEqual({ ok: false, error: "signed_out" });

@@ -1,8 +1,8 @@
 "use server";
 
-import { appDb } from "@/lib/app/db";
 import { currentAccess } from "@/lib/app/entitlements-server";
-import { isTipId, readUiTips, withSeen } from "@/lib/app/ui-tips";
+import { isTipId, withSeen } from "@/lib/app/ui-tips";
+import { updateUiTips } from "@/lib/app/ui-tips-store";
 
 /**
  * APP-536 · marks a first-visit tip as seen for the signed-in account (any plan, read-only included: it is a UI preference).
@@ -13,11 +13,8 @@ export async function markTip(id: unknown): Promise<{ ok: true } | { ok: false; 
   const { account } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
   try {
-    const row = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { uiTips: true } });
-    const before = readUiTips(row?.uiTips);
-    if (before.seen.includes(id)) return { ok: true };
-    const after = withSeen(before, id);
-    await appDb().academyLearner.update({ where: { id: account.id }, data: { uiTips: after } });
+    // One locked transaction per change (QA I1): parallel calls never overwrite each other.
+    await updateUiTips(account.id, (t) => withSeen(t, id));
     return { ok: true };
   } catch {
     return { ok: false, error: "error" };

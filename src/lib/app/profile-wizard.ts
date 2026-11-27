@@ -1,59 +1,68 @@
 /**
- * Profile wizard after sign-up (APP-544). Pure rules shared by the screen, the server actions and their tests.
- *
- * Ten screens: 1 goal · 2 CV · 3 kind of work · 4 languages · 5 country · 6 hours + start · 7 minimum rate ·
- * 8 experience · 9 equipment · 10 result (real match count). Progress is stored as `wizardStep` 0..10 (completed
- * screens; 10 = finished, only moves forward). `onboardingStep` (0..5) is kept in step for the rest of the App
- * (weekly e-mail needs ≥ 4, Hoje's setup banner < 5): see `legacyOnboardingStep`.
+ * Profile wizard after sign-up (APP-544, made adaptive in APP-546). Pure answer rules shared by the screen, the server
+ * actions and their tests. The step graph (sections, conditions, progress) lives in `wizard-graph.ts`.
  *
  * Every answer is used somewhere (GlobalWork's quiz asks 25 questions it never uses; we don't):
- * goal + start → Hoje status line and "candidata-te esta semana" task; experience + equipment → job panel hints;
- * all of them shown in Perfil › O que procuras.
+ * - goals + principal goal + start → Hoje status line and "candidata-te esta semana" task;
+ * - work types + principal work type → Vagas › Para ti (only the kinds asked for, the principal first) and the result count;
+ * - target titles (free text) + sectors to seek → the profile text that orders matches; sectors to avoid → those roles go last;
+ * - experience + equipment → job panel hints; all of them shown in Perfil › O que procuras.
  */
-export const WIZARD_STEPS = 10;
-
 export const GOALS = ["extra", "fulltime", "switch", "explore"] as const;
 export const START_WHEN = ["now", "month", "later"] as const;
 export const EXPERIENCE = ["lt1", "y1_3", "y3_5", "y5p"] as const;
 export const EQUIPMENT = ["laptop", "internet", "headset", "webcam"] as const;
+/** APP-546: kinds of work (several). "hourly" = hourly projects / AI training (what SOJI lists today). */
+export const WORK_TYPES = ["fulltime", "parttime", "contract", "hourly"] as const;
+/** APP-546: sectors to look for or avoid (ordering only; nothing is hidden). */
+export const SECTORS = ["ai", "tech", "fintech", "health", "education", "ecommerce", "media", "gaming", "travel", "public", "nonprofit", "crypto", "gambling"] as const;
+export const MAX_TITLES = 5;
+export const TITLE_MAX_LEN = 60;
 export type Goal = (typeof GOALS)[number];
 export type StartWhen = (typeof START_WHEN)[number];
 export type Experience = (typeof EXPERIENCE)[number];
 export type Equipment = (typeof EQUIPMENT)[number];
+export type WorkType = (typeof WORK_TYPES)[number];
+export type Sector = (typeof SECTORS)[number];
 
 const isIn = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v);
+const listOf = <T extends string>(list: readonly T[], v: unknown): T[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is T => isIn(list, x)))] : []);
 export const asGoal = (v: unknown): Goal | null => (isIn(GOALS, v) ? v : null);
 export const asStart = (v: unknown): StartWhen | null => (isIn(START_WHEN, v) ? v : null);
 export const asExperience = (v: unknown): Experience | null => (isIn(EXPERIENCE, v) ? v : null);
-export const asEquipment = (v: unknown): Equipment[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is Equipment => isIn(EQUIPMENT, x)))] : []);
+export const asEquipment = (v: unknown): Equipment[] => listOf(EQUIPMENT, v);
+export const asWorkType = (v: unknown): WorkType | null => (isIn(WORK_TYPES, v) ? v : null);
+export const asWorkTypes = (v: unknown): WorkType[] => listOf(WORK_TYPES, v);
+export const asSectors = (v: unknown): Sector[] => listOf(SECTORS, v);
+export const asTitles = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim().slice(0, TITLE_MAX_LEN)).filter(Boolean))].slice(0, MAX_TITLES) : [];
+
+/** Goals of a profile: the APP-546 list, else the APP-544 single goal (accounts that answered before). */
+export const goalsOf = (p: { goals?: unknown; goal?: unknown } | null | undefined): Goal[] => {
+  const many = listOf(GOALS, p?.goals);
+  if (many.length) return many;
+  const one = asGoal(p?.goal);
+  return one ? [one] : [];
+};
+/** The principal goal: the one chosen as principal, else the only/first one. */
+export const mainGoal = (p: { goals?: unknown; goal?: unknown; goalMain?: unknown } | null | undefined): Goal | null => {
+  const gs = goalsOf(p);
+  const m = asGoal(p?.goalMain);
+  return m && gs.includes(m) ? m : (gs[0] ?? null);
+};
+/** The principal kind of work: the one chosen as principal, else the only one (null with none or several unranked). */
+export const mainWorkType = (p: { workTypes?: unknown; workTypeMain?: unknown } | null | undefined): WorkType | null => {
+  const ws = asWorkTypes(p?.workTypes);
+  const m = asWorkType(p?.workTypeMain);
+  return m && ws.includes(m) ? m : ws.length === 1 ? ws[0] : null;
+};
 
 /**
- * Screen to show on load: a valid `?step=` (1..10) wins, but never beyond the furthest screen reached (stored + 1;
- * any screen once finished). Otherwise resume where the person stopped (finished → 1).
+ * "Finished" for Hoje and the shell: the adaptive wizard ("done"), else the APP-544 counter (10) or the older five-step
+ * onboarding (5). Once `wizardAt` is set, only "done" counts for the wizard.
  */
-export function initialWizardStep(search: string | null | undefined, stored: number): number {
-  const valid = Number.isInteger(stored) && stored >= 0;
-  const furthest = !valid ? 1 : stored >= WIZARD_STEPS ? WIZARD_STEPS : stored + 1;
-  const raw = search ? new URLSearchParams(search).get("step") : null;
-  const n = raw != null && /^\d{1,2}$/.test(raw) ? Number(raw) : NaN;
-  if (n >= 1 && n <= WIZARD_STEPS) return Math.min(n, furthest);
-  if (!valid || stored >= WIZARD_STEPS) return 1;
-  return stored + 1;
-}
-
-/** Server rule for `setWizardStep`: forward only, at most two screens at a time (CV "fill in by hand" skips nothing extra). */
-export function wizardStepAllowed(next: number, stored: number): boolean {
-  return Number.isInteger(next) && next >= 1 && next <= WIZARD_STEPS && next > stored && next <= stored + 2;
-}
-
-/** onboardingStep that matches the wizard progress: roles saved → 3, languages + country → 4, finished → 5. Never lowers it. */
-export function legacyOnboardingStep(wizard: number, current: number): number {
-  const mapped = wizard >= WIZARD_STEPS ? 5 : wizard >= 5 ? 4 : wizard >= 3 ? 3 : 0;
-  return Math.max(current, mapped);
-}
-
-/** "Finished" for Hoje and the shell: the wizard or the older five-step onboarding. */
-export const setupDone = (a: { wizardStep?: number | null; onboardingStep: number }) => (a.wizardStep ?? 0) >= WIZARD_STEPS || a.onboardingStep >= 5;
+export const setupDone = (a: { wizardAt?: string | null; wizardStep?: number | null; onboardingStep: number }) =>
+  a.onboardingStep >= 5 || (a.wizardAt ? a.wizardAt === "done" : (a.wizardStep ?? 0) >= 10);
 
 export type ProfileHint = { kind: Equipment } | { kind: "years"; asks: number; have: Experience };
 

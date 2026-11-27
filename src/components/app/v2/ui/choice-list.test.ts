@@ -25,3 +25,13 @@ describe("choiceStep", () => {
     expect(choiceStep("ArrowDown", 0, 0)).toBeNull();
   });
 });
+
+describe("compact density (APP-546)", () => {
+  it("has its CSS: two columns, 44 px rows, one column on very narrow apps", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const css = readFileSync(join(__dirname, "../../../../app/(app)/app-v2.css"), "utf8");
+    expect(css).toMatch(/\.v2-choice--compact \.v2-choice-list[^{]*\{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+    expect(css).toMatch(/\.v2-choice--compact \.v2-choice-row \{ min-height: 44px;/);
+  });
+});

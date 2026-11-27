@@ -74,12 +74,17 @@ export type ProfileSection = keyof typeof SECTIONS;
 const json = (v: unknown) => (v === undefined ? undefined : (v as object));
 /** Only the keys that came in the payload (undefined = not sent = keep the stored value). */
 const present = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-const done = (): ProfileResult => {
-  revalidatePath("/[locale]/app", "layout");
+const done = (quiet?: boolean): ProfileResult => {
+  if (!quiet) revalidatePath("/[locale]/app", "layout");
   return { ok: true };
 };
 
-export async function saveProfileSection(section: ProfileSection, payload: unknown): Promise<ProfileResult> {
+/** Save options. `quiet` (APP-546 wizard): skip the layout revalidation; the wizard moves between steps with the History
+ * API, and the router refresh a revalidation triggers would put back the step URL the action started on. Every App page is
+ * dynamic, so the next navigation reads fresh data anyway. */
+export type SaveOpts = { quiet?: boolean };
+
+export async function saveProfileSection(section: ProfileSection, payload: unknown, opts: SaveOpts = {}): Promise<ProfileResult> {
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
   const schema = SECTIONS[section];
@@ -142,7 +147,7 @@ export async function saveProfileSection(section: ProfileSection, payload: unkno
       break;
     }
   }
-  return done();
+  return done(opts.quiet === true);
 }
 
 /** "Acme Labs ( )" / "Acme Labs –" → "Acme Labs": leftovers of a date range the parser split off. */
@@ -170,7 +175,7 @@ export async function readCvForProfile(fd: FormData): Promise<{ ok: true; draft:
 }
 
 /** Saves a confirmed draft. Paid plans: everything (replaces experience/education/skills). Free plan: languages only (basics). */
-export async function applyProfileDraft(draft: ProfileDraft): Promise<ProfileResult> {
+export async function applyProfileDraft(draft: ProfileDraft, opts: SaveOpts = {}): Promise<ProfileResult> {
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
   const paid = ent.can("profile", "edit");
@@ -179,7 +184,7 @@ export async function applyProfileDraft(draft: ProfileDraft): Promise<ProfileRes
   const existing = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true, headline: true, summary: true, languages: true, links: true } });
   // QA B-02: what the CV does not bring is kept (title, summary, languages, links), never silently wiped.
   const keptLangs = Array.isArray(existing?.languages) ? existing.languages : [];
-  const basics = await saveProfileSection("eligibility", { country: existing?.country ?? null, languages: langs.data.length ? langs.data : keptLangs });
+  const basics = await saveProfileSection("eligibility", { country: existing?.country ?? null, languages: langs.data.length ? langs.data : keptLangs }, opts);
   if (!basics.ok || !paid) return basics;
   const steps: [ProfileSection, unknown][] = [
     ["about", { headline: draft.headline || existing?.headline || null, summary: draft.summary || existing?.summary || null }],
@@ -188,9 +193,9 @@ export async function applyProfileDraft(draft: ProfileDraft): Promise<ProfileRes
     ["links", { links: draft.links.length ? draft.links : Array.isArray(existing?.links) ? existing.links : [] }],
   ];
   for (const [section, payload] of steps) {
-    const r = await saveProfileSection(section, payload);
+    const r = await saveProfileSection(section, payload, opts);
     if (!r.ok) return r;
   }
   const certs = await appDb().proCertificate.findMany({ where: { accountId: account.id, academyCertId: null } });
-  return saveProfileSection("skills", { skills: draft.skills.map((name) => ({ name })), certificates: certs.map((c) => ({ name: c.name, issuer: c.issuer, date: c.date, url: c.url })) });
+  return saveProfileSection("skills", { skills: draft.skills.map((name) => ({ name })), certificates: certs.map((c) => ({ name: c.name, issuer: c.issuer, date: c.date, url: c.url })) }, opts);
 }

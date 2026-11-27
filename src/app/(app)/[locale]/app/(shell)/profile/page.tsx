@@ -15,7 +15,8 @@ import { PROFILE_V2_COPY } from "@/lib/app/copy-profile-v2";
 import { accountToday } from "@/lib/app/date-guards";
 import { ProfileScreen } from "@/components/app/v2/screens/profile/profile-screen";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
-import { asExperience, asGoal, asStart, equipmentAnswer } from "@/lib/app/profile-wizard";
+import { asExperience, asSectors, asStart, asTitles, asWorkTypes, equipmentAnswer, goalsOf, mainGoal, mainWorkType } from "@/lib/app/profile-wizard";
+import { firstStepOf } from "@/lib/app/wizard-graph";
 import { loadCvVersions } from "@/lib/app/cv-rows-load";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
@@ -57,7 +58,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
       getAppSettings(),
       ent.paid ? creditBalance(account.id) : Promise.resolve(null),
       viewable ? loadCvVersions(account, ent, l) : Promise.resolve(null),
-      appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, startWhen: true, experience: true, equipment: true } }),
+      appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, workTypes: true, workTypeMain: true, targetTitles: true, sectorsSeek: true, sectorsAvoid: true, startWhen: true, experience: true, equipment: true } }),
     ]);
     // Same rule as the human review page: Pro+ with the feature on, or a one-off review credit.
     const review = ent.paid && ((ent.plus && settings.plusEnabled) || (credits?.HUMAN_REVIEW ?? 0) > 0);
@@ -111,22 +112,40 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   );
 }
 
-/** APP-544: Perfil › O que procuras shows the wizard answers (and links back to the wizard to change them). */
-function wizardRows(l: ReturnType<typeof appLocale>, a: { goal: string | null; startWhen: string | null; experience: string | null; equipment: unknown }) {
+/** APP-544/546: Perfil › O que procuras shows the wizard answers (and links back to the wizard section to change them). */
+function wizardRows(
+  l: ReturnType<typeof appLocale>,
+  a: { goal: string | null; goals?: unknown; goalMain?: string | null; workTypes?: unknown; workTypeMain?: string | null; targetTitles?: unknown; sectorsSeek?: unknown; sectorsAvoid?: unknown; startWhen: string | null; experience: string | null; equipment: unknown },
+) {
   const w = WIZARD_V2_COPY[l];
-  const goal = asGoal(a.goal);
+  const goals = goalsOf(a);
+  const main = mainGoal(a);
+  const types = asWorkTypes(a.workTypes);
+  const typeMain = mainWorkType(a);
+  const titles = asTitles(a.targetTitles);
+  const seek = asSectors(a.sectorsSeek);
+  const avoid = asSectors(a.sectorsAvoid);
   const start = asStart(a.startWhen);
   const exp = asExperience(a.experience);
   const equip = equipmentAnswer(a.equipment);
+  const withMain = <T extends string>(list: T[], m: T | null, label: (x: T) => string) =>
+    list.length ? list.map((x) => (list.length > 1 && x === m ? `${label(x)} (${w.summary.main})` : label(x))).join(", ") : null;
+  const graph = { goals, workTypes: types };
+  const at = (section: "search" | "experience" | "conditions") => appPath(l, `/onboarding?step=${firstStepOf(section, graph) ?? "goals"}`);
   return {
     rows: [
-      { label: w.summary.goal, value: goal ? w.goal.options[goal] : null },
+      { label: w.summary.goals, value: withMain(goals, main, (g) => w.goal.options[g]) },
+      { label: w.summary.workTypes, value: withMain(types, typeMain, (t) => w.workTypes.options[t]) },
+      { label: w.summary.titles, value: titles.length ? titles.join(", ") : null },
+      { label: w.summary.sectorsSeek, value: seek.length ? seek.map((x) => w.sectors.options[x]).join(", ") : null },
+      { label: w.summary.sectorsAvoid, value: avoid.length ? avoid.map((x) => w.sectors.options[x]).join(", ") : null },
       { label: w.summary.start, value: start ? w.avail.start[start] : null },
       { label: w.summary.experience, value: exp ? w.exp.options[exp] : null },
       { label: w.summary.equipment, value: equip == null ? null : equip.length ? equip.map((e) => w.equip.options[e]).join(", ") : w.summary.equipNone },
     ],
     reviewLabel: w.summary.review,
-    reviewHref: appPath(l, "/onboarding?step=1"),
+    // Reopens the wizard at the "O que procuras" section (the person can move on to the others from there).
+    reviewHref: at("search"),
     experience: exp ? w.exp.options[exp] : null,
     none: w.summary.none,
   };

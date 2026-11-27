@@ -222,6 +222,15 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "ProProfile", column: "experience", sql: "ALTER TABLE `ProProfile` ADD COLUMN `experience` VARCHAR(12) NULL" },
   { kind: "column", table: "ProProfile", column: "equipment", sql: "ALTER TABLE `ProProfile` ADD COLUMN `equipment` JSON NULL" },
   col("wizardStep", "INTEGER NOT NULL DEFAULT 0"),
+  // APP-546 · adaptive profile wizard (prisma/migrations/20261128150000_profile_wizard_adaptive).
+  { kind: "column", table: "ProProfile", column: "goals", sql: "ALTER TABLE `ProProfile` ADD COLUMN `goals` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "goalMain", sql: "ALTER TABLE `ProProfile` ADD COLUMN `goalMain` VARCHAR(20) NULL" },
+  { kind: "column", table: "ProProfile", column: "workTypes", sql: "ALTER TABLE `ProProfile` ADD COLUMN `workTypes` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "workTypeMain", sql: "ALTER TABLE `ProProfile` ADD COLUMN `workTypeMain` VARCHAR(16) NULL" },
+  { kind: "column", table: "ProProfile", column: "targetTitles", sql: "ALTER TABLE `ProProfile` ADD COLUMN `targetTitles` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "sectorsSeek", sql: "ALTER TABLE `ProProfile` ADD COLUMN `sectorsSeek` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "sectorsAvoid", sql: "ALTER TABLE `ProProfile` ADD COLUMN `sectorsAvoid` JSON NULL" },
+  col("wizardAt", "VARCHAR(24) NULL"),
 ];
 
 /** Stable name used in the migration report. */

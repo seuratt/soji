@@ -70,6 +70,8 @@ model AcademyLearner {
   onboardingStep   Int       @default(0)
   /// APP-544: v2 profile wizard progress 0..10 (10 = finished). onboardingStep is kept in step (3, 4, 5) for the rest of the App.
   wizardStep       Int       @default(0)
+  /// APP-546: furthest completed step of the adaptive wizard (a step id from wizard-graph.ts) or "done". Null = use wizardStep (APP-544).
+  wizardAt         String?   @db.VarChar(24)
   timezone         String    @default("Europe/Lisbon") @db.VarChar(40)
   /// Free months granted (old Market Match buyers, admin credits).
   creditMonths     Int       @default(0)
@@ -322,6 +324,17 @@ model ProProfile {
   experience        String?  @db.VarChar(12)
   /// APP-544 wizard: ["laptop","internet","headset","webcam"]. Job panel hints.
   equipment         Json?
+  /// APP-546 wizard: goals (several, from GOALS) and the principal one. Hoje status line. `goal` keeps the principal for older readers.
+  goals             Json?
+  goalMain          String?  @db.VarChar(20)
+  /// APP-546 wizard: kinds of work (fulltime | parttime | contract | hourly) and the principal one. Vagas › Para ti, result count.
+  workTypes         Json?
+  workTypeMain      String?  @db.VarChar(16)
+  /// APP-546 wizard: up to 5 free-text job titles. Profile text that orders matches.
+  targetTitles      Json?
+  /// APP-546 wizard: sectors to look for (ordering text) and to avoid (those roles go last).
+  sectorsSeek       Json?
+  sectorsAvoid      Json?
   createdAt         DateTime @db.Timestamptz(3) @default(now())
   updatedAt         DateTime @db.Timestamptz(3) @updatedAt
 

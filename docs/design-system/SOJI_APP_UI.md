@@ -547,7 +547,8 @@ import { Switch } from "@/components/app/v2/ui/switch";
 - **O que é:** respostas como linhas inteiras de 56 px, para fluxos com uma pergunta por ecrã (onboarding). Selecionada: borda brand + `--v2-brand-soft` e a marca (caixa ✓ ou ponto) à esquerda; hover `--v2-layer-hover`, pressionado `--v2-layer-press` + `scale(.99)`; foco com anel brand.
 - **Semântica:** `multi` = `role="group"` com linhas `role="checkbox"` (Espaço/Enter alterna, Tab passa de linha em linha). `single` = `role="radiogroup"` com linhas `role="radio"`, uma só paragem de Tab, setas mudam e escolhem, Home/End.
 - **Limite (`max`):** as linhas que já não se podem acrescentar ficam focáveis com `aria-disabled="true"` e apontam para o motivo **visível** (`maxReason`, por baixo da lista só enquanto o limite está atingido). Tirar continua possível. Regras puras: `toggleChoice(current, v, max)` e `choiceStep(key, from, n)`, testadas.
-- **Quando usar:** até ~12 respostas curtas a uma pergunta. **Quando não usar:** filtros de uma lista (`Segmented`/`Menu`), listas longas (`Select`/`Combobox`), definições ligar/desligar (`Switch`).
+- **`density="compact"` (APP-546):** duas colunas de linhas de 44 px, para listas mais longas de rótulos curtos (ex.: setores no wizard); uma coluna abaixo de 360 px de largura da App. Mesma semântica e estados.
+- **Quando usar:** até ~12 respostas curtas a uma pergunta (até ~16 com `compact`). **Quando não usar:** filtros de uma lista (`Segmented`/`Menu`), listas longas (`Select`/`Combobox`), definições ligar/desligar (`Switch`).
 
 <a id="camadas"></a>
 ### Camadas · kit `#camadas`
@@ -1300,6 +1301,19 @@ Substitui o onboarding v2 de 5 passos (o v1 não muda). **10 ecrãs**, uma pergu
 - **Sem tipo de trabalho:** "Saltar" no ecrã 3 avisa uma vez ("Sem tipo de trabalho não conseguimos escolher vagas para ti."); no resultado, o primário passa a "Escolher tipo de trabalho" (volta ao ecrã 3 e, ao gravar, regressa ao resultado) e "Ir para Hoje" fica secundário.
 - **Rever respostas (Perfil):** abre o wizard no ecrã 1 com as respostas já preenchidas; quem acabou pode saltar entre ecrãs.
 - **Gravações:** cada ecrã grava só o que pergunta (`saveProfileSection` parcial e `saveWizardAnswers` parcial). Todos os ecrãs se podem saltar.
+
+#### Wizard adaptativo · `src/lib/app/wizard-graph.ts` · APP-546 (parte A)
+
+O wizard do APP-544 passa a ser um **grafo declarativo**: secções → passos, cada passo com uma condição opcional `when(respostas)`. O ecrã, as server actions e os testes leem o mesmo ficheiro.
+
+- **Secções:** CV · O que procuras · Onde e como · Experiência · Condições · Resultado. A barra do `FlowShell` mostra **secções** (6 segmentos), e a linha por cima da pergunta diz "Secção · passo N de M · faltam cerca de X min" (estimativa somada dos passos visíveis que faltam).
+- **Passos condicionais (parte A):** "Objetivo principal" só com mais de um objetivo; "Tipo principal" só com mais de um tipo de trabalho; "Tarifa mínima" e "Equipamento" só para quem quer projetos à hora (ou ainda não escolheu tipos). As partes B e C acrescentam os passos de onde/vistos e de condições.
+- **URL e progresso:** `?step=<id>`; o progresso guarda-se como o id do passo mais avançado (`AcademyLearner.wizardAt`, "done" no fim). As comparações usam a posição na ordem completa, por isso mudar uma resposta que esconde ou mostra passos nunca anda para trás. O servidor só deixa avançar até **2 passos visíveis** de cada vez (`progressAllowed`). Contas do APP-544 retomam pelo contador antigo (`fromLegacyStep`).
+- **CV primeiro:** o que o CV traz (línguas, cargos das experiências) aparece nos passos seguintes marcado "Do teu CV", para confirmar.
+- **Funções:** chips com as funções do matching (`targetRoles`) e cargos escritos à mão (`targetTitles`, até 5 no total). As sugestões do `Combobox` vêm em grupos: "Do teu CV" e as funções do matching.
+- **Onde cada resposta é usada:** objetivos + principal → linha do Hoje (`mainGoal`); tipos de trabalho + principal → Vagas › Para ti só mostra esses tipos, o principal primeiro (`applyWizardPrefs`, `fitOrder`), e a contagem do resultado segue a mesma regra; cargos escritos e setores a procurar → texto que ordena os matches (`wizardScoringText`); setores a evitar → essas vagas vão para o fim (nunca escondidas, `sectorHit`).
+- **Tipo de cada vaga:** `jobWorkTypes` (`src/lib/app/job-work-types.ts`) é uma interface: hoje SOJI = à hora e Tech & Startups = emprego (part-time/contrato pelo título); o APP-547 troca o interior pelos dados estruturados dos anúncios.
+- **Perfil › O que procuras** mostra objetivos, tipos (com o principal), funções escritas e setores; "Rever respostas" abre o wizard na secção "O que procuras".
 
 #### Autenticação · `v2/screens/auth/` · APP-534
 - **Mesmas ações e regras do v1** (`app-auth.ts`, convites em `app-invitation.ts`): o fluxo, os tokens, os limites e os e-mails não mudam. Só muda o formulário.

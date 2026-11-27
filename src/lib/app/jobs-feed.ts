@@ -6,6 +6,9 @@ import { canApply, type CanApply } from "./eligibility";
 import { loadTechRows, type TechRow } from "./tech-feed";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { regionsOf } from "@/lib/tech-jobs/classify";
+import { asSectors, asTitles, asWorkTypes, mainWorkType, type Sector, type WorkType } from "./profile-wizard";
+import { sectorHit, wizardScoringText, workTypeRank } from "./job-work-types";
+import { fitOrder } from "./for-you-pick";
 
 /**
  * Jobs that fit an account's profile (APP-080), used by /app/jobs, the home KPIs (APP-100) and the alerts (APP-081).
@@ -78,6 +81,10 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   reason?: MatchReason | null;
   /** Those factors as texts in the App's language, computed on the server for the v2 panel (APP-517). */
   why?: string[];
+  /** APP-546: 0 = the person's principal kind of work, 1 = another kind they asked for, null = no preference. */
+  typeRank?: 0 | 1 | 2 | null;
+  /** APP-546: in a sector the person said to avoid (goes last among fits; never hidden). */
+  avoided?: boolean;
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */
@@ -137,8 +144,13 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   const scoreBy = new Map<string, number>();
   const reasonBy = new Map<string, MatchReason>();
   let text: string | null = null;
+  // APP-546: the wizard's kinds of work, free-text titles and sectors.
+  const wanted = asWorkTypes(p?.workTypes);
+  const mainType = mainWorkType(p);
+  const avoid = asSectors(p?.sectorsAvoid);
+  const extra = p ? wizardScoringText(asTitles(p.targetTitles), asSectors(p.sectorsSeek)) : "";
   if (p && input) {
-    text = [p.headline, p.summary, ...exps.map((e) => `${e.title} ${arr<string>(e.bullets).join(" ")}`), ...skills.map((s) => s.name)].filter(Boolean).join("\n");
+    text = [p.headline, p.summary, ...exps.map((e) => `${e.title} ${arr<string>(e.bullets).join(" ")}`), ...skills.map((s) => s.name), extra].filter(Boolean).join("\n");
     const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
     for (const m of matchJobs(jobs, input.prefs, input.targetField, text)) {
       if (excluded.some((x) => m.job.company.toLowerCase().includes(x))) continue;
@@ -168,14 +180,25 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     for (const { t, score, reason } of picked)
       rows.push({ ...techBase(t), score, reason: reason ?? null, matched: score !== null, elig: p ? canApply(t, p, { platform: false }) : null });
   }
-  return sortSojiJobs(rows);
+  return sortSojiJobs(applyWizardPrefs(rows, wanted, mainType, avoid));
+}
+
+/**
+ * APP-546: a role of a kind the person did not ask for stops being a fit (it stays in Todas, never hidden); fits keep
+ * their kind rank (principal first) and the avoided-sector flag for ordering.
+ */
+export function applyWizardPrefs<T extends { source: "soji" | "tech"; title: string; company: string; matched: boolean }>(rows: T[], wanted: WorkType[], main: WorkType | null, avoid: Sector[]): (T & { typeRank: 0 | 1 | 2 | null; avoided: boolean })[] {
+  return rows.map((r) => {
+    const typeRank = workTypeRank(r, wanted, main);
+    return { ...r, typeRank, avoided: avoid.length > 0 && sectorHit(r, avoid), matched: r.matched && typeRank !== 2 };
+  });
 }
 
 /** Tier order: matched & eligible (score desc) → other eligible (newest) → not eligible (newest). Stable. */
-export function sortSojiJobs<T extends { score: number | null; matched: boolean; elig: { status: string } | null; createdAt: string }>(rows: T[]): T[] {
+export function sortSojiJobs<T extends { score: number | null; matched: boolean; elig: { status: string } | null; createdAt: string; typeRank?: 0 | 1 | 2 | null; avoided?: boolean }>(rows: T[]): T[] {
   const tier = (r: T) => (r.elig?.status === "no" ? 2 : r.matched ? 0 : 1);
   return rows
     .map((r, i) => ({ r, i }))
-    .sort((a, b) => tier(a.r) - tier(b.r) || (tier(a.r) === 0 ? (b.r.score ?? 0) - (a.r.score ?? 0) : b.r.createdAt.localeCompare(a.r.createdAt)) || a.i - b.i)
+    .sort((a, b) => tier(a.r) - tier(b.r) || (tier(a.r) === 0 ? fitOrder(a.r, b.r) : b.r.createdAt.localeCompare(a.r.createdAt)) || a.i - b.i)
     .map((x) => x.r);
 }

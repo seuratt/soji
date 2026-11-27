@@ -1,0 +1,170 @@
+/**
+ * Adaptive profile wizard (APP-546). A declarative graph: sections → steps, each step with an optional `when(answers)`.
+ * The screen, the server actions and the tests all read this one file.
+ *
+ * - The full order (`STEP_IDS`) never changes; a step that does not apply is simply not visible for that person
+ *   (e.g. "principal objective" only when more than one objective is picked).
+ * - Progress is stored as the id of the furthest completed step (`AcademyLearner.wizardAt`, "done" when finished).
+ *   Comparisons use the position in the full order, so changing an answer that hides or shows steps never moves
+ *   progress backwards.
+ * - The server lets progress move forward by at most two visible steps at a time (the CV "fill in by hand" path skips
+ *   one), so the wizard cannot be marked finished by jumping to the end.
+ *
+ * Part A (this ticket part): sections 1–2 are new; sections 3–6 keep the APP-544 screens until parts B and C.
+ */
+import type { WorkType } from "./profile-wizard";
+
+export type WizardAnswers = { goals: string[]; workTypes: WorkType[] };
+
+export type SectionId = "cv" | "search" | "where" | "experience" | "conditions" | "result";
+
+export type StepId =
+  | "cv"
+  | "goals"
+  | "goalMain"
+  | "workTypes"
+  | "workTypeMain"
+  | "roles"
+  | "sectors"
+  | "languages"
+  | "country"
+  | "experience"
+  | "availability"
+  | "rate"
+  | "equipment"
+  | "result";
+
+type StepDef = { id: StepId; section: SectionId; seconds: number; when?: (a: WizardAnswers) => boolean };
+
+/** Steps that ask an hourly figure or hourly-project gear: only when hourly projects are wanted (or nothing was picked yet). */
+const hourlyOrUnset = (a: WizardAnswers) => a.workTypes.length === 0 || a.workTypes.includes("hourly");
+
+export const STEPS: readonly StepDef[] = [
+  { id: "cv", section: "cv", seconds: 60 },
+  { id: "goals", section: "search", seconds: 12 },
+  { id: "goalMain", section: "search", seconds: 8, when: (a) => a.goals.length > 1 },
+  { id: "workTypes", section: "search", seconds: 12 },
+  { id: "workTypeMain", section: "search", seconds: 8, when: (a) => a.workTypes.length > 1 },
+  { id: "roles", section: "search", seconds: 30 },
+  { id: "sectors", section: "search", seconds: 25 },
+  { id: "languages", section: "where", seconds: 25 },
+  { id: "country", section: "where", seconds: 15 },
+  { id: "experience", section: "experience", seconds: 10 },
+  { id: "availability", section: "conditions", seconds: 20 },
+  { id: "rate", section: "conditions", seconds: 15, when: hourlyOrUnset },
+  { id: "equipment", section: "conditions", seconds: 12, when: hourlyOrUnset },
+  { id: "result", section: "result", seconds: 20 },
+];
+
+export const SECTIONS: readonly SectionId[] = ["cv", "search", "where", "experience", "conditions", "result"];
+export const STEP_IDS: readonly StepId[] = STEPS.map((s) => s.id);
+export const DONE = "done" as const;
+export type Progress = StepId | typeof DONE | null;
+
+const byId = new Map(STEPS.map((s, i) => [s.id, { ...s, index: i }]));
+export const isStepId = (v: unknown): v is StepId => typeof v === "string" && byId.has(v as StepId);
+export const sectionOf = (id: StepId): SectionId => byId.get(id)!.section;
+/** Position in the full order; "done" is past the end, null (nothing done) is before the start. */
+export const ordinal = (p: Progress): number => (p === DONE ? STEPS.length : p == null ? -1 : (byId.get(p)?.index ?? -1));
+
+/** The steps this person sees, in order. */
+export function visibleSteps(a: WizardAnswers): StepId[] {
+  return STEPS.filter((s) => !s.when || s.when(a)).map((s) => s.id);
+}
+
+/** First visible step after `from` (null = the first step); null after the last one. */
+export function nextStep(from: StepId | null, a: WizardAnswers): StepId | null {
+  const at = from == null ? -1 : ordinal(from);
+  return visibleSteps(a).find((id) => ordinal(id) > at) ?? null;
+}
+
+/** Last visible step before `from`; null on the first one. */
+export function prevStep(from: StepId, a: WizardAnswers): StepId | null {
+  const at = ordinal(from);
+  const before = visibleSteps(a).filter((id) => ordinal(id) < at);
+  return before.length ? before[before.length - 1] : null;
+}
+
+/** First visible step of a section (the Perfil "Rever respostas" links open the wizard there). */
+export const firstStepOf = (section: SectionId, a: WizardAnswers): StepId | null => visibleSteps(a).find((id) => sectionOf(id) === section) ?? null;
+
+/**
+ * The step to show on load: a valid `?step=<id>` wins if it is visible and not beyond the next step after the stored
+ * progress (any step once finished). Otherwise resume after the stored progress (finished → the first step).
+ */
+export function initialStep(search: string | null | undefined, stored: Progress, a: WizardAnswers): StepId {
+  const vis = visibleSteps(a);
+  const resume = stored === DONE ? vis[0] : (nextStep(stored, a) ?? vis[vis.length - 1]);
+  const raw = search ? new URLSearchParams(search).get("step") : null;
+  if (raw && isStepId(raw) && vis.includes(raw)) {
+    const furthest = stored === DONE ? vis[vis.length - 1] : resume;
+    if (ordinal(raw) <= ordinal(furthest)) return raw;
+  }
+  return resume;
+}
+
+/**
+ * Server rule for saving progress: forward only (in the full order), at most two visible steps past the stored
+ * progress. `target` may be "done" once the result step is within reach.
+ */
+export function progressAllowed(target: unknown, stored: Progress, a: WizardAnswers): boolean {
+  if (target !== DONE && !isStepId(target)) return false;
+  const t = ordinal(target as Progress);
+  const s = ordinal(stored);
+  if (t <= s) return false;
+  const vis = visibleSteps(a).map(ordinal);
+  if (target !== DONE && !vis.includes(t)) return false;
+  // "done" counts as one step past the last visible one.
+  const between = vis.filter((o) => o > s && o <= t).length + (target === DONE ? 1 : 0);
+  return between >= 1 && between <= 2;
+}
+
+/** Section progress for the bar and the "remaining" estimate. */
+export function sectionProgress(at: StepId, a: WizardAnswers): { section: number; sections: number; stepInSection: number; stepsInSection: number; remainingMinutes: number } {
+  const vis = visibleSteps(a);
+  const sec = sectionOf(at);
+  const inSec = vis.filter((id) => sectionOf(id) === sec);
+  const left = vis.filter((id) => ordinal(id) >= ordinal(at));
+  const seconds = left.reduce((n, id) => n + byId.get(id)!.seconds, 0);
+  return {
+    section: SECTIONS.indexOf(sec) + 1,
+    sections: SECTIONS.length,
+    stepInSection: inSec.indexOf(at) + 1,
+    stepsInSection: inSec.length,
+    remainingMinutes: Math.ceil(seconds / 60),
+  };
+}
+
+/** Completed and total visible steps (Hoje's setup banner: "Configuração: N de M"). */
+export function stepsDone(stored: Progress, a: WizardAnswers): { done: number; total: number } {
+  const vis = visibleSteps(a);
+  if (stored === DONE) return { done: vis.length, total: vis.length };
+  const s = ordinal(stored);
+  return { done: vis.filter((id) => ordinal(id) <= s).length, total: vis.length };
+}
+
+/**
+ * Progress of accounts that went through the APP-544 wizard (completed screens 0..10, old order goal · CV · work ·
+ * languages · country · availability · rate · experience · equipment · result) and have no `wizardAt` yet.
+ */
+export function fromLegacyStep(wizardStep: number | null | undefined): Progress {
+  const k = wizardStep ?? 0;
+  if (k >= 10) return DONE;
+  if (k >= 8) return "experience";
+  if (k >= 5) return "country";
+  if (k >= 4) return "languages";
+  if (k >= 3) return "roles";
+  if (k >= 1) return "goals";
+  return null;
+}
+
+/** The stored progress of an account: `wizardAt` when set, else the APP-544 counter. */
+export const storedProgress = (acc: { wizardAt?: string | null; wizardStep?: number | null }): Progress =>
+  acc.wizardAt === DONE ? DONE : isStepId(acc.wizardAt) ? acc.wizardAt : fromLegacyStep(acc.wizardStep);
+
+/** onboardingStep for the rest of the App (weekly e-mail ≥ 4, Hoje banner < 5): roles → 3, country → 4, done → 5. Never lowers it. */
+export function legacyOnboarding(progress: Progress, current: number): number {
+  const o = ordinal(progress);
+  const mapped = progress === DONE ? 5 : o >= ordinal("country") ? 4 : o >= ordinal("roles") ? 3 : 0;
+  return Math.max(current, mapped);
+}

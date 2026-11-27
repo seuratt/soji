@@ -19,7 +19,8 @@ import { pageReady } from "@/lib/app/v2-screens";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
-import { asExperience, asGoal, asStart, equipmentAnswer, initialWizardStep } from "@/lib/app/profile-wizard";
+import { asExperience, asSectors, asStart, asTitles, asWorkType, asWorkTypes, equipmentAnswer, goalsOf, mainGoal } from "@/lib/app/profile-wizard";
+import { initialStep, storedProgress } from "@/lib/app/wizard-graph";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
@@ -56,9 +57,13 @@ export default async function OnboardingPage({ params, searchParams }: { params:
     languages: arr<{ code: string; level: string }>(p?.languages),
   };
   if ((await currentUiVersion()) === "v2" && pageReady("onboarding", search)) {
-    // APP-544: the profile wizard (ten screens). The trial wording only when the free week can really start (as on Plano).
+    // APP-546: the adaptive profile wizard. The trial wording only when the free week can really start (as on Plano).
     const trialAvailable = settings.appAdmissionsOpen && ent.plan === "FREE" && !ent.granted && !account.trialUsedAt;
-    const stored = account.wizardStep ?? 0;
+    const stored = storedProgress(account);
+    const goals = goalsOf(p);
+    const workTypes = asWorkTypes(p?.workTypes);
+    const goalMain = goals.length > 1 ? mainGoal(p) : null;
+    const workTypeMain = asWorkType(p?.workTypeMain);
     return (
       <OnboardingScreen
         c={ONBOARDING_COPY[l]}
@@ -66,7 +71,7 @@ export default async function OnboardingPage({ params, searchParams }: { params:
         w={WIZARD_V2_COPY[l]}
         pc={PROFILE_COPY[l]}
         stored={stored}
-        startStep={initialWizardStep(search.toString(), stored)}
+        startStep={initialStep(search.toString(), stored, { goals, workTypes })}
         paid={ent.can("profile", "edit")}
         trialAvailable={trialAvailable}
         trial={JOBS_COPY[l].v2.panel.trial}
@@ -79,7 +84,19 @@ export default async function OnboardingPage({ params, searchParams }: { params:
         fields={fieldOpts}
         countries={countryOpts}
         languages={languageOpts}
-        initial={{ ...initialData, goal: asGoal(p?.goal), startWhen: asStart(p?.startWhen), experience: asExperience(p?.experience), equipment: equipmentAnswer(p?.equipment) }}
+        initial={{
+          ...initialData,
+          goals,
+          goalMain,
+          workTypes,
+          workTypeMain: workTypeMain && workTypes.includes(workTypeMain) ? workTypeMain : null,
+          targetTitles: asTitles(p?.targetTitles),
+          sectorsSeek: asSectors(p?.sectorsSeek),
+          sectorsAvoid: asSectors(p?.sectorsAvoid),
+          startWhen: asStart(p?.startWhen),
+          experience: asExperience(p?.experience),
+          equipment: equipmentAnswer(p?.equipment),
+        }}
       />
     );
   }

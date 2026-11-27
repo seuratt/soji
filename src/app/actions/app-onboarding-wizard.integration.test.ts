@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
- * APP-544 · profile wizard actions against the local MySQL (never a remote database):
- * - setWizardStep: forward only, two at a time, keeps onboardingStep in step;
+ * APP-544/546 · profile wizard actions against the local MySQL (never a remote database):
+ * - setWizardProgress: forward only over the step graph, two visible steps at a time, keeps onboardingStep in step;
  * - saveWizardAnswers: validated, partial (absent keys kept);
  * - wizardResult: the count equals forYouCandidates() of the same list Vagas loads (Para ti = its first 10);
  * - the data export carries the answers and the wizard progress.
@@ -21,7 +21,7 @@ vi.mock("@/lib/app/entitlements-server", () => ({
 }));
 
 import { prisma } from "@/lib/prisma";
-import { saveWizardAnswers, setWizardStep, wizardResult } from "./app-onboarding";
+import { saveWizardAnswers, setWizardProgress, wizardResult } from "./app-onboarding";
 import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { forYouCandidates, pickForYou } from "@/lib/app/for-you-pick";
 import { exportAccount } from "@/lib/app/account-data";
@@ -45,21 +45,43 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     vi.unstubAllEnvs();
   });
 
-  it("setWizardStep: forward, at most two at a time, onboardingStep follows (3, 4, 5)", async () => {
-    expect(await setWizardStep(3)).toEqual({ ok: false });
-    expect(await setWizardStep(1)).toEqual({ ok: true });
-    expect(await setWizardStep(3)).toEqual({ ok: true });
-    let a = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardStep: true, onboardingStep: true } });
-    expect(a).toEqual({ wizardStep: 3, onboardingStep: 3 });
-    expect(await setWizardStep(2)).toEqual({ ok: false });
-    for (const n of [5, 7, 9, 10]) expect(await setWizardStep(n)).toEqual({ ok: true });
-    a = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardStep: true, onboardingStep: true } });
-    expect(a).toEqual({ wizardStep: 10, onboardingStep: 5 });
+  it("setWizardProgress: forward over the visible steps, at most two at a time, onboardingStep follows (3, 4, 5)", async () => {
+    expect(await setWizardProgress("workTypes")).toEqual({ ok: false });
+    expect(await setWizardProgress("cv")).toEqual({ ok: true });
+    expect(await setWizardProgress("workTypes")).toEqual({ ok: true }); // goals + workTypes
+    expect(await setWizardProgress("goalMain")).toEqual({ ok: false }); // behind and not visible
+    expect(await setWizardProgress("roles")).toEqual({ ok: true });
+    let a = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardAt: true, wizardStep: true, onboardingStep: true } });
+    expect(a).toEqual({ wizardAt: "roles", wizardStep: 4, onboardingStep: 3 });
+    for (const s of ["languages", "country", "availability", "equipment"]) expect(await setWizardProgress(s)).toEqual({ ok: true });
+    expect(await setWizardProgress("done")).toEqual({ ok: true });
+    const b = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardAt: true, onboardingStep: true } });
+    expect(b).toEqual({ wizardAt: "done", onboardingStep: 5 });
+  });
+
+  it("saveWizardAnswers: several goals keep `goal` = principal; a principal not in the list is refused or dropped", async () => {
+    expect(await saveWizardAnswers({ goals: ["extra", "fulltime"], goalMain: "switch" })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveWizardAnswers({ goals: ["extra", "fulltime"], goalMain: "fulltime" })).toEqual({ ok: true });
+    let p = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { goal: true, goalMain: true } });
+    expect(p).toEqual({ goal: "fulltime", goalMain: "fulltime" });
+    expect(await saveWizardAnswers({ goals: ["extra"] })).toEqual({ ok: true });
+    p = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { goal: true, goalMain: true } });
+    expect(p).toEqual({ goal: "extra", goalMain: null });
+    expect(await saveWizardAnswers({ workTypes: ["hourly", "fulltime"], workTypeMain: "fulltime" })).toEqual({ ok: true });
+    expect(await saveWizardAnswers({ workTypes: ["hourly"] })).toEqual({ ok: true });
+    const w = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { workTypeMain: true } });
+    expect(w?.workTypeMain).toBeNull();
+    expect(await saveWizardAnswers({ sectorsSeek: ["ai"], sectorsAvoid: ["ai"] })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveWizardAnswers({ targetTitles: ["a", "b", "c", "d", "e", "f"] })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveWizardAnswers({ targetTitles: [" Product Designer ", "Product Designer"] })).toEqual({ ok: true });
+    const t = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { targetTitles: true } });
+    expect(typeof t?.targetTitles === "string" ? JSON.parse(t.targetTitles) : t?.targetTitles).toEqual(["Product Designer"]);
+    await prisma.proProfile.update({ where: { accountId: id }, data: { workTypes: [], targetTitles: [] } });
   });
 
   it("saveWizardAnswers: validated and partial", async () => {
-    expect(await saveWizardAnswers({ goal: "rich" })).toEqual({ ok: false, error: "invalid" });
-    expect(await saveWizardAnswers({ goal: "extra", startWhen: "now" })).toEqual({ ok: true });
+    expect(await saveWizardAnswers({ goals: ["rich"] })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveWizardAnswers({ goals: ["extra"], startWhen: "now" })).toEqual({ ok: true });
     expect(await saveWizardAnswers({ equipment: ["laptop", "laptop", "headset"] })).toEqual({ ok: true });
     expect(await saveWizardAnswers({ experience: "y1_3" })).toEqual({ ok: true });
     const p = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { goal: true, startWhen: true, experience: true, equipment: true } });
@@ -92,6 +114,15 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     expect(r?.scored).toBe(true);
   });
 
+  it("kinds of work narrow the count; the result equals the Vagas fits for the same answers", async () => {
+    await prisma.proProfile.update({ where: { accountId: id }, data: { workTypes: ["fulltime"] } });
+    const r = await wizardResult("pt");
+    const fits = forYouCandidates(await allJobsForAccount(id, "pt", { scored: true }));
+    expect(r?.count).toBe(fits.length);
+    expect(fits.every((j) => j.source === "tech")).toBe(true);
+    await prisma.proProfile.update({ where: { accountId: id }, data: { workTypes: [] } });
+  });
+
   it("free plan: count without early access, titles only", async () => {
     user.paid = false;
     const r = await wizardResult("pt");
@@ -105,6 +136,7 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
   it("export carries the answers and the progress", async () => {
     const payload = JSON.stringify(await exportAccount(id));
     expect(payload).toContain('"goal":"extra"');
-    expect(payload).toContain('"wizardStep":10');
+    expect(payload).toContain('"wizardAt":"done"');
+    expect(payload).toContain('"goals":');
   });
 });

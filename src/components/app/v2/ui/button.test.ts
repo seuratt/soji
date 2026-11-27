@@ -91,4 +91,7 @@ describe("link button target size (APP-521 QA I2)", () => {
   it("gets a 44 px touch area on phones and tablets without growing the line", () => {
     expect(CSS).toMatch(/\[data-app-w="narrow"\], \[data-app-w="compact"\]\) \.v2-btn--link:not\(\[data-loading\]\)::after \{[^}]*height: 44px/);
   });
+  it("wraps long text instead of overflowing (APP-531)", () => {
+    expect(CSS).toMatch(/\.v2-btn--link \{[^}]*white-space: normal/);
+  });
 });

@@ -46,3 +46,19 @@ const MONEY_TOOLS = /^(?:\/(?:pt|es|en))?\/app\/(?:vault|report|year|calculator|
 export function isMoneyToolPath(path: string): boolean {
   return MONEY_TOOLS.test(path);
 }
+
+/**
+ * Secondary pages that are not one of the five destinations (APP-531, then APP-532). `true` once the v2 page is complete;
+ * development: `?v2ready=billing`.
+ */
+export type V2PageKey = "billing";
+export const V2_PAGES: Readonly<Record<V2PageKey, boolean>> = {
+  billing: true, // APP-531: Plano v2 (plan block by state, subscribe, founder seat, Pro+ and packs, last invoice)
+};
+
+export function pageReady(key: V2PageKey, search?: string | URLSearchParams | null, env: string | undefined = process.env.NODE_ENV): boolean {
+  if (V2_PAGES[key]) return true;
+  if (env !== "development" || search == null) return false;
+  const raw = (typeof search === "string" ? new URLSearchParams(search) : search).get("v2ready");
+  return !!raw && (raw === "all" || raw.split(",").map((s) => s.trim()).includes(key));
+}

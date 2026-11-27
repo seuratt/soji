@@ -2196,6 +2196,8 @@
 /* ===== APP-526 · Dinheiro › Resumo (v2/screens/money/summary.tsx) ===== */
 .soji-app[data-ui="v2"] .v2-msum-hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
 @container app (max-width: 899px) { .soji-app[data-ui="v2"] .v2-msum-hero { grid-template-columns: minmax(0, 1fr); } }
+.soji-app[data-ui="v2"] .v2-msum-hero[data-single] { grid-template-columns: minmax(0, 1fr); }
+.soji-app[data-ui="v2"] .v2-msum-foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--v2-border); }
 .soji-app[data-ui="v2"] .v2-msum-figure { margin-top: 4px; overflow-wrap: anywhere; }
 .soji-app[data-ui="v2"] .v2-msum-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; }
 .soji-app[data-ui="v2"] .v2-msum-facts b { font-weight: 550; color: var(--v2-fg-2); }

@@ -102,7 +102,7 @@ export function MoneySummaryView({
 
   return (
     <>
-      <div className="v2-msum-hero">
+      <div className="v2-msum-hero" data-single={bars.length ? undefined : ""}>
         <Panel>
           <div className="v2-meta">{fill(c.received, { month: data.monthName })}</div>
           <div className="v2-money v2-msum-figure">{figure}</div>
@@ -148,18 +148,16 @@ export function MoneySummaryView({
               </Button>
             </div>
           ) : null}
+          {/* Fewer than 2 months with data: no chart panel (an empty frame), just this line in the main panel. */}
+          {!bars.length && <p className="v2-caption v2-msum-foot">{c.monthsOne}</p>}
         </Panel>
-        <Panel>
-          <div className="v2-meta">{c.months}</div>
-          {bars.length ? (
-            <>
-              <BarChart items={bars} ariaLabel={barChartSummary(c.monthsChart, bars)} />
-              {s.monthsWithData < 12 && data.firstMonthName && <p className="v2-caption v2-msum-help">{fill(c.monthsSince, { month: data.firstMonthName })}</p>}
-            </>
-          ) : (
-            <p className="v2-caption v2-msum-help">{c.monthsOne}</p>
-          )}
-        </Panel>
+        {bars.length > 0 && (
+          <Panel>
+            <div className="v2-meta">{c.months}</div>
+            <BarChart items={bars} ariaLabel={barChartSummary(c.monthsChart, bars)} />
+            {s.monthsWithData < 12 && data.firstMonthName && <p className="v2-caption v2-msum-help">{fill(c.monthsSince, { month: data.firstMonthName })}</p>}
+          </Panel>
+        )}
       </div>
 
       <Section

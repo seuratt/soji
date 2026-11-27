@@ -20,8 +20,11 @@ import { toSearchParams } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
-  return { title: FINANCE_COPY[appLocale((await params).locale)].title };
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Search> }) {
+  const l = appLocale((await params).locale);
+  // APP-526: the v2 page is "Dinheiro" (three tabs); v1 keeps "Finanças".
+  const v2 = (await currentUiVersion()) === "v2" && screenReady("money", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS);
+  return { title: v2 ? MONEY_V2_COPY[l].title : FINANCE_COPY[l].title };
 }
 
 type Search = { m?: string; add?: string; work?: string; goal?: string; tab?: string } & Record<string, string | string[] | undefined>;

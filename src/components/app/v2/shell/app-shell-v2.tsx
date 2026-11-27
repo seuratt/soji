@@ -35,6 +35,9 @@ import { NotificationsBellV2 } from "./notifications-bell-v2";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
 import { getJobsNewCount } from "@/app/actions/app-jobs-badge";
+import { TipsProvider, useTip } from "../hooks/tips";
+import { Tip } from "../ui/tip";
+import { TIPS_COPY, cmdkLabel } from "@/lib/app/copy-tips-v2";
 
 /**
  * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
@@ -72,6 +75,8 @@ export type AppShellV2Props = {
    * the ⌘K tools the plan cannot open, shown with a lock. null/absent on paid plans.
    */
   upgrade?: (UpgradeConfig & { lockedTools: string[] }) | null;
+  /** APP-536: first-visit tips the account already saw (AcademyLearner.uiTips) and a hashed key for the browser counters. */
+  tips?: { seen: string[]; accountKey: string } | null;
   signOut: () => Promise<void>;
   /**
    * v1 section tabs over v1 page content. Shown only while the current destination's v2 screen is not live
@@ -161,7 +166,9 @@ export function AppShellV2(props: AppShellV2Props) {
   return (
     <UpgradeProvider config={props.upgrade ?? null}>
       <CaptureProvider labels={c.capture}>
-        <ShellFrame {...props} />
+        <TipsProvider seen={props.tips?.seen ?? []} accountKey={props.tips?.accountKey ?? "anon"} todayPath={props.base}>
+          <ShellFrame {...props} />
+        </TipsProvider>
       </CaptureProvider>
     </UpgradeProvider>
   );
@@ -193,6 +200,11 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   const { openCapture } = useCapture();
   useDeviceClass(shellRef);
   const jobsNew = useJobsNewCount(counts.jobsNew === true, locale);
+  // APP-536: shell-wide tips — "N para registar" on the 2nd visit to Hoje, "⌘K" from the 3rd session (desktop keyboard only).
+  const tipsCopy = TIPS_COPY[appLocale(locale)];
+  const atToday = pathname.replace(/\/$/, "") === base.replace(/\/$/, "");
+  const captureTip = useTip("capture-key", {}, { enabled: atToday && !collapsed });
+  const cmdkTip = useTip("cmdk");
 
   // Route change: focus the main region (without scrolling) so keyboard and screen-reader users start at the new page.
   // Compares with the previous path (not a "first render" flag), so React StrictMode's double effect never steals focus on load.
@@ -224,10 +236,12 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             </span>
           </div>
           <SideTip label={c.capture.register} show={collapsed}>
-            <Button className="v2-side-register" block onClick={() => openCapture()} aria-label={collapsed ? c.capture.register : undefined}>
-              <Plus aria-hidden="true" />
-              <span className="v2-side-label">{c.capture.register}</span>
-            </Button>
+            <Tip open={captureTip.open} onClose={captureTip.close} onShow={captureTip.announce} text={tipsCopy.tips["capture-key"]} closeLabel={tipsCopy.close} side="right" align="start">
+              <Button className="v2-side-register" block onClick={() => openCapture()} aria-label={collapsed ? c.capture.register : undefined}>
+                <Plus aria-hidden="true" />
+                <span className="v2-side-label">{c.capture.register}</span>
+              </Button>
+            </Tip>
           </SideTip>
           <nav className="v2-side-nav" aria-label={c.nav.label}>
             {destinations(base).map((d) => {
@@ -273,11 +287,13 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
               <PanelLeft aria-hidden="true" />
             </Button>
             <span className="v2-top-title">{title}</span>
-            <button type="button" className="v2-search" onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
-              <Search aria-hidden="true" />
-              <span className="v2-search-text">{c.top.search}</span>
-              <kbd className="v2-kbd">⌘K</kbd>
-            </button>
+            <Tip open={cmdkTip.open} onClose={cmdkTip.close} onShow={cmdkTip.announce} text={tipsCopy.tips.cmdk.replace("{key}", cmdkTip.open ? cmdkLabel() : "⌘K")} closeLabel={tipsCopy.close} side="bottom" align="start">
+              <button type="button" className="v2-search" onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
+                <Search aria-hidden="true" />
+                <span className="v2-search-text">{c.top.search}</span>
+                <kbd className="v2-kbd">⌘K</kbd>
+              </button>
+            </Tip>
             <span className="v2-top-sp" />
             <Button variant="icon" className="v2-top-search" aria-label={c.top.searchShort} onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
               <Search aria-hidden="true" />

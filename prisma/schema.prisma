@@ -558,6 +558,8 @@ model AcademyLearner {
   waitlistAt       DateTime?
   /// App e-mail choices (APP-130): { reminders: bool, weeklyMatch: bool }. Missing = on. Billing e-mails are always sent.
   emailPrefs       Json?
+  /// APP-536: first-visit tips and celebrations already shown, { seen: string[], celebrated: string[] }. Null = none yet.
+  uiTips           Json?
   /// Currency the finance screens add everything up in (APP-221).
   financeCurrency  String    @default("EUR") @db.VarChar(3)
   /// CV AI (spec CV IA §11): first time the person agreed to send a CV (no name or contacts) to an AI service.

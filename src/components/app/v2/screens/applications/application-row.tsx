@@ -6,6 +6,8 @@ import { Row } from "@/components/app/v2/ui/row";
 import { Button } from "@/components/app/v2/ui/button";
 import { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/app/v2/ui/menu";
 import { StatusDot } from "@/components/app/v2/ui/count-filters";
+import { Tip } from "@/components/app/v2/ui/tip";
+import type { TipBinding } from "@/components/app/v2/hooks/tips";
 import { fmtDate, fmtTime } from "@/lib/app/format";
 import { moveTargets, statusNote, STATUS_DOT, type AppsRow } from "@/lib/app/applications-view";
 import type { ApplicationStatus } from "@/lib/app/profile-schema";
@@ -40,6 +42,7 @@ export function ApplicationRow({
   onRemove,
   onOpenJob,
   onOpen,
+  statusTip,
 }: {
   row: AppRowData;
   c: C;
@@ -54,6 +57,8 @@ export function ApplicationRow({
   onOpenJob: (href: string) => void;
   /** Opens the application panel (`?app=id`, APP-520). */
   onOpen: (row: AppRowData) => void;
+  /** APP-536: the "change the status here" tip, pointing at this row's status button (first row only). */
+  statusTip?: TipBinding;
 }) {
   const t = c.v2;
   const note = statusNote(row, now);
@@ -68,6 +73,20 @@ export function ApplicationRow({
   const meta = [row.company, fmtDate(row.lastChangeAt, "list", locale, { timeZone, now }), noteNode].filter(Boolean) as React.ReactNode[];
   const status = c.status[row.status];
 
+  const statusTrigger = (
+    <MenuTrigger asChild>
+      <Button variant="secondary" size="sm" className="v2-app-status justify-between @min-[560px]/app:min-w-[136px]" aria-label={`${status}, ${t.changeStatus}`}>
+        {/* Below 560 px the group header already names the stage: the button keeps its dot and chevron and the
+            title gets the room (the stage stays in the accessible name). */}
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <StatusDot tone={STATUS_DOT[row.status]} />
+          <span className="v2-hide-narrow">{status}</span>
+        </span>
+        <ChevronDown aria-hidden />
+      </Button>
+    </MenuTrigger>
+  );
+
   return (
     <Row
       data-app-id={row.id}
@@ -77,17 +96,7 @@ export function ApplicationRow({
       onClick={() => onOpen(row)}
       trailing={
         <Menu>
-          <MenuTrigger asChild>
-            <Button variant="secondary" size="sm" className="v2-app-status justify-between @min-[560px]/app:min-w-[136px]" aria-label={`${status}, ${t.changeStatus}`}>
-              {/* Below 560 px the group header already names the stage: the button keeps its dot and chevron and the
-                  title gets the room (the stage stays in the accessible name). */}
-              <span className="inline-flex min-w-0 items-center gap-1.5">
-                <StatusDot tone={STATUS_DOT[row.status]} />
-                <span className="v2-hide-narrow">{status}</span>
-              </span>
-              <ChevronDown aria-hidden />
-            </Button>
-          </MenuTrigger>
+          {statusTip ? <Tip {...statusTip} side="bottom" align="end">{statusTrigger}</Tip> : statusTrigger}
           <StatusMenuContent status={row.status} c={c} onSelect={(to) => onMove(row, to)} />
         </Menu>
       }

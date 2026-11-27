@@ -67,10 +67,9 @@ export default async function AppHome({
   const ac = APPLICATIONS_COPY[l];
   const { account, ent } = await currentAccess();
   if (!account) return null;
-  // APP-521: Hoje v2 for paid and read-only plans once Hoje is marked ready (APP-523 flips V2_SCREENS.today and adds the
-  // free plan; development: `?v2ready=today`). The free plan keeps the v1 home until then.
+  // Hoje v2 (APP-521/522/523) for every plan once Hoje is ready (V2_SCREENS.today, APP-523; development: `?v2ready=`).
+  // The free plan gets the set-up banner, its own tasks and recent real jobs with the value hidden (R4.4).
   if (
-    (ent.paid || ent.readOnly) &&
     (await currentUiVersion()) === "v2" &&
     screenReady("today", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS)
   ) {

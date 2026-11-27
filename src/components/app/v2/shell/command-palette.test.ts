@@ -111,3 +111,36 @@ describe("shortcut guards (APP-514 QA F2)", () => {
     expect(typingTarget({ target: null })).toBe(false);
   });
 });
+
+describe("paletteEntries · free plan locks (APP-523)", () => {
+  const c = SHELL_COPY.pt;
+  it("keeps locked tools visible with `locked`, never drops them", () => {
+    const all = paletteEntries(c, "/pt/app");
+    const locked = paletteEntries(c, "/pt/app", [], ["platforms", "interview", "compareJobs"]);
+    expect(locked.length).toBe(all.length);
+    const byId = Object.fromEntries(locked.map((e) => [e.id, e]));
+    expect(byId["t-platforms"]).toMatchObject({ locked: true });
+    expect(byId["t-interview"]).toMatchObject({ locked: true });
+    expect(byId["t-compareJobs"]).toMatchObject({ locked: true });
+    expect(byId["t-calculator"]).not.toHaveProperty("locked");
+    expect(byId["t-cvCheck"]).not.toHaveProperty("locked");
+  });
+  it("maps every paid tool to a plan feature and has the lock copy in every language", async () => {
+    const { TOOL_FEATURE } = await import("./palette-items");
+    expect(Object.keys(TOOL_FEATURE)).toEqual(expect.arrayContaining(["platforms", "calendar", "interview", "cvVersions", "compareJobs"]));
+    for (const l of ["en", "pt", "es"] as const) expect(SHELL_COPY[l].palette.locked).toMatch(/Pro/);
+  });
+});
+
+describe("upsell copy (APP-523 QA I1, M1, M5)", () => {
+  it("has a plain 'Pro' lock meta for used trials and an honest trial dialog in every language", async () => {
+    const { JOBS_COPY } = await import("@/lib/app/copy-jobs");
+    for (const l of ["en", "pt", "es"] as const) {
+      expect(SHELL_COPY[l].palette.lockedPro).toBe("Pro");
+      const t = JOBS_COPY[l].v2.panel.trial;
+      expect(t.body).not.toMatch(/Cancel|Cancelas|Cancelas cuando/i);
+      expect(t.body).toMatch(/7/);
+      expect(t.waitlisted.length).toBeGreaterThan(20);
+    }
+  });
+});

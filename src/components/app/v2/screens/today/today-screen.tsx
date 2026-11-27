@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AlarmClock, CalendarClock, Clock, ListChecks, Send, Sparkles, UserRoundCheck } from "lucide-react";
+import { AlarmClock, Bookmark, CalendarClock, Clock, FileCheck, ListChecks, Send, Sparkles, UserRoundCheck } from "lucide-react";
+import { Banner } from "@/components/app/v2/ui/banner";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
 import { StatStrip, type StatItem } from "@/components/app/v2/ui/stat-strip";
 import { Section } from "@/components/app/v2/ui/section";
@@ -23,13 +24,16 @@ export type TodayData = {
   locale: string;
   greeting: string;
   state: Segment[];
+  /** APP-523 · free plan, until onboarding is done: "Configuração: N de 5 passos" + bar + Continuar (the page's primary). */
+  setup: { label: string; title: string; progress: number; cta: string; href: string } | null;
+  /** null on the free plan (APP-523, prototype: no numbers until there is something to count). */
   stats: {
     label: string;
     active: { label: string; value: number; sub?: string; href: string };
     interviews: { label: string; value: number; sub?: string; href: string };
     /** `cents` null = nothing logged this month and no goal: the value shows "–". */
     earnings: { label: string; cents: number | null; currency: string; sub?: string; progress?: number; progressLabel?: string; href: string };
-  };
+  } | null;
   todo: { title: string; meta: string; seeAll: string; seeLess: string; empty: string };
   /** Every task, already sorted by urgency (`pickTasks`). The screen shows the first 5. */
   tasks: TodayTask[];
@@ -45,7 +49,12 @@ export type TodayData = {
     days: { date: string; isToday: boolean; weekday: string; day: string; full: string; events: { id: string; kind: WeekKind; text: string; href?: string }[] }[];
   } | null;
   /** APP-522 · Vagas para ti: the first 4 picks (no score on the row). */
-  forYou: { title: string; seeAll: string; allHref: string; empty: string; emptyLink: string; emptyHref: string; now: string; jobs: SojiJob[]; total: number } | null;
+  forYou: {
+    title: string; seeAll: string; allHref: string; empty: string; emptyLink: string; emptyHref: string; now: string; jobs: SojiJob[]; total: number;
+    /** APP-523 · free plan: rows locked (no eligibility, no score) and the invite row to the 7 free days at the end. */
+    locked?: boolean;
+    invite?: { title: string; meta: string; trial: string; pro: string };
+  } | null;
   /** APP-522 · Academy: the module of the next step, only with access. */
   academy: { title: string; module: string; meta: string; href: string } | null;
 };
@@ -57,6 +66,8 @@ const ICON: Record<TodayTaskKind, { icon: React.ReactNode; tone: "neutral" | "br
   prep: { icon: <Sparkles />, tone: "brand" },
   hours: { icon: <Clock />, tone: "neutral" },
   picks: { icon: <ListChecks />, tone: "brand" },
+  save: { icon: <Bookmark />, tone: "brand" },
+  cvcheck: { icon: <FileCheck />, tone: "neutral" },
   setup: { icon: <ListChecks />, tone: "neutral" },
   profile: { icon: <UserRoundCheck />, tone: "neutral" },
 };
@@ -83,7 +94,7 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
   const shown = expanded ? tasks : tasks.slice(0, TODAY_TASKS_MAX);
   const more = tasks.length > TODAY_TASKS_MAX;
 
-  const items: StatItem[] = [
+  const items: StatItem[] = !stats ? [] : [
     { label: stats.active.label, value: stats.active.value, sub: stats.active.sub, href: stats.active.href },
     { label: stats.interviews.label, value: stats.interviews.value, sub: stats.interviews.sub, href: stats.interviews.href },
     {
@@ -99,7 +110,7 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
 
   const main = (
     <div className="flex min-w-0 flex-col">
-      <StatStrip aria-label={stats.label} items={items} />
+      {stats && <StatStrip aria-label={stats.label} items={items} />}
       <Section
         title={todo.title}
         meta={tasks.length ? todo.meta : undefined}
@@ -145,6 +156,16 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
   return (
     <>
       <PageHeader variant="greeting" title={data.greeting} description={<StateLine segments={data.state} />} />
+      {data.setup && (
+        <Banner
+          aria-label={data.setup.label}
+          icon={<ListChecks />}
+          title={data.setup.title}
+          progress={data.setup.progress}
+          progressLabel={data.setup.title}
+          action={{ label: data.setup.cta, href: data.setup.href }}
+        />
+      )}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-7 @min-[900px]/app:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] @min-[900px]/app:items-start">
         {main}
         {aside != null && <div className="flex min-w-0 flex-col">{aside}</div>}

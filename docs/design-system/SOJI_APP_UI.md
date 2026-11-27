@@ -287,6 +287,17 @@ import { PageHeader, BackLink, type PageAction, type PageMenuAction } from "@/co
 - **Quando usar:** para agrupar conteúdo da página.
 - **Quando não usar:** como cartão, porque não tem fundo de propósito.
 
+#### Banner · `v2/ui/banner.tsx` · APP-523
+```tsx
+<Banner aria-label="Configuração da conta" icon={<ListChecks />} title="Configuração: 3 de 5 passos" progress={60} progressLabel="3 de 5 passos" action={{ label: "Continuar", href: "/pt/app/onboarding" }} />
+```
+- **Props:** `icon`, `title`, `progress?` (0–100, desenha uma barra com `role="progressbar"`), `progressLabel?`, `action?` (`{ label, href? | onClick? }`), `aria-label?`, `className?`.
+- **O que é:** uma faixa em brand-soft, raio 14, sem borda nem sombra, para a primeira coisa que a página pede (a configuração do Grátis em Hoje). A ação é o **primário da página**: enquanto o Banner está visível, nada mais na página é um botão índigo cheio (a nota da sidebar também se esconde).
+- **Quando não usar:** avisos de sistema (são `toast`), convites ao Pro numa lista (são a linha de convite, `Row className="v2-row--invite"`), ou dois Banners na mesma página.
+
+#### Linha de convite · `Row className="v2-row--invite"` · APP-523
+- No fim de uma lista, para o upsell do Grátis: borda de cima tracejada (`--v2-border-control`), fundo surface-2, `RowIcon` sparkles brand, título e meta honestos e uma só ação de texto (`actionLabel`, "7 dias grátis"; continua visível no telemóvel). O clique chama `useUpgrade().open()` (ver Trial abaixo). Nunca um botão cheio.
+
 #### List · `v2/ui/list.tsx` e Panel · `v2/ui/panel.tsx`
 ```tsx
 <List>{items.map((j) => <Row key={j.id} … />)}</List>
@@ -588,6 +599,15 @@ import { FloatingBar } from "@/components/app/v2/ui/floating-bar";
 - **Quando usar:** ações sobre uma seleção de vários itens (comparar vagas; no futuro, mover várias candidaturas). **Quando não usar:** a ação principal do ecrã (é o `PageHeader`) ou avisos (é o `toast`).
 
 <a id="vazios"></a>
+#### Trial · `v2/trial/trial-dialog.tsx` · APP-523
+```tsx
+const upgrade = useUpgrade();
+<Button variant="link" onClick={() => upgrade.open()}>7 dias grátis</Button>
+```
+- **`TrialDialog({ open, onOpenChange, t, errors })`:** o único diálogo "7 dias de Pro, grátis" da App (painel da vaga, Hoje, ⌘K). Primário "Começar 7 dias grátis" chama a action `startTrial` (sem cartão) e atualiza a página; ghost "Agora não". Texto honesto (o que o Pro mostra; "Sem cartão. Acaba sozinho ao fim de 7 dias, sem pagamento."; nunca promessas de resultados, R8). Se a action devolve `full` (lugares do teste esgotados), a conta já ficou na lista de espera e o aviso diz isso (`t.waitlisted`). `returnFocus?` diz para onde volta o foco quando quem abriu já não existe (o ⌘K fecha-se antes: volta ao botão de pesquisa do topo). Tipo do texto: `TrialCopy` (`JOBS_COPY[l].v2.panel.trial`).
+- **`UpgradeProvider({ config, children })`** montado pelo shell para Grátis e só leitura (`config` null nos planos pagos; tipo `UpgradeConfig`: `trialAvailable`, `billingHref`, `t`, `errors`). **`useUpgrade()`** devolve `{ open, trialAvailable }`: com a semana grátis por usar abre o diálogo; já usada, vai para a página do plano. Fora do provider (kit, testes) não faz nada.
+- **⌘K:** as ferramentas pagas (`TOOL_FEATURE` em `v2/shell/palette-items.ts`: Dinheiro e as suas ferramentas, Agenda, Treino de entrevista, Versões de CV, Comparar vagas) aparecem no Grátis com cadeado e "Pro · 7 dias grátis" (só "Pro" quando a semana grátis já foi usada ou acabou, e aí levam à página do plano), e escolhê-las abre o `useUpgrade()`. Nunca escondidas, nunca cinzentas. O mesmo para a linha de convite: "7 dias grátis" ou "Ver o Pro".
+
 ### Vazios e carregamento · kit `#vazios`
 
 #### EmptyState · `v2/ui/empty-state.tsx`
@@ -849,8 +869,9 @@ O `MoveMenu` entra na linha como `hoverActions={<MoveMenu … />}`. Na lista, `n
 
 ### 7.6 Grátis e Pro
 - **Valor escondido, dados reais:** os títulos das vagas são reais; a elegibilidade usa `EligibilityIcon status="locked"`.
-- **Um só primário índigo por ecrã:** os convites ao trial são `variant="link"`.
+- **Um só primário índigo por ecrã:** os convites ao trial são `variant="link"`. Conta-se o conteúdo da página (cabeçalho, corpo, painéis e diálogos abertos); o "Registar" do shell (sidebar no computador, + no telemóvel) é uma ação global de navegação, igual em todos os ecrãs, e fica fora da contagem (decisão do Lead, APP-523 QA M4).
 - **Nada de pré-visualizações desfocadas:** o `LockedPreview` está proibido.
+- **Um só caminho de upsell:** `useUpgrade().open()` (diálogo do trial, ou o plano com a semana já usada). Convites em lista: linha de convite; topo de página: `Banner` só para a configuração.
 
 ### 7.7 Ecrã estreito
 Pelo espaço da coluna de conteúdo (`@container app`, < 560 px):
@@ -955,7 +976,7 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **Forçar cada estado para capturas:** `scripts/ux/job-panel-states.mjs` (só base de dados local) explica que vaga e conta mostra cada estado e, com `up [running] [pro] [listing]` / `down`, cria e repõe exatamente: uma preparação RUNNING na conta trial (estados `running` e `quota`), a semana grátis usada na conta Grátis (`pro`) e o switch `job_prep_enabled` desligado (`listing`). O `report.json` do banco de capturas junta as várias corridas na mesma pasta (`runs` + capturas).
 - Dados: `SojiJob` (`src/lib/app/jobs-feed.ts`) traz agora `location` e `remote`. Regras puras em `src/lib/app/format-pay.ts` e `src/lib/app/job-row.ts`, com testes.
 
-**Hoje** · `v2/screens/today/` · APP-521 (APP-522 e APP-523 completam; `V2_SCREENS.today` liga no APP-523; em desenvolvimento `?v2ready=today`)
+**Hoje** · `v2/screens/today/` · APP-521/522/523 (`V2_SCREENS.today` ligado no APP-523, todos os planos)
 - `TodayScreen({ data, jobsCopy })`: `PageHeader variant="greeting"` ("Bom dia/Boa tarde/Boa noite, {nome}", pela hora local da conta: 05–11 · 12–19 · resto; `dayPart`/`localHour`) com a linha de estado "{Dia}, 26 de novembro · **N coisas** para hoje e **M vagas novas** para ti." (`stateLine`: só as partes com valor; nada → "Está tudo em dia."; vagas novas = vagas para ti com menos de 72 h, `isFreshJob`), depois `StatStrip` e "Para fazer".
 - Grelha: uma coluna no telemóvel, por esta ordem: números, Para fazer, Vagas para ti, Esta semana, Academy; a partir de 900 px `minmax(0,1.7fr) minmax(0,1fr)` (utilitários `@min-[900px]/app:`), com Vagas para ti no fim da coluna principal e Esta semana + Academy na lateral.
 - `StatStrip` com 3 números, cada um leva ao destino: Candidaturas ativas ("N com resposta", ou "N guardadas" sem respostas), Entrevistas e testes (sempre com meta, para os três números ficarem iguais: "próxima: agora" (até 30 min depois do início) · "hoje, 15:00" · "amanhã, 15:00" · "sáb, 28 nov, 10:00", "sem data marcada" quando há candidaturas em Teste ou Entrevista mas nenhuma data à frente, ou "nenhuma marcada" quando o número é 0 (QA I2 do APP-522); só candidaturas em Teste ou Entrevista e eventos que ainda não passaram, o mesmo filtro do número, `nextLiveEvent`/`isLiveEvent`, QA I1), Ganhos de {mês} (`fmtMoney`; com meta, barra + "80 % de 2 000,00 €" e `progressLabel` "80 % da meta de 2 000,00 €"; sem meta, "Definir meta", e o item leva diretamente ao diálogo da meta em Dinheiro (`/finance?goal=1`, QA M3); sem nada no mês nem meta, "–" e "Regista os teus ganhos"). Os números aparecem já no valor final (decisão de 26/11, `useCountUp`): o critério do ticket "números contam ao entrar" fica substituído por essa regra.
@@ -964,7 +985,8 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - **Vagas para ti** (`ForYou`, `for-you.tsx`, APP-522): as 4 primeiras de `pickForYou` (as mesmas de Vagas › Para ti, nunca uma "não podes"), `JobRow` sem checkbox e sem pontuação; cada linha é uma ligação para `/jobs?job=<slug>` (o painel abre em Vagas: um só painel, e voltar regressa a Hoje). "Ver as N" → Vagas. Sem vagas: "As vagas para ti chegam segunda às 08:00." + "Ver todas as vagas" (`/jobs?view=all`).
 - **Academy** (`AcademyRow`, `academy-row.tsx`, APP-522): uma linha com o módulo do próximo passo por fazer ("Módulo 3 de 6 · 12 min") → `/academy`. Só com a Academy aberta (`academyVisible`) e com acesso (`ent.can("academy")` ou curso comprado); com tudo feito, não aparece.
 - **Vagas novas na sidebar** (APP-522, vindo do APP-514/515): `freshForYouCount` (`src/lib/app/for-you-badge.ts`) conta as vagas para ti com menos de 72 h (a regra do chip "Nova"); o número carrega depois de a página aparecer (server action `getJobsNewCount`, chamada pelo shell; o layout recebe só `counts.jobsNew: boolean`), para nenhuma página esperar pela lista pontuada (QA M3); fica em cache por conta e língua 5 minutos e depois serve o valor antigo enquanto atualiza em segundo plano (`cachedFreshForYouCount`). Só planos com pontuação. Não aparece na barra inferior do telemóvel.
-- Saíram de Hoje v2: calendário mensal, funil, "Trabalhos ativos" e o KPI "Próximas vagas para ti" (a informação vai para Esta semana, APP-522). O Grátis continua no Hoje v1 até ao APP-523.
+- **Grátis** (APP-523, decisão R4.4 "dados reais, valor escondido"): até a configuração acabar, a linha de estado é "Vamos pôr a tua procura a andar. Faltam N passos." e aparece o `Banner` "Configuração: N de 5 passos" com "Continuar" (`/onboarding`), o primário da página (a tarefa "Termina a configuração" sai, para não repetir). Sem números (`stats` null, como no protótipo). Para fazer do Grátis: "Guarda as vagas que te interessam" (sem nenhuma guardada) → Vagas, "Faz o CV check grátis" ("X de 3 este mês", só com verificações por usar) → `/cv-check` (passa para Perfil quando o Perfil v2 existir), e lembretes/seguimentos se houver. Sem pontuação (Grátis, só leitura ou expirado; a regra é `!ent.can("alerts")`, QA I2), a secção chama-se "Vagas recentes" (`loadRecentFree`): as 5 vagas reais mais recentes de Todas (lista pública, sem pontuação), `JobRow locked`, e no fim a linha de convite "Porque te servem, e CV + mensagem com IA" com "7 dias grátis" (ou "Ver o Pro" com a semana já usada). Vazio: "Não há vagas novas agora." (nunca a promessa de segunda às 08:00).
+- Saíram de Hoje v2: calendário mensal, funil, "Trabalhos ativos" e o KPI "Próximas vagas para ti" (a informação vai para Esta semana, APP-522). `V2_SCREENS.today` ligado no APP-523: Hoje v2 para todos os planos.
 
 **Candidaturas** · `v2/screens/applications/` · APP-519/520 (decisão R3.2: lista agrupada por omissão em todas as larguras; o quadro só a partir de 900 px, por escolha)
 - `ApplicationsScreen` (`applications-screen.tsx`): `PageHeader` ("Candidaturas"; descrição "Tudo o que guardaste ou a que te candidataste." ou, no Grátis, "X de 15 candidaturas ativas no plano Grátis." e, a 15/15, a explicação de como juntar outra; primário "+ Candidatura" → `openCapture("candidatura")`, que explica o limite do Grátis, nunca um botão cinzento; ⋯ com Agenda, Treino de entrevista (planos pagos), Importar candidaturas e Exportar CSV) → `CountFilters` com os 6 estados vivos (Guardada, Candidatada, Teste, Entrevista, Oferta, A trabalhar), cada um um filtro `?st=` (`pushState`: voltar desfaz) → pesquisa `?q=` (`Input` com lupa e ×, 250 ms, `replaceState`, Esc limpa) → grupos.

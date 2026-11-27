@@ -620,6 +620,19 @@
 .soji-app[data-ui="v2"] .v2-list:has(.v2-row-hover) .v2-row:not(:has(.v2-row-hover)):not(:has(.v2-row-end)) .v2-row-main { margin-right: calc(var(--v2-row-hover-w) + 8px); }
 /* Action label beside the chevron ("Escrever", "Registar"): hidden on narrow screens so the title has room. */
 .soji-app[data-ui="v2"] .v2-row-action { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--v2-brand-text); white-space: nowrap; }
+/* APP-523 · invite row (upsell at the end of a list): dashed top border, surface-2, and its action text stays visible on
+   phones (it is the reason for the row). */
+.soji-app[data-ui="v2"] .v2-row.v2-row--invite { border-top: 1px dashed var(--v2-border-control); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-row.v2-row--invite[data-interactive]:hover { background: var(--v2-surface-3); }
+.soji-app[data-ui="v2"] .v2-row.v2-row--invite .v2-row-action.v2-hide-narrow { display: inline !important; }
+.soji-app[data-ui="v2"] .v2-row.v2-row--invite .v2-row-title { white-space: normal; overflow: visible; text-overflow: clip; }
+/* APP-523 · Banner: one strip in brand-soft for the first thing a page asks (free set-up on Hoje). */
+.soji-app[data-ui="v2"] .v2-banner { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 24px; border-radius: var(--v2-r-lg); background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-banner-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--v2-surface); color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-banner-icon svg { width: 20px; height: 20px; }
+.soji-app[data-ui="v2"] .v2-banner-body { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-banner-bar { display: block; height: 6px; margin-top: 8px; border-radius: 6px; background: var(--v2-surface); overflow: hidden; }
+.soji-app[data-ui="v2"] .v2-banner-bar > i { display: block; width: 100%; height: 100%; border-radius: 6px; background: var(--v2-brand); transform-origin: left center; transition: transform var(--v2-dur-base) var(--v2-ease-out); }
 .soji-app[data-ui="v2"] .v2-row-chevron {
   width: 18px;
   height: 18px;

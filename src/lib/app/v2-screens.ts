@@ -12,7 +12,7 @@ import type { DestinationKey } from "@/components/app/v2/shell/nav-config";
  * destination stay off (their targets, e.g. `/finance?tab=platforms`, only exist in the v2 screen).
  */
 export const V2_SCREENS: Readonly<Record<DestinationKey, boolean>> = {
-  today: false,
+  today: true, // APP-523: Hoje v2 complete (top, week, for you, Academy, free plan)
   jobs: true, // APP-518: Vagas v2 complete (list, bar, panel, compare)
   applications: true, // APP-520: Candidaturas v2 complete (list, board, panel, import)
   money: false,

@@ -29,12 +29,14 @@ import {
   UserRoundCheck,
   Wallet,
   ArrowLeftRight,
+  Lock,
   type LucideIcon,
 } from "lucide-react";
 import { CommandDialog, commandMatches, type CommandGroup } from "../ui/command-dialog";
 import { useCapture } from "../capture/capture-provider";
 import { isSearchShortcut, modalLayerOpen } from "../hooks/shortcuts";
 import { paletteEntries } from "./palette-items";
+import { useUpgrade } from "../trial/trial-dialog";
 import { searchApplications } from "@/app/actions/app-search";
 import { captureSojiJobs, type CaptureJob } from "@/app/actions/app-capture";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
@@ -77,15 +79,20 @@ const ICON: Record<string, LucideIcon> = {
   help: LifeBuoy,
 };
 
+/** The visible top-bar search button (desktop field or mobile magnifier): focus returns there after ⌘K → trial dialog. */
+const paletteTrigger = () =>
+  [...document.querySelectorAll<HTMLElement>(".v2-search, .v2-top-search")].find((el) => el.offsetParent !== null) ?? null;
+
 const icon = (k: string) => {
   const I = ICON[k] ?? Search;
   return <I />;
 };
 
-export function CommandPaletteV2({ locale, base, hidden = [] }: { locale: string; base: string; hidden?: string[] }) {
+export function CommandPaletteV2({ locale, base, hidden = [], locked = [] }: { locale: string; base: string; hidden?: string[]; locked?: string[] }) {
   const c = SHELL_COPY[appLocale(locale)];
   const router = useRouter();
   const { openCapture } = useCapture();
+  const upgrade = useUpgrade();
   const [open, setOpen] = React.useState(false);
   const [q, setQ] = React.useState("");
   const [jobs, setJobs] = React.useState<CaptureJob[] | null>(null);
@@ -139,7 +146,7 @@ export function CommandPaletteV2({ locale, base, hidden = [] }: { locale: string
     };
   }, [open, searching, term]);
 
-  const entries = React.useMemo(() => paletteEntries(c, base, hidden), [c, base, hidden]);
+  const entries = React.useMemo(() => paletteEntries(c, base, hidden, locked), [c, base, hidden, locked]);
 
   const groups = React.useMemo<CommandGroup[]>(() => {
     const go = (href: string) => () => router.push(href);
@@ -159,8 +166,10 @@ export function CommandPaletteV2({ locale, base, hidden = [] }: { locale: string
           id: e.id,
           label: e.label,
           keywords: e.keywords,
-          icon: icon(e.icon),
-          onSelect: "capture" in e ? () => openCapture(e.capture) : e.keepQuery ? goKeep(e.href) : go(e.href),
+          // A paid tool on a plan that cannot open it: lock + "Pro", and the shared trial dialog (APP-523).
+          icon: "locked" in e && e.locked ? <Lock /> : icon(e.icon),
+          ...("locked" in e && e.locked ? { description: upgrade.trialAvailable ? c.palette.locked : c.palette.lockedPro } : {}),
+          onSelect: "capture" in e ? () => openCapture(e.capture) : "locked" in e && e.locked ? () => upgrade.open({ returnFocus: paletteTrigger }) : e.keepQuery ? goKeep(e.href) : go(e.href),
         }));
     const jobItems = searching
       ? (jobs ?? []).map((j) => ({ id: `j-${j.slug}`, label: j.title, description: j.company, icon: <Briefcase />, onSelect: go(`${base}/jobs?job=${encodeURIComponent(j.slug)}`) }))
@@ -180,7 +189,7 @@ export function CommandPaletteV2({ locale, base, hidden = [] }: { locale: string
       q,
       { max: term ? 5 : 20 },
     );
-  }, [entries, jobs, apps, searching, term, q, base, c, router, openCapture]);
+  }, [entries, jobs, apps, searching, term, q, base, c, router, openCapture, upgrade]);
 
   const loading = open && searching && (apps?.q !== term || jobs === null);
 

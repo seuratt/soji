@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Clock, Ellipsis, Send, Sparkles, UserRoundCheck } from "lucide-react";
+import { Clock, Ellipsis, ListChecks, Send, Sparkles, UserRoundCheck } from "lucide-react";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { EligibilityIcon } from "../ui/eligibility-icon";
@@ -10,6 +10,7 @@ import { Panel } from "../ui/panel";
 import { Row, RowIcon, type RowForce } from "../ui/row";
 import { Section } from "../ui/section";
 import { StatStrip } from "../ui/stat-strip";
+import { Banner } from "../ui/banner";
 import { CountFilters, StatusDot } from "../ui/count-filters";
 import { RowGroup } from "../ui/row-group";
 
@@ -29,6 +30,13 @@ export function ListsDemo() {
 
   return (
     <div className="v2-body" style={{ maxWidth: 760 }}>
+      <Section title="Banner e linha de convite" meta="APP-523 · Grátis">
+        <Banner aria-label="Configuração da conta" icon={<ListChecks />} title="Configuração: 3 de 5 passos" progress={60} progressLabel="3 de 5 passos" action={{ label: "Continuar", href: "#banner" }} />
+        <List>
+          <Row title="Avaliador de QA de Folhas de Cálculo" meta={["Mercor", "Mundo", "há 2 dias"]} trailing={<EligibilityIcon status="locked" label="Vês se podes candidatar-te com o Pro" />} chevron href="#vaga" />
+          <Row className="v2-row--invite" leading={<RowIcon icon={<Sparkles />} tone="brand" />} title="Porque te servem, e CV + mensagem com IA" meta="No Pro vês a compatibilidade e preparas a candidatura em minutos." actionLabel="7 dias grátis" chevron onClick={() => {}} />
+        </List>
+      </Section>
       <Section title="Números" meta="StatStrip">
         <StatStrip
           aria-label="Resumo"

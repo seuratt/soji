@@ -29,6 +29,7 @@ import { CaptureProvider, useCapture } from "../capture/capture-provider";
 import { appWidthFor } from "../hooks/use-app-width";
 import { activeDestination, destinations, type DestinationKey } from "./nav-config";
 import { CommandPaletteV2 } from "./command-palette-v2";
+import { UpgradeProvider, type UpgradeConfig } from "../trial/trial-dialog";
 import { NotificationsBellV2 } from "./notifications-bell-v2";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
@@ -65,6 +66,11 @@ export type AppShellV2Props = {
   };
   /** Account-menu entries switched off (e.g. "academy" while closed). */
   hidden?: string[];
+  /**
+   * Free and read-only plans (APP-523): the shared upsell (trial dialog, or the plan page once the free week is used) and
+   * the ⌘K tools the plan cannot open, shown with a lock. null/absent on paid plans.
+   */
+  upgrade?: (UpgradeConfig & { lockedTools: string[] }) | null;
   signOut: () => Promise<void>;
   /**
    * v1 section tabs over v1 page content. Shown only while the current destination's v2 screen is not live
@@ -152,9 +158,11 @@ function useCollapsed(): [boolean, (v: boolean) => void] {
 export function AppShellV2(props: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(props.locale)];
   return (
-    <CaptureProvider labels={c.capture}>
-      <ShellFrame {...props} />
-    </CaptureProvider>
+    <UpgradeProvider config={props.upgrade ?? null}>
+      <CaptureProvider labels={c.capture}>
+        <ShellFrame {...props} />
+      </CaptureProvider>
+    </UpgradeProvider>
   );
 }
 
@@ -174,7 +182,7 @@ function useJobsNewCount(enabled: boolean, locale: string): number {
   return n;
 }
 
-function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], signOut, sectionNav, ready, children }: AppShellV2Props) {
+function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], upgrade, signOut, sectionNav, ready, children }: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(locale)];
   const pathname = usePathname() ?? "";
   const active = activeDestination(pathname, base);
@@ -296,7 +304,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
       <button type="button" className="v2-fab" aria-label={c.capture.registerShort} onClick={() => openCapture()}>
         <Plus aria-hidden="true" />
       </button>
-      <CommandPaletteV2 locale={locale} base={base} hidden={hidden} />
+      <CommandPaletteV2 locale={locale} base={base} hidden={hidden} locked={upgrade?.lockedTools} />
     </div>
   );
 }

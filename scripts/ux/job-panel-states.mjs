@@ -9,6 +9,8 @@
  *   running  one RUNNING preparation on --running for the trial account (also makes the free week's quota 0)
  *   pro      the free test account (academy.test) gets trialUsedAt = now (free week already used)
  *   listing  the app switch job_prep_enabled = "false" (AI preparation off for everyone, LOCAL only)
+ *   setup    the free test account (academy.test) gets onboardingStep = 2 (Hoje Grátis with the set-up banner, APP-523);
+ *            `done` instead sets it to 5 (onboarding finished)
  * What `up` changed is kept in scripts/ux/.job-panel-state.json (git-ignored) so `down` restores the exact old values.
  *
  * How each state of the panel's primary is reached with the test accounts (jobs from the local data, 26/11/2026):
@@ -73,6 +75,12 @@ try {
         await db.academyLearner.update({ where: { id: free.id }, data: { trialUsedAt: new Date() } });
         saved.pro = { id: free.id, trialUsedAt: free.trialUsedAt?.toISOString() ?? null };
         console.log("pro: free account marked as having used its free week.");
+      } else if (st === "setup" || st === "done") {
+        const free = await db.academyLearner.findFirst({ where: { email: "academy.test@example.test" }, select: { id: true, onboardingStep: true } });
+        if (!free) throw new Error("free test account not found");
+        await db.academyLearner.update({ where: { id: free.id }, data: { onboardingStep: st === "setup" ? 2 : 5 } });
+        saved.setup = { id: free.id, onboardingStep: free.onboardingStep };
+        console.log(`${st}: free account onboardingStep = ${st === "setup" ? 2 : 5} (was ${free.onboardingStep}).`);
       } else if (st === "listing") {
         const row = await db.appSetting.findUnique({ where: { key: "job_prep_enabled" } });
         await db.appSetting.upsert({ where: { key: "job_prep_enabled" }, update: { value: "false" }, create: { key: "job_prep_enabled", value: "false" } });
@@ -89,6 +97,10 @@ try {
       await db.academyLearner.update({ where: { id: saved.pro.id }, data: { trialUsedAt: saved.pro.trialUsedAt ? new Date(saved.pro.trialUsedAt) : null } });
       console.log("pro: free account restored.");
     }
+    if (saved.setup) {
+      await db.academyLearner.update({ where: { id: saved.setup.id }, data: { onboardingStep: saved.setup.onboardingStep } });
+      console.log(`setup: free account onboardingStep restored (${saved.setup.onboardingStep}).`);
+    }
     if (saved.listing) {
       if (saved.listing.value === null) await db.appSetting.deleteMany({ where: { key: "job_prep_enabled" } });
       else await db.appSetting.update({ where: { key: "job_prep_enabled" }, data: { value: saved.listing.value } });
@@ -96,7 +108,7 @@ try {
     }
     if (existsSync(STATE)) unlinkSync(STATE);
   } else {
-    console.error("Usage: job-panel-states.mjs up [running] [pro] [listing] [--running <jobRef>] | down");
+    console.error("Usage: job-panel-states.mjs up [running] [pro] [listing] [setup|done] [--running <jobRef>] | down");
     process.exitCode = 1;
   }
 } finally {

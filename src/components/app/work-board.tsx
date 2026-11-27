@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import { toast } from "sonner";
 import { BriefcaseBusiness, MoreHorizontal, Pause, Pencil, Play, Plus, Square, Trash2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -187,6 +187,8 @@ export function WorkBoard({
 }
 
 function WorkDialog({ w, c, pending, onClose, onSave }: { w: WorkRow | null; c: C; pending: boolean; onClose: () => void; onSave: (input: Parameters<typeof createWork>[0]) => void }) {
+  // APP-526 QA I1: amounts are read by locale ("1.500" in pt = 1500).
+  const locale = String(useParams<{ locale?: string }>()?.locale ?? "pt");
   const [title, setTitle] = useState(w?.title ?? "");
   const [company, setCompany] = useState(w?.company ?? "");
   const [payType, setPayType] = useState<"HOURLY" | "TASK" | "FIXED">((w?.payType as "HOURLY") ?? "HOURLY");
@@ -198,7 +200,7 @@ function WorkDialog({ w, c, pending, onClose, onSave }: { w: WorkRow | null; c: 
   const [notes, setNotes] = useState(w?.notes ?? "");
   const [bad, setBad] = useState<{ title?: boolean; rate?: boolean }>({});
   const submit = () => {
-    const r = rate.trim() ? parseUserNumber(rate) : null;
+    const r = rate.trim() ? parseUserNumber(rate, locale) : null;
     const errs = { title: !title.trim(), rate: rate.trim() !== "" && (r == null || r < 0) };
     setBad(errs);
     if (errs.title || errs.rate) return;

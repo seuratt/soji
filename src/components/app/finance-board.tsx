@@ -589,6 +589,7 @@ export function FinanceBoard({
         <EntryDialog
           kind={form}
           c={c}
+          locale={locale}
           base={base}
           currencies={currencies}
           pending={pending}
@@ -600,6 +601,7 @@ export function FinanceBoard({
       {goalOpen && (
         <GoalDialog
           c={c}
+          locale={locale}
           base={base}
           current={s.goalCents}
           onClose={() => setGoalOpen(false)}
@@ -634,6 +636,7 @@ export function FinanceBoard({
 function EntryDialog({
   kind,
   c,
+  locale,
   base,
   currencies,
   pending,
@@ -643,6 +646,7 @@ function EntryDialog({
 }: {
   kind: "INCOME" | "EXPENSE";
   c: C;
+  locale: string;
   base: string;
   currencies: string[];
   pending: boolean;
@@ -673,7 +677,7 @@ function EntryDialog({
   /** Amount worked out from the work's rate, written into the field while the person has not typed their own. */
   const recompute = (w: FinWork | null, hours: string, t: string) => {
     if (!w || !auto) return;
-    const x = incomeFrom(w, { hours: parsePositive(hours, 2000), tasks: parsePositive(t, 100000) });
+    const x = incomeFrom(w, { hours: parsePositive(hours, 2000, locale), tasks: parsePositive(t, 100000, locale) });
     if (x != null) setV((old) => ({ ...old, amount: String(x) }));
   };
   return (
@@ -689,10 +693,10 @@ function EntryDialog({
           onSubmit={(e) => {
             e.preventDefault();
             // QA B-03: read "1.234,56" and "1,234.56"; say which field is wrong and keep the dialog open until the server says ok.
-            const amount = parsePositive(v.amount);
+            const amount = parsePositive(v.amount, 1e7, locale);
             const hours =
               kind === "INCOME" && v.hours.trim()
-                ? parsePositive(v.hours, 2000)
+                ? parsePositive(v.hours, 2000, locale)
                 : null;
             const wrong = {
               amount: amount == null,
@@ -908,12 +912,14 @@ function EntryDialog({
 
 function GoalDialog({
   c,
+  locale,
   base,
   current,
   onClose,
   onSave,
 }: {
   c: C;
+  locale: string;
   base: string;
   current: number | null;
   onClose: () => void;
@@ -939,7 +945,7 @@ function GoalDialog({
         </div>
         <DialogFooter>
           <Button
-            onClick={() => onSave(parseUserNumber(v) ?? 0)}
+            onClick={() => onSave(parseUserNumber(v, locale) ?? 0)}
             className="bg-brand-button text-white hover:bg-brand-button/90"
           >
             {c.goal.save}

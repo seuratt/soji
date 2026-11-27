@@ -28,7 +28,17 @@ export type MoneySummary = {
   bars: { month: string; paidCents: number; current: boolean }[];
   /** Number of months (in the last 12) with paid income. */
   monthsWithData: number;
+  /** Paid income entries of the month without a base-currency value (not in the main number, APP-526 QA I2). */
+  paidMissingFx: number;
+  /** A goal exists for the month but in another base currency (QA M1): its currency, else null. */
+  goalOtherCurrency: string | null;
 };
+
+/** Size step of the main money figure by its length (QA M4): long values scale down so they fit at 390 px. */
+export function moneyFigureSize(text: string): "l" | "m" | "s" {
+  const n = [...text].length;
+  return n <= 12 ? "l" : n <= 16 ? "m" : "s";
+}
 
 const ALL = "__month__";
 
@@ -107,5 +117,7 @@ export function buildMoneySummary(input: {
     goal,
     bars,
     monthsWithData: withData.length,
+    paidMissingFx: inMonth.filter((e) => e.kind === "INCOME" && e.status === "PAID" && e.amountBaseCents == null).length,
+    goalOtherCurrency: input.goal && input.goal.targetCents > 0 && input.goal.currency !== base ? input.goal.currency : null,
   };
 }

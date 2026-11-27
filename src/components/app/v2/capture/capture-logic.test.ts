@@ -39,8 +39,14 @@ describe("parseAmount", () => {
     ["1.234,56", 1234.56],
     ["1,234.56", 1234.56],
     ["12,30", 12.3],
+    ["1.500", 1500],
   ])("%s → %s", (raw, n) => expect(parseAmount(raw)).toBe(n));
-  it.each(["", "0", "-5", "abc", "1,2345", "12.345"])("%s → null", (raw) => expect(parseAmount(raw)).toBeNull());
+  it.each(["", "0", "-5", "abc", "1,2345", "1e3", "1.50.0"])("%s → null", (raw) => expect(parseAmount(raw)).toBeNull());
+  it("reads by locale (APP-526 QA I1)", () => {
+    expect(parseAmount("2,000", "en")).toBe(2000);
+    expect(parseAmount("12.345", "en")).toBeNull();
+    expect(parseAmount("12.345", "pt")).toBe(12345);
+  });
 });
 
 describe("dates", () => {

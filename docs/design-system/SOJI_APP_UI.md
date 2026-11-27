@@ -163,7 +163,7 @@ Inter variável (pesos 400–700, incluindo 550 e 650). Todos os números levam 
 
 | Classe | Tamanho / altura / peso | Uso |
 |---|---|---|
-| `.v2-money` | 40/44/650, −0,03em, algarismos tabulares | **Só** o número principal de dinheiro de um ecrã (Dinheiro › Resumo, "Recebido em novembro"). Um por ecrã; um teste impede outros usos. APP-526 |
+| `.v2-money` | 40/44/650, −0,03em, algarismos tabulares | **Só** o número principal de dinheiro de um ecrã (Dinheiro › Resumo, "Recebido em novembro"). Um por ecrã; um teste impede outros usos. Valores longos encolhem com `data-size` (`moneyFigureSize(texto)`: até 12 caracteres normal, até 16 `m` 32/36, acima `s` 26/30) e podem quebrar linha. APP-526 |
 | `.v2-display` | 28/34/650, −0,025em | Saudação de Hoje |
 | `.v2-title` | 22/28/650, −0,02em | Título de página (`h1`) |
 | `.v2-heading` | 16/22/600, −0,01em | Título de secção e de camada |
@@ -370,8 +370,9 @@ const items = [{ key: "2026-09", label: "set", value: 41200, valueText: "412,00 
 <BarChart items={items} ariaLabel={barChartSummary("Recebido nos últimos meses", items)} />
 ```
 - **O que é:** barras verticais para uma série curta (até ~12 períodos), sem eixos nem grelha: mostra a forma; os números estão no resumo. O período atual (`current`) vai em brand, os outros em surface-3. Altura das barras por omissão 120 px (`height`), rótulo de 12 px por baixo.
-- **Acessibilidade:** o gráfico inteiro é uma imagem (`role="img"`) com um resumo em texto de todos os valores (`barChartSummary(title, items)`); cada barra tem o valor exato como tooltip (`title`).
+- **Acessibilidade:** resumo em texto de todos os valores como nome do grupo (`barChartSummary(title, items)`), e cada barra tem nome próprio (ver Teclado e toque).
 - **Motion:** as barras crescem a partir da base na primeira pintura (`v2-bar-grow`, `--v2-dur-slow`); com reduzir movimento não crescem.
+- **Teclado e toque** (APP-526 QA M2): o gráfico é um grupo (`role="group"`, nome = resumo); cada barra é um `role="img"` com nome "set 1 592,67 €", com uma só paragem de Tab (o período atual, ou o último) e setas / Home / End para mudar de barra (`barKeyTarget`, pura). A barra focada ou com o rato mostra o valor exato numa etiqueta visível por cima; um toque foca a barra e mostra o mesmo.
 - **Quando usar:** dentro de um `Panel`, para "como foram os últimos meses". **Quando não usar:** para um só período (mostrar uma frase, ver Dinheiro › Resumo), para KPI (é o `StatStrip`) ou para dados que precisam de valores lidos com precisão no ecrã (é uma lista).
 
 #### Chip · `v2/ui/chip.tsx`
@@ -526,7 +527,8 @@ const panel = useUrlLayer("job");
   </DialogContent>
 </Dialog>
 ```
-- **Exports:** `Dialog`, `DialogTrigger`, `DialogClose`, `DialogContent` (com a opção `wide`), `DialogHeader` (com `hideClose?`), `DialogTitle`, `DialogDescription` e `DialogFooter`.
+- **Exports:** `Dialog`, `DialogTrigger`, `DialogClose`, `DialogContent` (com as opções `wide` e `initialFocus`), `DialogHeader` (com `hideClose?`), `DialogTitle`, `DialogDescription` e `DialogFooter`; `dialogFocusTarget(root, initialFocus)` (pura, testada) e o tipo `DialogInitialFocus`.
+- **Foco ao abrir:** por omissão o título (`initialFocus="title"`). Num diálogo com **um só campo** (meta, nota curta), `initialFocus="field"` põe o cursor no elemento com `data-v2-autofocus` (se faltar, volta ao título). Decisão do Lead, APP-526 QA M5. Kit: `#camadas`, "Um só campo (initialFocus)".
 - **Tamanho:** no desktop, centrado com 460 px (860 px com `wide`); abaixo de 900 px, folha de baixo com pega.
 - **Quando usar:** para uma tarefa curta (Registar, comparar, editar uma meta).
 - **Quando não usar:** para mostrar o detalhe de um objeto (usar `Sheet`) ou para confirmar ações reversíveis (usar `useUndoable`).
@@ -1025,6 +1027,7 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - Meta numa frase: "Meta de {mês} · 2 000,00 €" + "Editar" (link), barra de 8 px (`role="progressbar"`) e "Faltam X · cerca de Y por dia útil." (dias úteis seg–sex que faltam, hoje incluído, `workdaysLeft`), "Faltam X." no fim do mês, ou "Meta atingida. Bom mês!". Sem meta: "Define uma meta para o mês" + secundário "Definir meta". Uma meta guardada noutra moeda base é ignorada. O diálogo (um `Field`, "Guardar meta" e, com meta, ghost "Tirar a meta") chama `setGoal`; `/finance?goal=1` abre-o uma vez e tira o parâmetro (Hoje › "Definir meta").
   - `Panel` "Últimos meses" (1fr): `BarChart` com os últimos 12 meses que têm ganhos pagos, mais o mês atual em brand; com menos de 2 meses **não há painel** (seria uma moldura vazia): o painel principal ocupa a linha toda e acaba numa linha `caption` "O gráfico dos últimos meses aparece a partir do 2.º mês com registos." (decisão do Lead, 27/11); com menos de 12, "Começaste a registar em {mês}…". O título da aba é "Dinheiro" no v2 ("Finanças" no v1).
   - Secção "Quanto ganhas mesmo por hora" (link "Plataformas" → `?tab=platforms`): uma `Row` por plataforma com as mesmas linhas de Plataformas (`loadPlatforms`), meta "N h este mês · tarifa X", valor à direita; por baixo, o texto de ajuda partilhado do €/h.
+  - Ganhos pagos sem valor na moeda base não entram no número principal: por baixo aparece "N ganhos pagos sem câmbio não estão incluídos · Rever" (warn, link para Movimentos; QA I2). O €/h mostra o rótulo fora do número ("31,85 € por hora real", "— por hora real" com o motivo em tooltip; QA M3). Meta guardada noutra moeda: "A tua meta está em USD; define-a em EUR." com "Definir meta" (QA M1). O diálogo da meta abre no campo (`initialFocus="field"`) e, depois de guardar ou tirar, o foco vai para o controlo que fica no lugar ("Editar" ou "Definir meta"; QA I3).
   - Conta sem nenhum registo (ganhos nem horas): só um `EmptyState` (ilustração `money`) "Regista o primeiro ganho", primário "Registar ganho" (Registar) e ghost "Colar da folha" (Conferência mensal). Nessa altura o cabeçalho não tem primário (`hidePrimary`, um só primário). Nunca gráficos vazios nem bandeiras.
 - **Conteúdo provisório:** até aos APP-527–528, a página do servidor passa como `children` o quadro v1 de Movimentos e Plataformas (`FinanceSection` em Movimentos, `PlatformsSection` em Plataformas, ambos em `src/components/app/`, fora do `v2/`), com `embedded` (sem `h1` próprio e sem segundo botão índigo). "Trabalhos" (`/work`) e o link solto "Conferência mensal" saem: Trabalhos entra em Plataformas no APP-528, a Conferência fica em Ferramentas e volta como linha em Movimentos no APP-527.
 - Nota de rodapé "Isto é um registo pessoal…" só no Resumo, em `caption`.
@@ -1062,6 +1065,7 @@ Um token novo segue o mesmo caminho: valor em claro e escuro em `app-v2.css`, li
   - `fmtMoney(cêntimos, moeda, locale, { sign })`, por exemplo "1 592,67 €";
   - `fmtHours(minutos, locale)`, por exemplo "3,5 h";
   - `fmtTime(d, locale, { timeZone })`, por exemplo "15:00" (24 h, fuso da conta; APP-519).
+  - **Ler dinheiro escrito por pessoas:** `parseMoneyInput(texto, locale, { allowNegative?, max?, maxDecimals? })`, o único parser de valores (APP-526 QA I1). pt/es: "1.500,50", "1500,5", "1 500", "1.500" = 1 500; en: "1,500.50", "2,000" = 2 000; com os dois separadores, o último é o decimal; recusa expoentes ("1e3"), mais de um separador decimal, milhares mal agrupados, mais de 2 casas e sinais (salvo `allowNegative`). Usado no Registar (`parseAmount(texto, locale)`), na meta do Resumo, no diálogo de contratação e, no v1, em `parseUserNumber`/`parsePositive` quando recebem o locale (ganhos, meta, tarifas de trabalho e plataforma, cofre).
   - Tarifa de uma vaga: `formatPay(job, locale)` de `src/lib/app/format-pay.ts`, por exemplo "45–60 US$/h", "14 €/h", "$45–60/h" (en), "90–120 k US$/ano"; o período deduz-se do valor (< 1 000 por hora, < 20 000 por mês, acima por ano); nas vagas Tech & Startups mostra o texto do anúncio, cortado com "…" a 40 caracteres (`PAY_TEXT_MAX`); sem tarifa devolve `null`.
 - **Proibido:** emoji na interface (incluindo bandeiras de moeda). Ícones só Lucide.
 - **Honestidade:** nenhum texto promete resultados nem mostra contadores inventados.

@@ -1,8 +1,12 @@
+import { parseMoneyInput } from "./format";
+
 /**
  * Numbers typed by people (QA B-03/B-09): "1.234,56", "1,234.56", "1 234,5", "12,5", "€ 30" → number.
  * Anything with letters ("1e3", "abc") is rejected instead of being read as something else. Returns null when it is not a number.
  */
-export function parseUserNumber(raw: string): number | null {
+export function parseUserNumber(raw: string, locale?: string): number | null {
+  // APP-526 QA I1: with the locale, "1.500" (pt) and "2,000" (en) are thousands, not 1,5 or 2.
+  if (locale) return parseMoneyInput(raw, locale, { allowNegative: true, max: Number.MAX_SAFE_INTEGER, maxDecimals: 4 });
   const s = raw.trim().replace(/[€$£\s  ]/g, "");
   if (!s || !/^-?[\d.,]+$/.test(s)) return null;
   const neg = s.startsWith("-");
@@ -27,7 +31,7 @@ export function parseUserNumber(raw: string): number | null {
 }
 
 /** A positive amount up to `max` (default 10 million), or null. */
-export function parsePositive(raw: string, max = 1e7): number | null {
-  const n = parseUserNumber(raw);
+export function parsePositive(raw: string, max = 1e7, locale?: string): number | null {
+  const n = parseUserNumber(raw, locale);
   return n != null && n > 0 && n <= max ? n : null;
 }

@@ -27,6 +27,10 @@ export type MoneySummaryCopy = {
   hours: string;
   perHour: string;
   noRate: string;
+  missingFxOne: string;
+  missingFxMany: string;
+  missingFxReview: string;
+  goalOtherCurrency: string;
   goalLine: string;
   goalEdit: string;
   goalLeft: string;
@@ -79,7 +83,11 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       received: "Received in {month}",
       pending: "pending",
       hours: "worked",
-      perHour: "/h real",
+      perHour: "real per hour",
+      missingFxOne: "1 paid income without an exchange rate is not included",
+      missingFxMany: "{n} paid incomes without an exchange rate are not included",
+      missingFxReview: "Review",
+      goalOtherCurrency: "Your goal is in {cur}; set it in {base}.",
       noRate: "—",
       goalLine: "Goal for {month} · {goal}",
       goalEdit: "Edit",
@@ -132,7 +140,11 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       received: "Recebido em {month}",
       pending: "pendente",
       hours: "trabalhadas",
-      perHour: "/h real",
+      perHour: "por hora real",
+      missingFxOne: "1 ganho pago sem câmbio não está incluído",
+      missingFxMany: "{n} ganhos pagos sem câmbio não estão incluídos",
+      missingFxReview: "Rever",
+      goalOtherCurrency: "A tua meta está em {cur}; define-a em {base}.",
       noRate: "—",
       goalLine: "Meta de {month} · {goal}",
       goalEdit: "Editar",
@@ -185,7 +197,11 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       received: "Recibido en {month}",
       pending: "pendiente",
       hours: "trabajadas",
-      perHour: "/h real",
+      perHour: "por hora real",
+      missingFxOne: "1 ingreso cobrado sin cambio no está incluido",
+      missingFxMany: "{n} ingresos cobrados sin cambio no están incluidos",
+      missingFxReview: "Revisar",
+      goalOtherCurrency: "Tu meta está en {cur}; defínela en {base}.",
       noRate: "—",
       goalLine: "Meta de {month} · {goal}",
       goalEdit: "Editar",

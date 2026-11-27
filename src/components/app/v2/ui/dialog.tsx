@@ -15,7 +15,17 @@ import { withToastGuard } from "../hooks/toast-layer";
  * - Desktop: centred, 460 px (or `wide` 860 px), scale .97 → 1 + fade in `--v2-dur-base`.
  * - Below 900 px: bottom sheet with a 36 × 4 handle, radius 20, `max-height: 90%`, slides up.
  * - Same focus rules as the Sheet: focus to the title (or to an element marked `data-v2-autofocus`), trapped, returned on close.
+ * - `initialFocus="field"` (APP-526): a dialog with a single field opens with the cursor in the element marked
+ *   `data-v2-autofocus` (falls back to the title). Default `"title"`.
  */
+export type DialogInitialFocus = "title" | "field";
+
+/** Where a dialog puts focus when it opens (pure, testable). */
+export function dialogFocusTarget(root: ParentNode | null | undefined, initialFocus: DialogInitialFocus = "title"): HTMLElement | null {
+  if (!root) return null;
+  if (initialFocus === "field") return root.querySelector<HTMLElement>("[data-v2-autofocus]") ?? root.querySelector<HTMLElement>(".v2-layer-title");
+  return root.querySelector<HTMLElement>("[data-v2-autofocus], .v2-layer-title");
+}
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
@@ -24,12 +34,13 @@ export function DialogContent({
   className,
   children,
   wide,
+  initialFocus = "title",
   onOpenAutoFocus,
   onCloseAutoFocus,
   onInteractOutside,
   onFocusOutside,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { wide?: boolean }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { wide?: boolean; initialFocus?: DialogInitialFocus }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const returnTo = React.useRef<HTMLElement | null>(null);
   return (
@@ -46,7 +57,7 @@ export function DialogContent({
           returnTo.current = document.activeElement as HTMLElement | null;
           onOpenAutoFocus?.(e);
           if (e.defaultPrevented) return;
-          const target = ref.current?.querySelector<HTMLElement>("[data-v2-autofocus], .v2-layer-title");
+          const target = dialogFocusTarget(ref.current, initialFocus);
           if (target) {
             e.preventDefault();
             target.focus({ preventScroll: true });

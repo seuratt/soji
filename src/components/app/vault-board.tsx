@@ -1,5 +1,6 @@
 "use client";
 
+import { parseMoneyInput } from "@/lib/app/format";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -211,7 +212,7 @@ function ProfileEditor({
   const [country, setCountry] = useState(initial?.country ?? defaultCountry);
   const [yearly, setYearly] = useState("30000");
   const [lines, setLines] = useState<{ name: string; percent: string }[]>(initial?.lines.map((l) => ({ name: l.name, percent: String(l.percent) })) ?? [{ name: "", percent: "" }]);
-  const sug = vaultSuggestion(country, Number(yearly.replace(",", ".")));
+  const sug = vaultSuggestion(country, parseMoneyInput(yearly, locale, { max: 1e9 }) ?? 0);
   const pct = (n: number) => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { maximumFractionDigits: 1 }).format(n);
   const sel = "h-10 w-full rounded-md border bg-background px-2 text-sm";
   return (

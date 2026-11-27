@@ -76,6 +76,7 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
               canEdit={canEdit}
               platformsHref={`${appPath(l, "/finance")}?tab=platforms`}
               statementHref={tools.statement}
+              movementsHref={`${appPath(l, "/finance")}?tab=movements`}
               openGoal={goalParam === "1"}
               data={{
                 summary: summary.summary,

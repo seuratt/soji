@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMoneySummary, workdaysLeft } from "./money-summary";
+import { buildMoneySummary, moneyFigureSize, workdaysLeft } from "./money-summary";
 import type { Entry } from "./finance";
 
 const inc = (date: string, cents: number, status: "PAID" | "PENDING" = "PAID", over: Partial<Entry> = {}): Entry => ({
@@ -71,3 +71,22 @@ describe("buildMoneySummary (APP-526)", () => {
     ]);
   });
 });
+
+describe("Resumo QA fixes (APP-526)", () => {
+  const base = { month: "2026-11", today: "2026-11-27", base: "EUR", goal: null } as const;
+  it("counts paid entries without a base value (not in the main number)", () => {
+    const s = buildMoneySummary({ ...base, entries: [inc("2026-11-03", 50000), inc("2026-11-04", 30000, "PAID", { amountBaseCents: null }), inc("2026-11-05", 1000, "PENDING", { amountBaseCents: null })], sessions: [] });
+    expect(s.paidCents).toBe(50000);
+    expect(s.paidMissingFx).toBe(1);
+  });
+  it("says when the goal is in another currency", () => {
+    expect(buildMoneySummary({ ...base, entries: [], sessions: [], goal: { targetCents: 100000, currency: "USD" } }).goalOtherCurrency).toBe("USD");
+    expect(buildMoneySummary({ ...base, entries: [], sessions: [], goal: { targetCents: 100000, currency: "EUR" } }).goalOtherCurrency).toBeNull();
+  });
+  it("main figure scales down by length", () => {
+    expect(moneyFigureSize("1 592,67 €")).toBe("l");
+    expect(moneyFigureSize("123 456 789,00 €")).toBe("m");
+    expect(moneyFigureSize("12 345 678 901,00 €")).toBe("s");
+  });
+});
+

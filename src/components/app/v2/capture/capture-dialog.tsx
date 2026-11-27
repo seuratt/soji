@@ -193,7 +193,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
     const e: Errors = {};
     if (type === "ganho") {
       if (!form.platform.trim()) e.platform = c.errors.required;
-      if (parseAmount(form.amount) == null) e.amount = c.errors.amount;
+      if (parseAmount(form.amount, locale) == null) e.amount = c.errors.amount;
     } else if (type === "horas") {
       if (!form.target.trim()) e.target = c.errors.required;
       if (parseHours(form.hours) == null) e.hours = c.errors.hours;
@@ -238,7 +238,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
       let goalBefore: CaptureContext["goal"] = null;
       if (type === "ganho") {
         goalBefore = ctx?.goal && ctx.goal.month === form.date.slice(0, 7) && form.status === "PAID" ? ctx.goal : null;
-        result = await addEntry({ kind: "INCOME", date: form.date, platform: form.platform.trim(), amount: parseAmount(form.amount)!, currency: form.currency || ctx?.lastCurrency || "EUR", status: form.status, workId: form.workId || null });
+        result = await addEntry({ kind: "INCOME", date: form.date, platform: form.platform.trim(), amount: parseAmount(form.amount, locale)!, currency: form.currency || ctx?.lastCurrency || "EUR", status: form.status, workId: form.workId || null });
         undo = deleteEntry;
         message = c.ganho.saved;
       } else if (type === "horas") {

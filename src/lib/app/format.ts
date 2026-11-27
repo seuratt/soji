@@ -101,3 +101,58 @@ export function fmtTime(date: Date | string | number, locale: string, opts: Pick
   const tag = locale === "en" ? "en-GB" : intlLocale(locale);
   return new Intl.DateTimeFormat(tag, { timeZone: tz(opts.timeZone), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(date));
 }
+
+/**
+ * Money typed by people, read by locale (APP-526 QA I1). One parser for every money input in the App (v2 and v1).
+ * - pt/es: "1.500,50", "1500,5", "1 500", "1.500" (= 1500, dots group thousands); "12.5" is still read as 12,5.
+ * - en: "1,500.50", "1500.5", "1 500", "2,000" (= 2000, commas group thousands); "12,5" is still read as 12.5.
+ * - Both separators present: the last one is the decimal separator ("1,500.50" also works in pt).
+ * - Rejected (null): letters and exponents ("1e3"), more than one decimal separator, badly grouped thousands
+ *   ("1.50.0"), more than `maxDecimals` decimals, a sign unless `allowNegative`, and values above `max`.
+ * Spaces (including no-break spaces) and the symbols € $ £ are ignored.
+ */
+export function parseMoneyInput(raw: string, locale: string, opts: { allowNegative?: boolean; max?: number; maxDecimals?: number } = {}): number | null {
+  const { allowNegative = false, max = 10_000_000, maxDecimals = 2 } = opts;
+  let s = String(raw ?? "").trim().replace(/[\s  €$£]/g, "");
+  if (!s) return null;
+  let neg = false;
+  if (s.startsWith("-") || s.startsWith("−")) {
+    if (!allowNegative) return null;
+    neg = true;
+    s = s.slice(1);
+  }
+  if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return null;
+  const decimalFirst = locale === "en" ? "." : ",";
+  const group = decimalFirst === "," ? "." : ",";
+  const lastComma = s.lastIndexOf(",");
+  const lastDot = s.lastIndexOf(".");
+  let intPart: string;
+  let dec = "";
+  const grouped = (x: string, g: string) => (x.includes(g) ? new RegExp(`^\\d{1,3}(\\${g}\\d{3})+$`).test(x) : /^\d+$/.test(x));
+  if (lastComma > -1 && lastDot > -1) {
+    const d = lastComma > lastDot ? "," : ".";
+    const g = d === "," ? "." : ",";
+    const i = s.lastIndexOf(d);
+    intPart = s.slice(0, i);
+    dec = s.slice(i + 1);
+    if (intPart.includes(d) || !grouped(intPart, g)) return null;
+    intPart = intPart.split(g).join("");
+  } else if (lastComma > -1 || lastDot > -1) {
+    const sep = lastComma > -1 ? "," : ".";
+    const count = s.split(sep).length - 1;
+    if (sep === group && grouped(s, sep)) {
+      // "1.500" in pt, "2,000" in en: thousands.
+      intPart = s.split(sep).join("");
+    } else if (count === 1) {
+      // The locale's decimal separator, or the other one with 1–2 decimals ("12.5" in pt, "12,5" in en).
+      const [a, b] = s.split(sep) as [string, string];
+      if (sep !== decimalFirst && b.length > 2) return null;
+      intPart = a || "0";
+      dec = b;
+    } else return null;
+  } else intPart = s;
+  if (!/^\d+$/.test(intPart) || (dec !== "" && !/^\d+$/.test(dec)) || dec.length > maxDecimals) return null;
+  const n = Number(dec ? `${intPart}.${dec}` : intPart);
+  if (!Number.isFinite(n) || n > max) return null;
+  return neg ? -n : n;
+}

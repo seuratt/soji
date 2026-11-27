@@ -16,9 +16,9 @@ import { toast } from "@/components/app/v2/ui/toast";
 import { useCountUp } from "@/components/app/v2/hooks/use-count-up";
 import { useCapture } from "@/components/app/v2/capture/capture-provider";
 import { setGoal } from "@/app/actions/app-finance";
-import { fmtHours, fmtMoney } from "@/lib/app/format";
+import { fmtHours, fmtMoney, parseMoneyInput } from "@/lib/app/format";
 import { REAL_HOURLY_HELP, REAL_HOURLY_MISSING_FX } from "@/lib/app/money";
-import type { MoneySummary } from "@/lib/app/money-summary";
+import { moneyFigureSize, type MoneySummary } from "@/lib/app/money-summary";
 import type { SummaryHourly } from "@/lib/app/money-summary-load";
 import type { MoneySummaryCopy } from "@/lib/app/copy-money-v2";
 
@@ -47,6 +47,7 @@ export function MoneySummaryView({
   canEdit,
   platformsHref,
   statementHref,
+  movementsHref,
   openGoal,
 }: {
   data: MoneySummaryData;
@@ -55,6 +56,7 @@ export function MoneySummaryView({
   canEdit: boolean;
   platformsHref: string;
   statementHref: string;
+  movementsHref: string;
   openGoal?: boolean;
 }) {
   const { summary: s, hourly } = data;
@@ -63,6 +65,26 @@ export function MoneySummaryView({
   const [goalOpen, setGoalOpen] = React.useState(() => Boolean(openGoal && canEdit && data.hasRecords));
   const money = React.useCallback((cents: number) => fmtMoney(cents, s.base, locale), [s.base, locale]);
   const figure = useCountUp(s.paidCents, { format: money });
+  // After saving or removing the goal, focus the control that takes the trigger's place (QA I3): "Editar" after a save,
+  // "Definir meta" after removing it. The dialog closes before the refreshed data arrives, so wait (a few frames, at most
+  // ~2 s) for that control to be on the page; meanwhile the dialog does not return focus to its (possibly gone) trigger.
+  const editRef = React.useRef<HTMLButtonElement>(null);
+  const setRef = React.useRef<HTMLButtonElement>(null);
+  const focusNext = React.useRef<"edit" | "set" | null>(null);
+  const focusWhenReady = React.useCallback(() => {
+    let frames = 0;
+    const tick = () => {
+      const want = focusNext.current;
+      if (!want) return;
+      const el = (want === "edit" ? editRef : setRef).current;
+      if (el && el.isConnected) {
+        el.focus();
+        focusNext.current = null;
+      } else if (frames++ < 120) requestAnimationFrame(tick);
+      else focusNext.current = null;
+    };
+    requestAnimationFrame(tick);
+  }, []);
 
   // Drop the parameter so a reload does not reopen the goal.
   React.useEffect(() => {
@@ -85,18 +107,12 @@ export function MoneySummaryView({
     );
   }
 
-  const rate =
-    s.perHourCents != null ? (
-      <span title={REAL_HOURLY_HELP[locale] ?? REAL_HOURLY_HELP.en}>
-        <b className="num">{money(s.perHourCents)}</b>
-        {c.perHour}
-      </span>
-    ) : (
-      <span title={s.perHourReason === "missing_fx" ? (REAL_HOURLY_MISSING_FX[locale] ?? REAL_HOURLY_MISSING_FX.en) : (REAL_HOURLY_HELP[locale] ?? REAL_HOURLY_HELP.en)}>
-        <b className="num">{c.noRate}</b>
-        {c.perHour}
-      </span>
-    );
+  // The label sits outside the number ("31,85 € por hora real" / "— por hora real"), with the reason as tooltip (QA M3).
+  const rate = (
+    <span title={s.perHourCents == null && s.perHourReason === "missing_fx" ? (REAL_HOURLY_MISSING_FX[locale] ?? REAL_HOURLY_MISSING_FX.en) : (REAL_HOURLY_HELP[locale] ?? REAL_HOURLY_HELP.en)}>
+      <b className="num">{s.perHourCents != null ? money(s.perHourCents) : c.noRate}</b> {c.perHour}
+    </span>
+  );
 
   const bars = s.bars.map((b) => ({ key: b.month, label: data.barLabels[b.month] ?? b.month, value: b.paidCents, valueText: money(b.paidCents), current: b.current }));
 
@@ -105,7 +121,9 @@ export function MoneySummaryView({
       <div className="v2-msum-hero" data-single={bars.length ? undefined : ""}>
         <Panel>
           <div className="v2-meta">{fill(c.received, { month: data.monthName })}</div>
-          <div className="v2-money v2-msum-figure">{figure}</div>
+          <div className="v2-money v2-msum-figure" data-size={moneyFigureSize(money(s.paidCents))}>
+            {figure}
+          </div>
           <p className="v2-meta v2-msum-facts">
             <span>
               <b className="num">{money(s.pendingCents)}</b> {c.pending}
@@ -115,6 +133,14 @@ export function MoneySummaryView({
             </span>
             {rate}
           </p>
+          {s.paidMissingFx > 0 && (
+            <p className="v2-meta v2-msum-missing" title={REAL_HOURLY_MISSING_FX[locale] ?? REAL_HOURLY_MISSING_FX.en}>
+              {s.paidMissingFx === 1 ? c.missingFxOne : fill(c.missingFxMany, { n: String(s.paidMissingFx) })} ·{" "}
+              <Button variant="link" size="sm" asChild>
+                <Link href={movementsHref}>{c.missingFxReview}</Link>
+              </Button>
+            </p>
+          )}
           {s.goal ? (
             <div className="v2-msum-goal">
               <div className="v2-meta v2-msum-goal-head">
@@ -124,7 +150,7 @@ export function MoneySummaryView({
                     .flatMap((part, i, arr) => (i < arr.length - 1 ? [part, <b key={i} className="num">{money(s.goal!.targetCents)}</b>] : [part]))}
                 </span>
                 {canEdit && (
-                  <Button variant="link" size="sm" onClick={() => setGoalOpen(true)}>
+                  <Button ref={editRef} variant="link" size="sm" onClick={() => setGoalOpen(true)}>
                     {c.goalEdit}
                   </Button>
                 )}
@@ -142,8 +168,8 @@ export function MoneySummaryView({
             </div>
           ) : canEdit ? (
             <div className="v2-msum-nogoal">
-              <span className="v2-meta">{c.goalNone}</span>
-              <Button variant="secondary" size="sm" onClick={() => setGoalOpen(true)}>
+              <span className="v2-meta">{s.goalOtherCurrency ? fill(c.goalOtherCurrency, { cur: s.goalOtherCurrency, base: s.base }) : c.goalNone}</span>
+              <Button ref={setRef} variant="secondary" size="sm" onClick={() => setGoalOpen(true)}>
                 {c.goalSet}
               </Button>
             </div>
@@ -206,6 +232,15 @@ export function MoneySummaryView({
           currency={s.base}
           currentCents={s.goal?.targetCents ?? null}
           c={c}
+          locale={locale}
+          onDone={(removed) => {
+            focusNext.current = removed ? "set" : "edit";
+          }}
+          onClosed={(e) => {
+            if (!focusNext.current) return;
+            e.preventDefault();
+            focusWhenReady();
+          }}
         />
       )}
     </>
@@ -220,6 +255,9 @@ function GoalDialog({
   currency,
   currentCents,
   c,
+  locale,
+  onDone,
+  onClosed,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -228,6 +266,9 @@ function GoalDialog({
   currency: string;
   currentCents: number | null;
   c: MoneySummaryCopy;
+  locale: string;
+  onDone: (removed: boolean) => void;
+  onClosed: (e: Event) => void;
 }) {
   const router = useRouter();
   const [pending, setPending] = React.useState<"save" | "remove" | null>(null);
@@ -250,6 +291,7 @@ function GoalDialog({
     }
     setPending(null);
     if (!r.ok) return setError(r.error === "invalid" ? c.goalErrors.invalid : c.goalErrors.generic);
+    onDone(amount === 0);
     change(false);
     toast.success(amount === 0 ? c.goalRemoved : c.goalSaved);
     router.refresh();
@@ -257,13 +299,14 @@ function GoalDialog({
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const raw = String(new FormData(e.currentTarget).get("amount") ?? "").trim().replace(/\s/g, "").replace(",", ".");
-    void save(raw === "" ? NaN : Number(raw), "save");
+    // One locale-aware parser for every money input (QA I1): "1.500" in pt is 1 500, "2,000" in en is 2 000.
+    const n = parseMoneyInput(String(new FormData(e.currentTarget).get("amount") ?? ""), locale);
+    void save(n == null ? NaN : n, "save");
   }
 
   return (
     <Dialog open={open} onOpenChange={change}>
-      <DialogContent>
+      <DialogContent initialFocus="field" onCloseAutoFocus={onClosed}>
         <DialogHeader>
           <DialogTitle>{fill(c.goalDialogTitle, { month: monthName })}</DialogTitle>
           <DialogDescription>{c.goalHint}</DialogDescription>

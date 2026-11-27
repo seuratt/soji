@@ -1,5 +1,5 @@
 import { getAppSettings } from "@/lib/app/settings";
-import { isMoneyToolPath, readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
+import { moneyToolKey, pageReady, readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
 import { BackLink } from "@/components/app/v2/ui/page-header";
 import { MONEY_V2_COPY } from "@/lib/app/copy-money-v2";
 import { redirect } from "next/navigation";
@@ -57,9 +57,10 @@ export default async function ShellLayout({ children, params }: { children: Reac
     const xPath = (await headers()).get("x-app-path") ?? "";
     const appPathQuery = xPath.includes("?") ? xPath.slice(xPath.indexOf("?") + 1) : "";
     const ready = readyOverride(appPathQuery) ?? V2_SCREENS;
-    // APP-525: the Ferramentas pages of Dinheiro get "← Dinheiro" once the v2 Dinheiro page is live (their own content
-    // is redone in APP-532). Decided from the requested path, so the pages themselves stay untouched for v1.
-    const moneyBack = screenReady("money", ready) && isMoneyToolPath(xPath.split("?")[0] ?? "");
+    // APP-525: the Ferramentas pages of Dinheiro get "← Dinheiro" once the v2 Dinheiro page is live. APP-532 B: a tool page
+    // whose v2 screen is ready draws its own header with the back link, so the shell adds it only to the ones still in v1.
+    const toolKey = moneyToolKey(xPath.split("?")[0] ?? "");
+    const moneyBack = screenReady("money", ready) && toolKey != null && !pageReady(toolKey, appPathQuery);
     const tz = account.timezone || undefined;
     const days = daysUntil(account.trialEndsAt);
     const endsAt = ent.granted ? ent.grantEndsAt : account.currentPeriodEnd;

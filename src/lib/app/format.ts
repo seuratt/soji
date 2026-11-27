@@ -89,6 +89,11 @@ export function fmtMoney(cents: number, currency: string, locale: string, opts: 
   return formatMoney(cents, currency, locale, opts);
 }
 
+/** A percentage in the person's language: 40.5 → "40,5 %" (pt/es), "40.5%" (en). At most one decimal (APP-532 B review). */
+export function fmtPercent(value: number, locale: string): string {
+  return new Intl.NumberFormat(intlLocale(locale), { style: "percent", maximumFractionDigits: 1, minimumFractionDigits: 0 }).format(value / 100);
+}
+
 /** Hours from minutes: "3,5 h" (pt/es), "3.5 h" (en); whole hours without decimals; at most one decimal. */
 export function fmtHours(minutes: number, locale: string): string {
   const fmt = new Intl.NumberFormat(intlLocale(locale === "en" ? "en-GB" : locale), { maximumFractionDigits: 1, minimumFractionDigits: 0 });

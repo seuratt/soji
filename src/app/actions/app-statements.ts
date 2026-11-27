@@ -11,11 +11,27 @@ import {
   statementTotals,
 } from "@/lib/app/statement";
 import type { Prisma } from "@prisma/client";
+import { pasteRowDateError } from "@/lib/app/statement";
+import { accountToday } from "@/lib/app/date-guards";
+import { rateOn } from "@/lib/app/fx-rate";
 const refresh = () => revalidatePath("/[locale]/app", "layout");
 
-export async function confirmPaste(raw: unknown) {
+/**
+ * Confirms a pasted sheet. APP-532 B QA I3: every row follows the same date rules as typing it (`pasteRowDateError`, account
+ * day) and a payment gets its base-currency value with the frozen rate of its own day (`rateOn`, the same path as `addEntry`).
+ * Rows that break a date rule are not saved; the answer says how many were inserted and how many were skipped.
+ */
+export async function confirmPaste(raw: unknown): Promise<{ inserted: number; skipped: number }> {
   const { account } = await requireFeature("finance", "edit");
-  const rows = z.array(pasteRow).min(1).max(500).parse(raw);
+  const all = z.array(pasteRow).min(1).max(500).parse(raw);
+  const today = accountToday(account.timezone);
+  const rows = all.filter((r) => pasteRowDateError(r, today) == null);
+  const skipped = all.length - rows.length;
+  // Rates are looked up before the transaction (they may hit the network), one per currency and day.
+  const rates = new Map<string, number | null>();
+  for (const r of rows)
+    if (r.kind === "payment" && r.currency !== account.financeCurrency && !rates.has(`${r.currency}|${r.date}`))
+      rates.set(`${r.currency}|${r.date}`, await rateOn(r.currency, account.financeCurrency, r.date));
   const count = await accountTransaction(account.id, async (tx) => {
     let inserted = 0;
     // Count occurrences so two identical cells in the same confirmed sheet survive a replay.
@@ -42,13 +58,13 @@ export async function confirmPaste(raw: unknown) {
         };
         if ((await tx.finEntry.count({ where: payment })) >= occurrence)
           continue;
-        const same = row.currency === account.financeCurrency;
+        const fx = row.currency === account.financeCurrency ? 1 : (rates.get(`${row.currency}|${row.date}`) ?? null);
         await tx.finEntry.create({
           data: {
             ...payment,
             baseCurrency: account.financeCurrency,
-            fxRate: same ? 1 : null,
-            amountBaseCents: same ? row.value : null,
+            fxRate: fx,
+            amountBaseCents: fx == null ? null : Math.round(row.value * fx),
             importOrigin: "sheet",
           },
         });
@@ -95,7 +111,7 @@ export async function confirmPaste(raw: unknown) {
     return inserted;
   });
   refresh();
-  return count;
+  return { inserted: count, skipped };
 }
 
 export async function changeStatement(form: FormData) {

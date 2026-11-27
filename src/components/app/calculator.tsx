@@ -13,7 +13,7 @@ import { FxChart } from "./money";
 import { Pill } from "./states";
 import { afterTransfer, compareJobs, convert, targetRate, type JobOffer } from "@/lib/app/calc";
 import { formatMoney, intlLocale } from "@/lib/app/money";
-import { parseUserNumber } from "@/lib/app/numbers";
+import { calcLimit, calcValue } from "@/lib/app/calc-input";
 import { saveSimulation, deleteSimulation } from "@/app/actions/app-calc";
 import type { CALC_COPY } from "@/lib/app/copy-calc";
 import type { FxDay } from "@/lib/app/fx";
@@ -23,19 +23,8 @@ type PayField = { key: string; label: string; n: number; median: number; p25: nu
 type Sim = { id: string; kind: string; label: string; input: Record<string, unknown> };
 const TABS = ["target", "compare", "fx"] as const;
 
-// QA B-09: every number is read with the same parser ("2.000,50" works, "1e12"/"abc" do not) and checked against a sensible range.
-const LIMITS: Record<string, [number, number]> = {
-  "t-net": [0, 1_000_000], "t-hours": [1, 80], "t-vac": [0, 20], "t-exp": [0, 1_000_000], "t-fee": [0, 50],
-  "j-r": [0, 10_000], "j-h": [1, 80], "j-f": [0, 50],
-  "fx-a": [0, 1_000_000_000], "fx-fee": [0, 50], "fx-fixed": [0, 1_000_000],
-};
-const limitFor = (id: string) => LIMITS[id] ?? LIMITS[id.replace(/-\d+$/, "")];
-const inRange = (v: string, id: string): number | null => {
-  const n = parseUserNumber(v);
-  const [lo, hi] = limitFor(id) ?? [-Infinity, Infinity];
-  return n != null && n >= lo && n <= hi ? n : null;
-};
-const num = (v: string, id = "") => inRange(v, id) ?? 0;
+// QA B-09 / APP-532 B: every number is read in the account's language and checked against a sensible range (calc-input.ts).
+const limitFor = calcLimit;
 const sel = "h-10 w-full rounded-md border bg-card px-2 text-sm";
 const money = (v: number, cur: string, l: string) => formatMoney(Math.round(v * 100), cur, l);
 
@@ -66,6 +55,8 @@ export function Calculator({
 }) {
   const router = useRouter();
   const params = useSearchParams();
+  const inRange = (v: string, id: string): number | null => calcValue(v, id, locale);
+  const num = (v: string, id = "") => inRange(v, id) ?? 0;
   // "?tab=compare" opens a tab directly (⌘K "Compare jobs", APP-514).
   const [tab, setTab] = useState<(typeof TABS)[number]>(() => {
     const t = params?.get("tab");

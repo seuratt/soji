@@ -1,5 +1,17 @@
 import { z } from "zod";
 import { parseMoneyInput } from "./format";
+import { entryDateError, loggedDateOk } from "./date-guards";
+
+export type PasteDateError = "date_future_paid" | "date_too_far" | "date_too_old" | "date_future";
+/**
+ * Date rules for a pasted sheet row (APP-532 B QA I3), the same as typing it: a payment follows `entryDateError` (paid → not in
+ * the future, not older than 10 years); hours follow the logged-time rule (today or before, at most 10 years back).
+ */
+export function pasteRowDateError(row: { date: string; kind: string }, today: string): PasteDateError | null {
+  if (row.kind === "payment") return entryDateError(row.date, today, { kind: "INCOME", status: "PAID" });
+  if (loggedDateOk(row.date, today)) return null;
+  return row.date > today ? "date_future" : "date_too_old";
+}
 
 /**
  * Amounts typed in the monthly check (APP-527, carried from APP-526 QA I1): "expected" and the explained difference, read by

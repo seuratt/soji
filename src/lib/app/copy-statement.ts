@@ -63,6 +63,7 @@ type Copy = {
     readOnly: string;
     register: string;
     tryIt: string;
+    skipped: string;
   };
 };
 
@@ -129,6 +130,7 @@ export const STATEMENT_COPY: Record<AppLocale, Copy> = {
       readOnly: "Account is read-only.",
       register: "Create an account and paste again to save",
       tryIt: "Try it with my timesheet",
+      skipped: "{n} rows skipped (date in the future or more than 10 years ago)",
     },
   },
   pt: {
@@ -193,6 +195,7 @@ export const STATEMENT_COPY: Record<AppLocale, Copy> = {
       readOnly: "Conta em modo de leitura.",
       register: "Criar conta e voltar a colar para guardar",
       tryIt: "Experimentar com a minha folha de horas",
+      skipped: "{n} linhas ignoradas (data no futuro ou com mais de 10 anos)",
     },
   },
   es: {
@@ -257,6 +260,7 @@ export const STATEMENT_COPY: Record<AppLocale, Copy> = {
       readOnly: "Cuenta en modo de lectura.",
       register: "Crear una cuenta y volver a pegar para guardar",
       tryIt: "Probar con mi hoja de horas",
+      skipped: "{n} filas ignoradas (fecha en el futuro o de hace más de 10 años)",
     },
   },
 };

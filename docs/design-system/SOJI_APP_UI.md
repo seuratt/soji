@@ -632,6 +632,8 @@ const groups: CommandGroup[] = commandMatches(
 - **Quando usar:** pesquisa global de comandos e destinos. **Quando não usar:** escolher um valor num formulário (é o `Combobox`) ou filtrar uma lista que está no ecrã (é um `Input` na barra da lista).
 
 #### Toast · `v2/ui/toast.tsx`
+
+**Teclado (APP-537):** os avisos vivem na região "Avisos" no fim da página; **Alt+T** (atalho do sonner, dito no nome da região) leva o foco até eles e Tab percorre as ações. O relógio pára com foco ou rato dentro e com uma camada aberta. Depois de "Desfazer", o foco vai para o alvo de `focusAfterUndo` e fica lá (ver `focus-return.ts`).
 ```tsx
 import { toast } from "@/components/app/v2/ui/toast";
 toast("Guardada em Candidaturas");

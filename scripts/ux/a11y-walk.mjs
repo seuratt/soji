@@ -234,6 +234,84 @@ try {
       }
     }
 
+    // Toast reachable by keyboard: Alt+T (Sonner hotkey) moves focus into the toasts; Esc / Tab out. Undoes via keyboard.
+    if (only.has("undo")) {
+      const st = page.locator("main [aria-haspopup='menu'][aria-label*='mudar estado']").first();
+      if (await st.count()) {
+        const before = await st.getAttribute("aria-label");
+        await st.focus();
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(400);
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(1200);
+        await page.keyboard.press("Alt+t");
+        await page.waitForTimeout(300);
+        const inToast = await page.evaluate(() => !!document.activeElement?.closest("[data-sonner-toaster], [data-sonner-toast]"));
+        log("keyboard", "Aviso · Alt+T leva o foco aos avisos", inToast, await focused(page));
+        // Reach "Desfazer" with Tab inside the toast and press it.
+        const isUndoBtn = () => page.evaluate(() => document.activeElement?.tagName === "BUTTON" && /^Desfazer$/.test(document.activeElement.textContent?.trim() || ""));
+        for (let i = 0; i < 6 && !(await isUndoBtn()); i++) await page.keyboard.press("Tab");
+        const onUndo = await isUndoBtn();
+        log("keyboard", "Aviso · Desfazer alcançável por teclado", onUndo, await focused(page));
+        if (onUndo) await page.keyboard.press("Enter");
+        else await page.getByRole("button", { name: /^Desfazer$/ }).first().click();
+        await page.waitForTimeout(2500);
+        const restored = await page.locator("main [aria-haspopup='menu'][aria-label*='mudar estado']").first().getAttribute("aria-label");
+        log("undo", "Aviso · estado reposto pelo teclado", restored === before, `${restored}`);
+      }
+    }
+
+    // FloatingBar (Vagas compare): tick 2 by keyboard, the bar's buttons are reachable, then clear.
+    await page.goto(P("/app/jobs"), { waitUntil: "networkidle" });
+    const boxes = page.locator("main [role='checkbox']");
+    if ((await boxes.count()) >= 2) {
+      await boxes.nth(0).focus();
+      await page.keyboard.press("Space");
+      await boxes.nth(1).focus();
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(500);
+      const bar = page.locator('[data-slot="v2-floating-bar"] button');
+      log("keyboard", "Barra de comparar · aparece com 2 marcadas", (await bar.count()) > 0);
+      const clear = page.locator('[data-slot="v2-floating-bar"]').getByRole("button", { name: /^Limpar$/ });
+      if (await clear.count()) {
+        await clear.focus();
+        const by = await obscuredBy(page);
+        log("obscured", "Barra de comparar · botão focado à vista", !by, by || "");
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(500);
+        log("keyboard", "Barra de comparar · Limpar não perde o foco", (await focused(page)) !== "body", await focused(page));
+      }
+    }
+
+    // AlertDialog: Perfil editor with a change, Esc asks; Esc on the alert returns to the editor; discard closes.
+    await page.goto(P("/app/profile"), { waitUntil: "networkidle" });
+    const ed = page.getByRole("button", { name: /Editar perfil/ }).first();
+    if (await ed.count()) {
+      await ed.click();
+      await page.waitForTimeout(700);
+      const field = page.locator('[role="dialog"] input[type="text"], [role="dialog"] textarea').first();
+      await field.focus();
+      await page.keyboard.type("x");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(600);
+      const alert = page.locator('[role="alertdialog"]');
+      log("keyboard", "Alerta · Esc com alterações pergunta", (await alert.count()) > 0, await focused(page));
+      log("keyboard", "Alerta · foco começa na opção segura", /Continuar/.test(await focused(page)), await focused(page));
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(600);
+      log("keyboard", "Alerta · Esc volta ao editor", (await page.locator('[role="alertdialog"]').count()) === 0 && (await page.locator('[role="dialog"]').count()) > 0, await focused(page));
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(600);
+      const discard = page.getByRole("button", { name: /Sair sem guardar/ });
+      if (await discard.count()) {
+        await discard.focus();
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(800);
+      }
+      log("keyboard", "Alerta · Sair sem guardar fecha e devolve o foco", /Editar perfil/.test(await focused(page)), await focused(page));
+    }
+
     // Dinheiro: tabs by keyboard.
     await page.goto(P("/app/finance"), { waitUntil: "networkidle" });
     const tab = page.locator("main nav a[aria-current], main [role='tablist'] [aria-selected='true']").first();

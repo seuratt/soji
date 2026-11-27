@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+
 import {
   AlarmClock,
   Banknote,
@@ -41,7 +41,7 @@ import { searchApplications } from "@/app/actions/app-search";
 import { captureSojiJobs, type CaptureJob } from "@/app/actions/app-capture";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
-import { announceNav } from "@/components/app/v2/hooks/nav-event";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 /**
  * ⌘K of the v2 shell (APP-514). Opens with ⌘K / Ctrl+K and the "soji:palette" event (top-bar search and the mobile
@@ -91,7 +91,7 @@ const icon = (k: string) => {
 
 export function CommandPaletteV2({ locale, base, hidden = [], locked = [] }: { locale: string; base: string; hidden?: string[]; locked?: string[] }) {
   const c = SHELL_COPY[appLocale(locale)];
-  const router = useRouter();
+  const nav = useNavigate();
   const { openCapture } = useCapture();
   const upgrade = useUpgrade();
   const [open, setOpen] = React.useState(false);
@@ -151,21 +151,18 @@ export function CommandPaletteV2({ locale, base, hidden = [], locked = [] }: { l
 
   const groups = React.useMemo<CommandGroup[]>(() => {
     const go = (href: string) => () => {
-      announceNav(href);
-      router.push(href);
+            nav.push(href);
     };
     // Same page: keep its query (Vagas' `cmp`, view and filters), minus open layers (APP-518 QA I1).
     const goKeep = (href: string) => () => {
       if (window.location.pathname !== href) {
-        announceNav(href);
-        return router.push(href);
+                return nav.push(href);
       }
       const q = new URLSearchParams(window.location.search);
       q.delete("job");
       q.delete("compare");
       const s = q.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":");
-      announceNav(s ? `${href}?${s}` : href);
-      router.push(s ? `${href}?${s}` : href);
+            nav.push(s ? `${href}?${s}` : href);
     };
     const byGroup = (g: "destinations" | "tools" | "actions") =>
       entries
@@ -197,7 +194,7 @@ export function CommandPaletteV2({ locale, base, hidden = [], locked = [] }: { l
       q,
       { max: term ? 5 : 20 },
     );
-  }, [entries, jobs, apps, searching, term, q, base, c, router, openCapture, upgrade]);
+  }, [entries, jobs, apps, searching, term, q, base, c, nav, openCapture, upgrade]);
 
   const loading = open && searching && (apps?.q !== term || jobs === null);
 

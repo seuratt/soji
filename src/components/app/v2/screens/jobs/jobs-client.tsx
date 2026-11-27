@@ -13,6 +13,7 @@ import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import { JobsScreen } from "./jobs-screen";
 import { JobPanel } from "./job-panel";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 type C = (typeof JOBS_COPY)["en"];
 type AlertFreq = "DAILY" | "WEEKLY" | "OFF";
@@ -47,6 +48,7 @@ export type JobsClientProps = {
  */
 export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert }: JobsClientProps) {
   const router = useRouter();
+  const nav = useNavigate();
   const panel = useUrlLayer("job", { shallow: true });
   const l = appLocale(locale);
 
@@ -182,7 +184,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         hasProfile={hasProfile}
         prepared={prepared}
         alerts={freq ? { value: freq, onChange: changeAlert } : undefined}
-        onLocked={() => router.push(billingHref)}
+        onLocked={() => nav.push(billingHref)}
         onOpen={panel.open}
         onOpenFromCompare={openFromCompare}
         scamHref={scamHref}

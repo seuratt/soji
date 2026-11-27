@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/app/v2/ui/button";
 import { toast } from "@/components/app/v2/ui/toast";
 import { startTrial } from "@/app/actions/app-billing";
-import { announceNav } from "@/components/app/v2/hooks/nav-event";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 /** Copy of the trial dialog (JOBS_COPY[l].v2.panel.trial). Honest: what Pro shows, no card, cancel any time (R8). */
 export type TrialCopy = { title: string; body: string; cta: string; later: string; started: string; error: string; waitlisted: string };
@@ -108,7 +108,7 @@ const UpgradeContext = React.createContext<UpgradeApi | null>(null);
  * `useUpgrade().open()`: the shared trial dialog when the free week is available, else the plan page.
  */
 export function UpgradeProvider({ config, children }: { config: UpgradeConfig | null; children: React.ReactNode }) {
-  const router = useRouter();
+  const nav = useNavigate();
   const [open, setOpen] = React.useState(false);
   const back = React.useRef<(() => HTMLElement | null) | undefined>(undefined);
   const api = React.useMemo<UpgradeApi>(
@@ -119,12 +119,11 @@ export function UpgradeProvider({ config, children }: { config: UpgradeConfig | 
         back.current = opts?.returnFocus;
         if (config.trialAvailable) setOpen(true);
         else {
-          announceNav(config.billingHref);
-          router.push(config.billingHref);
+          nav.push(config.billingHref);
         }
       },
     }),
-    [config, router],
+    [config, nav],
   );
   return (
     <UpgradeContext.Provider value={api}>

@@ -23,7 +23,7 @@ import type { MoneyMovementsCopy } from "@/lib/app/copy-money-v2";
 import { EntryDialog, type EntryDialogState } from "./entry-dialog";
 import { MovementsImport } from "./movements-import";
 import { notifyMoneySaved } from "@/components/app/v2/celebrate/celebrations";
-import { announceNav } from "@/components/app/v2/hooks/nav-event";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 /** CSV export: a file download from a route handler (not a page), through a temporary link. */
 const download = (href: string) => {
@@ -83,6 +83,7 @@ export function MoneyMovementsView({
   exportHref: string;
 }) {
   const router = useRouter();
+  const nav = useNavigate();
   const search = useSearchParams();
   const run = useUndoable();
   // QA B1: validated (junk → "all"), never trusted as a MovementType.
@@ -102,10 +103,9 @@ export function MoneyMovementsView({
       else q.set(k, v);
     }
     const url = `?${q.toString()}`;
-    if (replace) router.replace(url, { scroll: false });
+    if (replace) nav.replace(url, { scroll: false });
     else {
-      announceNav(url);
-      router.push(url, { scroll: false });
+            nav.push(url, { scroll: false });
     }
   };
 
@@ -269,7 +269,7 @@ export function MoneyMovementsView({
               </MenuItem>
             )}
             {canEdit && (
-              <MenuItem icon={<SheetIcon />} onSelect={() => { announceNav(statementHref); router.push(statementHref); }}>
+              <MenuItem icon={<SheetIcon />} onSelect={() => { nav.push(statementHref); }}>
                 {c.paste}
               </MenuItem>
             )}

@@ -717,6 +717,7 @@ const upgrade = useUpgrade();
 ```
 - **Composição:** ilustração, título, uma frase, no máximo um primário e um secundário discreto (`ghost` ou `link`). Os tipos impedem ter dois primários.
 - **Onde se põe:** dentro de uma `List` ou `Panel`, ou diretamente na página.
+- **Título:** `headingLevel` 2 por omissão, 3 dentro de secções, 1 quando é o único conteúdo da página (not-found da App, APP-545).
 
 #### Illustration · `v2/ui/illustration.tsx`
 - **Uso:** `<Illustration name="money" />`.
@@ -751,6 +752,8 @@ const show = useDelayedFlag(loading);
 - **Separadores do servidor na mesma página** (`?tab=`, `?p=`, `?t=`, `?y=`): só o contentor marcado com `data-v2-pending-scope` se esbate e é coberto (Dinheiro, Relatório). Parâmetros tratados no browser (camadas `?job=`, `?app=`…, filtros `view`, `q`, `f`, `st`) não contam.
 - **Sem `loading.tsx` por rota:** um `loading.tsx` no grupo `(shell)` também apareceria no v1 (as rotas são as mesmas) e trocava o comportamento do v1 (página antiga até a nova chegar). O shell v2 faz o mesmo papel só no v2 (decisão do Lead, APP-545).
 - **Ver os skeletons em desenvolvimento:** `?slow=800` em qualquer URL da App liga um atraso artificial (cookie `v2slow`, máx. 5 s) nas páginas e server actions; `?slow=0` desliga. Só com `NODE_ENV=development` (`src/lib/app/dev-slow.ts`, testado).
+- **Cancelar e foco:** um clique só inicia o pendente no tick seguinte, e só se ninguém o segurou: o guarda de alterações por guardar chama `cancelNav()`. Em código usa-se `useNavigate()` (`hooks/use-navigate.ts`: `nav.push`/`nav.replace` anunciam e navegam); um teste proíbe `router.push`/`router.replace` nos ficheiros v2 (lista branca: o próprio hook, `useUrlLayer` e o onboarding). Com o pendente, a página antiga fica `inert`; se o foco estava lá (ou no `<body>`), passa para o `<main>`, rotulado "A carregar <destino>…"; no voltar do browser a meio, o foco também vai para o `<main>`.
+- **Página que não existe dentro da App:** `(shell)/[...missing]` chama `notFound()` e o `(shell)/not-found.tsx` mostra, no v2, um `EmptyState` (ilustração `offline`, "Esta página não existe", "Ir para Hoje", `h1`); no v1, o mesmo texto simples com uma ligação.
 - **Onde já há skeleton:** navegação (todas as páginas), separadores do Dinheiro e anos do Relatório, painéis da vaga, da candidatura e da plataforma, comparar vagas, Registar, lista de Vagas, CVs, mês/semana/lista da Agenda, notificações (1.ª abertura), resultados do ⌘K, nota do movimento ao editar, primeiros matches do onboarding.
 
 ### Registar · `v2/capture/` · APP-513

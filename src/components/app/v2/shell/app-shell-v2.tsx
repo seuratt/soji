@@ -3,9 +3,8 @@
 import { screenReady, type V2Ready } from "@/lib/app/v2-screens";
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { NavPendingOverlay, useNavPending } from "./nav-pending";
-import { announceNav } from "@/components/app/v2/hooks/nav-event";
 import { useTheme } from "next-themes";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import {
@@ -41,6 +40,7 @@ import { TipsProvider, useTip } from "../hooks/tips";
 import { CelebrationHost } from "../celebrate/celebrations";
 import { Tip } from "../ui/tip";
 import { TIPS_COPY, cmdkLabel } from "@/lib/app/copy-tips-v2";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 /**
  * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
@@ -213,6 +213,23 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   const captureTip = useTip("capture-key", {}, { enabled: atToday && !collapsed });
   const cmdkTip = useTip("cmdk");
 
+  // APP-545 QA M2/M3: the old page becomes inert while the next one loads; a focused control inside it would drop
+  // focus to <body>, so focus moves to <main> (labelled "A carregar <destino>…"). Back during pending: same.
+  const pendingPage = navPending?.intent === "page";
+  React.useEffect(() => {
+    if (!pendingPage) return;
+    const el = document.activeElement;
+    if (!el || el === document.body || mainRef.current?.querySelector(".v2-page")?.contains(el)) mainRef.current?.focus({ preventScroll: true });
+  }, [pendingPage]);
+  React.useEffect(() => {
+    const onPop = () =>
+      window.setTimeout(() => {
+        if (!document.activeElement || document.activeElement === document.body) mainRef.current?.focus({ preventScroll: true });
+      }, 0);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   // Route change: focus the main region (without scrolling) so keyboard and screen-reader users start at the new page.
   // Compares with the previous path (not a "first render" flag), so React StrictMode's double effect never steals focus on load.
   const prevPath = React.useRef(pathname);
@@ -311,7 +328,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             <ThemeMenu c={c} />
             <AccountMenu {...meProps} variant="top" />
           </header>
-          <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main" data-nav-pending={navPending?.intent} aria-busy={navPending ? true : undefined}>
+          <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main" data-nav-pending={navPending?.intent} aria-busy={navPending ? true : undefined} aria-label={pendingPage ? c.top.loadingTo.replace("{d}", title || c.top.loading) : undefined}>
             <div key={pathname} className="v2-page v2-view-in" inert={navPending?.intent === "page" || undefined}>
               {!screenReady(active, ready) && sectionNav}
               {children}
@@ -413,12 +430,11 @@ type MeProps = {
 };
 
 function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeProps) {
-  const router = useRouter();
+  const nav = useNavigate();
   const { theme, setTheme } = useTheme();
   const ini = initials(user.name, user.email);
   const go = (p: string) => {
-    announceNav(`${base}/${p}`);
-    router.push(`${base}/${p}`);
+        nav.push(`${base}/${p}`);
   };
   return (
     <Menu>

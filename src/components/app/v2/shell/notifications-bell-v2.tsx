@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+
 import { AlarmClock, Bell, Briefcase, CreditCard, FileText, Info, LifeBuoy, Sparkles, type LucideIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/menu";
@@ -9,9 +9,9 @@ import { getBell, readAllBell, type BellItem } from "@/app/actions/app-notificat
 import { fmtRelative } from "@/lib/app/format";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
-import { announceNav } from "@/components/app/v2/hooks/nav-event";
 import { Skeleton } from "@/components/app/v2/ui/skeleton";
 import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 /**
  * Notifications bell of the v2 shell (APP-514): a Menu from the library, one item per notification with an icon by kind,
@@ -36,7 +36,7 @@ export function bellLabel(c: { open: string; openUnread: string }, unread: numbe
 
 export function NotificationsBellV2({ locale }: { locale: string }) {
   const c = SHELL_COPY[appLocale(locale)].bell;
-  const router = useRouter();
+  const nav = useNavigate();
   const [data, setData] = React.useState<{ items: BellItem[]; unread: number }>({ items: [], unread: 0 });
   const [busy, setBusy] = React.useState(false);
   // After "Mark all as read" the item stays (disabled, "All read") until the menu closes, so keyboard focus is not
@@ -117,7 +117,7 @@ export function NotificationsBellV2({ locale }: { locale: string }) {
                 className="v2-bell-item"
                 data-unread={!n.read ? "" : undefined}
                 icon={<I />}
-                onSelect={() => { if (n.href) { announceNav(n.href); router.push(n.href); } }}
+                onSelect={() => { if (n.href) { nav.push(n.href); } }}
               >
                 <span className="v2-bell-item-text">
                   <span className="v2-bell-item-title">{n.title}</span>

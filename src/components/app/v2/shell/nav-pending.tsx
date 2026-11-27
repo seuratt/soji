@@ -7,7 +7,7 @@ import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
 import { LoadingStatus, PageSkeleton } from "@/components/app/v2/ui/skeleton";
 import { navIntent, routeSkeleton, scopeSkeleton, type NavIntent } from "./nav-pending-logic";
 
-import { NAV_EVENT } from "@/components/app/v2/hooks/nav-event";
+import { NAV_CANCEL_EVENT, NAV_EVENT } from "@/components/app/v2/hooks/nav-event";
 
 type Pending = { intent: Exclude<NavIntent, null>; target: URL; from: string; scopeEl: Element | null } | null;
 
@@ -43,23 +43,37 @@ export function useNavPending(base: string, mainRef: React.RefObject<HTMLElement
   );
 
   React.useEffect(() => {
+    // A click only starts the pending state once every handler had its say: deferred to the next task, and dropped
+    // if something held the navigation meanwhile (`cancelNav()`, e.g. the unsaved-changes guard). Next's Link always
+    // calls preventDefault, so `defaultPrevented` alone cannot tell a held click from a client navigation.
+    let seq = 0;
     const onClick = (ev: MouseEvent) => {
       if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       const a = (ev.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || a.target === "_blank" || a.hasAttribute("download") || a.dataset.noNavPending !== undefined) return;
-      begin(a.href);
+      const href = a.href;
+      const mine = ++seq;
+      window.setTimeout(() => {
+        if (mine === seq) begin(href);
+      }, 0);
     };
     const onNav = (ev: Event) => {
       const href = (ev as CustomEvent<string>).detail;
       if (typeof href === "string") begin(href);
     };
+    const onCancel = () => {
+      seq++;
+      setPending(null);
+    };
     const onPop = () => setPending(null);
     document.addEventListener("click", onClick, true);
     window.addEventListener(NAV_EVENT, onNav);
+    window.addEventListener(NAV_CANCEL_EVENT, onCancel);
     window.addEventListener("popstate", onPop);
     return () => {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener(NAV_EVENT, onNav);
+      window.removeEventListener(NAV_CANCEL_EVENT, onCancel);
       window.removeEventListener("popstate", onPop);
     };
   }, [begin]);

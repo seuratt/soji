@@ -20,6 +20,7 @@ import type { BillingV2Copy } from "@/lib/app/copy-billing-v2";
 import type { BILLING_COPY } from "@/lib/app/copy-billing";
 import type { FOUNDER_COPY } from "@/lib/app/copy-founder";
 import type { PLUS_COPY } from "@/lib/app/copy-plus";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 type V1 = (typeof BILLING_COPY)[keyof typeof BILLING_COPY];
 type Founder = (typeof FOUNDER_COPY)[keyof typeof FOUNDER_COPY];
@@ -61,6 +62,7 @@ export type BillingScreenProps = {
  */
 export function BillingScreen(p: BillingScreenProps) {
   const router = useRouter();
+  const nav = useNavigate();
   const { c, v1, view } = p;
   const [pending, start] = React.useTransition();
 
@@ -71,7 +73,7 @@ export function BillingScreen(p: BillingScreenProps) {
       const r = await startTrial();
       if (r.ok) {
         toast.success(c.started);
-        router.push(p.next);
+        nav.push(p.next);
         router.refresh();
       } else {
         toast.error(v1.errors[r.error]);

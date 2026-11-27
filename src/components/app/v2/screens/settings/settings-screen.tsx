@@ -20,6 +20,7 @@ import { savePublicProfile } from "@/app/actions/app-public-profile";
 import type { SETTINGS_COPY } from "@/lib/app/copy-settings";
 import type { PUBLIC_PROFILE_COPY } from "@/lib/app/copy-public-profile";
 import type { SecondaryV2Copy } from "@/lib/app/copy-secondary-v2";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 type C = (typeof SETTINGS_COPY)["en"];
 type PP = (typeof PUBLIC_PROFILE_COPY)["en"];
@@ -73,6 +74,7 @@ export function SettingsScreen({
   publicProfile: { initial: { on: boolean; slug: string; name: "FULL" | "INITIALS"; index: boolean }; siteBase: string } | null;
 }) {
   const router = useRouter();
+  const nav = useNavigate();
   const [val, setVal] = React.useState(initial);
   const [tzText, setTzText] = React.useState(tzLabel(initial.timezone));
   const [errors, setErrors] = React.useState<{ name?: string; timezone?: string }>({});
@@ -97,7 +99,7 @@ export function SettingsScreen({
       const r = await saveSettings({ ...val, name: val.name.trim(), timezone: tz! });
       if (!r.ok) return void toast.error(c.invalid);
       // Changing the language moves the person to the same page in the new language (v1 QA B-12: no toast in the old one).
-      if (r.locale && r.locale !== initial.locale) router.push(`${basePathFor[r.locale]}/settings`);
+      if (r.locale && r.locale !== initial.locale) nav.push(`${basePathFor[r.locale]}/settings`);
       else {
         toast.success(c.saved);
         router.refresh();

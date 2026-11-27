@@ -50,6 +50,7 @@ import { HiredDialog, NoteDialog, type HiredValues } from "./applications-dialog
 import { ApplicationsBoard } from "./board";
 import { ApplicationPanel } from "./application-panel";
 import { ImportDialog } from "./applications-import";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 type C = (typeof APPLICATIONS_COPY)["en"];
 type ErrorCode = keyof C["errors"];
@@ -108,6 +109,7 @@ function setUrl(search: string, mode: "push" | "replace") {
 export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, free, accountKey, links, cadences }: ApplicationsScreenProps) {
   const t = c.v2;
   const router = useRouter();
+  const nav = useNavigate();
   const params = useSearchParams();
   const run = useUndoable();
   const { openCapture } = useCapture();
@@ -322,7 +324,7 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
     const target = joinsMoney ? workingToastTarget(row.company, links.finance ?? null) : null;
     const message =
       target && target.href ? (target.platform ? fill(t.addedToPlatform, { p: target.platform }) : t.addedNoPlatform) : fill(t.moved, { s: c.status[to] });
-    const secondaryAction = target?.href ? { label: t.seeInMoney, onClick: () => router.push(target.href!) } : undefined;
+    const secondaryAction = target?.href ? { label: t.seeInMoney, onClick: () => nav.push(target.href!) } : undefined;
     void run({
       do: async () => {
         let r: Awaited<ReturnType<typeof moveApplication>>;
@@ -573,7 +575,7 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
                         onNote={setNoteFor}
                         onReminder={(row) => openCapture("lembrete", { what: fill(t.reminderWhat, { t: row.title }) })}
                         onRemove={onRemove}
-                        onOpenJob={(href) => router.push(href)}
+                        onOpenJob={(href) => nav.push(href)}
                         onOpen={(row) => panel.open(row.id)}
                         statusTip={r.id === firstRowId ? statusTip : undefined}
                       />
@@ -595,7 +597,7 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
         onClose={panel.close}
         onMove={onMove}
         onReminder={(row) => openCapture("lembrete", { what: fill(t.reminderWhat, { t: row.title }) })}
-        onOpenJob={(href) => router.push(href)}
+        onOpenJob={(href) => nav.push(href)}
         onNotes={onPanelNotes}
         drafts={drafts}
         onDraft={onDraft}

@@ -26,9 +26,9 @@ import type { CalItem, CalKind } from "@/lib/app/reminders/service";
 import type { CalendarCopy } from "@/lib/app/copy-calendar";
 import type { SecondaryV2Copy } from "@/lib/app/copy-secondary-v2";
 import { CategoriesDialog, IcsDialog, ReminderDialog, TemplatesDialog, type Category, type FormState } from "./calendar-dialogs";
-import { announceNav } from "@/components/app/v2/hooks/nav-event";
 import { RowSkeleton, LoadingStatus } from "@/components/app/v2/ui/skeleton";
 import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 const ALL = "all";
 
@@ -72,6 +72,7 @@ export function CalendarScreen({
   icsUrl: string | null;
 }) {
   const router = useRouter();
+  const nav = useNavigate();
   const run = useUndoable();
   const [view, setView] = React.useState<CalView>("month");
   const [mode, setMode] = React.useState<ListMode>("upcoming");
@@ -396,7 +397,7 @@ export function CalendarScreen({
               </a>
             )}
             <DialogFooter className="v2-cal-detail-f">
-              {detail.kind !== "reminder" && detail.href && <Button onClick={() => { announceNav(detail.href!); router.push(detail.href!); }}>{c.actions.open}</Button>}
+              {detail.kind !== "reminder" && detail.href && <Button onClick={() => { nav.push(detail.href!); }}>{c.actions.open}</Button>}
               {detail.kind === "reminder" && !readOnly && (
                 <>
                   {seriesById.get(detail.reminderId!) && (

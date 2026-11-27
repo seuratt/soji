@@ -31,6 +31,7 @@ import { analyzeVersion, createVersionFromProfile, deleteVersion, duplicateVersi
 import { discardAiVersion, requestCvAi, type CvAiActionError } from "@/app/actions/app-cv-ai";
 import type { CV_COPY } from "@/lib/app/copy-cv";
 import type { DocScore } from "@/lib/app/cv-score";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 type C = (typeof CV_COPY)["en"];
 type V = (typeof CV_V2_COPY)["en"];
@@ -100,6 +101,7 @@ const download = (href: string) => {
  */
 export function CvList(props: CvListProps) {
   const router = useRouter();
+  const nav = useNavigate();
   const c = props.c;
   const t = CV_V2_COPY[props.locale];
   // "Market Match · …" names (weekly service) read "Preparado com IA · …" in v2.
@@ -211,7 +213,7 @@ export function CvList(props: CvListProps) {
   const tryAi = (v: VersionRow, go: () => void) => {
     const b = cvAiBlock(p.ai, v);
     if (!b) return go();
-    if (b === "trial") toast(blockText(b), { action: { label: t.seePlan, onClick: () => router.push(p.billingHref) } });
+    if (b === "trial") toast(blockText(b), { action: { label: t.seePlan, onClick: () => nav.push(p.billingHref) } });
     else toast(blockText(b));
   };
 

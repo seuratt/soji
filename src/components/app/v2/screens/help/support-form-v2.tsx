@@ -8,6 +8,7 @@ import { Field, Input, Textarea } from "@/components/app/v2/ui/field";
 import { Select } from "@/components/app/v2/ui/select";
 import type { SupportCopy } from "@/lib/app/copy-support";
 import { SUPPORT_CATEGORIES } from "@/lib/app/support-data";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 type Feedback = "INVALID" | "SIGNED_OUT" | "RESOLVED" | "INTAKE_PAUSED" | "FAILED" | "SENT";
 
@@ -33,6 +34,7 @@ export type SupportFormV2Props = {
 export function SupportFormV2(props: SupportFormV2Props) {
   const { copy: c, base, signInHref, ticketId } = props;
   const router = useRouter();
+  const nav = useNavigate();
   const isReply = ticketId !== undefined;
   const [pending, start] = React.useTransition();
   const [feedback, setFeedback] = React.useState<Feedback>();
@@ -70,7 +72,7 @@ export function SupportFormV2(props: SupportFormV2Props) {
         if (isReply) {
           setBody("");
           router.refresh();
-        } else router.replace(`${base}/${encodeURIComponent(result.id)}?sent=1`);
+        } else nav.replace(`${base}/${encodeURIComponent(result.id)}?sent=1`);
       } catch {
         setFeedback("FAILED");
       } finally {

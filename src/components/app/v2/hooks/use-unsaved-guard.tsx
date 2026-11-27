@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+
 import { AlertDialog } from "../ui/alert-dialog";
+import { useNavigate } from "./use-navigate";
+import { cancelNav } from "./nav-event";
 
 export type UnsavedGuardCopy = { title: string; body: string; confirm: string; cancel: string };
 
@@ -37,7 +39,7 @@ export function shouldHoldLink(
  * Returns the dialog to render.
  */
 export function useUnsavedGuard(dirty: boolean, copy: UnsavedGuardCopy): React.ReactNode {
-  const router = useRouter();
+  const nav = useNavigate();
   const [pending, setPending] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -51,6 +53,8 @@ export function useUnsavedGuard(dirty: boolean, copy: UnsavedGuardCopy): React.R
       if (!a || !shouldHoldLink({ href: a.href, target: a.getAttribute("target"), download: a.hasAttribute("download") }, e, window.location.href)) return;
       e.preventDefault();
       e.stopPropagation();
+      // APP-545: the shell may have seen this click start a navigation; it will not happen now.
+      cancelNav();
       setPending(a.href);
     };
     window.addEventListener("beforeunload", onUnload);
@@ -74,7 +78,7 @@ export function useUnsavedGuard(dirty: boolean, copy: UnsavedGuardCopy): React.R
         setPending(null);
         if (to) {
           const u = new URL(to);
-          router.push(`${u.pathname}${u.search}${u.hash}`);
+          nav.push(`${u.pathname}${u.search}${u.hash}`);
         }
       }}
     />

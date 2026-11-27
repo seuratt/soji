@@ -1,3 +1,4 @@
+import { accountMonth, monthRange } from "@/lib/app/periods";
 import { trialPreviewPrice } from "@/lib/pro/account-price";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -51,7 +52,7 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
     );
   }
   const today = todayIn(account.timezone);
-  const current = today.slice(0, 7);
+  const current = accountMonth(account.timezone); // APP-524: same month definition as Plataformas
   const { m, add, work: openWork, goal: goalParam } = await searchParams;
   const month = m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : current;
   const from = shiftMonth(current, -11);
@@ -63,7 +64,7 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
     getEcbHistory(),
     appDb().proWork.findMany({ where: { accountId: account.id }, select: { id: true, title: true, company: true, payType: true, rateCents: true, currency: true, status: true } }),
     // APP-524: the month's hour log, so "€/h real" uses the same rule as Plataformas and the annual report.
-    appDb().proSession.findMany({ where: { accountId: account.id, date: { gte: new Date(`${month}-01T00:00:00Z`), lt: new Date(`${shiftMonth(month, 1)}-01T00:00:00Z`) } }, select: { platform: true, minutes: true } }),
+    appDb().proSession.findMany({ where: { accountId: account.id, date: { gte: monthRange(month).from, lt: monthRange(month).to } }, select: { platform: true, minutes: true } }),
   ]);
   const toEntry = (e: (typeof all)[number]): Entry & { id: string; project: string | null; category: string | null; workId: string | null } => ({
     id: e.id,

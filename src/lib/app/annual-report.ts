@@ -1,5 +1,6 @@
 import { appDb } from "@/lib/app/db";
 import { hourlyKey, realHourly } from "./money";
+import { yearRange } from "./periods";
 
 /**
  * Annual income report (spec docs/ESPECIFICACAO_FEATURES_LANCAMENTO_2026-11-18.md §5): totals by platform and by month in the
@@ -66,8 +67,7 @@ export function aggregate(year: number, base: string, entries: ReportEntry[], se
 }
 
 export async function loadAnnualReport(account: { id: string; financeCurrency: string }, year: number): Promise<AnnualReport> {
-  const from = new Date(`${year}-01-01T00:00:00Z`);
-  const to = new Date(`${year + 1}-01-01T00:00:00Z`);
+  const { from, to } = yearRange(year);
   const [entries, sessions, vault] = await Promise.all([
     appDb().finEntry.findMany({ where: { accountId: account.id, date: { gte: from, lt: to } }, orderBy: { date: "asc" } }),
     appDb().proSession.findMany({ where: { accountId: account.id, date: { gte: from, lt: to } }, select: { platform: true, minutes: true } }),

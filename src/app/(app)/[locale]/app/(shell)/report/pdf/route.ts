@@ -1,3 +1,4 @@
+import { accountYear } from "@/lib/app/periods";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { requireApp } from "@/lib/app/gate";
 import { currentAccess } from "@/lib/app/entitlements-server";
@@ -20,7 +21,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ locale: 
   const l = appLocale((await params).locale);
   const c = REPORT_COPY[l];
   const y = Number(new URL(req.url).searchParams.get("y"));
-  const year = Number.isInteger(y) && y >= 2020 && y <= 2100 ? y : new Date().getUTCFullYear();
+  const year = Number.isInteger(y) && y >= 2020 && y <= 2100 ? y : accountYear(account.timezone);
   const r = await loadAnnualReport(account, year);
   const m = (cents: number) => safe(formatMoney(cents, r.base, l));
 

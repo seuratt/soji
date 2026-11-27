@@ -1,5 +1,6 @@
 import type { ProfileData } from "@/components/app/profile-editor";
 import { MAX_TARGET_ROLES } from "./profile-schema";
+import { duplicateLanguageIndex } from "./onboarding-v2";
 import { PROFILE_LIMITS as L } from "./profile-limits";
 
 export type { ProfileData } from "@/components/app/profile-editor";
@@ -84,7 +85,7 @@ export function nextProfileStep(d: ProfileData, paid: boolean): { step: ProfileS
 // of a generic "Check the fields").
 
 /** Plain keys, or a limit with its number ("tooMany:6", "tooLong:40") so the message can say the limit. */
-export type FieldErrorKey = "required" | "endBeforeStart" | "url" | "date" | "rate" | "hours" | "status" | "future" | "invalid" | `tooMany:${number}` | `tooLong:${number}`;
+export type FieldErrorKey = "required" | "endBeforeStart" | "url" | "date" | "rate" | "hours" | "status" | "future" | "invalid" | "duplicate" | `tooMany:${number}` | `tooLong:${number}`;
 export type FieldErrors = Record<string, FieldErrorKey>;
 
 const YM = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -208,7 +209,10 @@ export function validateWorkAuth(items: { country: string; status: string }[]): 
 }
 
 export function validateLanguages(items: { code: string; level: string }[]): FieldErrors {
-  return items.length > L.languages ? { "pf-lang-add": `tooMany:${L.languages}` } : {};
+  if (items.length > L.languages) return { "pf-lang-add": `tooMany:${L.languages}` };
+  // APP-533 QA I1: one row per language (the server refuses repeats too).
+  const dup = duplicateLanguageIndex(items);
+  return dup >= 0 ? { [`pf-lang-${dup}`]: "duplicate" } : {};
 }
 
 export function validateAbout(a: { headline: string; summary: string }): FieldErrors {

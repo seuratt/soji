@@ -5,12 +5,15 @@ import { currentAccess } from "@/lib/app/entitlements-server";
 import { profileToPrefs } from "@/lib/app/match-adapter";
 import { sojiMatches } from "@/lib/cv/match";
 import { appLocale } from "@/lib/app/copy";
+import { onboardingStepAllowed } from "@/lib/app/onboarding-v2";
 
 /** Onboarding progress (APP-060): 0..5, 5 = finished. Only moves forward, so going back does not lose progress. */
 export async function setOnboardingStep(step: number): Promise<void> {
   const { account } = await currentAccess();
-  if (!account || !Number.isInteger(step) || step < 0 || step > 5) return;
-  if (step > account.onboardingStep) await appDb().academyLearner.update({ where: { id: account.id }, data: { onboardingStep: step } });
+  if (!account) return;
+  // APP-533 QA M1: forward only, at most two steps at a time, so the onboarding cannot be marked finished by jumping
+  // straight to the last step (step 1 → 3 is the "fill in by hand" path).
+  if (onboardingStepAllowed(step, account.onboardingStep)) await appDb().academyLearner.update({ where: { id: account.id }, data: { onboardingStep: step } });
 }
 
 export type FirstMatch = { slug: string; title: string; company: string; score: number };

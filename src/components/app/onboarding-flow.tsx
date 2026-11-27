@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { applyProfileDraft, readCvForProfile, saveProfileSection } from "@/app/actions/app-profile";
 import { firstMatches, setOnboardingStep, type FirstMatch } from "@/app/actions/app-onboarding";
 import type { ProfileDraft } from "@/lib/app/profile";
+import { duplicateLanguageIndex, nextFreeLanguage } from "@/lib/app/onboarding-v2";
 import { LANGUAGE_LEVELS, MAX_TARGET_ROLES } from "@/lib/app/profile-schema";
 import type { ONBOARDING_COPY } from "@/lib/app/copy-onboarding";
 import type { PROFILE_COPY } from "@/lib/app/copy-profile";
@@ -97,13 +98,14 @@ export function OnboardingFlow({
     if (step === 3)
       return () =>
         run(async () => {
-          const r = await saveProfileSection("preferences", { ...prefs, timezones: [], excludedPlatforms: [] });
+          const r = await saveProfileSection("preferences", { ...prefs });
           if (!r.ok) return void toast.error(pc.errors[r.error]);
           go(4);
         });
     if (step === 4)
       return () =>
         run(async () => {
+          if (duplicateLanguageIndex(elig.languages) >= 0) return void toast.error(pc.errors.invalid);
           const r = await saveProfileSection("eligibility", { country: elig.country || null, languages: elig.languages });
           if (!r.ok) return void toast.error(pc.errors[r.error]);
           go(5);
@@ -309,7 +311,10 @@ export function OnboardingFlow({
                       </select>
                     </div>
                   ))}
-                  <Button variant="outline" className="justify-self-start" onClick={() => setElig({ ...elig, languages: [...elig.languages, { code: "en", level: "B2" }] })}>
+                  <Button variant="outline" className="justify-self-start" onClick={() => {
+                      const code = nextFreeLanguage(elig.languages.map((l) => l.code), languages.map((x) => x.code));
+                      if (code) setElig({ ...elig, languages: [...elig.languages, { code, level: "B2" }] });
+                    }}>
                     {pc.elig.addLanguage}
                   </Button>
                 </div>

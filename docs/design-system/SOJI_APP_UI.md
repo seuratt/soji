@@ -163,7 +163,8 @@ Inter variável (pesos 400–700, incluindo 550 e 650). Todos os números levam 
 
 | Classe | Tamanho / altura / peso | Uso |
 |---|---|---|
-| `.v2-display` | 28/34/650, −0,025em | Saudação de Hoje, valor principal de Dinheiro |
+| `.v2-money` | 40/44/650, −0,03em, algarismos tabulares | **Só** o número principal de dinheiro de um ecrã (Dinheiro › Resumo, "Recebido em novembro"). Um por ecrã; um teste impede outros usos. APP-526 |
+| `.v2-display` | 28/34/650, −0,025em | Saudação de Hoje |
 | `.v2-title` | 22/28/650, −0,02em | Título de página (`h1`) |
 | `.v2-heading` | 16/22/600, −0,01em | Título de secção e de camada |
 | `.v2-body` | 15/22/400 | Texto corrido |
@@ -360,6 +361,18 @@ Põe um controlo personalizado por cima do alvo esticado da linha.
 - **Barra (`progress`):** é decorativa. A percentagem lê-se pelo `progressLabel`.
 - **`sub`:** pode ocupar 2 linhas (depois reticências), para nunca haver corte seco na faixa 2 + 1 a 390 px (APP-521 QA M2).
 - **Quando não usar:** para mais de 3 números, ou para números que não sejam KPI (uma data, por exemplo).
+
+#### BarChart · `v2/ui/bar-chart.tsx` · APP-526
+```tsx
+import { BarChart, barChartSummary } from "@/components/app/v2/ui/bar-chart";
+
+const items = [{ key: "2026-09", label: "set", value: 41200, valueText: "412,00 €" }, { key: "2026-11", label: "nov", value: 159267, valueText: "1 592,67 €", current: true }];
+<BarChart items={items} ariaLabel={barChartSummary("Recebido nos últimos meses", items)} />
+```
+- **O que é:** barras verticais para uma série curta (até ~12 períodos), sem eixos nem grelha: mostra a forma; os números estão no resumo. O período atual (`current`) vai em brand, os outros em surface-3. Altura das barras por omissão 120 px (`height`), rótulo de 12 px por baixo.
+- **Acessibilidade:** o gráfico inteiro é uma imagem (`role="img"`) com um resumo em texto de todos os valores (`barChartSummary(title, items)`); cada barra tem o valor exato como tooltip (`title`).
+- **Motion:** as barras crescem a partir da base na primeira pintura (`v2-bar-grow`, `--v2-dur-slow`); com reduzir movimento não crescem.
+- **Quando usar:** dentro de um `Panel`, para "como foram os últimos meses". **Quando não usar:** para um só período (mostrar uma frase, ver Dinheiro › Resumo), para KPI (é o `StatStrip`) ou para dados que precisam de valores lidos com precisão no ecrã (é uma lista).
 
 #### Chip · `v2/ui/chip.tsx`
 `<Chip tone="ok" size="sm" icon={<Check />}>Ativo</Chip>`
@@ -1005,9 +1018,15 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 
 <a id="novo-componente"></a>
 **Dinheiro** · `v2/screens/money/` · APP-525 (`V2_SCREENS.money` liga no APP-528; em desenvolvimento `?v2ready=money`)
-- `MoneyPage({ c, tab, access, tools, showFootnote, children })`: `PageHeader` "Dinheiro" · "Registo pessoal, não é contabilidade.", primário "+ Ganho" (`openCapture("ganho")`, `mobile: "hide"` porque o + do shell já abre o Registar), secundário "Ferramentas" com `items` (Cofre de impostos, Relatório anual, O teu ano, Calculadora de tarifa, Formas de receber, Conferência mensal). `PageTabs` Resumo · Movimentos · Plataformas (`?tab=`, sem `tab` = Resumo; os outros parâmetros mantêm-se). Abaixo de 900 px o cabeçalho não mostra ações, por isso Ferramentas passa a botão de ícone no fim da barra de separadores.
+- `MoneyPage({ c, tab, access, tools, showFootnote, hidePrimary, children })`: `PageHeader` "Dinheiro" · "Registo pessoal, não é contabilidade.", primário "+ Ganho" (`openCapture("ganho")`, `mobile: "hide"` porque o + do shell já abre o Registar), secundário "Ferramentas" com `items` (Cofre de impostos, Relatório anual, O teu ano, Calculadora de tarifa, Formas de receber, Conferência mensal). `PageTabs` Resumo · Movimentos · Plataformas (`?tab=`, sem `tab` = Resumo; os outros parâmetros mantêm-se). Abaixo de 900 px o cabeçalho não mostra ações, por isso Ferramentas passa a botão de ícone no fim da barra de separadores.
 - `access`: `edit` (primário), `read` (conta que deixou de pagar: sem primário, o conteúdo diz que é só leitura), `locked` (Grátis que nunca pagou: a estrutura real e um só `EmptyState` com ilustração `money` e o único upsell, `useUpgrade().open()`, "Experimentar 7 dias grátis" ou "Ver o Pro" com a semana grátis já usada; §7.6).
-- **Conteúdo provisório:** até aos APP-526–528, a página do servidor passa como `children` o quadro v1 de cada separador (`FinanceSection` em Resumo e Movimentos, `PlatformsSection` em Plataformas, ambos em `src/components/app/`, fora do `v2/`), com `embedded` (sem `h1` próprio e sem segundo botão índigo). "Trabalhos" (`/work`) e o link solto "Conferência mensal" saem: Trabalhos entra em Plataformas no APP-528, a Conferência fica em Ferramentas e volta como linha em Movimentos no APP-527.
+- **Resumo** (APP-526) · `v2/screens/money/summary.tsx` · `MoneySummaryView({ data, c, locale, canEdit, platformsHref, statementHref, openGoal })`, dados de `loadMoneySummary(account)` (`src/lib/app/money-summary-load.ts`) e regras puras em `buildMoneySummary` (`src/lib/app/money-summary.ts`), sempre o mês corrente no fuso da conta:
+  - `Panel` principal (1,4fr; a coluna inteira abaixo de 900 px): "Recebido em {mês}", o número em `.v2-money` (só ganhos **pagos**, na moeda base, `useCountUp`), e numa linha `meta` o pendente, as horas e o "€/h real" (regra única `realHourly` do APP-524 para o mês todo; "—" com tooltip do motivo).
+  - Meta numa frase: "Meta de {mês} · 2 000,00 €" + "Editar" (link), barra de 8 px (`role="progressbar"`) e "Faltam X · cerca de Y por dia útil." (dias úteis seg–sex que faltam, hoje incluído, `workdaysLeft`), "Faltam X." no fim do mês, ou "Meta atingida. Bom mês!". Sem meta: "Define uma meta para o mês" + secundário "Definir meta". Uma meta guardada noutra moeda base é ignorada. O diálogo (um `Field`, "Guardar meta" e, com meta, ghost "Tirar a meta") chama `setGoal`; `/finance?goal=1` abre-o uma vez e tira o parâmetro (Hoje › "Definir meta").
+  - `Panel` "Últimos meses" (1fr): `BarChart` com os últimos 12 meses que têm ganhos pagos, mais o mês atual em brand; com menos de 2 meses, só a frase "O gráfico aparece a partir do 2.º mês com registos."; com menos de 12, "Começaste a registar em {mês}…".
+  - Secção "Quanto ganhas mesmo por hora" (link "Plataformas" → `?tab=platforms`): uma `Row` por plataforma com as mesmas linhas de Plataformas (`loadPlatforms`), meta "N h este mês · tarifa X", valor à direita; por baixo, o texto de ajuda partilhado do €/h.
+  - Conta sem nenhum registo (ganhos nem horas): só um `EmptyState` (ilustração `money`) "Regista o primeiro ganho", primário "Registar ganho" (Registar) e ghost "Colar da folha" (Conferência mensal). Nessa altura o cabeçalho não tem primário (`hidePrimary`, um só primário). Nunca gráficos vazios nem bandeiras.
+- **Conteúdo provisório:** até aos APP-527–528, a página do servidor passa como `children` o quadro v1 de Movimentos e Plataformas (`FinanceSection` em Movimentos, `PlatformsSection` em Plataformas, ambos em `src/components/app/`, fora do `v2/`), com `embedded` (sem `h1` próprio e sem segundo botão índigo). "Trabalhos" (`/work`) e o link solto "Conferência mensal" saem: Trabalhos entra em Plataformas no APP-528, a Conferência fica em Ferramentas e volta como linha em Movimentos no APP-527.
 - Nota de rodapé "Isto é um registo pessoal…" só no Resumo, em `caption`.
 - **Ferramentas:** com Dinheiro pronto, as páginas das ferramentas mostram "← Dinheiro" (`BackLink`), posto pelo layout do shell a partir do caminho pedido (`isMoneyToolPath`), por isso as páginas v1 não mudam. O miolo delas é revisto no APP-532.
 

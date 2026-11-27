@@ -10,6 +10,9 @@ import { BalanceTile } from "@/components/app/money";
 import { FinanceSection } from "@/components/app/finance-section";
 import { PlatformsSection } from "@/components/app/platforms-section";
 import { MoneyPage } from "@/components/app/v2/screens/money/money-page";
+import { MoneySummaryView } from "@/components/app/v2/screens/money/summary";
+import { loadMoneySummary } from "@/lib/app/money-summary-load";
+import { intlLocale } from "@/lib/app/money";
 import { MONEY_V2_COPY, moneyTab } from "@/lib/app/copy-money-v2";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
@@ -55,10 +58,32 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
       payouts: appPath(l, "/payouts"),
       statement: appPath(l, "/finance/statement"),
     };
+    // APP-526: the Summary tab is v2 (one main number, goal, last months, real €/h per platform). Movements and Platforms
+    // keep the v1 board until APP-527/528.
+    const summary = canView && tab === "summary" ? await loadMoneySummary(account) : null;
+    const monthFmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(l), { ...opts, timeZone: "UTC" });
+    const nameOf = (ym: string, opts: Intl.DateTimeFormatOptions) => monthFmt(opts).format(new Date(`${ym}-15T12:00:00Z`)).replace(".", "");
     return (
-      <MoneyPage c={mc} tab={tab} access={!canView ? "locked" : canEdit ? "edit" : "read"} tools={tools} showFootnote={canView}>
+      <MoneyPage c={mc} tab={tab} access={!canView ? "locked" : canEdit ? "edit" : "read"} tools={tools} showFootnote={canView} hidePrimary={summary ? !summary.hasRecords : false}>
         {canView &&
-          (tab === "platforms" ? (
+          (tab === "summary" && summary ? (
+            <MoneySummaryView
+              c={mc.summary}
+              locale={l}
+              canEdit={canEdit}
+              platformsHref={`${appPath(l, "/finance")}?tab=platforms`}
+              statementHref={tools.statement}
+              openGoal={goalParam === "1"}
+              data={{
+                summary: summary.summary,
+                hourly: summary.hourly,
+                hasRecords: summary.hasRecords,
+                monthName: nameOf(summary.summary.month, { month: "long" }),
+                barLabels: Object.fromEntries(summary.summary.bars.map((b) => [b.month, nameOf(b.month, { month: "short" })])),
+                firstMonthName: summary.firstMonth ? nameOf(summary.firstMonth, summary.firstMonth.slice(0, 4) === summary.summary.month.slice(0, 4) ? { month: "long" } : { month: "long", year: "numeric" }) : null,
+              }}
+            />
+          ) : tab === "platforms" ? (
             <PlatformsSection account={account} l={l} canEdit={canEdit} embedded />
           ) : (
             <FinanceSection

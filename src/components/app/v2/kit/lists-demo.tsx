@@ -13,12 +13,23 @@ import { StatStrip } from "../ui/stat-strip";
 import { Banner } from "../ui/banner";
 import { CountFilters, StatusDot } from "../ui/count-filters";
 import { RowGroup } from "../ui/row-group";
+import { BarChart, barChartSummary } from "../ui/bar-chart";
 
 /**
  * List primitives for the v2 kit (/app/kit, APP-510) and the screenshot bank: Section, List, Row (every element kind and
  * forced state), RowIcon, StatStrip, Chip, EligibilityIcon, Panel. Same look as the prototype's Hoje and Vagas.
  * The click counters are there for QA (row vs inner control).
  */
+const KIT_BARS = [
+  { key: "2026-09", label: "set", value: 41200, valueText: "412,00 €" },
+  { key: "2026-10", label: "out", value: 98340, valueText: "983,40 €" },
+  { key: "2026-11", label: "nov", value: 159267, valueText: "1 592,67 €", current: true },
+];
+const KIT_BARS_12 = ["dez", "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov"].map((label, i) => {
+  const value = [32000, 45000, 41000, 60200, 52000, 71000, 66400, 80000, 58000, 41200, 98340, 159267][i]!;
+  return { key: String(i), label, value, valueText: `${(value / 100).toFixed(2).replace(".", ",")} €`, current: i === 11 };
+});
+
 export function ListsDemo() {
   const [rowClicks, setRowClicks] = React.useState(0);
   const [controlClicks, setControlClicks] = React.useState(0);
@@ -141,6 +152,19 @@ export function ListsDemo() {
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StatusDot tone="success" />Pagamento previsto · Welocalize</span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StatusDot tone="closed" />Lembrete</span>
           </div>
+        </div>
+      </Section>
+
+      <Section title="Gráfico de barras" meta="BarChart · APP-526">
+        <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
+          <Panel>
+            <div className="v2-meta">Últimos meses</div>
+            <BarChart items={KIT_BARS} ariaLabel={barChartSummary("Recebido nos últimos meses", KIT_BARS)} />
+          </Panel>
+          <Panel>
+            <div className="v2-meta">Últimos meses · 12</div>
+            <BarChart items={KIT_BARS_12} ariaLabel={barChartSummary("Recebido nos últimos 12 meses", KIT_BARS_12)} />
+          </Panel>
         </div>
       </Section>
 

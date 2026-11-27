@@ -19,4 +19,16 @@ describe("Dinheiro v2 (APP-525)", () => {
     for (const p of ["/pt/app/vault", "/app/report", "/es/app/year", "/pt/app/calculator", "/app/payouts", "/pt/app/finance/statement", "/pt/app/finance/statement/card"]) expect(isMoneyToolPath(p)).toBe(true);
     for (const p of ["/pt/app/finance", "/pt/app/platforms", "/pt/app/vaults", "/pt/app/jobs", "/pt/app/report-x"]) expect(isMoneyToolPath(p)).toBe(false);
   });
+
+  it("Resumo copy (APP-526): same keys in every language, placeholders kept", () => {
+    const keys = (o: object) => JSON.stringify(Object.keys(o).sort());
+    const pt = MONEY_V2_COPY.pt.summary;
+    for (const c of Object.values(MONEY_V2_COPY)) {
+      expect(keys(c.summary)).toBe(keys(pt));
+      expect(c.summary.received).toContain("{month}");
+      expect(c.summary.goalLeft).toMatch(/\{left\}.*\{perDay\}/);
+      expect(c.summary.goalLine).toContain("{goal}");
+    }
+  });
 });
+

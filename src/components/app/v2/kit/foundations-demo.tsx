@@ -22,6 +22,7 @@ const COLOURS: { group: string; tokens: string[] }[] = [
 ];
 
 const TYPE: { cls: string; label: string; sample: string }[] = [
+  { cls: "v2-money num", label: "money 40/44/650 · só o número principal de Dinheiro", sample: "1 592,67 €" },
   { cls: "v2-display", label: "display 28/34/650", sample: "Bom dia, Ana" },
   { cls: "v2-title", label: "title 22/28/650", sample: "Candidaturas" },
   { cls: "v2-heading", label: "heading 16/22/600", sample: "Para fazer" },

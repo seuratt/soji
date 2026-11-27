@@ -13,6 +13,7 @@ import { toast } from "../ui/toast";
 import { CommandDialog, commandMatches, type CommandGroup } from "../ui/command-dialog";
 import { FloatingBar } from "../ui/floating-bar";
 import { Tip } from "../ui/tip";
+import { playCelebration } from "../ui/celebrate";
 import { useUndoable } from "../hooks/use-undoable";
 import { useUrlLayer } from "../hooks/use-url-layer";
 
@@ -245,6 +246,7 @@ export function LayersDemo() {
       </Section>
 
       <TipDemo />
+      <CelebrateDemo />
 
       <FloatingBarDemo />
     </div>
@@ -265,6 +267,19 @@ function TipDemo() {
             Mostrar outra vez
           </Button>
         )}
+      </div>
+    </Section>
+  );
+}
+
+/** Celebrate (APP-535): confetti + toast. In the App the server decides when (claimCelebration); here it plays on demand. */
+function CelebrateDemo() {
+  return (
+    <Section title="Celebração" meta="só com movimento; com reduzir movimento fica só o aviso">
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <Button variant="secondary" onClick={() => playCelebration("Oferta da Mercor! Parabéns, Ana.")}>
+          Testar celebração
+        </Button>
       </div>
     </Section>
   );

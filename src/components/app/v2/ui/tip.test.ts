@@ -16,4 +16,10 @@ describe("Tip (APP-536)", () => {
     expect(css).toMatch(/--v2-z-tip: 70;/);
     expect(css).toMatch(/\[data-app-w="narrow"\] \.v2-tip-ok \{ min-height: 44px; \}/);
   });
+  it("lets clicks through the text (only Percebi takes pointer events) and places itself (QA I2)", () => {
+    expect(css).toMatch(/\.v2-tip,\s*\.soji-app\[data-ui="v2"\] \[data-radix-popper-content-wrapper\]:has\(> \.v2-tip\) \{ pointer-events: none; \}/);
+    expect(css).toMatch(/\.v2-tip \.v2-tip-ok \{ pointer-events: auto; \}/);
+    expect(src).toContain("pickTipPlacement");
+    expect(src).toContain("TIP_AVOID_SELECTOR");
+  });
 });

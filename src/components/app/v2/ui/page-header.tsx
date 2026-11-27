@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./menu";
 import { useLayersCopy } from "../hooks/use-layers-copy";
+import { useReportPageTitle } from "../hooks/page-title";
 
 /**
  * PageHeader v2 (PLANO_REDESIGN_UX_UI.md §6, APP-512): the head of every App page, always in this order —
@@ -218,6 +219,7 @@ function ActionItem({ action, danger, className, loadingText }: { action: PageMe
 
 export function PageHeader({ title, description, primary, secondary, menu = [], menuLabel, back, tabs, variant = "default", leading, className }: PageHeaderProps) {
   const lc = useLayersCopy();
+  useReportPageTitle(title);
   const plan = pageMenuPlan(primary, secondary, menu);
   const { mobileFirst } = plan;
   const hasDesktopMenu = plan.desktop;

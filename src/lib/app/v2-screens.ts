@@ -51,9 +51,12 @@ export function isMoneyToolPath(path: string): boolean {
  * Secondary pages that are not one of the five destinations (APP-531, then APP-532). `true` once the v2 page is complete;
  * development: `?v2ready=billing`.
  */
-export type V2PageKey = "billing";
+export type V2PageKey = "billing" | "settings" | "help" | "calendar";
 export const V2_PAGES: Readonly<Record<V2PageKey, boolean>> = {
   billing: true, // APP-531: Plano v2 (plan block by state, subscribe, founder seat, Pro+ and packs, last invoice)
+  settings: true, // APP-532 A: Definições v2
+  help: true, // APP-532 A: Ajuda v2 (articles, requests, conversation, new request)
+  calendar: true, // APP-532 A: Agenda v2 (month grid, list, reminders)
 };
 
 export function pageReady(key: V2PageKey, search?: string | URLSearchParams | null, env: string | undefined = process.env.NODE_ENV): boolean {

@@ -8,6 +8,10 @@ import { isSupportPilotIntakeOpen } from "@/lib/app/settings";
 import { SUPPORT_COPY } from "@/lib/app/copy-support";
 import { SUPPORT_CATEGORIES } from "@/lib/app/support-data";
 import { readAccountSupportContext, readAccountSupportFollowUp, SupportError } from "@/lib/app/support";
+import { currentUiVersion } from "@/lib/app/v2-redirect-server";
+import { pageReady } from "@/lib/app/v2-screens";
+import { NewRequestPage } from "@/components/app/v2/screens/help/help-pages";
+import { toSearchParams } from "@/lib/app/v2-redirects";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -58,6 +62,22 @@ export default async function NewSupportRequestPage({ params, searchParams }: Pr
   if (priorTicket) query.set("previous", priorTicket.id);
 
   const next = `${base}/new${query.size ? `?${query}` : ""}`;
+  if ((await currentUiVersion()) === "v2" && pageReady("help", toSearchParams(await searchParams))) {
+    return (
+      <NewRequestPage
+        locale={locale}
+        form={{
+          copy: c,
+          base,
+          signInHref: appPath(locale, `/login?next=${encodeURIComponent(next)}`),
+          context: reference,
+          previous: priorTicket && { id: priorTicket.id, subject: priorTicket.subject, category: priorTicket.category },
+          defaultCategory,
+          backLabel: APP_COPY[locale].nav.help,
+        }}
+      />
+    );
+  }
   return (
     <div className="grid max-w-2xl gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">{c.newTicket}</h1>

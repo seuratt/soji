@@ -20,7 +20,7 @@
    - [Ações: Button](#button)
    - [Cabeçalho de página: PageHeader, BackLink](#page-header)
    - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon, CountFilters, StatusDot, RowGroup](#estrutura)
-   - [Controlos: Segmented, PageTabs, Field, Input, Textarea, Select, Combobox, Checkbox](#controlos)
+   - [Controlos: Segmented, PageTabs, Field, Input, Textarea, Select, Combobox, Checkbox, Switch, FileDrop](#controlos)
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, CommandDialog, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
    - [Internos](#internos)
@@ -102,6 +102,10 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 - `--v2-st-entrevista` `#8b5cf6`
 - `--v2-st-oferta` `#10b981`
 - `--v2-st-trabalhar` (= `--v2-brand`)
+
+**Categorias da Agenda** (APP-532; cores que a pessoa escolhe para as suas categorias de lembretes, iguais nos dois temas, sempre ao lado do nome; usadas por `StatusDot` com `categoryDot(cor)` e pelas amostras de cor do diálogo de categorias):
+- `--v2-cat-indigo` `#6366f1`, `--v2-cat-sky` `#0ea5e9`, `--v2-cat-emerald` `#10b981`, `--v2-cat-amber` `#f59e0b`
+- `--v2-cat-rose` `#f43f5e`, `--v2-cat-violet` `#8b5cf6`, `--v2-cat-slate` `#64748b`, `--v2-cat-orange` `#f97316`
 
 ### 3.2 Forma, sombra e espaço
 
@@ -406,6 +410,7 @@ import { CountFilters, StatusDot } from "@/components/app/v2/ui/count-filters";
 - **O que é:** uma só faixa sem moldura (decisão do Lead 26/11: nada de cartões por cima da `List`). Cada item é um número (20/26, `num`) por cima de um rótulo de 12 px com o ponto do estado, separados por divisórias finas (`--v2-border`, como no `StatStrip`). Cada item é um botão de alternar (`aria-pressed`); carregar no que está ativo limpa o filtro (`onChange(null)`). O grupo tem `role="group"` e nome (`ariaLabel`). O rótulo vem primeiro no DOM e o número é desenhado por cima (`column-reverse`), por isso o nome lido é "Guardada 3" e coincide com o texto visível (sem `aria-label`, WCAG 2.5.3). Kit: `#listas`, "Filtros com contagem e grupos".
 - **Estados:** hover (`--v2-layer-hover`), pressionado (escala .98, `--v2-layer-press`), foco (contorno brand interior), ativo (`brand-soft` com número e rótulo em `brand-text`). A divisória esconde-se junto a um item com fundo. `force` só no kit.
 - **Estreito:** scroll horizontal interno com o esbatido da biblioteca (`useEdgeFade`), itens com largura mínima de 92 px e 52 px de altura (alvo de toque acima de 44).
+- **Categorias da Agenda (APP-532):** os tons `cat-indigo` … `cat-orange` (tipo `CategoryDotTone`) pintam as categorias que a pessoa escolhe; `categoryDot(chave)` converte a chave da paleta ("sky") no tom ("cat-sky") e cai em `cat-slate` quando não a conhece. Kit: `#listas`, linha das categorias.
 - **`StatusDot({ tone, size? })`:** ponto decorativo de 8 px (10 com `size="md"`) com as cores dos tokens de estado (`--v2-st-guardada` e seguintes: `guardada`, `candidatada`, `teste`, `entrevista`, `oferta`, `trabalhar`) ou `closed` (fg-3) para os estados encerrados. Para eventos que não são estados há `brand` e `success` (APP-522, Hoje › Esta semana: "Vagas para ti" e pagamentos previstos). Vai sempre ao lado de um texto: a cor nunca tem significado sozinha. Tipo: `StatusDotTone`.
 - **Quando usar:** filtrar uma lista por uma de poucas categorias em que o número importa (o funil de Candidaturas). **Quando não usar:** para escolher uma vista (é o `Segmented`) ou para KPI (é o `StatStrip`).
 
@@ -499,6 +504,19 @@ import { List } from "@/components/app/v2/ui/list";
 - **Espaço:** checkboxes vizinhas sem texto precisam de ≥ 24 px entre si.
 - **Indisponível com motivo** (`unavailableReasonId`, APP-515): como o `disabledReason` do Button. A caixa continua focável com `aria-disabled="true"`, ignora cliques, Espaço e Enter, e o `aria-describedby` aponta para o id de um motivo **visível** (por exemplo a legenda da lista "3 de 3 marcadas · desmarca uma para trocar"). Usa `disabled` só quando não há nada a explicar; com os dois, ganha o `disabled`. Kit: `#controlos`, a última linha das caixas.
 
+#### Switch · `v2/ui/switch.tsx` · APP-532
+```tsx
+import { Switch } from "@/components/app/v2/ui/switch";
+
+<Switch label="Lembretes por e-mail" description="No dia e na véspera." checked={on} onCheckedChange={setOn} />
+<Switch label="Vagas para ti à segunda" unavailableReason="Faz parte do Pro." checked={false} />
+```
+- **O que é:** um interruptor Radix (`role="switch"`) para uma definição que fica ligada ou desligada (e-mails, perfil público). Trilho de 40×24, polegar de 18 px que desliza só com `transform`; ligado = brand. Área de toque de 44 px em ecrãs táteis (pseudo-elemento).
+- **Linha de definição:** com `label` desenha a linha inteira (rótulo e `description?` à esquerda, o interruptor à direita), num só `<label>`: clicar no texto muda-o. Nome acessível = rótulo; a descrição é a descrição. Linhas seguidas ganham uma divisória fina.
+- **Indisponível com motivo** (`unavailableReason`): como o `disabledReason` do Button. Fica focável com `aria-disabled`, ignora cliques e teclas, e o motivo aparece por baixo do rótulo e é lido como descrição. `disabled` só quando não há nada a explicar.
+- **Estados:** hover, pressionado (o polegar alarga), foco (anel brand), indisponível. `force` só no kit (`#controlos`, "Interruptores").
+- **Quando usar:** uma definição que se aplica já e continua (Definições, perfil público). **Quando não usar:** escolher numa lista ou aceitar algo num formulário que se submete (é a `Checkbox`), nem para mudar de vista (é o `Segmented`).
+
 #### FileDrop · `v2/ui/file-drop.tsx` · APP-520
 ```tsx
 <FileDrop label="Escolher ficheiro CSV" hint="ou arrasta-o para aqui · .csv até 2 MB" accept=".csv,text/csv"
@@ -554,6 +572,7 @@ const panel = useUrlLayer("job");
 ```
 - **Só para três casos:** apagar um CV inteiro, apagar a conta e cancelar a subscrição. Mais um, aprovado pelo Lead (APP-529): fechar um formulário longo com alterações por guardar ("Sair sem guardar?" no editor do Perfil); o botão voltar do browser fecha sem perguntar, mas guarda o rascunho.
 - **Comportamento:** o foco começa em Cancelar. Se `onConfirm` for assíncrono, o botão mostra que está a carregar e o diálogo só fecha quando a ação termina (se lançar um erro, fica aberto). Um segundo clique enquanto a ação corre é ignorado (APP-530 QA M1).
+- **`children` e `confirmDisabledReason`** (APP-532): conteúdo extra entre a frase e os botões (um só controlo, por exemplo o e-mail escrito que confirma apagar a conta) e, enquanto houver motivo, a ação fica indisponível com o motivo por baixo ("Escreve o e-mail da tua conta para confirmar."). A pergunta continua a ser sim ou não.
 - **`stacked`** (APP-530, temporário): por cima de um modal v1 (shadcn, z-50) ainda aberto, o scrim e o diálogo sobem para `--v2-z-stacked` (70/71). Só nas pontes da migração ("Sair sem guardar?" sobre o editor v1 dos CVs); sai com a ponte (APP-532).
 
 #### Menu · `v2/ui/menu.tsx`
@@ -690,6 +709,8 @@ Uma só porta para registar um ganho, horas, uma candidatura ou um lembrete, a p
 <a id="shell"></a>
 ### Shell · `v2/shell/app-shell-v2.tsx` · APP-511
 
+- **Título da barra de topo no telemóvel** (APP-532 A): na página de um destino, o nome do destino; numa sub-página (Agenda em Candidaturas, ferramentas do Dinheiro) ou numa página da conta (Definições, Ajuda), o título da própria página. O `PageHeader` comunica o seu título (texto) pelo contexto `PageTitleProvider` / `useReportPageTitle` (`v2/hooks/page-title.ts`); a regra é pura (`shellTitle`) e testada.
+
 O shell é a moldura de todas as páginas da App em v2: navegação com 5 destinos, barra de topo, barra inferior, botão + e menu da conta. Os ecrãs **não** o usam diretamente: o layout `(shell)` escolhe-o quando a conta vê o v2 e passa-lhe os dados (plano, nota, contagens). Os ecrãs só escrevem o conteúdo da página.
 
 - **Destinos** (`v2/shell/nav-config.ts`): Hoje, Vagas, Candidaturas, Dinheiro e Perfil, iguais no telemóvel e no computador. `destinations(base)` lista-os e `activeDestination(pathname, base)` diz qual está ativo, incluindo as sub-rotas (`/calendar` e `/interview` contam como Candidaturas; `/platforms`, `/vault`… como Dinheiro; `/cv` e `/cv-check` como Perfil). Plano, Definições, Ajuda e Academy vivem no menu da conta.
@@ -740,6 +761,7 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 | `useLayersCopy()` | Textos das camadas na língua da App. |
 | `useAppWidth()` / `useAppFab()` | Classe de dispositivo (`narrow`, `compact`, `wide`) escrita pelo shell no `<body>`, e se o botão + está visível. `appWidthFor(px)` converte uma largura. Ver "Shell" no §5. |
 | `useEdgeFade(ref, key?)` | Esbatido de 40 px nas pontas de qualquer contentor com scroll horizontal (o mesmo do `Segmented`, `EDGE_FADE`): devolve `data-fade` e acompanha scroll e tamanho. Põe `className="v2-edge-fade"` e `data-fade={fade}` no contentor (APP-518: chips da barra de comparar). |
+| `useUnsavedGuard(dirty, copy)` | Formulário de página com alterações por guardar (APP-532 A QA M2, a mesma regra do "Sair sem guardar?" do Perfil): fechar ou recarregar o separador pergunta (`beforeunload`) e um clique numa ligação interna fica retido e abre um `AlertDialog`; "Sair sem guardar" segue a ligação. Devolve o diálogo para pôr na página. O voltar do browser não é intercetado. `shouldHoldLink(a, e, here)` é a regra pura (testada). Usado em Definições. |
 | `useAppFloatingBar()` | Altura em px da `FloatingBar` visível (`<body data-app-fbar>`), 0 sem barra ou com uma camada aberta. O `ToasterV2` usa-a para subir os avisos (APP-518). |
 | `shortcuts.ts` | Regras dos atalhos globais (N = Registar, ⌘K = pesquisa): `modalLayerOpen(root, except?)` (há uma camada modal aberta? os atalhos nunca disparam por cima de outra), `typingTarget(e)` (a tecla foi para um campo, camada, menu ou lista) e `isSearchShortcut(e)`. Qualquer atalho novo usa estas funções. |
 | `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. | Os títulos de camada focados ao abrir (`.v2-layer-title`, `tabIndex=-1`) não desenham anel de foco (APP-517).
@@ -849,6 +871,8 @@ export function GoalDialog({ month, open, onOpenChange }: { month: string; open:
 }
 ```
 Num ecrã real, o código de erro (`r.error`) passa por um mapa de mensagens do copy, e nunca se mostra o código em bruto.
+
+**Utilitários de formulário (APP-532):** `.v2-form-grid` (campos em 1 coluna, 2 a partir de 560 px de contentor), `.v2-form-stack` (campos empilhados com 16 px), `.v2-form-actions` (linha de botões no fim de um formulário, à direita; `--start` à esquerda) e `.v2-field-like` (rótulo + controlo que não é um `Field`, por exemplo um `Segmented`). Só layout: os controlos continuam a ser os da biblioteca.
 
 ### 7.4 Mudar estado ou apagar, com Desfazer
 ⋯ na linha, `Menu` e `useUndoable`. A ação real corre logo e o Desfazer chama a inversa. Usa `focusAfter` quando a linha sai da vista atual. Apagar segue o mesmo padrão, com a ação inversa de repor.
@@ -1105,6 +1129,31 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - **Promessas de e-mail (R8):** nenhum texto da App promete um e-mail que nenhum código envia. O teste `copy-email-promises.test.ts` procura essas frases em `src/lib/app/copy*.ts`; só passam as que estão na lista com o código que envia o e-mail (fundadores, preparação pronta).
 - **Cancelar:** não há ação local; cancela-se no portal do Stripe ("Gerir pagamento e faturas"), que só aparece com faturação pronta e cliente Stripe.
 - **Dados:** os mesmos do v1 (`billing-load.ts` partilha `loadExtras` e `founderState`), as mesmas server actions (`startTrial`, `joinWaitlist`, `startCheckout`, `openPortal`, `joinWaitlistFromApp`, `linkWaitlistEmail`, `startPlus`, `buyPack`).
+
+#### Definições · `v2/screens/settings/settings-screen.tsx` · APP-532 A
+
+- **Estrutura:** `PageHeader` (Ajuda no ⋯) e secções sem molduras aninhadas: Conta (nome, e-mail só de leitura, língua em `Select`, fuso horário em `Combobox` com sugestões; "Escreve uma cidade"), E-mails (`Switch` por e-mail; no Grátis os do Pro ficam indisponíveis com "Disponível com o SOJI Pro."), Perfil público (só com o switch e plano pago), Os teus dados (descarregar) e Apagar conta.
+- **Um primário:** "Guardar" no fim da conta e dos e-mails (um só formulário, a mesma `saveSettings`); o perfil público tem o seu "Guardar perfil público" secundário. Mudar de língua leva à mesma página na língua nova.
+- **Apagar conta:** um dos três casos do `AlertDialog`, com uma frase curta (o texto longo fica na secção); mantém a confirmação do v1 com o e-mail escrito (`children`), e a ação fica indisponível com motivo até o e-mail coincidir. Erros do servidor (`mismatch`, `stripe`) aparecem no campo e o diálogo fica aberto.
+- **Fuso horário:** aceita o id IANA ("Europe/Lisbon") ou uma cidade que corresponda a um só fuso ("Lisbon", "São Paulo"), sem maiúsculas nem acentos (`tzFromText`, testado).
+- **Alterações por guardar:** `useUnsavedGuard` (§6).
+
+#### Ajuda · `v2/screens/help/` · APP-532 A
+
+- **Início (`HelpHomeV2`):** artigos primeiro, com a pesquisa num formulário GET (funciona sem JavaScript; `role="searchbox"`), resultados ou temas em `List` de linhas; depois "Os meus pedidos" em `List` com o estado num `Chip` (novo brand, à espera de ti warn, resolvido ok). Primário "Novo pedido" só com a abertura de pedidos ligada.
+- **Artigo (`HelpArticleV2`):** medida de leitura de ~70 caracteres, passos numerados, quem reviu e quando, e "Abrir um pedido" no fim.
+- **Pedido (`SupportConversationV2`):** "← Os teus pedidos", título, estado, mensagens (as tuas à direita em brand-soft), e o formulário de resposta (`SupportFormV2`, as mesmas ações e a mesma chave de idempotência do v1) ou "Abrir pedido relacionado" quando já não se pode reabrir.
+- **Novo pedido (`NewRequestV2`):** categoria em `Select`, assunto, mensagem e o contexto que segue com o pedido; erros junto ao campo; mensagens de erro e de envio em regiões vivas que estão sempre na página.
+
+#### Agenda · `v2/screens/calendar/` · APP-532 A
+
+- **Barra:** `Segmented` Mês · Semana · Lista; no mês e na semana, ← → (um mês ou uma semana), o título e "Hoje"; na lista, Próximos · Passados; filtros de tipo e categoria em `Select`.
+- **Semana** (revisão do Lead): os 7 dias de segunda a domingo (`weekStart`, `calRange("week")`), cada um com o seu título (hoje em brand-text) e as mesmas linhas da lista do dia. A vista Ano do v1 saiu (pouco valor; decisão do Lead).
+- **Grelha do mês:** dias de 40 px (botões com `aria-pressed`, `aria-current="date"` em hoje), hoje em brand-text, o dia escolhido sólido (fg; no escuro surface-3 + fg), até 3 pontos de cor por dia (`StatusDot` com `categoryDot`). Setas, Home, End, PageUp e PageDown (mês anterior/seguinte, mesmo dia) mudam de dia (`gridKey`, puro em `src/lib/app/calendar-v2.ts`), com uma só paragem de Tab. A lista do dia escolhido vem logo por baixo, em `Section` + `List`.
+- **Detalhe:** diálogo com a data, notas, fonte oficial e as ações do lembrete (Marcar feito com Desfazer, Adiar num `Menu`, Saltar, Editar) ou "Abrir" para os outros tipos.
+- **Lembretes:** o formulário do v1 refeito com a biblioteca (`ReminderDialog`), as mesmas ações. Um lembrete único é para hoje ou depois, no fuso da conta (`reminderDateOk`, verificado no cliente e no servidor); o servidor devolve um código por recusa (`date_past`, `limit` de 300) e o formulário diz o motivo junto ao campo; "Tenta outra vez" só para falhas de rede. Apagar (no detalhe ou no editor) tem Desfazer, que recria a série com os mesmos campos (`restoreReminder` + `seriesToInput`; aceita uma data única já passada; as marcas de cada ocorrência não voltam). Foco: depois de apagar, a linha seguinte (ou a anterior, ou o título do dia); depois do Desfazer, a linha reposta; marcar como feito e o seu Desfazer deixam o foco na linha. Modelos, categorias (amostras de cor com `role="radio"`) e o link ICS no ⋯ do cabeçalho.
+- **Planos sem lembretes:** `CalendarLocked`, um estado vazio com um só convite ao Pro (`useUpgrade`).
+- **Regra partilhada:** entrevistas e testes só de candidaturas em Teste ou Entrevista (`EVENT_STAGES`, a mesma regra do Hoje), também na Agenda v1.
 
 ## 8. Acrescentar um componente
 

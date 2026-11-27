@@ -9,6 +9,11 @@ import { calendarItems, ensureCategories, loadReminders, seriesOf } from "@/lib/
 import { todayIn } from "@/lib/app/reminders/engine";
 import { monthGrid } from "@/lib/app/calendar";
 import { absoluteUrl } from "@/lib/site";
+import { CalendarLocked, CalendarScreen } from "@/components/app/v2/screens/calendar/calendar-screen";
+import { SECONDARY_V2_COPY } from "@/lib/app/copy-secondary-v2";
+import { currentUiVersion } from "@/lib/app/v2-redirect-server";
+import { pageReady } from "@/lib/app/v2-screens";
+import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +22,14 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /** Reminders & calendar (spec ESPECIFICACAO_LEMBRETES_CALENDARIO_2026-11-12). Paid Pro edits; downgraded reads; others see a locked preview. */
-export default async function CalendarPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function CalendarPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<SearchInput> }) {
   const l = appLocale((await params).locale);
   const c = CALENDAR_COPY[l];
   const { account, ent } = await currentAccess();
   if (!account) return null;
+  // APP-532 A: Agenda v2 (V2_PAGES.calendar; development: `?v2ready=calendar`). Same data and actions as v1.
+  const v2 = (await currentUiVersion()) === "v2" && pageReady("calendar", toSearchParams(await searchParams));
+  if (v2 && !ent.can("reminders", "view")) return <CalendarLocked c={c} v={SECONDARY_V2_COPY[l].calendar} />;
   if (!ent.can("reminders", "view")) {
     return (
       <div className="flex flex-col gap-4">
@@ -55,6 +63,23 @@ export default async function CalendarPage({ params }: { params: Promise<{ local
     appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true } }),
   ]);
   const series: SeriesRow[] = reminders.map((r) => ({ id: r.id, title: r.title, notes: r.notes, categoryId: r.categoryId, ...seriesOf(r), leadDays: r.leadDays, email: r.email, sourceUrl: r.sourceUrl, templateKey: r.templateKey }));
+  if (v2) {
+    return (
+      <CalendarScreen
+        c={c}
+        v={SECONDARY_V2_COPY[l].calendar}
+        locale={l}
+        today={today}
+        initial={items}
+        initialRange={range}
+        categories={categories}
+        series={series}
+        country={profile?.country ?? null}
+        readOnly={!editable}
+        icsUrl={account.calendarToken ? absoluteUrl(`/api/calendar/${account.calendarToken}.ics`) : null}
+      />
+    );
+  }
   return (
     <CalendarBoard
       c={c}

@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { isDate, isTime } from "./engine";
 
+/** Most reminders an account keeps (archived ones do not count). */
+export const REMINDER_LIMIT = 300;
+
 /** Validation of a reminder series from the form (spec ESPECIFICACAO_LEMBRETES_CALENDARIO_2026-11-12). */
 export const reminderSchema = z
   .object({

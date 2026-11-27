@@ -11,7 +11,7 @@ import { Row, RowIcon, type RowForce } from "../ui/row";
 import { Section } from "../ui/section";
 import { StatStrip } from "../ui/stat-strip";
 import { Banner } from "../ui/banner";
-import { CountFilters, StatusDot } from "../ui/count-filters";
+import { CountFilters, StatusDot, categoryDot } from "../ui/count-filters";
 import { RowGroup } from "../ui/row-group";
 import { BarChart, barChartSummary } from "../ui/bar-chart";
 import { ProgressRing } from "../ui/progress-ring";
@@ -162,6 +162,12 @@ export function ListsDemo() {
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StatusDot tone="brand" />Vagas para ti · 08:00</span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StatusDot tone="success" />Pagamento previsto · Welocalize</span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StatusDot tone="closed" />Lembrete</span>
+          </div>
+          {/* APP-532: calendar categories coloured by the person (categoryDot). */}
+          <div className="v2-meta" style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+            {(["indigo", "sky", "emerald", "amber", "rose", "violet", "slate", "orange"] as const).map((k) => (
+              <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StatusDot tone={categoryDot(k)} />{k}</span>
+            ))}
           </div>
         </div>
       </Section>

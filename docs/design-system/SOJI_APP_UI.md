@@ -245,6 +245,8 @@ import { PageHeader, BackLink, type PageAction, type PageMenuAction } from "@/co
     choices: { heading: "Alertas de vagas por e-mail", value: freq, options, onChange: setFreq } }} />
 ```
 
+**`items`** (APP-525) transforma o botão num **menu de destinos**, como "Ferramentas" em Dinheiro: o botão leva um chevron a seguir ao texto e abre um `Menu` com os itens (`PageMenuAction[]`, cada um com `href` ou `onSelect`). No ⋯ abaixo de 900 px vira um grupo com o `label` como título; com `mobile: "hide"` a página oferece-o noutro sítio (Dinheiro põe um botão de ícone no fim dos `PageTabs`, via `end`). Lista vazia = botão normal.
+
 **Regras do ⋯** (funções puras exportadas, testadas):
 - `actionUsable(a)`: uma ação só se pode escolher quando não está `disabled` nem `loading`.
 - `menuItemState(a, textoACarregar)`: no menu, um item em `loading` fica desligado (`aria-disabled`, não dispara, `aria-busy`) e acrescenta " · A carregar…". Um item desligado acrescenta o seu motivo.
@@ -894,7 +896,7 @@ Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que a
 
 | Rota antiga | Vai para | Liga com |
 |---|---|---|
-| `/app/platforms`, `/app/work` | `/app/finance?tab=platforms` | `money` (APP-525) |
+| `/app/platforms`, `/app/work` | `/app/finance?tab=platforms` | `money` (APP-525; em desenvolvimento com `?v2ready=money`, liga a sério no APP-528) |
 | `/app/cv` | `/app/profile#cvs` | `profile` (APP-529/530) |
 | `/app/cv-check` | `/app/profile?check=1` | `profile` (APP-529) |
 
@@ -1002,6 +1004,13 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - Capturas com dados variados: `node scripts/ux/apps-states.mjs up` / `down` (só base local) junta 7 candidaturas às contas trial e Grátis de teste e tira-as depois. O quadro captura-se com `--storage "soji.apps.view.=board" --tag board` (APP-520: preferências do `localStorage` por prefixo, e um sufixo no nome dos ficheiros); o painel com `--routes "/app/applications?app=<id>"`.
 
 <a id="novo-componente"></a>
+**Dinheiro** · `v2/screens/money/` · APP-525 (`V2_SCREENS.money` liga no APP-528; em desenvolvimento `?v2ready=money`)
+- `MoneyPage({ c, tab, access, tools, showFootnote, children })`: `PageHeader` "Dinheiro" · "Registo pessoal, não é contabilidade.", primário "+ Ganho" (`openCapture("ganho")`, `mobile: "hide"` porque o + do shell já abre o Registar), secundário "Ferramentas" com `items` (Cofre de impostos, Relatório anual, O teu ano, Calculadora de tarifa, Formas de receber, Conferência mensal). `PageTabs` Resumo · Movimentos · Plataformas (`?tab=`, sem `tab` = Resumo; os outros parâmetros mantêm-se). Abaixo de 900 px o cabeçalho não mostra ações, por isso Ferramentas passa a botão de ícone no fim da barra de separadores.
+- `access`: `edit` (primário), `read` (conta que deixou de pagar: sem primário, o conteúdo diz que é só leitura), `locked` (Grátis que nunca pagou: a estrutura real e um só `EmptyState` com ilustração `money` e o único upsell, `useUpgrade().open()`, "Experimentar 7 dias grátis" ou "Ver o Pro" com a semana grátis já usada; §7.6).
+- **Conteúdo provisório:** até aos APP-526–528, a página do servidor passa como `children` o quadro v1 de cada separador (`FinanceSection` em Resumo e Movimentos, `PlatformsSection` em Plataformas, ambos em `src/components/app/`, fora do `v2/`), com `embedded` (sem `h1` próprio e sem segundo botão índigo). "Trabalhos" (`/work`) e o link solto "Conferência mensal" saem: Trabalhos entra em Plataformas no APP-528, a Conferência fica em Ferramentas e volta como linha em Movimentos no APP-527.
+- Nota de rodapé "Isto é um registo pessoal…" só no Resumo, em `caption`.
+- **Ferramentas:** com Dinheiro pronto, as páginas das ferramentas mostram "← Dinheiro" (`BackLink`), posto pelo layout do shell a partir do caminho pedido (`isMoneyToolPath`), por isso as páginas v1 não mudam. O miolo delas é revisto no APP-532.
+
 ## 8. Acrescentar um componente
 
 1. **Primeiro confirma que nenhum existente serve.** Muitas vezes a resposta é compor (`Row` + `Menu`) ou acrescentar uma prop a um componente que já existe.

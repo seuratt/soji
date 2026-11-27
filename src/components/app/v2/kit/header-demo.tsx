@@ -52,7 +52,17 @@ export function HeaderDemo() {
         title="Dinheiro"
         description="Registo pessoal, não é contabilidade."
         primary={{ label: "Ganho", icon: <Plus />, onSelect: say("Abre o Registar com Ganho"), mobile: "hide" }}
-        secondary={{ label: "Ferramentas", icon: <Wrench />, onSelect: say("Abre o menu Ferramentas") }}
+        secondary={{
+          // APP-525: a secondary with `items` opens a Menu of destinations (chevron after the label).
+          label: "Ferramentas",
+          icon: <Wrench />,
+          mobile: "hide",
+          items: [
+            { label: "Cofre de impostos", onSelect: say("Cofre de impostos") },
+            { label: "Relatório anual", onSelect: say("Relatório anual") },
+            { label: "Calculadora de tarifa", onSelect: say("Calculadora de tarifa") },
+          ],
+        }}
         menuLabel="Mais ações"
         tabs={
           <PageTabs

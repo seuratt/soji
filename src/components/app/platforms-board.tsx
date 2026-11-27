@@ -71,6 +71,7 @@ export function PlatformsBoard({
   c,
   locale,
   readOnly,
+  embedded = false,
 }: {
   rows: PanelRow[];
   sessions: SessionRow[];
@@ -78,6 +79,8 @@ export function PlatformsBoard({
   c: PlatformsCopy;
   locale: string;
   readOnly: boolean;
+  /** APP-525: inside the v2 Dinheiro page (it owns the h1 and the primary): no title, "+ Plataforma" as a secondary. */
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -105,7 +108,7 @@ export function PlatformsBoard({
       {readOnly && <TopBanner tone="warning">{c.readOnly}</TopBanner>}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>
+          {!embedded && <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>}
           <p className="text-muted-foreground">{c.intro}</p>
         </div>
         {!readOnly && (
@@ -118,7 +121,8 @@ export function PlatformsBoard({
             </Button>
             <Button
               onClick={() => setEditing("new")}
-              className="bg-brand-button text-white hover:bg-brand-button/90"
+              variant={embedded ? "outline" : "default"}
+              className={embedded ? undefined : "bg-brand-button text-white hover:bg-brand-button/90"}
             >
               <Plus /> {c.add}
             </Button>

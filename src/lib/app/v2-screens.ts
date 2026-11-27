@@ -40,3 +40,9 @@ export function readyOverride(search: string | URLSearchParams | null | undefine
   for (const k of wanted) if ((KEYS as string[]).includes(k)) out[k as DestinationKey] = true;
   return out;
 }
+
+/** Dinheiro's Ferramentas pages (APP-525): they show "← Dinheiro" in v2 once the Dinheiro page is live. */
+const MONEY_TOOLS = /^(?:\/(?:pt|es|en))?\/app\/(?:vault|report|year|calculator|payouts|finance\/statement)(?:\/|$)/;
+export function isMoneyToolPath(path: string): boolean {
+  return MONEY_TOOLS.test(path);
+}

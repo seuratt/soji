@@ -34,6 +34,8 @@ export type BillingInput = {
   billingReady: boolean;
   hasCustomer: boolean;
   now: Date;
+  /** Account time zone (IANA); trial days are calendar days there. */
+  timeZone?: string | null;
 };
 
 export type BillingKind = "offer" | "full" | "waitlisted" | "free" | "trial" | "granted" | "readOnly" | "active" | "pastDue" | "canceled";
@@ -51,12 +53,25 @@ export type BillingView = {
   subscribe: boolean;
   /** Show the honest "billing is not active" line instead of a missing button. */
   billingOff: boolean;
+  /** Past due / cancelled without a way to manage here: point to Help (QA I3). */
+  help: boolean;
 };
 
 const DAY = 86_400_000;
 
-export function trialDaysLeft(trialEndsAt: Date | null, now: Date): number {
-  return trialEndsAt ? Math.max(0, Math.ceil((trialEndsAt.getTime() - now.getTime()) / DAY)) : 0;
+/** Calendar days from today to the trial's last day, both in the account's time zone (QA M1). 0 when it has ended. */
+export function trialDaysLeft(trialEndsAt: Date | null, now: Date, timeZone?: string | null): number {
+  if (!trialEndsAt || trialEndsAt.getTime() <= now.getTime()) return 0;
+  const day = (d: Date) => {
+    let parts: string;
+    try {
+      parts = new Intl.DateTimeFormat("en-CA", { timeZone: timeZone || "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    } catch {
+      parts = d.toISOString().slice(0, 10);
+    }
+    return Date.UTC(+parts.slice(0, 4), +parts.slice(5, 7) - 1, +parts.slice(8, 10));
+  };
+  return Math.max(1, Math.round((day(trialEndsAt) - day(now)) / DAY));
 }
 
 function fill(s: string, v: Record<string, string | number>): string {
@@ -70,9 +85,13 @@ export function billingView(i: BillingInput, c: BillingV2Copy, date: (d: Date) =
   const canSubscribe = i.plan === "TRIAL" || i.readOnly || (i.plan === "FREE" && !i.granted);
   const subscribe = i.billingReady && canSubscribe;
   const billingOff = !i.billingReady && canSubscribe;
-  const base = { subscribe, billingOff, note: null as string | null, action: null as BillingAction };
+  const base = { subscribe, billingOff, help: false, note: null as string | null, action: null as BillingAction };
+  const canManage = i.billingReady && i.hasCustomer;
+  // A paid subscription Stripe confirmed: it wins over an offered access (QA M4), which becomes a note.
+  const paidSub = !!(i.hasCustomer && i.subscription?.confirmed && (i.plan === "ACTIVE" || i.plan === "PAST_DUE" || i.plan === "CANCELED_UNTIL_END"));
+  const giftNote = i.granted && i.grantEndsAt && paidSub ? fill(c.giftNote, { date: date(i.grantEndsAt) }) : null;
 
-  if (i.granted && i.grantEndsAt && i.plan !== "PAST_DUE") {
+  if (i.granted && i.grantEndsAt && i.plan !== "PAST_DUE" && !paidSub) {
     return { ...base, subscribe: false, billingOff: false, kind: "granted", chip: { label: c.chips.granted, tone: "brand" }, title: fill(c.granted.title, { date: date(i.grantEndsAt) }), sentence: c.granted.sentence };
   }
   if (i.readOnly) {
@@ -80,7 +99,7 @@ export function billingView(i: BillingInput, c: BillingV2Copy, date: (d: Date) =
   }
   switch (i.plan) {
     case "TRIAL": {
-      const days = trialDaysLeft(i.trialEndsAt, i.now);
+      const days = trialDaysLeft(i.trialEndsAt, i.now, i.timeZone);
       const end = i.trialEndsAt ? date(i.trialEndsAt) : "—";
       return { ...base, kind: "trial", chip: { label: c.chips.trial, tone: "brand" }, title: c.trial.title, sentence: fill(days <= 1 ? c.trial.sentenceLast : c.trial.sentence, { days, date: end }), note: c.trial.after };
     }
@@ -95,14 +114,14 @@ export function billingView(i: BillingInput, c: BillingV2Copy, date: (d: Date) =
           : fill(c.active.renewsNoAmount, { date: date(end!) })
         : end
           ? fill(c.active.period, { date: date(end) })
-          : "";
-      return { ...base, kind: "active", chip: { label: c.chips.active, tone: "ok" }, title: c.active.title, sentence, action: i.billingReady && i.hasCustomer ? "manage" : null };
+          : c.active.noEnd;
+      return { ...base, kind: "active", chip: { label: c.chips.active, tone: "ok" }, title: c.active.title, sentence, note: giftNote, action: canManage ? "manage" : null };
     }
     case "PAST_DUE":
-      return { ...base, subscribe: false, billingOff: false, kind: "pastDue", chip: { label: c.chips.pastDue, tone: "warn" }, title: c.pastDue.title, sentence: c.pastDue.sentence, action: i.billingReady && i.hasCustomer ? "manage" : null };
+      return { ...base, subscribe: false, billingOff: false, kind: "pastDue", chip: { label: c.chips.pastDue, tone: "warn" }, title: c.pastDue.title, sentence: canManage ? c.pastDue.sentence : c.pastDue.sentenceNoManage, note: giftNote, action: canManage ? "manage" : null, help: !canManage };
     case "CANCELED_UNTIL_END": {
       const end = i.subscription?.periodEnd ?? i.currentPeriodEnd;
-      return { ...base, subscribe: false, billingOff: false, kind: "canceled", chip: { label: c.chips.canceled, tone: "neutral" }, title: c.canceled.title, sentence: fill(c.canceled.sentence, { date: end ? date(end) : "—" }), action: i.billingReady && i.hasCustomer ? "manage" : null };
+      return { ...base, subscribe: false, billingOff: false, kind: "canceled", chip: { label: c.chips.canceled, tone: "neutral" }, title: c.canceled.title, sentence: fill(c.canceled.sentence, { date: end ? date(end) : "—" }), note: canManage ? giftNote : c.noManage, action: canManage ? "manage" : null, help: !canManage };
     }
     default:
       break;

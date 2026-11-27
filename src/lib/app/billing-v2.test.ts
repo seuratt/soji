@@ -106,4 +106,37 @@ describe("billingView (APP-531)", () => {
       expect(cc.billingOff.length, l).toBeGreaterThan(10);
     }
   });
+  it("trial days are calendar days in the account time zone (QA M1)", () => {
+    // 23:30 in Lisbon on 27 Nov; the trial ends at 00:30 Lisbon on 29 Nov → 2 calendar days, not ceil of hours.
+    const n = new Date("2026-11-27T23:30:00Z");
+    const end = new Date("2026-11-29T00:30:00Z");
+    expect(trialDaysLeft(end, n, "Europe/Lisbon")).toBe(2);
+    // Same instants in Tokyo (UTC+9): 28 Nov 08:30 → 29 Nov 09:30 = 1 day.
+    expect(trialDaysLeft(end, n, "Asia/Tokyo")).toBe(1);
+    expect(trialDaysLeft(end, n, "Not/AZone")).toBe(2);
+  });
+
+  it("past due or cancelled without a way to manage here: no dead 'update your card', Help instead (QA I3)", () => {
+    const p = view({ plan: "PAST_DUE" });
+    expect(p.sentence).toBe(c.pastDue.sentenceNoManage);
+    expect(p.sentence).not.toMatch(/cartão/);
+    expect(p.help).toBe(true);
+    const k = view({ plan: "CANCELED_UNTIL_END", currentPeriodEnd: new Date("2026-12-26T00:00:00Z") });
+    expect(k.note).toBe(c.noManage);
+    expect(k.help).toBe(true);
+    expect(view({ plan: "PAST_DUE", billingReady: true, hasCustomer: true }).help).toBe(false);
+  });
+
+  it("active without a period end says the plan is active (QA M3)", () => {
+    expect(view({ plan: "ACTIVE" }).sentence).toBe(c.active.noEnd);
+  });
+
+  it("an offered access never hides a paid subscription; it becomes a note (QA M4)", () => {
+    const sub = { confirmed: true, cancelAtPeriodEnd: false, amountCents: 1900, currency: "EUR", periodEnd: new Date("2026-12-26T00:00:00Z") };
+    const v = view({ plan: "ACTIVE", granted: true, grantEndsAt: new Date("2027-01-10T00:00:00Z"), hasCustomer: true, billingReady: true, subscription: sub });
+    expect(v.kind).toBe("active");
+    expect(v.sentence).toMatch(/^Renova/);
+    expect(v.action).toBe("manage");
+    expect(v.note).toContain("2027-01-10");
+  });
 });

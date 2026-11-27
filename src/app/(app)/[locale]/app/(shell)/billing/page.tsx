@@ -78,6 +78,17 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   // APP-531: Plano v2 for v2 accounts (V2_PAGES.billing; development: `?v2ready=billing`). Same data and actions as v1.
   if ((await currentUiVersion()) === "v2" && pageReady("billing", search)) {
     const v = BILLING_V2_COPY[l];
+    // Dates in the account's time zone, with the year when it is not the current one (QA M2).
+    const tz = (() => {
+      try {
+        new Intl.DateTimeFormat(intl, { timeZone: account.timezone ?? "UTC" });
+        return account.timezone ?? "UTC";
+      } catch {
+        return "UTC";
+      }
+    })();
+    const yearOf = (d: Date) => new Intl.DateTimeFormat("en", { timeZone: tz, year: "numeric" }).format(d);
+    const dateTz = (d: Date) => new Intl.DateTimeFormat(intl, { timeZone: tz, day: "numeric", month: "long", ...(yearOf(d) !== yearOf(now) ? { year: "numeric" as const } : {}) }).format(d);
     const state = await appDb().billingState.findUnique({ where: { accountId: account.id } }).catch(() => null);
     const view = billingView(
       {
@@ -99,9 +110,10 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
         billingReady: billing.ready && !group.closing,
         hasCustomer: !!account.stripeCustomerId,
         now,
+        timeZone: account.timezone,
       },
       v,
-      (d) => date(d),
+      dateTz,
       (cents, cur) => formatMoney(cents, cur, l),
     );
     const pc = PLUS_COPY[l];
@@ -119,7 +131,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
         prices={view.subscribe && billing.ready ? { month: price(billing.prices.month), year: price(billing.prices.year) } : null}
         invoice={
           state?.invoiceAt && state.invoiceAmountCents != null && state.invoiceCurrency && state.invoiceKind
-            ? { date: date(state.invoiceAt), amount: formatMoney(state.invoiceAmountCents, state.invoiceCurrency, l), kind: state.invoiceKind as keyof typeof v.invoice.kinds }
+            ? { date: dateTz(state.invoiceAt), amount: formatMoney(state.invoiceAmountCents, state.invoiceCurrency, l), kind: state.invoiceKind as keyof typeof v.invoice.kinds }
             : null
         }
         founder={founder ? { c: FOUNDER_COPY[l], ...founder } : null}

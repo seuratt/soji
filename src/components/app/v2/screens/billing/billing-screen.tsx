@@ -149,6 +149,13 @@ export function BillingScreen(p: BillingScreenProps) {
           </div>
         )}
         {view.billingOff && <p className="v2-meta mt-3">{c.billingOff}</p>}
+        {view.help && (
+          <div className="mt-3">
+            <Button variant="link" asChild>
+              <a href={p.helpHref}>{c.help}</a>
+            </Button>
+          </div>
+        )}
       </Panel>
 
       {view.subscribe && p.prices && (p.prices.month || p.prices.year) && (

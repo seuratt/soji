@@ -58,7 +58,7 @@ export function moneyToolKey(path: string): V2PageKey | null {
  * Secondary pages that are not one of the five destinations (APP-531, then APP-532). `true` once the v2 page is complete;
  * development: `?v2ready=billing`.
  */
-export type V2PageKey = "billing" | "settings" | "help" | "calendar" | "vault" | "report" | "year" | "calculator" | "payouts" | "statement";
+export type V2PageKey = "billing" | "settings" | "help" | "calendar" | "vault" | "report" | "year" | "calculator" | "payouts" | "statement" | "interview" | "scamCheck" | "humanReview" | "academy" | "matchFeedback";
 export const V2_PAGES: Readonly<Record<V2PageKey, boolean>> = {
   billing: true, // APP-531: Plano v2 (plan block by state, subscribe, founder seat, Pro+ and packs, last invoice)
   settings: true, // APP-532 A: Definições v2
@@ -71,6 +71,12 @@ export const V2_PAGES: Readonly<Record<V2PageKey, boolean>> = {
   calculator: true,
   payouts: true,
   statement: true,
+  // APP-532 C: the remaining secondary pages in v2.
+  interview: true,
+  scamCheck: true,
+  humanReview: true,
+  academy: true,
+  matchFeedback: true,
 };
 
 export function pageReady(key: V2PageKey, search?: string | URLSearchParams | null, env: string | undefined = process.env.NODE_ENV): boolean {

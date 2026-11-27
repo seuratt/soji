@@ -7,9 +7,17 @@ import { useEdgeFade } from "../hooks/use-edge-fade";
 /**
  * Colour dot of a pipeline stage (APP-519): 8 px (10 in group headers), decorative, from the `--v2-st-*` tokens.
  * `closed` uses fg-3 for the closed outcomes. `brand` and `success` mark non-stage events (Hoje › Esta semana, APP-522:
- * "Vagas para ti" and expected payments). Always beside a text: colour never carries meaning alone.
+ * "Vagas para ti" and expected payments). `cat-*` are the calendar categories the person colours themselves (APP-532,
+ * `--v2-cat-*`). Always beside a text: colour never carries meaning alone.
  */
-export type StatusDotTone = "guardada" | "candidatada" | "teste" | "entrevista" | "oferta" | "trabalhar" | "closed" | "brand" | "success";
+export type CategoryDotTone = "cat-indigo" | "cat-sky" | "cat-emerald" | "cat-amber" | "cat-rose" | "cat-violet" | "cat-slate" | "cat-orange";
+export type StatusDotTone = "guardada" | "candidatada" | "teste" | "entrevista" | "oferta" | "trabalhar" | "closed" | "brand" | "success" | CategoryDotTone;
+
+const CATEGORY_DOTS = ["indigo", "sky", "emerald", "amber", "rose", "violet", "slate", "orange"] as const;
+/** A palette key from the calendar ("sky") → its dot tone ("cat-sky"); unknown keys fall back to slate. */
+export function categoryDot(key: string | null | undefined): CategoryDotTone {
+  return (CATEGORY_DOTS as readonly string[]).includes(key ?? "") ? (`cat-${key}` as CategoryDotTone) : "cat-slate";
+}
 
 export function StatusDot({ tone, size = "sm", className }: { tone: StatusDotTone; size?: "sm" | "md"; className?: string }) {
   return <span aria-hidden className={cn("v2-sdot", `v2-sdot--${tone}`, size === "md" && "v2-sdot--md", className)} data-slot="v2-sdot" />;

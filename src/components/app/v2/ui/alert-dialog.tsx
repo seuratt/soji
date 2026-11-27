@@ -26,6 +26,8 @@ export function AlertDialog({
   cancelLabel,
   onConfirm,
   stacked,
+  children,
+  confirmDisabledReason,
 }: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -40,6 +42,13 @@ export function AlertDialog({
    * bridges (APP-530: "Sair sem guardar?" over the v1 CV editor); remove with the bridge (APP-532).
    */
   stacked?: boolean;
+  /**
+   * Extra content between the sentence and the buttons (APP-532: the typed e-mail that confirms deleting the account).
+   * Keep it to one control; the dialog is still a yes/no question.
+   */
+  children?: React.ReactNode;
+  /** While set, the action is unavailable and this reason shows under it (e.g. "Escreve o teu e-mail para confirmar."). */
+  confirmDisabledReason?: string;
 }) {
   const c = useLayersCopy();
   const [internal, setInternal] = React.useState(false);
@@ -73,6 +82,7 @@ export function AlertDialog({
           <span className="v2-dialog-handle" aria-hidden="true" />
           <AlertPrimitive.Title className="v2-layer-title v2-dialog-title">{title}</AlertPrimitive.Title>
           <AlertPrimitive.Description className="v2-body v2-dialog-desc">{description}</AlertPrimitive.Description>
+          {children != null && <div className="v2-alert-body">{children}</div>}
           <div className="v2-dialog-f v2-alert-f">
             <AlertPrimitive.Cancel asChild>
               <Button variant="secondary" disabled={busy}>
@@ -82,8 +92,10 @@ export function AlertDialog({
             <Button
               variant="danger"
               loading={busy}
+              disabledReason={confirmDisabledReason}
+              reasonPlacement="below"
               onClick={async () => {
-                if (inFlight.current) return;
+                if (inFlight.current || confirmDisabledReason) return;
                 inFlight.current = true;
                 setBusy(true);
                 try {

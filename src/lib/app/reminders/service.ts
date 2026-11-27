@@ -1,3 +1,4 @@
+import { EVENT_STAGES } from "@/lib/app/today-tasks";
 import { appDb } from "@/lib/app/db";
 import { addDays, noticeDue, occurrences, todayIn, type Override, type Unit } from "./engine";
 import { DEFAULT_CATEGORIES } from "./templates";
@@ -89,7 +90,9 @@ export async function calendarItems(
   const local = (d: Date) => todayIn(tz, d);
   const hhmm = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
   for (const a of apps) {
-    if (a.eventAt) {
+    // APP-532 (same rule as Hoje, APP-521 QA I1): interviews and tests only from applications still on a live stage
+    // (Teste / Entrevista); a rejected or withdrawn application keeps its date in the data but leaves the calendar.
+    if (a.eventAt && (EVENT_STAGES as readonly string[]).includes(a.status)) {
       const date = local(a.eventAt);
       if (date >= from && date <= to) {
         const k = a.eventKind === "TEST" ? "test" : "interview";

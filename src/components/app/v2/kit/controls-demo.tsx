@@ -11,6 +11,7 @@ import { Section } from "../ui/section";
 import { Segmented } from "../ui/segmented";
 import { Select } from "../ui/select";
 import { Combobox } from "../ui/combobox";
+import { Switch } from "../ui/switch";
 
 /**
  * Controls for the v2 kit (/app/kit, APP-510) and the screenshot bank: Segmented (normal, sm, block, with icons),
@@ -217,8 +218,31 @@ export function ControlsDemo() {
         </div>
       </Section>
 
+      <SwitchDemo />
+
       <FileDropDemo />
     </div>
+  );
+}
+
+/** Switch (APP-532): setting rows (label + description), the bare control and its states. */
+function SwitchDemo() {
+  const [mail, setMail] = React.useState(true);
+  const [news, setNews] = React.useState(false);
+  return (
+    <Section title="Interruptores" meta={`lembretes: ${mail ? "on" : "off"} · novidades: ${news ? "on" : "off"} · Switch · APP-532`}>
+      <div style={{ maxWidth: 520 }}>
+        <Switch label="Lembretes por e-mail" description="No dia e na véspera de cada lembrete." checked={mail} onCheckedChange={setMail} />
+        <Switch label="Novidades da SOJI" checked={news} onCheckedChange={setNews} />
+        <Switch label="Vagas para ti à segunda" unavailableReason="Faz parte do Pro." checked={false} />
+        <Switch label="Desligado sem motivo" disabled checked />
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "center", marginTop: 16 }}>
+        <Switch aria-label="Hover" force="hover" />
+        <Switch aria-label="Pressed" force="press" checked />
+        <Switch aria-label="Focus" force="focus" />
+      </div>
+    </Section>
   );
 }
 

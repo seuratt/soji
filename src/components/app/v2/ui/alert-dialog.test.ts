@@ -7,7 +7,7 @@ const src = readFileSync(join(process.cwd(), "src/components/app/v2/ui/alert-dia
 
 describe("AlertDialog confirm (APP-530 QA M1)", () => {
   it("ignores a second click while onConfirm runs", () => {
-    expect(src).toMatch(/if \(inFlight\.current\) return;\s*inFlight\.current = true;/);
+    expect(src).toMatch(/if \(inFlight\.current \|\| confirmDisabledReason\) return;\s*inFlight\.current = true;/);
     expect(src).toMatch(/finally \{\s*inFlight\.current = false;/);
   });
 });
@@ -24,5 +24,15 @@ describe("AlertDialog stacked (APP-530, migration bridges)", () => {
   it("only adds the classes when asked", () => {
     expect(src).toContain('cn("v2-scrim", stacked && "v2-scrim--stacked")');
     expect(src).toContain('cn("v2-dialog v2-alert", stacked && "v2-alert--stacked")');
+  });
+});
+
+describe("AlertDialog body and unavailable action (APP-532)", () => {
+  it("renders extra content between the sentence and the buttons", () => {
+    expect(src).toContain('{children != null && <div className="v2-alert-body">{children}</div>}');
+  });
+  it("never confirms while a reason is set, and shows the reason under the action", () => {
+    expect(src).toContain("disabledReason={confirmDisabledReason}");
+    expect(src).toContain('reasonPlacement="below"');
   });
 });

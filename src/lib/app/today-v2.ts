@@ -5,7 +5,15 @@ import { CALENDAR_COPY } from "@/lib/app/copy-calendar";
 import { REPLY_STAGES, responseSummary } from "@/lib/app/applications";
 import { loadProfile } from "@/lib/app/profile-load";
 import { loadWorks } from "@/lib/app/work-load";
-import { jobsForAccount } from "@/lib/app/jobs-feed";
+import { allJobsForAccount, jobsForAccount, type SojiJob } from "@/lib/app/jobs-feed";
+import { pickForYou } from "@/lib/app/for-you-pick";
+import { jobWhere } from "@/lib/app/job-row";
+import { JOBS_COPY } from "@/lib/app/copy-jobs";
+import { weekEvents, weekWindow, WEEK_SPAN } from "@/lib/app/today-week";
+import { zonedToUtc } from "@/lib/app/reminders/engine";
+import { academyVisible } from "@/lib/academy/gate";
+import { boughtCourse } from "@/lib/academy/access";
+import { getCourse } from "@/lib/academy/content";
 import { isFreshJob } from "@/lib/app/job-row";
 import { todayIn } from "@/lib/app/calendar";
 import { totals as finTotals } from "@/lib/app/finance";
@@ -21,7 +29,7 @@ import type { getEntitlement } from "@/lib/app/entitlements";
 const DAY = 86_400_000;
 const ACTIVE = ["APPLIED", "TEST", "INTERVIEW", "OFFER", "WORKING"];
 
-type Account = { id: string; name: string; timezone: string; financeCurrency: string; onboardingStep: number };
+type Account = { id: string; name: string; timezone: string; financeCurrency: string; onboardingStep: number; paidAt?: Date | null; refundedAt?: Date | null };
 type Ent = ReturnType<typeof getEntitlement>;
 
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
@@ -189,7 +197,9 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   const inProgress = apps.filter((a) => a.status === "TEST" || a.status === "INTERVIEW").length;
   // Same filter as the count (Teste/Entrevista) and not yet past. APP-521 QA I1.
   const next = nextLiveEvent(apps, now)?.eventAt ?? null;
-  let nextLabel: string = c.stats.noneBooked;
+  // APP-522 QA I2: "nenhuma marcada" only when the count is 0; with applications in Teste/Entrevista but no dated
+  // event ahead, "sem data marcada".
+  let nextLabel: string = inProgress > 0 ? c.stats.noDate : c.stats.noneBooked;
   if (next) {
     const gap = daysBetween(today, todayIn(tz, next));
     const when = eventInProgress(next, now)
@@ -208,6 +218,13 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   const monthName = new Intl.DateTimeFormat(l === "en" ? "en-GB" : intlLocale(l), { timeZone: tz, month: "long" }).format(now);
   const pct = goal && goal.targetCents > 0 ? Math.round((earned / goal.targetCents) * 100) : null;
   const goalMoney = goal ? fmtMoney(goal.targetCents, goal.currency, l) : "";
+
+  // APP-522 · Esta semana, Vagas para ti, Academy (the right column from 900 px; after Para fazer on phones).
+  const [week, forYou, academy] = await Promise.all([
+    loadWeek(account, ent, l, now, today).catch(() => null),
+    loadForYou(account, ent, l, now).catch(() => null),
+    loadAcademy(account, ent, l).catch(() => null),
+  ]);
 
   return {
     locale: l,
@@ -241,5 +258,114 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
       empty: fill(c.todo.empty, { date: fmtDate(new Date(`${deliveryMonday(now)}T12:00:00Z`), "full", l, { timeZone: "UTC", now }) }),
     },
     tasks: all,
+    week,
+    forYou,
+    academy,
   };
+}
+
+
+/** "Esta semana" (APP-522): today plus the days with something, up to today + 6, at most 5 days. */
+async function loadWeek(account: Account, ent: Ent, l: AppLocale, now: Date, today: string): Promise<NonNullable<TodayData["week"]>> {
+  const c = HOME_COPY[l].v2.week;
+  const tz = account.timezone;
+  const end = addDaysIso(today, WEEK_SPAN);
+  const from = new Date(`${addDaysIso(today, -1)}T00:00:00Z`);
+  const to = new Date(`${addDaysIso(end, 1)}T23:59:59Z`);
+  const [apps, reminders, pending, works, platforms] = await Promise.all([
+    appDb().proApplication.findMany({ where: { accountId: account.id, eventAt: { gte: new Date(now.getTime() - DAY), lte: to } }, select: { id: true, title: true, company: true, status: true, eventAt: true, eventKind: true } }),
+    ent.can("reminders", "view") ? calendarItems(account.id, tz, today, end, CALENDAR_COPY[l].one, appPath(l)).catch(() => []) : Promise.resolve([]),
+    ent.can("finance", "view")
+      ? appDb().finEntry.findMany({ where: { accountId: account.id, status: "PENDING", kind: "INCOME", date: { gte: from, lte: to } }, select: { id: true, date: true, platform: true, project: true } })
+      : Promise.resolve([]),
+    appDb().proWork.findMany({ where: { accountId: account.id, endDate: { gte: from, lte: to } }, select: { id: true, title: true, endDate: true } }),
+    ent.can("finance", "view")
+      ? appDb().proPlatform.findMany({ where: { accountId: account.id, stage: "ACTIVE", payCadence: { not: null } }, select: { id: true, name: true, payCadence: true, payDay: true } })
+      : Promise.resolve([]),
+  ]);
+  // The Monday delivery of "Vagas para ti" (08:00, Lisbon time), shown at the account's local time.
+  const picks: Date[] = [];
+  if (ent.can("weeklyMatch", "view")) {
+    for (let d = addDaysIso(today, -1); d <= addDaysIso(end, 1); d = addDaysIso(d, 1)) {
+      if (new Date(`${d}T00:00:00Z`).getUTCDay() === 1) picks.push(zonedToUtc(d, "08:00", "Europe/Lisbon"));
+    }
+  }
+  const d10 = (d: Date) => d.toISOString().slice(0, 10);
+  const items = [
+    ...reminders.filter((r) => r.kind === "reminder").map((r) => ({ id: r.id, kind: "reminder", date: r.date, time: r.time, title: r.title, status: r.status ?? null })),
+    ...pending.map((e) => ({ id: e.id, kind: "payment", date: d10(e.date), time: null, title: "", platform: e.platform ?? e.project ?? null })),
+    ...works.filter((w) => w.endDate).map((w) => ({ id: w.id, kind: "workEnd", date: d10(w.endDate!), time: null, title: w.title })),
+  ];
+  const events = weekEvents({
+    now,
+    tz,
+    apps,
+    items,
+    platforms,
+    picks,
+    c,
+    href: {
+      application: (id) => `${appPath(l, "/applications")}?app=${encodeURIComponent(id)}`,
+      calendar: appPath(l, "/calendar"),
+      finance: appPath(l, "/finance"),
+      jobs: appPath(l, "/jobs"),
+    },
+  });
+  const dayNum = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric" });
+  const { days, hidden } = weekWindow(events, today);
+  return {
+    title: c.title,
+    label: c.label,
+    agenda: c.agenda,
+    agendaHref: appPath(l, "/calendar"),
+    todayEmpty: c.todayEmpty,
+    more: hidden > 0 ? plural(hidden, c.more) : null,
+    days: days.map((d) => {
+      const at = new Date(`${d.date}T12:00:00Z`);
+      return {
+        date: d.date,
+        isToday: d.isToday,
+        weekday: shortDay(at, l, "UTC"),
+        day: dayNum.format(at),
+        full: fmtDate(at, "full", l, { timeZone: "UTC", now }),
+        events: d.events.map((e) => ({ id: e.id, kind: e.kind, text: e.time ? `${e.text} · ${e.time}` : e.text, href: e.href })),
+      };
+    }),
+  };
+}
+
+/** "Vagas para ti" on Hoje (APP-522): the first 4 picks for you (never one the ad rules out), as in Vagas › Para ti. */
+async function loadForYou(account: Account, ent: Ent, l: AppLocale, now: Date): Promise<NonNullable<TodayData["forYou"]>> {
+  const c = HOME_COPY[l].v2.forYou;
+  const jc = JOBS_COPY[l];
+  const scored = ent.can("alerts", "view");
+  const all: SojiJob[] = scored ? await allJobsForAccount(account.id, l, { scored }) : [];
+  const picks = pickForYou(all);
+  return {
+    title: c.title,
+    seeAll: fill(c.seeAll, { n: picks.length }),
+    allHref: appPath(l, "/jobs"),
+    empty: c.empty,
+    emptyLink: c.emptyLink,
+    emptyHref: `${appPath(l, "/jobs")}?view=all`,
+    now: now.toISOString(),
+    jobs: picks.slice(0, 4).map((j) => ({ ...j, reason: null, where: jobWhere(j, l, jc.v2) })),
+    total: picks.length,
+  };
+}
+
+/** Academy row (APP-522): the module of the next step not done yet, only for accounts with access and while it is open. */
+async function loadAcademy(account: Account, ent: Ent, l: AppLocale): Promise<TodayData["academy"]> {
+  if (!(await academyVisible())) return null;
+  if (!ent.can("academy", "view") && !boughtCourse({ paidAt: account.paidAt ?? null, refundedAt: account.refundedAt ?? null })) return null;
+  const course = await getCourse(l);
+  if (!course.length) return null;
+  const done = new Set(
+    (await appDb().academyStepProgress.findMany({ where: { learnerId: account.id }, select: { stepId: true } })).map((p) => p.stepId),
+  );
+  const index = course.findIndex((m) => m.steps.some((s) => !done.has(s.id)));
+  if (index < 0) return null;
+  const m = course[index];
+  const c = HOME_COPY[l].v2.academy;
+  return { title: c.title, module: m.title, meta: fill(c.meta, { n: index + 1, total: course.length, min: m.minutes }), href: appPath(l, "/academy") };
 }

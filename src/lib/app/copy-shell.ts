@@ -3,7 +3,7 @@ import type { AppLocale } from "./copy";
 /** v2 shell (APP-511): navigation, plan label, sidebar note, account menu, Registar placeholder. Parity tested in copy.test.ts. */
 type C = {
   nav: { label: string; today: string; jobs: string; applications: string; applicationsShort: string; money: string; profile: string };
-  counts: { applications: string };
+  counts: { applications: string; jobsNew: [string, string] };
   plan: { free: string; trial: string; trialOne: string; pro: string; proNoDate: string; granted: string; readOnly: string };
   side: { freeTitle: string; freeLink: string; quotaWeek: string; quotaTrial: string; quotaValue: string; readOnlyTitle: string; readOnlyLink: string };
   me: { open: string; sub: string; academy: string; billing: string; settings: string; help: string; theme: string; light: string; dark: string; system: string; signOut: string };
@@ -26,7 +26,7 @@ type C = {
 export const SHELL_COPY: Record<AppLocale, C> = {
   en: {
     nav: { label: "Main navigation", today: "Today", jobs: "Jobs", applications: "Applications", applicationsShort: "Applic.", money: "Money", profile: "Profile" },
-    counts: { applications: "{n} active applications" },
+    counts: { applications: "{n} active applications", jobsNew: ["{n} new job for you", "{n} new jobs for you"] },
     plan: { free: "Free", trial: "Trial · {days} days left", trialOne: "Trial · 1 day left", pro: "Pro · until {date}", proNoDate: "Pro", granted: "Pro (gift) · until {date}", readOnly: "Read only" },
     side: {
       freeTitle: "7 days of Pro for free",
@@ -53,7 +53,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
   },
   pt: {
     nav: { label: "Navegação principal", today: "Hoje", jobs: "Vagas", applications: "Candidaturas", applicationsShort: "Candidat.", money: "Dinheiro", profile: "Perfil" },
-    counts: { applications: "{n} candidaturas ativas" },
+    counts: { applications: "{n} candidaturas ativas", jobsNew: ["{n} vaga nova para ti", "{n} vagas novas para ti"] },
     plan: { free: "Grátis", trial: "Trial · faltam {days} dias", trialOne: "Trial · falta 1 dia", pro: "Pro · até {date}", proNoDate: "Pro", granted: "Pro oferecido · até {date}", readOnly: "Só leitura" },
     side: {
       freeTitle: "7 dias de Pro grátis",
@@ -80,7 +80,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
   },
   es: {
     nav: { label: "Navegación principal", today: "Hoy", jobs: "Ofertas", applications: "Candidaturas", applicationsShort: "Candidat.", money: "Dinero", profile: "Perfil" },
-    counts: { applications: "{n} candidaturas activas" },
+    counts: { applications: "{n} candidaturas activas", jobsNew: ["{n} oferta nueva para ti", "{n} ofertas nuevas para ti"] },
     plan: { free: "Gratis", trial: "Prueba · quedan {days} días", trialOne: "Prueba · queda 1 día", pro: "Pro · hasta {date}", proNoDate: "Pro", granted: "Pro de regalo · hasta {date}", readOnly: "Solo lectura" },
     side: {
       freeTitle: "7 días de Pro gratis",

@@ -32,7 +32,9 @@ export type JobRowProps = {
   selectReasonId?: string;
   onSelectedChange?: (slug: string, selected: boolean) => void;
   /** Opens the job panel (`?job=slug`, APP-517). */
-  onOpen: (slug: string) => void;
+  onOpen?: (slug: string) => void;
+  /** A link instead of `onOpen` (Hoje › Vagas para ti, APP-522: the row goes to Vagas with the panel open). */
+  href?: string;
 };
 
 /**
@@ -51,7 +53,7 @@ function Sep() {
   );
 }
 
-export function JobRow({ job, c, locale, now, locked, selectable, selected, selectDisabled, selectReasonId, onSelectedChange, onOpen }: JobRowProps) {
+export function JobRow({ job, c, locale, now, locked, selectable, selected, selectDisabled, selectReasonId, onSelectedChange, onOpen, href }: JobRowProps) {
   const at = new Date(now);
   const pay = formatPay(job, locale);
   const early = job.earlyUntil && new Date(job.earlyUntil).getTime() > at.getTime();
@@ -125,7 +127,7 @@ export function JobRow({ job, c, locale, now, locked, selectable, selected, sele
       leading={leading}
       trailing={trailing}
       chevron
-      onClick={() => onOpen(job.slug)}
+      {...(href ? { href } : { onClick: () => onOpen?.(job.slug) })}
       data-job={job.slug}
     />
   );

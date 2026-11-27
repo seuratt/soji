@@ -80,7 +80,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
         user={{ name: account.name, email: account.email }}
         planLabel={planLabel}
         note={note}
-        counts={{ applications: active }}
+        counts={{ applications: active, jobsNew: ent.can("alerts", "view") }}
         hidden={hidden}
         hiddenTabs={hidden}
         ready={readyOverride(appPathQuery) ?? V2_SCREENS}

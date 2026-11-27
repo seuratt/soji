@@ -6,9 +6,10 @@ import { useEdgeFade } from "../hooks/use-edge-fade";
 
 /**
  * Colour dot of a pipeline stage (APP-519): 8 px (10 in group headers), decorative, from the `--v2-st-*` tokens.
- * `closed` uses fg-3 for the closed outcomes. Always beside the stage name: colour never carries meaning alone.
+ * `closed` uses fg-3 for the closed outcomes. `brand` and `success` mark non-stage events (Hoje › Esta semana, APP-522:
+ * "Vagas para ti" and expected payments). Always beside a text: colour never carries meaning alone.
  */
-export type StatusDotTone = "guardada" | "candidatada" | "teste" | "entrevista" | "oferta" | "trabalhar" | "closed";
+export type StatusDotTone = "guardada" | "candidatada" | "teste" | "entrevista" | "oferta" | "trabalhar" | "closed" | "brand" | "success";
 
 export function StatusDot({ tone, size = "sm", className }: { tone: StatusDotTone; size?: "sm" | "md"; className?: string }) {
   return <span aria-hidden className={cn("v2-sdot", `v2-sdot--${tone}`, size === "md" && "v2-sdot--md", className)} data-slot="v2-sdot" />;

@@ -46,9 +46,10 @@ describe("Row element kind (APP-505)", () => {
     expect(out).toMatch(/<a class="v2-row-hit"[^>]*href="\/app\/jobs\?job=x"/);
   });
 
-  it("joins meta items with a hidden separator and keeps the full title in title=", () => {
+  it("joins meta items with a hidden separator; no static title= (APP-537: only when cut, set on pointer enter)", () => {
     const out = html(h(Row, { title: "Um título longo", meta: ["Mercor", null, "há 2 dias"], chevron: true }));
-    expect(out).toContain('title="Um título longo"');
+    expect(out).not.toContain('title="Um título longo"');
+    expect(out).toContain(">Um título longo<");
     expect(out.match(/class="v2-row-mi"/g)).toHaveLength(2);
     expect(out.match(/<span class="v2-row-dot" aria-hidden="true">·<\/span>/g)).toHaveLength(2);
     expect(out).toContain('class="v2-row-meta-in"');
@@ -66,12 +67,12 @@ describe("Row element kind (APP-505)", () => {
     expect(html(h(Row, { title: "T", meta: "" }))).not.toContain("v2-row-meta");
   });
 
-  it("two or more meta items keep the clip; a long item ends in an ellipsis with its full text in title=", () => {
+  it("two or more meta items keep the clip; a long item ends in an ellipsis, full text in the content (APP-537)", () => {
     const long = "Remoto em qualquer país da União Europeia, com horário flexível e pagamento semanal";
     const out = html(h(Row, { title: "T", meta: ["Mercor", long, h("b", null, "45 US$/h")] }));
     expect(out).toContain('<span class="v2-row-meta-in">');
     expect(out.match(/class="v2-row-mi"/g)).toHaveLength(3);
-    expect(out).toContain(`<span class="v2-row-mi-text" title="${long}">${long}</span>`);
+    expect(out).toContain(`<span class="v2-row-mi-text">${long}</span>`);
     expect(out).toContain('<span class="v2-row-mi-text"><b>45 US$/h</b></span>');
   });
 

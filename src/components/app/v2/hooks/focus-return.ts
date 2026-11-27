@@ -33,21 +33,65 @@ export function pageFallback(doc: Document = document): HTMLElement | null {
   return null;
 }
 
-/** Moves focus when needed (see `chooseFocus`). Runs after the next paint so removed rows are already gone. */
+/**
+ * Keeps focus on `target` for `ms` against programmatic focus moves that the person did not cause (APP-537): when a
+ * toast leaves, Sonner hands focus back to whatever had it before the toast (~0.4 s later), which would undo a move made
+ * by `focusAfter`/`focusAfterUndo`. Any key press or pointer press by the person ends the guard at once, so it never
+ * fights a real choice. Pure decision in `shouldReclaim` (tested).
+ */
+export function shouldReclaim(o: { userActed: boolean; targetConnected: boolean; nowFocused: Element | null; target: Element }): boolean {
+  if (o.userActed || !o.targetConnected) return false;
+  return o.nowFocused !== o.target;
+}
+
+export function guardFocus(target: HTMLElement, ms = 1200) {
+  if (typeof window === "undefined") return;
+  let userActed = false;
+  const acted = () => {
+    userActed = true;
+    stop();
+  };
+  const onFocusIn = () => {
+    // Let the move land, then decide (Sonner focuses in its own task).
+    window.setTimeout(() => {
+      if (shouldReclaim({ userActed, targetConnected: target.isConnected, nowFocused: document.activeElement, target })) target.focus({ preventScroll: true });
+    }, 0);
+  };
+  const stop = () => {
+    document.removeEventListener("keydown", acted, true);
+    document.removeEventListener("pointerdown", acted, true);
+    document.removeEventListener("focusin", onFocusIn, true);
+    window.clearTimeout(timer);
+  };
+  document.addEventListener("keydown", acted, true);
+  document.addEventListener("pointerdown", acted, true);
+  document.addEventListener("focusin", onFocusIn, true);
+  const timer = window.setTimeout(stop, ms);
+}
+
+/**
+ * Moves focus when needed (see `chooseFocus`). Runs after the next paint so removed rows are already gone; a timer backs
+ * up `requestAnimationFrame`, which is paused in background tabs. An explicit target is then guarded (`guardFocus`).
+ */
 export function restoreFocusSoon(after?: () => HTMLElement | null) {
   if (typeof window === "undefined") return;
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      const active = document.activeElement as HTMLElement | null;
-      const target = chooseFocus({
-        active,
-        isBody: !active || active === document.body,
-        after: after?.() ?? null,
-        fallback: pageFallback(),
-      });
-      target?.focus({ preventScroll: true });
-    }),
-  );
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    const active = document.activeElement as HTMLElement | null;
+    const explicit = after?.() ?? null;
+    const target = chooseFocus({
+      active,
+      isBody: !active || active === document.body,
+      after: explicit,
+      fallback: pageFallback(),
+    });
+    target?.focus({ preventScroll: true });
+    if (explicit && target === explicit) guardFocus(explicit);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(go));
+  window.setTimeout(go, 120);
 }
 
 /** For layers: focus to the element that had it before opening, or the page fallback if it is gone. */

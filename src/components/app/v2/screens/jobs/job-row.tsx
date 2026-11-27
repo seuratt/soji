@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { cutTitle } from "../../ui/cut-title";
 import { Row } from "@/components/app/v2/ui/row";
 import { Chip } from "@/components/app/v2/ui/chip";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
@@ -76,12 +77,12 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
   // On a wide row both groups sit on one line, separated by the Row's "·"; on a narrow one B starts the second line.
   const meta: React.ReactNode[] = [
     <span key="a" className="flex w-full min-w-0">
-      <span className="min-w-0 shrink truncate" title={job.company}>
+      <span className="min-w-[4ch] shrink truncate" {...cutTitle(job.company)}>
         {job.company}
       </span>
       <Sep />
       {pay ? (
-        <span className="num max-w-[10rem] shrink-0 truncate font-[550] text-v2-fg-2" title={pay}>
+        <span className="num max-w-[10rem] shrink-0 truncate font-[550] text-v2-fg-2" {...cutTitle(pay)}>
           {pay}
         </span>
       ) : (
@@ -89,7 +90,7 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
       )}
     </span>,
     <span key="b" className="flex w-full min-w-0">
-      <span className="min-w-0 shrink truncate" title={where.full ?? where.label}>
+      <span className="min-w-0 shrink truncate" {...cutTitle(where.full ?? where.label)}>
         {where.label}
       </span>
       <Sep />

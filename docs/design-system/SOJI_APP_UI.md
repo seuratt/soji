@@ -834,11 +834,17 @@ Moldura das páginas de autenticação (entrar, criar conta, repor password, nov
 | `useReorder()` | Listas ordenáveis com botões subir/descer/remover (APP-532 D QA I1/I2): cada item tem chave estável (não o índice) e `data-reorder-item`, dentro de `data-reorder`; os botões `data-move="up"|"down"` e `data-remove`, com o texto do item no nome ("Descer: Liderei a migração…"). Depois de mover, o foco segue o item para o mesmo botão (no limite, o outro) e uma região viva diz "Movido para a posição 3 de 5."; depois de remover, vai para o primeiro controlo do item seguinte, senão do anterior, senão para o `fallback` (o "Adicionar"). Devolve `moved`, `removed` e `live` (pôr uma vez na camada). `moveFocusButton` e `removeFocusTarget` são as regras puras (testadas). Usado no editor de CV. |
 | `useAppFloatingBar()` | Altura em px da `FloatingBar` visível (`<body data-app-fbar>`), 0 sem barra ou com uma camada aberta. O `ToasterV2` usa-a para subir os avisos (APP-518). |
 | `shortcuts.ts` | Regras dos atalhos globais (N = Registar, ⌘K = pesquisa): `modalLayerOpen(root, except?)` (há uma camada modal aberta? os atalhos nunca disparam por cima de outra), `typingTarget(e)` (a tecla foi para um campo, camada, menu ou lista) e `isSearchShortcut(e)`. Qualquer atalho novo usa estas funções. |
-| `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. | Os títulos de camada focados ao abrir (`.v2-layer-title`, `tabIndex=-1`) não desenham anel de foco (APP-517).
+| `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. Um alvo explícito (`focusAfter`/`focusAfterUndo`) fica **guardado** durante 1,2 s (`guardFocus`, APP-537): se o foco for levado para outro sítio sem a pessoa carregar numa tecla ou no ecrã (o sonner devolve o foco ao que o tinha antes do aviso, ~0,4 s depois), volta ao alvo. Uma tecla ou um toque terminam a guarda. Um temporizador apoia o `requestAnimationFrame`, que pára em separadores escondidos. Não pôr remendos locais (`setTimeout(... .focus())`) nos ecrãs. | Os títulos de camada focados ao abrir (`.v2-layer-title`, `tabIndex=-1`) não desenham anel de foco (APP-517).
 
 ---
 
 <a id="padroes"></a>
+### Texto cortado e foco não tapado · APP-537
+
+- **`cutTitle(texto)`** e **`isCut(el)`** (`v2/ui/cut-title.ts`): espalha-se no elemento que trunca (`<span className="truncate" {...cutTitle(nome)}>`). Põe o `title=` nativo **só** quando o texto está mesmo cortado (compara `scrollWidth` com `clientWidth` ao passar o rato), e tira-o quando cabe. O `Row` usa-o no título e nos itens do meta. Regra O7: o texto completo nunca vive só no tooltip — o conteúdo do elemento é o texto inteiro (a reticência é CSS), por isso o leitor de ecrã lê-o na descrição da linha; para teclado e toque, o painel de detalhe mostra-o inteiro (ex.: a lista completa de países no painel da vaga).
+- **Foco não tapado (WCAG 2.4.11):** o `<html>` do v2 tem `scroll-padding-top` (barra de topo) e `scroll-padding-bottom` (barra inferior + botão + no telemóvel e tablet, mais a `FloatingBar`, cuja altura a própria escreve numa variável CSS no `<html>`). Quando o browser leva um elemento focado à vista, ele fica livre destas barras. Os avisos são temporários e ficam ao lado/acima das camadas, por isso não reservam espaço.
+- **Verificação:** `scripts/ux/a11y-walk.mjs` (percursos de teclado, anúncios, reduzir movimento, zoom 200 %, foco tapado) complementa o `shots.mjs`.
+
 ## 7. Padrões de ecrã
 
 ### 7.1 Cabeçalho de página

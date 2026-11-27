@@ -190,3 +190,20 @@ describe("ActionRefused (APP-519 QA I1/I2)", () => {
     expect(shown2.at(-1)).toMatchObject({ kind: "error", message: "Sem ligação", action: { label: "Desfazer" } });
   });
 });
+
+import { shouldReclaim } from "./focus-return";
+
+describe("guardFocus / shouldReclaim (APP-537, Sonner focus return)", () => {
+  const target = { id: "t" } as unknown as Element;
+  const other = { id: "o" } as unknown as Element;
+  it("takes focus back when something else grabbed it without the person acting", () => {
+    expect(shouldReclaim({ userActed: false, targetConnected: true, nowFocused: other, target })).toBe(true);
+  });
+  it("never fights a key or pointer press", () => {
+    expect(shouldReclaim({ userActed: true, targetConnected: true, nowFocused: other, target })).toBe(false);
+  });
+  it("does nothing when the target left the page or still has focus", () => {
+    expect(shouldReclaim({ userActed: false, targetConnected: false, nowFocused: other, target })).toBe(false);
+    expect(shouldReclaim({ userActed: false, targetConnected: true, nowFocused: target, target })).toBe(false);
+  });
+});

@@ -65,7 +65,8 @@ export function FlowShell({
   );
 }
 
-function useViewportDeviceClass() {
+/** Writes `<body data-app-w>` from the viewport width (flows outside the App shell: onboarding, sign-in pages). */
+export function useViewportDeviceClass() {
   React.useLayoutEffect(() => {
     const body = document.body;
     const write = () => {

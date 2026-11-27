@@ -25,7 +25,8 @@
  *   --ticket APP-5NN        (required) output folder name
  *   --phase antes|depois    (required)
  *   --routes /app,/app/jobs (comma separated; the /pt locale is added; query strings allowed)
- *   --accounts pro,trial,free   pro = app.test (set to ACTIVE, restored after), trial = qa-f1-percurso, free = academy.test
+ *   --accounts pro,trial,free   pro = app.test (set to ACTIVE, restored after), trial = qa-f1-percurso, free = academy.test,
+ *                           anon = signed out (APP-534, sign-in pages)
  *   --ui v1|v2              adds ?ui= (only honoured by a development server)
  *   --base http://localhost:3040
  *   --locale pt
@@ -56,6 +57,8 @@ const ACCOUNTS = {
   pro: { email: "app.test@example.test", forcePro: true },
   trial: { email: "qa-f1-percurso@example.test" },
   free: { email: "academy.test@example.test" },
+  // APP-534: signed out (sign-in pages). No session, no cookie, nothing written to the database.
+  anon: { anonymous: true },
 };
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const STATE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".shots-state.json");
@@ -260,6 +263,7 @@ try {
   const sessions = {};
   for (const key of accounts) {
     const spec = ACCOUNTS[key];
+    if (spec.anonymous) continue;
     const learner = await prisma.academyLearner.findFirst({ where: { email: spec.email } });
     if (!learner) throw new Error(`Test account ${spec.email} not found in the local database.`);
     if (spec.forcePro) {
@@ -292,7 +296,7 @@ try {
         isMobile: v.w < 768,
         hasTouch: v.w < 768,
       });
-      await ctx.addCookies([{ name: "acad_s", value: sessions[key], domain: host, path: "/" }]);
+      if (sessions[key]) await ctx.addCookies([{ name: "acad_s", value: sessions[key], domain: host, path: "/" }]);
       await ctx.addInitScript(({ theme, prefs }) => {
         try {
           localStorage.setItem("theme", theme);

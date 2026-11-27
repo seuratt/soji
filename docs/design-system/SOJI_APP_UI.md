@@ -767,6 +767,15 @@ Moldura dos fluxos de ecrã inteiro sem sidebar (onboarding; depois o login, APP
 - **Coluna** de 560 px centrada; **barra fixa** em baixo alinhada com ela, com `safe-area`; o conteúdo reserva espaço para a barra. `<main id="app-main">`.
 - **Largura:** escreve `<body data-app-w>` a partir da largura do ecrã (as regras de 44 px e as camadas leem-no) e remove-o ao sair.
 - **Passos:** `.v2-flow-step` entra com fade + 8 px na direção do avanço (`data-dir="next|back"`), parado com reduzir movimento.
+- **`useViewportDeviceClass()`** (exportado): o mesmo `data-app-w` pela largura do ecrã, para outras molduras fora do shell (AuthShell).
+
+### AuthShell · `v2/screens/auth/auth-shell.tsx` · APP-534
+
+Moldura das páginas de autenticação (entrar, criar conta, repor password, nova password, confirmar e-mail, convite). O layout `(auth)` escolhe-a com o mesmo `uiVersion` do resto da App: um visitante sem sessão segue o modo do switch (`on` = v2; `preview`/`off` = v1).
+- **Um só cartão** centrado (400 px; no telemóvel com a margem da página), a marca SOJI por cima e mais nada: sem navegação nem upsell. Aqui o cartão é a página (a única moldura permitida destas páginas).
+- `AuthHeading` dá o título (`v2-title`, `h1`) e uma linha de introdução.
+- **Ligações** do rodapé do cartão usam o botão-link da biblioteca (`v2-btn v2-btn--link`: 24 px no computador, 44 px no telemóvel).
+- Escreve `<body data-app-w>` (`useViewportDeviceClass`), por isso as regras de 44 px valem sem o shell.
 
 ### Internos (não se usam diretamente nos ecrãs)
 - `v2/ui/frame.tsx`: aviso de molduras aninhadas, usado por `List` e `Panel` (`useFrameGuard`, `FrameProvider`; `resetFrameWarnings` só para testes).
@@ -1225,6 +1234,17 @@ Cinco páginas (`V2_PAGES.interview | scamCheck | humanReview | academy | matchF
 - **Línguas:** "Adicionar língua" escolhe a primeira língua ainda não usada (`nextFreeLanguage`) e põe o foco na linha nova; cada linha tem nome próprio ("Língua 2", "Nível da língua 2"); uma língua repetida mostra o erro na linha (`duplicateLanguageIndex`) e o servidor também a recusa (`languagesSchema`). O mesmo vale para o editor do Perfil.
 - **Gravações parciais:** o onboarding só envia o que pergunta; `saveProfileSection` guarda só os campos presentes nas secções Preferências e Elegibilidade (fusos, plataformas excluídas, autorização de trabalho e formas de receber ficam como estão).
 - **Decisão:** "Continuar" só fica indisponível no passo 1 (sem ficheiro); nos outros passos as respostas são opcionais (como no v1), por isso não há nada a explicar.
+
+#### Autenticação · `v2/screens/auth/` · APP-534
+- **Mesmas ações e regras do v1** (`app-auth.ts`, convites em `app-invitation.ts`): o fluxo, os tokens, os limites e os e-mails não mudam. Só muda o formulário.
+- **Campos:** `Field` + `Input` da biblioteca com o `autocomplete` certo (`email`, `current-password`, `new-password`, `name`); o e-mail com teclado de e-mail, sem maiúscula nem correção automática. **Colar nunca é bloqueado** (nenhum `onPaste`/`onCopy`/filtro de teclas; um teste garante). A password tem o botão "Mostrar password" (`aria-pressed`). Não há campos de código (`one-time-code`) nestas páginas.
+- **Erros:** os formulários são `noValidate` e verificam no envio com `validateAuth` (`src/lib/app/auth-v2.ts`, as mesmas regras do servidor; um teste compara a regra da password com `academy/crypto`). Com problemas nada é enviado: cada campo mostra a sua mensagem e um **resumo** no topo do formulário (uma secção com título, sem `role="alert"`: o foco basta e não há anúncio a dobrar) recebe o foco, com uma linha por campo ("E-mail: Preenche este campo.") que leva ao campo. Um erro do servidor vai para o mesmo resumo e, quando é de um campo (`serverErrorField`), também para o campo; "E-mail ou password errados" nunca aponta um campo (não revela se a conta existe). Editar um campo limpa a sua mensagem.
+- **Primário** com `loading` (spinner, sem duplo envio). Entrar com Google/Apple (quando ligados no servidor) são botões secundários abaixo de um separador "ou".
+- **Criar conta:** a introdução diz para que serve a conta, sem preços nem Pro. Com as adesões suspensas, uma frase e a ligação para entrar. O campo-armadilha (`website`) do v1 mantém-se.
+- **Entrar:** o browser só pede o e-mail preenchido e com "@" (nunca mais exigente do que o servidor, que responde "E-mail ou password errados"); um erro do regresso do Google/Apple aparece no mesmo resumo.
+- **Nova password:** o link é verificado ao abrir (só leitura, `src/lib/app/reset-token.ts`, as mesmas condições de `appReset`); expirado ou usado mostra logo "Este link já não funciona" com "Pedir novo link".
+- **Confirmar e-mail:** ícone + título + frase (o ícone nunca é o único sinal) e um primário; a aba diz "Confirmar e-mail".
+- **Ligar:** `V2_PAGES.auth`.
 
 ## 8. Acrescentar um componente
 

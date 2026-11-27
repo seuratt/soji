@@ -109,8 +109,8 @@ describe("createReminders date limits", () => {
   it("a one-off reminder is for today or later; a repeating series may start in the past", async () => {
     expect(await reminder("2026-11-26")).toMatchObject({ ok: true });
     expect(await reminder("2026-12-01")).toMatchObject({ ok: true });
-    expect(await reminder("2020-01-01")).toEqual({ ok: false, error: "invalid" });
-    expect(await reminder("2026-11-25")).toEqual({ ok: false, error: "invalid" });
+    expect(await reminder("2020-01-01")).toEqual({ ok: false, error: "date_past" });
+    expect(await reminder("2026-11-25")).toEqual({ ok: false, error: "date_past" });
     expect(await reminder("2026-01-20", "MONTH")).toMatchObject({ ok: true });
     expect(created.reminder).toBe(3);
   });

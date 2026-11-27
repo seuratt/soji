@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Ellipsis } from "lucide-react";
+import { ArrowLeft, ChevronDown, Ellipsis } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./menu";
@@ -36,6 +36,11 @@ export type PageAction = {
    * running an action. `label` already shows the current value. In the ⋯ below 900 px it becomes a labelled group.
    */
   choices?: PageChoices;
+  /**
+   * A small set of destinations ("Ferramentas" in Dinheiro, APP-525): the button opens a Menu with these items instead
+   * of running an action (a chevron follows the label). In the ⋯ below 900 px they become a group titled `label`.
+   */
+  items?: PageMenuAction[];
 };
 
 export type PageChoices = {
@@ -82,12 +87,30 @@ function ChoiceGroup({ choices, className }: { choices: PageChoices; className?:
 }
 
 function ActionButton({ action, variant }: { action: PageAction; variant: "primary" | "secondary" }) {
+  const lc = useLayersCopy();
   const content = (
     <>
       {action.icon && <span aria-hidden="true">{action.icon}</span>}
       {action.label}
     </>
   );
+  if (action.items && action.items.length > 0 && actionUsable(action)) {
+    return (
+      <Menu>
+        <MenuTrigger asChild>
+          <Button variant={variant}>
+            {content}
+            <ChevronDown aria-hidden="true" />
+          </Button>
+        </MenuTrigger>
+        <MenuContent>
+          {action.items.map((a, i) => (
+            <ActionItem key={i} action={a} danger={a.danger} loadingText={lc.loading} />
+          ))}
+        </MenuContent>
+      </Menu>
+    );
+  }
   if (action.choices) {
     const off = action.disabled || action.loading;
     if (off) {
@@ -161,6 +184,16 @@ export function pageMenuPlan(primary: PageHeaderProps["primary"], secondary: Pag
 function ActionItem({ action, danger, className, loadingText }: { action: PageMenuAction | PageAction; danger?: boolean; className?: string; loadingText: string }) {
   const router = useRouter();
   const st = menuItemState(action, loadingText);
+  if (action.items && action.items.length > 0 && !st.disabled) {
+    return (
+      <>
+        <MenuLabel className={className}>{action.label}</MenuLabel>
+        {action.items.map((a, i) => (
+          <ActionItem key={i} action={a} danger={a.danger} className={className} loadingText={loadingText} />
+        ))}
+      </>
+    );
+  }
   if ("choices" in action && action.choices && !st.disabled) {
     return (
       <>

@@ -2172,3 +2172,7 @@
 
 /* Vagas › "novas para ti" in the side nav (APP-522): a small brand pill beside the destination. */
 .soji-app[data-ui="v2"] .v2-side-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--v2-brand-text); background: var(--v2-brand-soft); }
+
+/* APP-525 · Dinheiro v2: the summary footnote sits apart from the tab content. */
+.soji-app[data-ui="v2"] .v2-money-foot { margin-top: 24px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-money-back { margin-bottom: 8px; }

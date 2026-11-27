@@ -120,6 +120,28 @@ describe("PageHeader secondary with choices (APP-516)", () => {
   });
 });
 
+describe("PageHeader items (APP-525)", () => {
+  const items = [
+    { label: "Cofre de impostos", href: "/pt/app/vault" },
+    { label: "Relatório anual", href: "/pt/app/report" },
+  ];
+  it("a secondary with items is a menu button with a chevron, not an action", () => {
+    const out = html({ title: "Dinheiro", secondary: { label: "Ferramentas", items } });
+    expect(out.match(/v2-btn--secondary/g)).toHaveLength(1);
+    expect(out).toContain('aria-haspopup="menu"');
+    expect(out).toContain("Ferramentas");
+  });
+  it("mobile: 'hide' keeps the tools out of the ⋯; otherwise they go first", () => {
+    expect(pageMenuPlan(undefined, { label: "Ferramentas", items, mobile: "hide" }, [])).toMatchObject({ mobileFirst: [], mobile: false });
+    expect(pageMenuPlan(undefined, { label: "Ferramentas", items }, []).mobile).toBe(true);
+  });
+  it("an empty item list falls back to a plain button", () => {
+    const out = html({ title: "Dinheiro", secondary: { label: "Ferramentas", items: [], onSelect: noop, mobile: "hide" } });
+    expect(out).not.toContain('aria-haspopup="menu"');
+    expect(out).toContain(">Ferramentas</button>");
+  });
+});
+
 describe("BackLink (APP-512)", () => {
   it("is a link with a decorative arrow and the label as its name", () => {
     const out = renderToStaticMarkup(h(BackLink, { href: "/pt/app/finance", label: "Dinheiro" }));

@@ -1,5 +1,7 @@
 import { getAppSettings } from "@/lib/app/settings";
-import { readyOverride, V2_SCREENS } from "@/lib/app/v2-screens";
+import { isMoneyToolPath, readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
+import { BackLink } from "@/components/app/v2/ui/page-header";
+import { MONEY_V2_COPY } from "@/lib/app/copy-money-v2";
 import { redirect } from "next/navigation";
 import { localizedPath } from "@/lib/seo";
 import { headers } from "next/headers";
@@ -54,6 +56,10 @@ export default async function ShellLayout({ children, params }: { children: Reac
     // APP-512: destinations whose v2 screen is live (development: `?v2ready=` override for QA).
     const xPath = (await headers()).get("x-app-path") ?? "";
     const appPathQuery = xPath.includes("?") ? xPath.slice(xPath.indexOf("?") + 1) : "";
+    const ready = readyOverride(appPathQuery) ?? V2_SCREENS;
+    // APP-525: the Ferramentas pages of Dinheiro get "← Dinheiro" once the v2 Dinheiro page is live (their own content
+    // is redone in APP-532). Decided from the requested path, so the pages themselves stay untouched for v1.
+    const moneyBack = screenReady("money", ready) && isMoneyToolPath(xPath.split("?")[0] ?? "");
     const tz = account.timezone || undefined;
     const days = daysUntil(account.trialEndsAt);
     const endsAt = ent.granted ? ent.grantEndsAt : account.currentPeriodEnd;
@@ -97,10 +103,11 @@ export default async function ShellLayout({ children, params }: { children: Reac
         counts={{ applications: active, jobsNew: ent.can("alerts", "view") }}
         hidden={hidden}
         hiddenTabs={hidden}
-        ready={readyOverride(appPathQuery) ?? V2_SCREENS}
+        ready={ready}
         signOut={appLogout}
       >
         {banner}
+        {moneyBack && <BackLink href={appPath(locale, "/finance")} label={MONEY_V2_COPY[lc].back} className="v2-money-back" />}
         {children}
       </ShellV2Bridge>
     );

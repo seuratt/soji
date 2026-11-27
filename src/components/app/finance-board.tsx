@@ -108,6 +108,7 @@ export function FinanceBoard({
   exportHref,
   work,
   openGoal = false,
+  embedded = false,
 }: {
   c: C;
   locale: string;
@@ -129,6 +130,8 @@ export function FinanceBoard({
   work?: FinWorkProps;
   /** APP-521: `?goal=1` (from Hoje's "Definir meta") opens the goal dialog once, when the plan can edit. */
   openGoal?: boolean;
+  /** APP-525: rendered inside the v2 Dinheiro page, which owns the h1 and the single primary ("+ Ganho"). */
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -211,7 +214,7 @@ export function FinanceBoard({
       {!canEdit && <TopBanner tone="warning">{c.readOnly}</TopBanner>}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>
+          {!embedded && <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>}
           <p className="text-muted-foreground tabular-nums">
             {c.totalLine
               .replace("{month}", monthLabel)
@@ -255,13 +258,15 @@ export function FinanceBoard({
               >
                 <Plus /> {c.addExpense}
               </Button>
-              <Button
-                size="sm"
-                className="h-9 bg-brand-button text-white hover:bg-brand-button/90"
-                onClick={() => setForm("INCOME")}
-              >
-                <Plus /> {c.addIncome}
-              </Button>
+              {!embedded && (
+                <Button
+                  size="sm"
+                  className="h-9 bg-brand-button text-white hover:bg-brand-button/90"
+                  onClick={() => setForm("INCOME")}
+                >
+                  <Plus /> {c.addIncome}
+                </Button>
+              )}
             </>
           )}
         </div>

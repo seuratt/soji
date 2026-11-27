@@ -21,6 +21,7 @@ const en = {
   allDay: "All day",
   more: "+{n} more",
   emptyDay: "Nothing on this day.",
+  loading: "Loading…",
   repeats: "Repeats",
   form: {
     newTitle: "New reminder",
@@ -89,6 +90,7 @@ const pt: CalendarCopy = {
   allDay: "Dia todo",
   more: "+{n}",
   emptyDay: "Nada neste dia.",
+  loading: "A carregar…",
   repeats: "Repete",
   form: {
     newTitle: "Novo lembrete",
@@ -155,6 +157,7 @@ const es: CalendarCopy = {
   allDay: "Todo el día",
   more: "+{n}",
   emptyDay: "Nada este día.",
+  loading: "Cargando…",
   repeats: "Se repite",
   form: {
     newTitle: "Nuevo recordatorio",

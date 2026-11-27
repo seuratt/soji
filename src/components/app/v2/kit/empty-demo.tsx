@@ -7,7 +7,7 @@ import { Illustration, type IllustrationName } from "../ui/illustration";
 import { List } from "../ui/list";
 import { Row } from "../ui/row";
 import { Section } from "../ui/section";
-import { LoadingStatus, RowSkeleton } from "../ui/skeleton";
+import { ChartSkeleton, FormSkeleton, LoadingStatus, PageSkeleton, PanelSkeleton, RowSkeleton, StatStripSkeleton } from "../ui/skeleton";
 import { useDelayedFlag } from "../hooks/use-delayed-flag";
 
 const NAMES: IllustrationName[] = ["jobs-saved", "applications", "money", "hours", "prep", "notifications", "offline"];
@@ -91,6 +91,23 @@ export function EmptyDemo() {
         <List>
           <RowSkeleton count={2} leading />
         </List>
+      </Section>
+
+      <Section title="Skeletons por forma" meta="APP-545 · StatStrip, gráfico, painel, formulário">
+        <StatStripSkeleton count={3} bar />
+        <div className="v2-panel v2-skel-framed" style={{ marginTop: 16 }}>
+          <ChartSkeleton bars={8} height={100} />
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16, marginTop: 16 }}>
+          <PanelSkeleton lines={4} chips={2} framed />
+          <div className="v2-panel v2-skel-framed"><FormSkeleton fields={2} /></div>
+        </div>
+      </Section>
+
+      <Section title="Página a carregar" meta="APP-545 · PageSkeleton (o shell mostra-o ao navegar, após 300 ms)">
+        <div className="v2-panel v2-skel-framed">
+          <PageSkeleton header="page" tabs={3} actions blocks={[{ kind: "stats", count: 3 }, { kind: "rows", count: 3 }]} />
+        </div>
       </Section>
     </div>
   );

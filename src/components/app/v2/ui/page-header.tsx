@@ -9,6 +9,7 @@ import { Button } from "./button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./menu";
 import { useLayersCopy } from "../hooks/use-layers-copy";
 import { useReportPageTitle } from "../hooks/page-title";
+import { announceNav } from "@/components/app/v2/hooks/nav-event";
 
 /**
  * PageHeader v2 (PLANO_REDESIGN_UX_UI.md §6, APP-512): the head of every App page, always in this order —
@@ -213,7 +214,7 @@ function ActionItem({ action, danger, className, loadingText }: { action: PageMe
       </>
     );
   }
-  const onSelect = action.href ? () => router.push(action.href as string) : action.onSelect;
+  const onSelect = action.href ? () => { announceNav(action.href as string); router.push(action.href as string); } : action.onSelect;
   return (
     <MenuItem icon={action.icon} danger={danger} disabled={st.disabled} aria-busy={st.busy || undefined} onSelect={onSelect} className={className}>
       {action.label}

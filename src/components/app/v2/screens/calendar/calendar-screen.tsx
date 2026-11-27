@@ -26,6 +26,9 @@ import type { CalItem, CalKind } from "@/lib/app/reminders/service";
 import type { CalendarCopy } from "@/lib/app/copy-calendar";
 import type { SecondaryV2Copy } from "@/lib/app/copy-secondary-v2";
 import { CategoriesDialog, IcsDialog, ReminderDialog, TemplatesDialog, type Category, type FormState } from "./calendar-dialogs";
+import { announceNav } from "@/components/app/v2/hooks/nav-event";
+import { RowSkeleton, LoadingStatus } from "@/components/app/v2/ui/skeleton";
+import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
 
 const ALL = "all";
 
@@ -109,6 +112,9 @@ export function CalendarScreen({
   }, [range, router]);
 
   const shown = React.useMemo(() => filterItems(items, kind, cat), [items, kind, cat]);
+  // APP-545: the visible range is loading (another month/week): skeleton rows after 300 ms, announced once.
+  const rangeLoading = key !== loaded;
+  const showRangeSkel = useDelayedFlag(rangeLoading);
   const days = React.useMemo(() => byDay(shown), [shown]);
   const seriesById = React.useMemo(() => new Map(series.map((s) => [s.id, s])), [series]);
   const catName = (id: string | null | undefined) => categories.find((x) => x.id === id)?.name ?? "";
@@ -347,7 +353,8 @@ export function CalendarScreen({
             })}
           </div>
           <Section title={fmt(selected, { weekday: "long", day: "numeric", month: "long" })} meta={dayItems.length ? count(dayItems.length) : undefined} className="v2-cal-daylist">
-            {dayItems.length ? <List>{dayItems.map((i) => itemRow(i))}</List> : <p className="v2-meta">{c.emptyDay}</p>}
+            <LoadingStatus loading={showRangeSkel} label={c.loading} />
+            {showRangeSkel ? <List aria-busy><RowSkeleton count={2} /></List> : dayItems.length ? <List>{dayItems.map((i) => itemRow(i))}</List> : <p className="v2-meta">{c.emptyDay}</p>}
           </Section>
         </div>
       ) : view === "week" ? (
@@ -360,13 +367,13 @@ export function CalendarScreen({
                   <span>{`${fmt(d, { weekday: "long" })}, ${dm(d)}`}</span>
                   {list.length > 0 && <span className="v2-meta">{count(list.length)}</span>}
                 </h3>
-                {list.length ? <List>{list.map((i) => itemRow(i))}</List> : <p className="v2-meta">{c.emptyDay}</p>}
+                {showRangeSkel ? <List aria-busy><RowSkeleton count={1} /></List> : list.length ? <List>{list.map((i) => itemRow(i))}</List> : <p className="v2-meta">{c.emptyDay}</p>}
               </section>
             );
           })}
         </div>
       ) : (
-        <Section title={c.list[mode]}>{listItems.length ? <List>{listItems.map((i) => itemRow(i, true))}</List> : <EmptyState title={c.list.empty} headingLevel={3} />}</Section>
+        <Section title={c.list[mode]}>{showRangeSkel ? <List aria-busy><RowSkeleton count={5} /></List> : listItems.length ? <List>{listItems.map((i) => itemRow(i, true))}</List> : <EmptyState title={c.list.empty} headingLevel={3} />}</Section>
       )}
 
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
@@ -389,7 +396,7 @@ export function CalendarScreen({
               </a>
             )}
             <DialogFooter className="v2-cal-detail-f">
-              {detail.kind !== "reminder" && detail.href && <Button onClick={() => router.push(detail.href!)}>{c.actions.open}</Button>}
+              {detail.kind !== "reminder" && detail.href && <Button onClick={() => { announceNav(detail.href!); router.push(detail.href!); }}>{c.actions.open}</Button>}
               {detail.kind === "reminder" && !readOnly && (
                 <>
                   {seriesById.get(detail.reminderId!) && (

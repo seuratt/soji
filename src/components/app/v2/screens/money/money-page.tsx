@@ -12,6 +12,7 @@ import { useCapture } from "@/components/app/v2/capture/capture-provider";
 import { useUpgrade } from "@/components/app/v2/trial/trial-dialog";
 import { useRouter } from "next/navigation";
 import { MONEY_TABS, type MoneyTab, type MoneyV2Copy } from "@/lib/app/copy-money-v2";
+import { announceNav } from "@/components/app/v2/hooks/nav-event";
 
 export type MoneyToolHrefs = { vault: string; report: string; year: string; calculator: string; payouts: string; statement: string };
 
@@ -81,7 +82,7 @@ export function MoneyPage({
         </MenuTrigger>
         <MenuContent>
           {toolItems.map((t) => (
-            <MenuItem key={t.key} icon={t.icon} onSelect={() => router.push(t.href as string)}>
+            <MenuItem key={t.key} icon={t.icon} onSelect={() => { announceNav(t.href as string); router.push(t.href as string); }}>
               {t.label}
             </MenuItem>
           ))}
@@ -115,7 +116,7 @@ export function MoneyPage({
           primary={{ label: upgrade.trialAvailable ? c.locked.trial : c.locked.plan, onClick: () => upgrade.open() }}
         />
       ) : (
-        <div className="v2-money-content" data-tab={tab}>
+        <div className="v2-money-content" data-tab={tab} data-v2-pending-scope="">
           {children}
         </div>
       )}

@@ -9,6 +9,9 @@ import { getBell, readAllBell, type BellItem } from "@/app/actions/app-notificat
 import { fmtRelative } from "@/lib/app/format";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
+import { announceNav } from "@/components/app/v2/hooks/nav-event";
+import { Skeleton } from "@/components/app/v2/ui/skeleton";
+import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
 
 /**
  * Notifications bell of the v2 shell (APP-514): a Menu from the library, one item per notification with an icon by kind,
@@ -40,10 +43,15 @@ export function NotificationsBellV2({ locale }: { locale: string }) {
   // dropped to <body> when the item it sits on would otherwise disappear (APP-514 QA F1).
   const [cleared, setCleared] = React.useState(false);
 
+  // APP-545: until the first answer arrives, an open menu shows item-shaped placeholders after 300 ms.
+  const [loaded, setLoaded] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const showSkel = useDelayedFlag(menuOpen && !loaded);
   const load = React.useCallback(() => {
     getBell()
       .then((d) => d && setData(d))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoaded(true));
   }, []);
   React.useEffect(() => {
     load();
@@ -65,6 +73,7 @@ export function NotificationsBellV2({ locale }: { locale: string }) {
   return (
     <Menu
       onOpenChange={(o) => {
+        setMenuOpen(o);
         if (o) load();
         else setCleared(false);
       }}
@@ -92,7 +101,14 @@ export function NotificationsBellV2({ locale }: { locale: string }) {
             </MenuItem>
           )}
         </div>
-        <div className="v2-bell-list">
+        <div className="v2-bell-list" aria-busy={showSkel || undefined}>
+          {showSkel &&
+            [0, 1, 2].map((i) => (
+              <div key={`s${i}`} className="v2-bell-item v2-bell-skel" aria-hidden="true">
+                <Skeleton width={20} height={20} radius={6} />
+                <span className="v2-bell-item-text"><Skeleton width="70%" height={11} /><Skeleton width="50%" height={9} /></span>
+              </div>
+            ))}
           {data.items.map((n) => {
             const I = BELL_ICON[n.kind] ?? Info;
             return (
@@ -101,7 +117,7 @@ export function NotificationsBellV2({ locale }: { locale: string }) {
                 className="v2-bell-item"
                 data-unread={!n.read ? "" : undefined}
                 icon={<I />}
-                onSelect={() => n.href && router.push(n.href)}
+                onSelect={() => { if (n.href) { announceNav(n.href); router.push(n.href); } }}
               >
                 <span className="v2-bell-item-text">
                   <span className="v2-bell-item-title">{n.title}</span>

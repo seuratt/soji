@@ -23,6 +23,7 @@ import type { MoneyMovementsCopy } from "@/lib/app/copy-money-v2";
 import { EntryDialog, type EntryDialogState } from "./entry-dialog";
 import { MovementsImport } from "./movements-import";
 import { notifyMoneySaved } from "@/components/app/v2/celebrate/celebrations";
+import { announceNav } from "@/components/app/v2/hooks/nav-event";
 
 /** CSV export: a file download from a route handler (not a page), through a temporary link. */
 const download = (href: string) => {
@@ -102,7 +103,10 @@ export function MoneyMovementsView({
     }
     const url = `?${q.toString()}`;
     if (replace) router.replace(url, { scroll: false });
-    else router.push(url, { scroll: false });
+    else {
+      announceNav(url);
+      router.push(url, { scroll: false });
+    }
   };
 
   const period = data.period;
@@ -265,7 +269,7 @@ export function MoneyMovementsView({
               </MenuItem>
             )}
             {canEdit && (
-              <MenuItem icon={<SheetIcon />} onSelect={() => router.push(statementHref)}>
+              <MenuItem icon={<SheetIcon />} onSelect={() => { announceNav(statementHref); router.push(statementHref); }}>
                 {c.paste}
               </MenuItem>
             )}

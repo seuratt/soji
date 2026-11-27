@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
 import { BYPASS_COOKIE, maintenanceBypass, maintenancePage, maintenanceScope, readMaintenance, retryAfter } from "@/lib/app/maintenance";
+import { SLOW_COOKIE, slowDelay } from "@/lib/app/dev-slow";
 
 const intl = createMiddleware(routing);
 // In the app the URL decides the language (QA B-11): a NEXT_LOCALE cookie or the browser language must not move /app to /pt/app.
@@ -63,6 +64,13 @@ export default async function proxy(req: NextRequest) {
     res = appIntl(new NextRequest(req, { headers }));
   } else {
     res = externalSupportPath ? appIntl(req) : intl(req);
+  }
+  // APP-545: development-only artificial delay for App pages and server actions (`?slow=ms`), to see the skeletons.
+  if (appPath) {
+    const slow = slowDelay(process.env.NODE_ENV, req.nextUrl.searchParams.get("slow"), req.cookies.get(SLOW_COOKIE)?.value);
+    if (slow.delay > 0) await new Promise((r) => setTimeout(r, slow.delay));
+    if (slow.set) res.cookies.set(SLOW_COOKIE, slow.set, { path: "/", sameSite: "lax", httpOnly: true });
+    if (slow.clear) res.cookies.delete(SLOW_COOKIE);
   }
   for (const cookie of refreshed.cookies.getAll()) res.cookies.set(cookie);
   for (const name of ["Cache-Control", "Expires", "Pragma"]) {

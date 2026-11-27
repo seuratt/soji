@@ -41,6 +41,7 @@ import { searchApplications } from "@/app/actions/app-search";
 import { captureSojiJobs, type CaptureJob } from "@/app/actions/app-capture";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
+import { announceNav } from "@/components/app/v2/hooks/nav-event";
 
 /**
  * ⌘K of the v2 shell (APP-514). Opens with ⌘K / Ctrl+K and the "soji:palette" event (top-bar search and the mobile
@@ -149,14 +150,21 @@ export function CommandPaletteV2({ locale, base, hidden = [], locked = [] }: { l
   const entries = React.useMemo(() => paletteEntries(c, base, hidden, locked), [c, base, hidden, locked]);
 
   const groups = React.useMemo<CommandGroup[]>(() => {
-    const go = (href: string) => () => router.push(href);
+    const go = (href: string) => () => {
+      announceNav(href);
+      router.push(href);
+    };
     // Same page: keep its query (Vagas' `cmp`, view and filters), minus open layers (APP-518 QA I1).
     const goKeep = (href: string) => () => {
-      if (window.location.pathname !== href) return router.push(href);
+      if (window.location.pathname !== href) {
+        announceNav(href);
+        return router.push(href);
+      }
       const q = new URLSearchParams(window.location.search);
       q.delete("job");
       q.delete("compare");
       const s = q.toString().replace(/%2C/gi, ",").replace(/%3A/gi, ":");
+      announceNav(s ? `${href}?${s}` : href);
       router.push(s ? `${href}?${s}` : href);
     };
     const byGroup = (g: "destinations" | "tools" | "actions") =>

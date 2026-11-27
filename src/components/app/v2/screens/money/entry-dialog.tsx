@@ -15,6 +15,8 @@ import { entryDateError, OLDEST_LOG_DAYS, PENDING_AHEAD_DAYS } from "@/lib/app/d
 import type { Movement } from "@/lib/app/money-movements";
 import type { MoneyMovementsCopy } from "@/lib/app/copy-money-v2";
 import { notifyMoneySaved } from "@/components/app/v2/celebrate/celebrations";
+import { Skeleton } from "@/components/app/v2/ui/skeleton";
+import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
 
 export type EntryDialogState = { mode: "new" } | { mode: "edit"; row: Movement } | { mode: "copy"; row: Movement };
 
@@ -71,6 +73,7 @@ export function EntryDialog({
   // QA M1: the stored note, decrypted on the server when the dialog opens (edit and duplicate), editable.
   const [note, setNote] = React.useState("");
   const [noteReady, setNoteReady] = React.useState(state.mode === "new");
+  const showNoteSkel = useDelayedFlag(!noteReady);
   const rowId = row?.id;
   React.useEffect(() => {
     if (!rowId) return;
@@ -215,7 +218,7 @@ export function EntryDialog({
             <Input name="project" maxLength={120} autoComplete="off" value={project} onChange={(e) => setProject(e.target.value)} />
           </Field>
           <Field label={f.note} hint={f.noteHint}>
-            <Textarea name="note" maxLength={500} rows={2} value={note} disabled={!noteReady} onChange={(e) => setNote(e.target.value)} />
+            {showNoteSkel ? <Skeleton height={64} radius={10} /> : <Textarea name="note" maxLength={500} rows={2} value={note} disabled={!noteReady} aria-busy={!noteReady || undefined} onChange={(e) => setNote(e.target.value)} />}
           </Field>
           {kind === "INCOME" && works.length > 0 && (
             <Field label={f.work}>

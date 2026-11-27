@@ -4,6 +4,8 @@ import { screenReady, type V2Ready } from "@/lib/app/v2-screens";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { NavPendingOverlay, useNavPending } from "./nav-pending";
+import { announceNav } from "@/components/app/v2/hooks/nav-event";
 import { useTheme } from "next-themes";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import {
@@ -195,12 +197,15 @@ function useJobsNewCount(enabled: boolean, locale: string): number {
 function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], upgrade, signOut, sectionNav, ready, children }: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(locale)];
   const pathname = usePathname() ?? "";
-  const active = activeDestination(pathname, base);
   const shellRef = React.useRef<HTMLDivElement>(null);
   const mainRef = React.useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useCollapsed();
   const { openCapture } = useCapture();
   useDeviceClass(shellRef);
+  // APP-545: link clicks and programmatic pushes dim the page at once and show the target's skeleton after 300 ms.
+  const navPending = useNavPending(base, mainRef);
+  // While another page is on its way, the navigation already shows where you are going (optimistic active item).
+  const active = activeDestination(navPending?.intent === "page" ? navPending.target.pathname : pathname, base);
   const jobsNew = useJobsNewCount(counts.jobsNew === true, locale);
   // APP-536: shell-wide tips — "N para registar" on the 2nd visit to Hoje, "⌘K" from the 3rd session (desktop keyboard only).
   const tipsCopy = TIPS_COPY[appLocale(locale)];
@@ -304,11 +309,12 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             <ThemeMenu c={c} />
             <AccountMenu {...meProps} variant="top" />
           </header>
-          <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main">
+          <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main" data-nav-pending={navPending?.intent} aria-busy={navPending ? true : undefined}>
             <div key={pathname} className="v2-page v2-view-in">
               {!screenReady(active, ready) && sectionNav}
               {children}
             </div>
+            <NavPendingOverlay pending={navPending} base={base} label={c.top.loading} />
           </main>
         </div>
       </div>
@@ -408,7 +414,10 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const ini = initials(user.name, user.email);
-  const go = (p: string) => router.push(`${base}/${p}`);
+  const go = (p: string) => {
+    announceNav(`${base}/${p}`);
+    router.push(`${base}/${p}`);
+  };
   return (
     <Menu>
       <MenuTrigger asChild>

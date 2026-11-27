@@ -11,6 +11,11 @@ import { CardShell } from "@/components/app/card-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MatchFeedbackScreen } from "@/components/app/v2/screens/match-feedback/match-feedback-screen";
+import { PAGES_C_V2_COPY } from "@/lib/app/copy-pages-c-v2";
+import { currentUiVersion } from "@/lib/app/v2-redirect-server";
+import { pageReady } from "@/lib/app/v2-screens";
+import { toSearchParams } from "@/lib/app/v2-redirects";
 
 const SELECT = "h-10 w-full rounded-lg border bg-card px-3 text-base md:text-sm";
 const CHECK = "flex items-start gap-2 text-sm [&>input]:mt-0.5 [&>input]:size-4 [&>input]:accent-brand";
@@ -44,6 +49,39 @@ export default async function Feedback({
   const save = saveMatchFeedback.bind(null, q.match, q.job);
   const reasons = { applied: f.applied, country: f.country, rate: f.rate, area: f.area } as const;
   const canEdit = ent.can("weeklyMatch", "edit");
+
+  // APP-532 C: v2 page for v2 accounts (V2_PAGES.matchFeedback; development: `?v2ready=matchFeedback`). Same data and action.
+  if ((await currentUiVersion()) === "v2" && pageReady("matchFeedback", toSearchParams(q as Record<string, string>))) {
+    const v = PAGES_C_V2_COPY[l].feedback;
+    const rateLine = `${c.rate} · ${String(savedRate?.min ?? "—")} – ${String(savedRate?.max ?? "—")} ${String(savedRate?.currency ?? "")} · ${c[(savedRate?.origin ?? "unknown") as "unknown"]}`;
+    return (
+      <MatchFeedbackScreen
+        t={{
+          intro: f.intro,
+          reasons,
+          track: f.track,
+          sent: c.sent,
+          issues: { residence: c.residence, permit: c.authorization, signup: c.signup, payout: c.payment },
+          rateLine,
+          wrongRate: f.wrongRate,
+          minimum: f.minimum,
+          currency: f.currency,
+          persist: f.persist,
+          submit: f.submit,
+          saved: c.saved,
+        }}
+        v={v}
+        matchId={q.match}
+        jobRef={q.job}
+        title={String(job.title)}
+        canEdit={canEdit}
+        previous={previous ? { reason: previous.reason as "applied", issue: previous.issue, minRate: previous.minRate, currency: previous.currency, excludedArea: !!previous.excludedArea } : null}
+        apps={apps}
+        area={details?.area ?? null}
+        back={{ href: appPath(l, "/jobs"), label: v.back }}
+      />
+    );
+  }
 
   return (
     <div className="flex max-w-2xl flex-col gap-4">

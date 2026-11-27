@@ -178,6 +178,7 @@ Inter variável (pesos 400–700, incluindo 550 e 650). Todos os números levam 
 | `.v2-meta` | 13/18/400 `fg-3` | Segunda linha, descrições |
 | `.v2-caption` | 12/16/400 `fg-3` | Mínimo absoluto |
 | `.v2-prose` | corpo 15/22 `fg-2`; títulos internos e linhas só a negrito 14/20/600 `fg` | Texto longo vindo de Markdown (descrição da vaga, dicas da IA). Os títulos internos nunca passam o título de secção do ecrã (`.v2-heading`). APP-517 |
+| `.v2-prose--pre` | com `.v2-prose`, mantém as mudanças de linha (`white-space: pre-line`) | Texto simples escrito por uma pessoa ou pela IA sem Markdown (resposta da revisão humana, feedback do treino). APP-532 C |
 
 Os inputs ficam a 16 px no telemóvel (o iOS não faz zoom) e a 15 px no desktop. Os títulos `h1`–`h3` têm `text-wrap: balance`.
 
@@ -241,6 +242,7 @@ import { PageHeader, BackLink, type PageAction, type PageMenuAction } from "@/co
 | `back` | `{ href, label }` | Mostra o `BackLink` por cima do título. |
 | `tabs` | ReactNode | Normalmente `PageTabs`, logo por baixo do título. |
 | `leading` | ReactNode | Algo que identifica o sujeito da página, antes do título: o avatar de 64 px do Perfil (`<span className="v2-avatar v2-avatar--lg" aria-hidden>`). Decorativo ou dado pelo título; nunca uma ação. APP-529 |
+| `descriptionWrap` | boolean | A descrição aparece inteira (sem o corte a 1 linha, 2 abaixo de 900 px). Só quando ela diz algo que a pessoa tem de ler (Revisão humana: "avisamos-te no sino"). APP-532 C |
 | `variant` | `"default"` \| `"greeting"` | `greeting` só em Hoje (APP-521): o `h1` passa a `.v2-display` (28/34/650, o elemento mais forte da página) e a descrição é a linha de estado em corpo (15/22, fg-2, quebra linha, pode ter `<b>` para os números). Mesmas regras de ações e ⋯. |
 
 `PageAction` = `{ label, icon?, href?, onSelect?, disabled?, disabledReason?, loading?, choices? }`. Com `href` é uma ligação (`Link`); sem `href`, um botão. Um primário desligado mostra o motivo num tooltip.
@@ -1166,6 +1168,16 @@ Seis páginas (`V2_PAGES.vault | report | year | calculator | payouts | statemen
 - **Calculadora:** `Segmented` Tarifa alvo · Comparar · Moeda (`?tab=`), resultado no topo de cada ferramenta, `Select` para moedas, país e área do Pay Index; números lidos na língua da conta e dentro do intervalo de cada campo (`calc-input.ts`, também no v1). O gráfico do câmbio é uma linha local (`FxLine`, tokens, `role="img"` com o resumo) com 7/30/90 dias. Simulações em `List` (abrir pela linha, apagar com Desfazer).
 - **Formas de receber:** título "Formas de receber" (a pergunta passa a descrição); a mesma comparação da ferramenta pública (`comparePayouts`, Wise ao vivo), valor lido com `parseMoneyInput`, moedas em `Select`, resultados numa `List` com o mais barato marcado.
 - **Conferência mensal:** "Conferir um mês" (formulário GET), resumo em `StatStrip`, tempos em `List`, formulários com a mesma action (`changeStatement`), associados, caixa do mês, histórico, meses conferidos (linha com ligação) e "Colar folha" refeito com a biblioteca (`StatementPasteV2`: `Textarea`, `Select` por coluna, `Checkbox` por linha, tabela com scroll focável). As linhas coladas seguem as mesmas regras de data que escrever (`pasteRowDateError`: pagamentos como `entryDateError`, horas até hoje e 10 anos para trás, no dia da conta), assinaladas na pré-visualização com o motivo; o servidor ignora as que falham e diz quantas, e um pagamento noutra moeda fica com o câmbio do seu dia (`rateOn`), como em `addEntry` (v1 e v2). Um primário: "Conferir" sem mês escolhido, "Confirmar fecho" com mês aberto.
+
+#### Páginas restantes · APP-532 C
+
+Cinco páginas (`V2_PAGES.interview | scamCheck | humanReview | academy | matchFeedback`), com os mesmos dados e as mesmas ações do v1; textos novos em `copy-pages-c-v2.ts` (paridade testada). Nenhum texto promete prazos ou e-mails: "avisamos-te no sino" é o que o código faz (`notify()`).
+
+- **Treino de entrevista** (`v2/screens/interview/`): "Novo treino" num `Panel` com a quota da semana na primeira linha (visível em todas as larguras; origem em `Select`: "Escrever a vaga" ou uma candidatura; título, empresa e anúncio), meta da secção com o que resta da semana; "Começar" com `disabledReason` (sem treinos ou sem título, `startBlock`). Lista dos treinos em `List` com `Chip` do estado. A sessão: respostas em `Field` + `Textarea` (erro junto à primeira se estiverem todas vazias), "Enviar para feedback" com `loadingLabel`; na fila ou falhado, `EmptyState`; com feedback, uma `Section` por pergunta com a pontuação em `Chip` e um `Panel` (a resposta, o que funciona, o que mudar e a resposta mais forte com borda brand à esquerda). Grátis ou só leitura: um `EmptyState` com o convite (`useUpgrade`).
+- **Verificar proposta** (`v2/screens/scam-check/`): o mesmo `checkOffer` no browser (nada é enviado). `?job=<slug>` (⋯ do painel da vaga) cola o anúncio dessa vaga e corre a verificação uma vez; um slug inválido ou de uma vaga fechada mostra "Esta vaga já não está disponível; cola o anúncio para verificar." A região viva só anuncia um resumo curto (`scamSummary`: "Risco baixo · 2 avisos"); "Limpar" devolve o foco ao campo. Resultado com o nível no título da secção, sinais numa lista com `Chip` de gravidade.
+- **Revisão humana** (`v2/screens/human-review/`): cabeçalho com `descriptionWrap` (a frase "avisamos-te no sino" lê-se inteira; não nomeia ninguém: "Uma pessoa da equipa SOJI"). Com acesso, formulário (`Segmented` CV · Candidatura, versão do CV em `Select`, link https, nota): só se validam e enviam os campos do tipo escolhido (`reviewErrors`, `reviewPayload`; o servidor ignora o link num pedido de CV); respostas com `.v2-prose--pre`; sem acesso, uma linha com cadeado que leva ao Plano (nunca um botão desligado). Pedidos numa lista com `Chip` do estado e a resposta por baixo.
+- **Academy (fechada):** `EmptyState` com "Voltar a Hoje". Aberta, a página continua a levar à Academy, que vive fora da App.
+- **Feedback de uma sugestão** (`/matches/feedback`): os 4 motivos, cada um numa `Section` com `Panel` e a mesma action (`saveMatchFeedback`), controlos da biblioteca (`Select`, `Checkbox`, `Input`), erros junto ao campo (`feedbackErrors`). "← Vagas" em vez de "Market Match". Planos só de leitura leem uma nota e não veem botões.
 
 ## 8. Acrescentar um componente
 

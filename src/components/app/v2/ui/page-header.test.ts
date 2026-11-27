@@ -24,6 +24,11 @@ describe("PageHeader (APP-512)", () => {
     expect(html({ title: "T" })).not.toContain("v2-ph--greeting");
   });
 
+  it("descriptionWrap (APP-532 C) adds the class that lets the description wrap in full", () => {
+    expect(html({ title: "T", description: "D", descriptionWrap: true })).toContain("v2-ph--wrapdesc");
+    expect(html({ title: "T", description: "D" })).not.toContain("v2-ph--wrapdesc");
+  });
+
   it("order: back link, then title row, then tabs", () => {
     const out = html({ title: "Cofre", back: { href: "/pt/app/finance", label: "Dinheiro" }, tabs: h("nav", { id: "tabs" }) });
     const back = out.indexOf("v2-back");

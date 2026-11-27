@@ -2633,3 +2633,34 @@
 .soji-app[data-ui="v2"] .v2-tools-total--bad { color: var(--v2-danger); font-weight: 600; }
 .soji-app[data-ui="v2"] .v2-tools-line { align-items: start; grid-template-columns: minmax(0, 1fr) 7.5rem auto; }
 .soji-app[data-ui="v2"] .v2-tools-line > .v2-btn { margin-top: 28px; }
+/* APP-532 C · secondary pages (Treino de entrevista, Verificar proposta, Revisão humana, feedback de uma sugestão). */
+.soji-app[data-ui="v2"] .v2-inline-link { color: var(--v2-brand-text); text-decoration: underline; text-underline-offset: 2px; display: inline-block; min-height: 24px; }
+.soji-app[data-ui="v2"] .v2-iv-fb { display: grid; gap: 16px; }
+.soji-app[data-ui="v2"] .v2-iv-fb .v2-label { margin: 0 0 4px; }
+.soji-app[data-ui="v2"] .v2-iv-better { padding-left: 12px; border-left: 2px solid var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-scam-level { display: inline-flex; align-items: center; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-scam-level svg { width: 20px; height: 20px; flex: none; }
+.soji-app[data-ui="v2"] .v2-scam-level--high svg { color: var(--v2-danger); }
+.soji-app[data-ui="v2"] .v2-scam-level--low svg { color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-scam-signals { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--v2-border); border-radius: var(--v2-r-lg); background: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-scam-signal { display: grid; gap: 4px; padding: 14px 16px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-scam-signal + .v2-scam-signal { border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-scam-signal p { margin: 0; overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-scam-signal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-hr-item { display: grid; gap: 6px; padding: 14px 16px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-hr-item + .v2-hr-item { border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-hr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
+.soji-app[data-ui="v2"] .v2-hr-response { margin-top: 4px; white-space: pre-wrap; }
+.soji-app[data-ui="v2"] .v2-hr-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--v2-border); border-radius: var(--v2-r-lg); background: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-fb-rate { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) 7rem; align-items: start; }
+.soji-app[data-ui="v2"] .v2-hr-kind { display: grid; gap: 8px; justify-items: start; }
+.soji-app[data-ui="v2"] .v2-hr-kind > .v2-label { margin: 0; }
+.soji-app[data-ui="v2"] .v2-fb-saved { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.soji-app[data-ui="v2"] .v2-fb-title { display: inline-flex; align-items: center; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-fb-title svg { width: 18px; height: 18px; flex: none; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-scam-body { margin: 0 0 12px; max-width: 70ch; }
+/* APP-532 C QA: PageHeader `descriptionWrap` (full description, no clamp) and `.v2-prose--pre` (plain text that keeps its line breaks). */
+.soji-app[data-ui="v2"] .v2-ph.v2-ph--wrapdesc .v2-ph-desc { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+.soji-app[data-ui="v2"] .v2-prose--pre { white-space: pre-line; }
+.soji-app[data-ui="v2"] .v2-iv-quota { margin: 0; }
+.soji-app[data-ui="v2"] .v2-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: -1px; }

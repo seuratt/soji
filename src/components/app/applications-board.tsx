@@ -1,8 +1,9 @@
 "use client";
 
+import { parseMoneyInput } from "@/lib/app/format";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import { toast } from "sonner";
 import { Download, ExternalLink, Upload, FileText, KanbanSquare, LayoutList, MoreHorizontal, Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -776,13 +777,15 @@ function HiredDialog({
   onClose: () => void;
   onSave: (v: { rate: number | null; currency: string; payType: "HOURLY" | "TASK"; payCadence: (typeof PAY_CADENCES)[number] | null; payDay: string | null }) => void;
 }) {
+  // APP-526 QA I1: amounts are read by locale ("1.500" in pt = 1500).
+  const locale = String(useParams<{ locale?: string }>()?.locale ?? "pt");
   const [rate, setRate] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [payType, setPayType] = useState<"HOURLY" | "TASK">("HOURLY");
   const [cadence, setCadence] = useState<(typeof PAY_CADENCES)[number] | "">("weekly");
   const [payDay, setPayDay] = useState("");
   const select = "h-10 w-full rounded-md border bg-background px-3 text-sm";
-  const n = Number(rate.replace(",", "."));
+  const n = parseMoneyInput(rate, locale) ?? NaN;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>

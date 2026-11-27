@@ -21,7 +21,9 @@ const COLOURS: { group: string; tokens: string[] }[] = [
   { group: "Candidaturas", tokens: ["st-guardada", "st-candidatada", "st-teste", "st-entrevista", "st-oferta", "st-trabalhar"] },
 ];
 
-const TYPE: { cls: string; label: string; sample: string }[] = [
+const TYPE: { cls: string; label: string; sample: string; size?: string }[] = [
+  { cls: "v2-money num", label: "money 40/44/650 · só o número principal de Dinheiro", sample: "1 592,67 €" },
+  { cls: "v2-money num", label: "money · valor longo (data-size m: 32/36)", sample: "123 456 789,00 €", size: "m" },
   { cls: "v2-display", label: "display 28/34/650", sample: "Bom dia, Ana" },
   { cls: "v2-title", label: "title 22/28/650", sample: "Candidaturas" },
   { cls: "v2-heading", label: "heading 16/22/600", sample: "Para fazer" },
@@ -92,9 +94,9 @@ export function FoundationsDemo() {
       <Section title="Tipografia" meta="§4.3 · Inter">
         <Panel>
           {TYPE.map((t) => (
-            <div key={t.cls} className="v2-kit-type-row">
+            <div key={t.label} className="v2-kit-type-row">
               <span className="v2-caption v2-kit-type-label">{t.label}</span>
-              <span className={t.cls}>{t.sample}</span>
+              <span className={t.cls} data-size={t.size}>{t.sample}</span>
             </div>
           ))}
         </Panel>

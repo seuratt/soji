@@ -1,6 +1,8 @@
 /**
  * Pure rules of the quick capture dialog (APP-513), kept apart so they are testable without React or the server.
  */
+import { parseMoneyInput } from "@/lib/app/format";
+
 export type CaptureType = "ganho" | "horas" | "candidatura" | "lembrete";
 export const CAPTURE_TYPES: CaptureType[] = ["ganho", "horas", "candidatura", "lembrete"];
 
@@ -19,21 +21,10 @@ export function lockReason(type: CaptureType, a: CaptureAccess | null): "pro" | 
   return null;
 }
 
-/** "1 234,50", "1,234.50", "12.5", "12,5" → number; null when not a positive amount. */
-export function parseAmount(raw: string): number | null {
-  let s = raw.trim().replace(/\s| | /g, "");
-  if (!s) return null;
-  const lastComma = s.lastIndexOf(",");
-  const lastDot = s.lastIndexOf(".");
-  if (lastComma > -1 && lastDot > -1) {
-    // The later separator is the decimal one.
-    s = lastComma > lastDot ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
-  } else if (lastComma > -1) {
-    s = /,\d{3}$/.test(s) && s.indexOf(",") !== lastComma ? s.replace(/,/g, "") : s.replace(",", ".");
-  }
-  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
-  const n = Number(s);
-  return n > 0 && n <= 10_000_000 ? n : null;
+/** A positive amount typed in the Registar form, read by locale (`parseMoneyInput`, APP-526 QA I1); null when not > 0. */
+export function parseAmount(raw: string, locale = "pt"): number | null {
+  const n = parseMoneyInput(raw, locale);
+  return n != null && n > 0 ? n : null;
 }
 
 /** YYYY-MM-DD plus `days`, in UTC (the date strings carry no time zone). */

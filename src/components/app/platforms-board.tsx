@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import { toast } from "sonner";
 import { Clock, Layers, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -425,6 +425,8 @@ function PlatformDialog({
   onSave: (v: PlatformValues) => void;
   onDelete: (id: string) => void;
 }) {
+  // APP-526 QA I1: amounts are read by locale ("1.500" in pt = 1500).
+  const locale = String(useParams<{ locale?: string }>()?.locale ?? "pt");
   const [name, setName] = useState(row?.name ?? "");
   const [stage, setStage] = useState<string>(
     row?.stageManual ? (row.stage ?? "") : "",
@@ -438,7 +440,7 @@ function PlatformDialog({
   const [notes, setNotes] = useState(row?.notes ?? "");
   const [bad, setBad] = useState<{ name?: boolean; rate?: boolean }>({});
   const submit = () => {
-    const r = rate.trim() ? parseUserNumber(rate) : null;
+    const r = rate.trim() ? parseUserNumber(rate, locale) : null;
     const errs = {
       name: !name.trim(),
       rate: rate.trim() !== "" && (r == null || r < 0),

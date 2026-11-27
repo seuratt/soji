@@ -1,5 +1,7 @@
 "use client";
 
+import { parseMoneyInput } from "@/lib/app/format";
+import { useParams } from "next/navigation";
 import * as React from "react";
 import { Button } from "@/components/app/v2/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
@@ -83,13 +85,15 @@ export function HiredDialog({
   cadences: Record<(typeof PAY_CADENCES)[number], string>;
   onSave: (v: HiredValues) => Promise<boolean>;
 }) {
+  // APP-526 QA I1: amounts are read by locale ("1.500" in pt = 1500).
+  const locale = String(useParams<{ locale?: string }>()?.locale ?? "pt");
   const [rate, setRate] = React.useState("");
   const [currency, setCurrency] = React.useState("USD");
   const [payType, setPayType] = React.useState<"HOURLY" | "TASK">("HOURLY");
   const [cadence, setCadence] = React.useState<(typeof PAY_CADENCES)[number] | "none">("weekly");
   const [payDay, setPayDay] = React.useState("");
   const [pending, setPending] = React.useState(false);
-  const n = Number(rate.replace(",", "."));
+  const n = parseMoneyInput(rate, locale) ?? NaN;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>

@@ -5,6 +5,7 @@ import { Bookmark, Copy, ExternalLink, Pencil, ShieldCheck, Trash2, Ellipsis, Su
 import { Button } from "../ui/button";
 import { Section } from "../ui/section";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "../ui/sheet";
+import { Field, Input } from "../ui/field";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "../ui/dialog";
 import { AlertDialog } from "../ui/alert-dialog";
 import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
@@ -87,6 +88,24 @@ export function LayersDemo() {
 
       <Section title="Diálogo">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="secondary">Um só campo (initialFocus)</Button>
+            </DialogTrigger>
+            <DialogContent initialFocus="field" aria-describedby={undefined}>
+              <DialogHeader>
+                <DialogTitle>Meta de novembro</DialogTitle>
+              </DialogHeader>
+              <Field label="Valor (EUR)">
+                <Input name="amount" inputMode="decimal" defaultValue="2 000" data-v2-autofocus />
+              </Field>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button block size="lg">Guardar meta</Button>
+                </DialogClose>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="secondary" data-testid="open-dialog">Abrir diálogo</Button>

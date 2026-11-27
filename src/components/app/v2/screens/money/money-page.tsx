@@ -32,6 +32,7 @@ export function MoneyPage({
   access,
   tools,
   showFootnote,
+  hidePrimary,
   children,
 }: {
   c: MoneyV2Copy;
@@ -39,6 +40,8 @@ export function MoneyPage({
   access: "edit" | "read" | "locked";
   tools: MoneyToolHrefs;
   showFootnote?: boolean;
+  /** APP-526: the tab shows its own empty state with the primary ("Registar ganho"), so the header has none (one primary). */
+  hidePrimary?: boolean;
   children?: React.ReactNode;
 }) {
   const search = useSearchParams();
@@ -90,7 +93,7 @@ export function MoneyPage({
       <PageHeader
         title={c.title}
         description={c.description}
-        primary={access === "edit" ? { label: c.add, icon: <Plus />, onSelect: () => openCapture("ganho"), mobile: "hide" } : undefined}
+        primary={access === "edit" && !hidePrimary ? { label: c.add, icon: <Plus />, onSelect: () => openCapture("ganho"), mobile: "hide" } : undefined}
         secondary={{ label: c.tools, icon: <Wrench />, items: toolItems, mobile: "hide" }}
         tabs={
           <PageTabs<MoneyTab>

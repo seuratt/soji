@@ -2,6 +2,7 @@
  * SOJI Pro platforms panel (spec docs/ESPECIFICACAO_PRO_V2_2026-11-13.md §5–6). Pure: no database.
  * One row per platform: the ones the person added plus every company seen in applications, works, finance and hours.
  */
+import { realHourly, type HourlyPayment } from "./money";
 
 export const PLATFORM_STAGES = ["APPLYING", "ASSESSMENT", "WAITLIST", "ACTIVE", "PAUSED", "ENDED"] as const;
 export type PlatformStage = (typeof PLATFORM_STAGES)[number];
@@ -27,7 +28,7 @@ export type PanelInput = {
   applications: { company: string | null; status: string }[];
   works: { id: string; company: string | null; status: string }[];
   /** Income entries of the month, already in the account's base currency (cents). */
-  income: { platform: string | null; workId: string | null; amountBaseCents: number | null; status: string }[];
+  income: { platform: string | null; workId: string | null; amountBaseCents: number | null; status: string; hours?: number | null }[];
   /** Hour sessions of the month. */
   sessions: { platform: string; minutes: number }[];
 };
@@ -91,6 +92,7 @@ export function buildPanel(input: PanelInput): PanelRow[] {
     if (w.status === "ACTIVE") r.activeWorks++;
     workStatus.set(r.key, [...(workStatus.get(r.key) ?? []), w.status]);
   }
+  const payments: HourlyPayment[] = [];
   for (const e of input.income) {
     const key = (e.workId && workCompany.get(e.workId)) || (e.platform ? platformKey(e.platform) : null);
     if (!key) continue;
@@ -98,14 +100,17 @@ export function buildPanel(input: PanelInput): PanelRow[] {
     if (!r) continue;
     if (e.status === "PENDING") r.pendingCents += e.amountBaseCents ?? 0;
     else r.earnedCents += e.amountBaseCents ?? 0;
+    payments.push({ platform: r.name, status: e.status === "PENDING" ? "PENDING" : "PAID", baseCents: e.amountBaseCents, hours: e.hours ?? null });
   }
   for (const s of input.sessions) {
     const r = row(s.platform);
     if (r) r.minutes += s.minutes;
   }
+  // APP-524: one €/h rule for every screen (paid ÷ logged hours, ≥ 30 min; entry hours only when no hours were logged).
+  const hourly = realHourly({ payments, sessions: input.sessions.map((s) => ({ platform: rows.get(platformKey(s.platform))?.name ?? s.platform, minutes: s.minutes })) });
   for (const r of rows.values()) {
     if (!r.stageManual) r.stage = autoStage(appStatus.get(r.key) ?? [], workStatus.get(r.key) ?? []);
-    r.perHourCents = r.minutes > 0 ? Math.round((r.earnedCents * 60) / r.minutes) : null;
+    r.perHourCents = hourly.get(r.key)?.perHourCents ?? null;
   }
   return [...rows.values()].sort((a, b) => (STAGE_ORDER[a.stage ?? ""] ?? 9) - (STAGE_ORDER[b.stage ?? ""] ?? 9) || b.earnedCents - a.earnedCents || a.name.localeCompare(b.name));
 }

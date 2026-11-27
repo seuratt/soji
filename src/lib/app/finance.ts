@@ -2,6 +2,8 @@
  * Finance maths for the SOJI App (spec §11, APP-221…224). Pure functions on entries already converted to the base currency
  * (fx frozen when each entry was saved). No taxes, no advice: income − expenses only.
  */
+import { realHourly, type HourlySession } from "./money";
+
 export type Entry = {
   kind: "INCOME" | "EXPENSE";
   date: string; // YYYY-MM-DD
@@ -42,18 +44,19 @@ export function byCurrency(entries: Entry[]) {
   return [...m.entries()].map(([currency, r]) => ({ currency, cents: r.cents, platforms: r.platforms.size })).sort((a, b) => b.cents - a.cents);
 }
 
-/** Real hourly rate per platform (income with hours only), in base cents per hour, best first. */
-export function hourlyByPlatform(entries: Entry[]) {
-  const m = new Map<string, { cents: number; hours: number }>();
-  for (const e of entries) {
-    if (e.kind !== "INCOME" || !e.hours || e.hours <= 0) continue;
-    const key = e.platform || "—";
-    const r = m.get(key) ?? { cents: 0, hours: 0 };
-    r.cents += base(e);
-    r.hours += e.hours;
-    m.set(key, r);
-  }
-  return [...m.entries()].map(([platform, r]) => ({ platform, perHourCents: Math.round(r.cents / r.hours), hours: r.hours })).sort((a, b) => b.perHourCents - a.perHourCents);
+/**
+ * Real hourly rate per platform for the month view (APP-524): the shared `realHourly` rule — paid income only ÷ logged hours of
+ * the same period, ≥ 30 min, best first. `sessions` are the hour-log rows of the same period; `workCompany` maps a linked work
+ * to its company so an entry written against a work counts for that platform.
+ */
+export function hourlyByPlatform(entries: (Entry & { workId?: string | null })[], sessions: HourlySession[] = [], workCompany: Map<string, string> = new Map()) {
+  const payments = entries
+    .filter((e) => e.kind === "INCOME")
+    .map((e) => ({ platform: (e.workId && workCompany.get(e.workId)) || e.platform, status: e.status, baseCents: e.amountBaseCents, hours: e.hours }));
+  return [...realHourly({ payments, sessions }).values()]
+    .filter((r): r is typeof r & { perHourCents: number } => r.perHourCents != null)
+    .map((r) => ({ platform: r.platform, perHourCents: r.perHourCents, hours: Math.round((r.minutes / 60) * 100) / 100 }))
+    .sort((a, b) => b.perHourCents - a.perHourCents);
 }
 
 /** Month-by-month paid income, expenses and net for the report chart (oldest first), between two YYYY-MM months inclusive. */

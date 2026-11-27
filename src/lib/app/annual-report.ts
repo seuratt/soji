@@ -1,11 +1,12 @@
 import { appDb } from "@/lib/app/db";
+import { hourlyKey, realHourly } from "./money";
 
 /**
  * Annual income report (spec docs/ESPECIFICACAO_FEATURES_LANCAMENTO_2026-11-18.md §5): totals by platform and by month in the
  * finance currency (ECB rate frozen when each entry was saved), original currencies, hours, real per-hour and expenses, plus
  * what the active tax-vault set says to put aside. Pure `aggregate` + a loader.
  */
-export type ReportEntry = { date: string; kind: "INCOME" | "EXPENSE"; status: "PAID" | "PENDING"; platform: string | null; amountCents: number; currency: string; baseCents: number | null };
+export type ReportEntry = { date: string; kind: "INCOME" | "EXPENSE"; status: "PAID" | "PENDING"; platform: string | null; amountCents: number; currency: string; baseCents: number | null; hours?: number | null };
 export type ReportSession = { platform: string; minutes: number };
 
 export type AnnualReport = {
@@ -37,11 +38,13 @@ export function aggregate(year: number, base: string, entries: ReportEntry[], se
   const names = new Map<string, string>();
   for (const e of paid) if (e.platform) names.set(e.platform.toLowerCase(), names.get(e.platform.toLowerCase()) ?? e.platform);
   for (const s of sessions) names.set(s.platform.toLowerCase(), names.get(s.platform.toLowerCase()) ?? s.platform);
+  // APP-524: the shared €/h rule (paid ÷ logged hours of the year, ≥ 30 min; entry hours only when none were logged).
+  const hourly = realHourly({ payments: paid.map((e) => ({ platform: e.platform, status: "PAID", baseCents: e.baseCents, hours: e.hours ?? null })), sessions });
   const platforms = [...names.entries()]
     .map(([key, platform]) => {
       const p = sum(paid.filter((e) => e.platform?.toLowerCase() === key));
-      const minutes = sessions.filter((s) => s.platform.toLowerCase() === key).reduce((s, x) => s + x.minutes, 0);
-      return { platform, paidCents: p, minutes, perHourCents: minutes >= 30 && p > 0 ? Math.round((p * 60) / minutes) : null };
+      const h = hourly.get(hourlyKey(platform));
+      return { platform, paidCents: p, minutes: h?.minutes ?? 0, perHourCents: h?.perHourCents ?? null };
     })
     .sort((a, b2) => b2.paidCents - a.paidCents);
   const byCur = new Map<string, number>();
@@ -74,7 +77,7 @@ export async function loadAnnualReport(account: { id: string; financeCurrency: s
   return aggregate(
     year,
     account.financeCurrency,
-    entries.map((e) => ({ date: e.date.toISOString().slice(0, 10), kind: e.kind as ReportEntry["kind"], status: e.status as ReportEntry["status"], platform: e.platform, amountCents: e.amountCents, currency: e.currency, baseCents: e.baseCurrency === account.financeCurrency ? e.amountBaseCents : null })),
+    entries.map((e) => ({ date: e.date.toISOString().slice(0, 10), kind: e.kind as ReportEntry["kind"], status: e.status as ReportEntry["status"], platform: e.platform, amountCents: e.amountCents, currency: e.currency, baseCents: e.baseCurrency === account.financeCurrency ? e.amountBaseCents : null, hours: e.hours == null ? null : Number(e.hours) })),
     sessions,
     lines ? Math.round(lines.reduce((s, l) => s + (Number(l.percent) || 0), 0) * 10) / 10 : null,
   );

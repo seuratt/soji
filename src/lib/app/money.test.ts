@@ -18,3 +18,66 @@ describe("money helpers", () => {
     expect(currencyFlag("XYZ")).toBe("");
   });
 });
+
+import { REAL_HOURLY_HELP, realHourly } from "./money";
+
+describe("realHourly (APP-524)", () => {
+  // Local app.test data, November 2026 (audit §2.7: TELUS showed 17,83 € in Plataformas and 18,84 € in Finanças).
+  const payments = [
+    { platform: "TELUS Digital", status: "PAID", baseCents: 17832, hours: 10 },
+    { platform: "TELUS Digital", status: "PENDING", baseCents: 24569, hours: 12.5 },
+    { platform: "Mercor", status: "PAID", baseCents: 110952, hours: null },
+    { platform: "Appen", status: "PAID", baseCents: 21496, hours: 8 },
+  ];
+  const sessions = [
+    { platform: "TELUS Digital", minutes: 600 },
+    { platform: "Mercor", minutes: 1680 },
+    { platform: "appen ", minutes: 480 },
+  ];
+
+  it("reproduces the TELUS case with one number: paid only ÷ logged minutes", () => {
+    const r = realHourly({ payments, sessions });
+    expect(r.get("telus digital")?.perHourCents).toBe(1783);
+    expect(r.get("telus digital")?.source).toBe("sessions");
+    expect(r.get("mercor")?.perHourCents).toBe(3963); // was missing in Finanças (no hours on the entry)
+    expect(r.get("appen")?.perHourCents).toBe(2687); // key ignores case and spaces
+  });
+
+  it("pending income never counts", () => {
+    const r = realHourly({ payments: [{ platform: "X", status: "PENDING", baseCents: 5000 }], sessions: [{ platform: "X", minutes: 120 }] });
+    expect(r.get("x")?.perHourCents).toBeNull();
+    expect(r.get("x")?.paidCents).toBe(0);
+  });
+
+  it("0 h and < 30 min show nothing", () => {
+    expect(realHourly({ payments: [{ platform: "X", status: "PAID", baseCents: 5000 }], sessions: [] }).get("x")?.perHourCents).toBeNull();
+    expect(realHourly({ payments: [{ platform: "X", status: "PAID", baseCents: 5000 }], sessions: [{ platform: "X", minutes: 29 }] }).get("x")?.perHourCents).toBeNull();
+    expect(realHourly({ payments: [{ platform: "X", status: "PAID", baseCents: 5000 }], sessions: [{ platform: "X", minutes: 30 }] }).get("x")?.perHourCents).toBe(10000);
+  });
+
+  it("hours only on the paid entry are the fallback, never added to logged minutes", () => {
+    const only = realHourly({ payments: [{ platform: "Y", status: "PAID", baseCents: 4000, hours: 2 }], sessions: [] });
+    expect(only.get("y")).toMatchObject({ minutes: 120, source: "entries", perHourCents: 2000 });
+    const both = realHourly({ payments: [{ platform: "Y", status: "PAID", baseCents: 4000, hours: 2 }], sessions: [{ platform: "Y", minutes: 240 }] });
+    expect(both.get("y")).toMatchObject({ minutes: 240, source: "sessions", perHourCents: 1000 });
+  });
+
+  it("uses the converted amount frozen at the payment day and skips entries without it", () => {
+    const r = realHourly({
+      payments: [
+        { platform: "Z", status: "PAID", baseCents: 9000 }, // USD 100 at the payment-day rate
+        { platform: "Z", status: "PAID", baseCents: null }, // saved in another base currency
+      ],
+      sessions: [{ platform: "Z", minutes: 60 }],
+    });
+    expect(r.get("z")?.perHourCents).toBe(9000);
+  });
+
+  it("only pending, no paid → no rate even with hours", () => {
+    expect(realHourly({ payments: [{ platform: "W", status: "PENDING", baseCents: 1, hours: 3 }], sessions: [] }).get("w")?.perHourCents ?? null).toBeNull();
+  });
+
+  it("has the shared help text in every app language", () => {
+    expect(Object.keys(REAL_HOURLY_HELP).sort()).toEqual(["en", "es", "pt"]);
+  });
+});

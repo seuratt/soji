@@ -91,6 +91,8 @@ try {
           any: document.querySelectorAll('[data-slot$="skeleton"]').length,
           busy: document.querySelector("#app-main")?.getAttribute("aria-busy") ?? null,
           status: [...document.querySelectorAll('[data-slot="v2-loading-status"]')].map((n) => n.textContent).filter(Boolean),
+          current: [...document.querySelectorAll('a[aria-current="page"]')].filter((a) => a.offsetParent !== null).map((a) => a.getAttribute("href")),
+          topTitle: document.querySelector(".v2-top-title")?.textContent ?? null,
         }));
         const file = `${c.name}_${vp.w}.png`;
         await page.screenshot({ path: path.join(out, file) });

@@ -226,7 +226,9 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   const [pageTitle, setPageTitle] = React.useState<string | null>(null);
   const titleCtx = React.useMemo(() => ({ set: setPageTitle }), []);
   const root = active ? destinations(base).find((d) => d.key === active)!.href : null;
-  const title = shellTitle({ destinationLabel: active ? label(active) : null, atDestinationRoot: !!root && pathname.replace(/\/$/, "") === root.replace(/\/$/, ""), pageTitle });
+  // APP-545: while another page is on its way, the top bar shows the destination (never the old page's title).
+  const titlePath = navPending?.intent === "page" ? navPending.target.pathname : pathname;
+  const title = shellTitle({ destinationLabel: active ? label(active) : null, atDestinationRoot: !!root && titlePath.replace(/\/$/, "") === root.replace(/\/$/, ""), pageTitle: navPending?.intent === "page" ? null : pageTitle });
   const meProps = { c, base, user, hidden, signOut, planLabel };
 
   return (
@@ -310,7 +312,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             <AccountMenu {...meProps} variant="top" />
           </header>
           <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main" data-nav-pending={navPending?.intent} aria-busy={navPending ? true : undefined}>
-            <div key={pathname} className="v2-page v2-view-in">
+            <div key={pathname} className="v2-page v2-view-in" inert={navPending?.intent === "page" || undefined}>
               {!screenReady(active, ready) && sectionNav}
               {children}
             </div>

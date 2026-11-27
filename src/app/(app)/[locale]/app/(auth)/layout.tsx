@@ -1,5 +1,13 @@
-/** Sign-in pages of the app: centred card, no sidebar (APP-030). */
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+import { AuthShell } from "@/components/app/v2/screens/auth/auth-shell";
+import { currentUiVersion } from "@/lib/app/v2-redirect-server";
+import { pageReady } from "@/lib/app/v2-screens";
+
+/**
+ * Sign-in pages of the app: centred card, no sidebar (APP-030). APP-534: v2 accounts (by the same `uiVersion` as the
+ * rest of the App: an unknown visitor follows the switch mode, so "on" = v2, "off"/"preview" = v1) get AuthShell.
+ */
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  if ((await currentUiVersion()) === "v2" && pageReady("auth")) return <AuthShell>{children}</AuthShell>;
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
       <div className="w-full max-w-[400px]">

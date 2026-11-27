@@ -2,27 +2,39 @@ import { describe, expect, it } from "vitest";
 import { DONE, firstStepOf, fromLegacyStep, initialStep, legacyOnboarding, nextStep, prevStep, progressAllowed, sectionProgress, stepsDone, storedProgress, visibleSteps, type WizardAnswers } from "./wizard-graph";
 
 const none: WizardAnswers = { goals: [], workTypes: [] };
-const many: WizardAnswers = { goals: ["extra", "fulltime"], workTypes: ["fulltime", "hourly"] };
-const fulltimeOnly: WizardAnswers = { goals: ["fulltime"], workTypes: ["fulltime"] };
+const many: WizardAnswers = { goals: ["extra", "stable"], workTypes: ["fulltime", "hourly"] };
+const fulltimeOnly: WizardAnswers = { goals: ["stable"], workTypes: ["fulltime"] };
+/** Full-time, on-site only: no hourly projects, no remote work. */
+const fulltimeOffice: WizardAnswers = { goals: ["stable"], workTypes: ["fulltime"], workplaces: ["ONSITE"] };
+const hourlyOnly: WizardAnswers = { goals: ["extra"], workTypes: ["hourly"] };
 
 describe("APP-546 step graph: conditions", () => {
-  it("principal steps only with more than one pick; hourly steps only for hourly or unset", () => {
-    expect(visibleSteps(none)).toEqual(["cv", "goals", "workTypes", "roles", "sectors", "languages", "country", "workplace", "remote", "nationality", "workAuth", "remoteAbroad", "experience", "availability", "rate", "equipment", "result"]);
+  it("principal steps only with more than one pick; equipment for hourly or remote; company for employers", () => {
+    expect(visibleSteps(none)).toEqual(["cv", "goals", "workTypes", "roles", "sectors", "languages", "country", "workplace", "remote", "nationality", "workAuth", "remoteAbroad", "seniority", "skills", "education", "situation", "pay", "availability", "equipment", "company", "access", "result"]);
     expect(visibleSteps(many)).toContain("goalMain");
     expect(visibleSteps(many)).toContain("workTypeMain");
-    expect(visibleSteps(fulltimeOnly)).not.toContain("rate");
-    expect(visibleSteps(fulltimeOnly)).not.toContain("equipment");
+    // Full-time and remote (nothing picked yet = may work remotely): equipment still matters.
+    expect(visibleSteps(fulltimeOnly)).toContain("equipment");
+    expect(visibleSteps(fulltimeOffice)).not.toContain("equipment");
     expect(visibleSteps(fulltimeOnly)).not.toContain("goalMain");
+    // Company size only for employers, never for hourly platforms only.
+    expect(visibleSteps(hourlyOnly)).not.toContain("company");
+    expect(visibleSteps(fulltimeOnly)).toContain("company");
+    // Pay asks every kind picked (one screen); accessibility is optional but always offered.
+    expect(visibleSteps(fulltimeOffice)).toEqual(expect.arrayContaining(["pay", "access", "seniority", "skills", "education", "situation"]));
   });
   it("next/prev follow the visible steps", () => {
     expect(nextStep(null, none)).toBe("cv");
     expect(nextStep("goals", none)).toBe("workTypes");
     expect(nextStep("goals", many)).toBe("goalMain");
-    expect(nextStep("availability", fulltimeOnly)).toBe("result");
+    expect(nextStep("availability", fulltimeOffice)).toBe("company");
+    expect(nextStep("company", fulltimeOffice)).toBe("access");
+    expect(nextStep("equipment", hourlyOnly)).toBe("access");
     expect(nextStep("result", none)).toBeNull();
     expect(prevStep("workTypes", many)).toBe("goalMain");
     expect(prevStep("cv", none)).toBeNull();
-    expect(firstStepOf("conditions", fulltimeOnly)).toBe("availability");
+    expect(firstStepOf("conditions", fulltimeOnly)).toBe("pay");
+    expect(firstStepOf("experience", none)).toBe("seniority");
   });
 });
 
@@ -45,6 +57,10 @@ describe("APP-546 resume and ?step", () => {
     expect(storedProgress({ wizardAt: null, wizardStep: 4 })).toBe("languages");
     expect(storedProgress({ wizardAt: "sectors", wizardStep: 10 })).toBe("sectors");
     expect(storedProgress({ wizardAt: "bogus", wizardStep: 0 })).toBeNull();
+    // Part C renamed two steps of parts A/B: an account saved there keeps its place.
+    expect(storedProgress({ wizardAt: "experience", wizardStep: 0 })).toBe("seniority");
+    expect(storedProgress({ wizardAt: "rate", wizardStep: 0 })).toBe("pay");
+    expect(fromLegacyStep(8)).toBe("seniority");
   });
 });
 
@@ -61,9 +77,9 @@ describe("APP-546 server progress rule", () => {
   });
   it('"done" only when the result step is within reach', () => {
     expect(progressAllowed(DONE, "result", none)).toBe(true);
-    expect(progressAllowed(DONE, "equipment", none)).toBe(true);
-    expect(progressAllowed(DONE, "availability", none)).toBe(false);
-    expect(progressAllowed(DONE, "availability", fulltimeOnly)).toBe(true);
+    expect(progressAllowed(DONE, "access", none)).toBe(true);
+    expect(progressAllowed(DONE, "company", none)).toBe(false);
+    expect(progressAllowed(DONE, "equipment", hourlyOnly)).toBe(false);
     expect(progressAllowed(DONE, DONE, none)).toBe(false);
   });
 });
@@ -76,14 +92,14 @@ describe("APP-546 progress, estimate and legacy onboardingStep", () => {
     expect(sectionProgress("result", none).remainingMinutes).toBe(1);
   });
   it("done/total count only visible steps", () => {
-    expect(stepsDone(null, none)).toEqual({ done: 0, total: 17 });
-    expect(stepsDone("goals", none)).toEqual({ done: 2, total: 17 });
-    expect(stepsDone(DONE, fulltimeOnly)).toEqual({ done: 15, total: 15 });
+    expect(stepsDone(null, none)).toEqual({ done: 0, total: 22 });
+    expect(stepsDone("goals", none)).toEqual({ done: 2, total: 22 });
+    expect(stepsDone(DONE, fulltimeOffice)).toEqual({ done: visibleSteps(fulltimeOffice).length, total: visibleSteps(fulltimeOffice).length });
   });
   it("onboardingStep follows (3 roles, 4 country, 5 done) and never goes down", () => {
     expect(legacyOnboarding("goals", 0)).toBe(0);
     expect(legacyOnboarding("roles", 0)).toBe(3);
-    expect(legacyOnboarding("experience", 3)).toBe(4);
+    expect(legacyOnboarding("seniority", 3)).toBe(4);
     expect(legacyOnboarding(DONE, 4)).toBe(5);
     expect(legacyOnboarding("goals", 5)).toBe(5);
   });
@@ -110,7 +126,7 @@ describe("APP-546 B · section 3 branches", () => {
     expect(visibleSteps({ ...base, workplaces: ["ONSITE"], cities: [berlin], country: "PT", workCountries: ["EU"] })).not.toContain("move");
     expect(visibleSteps({ ...base, workplaces: ["ONSITE"], cities: [nyc], country: "PT", workCountries: ["EU"] })).toContain("move");
     expect(nextStep("workAuth", { ...base, workplaces: ["ONSITE"], cities: [nyc], country: "PT" })).toBe("move");
-    expect(nextStep("workAuth", { ...base, workplaces: ["ONSITE"], cities: [lisbon], country: "PT" })).toBe("experience");
+    expect(nextStep("workAuth", { ...base, workplaces: ["ONSITE"], cities: [lisbon], country: "PT" })).toBe("seniority");
   });
   it("legacy APP-544 progress still resumes (new steps sit after country)", () => {
     expect(nextStep("country", base)).toBe("workplace");

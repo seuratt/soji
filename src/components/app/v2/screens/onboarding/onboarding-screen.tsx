@@ -21,7 +21,11 @@ import { saveWizardAnswers, setWizardProgress, wizardResult, type WizardResult }
 import type { ProfileDraft } from "@/lib/app/profile";
 import { LANGUAGE_LEVELS } from "@/lib/app/profile-schema";
 import { duplicateLanguageIndex, nextFreeLanguage, parsePrefsNumbers, type PrefsErrors } from "@/lib/app/onboarding-v2";
-import { EQUIPMENT, EXPERIENCE, GOALS, MAX_TITLES, SECTORS, START_WHEN, TITLE_MAX_LEN, WORK_TYPES, type Equipment, type Experience, type Goal, type Sector, type StartWhen, type WorkType } from "@/lib/app/profile-wizard";
+import { COMPANY_SIZES, EDUCATION, EQUIPMENT, EXPERIENCE, GOALS, MAX_TITLES, MAX_WIZARD_SKILLS, NOTICE, SCHEDULES, SEARCHING, SECTORS, SENIORITY, SITUATIONS, SKILL_MAX_LEN, START_WHEN, TITLE_MAX_LEN, WORK_TYPES, type CompanySize, type Education, type Equipment, type Experience, type Goal, type Notice, type Schedule, type Searching, type Sector, type Seniority, type Situation, type StartWhen, type WorkType } from "@/lib/app/profile-wizard";
+import { PAY_CURRENCIES, PAY_FORMATS, PAY_MAX, type MinPay, type PayCurrency, type PayPeriod } from "@/lib/app/wizard-pay";
+import { skillSuggestions } from "@/lib/app/wizard-skills";
+import { setAlertFrequency } from "@/app/actions/app-alerts";
+import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import { DONE, initialStep, nextStep, ordinal, prevStep, sectionOf, sectionProgress, type Progress, type StepId, type WizardAnswers } from "@/lib/app/wizard-graph";
 import { DISTANCES, MAX_CITIES, MAX_COUNTRIES, REGION_TOKENS, RELOCATE, RELOCATE_WHEN, TZ_RANGES, VISA_NEED, WORKPLACES, hasEuNationality, type Relocate, type RelocateWhen, type TzRange, type VisaNeed, type WizardCity, type WorkplaceKind } from "@/lib/app/wizard-where";
 import { Chip } from "@/components/app/v2/ui/chip";
@@ -72,15 +76,45 @@ export type WizardInitial = {
   relocateWhen: RelocateWhen | null;
   visaNeed: VisaNeed | null;
   remoteAbroad: boolean | null;
+  /** APP-546 C · sections 4–6. `skills`: the saved skill names (CV or earlier answers). */
+  seniority: Seniority | null;
+  educationLevel: Education | null;
+  situation: Situation | null;
+  searchingFor: Searching | null;
+  skills: string[];
+  minPay: MinPay;
+  noticePeriod: Notice | null;
+  /** null = not answered; [] = none of these. */
+  schedules: Schedule[] | null;
+  companySizes: CompanySize[];
+  inclusiveHints: boolean | null;
 };
+
+/** The pay screen's state per kind of work (text while typing; "undisclosed" ticked). */
+type PayRow = { amount: string; period: PayPeriod; currency: PayCurrency; undisclosed: boolean };
+const EU_EUR = ["AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
+/** The currency people in a country usually think in; hourly platforms pay in USD. */
+const homeCurrency = (country: string, kind: WorkType): PayCurrency =>
+  kind === "hourly" ? "USD" : EU_EUR.includes(country) ? "EUR" : country === "GB" ? "GBP" : country === "BR" ? "BRL" : country === "CH" ? "CHF" : country === "PL" ? "PLN" : "USD";
+const payRows = (mins: MinPay, country: string, legacyHourlyUsd: number | null): Record<WorkType, PayRow> =>
+  Object.fromEntries(
+    WORK_TYPES.map((k) => {
+      const m = mins[k];
+      if (m === "undisclosed") return [k, { amount: "", period: PAY_FORMATS[k][0], currency: homeCurrency(country, k), undisclosed: true }];
+      if (m) return [k, { amount: String(m.amount), period: m.period, currency: m.currency, undisclosed: false }];
+      if (k === "hourly" && legacyHourlyUsd) return [k, { amount: String(legacyHourlyUsd), period: "HOUR", currency: "USD", undisclosed: false }];
+      return [k, { amount: "", period: PAY_FORMATS[k][0], currency: homeCurrency(country, k), undisclosed: false }];
+    }),
+  ) as Record<WorkType, PayRow>;
+const paySig = (rows: Record<WorkType, PayRow>) => JSON.stringify(WORK_TYPES.map((k) => [rows[k].amount, rows[k].period, rows[k].currency, rows[k].undisclosed]));
 
 /** Section 3 answers in one signature (unsaved-answers check). */
 const whereSig = (x: Pick<WizardInitial, "workplaces" | "remoteScope" | "tzRange" | "cities" | "maxDistanceKm" | "nationalities" | "workCountries" | "relocate" | "relocateCountries" | "relocateWhen" | "visaNeed" | "remoteAbroad">) =>
   JSON.stringify([[...x.workplaces].sort(), [...x.remoteScope].sort(), x.tzRange, x.cities.map((c) => `${c.city}|${c.country}`), x.maxDistanceKm, [...x.nationalities].sort(), [...x.workCountries].sort(), x.relocate, [...x.relocateCountries].sort(), x.relocateWhen, x.visaNeed, x.remoteAbroad]);
 
 /** A snapshot of every answer, to tell whether the current screen has unsaved answers ("Sair" asks only then). */
-type Answers = { goals: string; goalMain: string; types: string; typeMain: string; titles: string; seek: string; avoid: string; roles: string; field: string; langs: string; country: string; hours: string; start: string; rate: string; exp: string; equip: string; where: string };
-type SnapIn = { goals: string[]; goalMain: string | null; types: string[]; typeMain: string | null; titles: string[]; seek: string[]; avoid: string[]; roles: string[]; field: string | null; langs: { code: string; level: string }[]; country: string; hours: string; start: StartWhen | null; rate: string; exp: Experience | null; equip: string[]; where: string };
+type Answers = { goals: string; goalMain: string; types: string; typeMain: string; titles: string; seek: string; avoid: string; roles: string; field: string; langs: string; country: string; hours: string; start: string; cond: string; exp: string; equip: string; where: string };
+type SnapIn = { goals: string[]; goalMain: string | null; types: string[]; typeMain: string | null; titles: string[]; seek: string[]; avoid: string[]; roles: string[]; field: string | null; langs: { code: string; level: string }[]; country: string; hours: string; start: StartWhen | null; cond: string; exp: Experience | null; equip: string[]; where: string };
 const sortJoin = (x: string[]) => [...x].sort().join("|");
 const snap = (a: SnapIn): Answers => ({
   goals: sortJoin(a.goals),
@@ -96,7 +130,7 @@ const snap = (a: SnapIn): Answers => ({
   country: a.country,
   hours: a.hours,
   start: a.start ?? "",
-  rate: a.rate,
+  cond: a.cond,
   exp: a.exp ?? "",
   equip: [...a.equip].sort().join("|"),
   where: a.where,
@@ -176,6 +210,7 @@ export function OnboardingScreen({
   const [avoid, setAvoid] = React.useState<Sector[]>(initial.sectorsAvoid);
   /** Answers that came from the CV just read (shown as "Do teu CV" on the later steps, to confirm). */
   const [cvTitles, setCvTitles] = React.useState<string[]>([]);
+  const [cvSkills, setCvSkills] = React.useState<string[]>([]);
   const [cvLangs, setCvLangs] = React.useState(false);
   /** Furthest step completed in this visit (the server keeps its own copy; this only clamps Back/Forward). */
   const reached = React.useRef<Progress>(stored);
@@ -187,8 +222,22 @@ export function OnboardingScreen({
   const [langs, setLangs] = React.useState(initial.languages);
   const [hours, setHours] = React.useState(initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek));
   const [start, setStart] = React.useState<StartWhen | null>(initial.startWhen);
-  const [rate, setRate] = React.useState(initial.minHourlyUsd == null ? "" : String(initial.minHourlyUsd));
   const [exp, setExp] = React.useState<Experience | null>(initial.experience);
+  // APP-546 C · sections 4–6.
+  const [seniority, setSeniority] = React.useState<Seniority | null>(initial.seniority);
+  const [skills, setSkills] = React.useState<string[]>(initial.skills);
+  const [skillText, setSkillText] = React.useState("");
+  const [education, setEducation] = React.useState<Education | null>(initial.educationLevel);
+  const [situation, setSituation] = React.useState<Situation | null>(initial.situation);
+  const [searching, setSearching] = React.useState<Searching | null>(initial.searchingFor);
+  const [pay, setPay] = React.useState<Record<WorkType, PayRow>>(() => payRows(initial.minPay, initial.country, initial.minHourlyUsd));
+  const [payErrors, setPayErrors] = React.useState<Partial<Record<WorkType, string>>>({});
+  const [notice, setNotice] = React.useState<Notice | null>(initial.noticePeriod);
+  const [schedules, setSchedules] = React.useState<Schedule[] | null>(initial.schedules);
+  const [sizes, setSizes] = React.useState<CompanySize[]>(initial.companySizes);
+  const [inclusive, setInclusive] = React.useState<boolean | null>(initial.inclusiveHints);
+  const [alertFreq, setAlertFreq] = React.useState<"DAILY" | "WEEKLY" | "OFF" | null>(null);
+  const [alertNote, setAlertNote] = React.useState<string | null>(null);
   // "none" is an explicit answer ("Não tenho nenhum destes"); nothing ticked = not answered (no hints, M4).
   const NONE = "none";
   const equipStart = initial.equipment == null ? [] : initial.equipment.length === 0 ? [NONE] : initial.equipment;
@@ -237,9 +286,10 @@ export function OnboardingScreen({
   }, [goals, types, workplaces, cities, country, nats, workCountries]);
 
   const whereNow = whereSig({ workplaces, remoteScope: scope, tzRange: tz, cities, maxDistanceKm: distance, nationalities: nats, workCountries, relocate, relocateCountries, relocateWhen, visaNeed: visa, remoteAbroad });
-  const current: SnapIn = { goals, goalMain, types, typeMain, titles, seek, avoid, roles: roleSel, field, langs, country, hours, start, rate, exp, equip, where: whereNow };
+  const condNow = JSON.stringify([seniority, [...skills].sort(), education, situation, searching, paySig(pay), notice, schedules ? [...schedules].sort() : null, [...sizes].sort(), inclusive]);
+  const current: SnapIn = { goals, goalMain, types, typeMain, titles, seek, avoid, roles: roleSel, field, langs, country, hours, start, cond: condNow, exp, equip, where: whereNow };
   const [baseline, setBaseline] = React.useState<Answers>(() =>
-    snap({ goals: initial.goals, goalMain: initial.goalMain, types: initial.workTypes, typeMain: initial.workTypeMain, titles: initial.targetTitles, seek: initial.sectorsSeek, avoid: initial.sectorsAvoid, roles: initial.targetRoles, field: initial.targetField, langs: initial.languages, country: initial.country, hours: initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek), start: initial.startWhen, rate: initial.minHourlyUsd == null ? "" : String(initial.minHourlyUsd), exp: initial.experience, equip: equipStart, where: whereSig(initial) }),
+    snap({ goals: initial.goals, goalMain: initial.goalMain, types: initial.workTypes, typeMain: initial.workTypeMain, titles: initial.targetTitles, seek: initial.sectorsSeek, avoid: initial.sectorsAvoid, roles: initial.targetRoles, field: initial.targetField, langs: initial.languages, country: initial.country, hours: initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek), start: initial.startWhen, cond: JSON.stringify([initial.seniority, [...initial.skills].sort(), initial.educationLevel, initial.situation, initial.searchingFor, paySig(payRows(initial.minPay, initial.country, initial.minHourlyUsd)), initial.noticePeriod, initial.schedules ? [...initial.schedules].sort() : null, [...initial.companySizes].sort(), initial.inclusiveHints]), exp: initial.experience, equip: equipStart, where: whereSig(initial) }),
   );
   const now = snap(current);
   const answered = !!file || (step === "cv" && !!draft) || (Object.keys(now) as (keyof Answers)[]).some((k) => now[k] !== baseline[k]);
@@ -382,6 +432,9 @@ export function OnboardingScreen({
           setCvLangs(true);
         }
         setCvTitles([...new Set(draft.experiences.map((e) => e.title.trim()).filter(Boolean))].slice(0, 8));
+        setCvSkills([...new Set(draft.skills.map((x) => x.trim()).filter(Boolean))].slice(0, 12));
+        // Skills the CV brought are saved by applyProfileDraft; show them as chips to confirm.
+        if (draft.skills.length) setSkills((cur) => [...new Map([...cur, ...draft.skills].map((x) => [x.trim().toLocaleLowerCase(), x.trim()])).values()].filter(Boolean));
         setDraft(null);
         return go();
       }
@@ -446,8 +499,37 @@ export function OnboardingScreen({
       case "remoteAbroad":
         if (remoteAbroad === null) return go();
         return saveAnswers({ remoteAbroad });
-      case "experience":
-        return saveAnswers({ experience: exp });
+      case "seniority":
+        return saveAnswers({ seniority, experience: exp });
+      case "skills":
+        return saveAnswers({ skills });
+      case "education":
+        return saveAnswers({ educationLevel: education });
+      case "situation":
+        // "How long" only means something while looking; a person who is working answers it too (they are looking).
+        return saveAnswers({ situation, searchingFor: searching });
+      case "pay": {
+        const errs: Partial<Record<WorkType, string>> = {};
+        const minPay: Record<string, unknown> = {};
+        for (const k of payKinds) {
+          const r = pay[k];
+          if (r.undisclosed) {
+            minPay[k] = "undisclosed";
+            continue;
+          }
+          const t = r.amount.trim().replace(/[\s.,](?=\d{3}\b)/g, "");
+          if (!t) continue;
+          const n = /^\d+$/.test(t) ? Number(t) : NaN;
+          if (!(n > 0 && n <= PAY_MAX)) errs[k] = w.pay.invalid;
+          else minPay[k] = { amount: n, period: r.period, currency: r.currency };
+        }
+        setPayErrors(errs);
+        if (Object.keys(errs).length) {
+          requestAnimationFrame(() => document.querySelector<HTMLElement>(".v2-flow-main [aria-invalid='true']")?.focus());
+          return;
+        }
+        return saveAnswers({ minPay });
+      }
       case "availability": {
         const parsed = parsePrefsNumbers("", hours);
         setPrefErrors(parsed.errors);
@@ -457,24 +539,16 @@ export function OnboardingScreen({
         }
         setPending(true);
         const r = await saveProfileSection("preferences", { hoursPerWeek: parsed.hoursPerWeek }, { quiet: true });
-        const a = r.ok ? await saveWizardAnswers({ startWhen: start }) : r;
+        const a = r.ok ? await saveWizardAnswers({ startWhen: start, noticePeriod: situation === "employed" ? notice : null, ...(schedules ? { schedules } : {}) }) : r;
         setPending(false);
         if (!a.ok) return setError(w.error);
         return go();
       }
-      case "rate": {
-        const parsed = parsePrefsNumbers(rate, "");
-        setPrefErrors(parsed.errors);
-        if (parsed.errors.minHourlyUsd) {
-          requestAnimationFrame(() => document.querySelector<HTMLElement>(".v2-flow-main [aria-invalid='true']")?.focus());
-          return;
-        }
-        setPending(true);
-        const r = await saveProfileSection("preferences", { minHourlyUsd: parsed.minHourlyUsd }, { quiet: true });
-        setPending(false);
-        if (!r.ok) return setError(pc.errors[r.error]);
-        return go();
-      }
+      case "company":
+        return saveAnswers({ companySizes: sizes });
+      case "access":
+        if (inclusive === null) return go();
+        return saveAnswers({ inclusiveHints: inclusive });
       case "equipment":
         // Nothing ticked = not answered: keep it unanswered (null), so the job panel never claims a gap.
         if (equip.length === 0) return go();
@@ -483,6 +557,22 @@ export function OnboardingScreen({
         return finish();
     }
   };
+
+  /** Pay step (APP-546 C): one minimum per kind of work asked for; with none picked, the hourly one (what SOJI lists). */
+  const payKinds: WorkType[] = types.length ? WORK_TYPES.filter((k) => types.includes(k)) : ["hourly"];
+  const setPayRow = (k: WorkType, patch: Partial<PayRow>) => {
+    setPay((m) => ({ ...m, [k]: { ...m[k], ...patch } }));
+    setPayErrors((e) => ({ ...e, [k]: undefined }));
+  };
+  /** Skills step: chips + a search with suggestions from the CV and the roles. */
+  const skillFull = skills.length >= Math.max(MAX_WIZARD_SKILLS, initial.skills.length);
+  const addSkill = (raw: string) => {
+    const t = raw.trim().slice(0, SKILL_MAX_LEN);
+    if (!t || skillFull) return;
+    if (!skills.some((x) => x.toLocaleLowerCase() === t.toLocaleLowerCase())) setSkills([...skills, t]);
+    setSkillText("");
+  };
+  const skillOptions = skillSuggestions(roleSel, skills, [...initial.skills, ...cvSkills]);
 
   /** Roles step: the chips are the matched role types (slugs) and free-text titles, 5 in all. */
   const roleCount = roleSel.length + titles.length;
@@ -1095,6 +1185,122 @@ export function OnboardingScreen({
           </>
         )}
 
+        {step === "seniority" && (
+          <>
+            {q(w.seniority.title, w.seniority.body)}
+            <p id="wiz-level" className="v2-label">
+              {w.seniority.label}
+            </p>
+            <ChoiceList type="single" density="compact" labelledBy="wiz-level" label={w.seniority.label} options={SENIORITY.map((x) => ({ value: x, label: w.seniority.options[x] }))} value={seniority ?? ""} onChange={(x) => setSeniority(x as Seniority)} />
+            <p id="wiz-years" className="v2-label">
+              {w.seniority.yearsLabel}
+            </p>
+            <ChoiceList type="single" density="compact" labelledBy="wiz-years" label={w.seniority.yearsLabel} options={EXPERIENCE.map((x) => ({ value: x, label: w.exp.options[x] }))} value={exp ?? ""} onChange={(x) => setExp(x as Experience)} />
+          </>
+        )}
+
+        {step === "skills" && (
+          <>
+            {q(w.skills.title, w.skills.body)}
+            <div className="v2-flow-chips" aria-live="polite">
+              {skills.length === 0 ? <span className="v2-meta">{w.skills.none}</span> : null}
+              {skills.map((x) => (
+                <Chip key={`sk:${x}`} className="v2-flow-chip">
+                  {x}
+                  <button type="button" className="v2-flow-chip-x" aria-label={w.skills.remove.replace("{x}", x)} onClick={() => setSkills(skills.filter((y) => y !== x))}>
+                    <X aria-hidden="true" />
+                  </button>
+                </Chip>
+              ))}
+            </div>
+            <div className="v2-flow-add-row">
+              <Field label={w.skills.label} hint={skillFull ? w.skills.max : undefined}>
+                <Combobox
+                  value={skillText}
+                  disabled={skillFull}
+                  onValueChange={setSkillText}
+                  onSelect={(o) => addSkill(o.label)}
+                  options={skillOptions.map((x) => ({ value: x, label: x }))}
+                  filter
+                  max={8}
+                  emptyText={w.skills.none}
+                />
+              </Field>
+              <Button
+                variant="secondary"
+                onClick={() => (skillText.trim() ? addSkill(skillText) : document.querySelector<HTMLInputElement>(".v2-flow-add-row input")?.focus())}
+                disabledReason={skillFull ? w.skills.max : undefined}
+              >
+                <Plus aria-hidden="true" /> {w.skills.add}
+              </Button>
+            </div>
+            {!skillFull && skillOptions.length > 0 ? (
+              <div role="group" aria-label={w.skills.suggestions} className="v2-flow-suggest">
+                <span className="v2-meta">{w.skills.suggestions}</span>
+                <div className="v2-flow-chips">
+                  {skillOptions.slice(0, 8).map((x) => (
+                    <Button key={`sg:${x}`} variant="secondary" size="sm" onClick={() => addSkill(x)}>
+                      <Plus aria-hidden="true" /> {x}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </>
+        )}
+
+        {step === "education" && (
+          <>
+            {q(w.education.title, w.education.body)}
+            <ChoiceList type="single" label={w.education.label} options={EDUCATION.map((x) => ({ value: x, label: w.education.options[x] }))} value={education ?? ""} onChange={(x) => setEducation(x as Education)} />
+          </>
+        )}
+
+        {step === "situation" && (
+          <>
+            {q(w.situation.title, w.situation.body)}
+            <p id="wiz-sit" className="v2-label">
+              {w.situation.label}
+            </p>
+            <ChoiceList type="single" labelledBy="wiz-sit" label={w.situation.label} options={SITUATIONS.map((x) => ({ value: x, label: w.situation.options[x] }))} value={situation ?? ""} onChange={(x) => setSituation(x as Situation)} />
+            <p id="wiz-searching" className="v2-label">
+              {w.situation.searchingLabel}
+            </p>
+            <ChoiceList type="single" density="compact" labelledBy="wiz-searching" label={w.situation.searchingLabel} options={SEARCHING.map((x) => ({ value: x, label: w.situation.searching[x] }))} value={searching ?? ""} onChange={(x) => setSearching(x as Searching)} />
+          </>
+        )}
+
+        {step === "pay" && (
+          <>
+            {q(w.pay.title, w.pay.body)}
+            {payKinds.map((k) => {
+              const r = pay[k];
+              return (
+                <fieldset key={`pay:${k}`} className="v2-flow-pay">
+                  <legend className="v2-label">{w.pay.kind[k]}</legend>
+                  {!r.undisclosed ? (
+                    <div className="v2-flow-pay-row">
+                      <Field label={w.pay.amountLabel} error={payErrors[k]}>
+                        <Input inputMode="numeric" value={r.amount} onChange={(e) => setPayRow(k, { amount: e.target.value })} />
+                      </Field>
+                      {PAY_FORMATS[k].length > 1 ? (
+                        <Field label={w.pay.periodLabel}>
+                          <Select options={PAY_FORMATS[k].map((pp) => ({ value: pp, label: w.pay.period[pp] }))} value={r.period} onValueChange={(pp) => setPayRow(k, { period: pp as PayPeriod })} />
+                        </Field>
+                      ) : null}
+                      <Field label={w.pay.currencyLabel}>
+                        <Select options={PAY_CURRENCIES.map((cur) => ({ value: cur, label: cur }))} value={r.currency} onValueChange={(cur) => setPayRow(k, { currency: cur as PayCurrency })} />
+                      </Field>
+                    </div>
+                  ) : null}
+                  <Checkbox label={w.pay.undisclosed} checked={r.undisclosed} onCheckedChange={(v) => setPayRow(k, { undisclosed: v === true })} />
+                </fieldset>
+              );
+            })}
+            <p className="v2-meta">{w.pay.hint}</p>
+          </>
+        )}
+
         {step === "availability" && (
           <>
             {q(w.avail.title, w.avail.body)}
@@ -1111,30 +1317,34 @@ export function OnboardingScreen({
             <p id="wiz-start" className="v2-label">
               {w.avail.startLabel}
             </p>
-            <ChoiceList type="single" labelledBy="wiz-start" label={w.avail.startLabel} options={START_WHEN.map((s) => ({ value: s, label: w.avail.start[s] }))} value={start ?? ""} onChange={(x) => setStart(x as StartWhen)} />
-          </>
-        )}
-
-        {step === "rate" && (
-          <>
-            {q(w.rate.title, w.rate.body)}
-            <Field label={pc.prefs.minRate} hint={v.rateHint} error={prefErrors.minHourlyUsd ? v.errors[prefErrors.minHourlyUsd] : undefined}>
-              <Input
-                inputMode="numeric"
-                value={rate}
-                onChange={(e) => {
-                  setRate(e.target.value);
-                  setPrefErrors((p) => ({ ...p, minHourlyUsd: undefined }));
-                }}
-              />
-            </Field>
-          </>
-        )}
-
-        {step === "experience" && (
-          <>
-            {q(w.exp.title, w.exp.body)}
-            <ChoiceList type="single" label={w.exp.label} options={EXPERIENCE.map((x) => ({ value: x, label: w.exp.options[x] }))} value={exp ?? ""} onChange={(x) => setExp(x as Experience)} />
+            <ChoiceList type="single" density="compact" labelledBy="wiz-start" label={w.avail.startLabel} options={START_WHEN.map((x) => ({ value: x, label: w.avail.start[x] }))} value={start ?? ""} onChange={(x) => setStart(x as StartWhen)} />
+            {situation === "employed" ? (
+              <>
+                <p id="wiz-notice" className="v2-label">
+                  {w.avail.noticeLabel}
+                </p>
+                <ChoiceList type="single" density="compact" labelledBy="wiz-notice" label={w.avail.noticeLabel} options={NOTICE.map((x) => ({ value: x, label: w.avail.notice[x] }))} value={notice ?? ""} onChange={(x) => setNotice(x as Notice)} />
+              </>
+            ) : null}
+            <p id="wiz-sched" className="v2-label">
+              {w.avail.schedulesLabel}
+            </p>
+            <ChoiceList
+              type="multi"
+              labelledBy="wiz-sched"
+              label={w.avail.schedulesLabel}
+              options={[...SCHEDULES.map((x) => ({ value: x as string, label: w.avail.schedules[x] })), { value: NONE, label: w.summary.schedulesNone }]}
+              value={schedules == null ? [] : schedules.length === 0 ? [NONE] : schedules}
+              onChange={(x) => {
+                // "None of these" is an explicit answer (no weekends, no nights); nothing ticked = not answered.
+                const curV = schedules == null ? [] : schedules.length === 0 ? [NONE] : schedules;
+                const added = x.find((y) => !curV.includes(y));
+                if (added === NONE) return setSchedules([]);
+                const picked = x.filter((y) => y !== NONE) as Schedule[];
+                setSchedules(picked.length ? picked : null);
+              }}
+            />
+            <p className="v2-meta">{w.avail.schedulesMeta}</p>
           </>
         )}
 
@@ -1151,6 +1361,29 @@ export function OnboardingScreen({
                 const added = x.find((v) => !equip.includes(v));
                 setEquip(added === NONE ? [NONE] : x.filter((v) => v !== NONE));
               }}
+            />
+          </>
+        )}
+
+        {step === "company" && (
+          <>
+            {q(w.company.title, w.company.body)}
+            <ChoiceList type="multi" label={w.company.label} options={COMPANY_SIZES.map((x) => ({ value: x as string, label: w.company.options[x], description: w.company.meta[x] }))} value={sizes} onChange={(x) => setSizes(x as CompanySize[])} />
+          </>
+        )}
+
+        {step === "access" && (
+          <>
+            {q(w.access.title, w.access.body)}
+            <ChoiceList
+              type="single"
+              label={w.access.label}
+              options={[
+                { value: "yes", label: w.access.yes, description: w.access.yesMeta },
+                { value: "no", label: w.access.no, description: w.access.noMeta },
+              ]}
+              value={inclusive == null ? "" : inclusive ? "yes" : "no"}
+              onChange={(x) => setInclusive(x === "yes")}
             />
           </>
         )}
@@ -1180,6 +1413,45 @@ export function OnboardingScreen({
                   ))}
                 </List>
               </>
+            ) : null}
+            {result && result.kinds.length > 0 && (result.kinds.length > 1 || result.kinds.some((k) => k.elsewhere > 0)) ? (
+              <div className="flex flex-col gap-1">
+                <p className="v2-label">{w.result.kindsTitle}</p>
+                <ul className="v2-flow-kinds">
+                  {[...result.kinds]
+                    .sort((a, b) => Number(b.kind === result.main) - Number(a.kind === result.main))
+                    .map((k) => (
+                      <li key={`kind:${k.kind}`} className="v2-body">
+                        {w.result.kindLine.replace("{kind}", w.workTypes.options[k.kind]).replace("{n}", new Intl.NumberFormat(locale).format(k.count))}
+                        {k.elsewhere > 0 ? <span className="v2-meta"> · {w.result.elsewhere.replace("{n}", new Intl.NumberFormat(locale).format(k.elsewhere))}</span> : null}
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ) : null}
+            {result && result.alerts.can ? (
+              <div className="flex flex-col gap-2">
+                <p id="wiz-alerts" className="v2-label">
+                  {w.result.alertsLabel}
+                </p>
+                <ChoiceList
+                  type="single"
+                  density="compact"
+                  labelledBy="wiz-alerts"
+                  label={w.result.alertsLabel}
+                  options={(["DAILY", "WEEKLY", "OFF"] as const).map((f) => ({ value: f, label: w.result.alerts[f] }))}
+                  value={alertFreq ?? result.alerts.frequency}
+                  onChange={(x) => {
+                    const f = x as "DAILY" | "WEEKLY" | "OFF";
+                    setAlertFreq(f);
+                    setAlertNote(null);
+                    void setAlertFrequency(f).then((r) => setAlertNote(r.ok ? w.result.alertsSaved : w.result.alertsError));
+                  }}
+                />
+                <p className="v2-meta" role="status">
+                  {alertNote}
+                </p>
+              </div>
             ) : null}
             {result && !result.scored ? (
               <List>

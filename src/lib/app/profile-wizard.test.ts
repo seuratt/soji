@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { type Equipment, type Experience, asEquipment, asTitles, asWorkTypes, goalsOf, mainGoal, mainWorkType, weekStart, profileHints, setupDone, todayNudge } from "./profile-wizard";
-import { GOALS } from "./profile-wizard";
+import { GOALS, levelGap, situationTip, titleLevel, SENIORITY, EDUCATION, SITUATIONS, SEARCHING, NOTICE, COMPANY_SIZES } from "./profile-wizard";
+import { companySizeFit } from "./jobs-feed";
+import { fitOrder } from "./for-you-pick";
 import { STEP_IDS } from "./wizard-graph";
 import { forYouCandidates, pickForYou } from "./for-you-pick";
 import { WIZARD_V2_COPY } from "./copy-wizard-v2";
@@ -125,6 +127,79 @@ describe("APP-544/546 copy", () => {
       expect(Object.keys(w.where.workplace.options)).toHaveLength(3);
       expect(Object.keys(w.equip.options)).toHaveLength(4);
       expect(w.result.trialMeta).not.toMatch(/cancel/i);
+      // APP-546 C.
+      expect(Object.keys(w.seniority.options)).toEqual([...SENIORITY]);
+      expect(Object.keys(w.education.options)).toEqual([...EDUCATION]);
+      expect(Object.keys(w.situation.options)).toEqual([...SITUATIONS]);
+      expect(Object.keys(w.situation.searching)).toEqual([...SEARCHING]);
+      expect(Object.keys(w.avail.notice)).toEqual([...NOTICE]);
+      expect(Object.keys(w.company.options)).toEqual([...COMPANY_SIZES]);
+      expect(Object.keys(w.pay.kind)).toHaveLength(4);
+      expect(Object.keys(w.tips).sort()).toEqual(["employed", "longSearch", "returning", "student", "unemployed"]);
+      // Accessibility copy promises privacy (backed: stored only on the person's profile, never in shared data).
+      expect(w.access.body.length).toBeGreaterThan(10);
     }
+  });
+});
+
+describe("APP-546 C · panel hints (posting words, facts, title)", () => {
+  const none = { experience: null, equipment: null };
+  it("degree only when required and above the person's level", () => {
+    expect(profileHints("A bachelor's degree is required.", { ...none, education: "secondary" }).map((h) => h.kind)).toEqual(["degree"]);
+    expect(profileHints("A bachelor's degree is required.", { ...none, education: "master" })).toEqual([]);
+    expect(profileHints("Licenciatura obrigatória.", { ...none, education: "vocational" })[0]).toEqual({ kind: "degree", asks: "bachelor", have: "vocational" });
+    expect(profileHints("Nice to have: a degree in anything.", { ...none, education: "secondary" })).toEqual([]);
+    expect(profileHints("A bachelor's degree is required.", none)).toEqual([]);
+  });
+  it("weekends / nights only when required and not ticked", () => {
+    expect(profileHints("Availability on weekends is required.", { ...none, schedules: [] }).map((h) => h.kind)).toEqual(["weekends"]);
+    expect(profileHints("Availability on weekends is required.", { ...none, schedules: ["weekends"] })).toEqual([]);
+    expect(profileHints("Night shifts required.", { ...none, schedules: null })).toEqual([]);
+    expect(profileHints("We are closed on weekends.", { ...none, schedules: [] })).toEqual([]);
+  });
+  it("immediate start vs a later start or notice period", () => {
+    expect(profileHints("Start immediately.", { ...none, startWhen: "month" }).map((h) => h.kind)).toEqual(["startNow"]);
+    expect(profileHints("Start immediately.", { ...none, startWhen: "now" })).toEqual([]);
+    expect(profileHints("Início imediato.", { ...none, startWhen: "now", notice: "m2" }).map((h) => h.kind)).toEqual(["startNow"]);
+  });
+  it("hours: the role's minimum above the person's hours", () => {
+    expect(profileHints("", { ...none, hoursPerWeek: 10 }, { hoursPerWeek: "20-30" })).toEqual([{ kind: "hours", asks: 20, have: 10 }]);
+    expect(profileHints("", { ...none, hoursPerWeek: 25 }, { hoursPerWeek: "20-30" })).toEqual([]);
+  });
+  it("level: junior on a senior title, senior on an internship; nothing when the title does not say", () => {
+    expect(titleLevel("Senior Product Designer")).toBe("senior");
+    expect(titleLevel("Estágio em Marketing")).toBe("junior");
+    expect(titleLevel("Product Designer")).toBeNull();
+    expect(profileHints("", { ...none, seniority: "junior" }, { title: "Senior Engineer" })).toEqual([{ kind: "level", asks: "senior", have: "junior" }]);
+    expect(profileHints("", { ...none, seniority: "lead" }, { title: "Marketing Intern" })).toEqual([{ kind: "level", asks: "junior", have: "lead" }]);
+    expect(profileHints("", { ...none, seniority: "mid" }, { title: "Senior Engineer" })).toEqual([]);
+    expect(levelGap("Senior Engineer", "intern")).toBe(true);
+    expect(levelGap("Senior Engineer", null)).toBe(false);
+  });
+  it("inclusive note only for people who asked for it", () => {
+    expect(profileHints("We offer reasonable accommodations during the interview process.", { ...none, inclusive: true }).map((h) => h.kind)).toEqual(["inclusive"]);
+    expect(profileHints("We offer reasonable accommodations during the interview process.", { ...none, inclusive: false })).toEqual([]);
+  });
+});
+
+describe("APP-546 C · Hoje tip and ordering", () => {
+  it("situation tip: six months searching first", () => {
+    expect(situationTip("employed", "m6p")).toBe("longSearch");
+    expect(situationTip("student", "new")).toBe("student");
+    expect(situationTip(null, null)).toBeNull();
+  });
+  it("company kind: Tech & Startups for startups/scale-ups, platforms for established; no preference = no effect", () => {
+    expect(companySizeFit("tech", ["startup"])).toBe(true);
+    expect(companySizeFit("soji", ["startup"])).toBe(false);
+    expect(companySizeFit("soji", ["established"])).toBe(true);
+    expect(companySizeFit("tech", [])).toBeNull();
+    expect(companySizeFit("tech", ["startup", "scaleup", "established"])).toBeNull();
+  });
+  it("fits with a pay or level note go after the others; the preferred company kind before the score", () => {
+    const base = { score: 90, typeRank: 0 as const, avoided: false, fit: null };
+    expect(fitOrder({ ...base, payLow: true }, { ...base, score: 50 })).toBeGreaterThan(0);
+    expect(fitOrder({ ...base, levelGap: true }, { ...base, score: 50 })).toBeGreaterThan(0);
+    expect(fitOrder({ ...base, sizeFit: false }, { ...base, score: 50, sizeFit: true })).toBeGreaterThan(0);
+    expect(fitOrder({ ...base, sizeFit: null }, { ...base, score: 50, sizeFit: null })).toBeLessThan(0);
   });
 });

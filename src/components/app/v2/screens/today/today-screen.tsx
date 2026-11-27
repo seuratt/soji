@@ -26,6 +26,8 @@ export type TodayData = {
   state: Segment[];
   /** APP-544: a line that follows the wizard's goal / start ("Queres começar já: …"); null when not answered. */
   goalLine?: string | null;
+  /** APP-546 C: tip from the situation and the time searching. */
+  tipLine?: string | null;
   /** APP-523 · free plan, until onboarding is done: "Configuração: N de 5 passos" + bar + Continuar (the page's primary). */
   setup: { label: string; title: string; progress: number; cta: string; href: string } | null;
   /** null on the free plan (APP-523, prototype: no numbers until there is something to count). */
@@ -164,6 +166,7 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
           <>
             <StateLine segments={data.state} />
             {data.goalLine ? <span className="v2-meta mt-1 block">{data.goalLine}</span> : null}
+            {data.tipLine ? <span className="v2-meta mt-1 block">{data.tipLine}</span> : null}
           </>
         }
       />

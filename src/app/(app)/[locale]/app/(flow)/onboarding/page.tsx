@@ -19,7 +19,8 @@ import { pageReady } from "@/lib/app/v2-screens";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
-import { asExperience, asSectors, asStart, asTitles, asWorkType, asWorkTypes, equipmentAnswer, goalsOf, mainGoal } from "@/lib/app/profile-wizard";
+import { asCompanySizes, asEducation, asExperience, asNotice, asSearching, asSectors, asSeniority, asSituation, asStart, asTitles, asWorkType, asWorkTypes, equipmentAnswer, goalsOf, mainGoal, schedulesAnswer } from "@/lib/app/profile-wizard";
+import { asMinPay } from "@/lib/app/wizard-pay";
 import { initialStep, storedProgress } from "@/lib/app/wizard-graph";
 import { asCities, asCountries, asDistance, asRelocate, asRelocateWhen, asScope, asTzRange, asVisaNeed, asWorkCountries, asWorkplaces } from "@/lib/app/wizard-where";
 import { CITIES } from "@/lib/jobs/cities";
@@ -80,6 +81,7 @@ export default async function OnboardingPage({ params, searchParams }: { params:
       visaNeed: asVisaNeed(p?.visaNeed),
       remoteAbroad: typeof p?.remoteAbroad === "boolean" ? p.remoteAbroad : null,
     };
+    const skillRows = await appDb().proSkill.findMany({ where: { accountId: account.id }, select: { name: true }, orderBy: { id: "asc" } });
     const cityOptions = CITIES.map((x) => ({ city: x.name, country: x.country, label: `${x.name}, ${country.of(x.country) ?? x.country}` })).sort((a, b) => coll.compare(a.label, b.label));
     return (
       <OnboardingScreen
@@ -115,6 +117,16 @@ export default async function OnboardingPage({ params, searchParams }: { params:
           startWhen: asStart(p?.startWhen),
           experience: asExperience(p?.experience),
           equipment: equipmentAnswer(p?.equipment),
+          seniority: asSeniority(p?.seniority),
+          educationLevel: asEducation(p?.educationLevel),
+          situation: asSituation(p?.situation),
+          searchingFor: asSearching(p?.searchingFor),
+          skills: skillRows.map((x) => x.name),
+          minPay: asMinPay(p?.minPay),
+          noticePeriod: asNotice(p?.noticePeriod),
+          schedules: schedulesAnswer(p?.schedules),
+          companySizes: asCompanySizes(p?.companySizes),
+          inclusiveHints: typeof p?.inclusiveHints === "boolean" ? p.inclusiveHints : null,
         }}
       />
     );

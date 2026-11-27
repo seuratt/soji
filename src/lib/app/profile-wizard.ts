@@ -12,13 +12,25 @@
 export const GOALS = ["extra", "stable", "first", "grow", "switch", "return", "abroad", "explore"] as const;
 /** Values saved before APP-546 B, mapped on read (no data migration needed). */
 const LEGACY_GOALS: Record<string, string> = { fulltime: "stable" };
-export const START_WHEN = ["now", "month", "later"] as const;
+/** APP-546 C adds "weeks2" (in two weeks); older answers keep reading. */
+export const START_WHEN = ["now", "weeks2", "month", "later"] as const;
 export const EXPERIENCE = ["lt1", "y1_3", "y3_5", "y5p"] as const;
 export const EQUIPMENT = ["laptop", "internet", "headset", "webcam"] as const;
 /** APP-546: kinds of work (several). "hourly" = hourly projects / AI training (what SOJI lists today). */
 export const WORK_TYPES = ["fulltime", "parttime", "contract", "hourly"] as const;
 /** APP-546: sectors to look for or avoid (ordering only; nothing is hidden). */
 export const SECTORS = ["ai", "tech", "fintech", "health", "education", "ecommerce", "media", "gaming", "travel", "public", "nonprofit", "crypto", "gambling"] as const;
+/** APP-546 C · section 4 "Experiência" and 5 "Condições". */
+export const SENIORITY = ["intern", "junior", "mid", "senior", "lead", "director"] as const;
+export const EDUCATION = ["secondary", "vocational", "bachelor", "master", "phd"] as const;
+export const SITUATIONS = ["employed", "unemployed", "student", "returning"] as const;
+export const SEARCHING = ["new", "m1_3", "m3_6", "m6p"] as const;
+export const NOTICE = ["none", "w2", "m1", "m2", "m3p"] as const;
+export const SCHEDULES = ["weekends", "nights"] as const;
+/** Company size: startups and scale-ups are the Tech & Startups boards; "established" are the large platforms SOJI lists. */
+export const COMPANY_SIZES = ["startup", "scaleup", "established"] as const;
+export const MAX_WIZARD_SKILLS = 10;
+export const SKILL_MAX_LEN = 60;
 export const MAX_TITLES = 5;
 export const TITLE_MAX_LEN = 60;
 export type Goal = (typeof GOALS)[number];
@@ -27,6 +39,13 @@ export type Experience = (typeof EXPERIENCE)[number];
 export type Equipment = (typeof EQUIPMENT)[number];
 export type WorkType = (typeof WORK_TYPES)[number];
 export type Sector = (typeof SECTORS)[number];
+export type Seniority = (typeof SENIORITY)[number];
+export type Education = (typeof EDUCATION)[number];
+export type Situation = (typeof SITUATIONS)[number];
+export type Searching = (typeof SEARCHING)[number];
+export type Notice = (typeof NOTICE)[number];
+export type Schedule = (typeof SCHEDULES)[number];
+export type CompanySize = (typeof COMPANY_SIZES)[number];
 
 const isIn = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v);
 const listOf = <T extends string>(list: readonly T[], v: unknown): T[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is T => isIn(list, x)))] : []);
@@ -40,6 +59,15 @@ export const asEquipment = (v: unknown): Equipment[] => listOf(EQUIPMENT, v);
 export const asWorkType = (v: unknown): WorkType | null => (isIn(WORK_TYPES, v) ? v : null);
 export const asWorkTypes = (v: unknown): WorkType[] => listOf(WORK_TYPES, v);
 export const asSectors = (v: unknown): Sector[] => listOf(SECTORS, v);
+export const asSeniority = (v: unknown): Seniority | null => (isIn(SENIORITY, v) ? v : null);
+export const asEducation = (v: unknown): Education | null => (isIn(EDUCATION, v) ? v : null);
+export const asSituation = (v: unknown): Situation | null => (isIn(SITUATIONS, v) ? v : null);
+export const asSearching = (v: unknown): Searching | null => (isIn(SEARCHING, v) ? v : null);
+export const asNotice = (v: unknown): Notice | null => (isIn(NOTICE, v) ? v : null);
+export const asSchedules = (v: unknown): Schedule[] => listOf(SCHEDULES, v);
+/** Schedules the person accepts, when they answered (null = not answered: no hints). */
+export const schedulesAnswer = (v: unknown): Schedule[] | null => (Array.isArray(v) ? asSchedules(v) : null);
+export const asCompanySizes = (v: unknown): CompanySize[] => listOf(COMPANY_SIZES, v);
 export const asTitles = (v: unknown): string[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim().slice(0, TITLE_MAX_LEN)).filter(Boolean))].slice(0, MAX_TITLES) : [];
 
@@ -70,7 +98,28 @@ export const mainWorkType = (p: { workTypes?: unknown; workTypeMain?: unknown } 
 export const setupDone = (a: { wizardAt?: string | null; wizardStep?: number | null; onboardingStep: number }) =>
   a.onboardingStep >= 5 || (a.wizardAt ? a.wizardAt === "done" : (a.wizardStep ?? 0) >= 10);
 
-export type ProfileHint = { kind: Equipment } | { kind: "years"; asks: number; have: Experience };
+export type ProfileHint =
+  | { kind: Equipment }
+  | { kind: "years"; asks: number; have: Experience }
+  | { kind: "degree"; asks: Education; have: Education }
+  | { kind: Schedule }
+  | { kind: "startNow" }
+  | { kind: "hours"; asks: number; have: number }
+  | { kind: "level"; asks: "senior" | "junior"; have: Seniority }
+  | { kind: "inclusive" };
+
+/** What the person answered that the panel compares with the posting (absent = not answered = no claim). */
+export type HintPrefs = {
+  experience: Experience | null;
+  equipment: Equipment[] | null;
+  education?: Education | null;
+  schedules?: Schedule[] | null;
+  startWhen?: StartWhen | null;
+  notice?: Notice | null;
+  hoursPerWeek?: number | null;
+  seniority?: Seniority | null;
+  inclusive?: boolean | null;
+};
 
 /** The items, with word boundaries ("Câmara Municipal" is not a webcam; "conhecimentos de computador" is not "own computer"). */
 const EQUIP_PATTERNS: Record<Equipment, RegExp> = {
@@ -92,6 +141,29 @@ const YEARS = [
 /** Top of each bucket: a posting asking for more than this is a real gap ("1 to 3 years" covers a "2+ years" ask). */
 const MAX_YEARS: Record<Experience, number> = { lt1: 0, y1_3: 3, y3_5: 5, y5p: Infinity };
 
+/** Degree asked as a requirement ("bachelor's degree required", "licenciatura obrigatória"). Highest level named wins. */
+const DEGREE: { level: Education; re: RegExp }[] = [
+  { level: "phd", re: /\b(?:ph\.? ?d|doctorate|doutoramento|doctorado)\b/gi },
+  { level: "master", re: /\b(?:master'?s(?: degree)?|msc|mestrado|m[aá]ster(?: universit[aá]rio)?)\b/gi },
+  { level: "bachelor", re: /\b(?:bachelor'?s(?: degree)?|bsc|licenciatura|grado universitario|university degree|college degree)\b/gi },
+];
+const EDU_RANK: Record<Education, number> = { secondary: 0, vocational: 1, bachelor: 2, master: 3, phd: 4 };
+const SCHEDULE_PATTERNS: Record<Schedule, RegExp> = {
+  weekends: /\b(?:weekends?|fins? de semana|fines de semana)\b/gi,
+  nights: /\b(?:night shifts?|overnight shifts?|turnos? da noite|turno noturno|hor[aá]rio noturno|turnos? de noche|turno nocturno)\b/gi,
+};
+/** "Start immediately" / "início imediato" / "incorporación inmediata". */
+const START_NOW = /\b(?:start(?:ing)? (?:immediately|asap|right away)|immediate start|available immediately|in[ií]cio imediato|disponibilidade imediata|incorporaci[oó]n inmediata|disponibilidad inmediata)\b/i;
+/** Reasonable accommodation / accessibility / inclusion statements (a positive note for people who asked for it). */
+const INCLUSIVE = /\b(?:reasonable accommodations?|accommodations? (?:during|for) (?:the )?(?:interview|hiring|application)|accessibility needs|neurodivers\w*|adapta[cç](?:[aã]o|[oõ]es) razo[aá]ve(?:l|is)|pessoas com defici[eê]ncia|adaptaciones razonables|personas con discapacidad)\b/i;
+/** Job title level: senior-ish or junior-ish; null when the title does not say. */
+export function titleLevel(title: string): "senior" | "junior" | null {
+  if (/\b(?:senior|sr\.?|lead|principal|staff|head of|director|s[eé]nior|diretor)\b/i.test(title)) return "senior";
+  if (/\b(?:junior|jr\.?|intern(?:ship)?|trainee|graduate|entry[- ]level|j[uú]nior|est[aá]gi[oá]ri[oa]|est[aá]gio|becari[oa]|pr[aá]cticas)\b/i.test(title)) return "junior";
+  return null;
+}
+const LEVEL_RANK: Record<Seniority, number> = { intern: 0, junior: 1, mid: 2, senior: 3, lead: 4, director: 5 };
+
 function needs(text: string, re: RegExp): boolean {
   re.lastIndex = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
@@ -104,11 +176,11 @@ function needs(text: string, re: RegExp): boolean {
 }
 
 /**
- * Hints for the job panel (APP-544): what the posting says the candidate needs and the person said they don't have.
- * Only from the posting's own words, in context (an item close to "required / obrigatório / necesitas…"; years only in
- * "N years of experience" phrases); nothing when the person skipped the question (no answer = no claim).
+ * Hints for the job panel (APP-544, extended in APP-546 C): what the posting says and the person said differently.
+ * Only from the posting's own words in context, the role's key facts and its title; nothing for a question the person
+ * skipped (no answer = no claim).
  */
-export function profileHints(text: string, p: { experience: Experience | null; equipment: Equipment[] | null }): ProfileHint[] {
+export function profileHints(text: string, p: HintPrefs, job?: { title?: string; hoursPerWeek?: string | null }): ProfileHint[] {
   const out: ProfileHint[] = [];
   if (p.equipment) {
     for (const k of EQUIPMENT) if (!p.equipment.includes(k) && needs(text, EQUIP_PATTERNS[k])) out.push({ kind: k });
@@ -118,7 +190,40 @@ export function profileHints(text: string, p: { experience: Experience | null; e
     const asks = m ? Number(m[1]) : 0;
     if (asks > 0 && asks <= 30 && asks > MAX_YEARS[p.experience]) out.push({ kind: "years", asks, have: p.experience });
   }
+  // APP-546 C · a degree asked as a requirement, above the level the person has.
+  if (p.education) {
+    const asked = DEGREE.find((d) => needs(text, d.re));
+    if (asked && EDU_RANK[asked.level] > EDU_RANK[p.education]) out.push({ kind: "degree", asks: asked.level, have: p.education });
+  }
+  // Weekend or night work required and the person did not tick it.
+  if (p.schedules) {
+    for (const k of SCHEDULES) if (!p.schedules.includes(k) && needs(text, SCHEDULE_PATTERNS[k])) out.push({ kind: k });
+  }
+  // "Start immediately" while the person said later or has a notice period of a month or more.
+  const late = (p.startWhen != null && p.startWhen !== "now") || p.notice === "m1" || p.notice === "m2" || p.notice === "m3p";
+  if (late && START_NOW.test(text)) out.push({ kind: "startNow" });
+  // The role's minimum hours a week (key fact "10-20") above what the person has.
+  if (p.hoursPerWeek && job?.hoursPerWeek) {
+    const min = Number(job.hoursPerWeek.split("-")[0]);
+    if (min > 0 && min > p.hoursPerWeek) out.push({ kind: "hours", asks: min, have: p.hoursPerWeek });
+  }
+  // A title level far from the person's (a junior on a senior role, a senior on an internship).
+  if (p.seniority && job?.title) {
+    const lv = titleLevel(job.title);
+    const r = LEVEL_RANK[p.seniority];
+    if (lv === "senior" && r <= LEVEL_RANK.junior) out.push({ kind: "level", asks: "senior", have: p.seniority });
+    if (lv === "junior" && r >= LEVEL_RANK.senior) out.push({ kind: "level", asks: "junior", have: p.seniority });
+  }
+  if (p.inclusive && INCLUSIVE.test(text)) out.push({ kind: "inclusive" });
   return out;
+}
+
+/** A title level far from the person's: ordered after other fits (a note, never hidden). */
+export function levelGap(title: string, seniority: Seniority | null): boolean {
+  if (!seniority) return false;
+  const lv = titleLevel(title);
+  const r = LEVEL_RANK[seniority];
+  return (lv === "senior" && r <= LEVEL_RANK.junior) || (lv === "junior" && r >= LEVEL_RANK.senior);
 }
 
 /** Equipment the person said they have, when they answered (null = not answered: no hints). */
@@ -140,4 +245,16 @@ export function weekStart(day: string): string {
   const back = (d.getUTCDay() + 6) % 7;
   d.setUTCDate(d.getUTCDate() - back);
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Hoje (APP-546 C): a tip that follows the person's situation and how long they have been looking. Searching for six
+ * months or more says so first (urgency); a student gets first-job advice; someone returning, a fresh-start tip; someone
+ * employed, a quiet-search tip. Null when unanswered.
+ */
+export type SituationTip = "longSearch" | "student" | "returning" | "employed" | "unemployed";
+export function situationTip(situation: Situation | null, searching: Searching | null): SituationTip | null {
+  if (searching === "m6p") return "longSearch";
+  if (!situation) return null;
+  return situation;
 }

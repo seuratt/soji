@@ -6,8 +6,9 @@ import { canApply, type CanApply } from "./eligibility";
 import { loadTechRows, type TechRow } from "./tech-feed";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { regionsOf } from "@/lib/tech-jobs/classify";
-import { asSectors, asTitles, asWorkTypes, mainWorkType, type Sector, type WorkType } from "./profile-wizard";
-import { sectorHit, wizardScoringText, workTypeRank } from "./job-work-types";
+import { asCompanySizes, asSectors, asSeniority, asTitles, asWorkTypes, levelGap, mainWorkType, type CompanySize, type Sector, type WorkType } from "./profile-wizard";
+import { jobWorkTypes, sectorHit, wizardScoringText, workTypeRank } from "./job-work-types";
+import { asMinPay, payBelow } from "./wizard-pay";
 import { fitOrder } from "./for-you-pick";
 import { readFacts, type EmploymentType, type JobFacts } from "@/lib/jobs/facts";
 import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibility";
@@ -98,6 +99,12 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   fit?: { eligible: boolean; reasons: EligibilityReason[] } | null;
   /** Those reasons as sentences in the App's language, computed on the server for the v2 row and panel (APP-546 B). */
   fitText?: string[];
+  /** APP-546 C: the stated salary is below the person's minimum for this kind of work (same currency, exact periods). */
+  payLow?: boolean;
+  /** APP-546 C: the title's level is far from the person's (a junior on a senior role, a senior on an internship). */
+  levelGap?: boolean;
+  /** APP-546 C: the company kind the person prefers (startups/scale-ups = Tech & Startups boards; established = platforms). */
+  sizeFit?: boolean | null;
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */
@@ -200,8 +207,30 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   }
   // APP-546 B: the wizard's "Onde e como" answers decide eligibility (unknown facts never block); APP-547 facts give the kinds.
   const prefs = p ? profilePrefs(p, acc?.timezone) : null;
-  const withFacts = rows.map(({ facts, ...r }) => ({ ...r, employmentTypes: kindsOf(facts), fit: prefs ? jobEligibility(facts, prefs) : null }));
+  // APP-546 C: minimum pay per kind, level and company kind order the fits (notes, never hidden).
+  const mins = asMinPay(p?.minPay);
+  const seniority = asSeniority(p?.seniority);
+  const sizes = asCompanySizes(p?.companySizes);
+  const withFacts = rows.map(({ facts, ...r }) => {
+    const employmentTypes = kindsOf(facts);
+    return {
+      ...r,
+      employmentTypes,
+      fit: prefs ? jobEligibility(facts, prefs) : null,
+      payLow: !!payBelow(facts.salary, employmentTypes ?? jobWorkTypes(r), mins),
+      levelGap: levelGap(r.title, seniority),
+      sizeFit: companySizeFit(r.source, sizes),
+    };
+  });
   return sortSojiJobs(applyWizardPrefs(withFacts, wanted, mainType, avoid));
+}
+
+/** APP-546 C: does the role's company kind match the person's preference? null without a preference (or wanting all kinds). */
+export function companySizeFit(source: "soji" | "tech", sizes: CompanySize[]): boolean | null {
+  if (!sizes.length || sizes.length === 3) return null;
+  const tech = sizes.includes("startup") || sizes.includes("scaleup");
+  const established = sizes.includes("established");
+  return source === "tech" ? tech : established;
 }
 
 /**

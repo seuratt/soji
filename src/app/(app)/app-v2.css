@@ -2973,6 +2973,15 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-flow-add-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .soji-app[data-ui="v2"] .v2-flow-add-row .v2-field { min-width: 0; width: 100%; margin-bottom: 0; }
 .soji-app[data-ui="v2"] .v2-flow-add-row .v2-combobox { width: 100%; }
+/* APP-546 C · pay per kind of work: a fieldset per kind, amount + period + currency in one row (stacks on narrow). */
+.soji-app[data-ui="v2"] .v2-flow-pay { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-flow-pay + .v2-flow-pay { padding-top: 16px; border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-flow-pay-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: end; }
+.soji-app[data-ui="v2"] .v2-flow-pay-row .v2-field { min-width: 0; margin-bottom: 0; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-flow-pay-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-flow-pay-row > :first-child { grid-column: 1 / -1; }
+.soji-app[data-ui="v2"] .v2-flow-kinds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.soji-app[data-ui="v2"] .v2-flow-suggest { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .soji-app[data-ui="v2"] .v2-flow-add-row > .v2-btn { margin-bottom: 0; }
 .soji-app[data-ui="v2"] .v2-flow-bar-row { flex-wrap: nowrap; }
 .soji-app[data-ui="v2"] .v2-flow-bar-row > * { min-width: 0; }

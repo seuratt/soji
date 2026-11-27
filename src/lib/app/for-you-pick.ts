@@ -5,17 +5,27 @@ export const FOR_YOU_TOP = 10;
  * Every open job that fits the profile and that the ad does not rule out, best first (APP-544). Its length is the
  * wizard's "N vagas abertas encaixam no teu perfil"; `pickForYou` (Vagas › Para ti) is its first 10.
  */
-type Fit = { matched: boolean; score: number | null; elig: { status: string } | null; typeRank?: 0 | 1 | 2 | null; avoided?: boolean; fit?: { eligible: boolean; reasons: { blocking: boolean }[] } | null };
-
-/** APP-546 B: roles carrying a non-blocking note (remote only for other regions, office away from the chosen cities…). */
-const hinted = (r: Pick<Fit, "fit">) => !!r.fit?.reasons.some((x) => !x.blocking);
+type Fit = { matched: boolean; score: number | null; elig: { status: string } | null; typeRank?: 0 | 1 | 2 | null; avoided?: boolean; fit?: { eligible: boolean; reasons: { blocking: boolean }[] } | null; payLow?: boolean; levelGap?: boolean; sizeFit?: boolean | null };
 
 /**
- * Order among fits (APP-546): the person's principal kind of work first, then roles outside avoided sectors, then the
- * score. Rows without wizard answers (typeRank null, avoided false) keep the plain score order.
+ * APP-546 B/C: roles carrying a note go after the others (remote only for other regions, office away from the chosen
+ * cities, a stated salary below the minimum, a title level far from the person's). Never hidden.
+ */
+const hinted = (r: Pick<Fit, "fit" | "payLow" | "levelGap">) => !!r.fit?.reasons.some((x) => !x.blocking) || !!r.payLow || !!r.levelGap;
+
+/**
+ * Order among fits (APP-546): the person's principal kind of work first, then roles without notes, then roles outside
+ * avoided sectors, then the preferred company kind, then the score. Rows without wizard answers (typeRank null, avoided false) keep the plain score order.
  */
 export function fitOrder(a: Omit<Fit, "elig" | "matched">, b: Omit<Fit, "elig" | "matched">): number {
-  return (a.typeRank ?? 0) - (b.typeRank ?? 0) || Number(hinted(a)) - Number(hinted(b)) || Number(!!a.avoided) - Number(!!b.avoided) || (b.score ?? 0) - (a.score ?? 0);
+  return (
+    (a.typeRank ?? 0) - (b.typeRank ?? 0) ||
+    Number(hinted(a)) - Number(hinted(b)) ||
+    Number(!!a.avoided) - Number(!!b.avoided) ||
+    // APP-546 C: the preferred company kind first (no preference = no effect).
+    Number(a.sizeFit === false) - Number(b.sizeFit === false) ||
+    (b.score ?? 0) - (a.score ?? 0)
+  );
 }
 
 /** Fits the ad does not rule out and the wizard answers do not rule out (APP-546 B: workplace, country, visa). */

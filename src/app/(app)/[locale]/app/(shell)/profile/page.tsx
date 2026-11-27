@@ -15,7 +15,8 @@ import { PROFILE_V2_COPY } from "@/lib/app/copy-profile-v2";
 import { accountToday } from "@/lib/app/date-guards";
 import { ProfileScreen } from "@/components/app/v2/screens/profile/profile-screen";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
-import { asExperience, asSectors, asStart, asTitles, asWorkTypes, equipmentAnswer, goalsOf, mainGoal, mainWorkType } from "@/lib/app/profile-wizard";
+import { asCompanySizes, asEducation, asExperience, asNotice, asSearching, asSectors, asSeniority, asSituation, asStart, asTitles, asWorkTypes, equipmentAnswer, goalsOf, mainGoal, mainWorkType, schedulesAnswer, WORK_TYPES } from "@/lib/app/profile-wizard";
+import { asMinPay } from "@/lib/app/wizard-pay";
 import { firstStepOf } from "@/lib/app/wizard-graph";
 import { asCities, asCountries, asDistance, asRelocate, asRelocateWhen, asScope, asTzRange, asVisaNeed, asWorkCountries, asWorkplaces } from "@/lib/app/wizard-where";
 import { regionName } from "@/lib/app/job-row";
@@ -55,13 +56,15 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   // APP-529/530: Perfil v2 (with the CV versions at #cvs) for v2 accounts (V2_SCREENS.profile; development: `?v2ready=profile`).
   if ((await currentUiVersion()) === "v2" && screenReady("profile", readyOverride(search) ?? V2_SCREENS)) {
     const viewable = ent.can("cvVersions", "view");
-    const [kept, settings, credits, cv, answers] = await Promise.all([
+    const [kept, settings, credits, cv, answers, skillRows] = await Promise.all([
       appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
       getAppSettings(),
       ent.paid ? creditBalance(account.id) : Promise.resolve(null),
       viewable ? loadCvVersions(account, ent, l) : Promise.resolve(null),
-      appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, workTypes: true, workTypeMain: true, targetTitles: true, sectorsSeek: true, sectorsAvoid: true, startWhen: true, experience: true, equipment: true, country: true, workplaces: true, remoteScope: true, tzRange: true, cities: true, maxDistanceKm: true, nationalities: true, workCountries: true, relocate: true, relocateCountries: true, relocateWhen: true, visaNeed: true, remoteAbroad: true } }),
+      appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, workTypes: true, workTypeMain: true, targetTitles: true, sectorsSeek: true, sectorsAvoid: true, startWhen: true, experience: true, equipment: true, country: true, workplaces: true, remoteScope: true, tzRange: true, cities: true, maxDistanceKm: true, nationalities: true, workCountries: true, relocate: true, relocateCountries: true, relocateWhen: true, visaNeed: true, remoteAbroad: true, seniority: true, educationLevel: true, situation: true, searchingFor: true, minPay: true, noticePeriod: true, schedules: true, companySizes: true, inclusiveHints: true } }),
+      appDb().proSkill.findMany({ where: { accountId: account.id }, select: { name: true }, orderBy: { id: "asc" } }),
     ]);
+    const skillNames = skillRows.map((x) => x.name);
     // Same rule as the human review page: Pro+ with the feature on, or a one-off review credit.
     const review = ent.paid && ((ent.plus && settings.plusEnabled) || (credits?.HUMAN_REVIEW ?? 0) > 0);
     return (
@@ -90,7 +93,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           contact: { name: account.name || undefined, email: account.email },
         }}
         openCheck={search.get("check") === "1"}
-        wizard={wizardRows(l, answers ?? { goal: null, startWhen: null, experience: null, equipment: null })}
+        wizard={wizardRows(l, answers ?? { goal: null, startWhen: null, experience: null, equipment: null }, skillNames)}
         currentMonth={accountToday(account.timezone).slice(0, 7)}
       />
     );
@@ -117,7 +120,8 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
 /** APP-544/546: Perfil › O que procuras shows the wizard answers (and links back to the wizard section to change them). */
 function wizardRows(
   l: ReturnType<typeof appLocale>,
-  a: { goal: string | null; goals?: unknown; goalMain?: string | null; workTypes?: unknown; workTypeMain?: string | null; targetTitles?: unknown; sectorsSeek?: unknown; sectorsAvoid?: unknown; startWhen: string | null; experience: string | null; equipment: unknown; country?: string | null; workplaces?: unknown; remoteScope?: unknown; tzRange?: unknown; cities?: unknown; maxDistanceKm?: unknown; nationalities?: unknown; workCountries?: unknown; relocate?: unknown; relocateCountries?: unknown; relocateWhen?: unknown; visaNeed?: unknown; remoteAbroad?: unknown },
+  a: { goal: string | null; goals?: unknown; goalMain?: string | null; workTypes?: unknown; workTypeMain?: string | null; targetTitles?: unknown; sectorsSeek?: unknown; sectorsAvoid?: unknown; startWhen: string | null; experience: string | null; equipment: unknown; country?: string | null; workplaces?: unknown; remoteScope?: unknown; tzRange?: unknown; cities?: unknown; maxDistanceKm?: unknown; nationalities?: unknown; workCountries?: unknown; relocate?: unknown; relocateCountries?: unknown; relocateWhen?: unknown; visaNeed?: unknown; remoteAbroad?: unknown; seniority?: unknown; educationLevel?: unknown; situation?: unknown; searchingFor?: unknown; minPay?: unknown; noticePeriod?: unknown; schedules?: unknown; companySizes?: unknown; inclusiveHints?: unknown },
+  skills: string[] = [],
 ) {
   const w = WIZARD_V2_COPY[l];
   const goals = goalsOf(a);
@@ -147,6 +151,21 @@ function wizardRows(
   const region = (x: string) => (x === "worldwide" ? w.where.remote.worldwide : x === "EU" || x === "EEA" || x === "SCHENGEN" ? w.where.workAuth.regions[x] : (regionName(x, l) ?? x));
   const list = (xs: string[]) => (xs.length ? xs.map(region).join(", ") : null);
   const graph = { goals, workTypes: types, workplaces: places, cities, country: a.country ?? null, nationalities: nats, workCountries: work };
+  // APP-546 C.
+  const level = asSeniority(a.seniority);
+  const edu = asEducation(a.educationLevel);
+  const sit = asSituation(a.situation);
+  const searching = asSearching(a.searchingFor);
+  const notice = asNotice(a.noticePeriod);
+  const sched = schedulesAnswer(a.schedules);
+  const sizes = asCompanySizes(a.companySizes);
+  const mins = asMinPay(a.minPay);
+  const money = (n: number, cur: string) => new Intl.NumberFormat(l === "en" ? "en-GB" : l === "pt" ? "pt-PT" : "es-ES", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(n);
+  const payParts = WORK_TYPES.filter((k) => mins[k]).map((k) => {
+    const m = mins[k]!;
+    return `${w.workTypes.options[k]}: ${m === "undisclosed" ? w.summary.undisclosed : `${money(m.amount, m.currency)}/${w.pay.period[m.period]}`}`;
+  });
+  const payText = payParts.length ? payParts.join(" · ") : null;
   const at = (section: "search" | "where" | "experience" | "conditions") => appPath(l, `/onboarding?step=${firstStepOf(section, graph) ?? "goals"}`);
   return {
     rows: [
@@ -167,8 +186,22 @@ function wizardRows(
       { label: w.summary.move, value: reloc ? `${w.where.move.relocate[reloc]}${reloc === "countries" && relocTo.length ? `: ${list(relocTo)}` : ""}${reloc !== "no" && relocWhen ? ` · ${w.where.move.when[relocWhen]}` : ""}` : null },
       { label: w.summary.visa, value: visa ? w.where.move.visa[visa] : null },
       { label: w.summary.remoteAbroad, value: typeof a.remoteAbroad === "boolean" ? (a.remoteAbroad ? w.summary.yes : w.summary.no) : null },
+      // APP-546 C · "Experiência" and "Condições".
+      { label: w.summary.seniority, value: level ? w.seniority.options[level] : null },
+      { label: w.summary.skills, value: skills.length ? skills.join(", ") : null },
+      { label: w.summary.education, value: edu ? w.education.options[edu] : null },
+      { label: w.summary.situation, value: sit ? `${w.situation.options[sit]}${searching ? ` · ${w.summary.searching} ${w.situation.searching[searching].toLowerCase()}` : ""}` : null },
+      { label: w.summary.pay, value: payText },
+      { label: w.summary.notice, value: notice ? w.avail.notice[notice] : null },
+      { label: w.summary.schedules, value: sched == null ? null : sched.length ? sched.map((x) => w.avail.schedules[x]).join(", ") : w.summary.schedulesNone },
+      { label: w.summary.companySizes, value: sizes.length ? sizes.map((x) => w.company.options[x]).join(", ") : null },
+      { label: w.summary.inclusive, value: typeof a.inclusiveHints === "boolean" ? (a.inclusiveHints ? w.summary.yes : w.summary.no) : null },
     ],
-    extraLinks: [{ label: `${w.summary.review} · ${w.sections.where}`, href: at("where") }],
+    extraLinks: [
+      { label: `${w.summary.review} · ${w.sections.where}`, href: at("where") },
+      { label: `${w.summary.review} · ${w.sections.experience}`, href: at("experience") },
+      { label: `${w.summary.review} · ${w.sections.conditions}`, href: at("conditions") },
+    ],
     reviewLabel: w.summary.review,
     // Reopens the wizard at the "O que procuras" section (the person can move on to the others from there).
     reviewHref: at("search"),

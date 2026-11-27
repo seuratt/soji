@@ -11,7 +11,9 @@
  *   one), so the wizard cannot be marked finished by jumping to the end.
  *
  * Part A: sections 1–2. Part B: section 3 "Onde e como" (workplace, remote scope, cities, nationalities, where the
- * person may work, relocation and visas, remote abroad). Sections 4–6 keep the APP-544 screens until part C.
+ * person may work, relocation and visas, remote abroad). Part C: section 4 "Experiência" (level and years, skills,
+ * education, current situation), 5 "Condições" (minimum pay per kind of work, availability, equipment, company) and 6
+ * (accessibility, optional, and the result).
  */
 import type { WorkType } from "./profile-wizard";
 import { needsMoveQuestions, type WizardCity, type WorkplaceKind } from "./wizard-where";
@@ -46,18 +48,27 @@ export type StepId =
   | "workAuth"
   | "move"
   | "remoteAbroad"
-  | "experience"
+  | "seniority"
+  | "skills"
+  | "education"
+  | "situation"
+  | "pay"
   | "availability"
-  | "rate"
   | "equipment"
+  | "company"
+  | "access"
   | "result";
 
 type StepDef = { id: StepId; section: SectionId; seconds: number; when?: (a: WizardAnswers) => boolean };
 
-/** Steps that ask an hourly figure or hourly-project gear: only when hourly projects are wanted (or nothing was picked yet). */
+/** Hourly-project gear: when hourly projects are wanted (or nothing was picked yet). */
 const hourlyOrUnset = (a: WizardAnswers) => a.workTypes.length === 0 || a.workTypes.includes("hourly");
 /** Remote questions when remote is among the workplaces, or nothing was picked yet (everyone may work remotely). */
 const remoteOrUnset = (a: WizardAnswers) => !a.workplaces?.length || a.workplaces.includes("REMOTE");
+/** Equipment matters for hourly projects and for remote work (APP-546 C). */
+const gearMatters = (a: WizardAnswers) => hourlyOrUnset(a) || remoteOrUnset(a);
+/** Company size only means something for employers (jobs, part-time, contracts), not for hourly platforms. */
+const employerWork = (a: WizardAnswers) => a.workTypes.length === 0 || a.workTypes.some((w) => w !== "hourly");
 const officeWanted = (a: WizardAnswers) => !!a.workplaces?.some((w) => w === "HYBRID" || w === "ONSITE");
 const moveWanted = (a: WizardAnswers) =>
   needsMoveQuestions({ goals: a.goals, cities: a.cities ?? [], country: a.country ?? null, nationalities: a.nationalities ?? [], workCountries: a.workCountries ?? [] });
@@ -79,10 +90,15 @@ export const STEPS: readonly StepDef[] = [
   { id: "workAuth", section: "where", seconds: 20 },
   { id: "move", section: "where", seconds: 25, when: moveWanted },
   { id: "remoteAbroad", section: "where", seconds: 10, when: remoteOrUnset },
-  { id: "experience", section: "experience", seconds: 10 },
-  { id: "availability", section: "conditions", seconds: 20 },
-  { id: "rate", section: "conditions", seconds: 15, when: hourlyOrUnset },
-  { id: "equipment", section: "conditions", seconds: 12, when: hourlyOrUnset },
+  { id: "seniority", section: "experience", seconds: 15 },
+  { id: "skills", section: "experience", seconds: 30 },
+  { id: "education", section: "experience", seconds: 10 },
+  { id: "situation", section: "experience", seconds: 15 },
+  { id: "pay", section: "conditions", seconds: 30 },
+  { id: "availability", section: "conditions", seconds: 25 },
+  { id: "equipment", section: "conditions", seconds: 12, when: gearMatters },
+  { id: "company", section: "conditions", seconds: 10, when: employerWork },
+  { id: "access", section: "result", seconds: 10 },
   { id: "result", section: "result", seconds: 20 },
 ];
 
@@ -180,7 +196,7 @@ export function stepsDone(stored: Progress, a: WizardAnswers): { done: number; t
 export function fromLegacyStep(wizardStep: number | null | undefined): Progress {
   const k = wizardStep ?? 0;
   if (k >= 10) return DONE;
-  if (k >= 8) return "experience";
+  if (k >= 8) return "seniority";
   if (k >= 5) return "country";
   if (k >= 4) return "languages";
   if (k >= 3) return "roles";
@@ -189,8 +205,10 @@ export function fromLegacyStep(wizardStep: number | null | undefined): Progress 
 }
 
 /** The stored progress of an account: `wizardAt` when set, else the APP-544 counter. */
+/** Step ids of parts A/B that part C replaced (accounts saved mid-wizard keep their place). */
+const RENAMED: Record<string, StepId> = { experience: "seniority", rate: "pay" };
 export const storedProgress = (acc: { wizardAt?: string | null; wizardStep?: number | null }): Progress =>
-  acc.wizardAt === DONE ? DONE : isStepId(acc.wizardAt) ? acc.wizardAt : fromLegacyStep(acc.wizardStep);
+  acc.wizardAt === DONE ? DONE : isStepId(acc.wizardAt) ? acc.wizardAt : acc.wizardAt && RENAMED[acc.wizardAt] ? RENAMED[acc.wizardAt] : fromLegacyStep(acc.wizardStep);
 
 /** onboardingStep for the rest of the App (weekly e-mail ≥ 4, Hoje banner < 5): roles → 3, country → 4, done → 5. Never lowers it. */
 export function legacyOnboarding(progress: Progress, current: number): number {

@@ -1,5 +1,6 @@
 import type { AppLocale } from "./copy";
-import type { Equipment, Experience, Goal, Sector, StartWhen, WorkType } from "./profile-wizard";
+import type { CompanySize, Education, Equipment, Experience, Goal, Notice, Schedule, Searching, Sector, Seniority, Situation, SituationTip, StartWhen, WorkType } from "./profile-wizard";
+import type { PayPeriod } from "./wizard-pay";
 import type { SectionId, StepId } from "./wizard-graph";
 import type { EligibilityReasonCode } from "@/lib/jobs/job-eligibility";
 import type { Relocate, RelocateWhen, TzRange, VisaNeed, WorkplaceKind } from "./wizard-where";
@@ -43,7 +44,15 @@ type W = {
   work: { title: string; body: string; skipNote: string };
   langs: { title: string; body: string };
   country: { title: string; body: string };
-  avail: { title: string; body: string; startLabel: string; start: Record<StartWhen, string> };
+  avail: { title: string; body: string; startLabel: string; start: Record<StartWhen, string>; noticeLabel: string; notice: Record<Notice, string>; schedulesLabel: string; schedules: Record<Schedule, string>; schedulesMeta: string };
+  /** APP-546 C · section 4 "Experiência" and 5 "Condições". */
+  seniority: { title: string; body: string; label: string; options: Record<Seniority, string>; yearsLabel: string };
+  skills: { title: string; body: string; label: string; add: string; remove: string; max: string; none: string; suggestions: string };
+  education: { title: string; body: string; label: string; options: Record<Education, string> };
+  situation: { title: string; body: string; label: string; options: Record<Situation, string>; searchingLabel: string; searching: Record<Searching, string> };
+  pay: { title: string; body: string; kind: Record<WorkType, string>; amountLabel: string; periodLabel: string; currencyLabel: string; period: Record<PayPeriod, string>; undisclosed: string; invalid: string; hint: string };
+  company: { title: string; body: string; label: string; options: Record<CompanySize, string>; meta: Record<CompanySize, string> };
+  access: { title: string; body: string; label: string; yes: string; yesMeta: string; no: string; noMeta: string };
   rate: { title: string; body: string };
   exp: { title: string; body: string; label: string; options: Record<Experience, string> };
   equip: { title: string; body: string; label: string; options: Record<Equipment, string>; none: string };
@@ -63,20 +72,29 @@ type W = {
     pro: string;
     proMeta: string;
     locked: string;
+    kindsTitle: string;
+    kindLine: string;
+    elsewhere: string;
+    alertsLabel: string;
+    alerts: Record<"DAILY" | "WEEKLY" | "OFF", string>;
+    alertsSaved: string;
+    alertsError: string;
   };
   continue: string;
   skip: string;
   finish: string;
   error: string;
   /** Perfil › O que procuras rows and Hoje lines (APP-544: where the answers show). */
-  summary: { goal: string; start: string; experience: string; equipment: string; none: string; review: string; equipNone: string; goals: string; main: string; workTypes: string; titles: string; sectorsSeek: string; sectorsAvoid: string; workplaces: string; remoteScope: string; tz: string; cities: string; nationalities: string; workCountries: string; move: string; visa: string; remoteAbroad: string; yes: string; no: string };
+  summary: { seniority: string; education: string; situation: string; searching: string; skills: string; pay: string; undisclosed: string; notice: string; schedules: string; schedulesNone: string; companySizes: string; inclusive: string; goal: string; start: string; experience: string; equipment: string; none: string; review: string; equipNone: string; goals: string; main: string; workTypes: string; titles: string; sectorsSeek: string; sectorsAvoid: string; workplaces: string; remoteScope: string; tz: string; cities: string; nationalities: string; workCountries: string; move: string; visa: string; remoteAbroad: string; yes: string; no: string };
   today: Record<Goal | "now", string>;
   /** Hoje line for "abroad" with the relocation timeframe. */
   abroadWhen: Record<RelocateWhen, string>;
   applyTask: string;
   applyTaskMeta: string;
   applyTaskCta: string;
-  hints: Record<Equipment, string> & { years: string };
+  hints: Record<Equipment | Schedule, string> & { years: string; degree: string; startNow: string; hours: string; levelSenior: string; levelJunior: string; inclusive: string; pay: string };
+  /** Hoje tip from the situation and the time searching (APP-546 C). */
+  tips: Record<SituationTip, string>;
 };
 
 export const WIZARD_V2_COPY: Record<AppLocale, W> = {
@@ -85,7 +103,7 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
     stepLine: "{section} · step {n} of {total} · {time}",
     minutes: { lessThanOne: "under 1 min left", one: "about 1 min left", many: "about {n} min left" },
     sections: { cv: "Your CV", search: "What you are looking for", where: "Where and how", experience: "Experience", conditions: "Conditions", result: "Your jobs" },
-    stepTitles: { cv: "Your CV", goals: "Your goals", goalMain: "Main goal", workTypes: "Kinds of work", workTypeMain: "Main kind of work", roles: "Roles", sectors: "Sectors", languages: "Languages", country: "Country", workplace: "Workplace", remote: "Remote work", cities: "Cities", nationality: "Nationality", workAuth: "Where you can work", move: "Moving and visas", remoteAbroad: "Working for companies abroad", experience: "Experience", availability: "Availability", rate: "Minimum rate", equipment: "Equipment", result: "Your jobs" },
+    stepTitles: { cv: "Your CV", goals: "Your goals", goalMain: "Main goal", workTypes: "Kinds of work", workTypeMain: "Main kind of work", roles: "Roles", sectors: "Sectors", languages: "Languages", country: "Country", workplace: "Workplace", remote: "Remote work", cities: "Cities", nationality: "Nationality", workAuth: "Where you can work", move: "Moving and visas", remoteAbroad: "Working for companies abroad", seniority: "Level", skills: "Skills", education: "Education", situation: "Your situation", pay: "Minimum pay", availability: "Availability", equipment: "Equipment", company: "Company", access: "Accessibility", result: "Your jobs" },
     fromCv: "From your CV",
     goals: { title: "What do you want from work right now?", body: "Pick all that apply. Today puts the main one first.", label: "Your goals" },
     goalMain: { title: "Which one matters most?", body: "We show this one first on Today. You can change it in Profile.", label: "Main goal" },
@@ -111,10 +129,17 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
     work: { title: "What kind of work?", body: "Up to 5 kinds and your field. This is what matching looks at first.", skipNote: "Without a kind of work we cannot pick jobs for you." },
     langs: { title: "Which languages do you work in?", body: "Many roles need a language at a set level. We only show you the ones you can do." },
     country: { title: "Where do you live?", body: "Some roles only accept some countries. We use it to tell you before you apply." },
-    avail: { title: "How much time do you have?", body: "Hours a week help rank roles; when you want to start shapes Today.", startLabel: "When do you want to start?", start: { now: "Now", month: "This month", later: "No rush" } },
+    avail: { title: "How much time do you have?", body: "Hours a week help rank roles; when you want to start shapes Today.", startLabel: "When do you want to start?", start: { now: "Now", weeks2: "In 2 weeks", month: "Within a month", later: "No rush" }, noticeLabel: "Notice period at your current job", notice: { none: "None", w2: "2 weeks", m1: "1 month", m2: "2 months", m3p: "3 months or more" }, schedulesLabel: "Which schedules are fine for you?", schedules: { weekends: "Weekends", nights: "Nights" }, schedulesMeta: "Roles that require a schedule you did not tick get a note." },
     rate: { title: "What is your minimum rate?", body: "Roles below it go to the end of your list. Leave it empty if you are not sure." },
     exp: { title: "How much work experience do you have?", body: "We compare it with what each job asks and tell you when a role asks for more.", label: "Experience", options: { lt1: "Less than 1 year", y1_3: "1 to 3 years", y3_5: "3 to 5 years", y5p: "More than 5 years" } },
     equip: { title: "What do you have to work with?", body: "Some roles need a headset or a webcam. We warn you on those jobs. Pick all that apply.", label: "Equipment", options: { laptop: "A laptop or computer", internet: "Stable internet", headset: "A headset with a microphone", webcam: "A webcam" }, none: "None of these" },
+    seniority: { title: "What is your level?", body: "We compare it with each role's title and tell you when a role is far from it.", label: "Level", options: { intern: "Intern or trainee", junior: "Junior", mid: "Mid-level", senior: "Senior", lead: "Lead or manager", director: "Director or above" }, yearsLabel: "Years of experience in your field" },
+    skills: { title: "What are your main skills?", body: "Up to 10. They help order your jobs by how close they are to you.", label: "Skills", add: "Add", remove: "Remove {x}", max: "You already have 10 skills. Remove one to add another.", none: "No skills yet", suggestions: "Suggested from your CV and roles" },
+    education: { title: "What is your highest education?", body: "When a role requires a degree above yours, we tell you on that role.", label: "Education", options: { secondary: "Secondary school", vocational: "Vocational or technical", bachelor: "Bachelor's degree", master: "Master's degree", phd: "PhD" } },
+    situation: { title: "What is your situation right now?", body: "Today adapts its tips to it.", label: "Situation", options: { employed: "Working, looking for something else", unemployed: "Not working right now", student: "Studying", returning: "Getting back after a break" }, searchingLabel: "How long have you been looking?", searching: { new: "Just started", m1_3: "1 to 3 months", m3_6: "3 to 6 months", m6p: "More than 6 months" } },
+    pay: { title: "What is the minimum you would accept?", body: "One per kind of work, in the format you think in. Roles that state a salary below it go after the others, with a note. Nothing is hidden.", kind: { fulltime: "Full-time job (gross)", parttime: "Part-time job", contract: "Freelance or contract", hourly: "Hourly projects" }, amountLabel: "Amount", periodLabel: "Per", currencyLabel: "Currency", period: { YEAR: "year", MONTH: "month", DAY: "day", HOUR: "hour" }, undisclosed: "Prefer not to say", invalid: "Write a positive amount, without decimals.", hint: "We only compare when the role states a salary in the same currency." },
+    company: { title: "What kind of company do you prefer?", body: "Pick all that apply. Companies of that kind come first among your fits.", label: "Company", options: { startup: "Startup", scaleup: "Scale-up", established: "Established company or platform" }, meta: { startup: "Small team, early stage", scaleup: "Growing fast", established: "Large platforms and companies" } },
+    access: { title: "Do you want us to point out inclusive employers?", body: "Optional. Only you see this answer and we never share it with companies.", label: "Accessibility", yes: "Yes, show it on the roles", yesMeta: "A note on roles that mention accommodations or inclusion.", no: "No, thanks", noMeta: "Nothing changes in your list." },
     result: {
       title: "Your jobs",
       countOne: "1 open job fits your profile",
@@ -131,25 +156,33 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       pro: "See SOJI Pro",
       proMeta: "Why each job fits you and CV and message with AI.",
       locked: "Fit and eligibility with Pro",
+      kindsTitle: "By kind of work",
+      kindLine: "{kind}: {n}",
+      elsewhere: "+{n} where you would need another country or visa",
+      alertsLabel: "E-mail alerts with new jobs that fit you",
+      alerts: { DAILY: "Every day", WEEKLY: "Once a week", OFF: "Off" },
+      alertsSaved: "Alerts saved.",
+      alertsError: "Could not save the alerts.",
     },
     continue: "Continue",
     skip: "Skip",
     finish: "Go to Today",
     error: "Could not save. Try again.",
-    summary: { goal: "Goal", start: "Start", experience: "Experience", equipment: "Equipment", none: "Not answered", review: "Review answers", equipNone: "None of these", goals: "Goals", main: "main", workTypes: "Kinds of work", titles: "Roles", sectorsSeek: "Sectors I like", sectorsAvoid: "Sectors to avoid", workplaces: "Workplace", remoteScope: "Remote roles open to", tz: "Time zone", cities: "Cities", nationalities: "Nationalities", workCountries: "Can work in", move: "Would move", visa: "Work visa", remoteAbroad: "Remote for companies abroad", yes: "Yes", no: "No" },
+    summary: { seniority: "Level", education: "Education", situation: "Situation", searching: "Looking for", skills: "Skills", pay: "Minimum pay", undisclosed: "Prefer not to say", notice: "Notice period", schedules: "Schedules", schedulesNone: "None of these", companySizes: "Company", inclusive: "Inclusive employers", goal: "Goal", start: "Start", experience: "Experience", equipment: "Equipment", none: "Not answered", review: "Review answers", equipNone: "None of these", goals: "Goals", main: "main", workTypes: "Kinds of work", titles: "Roles", sectorsSeek: "Sectors I like", sectorsAvoid: "Sectors to avoid", workplaces: "Workplace", remoteScope: "Remote roles open to", tz: "Time zone", cities: "Cities", nationalities: "Nationalities", workCountries: "Can work in", move: "Would move", visa: "Work visa", remoteAbroad: "Remote for companies abroad", yes: "Yes", no: "No" },
     today: { extra: "Goal: extra income. A few good roles a week are enough.", stable: "Goal: a stable job. Keep several applications going.", first: "Goal: a first job. Look at roles that say no experience needed.", grow: "Goal: grow in your field. Favour roles a step above your current one.", switch: "Goal: a new field. Look at roles that train you.", return: "Goal: getting back to work. Start with flexible roles and a fresh CV.", abroad: "Goal: work in or for another country. Check visa notes on each role.", explore: "Exploring: save the roles you like to compare them later.", now: "You want to start now: apply to the open jobs that fit you this week." },
     abroadWhen: { now: "You can move right away: roles abroad that fit you show first.", m3: "You could move within 3 months: check the visa notes on each role.", m6: "You could move within 6 months: save roles abroad to compare them.", y1: "You could move within a year: keep an eye on roles abroad." },
     applyTask: "Apply to {n} jobs this week",
     applyTaskMeta: "You said you want to start now · {done} of {n} this week",
     applyTaskCta: "See jobs",
-    hints: { laptop: "This job asks for your own computer; you did not tick it in your set-up.", internet: "This job asks for stable internet; you did not tick it in your set-up.", headset: "This job asks for a headset or microphone; you did not tick it in your set-up.", webcam: "This job asks for a webcam; you did not tick it in your set-up.", years: "This job asks for {asks}+ years of experience; you said {have}." },
+    hints: { inclusive: "This company mentions accommodations or inclusion.", pay: "The stated salary (up to {asks}) is below your minimum ({have}).", degree: "This job requires a {asks}; you said {have}.", startNow: "This job asks to start immediately; you said you start later.", hours: "This job asks for at least {asks} hours a week; you said {have}.", levelSenior: "This looks like a senior role; you said {have}.", levelJunior: "This looks like a junior role or internship; you said {have}.", weekends: "This job asks for weekend work; you did not tick it.", nights: "This job asks for night shifts; you did not tick it.", laptop: "This job asks for your own computer; you did not tick it in your set-up.", internet: "This job asks for stable internet; you did not tick it in your set-up.", headset: "This job asks for a headset or microphone; you did not tick it in your set-up.", webcam: "This job asks for a webcam; you did not tick it in your set-up.", years: "This job asks for {asks}+ years of experience; you said {have}." },
+    tips: { longSearch: "Looking for more than 6 months: a CV check and a few tailored applications a week usually help more than many generic ones.", student: "Studying: look for internships and roles that say no experience needed.", returning: "Getting back to work: flexible roles and an updated CV are a good start.", employed: "You are working: alerts keep you posted without searching every day.", unemployed: "Not working right now: a steady rhythm of applications every week helps." },
   },
   pt: {
     sectionOf: "Secção {n} de {total} · {name}",
     stepLine: "{section} · passo {n} de {total} · {time}",
     minutes: { lessThanOne: "falta menos de 1 min", one: "falta cerca de 1 min", many: "faltam cerca de {n} min" },
     sections: { cv: "O teu CV", search: "O que procuras", where: "Onde e como", experience: "Experiência", conditions: "Condições", result: "As tuas vagas" },
-    stepTitles: { cv: "O teu CV", goals: "Os teus objetivos", goalMain: "Objetivo principal", workTypes: "Tipos de trabalho", workTypeMain: "Tipo principal", roles: "Funções", sectors: "Setores", languages: "Línguas", country: "País", workplace: "Modalidade", remote: "Trabalho remoto", cities: "Cidades", nationality: "Nacionalidade", workAuth: "Onde podes trabalhar", move: "Mudança e vistos", remoteAbroad: "Empresas de outros países", experience: "Experiência", availability: "Disponibilidade", rate: "Tarifa mínima", equipment: "Equipamento", result: "As tuas vagas" },
+    stepTitles: { cv: "O teu CV", goals: "Os teus objetivos", goalMain: "Objetivo principal", workTypes: "Tipos de trabalho", workTypeMain: "Tipo principal", roles: "Funções", sectors: "Setores", languages: "Línguas", country: "País", workplace: "Modalidade", remote: "Trabalho remoto", cities: "Cidades", nationality: "Nacionalidade", workAuth: "Onde podes trabalhar", move: "Mudança e vistos", remoteAbroad: "Empresas de outros países", seniority: "Nível", skills: "Competências", education: "Formação", situation: "A tua situação", pay: "Remuneração mínima", availability: "Disponibilidade", equipment: "Equipamento", company: "Empresa", access: "Acessibilidade", result: "As tuas vagas" },
     fromCv: "Do teu CV",
     goals: { title: "O que queres do trabalho neste momento?", body: "Escolhe todos os que se aplicam. O Hoje mostra primeiro o principal.", label: "Os teus objetivos" },
     goalMain: { title: "Qual é o mais importante?", body: "É o que o Hoje te mostra primeiro. Podes mudar no Perfil.", label: "Objetivo principal" },
@@ -175,10 +208,17 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
     work: { title: "Que tipo de trabalho procuras?", body: "Até 5 tipos e a tua área. É o primeiro critério das vagas para ti.", skipNote: "Sem tipo de trabalho não conseguimos escolher vagas para ti." },
     langs: { title: "Em que línguas trabalhas?", body: "Muitas vagas pedem uma língua num certo nível. Só te mostramos as que consegues fazer." },
     country: { title: "Onde vives?", body: "Algumas vagas só aceitam alguns países. Usamos isto para te avisar antes de te candidatares." },
-    avail: { title: "Quanto tempo tens?", body: "As horas por semana ajudam a ordenar as vagas; quando queres começar decide o que o Hoje te mostra.", startLabel: "Quando queres começar?", start: { now: "Já", month: "Este mês", later: "Sem pressa" } },
+    avail: { title: "Quanto tempo tens?", body: "As horas por semana ajudam a ordenar as vagas; quando queres começar decide o que o Hoje te mostra.", startLabel: "Quando queres começar?", start: { now: "Já", weeks2: "Daqui a 2 semanas", month: "Dentro de um mês", later: "Sem pressa" }, noticeLabel: "Aviso prévio no emprego atual", notice: { none: "Nenhum", w2: "2 semanas", m1: "1 mês", m2: "2 meses", m3p: "3 meses ou mais" }, schedulesLabel: "Que horários aceitas?", schedules: { weekends: "Fins de semana", nights: "Noites" }, schedulesMeta: "As vagas que exigem um horário que não marcaste ficam com uma nota." },
     rate: { title: "Qual é a tua tarifa mínima?", body: "As vagas abaixo dela vão para o fim da tua lista. Deixa vazio se não tiveres a certeza." },
     exp: { title: "Quanta experiência de trabalho tens?", body: "Comparamos com o que cada vaga pede e avisamos-te quando uma pede mais.", label: "Experiência", options: { lt1: "Menos de 1 ano", y1_3: "1 a 3 anos", y3_5: "3 a 5 anos", y5p: "Mais de 5 anos" } },
     equip: { title: "Com que equipamento trabalhas?", body: "Algumas vagas pedem auscultadores ou webcam. Avisamos-te nessas vagas. Escolhe tudo o que tens.", label: "Equipamento", options: { laptop: "Portátil ou computador", internet: "Internet estável", headset: "Auscultadores com microfone", webcam: "Webcam" }, none: "Não tenho nenhum destes" },
+    seniority: { title: "Qual é o teu nível?", body: "Comparamos com o título de cada vaga e avisamos quando uma vaga está longe dele.", label: "Nível", options: { intern: "Estágio", junior: "Júnior", mid: "Intermédio", senior: "Sénior", lead: "Líder ou gestor", director: "Diretor ou acima" }, yearsLabel: "Anos de experiência na tua área" },
+    skills: { title: "Quais são as tuas principais competências?", body: "Até 10. Ajudam a ordenar as vagas pela proximidade ao teu perfil.", label: "Competências", add: "Adicionar", remove: "Remover {x}", max: "Já tens 10 competências. Remove uma para adicionar outra.", none: "Ainda sem competências", suggestions: "Sugestões do teu CV e das funções" },
+    education: { title: "Qual é a tua formação mais alta?", body: "Quando uma vaga exige um grau acima do teu, avisamos nessa vaga.", label: "Formação", options: { secondary: "Ensino secundário", vocational: "Curso profissional ou técnico", bachelor: "Licenciatura", master: "Mestrado", phd: "Doutoramento" } },
+    situation: { title: "Qual é a tua situação neste momento?", body: "O Hoje adapta as dicas a isto.", label: "Situação", options: { employed: "A trabalhar, à procura de outra coisa", unemployed: "Sem trabalho neste momento", student: "A estudar", returning: "A voltar depois de uma pausa" }, searchingLabel: "Há quanto tempo procuras?", searching: { new: "Comecei agora", m1_3: "1 a 3 meses", m3_6: "3 a 6 meses", m6p: "Mais de 6 meses" } },
+    pay: { title: "Qual é o mínimo que aceitas?", body: "Um por tipo de trabalho, no formato em que pensas. As vagas com salário indicado abaixo dele ficam depois das outras, com uma nota. Nada fica escondido.", kind: { fulltime: "Emprego a tempo inteiro (bruto)", parttime: "Part-time", contract: "Freelance ou contrato", hourly: "Projetos à hora" }, amountLabel: "Valor", periodLabel: "Por", currencyLabel: "Moeda", period: { YEAR: "ano", MONTH: "mês", DAY: "dia", HOUR: "hora" }, undisclosed: "Prefiro não dizer", invalid: "Escreve um valor positivo, sem casas decimais.", hint: "Só comparamos quando a vaga indica o salário na mesma moeda." },
+    company: { title: "Que tipo de empresa preferes?", body: "Escolhe todos os que se aplicam. As empresas desse tipo aparecem primeiro entre as vagas que te servem.", label: "Empresa", options: { startup: "Startup", scaleup: "Scale-up", established: "Empresa ou plataforma estabelecida" }, meta: { startup: "Equipa pequena, fase inicial", scaleup: "A crescer depressa", established: "Plataformas e empresas grandes" } },
+    access: { title: "Queres que assinalemos empresas inclusivas?", body: "Opcional. Só tu vês esta resposta e nunca a partilhamos com empresas.", label: "Acessibilidade", yes: "Sim, mostra nas vagas", yesMeta: "Uma nota nas vagas que falam de adaptações ou inclusão.", no: "Não, deixa estar", noMeta: "Nada muda na tua lista." },
     result: {
       title: "As tuas vagas",
       countOne: "1 vaga aberta encaixa no teu perfil",
@@ -195,25 +235,33 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       pro: "Ver o SOJI Pro",
       proMeta: "Porque cada vaga te serve e CV e mensagem com IA.",
       locked: "Compatibilidade e elegibilidade com o Pro",
+      kindsTitle: "Por tipo de trabalho",
+      kindLine: "{kind}: {n}",
+      elsewhere: "+{n} onde precisarias de outro país ou visto",
+      alertsLabel: "Alertas por e-mail com vagas novas que te servem",
+      alerts: { DAILY: "Todos os dias", WEEKLY: "Uma vez por semana", OFF: "Desligados" },
+      alertsSaved: "Alertas guardados.",
+      alertsError: "Não foi possível guardar os alertas.",
     },
     continue: "Continuar",
     skip: "Saltar",
     finish: "Ir para Hoje",
     error: "Não foi possível guardar. Tenta outra vez.",
-    summary: { goal: "Objetivo", start: "Começar", experience: "Experiência", equipment: "Equipamento", none: "Sem resposta", review: "Rever respostas", equipNone: "Nenhum destes", goals: "Objetivos", main: "principal", workTypes: "Tipos de trabalho", titles: "Funções", sectorsSeek: "Setores de que gosto", sectorsAvoid: "Setores a evitar", workplaces: "Modalidade", remoteScope: "Vagas remotas abertas a", tz: "Fuso horário", cities: "Cidades", nationalities: "Nacionalidades", workCountries: "Podes trabalhar em", move: "Mudavas de país", visa: "Visto de trabalho", remoteAbroad: "Remoto para empresas de fora", yes: "Sim", no: "Não" },
+    summary: { seniority: "Nível", education: "Formação", situation: "Situação", searching: "À procura há", skills: "Competências", pay: "Remuneração mínima", undisclosed: "Prefiro não dizer", notice: "Aviso prévio", schedules: "Horários", schedulesNone: "Nenhum destes", companySizes: "Empresa", inclusive: "Empresas inclusivas", goal: "Objetivo", start: "Começar", experience: "Experiência", equipment: "Equipamento", none: "Sem resposta", review: "Rever respostas", equipNone: "Nenhum destes", goals: "Objetivos", main: "principal", workTypes: "Tipos de trabalho", titles: "Funções", sectorsSeek: "Setores de que gosto", sectorsAvoid: "Setores a evitar", workplaces: "Modalidade", remoteScope: "Vagas remotas abertas a", tz: "Fuso horário", cities: "Cidades", nationalities: "Nacionalidades", workCountries: "Podes trabalhar em", move: "Mudavas de país", visa: "Visto de trabalho", remoteAbroad: "Remoto para empresas de fora", yes: "Sim", no: "Não" },
     today: { extra: "Objetivo: rendimento extra. Algumas boas vagas por semana chegam.", stable: "Objetivo: um emprego estável. Mantém várias candidaturas a andar.", first: "Objetivo: primeiro emprego. Procura vagas que digam que não é preciso experiência.", grow: "Objetivo: crescer na tua área. Dá prioridade a vagas um passo acima da tua função.", switch: "Objetivo: área nova. Procura vagas que te dão formação.", return: "Objetivo: voltar ao trabalho. Começa por vagas flexíveis e um CV atualizado.", abroad: "Objetivo: trabalhar de/para outro país. Vê as notas de visto em cada vaga.", explore: "A explorar: guarda as vagas de que gostas para as comparar depois.", now: "Queres começar já: candidata-te esta semana às vagas abertas que te servem." },
     abroadWhen: { now: "Podes mudar-te já: as vagas noutros países que te servem aparecem primeiro.", m3: "Podias mudar-te nos próximos 3 meses: vê as notas de visto em cada vaga.", m6: "Podias mudar-te nos próximos 6 meses: guarda vagas noutros países para as comparar.", y1: "Podias mudar-te no próximo ano: vai acompanhando as vagas noutros países." },
     applyTask: "Candidata-te a {n} vagas esta semana",
     applyTaskMeta: "Disseste que queres começar já · {done} de {n} esta semana",
     applyTaskCta: "Ver vagas",
-    hints: { laptop: "Esta vaga pede computador próprio; não o marcaste na configuração.", internet: "Esta vaga pede internet estável; não a marcaste na configuração.", headset: "Esta vaga pede auscultadores ou microfone; não os marcaste na configuração.", webcam: "Esta vaga pede webcam; não a marcaste na configuração.", years: "Esta vaga pede {asks}+ anos de experiência; disseste {have}." },
+    hints: { inclusive: "Esta empresa fala de adaptações ou inclusão.", pay: "O salário indicado (até {asks}) fica abaixo do teu mínimo ({have}).", degree: "Esta vaga exige {asks}; disseste {have}.", startNow: "Esta vaga pede início imediato; disseste que começas mais tarde.", hours: "Esta vaga pede pelo menos {asks} horas por semana; disseste {have}.", levelSenior: "Parece uma vaga sénior; disseste {have}.", levelJunior: "Parece uma vaga júnior ou de estágio; disseste {have}.", weekends: "Esta vaga pede trabalho ao fim de semana; não o marcaste.", nights: "Esta vaga pede turnos da noite; não os marcaste.", laptop: "Esta vaga pede computador próprio; não o marcaste na configuração.", internet: "Esta vaga pede internet estável; não a marcaste na configuração.", headset: "Esta vaga pede auscultadores ou microfone; não os marcaste na configuração.", webcam: "Esta vaga pede webcam; não a marcaste na configuração.", years: "Esta vaga pede {asks}+ anos de experiência; disseste {have}." },
+    tips: { longSearch: "À procura há mais de 6 meses: um CV check e poucas candidaturas bem adaptadas por semana costumam ajudar mais do que muitas genéricas.", student: "A estudar: procura estágios e vagas que digam que não é preciso experiência.", returning: "A voltar ao trabalho: vagas flexíveis e um CV atualizado são um bom começo.", employed: "Estás a trabalhar: os alertas avisam-te sem teres de procurar todos os dias.", unemployed: "Sem trabalho neste momento: um ritmo certo de candidaturas todas as semanas ajuda." },
   },
   es: {
     sectionOf: "Sección {n} de {total} · {name}",
     stepLine: "{section} · paso {n} de {total} · {time}",
     minutes: { lessThanOne: "falta menos de 1 min", one: "falta 1 min aprox.", many: "faltan {n} min aprox." },
     sections: { cv: "Tu CV", search: "Qué buscas", where: "Dónde y cómo", experience: "Experiencia", conditions: "Condiciones", result: "Tus vacantes" },
-    stepTitles: { cv: "Tu CV", goals: "Tus objetivos", goalMain: "Objetivo principal", workTypes: "Tipos de trabajo", workTypeMain: "Tipo principal", roles: "Puestos", sectors: "Sectores", languages: "Idiomas", country: "País", workplace: "Modalidad", remote: "Trabajo remoto", cities: "Ciudades", nationality: "Nacionalidad", workAuth: "Dónde puedes trabajar", move: "Mudanza y visados", remoteAbroad: "Empresas de otros países", experience: "Experiencia", availability: "Disponibilidad", rate: "Tarifa mínima", equipment: "Equipo", result: "Tus vacantes" },
+    stepTitles: { cv: "Tu CV", goals: "Tus objetivos", goalMain: "Objetivo principal", workTypes: "Tipos de trabajo", workTypeMain: "Tipo principal", roles: "Puestos", sectors: "Sectores", languages: "Idiomas", country: "País", workplace: "Modalidad", remote: "Trabajo remoto", cities: "Ciudades", nationality: "Nacionalidad", workAuth: "Dónde puedes trabajar", move: "Mudanza y visados", remoteAbroad: "Empresas de otros países", seniority: "Nivel", skills: "Competencias", education: "Formación", situation: "Tu situación", pay: "Remuneración mínima", availability: "Disponibilidad", equipment: "Equipo", company: "Empresa", access: "Accesibilidad", result: "Tus vacantes" },
     fromCv: "De tu CV",
     goals: { title: "¿Qué quieres del trabajo ahora mismo?", body: "Elige todos los que apliquen. Hoy muestra primero el principal.", label: "Tus objetivos" },
     goalMain: { title: "¿Cuál es el más importante?", body: "Es lo que Hoy te muestra primero. Puedes cambiarlo en Perfil.", label: "Objetivo principal" },
@@ -239,10 +287,17 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
     work: { title: "¿Qué tipo de trabajo buscas?", body: "Hasta 5 tipos y tu área. Es el primer criterio de las vacantes para ti.", skipNote: "Sin tipo de trabajo no podemos elegir vacantes para ti." },
     langs: { title: "¿En qué idiomas trabajas?", body: "Muchas vacantes piden un idioma a cierto nivel. Solo te mostramos las que puedes hacer." },
     country: { title: "¿Dónde vives?", body: "Algunas vacantes solo aceptan algunos países. Lo usamos para avisarte antes de postularte." },
-    avail: { title: "¿Cuánto tiempo tienes?", body: "Las horas por semana ayudan a ordenar las vacantes; cuándo quieres empezar decide qué te muestra Hoy.", startLabel: "¿Cuándo quieres empezar?", start: { now: "Ya", month: "Este mes", later: "Sin prisa" } },
+    avail: { title: "¿Cuánto tiempo tienes?", body: "Las horas por semana ayudan a ordenar las vacantes; cuándo quieres empezar decide qué te muestra Hoy.", startLabel: "¿Cuándo quieres empezar?", start: { now: "Ya", weeks2: "En 2 semanas", month: "Dentro de un mes", later: "Sin prisa" }, noticeLabel: "Preaviso en tu empleo actual", notice: { none: "Ninguno", w2: "2 semanas", m1: "1 mes", m2: "2 meses", m3p: "3 meses o más" }, schedulesLabel: "¿Qué horarios aceptas?", schedules: { weekends: "Fines de semana", nights: "Noches" }, schedulesMeta: "Las vacantes que exigen un horario que no marcaste llevan una nota." },
     rate: { title: "¿Cuál es tu tarifa mínima?", body: "Las vacantes por debajo van al final de tu lista. Déjalo vacío si no estás seguro." },
     exp: { title: "¿Cuánta experiencia laboral tienes?", body: "La comparamos con lo que pide cada vacante y te avisamos cuando una pide más.", label: "Experiencia", options: { lt1: "Menos de 1 año", y1_3: "De 1 a 3 años", y3_5: "De 3 a 5 años", y5p: "Más de 5 años" } },
     equip: { title: "¿Con qué equipo trabajas?", body: "Algunas vacantes piden auriculares o webcam. Te avisamos en esas vacantes. Elige todo lo que tienes.", label: "Equipo", options: { laptop: "Portátil u ordenador", internet: "Internet estable", headset: "Auriculares con micrófono", webcam: "Webcam" }, none: "No tengo ninguno de estos" },
+    seniority: { title: "¿Cuál es tu nivel?", body: "Lo comparamos con el título de cada vacante y te avisamos cuando una vacante está lejos de él.", label: "Nivel", options: { intern: "Prácticas", junior: "Júnior", mid: "Intermedio", senior: "Sénior", lead: "Líder o mánager", director: "Director o superior" }, yearsLabel: "Años de experiencia en tu área" },
+    skills: { title: "¿Cuáles son tus principales competencias?", body: "Hasta 10. Ayudan a ordenar las vacantes por cercanía a tu perfil.", label: "Competencias", add: "Añadir", remove: "Quitar {x}", max: "Ya tienes 10 competencias. Quita una para añadir otra.", none: "Aún sin competencias", suggestions: "Sugerencias de tu CV y de los puestos" },
+    education: { title: "¿Cuál es tu formación más alta?", body: "Cuando una vacante exige un título por encima del tuyo, te avisamos en esa vacante.", label: "Formación", options: { secondary: "Bachillerato", vocational: "Formación profesional", bachelor: "Grado universitario", master: "Máster", phd: "Doctorado" } },
+    situation: { title: "¿Cuál es tu situación ahora?", body: "Hoy adapta sus consejos a esto.", label: "Situación", options: { employed: "Trabajando, buscando otra cosa", unemployed: "Sin trabajo ahora mismo", student: "Estudiando", returning: "Volviendo después de una pausa" }, searchingLabel: "¿Cuánto tiempo llevas buscando?", searching: { new: "Acabo de empezar", m1_3: "1 a 3 meses", m3_6: "3 a 6 meses", m6p: "Más de 6 meses" } },
+    pay: { title: "¿Cuál es el mínimo que aceptas?", body: "Uno por tipo de trabajo, en el formato en que piensas. Las vacantes con un salario indicado por debajo quedan después de las demás, con una nota. Nada queda oculto.", kind: { fulltime: "Empleo a tiempo completo (bruto)", parttime: "Media jornada", contract: "Freelance o contrato", hourly: "Proyectos por horas" }, amountLabel: "Importe", periodLabel: "Por", currencyLabel: "Moneda", period: { YEAR: "año", MONTH: "mes", DAY: "día", HOUR: "hora" }, undisclosed: "Prefiero no decirlo", invalid: "Escribe un importe positivo, sin decimales.", hint: "Solo comparamos cuando la vacante indica el salario en la misma moneda." },
+    company: { title: "¿Qué tipo de empresa prefieres?", body: "Elige todos los que apliquen. Las empresas de ese tipo aparecen primero entre las vacantes que te sirven.", label: "Empresa", options: { startup: "Startup", scaleup: "Scale-up", established: "Empresa o plataforma consolidada" }, meta: { startup: "Equipo pequeño, fase inicial", scaleup: "Creciendo rápido", established: "Plataformas y empresas grandes" } },
+    access: { title: "¿Quieres que señalemos empresas inclusivas?", body: "Opcional. Solo tú ves esta respuesta y nunca la compartimos con empresas.", label: "Accesibilidad", yes: "Sí, muéstralo en las vacantes", yesMeta: "Una nota en las vacantes que hablan de adaptaciones o inclusión.", no: "No, gracias", noMeta: "Nada cambia en tu lista." },
     result: {
       title: "Tus vacantes",
       countOne: "1 vacante abierta encaja con tu perfil",
@@ -259,17 +314,25 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       pro: "Ver SOJI Pro",
       proMeta: "Por qué te sirve cada vacante y CV y mensaje con IA.",
       locked: "Compatibilidad y elegibilidad con Pro",
+      kindsTitle: "Por tipo de trabajo",
+      kindLine: "{kind}: {n}",
+      elsewhere: "+{n} donde necesitarías otro país o visado",
+      alertsLabel: "Alertas por e-mail con vacantes nuevas que te sirven",
+      alerts: { DAILY: "Cada día", WEEKLY: "Una vez por semana", OFF: "Desactivadas" },
+      alertsSaved: "Alertas guardadas.",
+      alertsError: "No se pudieron guardar las alertas.",
     },
     continue: "Continuar",
     skip: "Saltar",
     finish: "Ir a Hoy",
     error: "No se pudo guardar. Inténtalo de nuevo.",
-    summary: { goal: "Objetivo", start: "Empezar", experience: "Experiencia", equipment: "Equipo", none: "Sin respuesta", review: "Revisar respuestas", equipNone: "Ninguno de estos", goals: "Objetivos", main: "principal", workTypes: "Tipos de trabajo", titles: "Puestos", sectorsSeek: "Sectores que me gustan", sectorsAvoid: "Sectores a evitar", workplaces: "Modalidad", remoteScope: "Vacantes remotas abiertas a", tz: "Huso horario", cities: "Ciudades", nationalities: "Nacionalidades", workCountries: "Puedes trabajar en", move: "Te mudarías", visa: "Visado de trabajo", remoteAbroad: "Remoto para empresas de fuera", yes: "Sí", no: "No" },
+    summary: { seniority: "Nivel", education: "Formación", situation: "Situación", searching: "Buscando desde hace", skills: "Competencias", pay: "Remuneración mínima", undisclosed: "Prefiero no decirlo", notice: "Preaviso", schedules: "Horarios", schedulesNone: "Ninguno de estos", companySizes: "Empresa", inclusive: "Empresas inclusivas", goal: "Objetivo", start: "Empezar", experience: "Experiencia", equipment: "Equipo", none: "Sin respuesta", review: "Revisar respuestas", equipNone: "Ninguno de estos", goals: "Objetivos", main: "principal", workTypes: "Tipos de trabajo", titles: "Puestos", sectorsSeek: "Sectores que me gustan", sectorsAvoid: "Sectores a evitar", workplaces: "Modalidad", remoteScope: "Vacantes remotas abiertas a", tz: "Huso horario", cities: "Ciudades", nationalities: "Nacionalidades", workCountries: "Puedes trabajar en", move: "Te mudarías", visa: "Visado de trabajo", remoteAbroad: "Remoto para empresas de fuera", yes: "Sí", no: "No" },
     today: { extra: "Objetivo: ingreso extra. Unas pocas buenas vacantes por semana bastan.", stable: "Objetivo: un empleo estable. Mantén varias candidaturas en marcha.", first: "Objetivo: primer empleo. Busca vacantes que digan que no hace falta experiencia.", grow: "Objetivo: crecer en tu área. Prioriza vacantes un paso por encima de tu puesto.", switch: "Objetivo: área nueva. Busca vacantes que te formen.", return: "Objetivo: volver a trabajar. Empieza por vacantes flexibles y un CV actualizado.", abroad: "Objetivo: trabajar en/para otro país. Mira las notas de visado en cada vacante.", explore: "Explorando: guarda las vacantes que te gusten para compararlas después.", now: "Quieres empezar ya: postúlate esta semana a las vacantes abiertas que te sirven." },
     abroadWhen: { now: "Puedes mudarte ya: las vacantes en otros países que te sirven salen primero.", m3: "Podrías mudarte en 3 meses: mira las notas de visado en cada vacante.", m6: "Podrías mudarte en 6 meses: guarda vacantes en otros países para compararlas.", y1: "Podrías mudarte en un año: sigue las vacantes en otros países." },
     applyTask: "Postúlate a {n} vacantes esta semana",
     applyTaskMeta: "Dijiste que quieres empezar ya · {done} de {n} esta semana",
     applyTaskCta: "Ver vacantes",
-    hints: { laptop: "Esta vacante pide ordenador propio; no lo marcaste en la configuración.", internet: "Esta vacante pide internet estable; no lo marcaste en la configuración.", headset: "Esta vacante pide auriculares o micrófono; no los marcaste en la configuración.", webcam: "Esta vacante pide webcam; no la marcaste en la configuración.", years: "Esta vacante pide {asks}+ años de experiencia; dijiste {have}." },
+    hints: { inclusive: "Esta empresa habla de adaptaciones o inclusión.", pay: "El salario indicado (hasta {asks}) queda por debajo de tu mínimo ({have}).", degree: "Esta vacante exige {asks}; dijiste {have}.", startNow: "Esta vacante pide incorporación inmediata; dijiste que empiezas más tarde.", hours: "Esta vacante pide al menos {asks} horas por semana; dijiste {have}.", levelSenior: "Parece una vacante sénior; dijiste {have}.", levelJunior: "Parece una vacante júnior o de prácticas; dijiste {have}.", weekends: "Esta vacante pide trabajar el fin de semana; no lo marcaste.", nights: "Esta vacante pide turnos de noche; no los marcaste.", laptop: "Esta vacante pide ordenador propio; no lo marcaste en la configuración.", internet: "Esta vacante pide internet estable; no lo marcaste en la configuración.", headset: "Esta vacante pide auriculares o micrófono; no los marcaste en la configuración.", webcam: "Esta vacante pide webcam; no la marcaste en la configuración.", years: "Esta vacante pide {asks}+ años de experiencia; dijiste {have}." },
+    tips: { longSearch: "Buscando desde hace más de 6 meses: un CV check y pocas candidaturas bien adaptadas por semana suelen ayudar más que muchas genéricas.", student: "Estudiando: busca prácticas y vacantes que digan que no hace falta experiencia.", returning: "Volviendo a trabajar: vacantes flexibles y un CV actualizado son un buen comienzo.", employed: "Estás trabajando: las alertas te avisan sin buscar cada día.", unemployed: "Sin trabajo ahora mismo: un ritmo constante de candidaturas cada semana ayuda." },
   },
 };

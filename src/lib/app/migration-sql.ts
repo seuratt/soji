@@ -244,6 +244,16 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "ProProfile", column: "relocateWhen", sql: "ALTER TABLE `ProProfile` ADD COLUMN `relocateWhen` VARCHAR(8) NULL" },
   { kind: "column", table: "ProProfile", column: "visaNeed", sql: "ALTER TABLE `ProProfile` ADD COLUMN `visaNeed` VARCHAR(8) NULL" },
   { kind: "column", table: "ProProfile", column: "remoteAbroad", sql: "ALTER TABLE `ProProfile` ADD COLUMN `remoteAbroad` BOOLEAN NULL" },
+  // APP-546 C · wizard "Experiência" and "Condições" (prisma/migrations/20261128210000_profile_wizard_conditions).
+  { kind: "column", table: "ProProfile", column: "seniority", sql: "ALTER TABLE `ProProfile` ADD COLUMN `seniority` VARCHAR(12) NULL" },
+  { kind: "column", table: "ProProfile", column: "educationLevel", sql: "ALTER TABLE `ProProfile` ADD COLUMN `educationLevel` VARCHAR(12) NULL" },
+  { kind: "column", table: "ProProfile", column: "situation", sql: "ALTER TABLE `ProProfile` ADD COLUMN `situation` VARCHAR(12) NULL" },
+  { kind: "column", table: "ProProfile", column: "searchingFor", sql: "ALTER TABLE `ProProfile` ADD COLUMN `searchingFor` VARCHAR(8) NULL" },
+  { kind: "column", table: "ProProfile", column: "minPay", sql: "ALTER TABLE `ProProfile` ADD COLUMN `minPay` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "noticePeriod", sql: "ALTER TABLE `ProProfile` ADD COLUMN `noticePeriod` VARCHAR(8) NULL" },
+  { kind: "column", table: "ProProfile", column: "schedules", sql: "ALTER TABLE `ProProfile` ADD COLUMN `schedules` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "companySizes", sql: "ALTER TABLE `ProProfile` ADD COLUMN `companySizes` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "inclusiveHints", sql: "ALTER TABLE `ProProfile` ADD COLUMN `inclusiveHints` BOOLEAN NULL" },
   // APP-547 · structured facts on Tech & Startups roles (prisma/migrations/20261128120000_job_facts; site table, MySQL only).
   { kind: "column", table: "TechJob", column: "facts", sql: "ALTER TABLE `TechJob` ADD COLUMN `facts` JSON NULL" },
 ];

@@ -22,6 +22,7 @@ vi.mock("@/lib/app/entitlements-server", () => ({
 
 import { prisma } from "@/lib/prisma";
 import { saveWizardAnswers, setWizardProgress, wizardResult } from "./app-onboarding";
+import { jobWorkTypes } from "@/lib/app/job-work-types";
 import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { forYouCandidates, pickForYou } from "@/lib/app/for-you-pick";
 import { exportAccount } from "@/lib/app/account-data";
@@ -53,8 +54,8 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     expect(await setWizardProgress("roles")).toEqual({ ok: true });
     const a = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardAt: true, wizardStep: true, onboardingStep: true } });
     expect(a).toEqual({ wizardAt: "roles", wizardStep: 4, onboardingStep: 3 });
-    // APP-546 B: section 3 sits between country and experience (workplace, remote, nationality, workAuth, remote abroad).
-    for (const s of ["languages", "country", "remote", "workAuth", "experience", "rate", "equipment"]) expect(await setWizardProgress(s)).toEqual({ ok: true });
+    // APP-546 B/C: section 3 (where) then 4 (experience), 5 (conditions), 6 (access, result); two visible steps at a time.
+    for (const s of ["languages", "country", "remote", "workAuth", "seniority", "education", "situation", "availability", "company", "result"]) expect(await setWizardProgress(s)).toEqual({ ok: true });
     expect(await setWizardProgress("done")).toEqual({ ok: true });
     const b = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardAt: true, onboardingStep: true } });
     expect(b).toEqual({ wizardAt: "done", onboardingStep: 5 });
@@ -170,5 +171,71 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     expect(await saveWizardAnswers({ relocate: "no" })).toEqual({ ok: true });
     const q = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { relocate: true, relocateWhen: true, visaNeed: true } });
     expect(q).toEqual({ relocate: "no", relocateWhen: null, visaNeed: "sponsor" });
+  });
+  it("APP-546 C · experience and conditions: validated, partial; min pay per kind in its own formats; skills capped", async () => {
+    // Pay: a format the kind does not use, or a currency outside the list, is refused.
+    expect(await saveWizardAnswers({ minPay: { hourly: { amount: 20, period: "MONTH", currency: "USD" } } })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveWizardAnswers({ minPay: { fulltime: { amount: 30000, period: "YEAR", currency: "XYZ" } } })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveWizardAnswers({ seniority: "boss" })).toEqual({ ok: false, error: "invalid" });
+    expect(
+      await saveWizardAnswers({
+        seniority: "senior",
+        educationLevel: "master",
+        situation: "employed",
+        searchingFor: "m1_3",
+        noticePeriod: "m1",
+        schedules: ["weekends"],
+        companySizes: ["startup", "scaleup"],
+        inclusiveHints: true,
+        minPay: { fulltime: { amount: 36000, period: "YEAR", currency: "EUR" }, hourly: { amount: 18, period: "HOUR", currency: "USD" }, parttime: "undisclosed" },
+      }),
+    ).toEqual({ ok: true });
+    const p = await prisma.proProfile.findUnique({ where: { accountId: id } });
+    const json = (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v);
+    expect(p).toMatchObject({ seniority: "senior", educationLevel: "master", situation: "employed", searchingFor: "m1_3", noticePeriod: "m1", inclusiveHints: true, minHourlyUsd: 18 });
+    expect(json(p?.schedules)).toEqual(["weekends"]);
+    expect(json(p?.companySizes)).toEqual(["startup", "scaleup"]);
+    expect(json(p?.minPay)).toEqual({ fulltime: { amount: 36000, period: "YEAR", currency: "EUR" }, hourly: { amount: 18, period: "HOUR", currency: "USD" }, parttime: "undisclosed" });
+    // Partial: other answers stay.
+    expect(await saveWizardAnswers({ schedules: [] })).toEqual({ ok: true });
+    const q = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { seniority: true, schedules: true } });
+    expect({ ...q, schedules: json(q?.schedules) }).toEqual({ seniority: "senior", schedules: [] });
+    // "Prefiro não dizer" on the hourly minimum clears the engine's hourly floor.
+    expect(await saveWizardAnswers({ minPay: { hourly: "undisclosed" } })).toEqual({ ok: true });
+    expect((await prisma.proProfile.findUnique({ where: { accountId: id }, select: { minHourlyUsd: true } }))?.minHourlyUsd).toBeNull();
+    // Skills: replace the list, at most 10, duplicates dropped.
+    const many = Array.from({ length: 14 }, (_, i) => `Skill ${i}`);
+    expect(await saveWizardAnswers({ skills: ["Figma", "figma", ...many] })).toEqual({ ok: true });
+    let names = (await prisma.proSkill.findMany({ where: { accountId: id }, select: { name: true } })).map((s) => s.name);
+    expect(names).toHaveLength(10);
+    expect(names).toContain("Figma");
+    expect(await saveWizardAnswers({ skills: ["SQL"] })).toEqual({ ok: true });
+    names = (await prisma.proSkill.findMany({ where: { accountId: id }, select: { name: true } })).map((s) => s.name);
+    expect(names).toEqual(["SQL"]);
+    const payload = JSON.stringify(await exportAccount(id));
+    expect(payload).toContain('"seniority":"senior"');
+    expect(payload).toContain('"minPay":');
+    await prisma.proSkill.deleteMany({ where: { accountId: id } });
+  });
+
+  it("APP-546 C · result per kind: each count equals the Vagas fits of that kind; +N elsewhere = matched rows outside the person's work countries", async () => {
+    await prisma.proProfile.update({ where: { accountId: id }, data: { workTypes: ["hourly", "fulltime"], workTypeMain: "hourly", workCountries: ["PT"], visaNeed: null, relocate: "no" } });
+    const r = await wizardResult("pt");
+    const rows = await allJobsForAccount(id, "pt", { scored: true });
+    const fits = forYouCandidates(rows);
+    expect(r?.count).toBe(fits.length);
+    expect(r?.main).toBe("hourly");
+    expect(r?.kinds.map((k) => k.kind)).toEqual(["hourly", "fulltime"]);
+    for (const k of r?.kinds ?? []) {
+      expect(k.count).toBe(fits.filter((j) => (jobWorkTypes(j) ?? []).includes(k.kind)).length);
+    }
+    // Top 3 come from the principal kind.
+    for (const j of r?.jobs ?? []) expect(jobWorkTypes(fits.find((f) => f.slug === j.slug)!) ?? []).toContain("hourly");
+    // Alerts: paid can choose; the frequency is read back.
+    expect(r?.alerts.can).toBe(true);
+    user.paid = false;
+    expect((await wizardResult("pt"))?.alerts.can).toBe(false);
+    user.paid = true;
+    await prisma.proProfile.update({ where: { accountId: id }, data: { workTypes: [], workTypeMain: null, workCountries: [] } });
   });
 });

@@ -763,6 +763,21 @@ model ProProfile {
   visaNeed          String?  @db.VarChar(8)
   /// APP-546 B: accepts remote work for companies abroad as a contractor / through an EOR.
   remoteAbroad      Boolean?
+  /// APP-546 C wizard "Experiência": level (intern | junior | mid | senior | lead | director) → job panel hint, ordering text; highest education (secondary | vocational | bachelor | master | phd) → degree hint.
+  seniority         String?  @db.VarChar(12)
+  educationLevel    String?  @db.VarChar(12)
+  /// APP-546 C: current situation (employed | unemployed | student | returning) and time searching (new | m1_3 | m3_6 | m6p). Hoje tip.
+  situation         String?  @db.VarChar(12)
+  searchingFor      String?  @db.VarChar(8)
+  /// APP-546 C "Condições": minimum pay per kind of work {fulltime|parttime|contract|hourly: {amount, period, currency} | "undisclosed"}. Vagas order, job panel note.
+  minPay            Json?
+  /// APP-546 C: notice period (none | w2 | m1 | m2 | m3p) and schedules accepted (["weekends","nights"]). Job panel hints.
+  noticePeriod      String?  @db.VarChar(8)
+  schedules         Json?
+  /// APP-546 C: company sizes preferred (startup | scaleup | established). Vagas order (Tech & Startups boards vs the platforms).
+  companySizes      Json?
+  /// APP-546 C: optional, only for the person: show when a posting mentions accommodations or inclusion. Never shared.
+  inclusiveHints    Boolean?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }

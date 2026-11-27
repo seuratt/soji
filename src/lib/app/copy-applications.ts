@@ -53,6 +53,10 @@ type C = {
     reminderWhat: string;
     remove: string;
     moved: string;
+    /** Bug 27/11: moving to "A trabalhar" adds the project under its platform in Dinheiro. */
+    addedToPlatform: string;
+    addedNoPlatform: string;
+    seeInMoney: string;
     removed: string;
     noReply: string;
     event: { INTERVIEW: string; TEST: string };
@@ -174,6 +178,9 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       reminderWhat: "Follow up: {t}",
       remove: "Delete",
       moved: "Moved to {s}",
+      addedToPlatform: "Added to {p} in Money",
+      addedNoPlatform: "Added to the projects without a platform",
+      seeInMoney: "See",
       removed: "Application deleted",
       noReply: "No reply for {n} days",
       event: { INTERVIEW: "Interview · {when}", TEST: "Test · {when}" },
@@ -308,6 +315,9 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       reminderWhat: "Seguimento: {t}",
       remove: "Apagar",
       moved: "Movida para {s}",
+      addedToPlatform: "Adicionado a {p} em Dinheiro",
+      addedNoPlatform: "Adicionado aos trabalhos sem plataforma",
+      seeInMoney: "Ver",
       removed: "Candidatura apagada",
       noReply: "Sem resposta há {n} dias",
       event: { INTERVIEW: "Entrevista · {when}", TEST: "Teste · {when}" },
@@ -442,6 +452,9 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       reminderWhat: "Seguimiento: {t}",
       remove: "Eliminar",
       moved: "Movida a {s}",
+      addedToPlatform: "Añadido a {p} en Dinero",
+      addedNoPlatform: "Añadido a los trabajos sin plataforma",
+      seeInMoney: "Ver",
       removed: "Candidatura eliminada",
       noReply: "Sin respuesta desde hace {n} días",
       event: { INTERVIEW: "Entrevista · {when}", TEST: "Prueba · {when}" },

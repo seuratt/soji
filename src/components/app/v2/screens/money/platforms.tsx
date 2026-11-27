@@ -14,7 +14,7 @@ import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { useCapture } from "@/components/app/v2/capture/capture-provider";
 import { fmtHours, fmtMoney } from "@/lib/app/format";
 import { REAL_HOURLY_HELP, REAL_HOURLY_MISSING_FX } from "@/lib/app/money";
-import { NO_PLATFORM_KEY, monthMinutes, pulsePending, resolvePlatformParam, stageTone } from "@/lib/app/platforms-v2";
+import { NO_PLATFORM_KEY, activeProjectsMeta, monthMinutes, pulsePending, resolvePlatformParam, stageTone } from "@/lib/app/platforms-v2";
 import type { PanelRow } from "@/lib/app/platforms";
 import type { PulseRowV2 } from "@/lib/app/money-platforms-load";
 import type { MoneyPlatformsCopy } from "@/lib/app/copy-money-platforms";
@@ -250,6 +250,8 @@ function PlatformRow({
       {row.stage ? pc.stages[row.stage] : pc.noStage}
     </Chip>,
   ];
+  const projects = activeProjectsMeta(row.activeWorks, c);
+  if (projects) meta.push(projects);
   if (row.rateCents != null) meta.push(fill(c.rateMeta, { r: `${fmtMoney(row.rateCents, row.currency, locale)}/h` }));
   if (row.minutes > 0) meta.push(fill(c.hoursMeta, { h: fmtHours(row.minutes, locale) }));
   if (row.pendingCents > 0) meta.push(<span key="p" className="text-v2-warn">{fill(c.pendingMeta, { a: fmtMoney(row.pendingCents, base, locale) })}</span>);

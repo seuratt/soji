@@ -55,6 +55,10 @@ export async function platformPanelData(key: string): Promise<({ ok: true } & Pl
   const entries = mine.length
     ? await appDb().finEntry.findMany({ where: { accountId: a.id, kind: "INCOME", workId: { in: mine.map((w) => w.id) } }, select: { workId: true, date: true, amountBaseCents: true, baseCurrency: true } })
     : [];
+  // Bug 27/11: name the application a work came from (moved to "A trabalhar"), so the project is recognisable here.
+  const appIds = mine.map((w) => w.applicationId).filter((x): x is string => !!x);
+  const apps = appIds.length ? await appDb().proApplication.findMany({ where: { accountId: a.id, id: { in: appIds } }, select: { id: true, title: true } }) : [];
+  const appTitle = new Map(apps.map((x) => [x.id, x.title]));
   const p = k === NO_PLATFORM_KEY ? null : (platforms.find((x) => platformKey(x.name) === k) ?? null);
   return {
     ok: true,
@@ -79,6 +83,7 @@ export async function platformPanelData(key: string): Promise<({ ok: true } & Pl
         monthCents: of.filter((e) => e.date >= from && e.date < to).reduce((s, e) => s + (e.amountBaseCents ?? 0), 0),
         totalCents: of.reduce((s, e) => s + (e.amountBaseCents ?? 0), 0),
         missingFx: linked.length - of.length,
+        fromApplication: w.applicationId ? (appTitle.get(w.applicationId) ?? null) : null,
       };
     }),
     sessions: sessions.map((s) => ({ id: s.id, date: s.date.toISOString().slice(0, 10), minutes: s.minutes, note: s.note })),

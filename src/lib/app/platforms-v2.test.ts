@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_PLATFORM_KEY, monthMinutes, panelWorks, pulsePending, resolvePlatformParam, stageTone } from "./platforms-v2";
+import { NO_PLATFORM_KEY, activeProjectsMeta, fromApplicationMeta, monthMinutes, panelWorks, pulsePending, resolvePlatformParam, stageTone, workingToastTarget } from "./platforms-v2";
 import { dedupeSessions, sessionDupKey } from "./platforms";
 import { workDatesOk } from "./work";
 import { importableSessions } from "@/components/app/v2/screens/money/hours-import";
@@ -89,5 +89,30 @@ describe("Dinheiro › Plataformas v2 (APP-528)", () => {
       expect(c.pulse.meta).toMatch(/5/);
       expect(c.pulse.meta.toLowerCase()).not.toMatch(/anón|anon|nunca com nome|never names|nunca nombres/);
     }
+  });
+});
+
+describe("projects moved to A trabalhar are visible (bug 27/11)", () => {
+  it("platform row meta counts active projects, singular and plural, in every locale", () => {
+    expect(activeProjectsMeta(0, MONEY_PLATFORMS_COPY.pt)).toBeNull();
+    expect(activeProjectsMeta(1, MONEY_PLATFORMS_COPY.pt)).toBe("1 projeto ativo");
+    expect(activeProjectsMeta(3, MONEY_PLATFORMS_COPY.pt)).toBe("3 projetos ativos");
+    expect(activeProjectsMeta(1, MONEY_PLATFORMS_COPY.en)).toBe("1 active project");
+    expect(activeProjectsMeta(2, MONEY_PLATFORMS_COPY.en)).toBe("2 active projects");
+    expect(activeProjectsMeta(1, MONEY_PLATFORMS_COPY.es)).toBe("1 proyecto activo");
+    expect(activeProjectsMeta(4, MONEY_PLATFORMS_COPY.es)).toBe("4 proyectos activos");
+  });
+  it("names the source application only when it differs from the work title", () => {
+    const c = MONEY_PLATFORMS_COPY.pt.panel;
+    expect(fromApplicationMeta("Rater", null, c)).toBeNull();
+    expect(fromApplicationMeta("Rater", "Rater ", c)).toBe("da tua candidatura");
+    expect(fromApplicationMeta("Rater PT", "Search Quality Rater", c)).toBe("da candidatura: Search Quality Rater");
+  });
+  it("toast target opens the platform panel, or the works without a platform, and nothing without Dinheiro access", () => {
+    expect(workingToastTarget("Mercor", "/pt/app/finance")).toEqual({ platform: "Mercor", href: "/pt/app/finance?tab=platforms&platform=Mercor" });
+    expect(workingToastTarget(" TELUS Digital ", "/pt/app/finance").href).toBe("/pt/app/finance?tab=platforms&platform=TELUS%20Digital");
+    expect(workingToastTarget(null, "/pt/app/finance")).toEqual({ platform: null, href: `/pt/app/finance?tab=platforms&platform=${NO_PLATFORM_KEY}` });
+    expect(workingToastTarget("   ", "/pt/app/finance").platform).toBeNull();
+    expect(workingToastTarget("Mercor", null)).toEqual({ platform: "Mercor", href: null });
   });
 });

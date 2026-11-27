@@ -23,6 +23,8 @@ export type PanelWork = {
   totalCents: number;
   /** Linked incomes left out of the totals because they have no value in the base currency (QA M5). */
   missingFx: number;
+  /** Title of the application this work came from (moved to "A trabalhar"), when it is still there. */
+  fromApplication: string | null;
 };
 
 export type PanelSession = { id: string; date: string; minutes: number; note: string | null };
@@ -67,4 +69,31 @@ export function resolvePlatformParam(value: string | null, keys: readonly string
   if (value === NO_PLATFORM_KEY) return hasNoPlatform ? NO_PLATFORM_KEY : "unknown";
   const k = platformKey(value.slice(0, 120));
   return k && keys.includes(k) ? k : "unknown";
+}
+
+/**
+ * Platform row meta for the active projects (works) under it (bug 27/11: a project moved to "A trabalhar" joins an
+ * existing platform row and nothing changed on screen). null when there are none.
+ */
+export function activeProjectsMeta(n: number, c: { worksMeta: string; worksMetaOne: string }): string | null {
+  if (n <= 0) return null;
+  return n === 1 ? c.worksMetaOne : c.worksMeta.replace("{n}", String(n));
+}
+
+/** "from your application" when the work keeps the application's title, else "from the application: {title}". */
+export function fromApplicationMeta(workTitle: string, appTitle: string | null, c: { fromApp: string; fromAppTitle: string }): string | null {
+  if (!appTitle) return null;
+  return appTitle.trim() === workTitle.trim() ? c.fromApp : c.fromAppTitle.replace("{t}", appTitle.trim());
+}
+
+/**
+ * Where "Ver" goes after an application moves to "A trabalhar": the platform panel in Dinheiro (the work is listed
+ * there), or the works without a platform. `financeBase` is the account's /app/finance path (null = no access to
+ * Dinheiro: no link).
+ */
+export function workingToastTarget(company: string | null, financeBase: string | null): { platform: string | null; href: string | null } {
+  const name = company && platformKey(company) ? company.trim().slice(0, 80) : null;
+  if (!financeBase) return { platform: name, href: null };
+  const param = name ? encodeURIComponent(name) : NO_PLATFORM_KEY;
+  return { platform: name, href: `${financeBase}?tab=platforms&platform=${param}` };
 }

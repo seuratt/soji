@@ -19,6 +19,7 @@ import { Select } from "@/components/app/v2/ui/select";
 import { ProgressRing } from "@/components/app/v2/ui/progress-ring";
 import { Skeleton } from "@/components/app/v2/ui/skeleton";
 import { toast } from "@/components/app/v2/ui/toast";
+import { CvEditorV2 } from "./cv-editor/cv-editor";
 import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { useAppWidth } from "@/components/app/v2/hooks/use-app-width";
 import { fmtDate } from "@/lib/app/format";
@@ -34,21 +35,6 @@ import type { DocScore } from "@/lib/app/cv-score";
 type C = (typeof CV_COPY)["en"];
 type V = (typeof CV_V2_COPY)["en"];
 
-/** What the CV editor slot receives (the editor itself is the v1 one, injected by `profile-v2-bridge.tsx`, APP-530). */
-export type CvEditorSlot = (p: {
-  v: VersionRow;
-  c: C;
-  pending: boolean;
-  onClose: () => void;
-  onSave: (input: EditorInput) => void;
-  /** Ask "Sair sem guardar?" with the v2 AlertDialog; `discard` closes the editor. */
-  onDiscardRequest: (discard: () => void) => void;
-  /** Unsaved changes kept from the last time (closed with the browser back button), or null. */
-  initial: EditorInput | null;
-  /** The current input while there are unsaved changes (null when clean). */
-  onDraft: (input: EditorInput | null) => void;
-}) => React.ReactNode;
-
 export type CvListProps = {
   /** `cvVersions:view`: false on the free plan (one locked row, no list). */
   viewable: boolean;
@@ -63,7 +49,6 @@ export type CvListProps = {
   jobsHref: string;
   billingHref: string;
   c: C;
-  renderEditor: CvEditorSlot;
 };
 
 const asTemplate = (t: string): CvTemplate => ((CV_TEMPLATES as readonly string[]).includes(t) ? (t as CvTemplate) : "classic");
@@ -109,7 +94,7 @@ const download = (href: string) => {
  * and one visible action ("Descarregar", PDF); everything else in ⋯ (Editar, Melhorar com IA, Traduzir com IA, O que a
  * IA mudou, Analisar, Modelo, Word, texto, Duplicar, Apagar CV). Deleting a whole CV is one of the three AlertDialog
  * cases (no Desfazer), with the real consequence. AI actions are never greyed out: selecting one that can't run says why
- * (trial → "Ver plano"). The editor is the v1 one, through the bridge slot, with the v2 "Sair sem guardar?".
+ * (trial → "Ver plano"). The editor is CvEditorV2 (APP-532 D), a wide Sheet with the v2 "Sair sem guardar?".
  */
 export function CvList(props: CvListProps) {
   const router = useRouter();
@@ -294,27 +279,33 @@ export function CvList(props: CvListProps) {
       )}
       {p.canEdit && atLimit && <p className="v2-caption mt-2 text-v2-fg-3">{c.filters.limit}</p>}
 
-      {editing &&
-        p.renderEditor({
-          v: editing,
-          c,
-          pending,
-          initial: drafts.get(editing.id) ?? null,
-          onDraft: (x) => setDraft(editing.id, x),
-          onClose: () => {
+      {editing && (
+        <CvEditorV2
+          key={editing.id}
+          v={editing}
+          c={c}
+          t={t}
+          initial={drafts.get(editing.id) ?? null}
+          onDraft={(x) => setDraft(editing.id, x)}
+          onClose={() => {
             setDraft(editing.id, null);
             editor.close();
-          },
-          onSave: (x) => {
+          }}
+          onSave={async (x) => {
             // The editor shows the display name; an untouched name keeps the stored one (QA M3).
             const stored = props.rows.find((r) => r.id === editing.id)?.label;
             const input = stored !== undefined && x.label === editing.label ? { ...x, label: stored } : x;
+            const r = await updateVersion(editing.id, input);
+            if (!r.ok) return r; // the editor stays open and says why
             setDraft(editing.id, null);
-            run(updateVersion(editing.id, input), c.saved);
+            toast.success(c.saved);
             editor.close();
-          },
-          onDiscardRequest: (discard) => setLeaving(() => discard),
-        })}
+            router.refresh();
+            return { ok: true };
+          }}
+          onDiscardRequest={(discard) => setLeaving(() => discard)}
+        />
+      )}
       <AlertDialog
         open={leaving !== null}
         onOpenChange={(o) => !o && setLeaving(null)}
@@ -322,7 +313,6 @@ export function CvList(props: CvListProps) {
         description={t.leave.body}
         confirmLabel={t.leave.confirm}
         cancelLabel={t.leave.cancel}
-        stacked
         onConfirm={() => {
           const go = leaving;
           if (editing) setDraft(editing.id, null);

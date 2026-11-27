@@ -28,6 +28,19 @@ type Copy = {
   created: string;
   newVersionNote: string;
   draftBack: string;
+  /** v2 CV editor (APP-532 D). Step names, buttons and hints come from CV_COPY.wizard / .editor / .templates. */
+  editor: {
+    steps: string;
+    step: string;
+    view: string;
+    required: string;
+    tooLong: string;
+    tooMany: string;
+    duplicate: string;
+    fix: string;
+    invalid: string;
+    templateHint: string;
+  };
 };
 
 export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
@@ -63,6 +76,18 @@ export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
     created: "Version created",
     newVersionNote: "Section titles, dates and language names come out in this language. Your text stays as you wrote it in your profile: edit it here or use “Translate with AI” with Pro.",
     draftBack: "Your unsaved changes are back.",
+    editor: {
+      steps: "Steps",
+      step: "Step",
+      view: "View",
+      required: "Give the version a name.",
+      tooLong: "No more than {n} characters.",
+      tooMany: "No more than {n}.",
+      duplicate: "That skill is already in the list.",
+      fix: "Fix the marked fields.",
+      invalid: "That change can't be saved: roles, employers, dates, schools and languages come from your profile.",
+      templateHint: "Changes the fonts and headings of the PDF and Word file. The text stays the same.",
+    },
   },
   pt: {
     title: "Os teus CVs",
@@ -96,6 +121,18 @@ export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
     created: "Versão criada",
     newVersionNote: "Os títulos das secções, as datas e os nomes das línguas saem nesta língua. O teu texto fica como o escreveste no perfil: edita-o aqui ou usa “Traduzir com IA” com o Pro.",
     draftBack: "Recuperámos as alterações por guardar.",
+    editor: {
+      steps: "Passos",
+      step: "Passo",
+      view: "Ver",
+      required: "Dá um nome à versão.",
+      tooLong: "No máximo {n} caracteres.",
+      tooMany: "No máximo {n}.",
+      duplicate: "Essa skill já está na lista.",
+      fix: "Corrige os campos marcados.",
+      invalid: "Essa alteração não se pode guardar: funções, empregadores, datas, escolas e línguas vêm do teu perfil.",
+      templateHint: "Muda as letras e os títulos do PDF e do Word. O texto fica igual.",
+    },
   },
   es: {
     title: "Tus CV",
@@ -129,6 +166,18 @@ export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
     created: "Versión creada",
     newVersionNote: "Los títulos de las secciones, las fechas y los nombres de los idiomas salen en este idioma. Tu texto queda como lo escribiste en el perfil: edítalo aquí o usa “Traducir con IA” con el Pro.",
     draftBack: "Recuperamos los cambios sin guardar.",
+    editor: {
+      steps: "Pasos",
+      step: "Paso",
+      view: "Ver",
+      required: "Pon un nombre a la versión.",
+      tooLong: "Como máximo {n} caracteres.",
+      tooMany: "Como máximo {n}.",
+      duplicate: "Esa skill ya está en la lista.",
+      fix: "Corrige los campos marcados.",
+      invalid: "Ese cambio no se puede guardar: puestos, empleadores, fechas, centros e idiomas vienen de tu perfil.",
+      templateHint: "Cambia las letras y los títulos del PDF y del Word. El texto no cambia.",
+    },
   },
 };
 

@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { AlertDialog as AlertPrimitive } from "radix-ui";
-import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { useLayersCopy } from "../hooks/use-layers-copy";
 import { returnFocus } from "../hooks/focus-return";
@@ -25,7 +24,6 @@ export function AlertDialog({
   confirmLabel,
   cancelLabel,
   onConfirm,
-  stacked,
   children,
   confirmDisabledReason,
 }: {
@@ -37,11 +35,6 @@ export function AlertDialog({
   confirmLabel: string;
   cancelLabel?: string;
   onConfirm: () => void | Promise<void>;
-  /**
-   * Shown over a v1 modal (shadcn, z-50) that is still open: the scrim and the dialog go above it. Only for the migration
-   * bridges (APP-530: "Sair sem guardar?" over the v1 CV editor); remove with the bridge (APP-532).
-   */
-  stacked?: boolean;
   /**
    * Extra content between the sentence and the buttons (APP-532: the typed e-mail that confirms deleting the account).
    * Keep it to one control; the dialog is still a yes/no question.
@@ -66,9 +59,9 @@ export function AlertDialog({
     <AlertPrimitive.Root open={isOpen} onOpenChange={(o) => !busy && setOpen(o)}>
       {trigger && <AlertPrimitive.Trigger asChild>{trigger}</AlertPrimitive.Trigger>}
       <AlertPrimitive.Portal>
-        <AlertPrimitive.Overlay className={cn("v2-scrim", stacked && "v2-scrim--stacked")} />
+        <AlertPrimitive.Overlay className="v2-scrim" />
         <AlertPrimitive.Content
-          className={cn("v2-dialog v2-alert", stacked && "v2-alert--stacked")}
+          className="v2-dialog v2-alert"
           aria-modal="true"
           onFocusOutside={keepLayerOnToast}
           onOpenAutoFocus={() => {

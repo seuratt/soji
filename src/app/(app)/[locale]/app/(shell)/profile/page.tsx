@@ -13,7 +13,7 @@ import { getAppSettings } from "@/lib/app/settings";
 import { creditBalance } from "@/lib/app/plus";
 import { PROFILE_V2_COPY } from "@/lib/app/copy-profile-v2";
 import { accountToday } from "@/lib/app/date-guards";
-import { ProfileV2Bridge } from "@/components/app/profile-v2-bridge";
+import { ProfileScreen } from "@/components/app/v2/screens/profile/profile-screen";
 import { loadCvVersions } from "@/lib/app/cv-rows-load";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
@@ -59,7 +59,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
     // Same rule as the human review page: Pro+ with the feature on, or a one-off review credit.
     const review = ent.paid && ((ent.plus && settings.plusEnabled) || (credits?.HUMAN_REVIEW ?? 0) > 0);
     return (
-      <ProfileV2Bridge
+      <ProfileScreen
         data={data}
         percent={percent}
         paid={ent.can("profile", "edit")}

@@ -4,6 +4,7 @@ import { appDb } from "@/lib/app/db";
 import { revalidatePath } from "next/cache";
 import { requireFeature, currentAccess, AppAccessError } from "@/lib/app/entitlements-server";
 import { cvDocSchema, sameFacts } from "@/lib/app/cv-doc";
+import { CV_DOC_LIMITS } from "@/lib/cv/cv-limits";
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { appLocale } from "@/lib/app/copy";
 import { CV_COPY } from "@/lib/app/copy-cv";
@@ -76,7 +77,7 @@ export async function updateVersion(id: string, input: { label?: string; doc?: C
   const data: { label?: string; doc?: object; template?: string; sectionOrder?: string[]; score?: number | null; scoreAt?: Date | null } = {};
   if (input.sectionOrder !== undefined) data.sectionOrder = normalizeOrder(input.sectionOrder);
   if (input.label !== undefined) {
-    const label = input.label.trim().slice(0, 80);
+    const label = input.label.trim().slice(0, CV_DOC_LIMITS.label);
     if (!label) return { ok: false, error: "invalid" };
     data.label = label;
   }

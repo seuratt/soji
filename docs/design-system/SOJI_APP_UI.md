@@ -107,6 +107,8 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 - `--v2-cat-indigo` `#6366f1`, `--v2-cat-sky` `#0ea5e9`, `--v2-cat-emerald` `#10b981`, `--v2-cat-amber` `#f59e0b`
 - `--v2-cat-rose` `#f43f5e`, `--v2-cat-violet` `#8b5cf6`, `--v2-cat-slate` `#64748b`, `--v2-cat-orange` `#f97316`
 
+**Papel do CV (APP-532 D).** A pré-visualização do editor de CV é uma página branca nos dois temas, como o PDF: `--v2-paper` `#ffffff`, `--v2-paper-fg` `#0f172a`, `--v2-paper-muted` `#64748b`, `--v2-paper-rule` `#cbd5e1`. O acento segue o modelo: `--v2-cv-classic` `#2f5fe0`, `--v2-cv-compact` `#1f2937`, `--v2-cv-modern` `#1f2937`, `--v2-cv-executive` `#334155`, `--v2-cv-minimal` `#000000`. Só dentro de `.v2-cv-paper`; nunca noutro sítio.
+
 ### 3.2 Forma, sombra e espaço
 
 | Token | Valor | Uso |
@@ -123,7 +125,6 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 | `--v2-fab-clearance` | 164px | Espaço livre no fundo da página abaixo de 900 px: barra inferior + botão + (84 + 56) + 24 px. Com a página no fim, a última linha nunca fica por baixo do +. APP-521 |
 | `--v2-fade` | 24px | Largura do esbatimento nas barras que rolam |
 | `--v2-z-scrim` / `--v2-z-layer` / `--v2-z-menu` / `--v2-z-toast` | 40 / 41 / 60 / 80 | Ordem das camadas |
-| `--v2-z-stacked` | 70 | `AlertDialog stacked` por cima de um modal v1 durante a migração (APP-530; sai no APP-532) |
 
 **Superfícies estáticas nunca têm sombra.** Na escala de espaço: 28 px entre secções, 10 px entre o título de secção e o conteúdo, e 16 px de padding horizontal nas linhas.
 
@@ -545,6 +546,7 @@ const panel = useUrlLayer("job");
   </SheetContent>
 </Sheet>
 ```
+- **`size="wide"`** (APP-532 D): até 1160 px (`.v2-sheet--wide`), para um editor com pré-visualização ao lado (o editor de CV). Abaixo de 900 px é ecrã inteiro, como qualquer painel.
 - **Exports:** `Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`, `SheetHeader` (com o botão fechar), `SheetTitle`, `SheetDescription`, `SheetBody` e `SheetFooter`.
 - **Tamanho:** no desktop, 560 px à direita; abaixo de 900 px, ecrã inteiro a entrar de baixo.
 - **Foco:** vai para o título (ou para um elemento com `data-v2-autofocus`), fica preso no painel e volta ao elemento de origem. Se esse elemento já não existir, vai para o recurso da página. O título (`tabIndex=-1`, não interativo) recebe o foco só para o leitor de ecrã começar ali: **não desenha anel de foco** (APP-517; um anel colado ao texto parecia um campo).
@@ -575,7 +577,7 @@ const panel = useUrlLayer("job");
 - **Só para três casos:** apagar um CV inteiro, apagar a conta e cancelar a subscrição. Mais um, aprovado pelo Lead (APP-529): fechar um formulário longo com alterações por guardar ("Sair sem guardar?" no editor do Perfil); o botão voltar do browser fecha sem perguntar, mas guarda o rascunho.
 - **Comportamento:** o foco começa em Cancelar. Se `onConfirm` for assíncrono, o botão mostra que está a carregar e o diálogo só fecha quando a ação termina (se lançar um erro, fica aberto). Um segundo clique enquanto a ação corre é ignorado (APP-530 QA M1).
 - **`children` e `confirmDisabledReason`** (APP-532): conteúdo extra entre a frase e os botões (um só controlo, por exemplo o e-mail escrito que confirma apagar a conta) e, enquanto houver motivo, a ação fica indisponível com o motivo por baixo ("Escreve o e-mail da tua conta para confirmar."). A pergunta continua a ser sim ou não.
-- **`stacked`** (APP-530, temporário): por cima de um modal v1 (shadcn, z-50) ainda aberto, o scrim e o diálogo sobem para `--v2-z-stacked` (70/71). Só nas pontes da migração ("Sair sem guardar?" sobre o editor v1 dos CVs); sai com a ponte (APP-532).
+- Sem `stacked`: a opção temporária do APP-530 (por cima do modal v1 do editor de CV) saiu com a ponte no APP-532 D.
 
 #### Menu · `v2/ui/menu.tsx`
 ```tsx
@@ -1106,7 +1108,7 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **Apagar CV:** `AlertDialog` (um dos três casos) "Apagar "{nome}"?" + a consequência real (`removeConsequence`: "Está ligado a 2 candidaturas, que ficam sem CV. Não dá para desfazer."), Cancelar com o foco. Sem Desfazer (exceção explícita). Descartar uma versão da IA usa o mesmo padrão.
   - **Nova versão:** secundário no cabeçalho da secção (no limite de 20, motivo em tooltip); `Dialog` com nome (cursor no campo, `initialFocus="field"`) e língua (`Select`). Sem versões: `EmptyState` com "Criar a primeira versão".
   - **Foco:** ao fechar uma camada aberta a partir de uma linha, o foco volta ao ⋯ dessa linha (apagar: à linha seguinte); duas tentativas, para passar à frente do regresso de foco do Radix e da animação de saída do editor v1.
-  - **Editor:** ainda o v1 (`cv-editor.tsx`, modal por passos com pré-visualização), injetado pela ponte `src/components/app/profile-v2-bridge.tsx` (o guard proíbe imports v1 dentro de `v2/`). Abre na URL (`?cv=<id>`, `useUrlLayer` shallow), por isso o voltar do browser fecha-o; como no editor do Perfil (APP-529), o voltar não pergunta mas guarda o rascunho dessa versão (`onDraft`/`initial` do editor) e ao reabrir avisa "Recuperámos as alterações por guardar."; Esc, × e o fundo com alterações perguntam "Sair sem guardar?" com o `AlertDialog` v2 (`stacked`, por cima do modal v1) em vez de `window.confirm`; recarregar ou fechar o separador com alterações pergunta (`beforeunload`). Guardar sem mexer no nome mantém o nome guardado (o editor mostra o nome de apresentação). Reconstruir o editor com a biblioteca fica para o APP-532.
+  - **Editor (APP-532 D):** `CvEditorV2` (`v2/screens/profile/cv-editor/cv-editor.tsx`), num `Sheet size="wide"` (ecrã inteiro abaixo de 900 px). Passos à esquerda a partir de 900 px (abaixo, um `Select` "Passo"); pré-visualização à direita a partir de 1200 px (abaixo, `Segmented` "Ver: Editar · Pré-visualizar"). Passos: título e resumo, uma por experiência (pontos com subir/descer/remover e a posição da experiência), educação e línguas (só leitura: vêm do perfil), skills (adicionar com motivo quando não dá, subir/descer/remover), ordem das secções e modelo (`Select` com a dica do modelo), rever. Validação com `CV_DOC_LIMITS` (`src/lib/cv/cv-limits.ts`, os mesmos números do schema do servidor): o erro fica no campo e Guardar salta para o passo do primeiro; uma recusa do servidor mantém o editor aberto com o motivo. A pré-visualização (`CvPaper`) desenha as mesmas frases e a mesma ordem da exportação em texto e do PDF (`previewBlocks`; teste de paridade com `docToText` em `cv-editor-v2.test.ts`), numa página branca com o acento do modelo (tokens do papel, §3). Abre na URL (`?cv=<id>`): o voltar do browser fecha e guarda o rascunho; Esc, ×, fundo e "Fechar" com alterações perguntam "Sair sem guardar?" (`AlertDialog`); recarregar com alterações pergunta (`beforeunload`); ao fechar, o foco volta ao ⋯ da linha. A ponte `profile-v2-bridge.tsx` e a opção `stacked` saíram; a página v1 `/cv` continua com o editor v1.
   - **Apagar e foco:** a linha seguinte (ou a anterior, ou "Nova versão") escolhe-se antes de a linha sair; a linha sai logo (`flushSync`) e o foco vai para lá, antes da página atualizada chegar (APP-530 QA I2).
   - **Duplicar:** "Nome (2)", depois "Nome (3)" (`nextCopyLabel`, testado), nunca "Nome (2) (2)".
   - **Telemóvel:** "Descarregar" e "Nova versão" em tamanho normal (44 px); "em N candidaturas" sai da meta (um item escondido deixava o "·" pendurado).

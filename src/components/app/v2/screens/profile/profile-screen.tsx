@@ -21,7 +21,7 @@ import { EDITOR_SECTIONS, nextProfileStep, type EditorSection, type ProfileData 
 import { ProfileEditorSheet } from "./profile-editor-sheet";
 import { CvCheckDialog } from "./cv-check-dialog";
 import { ImportCvDialog } from "./import-cv-dialog";
-import { CvList, type CvEditorSlot, type CvListProps } from "./cv-list";
+import { CvList, type CvListProps } from "./cv-list";
 import { CV_COPY } from "@/lib/app/copy-cv";
 
 export type ProfileScreenProps = {
@@ -39,10 +39,8 @@ export type ProfileScreenProps = {
   hasProfileCv: boolean;
   /** Pro+ (or a review credit): the human review page; null hides the row. */
   humanReviewHref: string | null;
-  /** Os teus CVs (`#cvs`, APP-530): the versions, AI state and links; the editor comes through `renderCvEditor`. */
-  cvs: Omit<CvListProps, "c" | "locale" | "renderEditor">;
-  /** The CV editor (v1 component injected by `profile-v2-bridge.tsx` until APP-532; guard: no v1 import in v2). */
-  renderCvEditor: CvEditorSlot;
+  /** Os teus CVs (`#cvs`, APP-530): the versions, AI state and links; the editor is CvEditorV2 (APP-532 D). */
+  cvs: Omit<CvListProps, "c" | "locale">;
   /** `?check=1` (old /cv-check route, Hoje "Faz o CV check grátis"): open the CV check once. */
   openCheck: boolean;
   /** YYYY-MM in the account's time zone (experience can't start after it). */
@@ -165,7 +163,7 @@ export function ProfileScreen(p: ProfileScreenProps) {
         </List>
       )}
 
-      <CvList {...p.cvs} c={CV_COPY[l]} locale={l} renderEditor={p.renderCvEditor} />
+      <CvList {...p.cvs} c={CV_COPY[l]} locale={l} />
 
       <Section title={c.wants.title} action={<Button variant="link" aria-label={`${c.wants.edit} · ${c.wants.title}`} onClick={() => openEditor("preferences", "pf-sec-preferences")}>{c.wants.edit}</Button>}>
         <Panel>

@@ -352,9 +352,9 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
             </section>
           ) : null}
 
-          {hints.length > 0 && (
-            <ul className="flex flex-col gap-1.5">
-              {hints.map((h) => (
+          {(paid ? [...(job.fitText ?? []), ...hints] : hints).length > 0 && (
+            <ul className="flex flex-col gap-1.5" aria-label={c.elig.title}>
+              {(paid ? [...(job.fitText ?? []), ...hints] : hints).map((h) => (
                 <li key={h} className="v2-meta flex gap-2">
                   <TriangleAlert className="v2-hint-icon mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>{h}</span>

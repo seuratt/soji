@@ -44,7 +44,7 @@ export type ProfileScreenProps = {
   /** `?check=1` (old /cv-check route, Hoje "Faz o CV check grátis"): open the CV check once. */
   openCheck: boolean;
   /** APP-544: the wizard answers (goal, start, experience, equipment) as texts, and where to review them. */
-  wizard?: { rows: { label: string; value: string | null }[]; reviewLabel: string; reviewHref: string; experience: string | null; none: string };
+  wizard?: { rows: { label: string; value: string | null }[]; reviewLabel: string; reviewHref: string; experience: string | null; none: string; extraLinks?: { label: string; href: string }[] };
   /** YYYY-MM in the account's time zone (experience can't start after it). */
   currentMonth: string;
 };
@@ -188,9 +188,16 @@ export function ProfileScreen(p: ProfileScreenProps) {
             ))}
           </dl>
           {p.wizard ? (
-            <Button variant="link" asChild className="mt-2">
-              <a href={p.wizard.reviewHref}>{p.wizard.reviewLabel}</a>
-            </Button>
+            <div className="mt-2 flex flex-wrap gap-x-4">
+              <Button variant="link" asChild>
+                <a href={p.wizard.reviewHref}>{p.wizard.reviewLabel}</a>
+              </Button>
+              {p.wizard.extraLinks?.map((x) => (
+                <Button key={x.href} variant="link" asChild>
+                  <a href={x.href}>{x.label}</a>
+                </Button>
+              ))}
+            </div>
           ) : null}
         </Panel>
       </Section>

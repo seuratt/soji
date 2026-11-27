@@ -7,7 +7,7 @@ const fulltimeOnly: WizardAnswers = { goals: ["fulltime"], workTypes: ["fulltime
 
 describe("APP-546 step graph: conditions", () => {
   it("principal steps only with more than one pick; hourly steps only for hourly or unset", () => {
-    expect(visibleSteps(none)).toEqual(["cv", "goals", "workTypes", "roles", "sectors", "languages", "country", "experience", "availability", "rate", "equipment", "result"]);
+    expect(visibleSteps(none)).toEqual(["cv", "goals", "workTypes", "roles", "sectors", "languages", "country", "workplace", "remote", "nationality", "workAuth", "remoteAbroad", "experience", "availability", "rate", "equipment", "result"]);
     expect(visibleSteps(many)).toContain("goalMain");
     expect(visibleSteps(many)).toContain("workTypeMain");
     expect(visibleSteps(fulltimeOnly)).not.toContain("rate");
@@ -76,9 +76,9 @@ describe("APP-546 progress, estimate and legacy onboardingStep", () => {
     expect(sectionProgress("result", none).remainingMinutes).toBe(1);
   });
   it("done/total count only visible steps", () => {
-    expect(stepsDone(null, none)).toEqual({ done: 0, total: 12 });
-    expect(stepsDone("goals", none)).toEqual({ done: 2, total: 12 });
-    expect(stepsDone(DONE, fulltimeOnly)).toEqual({ done: 10, total: 10 });
+    expect(stepsDone(null, none)).toEqual({ done: 0, total: 17 });
+    expect(stepsDone("goals", none)).toEqual({ done: 2, total: 17 });
+    expect(stepsDone(DONE, fulltimeOnly)).toEqual({ done: 15, total: 15 });
   });
   it("onboardingStep follows (3 roles, 4 country, 5 done) and never goes down", () => {
     expect(legacyOnboarding("goals", 0)).toBe(0);
@@ -86,5 +86,34 @@ describe("APP-546 progress, estimate and legacy onboardingStep", () => {
     expect(legacyOnboarding("experience", 3)).toBe(4);
     expect(legacyOnboarding(DONE, 4)).toBe(5);
     expect(legacyOnboarding("goals", 5)).toBe(5);
+  });
+});
+
+describe("APP-546 B · section 3 branches", () => {
+  const base = { goals: [] as string[], workTypes: [] as never[] };
+  it("remote questions with remote or nothing picked; cities only for hybrid / on-site", () => {
+    expect(visibleSteps({ ...base, workplaces: ["ONSITE"] })).not.toContain("remote");
+    expect(visibleSteps({ ...base, workplaces: ["ONSITE"] })).not.toContain("remoteAbroad");
+    expect(visibleSteps({ ...base, workplaces: ["ONSITE"] })).toContain("cities");
+    expect(visibleSteps({ ...base, workplaces: ["REMOTE"] })).toContain("remote");
+    expect(visibleSteps({ ...base, workplaces: ["REMOTE"] })).not.toContain("cities");
+    expect(visibleSteps({ ...base, workplaces: ["REMOTE", "HYBRID"] })).toEqual(expect.arrayContaining(["remote", "cities", "remoteAbroad"]));
+  });
+  it("moving and visas only for goal 'abroad' or a city where the person cannot work", () => {
+    expect(visibleSteps(base)).not.toContain("move");
+    expect(visibleSteps({ ...base, goals: ["abroad"] })).toContain("move");
+    const lisbon = { city: "Lisboa", country: "PT" };
+    const berlin = { city: "Berlin", country: "DE" };
+    const nyc = { city: "New York", country: "US" };
+    expect(visibleSteps({ ...base, workplaces: ["ONSITE"], cities: [lisbon], country: "PT" })).not.toContain("move");
+    // An EU worker may move within the EU without visas: "EU" in the work countries covers Berlin.
+    expect(visibleSteps({ ...base, workplaces: ["ONSITE"], cities: [berlin], country: "PT", workCountries: ["EU"] })).not.toContain("move");
+    expect(visibleSteps({ ...base, workplaces: ["ONSITE"], cities: [nyc], country: "PT", workCountries: ["EU"] })).toContain("move");
+    expect(nextStep("workAuth", { ...base, workplaces: ["ONSITE"], cities: [nyc], country: "PT" })).toBe("move");
+    expect(nextStep("workAuth", { ...base, workplaces: ["ONSITE"], cities: [lisbon], country: "PT" })).toBe("experience");
+  });
+  it("legacy APP-544 progress still resumes (new steps sit after country)", () => {
+    expect(nextStep("country", base)).toBe("workplace");
+    expect(nextStep("workplace", { ...base, workplaces: ["ONSITE"] })).toBe("cities");
   });
 });

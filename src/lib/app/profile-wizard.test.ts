@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Equipment, type Experience, asEquipment, asTitles, asWorkTypes, goalsOf, mainGoal, mainWorkType, weekStart, profileHints, setupDone, todayNudge } from "./profile-wizard";
+import { GOALS } from "./profile-wizard";
 import { STEP_IDS } from "./wizard-graph";
 import { forYouCandidates, pickForYou } from "./for-you-pick";
 import { WIZARD_V2_COPY } from "./copy-wizard-v2";
@@ -18,9 +19,12 @@ describe("APP-546 set-up done", () => {
 describe("APP-546 answers (compat with APP-544)", () => {
   it("goals: the list, else the old single goal; the principal must be one of them", () => {
     expect(goalsOf({ goal: "extra" })).toEqual(["extra"]);
-    expect(goalsOf({ goals: ["fulltime", "extra", "rich"], goal: "switch" })).toEqual(["fulltime", "extra"]);
-    expect(mainGoal({ goals: ["fulltime", "extra"], goalMain: "extra" })).toBe("extra");
-    expect(mainGoal({ goals: ["fulltime", "extra"], goalMain: "switch" })).toBe("fulltime");
+    // APP-546 B: the APP-544 value "fulltime" reads as "stable".
+    expect(goalsOf({ goals: ["fulltime", "extra", "rich"], goal: "switch" })).toEqual(["stable", "extra"]);
+    expect(mainGoal({ goals: ["stable", "extra"], goalMain: "extra" })).toBe("extra");
+    expect(mainGoal({ goals: ["stable", "extra"], goalMain: "switch" })).toBe("stable");
+    expect(goalsOf({ goal: "fulltime" })).toEqual(["stable"]);
+    expect(goalsOf({ goals: ["first", "abroad", "return", "grow"] })).toEqual(["first", "abroad", "return", "grow"]);
     expect(mainGoal({ goal: "explore" })).toBe("explore");
     expect(mainGoal(null)).toBeNull();
   });
@@ -84,7 +88,7 @@ describe("APP-544 Hoje nudge", () => {
   it("'now' asks for 3 applications this week until done", () => {
     expect(todayNudge("extra", "now", 1)).toEqual({ line: "now", applyTask: true, target: 3 });
     expect(todayNudge("extra", "now", 3).applyTask).toBe(false);
-    expect(todayNudge("fulltime", "later", 0)).toEqual({ line: "fulltime", applyTask: false, target: 3 });
+    expect(todayNudge("stable", "later", 0)).toEqual({ line: "stable", applyTask: false, target: 3 });
     expect(todayNudge(null, null, 0).line).toBeNull();
   });
 });
@@ -115,7 +119,10 @@ describe("APP-544/546 copy", () => {
       expect(Object.keys(w.sections)).toHaveLength(6);
       expect(Object.keys(w.workTypes.options)).toHaveLength(4);
       expect(Object.keys(w.sectors.options)).toHaveLength(13);
-      expect(Object.keys(w.goal.options)).toHaveLength(4);
+      expect(Object.keys(w.goal.options)).toHaveLength(8);
+      expect(Object.keys(w.today).sort()).toEqual([...GOALS, "now"].sort());
+      expect(Object.keys(w.reasons)).toHaveLength(8);
+      expect(Object.keys(w.where.workplace.options)).toHaveLength(3);
       expect(Object.keys(w.equip.options)).toHaveLength(4);
       expect(w.result.trialMeta).not.toMatch(/cancel/i);
     }

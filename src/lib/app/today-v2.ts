@@ -8,6 +8,7 @@ import { loadWorks } from "@/lib/app/work-load";
 import { allJobsForAccount, jobsForAccount, type SojiJob } from "@/lib/app/jobs-feed";
 import { pickForYou } from "@/lib/app/for-you-pick";
 import { asStart, asWorkTypes, goalsOf, mainGoal, setupDone, todayNudge, weekStart } from "@/lib/app/profile-wizard";
+import { asRelocateWhen } from "@/lib/app/wizard-where";
 import { stepsDone, storedProgress } from "@/lib/app/wizard-graph";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { jobWhere } from "@/lib/app/job-row";
@@ -83,7 +84,7 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
       take: 20,
     }),
     // APP-544: goal and start from the wizard (Hoje line and the "candidata-te esta semana" task).
-    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, startWhen: true, workTypes: true } }),
+    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, startWhen: true, workTypes: true, relocateWhen: true } }),
   ]);
   // Steps of the adaptive wizard this person sees (they depend on the answers) and how many are done (APP-546).
   const steps = stepsDone(storedProgress(account), { goals: goalsOf(answers), workTypes: asWorkTypes(answers?.workTypes) });
@@ -268,7 +269,8 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
     locale: l,
     greeting,
     state,
-    goalLine: !setupOpen && nudge.line ? w.today[nudge.line] : null,
+    // APP-546 B: "abroad" with a relocation timeframe says when they could move.
+    goalLine: !setupOpen && nudge.line ? (nudge.line === "abroad" && asRelocateWhen(answers?.relocateWhen) ? w.abroadWhen[asRelocateWhen(answers?.relocateWhen)!] : w.today[nudge.line]) : null,
     setup: setupOpen
       ? {
           label: c.setup.label,

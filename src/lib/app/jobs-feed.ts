@@ -9,6 +9,13 @@ import { regionsOf } from "@/lib/tech-jobs/classify";
 import { asSectors, asTitles, asWorkTypes, mainWorkType, type Sector, type WorkType } from "./profile-wizard";
 import { sectorHit, wizardScoringText, workTypeRank } from "./job-work-types";
 import { fitOrder } from "./for-you-pick";
+import { readFacts, type EmploymentType, type JobFacts } from "@/lib/jobs/facts";
+import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibility";
+import { profilePrefs } from "./wizard-where";
+
+/** APP-547 contract types → the wizard's kinds of work. */
+const KIND: Record<EmploymentType, WorkType> = { FULL_TIME: "fulltime", PART_TIME: "parttime", CONTRACT: "contract", HOURLY: "hourly" };
+export const kindsOf = (f: JobFacts): WorkType[] | null => (f.employmentTypes.length ? [...new Set(f.employmentTypes.map((t) => KIND[t]))] : null);
 
 /**
  * Jobs that fit an account's profile (APP-080), used by /app/jobs, the home KPIs (APP-100) and the alerts (APP-081).
@@ -85,6 +92,12 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   typeRank?: 0 | 1 | 2 | null;
   /** APP-546: in a sector the person said to avoid (goes last among fits; never hidden). */
   avoided?: boolean;
+  /** APP-547 structured facts → the wizard's kinds of work (null = the posting does not say). */
+  employmentTypes?: WorkType[] | null;
+  /** APP-546 B: eligibility from the wizard's "Onde e como" answers (paid plans with a profile). */
+  fit?: { eligible: boolean; reasons: EligibilityReason[] } | null;
+  /** Those reasons as sentences in the App's language, computed on the server for the v2 row and panel (APP-546 B). */
+  fitText?: string[];
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */
@@ -113,6 +126,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     source: "soji" as const,
     location: j.location,
     remote: j.remote,
+    facts: readFacts((j as { facts?: unknown }).facts),
   });
   const techOn = (await getTechSettings()).publicOn;
   const techBase = (t: TechRow) => ({
@@ -128,17 +142,20 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     salaryText: t.salaryText,
     location: t.location,
     remote: true,
+    facts: readFacts(t.facts),
   });
   if (!opts.scored) {
     const tech = techOn ? await loadTechRows({ regions: ["WW", "EU"], take: TECH_FREE_ROWS }) : [];
     return [...jobs.map((j) => ({ ...base(j), score: null, elig: null, matched: false })), ...tech.map((t) => ({ ...techBase(t), score: null, elig: null, matched: false }))]
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(({ facts, ...r }) => ({ ...r, employmentTypes: kindsOf(facts) }));
   }
 
-  const [p, exps, skills] = await Promise.all([
+  const [p, exps, skills, acc] = await Promise.all([
     appDb().proProfile.findUnique({ where: { accountId } }),
     appDb().proExperience.findMany({ where: { accountId }, select: { title: true, bullets: true } }),
     appDb().proSkill.findMany({ where: { accountId }, select: { name: true } }),
+    appDb().academyLearner.findUnique({ where: { id: accountId }, select: { timezone: true } }),
   ]);
   const input = p ? profileToPrefs(p) : null;
   const scoreBy = new Map<string, number>();
@@ -158,7 +175,8 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
       reasonBy.set(m.job.slug, m.reason);
     }
   }
-  const rows: SojiJob[] = jobs.map((j) => ({
+  type Row = SojiJob & { facts: JobFacts };
+  const rows: Row[] = jobs.map((j) => ({
     ...base(j),
     score: scoreBy.get(j.slug) ?? null,
     reason: reasonBy.get(j.slug) ?? null,
@@ -180,14 +198,17 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     for (const { t, score, reason } of picked)
       rows.push({ ...techBase(t), score, reason: reason ?? null, matched: score !== null, elig: p ? canApply(t, p, { platform: false }) : null });
   }
-  return sortSojiJobs(applyWizardPrefs(rows, wanted, mainType, avoid));
+  // APP-546 B: the wizard's "Onde e como" answers decide eligibility (unknown facts never block); APP-547 facts give the kinds.
+  const prefs = p ? profilePrefs(p, acc?.timezone) : null;
+  const withFacts = rows.map(({ facts, ...r }) => ({ ...r, employmentTypes: kindsOf(facts), fit: prefs ? jobEligibility(facts, prefs) : null }));
+  return sortSojiJobs(applyWizardPrefs(withFacts, wanted, mainType, avoid));
 }
 
 /**
  * APP-546: a role of a kind the person did not ask for stops being a fit (it stays in Todas, never hidden); fits keep
  * their kind rank (principal first) and the avoided-sector flag for ordering.
  */
-export function applyWizardPrefs<T extends { source: "soji" | "tech"; title: string; company: string; matched: boolean }>(rows: T[], wanted: WorkType[], main: WorkType | null, avoid: Sector[]): (T & { typeRank: 0 | 1 | 2 | null; avoided: boolean })[] {
+export function applyWizardPrefs<T extends { source: "soji" | "tech"; title: string; company: string; matched: boolean; employmentTypes?: WorkType[] | null }>(rows: T[], wanted: WorkType[], main: WorkType | null, avoid: Sector[]): (T & { typeRank: 0 | 1 | 2 | null; avoided: boolean })[] {
   return rows.map((r) => {
     const typeRank = workTypeRank(r, wanted, main);
     return { ...r, typeRank, avoided: avoid.length > 0 && sectorHit(r, avoid), matched: r.matched && typeRank !== 2 };
@@ -195,8 +216,9 @@ export function applyWizardPrefs<T extends { source: "soji" | "tech"; title: str
 }
 
 /** Tier order: matched & eligible (score desc) → other eligible (newest) → not eligible (newest). Stable. */
-export function sortSojiJobs<T extends { score: number | null; matched: boolean; elig: { status: string } | null; createdAt: string; typeRank?: 0 | 1 | 2 | null; avoided?: boolean }>(rows: T[]): T[] {
-  const tier = (r: T) => (r.elig?.status === "no" ? 2 : r.matched ? 0 : 1);
+export function sortSojiJobs<T extends { score: number | null; matched: boolean; elig: { status: string } | null; createdAt: string; typeRank?: 0 | 1 | 2 | null; avoided?: boolean; fit?: { eligible: boolean; reasons: { blocking: boolean }[] } | null }>(rows: T[]): T[] {
+  // APP-546 B: roles the wizard answers rule out (workplace, country, visa) join the ad's "cannot apply" at the end.
+  const tier = (r: T) => (r.elig?.status === "no" || r.fit?.eligible === false ? 2 : r.matched ? 0 : 1);
   return rows
     .map((r, i) => ({ r, i }))
     .sort((a, b) => tier(a.r) - tier(b.r) || (tier(a.r) === 0 ? fitOrder(a.r, b.r) : b.r.createdAt.localeCompare(a.r.createdAt)) || a.i - b.i)

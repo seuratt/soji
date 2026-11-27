@@ -53,17 +53,18 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     expect(await setWizardProgress("roles")).toEqual({ ok: true });
     let a = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardAt: true, wizardStep: true, onboardingStep: true } });
     expect(a).toEqual({ wizardAt: "roles", wizardStep: 4, onboardingStep: 3 });
-    for (const s of ["languages", "country", "availability", "equipment"]) expect(await setWizardProgress(s)).toEqual({ ok: true });
+    // APP-546 B: section 3 sits between country and experience (workplace, remote, nationality, workAuth, remote abroad).
+    for (const s of ["languages", "country", "remote", "workAuth", "experience", "rate", "equipment"]) expect(await setWizardProgress(s)).toEqual({ ok: true });
     expect(await setWizardProgress("done")).toEqual({ ok: true });
     const b = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardAt: true, onboardingStep: true } });
     expect(b).toEqual({ wizardAt: "done", onboardingStep: 5 });
   });
 
   it("saveWizardAnswers: several goals keep `goal` = principal; a principal not in the list is refused or dropped", async () => {
-    expect(await saveWizardAnswers({ goals: ["extra", "fulltime"], goalMain: "switch" })).toEqual({ ok: false, error: "invalid" });
-    expect(await saveWizardAnswers({ goals: ["extra", "fulltime"], goalMain: "fulltime" })).toEqual({ ok: true });
+    expect(await saveWizardAnswers({ goals: ["extra", "stable"], goalMain: "switch" })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveWizardAnswers({ goals: ["extra", "stable"], goalMain: "stable" })).toEqual({ ok: true });
     let p = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { goal: true, goalMain: true } });
-    expect(p).toEqual({ goal: "fulltime", goalMain: "fulltime" });
+    expect(p).toEqual({ goal: "stable", goalMain: "stable" });
     expect(await saveWizardAnswers({ goals: ["extra"] })).toEqual({ ok: true });
     p = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { goal: true, goalMain: true } });
     expect(p).toEqual({ goal: "extra", goalMain: null });
@@ -138,5 +139,36 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     expect(payload).toContain('"goal":"extra"');
     expect(payload).toContain('"wizardAt":"done"');
     expect(payload).toContain('"goals":');
+  });
+
+  it("APP-546 B · section 3 answers: validated, normalised, partial; the move step follows the saved answers", async () => {
+    expect(await saveWizardAnswers({ workplaces: ["ONSITE", "MOON"] })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveWizardAnswers({ maxDistanceKm: 33 })).toEqual({ ok: false, error: "invalid" });
+    expect(
+      await saveWizardAnswers({
+        workplaces: ["HYBRID", "REMOTE"],
+        remoteScope: ["eu", "Mars", "de"],
+        tzRange: "h3",
+        cities: [{ city: "lisbon", country: "PT" }, { city: "Toronto", country: "CA" }],
+        maxDistanceKm: 25,
+        nationalities: ["pt"],
+        workCountries: ["EU", "worldwide"],
+        relocate: "any",
+        relocateCountries: ["CA"],
+        relocateWhen: "m6",
+        visaNeed: "sponsor",
+        remoteAbroad: true,
+      }),
+    ).toEqual({ ok: true });
+    const p = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { workplaces: true, remoteScope: true, cities: true, nationalities: true, workCountries: true, relocate: true, relocateCountries: true, relocateWhen: true, visaNeed: true, remoteAbroad: true } });
+    expect(p?.workplaces).toEqual(["REMOTE", "HYBRID"]);
+    expect(p?.remoteScope).toEqual(["EU", "DE"]);
+    expect((p?.cities as { city: string }[]).map((c) => c.city)).toEqual(["Lisboa", "Toronto"]);
+    expect(p?.workCountries).toEqual(["EU"]);
+    // "any" clears the country list (it only means something with "countries").
+    expect(p).toMatchObject({ nationalities: ["PT"], relocate: "any", relocateCountries: [], relocateWhen: "m6", visaNeed: "sponsor", remoteAbroad: true });
+    expect(await saveWizardAnswers({ relocate: "no" })).toEqual({ ok: true });
+    const q = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { relocate: true, relocateWhen: true, visaNeed: true } });
+    expect(q).toEqual({ relocate: "no", relocateWhen: null, visaNeed: "sponsor" });
   });
 });

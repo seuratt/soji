@@ -11,6 +11,7 @@ import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { forYouCandidates } from "@/lib/app/for-you-pick";
 import { EQUIPMENT, EXPERIENCE, GOALS, MAX_TITLES, SECTORS, START_WHEN, TITLE_MAX_LEN, WORK_TYPES, asTitles, asWorkTypes, goalsOf, mainGoal } from "@/lib/app/profile-wizard";
 import { legacyOnboarding, progressAllowed, stepsDone, storedProgress, type Progress, type WizardAnswers } from "@/lib/app/wizard-graph";
+import { DISTANCES, MAX_CITIES, MAX_COUNTRIES, RELOCATE, RELOCATE_WHEN, TZ_RANGES, VISA_NEED, WORKPLACES, asCities, asCountries, asScope, asWorkCountries, asWorkplaces } from "@/lib/app/wizard-where";
 
 /** Onboarding progress (APP-060): 0..5, 5 = finished. Only moves forward, so going back does not lose progress. */
 export async function setOnboardingStep(step: number): Promise<void> {
@@ -47,8 +48,16 @@ export async function firstMatches(locale: string): Promise<FirstMatch[] | null>
 
 /** The answers that decide which steps are visible, read from the saved profile (the server never trusts the browser's). */
 async function graphAnswers(accountId: string): Promise<WizardAnswers> {
-  const p = await appDb().proProfile.findUnique({ where: { accountId }, select: { goals: true, goal: true, workTypes: true } });
-  return { goals: goalsOf(p), workTypes: asWorkTypes(p?.workTypes) };
+  const p = await appDb().proProfile.findUnique({ where: { accountId }, select: { goals: true, goal: true, workTypes: true, workplaces: true, cities: true, country: true, nationalities: true, workCountries: true } });
+  return {
+    goals: goalsOf(p),
+    workTypes: asWorkTypes(p?.workTypes),
+    workplaces: asWorkplaces(p?.workplaces),
+    cities: asCities(p?.cities),
+    country: p?.country ?? null,
+    nationalities: asCountries(p?.nationalities),
+    workCountries: asWorkCountries(p?.workCountries),
+  };
 }
 
 /**
@@ -82,6 +91,19 @@ const wizardAnswersSchema = z
     startWhen: z.enum(START_WHEN).nullable().optional(),
     experience: z.enum(EXPERIENCE).nullable().optional(),
     equipment: z.array(z.enum(EQUIPMENT)).max(EQUIPMENT.length).optional(),
+    // APP-546 B · "Onde e como".
+    workplaces: z.array(z.enum(WORKPLACES)).max(WORKPLACES.length).optional(),
+    remoteScope: z.array(z.string().trim().min(2).max(9)).max(MAX_COUNTRIES).optional(),
+    tzRange: z.enum(TZ_RANGES).nullable().optional(),
+    cities: z.array(z.object({ city: z.string().trim().min(1).max(80), country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).nullable() })).max(MAX_CITIES).optional(),
+    maxDistanceKm: z.number().int().refine((n) => (DISTANCES as readonly number[]).includes(n)).nullable().optional(),
+    nationalities: z.array(z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/)).max(MAX_COUNTRIES).optional(),
+    workCountries: z.array(z.string().trim().min(2).max(9)).max(MAX_COUNTRIES).optional(),
+    relocate: z.enum(RELOCATE).nullable().optional(),
+    relocateCountries: z.array(z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/)).max(MAX_COUNTRIES).optional(),
+    relocateWhen: z.enum(RELOCATE_WHEN).nullable().optional(),
+    visaNeed: z.enum(VISA_NEED).nullable().optional(),
+    remoteAbroad: z.boolean().nullable().optional(),
   })
   // A principal must be one of the picked ones; a sector cannot be both sought and avoided.
   .refine((d) => !d.goalMain || !d.goals || d.goals.includes(d.goalMain), { path: ["goalMain"] })
@@ -111,8 +133,24 @@ export async function saveWizardAnswers(payload: unknown): Promise<{ ok: true } 
       startWhen: d.startWhen,
       experience: d.experience,
       equipment: uniq(d.equipment),
+      workplaces: d.workplaces ? asWorkplaces(d.workplaces) : undefined,
+      // Unknown tokens are dropped (asScope / asWorkCountries keep ISO-2, EU, EEA, SCHENGEN and, for the scope, worldwide).
+      remoteScope: d.remoteScope ? asScope(d.remoteScope) : undefined,
+      tzRange: d.tzRange,
+      cities: d.cities ? asCities(d.cities) : undefined,
+      maxDistanceKm: d.maxDistanceKm,
+      nationalities: d.nationalities ? asCountries(d.nationalities) : undefined,
+      workCountries: d.workCountries ? asWorkCountries(d.workCountries) : undefined,
+      relocate: d.relocate,
+      relocateCountries: d.relocateCountries ? asCountries(d.relocateCountries) : undefined,
+      relocateWhen: d.relocateWhen,
+      visaNeed: d.visaNeed,
+      remoteAbroad: d.remoteAbroad,
     }).filter(([, v]) => v !== undefined),
   );
+  // Relocation countries only mean something with "countries"; "no" also clears when they would move.
+  if (d.relocate && d.relocate !== "countries") data.relocateCountries = [];
+  if (d.relocate === "no") data.relocateWhen = null;
   if (d.goals || d.goalMain !== undefined || d.workTypes) {
     const cur = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goals: true, goal: true, goalMain: true, workTypes: true, workTypeMain: true } });
     const merged = { ...cur, ...data };

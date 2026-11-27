@@ -10,11 +10,22 @@
  * - The server lets progress move forward by at most two visible steps at a time (the CV "fill in by hand" path skips
  *   one), so the wizard cannot be marked finished by jumping to the end.
  *
- * Part A (this ticket part): sections 1–2 are new; sections 3–6 keep the APP-544 screens until parts B and C.
+ * Part A: sections 1–2. Part B: section 3 "Onde e como" (workplace, remote scope, cities, nationalities, where the
+ * person may work, relocation and visas, remote abroad). Sections 4–6 keep the APP-544 screens until part C.
  */
 import type { WorkType } from "./profile-wizard";
+import { needsMoveQuestions, type WizardCity, type WorkplaceKind } from "./wizard-where";
 
-export type WizardAnswers = { goals: string[]; workTypes: WorkType[] };
+export type WizardAnswers = {
+  goals: string[];
+  workTypes: WorkType[];
+  /** Section 3 answers that decide which of its steps show (absent = not answered yet). */
+  workplaces?: WorkplaceKind[];
+  cities?: WizardCity[];
+  country?: string | null;
+  nationalities?: string[];
+  workCountries?: string[];
+};
 
 export type SectionId = "cv" | "search" | "where" | "experience" | "conditions" | "result";
 
@@ -28,6 +39,13 @@ export type StepId =
   | "sectors"
   | "languages"
   | "country"
+  | "workplace"
+  | "remote"
+  | "cities"
+  | "nationality"
+  | "workAuth"
+  | "move"
+  | "remoteAbroad"
   | "experience"
   | "availability"
   | "rate"
@@ -38,6 +56,11 @@ type StepDef = { id: StepId; section: SectionId; seconds: number; when?: (a: Wiz
 
 /** Steps that ask an hourly figure or hourly-project gear: only when hourly projects are wanted (or nothing was picked yet). */
 const hourlyOrUnset = (a: WizardAnswers) => a.workTypes.length === 0 || a.workTypes.includes("hourly");
+/** Remote questions when remote is among the workplaces, or nothing was picked yet (everyone may work remotely). */
+const remoteOrUnset = (a: WizardAnswers) => !a.workplaces?.length || a.workplaces.includes("REMOTE");
+const officeWanted = (a: WizardAnswers) => !!a.workplaces?.some((w) => w === "HYBRID" || w === "ONSITE");
+const moveWanted = (a: WizardAnswers) =>
+  needsMoveQuestions({ goals: a.goals, cities: a.cities ?? [], country: a.country ?? null, nationalities: a.nationalities ?? [], workCountries: a.workCountries ?? [] });
 
 export const STEPS: readonly StepDef[] = [
   { id: "cv", section: "cv", seconds: 60 },
@@ -49,6 +72,13 @@ export const STEPS: readonly StepDef[] = [
   { id: "sectors", section: "search", seconds: 25 },
   { id: "languages", section: "where", seconds: 25 },
   { id: "country", section: "where", seconds: 15 },
+  { id: "workplace", section: "where", seconds: 10 },
+  { id: "remote", section: "where", seconds: 20, when: remoteOrUnset },
+  { id: "cities", section: "where", seconds: 30, when: officeWanted },
+  { id: "nationality", section: "where", seconds: 15 },
+  { id: "workAuth", section: "where", seconds: 20 },
+  { id: "move", section: "where", seconds: 25, when: moveWanted },
+  { id: "remoteAbroad", section: "where", seconds: 10, when: remoteOrUnset },
   { id: "experience", section: "experience", seconds: 10 },
   { id: "availability", section: "conditions", seconds: 20 },
   { id: "rate", section: "conditions", seconds: 15, when: hourlyOrUnset },

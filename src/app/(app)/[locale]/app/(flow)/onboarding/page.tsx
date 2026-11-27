@@ -21,6 +21,8 @@ import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
 import { asExperience, asSectors, asStart, asTitles, asWorkType, asWorkTypes, equipmentAnswer, goalsOf, mainGoal } from "@/lib/app/profile-wizard";
 import { initialStep, storedProgress } from "@/lib/app/wizard-graph";
+import { asCities, asCountries, asDistance, asRelocate, asRelocateWhen, asScope, asTzRange, asVisaNeed, asWorkCountries, asWorkplaces } from "@/lib/app/wizard-where";
+import { CITIES } from "@/lib/jobs/cities";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
@@ -64,6 +66,21 @@ export default async function OnboardingPage({ params, searchParams }: { params:
     const workTypes = asWorkTypes(p?.workTypes);
     const goalMain = goals.length > 1 ? mainGoal(p) : null;
     const workTypeMain = asWorkType(p?.workTypeMain);
+    const where = {
+      workplaces: asWorkplaces(p?.workplaces),
+      remoteScope: asScope(p?.remoteScope),
+      tzRange: asTzRange(p?.tzRange),
+      cities: asCities(p?.cities),
+      maxDistanceKm: asDistance(p?.maxDistanceKm),
+      nationalities: asCountries(p?.nationalities),
+      workCountries: asWorkCountries(p?.workCountries),
+      relocate: asRelocate(p?.relocate),
+      relocateCountries: asCountries(p?.relocateCountries),
+      relocateWhen: asRelocateWhen(p?.relocateWhen),
+      visaNeed: asVisaNeed(p?.visaNeed),
+      remoteAbroad: typeof p?.remoteAbroad === "boolean" ? p.remoteAbroad : null,
+    };
+    const cityOptions = CITIES.map((x) => ({ city: x.name, country: x.country, label: `${x.name}, ${country.of(x.country) ?? x.country}` })).sort((a, b) => coll.compare(a.label, b.label));
     return (
       <OnboardingScreen
         c={ONBOARDING_COPY[l]}
@@ -71,7 +88,7 @@ export default async function OnboardingPage({ params, searchParams }: { params:
         w={WIZARD_V2_COPY[l]}
         pc={PROFILE_COPY[l]}
         stored={stored}
-        startStep={initialStep(search.toString(), stored, { goals, workTypes })}
+        startStep={initialStep(search.toString(), stored, { goals, workTypes, workplaces: where.workplaces, cities: where.cities, country: p?.country ?? null, nationalities: where.nationalities, workCountries: where.workCountries })}
         paid={ent.can("profile", "edit")}
         trialAvailable={trialAvailable}
         trial={JOBS_COPY[l].v2.panel.trial}
@@ -84,8 +101,10 @@ export default async function OnboardingPage({ params, searchParams }: { params:
         fields={fieldOpts}
         countries={countryOpts}
         languages={languageOpts}
+        cityOptions={cityOptions}
         initial={{
           ...initialData,
+          ...where,
           goals,
           goalMain,
           workTypes,

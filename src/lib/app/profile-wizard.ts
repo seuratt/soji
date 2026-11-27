@@ -8,7 +8,10 @@
  * - target titles (free text) + sectors to seek → the profile text that orders matches; sectors to avoid → those roles go last;
  * - experience + equipment → job panel hints; all of them shown in Perfil › O que procuras.
  */
-export const GOALS = ["extra", "fulltime", "switch", "explore"] as const;
+/** APP-546 B: every kind of job seeker, not only extra income (Pedro, 28/11). "fulltime" (APP-544) reads as "stable". */
+export const GOALS = ["extra", "stable", "first", "grow", "switch", "return", "abroad", "explore"] as const;
+/** Values saved before APP-546 B, mapped on read (no data migration needed). */
+const LEGACY_GOALS: Record<string, string> = { fulltime: "stable" };
 export const START_WHEN = ["now", "month", "later"] as const;
 export const EXPERIENCE = ["lt1", "y1_3", "y3_5", "y5p"] as const;
 export const EQUIPMENT = ["laptop", "internet", "headset", "webcam"] as const;
@@ -27,7 +30,10 @@ export type Sector = (typeof SECTORS)[number];
 
 const isIn = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v);
 const listOf = <T extends string>(list: readonly T[], v: unknown): T[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is T => isIn(list, x)))] : []);
-export const asGoal = (v: unknown): Goal | null => (isIn(GOALS, v) ? v : null);
+export const asGoal = (v: unknown): Goal | null => {
+  const x = typeof v === "string" ? (LEGACY_GOALS[v] ?? v) : v;
+  return isIn(GOALS, x) ? x : null;
+};
 export const asStart = (v: unknown): StartWhen | null => (isIn(START_WHEN, v) ? v : null);
 export const asExperience = (v: unknown): Experience | null => (isIn(EXPERIENCE, v) ? v : null);
 export const asEquipment = (v: unknown): Equipment[] => listOf(EQUIPMENT, v);
@@ -39,7 +45,7 @@ export const asTitles = (v: unknown): string[] =>
 
 /** Goals of a profile: the APP-546 list, else the APP-544 single goal (accounts that answered before). */
 export const goalsOf = (p: { goals?: unknown; goal?: unknown } | null | undefined): Goal[] => {
-  const many = listOf(GOALS, p?.goals);
+  const many = Array.isArray(p?.goals) ? [...new Set(p!.goals.map(asGoal).filter((g): g is Goal => !!g))] : [];
   if (many.length) return many;
   const one = asGoal(p?.goal);
   return one ? [one] : [];

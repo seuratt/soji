@@ -231,6 +231,19 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "ProProfile", column: "sectorsSeek", sql: "ALTER TABLE `ProProfile` ADD COLUMN `sectorsSeek` JSON NULL" },
   { kind: "column", table: "ProProfile", column: "sectorsAvoid", sql: "ALTER TABLE `ProProfile` ADD COLUMN `sectorsAvoid` JSON NULL" },
   col("wizardAt", "VARCHAR(24) NULL"),
+  // APP-546 B · wizard "Onde e como" (prisma/migrations/20261128180000_profile_wizard_where).
+  { kind: "column", table: "ProProfile", column: "workplaces", sql: "ALTER TABLE `ProProfile` ADD COLUMN `workplaces` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "remoteScope", sql: "ALTER TABLE `ProProfile` ADD COLUMN `remoteScope` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "tzRange", sql: "ALTER TABLE `ProProfile` ADD COLUMN `tzRange` VARCHAR(8) NULL" },
+  { kind: "column", table: "ProProfile", column: "cities", sql: "ALTER TABLE `ProProfile` ADD COLUMN `cities` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "maxDistanceKm", sql: "ALTER TABLE `ProProfile` ADD COLUMN `maxDistanceKm` INTEGER NULL" },
+  { kind: "column", table: "ProProfile", column: "nationalities", sql: "ALTER TABLE `ProProfile` ADD COLUMN `nationalities` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "workCountries", sql: "ALTER TABLE `ProProfile` ADD COLUMN `workCountries` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "relocate", sql: "ALTER TABLE `ProProfile` ADD COLUMN `relocate` VARCHAR(12) NULL" },
+  { kind: "column", table: "ProProfile", column: "relocateCountries", sql: "ALTER TABLE `ProProfile` ADD COLUMN `relocateCountries` JSON NULL" },
+  { kind: "column", table: "ProProfile", column: "relocateWhen", sql: "ALTER TABLE `ProProfile` ADD COLUMN `relocateWhen` VARCHAR(8) NULL" },
+  { kind: "column", table: "ProProfile", column: "visaNeed", sql: "ALTER TABLE `ProProfile` ADD COLUMN `visaNeed` VARCHAR(8) NULL" },
+  { kind: "column", table: "ProProfile", column: "remoteAbroad", sql: "ALTER TABLE `ProProfile` ADD COLUMN `remoteAbroad` BOOLEAN NULL" },
   // APP-547 · structured facts on Tech & Startups roles (prisma/migrations/20261128120000_job_facts; site table, MySQL only).
   { kind: "column", table: "TechJob", column: "facts", sql: "ALTER TABLE `TechJob` ADD COLUMN `facts` JSON NULL" },
 ];

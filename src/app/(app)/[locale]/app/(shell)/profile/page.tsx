@@ -17,6 +17,8 @@ import { ProfileScreen } from "@/components/app/v2/screens/profile/profile-scree
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { asExperience, asSectors, asStart, asTitles, asWorkTypes, equipmentAnswer, goalsOf, mainGoal, mainWorkType } from "@/lib/app/profile-wizard";
 import { firstStepOf } from "@/lib/app/wizard-graph";
+import { asCities, asCountries, asDistance, asRelocate, asRelocateWhen, asScope, asTzRange, asVisaNeed, asWorkCountries, asWorkplaces } from "@/lib/app/wizard-where";
+import { regionName } from "@/lib/app/job-row";
 import { loadCvVersions } from "@/lib/app/cv-rows-load";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
@@ -58,7 +60,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
       getAppSettings(),
       ent.paid ? creditBalance(account.id) : Promise.resolve(null),
       viewable ? loadCvVersions(account, ent, l) : Promise.resolve(null),
-      appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, workTypes: true, workTypeMain: true, targetTitles: true, sectorsSeek: true, sectorsAvoid: true, startWhen: true, experience: true, equipment: true } }),
+      appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, workTypes: true, workTypeMain: true, targetTitles: true, sectorsSeek: true, sectorsAvoid: true, startWhen: true, experience: true, equipment: true, country: true, workplaces: true, remoteScope: true, tzRange: true, cities: true, maxDistanceKm: true, nationalities: true, workCountries: true, relocate: true, relocateCountries: true, relocateWhen: true, visaNeed: true, remoteAbroad: true } }),
     ]);
     // Same rule as the human review page: Pro+ with the feature on, or a one-off review credit.
     const review = ent.paid && ((ent.plus && settings.plusEnabled) || (credits?.HUMAN_REVIEW ?? 0) > 0);
@@ -115,7 +117,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
 /** APP-544/546: Perfil › O que procuras shows the wizard answers (and links back to the wizard section to change them). */
 function wizardRows(
   l: ReturnType<typeof appLocale>,
-  a: { goal: string | null; goals?: unknown; goalMain?: string | null; workTypes?: unknown; workTypeMain?: string | null; targetTitles?: unknown; sectorsSeek?: unknown; sectorsAvoid?: unknown; startWhen: string | null; experience: string | null; equipment: unknown },
+  a: { goal: string | null; goals?: unknown; goalMain?: string | null; workTypes?: unknown; workTypeMain?: string | null; targetTitles?: unknown; sectorsSeek?: unknown; sectorsAvoid?: unknown; startWhen: string | null; experience: string | null; equipment: unknown; country?: string | null; workplaces?: unknown; remoteScope?: unknown; tzRange?: unknown; cities?: unknown; maxDistanceKm?: unknown; nationalities?: unknown; workCountries?: unknown; relocate?: unknown; relocateCountries?: unknown; relocateWhen?: unknown; visaNeed?: unknown; remoteAbroad?: unknown },
 ) {
   const w = WIZARD_V2_COPY[l];
   const goals = goalsOf(a);
@@ -130,8 +132,22 @@ function wizardRows(
   const equip = equipmentAnswer(a.equipment);
   const withMain = <T extends string>(list: T[], m: T | null, label: (x: T) => string) =>
     list.length ? list.map((x) => (list.length > 1 && x === m ? `${label(x)} (${w.summary.main})` : label(x))).join(", ") : null;
-  const graph = { goals, workTypes: types };
-  const at = (section: "search" | "experience" | "conditions") => appPath(l, `/onboarding?step=${firstStepOf(section, graph) ?? "goals"}`);
+  // APP-546 B · "Onde e como".
+  const places = asWorkplaces(a.workplaces);
+  const scope = asScope(a.remoteScope);
+  const tz = asTzRange(a.tzRange);
+  const cities = asCities(a.cities);
+  const dist = asDistance(a.maxDistanceKm);
+  const nats = asCountries(a.nationalities);
+  const work = asWorkCountries(a.workCountries);
+  const reloc = asRelocate(a.relocate);
+  const relocTo = asCountries(a.relocateCountries);
+  const relocWhen = asRelocateWhen(a.relocateWhen);
+  const visa = asVisaNeed(a.visaNeed);
+  const region = (x: string) => (x === "worldwide" ? w.where.remote.worldwide : x === "EU" || x === "EEA" || x === "SCHENGEN" ? w.where.workAuth.regions[x] : (regionName(x, l) ?? x));
+  const list = (xs: string[]) => (xs.length ? xs.map(region).join(", ") : null);
+  const graph = { goals, workTypes: types, workplaces: places, cities, country: a.country ?? null, nationalities: nats, workCountries: work };
+  const at = (section: "search" | "where" | "experience" | "conditions") => appPath(l, `/onboarding?step=${firstStepOf(section, graph) ?? "goals"}`);
   return {
     rows: [
       { label: w.summary.goals, value: withMain(goals, main, (g) => w.goal.options[g]) },
@@ -142,7 +158,17 @@ function wizardRows(
       { label: w.summary.start, value: start ? w.avail.start[start] : null },
       { label: w.summary.experience, value: exp ? w.exp.options[exp] : null },
       { label: w.summary.equipment, value: equip == null ? null : equip.length ? equip.map((e) => w.equip.options[e]).join(", ") : w.summary.equipNone },
+      { label: w.summary.workplaces, value: places.length ? places.map((x) => w.where.workplace.options[x]).join(", ") : null },
+      { label: w.summary.remoteScope, value: list(scope) },
+      { label: w.summary.tz, value: tz ? w.where.remote.tz[tz] : null },
+      { label: w.summary.cities, value: cities.length ? `${cities.map((x) => (x.country ? `${x.city} (${regionName(x.country, l) ?? x.country})` : x.city)).join(", ")}${dist ? ` · ${w.where.cities.distance[String(dist) as "10"]}` : ""}` : null },
+      { label: w.summary.nationalities, value: list(nats) },
+      { label: w.summary.workCountries, value: list(work) },
+      { label: w.summary.move, value: reloc ? `${w.where.move.relocate[reloc]}${reloc === "countries" && relocTo.length ? `: ${list(relocTo)}` : ""}${reloc !== "no" && relocWhen ? ` · ${w.where.move.when[relocWhen]}` : ""}` : null },
+      { label: w.summary.visa, value: visa ? w.where.move.visa[visa] : null },
+      { label: w.summary.remoteAbroad, value: typeof a.remoteAbroad === "boolean" ? (a.remoteAbroad ? w.summary.yes : w.summary.no) : null },
     ],
+    extraLinks: [{ label: `${w.summary.review} · ${w.sections.where}`, href: at("where") }],
     reviewLabel: w.summary.review,
     // Reopens the wizard at the "O que procuras" section (the person can move on to the others from there).
     reviewHref: at("search"),

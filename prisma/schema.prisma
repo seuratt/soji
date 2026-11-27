@@ -743,6 +743,26 @@ model ProProfile {
   /// APP-546 wizard: sectors to look for (ordering text) and to avoid (those roles go last).
   sectorsSeek       Json?
   sectorsAvoid      Json?
+  /// APP-546 B wizard "Onde e como": workplaces (REMOTE | HYBRID | ONSITE). Eligibility in Vagas.
+  workplaces        Json?
+  /// APP-546 B: remote roles open to (ISO-2, EU | EEA | SCHENGEN, worldwide). Ordering hint.
+  remoteScope       Json?
+  /// APP-546 B: company time zone accepted (same | h3 | h6 | any). Job panel hint.
+  tzRange           String?  @db.VarChar(8)
+  /// APP-546 B: [{city, country, lat, lng}] for hybrid / on-site and the distance accepted (km; 0 = the city).
+  cities            Json?
+  maxDistanceKm     Int?
+  /// APP-546 B: nationalities (ISO-2) and countries/regions where the person may already work (ISO-2, EU | EEA | SCHENGEN).
+  nationalities     Json?
+  workCountries     Json?
+  /// APP-546 B: would relocate (no | countries | any), where, and when (now | m3 | m6 | y1).
+  relocate          String?  @db.VarChar(12)
+  relocateCountries Json?
+  relocateWhen      String?  @db.VarChar(8)
+  /// APP-546 B: needs the employer to sponsor a work visa (sponsor | self).
+  visaNeed          String?  @db.VarChar(8)
+  /// APP-546 B: accepts remote work for companies abroad as a contractor / through an EOR.
+  remoteAbroad      Boolean?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }

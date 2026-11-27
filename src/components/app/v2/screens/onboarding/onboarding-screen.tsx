@@ -24,6 +24,8 @@ import { duplicateLanguageIndex, hasAnswers, initialStep, nextFreeLanguage, ONBO
 import type { ONBOARDING_COPY } from "@/lib/app/copy-onboarding";
 import type { ONBOARDING_V2_COPY } from "@/lib/app/copy-onboarding-v2";
 import type { PROFILE_COPY } from "@/lib/app/copy-profile";
+import { RowSkeleton, LoadingStatus } from "@/components/app/v2/ui/skeleton";
+import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
 
 type C = (typeof ONBOARDING_COPY)["en"];
 type V = (typeof ONBOARDING_V2_COPY)["en"];
@@ -92,6 +94,7 @@ export function OnboardingScreen({
   const [countryText, setCountryText] = React.useState(countryName(initial.country));
   const [langs, setLangs] = React.useState(initial.languages);
   const [matches, setMatches] = React.useState<FirstMatch[] | null>(null);
+  const showMatchesSkel = useDelayedFlag(matches === null);
   const [exitOpen, setExitOpen] = React.useState(false);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const langListRef = React.useRef<HTMLFieldSetElement>(null);
@@ -511,7 +514,10 @@ export function OnboardingScreen({
               <>
                 <List aria-busy={matches === null || undefined}>
                   {matches === null ? (
-                    <p className="v2-flow-listnote v2-meta" role="status">{v.loadingMatches}</p>
+                    <>
+                      <LoadingStatus loading={showMatchesSkel} label={v.loadingMatches} />
+                      {showMatchesSkel && <RowSkeleton count={3} />}
+                    </>
                   ) : matches.length === 0 ? (
                     <p className="v2-flow-listnote v2-meta">{c.s5.none}</p>
                   ) : (

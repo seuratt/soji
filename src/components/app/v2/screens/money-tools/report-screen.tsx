@@ -75,7 +75,7 @@ export function ReportScreen({
       locked={locked ? { title: c.title, body: c.intro, ...v.locked } : null}
     >
       {view && (
-        <>
+        <div data-v2-pending-scope="">
           <StatStrip
             aria-label={`${c.title} ${view.year}`}
             items={[
@@ -126,7 +126,7 @@ export function ReportScreen({
             </div>
           )}
           <p className="v2-caption v2-tools-note">{view.note}</p>
-        </>
+        </div>
       )}
     </ToolPage>
   );

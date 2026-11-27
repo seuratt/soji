@@ -11,6 +11,11 @@ type Ctx = { set: (title: string | null) => void };
 const PageTitleContext = React.createContext<Ctx | null>(null);
 export const PageTitleProvider = PageTitleContext.Provider;
 
+/** True inside the v2 App shell (the provider is only mounted there). Used by pages shared with v1 (e.g. not-found). */
+export function useInV2Shell(): boolean {
+  return React.useContext(PageTitleContext) !== null;
+}
+
 /** Called by PageHeader with its title when it is plain text; cleared on unmount. Outside the shell it does nothing. */
 export function useReportPageTitle(title: React.ReactNode) {
   const ctx = React.useContext(PageTitleContext);

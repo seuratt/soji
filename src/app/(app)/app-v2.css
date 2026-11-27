@@ -1601,6 +1601,58 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-skel-icon,
 .soji-app[data-ui="v2"] .v2-skel-end { flex-shrink: 0; }
 
+/* APP-545 · shape-true skeletons: stats, chart, panel, form, whole page. All decorative; shimmer is static with reduced motion. */
+.soji-app[data-ui="v2"] .v2-skel-stats .v2-stat { cursor: default; }
+.soji-app[data-ui="v2"] .v2-skel-bar { margin-top: 8px; }
+.soji-app[data-ui="v2"] .v2-skel-chart { display: flex; flex-direction: column; gap: 6px; }
+.soji-app[data-ui="v2"] .v2-skel-chart-plot { display: flex; align-items: flex-end; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-skel-chart-plot > .v2-skel { flex: 1 1 0; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-skel-chart-labels { display: flex; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-skel-chart-labels > * { flex: 1 1 0; min-width: 0; justify-content: center; }
+.soji-app[data-ui="v2"] .v2-skel-panel { display: flex; flex-direction: column; gap: 4px; }
+.soji-app[data-ui="v2"] .v2-skel-chips { display: flex; gap: 8px; margin: 8px 0 12px; }
+.soji-app[data-ui="v2"] .v2-skel-text { display: flex; flex-direction: column; }
+.soji-app[data-ui="v2"] .v2-skel-framed { padding: 16px; }
+.soji-app[data-ui="v2"] .v2-skel-form { display: flex; flex-direction: column; gap: 16px; }
+.soji-app[data-ui="v2"] .v2-skel-field { display: flex; flex-direction: column; gap: 4px; }
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"]) .v2-skel-control { height: 44px !important; }
+.soji-app[data-ui="v2"] .v2-skel-page { min-width: 0; }
+.soji-app[data-ui="v2"] .v2-skel-ph-text { flex: 1 1 auto; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-skel-actions { flex: none; }
+.soji-app[data-ui="v2"] .v2-skel-tabs { display: flex; gap: 24px; padding-bottom: 12px; border-bottom: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-skel-block { margin-top: 0; }
+.soji-app[data-ui="v2"] .v2-skel-block + .v2-skel-section, .soji-app[data-ui="v2"] .v2-skel-toolbar + .v2-skel-section, .soji-app[data-ui="v2"] .v2-skel-filters + .v2-skel-section { margin-top: 24px; }
+.soji-app[data-ui="v2"] .v2-skel-main > .v2-skel-section:first-child, .soji-app[data-ui="v2"] .v2-skel-aside > .v2-skel-section:first-child { margin-top: 0; }
+.soji-app[data-ui="v2"] .v2-skel-section-title { margin-bottom: 10px; }
+.soji-app[data-ui="v2"] .v2-skel-toolbar { display: flex; flex-wrap: wrap; gap: 12px; }
+.soji-app[data-ui="v2"] .v2-skel-toolbar .v2-skel-grow { flex: 1 1 200px; }
+.soji-app[data-ui="v2"] .v2-skel-filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+.soji-app[data-ui="v2"] .v2-skel-filter { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-left: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-skel-filter:first-child { border-left: 0; }
+.soji-app[data-ui="v2"] .v2-skel-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.soji-app[data-ui="v2"] .v2-skel-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+@container app (min-width: 900px) {
+  .soji-app[data-ui="v2"] .v2-skel-cols { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+}
+@container app (max-width: 559px) {
+  .soji-app[data-ui="v2"] .v2-skel-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }
+  .soji-app[data-ui="v2"] .v2-skel-actions { display: none; }
+  .soji-app[data-ui="v2"] .v2-skel-toolbar > :first-child { flex: 1 1 100%; }
+}
+
+.soji-app[data-ui="v2"] .v2-command-skel-item, .soji-app[data-ui="v2"] .v2-bell-skel { cursor: default; pointer-events: none; display: flex; align-items: center; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-command-skel-text { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-bell-skel .v2-bell-item-text { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; }
+
+/* APP-545 · page navigation pending (shell): the old page dims at once; after 300 ms an opaque skeleton of the target
+   page covers it (absolute, so nothing underneath moves: CLS 0). Same-page server tabs dim/cover only their scope. */
+.soji-app[data-ui="v2"] .v2-main { position: relative; }
+.soji-app[data-ui="v2"] .v2-main[data-nav-pending="page"] > .v2-page,
+.soji-app[data-ui="v2"] .v2-main[data-nav-pending="scope"] [data-v2-pending-scope] > :not(.v2-scope-skel) { opacity: .55; transition: opacity var(--v2-dur-quick) var(--v2-ease-out) 80ms; pointer-events: none; }
+.soji-app[data-ui="v2"] .v2-nav-skel { position: absolute; inset: 0; z-index: 1; min-height: 100%; background: var(--v2-bg); animation: v2-fade var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] [data-v2-pending-scope] { position: relative; }
+.soji-app[data-ui="v2"] .v2-scope-skel { position: absolute; inset: 0; z-index: 1; background: var(--v2-bg); animation: v2-fade var(--v2-dur-quick) var(--v2-ease-out); }
+
 /* ---------- APP-510 · kit v2 (/app/kit, development only) ---------- */
 .soji-app[data-ui="v2"] .v2-kit { display: flex; flex-direction: column; gap: var(--v2-s10); padding-bottom: var(--v2-s12); }
 .soji-app[data-ui="v2"] .v2-kit-head { display: flex; flex-direction: column; gap: var(--v2-s1); }

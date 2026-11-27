@@ -3,7 +3,8 @@
 import { screenReady, type V2Ready } from "@/lib/app/v2-screens";
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { NavPendingOverlay, useNavPending } from "./nav-pending";
 import { useTheme } from "next-themes";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import {
@@ -39,6 +40,7 @@ import { TipsProvider, useTip } from "../hooks/tips";
 import { CelebrationHost } from "../celebrate/celebrations";
 import { Tip } from "../ui/tip";
 import { TIPS_COPY, cmdkLabel } from "@/lib/app/copy-tips-v2";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 /**
  * v2 shell (PLANO_REDESIGN_UX_UI.md §5.1, APP-511). Docs: docs/design-system/SOJI_APP_UI.md §5 "Shell".
@@ -195,18 +197,38 @@ function useJobsNewCount(enabled: boolean, locale: string): number {
 function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], upgrade, signOut, sectionNav, ready, children }: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(locale)];
   const pathname = usePathname() ?? "";
-  const active = activeDestination(pathname, base);
   const shellRef = React.useRef<HTMLDivElement>(null);
   const mainRef = React.useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useCollapsed();
   const { openCapture } = useCapture();
   useDeviceClass(shellRef);
+  // APP-545: link clicks and programmatic pushes dim the page at once and show the target's skeleton after 300 ms.
+  const navPending = useNavPending(base, mainRef);
+  // While another page is on its way, the navigation already shows where you are going (optimistic active item).
+  const active = activeDestination(navPending?.intent === "page" ? navPending.target.pathname : pathname, base);
   const jobsNew = useJobsNewCount(counts.jobsNew === true, locale);
   // APP-536: shell-wide tips — "N para registar" on the 2nd visit to Hoje, "⌘K" from the 3rd session (desktop keyboard only).
   const tipsCopy = TIPS_COPY[appLocale(locale)];
   const atToday = pathname.replace(/\/$/, "") === base.replace(/\/$/, "");
   const captureTip = useTip("capture-key", {}, { enabled: atToday && !collapsed });
   const cmdkTip = useTip("cmdk");
+
+  // APP-545 QA M2/M3: the old page becomes inert while the next one loads; a focused control inside it would drop
+  // focus to <body>, so focus moves to <main> (labelled "A carregar <destino>…"). Back during pending: same.
+  const pendingPage = navPending?.intent === "page";
+  React.useEffect(() => {
+    if (!pendingPage) return;
+    const el = document.activeElement;
+    if (!el || el === document.body || mainRef.current?.querySelector(".v2-page")?.contains(el)) mainRef.current?.focus({ preventScroll: true });
+  }, [pendingPage]);
+  React.useEffect(() => {
+    const onPop = () =>
+      window.setTimeout(() => {
+        if (!document.activeElement || document.activeElement === document.body) mainRef.current?.focus({ preventScroll: true });
+      }, 0);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   // Route change: focus the main region (without scrolling) so keyboard and screen-reader users start at the new page.
   // Compares with the previous path (not a "first render" flag), so React StrictMode's double effect never steals focus on load.
@@ -221,7 +243,9 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   const [pageTitle, setPageTitle] = React.useState<string | null>(null);
   const titleCtx = React.useMemo(() => ({ set: setPageTitle }), []);
   const root = active ? destinations(base).find((d) => d.key === active)!.href : null;
-  const title = shellTitle({ destinationLabel: active ? label(active) : null, atDestinationRoot: !!root && pathname.replace(/\/$/, "") === root.replace(/\/$/, ""), pageTitle });
+  // APP-545: while another page is on its way, the top bar shows the destination (never the old page's title).
+  const titlePath = navPending?.intent === "page" ? navPending.target.pathname : pathname;
+  const title = shellTitle({ destinationLabel: active ? label(active) : null, atDestinationRoot: !!root && titlePath.replace(/\/$/, "") === root.replace(/\/$/, ""), pageTitle: navPending?.intent === "page" ? null : pageTitle });
   const meProps = { c, base, user, hidden, signOut, planLabel };
 
   return (
@@ -304,11 +328,12 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             <ThemeMenu c={c} />
             <AccountMenu {...meProps} variant="top" />
           </header>
-          <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main">
-            <div key={pathname} className="v2-page v2-view-in">
+          <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main" data-nav-pending={navPending?.intent} aria-busy={navPending ? true : undefined} aria-label={pendingPage ? c.top.loadingTo.replace("{d}", title || c.top.loading) : undefined}>
+            <div key={pathname} className="v2-page v2-view-in" inert={navPending?.intent === "page" || undefined}>
               {!screenReady(active, ready) && sectionNav}
               {children}
             </div>
+            <NavPendingOverlay pending={navPending} base={base} label={c.top.loading} />
           </main>
         </div>
       </div>
@@ -405,10 +430,12 @@ type MeProps = {
 };
 
 function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeProps) {
-  const router = useRouter();
+  const nav = useNavigate();
   const { theme, setTheme } = useTheme();
   const ini = initials(user.name, user.email);
-  const go = (p: string) => router.push(`${base}/${p}`);
+  const go = (p: string) => {
+    nav.push(`${base}/${p}`);
+  };
   return (
     <Menu>
       <MenuTrigger asChild>

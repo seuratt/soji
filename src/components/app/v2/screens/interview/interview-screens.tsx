@@ -19,6 +19,7 @@ import { createInterviewSim, submitInterviewSim } from "@/app/actions/app-interv
 import type { Feedback } from "@/lib/app/interview/core";
 import type { INTERVIEW_COPY } from "@/lib/app/copy-interview";
 import { fillC, type PagesCV2Copy } from "@/lib/app/copy-pages-c-v2";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 type C = (typeof INTERVIEW_COPY)["en"];
 type V = PagesCV2Copy["interview"];
@@ -120,7 +121,7 @@ function Locked({ v, body }: { v: V; body: string }) {
 }
 
 function NewForm({ c, v, apps, base, canStart, quota }: { c: C; v: V; apps: { id: string; label: string }[]; base: string; canStart: boolean; quota: string }) {
-  const router = useRouter();
+  const nav = useNavigate();
   const [source, setSource] = React.useState<string>(TYPE);
   const [title, setTitle] = React.useState("");
   const [company, setCompany] = React.useState("");
@@ -139,7 +140,7 @@ function NewForm({ c, v, apps, base, canStart, quota }: { c: C; v: V; apps: { id
           setBusy(true);
           try {
             const r = await createInterviewSim(fromApp ? { applicationId: source } : { title, company, description: desc });
-            if (r.ok && r.id) router.push(`${base}/interview/${r.id}`);
+            if (r.ok && r.id) nav.push(`${base}/interview/${r.id}`);
             else {
               toast.error(r.ok ? c.error : r.error === "limit" ? v.limitReason : c.error);
               setBusy(false);

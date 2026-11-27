@@ -717,6 +717,7 @@ const upgrade = useUpgrade();
 ```
 - **Composição:** ilustração, título, uma frase, no máximo um primário e um secundário discreto (`ghost` ou `link`). Os tipos impedem ter dois primários.
 - **Onde se põe:** dentro de uma `List` ou `Panel`, ou diretamente na página.
+- **Título:** `headingLevel` 2 por omissão, 3 dentro de secções, 1 quando é o único conteúdo da página (not-found da App, APP-545).
 
 #### Illustration · `v2/ui/illustration.tsx`
 - **Uso:** `<Illustration name="money" />`.
@@ -736,6 +737,24 @@ const show = useDelayedFlag(loading);
 - **Quando aparece:** o skeleton só aparece se a espera passar 300 ms (`useDelayedFlag`).
 - **Forma:** o `RowSkeleton` tem exatamente a caixa de uma `Row`.
 - **Leitores de ecrã:** o skeleton está escondido deles. O anúncio é feito pelo `LoadingStatus`, uma região que existe sempre, e o contentor leva `aria-busy`.
+
+#### Skeletons por forma e PageSkeleton · `v2/ui/skeleton.tsx` · APP-545
+```tsx
+<StatStripSkeleton count={3} bar />            // a moldura exata do StatStrip
+<ChartSkeleton bars={8} height={120} />        // barras do BarChart (alturas fixas por índice)
+<PanelSkeleton lines={5} chips={2} framed />   // corpo de um Sheet ou de um Panel
+<FormSkeleton fields={3} />                    // rótulo + controlo (44 px no estreito)
+<PageSkeleton header="page" tabs={3} actions blocks={[{ kind: "stats" }, { kind: "rows", count: 4 }]} aside={[…]} />
+```
+- **Regra (decisão do Pedro, 27/11):** tudo o que carrega mostra um skeleton **na forma real** do conteúdo, **só depois de 300 ms** (`useDelayedFlag`). Os botões mostram o seu próprio "a carregar" logo (`loading`).
+- **`PageSkeleton`:** cabeçalho (`page`, `greeting`, `avatar`, `back`, `none`), separadores, ação à direita e blocos (`rows`, `stats`, `chart`, `panel`, `form`, `toolbar`, `filters`, `grid`), com coluna lateral opcional. Nada focável lá dentro.
+- **Navegação entre páginas (shell, `v2/shell/nav-pending.tsx`):** um clique num link interno (fase de captura, antes do `Link` do Next) ou um `announceNav(href)` antes de `router.push` (`v2/hooks/nav-event.ts`) marcam o `<main>` com `data-nav-pending`: a página antiga esbate-se logo (80 ms de atraso para não piscar em navegações rápidas) e, passados 300 ms, um skeleton opaco da página de destino cobre-a em posição absoluta (nada se mexe por baixo: CLS 0). O destino vem de `routeSkeleton(path)` (`nav-pending-logic.ts`, com testes). Acaba quando o endereço muda, no voltar/avançar do browser ou ao fim de 15 s.
+- **Separadores do servidor na mesma página** (`?tab=`, `?p=`, `?t=`, `?y=`): só o contentor marcado com `data-v2-pending-scope` se esbate e é coberto (Dinheiro, Relatório). Parâmetros tratados no browser (camadas `?job=`, `?app=`…, filtros `view`, `q`, `f`, `st`) não contam.
+- **Sem `loading.tsx` por rota:** um `loading.tsx` no grupo `(shell)` também apareceria no v1 (as rotas são as mesmas) e trocava o comportamento do v1 (página antiga até a nova chegar). O shell v2 faz o mesmo papel só no v2 (decisão do Lead, APP-545).
+- **Ver os skeletons em desenvolvimento:** `?slow=800` em qualquer URL da App liga um atraso artificial (cookie `v2slow`, máx. 5 s) nas páginas e server actions; `?slow=0` desliga. Só com `NODE_ENV=development` (`src/lib/app/dev-slow.ts`, testado).
+- **Cancelar e foco:** um clique só inicia o pendente no tick seguinte, e só se ninguém o segurou: o guarda de alterações por guardar chama `cancelNav()`. Em código usa-se `useNavigate()` (`hooks/use-navigate.ts`: `nav.push`/`nav.replace` anunciam e navegam); um teste proíbe `router.push`/`router.replace` nos ficheiros v2 (lista branca: o próprio hook, `useUrlLayer` e o onboarding). Com o pendente, a página antiga fica `inert`; se o foco estava lá (ou no `<body>`), passa para o `<main>`, rotulado "A carregar <destino>…"; no voltar do browser a meio, o foco também vai para o `<main>`.
+- **Página que não existe dentro da App:** `(shell)/[...missing]` chama `notFound()` e o `(shell)/not-found.tsx` mostra, no v2, um `EmptyState` (ilustração `offline`, "Esta página não existe", "Ir para Hoje", `h1`); no v1, o mesmo texto simples com uma ligação.
+- **Onde já há skeleton:** navegação (todas as páginas), separadores do Dinheiro e anos do Relatório, painéis da vaga, da candidatura e da plataforma, comparar vagas, Registar, lista de Vagas, CVs, mês/semana/lista da Agenda, notificações (1.ª abertura), resultados do ⌘K, nota do movimento ao editar, primeiros matches do onboarding.
 
 ### Registar · `v2/capture/` · APP-513
 
@@ -998,7 +1017,7 @@ O `MoveMenu` entra na linha como `hoverActions={<MoveMenu … />}`. Na lista, `n
 
 ### 7.5 Estado vazio, carregamento e erro
 - **Vazio:** `EmptyState` com ilustração, nunca uma lista ou gráfico vazios.
-- **Carregamento:** `useDelayedFlag` + `RowSkeleton` + `LoadingStatus`.
+- **Carregamento:** `useDelayedFlag` + skeleton na forma real (`RowSkeleton`, `StatStripSkeleton`, `ChartSkeleton`, `PanelSkeleton`, `FormSkeleton`, `PageSkeleton`) + `LoadingStatus`; navegação entre páginas tratada pelo shell (APP-545).
 - **Erro de página:** `EmptyState` com a ilustração `offline` e um primário "Tentar outra vez".
 - **Erro de ação:** `toast.error` com "Tentar outra vez".
 

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Banknote, BookmarkCheck, Bookmark, CircleCheck, Clock, Copy, Ellipsis, ExternalLink, Link2, Quote, ShieldCheck, Sparkles } from "lucide-react";
@@ -31,6 +31,7 @@ import type { SojiJob } from "@/lib/app/jobs-feed";
 import { useJobPrep, type JobPrepState } from "./use-job-prep";
 import { PrepDialog, TrialDialog } from "./job-panel-dialogs";
 import { celebrate } from "@/components/app/v2/celebrate/celebrations";
+import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 type C = (typeof JOBS_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -121,7 +122,7 @@ export function JobPanel(props: JobPanelProps) {
 }
 
 function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus }: JobPanelProps & { job: SojiJob }) {
-  const router = useRouter();
+  const nav = useNavigate();
   const t = c.v2.panel;
   const run = useUndoable();
 
@@ -453,7 +454,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
               </Button>
             </MenuTrigger>
             <MenuContent>
-              <MenuItem icon={<ShieldCheck />} onSelect={() => router.push(`${scamHref}?job=${encodeURIComponent(job.slug)}`)}>
+              <MenuItem icon={<ShieldCheck />} onSelect={() => nav.push(`${scamHref}?job=${encodeURIComponent(job.slug)}`)}>
                 {t.safe}
               </MenuItem>
               <MenuItem icon={<Link2 />} onSelect={copyLink}>

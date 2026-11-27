@@ -26,10 +26,10 @@ export function EmptyState({
   body?: React.ReactNode;
   primary?: EmptyAction;
   secondary?: EmptyAction & { variant?: "ghost" | "link" };
-  headingLevel?: 2 | 3;
+  headingLevel?: 1 | 2 | 3;
   className?: string;
 }) {
-  const H = `h${headingLevel}` as "h2" | "h3";
+  const H = `h${headingLevel}` as "h1" | "h2" | "h3";
   return (
     <div className={cn("v2-empty", className)} data-slot="v2-empty-state">
       {illustration && <Illustration name={illustration} className="v2-empty-ill" />}

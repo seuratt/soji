@@ -5,6 +5,8 @@ import { CornerDownLeft, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "./dialog";
 import { useLayersCopy } from "../hooks/use-layers-copy";
+import { useDelayedFlag } from "@/components/app/v2/hooks/use-delayed-flag";
+import { Skeleton } from "./skeleton";
 
 /**
  * CommandDialog v2 (APP-514): a search box over grouped commands (⌘K). Docs: SOJI_APP_UI.md §5 "CommandDialog".
@@ -79,6 +81,7 @@ export type CommandDialogProps = {
 };
 
 export function CommandDialog({ open, onOpenChange, title, placeholder, query, onQueryChange, groups, emptyText, loading, loadingText, className }: CommandDialogProps) {
+  const showLoading = useDelayedFlag(!!loading);
   const c = useLayersCopy();
   const uid = React.useId();
   const listId = `${uid}-list`;
@@ -191,7 +194,17 @@ export function CommandDialog({ open, onOpenChange, title, placeholder, query, o
             </div>
           ))}
           {!count && !loading && <div className="v2-command-empty">{emptyText}</div>}
-          {loading && <div className="v2-command-empty" aria-hidden="true">{loadingText ?? c.loading}</div>}
+          {showLoading && (
+            // APP-545: after 300 ms, result-shaped placeholders (the status region below announces "A procurar…").
+            <div className="v2-command-skel" aria-hidden="true" data-slot="v2-command-skeleton">
+              {[64, 48, 56].map((w, i) => (
+                <div key={i} className="v2-command-item v2-command-skel-item">
+                  <Skeleton width={20} height={20} radius={6} />
+                  <span className="v2-command-skel-text"><Skeleton width={`${w}%`} height={11} /><Skeleton width={`${w - 20}%`} height={9} /></span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {open ? announce : ""}

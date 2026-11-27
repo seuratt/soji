@@ -66,6 +66,18 @@ describe("createUndoable (APP-507)", () => {
     expect(shown.at(-1)).toMatchObject({ message: "Voltou" });
   });
 
+  it("passes a secondary action (APP-527: Ver) next to Desfazer without undoing", async () => {
+    const shown: { message: string; secondary?: { label: string; onClick: () => void } }[] = [];
+    const undo = vi.fn();
+    const see = vi.fn();
+    const run = createUndoable({ show: (message, o) => shown.push({ message, secondary: o?.secondary }), error: () => {} }, copy);
+    await run({ do: () => {}, undo, message: "Pago", secondaryAction: { label: "Ver", onClick: see } });
+    expect(shown[0]?.secondary?.label).toBe("Ver");
+    shown[0]!.secondary!.onClick();
+    expect(see).toHaveBeenCalledOnce();
+    expect(undo).not.toHaveBeenCalled();
+  });
+
   it("uses a custom error message", async () => {
     const { api, shown } = fakeToast();
     await createUndoable(api, copy)({ do: () => Promise.reject(new Error()), undo: vi.fn(), message: "x", errorMessage: "Não apagou" });

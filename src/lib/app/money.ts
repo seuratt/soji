@@ -7,6 +7,8 @@ export function formatMoney(cents: number, currency: string, locale: string, opt
   const f = new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
   const s = f.format(Math.abs(cents) / 100);
   if (!opts.sign) return cents < 0 ? `−${s}` : s;
+  // APP-508/527: zero has no sign ("0,00 €", never "+0,00 €").
+  if (cents === 0) return s;
   return `${cents < 0 ? "−" : "+"}${s}`;
 }
 

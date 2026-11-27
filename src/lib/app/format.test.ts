@@ -79,6 +79,7 @@ describe("fmtMoney", () => {
     expect(sp(fmtMoney(159267, "EUR", "es"))).toBe("1.592,67 €");
     expect(sp(fmtMoney(8987, "EUR", "pt", { sign: true }))).toBe("+89,87 €");
     expect(sp(fmtMoney(-1000, "EUR", "pt", { sign: true }))).toBe("−10,00 €");
+    expect(sp(fmtMoney(0, "EUR", "pt", { sign: true }))).toBe("0,00 €");
   });
 });
 

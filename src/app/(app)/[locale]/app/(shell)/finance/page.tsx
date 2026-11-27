@@ -12,6 +12,12 @@ import { PlatformsSection } from "@/components/app/platforms-section";
 import { MoneyPage } from "@/components/app/v2/screens/money/money-page";
 import { MoneySummaryView } from "@/components/app/v2/screens/money/summary";
 import { loadMoneySummary } from "@/lib/app/money-summary-load";
+import { MoneyMovementsView } from "@/components/app/v2/screens/money/movements";
+import { loadMoneyMovements } from "@/lib/app/money-movements-load";
+import { parsePeriod, shiftMonth } from "@/lib/app/money-movements";
+import { accountMonth } from "@/lib/app/periods";
+import { accountToday } from "@/lib/app/date-guards";
+import { FX_CURRENCIES } from "@/lib/app/fx";
 import { intlLocale } from "@/lib/app/money";
 import { MONEY_V2_COPY, moneyTab } from "@/lib/app/copy-money-v2";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
@@ -27,7 +33,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   return { title: v2 ? MONEY_V2_COPY[l].title : FINANCE_COPY[l].title };
 }
 
-type Search = { m?: string; add?: string; work?: string; goal?: string; tab?: string } & Record<string, string | string[] | undefined>;
+type Search = { m?: string; add?: string; work?: string; goal?: string; tab?: string; p?: string; t?: string } & Record<string, string | string[] | undefined>;
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -64,10 +70,12 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
     // APP-526: the Summary tab is v2 (one main number, goal, last months, real €/h per platform). Movements and Platforms
     // keep the v1 board until APP-527/528.
     const summary = canView && tab === "summary" ? await loadMoneySummary(account) : null;
+    // APP-527: Movimentos is v2 (period ?p=, type ?t=, grouped by day, ⋯ with Desfazer).
+    const movements = canView && tab === "movements" ? await loadMoneyMovements(account, parsePeriod(search.p, accountMonth(account.timezone))) : null;
     const monthFmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(l), { ...opts, timeZone: "UTC" });
     const nameOf = (ym: string, opts: Intl.DateTimeFormatOptions) => monthFmt(opts).format(new Date(`${ym}-15T12:00:00Z`)).replace(".", "");
     return (
-      <MoneyPage c={mc} tab={tab} access={!canView ? "locked" : canEdit ? "edit" : "read"} tools={tools} showFootnote={canView} hidePrimary={summary ? !summary.hasRecords : false}>
+      <MoneyPage c={mc} tab={tab} access={!canView ? "locked" : canEdit ? "edit" : "read"} tools={tools} showFootnote={canView} hidePrimary={summary ? !summary.hasRecords : movements ? movements.rows.length === 0 : false}>
         {canView &&
           (tab === "summary" && summary ? (
             <MoneySummaryView
@@ -85,6 +93,32 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
                 monthName: nameOf(summary.summary.month, { month: "long" }),
                 barLabels: Object.fromEntries(summary.summary.bars.map((b) => [b.month, nameOf(b.month, { month: "short" })])),
                 firstMonthName: summary.firstMonth ? nameOf(summary.firstMonth, summary.firstMonth.slice(0, 4) === summary.summary.month.slice(0, 4) ? { month: "long" } : { month: "long", year: "numeric" }) : null,
+              }}
+            />
+          ) : tab === "movements" && movements ? (
+            <MoneyMovementsView
+              c={mc.movements}
+              locale={l}
+              data={movements}
+              today={accountToday(account.timezone)}
+              canEdit={canEdit}
+              currencies={[...FX_CURRENCIES]}
+              statementHref={tools.statement}
+              exportHref={appPath(l, "/finance/export")}
+              labels={{
+                thisMonth: nameOf(movements.currentMonth, { month: "long" }),
+                lastMonth: nameOf(shiftMonth(movements.currentMonth, -1), { month: "long" }),
+                year: movements.currentMonth.slice(0, 4),
+                periodName: movements.period.kind === "month" ? nameOf(movements.period.value, { month: "long", year: "numeric" }) : movements.period.value,
+                monthOptions: movements.months.map((ym) => ({ value: ym, label: `${nameOf(ym, { month: "short" })} ${ym.slice(0, 4)}` })),
+                // "12 NOV": day number + short month name (pt-PT would print "12/11" for day+month together).
+                days: Object.fromEntries(
+                  [...new Set(movements.rows.map((r) => r.date))].map((d) => {
+                    const at = new Date(`${d}T12:00:00Z`);
+                    const day = new Intl.DateTimeFormat(intlLocale(l), { day: "numeric", timeZone: "UTC" }).format(at);
+                    return [d, `${day} ${nameOf(d.slice(0, 7), { month: "short" })}`.toUpperCase()];
+                  }),
+                ),
               }}
             />
           ) : tab === "platforms" ? (

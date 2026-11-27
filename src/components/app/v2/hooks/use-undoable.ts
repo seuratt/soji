@@ -18,7 +18,7 @@ export function useUndoable() {
     () =>
       createUndoable(
         {
-          show: (message, opts) => (opts?.tone === "success" ? toast.success(message) : toast(message, { action: opts?.action })),
+          show: (message, opts) => (opts?.tone === "success" ? toast.success(message) : toast(message, { action: opts?.action, secondary: opts?.secondary })),
           error: (message, opts) => toast.error(message, { action: opts?.action }),
         },
         c,

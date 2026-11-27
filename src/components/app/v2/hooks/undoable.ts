@@ -8,7 +8,7 @@
  */
 export type ToastAction = { label: string; onClick: () => void };
 export type UndoToastApi = {
-  show: (message: string, opts?: { action?: ToastAction; tone?: "default" | "success" }) => void;
+  show: (message: string, opts?: { action?: ToastAction; secondary?: ToastAction; tone?: "default" | "success" }) => void;
   error: (message: string, opts?: { action?: ToastAction }) => void;
 };
 export type UndoCopy = { undo: string; undone: string; retry: string; failed: string; undoFailed: string };
@@ -27,6 +27,11 @@ export type UndoableRun = {
    * Resolved after the next paint, so the element can be looked up once it is back. Default: leave focus as it is.
    */
   focusAfterUndo?: () => HTMLElement | null;
+  /**
+   * A second, quieter action on the same toast, before "Desfazer" (APP-527 QA I4): e.g. "Ver" when the item moved out of the
+   * view. Clicking it does not undo.
+   */
+  secondaryAction?: ToastAction;
 };
 
 /**
@@ -68,7 +73,7 @@ export function createUndoable(toast: UndoToastApi, copy: UndoCopy, refocus?: (a
         toast.error(r.undoErrorMessage ?? copy.undoFailed, { action: { label: copy.undo, onClick: () => void undo() } });
       }
     };
-    toast.show(r.message, { action: { label: copy.undo, onClick: () => void undo() } });
+    toast.show(r.message, { action: { label: copy.undo, onClick: () => void undo() }, secondary: r.secondaryAction });
     return true;
   }
   return run;

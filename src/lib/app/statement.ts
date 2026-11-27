@@ -1,15 +1,40 @@
 import { z } from "zod";
+import { parseMoneyInput } from "./format";
+
+/**
+ * Amounts typed in the monthly check (APP-527, carried from APP-526 QA I1): "expected" and the explained difference, read by
+ * locale with the one App money parser ("1.500,50" in pt, "1,500.50" in en). Before, only "1500.5"/"1500,5" were accepted
+ * and grouped thousands threw. Returns cents, or null when a value is invalid or the difference exceeds the expected amount.
+ */
+export function parseStatementAmounts(raw: { expected: unknown; explained: unknown }, locale: string): { expectedCents: number; explainedCents: number } | null {
+  const expected = parseMoneyInput(String(raw.expected ?? ""), locale, { max: 21_474_836 });
+  const explainedRaw = String(raw.explained ?? "").trim();
+  const explained = explainedRaw === "" ? 0 : parseMoneyInput(explainedRaw, locale, { max: 21_474_836 });
+  if (expected == null || explained == null) return null;
+  const expectedCents = Math.round(expected * 100);
+  const explainedCents = Math.round(explained * 100);
+  if (explainedCents > expectedCents) return null;
+  return { expectedCents, explainedCents };
+}
 export const periodSchema = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/);
 export const groupSchema = z.object({
   platform: z.string().trim().min(1).max(80),
   currency: z.string().regex(/^[A-Z]{3}$/),
   period: periodSchema,
 });
+// APP-527 QA M2: pasted amounts read with the one App parser. A sheet copy has no locale, so both separators are accepted
+// the parser's way: "1.500,50" and "1,500.50" are 1 500,50; "1.500" (pt-style thousands) is 1 500; "12,5"/"12.5" are 12,5.
 const amount = z
   .string()
   .trim()
-  .regex(/^\d+(?:[.,]\d{1,2})?$/)
-  .transform((v) => Math.round(Number(v.replace(",", ".")) * 100))
+  .transform((v, ctx) => {
+    const n = parseMoneyInput(v, "pt", { max: 21_474_836 }) ?? parseMoneyInput(v, "en", { max: 21_474_836 });
+    if (n == null || n <= 0) {
+      ctx.addIssue({ code: "custom", message: "Invalid amount" });
+      return z.NEVER;
+    }
+    return Math.round(n * 100);
+  })
   .pipe(z.number().int().positive().max(2147483647));
 export const pasteRow = z
   .object({

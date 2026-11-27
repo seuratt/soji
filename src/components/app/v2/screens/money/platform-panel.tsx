@@ -19,7 +19,7 @@ import { platformPanelData, removePlatform, removeSession, removeWork, restorePl
 import { setWorkStatus } from "@/app/actions/app-work";
 import { fmtDate, fmtHours, fmtMoney } from "@/lib/app/format";
 import { PLATFORM_STAGES, type PanelRow, type PlatformStage } from "@/lib/app/platforms";
-import { NO_PLATFORM_KEY, stageTone, type PanelWork, type PlatformPanelData } from "@/lib/app/platforms-v2";
+import { NO_PLATFORM_KEY, fromApplicationMeta, stageTone, type PanelWork, type PlatformPanelData } from "@/lib/app/platforms-v2";
 import type { MoneyPlatformsCopy } from "@/lib/app/copy-money-platforms";
 import type { PlatformsCopy } from "@/lib/app/copy-platforms";
 import type { WORK_COPY } from "@/lib/app/copy-work";
@@ -287,7 +287,15 @@ function PanelBody({ row, c, pc, wc, locale, today, canEdit, currencies, payouts
               ) : (
                 <List>
                   {works.map((w) => {
-                    const meta: React.ReactNode[] = [wc.status[w.status], payLabel(w)];
+                    // Bug 27/11: status as a chip and the source application, so a project moved to "A trabalhar" stands out.
+                    const meta: React.ReactNode[] = [
+                      <Chip key="st" tone={w.status === "ACTIVE" ? "ok" : w.status === "PAUSED" ? "warn" : "neutral"} size="sm">
+                        {wc.status[w.status]}
+                      </Chip>,
+                      payLabel(w),
+                    ];
+                    const from = fromApplicationMeta(w.title, w.fromApplication, t);
+                    if (from) meta.push(from);
                     if (w.monthCents) meta.push(fill(t.workMonth, { a: fmtMoney(w.monthCents, data.base, locale) }));
                     if (w.missingFx > 0)
                       meta.push(

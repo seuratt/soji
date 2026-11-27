@@ -44,6 +44,7 @@ import { CLOSED_APPLICATION_STATUSES } from "@/lib/app/entitlements";
 import type { ApplicationStatus } from "@/lib/app/profile-schema";
 import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import type { PAY_CADENCES } from "@/lib/app/platforms";
+import { workingToastTarget } from "@/lib/app/platforms-v2";
 import { ApplicationRow, type AppRowData } from "./application-row";
 import { HiredDialog, NoteDialog, type HiredValues } from "./applications-dialogs";
 import { ApplicationsBoard } from "./board";
@@ -65,7 +66,8 @@ export type ApplicationsScreenProps = {
   free: { max: number } | null;
   /** Per-account key for remembering collapsed groups in this browser. */
   accountKey: string;
-  links: { jobs: string; calendar: string; interview: string | null; exportCsv: string; cvBase: string };
+  /** `finance`: the account's /app/finance path when it can open Dinheiro (null = no access, no "Ver" link). */
+  links: { jobs: string; calendar: string; interview: string | null; exportCsv: string; cvBase: string; finance?: string | null };
   cadences: Record<(typeof PAY_CADENCES)[number], string>;
 };
 
@@ -315,6 +317,12 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       : leavesView
         ? neighbour(row.id)
         : undefined;
+    // Bug 27/11: the first move to "A trabalhar" adds the project under its platform in Dinheiro; say where and link to it.
+    const joinsMoney = to === "WORKING" && from !== "WORKING";
+    const target = joinsMoney ? workingToastTarget(row.company, links.finance ?? null) : null;
+    const message =
+      target && target.href ? (target.platform ? fill(t.addedToPlatform, { p: target.platform }) : t.addedNoPlatform) : fill(t.moved, { s: c.status[to] });
+    const secondaryAction = target?.href ? { label: t.seeInMoney, onClick: () => router.push(target.href!) } : undefined;
     void run({
       do: async () => {
         let r: Awaited<ReturnType<typeof moveApplication>>;
@@ -344,7 +352,8 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
         setMoved((m) => ({ ...m, [row.id]: from }));
         router.refresh();
       },
-      message: fill(t.moved, { s: c.status[to] }),
+      message,
+      secondaryAction,
       errorMessage: t.undo.network,
       undoErrorMessage: t.undo.network,
       focusAfter,

@@ -12,6 +12,7 @@ import { appDb } from "@/lib/app/db";
 import { getAppSettings } from "@/lib/app/settings";
 import { creditBalance } from "@/lib/app/plus";
 import { PROFILE_V2_COPY } from "@/lib/app/copy-profile-v2";
+import { accountToday } from "@/lib/app/date-guards";
 import { ProfileScreen } from "@/components/app/v2/screens/profile/profile-screen";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
@@ -70,6 +71,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         humanReviewHref={review ? appPath(l, "/human-review") : null}
         cvsHref={appPath(l, "/cv")}
         openCheck={search.get("check") === "1"}
+        currentMonth={accountToday(account.timezone).slice(0, 7)}
       />
     );
   }

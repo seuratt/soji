@@ -41,6 +41,8 @@ export type ProfileScreenProps = {
   cvsHref: string;
   /** `?check=1` (old /cv-check route, Hoje "Faz o CV check grátis"): open the CV check once. */
   openCheck: boolean;
+  /** YYYY-MM in the account's time zone (experience can't start after it). */
+  currentMonth: string;
 };
 
 /**
@@ -83,8 +85,20 @@ export function ProfileScreen(p: ProfileScreenProps) {
     setFocusId(field ?? (section ? `pf-sec-${section}` : null));
     editor.open(section ?? "all");
   };
-  // A direct link (`?edit=preferences`) scrolls to that section.
-  const linked = editor.value && (EDITOR_SECTIONS as readonly string[]).includes(editor.value) ? `pf-sec-${editor.value}` : null;
+  // A direct link (`?edit=preferences`) scrolls to that section; `?edit=all` opens at the top; anything else is ignored
+  // and cleared (QA M1).
+  const editValid = editor.value === "all" || (editor.value != null && (EDITOR_SECTIONS as readonly string[]).includes(editor.value));
+  const linked = editValid && editor.value !== "all" ? `pf-sec-${editor.value}` : null;
+  const removeEdit = editor.remove;
+  const junkEdit = editor.value != null && !editValid;
+  React.useEffect(() => {
+    if (!junkEdit) return;
+    const t = window.setTimeout(removeEdit, 0);
+    return () => window.clearTimeout(t);
+  }, [junkEdit, removeEdit]);
+  // Layers opened by a direct link have no opener on the page: focus goes back to their trigger (QA M2).
+  const editTrigger = React.useCallback(() => document.querySelector<HTMLElement>("[data-slot='v2-page-header'] .v2-ph-actions button"), []);
+  const checkTrigger = React.useCallback(() => document.querySelector<HTMLElement>("[data-pf-check] .v2-row-hit"), []);
 
   const d = p.data;
   const country = d.eligibility.country ? (p.countries.find((x) => x.code === d.eligibility.country)?.name ?? d.eligibility.country) : "";
@@ -119,17 +133,20 @@ export function ProfileScreen(p: ProfileScreenProps) {
 
       {(next || !p.paid) && (
         <List aria-label={c.complete.replace("{n}", String(p.percent))}>
-          {next && (
-            <Row
-              leading={<ProgressRing value={p.percent} />}
-              title={c.complete.replace("{n}", String(p.percent))}
-              meta={stepText}
-              actionLabel={next.locked ? (upgrade.trialAvailable ? c.invite.trial : c.invite.plan) : c.completeAction}
-              trailing={next.locked ? <Lock className="size-4 text-v2-fg-3" aria-hidden /> : undefined}
-              chevron
-              onClick={() => (next.locked ? upgrade.open() : openEditor(next.step.section, next.step.field))}
-            />
-          )}
+          {next &&
+            (next.locked ? (
+              // Only Pro steps are missing (free plan): the row says so; the one invitation is the invite row below (QA M4).
+              <Row leading={<ProgressRing value={p.percent} />} title={c.complete.replace("{n}", String(p.percent))} meta={stepText} trailing={<Lock className="size-4 text-v2-fg-3" aria-hidden />} />
+            ) : (
+              <Row
+                leading={<ProgressRing value={p.percent} />}
+                title={c.complete.replace("{n}", String(p.percent))}
+                meta={stepText}
+                actionLabel={c.completeAction}
+                chevron
+                onClick={() => openEditor(next.step.section, next.step.field)}
+              />
+            ))}
           {!p.paid && (
             <Row
               className="v2-row--invite"
@@ -169,15 +186,17 @@ export function ProfileScreen(p: ProfileScreenProps) {
 
       <Section title={c.check.title}>
         <List>
-          <Row leading={<RowIcon icon={<ScanSearch />} />} title={c.check.row} meta={checkMeta} chevron onClick={() => setCheckOpen(true)} />
+          <Row data-pf-check="" leading={<RowIcon icon={<ScanSearch />} />} title={c.check.row} meta={checkMeta} chevron onClick={() => setCheckOpen(true)} />
           {p.humanReviewHref && <Row leading={<RowIcon icon={<UserRoundCheck />} />} title={c.review.row} meta={c.review.meta} chevron href={p.humanReviewHref} />}
         </List>
       </Section>
 
       <ProfileEditorSheet
-        open={editor.isOpen}
+        open={editor.isOpen && editValid}
         onClose={editor.close}
         focusId={focusId ?? linked}
+        fallbackFocus={editTrigger}
+        currentMonth={p.currentMonth}
         data={p.data}
         paid={p.paid}
         c={c}
@@ -187,7 +206,7 @@ export function ProfileScreen(p: ProfileScreenProps) {
         countries={p.countries}
         languages={p.languages}
       />
-      <CvCheckDialog open={checkOpen} onOpenChange={setCheckOpen} c={c} k={k} left={left} hasProfileCv={p.hasProfileCv} onLeft={setLeft} />
+      <CvCheckDialog open={checkOpen} onOpenChange={setCheckOpen} c={c} k={k} left={left} hasProfileCv={p.hasProfileCv} onLeft={setLeft} returnFocus={checkTrigger} />
       <ImportCvDialog open={importOpen} onOpenChange={setImportOpen} c={c} pc={pc} paid={p.paid} />
     </>
   );

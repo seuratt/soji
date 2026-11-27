@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ROLE_TYPES, TARGET_FIELDS } from "@/lib/cv/constants";
+import { PROFILE_LIMITS as L } from "./profile-limits";
 
 /**
  * Validation for the JSON columns of ProProfile (spec §7.2, APP-012). Every write from the app goes through these schemas.
@@ -8,7 +9,7 @@ import { ROLE_TYPES, TARGET_FIELDS } from "@/lib/cv/constants";
 const httpUrl = z
   .string()
   .trim()
-  .max(500)
+  .max(L.url)
   .refine((v) => {
     try {
       const u = new URL(v);
@@ -23,9 +24,9 @@ export const PAYMENT_METHODS = ["paypal", "wise", "payoneer", "bank", "other"] a
 export const LINK_TYPES = ["linkedin", "github", "portfolio", "other"] as const;
 export const MAX_TARGET_ROLES = 5;
 
-export const linksSchema = z.array(z.object({ type: z.enum(LINK_TYPES), url: httpUrl })).max(10);
-export const languagesSchema = z.array(z.object({ code: z.string().trim().toLowerCase().regex(/^[a-z]{2,3}$/), level: z.enum(LANGUAGE_LEVELS) })).max(12);
-export const workAuthSchema = z.array(z.object({ country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/), status: z.string().trim().min(1).max(60) })).max(10);
+export const linksSchema = z.array(z.object({ type: z.enum(LINK_TYPES), url: httpUrl })).max(L.links);
+export const languagesSchema = z.array(z.object({ code: z.string().trim().toLowerCase().regex(/^[a-z]{2,3}$/), level: z.enum(LANGUAGE_LEVELS) })).max(L.languages);
+export const workAuthSchema = z.array(z.object({ country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/), status: z.string().trim().min(1).max(L.workAuthStatus) })).max(L.workAuth);
 export const paymentMethodsSchema = z.array(z.enum(PAYMENT_METHODS)).max(PAYMENT_METHODS.length);
 /** Target roles use the matching engine's role types (src/lib/cv/constants.ts ROLE_TYPES), so the profile feeds matchJobs directly. */
 export const targetRolesSchema = z
@@ -34,20 +35,20 @@ export const targetRolesSchema = z
   .refine((a) => new Set(a).size === a.length, "duplicate role");
 /** Professional field (TARGET_FIELDS), used by the engine to decide which expert-only roles fit. */
 export const targetFieldSchema = z.enum(TARGET_FIELDS).nullable();
-export const timezonesSchema = z.array(z.string().trim().min(1).max(40)).max(6);
-export const excludedPlatformsSchema = z.array(z.string().trim().min(1).max(60)).max(30);
+export const timezonesSchema = z.array(z.string().trim().min(1).max(L.timezoneLength)).max(L.timezones);
+export const excludedPlatformsSchema = z.array(z.string().trim().min(1).max(L.excludedLength)).max(L.excluded);
 
 export const profileSchema = z.object({
-  headline: z.string().trim().max(160).optional().nullable(),
-  summary: z.string().trim().max(4000).optional().nullable(),
+  headline: z.string().trim().max(L.headline).optional().nullable(),
+  summary: z.string().trim().max(L.summary).optional().nullable(),
   country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional().nullable(),
   workAuth: workAuthSchema.optional(),
   languages: languagesSchema.optional(),
   paymentMethods: paymentMethodsSchema.optional(),
   targetRoles: targetRolesSchema.optional(),
   targetField: targetFieldSchema.optional(),
-  minHourlyUsd: z.number().int().min(0).max(1000).optional().nullable(),
-  hoursPerWeek: z.number().int().min(1).max(80).optional().nullable(),
+  minHourlyUsd: z.number().int().min(0).max(L.rateMax).optional().nullable(),
+  hoursPerWeek: z.number().int().min(L.hoursMin).max(L.hoursMax).optional().nullable(),
   timezones: timezonesSchema.optional(),
   excludedPlatforms: excludedPlatformsSchema.optional(),
   links: linksSchema.optional(),
@@ -56,12 +57,12 @@ export type ProfileInput = z.infer<typeof profileSchema>;
 
 const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 export const experienceSchema = z.object({
-  title: z.string().trim().min(1).max(160),
-  company: z.string().trim().max(160).optional().nullable(),
+  title: z.string().trim().min(1).max(L.expTitle),
+  company: z.string().trim().max(L.expCompany).optional().nullable(),
   startDate: yearMonth.optional().nullable(),
   endDate: yearMonth.optional().nullable(),
   current: z.boolean().default(false),
-  bullets: z.array(z.string().trim().min(1).max(400)).max(12).default([]),
+  bullets: z.array(z.string().trim().min(1).max(L.bulletLength)).max(L.bullets).default([]),
 });
 
 /** Statuses of an application (spec §7.4 plus WORKING, decided in APP-014). */

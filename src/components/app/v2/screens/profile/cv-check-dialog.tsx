@@ -35,6 +35,7 @@ export function CvCheckDialog({
   left,
   hasProfileCv,
   onLeft,
+  returnFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -43,7 +44,10 @@ export function CvCheckDialog({
   left: number | "unlimited";
   hasProfileCv: boolean;
   onLeft: (left: number | "unlimited") => void;
+  /** Where focus goes on close when the dialog was opened by `?check=1` (no opener on the page): the CV check row. */
+  returnFocus?: () => HTMLElement | null;
 }) {
+  const opener = React.useRef<HTMLElement | null>(null);
   const router = useRouter();
   const upgrade = useUpgrade();
   const [file, setFile] = React.useState<File | null>(null);
@@ -87,7 +91,24 @@ export function CvCheckDialog({
 
   return (
     <Dialog open={open} onOpenChange={change}>
-      <DialogContent wide={!!res}>
+      <DialogContent
+        wide={!!res}
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement as HTMLElement | null;
+        }}
+        onCloseAutoFocus={(ev) => {
+          const o = opener.current;
+          if (o && o.isConnected && o !== document.body && !o.matches("main, #app-main")) return;
+          const f = returnFocus?.();
+          if (!f) return;
+          ev.preventDefault();
+          f.focus({ preventScroll: true });
+        }}
+      >
+        {/* Always mounted, so the result is read when it arrives (QA M3). */}
+        <p className="sr-only" aria-live="polite">
+          {pending ? k.running : res ? c.cvCheck.announce.replace("{n}", String(res.score)) : ""}
+        </p>
         <DialogHeader>
           <DialogTitle>{k.title}</DialogTitle>
           <DialogDescription>{res ? k.intro : `${k.intro} ${leftText}.`}</DialogDescription>
@@ -173,7 +194,7 @@ export function CvCheckDialog({
 /** Score, categories and what to fix first. No frames inside the dialog: one list separated by hairlines. */
 export function CheckResultView({ res, k }: { res: Ok; k: K }) {
   return (
-    <div className="grid gap-5" aria-live="polite">
+    <div className="grid gap-5">
       <div className="flex items-center gap-4">
         <ProgressRing value={res.score} size="lg" />
         <div className="min-w-0">

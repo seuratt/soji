@@ -1,5 +1,8 @@
 import type { AppLocale } from "./copy";
-import type { FieldErrorKey, ProfileStepKey } from "./profile-v2";
+import type { ProfileStepKey } from "./profile-v2";
+
+/** Message words of the editor errors ("tooMany:6" uses `tooMany` with {n} = 6). */
+export type ProfileErrorWord = "required" | "endBeforeStart" | "url" | "date" | "rate" | "hours" | "status" | "future" | "invalid" | "tooMany" | "tooLong";
 
 /**
  * Perfil v2 (APP-529): page, completeness row, "O que procuras", CV check, Revisão humana and the editor sheet.
@@ -38,10 +41,14 @@ export type ProfileV2Copy = {
     rolesFull: string;
     rolesCount: string;
     noAcademy: string;
-    errors: Record<FieldErrorKey, string>;
+    errors: Record<ProfileErrorWord, string>;
+    fixFields: string;
+    invalidSection: string;
+    rateHint: string;
+    atMax: string;
     discard: { title: string; body: string; confirm: string; cancel: string };
   };
-  cvCheck: { fileLabel: string; fileHint: string; fileType: string; fileSize: string; noFile: string; again: string; plan: string; trial: string };
+  cvCheck: { fileLabel: string; fileHint: string; fileType: string; fileSize: string; noFile: string; again: string; plan: string; trial: string; announce: string };
   importDialog: { fileLabel: string; fileHint: string; noFile: string };
 };
 
@@ -95,10 +102,18 @@ export const PROFILE_V2_COPY: Record<AppLocale, ProfileV2Copy> = {
         rate: "Write a whole number from 0 to 1000.",
         hours: "Write a whole number from 1 to 80.",
         status: "Write your status (e.g. citizen) or remove the row.",
+        future: "Choose this month or earlier.",
+        invalid: "This value wasn't accepted. Check it.",
+        tooMany: "At most {n}.",
+        tooLong: "At most {n} characters.",
       },
+      fixFields: "Fix the marked fields.",
+      invalidSection: "A value in {sections} wasn't accepted. Check it.",
+      rateHint: "Whole number in USD. Jobs below it are shown last.",
+      atMax: "At most {n}.",
       discard: { title: "Leave without saving?", body: "The changes you made will be lost.", confirm: "Leave without saving", cancel: "Keep editing" },
     },
-    cvCheck: { fileLabel: "Choose a file", fileHint: "or drop it here · PDF or Word, up to 5 MB", fileType: "Use a PDF or a Word (.docx) file.", fileSize: "The file is larger than 5 MB.", noFile: "Choose a file or use the CV in your profile.", again: "Check another CV", plan: "See Pro", trial: "7 days free" },
+    cvCheck: { fileLabel: "Choose a file", fileHint: "or drop it here · PDF or Word, up to 5 MB", fileType: "Use a PDF or a Word (.docx) file.", fileSize: "The file is larger than 5 MB.", noFile: "Choose a file or use the CV in your profile.", again: "Check another CV", plan: "See Pro", trial: "7 days free", announce: "CV readiness score: {n} out of 100." },
     importDialog: { fileLabel: "Choose your CV", fileHint: "or drop it here · PDF or Word, up to 5 MB", noFile: "Choose your CV first." },
   },
   pt: {
@@ -150,10 +165,18 @@ export const PROFILE_V2_COPY: Record<AppLocale, ProfileV2Copy> = {
         rate: "Escreve um número inteiro de 0 a 1000.",
         hours: "Escreve um número inteiro de 1 a 80.",
         status: "Escreve a tua situação (por exemplo cidadão) ou remove a linha.",
+        future: "Escolhe este mês ou um anterior.",
+        invalid: "Este valor não foi aceite. Verifica-o.",
+        tooMany: "No máximo {n}.",
+        tooLong: "No máximo {n} caracteres.",
       },
+      fixFields: "Corrige os campos marcados.",
+      invalidSection: "Um valor em {sections} não foi aceite. Verifica-o.",
+      rateHint: "Valor inteiro em USD. As vagas abaixo dele aparecem no fim.",
+      atMax: "No máximo {n}.",
       discard: { title: "Sair sem guardar?", body: "As alterações que fizeste perdem-se.", confirm: "Sair sem guardar", cancel: "Continuar a editar" },
     },
-    cvCheck: { fileLabel: "Escolher ficheiro", fileHint: "ou arrasta-o para aqui · PDF ou Word até 5 MB", fileType: "Usa um PDF ou um Word (.docx).", fileSize: "O ficheiro tem mais de 5 MB.", noFile: "Escolhe um ficheiro ou usa o CV do perfil.", again: "Verificar outro CV", plan: "Ver o Pro", trial: "7 dias grátis" },
+    cvCheck: { fileLabel: "Escolher ficheiro", fileHint: "ou arrasta-o para aqui · PDF ou Word até 5 MB", fileType: "Usa um PDF ou um Word (.docx).", fileSize: "O ficheiro tem mais de 5 MB.", noFile: "Escolhe um ficheiro ou usa o CV do perfil.", again: "Verificar outro CV", plan: "Ver o Pro", trial: "7 dias grátis", announce: "Pontuação de prontidão do CV: {n} de 100." },
     importDialog: { fileLabel: "Escolher o teu CV", fileHint: "ou arrasta-o para aqui · PDF ou Word até 5 MB", noFile: "Escolhe primeiro o teu CV." },
   },
   es: {
@@ -205,10 +228,18 @@ export const PROFILE_V2_COPY: Record<AppLocale, ProfileV2Copy> = {
         rate: "Escribe un número entero de 0 a 1000.",
         hours: "Escribe un número entero de 1 a 80.",
         status: "Escribe tu situación (por ejemplo ciudadano) o quita la fila.",
+        future: "Elige este mes o uno anterior.",
+        invalid: "Este valor no se aceptó. Revísalo.",
+        tooMany: "Como máximo {n}.",
+        tooLong: "Como máximo {n} caracteres.",
       },
+      fixFields: "Corrige los campos marcados.",
+      invalidSection: "Un valor en {sections} no se aceptó. Revísalo.",
+      rateHint: "Número entero en USD. Las ofertas por debajo aparecen al final.",
+      atMax: "Como máximo {n}.",
       discard: { title: "¿Salir sin guardar?", body: "Los cambios que hiciste se pierden.", confirm: "Salir sin guardar", cancel: "Seguir editando" },
     },
-    cvCheck: { fileLabel: "Elegir archivo", fileHint: "o arrástralo aquí · PDF o Word, hasta 5 MB", fileType: "Usa un PDF o un Word (.docx).", fileSize: "El archivo tiene más de 5 MB.", noFile: "Elige un archivo o usa el CV del perfil.", again: "Revisar otro CV", plan: "Ver Pro", trial: "7 días gratis" },
+    cvCheck: { fileLabel: "Elegir archivo", fileHint: "o arrástralo aquí · PDF o Word, hasta 5 MB", fileType: "Usa un PDF o un Word (.docx).", fileSize: "El archivo tiene más de 5 MB.", noFile: "Elige un archivo o usa el CV del perfil.", again: "Revisar otro CV", plan: "Ver Pro", trial: "7 días gratis", announce: "Puntuación de preparación del CV: {n} de 100." },
     importDialog: { fileLabel: "Elegir tu CV", fileHint: "o arrástralo aquí · PDF o Word, hasta 5 MB", noFile: "Elige primero tu CV." },
   },
 };

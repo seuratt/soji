@@ -43,8 +43,10 @@ describe("saveProfileSection guards (spec §5)", () => {
   });
   it("invalid payloads and signed-out", async () => {
     state.paid = true;
-    expect(await saveProfileSection("preferences", { targetRoles: ["nope"], minHourlyUsd: null, hoursPerWeek: null, timezones: [], excludedPlatforms: [] })).toEqual({ ok: false, error: "invalid" });
-    expect(await saveProfileSection("links", { links: [{ type: "other", url: "javascript:alert(1)" }] })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveProfileSection("preferences", { targetRoles: ["nope"], minHourlyUsd: null, hoursPerWeek: null, timezones: [], excludedPlatforms: [] })).toMatchObject({ ok: false, error: "invalid", fields: expect.arrayContaining(["targetRoles.0"]) });
+    // APP-529 QA I1: the rejected paths come back so the editor marks the field.
+    expect(await saveProfileSection("links", { links: [{ type: "other", url: "javascript:alert(1)" }] })).toEqual({ ok: false, error: "invalid", fields: ["links.0.url"] });
+    expect(await saveProfileSection("preferences", { targetRoles: [], minHourlyUsd: null, hoursPerWeek: null, timezones: ["a", "b", "c", "d", "e", "f", "g"], excludedPlatforms: [] })).toMatchObject({ error: "invalid", fields: expect.arrayContaining(["timezones"]) });
     state.account = null;
     expect(await saveProfileSection("about", {})).toEqual({ ok: false, error: "signed_out" });
   });

@@ -37,10 +37,11 @@ export function summaryText(label: string | undefined, message: string): string 
   return label ? `${label}: ${message}` : message;
 }
 
-function useAuthForm(kind: AuthFormKind, state: AppAuthState, c: AppAuthCopy, v: AuthV2Copy, labels: Partial<Record<AuthField, string>>) {
+function useAuthForm(kind: AuthFormKind, state: AppAuthState, c: AppAuthCopy, v: AuthV2Copy, labels: Partial<Record<AuthField, string>>, pageError?: string) {
   const [errors, setErrors] = React.useState<AuthErrors>({});
-  const [formError, setFormError] = React.useState<string | null>(null);
-  const [focusTick, setFocusTick] = React.useState(0);
+  // `pageError`: an error the page arrived with (a failed Google/Apple round trip), shown in the same summary and focused.
+  const [formError, setFormError] = React.useState<string | null>(pageError ?? null);
+  const [focusTick, setFocusTick] = React.useState(pageError ? 1 : 0);
 
   // A new answer from the server: pin it on its field when it has one, else show it in the summary only.
   // Adjusted while rendering (not in an effect): React's pattern for state derived from a changed value.
@@ -89,7 +90,8 @@ function useAuthForm(kind: AuthFormKind, state: AppAuthState, c: AppAuthCopy, v:
 
 /** The error summary: first thing in the form, focused after a failed submit; each item jumps to its field. */
 export function ErrorSummary({ messages, focusTick, v, idFor }: { messages: Msg[]; focusTick: number; v: AuthV2Copy; idFor: (f: AuthField) => string }) {
-  const ref = React.useRef<HTMLDivElement>(null);
+  const ref = React.useRef<HTMLElement>(null);
+  const headingId = React.useId();
   React.useEffect(() => {
     if (focusTick > 0 && messages.length) ref.current?.focus();
     // Focus only when a submit produced the messages, not while they shrink as fields are edited.
@@ -98,8 +100,9 @@ export function ErrorSummary({ messages, focusTick, v, idFor }: { messages: Msg[
   if (!messages.length) return null;
   const heading = messages.length === 1 ? v.summaryOne : v.summaryMany.replace("{n}", String(messages.length));
   return (
-    <div ref={ref} className="v2-auth-summary" role="alert" tabIndex={-1} data-slot="v2-auth-summary">
-      <p className="v2-label v2-auth-summary-title">
+    // Focus, not a live region (APP-534 QA M5): moving focus here reads the heading and the list once.
+    <section ref={ref} className="v2-auth-summary" aria-labelledby={headingId} tabIndex={-1} data-slot="v2-auth-summary">
+      <p className="v2-label v2-auth-summary-title" id={headingId}>
         <CircleAlert aria-hidden="true" />
         {heading}
       </p>
@@ -122,7 +125,7 @@ export function ErrorSummary({ messages, focusTick, v, idFor }: { messages: Msg[
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
 
@@ -157,9 +160,9 @@ export function PasswordInput({ v, ...props }: InputProps & { v: AuthV2Copy }) {
 
 const emailProps = { type: "email", inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
 
-export function LoginFormV2({ c, v, locale, next, notice }: { c: AppAuthCopy; v: AuthV2Copy; locale: string; next?: string; notice?: string }) {
+export function LoginFormV2({ c, v, locale, next, notice, pageError }: { c: AppAuthCopy; v: AuthV2Copy; locale: string; next?: string; notice?: string; pageError?: string }) {
   const [state, action, pending] = useActionState(appLogin, {});
-  const f = useAuthForm("login", state, c, v, { email: c.register.email, password: c.register.password });
+  const f = useAuthForm("login", state, c, v, { email: c.register.email, password: c.register.password }, pageError);
   const id = (k: AuthField) => `login-${k}`;
   return (
     <form action={action} onSubmit={f.onSubmit} onInput={f.onInput} noValidate className="v2-auth-form">

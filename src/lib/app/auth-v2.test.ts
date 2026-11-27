@@ -20,7 +20,10 @@ describe("APP-534 · client checks mirror the server", () => {
   });
   it("login: both filled, e-mail shape; never the new-password rules", () => {
     expect(validateAuth("login", { email: "", password: "" })).toEqual({ email: "required", password: "required" });
-    expect(validateAuth("login", { email: "a@b", password: "x" })).toEqual({ email: "invalid_email" });
+    expect(validateAuth("login", { email: "ana", password: "x" })).toEqual({ email: "invalid_email" });
+    // QA M3: never stricter than the server for sign-in (it only answers bad_login): any address with an @ goes through.
+    expect(validateAuth("login", { email: "a@b", password: "x" })).toEqual({});
+    expect(validateAuth("login", { email: "ana@intranet", password: "x" })).toEqual({});
     expect(validateAuth("login", { email: "Ana@Example.com ", password: "old" })).toEqual({});
   });
   it("register: name, e-mail, password rules, terms", () => {
@@ -38,6 +41,23 @@ describe("APP-534 · client checks mirror the server", () => {
     expect(serverErrorField("too_weak")).toBe("password");
     expect(serverErrorField("consent")).toBe("terms");
     for (const c of ["bad_login", "locked", "rate_limited", "exists", "generic", "pilot_intake_paused", undefined]) expect(serverErrorField(c)).toBeNull();
+  });
+});
+
+describe("APP-534 QA M1 · reset link checked on load (read-only)", () => {
+  it("same conditions as appReset", async () => {
+    const { resetTokenUsableRow } = await import("./reset-token");
+    const ok = { purpose: "reset_password", usedAt: null, expiresAt: new Date(Date.now() + 60_000), learner: { deletedAt: null } };
+    expect(resetTokenUsableRow(ok)).toBe(true);
+    expect(resetTokenUsableRow(null)).toBe(false);
+    expect(resetTokenUsableRow({ ...ok, purpose: "verify_email" })).toBe(false);
+    expect(resetTokenUsableRow({ ...ok, usedAt: new Date() })).toBe(false);
+    expect(resetTokenUsableRow({ ...ok, expiresAt: new Date(Date.now() - 1) })).toBe(false);
+    expect(resetTokenUsableRow({ ...ok, learner: { deletedAt: new Date() } })).toBe(false);
+  });
+  it("never writes", () => {
+    const src = readFileSync(join(process.cwd(), "src/lib/app/reset-token.ts"), "utf8");
+    expect(src).not.toMatch(/\.(update|create|delete|upsert)(Many)?\(/);
   });
 });
 
@@ -67,7 +87,9 @@ describe("APP-534 · form attributes", () => {
   });
   it("forms validate on submit and focus the error summary", () => {
     expect((forms.match(/noValidate className/g) ?? []).length).toBe(4);
-    expect(forms).toContain('role="alert" tabIndex={-1}');
+    // QA M5: focus, not a live region (no double announcement)
+    expect(forms).toContain('aria-labelledby={headingId} tabIndex={-1}');
+    expect(forms).not.toContain('className="v2-auth-summary" role="alert"');
     expect(forms).toContain("ref.current?.focus()");
   });
   it("no upsell copy on the sign-in pages", () => {

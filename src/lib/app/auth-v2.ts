@@ -38,7 +38,12 @@ export function validateAuth(kind: AuthFormKind, v: { name?: string; email?: str
     if (!name) e.name = "required";
     else if (name.length < AUTH_MIN_NAME) e.name = "name_short";
   }
-  if (kind === "login" || kind === "register" || kind === "forgot") {
+  if (kind === "login") {
+    // Never stricter than the server, which answers "bad_login" for any address it cannot match (APP-534 QA M3):
+    // here only "filled" and "has an @", so an unusual but valid address is never stopped in the browser.
+    if (!email) e.email = "required";
+    else if (!email.includes("@")) e.email = "invalid_email";
+  } else if (kind === "register" || kind === "forgot") {
     if (!email) e.email = "required";
     else if (!AUTH_EMAIL_RE.test(email.toLowerCase())) e.email = "invalid_email";
   }

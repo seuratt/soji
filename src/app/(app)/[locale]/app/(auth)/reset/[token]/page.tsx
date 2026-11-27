@@ -8,6 +8,7 @@ import { pageReady } from "@/lib/app/v2-screens";
 import { AUTH_V2_COPY } from "@/lib/app/copy-auth-v2";
 import { AuthHeading } from "@/components/app/v2/screens/auth/auth-shell";
 import { ResetFormV2 } from "@/components/app/v2/screens/auth/auth-forms";
+import { resetTokenUsable } from "@/lib/app/reset-token";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const c = APP_AUTH_COPY[appLocale((await params).locale)];
@@ -21,7 +22,9 @@ export default async function ResetPage({ params }: { params: Promise<{ locale: 
   const valid = !usingSupabaseAuth() || (token === "auth" && await hasSupabaseRecovery());
   if ((await currentUiVersion()) === "v2" && pageReady("auth")) {
     const v = AUTH_V2_COPY[l];
-    return valid ? (
+    // APP-534 QA M1: the link is checked on load (read-only); an expired or used one says so before any typing.
+    const usable = usingSupabaseAuth() ? valid : await resetTokenUsable(token);
+    return usable ? (
       <>
         <AuthHeading title={c.reset.title} />
         <ResetFormV2 c={c} v={v} token={token} />
@@ -30,7 +33,7 @@ export default async function ResetPage({ params }: { params: Promise<{ locale: 
       <>
         <AuthHeading title={v.resetInvalidTitle} intro={c.reset.invalid} />
         <Link className="v2-btn v2-btn--primary v2-btn--block" href={appPath(l, "/forgot")}>
-          {c.login.forgot}
+          {v.newLink}
         </Link>
       </>
     );

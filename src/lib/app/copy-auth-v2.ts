@@ -22,6 +22,8 @@ const copy = {
     help: "Trouble signing in?",
     paused: "New sign-ups are paused for now. If you already have an account, sign in.",
     resetInvalidTitle: "This link no longer works",
+    newLink: "Ask for a new link",
+    verifyDocTitle: "Confirm e-mail",
   },
   pt: {
     summaryOne: "Verifica isto antes de continuar:",
@@ -39,6 +41,8 @@ const copy = {
     help: "Problemas a entrar?",
     paused: "As novas adesões estão suspensas por agora. Se já tens conta, entra.",
     resetInvalidTitle: "Este link já não funciona",
+    newLink: "Pedir novo link",
+    verifyDocTitle: "Confirmar e-mail",
   },
   es: {
     summaryOne: "Revisa esto antes de continuar:",
@@ -56,6 +60,8 @@ const copy = {
     help: "¿Problemas para entrar?",
     paused: "Las nuevas altas están suspendidas por ahora. Si ya tienes cuenta, entra.",
     resetInvalidTitle: "Este enlace ya no funciona",
+    newLink: "Pedir un enlace nuevo",
+    verifyDocTitle: "Confirmar correo",
   },
 } satisfies Record<AppLocale, Record<string, string>>;
 

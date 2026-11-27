@@ -12,7 +12,11 @@ import { EXTERNAL_SUPPORT_COPY } from "@/lib/app/copy-support-external";
 import { externalSupportPath } from "@/lib/app/support-mail";
 
 export const dynamic = "force-dynamic";
-export const metadata = { referrer: "no-referrer" as const };
+/** APP-534 QA M2: v2 names the tab ("E-mail confirmado"-style page title); v1 keeps the default "SOJI". */
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const v2 = (await currentUiVersion()) === "v2" && pageReady("auth");
+  return { referrer: "no-referrer" as const, ...(v2 ? { title: AUTH_V2_COPY[appLocale((await params).locale)].verifyDocTitle } : {}) };
+}
 
 export default async function VerifyPage({ params }: { params: Promise<{ locale: string; token: string }> }) {
   const { locale, token } = await params;

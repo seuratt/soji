@@ -6,6 +6,7 @@ import { requireFeature } from "@/lib/app/entitlements-server";
 import {
   explainedDifference,
   groupSchema,
+  parseStatementAmounts,
   pasteRow,
   statementTotals,
 } from "@/lib/app/statement";
@@ -124,28 +125,16 @@ export async function changeStatement(form: FormData) {
     }
     if (current?.closedAt) return;
     if (mode === "save") {
-      const expected = String(form.get("expected") ?? "").replace(",", ".");
-      if (!/^\d+(?:\.\d{1,2})?$/.test(expected))
-        throw new Error("Invalid expected amount");
-      const expectedCents = z
-        .number()
-        .int()
-        .min(0)
-        .max(2147483647)
-        .parse(Math.round(Number(expected) * 100));
+      // APP-527: amounts read by locale (the form sends its locale), not "first comma → dot".
+      const amounts = parseStatementAmounts({ expected: form.get("expected"), explained: form.get("explained") || "0" }, String(form.get("locale") ?? "pt"));
+      if (!amounts) throw new Error("Invalid amount");
+      const expectedCents = amounts.expectedCents;
       const explanation =
         z
           .string()
           .max(300)
           .parse(form.get("explanation") ?? "") || null;
-      const raw = String(form.get("explained") || "0").replace(",", ".");
-      if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) throw Error("Invalid adjustment");
-      const amountCents = z
-        .number()
-        .int()
-        .min(0)
-        .max(expectedCents)
-        .parse(Math.round(Number(raw) * 100));
+      const amountCents = amounts.explainedCents;
       if (amountCents && !explanation)
         throw Error("An explanation is required");
       const previous = explainedDifference(history, expectedCents);

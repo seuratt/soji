@@ -654,7 +654,10 @@
 .soji-app[data-ui="v2"] .v2-row[data-interactive]:hover .v2-row-chevron,
 .soji-app[data-ui="v2"] .v2-row[data-force="hover"] .v2-row-chevron { transform: translateX(3px); color: var(--v2-fg-2); }
 /* Secondary actions: revealed on hover or keyboard focus with a mouse; always visible on touch screens. */
-.soji-app[data-ui="v2"] .v2-row-hover { display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--v2-dur-quick) var(--v2-ease-out); }
+/* position + z-index 2 (APP-527): while hidden, opacity < 1 makes this a stacking context; without its own z-index the ⋯
+   button (z 2 inside it) painted below the stretched title (z 1), so a click that arrived before :hover applied (right
+   after a dialog closed, or a fast pointer) opened the row instead of the menu. */
+.soji-app[data-ui="v2"] .v2-row-hover { position: relative; z-index: 2; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity var(--v2-dur-quick) var(--v2-ease-out); }
 .soji-app[data-ui="v2"] .v2-row:hover .v2-row-hover,
 .soji-app[data-ui="v2"] .v2-row:focus-within .v2-row-hover,
 .soji-app[data-ui="v2"] .v2-row[data-force] .v2-row-hover { opacity: 1; }
@@ -2221,3 +2224,32 @@
 .soji-app[data-ui="v2"] .v2-msum-nogoal { margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .soji-app[data-ui="v2"] .v2-msum-help { margin-top: 8px; }
 .soji-app[data-ui="v2"] .v2-msum-rate { color: var(--v2-fg); }
+
+/* ===== APP-527 · Dinheiro › Movimentos ===== */
+.soji-app[data-ui="v2"] .v2-mov { display: flex; flex-direction: column; gap: 16px; }
+.soji-app[data-ui="v2"] .v2-mov-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.soji-app[data-ui="v2"] .v2-mov-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-mov-month { width: 176px; }
+.soji-app[data-ui="v2"] .v2-mov-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.soji-app[data-ui="v2"] .v2-mov-days { display: flex; flex-direction: column; gap: 12px; }
+/* Day headers sit inside the one List of the period: a caption band with a hairline above (not the first). */
+.soji-app[data-ui="v2"] .v2-mov-day-h { margin: 0; padding: 10px 16px 6px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; color: var(--v2-fg-3); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-mov-day-h:not(:first-child) { border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-mov-day-h:first-child { border-top-left-radius: calc(var(--v2-r-lg) - 1px); border-top-right-radius: calc(var(--v2-r-lg) - 1px); }
+/* Phones: "+ Movimento" moves into the bar's ⋯ (the shell's + opens Registar). */
+.soji-app[data-ui="v2"] .v2-menu .v2-mov-add-item { display: none; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-menu .v2-mov-add-item { display: flex; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-mov-add { display: none; }
+/* Values line up as a column: tabular figures, right-aligned; + income in success, pending in fg-2, − expenses in fg. */
+.soji-app[data-ui="v2"] .v2-mov-amount { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.soji-app[data-ui="v2"] .v2-mov-amount--in { color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-mov-amount--pending { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-mov-amount--out { color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-entry-form { display: flex; flex-direction: column; gap: 14px; }
+.soji-app[data-ui="v2"] .v2-entry-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.soji-app[data-ui="v2"] .v2-csv-map { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+/* Phones: period + "Outro mês…" on one line, type + ⋯ on the next. */
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-mov-bar { flex-wrap: nowrap; align-items: flex-start; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-mov-filters { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-mov-month { width: 128px; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-entry-grid { grid-template-columns: minmax(0, 1fr); }

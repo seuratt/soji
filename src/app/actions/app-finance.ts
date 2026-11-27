@@ -10,13 +10,16 @@ import { rateOn } from "@/lib/app/fx-rate";
 import { seal } from "@/lib/app/secret-box";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { accountToday, entryDateError, type EntryDateError } from "@/lib/app/date-guards";
+import { signUndo, verifyUndo } from "@/lib/app/undo-token";
 
 /**
  * Finance actions (APP-221/222/224). `finance:edit` = paid plans; every row is checked against the account.
  * The exchange rate is frozen when an entry is saved: ECB reference rate of that day (or the last published before it),
  * falling back to the live feed of the public calculator. If no rate exists, the entry is kept but left out of the totals.
  */
-export type FinResult = { ok: true; id?: string; count?: number } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "rate_limited" | EntryDateError };
+export type FinResult = { ok: true; id?: string; count?: number; undo?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "rate_limited" | EntryDateError };
+/** APP-527 removeEntry: also "closed" (the entry is inside a closed monthly check). */
+export type RemoveResult = FinResult | { ok: false; error: "closed" };
 
 const CURRENCIES = FX_CURRENCIES as readonly string[];
 const entrySchema = z.object({
@@ -115,12 +118,51 @@ export async function updateEntry(id: string, input: EntryInput): Promise<FinRes
   return changed?done({id}):{ok:false,error:"invalid"};
 }
 
-/** Quick status flip from the list: a pending payment arrived. */
+/**
+ * Quick status flip from the list: a pending payment arrived.
+ * APP-527 (decision from APP-513): a paid income cannot be in the future, so when the pending entry is dated after today
+ * (account zone) it is moved to today and its exchange rate re-frozen for that day. Answers with an undo token
+ * (`fin-paid`) that puts the previous status, date and rate back.
+ */
 export async function markPaid(id: string): Promise<FinResult> {
   const a = await guard();
   if (typeof a === "string") return { ok: false, error: a };
-  const r = await appDb().finEntry.updateMany({ where: { id, accountId: a.id, kind: "INCOME" }, data: { status: "PAID" } });
-  return r.count ? done({ id }) : { ok: false, error: "not_found" };
+  const old = await appDb().finEntry.findFirst({ where: { id, accountId: a.id, kind: "INCOME" } });
+  if (!old) return { ok: false, error: "not_found" };
+  const today = accountToday(a.timezone);
+  const day = old.date.toISOString().slice(0, 10);
+  const data: { status: string; date?: Date; fxRate?: number | null; amountBaseCents?: number | null } = { status: "PAID" };
+  if (day > today) {
+    const fx = await rateOn(old.currency, old.baseCurrency, today);
+    data.date = new Date(`${today}T00:00:00Z`);
+    data.fxRate = fx;
+    data.amountBaseCents = fx == null ? null : Math.round(old.amountCents * fx);
+  }
+  await appDb().finEntry.update({ where: { id }, data });
+  const undo = signUndo<PaidUndo>("fin-paid", a.id, {
+    id,
+    status: old.status,
+    date: day,
+    fxRate: old.fxRate == null ? null : Number(old.fxRate),
+    amountBaseCents: old.amountBaseCents,
+    setDate: data.date ? today : day,
+  });
+  return done({ id, undo });
+}
+
+type PaidUndo = { id: string; status: string; date: string; fxRate: number | null; amountBaseCents: number | null; setDate: string };
+
+/** Undo of markPaid (APP-527): only while the entry is still as markPaid left it (paid, same date). */
+export async function undoMarkPaid(token: string): Promise<FinResult> {
+  const a = await guard();
+  if (typeof a === "string") return { ok: false, error: a };
+  const u = verifyUndo<PaidUndo>(token, "fin-paid", a.id);
+  if (!u) return { ok: false, error: "invalid" };
+  const r = await appDb().finEntry.updateMany({
+    where: { id: u.id, accountId: a.id, status: "PAID", date: new Date(`${u.setDate}T00:00:00Z`) },
+    data: { status: u.status, date: new Date(`${u.date}T00:00:00Z`), fxRate: u.fxRate, amountBaseCents: u.amountBaseCents },
+  });
+  return r.count ? done({ id: u.id }) : { ok: false, error: "invalid" };
 }
 
 export async function deleteEntry(id: string): Promise<FinResult> {
@@ -133,6 +175,101 @@ export async function deleteEntry(id: string): Promise<FinResult> {
     await tx.finEntry.delete({where:{id}});return null;
   });
   return result?{ok:false,error:result}:done();
+}
+
+type EntrySnapshot = {
+  id: string;
+  kind: string;
+  date: string;
+  platform: string | null;
+  project: string | null;
+  category: string | null;
+  amountCents: number;
+  currency: string;
+  fxRate: number | null;
+  baseCurrency: string;
+  amountBaseCents: number | null;
+  hours: number | null;
+  status: string;
+  noteEnc: string | null;
+  workId: string | null;
+  earningPeriod: string | null;
+  importOrigin: string | null;
+  createdAt: string;
+};
+
+/**
+ * Delete with "Desfazer" (APP-527): same rules as deleteEntry (an entry inside a closed monthly check cannot go), and the
+ * answer carries a signed snapshot of the row (`fin-delete`, see undo-token.ts) so restoreEntry can put it back with the
+ * same id, fields and note (still sealed). No schema change and nothing kept on the server.
+ */
+export async function removeEntry(id: string): Promise<RemoveResult> {
+  const a = await guard();
+  if (typeof a === "string") return { ok: false, error: a };
+  const result = await accountTransaction(a.id, async (tx) => {
+    const entry = await tx.finEntry.findFirst({ where: { id, accountId: a.id } });
+    if (!entry) return { error: "not_found" as const };
+    if (entry.earningPeriod && entry.platform && (await tx.finStatement.findFirst({ where: { accountId: a.id, period: entry.earningPeriod, platform: entry.platform, currency: entry.currency, closedAt: { not: null } } }))) return { error: "closed" as const };
+    await tx.finEntry.delete({ where: { id } });
+    return { entry };
+  });
+  if (!("entry" in result) || !result.entry) return { ok: false, error: "error" in result && result.error === "closed" ? "closed" : "not_found" };
+  const e = result.entry;
+  const snap: EntrySnapshot = {
+    id: e.id,
+    kind: e.kind,
+    date: e.date.toISOString().slice(0, 10),
+    platform: e.platform,
+    project: e.project,
+    category: e.category,
+    amountCents: e.amountCents,
+    currency: e.currency,
+    fxRate: e.fxRate == null ? null : Number(e.fxRate),
+    baseCurrency: e.baseCurrency,
+    amountBaseCents: e.amountBaseCents,
+    hours: e.hours == null ? null : Number(e.hours),
+    status: e.status,
+    noteEnc: e.noteEnc,
+    workId: e.workId,
+    earningPeriod: e.earningPeriod,
+    importOrigin: e.importOrigin,
+    createdAt: e.createdAt.toISOString(),
+  };
+  return done({ id, undo: signUndo<EntrySnapshot>("fin-delete", a.id, snap) });
+}
+
+/** Undo of removeEntry: recreates the row with the same id. Refused when the id exists again or the work is gone. */
+export async function restoreEntry(token: string): Promise<FinResult> {
+  const a = await guard();
+  if (typeof a === "string") return { ok: false, error: a };
+  const r = verifyUndo<EntrySnapshot>(token, "fin-delete", a.id);
+  if (!r) return { ok: false, error: "invalid" };
+  if (await appDb().finEntry.findUnique({ where: { id: r.id }, select: { id: true } })) return { ok: false, error: "invalid" };
+  const workId = await ownWork(a.id, r.workId);
+  await appDb().finEntry.create({
+    data: {
+      id: r.id,
+      accountId: a.id,
+      kind: r.kind,
+      date: new Date(`${r.date}T00:00:00Z`),
+      platform: r.platform,
+      project: r.project,
+      category: r.category,
+      amountCents: r.amountCents,
+      currency: r.currency,
+      fxRate: r.fxRate,
+      baseCurrency: r.baseCurrency,
+      amountBaseCents: r.amountBaseCents,
+      hours: r.hours,
+      status: r.status,
+      noteEnc: r.noteEnc,
+      workId,
+      earningPeriod: r.earningPeriod,
+      importOrigin: r.importOrigin,
+      createdAt: new Date(r.createdAt),
+    },
+  });
+  return done({ id: r.id });
 }
 
 export async function setGoal(month: string, amount: number): Promise<FinResult> {

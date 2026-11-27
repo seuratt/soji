@@ -177,7 +177,8 @@ export default async function StatementPage({
   const totals = statementTotals(s?.expectedCents ?? 0, receipts, sessions);
   const explained = explainedDifference(s?.history, totals.difference);
   const fmt = (v: number) => new Intl.NumberFormat(l, { style: "currency", currency: g.currency }).format(v / 100);
-  const hidden = Object.entries(g).map(([k, v]) => <input type="hidden" key={k} name={k} value={v} />);
+  // APP-527: the locale goes with the form so typed amounts are read the way this page writes them.
+  const hidden = [...Object.entries(g).map(([k, v]) => <input type="hidden" key={k} name={k} value={v} />), <input type="hidden" key="locale" name="locale" value={l} />];
   const editable = ent.can("finance", "edit");
   const monthCash = entries.filter((e) => e.currency === g.currency && e.date >= first && e.date < end);
   const unassigned = entries.filter((e) => !e.earningPeriod && e.currency === g.currency);

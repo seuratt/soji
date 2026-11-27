@@ -1,4 +1,21 @@
 import { z } from "zod";
+import { parseMoneyInput } from "./format";
+
+/**
+ * Amounts typed in the monthly check (APP-527, carried from APP-526 QA I1): "expected" and the explained difference, read by
+ * locale with the one App money parser ("1.500,50" in pt, "1,500.50" in en). Before, only "1500.5"/"1500,5" were accepted
+ * and grouped thousands threw. Returns cents, or null when a value is invalid or the difference exceeds the expected amount.
+ */
+export function parseStatementAmounts(raw: { expected: unknown; explained: unknown }, locale: string): { expectedCents: number; explainedCents: number } | null {
+  const expected = parseMoneyInput(String(raw.expected ?? ""), locale, { max: 21_474_836 });
+  const explainedRaw = String(raw.explained ?? "").trim();
+  const explained = explainedRaw === "" ? 0 : parseMoneyInput(explainedRaw, locale, { max: 21_474_836 });
+  if (expected == null || explained == null) return null;
+  const expectedCents = Math.round(expected * 100);
+  const explainedCents = Math.round(explained * 100);
+  if (explainedCents > expectedCents) return null;
+  return { expectedCents, explainedCents };
+}
 export const periodSchema = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/);
 export const groupSchema = z.object({
   platform: z.string().trim().min(1).max(80),

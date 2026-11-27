@@ -2888,7 +2888,7 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-flow-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--v2-r-md); background: var(--v2-brand-btn); color: #fff; font-weight: 700; }
 .soji-app[data-ui="v2"] .v2-flow-brand { font-weight: 600; }
 .soji-app[data-ui="v2"] .v2-flow-end { margin-left: auto; }
-.soji-app[data-ui="v2"] .v2-flow-progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
+.soji-app[data-ui="v2"] .v2-flow-progress { display: grid; grid-template-columns: repeat(var(--v2-flow-n, 5), 1fr); gap: 6px; margin-top: 8px; }
 .soji-app[data-ui="v2"] .v2-flow-seg { position: relative; height: 4px; border-radius: var(--v2-r-pill); background: var(--v2-border); overflow: hidden; }
 .soji-app[data-ui="v2"] .v2-flow-seg::after { content: ""; position: absolute; inset: 0; background: var(--v2-brand); transform: scaleX(0); transform-origin: left; transition: transform var(--v2-dur-base) var(--v2-ease-out); }
 .soji-app[data-ui="v2"] .v2-flow-seg[data-on]::after { transform: scaleX(1); }
@@ -2923,6 +2923,8 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-flow-listnote { padding: 18px; text-align: center; }
 .soji-app[data-ui="v2"] .v2-flow-next { display: flex; align-items: center; gap: 8px; }
 .soji-app[data-ui="v2"] .v2-flow-next svg { color: var(--v2-brand); }
+/* APP-544 · job panel hints from the wizard answers (equipment, years). */
+.soji-app[data-ui="v2"] .v2-hint-icon { color: var(--v2-warn); }
 
 /* ── APP-533 · ChoiceList ────────────────────────────────────────────────────────────────────────────────────────── */
 .soji-app[data-ui="v2"] .v2-choice-list { display: grid; gap: 8px; }

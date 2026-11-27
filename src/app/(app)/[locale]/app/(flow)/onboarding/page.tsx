@@ -16,7 +16,10 @@ import { ONBOARDING_V2_COPY } from "@/lib/app/copy-onboarding-v2";
 import { OnboardingScreen } from "@/components/app/v2/screens/onboarding/onboarding-screen";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { pageReady } from "@/lib/app/v2-screens";
-import { initialStep } from "@/lib/app/onboarding-v2";
+import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
+import { JOBS_COPY } from "@/lib/app/copy-jobs";
+import { BILLING_COPY } from "@/lib/app/copy-billing";
+import { asExperience, asGoal, asStart, equipmentAnswer, initialWizardStep } from "@/lib/app/profile-wizard";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
@@ -53,26 +56,30 @@ export default async function OnboardingPage({ params, searchParams }: { params:
     languages: arr<{ code: string; level: string }>(p?.languages),
   };
   if ((await currentUiVersion()) === "v2" && pageReady("onboarding", search)) {
-    // APP-533: v2 flow. Same steps and actions; the trial wording only when the free week can really start (as on Plano).
+    // APP-544: the profile wizard (ten screens). The trial wording only when the free week can really start (as on Plano).
     const trialAvailable = settings.appAdmissionsOpen && ent.plan === "FREE" && !ent.granted && !account.trialUsedAt;
+    const stored = account.wizardStep ?? 0;
     return (
       <OnboardingScreen
         c={ONBOARDING_COPY[l]}
         v={ONBOARDING_V2_COPY[l]}
+        w={WIZARD_V2_COPY[l]}
         pc={PROFILE_COPY[l]}
-        stored={account.onboardingStep}
-        startStep={initialStep(search.toString(), account.onboardingStep)}
+        stored={stored}
+        startStep={initialWizardStep(search.toString(), stored)}
         paid={ent.can("profile", "edit")}
         trialAvailable={trialAvailable}
+        trial={JOBS_COPY[l].v2.panel.trial}
+        trialErrors={BILLING_COPY[l].errors}
         locale={l}
         homeHref={appPath(l)}
+        jobsHref={appPath(l, "/jobs")}
         billingHref={appPath(l, "/billing")}
-        aiNote={settings.cvAiEnabled}
         roles={roleOpts}
         fields={fieldOpts}
         countries={countryOpts}
         languages={languageOpts}
-        initial={initialData}
+        initial={{ ...initialData, goal: asGoal(p?.goal), startWhen: asStart(p?.startWhen), experience: asExperience(p?.experience), equipment: equipmentAnswer(p?.equipment) }}
       />
     );
   }

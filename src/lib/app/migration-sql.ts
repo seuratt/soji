@@ -216,6 +216,12 @@ export const APP_STEPS: AppStep[] = [
   { kind: "table", table: "JobPrep", sql: "CREATE TABLE `JobPrep` ( `id` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `jobRef` VARCHAR(200) NOT NULL, `jobTitle` VARCHAR(300) NOT NULL, `company` VARCHAR(160) NOT NULL, `versionId` VARCHAR(191) NOT NULL, `note` VARCHAR(300) NULL, `status` VARCHAR(10) NOT NULL, `weekOf` DATE NOT NULL, `attempts` INTEGER NOT NULL DEFAULT 0, `leaseUntil` DATETIME(3) NULL, `resultVersionId` VARCHAR(191) NULL, `applicationId` VARCHAR(191) NULL, `message` TEXT NULL, `report` JSON NULL, `error` VARCHAR(500) NULL, `model` VARCHAR(40) NULL, `inputTokens` INTEGER NULL, `outputTokens` INTEGER NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), `finishedAt` DATETIME(3) NULL, INDEX `JobPrep_accountId_weekOf_idx`(`accountId`, `weekOf`), INDEX `JobPrep_accountId_jobRef_idx`(`accountId`, `jobRef`), INDEX `JobPrep_status_createdAt_idx`(`status`, `createdAt`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
   // APP-536 · first-visit tips and celebrations already shown (prisma/migrations/20261127120000_ui_tips).
   col("uiTips", "JSON NULL"),
+  // APP-544 · profile wizard after sign-up (prisma/migrations/20261128090000_profile_wizard).
+  { kind: "column", table: "ProProfile", column: "goal", sql: "ALTER TABLE `ProProfile` ADD COLUMN `goal` VARCHAR(20) NULL" },
+  { kind: "column", table: "ProProfile", column: "startWhen", sql: "ALTER TABLE `ProProfile` ADD COLUMN `startWhen` VARCHAR(12) NULL" },
+  { kind: "column", table: "ProProfile", column: "experience", sql: "ALTER TABLE `ProProfile` ADD COLUMN `experience` VARCHAR(12) NULL" },
+  { kind: "column", table: "ProProfile", column: "equipment", sql: "ALTER TABLE `ProProfile` ADD COLUMN `equipment` JSON NULL" },
+  col("wizardStep", "INTEGER NOT NULL DEFAULT 0"),
 ];
 
 /** Stable name used in the migration report. */

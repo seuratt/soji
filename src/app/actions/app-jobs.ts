@@ -5,6 +5,9 @@ import { jobPrepState } from "./app-job-prep";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale } from "@/lib/app/copy";
 import { loadJobDetail, loadJobPanel, type ClosedJob, type JobDetail } from "@/lib/app/job-detail";
+import { appDb } from "@/lib/app/db";
+import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
+import { asExperience, equipmentAnswer, profileHints } from "@/lib/app/profile-wizard";
 
 /** Job panel data for the signed-in person (any plan). Early-access roles only for paid plans, as in the list. */
 export async function jobDetail(locale: string, slug: string): Promise<JobDetail | null> {
@@ -18,15 +21,26 @@ export async function jobDetail(locale: string, slug: string): Promise<JobDetail
  * other, so two calls (detail, then preparation state) doubled the wait. The preparation state is only read on paid plans
  * and only for an open role. `closed`: the role exists but is no longer open; `missing`: unknown slug (QA I5).
  */
-export type JobPanelData = { detail: JobDetail | null; closed: ClosedJob | null; missing: boolean; prep: Awaited<ReturnType<typeof jobPrepState>> | undefined };
+export type JobPanelData = {
+  detail: JobDetail | null;
+  closed: ClosedJob | null;
+  missing: boolean;
+  prep: Awaited<ReturnType<typeof jobPrepState>> | undefined;
+  /** APP-544: what the posting asks that the person said in the wizard they don't have (equipment, years). Texts, every plan. */
+  hints?: string[];
+};
 
 export async function jobPanelData(locale: string, slug: string, opts: { prep: boolean }): Promise<JobPanelData> {
   const { account, ent } = await currentAccess();
   if (!account || typeof slug !== "string" || slug.length > 200) return { detail: null, closed: null, missing: true, prep: undefined };
   const view = await loadJobPanel(slug, appLocale(locale), { early: ent.paid });
   const detail = "detail" in view ? view.detail : null;
-  const prep = detail && opts.prep ? await jobPrepState(slug) : undefined;
-  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep };
+  const [prep, profile] = await Promise.all([
+    detail && opts.prep ? jobPrepState(slug) : Promise.resolve(undefined),
+    detail ? appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { experience: true, equipment: true } }) : Promise.resolve(null),
+  ]);
+  const hints = detail && profile ? hintTexts(detail.description, profile, appLocale(locale)) : [];
+  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints };
 }
 
 /**
@@ -48,4 +62,12 @@ export async function jobsCompareFacts(locale: string, slugs: string[]): Promise
     }),
   );
   return out;
+}
+
+function hintTexts(description: string, p: { experience: string | null; equipment: unknown }, l: ReturnType<typeof appLocale>): string[] {
+  const w = WIZARD_V2_COPY[l];
+  const experience = asExperience(p.experience);
+  return profileHints(description, { experience, equipment: equipmentAnswer(p.equipment) }).map((h) =>
+    h.kind === "years" ? w.hints.years.replace("{asks}", String(h.asks)).replace("{have}", w.exp.options[h.have].toLowerCase()) : w.hints[h.kind],
+  );
 }

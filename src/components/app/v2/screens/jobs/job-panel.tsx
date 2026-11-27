@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Banknote, BookmarkCheck, Bookmark, CircleCheck, Clock, Copy, Ellipsis, ExternalLink, Link2, Quote, ShieldCheck, Sparkles } from "lucide-react";
+import { Banknote, BookmarkCheck, Bookmark, CircleCheck, Clock, Copy, Ellipsis, ExternalLink, Link2, Quote, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
 import { Button } from "@/components/app/v2/ui/button";
 import { Chip } from "@/components/app/v2/ui/chip";
@@ -131,6 +131,8 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   type Data = { state: "loading" } | { state: "ok"; detail: JobDetail } | { state: "error" } | { state: "closed"; closed: ClosedJob | null };
   const [data, setData] = React.useState<Data>({ state: "loading" });
   const [seed, setSeed] = React.useState<JobPrepState | null | undefined>(undefined);
+  // APP-544: what this posting asks that the person said (wizard) they don't have.
+  const [hints, setHints] = React.useState<string[]>([]);
   const [attempt, setAttempt] = React.useState(0);
   const refocusTitle = React.useRef(false);
   React.useEffect(() => {
@@ -141,6 +143,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
         if (d.detail) {
           setData({ state: "ok", detail: d.detail });
           setSeed(d.prep ?? null);
+          setHints(d.hints ?? []);
         } else setData({ state: "closed", closed: d.closed });
       })
       .catch(() => alive && setData({ state: "error" }));
@@ -348,6 +351,17 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
               </div>
             </section>
           ) : null}
+
+          {hints.length > 0 && (
+            <ul className="flex flex-col gap-1.5">
+              {hints.map((h) => (
+                <li key={h} className="v2-meta flex gap-2">
+                  <TriangleAlert className="v2-hint-icon mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>{h}</span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {paid && prep?.prep && prep.prep.status !== "FAILED" && (
             <section aria-labelledby="jp-prep" className="flex flex-col gap-3">

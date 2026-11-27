@@ -44,6 +44,8 @@ export type StatementView = {
   };
   write: boolean;
   locale: string;
+  /** The account day (YYYY-MM-DD) for the paste date rules. */
+  today: string;
 };
 
 /**
@@ -248,7 +250,7 @@ export function StatementScreen({ c, v, view, back, base, locked = false }: { c:
         )}
       </Section>
 
-      <StatementPasteV2 c={c} v={v} write={view.write} />
+      <StatementPasteV2 c={c} v={v} write={view.write} today={view.today} />
     </ToolPage>
   );
 }

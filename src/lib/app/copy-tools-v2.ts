@@ -19,6 +19,11 @@ export type ToolsV2Copy = {
     removeLine: string;
     profileActions: string;
     lines: string;
+    restoredInactive: string;
+    errName: string;
+    errLineName: string;
+    errPercent: string;
+    errTotal: string;
   };
   report: { monthsChart: string; more: string; yearNav: string; perHourLabel: string };
   year: { preview: string };
@@ -44,6 +49,10 @@ export type ToolsV2Copy = {
     pasteRows: string;
     pasteRow: string;
     hours: string;
+    reasons: Record<"date_future_paid" | "date_too_far" | "date_too_old" | "date_future", string>;
+    noneSelected: string;
+    fixRows: string;
+    pasteFirst: string;
   };
 };
 
@@ -61,6 +70,11 @@ const en: ToolsV2Copy = {
     removeLine: "Remove line {n}",
     profileActions: "Actions for {name}",
     lines: "Lines",
+    restoredInactive: "Restored as inactive (another set is in use).",
+    errName: "Give the set a name.",
+    errLineName: "Name this line.",
+    errPercent: "A percentage from 0 to 100.",
+    errTotal: "The lines add up to more than 100%.",
   },
   report: { monthsChart: "Paid income per month", more: "More", yearNav: "Year", perHourLabel: "{v} real per hour" },
   year: { preview: "Your year card" },
@@ -86,6 +100,10 @@ const en: ToolsV2Copy = {
     pasteRows: "Rows to import",
     pasteRow: "Row {n}",
     hours: "{h} h",
+    reasons: { date_future_paid: "Payment dated in the future", date_too_far: "Date too far ahead", date_too_old: "More than 10 years ago", date_future: "Hours dated in the future" },
+    noneSelected: "Tick at least one row.",
+    fixRows: "Fix or untick the rows marked for review.",
+    pasteFirst: "Paste the rows of your sheet first.",
   },
 };
 
@@ -103,6 +121,11 @@ const pt: ToolsV2Copy = {
     removeLine: "Tirar a linha {n}",
     profileActions: "Ações de {name}",
     lines: "Linhas",
+    restoredInactive: "Reposto como inativo (outro conjunto está em uso).",
+    errName: "Dá um nome ao conjunto.",
+    errLineName: "Dá um nome a esta linha.",
+    errPercent: "Uma percentagem de 0 a 100.",
+    errTotal: "As linhas somam mais de 100%.",
   },
   report: { monthsChart: "Rendimento recebido por mês", more: "Mais", yearNav: "Ano", perHourLabel: "{v} por hora real" },
   year: { preview: "O cartão do teu ano" },
@@ -128,6 +151,10 @@ const pt: ToolsV2Copy = {
     pasteRows: "Linhas a importar",
     pasteRow: "Linha {n}",
     hours: "{h} h",
+    reasons: { date_future_paid: "Pagamento com data no futuro", date_too_far: "Data demasiado à frente", date_too_old: "Há mais de 10 anos", date_future: "Horas com data no futuro" },
+    noneSelected: "Marca pelo menos uma linha.",
+    fixRows: "Corrige ou desmarca as linhas assinaladas.",
+    pasteFirst: "Cola primeiro as linhas da tua folha.",
   },
 };
 
@@ -145,6 +172,11 @@ const es: ToolsV2Copy = {
     removeLine: "Quitar la línea {n}",
     profileActions: "Acciones de {name}",
     lines: "Líneas",
+    restoredInactive: "Restaurado como inactivo (otro conjunto está en uso).",
+    errName: "Ponle un nombre al conjunto.",
+    errLineName: "Ponle un nombre a esta línea.",
+    errPercent: "Un porcentaje de 0 a 100.",
+    errTotal: "Las líneas suman más del 100%.",
   },
   report: { monthsChart: "Ingresos cobrados por mes", more: "Más", yearNav: "Año", perHourLabel: "{v} real por hora" },
   year: { preview: "La tarjeta de tu año" },
@@ -170,6 +202,10 @@ const es: ToolsV2Copy = {
     pasteRows: "Filas a importar",
     pasteRow: "Fila {n}",
     hours: "{h} h",
+    reasons: { date_future_paid: "Pago con fecha en el futuro", date_too_far: "Fecha demasiado adelante", date_too_old: "Hace más de 10 años", date_future: "Horas con fecha en el futuro" },
+    noneSelected: "Marca al menos una fila.",
+    fixRows: "Corrige o desmarca las filas señaladas.",
+    pasteFirst: "Pega primero las filas de tu hoja.",
   },
 };
 

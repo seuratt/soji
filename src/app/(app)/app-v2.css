@@ -2628,3 +2628,8 @@
 .soji-app[data-ui="v2"] .v2-tools-pair:first-child { margin-top: 0; }
 .soji-app[data-ui="v2"] .v2-kv--months { margin-top: 0; }
 .soji-app[data-ui="v2"] .v2-bars + .v2-kv--months { margin-top: 14px; }
+.soji-app[data-ui="v2"] .v2-pay-intro { margin: 16px 0 12px; max-width: 70ch; }
+.soji-app[data-ui="v2"] .v2-tools-total { margin: 0; }
+.soji-app[data-ui="v2"] .v2-tools-total--bad { color: var(--v2-danger); font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-tools-line { align-items: start; grid-template-columns: minmax(0, 1fr) 7.5rem auto; }
+.soji-app[data-ui="v2"] .v2-tools-line > .v2-btn { margin-top: 28px; }

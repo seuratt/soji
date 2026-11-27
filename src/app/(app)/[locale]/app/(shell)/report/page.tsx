@@ -1,5 +1,5 @@
 import { REAL_HOURLY_MISSING_FX } from "@/lib/app/money";
-import { accountYear } from "@/lib/app/periods";
+import { accountMonth, accountYear } from "@/lib/app/periods";
 import Link from "next/link";
 import { FileDown } from "lucide-react";
 import { currentAccess } from "@/lib/app/entitlements-server";
@@ -49,14 +49,16 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
   }
   const thisYear = accountYear(account.timezone);
   const { y } = sp;
-  const year = y && /^\d{4}$/.test(y) && Number(y) >= 2020 && Number(y) <= thisYear ? Number(y) : thisYear;
+  // APP-532 B QA M2: a year outside the ones offered (last year, this year) goes to the nearest offered one, so a tab is selected.
+  const asked = y && /^\d{4}$/.test(y) ? Number(y) : thisYear;
+  const year = Math.min(thisYear, Math.max(thisYear - 1, asked));
   const r = await loadAnnualReport(account, year);
   const m = (cents: number) => formatMoney(cents, r.base, l);
   const monthFmt = new Intl.DateTimeFormat(intlLocale(l), { month: "long", timeZone: "UTC" });
   const hours = Math.round(r.minutes / 6) / 10;
   if (v2) {
     const shortFmt = new Intl.DateTimeFormat(intlLocale(l), { month: "short", timeZone: "UTC" });
-    const currentMonth = year === thisYear ? new Date().toISOString().slice(0, 7) : null;
+    const currentMonth = year === thisYear ? accountMonth(account.timezone) : null;
     return (
       <ReportScreen
         c={c}

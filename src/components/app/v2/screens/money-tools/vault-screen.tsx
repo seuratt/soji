@@ -16,8 +16,11 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
+import { ActionRefused, type UndoableRun } from "@/components/app/v2/hooks/undoable";
+import { focusFirstInvalid } from "@/components/app/v2/ui/field";
 import { activateTaxProfile, deleteTaxProfile, restoreTaxProfile, saveTaxProfile } from "@/app/actions/app-vault";
 import { setAside, vaultSuggestion } from "@/lib/tools/calc";
+import { taxTotalError, type TaxLineErrors } from "@/lib/app/vault-rules";
 import { fmtMoney, fmtPercent, parseMoneyInput } from "@/lib/app/format";
 import { fillCopy, type ToolsV2Copy } from "@/lib/app/copy-tools-v2";
 import type { VAULT_COPY } from "@/lib/app/copy-vault";
@@ -75,22 +78,27 @@ export function VaultScreen({
   const remove = (p: VaultProfile) => {
     const idx = profiles.findIndex((x) => x.id === p.id);
     const nextId = profiles[idx + 1]?.id ?? profiles[idx - 1]?.id;
-    run({
+    let token = "";
+    const job: UndoableRun = {
       do: async () => {
         const r = await deleteTaxProfile(p.id);
-        if (!r.ok) throw new Error("delete");
+        if (!r.ok || !r.token) throw new Error("delete");
+        token = r.token;
         router.refresh();
       },
-      // Undo recreates the same set (same id, lines, order and active state).
+      // Undo recreates the same set from the signed token (same id, lines, order); it stays inactive when another set was
+      // chosen meanwhile, and the toast says so.
       undo: async () => {
-        const r = await restoreTaxProfile({ id: p.id, name: p.name, country: p.country, lines: p.lines, active: p.active, createdAt: p.createdAt });
-        if (!r.ok) throw new Error("restore");
+        const r = await restoreTaxProfile(token);
+        if (!r.ok) throw new ActionRefused(c.error);
+        if (r.inactive) job.undoneMessage = v.vault.restoredInactive;
         router.refresh();
       },
       focusAfterUndo: () => document.querySelector<HTMLElement>(`[data-vault-row="${p.id}"] .v2-row-hit`),
       message: v.vault.deleted,
       focusAfter: () => (nextId ? document.querySelector<HTMLElement>(`[data-vault-row="${nextId}"] .v2-row-hit`) : document.querySelector<HTMLElement>("main h1")),
-    });
+    };
+    run(job);
   };
 
   const activate = async (p: VaultProfile) => {
@@ -246,7 +254,9 @@ export function VaultScreen({
   );
 }
 
-type DraftLine = { name: string; percent: string };
+type DraftLine = { key: string; name: string; percent: string };
+let lineSeq = 0;
+const newKey = () => `l${++lineSeq}`;
 
 function SetDialog({
   c,
@@ -270,32 +280,61 @@ function SetDialog({
   const [name, setName] = React.useState(initial?.name ?? "");
   const [country, setCountry] = React.useState(initial?.country ?? defaultCountry);
   const [yearly, setYearly] = React.useState("30000");
-  const [lines, setLines] = React.useState<DraftLine[]>(initial?.lines.map((l) => ({ name: l.name, percent: String(l.percent).replace(".", locale === "en" ? "." : ",") })) ?? [{ name: "", percent: "" }]);
-  const [errors, setErrors] = React.useState<{ name?: string; lines?: Record<number, string> }>({});
+  const [lines, setLines] = React.useState<DraftLine[]>(initial?.lines.map((l) => ({ key: newKey(), name: l.name, percent: String(l.percent).replace(".", locale === "en" ? "." : ",") })) ?? [{ key: newKey(), name: "", percent: "" }]);
+  const [errors, setErrors] = React.useState<{ name?: string; lines?: TaxLineErrors; total?: string }>({});
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const parsedPct = (raw: string) => parseMoneyInput(raw, locale, { max: 100, maxDecimals: 2 });
+  const runningTotal = Math.round(lines.reduce((s, l) => s + (parseMoneyInput(l.percent, locale, { max: 100_000, maxDecimals: 2 }) ?? 0), 0) * 100) / 100;
   const [pending, setPending] = React.useState(false);
   const sug = vaultSuggestion(country, parseMoneyInput(yearly, locale, { max: 1e9 }) ?? 0);
 
+  const showErrors = (next: typeof errors) => {
+    setErrors(next);
+    requestAnimationFrame(() => focusFirstInvalid(formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')));
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const lineErrors: Record<number, string> = {};
+    // APP-532 B QA I2: each error sits on its own field (name, line name, line percentage, total), with its own words.
+    const lineErrors: TaxLineErrors = {};
     const parsed: Line[] = [];
     lines.forEach((l, i) => {
       if (!l.name.trim() && !l.percent.trim()) return;
-      const pct = parseMoneyInput(l.percent, locale, { max: 100, maxDecimals: 2 });
-      if (!l.name.trim() || pct == null) lineErrors[i] = c.error;
-      else parsed.push({ name: l.name.trim().slice(0, 40), percent: pct });
+      const pct = parsedPct(l.percent);
+      const err: { name?: string; percent?: string } = {};
+      if (!l.name.trim()) err.name = v.vault.errLineName;
+      if (pct == null) err.percent = v.vault.errPercent;
+      if (err.name || err.percent) lineErrors[i] = err;
+      else parsed.push({ name: l.name.trim().slice(0, 40), percent: pct! });
     });
-    const next = { name: name.trim() ? undefined : c.error, lines: Object.keys(lineErrors).length ? lineErrors : undefined };
-    setErrors(next);
-    if (next.name || next.lines || !parsed.length) {
-      if (!parsed.length && !next.lines) setErrors({ ...next, lines: { 0: c.error } });
-      return;
-    }
+    if (!parsed.length && !Object.keys(lineErrors).length) lineErrors[0] = { name: v.vault.errLineName, percent: v.vault.errPercent };
+    const next = {
+      name: name.trim() ? undefined : v.vault.errName,
+      lines: Object.keys(lineErrors).length ? lineErrors : undefined,
+      total: taxTotalError(parsed) ? v.vault.errTotal : undefined,
+    };
+    if (next.name || next.lines || next.total) return showErrors(next);
+    setErrors({});
     setPending(true);
     const r = await saveTaxProfile(initial?.id ?? null, { name: name.trim(), country, lines: parsed });
     setPending(false);
-    if (r.ok) onSaved();
-    else toast.error(c.error);
+    if (r.ok) return onSaved();
+    if (r.fields?.length) {
+      // Server refusal with paths: map them back to the fields (rows saved in order, empty rows skipped).
+      const rows = lines.map((l, i) => ({ i, used: !!(l.name.trim() || l.percent.trim()) })).filter((x) => x.used).map((x) => x.i);
+      const le: TaxLineErrors = {};
+      const out: typeof errors = {};
+      for (const f of r.fields) {
+        if (f[0] === "name") out.name = v.vault.errName;
+        else if (f[0] === "total") out.total = v.vault.errTotal;
+        else if (f[0] === "lines" && typeof f[1] === "number") {
+          const at = rows[f[1]] ?? 0;
+          le[at] = { ...le[at], ...(f[2] === "name" ? { name: v.vault.errLineName } : { percent: v.vault.errPercent }) };
+        }
+      }
+      if (Object.keys(le).length) out.lines = le;
+      return showErrors(out);
+    }
+    toast.error(c.error);
   };
 
   return (
@@ -305,7 +344,7 @@ function SetDialog({
           <DialogTitle>{initial ? v.vault.editTitle : v.vault.newTitle}</DialogTitle>
           <DialogDescription>{c.intro}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} noValidate className="v2-form-stack">
+        <form ref={formRef} onSubmit={submit} noValidate className="v2-form-stack">
           <Field label={c.name} required error={errors.name}>
             <Input value={name} maxLength={60} placeholder={c.namePh} onChange={(e) => setName(e.target.value)} data-v2-autofocus />
           </Field>
@@ -325,7 +364,7 @@ function SetDialog({
                   {c.suggestion.replace("{pct}", fmtPercent(sug.total, locale)).replace("{regime}", sug.regime).replace("{year}", String(sug.taxYear))}{" "}
                   <span className="v2-tools-muted">({sug.lines.map((l) => `${l.name ?? l.id} ${fmtPercent(l.percent, locale)}`).join(" · ")})</span>
                 </p>
-                <Button type="button" variant="secondary" size="sm" onClick={() => setLines(sug.lines.map((l) => ({ name: (l.name ?? l.id).slice(0, 40), percent: pctFmt(locale, l.percent) })))}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setLines(sug.lines.map((l) => ({ key: newKey(), name: (l.name ?? l.id).slice(0, 40), percent: pctFmt(locale, l.percent) })))}>
                   {c.apply}
                 </Button>
               </div>
@@ -336,11 +375,11 @@ function SetDialog({
           <fieldset className="v2-tools-lines">
             <legend className="v2-label">{v.vault.lines}</legend>
             {lines.map((l, i) => (
-              <div key={i} className="v2-tools-line">
-                <Field label={fillCopy(v.vault.lineName, { n: i + 1 })} error={errors.lines?.[i]}>
+              <div key={l.key} className="v2-tools-line">
+                <Field label={fillCopy(v.vault.lineName, { n: i + 1 })} error={errors.lines?.[i]?.name}>
                   <Input value={l.name} maxLength={40} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
                 </Field>
-                <Field label={c.percent} className="v2-tools-line-pct">
+                <Field label={c.percent} className="v2-tools-line-pct" error={errors.lines?.[i]?.percent}>
                   <Input inputMode="decimal" aria-label={fillCopy(v.vault.linePercent, { n: i + 1 })} value={l.percent} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, percent: e.target.value } : x)))} />
                 </Field>
                 {lines.length > 1 && (
@@ -350,8 +389,12 @@ function SetDialog({
                 )}
               </div>
             ))}
+            <p className={errors.total ? "v2-tools-total v2-tools-total--bad" : "v2-tools-total v2-meta"} role={errors.total ? "alert" : undefined}>
+              {fillCopy(v.vault.total, { pct: fmtPercent(runningTotal, locale) })}
+              {errors.total && <> · {errors.total}</>}
+            </p>
             {lines.length < 8 && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => setLines([...lines, { name: "", percent: "" }])}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setLines([...lines, { key: newKey(), name: "", percent: "" }])}>
                 <Plus aria-hidden /> {c.addLine}
               </Button>
             )}

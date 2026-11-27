@@ -200,9 +200,9 @@ export function StatementPaste({ locale, write, signedIn = false }: { locale: st
                   onClick={async () => {
                     setBusy(true);
                     try {
-                      const count = await confirmPaste(selected.map((r) => r.data));
+                      const r = await confirmPaste(selected.map((x) => x.data));
                       clear();
-                      setNotice({ ok: true, text: `${p.added} · ${count}` });
+                      setNotice({ ok: true, text: `${p.added} · ${r.inserted}${r.skipped ? ` · ${p.skipped.replace("{n}", String(r.skipped))}` : ""}` });
                     } catch {
                       setNotice({ ok: false, text: p.failed });
                     } finally {

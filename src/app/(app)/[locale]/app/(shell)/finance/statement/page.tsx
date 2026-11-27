@@ -20,10 +20,16 @@ import { TOOLS_V2_COPY } from "@/lib/app/copy-tools-v2";
 import { MONEY_V2_COPY } from "@/lib/app/copy-money-v2";
 import { StatementScreen, type StatementView } from "@/components/app/v2/screens/money-tools/statement-screen";
 import { fmtDate } from "@/lib/app/format";
+import { accountToday } from "@/lib/app/date-guards";
 
 const BRAND = "bg-brand-button text-white hover:bg-brand-button/90";
 const FIELD = "h-10 bg-card";
 const NOTE = "flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0";
+
+// APP-532 B QA M4: the tab title says which page this is.
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  return { title: STATEMENT_COPY[appLocale((await params).locale)].title };
+}
 
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -55,7 +61,7 @@ export default async function StatementPage({
           v={TOOLS_V2_COPY[l]}
           back={{ href: appPath(l, "/finance"), label: MONEY_V2_COPY[l].back }}
           base={appPath(l, "/finance/statement")}
-          view={{ query: { platform: "", period: "", currency: "" }, periods: [], detail: null, write: false, locale: l }}
+          view={{ query: { platform: "", period: "", currency: "" }, periods: [], detail: null, write: false, locale: l, today: accountToday(account.timezone) }}
           locked
         />
       );
@@ -101,7 +107,7 @@ export default async function StatementPage({
   const v2Back = { href: appPath(l, "/finance"), label: MONEY_V2_COPY[l].back };
   const v2Query = { platform: q.platform ?? "", period: q.period ?? new Date().toISOString().slice(0, 7), currency: q.currency ?? account.financeCurrency };
   if (v2 && !g) {
-    return <StatementScreen c={c} v={TOOLS_V2_COPY[l]} back={v2Back} base={base} view={{ query: v2Query, periods: periodRows, detail: null, write: ent.can("finance", "edit"), locale: l }} />;
+    return <StatementScreen c={c} v={TOOLS_V2_COPY[l]} back={v2Back} base={base} view={{ query: v2Query, periods: periodRows, detail: null, write: ent.can("finance", "edit"), locale: l, today: accountToday(account.timezone) }} />;
   }
 
   const header = (
@@ -238,6 +244,7 @@ export default async function StatementPage({
       periods: periodRows,
       write: editable,
       locale: l,
+      today: accountToday(account.timezone),
       detail: {
         title: `${g.platform} · ${g.period}`,
         currency: g.currency,

@@ -23,7 +23,7 @@ export default async function AppPayouts({ params, searchParams }: { params: Pro
   const c = appToolsCopy(l).payout;
   const wise = Object.fromEntries(await Promise.all(PAYOUT_CURRENCIES.map(async (cur) => [cur, await wiseLive(cur)] as const)));
   if ((await currentUiVersion()) === "v2" && pageReady("payouts", toSearchParams(await searchParams))) {
-    return <PayoutsScreen c={c} v={TOOLS_V2_COPY[l]} locale={l} wise={wise} back={{ href: appPath(l, "/finance"), label: MONEY_V2_COPY[l].back }} />;
+    return <PayoutsScreen title={MONEY_V2_COPY[l].toolItems.payouts} c={c} v={TOOLS_V2_COPY[l]} locale={l} wise={wise} back={{ href: appPath(l, "/finance"), label: MONEY_V2_COPY[l].back }} />;
   }
   return (
     <div className="flex max-w-3xl flex-col gap-4">

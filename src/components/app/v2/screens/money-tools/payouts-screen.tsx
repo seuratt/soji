@@ -27,7 +27,9 @@ export function PayoutsScreen({
   locale,
   wise,
   back,
+  title,
 }: {
+  title: string;
   c: ToolsCopy["payout"];
   v: ToolsV2Copy;
   locale: string;
@@ -43,7 +45,8 @@ export function PayoutsScreen({
   const range = (lo: number, hi: number) => (lo === hi ? usd(hi) : fillCopy(c.range, { low: usd(lo), high: usd(hi) }));
 
   return (
-    <ToolPage header={{ title: `${c.title} ${c.titleSerif}`.trim(), description: c.intro, back }}>
+    <ToolPage header={{ title, description: `${c.title} ${c.titleSerif}`.trim(), back }}>
+      <p className="v2-body v2-tools-muted v2-pay-intro">{c.intro}</p>
       <Panel>
         <div className="v2-form-grid">
           <Field label={c.amount} id="pay-amount" error={parsed == null ? fillCopy(c.range, { low: usd(0), high: usd(1_000_000) }) : undefined}>

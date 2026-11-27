@@ -9,7 +9,7 @@ import { Field, Input, Textarea } from "@/components/app/v2/ui/field";
 import { Select } from "@/components/app/v2/ui/select";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import { parseCsv } from "@/lib/app/csv-parse";
-import { pasteRow, sheetDate, sheetMovementColumns } from "@/lib/app/statement";
+import { pasteRow, pasteRowDateError, sheetDate, sheetMovementColumns } from "@/lib/app/statement";
 import { confirmPaste } from "@/app/actions/app-statements";
 import type { STATEMENT_COPY } from "@/lib/app/copy-statement";
 import { fillCopy, type ToolsV2Copy } from "@/lib/app/copy-tools-v2";
@@ -36,7 +36,7 @@ const ORDER_NONE = "none";
  * (`confirmPaste`) as v1 `StatementPaste`, with library controls (Textarea, Select per column, Checkbox per row).
  * Signed-in only (the public preview keeps the v1 component).
  */
-export function StatementPasteV2({ c, v, write }: { c: C; v: ToolsV2Copy; write: boolean }) {
+export function StatementPasteV2({ c, v, write, today }: { c: C; v: ToolsV2Copy; write: boolean; today: string }) {
   const p = c.paste;
   const [text, setText] = React.useState("");
   const [rows, setRows] = React.useState<string[][]>([]);
@@ -51,10 +51,13 @@ export function StatementPasteV2({ c, v, write }: { c: C; v: ToolsV2Copy; write:
     data.date = sheetDate(data.date!, dateOrder);
     data.currency = data.currency!.toUpperCase();
     data.kind = KINDS[data.kind!.toLowerCase()] ?? data.kind!;
-    return { data, parsed: pasteRow.safeParse(data) };
+    const parsed = pasteRow.safeParse(data);
+    // APP-532 B QA I3: the same date rules as the server (account day), so a row the server would skip is flagged here.
+    const dateError = parsed.success ? pasteRowDateError(parsed.data, today) : null;
+    return { data, parsed, dateError, ok: parsed.success && !dateError };
   });
   const selected = preview.filter((_, i) => !omitted.includes(i));
-  const hours = selected.reduce((n, r) => n + (r.parsed.success && r.parsed.data.kind !== "payment" ? r.parsed.data.value / 100 : 0), 0);
+  const hours = selected.reduce((n, r) => n + (r.ok && r.parsed.success && r.parsed.data.kind !== "payment" ? r.parsed.data.value / 100 : 0), 0);
   const months = Array.from(new Set(selected.filter((r) => r.parsed.success && r.data.kind !== "payment").map((r) => r.data.date!.slice(0, 7))));
   const columns = (rows[0] ?? []).map((h, n) => ({ value: String(n), label: h || String(n + 1) }));
 
@@ -83,9 +86,9 @@ export function StatementPasteV2({ c, v, write }: { c: C; v: ToolsV2Copy; write:
   const confirm = async () => {
     setBusy(true);
     try {
-      const count = await confirmPaste(selected.map((r) => r.data));
+      const r = await confirmPaste(selected.map((x) => x.data));
       clear();
-      setNotice({ ok: true, text: `${p.added} · ${count}` });
+      setNotice({ ok: true, text: `${p.added} · ${r.inserted}${r.skipped ? ` · ${p.skipped.replace("{n}", String(r.skipped))}` : ""}` });
     } catch {
       setNotice({ ok: false, text: p.failed });
     } finally {
@@ -103,7 +106,7 @@ export function StatementPasteV2({ c, v, write }: { c: C; v: ToolsV2Copy; write:
                 <Textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} className="v2-stmt-sheet" placeholder={labels.join("\t") + "\n2026-11-01\tOutlier\tEUR\texecution\t2"} />
               </Field>
               <div>
-                <Button variant="secondary" disabled={!text.trim()} onClick={readSheet}>
+                <Button variant="secondary" disabledReason={!text.trim() ? v.statement.pasteFirst : undefined} onClick={readSheet}>
                   {p.preview}
                 </Button>
               </div>
@@ -178,7 +181,10 @@ export function StatementPasteV2({ c, v, write }: { c: C; v: ToolsV2Copy; write:
                             {n === 0 && r.data.date !== rows[i + 1]?.[col] && <span className="v2-caption num v2-stmt-conv">{r.data.date}</span>}
                           </td>
                         ))}
-                        <td>{!r.parsed.success && <Chip tone="warn" size="sm">{p.fix}</Chip>}</td>
+                        <td>
+                          {!r.parsed.success && <Chip tone="warn" size="sm">{p.fix}</Chip>}
+                          {r.dateError && <Chip tone="warn" size="sm">{v.statement.reasons[r.dateError]}</Chip>}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -193,7 +199,7 @@ export function StatementPasteV2({ c, v, write }: { c: C; v: ToolsV2Copy; write:
                   <Button
                     variant="secondary"
                     loading={busy}
-                    disabledReason={!selected.length || selected.some((r) => !r.parsed.success) ? p.failed : undefined}
+                    disabledReason={!selected.length ? v.statement.noneSelected : selected.some((r) => !r.ok) ? v.statement.fixRows : undefined}
                     onClick={confirm}
                   >
                     {p.confirm}

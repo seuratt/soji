@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { BellRing, CalendarDays, Download, MessagesSquare, Plus, Upload, Wrench } from "lucide-react";
+import { BellRing, CalendarDays, Download, MessagesSquare, Pencil, Plus, Upload, Wrench } from "lucide-react";
 import { PageHeader } from "../ui/page-header";
 import { PageTabs } from "../ui/page-tabs";
 import { toast } from "../ui/toast";
@@ -35,6 +35,15 @@ export function HeaderDemo() {
             Quinta, 26 de novembro · <b>4 coisas</b> para hoje e <b>2 vagas novas</b> para ti.
           </>
         }
+      />
+      {/* APP-529: Perfil's header, the 64 px avatar before the name (`leading`), secondary "Editar perfil". */}
+      <PageHeader
+        leading={<span className="v2-avatar v2-avatar--lg" aria-hidden="true">AM</span>}
+        title="Ana Martins"
+        description="Avaliadora de respostas de IA · Portugal · PT, EN, FR"
+        secondary={{ label: "Editar perfil", icon: <Pencil />, onSelect: say("Abre o editor do perfil") }}
+        menuLabel="Mais ações"
+        menu={[{ label: "Importar do CV", icon: <Upload />, onSelect: say("Importar do CV") }]}
       />
       <PageHeader
         title="Candidaturas"

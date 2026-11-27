@@ -14,6 +14,7 @@ import { Banner } from "../ui/banner";
 import { CountFilters, StatusDot } from "../ui/count-filters";
 import { RowGroup } from "../ui/row-group";
 import { BarChart, barChartSummary } from "../ui/bar-chart";
+import { ProgressRing } from "../ui/progress-ring";
 
 /**
  * List primitives for the v2 kit (/app/kit, APP-510) and the screenshot bank: Section, List, Row (every element kind and
@@ -41,6 +42,16 @@ export function ListsDemo() {
 
   return (
     <div className="v2-body" style={{ maxWidth: 760 }}>
+      <Section title="Anel de progresso" meta="APP-529 · ProgressRing">
+        <List>
+          <Row leading={<ProgressRing value={88} />} title="Perfil 88% completo" meta="Faltam as horas por semana · melhora as vagas para ti" actionLabel="Completar" chevron onClick={() => {}} />
+        </List>
+        <div style={{ display: "flex", gap: 16, alignItems: "center", marginTop: 12 }}>
+          <ProgressRing value={0} label="0 % completo" />
+          <ProgressRing value={40} label="40 % completo" />
+          <ProgressRing value={100} size="lg" label="100 % completo" />
+        </div>
+      </Section>
       <Section title="Banner e linha de convite" meta="APP-523 · Grátis">
         <Banner aria-label="Configuração da conta" icon={<ListChecks />} title="Configuração: 3 de 5 passos" progress={60} progressLabel="3 de 5 passos" action={{ label: "Continuar", href: "#banner" }} />
         <List>

@@ -644,6 +644,15 @@
 .soji-app[data-ui="v2"] .v2-banner-body { flex: 1; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-banner-bar { display: block; height: 6px; margin-top: 8px; border-radius: 6px; background: var(--v2-surface); overflow: hidden; }
 .soji-app[data-ui="v2"] .v2-banner-bar > i { display: block; width: 100%; height: 100%; border-radius: 6px; background: var(--v2-brand); transform-origin: left center; transition: transform var(--v2-dur-base) var(--v2-ease-out); }
+/* APP-529 · ProgressRing: conic ring with the percentage inside (Perfil completeness). Decorative next to its text. */
+.soji-app[data-ui="v2"] .v2-ring { --v2-ring-p: 0; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: conic-gradient(var(--v2-brand) calc(var(--v2-ring-p) * 1%), var(--v2-surface-3) 0); }
+.soji-app[data-ui="v2"] .v2-ring-value { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--v2-surface); color: var(--v2-fg); font-size: 12px; line-height: 16px; font-weight: 650; letter-spacing: -0.01em; }
+.soji-app[data-ui="v2"] .v2-ring--lg { width: 64px; height: 64px; }
+.soji-app[data-ui="v2"] .v2-ring--lg .v2-ring-value { width: 54px; height: 54px; font-size: 15px; line-height: 20px; }
+/* APP-529 · PageHeader `leading` (Perfil: 64 px avatar beside the name) and the large avatar. */
+.soji-app[data-ui="v2"] .v2-ph-lead { flex: none; align-self: center; }
+.soji-app[data-ui="v2"] .v2-ph--lead .v2-ph-row { align-items: center; }
+.soji-app[data-ui="v2"] .v2-avatar.v2-avatar--lg { width: 64px; height: 64px; font-size: 22px; font-weight: 600; background: linear-gradient(135deg, var(--v2-surface-3), var(--v2-surface-2)); color: var(--v2-fg-2); }
 .soji-app[data-ui="v2"] .v2-row-chevron {
   width: 18px;
   height: 18px;

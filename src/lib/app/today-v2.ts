@@ -7,7 +7,9 @@ import { loadProfile } from "@/lib/app/profile-load";
 import { loadWorks } from "@/lib/app/work-load";
 import { allJobsForAccount, jobsForAccount, type SojiJob } from "@/lib/app/jobs-feed";
 import { pickForYou } from "@/lib/app/for-you-pick";
-import { WIZARD_STEPS, asGoal, asStart, setupDone, todayNudge, weekStart } from "@/lib/app/profile-wizard";
+import { asSearching, asSituation, asStart, asWorkTypes, goalsOf, mainGoal, setupDone, situationTip, todayNudge, weekStart } from "@/lib/app/profile-wizard";
+import { asRelocateWhen } from "@/lib/app/wizard-where";
+import { stepsDone, storedProgress } from "@/lib/app/wizard-graph";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { jobWhere } from "@/lib/app/job-row";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
@@ -31,7 +33,7 @@ import type { getEntitlement } from "@/lib/app/entitlements";
 const DAY = 86_400_000;
 const ACTIVE = ["APPLIED", "TEST", "INTERVIEW", "OFFER", "WORKING"];
 
-type Account = { id: string; name: string; timezone: string; financeCurrency: string; onboardingStep: number; wizardStep?: number | null; paidAt?: Date | null; refundedAt?: Date | null };
+type Account = { id: string; name: string; timezone: string; financeCurrency: string; onboardingStep: number; wizardStep?: number | null; wizardAt?: string | null; paidAt?: Date | null; refundedAt?: Date | null };
 type Ent = ReturnType<typeof getEntitlement>;
 
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
@@ -55,10 +57,9 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   // APP-523 · free plan (not paid, not read-only): set-up banner until onboarding is done, no numbers, free tasks, and
   // recent real jobs with the value hidden (R4.4).
   const free = !ent.paid && !ent.readOnly;
-  // APP-544: set-up = the ten-screen wizard (or the older five-step onboarding, already finished by many accounts).
+  // APP-544/546: set-up = the adaptive wizard (or the older five-step onboarding, already finished by many accounts).
   const done = setupDone(account);
   const setupOpen = free && !done;
-  const wizardDone = Math.min(WIZARD_STEPS, Math.max(0, account.wizardStep ?? 0));
   const month = today.slice(0, 7);
   const monthStart = new Date(`${month}-01T00:00:00Z`);
 
@@ -83,8 +84,12 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
       take: 20,
     }),
     // APP-544: goal and start from the wizard (Hoje line and the "candidata-te esta semana" task).
-    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, startWhen: true } }),
+    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, startWhen: true, workTypes: true, relocateWhen: true, situation: true, searchingFor: true } }),
   ]);
+  // Steps of the adaptive wizard this person sees (they depend on the answers) and how many are done (APP-546).
+  const steps = stepsDone(storedProgress(account), { goals: goalsOf(answers), workTypes: asWorkTypes(answers?.workTypes) });
+  const wizardDone = steps.done;
+  const WIZARD_TOTAL = Math.max(1, steps.total);
 
   // Replies, as in v1 (older imports can lack event history; their recorded status still counts).
   const historyIds = apps.filter((a) => !REPLY_STAGES.includes(a.status)).map((a) => a.id);
@@ -197,7 +202,7 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   if (setupOpen) {
     // the banner (data.setup) replaces the task
   } else if (!done) {
-    tasks.push({ id: "setup", kind: "setup", at: "", title: t.setup, meta: fill(t.setupMeta, { n: Math.max(1, wizardDone + 1), total: WIZARD_STEPS }), action: t.setupCta, href: appPath(l, "/onboarding") });
+    tasks.push({ id: "setup", kind: "setup", at: "", title: t.setup, meta: fill(t.setupMeta, { n: Math.max(1, wizardDone + 1), total: WIZARD_TOTAL }), action: t.setupCta, href: appPath(l, "/onboarding") });
   } else if (profile.percent < 100) {
     tasks.push({ id: "profile", kind: "profile", at: "", title: fill(t.profile, { p: profile.percent }), meta: t.profileMeta, action: t.profileCta, href: appPath(l, "/profile") });
   }
@@ -207,7 +212,7 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   // QA M1: "this week" = the calendar week (from Monday) in the account's time zone.
   const monday = weekStart(today);
   const appliedThisWeek = apps.filter((a) => a.appliedAt && todayIn(tz, a.appliedAt) >= monday).length;
-  const nudge = todayNudge(asGoal(answers?.goal), asStart(answers?.startWhen), appliedThisWeek);
+  const nudge = todayNudge(mainGoal(answers), asStart(answers?.startWhen), appliedThisWeek);
   if (nudge.applyTask && !setupOpen) {
     tasks.push({ id: "apply-week", kind: "picks", at: "0", title: fill(w.applyTask, { n: nudge.target }), meta: fill(w.applyTaskMeta, { done: appliedThisWeek, n: nudge.target }), action: w.applyTaskCta, href: appPath(l, "/jobs") });
   }
@@ -221,7 +226,7 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   let day = fmtDate(now, "full", l, { timeZone: tz, now });
   if (l === "pt") day = day.replace(/-feira/, "");
   const newJobs = (jobs ?? []).filter((j) => isFreshJob(j.createdAt, now)).length;
-  const stepsLeft = Math.max(1, WIZARD_STEPS - wizardDone);
+  const stepsLeft = Math.max(1, WIZARD_TOTAL - wizardDone);
   const state = setupOpen ? [{ text: plural(stepsLeft, c.setup.state) }] : stateLine(capital(day), all.length, newJobs, c.state);
 
   // Numbers.
@@ -264,12 +269,18 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
     locale: l,
     greeting,
     state,
-    goalLine: !setupOpen && nudge.line ? w.today[nudge.line] : null,
+    // APP-546 B: "abroad" with a relocation timeframe says when they could move.
+    // APP-546 C: a tip that follows the situation and the time searching (Hoje's line under the greeting).
+    tipLine: !setupOpen ? (() => {
+      const tip = situationTip(asSituation(answers?.situation), asSearching(answers?.searchingFor));
+      return tip ? w.tips[tip] : null;
+    })() : null,
+    goalLine: !setupOpen && nudge.line ? (nudge.line === "abroad" && asRelocateWhen(answers?.relocateWhen) ? w.abroadWhen[asRelocateWhen(answers?.relocateWhen)!] : w.today[nudge.line]) : null,
     setup: setupOpen
       ? {
           label: c.setup.label,
-          title: fill(c.setup.title, { n: wizardDone, total: WIZARD_STEPS }),
-          progress: Math.round((wizardDone / WIZARD_STEPS) * 100),
+          title: fill(c.setup.title, { n: wizardDone, total: WIZARD_TOTAL }),
+          progress: Math.round((wizardDone / WIZARD_TOTAL) * 100),
           cta: c.setup.cta,
           href: appPath(l, "/onboarding"),
         }

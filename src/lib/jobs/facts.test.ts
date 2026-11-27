@@ -204,3 +204,11 @@ describe("readFacts", () => {
     expect(f.visaSponsorship).toBe("UNKNOWN");
   });
 });
+
+describe("readFacts normalises legacy codes (APP-546 B)", () => {
+  it("reads FX (stored before the fix) as FR in regions and locations", () => {
+    const f = readFacts({ workplace: ["REMOTE"], remoteRegions: ["FX", "FR", "DE"], locations: [{ city: "Paris", country: "FX" }] });
+    expect(f.remoteRegions).toEqual(["FR", "DE"]);
+    expect(f.locations[0].country).toBe("FR");
+  });
+});

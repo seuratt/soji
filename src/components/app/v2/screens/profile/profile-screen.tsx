@@ -44,7 +44,7 @@ export type ProfileScreenProps = {
   /** `?check=1` (old /cv-check route, Hoje "Faz o CV check grátis"): open the CV check once. */
   openCheck: boolean;
   /** APP-544: the wizard answers (goal, start, experience, equipment) as texts, and where to review them. */
-  wizard?: { rows: { label: string; value: string | null }[]; reviewLabel: string; reviewHref: string; experience: string | null; none: string };
+  wizard?: { groups: { title: string; href: string; rows: { label: string; value: string | null }[] }[]; reviewLabel: string; experience: string | null; none: string };
   /** YYYY-MM in the account's time zone (experience can't start after it). */
   currentMonth: string;
 };
@@ -168,31 +168,48 @@ export function ProfileScreen(p: ProfileScreenProps) {
       <CvList {...p.cvs} c={CV_COPY[l]} locale={l} />
 
       <Section title={c.wants.title} action={<Button variant="link" aria-label={`${c.wants.edit} · ${c.wants.title}`} onClick={() => openEditor("preferences", "pf-sec-preferences")}>{c.wants.edit}</Button>}>
-        <Panel>
-          <dl className="v2-body grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)] [&_dd]:mb-2 sm:[&_dd]:mb-0">
-            <dt className="v2-meta">{c.wants.roles}</dt>
-            <dd>{roleNames.length ? roleNames.join(", ") : unset}</dd>
-            <dt className="v2-meta">{c.wants.field}</dt>
-            <dd>{fieldName || unset}</dd>
-            <dt className="v2-meta">{c.wants.rate}</dt>
-            <dd className="num">{d.preferences.minHourlyUsd != null ? c.wants.rateValue.replace("{n}", String(d.preferences.minHourlyUsd)) : unset}</dd>
-            <dt className="v2-meta">{c.wants.hours}</dt>
-            <dd className="num">{d.preferences.hoursPerWeek != null ? c.wants.hoursValue.replace("{n}", String(d.preferences.hoursPerWeek)) : unset}</dd>
-            <dt className="v2-meta">{c.wants.where}</dt>
-            <dd>{where || unset}</dd>
-            {p.wizard?.rows.map((r) => (
-              <React.Fragment key={r.label}>
-                <dt className="v2-meta">{r.label}</dt>
-                <dd>{r.value ?? <span className="text-v2-fg-3">{p.wizard!.none}</span>}</dd>
-              </React.Fragment>
-            ))}
-          </dl>
-          {p.wizard ? (
-            <Button variant="link" asChild className="mt-2">
-              <a href={p.wizard.reviewHref}>{p.wizard.reviewLabel}</a>
-            </Button>
-          ) : null}
-        </Panel>
+        {p.wizard ? (
+          // APP-546 (QA I4): one view grouped like the wizard sections; older fields are merged on the server.
+          <Panel>
+            <div className="flex flex-col gap-4">
+              {p.wizard.groups.map((g) => (
+                <div key={g.title} className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <h3 className="v2-label">{g.title}</h3>
+                    <Button variant="link" asChild>
+                      <a href={g.href} aria-label={`${p.wizard!.reviewLabel} · ${g.title}`}>
+                        {p.wizard!.reviewLabel}
+                      </a>
+                    </Button>
+                  </div>
+                  <dl className="v2-body grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)] [&_dd]:mb-2 sm:[&_dd]:mb-0">
+                    {g.rows.map((r) => (
+                      <React.Fragment key={r.label}>
+                        <dt className="v2-meta">{r.label}</dt>
+                        <dd className={r.value ? undefined : "text-v2-fg-3"}>{r.value ?? p.wizard!.none}</dd>
+                      </React.Fragment>
+                    ))}
+                  </dl>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        ) : (
+          <Panel>
+            <dl className="v2-body grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)] [&_dd]:mb-2 sm:[&_dd]:mb-0">
+              <dt className="v2-meta">{c.wants.roles}</dt>
+              <dd>{roleNames.length ? roleNames.join(", ") : unset}</dd>
+              <dt className="v2-meta">{c.wants.field}</dt>
+              <dd>{fieldName || unset}</dd>
+              <dt className="v2-meta">{c.wants.rate}</dt>
+              <dd className="num">{d.preferences.minHourlyUsd != null ? c.wants.rateValue.replace("{n}", String(d.preferences.minHourlyUsd)) : unset}</dd>
+              <dt className="v2-meta">{c.wants.hours}</dt>
+              <dd className="num">{d.preferences.hoursPerWeek != null ? c.wants.hoursValue.replace("{n}", String(d.preferences.hoursPerWeek)) : unset}</dd>
+              <dt className="v2-meta">{c.wants.where}</dt>
+              <dd>{where || unset}</dd>
+            </dl>
+          </Panel>
+        )}
       </Section>
 
       <Section title={c.check.title}>

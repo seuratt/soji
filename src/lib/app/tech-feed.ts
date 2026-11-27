@@ -35,7 +35,7 @@ export async function loadTechRows(opts: { regions: string[] | null; take: numbe
     where,
     orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }],
     take: opts.take,
-    select: { id: true, slug: true, company: true, title: true, location: true, countries: true, postedAt: true, firstSeenAt: true, description: true, salary: true },
+    select: { id: true, slug: true, company: true, title: true, location: true, countries: true, postedAt: true, firstSeenAt: true, description: true, salary: true, facts: true },
   });
   return rows.map((r) => {
     const countries = countryList(r.countries);
@@ -58,6 +58,8 @@ export async function loadTechRows(opts: { regions: string[] | null; take: numbe
       translation: { title: r.title, description: r.description.slice(0, 4000) },
       enTitle: r.title,
       meta: null,
+      /** APP-547 structured facts (read with readFacts). */
+      facts: r.facts as unknown,
     };
   });
 }

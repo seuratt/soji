@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
  *   (`maxReason`, shown under the list only while the limit is reached), never a silent grey row.
  * - `type="single"`: `role="radiogroup"` of `role="radio"` rows; one Tab stop (roving tabindex), the arrow keys move and
  *   select, Home/End jump; clicking the selected row keeps it.
+ * - `density="compact"` (APP-546): two columns of 44 px rows for longer lists of short labels (sectors); one column
+ *   below 360 px of app width.
  * - Selected: brand border + brand-soft background + a check box/radio dot on the left. Hover and pressed follow the
  *   library layers (`--v2-layer-hover` / `--v2-layer-press`). Motion only through tokens.
  */
@@ -26,6 +28,8 @@ type Common = {
   labelledBy?: string;
   className?: string;
   id?: string;
+  /** "compact" (APP-546): short labels in two columns, 44 px rows (long lists like sectors). Default: one 56 px row each. */
+  density?: "default" | "compact";
 };
 
 export type ChoiceListProps =
@@ -59,7 +63,7 @@ export function ChoiceList(props: ChoiceListProps) {
     const { options, value, onChange, max, maxReason } = props;
     const full = max != null && value.length >= max;
     return (
-      <div className={cn("v2-choice", props.className)} id={id}>
+      <div className={cn("v2-choice", props.density === "compact" && "v2-choice--compact", props.className)} id={id}>
         <div role="group" aria-label={props.labelledBy ? undefined : props.label} aria-labelledby={props.labelledBy} className="v2-choice-list">
           {options.map((o) => {
             const on = value.includes(o.value);
@@ -107,7 +111,7 @@ export function ChoiceList(props: ChoiceListProps) {
       aria-label={props.labelledBy ? undefined : props.label}
       aria-labelledby={props.labelledBy}
       id={id}
-      className={cn("v2-choice v2-choice-list", props.className)}
+      className={cn("v2-choice v2-choice-list", props.density === "compact" && "v2-choice--compact", props.className)}
       onKeyDown={(e) => {
         const from = refs.current.findIndex((el) => el === document.activeElement);
         const to = choiceStep(e.key, from < 0 ? sel : from, options.length);

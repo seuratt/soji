@@ -22,7 +22,7 @@ const stripNote = (s: string) => s.replace(/\s*\(.*\)\s*$/, "").trim();
 
 // QA M6: one formatter per locale for the whole list, not one per country token.
 const DISPLAY = new Map<string, Intl.DisplayNames>();
-function regionName(code: string, locale: string): string | null {
+export function regionName(code: string, locale: string): string | null {
   const tag = TAG[locale] ?? "en";
   try {
     let d = DISPLAY.get(tag);

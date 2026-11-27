@@ -7,7 +7,10 @@ import { appLocale } from "@/lib/app/copy";
 import { loadJobDetail, loadJobPanel, type ClosedJob, type JobDetail } from "@/lib/app/job-detail";
 import { appDb } from "@/lib/app/db";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
-import { asExperience, equipmentAnswer, profileHints } from "@/lib/app/profile-wizard";
+import { asEducation, asExperience, asNotice, asSeniority, asStart, equipmentAnswer, profileHints, schedulesAnswer } from "@/lib/app/profile-wizard";
+import { asMinPay, payBelow } from "@/lib/app/wizard-pay";
+import { jobWorkTypes } from "@/lib/app/job-work-types";
+import { kindsOf } from "@/lib/app/jobs-feed";
 
 /** Job panel data for the signed-in person (any plan). Early-access roles only for paid plans, as in the list. */
 export async function jobDetail(locale: string, slug: string): Promise<JobDetail | null> {
@@ -37,9 +40,14 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
   const detail = "detail" in view ? view.detail : null;
   const [prep, profile] = await Promise.all([
     detail && opts.prep ? jobPrepState(slug) : Promise.resolve(undefined),
-    detail ? appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { experience: true, equipment: true } }) : Promise.resolve(null),
+    detail
+      ? appDb().proProfile.findUnique({
+          where: { accountId: account.id },
+          select: { experience: true, equipment: true, educationLevel: true, schedules: true, startWhen: true, noticePeriod: true, hoursPerWeek: true, seniority: true, inclusiveHints: true, minPay: true },
+        })
+      : Promise.resolve(null),
   ]);
-  const hints = detail && profile ? hintTexts(detail.description, profile, appLocale(locale)) : [];
+  const hints = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : [];
   return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints };
 }
 
@@ -64,10 +72,60 @@ export async function jobsCompareFacts(locale: string, slugs: string[]): Promise
   return out;
 }
 
-function hintTexts(description: string, p: { experience: string | null; equipment: unknown }, l: ReturnType<typeof appLocale>): string[] {
+type HintProfile = {
+  experience: string | null;
+  equipment: unknown;
+  educationLevel: string | null;
+  schedules: unknown;
+  startWhen: string | null;
+  noticePeriod: string | null;
+  hoursPerWeek: number | null;
+  seniority: string | null;
+  inclusiveHints: boolean | null;
+  minPay: unknown;
+};
+
+/** The wizard notes on a role (APP-544, APP-546 C): only claims backed by the posting, its facts or its title. */
+function hintTexts(detail: JobDetail, p: HintProfile, l: ReturnType<typeof appLocale>): string[] {
   const w = WIZARD_V2_COPY[l];
-  const experience = asExperience(p.experience);
-  return profileHints(description, { experience, equipment: equipmentAnswer(p.equipment) }).map((h) =>
-    h.kind === "years" ? w.hints.years.replace("{asks}", String(h.asks)).replace("{have}", w.exp.options[h.have].toLowerCase()) : w.hints[h.kind],
-  );
+  const seniority = asSeniority(p.seniority);
+  const out = profileHints(
+    detail.description,
+    {
+      experience: asExperience(p.experience),
+      equipment: equipmentAnswer(p.equipment),
+      education: asEducation(p.educationLevel),
+      schedules: schedulesAnswer(p.schedules),
+      startWhen: asStart(p.startWhen),
+      notice: asNotice(p.noticePeriod),
+      hoursPerWeek: p.hoursPerWeek,
+      seniority,
+      inclusive: p.inclusiveHints === true,
+    },
+    { title: detail.title, hoursPerWeek: detail.hoursPerWeek },
+  ).map((h) => {
+    switch (h.kind) {
+      case "years":
+        return w.hints.years.replace("{asks}", String(h.asks)).replace("{have}", w.exp.options[h.have].toLowerCase());
+      case "degree":
+        return w.hints.degree.replace("{asks}", w.education.options[h.asks].toLowerCase()).replace("{have}", w.education.options[h.have].toLowerCase());
+      case "hours":
+        return w.hints.hours.replace("{asks}", String(h.asks)).replace("{have}", String(h.have));
+      case "level":
+        return (h.asks === "senior" ? w.hints.levelSenior : w.hints.levelJunior).replace("{have}", w.seniority.options[h.have].toLowerCase());
+      default:
+        return w.hints[h.kind];
+    }
+  });
+  // Minimum pay (APP-546 C): only when the role states a salary in the same currency and the periods convert exactly.
+  if (detail.facts) {
+    const kinds = kindsOf(detail.facts) ?? jobWorkTypes({ source: detail.source ?? "soji", title: detail.title });
+    const below = payBelow(detail.facts.salary, kinds, asMinPay(p.minPay));
+    if (below) {
+      const money = (n: number, cur: string) => new Intl.NumberFormat(l === "en" ? "en-GB" : l === "pt" ? "pt-PT" : "es-ES", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(n);
+      const per = `/${w.pay.period[below.period]}`;
+      out.push(w.hints.pay.replace("{asks}", money(below.top, below.min.currency) + per).replace("{have}", money(below.min.amount, below.min.currency) + per));
+    }
+  }
+  return out;
 }

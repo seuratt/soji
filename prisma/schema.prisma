@@ -558,6 +558,8 @@ model AcademyLearner {
   onboardingStep   Int       @default(0)
   /// APP-544: v2 profile wizard progress 0..10 (10 = finished). onboardingStep is kept in step (3, 4, 5) for the rest of the App.
   wizardStep       Int       @default(0)
+  /// APP-546: furthest completed step of the adaptive wizard (a step id from wizard-graph.ts) or "done". Null = use wizardStep (APP-544).
+  wizardAt         String?   @db.VarChar(24)
   timezone         String    @default("Europe/Lisbon") @db.VarChar(40)
   /// Free months granted (old Market Match buyers, admin credits).
   creditMonths     Int       @default(0)
@@ -730,6 +732,52 @@ model ProProfile {
   experience        String?  @db.VarChar(12)
   /// APP-544 wizard: ["laptop","internet","headset","webcam"]. Job panel hints.
   equipment         Json?
+  /// APP-546 wizard: goals (several, from GOALS) and the principal one. Hoje status line. `goal` keeps the principal for older readers.
+  goals             Json?
+  goalMain          String?  @db.VarChar(20)
+  /// APP-546 wizard: kinds of work (fulltime | parttime | contract | hourly) and the principal one. Vagas › Para ti, result count.
+  workTypes         Json?
+  workTypeMain      String?  @db.VarChar(16)
+  /// APP-546 wizard: up to 5 free-text job titles. Profile text that orders matches.
+  targetTitles      Json?
+  /// APP-546 wizard: sectors to look for (ordering text) and to avoid (those roles go last).
+  sectorsSeek       Json?
+  sectorsAvoid      Json?
+  /// APP-546 B wizard "Onde e como": workplaces (REMOTE | HYBRID | ONSITE). Eligibility in Vagas.
+  workplaces        Json?
+  /// APP-546 B: remote roles open to (ISO-2, EU | EEA | SCHENGEN, worldwide). Ordering hint.
+  remoteScope       Json?
+  /// APP-546 B: company time zone accepted (same | h3 | h6 | any). Job panel hint.
+  tzRange           String?  @db.VarChar(8)
+  /// APP-546 B: [{city, country, lat, lng}] for hybrid / on-site and the distance accepted (km; 0 = the city).
+  cities            Json?
+  maxDistanceKm     Int?
+  /// APP-546 B: nationalities (ISO-2) and countries/regions where the person may already work (ISO-2, EU | EEA | SCHENGEN).
+  nationalities     Json?
+  workCountries     Json?
+  /// APP-546 B: would relocate (no | countries | any), where, and when (now | m3 | m6 | y1).
+  relocate          String?  @db.VarChar(12)
+  relocateCountries Json?
+  relocateWhen      String?  @db.VarChar(8)
+  /// APP-546 B: needs the employer to sponsor a work visa (sponsor | self).
+  visaNeed          String?  @db.VarChar(8)
+  /// APP-546 B: accepts remote work for companies abroad as a contractor / through an EOR.
+  remoteAbroad      Boolean?
+  /// APP-546 C wizard "Experiência": level (intern | junior | mid | senior | lead | director) → job panel hint, ordering text; highest education (secondary | vocational | bachelor | master | phd) → degree hint.
+  seniority         String?  @db.VarChar(12)
+  educationLevel    String?  @db.VarChar(12)
+  /// APP-546 C: current situation (employed | unemployed | student | returning) and time searching (new | m1_3 | m3_6 | m6p). Hoje tip.
+  situation         String?  @db.VarChar(12)
+  searchingFor      String?  @db.VarChar(8)
+  /// APP-546 C "Condições": minimum pay per kind of work {fulltime|parttime|contract|hourly: {amount, period, currency} | "undisclosed"}. Vagas order, job panel note.
+  minPay            Json?
+  /// APP-546 C: notice period (none | w2 | m1 | m2 | m3p) and schedules accepted (["weekends","nights"]). Job panel hints.
+  noticePeriod      String?  @db.VarChar(8)
+  schedules         Json?
+  /// APP-546 C: company sizes preferred (startup | scaleup | established). Vagas order (Tech & Startups boards vs the platforms).
+  companySizes      Json?
+  /// APP-546 C: optional, only for the person: show when a posting mentions accommodations or inclusion. Never shared.
+  inclusiveHints    Boolean?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }

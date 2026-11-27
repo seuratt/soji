@@ -2,6 +2,7 @@ import { getJobBySlug } from "@/lib/jobs";
 import { entrySlug } from "./preparation";
 import { getTechJob, countryList } from "@/lib/tech-jobs/queries";
 import { parseTechRowSlug, techLocation } from "./tech-feed";
+import { readFacts, type JobFacts } from "@/lib/jobs/facts";
 
 /** What the App's job panel shows (audit 2026-11-25, step 2). Plain data, no AI; the eligibility comes from the list row. */
 export type JobDetail = {
@@ -22,6 +23,9 @@ export type JobDetail = {
   createdAt: string;
   /** Counts the click and sends the person to the listing (same route as the public job page). */
   applyHref: string;
+  /** APP-547 structured facts (kinds of work, salary…), for the panel's wizard notes (APP-546 C). */
+  source?: "soji" | "tech";
+  facts?: JobFacts;
 };
 
 /**
@@ -55,6 +59,8 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
       hoursPerWeek: null,
       createdAt: (t.postedAt ?? t.firstSeenAt).toISOString(),
       applyHref: `/go/tech/${t.id}?l=${locale}`,
+      source: "tech",
+      facts: readFacts((t as { facts?: unknown }).facts),
     };
   }
   const clean = entrySlug(slug);
@@ -75,6 +81,8 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
     hoursPerWeek: hoursFact(job.meta),
     createdAt: job.createdAt.toISOString(),
     applyHref: `${prefix}/jobs/${job.slug}/apply`,
+    source: "soji",
+    facts: readFacts((job as { facts?: unknown }).facts),
   };
 }
 

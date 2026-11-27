@@ -99,6 +99,8 @@ export type JobsQueryRow = {
   matched: boolean;
   score: number | null;
   elig: { status: string } | null;
+  /** APP-546 B: eligibility from the wizard answers (paid plans); false = goes last, hidden by "Só as que posso". */
+  fit?: { eligible: boolean; reasons: { blocking: boolean }[] } | null;
 };
 
 export type JobsQueryResult<T> = {
@@ -125,7 +127,8 @@ export function applyJobsQuery<T extends JobsQueryRow>(jobs: T[], query: JobsQue
   const rows = inView.filter(
     (j) =>
       (!needle || foldSearch(`${j.title} ${j.company}`).includes(needle)) &&
-      (!query.can || j.elig?.status !== "no") &&
+      // APP-546 B: "Só as que posso" also hides roles the wizard answers rule out (workplace, country, visa).
+      (!query.can || (j.elig?.status !== "no" && j.fit?.eligible !== false)) &&
       (!query.fresh || new Date(j.createdAt).getTime() >= since) &&
       (!query.origin || j.source === query.origin),
   );

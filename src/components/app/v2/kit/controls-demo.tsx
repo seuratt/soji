@@ -283,6 +283,7 @@ function FileDropDemo() {
 function ChoiceDemo() {
   const [roles, setRoles] = React.useState<string[]>(["eval", "rlhf"]);
   const [pace, setPace] = React.useState("part");
+  const [sectors, setSectors] = React.useState<string[]>(["ai"]);
   const opts = [
     { value: "eval", label: "Avaliação de IA" },
     { value: "rlhf", label: "RLHF: ranking e avaliação" },
@@ -304,6 +305,15 @@ function ChoiceDemo() {
           onChange={setPace}
         />
       </div>
+      <p className="v2-meta" style={{ marginTop: 16 }}>density=&quot;compact&quot; · APP-546</p>
+      <ChoiceList
+        type="multi"
+        density="compact"
+        label="Setores de que gosto"
+        options={["IA", "Tecnologia", "Saúde", "Educação", "Jogos", "Cripto"].map((x) => ({ value: x.toLowerCase(), label: x }))}
+        value={sectors}
+        onChange={setSectors}
+      />
     </Section>
   );
 }

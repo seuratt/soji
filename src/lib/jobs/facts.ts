@@ -389,8 +389,11 @@ export function readFacts(raw: unknown): JobFacts {
     v: 1,
     employmentTypes: list(r.employmentTypes, EMPLOYMENT_TYPES),
     workplace: list(r.workplace, WORKPLACES),
-    locations: Array.isArray(r.locations) ? r.locations.filter((l) => l && typeof l === "object").slice(0, 10) : [],
-    remoteRegions: Array.isArray(r.remoteRegions) ? r.remoteRegions.filter((x): x is string => typeof x === "string") : [],
+    // Rows stored before the FX fix (APP-547) still say FX for France: read them as FR (APP-546 B QA of the eligibility).
+    locations: Array.isArray(r.locations)
+      ? r.locations.filter((l) => l && typeof l === "object").slice(0, 10).map((l) => (l.country && NOT_COUNTRIES[l.country] ? { ...l, country: NOT_COUNTRIES[l.country] } : l))
+      : [],
+    remoteRegions: Array.isArray(r.remoteRegions) ? [...new Set(r.remoteRegions.filter((x): x is string => typeof x === "string").map((x) => NOT_COUNTRIES[x] ?? x))] : [],
     salary: r.salary && typeof r.salary === "object" && typeof r.salary.currency === "string" ? r.salary : null,
     visaSponsorship: r.visaSponsorship === "YES" || r.visaSponsorship === "NO" ? r.visaSponsorship : "UNKNOWN",
     timezoneOverlap: r.timezoneOverlap && typeof r.timezoneOverlap === "object" ? r.timezoneOverlap : null,

@@ -108,10 +108,22 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
     </span>,
   ];
 
+  // APP-546 B: a role the wizard answers rule out reads as "cannot" with the reason; a note turns "ok" into "check".
+  const fitBlocked = job.fit?.eligible === false;
+  const fitNote = !fitBlocked && !!job.fit?.reasons.some((r) => !r.blocking);
+  const fitLabel = job.fitText?.[0];
   const trailing = locked ? (
     <EligibilityIcon status="locked" label={c.v2.eligLocked} />
+  ) : fitBlocked && fitLabel ? (
+    // The reason in words on wide rows (the icon's label carries it for screen readers and on phones).
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="v2-hide-narrow v2-meta max-w-[18rem] truncate" aria-hidden="true" {...cutTitle(fitLabel)}>
+        {fitLabel}
+      </span>
+      <EligibilityIcon status="no" label={fitLabel} />
+    </span>
   ) : job.elig ? (
-    <EligibilityIcon status={ELIG[job.elig.status]} label={c.elig[job.elig.status]} />
+    <EligibilityIcon status={fitNote && job.elig.status === "ok" ? "warn" : ELIG[job.elig.status]} label={fitNote && job.elig.status === "ok" && fitLabel ? fitLabel : c.elig[job.elig.status]} />
   ) : null;
 
   const box =

@@ -131,3 +131,16 @@ describe("paletteEntries · free plan locks (APP-523)", () => {
     for (const l of ["en", "pt", "es"] as const) expect(SHELL_COPY[l].palette.locked).toMatch(/Pro/);
   });
 });
+
+describe("upsell copy (APP-523 QA I1, M1, M5)", () => {
+  it("has a plain 'Pro' lock meta for used trials and an honest trial dialog in every language", async () => {
+    const { JOBS_COPY } = await import("@/lib/app/copy-jobs");
+    for (const l of ["en", "pt", "es"] as const) {
+      expect(SHELL_COPY[l].palette.lockedPro).toBe("Pro");
+      const t = JOBS_COPY[l].v2.panel.trial;
+      expect(t.body).not.toMatch(/Cancel|Cancelas|Cancelas cuando/i);
+      expect(t.body).toMatch(/7/);
+      expect(t.waitlisted.length).toBeGreaterThan(20);
+    }
+  });
+});

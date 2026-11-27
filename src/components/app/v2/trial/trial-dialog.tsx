@@ -9,7 +9,7 @@ import { toast } from "@/components/app/v2/ui/toast";
 import { startTrial } from "@/app/actions/app-billing";
 
 /** Copy of the trial dialog (JOBS_COPY[l].v2.panel.trial). Honest: what Pro shows, no card, cancel any time (R8). */
-export type TrialCopy = { title: string; body: string; cta: string; later: string; started: string; error: string };
+export type TrialCopy = { title: string; body: string; cta: string; later: string; started: string; error: string; waitlisted: string };
 
 /**
  * "7 dias de Pro, grátis" (APP-517, shared from APP-523): one dialog for every upsell in the v2 App (job panel, Hoje,
@@ -21,18 +21,29 @@ export function TrialDialog({
   onOpenChange,
   t,
   errors,
+  returnFocus,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   t: TrialCopy;
   /** The plan page's messages for `startTrial` errors (BILLING_COPY.errors). */
   errors: Record<string, string>;
+  /** Where focus goes on close when the opener is gone (⌘K: the top-bar search button, APP-523 QA M2). */
+  returnFocus?: () => HTMLElement | null;
 }) {
   const router = useRouter();
   const [pending, start] = React.useTransition();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(e) => {
+          const el = returnFocus?.();
+          if (el && el.isConnected) {
+            e.preventDefault();
+            el.focus({ preventScroll: true });
+          }
+        }}
+      >
         <DialogHeader hideClose>
           <span className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-v2-brand-soft text-v2-brand-text" aria-hidden>
             <Sparkles className="size-5" />
@@ -51,6 +62,11 @@ export function TrialDialog({
                 const r = await startTrial();
                 if (r.ok) {
                   toast.success(t.started);
+                  onOpenChange(false);
+                  router.refresh();
+                } else if (r.error === "full") {
+                  // The action put the account on the waiting list (founder seats taken): say so (APP-523 QA M5).
+                  toast.success(t.waitlisted);
                   onOpenChange(false);
                   router.refresh();
                 } else {
@@ -79,7 +95,11 @@ export type UpgradeConfig = {
   errors: Record<string, string>;
 };
 
-type UpgradeApi = { open: () => void; trialAvailable: boolean };
+type UpgradeApi = {
+  /** `returnFocus`: where focus goes when the dialog closes and the opener is gone (⌘K closes itself first). */
+  open: (opts?: { returnFocus?: () => HTMLElement | null }) => void;
+  trialAvailable: boolean;
+};
 const UpgradeContext = React.createContext<UpgradeApi | null>(null);
 
 /**
@@ -89,11 +109,13 @@ const UpgradeContext = React.createContext<UpgradeApi | null>(null);
 export function UpgradeProvider({ config, children }: { config: UpgradeConfig | null; children: React.ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
+  const back = React.useRef<(() => HTMLElement | null) | undefined>(undefined);
   const api = React.useMemo<UpgradeApi>(
     () => ({
       trialAvailable: !!config?.trialAvailable,
-      open: () => {
+      open: (opts) => {
         if (!config) return;
+        back.current = opts?.returnFocus;
         if (config.trialAvailable) setOpen(true);
         else router.push(config.billingHref);
       },
@@ -103,7 +125,7 @@ export function UpgradeProvider({ config, children }: { config: UpgradeConfig | 
   return (
     <UpgradeContext.Provider value={api}>
       {children}
-      {config?.trialAvailable && <TrialDialog open={open} onOpenChange={setOpen} t={config.t} errors={config.errors} />}
+      {config?.trialAvailable && <TrialDialog open={open} onOpenChange={setOpen} t={config.t} errors={config.errors} returnFocus={() => back.current?.() ?? null} />}
     </UpgradeContext.Provider>
   );
 }

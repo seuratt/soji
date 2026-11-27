@@ -79,6 +79,10 @@ const ICON: Record<string, LucideIcon> = {
   help: LifeBuoy,
 };
 
+/** The visible top-bar search button (desktop field or mobile magnifier): focus returns there after ⌘K → trial dialog. */
+const paletteTrigger = () =>
+  [...document.querySelectorAll<HTMLElement>(".v2-search, .v2-top-search")].find((el) => el.offsetParent !== null) ?? null;
+
 const icon = (k: string) => {
   const I = ICON[k] ?? Search;
   return <I />;
@@ -164,8 +168,8 @@ export function CommandPaletteV2({ locale, base, hidden = [], locked = [] }: { l
           keywords: e.keywords,
           // A paid tool on a plan that cannot open it: lock + "Pro", and the shared trial dialog (APP-523).
           icon: "locked" in e && e.locked ? <Lock /> : icon(e.icon),
-          ...("locked" in e && e.locked ? { description: c.palette.locked } : {}),
-          onSelect: "capture" in e ? () => openCapture(e.capture) : "locked" in e && e.locked ? () => upgrade.open() : e.keepQuery ? goKeep(e.href) : go(e.href),
+          ...("locked" in e && e.locked ? { description: upgrade.trialAvailable ? c.palette.locked : c.palette.lockedPro } : {}),
+          onSelect: "capture" in e ? () => openCapture(e.capture) : "locked" in e && e.locked ? () => upgrade.open({ returnFocus: paletteTrigger }) : e.keepQuery ? goKeep(e.href) : go(e.href),
         }));
     const jobItems = searching
       ? (jobs ?? []).map((j) => ({ id: `j-${j.slug}`, label: j.title, description: j.company, icon: <Briefcase />, onSelect: go(`${base}/jobs?job=${encodeURIComponent(j.slug)}`) }))

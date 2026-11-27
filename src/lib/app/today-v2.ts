@@ -238,7 +238,8 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   // APP-522 · Esta semana, Vagas para ti, Academy (the right column from 900 px; after Para fazer on phones).
   const [week, forYou, academy] = await Promise.all([
     loadWeek(account, ent, l, now, today).catch(() => null),
-    (free ? loadRecentFree(account, l, now) : loadForYou(account, ent, l, now)).catch(() => null),
+    // Not scored (free, read-only or expired): recent real jobs, locked, never the Monday promise (APP-523 QA I2).
+    (ent.can("alerts", "view") ? loadForYou(account, ent, l, now) : loadRecentFree(account, l, now)).catch(() => null),
     loadAcademy(account, ent, l).catch(() => null),
   ]);
 
@@ -388,7 +389,7 @@ async function loadRecentFree(account: Account, l: AppLocale, now: Date): Promis
   const jc = JOBS_COPY[l];
   const all = (await allJobsForAccount(account.id, l, { scored: false })).slice().sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   return {
-    title: c.title,
+    title: c.titleRecent,
     seeAll: fill(c.seeAll, { n: all.length }),
     allHref: appPath(l, "/jobs"),
     empty: c.emptyFree,

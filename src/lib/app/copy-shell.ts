@@ -15,6 +15,8 @@ type C = {
     placeholder: string;
     /** Meta of a paid tool on the free plan (APP-523): it opens the trial dialog. */
     locked: string;
+    /** Same, once the free week is used or expired: the plan page. */
+    lockedPro: string;
     empty: string;
     searching: string;
     groups: { destinations: string; tools: string; actions: string; jobs: string; applications: string };
@@ -46,6 +48,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
       title: "Search",
       placeholder: "Search pages, actions, jobs…",
       locked: "Pro · 7 days free",
+      lockedPro: "Pro",
       empty: "No results.",
       searching: "Searching…",
       groups: { destinations: "Go to", tools: "Tools", actions: "Actions", jobs: "Jobs", applications: "Applications" },
@@ -74,6 +77,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
       title: "Pesquisa",
       placeholder: "Procurar páginas, ações, vagas…",
       locked: "Pro · 7 dias grátis",
+      lockedPro: "Pro",
       empty: "Sem resultados.",
       searching: "A procurar…",
       groups: { destinations: "Ir para", tools: "Ferramentas", actions: "Ações", jobs: "Vagas", applications: "Candidaturas" },
@@ -102,6 +106,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
       title: "Búsqueda",
       placeholder: "Buscar páginas, acciones, ofertas…",
       locked: "Pro · 7 días gratis",
+      lockedPro: "Pro",
       empty: "Sin resultados.",
       searching: "Buscando…",
       groups: { destinations: "Ir a", tools: "Herramientas", actions: "Acciones", jobs: "Ofertas", applications: "Candidaturas" },

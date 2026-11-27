@@ -62,7 +62,7 @@ type C = {
     forYou: {
       title: string; seeAll: string; empty: string; emptyLink: string;
       /** APP-523 · free plan: recent real jobs, value hidden, then the invite (never the Monday delivery promise). */
-      emptyFree: string; inviteTitle: string; inviteMeta: string; inviteTrial: string; invitePro: string;
+      emptyFree: string; titleRecent: string; inviteTitle: string; inviteMeta: string; inviteTrial: string; invitePro: string;
     };
     academy: { title: string; meta: string };
   };
@@ -105,7 +105,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
       },
       setup: { label: "Account set-up", title: "Set-up: {n} of 5 steps", cta: "Continue", state: ["Let's get your search going. {n} step left.", "Let's get your search going. {n} steps left."] },
       week: { title: "This week", agenda: "Calendar", todayEmpty: "Nothing booked", interview: "Interview · {company}", test: "Test · {company}", payment: "Expected payment · {platform}", payday: "Payday · {platform}", picks: "Jobs for you", workEnd: "Work ends · {title}", label: "Your next days", more: ["+{n} more day with events", "+{n} more days with events"] },
-      forYou: { title: "Jobs for you", seeAll: "See all {n}", empty: "Jobs for you arrive on Monday at 08:00.", emptyLink: "See all jobs", emptyFree: "No new roles right now.", inviteTitle: "Why they fit you, plus CV and message with AI", inviteMeta: "With Pro you see the fit and prepare the application in minutes.", inviteTrial: "7 days free", invitePro: "See Pro" },
+      forYou: { title: "Jobs for you", seeAll: "See all {n}", empty: "Jobs for you arrive on Monday at 08:00.", emptyLink: "See all jobs", emptyFree: "No new roles right now.", titleRecent: "Recent jobs", inviteTitle: "Why they fit you, plus CV and message with AI", inviteMeta: "With Pro you see the fit and prepare the application in minutes.", inviteTrial: "7 days free", invitePro: "See Pro" },
       academy: { title: "Academy", meta: "Module {n} of {total} · {min} min" },
     },
   },
@@ -145,7 +145,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
       },
       setup: { label: "Configuração da conta", title: "Configuração: {n} de 5 passos", cta: "Continuar", state: ["Vamos pôr a tua procura a andar. Falta {n} passo.", "Vamos pôr a tua procura a andar. Faltam {n} passos."] },
       week: { title: "Esta semana", agenda: "Agenda", todayEmpty: "Nada marcado", interview: "Entrevista · {company}", test: "Teste · {company}", payment: "Pagamento previsto · {platform}", payday: "Dia de pagamento · {platform}", picks: "Vagas para ti", workEnd: "Fim do trabalho · {title}", label: "Os teus próximos dias", more: ["+{n} dia com eventos", "+{n} dias com eventos"] },
-      forYou: { title: "Vagas para ti", seeAll: "Ver as {n}", empty: "As vagas para ti chegam segunda às 08:00.", emptyLink: "Ver todas as vagas", emptyFree: "Não há vagas novas agora.", inviteTitle: "Porque te servem, e CV + mensagem com IA", inviteMeta: "No Pro vês a compatibilidade e preparas a candidatura em minutos.", inviteTrial: "7 dias grátis", invitePro: "Ver o Pro" },
+      forYou: { title: "Vagas para ti", seeAll: "Ver as {n}", empty: "As vagas para ti chegam segunda às 08:00.", emptyLink: "Ver todas as vagas", emptyFree: "Não há vagas novas agora.", titleRecent: "Vagas recentes", inviteTitle: "Porque te servem, e CV + mensagem com IA", inviteMeta: "No Pro vês a compatibilidade e preparas a candidatura em minutos.", inviteTrial: "7 dias grátis", invitePro: "Ver o Pro" },
       academy: { title: "Academy", meta: "Módulo {n} de {total} · {min} min" },
     },
   },
@@ -185,7 +185,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
       },
       setup: { label: "Configuración de la cuenta", title: "Configuración: {n} de 5 pasos", cta: "Continuar", state: ["Pongamos en marcha tu búsqueda. Falta {n} paso.", "Pongamos en marcha tu búsqueda. Faltan {n} pasos."] },
       week: { title: "Esta semana", agenda: "Agenda", todayEmpty: "Nada programado", interview: "Entrevista · {company}", test: "Prueba · {company}", payment: "Pago previsto · {platform}", payday: "Día de pago · {platform}", picks: "Ofertas para ti", workEnd: "Fin del trabajo · {title}", label: "Tus próximos días", more: ["+{n} día con eventos", "+{n} días con eventos"] },
-      forYou: { title: "Ofertas para ti", seeAll: "Ver las {n}", empty: "Las ofertas para ti llegan el lunes a las 08:00.", emptyLink: "Ver todas las ofertas", emptyFree: "No hay ofertas nuevas ahora.", inviteTitle: "Por qué te encajan, y CV + mensaje con IA", inviteMeta: "Con Pro ves el encaje y preparas la candidatura en minutos.", inviteTrial: "7 días gratis", invitePro: "Ver Pro" },
+      forYou: { title: "Ofertas para ti", seeAll: "Ver las {n}", empty: "Las ofertas para ti llegan el lunes a las 08:00.", emptyLink: "Ver todas las ofertas", emptyFree: "No hay ofertas nuevas ahora.", titleRecent: "Vacantes recientes", inviteTitle: "Por qué te encajan, y CV + mensaje con IA", inviteMeta: "Con Pro ves el encaje y preparas la candidatura en minutos.", inviteTrial: "7 días gratis", invitePro: "Ver Pro" },
       academy: { title: "Academy", meta: "Módulo {n} de {total} · {min} min" },
     },
   },

@@ -51,10 +51,19 @@ type C = {
       picks: string; picksMeta: string; picksCta: string;
       setup: string; setupMeta: string; setupCta: string;
       profile: string; profileMeta: string; profileCta: string;
+      /** APP-523 · free plan. */
+      saveJobs: string; saveJobsMeta: string; saveJobsCta: string;
+      cvCheck: string; cvCheckMeta: string; cvCheckNone: string; cvCheckCta: string;
     };
+    /** APP-523 · free plan: the set-up banner (until onboarding is done) and its state line. */
+    setup: { label: string; title: string; cta: string; state: [string, string] };
     /** APP-522: Esta semana, Vagas para ti, Academy. */
     week: { title: string; agenda: string; todayEmpty: string; interview: string; test: string; payment: string; payday: string; picks: string; workEnd: string; label: string; more: [string, string] };
-    forYou: { title: string; seeAll: string; empty: string; emptyLink: string };
+    forYou: {
+      title: string; seeAll: string; empty: string; emptyLink: string;
+      /** APP-523 · free plan: recent real jobs, value hidden, then the invite (never the Monday delivery promise). */
+      emptyFree: string; inviteTitle: string; inviteMeta: string; inviteTrial: string; invitePro: string;
+    };
     academy: { title: string; meta: string };
   };
 };
@@ -91,9 +100,12 @@ export const HOME_COPY: Record<AppLocale, C> = {
         picks: "Your picks for this week are in", picksMeta: "{n} roles that fit you", picksCta: "Open",
         setup: "Finish setting up", setupMeta: "Step {n} of 5 · your CV, what you look for and where you can work", setupCta: "Continue",
         profile: "Complete your profile ({p}%)", profileMeta: "A fuller profile gives better picks for you", profileCta: "Complete",
+        saveJobs: "Save the roles you like", saveJobsMeta: "They go to Applications, so you can follow them", saveJobsCta: "See roles",
+        cvCheck: "Run the free CV check", cvCheckMeta: "{left} of 3 left this month", cvCheckNone: "No checks left this month · they renew on the 1st", cvCheckCta: "Check",
       },
+      setup: { label: "Account set-up", title: "Set-up: {n} of 5 steps", cta: "Continue", state: ["Let's get your search going. {n} step left.", "Let's get your search going. {n} steps left."] },
       week: { title: "This week", agenda: "Calendar", todayEmpty: "Nothing booked", interview: "Interview · {company}", test: "Test · {company}", payment: "Expected payment · {platform}", payday: "Payday · {platform}", picks: "Jobs for you", workEnd: "Work ends · {title}", label: "Your next days", more: ["+{n} more day with events", "+{n} more days with events"] },
-      forYou: { title: "Jobs for you", seeAll: "See all {n}", empty: "Jobs for you arrive on Monday at 08:00.", emptyLink: "See all jobs" },
+      forYou: { title: "Jobs for you", seeAll: "See all {n}", empty: "Jobs for you arrive on Monday at 08:00.", emptyLink: "See all jobs", emptyFree: "No new roles right now.", inviteTitle: "Why they fit you, plus CV and message with AI", inviteMeta: "With Pro you see the fit and prepare the application in minutes.", inviteTrial: "7 days free", invitePro: "See Pro" },
       academy: { title: "Academy", meta: "Module {n} of {total} · {min} min" },
     },
   },
@@ -128,9 +140,12 @@ export const HOME_COPY: Record<AppLocale, C> = {
         picks: "Já chegaram as tuas vagas da semana", picksMeta: "{n} vagas que servem ao teu perfil", picksCta: "Abrir",
         setup: "Termina a configuração", setupMeta: "Passo {n} de 5 · o teu CV, o que procuras e onde podes trabalhar", setupCta: "Continuar",
         profile: "Completa o perfil ({p} %)", profileMeta: "Um perfil mais completo dá melhores vagas para ti", profileCta: "Completar",
+        saveJobs: "Guarda as vagas que te interessam", saveJobsMeta: "Ficam em Candidaturas, para as acompanhares", saveJobsCta: "Ver vagas",
+        cvCheck: "Faz o CV check grátis", cvCheckMeta: "{left} de 3 este mês", cvCheckNone: "Já usaste as 3 deste mês · renovam no dia 1", cvCheckCta: "Verificar",
       },
+      setup: { label: "Configuração da conta", title: "Configuração: {n} de 5 passos", cta: "Continuar", state: ["Vamos pôr a tua procura a andar. Falta {n} passo.", "Vamos pôr a tua procura a andar. Faltam {n} passos."] },
       week: { title: "Esta semana", agenda: "Agenda", todayEmpty: "Nada marcado", interview: "Entrevista · {company}", test: "Teste · {company}", payment: "Pagamento previsto · {platform}", payday: "Dia de pagamento · {platform}", picks: "Vagas para ti", workEnd: "Fim do trabalho · {title}", label: "Os teus próximos dias", more: ["+{n} dia com eventos", "+{n} dias com eventos"] },
-      forYou: { title: "Vagas para ti", seeAll: "Ver as {n}", empty: "As vagas para ti chegam segunda às 08:00.", emptyLink: "Ver todas as vagas" },
+      forYou: { title: "Vagas para ti", seeAll: "Ver as {n}", empty: "As vagas para ti chegam segunda às 08:00.", emptyLink: "Ver todas as vagas", emptyFree: "Não há vagas novas agora.", inviteTitle: "Porque te servem, e CV + mensagem com IA", inviteMeta: "No Pro vês a compatibilidade e preparas a candidatura em minutos.", inviteTrial: "7 dias grátis", invitePro: "Ver o Pro" },
       academy: { title: "Academy", meta: "Módulo {n} de {total} · {min} min" },
     },
   },
@@ -165,9 +180,12 @@ export const HOME_COPY: Record<AppLocale, C> = {
         picks: "Ya llegaron tus ofertas de la semana", picksMeta: "{n} ofertas que encajan contigo", picksCta: "Abrir",
         setup: "Termina la configuración", setupMeta: "Paso {n} de 5 · tu CV, qué buscas y dónde puedes trabajar", setupCta: "Continuar",
         profile: "Completa tu perfil ({p} %)", profileMeta: "Un perfil más completo da mejores ofertas para ti", profileCta: "Completar",
+        saveJobs: "Guarda las ofertas que te interesen", saveJobsMeta: "Quedan en Candidaturas, para seguirlas", saveJobsCta: "Ver ofertas",
+        cvCheck: "Haz el CV check gratis", cvCheckMeta: "{left} de 3 este mes", cvCheckNone: "Ya usaste las 3 de este mes · se renuevan el día 1", cvCheckCta: "Revisar",
       },
+      setup: { label: "Configuración de la cuenta", title: "Configuración: {n} de 5 pasos", cta: "Continuar", state: ["Pongamos en marcha tu búsqueda. Falta {n} paso.", "Pongamos en marcha tu búsqueda. Faltan {n} pasos."] },
       week: { title: "Esta semana", agenda: "Agenda", todayEmpty: "Nada programado", interview: "Entrevista · {company}", test: "Prueba · {company}", payment: "Pago previsto · {platform}", payday: "Día de pago · {platform}", picks: "Ofertas para ti", workEnd: "Fin del trabajo · {title}", label: "Tus próximos días", more: ["+{n} día con eventos", "+{n} días con eventos"] },
-      forYou: { title: "Ofertas para ti", seeAll: "Ver las {n}", empty: "Las ofertas para ti llegan el lunes a las 08:00.", emptyLink: "Ver todas las ofertas" },
+      forYou: { title: "Ofertas para ti", seeAll: "Ver las {n}", empty: "Las ofertas para ti llegan el lunes a las 08:00.", emptyLink: "Ver todas las ofertas", emptyFree: "No hay ofertas nuevas ahora.", inviteTitle: "Por qué te encajan, y CV + mensaje con IA", inviteMeta: "Con Pro ves el encaje y preparas la candidatura en minutos.", inviteTrial: "7 días gratis", invitePro: "Ver Pro" },
       academy: { title: "Academy", meta: "Módulo {n} de {total} · {min} min" },
     },
   },

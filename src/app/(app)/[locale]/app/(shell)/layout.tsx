@@ -20,6 +20,9 @@ import { jobPrepUsage } from "@/lib/app/job-prep/service";
 import { appDb } from "@/lib/app/db";
 import { CLOSED_APPLICATION_STATUSES } from "@/lib/app/entitlements";
 import type { ShellNote } from "@/components/app/v2/shell/app-shell-v2";
+import { TOOL_FEATURE } from "@/components/app/v2/shell/palette-items";
+import { JOBS_COPY } from "@/lib/app/copy-jobs";
+import { BILLING_COPY } from "@/lib/app/copy-billing";
 
 /** Whole days left until `end` (request time; a server component renders once per request). */
 const daysUntil = (end: Date | null) => (end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) : null);
@@ -80,6 +83,17 @@ export default async function ShellLayout({ children, params }: { children: Reac
         user={{ name: account.name, email: account.email }}
         planLabel={planLabel}
         note={note}
+        upgrade={
+          ent.paid
+            ? null
+            : {
+                trialAvailable: !account.trialUsedAt,
+                billingHref: billing,
+                t: JOBS_COPY[lc].v2.panel.trial,
+                errors: BILLING_COPY[lc].errors,
+                lockedTools: (Object.keys(TOOL_FEATURE) as (keyof typeof TOOL_FEATURE)[]).filter((k) => !ent.can(TOOL_FEATURE[k]!, "view")),
+              }
+        }
         counts={{ applications: active, jobsNew: ent.can("alerts", "view") }}
         hidden={hidden}
         hiddenTabs={hidden}

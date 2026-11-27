@@ -442,7 +442,9 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
       <PageHeader
         title={c.title}
         description={free ? <span className="num">{description}</span> : description}
-        primary={{ label: t.add, icon: <Plus />, onSelect: () => openCapture("candidatura") }}
+        // APP-523 §7 (one indigo primary per screen): with no applications the empty state owns the primary ("Ver vagas")
+        // and its secondary adds one by hand, so the header has no primary of its own.
+        primary={rows.length === 0 ? undefined : { label: t.add, icon: <Plus />, onSelect: () => openCapture("candidatura") }}
         menu={[
           { label: t.agenda, icon: <CalendarDays />, href: links.calendar },
           ...(links.interview ? [{ label: t.interview, icon: <MessagesSquare />, href: links.interview }] : []),

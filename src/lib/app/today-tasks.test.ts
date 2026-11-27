@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayPart, daysBetween, eventInProgress, isLiveEvent, localHour, nextLiveEvent, pickTasks, stateLine, type StateCopy, type TodayTask } from "./today-tasks";
+import { dayPart, daysBetween, eventInProgress, isLiveEvent, localHour, nextLiveEvent, pickTasks, stateLine, TASK_RANK, type StateCopy, type TodayTask } from "./today-tasks";
 
 const t = (id: string, kind: TodayTask["kind"], at = ""): TodayTask => ({ id, kind, at, title: id, meta: "", action: "" });
 
@@ -87,5 +87,20 @@ describe("live events (APP-521 QA I1/M1)", () => {
     ];
     expect(nextLiveEvent(apps, now)?.id).toBe("int");
     expect(nextLiveEvent([apps[0]], now)).toBeNull();
+  });
+});
+
+describe("free plan tasks (APP-523)", () => {
+  it("ranks save and CV check after follow-ups and before set-up/profile", () => {
+    expect(TASK_RANK.save).toBeGreaterThan(TASK_RANK.followup);
+    expect(TASK_RANK.cvcheck).toBeGreaterThan(TASK_RANK.followup);
+    expect(TASK_RANK.save).toBeLessThan(TASK_RANK.profile);
+    const { all } = pickTasks([
+      { id: "p", kind: "profile", at: "", title: "p", meta: "", action: "" },
+      { id: "c", kind: "cvcheck", at: "2", title: "c", meta: "", action: "" },
+      { id: "s", kind: "save", at: "1", title: "s", meta: "", action: "" },
+      { id: "f", kind: "followup", at: "2026-11-01", title: "f", meta: "", action: "" },
+    ]);
+    expect(all.map((t) => t.id)).toEqual(["f", "s", "c", "p"]);
   });
 });

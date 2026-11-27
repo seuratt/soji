@@ -10,7 +10,7 @@ import type { SHELL_COPY } from "@/lib/app/copy-shell";
 type Copy = (typeof SHELL_COPY)["en"];
 
 export type PaletteEntry =
-  | { id: string; group: "destinations" | "tools"; label: string; keywords: string; href: string; icon: string; keepQuery?: boolean }
+  | { id: string; group: "destinations" | "tools"; label: string; keywords: string; href: string; icon: string; keepQuery?: boolean; locked?: boolean }
   | { id: string; group: "actions"; label: string; keywords: string; capture: CaptureType; icon: string };
 
 /** Tools: [key, href (under base), keywords]. Keys hidden by the account (`hidden`) are left out. */
@@ -49,8 +49,27 @@ const ACTIONS: [keyof Copy["palette"]["actions"], CaptureType, string][] = [
   ["reminder", "lembrete", "reminder lembrete recordatorio"],
 ];
 
-export function paletteEntries(c: Copy, base: string, hidden: string[] = []): PaletteEntry[] {
+/**
+ * Which plan feature opens each paid tool (APP-523). On a plan that cannot open it the tool stays in ⌘K with a lock and
+ * "Pro", and choosing it opens the shared trial dialog (never hidden, never grey: PLANO §7). Tools not listed are free.
+ */
+export const TOOL_FEATURE: Partial<Record<keyof Copy["palette"]["tools"], "finance" | "reminders" | "aiTools" | "cvVersions" | "alerts">> = {
+  platforms: "finance",
+  work: "finance",
+  vault: "finance",
+  report: "finance",
+  year: "finance",
+  payouts: "finance",
+  statement: "finance",
+  calendar: "reminders",
+  interview: "aiTools",
+  cvVersions: "cvVersions",
+  compareJobs: "alerts",
+};
+
+export function paletteEntries(c: Copy, base: string, hidden: string[] = [], locked: string[] = []): PaletteEntry[] {
   const off = new Set(hidden.map((h) => HIDDEN_TOOL[h]).filter(Boolean));
+  const lock = new Set(locked);
   const dest: PaletteEntry[] = destinations(base).map((d) => ({
     id: `d-${d.key}`,
     group: "destinations",
@@ -68,6 +87,7 @@ export function paletteEntries(c: Copy, base: string, hidden: string[] = []): Pa
     icon: k,
     // "Comparar vagas" from Vagas itself keeps the current selection (`cmp`) and filters (APP-518 QA I1).
     ...(k === "compareJobs" ? { keepQuery: true } : {}),
+    ...(lock.has(k) ? { locked: true } : {}),
   }));
   const actions: PaletteEntry[] = ACTIONS.map(([k, type, kw]) => ({ id: `a-${k}`, group: "actions", label: c.palette.actions[k], keywords: kw, capture: type, icon: k }));
   return [...dest, ...actions, ...tools];

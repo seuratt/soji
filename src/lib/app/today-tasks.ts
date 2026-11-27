@@ -13,7 +13,7 @@
  * Inside a kind the order is by time (earliest first). `total` counts every task, for the greeting and "Ver todas (N)".
  */
 
-export type TodayTaskKind = "event" | "reminder" | "followup" | "prep" | "hours" | "picks" | "setup" | "profile";
+export type TodayTaskKind = "event" | "reminder" | "followup" | "prep" | "hours" | "picks" | "save" | "cvcheck" | "setup" | "profile";
 
 export const TASK_RANK: Record<TodayTaskKind, number> = {
   event: 0,
@@ -22,6 +22,9 @@ export const TASK_RANK: Record<TodayTaskKind, number> = {
   prep: 3,
   hours: 4,
   picks: 5,
+  // APP-523 · free plan: save the roles you like, then the free CV check.
+  save: 5,
+  cvcheck: 5,
   setup: 6,
   profile: 6,
 };

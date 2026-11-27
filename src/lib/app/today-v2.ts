@@ -50,6 +50,10 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   const c = HOME_COPY[l].v2;
   const tz = account.timezone;
   const today = todayIn(tz, now);
+  // APP-523 · free plan (not paid, not read-only): set-up banner until onboarding is done, no numbers, free tasks, and
+  // recent real jobs with the value hidden (R4.4).
+  const free = !ent.paid && !ent.readOnly;
+  const setupOpen = free && account.onboardingStep < 5;
   const month = today.slice(0, 7);
   const monthStart = new Date(`${month}-01T00:00:00Z`);
 
@@ -173,8 +177,19 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
     tasks.push({ id: "picks", kind: "picks", at: "", title: t.picks, meta: fill(t.picksMeta, { n: picks.jobs.length }), action: t.picksCta, href: appPath(l, "/jobs") });
   }
 
-  // 7. Setup (onboarding not finished) or, after it, an incomplete profile.
-  if (account.onboardingStep < 5) {
+  // Free plan (APP-523): save roles (nothing saved yet) and the free CV check (while checks are left this month).
+  if (free) {
+    if (!apps.some((a) => a.status === "SAVED")) {
+      tasks.push({ id: "save", kind: "save", at: "1", title: t.saveJobs, meta: t.saveJobsMeta, action: t.saveJobsCta, href: appPath(l, "/jobs") });
+    }
+    const left = typeof ent.cvChecksLeft === "number" ? ent.cvChecksLeft : 0;
+    if (left > 0) tasks.push({ id: "cvcheck", kind: "cvcheck", at: "2", title: t.cvCheck, meta: fill(t.cvCheckMeta, { left }), action: t.cvCheckCta, href: appPath(l, "/cv-check") });
+  }
+
+  // 7. Setup (onboarding not finished) or, after it, an incomplete profile. On the free plan the set-up banner says it.
+  if (setupOpen) {
+    // the banner (data.setup) replaces the task
+  } else if (account.onboardingStep < 5) {
     tasks.push({ id: "setup", kind: "setup", at: "", title: t.setup, meta: fill(t.setupMeta, { n: Math.max(1, account.onboardingStep + 1) }), action: t.setupCta, href: appPath(l, "/onboarding") });
   } else if (profile.percent < 100) {
     tasks.push({ id: "profile", kind: "profile", at: "", title: fill(t.profile, { p: profile.percent }), meta: t.profileMeta, action: t.profileCta, href: appPath(l, "/profile") });
@@ -189,7 +204,8 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   let day = fmtDate(now, "full", l, { timeZone: tz, now });
   if (l === "pt") day = day.replace(/-feira/, "");
   const newJobs = (jobs ?? []).filter((j) => isFreshJob(j.createdAt, now)).length;
-  const state = stateLine(capital(day), all.length, newJobs, c.state);
+  const stepsLeft = Math.max(1, 5 - Math.max(0, account.onboardingStep));
+  const state = setupOpen ? [{ text: plural(stepsLeft, c.setup.state) }] : stateLine(capital(day), all.length, newJobs, c.state);
 
   // Numbers.
   const active = apps.filter((a) => ACTIVE.includes(a.status)).length;
@@ -222,7 +238,7 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   // APP-522 · Esta semana, Vagas para ti, Academy (the right column from 900 px; after Para fazer on phones).
   const [week, forYou, academy] = await Promise.all([
     loadWeek(account, ent, l, now, today).catch(() => null),
-    loadForYou(account, ent, l, now).catch(() => null),
+    (free ? loadRecentFree(account, l, now) : loadForYou(account, ent, l, now)).catch(() => null),
     loadAcademy(account, ent, l).catch(() => null),
   ]);
 
@@ -230,7 +246,16 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
     locale: l,
     greeting,
     state,
-    stats: {
+    setup: setupOpen
+      ? {
+          label: c.setup.label,
+          title: fill(c.setup.title, { n: Math.min(5, Math.max(0, account.onboardingStep)) }),
+          progress: Math.round((Math.min(5, Math.max(0, account.onboardingStep)) / 5) * 100),
+          cta: c.setup.cta,
+          href: appPath(l, "/onboarding"),
+        }
+      : null,
+    stats: free ? null : {
       label: c.stats.label,
       active: {
         label: c.stats.active,
@@ -351,6 +376,29 @@ async function loadForYou(account: Account, ent: Ent, l: AppLocale, now: Date): 
     now: now.toISOString(),
     jobs: picks.slice(0, 4).map((j) => ({ ...j, reason: null, where: jobWhere(j, l, jc.v2) })),
     total: picks.length,
+  };
+}
+
+/**
+ * "Vagas para ti" for the free plan (APP-523, R4.4): the newest real jobs from Todas (not scored, the public list), up to
+ * 5, shown locked (no eligibility, no score), then the invite to the 7 free days. Never the Monday delivery promise.
+ */
+async function loadRecentFree(account: Account, l: AppLocale, now: Date): Promise<NonNullable<TodayData["forYou"]>> {
+  const c = HOME_COPY[l].v2.forYou;
+  const jc = JOBS_COPY[l];
+  const all = (await allJobsForAccount(account.id, l, { scored: false })).slice().sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  return {
+    title: c.title,
+    seeAll: fill(c.seeAll, { n: all.length }),
+    allHref: appPath(l, "/jobs"),
+    empty: c.emptyFree,
+    emptyLink: c.emptyLink,
+    emptyHref: appPath(l, "/jobs"),
+    now: now.toISOString(),
+    jobs: all.slice(0, 5).map((j) => ({ ...j, reason: null, where: jobWhere(j, l, jc.v2) })),
+    total: all.length,
+    locked: true,
+    invite: { title: c.inviteTitle, meta: c.inviteMeta, trial: c.inviteTrial, pro: c.invitePro },
   };
 }
 

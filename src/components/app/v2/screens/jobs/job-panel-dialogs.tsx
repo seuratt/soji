@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
 import { Button } from "@/components/app/v2/ui/button";
@@ -10,9 +9,7 @@ import { Select } from "@/components/app/v2/ui/select";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import { toast } from "@/components/app/v2/ui/toast";
 import { prepareForJob } from "@/app/actions/app-job-prep";
-import { startTrial } from "@/app/actions/app-billing";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
-import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { JobPrepState } from "./use-job-prep";
 
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -85,61 +82,5 @@ export function PrepDialog({
   );
 }
 
-/**
- * "7 dias de Pro, grátis" (APP-517, prototype `trial()`): the free plan's primary opens this; it starts the free week with
- * the existing `startTrial` action (no card) and reloads the page, which then shows the panel as Pro.
- */
-export function TrialDialog({
-  open,
-  onOpenChange,
-  t,
-  errors,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  t: (typeof JOBS_COPY)["en"]["v2"]["panel"]["trial"];
-  /** The plan page's messages for `startTrial` errors (BILLING_COPY.errors). */
-  errors: Record<string, string>;
-}) {
-  const router = useRouter();
-  const [pending, start] = React.useTransition();
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader hideClose>
-          <span className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-v2-brand-soft text-v2-brand-text" aria-hidden>
-            <Sparkles className="size-5" />
-          </span>
-          <DialogTitle className="text-center">{t.title}</DialogTitle>
-          <DialogDescription className="text-center">{t.body}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-2">
-          <Button
-            size="lg"
-            block
-            data-v2-autofocus
-            loading={pending}
-            onClick={() =>
-              start(async () => {
-                const r = await startTrial();
-                if (r.ok) {
-                  toast.success(t.started);
-                  onOpenChange(false);
-                  router.refresh();
-                } else {
-                  toast.error(errors[r.error] ?? t.error);
-                  router.refresh();
-                }
-              })
-            }
-          >
-            {t.cta}
-          </Button>
-          <Button variant="ghost" block onClick={() => onOpenChange(false)}>
-            {t.later}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
+/** The trial dialog moved to the shared v2 trial module (APP-523): one component for every upsell. */
+export { TrialDialog } from "@/components/app/v2/trial/trial-dialog";

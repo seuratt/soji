@@ -16,16 +16,13 @@ describe("v2 redirects (APP-512)", () => {
     expect(v2RedirectTarget("cv", { locale: "pt", ui: "v2", ready: { ...allReady, profile: false } })).toBeNull();
   });
 
-  it("follows V2_SCREENS by default (Vagas APP-518, Candidaturas APP-520, Hoje APP-523 and Dinheiro APP-528 are live)", () => {
-    expect(V2_SCREENS.jobs).toBe(true);
-    expect(V2_SCREENS.applications).toBe(true);
-    expect(V2_SCREENS.today).toBe(true);
-    expect(V2_SCREENS.money).toBe(true);
-    expect(Object.entries(V2_SCREENS).filter(([k]) => !["jobs", "applications", "today", "money"].includes(k)).every(([, v]) => v === false)).toBe(true);
-    // Dinheiro is live: Plataformas and Trabalhos move into its Plataformas tab; Perfil (CV, CV check) is not yet.
+  it("follows V2_SCREENS by default (all five destinations are live since APP-530)", () => {
+    expect(Object.values(V2_SCREENS).every((v) => v === true)).toBe(true);
+    // Dinheiro: Plataformas and Trabalhos move into its Plataformas tab; Perfil (APP-530): CV versions and CV check.
     expect(v2RedirectTarget("platforms", { locale: "pt", ui: "v2" })).toBe("/pt/app/finance?tab=platforms");
     expect(v2RedirectTarget("work", { locale: "pt", ui: "v2" })).toBe("/pt/app/finance?tab=platforms");
-    expect(v2RedirectTarget("cv", { locale: "pt", ui: "v2" })).toBeNull();
+    expect(v2RedirectTarget("cv", { locale: "pt", ui: "v2" })).toBe("/pt/app/profile#cvs");
+    expect(v2RedirectTarget("cv-check", { locale: "pt", ui: "v2" })).toBe("/pt/app/profile?check=1");
     expect(v2RedirectTarget("platforms", { locale: "pt", ui: "v1" })).toBeNull();
   });
 

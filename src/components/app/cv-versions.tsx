@@ -20,46 +20,12 @@ import { CV_DOC_LOCALES, CV_TEMPLATES, type CvTemplate } from "@/lib/cv/cv-optio
 import { CvEditor, TemplateSketch } from "./cv-editor";
 import { CvCheckDialog } from "./cv-check-dialog";
 import type { CV_COPY } from "@/lib/app/copy-cv";
-import type { CvDoc } from "@/lib/cv/render";
 import type { DocScore } from "@/lib/app/cv-score";
+import type { AiState, CvSource, VersionRow } from "@/lib/app/cv-rows";
 
 type C = (typeof CV_COPY)["en"];
-type Source = "BASE" | "MANUAL" | "MM_WEEKLY" | "AI_REVIEW" | "AI_LANG" | "AI_JOB";
-type Change = { field: string; role?: number; bullet?: number; before: string; after: string; why: string };
-export type VersionRow = {
-  id: string;
-  label: string;
-  source: Source;
-  updatedAt: string;
-  doc: CvDoc;
-  locale: string;
-  template: string;
-  score: number | null;
-  parentScore: number | null;
-  parentLabel: string | null;
-  usedIn: number;
-  job: { title: string; company: string | null } | null;
-  /** The AI review may start from this version (not Market Match versions). */
-  reviewable: boolean;
-  /** Latest AI request made from this version, while it is in progress or after it failed. */
-  ai: { status: "QUEUED" | "CLAIMED" | "FAILED"; kind: "REVIEW" | "LANGUAGE" } | null;
-  /** What the AI changed (AI versions only). */
-  report: { changes: Change[]; notes: string[] } | null;
-  /** Saved section order (null = default). */
-  sectionOrder: string[] | null;
-};
-export type AiState = {
-  /** Paid or trial: the AI buttons are shown (switched off in the trial). */
-  visible: boolean;
-  /** `cv_ai_enabled` flag. */
-  enabled: boolean;
-  /** Fully paid: may ask. */
-  can: boolean;
-  trialBlocked: boolean;
-  quotaLeft: number;
-  consented: boolean;
-};
-
+type Source = CvSource;
+export type { VersionRow, AiState };
 const isAi = (s: Source) => s === "AI_REVIEW" || s === "AI_LANG";
 const asTemplate = (t: string): CvTemplate => ((CV_TEMPLATES as readonly string[]).includes(t) ? (t as CvTemplate) : "classic");
 

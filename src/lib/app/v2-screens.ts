@@ -16,7 +16,7 @@ export const V2_SCREENS: Readonly<Record<DestinationKey, boolean>> = {
   jobs: true, // APP-518: Vagas v2 complete (list, bar, panel, compare)
   applications: true, // APP-520: Candidaturas v2 complete (list, board, panel, import)
   money: true, // APP-528: Dinheiro v2 complete (Resumo, Movimentos, Plataformas with panel and works)
-  profile: false,
+  profile: true, // APP-530: Perfil v2 complete (header, completeness, editor, CV check, CV versions)
 };
 
 export type V2Ready = Partial<Record<DestinationKey, boolean>>;

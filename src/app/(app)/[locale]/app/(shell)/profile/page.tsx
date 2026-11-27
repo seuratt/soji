@@ -13,7 +13,8 @@ import { getAppSettings } from "@/lib/app/settings";
 import { creditBalance } from "@/lib/app/plus";
 import { PROFILE_V2_COPY } from "@/lib/app/copy-profile-v2";
 import { accountToday } from "@/lib/app/date-guards";
-import { ProfileScreen } from "@/components/app/v2/screens/profile/profile-screen";
+import { ProfileV2Bridge } from "@/components/app/profile-v2-bridge";
+import { loadCvVersions } from "@/lib/app/cv-rows-load";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
@@ -46,17 +47,19 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   const roles = ROLE_TYPES.map((slug) => ({ slug, label: labels.roles[slug] ?? slug }));
   const fields = TARGET_FIELDS.map((slug) => ({ slug, label: labels.fields[slug] ?? slug }));
 
-  // APP-529: Perfil v2 once the destination is ready (APP-530 flips V2_SCREENS.profile; development: `?v2ready=profile`).
+  // APP-529/530: Perfil v2 (with the CV versions at #cvs) for v2 accounts (V2_SCREENS.profile; development: `?v2ready=profile`).
   if ((await currentUiVersion()) === "v2" && screenReady("profile", readyOverride(search) ?? V2_SCREENS)) {
-    const [kept, settings, credits] = await Promise.all([
+    const viewable = ent.can("cvVersions", "view");
+    const [kept, settings, credits, cv] = await Promise.all([
       appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
       getAppSettings(),
       ent.paid ? creditBalance(account.id) : Promise.resolve(null),
+      viewable ? loadCvVersions(account, ent, l) : Promise.resolve(null),
     ]);
     // Same rule as the human review page: Pro+ with the feature on, or a one-off review credit.
     const review = ent.paid && ((ent.plus && settings.plusEnabled) || (credits?.HUMAN_REVIEW ?? 0) > 0);
     return (
-      <ProfileScreen
+      <ProfileV2Bridge
         data={data}
         percent={percent}
         paid={ent.can("profile", "edit")}
@@ -69,7 +72,16 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         cvChecksLeft={ent.cvChecksLeft}
         hasProfileCv={!!kept}
         humanReviewHref={review ? appPath(l, "/human-review") : null}
-        cvsHref={appPath(l, "/cv")}
+        cvs={{
+          viewable,
+          canEdit: ent.can("cvVersions", "edit"),
+          rows: cv?.rows ?? [],
+          ai: cv?.ai ?? { visible: false, enabled: false, can: false, trialBlocked: false, quotaLeft: 0, consented: false },
+          timeZone: account.timezone,
+          exportBase: appPath(l, "/cv"),
+          jobsHref: appPath(l, "/jobs"),
+          billingHref: appPath(l, "/billing"),
+        }}
         openCheck={search.get("check") === "1"}
         currentMonth={accountToday(account.timezone).slice(0, 7)}
       />

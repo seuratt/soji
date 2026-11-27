@@ -25,7 +25,6 @@ export type ProfileV2Copy = {
   wants: { title: string; edit: string; roles: string; field: string; rate: string; hours: string; where: string; unset: string; rateValue: string; hoursValue: string; timezones: string };
   check: { title: string; row: string; meta: string; left: string; none: string; unlimited: string };
   review: { row: string; meta: string };
-  cvs: { title: string; row: string; meta: string };
   editor: {
     title: string;
     description: string;
@@ -78,7 +77,6 @@ export const PROFILE_V2_COPY: Record<AppLocale, ProfileV2Copy> = {
     wants: { title: "What you're looking for", edit: "Edit", roles: "Roles", field: "Field", rate: "Minimum rate", hours: "Hours", where: "Where you can work", unset: "Not set", rateValue: "{n} US$/h", hoursValue: "{n} h a week", timezones: "time zones {tz}" },
     check: { title: "Check a CV", row: "CV check", meta: "Score and fixes in 30 seconds", left: "{n} of 3 left this month", none: "You used the 3 for this month", unlimited: "unlimited" },
     review: { row: "Human review", meta: "A person reads your CV and replies with fixes" },
-    cvs: { title: "Your CVs", row: "Open your CVs", meta: "Versions, downloads and AI-made CVs" },
     editor: {
       title: "Edit profile",
       description: "Your picks, job alerts and AI preparations use these details.",
@@ -141,7 +139,6 @@ export const PROFILE_V2_COPY: Record<AppLocale, ProfileV2Copy> = {
     wants: { title: "O que procuras", edit: "Editar", roles: "Funções", field: "Área", rate: "Tarifa mínima", hours: "Horas", where: "Onde podes trabalhar", unset: "Por definir", rateValue: "{n} US$/h", hoursValue: "{n} h por semana", timezones: "fusos {tz}" },
     check: { title: "Verificar um CV", row: "CV check", meta: "Pontuação e correções em 30 segundos", left: "{n} de 3 este mês", none: "Usaste as 3 deste mês", unlimited: "ilimitado" },
     review: { row: "Revisão humana", meta: "Uma pessoa lê o teu CV e responde com correções" },
-    cvs: { title: "Os teus CVs", row: "Abrir os teus CVs", meta: "Versões, descarregar e CVs feitos com IA" },
     editor: {
       title: "Editar perfil",
       description: "As vagas para ti, os alertas e as preparações com IA usam estes dados.",
@@ -204,7 +201,6 @@ export const PROFILE_V2_COPY: Record<AppLocale, ProfileV2Copy> = {
     wants: { title: "Lo que buscas", edit: "Editar", roles: "Puestos", field: "Área", rate: "Tarifa mínima", hours: "Horas", where: "Dónde puedes trabajar", unset: "Sin definir", rateValue: "{n} US$/h", hoursValue: "{n} h por semana", timezones: "zonas {tz}" },
     check: { title: "Revisar un CV", row: "CV check", meta: "Puntuación y correcciones en 30 segundos", left: "{n} de 3 este mes", none: "Usaste las 3 de este mes", unlimited: "ilimitado" },
     review: { row: "Revisión humana", meta: "Una persona lee tu CV y responde con correcciones" },
-    cvs: { title: "Tus CV", row: "Abrir tus CV", meta: "Versiones, descargas y CV hechos con IA" },
     editor: {
       title: "Editar perfil",
       description: "Tus ofertas para ti, las alertas y las preparaciones con IA usan estos datos.",

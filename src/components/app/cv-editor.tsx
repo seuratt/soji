@@ -11,9 +11,10 @@ import { cn } from "@/lib/utils";
 import { CV_SECTION_LABELS, CV_TEMPLATES, isCvDocLocale, normalizeOrder, type CvSectionKey, type CvTemplate } from "@/lib/cv/cv-options";
 import type { CV_COPY } from "@/lib/app/copy-cv";
 import type { CvDoc } from "@/lib/cv/render";
+import type { CvEditorInput } from "@/lib/app/cv-rows";
 
 type C = (typeof CV_COPY)["en"];
-export type EditorInput = { label: string; doc: CvDoc; template: CvTemplate; sectionOrder: CvSectionKey[] };
+export type EditorInput = CvEditorInput;
 type Step = { kind: "intro" } | { kind: "role"; i: number } | { kind: "facts" } | { kind: "skills" } | { kind: "layout" } | { kind: "review" };
 
 const move = <T,>(a: T[], i: number, d: -1 | 1): T[] => {
@@ -35,12 +36,18 @@ export function CvEditor({
   pending,
   onClose,
   onSave,
+  onDiscardRequest,
 }: {
   v: { label: string; doc: CvDoc; locale: string; template: string; sectionOrder: unknown };
   c: C;
   pending: boolean;
   onClose: () => void;
   onSave: (input: EditorInput) => void;
+  /**
+   * APP-530 (v2 bridge): ask "close without saving?" with the v2 AlertDialog instead of window.confirm. Called with the
+   * function that closes; the v1 page leaves it out and keeps window.confirm.
+   */
+  onDiscardRequest?: (discard: () => void) => void;
 }) {
   const w = c.wizard;
   const [label, setLabel] = useState(v.label);
@@ -74,7 +81,11 @@ export function CvEditor({
   };
   const title = (s: Step) =>
     s.kind === "role" ? w.roleOf.replace("{n}", String(s.i + 1)).replace("{total}", String(roles.length)) : w.steps[s.kind];
-  const close = () => (!dirty || window.confirm(w.discard)) && onClose();
+  const close = () => {
+    if (!dirty) return onClose();
+    if (onDiscardRequest) return onDiscardRequest(onClose);
+    if (window.confirm(w.discard)) onClose();
+  };
   const setRole = (i: number, fn: (r: (typeof roles)[number]) => (typeof roles)[number]) => touch(setRoles)(roles.map((r, j) => (j === i ? fn(r) : r)));
   const addSkill = () => {
     const s = newSkill.trim();

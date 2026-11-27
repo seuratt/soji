@@ -1,0 +1,65 @@
+import type { CvDoc } from "@/lib/cv/render";
+import type { CvSectionKey, CvTemplate } from "@/lib/cv/cv-options";
+
+/**
+ * CV versions as the pages show them (APP-063, spec CV IA 2026-11-12; v2 list APP-530). Shared by the v1 CVs page
+ * (`cv-versions.tsx`) and the Perfil v2 list (`v2/screens/profile/cv-list.tsx`); loaded on the server by
+ * `loadCvVersions` (`cv-rows-load.ts`).
+ */
+export type CvSource = "BASE" | "MANUAL" | "MM_WEEKLY" | "AI_REVIEW" | "AI_LANG" | "AI_JOB";
+export type CvChange = { field: string; role?: number; bullet?: number; before: string; after: string; why: string };
+export type VersionRow = {
+  id: string;
+  label: string;
+  source: CvSource;
+  updatedAt: string;
+  doc: CvDoc;
+  locale: string;
+  template: string;
+  score: number | null;
+  parentScore: number | null;
+  parentLabel: string | null;
+  usedIn: number;
+  job: { title: string; company: string | null } | null;
+  /** The AI review may start from this version (not versions prepared for one job). */
+  reviewable: boolean;
+  /** Latest AI request made from this version, while it is in progress or after it failed. */
+  ai: { status: "QUEUED" | "CLAIMED" | "FAILED"; kind: "REVIEW" | "LANGUAGE" } | null;
+  /** What the AI changed (AI versions only). */
+  report: { changes: CvChange[]; notes: string[] } | null;
+  /** Saved section order (null = default). */
+  sectionOrder: string[] | null;
+};
+export type AiState = {
+  /** Paid or trial: the AI actions are shown (switched off in the trial). */
+  visible: boolean;
+  /** `cv_ai_enabled` flag. */
+  enabled: boolean;
+  /** Fully paid: may ask. */
+  can: boolean;
+  trialBlocked: boolean;
+  quotaLeft: number;
+  consented: boolean;
+};
+
+/** What the CV editor saves (label, wording, template, section order). */
+export type CvEditorInput = { label: string; doc: CvDoc; template: CvTemplate; sectionOrder: CvSectionKey[] };
+
+export const isAiSource = (s: CvSource) => s === "AI_REVIEW" || s === "AI_LANG";
+export const MAX_CV_VERSIONS = 20;
+
+/**
+ * Why "Melhorar com IA" / "Traduzir" can't run for this version, in the order the person can do something about it
+ * (same order as the v1 page). `null` = it can run. v2 never greys the action out: selecting it explains the reason
+ * (and `trial` offers the plan page).
+ */
+export type CvAiBlock = "trial" | "free" | "soon" | "not_reviewable" | "quota" | "busy";
+export function cvAiBlock(ai: AiState, v: Pick<VersionRow, "reviewable" | "ai">): CvAiBlock | null {
+  if (ai.trialBlocked) return "trial";
+  if (!ai.can) return "free";
+  if (!ai.enabled) return "soon";
+  if (v.ai && v.ai.status !== "FAILED") return "busy";
+  if (!v.reviewable) return "not_reviewable";
+  if (ai.quotaLeft <= 0) return "quota";
+  return null;
+}

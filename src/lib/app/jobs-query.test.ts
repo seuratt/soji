@@ -118,3 +118,15 @@ describe("applyJobsQuery (APP-516)", () => {
     expect(r.rows).toHaveLength(0);
   });
 });
+
+describe("applyJobsQuery · wizard eligibility (APP-546 B)", () => {
+  const row = (slug: string, fit: JobsQueryRow["fit"]): JobsQueryRow => ({
+    slug, title: `Role ${slug}`, company: "Mercor", createdAt: "2026-11-25T12:00:00Z", source: "tech", status: null, matched: true, score: 80, elig: { status: "ok" }, fit,
+  });
+  const jobs = [row("ok", null), row("note", { eligible: true, reasons: [{ blocking: false }] }), row("out", { eligible: false, reasons: [{ blocking: true }] })];
+  const q: JobsQuery = { view: "all", q: "", can: false, fresh: false, origin: null };
+  it("keeps ruled-out roles in Todas and hides them with 'Só as que posso' (notes stay)", () => {
+    expect(applyJobsQuery(jobs, q, { now: new Date("2026-11-26T12:00:00Z"), prepared: {} }).rows.map((r) => r.slug)).toContain("out");
+    expect(applyJobsQuery(jobs, { ...q, can: true }, { now: new Date("2026-11-26T12:00:00Z"), prepared: {} }).rows.map((r) => r.slug)).toEqual(["ok", "note"]);
+  });
+});

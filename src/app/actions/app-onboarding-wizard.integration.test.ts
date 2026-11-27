@@ -51,7 +51,7 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     expect(await setWizardProgress("workTypes")).toEqual({ ok: true }); // goals + workTypes
     expect(await setWizardProgress("goalMain")).toEqual({ ok: false }); // behind and not visible
     expect(await setWizardProgress("roles")).toEqual({ ok: true });
-    let a = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardAt: true, wizardStep: true, onboardingStep: true } });
+    const a = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardAt: true, wizardStep: true, onboardingStep: true } });
     expect(a).toEqual({ wizardAt: "roles", wizardStep: 4, onboardingStep: 3 });
     // APP-546 B: section 3 sits between country and experience (workplace, remote, nationality, workAuth, remote abroad).
     for (const s of ["languages", "country", "remote", "workAuth", "experience", "rate", "equipment"]) expect(await setWizardProgress(s)).toEqual({ ok: true });

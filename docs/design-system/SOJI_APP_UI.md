@@ -20,7 +20,7 @@
    - [Ações: Button](#button)
    - [Cabeçalho de página: PageHeader, BackLink](#page-header)
    - [Estrutura: Section, List, Panel, Row, RowIcon, RowControl, StatStrip, Chip, EligibilityIcon, CountFilters, StatusDot, RowGroup](#estrutura)
-   - [Controlos: Segmented, PageTabs, Field, Input, Textarea, Select, Combobox, Checkbox, Switch, FileDrop](#controlos)
+   - [Controlos: Segmented, PageTabs, Field, Input, Textarea, Select, Combobox, Checkbox, Switch, FileDrop, ChoiceList](#controlos)
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, CommandDialog, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
    - [Internos](#internos)
@@ -535,6 +535,17 @@ import { Switch } from "@/components/app/v2/ui/switch";
 - **Toque:** ≥ 112 px de altura; a zona inteira é o alvo.
 - **Quando usar:** importar um ficheiro (CSV de candidaturas, APP-520). **Quando não usar:** para anexar várias imagens ou ficheiros a um formulário (ainda não suporta vários).
 
+#### ChoiceList · `v2/ui/choice-list.tsx` · APP-533
+```tsx
+<ChoiceList type="multi" label="Tipos de trabalho" options={roles} value={sel} onChange={setSel}
+  max={5} maxReason="Escolheste 5. Tira uma para escolher outra." />
+<ChoiceList type="single" label="Ritmo" options={opts} value={v} onChange={setV} />
+```
+- **O que é:** respostas como linhas inteiras de 56 px, para fluxos com uma pergunta por ecrã (onboarding). Selecionada: borda brand + `--v2-brand-soft` e a marca (caixa ✓ ou ponto) à esquerda; hover `--v2-layer-hover`, pressionado `--v2-layer-press` + `scale(.99)`; foco com anel brand.
+- **Semântica:** `multi` = `role="group"` com linhas `role="checkbox"` (Espaço/Enter alterna, Tab passa de linha em linha). `single` = `role="radiogroup"` com linhas `role="radio"`, uma só paragem de Tab, setas mudam e escolhem, Home/End.
+- **Limite (`max`):** as linhas que já não se podem acrescentar ficam focáveis com `aria-disabled="true"` e apontam para o motivo **visível** (`maxReason`, por baixo da lista só enquanto o limite está atingido). Tirar continua possível. Regras puras: `toggleChoice(current, v, max)` e `choiceStep(key, from, n)`, testadas.
+- **Quando usar:** até ~12 respostas curtas a uma pergunta. **Quando não usar:** filtros de uma lista (`Segmented`/`Menu`), listas longas (`Select`/`Combobox`), definições ligar/desligar (`Switch`).
+
 <a id="camadas"></a>
 ### Camadas · kit `#camadas`
 
@@ -741,6 +752,21 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 - `narrow` < 560 px, `compact` 560–899 px, `wide` ≥ 900 px, medidos na largura do shell.
 - Nos componentes, `useAppWidth()` e `useAppFab()` (de `v2/hooks/use-app-width.ts`) devolvem a classe atual. No servidor a resposta é `narrow` (mobile-first). Sem shell (páginas de entrada) o atributo não existe e decide a largura do ecrã, com os mesmos limites.
 - Porquê: as camadas do Radix vão para o `<body>`, fora de qualquer contentor, por isso uma regra `@container` nunca as alcança.
+
+### FlowShell · `v2/shell/flow-shell.tsx` · APP-533
+
+Moldura dos fluxos de ecrã inteiro sem sidebar (onboarding; depois o login, APP-534).
+```tsx
+<FlowShell end={<Button variant="ghost" size="sm">Sair</Button>}
+  progress={{ step: 2, total: 5, label: "Progresso da configuração", valueText: "Passo 2 de 5" }}
+  footer={<><Button variant="ghost">Voltar</Button><span className="v2-flow-bar-gap" /><Button>Continuar</Button></>}>
+  …uma pergunta…
+</FlowShell>
+```
+- **Topo:** marca SOJI, `end` (ex. "Sair") e o progresso em segmentos de 4 px (`role="progressbar"` com `aria-valuenow/max/valuetext`; o segmento enche com `--v2-dur-base`).
+- **Coluna** de 560 px centrada; **barra fixa** em baixo alinhada com ela, com `safe-area`; o conteúdo reserva espaço para a barra. `<main id="app-main">`.
+- **Largura:** escreve `<body data-app-w>` a partir da largura do ecrã (as regras de 44 px e as camadas leem-no) e remove-o ao sair.
+- **Passos:** `.v2-flow-step` entra com fade + 8 px na direção do avanço (`data-dir="next|back"`), parado com reduzir movimento.
 
 ### Internos (não se usam diretamente nos ecrãs)
 - `v2/ui/frame.tsx`: aviso de molduras aninhadas, usado por `List` e `Panel` (`useFrameGuard`, `FrameProvider`; `resetFrameWarnings` só para testes).
@@ -1184,6 +1210,19 @@ Cinco páginas (`V2_PAGES.interview | scamCheck | humanReview | academy | matchF
 - **Revisão humana** (`v2/screens/human-review/`): cabeçalho com `descriptionWrap` (a frase "avisamos-te no sino" lê-se inteira; não nomeia ninguém: "Uma pessoa da equipa SOJI"). Com acesso, formulário (`Segmented` CV · Candidatura, versão do CV em `Select`, link https, nota): só se validam e enviam os campos do tipo escolhido (`reviewErrors`, `reviewPayload`; o servidor ignora o link num pedido de CV); respostas com `.v2-prose--pre`; sem acesso, uma linha com cadeado que leva ao Plano (nunca um botão desligado). Pedidos numa lista com `Chip` do estado e a resposta por baixo.
 - **Academy (fechada):** `EmptyState` com "Voltar a Hoje". Aberta, a página continua a levar à Academy, que vive fora da App.
 - **Feedback de uma sugestão** (`/matches/feedback`): os 4 motivos, cada um numa `Section` com `Panel` e a mesma action (`saveMatchFeedback`), controlos da biblioteca (`Select`, `Checkbox`, `Input`), erros junto ao campo (`feedbackErrors`). "← Vagas" em vez de "Market Match". Planos só de leitura leem uma nota e não veem botões.
+
+#### Onboarding · `v2/screens/onboarding/onboarding-screen.tsx` · APP-533
+
+`V2_PAGES.onboarding`. Os mesmos 5 passos, perguntas e ações do v1 (`readCvForProfile`, `applyProfileDraft`, `saveProfileSection`, `setOnboardingStep`, `firstMatches`), dentro de um `FlowShell`; textos novos em `copy-onboarding-v2.ts`, regras puras em `src/lib/app/onboarding-v2.ts` (testadas).
+
+- **Uma pergunta por ecrã** com "Passo N de 5 · nome" em `meta`, título com foco ao mudar de passo e a frase de apoio.
+- **Passo 1 (CV):** `FileDrop` (PDF/Word, 5 MB). O primário "Ler o meu CV" tem `disabledReason` "Escolhe primeiro o teu CV." até haver ficheiro; "Preencho à mão" é ghost na barra.
+- **Passo 2:** o que foi lido num `Panel` (`dl`); "Está certo" aplica o rascunho.
+- **Passo 3:** tipos de trabalho em `ChoiceList multi` (máx. 5, motivo visível), área em `Select`, tarifa e horas em `Input` com os limites do perfil (`parsePrefsNumbers`: inteiros, 0–1000 USD e 1–80 h; erro junto ao campo).
+- **Passo 4:** país em `Combobox`, línguas em linhas `Select` + nível + remover (o foco passa à linha seguinte ou a "Acrescentar").
+- **Passo 5 / resumo:** `Panel` com o que ficou configurado; Pro/trial vê os primeiros matches numa `List`; Grátis vê uma linha de convite ("7 dias grátis" só quando o teste pode mesmo começar; senão "Ver o Pro") e nunca um botão cheio. Primário "Ir para Hoje".
+- **Navegação:** todos os passos podem ser saltados ("Saltar por agora"); o passo vive em `?step=` (`initialStep`), voltar do browser vai ao passo anterior; Enter avança quando o primário pode correr; Esc não sai; "Sair" pergunta num `AlertDialog` só quando algo foi respondido (`hasAnswers`).
+- **Decisão:** "Continuar" só fica indisponível no passo 1 (sem ficheiro); nos outros passos as respostas são opcionais (como no v1), por isso não há nada a explicar.
 
 ## 8. Acrescentar um componente
 

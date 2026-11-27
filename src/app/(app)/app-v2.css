@@ -2772,3 +2772,78 @@
 .soji-app[data-ui="v2"] .v2-cv-name { margin: 0; color: var(--acc); font-size: 18px; line-height: 1.25; font-weight: 650; }
 .soji-app[data-ui="v2"] .v2-cv-paper[data-template="minimal"] .v2-cv-name { color: var(--v2-paper-fg); }
 .soji-app[data-ui="v2"] .v2-cv-paper .v2-cv-contact { margin: 2px 0 12px; color: var(--v2-paper-muted); }
+
+/* ── APP-533 · FlowShell (full-screen flows) ─────────────────────────────────────────────────────────────────────── */
+.soji-app[data-ui="v2"] .v2-flow { min-height: 100dvh; background: var(--v2-bg); color: var(--v2-fg); display: flex; flex-direction: column; }
+.soji-app[data-ui="v2"] .v2-flow-col { width: 100%; max-width: calc(560px + 2 * var(--v2-page-x)); margin: 0 auto; padding: 0 var(--v2-page-x); }
+.soji-app[data-ui="v2"] .v2-flow-top { position: sticky; top: 0; z-index: 5; background: var(--v2-bg); padding: 12px 0 10px; }
+.soji-app[data-ui="v2"] .v2-flow-topbar { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.soji-app[data-ui="v2"] .v2-flow-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--v2-r-md); background: var(--v2-brand-btn); color: #fff; font-weight: 700; }
+.soji-app[data-ui="v2"] .v2-flow-brand { font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-flow-end { margin-left: auto; }
+.soji-app[data-ui="v2"] .v2-flow-progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
+.soji-app[data-ui="v2"] .v2-flow-seg { position: relative; height: 4px; border-radius: var(--v2-r-pill); background: var(--v2-border); overflow: hidden; }
+.soji-app[data-ui="v2"] .v2-flow-seg::after { content: ""; position: absolute; inset: 0; background: var(--v2-brand); transform: scaleX(0); transform-origin: left; transition: transform var(--v2-dur-base) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-flow-seg[data-on]::after { transform: scaleX(1); }
+.soji-app[data-ui="v2"] .v2-flow-main { flex: 1; padding-top: 16px; padding-bottom: calc(112px + env(safe-area-inset-bottom)); outline: none; }
+.soji-app[data-ui="v2"] .v2-flow-bar { position: fixed; inset: auto 0 0 0; z-index: 6; background: var(--v2-surface); border-top: 1px solid var(--v2-border); padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); }
+.soji-app[data-ui="v2"] .v2-flow-bar-row { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.soji-app[data-ui="v2"] .v2-flow-bar-gap { flex: 1; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-flow-bar-row { gap: 4px; }
+
+/* Onboarding steps (APP-533): one question per screen; enters with fade + 8 px in the direction of travel. */
+.soji-app[data-ui="v2"] .v2-flow-step { display: grid; gap: 16px; animation: v2-flow-next var(--v2-dur-base) var(--v2-ease-out) both; }
+.soji-app[data-ui="v2"] .v2-flow-step[data-dir="back"] { animation-name: v2-flow-back; }
+@keyframes v2-flow-next { from { opacity: 0; transform: translateX(8px); } }
+@keyframes v2-flow-back { from { opacity: 0; transform: translateX(-8px); } }
+.soji-app[data-ui="v2"] .v2-flow-stepof { margin-bottom: -8px; }
+.soji-app[data-ui="v2"] .v2-flow-q { outline: none; }
+.soji-app[data-ui="v2"] .v2-flow-sub { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-flow-note { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-flow-warn { color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-flow-error { color: var(--v2-danger); font-size: 14px; }
+.soji-app[data-ui="v2"] .v2-flow-pair { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-flow-pair { grid-template-columns: 1fr; }
+.soji-app[data-ui="v2"] .v2-flow-dl { display: grid; gap: 12px; margin: 0; }
+.soji-app[data-ui="v2"] .v2-flow-dl dd { margin: 2px 0 0; }
+.soji-app[data-ui="v2"] .v2-panel .v2-heading + .v2-flow-dl { margin-top: 12px; }
+.soji-app[data-ui="v2"] .v2-flow-checks { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+.soji-app[data-ui="v2"] .v2-flow-checks li { display: flex; gap: 8px; align-items: baseline; }
+.soji-app[data-ui="v2"] .v2-flow-checks svg { color: var(--v2-success); flex-shrink: 0; }
+.soji-app[data-ui="v2"] .v2-flow-fieldset { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-flow-lang { display: grid; grid-template-columns: minmax(0, 1fr) 112px auto; gap: 8px; align-items: center; }
+.soji-app[data-ui="v2"] .v2-flow-add-lang { justify-self: start; }
+.soji-app[data-ui="v2"] .v2-flow-listnote { padding: 18px; text-align: center; }
+.soji-app[data-ui="v2"] .v2-flow-next { display: flex; align-items: center; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-flow-next svg { color: var(--v2-brand); }
+
+/* ── APP-533 · ChoiceList ────────────────────────────────────────────────────────────────────────────────────────── */
+.soji-app[data-ui="v2"] .v2-choice-list { display: grid; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-choice-row {
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; width: 100%; padding: 10px 14px;
+  border: 1px solid var(--v2-border-control); border-radius: var(--v2-r-lg); background: var(--v2-surface); color: var(--v2-fg);
+  text-align: left; cursor: pointer;
+  transition: background var(--v2-dur-quick) var(--v2-ease-out), border-color var(--v2-dur-quick) var(--v2-ease-out), transform var(--v2-dur-instant) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-choice-row:hover { background: var(--v2-layer-hover); }
+.soji-app[data-ui="v2"] .v2-choice-row:active:not([aria-disabled="true"]) { background: var(--v2-layer-press); transform: scale(.99); }
+.soji-app[data-ui="v2"] .v2-choice-row:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-choice-row[data-on] { border-color: var(--v2-brand); background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-choice-row[aria-disabled="true"] { cursor: not-allowed; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-choice-row[aria-disabled="true"]:hover { background: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-choice-mark { flex-shrink: 0; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--v2-border-control); background: var(--v2-surface); color: #fff; transition: background var(--v2-dur-instant) var(--v2-ease-out), border-color var(--v2-dur-instant) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-choice-mark--box { border-radius: 6px; }
+.soji-app[data-ui="v2"] .v2-choice-mark--radio { border-radius: 50%; }
+.soji-app[data-ui="v2"] .v2-choice-row[data-on] .v2-choice-mark { border-color: var(--v2-brand-btn); background: var(--v2-brand-btn); }
+.soji-app[data-ui="v2"] .v2-choice-row[data-on] .v2-choice-mark--radio { background: var(--v2-surface); box-shadow: inset 0 0 0 4px var(--v2-brand-btn); }
+.soji-app[data-ui="v2"] .v2-choice-text { display: grid; gap: 2px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-choice-label { font-size: 15px; font-weight: 500; }
+.soji-app[data-ui="v2"] .v2-choice-desc { font-size: 13px; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-choice-reason { margin-top: 8px; font-size: 13px; color: var(--v2-fg-2); }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-flow-step { animation: none; }
+  .soji-app[data-ui="v2"] .v2-flow-seg::after, .soji-app[data-ui="v2"] .v2-choice-row, .soji-app[data-ui="v2"] .v2-choice-mark { transition: none; }
+}
+.soji-app[data-ui="v2"] .v2-flow-alt { justify-self: start; }
+.soji-app[data-ui="v2"] .v2-flow-bar-row { flex-wrap: nowrap; }
+.soji-app[data-ui="v2"] .v2-flow-bar-row > * { min-width: 0; }

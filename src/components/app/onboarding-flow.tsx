@@ -56,7 +56,7 @@ export function OnboardingFlow({
   fields: { slug: string; label: string }[];
   countries: { code: string; name: string }[];
   languages: { code: string; name: string }[];
-  initial: { targetRoles: string[]; targetField: string | null; minHourlyUsd: number | null; hoursPerWeek: number | null; country: string; languages: { code: string; level: string }[] };
+  initial: { targetRoles: string[]; targetField: string | null; minHourlyUsd: number | null; hoursPerWeek: number | null; country: string; languages: { code: string; level: string }[]; timezones?: string[]; excludedPlatforms?: string[]; workAuth?: unknown[]; paymentMethods?: unknown[] };
   /** Spec CV IA §9.4: say the AI review is Pro only (shown once the feature is on). */
   aiNote?: boolean;
 }) {
@@ -97,14 +97,14 @@ export function OnboardingFlow({
     if (step === 3)
       return () =>
         run(async () => {
-          const r = await saveProfileSection("preferences", { ...prefs, timezones: [], excludedPlatforms: [] });
+          const r = await saveProfileSection("preferences", { ...prefs, timezones: initial.timezones ?? [], excludedPlatforms: initial.excludedPlatforms ?? [] });
           if (!r.ok) return void toast.error(pc.errors[r.error]);
           go(4);
         });
     if (step === 4)
       return () =>
         run(async () => {
-          const r = await saveProfileSection("eligibility", { country: elig.country || null, languages: elig.languages });
+          const r = await saveProfileSection("eligibility", { country: elig.country || null, languages: elig.languages, ...(paid ? { workAuth: initial.workAuth ?? [], paymentMethods: initial.paymentMethods ?? [] } : {}) } as Parameters<typeof saveProfileSection>[1]);
           if (!r.ok) return void toast.error(pc.errors[r.error]);
           go(5);
         });

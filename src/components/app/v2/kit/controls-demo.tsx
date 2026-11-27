@@ -12,6 +12,7 @@ import { Segmented } from "../ui/segmented";
 import { Select } from "../ui/select";
 import { Combobox } from "../ui/combobox";
 import { Switch } from "../ui/switch";
+import { ChoiceList } from "../ui/choice-list";
 
 /**
  * Controls for the v2 kit (/app/kit, APP-510) and the screenshot bank: Segmented (normal, sm, block, with icons),
@@ -221,6 +222,7 @@ export function ControlsDemo() {
       <SwitchDemo />
 
       <FileDropDemo />
+      <ChoiceDemo />
     </div>
   );
 }
@@ -272,6 +274,35 @@ function FileDropDemo() {
         />
         <FileDrop label="Escolher ficheiro CSV" hint=".csv até 2 MB" fileName="candidaturas-huntr.csv" onFile={() => {}} />
         <FileDrop label="Escolher ficheiro CSV" hint=".csv até 2 MB" error="Escolhe um ficheiro .csv." onFile={() => {}} />
+      </div>
+    </Section>
+  );
+}
+
+/** ChoiceList (APP-533): multi with a limit (visible reason) and single (radio, arrows). */
+function ChoiceDemo() {
+  const [roles, setRoles] = React.useState<string[]>(["eval", "rlhf"]);
+  const [pace, setPace] = React.useState("part");
+  const opts = [
+    { value: "eval", label: "Avaliação de IA" },
+    { value: "rlhf", label: "RLHF: ranking e avaliação" },
+    { value: "anno", label: "Anotação de dados" },
+    { value: "trans", label: "Tradução e localização" },
+  ];
+  return (
+    <Section title="Escolhas" meta={`tipos: ${roles.join(", ") || "—"} · ritmo: ${pace} · ChoiceList · APP-533`}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, alignItems: "start" }}>
+        <ChoiceList type="multi" label="Tipos de trabalho" options={opts} value={roles} onChange={setRoles} max={2} maxReason="Escolheste 2. Tira uma para escolher outra." />
+        <ChoiceList
+          type="single"
+          label="Ritmo"
+          options={[
+            { value: "part", label: "Part-time", description: "Até 20 h por semana" },
+            { value: "full", label: "Tempo inteiro", description: "30 h ou mais" },
+          ]}
+          value={pace}
+          onChange={setPace}
+        />
       </div>
     </Section>
   );

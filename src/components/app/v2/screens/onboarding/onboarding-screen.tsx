@@ -20,7 +20,7 @@ import { applyProfileDraft, readCvForProfile, saveProfileSection } from "@/app/a
 import { firstMatches, setOnboardingStep, type FirstMatch } from "@/app/actions/app-onboarding";
 import type { ProfileDraft } from "@/lib/app/profile";
 import { LANGUAGE_LEVELS, MAX_TARGET_ROLES } from "@/lib/app/profile-schema";
-import { hasAnswers, initialStep, ONBOARDING_STEPS, parsePrefsNumbers, type PrefsErrors } from "@/lib/app/onboarding-v2";
+import { duplicateLanguageIndex, hasAnswers, initialStep, nextFreeLanguage, ONBOARDING_STEPS, parsePrefsNumbers, type PrefsErrors } from "@/lib/app/onboarding-v2";
 import type { ONBOARDING_COPY } from "@/lib/app/copy-onboarding";
 import type { ONBOARDING_V2_COPY } from "@/lib/app/copy-onboarding-v2";
 import type { PROFILE_COPY } from "@/lib/app/copy-profile";
@@ -29,6 +29,7 @@ type C = (typeof ONBOARDING_COPY)["en"];
 type V = (typeof ONBOARDING_V2_COPY)["en"];
 type P = (typeof PROFILE_COPY)["en"];
 
+const langKey = (ls: { code: string; level: string }[]) => ls.map((l) => `${l.code}:${l.level}`).join("|");
 const ACCEPT = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /**
@@ -71,7 +72,7 @@ export function OnboardingScreen({
   fields: { slug: string; label: string }[];
   countries: { code: string; name: string }[];
   languages: { code: string; name: string }[];
-  initial: { targetRoles: string[]; targetField: string | null; minHourlyUsd: number | null; hoursPerWeek: number | null; country: string; languages: { code: string; level: string }[]; timezones: string[]; excludedPlatforms: string[]; workAuth: unknown[]; paymentMethods: unknown[] };
+  initial: { targetRoles: string[]; targetField: string | null; minHourlyUsd: number | null; hoursPerWeek: number | null; country: string; languages: { code: string; level: string }[] };
 }) {
   const router = useRouter();
   const [step, setStepState] = React.useState(startStep);
@@ -96,8 +97,12 @@ export function OnboardingScreen({
   const langListRef = React.useRef<HTMLFieldSetElement>(null);
   // After removing a language, focus the row that took its place (else the previous one, else "Acrescentar").
   const langFocus = React.useRef<number | null>(null);
+  const [langError, setLangError] = React.useState(-1);
   const moved = React.useRef(false);
 
+  // Entries this flow pushed (forward moves) that are still on the history stack: "Voltar" walks back through them so
+  // the browser Back/Forward stay coherent with the flow (APP-533 QA M5).
+  const pushed = React.useRef(0);
   const stepRef = React.useRef(step);
   React.useEffect(() => {
     stepRef.current = step;
@@ -112,6 +117,8 @@ export function OnboardingScreen({
     }
     const onPop = () => {
       const n = initialStep(window.location.search, stored);
+      if (n < stepRef.current) pushed.current = Math.max(0, pushed.current - 1);
+      else pushed.current += 1;
       setDir(n < stepRef.current ? -1 : 1);
       moved.current = true;
       setError(null);
@@ -149,6 +156,22 @@ export function OnboardingScreen({
     };
   }, [step, paid, matches, locale]);
 
+  const back = () => {
+    if (pending || step <= 1) return;
+    if (pushed.current > 0) {
+      window.history.back(); // the popstate handler moves the step and the counter
+      return;
+    }
+    const n = step - 1;
+    setDir(-1);
+    moved.current = true;
+    setError(null);
+    setStepState(n);
+    const url = new URL(window.location.href);
+    url.searchParams.set("step", String(n));
+    window.history.replaceState(null, "", url);
+  };
+
   const go = (n: number) => {
     void setOnboardingStep(n - 1);
     setDir(n < step ? -1 : 1);
@@ -158,6 +181,10 @@ export function OnboardingScreen({
     const url = new URL(window.location.href);
     url.searchParams.set("step", String(n));
     window.history.pushState(null, "", url);
+    pushed.current += 1;
+    // What was on screen is now saved (or skipped on purpose): "Sair" only asks about the new step's answers.
+    setBaseline({ roles: roleSel, field, rate, hours, country, languages: langKey(langs) });
+    setFile(null);
   };
 
   const finish = async () => {
@@ -166,8 +193,8 @@ export function OnboardingScreen({
     router.push(homeHref);
   };
 
-  const [initialSnapshot] = React.useState(() => ({ roles: initial.targetRoles, field: initial.targetField, rate: initial.minHourlyUsd == null ? "" : String(initial.minHourlyUsd), hours: initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek), country: initial.country, languages: initial.languages.length }));
-  const answered = hasAnswers({ file: !!file, draft: !!draft, roles: roleSel, field, rate, hours, country, languages: langs.length }, initialSnapshot);
+  const [baseline, setBaseline] = React.useState(() => ({ roles: initial.targetRoles, field: initial.targetField, rate: initial.minHourlyUsd == null ? "" : String(initial.minHourlyUsd), hours: initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek), country: initial.country, languages: langKey(initial.languages) }));
+  const answered = hasAnswers({ file: !!file, draft: step === 2 && !!draft, roles: roleSel, field, rate, hours, country, languages: langKey(langs) }, baseline);
 
   const readCv = async () => {
     if (!file) return;
@@ -201,14 +228,20 @@ export function OnboardingScreen({
         return;
       }
       setPending(true);
-      const r = await saveProfileSection("preferences", { targetRoles: roleSel, targetField: field, minHourlyUsd: parsed.minHourlyUsd, hoursPerWeek: parsed.hoursPerWeek, timezones: initial.timezones, excludedPlatforms: initial.excludedPlatforms });
+      const r = await saveProfileSection("preferences", { targetRoles: roleSel, targetField: field, minHourlyUsd: parsed.minHourlyUsd, hoursPerWeek: parsed.hoursPerWeek }); // partial: timezones and excluded platforms stay as they are
       setPending(false);
       if (!r.ok) return setError(pc.errors[r.error]);
       return go(4);
     }
     if (step === 4) {
+      const dup = duplicateLanguageIndex(langs);
+      setLangError(dup);
+      if (dup >= 0) {
+        requestAnimationFrame(() => langListRef.current?.querySelectorAll<HTMLElement>(".v2-flow-lang")[dup]?.querySelector<HTMLElement>("button, select")?.focus());
+        return;
+      }
       setPending(true);
-      const r = await saveProfileSection("eligibility", { country: country || null, languages: langs, ...(paid ? { workAuth: initial.workAuth, paymentMethods: initial.paymentMethods } : {}) } as Parameters<typeof saveProfileSection>[1]);
+      const r = await saveProfileSection("eligibility", { country: country || null, languages: langs }); // partial: work authorisation and payment methods stay
       setPending(false);
       if (!r.ok) return setError(pc.errors[r.error]);
       return go(5);
@@ -225,7 +258,7 @@ export function OnboardingScreen({
   const footer = (
     <>
       {step > 1 ? (
-        <Button variant="ghost" onClick={() => go(step - 1)} disabled={pending}>
+        <Button variant="ghost" onClick={back} disabled={pending}>
           {c.back}
         </Button>
       ) : null}
@@ -244,7 +277,7 @@ export function OnboardingScreen({
   return (
     <FlowShell
       end={
-        <Button variant="ghost" size="sm" onClick={() => (answered ? setExitOpen(true) : router.push(homeHref))}>
+        <Button variant="ghost" onClick={() => (answered ? setExitOpen(true) : router.push(homeHref))}>
           {v.exit}
         </Button>
       }
@@ -408,14 +441,15 @@ export function OnboardingScreen({
               {langs.map((l, i) => (
                 <div key={i} className="v2-flow-lang">
                   <Select
-                    aria-label={pc.elig.languages}
+                    aria-label={v.langN.replace("{n}", String(i + 1))}
+                    invalid={langError === i}
                     className="v2-flow-lang-code"
                     options={languages.map((x) => ({ value: x.code, label: x.name }))}
                     value={l.code}
-                    onValueChange={(code) => setLangs(langs.map((x, j) => (j === i ? { ...x, code } : x)))}
+                    onValueChange={(code) => { setLangError(-1); setLangs(langs.map((x, j) => (j === i ? { ...x, code } : x))); }}
                   />
                   <Select
-                    aria-label={pc.elig.level}
+                    aria-label={v.levelN.replace("{n}", String(i + 1))}
                     className="v2-flow-lang-level"
                     options={LANGUAGE_LEVELS.map((lv) => ({ value: lv, label: levelLabel(lv) }))}
                     value={l.level}
@@ -426,14 +460,26 @@ export function OnboardingScreen({
                     aria-label={v.removeLanguage.replace("{lang}", langName(l.code))}
                     onClick={() => {
                       langFocus.current = i;
+                      setLangError(-1);
                       setLangs(langs.filter((_, j) => j !== i));
                     }}
                   >
                     <X aria-hidden="true" />
                   </Button>
+                  {langError === i ? (
+                    <p className="v2-field-error v2-flow-lang-error" role="alert">
+                      {v.duplicateLanguage}
+                    </p>
+                  ) : null}
                 </div>
               ))}
-              <Button variant="secondary" className="v2-flow-add-lang" onClick={() => setLangs([...langs, { code: "en", level: "B2" }])}>
+              <Button variant="secondary" className="v2-flow-add-lang" disabledReason={nextFreeLanguage(langs.map((l) => l.code), languages.map((x) => x.code)) == null ? v.allLanguages : undefined}
+                onClick={() => {
+                  const code = nextFreeLanguage(langs.map((l) => l.code), languages.map((x) => x.code));
+                  if (!code) return;
+                  langFocus.current = langs.length;
+                  setLangs([...langs, { code, level: "B2" }]);
+                }}>
                 <Plus aria-hidden="true" /> {pc.elig.addLanguage}
               </Button>
             </fieldset>

@@ -1,5 +1,6 @@
 "use client";
 
+import { nextFreeLanguage } from "@/lib/app/onboarding-v2";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Plus, Trash2 } from "lucide-react";
@@ -526,7 +527,8 @@ export function ProfileEditorSheet({
                       return (
                         <div key={i} className="flex items-center gap-2">
                           <div className="min-w-0 flex-1">
-                            <Select aria-label={`${pc.elig.languages} ${i + 1}`} value={l.code} onValueChange={(v) => upd({ code: v })} options={langOpts} />
+                            <Select id={`pf-lang-${i}`} aria-label={`${pc.elig.languages} ${i + 1}`} invalid={!!errors[`pf-lang-${i}`]} value={l.code} onValueChange={(v) => { clearErr(`pf-lang-${i}`); upd({ code: v }); }} options={langOpts} />
+                            {err(`pf-lang-${i}`) ? <p className="v2-field-error" role="alert">{err(`pf-lang-${i}`)}</p> : null}
                           </div>
                           <div className="w-28 shrink-0">
                             <Select aria-label={`${pc.elig.level} ${i + 1}`} value={l.level} onValueChange={(v) => upd({ level: v })} options={levelOpts} />
@@ -537,7 +539,7 @@ export function ProfileEditorSheet({
                         </div>
                       );
                     })}
-                    <AddButton id="pf-lang-add" error={err("pf-lang-add")} max={d.eligibility.languages.length >= L.languages ? e.atMax.replace("{n}", String(L.languages)) : undefined} label={e.add.lang} onClick={() => set("eligibility", { ...d.eligibility, languages: [...d.eligibility.languages, { code: "en", level: "B2" }] })} />
+                    <AddButton id="pf-lang-add" error={err("pf-lang-add")} max={d.eligibility.languages.length >= L.languages ? e.atMax.replace("{n}", String(L.languages)) : undefined} label={e.add.lang} onClick={() => set("eligibility", { ...d.eligibility, languages: [...d.eligibility.languages, { code: nextFreeLanguage(d.eligibility.languages.map((x) => x.code), langOpts.map((o) => o.value)) ?? "en", level: "B2" }] })} />
                   </div>
                   {paid && (
                     <>

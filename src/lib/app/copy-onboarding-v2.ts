@@ -25,6 +25,10 @@ type C = {
   hoursHint: string;
   errors: { rate: string; hours: string; integer: string };
   removeLanguage: string;
+  langN: string;
+  levelN: string;
+  duplicateLanguage: string;
+  allLanguages: string;
   noLanguages: string;
   loadingMatches: string;
   summaryTitle: string;
@@ -41,7 +45,7 @@ type C = {
 
 export const ONBOARDING_V2_COPY: Record<AppLocale, C> = {
   en: {
-    docTitle: "Set up SOJI",
+    docTitle: "Set-up",
     exit: "Exit",
     exitTitle: "Leave the set-up?",
     exitBody: "What you saved stays saved. Answers on this screen that you have not continued from are lost. You can come back from Today.",
@@ -61,6 +65,10 @@ export const ONBOARDING_V2_COPY: Record<AppLocale, C> = {
     hoursHint: "Between 1 and 80.",
     errors: { rate: "Use a whole number from 0 to 1000.", hours: "Use a whole number from 1 to 80.", integer: "Use a whole number, without decimals." },
     removeLanguage: "Remove {lang}",
+    langN: "Language {n}",
+    levelN: "Level of language {n}",
+    duplicateLanguage: "This language is already in the list.",
+    allLanguages: "All languages are already in the list.",
     noLanguages: "No language added yet.",
     loadingMatches: "Looking for matches…",
     summaryTitle: "Your set-up",
@@ -75,7 +83,7 @@ export const ONBOARDING_V2_COPY: Record<AppLocale, C> = {
     lockedBodyNoTrial: "SOJI Pro · Up to 10 jobs a week, depending on the matching opportunities available. Tailored CV and message available after validation.",
   },
   pt: {
-    docTitle: "Configurar a SOJI",
+    docTitle: "Configuração",
     exit: "Sair",
     exitTitle: "Sair da configuração?",
     exitBody: "O que já guardaste fica guardado. As respostas deste ecrã, se ainda não carregaste em Continuar, perdem-se. Podes voltar a partir de Hoje.",
@@ -95,6 +103,10 @@ export const ONBOARDING_V2_COPY: Record<AppLocale, C> = {
     hoursHint: "Entre 1 e 80.",
     errors: { rate: "Usa um número inteiro de 0 a 1000.", hours: "Usa um número inteiro de 1 a 80.", integer: "Usa um número inteiro, sem casas decimais." },
     removeLanguage: "Remover {lang}",
+    langN: "Língua {n}",
+    levelN: "Nível da língua {n}",
+    duplicateLanguage: "Esta língua já está na lista.",
+    allLanguages: "Já estão todas as línguas na lista.",
     noLanguages: "Ainda não acrescentaste nenhuma língua.",
     loadingMatches: "A procurar vagas…",
     summaryTitle: "A tua configuração",
@@ -109,7 +121,7 @@ export const ONBOARDING_V2_COPY: Record<AppLocale, C> = {
     lockedBodyNoTrial: "SOJI Pro · Até 10 vagas por semana, conforme as oportunidades compatíveis disponíveis. CV e mensagem disponíveis após validação.",
   },
   es: {
-    docTitle: "Configurar SOJI",
+    docTitle: "Configuración",
     exit: "Salir",
     exitTitle: "¿Salir de la configuración?",
     exitBody: "Lo que ya guardaste se queda guardado. Las respuestas de esta pantalla, si aún no pulsaste Continuar, se pierden. Puedes volver desde Hoy.",
@@ -129,6 +141,10 @@ export const ONBOARDING_V2_COPY: Record<AppLocale, C> = {
     hoursHint: "Entre 1 y 80.",
     errors: { rate: "Usa un número entero de 0 a 1000.", hours: "Usa un número entero de 1 a 80.", integer: "Usa un número entero, sin decimales." },
     removeLanguage: "Quitar {lang}",
+    langN: "Idioma {n}",
+    levelN: "Nivel del idioma {n}",
+    duplicateLanguage: "Este idioma ya está en la lista.",
+    allLanguages: "Ya están todos los idiomas en la lista.",
     noLanguages: "Aún no añadiste ningún idioma.",
     loadingMatches: "Buscando ofertas…",
     summaryTitle: "Tu configuración",

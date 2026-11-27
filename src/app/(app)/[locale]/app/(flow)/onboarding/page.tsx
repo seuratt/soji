@@ -51,11 +51,6 @@ export default async function OnboardingPage({ params, searchParams }: { params:
     hoursPerWeek: p?.hoursPerWeek ?? null,
     country: p?.country ?? "",
     languages: arr<{ code: string; level: string }>(p?.languages),
-    // Kept as they are: the onboarding does not ask about them, so saving step 3 must not erase them.
-    timezones: arr<string>(p?.timezones),
-    excludedPlatforms: arr<string>(p?.excludedPlatforms),
-    workAuth: arr<unknown>(p?.workAuth),
-    paymentMethods: arr<unknown>(p?.paymentMethods),
   };
   if ((await currentUiVersion()) === "v2" && pageReady("onboarding", search)) {
     // APP-533: v2 flow. Same steps and actions; the trial wording only when the free week can really start (as on Plano).
@@ -103,10 +98,6 @@ export default async function OnboardingPage({ params, searchParams }: { params:
         hoursPerWeek: p?.hoursPerWeek ?? null,
         country: p?.country ?? "",
         languages: arr<{ code: string; level: string }>(p?.languages),
-        timezones: arr<string>(p?.timezones),
-        excludedPlatforms: arr<string>(p?.excludedPlatforms),
-        workAuth: arr<unknown>(p?.workAuth),
-        paymentMethods: arr<unknown>(p?.paymentMethods),
       }}
     /></>
   );

@@ -7,13 +7,23 @@ import { PROFILE_LIMITS as L } from "./profile-limits";
  */
 export const ONBOARDING_STEPS = 5;
 
-/** Step to show on load: a valid `?step=` (1..5) wins; otherwise resume where the person stopped (finished → 1). */
+/**
+ * Step to show on load: a valid `?step=` (1..5) wins, but never beyond the furthest step the person reached
+ * (stored progress + 1; any step once finished), APP-533 QA M1. Otherwise resume where the person stopped (finished → 1).
+ */
 export function initialStep(search: string | null | undefined, stored: number): number {
+  const valid = Number.isInteger(stored) && stored >= 0;
+  const furthest = !valid ? 1 : stored >= ONBOARDING_STEPS ? ONBOARDING_STEPS : stored + 1;
   const raw = search ? new URLSearchParams(search).get("step") : null;
   const n = raw != null && /^\d$/.test(raw) ? Number(raw) : NaN;
-  if (n >= 1 && n <= ONBOARDING_STEPS) return n;
-  if (!Number.isInteger(stored) || stored < 0 || stored >= ONBOARDING_STEPS) return 1;
+  if (n >= 1 && n <= ONBOARDING_STEPS) return Math.min(n, furthest);
+  if (!valid || stored >= ONBOARDING_STEPS) return 1;
   return stored + 1;
+}
+
+/** Server rule for `setOnboardingStep`: progress moves forward at most two steps at a time (step 1 → 3 is "fill in by hand"). */
+export function onboardingStepAllowed(next: number, stored: number): boolean {
+  return Number.isInteger(next) && next >= 0 && next <= ONBOARDING_STEPS && next > stored && next <= stored + 2;
 }
 
 export type PrefsErrors = Partial<Record<"minHourlyUsd" | "hoursPerWeek", "rate" | "hours" | "integer">>;
@@ -43,8 +53,8 @@ export function parsePrefsNumbers(rate: string, hours: string): { minHourlyUsd: 
   return { minHourlyUsd, hoursPerWeek, errors };
 }
 
-/** True when something was answered in this session (Sair then asks before leaving). */
-export function hasAnswers(a: { file: boolean; draft: boolean; roles: string[]; field: string | null; rate: string; hours: string; country: string; languages: number }, initial: { roles: string[]; field: string | null; rate: string; hours: string; country: string; languages: number }): boolean {
+/** True when the current step has answers not saved yet (Sair then asks before leaving). `languages` = "en:B2|pt:native". */
+export function hasAnswers(a: { file: boolean; draft: boolean; roles: string[]; field: string | null; rate: string; hours: string; country: string; languages: string }, initial: { roles: string[]; field: string | null; rate: string; hours: string; country: string; languages: string }): boolean {
   return (
     a.file ||
     a.draft ||
@@ -55,4 +65,21 @@ export function hasAnswers(a: { file: boolean; draft: boolean; roles: string[]; 
     a.country !== initial.country ||
     a.languages !== initial.languages
   );
+}
+
+/** First language of `options` not chosen yet (the new row of "Adicionar língua"); null when all are taken. APP-533 QA I1. */
+export function nextFreeLanguage(chosen: string[], options: string[]): string | null {
+  const taken = new Set(chosen.map((c) => c.toLowerCase()));
+  return options.find((o) => !taken.has(o.toLowerCase())) ?? null;
+}
+
+/** Index of the first row that repeats an earlier language code, or -1. */
+export function duplicateLanguageIndex(rows: { code: string }[]): number {
+  const seen = new Set<string>();
+  for (let i = 0; i < rows.length; i++) {
+    const k = rows[i]!.code.toLowerCase();
+    if (seen.has(k)) return i;
+    seen.add(k);
+  }
+  return -1;
 }

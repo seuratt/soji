@@ -2,7 +2,7 @@ import type { AppLocale } from "./copy";
 import type { ProfileStepKey } from "./profile-v2";
 
 /** Message words of the editor errors ("tooMany:6" uses `tooMany` with {n} = 6). */
-export type ProfileErrorWord = "required" | "endBeforeStart" | "url" | "date" | "rate" | "hours" | "status" | "future" | "invalid" | "tooMany" | "tooLong";
+export type ProfileErrorWord = "required" | "endBeforeStart" | "url" | "date" | "rate" | "hours" | "status" | "future" | "invalid" | "duplicate" | "tooMany" | "tooLong";
 
 /**
  * Perfil v2 (APP-529): page, completeness row, "O que procuras", CV check, Revisão humana and the editor sheet.
@@ -102,6 +102,7 @@ export const PROFILE_V2_COPY: Record<AppLocale, ProfileV2Copy> = {
         status: "Write your status (e.g. citizen) or remove the row.",
         future: "Choose this month or earlier.",
         invalid: "This value wasn't accepted. Check it.",
+        duplicate: "This language is already in the list.",
         tooMany: "At most {n}.",
         tooLong: "At most {n} characters.",
       },
@@ -164,6 +165,7 @@ export const PROFILE_V2_COPY: Record<AppLocale, ProfileV2Copy> = {
         status: "Escreve a tua situação (por exemplo cidadão) ou remove a linha.",
         future: "Escolhe este mês ou um anterior.",
         invalid: "Este valor não foi aceite. Verifica-o.",
+        duplicate: "Esta língua já está na lista.",
         tooMany: "No máximo {n}.",
         tooLong: "No máximo {n} caracteres.",
       },
@@ -226,6 +228,7 @@ export const PROFILE_V2_COPY: Record<AppLocale, ProfileV2Copy> = {
         status: "Escribe tu situación (por ejemplo ciudadano) o quita la fila.",
         future: "Elige este mes o uno anterior.",
         invalid: "Este valor no se aceptó. Revísalo.",
+        duplicate: "Este idioma ya está en la lista.",
         tooMany: "Como máximo {n}.",
         tooLong: "Como máximo {n} caracteres.",
       },

@@ -25,7 +25,22 @@ export const LINK_TYPES = ["linkedin", "github", "portfolio", "other"] as const;
 export const MAX_TARGET_ROLES = 5;
 
 export const linksSchema = z.array(z.object({ type: z.enum(LINK_TYPES), url: httpUrl })).max(L.links);
-export const languagesSchema = z.array(z.object({ code: z.string().trim().toLowerCase().regex(/^[a-z]{2,3}$/), level: z.enum(LANGUAGE_LEVELS) })).max(L.languages);
+export const languagesSchema = z
+  .array(z.object({ code: z.string().trim().toLowerCase().regex(/^[a-z]{2,3}$/), level: z.enum(LANGUAGE_LEVELS) }))
+  .max(L.languages)
+  // APP-533 QA I1: one entry per language.
+  .refine((ls) => new Set(ls.map((l) => l.code)).size === ls.length, { message: "duplicate_language" });
+
+/** Keeps the first entry of each language code (CV drafts can repeat one). */
+export function uniqueLanguages<T extends { code: string }>(ls: T[]): T[] {
+  const seen = new Set<string>();
+  return ls.filter((l) => {
+    const k = l.code.trim().toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
 export const workAuthSchema = z.array(z.object({ country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/), status: z.string().trim().min(1).max(L.workAuthStatus) })).max(L.workAuth);
 export const paymentMethodsSchema = z.array(z.enum(PAYMENT_METHODS)).max(PAYMENT_METHODS.length);
 /** Target roles use the matching engine's role types (src/lib/cv/constants.ts ROLE_TYPES), so the profile feeds matchJobs directly. */

@@ -14,6 +14,7 @@ import {
   excludedPlatformsSchema,
   experienceSchema,
   languagesSchema,
+  uniqueLanguages,
   linksSchema,
   paymentMethodsSchema,
   targetFieldSchema,
@@ -40,17 +41,19 @@ const importLimit = createRateLimiter({ limit: 10, windowMs: 3_600_000, globalLi
 const ym = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullable().optional();
 const SECTIONS = {
   about: z.object({ headline: z.string().trim().max(L.headline).nullable().optional(), summary: z.string().trim().max(L.summary).nullable().optional() }),
+  // APP-533 QA I2: preferences and eligibility are partial: a field missing from the payload is kept as it is, so a
+  // flow that asks only some of them (onboarding) never overwrites the rest with a stale copy.
   preferences: z.object({
-    targetRoles: targetRolesSchema,
-    targetField: targetFieldSchema,
-    minHourlyUsd: z.number().int().min(0).max(L.rateMax).nullable(),
-    hoursPerWeek: z.number().int().min(L.hoursMin).max(L.hoursMax).nullable(),
-    timezones: timezonesSchema,
-    excludedPlatforms: excludedPlatformsSchema,
+    targetRoles: targetRolesSchema.optional(),
+    targetField: targetFieldSchema.optional(),
+    minHourlyUsd: z.number().int().min(0).max(L.rateMax).nullable().optional(),
+    hoursPerWeek: z.number().int().min(L.hoursMin).max(L.hoursMax).nullable().optional(),
+    timezones: timezonesSchema.optional(),
+    excludedPlatforms: excludedPlatformsSchema.optional(),
   }),
   eligibility: z.object({
-    country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).nullable(),
-    languages: languagesSchema,
+    country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).nullable().optional(),
+    languages: languagesSchema.optional(),
     workAuth: workAuthSchema.optional(),
     paymentMethods: paymentMethodsSchema.optional(),
   }),
@@ -69,6 +72,8 @@ const SECTIONS = {
 export type ProfileSection = keyof typeof SECTIONS;
 
 const json = (v: unknown) => (v === undefined ? undefined : (v as object));
+/** Only the keys that came in the payload (undefined = not sent = keep the stored value). */
+const present = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 const done = (): ProfileResult => {
   revalidatePath("/[locale]/app", "layout");
   return { ok: true };
@@ -96,12 +101,12 @@ export async function saveProfileSection(section: ProfileSection, payload: unkno
     }
     case "preferences": {
       const d = parsed.data as z.infer<typeof SECTIONS.preferences>;
-      await upsert({ targetRoles: d.targetRoles, targetField: d.targetField, minHourlyUsd: d.minHourlyUsd, hoursPerWeek: d.hoursPerWeek, timezones: d.timezones, excludedPlatforms: d.excludedPlatforms });
+      await upsert(present({ targetRoles: d.targetRoles, targetField: d.targetField, minHourlyUsd: d.minHourlyUsd, hoursPerWeek: d.hoursPerWeek, timezones: d.timezones, excludedPlatforms: d.excludedPlatforms }));
       break;
     }
     case "eligibility": {
       const d = parsed.data as z.infer<typeof SECTIONS.eligibility>;
-      await upsert({ country: d.country, languages: d.languages, ...(paid ? { workAuth: json(d.workAuth ?? []), paymentMethods: json(d.paymentMethods ?? []) } : {}) });
+      await upsert(present({ country: d.country, languages: d.languages, ...(paid ? { workAuth: json(d.workAuth), paymentMethods: json(d.paymentMethods) } : {}) }));
       break;
     }
     case "links": {
@@ -169,7 +174,7 @@ export async function applyProfileDraft(draft: ProfileDraft): Promise<ProfileRes
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
   const paid = ent.can("profile", "edit");
-  const langs = languagesSchema.safeParse(draft.languages);
+  const langs = languagesSchema.safeParse(uniqueLanguages(draft.languages));
   if (!langs.success) return { ok: false, error: "invalid" };
   const existing = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true, headline: true, summary: true, languages: true, links: true } });
   // QA B-02: what the CV does not bring is kept (title, summary, languages, links), never silently wiped.

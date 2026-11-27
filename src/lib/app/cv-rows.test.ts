@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cvAiBlock, type AiState } from "./cv-rows";
+import { cvAiBlock, cvDisplayLabel, type AiState } from "./cv-rows";
 import { CV_V2_COPY, removeConsequence } from "./copy-cv-v2";
 
 const ai = (o: Partial<AiState> = {}): AiState => ({ visible: true, enabled: true, can: true, trialBlocked: false, quotaLeft: 3, consented: true, ...o });
@@ -33,6 +33,13 @@ describe("removeConsequence (delete CV AlertDialog)", () => {
 });
 
 describe("no “Market Match” in the v2 App (APP-530)", () => {
+  it("renames the weekly service's “Market Match · {job}” labels for display", () => {
+    expect(cvDisplayLabel("Market Match · Especialista em IA", "Preparado com IA")).toBe("Preparado com IA · Especialista em IA");
+    expect(cvDisplayLabel("market match - QA", "Prepared with AI")).toBe("Prepared with AI · QA");
+    expect(cvDisplayLabel("Market Match", "Preparado com IA")).toBe("Preparado com IA");
+    expect(cvDisplayLabel("CV base · FR", "Preparado com IA")).toBe("CV base · FR");
+    expect(cvDisplayLabel("O meu Market Match favorito", "x")).toBe("O meu Market Match favorito");
+  });
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((f) => {
       const p = join(dir, f);

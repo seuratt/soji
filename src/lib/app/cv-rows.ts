@@ -63,3 +63,12 @@ export function cvAiBlock(ai: AiState, v: Pick<VersionRow, "reviewable" | "ai">)
   if (ai.quotaLeft <= 0) return "quota";
   return null;
 }
+
+/**
+ * Versions prepared for one job were saved as "Market Match · {job}" (weekly service). v2 never shows that name: the
+ * prefix reads as the v2 source label ("Preparado com IA · {job}"). Display only; the stored label is untouched until
+ * the person renames or edits the version.
+ */
+export function cvDisplayLabel(label: string, preparedLabel: string): string {
+  return label.replace(/^\s*market\s*match\s*(·|-|:)?\s*/i, `${preparedLabel} · `).replace(/ · $/, "");
+}

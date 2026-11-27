@@ -21,7 +21,7 @@ import { toast } from "@/components/app/v2/ui/toast";
 import { fmtDate } from "@/lib/app/format";
 import { intlLocale } from "@/lib/app/money";
 import { CV_DOC_LOCALES, CV_TEMPLATES, type CvTemplate } from "@/lib/cv/cv-options";
-import { cvAiBlock, isAiSource, MAX_CV_VERSIONS, type AiState, type CvAiBlock, type CvEditorInput as EditorInput, type VersionRow } from "@/lib/app/cv-rows";
+import { cvAiBlock, cvDisplayLabel, isAiSource, MAX_CV_VERSIONS, type AiState, type CvAiBlock, type CvEditorInput as EditorInput, type VersionRow } from "@/lib/app/cv-rows";
 import { CV_V2_COPY, removeConsequence } from "@/lib/app/copy-cv-v2";
 import { analyzeVersion, createVersionFromProfile, deleteVersion, duplicateVersion, updateVersion, type CvResult } from "@/app/actions/app-cv";
 import { discardAiVersion, requestCvAi, type CvAiActionError } from "@/app/actions/app-cv-ai";
@@ -104,10 +104,18 @@ const download = (href: string) => {
  * cases (no Desfazer), with the real consequence. AI actions are never greyed out: selecting one that can't run says why
  * (trial → "Ver plano"). The editor is the v1 one, through the bridge slot, with the v2 "Sair sem guardar?".
  */
-export function CvList(p: CvListProps) {
+export function CvList(props: CvListProps) {
   const router = useRouter();
-  const c = p.c;
-  const t = CV_V2_COPY[p.locale];
+  const c = props.c;
+  const t = CV_V2_COPY[props.locale];
+  // "Market Match · …" names (weekly service) read "Preparado com IA · …" in v2.
+  const p = React.useMemo(
+    () => ({
+      ...props,
+      rows: props.rows.map((r) => ({ ...r, label: cvDisplayLabel(r.label, t.source.MM_WEEKLY), parentLabel: r.parentLabel && cvDisplayLabel(r.parentLabel, t.source.MM_WEEKLY) })),
+    }),
+    [props, t],
+  );
   const [pending, start] = React.useTransition();
   const [editing, setEditing] = React.useState<VersionRow | null>(null);
   const [leaving, setLeaving] = React.useState<(() => void) | null>(null);

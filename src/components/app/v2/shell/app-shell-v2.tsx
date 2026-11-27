@@ -434,7 +434,7 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
   const { theme, setTheme } = useTheme();
   const ini = initials(user.name, user.email);
   const go = (p: string) => {
-        nav.push(`${base}/${p}`);
+    nav.push(`${base}/${p}`);
   };
   return (
     <Menu>

@@ -121,7 +121,6 @@ function Locked({ v, body }: { v: V; body: string }) {
 }
 
 function NewForm({ c, v, apps, base, canStart, quota }: { c: C; v: V; apps: { id: string; label: string }[]; base: string; canStart: boolean; quota: string }) {
-  const router = useRouter();
   const nav = useNavigate();
   const [source, setSource] = React.useState<string>(TYPE);
   const [title, setTitle] = React.useState("");

@@ -13,6 +13,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { explainedDifference, groupSchema, statementTotals } from "@/lib/app/statement";
 import { changeStatement } from "@/app/actions/app-statements";
+import { currentUiVersion } from "@/lib/app/v2-redirect-server";
+import { pageReady } from "@/lib/app/v2-screens";
+import { toSearchParams } from "@/lib/app/v2-redirects";
+import { TOOLS_V2_COPY } from "@/lib/app/copy-tools-v2";
+import { MONEY_V2_COPY } from "@/lib/app/copy-money-v2";
+import { StatementScreen, type StatementView } from "@/components/app/v2/screens/money-tools/statement-screen";
+import { fmtDate } from "@/lib/app/format";
 
 const BRAND = "bg-brand-button text-white hover:bg-brand-button/90";
 const FIELD = "h-10 bg-card";
@@ -39,7 +46,22 @@ export default async function StatementPage({
     c = STATEMENT_COPY[l];
   const { account, ent } = await currentAccess();
   if (!account) return null; // the shell layout already redirects to login
-  if (!ent.can("finance", "view")) redirect(appPath(l, "/finance"));
+  if (!ent.can("finance", "view")) {
+    // APP-532 B: in v2 a paid tool on the free plan shows the single upsell instead of bouncing to Dinheiro (R4).
+    if ((await currentUiVersion()) === "v2" && pageReady("statement", toSearchParams(q))) {
+      return (
+        <StatementScreen
+          c={c}
+          v={TOOLS_V2_COPY[l]}
+          back={{ href: appPath(l, "/finance"), label: MONEY_V2_COPY[l].back }}
+          base={appPath(l, "/finance/statement")}
+          view={{ query: { platform: "", period: "", currency: "" }, periods: [], detail: null, write: false, locale: l }}
+          locked
+        />
+      );
+    }
+    redirect(appPath(l, "/finance"));
+  }
   const group = groupSchema.safeParse(q);
   const accountId = account.id;
   const statements = await appDb().finStatement.findMany({ where: { accountId }, orderBy: { period: "desc" } });
@@ -57,6 +79,30 @@ export default async function StatementPage({
       : null;
   const base = appPath(l, "/finance/statement");
   const g = group.success ? group.data : null;
+  // APP-532 B: Conferência mensal v2 for v2 accounts (same queries, maths and server action as below).
+  const v2 = (await currentUiVersion()) === "v2" && pageReady("statement", toSearchParams(q));
+  const periodRows: StatementView["periods"] = statements.map((s) => {
+    const received = s.closedAt
+      ? Number(latestCash(s.history) ?? 0)
+      : (grouped.find((r) => r.platform === s.platform && r.currency === s.currency && r.earningPeriod === s.period)?._sum.amountCents ?? 0);
+    const diff = s.expectedCents - received;
+    const explained = explainedDifference(s.history, diff);
+    const money = (n: number) => new Intl.NumberFormat(l, { style: "currency", currency: s.currency }).format(n / 100);
+    return {
+      key: s.id,
+      href: base + "?" + new URLSearchParams({ platform: s.platform, period: s.period, currency: s.currency }),
+      title: `${s.platform} · ${s.period}`,
+      meta: [`${c.expected} ${money(s.expectedCents)}`, `${c.received} ${money(received)}`, `${c.explained} ${money(explained)}`],
+      outstanding: money(diff - explained),
+      closed: !!s.closedAt,
+      current: !!g && g.platform === s.platform && g.period === s.period && g.currency === s.currency,
+    };
+  });
+  const v2Back = { href: appPath(l, "/finance"), label: MONEY_V2_COPY[l].back };
+  const v2Query = { platform: q.platform ?? "", period: q.period ?? new Date().toISOString().slice(0, 7), currency: q.currency ?? account.financeCurrency };
+  if (v2 && !g) {
+    return <StatementScreen c={c} v={TOOLS_V2_COPY[l]} back={v2Back} base={base} view={{ query: v2Query, periods: periodRows, detail: null, write: ent.can("finance", "edit"), locale: l }} />;
+  }
 
   const header = (
     <>
@@ -183,6 +229,51 @@ export default async function StatementPage({
   const monthCash = entries.filter((e) => e.currency === g.currency && e.date >= first && e.date < end);
   const unassigned = entries.filter((e) => !e.earningPeriod && e.currency === g.currency);
   const day = (d: Date) => d.toISOString().slice(0, 10);
+
+  if (v2) {
+    const listDay = (d: Date) => fmtDate(d, "list", l, { timeZone: "UTC" });
+    const hrs = (min: number) => new Intl.NumberFormat(l, { maximumFractionDigits: 2 }).format(min / 60);
+    const view: StatementView = {
+      query: v2Query,
+      periods: periodRows,
+      write: editable,
+      locale: l,
+      detail: {
+        title: `${g.platform} · ${g.period}`,
+        currency: g.currency,
+        exists: !!s,
+        closed: !!s?.closedAt,
+        stats: {
+          expected: s ? fmt(s.expectedCents) : "—",
+          received: fmt(totals.received),
+          difference: s ? fmt(totals.difference) : "—",
+          explained: fmt(explained),
+          outstanding: s ? fmt(totals.difference - explained) : "—",
+        },
+        execution: `${hrs(totals.execution)} h · ${totals.executionRate === null ? "—" : fmt(totals.executionRate) + "/h"}`,
+        total: `${hrs(totals.minutes)} h · ${totals.totalRate === null ? "—" : fmt(totals.totalRate) + "/h"}`,
+        coverageWarn: !totals.minutes || hours.some((h) => !h.importCurrency),
+        otherCurrencyWarn: entries.some((e) => e.currency !== g.currency),
+        explanation: s?.explanation ?? null,
+        form: editable && !s?.closedAt ? { expected: s ? new Intl.NumberFormat(l, { useGrouping: false, maximumFractionDigits: 2 }).format(s.expectedCents / 100) : "", explained: new Intl.NumberFormat(l, { useGrouping: false, maximumFractionDigits: 2 }).format(explained / 100), explanation: s?.explanation ?? "" } : null,
+        unassigned: editable && s && !s.closedAt ? unassigned.map((e) => ({ id: e.id, text: `${listDay(e.date)} · ${fmt(e.amountCents)}` })) : null,
+        reminder: !!(editable && s && !s.closedAt),
+        closeMode: editable && s ? (s.closedAt ? "reopen" : "close") : null,
+        hidden: { ...g, locale: l },
+        linked: [
+          ...sessions.map((h) => ({ id: `s${h.id}`, date: listDay(h.date), text: `${h.minutes} min`, sub: h.timeKind ?? "" })),
+          ...receipts.map((e) => ({ id: `r${e.id}`, date: listDay(e.date), text: fmt(e.amountCents), sub: e.importOrigin ?? c.existing })),
+        ],
+        cash: { total: fmt(monthCash.reduce((n, e) => n + e.amountCents, 0)), rows: monthCash.map((e) => ({ id: e.id, date: listDay(e.date), text: fmt(e.amountCents) })) },
+        history: (Array.isArray(s?.history) ? s.history : []).flatMap((h, i) => {
+          if (!h || typeof h !== "object" || Array.isArray(h)) return [];
+          const action = h.mode === "close" ? c.hClose : h.mode === "reopen" ? c.hReopen : c.hAdjust;
+          return [{ key: String(i), action, at: `${String(h.at).replace("T", " ").slice(0, 16)} UTC`, who: account.name }];
+        }),
+      },
+    };
+    return <StatementScreen c={c} v={TOOLS_V2_COPY[l]} back={v2Back} base={base} view={view} />;
+  }
 
   return (
     <div className="flex max-w-4xl flex-col gap-4">

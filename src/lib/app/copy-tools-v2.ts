@@ -1,0 +1,179 @@
+import type { AppLocale } from "./copy";
+
+/**
+ * Copy for the v2 Dinheiro tool pages (APP-532 part B): only the words the v1 copies do not have. Each page keeps its own
+ * copy (VAULT_COPY, REPORT_COPY, YEAR_COPY, CALC_COPY, STATEMENT_COPY, the payout tool copy).
+ */
+export type ToolsV2Copy = {
+  /** One upsell for a paid tool on the free plan (R4, APP-523). */
+  locked: { trial: string; plan: string };
+  vault: {
+    newTitle: string;
+    editTitle: string;
+    total: string;
+    deleted: string;
+    activated: string;
+    suggestionNone: string;
+    lineName: string;
+    linePercent: string;
+    removeLine: string;
+    profileActions: string;
+    lines: string;
+  };
+  report: { monthsChart: string; more: string; yearNav: string; perHourLabel: string };
+  year: { preview: string };
+  calc: {
+    tabsLabel: string;
+    ranges: { d7: string; d30: string; d90: string };
+    rangeLabel: string;
+    chart: string;
+    simActions: string;
+    simDeleted: string;
+    best: string;
+    payField: string;
+    job: string;
+  };
+  payouts: { results: string; first: string };
+  statement: {
+    reviewTitle: string;
+    summaryLabel: string;
+    linkedCount: string;
+    closeHint: string;
+    cashTotal: string;
+    pasteMap: string;
+    pasteRows: string;
+    pasteRow: string;
+    hours: string;
+  };
+};
+
+const en: ToolsV2Copy = {
+  locked: { trial: "Try 7 days free", plan: "See Pro" },
+  vault: {
+    newTitle: "New set of percentages",
+    editTitle: "Edit set",
+    total: "Total {pct}%",
+    deleted: "Set deleted",
+    activated: "Now in use",
+    suggestionNone: "No suggestion for this country yet. Add your own lines.",
+    lineName: "Line {n}",
+    linePercent: "Percentage of line {n}",
+    removeLine: "Remove line {n}",
+    profileActions: "Actions for {name}",
+    lines: "Lines",
+  },
+  report: { monthsChart: "Paid income per month", more: "More", yearNav: "Year", perHourLabel: "real per hour" },
+  year: { preview: "Your year card" },
+  calc: {
+    tabsLabel: "Calculator",
+    ranges: { d7: "7 days", d30: "30 days", d90: "90 days" },
+    rangeLabel: "Period",
+    chart: "1 {base} in {quote}, last {days}: from {first} to {last}",
+    simActions: "Actions for {name}",
+    simDeleted: "Simulation deleted",
+    best: "Best",
+    payField: "Field",
+    job: "Job {n}",
+  },
+  payouts: { results: "What you keep, cheapest first", first: "Cheapest" },
+  statement: {
+    reviewTitle: "Check a month",
+    summaryLabel: "Month summary",
+    linkedCount: "{n} linked",
+    closeHint: "When the numbers match, close the month. You can reopen it later.",
+    cashTotal: "Total",
+    pasteMap: "Which column is which",
+    pasteRows: "Rows to import",
+    pasteRow: "Row {n}",
+    hours: "{h} h",
+  },
+};
+
+const pt: ToolsV2Copy = {
+  locked: { trial: "Experimentar 7 dias grátis", plan: "Ver o Pro" },
+  vault: {
+    newTitle: "Novo conjunto de percentagens",
+    editTitle: "Editar conjunto",
+    total: "Total {pct}%",
+    deleted: "Conjunto apagado",
+    activated: "Passou a ser o ativo",
+    suggestionNone: "Ainda não há sugestão para este país. Junta as tuas linhas.",
+    lineName: "Linha {n}",
+    linePercent: "Percentagem da linha {n}",
+    removeLine: "Tirar a linha {n}",
+    profileActions: "Ações de {name}",
+    lines: "Linhas",
+  },
+  report: { monthsChart: "Rendimento recebido por mês", more: "Mais", yearNav: "Ano", perHourLabel: "real por hora" },
+  year: { preview: "O cartão do teu ano" },
+  calc: {
+    tabsLabel: "Calculadora",
+    ranges: { d7: "7 dias", d30: "30 dias", d90: "90 dias" },
+    rangeLabel: "Período",
+    chart: "1 {base} em {quote}, últimos {days}: de {first} para {last}",
+    simActions: "Ações de {name}",
+    simDeleted: "Simulação apagada",
+    best: "Melhor",
+    payField: "Área",
+    job: "Vaga {n}",
+  },
+  payouts: { results: "O que te fica, do mais barato para o mais caro", first: "Mais barato" },
+  statement: {
+    reviewTitle: "Conferir um mês",
+    summaryLabel: "Resumo do mês",
+    linkedCount: "{n} associados",
+    closeHint: "Quando os números baterem certo, fecha o mês. Podes reabri-lo depois.",
+    cashTotal: "Total",
+    pasteMap: "Que coluna é qual",
+    pasteRows: "Linhas a importar",
+    pasteRow: "Linha {n}",
+    hours: "{h} h",
+  },
+};
+
+const es: ToolsV2Copy = {
+  locked: { trial: "Probar 7 días gratis", plan: "Ver Pro" },
+  vault: {
+    newTitle: "Nuevo conjunto de porcentajes",
+    editTitle: "Editar conjunto",
+    total: "Total {pct}%",
+    deleted: "Conjunto borrado",
+    activated: "Ahora es el activo",
+    suggestionNone: "Aún no hay sugerencia para este país. Añade tus líneas.",
+    lineName: "Línea {n}",
+    linePercent: "Porcentaje de la línea {n}",
+    removeLine: "Quitar la línea {n}",
+    profileActions: "Acciones de {name}",
+    lines: "Líneas",
+  },
+  report: { monthsChart: "Ingresos cobrados por mes", more: "Más", yearNav: "Año", perHourLabel: "real por hora" },
+  year: { preview: "La tarjeta de tu año" },
+  calc: {
+    tabsLabel: "Calculadora",
+    ranges: { d7: "7 días", d30: "30 días", d90: "90 días" },
+    rangeLabel: "Período",
+    chart: "1 {base} en {quote}, últimos {days}: de {first} a {last}",
+    simActions: "Acciones de {name}",
+    simDeleted: "Simulación borrada",
+    best: "Mejor",
+    payField: "Área",
+    job: "Oferta {n}",
+  },
+  payouts: { results: "Lo que te queda, de la más barata a la más cara", first: "La más barata" },
+  statement: {
+    reviewTitle: "Revisar un mes",
+    summaryLabel: "Resumen del mes",
+    linkedCount: "{n} asociados",
+    closeHint: "Cuando los números cuadren, cierra el mes. Puedes reabrirlo después.",
+    cashTotal: "Total",
+    pasteMap: "Qué columna es cuál",
+    pasteRows: "Filas a importar",
+    pasteRow: "Fila {n}",
+    hours: "{h} h",
+  },
+};
+
+export const TOOLS_V2_COPY: Record<AppLocale, ToolsV2Copy> = { en, pt, es };
+
+/** "{n} associados" → "3 associados". */
+export const fillCopy = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? `{${k}}`));

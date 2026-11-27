@@ -61,3 +61,25 @@ export async function deleteTaxProfile(id: string): Promise<R> {
   }
   return done();
 }
+
+const restoreSchema = profileSchema.extend({ id: z.string().min(1).max(40), active: z.boolean(), createdAt: z.string().datetime() });
+
+/**
+ * Undo of `deleteTaxProfile` (APP-532 B, v2 Cofre): recreates the same set — same id, lines, creation date (so the order
+ * stays) and active state. Refused when the id exists again or the account already has 3 sets.
+ */
+export async function restoreTaxProfile(input: z.input<typeof restoreSchema>): Promise<R> {
+  const a = await account();
+  if (!a) return { ok: false };
+  const p = restoreSchema.safeParse(input);
+  if (!p.success) return { ok: false };
+  if (await appDb().taxProfile.findUnique({ where: { id: p.data.id }, select: { id: true } })) return { ok: false };
+  const count = await appDb().taxProfile.count({ where: { accountId: a.id } });
+  if (count >= MAX_TAX_PROFILES) return { ok: false };
+  const active = p.data.active || count === 0;
+  await appDb().$transaction([
+    ...(active ? [appDb().taxProfile.updateMany({ where: { accountId: a.id }, data: { active: false } })] : []),
+    appDb().taxProfile.create({ data: { id: p.data.id, accountId: a.id, name: p.data.name, country: p.data.country, lines: p.data.lines, active, createdAt: new Date(p.data.createdAt) } }),
+  ]);
+  return done();
+}

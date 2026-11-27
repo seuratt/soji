@@ -42,21 +42,35 @@ export function readyOverride(search: string | URLSearchParams | null | undefine
 }
 
 /** Dinheiro's Ferramentas pages (APP-525): they show "← Dinheiro" in v2 once the Dinheiro page is live. */
-const MONEY_TOOLS = /^(?:\/(?:pt|es|en))?\/app\/(?:vault|report|year|calculator|payouts|finance\/statement)(?:\/|$)/;
+const MONEY_TOOLS = /^(?:\/(?:pt|es|en))?\/app\/(vault|report|year|calculator|payouts|finance\/statement)(?:\/|$)/;
 export function isMoneyToolPath(path: string): boolean {
   return MONEY_TOOLS.test(path);
+}
+
+/** The V2_PAGES key of a Ferramentas page ("/pt/app/finance/statement" → "statement"), or null. */
+export function moneyToolKey(path: string): V2PageKey | null {
+  const m = MONEY_TOOLS.exec(path);
+  if (!m) return null;
+  return (m[1] === "finance/statement" ? "statement" : m[1]) as V2PageKey;
 }
 
 /**
  * Secondary pages that are not one of the five destinations (APP-531, then APP-532). `true` once the v2 page is complete;
  * development: `?v2ready=billing`.
  */
-export type V2PageKey = "billing" | "settings" | "help" | "calendar";
+export type V2PageKey = "billing" | "settings" | "help" | "calendar" | "vault" | "report" | "year" | "calculator" | "payouts" | "statement";
 export const V2_PAGES: Readonly<Record<V2PageKey, boolean>> = {
   billing: true, // APP-531: Plano v2 (plan block by state, subscribe, founder seat, Pro+ and packs, last invoice)
   settings: true, // APP-532 A: Definições v2
   help: true, // APP-532 A: Ajuda v2 (articles, requests, conversation, new request)
   calendar: true, // APP-532 A: Agenda v2 (month grid, list, reminders)
+  // APP-532 B: the Dinheiro Ferramentas pages in v2 (own header with "← Dinheiro", library layout, same data and actions).
+  vault: true,
+  report: true,
+  year: true,
+  calculator: true,
+  payouts: true,
+  statement: true,
 };
 
 export function pageReady(key: V2PageKey, search?: string | URLSearchParams | null, env: string | undefined = process.env.NODE_ENV): boolean {

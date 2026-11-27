@@ -2505,3 +2505,126 @@
 .soji-app[data-ui="v2"] .v2-cal-wday-h > span:first-child::first-letter { text-transform: uppercase; }
 .soji-app[data-ui="v2"] .v2-cal-wday[data-today] .v2-cal-wday-h > span:first-child { color: var(--v2-brand-text); font-weight: 650; }
 .soji-app[data-ui="v2"] .v2-cal-wday > .v2-meta { margin: 0; }
+
+/* Dinheiro Ferramentas v2 (APP-532 B): shared bits for the tool pages. */
+.soji-app[data-ui="v2"] .v2-tools-pair { display: grid; gap: 0 20px; grid-template-columns: minmax(0, 1fr); }
+@container app (min-width: 900px) {
+  .soji-app[data-ui="v2"] .v2-tools-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+.soji-app[data-ui="v2"] .v2-kv { display: grid; gap: 6px; margin: 0; }
+.soji-app[data-ui="v2"] .v2-kv > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-kv dt { color: var(--v2-fg-2); min-width: 0; overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-kv dd { margin: 0; color: var(--v2-fg); text-align: right; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-kv .v2-kv-total { border-top: 1px solid var(--v2-border); padding-top: 6px; font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-kv .v2-kv-total dt { color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-kv--months { margin-top: 14px; }
+.soji-app[data-ui="v2"] .v2-tools-amount { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.soji-app[data-ui="v2"] .v2-tools-muted { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-tools-under { margin-top: 12px; }
+.soji-app[data-ui="v2"] .v2-tools-note { margin: 12px 0 0; }
+.soji-app[data-ui="v2"] .v2-tools-fieldset, .soji-app[data-ui="v2"] .v2-tools-lines { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.soji-app[data-ui="v2"] .v2-tools-fieldset { padding: 14px; border-radius: var(--v2-r-md); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-tools-fieldset > legend, .soji-app[data-ui="v2"] .v2-tools-lines > legend { float: left; width: 100%; margin-bottom: 4px; padding: 0; }
+.soji-app[data-ui="v2"] .v2-tools-suggest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.soji-app[data-ui="v2"] .v2-tools-suggest .v2-body { margin: 0; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-tools-line { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem auto; align-items: end; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-tools-line > :only-child, .soji-app[data-ui="v2"] .v2-tools-line > :nth-child(2):last-child { grid-column: span 1; }
+
+/* O teu ano v2. */
+.soji-app[data-ui="v2"] .v2-year { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; margin-top: 20px; }
+@container app (min-width: 900px) {
+  .soji-app[data-ui="v2"] .v2-year { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); }
+}
+.soji-app[data-ui="v2"] .v2-year-card { width: 100%; height: auto; border-radius: var(--v2-r-lg); border: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-year-side { display: grid; gap: 12px; }
+
+/* Calculadora v2. */
+.soji-app[data-ui="v2"] .v2-calc-tabs { margin-top: 20px; }
+.soji-app[data-ui="v2"] .v2-calc { display: grid; gap: 0 24px; grid-template-columns: minmax(0, 1fr); margin-top: 16px; align-items: start; }
+@container app (min-width: 1100px) {
+  .soji-app[data-ui="v2"] .v2-calc { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .soji-app[data-ui="v2"] .v2-calc-side > .v2-section:first-child { margin-top: 0; }
+}
+.soji-app[data-ui="v2"] .v2-calc-main { display: grid; gap: 12px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-calc-result { display: grid; gap: 4px; margin-bottom: 18px; padding: 14px; border-radius: var(--v2-r-md); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-calc-result .v2-body, .soji-app[data-ui="v2"] .v2-calc-result p { margin: 0; }
+.soji-app[data-ui="v2"] .v2-calc-result .v2-kv { margin-top: 10px; }
+.soji-app[data-ui="v2"] .v2-calc-kicker { text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-calc-big { font-size: 28px; line-height: 34px; font-weight: 650; color: var(--v2-fg); overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-calc-mid { font-size: 22px; line-height: 28px; font-weight: 650; color: var(--v2-fg); margin: 2px 0; }
+.soji-app[data-ui="v2"] .v2-calc-span { grid-column: 1 / -1; }
+.soji-app[data-ui="v2"] .v2-calc-base { max-width: 12rem; }
+.soji-app[data-ui="v2"] .v2-calc-job { display: grid; gap: 12px; padding: 14px 16px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-calc-job + .v2-calc-job { border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-calc-job[data-best] { background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-calc-job-head { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.soji-app[data-ui="v2"] .v2-calc-job-head > .v2-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-calc-job-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.soji-app[data-ui="v2"] .v2-calc-job-grid > :first-child { grid-column: 1 / -1; }
+@container app (min-width: 900px) {
+  .soji-app[data-ui="v2"] .v2-calc-job-grid { grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)); }
+  .soji-app[data-ui="v2"] .v2-calc-job-grid > :first-child { grid-column: auto; }
+}
+.soji-app[data-ui="v2"] .v2-calc-job-out { margin: 0; }
+.soji-app[data-ui="v2"] .v2-calc-fx { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
+.soji-app[data-ui="v2"] .v2-calc-swap { grid-column: 1 / -1; display: flex; justify-content: center; }
+@container app (min-width: 560px) {
+  .soji-app[data-ui="v2"] .v2-calc-fx { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr); }
+  .soji-app[data-ui="v2"] .v2-calc-swap { grid-column: auto; }
+}
+.soji-app[data-ui="v2"] .v2-calc-chart { display: grid; gap: 10px; margin-top: 18px; justify-items: start; }
+.soji-app[data-ui="v2"] .v2-calc-line { width: 100%; height: 140px; display: block; border-bottom: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-calc-pay { display: grid; gap: 2px; margin-top: 14px; }
+.soji-app[data-ui="v2"] .v2-calc-pay p { margin: 0; }
+.soji-app[data-ui="v2"] .v2-calc-save { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 12px; }
+.soji-app[data-ui="v2"] .v2-calc-save > :first-child { flex: 1 1 12rem; min-width: 0; }
+
+/* Formas de receber v2. */
+.soji-app[data-ui="v2"] .v2-pay-list { list-style: none; margin: 0; padding: 0; }
+.soji-app[data-ui="v2"] .v2-pay-item { display: grid; gap: 6px; padding: 16px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-pay-item + .v2-pay-item { border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-pay-item > p { margin: 0; }
+.soji-app[data-ui="v2"] .v2-pay-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.soji-app[data-ui="v2"] .v2-pay-keep { margin-left: auto; display: grid; justify-items: end; text-align: right; }
+.soji-app[data-ui="v2"] .v2-pay-value { font-size: 19px; line-height: 25px; font-weight: 650; color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-pay-notes { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.soji-app[data-ui="v2"] .v2-pay-links { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.soji-app[data-ui="v2"] .v2-pay-link { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; color: var(--v2-brand-text); text-decoration: underline; text-underline-offset: 3px; }
+.soji-app[data-ui="v2"] .v2-pay-foot { display: grid; gap: 4px; }
+.soji-app[data-ui="v2"] .v2-pay-foot p { margin: 0; }
+
+/* Conferência mensal v2. */
+.soji-app[data-ui="v2"] .v2-stmt-pick { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: end; }
+@container app (min-width: 700px) {
+  .soji-app[data-ui="v2"] .v2-stmt-pick { grid-template-columns: minmax(0, 1fr) 11rem 7rem auto; }
+}
+.soji-app[data-ui="v2"] .v2-stmt-pick-go { display: flex; }
+.soji-app[data-ui="v2"] .v2-stmt-remind { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.soji-app[data-ui="v2"] .v2-stmt-time { margin-top: 12px; }
+.soji-app[data-ui="v2"] .v2-stmt-warn { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-stmt-warn svg { flex: none; margin-top: 2px; }
+.soji-app[data-ui="v2"] .v2-stmt-expl { margin: 10px 0 0; padding: 12px 14px; border-radius: var(--v2-r-md); background: var(--v2-surface-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-stmt-close { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 20px; }
+.soji-app[data-ui="v2"] .v2-stmt-close .v2-meta { margin: 0; flex: 1 1 16rem; }
+.soji-app[data-ui="v2"] .v2-stmt-sheet { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.soji-app[data-ui="v2"] .v2-stmt-order { max-width: 20rem; }
+.soji-app[data-ui="v2"] .v2-stmt-map { margin: 0; padding: 0; border: 0; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-stmt-map > legend { margin-bottom: 8px; padding: 0; }
+.soji-app[data-ui="v2"] .v2-stmt-map-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.soji-app[data-ui="v2"] .v2-stmt-table-wrap { overflow-x: auto; border: 1px solid var(--v2-border); border-radius: var(--v2-r-md); }
+.soji-app[data-ui="v2"] .v2-stmt-table-wrap:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-stmt-table { width: 100%; border-collapse: collapse; }
+.soji-app[data-ui="v2"] .v2-stmt-table th { padding: 8px; text-align: left; font-weight: 600; background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-stmt-table td { padding: 6px 8px; border-top: 1px solid var(--v2-border); vertical-align: top; }
+.soji-app[data-ui="v2"] .v2-stmt-cell { min-width: 7rem; }
+.soji-app[data-ui="v2"] .v2-stmt-conv { display: block; margin-top: 2px; }
+.soji-app[data-ui="v2"] .v2-stmt-ok { margin: 0; color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-stmt-err { margin: 0; color: var(--v2-danger); }
+.soji-app[data-ui="v2"] .v2-stmt-status-empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+/* APP-532 B review: fields beside a button sit on one line (no field bottom margin); side-by-side sections align. */
+.soji-app[data-ui="v2"] :is(.v2-stmt-pick, .v2-stmt-remind, .v2-calc-save, .v2-tools-line) > .v2-field { margin-bottom: 0; }
+.soji-app[data-ui="v2"] .v2-tools-pair { margin-top: 28px; }
+.soji-app[data-ui="v2"] .v2-tools-pair > .v2-section { margin-top: 0; }
+.soji-app[data-ui="v2"] .v2-tools-pair:first-child { margin-top: 0; }
+.soji-app[data-ui="v2"] .v2-kv--months { margin-top: 0; }
+.soji-app[data-ui="v2"] .v2-bars + .v2-kv--months { margin-top: 14px; }

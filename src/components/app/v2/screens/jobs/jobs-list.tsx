@@ -10,6 +10,7 @@ import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import { COMPARE_MAX } from "@/lib/app/jobs-compare";
 import { JobRow } from "./job-row";
+import { useTipProps } from "@/components/app/v2/hooks/tips";
 
 type C = (typeof JOBS_COPY)["en"];
 
@@ -63,6 +64,8 @@ export type JobsListProps = {
 export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", onClearSelection }: JobsListProps) {
   const [limit, setLimit] = React.useState(JOBS_PAGE);
   const showSkeleton = useDelayedFlag(loading);
+  // APP-536: first visit to Vagas with ≥ 3 jobs that can be ticked → "compare up to 3" on the first row's checkbox.
+  const compareTip = useTipProps("compare-jobs", locale, { jobsVisible: loading ? 0 : jobs.length, jobsSelectable: !!selectable && !locked });
   // A new list (filters, search) starts at the first page again.
   const key = jobs.length > 0 ? `${jobs.length}:${jobs[0].slug}` : "0";
   const [seen, setSeen] = React.useState(key);
@@ -128,9 +131,10 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
         <>
       <div ref={listRef}>
       <List className="v2-stagger">
-        {page.map((j) => (
+        {page.map((j, i) => (
           <JobRow
             key={j.slug}
+            selectTip={i === 0 ? compareTip : undefined}
             job={j}
             c={c}
             locale={locale}

@@ -4,6 +4,8 @@ import * as React from "react";
 import { Row } from "@/components/app/v2/ui/row";
 import { Chip } from "@/components/app/v2/ui/chip";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
+import { Tip } from "@/components/app/v2/ui/tip";
+import type { TipBinding } from "@/components/app/v2/hooks/tips";
 import { EligibilityIcon, type EligibilityStatus } from "@/components/app/v2/ui/eligibility-icon";
 import { fmtRelative } from "@/lib/app/format";
 import { formatPay } from "@/lib/app/format-pay";
@@ -25,6 +27,8 @@ export type JobRowProps = {
   locked?: boolean;
   /** Pro and trial: compare checkbox on the left (APP-518 uses the selection). */
   selectable?: boolean;
+  /** APP-536: the "compare up to 3" tip, pointing at this row's checkbox (first row only). */
+  selectTip?: TipBinding;
   selected?: boolean;
   /** The selection is full (3) and this row is not in it. */
   selectDisabled?: boolean;
@@ -53,7 +57,7 @@ function Sep() {
   );
 }
 
-export function JobRow({ job, c, locale, now, locked, selectable, selected, selectDisabled, selectReasonId, onSelectedChange, onOpen, href }: JobRowProps) {
+export function JobRow({ job, c, locale, now, locked, selectable, selectTip, selected, selectDisabled, selectReasonId, onSelectedChange, onOpen, href }: JobRowProps) {
   const at = new Date(now);
   const pay = formatPay(job, locale);
   const early = job.earlyUntil && new Date(job.earlyUntil).getTime() > at.getTime();
@@ -109,7 +113,7 @@ export function JobRow({ job, c, locale, now, locked, selectable, selected, sele
     <EligibilityIcon status={ELIG[job.elig.status]} label={c.elig[job.elig.status]} />
   ) : null;
 
-  const leading =
+  const box =
     selectable && !locked ? (
       <Checkbox
         checked={!!selected}
@@ -119,6 +123,7 @@ export function JobRow({ job, c, locale, now, locked, selectable, selected, sele
         onCheckedChange={(v) => onSelectedChange?.(job.slug, v === true)}
       />
     ) : undefined;
+  const leading = box && selectTip ? <Tip {...selectTip} side="right" align="start">{box}</Tip> : box;
 
   return (
     <Row

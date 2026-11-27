@@ -10,6 +10,8 @@ import { Button } from "@/components/app/v2/ui/button";
 import { Segmented } from "@/components/app/v2/ui/segmented";
 import { Select } from "@/components/app/v2/ui/select";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/app/v2/ui/menu";
+import { Tip } from "@/components/app/v2/ui/tip";
+import { useTipProps } from "@/components/app/v2/hooks/tips";
 import { EmptyState } from "@/components/app/v2/ui/empty-state";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
 import { ActionRefused } from "@/components/app/v2/hooks/undoable";
@@ -87,6 +89,8 @@ export function MoneyMovementsView({
   const [leaving, setLeaving] = React.useState<string | null>(null);
   const [dialog, setDialog] = React.useState<EntryDialogState | null>(null);
   const [importing, setImporting] = React.useState(false);
+  // APP-536: first visit to Movimentos → "paste rows from your sheet" on the bar's ⋯ (only where pasting is allowed).
+  const pasteTip = useTipProps("paste-sheet", locale, {}, { enabled: canEdit });
   const listRef = React.useRef<HTMLDivElement>(null);
 
   const go = (patch: Record<string, string | null>, replace = false) => {
@@ -240,11 +244,13 @@ export function MoneyMovementsView({
           </Button>
         )}
         <Menu>
-          <MenuTrigger asChild>
-            <Button variant="icon" aria-label={c.more}>
-              <Ellipsis aria-hidden />
-            </Button>
-          </MenuTrigger>
+          <Tip {...pasteTip} side="bottom" align="end">
+            <MenuTrigger asChild>
+              <Button variant="icon" aria-label={c.more}>
+                <Ellipsis aria-hidden />
+              </Button>
+            </MenuTrigger>
+          </Tip>
           <MenuContent>
             {canEdit && (
               <MenuItem icon={<Plus />} className="v2-mov-add-item" onSelect={() => setDialog({ mode: "new" })}>

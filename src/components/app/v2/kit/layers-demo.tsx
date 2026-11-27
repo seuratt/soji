@@ -12,6 +12,7 @@ import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGrou
 import { toast } from "../ui/toast";
 import { CommandDialog, commandMatches, type CommandGroup } from "../ui/command-dialog";
 import { FloatingBar } from "../ui/floating-bar";
+import { Tip } from "../ui/tip";
 import { useUndoable } from "../hooks/use-undoable";
 import { useUrlLayer } from "../hooks/use-url-layer";
 
@@ -243,8 +244,29 @@ export function LayersDemo() {
         />
       </Section>
 
+      <TipDemo />
+
       <FloatingBarDemo />
     </div>
+  );
+}
+
+/** Tip (APP-536): a first-visit tip beside one control; in the App it opens once per account (useTipProps). */
+function TipDemo() {
+  const [open, setOpen] = React.useState(true);
+  return (
+    <Section title="Dica de primeira visita (Tip)" meta={open ? "aberta" : "fechada"}>
+      <div style={{ display: "flex", gap: 12, alignItems: "center", paddingBottom: open ? 96 : 0 }}>
+        <Tip open={open} onClose={() => setOpen(false)} text="Marca até 3 vagas para as comparar lado a lado." closeLabel="Percebi" side="bottom" align="start">
+          <Button variant="secondary">Comparar</Button>
+        </Tip>
+        {!open && (
+          <Button variant="ghost" onClick={() => setOpen(true)}>
+            Mostrar outra vez
+          </Button>
+        )}
+      </div>
+    </Section>
   );
 }
 

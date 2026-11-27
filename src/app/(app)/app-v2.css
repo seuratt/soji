@@ -1270,6 +1270,7 @@
   --v2-z-alert-scrim: 54;
   --v2-z-alert: 55;
   --v2-z-menu: 60;
+  --v2-z-tip: 70; /* APP-536: first-visit tips sit above menus, below toasts */
   --v2-z-toast: 80;
   --v2-toast-bg: #111114;
   --v2-toast-fg: #f7f7f8;
@@ -1385,6 +1386,41 @@
 .soji-app[data-ui="v2"] .v2-dialog-desc { margin: 8px 0 0; color: var(--v2-fg-2); }
 .soji-app[data-ui="v2"] .v2-dialog-f { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
 .soji-app[data-ui="v2"] .v2-alert .v2-dialog-desc { margin-bottom: 0; }
+
+/* APP-536 · Tip: small inverse popover beside one control (same inverse pair as the toast, AA in both themes). */
+.soji-app[data-ui="v2"] .v2-tip {
+  z-index: var(--v2-z-tip);
+  width: min(280px, calc(100vw - 24px));
+  padding: 12px 12px 8px 14px;
+  border-radius: 12px;
+  background: var(--v2-toast-bg);
+  color: var(--v2-toast-fg);
+  box-shadow: 0 12px 30px -8px rgba(0, 0, 0, .4);
+  font-size: 14px;
+  line-height: 20px;
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+.soji-app[data-ui="v2"] .v2-tip[data-state="open"] { animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-tip-text { margin: 0; }
+.soji-app[data-ui="v2"] .v2-tip-ok {
+  display: block;
+  min-height: 32px;
+  margin: 4px -6px 0 auto;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--v2-r-sm);
+  background: transparent;
+  color: var(--v2-toast-action);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-tip-ok:hover { background: var(--v2-toast-action-hover); }
+.soji-app[data-ui="v2"] .v2-tip-ok:active { background: var(--v2-toast-action-hover); transform: scale(.97); }
+.soji-app[data-ui="v2"] .v2-tip-ok:focus-visible { outline: 2px solid var(--v2-toast-action); outline-offset: 1px; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-tip-ok { min-height: 44px; }
+.soji-app[data-ui="v2"] .v2-tip-arrow { fill: var(--v2-toast-bg); }
 
 /* Menu */
 .soji-app[data-ui="v2"] .v2-menu {

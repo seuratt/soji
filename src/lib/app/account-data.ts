@@ -69,7 +69,7 @@ export const ACCOUNT_TABLES = [
 export async function exportAccount(accountId: string) {
   const acc = await appDb().academyLearner.findUnique({
     where: { id: accountId },
-    select: { entryJobSlug: true, trialCoverage: true, email: true, name: true, locale: true, timezone: true, plan: true, createdAt: true, emailVerifiedAt: true, newsletterOptIn: true, emailPrefs: true, trialUsedAt: true, currentPeriodEnd: true, cvAiConsentAt: true },
+    select: { entryJobSlug: true, trialCoverage: true, email: true, name: true, locale: true, timezone: true, plan: true, createdAt: true, emailVerifiedAt: true, newsletterOptIn: true, emailPrefs: true, uiTips: true, trialUsedAt: true, currentPeriodEnd: true, cvAiConsentAt: true },
   });
   const [profile, cvFile, experiences, education, skills, certificates, cvVersions, applications, alerts, notifications, simulations, subscription, finance, statements, goals, weeklyMatches, aiRequests, jobPreps, works, reminders, reminderCategories, reminderOccurrences, platforms, sessions, pulses, taxProfiles, interviews, credits, humanReviews, trialNotices, cancelReasons, feedback, jobReports, academyModules, academySteps, academyAttempts, academyCertificates, supportTickets, invitations, proGrants, billing, serviceMessages, subscriptionChanges] = await Promise.all([
     appDb().proProfile.findUnique({ where: { accountId } }),
@@ -278,7 +278,7 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.academyAttempt.updateMany({ where: { learnerId: accountId }, data: { answers: null } }),
     client.academyLearner.update({
       where: { id: accountId },
-      data: { email: `deleted-${accountId}@deleted.invalid`, name: "", ...(!postgres ? { passwordHash: null } : {}), deletedAt: new Date(), entryJobSlug:null, trialCoverage:null, newsletterOptIn: false, src: null, emailPrefs: appDbNull(), plan: "FREE", stripeSubId: null, proGrantEndsAt: null, calendarToken: null, publicSlug: null, publicOn: false, publicIndex: false },
+      data: { email: `deleted-${accountId}@deleted.invalid`, name: "", ...(!postgres ? { passwordHash: null } : {}), deletedAt: new Date(), entryJobSlug:null, trialCoverage:null, newsletterOptIn: false, src: null, emailPrefs: appDbNull(), uiTips: appDbNull(), plan: "FREE", stripeSubId: null, proGrantEndsAt: null, calendarToken: null, publicSlug: null, publicOn: false, publicIndex: false },
     }),
   ];
   if (postgres) {

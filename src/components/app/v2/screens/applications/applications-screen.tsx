@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTipProps } from "@/components/app/v2/hooks/tips";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, Columns3, Download, List as ListIcon, MessagesSquare, Plus, Search, Upload } from "lucide-react";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
@@ -242,6 +243,9 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
 
   const counts = funnelChipCounts(list);
   const groups = groupApplications(list, query);
+  // APP-536: "change the status here" on the first visible row's status button (list view, first time with an application).
+  const firstRowId = boardMode ? null : (groups.find((g) => isOpen(g.key))?.rows[0]?.id ?? null);
+  const statusTip = useTipProps("status-menu", locale, { applications: firstRowId ? 1 : 0 });
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
   const active = list.filter((r) => !CLOSED_APPLICATION_STATUSES.includes(r.status)).length;
 
@@ -562,6 +566,7 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
                         onRemove={onRemove}
                         onOpenJob={(href) => router.push(href)}
                         onOpen={(row) => panel.open(row.id)}
+                        statusTip={r.id === firstRowId ? statusTip : undefined}
                       />
                     ))}
                   </List>

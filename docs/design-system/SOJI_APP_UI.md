@@ -128,6 +128,7 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 | `--v2-z-dialog-scrim` / `--v2-z-dialog` | 50 / 51 | `Dialog` e o seu fundo (escurece um painel aberto por baixo) |
 | `--v2-z-alert-scrim` / `--v2-z-alert` | 54 / 55 | `AlertDialog` e o seu fundo (por cima de painel e diálogo) |
 | `--v2-z-menu` / `--v2-z-toast` | 60 / 80 | Menus e avisos. Ordem: painel < diálogo < alerta < menu < aviso (APP-532 D) |
+| `--v2-z-tip` | 70 | Dicas de primeira visita (`Tip`, APP-536): por cima dos menus, por baixo dos avisos |
 
 **Superfícies estáticas nunca têm sombra.** Na escala de espaço: 28 px entre secções, 10 px entre o título de secção e o conteúdo, e 16 px de padding horizontal nas linhas.
 
@@ -668,6 +669,16 @@ import { FloatingBar } from "@/components/app/v2/ui/floating-bar";
 - **Botões dentro:** `ghost` e `icon` leem na cor do fundo da página; `secondary` é um botão cheio com `--v2-bg`; desligados com fundo translúcido. Anuncia as mudanças com um texto `aria-live` teu, dentro da barra.
 - **Quando usar:** ações sobre uma seleção de vários itens (comparar vagas; no futuro, mover várias candidaturas). **Quando não usar:** a ação principal do ecrã (é o `PageHeader`) ou avisos (é o `toast`).
 
+#### Tip · `v2/ui/tip.tsx` · APP-536
+```tsx
+const tip = useTipProps("compare-jobs", locale, { jobsVisible: jobs.length, jobsSelectable: true });
+<Tip {...tip} side="right" align="start"><Checkbox … /></Tip>
+```
+- **O que é:** uma dica pequena, inversa (fundo e texto do aviso, AA nos dois temas), de 280 px, ao lado de **um** controlo, mostrada **uma vez por conta** para o ensinar. Seta para o alvo, texto até 12 palavras e um "Percebi" (`--v2-toast-action`, 44 px no telemóvel).
+- **Comportamento:** `role="dialog"` não modal que **não tira o foco** (a página continua a funcionar); o texto é anunciado pela região `role="status"` do `TipsProvider`. Fecha com "Percebi", Esc, um clique no alvo ou fora — qualquer fecho conta como vista. Entra com `v2-pop` em `--v2-dur-quick`; com reduzir movimento, aparece.
+- **Colocação:** `side`/`align` escolhidos para nunca tapar o alvo nem o primário da página; o Radix vira de lado se não houver espaço (`collisionPadding` 12).
+- **Quem decide quando abre:** `useTip` / `useTipProps` (§6) e o `TipsProvider` do shell. **Quando não usar:** explicações longas ou de vários passos (não há tours), avisos de erro (é o `toast`), ou ajuda permanente (é o texto `meta` do campo).
+
 <a id="vazios"></a>
 #### Trial · `v2/trial/trial-dialog.tsx` · APP-523
 ```tsx
@@ -797,6 +808,7 @@ Moldura das páginas de autenticação (entrar, criar conta, repor password, nov
 | Hook | Para quê |
 |---|---|
 | `useUndoable()` | `run({ do, undo, message, undoneMessage?, errorMessage?, undoErrorMessage?, focusAfter? })`. A ação real corre logo e o aviso tem Desfazer, que chama a ação inversa uma só vez. Se a ação falhar, o aviso de erro tem "Tentar outra vez". **Recusas** (APP-519): quando o servidor recusa por um motivo que repetir não resolve (mudou entretanto, limite do plano, duplicado), `do` ou `undo` lançam `ActionRefused(mensagem)` (de `v2/hooks/undoable.ts`): o aviso mostra essa frase **sem** botão de repetir. Os outros erros (rede, 500) mantêm "Tentar outra vez" / Desfazer, com `errorMessage` / `undoErrorMessage` ("Sem ligação. Tenta outra vez."). `focusAfter` indica para onde vai o foco quando a linha desaparece (a seguinte ou a anterior); `focusAfterUndo` (APP-520 QA I2) para onde vai depois de um Desfazer bem-sucedido (a linha ou o cartão reposto, procurado depois da pintura seguinte, quando já voltou ao DOM). |
+| `useTip(id, ctx?, { enabled? })` / `useTipProps(id, locale, ctx?, opts?)` · `v2/hooks/tips.tsx` (APP-536) | Pede uma dica de primeira visita. `ctx` diz o que a página sabe (`jobsVisible`, `jobsSelectable`, `applications`); a regra pura `tipEligible` (em `src/lib/app/ui-tips.ts`, testada) decide se pode aparecer, e o `TipsProvider` (montado pelo shell com o que a conta já viu, `AcademyLearner.uiTips.seen`) garante **uma vez por conta** e **no máximo uma por visita** (a dica da página ganha à do shell, `TIP_PRIORITY`). Dicas de atalhos de teclado (N, ⌘K) só num computador com rato (`useKeyboardDevice`). Fechar chama a action `markTip(id)` (só ids de `TIP_IDS`). Os contadores de visitas a Hoje e de sessões ficam no `localStorage` (`soji.v2.tips.<conta>`), por isso nunca há uma escrita por página vista. `useTipProps` devolve as props de `<Tip>` com o texto de `TIPS_COPY` (`src/lib/app/copy-tips-v2.ts`). As 5 dicas: "N para registar" (2.ª visita a Hoje, no Registar da sidebar), "Compara até 3 vagas" (1.ª vez em Vagas com ≥ 3 vagas, na checkbox da 1.ª linha), "Muda o estado aqui" (1.ª candidatura, no botão de estado da 1.ª linha), "Cola da tua folha" (1.ª vez em Movimentos, no ⋯ da barra) e "⌘K" (3.ª sessão, na pesquisa do topo). |
 | `useUrlLayer(param, { shallow? })` | Guarda no URL se uma camada está aberta (`?job=`, `?app=`). Devolve `{ value, isOpen, open, close, onOpenChange }`. O botão voltar fecha a camada, e uma ligação direta abre-a. Com o painel já aberto noutro id, `open` substitui a entrada (voltar continua a fechar o painel); `remove()` tira o parâmetro sem entrada no histórico (ligação para um objeto que não existe). Com `shallow: true` (APP-517) abre e fecha com `history.pushState` / `back` / `replaceState`, sem ida ao servidor: usar quando a página já tem os dados para começar a camada (o painel da vaga abre com os dados da linha e carrega o resto). Sem `shallow`, o router volta a pedir a página ao servidor em cada abrir e fechar. |
 | `useCountUp(value, { format? })` | Número que anima do valor anterior para o novo. Na primeira pintura já está no valor final. |
 | `useDelayedFlag(isLoading, 300)` | Fica `true` só se a carga passar o tempo indicado. Serve para não piscar skeletons. |

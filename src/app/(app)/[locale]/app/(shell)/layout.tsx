@@ -9,6 +9,8 @@ import { safeNext } from "@/lib/app/auth-helpers";
 import { AppShell } from "@/components/app/app-shell";
 import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { currentAccess } from "@/lib/app/entitlements-server";
+import { createHash } from "node:crypto";
+import { readUiTips } from "@/lib/app/ui-tips";
 import { FEATURES } from "@/lib/app/entitlements";
 import { appLogout } from "@/app/actions/app-auth";
 import { academyVisible } from "@/lib/academy/gate";
@@ -102,6 +104,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
               }
         }
         counts={{ applications: active, jobsNew: ent.can("alerts", "view") }}
+        tips={{ seen: readUiTips(account.uiTips).seen, accountKey: createHash("sha256").update(account.id).digest("hex").slice(0, 16) }}
         hidden={hidden}
         hiddenTabs={hidden}
         ready={ready}

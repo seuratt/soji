@@ -7,6 +7,7 @@ import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { REPORT_COPY } from "@/lib/app/copy-report";
 import { loadAnnualReport } from "@/lib/app/annual-report";
 import { formatMoney, intlLocale } from "@/lib/app/money";
+import { fmtHours, fmtPercent } from "@/lib/app/format";
 import { CardShell } from "@/components/app/card-shell";
 import { KpiTile } from "@/components/app/kpi-tile";
 import { LockedPreview } from "@/components/app/states";
@@ -72,7 +73,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           expenses: m(r.expensesCents),
           net: m(r.netCents),
           hours: new Intl.NumberFormat(intlLocale(l), { maximumFractionDigits: 1 }).format(hours),
-          aside: r.asideCents != null ? `${c.aside.replace("{pct}", String(r.asidePercent))}: ${m(r.asideCents)}` : null,
+          aside: r.asideCents != null ? `${c.aside.replace("{pct}", fmtPercent(r.asidePercent ?? 0, l))}: ${m(r.asideCents)}` : null,
           empty: r.paidCents === 0 && r.expensesCents === 0,
           platforms: r.platforms.map((p) => ({
             key: p.platform,
@@ -80,6 +81,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
             paid: m(p.paidCents),
             perHour: p.perHourCents == null ? null : m(p.perHourCents),
             perHourTitle: p.perHourReason === "missing_fx" ? (REAL_HOURLY_MISSING_FX[l] ?? REAL_HOURLY_MISSING_FX.en) : undefined,
+            hours: p.minutes > 0 ? fmtHours(p.minutes, l) : null,
           })),
           months: r.months.map((x) => {
             const d = new Date(`${x.month}-15T12:00:00Z`);
@@ -127,7 +129,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
         <KpiTile label={c.paid} value={m(r.paidCents)} caption={r.pendingCents ? `${c.pending}: ${m(r.pendingCents)}` : undefined} />
         <KpiTile label={c.expenses} value={m(r.expensesCents)} />
         <KpiTile label={c.net} value={m(r.netCents)} />
-        <KpiTile label={c.hours} value={String(hours)} caption={r.asideCents != null ? `${c.aside.replace("{pct}", String(r.asidePercent))}: ${m(r.asideCents)}` : undefined} />
+        <KpiTile label={c.hours} value={String(hours)} caption={r.asideCents != null ? `${c.aside.replace("{pct}", fmtPercent(r.asidePercent ?? 0, l))}: ${m(r.asideCents)}` : undefined} />
       </div>
       {r.paidCents === 0 && r.expensesCents === 0 ? (
         <p className="rounded-xl border border-dashed bg-card px-4 py-8 text-center text-sm text-muted-foreground">{c.none}</p>

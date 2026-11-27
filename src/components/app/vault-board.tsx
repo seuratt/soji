@@ -1,6 +1,6 @@
 "use client";
 
-import { parseMoneyInput } from "@/lib/app/format";
+import { fmtPercent, parseMoneyInput } from "@/lib/app/format";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -248,7 +248,7 @@ function ProfileEditor({
         {sug && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>
-              {c.suggestion.replace("{pct}", pct(sug.total)).replace("{regime}", sug.regime).replace("{year}", String(sug.taxYear))}{" "}
+              {c.suggestion.replace("{pct}", fmtPercent(sug.total, locale)).replace("{regime}", sug.regime).replace("{year}", String(sug.taxYear))}{" "}
               <span className="text-muted-foreground">({sug.lines.map((l) => `${l.name ?? l.id} ${pct(l.percent)}%`).join(" · ")})</span>
             </span>
             <Button type="button" size="sm" variant="outline" onClick={() => setLines(sug.lines.map((l) => ({ name: (l.name ?? l.id).slice(0, 40), percent: String(l.percent) })))}>

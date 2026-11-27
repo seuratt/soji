@@ -52,7 +52,7 @@ const en: ToolsV2Copy = {
   vault: {
     newTitle: "New set of percentages",
     editTitle: "Edit set",
-    total: "Total {pct}%",
+    total: "Total {pct}",
     deleted: "Set deleted",
     activated: "Now in use",
     suggestionNone: "No suggestion for this country yet. Add your own lines.",
@@ -62,7 +62,7 @@ const en: ToolsV2Copy = {
     profileActions: "Actions for {name}",
     lines: "Lines",
   },
-  report: { monthsChart: "Paid income per month", more: "More", yearNav: "Year", perHourLabel: "real per hour" },
+  report: { monthsChart: "Paid income per month", more: "More", yearNav: "Year", perHourLabel: "{v} real per hour" },
   year: { preview: "Your year card" },
   calc: {
     tabsLabel: "Calculator",
@@ -94,7 +94,7 @@ const pt: ToolsV2Copy = {
   vault: {
     newTitle: "Novo conjunto de percentagens",
     editTitle: "Editar conjunto",
-    total: "Total {pct}%",
+    total: "Total {pct}",
     deleted: "Conjunto apagado",
     activated: "Passou a ser o ativo",
     suggestionNone: "Ainda não há sugestão para este país. Junta as tuas linhas.",
@@ -104,7 +104,7 @@ const pt: ToolsV2Copy = {
     profileActions: "Ações de {name}",
     lines: "Linhas",
   },
-  report: { monthsChart: "Rendimento recebido por mês", more: "Mais", yearNav: "Ano", perHourLabel: "real por hora" },
+  report: { monthsChart: "Rendimento recebido por mês", more: "Mais", yearNav: "Ano", perHourLabel: "{v} por hora real" },
   year: { preview: "O cartão do teu ano" },
   calc: {
     tabsLabel: "Calculadora",
@@ -136,7 +136,7 @@ const es: ToolsV2Copy = {
   vault: {
     newTitle: "Nuevo conjunto de porcentajes",
     editTitle: "Editar conjunto",
-    total: "Total {pct}%",
+    total: "Total {pct}",
     deleted: "Conjunto borrado",
     activated: "Ahora es el activo",
     suggestionNone: "Aún no hay sugerencia para este país. Añade tus líneas.",
@@ -146,7 +146,7 @@ const es: ToolsV2Copy = {
     profileActions: "Acciones de {name}",
     lines: "Líneas",
   },
-  report: { monthsChart: "Ingresos cobrados por mes", more: "Más", yearNav: "Año", perHourLabel: "real por hora" },
+  report: { monthsChart: "Ingresos cobrados por mes", more: "Más", yearNav: "Año", perHourLabel: "{v} real por hora" },
   year: { preview: "La tarjeta de tu año" },
   calc: {
     tabsLabel: "Calculadora",

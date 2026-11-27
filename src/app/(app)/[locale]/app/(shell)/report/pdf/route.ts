@@ -1,5 +1,6 @@
 import { accountYear } from "@/lib/app/periods";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { fmtPercent } from "@/lib/app/format";
 import { requireApp } from "@/lib/app/gate";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale } from "@/lib/app/copy";
@@ -42,7 +43,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ locale: 
     [c.expenses, m(r.expensesCents)],
     [c.net, m(r.netCents)],
     [c.hours, String(Math.round(r.minutes / 6) / 10)],
-    ...(r.asideCents != null ? [[c.aside.replace("{pct}", String(r.asidePercent)), m(r.asideCents)]] : []),
+    ...(r.asideCents != null ? [[c.aside.replace("{pct}", fmtPercent(r.asidePercent ?? 0, l)), m(r.asideCents)]] : []),
   ] as [string, string][]) {
     text(label, 50);
     right(value, 300, 10, bold);

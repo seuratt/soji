@@ -11,7 +11,7 @@ import { PageTabs } from "@/components/app/v2/ui/page-tabs";
 import { EmptyState } from "@/components/app/v2/ui/empty-state";
 import { BarChart, barChartSummary } from "@/components/app/v2/ui/bar-chart";
 import type { REPORT_COPY } from "@/lib/app/copy-report";
-import type { ToolsV2Copy } from "@/lib/app/copy-tools-v2";
+import { fillCopy, type ToolsV2Copy } from "@/lib/app/copy-tools-v2";
 import { ToolPage } from "./tool-shell";
 
 type C = (typeof REPORT_COPY)["en"];
@@ -27,7 +27,7 @@ export type ReportView = {
   hours: string;
   aside: string | null;
   empty: boolean;
-  platforms: { key: string; name: string; paid: string; perHour: string | null; perHourTitle?: string }[];
+  platforms: { key: string; name: string; paid: string; perHour: string | null; perHourTitle?: string; hours: string | null }[];
   months: { key: string; label: string; short: string; cents: number; text: string; current: boolean }[];
   currencies: string | null;
   note: string;
@@ -95,13 +95,8 @@ export function ReportScreen({
                     <Row
                       key={p.key}
                       title={p.name}
-                      meta={p.paid}
-                      trailing={
-                        <span className="v2-tools-amount" title={p.perHourTitle}>
-                          <span className="num">{p.perHour ?? "—"}</span>
-                          <span className="v2-caption">{v.report.perHourLabel}</span>
-                        </span>
-                      }
+                      meta={[<span key="h" className="num" title={p.perHourTitle}>{fillCopy(v.report.perHourLabel, { v: p.perHour ?? "—" })}</span>, ...(p.hours ? [<span key="m" className="num">{p.hours}</span>] : [])]}
+                      trailing={<span className="v2-label num">{p.paid}</span>}
                     />
                   ))}
                 </List>

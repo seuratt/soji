@@ -22,3 +22,13 @@ describe("calcValue (APP-532 B)", () => {
     expect(calcLimit("unknown")).toBeUndefined();
   });
 });
+
+import { fmtPercent } from "./format";
+describe("fmtPercent (APP-532 B review)", () => {
+  it("formats percentages in the person's language", () => {
+    // Whatever spacing the locale's Intl rules use; the decimal separator is the language's one.
+    expect(fmtPercent(40.5, "pt")).toMatch(/^40,5\s?%$/);
+    expect(fmtPercent(40.5, "en")).toBe("40.5%");
+    expect(fmtPercent(13, "es")).toMatch(/^13\s?%$/);
+  });
+});

@@ -18,7 +18,7 @@ import { toast } from "@/components/app/v2/ui/toast";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
 import { activateTaxProfile, deleteTaxProfile, restoreTaxProfile, saveTaxProfile } from "@/app/actions/app-vault";
 import { setAside, vaultSuggestion } from "@/lib/tools/calc";
-import { fmtMoney, parseMoneyInput } from "@/lib/app/format";
+import { fmtMoney, fmtPercent, parseMoneyInput } from "@/lib/app/format";
 import { fillCopy, type ToolsV2Copy } from "@/lib/app/copy-tools-v2";
 import type { VAULT_COPY } from "@/lib/app/copy-vault";
 import { ToolPage } from "./tool-shell";
@@ -187,7 +187,7 @@ export function VaultScreen({
                 leading={<RowIcon icon={<Landmark />} tone={p.active ? "ok" : "neutral"} />}
                 title={p.name}
                 onClick={canEdit ? () => setEditing(p) : undefined}
-                meta={[...(p.active ? [<Chip key="a" tone="ok" size="sm">{c.active}</Chip>] : []), `${p.lines.map((l) => `${l.name} ${pctFmt(locale, l.percent)}%`).join(" · ")}`, fillCopy(v.vault.total, { pct: pctFmt(locale, totalPct(p.lines)) })]}
+                meta={[...(p.active ? [<Chip key="a" tone="ok" size="sm">{c.active}</Chip>] : []), `${p.lines.map((l) => `${l.name} ${fmtPercent(l.percent, locale)}`).join(" · ")}`, fillCopy(v.vault.total, { pct: fmtPercent(totalPct(p.lines), locale) })]}
                 hoverActions={
                   canEdit ? (
                     <Menu>
@@ -322,8 +322,8 @@ function SetDialog({
             {sug ? (
               <div className="v2-tools-suggest">
                 <p className="v2-body">
-                  {c.suggestion.replace("{pct}", pctFmt(locale, sug.total)).replace("{regime}", sug.regime).replace("{year}", String(sug.taxYear))}{" "}
-                  <span className="v2-tools-muted">({sug.lines.map((l) => `${l.name ?? l.id} ${pctFmt(locale, l.percent)}%`).join(" · ")})</span>
+                  {c.suggestion.replace("{pct}", fmtPercent(sug.total, locale)).replace("{regime}", sug.regime).replace("{year}", String(sug.taxYear))}{" "}
+                  <span className="v2-tools-muted">({sug.lines.map((l) => `${l.name ?? l.id} ${fmtPercent(l.percent, locale)}`).join(" · ")})</span>
                 </p>
                 <Button type="button" variant="secondary" size="sm" onClick={() => setLines(sug.lines.map((l) => ({ name: (l.name ?? l.id).slice(0, 40), percent: pctFmt(locale, l.percent) })))}>
                   {c.apply}

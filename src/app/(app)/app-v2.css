@@ -512,6 +512,8 @@
 
 /* Section: heading + optional meta/action, no frame. 28 px between sections, 10 px to the content. */
 .soji-app[data-ui="v2"] .v2-section { margin-top: 28px; min-width: 0; }
+/* Anchored sections (`/profile#cvs`) and anything marked `data-v2-anchor` land below the sticky top bar (APP-530 QA I3). */
+.soji-app[data-ui="v2"] :is(.v2-section[id], [data-v2-anchor]) { scroll-margin-top: calc(var(--v2-top-h, 56px) + 16px); }
 .soji-app[data-ui="v2"] .v2-section:first-child { margin-top: 0; }
 .soji-app[data-ui="v2"] .v2-section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-section-title { flex: 1; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

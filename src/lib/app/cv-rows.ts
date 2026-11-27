@@ -72,3 +72,20 @@ export function cvAiBlock(ai: AiState, v: Pick<VersionRow, "reviewable" | "ai">)
 export function cvDisplayLabel(label: string, preparedLabel: string): string {
   return label.replace(/^\s*market\s*match\s*(·|-|:)?\s*/i, `${preparedLabel} · `).replace(/ · $/, "");
 }
+
+/**
+ * Name of a duplicate: "Nome (2)", then "Nome (3)"… — the next free number among the account's names (APP-530 QA M4),
+ * never "Nome (2) (2)". Capped at 80 characters (the column), keeping the suffix.
+ */
+export function nextCopyLabel(label: string, existing: readonly string[]): string {
+  const base = label.replace(/\s*\((\d+)\)\s*$/, "").trim() || label.trim();
+  const esc = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`^${esc}(?:\\s*\\((\\d+)\\))?$`);
+  let max = 1;
+  for (const name of existing) {
+    const m = re.exec(name.trim());
+    if (m) max = Math.max(max, m[1] ? Number(m[1]) : 1);
+  }
+  const suffix = ` (${max + 1})`;
+  return base.slice(0, 80 - suffix.length) + suffix;
+}

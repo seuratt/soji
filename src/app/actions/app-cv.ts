@@ -12,6 +12,7 @@ import { loadScoreCtx, scoreFields } from "@/lib/app/cv-score-ctx";
 import { isCvTemplate } from "@/lib/cv/pdf";
 import { isCvDocLocale, normalizeOrder } from "@/lib/cv/cv-options";
 import type { CvDoc } from "@/lib/cv/render";
+import { nextCopyLabel } from "@/lib/app/cv-rows";
 
 /** CV versions (APP-063). Writing needs `cvVersions:edit` (paid plans); every action checks the row belongs to the account. */
 export type CvResult = { ok: true; id?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "limit" };
@@ -55,9 +56,10 @@ export async function duplicateVersion(id: string): Promise<CvResult> {
   if (typeof account === "string") return { ok: false, error: account };
   const v = await appDb().cvVersion.findFirst({ where: { id, accountId: account.id } });
   if (!v) return { ok: false, error: "not_found" };
-  if ((await appDb().cvVersion.count({ where: { accountId: account.id } })) >= MAX_VERSIONS) return { ok: false, error: "limit" };
+  const names = (await appDb().cvVersion.findMany({ where: { accountId: account.id }, select: { label: true } })).map((x) => x.label);
+  if (names.length >= MAX_VERSIONS) return { ok: false, error: "limit" };
   const row = await appDb().cvVersion.create({
-    data: { accountId: account.id, label: `${v.label} (2)`.slice(0, 80), source: "MANUAL", locale: v.locale, doc: v.doc as object, template: v.template, score: v.score, scoreAt: v.scoreAt },
+    data: { accountId: account.id, label: nextCopyLabel(v.label, names), source: "MANUAL", locale: v.locale, doc: v.doc as object, template: v.template, score: v.score, scoreAt: v.scoreAt },
   });
   return done(row.id);
 }

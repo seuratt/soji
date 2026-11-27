@@ -5,6 +5,9 @@ import { buildDocx, cvDocSchema } from "@/lib/app/cv-doc";
 import { buildCvPdf, isCvTemplate } from "@/lib/cv/pdf";
 import { cvSectionLabels, docToText, type CvDoc } from "@/lib/cv/render";
 import { normalizeOrder } from "@/lib/cv/cv-options";
+import { appLocale } from "@/lib/app/copy";
+import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
+import { cvDisplayLabel } from "@/lib/app/cv-rows";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +32,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ locale: 
   const contact = { name: account.name || undefined, email: account.email };
   const labels = cvSectionLabels(v.locale);
   const order = normalizeOrder(v.sectionOrder);
-  const base = `${(account.name || "cv").replace(/[^\p{L}\p{N}]+/gu, "-")}-${v.label.replace(/[^\p{L}\p{N}]+/gu, "-")}`.replace(/^-+|-+$/g, "").slice(0, 80) || "cv";
+  // Weekly "Market Match · …" names come out as "Preparado com IA · …" in files and the PDF title too (APP-530 QA M2).
+  const label = cvDisplayLabel(v.label, CV_V2_COPY[appLocale(account.locale)].source.MM_WEEKLY);
+  const base = `${(account.name || "cv").replace(/[^\p{L}\p{N}]+/gu, "-")}-${label.replace(/[^\p{L}\p{N}]+/gu, "-")}`.replace(/^-+|-+$/g, "").slice(0, 80) || "cv";
   const q = new URL(req.url).searchParams;
   const format = q.get("format") ?? "pdf";
   const asked = q.get("template");
@@ -45,6 +50,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ locale: 
     const bytes = buildDocx(doc, contact, labels, template, order);
     return new Response(Buffer.from(bytes), { headers: headers("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx") });
   }
-  const pdf = await buildCvPdf(doc, contact, { mode: "final", country: p?.country ?? "", title: v.label, template, labels, order });
+  const pdf = await buildCvPdf(doc, contact, { mode: "final", country: p?.country ?? "", title: label, template, labels, order });
   return new Response(Buffer.from(pdf), { headers: headers("application/pdf", "pdf") });
 }

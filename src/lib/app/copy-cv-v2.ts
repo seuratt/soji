@@ -26,6 +26,8 @@ type Copy = {
   locked: { title: string; meta: string };
   seePlan: string;
   created: string;
+  newVersionNote: string;
+  draftBack: string;
 };
 
 export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
@@ -59,6 +61,8 @@ export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
     locked: { title: "One CV for each kind of role", meta: "Part of Pro: versions, templates and Word" },
     seePlan: "See plan",
     created: "Version created",
+    newVersionNote: "Section titles, dates and language names come out in this language. Your text stays as you wrote it in your profile: edit it here or use “Translate with AI” with Pro.",
+    draftBack: "Your unsaved changes are back.",
   },
   pt: {
     title: "Os teus CVs",
@@ -90,6 +94,8 @@ export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
     locked: { title: "Um CV para cada tipo de função", meta: "Faz parte do Pro: versões, modelos e Word" },
     seePlan: "Ver plano",
     created: "Versão criada",
+    newVersionNote: "Os títulos das secções, as datas e os nomes das línguas saem nesta língua. O teu texto fica como o escreveste no perfil: edita-o aqui ou usa “Traduzir com IA” com o Pro.",
+    draftBack: "Recuperámos as alterações por guardar.",
   },
   es: {
     title: "Tus CV",
@@ -121,6 +127,8 @@ export const CV_V2_COPY: Record<"en" | "pt" | "es", Copy> = {
     locked: { title: "Un CV para cada tipo de puesto", meta: "Parte del Pro: versiones, plantillas y Word" },
     seePlan: "Ver plan",
     created: "Versión creada",
+    newVersionNote: "Los títulos de las secciones, las fechas y los nombres de los idiomas salen en este idioma. Tu texto queda como lo escribiste en el perfil: edítalo aquí o usa “Traducir con IA” con el Pro.",
+    draftBack: "Recuperamos los cambios sin guardar.",
   },
 };
 

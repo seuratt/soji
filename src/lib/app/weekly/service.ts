@@ -8,6 +8,7 @@ import { jobsForAccount } from "@/lib/app/jobs-feed";
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { redactForAgent } from "@/lib/cv/redact";
 import { appLocale } from "@/lib/app/copy";
+import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
 import { ITEMS, LEASE_MS, lisbonDay, MAX_ATTEMPTS, MAX_CANDIDATES, TOP, deliveryMonday, moduleForSkill, runnerResultSchema, validateRunnerResult } from "./core";
 import { REPORTS_TO_HIDE, verifyJob } from "./verify";
 import type { CvDoc } from "@/lib/cv/render";
@@ -203,7 +204,7 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
     let rank = 1;
     for (const it of alreadyPrepared ? [] : items) {
       const title = byRef.get(it.ref)?.title ?? it.ref;
-      const version = await tx.cvVersion.create({ data: { accountId: row.accountId, label: `Market Match · ${title}`.slice(0, 80), source: "MM_WEEKLY", jobId: it.ref, locale: l, doc: it.cv as unknown as Prisma.InputJsonValue } });
+      const version = await tx.cvVersion.create({ data: { accountId: row.accountId, label: `${CV_V2_COPY[l].source.MM_WEEKLY} · ${title}`.slice(0, 80), source: "MM_WEEKLY", jobId: it.ref, locale: l, doc: it.cv as unknown as Prisma.InputJsonValue } });
       await tx.weeklyMatchItem.create({ data: { weeklyMatchId: id, rank: rank++, jobRef: it.ref, cvVersionId: version.id, message: it.message, messageLocale: it.messageLocale } });
     }
     await tx.weeklyMatch.update({

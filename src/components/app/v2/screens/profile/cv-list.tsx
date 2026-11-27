@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Copy, Download, Ellipsis, ExternalLink, FileText, Languages, LayoutTemplate, ListChecks, Lock, Pencil, Plus, ScrollText, Sparkles, Trash2 } from "lucide-react";
 import { Section } from "@/components/app/v2/ui/section";
@@ -18,6 +19,8 @@ import { Select } from "@/components/app/v2/ui/select";
 import { ProgressRing } from "@/components/app/v2/ui/progress-ring";
 import { Skeleton } from "@/components/app/v2/ui/skeleton";
 import { toast } from "@/components/app/v2/ui/toast";
+import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
+import { useAppWidth } from "@/components/app/v2/hooks/use-app-width";
 import { fmtDate } from "@/lib/app/format";
 import { intlLocale } from "@/lib/app/money";
 import { CV_DOC_LOCALES, CV_TEMPLATES, type CvTemplate } from "@/lib/cv/cv-options";
@@ -40,6 +43,10 @@ export type CvEditorSlot = (p: {
   onSave: (input: EditorInput) => void;
   /** Ask "Sair sem guardar?" with the v2 AlertDialog; `discard` closes the editor. */
   onDiscardRequest: (discard: () => void) => void;
+  /** Unsaved changes kept from the last time (closed with the browser back button), or null. */
+  initial: EditorInput | null;
+  /** The current input while there are unsaved changes (null when clean). */
+  onDraft: (input: EditorInput | null) => void;
 }) => React.ReactNode;
 
 export type CvListProps = {
@@ -76,14 +83,14 @@ const refocus = (id: string | null) => {
       document.querySelector<HTMLElement>("#cvs .v2-section-action button, #cvs .v2-row-hit, #cvs .v2-empty button")
     );
   };
-  // Twice: after the v2 layer's own return (≈ immediate) and after a v1 modal's exit animation (the bridged editor).
-  for (const ms of [60, 320]) {
-    window.setTimeout(() => {
-      const a = document.activeElement;
-      if (ms > 60 && a && a !== document.body && !a.matches("main, .v2-main")) return;
-      target()?.focus();
-    }, ms);
-  }
+  // After the v2 layer's own return (≈ immediate), then again while focus sits on <body>/<main> for up to two seconds: a
+  // v1 modal's exit animation (the bridged editor) or Radix's return to a menu item that is gone can land later.
+  const lost = () => {
+    const a = document.activeElement;
+    return !a || a === document.body || a.matches("main, .v2-main");
+  };
+  window.setTimeout(() => target()?.focus(), 60);
+  for (let ms = 140; ms <= 2000; ms += 80) window.setTimeout(() => lost() && target()?.focus(), ms);
 };
 
 /** CV export: a file download from a route handler, through a temporary link (no navigation). */
@@ -109,15 +116,61 @@ export function CvList(props: CvListProps) {
   const c = props.c;
   const t = CV_V2_COPY[props.locale];
   // "Market Match · …" names (weekly service) read "Preparado com IA · …" in v2.
+  // Rows removed here before the refreshed page arrives (delete: focus moves at once, QA I2).
+  const [gone, setGone] = React.useState<ReadonlySet<string>>(() => new Set());
   const p = React.useMemo(
     () => ({
       ...props,
-      rows: props.rows.map((r) => ({ ...r, label: cvDisplayLabel(r.label, t.source.MM_WEEKLY), parentLabel: r.parentLabel && cvDisplayLabel(r.parentLabel, t.source.MM_WEEKLY) })),
+      rows: props.rows
+        .filter((r) => !gone.has(r.id))
+        .map((r) => ({ ...r, label: cvDisplayLabel(r.label, t.source.MM_WEEKLY), parentLabel: r.parentLabel && cvDisplayLabel(r.parentLabel, t.source.MM_WEEKLY) })),
     }),
-    [props, t],
+    [props, t, gone],
   );
+  const narrow = useAppWidth() === "narrow";
   const [pending, start] = React.useTransition();
-  const [editing, setEditing] = React.useState<VersionRow | null>(null);
+  // The editor lives in the URL (`?cv=<id>`, QA I1): the browser back button closes it like the other layers. Unsaved
+  // changes are kept per version (same approach as the Perfil editor, APP-529) and come back when it reopens.
+  const editor = useUrlLayer("cv", { shallow: true });
+  const editing = editor.value ? (p.rows.find((r) => r.id === editor.value) ?? null) : null;
+  const [drafts, setDrafts] = React.useState<ReadonlyMap<string, EditorInput>>(() => new Map());
+  const setDraft = React.useCallback((id: string, x: EditorInput | null) => {
+    setDrafts((m) => {
+      if (!x && !m.has(id)) return m;
+      const n = new Map(m);
+      if (x) n.set(id, x);
+      else n.delete(id);
+      return n;
+    });
+  }, []);
+  const removeEditor = editor.remove;
+  const junkEditor = editor.value != null && editing === null && p.viewable && !props.rows.some((r) => r.id === editor.value);
+  React.useEffect(() => {
+    if (!junkEditor) return;
+    const id = window.setTimeout(removeEditor, 0);
+    return () => window.clearTimeout(id);
+  }, [junkEditor, removeEditor]);
+  // Closed by the back button (or any navigation that dropped ?cv=): focus goes back to that row.
+  const lastEditing = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (lastEditing.current && !editor.value) refocus(lastEditing.current);
+    lastEditing.current = editor.value ?? null;
+  }, [editor.value]);
+  // Reload or tab close with unsaved changes asks first.
+  const dirtyEditor = !!editing && drafts.has(editing.id);
+  React.useEffect(() => {
+    if (!dirtyEditor) return;
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirtyEditor]);
+  const openEditor = (v: VersionRow) => {
+    if (drafts.has(v.id)) toast(t.draftBack);
+    editor.open(v.id);
+  };
   const [leaving, setLeaving] = React.useState<(() => void) | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [removing, setRemoving] = React.useState<VersionRow | null>(null);
@@ -191,7 +244,7 @@ export function CvList(props: CvListProps) {
   }
 
   const newButton = p.canEdit ? (
-    <Button variant="secondary" size="sm" disabled={pending} disabledReason={atLimit ? c.filters.limit : undefined} reasonPlacement="tooltip" onClick={() => setCreating(true)}>
+    <Button variant="secondary" size={narrow ? "md" : "sm"} disabled={pending} disabledReason={atLimit ? c.filters.limit : undefined} reasonPlacement="tooltip" onClick={() => setCreating(true)}>
       <Plus aria-hidden /> {t.newVersion}
     </Button>
   ) : undefined;
@@ -225,8 +278,9 @@ export function CvList(props: CvListProps) {
               exportBase={p.exportBase}
               jobsHref={p.jobsHref}
               pending={pending}
-              onOpen={() => (p.canEdit ? setEditing(v) : setAnalysing(v))}
-              onEdit={() => setEditing(v)}
+              narrow={narrow}
+              onOpen={() => (p.canEdit ? openEditor(v) : setAnalysing(v))}
+              onEdit={() => openEditor(v)}
               onImprove={() => tryAi(v, () => askAi(v.id, "REVIEW"))}
               onTranslate={() => tryAi(v, () => setTranslating(v))}
               onChanges={() => setChanges(v)}
@@ -245,14 +299,19 @@ export function CvList(props: CvListProps) {
           v: editing,
           c,
           pending,
+          initial: drafts.get(editing.id) ?? null,
+          onDraft: (x) => setDraft(editing.id, x),
           onClose: () => {
-            setEditing(null);
-            refocus(editing.id);
+            setDraft(editing.id, null);
+            editor.close();
           },
           onSave: (x) => {
-            run(updateVersion(editing.id, x), c.saved);
-            setEditing(null);
-            refocus(editing.id);
+            // The editor shows the display name; an untouched name keeps the stored one (QA M3).
+            const stored = props.rows.find((r) => r.id === editing.id)?.label;
+            const input = stored !== undefined && x.label === editing.label ? { ...x, label: stored } : x;
+            setDraft(editing.id, null);
+            run(updateVersion(editing.id, input), c.saved);
+            editor.close();
           },
           onDiscardRequest: (discard) => setLeaving(() => discard),
         })}
@@ -266,6 +325,7 @@ export function CvList(props: CvListProps) {
         stacked
         onConfirm={() => {
           const go = leaving;
+          if (editing) setDraft(editing.id, null);
           setLeaving(null);
           go?.();
         }}
@@ -289,9 +349,13 @@ export function CvList(props: CvListProps) {
             toast.error(r ? c.errors[r.error] : c.errors.invalid);
             throw new Error("delete failed"); // keeps the dialog open to try again
           }
-          // Focus goes to the next row (or the previous one, or the section) once the deleted one is gone.
+          // QA I2: the next row (or the previous one, or the section) is chosen before the row leaves, the row leaves at
+          // once (flushSync) and focus moves there; the refreshed page then confirms the list.
           const i = p.rows.findIndex((r) => r.id === removing.id);
           removed.current = (p.rows[i + 1] ?? p.rows[i - 1])?.id ?? "";
+          const id = removing.id;
+          flushSync(() => setGone((g) => new Set(g).add(id)));
+          refocus(removed.current);
           toast.success(t.remove.done);
           router.refresh();
         }}
@@ -323,6 +387,7 @@ export function CvList(props: CvListProps) {
         open={creating}
         onOpenChange={setCreating}
         c={c}
+        note={t.newVersionNote}
         langName={langName}
         onCreate={async (name, lang) => {
           const r = await createVersionFromProfile(name, lang).catch(() => null);
@@ -390,7 +455,7 @@ export function CvList(props: CvListProps) {
         onEdit={() => {
           const v = changes;
           setChanges(null);
-          if (v) setEditing(v);
+          if (v) openEditor(v);
         }}
         onDiscard={() => changes && setDiscarding(changes)}
       />
@@ -432,6 +497,7 @@ function CvRow({
   exportBase,
   jobsHref,
   pending,
+  narrow,
   onOpen,
   onEdit,
   onImprove,
@@ -452,6 +518,8 @@ function CvRow({
   exportBase: string;
   jobsHref: string;
   pending: boolean;
+  /** Phones: no "em N candidaturas" (a hidden meta item would leave its "·" behind, QA M7) and 44 px buttons (M6). */
+  narrow: boolean;
   onOpen: () => void;
   onEdit: () => void;
   onImprove: () => void;
@@ -472,12 +540,7 @@ function CvRow({
     v.job ? fill(t.forJob, { job: [v.job.title, v.job.company].filter(Boolean).join(" · ") }) : t.source[v.source],
     fill(t.updated, { date: fmtDate(v.updatedAt, "list", locale, { timeZone }) }),
   ];
-  if (v.usedIn > 0)
-    meta.push(
-      <span key="used" className="v2-hide-narrow">
-        {v.usedIn === 1 ? t.usedIn.one : fill(t.usedIn.many, { n: v.usedIn })}
-      </span>,
-    );
+  if (v.usedIn > 0 && !narrow) meta.push(<span key="used">{v.usedIn === 1 ? t.usedIn.one : fill(t.usedIn.many, { n: v.usedIn })}</span>);
   if (busy) meta.push(<span key="ai">{t.status.pending}</span>);
   else if (v.ai?.status === "FAILED")
     meta.push(
@@ -501,7 +564,7 @@ function CvRow({
               <span className="sr-only">{fill(t.scoreSr, { n: v.score })}</span>
             </span>
           )}
-          <Button variant="secondary" size="sm" aria-label={fill(t.downloadFor, { name: v.label })} onClick={() => download(exportHref("pdf"))}>
+          <Button variant="secondary" size={narrow ? "md" : "sm"} aria-label={fill(t.downloadFor, { name: v.label })} onClick={() => download(exportHref("pdf"))}>
             <Download aria-hidden />
             <span className="v2-hide-narrow">{t.download}</span>
           </Button>
@@ -576,12 +639,15 @@ function NewVersionDialog({
   open,
   onOpenChange,
   c,
+  note,
   langName,
   onCreate,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   c: C;
+  /** The language hint, worded with the v2 action name ("Traduzir com IA", QA M5). */
+  note: string;
   langName: (code: string) => string;
   /** Resolves with an error message, or null when created (the dialog closes). */
   onCreate: (name: string, lang: string) => Promise<string | null>;
@@ -619,7 +685,7 @@ function NewVersionDialog({
             <Field label={c.newVersion.name} error={error ?? undefined}>
               <Input data-v2-autofocus value={name} maxLength={80} placeholder={c.newVersion.namePh} onChange={(e) => setName(e.target.value)} />
             </Field>
-            <Field label={c.newVersion.language} hint={c.newVersion.note}>
+            <Field label={c.newVersion.language} hint={note}>
               <Select value={lang} onValueChange={setLang} options={CV_DOC_LOCALES.map((x) => ({ value: x, label: langName(x) }))} />
             </Field>
           </div>

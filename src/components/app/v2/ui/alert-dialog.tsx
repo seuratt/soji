@@ -49,6 +49,8 @@ export function AlertDialog({
     onOpenChange?.(o);
   };
   const [busy, setBusy] = React.useState(false);
+  // A second click while onConfirm runs is ignored (state updates land a render later; APP-530 QA M1).
+  const inFlight = React.useRef(false);
   const returnTo = React.useRef<HTMLElement | null>(null);
 
   return (
@@ -81,6 +83,8 @@ export function AlertDialog({
               variant="danger"
               loading={busy}
               onClick={async () => {
+                if (inFlight.current) return;
+                inFlight.current = true;
                 setBusy(true);
                 try {
                   await onConfirm();
@@ -88,6 +92,8 @@ export function AlertDialog({
                   setOpen(false);
                 } catch {
                   setBusy(false);
+                } finally {
+                  inFlight.current = false;
                 }
               }}
             >

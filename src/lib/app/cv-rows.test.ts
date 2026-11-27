@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cvAiBlock, cvDisplayLabel, type AiState } from "./cv-rows";
+import { cvAiBlock, cvDisplayLabel, nextCopyLabel, type AiState } from "./cv-rows";
 import { CV_V2_COPY, removeConsequence } from "./copy-cv-v2";
 
 const ai = (o: Partial<AiState> = {}): AiState => ({ visible: true, enabled: true, can: true, trialBlocked: false, quotaLeft: 3, consented: true, ...o });
@@ -52,5 +52,21 @@ describe("no “Market Match” in the v2 App (APP-530)", () => {
       return text.some((line) => /market\s*match/i.test(line));
     });
     expect(hits).toEqual([]);
+  });
+});
+
+describe("nextCopyLabel (duplicate names, APP-530 QA M4)", () => {
+  it("counts up instead of stacking suffixes", () => {
+    expect(nextCopyLabel("CV base", ["CV base"])).toBe("CV base (2)");
+    expect(nextCopyLabel("CV base", ["CV base", "CV base (2)"])).toBe("CV base (3)");
+    expect(nextCopyLabel("CV base (2)", ["CV base", "CV base (2)"])).toBe("CV base (3)");
+    expect(nextCopyLabel("CV base", ["CV base", "CV base (5)", "Outro"])).toBe("CV base (6)");
+  });
+  it("treats regex characters in names literally and keeps 80 characters", () => {
+    expect(nextCopyLabel("QA (C++) · EN", ["QA (C++) · EN"])).toBe("QA (C++) · EN (2)");
+    const long = "x".repeat(80);
+    const out = nextCopyLabel(long, [long]);
+    expect(out).toHaveLength(80);
+    expect(out.endsWith(" (2)")).toBe(true);
   });
 });

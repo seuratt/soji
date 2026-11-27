@@ -5,6 +5,13 @@ import { describe, expect, it } from "vitest";
 const css = readFileSync(join(process.cwd(), "src/app/(app)/app-v2.css"), "utf8");
 const src = readFileSync(join(process.cwd(), "src/components/app/v2/ui/alert-dialog.tsx"), "utf8");
 
+describe("AlertDialog confirm (APP-530 QA M1)", () => {
+  it("ignores a second click while onConfirm runs", () => {
+    expect(src).toMatch(/if \(inFlight\.current\) return;\s*inFlight\.current = true;/);
+    expect(src).toMatch(/finally \{\s*inFlight\.current = false;/);
+  });
+});
+
 describe("AlertDialog stacked (APP-530, migration bridges)", () => {
   it("puts the scrim and the dialog above a v1 modal (shadcn z-50)", () => {
     const z = Number(/--v2-z-stacked:\s*(\d+)/.exec(css)?.[1]);

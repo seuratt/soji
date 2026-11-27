@@ -10,8 +10,8 @@ import type { CvEditorSlot } from "./v2/screens/profile/cv-list";
  * "Sair sem guardar?" with the v2 AlertDialog (`onDiscardRequest`) instead of window.confirm. Rebuilding the editor
  * with v2 components is left to APP-532.
  */
-const renderCvEditor: CvEditorSlot = ({ v, c, pending, onClose, onSave, onDiscardRequest }) => (
-  <CvEditor key={v.id} v={v} c={c} pending={pending} onClose={onClose} onSave={onSave} onDiscardRequest={onDiscardRequest} />
+const renderCvEditor: CvEditorSlot = ({ v, c, pending, onClose, onSave, onDiscardRequest, initial, onDraft }) => (
+  <CvEditor key={v.id} v={v} c={c} pending={pending} onClose={onClose} onSave={onSave} onDiscardRequest={onDiscardRequest} initial={initial} onDraft={onDraft} />
 );
 
 export function ProfileV2Bridge(p: Omit<ProfileScreenProps, "renderCvEditor">) {

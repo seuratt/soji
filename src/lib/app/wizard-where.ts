@@ -79,14 +79,24 @@ export function authorisedSet(a: { country?: string | null; nationalities?: stri
 }
 
 /**
- * The relocation / visa step shows when the person wants to work where they cannot yet: goal "abroad", or a chosen city
- * in a country outside their authorisation.
+ * Why the relocation / visa step shows (null = it does not): goal "abroad"; a chosen city in a country outside the
+ * person's authorisation; or (QA I1) remote work wanted for companies in countries/regions where they may not work
+ * ("worldwide" alone does not count: it is "anywhere", not a place they lack a permit for). Remote-only reasons get the
+ * adapted copy (a visa, or working as a contractor / through an EOR) and the contractor question on the same screen.
  */
-export function needsMoveQuestions(a: { goals: string[]; cities: WizardCity[]; country?: string | null; nationalities: string[]; workCountries: string[] }): boolean {
-  if (a.goals.includes("abroad")) return true;
+export type MoveReason = "abroad" | "cities" | "remote";
+export function moveReason(a: { goals: string[]; cities: WizardCity[]; country?: string | null; nationalities: string[]; workCountries: string[]; remoteScope?: string[]; remoteWanted?: boolean }): MoveReason | null {
+  if (a.goals.includes("abroad")) return "abroad";
   const auth = authorisedSet(a);
-  return a.cities.some((c) => !!c.country && !auth.has(c.country));
+  if (a.cities.some((c) => !!c.country && !auth.has(c.country))) return "cities";
+  // Nothing said yet about where they may work: no claim about remote regions.
+  if (a.remoteWanted !== false && auth.size > 0) {
+    const scope = (a.remoteScope ?? []).filter((x) => x !== "worldwide");
+    if (scope.length && [...expandRegions(scope)].some((c) => !auth.has(c))) return "remote";
+  }
+  return null;
 }
+export const needsMoveQuestions = (a: Parameters<typeof moveReason>[0]): boolean => moveReason(a) !== null;
 
 /** UTC offset (hours) of an IANA time zone right now; null when unknown. */
 export function utcOffsetHours(timeZone: string | null | undefined, at = new Date()): number | null {

@@ -50,7 +50,7 @@ export async function firstMatches(locale: string): Promise<FirstMatch[] | null>
 
 /** The answers that decide which steps are visible, read from the saved profile (the server never trusts the browser's). */
 async function graphAnswers(accountId: string): Promise<WizardAnswers> {
-  const p = await appDb().proProfile.findUnique({ where: { accountId }, select: { goals: true, goal: true, workTypes: true, workplaces: true, cities: true, country: true, nationalities: true, workCountries: true } });
+  const p = await appDb().proProfile.findUnique({ where: { accountId }, select: { goals: true, goal: true, workTypes: true, workplaces: true, cities: true, country: true, nationalities: true, workCountries: true, remoteScope: true } });
   return {
     goals: goalsOf(p),
     workTypes: asWorkTypes(p?.workTypes),
@@ -59,6 +59,7 @@ async function graphAnswers(accountId: string): Promise<WizardAnswers> {
     country: p?.country ?? null,
     nationalities: asCountries(p?.nationalities),
     workCountries: asWorkCountries(p?.workCountries),
+    remoteScope: asScope(p?.remoteScope),
   };
 }
 
@@ -111,7 +112,9 @@ const wizardAnswersSchema = z
     educationLevel: z.enum(EDUCATION).nullable().optional(),
     situation: z.enum(SITUATIONS).nullable().optional(),
     searchingFor: z.enum(SEARCHING).nullable().optional(),
-    skills: z.array(z.string().trim().min(1).max(SKILL_MAX_LEN)).max(MAX_WIZARD_SKILLS * 3).optional(),
+    // QA M7: the same 10 as the screen. `skillsRemoved`: saved skills the person took out (the only ones deleted).
+    skills: z.array(z.string().trim().min(1).max(SKILL_MAX_LEN)).max(MAX_WIZARD_SKILLS).optional(),
+    skillsRemoved: z.array(z.string().trim().min(1).max(SKILL_MAX_LEN)).max(50).optional(),
     minPay: z.record(z.string(), z.unknown()).optional(),
     noticePeriod: z.enum(NOTICE).nullable().optional(),
     schedules: z.array(z.enum(SCHEDULES)).max(SCHEDULES.length).nullable().optional(),
@@ -195,30 +198,30 @@ export async function saveWizardAnswers(payload: unknown): Promise<{ ok: true } 
     }
   }
   await appDb().proProfile.upsert({ where: { accountId: account.id }, update: data, create: { accountId: account.id, ...data } });
-  if (d.skills) await saveWizardSkills(account.id, d.skills);
+  if (d.skills || d.skillsRemoved) await saveWizardSkills(account.id, d.skills ?? [], d.skillsRemoved ?? []);
   // No revalidatePath: only the wizard calls this, and the router refresh it would trigger puts back the step URL the
   // action started on (every App page is dynamic, so Hoje/Vagas read fresh data on the next visit).
   return { ok: true };
 }
 
 /**
- * Skills from the wizard (APP-546 C, every plan: they order the jobs). The list replaces the skill names; a skill that
- * stays keeps its level and years; certificates are not touched. At most 10 added in the wizard (a longer list from the
- * CV keeps its extra entries).
+ * Skills from the wizard (APP-546 C, every plan: they order the jobs). Adds the chips that are new (at most 10 in all on
+ * the screen) and deletes only the saved skills the person removed there; skills the screen did not show (a CV list
+ * longer than 10) and their levels, years and certificates stay as they are.
  */
-async function saveWizardSkills(accountId: string, names: string[]) {
+async function saveWizardSkills(accountId: string, names: string[], removed: string[]) {
   const cur = await appDb().proSkill.findMany({ where: { accountId }, select: { id: true, name: true } });
   const key = (x: string) => x.trim().toLocaleLowerCase();
   // First spelling wins ("Figma" then "figma" keeps "Figma").
   const firsts = new Map<string, string>();
   for (const n of names) if (key(n) && !firsts.has(key(n))) firsts.set(key(n), n.trim().slice(0, SKILL_MAX_LEN));
-  const wanted = [...firsts.values()];
-  const curKeys = new Set(cur.map((c) => key(c.name)));
-  const added = wanted.filter((n) => !curKeys.has(key(n))).slice(0, Math.max(0, MAX_WIZARD_SKILLS - cur.filter((c) => wanted.some((w) => key(w) === key(c.name))).length));
+  const wanted = [...firsts.values()].slice(0, MAX_WIZARD_SKILLS);
   const wantedKeys = new Set(wanted.map(key));
+  const curKeys = new Set(cur.map((c) => key(c.name)));
+  const gone = new Set(removed.map(key).filter((k) => !wantedKeys.has(k)));
   await appDb().$transaction([
-    appDb().proSkill.deleteMany({ where: { accountId, id: { in: cur.filter((c) => !wantedKeys.has(key(c.name))).map((c) => c.id) } } }),
-    appDb().proSkill.createMany({ data: added.map((name) => ({ accountId, name })) }),
+    appDb().proSkill.deleteMany({ where: { accountId, id: { in: cur.filter((c) => gone.has(key(c.name))).map((c) => c.id) } } }),
+    appDb().proSkill.createMany({ data: wanted.filter((n) => !curKeys.has(key(n))).map((name) => ({ accountId, name })) }),
   ]);
 }
 
@@ -248,10 +251,14 @@ export async function wizardResult(locale: string): Promise<WizardResult | null>
   const wanted = asWorkTypes(p.workTypes);
   const main = mainWorkType(p) ?? (wanted.length === 1 ? wanted[0] : null);
   const kindOf = (j: (typeof rows)[number]) => jobWorkTypes(j) ?? [];
+  // QA M2: "+N noutro visto" uses the same base as the per-kind count (a role-matched job the ad does not rule out, of
+  // that kind of work) and differs only in the "Onde e como" eligibility: the count is the fits of that kind, +N the jobs
+  // that would be fits there with another visa or country. Jobs outside the person's roles are in neither.
   const outside = rows.filter((j) => j.matched && j.elig?.status !== "no" && j.fit?.eligible === false);
   const kinds = wanted.map((kind) => ({ kind, count: fits.filter((j) => kindOf(j).includes(kind)).length, elsewhere: outside.filter((j) => kindOf(j).includes(kind)).length }));
   const firstOfMain = main ? fits.filter((j) => kindOf(j).includes(main)) : fits;
-  const top = (firstOfMain.length ? firstOfMain : fits).slice(0, 3);
+  // The principal kind first; fewer than 3 of it → completed with the other fits (QA M1), never padded with non-fits.
+  const top = [...firstOfMain, ...fits.filter((j) => !firstOfMain.includes(j))].slice(0, 3);
   const canAlerts = ent.can("alerts", "edit");
   const pref = canAlerts ? await appDb().jobAlertPref.findUnique({ where: { accountId: account.id }, select: { frequency: true } }) : null;
   const frequency = pref?.frequency === "DAILY" || pref?.frequency === "OFF" ? pref.frequency : "WEEKLY";

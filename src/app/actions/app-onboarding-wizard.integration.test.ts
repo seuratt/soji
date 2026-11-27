@@ -50,12 +50,12 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     expect(await setWizardProgress("workTypes")).toEqual({ ok: false });
     expect(await setWizardProgress("cv")).toEqual({ ok: true });
     expect(await setWizardProgress("workTypes")).toEqual({ ok: true }); // goals + workTypes
-    expect(await setWizardProgress("goalMain")).toEqual({ ok: false }); // behind and not visible
+    expect(await setWizardProgress("goals")).toEqual({ ok: false }); // behind
     expect(await setWizardProgress("roles")).toEqual({ ok: true });
     const a = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardAt: true, wizardStep: true, onboardingStep: true } });
     expect(a).toEqual({ wizardAt: "roles", wizardStep: 4, onboardingStep: 3 });
     // APP-546 B/C: section 3 (where) then 4 (experience), 5 (conditions), 6 (access, result); two visible steps at a time.
-    for (const s of ["languages", "country", "remote", "workAuth", "seniority", "education", "situation", "availability", "company", "result"]) expect(await setWizardProgress(s)).toEqual({ ok: true });
+    for (const s of ["languages", "remote", "workAuth", "skills", "pay", "equipment", "access", "result"]) expect(await setWizardProgress(s)).toEqual({ ok: true });
     expect(await setWizardProgress("done")).toEqual({ ok: true });
     const b = await prisma.academyLearner.findUnique({ where: { id }, select: { wizardAt: true, onboardingStep: true } });
     expect(b).toEqual({ wizardAt: "done", onboardingStep: 5 });
@@ -203,15 +203,20 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     // "Prefiro não dizer" on the hourly minimum clears the engine's hourly floor.
     expect(await saveWizardAnswers({ minPay: { hourly: "undisclosed" } })).toEqual({ ok: true });
     expect((await prisma.proProfile.findUnique({ where: { accountId: id }, select: { minHourlyUsd: true } }))?.minHourlyUsd).toBeNull();
-    // Skills: replace the list, at most 10, duplicates dropped.
-    const many = Array.from({ length: 14 }, (_, i) => `Skill ${i}`);
-    expect(await saveWizardAnswers({ skills: ["Figma", "figma", ...many] })).toEqual({ ok: true });
+    // Skills (QA M7): at most 10 from the screen; first spelling wins; only the ones removed there are deleted.
+    expect(await saveWizardAnswers({ skills: Array.from({ length: 11 }, (_, i) => `S${i}`) })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveWizardAnswers({ skills: ["Figma", "figma", ...Array.from({ length: 8 }, (_, i) => `Skill ${i}`)] })).toEqual({ ok: true });
     let names = (await prisma.proSkill.findMany({ where: { accountId: id }, select: { name: true } })).map((s) => s.name);
-    expect(names).toHaveLength(10);
+    expect(names).toHaveLength(9);
     expect(names).toContain("Figma");
-    expect(await saveWizardAnswers({ skills: ["SQL"] })).toEqual({ ok: true });
-    names = (await prisma.proSkill.findMany({ where: { accountId: id }, select: { name: true } })).map((s) => s.name);
-    expect(names).toEqual(["SQL"]);
+    // A CV list longer than 10 keeps the skills the screen did not show.
+    await prisma.proSkill.createMany({ data: ["CV a", "CV b", "CV c"].map((name) => ({ accountId: id, name })) });
+    expect(await saveWizardAnswers({ skills: ["Figma", "SQL"], skillsRemoved: ["Skill 0", "Skill 1", "Skill 2", "Skill 3", "Skill 4", "Skill 5", "Skill 6", "Skill 7"] })).toEqual({ ok: true });
+    names = (await prisma.proSkill.findMany({ where: { accountId: id }, select: { name: true } })).map((s) => s.name).sort();
+    expect(names).toEqual(["CV a", "CV b", "CV c", "Figma", "SQL"]);
+    // Cents and other ISO currencies (QA M4, M5); freelance per hour (M3).
+    expect(await saveWizardAnswers({ minPay: { contract: { amount: 42.5, period: "HOUR", currency: "MXN" } } })).toEqual({ ok: true });
+    expect((await prisma.proProfile.findUnique({ where: { accountId: id }, select: { minPay: true } }))?.minPay).toEqual({ contract: { amount: 42.5, period: "HOUR", currency: "MXN" } });
     const payload = JSON.stringify(await exportAccount(id));
     expect(payload).toContain('"seniority":"senior"');
     expect(payload).toContain('"minPay":');
@@ -229,8 +234,12 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     for (const k of r?.kinds ?? []) {
       expect(k.count).toBe(fits.filter((j) => (jobWorkTypes(j) ?? []).includes(k.kind)).length);
     }
-    // Top 3 come from the principal kind.
-    for (const j of r?.jobs ?? []) expect(jobWorkTypes(fits.find((f) => f.slug === j.slug)!) ?? []).toContain("hourly");
+    // Top 3: the principal kind first, completed with the other fits when it has fewer than 3 (QA M1).
+    const ofMain = fits.filter((j) => (jobWorkTypes(j) ?? []).includes("hourly"));
+    expect(r?.jobs.map((j) => j.slug)).toEqual([...ofMain, ...fits.filter((j) => !ofMain.includes(j))].slice(0, 3).map((j) => j.slug));
+    // "+N noutro visto" (QA M2): same base as the count (role-matched, of that kind), only the eligibility differs.
+    const outside = rows.filter((j) => j.matched && j.elig?.status !== "no" && j.fit?.eligible === false);
+    for (const k of r?.kinds ?? []) expect(k.elsewhere).toBe(outside.filter((j) => (jobWorkTypes(j) ?? []).includes(k.kind)).length);
     // Alerts: paid can choose; the frequency is read back.
     expect(r?.alerts.can).toBe(true);
     user.paid = false;

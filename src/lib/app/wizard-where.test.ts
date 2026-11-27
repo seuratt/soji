@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APP_STEPS } from "./migration-sql";
-import { asCities, asScope, asWorkCountries, authorisedSet, hasEuNationality, needsMoveQuestions, profilePrefs, utcOffsetHours } from "./wizard-where";
+import { asCities, asScope, asWorkCountries, authorisedSet, hasEuNationality, moveReason, needsMoveQuestions, profilePrefs, utcOffsetHours } from "./wizard-where";
 import { fitReasonTexts } from "./fit-text";
 import { WIZARD_V2_COPY } from "./copy-wizard-v2";
 import { jobEligibility } from "@/lib/jobs/job-eligibility";
@@ -124,5 +124,19 @@ describe("APP-546 B migration is mirrored in APP_STEPS", () => {
     const sb = statements(read("prisma/supabase/migrations/20261128180000_profile_wizard_where/migration.sql"));
     expect(sb).toHaveLength(12);
     for (const x of sb) expect(x).toMatch(/ADD COLUMN IF NOT EXISTS/);
+  });
+});
+
+describe("APP-546 QA I1 · move step reason", () => {
+  const br = { goals: [], cities: [], country: "BR", nationalities: ["BR"], workCountries: ["BR"] };
+  it("remote scope outside the authorised countries", () => {
+    expect(moveReason({ ...br, remoteScope: ["US", "EU"] })).toBe("remote");
+    expect(moveReason({ ...br, remoteScope: ["BR"] })).toBeNull();
+    expect(moveReason({ ...br, remoteScope: ["worldwide"] })).toBeNull();
+    expect(moveReason({ ...br, remoteScope: ["US"], remoteWanted: false })).toBeNull();
+    // Goal and cities keep their reasons first.
+    expect(moveReason({ ...br, goals: ["abroad"], remoteScope: ["US"] })).toBe("abroad");
+    expect(moveReason({ ...br, cities: [{ city: "Lisboa", country: "PT" }], remoteScope: ["US"] })).toBe("cities");
+    expect(needsMoveQuestions({ ...br, remoteScope: ["DE"] })).toBe(true);
   });
 });

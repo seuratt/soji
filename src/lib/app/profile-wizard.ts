@@ -147,6 +147,27 @@ const DEGREE: { level: Education; re: RegExp }[] = [
   { level: "master", re: /\b(?:master'?s(?: degree)?|msc|mestrado|m[aá]ster(?: universit[aá]rio)?)\b/gi },
   { level: "bachelor", re: /\b(?:bachelor'?s(?: degree)?|bsc|licenciatura|grado universitario|university degree|college degree)\b/gi },
 ];
+/**
+ * The degree is not a hard requirement when the posting offers an alternative or only prefers it (QA I2 of APP-546):
+ * "or equivalent (practical) experience", "preferred", "a plus", "nice to have", "ou experiência equivalente",
+ * "valorizado", "preferible"… Checked on the line of the degree and just after it.
+ */
+const DEGREE_ALT = /\b(?:or (?:an? )?(?:equivalent|comparable|relevant|similar)\b|equivalent (?:practical |professional |work |industry )?experience|or higher education equivalent|preferred|preferably|preferable|is a plus|a plus|an advantage|nice[- ]to[- ]have|desirable|ideally|bonus|ou (?:experi[eê]ncia )?equivalente|valorizad[oa]s?|preferencial(?:mente)?|mais[- ]valia|desej[aá]vel|o (?:experiencia )?equivalente|preferible|preferiblemente|deseable|se valorar[aá]|valorable|valorad[oa])\b/i;
+function degreeRequired(text: string, re: RegExp): boolean {
+  re.lastIndex = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const start = Math.max(0, m.index - 80);
+    const around = text.slice(start, m.index + m[0].length + 80);
+    const need = around.match(NEEDED);
+    if (!need || NEGATED.test(around.slice(Math.max(0, (need.index ?? 0) - 40), need.index ?? 0))) continue;
+    // The degree's own line (from the last line break / bullet before it) and up to 140 characters after it.
+    const lineStart = Math.max(text.lastIndexOf("\n", m.index), text.lastIndexOf("•", m.index), 0);
+    const tail = text.slice(lineStart, m.index + m[0].length + 140);
+    if (DEGREE_ALT.test(tail)) continue;
+    return true;
+  }
+  return false;
+}
 const EDU_RANK: Record<Education, number> = { secondary: 0, vocational: 1, bachelor: 2, master: 3, phd: 4 };
 const SCHEDULE_PATTERNS: Record<Schedule, RegExp> = {
   weekends: /\b(?:weekends?|fins? de semana|fines de semana)\b/gi,
@@ -154,12 +175,37 @@ const SCHEDULE_PATTERNS: Record<Schedule, RegExp> = {
 };
 /** "Start immediately" / "início imediato" / "incorporación inmediata". */
 const START_NOW = /\b(?:start(?:ing)? (?:immediately|asap|right away)|immediate start|available immediately|in[ií]cio imediato|disponibilidade imediata|incorporaci[oó]n inmediata|disponibilidad inmediata)\b/i;
-/** Reasonable accommodation / accessibility / inclusion statements (a positive note for people who asked for it). */
-const INCLUSIVE = /\b(?:reasonable accommodations?|accommodations? (?:during|for) (?:the )?(?:interview|hiring|application)|accessibility needs|neurodivers\w*|adapta[cç](?:[aã]o|[oõ]es) razo[aá]ve(?:l|is)|pessoas com defici[eê]ncia|adaptaciones razonables|personas con discapacidad)\b/i;
-/** Job title level: senior-ish or junior-ish; null when the title does not say. */
+/**
+ * Explicit offers to adapt the process (QA M6 of APP-546): "let us know if you need adjustments", "accommodations during
+ * the interview", "adaptações no processo". Not the generic EEO line ("we provide reasonable accommodation…"), which is in
+ * almost every US posting and tells the person nothing.
+ */
+const INCLUSIVE = [
+  /\b(?:let us know|tell us|inform us|reach out to us|contact us)\b[^.\n]{0,80}\b(?:adjustments?|accommodations?|accessibility (?:needs|requirements))\b/i,
+  /\b(?:adjustments?|accommodations?)\s+(?:during|for|in|throughout)\s+(?:the\s+|our\s+)?(?:interviews?|interview process|recruitment|hiring process|selection process|assessments?)\b/i,
+  /\b(?:neurodivergent|neurodiverse)[- ](?:friendly|candidates|applicants)\b|\bdisability confident\b|\baccessibility needs\b/i,
+  /\badapta[cç](?:[aã]o|[oõ]es)\s+(?:no|ao|durante o|para o)\s+processo\b|\bajustes?\s+(?:no|durante o)\s+processo\b|\bpessoas com defici[eê]ncia s[aã]o (?:bem-vindas|encorajadas)\b/i,
+  /\badaptaciones?\s+(?:en|durante)\s+el\s+proceso\b|\bajustes?\s+(?:en|durante)\s+el\s+proceso\b|\bpersonas con discapacidad (?:son bienvenidas|animamos)\b/i,
+];
+const ROLE_NOUN = "(?:software |data |machine learning |ml |ai |product |ux |ui |security |backend |back-end |frontend |front-end |full[- ]?stack |research |platform |cloud |devops |mobile |qa |test |site reliability |systems? |solutions? |network )?(?:engineer|scientist|designer|architect|developer|researcher|analyst|product manager|programmer|consultant|writer|editor|accountant|manager|recruiter|counsel|attorney|nurse|teacher)s?";
+/**
+ * Job title level (QA I3 of APP-546): only explicit level words in the role position. "Senior/Sr." anywhere; "Staff" and
+ * "Principal" only before an engineering/design/research role ("Staff Engineer", not "Staff Accountant"); "Lead" only as
+ * "Lead <role>" or "<team> Lead" ("Lead Generation" is not a level); "Head of …" and "Director" only at the start of the
+ * title. Anything else → null: no note and no reordering.
+ */
+const SENIOR_TITLE = [
+  /\b(?:senior|s[eé]nior|snr)\b(?!\s+(?:living|care|citizens?|home))/i,
+  /\bsr\.?(?=\s)/i,
+  /\b(?:staff|principal)\s+(?:software |data |machine learning |ml |ai |product |ux |ui |security |backend |frontend |full[- ]?stack |research |platform |cloud |site reliability |systems? )?(?:engineer|scientist|designer|architect|developer|researcher|product manager)s?\b/i,
+  new RegExp(`\\blead\\s+${ROLE_NOUN}\\b`, "i"),
+  /\b(?:team|tech|technical|engineering|design|product|project|data|qa|ux|ui|frontend|backend|content|research)\s+lead\b/i,
+  /^\s*(?:head of|director\b|diretora?\b|directora?\b)/i,
+];
+const JUNIOR_TITLE = /\b(?:junior|jr\.?(?=\s|$)|j[uú]nior|interns?|internship|trainee|entry[- ]level|graduate (?:program(?:me)?|scheme|engineer|analyst|developer|trainee|role)|est[aá]gi[oá]ri[oa]|est[aá]gio|becari[oa]|pr[aá]cticas)\b/i;
 export function titleLevel(title: string): "senior" | "junior" | null {
-  if (/\b(?:senior|sr\.?|lead|principal|staff|head of|director|s[eé]nior|diretor)\b/i.test(title)) return "senior";
-  if (/\b(?:junior|jr\.?|intern(?:ship)?|trainee|graduate|entry[- ]level|j[uú]nior|est[aá]gi[oá]ri[oa]|est[aá]gio|becari[oa]|pr[aá]cticas)\b/i.test(title)) return "junior";
+  if (SENIOR_TITLE.some((re) => re.test(title))) return "senior";
+  if (JUNIOR_TITLE.test(title)) return "junior";
   return null;
 }
 const LEVEL_RANK: Record<Seniority, number> = { intern: 0, junior: 1, mid: 2, senior: 3, lead: 4, director: 5 };
@@ -192,7 +238,7 @@ export function profileHints(text: string, p: HintPrefs, job?: { title?: string;
   }
   // APP-546 C · a degree asked as a requirement, above the level the person has.
   if (p.education) {
-    const asked = DEGREE.find((d) => needs(text, d.re));
+    const asked = DEGREE.find((d) => degreeRequired(text, d.re));
     if (asked && EDU_RANK[asked.level] > EDU_RANK[p.education]) out.push({ kind: "degree", asks: asked.level, have: p.education });
   }
   // Weekend or night work required and the person did not tick it.
@@ -214,7 +260,7 @@ export function profileHints(text: string, p: HintPrefs, job?: { title?: string;
     if (lv === "senior" && r <= LEVEL_RANK.junior) out.push({ kind: "level", asks: "senior", have: p.seniority });
     if (lv === "junior" && r >= LEVEL_RANK.senior) out.push({ kind: "level", asks: "junior", have: p.seniority });
   }
-  if (p.inclusive && INCLUSIVE.test(text)) out.push({ kind: "inclusive" });
+  if (p.inclusive && INCLUSIVE.some((re) => re.test(text))) out.push({ kind: "inclusive" });
   return out;
 }
 

@@ -16,7 +16,7 @@
  * (accessibility, optional, and the result).
  */
 import type { WorkType } from "./profile-wizard";
-import { needsMoveQuestions, type WizardCity, type WorkplaceKind } from "./wizard-where";
+import { moveReason, type MoveReason, type WizardCity, type WorkplaceKind } from "./wizard-where";
 
 export type WizardAnswers = {
   goals: string[];
@@ -27,30 +27,31 @@ export type WizardAnswers = {
   country?: string | null;
   nationalities?: string[];
   workCountries?: string[];
+  remoteScope?: string[];
 };
 
 export type SectionId = "cv" | "search" | "where" | "experience" | "conditions" | "result";
 
+/**
+ * Screens (Lead decision after the QA of 27/11: 12–20 per person). Related questions share a screen without losing
+ * any: goals + principal (inline when more than one), work types + principal, languages + country of residence,
+ * nationalities + where they may work (+ remote for companies abroad), level + years + education, situation + how long
+ * + start + notice period, hours + weekends/nights.
+ */
 export type StepId =
   | "cv"
   | "goals"
-  | "goalMain"
   | "workTypes"
-  | "workTypeMain"
   | "roles"
   | "sectors"
   | "languages"
-  | "country"
   | "workplace"
   | "remote"
   | "cities"
-  | "nationality"
   | "workAuth"
   | "move"
-  | "remoteAbroad"
   | "seniority"
   | "skills"
-  | "education"
   | "situation"
   | "pay"
   | "availability"
@@ -64,44 +65,44 @@ type StepDef = { id: StepId; section: SectionId; seconds: number; when?: (a: Wiz
 /** Hourly-project gear: when hourly projects are wanted (or nothing was picked yet). */
 const hourlyOrUnset = (a: WizardAnswers) => a.workTypes.length === 0 || a.workTypes.includes("hourly");
 /** Remote questions when remote is among the workplaces, or nothing was picked yet (everyone may work remotely). */
-const remoteOrUnset = (a: WizardAnswers) => !a.workplaces?.length || a.workplaces.includes("REMOTE");
+export const remoteOrUnset = (a: WizardAnswers) => !a.workplaces?.length || a.workplaces.includes("REMOTE");
 /** Equipment matters for hourly projects and for remote work (APP-546 C). */
 const gearMatters = (a: WizardAnswers) => hourlyOrUnset(a) || remoteOrUnset(a);
 /** Company size only means something for employers (jobs, part-time, contracts), not for hourly platforms. */
 const employerWork = (a: WizardAnswers) => a.workTypes.length === 0 || a.workTypes.some((w) => w !== "hourly");
 const officeWanted = (a: WizardAnswers) => !!a.workplaces?.some((w) => w === "HYBRID" || w === "ONSITE");
-const moveWanted = (a: WizardAnswers) =>
-  needsMoveQuestions({ goals: a.goals, cities: a.cities ?? [], country: a.country ?? null, nationalities: a.nationalities ?? [], workCountries: a.workCountries ?? [] });
+/** Why the relocation / visa step shows (null = hidden). */
+export const moveWhy = (a: WizardAnswers): MoveReason | null =>
+  moveReason({ goals: a.goals, cities: a.cities ?? [], country: a.country ?? null, nationalities: a.nationalities ?? [], workCountries: a.workCountries ?? [], remoteScope: a.remoteScope ?? [], remoteWanted: remoteOrUnset(a) });
+const moveWanted = (a: WizardAnswers) => moveWhy(a) !== null;
+/**
+ * Where "remote work for companies abroad as a contractor / through an EOR" is asked: on the relocation step when it
+ * shows, else with the work authorisation; never without remote work.
+ */
+export const remoteAbroadOn = (a: WizardAnswers): "move" | "workAuth" | null => (!remoteOrUnset(a) ? null : moveWanted(a) ? "move" : "workAuth");
 
 export const STEPS: readonly StepDef[] = [
   { id: "cv", section: "cv", seconds: 60 },
-  { id: "goals", section: "search", seconds: 12 },
-  { id: "goalMain", section: "search", seconds: 8, when: (a) => a.goals.length > 1 },
-  { id: "workTypes", section: "search", seconds: 12 },
-  { id: "workTypeMain", section: "search", seconds: 8, when: (a) => a.workTypes.length > 1 },
+  { id: "goals", section: "search", seconds: 15 },
+  { id: "workTypes", section: "search", seconds: 15 },
   { id: "roles", section: "search", seconds: 30 },
   { id: "sectors", section: "search", seconds: 25 },
-  { id: "languages", section: "where", seconds: 25 },
-  { id: "country", section: "where", seconds: 15 },
+  { id: "languages", section: "where", seconds: 35 },
   { id: "workplace", section: "where", seconds: 10 },
   { id: "remote", section: "where", seconds: 20, when: remoteOrUnset },
   { id: "cities", section: "where", seconds: 30, when: officeWanted },
-  { id: "nationality", section: "where", seconds: 15 },
-  { id: "workAuth", section: "where", seconds: 20 },
-  { id: "move", section: "where", seconds: 25, when: moveWanted },
-  { id: "remoteAbroad", section: "where", seconds: 10, when: remoteOrUnset },
-  { id: "seniority", section: "experience", seconds: 15 },
+  { id: "workAuth", section: "where", seconds: 30 },
+  { id: "move", section: "where", seconds: 30, when: moveWanted },
+  { id: "seniority", section: "experience", seconds: 25 },
   { id: "skills", section: "experience", seconds: 30 },
-  { id: "education", section: "experience", seconds: 10 },
-  { id: "situation", section: "experience", seconds: 15 },
+  { id: "situation", section: "experience", seconds: 30 },
   { id: "pay", section: "conditions", seconds: 30 },
-  { id: "availability", section: "conditions", seconds: 25 },
+  { id: "availability", section: "conditions", seconds: 20 },
   { id: "equipment", section: "conditions", seconds: 12, when: gearMatters },
   { id: "company", section: "conditions", seconds: 10, when: employerWork },
   { id: "access", section: "result", seconds: 10 },
   { id: "result", section: "result", seconds: 20 },
 ];
-
 export const SECTIONS: readonly SectionId[] = ["cv", "search", "where", "experience", "conditions", "result"];
 export const STEP_IDS: readonly StepId[] = STEPS.map((s) => s.id);
 export const DONE = "done" as const;
@@ -197,22 +198,35 @@ export function fromLegacyStep(wizardStep: number | null | undefined): Progress 
   const k = wizardStep ?? 0;
   if (k >= 10) return DONE;
   if (k >= 8) return "seniority";
-  if (k >= 5) return "country";
-  if (k >= 4) return "languages";
+  if (k >= 5) return "languages";
+  if (k >= 4) return "sectors";
   if (k >= 3) return "roles";
   if (k >= 1) return "goals";
   return null;
 }
 
 /** The stored progress of an account: `wizardAt` when set, else the APP-544 counter. */
-/** Step ids of parts A/B that part C replaced (accounts saved mid-wizard keep their place). */
-const RENAMED: Record<string, StepId> = { experience: "seniority", rate: "pay" };
+/**
+ * Step ids that no longer exist (part C replaced experience/rate; the QA merge folded screens together). Each maps to
+ * the step whose completion it implies, so accounts saved mid-wizard resume at the screen that now holds their next
+ * question (never past an unanswered one).
+ */
+const RENAMED: Record<string, StepId> = {
+  experience: "seniority",
+  rate: "pay",
+  goalMain: "goals",
+  workTypeMain: "workTypes",
+  country: "languages",
+  nationality: "cities",
+  remoteAbroad: "move",
+  education: "skills",
+};
 export const storedProgress = (acc: { wizardAt?: string | null; wizardStep?: number | null }): Progress =>
   acc.wizardAt === DONE ? DONE : isStepId(acc.wizardAt) ? acc.wizardAt : acc.wizardAt && RENAMED[acc.wizardAt] ? RENAMED[acc.wizardAt] : fromLegacyStep(acc.wizardStep);
 
-/** onboardingStep for the rest of the App (weekly e-mail ≥ 4, Hoje banner < 5): roles → 3, country → 4, done → 5. Never lowers it. */
+/** onboardingStep for the rest of the App (weekly e-mail ≥ 4, Hoje banner < 5): roles → 3, languages + country → 4, done → 5. Never lowers it. */
 export function legacyOnboarding(progress: Progress, current: number): number {
   const o = ordinal(progress);
-  const mapped = progress === DONE ? 5 : o >= ordinal("country") ? 4 : o >= ordinal("roles") ? 3 : 0;
+  const mapped = progress === DONE ? 5 : o >= ordinal("languages") ? 4 : o >= ordinal("roles") ? 3 : 0;
   return Math.max(current, mapped);
 }

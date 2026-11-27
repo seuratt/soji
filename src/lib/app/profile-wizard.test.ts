@@ -203,3 +203,79 @@ describe("APP-546 C · Hoje tip and ordering", () => {
     expect(fitOrder({ ...base, sizeFit: null }, { ...base, score: 50, sizeFit: null })).toBeLessThan(0);
   });
 });
+
+describe("APP-546 QA I2 · degree note only for a hard requirement with no alternative", () => {
+  const p = { experience: null, equipment: null, education: "secondary" as const };
+  const kinds = (t: string) => profileHints(t, p).map((h) => h.kind);
+  it.each([
+    ["Requirements: Bachelor's degree in Computer Science is required.", true],
+    ["Licenciatura obrigatória em Engenharia.", true],
+    ["Se requiere grado universitario en Economía.", true],
+    ["Master's degree required.", true],
+    // QA false positives (local postings).
+    ["Minimum qualifications: Bachelor's degree or equivalent practical experience. 5 years of experience required.", false],
+    ["Requirements: Bachelor's degree in Engineering, or equivalent experience.", false],
+    ["Required: BSc in a technical field or an equivalent combination of education and experience.", false],
+    ["Requirements:\n- 3+ years in sales\n- Master's degree is a plus", false],
+    ["Bachelor's degree preferred; must have 2 years of support experience.", false],
+    ["Nice to have: a university degree. Must be fluent in English.", false],
+    ["Requisitos: licenciatura ou experiência equivalente.", false],
+    ["Requisitos: Mestrado valorizado. Experiência obrigatória em vendas.", false],
+    ["Requisitos: titulación universitaria o experiencia equivalente.", false],
+    ["Se requiere experiencia; grado universitario preferible.", false],
+  ])("%s → %s", (text, note) => {
+    expect(kinds(text).includes("degree")).toBe(note);
+  });
+});
+
+describe("APP-546 QA I3 · level only from explicit words in the role position", () => {
+  it.each([
+    ["Senior Product Designer", "senior"],
+    ["Sr. Data Engineer", "senior"],
+    ["Staff Software Engineer", "senior"],
+    ["Principal Engineer", "senior"],
+    ["Lead Developer", "senior"],
+    ["Tech Lead, Payments", "senior"],
+    ["Engineering Lead", "senior"],
+    ["Head of Marketing", "senior"],
+    ["Director of Engineering", "senior"],
+    ["Junior Copywriter", "junior"],
+    ["Estágio em Marketing", "junior"],
+    ["Software Engineering Intern", "junior"],
+    ["Graduate Engineer", "junior"],
+    // QA false positives: not a level.
+    ["Staff Accountant", null],
+    ["Lead Generation Strategy and Operations", null],
+    ["Lead Generation Specialist", null],
+    ["Principal Consultant", null],
+    ["Customer Success Manager", null],
+    ["Senior Living Community Assistant", null],
+    ["Graduate Teaching Assistant", null],
+    ["International Sales Representative", null],
+    ["Sales Lead Generator", null],
+  ])("%s → %s", (title, level) => {
+    expect(titleLevel(title)).toBe(level);
+  });
+  it("when unsure, no note and no reordering", () => {
+    expect(levelGap("Staff Accountant", "intern")).toBe(false);
+    expect(levelGap("Lead Generation Strategy and Operations", "junior")).toBe(false);
+    expect(profileHints("", { experience: null, equipment: null, seniority: "junior" }, { title: "Staff Accountant" })).toEqual([]);
+  });
+});
+
+describe("APP-546 QA M6 · inclusive note only for explicit offers to adapt the process", () => {
+  const kinds = (t: string) => profileHints(t, { experience: null, equipment: null, inclusive: true }).map((h) => h.kind);
+  it.each([
+    ["Please let us know if you need any adjustments during the interview process.", true],
+    ["We offer accommodations during the interview process.", true],
+    ["We are a Disability Confident employer.", true],
+    ["Podemos fazer adaptações no processo de seleção: diz-nos o que precisas.", true],
+    ["Ofrecemos adaptaciones durante el proceso de selección.", true],
+    // Generic EEO boilerplate: no note.
+    ["We are an equal opportunity employer and provide reasonable accommodation to qualified individuals with disabilities.", false],
+    ["Company X will provide reasonable accommodations for qualified individuals with disabilities in job application procedures.", false],
+    ["All qualified applicants will receive consideration without regard to disability.", false],
+  ])("%s → %s", (text, note) => {
+    expect(kinds(text).includes("inclusive")).toBe(note);
+  });
+});

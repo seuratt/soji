@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asMinPay, asPayMin, convertPeriod, hourlyUsd, payBelow, PAY_FORMATS } from "./wizard-pay";
+import { ALL_CURRENCIES, asMinPay, asPayMin, convertPeriod, hourlyUsd, parseAmount, payBelow, PAY_FORMATS } from "./wizard-pay";
 
 describe("APP-546 C · minimum pay per kind of work", () => {
   it("each kind only in its own formats", () => {
@@ -44,5 +44,39 @@ describe("APP-546 C · minimum pay per kind of work", () => {
     expect(hourlyUsd(asMinPay({ hourly: { amount: 18, period: "HOUR", currency: "EUR" } }))).toBeUndefined();
     expect(hourlyUsd(asMinPay({ hourly: "undisclosed" }))).toBeNull();
     expect(hourlyUsd({})).toBeUndefined();
+  });
+});
+
+describe("APP-546 QA M3–M5 · freelance per hour, cents, more currencies", () => {
+  it("freelance / contract also per hour", () => {
+    expect(PAY_FORMATS.contract).toEqual(["MONTH", "DAY", "HOUR"]);
+    expect(asPayMin("contract", { amount: 35, period: "HOUR", currency: "EUR" })).toEqual({ amount: 35, period: "HOUR", currency: "EUR" });
+  });
+  it("amounts keep cents", () => {
+    expect(asPayMin("hourly", { amount: 12.5, period: "HOUR", currency: "EUR" })).toEqual({ amount: 12.5, period: "HOUR", currency: "EUR" });
+    expect(asPayMin("hourly", { amount: 12.555, period: "HOUR", currency: "EUR" })).toEqual({ amount: 12.56, period: "HOUR", currency: "EUR" });
+  });
+  it.each([
+    ["36000", 36000],
+    ["36 000", 36000],
+    ["36.000", 36000],
+    ["36,000", 36000],
+    ["12,5", 12.5],
+    ["12.50", 12.5],
+    ["1.234,56", 1234.56],
+    ["1,234.56", 1234.56],
+    ["2.500.000", 2500000],
+    ["abc", null],
+    ["12,345,6", null],
+    ["1.2345", null],
+    ["", null],
+  ])("parseAmount(%s) = %s", (raw, n) => {
+    expect(parseAmount(raw)).toBe(n);
+  });
+  it("main currencies first, any ISO 4217 code accepted, others refused", () => {
+    expect(ALL_CURRENCIES.slice(0, 9)).toEqual(["EUR", "USD", "GBP", "BRL", "CHF", "CAD", "AUD", "PLN", "INR"]);
+    expect(ALL_CURRENCIES).toContain("MXN");
+    expect(asPayMin("fulltime", { amount: 400000, period: "YEAR", currency: "MXN" })).toEqual({ amount: 400000, period: "YEAR", currency: "MXN" });
+    expect(asPayMin("fulltime", { amount: 400000, period: "YEAR", currency: "ABC" })).toBeNull();
   });
 });

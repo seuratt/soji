@@ -90,7 +90,7 @@ export default async function OnboardingPage({ params, searchParams }: { params:
         w={WIZARD_V2_COPY[l]}
         pc={PROFILE_COPY[l]}
         stored={stored}
-        startStep={initialStep(search.toString(), stored, { goals, workTypes, workplaces: where.workplaces, cities: where.cities, country: p?.country ?? null, nationalities: where.nationalities, workCountries: where.workCountries })}
+        startStep={initialStep(search.toString(), stored, { goals, workTypes, workplaces: where.workplaces, cities: where.cities, country: p?.country ?? null, nationalities: where.nationalities, workCountries: where.workCountries, remoteScope: where.remoteScope })}
         paid={ent.can("profile", "edit")}
         trialAvailable={trialAvailable}
         trial={JOBS_COPY[l].v2.panel.trial}

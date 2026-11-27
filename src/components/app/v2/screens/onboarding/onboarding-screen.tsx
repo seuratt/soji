@@ -22,11 +22,11 @@ import type { ProfileDraft } from "@/lib/app/profile";
 import { LANGUAGE_LEVELS } from "@/lib/app/profile-schema";
 import { duplicateLanguageIndex, nextFreeLanguage, parsePrefsNumbers, type PrefsErrors } from "@/lib/app/onboarding-v2";
 import { COMPANY_SIZES, EDUCATION, EQUIPMENT, EXPERIENCE, GOALS, MAX_TITLES, MAX_WIZARD_SKILLS, NOTICE, SCHEDULES, SEARCHING, SECTORS, SENIORITY, SITUATIONS, SKILL_MAX_LEN, START_WHEN, TITLE_MAX_LEN, WORK_TYPES, type CompanySize, type Education, type Equipment, type Experience, type Goal, type Notice, type Schedule, type Searching, type Sector, type Seniority, type Situation, type StartWhen, type WorkType } from "@/lib/app/profile-wizard";
-import { PAY_CURRENCIES, PAY_FORMATS, PAY_MAX, type MinPay, type PayCurrency, type PayPeriod } from "@/lib/app/wizard-pay";
+import { ALL_CURRENCIES, PAY_FORMATS, PAY_MAX, parseAmount, type MinPay, type PayCurrency, type PayPeriod } from "@/lib/app/wizard-pay";
 import { skillSuggestions } from "@/lib/app/wizard-skills";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
-import { DONE, initialStep, nextStep, ordinal, prevStep, sectionOf, sectionProgress, type Progress, type StepId, type WizardAnswers } from "@/lib/app/wizard-graph";
+import { DONE, initialStep, moveWhy, nextStep, ordinal, prevStep, remoteAbroadOn, sectionOf, sectionProgress, type Progress, type StepId, type WizardAnswers } from "@/lib/app/wizard-graph";
 import { DISTANCES, MAX_CITIES, MAX_COUNTRIES, REGION_TOKENS, RELOCATE, RELOCATE_WHEN, TZ_RANGES, VISA_NEED, WORKPLACES, hasEuNationality, type Relocate, type RelocateWhen, type TzRange, type VisaNeed, type WizardCity, type WorkplaceKind } from "@/lib/app/wizard-where";
 import { Chip } from "@/components/app/v2/ui/chip";
 import type { ONBOARDING_COPY } from "@/lib/app/copy-onboarding";
@@ -94,15 +94,18 @@ export type WizardInitial = {
 type PayRow = { amount: string; period: PayPeriod; currency: PayCurrency; undisclosed: boolean };
 const EU_EUR = ["AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
 /** The currency people in a country usually think in; hourly platforms pay in USD. */
+const HOME_CURRENCY: Record<string, string> = { GB: "GBP", BR: "BRL", CH: "CHF", PL: "PLN", CA: "CAD", AU: "AUD", IN: "INR", MX: "MXN", AR: "ARS", CO: "COP", CL: "CLP", ZA: "ZAR", NG: "NGN", KE: "KES", PH: "PHP", SE: "SEK", NO: "NOK", DK: "DKK", CZ: "CZK", HU: "HUF", RO: "RON", JP: "JPY", NZ: "NZD", SG: "SGD", AO: "AOA", MZ: "MZN", CV: "CVE" };
 const homeCurrency = (country: string, kind: WorkType): PayCurrency =>
-  kind === "hourly" ? "USD" : EU_EUR.includes(country) ? "EUR" : country === "GB" ? "GBP" : country === "BR" ? "BRL" : country === "CH" ? "CHF" : country === "PL" ? "PLN" : "USD";
-const payRows = (mins: MinPay, country: string, legacyHourlyUsd: number | null): Record<WorkType, PayRow> =>
+  kind === "hourly" ? "USD" : EU_EUR.includes(country) ? "EUR" : (HOME_CURRENCY[country] ?? "USD");
+/** A saved amount as the person would type it (decimal comma outside English: "12,5"). */
+const amountText = (n: number, locale: string) => (locale === "en" ? String(n) : String(n).replace(".", ","));
+const payRows = (mins: MinPay, country: string, legacyHourlyUsd: number | null, locale = "en"): Record<WorkType, PayRow> =>
   Object.fromEntries(
     WORK_TYPES.map((k) => {
       const m = mins[k];
       if (m === "undisclosed") return [k, { amount: "", period: PAY_FORMATS[k][0], currency: homeCurrency(country, k), undisclosed: true }];
-      if (m) return [k, { amount: String(m.amount), period: m.period, currency: m.currency, undisclosed: false }];
-      if (k === "hourly" && legacyHourlyUsd) return [k, { amount: String(legacyHourlyUsd), period: "HOUR", currency: "USD", undisclosed: false }];
+      if (m) return [k, { amount: amountText(m.amount, locale), period: m.period, currency: m.currency, undisclosed: false }];
+      if (k === "hourly" && legacyHourlyUsd) return [k, { amount: amountText(legacyHourlyUsd, locale), period: "HOUR", currency: "USD", undisclosed: false }];
       return [k, { amount: "", period: PAY_FORMATS[k][0], currency: homeCurrency(country, k), undisclosed: false }];
     }),
   ) as Record<WorkType, PayRow>;
@@ -225,12 +228,16 @@ export function OnboardingScreen({
   const [exp, setExp] = React.useState<Experience | null>(initial.experience);
   // APP-546 C · sections 4–6.
   const [seniority, setSeniority] = React.useState<Seniority | null>(initial.seniority);
-  const [skills, setSkills] = React.useState<string[]>(initial.skills);
+  // Up to 10 chips (QA M7: the server takes 10); a longer list from the CV keeps its extra entries in the Profile.
+  const [skills, setSkills] = React.useState<string[]>(initial.skills.slice(0, MAX_WIZARD_SKILLS));
+  /** Saved skills the person removed here (the only ones the server deletes). */
+  const [removedSkills, setRemovedSkills] = React.useState<string[]>([]);
+  const [currencyText, setCurrencyText] = React.useState<Partial<Record<WorkType, string>>>({});
   const [skillText, setSkillText] = React.useState("");
   const [education, setEducation] = React.useState<Education | null>(initial.educationLevel);
   const [situation, setSituation] = React.useState<Situation | null>(initial.situation);
   const [searching, setSearching] = React.useState<Searching | null>(initial.searchingFor);
-  const [pay, setPay] = React.useState<Record<WorkType, PayRow>>(() => payRows(initial.minPay, initial.country, initial.minHourlyUsd));
+  const [pay, setPay] = React.useState<Record<WorkType, PayRow>>(() => payRows(initial.minPay, initial.country, initial.minHourlyUsd, locale));
   const [payErrors, setPayErrors] = React.useState<Partial<Record<WorkType, string>>>({});
   const [notice, setNotice] = React.useState<Notice | null>(initial.noticePeriod);
   const [schedules, setSchedules] = React.useState<Schedule[] | null>(initial.schedules);
@@ -275,21 +282,21 @@ export function OnboardingScreen({
   const moved = React.useRef(false);
   const pushed = React.useRef(0);
   const stepRef = React.useRef<StepId>(step);
-  const graphOf = (x: { goals: string[]; workTypes: WorkType[]; workplaces: WorkplaceKind[]; cities: WizardCity[]; country: string; nationalities: string[]; workCountries: string[] }): WizardAnswers => ({ ...x, country: x.country || null });
-  const graphRef = React.useRef<WizardAnswers>(graphOf({ goals: initial.goals, workTypes: initial.workTypes, workplaces: initial.workplaces, cities: initial.cities, country: initial.country, nationalities: initial.nationalities, workCountries: initial.workCountries }));
+  const graphOf = (x: { goals: string[]; workTypes: WorkType[]; workplaces: WorkplaceKind[]; cities: WizardCity[]; country: string; nationalities: string[]; workCountries: string[]; remoteScope: string[] }): WizardAnswers => ({ ...x, country: x.country || null });
+  const graphRef = React.useRef<WizardAnswers>(graphOf({ goals: initial.goals, workTypes: initial.workTypes, workplaces: initial.workplaces, cities: initial.cities, country: initial.country, nationalities: initial.nationalities, workCountries: initial.workCountries, remoteScope: initial.remoteScope }));
   React.useEffect(() => {
     stepRef.current = step;
   }, [step]);
-  const graph = graphOf({ goals, workTypes: types, workplaces, cities, country, nationalities: nats, workCountries });
+  const graph = graphOf({ goals, workTypes: types, workplaces, cities, country, nationalities: nats, workCountries, remoteScope: scope });
   React.useEffect(() => {
-    graphRef.current = graphOf({ goals, workTypes: types, workplaces, cities, country, nationalities: nats, workCountries });
-  }, [goals, types, workplaces, cities, country, nats, workCountries]);
+    graphRef.current = graphOf({ goals, workTypes: types, workplaces, cities, country, nationalities: nats, workCountries, remoteScope: scope });
+  }, [goals, types, workplaces, cities, country, nats, workCountries, scope]);
 
   const whereNow = whereSig({ workplaces, remoteScope: scope, tzRange: tz, cities, maxDistanceKm: distance, nationalities: nats, workCountries, relocate, relocateCountries, relocateWhen, visaNeed: visa, remoteAbroad });
   const condNow = JSON.stringify([seniority, [...skills].sort(), education, situation, searching, paySig(pay), notice, schedules ? [...schedules].sort() : null, [...sizes].sort(), inclusive]);
   const current: SnapIn = { goals, goalMain, types, typeMain, titles, seek, avoid, roles: roleSel, field, langs, country, hours, start, cond: condNow, exp, equip, where: whereNow };
   const [baseline, setBaseline] = React.useState<Answers>(() =>
-    snap({ goals: initial.goals, goalMain: initial.goalMain, types: initial.workTypes, typeMain: initial.workTypeMain, titles: initial.targetTitles, seek: initial.sectorsSeek, avoid: initial.sectorsAvoid, roles: initial.targetRoles, field: initial.targetField, langs: initial.languages, country: initial.country, hours: initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek), start: initial.startWhen, cond: JSON.stringify([initial.seniority, [...initial.skills].sort(), initial.educationLevel, initial.situation, initial.searchingFor, paySig(payRows(initial.minPay, initial.country, initial.minHourlyUsd)), initial.noticePeriod, initial.schedules ? [...initial.schedules].sort() : null, [...initial.companySizes].sort(), initial.inclusiveHints]), exp: initial.experience, equip: equipStart, where: whereSig(initial) }),
+    snap({ goals: initial.goals, goalMain: initial.goalMain, types: initial.workTypes, typeMain: initial.workTypeMain, titles: initial.targetTitles, seek: initial.sectorsSeek, avoid: initial.sectorsAvoid, roles: initial.targetRoles, field: initial.targetField, langs: initial.languages, country: initial.country, hours: initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek), start: initial.startWhen, cond: JSON.stringify([initial.seniority, [...initial.skills].sort(), initial.educationLevel, initial.situation, initial.searchingFor, paySig(payRows(initial.minPay, initial.country, initial.minHourlyUsd, locale)), initial.noticePeriod, initial.schedules ? [...initial.schedules].sort() : null, [...initial.companySizes].sort(), initial.inclusiveHints]), exp: initial.experience, equip: equipStart, where: whereSig(initial) }),
   );
   const now = snap(current);
   const answered = !!file || (step === "cv" && !!draft) || (Object.keys(now) as (keyof Answers)[]).some((k) => now[k] !== baseline[k]);
@@ -434,18 +441,15 @@ export function OnboardingScreen({
         setCvTitles([...new Set(draft.experiences.map((e) => e.title.trim()).filter(Boolean))].slice(0, 8));
         setCvSkills([...new Set(draft.skills.map((x) => x.trim()).filter(Boolean))].slice(0, 12));
         // Skills the CV brought are saved by applyProfileDraft; show them as chips to confirm.
-        if (draft.skills.length) setSkills((cur) => [...new Map([...cur, ...draft.skills].map((x) => [x.trim().toLocaleLowerCase(), x.trim()])).values()].filter(Boolean));
+        if (draft.skills.length) setSkills((cur) => [...new Map([...cur, ...draft.skills].map((x) => [x.trim().toLocaleLowerCase(), x.trim()])).values()].filter(Boolean).slice(0, MAX_WIZARD_SKILLS));
         setDraft(null);
         return go();
       }
       case "goals":
-        return saveAnswers({ goals }, { ...graph, goals });
-      case "goalMain":
-        return saveAnswers({ goalMain });
+        // The principal is asked on the same screen when more than one is picked (never a value outside the list).
+        return saveAnswers({ goals, goalMain: goals.length > 1 && goalMain && goals.includes(goalMain) ? goalMain : null }, { ...graph, goals });
       case "workTypes":
-        return saveAnswers({ workTypes: types }, { ...graph, workTypes: types });
-      case "workTypeMain":
-        return saveAnswers({ workTypeMain: typeMain });
+        return saveAnswers({ workTypes: types, workTypeMain: types.length > 1 && typeMain && types.includes(typeMain) ? typeMain : null }, { ...graph, workTypes: types });
       case "roles": {
         setPending(true);
         const r = await saveProfileSection("preferences", { targetRoles: roleSel, targetField: field }, { quiet: true });
@@ -465,14 +469,7 @@ export function OnboardingScreen({
           return;
         }
         setPending(true);
-        const r = await saveProfileSection("eligibility", { languages: langs }, { quiet: true });
-        setPending(false);
-        if (!r.ok) return setError(pc.errors[r.error]);
-        return go();
-      }
-      case "country": {
-        setPending(true);
-        const r = await saveProfileSection("eligibility", { country: country || null }, { quiet: true });
+        const r = await saveProfileSection("eligibility", { languages: langs, country: country || null }, { quiet: true });
         setPending(false);
         if (!r.ok) return setError(pc.errors[r.error]);
         return go();
@@ -480,34 +477,29 @@ export function OnboardingScreen({
       case "workplace":
         return saveAnswers({ workplaces }, { ...graph, workplaces });
       case "remote":
-        return saveAnswers({ remoteScope: scope, tzRange: tz });
+        return saveAnswers({ remoteScope: scope, tzRange: tz }, { ...graph, remoteScope: scope });
       case "cities":
         return saveAnswers({ cities: cities.map((x) => ({ city: x.city, country: x.country })), maxDistanceKm: distance }, { ...graph, cities });
-      case "nationality": {
-        // An EU citizen may work in the whole EU: offered on the next step (removable), never silently.
-        const add = hasEuNationality(nats) && !workCountries.some((x) => ["EU", "EEA", "SCHENGEN"].includes(x)) ? [...workCountries, "EU"] : null;
-        if (add) {
-          setWorkCountries(add);
-          setEuNote(true);
-        }
-        return saveAnswers({ nationalities: nats, ...(add ? { workCountries: add } : {}) }, { ...graph, nationalities: nats, workCountries: add ?? workCountries });
+      case "workAuth": {
+        const after = { ...graph, nationalities: nats, workCountries };
+        const abroadHere = remoteAbroadOn(after) === "workAuth";
+        return saveAnswers({ nationalities: nats, workCountries, ...(abroadHere && remoteAbroad !== null ? { remoteAbroad } : {}) }, after);
       }
-      case "workAuth":
-        return saveAnswers({ workCountries }, { ...graph, workCountries });
       case "move":
-        return saveAnswers({ relocate, relocateCountries: relocate === "countries" ? relocateCountries : [], relocateWhen: relocate && relocate !== "no" ? relocateWhen : null, visaNeed: visa });
-      case "remoteAbroad":
-        if (remoteAbroad === null) return go();
-        return saveAnswers({ remoteAbroad });
+        return saveAnswers({
+          relocate,
+          relocateCountries: relocate === "countries" ? relocateCountries : [],
+          relocateWhen: relocate && relocate !== "no" ? relocateWhen : null,
+          visaNeed: visa,
+          ...(remoteAbroadOn(graph) === "move" && remoteAbroad !== null ? { remoteAbroad } : {}),
+        });
       case "seniority":
-        return saveAnswers({ seniority, experience: exp });
+        return saveAnswers({ seniority, experience: exp, educationLevel: education });
       case "skills":
-        return saveAnswers({ skills });
-      case "education":
-        return saveAnswers({ educationLevel: education });
+        return saveAnswers({ skills, skillsRemoved: removedSkills });
       case "situation":
-        // "How long" only means something while looking; a person who is working answers it too (they are looking).
-        return saveAnswers({ situation, searchingFor: searching });
+        // Notice period only for people who are working (it is their current job's).
+        return saveAnswers({ situation, searchingFor: searching, startWhen: start, noticePeriod: situation === "employed" ? notice : null });
       case "pay": {
         const errs: Partial<Record<WorkType, string>> = {};
         const minPay: Record<string, unknown> = {};
@@ -517,9 +509,8 @@ export function OnboardingScreen({
             minPay[k] = "undisclosed";
             continue;
           }
-          const t = r.amount.trim().replace(/[\s.,](?=\d{3}\b)/g, "");
-          if (!t) continue;
-          const n = /^\d+$/.test(t) ? Number(t) : NaN;
+          if (!r.amount.trim()) continue;
+          const n = parseAmount(r.amount) ?? NaN;
           if (!(n > 0 && n <= PAY_MAX)) errs[k] = w.pay.invalid;
           else minPay[k] = { amount: n, period: r.period, currency: r.currency };
         }
@@ -539,7 +530,7 @@ export function OnboardingScreen({
         }
         setPending(true);
         const r = await saveProfileSection("preferences", { hoursPerWeek: parsed.hoursPerWeek }, { quiet: true });
-        const a = r.ok ? await saveWizardAnswers({ startWhen: start, noticePeriod: situation === "employed" ? notice : null, ...(schedules ? { schedules } : {}) }) : r;
+        const a = r.ok ? await saveWizardAnswers({ ...(schedules ? { schedules } : {}) }) : r;
         setPending(false);
         if (!a.ok) return setError(w.error);
         return go();
@@ -558,6 +549,16 @@ export function OnboardingScreen({
     }
   };
 
+  /** Currencies: the main ones first, then every ISO 4217 code by search ("MXN — Peso mexicano"). */
+  const currencyOptions = React.useMemo(() => {
+    let names: Intl.DisplayNames | null = null;
+    try {
+      names = new Intl.DisplayNames([locale], { type: "currency" });
+    } catch {
+      names = null;
+    }
+    return ALL_CURRENCIES.map((cur) => ({ value: cur, label: names ? `${cur} — ${names.of(cur) ?? cur}` : cur }));
+  }, [locale]);
   /** Pay step (APP-546 C): one minimum per kind of work asked for; with none picked, the hourly one (what SOJI lists). */
   const payKinds: WorkType[] = types.length ? WORK_TYPES.filter((k) => types.includes(k)) : ["hourly"];
   const setPayRow = (k: WorkType, patch: Partial<PayRow>) => {
@@ -565,11 +566,14 @@ export function OnboardingScreen({
     setPayErrors((e) => ({ ...e, [k]: undefined }));
   };
   /** Skills step: chips + a search with suggestions from the CV and the roles. */
-  const skillFull = skills.length >= Math.max(MAX_WIZARD_SKILLS, initial.skills.length);
+  const skillFull = skills.length >= MAX_WIZARD_SKILLS;
+  /** Saved skills not shown as chips (beyond the 10) stay in the Profile untouched. */
+  const skillsHidden = Math.max(0, initial.skills.length - MAX_WIZARD_SKILLS);
   const addSkill = (raw: string) => {
     const t = raw.trim().slice(0, SKILL_MAX_LEN);
     if (!t || skillFull) return;
     if (!skills.some((x) => x.toLocaleLowerCase() === t.toLocaleLowerCase())) setSkills([...skills, t]);
+    setRemovedSkills((r) => r.filter((x) => x.toLocaleLowerCase() !== t.toLocaleLowerCase()));
     setSkillText("");
   };
   const skillOptions = skillSuggestions(roleSel, skills, [...initial.skills, ...cvSkills]);
@@ -600,6 +604,14 @@ export function OnboardingScreen({
     }
   };
 
+  /** Nationalities: an EU citizen may work in the whole EU, offered right away on the same screen (removable, never silent). */
+  const setNationalities = (next: string[]) => {
+    setNats(next);
+    if (hasEuNationality(next) && !hasEuNationality(nats) && !workCountries.some((x) => ["EU", "EEA", "SCHENGEN"].includes(x))) {
+      setWorkCountries([...workCountries, "EU"]);
+      setEuNote(true);
+    }
+  };
   /** Country chips with a search to add more (nationalities, countries to work in, relocation, remote scope). */
   /** Region tokens and "worldwide" share the list with ISO-2 codes ("EU" is also two letters): tell them apart by name. */
   const isToken = (x: string) => x === "worldwide" || (REGION_TOKENS as readonly string[]).includes(x);
@@ -838,13 +850,15 @@ export function OnboardingScreen({
           <>
             {q(w.goals.title, w.goals.body)}
             <ChoiceList type="multi" label={w.goals.label} options={GOALS.map((g) => ({ value: g, label: w.goal.options[g] }))} value={goals} onChange={(x) => setGoals(x as Goal[])} />
-          </>
-        )}
-
-        {step === "goalMain" && (
-          <>
-            {q(w.goalMain.title, w.goalMain.body)}
-            <ChoiceList type="single" label={w.goalMain.label} options={goals.map((g) => ({ value: g, label: w.goal.options[g] }))} value={goalMain ?? ""} onChange={(x) => setGoalMain(x as Goal)} />
+            {goals.length > 1 ? (
+              <>
+                <p id="wiz-goal-main" className="v2-label">
+                  {w.goalMain.title}
+                </p>
+                <p className="v2-meta">{w.goalMain.body}</p>
+                <ChoiceList type="single" density="compact" labelledBy="wiz-goal-main" label={w.goalMain.label} options={goals.map((g) => ({ value: g, label: w.goal.options[g] }))} value={goalMain && goals.includes(goalMain) ? goalMain : ""} onChange={(x) => setGoalMain(x as Goal)} />
+              </>
+            ) : null}
           </>
         )}
 
@@ -858,13 +872,15 @@ export function OnboardingScreen({
               value={types}
               onChange={(x) => setTypes(x as WorkType[])}
             />
-          </>
-        )}
-
-        {step === "workTypeMain" && (
-          <>
-            {q(w.workTypeMain.title, w.workTypeMain.body)}
-            <ChoiceList type="single" label={w.workTypeMain.label} options={types.map((t) => ({ value: t, label: w.workTypes.options[t] }))} value={typeMain ?? ""} onChange={(x) => setTypeMain(x as WorkType)} />
+            {types.length > 1 ? (
+              <>
+                <p id="wiz-type-main" className="v2-label">
+                  {w.workTypeMain.title}
+                </p>
+                <p className="v2-meta">{w.workTypeMain.body}</p>
+                <ChoiceList type="single" density="compact" labelledBy="wiz-type-main" label={w.workTypeMain.label} options={types.map((t) => ({ value: t, label: w.workTypes.options[t] }))} value={typeMain && types.includes(typeMain) ? typeMain : ""} onChange={(x) => setTypeMain(x as WorkType)} />
+              </>
+            ) : null}
           </>
         )}
 
@@ -956,7 +972,7 @@ export function OnboardingScreen({
 
         {step === "languages" && (
           <>
-            {q(w.langs.title, w.langs.body)}
+            {q(w.merged.langsTitle, w.merged.langsBody)}
             {cvLangs ? <p className="v2-caption v2-flow-note">{w.fromCv}</p> : null}
             <fieldset ref={langListRef} className="v2-flow-fieldset">
               <legend className="v2-label">{pc.elig.languages}</legend>
@@ -1013,12 +1029,6 @@ export function OnboardingScreen({
                 <Plus aria-hidden="true" /> {pc.elig.addLanguage}
               </Button>
             </fieldset>
-          </>
-        )}
-
-        {step === "country" && (
-          <>
-            {q(w.country.title, w.country.body)}
             <Field label={pc.elig.country}>
               <Combobox
                 value={countryText}
@@ -1038,7 +1048,6 @@ export function OnboardingScreen({
             </Field>
           </>
         )}
-
 
         {step === "workplace" && (
           <>
@@ -1122,17 +1131,11 @@ export function OnboardingScreen({
           </>
         )}
 
-        {step === "nationality" && (
-          <>
-            {q(w.where.nationality.title, w.where.nationality.body)}
-            {nats.length === 0 ? <p className="v2-meta">{w.where.nationality.none}</p> : null}
-            {countryPicker("nat", w.where.nationality.label, nats, setNats, 5)}
-          </>
-        )}
-
         {step === "workAuth" && (
           <>
-            {q(w.where.workAuth.title, w.where.workAuth.body)}
+            {q(w.merged.workAuthTitle, w.merged.workAuthBody)}
+            {nats.length === 0 ? <p className="v2-meta">{w.where.nationality.none}</p> : null}
+            {countryPicker("nat", w.where.nationality.label, nats, setNationalities, 5)}
             {euNote ? (
               <p className="v2-caption v2-flow-note" role="status">
                 {w.where.workAuth.euNote}
@@ -1143,12 +1146,31 @@ export function OnboardingScreen({
             </p>
             {regionChoices("wiz-auth", w.where.workAuth.label, w.where.workAuth.regions, workCountries, setWorkCountries)}
             {countryPicker("auth", w.where.workAuth.label, workCountries, setWorkCountries)}
+            {remoteAbroadOn(graph) === "workAuth" ? (
+              <>
+                <p id="wiz-abroad" className="v2-label">
+                  {w.where.remoteAbroad.title}
+                </p>
+                <p className="v2-meta">{w.where.remoteAbroad.body}</p>
+                <ChoiceList
+              type="single"
+              labelledBy="wiz-abroad"
+              label={w.where.remoteAbroad.label}
+              options={[
+                { value: "yes", label: w.where.remoteAbroad.yes, description: w.where.remoteAbroad.yesMeta },
+                { value: "no", label: w.where.remoteAbroad.no, description: w.where.remoteAbroad.noMeta },
+              ]}
+              value={remoteAbroad === null ? "" : remoteAbroad ? "yes" : "no"}
+              onChange={(x) => setRemoteAbroad(x === "yes")}
+            />
+              </>
+            ) : null}
           </>
         )}
 
         {step === "move" && (
           <>
-            {q(w.where.move.title, w.where.move.body)}
+            {moveWhy(graph) === "remote" ? q(w.merged.moveRemoteTitle, w.merged.moveRemoteBody) : q(w.where.move.title, w.where.move.body)}
             <p id="wiz-reloc" className="v2-label">
               {w.where.move.relocateLabel}
             </p>
@@ -1166,14 +1188,15 @@ export function OnboardingScreen({
               {w.where.move.visaLabel}
             </p>
             <ChoiceList type="single" labelledBy="wiz-visa" label={w.where.move.visaLabel} options={VISA_NEED.map((x) => ({ value: x, label: w.where.move.visa[x], description: w.where.move.visaMeta[x] }))} value={visa ?? ""} onChange={(x) => setVisa(x as VisaNeed)} />
-          </>
-        )}
-
-        {step === "remoteAbroad" && (
-          <>
-            {q(w.where.remoteAbroad.title, w.where.remoteAbroad.body)}
-            <ChoiceList
+            {remoteAbroadOn(graph) === "move" ? (
+              <>
+                <p id="wiz-abroad" className="v2-label">
+                  {w.where.remoteAbroad.title}
+                </p>
+                <p className="v2-meta">{w.where.remoteAbroad.body}</p>
+                <ChoiceList
               type="single"
+              labelledBy="wiz-abroad"
               label={w.where.remoteAbroad.label}
               options={[
                 { value: "yes", label: w.where.remoteAbroad.yes, description: w.where.remoteAbroad.yesMeta },
@@ -1182,12 +1205,14 @@ export function OnboardingScreen({
               value={remoteAbroad === null ? "" : remoteAbroad ? "yes" : "no"}
               onChange={(x) => setRemoteAbroad(x === "yes")}
             />
+              </>
+            ) : null}
           </>
         )}
 
         {step === "seniority" && (
           <>
-            {q(w.seniority.title, w.seniority.body)}
+            {q(w.merged.seniorityTitle, w.merged.seniorityBody)}
             <p id="wiz-level" className="v2-label">
               {w.seniority.label}
             </p>
@@ -1196,6 +1221,10 @@ export function OnboardingScreen({
               {w.seniority.yearsLabel}
             </p>
             <ChoiceList type="single" density="compact" labelledBy="wiz-years" label={w.seniority.yearsLabel} options={EXPERIENCE.map((x) => ({ value: x, label: w.exp.options[x] }))} value={exp ?? ""} onChange={(x) => setExp(x as Experience)} />
+            <p id="wiz-edu" className="v2-label">
+              {w.education.title}
+            </p>
+            <ChoiceList type="single" density="compact" labelledBy="wiz-edu" label={w.education.label} options={EDUCATION.map((x) => ({ value: x, label: w.education.options[x] }))} value={education ?? ""} onChange={(x) => setEducation(x as Education)} />
           </>
         )}
 
@@ -1207,12 +1236,16 @@ export function OnboardingScreen({
               {skills.map((x) => (
                 <Chip key={`sk:${x}`} className="v2-flow-chip">
                   {x}
-                  <button type="button" className="v2-flow-chip-x" aria-label={w.skills.remove.replace("{x}", x)} onClick={() => setSkills(skills.filter((y) => y !== x))}>
+                  <button type="button" className="v2-flow-chip-x" aria-label={w.skills.remove.replace("{x}", x)} onClick={() => {
+                      setSkills(skills.filter((y) => y !== x));
+                      setRemovedSkills((r) => [...r, x]);
+                    }}>
                     <X aria-hidden="true" />
                   </button>
                 </Chip>
               ))}
             </div>
+            {skillsHidden > 0 ? <p className="v2-caption v2-flow-note">{w.merged.skillsMore.replace("{n}", String(skillsHidden))}</p> : null}
             <div className="v2-flow-add-row">
               <Field label={w.skills.label} hint={skillFull ? w.skills.max : undefined}>
                 <Combobox
@@ -1249,16 +1282,9 @@ export function OnboardingScreen({
           </>
         )}
 
-        {step === "education" && (
-          <>
-            {q(w.education.title, w.education.body)}
-            <ChoiceList type="single" label={w.education.label} options={EDUCATION.map((x) => ({ value: x, label: w.education.options[x] }))} value={education ?? ""} onChange={(x) => setEducation(x as Education)} />
-          </>
-        )}
-
         {step === "situation" && (
           <>
-            {q(w.situation.title, w.situation.body)}
+            {q(w.merged.situationTitle, w.merged.situationBody)}
             <p id="wiz-sit" className="v2-label">
               {w.situation.label}
             </p>
@@ -1267,6 +1293,18 @@ export function OnboardingScreen({
               {w.situation.searchingLabel}
             </p>
             <ChoiceList type="single" density="compact" labelledBy="wiz-searching" label={w.situation.searchingLabel} options={SEARCHING.map((x) => ({ value: x, label: w.situation.searching[x] }))} value={searching ?? ""} onChange={(x) => setSearching(x as Searching)} />
+            <p id="wiz-start" className="v2-label">
+              {w.avail.startLabel}
+            </p>
+            <ChoiceList type="single" density="compact" labelledBy="wiz-start" label={w.avail.startLabel} options={START_WHEN.map((x) => ({ value: x, label: w.avail.start[x] }))} value={start ?? ""} onChange={(x) => setStart(x as StartWhen)} />
+            {situation === "employed" ? (
+              <>
+                <p id="wiz-notice" className="v2-label">
+                  {w.avail.noticeLabel}
+                </p>
+                <ChoiceList type="single" density="compact" labelledBy="wiz-notice" label={w.avail.noticeLabel} options={NOTICE.map((x) => ({ value: x, label: w.avail.notice[x] }))} value={notice ?? ""} onChange={(x) => setNotice(x as Notice)} />
+              </>
+            ) : null}
           </>
         )}
 
@@ -1281,7 +1319,7 @@ export function OnboardingScreen({
                   {!r.undisclosed ? (
                     <div className="v2-flow-pay-row">
                       <Field label={w.pay.amountLabel} error={payErrors[k]}>
-                        <Input inputMode="numeric" value={r.amount} onChange={(e) => setPayRow(k, { amount: e.target.value })} />
+                        <Input inputMode="decimal" value={r.amount} onChange={(e) => setPayRow(k, { amount: e.target.value })} />
                       </Field>
                       {PAY_FORMATS[k].length > 1 ? (
                         <Field label={w.pay.periodLabel}>
@@ -1289,7 +1327,18 @@ export function OnboardingScreen({
                         </Field>
                       ) : null}
                       <Field label={w.pay.currencyLabel}>
-                        <Select options={PAY_CURRENCIES.map((cur) => ({ value: cur, label: cur }))} value={r.currency} onValueChange={(cur) => setPayRow(k, { currency: cur as PayCurrency })} />
+                        <Combobox
+                          value={currencyText[k] ?? r.currency}
+                          onValueChange={(t) => setCurrencyText((m) => ({ ...m, [k]: t }))}
+                          onSelect={(o) => {
+                            setPayRow(k, { currency: o.value });
+                            setCurrencyText((m) => ({ ...m, [k]: undefined }));
+                          }}
+                          options={currencyOptions}
+                          filter
+                          max={8}
+                          emptyText={pc.elig.countryNone}
+                        />
                       </Field>
                     </div>
                   ) : null}
@@ -1303,7 +1352,7 @@ export function OnboardingScreen({
 
         {step === "availability" && (
           <>
-            {q(w.avail.title, w.avail.body)}
+            {q(w.merged.availTitle, w.merged.availBody)}
             <Field label={pc.prefs.hours} hint={v.hoursHint} error={prefErrors.hoursPerWeek ? v.errors[prefErrors.hoursPerWeek] : undefined}>
               <Input
                 inputMode="numeric"
@@ -1314,18 +1363,6 @@ export function OnboardingScreen({
                 }}
               />
             </Field>
-            <p id="wiz-start" className="v2-label">
-              {w.avail.startLabel}
-            </p>
-            <ChoiceList type="single" density="compact" labelledBy="wiz-start" label={w.avail.startLabel} options={START_WHEN.map((x) => ({ value: x, label: w.avail.start[x] }))} value={start ?? ""} onChange={(x) => setStart(x as StartWhen)} />
-            {situation === "employed" ? (
-              <>
-                <p id="wiz-notice" className="v2-label">
-                  {w.avail.noticeLabel}
-                </p>
-                <ChoiceList type="single" density="compact" labelledBy="wiz-notice" label={w.avail.noticeLabel} options={NOTICE.map((x) => ({ value: x, label: w.avail.notice[x] }))} value={notice ?? ""} onChange={(x) => setNotice(x as Notice)} />
-              </>
-            ) : null}
             <p id="wiz-sched" className="v2-label">
               {w.avail.schedulesLabel}
             </p>
@@ -1400,7 +1437,9 @@ export function OnboardingScreen({
               </List>
             ) : result && result.count > 0 ? (
               <>
-                <p className="v2-body v2-flow-sub">{result.scored ? w.result.bodyPaid : w.result.bodyFree}</p>
+                <p className="v2-body v2-flow-sub">
+                  {result.scored ? w.result.bodyPaid.replace("{first}", result.jobs.length === 1 ? w.result.firstOne : w.result.firstMany.replace("{n}", String(result.jobs.length))) : w.result.bodyFree}
+                </p>
                 <List>
                   {result.jobs.map((j) => (
                     <Row

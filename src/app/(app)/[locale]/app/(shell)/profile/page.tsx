@@ -93,7 +93,14 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
           contact: { name: account.name || undefined, email: account.email },
         }}
         openCheck={search.get("check") === "1"}
-        wizard={wizardRows(l, answers ?? { goal: null, startWhen: null, experience: null, equipment: null }, skillNames)}
+        wizard={wizardRows(l, answers ?? { goal: null, startWhen: null, experience: null, equipment: null }, skillNames, {
+          roles: data.preferences.targetRoles.map((s) => labels.roles[s] ?? s),
+          field: data.preferences.targetField ? (labels.fields[data.preferences.targetField] ?? data.preferences.targetField) : null,
+          minHourlyUsd: data.preferences.minHourlyUsd,
+          hoursPerWeek: data.preferences.hoursPerWeek,
+          timezones: data.preferences.timezones,
+          workAuth: data.eligibility.workAuth.map((x) => x.country).filter(Boolean),
+        })}
         currentMonth={accountToday(account.timezone).slice(0, 7)}
       />
     );
@@ -117,13 +124,23 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   );
 }
 
-/** APP-544/546: Perfil › O que procuras shows the wizard answers (and links back to the wizard section to change them). */
+/** Profile fields that the wizard also covers (kept for older accounts and the editor): shown merged, never twice. */
+type LegacyPrefs = { roles: string[]; field: string | null; minHourlyUsd: number | null; hoursPerWeek: number | null; timezones: string[]; workAuth: string[] };
+
+/**
+ * APP-544/546 · Perfil › O que procuras: one view grouped like the wizard sections, each with its "Rever" link (QA I4).
+ * Older profile fields are merged into their wizard equivalents (role types + free titles → Funções; the old hourly rate →
+ * the hourly minimum when no new one was given; old work permits → Podes trabalhar em), so no label appears twice.
+ */
 function wizardRows(
   l: ReturnType<typeof appLocale>,
   a: { goal: string | null; goals?: unknown; goalMain?: string | null; workTypes?: unknown; workTypeMain?: string | null; targetTitles?: unknown; sectorsSeek?: unknown; sectorsAvoid?: unknown; startWhen: string | null; experience: string | null; equipment: unknown; country?: string | null; workplaces?: unknown; remoteScope?: unknown; tzRange?: unknown; cities?: unknown; maxDistanceKm?: unknown; nationalities?: unknown; workCountries?: unknown; relocate?: unknown; relocateCountries?: unknown; relocateWhen?: unknown; visaNeed?: unknown; remoteAbroad?: unknown; seniority?: unknown; educationLevel?: unknown; situation?: unknown; searchingFor?: unknown; minPay?: unknown; noticePeriod?: unknown; schedules?: unknown; companySizes?: unknown; inclusiveHints?: unknown },
   skills: string[] = [],
+  legacy: LegacyPrefs = { roles: [], field: null, minHourlyUsd: null, hoursPerWeek: null, timezones: [], workAuth: [] },
 ) {
   const w = WIZARD_V2_COPY[l];
+  const pv = PROFILE_V2_COPY[l];
+  const pc = PROFILE_COPY[l];
   const goals = goalsOf(a);
   const main = mainGoal(a);
   const types = asWorkTypes(a.workTypes);
@@ -136,22 +153,20 @@ function wizardRows(
   const equip = equipmentAnswer(a.equipment);
   const withMain = <T extends string>(list: T[], m: T | null, label: (x: T) => string) =>
     list.length ? list.map((x) => (list.length > 1 && x === m ? `${label(x)} (${w.summary.main})` : label(x))).join(", ") : null;
-  // APP-546 B · "Onde e como".
   const places = asWorkplaces(a.workplaces);
   const scope = asScope(a.remoteScope);
   const tz = asTzRange(a.tzRange);
   const cities = asCities(a.cities);
   const dist = asDistance(a.maxDistanceKm);
   const nats = asCountries(a.nationalities);
-  const work = asWorkCountries(a.workCountries);
+  const work = [...new Set([...asWorkCountries(a.workCountries), ...legacy.workAuth.map((x) => x.toUpperCase())])];
   const reloc = asRelocate(a.relocate);
   const relocTo = asCountries(a.relocateCountries);
   const relocWhen = asRelocateWhen(a.relocateWhen);
   const visa = asVisaNeed(a.visaNeed);
   const region = (x: string) => (x === "worldwide" ? w.where.remote.worldwide : x === "EU" || x === "EEA" || x === "SCHENGEN" ? w.where.workAuth.regions[x] : (regionName(x, l) ?? x));
   const list = (xs: string[]) => (xs.length ? xs.map(region).join(", ") : null);
-  const graph = { goals, workTypes: types, workplaces: places, cities, country: a.country ?? null, nationalities: nats, workCountries: work };
-  // APP-546 C.
+  const graph = { goals, workTypes: types, workplaces: places, cities, country: a.country ?? null, nationalities: nats, workCountries: work, remoteScope: scope };
   const level = asSeniority(a.seniority);
   const edu = asEducation(a.educationLevel);
   const sit = asSituation(a.situation);
@@ -160,52 +175,76 @@ function wizardRows(
   const sched = schedulesAnswer(a.schedules);
   const sizes = asCompanySizes(a.companySizes);
   const mins = asMinPay(a.minPay);
-  const money = (n: number, cur: string) => new Intl.NumberFormat(l === "en" ? "en-GB" : l === "pt" ? "pt-PT" : "es-ES", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(n);
+  // The old hourly rate (US$/h) is the hourly minimum when the wizard's one was not given.
+  if (!mins.hourly && legacy.minHourlyUsd != null) mins.hourly = { amount: legacy.minHourlyUsd, period: "HOUR", currency: "USD" };
+  const money = (n: number, cur: string) => new Intl.NumberFormat(l === "en" ? "en-GB" : l === "pt" ? "pt-PT" : "es-ES", { style: "currency", currency: cur, maximumFractionDigits: 2 }).format(n);
   const payParts = WORK_TYPES.filter((k) => mins[k]).map((k) => {
     const m = mins[k]!;
     return `${w.workTypes.options[k]}: ${m === "undisclosed" ? w.summary.undisclosed : `${money(m.amount, m.currency)}/${w.pay.period[m.period]}`}`;
   });
-  const payText = payParts.length ? payParts.join(" · ") : null;
-  const at = (section: "search" | "where" | "experience" | "conditions") => appPath(l, `/onboarding?step=${firstStepOf(section, graph) ?? "goals"}`);
-  return {
-    rows: [
-      { label: w.summary.goals, value: withMain(goals, main, (g) => w.goal.options[g]) },
-      { label: w.summary.workTypes, value: withMain(types, typeMain, (t) => w.workTypes.options[t]) },
-      { label: w.summary.titles, value: titles.length ? titles.join(", ") : null },
-      { label: w.summary.sectorsSeek, value: seek.length ? seek.map((x) => w.sectors.options[x]).join(", ") : null },
-      { label: w.summary.sectorsAvoid, value: avoid.length ? avoid.map((x) => w.sectors.options[x]).join(", ") : null },
-      { label: w.summary.start, value: start ? w.avail.start[start] : null },
-      { label: w.summary.experience, value: exp ? w.exp.options[exp] : null },
-      { label: w.summary.equipment, value: equip == null ? null : equip.length ? equip.map((e) => w.equip.options[e]).join(", ") : w.summary.equipNone },
-      { label: w.summary.workplaces, value: places.length ? places.map((x) => w.where.workplace.options[x]).join(", ") : null },
-      { label: w.summary.remoteScope, value: list(scope) },
-      { label: w.summary.tz, value: tz ? w.where.remote.tz[tz] : null },
-      { label: w.summary.cities, value: cities.length ? `${cities.map((x) => (x.country ? `${x.city} (${regionName(x.country, l) ?? x.country})` : x.city)).join(", ")}${dist ? ` · ${w.where.cities.distance[String(dist) as "10"]}` : ""}` : null },
-      { label: w.summary.nationalities, value: list(nats) },
-      { label: w.summary.workCountries, value: list(work) },
-      { label: w.summary.move, value: reloc ? `${w.where.move.relocate[reloc]}${reloc === "countries" && relocTo.length ? `: ${list(relocTo)}` : ""}${reloc !== "no" && relocWhen ? ` · ${w.where.move.when[relocWhen]}` : ""}` : null },
-      { label: w.summary.visa, value: visa ? w.where.move.visa[visa] : null },
-      { label: w.summary.remoteAbroad, value: typeof a.remoteAbroad === "boolean" ? (a.remoteAbroad ? w.summary.yes : w.summary.no) : null },
-      // APP-546 C · "Experiência" and "Condições".
-      { label: w.summary.seniority, value: level ? w.seniority.options[level] : null },
-      { label: w.summary.skills, value: skills.length ? skills.join(", ") : null },
-      { label: w.summary.education, value: edu ? w.education.options[edu] : null },
-      { label: w.summary.situation, value: sit ? `${w.situation.options[sit]}${searching ? ` · ${w.summary.searching} ${w.situation.searching[searching].toLowerCase()}` : ""}` : null },
-      { label: w.summary.pay, value: payText },
-      { label: w.summary.notice, value: notice ? w.avail.notice[notice] : null },
-      { label: w.summary.schedules, value: sched == null ? null : sched.length ? sched.map((x) => w.avail.schedules[x]).join(", ") : w.summary.schedulesNone },
-      { label: w.summary.companySizes, value: sizes.length ? sizes.map((x) => w.company.options[x]).join(", ") : null },
-      { label: w.summary.inclusive, value: typeof a.inclusiveHints === "boolean" ? (a.inclusiveHints ? w.summary.yes : w.summary.no) : null },
-    ],
-    extraLinks: [
-      { label: `${w.summary.review} · ${w.sections.where}`, href: at("where") },
-      { label: `${w.summary.review} · ${w.sections.experience}`, href: at("experience") },
-      { label: `${w.summary.review} · ${w.sections.conditions}`, href: at("conditions") },
-    ],
-    reviewLabel: w.summary.review,
-    // Reopens the wizard at the "O que procuras" section (the person can move on to the others from there).
-    reviewHref: at("search"),
-    experience: exp ? w.exp.options[exp] : null,
-    none: w.summary.none,
-  };
+  const at = (section: "search" | "where" | "experience" | "conditions" | "result") => appPath(l, `/onboarding?step=${(section === "result" ? "access" : firstStepOf(section, graph)) ?? "goals"}`);
+  const roleText = [...legacy.roles, ...titles].join(", ");
+  type R = { label: string; value: string | null };
+  const groups: { title: string; href: string; rows: R[] }[] = [
+    {
+      // Not "O que procuras" again: that is the title of the whole block.
+      title: w.summary.searchGroup,
+      href: at("search"),
+      rows: [
+        { label: w.summary.goals, value: withMain(goals, main, (g) => w.goal.options[g]) },
+        { label: w.summary.workTypes, value: withMain(types, typeMain, (t) => w.workTypes.options[t]) },
+        { label: w.summary.titles, value: roleText || null },
+        ...(legacy.field ? [{ label: pv.wants.field, value: legacy.field }] : []),
+        { label: w.summary.sectorsSeek, value: seek.length ? seek.map((x) => w.sectors.options[x]).join(", ") : null },
+        { label: w.summary.sectorsAvoid, value: avoid.length ? avoid.map((x) => w.sectors.options[x]).join(", ") : null },
+      ],
+    },
+    {
+      title: w.sections.where,
+      href: at("where"),
+      rows: [
+        { label: pc.elig.country, value: a.country ? (regionName(a.country, l) ?? a.country) : null },
+        { label: w.summary.workplaces, value: places.length ? places.map((x) => w.where.workplace.options[x]).join(", ") : null },
+        { label: w.summary.remoteScope, value: list(scope) },
+        // The wizard's time-zone answer replaces the old free list; the old list shows only without it.
+        { label: w.summary.tz, value: tz ? w.where.remote.tz[tz] : legacy.timezones.length ? legacy.timezones.join(", ") : null },
+        { label: w.summary.cities, value: cities.length ? `${cities.map((x) => (x.country ? `${x.city} (${regionName(x.country, l) ?? x.country})` : x.city)).join(", ")}${dist ? ` · ${w.where.cities.distance[String(dist) as "10"]}` : ""}` : null },
+        { label: w.summary.nationalities, value: list(nats) },
+        { label: w.summary.workCountries, value: list(work) },
+        { label: w.summary.move, value: reloc ? `${w.where.move.relocate[reloc]}${reloc === "countries" && relocTo.length ? `: ${list(relocTo)}` : ""}${reloc !== "no" && relocWhen ? ` · ${w.where.move.when[relocWhen]}` : ""}` : null },
+        { label: w.summary.visa, value: visa ? w.where.move.visa[visa] : null },
+        { label: w.summary.remoteAbroad, value: typeof a.remoteAbroad === "boolean" ? (a.remoteAbroad ? w.summary.yes : w.summary.no) : null },
+      ],
+    },
+    {
+      title: w.sections.experience,
+      href: at("experience"),
+      rows: [
+        { label: w.summary.seniority, value: level ? w.seniority.options[level] : null },
+        { label: w.summary.experience, value: exp ? w.exp.options[exp] : null },
+        { label: w.summary.education, value: edu ? w.education.options[edu] : null },
+        { label: w.summary.skills, value: skills.length ? skills.join(", ") : null },
+        { label: w.summary.situation, value: sit ? `${w.situation.options[sit]}${searching ? ` · ${w.summary.searching} ${w.situation.searching[searching].toLowerCase()}` : ""}` : null },
+        { label: w.summary.start, value: start ? w.avail.start[start] : null },
+        ...(sit === "employed" ? [{ label: w.summary.notice, value: notice ? w.avail.notice[notice] : null }] : []),
+      ],
+    },
+    {
+      title: w.sections.conditions,
+      href: at("conditions"),
+      rows: [
+        { label: w.summary.pay, value: payParts.length ? payParts.join(" · ") : null },
+        { label: pv.wants.hours, value: legacy.hoursPerWeek != null ? pv.wants.hoursValue.replace("{n}", String(legacy.hoursPerWeek)) : null },
+        { label: w.summary.schedules, value: sched == null ? null : sched.length ? sched.map((x) => w.avail.schedules[x]).join(", ") : w.summary.schedulesNone },
+        { label: w.summary.equipment, value: equip == null ? null : equip.length ? equip.map((e) => w.equip.options[e]).join(", ") : w.summary.equipNone },
+        { label: w.summary.companySizes, value: sizes.length ? sizes.map((x) => w.company.options[x]).join(", ") : null },
+      ],
+    },
+    {
+      title: w.stepTitles.access,
+      href: at("result"),
+      rows: [{ label: w.summary.inclusive, value: typeof a.inclusiveHints === "boolean" ? (a.inclusiveHints ? w.summary.yes : w.summary.no) : null }],
+    },
+  ];
+  return { groups, reviewLabel: w.summary.review, experience: exp ? w.exp.options[exp] : null, none: w.summary.none };
 }

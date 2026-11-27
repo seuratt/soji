@@ -201,7 +201,7 @@ import { Button } from "@/components/app/v2/ui/button";
 
 - **Props:**
   - `variant`: `primary` (por omissão), `secondary`, `ghost`, `link`, `danger`, `icon`;
-    - `link` tem alvo de 24 px no desktop (`min-height`) e área de toque de 44 px no telemóvel e tablet (`::after`, sem a linha crescer). Vale para "Ver todas", "Ler tudo", "Definir meta" (APP-521 QA I2; teste em `button.test.ts`);
+    - `link` tem alvo de 24 px no desktop (`min-height`) e área de toque de 44 px no telemóvel e tablet (`::after`, sem a linha crescer). Vale para "Ver todas", "Ler tudo", "Definir meta" (APP-521 QA I2; teste em `button.test.ts`) Um `link` com texto longo quebra linha e nunca sai da largura (APP-531);
   - `size`: `sm` 34, `md` 40 (por omissão; **44 no telemóvel**, `data-app-w="narrow"`, APP-516) ou `lg` 48. Os botões de ícone têm 44 no telemóvel e no tablet;
   - `block`: largura total;
   - `loading`;
@@ -936,6 +936,7 @@ Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que a
 - **Candidaturas (APP-519/520):** `V2_SCREENS.applications = true` desde o APP-520 (lista, quadro, painel e importar). Contas em v2 veem o ecrã v2 de Candidaturas sem `?v2ready`, e o shell deixa de mostrar os separadores v1 de Candidaturas por cima de `/calendar` e `/interview` (Agenda e Treino de entrevista ficam no ⋯ do cabeçalho de Candidaturas e no ⌘K). O v1 não muda.
 - **Perfil (APP-529/530):** `V2_SCREENS.profile = true` desde o APP-530: os cinco destinos estão em v2. Contas em v2 veem o Perfil v2 (com os CVs em `#cvs`) e o shell deixa de mostrar os separadores v1 de Perfil. O v1 não muda.
 - **Vagas (APP-515 a 518):** `V2_SCREENS.jobs = true` desde o APP-518. Contas em v2 veem o ecrã v2 de Vagas (§7.9) sem `?v2ready`, e o shell deixa de mostrar os separadores v1 de Vagas. "Verificar proposta" (`/app/scam-check`), que era um separador, passa para o ⋯ do cabeçalho de Vagas ("Verificar uma proposta"), além do ⌘K e do ⋯ do painel. O v1 não muda.
+- **Páginas secundárias (`V2_PAGES`, APP-531):** as páginas que não são destinos (Plano, e no APP-532 as restantes) têm o seu próprio booleano em `V2_PAGES`, com `pageReady(chave, search)`. `V2_PAGES.billing = true` desde o APP-531; em desenvolvimento, `?v2ready=billing`.
 
 ### 7.9 Ecrãs v2 (`v2/screens/`)
 
@@ -1094,6 +1095,14 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - **Limite mensal do CV check (Grátis, v1 e v2):** `runCvCheck` reserva a verificação de forma atómica antes de correr (`reserveCvCheck` em `src/lib/app/cv-check-quota.ts`: um `UPDATE … WHERE cvChecksUsed < 3`, ou "começa o mês a 1"), e devolve-a (`releaseCvCheck`) só se a verificação não correu (ficheiro ilegível). Dois pedidos em paralelo nunca passam as 3 (teste de integração).
 - **Importar do CV** (`import-cv-dialog.tsx`, mantido do v1): `FileDrop` → "Confirma o que encontrámos" → "Guardar no meu perfil" (`readCvForProfile`, `applyProfileDraft`).
 - **Ferramentas:** com Dinheiro pronto, as páginas das ferramentas mostram "← Dinheiro" (`BackLink`), posto pelo layout do shell a partir do caminho pedido (`isMoneyToolPath`), por isso as páginas v1 não mudam. O miolo delas é revisto no APP-532.
+
+#### Plano · `v2/screens/billing/billing-screen.tsx` · APP-531
+
+- **Estado numa só função:** `billingView(input, copy, date, money)` em `src/lib/app/billing-v2.ts` decide o bloco do plano (chip, título, uma frase, nota e no máximo uma ação: `trial`, `waitlist` ou `manage`) para Grátis com teste disponível, lugares esgotados, lista de espera, Grátis simples, teste com dias, oferecido, só leitura, ativo, pagamento em falta e cancelado. Testes por estado em `billing-v2.test.ts`.
+- **Honestidade (R8):** "Renova a {data} · {valor}" só quando o Stripe confirmou uma subscrição ativa que não está para cancelar; senão "Período atual até {data}". O texto do teste nunca aparece numa conta ativa. Com a faturação desligada (`billingReady` falso) não há botão: uma linha diz "A faturação ainda não está ativa. Por agora não há nada para pagar."
+- **Estrutura:** `PageHeader` sem primário (Ajuda no ⋯); `Panel` do plano; "Subscrever" (só com faturação pronta) como `List` de linhas Mensal/Anual; lugar de fundador num `Panel` com o convite e "Entraste na lista com outro e-mail?"; última fatura (projeção `BillingState`) numa linha; Pro+ e pacotes como linhas com `Chip` "Em breve" quando não estão à venda, nunca botões desligados; créditos num `Panel` com `dl`. Uma só moldura por bloco.
+- **Cancelar:** não há ação local; cancela-se no portal do Stripe ("Gerir pagamento e faturas"), que só aparece com faturação pronta e cliente Stripe.
+- **Dados:** os mesmos do v1 (`billing-load.ts` partilha `loadExtras` e `founderState`), as mesmas server actions (`startTrial`, `joinWaitlist`, `startCheckout`, `openPortal`, `joinWaitlistFromApp`, `linkWaitlistEmail`, `startPlus`, `buyPack`).
 
 ## 8. Acrescentar um componente
 

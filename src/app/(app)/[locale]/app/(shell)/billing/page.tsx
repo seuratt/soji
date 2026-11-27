@@ -15,18 +15,23 @@ import { planPriceText, priceForAccount } from "@/lib/pro/account-price";
 import { formatMoney } from "@/lib/app/money";
 import { PlusExtras } from "@/components/app/plus-extras";
 import { PLUS_COPY } from "@/lib/app/copy-plus";
-import { PACKS, creditBalance, packPriceId, plusPriceId, type PackId } from "@/lib/app/plus";
-import { FOUNDER_COPY, fillFounder } from "@/lib/app/copy-founder";
+import { FOUNDER_COPY } from "@/lib/app/copy-founder";
+import { founderState, loadExtras } from "@/lib/app/billing-load";
 import { FounderInviteButton, FounderLinkForm } from "@/components/app/founder-actions";
-import { founderRowFor, waitlistState } from "@/lib/pro/waitlist";
-import { holdsSeat, windowState } from "@/lib/pro/window";
-import { regionalPrice } from "@/lib/pro/regions";
-import { PRO_NORMAL, priceForWave } from "@/lib/pro/waves";
+
+import { BILLING_V2_COPY } from "@/lib/app/copy-billing-v2";
+import { billingView, type BillingPlan } from "@/lib/app/billing-v2";
+import { BillingScreen } from "@/components/app/v2/screens/billing/billing-screen";
+import { currentUiVersion } from "@/lib/app/v2-redirect-server";
+import { pageReady } from "@/lib/app/v2-screens";
+import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
+import type { CreditKind, PackId } from "@/lib/app/plus";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
-  return { title: BILLING_COPY[appLocale((await params).locale)].title };
+  const l = appLocale((await params).locale);
+  return { title: (await currentUiVersion()) === "v2" ? BILLING_V2_COPY[l].title : BILLING_COPY[l].title };
 }
 
 /**
@@ -34,9 +39,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
  * Subscribing: Stripe Checkout (APP-040) and the customer portal (APP-043), only while `app_billing_enabled` is on;
  * otherwise the page says payments open soon instead of linking to nothing.
  */
-export default async function BillingPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ paid?: string }> }) {
+export default async function BillingPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<SearchInput> }) {
   const l = appLocale((await params).locale);
-  const justPaid = (await searchParams).paid === "1";
+  const search = toSearchParams(await searchParams);
+  const justPaid = search.get("paid") === "1";
   const c = BILLING_COPY[l];
   const { account, ent } = await currentAccess();
   if (!account) return null;
@@ -67,6 +73,71 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const features = Object.entries(c.start.features)
     .filter(([k]) => (academyOpen || k !== "f") && (cvAiOn || k !== "g"))
     .map(([, v]) => v);
+
+
+  // APP-531: Plano v2 for v2 accounts (V2_PAGES.billing; development: `?v2ready=billing`). Same data and actions as v1.
+  if ((await currentUiVersion()) === "v2" && pageReady("billing", search)) {
+    const v = BILLING_V2_COPY[l];
+    const state = await appDb().billingState.findUnique({ where: { accountId: account.id } }).catch(() => null);
+    const view = billingView(
+      {
+        plan: ent.plan as BillingPlan,
+        granted: ent.granted,
+        grantEndsAt: ent.grantEndsAt ?? null,
+        readOnly: ent.readOnly,
+        grantEnded,
+        canTrial,
+        full,
+        waitlisted: !!account.waitlistAt,
+        trialUsed: !!account.trialUsedAt,
+        admissionsOpen: settings.appAdmissionsOpen,
+        trialEndsAt: account.trialEndsAt,
+        currentPeriodEnd: account.currentPeriodEnd,
+        subscription: state
+          ? { confirmed: state.syncState === "CONFIRMED", cancelAtPeriodEnd: state.cancelAtPeriodEnd, amountCents: state.amountCents, currency: state.currency, periodEnd: state.periodEnd }
+          : null,
+        billingReady: billing.ready && !group.closing,
+        hasCustomer: !!account.stripeCustomerId,
+        now,
+      },
+      v,
+      (d) => date(d),
+      (cents, cur) => formatMoney(cents, cur, l),
+    );
+    const pc = PLUS_COPY[l];
+    return (
+      <BillingScreen
+        c={v}
+        v1={c}
+        view={view}
+        features={features}
+        planPrice={c.price.replace("{month}", planPriceText(group.price.month, l, "perMonth")).replace("{year}", planPriceText(group.price.year, l, "perYear"))}
+        next={account.entryJobSlug ? appPath(l, "/prepare") : account.onboardingStep >= 5 ? appPath(l) : appPath(l, "/onboarding")}
+        helpHref={appPath(l, "/help")}
+        trialAi={cvAiOn}
+        justPaid={justPaid && !(ent.paid && !ent.granted && ent.plan !== "TRIAL")}
+        prices={view.subscribe && billing.ready ? { month: price(billing.prices.month), year: price(billing.prices.year) } : null}
+        invoice={
+          state?.invoiceAt && state.invoiceAmountCents != null && state.invoiceCurrency && state.invoiceKind
+            ? { date: date(state.invoiceAt), amount: formatMoney(state.invoiceAmountCents, state.invoiceCurrency, l), kind: state.invoiceKind as keyof typeof v.invoice.kinds }
+            : null
+        }
+        founder={founder ? { c: FOUNDER_COPY[l], ...founder } : null}
+        extras={
+          extras
+            ? {
+                c: pc,
+                plus: extras.plus,
+                plusPrice: extras.plusPrice,
+                isPlus: extras.isPlus,
+                packs: extras.packs.map((p) => ({ id: p.id, name: pc.pack[p.id as PackId].name, body: pc.pack[p.id as PackId].body, price: p.price })),
+                credits: (Object.entries(extras.credits) as [CreditKind, number][]).filter(([, n]) => n > 0).map(([k, n]) => ({ label: pc.credit[k], n })),
+              }
+            : null
+        }
+      />
+    );
+  }
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
@@ -181,60 +252,4 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
       {extras && <PlusExtras c={PLUS_COPY[l]} {...extras} />}
     </div>
   );
-}
-
-/** Pro+ and packs (spec 2026-11-18 §10–11): only when their switches are on; prices from Stripe, or "soon" without one. */
-async function loadExtras(accountId: string, l: string, isPlus: boolean, paid: boolean) {
-  const s = await getAppSettings();
-  const credits = await creditBalance(accountId);
-  const hasCredits = Object.values(credits).some((n) => n > 0);
-  if (!(s.plusEnabled || (s.packsEnabled && paid) || hasCredits)) return null;
-  const { getStripe } = await import("@/lib/cv/stripe");
-  const stripe = s.billingEnabled ? getStripe() : null;
-  const show = async (id: string | null) => {
-    if (!stripe || !id) return null;
-    const p = await stripe.prices.retrieve(id).catch(() => null);
-    return p?.unit_amount != null ? formatMoney(p.unit_amount, p.currency.toUpperCase(), l) : null;
-  };
-  return {
-    plus: s.plusEnabled,
-    plusPrice: s.plusEnabled ? await show(plusPriceId()) : null,
-    isPlus,
-    packs: s.packsEnabled && paid ? await Promise.all((Object.keys(PACKS) as PackId[]).map(async (id) => ({ id, price: await show(packPriceId(id)) }))) : [],
-    credits,
-  };
-}
-
-/**
- * Founder seat card (spec 2026-11-19 A11/A13/A14): the 3-day window countdown, a released seat, or the invite to reserve one,
- * plus "joined with another e-mail?". Null when there is nothing to say (e.g. paying at the normal price, groups full).
- */
-async function founderState(account: { id: string; email: string; plan: string; trialEndsAt: Date | null; founderWindowEndsAt: Date | null; timezone: string | null }, plan: string, l: "en" | "pt" | "es", intl: string, now: Date, regional: boolean) {
-  const f = FOUNDER_COPY[l];
-  const [row, open, settings] = await Promise.all([founderRowFor(account), waitlistState(), getAppSettings()]);
-  const money = (cents: number) => new Intl.NumberFormat(intl, { style: "currency", currency: "EUR", maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
-  const ruled = settings.trialEmailsEnabled ? account : { ...account, trialEndsAt: null };
-  const ws = windowState(ruled, row, now);
-  const monthly = (p: typeof PRO_NORMAL) => money((regional ? regionalPrice(p) : p).month);
-  const price = monthly(priceForWave(row?.wave));
-  const openPrice = monthly(open.wave ? open.price : PRO_NORMAL);
-  const paid = plan === "ACTIVE" || plan === "PAST_DUE" || plan === "CANCELED_UNTIL_END";
-  if (ws.kind === "window") {
-    const options: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZoneName: "short" };
-    let deadline: string;
-    try {
-      deadline = new Intl.DateTimeFormat(intl, { ...options, timeZone: account.timezone ?? "UTC" }).format(ws.endsAt);
-    } catch {
-      deadline = new Intl.DateTimeFormat(intl, { ...options, timeZone: "UTC" }).format(ws.endsAt);
-    }
-    const days = Math.max(1, Math.ceil((ws.endsAt.getTime() - now.getTime()) / 86_400_000));
-    return { text: fillFounder(ws.day === 3 ? f.windowLast : f.window, { deadline, days, price }), urgent: true, invite: false, link: false };
-  }
-  if (ws.kind === "awaiting_notice") return { text: f.awaitingNotice, urgent: false, invite: false, link: false };
-  if (ws.kind === "closing") return { text: f.closing, urgent: false, invite: false, link: false };
-  if (ws.kind === "forfeited" && row?.wave) return { text: fillFounder(f.forfeited, { open: openPrice }), urgent: false, invite: false, link: false };
-  if (holdsSeat(row)) return { text: fillFounder(f.holds, { price }), urgent: false, invite: false, link: false };
-  if (paid || row) return null;
-  // Not on the list: invite while a founder group is open (DEC-9), and offer to link a list e-mail used elsewhere (DEC-15).
-  return { text: open.wave ? fillFounder(f.invite, { open: openPrice }) : null, urgent: false, invite: !!open.wave, link: true };
 }

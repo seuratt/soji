@@ -56,3 +56,4 @@ next-env.d.ts
 scripts/ux/.shots-state.json
 scripts/ux/.job-panel-state.json
 scripts/ux/.apps-state.json
+scripts/ux/.billing-state.json

@@ -410,7 +410,7 @@
 .soji-app[data-ui="v2"] .v2-btn--danger[data-force="press"] { background: var(--v2-danger-btn-press); }
 
 /* text link */
-.soji-app[data-ui="v2"] .v2-btn--link { height: auto; min-height: 24px; padding: 0; border: 0; border-radius: var(--v2-r-sm); background: none; color: var(--v2-brand-text); text-underline-offset: 3px; position: relative; }
+.soji-app[data-ui="v2"] .v2-btn--link { height: auto; min-height: 24px; padding: 0; white-space: normal; text-align: start; justify-content: flex-start; max-width: 100%; border: 0; border-radius: var(--v2-r-sm); background: none; color: var(--v2-brand-text); text-underline-offset: 3px; position: relative; }
 /* APP-521 QA I2: link buttons ("Ver todas", "Ler tudo", "Definir meta") get a 24 px target on desktop (min-height, WCAG
    2.5.8) and a 44 px touch area on phones and tablets, drawn by ::after so the text line does not grow. */
 .soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-btn--link:not([data-loading])::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }

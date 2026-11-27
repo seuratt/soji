@@ -14,6 +14,7 @@ import { addDays } from "@/lib/app/calendar";
 import { entryDateError, OLDEST_LOG_DAYS, PENDING_AHEAD_DAYS } from "@/lib/app/date-guards";
 import type { Movement } from "@/lib/app/money-movements";
 import type { MoneyMovementsCopy } from "@/lib/app/copy-money-v2";
+import { notifyMoneySaved } from "@/components/app/v2/celebrate/celebrations";
 
 export type EntryDialogState = { mode: "new" } | { mode: "edit"; row: Movement } | { mode: "copy"; row: Movement };
 
@@ -135,6 +136,8 @@ export function EntryDialog({
         return;
       }
       toast.success(state.mode === "edit" ? f.saved : f.created);
+      // APP-535: a paid earning may reach the month's goal (the server decides and dedupes).
+      if (input.kind === "INCOME" && input.status === "PAID") notifyMoneySaved();
       onSaved(date);
       onClose();
     } catch {

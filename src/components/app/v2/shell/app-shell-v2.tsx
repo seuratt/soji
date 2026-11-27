@@ -36,6 +36,7 @@ import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
 import { getJobsNewCount } from "@/app/actions/app-jobs-badge";
 import { TipsProvider, useTip } from "../hooks/tips";
+import { CelebrationHost } from "../celebrate/celebrations";
 import { Tip } from "../ui/tip";
 import { TIPS_COPY, cmdkLabel } from "@/lib/app/copy-tips-v2";
 
@@ -168,6 +169,7 @@ export function AppShellV2(props: AppShellV2Props) {
       <CaptureProvider labels={c.capture}>
         <TipsProvider seen={props.tips?.seen ?? []} accountKey={props.tips?.accountKey ?? "anon"} todayPath={props.base}>
           <ShellFrame {...props} />
+          <CelebrationHost locale={props.locale} />
         </TipsProvider>
       </CaptureProvider>
     </UpgradeProvider>

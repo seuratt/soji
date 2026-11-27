@@ -129,6 +129,7 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 | `--v2-z-alert-scrim` / `--v2-z-alert` | 54 / 55 | `AlertDialog` e o seu fundo (por cima de painel e diálogo) |
 | `--v2-z-menu` / `--v2-z-toast` | 60 / 80 | Menus e avisos. Ordem: painel < diálogo < alerta < menu < aviso (APP-532 D) |
 | `--v2-z-tip` | 70 | Dicas de primeira visita (`Tip`, APP-536): por cima dos menus, por baixo dos avisos |
+| `--v2-z-celebrate` | 75 | Confetti das celebrações (`CelebrationLayer`, APP-535): por cima da página e das dicas, por baixo dos avisos |
 
 **Superfícies estáticas nunca têm sombra.** Na escala de espaço: 28 px entre secções, 10 px entre o título de secção e o conteúdo, e 16 px de padding horizontal nas linhas.
 
@@ -144,6 +145,7 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 | `--v2-dur-toast-exit` | 160ms | Saída de avisos |
 | `--v2-dur-shimmer` | 1.3s | Brilho do skeleton |
 | `--v2-dur-count` | 600ms | Números que animam quando mudam |
+| `--v2-dur-celebrate` | 1.1s | Uma explosão de confetti (APP-535); o overlay sai do DOM aos 1,3 s |
 | `--v2-ease-out` | `cubic-bezier(.2,.8,.2,1)` | Entradas |
 | `--v2-ease-in` | `cubic-bezier(.4,0,1,1)` | Saídas |
 | `--v2-stagger-step` | 30ms | Atraso entre itens de uma lista que entra (máx. 8) |
@@ -678,6 +680,18 @@ const tip = useTipProps("compare-jobs", locale, { jobsVisible: jobs.length, jobs
 - **Comportamento:** `role="dialog"` não modal que **não tira o foco** (a página continua a funcionar); o texto é anunciado pela região `role="status"` do `TipsProvider`. Fecha com "Percebi", Esc, um clique no alvo ou fora — qualquer fecho conta como vista. Entra com `v2-pop` em `--v2-dur-quick`; com reduzir movimento, aparece.
 - **Colocação:** `side`/`align` escolhidos para nunca tapar o alvo nem o primário da página; o Radix vira de lado se não houver espaço (`collisionPadding` 12).
 - **Quem decide quando abre:** `useTip` / `useTipProps` (§6) e o `TipsProvider` do shell. **Quando não usar:** explicações longas ou de vários passos (não há tours), avisos de erro (é o `toast`), ou ajuda permanente (é o texto `meta` do campo).
+
+#### Celebrate · `v2/ui/celebrate.tsx` + `v2/celebrate/celebrations.tsx` · APP-535
+```tsx
+// Ecrãs: disparam o evento de sempre ou chamam celebrate(); quem decide é o servidor.
+void celebrate("first-application", null, locale);
+notifyMoneySaved(); // depois de guardar um ganho pago
+```
+- **O que é:** confetti só em CSS (36 peças, `--v2-dur-celebrate`, cores dos tokens: brand, violeta, oferta, teste, neutro) + um aviso com o ícone party-popper. Decorativo: `aria-hidden`, `pointer-events: none`, nunca rouba o foco, fica por baixo dos avisos (`--v2-z-celebrate`) e sai do DOM aos 1,3 s. Com reduzir movimento não há confetti, só o aviso (anunciado uma vez pelo toaster).
+- **Quando:** três momentos raros, cada um uma só vez (guardado em `uiTips.celebrated`): candidatura que passa a Oferta (`offer:<id>`, uma vez por candidatura), meta do mês atingida pela primeira vez nesse mês (`goal:YYYY-MM`, mês no fuso da conta, os mesmos números do Resumo) e a primeira candidatura da conta (`first-application`, só com uma candidatura criada há menos de 10 min).
+- **Quem decide:** a action `claimCelebration(kind, ref)` verifica no servidor (a candidatura é da conta e está em Oferta; a meta está atingida; a conta tem uma só candidatura recente) e grava a chave; a referência do browser só serve para a Oferta (o mês é sempre o do servidor). Já celebrado → nada extra (o aviso normal da ação já apareceu).
+- **API:** `playCelebration(message)` (biblioteca: confetti + aviso, usado no kit "Testar celebração"); `CelebrationLayer` (o overlay, montado pelo `CelebrationHost` do shell); `celebrate(kind, ref, locale)` e `notifyMoneySaved()` em `v2/celebrate/`. Gatilhos ligados: `APPLICATION_OFFER_EVENT` (Candidaturas), `CAPTURE_SAVED_EVENT` (Registar ganho e candidatura), `MONEY_SAVED_EVENT` (Movimentos: novo, editar, marcar como pago), Guardar / Já me candidatei no painel da vaga.
+- **Quando não usar:** confirmações normais (é o `toast`), metas intermédias, nada que aconteça mais de uma vez por mês. Sem som nem vibração.
 
 <a id="vazios"></a>
 #### Trial · `v2/trial/trial-dialog.tsx` · APP-523

@@ -1,0 +1,68 @@
+"use client";
+
+import * as React from "react";
+import { claimCelebration } from "@/app/actions/app-celebrations";
+import { celebrationMessage, type CelebrationKind } from "@/lib/app/celebrations";
+import { appLocale } from "@/lib/app/copy";
+import { APPLICATION_OFFER_EVENT, type ApplicationOfferDetail } from "@/lib/app/applications-view";
+import { CelebrationLayer, playCelebration } from "@/components/app/v2/ui/celebrate";
+import { CAPTURE_SAVED_EVENT } from "@/components/app/v2/capture/capture-dialog";
+
+/**
+ * APP-535 · app-level celebrations. Screens never decide on their own: they fire their usual event (or call
+ * `celebrate()`), the server checks the moment and whether it was already celebrated (`claimCelebration`), and only
+ * then the confetti + toast play. Triggers:
+ * - an application reaches Oferta (APPLICATION_OFFER_EVENT from Candidaturas: list, board, panel);
+ * - an earning saved (Registar ganho, Movimentos add / edit / mark as paid) → the month's goal, if reached;
+ * - an application created (Registar candidatura, Guardar in the job panel) → the account's first one.
+ */
+export const MONEY_SAVED_EVENT = "money:saved";
+
+/** Keys already asked in this page session: avoids repeated server calls (the server still dedupes for real). */
+const asked = new Set<string>();
+
+export async function celebrate(kind: CelebrationKind, ref: string | null, locale: string): Promise<void> {
+  const memo = `${kind}:${ref ?? ""}`;
+  // "goal" may become true later in the same session (another earning), so only remember it once celebrated.
+  if (kind !== "goal" && asked.has(memo)) return;
+  if (kind !== "goal") asked.add(memo);
+  try {
+    const r = await claimCelebration(kind, ref);
+    if (r.ok && r.celebrate) {
+      if (kind === "goal") asked.add(memo);
+      playCelebration(celebrationMessage(r.facts, appLocale(locale)));
+    }
+  } catch {
+    /* a celebration is never worth an error message */
+  }
+}
+
+/** Fires the money trigger (Movimentos and the entry dialog call this after a successful save of an earning). */
+export function notifyMoneySaved() {
+  window.dispatchEvent(new CustomEvent(MONEY_SAVED_EVENT));
+}
+
+/** Mounted once by the v2 shell: listens to the triggers and renders the confetti layer. */
+export function CelebrationHost({ locale }: { locale: string }) {
+  React.useEffect(() => {
+    const onOffer = (e: Event) => {
+      const d = (e as CustomEvent<ApplicationOfferDetail>).detail;
+      if (d?.id) void celebrate("offer", d.id, locale);
+    };
+    const onCapture = (e: Event) => {
+      const t = (e as CustomEvent<{ type?: string }>).detail?.type;
+      if (t === "ganho") void celebrate("goal", null, locale);
+      else if (t === "candidatura") void celebrate("first-application", null, locale);
+    };
+    const onMoney = () => void celebrate("goal", null, locale);
+    window.addEventListener(APPLICATION_OFFER_EVENT, onOffer);
+    window.addEventListener(CAPTURE_SAVED_EVENT, onCapture);
+    window.addEventListener(MONEY_SAVED_EVENT, onMoney);
+    return () => {
+      window.removeEventListener(APPLICATION_OFFER_EVENT, onOffer);
+      window.removeEventListener(CAPTURE_SAVED_EVENT, onCapture);
+      window.removeEventListener(MONEY_SAVED_EVENT, onMoney);
+    };
+  }, [locale]);
+  return <CelebrationLayer />;
+}

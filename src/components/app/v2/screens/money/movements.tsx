@@ -22,6 +22,7 @@ import type { MovementsData } from "@/lib/app/money-movements-load";
 import type { MoneyMovementsCopy } from "@/lib/app/copy-money-v2";
 import { EntryDialog, type EntryDialogState } from "./entry-dialog";
 import { MovementsImport } from "./movements-import";
+import { notifyMoneySaved } from "@/components/app/v2/celebrate/celebrations";
 
 /** CSV export: a file download from a route handler (not a page), through a temporary link. */
 const download = (href: string) => {
@@ -190,6 +191,7 @@ export function MoneyMovementsView({
         const r = await markPaid(row.id);
         if (!r.ok) throw new ActionRefused(errorText(r.error));
         token = r.undo;
+        notifyMoneySaved(); // APP-535: marking an earning as paid may reach the month's goal
         if (leavesView) flushSync(() => setRemoved((m) => ({ ...m, [row.id]: true })));
         router.refresh();
       },

@@ -30,6 +30,7 @@ import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import { useJobPrep, type JobPrepState } from "./use-job-prep";
 import { PrepDialog, TrialDialog } from "./job-panel-dialogs";
+import { celebrate } from "@/components/app/v2/celebrate/celebrations";
 
 type C = (typeof JOBS_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -213,6 +214,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
         return;
       }
       const id = r.id;
+      void celebrate("first-application", null, locale); // APP-535: the account's first application ever
       void run({
         do: () => undefined, // already done above; run() only offers Desfazer and moves focus
         undo: async () => {
@@ -238,6 +240,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
       setStatus("APPLIED");
       onStatus(job.slug, "APPLIED");
       toast.success(t.appliedToast);
+      if (r.created) void celebrate("first-application", null, locale);
     } else toast.error(r.error === "free_limit" ? appsCopy.errors.free_limit : c.v2.bar.alertErrors.default);
   };
 

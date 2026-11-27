@@ -1,0 +1,58 @@
+"use client";
+
+import * as React from "react";
+import { createPortal } from "react-dom";
+import { PartyPopper } from "lucide-react";
+import { CONFETTI_REMOVE_MS, confettiPieces } from "@/lib/app/celebrations";
+import { toast } from "./toast";
+
+/**
+ * Celebrate (APP-535, PLANO §4.6): a short CSS-only confetti burst (36 pieces, `--v2-dur-celebrate` 1.1 s, colours from
+ * the v2 tokens) plus a toast with a party-popper icon. Decorative only: `aria-hidden`, `pointer-events: none`, never
+ * takes focus, sits above the page but below toasts (`--v2-z-celebrate`), and leaves the DOM after 1.3 s. With
+ * "reduce motion" there is no confetti, only the toast (which the toaster announces once).
+ *
+ * `playCelebration(message)` is the only entry point (screens call the app-level `celebrate()` that asks the server
+ * first; the kit calls this directly for "Testar celebração").
+ */
+const EVENT = "v2:celebrate";
+type Detail = { seed: number };
+
+export function playCelebration(message: string) {
+  const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (!reduce && typeof window !== "undefined") window.dispatchEvent(new CustomEvent<Detail>(EVENT, { detail: { seed: Date.now() & 0xffff } }));
+  toast.success(message, { icon: <PartyPopper aria-hidden="true" /> });
+}
+
+/** Mounted once by the shell (and the kit). Renders the confetti overlay when a celebration plays. */
+export function CelebrationLayer() {
+  const [bursts, setBursts] = React.useState<{ id: number; seed: number }[]>([]);
+  const seq = React.useRef(0);
+  React.useEffect(() => {
+    const on = (e: Event) => {
+      const id = ++seq.current;
+      const seed = (e as CustomEvent<Detail>).detail?.seed ?? id;
+      setBursts((b) => [...b, { id, seed }]);
+      window.setTimeout(() => setBursts((b) => b.filter((x) => x.id !== id)), CONFETTI_REMOVE_MS);
+    };
+    window.addEventListener(EVENT, on);
+    return () => window.removeEventListener(EVENT, on);
+  }, []);
+  if (!bursts.length || typeof document === "undefined") return null;
+  return createPortal(
+    <>
+      {bursts.map((b) => (
+        <div key={b.id} className="v2-confetti" aria-hidden="true" data-testid="v2-confetti">
+          {confettiPieces(b.seed).map((p, i) => (
+            <span
+              key={i}
+              className={`v2-confetti-piece v2-confetti-piece--${p.tone}`}
+              style={{ "--x": `${p.x}%`, "--d": `${p.delay}ms`, "--r": `${p.rot}deg`, "--dx": `${p.drift}px` } as React.CSSProperties}
+            />
+          ))}
+        </div>
+      ))}
+    </>,
+    document.body,
+  );
+}

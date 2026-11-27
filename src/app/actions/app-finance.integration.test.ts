@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 const user = vi.hoisted(() => ({ id: "", timezone: "Europe/Lisbon", financeCurrency: "EUR" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/app/fx-rate", () => ({ rateOn: async (cur: string, base: string) => (cur === base ? 1 : 0.9) }));
+vi.mock("@/lib/app/fx", async (orig) => ({ ...(await orig<typeof import("@/lib/app/fx")>()), getEcbHistory: async () => [] }));
 vi.mock("@/lib/app/entitlements-server", () => {
   class AppAccessError extends Error {
     constructor(public reason: string) {
@@ -19,7 +20,7 @@ vi.mock("@/lib/app/entitlements-server", () => {
 });
 
 import { prisma } from "@/lib/prisma";
-import { markPaid, removeEntry, restoreEntry, undoMarkPaid } from "./app-finance";
+import { importEntries, markPaid, removeEntry, restoreEntry, undoMarkPaid } from "./app-finance";
 import { accountToday } from "@/lib/app/date-guards";
 import { addDays } from "@/lib/app/calendar";
 
@@ -116,5 +117,28 @@ describe.skipIf(!run)("APP-527 finance entries in local MySQL", () => {
     expect(paid.date.toISOString().slice(0, 10)).toBe("2026-11-01");
     await prisma.finEntry.update({ where: { id: row.id }, data: { date: new Date("2026-11-02T00:00:00Z") } });
     expect(await undoMarkPaid(r.undo)).toEqual({ ok: false, error: "invalid" });
+  });
+
+  it("restore is refused when the entry's monthly check was closed meanwhile (QA M3)", async () => {
+    const row = await make({ earningPeriod: "2026-10", date: new Date("2026-10-10T00:00:00Z") });
+    const r = (await removeEntry(row.id)) as { ok: true; undo: string };
+    await prisma.finStatement.create({ data: { accountId: account, period: "2026-10", platform: "QA Platform", currency: "USD", expectedCents: 10000, closedAt: new Date() } });
+    expect(await restoreEntry(r.undo)).toEqual({ ok: false, error: "closed" });
+    expect(await prisma.finEntry.findUnique({ where: { id: row.id } })).toBeNull();
+  });
+
+  it("importEntries re-checks every row on the server: real days, date rules, positive amounts (QA I1–I3)", async () => {
+    const today = accountToday(user.timezone);
+    const ok = { kind: "INCOME" as const, currency: "EUR", platform: "QA Import", status: "PAID" as const };
+    const r = await importEntries([
+      { ...ok, date: addDays(today, -3), amount: 1500 },
+      { ...ok, date: "2026-02-31", amount: 10 },
+      { ...ok, date: "2099-01-01", amount: 10 },
+      { ...ok, date: addDays(today, -2), amount: -25 },
+    ]);
+    expect(r).toMatchObject({ ok: true, count: 1, skipped: 3 });
+    const saved = await prisma.finEntry.findMany({ where: { accountId: account, platform: "QA Import" } });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]!.amountCents).toBe(150000);
   });
 });

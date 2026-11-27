@@ -1,14 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
-import { Field, Input } from "@/components/app/v2/ui/field";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
+import { Field, Input, Textarea } from "@/components/app/v2/ui/field";
 import { Select } from "@/components/app/v2/ui/select";
 import { Segmented } from "@/components/app/v2/ui/segmented";
 import { Button } from "@/components/app/v2/ui/button";
 import { toast } from "@/components/app/v2/ui/toast";
 import { focusFirstInvalid } from "@/components/app/v2/ui/field";
-import { addEntry, updateEntry, type EntryInput } from "@/app/actions/app-finance";
+import { addEntry, entryNote, updateEntry, type EntryInput } from "@/app/actions/app-finance";
 import { parseMoneyInput } from "@/lib/app/format";
 import { addDays } from "@/lib/app/calendar";
 import { entryDateError, OLDEST_LOG_DAYS, PENDING_AHEAD_DAYS } from "@/lib/app/date-guards";
@@ -27,7 +27,8 @@ const localNumber = (n: number, locale: string) => (locale === "en" ? String(n) 
  * New / edit / duplicate a transaction (APP-527). The v1 form rebuilt from library Field/Input/Select (no v1 import):
  * type (new only), date (paid ≤ today, pending ≤ +365 days, ≥ 10 years back: same rules as the server), amount (read by
  * locale, parseMoneyInput) and currency, platform (with suggestions), project, category (expenses), hours and status
- * (income), work (income, when the account has works). Edit keeps the stored note (the list never decrypts notes).
+ * (income), work (income, when the account has works), note (loaded and decrypted on the server when editing or duplicating,
+ * QA M1; the list itself never decrypts notes).
  * Duplicate opens the same fields as a new transaction dated today.
  */
 export function EntryDialog({
@@ -66,6 +67,24 @@ export function EntryDialog({
   const [category, setCategory] = React.useState<Category>(((row?.category as Category) ?? "other") || "other");
   const [hours, setHours] = React.useState(row?.hours != null ? localNumber(row.hours, locale) : "");
   const [workId, setWorkId] = React.useState(row?.workId ?? "");
+  // QA M1: the stored note, decrypted on the server when the dialog opens (edit and duplicate), editable.
+  const [note, setNote] = React.useState("");
+  const [noteReady, setNoteReady] = React.useState(state.mode === "new");
+  const rowId = row?.id;
+  React.useEffect(() => {
+    if (!rowId) return;
+    let live = true;
+    entryNote(rowId)
+      .then((r) => {
+        if (!live) return;
+        if (r.ok) setNote(r.note);
+        setNoteReady(true);
+      })
+      .catch(() => live && setNoteReady(true));
+    return () => {
+      live = false;
+    };
+  }, [rowId]);
   const [errors, setErrors] = React.useState<{ amount?: string; hours?: string; date?: string; form?: string }>({});
   const [pending, setPending] = React.useState(false);
   const formRef = React.useRef<HTMLFormElement>(null);
@@ -105,6 +124,8 @@ export function EntryDialog({
       hours: kind === "INCOME" ? h : null,
       status: kind === "INCOME" ? status : "PAID",
       workId: kind === "INCOME" ? workId || null : null,
+      // Until the stored note has loaded, edit keeps it (undefined); otherwise what is in the field.
+      ...(noteReady ? { note: note.trim() || null } : {}),
     };
     setPending(true);
     try {
@@ -128,7 +149,7 @@ export function EntryDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          {state.mode === "edit" && <DialogDescription>{f.keepsNote}</DialogDescription>}
+
         </DialogHeader>
         <form ref={formRef} onSubmit={submit} noValidate className="v2-entry-form">
           {state.mode === "new" && (
@@ -189,6 +210,9 @@ export function EntryDialog({
           )}
           <Field label={f.project}>
             <Input name="project" maxLength={120} autoComplete="off" value={project} onChange={(e) => setProject(e.target.value)} />
+          </Field>
+          <Field label={f.note} hint={f.noteHint}>
+            <Textarea name="note" maxLength={500} rows={2} value={note} disabled={!noteReady} onChange={(e) => setNote(e.target.value)} />
           </Field>
           {kind === "INCOME" && works.length > 0 && (
             <Field label={f.work}>

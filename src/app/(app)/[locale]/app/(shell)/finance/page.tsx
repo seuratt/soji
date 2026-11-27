@@ -110,7 +110,7 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
                 lastMonth: nameOf(shiftMonth(movements.currentMonth, -1), { month: "long" }),
                 year: movements.currentMonth.slice(0, 4),
                 periodName: movements.period.kind === "month" ? nameOf(movements.period.value, { month: "long", year: "numeric" }) : movements.period.value,
-                monthOptions: movements.months.map((ym) => ({ value: ym, label: nameOf(ym, { month: "long", year: "numeric" }) })),
+                monthOptions: movements.months.map((ym) => ({ value: ym, label: `${nameOf(ym, { month: "short" })} ${ym.slice(0, 4)}` })),
                 // "12 NOV": day number + short month name (pt-PT would print "12/11" for day+month together).
                 days: Object.fromEntries(
                   [...new Set(movements.rows.map((r) => r.date))].map((d) => {

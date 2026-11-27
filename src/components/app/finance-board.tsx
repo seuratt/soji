@@ -42,7 +42,8 @@ import {
   type FinResult,
 } from "@/app/actions/app-finance";
 import { formatMoney, intlLocale, REAL_HOURLY_HELP, REAL_HOURLY_MISSING_FX } from "@/lib/app/money";
-import { parseAmount, parseCsv, parseDate } from "@/lib/app/csv-parse";
+import { parseCsv } from "@/lib/app/csv-parse";
+import { finCsvRows, guessDecimal, type FinCsvMap } from "@/lib/app/finance-csv";
 import type { FINANCE_COPY } from "@/lib/app/copy-finance";
 import type { WORK_COPY } from "@/lib/app/copy-work";
 import { incomeFrom } from "@/lib/app/work";
@@ -614,6 +615,7 @@ export function FinanceBoard({
       {csvOpen && (
         <CsvDialog
           c={c}
+          locale={locale}
           base={base}
           currencies={currencies}
           onClose={() => setCsvOpen(false)}
@@ -959,12 +961,14 @@ function GoalDialog({
 /** CSV import (APP-222): choose file → map columns → preview count → import. Everything parsed in the browser; the server re-validates. */
 function CsvDialog({
   c,
+  locale,
   base,
   currencies,
   onClose,
   onImport,
 }: {
   c: C;
+  locale: string;
   base: string;
   currencies: string[];
   onClose: () => void;
@@ -986,35 +990,16 @@ function CsvDialog({
       status: find(/status|estado/),
     };
   };
+  // APP-527 QA I1–I3: the shared rules (locale-aware amounts with the file's decimal separator, real days, App date
+  // rules, negatives never become income). The server checks every row again.
   const rows = useMemo<EntryInput[]>(() => {
     if (!table) return [];
-    return table.slice(1).flatMap((r) => {
-      const date = map.date >= 0 ? parseDate(r[map.date] ?? "") : null;
-      const amount = map.amount >= 0 ? parseAmount(r[map.amount] ?? "") : null;
-      if (!date || !amount) return [];
-      const rc =
-        map.currency >= 0 ? (r[map.currency] ?? "").toUpperCase().trim() : "";
-      const st = map.status >= 0 ? (r[map.status] ?? "").toLowerCase() : "";
-      return [
-        {
-          kind,
-          date,
-          amount,
-          currency: currencies.includes(rc) ? rc : cur,
-          platform:
-            map.platform >= 0
-              ? (r[map.platform] ?? "").slice(0, 80) || null
-              : null,
-          hours:
-            kind === "INCOME" && map.hours >= 0
-              ? parsePositive(r[map.hours] ?? "", 2000)
-              : null,
-          status: /pend|process|wait/.test(st) ? "PENDING" : "PAID",
-          category: kind === "EXPENSE" ? "other" : null,
-        } as EntryInput,
-      ];
-    });
-  }, [table, map, kind, cur, currencies]);
+    const m = { date: -1, amount: -1, currency: -1, platform: -1, hours: -1, status: -1, ...map } as FinCsvMap;
+    const decimal = m.amount >= 0 ? guessDecimal(table.slice(1).map((r) => r[m.amount] ?? ""), locale) : locale === "en" ? "." : ",";
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return finCsvRows(table, m, kind, cur, currencies, { decimal, today }).rows as EntryInput[];
+  }, [table, map, kind, cur, currencies, locale]);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>

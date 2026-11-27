@@ -11,20 +11,23 @@ import { seal } from "@/lib/app/secret-box";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { accountToday, entryDateError, type EntryDateError } from "@/lib/app/date-guards";
 import { signUndo, verifyUndo } from "@/lib/app/undo-token";
+import { isRealDay } from "@/lib/app/finance-csv";
+import { open } from "@/lib/app/secret-box";
 
 /**
  * Finance actions (APP-221/222/224). `finance:edit` = paid plans; every row is checked against the account.
  * The exchange rate is frozen when an entry is saved: ECB reference rate of that day (or the last published before it),
  * falling back to the live feed of the public calculator. If no rate exists, the entry is kept but left out of the totals.
  */
-export type FinResult = { ok: true; id?: string; count?: number; undo?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "rate_limited" | EntryDateError };
+export type FinResult = { ok: true; id?: string; count?: number; skipped?: number; undo?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "rate_limited" | EntryDateError };
 /** APP-527 removeEntry: also "closed" (the entry is inside a closed monthly check). */
 export type RemoveResult = FinResult | { ok: false; error: "closed" };
 
 const CURRENCIES = FX_CURRENCIES as readonly string[];
 const entrySchema = z.object({
   kind: z.enum(["INCOME", "EXPENSE"]),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  // APP-527 QA I3: a real calendar day ("2026-02-31" used to roll over to 3 March).
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDay),
   platform: z.string().trim().max(80).nullable().optional(),
   project: z.string().trim().max(120).nullable().optional(),
   category: z.enum(["fees", "equipment", "internet", "software", "other"]).nullable().optional(),
@@ -238,13 +241,22 @@ export async function removeEntry(id: string): Promise<RemoveResult> {
   return done({ id, undo: signUndo<EntrySnapshot>("fin-delete", a.id, snap) });
 }
 
-/** Undo of removeEntry: recreates the row with the same id. Refused when the id exists again or the work is gone. */
-export async function restoreEntry(token: string): Promise<FinResult> {
+/**
+ * Undo of removeEntry: recreates the row with the same id. Refused when:
+ * - the id exists again (so a token restores once while the row is back; QA M3). A stored "used" marker was considered
+ *   but the App database has no table for it and a schema change is out of scope: the only reuse left is after the same
+ *   row is deleted again by another path within the 15 minutes, which brings back the person's own row;
+ * - the row belongs to a monthly check that was closed meanwhile ("closed").
+ */
+export async function restoreEntry(token: string): Promise<RemoveResult> {
   const a = await guard();
   if (typeof a === "string") return { ok: false, error: a };
   const r = verifyUndo<EntrySnapshot>(token, "fin-delete", a.id);
   if (!r) return { ok: false, error: "invalid" };
   if (await appDb().finEntry.findUnique({ where: { id: r.id }, select: { id: true } })) return { ok: false, error: "invalid" };
+  if (r.earningPeriod && r.platform && (await appDb().finStatement.findFirst({ where: { accountId: a.id, period: r.earningPeriod, platform: r.platform, currency: r.currency, closedAt: { not: null } } }))) {
+    return { ok: false, error: "closed" };
+  }
   const workId = await ownWork(a.id, r.workId);
   await appDb().finEntry.create({
     data: {
@@ -270,6 +282,15 @@ export async function restoreEntry(token: string): Promise<FinResult> {
     },
   });
   return done({ id: r.id });
+}
+
+/** The stored note of one entry, decrypted on the server for the edit dialog (APP-527 QA M1). */
+export async function entryNote(id: string): Promise<{ ok: true; note: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" }> {
+  const a = await guard();
+  if (typeof a === "string") return { ok: false, error: a };
+  const e = await appDb().finEntry.findFirst({ where: { id, accountId: a.id }, select: { noteEnc: true } });
+  if (!e) return { ok: false, error: "not_found" };
+  return { ok: true, note: open(e.noteEnc) ?? "" };
 }
 
 export async function setGoal(month: string, amount: number): Promise<FinResult> {
@@ -307,7 +328,14 @@ export async function importEntries(rows: EntryInput[]): Promise<FinResult> {
   if (typeof a === "string") return { ok: false, error: a };
   if (!importLimit.check(a.id).ok) return { ok: false, error: "rate_limited" };
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > 2000) return { ok: false, error: "invalid" };
-  const parsed = rows.map((r) => entrySchema.safeParse(r)).filter((p) => p.success).map((p) => p.data!);
+  // APP-527 QA I1–I3: every row is checked again here (real day, positive amount, the App date rules), not only in the
+  // browser; rows that fail are counted in `skipped`.
+  const today = accountToday(a.timezone);
+  const parsed = rows
+    .map((r) => entrySchema.safeParse(r))
+    .filter((p) => p.success && !entryDateError(p.data.date, today, p.data))
+    .map((p) => p.data!);
+  const skipped = rows.length - parsed.length;
   if (!parsed.length) return { ok: false, error: "invalid" };
   const ecb=await getEcbHistory();
   const prepared=await Promise.all(parsed.map(r=>toRow(a.id,a.financeCurrency,r,ecb)));
@@ -319,7 +347,7 @@ export async function importEntries(rows: EntryInput[]): Promise<FinResult> {
     if(data.length) await tx.finEntry.createMany({data});
     return data.length;
   });
-  return done({count});
+  return done({count, skipped});
 }
 
 /** "Link to X?" on an older income written by hand (spec 2026-11-12 §5): only after the person confirms. */

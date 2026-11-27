@@ -52,6 +52,9 @@ export function parseDate(raw: string): string | null {
 }
 function ok(y: number, mo: number, d: number) {
   if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  // APP-527 QA I3: a real calendar day only ("2026-02-31" used to roll over to 3 March on the server).
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  if (t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null;
   return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 

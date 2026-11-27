@@ -31,7 +31,8 @@ export const TOAST_ACTION_MS = 8000;
 const actionTimers = createToastTimers((id) => sonner.dismiss(id));
 let seq = 0;
 
-type Opts = { action?: { label: string; onClick: () => void }; icon?: React.ReactNode; duration?: number; id?: string | number };
+/** `secondary` (APP-527): a quieter second action shown before `action` (e.g. "Ver" before "Desfazer"). Needs `action`. */
+type Opts = { action?: { label: string; onClick: () => void }; secondary?: { label: string; onClick: () => void }; icon?: React.ReactNode; duration?: number; id?: string | number };
 
 function base(o: Opts = {}): ExternalToast {
   if (o.action) {
@@ -52,6 +53,17 @@ function base(o: Opts = {}): ExternalToast {
           o.action!.onClick();
         },
       },
+      ...(o.secondary
+        ? {
+            cancel: {
+              label: o.secondary.label,
+              onClick: () => {
+                actionTimers.remove(id);
+                o.secondary!.onClick();
+              },
+            },
+          }
+        : {}),
     };
   }
   return { toasterId: V2_TOASTER_ID, id: o.id, icon: o.icon, duration: o.duration ?? TOAST_MS };
@@ -166,6 +178,7 @@ export function ToasterV2() {
           title: "v2-toast-title",
           icon: "v2-toast-icon",
           actionButton: "v2-toast-action",
+          cancelButton: "v2-toast-action v2-toast-action--secondary",
           content: "v2-toast-content",
         },
       }}

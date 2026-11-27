@@ -1429,6 +1429,8 @@
 }
 .soji-app[data-ui="v2"] .v2-toast-action:hover { background: var(--v2-toast-action-hover); }
 .soji-app[data-ui="v2"] .v2-toast-action:focus-visible { outline: 2px solid var(--v2-toast-action); outline-offset: 1px; }
+/* APP-527: the quieter second action ("Ver" before "Desfazer") in the toast's own text colour. */
+.soji-app[data-ui="v2"] .v2-toast-action--secondary { color: var(--v2-toast-fg); font-weight: 500; }
 
 /* Phones and tablets (device class narrow/compact, < 900 px of shell): full-screen sheet from the bottom, dialog as a
    bottom sheet, full-width toasts. Layers are portalled to <body>, outside the "app" container, so they follow the
@@ -2227,9 +2229,11 @@
 
 /* ===== APP-527 · Dinheiro › Movimentos ===== */
 .soji-app[data-ui="v2"] .v2-mov { display: flex; flex-direction: column; gap: 16px; }
-.soji-app[data-ui="v2"] .v2-mov-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.soji-app[data-ui="v2"] .v2-mov-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
-.soji-app[data-ui="v2"] .v2-mov-month { width: 176px; }
+.soji-app[data-ui="v2"] .v2-mov-bar { display: flex; flex-direction: column; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-mov-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-mov-line--2 { justify-content: space-between; }
+/* Short month names ("dez 2026") so the select fits next to the period on a phone. */
+.soji-app[data-ui="v2"] .v2-mov-month { width: 140px; }
 .soji-app[data-ui="v2"] .v2-mov-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .soji-app[data-ui="v2"] .v2-mov-days { display: flex; flex-direction: column; gap: 12px; }
 /* Day headers sit inside the one List of the period: a caption band with a hairline above (not the first). */
@@ -2248,8 +2252,14 @@
 .soji-app[data-ui="v2"] .v2-entry-form { display: flex; flex-direction: column; gap: 14px; }
 .soji-app[data-ui="v2"] .v2-entry-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .soji-app[data-ui="v2"] .v2-csv-map { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-/* Phones: period + "Outro mês…" on one line, type + ⋯ on the next. */
-.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-mov-bar { flex-wrap: nowrap; align-items: flex-start; }
-.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-mov-filters { flex: 1; min-width: 0; }
-.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-mov-month { width: 128px; }
+/* Phones: each line stays one line; the segmented controls scroll inside themselves if needed. */
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-mov-line { flex-wrap: nowrap; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-mov-line > [data-slot="v2-segmented"] { min-width: 0; flex: 0 1 auto; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-mov-month { width: auto; flex: 1 1 0; min-width: 120px; }
 .soji-app[data-ui="v2"][data-app-w="narrow"] .v2-entry-grid { grid-template-columns: minmax(0, 1fr); }
+/* APP-527 QA I1–I3: import preview (first rows as saved, rows left out with line + reason). */
+.soji-app[data-ui="v2"] .v2-csv-preview { display: flex; flex-direction: column; gap: 4px; }
+.soji-app[data-ui="v2"] .v2-csv-sample { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.soji-app[data-ui="v2"] .v2-csv-sample li { display: flex; gap: 8px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-csv-sample li > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-csv-amt { font-variant-numeric: tabular-nums; }

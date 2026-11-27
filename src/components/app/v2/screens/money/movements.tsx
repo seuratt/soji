@@ -14,12 +14,22 @@ import { EmptyState } from "@/components/app/v2/ui/empty-state";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
 import { ActionRefused } from "@/components/app/v2/hooks/undoable";
 import { markPaid, removeEntry, restoreEntry, undoMarkPaid } from "@/app/actions/app-finance";
-import { fmtHours, fmtMoney } from "@/lib/app/format";
-import { groupByDay, matchesType, missingFx, movementTone, movementValue, pendingCount, shiftMonth, type Movement, type MovementType } from "@/lib/app/money-movements";
+import { fmtDate, fmtHours, fmtMoney } from "@/lib/app/format";
+import { groupByDay, matchesType, missingFx, movementTone, movementValue, parseMovementType, pendingCount, shiftMonth, type Movement, type MovementType } from "@/lib/app/money-movements";
 import type { MovementsData } from "@/lib/app/money-movements-load";
 import type { MoneyMovementsCopy } from "@/lib/app/copy-money-v2";
 import { EntryDialog, type EntryDialogState } from "./entry-dialog";
 import { MovementsImport } from "./movements-import";
+
+/** CSV export: a file download from a route handler (not a page), through a temporary link. */
+const download = (href: string) => {
+  const a = document.createElement("a");
+  a.href = href;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+};
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
 
@@ -71,7 +81,8 @@ export function MoneyMovementsView({
   const router = useRouter();
   const search = useSearchParams();
   const run = useUndoable();
-  const type = ((search?.get("t") ?? "all") as MovementType) || "all";
+  // QA B1: validated (junk → "all"), never trusted as a MovementType.
+  const type = parseMovementType(search?.get("t"));
   const [removed, setRemoved] = React.useState<Record<string, true>>({});
   const [leaving, setLeaving] = React.useState<string | null>(null);
   const [dialog, setDialog] = React.useState<EntryDialogState | null>(null);
@@ -102,7 +113,8 @@ export function MoneyMovementsView({
   const visible = data.rows.filter((r) => !removed[r.id]);
   const shown = visible.filter((r) => matchesType(r, type));
   const days = groupByDay(shown);
-  const pending = pendingCount(visible);
+  // QA M4: only pending income dated up to today can be checked against a statement.
+  const pending = pendingCount(visible.filter((r) => r.date <= today));
 
   const errorText = (code: string) => (c.errors as Record<string, string>)[code] ?? c.errors.generic;
   const titleOf = (r: Movement) =>
@@ -165,23 +177,34 @@ export function MoneyMovementsView({
 
   const onMarkPaid = (row: Movement) => {
     let token: string | undefined;
+    // A pending entry dated after today becomes paid today (APP-513 rule): it may leave the period on screen (QA I4).
+    const movesToToday = row.date > today;
+    const leavesView = movesToToday && !today.startsWith(period.value);
+    const focusAfter = leavesView ? neighbour(row.id) : findRow(row.id);
     void run({
       do: async () => {
         const r = await markPaid(row.id);
         if (!r.ok) throw new ActionRefused(errorText(r.error));
         token = r.undo;
+        if (leavesView) flushSync(() => setRemoved((m) => ({ ...m, [row.id]: true })));
         router.refresh();
       },
       undo: async () => {
         if (!token) return;
         const r = await undoMarkPaid(token);
         if (!r.ok) throw new ActionRefused(r.error === "signed_out" || r.error === "forbidden" ? errorText(r.error) : c.undoChanged);
+        setRemoved((m) => {
+          const next = { ...m };
+          delete next[row.id];
+          return next;
+        });
         router.refresh();
       },
-      message: row.date > today ? c.paidMoved : c.paidDone,
+      message: movesToToday ? fill(c.paidMoved, { d: fmtDate(today, "list", locale, { timeZone: "UTC" }) }) : c.paidDone,
+      secondaryAction: leavesView ? { label: c.paidMovedSee, onClick: () => go({ p: null }) } : undefined,
       errorMessage: c.undoNetwork,
       undoErrorMessage: c.undoNetwork,
-      focusAfter: findRow(row.id),
+      focusAfter,
       focusAfterUndo: findRow(row.id),
     });
   };
@@ -193,21 +216,23 @@ export function MoneyMovementsView({
   ];
   const typeLabel = (t: MovementType) => c.types[t];
 
+  // QA M6: line 1 = period + "Outro mês…"; line 2 = type + actions ("+ Movimento" stays with the type filter, never alone).
   const bar = (
     <div className="v2-mov-bar">
-      <div className="v2-mov-filters">
+      <div className="v2-mov-line">
         <Segmented<PeriodChoice> ariaLabel={c.periodLabel} options={periodOptions} value={choice === "other" ? ("" as PeriodChoice) : choice} onChange={onPeriod} size="sm" />
         <Select
           aria-label={c.otherMonth}
           className="v2-mov-month"
-          placeholder={c.otherMonth}
+          placeholder={c.otherMonthShort}
           value={choice === "other" ? period.value : ""}
           onValueChange={(v) => go({ p: v === data.currentMonth ? null : v })}
           options={labels.monthOptions}
         />
-        <Segmented<MovementType> ariaLabel={c.typeLabel} options={(["all", "paid", "pending", "expense"] as const).map((t) => ({ value: t, label: typeLabel(t) }))} value={type} onChange={(t) => go({ t: t === "all" ? null : t }, true)} size="sm" />
       </div>
-      <div className="v2-mov-actions">
+      <div className="v2-mov-line v2-mov-line--2">
+        <Segmented<MovementType> ariaLabel={c.typeLabel} options={(["all", "paid", "pending", "expense"] as const).map((t) => ({ value: t, label: typeLabel(t) }))} value={type} onChange={(t) => go({ t: t === "all" ? null : t }, true)} size="sm" />
+        <div className="v2-mov-actions">
         {canEdit && visible.length > 0 && (
           <Button variant="secondary" size="sm" className="v2-mov-add" onClick={() => setDialog({ mode: "new" })}>
             <Plus aria-hidden />
@@ -236,11 +261,16 @@ export function MoneyMovementsView({
                 {c.paste}
               </MenuItem>
             )}
-            <MenuItem icon={<Download />} onSelect={() => window.location.assign(exportHref)}>
-              {c.exportCsv}
+            {/* QA M5: this period (with the type filter) by default, or everything. */}
+            <MenuItem icon={<Download />} onSelect={() => download(`${exportHref}?p=${encodeURIComponent(period.value)}${type !== "all" ? `&t=${type}` : ""}`)}>
+              {c.exportPeriod}
+            </MenuItem>
+            <MenuItem icon={<Download />} onSelect={() => download(exportHref)}>
+              {c.exportAll}
             </MenuItem>
           </MenuContent>
         </Menu>
+        </div>
       </div>
     </div>
   );
@@ -266,7 +296,7 @@ export function MoneyMovementsView({
         />
       ) : (
         <div className="v2-mov-days" aria-label={c.listLabel} role="region">
-          {pending > 0 && type !== "expense" && (
+          {pending > 0 && (type === "all" || type === "pending") && (
             <List className="v2-mov-pending">
               <Row
                 href={statementHref}
@@ -321,7 +351,7 @@ export function MoneyMovementsView({
           }}
         />
       )}
-      {importing && <MovementsImport c={c} currencies={currencies} base={data.base} onClose={() => setImporting(false)} onDone={() => router.refresh()} />}
+      {importing && <MovementsImport c={c} locale={locale} today={today} currencies={currencies} base={data.base} onClose={() => setImporting(false)} onDone={() => router.refresh()} />}
     </div>
   );
 }

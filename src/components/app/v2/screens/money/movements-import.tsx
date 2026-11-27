@@ -10,24 +10,32 @@ import { Button } from "@/components/app/v2/ui/button";
 import { toast } from "@/components/app/v2/ui/toast";
 import { importEntries } from "@/app/actions/app-finance";
 import { parseCsv } from "@/lib/app/csv-parse";
-import { FIN_CSV_COLUMNS, finCsvRows, guessFinColumns, type FinCsvColumn, type FinCsvMap } from "@/lib/app/finance-csv";
+import { fmtDate, fmtMoney } from "@/lib/app/format";
+import { FIN_CSV_COLUMNS, finCsvRows, guessDecimal, guessFinColumns, type CsvDecimal, type FinCsvColumn, type FinCsvMap } from "@/lib/app/finance-csv";
 import type { MoneyMovementsCopy } from "@/lib/app/copy-money-v2";
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
 const MAX_BYTES = 2 * 1024 * 1024;
+const SHOW_REJECTED = 5;
 
 /**
- * Movimentos › Importar CSV (APP-527): FileDrop (library), "these rows are" income or expenses, default currency, the column
- * map (guessed from the header, editable), "N linhas prontas" and "Importar N" (`importEntries`, which skips repeated rows).
+ * Movimentos › Importar CSV (APP-527): FileDrop (library), "these rows are" income or expenses, default currency, the file's
+ * decimal separator (guessed, changeable: QA I1), the column map (guessed from the header, editable), the first rows as they
+ * will be saved, the rows left out with line and reason (QA I2/I3), and "Importar N" (valid rows only; `importEntries`
+ * checks again and skips repeated rows).
  */
 export function MovementsImport({
   c,
+  locale,
+  today,
   currencies,
   base,
   onClose,
   onDone,
 }: {
   c: MoneyMovementsCopy;
+  locale: string;
+  today: string;
   currencies: string[];
   base: string;
   onClose: () => void;
@@ -39,6 +47,7 @@ export function MovementsImport({
   const [fileError, setFileError] = React.useState<string | null>(null);
   const [kind, setKind] = React.useState<"INCOME" | "EXPENSE">("INCOME");
   const [cur, setCur] = React.useState(base);
+  const [decimal, setDecimal] = React.useState<CsvDecimal>(locale === "en" ? "." : ",");
   const [map, setMap] = React.useState<FinCsvMap | null>(null);
   const [pending, setPending] = React.useState(false);
 
@@ -48,8 +57,10 @@ export function MovementsImport({
       const text = await file.text();
       const parsed = parseCsv(text);
       if (parsed.length < 2) throw new Error("empty");
+      const m = guessFinColumns(parsed[0] ?? []);
       setTable(parsed);
-      setMap(guessFinColumns(parsed[0] ?? []));
+      setMap(m);
+      setDecimal(m.amount >= 0 ? guessDecimal(parsed.slice(1).map((r) => r[m.amount] ?? ""), locale) : locale === "en" ? "." : ",");
       setFileName(file.name);
     } catch {
       setTable(null);
@@ -60,7 +71,8 @@ export function MovementsImport({
   };
 
   const header = table?.[0] ?? [];
-  const rows = React.useMemo(() => (table && map ? finCsvRows(table, map, kind, cur, currencies) : []), [table, map, kind, cur, currencies]);
+  const result = React.useMemo(() => (table && map ? finCsvRows(table, map, kind, cur, currencies, { decimal, today }) : { rows: [], rejected: [] }), [table, map, kind, cur, currencies, decimal, today]);
+  const rows = result.rows;
   const columnOptions = [{ value: "-1", label: t.none }, ...header.map((h, i) => ({ value: String(i), label: h || `#${i + 1}` }))];
 
   const submit = async () => {
@@ -72,7 +84,8 @@ export function MovementsImport({
         toast.error((c.errors as Record<string, string>)[r.error] ?? c.errors.generic);
         return;
       }
-      toast.success(r.count ? fill(t.done, { n: r.count }) : t.doneNone);
+      const msg = r.count ? fill(t.done, { n: r.count }) : t.doneNone;
+      toast.success(r.skipped ? `${msg} · ${fill(t.skipped, { n: r.skipped })}` : msg);
       onDone();
       onClose();
     } catch {
@@ -115,9 +128,21 @@ export function MovementsImport({
                   ]}
                 />
               </Field>
-              <Field label={t.currency}>
-                <Select value={cur} onValueChange={setCur} options={currencies.map((x) => ({ value: x, label: x }))} />
-              </Field>
+              <div className="v2-entry-grid">
+                <Field label={t.currency}>
+                  <Select value={cur} onValueChange={setCur} options={currencies.map((x) => ({ value: x, label: x }))} />
+                </Field>
+                <Field label={t.decimal}>
+                  <Select<CsvDecimal>
+                    value={decimal}
+                    onValueChange={setDecimal}
+                    options={[
+                      { value: ",", label: t.decimalComma },
+                      { value: ".", label: t.decimalDot },
+                    ]}
+                  />
+                </Field>
+              </div>
               <fieldset className="v2-csv-map">
                 <legend className="v2-label">{t.map}</legend>
                 <div className="v2-entry-grid">
@@ -128,6 +153,33 @@ export function MovementsImport({
                   ))}
                 </div>
               </fieldset>
+              {rows.length > 0 && (
+                <div className="v2-csv-preview">
+                  <p className="v2-label">{t.sample}</p>
+                  <ul className="v2-csv-sample">
+                    {rows.slice(0, 3).map((r, i) => (
+                      <li key={i} className="v2-meta">
+                        <span>{fmtDate(r.date, "list", locale, { timeZone: "UTC" })}</span>
+                        <span>{r.platform ?? "—"}</span>
+                        <span className="v2-csv-amt">{fmtMoney(Math.round(r.amount * 100) * (kind === "EXPENSE" ? -1 : 1), r.currency, locale, { sign: true })}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {result.rejected.length > 0 && (
+                <div className="v2-csv-preview">
+                  <p className="v2-label">{t.rejectedTitle}</p>
+                  <ul className="v2-csv-sample">
+                    {result.rejected.slice(0, SHOW_REJECTED).map((x) => (
+                      <li key={x.line} className="v2-meta text-v2-warn">
+                        {fill(t.reasons[x.reason], { l: x.line })}
+                      </li>
+                    ))}
+                    {result.rejected.length > SHOW_REJECTED && <li className="v2-meta">{fill(t.rejectedMore, { n: result.rejected.length - SHOW_REJECTED })}</li>}
+                  </ul>
+                </div>
+              )}
               <p className="v2-meta text-v2-fg-2" role="status">
                 {rows.length ? fill(t.ready, { n: rows.length }) : t.readyNone}
               </p>

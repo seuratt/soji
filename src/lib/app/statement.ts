@@ -22,11 +22,19 @@ export const groupSchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
   period: periodSchema,
 });
+// APP-527 QA M2: pasted amounts read with the one App parser. A sheet copy has no locale, so both separators are accepted
+// the parser's way: "1.500,50" and "1,500.50" are 1 500,50; "1.500" (pt-style thousands) is 1 500; "12,5"/"12.5" are 12,5.
 const amount = z
   .string()
   .trim()
-  .regex(/^\d+(?:[.,]\d{1,2})?$/)
-  .transform((v) => Math.round(Number(v.replace(",", ".")) * 100))
+  .transform((v, ctx) => {
+    const n = parseMoneyInput(v, "pt", { max: 21_474_836 }) ?? parseMoneyInput(v, "en", { max: 21_474_836 });
+    if (n == null || n <= 0) {
+      ctx.addIssue({ code: "custom", message: "Invalid amount" });
+      return z.NEVER;
+    }
+    return Math.round(n * 100);
+  })
   .pipe(z.number().int().positive().max(2147483647));
 export const pasteRow = z
   .object({

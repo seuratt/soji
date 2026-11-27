@@ -28,6 +28,8 @@ export type MoneyMovementsCopy = {
   lastMonth: string;
   year: string;
   otherMonth: string;
+  /** Placeholder inside the month select (short, fits next to the period on a phone). */
+  otherMonthShort: string;
   typeLabel: string;
   types: { all: string; paid: string; pending: string; expense: string };
   add: string;
@@ -55,6 +57,9 @@ export type MoneyMovementsCopy = {
   removed: string;
   paidDone: string;
   paidMoved: string;
+  paidMovedSee: string;
+  exportPeriod: string;
+  exportAll: string;
   undoChanged: string;
   undoNetwork: string;
   emptyTitle: string;
@@ -89,6 +94,8 @@ export type MoneyMovementsCopy = {
     amountInvalid: string;
     hoursInvalid: string;
     keepsNote: string;
+    note: string;
+    noteHint: string;
   };
   csv: {
     title: string;
@@ -106,6 +113,14 @@ export type MoneyMovementsCopy = {
     done: string;
     doneNone: string;
     fileError: string;
+    decimal: string;
+    decimalComma: string;
+    decimalDot: string;
+    sample: string;
+    rejectedTitle: string;
+    rejectedMore: string;
+    reasons: { date: string; amount: string; negative: string; date_future_paid: string; date_too_far: string; date_too_old: string };
+    skipped: string;
   };
 };
 
@@ -214,6 +229,7 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       lastMonth: "{month}",
       year: "{year}",
       otherMonth: "Other month…",
+      otherMonthShort: "Month…",
       typeLabel: "Type",
       types: { all: "All", paid: "Paid", pending: "Pending", expense: "Expenses" },
       add: "Transaction",
@@ -240,7 +256,10 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       remove: "Delete",
       removed: "Transaction deleted",
       paidDone: "Marked as paid",
-      paidMoved: "Marked as paid, dated today",
+      paidMoved: "Marked as paid · moved to today ({d})",
+      paidMovedSee: "See",
+      exportPeriod: "Export this period",
+      exportAll: "Export everything",
       undoChanged: "This transaction changed in the meantime; it can no longer be undone.",
       undoNetwork: "No connection. Try again.",
       emptyTitle: "No transactions in {month}",
@@ -285,6 +304,8 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
         amountInvalid: "Write an amount above 0, e.g. 1,234.56.",
         hoursInvalid: "Write hours between 0 and 1000, e.g. 12.5.",
         keepsNote: "The note stays as it was.",
+        note: "Note",
+        noteHint: "Only you see it. Stored encrypted.",
       },
       csv: {
         title: "Import from CSV",
@@ -302,6 +323,14 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
         done: "{n} transactions imported",
         doneNone: "Nothing new to import: these rows are already here.",
         fileError: "Could not read this file.",
+        decimal: "Decimal separator in the file",
+        decimalComma: "Comma (1.500,50)",
+        decimalDot: "Dot (1,500.50)",
+        sample: "First rows",
+        rejectedTitle: "Left out",
+        rejectedMore: "+{n} more",
+        reasons: { date: "line {l}: date missing or not a real day", amount: "line {l}: amount missing or not a number", negative: "line {l}: negative amount (refund?) in an income file", date_future_paid: "line {l}: paid in the future", date_too_far: "line {l}: more than 12 months ahead", date_too_old: "line {l}: more than 10 years ago" },
+        skipped: "{n} rows left out by the checks",
       },
     },
   },
@@ -367,6 +396,7 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       lastMonth: "{month}",
       year: "{year}",
       otherMonth: "Outro mês…",
+      otherMonthShort: "Mês…",
       typeLabel: "Tipo",
       types: { all: "Todos", paid: "Pagos", pending: "Pendentes", expense: "Despesas" },
       add: "Movimento",
@@ -393,7 +423,10 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       remove: "Apagar",
       removed: "Movimento apagado",
       paidDone: "Marcado como pago",
-      paidMoved: "Marcado como pago, com a data de hoje",
+      paidMoved: "Marcado como pago · passou para hoje ({d})",
+      paidMovedSee: "Ver",
+      exportPeriod: "Exportar este período",
+      exportAll: "Exportar tudo",
       undoChanged: "Este movimento mudou entretanto; já não dá para desfazer.",
       undoNetwork: "Sem ligação. Tenta outra vez.",
       emptyTitle: "Sem movimentos em {month}",
@@ -438,6 +471,8 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
         amountInvalid: "Escreve um valor acima de 0, por exemplo 1.234,56.",
         hoursInvalid: "Escreve horas entre 0 e 1000, por exemplo 12,5.",
         keepsNote: "A nota fica como estava.",
+        note: "Nota",
+        noteHint: "Só tu vês. Guardada cifrada.",
       },
       csv: {
         title: "Importar de CSV",
@@ -455,6 +490,14 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
         done: "{n} movimentos importados",
         doneNone: "Nada de novo para importar: estas linhas já cá estão.",
         fileError: "Não foi possível ler este ficheiro.",
+        decimal: "Separador decimal no ficheiro",
+        decimalComma: "Vírgula (1.500,50)",
+        decimalDot: "Ponto (1,500.50)",
+        sample: "Primeiras linhas",
+        rejectedTitle: "Ficam de fora",
+        rejectedMore: "+{n} linhas",
+        reasons: { date: "linha {l}: sem data ou data impossível", amount: "linha {l}: sem valor ou valor ilegível", negative: "linha {l}: valor negativo (reembolso?) num ficheiro de ganhos", date_future_paid: "linha {l}: pago no futuro", date_too_far: "linha {l}: mais de 12 meses à frente", date_too_old: "linha {l}: há mais de 10 anos" },
+        skipped: "{n} linhas ficaram de fora nas verificações",
       },
     },
   },
@@ -520,6 +563,7 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       lastMonth: "{month}",
       year: "{year}",
       otherMonth: "Otro mes…",
+      otherMonthShort: "Mes…",
       typeLabel: "Tipo",
       types: { all: "Todos", paid: "Pagados", pending: "Pendientes", expense: "Gastos" },
       add: "Movimiento",
@@ -546,7 +590,10 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       remove: "Eliminar",
       removed: "Movimiento eliminado",
       paidDone: "Marcado como pagado",
-      paidMoved: "Marcado como pagado, con la fecha de hoy",
+      paidMoved: "Marcado como pagado · pasó a hoy ({d})",
+      paidMovedSee: "Ver",
+      exportPeriod: "Exportar este periodo",
+      exportAll: "Exportar todo",
       undoChanged: "Este movimiento cambió mientras tanto; ya no se puede deshacer.",
       undoNetwork: "Sin conexión. Inténtalo de nuevo.",
       emptyTitle: "Sin movimientos en {month}",
@@ -591,6 +638,8 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
         amountInvalid: "Escribe un importe mayor que 0, por ejemplo 1.234,56.",
         hoursInvalid: "Escribe horas entre 0 y 1000, por ejemplo 12,5.",
         keepsNote: "La nota queda como estaba.",
+        note: "Nota",
+        noteHint: "Solo tú la ves. Guardada cifrada.",
       },
       csv: {
         title: "Importar de CSV",
@@ -608,6 +657,14 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
         done: "{n} movimientos importados",
         doneNone: "Nada nuevo que importar: estas filas ya están aquí.",
         fileError: "No se pudo leer este archivo.",
+        decimal: "Separador decimal del archivo",
+        decimalComma: "Coma (1.500,50)",
+        decimalDot: "Punto (1,500.50)",
+        sample: "Primeras filas",
+        rejectedTitle: "Quedan fuera",
+        rejectedMore: "+{n} filas",
+        reasons: { date: "fila {l}: sin fecha o fecha imposible", amount: "fila {l}: sin importe o importe ilegible", negative: "fila {l}: importe negativo (¿reembolso?) en un archivo de ingresos", date_future_paid: "fila {l}: pagado en el futuro", date_too_far: "fila {l}: más de 12 meses en adelante", date_too_old: "fila {l}: hace más de 10 años" },
+        skipped: "{n} filas quedaron fuera en las comprobaciones",
       },
     },
   },

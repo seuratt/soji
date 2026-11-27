@@ -67,6 +67,20 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     expect({ ...p, equipment: equip }).toEqual({ goal: "extra", startWhen: "now", experience: "y1_3", equipment: ["laptop", "headset"] });
   });
 
+  it("equipment: [] is an explicit 'none of these' (kept as []), not 'not answered' (null)", async () => {
+    expect(await saveWizardAnswers({ equipment: [] })).toEqual({ ok: true });
+    let p = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { equipment: true } });
+    expect(typeof p?.equipment === "string" ? JSON.parse(p.equipment) : p?.equipment).toEqual([]);
+    expect(await saveWizardAnswers({ equipment: ["laptop", "headset"] })).toEqual({ ok: true });
+    p = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { equipment: true } });
+    expect(typeof p?.equipment === "string" ? JSON.parse(p.equipment) : p?.equipment).toEqual(["laptop", "headset"]);
+  });
+
+  it("wizardResult: null without a kind of work (the screen asks for one), never '0 jobs'", async () => {
+    await prisma.proProfile.update({ where: { accountId: id }, data: { targetRoles: [] } });
+    expect(await wizardResult("pt")).toBeNull();
+  });
+
   it("wizardResult: same count as the Vagas list (Para ti is its first 10)", async () => {
     await prisma.proProfile.update({ where: { accountId: id }, data: { targetRoles: ["rlhf", "language", "data_qa"], country: "PT", languages: [{ code: "pt", level: "native" }, { code: "en", level: "C1" }] } });
     const r = await wizardResult("pt");

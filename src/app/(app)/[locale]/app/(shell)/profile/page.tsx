@@ -123,7 +123,7 @@ function wizardRows(l: ReturnType<typeof appLocale>, a: { goal: string | null; s
       { label: w.summary.goal, value: goal ? w.goal.options[goal] : null },
       { label: w.summary.start, value: start ? w.avail.start[start] : null },
       { label: w.summary.experience, value: exp ? w.exp.options[exp] : null },
-      { label: w.summary.equipment, value: equip == null ? null : equip.length ? equip.map((e) => w.equip.options[e]).join(", ") : "—" },
+      { label: w.summary.equipment, value: equip == null ? null : equip.length ? equip.map((e) => w.equip.options[e]).join(", ") : w.summary.equipNone },
     ],
     reviewLabel: w.summary.review,
     reviewHref: appPath(l, "/onboarding?step=1"),

@@ -7,7 +7,7 @@ import { loadProfile } from "@/lib/app/profile-load";
 import { loadWorks } from "@/lib/app/work-load";
 import { allJobsForAccount, jobsForAccount, type SojiJob } from "@/lib/app/jobs-feed";
 import { pickForYou } from "@/lib/app/for-you-pick";
-import { WIZARD_STEPS, asGoal, asStart, setupDone, todayNudge } from "@/lib/app/profile-wizard";
+import { WIZARD_STEPS, asGoal, asStart, setupDone, todayNudge, weekStart } from "@/lib/app/profile-wizard";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { jobWhere } from "@/lib/app/job-row";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
@@ -204,8 +204,9 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
 
   // APP-544 · "Quero começar já" (wizard): apply to 3 of the jobs that fit this week, until done.
   const w = WIZARD_V2_COPY[l];
-  const weekAgo = now.getTime() - 7 * DAY;
-  const appliedThisWeek = apps.filter((a) => a.appliedAt && a.appliedAt.getTime() >= weekAgo).length;
+  // QA M1: "this week" = the calendar week (from Monday) in the account's time zone.
+  const monday = weekStart(today);
+  const appliedThisWeek = apps.filter((a) => a.appliedAt && todayIn(tz, a.appliedAt) >= monday).length;
   const nudge = todayNudge(asGoal(answers?.goal), asStart(answers?.startWhen), appliedThisWeek);
   if (nudge.applyTask && !setupOpen) {
     tasks.push({ id: "apply-week", kind: "picks", at: "0", title: fill(w.applyTask, { n: nudge.target }), meta: fill(w.applyTaskMeta, { done: appliedThisWeek, n: nudge.target }), action: w.applyTaskCta, href: appPath(l, "/jobs") });

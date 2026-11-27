@@ -19,7 +19,7 @@ import { pageReady } from "@/lib/app/v2-screens";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
-import { asEquipment, asExperience, asGoal, asStart, initialWizardStep } from "@/lib/app/profile-wizard";
+import { asExperience, asGoal, asStart, equipmentAnswer, initialWizardStep } from "@/lib/app/profile-wizard";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
@@ -79,7 +79,7 @@ export default async function OnboardingPage({ params, searchParams }: { params:
         fields={fieldOpts}
         countries={countryOpts}
         languages={languageOpts}
-        initial={{ ...initialData, goal: asGoal(p?.goal), startWhen: asStart(p?.startWhen), experience: asExperience(p?.experience), equipment: asEquipment(p?.equipment) }}
+        initial={{ ...initialData, goal: asGoal(p?.goal), startWhen: asStart(p?.startWhen), experience: asExperience(p?.experience), equipment: equipmentAnswer(p?.equipment) }}
       />
     );
   }

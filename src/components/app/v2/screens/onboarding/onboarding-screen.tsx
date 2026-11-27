@@ -48,12 +48,13 @@ export type WizardInitial = {
   goal: Goal | null;
   startWhen: StartWhen | null;
   experience: Experience | null;
-  equipment: Equipment[];
+  /** null = not answered; [] = "none of these". */
+  equipment: Equipment[] | null;
 };
 
 /** A snapshot of every answer, to tell whether the current screen has unsaved answers ("Sair" asks only then). */
 type Answers = { goal: string; roles: string; field: string; langs: string; country: string; hours: string; start: string; rate: string; exp: string; equip: string };
-const snap = (a: { goal: Goal | null; roles: string[]; field: string | null; langs: { code: string; level: string }[]; country: string; hours: string; start: StartWhen | null; rate: string; exp: Experience | null; equip: Equipment[] }): Answers => ({
+const snap = (a: { goal: Goal | null; roles: string[]; field: string | null; langs: { code: string; level: string }[]; country: string; hours: string; start: StartWhen | null; rate: string; exp: Experience | null; equip: string[] }): Answers => ({
   goal: a.goal ?? "",
   roles: a.roles.join("|"),
   field: a.field ?? "",
@@ -135,7 +136,13 @@ export function OnboardingScreen({
   const [start, setStart] = React.useState<StartWhen | null>(initial.startWhen);
   const [rate, setRate] = React.useState(initial.minHourlyUsd == null ? "" : String(initial.minHourlyUsd));
   const [exp, setExp] = React.useState<Experience | null>(initial.experience);
-  const [equip, setEquip] = React.useState<Equipment[]>(initial.equipment);
+  // "none" is an explicit answer ("Não tenho nenhum destes"); nothing ticked = not answered (no hints, M4).
+  const NONE = "none";
+  const equipStart = initial.equipment == null ? [] : initial.equipment.length === 0 ? [NONE] : initial.equipment;
+  const [equip, setEquip] = React.useState<string[]>(equipStart);
+  const [skipNote, setSkipNote] = React.useState(false);
+  /** After "Escolher tipo de trabalho" on the result, saving screen 3 goes straight back to the result. */
+  const returnTo = React.useRef<number | null>(null);
   const [prefErrors, setPrefErrors] = React.useState<PrefsErrors>({});
   const [result, setResult] = React.useState<WizardResult | null | undefined>(undefined);
   const showResultSkel = useDelayedFlag(result === undefined && step === WIZARD_STEPS);
@@ -154,7 +161,7 @@ export function OnboardingScreen({
 
   const current = { goal, roles: roleSel, field, langs, country, hours, start, rate, exp, equip };
   const [baseline, setBaseline] = React.useState<Answers>(() =>
-    snap({ goal: initial.goal, roles: initial.targetRoles, field: initial.targetField, langs: initial.languages, country: initial.country, hours: initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek), start: initial.startWhen, rate: initial.minHourlyUsd == null ? "" : String(initial.minHourlyUsd), exp: initial.experience, equip: initial.equipment }),
+    snap({ goal: initial.goal, roles: initial.targetRoles, field: initial.targetField, langs: initial.languages, country: initial.country, hours: initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek), start: initial.startWhen, rate: initial.minHourlyUsd == null ? "" : String(initial.minHourlyUsd), exp: initial.experience, equip: equipStart }),
   );
   const now = snap(current);
   const answered = !!file || (step === 2 && !!draft) || (Object.keys(now) as (keyof Answers)[]).some((k) => now[k] !== baseline[k]);
@@ -237,6 +244,20 @@ export function OnboardingScreen({
     if (n === WIZARD_STEPS) setResult(undefined); // answers may have changed: count again
   };
 
+  /** Back to an earlier screen without losing progress (result without a kind of work → screen 3, QA I1). */
+  const jumpTo = (n: number) => {
+    setDir(-1);
+    moved.current = true;
+    setError(null);
+    setStepState(n);
+    const url = new URL(window.location.href);
+    url.searchParams.set("step", String(n));
+    window.history.pushState(null, "", url);
+    pushed.current += 1;
+    setResult(undefined);
+    returnTo.current = WIZARD_STEPS;
+  };
+
   const finish = async () => {
     setPending(true);
     await setWizardStep(WIZARD_STEPS);
@@ -284,7 +305,9 @@ export function OnboardingScreen({
         const r = await saveProfileSection("preferences", { targetRoles: roleSel, targetField: field });
         setPending(false);
         if (!r.ok) return setError(pc.errors[r.error]);
-        return go(4);
+        const back = returnTo.current;
+        returnTo.current = null;
+        return go(back ?? 4);
       }
       case 4: {
         const dup = duplicateLanguageIndex(langs);
@@ -336,14 +359,17 @@ export function OnboardingScreen({
       case 8:
         return saveAnswers({ experience: exp }, 9);
       case 9:
-        return saveAnswers({ equipment: equip }, 10);
+        // Nothing ticked = not answered: keep it unanswered (null), so the job panel never claims a gap.
+        if (equip.length === 0) return go(10);
+        return saveAnswers({ equipment: equip.includes(NONE) ? [] : equip }, 10);
       default:
         return finish();
     }
   };
 
   const fileStep = step === 2 && !draft;
-  const primaryLabel = fileStep ? (pending ? c.s1.reading : c.s1.choose) : step === 2 ? c.s2.save : step === WIZARD_STEPS ? w.finish : w.continue;
+  const noWork = step === WIZARD_STEPS && result === null;
+  const primaryLabel = fileStep ? (pending ? c.s1.reading : c.s1.choose) : step === 2 ? c.s2.save : noWork ? w.result.pickWork : step === WIZARD_STEPS ? w.finish : w.continue;
   const primaryReason = fileStep && !file ? v.chooseFile : undefined;
   const headingId = `wiz-q-${step}`;
   const langName = (code: string) => languages.find((x) => x.code === code)?.name ?? code;
@@ -366,11 +392,27 @@ export function OnboardingScreen({
       ) : null}
       <span className="v2-flow-bar-gap" />
       {step < WIZARD_STEPS ? (
-        <Button variant="ghost" onClick={() => (step === 2 ? (setDraft(null), go(3)) : go(step + 1))} disabled={pending}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            if (step === 3 && roleSel.length === 0 && !skipNote) {
+              // QA I1: say what skipping costs (once), without blocking.
+              setSkipNote(true);
+              return;
+            }
+            if (step === 2) setDraft(null);
+            go(step + 1);
+          }}
+          disabled={pending}
+        >
           {w.skip}
         </Button>
+      ) : noWork ? (
+        <Button variant="ghost" onClick={() => void finish()} disabled={pending}>
+          {w.finish}
+        </Button>
       ) : null}
-      <Button onClick={() => void next()} loading={pending} disabledReason={primaryReason}>
+      <Button onClick={() => (noWork ? jumpTo(3) : void next())} loading={pending} disabledReason={primaryReason}>
         {primaryLabel}
       </Button>
     </>
@@ -396,7 +438,9 @@ export function OnboardingScreen({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (!primaryReason) void next();
+          if (primaryReason) return;
+          if (noWork) jumpTo(3);
+          else void next();
         }}
         aria-labelledby={headingId}
       >
@@ -497,7 +541,23 @@ export function OnboardingScreen({
         {step === 3 && (
           <>
             {q(w.work.title, w.work.body)}
-            <ChoiceList type="multi" label={v.rolesLabel} options={roles.map((r) => ({ value: r.slug, label: r.label }))} value={roleSel} onChange={setRoleSel} max={MAX_TARGET_ROLES} maxReason={v.rolesMax} />
+            <ChoiceList
+              type="multi"
+              label={v.rolesLabel}
+              options={roles.map((r) => ({ value: r.slug, label: r.label }))}
+              value={roleSel}
+              onChange={(x) => {
+                setRoleSel(x);
+                setSkipNote(false);
+              }}
+              max={MAX_TARGET_ROLES}
+              maxReason={v.rolesMax}
+            />
+            {skipNote && roleSel.length === 0 ? (
+              <p className="v2-caption v2-flow-warn" role="status">
+                {w.work.skipNote}
+              </p>
+            ) : null}
             <Field label={pc.prefs.field}>
               <Select options={[{ value: "__none", label: v.fieldNone }, ...fields.map((f) => ({ value: f.slug, label: f.label }))]} value={field ?? "__none"} onValueChange={(x) => setField(x === "__none" ? null : x)} />
             </Field>
@@ -634,7 +694,17 @@ export function OnboardingScreen({
         {step === 9 && (
           <>
             {q(w.equip.title, w.equip.body)}
-            <ChoiceList type="multi" label={w.equip.label} options={EQUIPMENT.map((x) => ({ value: x, label: w.equip.options[x] }))} value={equip} onChange={(x) => setEquip(x as Equipment[])} />
+            <ChoiceList
+              type="multi"
+              label={w.equip.label}
+              options={[...EQUIPMENT.map((x) => ({ value: x as string, label: w.equip.options[x] })), { value: NONE, label: w.equip.none }]}
+              value={equip}
+              onChange={(x) => {
+                // "None of these" excludes the others and vice versa.
+                const added = x.find((v) => !equip.includes(v));
+                setEquip(added === NONE ? [NONE] : x.filter((v) => v !== NONE));
+              }}
+            />
           </>
         )}
 

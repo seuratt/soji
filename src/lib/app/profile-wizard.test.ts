@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asEquipment, initialWizardStep, legacyOnboardingStep, profileHints, setupDone, todayNudge, wizardStepAllowed, WIZARD_STEPS } from "./profile-wizard";
+import { type Equipment, type Experience, asEquipment, weekStart, initialWizardStep, legacyOnboardingStep, profileHints, setupDone, todayNudge, wizardStepAllowed, WIZARD_STEPS } from "./profile-wizard";
 import { forYouCandidates, pickForYou } from "./for-you-pick";
 import { WIZARD_V2_COPY } from "./copy-wizard-v2";
 
@@ -37,21 +37,43 @@ describe("APP-544 wizard steps", () => {
   });
 });
 
-describe("APP-544 job panel hints", () => {
-  it("equipment: only what the posting asks and the person did not tick; nothing when unanswered", () => {
-    const text = "You need a headset with a microphone and a stable internet connection. Webcam optional is not mentioned.";
-    expect(profileHints(text, { experience: null, equipment: ["laptop", "internet"] }).map((h) => h.kind)).toEqual(["headset", "webcam"]);
-    expect(profileHints(text, { experience: null, equipment: null })).toEqual([]);
-    expect(profileHints("Precisas de auscultadores.", { experience: null, equipment: ["laptop"] }).map((h) => h.kind)).toEqual(["headset"]);
+describe("APP-544 job panel hints (QA I2: context, no false positives)", () => {
+  const none: { experience: Experience | null; equipment: Equipment[] | null } = { experience: null, equipment: [] };
+  const kinds = (text: string, p = none) => profileHints(text, p).map((h) => (h.kind === "years" ? `years:${h.asks}` : h.kind));
+  it.each([
+    // true positives (pt / en / es)
+    ["A headset with a microphone is required.", ["headset"]],
+    ["You will need your own computer and stable internet.", ["laptop", "internet"]],
+    ["Webcam obrigatória para as reuniões.", ["webcam"]],
+    ["Precisas de auscultadores com microfone.", ["headset"]],
+    ["Requisitos: computador próprio e internet estável.", ["laptop", "internet"]],
+    ["Necesitas auriculares y una conexión estable.", ["internet", "headset"]],
+    ["Se requiere cámara web.", ["webcam"]],
+    // false positives from QA and similar
+    ["Câmara Municipal de Lisboa procura tradutores.", []],
+    ["Conhecimentos de computador e Office.", []],
+    ["Our microphone review project (no equipment needed beyond your phone)", []],
+    ["Não é necessário webcam.", []],
+    ["We record podcasts with our own headset studio.", []],
+    ["Laptop provided by the company.", []],
+  ] as [string, string[]][])("%s", (text, want) => {
+    expect(kinds(text)).toEqual(want);
   });
-  it("years: warns only when the posting asks for more than the bucket", () => {
-    expect(profileHints("At least 4+ years of experience in QA.", { experience: "y1_3", equipment: null })).toEqual([{ kind: "years", asks: 4, have: "y1_3" }]);
-    expect(profileHints("2+ years of experience", { experience: "y1_3", equipment: null })).toEqual([]);
-    expect(profileHints("3 years of experience", { experience: "y1_3", equipment: null })).toEqual([]);
-    expect(profileHints("3 years of experience", { experience: "y3_5", equipment: null })).toEqual([]);
-    expect(profileHints("5+ years", { experience: "y5p", equipment: null })).toEqual([]);
-    expect(profileHints("Mínimo 2 anos de experiência", { experience: "lt1", equipment: null })).toEqual([{ kind: "years", asks: 2, have: "lt1" }]);
-    expect(profileHints("No experience needed", { experience: "lt1", equipment: null })).toEqual([]);
+  it.each([
+    ["Contrato de 2 anos; experiência não necessária.", "lt1", []],
+    ["Minimum 4 years of experience in QA.", "y1_3", ["years:4"]],
+    ["4+ years of relevant experience", "y1_3", ["years:4"]],
+    ["2+ years of experience", "y1_3", []],
+    ["Pelo menos 5 anos de experiência em tradução.", "y1_3", ["years:5"]],
+    ["Experiencia: al menos 3 años", "lt1", ["years:3"]],
+    ["10+ years in Microsoft Office", "y1_3", []],
+    ["3 años de experiencia", "y3_5", []],
+  ] as [string, Experience, string[]][])("years: %s (%s)", (text, have, want) => {
+    expect(kinds(text, { experience: have, equipment: null })).toEqual(want);
+  });
+  it("nothing when the person did not answer (null); [] = has none of them", () => {
+    expect(profileHints("Headset required.", { experience: null, equipment: null })).toEqual([]);
+    expect(kinds("Headset required.", { experience: null, equipment: ["headset"] })).toEqual([]);
   });
   it("cleans equipment answers", () => {
     expect(asEquipment(["laptop", "laptop", "x", 3])).toEqual(["laptop"]);
@@ -65,6 +87,16 @@ describe("APP-544 Hoje nudge", () => {
     expect(todayNudge("extra", "now", 3).applyTask).toBe(false);
     expect(todayNudge("fulltime", "later", 0)).toEqual({ line: "fulltime", applyTask: false, target: 3 });
     expect(todayNudge(null, null, 0).line).toBeNull();
+  });
+});
+
+describe("APP-544 week start (QA M1)", () => {
+  it("Monday of the week, across months", () => {
+    expect(weekStart("2026-11-27")).toBe("2026-11-23");
+    expect(weekStart("2026-11-23")).toBe("2026-11-23");
+    expect(weekStart("2026-11-29")).toBe("2026-11-23");
+    expect(weekStart("2026-12-02")).toBe("2026-11-30");
+    expect(weekStart("2027-01-01")).toBe("2026-12-28");
   });
 });
 

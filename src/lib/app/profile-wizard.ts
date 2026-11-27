@@ -57,26 +57,49 @@ export const setupDone = (a: { wizardStep?: number | null; onboardingStep: numbe
 
 export type ProfileHint = { kind: Equipment } | { kind: "years"; asks: number; have: Experience };
 
+/** The items, with word boundaries ("Câmara Municipal" is not a webcam; "conhecimentos de computador" is not "own computer"). */
 const EQUIP_PATTERNS: Record<Equipment, RegExp> = {
-  headset: /\b(head ?set|headphones?|microphone|micro|auscultadores|auriculares|micr[oó]fono|microfone)\b/i,
-  webcam: /\b(web ?cam|camera on|c[aâ]mara|câmera)\b/i,
-  laptop: /\b(laptop|desktop computer|own computer|personal computer|port[aá]til|computador|ordenador)\b/i,
-  internet: /\b(stable internet|reliable internet|high[- ]speed internet|internet est[aá]vel|conex[aã]o est[aá]vel|internet estable|conexi[oó]n estable)\b/i,
+  headset: /\b(?:head ?sets?|headphones|microphones?|auscultadores|microfones?|auriculares|micr[oó]fonos?)\b/gi,
+  webcam: /\b(?:web ?cams?|c[aâá]mara (?:web|ligada|encendida)|camera on|video camera)\b/gi,
+  laptop: /\b(?:laptops?|own (?:computer|pc|device)|personal (?:computer|laptop)|computador (?:pr[oó]prio|port[aá]til)|port[aá]til pr[oó]prio|ordenador (?:propio|port[aá]til))\b/gi,
+  internet: /\b(?:(?:stable|reliable|high[- ]speed) internet|internet (?:est[aá]vel|estable|fi[aá]vel)|conex[aã]o (?:est[aá]vel|fi[aá]vel)|conexi[oó]n (?:estable|fiable))\b/gi,
 };
+/** The posting must say the candidate needs it, close to the item (± 80 characters). */
+const NEEDED = /\b(?:required|requirement|must(?: have)?|need(?:ed|s)?|necessary|mandatory|essential|you(?:'ll| will) need|obrigat[oó]ri[oa]s?|necess[aá]ri[oa]s?|precisas? de|[eé] preciso|requer(?:-se)?|requisitos?|imprescind[ií]vel|necesari[oa]s?|obligatori[oa]s?|necesitas|se requiere|requiere)\b/i;
+const NEGATED = /\b(?:no|not|without|sem|n[aã]o|sin|ning[uú]n)\b[^.;]*$/i;
+/** "N years of experience" / "N anos de experiência" / "N años de experiencia" (and "experience: N years"); not "contrato de 2 anos". */
+const YEARS = [
+  /\b(\d{1,2})\s*\+?\s*(?:years?|yrs)\s+(?:of\s+)?(?:[a-z-]+\s+){0,2}experience\b/i,
+  /\b(\d{1,2})\s*\+?\s*anos\s+de\s+experi[eê]ncia\b/i,
+  /\b(\d{1,2})\s*\+?\s*a[nñ]os\s+de\s+experiencia\b/i,
+  /\bexperi(?:ence|[eê]ncia|encia)\s*(?:of|de|:)?\s*(?:at least|minimum|m[ií]nim[oa] de|pelo menos|al menos)?\s*(\d{1,2})\s*\+?\s*(?:years?|anos|a[nñ]os)\b/i,
+];
 /** Top of each bucket: a posting asking for more than this is a real gap ("1 to 3 years" covers a "2+ years" ask). */
 const MAX_YEARS: Record<Experience, number> = { lt1: 0, y1_3: 3, y3_5: 5, y5p: Infinity };
 
+function needs(text: string, re: RegExp): boolean {
+  re.lastIndex = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const around = text.slice(Math.max(0, m.index - 80), m.index + m[0].length + 80);
+    const need = around.match(NEEDED);
+    // "no equipment needed", "não é necessário", "sin … necesario": a negated need is not a need.
+    if (need && !NEGATED.test(around.slice(Math.max(0, (need.index ?? 0) - 40), need.index ?? 0))) return true;
+  }
+  return false;
+}
+
 /**
- * Hints for the job panel (APP-544): what the posting asks that the person said they don't have. Only from the posting's
- * own words; nothing when the person skipped the question (no answer = no claim), so it never invents a gap.
+ * Hints for the job panel (APP-544): what the posting says the candidate needs and the person said they don't have.
+ * Only from the posting's own words, in context (an item close to "required / obrigatório / necesitas…"; years only in
+ * "N years of experience" phrases); nothing when the person skipped the question (no answer = no claim).
  */
 export function profileHints(text: string, p: { experience: Experience | null; equipment: Equipment[] | null }): ProfileHint[] {
   const out: ProfileHint[] = [];
-  if (p.equipment && p.equipment.length > 0) {
-    for (const k of EQUIPMENT) if (!p.equipment.includes(k) && EQUIP_PATTERNS[k].test(text)) out.push({ kind: k });
+  if (p.equipment) {
+    for (const k of EQUIPMENT) if (!p.equipment.includes(k) && needs(text, EQUIP_PATTERNS[k])) out.push({ kind: k });
   }
   if (p.experience) {
-    const m = text.match(/\b(\d{1,2})\s*\+?\s*(?:years?|yrs|anos|años)\b/i);
+    const m = YEARS.map((re) => text.match(re)).find(Boolean);
     const asks = m ? Number(m[1]) : 0;
     if (asks > 0 && asks <= 30 && asks > MAX_YEARS[p.experience]) out.push({ kind: "years", asks, have: p.experience });
   }
@@ -94,4 +117,12 @@ export function todayNudge(goal: Goal | null, start: StartWhen | null, appliedTh
   const target = 3;
   const applyTask = start === "now" && appliedThisWeek < target;
   return { line: start === "now" ? "now" : goal, applyTask, target };
+}
+
+/** Monday (YYYY-MM-DD) of the calendar week of `day` (YYYY-MM-DD, already in the account's time zone). */
+export function weekStart(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  const back = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - back);
+  return d.toISOString().slice(0, 10);
 }

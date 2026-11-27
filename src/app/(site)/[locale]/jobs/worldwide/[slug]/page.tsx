@@ -8,7 +8,7 @@ import { proApplyGate } from "@/lib/pro/apply-gate";
 import { formatDate } from "@/lib/utils";
 import { absoluteUrl } from "@/lib/site";
 import { jobValidThrough, jsonLdString, localizedPath } from "@/lib/seo";
-import { worldEnabled } from "@/lib/world/db";
+import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { getWorldJob } from "@/lib/world/queries";
 import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
 import { countryList, countryNames, descriptionHtml, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
@@ -40,7 +40,7 @@ const prefixed = (locale: string, path: string) => `${locale === "en" ? "" : `/$
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const job = worldEnabled() ? await getWorldJob(slug) : null;
+  const job = worldEnabled() ? await getWorldJob(slug).catch(() => null) : null;
   if (!job || job.techSlug) return { robots: { index: false } };
   // Role pages: English only, open, with a real description (spec §9/§15); other languages are noindex with their own canonical.
   const index = locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS;
@@ -56,7 +56,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
   if (!worldEnabled()) notFound();
-  const job = await getWorldJob(slug);
+  const job = await getWorldJob(slug).catch(() => { markWorldDown(); return null; });
   if (!job) notFound();
   // A remote role has its page in Tech & Startups.
   if (job.techSlug) permanentRedirect(`${locale === "en" ? "" : `/${locale}`}${TECH_LIST}/${job.techSlug}`);

@@ -3,6 +3,15 @@ import { dedupKeyOf, gunz, gz, primaryCountry, qualified } from "./store";
 import { facetValues, LIST_CAP, listUnits, workModeOf } from "@/lib/tech-jobs/workday/reader";
 import { worldLocationLine } from "./workday";
 import { WORLD_WORKDAY_SITES } from "@/lib/tech-jobs/workday/world-sites";
+import { cleanWorldUrl } from "./db";
+
+describe("WORLD_DATABASE_URL as pasted", () => {
+  it("cleans quotes, spaces and a pasted variable name; refuses anything that is not mysql://", () => {
+    const u = "mysql://u:p@127.0.0.1:3306/db";
+    for (const raw of [u, ` ${u} `, `"${u}"`, `'${u}'`, `WORLD_DATABASE_URL=${u}`, `WORLD_DATABASE_URL = "${u}"`]) expect(cleanWorldUrl(raw)).toBe(u);
+    for (const raw of ["", "p4ssw0rd", "u226701972_soji_world", "https://x", undefined]) expect(cleanWorldUrl(raw)).toBeUndefined();
+  });
+});
 
 describe("storage", () => {
   it("compresses and restores descriptions", () => {

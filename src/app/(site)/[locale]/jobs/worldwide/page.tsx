@@ -6,7 +6,7 @@ import { JobCard } from "@/components/job-card";
 import { FilterMenu } from "@/components/filter-menu";
 import { Pagination } from "@/components/pagination";
 import { localizedPath } from "@/lib/seo";
-import { worldEnabled } from "@/lib/world/db";
+import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { listWorldJobs, worldFacetCounts, WORLD_MAX_PAGE } from "@/lib/world/queries";
 import { WORK_MODES, type WorkMode } from "@/lib/world/store";
 import { WORLD_LIST, WORLD_LIST_INDEXED, worldCopy, worldListPath } from "@/lib/world/copy";
@@ -58,7 +58,13 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   const f = clean(sp);
   const p = pageOf(sp.page);
   const c = worldCopy(locale);
-  const [data, counts] = await Promise.all([listWorldJobs(f, p), worldFacetCounts()]);
+  const loaded = await Promise.all([listWorldJobs(f, p), worldFacetCounts()]).catch((e) => {
+    console.error("[world] list failed", e instanceof Error ? e.message.slice(0, 160) : "error");
+    markWorldDown();
+    return null;
+  });
+  if (!loaded) notFound();
+  const [data, counts] = loaded;
   if (p > data.totalPages) notFound();
 
   const href = (over: Partial<Record<"mode" | "country" | "area" | "region", string | null>> & { page?: number }) => {

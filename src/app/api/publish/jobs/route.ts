@@ -8,6 +8,8 @@ import { revalidatePublicSite } from "@/lib/revalidate";
 import { notifyIndexNow } from "@/lib/indexnow";
 import { earlyPublicAt } from "@/lib/pro/early";
 import { ALL_LOCALES } from "@/i18n/config";
+import { jobFactsInputSchema, sojiFactsAfterWrite } from "@/lib/jobs/facts-api";
+import type { Prisma } from "@prisma/client";
 
 const translationSchema = z.object({
   title: z.string().trim().min(3).max(200),
@@ -38,6 +40,8 @@ const jobSchema = z.object({
     })
     .nullable()
     .optional(),
+  /** APP-547 · optional structured facts (employment types, workplace, visa…). Absent = HOURLY, REMOTE + what the text says. */
+  facts: jobFactsInputSchema,
   // Every job must exist in every supported language (en, pt, es, fr, de, it).
   translations: z.object(
     Object.fromEntries(ALL_LOCALES.map((l) => [l, translationSchema])) as Record<
@@ -130,6 +134,11 @@ export async function POST(req: Request) {
       active: data.publish,
       expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
       meta: data.meta ?? undefined,
+      facts: sojiFactsAfterWrite(
+        { location: data.location, remote: data.remote, contractType: data.contractType, salaryMin: data.salaryMin ?? null, salaryMax: data.salaryMax ?? null, salaryCurrency: data.salaryCurrency },
+        data.translations.en.description,
+        data.facts,
+      ) as unknown as Prisma.InputJsonValue,
       translations: {
         create: ALL_LOCALES.map((locale) => ({ locale, ...data.translations[locale] })),
       },

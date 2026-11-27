@@ -54,7 +54,11 @@ async function writeMirrorBatch(tx: Prisma.TransactionClient, jobs: SourceJob[],
   await tx.jobMirror.deleteMany({ where: { OR: [{ id: { in: ids } }, { slug: { in: slugs } }] } });
   if (!jobs.length) return;
   await tx.jobMirror.createMany({
-    data: jobs.map(({ translations: _t, meta, ...job }) => ({ ...job, meta: meta === null ? Prisma.DbNull : (meta as Prisma.InputJsonValue) })),
+    data: jobs.map(({ translations: _t, meta, facts, ...job }) => ({
+      ...job,
+      meta: meta === null ? Prisma.DbNull : (meta as Prisma.InputJsonValue),
+      facts: facts == null ? Prisma.DbNull : (facts as Prisma.InputJsonValue),
+    })),
   });
   const translations = jobs.flatMap((j) => j.translations);
   if (translations.length) await tx.jobTranslationMirror.createMany({ data: translations });

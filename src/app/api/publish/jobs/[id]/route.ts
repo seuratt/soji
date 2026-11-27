@@ -8,6 +8,7 @@ import { revalidatePublicSite } from "@/lib/revalidate";
 import { notifyIndexNow } from "@/lib/indexnow";
 import { earlyPublicAt, isFreshDraft } from "@/lib/pro/early";
 import { ALL_LOCALES } from "@/i18n/config";
+import { jobFactsInputSchema, sojiFactsAfterWrite } from "@/lib/jobs/facts-api";
 
 const translationUpdateSchema = z.object({
   title: z.string().trim().min(3).max(200).optional(),
@@ -34,6 +35,8 @@ const updateSchema = z.object({
     })
     .nullable()
     .optional(),
+  /** APP-547 · optional structured facts; null clears the publisher's values, absent keeps them. */
+  facts: jobFactsInputSchema,
   translations: z
     .object(
       Object.fromEntries(ALL_LOCALES.map((l) => [l, translationUpdateSchema.optional()])) as Record<
@@ -75,6 +78,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     salaryCurrency: job.salaryCurrency,
     referralUrl: job.referralUrl,
     verifiedAt: job.verifiedAt?.toISOString() ?? null,
+    facts: job.facts ?? null,
     translations: Object.fromEntries(
       job.translations.map((t) => [t.locale, { title: t.title, summary: t.summary, description: t.description }]),
     ),
@@ -112,7 +116,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "Job not found" }, { status: 404 });
   }
 
-  const { translations, expiresAt, meta, earlyAccess, ...jobFields } = parsed.data;
+  const { translations, expiresAt, meta, earlyAccess, facts: factsInput, ...jobFields } = parsed.data;
   // Publishing a fresh draft starts the SOJI Pro early-access window; reopening an old job does not.
   const now = new Date();
   const publicAt = jobFields.active === true && isFreshDraft(existing, now) && !existing.publicAt ? await earlyPublicAt(now, earlyAccess ?? true) : undefined;
@@ -134,10 +138,27 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
   }
 
+  // APP-547 · facts follow the job: recomputed from the merged fields, the English description and the publisher's values.
+  const enDescription = translations?.en?.description ?? existing.translations.find((t) => t.locale === "en")?.description ?? "";
+  const facts = sojiFactsAfterWrite(
+    {
+      location: jobFields.location ?? existing.location,
+      remote: jobFields.remote ?? existing.remote,
+      contractType: existing.contractType,
+      salaryMin: jobFields.salaryMin !== undefined ? jobFields.salaryMin : existing.salaryMin,
+      salaryMax: jobFields.salaryMax !== undefined ? jobFields.salaryMax : existing.salaryMax,
+      salaryCurrency: jobFields.salaryCurrency ?? existing.salaryCurrency,
+      facts: existing.facts,
+    },
+    enDescription,
+    factsInput,
+  );
+
   const job = await prisma.job.update({
     where: { id: existing.id },
     data: {
       ...jobFields,
+      facts: facts as unknown as Prisma.InputJsonValue,
       ...(publicAt !== undefined && { publicAt }),
       ...(meta !== undefined && { meta: meta === null ? Prisma.DbNull : meta }),
       ...(expiresAt !== undefined && { expiresAt: expiresAt ? new Date(expiresAt) : null }),

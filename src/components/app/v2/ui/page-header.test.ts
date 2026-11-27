@@ -142,6 +142,16 @@ describe("PageHeader items (APP-525)", () => {
   });
 });
 
+describe("PageHeader leading (APP-529)", () => {
+  it("puts the leading node before the title, still one h1, and marks the header", () => {
+    const out = html({ title: "Ana Martins", description: "Avaliadora · Portugal", leading: h("span", { className: "v2-avatar v2-avatar--lg", "aria-hidden": true }, "AM") });
+    expect(out.match(/<h1/g)).toHaveLength(1);
+    expect(out).toContain('class="v2-ph v2-ph--lead"');
+    expect(out.indexOf("v2-ph-lead")).toBeLessThan(out.indexOf("<h1"));
+    expect(html({ title: "T" })).not.toContain("v2-ph-lead");
+  });
+});
+
 describe("BackLink (APP-512)", () => {
   it("is a link with a decorative arrow and the label as its name", () => {
     const out = renderToStaticMarkup(h(BackLink, { href: "/pt/app/finance", label: "Dinheiro" }));

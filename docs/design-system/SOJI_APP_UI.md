@@ -39,7 +39,7 @@
 
 1. **Uma só moldura.** A página é o fundo. As secções separam-se por título e espaço. Só existem duas molduras: `List` (grupo de linhas clicáveis) e `Panel` (bloco de leitura), e nunca uma dentro da outra. Não há cartões dentro de cartões.
 2. **Um primário por ecrã.** Um só botão índigo cheio por vista; o resto é secundário, ghost, link ou fica no menu ⋯.
-3. **Desfazer em vez de confirmar.** Apagar ou mudar de estado faz-se logo e mostra um aviso com **Desfazer** (`useUndoable`). Pedem diálogo só três perdas: apagar um CV inteiro, apagar a conta e cancelar a subscrição (`AlertDialog`).
+3. **Desfazer em vez de confirmar.** Apagar ou mudar de estado faz-se logo e mostra um aviso com **Desfazer** (`useUndoable`). Pedem diálogo só três perdas: apagar um CV inteiro, apagar a conta e cancelar a subscrição (`AlertDialog`). Um formulário longo com alterações por guardar pergunta antes de fechar ("Sair sem guardar?", editor do Perfil, decisão do Lead APP-529).
 4. **Mobile-first.** Desenha-se para 390 px primeiro. O desktop adapta-se a partir de 900 px.
 5. **Estados completos.** Tudo o que se clica tem hover, pressionado, foco visível, desligado com motivo e, quando é assíncrono, estado de carregamento.
 6. **Cor com significado.** O índigo só marca a ação principal, o item ativo e as ligações. Verde, amarelo e vermelho mostram estados e vêm sempre acompanhados de texto.
@@ -152,6 +152,7 @@ Não se usam diretamente nos ecrãs. Estão aqui para estarem documentadas:
 - `--v2-input-h`: altura de input e select (40, ou 44 em ecrã estreito).
 - `--v2-row-hover-w`: coluna reservada às ações da linha (40, ou 44 em ecrã estreito).
 - `--v2-tl-c`: cor do estado de um passo da linha do tempo do painel da candidatura (APP-520), igual à do `StatusDot`.
+- `--v2-ring-p`: percentagem (0–100) do `ProgressRing` (APP-529), posta pelo componente em `style`.
 - Shell (APP-511): `--v2-side-w` (232 px) e `--v2-side-w-collapsed` (72 px) para a sidebar, `--v2-top-h` (56 px) para a barra de topo em telemóvel, `--v2-tabbar-h` (62 px) para a barra inferior, `--v2-z-shell` (20) e `--v2-z-fab` (21) para as camadas fixas do shell.
 
 ---
@@ -234,6 +235,7 @@ import { PageHeader, BackLink, type PageAction, type PageMenuAction } from "@/co
 | `menuLabel` | string | Nome acessível do ⋯. Se faltar, usa o texto da App (`LAYERS_COPY.moreActions`: "Mais ações" / "More actions" / "Más acciones"), nunca "…". |
 | `back` | `{ href, label }` | Mostra o `BackLink` por cima do título. |
 | `tabs` | ReactNode | Normalmente `PageTabs`, logo por baixo do título. |
+| `leading` | ReactNode | Algo que identifica o sujeito da página, antes do título: o avatar de 64 px do Perfil (`<span className="v2-avatar v2-avatar--lg" aria-hidden>`). Decorativo ou dado pelo título; nunca uma ação. APP-529 |
 | `variant` | `"default"` \| `"greeting"` | `greeting` só em Hoje (APP-521): o `h1` passa a `.v2-display` (28/34/650, o elemento mais forte da página) e a descrição é a linha de estado em corpo (15/22, fg-2, quebra linha, pode ter `<b>` para os números). Mesmas regras de ações e ⋯. |
 
 `PageAction` = `{ label, icon?, href?, onSelect?, disabled?, disabledReason?, loading?, choices? }`. Com `href` é uma ligação (`Link`); sem `href`, um botão. Um primário desligado mostra o motivo num tooltip.
@@ -374,6 +376,16 @@ const items = [{ key: "2026-09", label: "set", value: 41200, valueText: "412,00 
 - **Motion:** as barras crescem a partir da base na primeira pintura (`v2-bar-grow`, `--v2-dur-slow`); com reduzir movimento não crescem.
 - **Teclado e toque** (APP-526 QA M2): o gráfico é um grupo (`role="group"`, nome = resumo); cada barra é um `role="img"` com nome "set 1 592,67 €", com uma só paragem de Tab (o período atual, ou o último) e setas / Home / End para mudar de barra (`barKeyTarget`, pura). A barra focada ou com o rato mostra o valor exato numa etiqueta visível por cima; um toque foca a barra e mostra o mesmo.
 - **Quando usar:** dentro de um `Panel`, para "como foram os últimos meses". **Quando não usar:** para um só período (mostrar uma frase, ver Dinheiro › Resumo), para KPI (é o `StatStrip`) ou para dados que precisam de valores lidos com precisão no ecrã (é uma lista).
+
+#### ProgressRing · `v2/ui/progress-ring.tsx` · APP-529
+```tsx
+import { ProgressRing } from "@/components/app/v2/ui/progress-ring";
+
+<Row leading={<ProgressRing value={88} />} title="Perfil 88% completo" meta="Faltam as horas por semana · melhora as vagas para ti" actionLabel="Completar" chevron onClick={openEditor} />
+```
+- **O que é:** anel cónico (brand sobre surface-3) com a percentagem dentro, em 12/16/650. 44 px; `size="lg"` 64 px (resultado do CV check). Valor arredondado e limitado a 0–100 (`progressRingValue`).
+- **Acessibilidade:** decorativo por omissão (`aria-hidden`), porque o texto ao lado já diz o número. Só com `label` passa a `role="img"` com esse nome (quando está sozinho).
+- **Quando usar:** um "quão completo está" ao lado do seu texto (completude do Perfil, pontuação do CV check). **Quando não usar:** KPI (é o `StatStrip`), progresso de uma meta numa faixa (é a barra do `Banner` ou do Resumo), carregamentos (é o spinner do `Button` ou o `Skeleton`).
 
 #### Chip · `v2/ui/chip.tsx`
 `<Chip tone="ok" size="sm" icon={<Check />}>Ativo</Chip>`
@@ -538,7 +550,7 @@ const panel = useUrlLayer("job");
 <AlertDialog trigger={<Button variant="ghost">Apagar CV</Button>} title={`Apagar "${cv.name}"?`}
   description="Está ligado a 1 candidatura, que fica sem CV. Não dá para desfazer." confirmLabel="Apagar CV" onConfirm={() => deleteCv(cv.id)} />
 ```
-- **Só para três casos:** apagar um CV inteiro, apagar a conta e cancelar a subscrição.
+- **Só para três casos:** apagar um CV inteiro, apagar a conta e cancelar a subscrição. Mais um, aprovado pelo Lead (APP-529): fechar um formulário longo com alterações por guardar ("Sair sem guardar?" no editor do Perfil); o botão voltar do browser fecha sem perguntar, mas guarda o rascunho.
 - **Comportamento:** o foco começa em Cancelar. Se `onConfirm` for assíncrono, o botão mostra que está a carregar e o diálogo só fecha quando a ação termina.
 
 #### Menu · `v2/ui/menu.tsx`
@@ -914,7 +926,7 @@ Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que a
 |---|---|---|
 | `/app/platforms`, `/app/work` | `/app/finance?tab=platforms` | `money` (APP-525; em desenvolvimento com `?v2ready=money`, liga a sério no APP-528) |
 | `/app/cv` | `/app/profile#cvs` | `profile` (APP-529/530) |
-| `/app/cv-check` | `/app/profile?check=1` | `profile` (APP-529) |
+| `/app/cv-check` | `/app/profile?check=1` | `profile` (APP-529; em desenvolvimento `?v2ready=profile`, liga a sério no APP-530) |
 
 - **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
 - **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 (`/matches` sem escrever `view`, porque Para ti já é a vista de omissão; APP-518 QA M8) e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
@@ -1051,6 +1063,20 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **Vazio:** sem plataformas → `EmptyState` com "Adicionar plataforma" e o cabeçalho sem primário.
 - **`V2_SCREENS.money = true`** (APP-528): Dinheiro v2 completo; `/platforms` e `/work` redirecionam contas v2 para `?tab=platforms`. As páginas v1 (`FinanceSection`, `PlatformsSection`, `WorkBoard`) ficam só para o v1.
 - Nota de rodapé "Isto é um registo pessoal…" só no Resumo, em `caption`.
+
+**Perfil** · `v2/screens/profile/` · APP-529 (`V2_SCREENS.profile` liga no APP-530, com os CVs; em desenvolvimento `?v2ready=profile`)
+- `ProfileScreen(props: ProfileScreenProps)`: dados de `loadProfile(account.id)` (os mesmos do v1) mais `cvChecksLeft`, `hasProfileCv`, `humanReviewHref` (Pro+ com o Plus ligado, ou um crédito de revisão: a mesma regra da página da Revisão humana) e `openCheck` (`?check=1`). Textos em `PROFILE_V2_COPY` (`src/lib/app/copy-profile-v2.ts`); rótulos dos campos em `PROFILE_COPY` e do CV check em `CVCHECK_COPY`.
+- **Cabeçalho sem moldura:** `PageHeader` com `leading` = avatar de 64 px (iniciais por grafema, `initials` do shell, fundo neutro em gradiente suave), título = nome (ou a parte local do e-mail), descrição = título profissional (ou a 1.ª função alvo) · país · línguas ("PT, EN"); sem nada, "Junta o que fazes e onde vives…". Secundário "Editar perfil" (no ⋯ abaixo de 900 px) e ⋯ "Importar do CV". **Sem primário na página**: os primários vivem nas camadas (Guardar no editor, Verificar no CV check).
+- **Completude como ação:** uma `List` com uma `Row`: `ProgressRing`, "Perfil 88% completo", meta com o passo em falta e porquê ("Faltam as funções que procuras · são a base das vagas para ti"), ação "Completar" que abre o editor nesse campo (`nextProfileStep(data, paid)` em `src/lib/app/profile-v2.ts`: o passo mais pesado que o plano pode editar, com os mesmos pesos de `completeness()`; testado). Escondida a 100 %. No Grátis, se só faltam passos do Pro, a linha diz "faz parte do Pro" com cadeado e abre o `useUpgrade()`; e há uma linha de convite ("O perfil completo faz parte do Pro"), o único caminho de upsell da página.
+- **Os teus CVs** (`#cvs`): por agora uma linha para a página dos CVs (v1); o APP-530 põe aqui a lista.
+- **O que procuras:** `Section` com "Editar" (link → editor em Preferências) e um `Panel` com `dl` em 2 colunas (Funções, Área, Tarifa mínima, Horas, Onde podes trabalhar = país · fusos); valores em falta em fg-3 "Por definir".
+- **Verificar um CV:** `List` com "CV check" (meta "Pontuação e correções em 30 segundos · 2 de 3 este mês" / "ilimitado" / "Usaste as 3 deste mês") e, só com Pro+, "Revisão humana" → `/human-review`.
+- **CV check** (`cv-check-dialog.tsx`): `Dialog` com `FileDrop` (.pdf/.docx até 5 MB) ou "Usar o CV guardado no meu perfil" (`Checkbox`; escolher um ficheiro desmarca-a), a mesma action do v1 (`runCvCheck`, mesmo limite mensal) e o resultado no diálogo (largo): `ProgressRing lg`, categorias "x/max" e "O que corrigir primeiro" (`Chip` de gravidade + porquê + como corrigir), sem molduras. Sem verificações (Grátis): a explicação e um link para o Pro (`useUpgrade`), nunca um botão cinzento. `?check=1` abre-o uma vez e tira o parâmetro.
+- **Editor** (`profile-editor-sheet.tsx`): `Sheet` por `?edit=` (`useUrlLayer` shallow; o valor é a secção, e uma ligação direta faz scroll até ela) com as 7 secções do v1 em sequência (Dados, Experiência, Educação, Skills e certificados, Preferências, Elegibilidade, Links), só com controlos da biblioteca (`Field`/`Input`/`Textarea`/`Select`/`Checkbox`; funções alvo como `Checkbox` com o limite de 5 explicado por `unavailableReasonId`). Um só **"Guardar alterações"** no rodapé grava as secções que mudaram (`dirtySections`), pela mesma action do v1 (`saveProfileSection`), uma a uma; as que falham ficam por guardar e o rodapé diz quais. Os erros (`validateExperience`, `validateCertificates`, `validateLinks`, `validatePreferences`, `validateWorkAuth`…) aparecem junto do campo antes de enviar, com o foco no primeiro. Fechar com alterações pergunta "Sair sem guardar?" (`AlertDialog`); o voltar do browser fecha sem perguntar mas guarda o rascunho, e o rodapé diz "Tens alterações por guardar" ao reabrir. "Completar" abre o editor com o foco no campo em falta (scroll e foco por id: `pf-roles`, `pf-rate`, `pf-country`, `pf-exp-add`…). **Grátis:** só Preferências e as bases da Elegibilidade (país e línguas), a regra do servidor; o resto numa secção "Faz parte do Pro" com um link para o trial.
+- **Limites e erros (APP-529 QA I1):** os máximos dos campos vivem num só sítio, `PROFILE_LIMITS` em `src/lib/app/profile-limits.ts`, usado pelos schemas do servidor (`profile-schema.ts`, `saveProfileSection`) e pela validação do editor (`validateAbout`, `validateSkills`, `validateLanguages`… em `profile-v2.ts`). O erro diz o limite ("No máximo 6.", "No máximo 40 caracteres.") junto do campo; um "+ Adicionar" no limite fica focável com o motivo por baixo (`disabledReason`). Se mesmo assim o servidor recusar (`invalid`), a action devolve os caminhos recusados (`fields`, ex. "items.2.title") e o editor marca esses campos (`serverFieldId`, que converte o índice do envio na linha do rascunho com `keptRows`) e diz "Corrige os campos marcados.", nunca "Tenta outra vez". Tarifa mínima: inteira (o modelo guarda USD inteiros), e o hint diz "Valor inteiro em USD".
+- **Outras regras:** `?edit=` com uma secção desconhecida é ignorado e limpo; uma camada aberta por ligação direta (`?edit=`, `?check=1`) devolve o foco ao seu gatilho ("Editar perfil", linha do CV check) ao fechar; com alterações por guardar, recarregar ou fechar o separador pergunta (`beforeunload`); uma experiência não pode começar depois do mês atual (fuso da conta). No Grátis há um só convite ao Pro na página: com só passos do Pro em falta, a linha de completude diz "faz parte do Pro" sem ação própria e o convite é a linha de convite. O resultado do CV check é anunciado por uma região viva sempre montada no diálogo.
+- **Limite mensal do CV check (Grátis, v1 e v2):** `runCvCheck` reserva a verificação de forma atómica antes de correr (`reserveCvCheck` em `src/lib/app/cv-check-quota.ts`: um `UPDATE … WHERE cvChecksUsed < 3`, ou "começa o mês a 1"), e devolve-a (`releaseCvCheck`) só se a verificação não correu (ficheiro ilegível). Dois pedidos em paralelo nunca passam as 3 (teste de integração).
+- **Importar do CV** (`import-cv-dialog.tsx`, mantido do v1): `FileDrop` → "Confirma o que encontrámos" → "Guardar no meu perfil" (`readCvForProfile`, `applyProfileDraft`).
 - **Ferramentas:** com Dinheiro pronto, as páginas das ferramentas mostram "← Dinheiro" (`BackLink`), posto pelo layout do shell a partir do caminho pedido (`isMoneyToolPath`), por isso as páginas v1 não mudam. O miolo delas é revisto no APP-532.
 
 ## 8. Acrescentar um componente

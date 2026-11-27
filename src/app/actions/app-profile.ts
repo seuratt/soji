@@ -4,6 +4,7 @@ import { MAX_CV_BYTES, putCv } from "@/lib/app/cv-storage";
 import { appDb } from "@/lib/app/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { PROFILE_LIMITS as L } from "@/lib/app/profile-limits";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { extractFile, ExtractError } from "@/lib/cv/extract";
@@ -25,18 +26,25 @@ import {
  * Profile actions (APP-061, used by onboarding APP-060). Spec §5: everyone signed in edits the basics (country, languages);
  * the full professional profile is for paid plans. The uploaded CV is kept privately in ProCvFile (one per account).
  */
-export type ProfileResult = { ok: true } | { ok: false; error: "signed_out" | "forbidden" | "invalid" | "rate_limited" | "file_too_large" | "invalid_file_type" | "file_unreadable" | "file_encrypted" };
+export type ProfileResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error: "signed_out" | "forbidden" | "invalid" | "rate_limited" | "file_too_large" | "invalid_file_type" | "file_unreadable" | "file_encrypted";
+      /** With `invalid` from `saveProfileSection`: the paths the schema rejected ("timezones", "items.2.title"), so the editor marks the fields (APP-529 QA I1). */
+      fields?: string[];
+    };
 
 const importLimit = createRateLimiter({ limit: 10, windowMs: 3_600_000, globalLimit: 500 });
 
 const ym = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullable().optional();
 const SECTIONS = {
-  about: z.object({ headline: z.string().trim().max(160).nullable().optional(), summary: z.string().trim().max(4000).nullable().optional() }),
+  about: z.object({ headline: z.string().trim().max(L.headline).nullable().optional(), summary: z.string().trim().max(L.summary).nullable().optional() }),
   preferences: z.object({
     targetRoles: targetRolesSchema,
     targetField: targetFieldSchema,
-    minHourlyUsd: z.number().int().min(0).max(1000).nullable(),
-    hoursPerWeek: z.number().int().min(1).max(80).nullable(),
+    minHourlyUsd: z.number().int().min(0).max(L.rateMax).nullable(),
+    hoursPerWeek: z.number().int().min(L.hoursMin).max(L.hoursMax).nullable(),
     timezones: timezonesSchema,
     excludedPlatforms: excludedPlatformsSchema,
   }),
@@ -47,15 +55,15 @@ const SECTIONS = {
     paymentMethods: paymentMethodsSchema.optional(),
   }),
   links: z.object({ links: linksSchema }),
-  experience: z.object({ items: z.array(experienceSchema).max(30) }),
+  experience: z.object({ items: z.array(experienceSchema).max(L.experiences) }),
   education: z.object({
-    items: z.array(z.object({ school: z.string().trim().min(1).max(160), degree: z.string().trim().max(160).nullable().optional(), field: z.string().trim().max(160).nullable().optional(), startDate: ym, endDate: ym })).max(15),
+    items: z.array(z.object({ school: z.string().trim().min(1).max(L.eduText), degree: z.string().trim().max(L.eduText).nullable().optional(), field: z.string().trim().max(L.eduText).nullable().optional(), startDate: ym, endDate: ym })).max(L.education),
   }),
   skills: z.object({
-    skills: z.array(z.object({ name: z.string().trim().min(1).max(80), level: z.number().int().min(1).max(5).nullable().optional(), years: z.number().int().min(0).max(60).nullable().optional() })).max(80),
+    skills: z.array(z.object({ name: z.string().trim().min(1).max(L.skillLength), level: z.number().int().min(1).max(5).nullable().optional(), years: z.number().int().min(0).max(60).nullable().optional() })).max(L.skills),
     certificates: z
-      .array(z.object({ name: z.string().trim().min(1).max(160), issuer: z.string().trim().max(160).nullable().optional(), date: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).nullable().optional(), url: z.string().url().max(500).nullable().optional() }))
-      .max(30),
+      .array(z.object({ name: z.string().trim().min(1).max(L.certText), issuer: z.string().trim().max(L.certText).nullable().optional(), date: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).nullable().optional(), url: z.string().url().max(L.url).nullable().optional() }))
+      .max(L.certificates),
   }),
 } as const;
 export type ProfileSection = keyof typeof SECTIONS;
@@ -72,7 +80,7 @@ export async function saveProfileSection(section: ProfileSection, payload: unkno
   const schema = SECTIONS[section];
   if (!schema) return { ok: false, error: "invalid" };
   const parsed = schema.safeParse(payload);
-  if (!parsed.success) return { ok: false, error: "invalid" };
+  if (!parsed.success) return { ok: false, error: "invalid", fields: [...new Set(parsed.error.issues.map((i) => i.path.join(".")))] };
   const paid = ent.can("profile", "edit");
   // Basics (country, languages) and what the person looks for (onboarding step 3, UX O1) are open to everyone;
   // every other section needs a paid plan.

@@ -3,7 +3,8 @@
 import { getCv } from "@/lib/app/cv-storage";
 import { appDb } from "@/lib/app/db";
 import { currentAccess } from "@/lib/app/entitlements-server";
-import { cvChecksUsedThisMonth, monthKey } from "@/lib/app/entitlements";
+import { FREE_CV_CHECKS_PER_MONTH } from "@/lib/app/entitlements";
+import { releaseCvCheck, reserveCvCheck } from "@/lib/app/cv-check-quota";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { extractFile, ExtractError } from "@/lib/cv/extract";
 import { analyzeCv } from "@/lib/cv/analyze";
@@ -56,6 +57,15 @@ export async function runCvCheck(fd: FormData): Promise<CheckResult> {
   const roles = arr<string>(profile?.targetRoles);
   const ai = roles.some((r) => (AI_ROLES as readonly string[]).includes(r));
   const remote = roles.some((r) => (REMOTE_ROLES as readonly string[]).includes(r));
+  // Free plan: take the slot atomically before running (QA I2), and give it back only if the check does not run.
+  const now = new Date();
+  let left: number | "unlimited" = "unlimited";
+  if (!ent.paid) {
+    const slot = await reserveCvCheck(account.id, now);
+    if (!slot.ok) return { ok: false, error: "limit" };
+    left = Math.max(0, FREE_CV_CHECKS_PER_MONTH - slot.used);
+  }
+  let ran = false;
   try {
     const { type, result } = await extractFile(data);
     const a = analyzeCv(result, {
@@ -66,14 +76,7 @@ export async function runCvCheck(fd: FormData): Promise<CheckResult> {
       fileSize: data.length,
       goal: ai && remote ? "both" : ai ? "ai_training" : remote ? "remote_general" : null,
     });
-    // Count only a check that produced a result.
-    let left: number | "unlimited" = "unlimited";
-    if (!ent.paid) {
-      const now = new Date();
-      const used = cvChecksUsedThisMonth(account, now) + 1;
-      await appDb().academyLearner.update({ where: { id: account.id }, data: { cvChecksMonth: monthKey(now), cvChecksUsed: used } });
-      left = Math.max(0, 3 - used);
-    }
+    ran = true;
     const l = appLocale(account.locale);
     const order = { critical: 0, warning: 1, info: 2 } as const;
     const findings = a.findings
@@ -94,6 +97,7 @@ export async function runCvCheck(fd: FormData): Promise<CheckResult> {
       left,
     };
   } catch (e) {
+    if (!ent.paid && !ran) await releaseCvCheck(account.id, now).catch(() => {});
     if (e instanceof ExtractError) return { ok: false, error: e.code };
     console.error("[app] cv check failed", process.version, e instanceof Error ? `${e.name}: ${e.message}\n${e.stack?.split("\n").slice(0, 4).join("\n")}` : e);
     return { ok: false, error: "file_unreadable" };

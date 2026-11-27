@@ -86,13 +86,17 @@ export function MoneySummaryView({
     requestAnimationFrame(tick);
   }, []);
 
-  // Drop the parameter so a reload does not reopen the goal.
+  // Drop the parameter so a reload does not reopen the goal. Deferred, with a null state: Next's router sets up its
+  // history entry after the page's effects and a later router.refresh() (saving the goal) put `?goal=1` back.
   React.useEffect(() => {
     if (!openGoal) return;
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("goal")) return;
-    url.searchParams.delete("goal");
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    const t = window.setTimeout(() => {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has("goal")) return;
+      url.searchParams.delete("goal");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [openGoal]);
 
   if (!data.hasRecords) {

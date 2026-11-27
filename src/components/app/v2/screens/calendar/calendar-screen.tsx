@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Bell, Check, ChevronLeft, ChevronRight, ExternalLink, Link2, Pencil, Repeat, SkipForward, Sparkles, Tags } from "lucide-react";
+import { Bell, Check, ChevronLeft, ChevronRight, ExternalLink, Link2, Pencil, Repeat, SkipForward, Sparkles, Tags, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
 import { Section } from "@/components/app/v2/ui/section";
 import { List } from "@/components/app/v2/ui/list";
@@ -17,7 +17,7 @@ import { EmptyState } from "@/components/app/v2/ui/empty-state";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
 import { useUpgrade } from "@/components/app/v2/trial/trial-dialog";
-import { calendarRange, createReminders, deleteReminder, occurrenceAction } from "@/app/actions/app-reminders";
+import { calendarRange, deleteReminder, occurrenceAction, restoreReminder } from "@/app/actions/app-reminders";
 import { monthGrid } from "@/lib/app/calendar";
 import { DEFAULT_CATEGORIES, templateStart, type Template } from "@/lib/app/reminders/templates";
 import { addDays } from "@/lib/app/calendar";
@@ -28,6 +28,15 @@ import type { SecondaryV2Copy } from "@/lib/app/copy-secondary-v2";
 import { CategoriesDialog, IcsDialog, ReminderDialog, TemplatesDialog, type Category, type FormState } from "./calendar-dialogs";
 
 const ALL = "all";
+
+/** Resolves when `selector` matches an element, or after `ms`. */
+function waitFor(selector: string, ms = 1500): Promise<void> {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    const tick = () => (document.querySelector(selector) || Date.now() - t0 > ms ? resolve() : window.setTimeout(tick, 50));
+    tick();
+  });
+}
 
 /**
  * Agenda v2 (APP-532 part A, PLANO §5.2): a month grid of 40 px days (today in brand text, the chosen day solid), with the
@@ -92,9 +101,11 @@ export function CalendarScreen({
     };
   }, [key, loaded, range]);
 
-  const refresh = React.useCallback(() => {
-    calendarRange(range[0], range[1]).then((r) => r.ok && setItems(r.items));
+  /** Reloads the visible range; awaited by the undoable actions so focus can find the rows afterwards. */
+  const refresh = React.useCallback(async () => {
     router.refresh();
+    const r = await calendarRange(range[0], range[1]);
+    if (r.ok) setItems(r.items);
   }, [range, router]);
 
   const shown = React.useMemo(() => filterItems(items, kind, cat), [items, kind, cat]);
@@ -130,37 +141,67 @@ export function CalendarScreen({
       refresh();
     });
 
+  /** The title button of a row in the visible list (rows carry `data-cal-row` = item id). */
+  const rowEl = (id: string) => document.querySelector<HTMLElement>(`[data-cal-row="${CSS.escape(id)}"] :is(button, a)`);
+  const visible = (): CalItem[] => (view === "month" ? days.get(selected) ?? [] : view === "week" ? weekDays.flatMap((d) => days.get(d) ?? []) : listItems);
+  /** After a row leaves: the next row of another reminder, else the previous, else the day/section heading. */
+  const afterRemoval = (reminderId: string) => {
+    const list = visible();
+    const at = list.findIndex((x) => x.reminderId === reminderId);
+    const others = list.filter((x) => x.reminderId !== reminderId);
+    const next = others.find((x) => list.indexOf(x) > at) ?? [...others].reverse().find((x) => list.indexOf(x) < at);
+    return () => (next ? rowEl(next.id) : document.querySelector<HTMLElement>(".v2-cal-daylist h2, .v2-cal-week h3, main h1"));
+  };
+
   const markDone = (i: CalItem) => {
     setDetail(null);
     void run({
       do: async () => {
         const r = await occurrenceAction(i.reminderId!, i.occKey!, "done");
         if (!r.ok) throw new Error("done");
-        refresh();
+        await refresh();
       },
       undo: async () => {
         const r = await occurrenceAction(i.reminderId!, i.occKey!, "undo");
         if (!r.ok) throw new Error("undo");
-        refresh();
+        await refresh();
       },
+      // The row stays (marked done), so focus stays on it (QA I2).
+      focusAfter: () => rowEl(i.id),
+      focusAfterUndo: () => rowEl(i.id),
       message: `${v.pastDone} · ${i.title}`,
     });
   };
 
   const removeSeries = (s: SeriesRowV2) => {
     setForm(null);
+    setDetail(null);
+    const focusNext = afterRemoval(s.id);
+    let restoredId: string | null = null;
     void run({
       do: async () => {
         const r = await deleteReminder(s.id);
         if (!r.ok) throw new Error("delete");
-        refresh();
+        await refresh();
       },
       // A new series with the same fields; per-occurrence marks are not part of the series (calendar-v2 seriesToInput).
       undo: async () => {
-        const r = await createReminders([seriesToInput(s)]);
+        const r = await restoreReminder(seriesToInput(s));
         if (!r.ok) throw new Error("restore");
-        refresh();
+        restoredId = r.id ?? null;
+        await refresh();
+        // The new rows land with the router refresh's transition; wait (≤ 1.5 s) until the restored one is in the page,
+        // so "Desfazer" can put focus on it (QA I2).
+        if (restoredId) {
+          const sel = `[data-cal-row^="${CSS.escape(restoredId)}:"] :is(button, a)`;
+          await waitFor(sel);
+          // Sonner hands focus back to whatever had it before the toast once the toast leaves (~0.4 s), which would undo
+          // the move below; put it on the restored row again after that.
+          window.setTimeout(() => document.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true }), 500);
+        }
       },
+      focusAfter: focusNext,
+      focusAfterUndo: () => (restoredId ? document.querySelector<HTMLElement>(`[data-cal-row^="${CSS.escape(restoredId)}:"] :is(button, a)`) : null),
       message: v.deleteConfirmed,
     });
   };
@@ -177,6 +218,7 @@ export function CalendarScreen({
   const itemRow = (i: CalItem, withDate = false) => (
     <Row
       key={i.id}
+      data-cal-row={i.id}
       leading={<StatusDot tone={categoryDot(i.color)} size="md" />}
       title={
         <span className={i.status === "DONE" ? "v2-cal-done" : undefined}>
@@ -247,7 +289,6 @@ export function CalendarScreen({
             </Button>
             <Button
               variant="secondary"
-              size="sm"
               onClick={() => {
                 if (view === "week") {
                   setAnchor(today);
@@ -333,7 +374,7 @@ export function CalendarScreen({
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
         {detail && (
           <DialogContent>
-            <DialogHeader closeLabel={c.form.cancel}>
+            <DialogHeader closeLabel={v.close}>
               <DialogTitle className="v2-cal-detail-title">
                 <StatusDot tone={categoryDot(detail.color)} size="md" />
                 {detail.title}
@@ -353,6 +394,12 @@ export function CalendarScreen({
               {detail.kind !== "reminder" && detail.href && <Button onClick={() => router.push(detail.href!)}>{c.actions.open}</Button>}
               {detail.kind === "reminder" && !readOnly && (
                 <>
+                  {seriesById.get(detail.reminderId!) && (
+                    <Button variant="ghost" className="v2-cal-delete" onClick={() => removeSeries(seriesById.get(detail.reminderId!)!)}>
+                      <Trash2 aria-hidden="true" />
+                      {c.actions.delete}
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     onClick={() => {
@@ -405,6 +452,7 @@ export function CalendarScreen({
       {form && (
         <ReminderDialog
           c={c}
+          v={v}
           locale={locale}
           categories={categories}
           state={form}
@@ -413,13 +461,13 @@ export function CalendarScreen({
           onSaved={() => {
             setForm(null);
             toast.success(v.saved);
-            refresh();
+            void refresh();
           }}
           onDelete={removeSeries}
         />
       )}
       {dialog === "templates" && <TemplatesDialog c={c} locale={locale} country={country} onClose={() => setDialog(null)} onPick={fromTemplate} />}
-      {dialog === "categories" && <CategoriesDialog key={categories.map((x) => `${x.id}:${x.name}:${x.color}`).join("|")} c={c} v={v} categories={categories} onClose={() => setDialog(null)} onChanged={refresh} />}
+      {dialog === "categories" && <CategoriesDialog key={categories.map((x) => `${x.id}:${x.name}:${x.color}`).join("|")} c={c} v={v} categories={categories} onClose={() => setDialog(null)} onChanged={() => void refresh()} />}
       {dialog === "ics" && <IcsDialog c={c} url={icsUrl} onClose={() => setDialog(null)} />}
     </>
   );

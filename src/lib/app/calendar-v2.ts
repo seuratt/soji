@@ -67,7 +67,19 @@ export function byDay(items: CalItem[]): Map<string, CalItem[]> {
   return m;
 }
 
-/** Arrow keys on the month grid: ←/→ one day, ↑/↓ one week, Home/End start/end of the week (Monday first). */
+/** Same day `dir` months away, clamped to that month's length (31 jan + 1 → 28/29 feb). */
+export function sameDayMonth(iso: string, dir: number): string {
+  const y = Number(iso.slice(0, 4));
+  const m0 = Number(iso.slice(5, 7)) - 1 + dir;
+  const last = new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
+  const d = new Date(Date.UTC(y, m0, Math.min(Number(iso.slice(8, 10)), last)));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Keys on the month grid: ←/→ one day, ↑/↓ one week, Home/End start/end of the week (Monday first), PageUp/PageDown the
+ * same day of the previous/next month.
+ */
 export function gridKey(iso: string, key: string): string | null {
   const dow = (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7;
   switch (key) {
@@ -83,6 +95,10 @@ export function gridKey(iso: string, key: string): string | null {
       return addDays(iso, -dow);
     case "End":
       return addDays(iso, 6 - dow);
+    case "PageUp":
+      return sameDayMonth(iso, -1);
+    case "PageDown":
+      return sameDayMonth(iso, 1);
     default:
       return null;
   }

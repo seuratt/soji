@@ -15,6 +15,8 @@ import { createReminders, deleteCategory, rotateCalendarLink, saveCategory, upda
 import { PRESETS, presetOf, type PresetKey, type Unit } from "@/lib/app/reminders/engine";
 import { PALETTE, TEMPLATES, type PaletteKey, type Template } from "@/lib/app/reminders/templates";
 import { leadOf, type SeriesRowV2 } from "@/lib/app/calendar-v2";
+import { reminderDateOk } from "@/lib/app/date-guards";
+import { REMINDER_LIMIT } from "@/lib/app/reminders/schema";
 import type { CalendarCopy } from "@/lib/app/copy-calendar";
 import type { SecondaryV2Copy } from "@/lib/app/copy-secondary-v2";
 
@@ -32,7 +34,7 @@ const isHm = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
  * New / edit reminder (APP-532 part A): the v1 form rebuilt with library controls. Same input, same server actions
  * (`createReminders`, `updateReminder` with the series or one occurrence). Errors sit next to their field.
  */
-export function ReminderDialog({ c, locale, categories, state, today, onClose, onSaved, onDelete }: { c: C; locale: string; categories: Category[]; state: FormState; today: string; onClose: () => void; onSaved: () => void; onDelete: (s: SeriesRowV2) => void }) {
+export function ReminderDialog({ c, v, locale, categories, state, today, onClose, onSaved, onDelete }: { c: C; v: V; locale: string; categories: Category[]; state: FormState; today: string; onClose: () => void; onSaved: () => void; onDelete: (s: SeriesRowV2) => void }) {
   const f = c.form;
   const base: Partial<SeriesRowV2> = state.series ?? state.draft ?? {};
   const [title, setTitle] = React.useState(base.title ?? "");
@@ -64,6 +66,7 @@ export function ReminderDialog({ c, locale, categories, state, today, onClose, o
   };
   const repeat = preset === "custom" ? { unit, interval: n(interval, 1, 365) ?? 1 } : PRESETS[preset];
   const monthly = repeat.unit === "MONTH" || repeat.unit === "YEAR";
+  const oneOff = onlyThis || repeat.unit === "NONE";
   const intl = locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en-GB";
   const monthName = (m: number) => new Intl.DateTimeFormat(intl, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2026, m - 1, 15))).replace(".", "");
 
@@ -91,6 +94,9 @@ export function ReminderDialog({ c, locale, categories, state, today, onClose, o
     const next: typeof errors = {};
     if (!title.trim()) next.title = f.errors.title;
     if (!isDay(date)) next.date = f.errors.date;
+    // APP-532 A QA I1, same rule as the server (date-guards `reminderDateOk`): a one-off reminder is for today or later
+    // in the account's time zone. Only checked when creating, or when an edit moves the date.
+    else if (oneOff && (!editing || date !== (state.occKey ?? base.startDate)) && !reminderDateOk(date, today)) next.date = v.datePast;
     if (!allDay && !isHm(time)) next.time = f.errors.time;
     if (!onlyThis && preset === "custom" && n(interval, 1, 365) == null) next.interval = f.errors.interval;
     if (!onlyThis && repeat.unit !== "NONE" && ends === "on" && (!isDay(endDate) || endDate < date)) next.end = f.errors.date;
@@ -99,10 +105,21 @@ export function ReminderDialog({ c, locale, categories, state, today, onClose, o
     if (Object.keys(next).length) return;
     start(async () => {
       const i = input();
-      const r = editing
-        ? await updateReminder(state.series!.id, i, onlyThis ? { kind: "occurrence", occKey: state.occKey! } : { kind: "series" })
-        : await createReminders([i, ...(state.extra ?? []).map((x) => ({ ...i, startDate: x.startDate!, unit: (x.unit as Unit) ?? i.unit, interval: x.interval ?? 1, byMonths: x.byMonths ?? null, monthDay: x.monthDay ?? null }))]);
-      if (!r.ok) return void setErrors({ server: f.errors.server });
+      let r: Awaited<ReturnType<typeof createReminders>>;
+      try {
+        r = editing
+          ? await updateReminder(state.series!.id, i, onlyThis ? { kind: "occurrence", occKey: state.occKey! } : { kind: "series" })
+          : await createReminders([i, ...(state.extra ?? []).map((x) => ({ ...i, startDate: x.startDate!, unit: (x.unit as Unit) ?? i.unit, interval: x.interval ?? 1, byMonths: x.byMonths ?? null, monthDay: x.monthDay ?? null }))]);
+      } catch {
+        // Only a network failure offers "try again" (QA I1).
+        return void setErrors({ server: v.network });
+      }
+      if (!r.ok) {
+        if (r.error === "date_past") return void setErrors({ date: v.datePast });
+        if (r.error === "limit") return void setErrors({ server: v.limit.replace("{n}", String(REMINDER_LIMIT)) });
+        if (r.error === "invalid") return void setErrors({ server: v.invalid });
+        return void setErrors({ server: f.errors.server });
+      }
       onSaved();
     });
   };
@@ -139,7 +156,7 @@ export function ReminderDialog({ c, locale, categories, state, today, onClose, o
           )}
           <div className="v2-form-grid">
             <Field label={f.date} id="rem-date" required error={errors.date}>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Input type="date" value={date} min={oneOff && !editing ? today : undefined} onChange={(e) => setDate(e.target.value)} />
             </Field>
             <Field label={f.time} id="rem-time" error={errors.time} disabled={allDay}>
               <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />

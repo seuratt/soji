@@ -14,6 +14,7 @@ import { Switch } from "@/components/app/v2/ui/switch";
 import { Segmented } from "@/components/app/v2/ui/segmented";
 import { AlertDialog } from "@/components/app/v2/ui/alert-dialog";
 import { toast } from "@/components/app/v2/ui/toast";
+import { useUnsavedGuard } from "@/components/app/v2/hooks/use-unsaved-guard";
 import { deleteMyAccount, saveSettings } from "@/app/actions/app-settings";
 import { savePublicProfile } from "@/app/actions/app-public-profile";
 import type { SETTINGS_COPY } from "@/lib/app/copy-settings";
@@ -27,9 +28,18 @@ export type SettingsValues = { name: string; locale: string; timezone: string; r
 
 /** "America/Sao_Paulo" ↔ "America/Sao Paulo" (what people type and read). */
 export const tzLabel = (tz: string) => tz.replace(/_/g, " ");
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/[ _]+/g, " ").toLowerCase();
+/**
+ * What the person typed → a time zone (APP-532 A QA M1): the full IANA id ("Europe/Lisbon", "europe lisbon") or a city
+ * ("Lisbon", "sao paulo") when exactly one zone ends with it; case and accents do not matter. Ambiguous or unknown → null.
+ */
 export function tzFromText(text: string, zones: readonly string[]): string | null {
-  const t = text.trim().replace(/ /g, "_").toLowerCase();
-  return zones.find((z) => z.toLowerCase() === t) ?? null;
+  const t = norm(text);
+  if (!t) return null;
+  const full = zones.find((z) => norm(z) === t || norm(z.replace("/", " ")) === t);
+  if (full) return full;
+  const city = zones.filter((z) => norm(z.split("/").pop() ?? "") === t);
+  return city.length === 1 ? city[0]! : null;
 }
 
 /**
@@ -96,6 +106,14 @@ export function SettingsScreen({
   };
 
   const matches = confirm.trim().toLowerCase() === email.toLowerCase();
+  const dirty =
+    val.name !== initial.name ||
+    val.locale !== initial.locale ||
+    val.reminders !== initial.reminders ||
+    val.weeklyMatch !== initial.weeklyMatch ||
+    val.newsletter !== initial.newsletter ||
+    tzFromText(tzText, timezones) !== initial.timezone;
+  const guard = useUnsavedGuard(dirty && !pending, { title: v.leaveTitle, body: v.leaveBody, confirm: v.leaveConfirm, cancel: v.leaveCancel });
 
   return (
     <>
@@ -207,7 +225,7 @@ export function SettingsScreen({
           }
         }}
         title={c.deleteTitle}
-        description={c.deleteBody}
+        description={v.deleteShort}
         cancelLabel={c.cancel}
         confirmLabel={c.deleteButton}
         confirmDisabledReason={matches ? undefined : v.deleteReason}
@@ -225,6 +243,7 @@ export function SettingsScreen({
           <Input type="email" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </Field>
       </AlertDialog>
+      {guard}
     </>
   );
 }
@@ -258,7 +277,7 @@ function PublicProfileSection({ pp, v, initial, siteBase }: { pp: PP; v: Seconda
             <Input value={val.slug} maxLength={40} autoComplete="off" onChange={(e) => setVal({ ...val, slug: e.target.value.toLowerCase() })} />
           </Field>
           <div className="v2-field-like">
-            <span className="v2-label" id="pp-name-l">
+            <span className="v2-label" aria-hidden="true">
               {v.publicName}
             </span>
             <Segmented

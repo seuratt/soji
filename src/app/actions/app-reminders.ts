@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireFeature, AppAccessError } from "@/lib/app/entitlements-server";
 import { isDate } from "@/lib/app/reminders/engine";
-import { reminderSchema, type ReminderInput } from "@/lib/app/reminders/schema";
+import { REMINDER_LIMIT, reminderSchema, type ReminderInput } from "@/lib/app/reminders/schema";
 import { PALETTE } from "@/lib/app/reminders/templates";
 import { accountToday, reminderDateOk } from "@/lib/app/date-guards";
 
@@ -14,7 +14,7 @@ import { accountToday, reminderDateOk } from "@/lib/app/date-guards";
  * Reminders and calendar actions (spec ESPECIFICACAO_LEMBRETES_CALENDARIO_2026-11-12). Paid Pro only (not the free week).
  * Every row is checked against the signed-in account.
  */
-export type RemResult = { ok: true; id?: string; url?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" };
+export type RemResult = { ok: true; id?: string; url?: string } | { ok: false; error: "signed_out" | "forbidden" | "not_found" | "invalid" | "date_past" | "limit" };
 
 async function guard() {
   try {
@@ -66,8 +66,9 @@ export async function createReminders(inputs: ReminderInput[]): Promise<RemResul
   if (parsed.some((p) => !p.success)) return { ok: false, error: "invalid" };
   // APP-513 QA F1: a one-off reminder is for today or later (a repeating series may start in the past and keep going).
   const today = accountToday(a.timezone);
-  if (parsed.some((p) => p.data!.unit === "NONE" && !reminderDateOk(p.data!.startDate, today))) return { ok: false, error: "invalid" };
-  if ((await appDb().proReminder.count({ where: { accountId: a.id, archivedAt: null } })) + inputs.length > 300) return { ok: false, error: "invalid" };
+  // APP-532 A QA I1: a distinct code per refusal, so the form can say what to change.
+  if (parsed.some((p) => p.data!.unit === "NONE" && !reminderDateOk(p.data!.startDate, today))) return { ok: false, error: "date_past" };
+  if ((await appDb().proReminder.count({ where: { accountId: a.id, archivedAt: null } })) + inputs.length > REMINDER_LIMIT) return { ok: false, error: "limit" };
   let first: string | undefined;
   for (const p of parsed) {
     const v = p.data!;
@@ -75,6 +76,20 @@ export async function createReminders(inputs: ReminderInput[]): Promise<RemResul
     first ??= r.id;
   }
   return ok(first);
+}
+
+/**
+ * "Desfazer" after deleting a reminder (APP-532 A): re-creates the deleted series as it was. Unlike `createReminders` it
+ * does not refuse a one-off date in the past (the person is putting back what they had), but keeps the limit.
+ */
+export async function restoreReminder(input: ReminderInput): Promise<RemResult> {
+  const a = await guard();
+  if (typeof a === "string") return { ok: false, error: a };
+  const p = reminderSchema.safeParse(input);
+  if (!p.success) return { ok: false, error: "invalid" };
+  if ((await appDb().proReminder.count({ where: { accountId: a.id, archivedAt: null } })) + 1 > REMINDER_LIMIT) return { ok: false, error: "limit" };
+  const r = await appDb().proReminder.create({ data: { accountId: a.id, ...toData(p.data, await ownCategory(a.id, p.data.categoryId)) } });
+  return ok(r.id);
 }
 
 /** Edits the whole series (scope "series") or only one occurrence (scope "occurrence": date, time and title of that day). */

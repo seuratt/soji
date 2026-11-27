@@ -16,6 +16,9 @@ describe("Switch (APP-532)", () => {
     // 24 px track + 2 × 10 px pseudo-element.
     expect(css).toMatch(/@media \(hover: none\) \{\s*\.soji-app\[data-ui="v2"\] \.v2-switch::after \{ inset: -10px -2px; \}/);
   });
+  it("44 px on phones and tablets by shell width as well (APP-532 A QA M3)", () => {
+    expect(css).toContain('.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-switch::after { inset: -10px -2px; }');
+  });
   it("explains instead of greying out: aria-disabled + a visible reason in its description", () => {
     expect(src).toContain("aria-disabled={unavailable || undefined}");
     expect(src).toMatch(/if \(unavailable\) e\.preventDefault\(\)/);

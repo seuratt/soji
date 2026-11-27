@@ -2343,6 +2343,8 @@
 @media (hover: none) {
   .soji-app[data-ui="v2"] .v2-switch::after { inset: -10px -2px; }
 }
+/* Phones and tablets by shell width too (APP-532 A QA M3): a touch screen with a mouse-like media query still gets 44 px. */
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-switch::after { inset: -10px -2px; }
 .soji-app[data-ui="v2"] .v2-switch-thumb {
   display: block;
   width: 18px;
@@ -2423,12 +2425,13 @@
 .soji-app[data-ui="v2"] .v2-cal-nav { display: flex; align-items: center; gap: 4px; }
 .soji-app[data-ui="v2"] .v2-cal-month { margin: 0; min-width: 9.5em; text-align: center; white-space: nowrap; }
 .soji-app[data-ui="v2"] .v2-cal-month::first-letter { text-transform: uppercase; }
-.soji-app[data-ui="v2"] .v2-cal-nav .v2-btn--sm { margin-left: 8px; }
+.soji-app[data-ui="v2"] .v2-cal-nav .v2-btn--secondary { margin-left: 8px; }
 .soji-app[data-ui="v2"] .v2-cal-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .soji-app[data-ui="v2"] .v2-cal-filters .v2-select { min-width: 168px; }
 @container app (max-width: 559px) {
-  .soji-app[data-ui="v2"] .v2-cal-filters { margin-left: 0; width: 100%; }
-  .soji-app[data-ui="v2"] .v2-cal-filters .v2-select { flex: 1; min-width: 0; }
+  /* One filter per line on phones (QA M7: "Todas as categorias" was cut at 375 px). */
+  .soji-app[data-ui="v2"] .v2-cal-filters { margin-left: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .soji-app[data-ui="v2"] .v2-cal-filters .v2-select { min-width: 0; }
   .soji-app[data-ui="v2"] .v2-cal-month { min-width: 0; flex: 1; }
   .soji-app[data-ui="v2"] .v2-cal-nav { width: 100%; }
 }

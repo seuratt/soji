@@ -40,6 +40,9 @@ describe("calendar v2 helpers (APP-532)", () => {
     expect(gridKey("2026-11-27", "Home")).toBe("2026-11-23"); // Friday → Monday
     expect(gridKey("2026-11-27", "End")).toBe("2026-11-29");
     expect(gridKey("2026-11-27", "a")).toBeNull();
+    expect(gridKey("2026-11-27", "PageDown")).toBe("2026-12-27");
+    expect(gridKey("2026-01-31", "PageDown")).toBe("2026-02-28");
+    expect(gridKey("2026-01-15", "PageUp")).toBe("2025-12-15");
   });
   it("re-creates a deleted series from its row", () => {
     const s: SeriesRowV2 = { id: "r1", title: "IVA", notes: null, categoryId: "c1", startDate: "2026-01-20", time: null, unit: "MONTH", interval: 3, byMonths: [1, 4, 7, 10], monthDay: 20, endDate: null, count: null, leadDays: 5, email: true, sourceUrl: null, templateKey: "pt-iva" };

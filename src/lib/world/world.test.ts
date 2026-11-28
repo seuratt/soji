@@ -3,13 +3,20 @@ import { dedupKeyOf, gunz, gz, primaryCountry, qualified } from "./store";
 import { facetValues, LIST_CAP, listUnits, workModeOf } from "@/lib/tech-jobs/workday/reader";
 import { worldLocationLine } from "./workday";
 import { WORLD_WORKDAY_SITES } from "@/lib/tech-jobs/workday/world-sites";
-import { cleanWorldUrl } from "./db";
+import { cleanWorldUrl, derivedWorldPassword, resolveWorldUrl } from "./db";
 
 describe("WORLD_DATABASE_URL as pasted", () => {
   it("cleans quotes, spaces and a pasted variable name; refuses anything that is not mysql://", () => {
     const u = "mysql://u:p@127.0.0.1:3306/db";
     for (const raw of [u, ` ${u} `, `"${u}"`, `'${u}'`, `WORLD_DATABASE_URL=${u}`, `WORLD_DATABASE_URL = "${u}"`]) expect(cleanWorldUrl(raw)).toBe(u);
     for (const raw of ["", "p4ssw0rd", "u226701972_soji_world", "https://x", undefined]) expect(cleanWorldUrl(raw)).toBeUndefined();
+  });
+  it("falls back to the password derived from CRON_SECRET only when the variable is present but unusable", () => {
+    const pw = derivedWorldPassword("s3cret");
+    expect(pw).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(resolveWorldUrl({ WORLD_DATABASE_URL: "garbage", CRON_SECRET: "s3cret" } as unknown as NodeJS.ProcessEnv)).toBe(`mysql://u226701972_soji_world:${pw}@127.0.0.1:3306/u226701972_soji_world`);
+    expect(resolveWorldUrl({ CRON_SECRET: "s3cret" } as unknown as NodeJS.ProcessEnv)).toBeUndefined();
+    expect(resolveWorldUrl({ WORLD_DATABASE_URL: "mysql://a:b@h/d", CRON_SECRET: "s3cret" } as unknown as NodeJS.ProcessEnv)).toBe("mysql://a:b@h/d");
   });
 });
 

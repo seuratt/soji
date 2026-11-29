@@ -11,6 +11,7 @@ export function groupOf(url: string): string {
   let kind = "pages";
   if (/^\/jobs\/tech-startups\/[^/]+$/.test(rest)) kind = "tech";
   else if (/^\/pay\/[^/]+$/.test(rest)) kind = "pay";
+  else if (/^\/glossary(\/[^/]+)?$/.test(rest)) kind = "glossary";
   else if (/^\/jobs\/[^/]+$/.test(rest) && !/^\/jobs\/(new|search|tech-startups|worldwide)$/.test(rest)) kind = "jobs";
   else if (/^\/blog\/category\//.test(rest) || /^\/jobs\//.test(rest)) kind = "lists";
   else if (/^\/blog\/[^/]+$/.test(rest)) kind = "blog";

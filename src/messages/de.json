@@ -1007,5 +1007,24 @@
     "otherCountries": "KI-Trainer-Bezahlung in anderen Ländern",
     "datasetName": "Bezahlung im KI-Training für Bewerber mit Wohnsitz {where}",
     "byCountryTitle": "KI-Trainer-Bezahlung nach Land"
+  },
+  "glossary": {
+    "eyebrow": "Glossar",
+    "indexTitle": "KI-Training-Glossar: die Begriffe aus KI-Training-Jobs",
+    "indexMetaTitle": "KI-Training-Glossar: RLHF, Red Teaming, Bewertungsschemata und mehr",
+    "indexIntro": "Einfache Erklärungen der Begriffe aus Stellenanzeigen im KI-Training, wie die Arbeit aussieht und welche offenen Stellen auf SOJI den Begriff verwenden.",
+    "indexMeta": "Einfache Erklärungen zu RLHF, Red Teaming, SFT, Bewertungsschemata, Golden Sets und anderen Begriffen aus KI-Training-Jobs, mit passenden offenen Stellen.",
+    "titleSuffix": "",
+    "workTitle": "Wie die Arbeit aussieht",
+    "payTitle": "Was es zahlt",
+    "pay": "{priced, plural, one {# offene Stelle} other {# offene Stellen}} auf SOJI, die {term} erwähnen, zeigen einen Stundenlohn: Median {median} pro Stunde, typische Spanne {low}–{high} (Pay-Index-Methode, {date}). Angegebene Sätze, keine garantierten Einnahmen.",
+    "rolesTitle": "Offene Stellen, die {term} erwähnen",
+    "rolesCount": "{n, plural, one {# offene Stelle erwähnt} other {# offene Stellen erwähnen}} diesen Begriff gerade.",
+    "rolesNone": "Gerade erwähnt keine offene Stelle {term}.",
+    "allRoles": "Alle offenen KI-Training-Stellen ansehen",
+    "relatedTitle": "Verwandte Begriffe",
+    "back": "Alle Begriffe im Glossar",
+    "setName": "SOJI KI-Training-Glossar",
+    "payIndexLink": "Pay Index"
   }
 }

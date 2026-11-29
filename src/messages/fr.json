@@ -1007,5 +1007,24 @@
     "otherCountries": "Rémunération des entraîneurs d'IA dans d'autres pays",
     "datasetName": "Rémunération de l'entraînement d'IA pour les candidats résidant {where}",
     "byCountryTitle": "Rémunération des entraîneurs d'IA par pays"
+  },
+  "glossary": {
+    "eyebrow": "Glossaire",
+    "indexTitle": "Glossaire de l'entraînement d'IA : les termes des offres d'entraînement d'IA",
+    "indexMetaTitle": "Glossaire de l'entraînement d'IA : RLHF, red teaming, grilles et plus",
+    "indexIntro": "Des définitions simples des mots des offres d'entraînement d'IA, à quoi ressemble le travail, et les offres ouvertes sur SOJI qui utilisent chaque terme.",
+    "indexMeta": "Définitions simples du RLHF, du red teaming, du SFT, des grilles, des golden sets et d'autres termes des offres d'entraînement d'IA, avec les offres concernées.",
+    "titleSuffix": "",
+    "workTitle": "À quoi ressemble le travail",
+    "payTitle": "Ce que ça paie",
+    "pay": "{priced, plural, one {# offre ouverte} other {# offres ouvertes}} sur SOJI mentionnant {term} affichent un taux horaire : médiane de {median} de l'heure, fourchette typique {low}–{high} (méthode de l'indice des rémunérations, {date}). Taux affichés, pas des gains garantis.",
+    "rolesTitle": "Offres ouvertes qui mentionnent {term}",
+    "rolesCount": "{n, plural, one {# offre ouverte mentionne} other {# offres ouvertes mentionnent}} ce terme en ce moment.",
+    "rolesNone": "Aucune offre ouverte ne mentionne {term} en ce moment.",
+    "allRoles": "Voir toutes les offres d'entraînement d'IA ouvertes",
+    "relatedTitle": "Termes associés",
+    "back": "Tous les termes du glossaire",
+    "setName": "Glossaire de l'entraînement d'IA de SOJI",
+    "payIndexLink": "Indice des rémunérations"
   }
 }

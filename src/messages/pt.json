@@ -1007,5 +1007,24 @@
     "otherCountries": "Quanto ganha um treinador de IA noutros países",
     "datasetName": "Pagamento do treino de IA para candidatos residentes {where}",
     "byCountryTitle": "Quanto ganha um treinador de IA, por país"
+  },
+  "glossary": {
+    "eyebrow": "Glossário",
+    "indexTitle": "Glossário do treino de IA: os termos das vagas de treino de IA",
+    "indexMetaTitle": "Glossário do treino de IA: RLHF, red teaming, rubricas e mais",
+    "indexIntro": "Definições simples das palavras que aparecem nos anúncios de vagas de treino de IA, como é o trabalho e as vagas abertas na SOJI que usam cada termo.",
+    "indexMeta": "Definições simples de RLHF, red teaming, SFT, rubricas, golden sets e outros termos das vagas de treino de IA, com as vagas abertas que usam cada um.",
+    "titleSuffix": "",
+    "workTitle": "Como é o trabalho",
+    "payTitle": "Quanto paga",
+    "pay": "{priced, plural, one {# vaga aberta} other {# vagas abertas}} na SOJI que mencionam {term} mostram pagamento à hora: mediana de {median} por hora, intervalo típico {low}–{high} (método do Índice de pagamentos, {date}). Valores anunciados, não ganhos garantidos.",
+    "rolesTitle": "Vagas abertas que mencionam {term}",
+    "rolesCount": "{n, plural, one {# vaga aberta menciona} other {# vagas abertas mencionam}} este termo neste momento.",
+    "rolesNone": "Neste momento nenhuma vaga aberta menciona {term}.",
+    "allRoles": "Ver todas as vagas abertas de treino de IA",
+    "relatedTitle": "Termos relacionados",
+    "back": "Todos os termos do glossário",
+    "setName": "Glossário do treino de IA da SOJI",
+    "payIndexLink": "Índice de pagamentos"
   }
 }

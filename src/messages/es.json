@@ -1007,5 +1007,24 @@
     "otherCountries": "Cuánto gana un entrenador de IA en otros países",
     "datasetName": "Pago del entrenamiento de IA para candidatos residentes {where}",
     "byCountryTitle": "Cuánto gana un entrenador de IA, por país"
+  },
+  "glossary": {
+    "eyebrow": "Glosario",
+    "indexTitle": "Glosario del entrenamiento de IA: los términos de las ofertas de entrenamiento de IA",
+    "indexMetaTitle": "Glosario del entrenamiento de IA: RLHF, red teaming, rúbricas y más",
+    "indexIntro": "Definiciones sencillas de las palabras que aparecen en las ofertas de entrenamiento de IA, cómo es el trabajo y las ofertas abiertas en SOJI que usan cada término.",
+    "indexMeta": "Definiciones sencillas de RLHF, red teaming, SFT, rúbricas, golden sets y otros términos de las ofertas de entrenamiento de IA, con las ofertas que los usan.",
+    "titleSuffix": "",
+    "workTitle": "Cómo es el trabajo",
+    "payTitle": "Cuánto paga",
+    "pay": "{priced, plural, one {# oferta abierta} other {# ofertas abiertas}} en SOJI que mencionan {term} muestran pago por hora: mediana de {median} por hora, rango típico {low}–{high} (método del Índice de pagos, {date}). Pago publicado, no ganancias garantizadas.",
+    "rolesTitle": "Ofertas abiertas que mencionan {term}",
+    "rolesCount": "{n, plural, one {# oferta abierta menciona} other {# ofertas abiertas mencionan}} este término ahora mismo.",
+    "rolesNone": "Ahora mismo ninguna oferta abierta menciona {term}.",
+    "allRoles": "Ver todas las ofertas abiertas de entrenamiento de IA",
+    "relatedTitle": "Términos relacionados",
+    "back": "Todos los términos del glosario",
+    "setName": "Glosario del entrenamiento de IA de SOJI",
+    "payIndexLink": "Índice de pagos"
   }
 }

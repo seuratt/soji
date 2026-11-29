@@ -10,6 +10,7 @@ export function groupOf(url: string): string {
   const rest = path.replace(LOCALE_RE, "") || "/";
   let kind = "pages";
   if (/^\/jobs\/tech-startups\/[^/]+$/.test(rest)) kind = "tech";
+  else if (/^\/pay\/[^/]+$/.test(rest)) kind = "pay";
   else if (/^\/jobs\/[^/]+$/.test(rest) && !/^\/jobs\/(new|search|tech-startups|worldwide)$/.test(rest)) kind = "jobs";
   else if (/^\/blog\/category\//.test(rest) || /^\/jobs\//.test(rest)) kind = "lists";
   else if (/^\/blog\/[^/]+$/.test(rest)) kind = "blog";

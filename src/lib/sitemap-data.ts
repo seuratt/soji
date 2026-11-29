@@ -19,6 +19,7 @@ import { TECH_LIST_INDEXED } from "@/lib/tech-jobs/copy";
 import { worldEnabled } from "@/lib/world/db";
 import { WORLD_LIST_INDEXED } from "@/lib/world/copy";
 import { worldLastChecked } from "@/lib/world/queries";
+import { PAY_COUNTRIES, payByCountry } from "@/lib/pay-index";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 type Entry = SitemapEntry;
@@ -153,6 +154,12 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         priority: 0.6,
       }),
     );
+  }
+
+  // Pay by country (SEO-26): only the countries whose median rests on at least MIN_N priced roles (the others are noindex).
+  for (const c of PAY_COUNTRIES) {
+    const pay = payByCountry(jobs, c.iso);
+    if (pay.indexable) out.push(...entries(`pay/${c.slug}`, { lastModified: pay.lastUpdated ?? undefined, changeFrequency: "weekly", priority: 0.7 }));
   }
 
   // Tech & Startups (spec §9/§15): only while the section is public. Listing in EN/PT/ES; role pages in English with a real description.

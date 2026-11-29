@@ -13,6 +13,7 @@ import {
 import { countryName, languageName } from "@/lib/job-facets";
 import { slicePage, totalPagesFor } from "@/lib/pagination";
 import { pageAlternates } from "@/lib/seo";
+import { hubSearchForm, hubTitle } from "@/lib/hub-search-forms";
 
 export type FacetKind = "language" | "pay" | "country" | "new";
 
@@ -38,11 +39,13 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
     const c = await getLanguageCollection(key, locale);
     if (!c) return null;
     const name = languageName(c.facet.code, locale);
+    // Searched form ("AI training jobs in Arabic") for the title, H1 and description (SEO-14).
+    const form = hubSearchForm("language", key, locale, name)!;
     return {
       base: `jobs/language/${key}`,
-      title: t("languageH1", { name }),
-      metaTitle: t("languageMetaTitle", { name }),
-      description: t("languageMetaDescription", { count: c.stats.count, name }),
+      title: form,
+      metaTitle: hubTitle(form, locale),
+      description: `${form}. ${t("languageMetaDescription", { count: c.stats.count, name })}`,
       // The count lives in the generated intro (job-listing-view); the lead line stays count-free to avoid saying it twice.
       paragraphs: [t("languageLead", { name }), t("languageHow")],
       crumbName: name,
@@ -74,11 +77,12 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
     const c = await getCountryCollection(key, locale);
     if (!c) return null;
     const country = countryName(c.facet.iso, locale);
+    const form = hubSearchForm("country", key, locale, country)!;
     return {
       base: `jobs/country/${key}`,
-      title: t("countryH1", { country }),
-      metaTitle: t("countryMetaTitle", { country }),
-      description: t("countryMetaDescription", { specific: c.specificCount, country }),
+      title: form,
+      metaTitle: hubTitle(form, locale),
+      description: `${form}. ${t("countryMetaDescription", { specific: c.specificCount, country })}`,
       paragraphs: [t("countryLead", { country }), t("countryNote")],
       crumbName: country,
       jobs: c.jobs,

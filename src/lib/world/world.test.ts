@@ -107,7 +107,7 @@ describe("Worldwide names (plan §2.1, SEO-04)", () => {
     expect(worldNavLabel("fr")).toBe("Worldwide jobs");
     for (const l of ["en", "pt", "es"]) expect(JSON.stringify(worldCopy(l))).not.toMatch(/pelo mundo/i);
   });
-  it("the visible intro does not promise visa sponsorship before the visa filter exists", () => {
-    for (const l of ["en", "pt", "es"]) for (const text of [worldCopy(l).listIntro, worldCopy(l).listMetaDescription]) expect(text).not.toMatch(/\bvisas?\b|\bvisto\b|sponsor|patroc/i);
+  it("the visible intro and meta name visa sponsorship now that the visa filter exists (SEO-22)", () => {
+    for (const l of ["en", "pt", "es"]) for (const text of [worldCopy(l).listIntro, worldCopy(l).listMetaDescription]) expect(text).toMatch(/\bvisas?\b|\bvisto\b|sponsor/i);
   });
 });

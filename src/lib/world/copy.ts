@@ -4,10 +4,10 @@ import { techCopy } from "@/lib/tech-jobs/copy";
 const en = {
   badge: "Worldwide Jobs",
   listTitle: "Jobs worldwide: remote, hybrid and on-site",
-  // Meta titles follow plan §2.2. The visible intro does not promise visa sponsorship until the visa filter exists (SEO-22).
+  // Meta titles follow plan §2.2; the intro names visa sponsorship because the list can filter on it (SEO-22).
   listMetaTitle: "Jobs Worldwide with Visa Sponsorship — Hybrid, On-site & Remote",
-  listMetaDescription: "Hybrid, on-site and remote jobs in every country, from the companies' own career sites and checked every 2 days. Filter by country, mode and area.",
-  listIntro: "Hybrid, on-site and remote jobs in every country, read from the companies' own career sites (Workday, Greenhouse, Lever and Ashby) and checked at least every 2 days. You apply on the company's site.",
+  listMetaDescription: "Hybrid, on-site and remote jobs in every country, from the companies' own career sites and checked every 2 days. Filter by visa sponsorship, country and mode.",
+  listIntro: "Hybrid, on-site and remote jobs in every country, including roles whose posting offers visa sponsorship, read from the companies' own career sites (Workday, Greenhouse, Lever and Ashby) and checked at least every 2 days. You apply on the company's site.",
   listHow: "Each role appears once, even when the company posts it on several sites or once per city. A role that disappears from the company's site is removed here.",
   mode: "Work mode",
   modes: { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" } as Record<string, string>,
@@ -24,14 +24,16 @@ const en = {
   worldSourceA: "From the companies' own career sites (Workday, Greenhouse, Lever and Ashby) in every country. Each role appears once, even when the company posts it in several places, and you apply on the company's site.",
   worldCountriesQ: "Which countries have the most open roles?",
   worldCountriesA: (list: string) => `Right now the most open roles are in ${list}.`,
+  worldVisaQ: "Do these jobs offer visa sponsorship?",
+  worldVisaA: (n: string, list: string) => `${n} open roles say in the posting that the employer sponsors the visa${list ? `, most of them in ${list}` : ""}. Use the "Visa sponsorship" filter to see them. SOJI marks a role only when its text clearly offers sponsorship; confirm with the employer before you apply.`,
 };
 type WorldCopy = typeof en;
 const pt: WorldCopy = {
   badge: "Vagas internacionais",
   listTitle: "Vagas no exterior e internacionais: híbridas, presenciais e remotas",
   listMetaTitle: "Vagas no exterior e internacionais — com visto, híbridas e presenciais",
-  listMetaDescription: "Vagas híbridas, presenciais e remotas em todos os países, dos sites de carreiras das empresas e verificadas de 2 em 2 dias. Filtra por país e tipo.",
-  listIntro: "Vagas híbridas, presenciais e remotas em todos os países, lidas nos sites de carreiras das próprias empresas (Workday, Greenhouse, Lever e Ashby) e verificadas pelo menos de 2 em 2 dias. A candidatura é feita no site da empresa.",
+  listMetaDescription: "Vagas híbridas, presenciais e remotas em todos os países, dos sites de carreiras das empresas e verificadas de 2 em 2 dias. Filtra por visto, país e tipo.",
+  listIntro: "Vagas híbridas, presenciais e remotas em todos os países, incluindo vagas cujo anúncio oferece visto, lidas nos sites de carreiras das próprias empresas (Workday, Greenhouse, Lever e Ashby) e verificadas pelo menos de 2 em 2 dias. A candidatura é feita no site da empresa.",
   listHow: "Cada vaga aparece uma só vez, mesmo quando a empresa a publica em vários sites ou uma vez por cidade. Uma vaga que desaparece do site da empresa sai daqui.",
   mode: "Tipo de trabalho",
   modes: { remote: "Remoto", hybrid: "Híbrido", onsite: "Presencial" },
@@ -47,13 +49,15 @@ const pt: WorldCopy = {
   worldSourceA: "Dos sites de carreiras das próprias empresas (Workday, Greenhouse, Lever e Ashby) em todos os países. Cada vaga aparece uma só vez, mesmo quando a empresa a publica em vários sítios, e candidatas-te no site da empresa.",
   worldCountriesQ: "Que países têm mais vagas abertas?",
   worldCountriesA: (list) => `Neste momento, os países com mais vagas abertas são ${list}.`,
+  worldVisaQ: "Estas vagas oferecem visto?",
+  worldVisaA: (n, list) => `${n} vagas abertas dizem no anúncio que a empresa patrocina o visto${list ? `, sobretudo em ${list}` : ""}. Usa o filtro "Patrocínio de visto" para as veres. A SOJI só marca uma vaga quando o texto oferece claramente o patrocínio; confirma com a empresa antes de te candidatares.`,
 };
 const es: WorldCopy = {
   badge: "Trabajos en el extranjero",
   listTitle: "Trabajos en el extranjero: híbridos, presenciales y remotos",
   listMetaTitle: "Trabajos en el extranjero — con visa, híbridos y presenciales",
-  listMetaDescription: "Trabajos híbridos, presenciales y remotos en todos los países, de las webs de empleo de cada empresa y revisados cada 2 días. Filtra por país y modalidad.",
-  listIntro: "Trabajos híbridos, presenciales y remotos en todos los países, leídos en las webs de empleo de las propias empresas (Workday, Greenhouse, Lever y Ashby) y revisados al menos cada 2 días. Te postulas en la web de la empresa.",
+  listMetaDescription: "Trabajos híbridos, presenciales y remotos en todos los países, de las webs de empleo de cada empresa y revisados cada 2 días. Filtra por visa, país y modalidad.",
+  listIntro: "Trabajos híbridos, presenciales y remotos en todos los países, incluidos los que ofrecen visa en el anuncio, leídos en las webs de empleo de las propias empresas (Workday, Greenhouse, Lever y Ashby) y revisados al menos cada 2 días. Te postulas en la web de la empresa.",
   listHow: "Cada vacante aparece una sola vez, aunque la empresa la publique en varias webs o una vez por ciudad. Si desaparece de la web de la empresa, sale de aquí.",
   mode: "Modalidad",
   modes: { remote: "Remoto", hybrid: "Híbrido", onsite: "Presencial" },
@@ -69,6 +73,8 @@ const es: WorldCopy = {
   worldSourceA: "De las webs de empleo de las propias empresas (Workday, Greenhouse, Lever y Ashby) en todos los países. Cada oferta aparece una sola vez, aunque la empresa la publique en varios sitios, y te postulas en la web de la empresa.",
   worldCountriesQ: "¿Qué países tienen más ofertas abiertas?",
   worldCountriesA: (list) => `Ahora mismo, los países con más ofertas abiertas son ${list}.`,
+  worldVisaQ: "¿Estos trabajos ofrecen visa?",
+  worldVisaA: (n, list) => `${n} ofertas abiertas dicen en el anuncio que la empresa patrocina la visa${list ? `, sobre todo en ${list}` : ""}. Usa el filtro "Patrocinio de visa" para verlas. SOJI solo marca una oferta cuando el texto ofrece claramente el patrocinio; confírmalo con la empresa antes de postularte.`,
 };
 
 export const WORLD_LIST_INDEXED = ["en", "pt", "es"];

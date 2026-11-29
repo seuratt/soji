@@ -59,15 +59,22 @@ export function techListFaq(c: TechFaqCopy, d: { total: number; checked: string 
 type WorldFaqCopy = Pick<TechFaqCopy, "qChecked" | "aChecked"> & {
   worldCountQ: string; worldCountA: (n: string, date: string, hybrid: string, onsite: string, remote: string) => string;
   worldSourceQ: string; worldSourceA: string; worldCountriesQ: string; worldCountriesA: (list: string) => string;
+  worldVisaQ: string; worldVisaA: (n: string, list: string) => string;
 };
 
 /** Worldwide list FAQ: open count by work mode, sources, checking cadence and the top three countries. */
-export function worldListFaq(c: WorldFaqCopy, d: { total: number; checked: string | null; mode: Record<string, number>; topCountries: { label: string; n: number }[] }, locale: string): Faq[] {
+export function worldListFaq(
+  c: WorldFaqCopy,
+  d: { total: number; checked: string | null; mode: Record<string, number>; topCountries: { label: string; n: number }[]; visa?: number; topVisaCountries?: { label: string; n: number }[] },
+  locale: string,
+): Faq[] {
   const n = (x: number) => formatCount(x, locale);
   const out: Faq[] = [];
   if (d.checked && d.total > 0) out.push({ q: c.worldCountQ, a: c.worldCountA(n(d.total), d.checked, n(d.mode.hybrid ?? 0), n(d.mode.onsite ?? 0), n(d.mode.remote ?? 0)) });
   out.push({ q: c.worldSourceQ, a: c.worldSourceA });
   if (d.checked) out.push({ q: c.qChecked, a: c.aChecked(d.checked) });
   if (d.topCountries.length > 0) out.push({ q: c.worldCountriesQ, a: c.worldCountriesA(countedList(d.topCountries.slice(0, 3), locale)) });
+  // SEO-09/22: the visa question only when the live count has roles to point to.
+  if (d.visa) out.push({ q: c.worldVisaQ, a: c.worldVisaA(n(d.visa), countedList((d.topVisaCountries ?? []).slice(0, 3), locale)) });
   return out;
 }

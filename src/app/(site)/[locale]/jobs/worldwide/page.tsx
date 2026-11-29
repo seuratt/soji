@@ -107,8 +107,9 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   // The FAQ is written in the copy's language (English for FR/DE/IT/HI), so its dates, country names and lists follow that language.
   const faqLocale = techCopyLocale(locale);
   const faqNames = countryNames(counts.country.slice(0, 3).map((x) => x.code), faqLocale);
+  const visaNames = countryNames(visaCountries.slice(0, 3).map((x) => x.code), faqLocale);
   const faq = !filtered && p === 1
-    ? worldListFaq(c, { total: data.total, checked: checked ? formatDate(checked, faqLocale) : null, mode: counts.mode, topCountries: counts.country.slice(0, 3).map((x, i) => ({ label: faqNames[i] ?? x.code, n: x.n })) }, faqLocale)
+    ? worldListFaq(c, { total: data.total, checked: checked ? formatDate(checked, faqLocale) : null, mode: counts.mode, topCountries: counts.country.slice(0, 3).map((x, i) => ({ label: faqNames[i] ?? x.code, n: x.n })), visa: counts.visa, topVisaCountries: visaCountries.slice(0, 3).map((x, i) => ({ label: visaNames[i] ?? x.code, n: x.n })) }, faqLocale)
     : [];
   const jsonLd = indexed
     ? [

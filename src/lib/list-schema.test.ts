@@ -32,7 +32,13 @@ describe("list FAQs", () => {
     expect(faq[0].a).toBe("100 ofertas están abiertas, revisadas por última vez el 28 de noviembre de 2026: 50 híbridas, 30 presenciales y 20 remotas.");
     expect(faq[3].a).toContain("Alemania (40), India (30) y Francia (10)");
     expect(faq[3].a).not.toContain("Chile");
+    // Without a live visa count there is no visa question.
     for (const f of faq) expect(`${f.q} ${f.a}`).not.toMatch(/\bvisas?\b|sponsor/i);
+  });
+  it("Worldwide: adds the visa question with the live count and top countries (SEO-22)", () => {
+    const faq = worldListFaq(worldCopy("en"), { total: 100, checked: "November 28, 2026", mode: {}, topCountries: [], visa: 158, topVisaCountries: [{ label: "United States", n: 90 }, { label: "United Kingdom", n: 17 }] }, "en");
+    const v = faq.find((f) => f.q === "Do these jobs offer visa sponsorship?")!;
+    expect(v.a).toContain("158 open roles say in the posting that the employer sponsors the visa, most of them in United States (90) and United Kingdom (17).");
   });
   it("countedList joins in the locale", () => {
     expect(countedList([{ label: "A", n: 1 }, { label: "B", n: 2 }], "en")).toBe("A (1) and B (2)");

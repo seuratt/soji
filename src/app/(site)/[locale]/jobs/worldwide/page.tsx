@@ -11,6 +11,7 @@ import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { listWorldJobs, worldFacetCounts, worldVisaCountries, WORLD_MAX_PAGE } from "@/lib/world/queries";
 import { visaCopy, visaHubPath, countryName } from "@/lib/world/visa-copy";
 import { hubIndexable } from "@/lib/hub-intro";
+import { formatWorldSalary, OFFICE_DAY_BUCKETS, worldFilterCopy, type OfficeDayBucket } from "@/lib/world/filter-copy";
 import { WORK_MODES, type WorkMode } from "@/lib/world/store";
 import { WORLD_LIST, WORLD_LIST_INDEXED, worldCopy, worldListPath } from "@/lib/world/copy";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
@@ -19,7 +20,7 @@ import { countryNames } from "@/lib/tech-jobs/queries";
 
 export const dynamic = "force-dynamic";
 
-type SP = { q?: string; page?: string; mode?: string; country?: string; area?: string; region?: string; loc?: string; visa?: string };
+type SP = { q?: string; page?: string; mode?: string; country?: string; area?: string; region?: string; loc?: string; visa?: string; salary?: string; days?: string };
 type Props = { params: Promise<{ locale: string }>; searchParams: Promise<SP> };
 
 const pageOf = (raw?: string) => Math.max(1, Math.min(WORLD_MAX_PAGE, Number.parseInt(raw ?? "1", 10) || 1));
@@ -31,6 +32,8 @@ const clean = (sp: SP) => ({
   area: (TECH_AREAS as readonly string[]).includes(sp.area ?? "") ? sp.area : undefined,
   region: (TECH_REGIONS as readonly string[]).includes(sp.region ?? "") ? sp.region : undefined,
   visa: sp.visa === "yes" ? ("yes" as const) : undefined,
+  salary: sp.salary === "1" ? true : undefined,
+  days: (OFFICE_DAY_BUCKETS as readonly string[]).includes(sp.days ?? "") ? (sp.days as OfficeDayBucket) : undefined,
 });
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -39,7 +42,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const f = clean(sp);
   const c = worldCopy(locale);
   // Indexed: EN/PT/ES, every page of the plain list; a search or a filter is not (same rule as Tech & Startups).
-  const index = WORLD_LIST_INDEXED.includes(locale) && !f.q && !f.loc && !f.mode && !f.country && !f.area && !f.region && !f.visa;
+  const index = WORLD_LIST_INDEXED.includes(locale) && !f.q && !f.loc && !f.mode && !f.country && !f.area && !f.region && !f.visa && !f.salary && !f.days;
   const p = pageOf(sp.page);
   return {
     title: p > 1 ? `${c.listMetaTitle} · ${p}` : c.listMetaTitle,
@@ -63,6 +66,7 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   const p = pageOf(sp.page);
   const c = worldCopy(locale);
   const v = visaCopy(locale);
+  const fc = worldFilterCopy(locale);
   const loaded = await Promise.all([listWorldJobs(f, p), worldFacetCounts(), worldVisaCountries()]).catch((e) => {
     console.error("[world] list failed", e instanceof Error ? e.message.slice(0, 160) : "error");
     markWorldDown();
@@ -72,9 +76,11 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   const [data, counts, visaCountries] = loaded;
   if (p > data.totalPages) notFound();
 
-  const href = (over: Partial<Record<"mode" | "country" | "area" | "region" | "visa", string | null>> & { page?: number }) => {
-    const pick = (k: "mode" | "country" | "area" | "region" | "visa") => (over[k] === undefined ? f[k] : over[k] ?? undefined);
-    const next = { q: f.q, loc: f.loc, mode: pick("mode"), country: pick("country"), area: pick("area"), region: pick("region"), visa: pick("visa"), page: over.page ?? 1 };
+  type Key = "mode" | "country" | "area" | "region" | "visa" | "salary" | "days";
+  const current: Record<Key, string | undefined> = { mode: f.mode, country: f.country, area: f.area, region: f.region, visa: f.visa, salary: f.salary ? "1" : undefined, days: f.days };
+  const href = (over: Partial<Record<Key, string | null>> & { page?: number }) => {
+    const pick = (k: Key) => (over[k] === undefined ? current[k] : over[k] ?? undefined);
+    const next = { q: f.q, loc: f.loc, mode: pick("mode"), country: pick("country"), area: pick("area"), region: pick("region"), visa: pick("visa"), salary: pick("salary"), days: pick("days"), page: over.page ?? 1 };
     const qs = new URLSearchParams(Object.entries(next).flatMap(([k, v]) => (v && !(k === "page" && v === 1) ? [[k, String(v)]] : [])));
     return `${worldListPath(locale)}${qs.size ? `?${qs}` : ""}`;
   };
@@ -88,9 +94,9 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
     company: j.company, location: j.location || c.modes[j.workMode], remote: j.workMode === "remote",
     // The visa label only on a clear positive signal from the posting (SEO-21).
     badge: [j.workMode === "remote" ? "" : c.modes[j.workMode], j.visa === "yes" ? v.badge : ""].filter(Boolean).join(" · ") || undefined,
-    salaryMin: null, salaryMax: null, salaryCurrency: "USD", title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
+    salaryMin: null, salaryMax: null, salaryCurrency: "USD", salaryText: formatWorldSalary(j.salaryMin, j.salaryMax, j.salaryCurrency, j.salaryPeriod, locale), title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
   });
-  const filtered = Boolean(f.q || f.loc || f.mode || f.country || f.area || f.region || f.visa);
+  const filtered = Boolean(f.q || f.loc || f.mode || f.country || f.area || f.region || f.visa || f.salary || f.days);
   const visaHubs = visaCountries.filter((x) => hubIndexable(x.n)).slice(0, 12);
   return (
     <Container className="py-14 sm:py-20">
@@ -105,7 +111,7 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
         <label htmlFor="world-loc" className="sr-only">{c.locPlaceholder}</label>
         <input id="world-loc" name="loc" defaultValue={f.loc ?? ""} placeholder={c.locPlaceholder} maxLength={60}
           className="w-full rounded-full border border-line bg-white/[0.03] px-5 py-3 text-sm text-text placeholder:text-text-muted focus:border-accent/60 focus:outline-none sm:max-w-[14rem]" />
-        {(["mode", "country", "area", "region", "visa"] as const).map((k) => (f[k] ? <input key={k} type="hidden" name={k} value={f[k]} /> : null))}
+        {(["mode", "country", "area", "region", "visa", "salary", "days"] as const).map((k) => (current[k] ? <input key={k} type="hidden" name={k} value={current[k]} /> : null))}
         <button type="submit" className="shrink-0 rounded-full bg-accent-button px-5 py-3 text-sm font-semibold text-white hover:opacity-90">{c.searchButton}</button>
       </form>
       <nav aria-label={c.filters} className="mt-8">
@@ -129,6 +135,14 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
           <FilterMenu label={v.filter} closeLabel={c.close} items={[
             ...(f.visa ? [{ href: path({ visa: null }), label: c.all }] : []),
             { href: path({ visa: "yes" }), label: v.filterYes, count: counts.visa, active: f.visa === "yes" },
+          ]} />
+          <FilterMenu label={fc.salary} closeLabel={c.close} items={[
+            ...(f.salary ? [{ href: path({ salary: null }), label: c.all }] : []),
+            { href: path({ salary: "1" }), label: fc.salaryShown, count: counts.salary, active: !!f.salary },
+          ]} />
+          <FilterMenu label={fc.days} closeLabel={c.close} items={[
+            ...(f.days ? [{ href: path({ days: null }), label: c.all }] : []),
+            ...OFFICE_DAY_BUCKETS.map((b) => ({ href: path({ days: b }), label: fc.dayBuckets[b], count: counts.days[b], active: f.days === b })),
           ]} />
         </div>
       </nav>

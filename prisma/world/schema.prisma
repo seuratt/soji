@@ -43,6 +43,14 @@ model WorldJob {
   salary      String?   @db.VarChar(160)
   /// Visa sponsorship stated by the posting (src/lib/world/visa.ts): "yes" | "no"; null when it does not say. Added by migrate.ts.
   visa        String?   @db.VarChar(4)
+  /// Pay read from the description (src/lib/world/salary.ts), in salaryCurrency per salaryPeriod (hour | month | year); null when not stated.
+  /// Float, not Int: hourly pay has cents ($40.34). Added by migrate.ts (SEO-23).
+  salaryMin      Float?
+  salaryMax      Float?
+  salaryCurrency String? @db.VarChar(3)
+  salaryPeriod   String? @db.VarChar(5)
+  /// Days a week at the office, hybrid roles only (src/lib/world/office-days.ts); null when not stated.
+  officeDays     Int?    @db.TinyInt
   /// Copies of the role per city or country: [{location, countries, url, applyUrl}]; null for one posting.
   variants    Json?
   /// Slug of the TechJob page for a mirrored remote role.

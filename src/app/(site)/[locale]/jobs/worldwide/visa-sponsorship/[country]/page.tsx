@@ -11,6 +11,7 @@ import { worldVisaHub } from "@/lib/world/queries";
 import { WORLD_LIST, WORLD_LIST_INDEXED, worldCopy, worldListPath } from "@/lib/world/copy";
 import { VISA_HUB_BASE, visaCopy, visaCountryFromSlug, visaCountrySlug, visaHubContent } from "@/lib/world/visa-copy";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
+import { formatWorldSalary } from "@/lib/world/filter-copy";
 
 // Built on first request, then kept 10 minutes (ISR): a hub is a few queries on the world database, not one per visit.
 export const revalidate = 600;
@@ -74,7 +75,7 @@ export default async function VisaHubPage({ params }: { params: Params }) {
     href: j.techSlug ? `${TECH_LIST}/${j.techSlug}` : `${WORLD_LIST}/${j.slug}`,
     company: j.company, location: j.location || w.modes[j.workMode], remote: j.workMode === "remote",
     badge: `${j.workMode === "remote" ? "" : `${w.modes[j.workMode]} · `}${v.badge}`,
-    salaryMin: null, salaryMax: null, salaryCurrency: "USD", title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
+    salaryMin: null, salaryMax: null, salaryCurrency: "USD", salaryText: formatWorldSalary(j.salaryMin, j.salaryMax, j.salaryCurrency, j.salaryPeriod, locale), title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
   });
   const faqJsonLd = {
     "@context": "https://schema.org",

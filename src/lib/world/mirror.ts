@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma-world";
 import { wdb } from "./db";
 import { dedupKeyOf, primaryCountry } from "./store";
-import { visaSignal } from "./visa";
+import { roleSignals } from "./signals";
 import { summaryOf } from "@/lib/tech-jobs/queries";
 
 /**
@@ -31,7 +31,8 @@ export async function mirrorRemote(now = new Date(), maxNew = 3000) {
       const data = {
         source: r.source, board: r.board.slice(0, 120), company: r.company, title: r.title, url: r.url, applyUrl: r.applyUrl, location: r.location,
         countries, country: primaryCountry(countries), regions: r.regions, workMode: "remote", area: r.area, summary: summaryOf(r.description).slice(0, 220),
-        descZ: null, words: r.words, salary: r.salary, visa: visaSignal(r.description), variants: Prisma.DbNull, techSlug: r.slug, dedupKey: dedupKeyOf(r.company, r.title, r.location, "remote"),
+        descZ: null, words: r.words, salary: r.salary,
+        ...roleSignals(r.description, { salary: r.salary, country: primaryCountry(countries), workMode: "remote" }), variants: Prisma.DbNull, techSlug: r.slug, dedupKey: dedupKeyOf(r.company, r.title, r.location, "remote"),
         postedAt: r.postedAt, lastSeenAt: r.lastSeenAt, missCount: 0, closedAt: null,
       };
       // A role first stored here in full (a Workday posting read before Tech & Startups had it) becomes a short entry.

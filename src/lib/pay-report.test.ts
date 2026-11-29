@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPayReport, currentMonth, finalStatus, monthBounds, monthClosed, previousMonth, reportCsv, type PayReportData } from "./pay-report";
-import { MIN_N, type PayJob } from "./pay-index";
+import { MIN_N, PAY_COUNTRIES, type PayJob } from "./pay-index";
 import { monthLabel } from "./report-format";
 import { groupOf } from "./sitemap-groups";
 
@@ -40,7 +40,7 @@ describe("buildPayReport", () => {
     expect(r.newRoles).toBe(1);
     expect(r.closedRoles).toBe(2);
     expect(r.topFields).toEqual([{ slug: "legal", open: MIN_N }]);
-    expect(r.countries).toHaveLength(13);
+    expect(r.countries).toHaveLength(PAY_COUNTRIES.length);
     expect(r.countries.find((c) => c.iso === "IN")?.stat?.n).toBe(MIN_N);
     expect(r.vsPrevious).toBeNull();
   });

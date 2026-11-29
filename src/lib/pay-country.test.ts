@@ -33,8 +33,8 @@ describe("payByCountry", () => {
 });
 
 describe("pay countries", () => {
-  it("has the 13 initial countries with a phrase in every language", () => {
-    expect(PAY_COUNTRIES.map((c) => c.slug)).toEqual(["india", "philippines", "united-kingdom", "united-states", "brazil", "portugal", "mexico", "nigeria", "kenya", "egypt", "south-africa", "malaysia", "canada"]);
+  it("has the 13 initial countries plus France with a phrase in every language", () => {
+    expect(PAY_COUNTRIES.map((c) => c.slug)).toEqual(["india", "philippines", "united-kingdom", "united-states", "brazil", "portugal", "mexico", "nigeria", "kenya", "egypt", "south-africa", "malaysia", "canada", "france"]);
     expect(getPayCountry("narnia")).toBeUndefined();
     expect(inCountry("PH", "en")).toBe("in the Philippines");
     expect(inCountry("BR", "pt")).toBe("no Brasil");

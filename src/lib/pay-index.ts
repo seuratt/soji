@@ -142,6 +142,8 @@ export const PAY_COUNTRIES = [
   { slug: "south-africa", iso: "ZA" },
   { slug: "malaysia", iso: "MY" },
   { slug: "canada", iso: "CA" },
+  // Pedro 2026-11-29: France added after the review (its page stays noindex while fewer than MIN_N priced roles accept it).
+  { slug: "france", iso: "FR" },
 ] as const;
 export type PayCountry = (typeof PAY_COUNTRIES)[number];
 

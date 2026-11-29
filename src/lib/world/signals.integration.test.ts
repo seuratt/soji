@@ -23,10 +23,11 @@ describe.skipIf(process.env.SOJI_D4_WORLD_TEST !== "1")("Worldwide signals (MySQ
   it("adds the new columns and index once to a table that predates them", async () => {
     const db = wdb();
     await db.$executeRawUnsafe("DROP INDEX `WorldJob_closedAt_visa_country_idx` ON `WorldJob`");
-    for (const c of ["visa", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "officeDays"]) await db.$executeRawUnsafe(`ALTER TABLE \`WorldJob\` DROP COLUMN \`${c}\``);
+    await db.$executeRawUnsafe("DROP INDEX `WorldJob_signalsV_idx` ON `WorldJob`");
+    for (const c of ["visa", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "officeDays", "signalsV"]) await db.$executeRawUnsafe(`ALTER TABLE \`WorldJob\` DROP COLUMN \`${c}\``);
     const { runWorldMigrations } = await import("./migrate");
     const first = await runWorldMigrations();
-    expect(first.applied).toEqual(["world.WorldJob.visa", "world.WorldJob.salaryMin", "world.WorldJob.salaryMax", "world.WorldJob.salaryCurrency", "world.WorldJob.salaryPeriod", "world.WorldJob.officeDays", "world.WorldJob_closedAt_visa_country_idx"]);
+    expect(first.applied).toEqual(["world.WorldJob.visa", "world.WorldJob.salaryMin", "world.WorldJob.salaryMax", "world.WorldJob.salaryCurrency", "world.WorldJob.salaryPeriod", "world.WorldJob.officeDays", "world.WorldJob.signalsV", "world.WorldJob_closedAt_visa_country_idx", "world.WorldJob_signalsV_idx"]);
     expect((await runWorldMigrations()).applied).toEqual([]);
   });
 
@@ -42,10 +43,10 @@ describe.skipIf(process.env.SOJI_D4_WORLD_TEST !== "1")("Worldwide signals (MySQ
     await prisma.techJob.create({ data: { externalId: "gh:acme:5", source: "greenhouse", board: "acme", slug: "remote-role-5", company: "Acme", title: "Remote role", url: "https://x", location: "Remote - UK", countries: ["GB"], description: "• Visa sponsorship available\n\nPay: $40 per hour", words: 200, tags: [], lastSeenAt: now } });
     await wdb().worldJob.create({ data: { ...base, externalId: "gh:acme:5", slug: "r-remote-role-5", title: "Remote role", workMode: "remote", descZ: null, techSlug: "remote-role-5", words: 200, dedupKey: "5" } });
 
-    const { backfillWorldSignals } = await import("./signals");
-    let cursor: string | null = "";
+    const { backfillWorldSignals, backfillWorldSignalsFor, SIGNALS_VERSION } = await import("./signals");
+    let done = false;
     let changed = 0;
-    while (cursor !== null) { const r = await backfillWorldSignals(cursor, 2); changed += r.changed; cursor = r.next; }
+    while (!done) { const r = await backfillWorldSignals(2); changed += r.changed; done = r.done; }
     // Role 4 says nothing, so its row is not rewritten.
     expect(changed).toBe(4);
     const byId = Object.fromEntries((await wdb().worldJob.findMany()).map((j) => [j.externalId.split(":")[2], j]));
@@ -55,8 +56,9 @@ describe.skipIf(process.env.SOJI_D4_WORLD_TEST !== "1")("Worldwide signals (MySQ
     expect(byId["3"]).toMatchObject({ visa: "yes", officeDays: null });
     expect(byId["4"]).toMatchObject({ visa: null, salaryMin: null, officeDays: null });
     expect(byId["5"]).toMatchObject({ visa: "yes", salaryMin: 40, salaryPeriod: "hour", salaryCurrency: "USD" });
-    // A second run changes nothing.
-    expect((await backfillWorldSignals("", 100)).changed).toBe(0);
+    // Every row carries the version now (role 4 too), so a second run reads nothing.
+    expect(Object.values(byId).every((j) => j.signalsV === SIGNALS_VERSION)).toBe(true);
+    expect(await backfillWorldSignalsFor(5_000)).toEqual({ read: 0, changed: 0, done: true });
 
     const { listWorldJobs, worldVisaCountries, worldVisaHub } = await import("./queries");
     expect((await listWorldJobs({ q: "", visa: "yes" }, 1)).total).toBe(3);

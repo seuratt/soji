@@ -7,10 +7,13 @@ import { officeDays } from "./office-days";
 
 /**
  * Facts read from a posting's text and stored on WorldJob so the list can filter on them: visa sponsorship (SEO-21), pay and
- * days at the office (SEO-23). New and changed roles get them when stored (store.ts, workday.ts, mirror.ts); rows stored
- * before a signal existed get them from `backfillWorldSignals`, which reads mirrored remote roles' text from TechJob (they keep
- * no description here).
+ * days at the office (SEO-23). New and changed roles get them when stored (store.ts, workday.ts, mirror.ts). Rows stored
+ * before, or by an older extractor, carry a lower `signalsV`: `backfillWorldSignals` re-reads them (the world-jobs cron runs a
+ * few seconds of it per call; scripts/world-backfill-signals.ts runs it to the end). Bump SIGNALS_VERSION when an extractor
+ * changes so every row is read again.
  */
+export const SIGNALS_VERSION = 1;
+
 export type RoleSignals = {
   visa: string | null;
   salaryMin: number | null;
@@ -18,6 +21,7 @@ export type RoleSignals = {
   salaryCurrency: string | null;
   salaryPeriod: string | null;
   officeDays: number | null;
+  signalsV: number;
 };
 
 /** `salary` is the board's own pay line when it has one (read first); `country` picks the currency; office days only for hybrid roles. */
@@ -30,18 +34,22 @@ export function roleSignals(description: string, o: { salary?: string | null; co
     salaryCurrency: pay?.currency ?? null,
     salaryPeriod: pay?.period ?? null,
     officeDays: o.workMode === "hybrid" ? officeDays(description) : null,
+    signalsV: SIGNALS_VERSION,
   };
 }
 
 const KEYS = ["visa", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "officeDays"] as const;
 
-export type BackfillResult = { read: number; changed: number; next: string | null };
+export type BackfillResult = { read: number; changed: number; done: boolean };
 
-/** One batch of rows after `cursor` (ordered by id). Call again with `next` until it is null. Only changed rows are written. */
-export async function backfillWorldSignals(cursor = "", batch = 500): Promise<BackfillResult> {
+/**
+ * One batch of rows not yet read by the current extractors. Rows whose values change are written one by one; the others
+ * only get the version, in one statement. `done` once no such row is left.
+ */
+export async function backfillWorldSignals(batch = 500): Promise<BackfillResult> {
   const db = wdb();
   const rows = await db.worldJob.findMany({
-    where: { id: { gt: cursor } },
+    where: { OR: [{ signalsV: null }, { signalsV: { lt: SIGNALS_VERSION } }] },
     select: { id: true, externalId: true, techSlug: true, descZ: true, salary: true, country: true, workMode: true, visa: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, officeDays: true },
     orderBy: { id: "asc" },
     take: batch,
@@ -50,13 +58,26 @@ export async function backfillWorldSignals(cursor = "", batch = 500): Promise<Ba
   const techText = new Map(
     mirrored.length ? (await prisma.techJob.findMany({ where: { externalId: { in: mirrored } }, select: { externalId: true, description: true } })).map((t) => [t.externalId, t.description]) : [],
   );
+  const same: string[] = [];
   let changed = 0;
   for (const r of rows) {
     const text = r.descZ ? gunz(r.descZ) : techText.get(r.externalId) ?? "";
     const s = roleSignals(text, { salary: r.salary, country: r.country, workMode: r.workMode });
-    if (KEYS.every((k) => r[k] === s[k])) continue;
+    if (KEYS.every((k) => r[k] === s[k])) { same.push(r.id); continue; }
     await db.worldJob.update({ where: { id: r.id }, data: s });
     changed++;
   }
-  return { read: rows.length, changed, next: rows.length === batch ? rows[rows.length - 1].id : null };
+  if (same.length) await db.worldJob.updateMany({ where: { id: { in: same } }, data: { signalsV: SIGNALS_VERSION } });
+  return { read: rows.length, changed, done: rows.length < batch };
+}
+
+/** Backfill batches until `ms` have passed or nothing is left (for the cron, which shares its time with the crawl). */
+export async function backfillWorldSignalsFor(ms: number, batch = 500) {
+  const start = Date.now();
+  let read = 0, changed = 0, done = false;
+  while (!done && Date.now() - start < ms) {
+    const r = await backfillWorldSignals(batch);
+    read += r.read; changed += r.changed; done = r.done;
+  }
+  return { read, changed, done };
 }

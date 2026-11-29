@@ -88,9 +88,11 @@ const COLUMNS: { table: string; column: string; sql: string }[] = [
   { table: "WorldJob", column: "salaryCurrency", sql: "ALTER TABLE `WorldJob` ADD COLUMN `salaryCurrency` VARCHAR(3) NULL" },
   { table: "WorldJob", column: "salaryPeriod", sql: "ALTER TABLE `WorldJob` ADD COLUMN `salaryPeriod` VARCHAR(5) NULL" },
   { table: "WorldJob", column: "officeDays", sql: "ALTER TABLE `WorldJob` ADD COLUMN `officeDays` TINYINT NULL" },
+  { table: "WorldJob", column: "signalsV", sql: "ALTER TABLE `WorldJob` ADD COLUMN `signalsV` TINYINT NULL" },
 ];
 const INDEXES: { table: string; name: string; sql: string }[] = [
   { table: "WorldJob", name: "WorldJob_closedAt_visa_country_idx", sql: "CREATE INDEX `WorldJob_closedAt_visa_country_idx` ON `WorldJob`(`closedAt`, `visa`, `country`)" },
+  { table: "WorldJob", name: "WorldJob_signalsV_idx", sql: "CREATE INDEX `WorldJob_signalsV_idx` ON `WorldJob`(`signalsV`)" },
 ];
 
 export async function runWorldMigrations(): Promise<{ applied: string[]; skipped: string[] }> {

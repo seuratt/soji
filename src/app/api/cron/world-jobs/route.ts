@@ -3,13 +3,14 @@ import { cronSecretOk } from "@/lib/cron-auth";
 import { worldEnabled } from "@/lib/world/db";
 import { mirrorRemote } from "@/lib/world/mirror";
 import { worldWorkdaySlice } from "@/lib/world/workday";
+import { backfillWorldSignalsFor } from "@/lib/world/signals";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /**
  * Worldwide Jobs, one slice per call (80 s; Hostinger crons stop at 100 s): Tech & Startups' remote roles mirrored as short
- * entries, then Workday (full lists every 2 days, details of new postings, confirmations of postings that left). Greenhouse,
+ * entries, a few seconds of signal backfill (signals.ts), then Workday (full lists every 2 days, details of new postings, confirmations of postings that left). Greenhouse,
  * Lever and Ashby come from the Tech & Startups crawl itself (/api/cron/tech-jobs), which reads every work mode.
  */
 async function handle(req: Request) {
@@ -18,8 +19,10 @@ async function handle(req: Request) {
   const start = Date.now();
   try {
     const mirror = await mirrorRemote();
+    // Visa, pay and office days for rows stored before those signals (or by an older extractor): up to 15 s per call until done.
+    const signals = await backfillWorldSignalsFor(15_000);
     const workday = await worldWorkdaySlice(Math.max(20_000, 80_000 - (Date.now() - start)));
-    return NextResponse.json({ ok: true, mirror, workday });
+    return NextResponse.json({ ok: true, mirror, signals, workday });
   } catch (e) {
     console.error("[world-jobs] slice failed", e instanceof Error ? e.message.slice(0, 200) : "error");
     return NextResponse.json({ ok: false }, { status: 503 });

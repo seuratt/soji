@@ -934,7 +934,8 @@
     "faqListA": "Sie ist offen für Bewerber in: {places} (geprüft am {date}).",
     "faqApplyQ": "Wie bewerbe ich mich?",
     "faqApplyAi": "Nutzen Sie den Bewerbungsbutton auf dieser Seite und füllen Sie das kurze Formular aus (Name, E-Mail, LinkedIn und Lebenslauf als PDF). Das SOJI-Team prüft es und antwortet per E-Mail mit dem nächsten Schritt für {company}. Die Bewerbung über SOJI ist kostenlos.",
-    "faqApplyCareers": "Nutzen Sie den Bewerbungsbutton: Die Originalanzeige öffnet sich auf der Karriereseite von {company} ({ats}), dort bewerben Sie sich. SOJI verlangt nie Geld für eine Bewerbung."
+    "faqApplyCareers": "Nutzen Sie den Bewerbungsbutton: Die Originalanzeige öffnet sich auf der Karriereseite von {company} ({ats}), dort bewerben Sie sich. SOJI verlangt nie Geld für eine Bewerbung.",
+    "visitorJobIn": "Arbeitsort: {place}. Sie besuchen uns aus: {country}."
   },
   "platformProcess": {
     "payLabel": "Auszahlung",

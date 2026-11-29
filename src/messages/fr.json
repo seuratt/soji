@@ -934,7 +934,8 @@
     "faqListA": "Il est ouvert aux candidats des pays suivants : {places} (vérifié le {date}).",
     "faqApplyQ": "Comment postuler ?",
     "faqApplyAi": "Utilisez le bouton de candidature sur cette page et remplissez le court formulaire (nom, e-mail, LinkedIn et CV en PDF). L'équipe SOJI l'examine et vous répond par e-mail avec l'étape suivante pour {company}. Postuler via SOJI est gratuit.",
-    "faqApplyCareers": "Utilisez le bouton de candidature : l'annonce d'origine s'ouvre sur le site carrières de {company} ({ats}) et vous postulez là-bas. SOJI ne fait jamais payer la candidature."
+    "faqApplyCareers": "Utilisez le bouton de candidature : l'annonce d'origine s'ouvre sur le site carrières de {company} ({ats}) et vous postulez là-bas. SOJI ne fait jamais payer la candidature.",
+    "visitorJobIn": "Le poste est situé : {place}. Vous visitez depuis : {country}."
   },
   "platformProcess": {
     "payLabel": "Mode de paiement",

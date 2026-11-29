@@ -934,7 +934,8 @@
     "faqListA": "Está aberta a candidatos em: {places} (verificado a {date}).",
     "faqApplyQ": "Como me candidato?",
     "faqApplyAi": "Usa o botão de candidatura nesta página e preenche o formulário curto (nome, email, LinkedIn e CV em PDF). A equipa da SOJI analisa-o e responde por email com o passo seguinte para {company}. Candidatar-te através da SOJI é gratuito.",
-    "faqApplyCareers": "Usa o botão de candidatura: abre o anúncio original no site de carreiras de {company} ({ats}) e candidatas-te lá. A SOJI nunca cobra para te candidatares."
+    "faqApplyCareers": "Usa o botão de candidatura: abre o anúncio original no site de carreiras de {company} ({ats}) e candidatas-te lá. A SOJI nunca cobra para te candidatares.",
+    "visitorJobIn": "O trabalho é em: {place}. Estás a visitar a partir de: {country}."
   },
   "platformProcess": {
     "payLabel": "Como paga",

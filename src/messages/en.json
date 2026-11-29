@@ -934,7 +934,8 @@
     "faqListA": "It is open to applicants in: {places} (checked {date}).",
     "faqApplyQ": "How do I apply?",
     "faqApplyAi": "Use the apply button on this page and fill in the short form (name, email, LinkedIn and your CV as a PDF). The SOJI team reviews it and replies by email with the next step for {company}. Applying through SOJI is free.",
-    "faqApplyCareers": "Use the apply button: it opens the original posting on {company}'s careers site ({ats}) and you apply there. SOJI never charges to apply."
+    "faqApplyCareers": "Use the apply button: it opens the original posting on {company}'s careers site ({ats}) and you apply there. SOJI never charges to apply.",
+    "visitorJobIn": "The job is in: {place}. You are visiting from {country}."
   },
   "platformProcess": {
     "payLabel": "How it pays",

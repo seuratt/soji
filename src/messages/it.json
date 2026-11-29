@@ -934,7 +934,8 @@
     "faqListA": "È aperta ai candidati in: {places} (controllato il {date}).",
     "faqApplyQ": "Come mi candido?",
     "faqApplyAi": "Usa il pulsante di candidatura in questa pagina e compila il breve modulo (nome, email, LinkedIn e CV in PDF). Il team SOJI lo esamina e ti risponde via email con il passo successivo per {company}. Candidarsi tramite SOJI è gratuito.",
-    "faqApplyCareers": "Usa il pulsante di candidatura: si apre l'annuncio originale sul sito carriere di {company} ({ats}) e ti candidi lì. SOJI non fa mai pagare la candidatura."
+    "faqApplyCareers": "Usa il pulsante di candidatura: si apre l'annuncio originale sul sito carriere di {company} ({ats}) e ti candidi lì. SOJI non fa mai pagare la candidatura.",
+    "visitorJobIn": "Il lavoro è in: {place}. Ci visiti da: {country}."
   },
   "platformProcess": {
     "payLabel": "Come paga",

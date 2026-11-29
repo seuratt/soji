@@ -32,6 +32,7 @@ export async function CanApplyLive({ locale, section, slug }: { locale: string; 
       copy={{
         yes: t.raw("visitorYes") as string,
         no: t.raw("visitorNo") as string,
+        jobIn: t.raw("visitorJobIn") as string,
         similar: t.raw("similarTitle") as string,
         sections: { ai: t("sectionAi"), tech: t("sectionTech"), world: t("sectionWorld") },
       }}

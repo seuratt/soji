@@ -4,8 +4,9 @@ import { techCopy } from "@/lib/tech-jobs/copy";
 const en = {
   badge: "Worldwide Jobs",
   listTitle: "Jobs worldwide: remote, hybrid and on-site",
-  listMetaTitle: "Jobs worldwide — remote, hybrid and on-site",
-  listIntro: "Roles read from the companies' own career sites (Workday, Greenhouse, Lever and Ashby) in every country, checked at least every 2 days. You apply on the company's site.",
+  // Meta titles follow plan §2.2. The visible intro does not promise visa sponsorship until the visa filter exists (SEO-22).
+  listMetaTitle: "Jobs Worldwide with Visa Sponsorship — Hybrid, On-site & Remote",
+  listIntro: "Hybrid, on-site and remote jobs in every country, read from the companies' own career sites (Workday, Greenhouse, Lever and Ashby) and checked at least every 2 days. You apply on the company's site.",
   listHow: "Each role appears once, even when the company posts it on several sites or once per city. A role that disappears from the company's site is removed here.",
   mode: "Work mode",
   modes: { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" } as Record<string, string>,
@@ -18,10 +19,10 @@ const en = {
 };
 type WorldCopy = typeof en;
 const pt: WorldCopy = {
-  badge: "Vagas pelo mundo",
-  listTitle: "Vagas em todo o mundo: remotas, híbridas e presenciais",
-  listMetaTitle: "Vagas em todo o mundo — remotas, híbridas e presenciais",
-  listIntro: "Vagas lidas nos sites de carreiras das próprias empresas (Workday, Greenhouse, Lever e Ashby) em todos os países, verificadas pelo menos de 2 em 2 dias. A candidatura é feita no site da empresa.",
+  badge: "Vagas internacionais",
+  listTitle: "Vagas no exterior e internacionais: híbridas, presenciais e remotas",
+  listMetaTitle: "Vagas no exterior e internacionais — com visto, híbridas e presenciais",
+  listIntro: "Vagas híbridas, presenciais e remotas em todos os países, lidas nos sites de carreiras das próprias empresas (Workday, Greenhouse, Lever e Ashby) e verificadas pelo menos de 2 em 2 dias. A candidatura é feita no site da empresa.",
   listHow: "Cada vaga aparece uma só vez, mesmo quando a empresa a publica em vários sites ou uma vez por cidade. Uma vaga que desaparece do site da empresa sai daqui.",
   mode: "Tipo de trabalho",
   modes: { remote: "Remoto", hybrid: "Híbrido", onsite: "Presencial" },
@@ -33,10 +34,10 @@ const pt: WorldCopy = {
   remoteNote: "As vagas remotas abrem no Tech & Startups, com os países que cada uma aceita.",
 };
 const es: WorldCopy = {
-  badge: "Empleos en todo el mundo",
-  listTitle: "Empleos en todo el mundo: remotos, híbridos y presenciales",
-  listMetaTitle: "Empleos en todo el mundo — remotos, híbridos y presenciales",
-  listIntro: "Vacantes leídas en las webs de empleo de las propias empresas (Workday, Greenhouse, Lever y Ashby) en todos los países, revisadas al menos cada 2 días. Te postulas en la web de la empresa.",
+  badge: "Trabajos en el extranjero",
+  listTitle: "Trabajos en el extranjero: híbridos, presenciales y remotos",
+  listMetaTitle: "Trabajos en el extranjero — con visa, híbridos y presenciales",
+  listIntro: "Trabajos híbridos, presenciales y remotos en todos los países, leídos en las webs de empleo de las propias empresas (Workday, Greenhouse, Lever y Ashby) y revisados al menos cada 2 días. Te postulas en la web de la empresa.",
   listHow: "Cada vacante aparece una sola vez, aunque la empresa la publique en varias webs o una vez por ciudad. Si desaparece de la web de la empresa, sale de aquí.",
   mode: "Modalidad",
   modes: { remote: "Remoto", hybrid: "Híbrido", onsite: "Presencial" },
@@ -50,8 +51,8 @@ const es: WorldCopy = {
 
 export const WORLD_LIST_INDEXED = ["en", "pt", "es"];
 
-/** Short name in the site menu. */
-export const worldNavLabel = (locale: string) => (locale === "pt" ? "Vagas pelo mundo" : locale === "es" ? "Empleos en el mundo" : "Worldwide jobs");
+/** Short name in the site menu (plan §2.1: the words people search; the other site locales keep the English name). */
+export const worldNavLabel = (locale: string) => (locale === "pt" ? "Vagas internacionais" : locale === "es" ? "Trabajos en el extranjero" : "Worldwide jobs");
 
 export function worldCopy(locale: string) {
   const own = locale === "pt" ? pt : locale === "es" ? es : en;

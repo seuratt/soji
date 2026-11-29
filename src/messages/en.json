@@ -48,7 +48,7 @@
       "Apply directly"
     ],
     "orbitExitTitle": "Your next role starts here",
-    "title": "Remote expert jobs, paid by the hour",
+    "title": "Remote AI training jobs & expert work, paid hourly",
     "subtitle": "Hand-picked remote and freelance jobs paid by the hour: AI training, medicine, law, finance, engineering, writing and more, from Mercor, Micro1 and other platforms.",
     "searchPlaceholder": "Search by role, skill, or company",
     "searchButton": "Search jobs",
@@ -108,7 +108,7 @@
     "statsMedian": "Median listed pay"
   },
   "jobs": {
-    "title": "Remote jobs & freelance work",
+    "title": "AI training jobs: remote, paid hourly",
     "subtitle": "Remote roles paid by the hour, in AI training, evaluation and expert fields.",
     "searchPlaceholder": "Search by role, skill, or company",
     "searchButton": "Search",
@@ -429,10 +429,10 @@
     "back": "Back to jobs"
   },
   "seo": {
-    "homeTitle": "Remote Jobs Worldwide: Freelance & Expert Work | SOJI",
-    "homeDescription": "Hundreds of open remote jobs worldwide: freelance, part-time and expert work in AI, medicine, law, finance and more. Hourly pay shown, free.",
-    "jobsTitle": "Remote Jobs: Freelance & Part-Time by Pay, Country & Field",
-    "jobsDescription": "All open remote jobs from Mercor, Micro1 and more in one list. Filter by hourly pay, country, language and field.",
+    "homeTitle": "Remote AI Training Jobs & Expert Work, Paid Hourly | SOJI",
+    "homeDescription": "Remote AI training and expert jobs from Mercor, Micro1 and more, paid hourly. {count} open roles, pay shown, open to your country. Free.",
+    "jobsTitle": "AI Training Jobs: Remote, Hourly Pay by Field & Country",
+    "jobsDescription": "Every open AI training job from Mercor, Micro1 and more in one list: AI trainer, evaluator and expert roles, paid hourly. Filter by pay, country and field.",
     "blogTitle": "Remote Freelance Jobs Guides: Pay, Interviews & Scams",
     "blogDescription": "Independent guides to remote freelance work and AI training platforms: pay, interviews, scams and whether Mercor or Micro1 are legit.",
     "aboutTitle": "About: Independent Remote Jobs Board",

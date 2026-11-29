@@ -48,7 +48,7 @@
       "Direkt bewerben"
     ],
     "orbitExitTitle": "Hier beginnt Ihre nächste Rolle",
-    "title": "Remote-Jobs für Experten, nach Stunden bezahlt",
+    "title": "Remote KI-Training-Jobs und Expertenarbeit, pro Stunde bezahlt",
     "subtitle": "Handverlesene Remote- und Freelance-Jobs, stundenweise bezahlt: KI-Training, Medizin, Recht, Finanzen, Technik, Schreiben und mehr, von Mercor, Micro1 und anderen Plattformen.",
     "searchPlaceholder": "Suche nach Rolle, Fähigkeit oder Unternehmen",
     "searchButton": "Jobs suchen",
@@ -108,7 +108,7 @@
     "statsMedian": "Mittlere genannte Bezahlung"
   },
   "jobs": {
-    "title": "Remote-Jobs und Freelance-Arbeit",
+    "title": "KI-Training-Jobs: remote, pro Stunde bezahlt",
     "subtitle": "Stundenweise bezahlte Remote-Stellen in KI-Training, Bewertung und Expertenfeldern.",
     "searchPlaceholder": "Suche nach Rolle, Fähigkeit oder Unternehmen",
     "searchButton": "Suchen",
@@ -429,10 +429,10 @@
     "back": "Zurück zu den Stellen"
   },
   "seo": {
-    "homeTitle": "Remote-Jobs weltweit: Freelance und Expertenarbeit | SOJI",
-    "homeDescription": "Hunderte offene Remote-Jobs weltweit: Freelance-, Teilzeit- und Expertenarbeit in KI, Medizin, Recht, Finanzen und mehr. Stundenlohn angezeigt, kostenlos.",
-    "jobsTitle": "Remote-Jobs: Freelance und Teilzeit nach Gehalt, Land und Bereich",
-    "jobsDescription": "Alle offenen Remote-Jobs von Mercor, Micro1 und mehr in einer Liste. Filtern nach Stundenlohn, Land, Sprache und Bereich.",
+    "homeTitle": "Remote KI-Training-Jobs und Expertenarbeit, pro Stunde bezahlt | SOJI",
+    "homeDescription": "Remote-Jobs im KI-Training und für Experten von Mercor, Micro1 und mehr, pro Stunde bezahlt. {count} offene Stellen, Lohn angezeigt, offen für Ihr Land. Gratis.",
+    "jobsTitle": "KI-Training-Jobs: remote, nach Stundenlohn, Bereich und Land",
+    "jobsDescription": "Alle offenen KI-Training-Jobs von Mercor, Micro1 und mehr in einer Liste: Trainer, Bewerter und Experten, pro Stunde bezahlt. Filter nach Land und Bereich.",
     "blogTitle": "Ratgeber Remote-Freelance: Bezahlung, Bewerbung und Betrug",
     "blogDescription": "Unabhängige Ratgeber zu Remote-Freelance-Arbeit und KI-Training-Plattformen: Bezahlung, Bewerbung, Betrug und ob Mercor und Micro1 seriös sind.",
     "aboutTitle": "Über uns: Unabhängige Remote-Jobbörse",

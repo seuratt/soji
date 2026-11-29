@@ -33,12 +33,14 @@ export async function generateMetadata({
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "seo" });
   const social = socialImages();
+  // The meta description carries the live number of open roles (same figure as the hero stat).
+  const description = t("homeDescription", { count: (await getJobStats()).activeJobs });
   return {
     title: { absolute: t("homeTitle") },
-    description: t("homeDescription"),
+    description,
     alternates: pageAlternates(locale),
-    openGraph: { url: localizedUrl(locale), title: t("homeTitle"), description: t("homeDescription"), ...social.openGraph },
-    twitter: { title: t("homeTitle"), description: t("homeDescription"), ...social.twitter },
+    openGraph: { url: localizedUrl(locale), title: t("homeTitle"), description, ...social.openGraph },
+    twitter: { title: t("homeTitle"), description, ...social.twitter },
   };
 }
 

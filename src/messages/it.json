@@ -48,7 +48,7 @@
       "Candidati direttamente"
     ],
     "orbitExitTitle": "Il tuo prossimo ruolo parte da qui",
-    "title": "Lavoro da remoto per esperti, pagato a ore",
+    "title": "Lavori di addestramento IA e per esperti, da remoto, pagati a ore",
     "subtitle": "Offerte da remoto e freelance selezionate a mano, pagate a ore: addestramento di IA, medicina, diritto, finanza, ingegneria, scrittura e altro, da Mercor, Micro1 e altre piattaforme.",
     "searchPlaceholder": "Cerca per ruolo, competenza o azienda",
     "searchButton": "Cerca lavori",
@@ -108,7 +108,7 @@
     "statsMedian": "Paga mediana indicata"
   },
   "jobs": {
-    "title": "Lavori da remoto e freelance",
+    "title": "Lavori di addestramento IA: da remoto, pagati a ore",
     "subtitle": "Offerte da remoto pagate a ore, in addestramento di IA, valutazione e aree di competenza.",
     "searchPlaceholder": "Cerca per ruolo, competenza o azienda",
     "searchButton": "Cerca",
@@ -429,10 +429,10 @@
     "back": "Torna alle offerte"
   },
   "seo": {
-    "homeTitle": "Lavori da Remoto nel Mondo: Freelance ed Esperti | SOJI",
-    "homeDescription": "Centinaia di lavori da remoto aperti nel mondo: freelance, part-time e lavoro da esperto in IA, medicina, diritto, finanza e altro. Paga oraria, gratis.",
-    "jobsTitle": "Lavori da Remoto: Freelance e Part-Time per Paga, Paese e Area",
-    "jobsDescription": "Tutti i lavori da remoto aperti di Mercor, Micro1 e altri in un'unica lista. Filtra per paga oraria, paese, lingua e area.",
+    "homeTitle": "Lavori di addestramento IA e per esperti, da remoto, pagati a ore | SOJI",
+    "homeDescription": "Lavori da remoto di addestramento IA e per esperti di Mercor, Micro1 e altri, pagati a ore. {count} offerte aperte, paga indicata, aperte al tuo paese. Gratis.",
+    "jobsTitle": "Lavori di addestramento IA: da remoto, paga oraria",
+    "jobsDescription": "Tutte le offerte aperte di addestramento IA di Mercor, Micro1 e altri in un'unica lista: trainer, valutatori ed esperti, pagati a ore. Filtra per paese e area.",
     "blogTitle": "Guide al Lavoro Freelance da Remoto: Compensi, Colloqui e Truffe",
     "blogDescription": "Guide indipendenti sul lavoro freelance da remoto e sull'addestramento di IA: compensi, colloqui, truffe e se Mercor e Micro1 sono affidabili.",
     "aboutTitle": "Chi siamo: Sito Indipendente di Lavori da Remoto",

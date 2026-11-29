@@ -48,7 +48,7 @@
       "Postulez directement"
     ],
     "orbitExitTitle": "Votre prochain poste commence ici",
-    "title": "Emplois à distance pour experts, payés à l'heure",
+    "title": "Emplois d'entraînement d'IA et d'expert à distance, payés à l'heure",
     "subtitle": "Offres à distance et freelance sélectionnées à la main, payées à l'heure : entraînement d'IA, médecine, droit, finance, ingénierie, rédaction et plus, chez Mercor, Micro1 et d'autres plateformes.",
     "searchPlaceholder": "Rechercher par poste, compétence ou entreprise",
     "searchButton": "Rechercher",
@@ -108,7 +108,7 @@
     "statsMedian": "Paie médiane annoncée"
   },
   "jobs": {
-    "title": "Emplois à distance et missions freelance",
+    "title": "Emplois d'entraînement d'IA : à distance, payés à l'heure",
     "subtitle": "Offres à distance payées à l'heure, en entraînement d'IA, évaluation et domaines d'expertise.",
     "searchPlaceholder": "Rechercher par poste, compétence ou entreprise",
     "searchButton": "Rechercher",
@@ -429,10 +429,10 @@
     "back": "Retour aux offres"
   },
   "seo": {
-    "homeTitle": "Emplois à Distance dans le Monde : Freelance et Experts | SOJI",
-    "homeDescription": "Des centaines d'emplois à distance dans le monde : freelance, temps partiel et expert en IA, médecine, droit, finance. Taux horaire affiché, gratuit.",
-    "jobsTitle": "Emplois à Distance : Freelance et Temps Partiel par Salaire, Pays et Domaine",
-    "jobsDescription": "Tous les emplois à distance ouverts chez Mercor, Micro1 et plus dans une seule liste. Filtrez par salaire horaire, pays, langue et domaine.",
+    "homeTitle": "Emplois d'entraînement d'IA et d'expert à distance, payés à l'heure | SOJI",
+    "homeDescription": "Emplois à distance en entraînement d'IA et d'expert chez Mercor, Micro1 et d'autres, payés à l'heure. {count} offres ouvertes, taux affiché. Gratuit.",
+    "jobsTitle": "Emplois d'entraînement d'IA : à distance, payés à l'heure",
+    "jobsDescription": "Toutes les offres d'entraînement d'IA de Mercor, Micro1 et d'autres en une liste : entraîneur, évaluateur, expert, payés à l'heure. Filtrez par pays et domaine.",
     "blogTitle": "Guides du Freelance à Distance : Salaires, Entretiens et Arnaques",
     "blogDescription": "Guides indépendants sur le freelance à distance et l'entraînement d'IA : rémunération, entretiens, arnaques, et Mercor et Micro1 sont-ils fiables.",
     "aboutTitle": "À propos : Site Indépendant d'Emplois à Distance",

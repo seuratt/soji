@@ -48,7 +48,7 @@
       "Aplica ya"
     ],
     "orbitExitTitle": "Tu próximo empleo empieza aquí",
-    "title": "Trabajo remoto para expertos, pagado por hora",
+    "title": "Empleos de entrenador de IA y trabajo experto, remoto y pagado por hora",
     "subtitle": "Ofertas remotas y freelance seleccionadas a mano, pagadas por hora: entrenamiento de IA, medicina, derecho, finanzas, ingeniería, escritura y más, de Mercor, Micro1 y otras plataformas.",
     "searchPlaceholder": "Busca por puesto, habilidad o empresa",
     "searchButton": "Buscar empleos",
@@ -108,7 +108,7 @@
     "statsMedian": "Pago mediano anunciado"
   },
   "jobs": {
-    "title": "Empleos remotos y trabajo freelance",
+    "title": "Empleos de entrenador de IA: remoto, pago por hora",
     "subtitle": "Ofertas remotas pagadas por hora, en entrenamiento de IA, evaluación y áreas de especialista.",
     "searchPlaceholder": "Busca por puesto, habilidad o empresa",
     "searchButton": "Buscar",
@@ -429,10 +429,10 @@
     "back": "Volver a las vacantes"
   },
   "seo": {
-    "homeTitle": "Empleos Remotos en el Mundo: Freelance y Especialistas | SOJI",
-    "homeDescription": "Cientos de empleos remotos en el mundo: freelance, part-time y especialista en IA, medicina, derecho, finanzas. Pago por hora, gratis.",
-    "jobsTitle": "Empleos Remotos: Freelance y Part-Time por Pago, País y Área",
-    "jobsDescription": "Todos los empleos remotos abiertos de Mercor, Micro1 y más en una lista. Filtra por pago por hora, país, idioma y área.",
+    "homeTitle": "Empleos de entrenador de IA y trabajo experto, remoto y pagado por hora | SOJI",
+    "homeDescription": "Empleos remotos de entrenador de IA y de experto de Mercor, Micro1 y más, pagados por hora. {count} ofertas abiertas, pago visible, abiertas a tu país. Gratis.",
+    "jobsTitle": "Empleos de entrenador de IA: remoto, pago por hora",
+    "jobsDescription": "Todos los empleos abiertos de entrenador y evaluador de IA de Mercor, Micro1 y más en una sola lista, pagados por hora. Filtra por pago, país, idioma y área.",
     "blogTitle": "Guías de Trabajo Freelance Remoto: Pago, Entrevistas y Estafas",
     "blogDescription": "Guías independientes sobre trabajo freelance remoto y plataformas de entrenamiento de IA: pago, entrevistas, estafas y si Mercor y Micro1 son fiables.",
     "aboutTitle": "Acerca de: Bolsa Independiente de Empleos Remotos",

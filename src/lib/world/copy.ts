@@ -6,6 +6,8 @@ const en = {
   listTitle: "Jobs worldwide: remote, hybrid and on-site",
   // Meta titles follow plan §2.2; the intro names visa sponsorship because the list can filter on it (SEO-22).
   listMetaTitle: "Jobs Worldwide with Visa Sponsorship — Hybrid, On-site & Remote",
+  // While no open role offers sponsorship (QA final F-17), the title does not promise it (Q-D1-1 option b wording).
+  listMetaTitleNoVisa: "Jobs Worldwide — Hybrid, On-site & Remote",
   listMetaDescription: "Hybrid, on-site and remote jobs in every country, from the companies' own career sites and checked every 2 days. Filter by visa sponsorship, country and mode.",
   listIntro: "Hybrid, on-site and remote jobs in every country, including roles whose posting offers visa sponsorship, read from the companies' own career sites (Workday, Greenhouse, Lever and Ashby) and checked at least every 2 days. You apply on the company's site.",
   // Shown instead while no open role offers sponsorship (QA D4 F-6: e.g. right after deploy, before the cron backfill).
@@ -36,6 +38,7 @@ const pt: WorldCopy = {
   badge: "Vagas internacionais",
   listTitle: "Vagas no exterior e internacionais: híbridas, presenciais e remotas",
   listMetaTitle: "Vagas no exterior e internacionais — com visto, híbridas e presenciais",
+  listMetaTitleNoVisa: "Vagas no exterior e internacionais — híbridas, presenciais e remotas",
   listMetaDescription: "Vagas híbridas, presenciais e remotas em todos os países, dos sites de carreiras das empresas e verificadas de 2 em 2 dias. Filtra por visto, país e tipo.",
   listIntro: "Vagas híbridas, presenciais e remotas em todos os países, incluindo vagas cujo anúncio oferece visto, lidas nos sites de carreiras das próprias empresas (Workday, Greenhouse, Lever e Ashby) e verificadas pelo menos de 2 em 2 dias. A candidatura é feita no site da empresa.",
   listIntroNoVisa: "Vagas híbridas, presenciais e remotas em todos os países, lidas nos sites de carreiras das próprias empresas (Workday, Greenhouse, Lever e Ashby) e verificadas pelo menos de 2 em 2 dias. A candidatura é feita no site da empresa.",
@@ -62,6 +65,7 @@ const es: WorldCopy = {
   badge: "Trabajos en el extranjero",
   listTitle: "Trabajos en el extranjero: híbridos, presenciales y remotos",
   listMetaTitle: "Trabajos en el extranjero — con visa, híbridos y presenciales",
+  listMetaTitleNoVisa: "Trabajos en el extranjero — híbridos, presenciales y remotos",
   listMetaDescription: "Trabajos híbridos, presenciales y remotos en todos los países, de las webs de empleo de cada empresa y revisados cada 2 días. Filtra por visa, país y modalidad.",
   listIntro: "Trabajos híbridos, presenciales y remotos en todos los países, incluidos los que ofrecen visa en el anuncio, leídos en las webs de empleo de las propias empresas (Workday, Greenhouse, Lever y Ashby) y revisados al menos cada 2 días. Te postulas en la web de la empresa.",
   listIntroNoVisa: "Trabajos híbridos, presenciales y remotos en todos los países, leídos en las webs de empleo de las propias empresas (Workday, Greenhouse, Lever y Ashby) y revisados al menos cada 2 días. Te postulas en la web de la empresa.",

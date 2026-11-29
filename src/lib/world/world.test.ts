@@ -111,8 +111,8 @@ describe("Worldwide names (plan §2.1, SEO-04)", () => {
   it("the visible intro and meta name visa sponsorship now that the visa filter exists (SEO-22)", () => {
     for (const l of ["en", "pt", "es"]) for (const text of [worldCopy(l).listIntro, worldCopy(l).listMetaDescription]) expect(text).toMatch(/\bvisas?\b|\bvisto\b|sponsor/i);
   });
-  it("has visa-free intro and meta for when no open role offers sponsorship (QA D4 F-6)", () => {
-    for (const l of ["en", "pt", "es"]) for (const text of [worldCopy(l).listIntroNoVisa, worldCopy(l).listMetaDescriptionNoVisa]) expect(text).not.toMatch(/\bvisas?\b|\bvisto\b|sponsor|patroc/i);
+  it("has visa-free intro and meta for when no open role offers sponsorship (QA D4 F-6, QA final F-17)", () => {
+    for (const l of ["en", "pt", "es"]) for (const text of [worldCopy(l).listIntroNoVisa, worldCopy(l).listMetaDescriptionNoVisa, worldCopy(l).listMetaTitleNoVisa]) expect(text).not.toMatch(/\bvisas?\b|\bvisto\b|sponsor|patroc/i);
   });
   it("localizes the filter bar in FR/DE/IT/HI (QA D4 F-10)", () => {
     expect(worldCopy("fr").mode).toBe("Mode de travail");

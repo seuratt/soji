@@ -33,6 +33,10 @@ describe("pay against the market for Worldwide roles (QA D2 F-3)", () => {
     expect(pickMarket(markets, row({ area: "other" }))).toBeNull();
     expect(pickMarket(markets, row({ area: "sales" }))).toBeNull();
     expect(pickMarket(markets, row({ salaryMin: null }))).toBeNull();
+    // A US range on a Canadian role is another market's pay: no comparison, and it builds no CA market (QA final F-13).
+    const ca = buildMarkets([...many(6, { country: "CA", regions: ",NA,", salaryCurrency: "USD" })]);
+    expect(ca.size).toBe(0);
+    expect(pickMarket(markets, row({ country: "CA", regions: ",NA,", salaryCurrency: "USD" }))).toBeNull();
     // Monthly pay is its own market (4 roles: below MIN_N).
     expect(pickMarket(markets, row({ salaryPeriod: "month", salaryMin: 5500 }))).toBeNull();
   });

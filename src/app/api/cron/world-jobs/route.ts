@@ -4,6 +4,7 @@ import { worldEnabled } from "@/lib/world/db";
 import { mirrorRemote } from "@/lib/world/mirror";
 import { worldWorkdaySlice } from "@/lib/world/workday";
 import { backfillWorldSignalsFor } from "@/lib/world/signals";
+import { warmWorldPayMarkets } from "@/lib/world/pay-market";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -22,7 +23,9 @@ async function handle(req: Request) {
     // Visa, pay and office days for rows stored before those signals (or by an older extractor): up to 15 s per call until done.
     const signals = await backfillWorldSignalsFor(15_000);
     const workday = await worldWorkdaySlice(Math.max(20_000, 80_000 - (Date.now() - start)));
-    return NextResponse.json({ ok: true, mirror, signals, workday });
+    // Pay-against-the-market medians rebuilt here, off the role pages' request path (QA final F-15).
+    const markets = await warmWorldPayMarkets();
+    return NextResponse.json({ ok: true, mirror, signals, workday, markets });
   } catch (e) {
     console.error("[world-jobs] slice failed", e instanceof Error ? e.message.slice(0, 200) : "error");
     return NextResponse.json({ ok: false }, { status: 503 });

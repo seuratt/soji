@@ -88,7 +88,8 @@ const NEUTRAL = /\b(information (was |is )?not provided|evaluated separately|wil
 /**
  * A limitation that keeps sponsorship possible: "we aren't able to sponsor visas for every role and every candidate", "may not
  * be able to sponsor in every case", "not guaranteed for any role" (QA D4 F-2, lead decision). Such a
- * sentence is not a "no": it reads "yes" when it also makes the offer, and otherwise says nothing ("limited"). A limitation
+ * sentence is not a "no" and never a "yes": it says nothing by itself ("limited"), so an explicit offer elsewhere in the posting
+ * decides (QA final F-12: "visa sponsorship is not available for all positions" is no offer). A limitation
  * to one country ("we can sponsor visas to Germany; for any other country you need the right to work") stays a "no": the
  * signal does not know the role's country, and a badge on a US role for a German visa would mislead.
  */
@@ -104,10 +105,12 @@ export function visaSentence(sentence: string): SentenceVerdict {
   const s = raw.replace(NOT_NEGATION, " ");
   const offer = POSITIVE.test(s) && VISA_WORD.test(s);
   const limited = QUALIFIED.test(s);
-  // A negative claim wins, unless it is only a limitation ("not … every role"): then the sentence's own offer decides.
-  if (RIGHT_TO_WORK_REQUIRED.test(s)) return limited ? (offer ? "yes" : "limited") : "no";
+  // A negative claim wins, unless it is only a limitation ("not … every role"): then the sentence says nothing by itself.
+  if (RIGHT_TO_WORK_REQUIRED.test(s)) return limited ? "limited" : "no";
   if (!TOPIC.test(s) || OFF_TOPIC.test(s)) return null;
-  if (NEGATION.test(s)) return limited ? (offer ? "yes" : "limited") : "no";
+  // A limited sentence never says yes on its own, even when its words sound like an offer ("visa sponsorship is not available
+  // for all positions"; QA final F-12): the real offer comes in its own sentence ("We do sponsor visas!").
+  if (NEGATION.test(s)) return limited ? "limited" : "no";
   return offer ? "yes" : null;
 }
 

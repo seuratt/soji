@@ -125,6 +125,23 @@ export function hubIntro(f: HubFacts, t: HubT, locale: string): string {
   return parts.filter(Boolean).join(" ");
 }
 
+/** Words of a text, ignoring tokens that are only punctuation (French " : ", dashes). */
+export const wordCount = (text: string) => text.split(/\s+/).filter((w) => /[\p{L}\p{N}$]/u.test(w)).length;
+
+/**
+ * Answer block at the top of an AI hub (SEO-16): 40–60 words with live numbers and the date, the paragraph an assistant or a
+ * featured snippet can quote whole. `topic` is the hub's searched form ("AI training jobs for lawyers"). It also opens the
+ * hub's FAQPage.
+ */
+export function hubAnswer(f: HubFacts, t: HubT, locale: string, topic: string, now: Date = new Date()): string {
+  return [
+    t("answerOpen", { topic, date: date(f.updatedAt ?? now, locale), count: f.count }),
+    f.median !== null ? t("answerPay", { median: usd(f.median), lowest: usd(f.lowest!), highest: usd(f.highest!) }) : t("answerPayNone"),
+    t("answerWorldwide", { worldwide: f.worldwide }),
+    t("answerClose"),
+  ].join(" ");
+}
+
 /** Two or three questions answered with the hub's real numbers; a question without a number to give is left out. */
 export function hubFaq(f: HubFacts, t: HubT, locale: string): { q: string; a: string }[] {
   const out: { q: string; a: string }[] = [];

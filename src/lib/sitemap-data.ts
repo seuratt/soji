@@ -93,7 +93,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       entries(`freelance-calculator/${c.slug}`, { lastModified: new Date("2026-10-14"), changeFrequency: "monthly", priority: 0.6 }),
     ),
     // Static pages: no lastModified rather than a fake one.
-    ...["about", "privacy", "terms"].flatMap((p) =>
+    ...["about", "about/pedro-serra", "privacy", "terms"].flatMap((p) =>
       entries(p, { changeFrequency: "yearly", priority: 0.3 }),
     ),
   ];

@@ -10,8 +10,16 @@ import { PAGE_SIZE, parsePage, slicePage, totalPagesFor } from "@/lib/pagination
 import { localizedPath, pageAlternates } from "@/lib/seo";
 import { getArticleBySlug } from "@/lib/articles";
 import { everyRoleShowsHourlyPay } from "@/lib/hub-intro";
+import { hubSearchForm, hubTitle, hubVariant } from "@/lib/hub-search-forms";
+import { getExperimentConfig } from "@/lib/experiments";
 
 const withPage = (base: string, p: number) => (p === 1 ? base : `${base}/page/${p}`);
+
+/** Searched form of a field hub, with the e9 "AI training" / "AI trainer" variant on English hubs (SEO-14/15). */
+async function categoryForm(category: string, locale: string, name: string) {
+  const exp = (await getExperimentConfig().catch(() => null))?.["e9-hub-titles"];
+  return hubSearchForm("category", category, locale, name, hubVariant("category", category, locale, exp));
+}
 
 /** Resolve a `[n]` route param into a valid page (404 / redirect when not). */
 export function resolvePage(raw: string | undefined, locale: string, base: string) {
@@ -31,14 +39,17 @@ export async function categoryMetadata(locale: string, category: string, page: n
   const name = pick(data.category.name, locale);
   const pay = payParts(data.stats);
   const suffix = page > 1 ? ` — ${root("pageSuffix", { page })}` : "";
+  // The searched form ("AI training jobs for lawyers") leads the title, H1 and description (SEO-14).
+  const form = await categoryForm(category, locale, name);
+  const description = t("categoryMetaDescription", {
+    count: data.stats.count,
+    name,
+    pay: pay ? t("payRangeShort", pay) : t("payNone"),
+    companies: data.stats.companies.join(", "),
+  });
   return {
-    title: t("categoryMetaTitle", { name }) + suffix,
-    description: t("categoryMetaDescription", {
-      count: data.stats.count,
-      name,
-      pay: pay ? t("payRangeShort", pay) : t("payNone"),
-      companies: data.stats.companies.join(", "),
-    }),
+    title: (form ? hubTitle(form, locale) : t("categoryMetaTitle", { name })) + suffix,
+    description: form ? `${form}. ${description}` : description,
     alternates: pageAlternates(locale, withPage(`jobs/category/${category}`, page)),
     robots: data.indexable ? undefined : { index: false, follow: true },
   };
@@ -53,6 +64,7 @@ export async function CategoryView({ locale, category, page }: { locale: string;
   const t = await getTranslations({ locale, namespace: "browse" });
   const name = pick(data.category.name, locale);
   const base = `jobs/category/${category}`;
+  const form = await categoryForm(category, locale, name);
 
   // The introduction only appears on page 1 (later pages would repeat it).
   const paragraphs =
@@ -67,7 +79,8 @@ export async function CategoryView({ locale, category, page }: { locale: string;
     <JobListingView
       locale={locale}
       path={withPage(base, page)}
-      title={t("categoryH1", { name })}
+      title={form ?? t("categoryH1", { name })}
+      answerTopic={form ?? undefined}
       paragraphs={paragraphs}
       jobs={slicePage(data.jobs, page)}
       totalCount={data.jobs.length}

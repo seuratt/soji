@@ -39,6 +39,11 @@ import { describeLocation } from "@/lib/location";
 import { guidesForJob } from "@/lib/guides";
 import { verifiedWhen } from "@/lib/verified";
 import { singleCountrySlug } from "@/lib/alerts";
+import { aiJobExtras } from "@/lib/job-extras/extras";
+import { PayVsMarket } from "@/components/job-extras/pay-vs-market";
+import { CanApply } from "@/components/job-extras/can-apply";
+import { TrustBlock } from "@/components/job-extras/trust-block";
+import { JobFaq } from "@/components/job-extras/job-faq";
 
 // Cached for 5 minutes; publishing/archiving content purges it immediately.
 export const revalidate = 300;
@@ -194,6 +199,8 @@ export default async function JobDetailPage({
   // SOJI Pro popup on every "Apply" (spec POPUP_PRO_CANDIDATAR_2026-11-26); never blocks the form.
   const applyGate = await proApplyGate(locale);
   const applyJob = { ref: job.slug, title: job.translation?.title ?? job.slug };
+  // Pay against the market, "can I apply?", platform trust and the job FAQ (SEO-10..13).
+  const extras = await aiJobExtras({ ...job, title: job.translation?.title ?? job.slug }, locale);
 
   const jsonLd = {
     "@context": "https://schema.org/",
@@ -401,11 +408,17 @@ export default async function JobDetailPage({
             </div>
           </div>
 
+          <PayVsMarket locale={locale} {...extras.pay} />
+          <CanApply locale={locale} section="ai" slug={job.slug} {...extras.apply} />
+
           <div className="prose-article mt-10">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
               {job.translation?.description ?? ""}
             </ReactMarkdown>
           </div>
+
+          <TrustBlock locale={locale} data={extras.trust} />
+          <JobFaq locale={locale} items={extras.faq} />
 
           <div className="mt-12 rounded-2xl border border-accent/30 bg-accent-soft p-6">
             <h2 className="font-display text-lg font-semibold text-text">{t("alertTitle")}</h2>

@@ -32,7 +32,9 @@ import { pickShowcase } from "@/lib/showcase";
 import { clusterOf } from "@/lib/blog-clusters";
 import { estimateReadMinutes, extractHeadings, splitBeforeH2 } from "@/lib/content";
 import { LiveFacts } from "@/components/live-facts";
-import { factColumns, factPlatformsFor } from "@/lib/platform-article-facts";
+import { articleUnderTest, factColumns, factPlatformsFor } from "@/lib/platform-article-facts";
+import { AUTHOR, AUTHOR_PATH, authorPerson } from "@/lib/authors";
+import { AuthorAvatar } from "@/components/author-avatar";
 import { formatDate } from "@/lib/utils";
 import { articleHubBanner } from "@/lib/article-hubs";
 import { englishTitle } from "@/lib/job-collections";
@@ -204,6 +206,20 @@ export default async function ArticlePage({
     ? []
     : (await getPublishedArticles(locale)).filter((a) => a.slug !== slug && clusterOf(a.slug) === cluster).slice(0, 3);
 
+  // Author and reviewer (SEO-17): Pedro Serra, except on articles in the running merge/control tests (unchanged until 24/12).
+  const byAuthor = !articleUnderTest(slug);
+  const ta = await getTranslations("author");
+  const person = authorPerson(locale, ta("role"));
+  const reviewedJsonLd = byAuthor
+    ? {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        url: localizedUrl(locale, `blog/${slug}`),
+        name: article.translation?.title,
+        reviewedBy: person,
+        lastReviewed: article.updatedAt.toISOString(),
+      }
+    : null;
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -214,7 +230,7 @@ export default async function ArticlePage({
     datePublished: article.publishedAt.toISOString(),
     dateModified: article.updatedAt.toISOString(),
     image: socialImages(article.translation?.title, "Guide").openGraph.images[0].url,
-    author: { "@type": "Organization", name: AUTHOR_NAME, url: localizedUrl(locale, "about") + "#method" },
+    author: byAuthor ? person : { "@type": "Organization", name: AUTHOR_NAME, url: localizedUrl(locale, "about") + "#method" },
     publisher: {
       "@type": "Organization",
       name: SITE_NAME,
@@ -239,7 +255,7 @@ export default async function ArticlePage({
     <Container className="py-14 sm:py-20">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLdString(faqJsonLd ? [articleJsonLd, faqJsonLd] : articleJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString([articleJsonLd, ...(reviewedJsonLd ? [reviewedJsonLd] : []), ...(faqJsonLd ? [faqJsonLd] : [])]) }}
       />
       <nav className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-text-muted">
         <Link href="/blog" className="hover:text-text">
@@ -260,13 +276,26 @@ export default async function ArticlePage({
             {article.translation?.title}
           </h1>
 
-          <p className="mt-3 text-xs text-text-muted">
-            {t("byBefore")}{" "}
-            <Link href="/about#method" className="font-medium text-text hover:text-accent-strong">
-              {AUTHOR_NAME}
-            </Link>{" "}
-            · {t("updated")} {formatDate(article.updatedAt, locale)}
-          </p>
+          {byAuthor ? (
+            <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
+              <AuthorAvatar size={24} />
+              <span>
+                {ta("by")}{" "}
+                <Link href={`/${AUTHOR_PATH}`} className="font-medium text-text hover:text-accent-strong">
+                  {AUTHOR.name}
+                </Link>{" "}
+                · {ta("reviewed", { date: formatDate(article.updatedAt, locale) })}
+              </span>
+            </p>
+          ) : (
+            <p className="mt-3 text-xs text-text-muted">
+              {t("byBefore")}{" "}
+              <Link href="/about#method" className="font-medium text-text hover:text-accent-strong">
+                {AUTHOR_NAME}
+              </Link>{" "}
+              · {t("updated")} {formatDate(article.updatedAt, locale)}
+            </p>
+          )}
 
           {hubBanner && (
             <Link

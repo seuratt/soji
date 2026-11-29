@@ -11,19 +11,11 @@ import { HIGHLIGHT_REGIONS, listHighlightedTechJobs, listTechJobs, techFacetCoun
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { TECH_LIST_INDEXED, techCopy } from "@/lib/tech-jobs/copy";
 import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
+import { placeOnly } from "@/lib/tech-jobs/text";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ q?: string; page?: string; area?: string; region?: string }> };
-
-/** The card already says "Remote": keep only the place ("Remote - Canada" → "Canada"; a bare "Remote" → "Global"). */
-const placeOnly = (location: string) => {
-  let s = location.trim();
-  const paren = /^(fully\s+)?remote\s*\(([^)]*)\)$/i.exec(s);
-  if (paren) s = paren[2];
-  s = s.replace(/^(fully\s+)?remote\b\s*[-–—,:/|]*\s*/i, "").replace(/\s*[-–—,/|]\s*remote$/i, "").trim();
-  return s || "Global";
-};
 
 type CardJob = { id: string; slug: string; company: string; location: string; title: string; summary: string; lastSeenAt: Date };
 const card = (j: CardJob) => ({

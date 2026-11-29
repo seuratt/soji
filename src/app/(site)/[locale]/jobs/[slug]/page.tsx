@@ -15,6 +15,7 @@ import { jobPageTitle } from "@/lib/job-title";
 import { getExperimentConfig } from "@/lib/experiments";
 import { ProApplyLink } from "@/components/pro/pro-apply-link";
 import { proApplyGate } from "@/lib/pro/apply-gate";
+import { cleanMetaText } from "@/lib/job-meta";
 import { SaveJobButton } from "@/components/save-job-button";
 import { JobTrackButtons } from "@/components/app/job-track-buttons";
 import { CvCta } from "@/components/cv-cta";
@@ -71,9 +72,11 @@ export async function generateMetadata({
     return { title, robots: { index: false, follow: true }, alternates: pageAlternates(locale, `jobs/${slug}`) };
   }
 
+  // SEO-06: same summary, without doubled punctuation ("own., Remote" → "own, Remote"). The title is untouched (experiment E8).
+  const description = job.translation?.summary ? cleanMetaText(job.translation.summary) : undefined;
   return {
     title,
-    description: job.translation?.summary,
+    description,
     alternates: {
       ...pageAlternates(locale, `jobs/${slug}`),
       // Plain-text version of the role for AI assistants and text readers.
@@ -82,11 +85,11 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       title,
-      description: job.translation?.summary,
+      description,
       url: localizedUrl(locale, `jobs/${slug}`),
       images: [{ url: absoluteUrl(`/og/job/${slug}`), width: 1200, height: 630, alt: title }],
     },
-    twitter: { card: "summary_large_image", title, description: job.translation?.summary, images: [absoluteUrl(`/og/job/${slug}`)] },
+    twitter: { card: "summary_large_image", title, description, images: [absoluteUrl(`/og/job/${slug}`)] },
   };
 }
 

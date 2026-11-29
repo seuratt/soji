@@ -19,3 +19,13 @@ describe("deploy pings (SEO-32)", () => {
     expect(indexNowUrls(["jobs/new"])).toHaveLength(7);
   });
 });
+
+describe("D5 wave", () => {
+  it("pings the glossary and the Pay Index in every language", () => {
+    const d5 = DEPLOY_WAVES.find((w) => w.id === "seo-d5")!;
+    const urls = d5.groups.flatMap((g) => indexNowUrls(g.paths, g.locales));
+    expect(urls).toContain("https://hiring.sojistudio.com/glossary/rlhf");
+    expect(urls).toContain("https://hiring.sojistudio.com/hi/glossary");
+    expect(urls).toHaveLength(14 * 7);
+  });
+});

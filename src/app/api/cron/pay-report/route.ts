@@ -19,6 +19,8 @@ async function run(req: Request) {
     if (r.status === "created") {
       const { revalidatePath } = await import("next/cache");
       revalidatePath("/[locale]/reports", "layout");
+      const { notifyIndexNow } = await import("@/lib/indexnow");
+      void notifyIndexNow([`reports/ai-training-pay/${r.month}`, "reports"]);
     }
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {

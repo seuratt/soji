@@ -1,6 +1,7 @@
 import { notifyIndexNow } from "@/lib/indexnow";
 import { TECH_LIST_INDEXED } from "@/lib/tech-jobs/copy";
 import { WORLD_LIST_INDEXED } from "@/lib/world/copy";
+import { GLOSSARY } from "@/lib/glossary";
 
 /**
  * Pages whose content changed in an SEO wave (SEO-32). The first production start after a deploy tells IndexNow (Bing, Yandex…)
@@ -16,6 +17,12 @@ export const DEPLOY_WAVES: { id: string; groups: { paths: string[]; locales?: re
       { paths: ["jobs/tech-startups"], locales: TECH_LIST_INDEXED },
       { paths: ["jobs/worldwide"], locales: WORLD_LIST_INDEXED },
     ],
+  },
+  {
+    // D5: the glossary (index + 12 terms, every language) and the Pay Index, which now links the country pay pages. Country pages
+    // are not listed here because their indexing depends on live data; reports are pinged by the cron when an edition is written.
+    id: "seo-d5",
+    groups: [{ paths: ["glossary", ...GLOSSARY.map((t) => `glossary/${t.slug}`), "pay-index"] }],
   },
 ];
 

@@ -14,9 +14,28 @@ export function indexNowUrls(paths: string[], locales: readonly string[] = LIVE_
   return paths.flatMap((p) => locales.map((l) => localizedUrl(l, p)));
 }
 
-/** Fire-and-forget: never throws and never blocks the API response. Production only. */
+/** The live site's database names start with this Hostinger account prefix; local and rehearsal databases never do. */
+const LIVE_DB_PREFIX = "u226701972_";
+
+/**
+ * Pings run only on the live host: a production build AND the production site database. A local standalone smoke test
+ * (NODE_ENV=production against a rehearsal DB) must never tell IndexNow about production URLs (QA D1 F-8).
+ */
+export function isLiveHost(env: { NODE_ENV?: string; DATABASE_URL?: string } = process.env): boolean {
+  if (env.NODE_ENV !== "production") return false;
+  try {
+    return decodeURIComponent(new URL(env.DATABASE_URL ?? "").pathname.replace(/^\//, "")).startsWith(LIVE_DB_PREFIX);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Fire-and-forget: never throws and never blocks the API response. Live host only (isLiveHost), so every caller (deploy waves,
+ * job/article publish, the pay-report and early-access crons) is gated in one place.
+ */
 export async function notifyIndexNow(paths: string[], locales?: readonly string[]) {
-  if (process.env.NODE_ENV !== "production" || paths.length === 0) return;
+  if (!isLiveHost() || paths.length === 0) return;
   try {
     const urlList = indexNowUrls(paths, locales).slice(0, 10000);
     const res = await fetch("https://api.indexnow.org/indexnow", {

@@ -198,6 +198,13 @@ model LandingConversion {
   @@unique([day, landingType, source, event])
 }
 
+/// Monthly AI training pay report (SEO-31): one immutable snapshot per month ("YYYY-MM"); `data` is PayReportData (lib/pay-report.ts).
+model PayReport {
+  month     String   @id @db.VarChar(7)
+  data      Json
+  createdAt DateTime @default(now())
+}
+
 enum NewsletterStatus {
   DRAFT
   READY

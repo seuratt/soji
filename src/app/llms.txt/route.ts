@@ -8,6 +8,9 @@ import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { openTechCount } from "@/lib/tech-jobs/queries";
 import { worldEnabled } from "@/lib/world/db";
 import { openWorldCount } from "@/lib/world/queries";
+import { PAY_COUNTRIES, payByCountry, usd } from "@/lib/pay-index";
+import { GLOSSARY } from "@/lib/glossary";
+import { listPayReports } from "@/lib/pay-report";
 
 // Built at request time (needs the DB); cached at the edge for an hour.
 export const dynamic = "force-dynamic";
@@ -67,6 +70,25 @@ export async function GET(request: Request) {
   lines.push(`- [Blog and guides](${SITE_URL}/blog): how the platforms work, pay and application tips`);
   lines.push(`- [Tax calculator by country](${SITE_URL}/freelance-calculator): per-country pages for the US, UK, Brazil, Portugal, Spain, Mexico, Argentina, Colombia, Chile, Peru, Egypt, India, France, Germany, Italy, Canada and Nigeria`);
   lines.push(`- [About SOJI](${SITE_URL}/about)`);
+  lines.push("");
+  // SEO-32 (D5): pay by country (only countries with a published median) and the glossary.
+  const countryPay = PAY_COUNTRIES.map((c) => ({ c, pay: payByCountry(jobs, c.iso) })).filter((x) => x.pay.indexable && x.pay.overall);
+  if (countryPay.length) {
+    lines.push("## AI trainer pay by country");
+    for (const { c, pay } of countryPay) {
+      lines.push(`- [${new Intl.DisplayNames(["en"], { type: "region" }).of(c.iso)}](${SITE_URL}/pay/${c.slug}): median ${usd(pay.overall!.median)}/hour from ${pay.overall!.n} open roles with hourly pay that accept applicants there`);
+    }
+    lines.push("");
+  }
+  const reports = (await listPayReports().catch(() => [])).filter((r) => !r.preview);
+  if (reports.length) {
+    lines.push("## Monthly AI training pay reports");
+    for (const r of reports) lines.push(`- [AI training pay report, ${r.month}](${SITE_URL}/reports/ai-training-pay/${r.month}): dated snapshot by field, platform and applicant country; CSV at ${SITE_URL}/feed/pay-report/${r.month}.csv (CC BY 4.0)`);
+    lines.push("");
+  }
+  lines.push("## Glossary");
+  lines.push(`- [AI training glossary](${SITE_URL}/glossary): plain definitions of the terms in AI training job ads, each linked to the open roles that use it`);
+  for (const t of GLOSSARY) lines.push(`- [${t.text.en.name}](${SITE_URL}/glossary/${t.slug})`);
   lines.push("");
   if ((techOn && techCount !== null) || worldCount !== null) {
     lines.push("## Complementary sections");

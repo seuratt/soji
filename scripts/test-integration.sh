@@ -34,6 +34,7 @@ mysql_suite SOJI_APP147_TEST soji_app147_test src/lib/app/subscription-changes.i
 mysql_suite SOJI_TRANSITION_TEST soji_transition_test src/lib/app/transition.integration.test.ts
 mysql_suite SOJI_TECH_JOBS_TEST soji_tech_jobs_test src/lib/tech-jobs/tech-jobs.integration.test.ts
 mysql_suite SOJI_LANDING_TEST soji_landing_test src/lib/landing-conversion.integration.test.ts
+mysql_suite SOJI_D5_REPORT_TEST soji_d5_report_test src/lib/pay-report.integration.test.ts
 mysql_suite SOJI_TECH_WORKDAY_TEST soji_tech_workday_test src/lib/tech-jobs/workday/workday.integration.test.ts
 # Worldwide Jobs: a site database and its own world database.
 $MYSQL -e "DROP DATABASE IF EXISTS soji_world_test; CREATE DATABASE soji_world_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"

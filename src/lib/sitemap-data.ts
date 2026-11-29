@@ -22,6 +22,9 @@ import { hubIndexable } from "@/lib/hub-intro";
 import { worldLastChecked, worldVisaCountries } from "@/lib/world/queries";
 import { visaHubPath } from "@/lib/world/visa-copy";
 import { CITY_MIN_ROLES, cityCounts, cityHubPath } from "@/lib/tech-jobs/cities";
+import { PAY_COUNTRIES, payByCountry } from "@/lib/pay-index";
+import { GLOSSARY, rolesUsing } from "@/lib/glossary";
+import { listPayReports } from "@/lib/pay-report";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 type Entry = SitemapEntry;
@@ -156,6 +159,23 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         priority: 0.6,
       }),
     );
+  }
+
+  // Pay by country (SEO-26): only the countries whose median rests on at least MIN_N priced roles (the others are noindex).
+  for (const c of PAY_COUNTRIES) {
+    const pay = payByCountry(jobs, c.iso);
+    if (pay.indexable) out.push(...entries(`pay/${c.slug}`, { lastModified: pay.lastUpdated ?? undefined, changeFrequency: "weekly", priority: 0.7 }));
+  }
+
+  // Glossary (SEO-27): the index and every term, in every language (static definitions).
+  out.push(...entries("glossary", { changeFrequency: "monthly", priority: 0.6 }));
+  for (const t of GLOSSARY) out.push(...entries(`glossary/${t.slug}`, { lastModified: latest(rolesUsing(t, jobs).map((j) => j.updatedAt)), changeFrequency: "weekly", priority: 0.6 }));
+
+  // Monthly pay reports (SEO-31): final editions only (a local preview is noindex), and the index once one exists.
+  const reports = (await listPayReports()).filter((r) => !r.preview);
+  if (reports.length) {
+    out.push(...entries("reports", { lastModified: new Date(reports[0].asOf), changeFrequency: "monthly", priority: 0.6 }));
+    for (const r of reports) out.push(...entries(`reports/ai-training-pay/${r.month}`, { lastModified: new Date(r.asOf), changeFrequency: "yearly", priority: 0.6 }));
   }
 
   // Tech & Startups (spec §9/§15): only while the section is public. Listing in EN/PT/ES; role pages in English with a real description.

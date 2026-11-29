@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DEPLOY_WAVES, isLiveHost, pingDeployWaves } from "./deploy-pings";
-import { indexNowUrls } from "./indexnow";
+import { indexNowUrls, notifyIndexNow } from "./indexnow";
 
 describe("deploy pings (SEO-32)", () => {
   it("wave ids are unique and D1 pings the lists only in their indexed languages", () => {
@@ -34,5 +34,30 @@ describe("isLiveHost (QA D1 F-8)", () => {
   });
   it("pingDeployWaves does nothing (and touches no database) off the live host", async () => {
     expect(await pingDeployWaves()).toEqual([]);
+  });
+});
+
+describe("D5 wave", () => {
+  it("pings the glossary and the Pay Index in every language", () => {
+    const d5 = DEPLOY_WAVES.find((w) => w.id === "seo-d5")!;
+    const urls = d5.groups.flatMap((g) => indexNowUrls(g.paths, g.locales));
+    expect(urls).toContain("https://hiring.sojistudio.com/glossary/rlhf");
+    expect(urls).toContain("https://hiring.sojistudio.com/hi/glossary");
+    expect(urls).toHaveLength(14 * 7);
+  });
+});
+
+describe("every IndexNow ping passes the live-host gate", () => {
+  it("notifyIndexNow sends nothing from a production build on a local or rehearsal database", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DATABASE_URL", "mysql://root@127.0.0.1:3306/soji_tech_wd");
+    await notifyIndexNow(["reports/ai-training-pay/2026-11", "reports"]);
+    vi.stubEnv("DATABASE_URL", "mysql://u226701972_soji:pw@127.0.0.1:3306/soji_rehearsal");
+    await notifyIndexNow(["jobs/x"]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 });

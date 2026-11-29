@@ -1,6 +1,7 @@
-import { notifyIndexNow } from "@/lib/indexnow";
+import { isLiveHost, notifyIndexNow } from "@/lib/indexnow";
 import { TECH_LIST_INDEXED } from "@/lib/tech-jobs/copy";
 import { WORLD_LIST_INDEXED } from "@/lib/world/copy";
+import { GLOSSARY } from "@/lib/glossary";
 
 /**
  * Pages whose content changed in an SEO wave (SEO-32). The first production start after a deploy tells IndexNow (Bing, Yandex…)
@@ -17,25 +18,18 @@ export const DEPLOY_WAVES: { id: string; groups: { paths: string[]; locales?: re
       { paths: ["jobs/worldwide"], locales: WORLD_LIST_INDEXED },
     ],
   },
+  {
+    // D5: the glossary (index + 12 terms, every language) and the Pay Index, which now links the country pay pages. Country pages
+    // are not listed here because their indexing depends on live data; reports are pinged by the cron when an edition is written.
+    id: "seo-d5",
+    groups: [{ paths: ["glossary", ...GLOSSARY.map((t) => `glossary/${t.slug}`), "pay-index"] }],
+  },
 ];
 
 const marker = (id: string) => `indexnow:wave:${id}`;
 
-/** The live site's database names start with this Hostinger account prefix; local and rehearsal databases never do. */
-const LIVE_DB_PREFIX = "u226701972_";
-
-/**
- * Wave pings run only on the live host: a production build AND the production site database. A local standalone smoke test
- * (NODE_ENV=production against a rehearsal DB) must never tell IndexNow about production URLs (QA D1 F-8).
- */
-export function isLiveHost(env: { NODE_ENV?: string; DATABASE_URL?: string } = process.env): boolean {
-  if (env.NODE_ENV !== "production") return false;
-  try {
-    return decodeURIComponent(new URL(env.DATABASE_URL ?? "").pathname.replace(/^\//, "")).startsWith(LIVE_DB_PREFIX);
-  } catch {
-    return false;
-  }
-}
+// The live-host gate lives in indexnow.ts so every ping (waves, publish, crons) passes it; re-exported for existing callers.
+export { isLiveHost } from "@/lib/indexnow";
 
 /** Pings IndexNow for every wave not pinged yet. Never throws; only on the live host (isLiveHost). */
 export async function pingDeployWaves(): Promise<string[]> {

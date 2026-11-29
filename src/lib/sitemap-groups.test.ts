@@ -20,6 +20,8 @@ describe("sitemap groups", () => {
     expect(groupOf(`${B}/fr`)).toBe("pages-fr");
     expect(groupOf(`${B}/it/pay-index`)).toBe("pages-it");
     expect(groupOf(`${B}/freelance-calculator/portugal`)).toBe("pages-en");
+    expect(groupOf(`${B}/jobs/worldwide/visa-sponsorship/united-kingdom`)).toBe("visa-en");
+    expect(groupOf(`${B}/pt/jobs/worldwide/visa-sponsorship/germany`)).toBe("visa-pt");
   });
 
   it("keeps every URL exactly once across the groups", () => {
@@ -56,7 +58,7 @@ describe("sitemap groups", () => {
   });
 
   it("only accepts our own group names", () => {
-    for (const ok of ["jobs-pt", "blog-en", "lists-hi", "pages-de"]) expect(GROUP_NAME_RE.test(ok)).toBe(true);
+    for (const ok of ["jobs-pt", "blog-en", "lists-hi", "pages-de", "visa-es"]) expect(GROUP_NAME_RE.test(ok)).toBe(true);
     for (const bad of ["../etc/passwd", "jobs-xx", "jobs", "JOBS-pt", "jobs-pt.xml", "jobs-pt/../x", ""]) expect(GROUP_NAME_RE.test(bad)).toBe(false);
   });
 });

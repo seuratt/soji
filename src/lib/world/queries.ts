@@ -1,14 +1,15 @@
 import type { Prisma } from "@/generated/prisma-world";
 import { wdb } from "./db";
 import { gunz, WORK_MODES, type WorkMode } from "./store";
+import type { OfficeDayBucket } from "./filter-copy";
 
 export const WORLD_PAGE_SIZE = 30;
 /** Deepest page reachable by paging (filters reach the rest; the sitemap lists every role). */
 export const WORLD_MAX_PAGE = 500;
 
-export type WorldFilters = { q: string; mode?: WorkMode; country?: string; area?: string; region?: string; loc?: string };
+export type WorldFilters = { q: string; mode?: WorkMode; country?: string; area?: string; region?: string; loc?: string; visa?: "yes"; salary?: boolean; days?: OfficeDayBucket };
 
-const cardSelect = { id: true, slug: true, techSlug: true, title: true, company: true, location: true, workMode: true, salary: true, summary: true, postedAt: true, firstSeenAt: true, lastSeenAt: true } as const;
+const cardSelect = { id: true, slug: true, techSlug: true, title: true, company: true, location: true, workMode: true, salary: true, visa: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, officeDays: true, summary: true, postedAt: true, firstSeenAt: true, lastSeenAt: true } as const;
 
 export function worldWhere(f: WorldFilters): Prisma.WorldJobWhereInput {
   const term = f.q.trim().slice(0, 80);
@@ -23,6 +24,9 @@ export function worldWhere(f: WorldFilters): Prisma.WorldJobWhereInput {
     ...(f.mode && { workMode: f.mode }),
     ...(f.country && { country: f.country }),
     ...(f.area && { area: f.area }),
+    ...(f.visa && { visa: f.visa }),
+    ...(f.salary && { salaryMin: { not: null } }),
+    ...(f.days && { officeDays: f.days === "1-2" ? { in: [1, 2] } : f.days === "3" ? 3 : { gte: 4 } }),
     ...(and.length && { AND: and }),
   };
 }
@@ -51,7 +55,7 @@ export async function listWorldJobs(f: WorldFilters, page: number) {
   return { total, jobs, totalPages: Math.min(WORLD_MAX_PAGE, Math.max(1, Math.ceil(total / WORLD_PAGE_SIZE))) };
 }
 
-export type WorldFacets = { mode: Record<string, number>; country: { code: string; n: number }[]; area: Record<string, number>; region: Record<string, number> };
+export type WorldFacets = { mode: Record<string, number>; country: { code: string; n: number }[]; area: Record<string, number>; region: Record<string, number>; visa: number; salary: number; days: Record<OfficeDayBucket, number> };
 let facetCache: { at: number; v: WorldFacets } | null = null;
 
 /** Open roles per work mode, country (top 60), area and region, for the filter menus. Kept 10 minutes. */
@@ -59,12 +63,16 @@ export async function worldFacetCounts(): Promise<WorldFacets> {
   if (facetCache && Date.now() - facetCache.at < 600_000) return facetCache.v;
   const db = wdb();
   const where = { closedAt: null };
-  const [modes, countries, areas, regionRows] = await Promise.all([
+  const [modes, countries, areas, regionRows, visa, salary, dayRows] = await Promise.all([
     db.worldJob.groupBy({ by: ["workMode"], where, _count: true }),
     db.worldJob.groupBy({ by: ["country"], where: { ...where, country: { not: "" } }, _count: true, orderBy: { _count: { country: "desc" } }, take: 60 }),
     db.worldJob.groupBy({ by: ["area"], where, _count: true }),
     db.worldJob.groupBy({ by: ["regions"], where, _count: true }),
+    db.worldJob.count({ where: { ...where, visa: "yes" } }),
+    db.worldJob.count({ where: { ...where, salaryMin: { not: null } } }),
+    db.worldJob.groupBy({ by: ["officeDays"], where: { ...where, officeDays: { not: null } }, _count: true }),
   ]);
+  const dayCount = (ok: (n: number) => boolean) => dayRows.filter((r) => r.officeDays !== null && ok(r.officeDays)).reduce((n, r) => n + r._count, 0);
   const region: Record<string, number> = {};
   const ww = regionRows.filter((r) => r.regions.includes(",WW,")).reduce((n, r) => n + r._count, 0);
   for (const r of regionRows) for (const code of r.regions.split(",").filter(Boolean)) if (code !== "WW") region[code] = (region[code] ?? 0) + r._count;
@@ -75,6 +83,9 @@ export async function worldFacetCounts(): Promise<WorldFacets> {
     country: countries.map((c) => ({ code: c.country, n: c._count })),
     area: Object.fromEntries(areas.map((a) => [a.area, a._count])),
     region,
+    visa,
+    salary,
+    days: { "1-2": dayCount((n) => n <= 2), "3": dayCount((n) => n === 3), "4+": dayCount((n) => n >= 4) },
   };
   facetCache = { at: Date.now(), v };
   return v;
@@ -87,6 +98,31 @@ export async function worldLastChecked(): Promise<Date | null> {
   const r = await wdb().worldJob.aggregate({ where: { closedAt: null }, _max: { lastSeenAt: true } });
   lastChecked = { at: Date.now(), v: r._max.lastSeenAt };
   return lastChecked.v;
+}
+
+/** Hubs list at most this many roles; the rest are one click away in the filtered list. */
+export const VISA_HUB_LIMIT = 60;
+let visaCountryCache: { at: number; v: { code: string; n: number }[] } | null = null;
+
+/** Open roles whose posting offers visa sponsorship, per country (most first), for the hubs, their links and the sitemap. Kept 10 minutes. */
+export async function worldVisaCountries(): Promise<{ code: string; n: number }[]> {
+  if (visaCountryCache && Date.now() - visaCountryCache.at < 600_000) return visaCountryCache.v;
+  const rows = await wdb().worldJob.groupBy({ by: ["country"], where: { closedAt: null, visa: "yes", country: { not: "" } }, _count: true, orderBy: { _count: { country: "desc" } } });
+  const v = rows.map((r) => ({ code: r.country, n: r._count }));
+  visaCountryCache = { at: Date.now(), v };
+  return v;
+}
+
+/** One visa hub: newest roles in the country whose posting offers sponsorship, how many there are, their main areas and newest date. */
+export async function worldVisaHub(country: string) {
+  const where: Prisma.WorldJobWhereInput = { closedAt: null, visa: "yes", country };
+  const [total, jobs, areas, latest] = await Promise.all([
+    wdb().worldJob.count({ where }),
+    wdb().worldJob.findMany({ where, select: cardSelect, orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }], take: VISA_HUB_LIMIT }),
+    wdb().worldJob.groupBy({ by: ["area"], where, _count: true, orderBy: { _count: { area: "desc" } } }),
+    wdb().worldJob.aggregate({ where, _max: { lastSeenAt: true } }),
+  ]);
+  return { total, jobs, areas: areas.map((a) => ({ area: a.area, n: a._count })), updatedAt: latest._max.lastSeenAt };
 }
 
 /** One role with its description unpacked; null when unknown. */

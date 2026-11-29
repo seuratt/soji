@@ -75,6 +75,26 @@ const TABLES: { name: string; sql: string }[] = [
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
 ];
 
+/**
+ * Columns and indexes added to existing tables after launch, each guarded by information_schema so a step runs once. Same rule:
+ * add steps, never change one.
+ */
+const COLUMNS: { table: string; column: string; sql: string }[] = [
+  // SEO-21: visa sponsorship signal read from the description (src/lib/world/visa.ts): "yes" | "no" | NULL when it does not say.
+  { table: "WorldJob", column: "visa", sql: "ALTER TABLE `WorldJob` ADD COLUMN `visa` VARCHAR(4) NULL" },
+  // SEO-23: pay and office days read from the description (salary.ts, office-days.ts).
+  { table: "WorldJob", column: "salaryMin", sql: "ALTER TABLE `WorldJob` ADD COLUMN `salaryMin` DOUBLE NULL" },
+  { table: "WorldJob", column: "salaryMax", sql: "ALTER TABLE `WorldJob` ADD COLUMN `salaryMax` DOUBLE NULL" },
+  { table: "WorldJob", column: "salaryCurrency", sql: "ALTER TABLE `WorldJob` ADD COLUMN `salaryCurrency` VARCHAR(3) NULL" },
+  { table: "WorldJob", column: "salaryPeriod", sql: "ALTER TABLE `WorldJob` ADD COLUMN `salaryPeriod` VARCHAR(5) NULL" },
+  { table: "WorldJob", column: "officeDays", sql: "ALTER TABLE `WorldJob` ADD COLUMN `officeDays` TINYINT NULL" },
+  { table: "WorldJob", column: "signalsV", sql: "ALTER TABLE `WorldJob` ADD COLUMN `signalsV` TINYINT NULL" },
+];
+const INDEXES: { table: string; name: string; sql: string }[] = [
+  { table: "WorldJob", name: "WorldJob_closedAt_visa_country_idx", sql: "CREATE INDEX `WorldJob_closedAt_visa_country_idx` ON `WorldJob`(`closedAt`, `visa`, `country`)" },
+  { table: "WorldJob", name: "WorldJob_signalsV_idx", sql: "CREATE INDEX `WorldJob_signalsV_idx` ON `WorldJob`(`signalsV`)" },
+];
+
 export async function runWorldMigrations(): Promise<{ applied: string[]; skipped: string[] }> {
   const db = wdb();
   const applied: string[] = [];
@@ -84,6 +104,18 @@ export async function runWorldMigrations(): Promise<{ applied: string[]; skipped
     if (Number(rows[0]?.c ?? 0) > 0) { skipped.push(`world.${t.name}`); continue; }
     await db.$executeRawUnsafe(t.sql);
     applied.push(`world.${t.name}`);
+  }
+  for (const c of COLUMNS) {
+    const rows = await db.$queryRawUnsafe<{ c: bigint }[]>("SELECT COUNT(*) AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", c.table, c.column);
+    if (Number(rows[0]?.c ?? 0) > 0) { skipped.push(`world.${c.table}.${c.column}`); continue; }
+    await db.$executeRawUnsafe(c.sql);
+    applied.push(`world.${c.table}.${c.column}`);
+  }
+  for (const i of INDEXES) {
+    const rows = await db.$queryRawUnsafe<{ c: bigint }[]>("SELECT COUNT(*) AS c FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?", i.table, i.name);
+    if (Number(rows[0]?.c ?? 0) > 0) { skipped.push(`world.${i.name}`); continue; }
+    await db.$executeRawUnsafe(i.sql);
+    applied.push(`world.${i.name}`);
   }
   return { applied, skipped };
 }

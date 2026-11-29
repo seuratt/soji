@@ -10,6 +10,7 @@ export function groupOf(url: string): string {
   const rest = path.replace(LOCALE_RE, "") || "/";
   let kind = "pages";
   if (/^\/jobs\/tech-startups\/[^/]+$/.test(rest)) kind = "tech";
+  else if (/^\/jobs\/worldwide\/visa-sponsorship\//.test(rest)) kind = "visa";
   else if (/^\/jobs\/[^/]+$/.test(rest) && !/^\/jobs\/(new|search|tech-startups|worldwide)$/.test(rest)) kind = "jobs";
   else if (/^\/blog\/category\//.test(rest) || /^\/jobs\//.test(rest)) kind = "lists";
   else if (/^\/blog\/[^/]+$/.test(rest)) kind = "blog";
@@ -61,6 +62,6 @@ export function renderIndex(groups: Map<string, SitemapEntry[]>, origin = SITE_O
 }
 
 /** Group names are lowercase kind-locale only: anything else is not one of ours. */
-export const GROUP_NAME_RE = /^(jobs|blog|lists|pages|tech)-(en|pt|es|fr|de|it|hi)$/;
+export const GROUP_NAME_RE = /^(jobs|blog|lists|pages|tech|visa)-(en|pt|es|fr|de|it|hi)$/;
 /** Worldwide Jobs role pages: world-1, world-2… (40 000 URLs each). */
 export const WORLD_FILE_RE = /^world-([1-9]\d{0,2})$/;

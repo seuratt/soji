@@ -112,3 +112,23 @@ export function parseSelection(raw: string | string[] | undefined): ToolSelectio
   if (ids.length > 3) return { ids: ids.slice(0, 3), status: "tooMany", pair: null };
   return { ids, status: "ok", pair: ids.length === 2 ? pairSlugFor(ids[0], ids[1]) : null };
 }
+
+/**
+ * Corrections to the moved article's text where it contradicts a sourced fact (QA final F-6): it called Mercor's screening "a
+ * domain expert interview"; Mercor's own help page describes an AI interviewer (platform-process.ts). Applied when the text is
+ * shown on the comparison page, in EN/PT/ES (the languages the article exists in).
+ */
+export const COMPARE_EDITORIAL_FIXES: Record<string, [string, string][]> = {
+  "micro1-vs-mercor-which-platform-fits-your-profile": [
+    ["resume, a domain expert interview and work authorization", "resume, an AI interview (an AI interviewer asks role-specific questions) and work authorization"],
+    ["expect the domain expert interview to focus on your specialist knowledge", "expect an AI interviewer to ask role-specific questions about your specialist knowledge"],
+    ["currículo, entrevista de especialista e autorização de trabalho", "currículo, entrevista com IA (um entrevistador de IA faz perguntas sobre a função) e autorização de trabalho"],
+    ["conta com uma entrevista de especialista centrada no teu conhecimento especializado", "conta com uma entrevista com IA, com perguntas sobre a função e o teu conhecimento especializado"],
+    ["currículum, entrevista de experto y autorización de trabajo", "currículum, entrevista con IA (un entrevistador de IA hace preguntas sobre el puesto) y autorización de trabajo"],
+    ["espera que la entrevista de experto se centre en tus conocimientos especializados", "espera una entrevista con IA, con preguntas sobre el puesto y tus conocimientos especializados"],
+  ],
+};
+
+export function fixEditorial(slug: string, content: string): string {
+  return (COMPARE_EDITORIAL_FIXES[slug] ?? []).reduce((text, [from, to]) => text.split(from).join(to), content);
+}

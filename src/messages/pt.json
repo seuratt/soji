@@ -869,7 +869,6 @@
   },
   "platformPage": {
     "title": "{name}: vagas, quanto paga e como é a entrevista",
-    "metaDescription": "{name} na SOJI hoje: {count, plural, =0 {nenhuma vaga aberta} one {# vaga aberta} other {# vagas abertas}}, pagamento anunciado, como a {name} paga e como seleciona candidatos, com fontes.",
     "answerRoles": "A {date}, a SOJI lista {count, plural, one {# vaga aberta da {name}} other {# vagas abertas da {name}}}; {worldwide, plural, =0 {nenhuma aceita} one {# aceita} other {# aceitam}} candidatos de qualquer país.",
     "answerNoRoles": "A {date}, a SOJI não lista vagas abertas da {name}; os factos abaixo vêm das páginas de ajuda da própria {name}.",
     "answerPay": "O pagamento mediano anunciado é {median}/h (metade central {low}–{high}, n={n}).",
@@ -902,11 +901,20 @@
     "aInterviewAi": "Sim. As páginas de ajuda da própria {name} dizem que os candidatos fazem uma entrevista com IA.",
     "aInterviewAssessment": "As páginas de ajuda da própria {name} descrevem testes de competências e não mencionam entrevista.",
     "qRoles": "Quantas vagas da {name} estão abertas?",
-    "aRoles": "{count, plural, =0 {Nenhuma} one {# vaga} other {# vagas}} na SOJI a {date}. A SOJI verifica todos os anúncios diariamente e retira as vagas que fecham."
+    "aRoles": "{count, plural, =0 {Nenhuma} one {# vaga} other {# vagas}} na SOJI a {date}. A SOJI verifica todos os anúncios diariamente e retira as vagas que fecham.",
+    "metaLead": "{name} na SOJI hoje: {count, plural, =0 {nenhuma vaga aberta} one {# vaga aberta} other {# vagas abertas}}.",
+    "metaPay": "Pagamento mediano anunciado {median}/h (n={n}).",
+    "metaMethods": "A {name} paga por {methods}.",
+    "metaCadence": "Frequência de pagamento: {cadence}.",
+    "metaInterview": "Seleção: {interview}.",
+    "metaSources": "Cada facto liga às páginas de ajuda da própria {name}.",
+    "metaFree": "Candidatar-te pela SOJI é gratuito.",
+    "metaDaily": "Todos os anúncios são verificados diariamente.",
+    "aInterviewProject": "As páginas de ajuda da própria {name} dizem que alguns projetos podem exigir avaliações, exercícios de formação ou revisão de portefólio; não mencionam entrevista."
   },
   "compare": {
     "title": "{a} ou {b}: qual paga mais",
-    "metaDescription": "{a} ou {b}? As vagas abertas hoje, o pagamento anunciado, como cada uma paga e como seleciona candidatos, a partir dos anúncios da SOJI e das páginas das próprias plataformas.",
+    "metaDescription": "{a} ou {b}? Vagas abertas hoje, pagamento anunciado, como cada uma paga e seleciona, com dados da SOJI e das páginas das próprias plataformas.",
     "payMore": "A {winner} paga mais hoje: uma mediana de {mw}/h (n={nw}) contra {ml}/h da {loser} (n={nl}), nas vagas listadas na SOJI a {date}.",
     "paySame": "A {a} e a {b} pagam hoje quase o mesmo: uma mediana de {ma}/h (n={na}) e {mb}/h (n={nb}), nas vagas listadas na SOJI a {date}.",
     "payOnly": "Só a {has} tem hoje vagas com pagamento suficientes na SOJI para comparar: uma mediana de {m}/h (n={n}, {date}). {other}: dados insuficientes.",
@@ -1057,11 +1065,14 @@
     },
     "interview": {
       "ai-interview": "Entrevista com IA",
-      "assessment": "Testes de competências (sem entrevista mencionada)"
+      "assessment": "Testes de competências (sem entrevista mencionada)",
+      "project-evaluations": "Alguns projetos podem exigir avaliações (sem entrevista mencionada)"
     },
     "source": "Fonte: {host}, verificado a {date}",
     "applyAi": "As páginas de ajuda da própria {platform} dizem que a seleção é uma entrevista com IA.",
-    "applyAssessment": "As páginas de ajuda da própria {platform} descrevem testes de competências, sem mencionar entrevista."
+    "applyAssessment": "As páginas de ajuda da própria {platform} descrevem testes de competências, sem mencionar entrevista.",
+    "methodGiftCard": "cartão-presente",
+    "applyProject": "As páginas de ajuda da própria {platform} dizem que alguns projetos podem exigir avaliações, exercícios de formação ou revisão de portefólio."
   },
   "applyPrompt": {
     "question": "Candidataste-te a {role}?",

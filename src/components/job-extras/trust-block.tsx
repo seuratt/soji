@@ -18,11 +18,13 @@ type AiTrust = {
   cadence: string | null;
   review: { slug: string } | null;
   hub: string | null;
+  dataPage: string | null;
 };
 type CareersTrust = { kind: "careers"; company: string; ats: string; checked: string };
 
 export async function TrustBlock({ locale, data }: { locale: string; data: AiTrust | CareersTrust }) {
   const t = await getTranslations({ locale, namespace: "jobExtras" });
+  const tp = await getTranslations({ locale, namespace: "platformPage" });
   if (data.kind === "careers") {
     return (
       <section className="mt-6 rounded-2xl border border-line p-5" aria-labelledby="trust-block">
@@ -48,6 +50,9 @@ export async function TrustBlock({ locale, data }: { locale: string; data: AiTru
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {data.review && (
           <li><Link href={`/blog/${data.review.slug}`} className="font-medium text-accent-strong hover:underline">{t("trustReview", { platform: data.platform })} →</Link></li>
+        )}
+        {data.dataPage && (
+          <li><Link href={data.dataPage} className="font-medium text-accent-strong hover:underline">{tp("title", { name: data.platform })} →</Link></li>
         )}
         {data.hub && (
           <li><Link href={data.hub} className="font-medium text-accent-strong hover:underline">{t("trustHub", { platform: data.platform })} →</Link></li>

@@ -11,6 +11,15 @@ import { openWorldCount } from "@/lib/world/queries";
 import { PAY_COUNTRIES, payByCountry, usd } from "@/lib/pay-index";
 import { GLOSSARY } from "@/lib/glossary";
 import { listPayReports } from "@/lib/pay-report";
+import { PLATFORMS } from "@/lib/platforms";
+import { platformJobs, platformPageState } from "@/lib/platform-page";
+import { processFor } from "@/lib/platform-process";
+import { COMPARE_SLUGS, parsePair } from "@/lib/compare";
+import { APPLY_COUNTRIES, CAN_APPLY_BASE, canApplyData, canApplyPath } from "@/lib/can-i-apply";
+import { worldVisaCountries } from "@/lib/world/queries";
+import { countryName as visaCountryName, visaHubPath } from "@/lib/world/visa-copy";
+import { CITY_MIN_ROLES, cityCounts, cityHubPath } from "@/lib/tech-jobs/cities";
+import { hubIndexable } from "@/lib/hub-intro";
 
 // Built at request time (needs the DB); cached at the edge for an hour.
 export const dynamic = "force-dynamic";
@@ -72,6 +81,26 @@ export async function GET(request: Request) {
   lines.push(`- [About SOJI](${SITE_URL}/about)`);
   lines.push("");
   // SEO-32 (D5): pay by country (only countries with a published median) and the glossary.
+  // QA final F-14: every page type of the SEO waves, with live counts, only the indexed pages (same rules as the sitemap).
+  const platformPages = PLATFORMS.map((p) => ({ p, roles: platformJobs(jobs, p).length })).filter((x) => platformPageState(x.roles, processFor(x.p.id), false) === "index");
+  if (platformPages.length) {
+    lines.push("## AI training platforms");
+    lines.push(`- [All platforms side by side](${SITE_URL}/platforms): open roles, median pay, how each pays and how it screens candidates`);
+    for (const { p, roles } of platformPages) lines.push(`- [${p.name}](${SITE_URL}/platforms/${p.id}): ${roles} open roles on SOJI; payment and screening facts linked to ${p.name}'s own help pages`);
+    lines.push("");
+  }
+  lines.push("## Platform comparisons");
+  for (const slug of COMPARE_SLUGS) {
+    const [a, b] = parsePair(slug)!.platforms.map((x) => x.name);
+    lines.push(`- [${a} vs ${b}](${SITE_URL}/compare/${slug}): which pays more today, open roles, payment and screening side by side`);
+  }
+  lines.push(`- [Compare 2 or 3 platforms](${SITE_URL}/tools/compare-platforms): interactive tool, same data`);
+  lines.push("");
+  const applyPages = APPLY_COUNTRIES.map((c) => ({ c, d: canApplyData(jobs, c.iso) })).filter((x) => x.d.indexable);
+  lines.push("## Can I apply from my country?");
+  lines.push(`- [Can I apply from…?](${SITE_URL}${CAN_APPLY_BASE}): pick a country, see the open roles that accept it`);
+  for (const { c, d } of applyPages) lines.push(`- [${new Intl.DisplayNames(["en"], { type: "region" }).of(c.iso)}](${SITE_URL}${canApplyPath(c.slug)}): ${d.open} open roles accept applicants there`);
+  lines.push("");
   const countryPay = PAY_COUNTRIES.map((c) => ({ c, pay: payByCountry(jobs, c.iso) })).filter((x) => x.pay.indexable && x.pay.overall);
   if (countryPay.length) {
     lines.push("## AI trainer pay by country");
@@ -90,6 +119,22 @@ export async function GET(request: Request) {
   lines.push(`- [AI training glossary](${SITE_URL}/glossary): plain definitions of the terms in AI training job ads, each linked to the open roles that use it`);
   for (const t of GLOSSARY) lines.push(`- [${t.text.en.name}](${SITE_URL}/glossary/${t.slug})`);
   lines.push("");
+  // Visa sponsorship hubs and startup city hubs (D4): only those indexed (enough roles); a database error leaves them out.
+  const [visa, cities] = worldEnabled()
+    ? await Promise.all([worldVisaCountries().catch(() => []), techOn ? cityCounts().catch(() => []) : Promise.resolve([])])
+    : [[], []];
+  const visaHubs = visa.filter((v) => hubIndexable(v.n));
+  const cityHubs = cities.filter((x) => x.n >= CITY_MIN_ROLES && hubIndexable(x.n));
+  if (visaHubs.length) {
+    lines.push("## Visa sponsorship jobs by country");
+    for (const v of visaHubs) lines.push(`- [${visaCountryName(v.code, "en")}](${SITE_URL}${visaHubPath(v.code)}): ${v.n} open roles whose posting says the employer sponsors a visa`);
+    lines.push("");
+  }
+  if (cityHubs.length) {
+    lines.push("## Startup jobs by city");
+    for (const x of cityHubs) lines.push(`- [${x.city.name}](${SITE_URL}${cityHubPath(x.city.slug)}): ${x.n} roles at tech companies and startups, remote, hybrid and on-site`);
+    lines.push("");
+  }
   if ((techOn && techCount !== null) || worldCount !== null) {
     lines.push("## Complementary sections");
     if (techOn && techCount !== null) {

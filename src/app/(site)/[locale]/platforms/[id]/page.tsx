@@ -9,11 +9,13 @@ import { Link } from "@/i18n/navigation";
 import { toCardData } from "@/lib/job-collections";
 import { companySlug } from "@/lib/job-taxonomy";
 import { MIN_N, usd } from "@/lib/pay-index";
-import { PLATFORM_SITE, getPlatformPageData, platformAnswer, platformFaq, processLabels, type PlatformT } from "@/lib/platform-page";
-import { processRows, type ProcessT } from "@/lib/platform-process";
+import { PLATFORM_SITE, getPlatformPageData, platformAnswer, platformFaq, platformMeta, processLabels, type PlatformT } from "@/lib/platform-page";
+import { lastChecked, processRows, type ProcessT } from "@/lib/platform-process";
 import { listFormat } from "@/lib/job-extras/extras";
 import { pairsFor } from "@/lib/compare";
-import { breadcrumbJsonLd, jsonLdString, localizedUrl, pageAlternates } from "@/lib/seo";
+import { AuthorByline } from "@/components/author-byline";
+import { reviewedPageJsonLd } from "@/lib/authors";
+import { breadcrumbJsonLd, indexAlternates, jsonLdString, localizedUrl } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
 
 // Same freshness as /platforms and the Pay Index: roles and pay change through the day.
@@ -31,12 +33,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { locale, id } = await params;
   const data = await getPlatformPageData(id, locale);
   if (!data) return {};
-  const t = await getTranslations({ locale, namespace: "platformPage" });
+  const [t, tp] = await Promise.all([getTranslations({ locale, namespace: "platformPage" }), getTranslations({ locale, namespace: "platformProcess" })]);
   const name = data.platform.name;
+  const labels = processLabels(data.process, tp as unknown as ProcessT, listFormat(locale, "disjunction"));
+  const input = { name, date: "", roles: data.jobs.length, worldwide: data.facts.worldwide, stat: data.stat, process: data.process, labels };
   return {
     title: t("title", { name }),
-    description: t("metaDescription", { name, count: data.jobs.length }),
-    alternates: pageAlternates(locale, `platforms/${id}`),
+    description: platformMeta(input, t as unknown as PlatformT),
+    // A noindex page (review only: Toloka, Remotasks in production) keeps its canonical but lists no hreflang (QA final F-5).
+    alternates: indexAlternates(locale, `platforms/${id}`, data.state === "index"),
     robots: data.state === "index" ? undefined : { index: false, follow: true },
   };
 }
@@ -66,7 +71,11 @@ export default async function PlatformPage({ params }: { params: Params }) {
   const hasPay = !!stat && stat.n >= MIN_N;
   const url = localizedUrl(locale, `platforms/${id}`);
 
+  // Author and reviewer (SEO-17, QA final F-3): the reviewed date is the last check of the sourced facts on the page.
+  const ta = await getTranslations("author");
+  const reviewed = lastChecked([process]) ?? data.lastUpdated ?? new Date();
   const jsonLd = [
+    reviewedPageJsonLd(locale, ta("role"), url, t("title", { name }), reviewed),
     {
       "@context": "https://schema.org",
       "@type": "Organization",
@@ -97,6 +106,7 @@ export default async function PlatformPage({ params }: { params: Params }) {
           <CompanyLogo company={name} />
           <h1 className="font-display text-3xl font-semibold leading-tight text-text sm:text-4xl">{t("title", { name })}</h1>
         </div>
+        <AuthorByline locale={locale} reviewed={reviewed} />
         <p className="mt-5 text-lg font-medium leading-relaxed text-text">{answer}</p>
         {review && (
           <p className="mt-4 text-sm">

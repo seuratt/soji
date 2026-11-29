@@ -86,7 +86,8 @@ export function platformFaq(a: AnswerInput, t: PlatformT): { q: string; a: strin
     out.push({ q: t("qMethods", { name: a.name }), a: [t("aMethods", { name: a.name, methods: a.labels.methods }), a.labels.cadence ? t("aCadence", { cadence: a.labels.cadence }) : ""].filter(Boolean).join(" ") });
   }
   if (a.process.interview) {
-    out.push({ q: t("qInterview", { name: a.name }), a: t(a.process.interview.value === "ai-interview" ? "aInterviewAi" : "aInterviewAssessment", { name: a.name }) });
+    const key = { "ai-interview": "aInterviewAi", assessment: "aInterviewAssessment", "project-evaluations": "aInterviewProject" }[a.process.interview.value];
+    out.push({ q: t("qInterview", { name: a.name }), a: t(key, { name: a.name }) });
   }
   out.push({ q: t("qRoles", { name: a.name }), a: t("aRoles", { count: a.roles, date: a.date }) });
   return out;
@@ -116,4 +117,37 @@ export function processLabels(process: PlatformProcess, t: ProcessT, list: (item
     cadence: rows.find((r) => r.key === "cadence")?.value,
     interview: rows.find((r) => r.key === "interview")?.value,
   };
+}
+
+export const META_MIN = 140;
+export const META_MAX = 160;
+
+/**
+ * Meta description built only from what the page shows (QA final F-4): today's roles, then listed pay when the Pay Index has
+ * enough roles, then the sourced payment / screening facts, then true general sentences (free to apply, checked daily). Of
+ * all orderly selections that start with the roles sentence, the one that keeps the most important parts within 140–160
+ * characters wins; if none reaches 140, the longest one up to 160.
+ */
+export function platformMeta(a: AnswerInput, t: PlatformT): string {
+  const lead = t("metaLead", { name: a.name, count: a.roles });
+  const optional = [
+    a.stat && a.stat.n >= MIN_N ? t("metaPay", { median: usd(a.stat.median), n: a.stat.n }) : "",
+    a.labels.methods ? t("metaMethods", { name: a.name, methods: a.labels.methods }) : "",
+    a.labels.interview ? t("metaInterview", { interview: a.labels.interview }) : "",
+    a.labels.cadence ? t("metaCadence", { cadence: a.labels.cadence }) : "",
+    a.labels.methods || a.labels.interview || a.labels.cadence ? t("metaSources", { name: a.name }) : "",
+    t("metaFree"),
+    t("metaDaily"),
+  ].filter(Boolean);
+  let best: { text: string; score: number; inRange: boolean } | null = null;
+  for (let mask = 0; mask < 1 << optional.length; mask++) {
+    const picked = optional.filter((_, i) => mask & (1 << i));
+    const text = [lead, ...picked].join(" ");
+    if (text.length > META_MAX) continue;
+    // Earlier parts weigh more: bit i of the mask counts 2^(n-1-i).
+    const score = optional.reduce((acc, _, i) => acc + (mask & (1 << i) ? 2 ** (optional.length - 1 - i) : 0), 0);
+    const inRange = text.length >= META_MIN;
+    if (!best || (inRange && !best.inRange) || (inRange === best.inRange && (inRange ? score > best.score : text.length > best.text.length))) best = { text, score, inRange };
+  }
+  return best?.text ?? lead;
 }

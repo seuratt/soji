@@ -9,8 +9,10 @@ import { parsePair, payAnswer, type CompareSide, type CompareT } from "@/lib/com
 import { getCompareData } from "@/lib/compare-data";
 import { CompareTable } from "@/components/compare-table";
 import { processLabels } from "@/lib/platform-page";
-import { type ProcessT } from "@/lib/platform-process";
+import { lastChecked, type ProcessT } from "@/lib/platform-process";
 import { listFormat } from "@/lib/job-extras/extras";
+import { AuthorByline } from "@/components/author-byline";
+import { reviewedPageJsonLd } from "@/lib/authors";
 import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl, pageAlternates } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
 
@@ -72,7 +74,11 @@ export default async function ComparePage({ params }: { params: Params }) {
 
   const url = localizedUrl(locale, `compare/${parsed.canonical}`);
   const title = t("title", { a: A.platform.name, b: B.platform.name });
+  // Author and reviewer (SEO-17, QA final F-3): the reviewed date is the last check of the sourced facts on the page.
+  const ta = await getTranslations("author");
+  const reviewed = lastChecked(sides.map((s) => s.process)) ?? data.lastUpdated ?? new Date();
   const jsonLd = [
+    reviewedPageJsonLd(locale, ta("role"), url, title, reviewed),
     breadcrumbJsonLd([
       { name: "SOJI", url: localizedUrl(locale) },
       { name: tl("h1"), url: localizedUrl(locale, "platforms") },
@@ -93,6 +99,7 @@ export default async function ComparePage({ params }: { params: Params }) {
       </Link>
       <div className="mt-6 max-w-3xl">
         <h1 className="font-display text-3xl font-semibold leading-tight text-text sm:text-4xl">{title}</h1>
+        <AuthorByline locale={locale} reviewed={reviewed} />
         <p className="mt-5 text-lg font-medium leading-relaxed text-text">{answer}</p>
       </div>
 
@@ -114,11 +121,11 @@ export default async function ComparePage({ params }: { params: Params }) {
         </ul>
       </section>
 
-      {data.moved?.translation?.content && (
+      {data.editorial && (
         <section className="mt-16 max-w-3xl" aria-labelledby="compare-guide">
-          <h2 id="compare-guide" className="font-display text-2xl font-semibold text-text">{t("guideTitle", { title: data.moved.translation.title })}</h2>
+          <h2 id="compare-guide" className="font-display text-2xl font-semibold text-text">{t("guideTitle", { title: data.editorial.title })}</h2>
           <div className="prose-article mt-6">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{data.moved.translation.content}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{data.editorial.content}</ReactMarkdown>
           </div>
         </section>
       )}

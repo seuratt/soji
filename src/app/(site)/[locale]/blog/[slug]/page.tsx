@@ -34,8 +34,8 @@ import { clusterOf } from "@/lib/blog-clusters";
 import { estimateReadMinutes, extractHeadings, splitBeforeH2 } from "@/lib/content";
 import { LiveFacts } from "@/components/live-facts";
 import { articleUnderTest, factColumns, factPlatformsFor } from "@/lib/platform-article-facts";
-import { AUTHOR, AUTHOR_PATH, authorPerson } from "@/lib/authors";
-import { AuthorAvatar } from "@/components/author-avatar";
+import { authorPerson } from "@/lib/authors";
+import { AuthorByline } from "@/components/author-byline";
 import { formatDate } from "@/lib/utils";
 import { articleHubBanner } from "@/lib/article-hubs";
 import { englishTitle } from "@/lib/job-collections";
@@ -284,16 +284,7 @@ export default async function ArticlePage({
           </h1>
 
           {byAuthor ? (
-            <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
-              <AuthorAvatar size={24} />
-              <span>
-                {ta("by")}{" "}
-                <Link href={`/${AUTHOR_PATH}`} className="font-medium text-text hover:text-accent-strong">
-                  {AUTHOR.name}
-                </Link>{" "}
-                · {ta("reviewed", { date: formatDate(article.updatedAt, locale) })}
-              </span>
-            </p>
+            <AuthorByline locale={locale} reviewed={article.updatedAt} />
           ) : (
             <p className="mt-3 text-xs text-text-muted">
               {t("byBefore")}{" "}

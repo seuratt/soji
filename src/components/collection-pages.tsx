@@ -9,7 +9,7 @@ import { pickLoc } from "@/lib/job-roles";
 import { clipWords } from "@/lib/job-meta";
 import { companyIntro, pick } from "@/lib/job-taxonomy";
 import { PAGE_SIZE, parsePage, slicePage, totalPagesFor } from "@/lib/pagination";
-import { localizedPath, pageAlternates } from "@/lib/seo";
+import { indexAlternates, localizedPath } from "@/lib/seo";
 import { getArticleBySlug } from "@/lib/articles";
 import { everyRoleShowsHourlyPay } from "@/lib/hub-intro";
 import { hubSearchForm, hubTitle, hubVariant } from "@/lib/hub-search-forms";
@@ -55,7 +55,7 @@ export async function categoryMetadata(locale: string, category: string, page: n
   return {
     title: (form ? hubTitle(form, locale) : t("categoryMetaTitle", { name })) + suffix,
     description: form ? `${form}. ${description}` : description,
-    alternates: pageAlternates(locale, withPage(`jobs/category/${category}`, page)),
+    alternates: indexAlternates(locale, withPage(`jobs/category/${category}`, page), data.indexable),
     robots: data.indexable ? undefined : { index: false, follow: true },
   };
 }
@@ -139,7 +139,7 @@ export async function roleMetadata(locale: string, role: string, page: number): 
       : everyRoleShowsHourlyPay(data.jobs) && data.tech.length === 0
         ? t("metaDescription", { count: data.stats.count, name, pay: pay ? `${tb("payRange", pay)} ` : "" })
         : t("metaDescriptionNoHourly", { count: total, name }),
-    alternates: pageAlternates(locale, withPage(`jobs/role/${role}`, page)),
+    alternates: indexAlternates(locale, withPage(`jobs/role/${role}`, page), data.indexable),
     robots: data.indexable ? undefined : { index: false, follow: true },
   };
 }
@@ -246,7 +246,7 @@ export async function companyMetadata(locale: string, company: string, page: num
       company: data.company,
       pay: pay ? t("payRangeShort", pay) : t("payNone"),
     }),
-    alternates: pageAlternates(locale, withPage(`jobs/company/${company}`, page)),
+    alternates: indexAlternates(locale, withPage(`jobs/company/${company}`, page), data.indexable),
     robots: data.indexable ? undefined : { index: false, follow: true },
   };
 }

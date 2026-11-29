@@ -51,7 +51,8 @@ describe("platform data pages (SEO-19)", () => {
     const t = tr("en", "platformPage") as unknown as PlatformT;
     expect(platformFaq(input("mercor", "en", 12, 7), t).map((f) => f.q)).toEqual(["How much does Mercor pay?", "How does Mercor pay?", "Does Mercor have an interview?", "How many Mercor roles are open?"]);
     expect(platformFaq(input("micro1", "en", 4, 3), t).map((f) => f.q)).toEqual(["Does Micro1 have an interview?", "How many Micro1 roles are open?"]);
-    expect(platformFaq(input("appen", "en", 0, 0), t)[0].a).toBe("Appen's own help pages say it pays through PayPal or local bank transfer or Airtm or SWIFT transfer or Payoneer. Pay cadence: Monthly.");
+    expect(platformFaq(input("appen", "en", 0, 0), t)[0].a).toBe("Appen's own help pages say it pays through PayPal or local bank transfer or Airtm or SWIFT transfer or Payoneer or gift card. Pay cadence: Monthly.");
+    expect(platformFaq(input("handshake-ai", "en", 0, 0), t).find((f) => f.q === "Does Handshake AI have an interview?")?.a).toMatch(/some projects may require evaluations/);
   });
 
   it("renders every platform in all 7 languages without missing keys", () => {
@@ -73,5 +74,36 @@ describe("platform data pages (SEO-19)", () => {
     expect(reviewFor(articles, getPlatform("mercor")!, "pt")?.slug).toBe("mercor-e-confiavel-golpe");
     expect(reviewFor(articles, getPlatform("mercor")!, "de")?.slug).toBe("is-mercor-legit-what-to-check-before-you-apply");
     expect(reviewFor(articles, getPlatform("outlier")!, "en")).toBeNull();
+  });
+});
+
+/* ---------------- meta description (QA final F-4) ---------------- */
+
+import { META_MAX, META_MIN, platformMeta } from "./platform-page";
+
+describe("platform meta description", () => {
+  it("promises only what the page has", () => {
+    const t = tr("en", "platformPage") as unknown as PlatformT;
+    const appen = platformMeta(input("appen", "en", 0, 0), t);
+    expect(appen).not.toMatch(/listed pay|Screening/);
+    expect(appen).toContain("no open roles");
+    const prolific = platformMeta(input("prolific", "en", 0, 0), t);
+    expect(prolific).not.toMatch(/Screening|Median/);
+    expect(platformMeta(input("mercor", "en", 49, 10), t)).toMatch(/^Mercor on SOJI today: 49 open roles\. Median listed pay \$115\/h \(n=10\)\./);
+  });
+  it("is 140–160 characters for every indexed platform page, with and without roles, in all 7 languages", () => {
+    for (const locale of Object.keys(MESSAGES) as L[]) {
+      const t = tr(locale, "platformPage") as unknown as PlatformT;
+      for (const p of PLATFORMS) {
+        for (const [roles, n] of p.company ? [[49, 10], [1, 0], [0, 0]] : [[0, 0]]) {
+          // Review-only pages (Remotasks, Toloka in production) are noindex: their meta is not shown in search.
+          if (platformPageState(roles, processFor(p.id), false) !== "index") continue;
+          const meta = platformMeta(input(p.id, locale, roles, n), t);
+          expect(meta.length, `${locale}/${p.id}/${roles}: ${meta}`).toBeGreaterThanOrEqual(META_MIN);
+          expect(meta.length, `${locale}/${p.id}/${roles}: ${meta}`).toBeLessThanOrEqual(META_MAX);
+          expect(meta).not.toMatch(/[{}]|platformPage\./);
+        }
+      }
+    }
   });
 });

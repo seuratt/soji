@@ -116,3 +116,31 @@ describe("compare-platforms tool selection", () => {
     expect(parseSelection(["mercor", "micro1", "outlier", "appen"])).toMatchObject({ ids: ["mercor", "micro1", "outlier"], status: "tooMany", pair: null });
   });
 });
+
+/* ---------------- QA final F-6 / F-7 ---------------- */
+
+import { COMPARE_EDITORIAL_FIXES, fixEditorial } from "./compare";
+
+describe("comparison page copy", () => {
+  it("keeps every meta description at 140–160 characters for the 10 pairs in 7 languages", () => {
+    for (const locale of Object.keys(MESSAGES) as (keyof typeof MESSAGES)[]) {
+      const t = tFor(locale);
+      for (const slug of COMPARE_SLUGS) {
+        const [a, b] = parsePair(slug)!.platforms.map((p) => p.name);
+        const meta = t("metaDescription", { a, b });
+        expect(meta.length, `${locale}/${slug}: ${meta}`).toBeGreaterThanOrEqual(140);
+        expect(meta.length, `${locale}/${slug}: ${meta}`).toBeLessThanOrEqual(160);
+      }
+    }
+  });
+  it("replaces the moved article's 'domain expert interview' with the sourced AI interview, in EN/PT/ES", () => {
+    const slug = "micro1-vs-mercor-which-platform-fits-your-profile";
+    const en = "**Mercor** uses a shared set of steps across listings: resume, a domain expert interview and work authorization. With Mercor, expect the domain expert interview to focus on your specialist knowledge.";
+    expect(fixEditorial(slug, en)).not.toMatch(/domain expert interview/);
+    expect(fixEditorial(slug, en)).toContain("an AI interview");
+    expect(fixEditorial(slug, "A Mercor usa um conjunto de passos partilhado entre vagas: currículo, entrevista de especialista e autorização de trabalho.")).toContain("entrevista com IA");
+    expect(fixEditorial(slug, "Con Mercor, espera que la entrevista de experto se centre en tus conocimientos especializados.")).toContain("entrevista con IA");
+    expect(fixEditorial("other-article", en)).toBe(en);
+    expect(Object.keys(COMPARE_EDITORIAL_FIXES)).toEqual(["micro1-vs-mercor-which-platform-fits-your-profile"]);
+  });
+});

@@ -6,7 +6,7 @@ import { eligibility } from "./job-facets";
 import { platformFacts } from "./platform-facts";
 import { vsFacts, vsPlatformsOf } from "./vs-facts";
 import { processFor } from "./platform-process";
-import { articleForCompare, compareForArticle, parsePair } from "./compare";
+import { articleForCompare, compareForArticle, fixEditorial, parsePair } from "./compare";
 import type { Platform } from "./platforms";
 
 type ActiveJob = Awaited<ReturnType<typeof getSlimActiveJobs>>[number];
@@ -45,7 +45,11 @@ export const getCompareData = cache(async (pair: string, locale: string) => {
   // The editorial text of the article that moved here (308), shown as a section; other "X vs Y" guides are linked.
   const movedSlug = articleForCompare(parsed.canonical);
   const moved = movedSlug ? await getArticleBySlug(movedSlug, locale) : null;
+  // Only in a language the article is written in (no English text on FR/DE/IT/HI pages), with its sourced-fact corrections
+  // (QA final F-6).
+  const tr = moved?.published && moved.translation?.locale === locale ? moved.translation : null;
+  const editorial = tr?.content ? { title: tr.title, content: fixEditorial(movedSlug!, tr.content) } : null;
   const ids = parsed.platforms.map((p) => p.id).sort().join(",");
   const guides = articles.filter((a) => !compareForArticle(a.slug) && vsPlatformsOf(a.slug).map((p) => p.id).sort().join(",") === ids);
-  return { parsed, sides, moved: moved?.published ? moved : null, guides, lastUpdated: index.lastUpdated };
+  return { parsed, sides, editorial, guides, lastUpdated: index.lastUpdated };
 });

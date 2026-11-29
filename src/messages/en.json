@@ -869,7 +869,6 @@
   },
   "platformPage": {
     "title": "{name} jobs: pay, interview and open roles today",
-    "metaDescription": "{name} on SOJI today: {count, plural, =0 {no open roles} one {# open role} other {# open roles}}, listed pay, how {name} pays and how it screens candidates, with sources.",
     "answerRoles": "On {date}, SOJI lists {count, plural, one {# open {name} role} other {# open {name} roles}}; {worldwide, plural, =0 {none accepts} one {# accepts} other {# accept}} applicants from any country.",
     "answerNoRoles": "On {date}, SOJI lists no open {name} roles; the facts below come from {name}'s own help pages.",
     "answerPay": "The median listed pay is {median}/h (middle half {low}–{high}, n={n}).",
@@ -902,11 +901,20 @@
     "aInterviewAi": "Yes. {name}'s own help pages say candidates take an AI interview.",
     "aInterviewAssessment": "{name}'s own help pages describe skills assessments and do not mention an interview.",
     "qRoles": "How many {name} roles are open?",
-    "aRoles": "{count, plural, =0 {None} one {# role} other {# roles}} on SOJI as of {date}. SOJI checks every listing daily and removes roles that close."
+    "aRoles": "{count, plural, =0 {None} one {# role} other {# roles}} on SOJI as of {date}. SOJI checks every listing daily and removes roles that close.",
+    "metaLead": "{name} on SOJI today: {count, plural, =0 {no open roles} one {# open role} other {# open roles}}.",
+    "metaPay": "Median listed pay {median}/h (n={n}).",
+    "metaMethods": "{name} pays via {methods}.",
+    "metaCadence": "Pay cadence: {cadence}.",
+    "metaInterview": "Screening: {interview}.",
+    "metaSources": "Each fact links to {name}'s own help pages.",
+    "metaFree": "Applying through SOJI is free.",
+    "metaDaily": "Every listing is checked daily.",
+    "aInterviewProject": "{name}'s own help pages say some projects may require evaluations, training exercises or portfolio reviews; they do not mention an interview."
   },
   "compare": {
     "title": "{a} vs {b}: pay, interview and open roles today",
-    "metaDescription": "{a} or {b}? Today's open roles, listed pay, how each pays and how each screens candidates, from SOJI's listings and the platforms' own pages.",
+    "metaDescription": "{a} or {b}? Today's open roles, listed pay, how each one pays and screens candidates, from SOJI's listings and the platforms' own pages.",
     "payMore": "{winner} pays more today: a median of {mw}/h (n={nw}) against {ml}/h for {loser} (n={nl}), from the roles listed on SOJI on {date}.",
     "paySame": "{a} and {b} pay about the same today: a median of {ma}/h (n={na}) and {mb}/h (n={nb}), from the roles listed on SOJI on {date}.",
     "payOnly": "Only {has} has enough priced roles on SOJI to compare today: a median of {m}/h (n={n}, {date}). {other}: not enough data.",
@@ -1057,11 +1065,14 @@
     },
     "interview": {
       "ai-interview": "AI interview",
-      "assessment": "Skills assessment (no interview mentioned)"
+      "assessment": "Skills assessment (no interview mentioned)",
+      "project-evaluations": "Some projects may require evaluations (no interview mentioned)"
     },
     "source": "Source: {host}, checked {date}",
     "applyAi": "{platform}'s own help pages say the screening is an AI interview.",
-    "applyAssessment": "{platform}'s own help pages describe skills assessments, with no interview mentioned."
+    "applyAssessment": "{platform}'s own help pages describe skills assessments, with no interview mentioned.",
+    "methodGiftCard": "gift card",
+    "applyProject": "{platform}'s own help pages say some projects may require evaluations, training exercises or portfolio reviews."
   },
   "applyPrompt": {
     "question": "Did you apply to {role}?",

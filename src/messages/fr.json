@@ -929,6 +929,17 @@
     "screenLine": "{name} : {interview}.",
     "sourcesNote": "Les faits sur le paiement et la sélection viennent des pages de chaque plateforme ; les pages de données les citent avec la date de vérification."
   },
+  "compareTool": {
+    "title": "Comparer les plateformes d'entraînement d'IA",
+    "metaDescription": "Choisissez 2 ou 3 plateformes d'entraînement d'IA et voyez-les côte à côte : offres ouvertes sur SOJI, rémunération affichée, mode de paiement et sélection des candidats.",
+    "intro": "Choisissez 2 ou 3 plateformes. Le tableau utilise les offres recensées par SOJI aujourd'hui, l'indice des salaires et les pages d'aide de chaque plateforme.",
+    "pick": "Plateformes à comparer",
+    "submit": "Comparer",
+    "tooFew": "Choisissez au moins 2 plateformes.",
+    "tooMany": "Vous pouvez comparer jusqu'à 3 plateformes ; les 3 premières sont affichées.",
+    "note": "Rémunération et offres : annonces de SOJI ; paiement et sélection : pages de chaque plateforme, liées sur sa page de données.",
+    "toolLink": "Comparer 2 ou 3 plateformes côte à côte"
+  },
   "saved": {
     "nav": "Enregistrées",
     "title": "Offres enregistrées",

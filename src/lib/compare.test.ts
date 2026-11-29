@@ -88,3 +88,31 @@ describe("which pays more", () => {
     expect(PLATFORMS.length).toBeGreaterThan(0);
   });
 });
+
+/* ---------------- compare-platforms tool (SEO-29) ---------------- */
+
+import { TOOL_PLATFORMS, pairSlugFor, parseSelection } from "./compare";
+
+describe("compare-platforms tool selection", () => {
+  it("offers platforms with roles or sourced facts only", () => {
+    const ids = TOOL_PLATFORMS.map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining(["mercor", "micro1", "outlier", "appen"]));
+    expect(ids).not.toContain("toloka");
+    expect(ids).not.toContain("remotasks");
+  });
+  it("maps two ids to their comparison page in any order", () => {
+    expect(pairSlugFor("micro1", "mercor")).toBe("mercor-vs-micro1");
+    expect(pairSlugFor("mercor", "dataannotation")).toBe("data-annotation-vs-mercor");
+    expect(pairSlugFor("mercor", "appen")).toBeNull();
+    expect(pairSlugFor("mercor", "mercor")).toBeNull();
+  });
+  it("reads the picked platforms: known ids only, no duplicates, 2–3", () => {
+    expect(parseSelection(undefined)).toEqual({ ids: [], status: "pick", pair: null });
+    expect(parseSelection("mercor")).toMatchObject({ ids: ["mercor"], status: "tooFew" });
+    expect(parseSelection(["mercor", "nope", "MERCOR"])).toMatchObject({ ids: ["mercor"], status: "tooFew" });
+    expect(parseSelection(["micro1", "mercor"])).toEqual({ ids: ["micro1", "mercor"], status: "ok", pair: "mercor-vs-micro1" });
+    expect(parseSelection("mercor,appen")).toEqual({ ids: ["mercor", "appen"], status: "ok", pair: null });
+    expect(parseSelection(["mercor", "micro1", "outlier"])).toEqual({ ids: ["mercor", "micro1", "outlier"], status: "ok", pair: null });
+    expect(parseSelection(["mercor", "micro1", "outlier", "appen"])).toMatchObject({ ids: ["mercor", "micro1", "outlier"], status: "tooMany", pair: null });
+  });
+});

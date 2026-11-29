@@ -929,6 +929,17 @@
     "screenLine": "{name}: {interview}.",
     "sourcesNote": "Angaben zu Auszahlung und Auswahl stammen von den Seiten der jeweiligen Plattform; die Datenseiten verlinken sie mit dem Prüfdatum."
   },
+  "compareTool": {
+    "title": "KI-Trainingsplattformen vergleichen",
+    "metaDescription": "Wählen Sie 2 oder 3 KI-Trainingsplattformen und sehen Sie sie nebeneinander: offene Stellen auf SOJI, angegebene Bezahlung, Auszahlung und Auswahl der Bewerber.",
+    "intro": "Wählen Sie 2 oder 3 Plattformen. Die Tabelle nutzt die heute auf SOJI gelisteten Stellen, den Gehaltsindex und die Hilfeseiten der Plattformen.",
+    "pick": "Plattformen zum Vergleich",
+    "submit": "Vergleichen",
+    "tooFew": "Wählen Sie mindestens 2 Plattformen.",
+    "tooMany": "Sie können bis zu 3 Plattformen vergleichen; die ersten 3 werden gezeigt.",
+    "note": "Bezahlung und Stellen stammen aus den Anzeigen auf SOJI; Angaben zu Auszahlung und Auswahl von den Seiten der Plattformen, verlinkt auf ihrer Datenseite.",
+    "toolLink": "2–3 Plattformen nebeneinander vergleichen"
+  },
   "saved": {
     "nav": "Gespeichert",
     "title": "Gespeicherte Stellen",

@@ -47,10 +47,11 @@ export default async function PlatformPage({ params }: { params: Params }) {
   setRequestLocale(locale);
   const data = await getPlatformPageData(id, locale);
   if (!data) notFound();
-  const [t, tp, tl] = await Promise.all([
+  const [t, tp, tl, tool] = await Promise.all([
     getTranslations("platformPage"),
     getTranslations("platformProcess"),
     getTranslations("platforms"),
+    getTranslations("compareTool"),
   ]);
   const tt = t as unknown as PlatformT;
   const { platform, jobs, process, review, facts, stat } = data;
@@ -160,20 +161,23 @@ export default async function PlatformPage({ params }: { params: Params }) {
         )}
       </section>
 
-      {pairsFor(platform.id).length > 0 && (
-        <section className="mt-12" aria-labelledby="platform-compare">
-          <h2 id="platform-compare" className="font-display text-xl font-semibold text-text">{t("compareTitle", { name })}</h2>
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {pairsFor(platform.id).map((c) => (
-              <li key={c.slug}>
-                <Link href={`/compare/${c.slug}`} className="inline-flex rounded-full border border-line px-3.5 py-1.5 text-sm text-text-muted transition-colors hover:border-accent/50 hover:text-text">
-                  {name} vs {c.other.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section className="mt-12" aria-labelledby="platform-compare">
+        <h2 id="platform-compare" className="font-display text-xl font-semibold text-text">{t("compareTitle", { name })}</h2>
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {pairsFor(platform.id).map((c) => (
+            <li key={c.slug}>
+              <Link href={`/compare/${c.slug}`} className="inline-flex rounded-full border border-line px-3.5 py-1.5 text-sm text-text-muted transition-colors hover:border-accent/50 hover:text-text">
+                {name} vs {c.other.name}
+              </Link>
+            </li>
+          ))}
+          <li>
+            <Link href={`/tools/compare-platforms?p=${platform.id}`} className="inline-flex rounded-full border border-accent/40 px-3.5 py-1.5 text-sm font-medium text-accent-strong transition-colors hover:border-accent">
+              {tool("toolLink")} →
+            </Link>
+          </li>
+        </ul>
+      </section>
 
       <section className="mt-16 max-w-3xl" aria-labelledby="platform-faq">
         <h2 id="platform-faq" className="font-display text-2xl font-semibold text-text">{t("faqTitle", { name })}</h2>

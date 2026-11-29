@@ -929,6 +929,17 @@
     "screenLine": "{name}: {interview}.",
     "sourcesNote": "I fatti su pagamenti e selezione vengono dalle pagine di ogni piattaforma; le pagine dati li collegano con la data del controllo."
   },
+  "compareTool": {
+    "title": "Confronta le piattaforme di addestramento IA",
+    "metaDescription": "Scegli 2 o 3 piattaforme di addestramento IA e vedile a confronto: posizioni aperte su SOJI, paga indicata, come paga ciascuna e come seleziona i candidati.",
+    "intro": "Scegli 2 o 3 piattaforme. La tabella usa le posizioni elencate oggi su SOJI, l'indice dei compensi e le pagine di aiuto di ogni piattaforma.",
+    "pick": "Piattaforme da confrontare",
+    "submit": "Confronta",
+    "tooFew": "Scegli almeno 2 piattaforme.",
+    "tooMany": "Puoi confrontare fino a 3 piattaforme; mostriamo le prime 3.",
+    "note": "Paga e posizioni vengono dagli annunci di SOJI; pagamenti e selezione dalle pagine di ogni piattaforma, collegate nella sua pagina dati.",
+    "toolLink": "Confronta 2–3 piattaforme"
+  },
   "saved": {
     "nav": "Salvati",
     "title": "Ruoli salvati",

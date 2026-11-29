@@ -929,6 +929,17 @@
     "screenLine": "{name}: {interview}.",
     "sourcesNote": "Payment and screening facts come from each platform's own pages; the data pages link them with the date checked."
   },
+  "compareTool": {
+    "title": "Compare AI training platforms",
+    "metaDescription": "Pick 2 or 3 AI training platforms and see them side by side: open roles on SOJI, listed pay, how each pays and how each screens candidates.",
+    "intro": "Pick 2 or 3 platforms. The table uses the roles SOJI lists today, the Pay Index and each platform's own help pages.",
+    "pick": "Platforms to compare",
+    "submit": "Compare",
+    "tooFew": "Pick at least 2 platforms.",
+    "tooMany": "You can compare up to 3 platforms; the first 3 are shown.",
+    "note": "Pay and roles come from SOJI's listings; payment and screening facts from each platform's own pages, linked on its data page.",
+    "toolLink": "Compare 2–3 platforms side by side"
+  },
   "saved": {
     "nav": "Saved roles",
     "title": "Saved roles",

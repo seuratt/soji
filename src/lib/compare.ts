@@ -1,5 +1,6 @@
 import { MIN_N, usd } from "./pay-index";
 import { PLATFORMS, type Platform } from "./platforms";
+import { processFor, sourcedCount } from "./platform-process";
 
 /**
  * Platform comparisons, /compare/{a}-vs-{b} (SEO-20). URL tokens map to PLATFORMS ids. Only the pairs below have a page; the
@@ -85,4 +86,29 @@ export function payAnswer(a: CompareSide, b: CompareSide, date: string, t: Compa
     return t("payOnly", { has: has.name, m: usd(has.median!), n: has.n, date, other: other.name });
   }
   return t("payNone", { min: MIN_N });
+}
+
+/** The comparison page of two platform ids (any order), or null when the pair has no page. */
+export function pairSlugFor(idA: string, idB: string): string | null {
+  const token = (id: string) => Object.keys(COMPARE_TOKENS).find((t) => COMPARE_TOKENS[t] === id);
+  const a = token(idA);
+  const b = token(idB);
+  if (!a || !b || a === b) return null;
+  const slug = canonicalPair(a, b);
+  return COMPARE_SLUGS.includes(slug) ? slug : null;
+}
+
+/** Platforms the compare-platforms tool offers (SEO-29): those with roles on SOJI or sourced process facts. */
+export const TOOL_PLATFORMS = PLATFORMS.filter((p) => !!p.company || sourcedCount(processFor(p.id)) > 0);
+
+export type ToolSelection = { ids: string[]; status: "pick" | "tooFew" | "tooMany" | "ok"; pair: string | null };
+
+/** Reads `?p=a&p=b` (or "a,b"): known ids only, no duplicates, in the order picked. 2–3 → ok; a known pair → its page. */
+export function parseSelection(raw: string | string[] | undefined): ToolSelection {
+  const values = (Array.isArray(raw) ? raw : raw ? [raw] : []).flatMap((v) => v.split(","));
+  const ids = [...new Set(values.map((v) => v.trim().toLowerCase()).filter((v) => TOOL_PLATFORMS.some((p) => p.id === v)))];
+  if (ids.length === 0) return { ids, status: "pick", pair: null };
+  if (ids.length === 1) return { ids, status: "tooFew", pair: null };
+  if (ids.length > 3) return { ids: ids.slice(0, 3), status: "tooMany", pair: null };
+  return { ids, status: "ok", pair: ids.length === 2 ? pairSlugFor(ids[0], ids[1]) : null };
 }

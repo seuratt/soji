@@ -40,6 +40,7 @@ export default async function PlatformsPage({ params }: { params: Params }) {
   setRequestLocale(locale);
   const t = await getTranslations("platforms");
   const tp = (await getTranslations("platformProcess")) as unknown as ProcessT;
+  const tool = await getTranslations("compareTool");
 
   const [articles, jobs, payIndex] = await Promise.all([getPublishedArticles(locale), getActiveJobs(locale), getPayIndex(locale)]);
 
@@ -115,6 +116,9 @@ export default async function PlatformsPage({ params }: { params: Params }) {
           </table>
         </div>
         <p className="mt-3 max-w-3xl text-xs text-text-muted">{t("tableNote")}</p>
+        <p className="mt-3 text-sm">
+          <Link href="/tools/compare-platforms" className="font-semibold text-accent-strong hover:underline">{tool("toolLink")} →</Link>
+        </p>
       </section>
 
       <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

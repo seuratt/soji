@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { setRequestLocale } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
@@ -32,6 +32,7 @@ export default async function ToolsHub({ params }: { params: Params }) {
   setRequestLocale(locale);
   const t = toolsCopy(locale);
   const c = t.hub;
+  const tc = await getTranslations("compareTool");
   const items: [string, string, string][] = [
     ["/tools/scam-check", c.tools.scam, t.scam.intro],
     ["/tools/task-rate", c.tools.taskRate, t.taskRate.intro],
@@ -39,6 +40,7 @@ export default async function ToolsHub({ params }: { params: Params }) {
     ["/tools/payout-compare", c.tools.payout, t.payout.intro],
     ["/tools/application-message", c.tools.message, t.message.intro],
     ["/tools/platform-kit", kitFor(locale).title, kitFor(locale).intro],
+    ["/tools/compare-platforms", tc("title"), tc("intro")],
     ["/freelance-calculator", c.tools.calculator, ""],
     ["/pay-index", c.tools.payIndex, ""],
   ];

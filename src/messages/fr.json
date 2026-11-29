@@ -1046,10 +1046,10 @@
     "eyebrow": "Rémunération par pays",
     "metaTitle": "Salaire d'un entraîneur d'IA {where} — taux horaire réel",
     "h1": "Salaire d'un entraîneur d'IA {where} : taux horaire réel de {open, plural, one {# offre ouverte} other {# offres ouvertes}}",
-    "metaDescription": "Ce que paient les offres d'entraînement d'IA à distance ouvertes aux candidats résidant {where} sur SOJI : médiane {median}/h, fourchette typique {low}–{high}/h, sur {priced} offres avec taux horaire.",
-    "metaDescriptionFew": "{open, plural, one {# offre d'entraînement d'IA à distance} other {# offres d'entraînement d'IA à distance}} sur SOJI acceptent des candidats résidant {where}. Trop peu affichent un taux horaire pour une médiane : voir les offres et l'indice des rémunérations.",
+    "metaDescription": "Offres d'entraînement d'IA à distance pour les candidats {where} : médiane {median}/h, fourchette {low}–{high}/h, sur {priced} offres avec taux. Taux affichés.",
+    "metaDescriptionFew": "{open, plural, =0 {Aucune offre d'entraînement d'IA} one {# offre d'entraînement d'IA} other {# offres d'entraînement d'IA}} sur SOJI pour les candidats {where}. Trop peu affichent un taux horaire pour une médiane. Voir le Pay Index de SOJI.",
     "answer": "Le {date}, {open, plural, one {# offre d'entraînement d'IA ouverte} other {# offres d'entraînement d'IA ouvertes}} sur SOJI acceptent des candidats résidant {where}, dont {worldwide} ouvertes à tous les pays. {priced} affichent un taux horaire : la médiane est de {median} de l'heure, la fourchette typique {low}–{high} et la fourchette affichée {lowest}–{highest}.",
-    "answerFew": "Le {date}, {open, plural, one {# offre d'entraînement d'IA ouverte} other {# offres d'entraînement d'IA ouvertes}} sur SOJI acceptent des candidats résidant {where}, dont {worldwide} ouvertes à tous les pays. Seules {priced} affichent un taux horaire, moins de {min}, donc SOJI ne publie pas encore de médiane pour ce pays.",
+    "answerFew": "Le {date}, {open, plural, =0 {aucune offre d'entraînement d'IA ouverte sur SOJI n'accepte} one {# offre d'entraînement d'IA ouverte sur SOJI accepte} other {# offres d'entraînement d'IA ouvertes sur SOJI acceptent}} des candidats résidant {where}, {worldwide, plural, =0 {aucune n'étant ouverte} one {dont # ouverte} other {dont # ouvertes}} à tous les pays. {priced, plural, =0 {Aucune n'affiche} one {Une seule affiche} other {Seules # affichent}} un taux horaire, moins de {min}, donc SOJI ne publie pas encore de médiane pour ce pays.",
     "statOpen": "Offres ouvertes",
     "statMedian": "Taux médian",
     "statTypical": "Fourchette typique",
@@ -1069,7 +1069,9 @@
     "payIndex": "Indice des rémunérations : tous les pays",
     "otherCountries": "Rémunération des entraîneurs d'IA dans d'autres pays",
     "datasetName": "Rémunération de l'entraînement d'IA pour les candidats résidant {where}",
-    "byCountryTitle": "Rémunération des entraîneurs d'IA par pays"
+    "byCountryTitle": "Rémunération des entraîneurs d'IA par pays",
+    "h1None": "Salaire d'un entraîneur d'IA {where} : taux horaire réel",
+    "answerNone": "Le {date}, aucune offre d'entraînement d'IA ouverte sur SOJI n'accepte de candidats résidant {where}. Les nouvelles offres apparaissent ici dès leur ouverture ; l'indice des rémunérations couvre tous les pays."
   },
   "glossary": {
     "eyebrow": "Glossaire",

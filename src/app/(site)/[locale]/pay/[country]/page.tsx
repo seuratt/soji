@@ -18,6 +18,12 @@ import { canApplyCopy, fromCountry } from "@/lib/can-i-apply-copy";
 // Same cache as the Pay Index: the numbers move only when roles are published or closed.
 export const revalidate = 300;
 
+// Empty list + revalidate turns on ISR for this dynamic segment (like the job hubs): pages are rendered on first request and
+// then served from cache, instead of on every request (QA D5a F5-3).
+export function generateStaticParams() {
+  return [];
+}
+
 type Props = { params: Promise<{ locale: string; country: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -49,7 +55,10 @@ export default async function CountryPayPage({ params }: Props) {
   const where = inCountry(c.iso, locale);
   const o = data.overall;
   const date = formatDate(data.lastUpdated ?? new Date(), locale);
-  const answer = data.indexable && o
+  // No open role at all: no counts in the sentence (never "0 open roles", QA D5a F5-7).
+  const answer = data.open === 0
+    ? t("answerNone", { date, where })
+    : data.indexable && o
     ? t("answer", { date, open: data.open, worldwide: data.worldwide, where, priced: o.n, median: usd(o.median), low: usd(o.p25), high: usd(o.p75), lowest: usd(o.lowest), highest: usd(o.highest) })
     : t("answerFew", { date, open: data.open, worldwide: data.worldwide, where, priced: o?.n ?? 0, min: MIN_N });
   const facet = getCountryFacet(c.slug);
@@ -93,7 +102,7 @@ export default async function CountryPayPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />
       <div className="mx-auto max-w-4xl">
         <p className="text-sm font-semibold uppercase tracking-wide text-accent-strong">{t("eyebrow")}</p>
-        <h1 className="font-display mt-2 text-3xl font-semibold text-text sm:text-4xl">{t("h1", { where, open: data.open })}</h1>
+        <h1 className="font-display mt-2 text-3xl font-semibold text-text sm:text-4xl">{data.open === 0 ? t("h1None", { where }) : t("h1", { where, open: data.open })}</h1>
         <UpdatedLine locale={locale} date={data.lastUpdated} />
         <p className="mt-4 max-w-3xl text-lg leading-relaxed text-text-muted">{answer}</p>
 

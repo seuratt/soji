@@ -10,7 +10,7 @@ import { ALL_LOCALES } from "@/i18n/config";
 export const LANDING_COOKIE = "sj_land";
 
 export const LANDING_TYPES = [
-  "job-ai", "job-tech", "job-world", "hub", "article", "platform", "compare", "tool", "home", "list-ai", "list-tech", "list-world", "other",
+  "job-ai", "job-tech", "job-world", "hub", "article", "platform", "compare", "tool", "glossary", "home", "list-ai", "list-tech", "list-world", "other",
 ] as const;
 export type LandingType = (typeof LANDING_TYPES)[number];
 
@@ -34,6 +34,9 @@ const RULES: [RegExp, LandingType][] = [
   [/^\/$/, "home"],
   [/^\/jobs(\/page\/\d+|\/search|\/new)?$/, "list-ai"],
   [/^\/jobs\/tech-startups$/, "list-tech"],
+  // Hubs inside the Tech and Worldwide sections (city and visa hubs) come before their role pages.
+  [/^\/jobs\/tech-startups\/city\/[^/]+$/, "hub"],
+  [/^\/jobs\/worldwide\/visa-sponsorship(\/[^/]+)?$/, "hub"],
   [/^\/jobs\/tech-startups\/[^/]+$/, "job-tech"],
   [/^\/jobs\/worldwide$/, "list-world"],
   [/^\/jobs\/worldwide\/[^/]+$/, "job-world"],
@@ -43,7 +46,9 @@ const RULES: [RegExp, LandingType][] = [
   [/^\/blog\/[^/]*-vs-[^/]*$/, "compare"],
   [/^\/blog\/(?!category\/)[^/]+$/, "article"],
   [/^\/platforms(\/|$)/, "platform"],
-  [/^\/(tools|freelance-calculator|pay-index|cv-review)(\/|$)/, "tool"],
+  // Pay data pages count with the Pay Index; "can I apply" lives under /tools (QA D5a F5-9).
+  [/^\/(tools|freelance-calculator|pay-index|cv-review|pay|reports)(\/|$)/, "tool"],
+  [/^\/glossary(\/|$)/, "glossary"],
 ];
 
 /** The landing type of a page path (any of the 7 locale prefixes). */

@@ -1046,10 +1046,10 @@
     "eyebrow": "Bezahlung nach Land",
     "metaTitle": "KI-Trainer-Gehalt {where} — echter Stundenlohn",
     "h1": "KI-Trainer-Gehalt {where}: echter Stundenlohn aus {open, plural, one {# offenen Stelle} other {# offenen Stellen}}",
-    "metaDescription": "Was remote KI-Training-Stellen für Bewerber mit Wohnsitz {where} auf SOJI zahlen: Median {median}/h, typisch {low}–{high}/h, aus {priced} Stellen mit Stundenlohn.",
-    "metaDescriptionFew": "{open, plural, one {# remote KI-Training-Stelle} other {# remote KI-Training-Stellen}} auf SOJI nehmen Bewerber mit Wohnsitz {where} an. Zu wenige zeigen einen Stundenlohn für einen Median: siehe Stellen und Pay Index.",
+    "metaDescription": "Remote KI-Training-Stellen für Bewerber {where}: Medianlohn {median}/h, typisch {low}–{high}/h, aus {priced} Stellen auf SOJI mit angegebenem Stundenlohn.",
+    "metaDescriptionFew": "{open, plural, =0 {Keine remote KI-Training-Stelle} one {# remote KI-Training-Stelle} other {# remote KI-Training-Stellen}} auf SOJI für Bewerber {where}. Zu wenige nennen einen Stundenlohn für einen Median. Siehe Stellen, Pay Index.",
     "answer": "Am {date} nehmen {open, plural, one {# offene KI-Training-Stelle} other {# offene KI-Training-Stellen}} auf SOJI Bewerber mit Wohnsitz {where} an, {worldwide} davon offen für jedes Land. {priced} zeigen einen Stundenlohn: Der Median liegt bei {median} pro Stunde, die typische Spanne bei {low}–{high} und die angegebene Spanne bei {lowest}–{highest}.",
-    "answerFew": "Am {date} nehmen {open, plural, one {# offene KI-Training-Stelle} other {# offene KI-Training-Stellen}} auf SOJI Bewerber mit Wohnsitz {where} an, {worldwide} davon offen für jedes Land. Nur {priced} zeigen einen Stundenlohn, weniger als {min}, daher veröffentlicht SOJI für dieses Land noch keinen Median.",
+    "answerFew": "Am {date} {open, plural, one {nimmt # offene KI-Training-Stelle} other {nehmen # offene KI-Training-Stellen}} auf SOJI Bewerber mit Wohnsitz {where} an, {worldwide, plural, =0 {keine davon} other {# davon}} offen für jedes Land. {priced, plural, =0 {Keine zeigt} one {Nur # zeigt} other {Nur # zeigen}} einen Stundenlohn, weniger als {min}, daher veröffentlicht SOJI für dieses Land noch keinen Median.",
     "statOpen": "Offene Stellen",
     "statMedian": "Medianlohn",
     "statTypical": "Typische Spanne",
@@ -1069,7 +1069,9 @@
     "payIndex": "Pay Index: alle Länder",
     "otherCountries": "KI-Trainer-Bezahlung in anderen Ländern",
     "datasetName": "Bezahlung im KI-Training für Bewerber mit Wohnsitz {where}",
-    "byCountryTitle": "KI-Trainer-Bezahlung nach Land"
+    "byCountryTitle": "KI-Trainer-Bezahlung nach Land",
+    "h1None": "KI-Trainer-Gehalt {where}: echter Stundenlohn",
+    "answerNone": "Am {date} nimmt keine offene KI-Training-Stelle auf SOJI Bewerber mit Wohnsitz {where} an. Neue Stellen erscheinen hier, sobald sie öffnen; der Pay Index zeigt die Bezahlung für alle Länder."
   },
   "glossary": {
     "eyebrow": "Glossar",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPayReport, monthBounds, monthClosed, previousMonth, reportCsv, type PayReportData } from "./pay-report";
+import { buildPayReport, currentMonth, finalStatus, monthBounds, monthClosed, previousMonth, reportCsv, type PayReportData } from "./pay-report";
 import { MIN_N, type PayJob } from "./pay-index";
 import { monthLabel } from "./report-format";
 import { groupOf } from "./sitemap-groups";
@@ -60,5 +60,18 @@ describe("buildPayReport", () => {
   it("report pages have their own sitemap group", () => {
     expect(groupOf("https://hiring.sojistudio.com/reports/ai-training-pay/2026-11")).toBe("reports-en");
     expect(groupOf("https://hiring.sojistudio.com/pt/reports")).toBe("reports-pt");
+  });
+});
+
+describe("when a final edition may be written (QA D5a F5-2)", () => {
+  it("only the month that just closed, in the first 7 days after it ends", () => {
+    expect(finalStatus("2026-11", new Date("2026-11-30T23:59:59Z"))).toBe("not-closed");
+    expect(finalStatus("2026-11", new Date("2026-12-01T00:00:00Z"))).toBe("ok");
+    expect(finalStatus("2026-11", new Date("2026-12-07T23:59:59Z"))).toBe("ok");
+    expect(finalStatus("2026-11", new Date("2026-12-08T00:00:00Z"))).toBe("too-late");
+    expect(finalStatus("2026-10", new Date("2026-11-29T13:52:00Z"))).toBe("too-late");
+    expect(finalStatus("2019-01", new Date("2026-11-29T13:52:00Z"))).toBe("too-late");
+    expect(finalStatus("2026-12", new Date("2027-01-01T06:00:00Z"))).toBe("ok");
+    expect(currentMonth(new Date("2026-11-29T12:00:00Z"))).toBe("2026-11");
   });
 });

@@ -16,6 +16,10 @@ import { toBlocks } from "@/lib/tech-jobs/text";
 import { variantList } from "@/lib/tech-jobs/clones";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
 import { ATS_NAME } from "@/lib/tech-jobs/copy";
+import { careersJobExtras } from "@/lib/job-extras/extras";
+import { CanApplyLive } from "@/components/job-extras/can-apply";
+import { TrustBlock } from "@/components/job-extras/trust-block";
+import { JobFaq } from "@/components/job-extras/job-faq";
 
 export const dynamic = "force-dynamic";
 
@@ -91,6 +95,9 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
     job: { ref: `world-${job.slug}`.slice(0, 190), title: job.title },
   };
 
+  // Who posted it and the job FAQ (SEO-12/13); the visitor's own country is answered in the browser (SEO-11).
+  const extras = await careersJobExtras({ ...job, ats }, locale);
+
   const jsonLd = {
     "@context": "https://schema.org/",
     "@type": "JobPosting",
@@ -138,6 +145,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
           <section className="mt-8 rounded-2xl border border-line p-5">
             <h2 className="text-sm font-semibold text-text">{job.workMode === "remote" ? c.where : c.placeTitle}</h2>
             <p className="mt-2 text-sm text-text-muted">{job.workMode === "remote" ? where : `${job.workMode === "hybrid" ? c.placeHybrid : c.placeOnsite} ${job.location}${names.length ? ` (${names.slice(0, 3).join(", ")})` : ""}.`}</p>
+            <CanApplyLive locale={locale} section="world" slug={job.slug} />
           </section>
           {variants.length > 1 && (
             <section className="mt-6 rounded-2xl border border-line p-5">
@@ -164,6 +172,8 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
           </section>
           <p className="mt-10 text-sm text-text-muted">{c.source(job.company, ats)} <a href={job.url} rel="nofollow noopener" target="_blank" className="underline underline-offset-4 hover:text-text">{job.url.replace(/^https?:\/\//, "").slice(0, 60)}</a></p>
           <p className="mt-2 text-xs text-text-muted">{c.removal}</p>
+          <TrustBlock locale={locale} data={extras.trust} />
+          <JobFaq locale={locale} items={extras.faq} />
         </article>
         <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
           <div className="mb-5"><ProCard c={c} href={prefixed(locale, "/pro?src=world-job")} /></div>

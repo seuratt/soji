@@ -3,6 +3,7 @@ import { ProCta } from "@/components/pro/pro-promo";
 import { AcademyPromo } from "@/components/academy/academy-promo";
 import { notFound, permanentRedirect } from "next/navigation";
 import { mergedInto } from "@/lib/article-merges";
+import { compareForArticle } from "@/lib/compare";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -102,6 +103,9 @@ export default async function ArticlePage({
   // Merged duplicate (traffic plan P4): 301 to the article that absorbed it, in the same language.
   const target = mergedInto(slug);
   if (target) permanentRedirect(localizedPath(locale, `blog/${target}`));
+  // "X vs Y" article that now lives on its comparison page, which shows its text as a section (SEO-20): 308 there.
+  const compare = compareForArticle(slug);
+  if (compare) permanentRedirect(localizedPath(locale, `compare/${compare}`));
 
   const article = await getArticleBySlug(slug, locale);
   if (!article || !article.published) notFound();

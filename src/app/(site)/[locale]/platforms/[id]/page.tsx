@@ -12,6 +12,7 @@ import { MIN_N, usd } from "@/lib/pay-index";
 import { PLATFORM_SITE, getPlatformPageData, platformAnswer, platformFaq, processLabels, type PlatformT } from "@/lib/platform-page";
 import { processRows, type ProcessT } from "@/lib/platform-process";
 import { listFormat } from "@/lib/job-extras/extras";
+import { pairsFor } from "@/lib/compare";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl, pageAlternates } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
 
@@ -158,6 +159,21 @@ export default async function PlatformPage({ params }: { params: Params }) {
           <p className="mt-4 text-text-muted">{t("processNone", { name })}</p>
         )}
       </section>
+
+      {pairsFor(platform.id).length > 0 && (
+        <section className="mt-12" aria-labelledby="platform-compare">
+          <h2 id="platform-compare" className="font-display text-xl font-semibold text-text">{t("compareTitle", { name })}</h2>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {pairsFor(platform.id).map((c) => (
+              <li key={c.slug}>
+                <Link href={`/compare/${c.slug}`} className="inline-flex rounded-full border border-line px-3.5 py-1.5 text-sm text-text-muted transition-colors hover:border-accent/50 hover:text-text">
+                  {name} vs {c.other.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-16 max-w-3xl" aria-labelledby="platform-faq">
         <h2 id="platform-faq" className="font-display text-2xl font-semibold text-text">{t("faqTitle", { name })}</h2>

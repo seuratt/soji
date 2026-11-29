@@ -21,6 +21,7 @@ import { WORLD_LIST_INDEXED } from "@/lib/world/copy";
 import { PLATFORMS } from "@/lib/platforms";
 import { platformJobs, platformPageState } from "@/lib/platform-page";
 import { processFor } from "@/lib/platform-process";
+import { COMPARE_SLUGS, compareForArticle } from "@/lib/compare";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 type Entry = SitemapEntry;
@@ -90,6 +91,8 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     ...entries("open-data", { lastModified: new Date("2026-11-05"), changeFrequency: "monthly", priority: 0.7 }),
     ...CLUSTERS.flatMap((c) => entries(`blog/category/${c}`, { lastModified: articlesUpdated, changeFrequency: "weekly", priority: 0.6 })),
     ...entries("platforms", { lastModified: latest([jobsUpdated, articlesUpdated]), changeFrequency: "weekly", priority: 0.8 }),
+    // Platform comparisons (SEO-20): all initial pairs, canonical order, 7 languages.
+    ...COMPARE_SLUGS.flatMap((slug) => entries(`compare/${slug}`, { lastModified: jobsUpdated, changeFrequency: "daily", priority: 0.6 })),
     // Platform data pages (SEO-19): only those with open roles or at least two sourced facts are indexed.
     ...PLATFORMS.filter((p) => platformPageState(platformJobs(jobs, p).length, processFor(p.id), false) === "index").flatMap((p) =>
       entries(`platforms/${p.id}`, { lastModified: latest(platformJobs(jobs, p).map((j) => j.updatedAt)) ?? jobsUpdated, changeFrequency: "daily", priority: 0.7 }),
@@ -152,6 +155,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   }
   for (const article of articles) {
     if (mergedInto(article.slug)) continue; // merged duplicates redirect (traffic plan P4)
+    if (compareForArticle(article.slug)) continue; // moved to its comparison page (SEO-20)
     out.push(
       ...entries(`blog/${article.slug}`, {
         lastModified: article.updatedAt,

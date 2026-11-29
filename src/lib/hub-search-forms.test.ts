@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { JOB_CATEGORIES } from "./job-taxonomy";
 import { COUNTRY_FACETS, countryName, LANGUAGE_FACETS, languageName } from "./job-facets";
-import { CATEGORY_FORMS, HUB_LOCALES, PT_DEMONYMS, hubSearchForm, hubTitle } from "./hub-search-forms";
+import { CATEGORY_FORMS, HUB_LOCALES, PT_DEMONYMS, hubSearchForm, hubTitle, hubVariant } from "./hub-search-forms";
 
 describe("AI hubs in the searched form (SEO-14)", () => {
   it("writes the examples of the spec", () => {
@@ -41,5 +41,33 @@ describe("AI hubs in the searched form (SEO-14)", () => {
     expect(hubSearchForm("category", "not-a-field", "en", "x")).toBeNull();
     expect(hubTitle("AI training jobs for lawyers", "en")).toBe("AI training jobs for lawyers (remote)");
     expect(hubTitle("Vagas de IA para advogados", "pt")).toBe("Vagas de IA para advogados (remoto)");
+  });
+});
+
+describe("experiment e9-hub-titles (SEO-15)", () => {
+  const slugs = Array.from({ length: 2000 }, (_, i) => `hub-${i}`);
+
+  it("gives a hub the same variant every time", () => {
+    const exp = { on: true, split: 50 };
+    for (const s of slugs.slice(0, 50)) expect(hubVariant("category", s, "en", exp)).toBe(hubVariant("category", s, "en", exp));
+  });
+  it("puts about `split` % of hubs in B", () => {
+    for (const split of [0, 25, 50, 100]) {
+      const b = slugs.filter((s) => hubVariant("country", s, "en", { on: true, split }) === "B").length / slugs.length;
+      expect(Math.abs(b - split / 100)).toBeLessThan(0.05);
+    }
+  });
+  it("runs on English hubs only, and not while switched off", () => {
+    expect(hubVariant("category", "legal", "pt", { on: true, split: 100 })).toBeNull();
+    expect(hubVariant("category", "legal", "en", { on: false, split: 100 })).toBeNull();
+    expect(hubVariant("category", "legal", "en", null)).toBeNull();
+  });
+  it("A says 'AI training jobs', B says 'AI trainer jobs'; PT/ES are untouched", () => {
+    expect(hubSearchForm("category", "legal", "en", "", "A")).toBe("AI training jobs for lawyers");
+    expect(hubSearchForm("category", "legal", "en", "", "B")).toBe("AI trainer jobs for lawyers");
+    expect(hubSearchForm("category", "education", "en", "", "A")).toBe("AI training jobs for teachers");
+    expect(hubSearchForm("language", "arabic", "en", "Arabic", "B")).toBe("AI trainer jobs in Arabic");
+    expect(hubSearchForm("country", "brazil", "en", "Brazil", "B")).toBe("AI trainer jobs in Brazil");
+    expect(hubSearchForm("category", "legal", "pt", "", "B")).toBe("Vagas de IA para advogados");
   });
 });

@@ -6,6 +6,8 @@
  * English hubs run experiment e9-hub-titles (SEO-15): variant A "AI training jobs…", variant B "AI trainer jobs…", pages split
  * by a stable hash of the hub, never by visitor, so Google always sees one title per page. PT/ES and the others have no test.
  */
+import { slugBucket } from "./job-title";
+
 export const HUB_LOCALES = ["en", "pt", "es", "fr", "de", "it", "hi"] as const;
 type HubLocale = (typeof HUB_LOCALES)[number];
 type Loc7 = Record<HubLocale, string>;
@@ -63,6 +65,12 @@ const EN_THE = new Set(["united-states", "united-kingdom", "philippines"]);
 export const REMOTE_WORD: Loc7 = { en: "remote", pt: "remoto", es: "remoto", fr: "à distance", de: "remote", it: "da remoto", hi: "रिमोट" };
 
 const isHubLocale = (l: string): l is HubLocale => (HUB_LOCALES as readonly string[]).includes(l);
+
+/** Variant of an English hub under e9: B for the share of hubs set in the experiment while it runs, null when it is off. */
+export function hubVariant(kind: HubKind, slug: string, locale: string, exp: { on: boolean; split: number } | null | undefined): HubVariant | null {
+  if (locale !== "en" || !exp?.on) return null;
+  return slugBucket(`${kind}/${slug}`) < exp.split ? "B" : "A";
+}
 
 /**
  * The searched form for a hub, or null when there is none (the hub keeps its old title).

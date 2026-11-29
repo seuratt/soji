@@ -10,9 +10,16 @@ import { PAGE_SIZE, parsePage, slicePage, totalPagesFor } from "@/lib/pagination
 import { localizedPath, pageAlternates } from "@/lib/seo";
 import { getArticleBySlug } from "@/lib/articles";
 import { everyRoleShowsHourlyPay } from "@/lib/hub-intro";
-import { hubSearchForm, hubTitle } from "@/lib/hub-search-forms";
+import { hubSearchForm, hubTitle, hubVariant } from "@/lib/hub-search-forms";
+import { getExperimentConfig } from "@/lib/experiments";
 
 const withPage = (base: string, p: number) => (p === 1 ? base : `${base}/page/${p}`);
+
+/** Searched form of a field hub, with the e9 "AI training" / "AI trainer" variant on English hubs (SEO-14/15). */
+async function categoryForm(category: string, locale: string, name: string) {
+  const exp = (await getExperimentConfig().catch(() => null))?.["e9-hub-titles"];
+  return hubSearchForm("category", category, locale, name, hubVariant("category", category, locale, exp));
+}
 
 /** Resolve a `[n]` route param into a valid page (404 / redirect when not). */
 export function resolvePage(raw: string | undefined, locale: string, base: string) {
@@ -33,7 +40,7 @@ export async function categoryMetadata(locale: string, category: string, page: n
   const pay = payParts(data.stats);
   const suffix = page > 1 ? ` — ${root("pageSuffix", { page })}` : "";
   // The searched form ("AI training jobs for lawyers") leads the title, H1 and description (SEO-14).
-  const form = hubSearchForm("category", category, locale, name);
+  const form = await categoryForm(category, locale, name);
   const description = t("categoryMetaDescription", {
     count: data.stats.count,
     name,
@@ -71,7 +78,7 @@ export async function CategoryView({ locale, category, page }: { locale: string;
     <JobListingView
       locale={locale}
       path={withPage(base, page)}
-      title={hubSearchForm("category", category, locale, name) ?? t("categoryH1", { name })}
+      title={(await categoryForm(category, locale, name)) ?? t("categoryH1", { name })}
       paragraphs={paragraphs}
       jobs={slicePage(data.jobs, page)}
       totalCount={data.jobs.length}

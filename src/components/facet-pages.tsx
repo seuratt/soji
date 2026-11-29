@@ -13,7 +13,8 @@ import {
 import { countryName, languageName } from "@/lib/job-facets";
 import { slicePage, totalPagesFor } from "@/lib/pagination";
 import { pageAlternates } from "@/lib/seo";
-import { hubSearchForm, hubTitle } from "@/lib/hub-search-forms";
+import { hubSearchForm, hubTitle, hubVariant } from "@/lib/hub-search-forms";
+import { getExperimentConfig } from "@/lib/experiments";
 
 export type FacetKind = "language" | "pay" | "country" | "new";
 
@@ -34,13 +35,15 @@ type Loaded = {
 
 async function load(kind: FacetKind, key: string, locale: string): Promise<Loaded | null> {
   const t = await getTranslations({ locale, namespace: "facets" });
+  // English language/country hubs run the e9 title test ("AI training" vs "AI trainer"), split by hub (SEO-15).
+  const e9 = kind === "language" || kind === "country" ? (await getExperimentConfig().catch(() => null))?.["e9-hub-titles"] : null;
 
   if (kind === "language") {
     const c = await getLanguageCollection(key, locale);
     if (!c) return null;
     const name = languageName(c.facet.code, locale);
     // Searched form ("AI training jobs in Arabic") for the title, H1 and description (SEO-14).
-    const form = hubSearchForm("language", key, locale, name)!;
+    const form = hubSearchForm("language", key, locale, name, hubVariant("language", key, locale, e9))!;
     return {
       base: `jobs/language/${key}`,
       title: form,
@@ -77,7 +80,7 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
     const c = await getCountryCollection(key, locale);
     if (!c) return null;
     const country = countryName(c.facet.iso, locale);
-    const form = hubSearchForm("country", key, locale, country)!;
+    const form = hubSearchForm("country", key, locale, country, hubVariant("country", key, locale, e9))!;
     return {
       base: `jobs/country/${key}`,
       title: form,

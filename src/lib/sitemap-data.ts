@@ -24,6 +24,7 @@ import { worldLastChecked, worldVisaCountries } from "@/lib/world/queries";
 import { visaHubPath } from "@/lib/world/visa-copy";
 import { CITY_MIN_ROLES, cityCounts, cityHubPath } from "@/lib/tech-jobs/cities";
 import { PAY_COUNTRIES, payByCountry } from "@/lib/pay-index";
+import { APPLY_COUNTRIES, canApplyData, canApplyPath } from "@/lib/can-i-apply";
 import { GLOSSARY, rolesUsing } from "@/lib/glossary";
 import { listPayReports } from "@/lib/pay-report";
 
@@ -162,6 +163,12 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     );
   }
 
+  // "Can I apply from…?" (SEO-28): the tool and every country page with enough open roles (hubIndexable), in all 7 languages.
+  out.push(...entries("tools/can-i-apply", { lastModified: jobsUpdated, changeFrequency: "weekly", priority: 0.7 }));
+  for (const c of APPLY_COUNTRIES) {
+    const d = canApplyData(jobs, c.iso);
+    if (d.indexable) out.push(...entries(canApplyPath(c.slug).slice(1), { lastModified: d.lastUpdated ?? undefined, changeFrequency: "daily", priority: 0.7 }));
+  }
   // Pay by country (SEO-26): only the countries whose median rests on at least MIN_N priced roles (the others are noindex).
   for (const c of PAY_COUNTRIES) {
     const pay = payByCountry(jobs, c.iso);

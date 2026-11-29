@@ -2,6 +2,9 @@ import { getTranslations } from "next-intl/server";
 import type { ApplyScope } from "@/lib/job-extras/apply-scope";
 import type { JobSection } from "@/lib/job-extras/similar";
 import { VisitorFit } from "./visitor-fit";
+import { Link } from "@/i18n/navigation";
+import { APPLY_COUNTRIES, CAN_APPLY_BASE } from "@/lib/can-i-apply";
+import { canApplyCopy } from "@/lib/can-i-apply-copy";
 
 /**
  * "Can I apply?" (SEO-11). The sentence about who the role is open to comes from the job's data and is part of the cached
@@ -24,7 +27,9 @@ export async function CanApply({ locale, section, slug, scope, places }: { local
 /** Only the personal part, for pages that already state who the role is open to (Tech & Startups, Worldwide). */
 export async function CanApplyLive({ locale, section, slug }: { locale: string; section: JobSection; slug: string }) {
   const t = await getTranslations({ locale, namespace: "jobExtras" });
+  const ca = canApplyCopy(locale);
   return (
+    <>
     <VisitorFit
       section={section}
       slug={slug}
@@ -34,7 +39,13 @@ export async function CanApplyLive({ locale, section, slug }: { locale: string; 
         no: t.raw("visitorNo") as string,
         similar: t.raw("similarTitle") as string,
         sections: { ai: t("sectionAi"), tech: t("sectionTech"), world: t("sectionWorld") },
+        countryLink: ca.jobLinkCountry("{country}"),
       }}
+      countryPages={Object.fromEntries(APPLY_COUNTRIES.map((c) => [c.iso, c.slug]))}
+      countryBase={CAN_APPLY_BASE}
     />
+    {/* SEO-28: the "Can I apply from…?" tool, in the cached page for everyone (the visitor's own country page is linked above once known). */}
+    <p className="mt-3 text-sm"><Link href={CAN_APPLY_BASE} className="font-medium text-accent-strong hover:underline">{ca.jobLink} →</Link></p>
+    </>
   );
 }

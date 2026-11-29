@@ -21,6 +21,9 @@ describe("sitemap groups", () => {
     expect(groupOf(`${B}/it/pay-index`)).toBe("pages-it");
     expect(groupOf(`${B}/freelance-calculator/portugal`)).toBe("pages-en");
     expect(groupOf(`${B}/jobs/worldwide/visa-sponsorship/united-kingdom`)).toBe("visa-en");
+    expect(groupOf(`${B}/tools/can-i-apply`)).toBe("apply-en");
+    expect(groupOf(`${B}/de/tools/can-i-apply/india`)).toBe("apply-de");
+    expect(groupOf(`${B}/tools/task-rate`)).toBe("pages-en");
     expect(groupOf(`${B}/pt/jobs/worldwide/visa-sponsorship/germany`)).toBe("visa-pt");
   });
 
@@ -58,7 +61,7 @@ describe("sitemap groups", () => {
   });
 
   it("only accepts our own group names", () => {
-    for (const ok of ["jobs-pt", "blog-en", "lists-hi", "pages-de", "visa-es", "pay-fr", "glossary-hi", "reports-en"]) expect(GROUP_NAME_RE.test(ok)).toBe(true);
+    for (const ok of ["jobs-pt", "blog-en", "lists-hi", "pages-de", "visa-es", "pay-fr", "glossary-hi", "reports-en", "apply-it"]) expect(GROUP_NAME_RE.test(ok)).toBe(true);
     for (const bad of ["../etc/passwd", "jobs-xx", "jobs", "JOBS-pt", "jobs-pt.xml", "jobs-pt/../x", ""]) expect(GROUP_NAME_RE.test(bad)).toBe(false);
   });
 });

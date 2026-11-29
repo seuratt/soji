@@ -12,6 +12,8 @@ import { countryLabel, inCountry } from "@/lib/country-phrases";
 import { SITE_URL } from "@/lib/site";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl, pageAlternates } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
+import { canApplyPath } from "@/lib/can-i-apply";
+import { canApplyCopy, fromCountry } from "@/lib/can-i-apply-copy";
 
 // Same cache as the Pay Index: the numbers move only when roles are published or closed.
 export const revalidate = 300;
@@ -109,6 +111,8 @@ export default async function CountryPayPage({ params }: Props) {
             <Link href={`/jobs/country/${facet.slug}`} className="font-semibold text-accent-strong hover:underline">{t("seeRoles", { where })} →</Link>
           )}
           <Link href="/pay-index" className="font-semibold text-accent-strong hover:underline">{t("payIndex")} →</Link>
+          {/* SEO-28: which roles accept applicants from this country, with the platforms and the CTA. */}
+          <Link href={canApplyPath(c.slug)} className="font-semibold text-accent-strong hover:underline">{canApplyCopy(locale).payPageLink(fromCountry(c.iso, locale))} →</Link>
         </p>
 
         <section className="mt-14">

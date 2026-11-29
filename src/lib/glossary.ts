@@ -2,7 +2,7 @@
  * AI training glossary (SEO-27): the words in AI training job ads, defined plainly, each linked to the open roles that use it.
  * EN/PT/ES written by hand; FR/DE/IT/HI translated from EN with the same structure. `q` is the page question (title + H1),
  * `def` the 40–60 word definition (DefinedTerm description), `work` what the work looks like. `match` runs on the English
- * title, summary and description of each open role.
+ * title and summary of each open role (descriptions are not read: their boilerplate caused false matches, QA D5a F5-5).
  */
 import { ALL_LOCALES } from "@/i18n/config";
 
@@ -19,50 +19,50 @@ export const GLOSSARY: GlossaryTerm[] = [
       en: {
         name: "RLHF (reinforcement learning from human feedback)",
         q: "What is RLHF?",
-        def: "RLHF (reinforcement learning from human feedback) is a way of training AI models with people's judgements. Human reviewers compare or score model answers, those preferences train a reward model, and the AI model is then tuned to give the answers people rate higher. Most chat assistants learn to be helpful and safe this way.",
+        def: "RLHF (reinforcement learning from human feedback) is a way of training AI models with people's judgements. Human reviewers compare or score model answers, those preferences train a reward model, and the AI model is then tuned to give the answers people rate higher. Many chat assistants learn to be helpful and safe this way.",
         work: "You read a prompt and two or more model answers, pick the better one or score each against the guidelines, and write a short reason. Expert projects ask you to judge answers in your own field.",
       },
       pt: {
         name: "RLHF (aprendizagem por reforço com feedback humano)",
         q: "O que é RLHF?",
-        def: "RLHF (aprendizagem por reforço com feedback humano) é uma forma de treinar modelos de IA com o julgamento de pessoas. Revisores comparam ou pontuam respostas do modelo, essas preferências treinam um modelo de recompensa e o modelo de IA é ajustado para dar as respostas mais bem avaliadas. Assim aprende a maioria dos assistentes a ser útil e segura.",
+        def: "RLHF (aprendizagem por reforço com feedback humano) é uma forma de treinar modelos de IA com o julgamento de pessoas. Revisores comparam ou pontuam respostas do modelo, essas preferências treinam um modelo de recompensa e o modelo de IA é ajustado para dar as respostas mais bem avaliadas. Assim aprendem muitos assistentes a ser úteis e seguros.",
         work: "Lês um prompt e duas ou mais respostas do modelo, escolhes a melhor ou pontuas cada uma segundo as diretrizes e escreves uma justificação curta. Nos projetos para especialistas, avalias respostas da tua área.",
       },
       es: {
         name: "RLHF (aprendizaje por refuerzo con retroalimentación humana)",
         q: "¿Qué es RLHF?",
-        def: "RLHF (aprendizaje por refuerzo con retroalimentación humana) es una forma de entrenar modelos de IA con el juicio de personas. Revisores comparan o puntúan respuestas del modelo, esas preferencias entrenan un modelo de recompensa y el modelo de IA se ajusta para dar las respuestas mejor valoradas. Así aprenden la mayoría de los asistentes a ser útiles y seguros.",
+        def: "RLHF (aprendizaje por refuerzo con retroalimentación humana) es una forma de entrenar modelos de IA con el juicio de personas. Revisores comparan o puntúan respuestas del modelo, esas preferencias entrenan un modelo de recompensa y el modelo de IA se ajusta para dar las respuestas mejor valoradas. Así aprenden muchos asistentes a ser útiles y seguros.",
         work: "Lees un prompt y dos o más respuestas del modelo, eliges la mejor o puntúas cada una según las pautas y escribes una justificación breve. En los proyectos para expertos, evalúas respuestas de tu propia área.",
       },
       fr: {
         name: "RLHF (apprentissage par renforcement à partir de retours humains)",
         q: "Qu'est-ce que le RLHF ?",
-        def: "Le RLHF (apprentissage par renforcement à partir de retours humains) est une façon d'entraîner les modèles d'IA avec le jugement de personnes. Des évaluateurs comparent ou notent les réponses du modèle, ces préférences entraînent un modèle de récompense, puis le modèle d'IA est ajusté pour donner les réponses les mieux notées. C'est ainsi que la plupart des assistants apprennent à être utiles et sûrs.",
+        def: "Le RLHF (apprentissage par renforcement à partir de retours humains) est une façon d'entraîner les modèles d'IA avec le jugement de personnes. Des évaluateurs comparent ou notent les réponses du modèle, ces préférences entraînent un modèle de récompense, puis le modèle d'IA est ajusté pour donner les réponses les mieux notées. C'est ainsi que beaucoup d'assistants apprennent à être utiles et sûrs.",
         work: "Vous lisez une consigne et deux réponses ou plus du modèle, choisissez la meilleure ou notez chacune selon les consignes, et rédigez une courte justification. Les projets pour experts vous demandent de juger des réponses dans votre domaine.",
       },
       de: {
         name: "RLHF (Reinforcement Learning from Human Feedback)",
         q: "Was ist RLHF?",
-        def: "RLHF (Reinforcement Learning from Human Feedback, bestärkendes Lernen aus menschlichem Feedback) trainiert KI-Modelle mit menschlichen Urteilen. Prüfer vergleichen oder bewerten Antworten des Modells, diese Präferenzen trainieren ein Belohnungsmodell, und das KI-Modell wird dann so angepasst, dass es die besser bewerteten Antworten gibt. So lernen die meisten Chat-Assistenten, hilfreich und sicher zu sein.",
+        def: "RLHF (Reinforcement Learning from Human Feedback, bestärkendes Lernen aus menschlichem Feedback) trainiert KI-Modelle mit menschlichen Urteilen. Prüfer vergleichen oder bewerten Antworten des Modells, diese Präferenzen trainieren ein Belohnungsmodell, und das KI-Modell wird dann so angepasst, dass es die besser bewerteten Antworten gibt. So lernen viele Chat-Assistenten, hilfreich und sicher zu sein.",
         work: "Sie lesen einen Prompt und zwei oder mehr Antworten des Modells, wählen die bessere aus oder bewerten jede nach den Richtlinien und begründen kurz. Expertenprojekte lassen Sie Antworten aus Ihrem eigenen Fachgebiet beurteilen.",
       },
       it: {
         name: "RLHF (apprendimento per rinforzo dal feedback umano)",
         q: "Che cos'è l'RLHF?",
-        def: "L'RLHF (apprendimento per rinforzo dal feedback umano) è un modo di addestrare i modelli di IA con il giudizio delle persone. Revisori umani confrontano o valutano le risposte del modello, queste preferenze addestrano un modello di ricompensa e poi il modello di IA viene regolato per dare le risposte valutate meglio. È così che la maggior parte degli assistenti impara a essere utile e sicura.",
+        def: "L'RLHF (apprendimento per rinforzo dal feedback umano) è un modo di addestrare i modelli di IA con il giudizio delle persone. Revisori umani confrontano o valutano le risposte del modello, queste preferenze addestrano un modello di ricompensa e poi il modello di IA viene regolato per dare le risposte valutate meglio. È così che molti assistenti imparano a essere utili e sicuri.",
         work: "Leggi un prompt e due o più risposte del modello, scegli la migliore o valuti ciascuna secondo le linee guida e scrivi una breve motivazione. I progetti per esperti ti chiedono di giudicare risposte nel tuo campo.",
       },
       hi: {
         name: "RLHF (ह्यूमन फ़ीडबैक से रीइन्फ़ोर्समेंट लर्निंग)",
         q: "RLHF क्या है?",
-        def: "RLHF (ह्यूमन फ़ीडबैक से रीइन्फ़ोर्समेंट लर्निंग) लोगों के आकलन से AI मॉडल को ट्रेन करने का तरीका है। इंसानी समीक्षक मॉडल के जवाबों की तुलना करते हैं या उन्हें अंक देते हैं, इन पसंदों से एक रिवॉर्ड मॉडल ट्रेन होता है, और फिर AI मॉडल को ऐसे जवाब देने के लिए ट्यून किया जाता है जिन्हें लोग बेहतर आँकते हैं। ज़्यादातर चैट असिस्टेंट इसी तरह मददगार और सुरक्षित बनना सीखते हैं।",
+        def: "RLHF (ह्यूमन फ़ीडबैक से रीइन्फ़ोर्समेंट लर्निंग) लोगों के आकलन से AI मॉडल को ट्रेन करने का तरीका है। इंसानी समीक्षक मॉडल के जवाबों की तुलना करते हैं या उन्हें अंक देते हैं, इन पसंदों से एक रिवॉर्ड मॉडल ट्रेन होता है, और फिर AI मॉडल को ऐसे जवाब देने के लिए ट्यून किया जाता है जिन्हें लोग बेहतर आँकते हैं। कई चैट असिस्टेंट इसी तरह मददगार और सुरक्षित बनना सीखते हैं।",
         work: "आप एक प्रॉम्प्ट और मॉडल के दो या ज़्यादा जवाब पढ़ते हैं, बेहतर जवाब चुनते हैं या दिशानिर्देशों के अनुसार हर जवाब को अंक देते हैं, और छोटा कारण लिखते हैं। विशेषज्ञ प्रोजेक्ट में आप अपने क्षेत्र के जवाब आँकते हैं।",
       },
     },
   },
   {
     slug: "red-teaming",
-    match: /red[\s-]?team/i,
+    match: /\bred[\s-]?team/i,
     related: ["ai-evaluator", "rubric", "prompt-evaluation"],
     text: {
       en: {
@@ -111,7 +111,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     slug: "data-annotation",
-    match: /annotat|\blabell?ing\b|data label/i,
+    match: /\bannotat|\bdata label|\blabell?ing (?:data|images|text|audio|tasks)/i,
     related: ["golden-set", "rubric", "ai-evaluator"],
     text: {
       en: {
@@ -160,7 +160,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     slug: "ai-evaluator",
-    match: /evaluat|\braters?\b/i,
+    match: /\bevaluators?\b|\braters?\b|\bevaluat\w* (?:ai|model|llm|the model|responses|answers|outputs|completions)\b|\b(?:ai|model|llm|response) evaluations?\b/i,
     related: ["rubric", "side-by-side-evaluation", "rlhf"],
     text: {
       en: {
@@ -209,56 +209,56 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     slug: "ai-tutor",
-    match: /\btutor/i,
+    match: /\btutors?\b|\btutoring\b/i,
     related: ["sft", "rubric", "ai-evaluator"],
     text: {
       en: {
         name: "AI tutor",
         q: "What is an AI tutor job?",
-        def: "In AI training work, an AI tutor is an expert who teaches a model by writing and correcting the kind of answers it should give: worked solutions, explanations and step-by-step reasoning in a subject. Platforms use the name for expert trainer roles; the job is teaching the model, not teaching students.",
+        def: "In AI training work, an AI tutor is an expert who teaches a model by writing and correcting the kind of answers it should give: worked solutions, explanations and step-by-step reasoning in a subject. Some platforms use the name for expert trainer roles; the job is teaching the model, not teaching students.",
         work: "You write hard questions and model solutions in your subject, find the mistakes in the model's attempts and explain how to fix them. Projects usually ask for an advanced degree or professional experience in the subject.",
       },
       pt: {
         name: "Tutor de IA",
         q: "O que faz um tutor de IA?",
-        def: "No treino de IA, um tutor de IA é um especialista que ensina um modelo escrevendo e corrigindo o tipo de respostas que ele deve dar: resoluções completas, explicações e raciocínio passo a passo numa disciplina. As plataformas usam o nome para funções de treinador especialista; o trabalho é ensinar o modelo, não alunos.",
+        def: "No treino de IA, um tutor de IA é um especialista que ensina um modelo escrevendo e corrigindo o tipo de respostas que ele deve dar: resoluções completas, explicações e raciocínio passo a passo numa disciplina. Algumas plataformas usam o nome para funções de treinador especialista; o trabalho é ensinar o modelo, não alunos.",
         work: "Escreves perguntas difíceis e resoluções-modelo na tua disciplina, encontras os erros nas tentativas do modelo e explicas como corrigi-los. Os projetos costumam pedir um grau académico avançado ou experiência profissional na área.",
       },
       es: {
         name: "Tutor de IA",
         q: "¿Qué hace un tutor de IA?",
-        def: "En el entrenamiento de IA, un tutor de IA es un experto que enseña a un modelo escribiendo y corrigiendo el tipo de respuestas que debe dar: soluciones completas, explicaciones y razonamiento paso a paso en una materia. Las plataformas usan el nombre para puestos de entrenador experto; el trabajo es enseñar al modelo, no a estudiantes.",
+        def: "En el entrenamiento de IA, un tutor de IA es un experto que enseña a un modelo escribiendo y corrigiendo el tipo de respuestas que debe dar: soluciones completas, explicaciones y razonamiento paso a paso en una materia. Algunas plataformas usan el nombre para puestos de entrenador experto; el trabajo es enseñar al modelo, no a estudiantes.",
         work: "Escribes preguntas difíciles y soluciones modelo en tu materia, encuentras los errores en los intentos del modelo y explicas cómo corregirlos. Los proyectos suelen pedir un título avanzado o experiencia profesional en la materia.",
       },
       fr: {
         name: "Tuteur d'IA",
         q: "Que fait un tuteur d'IA ?",
-        def: "Dans l'entraînement d'IA, un tuteur d'IA est un expert qui enseigne à un modèle en rédigeant et en corrigeant le type de réponses qu'il doit donner : solutions détaillées, explications et raisonnement étape par étape dans une matière. Les plateformes utilisent ce nom pour des postes d'entraîneur expert ; il s'agit d'enseigner au modèle, pas à des élèves.",
+        def: "Dans l'entraînement d'IA, un tuteur d'IA est un expert qui enseigne à un modèle en rédigeant et en corrigeant le type de réponses qu'il doit donner : solutions détaillées, explications et raisonnement étape par étape dans une matière. Certaines plateformes utilisent ce nom pour des postes d'entraîneur expert ; il s'agit d'enseigner au modèle, pas à des élèves.",
         work: "Vous rédigez des questions difficiles et des solutions modèles dans votre matière, repérez les erreurs dans les tentatives du modèle et expliquez comment les corriger. Les projets demandent généralement un diplôme avancé ou une expérience professionnelle dans la matière.",
       },
       de: {
         name: "KI-Tutor",
         q: "Was macht ein KI-Tutor?",
-        def: "Im KI-Training ist ein KI-Tutor eine Fachperson, die ein Modell unterrichtet, indem sie die Art von Antworten schreibt und korrigiert, die es geben soll: ausgearbeitete Lösungen, Erklärungen und schrittweise Begründungen in einem Fach. Plattformen nutzen den Namen für Experten-Trainerrollen; unterrichtet wird das Modell, nicht Schüler.",
+        def: "Im KI-Training ist ein KI-Tutor eine Fachperson, die ein Modell unterrichtet, indem sie die Art von Antworten schreibt und korrigiert, die es geben soll: ausgearbeitete Lösungen, Erklärungen und schrittweise Begründungen in einem Fach. Manche Plattformen nutzen den Namen für Experten-Trainerrollen; unterrichtet wird das Modell, nicht Schüler.",
         work: "Sie schreiben schwierige Fragen und Musterlösungen in Ihrem Fach, finden die Fehler in den Versuchen des Modells und erklären, wie man sie behebt. Projekte verlangen meist einen höheren Abschluss oder Berufserfahrung im Fach.",
       },
       it: {
         name: "Tutor di IA",
         q: "Che cosa fa un tutor di IA?",
-        def: "Nell'addestramento dell'IA, un tutor di IA è un esperto che insegna a un modello scrivendo e correggendo il tipo di risposte che deve dare: soluzioni svolte, spiegazioni e ragionamenti passo dopo passo in una materia. Le piattaforme usano questo nome per ruoli da trainer esperto; si insegna al modello, non a studenti.",
+        def: "Nell'addestramento dell'IA, un tutor di IA è un esperto che insegna a un modello scrivendo e correggendo il tipo di risposte che deve dare: soluzioni svolte, spiegazioni e ragionamenti passo dopo passo in una materia. Alcune piattaforme usano questo nome per ruoli da trainer esperto; si insegna al modello, non a studenti.",
         work: "Scrivi domande difficili e soluzioni modello nella tua materia, trovi gli errori nei tentativi del modello e spieghi come correggerli. I progetti di solito chiedono una laurea avanzata o esperienza professionale nella materia.",
       },
       hi: {
         name: "AI ट्यूटर",
         q: "AI ट्यूटर क्या करता है?",
-        def: "AI ट्रेनिंग के काम में AI ट्यूटर वह विशेषज्ञ है जो मॉडल को वैसे जवाब लिखकर और सुधारकर सिखाता है जैसे उसे देने चाहिए: किसी विषय में हल किए गए उदाहरण, व्याख्याएँ और चरण-दर-चरण तर्क। प्लेटफ़ॉर्म यह नाम विशेषज्ञ ट्रेनर भूमिकाओं के लिए इस्तेमाल करते हैं; काम मॉडल को सिखाना है, छात्रों को नहीं।",
+        def: "AI ट्रेनिंग के काम में AI ट्यूटर वह विशेषज्ञ है जो मॉडल को वैसे जवाब लिखकर और सुधारकर सिखाता है जैसे उसे देने चाहिए: किसी विषय में हल किए गए उदाहरण, व्याख्याएँ और चरण-दर-चरण तर्क। कुछ प्लेटफ़ॉर्म यह नाम विशेषज्ञ ट्रेनर भूमिकाओं के लिए इस्तेमाल करते हैं; काम मॉडल को सिखाना है, छात्रों को नहीं।",
         work: "आप अपने विषय में कठिन सवाल और मॉडल हल लिखते हैं, मॉडल की कोशिशों में गलतियाँ ढूँढते हैं और समझाते हैं कि उन्हें कैसे ठीक करें। प्रोजेक्ट आमतौर पर उस विषय में उच्च डिग्री या पेशेवर अनुभव माँगते हैं।",
       },
     },
   },
   {
     slug: "prompt-evaluation",
-    match: /\bprompts?\b/i,
+    match: /\bprompt (?:evaluation|writing|engineering|review|quality|design)|\b(?:write|writing|evaluate|evaluating|review|reviewing|rate|rating) (?:\w+ )?prompts\b|\bprompts? (?:and|&) (?:responses|completions|answers)/i,
     related: ["ai-evaluator", "rubric", "red-teaming"],
     text: {
       en: {
@@ -356,7 +356,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     slug: "preference-ranking",
-    match: /preference|\branking\b/i,
+    match: /\bpreference (?:ranking|data|judg\w*|pairs?|label\w*|annotation)|\brank(?:ing)? (?:\w+ )?(?:responses|answers|outputs|completions)\b/i,
     related: ["rlhf", "side-by-side-evaluation", "rubric"],
     text: {
       en: {
@@ -454,56 +454,56 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     slug: "golden-set",
-    match: /golden (set|answer|data|task)|gold[\s-]standard/i,
+    match: /\bgolden (?:set|answer|data|task)s?\b/i,
     related: ["data-annotation", "rubric", "ai-evaluator"],
     text: {
       en: {
         name: "Golden set",
         q: "What is a golden set?",
-        def: "A golden set is a group of tasks whose correct answers are already known and checked by experts. Platforms mix these tasks into a contributor's normal work, without saying which they are, to measure accuracy. Golden sets are also used to test AI models against reliable reference answers.",
+        def: "A golden set is a group of tasks whose correct answers are already known and checked by experts. Many platforms mix these tasks into a contributor's normal work, without saying which they are, to measure accuracy. Golden sets are also used to test AI models against reliable reference answers.",
         work: "You may meet golden tasks in qualification tests and inside your normal queue: your answers on them decide your quality score and your access to more work. Experienced contributors are sometimes paid to write and review golden answers.",
       },
       pt: {
         name: "Golden set (conjunto de referência)",
         q: "O que é um golden set?",
-        def: "Um golden set é um grupo de tarefas cujas respostas certas já são conhecidas e foram verificadas por especialistas. As plataformas misturam essas tarefas no trabalho normal de um colaborador, sem dizer quais são, para medir a precisão. Os golden sets também servem para testar modelos de IA com respostas de referência fiáveis.",
+        def: "Um golden set é um grupo de tarefas cujas respostas certas já são conhecidas e foram verificadas por especialistas. Muitas plataformas misturam essas tarefas no trabalho normal de um colaborador, sem dizer quais são, para medir a precisão. Os golden sets também servem para testar modelos de IA com respostas de referência fiáveis.",
         work: "Podes encontrar tarefas de referência nos testes de qualificação e na tua fila normal: as tuas respostas nelas decidem a tua nota de qualidade e o acesso a mais trabalho. Colaboradores experientes são por vezes pagos para escrever e rever respostas de referência.",
       },
       es: {
         name: "Golden set (conjunto de referencia)",
         q: "¿Qué es un golden set?",
-        def: "Un golden set es un grupo de tareas cuyas respuestas correctas ya se conocen y han sido verificadas por expertos. Las plataformas mezclan esas tareas en el trabajo normal de un colaborador, sin decir cuáles son, para medir su precisión. Los golden sets también sirven para probar modelos de IA con respuestas de referencia fiables.",
+        def: "Un golden set es un grupo de tareas cuyas respuestas correctas ya se conocen y han sido verificadas por expertos. Muchas plataformas mezclan esas tareas en el trabajo normal de un colaborador, sin decir cuáles son, para medir su precisión. Los golden sets también sirven para probar modelos de IA con respuestas de referencia fiables.",
         work: "Puedes encontrar tareas de referencia en las pruebas de calificación y en tu cola normal: tus respuestas en ellas deciden tu nota de calidad y tu acceso a más trabajo. A veces se paga a colaboradores con experiencia por escribir y revisar respuestas de referencia.",
       },
       fr: {
         name: "Golden set (jeu de référence)",
         q: "Qu'est-ce qu'un golden set ?",
-        def: "Un golden set est un ensemble de tâches dont les bonnes réponses sont déjà connues et vérifiées par des experts. Les plateformes les mélangent au travail normal d'un contributeur, sans dire lesquelles, pour mesurer sa précision. Les golden sets servent aussi à tester les modèles d'IA face à des réponses de référence fiables.",
+        def: "Un golden set est un ensemble de tâches dont les bonnes réponses sont déjà connues et vérifiées par des experts. Beaucoup de plateformes les mélangent au travail normal d'un contributeur, sans dire lesquelles, pour mesurer sa précision. Les golden sets servent aussi à tester les modèles d'IA face à des réponses de référence fiables.",
         work: "Vous pouvez rencontrer ces tâches de référence dans les tests de qualification et dans votre file habituelle : vos réponses décident de votre score de qualité et de votre accès à plus de travail. Des contributeurs expérimentés sont parfois payés pour rédiger et relire des réponses de référence.",
       },
       de: {
         name: "Golden Set (Referenzsatz)",
         q: "Was ist ein Golden Set?",
-        def: "Ein Golden Set ist eine Gruppe von Aufgaben, deren richtige Antworten bereits bekannt und von Fachleuten geprüft sind. Plattformen mischen diese Aufgaben unangekündigt in die normale Arbeit eines Mitwirkenden, um die Genauigkeit zu messen. Golden Sets dienen auch dazu, KI-Modelle an verlässlichen Referenzantworten zu testen.",
+        def: "Ein Golden Set ist eine Gruppe von Aufgaben, deren richtige Antworten bereits bekannt und von Fachleuten geprüft sind. Viele Plattformen mischen diese Aufgaben unangekündigt in die normale Arbeit eines Mitwirkenden, um die Genauigkeit zu messen. Golden Sets dienen auch dazu, KI-Modelle an verlässlichen Referenzantworten zu testen.",
         work: "Referenzaufgaben begegnen Ihnen in Qualifikationstests und in Ihrer normalen Warteschlange: Ihre Antworten darauf bestimmen Ihren Qualitätswert und den Zugang zu weiterer Arbeit. Erfahrene Mitwirkende werden manchmal dafür bezahlt, Referenzantworten zu schreiben und zu prüfen.",
       },
       it: {
         name: "Golden set (set di riferimento)",
         q: "Che cos'è un golden set?",
-        def: "Un golden set è un gruppo di compiti le cui risposte corrette sono già note e verificate da esperti. Le piattaforme li mescolano al lavoro normale di un collaboratore, senza dire quali siano, per misurarne la precisione. I golden set servono anche a testare i modelli di IA con risposte di riferimento affidabili.",
+        def: "Un golden set è un gruppo di compiti le cui risposte corrette sono già note e verificate da esperti. Molte piattaforme li mescolano al lavoro normale di un collaboratore, senza dire quali siano, per misurarne la precisione. I golden set servono anche a testare i modelli di IA con risposte di riferimento affidabili.",
         work: "Puoi trovare compiti di riferimento nei test di qualificazione e nella tua coda abituale: le tue risposte decidono il tuo punteggio di qualità e l'accesso a più lavoro. A volte i collaboratori esperti vengono pagati per scrivere e rivedere risposte di riferimento.",
       },
       hi: {
         name: "गोल्डन सेट",
         q: "गोल्डन सेट क्या है?",
-        def: "गोल्डन सेट ऐसे टास्क का समूह है जिनके सही जवाब पहले से पता हैं और विशेषज्ञों ने जाँचे हैं। प्लेटफ़ॉर्म इन टास्क को बिना बताए किसी योगदानकर्ता के सामान्य काम में मिला देते हैं ताकि उसकी सटीकता मापी जा सके। गोल्डन सेट से AI मॉडल को भरोसेमंद संदर्भ जवाबों पर परखा भी जाता है।",
+        def: "गोल्डन सेट ऐसे टास्क का समूह है जिनके सही जवाब पहले से पता हैं और विशेषज्ञों ने जाँचे हैं। कई प्लेटफ़ॉर्म इन टास्क को बिना बताए किसी योगदानकर्ता के सामान्य काम में मिला देते हैं ताकि उसकी सटीकता मापी जा सके। गोल्डन सेट से AI मॉडल को भरोसेमंद संदर्भ जवाबों पर परखा भी जाता है।",
         work: "आपको क्वालिफ़िकेशन टेस्ट और सामान्य कतार में ऐसे टास्क मिल सकते हैं: उन पर आपके जवाब आपका क्वालिटी स्कोर और आगे के काम तक पहुँच तय करते हैं। अनुभवी योगदानकर्ताओं को कभी-कभी गोल्डन जवाब लिखने और जाँचने के लिए भुगतान मिलता है।",
       },
     },
   },
   {
     slug: "side-by-side-evaluation",
-    match: /side[\s-]by[\s-]side|\bsxs\b|pairwise/i,
+    match: /\bside[\s-]by[\s-]side (?:evaluation|comparison|rating|review)s?|\bsxs\b|\bpairwise (?:comparison|evaluation|preference|rating)s?/i,
     related: ["preference-ranking", "ai-evaluator", "rlhf"],
     text: {
       en: {
@@ -611,8 +611,21 @@ type MatchJob = { translations: { locale: string; title: string; summary?: strin
 export function rolesUsing<J extends MatchJob>(term: GlossaryTerm, jobs: J[]): J[] {
   return jobs.filter((j) => {
     const en = j.translations.find((t) => t.locale === "en") ?? j.translations[0];
-    return !!en && term.match.test(`${en.title}\n${en.summary ?? ""}\n${en.description ?? ""}`);
+    return !!en && term.match.test(`${en.title}\n${en.summary ?? ""}`);
   });
+}
+
+/**
+ * The term inside a sentence ("Open roles that mention red teaming"): the name without its parenthetical, first letter in lower
+ * case for languages that write common nouns that way, unless the word is an acronym or proper noun ("RLHF", "AI evaluator",
+ * "SFT"). German keeps its capitalised nouns; Hindi has no case (QA D5a F5-10).
+ */
+export function termInSentence(name: string, locale: string): string {
+  const s = name.replace(/\s*\(.*\)$/, "");
+  if (locale === "de" || locale === "hi") return s;
+  const first = s.split(/\s+/)[0];
+  if (first.length > 1 && first === first.toUpperCase()) return s;
+  return s.charAt(0).toLocaleLowerCase(locale) + s.slice(1);
 }
 
 /** Word count used by the 40–60 word rule for definitions (tested for EN/PT/ES). */

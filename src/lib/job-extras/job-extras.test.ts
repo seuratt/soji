@@ -168,3 +168,24 @@ describe("job FAQ (SEO-13)", () => {
     expect(faqJsonLd([])).toBeNull();
   });
 });
+
+describe("apply scope with 'or' lists (QA D2 F-1, the 4 real local cases)", () => {
+  it("every listed country can apply", () => {
+    const legal = aiScope({ location: "United States, United Kingdom, or Canada", remote: true });
+    expect(legal).toEqual({ kind: "list", codes: ["US", "GB", "CA"] });
+    expect(visitorVerdict(legal, "CA")).toBe("yes");
+    const psych = aiScope({ location: "United States, United Kingdom, Europe, or Australia", remote: true });
+    expect(visitorVerdict(psych, "AU")).toBe("yes");
+    expect(visitorVerdict(psych, "PT")).toBe("yes");
+    for (const loc of ["United States or Canada", "United States or Canada"]) {
+      const s = aiScope({ location: loc, remote: true });
+      expect(s).toEqual({ kind: "list", codes: ["US", "CA"] });
+      expect(visitorVerdict(s, "US")).toBe("yes");
+      expect(visitorVerdict(s, "BR")).toBe("no");
+    }
+    expect(scopeNames(["US", "GB", "CA"], "en")).toEqual(["United States", "United Kingdom", "Canada"]);
+  });
+  it("on-site lines keep only the country parts", () => {
+    expect(aiScope({ location: "Austin, TX, United States", remote: false })).toEqual({ kind: "list", codes: ["US"] });
+  });
+});

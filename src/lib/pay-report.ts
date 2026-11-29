@@ -129,28 +129,64 @@ export async function listPayReports(): Promise<PayReportData[]> {
   return rows.map((r) => r.data as unknown as PayReportData);
 }
 
-export type GenerateResult = { status: "created" | "exists" | "not-closed" | "preview"; month: string };
+export type GenerateResult = { status: "created" | "exists" | "not-closed" | "too-late" | "preview"; month: string };
+
+/** A final edition is written in the first days after its month closes, so its snapshot is that month's data (QA D5a F5-2). */
+export const FINAL_WINDOW_DAYS = 7;
+
+/** The month containing `now` (UTC). */
+export const currentMonth = (now: Date) => `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 
 /**
- * Writes the edition of `month`. Final: only after the month has closed, and a no-op when a final edition exists (a preview is
- * replaced). Preview: refused in production, never overwrites a final edition.
+ * Whether a final edition of `month` may be written at `now`: only the month that just closed, and only during the first
+ * FINAL_WINDOW_DAYS days after its end. Older months are refused ("too-late"): today's data would be passed off as theirs.
+ */
+export function finalStatus(month: string, now: Date): "ok" | "not-closed" | "too-late" {
+  const { end } = monthBounds(month);
+  if (now < end) return "not-closed";
+  if (month !== previousMonth(now) || now.getTime() >= end.getTime() + FINAL_WINDOW_DAYS * 86_400_000) return "too-late";
+  return "ok";
+}
+
+const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === "P2002";
+
+/**
+ * Writes the edition of `month`.
+ * - Final: only when finalStatus() is "ok"; never rewrites a final edition; replaces a preview. Two runs at once write exactly
+ *   one edition: a new row is created (a duplicate key means another run won → "exists"), and a preview is replaced only if it
+ *   is still the same row (compare-and-swap on its createdAt) (QA D5a F5-8).
+ * - Preview: local only (refused in production), only for the current month, never over a final edition.
  */
 export async function generatePayReport(opts: { month: string; now?: Date; preview?: boolean }): Promise<GenerateResult> {
   const now = opts.now ?? new Date();
   const { month } = opts;
   monthBounds(month);
-  if (opts.preview && process.env.NODE_ENV === "production") throw new Error("previews are local only");
-  const existing = await getPayReport(month);
-  if (existing && !existing.preview) return { status: "exists", month };
-  if (!opts.preview && !monthClosed(month, now)) return { status: "not-closed", month };
+  if (opts.preview) {
+    if (process.env.NODE_ENV === "production") throw new Error("previews are local only");
+    if (month !== currentMonth(now)) throw new Error(`a preview is only for the current month (${currentMonth(now)})`);
+  } else {
+    const st = finalStatus(month, now);
+    if (st !== "ok") return { status: st, month };
+  }
   const [{ prisma }, { getActiveJobs }] = await Promise.all([import("@/lib/prisma"), import("@/lib/jobs")]);
+  const row = await prisma.payReport.findUnique({ where: { month } });
+  if (row && !(row.data as unknown as PayReportData).preview) return { status: "exists", month };
   const [open, all, previous] = await Promise.all([
     getActiveJobs("en"),
     prisma.job.findMany({ select: { createdAt: true, updatedAt: true, active: true, expiresAt: true } }),
     getPayReport(previousMonth(monthBounds(month).start)),
   ]);
-  const data = buildPayReport({ month, asOf: now, preview: !!opts.preview, open, all, previous });
-  const json = JSON.parse(JSON.stringify(data));
-  await prisma.payReport.upsert({ where: { month }, create: { month, data: json }, update: { data: json, createdAt: now } });
-  return { status: opts.preview ? "preview" : "created", month };
+  const data = JSON.parse(JSON.stringify(buildPayReport({ month, asOf: now, preview: !!opts.preview, open, all, previous })));
+  const done = { status: opts.preview ? ("preview" as const) : ("created" as const), month };
+  if (!row) {
+    try {
+      await prisma.payReport.create({ data: { month, data, createdAt: now } });
+      return done;
+    } catch (e) {
+      if (isUniqueViolation(e)) return { status: "exists", month };
+      throw e;
+    }
+  }
+  const swapped = await prisma.payReport.updateMany({ where: { month, createdAt: row.createdAt }, data: { data, createdAt: now } });
+  return swapped.count === 1 ? done : { status: "exists", month };
 }

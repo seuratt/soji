@@ -1012,7 +1012,7 @@
     "visitorYes": "From {country}: ✅ you can apply",
     "visitorNo": "From {country}: ⚠️ not listed",
     "similarTitle": "Similar roles open to {country}",
-    "jobIn": "The job is in {country}.",
+    "jobIn": "The job is {where}.",
     "jobVisa": "✅ The posting offers visa sponsorship.",
     "faqVisaQ": "Does this role offer visa sponsorship?",
     "faqVisaA": "Yes: the posting says {company} sponsors the visa. Confirm the details with the employer before you apply or plan a move.",
@@ -1037,7 +1037,8 @@
     "faqListA": "It is open to applicants in: {places} (checked {date}).",
     "faqApplyQ": "How do I apply?",
     "faqApplyAi": "Use the apply button on this page and fill in the short form (name, email, LinkedIn and your CV as a PDF). The SOJI team reviews it and replies by email with the next step for {company}. Applying through SOJI is free.",
-    "faqApplyCareers": "Use the apply button: it opens the original posting on {company}'s careers site ({ats}) and you apply there. SOJI never charges to apply."
+    "faqApplyCareers": "Use the apply button: it opens the original posting on {company}'s careers site ({ats}) and you apply there. SOJI never charges to apply.",
+    "jobInList": "Where the job is: {countries}."
   },
   "platformProcess": {
     "payLabel": "How it pays",
@@ -1159,10 +1160,10 @@
     "eyebrow": "Pay by country",
     "metaTitle": "AI trainer salary {where} — real hourly pay",
     "h1": "AI trainer salary {where}: real hourly pay from {open, plural, one {# open role} other {# open roles}}",
-    "metaDescription": "What remote AI training roles open to applicants {where} pay on SOJI: median {median}/h, typical {low}–{high}/h, from {priced} roles that show hourly pay. Updated daily.",
-    "metaDescriptionFew": "{open, plural, one {# remote AI training role} other {# remote AI training roles}} on SOJI accept applicants {where}. Too few show hourly pay for a median yet: see the roles and the Pay Index.",
+    "metaDescription": "Remote AI training roles open to applicants {where}: median pay {median}/h, typical {low}–{high}/h, from {priced} roles on SOJI that show hourly pay. Listed pay.",
+    "metaDescriptionFew": "{open, plural, =0 {No remote AI training role} one {# remote AI training role} other {# remote AI training roles}} on SOJI open to applicants {where}. Too few show hourly pay for a median yet: see the open roles and the Pay Index.",
     "answer": "On {date}, {open, plural, one {# open AI training role} other {# open AI training roles}} on SOJI accept applicants {where}, {worldwide} of them open to any country. {priced} show hourly pay: the median is {median} per hour, the typical range {low}–{high} and the listed range {lowest}–{highest}.",
-    "answerFew": "On {date}, {open, plural, one {# open AI training role} other {# open AI training roles}} on SOJI accept applicants {where}, {worldwide} of them open to any country. Only {priced} show hourly pay, fewer than {min}, so SOJI does not publish a median for applicants {where} yet.",
+    "answerFew": "On {date}, {open, plural, one {# open AI training role on SOJI accepts} other {# open AI training roles on SOJI accept}} applicants {where}, {worldwide, plural, =0 {none of them} other {# of them}} open to any country. {priced, plural, =0 {None shows} one {Only # shows} other {Only # show}} hourly pay, fewer than {min}, so SOJI does not publish a median for applicants {where} yet.",
     "statOpen": "Open roles",
     "statMedian": "Median pay",
     "statTypical": "Typical range",
@@ -1182,7 +1183,9 @@
     "payIndex": "Pay Index: every country",
     "otherCountries": "AI trainer pay in other countries",
     "datasetName": "AI training pay for applicants {where}",
-    "byCountryTitle": "AI trainer pay by country"
+    "byCountryTitle": "AI trainer pay by country",
+    "h1None": "AI trainer salary {where}: real hourly pay",
+    "answerNone": "On {date}, no open AI training role on SOJI accepts applicants {where}. New roles appear here as they open; the Pay Index shows pay for every country."
   },
   "glossary": {
     "eyebrow": "Glossary",

@@ -5,7 +5,7 @@ import { Container } from "@/components/container";
 import { JobCard } from "@/components/job-card";
 import { Link } from "@/i18n/navigation";
 import { getTermData } from "@/lib/glossary-data";
-import { getGlossaryTerm, termText } from "@/lib/glossary";
+import { getGlossaryTerm, termInSentence, termText } from "@/lib/glossary";
 import { toCardData } from "@/lib/job-collections";
 import { usd } from "@/lib/pay-index";
 import { clipWords } from "@/lib/job-meta";
@@ -14,6 +14,12 @@ import { formatDate } from "@/lib/utils";
 
 // The definitions are static; the linked roles and pay follow the job catalogue.
 export const revalidate = 300;
+
+// Empty list + revalidate turns on ISR for this dynamic segment (like the job hubs): pages are rendered on first request and
+// then served from cache, instead of on every request (QA D5a F5-3).
+export function generateStaticParams() {
+  return [];
+}
 
 type Props = { params: Promise<{ locale: string; term: string }> };
 
@@ -41,7 +47,8 @@ export default async function GlossaryTermPage({ params }: Props) {
   if (!data) notFound();
   const tg = await getTranslations("glossary");
   const text = termText(data.term, locale);
-  const name = short(text.name);
+  // Running text uses the lower-case form ("mention red teaming"); chips and headings keep the name as written.
+  const name = termInSentence(text.name, locale);
   const url = localizedUrl(locale, `glossary/${data.term.slug}`);
   const setUrl = localizedUrl(locale, "glossary");
 

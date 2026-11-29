@@ -12,6 +12,7 @@ import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { getWorldJob } from "@/lib/world/queries";
 import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
 import { countryList, countryNames, descriptionHtml, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
+import { inCountries } from "@/lib/country-phrases";
 import { toBlocks } from "@/lib/tech-jobs/text";
 import { roleMetaDescription } from "@/lib/job-meta";
 import { variantList } from "@/lib/tech-jobs/clones";
@@ -105,7 +106,11 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
   const payText = formatWorldSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, locale);
   const extras = await careersJobExtras({ ...job, salary: job.salary ?? payText, ats, world: job }, locale);
   const tx = await getTranslations({ locale, namespace: "jobExtras" });
-  const officeCountry = job.workMode !== "remote" && job.country ? countryNames([job.country], locale)[0] : null;
+  // Where an on-site/hybrid job is: every country it names (London + New York → UK and US), in each language's own "in X"
+  // wording when it has one ("in the US", "nos Estados Unidos", "aux États-Unis"), otherwise as a plain list (QA D2 F-2).
+  const officeCodes = job.workMode === "remote" ? [] : [...new Set(codes.filter((x) => /^[A-Z]{2}$/.test(x)).concat(job.country && codes.length === 0 ? [job.country] : []))];
+  const officeIn = officeCodes.length ? inCountries(officeCodes, locale) : null;
+  const officeLine = officeCodes.length ? (officeIn ? tx("jobIn", { where: officeIn }) : tx("jobInList", { countries: countryNames(officeCodes, locale).join(", ") })) : null;
 
   const jsonLd = {
     "@context": "https://schema.org/",
@@ -155,7 +160,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
             <h2 className="text-sm font-semibold text-text">{job.workMode === "remote" ? c.where : c.placeTitle}</h2>
             <p className="mt-2 text-sm text-text-muted">{job.workMode === "remote" ? where : `${job.workMode === "hybrid" ? c.placeHybrid : c.placeOnsite} ${job.location}${names.length ? ` (${names.slice(0, 3).join(", ")})` : ""}.`}</p>
             {/* Hybrid/on-site (Pedro, Q-D2-4): where the job is, not who may apply; the visa line only on a clear positive signal. */}
-            {officeCountry && <p className="mt-2 text-sm font-medium text-text">{tx("jobIn", { country: officeCountry })}</p>}
+            {officeLine && <p className="mt-2 text-sm font-medium text-text">{officeLine}</p>}
             {job.workMode !== "remote" && job.visa === "yes" && (
               <p className="mt-1 text-sm font-medium text-text">
                 {job.country ? <Link href={visaHubPath(job.country)} className="hover:underline">{tx("jobVisa")}</Link> : tx("jobVisa")}

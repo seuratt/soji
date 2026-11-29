@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { getActiveJobs } from "./jobs";
+import { getActiveJobs, getSlimActiveJobs } from "./jobs";
 import { JOB_CATEGORIES, type JobCategory } from "./job-taxonomy";
 import { countryCode, describeLocation } from "./location";
 
@@ -177,7 +177,8 @@ export function payByCountry(jobs: PayJob[], iso: string) {
 export type CountryPay = ReturnType<typeof payByCountry>;
 
 /** Per-request memoised country pay (page + metadata share one read). */
-export const getCountryPay = cache(async (iso: string, locale: string) => payByCountry(await getActiveJobs(locale), iso));
+/** Per-request memoised country pay from the shared slim catalogue (one read per 5 minutes for all country pages, F5-3). */
+export const getCountryPay = cache(async (iso: string, locale: string) => payByCountry(await getSlimActiveJobs(locale), iso));
 
 /** Per-request memoised: the page and its metadata share one database read. */
 export const getPayIndex = cache(async (locale: string) => {

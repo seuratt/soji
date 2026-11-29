@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { getActiveJobs } from "./jobs";
+import { getSlimActiveJobs } from "./jobs";
 import { getPublishedArticles } from "./articles";
 import { MIN_N, computePayIndex, platformOf, usd, type PayStat } from "./pay-index";
 import { platformFacts } from "./platform-facts";
@@ -96,7 +96,7 @@ export function platformFaq(a: AnswerInput, t: PlatformT): { q: string; a: strin
 export const getPlatformPageData = cache(async (id: string, locale: string) => {
   const platform = getPlatform(id);
   if (!platform) return null;
-  const [jobs, articles] = await Promise.all([getActiveJobs(locale), getPublishedArticles(locale)]);
+  const [jobs, articles] = await Promise.all([getSlimActiveJobs(locale), getPublishedArticles(locale)]);
   const index = computePayIndex(jobs, locale);
   const mine = platformJobs(jobs, platform);
   const process = processFor(platform.id);

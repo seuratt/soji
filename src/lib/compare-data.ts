@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { getActiveJobs } from "./jobs";
+import { getSlimActiveJobs } from "./jobs";
 import { getArticleBySlug, getPublishedArticles } from "./articles";
 import { computePayIndex } from "./pay-index";
 import { eligibility } from "./job-facets";
@@ -9,7 +9,7 @@ import { processFor } from "./platform-process";
 import { articleForCompare, compareForArticle, parsePair } from "./compare";
 import type { Platform } from "./platforms";
 
-type ActiveJob = Awaited<ReturnType<typeof getActiveJobs>>[number];
+type ActiveJob = Awaited<ReturnType<typeof getSlimActiveJobs>>[number];
 
 /** One column per platform: roles, Pay Index median/n (vsFacts), countries named most and the sourced process facts. */
 export function compareSides(platforms: Platform[], jobs: ActiveJob[], index: ReturnType<typeof computePayIndex>, locale: string) {
@@ -30,7 +30,7 @@ export type CompareSideData = ReturnType<typeof compareSides>[number];
 
 /** Columns for any 2–3 platforms (the compare-platforms tool, SEO-29), from the same data as the comparison pages. */
 export async function getSidesFor(platforms: Platform[], locale: string) {
-  const jobs = await getActiveJobs(locale);
+  const jobs = await getSlimActiveJobs(locale);
   const index = computePayIndex(jobs, locale);
   return { sides: compareSides(platforms, jobs, index, locale), lastUpdated: index.lastUpdated };
 }
@@ -39,7 +39,7 @@ export async function getSidesFor(platforms: Platform[], locale: string) {
 export const getCompareData = cache(async (pair: string, locale: string) => {
   const parsed = parsePair(pair);
   if (!parsed) return null;
-  const [jobs, articles] = await Promise.all([getActiveJobs(locale), getPublishedArticles(locale)]);
+  const [jobs, articles] = await Promise.all([getSlimActiveJobs(locale), getPublishedArticles(locale)]);
   const index = computePayIndex(jobs, locale);
   const sides = compareSides(parsed.platforms, jobs, index, locale);
   // The editorial text of the article that moved here (308), shown as a section; other "X vs Y" guides are linked.

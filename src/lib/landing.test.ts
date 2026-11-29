@@ -37,6 +37,20 @@ describe("landingTypeOf", () => {
     ["/hi/cv-review", "tool"],
     ["/about", "other"],
     ["/Jobs/Tech-Startups/", "list-tech"],
+    ["/pay/india", "tool"],
+    ["/pt/pay/brazil", "tool"],
+    ["/reports/ai-training-pay/2026-11", "tool"],
+    ["/reports", "tool"],
+    ["/glossary", "glossary"],
+    ["/es/glossary/rlhf", "glossary"],
+    ["/tools/can-i-apply/brazil", "tool"],
+    ["/es/tools/compare-platforms", "tool"],
+    ["/pt/compare/mercor-vs-micro1", "compare"],
+    ["/platforms/mercor", "platform"],
+    ["/compare/mercor-vs-micro1", "compare"],
+    ["/jobs/tech-startups/city/london", "hub"],
+    ["/jobs/worldwide/visa-sponsorship/germany", "hub"],
+    ["/jobs/worldwide/visa-sponsorship", "hub"],
   ])("%s → %s", (path, type) => {
     expect(landingTypeOf(path)).toBe(type);
   });

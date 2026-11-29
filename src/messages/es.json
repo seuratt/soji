@@ -1012,7 +1012,7 @@
     "visitorYes": "Desde {country}: ✅ puedes postularte",
     "visitorNo": "Desde {country}: ⚠️ no aparece en la lista",
     "similarTitle": "Ofertas similares abiertas a candidatos de {country}",
-    "jobIn": "El trabajo es en {country}.",
+    "jobIn": "El trabajo es {where}.",
     "jobVisa": "✅ El anuncio ofrece patrocinio de visa.",
     "faqVisaQ": "¿Esta vacante ofrece visa?",
     "faqVisaA": "Sí: el anuncio dice que {company} patrocina la visa. Confirma los detalles con la empresa antes de postularte o planear la mudanza.",
@@ -1037,7 +1037,8 @@
     "faqListA": "Está abierta a candidatos en: {places} (revisado el {date}).",
     "faqApplyQ": "¿Cómo me postulo?",
     "faqApplyAi": "Usa el botón para postularte en esta página y rellena el formulario corto (nombre, email, LinkedIn y CV en PDF). El equipo de SOJI lo revisa y te responde por email con el siguiente paso para {company}. Postularte a través de SOJI es gratis.",
-    "faqApplyCareers": "Usa el botón para postularte: se abre la oferta original en la web de empleo de {company} ({ats}) y te postulas allí. SOJI nunca cobra por postularte."
+    "faqApplyCareers": "Usa el botón para postularte: se abre la oferta original en la web de empleo de {company} ({ats}) y te postulas allí. SOJI nunca cobra por postularte.",
+    "jobInList": "Dónde es el trabajo: {countries}."
   },
   "platformProcess": {
     "payLabel": "Cómo paga",
@@ -1159,10 +1160,10 @@
     "eyebrow": "Pago por país",
     "metaTitle": "Cuánto gana un entrenador de IA {where}",
     "h1": "Cuánto gana un entrenador de IA {where}: pago real por hora de {open, plural, one {# oferta abierta} other {# ofertas abiertas}}",
-    "metaDescription": "Cuánto pagan las ofertas remotas de entrenamiento de IA abiertas a candidatos residentes {where} en SOJI: mediana {median}/h, rango típico {low}–{high}/h, de {priced} ofertas con pago por hora.",
-    "metaDescriptionFew": "{open, plural, one {# oferta remota de entrenamiento de IA} other {# ofertas remotas de entrenamiento de IA}} en SOJI aceptan candidatos residentes {where}. Pocas muestran pago por hora para una mediana: mira las ofertas y el Índice de pagos.",
+    "metaDescription": "Ofertas remotas de entrenamiento de IA para quien vive {where}: mediana {median}/h, típico {low}–{high}/h, en {priced} ofertas con pago por hora. Pago publicado.",
+    "metaDescriptionFew": "{open, plural, =0 {Ninguna oferta remota de entrenamiento de IA} one {# oferta remota de entrenamiento de IA} other {# ofertas remotas de entrenamiento de IA}} en SOJI para quien vive {where}. Aún hay pocas con pago por hora. Mira las ofertas y el Índice de pagos.",
     "answer": "El {date}, {open, plural, one {# oferta abierta de entrenamiento de IA} other {# ofertas abiertas de entrenamiento de IA}} en SOJI aceptan candidatos residentes {where}, {worldwide} de ellas abiertas a cualquier país. {priced} muestran pago por hora: la mediana es {median} por hora, el rango típico {low}–{high} y el rango publicado {lowest}–{highest}.",
-    "answerFew": "El {date}, {open, plural, one {# oferta abierta de entrenamiento de IA} other {# ofertas abiertas de entrenamiento de IA}} en SOJI aceptan candidatos residentes {where}, {worldwide} de ellas abiertas a cualquier país. Solo {priced} muestran pago por hora, menos de {min}, así que SOJI aún no publica una mediana para candidatos residentes {where}.",
+    "answerFew": "El {date}, {open, plural, one {# oferta abierta de entrenamiento de IA en SOJI acepta} other {# ofertas abiertas de entrenamiento de IA en SOJI aceptan}} candidatos residentes {where}, {worldwide, plural, =0 {ninguna abierta} one {# abierta} other {# abiertas}} a cualquier país. {priced, plural, =0 {Ninguna muestra} one {Solo # muestra} other {Solo # muestran}} pago por hora, menos de {min}, así que SOJI aún no publica una mediana para candidatos residentes {where}.",
     "statOpen": "Ofertas abiertas",
     "statMedian": "Pago mediano",
     "statTypical": "Rango típico",
@@ -1182,7 +1183,9 @@
     "payIndex": "Índice de pagos: todos los países",
     "otherCountries": "Cuánto gana un entrenador de IA en otros países",
     "datasetName": "Pago del entrenamiento de IA para candidatos residentes {where}",
-    "byCountryTitle": "Cuánto gana un entrenador de IA, por país"
+    "byCountryTitle": "Cuánto gana un entrenador de IA, por país",
+    "h1None": "Cuánto gana un entrenador de IA {where}",
+    "answerNone": "El {date}, ninguna oferta abierta de entrenamiento de IA en SOJI acepta candidatos residentes {where}. Las nuevas aparecen aquí cuando abren; el Índice de pagos muestra el pago de todos los países."
   },
   "glossary": {
     "eyebrow": "Glosario",

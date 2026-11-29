@@ -17,6 +17,12 @@ import { clipWords } from "@/lib/job-meta";
 // A final edition never changes; a preview can be replaced by the final one, which revalidates /reports.
 export const revalidate = 3600;
 
+// Empty list + revalidate turns on ISR for this dynamic segment (like the job hubs): pages are rendered on first request and
+// then served from cache, instead of on every request (QA D5a F5-3).
+export function generateStaticParams() {
+  return [];
+}
+
 type Props = { params: Promise<{ locale: string; month: string }> };
 
 const fieldName = (slug: string, locale: string) => {

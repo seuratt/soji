@@ -6,7 +6,7 @@ import { JobCard } from "@/components/job-card";
 import { UpdatedLine } from "@/components/updated-line";
 import { AlertCapture } from "@/components/alert-capture";
 import { Link } from "@/i18n/navigation";
-import { getActiveJobs } from "@/lib/jobs";
+import { getSlimActiveJobs } from "@/lib/jobs";
 import { toCardData } from "@/lib/job-collections";
 import { APPLY_COUNTRIES, CAN_APPLY_BASE, canApplyData, canApplyPath, getApplyCountry } from "@/lib/can-i-apply";
 import { applyFacts, canApplyCopy, countryLabel } from "@/lib/can-i-apply-copy";
@@ -24,7 +24,7 @@ type Props = { params: Promise<{ locale: string; country: string }> };
 async function load(slug: string, locale: string) {
   const c = getApplyCountry(slug);
   if (!c) return null;
-  const data = canApplyData(await getActiveJobs(locale), c.iso);
+  const data = canApplyData(await getSlimActiveJobs(locale), c.iso);
   return data.open ? { c, data } : null;
 }
 

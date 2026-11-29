@@ -373,6 +373,7 @@
     "noResults": "No open roles match your search right now."
   },
   "pageSuffix": "Page {page}",
+  "updatedOn": "Updated {date}",
   "facets": {
     "languageMetaTitle": "Remote {name} jobs: freelance & language work",
     "languageH1": "{name} jobs",

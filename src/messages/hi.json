@@ -373,6 +373,7 @@
     "noResults": "अभी आपकी खोज से मेल खाती कोई खुली भूमिका नहीं है।"
   },
   "pageSuffix": "पेज {page}",
+  "updatedOn": "{date} को अपडेट किया गया",
   "facets": {
     "languageMetaTitle": "{name} की रिमोट जॉब: फ़्रीलांस और भाषा का काम",
     "languageH1": "{name} जॉब्स",

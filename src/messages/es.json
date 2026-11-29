@@ -373,6 +373,7 @@
     "noResults": "Ahora mismo no hay ofertas abiertas que coincidan con tu búsqueda."
   },
   "pageSuffix": "Página {page}",
+  "updatedOn": "Actualizado el {date}",
   "facets": {
     "languageMetaTitle": "Empleos remotos de {name}: freelance y trabajo con idiomas",
     "languageH1": "Ofertas de {name}",

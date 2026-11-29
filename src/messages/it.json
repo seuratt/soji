@@ -373,6 +373,7 @@
     "noResults": "Al momento nessun ruolo aperto corrisponde alla tua ricerca."
   },
   "pageSuffix": "Pagina {page}",
+  "updatedOn": "Aggiornato il {date}",
   "facets": {
     "languageMetaTitle": "Lavori da remoto in {name}: freelance e lavoro linguistico",
     "languageH1": "Offerte di {name}",

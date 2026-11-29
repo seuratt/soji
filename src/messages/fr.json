@@ -373,6 +373,7 @@
     "noResults": "Aucun poste ouvert ne correspond à votre recherche pour le moment."
   },
   "pageSuffix": "Page {page}",
+  "updatedOn": "Mis à jour le {date}",
   "facets": {
     "languageMetaTitle": "Emplois à distance en {name} : freelance et travail linguistique",
     "languageH1": "Offres {name}",

@@ -27,6 +27,15 @@ export async function listTechJobs(f: TechFilters, page: number) {
   return { total, jobs, totalPages: Math.max(1, Math.ceil(total / TECH_PAGE_SIZE)) };
 }
 
+let lastChecked: { at: number; v: Date | null } | null = null;
+/** When the newest open role was last confirmed on the company's site (SEO-08 "Updated"). Kept 10 minutes. */
+export async function techLastChecked(): Promise<Date | null> {
+  if (lastChecked && Date.now() - lastChecked.at < 600_000) return lastChecked.v;
+  const r = await prisma.techJob.aggregate({ where: { closedAt: null }, _max: { lastSeenAt: true } });
+  lastChecked = { at: Date.now(), v: r._max.lastSeenAt };
+  return lastChecked.v;
+}
+
 /** Open roles in the whole section (the number the unfiltered list shows). */
 export const openTechCount = () => prisma.techJob.count({ where: { closedAt: null } });
 

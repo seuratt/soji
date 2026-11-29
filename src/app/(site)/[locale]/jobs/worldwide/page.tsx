@@ -5,9 +5,10 @@ import { Container } from "@/components/container";
 import { JobCard } from "@/components/job-card";
 import { FilterMenu } from "@/components/filter-menu";
 import { Pagination } from "@/components/pagination";
+import { UpdatedLine } from "@/components/updated-line";
 import { localizedPath } from "@/lib/seo";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
-import { listWorldJobs, worldFacetCounts, WORLD_MAX_PAGE } from "@/lib/world/queries";
+import { listWorldJobs, worldFacetCounts, worldLastChecked, WORLD_MAX_PAGE } from "@/lib/world/queries";
 import { WORK_MODES, type WorkMode } from "@/lib/world/store";
 import { WORLD_LIST, WORLD_LIST_INDEXED, worldCopy, worldListPath } from "@/lib/world/copy";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
@@ -58,13 +59,13 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   const f = clean(sp);
   const p = pageOf(sp.page);
   const c = worldCopy(locale);
-  const loaded = await Promise.all([listWorldJobs(f, p), worldFacetCounts()]).catch((e) => {
+  const loaded = await Promise.all([listWorldJobs(f, p), worldFacetCounts(), worldLastChecked()]).catch((e) => {
     console.error("[world] list failed", e instanceof Error ? e.message.slice(0, 160) : "error");
     markWorldDown();
     return null;
   });
   if (!loaded) notFound();
-  const [data, counts] = loaded;
+  const [data, counts, checked] = loaded;
   if (p > data.totalPages) notFound();
 
   const href = (over: Partial<Record<"mode" | "country" | "area" | "region", string | null>> & { page?: number }) => {
@@ -89,6 +90,7 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
     <Container className="py-14 sm:py-20">
       <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{c.listTitle}</h1>
+      <UpdatedLine locale={locale} date={checked} />
       <p className="mt-3 max-w-2xl text-text-muted">{c.listIntro}</p>
       <p className="mt-2 max-w-2xl text-sm text-text-muted">{c.listHow}</p>
       <form method="get" action={worldListPath(locale)} className="mt-8 flex max-w-2xl flex-col gap-2.5 sm:flex-row" role="search">

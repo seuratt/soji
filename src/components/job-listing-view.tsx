@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { BrowseChips } from "@/components/browse-chips";
 import { AlertCapture } from "@/components/alert-capture";
 import { Pagination } from "@/components/pagination";
+import { UpdatedLine } from "@/components/updated-line";
 import { toCardData } from "@/lib/job-collections";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl } from "@/lib/seo";
 import { hubFacts, hubFaq, hubIntro, type HubT } from "@/lib/hub-intro";
@@ -70,6 +71,7 @@ export async function JobListingView({
     "@type": "CollectionPage",
     name: title,
     url: localizedUrl(locale, path),
+    ...(facts.updatedAt && { dateModified: facts.updatedAt.toISOString() }),
     mainEntity: {
       "@type": "ItemList",
       numberOfItems: totalCount ?? jobs.length,
@@ -102,6 +104,7 @@ export async function JobListingView({
         <h1 className="font-display text-3xl font-semibold leading-tight text-text sm:text-4xl">
           {title}
         </h1>
+        <UpdatedLine locale={locale} date={facts.updatedAt} />
         <div className="mt-4 space-y-3 leading-relaxed text-text-muted">
           {shown.map((p, i) => (
             <p key={i}>{p}</p>

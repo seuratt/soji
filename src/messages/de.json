@@ -373,6 +373,7 @@
     "noResults": "Derzeit passen keine offenen Rollen zu Ihrer Suche."
   },
   "pageSuffix": "Seite {page}",
+  "updatedOn": "Aktualisiert am {date}",
   "facets": {
     "languageMetaTitle": "Remote-Jobs {name}: Freelance und Sprachenarbeit",
     "languageH1": "{name}-Jobs",

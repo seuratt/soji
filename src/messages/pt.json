@@ -373,6 +373,7 @@
     "noResults": "Não há vagas abertas que correspondam à tua pesquisa neste momento."
   },
   "pageSuffix": "Página {page}",
+  "updatedOn": "Atualizado a {date}",
   "facets": {
     "languageMetaTitle": "Vagas remotas de {name}: freelance e trabalho com línguas",
     "languageH1": "Vagas de {name}",

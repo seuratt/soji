@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { UpdatedLine } from "@/components/updated-line";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AlertCapture } from "@/components/alert-capture";
 import { Container } from "@/components/container";
@@ -206,6 +207,7 @@ export default async function PayIndexPage({ params }: { params: Params }) {
       <div className="mx-auto max-w-4xl">
         <p className="text-sm font-semibold uppercase tracking-wide text-accent-strong">{t("eyebrow")}</p>
         <h1 className="font-display mt-2 text-3xl font-semibold text-text sm:text-5xl">{t("title")}</h1>
+        <UpdatedLine locale={locale} date={lastUpdated ?? null} />
         <p className="mt-4 max-w-3xl text-lg leading-relaxed text-text-muted">{t("intro", params0)}</p>
 
         <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

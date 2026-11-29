@@ -80,6 +80,15 @@ export async function worldFacetCounts(): Promise<WorldFacets> {
   return v;
 }
 
+let lastChecked: { at: number; v: Date | null } | null = null;
+/** When the newest open role was last confirmed on the company's site (SEO-08 "Updated"). Kept 10 minutes. */
+export async function worldLastChecked(): Promise<Date | null> {
+  if (lastChecked && Date.now() - lastChecked.at < 600_000) return lastChecked.v;
+  const r = await wdb().worldJob.aggregate({ where: { closedAt: null }, _max: { lastSeenAt: true } });
+  lastChecked = { at: Date.now(), v: r._max.lastSeenAt };
+  return lastChecked.v;
+}
+
 /** One role with its description unpacked; null when unknown. */
 export async function getWorldJob(slug: string) {
   const row = await wdb().worldJob.findUnique({ where: { slug } });

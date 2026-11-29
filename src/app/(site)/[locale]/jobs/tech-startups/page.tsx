@@ -5,9 +5,10 @@ import { Container } from "@/components/container";
 import { JobCard } from "@/components/job-card";
 import { FilterMenu } from "@/components/filter-menu";
 import { Pagination } from "@/components/pagination";
+import { UpdatedLine } from "@/components/updated-line";
 import { localizedPath } from "@/lib/seo";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
-import { HIGHLIGHT_REGIONS, listHighlightedTechJobs, listTechJobs, techFacetCounts } from "@/lib/tech-jobs/queries";
+import { HIGHLIGHT_REGIONS, listHighlightedTechJobs, listTechJobs, techFacetCounts, techLastChecked } from "@/lib/tech-jobs/queries";
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { TECH_LIST_INDEXED, techCopy } from "@/lib/tech-jobs/copy";
 import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
@@ -56,7 +57,9 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
   const c = techCopy(locale);
   // Traffic plan P1: on the unfiltered first page, roles open beyond the US come first in their own block.
   const showHighlight = p === 1 && !q && !area && !region;
-  const [data, counts, highlighted] = await Promise.all([listTechJobs({ q, area, region }, p), techFacetCounts(), showHighlight ? listHighlightedTechJobs(6) : Promise.resolve([])]);
+  const [data, counts, highlighted, checked] = await Promise.all([
+    listTechJobs({ q, area, region }, p), techFacetCounts(), showHighlight ? listHighlightedTechJobs(6) : Promise.resolve([]), techLastChecked(),
+  ]);
   if (p > data.totalPages) notFound();
   const href = (over: { page?: number; area?: string | null; region?: string | null }) => {
     const next = { q, area: over.area === undefined ? area : over.area ?? undefined, region: over.region === undefined ? region : over.region ?? undefined, page: over.page ?? 1 };
@@ -69,6 +72,7 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
     <Container className="py-14 sm:py-20">
       <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{c.listTitle}</h1>
+      <UpdatedLine locale={locale} date={checked} />
       <p className="mt-3 max-w-2xl text-text-muted">{c.listIntro}</p>
       <p className="mt-2 max-w-2xl text-sm text-text-muted">{c.listHow}</p>
       <form method="get" action={techListPath(locale)} className="mt-8 flex max-w-lg gap-2.5" role="search">

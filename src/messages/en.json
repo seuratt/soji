@@ -936,6 +936,27 @@
     "faqApplyAi": "Use the apply button on this page and fill in the short form (name, email, LinkedIn and your CV as a PDF). The SOJI team reviews it and replies by email with the next step for {company}. Applying through SOJI is free.",
     "faqApplyCareers": "Use the apply button: it opens the original posting on {company}'s careers site ({ats}) and you apply there. SOJI never charges to apply."
   },
+  "platformProcess": {
+    "payLabel": "How it pays",
+    "cadenceLabel": "How often",
+    "interviewLabel": "Screening",
+    "methodAch": "ACH bank transfer",
+    "methodBank": "local bank transfer",
+    "methodSwift": "SWIFT transfer",
+    "cadence": {
+      "weekly": "Weekly",
+      "semi-monthly": "Twice a month",
+      "monthly": "Monthly",
+      "on-request": "When you request a cash-out"
+    },
+    "interview": {
+      "ai-interview": "AI interview",
+      "assessment": "Skills assessment (no interview mentioned)"
+    },
+    "source": "Source: {host}, checked {date}",
+    "applyAi": "{platform}'s own help pages say the screening is an AI interview.",
+    "applyAssessment": "{platform}'s own help pages describe skills assessments, with no interview mentioned."
+  },
   "applyPrompt": {
     "question": "Did you apply to {role}?",
     "yes": "Yes, I applied",

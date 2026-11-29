@@ -9,16 +9,17 @@ import { formatDate, formatSalary } from "@/lib/utils";
 import { aiScope, codesScope, scopeNames } from "./apply-scope";
 import { payComparison, payContextText, type PayRole } from "./pay-compare";
 import { jobFaq, type JobFaqT } from "./job-faq";
+import { interviewSentence, processFor, processRows, type ProcessT } from "@/lib/platform-process";
 
 /**
  * Data for the job page extras (SEO-10..13), so the three job pages only render. Everything here comes from the job, the
  * Pay Index, platform-facts or the site's own articles; a block without data gets null and does not render.
  */
 
-function listFormat(locale: string) {
+export function listFormat(locale: string, type: "conjunction" | "disjunction" = "conjunction") {
   return (items: string[]) => {
     try {
-      return new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(items);
+      return new Intl.ListFormat(locale, { style: "long", type }).format(items);
     } catch {
       return items.join(", ");
     }
@@ -29,11 +30,12 @@ type AiJob = PayRole & { slug: string; title: string; location: string; remote: 
 
 /** AI (referral) job page. */
 export async function aiJobExtras(job: AiJob, locale: string) {
-  const [jobs, articles, t, tf] = await Promise.all([
+  const [jobs, articles, t, tf, tp] = await Promise.all([
     getActiveJobs(locale),
     getPublishedArticles(locale),
     getTranslations({ locale, namespace: "jobExtras" }),
     getTranslations({ locale, namespace: "jobFacts" }),
+    getTranslations({ locale, namespace: "platformProcess" }),
   ]);
   const index = computePayIndex(jobs, locale);
   const comparison = payComparison(job, index);
@@ -53,15 +55,22 @@ export async function aiJobExtras(job: AiJob, locale: string) {
   const meta = job.meta && typeof job.meta === "object" ? (job.meta as { payCadence?: unknown }) : {};
   const cadence = ["weekly", "biweekly", "monthly", "per_task"].includes(String(meta.payCadence)) ? tf(`cadence.${String(meta.payCadence)}`) : null;
 
+  // How the platform pays and screens people, from its own help pages (lib/platform-process.ts, Q-D2-2).
+  const process = processFor(platform?.id);
+  const platformName = platform?.name ?? job.company;
+  const processRowsShown = processRows(process, tp as unknown as ProcessT, (iso) => formatDate(new Date(`${iso}T12:00:00Z`), locale), listFormat(locale, "disjunction"));
+
   const checked = formatDate(job.verifiedAt ?? job.createdAt, locale);
-  const faq = jobFaq({ title: job.title, company: job.company, pay, payContext: context, scope, places, checked, apply: { kind: "ai" } }, t as unknown as JobFaqT, listFormat(locale));
+  const applyNote = interviewSentence(process, platformName, tp as unknown as ProcessT);
+  const faq = jobFaq({ title: job.title, company: job.company, pay, payContext: context, scope, places, checked, apply: { kind: "ai", note: applyNote } }, t as unknown as JobFaqT, listFormat(locale));
 
   return {
     pay: { comparison, pay, context },
     apply: { scope, places },
     trust: {
       kind: "ai" as const,
-      platform: platform?.name ?? job.company,
+      platform: platformName,
+      process: processRowsShown,
       facts: { roles: facts.roles, worldwide: facts.worldwide, lastChecked: facts.lastChecked ? formatDate(facts.lastChecked, locale) : null },
       cadence,
       review: review ? { slug: review.slug } : null,

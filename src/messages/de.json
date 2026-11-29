@@ -936,6 +936,27 @@
     "faqApplyAi": "Nutzen Sie den Bewerbungsbutton auf dieser Seite und füllen Sie das kurze Formular aus (Name, E-Mail, LinkedIn und Lebenslauf als PDF). Das SOJI-Team prüft es und antwortet per E-Mail mit dem nächsten Schritt für {company}. Die Bewerbung über SOJI ist kostenlos.",
     "faqApplyCareers": "Nutzen Sie den Bewerbungsbutton: Die Originalanzeige öffnet sich auf der Karriereseite von {company} ({ats}), dort bewerben Sie sich. SOJI verlangt nie Geld für eine Bewerbung."
   },
+  "platformProcess": {
+    "payLabel": "Auszahlung",
+    "cadenceLabel": "Rhythmus",
+    "interviewLabel": "Auswahl",
+    "methodAch": "ACH-Banküberweisung",
+    "methodBank": "lokale Banküberweisung",
+    "methodSwift": "SWIFT-Überweisung",
+    "cadence": {
+      "weekly": "Wöchentlich",
+      "semi-monthly": "Zweimal im Monat",
+      "monthly": "Monatlich",
+      "on-request": "Auf Auszahlungsantrag"
+    },
+    "interview": {
+      "ai-interview": "KI-Interview",
+      "assessment": "Kompetenztests (kein Interview erwähnt)"
+    },
+    "source": "Quelle: {host}, geprüft am {date}",
+    "applyAi": "Laut den Hilfeseiten von {platform} ist die Auswahl ein KI-Interview.",
+    "applyAssessment": "Die Hilfeseiten von {platform} beschreiben Kompetenztests, ein Interview wird nicht erwähnt."
+  },
   "applyPrompt": {
     "question": "Hast du dich auf {role} beworben?",
     "yes": "Ja, beworben",

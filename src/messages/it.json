@@ -936,6 +936,27 @@
     "faqApplyAi": "Usa il pulsante di candidatura in questa pagina e compila il breve modulo (nome, email, LinkedIn e CV in PDF). Il team SOJI lo esamina e ti risponde via email con il passo successivo per {company}. Candidarsi tramite SOJI è gratuito.",
     "faqApplyCareers": "Usa il pulsante di candidatura: si apre l'annuncio originale sul sito carriere di {company} ({ats}) e ti candidi lì. SOJI non fa mai pagare la candidatura."
   },
+  "platformProcess": {
+    "payLabel": "Come paga",
+    "cadenceLabel": "Frequenza",
+    "interviewLabel": "Selezione",
+    "methodAch": "bonifico ACH",
+    "methodBank": "bonifico bancario locale",
+    "methodSwift": "bonifico SWIFT",
+    "cadence": {
+      "weekly": "Settimanale",
+      "semi-monthly": "Due volte al mese",
+      "monthly": "Mensile",
+      "on-request": "Quando richiedi il prelievo"
+    },
+    "interview": {
+      "ai-interview": "Colloquio con IA",
+      "assessment": "Test di competenze (nessun colloquio menzionato)"
+    },
+    "source": "Fonte: {host}, controllato il {date}",
+    "applyAi": "Le pagine di aiuto di {platform} dicono che la selezione è un colloquio con IA.",
+    "applyAssessment": "Le pagine di aiuto di {platform} descrivono test di competenze, senza menzionare colloqui."
+  },
   "applyPrompt": {
     "question": "Ti sei candidato a {role}?",
     "yes": "Sì, mi sono candidato",

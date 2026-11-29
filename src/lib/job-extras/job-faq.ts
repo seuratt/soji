@@ -19,7 +19,8 @@ export type JobFaqInput = {
   /** Date the role was last checked, already formatted. */
   checked: string;
   /** "ai": SOJI's apply form; "careers": the company's own careers site via an ATS. */
-  apply: { kind: "ai" } | { kind: "careers"; ats: string };
+  /** `note`: a sourced sentence about the platform's screening (platform-process), appended to the AI answer. */
+  apply: { kind: "ai"; note?: string | null } | { kind: "careers"; ats: string };
 };
 
 export type JobFaqItem = { q: string; a: string };
@@ -34,7 +35,10 @@ export function jobFaq(input: JobFaqInput, t: JobFaqT, list: (items: string[]) =
   else if (input.scope.kind === "list" && input.places.length) out.push({ q: t("faqListQ"), a: t("faqListA", { places: list(input.places), date: input.checked }) });
   out.push({
     q: t("faqApplyQ"),
-    a: input.apply.kind === "ai" ? t("faqApplyAi", { company: input.company }) : t("faqApplyCareers", { company: input.company, ats: input.apply.ats }),
+    a:
+      input.apply.kind === "ai"
+        ? [t("faqApplyAi", { company: input.company }), input.apply.note].filter(Boolean).join(" ")
+        : t("faqApplyCareers", { company: input.company, ats: input.apply.ats }),
   });
   return out;
 }

@@ -1,15 +1,18 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
+import type { ProcessRow } from "@/lib/platform-process";
+import { ProcessFacts } from "@/components/platform-process-facts";
 
 /**
  * "Can I trust this?" (SEO-12). Only facts SOJI holds with a date: for an AI platform, its open roles on SOJI, how many accept
  * any country and when one was last checked (platform-facts), plus the pay cadence the listing itself states; for a Tech or
- * Worldwide role, where the posting was read and when. Payment method and interview format are not shown: SOJI has no dated,
- * sourced record of them yet (see QUESTIONS.md, SEO-12).
+ * Worldwide role, where the posting was read and when. Payment method, cadence and screening come from the platform's own help
+ * pages (lib/platform-process.ts), each with its source and date; a fact without a source is not shown.
  */
 type AiTrust = {
   kind: "ai";
   platform: string;
+  process: ProcessRow[];
   facts: { roles: number; worldwide: number; lastChecked: string | null };
   /** Localised cadence label from the listing (jobFacts.cadence), when the listing states one. */
   cadence: string | null;
@@ -41,6 +44,7 @@ export async function TrustBlock({ locale, data }: { locale: string; data: AiTru
         {data.cadence && <li>{t("trustCadence", { cadence: data.cadence })}</li>}
         <li>{t("trustNeverPay")}</li>
       </ul>
+      <ProcessFacts locale={locale} rows={data.process} className="mt-4" />
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {data.review && (
           <li><Link href={`/blog/${data.review.slug}`} className="font-medium text-accent-strong hover:underline">{t("trustReview", { platform: data.platform })} →</Link></li>

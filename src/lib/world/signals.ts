@@ -3,7 +3,7 @@ import { wdb } from "./db";
 import { gunz } from "./store";
 import { visaSignal } from "./visa";
 import { extractSalary } from "./salary";
-import { officeDays } from "./office-days";
+import { officeDaysFor } from "./office-days";
 
 /**
  * Facts read from a posting's text and stored on WorldJob so the list can filter on them: visa sponsorship (SEO-21), pay and
@@ -12,7 +12,7 @@ import { officeDays } from "./office-days";
  * few seconds of it per call; scripts/world-backfill-signals.ts runs it to the end). Bump SIGNALS_VERSION when an extractor
  * changes so every row is read again.
  */
-export const SIGNALS_VERSION = 1;
+export const SIGNALS_VERSION = 2;
 
 export type RoleSignals = {
   visa: string | null;
@@ -24,7 +24,10 @@ export type RoleSignals = {
   signalsV: number;
 };
 
-/** `salary` is the board's own pay line when it has one (read first); `country` picks the currency; office days only for hybrid roles. */
+/**
+ * `salary` is the board's own pay line when it has one (read first); `country` picks the currency; office days for hybrid roles
+ * and for on-site-labelled roles that say hybrid (officeDaysFor). Version 2 (2026-11-29): the on-site rule.
+ */
 export function roleSignals(description: string, o: { salary?: string | null; country?: string; workMode: string }): RoleSignals {
   const pay = extractSalary([o.salary, description].filter(Boolean).join("\n\n"), o.country ?? "");
   return {
@@ -33,7 +36,7 @@ export function roleSignals(description: string, o: { salary?: string | null; co
     salaryMax: pay?.max ?? null,
     salaryCurrency: pay?.currency ?? null,
     salaryPeriod: pay?.period ?? null,
-    officeDays: o.workMode === "hybrid" ? officeDays(description) : null,
+    officeDays: officeDaysFor(description, o.workMode),
     signalsV: SIGNALS_VERSION,
   };
 }

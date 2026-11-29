@@ -5,7 +5,8 @@ import { sentencesOf } from "./sentences";
  * least 3 days per week", "3 dias presenciais", "drei Tage pro Woche im Office", "2 jours par semaine au bureau". A number
  * counts only next to an office word (office, on-site, in person, HQ, escritório, Büro, bureau…) or in a sentence that says
  * "hybrid"; days a month, remote days and perks ("free lunch 2 days per week") do not. A range ("2–3 days") gives its upper end,
- * the most the employer may ask. Stored only for hybrid roles (the caller checks the work mode).
+ * the most the employer may ask. Stored for hybrid roles, and for roles the crawl labelled on-site whose text says "hybrid"
+ * with fewer than 5 days (lead decision 2026-11-29; their work mode is not changed) — see `officeDaysFor`.
  */
 const WORD: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5,
@@ -51,6 +52,19 @@ export function officeDaysInSentence(sentence: string): number | null {
     }
   }
   return null;
+}
+
+const HYBRID_WORD = /\b(hybrid|híbrido|híbrida|hybride|ibrido)\b/i;
+
+/**
+ * Office days to store for a role: any stated number for a hybrid role; for a role labelled on-site, only when the posting
+ * calls itself hybrid and asks for 1–4 days (a 5-day office role is simply on-site). Remote roles get none.
+ */
+export function officeDaysFor(text: string | null | undefined, workMode: string): number | null {
+  if (workMode === "hybrid") return officeDays(text);
+  if (workMode !== "onsite" || !text || !HYBRID_WORD.test(text)) return null;
+  const n = officeDays(text);
+  return n !== null && n < 5 ? n : null;
 }
 
 export function officeDays(text: string | null | undefined): number | null {

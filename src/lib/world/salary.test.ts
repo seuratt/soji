@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractSalary, parseAmount, salaryInSentence } from "./salary";
-import { officeDays, officeDaysInSentence } from "./office-days";
+import { officeDays, officeDaysFor, officeDaysInSentence } from "./office-days";
 
 /** Real sentences from Worldwide postings (soji_world_rehearsal, 2026-11-29) with the role's country; "constructed" marks the few written by hand. */
 const PAY: [string, string, [number, number, string, string]][] = [
@@ -118,6 +118,14 @@ const NOT_DAYS = [
 describe("office days (SEO-23)", () => {
   it.each(DAYS)("%s → %i", (s, n) => expect(officeDaysInSentence(s)).toBe(n));
   it.each(NOT_DAYS)("no number: %s", (s) => expect(officeDaysInSentence(s)).toBeNull());
+  it("stores days for on-site-labelled roles only when the posting says hybrid and asks for 1–4 days", () => {
+    expect(officeDaysFor("This is a hybrid role, 3 days a week in our downtown Orlando office.", "onsite")).toBe(3);
+    expect(officeDaysFor("You are available to be in-person 5 days per week.", "onsite")).toBeNull();
+    expect(officeDaysFor("Hybrid team. Location: London office | Office-based, 5 days a week", "onsite")).toBeNull();
+    expect(officeDaysFor("Ability to work from our London office 4 days per week.", "onsite")).toBeNull();
+    expect(officeDaysFor("Must be willing to work from our London office 4 days per week.", "hybrid")).toBe(4);
+    expect(officeDaysFor("Hybrid, 2 days in office.", "remote")).toBeNull();
+  });
   it("takes the first stated number in a posting", () => {
     expect(officeDays("About us.\n\nThis is a hybrid role, 3 days a week in our downtown Orlando office.\n\nFree lunch 2 days per week")).toBe(3);
     expect(officeDays("")).toBeNull();

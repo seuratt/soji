@@ -52,7 +52,7 @@ describe.skipIf(process.env.SOJI_D4_WORLD_TEST !== "1")("Worldwide signals (MySQ
     const byId = Object.fromEntries((await wdb().worldJob.findMany()).map((j) => [j.externalId.split(":")[2], j]));
     expect(byId["1"]).toMatchObject({ visa: "yes", salaryMin: 70000, salaryMax: 90000, salaryCurrency: "GBP", salaryPeriod: "year", officeDays: 3 });
     expect(byId["2"]).toMatchObject({ visa: "no", officeDays: 2, salaryMin: null });
-    // Office days only for hybrid roles.
+    // An on-site role with 5 office days and no "hybrid" in its text keeps none.
     expect(byId["3"]).toMatchObject({ visa: "yes", officeDays: null });
     expect(byId["4"]).toMatchObject({ visa: null, salaryMin: null, officeDays: null });
     expect(byId["5"]).toMatchObject({ visa: "yes", salaryMin: 40, salaryPeriod: "hour", salaryCurrency: "USD" });

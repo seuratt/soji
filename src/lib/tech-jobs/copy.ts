@@ -1,3 +1,8 @@
+/** Counts in the copy's own language ("24,385" / "24 385" / "24.385"). */
+export const formatCount = (n: number, locale: string) => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale).format(n);
+/** The language the section's copy is written in: PT and ES have their own, every other site language reads the English copy. */
+export const techCopyLocale = (locale: string) => (locale === "pt" || locale === "es" ? locale : "en");
+
 /** Interface copy of the Tech & Startups section (spec §3: EN, PT, ES; other site locales fall back to EN and stay noindex). */
 const en = {
   badge: "Tech & Startups",
@@ -19,7 +24,7 @@ const en = {
   highlightAll: (region: string, n: number) => `All ${region} (${n})`,
   search: "Search role or company",
   searchButton: "Search",
-  results: (n: number) => (n === 1 ? "1 open role" : `${n} open roles`),
+  results: (n: number) => (n === 1 ? "1 open role" : `${formatCount(n, "en")} open roles`),
   none: "No open roles match this search.",
   prev: "Previous", next: "Next", page: (p: number, t: number) => `Page ${p} of ${t}`,
   posted: "Posted", checked: "Last checked",
@@ -56,13 +61,13 @@ const en = {
   // List FAQ (SEO-09): every answer uses the list's live numbers; the FAQPage markup is built from the same text.
   faqTitle: "Questions about these roles",
   qCount: "How many remote startup jobs are open?",
-  aCount: (n: number, date: string) => `${n} remote roles at tech companies and startups are open on SOJI, last checked on ${date}.`,
+  aCount: (n: string, date: string) => `${n} remote roles at tech companies and startups are open on SOJI, last checked on ${date}.`,
   qSource: "Where do these roles come from?",
   aSource: "From the companies' own career sites (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio and Recruitee). Each role links to the original posting and you apply on the company's site.",
   qChecked: "How often are the roles checked?",
   aChecked: (date: string) => `At least every 2 days. A role that disappears from the company's site is removed here; the latest check was on ${date}.`,
   qRegions: "Can I apply from outside the US?",
-  aRegions: (ww: number, latam: number, eu: number) => `${ww} open roles say they accept applicants in any country. Counting those, ${latam} accept Latin America and ${eu} accept Europe. Each role page lists the countries its posting mentions.`,
+  aRegions: (ww: string, latam: string, eu: string) => `${ww} open roles say they accept applicants in any country. Counting those, ${latam} accept Latin America and ${eu} accept Europe. Each role page lists the countries its posting mentions.`,
 };
 type Copy = typeof en;
 const pt: Copy = {
@@ -84,7 +89,7 @@ const pt: Copy = {
   highlightAll: (region: string, n: number) => `Todas: ${region} (${n})`,
   search: "Procurar função ou empresa",
   searchButton: "Procurar",
-  results: (n) => (n === 1 ? "1 vaga aberta" : `${n} vagas abertas`),
+  results: (n) => (n === 1 ? "1 vaga aberta" : `${formatCount(n, "pt")} vagas abertas`),
   none: "Nenhuma vaga aberta corresponde a esta pesquisa.",
   prev: "Anterior", next: "Seguinte", page: (p, t) => `Página ${p} de ${t}`,
   posted: "Publicada", checked: "Última verificação",
@@ -147,7 +152,7 @@ const es: Copy = {
   highlightAll: (region: string, n: number) => `Todas: ${region} (${n})`,
   search: "Buscar puesto o empresa",
   searchButton: "Buscar",
-  results: (n) => (n === 1 ? "1 oferta abierta" : `${n} ofertas abiertas`),
+  results: (n) => (n === 1 ? "1 oferta abierta" : `${formatCount(n, "es")} ofertas abiertas`),
   none: "Ninguna oferta abierta coincide con esta búsqueda.",
   prev: "Anterior", next: "Siguiente", page: (p, t) => `Página ${p} de ${t}`,
   posted: "Publicada", checked: "Última verificación",

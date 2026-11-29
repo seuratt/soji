@@ -13,7 +13,7 @@ import { jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { HIGHLIGHT_REGIONS, listHighlightedTechJobs, listTechJobs, techFacetCounts, techLastChecked, TECH_PAGE_SIZE } from "@/lib/tech-jobs/queries";
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
-import { TECH_LIST_INDEXED, techCopy } from "@/lib/tech-jobs/copy";
+import { TECH_LIST_INDEXED, techCopy, techCopyLocale } from "@/lib/tech-jobs/copy";
 import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
 import { placeOnly } from "@/lib/tech-jobs/text";
 
@@ -74,7 +74,7 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
   // SEO-09: structured data only where the list is indexed (EN/PT/ES, no search or filter); the FAQ on page 1 of the plain list.
   const plain = !q && !area && !region;
   const indexed = plain && TECH_LIST_INDEXED.includes(locale);
-  const faq = plain && p === 1 ? techListFaq(c, { total: data.total, checked: checked ? formatDate(checked, locale) : null, region: counts.region }) : [];
+  const faq = plain && p === 1 ? techListFaq(c, { total: data.total, checked: checked ? formatDate(checked, techCopyLocale(locale)) : null, region: counts.region }, techCopyLocale(locale)) : [];
   const jsonLd = indexed
     ? [
         collectionPageJsonLd({

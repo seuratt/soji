@@ -51,3 +51,38 @@ describe("roleMetaDescription", () => {
     expect(placeOnly("Remote")).toBe("Global");
   });
 });
+
+describe("QA D1 fixes (F-4, F-5)", () => {
+  it("F-4: never cuts the start of a real sentence (the 15 distinct Worldwide summaries, 25 roles, that lost their subject)", () => {
+    const real = [
+      "Overview of the role Join Medstreaming, a Harris Computer company, as a driven and strateg",
+      "Summary of Responsibilities: - A/R Collection responsibilities - Responsible for Accounts ",
+      "Summary of Responsibilities: - Perform the role of the Lead Statistical Programmer. - Plan",
+      "Summary of Responsibilities: - Site management responsibility for clinical studies accordi",
+      "Summary of Responsibilities: - Support the day-to-day operations of assigned activities wi",
+      "The Role and Impact As a Partner Marketing Manager, you will lead and drive impactful co-m",
+      "The position includes, but is not limited to, the following essential job duties, responsi",
+      "The position reports to the Director, L&M Services, APAC and is a key contributing member ",
+      "The role is responsible for leading the strategy, development, and execution of our enterp",
+      "The role of a Cardiac PET Account Manager CPAM at GE HealthCare (GEHC) involves driving th",
+      "The role of a Clinical Education Specialist is primarily to deliver and co-ordinate traini",
+      "The role of a Laboratory Assistant I has the ability to receive specimens with an ability ",
+      "The role of the Consolidation Accountant is to assist with the production of accurate US G",
+      "The role of the Senior Inside Sales Representative (ISR). Primarily by partnering with and",
+      "The role will focus on researching and outreaching to government and non-government entiti",
+    ];
+    for (const t of real) expect(cleanSummary(t)).toBe(t.trim());
+  });
+  it("F-4: still removes true headings: a short first line, or a heading with a separator, or 'About the …' before a capital", () => {
+    expect(cleanSummary("About the Role\n\nWe are hiring a nurse.")).toBe("We are hiring a nurse.");
+    expect(cleanSummary("Job Description\nOverview\nYou will lead the team.")).toBe("You will lead the team.");
+    expect(cleanSummary("About the Role: We're hiring a software engineer.")).toBe("We're hiring a software engineer.");
+    expect(cleanSummary("The role: lead the data team.")).toBe("lead the data team.");
+    expect(cleanSummary("About the role We build tools.")).toBe("We build tools.");
+    expect(cleanSummary("About the company was founded in 1990.")).toBe("About the company was founded in 1990.");
+  });
+  it("F-5: keeps abbreviation dots and the French space before ':' and ';'", () => {
+    expect(cleanMetaText("Le poste : vous serez ; etc., e.g., Inc., x")).toBe("Le poste : vous serez ; etc., e.g., Inc., x");
+    expect(cleanMetaText("…on their own., Remote")).toBe("…on their own, Remote");
+  });
+});

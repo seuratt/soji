@@ -15,15 +15,15 @@ describe("collectionPageJsonLd", () => {
 
 describe("list FAQs", () => {
   it("Tech: four answers from live numbers, and the FAQPage text equals the visible text", () => {
-    const faq = techListFaq(techCopy("en"), { total: 24385, checked: "November 28, 2026", region: { WW: 1200, LATAM: 1500, EU: 4000 } });
+    const faq = techListFaq(techCopy("en"), { total: 24385, checked: "November 28, 2026", region: { WW: 1200, LATAM: 1500, EU: 4000 } }, "en");
     expect(faq).toHaveLength(4);
-    expect(faq[0].a).toContain("24385");
-    expect(faq[3].a).toContain("1200");
+    expect(faq[0].a).toContain("24,385");
+    expect(faq[3].a).toContain("1,200");
     const ld = faqPageJsonLd(faq);
     expect(ld.mainEntity.map((m) => [m.name, m.acceptedAnswer.text])).toEqual(faq.map((f) => [f.q, f.a]));
   });
   it("Tech: questions without a number are left out", () => {
-    const faq = techListFaq(techCopy("pt"), { total: 0, checked: null, region: {} });
+    const faq = techListFaq(techCopy("pt"), { total: 0, checked: null, region: {} }, "pt");
     expect(faq.map((f) => f.q)).toEqual([techCopy("pt").qSource]);
   });
   it("Worldwide: counts by mode and the top three countries, in the page language", () => {
@@ -36,5 +36,13 @@ describe("list FAQs", () => {
   });
   it("countedList joins in the locale", () => {
     expect(countedList([{ label: "A", n: 1 }, { label: "B", n: 2 }], "en")).toBe("A (1) and B (2)");
+  });
+});
+
+describe("QA D1 F-6: one language per FAQ sentence", () => {
+  it("formats numbers and lists in the copy's language", () => {
+    const faq = worldListFaq(worldCopy("fr"), { total: 52081, checked: "November 27, 2026", mode: { hybrid: 6295, onsite: 21440, remote: 24346 }, topCountries: [{ label: "United States", n: 33344 }, { label: "United Kingdom", n: 2420 }, { label: "Canada", n: 1844 }] }, "en");
+    expect(faq[0].a).toBe("52,081 roles are open, last checked on November 27, 2026: 6,295 hybrid, 21,440 on-site and 24,346 remote.");
+    expect(faq[3].a).toBe("Right now the most open roles are in United States (33,344), United Kingdom (2,420), and Canada (1,844).");
   });
 });

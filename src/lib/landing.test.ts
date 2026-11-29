@@ -53,6 +53,12 @@ describe("landingSourceOf", () => {
     expect(landingSourceOf("google.evil.io")).toBe("other");
     expect(landingSourceOf("")).toBe("other");
     expect(landingSourceOf(null)).toBe("other");
+    // QA F-1: non-search Google/Bing hosts are not organic search (Gemini is "ai" in the visit counter).
+    for (const h of ["gemini.google.com", "news.google.com", "mail.google.com", "docs.google.com", "translate.google.com", "copilot.bing.com", "www.bing.com.evil.io"]) {
+      expect(landingSourceOf(h), h).toBe("other");
+    }
+    expect(landingSourceOf("www.bing.com")).toBe("organic");
+    expect(landingSourceOf("search.yahoo.com")).toBe("organic");
   });
 });
 

@@ -19,7 +19,7 @@ const en = {
   remoteNote: "Remote roles open in Tech & Startups, with the countries each one accepts.",
   // List FAQ (SEO-09), with the list's live numbers; the "how often" answer comes from the Tech & Startups copy.
   worldCountQ: "How many jobs worldwide are open?",
-  worldCountA: (n: number, date: string, hybrid: number, onsite: number, remote: number) => `${n} roles are open, last checked on ${date}: ${hybrid} hybrid, ${onsite} on-site and ${remote} remote.`,
+  worldCountA: (n: string, date: string, hybrid: string, onsite: string, remote: string) => `${n} roles are open, last checked on ${date}: ${hybrid} hybrid, ${onsite} on-site and ${remote} remote.`,
   worldSourceQ: "Where do these jobs come from?",
   worldSourceA: "From the companies' own career sites (Workday, Greenhouse, Lever and Ashby) in every country. Each role appears once, even when the company posts it in several places, and you apply on the company's site.",
   worldCountriesQ: "Which countries have the most open roles?",

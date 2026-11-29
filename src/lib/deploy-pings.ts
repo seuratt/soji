@@ -21,9 +21,25 @@ export const DEPLOY_WAVES: { id: string; groups: { paths: string[]; locales?: re
 
 const marker = (id: string) => `indexnow:wave:${id}`;
 
-/** Pings IndexNow for every wave not pinged yet. Never throws; production only (notifyIndexNow is a no-op elsewhere). */
+/** The live site's database names start with this Hostinger account prefix; local and rehearsal databases never do. */
+const LIVE_DB_PREFIX = "u226701972_";
+
+/**
+ * Wave pings run only on the live host: a production build AND the production site database. A local standalone smoke test
+ * (NODE_ENV=production against a rehearsal DB) must never tell IndexNow about production URLs (QA D1 F-8).
+ */
+export function isLiveHost(env: { NODE_ENV?: string; DATABASE_URL?: string } = process.env): boolean {
+  if (env.NODE_ENV !== "production") return false;
+  try {
+    return decodeURIComponent(new URL(env.DATABASE_URL ?? "").pathname.replace(/^\//, "")).startsWith(LIVE_DB_PREFIX);
+  } catch {
+    return false;
+  }
+}
+
+/** Pings IndexNow for every wave not pinged yet. Never throws; only on the live host (isLiveHost). */
 export async function pingDeployWaves(): Promise<string[]> {
-  if (process.env.NODE_ENV !== "production") return [];
+  if (!isLiveHost()) return [];
   const { prisma } = await import("@/lib/prisma");
   const done: string[] = [];
   for (const wave of DEPLOY_WAVES) {

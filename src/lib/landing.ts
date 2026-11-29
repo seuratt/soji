@@ -53,13 +53,16 @@ export function landingTypeOf(path: string): LandingType {
   return "other";
 }
 
-/** "organic" when the referrer is a search engine (same list as the visit counter's "organic" class), otherwise "other". */
+/**
+ * "organic" only for a search engine's own search host (www stripped): google.<tld>, bing.com, duckduckgo.com, … Subdomains such
+ * as gemini.google.com (an AI assistant, "ai" in the visit counter), news.google.com, mail.google.com or copilot.bing.com are not
+ * web search, so they are "other".
+ */
+const SEARCH_HOST = /^(?:google\.(?:com|[a-z]{2}|com?\.[a-z]{2})|bing\.com|duckduckgo\.com|html\.duckduckgo\.com|ecosia\.org|search\.yahoo\.com|[a-z]{2}\.search\.yahoo\.com|yandex\.(?:ru|com)|search\.brave\.com|startpage\.com|qwant\.com|baidu\.com)$/;
+
 export function landingSourceOf(refHost: string | null | undefined): LandingSource {
   const host = (refHost ?? "").toLowerCase().replace(/^www\./, "");
-  if (!host) return "other";
-  return /(^|\.)google\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(host) || /(^|\.)bing\.com$/.test(host) || /(^|\.)(duckduckgo\.com|ecosia\.org|search\.yahoo\.com|yandex\.(ru|com)|search\.brave\.com|startpage\.com|qwant\.com|baidu\.com)$/.test(host)
-    ? "organic"
-    : "other";
+  return host && SEARCH_HOST.test(host) ? "organic" : "other";
 }
 
 /** Cookie value for a landing ("hub.organic"). */

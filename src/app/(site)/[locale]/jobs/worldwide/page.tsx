@@ -15,6 +15,7 @@ import { listWorldJobs, worldFacetCounts, worldLastChecked, WORLD_MAX_PAGE, WORL
 import { WORK_MODES, type WorkMode } from "@/lib/world/store";
 import { WORLD_LIST, WORLD_LIST_INDEXED, worldCopy, worldListPath } from "@/lib/world/copy";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
+import { techCopyLocale } from "@/lib/tech-jobs/copy";
 import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
 import { countryNames } from "@/lib/tech-jobs/queries";
 
@@ -91,8 +92,11 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   const filtered = Boolean(f.q || f.loc || f.mode || f.country || f.area || f.region);
   // SEO-09: structured data only where the list is indexed (EN/PT/ES, no search or filter); the FAQ on page 1 of the plain list.
   const indexed = !filtered && WORLD_LIST_INDEXED.includes(locale);
+  // The FAQ is written in the copy's language (English for FR/DE/IT/HI), so its dates, country names and lists follow that language.
+  const faqLocale = techCopyLocale(locale);
+  const faqNames = countryNames(counts.country.slice(0, 3).map((x) => x.code), faqLocale);
   const faq = !filtered && p === 1
-    ? worldListFaq(c, { total: data.total, checked: checked ? formatDate(checked, locale) : null, mode: counts.mode, topCountries: counts.country.slice(0, 3).map((x, i) => ({ label: names[i] ?? x.code, n: x.n })) }, locale)
+    ? worldListFaq(c, { total: data.total, checked: checked ? formatDate(checked, faqLocale) : null, mode: counts.mode, topCountries: counts.country.slice(0, 3).map((x, i) => ({ label: faqNames[i] ?? x.code, n: x.n })) }, faqLocale)
     : [];
   const jsonLd = indexed
     ? [

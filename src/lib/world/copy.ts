@@ -16,6 +16,13 @@ const en = {
   placeHybrid: "Hybrid: part of the week at the office in",
   placeOnsite: "On-site at",
   remoteNote: "Remote roles open in Tech & Startups, with the countries each one accepts.",
+  // List FAQ (SEO-09), with the list's live numbers; the "how often" answer comes from the Tech & Startups copy.
+  worldCountQ: "How many jobs worldwide are open?",
+  worldCountA: (n: number, date: string, hybrid: number, onsite: number, remote: number) => `${n} roles are open, last checked on ${date}: ${hybrid} hybrid, ${onsite} on-site and ${remote} remote.`,
+  worldSourceQ: "Where do these jobs come from?",
+  worldSourceA: "From the companies' own career sites (Workday, Greenhouse, Lever and Ashby) in every country. Each role appears once, even when the company posts it in several places, and you apply on the company's site.",
+  worldCountriesQ: "Which countries have the most open roles?",
+  worldCountriesA: (list: string) => `Right now the most open roles are in ${list}.`,
 };
 type WorldCopy = typeof en;
 const pt: WorldCopy = {
@@ -32,6 +39,12 @@ const pt: WorldCopy = {
   placeHybrid: "Híbrido: parte da semana no escritório em",
   placeOnsite: "Presencial em",
   remoteNote: "As vagas remotas abrem no Tech & Startups, com os países que cada uma aceita.",
+  worldCountQ: "Quantas vagas internacionais estão abertas?",
+  worldCountA: (n, date, hybrid, onsite, remote) => `${n} vagas estão abertas, verificadas pela última vez a ${date}: ${hybrid} híbridas, ${onsite} presenciais e ${remote} remotas.`,
+  worldSourceQ: "De onde vêm estas vagas?",
+  worldSourceA: "Dos sites de carreiras das próprias empresas (Workday, Greenhouse, Lever e Ashby) em todos os países. Cada vaga aparece uma só vez, mesmo quando a empresa a publica em vários sítios, e candidatas-te no site da empresa.",
+  worldCountriesQ: "Que países têm mais vagas abertas?",
+  worldCountriesA: (list) => `Neste momento, os países com mais vagas abertas são ${list}.`,
 };
 const es: WorldCopy = {
   badge: "Trabajos en el extranjero",
@@ -47,6 +60,12 @@ const es: WorldCopy = {
   placeHybrid: "Híbrido: parte de la semana en la oficina en",
   placeOnsite: "Presencial en",
   remoteNote: "Las vacantes remotas se abren en Tech & Startups, con los países que acepta cada una.",
+  worldCountQ: "¿Cuántos trabajos en el extranjero hay abiertos?",
+  worldCountA: (n, date, hybrid, onsite, remote) => `${n} ofertas están abiertas, revisadas por última vez el ${date}: ${hybrid} híbridas, ${onsite} presenciales y ${remote} remotas.`,
+  worldSourceQ: "¿De dónde vienen estas ofertas?",
+  worldSourceA: "De las webs de empleo de las propias empresas (Workday, Greenhouse, Lever y Ashby) en todos los países. Cada oferta aparece una sola vez, aunque la empresa la publique en varios sitios, y te postulas en la web de la empresa.",
+  worldCountriesQ: "¿Qué países tienen más ofertas abiertas?",
+  worldCountriesA: (list) => `Ahora mismo, los países con más ofertas abiertas son ${list}.`,
 };
 
 export const WORLD_LIST_INDEXED = ["en", "pt", "es"];

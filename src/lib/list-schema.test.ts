@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { collectionPageJsonLd, countedList, faqPageJsonLd, techListFaq, worldListFaq } from "./list-schema";
+import { techCopy } from "./tech-jobs/copy";
+import { worldCopy } from "./world/copy";
+
+describe("collectionPageJsonLd", () => {
+  it("numbers items across pages and carries dateModified", () => {
+    const ld = collectionPageJsonLd({ name: "L", url: "https://x/l?page=2", total: 95, page: 2, pageSize: 30, dateModified: new Date("2026-11-28T10:00:00Z"), items: [{ url: "https://x/a", name: "A" }, { url: "https://x/b", name: "B" }] });
+    expect(ld.dateModified).toBe("2026-11-28T10:00:00.000Z");
+    expect(ld.mainEntity.numberOfItems).toBe(95);
+    expect(ld.mainEntity.itemListElement.map((i) => i.position)).toEqual([31, 32]);
+    expect("dateModified" in collectionPageJsonLd({ name: "L", url: "u", total: 0, page: 1, pageSize: 30, dateModified: null, items: [] })).toBe(false);
+  });
+});
+
+describe("list FAQs", () => {
+  it("Tech: four answers from live numbers, and the FAQPage text equals the visible text", () => {
+    const faq = techListFaq(techCopy("en"), { total: 24385, checked: "November 28, 2026", region: { WW: 1200, LATAM: 1500, EU: 4000 } });
+    expect(faq).toHaveLength(4);
+    expect(faq[0].a).toContain("24385");
+    expect(faq[3].a).toContain("1200");
+    const ld = faqPageJsonLd(faq);
+    expect(ld.mainEntity.map((m) => [m.name, m.acceptedAnswer.text])).toEqual(faq.map((f) => [f.q, f.a]));
+  });
+  it("Tech: questions without a number are left out", () => {
+    const faq = techListFaq(techCopy("pt"), { total: 0, checked: null, region: {} });
+    expect(faq.map((f) => f.q)).toEqual([techCopy("pt").qSource]);
+  });
+  it("Worldwide: counts by mode and the top three countries, in the page language", () => {
+    const faq = worldListFaq(worldCopy("es"), { total: 100, checked: "28 de noviembre de 2026", mode: { hybrid: 50, onsite: 30, remote: 20 }, topCountries: [{ label: "Alemania", n: 40 }, { label: "India", n: 30 }, { label: "Francia", n: 10 }, { label: "Chile", n: 5 }] }, "es");
+    expect(faq).toHaveLength(4);
+    expect(faq[0].a).toBe("100 ofertas están abiertas, revisadas por última vez el 28 de noviembre de 2026: 50 híbridas, 30 presenciales y 20 remotas.");
+    expect(faq[3].a).toContain("Alemania (40), India (30) y Francia (10)");
+    expect(faq[3].a).not.toContain("Chile");
+    for (const f of faq) expect(`${f.q} ${f.a}`).not.toMatch(/\bvisas?\b|sponsor/i);
+  });
+  it("countedList joins in the locale", () => {
+    expect(countedList([{ label: "A", n: 1 }, { label: "B", n: 2 }], "en")).toBe("A (1) and B (2)");
+  });
+});

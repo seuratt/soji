@@ -6,9 +6,12 @@ import { JobCard } from "@/components/job-card";
 import { FilterMenu } from "@/components/filter-menu";
 import { Pagination } from "@/components/pagination";
 import { UpdatedLine } from "@/components/updated-line";
-import { localizedPath } from "@/lib/seo";
+import { ListFaq } from "@/components/list-faq";
+import { collectionPageJsonLd, faqPageJsonLd, worldListFaq } from "@/lib/list-schema";
+import { formatDate } from "@/lib/utils";
+import { jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
-import { listWorldJobs, worldFacetCounts, worldLastChecked, WORLD_MAX_PAGE } from "@/lib/world/queries";
+import { listWorldJobs, worldFacetCounts, worldLastChecked, WORLD_MAX_PAGE, WORLD_PAGE_SIZE } from "@/lib/world/queries";
 import { WORK_MODES, type WorkMode } from "@/lib/world/store";
 import { WORLD_LIST, WORLD_LIST_INDEXED, worldCopy, worldListPath } from "@/lib/world/copy";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
@@ -86,8 +89,24 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
     salaryMin: null, salaryMax: null, salaryCurrency: "USD", title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
   });
   const filtered = Boolean(f.q || f.loc || f.mode || f.country || f.area || f.region);
+  // SEO-09: structured data only where the list is indexed (EN/PT/ES, no search or filter); the FAQ on page 1 of the plain list.
+  const indexed = !filtered && WORLD_LIST_INDEXED.includes(locale);
+  const faq = !filtered && p === 1
+    ? worldListFaq(c, { total: data.total, checked: checked ? formatDate(checked, locale) : null, mode: counts.mode, topCountries: counts.country.slice(0, 3).map((x, i) => ({ label: names[i] ?? x.code, n: x.n })) }, locale)
+    : [];
+  const jsonLd = indexed
+    ? [
+        collectionPageJsonLd({
+          name: c.listTitle, url: `${localizedUrl(locale, WORLD_LIST.slice(1))}${p > 1 ? `?page=${p}` : ""}`, total: data.total, page: p, pageSize: WORLD_PAGE_SIZE, dateModified: checked,
+          // Role pages are indexed in English only (remote roles live in Tech & Startups), so the list points to those URLs.
+          items: data.jobs.map((j) => ({ url: localizedUrl("en", (j.techSlug ? `${TECH_LIST}/${j.techSlug}` : `${WORLD_LIST}/${j.slug}`).slice(1)), name: `${j.title} · ${j.company}` })),
+        }),
+        ...(faq.length ? [faqPageJsonLd(faq)] : []),
+      ]
+    : null;
   return (
     <Container className="py-14 sm:py-20">
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
       <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{c.listTitle}</h1>
       <UpdatedLine locale={locale} date={checked} />
@@ -133,6 +152,7 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
         </div>
       )}
       <Pagination locale={locale} page={p} totalPages={data.totalPages} hrefFor={(n) => path({ page: n })} />
+      <ListFaq title={c.faqTitle} faq={faq} />
     </Container>
   );
 }

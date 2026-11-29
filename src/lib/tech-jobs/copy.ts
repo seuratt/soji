@@ -52,6 +52,16 @@ const en = {
   variantsTitle: (n: number) => `Open in ${n} locations`,
   variantsBody: "The company posts this role once per location. Apply through the posting for the place you will work from.",
   variantApply: "Apply",
+  // List FAQ (SEO-09): every answer uses the list's live numbers; the FAQPage markup is built from the same text.
+  faqTitle: "Questions about these roles",
+  qCount: "How many remote startup jobs are open?",
+  aCount: (n: number, date: string) => `${n} remote roles at tech companies and startups are open on SOJI, last checked on ${date}.`,
+  qSource: "Where do these roles come from?",
+  aSource: "From the companies' own career sites (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio and Recruitee). Each role links to the original posting and you apply on the company's site.",
+  qChecked: "How often are the roles checked?",
+  aChecked: (date: string) => `At least every 2 days. A role that disappears from the company's site is removed here; the latest check was on ${date}.`,
+  qRegions: "Can I apply from outside the US?",
+  aRegions: (ww: number, latam: number, eu: number) => `${ww} open roles say they accept applicants in any country. Counting those, ${latam} accept Latin America and ${eu} accept Europe. Each role page lists the countries its posting mentions.`,
 };
 type Copy = typeof en;
 const pt: Copy = {
@@ -106,6 +116,15 @@ const pt: Copy = {
   variantsTitle: (n) => `Aberta em ${n} locais`,
   variantsBody: "A empresa publica esta vaga uma vez por local. Candidata-te pelo anúncio do sítio de onde vais trabalhar.",
   variantApply: "Candidatar",
+  faqTitle: "Perguntas sobre estas vagas",
+  qCount: "Quantas vagas remotas em startups estão abertas?",
+  aCount: (n, date) => `${n} vagas remotas em empresas tech e startups estão abertas na SOJI, verificadas pela última vez a ${date}.`,
+  qSource: "De onde vêm estas vagas?",
+  aSource: "Dos sites de carreiras das próprias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio e Recruitee). Cada vaga liga ao anúncio original e candidatas-te no site da empresa.",
+  qChecked: "De quanto em quanto tempo são verificadas?",
+  aChecked: (date) => `Pelo menos de 2 em 2 dias. Uma vaga que desaparece do site da empresa sai daqui; a última verificação foi a ${date}.`,
+  qRegions: "Posso candidatar-me de fora dos EUA?",
+  aRegions: (ww, latam, eu) => `${ww} vagas abertas dizem aceitar candidatos de qualquer país. Contando com essas, ${latam} aceitam a América Latina e ${eu} aceitam a Europa. A página de cada vaga mostra os países que o anúncio menciona.`,
 };
 const es: Copy = {
   ...en,
@@ -159,6 +178,15 @@ const es: Copy = {
   variantsTitle: (n) => `Abierta en ${n} ubicaciones`,
   variantsBody: "La empresa publica esta oferta una vez por ubicación. Postúlate por el anuncio del lugar desde donde vas a trabajar.",
   variantApply: "Postularme",
+  faqTitle: "Preguntas sobre estas ofertas",
+  qCount: "¿Cuántos trabajos remotos en startups hay abiertos?",
+  aCount: (n, date) => `${n} ofertas remotas en empresas tech y startups están abiertas en SOJI, revisadas por última vez el ${date}.`,
+  qSource: "¿De dónde vienen estas ofertas?",
+  aSource: "De las webs de empleo de las propias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio y Recruitee). Cada oferta enlaza al anuncio original y te postulas en la web de la empresa.",
+  qChecked: "¿Cada cuánto se revisan?",
+  aChecked: (date) => `Al menos cada 2 días. Una oferta que desaparece de la web de la empresa sale de aquí; la última revisión fue el ${date}.`,
+  qRegions: "¿Puedo postularme desde fuera de EE. UU.?",
+  aRegions: (ww, latam, eu) => `${ww} ofertas abiertas dicen aceptar candidatos de cualquier país. Contando esas, ${latam} aceptan América Latina y ${eu} aceptan Europa. La página de cada oferta muestra los países que menciona el anuncio.`,
 };
 export const techCopy = (locale: string): Copy => (locale === "pt" ? pt : locale === "es" ? es : en);
 /** Locales whose listing is indexed (the App's languages); the role pages are indexed in English only. */

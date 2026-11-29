@@ -6,9 +6,12 @@ import { JobCard } from "@/components/job-card";
 import { FilterMenu } from "@/components/filter-menu";
 import { Pagination } from "@/components/pagination";
 import { UpdatedLine } from "@/components/updated-line";
-import { localizedPath } from "@/lib/seo";
+import { ListFaq } from "@/components/list-faq";
+import { collectionPageJsonLd, faqPageJsonLd, techListFaq } from "@/lib/list-schema";
+import { formatDate } from "@/lib/utils";
+import { jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
-import { HIGHLIGHT_REGIONS, listHighlightedTechJobs, listTechJobs, techFacetCounts, techLastChecked } from "@/lib/tech-jobs/queries";
+import { HIGHLIGHT_REGIONS, listHighlightedTechJobs, listTechJobs, techFacetCounts, techLastChecked, TECH_PAGE_SIZE } from "@/lib/tech-jobs/queries";
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { TECH_LIST_INDEXED, techCopy } from "@/lib/tech-jobs/copy";
 import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
@@ -68,8 +71,23 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
   };
   /** Same URL without the locale prefix, for the shared Link-based menus and pagination. */
   const path = (over: Parameters<typeof href>[0]) => href(over).replace(/^\/(pt|es|fr|de|it|hi)(?=\/)/, "");
+  // SEO-09: structured data only where the list is indexed (EN/PT/ES, no search or filter); the FAQ on page 1 of the plain list.
+  const plain = !q && !area && !region;
+  const indexed = plain && TECH_LIST_INDEXED.includes(locale);
+  const faq = plain && p === 1 ? techListFaq(c, { total: data.total, checked: checked ? formatDate(checked, locale) : null, region: counts.region }) : [];
+  const jsonLd = indexed
+    ? [
+        collectionPageJsonLd({
+          name: c.listTitle, url: `${localizedUrl(locale, TECH_LIST.slice(1))}${p > 1 ? `?page=${p}` : ""}`, total: data.total, page: p, pageSize: TECH_PAGE_SIZE, dateModified: checked,
+          // Role pages are indexed in English only, so the list points to the English URLs.
+          items: data.jobs.map((j) => ({ url: localizedUrl("en", `${TECH_LIST.slice(1)}/${j.slug}`), name: `${j.title} · ${j.company}` })),
+        }),
+        ...(faq.length ? [faqPageJsonLd(faq)] : []),
+      ]
+    : null;
   return (
     <Container className="py-14 sm:py-20">
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
       <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{c.listTitle}</h1>
       <UpdatedLine locale={locale} date={checked} />
@@ -119,6 +137,7 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
         </div>
       )}
       <Pagination locale={locale} page={p} totalPages={data.totalPages} hrefFor={(n) => path({ page: n })} />
+      <ListFaq title={c.faqTitle} faq={faq} />
     </Container>
   );
 }

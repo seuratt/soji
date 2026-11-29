@@ -15,7 +15,7 @@ import { listFormat } from "@/lib/job-extras/extras";
 import { pairsFor } from "@/lib/compare";
 import { AuthorByline } from "@/components/author-byline";
 import { reviewedPageJsonLd } from "@/lib/authors";
-import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl, pageAlternates } from "@/lib/seo";
+import { breadcrumbJsonLd, indexAlternates, jsonLdString, localizedUrl } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
 
 // Same freshness as /platforms and the Pay Index: roles and pay change through the day.
@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title: t("title", { name }),
     description: platformMeta(input, t as unknown as PlatformT),
     // A noindex page (review only: Toloka, Remotasks in production) keeps its canonical but lists no hreflang (QA final F-5).
-    alternates: data.state === "index" ? pageAlternates(locale, `platforms/${id}`) : { canonical: localizedPath(locale, `platforms/${id}`) },
+    alternates: indexAlternates(locale, `platforms/${id}`, data.state === "index"),
     robots: data.state === "index" ? undefined : { index: false, follow: true },
   };
 }

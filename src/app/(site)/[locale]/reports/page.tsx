@@ -4,7 +4,7 @@ import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
 import { listPayReports } from "@/lib/pay-report";
 import { monthLabel } from "@/lib/report-format";
-import { pageAlternates } from "@/lib/seo";
+import { indexAlternates } from "@/lib/seo";
 
 export const revalidate = 3600;
 
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t("indexMetaTitle"),
     description: t("indexIntro"),
-    alternates: pageAlternates(locale, "reports"),
+    alternates: indexAlternates(locale, "reports", finals.length > 0),
     // An index without a single final edition would be an empty page.
     robots: finals.length ? undefined : { index: false, follow: true },
   };

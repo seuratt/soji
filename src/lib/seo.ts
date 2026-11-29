@@ -21,6 +21,15 @@ export function pageAlternates(locale: string, path = "") {
   };
 }
 
+/**
+ * `alternates` for a page that may be noindex (QA final F-16): an indexed page gets canonical + hreflang; a noindex page keeps
+ * its self-canonical but lists no hreflang, since alternates pointing at pages kept out of the index only send mixed signals.
+ * One rule for every page type (hubs, pay, can-i-apply, platforms, reports, apply pages, closed jobs).
+ */
+export function indexAlternates(locale: string, path: string, indexable: boolean) {
+  return indexable ? pageAlternates(locale, path) : { canonical: localizedPath(locale, path) };
+}
+
 /** Absolute hreflang map for the XML sitemap. */
 export function sitemapLanguages(path = "") {
   return hreflangMap((l) => localizedUrl(l, path));

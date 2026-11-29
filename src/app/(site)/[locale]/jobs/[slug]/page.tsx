@@ -33,7 +33,7 @@ import {
   extractCountries,
   googleEmploymentType,
 } from "@/lib/site";
-import { breadcrumbJsonLd, jobValidThrough, jsonLdString, localizedUrl, markdownToHtml, pageAlternates } from "@/lib/seo";
+import { breadcrumbJsonLd, indexAlternates, jobValidThrough, jsonLdString, localizedUrl, markdownToHtml, pageAlternates } from "@/lib/seo";
 import { companySlug, getCategory, pick } from "@/lib/job-taxonomy";
 import { describeLocation } from "@/lib/location";
 import { guidesForJob } from "@/lib/guides";
@@ -74,7 +74,7 @@ export async function generateMetadata({
   if (job.earlyUntil) return { title, robots: { index: false, follow: true } };
   if (!isJobOpen(job)) {
     // Closed listings stay reachable for people arriving from old links/emails, but leave the index.
-    return { title, robots: { index: false, follow: true }, alternates: pageAlternates(locale, `jobs/${slug}`) };
+    return { title, robots: { index: false, follow: true }, alternates: indexAlternates(locale, `jobs/${slug}`, false) };
   }
 
   // SEO-06: same summary, without doubled punctuation ("own., Remote" → "own, Remote"). The title is untouched (experiment E8).

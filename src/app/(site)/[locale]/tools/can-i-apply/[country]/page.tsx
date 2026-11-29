@@ -10,7 +10,7 @@ import { getSlimActiveJobs } from "@/lib/jobs";
 import { toCardData } from "@/lib/job-collections";
 import { APPLY_COUNTRIES, CAN_APPLY_BASE, canApplyData, canApplyPath, getApplyCountry } from "@/lib/can-i-apply";
 import { applyFacts, canApplyCopy, countryLabel } from "@/lib/can-i-apply-copy";
-import { breadcrumbJsonLd, jsonLdString, localizedUrl, pageAlternates } from "@/lib/seo";
+import { breadcrumbJsonLd, indexAlternates, jsonLdString, localizedUrl } from "@/lib/seo";
 import { toolsCopy } from "@/lib/tools/copy";
 
 // Same cache as the pay pages: the numbers move only when roles are published or closed.
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t.title(f.from),
     description: t.meta(f),
-    alternates: pageAlternates(locale, canApplyPath(got.c.slug).slice(1)),
+    alternates: indexAlternates(locale, canApplyPath(got.c.slug).slice(1), got.data.indexable),
     // Same rule as every hub: fewer than MIN_JOBS_INDEXABLE open roles keeps the page out of the index.
     robots: got.data.indexable ? undefined : { index: false, follow: true },
   };

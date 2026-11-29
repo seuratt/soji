@@ -10,7 +10,7 @@ import { getCountryFacet } from "@/lib/job-facets";
 import { pick } from "@/lib/job-taxonomy";
 import { countryLabel, inCountry } from "@/lib/country-phrases";
 import { SITE_URL } from "@/lib/site";
-import { breadcrumbJsonLd, jsonLdString, localizedUrl, pageAlternates } from "@/lib/seo";
+import { breadcrumbJsonLd, indexAlternates, jsonLdString, localizedUrl } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
 import { canApplyPath } from "@/lib/can-i-apply";
 import { canApplyCopy, fromCountry } from "@/lib/can-i-apply-copy";
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: data.indexable && o
       ? t("metaDescription", { where, median: usd(o.median), low: usd(o.p25), high: usd(o.p75), priced: o.n })
       : t("metaDescriptionFew", { where, open: data.open }),
-    alternates: pageAlternates(locale, `pay/${c.slug}`),
+    alternates: indexAlternates(locale, `pay/${c.slug}`, data.indexable),
     // A median from fewer than MIN_N priced roles is not published, so the page stays out of the index (SEO-26).
     robots: data.indexable ? undefined : { index: false, follow: true },
   };

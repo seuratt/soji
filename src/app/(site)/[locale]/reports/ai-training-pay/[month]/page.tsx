@@ -10,7 +10,7 @@ import { JOB_CATEGORIES, pick } from "@/lib/job-taxonomy";
 import { MIN_N, usd } from "@/lib/pay-index";
 import { countryLabel } from "@/lib/country-phrases";
 import { SITE_URL } from "@/lib/site";
-import { breadcrumbJsonLd, jsonLdString, localizedUrl, pageAlternates } from "@/lib/seo";
+import { breadcrumbJsonLd, indexAlternates, jsonLdString, localizedUrl } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
 import { clipWords } from "@/lib/job-meta";
 
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t("title", { month: label }),
     description: clipWords(t(r.overall ? "summary" : "summaryNoPay", summaryValues(r, label))),
-    alternates: pageAlternates(locale, `reports/ai-training-pay/${month}`),
+    alternates: indexAlternates(locale, `reports/ai-training-pay/${month}`, !r.preview),
     // A preview is not the edition of record: never indexed.
     robots: r.preview ? { index: false, follow: true } : undefined,
   };

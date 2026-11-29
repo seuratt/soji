@@ -12,7 +12,7 @@ import {
 } from "@/lib/facet-collections";
 import { countryName, languageName } from "@/lib/job-facets";
 import { slicePage, totalPagesFor } from "@/lib/pagination";
-import { pageAlternates } from "@/lib/seo";
+import { indexAlternates } from "@/lib/seo";
 import { hubSearchForm, hubTitle, hubVariant } from "@/lib/hub-search-forms";
 import { getExperimentConfig } from "@/lib/experiments";
 
@@ -121,7 +121,7 @@ export async function facetMetadata(kind: FacetKind, key: string, locale: string
   return {
     title: f.metaTitle + (page > 1 ? ` — ${root("pageSuffix", { page })}` : ""),
     description: f.description,
-    alternates: pageAlternates(locale, withPage(f.base, page)),
+    alternates: indexAlternates(locale, withPage(f.base, page), f.indexable),
     robots: f.indexable ? undefined : { index: false, follow: true },
   };
 }

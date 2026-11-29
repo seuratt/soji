@@ -27,7 +27,7 @@ const BETWEEN = /\b(between|entre|zwischen|tra|from|de|von|da)\b/i;
 /** Words that make a sentence about pay even when it also names a budget or revenue ("salary, plus commission on revenue"). */
 const VERY_STRONG = /\b(salary|salaries|pay range|base pay|wage|wages|hourly rate|OTE|Gehalt|Grundgehalt|Jahresgehalt|salaire|salário|salario|sueldo|retribuzione|stipendio|RAL)\b/i;
 const STRONG = /\b(salary|salaries|pay|paid|base|compensation|wage|wages|hourly rate|pay rate|rate of pay|OTE|on-target|earnings|remuneration|Gehalt|Grundgehalt|Jahresgehalt|Vergütung|Stundenlohn|salaire|rémunération|salário|remuneração|salario|sueldo|retribución|retribuzione|stipendio|RAL|pacchetto|lordi|brutto)\b/i;
-const NOT_PAY = /\b(budget|deals?|deal sizes?|revenue|ARR|MRR|funding|raised|valuation|assets|AUM|portfolio|quota|saved|savings|worth|relocation bonus|sign-on|signing bonus|allowance|reimburs\w*|learning|L&D|workstation|home office setup|lunch|breakfast|meals?|insurance|discount|referral|contract value|ACV|TCV|GMV|loans?|spend|costs?|subsidi[sz]ed|VA\/VR|planos|stipend|development|courses|internet)\b/i;
+const NOT_PAY = /\b(budget|deals?|deal sizes?|revenue|ARR|MRR|funding|raised|valuation|assets|AUM|portfolio|quota|saved|savings|worth|relocation bonus|sign-on|signing bonus|allowance|reimburs\w*|learning|L&D|workstation|home office setup|lunch|breakfast|meals?|insurance|discount|referral|contract value|ACV|TCV|GMV|loans?|spend|costs?|subsidi[sz]ed|VA\/VR|planos|stipend|development|courses|internet|commission of|bonus of|commission target|target commission)\b/i;
 /** A single amount that is a ceiling or an example, not the pay ("can exceed €100,000", "up to £30,000"). */
 const NOT_A_RANGE = /\b(up to|exceed\w*|dépasser|jusqu'à|bis zu|até|hasta|for example|par exemple|e\.g\.)\b/i;
 
@@ -40,11 +40,40 @@ const LARGE = new Set(["INR", "JPY", "HUF", "CLP", "COP", "ARS", "PHP", "CZK"]);
 
 const DOLLAR_BY_COUNTRY: Record<string, string> = { CA: "CAD", AU: "AUD", NZ: "NZD", SG: "SGD", HK: "HKD" };
 const EURO = ["AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK"];
-const COUNTRY_CURRENCY: Record<string, string> = {
+export const COUNTRY_CURRENCY: Record<string, string> = {
   US: "USD", GB: "GBP", CA: "CAD", AU: "AUD", NZ: "NZD", CH: "CHF", SG: "SGD", HK: "HKD", IN: "INR", BR: "BRL", MX: "MXN", PL: "PLN", SE: "SEK",
   NO: "NOK", DK: "DKK", JP: "JPY", ZA: "ZAR", AE: "AED", IL: "ILS", CZ: "CZK", HU: "HUF", RO: "RON", CO: "COP", CL: "CLP", AR: "ARS", PH: "PHP",
   ...Object.fromEntries(EURO.map((c) => [c, "EUR"])),
 };
+
+/**
+ * Countries a pay sentence can name ("USA base pay range", "In the United States, …", "The Canada base range", "UK: £…").
+ * Full words only: "CA" in "(CA, WA, NY)" is California, not Canada.
+ */
+const NAMED_COUNTRY: [RegExp, string][] = [
+  // "U.S." ends with a dot, so the end is a lookahead, not \b.
+  [/\b(?:U\.S\.A?\.?|USA|US|United States(?: of America)?|American)(?![A-Za-z])/, "US"],
+  [/\b(?:Canada|Canadian)\b/, "CA"],
+  [/\b(?:UK|U\.K\.|United Kingdom|Britain|British)(?![A-Za-z])/, "GB"],
+  [/\b(?:Australia|Australian)\b/, "AU"],
+  [/\b(?:New Zealand)\b/, "NZ"],
+  [/\b(?:Singapore)\b/, "SG"],
+  [/\b(?:Hong Kong)\b/, "HK"],
+  [/\b(?:Mexico|México)\b/, "MX"],
+  [/\b(?:India)\b/, "IN"],
+  [/\b(?:Ireland)\b/, "IE"],
+  [/\b(?:Germany)\b/, "DE"],
+  [/\b(?:Netherlands)\b/, "NL"],
+  [/\b(?:Portugal|Lisbon)\b/, "PT"],
+  [/\b(?:Spain|Madrid|Barcelona)\b/, "ES"],
+  [/\b(?:France|Paris)\b/, "FR"],
+  [/\b(?:Italy)\b/, "IT"],
+  [/\b(?:Poland)\b/, "PL"],
+  [/\b(?:Brazil|Brasil)\b/, "BR"],
+  [/\b(?:Japan)\b/, "JP"],
+  [/\b(?:Switzerland)\b/, "CH"],
+];
+export const namedCountries = (s: string) => new Set(NAMED_COUNTRY.filter(([re]) => re.test(s)).map(([, c]) => c));
 
 function currencyOf(token: string | undefined, country: string): string | null {
   if (!token) return null;
@@ -123,6 +152,7 @@ export function salaryInSentence(sentence: string, country = ""): Salary | null 
   // Broken digit grouping ("$ 116, 994- $ 167, 135", "US$1 38,345", "£42, 919.77", "1 46,900.00"): the numbers cannot be read
   // safely, so the sentence gives no pay at all rather than a wrong one (QA D4 F-1).
   if (MALFORMED.test(s)) return null;
+  const named = namedCountries(s);
   const strong = STRONG.test(s);
   // A word join ("and", "y", "e") reads two amounts as a range only when the second one carries its own currency or the
   // sentence says "between": "$150,000 and 401k match" is one salary and a retirement plan (QA D4 F-4).
@@ -135,7 +165,12 @@ export function salaryInSentence(sentence: string, country = ""): Salary | null 
     for (const m of s.matchAll(re)) {
       const [pre1, n1, k1, post1, pre2, n2, k2, post2] = isRange ? m.slice(1, 9) : [m[1], m[2], m[3], m[4], undefined, undefined, undefined, undefined];
       // No currency written next to a pay range ("base pay range … is 262,000-348,000"): the role's country's currency.
-      const cur = currencyOf(post2, country) ?? currencyOf(post1, country) ?? currencyOf(pre2, country) ?? currencyOf(pre1, country) ?? (isRange && VERY_STRONG.test(s) ? COUNTRY_CURRENCY[country] : null);
+      // A bare "$" belongs to the country the sentence names ("USA base pay range … $195,000" on a Canadian role is USD, not
+      // CAD; QA final F-13). Two countries named with a bare "$" is ambiguous: no pay. No country named: the role's country.
+      const bareDollar = [post2, post1, pre2, pre1].every((x) => !x || x.trim() === "$") && [post2, post1, pre2, pre1].some((x) => x?.trim() === "$");
+      if (bareDollar && named.size > 1) continue;
+      const dollarCountry = named.size === 1 ? [...named][0] : country;
+      const cur = currencyOf(post2, dollarCountry) ?? currencyOf(post1, dollarCountry) ?? currencyOf(pre2, dollarCountry) ?? currencyOf(pre1, dollarCountry) ?? (isRange && VERY_STRONG.test(s) ? COUNTRY_CURRENCY[dollarCountry] : null);
       if (!cur) continue;
       // Budgets, deal sizes, perks: judged next to the amount, so "salary €50k, plus commission on revenue" stays pay.
       const start = m.index ?? 0;
@@ -168,13 +203,23 @@ export function salaryInSentence(sentence: string, country = ""): Salary | null 
  */
 export function extractSalary(text: string | null | undefined, country = ""): Salary | null {
   if (!text) return null;
-  const found: Found[] = [];
+  const found: (Found & { named: Set<string> })[] = [];
   sentencesOf(text).forEach((s, at) => {
     const v = salaryInSentence(s, country);
-    if (v) found.push({ ...v, at });
+    if (v) found.push({ ...v, at, named: namedCountries(s) });
   });
   if (!found.length) return null;
   const local = COUNTRY_CURRENCY[country];
-  const pick = (local && found.find((f) => f.currency === local)) || found[0];
+  const forOther = (f: (typeof found)[number]) => f.named.size > 0 && !f.named.has(country);
+  // The first range in the role's currency that names no other country (as before), else the one that names the role's
+  // country, else one that names no other country, else the first (another country's range, kept in that country's currency;
+  // it is never compared with this country's market, see pay-market.ts).
+  // A role without a country (worldwide) keeps the first range.
+  if (!country) return { min: found[0].min, max: found[0].max, currency: found[0].currency, period: found[0].period };
+  const pick =
+    found.find((f) => local && f.currency === local && !forOther(f)) ??
+    found.find((f) => f.named.has(country)) ??
+    found.find((f) => !forOther(f)) ??
+    found[0];
   return { min: pick.min, max: pick.max, currency: pick.currency, period: pick.period };
 }

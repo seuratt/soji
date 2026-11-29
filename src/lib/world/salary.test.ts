@@ -83,6 +83,31 @@ describe("salary extraction (SEO-23)", () => {
   for (const [country, s, [min, max, currency, period]] of PAY) it(`${country}: ${s}`, () => expect(salaryInSentence(s, country)).toEqual({ min, max, currency, period }));
   for (const s of NOT_PAY) it(`not pay: ${s}`, () => expect(salaryInSentence(s, "US")).toBeNull());
 
+  it("a bare $ belongs to the country the sentence names, not the role's country (QA final F-13)", () => {
+    // Real sentences on Canadian roles (local copy of the world database).
+    expect(salaryInSentence("USA base pay range (CA, WA, NY, NJ, CT) per year: $195,000 - $255,000", "CA")).toEqual({ min: 195000, max: 255000, currency: "USD", period: "year" });
+    expect(salaryInSentence("In the US, the Base compensation range for this role is $ 154,445 - $185,334. Actual compensation may vary", "CA")?.currency).toBe("USD");
+    expect(salaryInSentence("The estimated salary range for this role, based in the United States of America is $130,000-$160,000.", "CA")?.currency).toBe("USD");
+    expect(salaryInSentence("The annual pay range for this position in Canada, is: $101,100 - $161,500", "CA")?.currency).toBe("CAD");
+    expect(salaryInSentence("The Canada base range for this position is $103,321.00 – $147,602.00 plus equity.", "CA")?.currency).toBe("CAD");
+    expect(salaryInSentence("The salary range for this position, In Canada, is $170,500.00 - $272,300.00 cad.", "CA")?.currency).toBe("CAD");
+    // No country named: the role's country decides, as before.
+    expect(salaryInSentence("Salary Range: $175,000 - $210,000", "CA")?.currency).toBe("CAD");
+    // Two countries named with a bare $: ambiguous, no pay.
+    expect(salaryInSentence("The salary range is $120,000 - $150,000 in the US and Canada.", "CA")).toBeNull();
+  });
+
+  it("prefers the range for the role's own country; keeps another country's range in its own currency (QA final F-13)", () => {
+    const both = "USA base pay range (CA, WA, NY, NJ, CT) per year: $195,000 - $255,000\n\nThe annual pay range for this position in Canada, is: $150,000 - $190,000";
+    expect(extractSalary(both, "CA")).toEqual({ min: 150000, max: 190000, currency: "CAD", period: "year" });
+    expect(extractSalary(both, "US")).toEqual({ min: 195000, max: 255000, currency: "USD", period: "year" });
+    expect(extractSalary("USA base pay range (CA, WA, NY, NJ, CT) per year: $195,000 - $255,000", "CA")?.currency).toBe("USD");
+    // Real: an Australian range on a US role is kept in AUD (never compared with the US market).
+    expect(extractSalary("Australia: $198,240-$297,360", "US")?.currency).toBe("AUD");
+    // Real: a target commission is not the pay.
+    expect(extractSalary("The US base pay for this position is $21.64 per hour . In addition to the base hourly rate, this role is eligible for a target commission of $30,000.00 annually.", "US")).toEqual({ min: 21.64, max: 21.64, currency: "USD", period: "hour" });
+  });
+
   it("reads amounts in every separator style", () => {
     expect(parseAmount("120,000")).toBe(120000);
     expect(parseAmount("40.34")).toBe(40.34);

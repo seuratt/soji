@@ -12,7 +12,7 @@ import { officeDayRangeFor } from "./office-days";
  * few seconds of it per call; scripts/world-backfill-signals.ts runs it to the end). Bump SIGNALS_VERSION when an extractor
  * changes so every row is read again.
  */
-export const SIGNALS_VERSION = 4;
+export const SIGNALS_VERSION = 5;
 
 export type RoleSignals = {
   visa: string | null;
@@ -27,7 +27,7 @@ export type RoleSignals = {
 
 /**
  * `salary` is the board's own pay line when it has one (read first); `country` picks the currency; office days for hybrid roles
- * and for on-site-labelled roles that say hybrid (officeDaysFor). Version 2 (2026-11-29): the on-site rule; 3: both ends of a day range; 4: QA D4 fixes (malformed pay groupings, qualified visa limitations, "non-").
+ * and for on-site-labelled roles that say hybrid (officeDaysFor). Version 2 (2026-11-29): the on-site rule; 3: both ends of a day range; 4: QA D4 fixes (malformed pay groupings, qualified visa limitations, "non-"); 5: QA final (limited sentences never yes, pay of another country).
  */
 export function roleSignals(description: string, o: { salary?: string | null; country?: string; workMode: string }): RoleSignals {
   const days = officeDayRangeFor(description, o.workMode);

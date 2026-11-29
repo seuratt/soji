@@ -52,7 +52,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // Visa is named only while open roles offer it (QA D4 F-6); the facet counts are cached 10 minutes, so this costs no extra read.
   const visaLive = worldEnabled() ? ((await worldFacetCounts().catch(() => null))?.visa ?? 0) > 0 : false;
   return {
-    title: p > 1 ? `${c.listMetaTitle} · ${p}` : c.listMetaTitle,
+    title: `${visaLive ? c.listMetaTitle : c.listMetaTitleNoVisa}${p > 1 ? ` · ${p}` : ""}`,
     description: visaLive ? c.listMetaDescription : c.listMetaDescriptionNoVisa,
     robots: index ? undefined : { index: false, follow: true },
     alternates: {
@@ -161,10 +161,13 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
             ...(f.region ? [{ href: path({ region: null }), label: c.all }] : []),
             ...TECH_REGIONS.map((v) => ({ href: path({ region: v }), label: c.regions[v], count: counts.region[v] ?? 0, active: f.region === v })),
           ]} />
-          <FilterMenu label={v.filter} closeLabel={c.close} items={[
-            ...(f.visa ? [{ href: path({ visa: null }), label: c.all }] : []),
-            { href: path({ visa: "yes" }), label: v.filterYes, count: counts.visa, active: f.visa === "yes" },
-          ]} />
+          {/* Offered only while open roles say they sponsor (QA final F-17); an active filter can always be cleared. */}
+          {(counts.visa > 0 || f.visa) && (
+            <FilterMenu label={v.filter} closeLabel={c.close} items={[
+              ...(f.visa ? [{ href: path({ visa: null }), label: c.all }] : []),
+              { href: path({ visa: "yes" }), label: v.filterYes, count: counts.visa, active: f.visa === "yes" },
+            ]} />
+          )}
           <FilterMenu label={fc.salary} closeLabel={c.close} items={[
             ...(f.salary ? [{ href: path({ salary: null }), label: c.all }] : []),
             { href: path({ salary: "1" }), label: fc.salaryShown, count: counts.salary, active: !!f.salary },

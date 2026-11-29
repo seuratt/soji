@@ -1,5 +1,6 @@
 import { MIN_N, type PayStat } from "@/lib/pay-index";
 import { wdb } from "./db";
+import { COUNTRY_CURRENCY } from "./salary";
 
 /**
  * "Pay against the market" for Worldwide roles (QA D2 F-3, lead decision 2026-11-29). A role with pay read from its posting
@@ -34,6 +35,11 @@ function stat(ranges: { low: number; high: number }[]): PayStat {
 }
 
 const key = (area: string, period: string, currency: string, place: string) => `${area}|${period}|${currency}|${place}`;
+/**
+ * Pay in another country's currency (a US range on a Canadian role) describes another market: it neither builds nor gets a
+ * comparison (QA final F-13). Countries without a known currency keep every row.
+ */
+const foreignPay = (r: Pick<MarketRow, "country" | "salaryCurrency">) => !!r.country && !!COUNTRY_CURRENCY[r.country] && r.salaryCurrency !== COUNTRY_CURRENCY[r.country];
 /** Regions of a row, without "worldwide" (a remote role open everywhere is no local market). */
 const regionsOf = (r: string) => r.split(",").filter((x) => x && x !== "WW");
 
@@ -47,7 +53,7 @@ export function buildMarkets(rows: MarketRow[]): Markets {
   };
   for (const r of rows) {
     // "other" is the classifier's leftover bucket, not an area: nothing in it is comparable.
-    if (r.area === "other" || !r.salaryPeriod || !r.salaryCurrency || r.salaryMin === null) continue;
+    if (r.area === "other" || !r.salaryPeriod || !r.salaryCurrency || r.salaryMin === null || foreignPay(r)) continue;
     const v = { low: r.salaryMin, high: r.salaryMax ?? r.salaryMin };
     if (r.country) add(key(r.area, r.salaryPeriod, r.salaryCurrency, `C:${r.country}`), v);
     for (const reg of regionsOf(r.regions)) add(key(r.area, r.salaryPeriod, r.salaryCurrency, `R:${reg}`), v);
@@ -59,7 +65,7 @@ export function buildMarkets(rows: MarketRow[]): Markets {
 
 /** The comparable market of one role: its country first, then its regions; null when none has MIN_N roles. */
 export function pickMarket(markets: Markets, role: MarketRow): WorldMarket | null {
-  if (role.area === "other" || !role.salaryPeriod || !role.salaryCurrency || role.salaryMin === null) return null;
+  if (role.area === "other" || !role.salaryPeriod || !role.salaryCurrency || role.salaryMin === null || foreignPay(role)) return null;
   const at = (place: string) => markets.get(key(role.area, role.salaryPeriod!, role.salaryCurrency!, place));
   if (role.country) {
     const s = at(`C:${role.country}`);
@@ -73,14 +79,37 @@ export function pickMarket(markets: Markets, role: MarketRow): WorldMarket | nul
 }
 
 let cache: { at: number; v: Markets; asOf: Date } | null = null;
+let inflight: Promise<{ markets: Markets; asOf: Date }> | null = null;
 
-/** All Worldwide markets, from one read of the open rows with extracted pay. Kept 10 minutes. */
-export async function worldPayMarkets(): Promise<{ markets: Markets; asOf: Date }> {
-  if (cache && Date.now() - cache.at < 600_000) return { markets: cache.v, asOf: cache.asOf };
-  const rows = await wdb().worldJob.findMany({
-    where: { closedAt: null, salaryMin: { not: null } },
-    select: { area: true, country: true, regions: true, salaryPeriod: true, salaryCurrency: true, salaryMin: true, salaryMax: true },
-  });
-  cache = { at: Date.now(), v: buildMarkets(rows), asOf: new Date() };
-  return { markets: cache.v, asOf: cache.asOf };
+/** One read of the open priced rows at a time, however many requests ask at once (QA final F-15). */
+function rebuild() {
+  inflight ??= wdb()
+    .worldJob.findMany({
+      where: { closedAt: null, salaryMin: { not: null } },
+      select: { area: true, country: true, regions: true, salaryPeriod: true, salaryCurrency: true, salaryMin: true, salaryMax: true },
+    })
+    .then((rows) => {
+      cache = { at: Date.now(), v: buildMarkets(rows), asOf: new Date() };
+      return { markets: cache.v, asOf: cache.asOf };
+    })
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
 }
+
+/**
+ * All Worldwide markets. Older than 10 minutes, the last result is still served while one rebuild runs in the background
+ * (stale-while-revalidate), so a role page never waits for the read once the markets exist. The world-jobs cron warms them
+ * (warmWorldPayMarkets), so normally no page request pays for the first build either.
+ */
+export async function worldPayMarkets(): Promise<{ markets: Markets; asOf: Date }> {
+  if (cache) {
+    if (Date.now() - cache.at >= 600_000) void rebuild().catch(() => {});
+    return { markets: cache.v, asOf: cache.asOf };
+  }
+  return rebuild();
+}
+
+/** Builds the markets now (from the cron, off the request path). */
+export const warmWorldPayMarkets = () => rebuild().then(() => true).catch(() => false);

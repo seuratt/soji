@@ -106,6 +106,19 @@ describe("visa sponsorship signal (SEO-21)", () => {
     expect(visaSentence("We can sponsor visas to Germany; for any other country, you need to have existing right to work.")).toBe("no");
   });
 
+  it("a limited sentence never says yes by itself (QA final F-12)", () => {
+    for (const t of [
+      "Visa sponsorship is not available for all positions.",
+      "Unfortunately, visa sponsorship is not available for every role, including this one.",
+      "We cannot offer visa sponsorship for every candidate; this role does not qualify.",
+      "We are unable to provide visa sponsorship for all roles, and this role is not eligible.",
+      "Visa sponsorship is not guaranteed and is not available for this position.",
+    ]) expect(visaSignal(t), t).not.toBe("yes");
+    expect(visaSentence("Visa sponsorship is not available for all positions.")).toBe("limited");
+    // With an explicit offer in its own sentence, the posting still reads yes.
+    expect(visaSignal("We do sponsor visas!\n\nVisa sponsorship is not available for all positions.")).toBe("yes");
+  });
+
   it("'non-…' and 'no matter' are not negations (QA D4 F-3)", () => {
     expect(visaSentence("Visa sponsorship is available for non-EU candidates.")).toBe("yes");
     expect(visaSentence("H-1B (non-immigrant) visa sponsorship is available.")).toBe("yes");

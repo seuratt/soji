@@ -1,3 +1,4 @@
+import { aiHubTechJobs } from "@/lib/ai-hub-tech";
 import { getActiveJobs } from "./jobs";
 import { JOB_ROLES, ROLE_BY_SLUG, matchesRole } from "./job-roles";
 import { formatSalary } from "./utils";
@@ -125,26 +126,32 @@ export function payParts(s: { payMin: number | null; payMax: number | null; curr
 
 /** English title of a job, used to classify roles independently of the page language. */
 export const englishTitle = (j: Pick<ActiveJob, "translations" | "translation">) => j.translations.find((t) => t.locale === "en")?.title ?? j.translation?.title ?? "";
+export const englishSummary = (j: Pick<ActiveJob, "translations" | "translation">) => j.translations.find((t) => t.locale === "en")?.summary ?? j.translation?.summary ?? "";
 
 export async function getRoleCollection(slug: string, locale: string) {
   const role = ROLE_BY_SLUG.get(slug);
   if (!role) return null;
   const all = await getActiveJobs(locale);
-  const jobs = all.filter((j) => matchesRole(role, englishTitle(j)));
-  if (jobs.length === 0) return null;
-  return { role, jobs, stats: stats(jobs), indexable: hubIndexable(jobs.length) };
+  const jobs = all.filter((j) => matchesRole(role, englishTitle(j), englishSummary(j)));
+  // AI training hubs also list remote Tech & Startups AI-training roles; both count for the page and its indexing (SEO-25).
+  const tech = await aiHubTechJobs(role);
+  if (jobs.length + tech.length === 0) return null;
+  return { role, jobs, tech, stats: stats(jobs), indexable: hubIndexable(jobs.length + tech.length) };
 }
 
 /** Every role with at least one open job, for navigation and the sitemap. */
 export async function getRoleEntries(locale: string) {
   const all = await getActiveJobs(locale);
+  const tech = new Map(await Promise.all(JOB_ROLES.map(async (r) => [r.slug, await aiHubTechJobs(r)] as const)));
   return JOB_ROLES.map((role) => {
-    const members = all.filter((j) => matchesRole(role, englishTitle(j)));
+    const members = all.filter((j) => matchesRole(role, englishTitle(j), englishSummary(j)));
+    const techRoles = tech.get(role.slug) ?? [];
+    const times = [stats(members).lastModified?.getTime() ?? 0, ...techRoles.map((t) => t.lastSeenAt.getTime())].filter(Boolean);
     return {
       role,
-      count: members.length,
-      indexable: hubIndexable(members.length),
-      lastModified: stats(members).lastModified,
+      count: members.length + techRoles.length,
+      indexable: hubIndexable(members.length + techRoles.length),
+      lastModified: times.length ? new Date(Math.max(...times)) : null,
     };
   }).filter((r) => r.count > 0);
 }

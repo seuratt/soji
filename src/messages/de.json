@@ -763,7 +763,10 @@
     "headlinePaid": "{headline} (stundenweise bezahlt)",
     "remoteHourly": "Die Stellen sind remote und stundenweise bezahlt.",
     "remote": "Die Stellen sind remote.",
-    "metaDescriptionNoHourly": "{count, plural, one {# offene Stelle} other {# offene Stellen}}: {name}. Täglich geprüft, kostenlos."
+    "metaDescriptionNoHourly": "{count, plural, one {# offene Stelle} other {# offene Stellen}}: {name}. Täglich geprüft, kostenlos.",
+    "howAiHub": "Jede Anzeige führt zu einer vollständigen Beschreibung mit Anforderungen, Bezahlung und Bewerbungsweg. Eine Stelle erscheint hier, wenn Titel oder Zusammenfassung diesen Bereich nennen; neue Stellen kommen hinzu, sobald sie öffnen.",
+    "techTitle": "Weitere KI-Training-Stellen bei KI-Laboren und Tech-Firmen",
+    "techIntro": "{count, plural, one {# remote KI-Training-Stelle} other {# remote KI-Training-Stellen}} in diesem Bereich, gelesen auf den Karriereseiten der Unternehmen (Tech & Startups). Sie bewerben sich auf der Seite des Unternehmens."
   },
   "alertCapture": {
     "eyebrow": "Wöchentliche Alerts",

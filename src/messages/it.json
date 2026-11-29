@@ -763,7 +763,10 @@
     "headlinePaid": "{headline} (pagati a ore)",
     "remoteHourly": "Le offerte sono da remoto e pagate a ore.",
     "remote": "Le offerte sono da remoto.",
-    "metaDescriptionNoHourly": "{count, plural, one {# offerta aperta} other {# offerte aperte}}: {name}. Verificata ogni giorno, gratis."
+    "metaDescriptionNoHourly": "{count, plural, one {# offerta aperta} other {# offerte aperte}}: {name}. Verificata ogni giorno, gratis.",
+    "howAiHub": "Ogni annuncio porta a una descrizione completa con requisiti, paga e come candidarsi. Un'offerta compare qui quando il titolo o il riassunto citano questo campo, e le nuove vengono aggiunte appena aprono.",
+    "techTitle": "Altre offerte di addestramento IA in laboratori di IA e aziende tech",
+    "techIntro": "{count, plural, one {# offerta di addestramento IA da remoto} other {# offerte di addestramento IA da remoto}} in questo campo, lette sui siti di carriera delle aziende (Tech & Startups). Ti candidi sul sito dell'azienda."
   },
   "alertCapture": {
     "eyebrow": "Avvisi settimanali",

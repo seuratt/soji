@@ -89,6 +89,8 @@ const COLUMNS: { table: string; column: string; sql: string }[] = [
   { table: "WorldJob", column: "salaryPeriod", sql: "ALTER TABLE `WorldJob` ADD COLUMN `salaryPeriod` VARCHAR(5) NULL" },
   { table: "WorldJob", column: "officeDays", sql: "ALTER TABLE `WorldJob` ADD COLUMN `officeDays` TINYINT NULL" },
   { table: "WorldJob", column: "signalsV", sql: "ALTER TABLE `WorldJob` ADD COLUMN `signalsV` TINYINT NULL" },
+  // Lead decision 2026-11-29: keep both ends of "2–3 days" (officeDays stays the upper end, which the filter uses).
+  { table: "WorldJob", column: "officeDaysMin", sql: "ALTER TABLE `WorldJob` ADD COLUMN `officeDaysMin` TINYINT NULL" },
 ];
 const INDEXES: { table: string; name: string; sql: string }[] = [
   { table: "WorldJob", name: "WorldJob_closedAt_visa_country_idx", sql: "CREATE INDEX `WorldJob_closedAt_visa_country_idx` ON `WorldJob`(`closedAt`, `visa`, `country`)" },

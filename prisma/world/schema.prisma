@@ -51,6 +51,8 @@ model WorldJob {
   salaryPeriod   String? @db.VarChar(5)
   /// Days a week at the office, hybrid roles only (src/lib/world/office-days.ts); null when not stated.
   officeDays     Int?    @db.TinyInt
+  /// Lower end when the posting gives a range ("2–3 days" → 2, officeDays 3); equal to officeDays for one number.
+  officeDaysMin  Int?    @db.TinyInt
   /// Version of the extractors that wrote the five fields above and visa (signals.ts SIGNALS_VERSION); null = not read yet.
   /// The world-jobs cron re-reads rows below the current version, so an improved extractor reaches every row.
   signalsV       Int?    @db.TinyInt

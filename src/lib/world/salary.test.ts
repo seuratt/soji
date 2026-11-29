@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractSalary, parseAmount, salaryInSentence } from "./salary";
-import { officeDays, officeDaysFor, officeDaysInSentence } from "./office-days";
+import { officeDayRange, officeDays, officeDaysFor, officeDaysInSentence } from "./office-days";
 
 /** Real sentences from Worldwide postings (soji_world_rehearsal, 2026-11-29) with the role's country; "constructed" marks the few written by hand. */
 const PAY: [string, string, [number, number, string, string]][] = [
@@ -125,6 +125,13 @@ describe("office days (SEO-23)", () => {
     expect(officeDaysFor("Ability to work from our London office 4 days per week.", "onsite")).toBeNull();
     expect(officeDaysFor("Must be willing to work from our London office 4 days per week.", "hybrid")).toBe(4);
     expect(officeDaysFor("Hybrid, 2 days in office.", "remote")).toBeNull();
+  });
+  it("keeps both ends of a range; one number is its own range", () => {
+    expect(officeDayRange("This position is based in San Francisco and requires in-person attendance 2-3 days per week.")).toEqual({ min: 2, max: 3 });
+    expect(officeDayRange("Location: Onsite 3 to 4 days per week, 1 to 2 days remote")).toEqual({ min: 3, max: 4 });
+    expect(officeDayRange("Hybrid 1-2 days in office required.")).toEqual({ min: 1, max: 2 });
+    expect(officeDayRange("Must be willing to work from our London office 4 days per week.")).toEqual({ min: 4, max: 4 });
+    expect(officeDayRange("Free lunch 2 days per week")).toBeNull();
   });
   it("takes the first stated number in a posting", () => {
     expect(officeDays("About us.\n\nThis is a hybrid role, 3 days a week in our downtown Orlando office.\n\nFree lunch 2 days per week")).toBe(3);

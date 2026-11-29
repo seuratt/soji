@@ -24,10 +24,10 @@ describe.skipIf(process.env.SOJI_D4_WORLD_TEST !== "1")("Worldwide signals (MySQ
     const db = wdb();
     await db.$executeRawUnsafe("DROP INDEX `WorldJob_closedAt_visa_country_idx` ON `WorldJob`");
     await db.$executeRawUnsafe("DROP INDEX `WorldJob_signalsV_idx` ON `WorldJob`");
-    for (const c of ["visa", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "officeDays", "signalsV"]) await db.$executeRawUnsafe(`ALTER TABLE \`WorldJob\` DROP COLUMN \`${c}\``);
+    for (const c of ["visa", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "officeDays", "signalsV", "officeDaysMin"]) await db.$executeRawUnsafe(`ALTER TABLE \`WorldJob\` DROP COLUMN \`${c}\``);
     const { runWorldMigrations } = await import("./migrate");
     const first = await runWorldMigrations();
-    expect(first.applied).toEqual(["world.WorldJob.visa", "world.WorldJob.salaryMin", "world.WorldJob.salaryMax", "world.WorldJob.salaryCurrency", "world.WorldJob.salaryPeriod", "world.WorldJob.officeDays", "world.WorldJob.signalsV", "world.WorldJob_closedAt_visa_country_idx", "world.WorldJob_signalsV_idx"]);
+    expect(first.applied).toEqual(["world.WorldJob.visa", "world.WorldJob.salaryMin", "world.WorldJob.salaryMax", "world.WorldJob.salaryCurrency", "world.WorldJob.salaryPeriod", "world.WorldJob.officeDays", "world.WorldJob.signalsV", "world.WorldJob.officeDaysMin", "world.WorldJob_closedAt_visa_country_idx", "world.WorldJob_signalsV_idx"]);
     expect((await runWorldMigrations()).applied).toEqual([]);
   });
 
@@ -40,6 +40,7 @@ describe.skipIf(process.env.SOJI_D4_WORLD_TEST !== "1")("Worldwide signals (MySQ
     await own("2", "hybrid", "We sponsor visas.\n\nPlease note that visa sponsorship is not available for this role.\n\nHybrid: 2 days in office.");
     await own("3", "onsite", "Visa sponsorship available\n\n5 days a week in the office.");
     await own("4", "onsite", "Great team. Relocation assistance may be available.");
+    await own("6", "onsite", "This is a hybrid role, 2-3 days a week in our London office.");
     await prisma.techJob.create({ data: { externalId: "gh:acme:5", source: "greenhouse", board: "acme", slug: "remote-role-5", company: "Acme", title: "Remote role", url: "https://x", location: "Remote - UK", countries: ["GB"], description: "• Visa sponsorship available\n\nPay: $40 per hour", words: 200, tags: [], lastSeenAt: now } });
     await wdb().worldJob.create({ data: { ...base, externalId: "gh:acme:5", slug: "r-remote-role-5", title: "Remote role", workMode: "remote", descZ: null, techSlug: "remote-role-5", words: 200, dedupKey: "5" } });
 
@@ -48,9 +49,11 @@ describe.skipIf(process.env.SOJI_D4_WORLD_TEST !== "1")("Worldwide signals (MySQ
     let changed = 0;
     while (!done) { const r = await backfillWorldSignals(2); changed += r.changed; done = r.done; }
     // Role 4 says nothing, so its row is not rewritten.
-    expect(changed).toBe(4);
+    expect(changed).toBe(5);
     const byId = Object.fromEntries((await wdb().worldJob.findMany()).map((j) => [j.externalId.split(":")[2], j]));
-    expect(byId["1"]).toMatchObject({ visa: "yes", salaryMin: 70000, salaryMax: 90000, salaryCurrency: "GBP", salaryPeriod: "year", officeDays: 3 });
+    expect(byId["1"]).toMatchObject({ visa: "yes", salaryMin: 70000, salaryMax: 90000, salaryCurrency: "GBP", salaryPeriod: "year", officeDays: 3, officeDaysMin: 3 });
+    // Labelled on-site but the posting says hybrid: both ends of the range are kept, the work mode is not changed.
+    expect(byId["6"]).toMatchObject({ workMode: "onsite", officeDays: 3, officeDaysMin: 2 });
     expect(byId["2"]).toMatchObject({ visa: "no", officeDays: 2, salaryMin: null });
     // An on-site role with 5 office days and no "hybrid" in its text keeps none.
     expect(byId["3"]).toMatchObject({ visa: "yes", officeDays: null });
@@ -64,7 +67,8 @@ describe.skipIf(process.env.SOJI_D4_WORLD_TEST !== "1")("Worldwide signals (MySQ
     expect((await listWorldJobs({ q: "", visa: "yes" }, 1)).total).toBe(3);
     expect((await listWorldJobs({ q: "", salary: true }, 1)).total).toBe(2);
     expect((await listWorldJobs({ q: "", days: "1-2" }, 1)).jobs.map((j) => j.slug)).toEqual(["role-2"]);
-    expect((await listWorldJobs({ q: "", days: "3" }, 1)).total).toBe(1);
+    // The filter reads the upper end: "2-3 days" is in "3", not in "1-2".
+    expect((await listWorldJobs({ q: "", days: "3" }, 1)).total).toBe(2);
     expect((await listWorldJobs({ q: "", days: "4+" }, 1)).total).toBe(0);
     expect(await worldVisaCountries()).toEqual([{ code: "GB", n: 3 }]);
     const hub = await worldVisaHub("GB");

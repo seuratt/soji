@@ -3,7 +3,7 @@ import { wdb } from "./db";
 import { gunz } from "./store";
 import { visaSignal } from "./visa";
 import { extractSalary } from "./salary";
-import { officeDaysFor } from "./office-days";
+import { officeDayRangeFor } from "./office-days";
 
 /**
  * Facts read from a posting's text and stored on WorldJob so the list can filter on them: visa sponsorship (SEO-21), pay and
@@ -12,7 +12,7 @@ import { officeDaysFor } from "./office-days";
  * few seconds of it per call; scripts/world-backfill-signals.ts runs it to the end). Bump SIGNALS_VERSION when an extractor
  * changes so every row is read again.
  */
-export const SIGNALS_VERSION = 2;
+export const SIGNALS_VERSION = 3;
 
 export type RoleSignals = {
   visa: string | null;
@@ -21,14 +21,16 @@ export type RoleSignals = {
   salaryCurrency: string | null;
   salaryPeriod: string | null;
   officeDays: number | null;
+  officeDaysMin: number | null;
   signalsV: number;
 };
 
 /**
  * `salary` is the board's own pay line when it has one (read first); `country` picks the currency; office days for hybrid roles
- * and for on-site-labelled roles that say hybrid (officeDaysFor). Version 2 (2026-11-29): the on-site rule.
+ * and for on-site-labelled roles that say hybrid (officeDaysFor). Version 2 (2026-11-29): the on-site rule; version 3: both ends of a day range.
  */
 export function roleSignals(description: string, o: { salary?: string | null; country?: string; workMode: string }): RoleSignals {
+  const days = officeDayRangeFor(description, o.workMode);
   const pay = extractSalary([o.salary, description].filter(Boolean).join("\n\n"), o.country ?? "");
   return {
     visa: visaSignal(description),
@@ -36,12 +38,13 @@ export function roleSignals(description: string, o: { salary?: string | null; co
     salaryMax: pay?.max ?? null,
     salaryCurrency: pay?.currency ?? null,
     salaryPeriod: pay?.period ?? null,
-    officeDays: officeDaysFor(description, o.workMode),
+    officeDays: days?.max ?? null,
+    officeDaysMin: days?.min ?? null,
     signalsV: SIGNALS_VERSION,
   };
 }
 
-const KEYS = ["visa", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "officeDays"] as const;
+const KEYS = ["visa", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "officeDays", "officeDaysMin"] as const;
 
 export type BackfillResult = { read: number; changed: number; done: boolean };
 
@@ -53,7 +56,7 @@ export async function backfillWorldSignals(batch = 500): Promise<BackfillResult>
   const db = wdb();
   const rows = await db.worldJob.findMany({
     where: { OR: [{ signalsV: null }, { signalsV: { lt: SIGNALS_VERSION } }] },
-    select: { id: true, externalId: true, techSlug: true, descZ: true, salary: true, country: true, workMode: true, visa: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, officeDays: true },
+    select: { id: true, externalId: true, techSlug: true, descZ: true, salary: true, country: true, workMode: true, visa: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, officeDays: true, officeDaysMin: true },
     orderBy: { id: "asc" },
     take: batch,
   });

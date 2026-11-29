@@ -39,7 +39,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const p = pageOf(page);
   return {
     title: p > 1 ? `${c.listMetaTitle} · ${p}` : c.listMetaTitle,
-    description: c.listIntro,
+    description: c.listMetaDescription,
     robots: index ? undefined : { index: false, follow: true },
     alternates: {
       canonical: `${localizedPath(locale, TECH_LIST.slice(1))}${p > 1 ? `?page=${p}` : ""}`,

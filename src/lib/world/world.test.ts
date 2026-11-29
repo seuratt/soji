@@ -108,6 +108,6 @@ describe("Worldwide names (plan §2.1, SEO-04)", () => {
     for (const l of ["en", "pt", "es"]) expect(JSON.stringify(worldCopy(l))).not.toMatch(/pelo mundo/i);
   });
   it("the visible intro does not promise visa sponsorship before the visa filter exists", () => {
-    for (const l of ["en", "pt", "es"]) expect(worldCopy(l).listIntro).not.toMatch(/\bvisas?\b|\bvisto\b|sponsor|patroc/i);
+    for (const l of ["en", "pt", "es"]) for (const text of [worldCopy(l).listIntro, worldCopy(l).listMetaDescription]) expect(text).not.toMatch(/\bvisas?\b|\bvisto\b|sponsor|patroc/i);
   });
 });

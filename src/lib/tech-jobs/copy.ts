@@ -11,6 +11,7 @@ const en = {
   // Title, H1 and the first words of the intro use the searched phrase "remote startup jobs" (plan §2.2, SEO-05).
   listTitle: "Remote startup jobs at tech companies worldwide",
   listMetaTitle: "Remote Startup Jobs Worldwide — Tech Companies Hiring",
+  listMetaDescription: "Remote startup jobs at tech companies, from their own career sites and checked every 2 days. Filter by area and by where you can work from. Free.",
   listIntro: "Remote startup jobs and roles at tech companies, read from the companies' own career sites (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio and Recruitee), checked at least every 2 days. You apply on the company's site.",
   listHow: "Each role links to the original posting. A role that disappears from the company's site is removed here.",
   highlightTitle: "Open to more than the US",
@@ -75,6 +76,7 @@ const pt: Copy = {
   proBody: "A SOJI Pro compara os países que esta vaga aceita com o teu e, todas as semanas, traz-te as vagas abertas que combinam com o teu perfil.",
   proCta: "Ver a SOJI Pro",
   listMetaTitle: "Vagas em startups e empresas tech, remotas",
+  listMetaDescription: "Vagas remotas em startups e empresas tech, dos sites de carreiras das próprias empresas e verificadas de 2 em 2 dias. Filtra por área e região. Grátis.",
   listIntro: "Vagas remotas em startups e empresas tech, lidas nos sites de carreiras das próprias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio e Recruitee), verificadas pelo menos de 2 em 2 dias. Candidatas-te no site da empresa.",
   listHow: "Cada vaga liga ao anúncio original. Uma vaga que desaparece do site da empresa sai daqui.",
   highlightTitle: "Abertas a mais do que os EUA",
@@ -137,6 +139,7 @@ const es: Copy = {
   proBody: "SOJI Pro compara los países que acepta esta oferta con el tuyo y, cada semana, te trae las ofertas abiertas que encajan con tu perfil.",
   proCta: "Ver SOJI Pro",
   listMetaTitle: "Trabajos en startups y empresas tech, remotos",
+  listMetaDescription: "Trabajos remotos en startups y empresas tech, de las webs de empleo de cada empresa y revisados cada 2 días. Filtra por área y región. Gratis.",
   listIntro: "Trabajos remotos en startups y empresas tech, leídos en las webs de empleo de las propias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio y Recruitee), revisados al menos cada 2 días. Te postulas en la web de la empresa.",
   listHow: "Cada oferta enlaza al anuncio original. Una oferta que desaparece de la web de la empresa sale de aquí.",
   highlightTitle: "Abiertas a más que EE. UU.",

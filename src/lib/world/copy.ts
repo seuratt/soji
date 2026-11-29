@@ -6,6 +6,7 @@ const en = {
   listTitle: "Jobs worldwide: remote, hybrid and on-site",
   // Meta titles follow plan §2.2. The visible intro does not promise visa sponsorship until the visa filter exists (SEO-22).
   listMetaTitle: "Jobs Worldwide with Visa Sponsorship — Hybrid, On-site & Remote",
+  listMetaDescription: "Hybrid, on-site and remote jobs in every country, from the companies' own career sites and checked every 2 days. Filter by country, mode and area.",
   listIntro: "Hybrid, on-site and remote jobs in every country, read from the companies' own career sites (Workday, Greenhouse, Lever and Ashby) and checked at least every 2 days. You apply on the company's site.",
   listHow: "Each role appears once, even when the company posts it on several sites or once per city. A role that disappears from the company's site is removed here.",
   mode: "Work mode",
@@ -29,6 +30,7 @@ const pt: WorldCopy = {
   badge: "Vagas internacionais",
   listTitle: "Vagas no exterior e internacionais: híbridas, presenciais e remotas",
   listMetaTitle: "Vagas no exterior e internacionais — com visto, híbridas e presenciais",
+  listMetaDescription: "Vagas híbridas, presenciais e remotas em todos os países, dos sites de carreiras das empresas e verificadas de 2 em 2 dias. Filtra por país e tipo.",
   listIntro: "Vagas híbridas, presenciais e remotas em todos os países, lidas nos sites de carreiras das próprias empresas (Workday, Greenhouse, Lever e Ashby) e verificadas pelo menos de 2 em 2 dias. A candidatura é feita no site da empresa.",
   listHow: "Cada vaga aparece uma só vez, mesmo quando a empresa a publica em vários sites ou uma vez por cidade. Uma vaga que desaparece do site da empresa sai daqui.",
   mode: "Tipo de trabalho",
@@ -50,6 +52,7 @@ const es: WorldCopy = {
   badge: "Trabajos en el extranjero",
   listTitle: "Trabajos en el extranjero: híbridos, presenciales y remotos",
   listMetaTitle: "Trabajos en el extranjero — con visa, híbridos y presenciales",
+  listMetaDescription: "Trabajos híbridos, presenciales y remotos en todos los países, de las webs de empleo de cada empresa y revisados cada 2 días. Filtra por país y modalidad.",
   listIntro: "Trabajos híbridos, presenciales y remotos en todos los países, leídos en las webs de empleo de las propias empresas (Workday, Greenhouse, Lever y Ashby) y revisados al menos cada 2 días. Te postulas en la web de la empresa.",
   listHow: "Cada vacante aparece una sola vez, aunque la empresa la publique en varias webs o una vez por ciudad. Si desaparece de la web de la empresa, sale de aquí.",
   mode: "Modalidad",

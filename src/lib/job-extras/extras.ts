@@ -136,7 +136,9 @@ async function worldPay(role: MarketRow, locale: string, t: JobFaqT) {
   if (!m || role.salaryMin === null) return null;
   const fmt = (n: number) => formatWorldSalary(n, n, role.salaryCurrency, role.salaryPeriod, locale)!;
   const c = worldCopy(locale);
-  const values = { area: c.areas[role.area] ?? role.area, median: fmt(m.stat.median), n: m.stat.n, date: formatDate(asOf, locale) };
+  // A median of ranges is a midpoint ($103,963.75): yearly and monthly pay read as whole units, hourly pay keeps cents.
+  const median = role.salaryPeriod === "hour" ? Math.round(m.stat.median * 100) / 100 : Math.round(m.stat.median);
+  const values = { area: c.areas[role.area] ?? role.area, median: fmt(median), n: m.stat.n, date: formatDate(asOf, locale) };
   const context = m.place.kind === "country"
     ? t("payWorldCountry", { ...values, where: inCountry(m.place.code, locale) })
     : t("payWorldRegion", { ...values, region: c.regions[m.place.code] ?? m.place.code });

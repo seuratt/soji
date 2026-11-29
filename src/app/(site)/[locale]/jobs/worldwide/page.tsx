@@ -5,9 +5,12 @@ import { Container } from "@/components/container";
 import { JobCard } from "@/components/job-card";
 import { FilterMenu } from "@/components/filter-menu";
 import { Pagination } from "@/components/pagination";
+import { Link } from "@/i18n/navigation";
 import { localizedPath } from "@/lib/seo";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
-import { listWorldJobs, worldFacetCounts, WORLD_MAX_PAGE } from "@/lib/world/queries";
+import { listWorldJobs, worldFacetCounts, worldVisaCountries, WORLD_MAX_PAGE } from "@/lib/world/queries";
+import { visaCopy, visaHubPath, countryName } from "@/lib/world/visa-copy";
+import { hubIndexable } from "@/lib/hub-intro";
 import { WORK_MODES, type WorkMode } from "@/lib/world/store";
 import { WORLD_LIST, WORLD_LIST_INDEXED, worldCopy, worldListPath } from "@/lib/world/copy";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
@@ -16,7 +19,7 @@ import { countryNames } from "@/lib/tech-jobs/queries";
 
 export const dynamic = "force-dynamic";
 
-type SP = { q?: string; page?: string; mode?: string; country?: string; area?: string; region?: string; loc?: string };
+type SP = { q?: string; page?: string; mode?: string; country?: string; area?: string; region?: string; loc?: string; visa?: string };
 type Props = { params: Promise<{ locale: string }>; searchParams: Promise<SP> };
 
 const pageOf = (raw?: string) => Math.max(1, Math.min(WORLD_MAX_PAGE, Number.parseInt(raw ?? "1", 10) || 1));
@@ -27,6 +30,7 @@ const clean = (sp: SP) => ({
   country: /^[A-Z]{2}$/.test(sp.country ?? "") ? sp.country : undefined,
   area: (TECH_AREAS as readonly string[]).includes(sp.area ?? "") ? sp.area : undefined,
   region: (TECH_REGIONS as readonly string[]).includes(sp.region ?? "") ? sp.region : undefined,
+  visa: sp.visa === "yes" ? ("yes" as const) : undefined,
 });
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -35,7 +39,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const f = clean(sp);
   const c = worldCopy(locale);
   // Indexed: EN/PT/ES, every page of the plain list; a search or a filter is not (same rule as Tech & Startups).
-  const index = WORLD_LIST_INDEXED.includes(locale) && !f.q && !f.loc && !f.mode && !f.country && !f.area && !f.region;
+  const index = WORLD_LIST_INDEXED.includes(locale) && !f.q && !f.loc && !f.mode && !f.country && !f.area && !f.region && !f.visa;
   const p = pageOf(sp.page);
   return {
     title: p > 1 ? `${c.listMetaTitle} · ${p}` : c.listMetaTitle,
@@ -58,18 +62,19 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   const f = clean(sp);
   const p = pageOf(sp.page);
   const c = worldCopy(locale);
-  const loaded = await Promise.all([listWorldJobs(f, p), worldFacetCounts()]).catch((e) => {
+  const v = visaCopy(locale);
+  const loaded = await Promise.all([listWorldJobs(f, p), worldFacetCounts(), worldVisaCountries()]).catch((e) => {
     console.error("[world] list failed", e instanceof Error ? e.message.slice(0, 160) : "error");
     markWorldDown();
     return null;
   });
   if (!loaded) notFound();
-  const [data, counts] = loaded;
+  const [data, counts, visaCountries] = loaded;
   if (p > data.totalPages) notFound();
 
-  const href = (over: Partial<Record<"mode" | "country" | "area" | "region", string | null>> & { page?: number }) => {
-    const pick = (k: "mode" | "country" | "area" | "region") => (over[k] === undefined ? f[k] : over[k] ?? undefined);
-    const next = { q: f.q, loc: f.loc, mode: pick("mode"), country: pick("country"), area: pick("area"), region: pick("region"), page: over.page ?? 1 };
+  const href = (over: Partial<Record<"mode" | "country" | "area" | "region" | "visa", string | null>> & { page?: number }) => {
+    const pick = (k: "mode" | "country" | "area" | "region" | "visa") => (over[k] === undefined ? f[k] : over[k] ?? undefined);
+    const next = { q: f.q, loc: f.loc, mode: pick("mode"), country: pick("country"), area: pick("area"), region: pick("region"), visa: pick("visa"), page: over.page ?? 1 };
     const qs = new URLSearchParams(Object.entries(next).flatMap(([k, v]) => (v && !(k === "page" && v === 1) ? [[k, String(v)]] : [])));
     return `${worldListPath(locale)}${qs.size ? `?${qs}` : ""}`;
   };
@@ -81,10 +86,12 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
     // Remote roles keep their page in Tech & Startups.
     href: j.techSlug ? `${TECH_LIST}/${j.techSlug}` : `${WORLD_LIST}/${j.slug}`,
     company: j.company, location: j.location || c.modes[j.workMode], remote: j.workMode === "remote",
-    badge: j.workMode === "remote" ? undefined : c.modes[j.workMode],
+    // The visa label only on a clear positive signal from the posting (SEO-21).
+    badge: [j.workMode === "remote" ? "" : c.modes[j.workMode], j.visa === "yes" ? v.badge : ""].filter(Boolean).join(" · ") || undefined,
     salaryMin: null, salaryMax: null, salaryCurrency: "USD", title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
   });
-  const filtered = Boolean(f.q || f.loc || f.mode || f.country || f.area || f.region);
+  const filtered = Boolean(f.q || f.loc || f.mode || f.country || f.area || f.region || f.visa);
+  const visaHubs = visaCountries.filter((x) => hubIndexable(x.n)).slice(0, 12);
   return (
     <Container className="py-14 sm:py-20">
       <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
@@ -98,7 +105,7 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
         <label htmlFor="world-loc" className="sr-only">{c.locPlaceholder}</label>
         <input id="world-loc" name="loc" defaultValue={f.loc ?? ""} placeholder={c.locPlaceholder} maxLength={60}
           className="w-full rounded-full border border-line bg-white/[0.03] px-5 py-3 text-sm text-text placeholder:text-text-muted focus:border-accent/60 focus:outline-none sm:max-w-[14rem]" />
-        {(["mode", "country", "area", "region"] as const).map((k) => (f[k] ? <input key={k} type="hidden" name={k} value={f[k]} /> : null))}
+        {(["mode", "country", "area", "region", "visa"] as const).map((k) => (f[k] ? <input key={k} type="hidden" name={k} value={f[k]} /> : null))}
         <button type="submit" className="shrink-0 rounded-full bg-accent-button px-5 py-3 text-sm font-semibold text-white hover:opacity-90">{c.searchButton}</button>
       </form>
       <nav aria-label={c.filters} className="mt-8">
@@ -119,6 +126,10 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
             ...(f.region ? [{ href: path({ region: null }), label: c.all }] : []),
             ...TECH_REGIONS.map((v) => ({ href: path({ region: v }), label: c.regions[v], count: counts.region[v] ?? 0, active: f.region === v })),
           ]} />
+          <FilterMenu label={v.filter} closeLabel={c.close} items={[
+            ...(f.visa ? [{ href: path({ visa: null }), label: c.all }] : []),
+            { href: path({ visa: "yes" }), label: v.filterYes, count: counts.visa, active: f.visa === "yes" },
+          ]} />
         </div>
       </nav>
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -129,6 +140,16 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {data.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}
         </div>
+      )}
+      {visaHubs.length > 0 && (
+        <nav aria-label={v.byCountry} className="mt-10 text-sm">
+          <h2 className="font-semibold text-text">{v.byCountry}</h2>
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {visaHubs.map((x) => (
+              <li key={x.code}><Link href={visaHubPath(x.code)} className="text-accent-strong hover:underline">{countryName(x.code, locale)} ({x.n})</Link></li>
+            ))}
+          </ul>
+        </nav>
       )}
       <Pagination locale={locale} page={p} totalPages={data.totalPages} hrefFor={(n) => path({ page: n })} />
     </Container>

@@ -18,6 +18,9 @@ import { MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
 import { TECH_LIST_INDEXED } from "@/lib/tech-jobs/copy";
 import { worldEnabled } from "@/lib/world/db";
 import { WORLD_LIST_INDEXED } from "@/lib/world/copy";
+import { hubIndexable } from "@/lib/hub-intro";
+import { worldVisaCountries } from "@/lib/world/queries";
+import { visaHubPath } from "@/lib/world/visa-copy";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 type Entry = SitemapEntry;
@@ -166,6 +169,12 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   if (worldEnabled()) {
     const worldLangs = Object.fromEntries([...WORLD_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/worldwide")]), ["x-default", localizedUrl("en", "jobs/worldwide")]]);
     for (const l of WORLD_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/worldwide"), alternates: { languages: worldLangs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
+    // Visa sponsorship hubs (SEO-22): countries with enough roles (hubIndexable), in the list's languages. A database error leaves them out.
+    for (const v of (await worldVisaCountries().catch(() => [])).filter((x) => hubIndexable(x.n))) {
+      const path = visaHubPath(v.code).slice(1);
+      const langs = Object.fromEntries([...WORLD_LIST_INDEXED.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
+      for (const l of WORLD_LIST_INDEXED) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
+    }
   }
 
   return out;

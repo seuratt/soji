@@ -60,4 +60,14 @@ describe("every IndexNow ping passes the live-host gate", () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
+
+  it("pings the D3 platform and comparison pages, never the noindex tool", () => {
+    const d3 = DEPLOY_WAVES.find((w) => w.id === "seo-d3")!;
+    const paths = d3.groups.flatMap((g) => g.paths);
+    expect(paths).toContain("platforms/mercor");
+    expect(paths).toContain("compare/mercor-vs-micro1");
+    expect(paths.filter((p) => p.startsWith("compare/"))).toHaveLength(10);
+    expect(paths).not.toContain("platforms/toloka");
+    expect(paths.some((p) => p.includes("compare-platforms"))).toBe(false);
+  });
 });

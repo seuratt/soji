@@ -18,6 +18,7 @@ import { MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
 import { TECH_LIST_INDEXED } from "@/lib/tech-jobs/copy";
 import { worldEnabled } from "@/lib/world/db";
 import { WORLD_LIST_INDEXED } from "@/lib/world/copy";
+import { worldLastChecked } from "@/lib/world/queries";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 type Entry = SitemapEntry;
@@ -165,7 +166,9 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   // Worldwide Jobs listing in EN/PT/ES (its role pages are in the world-N files, see /sitemaps/[name]).
   if (worldEnabled()) {
     const worldLangs = Object.fromEntries([...WORLD_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/worldwide")]), ["x-default", localizedUrl("en", "jobs/worldwide")]]);
-    for (const l of WORLD_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/worldwide"), alternates: { languages: worldLangs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
+    // Same date as the list's visible "Updated" line (SEO-08), not the time of the sitemap request.
+    const checked = await worldLastChecked().catch(() => null);
+    for (const l of WORLD_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/worldwide"), alternates: { languages: worldLangs }, lastModified: checked ?? undefined, changeFrequency: "daily", priority: 0.6 });
   }
 
   return out;

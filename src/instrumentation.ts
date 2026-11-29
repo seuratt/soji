@@ -41,5 +41,10 @@ export async function register() {
       if (!r.ok) console.error("[migrate] failed on start:", r.error, "applied:", r.applied.join(", ") || "none");
       else if (r.applied.length) console.log("[migrate] applied on start:", r.applied.join(", "));
     })
+    // SEO-32: once per SEO wave, tell IndexNow about the pages that wave changed (after migrations, so AppSetting exists).
+    .then(() => import("@/lib/deploy-pings").then(({ pingDeployWaves }) => pingDeployWaves()))
+    .then((waves) => {
+      if (waves?.length) console.log("[indexnow] pinged waves:", waves.join(", "));
+    })
     .catch((e) => console.error("[migrate] could not run on start:", e));
 }

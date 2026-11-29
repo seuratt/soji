@@ -18,7 +18,7 @@ export async function PayVsMarket({ locale, comparison, pay, context }: { locale
       </p>
       <div className="mt-4 space-y-2" aria-hidden="true">
         <div className="relative h-2 w-full rounded-full bg-line">
-          <div className="absolute h-2 rounded-full bg-accent/40" style={{ left: `${bar.market.left}%`, width: `${bar.market.width}%` }} />
+          <div className="absolute h-2 rounded-full bg-text-muted" style={{ left: `${bar.market.left}%`, width: `${bar.market.width}%` }} />
           <div className="absolute -top-1 h-4 w-0.5 rounded bg-text" style={{ left: `${bar.median}%` }} />
         </div>
         <div className="relative h-2 w-full rounded-full bg-line">
@@ -31,7 +31,7 @@ export async function PayVsMarket({ locale, comparison, pay, context }: { locale
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
         <li className="flex items-center gap-1.5"><span className="inline-block h-2 w-4 rounded-full bg-accent" aria-hidden="true" />{t("payLegendRole")}</li>
-        <li className="flex items-center gap-1.5"><span className="inline-block h-2 w-4 rounded-full bg-accent/40" aria-hidden="true" />{t("payLegendMarket")}</li>
+        <li className="flex items-center gap-1.5"><span className="inline-block h-2 w-4 rounded-full bg-text-muted" aria-hidden="true" />{t("payLegendMarket")}</li>
         <li className="flex items-center gap-1.5"><span className="inline-block h-3 w-0.5 rounded bg-text" aria-hidden="true" />{t("payLegendMedian")}</li>
       </ul>
       <p className="mt-3 text-xs text-text-muted">

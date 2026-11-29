@@ -130,7 +130,7 @@ describe("pay line on Worldwide cards", () => {
     expect(formatWorldSalary(120000, 150000, "USD", "year", "en")).toBe("$120,000–$150,000 / year");
     expect(formatWorldSalary(19, 19, "GBP", "hour", "en")).toBe("£19 / hour");
     expect(formatWorldSalary(40.34, 40.34, "USD", "hour", "en")).toBe("$40.34 / hour");
-    expect(formatWorldSalary(1900, 1900, "EUR", "month", "pt")).toMatch(/^1\D?900 € \/ mês$/u);
+    expect(formatWorldSalary(1900, 1900, "EUR", "month", "pt")).toMatch(/^1\D?900\s€ \/ mês$/u);
     expect(formatWorldSalary(null, null, null, null, "en")).toBeNull();
   });
 });

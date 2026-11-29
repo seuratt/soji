@@ -128,12 +128,12 @@ export default async function ComparePage({ params }: { params: Params }) {
       <section className="mt-12" aria-labelledby="compare-table">
         <h2 id="compare-table" className="font-display text-2xl font-semibold text-text">{t("tableTitle")}</h2>
         <div className="mt-5 overflow-x-auto rounded-2xl border border-line">
-          <table className="w-full min-w-[520px] text-left text-sm">
+          <table className="w-full table-fixed text-left text-sm">
             <thead className="bg-paper-soft text-xs uppercase tracking-wide text-text-muted">
               <tr>
-                <th className="px-3 py-3 font-semibold" />
+                <th className="w-[34%] px-3 py-3 font-semibold" />
                 {sides.map((s) => (
-                  <th key={s.platform.id} className="px-3 py-3 font-semibold">
+                  <th key={s.platform.id} className="break-words px-3 py-3 text-sm font-semibold normal-case tracking-normal">
                     <Link href={`/platforms/${s.platform.id}`} className="text-accent-strong hover:underline">{s.platform.name}</Link>
                   </th>
                 ))}

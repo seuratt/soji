@@ -7,6 +7,7 @@ import { BrowseChips } from "@/components/browse-chips";
 import { AcademyPromo } from "@/components/academy/academy-promo";
 import { Link } from "@/i18n/navigation";
 import { Pagination } from "@/components/pagination";
+import { UpdatedLine } from "@/components/updated-line";
 import { toCardData } from "@/lib/job-collections";
 import { getActiveJobs } from "@/lib/jobs";
 import { jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
@@ -49,6 +50,8 @@ export async function JobsIndex({
   const all = search ? filtered : withShowcaseFirst(filtered, locale);
   const totalPages = totalPagesFor(all.length);
   const jobs = slicePage(all, page);
+  // SEO-08: newest update among the listed roles, shown under the H1 and as the CollectionPage dateModified.
+  const updated = all.length ? new Date(Math.max(...all.map((j) => j.updatedAt.getTime()))) : null;
 
   const hrefFor = (p: number) =>
     search
@@ -64,6 +67,7 @@ export async function JobsIndex({
         "@type": "CollectionPage",
         name: t("title"),
         url: localizedUrl(locale, page === 1 ? "jobs" : `jobs/page/${page}`),
+        ...(updated && { dateModified: updated.toISOString() }),
         mainEntity: {
           "@type": "ItemList",
           numberOfItems: all.length,
@@ -85,6 +89,7 @@ export async function JobsIndex({
         <h1 className="font-display text-3xl font-semibold text-text sm:text-4xl">
           {search ? ts("title") : t("title")}
         </h1>
+        {!search && <UpdatedLine locale={locale} date={updated} />}
         <p className="mt-3 text-text-muted">
           {search && q ? ts("resultsFor", { q }) : t("subtitle")}
         </p>

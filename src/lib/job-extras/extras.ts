@@ -80,7 +80,7 @@ export async function aiJobExtras(job: AiJob, locale: string) {
   };
 }
 
-type CareersJob = { title: string; company: string; countries: unknown; salary: string | null; ats: string; lastSeenAt: Date; workMode?: string };
+type CareersJob = { title: string; company: string; countries: unknown; salary: string | null; ats: string; lastSeenAt: Date; workMode?: string; visa?: string | null };
 
 /**
  * Tech & Startups and Worldwide role pages. No pay comparison yet: these roles carry no parsed salary (0 rows with a salary on
@@ -88,12 +88,16 @@ type CareersJob = { title: string; company: string; countries: unknown; salary: 
  */
 export async function careersJobExtras(job: CareersJob, locale: string) {
   const t = await getTranslations({ locale, namespace: "jobExtras" });
-  // A hybrid or on-site role names where the office is, not who may apply (visas are not known yet): no country question.
+  // A hybrid or on-site role names where the office is, not who may apply: no country question (Q-D2-4). The visa question
+  // comes only from a clear positive signal in the posting (SEO-21).
   const scope = !job.workMode || job.workMode === "remote" ? codesScope(job.countries) : ({ kind: "unknown" } as const);
   const places = scope.kind === "list" ? scopeNames(scope.codes, locale) : [];
   const checked = formatDate(job.lastSeenAt, locale);
   return {
     trust: { kind: "careers" as const, company: job.company, ats: job.ats, checked },
-    faq: jobFaq({ title: job.title, company: job.company, pay: job.salary?.trim() || null, scope, places, checked, apply: { kind: "careers", ats: job.ats } }, t as unknown as JobFaqT, listFormat(locale)),
+    faq: [
+      ...jobFaq({ title: job.title, company: job.company, pay: job.salary?.trim() || null, scope, places, checked, apply: { kind: "careers", ats: job.ats } }, t as unknown as JobFaqT, listFormat(locale)),
+      ...(job.visa === "yes" ? [{ q: t("faqVisaQ"), a: t("faqVisaA", { company: job.company }) }] : []),
+    ],
   };
 }

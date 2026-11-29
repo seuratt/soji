@@ -4,6 +4,13 @@ import { LIVE_LOCALES } from "@/i18n/config";
 import { getCvSettings } from "@/lib/cv/settings";
 import { formatEur, parsePricing } from "@/lib/cv/pricing";
 import { countFeedRequest } from "@/lib/feed-hit";
+import { getTechSettings } from "@/lib/tech-jobs/settings";
+import { openTechCount } from "@/lib/tech-jobs/queries";
+import { worldEnabled } from "@/lib/world/db";
+import { openWorldCount } from "@/lib/world/queries";
+import { PAY_COUNTRIES, payByCountry, usd } from "@/lib/pay-index";
+import { GLOSSARY } from "@/lib/glossary";
+import { listPayReports } from "@/lib/pay-report";
 
 // Built at request time (needs the DB); cached at the edge for an hour.
 export const dynamic = "force-dynamic";
@@ -20,13 +27,23 @@ export async function GET(request: Request) {
   const remote = jobs.filter((j) => j.remote).length;
   const worldwide = jobs.filter((j) => j.location.trim().toLowerCase().startsWith("worldwide")).length;
 
+  // Complementary sections (SEO-07): counted like their list pages; a section that is off or down is left out.
+  const [techOn, techCount, worldCount] = await Promise.all([
+    getTechSettings().then((s) => s.publicOn).catch(() => false),
+    openTechCount().catch(() => null),
+    worldEnabled() ? openWorldCount().catch(() => null) : Promise.resolve(null),
+  ]);
+
   const cv = await getCvSettings();
   const fromPrice = formatEur(parsePricing(cv.pricingRaw).tier1.standard, "en");
   const lines: string[] = [];
-  lines.push("# SOJI: remote jobs and freelance expert work");
+  lines.push("# SOJI: remote AI training and expert jobs");
+  lines.push("");
+  // Positioning first (SEO-07): the core is AI training work; Tech and Worldwide are complementary sections.
+  lines.push("> SOJI is a job board for remote AI training and expert work (AI trainer, evaluator, RLHF, domain experts), with roles from Mercor, Micro1 and more, in 7 languages.");
   lines.push("");
   lines.push(
-    "> SOJI (hiring.sojistudio.com) is an independent, free job board for remote and freelance expert work: AI training and evaluation, medicine, law, finance, engineering, writing and languages. It collects open roles from platforms such as Mercor and Micro1 in one searchable list, in 7 languages. Pay is hourly and shown on most roles; each role has a SOJI page where applicants apply.",
+    "SOJI (hiring.sojistudio.com) is independent and free. It collects open AI training and evaluation roles for experts in medicine, law, finance, engineering, writing and languages in one searchable list. Pay is hourly and shown on most roles; each role has a SOJI page where applicants apply.",
   );
   lines.push("");
   lines.push("## Current numbers (updated daily)");
@@ -54,6 +71,35 @@ export async function GET(request: Request) {
   lines.push(`- [Tax calculator by country](${SITE_URL}/freelance-calculator): per-country pages for the US, UK, Brazil, Portugal, Spain, Mexico, Argentina, Colombia, Chile, Peru, Egypt, India, France, Germany, Italy, Canada and Nigeria`);
   lines.push(`- [About SOJI](${SITE_URL}/about)`);
   lines.push("");
+  // SEO-32 (D5): pay by country (only countries with a published median) and the glossary.
+  const countryPay = PAY_COUNTRIES.map((c) => ({ c, pay: payByCountry(jobs, c.iso) })).filter((x) => x.pay.indexable && x.pay.overall);
+  if (countryPay.length) {
+    lines.push("## AI trainer pay by country");
+    for (const { c, pay } of countryPay) {
+      lines.push(`- [${new Intl.DisplayNames(["en"], { type: "region" }).of(c.iso)}](${SITE_URL}/pay/${c.slug}): median ${usd(pay.overall!.median)}/hour from ${pay.overall!.n} open roles with hourly pay that accept applicants there`);
+    }
+    lines.push("");
+  }
+  const reports = (await listPayReports().catch(() => [])).filter((r) => !r.preview);
+  if (reports.length) {
+    lines.push("## Monthly AI training pay reports");
+    for (const r of reports) lines.push(`- [AI training pay report, ${r.month}](${SITE_URL}/reports/ai-training-pay/${r.month}): dated snapshot by field, platform and applicant country; CSV at ${SITE_URL}/feed/pay-report/${r.month}.csv (CC BY 4.0)`);
+    lines.push("");
+  }
+  lines.push("## Glossary");
+  lines.push(`- [AI training glossary](${SITE_URL}/glossary): plain definitions of the terms in AI training job ads, each linked to the open roles that use it`);
+  for (const t of GLOSSARY) lines.push(`- [${t.text.en.name}](${SITE_URL}/glossary/${t.slug})`);
+  lines.push("");
+  if ((techOn && techCount !== null) || worldCount !== null) {
+    lines.push("## Complementary sections");
+    if (techOn && techCount !== null) {
+      lines.push(`- [Tech & Startups](${SITE_URL}/jobs/tech-startups) (${techCount} roles): remote roles at tech companies and startups, read from the companies' own career sites and checked at least every 2 days.`);
+    }
+    if (worldCount !== null) {
+      lines.push(`- [Worldwide jobs](${SITE_URL}/jobs/worldwide) (${worldCount} roles, remote, hybrid and on-site): roles in every country from the companies' own career sites; you apply on the company's site.`);
+    }
+    lines.push("");
+  }
   lines.push("## Data for assistants (free, read-only, no key)");
   lines.push(`- [All open roles as JSON](${SITE_URL}/feed/jobs.json): add ?lang=pt, es, fr, de, it or hi for other languages`);
   lines.push(`- [All open roles as text](${SITE_URL}/llms-full.txt): one line per role with platform, pay, eligibility and summary`);

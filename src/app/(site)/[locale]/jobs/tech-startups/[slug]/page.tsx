@@ -10,8 +10,10 @@ import { formatDate } from "@/lib/utils";
 import { absoluteUrl } from "@/lib/site";
 import { jobValidThrough, jsonLdString, localizedPath } from "@/lib/seo";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
-import { countryList, countryNames, descriptionHtml, getTechJob, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
-import { toBlocks } from "@/lib/tech-jobs/text";
+import { countryList, countryNames, descriptionHtml, getTechJob, MIN_INDEX_WORDS, summaryOf } from "@/lib/tech-jobs/queries";
+import { placeOnly, toBlocks } from "@/lib/tech-jobs/text";
+import { worldCopy } from "@/lib/world/copy";
+import { roleMetaDescription } from "@/lib/job-meta";
 import { variantList } from "@/lib/tech-jobs/clones";
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { ATS_NAME, techCopy } from "@/lib/tech-jobs/copy";
@@ -49,7 +51,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const index = locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS;
   return {
     title: `${job.title} · ${job.company}`,
-    description: job.description.slice(0, 155),
+    // SEO-06: built from the card summary, never the raw posting ("About the Role\n\n…").
+    description: roleMetaDescription({ title: job.title, company: job.company, place: placeOnly(job.location).replace(/^Global$/, ""), mode: worldCopy(locale).modes.remote, summary: summaryOf(job.description) }, locale),
     robots: index ? undefined : { index: false, follow: true },
     alternates: { canonical: localizedPath(locale, `${TECH_LIST.slice(1)}/${job.slug}`) },
   };

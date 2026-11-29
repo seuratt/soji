@@ -22,6 +22,15 @@ import { PLATFORMS } from "@/lib/platforms";
 import { platformJobs, platformPageState } from "@/lib/platform-page";
 import { processFor } from "@/lib/platform-process";
 import { COMPARE_SLUGS, compareForArticle } from "@/lib/compare";
+import { LIVE_LOCALES } from "@/i18n/config";
+import { hubIndexable } from "@/lib/hub-intro";
+import { worldLastChecked, worldVisaCountries } from "@/lib/world/queries";
+import { visaHubPath } from "@/lib/world/visa-copy";
+import { CITY_MIN_ROLES, cityCounts, cityHubPath } from "@/lib/tech-jobs/cities";
+import { PAY_COUNTRIES, payByCountry } from "@/lib/pay-index";
+import { APPLY_COUNTRIES, canApplyData, canApplyPath } from "@/lib/can-i-apply";
+import { GLOSSARY, rolesUsing } from "@/lib/glossary";
+import { listPayReports } from "@/lib/pay-report";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 type Entry = SitemapEntry;
@@ -165,18 +174,56 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     );
   }
 
+  // "Can I apply from…?" (SEO-28): the tool and every country page with enough open roles (hubIndexable), in all 7 languages.
+  out.push(...entries("tools/can-i-apply", { lastModified: jobsUpdated, changeFrequency: "weekly", priority: 0.7 }));
+  for (const c of APPLY_COUNTRIES) {
+    const d = canApplyData(jobs, c.iso);
+    if (d.indexable) out.push(...entries(canApplyPath(c.slug).slice(1), { lastModified: d.lastUpdated ?? undefined, changeFrequency: "daily", priority: 0.7 }));
+  }
+  // Pay by country (SEO-26): only the countries whose median rests on at least MIN_N priced roles (the others are noindex).
+  for (const c of PAY_COUNTRIES) {
+    const pay = payByCountry(jobs, c.iso);
+    if (pay.indexable) out.push(...entries(`pay/${c.slug}`, { lastModified: pay.lastUpdated ?? undefined, changeFrequency: "weekly", priority: 0.7 }));
+  }
+
+  // Glossary (SEO-27): the index and every term, in every language (static definitions).
+  out.push(...entries("glossary", { changeFrequency: "monthly", priority: 0.6 }));
+  for (const t of GLOSSARY) out.push(...entries(`glossary/${t.slug}`, { lastModified: latest(rolesUsing(t, jobs).map((j) => j.updatedAt)), changeFrequency: "weekly", priority: 0.6 }));
+
+  // Monthly pay reports (SEO-31): final editions only (a local preview is noindex), and the index once one exists.
+  const reports = (await listPayReports()).filter((r) => !r.preview);
+  if (reports.length) {
+    out.push(...entries("reports", { lastModified: new Date(reports[0].asOf), changeFrequency: "monthly", priority: 0.6 }));
+    for (const r of reports) out.push(...entries(`reports/ai-training-pay/${r.month}`, { lastModified: new Date(r.asOf), changeFrequency: "yearly", priority: 0.6 }));
+  }
+
   // Tech & Startups (spec §9/§15): only while the section is public. Listing in EN/PT/ES; role pages in English with a real description.
   if ((await getTechSettings()).publicOn) {
     const tech = await prisma.techJob.findMany({ where: { closedAt: null, words: { gte: MIN_INDEX_WORDS } }, select: { slug: true, lastSeenAt: true } });
     const listLangs = Object.fromEntries([...TECH_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/tech-startups")]), ["x-default", localizedUrl("en", "jobs/tech-startups")]]);
     for (const l of TECH_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/tech-startups"), alternates: { languages: listLangs }, lastModified: latest(tech.map((t) => t.lastSeenAt)), changeFrequency: "daily", priority: 0.6 });
     for (const t of tech) out.push({ url: localizedUrl("en", `jobs/tech-startups/${t.slug}`), lastModified: t.lastSeenAt, changeFrequency: "daily", priority: 0.5 });
+    // City hubs (SEO-24): cities with CITY_MIN_ROLES+ roles, in all 7 languages (fully translated). They read the Worldwide database; an error leaves them out.
+    const cities = worldEnabled() ? (await cityCounts().catch(() => [])).filter((x) => x.n >= CITY_MIN_ROLES && hubIndexable(x.n)) : [];
+    for (const x of cities) {
+      const path = cityHubPath(x.city.slug).slice(1);
+      const langs = Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
+      for (const l of LIVE_LOCALES) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
+    }
   }
 
   // Worldwide Jobs listing in EN/PT/ES (its role pages are in the world-N files, see /sitemaps/[name]).
   if (worldEnabled()) {
     const worldLangs = Object.fromEntries([...WORLD_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/worldwide")]), ["x-default", localizedUrl("en", "jobs/worldwide")]]);
-    for (const l of WORLD_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/worldwide"), alternates: { languages: worldLangs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
+    // Same date as the list's visible "Updated" line (SEO-08), not the time of the sitemap request.
+    const checked = await worldLastChecked().catch(() => null);
+    for (const l of WORLD_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/worldwide"), alternates: { languages: worldLangs }, lastModified: checked ?? undefined, changeFrequency: "daily", priority: 0.6 });
+    // Visa sponsorship hubs (SEO-22): countries with enough roles (hubIndexable), in all 7 languages (fully translated). A database error leaves them out.
+    for (const v of (await worldVisaCountries().catch(() => [])).filter((x) => hubIndexable(x.n))) {
+      const path = visaHubPath(v.code).slice(1);
+      const langs = Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
+      for (const l of LIVE_LOCALES) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
+    }
   }
 
   return out;

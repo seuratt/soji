@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { setRequestLocale } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
 import { TechApplyButton } from "@/components/tech-jobs/apply-button";
@@ -13,10 +13,13 @@ import { getWorldJob } from "@/lib/world/queries";
 import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
 import { countryList, countryNames, descriptionHtml, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
 import { toBlocks } from "@/lib/tech-jobs/text";
+import { roleMetaDescription } from "@/lib/job-meta";
 import { variantList } from "@/lib/tech-jobs/clones";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
 import { ATS_NAME } from "@/lib/tech-jobs/copy";
 import { careersJobExtras } from "@/lib/job-extras/extras";
+import { formatWorldSalary } from "@/lib/world/filter-copy";
+import { visaHubPath } from "@/lib/world/visa-copy";
 import { CanApplyLive } from "@/components/job-extras/can-apply";
 import { TrustBlock } from "@/components/job-extras/trust-block";
 import { JobFaq } from "@/components/job-extras/job-faq";
@@ -50,7 +53,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const index = locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS;
   return {
     title: `${job.title} · ${job.company}`,
-    description: job.description.slice(0, 155),
+    // SEO-06: built from the stored summary, never the raw posting ("About the Role\n\n…").
+    description: roleMetaDescription({ title: job.title, company: job.company, place: job.location, mode: worldCopy(locale).modes[job.workMode] ?? job.workMode, summary: job.summary }, locale),
     robots: index ? undefined : { index: false, follow: true },
     alternates: { canonical: localizedPath(locale, `${WORLD_LIST.slice(1)}/${job.slug}`) },
   };
@@ -96,7 +100,11 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
   };
 
   // Who posted it and the job FAQ (SEO-12/13); the visitor's own country is answered in the browser (SEO-11).
-  const extras = await careersJobExtras({ ...job, ats }, locale);
+  // Pay read from the description (SEO-23) when the board gives none, so the pay question can be answered.
+  const payText = formatWorldSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, locale);
+  const extras = await careersJobExtras({ ...job, salary: job.salary ?? payText, ats }, locale);
+  const tx = await getTranslations({ locale, namespace: "jobExtras" });
+  const officeCountry = job.workMode !== "remote" && job.country ? countryNames([job.country], locale)[0] : null;
 
   const jsonLd = {
     "@context": "https://schema.org/",
@@ -145,6 +153,13 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
           <section className="mt-8 rounded-2xl border border-line p-5">
             <h2 className="text-sm font-semibold text-text">{job.workMode === "remote" ? c.where : c.placeTitle}</h2>
             <p className="mt-2 text-sm text-text-muted">{job.workMode === "remote" ? where : `${job.workMode === "hybrid" ? c.placeHybrid : c.placeOnsite} ${job.location}${names.length ? ` (${names.slice(0, 3).join(", ")})` : ""}.`}</p>
+            {/* Hybrid/on-site (Pedro, Q-D2-4): where the job is, not who may apply; the visa line only on a clear positive signal. */}
+            {officeCountry && <p className="mt-2 text-sm font-medium text-text">{tx("jobIn", { country: officeCountry })}</p>}
+            {job.workMode !== "remote" && job.visa === "yes" && (
+              <p className="mt-1 text-sm font-medium text-text">
+                {job.country ? <Link href={visaHubPath(job.country)} className="hover:underline">{tx("jobVisa")}</Link> : tx("jobVisa")}
+              </p>
+            )}
             <CanApplyLive locale={locale} section="world" slug={job.slug} />
           </section>
           {variants.length > 1 && (

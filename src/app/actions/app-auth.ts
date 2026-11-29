@@ -15,6 +15,7 @@ import { safeNext } from "@/lib/app/auth-helpers";
 import { clearAppHint, setAppHint } from "@/lib/app/hint-cookie";
 import { importSavedJobs } from "@/lib/app/saved-import";
 import { sendAppReset, sendAppVerification } from "@/lib/app/auth-mail";
+import { countLandingConversionFromRequest } from "@/lib/landing-conversion";
 
 /**
  * Sign-in for the SOJI App (APP-030). Same account, password rules, lockout and session as the Academy
@@ -53,6 +54,7 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   if (!signupLimit.check(await senderIp()).ok) return { error: "rate_limited", values };
   if (usingSupabaseAuth()) {
     const sent = await signUpWithSupabase({ email, password, name, locale, entryJobSlug, area: "app" });
+    if (sent) await countLandingConversionFromRequest("app_signup");
     return sent ? { ok: true, message: (await import("@/lib/academy/copy-auth")).AUTH_COPY[locale].verify.sent } : { error: "generic", values };
   }
   if (usingAppPostgres()) return { error: "unavailable" };
@@ -65,6 +67,7 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   if (learner === false) return { error: "pilot_intake_paused", values };
   if (!learner) return { error: "exists", values };
   await sendAppVerification(learner);
+  await countLandingConversionFromRequest("app_signup");
   await startSession(learner.id);
   await setAppHint();
   redirect(appPath(locale, entryJobSlug ? "/prepare" : "/onboarding"));

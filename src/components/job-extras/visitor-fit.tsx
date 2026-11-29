@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import type { JobSection } from "@/lib/job-extras/similar";
 
-type Fit = { country: string | null; verdict: "yes" | "no" | null; jobCountry?: string; similar: { section: JobSection; path: string; title: string; company: string }[] };
-type Copy = { yes: string; no: string; jobIn: string; similar: string; sections: Record<JobSection, string> };
+type Fit = { country: string | null; verdict: "yes" | "no" | null; similar: { section: JobSection; path: string; title: string; company: string }[] };
+type Copy = { yes: string; no: string; similar: string; sections: Record<JobSection, string>; countryLink?: string };
 
 function countryLabel(code: string, locale: string) {
   try {
@@ -18,7 +18,8 @@ function countryLabel(code: string, locale: string) {
  * The personal part of "Can I apply?": asks /api/jobs/fit, which reads the visitor's country from the host's geo header for
  * this answer only (nothing is stored, no cookie). Without a known country, or on any error, it shows nothing.
  */
-export function VisitorFit({ section, slug, locale, copy }: { section: JobSection; slug: string; locale: string; copy: Copy }) {
+/** `countryPages` (ISO → slug) and `countryBase` link the visitor's country page of the "Can I apply from…?" tool (SEO-28). */
+export function VisitorFit({ section, slug, locale, copy, countryPages, countryBase }: { section: JobSection; slug: string; locale: string; copy: Copy; countryPages?: Record<string, string>; countryBase?: string }) {
   const [fit, setFit] = useState<Fit | null>(null);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -35,8 +36,8 @@ export function VisitorFit({ section, slug, locale, copy }: { section: JobSectio
   return (
     <>
       {fit.verdict && <p className="mt-2 text-sm font-medium text-text">{(fit.verdict === "yes" ? copy.yes : copy.no).replace("{country}", name)}</p>}
-      {!fit.verdict && fit.jobCountry && (
-        <p className="mt-2 text-sm font-medium text-text">{copy.jobIn.replace("{place}", countryLabel(fit.jobCountry, locale)).replace("{country}", name)}</p>
+      {copy.countryLink && countryBase && countryPages?.[fit.country] && (
+        <p className="mt-2 text-sm"><a href={`${prefix}${countryBase}/${countryPages[fit.country]}`} className="font-medium text-accent-strong hover:underline">{copy.countryLink.replace("{country}", name)} →</a></p>
       )}
       {fit.similar.length > 0 && (
         <div className="mt-4 border-t border-line pt-4">

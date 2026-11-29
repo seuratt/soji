@@ -78,15 +78,12 @@ function worldCandidates(area: string, country: string) {
 
 export type FitResult = {
   verdict: "yes" | "no" | null;
-  /** Hybrid/on-site Worldwide role: ISO country of the workplace (shown instead of a yes/no, Q-D2-4). */
-  jobCountry?: string;
   similar: { section: JobSection; path: string; title: string; company: string }[];
 };
 
 /** Verdict for one role and the similar roles open to `country`; null when the role is unknown or closed. */
 export async function jobFit(section: JobSection, slug: string, locale: string, country: string): Promise<FitResult | null> {
   let scope: ApplyScope;
-  let jobCountry: string | undefined;
   let areas: string[];
   let aiFields: string[];
   const ai = await aiCandidates(locale);
@@ -104,11 +101,10 @@ export async function jobFit(section: JobSection, slug: string, locale: string, 
     aiFields = AREA_TO_FIELDS[row.area as TechArea] ?? [];
   } else {
     if (!worldEnabled()) return null;
-    const row = await wdb().worldJob.findUnique({ where: { slug }, select: { countries: true, area: true, closedAt: true, workMode: true, country: true } });
+    const row = await wdb().worldJob.findUnique({ where: { slug }, select: { countries: true, area: true, closedAt: true, workMode: true } });
     if (!row || row.closedAt) return null;
     // Hybrid/on-site: the country is where the office is, not an eligibility list, so no yes/no (similar roles there still help).
     scope = row.workMode === "remote" ? codesScope(row.countries) : ({ kind: "unknown" } as const);
-    if (row.workMode !== "remote" && /^[A-Z]{2}$/.test(row.country)) jobCountry = row.country;
     areas = [row.area];
     aiFields = AREA_TO_FIELDS[row.area as TechArea] ?? [];
   }
@@ -119,7 +115,6 @@ export async function jobFit(section: JobSection, slug: string, locale: string, 
   const picked = pickSimilar([...own, ...ai], { section, slug, areas, aiFields, country });
   return {
     verdict: visitorVerdict(scope, country),
-    ...(jobCountry && { jobCountry }),
     similar: picked.map((c) => ({ section: c.section, path: sectionPath(c.section, c.slug), title: c.title, company: c.company })),
   };
 }

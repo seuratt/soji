@@ -4,6 +4,7 @@ import { facetValues, LIST_CAP, listUnits, workModeOf } from "@/lib/tech-jobs/wo
 import { worldLocationLine } from "./workday";
 import { WORLD_WORKDAY_SITES } from "@/lib/tech-jobs/workday/world-sites";
 import { cleanWorldUrl, derivedWorldPassword, resolveWorldUrl } from "./db";
+import { worldCopy, worldNavLabel } from "./copy";
 
 describe("WORLD_DATABASE_URL as pasted", () => {
   it("cleans quotes, spaces and a pasted variable name; refuses anything that is not mysql://", () => {
@@ -95,5 +96,18 @@ describe("sites", () => {
     expect(WORLD_WORKDAY_SITES.length).toBeGreaterThan(1400);
     expect(WORLD_WORKDAY_SITES.some((s) => /alumni|redeploy|confidential|referral|campus/i.test(s))).toBe(false);
     expect(new Set(WORLD_WORKDAY_SITES.map((s) => s.toLowerCase().split("|").filter((_, i) => i !== 1).join("/"))).size).toBe(WORLD_WORKDAY_SITES.length);
+  });
+});
+
+describe("Worldwide names (plan §2.1, SEO-04)", () => {
+  it("menu labels use the searched words, never the third-party brand", () => {
+    expect(worldNavLabel("pt")).toBe("Vagas internacionais");
+    expect(worldNavLabel("es")).toBe("Trabajos en el extranjero");
+    expect(worldNavLabel("en")).toBe("Worldwide jobs");
+    expect(worldNavLabel("fr")).toBe("Worldwide jobs");
+    for (const l of ["en", "pt", "es"]) expect(JSON.stringify(worldCopy(l))).not.toMatch(/pelo mundo/i);
+  });
+  it("the visible intro and meta name visa sponsorship now that the visa filter exists (SEO-22)", () => {
+    for (const l of ["en", "pt", "es"]) for (const text of [worldCopy(l).listIntro, worldCopy(l).listMetaDescription]) expect(text).toMatch(/\bvisas?\b|\bvisto\b|sponsor/i);
   });
 });

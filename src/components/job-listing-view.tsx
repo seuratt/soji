@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { BrowseChips } from "@/components/browse-chips";
 import { AlertCapture } from "@/components/alert-capture";
 import { Pagination } from "@/components/pagination";
+import { UpdatedLine } from "@/components/updated-line";
 import { toCardData } from "@/lib/job-collections";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl } from "@/lib/seo";
 import { hubAnswer, hubFacts, hubFaq, hubIntro, type HubT } from "@/lib/hub-intro";
@@ -74,6 +75,7 @@ export async function JobListingView({
     "@type": "CollectionPage",
     name: title,
     url: localizedUrl(locale, path),
+    ...(facts.updatedAt && { dateModified: facts.updatedAt.toISOString() }),
     mainEntity: {
       "@type": "ItemList",
       numberOfItems: totalCount ?? jobs.length,
@@ -106,6 +108,7 @@ export async function JobListingView({
         <h1 className="font-display text-3xl font-semibold leading-tight text-text sm:text-4xl">
           {title}
         </h1>
+        <UpdatedLine locale={locale} date={facts.updatedAt} />
         {answer && <p className="mt-4 text-lg font-medium leading-relaxed text-text">{answer}</p>}
         <div className="mt-4 space-y-3 leading-relaxed text-text-muted">
           {shown.map((p, i) => (
@@ -115,12 +118,17 @@ export async function JobListingView({
         {thin && <p className="mt-4 text-sm text-text-muted">{t("thinNotice")}</p>}
       </div>
 
-      <h2 className="font-display mt-12 text-2xl font-semibold text-text">{t("openRoles")}</h2>
-      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {jobs.map((job) => (
-          <JobCard key={job.id} job={toCardData(job)} />
-        ))}
-      </div>
+      {/* An AI hub can have only Tech & Startups roles (shown in `extra`): no empty "Open roles" block then (SEO-25). */}
+      {jobs.length > 0 && (
+        <>
+          <h2 className="font-display mt-12 text-2xl font-semibold text-text">{t("openRoles")}</h2>
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {jobs.map((job) => (
+              <JobCard key={job.id} job={toCardData(job)} />
+            ))}
+          </div>
+        </>
+      )}
 
       {pagination && (
         <Pagination

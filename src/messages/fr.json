@@ -867,7 +867,6 @@
   },
   "platformPage": {
     "title": "Emplois {name} : rémunération, entretien et offres ouvertes aujourd'hui",
-    "metaDescription": "{name} sur SOJI aujourd'hui : {count, plural, =0 {aucune offre ouverte} one {# offre ouverte} other {# offres ouvertes}}, rémunération affichée, mode de paiement et sélection des candidats, avec sources.",
     "answerRoles": "Le {date}, SOJI recense {count, plural, one {# offre {name} ouverte} other {# offres {name} ouvertes}} ; {worldwide, plural, =0 {aucune n'accepte} one {# accepte} other {# acceptent}} des candidats de tous les pays.",
     "answerNoRoles": "Le {date}, SOJI ne recense aucune offre {name} ouverte ; les faits ci-dessous viennent des pages d'aide de {name}.",
     "answerPay": "La rémunération médiane affichée est de {median}/h (moitié centrale {low}–{high}, n={n}).",
@@ -900,11 +899,20 @@
     "aInterviewAi": "Oui. Les pages d'aide de {name} indiquent un entretien avec une IA.",
     "aInterviewAssessment": "Les pages d'aide de {name} décrivent des tests de compétences et ne mentionnent pas d'entretien.",
     "qRoles": "Combien d'offres {name} sont ouvertes ?",
-    "aRoles": "{count, plural, =0 {Aucune} one {# offre} other {# offres}} sur SOJI au {date}. SOJI vérifie chaque annonce tous les jours et retire celles qui ferment."
+    "aRoles": "{count, plural, =0 {Aucune} one {# offre} other {# offres}} sur SOJI au {date}. SOJI vérifie chaque annonce tous les jours et retire celles qui ferment.",
+    "metaLead": "{name} sur SOJI aujourd'hui : {count, plural, =0 {aucune offre ouverte} one {# offre ouverte} other {# offres ouvertes}}.",
+    "metaPay": "Rémunération médiane affichée {median}/h (n={n}).",
+    "metaMethods": "{name} paie via {methods}.",
+    "metaCadence": "Fréquence de paiement : {cadence}.",
+    "metaInterview": "Sélection : {interview}.",
+    "metaSources": "Chaque fait renvoie aux pages d'aide de {name}.",
+    "metaFree": "Postuler via SOJI est gratuit.",
+    "metaDaily": "Chaque annonce est vérifiée tous les jours.",
+    "aInterviewProject": "Les pages d'aide de {name} indiquent que certains projets peuvent exiger des évaluations, des exercices ou l'examen d'un portfolio ; aucun entretien n'est mentionné."
   },
   "compare": {
     "title": "{a} vs {b} : rémunération, entretien et offres ouvertes aujourd'hui",
-    "metaDescription": "{a} ou {b} ? Les offres ouvertes aujourd'hui, la rémunération affichée, le mode de paiement et la sélection de chacun, d'après les annonces de SOJI et les pages des plateformes.",
+    "metaDescription": "{a} ou {b} ? Offres ouvertes aujourd'hui, rémunération affichée, paiement et sélection de chacun, d'après SOJI et les pages des plateformes.",
     "payMore": "{winner} paie plus aujourd'hui : une médiane de {mw}/h (n={nw}) contre {ml}/h pour {loser} (n={nl}), sur les offres recensées par SOJI le {date}.",
     "paySame": "{a} et {b} paient à peu près pareil aujourd'hui : une médiane de {ma}/h (n={na}) et {mb}/h (n={nb}), sur les offres recensées par SOJI le {date}.",
     "payOnly": "Seul {has} a assez d'offres avec rémunération sur SOJI pour comparer aujourd'hui : une médiane de {m}/h (n={n}, {date}). {other} : données insuffisantes.",
@@ -1055,11 +1063,14 @@
     },
     "interview": {
       "ai-interview": "Entretien avec une IA",
-      "assessment": "Tests de compétences (aucun entretien mentionné)"
+      "assessment": "Tests de compétences (aucun entretien mentionné)",
+      "project-evaluations": "Certains projets peuvent exiger des évaluations (aucun entretien mentionné)"
     },
     "source": "Source : {host}, vérifié le {date}",
     "applyAi": "Les pages d'aide de {platform} indiquent que la sélection passe par un entretien avec une IA.",
-    "applyAssessment": "Les pages d'aide de {platform} décrivent des tests de compétences, sans entretien mentionné."
+    "applyAssessment": "Les pages d'aide de {platform} décrivent des tests de compétences, sans entretien mentionné.",
+    "methodGiftCard": "carte cadeau",
+    "applyProject": "Les pages d'aide de {platform} indiquent que certains projets peuvent exiger des évaluations, des exercices ou l'examen d'un portfolio."
   },
   "applyPrompt": {
     "question": "Avez-vous postulé à {role} ?",

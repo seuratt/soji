@@ -90,6 +90,8 @@ export async function aiJobExtras(job: AiJob, locale: string) {
       cadence,
       review: review ? { slug: review.slug } : null,
       hub: facts.roles > 0 ? `/jobs/company/${companySlug(job.company)}` : null,
+      // The platform's data page (SEO-19): a listed platform with open roles always has one (QA final F-2).
+      dataPage: platform ? `/platforms/${platform.id}` : null,
     },
     faq,
   };

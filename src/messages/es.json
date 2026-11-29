@@ -867,7 +867,6 @@
   },
   "platformPage": {
     "title": "{name}: empleos, cuánto paga y cómo es la entrevista",
-    "metaDescription": "{name} en SOJI hoy: {count, plural, =0 {ninguna oferta abierta} one {# oferta abierta} other {# ofertas abiertas}}, pago anunciado, cómo paga {name} y cómo selecciona candidatos, con fuentes.",
     "answerRoles": "El {date}, SOJI lista {count, plural, one {# oferta abierta de {name}} other {# ofertas abiertas de {name}}}; {worldwide, plural, =0 {ninguna acepta} one {# acepta} other {# aceptan}} candidatos de cualquier país.",
     "answerNoRoles": "El {date}, SOJI no lista ofertas abiertas de {name}; los datos de abajo vienen de las páginas de ayuda de {name}.",
     "answerPay": "El pago mediano anunciado es {median}/h (mitad central {low}–{high}, n={n}).",
@@ -900,11 +899,20 @@
     "aInterviewAi": "Sí. Las páginas de ayuda de {name} dicen que los candidatos hacen una entrevista con IA.",
     "aInterviewAssessment": "Las páginas de ayuda de {name} describen pruebas de habilidades y no mencionan entrevista.",
     "qRoles": "¿Cuántas ofertas de {name} están abiertas?",
-    "aRoles": "{count, plural, =0 {Ninguna} one {# oferta} other {# ofertas}} en SOJI el {date}. SOJI revisa todos los anuncios a diario y retira las ofertas que cierran."
+    "aRoles": "{count, plural, =0 {Ninguna} one {# oferta} other {# ofertas}} en SOJI el {date}. SOJI revisa todos los anuncios a diario y retira las ofertas que cierran.",
+    "metaLead": "{name} en SOJI hoy: {count, plural, =0 {ninguna oferta abierta} one {# oferta abierta} other {# ofertas abiertas}}.",
+    "metaPay": "Pago mediano anunciado {median}/h (n={n}).",
+    "metaMethods": "{name} paga por {methods}.",
+    "metaCadence": "Frecuencia de pago: {cadence}.",
+    "metaInterview": "Selección: {interview}.",
+    "metaSources": "Cada dato enlaza a las páginas de ayuda de {name}.",
+    "metaFree": "Postularte con SOJI es gratis.",
+    "metaDaily": "Todos los anuncios se revisan a diario.",
+    "aInterviewProject": "Las páginas de ayuda de {name} dicen que algunos proyectos pueden exigir evaluaciones, ejercicios de formación o revisión de portafolio; no mencionan entrevista."
   },
   "compare": {
     "title": "{a} vs {b}: cuál paga más",
-    "metaDescription": "¿{a} o {b}? Las ofertas abiertas hoy, el pago anunciado, cómo paga cada una y cómo selecciona candidatos, con los anuncios de SOJI y las páginas de las propias plataformas.",
+    "metaDescription": "¿{a} o {b}? Ofertas abiertas hoy, pago anunciado, cómo paga y selecciona cada una, con datos de SOJI y de las páginas de cada plataforma.",
     "payMore": "{winner} paga más hoy: una mediana de {mw}/h (n={nw}) frente a {ml}/h de {loser} (n={nl}), en las ofertas listadas en SOJI el {date}.",
     "paySame": "{a} y {b} pagan hoy casi lo mismo: una mediana de {ma}/h (n={na}) y {mb}/h (n={nb}), en las ofertas listadas en SOJI el {date}.",
     "payOnly": "Solo {has} tiene hoy suficientes ofertas con pago en SOJI para comparar: una mediana de {m}/h (n={n}, {date}). {other}: datos insuficientes.",
@@ -1055,11 +1063,14 @@
     },
     "interview": {
       "ai-interview": "Entrevista con IA",
-      "assessment": "Pruebas de habilidades (sin entrevista mencionada)"
+      "assessment": "Pruebas de habilidades (sin entrevista mencionada)",
+      "project-evaluations": "Algunos proyectos pueden exigir evaluaciones (sin entrevista mencionada)"
     },
     "source": "Fuente: {host}, revisado el {date}",
     "applyAi": "Las páginas de ayuda de {platform} dicen que la selección es una entrevista con IA.",
-    "applyAssessment": "Las páginas de ayuda de {platform} describen pruebas de habilidades, sin mencionar entrevista."
+    "applyAssessment": "Las páginas de ayuda de {platform} describen pruebas de habilidades, sin mencionar entrevista.",
+    "methodGiftCard": "tarjeta regalo",
+    "applyProject": "Las páginas de ayuda de {platform} dicen que algunos proyectos pueden exigir evaluaciones, ejercicios de formación o revisión de portafolio."
   },
   "applyPrompt": {
     "question": "¿Te postulaste a {role}?",

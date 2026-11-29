@@ -29,3 +29,12 @@ export function authorPerson(locale: string, jobTitle: string) {
     ...(AUTHOR.sameAs.length ? { sameAs: AUTHOR.sameAs } : {}),
   };
 }
+
+/**
+ * WebPage node naming Pedro as author and reviewer of a page, with the date the byline shows (articles, platform pages,
+ * comparisons). `reviewedBy` belongs to WebPage, not Article, so it validates.
+ */
+export function reviewedPageJsonLd(locale: string, jobTitle: string, url: string, name: string, reviewed: Date) {
+  const person = authorPerson(locale, jobTitle);
+  return { "@context": "https://schema.org", "@type": "WebPage", url, name, author: person, reviewedBy: person, lastReviewed: reviewed.toISOString() };
+}

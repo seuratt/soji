@@ -6,10 +6,13 @@
  *
  * Keys are PLATFORMS ids (lib/platforms.ts).
  */
-export type PayMethod = "stripe" | "wise" | "paypal" | "airtm" | "ach" | "payoneer" | "bank" | "swift";
+export type PayMethod = "stripe" | "wise" | "paypal" | "airtm" | "ach" | "payoneer" | "bank" | "swift" | "giftcard";
 export type PayCadence = "weekly" | "semi-monthly" | "monthly" | "on-request";
-/** "ai-interview": a recorded interview with an AI interviewer. "assessment": tests/evaluations, no interview stated. */
-export type InterviewKind = "ai-interview" | "assessment";
+/**
+ * "ai-interview": a recorded interview with an AI interviewer. "assessment": tests/assessment tasks, no interview stated.
+ * "project-evaluations": the source only says some projects may require evaluations (no interview stated).
+ */
+export type InterviewKind = "ai-interview" | "assessment" | "project-evaluations";
 
 /** A value with its official source. `checked`: ISO date (YYYY-MM-DD) the source was read. */
 export type Sourced<T> = { value: T; source: string; checked: string };
@@ -43,7 +46,7 @@ export const PLATFORM_PROCESS: Record<string, PlatformProcess> = {
     // "Handshake typically sends payouts ... by Wednesday afternoon", covering Monday–Sunday of the previous week.
     cadence: { value: "weekly", source: "https://ai-support.joinhandshake.com/articles/32263614087575", checked: CHECKED },
     // "Some projects may require additional evaluations, training exercises, or portfolio reviews before selection"; no interview stated.
-    interview: { value: "assessment", source: "https://ai-support.joinhandshake.com/articles/32244169079703", checked: CHECKED },
+    interview: { value: "project-evaluations", source: "https://ai-support.joinhandshake.com/articles/32244169079703", checked: CHECKED },
   },
   alignerr: {
     // "Our billing cycle runs from Monday to Sunday ... Payments are made by the following Friday", "such as Stripe/PayPal".
@@ -72,8 +75,8 @@ export const PLATFORM_PROCESS: Record<string, PlatformProcess> = {
     cadence: { value: "on-request", source: "https://participant-help.prolific.com/en/articles/445067-cashing-out-with-paypal-faq-and-troubleshootin", checked: CHECKED },
   },
   appen: {
-    // Payouts through Dots: PayPal, local bank transfer, Airtm, SWIFT, Payoneer (not every option in every country).
-    payMethods: { value: ["paypal", "bank", "airtm", "swift", "payoneer"], source: "https://appenexperts.com/faq/payments/flexible-payout-options-with-dots/", checked: CHECKED },
+    // Payouts through Dots: PayPal, local bank transfer, Airtm, SWIFT, Payoneer, gift card (not every option in every country).
+    payMethods: { value: ["paypal", "bank", "airtm", "swift", "payoneer", "giftcard"], source: "https://appenexperts.com/faq/payments/flexible-payout-options-with-dots/", checked: CHECKED },
     // "Payment processing begins on the 14th of each month" for the previous month's hours.
     cadence: { value: "monthly", source: "https://appenexperts.com/faq/payments/general-payments-faq/", checked: CHECKED },
   },
@@ -108,6 +111,7 @@ function methodLabel(m: PayMethod, t: ProcessT) {
   if (m === "ach") return t("methodAch");
   if (m === "bank") return t("methodBank");
   if (m === "swift") return t("methodSwift");
+  if (m === "giftcard") return t("methodGiftCard");
   return METHOD_BRAND[m] ?? m;
 }
 
@@ -128,5 +132,12 @@ export function processRows(p: PlatformProcess, t: ProcessT, date: (iso: string)
 /** One sentence for "How do I apply?" about the platform's screening, or null without a sourced interview type. */
 export function interviewSentence(p: PlatformProcess, platform: string, t: ProcessT) {
   if (!p.interview) return null;
-  return t(p.interview.value === "ai-interview" ? "applyAi" : "applyAssessment", { platform });
+  const key = { "ai-interview": "applyAi", assessment: "applyAssessment", "project-evaluations": "applyProject" }[p.interview.value];
+  return t(key, { platform });
+}
+
+/** The latest day any of these sourced facts was checked (the "Reviewed" date of a platform or comparison page), or null. */
+export function lastChecked(processes: PlatformProcess[]): Date | null {
+  const days = processes.flatMap((p) => [p.payMethods?.checked, p.cadence?.checked, p.interview?.checked]).filter((d): d is string => !!d).sort();
+  return days.length ? new Date(`${days[days.length - 1]}T12:00:00Z`) : null;
 }

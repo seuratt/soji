@@ -480,7 +480,6 @@
     "limitsBody": "La paga annunciata può cambiare e spesso dipende da paese, esperienza e progetto. Non include il tempo di valutazione non retribuito. Verifica sempre i dettagli sulla piattaforma prima di candidarti.",
     "faqTitle": "Domande frequenti",
     "q1": "Quanto paga all'ora il lavoro di addestramento IA?",
-    "a1": "Su {n} ruoli aperti con paga visibile, la fascia tipica (50% centrale) è di {low}–{high} all'ora, con una mediana di {median}. Il 10% dei ruoli meglio pagati arriva a {top} all'ora o più.",
     "q2": "Quali aree di addestramento IA pagano di più?",
     "a2": "In base alla mediana della paga annunciata, le più alte sono {f1} ({m1}), {f2} ({m2}) e {f3} ({m3}). Le aree con meno di {min} ruoli con paga visibile sono escluse.",
     "q3": "La paga cambia da una piattaforma all'altra?",
@@ -496,7 +495,8 @@
     "citeBody": "Uso libero con un link di ritorno. Usa la citazione in un articolo o incolla il grafico in una pagina.",
     "citeAs": "Citare come",
     "embedLabel": "Incorpora il grafico",
-    "dataLabel": "Dati (JSON)"
+    "dataLabel": "Dati (JSON)",
+    "answer": "Il {date}, l'indice dei compensi di SOJI copre {n} posizioni aperte da remoto nell'addestramento IA con paga oraria. La tariffa mediana indicata è di {median} l'ora; la metà centrale paga {low}–{high} e il 10% più alto indica {top} o più. È paga indicata, non un guadagno garantito."
   },
   "alerts": {
     "metaTitle": "Gestisci i tuoi avvisi",
@@ -1004,7 +1004,13 @@
     "qCountries": "Da quali paesi posso candidarmi?",
     "aCountries": "{worldwide} delle {count, plural, one {# offerta} other {# offerte}} {worldwide, plural, one {accetta} other {accettano}} candidati da qualsiasi paese.",
     "qCount": "Quante offerte sono aperte adesso?",
-    "aCount": "{count, plural, one {# offerta è aperta} other {# offerte sono aperte}} in questa pagina al {date}, da {companies}. Le offerte che chiudono vengono rimosse dopo il controllo giornaliero."
+    "aCount": "{count, plural, one {# offerta è aperta} other {# offerte sono aperte}} in questa pagina al {date}, da {companies}. Le offerte che chiudono vengono rimosse dopo il controllo giornaliero.",
+    "answerOpen": "{topic}: il {date} SOJI elenca {count, plural, one {# posizione da remoto aperta} other {# posizioni da remoto aperte}}.",
+    "answerPay": "La paga mediana indicata è di {median}/h, da {lowest} a {highest}.",
+    "answerPayNone": "Nessuna mostra ancora una tariffa oraria.",
+    "answerWorldwide": "{worldwide, plural, =0 {Nessuna accetta} one {# accetta} other {# accettano}} candidati da qualsiasi paese.",
+    "answerClose": "Ogni annuncio viene controllato ogni giorno; la paga è quella indicata, non un guadagno garantito. Candidarsi tramite SOJI è gratuito.",
+    "qAnswer": "Che cosa elenca questa pagina adesso?"
   },
   "liveFacts": {
     "title": "Dati di oggi su SOJI",

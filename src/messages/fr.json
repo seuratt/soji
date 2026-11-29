@@ -480,7 +480,6 @@
     "limitsBody": "La rémunération annoncée peut changer et dépend souvent de votre pays, de votre expérience et du projet. Elle n'inclut pas le temps d'évaluation non rémunéré. Vérifiez toujours les détails sur la plateforme avant de postuler.",
     "faqTitle": "Questions fréquentes",
     "q1": "Combien paie le travail d'entraînement d'IA par heure ?",
-    "a1": "Sur {n} offres ouvertes avec rémunération affichée, la fourchette typique (50 % centraux) est de {low}–{high} par heure, avec une médiane de {median}. Les 10 % d'offres les mieux payées atteignent {top} par heure ou plus.",
     "q2": "Quels domaines d'entraînement d'IA paient le mieux ?",
     "a2": "Selon la médiane de la rémunération annoncée, les plus élevés sont {f1} ({m1}), {f2} ({m2}) et {f3} ({m3}). Les domaines comptant moins de {min} offres avec rémunération affichée sont exclus.",
     "q3": "La rémunération diffère-t-elle d'une plateforme à l'autre ?",
@@ -496,7 +495,8 @@
     "citeBody": "Libre d'utilisation avec un lien en retour. Utilisez la citation dans un article ou collez le graphique dans une page.",
     "citeAs": "Citer comme",
     "embedLabel": "Intégrer le graphique",
-    "dataLabel": "Données (JSON)"
+    "dataLabel": "Données (JSON)",
+    "answer": "Le {date}, l'indice des salaires de SOJI couvre {n} postes ouverts d'entraînement d'IA à distance affichant un tarif horaire. Le tarif médian annoncé est de {median} de l'heure ; la moitié centrale paie {low}–{high} et les 10 % les mieux payés affichent {top} ou plus. C'est la rémunération annoncée, pas un revenu garanti."
   },
   "alerts": {
     "metaTitle": "Gérer vos alertes",
@@ -1004,7 +1004,13 @@
     "qCountries": "Depuis quels pays peut-on postuler ?",
     "aCountries": "{worldwide} des {count, plural, one {# offre} other {# offres}} {worldwide, plural, one {accepte} other {acceptent}} des candidats de n'importe quel pays.",
     "qCount": "Combien d'offres sont ouvertes en ce moment ?",
-    "aCount": "{count, plural, one {# offre est ouverte} other {# offres sont ouvertes}} sur cette page au {date}, chez {companies}. Les offres qui ferment sont retirées après la vérification quotidienne."
+    "aCount": "{count, plural, one {# offre est ouverte} other {# offres sont ouvertes}} sur cette page au {date}, chez {companies}. Les offres qui ferment sont retirées après la vérification quotidienne.",
+    "answerOpen": "{topic} : le {date}, SOJI recense {count, plural, one {# poste ouvert à distance} other {# postes ouverts à distance}}.",
+    "answerPay": "La rémunération médiane affichée est de {median}/h, de {lowest} à {highest}.",
+    "answerPayNone": "Aucun n'affiche encore de tarif horaire.",
+    "answerWorldwide": "{worldwide, plural, =0 {Aucun n'accepte} one {# accepte} other {# acceptent}} des candidats de tous les pays.",
+    "answerClose": "Chaque annonce est vérifiée chaque jour ; la rémunération est celle affichée, pas un revenu garanti. Postuler via SOJI est gratuit.",
+    "qAnswer": "Que liste cette page en ce moment ?"
   },
   "liveFacts": {
     "title": "Données du jour sur SOJI",

@@ -123,9 +123,9 @@ export default async function PayIndexPage({ params }: { params: Params }) {
   const scale = Math.ceil(Math.max(...fields.map((f) => f.stat.p75), overall.p75) / 25) * 25;
   const params0 = { n: overall.n, low: usd(overall.p25), high: usd(overall.p75), median: usd(overall.median), min: MIN_N, date: calculated };
 
-  const faq: { q: string; a: string }[] = [
-    { q: t("q1"), a: t("a1", { ...params0, top: usd(overall.top) }) },
-  ];
+  // 40–60 word answer with live numbers and the date (SEO-16); it also answers the first FAQ question.
+  const answer = t("answer", { ...params0, top: usd(overall.top) });
+  const faq: { q: string; a: string }[] = [{ q: t("q1"), a: answer }];
   if (fields.length >= 3) {
     const [f1, f2, f3] = fields;
     faq.push({
@@ -206,6 +206,7 @@ export default async function PayIndexPage({ params }: { params: Params }) {
       <div className="mx-auto max-w-4xl">
         <p className="text-sm font-semibold uppercase tracking-wide text-accent-strong">{t("eyebrow")}</p>
         <h1 className="font-display mt-2 text-3xl font-semibold text-text sm:text-5xl">{t("title")}</h1>
+        <p className="mt-4 max-w-3xl text-lg font-medium leading-relaxed text-text">{answer}</p>
         <p className="mt-4 max-w-3xl text-lg leading-relaxed text-text-muted">{t("intro", params0)}</p>
 
         <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

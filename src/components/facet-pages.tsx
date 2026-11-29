@@ -31,6 +31,8 @@ type Loaded = {
   indexable: boolean;
   paginate: boolean;
   savePrefill?: { fields?: string[]; country?: string | null; minPay?: number | null; label: string };
+  /** AI hubs with a searched form: shows the answer block (SEO-16). */
+  answerTopic?: string;
 };
 
 async function load(kind: FacetKind, key: string, locale: string): Promise<Loaded | null> {
@@ -47,6 +49,7 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
     return {
       base: `jobs/language/${key}`,
       title: form,
+      answerTopic: form,
       metaTitle: hubTitle(form, locale),
       description: `${form}. ${t("languageMetaDescription", { count: c.stats.count, name })}`,
       // The count lives in the generated intro (job-listing-view); the lead line stays count-free to avoid saying it twice.
@@ -84,6 +87,7 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
     return {
       base: `jobs/country/${key}`,
       title: form,
+      answerTopic: form,
       metaTitle: hubTitle(form, locale),
       description: `${form}. ${t("countryMetaDescription", { specific: c.specificCount, country })}`,
       paragraphs: [t("countryLead", { country }), t("countryNote")],
@@ -139,6 +143,7 @@ export async function FacetView({ kind, facetKey, locale, page }: { kind: FacetK
       totalCount={f.jobs.length}
       allJobs={f.jobs}
       savePrefill={f.savePrefill}
+      answerTopic={f.answerTopic}
       pagination={f.paginate ? { page, totalPages, hrefFor: (p) => `/${withPage(f.base, p)}` } : undefined}
       thin={!f.indexable}
       crumbs={[

@@ -64,6 +64,7 @@ export async function CategoryView({ locale, category, page }: { locale: string;
   const t = await getTranslations({ locale, namespace: "browse" });
   const name = pick(data.category.name, locale);
   const base = `jobs/category/${category}`;
+  const form = await categoryForm(category, locale, name);
 
   // The introduction only appears on page 1 (later pages would repeat it).
   const paragraphs =
@@ -78,7 +79,8 @@ export async function CategoryView({ locale, category, page }: { locale: string;
     <JobListingView
       locale={locale}
       path={withPage(base, page)}
-      title={(await categoryForm(category, locale, name)) ?? t("categoryH1", { name })}
+      title={form ?? t("categoryH1", { name })}
+      answerTopic={form ?? undefined}
       paragraphs={paragraphs}
       jobs={slicePage(data.jobs, page)}
       totalCount={data.jobs.length}

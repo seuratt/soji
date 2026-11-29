@@ -480,7 +480,6 @@
     "limitsBody": "Die angekündigte Vergütung kann sich ändern und hängt oft von Ihrem Land, Ihrer Erfahrung und dem Projekt ab. Unbezahlte Testzeit ist nicht enthalten. Prüfen Sie die Details immer auf der Plattform, bevor Sie sich bewerben.",
     "faqTitle": "Häufige Fragen",
     "q1": "Wie viel zahlt KI-Training pro Stunde?",
-    "a1": "Bei {n} offenen Stellen mit sichtbarer Vergütung liegt die typische Spanne (mittlere 50 %) bei {low}–{high} pro Stunde, der Median bei {median}. Die obersten 10 % der Stellen erreichen {top} pro Stunde oder mehr.",
     "q2": "Welche KI-Training-Bereiche zahlen am meisten?",
     "a2": "Nach dem Median der angekündigten Vergütung liegen {f1} ({m1}), {f2} ({m2}) und {f3} ({m3}) vorn. Bereiche mit weniger als {min} Stellen mit sichtbarer Vergütung bleiben außen vor.",
     "q3": "Unterscheidet sich die Vergütung je nach Plattform?",
@@ -496,7 +495,8 @@
     "citeBody": "Frei nutzbar mit Rückverlinkung. Verwenden Sie das Zitat in einem Artikel oder fügen Sie die Grafik in eine Seite ein.",
     "citeAs": "Zitieren als",
     "embedLabel": "Grafik einbetten",
-    "dataLabel": "Daten (JSON)"
+    "dataLabel": "Daten (JSON)",
+    "answer": "Am {date} umfasst der Gehaltsindex von SOJI {n} offene Remote-Stellen im KI-Training mit Stundensatz. Der Median der angegebenen Sätze liegt bei {median} pro Stunde; die mittlere Hälfte zahlt {low}–{high}, die besten 10 % nennen {top} oder mehr. Das ist angegebene Bezahlung, kein garantiertes Einkommen."
   },
   "alerts": {
     "metaTitle": "Ihre Alerts verwalten",
@@ -1004,7 +1004,13 @@
     "qCountries": "Aus welchen Ländern kann ich mich bewerben?",
     "aCountries": "{worldwide} von {count, plural, one {# Stelle} other {# Stellen}} {worldwide, plural, one {nimmt} other {nehmen}} Bewerbungen aus jedem Land an.",
     "qCount": "Wie viele Stellen sind gerade offen?",
-    "aCount": "{count, plural, one {# Stelle ist} other {# Stellen sind}} auf dieser Seite mit Stand {date} offen, von {companies}. Geschlossene Stellen werden nach der täglichen Prüfung entfernt."
+    "aCount": "{count, plural, one {# Stelle ist} other {# Stellen sind}} auf dieser Seite mit Stand {date} offen, von {companies}. Geschlossene Stellen werden nach der täglichen Prüfung entfernt.",
+    "answerOpen": "{topic}: Am {date} listet SOJI {count, plural, one {# offene Remote-Stelle} other {# offene Remote-Stellen}}.",
+    "answerPay": "Der Median der angegebenen Bezahlung liegt bei {median}/h, von {lowest} bis {highest}.",
+    "answerPayNone": "Keine davon nennt bisher einen Stundensatz.",
+    "answerWorldwide": "{worldwide, plural, =0 {Keine nimmt} one {# nimmt} other {# nehmen}} Bewerbungen aus jedem Land an.",
+    "answerClose": "Jede Anzeige wird täglich geprüft; die Bezahlung ist die angegebene, kein garantiertes Einkommen. Die Bewerbung über SOJI ist kostenlos.",
+    "qAnswer": "Was listet diese Seite gerade?"
   },
   "liveFacts": {
     "title": "Live-Daten bei SOJI",

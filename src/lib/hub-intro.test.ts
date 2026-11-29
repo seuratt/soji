@@ -167,3 +167,59 @@ describe("hub FAQ", () => {
     expect(faq.map((f) => f.q)).toEqual(["Which countries can apply?", "How many roles are open right now?"]);
   });
 });
+
+/* ---------------- answer block (SEO-16) ---------------- */
+
+import { hubAnswer, wordCount } from "./hub-intro";
+import { CATEGORY_FORMS, hubSearchForm } from "./hub-search-forms";
+import { COUNTRY_FACETS, countryName, LANGUAGE_FACETS, languageName } from "./job-facets";
+
+/** Every searched form a hub can show in a language (both e9 variants in English). */
+function topicsFor(locale: keyof typeof MESSAGES) {
+  const variants = locale === "en" ? (["A", "B"] as const) : ([null] as const);
+  return variants.flatMap((v) => [
+    ...Object.keys(CATEGORY_FORMS).map((s) => hubSearchForm("category", s, locale, "", v)!),
+    ...LANGUAGE_FACETS.map((f) => hubSearchForm("language", f.slug, locale, languageName(f.code, locale), v)!),
+    ...COUNTRY_FACETS.map((f) => hubSearchForm("country", f.slug, locale, countryName(f.iso, locale), v)!),
+  ]);
+}
+
+describe("hub answer block (SEO-16)", () => {
+  it("writes the live numbers and the date", () => {
+    const text = hubAnswer(rich, tFor("en"), "en", "AI training jobs for lawyers");
+    expect(text).toBe(
+      "AI training jobs for lawyers: on November 25, 2026, SOJI lists 4 open remote roles. The median listed pay is $25/h, from $10 to $60. 1 of them accepts applicants from any country. Each listing is checked daily; pay is what it shows, not guaranteed earnings. Applying through SOJI is free.",
+    );
+  });
+
+  it("stays between 40 and 60 words for every hub topic, with and without pay, in all 7 languages", () => {
+    for (const locale of Object.keys(MESSAGES) as (keyof typeof MESSAGES)[]) {
+      for (const topic of topicsFor(locale)) {
+        for (const facts of [rich, sparse]) {
+          const text = hubAnswer(facts, tFor(locale), locale, topic);
+          const n = wordCount(text);
+          expect(n, `${locale}: ${text}`).toBeGreaterThanOrEqual(40);
+          expect(n, `${locale}: ${text}`).toBeLessThanOrEqual(60);
+          expect(text, locale).not.toMatch(/hubIntro\.|\{|\}/);
+        }
+      }
+    }
+  });
+
+  it("counts words, not punctuation", () => {
+    expect(wordCount("Emplois IA : le 29 novembre 2026 — $25/h")).toBe(7);
+  });
+});
+
+describe("Pay Index answer block (SEO-16)", () => {
+  it("stays between 40 and 60 words in all 7 languages", () => {
+    for (const locale of Object.keys(MESSAGES) as (keyof typeof MESSAGES)[]) {
+      const t = createTranslator({ locale, messages: MESSAGES[locale] as never, namespace: "payIndex" as never }) as unknown as (key: string, values?: Record<string, string | number>) => string;
+      const date = new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", day: "numeric" }).format(new Date("2026-11-29T12:00:00Z"));
+      const text = t("answer", { n: 412, low: "$40", high: "$90", median: "$60", top: "$120", date, min: 5 });
+      expect(wordCount(text), `${locale}: ${text}`).toBeGreaterThanOrEqual(40);
+      expect(wordCount(text), `${locale}: ${text}`).toBeLessThanOrEqual(60);
+      expect(text).not.toMatch(/\{|\}/);
+    }
+  });
+});

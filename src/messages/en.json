@@ -480,7 +480,6 @@
     "limitsBody": "Advertised pay can change and often depends on your country, experience and the project. It does not include unpaid assessment time. Always confirm the details on the platform before you apply.",
     "faqTitle": "Frequently asked questions",
     "q1": "How much does AI training work pay per hour?",
-    "a1": "Across {n} open roles with pay shown, the typical range (middle 50%) is {low}–{high} per hour, with a median of {median}. The top 10% of roles reach {top} per hour or more.",
     "q2": "Which AI training fields pay the most?",
     "a2": "By median advertised pay, the highest are {f1} ({m1}), {f2} ({m2}) and {f3} ({m3}). Fields with fewer than {min} roles with pay shown are left out.",
     "q3": "Does pay differ between platforms?",
@@ -496,7 +495,8 @@
     "citeBody": "Free to use with a link back. Use the citation in an article, or paste the chart into a page.",
     "citeAs": "Cite as",
     "embedLabel": "Embed the chart",
-    "dataLabel": "Data (JSON)"
+    "dataLabel": "Data (JSON)",
+    "answer": "On {date}, SOJI's Pay Index covers {n} open remote AI training roles that show hourly pay. The median listed rate is {median} per hour; the middle half pays {low}–{high}, and the top 10% list {top} or more. This is advertised pay, not guaranteed earnings."
   },
   "alerts": {
     "metaTitle": "Manage your alerts",
@@ -1004,7 +1004,13 @@
     "qCountries": "Which countries can apply?",
     "aCountries": "{worldwide} of the {count, plural, one {# role} other {# roles}} {worldwide, plural, one {accepts} other {accept}} applicants from any country.",
     "qCount": "How many roles are open right now?",
-    "aCount": "{count, plural, one {# role is} other {# roles are}} open on this page as of {date}, from {companies}. Roles that close are removed after the daily check."
+    "aCount": "{count, plural, one {# role is} other {# roles are}} open on this page as of {date}, from {companies}. Roles that close are removed after the daily check.",
+    "answerOpen": "{topic}: on {date}, SOJI lists {count, plural, one {# open remote role} other {# open remote roles}}.",
+    "answerPay": "The median listed pay is {median}/h, from {lowest} to {highest}.",
+    "answerPayNone": "None of them shows an hourly rate yet.",
+    "answerWorldwide": "{worldwide, plural, =0 {None of them accepts} one {# of them accepts} other {# of them accept}} applicants from any country.",
+    "answerClose": "Each listing is checked daily; pay is what it shows, not guaranteed earnings. Applying through SOJI is free.",
+    "qAnswer": "What does this page list right now?"
   },
   "liveFacts": {
     "title": "Live data on SOJI today",

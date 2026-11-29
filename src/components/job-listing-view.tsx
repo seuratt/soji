@@ -7,7 +7,7 @@ import { AlertCapture } from "@/components/alert-capture";
 import { Pagination } from "@/components/pagination";
 import { toCardData } from "@/lib/job-collections";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl } from "@/lib/seo";
-import { hubFacts, hubFaq, hubIntro, type HubT } from "@/lib/hub-intro";
+import { hubAnswer, hubFacts, hubFaq, hubIntro, type HubT } from "@/lib/hub-intro";
 
 type Job = Parameters<typeof toCardData>[0];
 
@@ -27,6 +27,7 @@ export async function JobListingView({
   pagination,
   totalCount,
   allJobs,
+  answerTopic,
 }: {
   locale: string;
   path: string;
@@ -45,6 +46,8 @@ export async function JobListingView({
   totalCount?: number;
   /** Every job of the collection (all pages): the data intro and FAQ are computed from it (traffic plan S6). */
   allJobs: Job[];
+  /** AI hubs: the searched form; turns on the 40–60 word answer block at the top, which also opens the FAQ (SEO-16). */
+  answerTopic?: string;
 }) {
   const t = await getTranslations({ locale, namespace: "browse" });
   const tf = await getTranslations({ locale, namespace: "listingFaq" });
@@ -52,7 +55,8 @@ export async function JobListingView({
   const page1 = (pagination?.page ?? 1) === 1;
   // Intro and FAQ come from the collection's own numbers; only the factual answers go into FAQPage markup.
   const facts = hubFacts(allJobs);
-  const dataFaq = hubFaq(facts, th, locale);
+  const answer = page1 && answerTopic ? hubAnswer(facts, th, locale, answerTopic) : null;
+  const dataFaq = [...(answer ? [{ q: th("qAnswer"), a: answer }] : []), ...hubFaq(facts, th, locale)];
   const faq = [...dataFaq, { q: tf("q4"), a: tf("a4") }];
   const faqJsonLd =
     page1 && dataFaq.length > 0
@@ -102,6 +106,7 @@ export async function JobListingView({
         <h1 className="font-display text-3xl font-semibold leading-tight text-text sm:text-4xl">
           {title}
         </h1>
+        {answer && <p className="mt-4 text-lg font-medium leading-relaxed text-text">{answer}</p>}
         <div className="mt-4 space-y-3 leading-relaxed text-text-muted">
           {shown.map((p, i) => (
             <p key={i}>{p}</p>

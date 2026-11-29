@@ -907,6 +907,8 @@
     "payRole": "Diese Stelle zahlt {pay}.",
     "payField": "Der Median der Stellen im Bereich {field} auf SOJI liegt bei {median}/h (n={n}, {date}).",
     "payPlatform": "Der Median der Stellen bei {platform} auf SOJI liegt bei {median}/h (n={n}, {date}).",
+    "payWorldCountry": "Der Median der Stellen im Bereich {area} {where} auf SOJI liegt bei {median} (n={n}, {date}).",
+    "payWorldRegion": "Der Median der Stellen im Bereich {area} auf SOJI ({region}) liegt bei {median} (n={n}, {date}).",
     "payLegendRole": "Diese Stelle",
     "payLegendMarket": "Mittlere Hälfte der angegebenen Bezahlung",
     "payLegendMedian": "Median",

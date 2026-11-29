@@ -23,6 +23,7 @@ import { visaHubPath } from "@/lib/world/visa-copy";
 import { CanApplyLive } from "@/components/job-extras/can-apply";
 import { TrustBlock } from "@/components/job-extras/trust-block";
 import { JobFaq } from "@/components/job-extras/job-faq";
+import { PayVsMarket } from "@/components/job-extras/pay-vs-market";
 
 export const dynamic = "force-dynamic";
 
@@ -102,7 +103,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
   // Who posted it and the job FAQ (SEO-12/13); the visitor's own country is answered in the browser (SEO-11).
   // Pay read from the description (SEO-23) when the board gives none, so the pay question can be answered.
   const payText = formatWorldSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, locale);
-  const extras = await careersJobExtras({ ...job, salary: job.salary ?? payText, ats }, locale);
+  const extras = await careersJobExtras({ ...job, salary: job.salary ?? payText, ats, world: job }, locale);
   const tx = await getTranslations({ locale, namespace: "jobExtras" });
   const officeCountry = job.workMode !== "remote" && job.country ? countryNames([job.country], locale)[0] : null;
 
@@ -162,6 +163,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
             )}
             <CanApplyLive locale={locale} section="world" slug={job.slug} />
           </section>
+          {extras.pay && <PayVsMarket locale={locale} {...extras.pay} />}
           {variants.length > 1 && (
             <section className="mt-6 rounded-2xl border border-line p-5">
               <h2 className="text-sm font-semibold text-text">{c.variantsTitle(variants.length)}</h2>

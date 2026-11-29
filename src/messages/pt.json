@@ -907,6 +907,8 @@
     "payRole": "Esta vaga paga {pay}.",
     "payField": "A mediana das vagas de {field} na SOJI é {median}/h (n={n}, {date}).",
     "payPlatform": "A mediana das vagas da {platform} na SOJI é {median}/h (n={n}, {date}).",
+    "payWorldCountry": "A mediana das vagas de {area} {where} na SOJI é {median} (n={n}, {date}).",
+    "payWorldRegion": "A mediana das vagas de {area} na SOJI ({region}) é {median} (n={n}, {date}).",
     "payLegendRole": "Esta vaga",
     "payLegendMarket": "Metade central do pagamento anunciado",
     "payLegendMedian": "Mediana",

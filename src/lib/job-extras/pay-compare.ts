@@ -49,7 +49,10 @@ export function payComparison(role: PayRole, index: Pick<PayIndex, "fields" | "p
 
 /** Positions (0–100 %) for the simple bar: the market's middle half, its median and the role's own range on one scale. */
 export function payBar(c: Pick<PayComparison, "low" | "high" | "stat">) {
-  const scale = Math.ceil((Math.max(c.high, c.stat.p75, c.stat.median) * 1.1) / 25) * 25 || 1;
+  const raw = Math.max(c.high, c.stat.p75, c.stat.median) * 1.1;
+  // Hourly pay rounds to $25 steps; yearly or monthly pay (Worldwide roles) to a round step of its size ($250,000, not $242,025).
+  const step = raw <= 500 ? 25 : 5 * 10 ** (Math.floor(Math.log10(raw)) - 1);
+  const scale = Math.ceil(raw / step) * step || 1;
   const pct = (n: number) => Math.min(100, Math.max(0, (n / scale) * 100));
   return {
     scale,

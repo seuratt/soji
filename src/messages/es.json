@@ -907,6 +907,8 @@
     "payRole": "Esta oferta paga {pay}.",
     "payField": "La mediana de las ofertas de {field} en SOJI es {median}/h (n={n}, {date}).",
     "payPlatform": "La mediana de las ofertas de {platform} en SOJI es {median}/h (n={n}, {date}).",
+    "payWorldCountry": "La mediana de las ofertas de {area} {where} en SOJI es {median} (n={n}, {date}).",
+    "payWorldRegion": "La mediana de las ofertas de {area} en SOJI ({region}) es {median} (n={n}, {date}).",
     "payLegendRole": "Esta oferta",
     "payLegendMarket": "Mitad central del pago anunciado",
     "payLegendMedian": "Mediana",

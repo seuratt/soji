@@ -1,12 +1,20 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { payBar, type PayComparison } from "@/lib/job-extras/pay-compare";
+import { formatWorldSalary } from "@/lib/world/filter-copy";
 
 /**
  * "Pay against the market" (SEO-10): the role's listed pay, the comparison sentence and a simple bar (market middle half,
  * its median, the role's own range). The caller passes null when there is no honest comparison, and nothing renders.
  */
-export async function PayVsMarket({ locale, comparison, pay, context }: { locale: string; comparison: PayComparison | null; pay: string | null; context: string | null }) {
+export async function PayVsMarket({ locale, comparison, pay, context, scale }: {
+  locale: string;
+  comparison: Pick<PayComparison, "low" | "high" | "stat"> | null;
+  pay: string | null;
+  context: string | null;
+  /** Worldwide roles: the bar is labelled in the role's own currency and period (default: hourly USD of the AI roles). */
+  scale?: { currency: string; period: string };
+}) {
   if (!comparison || !pay || !context) return null;
   const t = await getTranslations({ locale, namespace: "jobExtras" });
   const bar = payBar(comparison);
@@ -25,8 +33,8 @@ export async function PayVsMarket({ locale, comparison, pay, context }: { locale
           <div className="absolute h-2 rounded-full bg-accent" style={{ left: `${bar.role.left}%`, width: `${bar.role.width}%` }} />
         </div>
         <div className="flex justify-between text-[11px] tabular-nums text-text-muted">
-          <span>$0</span>
-          <span>${bar.scale}/h</span>
+          <span>{scale ? formatWorldSalary(0, 0, scale.currency, scale.period, locale)?.split(" / ")[0] : "$0"}</span>
+          <span>{scale ? formatWorldSalary(bar.scale, bar.scale, scale.currency, scale.period, locale) : `$${bar.scale}/h`}</span>
         </div>
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">

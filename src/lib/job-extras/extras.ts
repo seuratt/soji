@@ -9,6 +9,10 @@ import { formatDate, formatSalary } from "@/lib/utils";
 import { aiScope, codesScope, scopeNames } from "./apply-scope";
 import { payComparison, payContextText, type PayRole } from "./pay-compare";
 import { jobFaq, type JobFaqT } from "./job-faq";
+import { pickMarket, worldPayMarkets, type MarketRow } from "@/lib/world/pay-market";
+import { formatWorldSalary } from "@/lib/world/filter-copy";
+import { inCountry } from "@/lib/world/visa-copy";
+import { worldCopy } from "@/lib/world/copy";
 
 /**
  * Data for the job page extras (SEO-10..13), so the three job pages only render. Everything here comes from the job, the
@@ -71,14 +75,20 @@ export async function aiJobExtras(job: AiJob, locale: string) {
   };
 }
 
-type CareersJob = { title: string; company: string; countries: unknown; salary: string | null; ats: string; lastSeenAt: Date; workMode?: string; visa?: string | null };
+type CareersJob = {
+  title: string; company: string; countries: unknown; salary: string | null; ats: string; lastSeenAt: Date; workMode?: string; visa?: string | null;
+  /** Worldwide roles: the pay read from the posting (SEO-23) and where the role is, for "pay against the market". */
+  world?: MarketRow;
+};
 
 /**
- * Tech & Startups and Worldwide role pages. No pay comparison yet: these roles carry no parsed salary (0 rows with a salary on
- * 2026-11-29); the salary extraction of SEO-23 can feed PayVsMarket later.
+ * Tech & Startups and Worldwide role pages. Worldwide roles with pay read from the posting get "pay against the market" when
+ * a comparable market exists (same area, period and currency, in the country or else the region, n >= MIN_N; QA D2 F-3).
+ * Tech & Startups roles carry no pay yet, so they never show it.
  */
 export async function careersJobExtras(job: CareersJob, locale: string) {
   const t = await getTranslations({ locale, namespace: "jobExtras" });
+  const pay = job.world ? await worldPay(job.world, locale, t as unknown as JobFaqT).catch(() => null) : null;
   // A hybrid or on-site role names where the office is, not who may apply: no country question (Q-D2-4). The visa question
   // comes only from a clear positive signal in the posting (SEO-21).
   const scope = !job.workMode || job.workMode === "remote" ? codesScope(job.countries) : ({ kind: "unknown" } as const);
@@ -86,9 +96,33 @@ export async function careersJobExtras(job: CareersJob, locale: string) {
   const checked = formatDate(job.lastSeenAt, locale);
   return {
     trust: { kind: "careers" as const, company: job.company, ats: job.ats, checked },
+    pay,
     faq: [
-      ...jobFaq({ title: job.title, company: job.company, pay: job.salary?.trim() || null, scope, places, checked, apply: { kind: "careers", ats: job.ats } }, t as unknown as JobFaqT, listFormat(locale)),
+      ...jobFaq({ title: job.title, company: job.company, pay: job.salary?.trim() || null, payContext: pay?.context ?? null, scope, places, checked, apply: { kind: "careers", ats: job.ats } }, t as unknown as JobFaqT, listFormat(locale)),
       ...(job.visa === "yes" ? [{ q: t("faqVisaQ"), a: t("faqVisaA", { company: job.company }) }] : []),
     ],
+  };
+}
+
+/**
+ * The pay block of a Worldwide role: its range and the comparable market median, both in the role's currency and period
+ * ("This role pays $120,000–$150,000 / year. The median for Engineering roles in Germany on SOJI is €85,000 / year…").
+ */
+async function worldPay(role: MarketRow, locale: string, t: JobFaqT) {
+  const { markets, asOf } = await worldPayMarkets();
+  const m = pickMarket(markets, role);
+  if (!m || role.salaryMin === null) return null;
+  const fmt = (n: number) => formatWorldSalary(n, n, role.salaryCurrency, role.salaryPeriod, locale)!;
+  const c = worldCopy(locale);
+  const values = { area: c.areas[role.area] ?? role.area, median: fmt(m.stat.median), n: m.stat.n, date: formatDate(asOf, locale) };
+  const context = m.place.kind === "country"
+    ? t("payWorldCountry", { ...values, where: inCountry(m.place.code, locale) })
+    : t("payWorldRegion", { ...values, region: c.regions[m.place.code] ?? m.place.code });
+  return {
+    comparison: { low: role.salaryMin, high: role.salaryMax ?? role.salaryMin, stat: m.stat },
+    pay: formatWorldSalary(role.salaryMin, role.salaryMax, role.salaryCurrency, role.salaryPeriod, locale),
+    context,
+    /** The bar's end label in the role's own currency and period, instead of the AI roles' hourly dollars. */
+    scale: { currency: role.salaryCurrency!, period: role.salaryPeriod! },
   };
 }

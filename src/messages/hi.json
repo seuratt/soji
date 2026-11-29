@@ -907,6 +907,8 @@
     "payRole": "यह रोल {pay} देता है।",
     "payField": "SOJI पर {field} रोल्स का मीडियन {median}/h है (n={n}, {date})।",
     "payPlatform": "SOJI पर {platform} रोल्स का मीडियन {median}/h है (n={n}, {date})।",
+    "payWorldCountry": "SOJI पर {where} {area} रोल्स का मीडियन {median} है (n={n}, {date})।",
+    "payWorldRegion": "SOJI पर {area} रोल्स ({region}) का मीडियन {median} है (n={n}, {date})।",
     "payLegendRole": "यह रोल",
     "payLegendMarket": "बताए गए भुगतान का बीच का आधा हिस्सा",
     "payLegendMedian": "मीडियन",

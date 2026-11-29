@@ -907,6 +907,8 @@
     "payRole": "Ce poste paie {pay}.",
     "payField": "La médiane des postes {field} sur SOJI est de {median}/h (n={n}, {date}).",
     "payPlatform": "La médiane des postes {platform} sur SOJI est de {median}/h (n={n}, {date}).",
+    "payWorldCountry": "La médiane des postes {area} {where} sur SOJI est de {median} (n={n}, {date}).",
+    "payWorldRegion": "La médiane des postes {area} sur SOJI ({region}) est de {median} (n={n}, {date}).",
     "payLegendRole": "Ce poste",
     "payLegendMarket": "Moitié centrale des rémunérations affichées",
     "payLegendMedian": "Médiane",

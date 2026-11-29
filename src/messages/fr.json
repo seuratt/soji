@@ -769,7 +769,9 @@
     "metaDescriptionNoHourly": "{count, plural, one {# offre ouverte} other {# offres ouvertes}} : {name}. Vérifié chaque jour, gratuit.",
     "howAiHub": "Chaque offre renvoie à une description complète avec les exigences, la rémunération et la façon de postuler. Une offre apparaît ici quand son titre ou son résumé mentionne ce domaine, et les nouvelles sont ajoutées dès leur ouverture.",
     "techTitle": "Plus d'offres d'entraînement d'IA dans des laboratoires d'IA et entreprises tech",
-    "techIntro": "{count, plural, one {# offre d'entraînement d'IA à distance} other {# offres d'entraînement d'IA à distance}} dans ce domaine, lues sur les sites carrières des entreprises (Tech & Startups). Vous postulez sur le site de l'entreprise."
+    "techIntro": "{count, plural, one {# offre d'entraînement d'IA à distance} other {# offres d'entraînement d'IA à distance}} dans ce domaine, lues sur les sites carrières des entreprises (Tech & Startups). Vous postulez sur le site de l'entreprise.",
+    "metaAiHub": "{form} : {count, plural, =0 {aucune offre ouverte} one {# offre à distance ouverte} other {# offres à distance ouvertes}} sur SOJI{pay}.",
+    "metaAiHubPay": ", taux affiché de {min} à {max}/h"
   },
   "alertCapture": {
     "eyebrow": "Alertes hebdomadaires",
@@ -1158,7 +1160,7 @@
   },
   "payCountry": {
     "eyebrow": "Rémunération par pays",
-    "metaTitle": "Salaire d'un entraîneur d'IA {where} — taux horaire réel",
+    "metaTitle": "Entraîneur d'IA {where} : salaire horaire réel",
     "h1": "Salaire d'un entraîneur d'IA {where} : taux horaire réel de {open, plural, one {# offre ouverte} other {# offres ouvertes}}",
     "metaDescription": "Offres d'entraînement d'IA à distance pour les candidats {where} : médiane {median}/h, fourchette {low}–{high}/h, sur {priced} offres avec taux. Taux affichés.",
     "metaDescriptionFew": "{open, plural, =0 {Aucune offre d'entraînement d'IA} one {# offre d'entraînement d'IA} other {# offres d'entraînement d'IA}} sur SOJI pour les candidats {where}. Trop peu affichent un taux horaire pour une médiane. Voir le Pay Index de SOJI.",
@@ -1190,7 +1192,7 @@
   "glossary": {
     "eyebrow": "Glossaire",
     "indexTitle": "Glossaire de l'entraînement d'IA : les termes des offres d'entraînement d'IA",
-    "indexMetaTitle": "Glossaire de l'entraînement d'IA : RLHF, red teaming, grilles et plus",
+    "indexMetaTitle": "Glossaire de l'entraînement d'IA : RLHF et red teaming",
     "indexIntro": "Des définitions simples des mots des offres d'entraînement d'IA, à quoi ressemble le travail, et les offres ouvertes sur SOJI qui utilisent chaque terme.",
     "indexMeta": "Définitions simples du RLHF, du red teaming, du SFT, des grilles, des golden sets et d'autres termes des offres d'entraînement d'IA, avec les offres concernées.",
     "titleSuffix": "",
@@ -1208,7 +1210,7 @@
   },
   "payReport": {
     "eyebrow": "Rapport mensuel",
-    "title": "Rapport sur la rémunération de l'entraînement d'IA — {month}",
+    "title": "Rémunération de l'entraînement d'IA — {month}",
     "previewBanner": "Aperçu avec des données jusqu'au {date}. Ce n'est pas l'édition finale : le rapport de {month} est généré après la clôture du mois.",
     "summary": "En {month}, {open, plural, one {# offre d'entraînement d'IA était ouverte} other {# offres d'entraînement d'IA étaient ouvertes}} sur SOJI lors de la création de ce rapport ; {newRoles} ont été ajoutées et {closed} fermées pendant le mois. {priced} affichent un taux horaire : la médiane est de {median} de l'heure et la fourchette typique {low}–{high}.",
     "summaryNoPay": "En {month}, {open, plural, one {# offre d'entraînement d'IA était ouverte} other {# offres d'entraînement d'IA étaient ouvertes}} sur SOJI lors de la création de ce rapport ; {newRoles} ont été ajoutées et {closed} fermées pendant le mois. Moins de {min} affichent un taux horaire, donc aucune médiane n'est publiée.",
@@ -1236,7 +1238,7 @@
     "m3": "Les nouvelles offres ont été publiées pendant le mois ; les offres fermées ont été archivées ou ont expiré pendant le mois.",
     "m4": "Taux affichés, pas des gains garantis.",
     "indexTitle": "Rapports sur la rémunération de l'entraînement d'IA",
-    "indexMetaTitle": "Rapports sur la rémunération de l'entraînement d'IA — données mensuelles SOJI",
+    "indexMetaTitle": "Rapports mensuels : rémunération de l'entraînement d'IA",
     "indexIntro": "Un instantané daté par mois de ce que paient les offres d'entraînement d'IA sur SOJI, par domaine, plateforme et pays du candidat, avec les données en CSV.",
     "indexEmpty": "Le premier rapport mensuel est publié après la clôture de son mois.",
     "previewLabel": "aperçu",

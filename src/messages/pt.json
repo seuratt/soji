@@ -769,7 +769,9 @@
     "metaDescriptionNoHourly": "{count, plural, one {# vaga aberta} other {# vagas abertas}}: {name}. Verificado todos os dias, grátis.",
     "howAiHub": "Cada anúncio liga a uma descrição completa com requisitos, pagamento e forma de candidatura. Uma vaga aparece aqui quando o título ou o resumo menciona esta área, e as vagas novas entram à medida que abrem.",
     "techTitle": "Mais vagas de treino de IA em laboratórios de IA e empresas tech",
-    "techIntro": "{count, plural, one {# vaga remota de treino de IA} other {# vagas remotas de treino de IA}} nesta área, lidas nos sites de carreiras das próprias empresas (Tech & Startups). A candidatura é feita no site da empresa."
+    "techIntro": "{count, plural, one {# vaga remota de treino de IA} other {# vagas remotas de treino de IA}} nesta área, lidas nos sites de carreiras das próprias empresas (Tech & Startups). A candidatura é feita no site da empresa.",
+    "metaAiHub": "{form}: {count, plural, =0 {nenhuma vaga remota aberta} one {# vaga remota aberta} other {# vagas remotas abertas}} na SOJI{pay}.",
+    "metaAiHubPay": ", pagamento anunciado de {min} a {max}/h"
   },
   "alertCapture": {
     "eyebrow": "Alertas semanais",
@@ -1190,7 +1192,7 @@
   "glossary": {
     "eyebrow": "Glossário",
     "indexTitle": "Glossário do treino de IA: os termos das vagas de treino de IA",
-    "indexMetaTitle": "Glossário do treino de IA: RLHF, red teaming, rubricas e mais",
+    "indexMetaTitle": "Glossário do treino de IA: RLHF, red teaming e mais",
     "indexIntro": "Definições simples das palavras que aparecem nos anúncios de vagas de treino de IA, como é o trabalho e as vagas abertas na SOJI que usam cada termo.",
     "indexMeta": "Definições simples de RLHF, red teaming, SFT, rubricas, golden sets e outros termos das vagas de treino de IA, com as vagas abertas que usam cada um.",
     "titleSuffix": "",
@@ -1236,8 +1238,8 @@
     "m3": "As vagas novas foram publicadas durante o mês; as fechadas foram arquivadas ou expiraram durante o mês.",
     "m4": "Valores anunciados, não ganhos garantidos.",
     "indexTitle": "Relatórios de pagamentos do treino de IA",
-    "indexMetaTitle": "Relatórios de pagamentos do treino de IA — dados mensais da SOJI",
-    "indexIntro": "Uma fotografia datada por mês do que pagam as vagas de treino de IA na SOJI, por área, plataforma e país do candidato, com os dados em CSV.",
+    "indexMetaTitle": "Relatórios de pagamentos do treino de IA: dados mensais",
+    "indexIntro": "Uma fotografia datada por mês do que pagam as vagas remotas de treino de IA na SOJI, por área, plataforma e país do candidato, com os dados em CSV.",
     "indexEmpty": "O primeiro relatório mensal é publicado depois de o seu mês fechar.",
     "previewLabel": "pré-visualização",
     "datasetName": "Relatório de pagamentos do treino de IA da SOJI, {month}",

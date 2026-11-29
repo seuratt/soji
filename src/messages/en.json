@@ -769,7 +769,9 @@
     "metaDescriptionNoHourly": "{count, plural, one {# open role} other {# open roles}}: {name}. Checked daily, free.",
     "howAiHub": "Each listing links to a full description with requirements, pay and how to apply. A role appears here when its title or summary mentions this field, and new roles are added as they open.",
     "techTitle": "More AI training roles at AI labs and tech companies",
-    "techIntro": "{count, plural, one {# remote AI training role} other {# remote AI training roles}} in this field, read from the companies' own career sites (Tech & Startups). You apply on the company's site."
+    "techIntro": "{count, plural, one {# remote AI training role} other {# remote AI training roles}} in this field, read from the companies' own career sites (Tech & Startups). You apply on the company's site.",
+    "metaAiHub": "{form}: {count, plural, one {# open remote role} other {# open remote roles}} on SOJI{pay}.",
+    "metaAiHubPay": ", listed pay {min}–{max}/h"
   },
   "alertCapture": {
     "eyebrow": "Weekly alerts",
@@ -1236,8 +1238,8 @@
     "m3": "New roles were published during the month; closed roles were archived or expired during the month.",
     "m4": "Listed pay, not guaranteed earnings.",
     "indexTitle": "AI training pay reports",
-    "indexMetaTitle": "AI training pay reports — monthly data from SOJI",
-    "indexIntro": "One dated snapshot per month of what AI training roles on SOJI pay, by field, platform and applicant country, with the data as CSV.",
+    "indexMetaTitle": "AI training pay reports: monthly data",
+    "indexIntro": "One dated snapshot per month of what remote AI training roles on SOJI pay, by field, platform and applicant country, with the data as a free CSV.",
     "indexEmpty": "The first monthly report is published after its month closes.",
     "previewLabel": "preview",
     "datasetName": "SOJI AI training pay report, {month}",

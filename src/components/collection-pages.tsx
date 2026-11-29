@@ -6,6 +6,7 @@ import { JobListingView } from "@/components/job-listing-view";
 import { JobCard } from "@/components/job-card";
 import { getCategoryCollection, getCompanyCollection, getRoleCollection, getRoleEntries, payParts } from "@/lib/job-collections";
 import { pickLoc } from "@/lib/job-roles";
+import { clipWords } from "@/lib/job-meta";
 import { companyIntro, pick } from "@/lib/job-taxonomy";
 import { PAGE_SIZE, parsePage, slicePage, totalPagesFor } from "@/lib/pagination";
 import { localizedPath, pageAlternates } from "@/lib/seo";
@@ -131,9 +132,13 @@ export async function roleMetadata(locale: string, role: string, page: number): 
   return {
     title: (form ? hubTitle(form, locale) : headline ?? t("metaTitle", { name })) + suffix,
     // Hourly pay (range and "hourly pay shown") is mentioned only when every listed role shows hourly USD pay.
-    description: everyRoleShowsHourlyPay(data.jobs) && data.tech.length === 0
-      ? t("metaDescription", { count: data.stats.count, name, pay: pay ? `${tb("payRange", pay)} ` : "" })
-      : t("metaDescriptionNoHourly", { count: total, name }),
+    // AI training hubs: count, listed pay when there is any, then what the work is, cut on a word at 160 characters (QA FINAL_1
+    // FQ-4); no "checked daily" claim.
+    description: form
+      ? clipWords(`${t("metaAiHub", { form, count: total, pay: pay ? t("metaAiHubPay", pay) : "" })} ${pickLoc(data.role.intro, locale)}`, 160)
+      : everyRoleShowsHourlyPay(data.jobs) && data.tech.length === 0
+        ? t("metaDescription", { count: data.stats.count, name, pay: pay ? `${tb("payRange", pay)} ` : "" })
+        : t("metaDescriptionNoHourly", { count: total, name }),
     alternates: pageAlternates(locale, withPage(`jobs/role/${role}`, page)),
     robots: data.indexable ? undefined : { index: false, follow: true },
   };

@@ -769,7 +769,9 @@
     "metaDescriptionNoHourly": "{count, plural, one {# offene Stelle} other {# offene Stellen}}: {name}. Täglich geprüft, kostenlos.",
     "howAiHub": "Jede Anzeige führt zu einer vollständigen Beschreibung mit Anforderungen, Bezahlung und Bewerbungsweg. Eine Stelle erscheint hier, wenn Titel oder Zusammenfassung diesen Bereich nennen; neue Stellen kommen hinzu, sobald sie öffnen.",
     "techTitle": "Weitere KI-Training-Stellen bei KI-Laboren und Tech-Firmen",
-    "techIntro": "{count, plural, one {# remote KI-Training-Stelle} other {# remote KI-Training-Stellen}} in diesem Bereich, gelesen auf den Karriereseiten der Unternehmen (Tech & Startups). Sie bewerben sich auf der Seite des Unternehmens."
+    "techIntro": "{count, plural, one {# remote KI-Training-Stelle} other {# remote KI-Training-Stellen}} in diesem Bereich, gelesen auf den Karriereseiten der Unternehmen (Tech & Startups). Sie bewerben sich auf der Seite des Unternehmens.",
+    "metaAiHub": "{form}: {count, plural, one {# offene Remote-Stelle} other {# offene Remote-Stellen}} auf SOJI{pay}.",
+    "metaAiHubPay": ", angegebener Lohn {min}–{max}/h"
   },
   "alertCapture": {
     "eyebrow": "Wöchentliche Alerts",
@@ -1158,7 +1160,7 @@
   },
   "payCountry": {
     "eyebrow": "Bezahlung nach Land",
-    "metaTitle": "KI-Trainer-Gehalt {where} — echter Stundenlohn",
+    "metaTitle": "KI-Trainer-Gehalt {where}: Stundenlohn",
     "h1": "KI-Trainer-Gehalt {where}: echter Stundenlohn aus {open, plural, one {# offenen Stelle} other {# offenen Stellen}}",
     "metaDescription": "Remote KI-Training-Stellen für Bewerber {where}: Medianlohn {median}/h, typisch {low}–{high}/h, aus {priced} Stellen auf SOJI mit angegebenem Stundenlohn.",
     "metaDescriptionFew": "{open, plural, =0 {Keine remote KI-Training-Stelle} one {# remote KI-Training-Stelle} other {# remote KI-Training-Stellen}} auf SOJI für Bewerber {where}. Zu wenige nennen einen Stundenlohn für einen Median. Siehe Stellen, Pay Index.",
@@ -1190,7 +1192,7 @@
   "glossary": {
     "eyebrow": "Glossar",
     "indexTitle": "KI-Training-Glossar: die Begriffe aus KI-Training-Jobs",
-    "indexMetaTitle": "KI-Training-Glossar: RLHF, Red Teaming, Bewertungsschemata und mehr",
+    "indexMetaTitle": "KI-Training-Glossar: RLHF, Red Teaming und mehr",
     "indexIntro": "Einfache Erklärungen der Begriffe aus Stellenanzeigen im KI-Training, wie die Arbeit aussieht und welche offenen Stellen auf SOJI den Begriff verwenden.",
     "indexMeta": "Einfache Erklärungen zu RLHF, Red Teaming, SFT, Bewertungsschemata, Golden Sets und anderen Begriffen aus KI-Training-Jobs, mit passenden offenen Stellen.",
     "titleSuffix": "",
@@ -1236,7 +1238,7 @@
     "m3": "Neue Stellen wurden im Monat veröffentlicht; geschlossene wurden im Monat archiviert oder sind abgelaufen.",
     "m4": "Angegebene Sätze, keine garantierten Einnahmen.",
     "indexTitle": "Berichte zur Bezahlung im KI-Training",
-    "indexMetaTitle": "Berichte zur Bezahlung im KI-Training — Monatsdaten von SOJI",
+    "indexMetaTitle": "Berichte zur Bezahlung im KI-Training: Monatsdaten",
     "indexIntro": "Ein datierter Schnappschuss pro Monat, was KI-Training-Stellen auf SOJI zahlen, nach Bereich, Plattform und Land der Bewerber, mit den Daten als CSV.",
     "indexEmpty": "Der erste Monatsbericht erscheint nach dem Ende seines Monats.",
     "previewLabel": "Vorschau",

@@ -769,7 +769,9 @@
     "metaDescriptionNoHourly": "{count, plural, one {# oferta abierta} other {# ofertas abiertas}}: {name}. Verificado a diario, gratis.",
     "howAiHub": "Cada anuncio enlaza a una descripción completa con requisitos, pago y cómo postularse. Una oferta aparece aquí cuando su título o resumen menciona esta área, y las nuevas se añaden a medida que abren.",
     "techTitle": "Más ofertas de entrenamiento de IA en laboratorios de IA y empresas tech",
-    "techIntro": "{count, plural, one {# oferta remota de entrenamiento de IA} other {# ofertas remotas de entrenamiento de IA}} en esta área, leídas en las webs de empleo de las propias empresas (Tech & Startups). Te postulas en la web de la empresa."
+    "techIntro": "{count, plural, one {# oferta remota de entrenamiento de IA} other {# ofertas remotas de entrenamiento de IA}} en esta área, leídas en las webs de empleo de las propias empresas (Tech & Startups). Te postulas en la web de la empresa.",
+    "metaAiHub": "{form}: {count, plural, one {# oferta remota abierta} other {# ofertas remotas abiertas}} en SOJI{pay}.",
+    "metaAiHubPay": ", pago publicado de {min} a {max}/h"
   },
   "alertCapture": {
     "eyebrow": "Alertas semanales",
@@ -1190,7 +1192,7 @@
   "glossary": {
     "eyebrow": "Glosario",
     "indexTitle": "Glosario del entrenamiento de IA: los términos de las ofertas de entrenamiento de IA",
-    "indexMetaTitle": "Glosario del entrenamiento de IA: RLHF, red teaming, rúbricas y más",
+    "indexMetaTitle": "Glosario de entrenamiento de IA: RLHF, red teaming y más",
     "indexIntro": "Definiciones sencillas de las palabras que aparecen en las ofertas de entrenamiento de IA, cómo es el trabajo y las ofertas abiertas en SOJI que usan cada término.",
     "indexMeta": "Definiciones sencillas de RLHF, red teaming, SFT, rúbricas, golden sets y otros términos de las ofertas de entrenamiento de IA, con las ofertas que los usan.",
     "titleSuffix": "",
@@ -1236,7 +1238,7 @@
     "m3": "Las ofertas nuevas se publicaron durante el mes; las cerradas se archivaron o caducaron durante el mes.",
     "m4": "Pago publicado, no ganancias garantizadas.",
     "indexTitle": "Informes de pagos del entrenamiento de IA",
-    "indexMetaTitle": "Informes de pagos del entrenamiento de IA — datos mensuales de SOJI",
+    "indexMetaTitle": "Informes de pagos del entrenamiento de IA: datos mensuales",
     "indexIntro": "Una foto fechada por mes de lo que pagan las ofertas de entrenamiento de IA en SOJI, por área, plataforma y país del candidato, con los datos en CSV.",
     "indexEmpty": "El primer informe mensual se publica cuando cierra su mes.",
     "previewLabel": "vista previa",

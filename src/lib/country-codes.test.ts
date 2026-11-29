@@ -47,3 +47,19 @@ describe("backfill of stored rows", () => {
     expect(repairRow({ countries: ["worldwide"], regions: ",WW,", variants: [{ countries: ["SU"] }] })?.variants).toEqual([{ countries: ["RU"] }]);
   });
 });
+
+describe("names Intl does not return (QA FINAL_1 FQ-1)", () => {
+  it.each([
+    ["Trinidad and Tobago", "TT"], ["Bosnia and Herzegovina", "BA"], ["Antigua and Barbuda", "AG"], ["São Tomé and Príncipe", "ST"],
+    ["Turkey", "TR"], ["Türkiye", "TR"], ["Czech Republic", "CZ"], ["Czechia", "CZ"], ["Hong Kong", "HK"], ["South Korea", "KR"],
+    ["Republic of Korea", "KR"], ["Ivory Coast", "CI"], ["Côte d'Ivoire", "CI"], ["Cote d’Ivoire", "CI"], ["UAE", "AE"], ["USA", "US"],
+    ["Vietnam", "VN"], ["Viet Nam", "VN"], ["Russia", "RU"], ["Russian Federation", "RU"], ["The Netherlands", "NL"], ["England", "GB"],
+    ["Myanmar", "MM"], ["Saint Lucia", "LC"], ["The Philippines", "PH"], ["The Gambia", "GM"],
+  ])("%s → %s", (name, code) => {
+    expect(countryCode(name)).toBe(code);
+  });
+  it("a name with 'and' stays one country in location lists", () => {
+    expect(describeLocation("Trinidad and Tobago or Jamaica", true, "en").countries).toEqual(["Trinidad and Tobago", "Jamaica"]);
+    expect(openToCountry({ location: "Turkey, Czech Republic", remote: true }, "CZ")).toBe(true);
+  });
+});

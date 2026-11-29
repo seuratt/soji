@@ -10,6 +10,7 @@ import { worldEnabled } from "@/lib/world/db";
 import { openWorldCount } from "@/lib/world/queries";
 import { PAY_COUNTRIES, payByCountry, usd } from "@/lib/pay-index";
 import { GLOSSARY } from "@/lib/glossary";
+import { listPayReports } from "@/lib/pay-report";
 
 // Built at request time (needs the DB); cached at the edge for an hour.
 export const dynamic = "force-dynamic";
@@ -77,6 +78,12 @@ export async function GET(request: Request) {
     for (const { c, pay } of countryPay) {
       lines.push(`- [${new Intl.DisplayNames(["en"], { type: "region" }).of(c.iso)}](${SITE_URL}/pay/${c.slug}): median ${usd(pay.overall!.median)}/hour from ${pay.overall!.n} open roles with hourly pay that accept applicants there`);
     }
+    lines.push("");
+  }
+  const reports = (await listPayReports().catch(() => [])).filter((r) => !r.preview);
+  if (reports.length) {
+    lines.push("## Monthly AI training pay reports");
+    for (const r of reports) lines.push(`- [AI training pay report, ${r.month}](${SITE_URL}/reports/ai-training-pay/${r.month}): dated snapshot by field, platform and applicant country; CSV at ${SITE_URL}/feed/pay-report/${r.month}.csv (CC BY 4.0)`);
     lines.push("");
   }
   lines.push("## Glossary");

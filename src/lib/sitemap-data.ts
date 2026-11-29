@@ -21,6 +21,7 @@ import { WORLD_LIST_INDEXED } from "@/lib/world/copy";
 import { worldLastChecked } from "@/lib/world/queries";
 import { PAY_COUNTRIES, payByCountry } from "@/lib/pay-index";
 import { GLOSSARY, rolesUsing } from "@/lib/glossary";
+import { listPayReports } from "@/lib/pay-report";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 type Entry = SitemapEntry;
@@ -166,6 +167,13 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   // Glossary (SEO-27): the index and every term, in every language (static definitions).
   out.push(...entries("glossary", { changeFrequency: "monthly", priority: 0.6 }));
   for (const t of GLOSSARY) out.push(...entries(`glossary/${t.slug}`, { lastModified: latest(rolesUsing(t, jobs).map((j) => j.updatedAt)), changeFrequency: "weekly", priority: 0.6 }));
+
+  // Monthly pay reports (SEO-31): final editions only (a local preview is noindex), and the index once one exists.
+  const reports = (await listPayReports()).filter((r) => !r.preview);
+  if (reports.length) {
+    out.push(...entries("reports", { lastModified: new Date(reports[0].asOf), changeFrequency: "monthly", priority: 0.6 }));
+    for (const r of reports) out.push(...entries(`reports/ai-training-pay/${r.month}`, { lastModified: new Date(r.asOf), changeFrequency: "yearly", priority: 0.6 }));
+  }
 
   // Tech & Startups (spec §9/§15): only while the section is public. Listing in EN/PT/ES; role pages in English with a real description.
   if ((await getTechSettings()).publicOn) {

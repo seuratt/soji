@@ -21,9 +21,12 @@ export const FACT_ARTICLES: Record<string, string[]> = {
 /** Articles about the platforms in the running merge/control tests (until 24/12) are never changed. */
 const UNDER_TEST = /alignerr|handshake|outlier|data-?annotation|prolific|remotasks/;
 
+/** True for an article in the running merge/control tests: its content and byline stay as they are until 24/12. */
+export const articleUnderTest = (slug: string) => UNDER_TEST.test(slug);
+
 /** Platforms whose live data the article shows (empty = no block). Only platforms SOJI lists roles for. */
 export function factPlatformsFor(slug: string): Platform[] {
-  if (UNDER_TEST.test(slug)) return [];
+  if (articleUnderTest(slug)) return [];
   return (FACT_ARTICLES[slug] ?? [])
     .map((id) => PLATFORMS.find((p) => p.id === id))
     .filter((p): p is Platform => !!p?.company);

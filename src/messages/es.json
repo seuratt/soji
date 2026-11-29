@@ -249,6 +249,18 @@
     "numMedian": "Pago mediano anunciado ({n} vacantes)",
     "numSubscribers": "Suscriptores"
   },
+  "author": {
+    "metaTitle": "Pedro Serra, fundador de SOJI",
+    "metaDescription": "Pedro Serra fundó SOJI, el portal independiente de empleos remotos de entrenamiento de IA y trabajo experto. Revisa las ofertas, el Índice de pagos y las guías.",
+    "role": "Fundador, SOJI",
+    "bio1": "Pedro Serra fundó SOJI, un portal de empleo independiente para trabajo remoto de entrenamiento de IA y trabajo experto pagado por hora.",
+    "bio2": "Decide qué plataformas lista SOJI, revisa los datos de pago detrás del Índice de pagos y edita cada guía del blog antes de publicarla. Cuando un dato no se puede comprobar en una oferta o en una fuente pública, se queda fuera.",
+    "methodLink": "Cómo revisa SOJI las ofertas",
+    "articlesTitle": "Guías de Pedro",
+    "articlesNone": "Todavía no hay guías en este idioma.",
+    "by": "Por",
+    "reviewed": "Revisado el {date}"
+  },
   "legal": {
     "privacyTitle": "Política de privacidad",
     "privacyUpdated": "Última actualización: noviembre de 2026",

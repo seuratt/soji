@@ -249,6 +249,18 @@
     "numMedian": "Median listed pay ({n} roles)",
     "numSubscribers": "Subscribers"
   },
+  "author": {
+    "metaTitle": "Pedro Serra, founder of SOJI",
+    "metaDescription": "Pedro Serra founded SOJI, the independent board for remote AI training and expert jobs. He reviews the listings, the Pay Index and the guides.",
+    "role": "Founder, SOJI",
+    "bio1": "Pedro Serra founded SOJI, an independent job board for remote AI training and expert work paid by the hour.",
+    "bio2": "He decides which platforms SOJI lists, reviews the pay data behind the Pay Index and edits every guide on the blog before it is published. When a fact cannot be checked against a listing or a public source, it stays out.",
+    "methodLink": "How SOJI checks listings",
+    "articlesTitle": "Guides by Pedro",
+    "articlesNone": "No guides in this language yet.",
+    "by": "By",
+    "reviewed": "Reviewed {date}"
+  },
   "legal": {
     "privacyTitle": "Privacy policy",
     "privacyUpdated": "Last updated: November 2026",

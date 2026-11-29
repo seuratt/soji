@@ -249,6 +249,18 @@
     "numMedian": "Mittlere genannte Bezahlung ({n} Stellen)",
     "numSubscribers": "Abonnenten"
   },
+  "author": {
+    "metaTitle": "Pedro Serra, Gründer von SOJI",
+    "metaDescription": "Pedro Serra hat SOJI gegründet, die unabhängige Jobbörse für Remote-Jobs im KI-Training und für Fachleute. Er prüft die Anzeigen, den Gehaltsindex und die Ratgeber.",
+    "role": "Gründer, SOJI",
+    "bio1": "Pedro Serra hat SOJI gegründet, eine unabhängige Jobbörse für Remote-Arbeit im KI-Training und für Fachleute, bezahlt nach Stunden.",
+    "bio2": "Er entscheidet, welche Plattformen SOJI listet, prüft die Bezahlungsdaten hinter dem Gehaltsindex und redigiert jeden Ratgeber im Blog vor der Veröffentlichung. Was sich nicht an einer Anzeige oder einer öffentlichen Quelle prüfen lässt, bleibt draußen.",
+    "methodLink": "Wie SOJI Anzeigen prüft",
+    "articlesTitle": "Ratgeber von Pedro",
+    "articlesNone": "Noch keine Ratgeber in dieser Sprache.",
+    "by": "Von",
+    "reviewed": "Geprüft am {date}"
+  },
   "legal": {
     "privacyTitle": "Datenschutzerklärung",
     "privacyUpdated": "Zuletzt aktualisiert: November 2026",

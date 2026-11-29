@@ -39,6 +39,9 @@ async function countCached(where: Prisma.WorldJobWhereInput) {
   return n;
 }
 
+/** Open roles in the whole section, from the same 5-minute cache as the unfiltered list (so both show one number). */
+export const openWorldCount = () => countCached(worldWhere({ q: "" }));
+
 export async function listWorldJobs(f: WorldFilters, page: number) {
   const where = worldWhere(f);
   const [total, jobs] = await Promise.all([

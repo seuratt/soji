@@ -27,6 +27,9 @@ export async function listTechJobs(f: TechFilters, page: number) {
   return { total, jobs, totalPages: Math.max(1, Math.ceil(total / TECH_PAGE_SIZE)) };
 }
 
+/** Open roles in the whole section (the number the unfiltered list shows). */
+export const openTechCount = () => prisma.techJob.count({ where: { closedAt: null } });
+
 /** Regions the traffic plan puts first (P1, 25/11): SOJI's public is mostly outside the US. Lower = shown first. */
 export const HIGHLIGHT_REGIONS = ["WW", "LATAM", "EU"] as const;
 

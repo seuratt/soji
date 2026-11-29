@@ -174,6 +174,13 @@ export async function runMigrations(): Promise<MigrationResult> {
       () => tableExists("PayReport"),
       "CREATE TABLE `PayReport` (`month` VARCHAR(7) NOT NULL, `data` JSON NOT NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), PRIMARY KEY (`month`)) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
     );
+    // QA FINAL_2 F-1: Tech & Startups rows saved with old ISO codes (FX for France, SU, YU…) get the current ones. Idempotent:
+    // once no row has an old code this is one scan that changes nothing.
+    if (await tableExists("TechJob")) {
+      const { backfillCountryCodes } = await import("@/lib/country-backfill");
+      const n = await backfillCountryCodes(prisma, "TechJob");
+      (n ? applied : skipped).push(`TechJob country codes${n ? ` (${n} rows)` : ""}`);
+    }
     // SOJI Academy: whole tables, each created together with its foreign keys.
     for (const t of ACADEMY_TABLES) {
       if (await tableExists(t.table)) {

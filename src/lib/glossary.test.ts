@@ -65,3 +65,16 @@ it("term names are lower case inside a sentence, except acronyms and German noun
   expect(termInSentence("SFT (ajuste fino supervisionado)", "pt")).toBe("SFT");
   expect(termInSentence("Datenannotation", "de")).toBe("Datenannotation");
 });
+
+it("no non-AI senses of annotate or rater (QA FINAL_1 FQ-6)", () => {
+  const job = (title: string, summary = "") => ({ translations: [{ locale: "en", title, summary }] });
+  const hits = (slug: string, title: string, summary = "") => rolesUsing(getGlossaryTerm(slug)!, [job(title, summary)]).length === 1;
+  expect(hits("data-annotation", "Research Assistant", "Prepare an annotated bibliography")).toBe(false);
+  expect(hits("ai-evaluator", "Film Rater")).toBe(false);
+  expect(hits("ai-evaluator", "Credit Rater", "rate corporate credit")).toBe(false);
+  expect(hits("ai-evaluator", "Search Quality Rater")).toBe(false);
+  expect(hits("search-quality-rater", "Search Quality Rater")).toBe(true);
+  expect(hits("data-annotation", "Image Annotator")).toBe(true);
+  expect(hits("data-annotation", "Generalist", "Annotate images for a vision model")).toBe(true);
+  expect(hits("ai-evaluator", "AI Rater")).toBe(true);
+});

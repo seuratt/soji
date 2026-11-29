@@ -1,3 +1,4 @@
+import { canonicalCode, storedCodesOf } from "@/lib/location";
 import type { Prisma } from "@/generated/prisma-world";
 import { wdb } from "./db";
 import { gunz, WORK_MODES, type WorkMode } from "./store";
@@ -22,7 +23,8 @@ export function worldWhere(f: WorldFilters): Prisma.WorldJobWhereInput {
   return {
     closedAt: null,
     ...(f.mode && { workMode: f.mode }),
-    ...(f.country && { country: f.country }),
+    // Rows not yet backfilled may still carry an old code for the same country ("FX" for France).
+    ...(f.country && { country: { in: storedCodesOf(f.country) } }),
     ...(f.area && { area: f.area }),
     ...(f.visa && { visa: f.visa }),
     ...(f.salary && { salaryMin: { not: null } }),
@@ -55,6 +57,13 @@ export async function listWorldJobs(f: WorldFilters, page: number) {
   return { total, jobs, totalPages: Math.min(WORLD_MAX_PAGE, Math.max(1, Math.ceil(total / WORLD_PAGE_SIZE))) };
 }
 
+/** Counts per country with old codes folded into the current one ("FX" into "FR"), most first. */
+function mergeCodes(rows: { code: string; n: number }[]) {
+  const m = new Map<string, number>();
+  for (const r of rows) m.set(canonicalCode(r.code), (m.get(canonicalCode(r.code)) ?? 0) + r.n);
+  return [...m.entries()].map(([code, n]) => ({ code, n })).sort((a, b) => b.n - a.n);
+}
+
 export type WorldFacets = { mode: Record<string, number>; country: { code: string; n: number }[]; area: Record<string, number>; region: Record<string, number>; visa: number; salary: number; days: Record<OfficeDayBucket, number> };
 let facetCache: { at: number; v: WorldFacets } | null = null;
 
@@ -80,7 +89,7 @@ export async function worldFacetCounts(): Promise<WorldFacets> {
   region.WW = ww;
   const v: WorldFacets = {
     mode: Object.fromEntries(WORK_MODES.map((m) => [m, modes.find((x) => x.workMode === m)?._count ?? 0])),
-    country: countries.map((c) => ({ code: c.country, n: c._count })),
+    country: mergeCodes(countries.map((c) => ({ code: c.country, n: c._count }))),
     area: Object.fromEntries(areas.map((a) => [a.area, a._count])),
     region,
     visa,
@@ -108,14 +117,14 @@ let visaCountryCache: { at: number; v: { code: string; n: number }[] } | null = 
 export async function worldVisaCountries(): Promise<{ code: string; n: number }[]> {
   if (visaCountryCache && Date.now() - visaCountryCache.at < 600_000) return visaCountryCache.v;
   const rows = await wdb().worldJob.groupBy({ by: ["country"], where: { closedAt: null, visa: "yes", country: { not: "" } }, _count: true, orderBy: { _count: { country: "desc" } } });
-  const v = rows.map((r) => ({ code: r.country, n: r._count }));
+  const v = mergeCodes(rows.map((r) => ({ code: r.country, n: r._count })));
   visaCountryCache = { at: Date.now(), v };
   return v;
 }
 
 /** One visa hub: newest roles in the country whose posting offers sponsorship, how many there are, their main areas and newest date. */
 export async function worldVisaHub(country: string) {
-  const where: Prisma.WorldJobWhereInput = { closedAt: null, visa: "yes", country };
+  const where: Prisma.WorldJobWhereInput = { closedAt: null, visa: "yes", country: { in: storedCodesOf(country) } };
   const [total, jobs, areas, latest] = await Promise.all([
     wdb().worldJob.count({ where }),
     wdb().worldJob.findMany({ where, select: cardSelect, orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }], take: VISA_HUB_LIMIT }),

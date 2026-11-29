@@ -59,11 +59,69 @@ for (const [key, texts] of Object.entries(TAXONOMY_EXTRA.notes)) {
 }
 Object.assign(WORLDWIDE, TAXONOMY_EXTRA.worldwide);
 
-const ALIASES: Record<string, string> = { uk: "GB", "united kingdom": "GB", us: "US", usa: "US", "u.s.": "US", uae: "AE", can: "CA" };
+/**
+ * Names and abbreviations used in job posts that Intl does not return (keys in normKey form: lower case, no accents, "and" for
+ * "&", no leading "the"). QA FINAL_1 FQ-1.
+ */
+const ALIASES: Record<string, string> = {
+  uk: "GB", "united kingdom": "GB", "great britain": "GB", britain: "GB", england: "GB", scotland: "GB", wales: "GB", "northern ireland": "GB",
+  us: "US", usa: "US", "u.s.": "US", "u.s.a.": "US", "united states of america": "US",
+  uae: "AE", can: "CA",
+  turkey: "TR", turkiye: "TR", "czech republic": "CZ", "slovak republic": "SK",
+  "hong kong": "HK", "hong kong sar": "HK", macau: "MO", macao: "MO", "mainland china": "CN",
+  korea: "KR", "republic of korea": "KR", "korea, republic of": "KR", "korea (south)": "KR",
+  "ivory coast": "CI", "cote d'ivoire": "CI",
+  "viet nam": "VN", "russian federation": "RU",
+  holland: "NL", palestine: "PS", drc: "CD", "dr congo": "CD", "democratic republic of the congo": "CD", "republic of the congo": "CG",
+  myanmar: "MM", burma: "MM", swaziland: "SZ", macedonia: "MK", "cabo verde": "CV", "east timor": "TL",
+  "saint lucia": "LC", "saint kitts and nevis": "KN", "saint vincent and the grenadines": "VC", "sao tome and principe": "ST",
+  curacao: "CW", reunion: "RE",
+};
+
+/** One spelling per name: lower case, accents removed, curly quotes straightened, "&" as "and", no leading "the". */
+function normKey(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/&/g, " and ")
+    .toLowerCase()
+    .replace(/^the\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Deprecated or exceptionally reserved ISO 3166 codes that Intl still names, mapped to the current code. Intl gives both the
+ * old and the new code the same English name ("France" for FR and FX), so a name lookup must never return the old one, and codes
+ * already stored with an old value are read as the current one (QA FINAL_2 F-1).
+ */
+export const CANONICAL_CODE: Readonly<Record<string, string>> = {
+  FX: "FR", SU: "RU", YU: "RS", CS: "RS", DD: "DE", DY: "BJ", HV: "BF", TP: "TL", ZR: "CD", BU: "MM",
+  NH: "VU", RH: "ZW", VD: "VN", YD: "YE", AN: "CW", UK: "GB",
+};
+
+/** The current ISO code for a stored or parsed one ("FX" → "FR"); other values unchanged (upper-cased when they are codes). */
+export function canonicalCode(code: string): string {
+  const c = code.trim();
+  const up = c.toUpperCase();
+  return /^[A-Z]{2}$/.test(up) ? CANONICAL_CODE[up] ?? up : c;
+}
+
+/** A stored code list with old codes replaced and duplicates removed (["FX", "FR", "DE"] → ["FR", "DE"]). */
+export function canonicalCodes(codes: string[]): string[] {
+  return [...new Set(codes.map(canonicalCode))];
+}
+
+/** A current code and the old codes stored for it ("FR" → ["FR", "FX"]), for database filters until the backfill has run. */
+export function storedCodesOf(code: string): string[] {
+  const c = canonicalCode(code);
+  return [c, ...Object.entries(CANONICAL_CODE).filter(([, to]) => to === c).map(([from]) => from)];
+}
 
 let reverse: Map<string, string> | null = null;
 export function countryCode(name: string): string | undefined {
-  const key = name.trim().toLowerCase();
+  const key = normKey(name);
   if (ALIASES[key]) return ALIASES[key];
   if (!reverse) {
     reverse = new Map();
@@ -74,7 +132,8 @@ export function countryCode(name: string): string | undefined {
         const code = a + b;
         try {
           const n = en.of(code);
-          if (n && n !== code) reverse.set(n.toLowerCase(), code);
+          // Old codes share their name with the current one; only the current code may answer a name.
+          if (n && n !== code && !CANONICAL_CODE[code]) reverse.set(normKey(n), code);
         } catch {
           /* invalid region code */
         }
@@ -119,8 +178,12 @@ const isPlace = (s: string) => {
 function splitConjunctions(token: string): string[] {
   const t = token.replace(/^(?:or|and|&)\s+/i, "").trim();
   if (!t || isPlace(t)) return t ? [t] : [];
-  const parts = t.split(/\s+(?:or|and|&)\s+/i).map((x) => x.trim()).filter(Boolean);
-  return parts.length > 1 && parts.every(isPlace) ? parts : [t];
+  // "or" first, so "Trinidad and Tobago or Jamaica" keeps the country whose name contains "and".
+  for (const sep of [/\s+or\s+/i, /\s+(?:and|&)\s+/i, /\s+(?:or|and|&)\s+/i]) {
+    const parts = t.split(sep).map((x) => x.trim()).filter(Boolean);
+    if (parts.length > 1 && parts.every(isPlace)) return parts;
+  }
+  return [t];
 }
 
 function splitNote(token: string) {

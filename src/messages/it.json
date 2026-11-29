@@ -769,7 +769,9 @@
     "metaDescriptionNoHourly": "{count, plural, one {# offerta aperta} other {# offerte aperte}}: {name}. Verificata ogni giorno, gratis.",
     "howAiHub": "Ogni annuncio porta a una descrizione completa con requisiti, paga e come candidarsi. Un'offerta compare qui quando il titolo o il riassunto citano questo campo, e le nuove vengono aggiunte appena aprono.",
     "techTitle": "Altre offerte di addestramento IA in laboratori di IA e aziende tech",
-    "techIntro": "{count, plural, one {# offerta di addestramento IA da remoto} other {# offerte di addestramento IA da remoto}} in questo campo, lette sui siti di carriera delle aziende (Tech & Startups). Ti candidi sul sito dell'azienda."
+    "techIntro": "{count, plural, one {# offerta di addestramento IA da remoto} other {# offerte di addestramento IA da remoto}} in questo campo, lette sui siti di carriera delle aziende (Tech & Startups). Ti candidi sul sito dell'azienda.",
+    "metaAiHub": "{form}: {count, plural, one {# offerta da remoto aperta} other {# offerte da remoto aperte}} su SOJI{pay}.",
+    "metaAiHubPay": ", paga indicata da {min} a {max}/h"
   },
   "alertCapture": {
     "eyebrow": "Avvisi settimanali",
@@ -1158,7 +1160,7 @@
   },
   "payCountry": {
     "eyebrow": "Paga per paese",
-    "metaTitle": "Stipendio di un trainer IA {where} — paga oraria reale",
+    "metaTitle": "Stipendio trainer IA {where}: paga oraria reale",
     "h1": "Stipendio di un trainer IA {where}: paga oraria reale da {open, plural, one {# offerta aperta} other {# offerte aperte}}",
     "metaDescription": "Offerte di addestramento IA da remoto per chi vive {where}: mediana {median}/h, tipico {low}–{high}/h, su {priced} offerte con paga oraria. Paga indicata.",
     "metaDescriptionFew": "{open, plural, =0 {Nessuna offerta di addestramento IA} one {# offerta di addestramento IA} other {# offerte di addestramento IA}} da remoto su SOJI per chi vive {where}. Poche indicano la paga oraria. Vedi le offerte e il Pay Index di SOJI.",
@@ -1190,9 +1192,9 @@
   "glossary": {
     "eyebrow": "Glossario",
     "indexTitle": "Glossario dell'addestramento IA: i termini delle offerte di addestramento IA",
-    "indexMetaTitle": "Glossario dell'addestramento IA: RLHF, red teaming, griglie e altro",
+    "indexMetaTitle": "Glossario dell'addestramento IA: RLHF, red teaming e altro",
     "indexIntro": "Definizioni semplici delle parole degli annunci di addestramento IA, com'è il lavoro e le offerte aperte su SOJI che usano ogni termine.",
-    "indexMeta": "Definizioni semplici di RLHF, red teaming, SFT, griglie di valutazione, golden set e altri termini degli annunci di addestramento IA, con le offerte che li usano.",
+    "indexMeta": "Definizioni semplici di RLHF, red teaming, SFT, griglie, golden set e altri termini degli annunci di addestramento IA, con le offerte che li usano.",
     "titleSuffix": "",
     "workTitle": "Com'è il lavoro",
     "payTitle": "Quanto paga",
@@ -1236,7 +1238,7 @@
     "m3": "Le offerte nuove sono state pubblicate durante il mese; quelle chiuse sono state archiviate o sono scadute durante il mese.",
     "m4": "Paga indicata, non guadagni garantiti.",
     "indexTitle": "Rapporti sulla paga dell'addestramento IA",
-    "indexMetaTitle": "Rapporti sulla paga dell'addestramento IA — dati mensili di SOJI",
+    "indexMetaTitle": "Rapporti sulla paga dell'addestramento IA: dati mensili",
     "indexIntro": "Un'istantanea datata al mese di quanto pagano le offerte di addestramento IA su SOJI, per area, piattaforma e paese del candidato, con i dati in CSV.",
     "indexEmpty": "Il primo rapporto mensile viene pubblicato dopo la chiusura del suo mese.",
     "previewLabel": "anteprima",

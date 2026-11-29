@@ -919,7 +919,7 @@
     "visitorYes": "O teu país ({country}): ✅ podes candidatar-te",
     "visitorNo": "O teu país ({country}): ⚠️ não consta da lista",
     "similarTitle": "Vagas semelhantes abertas ao teu país ({country})",
-    "jobIn": "O trabalho é em {country}.",
+    "jobIn": "O trabalho é {where}.",
     "jobVisa": "✅ O anúncio oferece patrocínio de visto.",
     "faqVisaQ": "Esta vaga oferece visto?",
     "faqVisaA": "Sim: o anúncio diz que a {company} patrocina o visto. Confirma os detalhes com a empresa antes de te candidatares ou de planeares a mudança.",
@@ -944,7 +944,8 @@
     "faqListA": "Está aberta a candidatos em: {places} (verificado a {date}).",
     "faqApplyQ": "Como me candidato?",
     "faqApplyAi": "Usa o botão de candidatura nesta página e preenche o formulário curto (nome, email, LinkedIn e CV em PDF). A equipa da SOJI analisa-o e responde por email com o passo seguinte para {company}. Candidatar-te através da SOJI é gratuito.",
-    "faqApplyCareers": "Usa o botão de candidatura: abre o anúncio original no site de carreiras de {company} ({ats}) e candidatas-te lá. A SOJI nunca cobra para te candidatares."
+    "faqApplyCareers": "Usa o botão de candidatura: abre o anúncio original no site de carreiras de {company} ({ats}) e candidatas-te lá. A SOJI nunca cobra para te candidatares.",
+    "jobInList": "Onde é o trabalho: {countries}."
   },
   "applyPrompt": {
     "question": "Candidataste-te a {role}?",

@@ -101,7 +101,26 @@ function splitTopLevel(s: string) {
     } else cur += ch;
   }
   if (cur.trim()) parts.push(cur.trim());
-  return parts.filter(Boolean);
+  return parts.filter(Boolean).flatMap(splitConjunctions);
+}
+
+/** A country (by name or alias) or a known region such as "Europe" or "Latin America and the Caribbean". */
+const isPlace = (s: string) => {
+  const base = splitNote(s).base;
+  return !!REGIONS[base.toLowerCase()] || !!countryCode(base);
+};
+
+/**
+ * "United States or Canada", "or Canada" (after "United States, United Kingdom, or Canada"), "Spain and Portugal": the catalogue
+ * writes lists with "or"/"and" too (QA D5a F5-1). A leading "or"/"and" is dropped; a token is split on " or " / " and " only
+ * when every part is a known country or region, so names such as "Trinidad and Tobago" or the region "Latin America and the
+ * Caribbean" stay whole.
+ */
+function splitConjunctions(token: string): string[] {
+  const t = token.replace(/^(?:or|and|&)\s+/i, "").trim();
+  if (!t || isPlace(t)) return t ? [t] : [];
+  const parts = t.split(/\s+(?:or|and|&)\s+/i).map((x) => x.trim()).filter(Boolean);
+  return parts.length > 1 && parts.every(isPlace) ? parts : [t];
 }
 
 function splitNote(token: string) {
@@ -145,6 +164,15 @@ export type LocationInfo = {
   /** Countries named explicitly in the location (not just implied by a region such as "Europe"). */
   explicitCountries: string[];
 };
+
+/**
+ * ISO codes of the countries a location line names, with the same splitting as describeLocation (commas, "or", "and"), for
+ * on-site lines such as "Austin, TX, United States" where only the country parts are kept. The one shared parser (QA D2 F-1).
+ */
+export function placeCountryCodes(text: string): string[] {
+  const codes = splitTopLevel((text ?? "").trim()).map((t) => countryCode(splitNote(t).base));
+  return [...new Set(codes.filter((c): c is string => !!c))];
+}
 
 export function describeLocation(location: string, remote: boolean, locale: string): LocationInfo {
   const raw = (location ?? "").trim();

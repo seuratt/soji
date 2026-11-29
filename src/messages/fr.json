@@ -919,7 +919,7 @@
     "visitorYes": "Votre pays ({country}) : ✅ vous pouvez postuler",
     "visitorNo": "Votre pays ({country}) : ⚠️ ne figure pas dans la liste",
     "similarTitle": "Postes similaires ouverts à votre pays ({country})",
-    "jobIn": "Le poste est situé : {country}.",
+    "jobIn": "Le poste est situé {where}.",
     "jobVisa": "✅ L'annonce propose un parrainage de visa.",
     "faqVisaQ": "Ce poste propose-t-il un parrainage de visa ?",
     "faqVisaA": "Oui : l'annonce indique que {company} parraine le visa. Confirmez les détails avec l'employeur avant de postuler ou de prévoir un déménagement.",
@@ -944,7 +944,8 @@
     "faqListA": "Il est ouvert aux candidats des pays suivants : {places} (vérifié le {date}).",
     "faqApplyQ": "Comment postuler ?",
     "faqApplyAi": "Utilisez le bouton de candidature sur cette page et remplissez le court formulaire (nom, e-mail, LinkedIn et CV en PDF). L'équipe SOJI l'examine et vous répond par e-mail avec l'étape suivante pour {company}. Postuler via SOJI est gratuit.",
-    "faqApplyCareers": "Utilisez le bouton de candidature : l'annonce d'origine s'ouvre sur le site carrières de {company} ({ats}) et vous postulez là-bas. SOJI ne fait jamais payer la candidature."
+    "faqApplyCareers": "Utilisez le bouton de candidature : l'annonce d'origine s'ouvre sur le site carrières de {company} ({ats}) et vous postulez là-bas. SOJI ne fait jamais payer la candidature.",
+    "jobInList": "Lieu du poste : {countries}."
   },
   "applyPrompt": {
     "question": "Avez-vous postulé à {role} ?",

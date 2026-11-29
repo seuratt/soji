@@ -919,7 +919,7 @@
     "visitorYes": "Ihr Land ({country}): ✅ Sie können sich bewerben",
     "visitorNo": "Ihr Land ({country}): ⚠️ nicht aufgeführt",
     "similarTitle": "Ähnliche Stellen, offen für Ihr Land ({country})",
-    "jobIn": "Der Job ist in: {country}.",
+    "jobIn": "Der Job ist {where}.",
     "jobVisa": "✅ Die Anzeige bietet Visa-Sponsoring.",
     "faqVisaQ": "Bietet diese Stelle Visa-Sponsoring?",
     "faqVisaA": "Ja: Laut Anzeige sponsert {company} das Visum. Klären Sie die Details mit dem Arbeitgeber, bevor Sie sich bewerben oder einen Umzug planen.",
@@ -944,7 +944,8 @@
     "faqListA": "Sie ist offen für Bewerber in: {places} (geprüft am {date}).",
     "faqApplyQ": "Wie bewerbe ich mich?",
     "faqApplyAi": "Nutzen Sie den Bewerbungsbutton auf dieser Seite und füllen Sie das kurze Formular aus (Name, E-Mail, LinkedIn und Lebenslauf als PDF). Das SOJI-Team prüft es und antwortet per E-Mail mit dem nächsten Schritt für {company}. Die Bewerbung über SOJI ist kostenlos.",
-    "faqApplyCareers": "Nutzen Sie den Bewerbungsbutton: Die Originalanzeige öffnet sich auf der Karriereseite von {company} ({ats}), dort bewerben Sie sich. SOJI verlangt nie Geld für eine Bewerbung."
+    "faqApplyCareers": "Nutzen Sie den Bewerbungsbutton: Die Originalanzeige öffnet sich auf der Karriereseite von {company} ({ats}), dort bewerben Sie sich. SOJI verlangt nie Geld für eine Bewerbung.",
+    "jobInList": "Arbeitsort: {countries}."
   },
   "applyPrompt": {
     "question": "Hast du dich auf {role} beworben?",

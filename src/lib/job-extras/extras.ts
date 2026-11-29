@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
-import { getActiveJobs } from "@/lib/jobs";
-import { getPublishedArticles } from "@/lib/articles";
+import { getSlimActiveJobs } from "@/lib/jobs";
+import { prisma } from "@/lib/prisma";
+import { memoizeAsync } from "@/lib/memo";
+import { mergedInto } from "@/lib/article-merges";
 import { computePayIndex, platformOf } from "@/lib/pay-index";
 import { platformFacts } from "@/lib/platform-facts";
 import { PLATFORMS, REVIEW_SLUG, platformForSlug } from "@/lib/platforms";
@@ -25,13 +27,22 @@ function listFormat(locale: string) {
   };
 }
 
+/**
+ * Published articles as slug + languages only, kept 10 minutes: the trust block needs the platform review's slug and whether it
+ * exists in the page language, not every article's content (QA D2 R-2).
+ */
+const reviewArticles = memoizeAsync(async () => {
+  const rows = await prisma.article.findMany({ where: { published: true }, select: { slug: true, translations: { select: { locale: true } } }, orderBy: { publishedAt: "desc" } });
+  return rows.filter((a) => !mergedInto(a.slug));
+}, 10 * 60_000);
+
 type AiJob = PayRole & { slug: string; title: string; location: string; remote: boolean; verifiedAt: Date | null; createdAt: Date };
 
 /** AI (referral) job page. */
 export async function aiJobExtras(job: AiJob, locale: string) {
   const [jobs, articles, t, tf] = await Promise.all([
-    getActiveJobs(locale),
-    getPublishedArticles(locale),
+    getSlimActiveJobs(locale),
+    reviewArticles(),
     getTranslations({ locale, namespace: "jobExtras" }),
     getTranslations({ locale, namespace: "jobFacts" }),
   ]);
@@ -74,8 +85,8 @@ export async function aiJobExtras(job: AiJob, locale: string) {
 type CareersJob = { title: string; company: string; countries: unknown; salary: string | null; ats: string; lastSeenAt: Date; workMode?: string; visa?: string | null };
 
 /**
- * Tech & Startups and Worldwide role pages. No pay comparison yet: these roles carry no parsed salary (0 rows with a salary on
- * 2026-11-29); the salary extraction of SEO-23 can feed PayVsMarket later.
+ * Tech & Startups and Worldwide role pages. No pay comparison yet: Worldwide salaries read from the description (SEO-23) are
+ * annual or monthly in many currencies and there is no market reference for them, so only the pay FAQ uses them (QA D2 F-3/F-4).
  */
 export async function careersJobExtras(job: CareersJob, locale: string) {
   const t = await getTranslations({ locale, namespace: "jobExtras" });

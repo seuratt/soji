@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { getActiveJobs } from "@/lib/jobs";
+import { getSlimActiveJobs } from "@/lib/jobs";
 import { MIN_N, priceJobs, statOf } from "@/lib/pay-index";
 import { getGlossaryTerm, rolesUsing } from "@/lib/glossary";
 
@@ -7,7 +7,7 @@ import { getGlossaryTerm, rolesUsing } from "@/lib/glossary";
 export const getTermData = cache(async (slug: string, locale: string) => {
   const term = getGlossaryTerm(slug);
   if (!term) return null;
-  const roles = rolesUsing(term, await getActiveJobs(locale));
+  const roles = rolesUsing(term, await getSlimActiveJobs(locale));
   const stat = statOf(priceJobs(roles).items);
   const times = roles.map((j) => j.updatedAt.getTime());
   return { term, roles, pay: stat && stat.n >= MIN_N ? stat : null, updated: times.length ? new Date(Math.max(...times)) : null };

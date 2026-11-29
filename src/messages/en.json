@@ -919,7 +919,7 @@
     "visitorYes": "From {country}: ✅ you can apply",
     "visitorNo": "From {country}: ⚠️ not listed",
     "similarTitle": "Similar roles open to {country}",
-    "jobIn": "The job is in {country}.",
+    "jobIn": "The job is {where}.",
     "jobVisa": "✅ The posting offers visa sponsorship.",
     "faqVisaQ": "Does this role offer visa sponsorship?",
     "faqVisaA": "Yes: the posting says {company} sponsors the visa. Confirm the details with the employer before you apply or plan a move.",
@@ -944,7 +944,8 @@
     "faqListA": "It is open to applicants in: {places} (checked {date}).",
     "faqApplyQ": "How do I apply?",
     "faqApplyAi": "Use the apply button on this page and fill in the short form (name, email, LinkedIn and your CV as a PDF). The SOJI team reviews it and replies by email with the next step for {company}. Applying through SOJI is free.",
-    "faqApplyCareers": "Use the apply button: it opens the original posting on {company}'s careers site ({ats}) and you apply there. SOJI never charges to apply."
+    "faqApplyCareers": "Use the apply button: it opens the original posting on {company}'s careers site ({ats}) and you apply there. SOJI never charges to apply.",
+    "jobInList": "Where the job is: {countries}."
   },
   "applyPrompt": {
     "question": "Did you apply to {role}?",

@@ -1,4 +1,4 @@
-import { countryCode, describeLocation } from "@/lib/location";
+import { countryCode, describeLocation, placeCountryCodes } from "@/lib/location";
 
 /**
  * "Can I apply?" on a job page (SEO-11): who a role is open to, as ISO country codes, from the job's own data only.
@@ -16,9 +16,9 @@ export function aiScope(job: { location: string; remote: boolean }): ApplyScope 
   if (!raw) return { kind: "unknown" };
   const info = describeLocation(raw, job.remote, "en");
   if (job.remote && info.worldwide) return { kind: "worldwide" };
+  // Remote: the countries of the location line (regions expanded, "A, B, or C" split by the shared parser in location.ts).
   // On-site: the line is a place ("Austin, TX, United States"); the country it names is who can work there.
-  const names = job.remote ? info.countries : raw.split(",").map((p) => p.trim());
-  const codes = uniq(names.map((n) => countryCode(n)));
+  const codes = uniq(job.remote ? info.countries.map((n) => countryCode(n)) : placeCountryCodes(raw));
   return codes.length ? { kind: "list", codes } : { kind: "unknown" };
 }
 

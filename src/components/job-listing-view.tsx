@@ -118,12 +118,17 @@ export async function JobListingView({
         {thin && <p className="mt-4 text-sm text-text-muted">{t("thinNotice")}</p>}
       </div>
 
-      <h2 className="font-display mt-12 text-2xl font-semibold text-text">{t("openRoles")}</h2>
-      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {jobs.map((job) => (
-          <JobCard key={job.id} job={toCardData(job)} />
-        ))}
-      </div>
+      {/* An AI hub can have only Tech & Startups roles (shown in `extra`): no empty "Open roles" block then (SEO-25). */}
+      {jobs.length > 0 && (
+        <>
+          <h2 className="font-display mt-12 text-2xl font-semibold text-text">{t("openRoles")}</h2>
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {jobs.map((job) => (
+              <JobCard key={job.id} job={toCardData(job)} />
+            ))}
+          </div>
+        </>
+      )}
 
       {pagination && (
         <Pagination

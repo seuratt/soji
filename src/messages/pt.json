@@ -766,7 +766,10 @@
     "headlinePaid": "{headline} (Pagas à Hora)",
     "remoteHourly": "As vagas são remotas e pagas à hora.",
     "remote": "As vagas são remotas.",
-    "metaDescriptionNoHourly": "{count, plural, one {# vaga aberta} other {# vagas abertas}}: {name}. Verificado todos os dias, grátis."
+    "metaDescriptionNoHourly": "{count, plural, one {# vaga aberta} other {# vagas abertas}}: {name}. Verificado todos os dias, grátis.",
+    "howAiHub": "Cada anúncio liga a uma descrição completa com requisitos, pagamento e forma de candidatura. Uma vaga aparece aqui quando o título ou o resumo menciona esta área, e as vagas novas entram à medida que abrem.",
+    "techTitle": "Mais vagas de treino de IA em laboratórios de IA e empresas tech",
+    "techIntro": "{count, plural, one {# vaga remota de treino de IA} other {# vagas remotas de treino de IA}} nesta área, lidas nos sites de carreiras das próprias empresas (Tech & Startups). A candidatura é feita no site da empresa."
   },
   "alertCapture": {
     "eyebrow": "Alertas semanais",

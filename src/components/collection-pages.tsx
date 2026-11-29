@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { JobListingView } from "@/components/job-listing-view";
+import { JobCard } from "@/components/job-card";
 import { getCategoryCollection, getCompanyCollection, getRoleCollection, getRoleEntries, payParts } from "@/lib/job-collections";
 import { pickLoc } from "@/lib/job-roles";
 import { companyIntro, pick } from "@/lib/job-taxonomy";
@@ -12,6 +13,9 @@ import { getArticleBySlug } from "@/lib/articles";
 import { everyRoleShowsHourlyPay } from "@/lib/hub-intro";
 import { hubSearchForm, hubTitle, hubVariant } from "@/lib/hub-search-forms";
 import { getExperimentConfig } from "@/lib/experiments";
+
+/** Tech & Startups AI-training roles shown on an AI hub (page 1); the rest are one click away in the Tech list. */
+const TECH_SHOWN = 12;
 
 const withPage = (base: string, p: number) => (p === 1 ? base : `${base}/page/${p}`);
 
@@ -121,12 +125,15 @@ export async function roleMetadata(locale: string, role: string, page: number): 
   const pay = payParts(data.stats);
   const suffix = page > 1 ? ` — ${root("pageSuffix", { page })}` : "";
   const headline = roleHeadline(data, locale, t);
+  // AI training hubs (SEO-25): the searched form is the title; the count includes their Tech & Startups AI-training roles.
+  const form = data.role.aiHub ? pickLoc(data.role.aiHub.form, locale) : null;
+  const total = data.stats.count + data.tech.length;
   return {
-    title: (headline ?? t("metaTitle", { name })) + suffix,
+    title: (form ? hubTitle(form, locale) : headline ?? t("metaTitle", { name })) + suffix,
     // Hourly pay (range and "hourly pay shown") is mentioned only when every listed role shows hourly USD pay.
-    description: everyRoleShowsHourlyPay(data.jobs)
+    description: everyRoleShowsHourlyPay(data.jobs) && data.tech.length === 0
       ? t("metaDescription", { count: data.stats.count, name, pay: pay ? `${tb("payRange", pay)} ` : "" })
-      : t("metaDescriptionNoHourly", { count: data.stats.count, name }),
+      : t("metaDescriptionNoHourly", { count: total, name }),
     alternates: pageAlternates(locale, withPage(`jobs/role/${role}`, page)),
     robots: data.indexable ? undefined : { index: false, follow: true },
   };
@@ -144,6 +151,7 @@ export async function RoleView({ locale, role, page }: { locale: string; role: s
   const base = `jobs/role/${role}`;
   const others = (await getRoleEntries(locale)).filter((r) => r.role.slug !== role && r.indexable);
   const headline = roleHeadline(data, locale, tr);
+  const form = data.role.aiHub ? pickLoc(data.role.aiHub.form, locale) : null;
   const guide = data.role.guide ? await getArticleBySlug(data.role.guide, locale) : null;
   const guideTitle = guide?.published ? guide.translation?.title : null;
 
@@ -152,26 +160,41 @@ export async function RoleView({ locale, role, page }: { locale: string; role: s
       ? []
       : [
           `${pickLoc(data.role.intro, locale)} ${tr(everyRoleShowsHourlyPay(data.jobs) ? "remoteHourly" : "remote")}`,
-          tr("how"),
+          tr(data.role.aiHub ? "howAiHub" : "how"),
         ];
 
   return (
     <JobListingView
       locale={locale}
       path={withPage(base, page)}
-      title={headline ?? name}
+      title={form ?? headline ?? name}
       paragraphs={paragraphs}
       jobs={slicePage(data.jobs, page)}
       totalCount={data.jobs.length}
       allJobs={data.jobs}
       pagination={{ page, totalPages, hrefFor: (p) => `/${withPage(base, p)}` }}
       thin={!data.indexable}
+      answerTopic={form && data.jobs.length > 0 ? form : undefined}
       crumbs={[
         { name: t("allJobs"), path: "jobs" },
         { name, path: base },
       ]}
       extra={
         <>
+          {page === 1 && data.tech.length > 0 && (
+            <section className="mt-14">
+              <h2 className="font-display text-2xl font-semibold text-text">{tr("techTitle")}</h2>
+              <p className="mt-2 max-w-3xl text-sm text-text-muted">{tr("techIntro", { count: data.tech.length })}</p>
+              <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {data.tech.slice(0, TECH_SHOWN).map((j) => (
+                  <JobCard
+                    key={j.id}
+                    job={{ slug: j.slug, href: `/jobs/tech-startups/${j.slug}`, company: j.company, location: j.location, remote: true, salaryMin: null, salaryMax: null, salaryCurrency: "USD", title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false }}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
           {guideTitle && (
             <p className="mt-12 max-w-3xl">
               <Link href={`/blog/${data.role.guide}`} className="text-sm font-semibold text-accent-strong hover:underline">

@@ -766,7 +766,10 @@
     "headlinePaid": "{headline} (payés à l'heure)",
     "remoteHourly": "Les offres sont à distance et payées à l'heure.",
     "remote": "Les offres sont à distance.",
-    "metaDescriptionNoHourly": "{count, plural, one {# offre ouverte} other {# offres ouvertes}} : {name}. Vérifié chaque jour, gratuit."
+    "metaDescriptionNoHourly": "{count, plural, one {# offre ouverte} other {# offres ouvertes}} : {name}. Vérifié chaque jour, gratuit.",
+    "howAiHub": "Chaque offre renvoie à une description complète avec les exigences, la rémunération et la façon de postuler. Une offre apparaît ici quand son titre ou son résumé mentionne ce domaine, et les nouvelles sont ajoutées dès leur ouverture.",
+    "techTitle": "Plus d'offres d'entraînement d'IA dans des laboratoires d'IA et entreprises tech",
+    "techIntro": "{count, plural, one {# offre d'entraînement d'IA à distance} other {# offres d'entraînement d'IA à distance}} dans ce domaine, lues sur les sites carrières des entreprises (Tech & Startups). Vous postulez sur le site de l'entreprise."
   },
   "alertCapture": {
     "eyebrow": "Alertes hebdomadaires",

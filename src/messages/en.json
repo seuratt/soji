@@ -766,7 +766,10 @@
     "headlinePaid": "{headline} (Paid Hourly)",
     "remoteHourly": "Roles are remote and paid by the hour.",
     "remote": "Roles are remote.",
-    "metaDescriptionNoHourly": "{count, plural, one {# open role} other {# open roles}}: {name}. Checked daily, free."
+    "metaDescriptionNoHourly": "{count, plural, one {# open role} other {# open roles}}: {name}. Checked daily, free.",
+    "howAiHub": "Each listing links to a full description with requirements, pay and how to apply. A role appears here when its title or summary mentions this field, and new roles are added as they open.",
+    "techTitle": "More AI training roles at AI labs and tech companies",
+    "techIntro": "{count, plural, one {# remote AI training role} other {# remote AI training roles}} in this field, read from the companies' own career sites (Tech & Startups). You apply on the company's site."
   },
   "alertCapture": {
     "eyebrow": "Weekly alerts",

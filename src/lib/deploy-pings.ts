@@ -2,6 +2,9 @@ import { isLiveHost, notifyIndexNow } from "@/lib/indexnow";
 import { TECH_LIST_INDEXED } from "@/lib/tech-jobs/copy";
 import { WORLD_LIST_INDEXED } from "@/lib/world/copy";
 import { GLOSSARY } from "@/lib/glossary";
+import { PLATFORMS } from "@/lib/platforms";
+import { processFor, sourcedCount } from "@/lib/platform-process";
+import { COMPARE_SLUGS } from "@/lib/compare";
 
 /**
  * Pages whose content changed in an SEO wave (SEO-32). The first production start after a deploy tells IndexNow (Bing, Yandex…)
@@ -23,6 +26,20 @@ export const DEPLOY_WAVES: { id: string; groups: { paths: string[]; locales?: re
     // are not listed here because their indexing depends on live data; reports are pinged by the cron when an edition is written.
     id: "seo-d5",
     groups: [{ paths: ["glossary", ...GLOSSARY.map((t) => `glossary/${t.slug}`), "pay-index"] }],
+  },
+  {
+    // D3: /platforms (comparison table), the platform data pages indexed on sourced facts alone (two or more; pages indexed
+    // only because of open roles depend on live data) and the 10 comparison pages, every language. The tool is noindex.
+    id: "seo-d3",
+    groups: [
+      {
+        paths: [
+          "platforms",
+          ...PLATFORMS.filter((p) => sourcedCount(processFor(p.id)) >= 2).map((p) => `platforms/${p.id}`),
+          ...COMPARE_SLUGS.map((slug) => `compare/${slug}`),
+        ],
+      },
+    ],
   },
 ];
 

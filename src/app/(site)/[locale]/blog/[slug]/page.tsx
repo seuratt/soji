@@ -3,6 +3,7 @@ import { ProCta } from "@/components/pro/pro-promo";
 import { AcademyPromo } from "@/components/academy/academy-promo";
 import { notFound, permanentRedirect } from "next/navigation";
 import { mergedInto } from "@/lib/article-merges";
+import { compareForArticle } from "@/lib/compare";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -102,6 +103,9 @@ export default async function ArticlePage({
   // Merged duplicate (traffic plan P4): 301 to the article that absorbed it, in the same language.
   const target = mergedInto(slug);
   if (target) permanentRedirect(localizedPath(locale, `blog/${target}`));
+  // "X vs Y" article that now lives on its comparison page, which shows its text as a section (SEO-20): 308 there.
+  const compare = compareForArticle(slug);
+  if (compare) permanentRedirect(localizedPath(locale, `compare/${compare}`));
 
   const article = await getArticleBySlug(slug, locale);
   if (!article || !article.published) notFound();
@@ -209,6 +213,9 @@ export default async function ArticlePage({
   // Author and reviewer (SEO-17): Pedro Serra, except on articles in the running merge/control tests (unchanged until 24/12).
   const byAuthor = !articleUnderTest(slug);
   const ta = await getTranslations("author");
+  // Trust article about one platform: link to its data page (open roles, pay, how it pays and screens), SEO-18/19.
+  const tpp = await getTranslations("platformPage");
+  const dataPage = platform && review && byAuthor ? { href: `/platforms/${platform.id}`, label: tpp("title", { name: platform.name }) } : null;
   const person = authorPerson(locale, ta("role"));
   const reviewedJsonLd = byAuthor
     ? {
@@ -294,6 +301,12 @@ export default async function ArticlePage({
                 {AUTHOR_NAME}
               </Link>{" "}
               · {t("updated")} {formatDate(article.updatedAt, locale)}
+            </p>
+          )}
+
+          {dataPage && (
+            <p className="mt-6 text-sm">
+              <Link href={dataPage.href} className="font-semibold text-accent-strong hover:underline">{dataPage.label} →</Link>
             </p>
           )}
 

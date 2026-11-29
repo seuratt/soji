@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { mergedInto } from "./article-merges";
+import { compareForArticle } from "./compare";
 
 function pickTranslation<T extends { locale: string }>(
   translations: T[],
@@ -21,7 +22,8 @@ export async function getPublishedArticles(locale: string) {
 
   // Merged duplicates (traffic plan P4) redirect, so they leave every list, feed and sitemap.
   return articles
-    .filter((article) => !mergedInto(article.slug))
+    // Articles that moved to a comparison page (SEO-20) redirect as well.
+    .filter((article) => !mergedInto(article.slug) && !compareForArticle(article.slug))
     .map((article) => ({
       ...article,
       translation: pickTranslation(article.translations, locale),

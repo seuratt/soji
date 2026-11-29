@@ -60,8 +60,16 @@ describe("sitemap groups", () => {
     expect(xml).toContain(`<loc>${B}/sitemaps/jobs-pt.xml</loc>`);
   });
 
+  it("puts platform data pages and comparisons in their own groups (SEO-19/20), every new group being an allowed file name", () => {
+    expect(groupOf("https://hiring.sojistudio.com/platforms/mercor")).toBe("platforms-en");
+    expect(groupOf("https://hiring.sojistudio.com/pt/compare/mercor-vs-micro1")).toBe("compare-pt");
+    expect(groupOf("https://hiring.sojistudio.com/platforms")).toBe("pages-en");
+    expect(groupOf("https://hiring.sojistudio.com/tools/compare-platforms")).toBe("pages-en");
+    for (const u of ["/platforms/mercor", "/es/compare/mercor-vs-micro1"]) expect(GROUP_NAME_RE.test(groupOf(`https://hiring.sojistudio.com${u}`))).toBe(true);
+  });
+
   it("only accepts our own group names", () => {
-    for (const ok of ["jobs-pt", "blog-en", "lists-hi", "pages-de", "visa-es", "pay-fr", "glossary-hi", "reports-en", "apply-it"]) expect(GROUP_NAME_RE.test(ok)).toBe(true);
+    for (const ok of ["jobs-pt", "blog-en", "lists-hi", "pages-de", "visa-es", "pay-fr", "glossary-hi", "reports-en", "apply-it", "platforms-pt", "compare-es"]) expect(GROUP_NAME_RE.test(ok)).toBe(true);
     for (const bad of ["../etc/passwd", "jobs-xx", "jobs", "JOBS-pt", "jobs-pt.xml", "jobs-pt/../x", ""]) expect(GROUP_NAME_RE.test(bad)).toBe(false);
   });
 });

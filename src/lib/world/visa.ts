@@ -10,7 +10,8 @@ import { sentencesOf } from "./sentences";
  *  - questions ("Do you require visa sponsorship?") and neutral lines ("Visa sponsorship information was not provided") say nothing.
  * Relocation help on its own is NOT a visa signal (a US company paying a move from Texas to New York sponsors nothing); it
  * counts only in the same sentence as visa or immigration help ("visa and relocation support").
- * Result: "no" when any sentence is negative, else "yes" when any is positive, else null (the posting does not say).
+ * Result: "no" when any sentence is an unqualified negative, else "yes" when any is positive, else null (the posting does not
+ * say). A qualified limitation ("not able to sponsor every role") is neither (QA D4 F-2).
  */
 export type VisaSignal = "yes" | "no";
 
@@ -20,7 +21,7 @@ const TOPIC = /\b(visas?|visado|visto|sponsor\w*|immigration|work permits?|work 
 /** Sponsorship talk that is about something else (export licences, company-sponsored perks, executive sponsorship, card networks). */
 const OFF_TOPIC = /\b(export (license|licence|authori[sz]ation)|company[-‑ ]sponsored|sponsored (site|events?|programs?|benefits?|conferences?|certifications?)|executive sponsor\w*|sponsor banks?|(VP|Director|leadership|stakeholder|business|executive)[-/ \w]{0,20}sponsorship|private equity sponsors?|(immigration|citizenship) status|without regard|regardless of|Visa,? (Mastercard|and Mastercard|Amex|Discover)|(Mastercard|Amex),? Visa|PyVISA|SCPI|GPIB)\b/i;
 
-const NEGATION = /\b(no|not|non|never|unable|cannot|can't|can ?not|won't|wouldn't|don't|doesn't|isn't|aren't|without|ineligible|n[aã]o|sem|nenhum|sin|ningún|ninguna|nicht|kein\w*|ohne|pas|aucun\w*|sans)\b/i;
+const NEGATION = /\b(no|not|never|unable|cannot|can't|can ?not|won't|wouldn't|don't|doesn't|isn't|aren't|without|ineligible|n[aã]o|sem|nenhum|sin|ningún|ninguna|nicht|kein\w*|ohne|pas|aucun\w*|sans)\b/i;
 
 /** "must already hold the right to work", "Applicants must possess work authorization", "US citizenship required"… */
 const RIGHT_TO_WORK_REQUIRED = new RegExp(
@@ -84,16 +85,30 @@ const VISA_WORD = /\b(visas?|visado|visto|work permits?|immigration|H-?1B|OPT|em
 /** Sentences that mention sponsorship without saying yes or no. */
 const NEUTRAL = /\b(information (was |is )?not provided|evaluated separately|will be evaluated|check with (our|the) recruit\w+|if your visa is applicable|transfer their active visa|E-Verify|I-9|eligibility verification|details will be provided)\b/i;
 
-export type SentenceVerdict = VisaSignal | null;
+/**
+ * A limitation that keeps sponsorship possible: "we aren't able to sponsor visas for every role and every candidate", "may not
+ * be able to sponsor in every case", "not guaranteed for any role" (QA D4 F-2, lead decision). Such a
+ * sentence is not a "no": it reads "yes" when it also makes the offer, and otherwise says nothing ("limited"). A limitation
+ * to one country ("we can sponsor visas to Germany; for any other country you need the right to work") stays a "no": the
+ * signal does not know the role's country, and a badge on a US role for a German visa would mislead.
+ */
+const QUALIFIED = /\b(?:not|never|unable|cannot|can't|\w+n't)\b[^.;]{0,80}?\b(?:(?:for|in|to)\s+(?:every|all|each)|every)\s+(?:\w+\s+){0,2}?(?:roles?|candidates?|positions?|cases?|locations?|applicants?|jobs?|instances?|hires?)\b|\bnot (?:always )?guaranteed\b/i;
+/** Words that look like a negation but are not one: "non-EU candidates", "H-1B (non-immigrant)", "no matter where you are" (QA D4 F-3). */
+const NOT_NEGATION = /\bno matter\b|\bnon[- ]?\w+/gi;
+
+export type SentenceVerdict = VisaSignal | "limited" | null;
 
 export function visaSentence(sentence: string): SentenceVerdict {
-  const s = sentence.trim();
-  if (!s || s.endsWith("?") || NEUTRAL.test(s)) return null;
-  if (RIGHT_TO_WORK_REQUIRED.test(s)) return "no";
+  const raw = sentence.trim();
+  if (!raw || raw.endsWith("?") || NEUTRAL.test(raw)) return null;
+  const s = raw.replace(NOT_NEGATION, " ");
+  const offer = POSITIVE.test(s) && VISA_WORD.test(s);
+  const limited = QUALIFIED.test(s);
+  // A negative claim wins, unless it is only a limitation ("not … every role"): then the sentence's own offer decides.
+  if (RIGHT_TO_WORK_REQUIRED.test(s)) return limited ? (offer ? "yes" : "limited") : "no";
   if (!TOPIC.test(s) || OFF_TOPIC.test(s)) return null;
-  if (NEGATION.test(s)) return "no";
-  if (POSITIVE.test(s) && VISA_WORD.test(s)) return "yes";
-  return null;
+  if (NEGATION.test(s)) return limited ? (offer ? "yes" : "limited") : "no";
+  return offer ? "yes" : null;
 }
 
 export function visaSignal(text: string | null | undefined): VisaSignal | null {

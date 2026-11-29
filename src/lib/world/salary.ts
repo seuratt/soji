@@ -20,6 +20,9 @@ const AMOUNT = String.raw`${PRE}?\s?${NUM}\s?([kK])?(?![\d.,]*\s?(?:M|B|bn|mm|mi
 const JOIN = String.raw`\s*(?:-to-|-|–|—|~|to|and|a|à|au|bis|até|y|e)\s*`;
 const RANGE = new RegExp(`${AMOUNT}${JOIN}${AMOUNT}`, "gi");
 const SINGLE = new RegExp(AMOUNT, "gi");
+const MALFORMED = /\d,\s\d{3}\b|(?:[$€£]|US\$|[A-Z]{3})\s?\d\s\d{2,3}[,.]\d{3}|(?<![\d,.])\b\d\s\d{2,3}[,.]\d{3}[.,]\d{2}\b/;
+const WORD_JOIN = /\d\s*k?\s+(?:and|y|e|a|à|au|bis|até|to)\s+\d/i;
+const BETWEEN = /\b(between|entre|zwischen|tra|from|de|von|da)\b/i;
 
 /** Words that make a sentence about pay even when it also names a budget or revenue ("salary, plus commission on revenue"). */
 const VERY_STRONG = /\b(salary|salaries|pay range|base pay|wage|wages|hourly rate|OTE|Gehalt|Grundgehalt|Jahresgehalt|salaire|salário|salario|sueldo|retribuzione|stipendio|RAL)\b/i;
@@ -86,7 +89,8 @@ const at0 = (re: RegExp) => new RegExp(`^(?:${re.source})`, "i");
 const HOUR_AFTER = at0(HOUR), MONTH_AFTER = at0(MONTH), YEAR_AFTER = at0(YEAR);
 /** Noise between an amount and its period: ")", "USD", "gross", "bruts"… */
 const AFTER_NOISE = /^[\s)(*+,]*(?:[A-Z]{3}\b)?[\s(]*/; // the currency code is upper case only ("per" is not a code)
-const AFTER_WORD = /^(?:gross|bruts?|brutos?|brutto|lordi|net|base)?\s*/i;
+// Longest words first: "bruts?" before "brutos" would strip only "brut" and leave "os al mes" (QA D4 F-5).
+const AFTER_WORD = /^(?:gross|brutos|brutas|brutto|bruts?|brutas?|lordi|net|base)?\b\s*/i;
 const BEFORE = /\b(annual|yearly|hourly|monthly|anual|mensal|mensual|annuel\w*|jährlich\w*|Jahres\w*|Monats\w*|Stunden\w*|horaire|mensuel\w*|annu[aoi]\w*|orari\w*|mensil\w*)\b/gi;
 
 /**
@@ -116,10 +120,15 @@ function periodOf(after: string, before: string, min: number, currency: string):
 export function salaryInSentence(sentence: string, country = ""): Salary | null {
   const s = sentence.trim();
   if (s.length > 400) return null;
+  // Broken digit grouping ("$ 116, 994- $ 167, 135", "US$1 38,345", "£42, 919.77", "1 46,900.00"): the numbers cannot be read
+  // safely, so the sentence gives no pay at all rather than a wrong one (QA D4 F-1).
+  if (MALFORMED.test(s)) return null;
   const strong = STRONG.test(s);
-  RANGE.lastIndex = 0;
+  // A word join ("and", "y", "e") reads two amounts as a range only when the second one carries its own currency or the
+  // sentence says "between": "$150,000 and 401k match" is one salary and a retirement plan (QA D4 F-4).
+  const wordJoinOnly = (m: RegExpMatchArray) => !m[5] && !m[8] && WORD_JOIN.test(m[0]) && !BETWEEN.test(s.slice(Math.max(0, (m.index ?? 0) - 30), m.index));
   // A sentence with a range is judged on its ranges only (a range refused as implausible must not come back as its first amount).
-  const hasRange = RANGE.test(s);
+  const hasRange = [...s.matchAll(RANGE)].some((m) => !wordJoinOnly(m));
   for (const [re, isRange] of [[RANGE, true], [SINGLE, false]] as const) {
     if (!isRange && hasRange) break;
     re.lastIndex = 0;
@@ -136,6 +145,7 @@ export function salaryInSentence(sentence: string, country = ""): Salary | null 
       let hi = isRange ? parseAmount(n2!) * (k2 ? 1000 : 1) : lo;
       if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo <= 0) continue;
       if (hi < lo) [lo, hi] = [hi, lo];
+      if (isRange && wordJoinOnly(m)) continue;
       // A single amount needs a pay word; a range without one needs a short pay line ("$70 — $75 USD", "Level 2: $31.00 - $43.00").
       if (!strong && (!isRange || s.split(/\s+/).length > 8)) continue;
       if (hi / lo > 6) continue;

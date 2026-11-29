@@ -54,7 +54,31 @@ const NOT_PAY = [
   "Bolsa-auxílio de R$ 2.500,00",
 ];
 
+/** Broken digit groupings found in the corpus (QA D4 F-1 and a scan of soji_world_rehearsal): no pay, never a wrong one. */
+const MALFORMED_PAY = [
+  "The United States base range for this position is $ 116, 994- $ 167, 135",
+  "The base salary range for this role is $84, 700 - $135, 300.",
+  "The base salary range for this role is $161, 700 - $258, 300.",
+  "Salary: £42, 919.77 per annum",
+  "Pay range: US$1 38,345 to US$ 214,793 per year",
+  "The annual salary range is 1 46,900.00 - 246,200.00 USD.",
+  "For Netherlands based hires: Estimated annual salary is between EUR 133,000 - 209, 000.",
+  "● For Netherlands based hires: Estimated annual salary is between €46,000 - €63, 000.",
+  "For New York City based hires: Estimated annual salary of $312, 000 - $491,000.",
+  "For San Francisco Bay Area based hires: Estimated annual salary of $150, 000 - $180,000.",
+  "For this position, the reasonably expected base pay range is between $87,700 and $118, 770 for the level at which this job has been scoped.",
+];
+
 describe("salary extraction (SEO-23)", () => {
+  for (const s of MALFORMED_PAY) it(`malformed grouping gives no pay: ${s}`, () => expect(salaryInSentence(s, "US")).toBeNull());
+  it("a word join is a range only with a currency on both sides or 'between' (QA D4 F-4)", () => {
+    expect(extractSalary("Base salary of $150,000 and 401k match.", "US")).toEqual({ min: 150000, max: 150000, currency: "USD", period: "year" });
+    expect(salaryInSentence("The estimated base salary range for this role is between $85,000 and $100,000.", "US")).toEqual({ min: 85000, max: 100000, currency: "USD", period: "year" });
+  });
+  it("reads the Spanish 'brutos al mes' period (QA D4 F-5)", () => {
+    expect(salaryInSentence("Salary: 4.000 € - 5.000 € brutos al mes", "ES")).toEqual({ min: 4000, max: 5000, currency: "EUR", period: "month" });
+    expect(salaryInSentence("Salario: 30.000 € brutas al año", "ES")).toEqual({ min: 30000, max: 30000, currency: "EUR", period: "year" });
+  });
   // Plain loops: test titles with "$" would be read as it.each placeholders.
   for (const [country, s, [min, max, currency, period]] of PAY) it(`${country}: ${s}`, () => expect(salaryInSentence(s, country)).toEqual({ min, max, currency, period }));
   for (const s of NOT_PAY) it(`not pay: ${s}`, () => expect(salaryInSentence(s, "US")).toBeNull());

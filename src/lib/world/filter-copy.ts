@@ -1,6 +1,6 @@
 /**
- * Words of the Worldwide filters added by SEO-23 (pay shown, days at the office) and of the pay line on its cards. EN/PT/ES like
- * the rest of the Worldwide copy; other languages fall back to English (those pages are noindex).
+ * Words of the Worldwide filters added by SEO-23 (pay shown, days at the office) and of the pay line on its cards, in all 7
+ * languages (QA D4 F-10: no French/English mix in the filter bar).
  */
 const en = {
   salary: "Salary",
@@ -25,15 +25,26 @@ const es: FilterCopy = {
   per: { hour: "hora", month: "mes", year: "año" },
 };
 
-export const worldFilterCopy = (locale: string) => (locale === "pt" ? pt : locale === "es" ? es : en);
-
-/** Pay periods on cards in the hub languages the filter copy does not cover (the hubs are indexed in all 7). */
-const PER: Record<string, Record<string, string>> = {
-  fr: { hour: "heure", month: "mois", year: "an" },
-  de: { hour: "Stunde", month: "Monat", year: "Jahr" },
-  it: { hour: "ora", month: "mese", year: "anno" },
-  hi: { hour: "घंटा", month: "महीना", year: "साल" },
+const fr: FilterCopy = {
+  salary: "Salaire", salaryShown: "Salaire indiqué", days: "Jours au bureau",
+  dayBuckets: { "1-2": "1–2 jours par semaine", "3": "3 jours par semaine", "4+": "4+ jours par semaine" }, per: { hour: "heure", month: "mois", year: "an" },
 };
+const de: FilterCopy = {
+  salary: "Gehalt", salaryShown: "Gehalt angegeben", days: "Bürotage",
+  dayBuckets: { "1-2": "1–2 Tage pro Woche", "3": "3 Tage pro Woche", "4+": "4+ Tage pro Woche" }, per: { hour: "Stunde", month: "Monat", year: "Jahr" },
+};
+const it: FilterCopy = {
+  salary: "Stipendio", salaryShown: "Stipendio indicato", days: "Giorni in ufficio",
+  dayBuckets: { "1-2": "1–2 giorni a settimana", "3": "3 giorni a settimana", "4+": "4+ giorni a settimana" }, per: { hour: "ora", month: "mese", year: "anno" },
+};
+const hi: FilterCopy = {
+  salary: "वेतन", salaryShown: "वेतन बताया गया", days: "ऑफ़िस के दिन",
+  dayBuckets: { "1-2": "हफ़्ते में 1–2 दिन", "3": "हफ़्ते में 3 दिन", "4+": "हफ़्ते में 4+ दिन" }, per: { hour: "घंटा", month: "महीना", year: "साल" },
+};
+const COPY: Record<string, FilterCopy> = { en, pt, es, fr, de, it, hi };
+
+export const worldFilterCopy = (locale: string) => COPY[locale] ?? en;
+
 
 export const OFFICE_DAY_BUCKETS = ["1-2", "3", "4+"] as const;
 export type OfficeDayBucket = (typeof OFFICE_DAY_BUCKETS)[number];
@@ -50,5 +61,5 @@ export function formatWorldSalary(min: number | null, max: number | null, curren
     }
   };
   const range = max !== null && max !== min ? `${fmt(min)}–${fmt(max)}` : fmt(min);
-  return `${range} / ${(PER[locale] ?? c.per)[period] ?? period}`;
+  return `${range} / ${c.per[period] ?? period}`;
 }

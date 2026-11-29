@@ -88,6 +88,32 @@ describe("visa sponsorship signal (SEO-21)", () => {
     expect(visaSignal(null)).toBeNull();
   });
 
+  it("a qualified limitation does not cancel an explicit offer; an unqualified negative still wins (QA D4 F-2)", () => {
+    // Real postings (Anthropic, Domino), local copy of the world database.
+    expect(visaSignal("Visa sponsorship: We do sponsor visas!\n\nHowever, we aren't able to successfully sponsor visas for every role and every candidate.")).toBe("yes");
+    expect(visaSignal("Visa Sponsorship: Visa sponsorship (including H-1B and other employment-based visa categories) may be available for this position depending on business considerations and the role's requirements.\n\nSponsorship eligibility is assessed on an individual basis and is not guaranteed for any role or candidate.")).toBe("yes");
+    expect(visaSignal("Visa sponsorship is available. We may not be able to sponsor in every case.")).toBe("yes");
+    expect(visaSignal("We sponsor visas. We are not able to sponsor visas for all positions.")).toBe("yes");
+    expect(visaSentence("However, we aren't able to successfully sponsor visas for every role and every candidate.")).toBe("limited");
+    // A limitation alone is no badge, and no "no" either.
+    expect(visaSignal("However, we aren't able to successfully sponsor visas for every role and every candidate.")).toBeNull();
+    // Unqualified negatives still win over an offer elsewhere.
+    expect(visaSignal("We sponsor visas.\n\nWe do not sponsor visas for any role in this team.")).toBe("no");
+    expect(visaSignal("Visa sponsorship is available.\n\nWe are unable to sponsor visas.")).toBe("no");
+    expect(visaSignal("Visa sponsorship is available.\n\nCandidates must already have the right to work in the UK.")).toBe("no");
+    expect(visaSentence("Land O’Lakes will not consider this internship position for immigration sponsorship, and all applicants must be legally authorized to work in the United States.")).toBe("no");
+    // A sponsorship limited to another country stays "no" (the signal does not know the role's country).
+    expect(visaSentence("We can sponsor visas to Germany; for any other country, you need to have existing right to work.")).toBe("no");
+  });
+
+  it("'non-…' and 'no matter' are not negations (QA D4 F-3)", () => {
+    expect(visaSentence("Visa sponsorship is available for non-EU candidates.")).toBe("yes");
+    expect(visaSentence("H-1B (non-immigrant) visa sponsorship is available.")).toBe("yes");
+    expect(visaSentence("We offer visa sponsorship and relocation support, no matter where you are.")).toBe("yes");
+    expect(visaSentence("Educates, encourages, and assists those within the company to maintain integrity through correction of identified non-compliance.")).toBeNull();
+    expect(visaSentence("No visa sponsorship is available for this role.")).toBe("no");
+  });
+
   it("does not cut a sentence at U.S. or e.g. (the cut half used to read as a claim of its own)", () => {
     const text = "For US based roles only, please note the Company may not be able to employ candidates for this role who have United States work authorization related to certain U.S. visa categories, or support future H-1B sponsorship at this time.";
     expect(sentencesOf(text)).toHaveLength(1);

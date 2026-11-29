@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { JobCard } from "@/components/job-card";
@@ -25,7 +25,8 @@ export function generateStaticParams() {
 type Params = Promise<{ locale: string; city: string }>;
 
 async function load(slug: string) {
-  const city = cityBySlug(slug);
+  // Any letter case finds the city; the page then redirects to the lower-case slug (QA D4 F-9, like the visa hubs).
+  const city = cityBySlug(slug.toLowerCase());
   if (!city || !worldEnabled() || !(await getTechSettings()).publicOn) return null;
   try {
     const hub = await cityHub(city.slug);
@@ -52,7 +53,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     robots: index ? undefined : { index: false, follow: true },
     alternates: {
       canonical: localizedPath(locale, path),
-      languages: Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
+      // A noindex hub carries no alternates (QA D4 F-8).
+      languages: !index ? undefined : Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
     },
     openGraph: { title: content.title, description: content.meta, url: localizedUrl(locale, path) },
   };
@@ -64,6 +66,7 @@ export default async function CityHubPage({ params }: { params: Params }) {
   const data = await load(slug);
   if (!data) notFound();
   const { city, hub } = data;
+  if (slug !== city.slug) permanentRedirect(`${locale === "en" ? "" : `/${locale}`}${CITY_HUB_BASE}/${city.slug}`);
   const t = techCopy(locale);
   const c = cityCopy(locale);
   const name = cityName(city, locale);

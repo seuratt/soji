@@ -13,7 +13,7 @@ import { jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { listWorldJobs, worldFacetCounts, worldLastChecked, worldVisaCountries, WORLD_MAX_PAGE, WORLD_PAGE_SIZE } from "@/lib/world/queries";
 import { Link } from "@/i18n/navigation";
-import { visaCopy, visaHubPath, countryName } from "@/lib/world/visa-copy";
+import { visaCopy, visaHubPath, countryName, inCountry } from "@/lib/world/visa-copy";
 import { hubIndexable } from "@/lib/hub-intro";
 import { formatWorldSalary, OFFICE_DAY_BUCKETS, worldFilterCopy, type OfficeDayBucket } from "@/lib/world/filter-copy";
 import { WORK_MODES, type WorkMode } from "@/lib/world/store";
@@ -49,9 +49,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // Indexed: EN/PT/ES, every page of the plain list; a search or a filter is not (same rule as Tech & Startups).
   const index = WORLD_LIST_INDEXED.includes(locale) && !f.q && !f.loc && !f.mode && !f.country && !f.area && !f.region && !f.visa && !f.salary && !f.days;
   const p = pageOf(sp.page);
+  // Visa is named only while open roles offer it (QA D4 F-6); the facet counts are cached 10 minutes, so this costs no extra read.
+  const visaLive = worldEnabled() ? ((await worldFacetCounts().catch(() => null))?.visa ?? 0) > 0 : false;
   return {
     title: p > 1 ? `${c.listMetaTitle} · ${p}` : c.listMetaTitle,
-    description: c.listMetaDescription,
+    description: visaLive ? c.listMetaDescription : c.listMetaDescriptionNoVisa,
     robots: index ? undefined : { index: false, follow: true },
     alternates: {
       canonical: `${localizedPath(locale, WORLD_LIST.slice(1))}${p > 1 ? `?page=${p}` : ""}`,
@@ -106,8 +108,9 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   const indexed = !filtered && WORLD_LIST_INDEXED.includes(locale);
   // The FAQ is written in the copy's language (English for FR/DE/IT/HI), so its dates, country names and lists follow that language.
   const faqLocale = techCopyLocale(locale);
-  const faqNames = countryNames(counts.country.slice(0, 3).map((x) => x.code), faqLocale);
-  const visaNames = countryNames(visaCountries.slice(0, 3).map((x) => x.code), faqLocale);
+  // Country names with the preposition and article the language needs ("in the United States", "nos Estados Unidos"; QA D4 F-7).
+  const faqNames = counts.country.slice(0, 3).map((x) => inCountry(x.code, faqLocale));
+  const visaNames = visaCountries.slice(0, 3).map((x) => inCountry(x.code, faqLocale));
   const faq = !filtered && p === 1
     ? worldListFaq(c, { total: data.total, checked: checked ? formatDate(checked, faqLocale) : null, mode: counts.mode, topCountries: counts.country.slice(0, 3).map((x, i) => ({ label: faqNames[i] ?? x.code, n: x.n })), visa: counts.visa, topVisaCountries: visaCountries.slice(0, 3).map((x, i) => ({ label: visaNames[i] ?? x.code, n: x.n })) }, faqLocale)
     : [];
@@ -128,7 +131,7 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
       <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{c.listTitle}</h1>
       <UpdatedLine locale={locale} date={checked} />
-      <p className="mt-3 max-w-2xl text-text-muted">{c.listIntro}</p>
+      <p className="mt-3 max-w-2xl text-text-muted">{counts.visa > 0 ? c.listIntro : c.listIntroNoVisa}</p>
       <p className="mt-2 max-w-2xl text-sm text-text-muted">{c.listHow}</p>
       <form method="get" action={worldListPath(locale)} className="mt-8 flex max-w-2xl flex-col gap-2.5 sm:flex-row" role="search">
         <label htmlFor="world-q" className="sr-only">{c.search}</label>

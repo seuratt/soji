@@ -52,7 +52,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     robots: index ? undefined : { index: false, follow: true },
     alternates: {
       canonical: localizedPath(locale, path),
-      languages: Object.fromEntries([...VISA_HUB_LOCALES.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
+      // A noindex hub carries no alternates (mixed signals otherwise; QA D4 F-8).
+      languages: !index ? undefined : Object.fromEntries([...VISA_HUB_LOCALES.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
     },
     openGraph: { title: content.title, description: content.meta, url: localizedUrl(locale, path) },
   };

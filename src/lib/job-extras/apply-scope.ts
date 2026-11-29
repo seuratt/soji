@@ -1,4 +1,4 @@
-import { countryCode, describeLocation, placeCountryCodes } from "@/lib/location";
+import { canonicalCode, countryCode, describeLocation, placeCountryCodes } from "@/lib/location";
 
 /**
  * "Can I apply?" on a job page (SEO-11): who a role is open to, as ISO country codes, from the job's own data only.
@@ -26,7 +26,8 @@ export function aiScope(job: { location: string; remote: boolean }): ApplyScope 
 export function codesScope(raw: unknown): ApplyScope {
   const list = Array.isArray(raw) ? raw.filter((c): c is string => typeof c === "string") : [];
   if (list.some((c) => c.toLowerCase() === "worldwide")) return { kind: "worldwide" };
-  const codes = uniq(list.map((c) => c.toUpperCase()));
+  // Old codes stored by earlier crawls ("FX" for France) count as the current one (QA FINAL_2 F-1).
+  const codes = uniq(list.map((c) => canonicalCode(c)));
   return codes.length ? { kind: "list", codes } : { kind: "unknown" };
 }
 

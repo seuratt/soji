@@ -1,3 +1,4 @@
+import { canonicalCodes } from "@/lib/location";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { toBlocks } from "./text";
@@ -90,7 +91,8 @@ export function summaryOf(text: string) {
 
 export const getTechJob = (slug: string) => prisma.techJob.findUnique({ where: { slug } });
 
-export const countryList = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((c): c is string => typeof c === "string") : []);
+/** Stored countries with old ISO codes read as the current ones ("FX" → "FR", QA FINAL_2 F-1). */
+export const countryList = (raw: unknown): string[] => (Array.isArray(raw) ? canonicalCodes(raw.filter((c): c is string => typeof c === "string")) : []);
 
 export function countryNames(codes: string[], locale: string) {
   const names = new Intl.DisplayNames([locale === "pt" ? "pt-PT" : locale], { type: "region" });

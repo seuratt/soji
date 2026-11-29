@@ -13,6 +13,7 @@ import { getWorldJob } from "@/lib/world/queries";
 import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
 import { countryList, countryNames, descriptionHtml, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
 import { inCountries } from "@/lib/country-phrases";
+import { canonicalCode } from "@/lib/location";
 import { toBlocks } from "@/lib/tech-jobs/text";
 import { roleMetaDescription } from "@/lib/job-meta";
 import { variantList } from "@/lib/tech-jobs/clones";
@@ -108,7 +109,9 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
   const tx = await getTranslations({ locale, namespace: "jobExtras" });
   // Where an on-site/hybrid job is: every country it names (London + New York → UK and US), in each language's own "in X"
   // wording when it has one ("in the US", "nos Estados Unidos", "aux États-Unis"), otherwise as a plain list (QA D2 F-2).
-  const officeCodes = job.workMode === "remote" ? [] : [...new Set(codes.filter((x) => /^[A-Z]{2}$/.test(x)).concat(job.country && codes.length === 0 ? [job.country] : []))];
+  // The stored first country may still be an old code ("FX"); read it as the current one (QA FINAL_2 F-1).
+  const mainCountry = job.country ? canonicalCode(job.country) : "";
+  const officeCodes = job.workMode === "remote" ? [] : [...new Set(codes.filter((x) => /^[A-Z]{2}$/.test(x)).concat(mainCountry && codes.length === 0 ? [mainCountry] : []))];
   const officeIn = officeCodes.length ? inCountries(officeCodes, locale) : null;
   const officeLine = officeCodes.length ? (officeIn ? tx("jobIn", { where: officeIn }) : tx("jobInList", { countries: countryNames(officeCodes, locale).join(", ") })) : null;
 
@@ -126,7 +129,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
     // Hybrid and on-site roles: the workplace address (city and country) is what Google needs.
     ...(job.workMode === "remote"
       ? { jobLocationType: "TELECOMMUTE", applicantLocationRequirements: (worldwide || names.length === 0 ? ["Worldwide"] : names).map((name) => ({ "@type": "Country", name })) }
-      : { jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location.split(/[,·+]/)[0].trim(), ...(job.country && { addressCountry: job.country }) } } }),
+      : { jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location.split(/[,·+]/)[0].trim(), ...(mainCountry && { addressCountry: mainCountry }) } } }),
   };
 
   return (
@@ -163,7 +166,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
             {officeLine && <p className="mt-2 text-sm font-medium text-text">{officeLine}</p>}
             {job.workMode !== "remote" && job.visa === "yes" && (
               <p className="mt-1 text-sm font-medium text-text">
-                {job.country ? <Link href={visaHubPath(job.country)} className="hover:underline">{tx("jobVisa")}</Link> : tx("jobVisa")}
+                {mainCountry ? <Link href={visaHubPath(mainCountry)} className="hover:underline">{tx("jobVisa")}</Link> : tx("jobVisa")}
               </p>
             )}
             <CanApplyLive locale={locale} section="world" slug={job.slug} />

@@ -61,6 +61,34 @@ Object.assign(WORLDWIDE, TAXONOMY_EXTRA.worldwide);
 
 const ALIASES: Record<string, string> = { uk: "GB", "united kingdom": "GB", us: "US", usa: "US", "u.s.": "US", uae: "AE", can: "CA" };
 
+/**
+ * Deprecated or exceptionally reserved ISO 3166 codes that Intl still names, mapped to the current code. Intl gives both the
+ * old and the new code the same English name ("France" for FR and FX), so a name lookup must never return the old one, and codes
+ * already stored with an old value are read as the current one (QA FINAL_2 F-1).
+ */
+export const CANONICAL_CODE: Readonly<Record<string, string>> = {
+  FX: "FR", SU: "RU", YU: "RS", CS: "RS", DD: "DE", DY: "BJ", HV: "BF", TP: "TL", ZR: "CD", BU: "MM",
+  NH: "VU", RH: "ZW", VD: "VN", YD: "YE", AN: "CW", UK: "GB",
+};
+
+/** The current ISO code for a stored or parsed one ("FX" → "FR"); other values unchanged (upper-cased when they are codes). */
+export function canonicalCode(code: string): string {
+  const c = code.trim();
+  const up = c.toUpperCase();
+  return /^[A-Z]{2}$/.test(up) ? CANONICAL_CODE[up] ?? up : c;
+}
+
+/** A stored code list with old codes replaced and duplicates removed (["FX", "FR", "DE"] → ["FR", "DE"]). */
+export function canonicalCodes(codes: string[]): string[] {
+  return [...new Set(codes.map(canonicalCode))];
+}
+
+/** A current code and the old codes stored for it ("FR" → ["FR", "FX"]), for database filters until the backfill has run. */
+export function storedCodesOf(code: string): string[] {
+  const c = canonicalCode(code);
+  return [c, ...Object.entries(CANONICAL_CODE).filter(([, to]) => to === c).map(([from]) => from)];
+}
+
 let reverse: Map<string, string> | null = null;
 export function countryCode(name: string): string | undefined {
   const key = name.trim().toLowerCase();
@@ -74,7 +102,8 @@ export function countryCode(name: string): string | undefined {
         const code = a + b;
         try {
           const n = en.of(code);
-          if (n && n !== code) reverse.set(n.toLowerCase(), code);
+          // Old codes share their name with the current one; only the current code may answer a name.
+          if (n && n !== code && !CANONICAL_CODE[code]) reverse.set(n.toLowerCase(), code);
         } catch {
           /* invalid region code */
         }

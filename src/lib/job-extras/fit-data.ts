@@ -1,3 +1,4 @@
+import { storedCodesOf } from "@/lib/location";
 import { prisma } from "@/lib/prisma";
 import { publicJobWhere } from "@/lib/jobs";
 import { classifyTitle } from "@/lib/job-taxonomy";
@@ -67,7 +68,7 @@ function worldCandidates(area: string, country: string) {
   return cached(`world:${area}:${country}`, async () => {
     if (!worldEnabled()) return [];
     const rows = await wdb().worldJob.findMany({
-      where: { closedAt: null, techSlug: null, area, country },
+      where: { closedAt: null, techSlug: null, area, country: { in: storedCodesOf(country) } },
       select: { slug: true, title: true, company: true, area: true, countries: true },
       orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }],
       take: 20,

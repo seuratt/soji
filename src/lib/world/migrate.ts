@@ -119,5 +119,9 @@ export async function runWorldMigrations(): Promise<{ applied: string[]; skipped
     await db.$executeRawUnsafe(i.sql);
     applied.push(`world.${i.name}`);
   }
+  // QA FINAL_2 F-1: rows saved with old ISO codes (FX for France…) get the current ones; idempotent (see country-backfill.ts).
+  const { backfillCountryCodes } = await import("@/lib/country-backfill");
+  const n = await backfillCountryCodes(db, "WorldJob");
+  (n ? applied : skipped).push(`world.WorldJob country codes${n ? ` (${n} rows)` : ""}`);
   return { applied, skipped };
 }

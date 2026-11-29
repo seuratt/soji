@@ -1,8 +1,8 @@
 import { VISA_AREA_NAMES } from "@/lib/world/visa-copy";
 
 /**
- * Words of the Tech & Startups city hubs (SEO-24). EN/PT/ES written by hand (the section's indexed languages); FR/DE/IT/HI
- * translated from EN with the same structure (noindex, like the rest of the section in those languages).
+ * Words of the Tech & Startups city hubs (SEO-24). EN/PT/ES written by hand; FR/DE/IT/HI translated from EN with the same
+ * structure. All 7 are indexed (lead decision 2026-11-29).
  */
 type Facts = { city: string; n: number; remote: number; hybrid: number; onsite: number; areas: string; date: string };
 type Copy = {

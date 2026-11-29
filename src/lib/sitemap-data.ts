@@ -18,6 +18,7 @@ import { MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
 import { TECH_LIST_INDEXED } from "@/lib/tech-jobs/copy";
 import { worldEnabled } from "@/lib/world/db";
 import { WORLD_LIST_INDEXED } from "@/lib/world/copy";
+import { LIVE_LOCALES } from "@/i18n/config";
 import { hubIndexable } from "@/lib/hub-intro";
 import { worldLastChecked, worldVisaCountries } from "@/lib/world/queries";
 import { visaHubPath } from "@/lib/world/visa-copy";
@@ -184,12 +185,12 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     const listLangs = Object.fromEntries([...TECH_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/tech-startups")]), ["x-default", localizedUrl("en", "jobs/tech-startups")]]);
     for (const l of TECH_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/tech-startups"), alternates: { languages: listLangs }, lastModified: latest(tech.map((t) => t.lastSeenAt)), changeFrequency: "daily", priority: 0.6 });
     for (const t of tech) out.push({ url: localizedUrl("en", `jobs/tech-startups/${t.slug}`), lastModified: t.lastSeenAt, changeFrequency: "daily", priority: 0.5 });
-    // City hubs (SEO-24): cities with CITY_MIN_ROLES+ roles, in the list's languages. They read the Worldwide database; an error leaves them out.
+    // City hubs (SEO-24): cities with CITY_MIN_ROLES+ roles, in all 7 languages (fully translated). They read the Worldwide database; an error leaves them out.
     const cities = worldEnabled() ? (await cityCounts().catch(() => [])).filter((x) => x.n >= CITY_MIN_ROLES && hubIndexable(x.n)) : [];
     for (const x of cities) {
       const path = cityHubPath(x.city.slug).slice(1);
-      const langs = Object.fromEntries([...TECH_LIST_INDEXED.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
-      for (const l of TECH_LIST_INDEXED) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
+      const langs = Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
+      for (const l of LIVE_LOCALES) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
     }
   }
 
@@ -199,11 +200,11 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     // Same date as the list's visible "Updated" line (SEO-08), not the time of the sitemap request.
     const checked = await worldLastChecked().catch(() => null);
     for (const l of WORLD_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/worldwide"), alternates: { languages: worldLangs }, lastModified: checked ?? undefined, changeFrequency: "daily", priority: 0.6 });
-    // Visa sponsorship hubs (SEO-22): countries with enough roles (hubIndexable), in the list's languages. A database error leaves them out.
+    // Visa sponsorship hubs (SEO-22): countries with enough roles (hubIndexable), in all 7 languages (fully translated). A database error leaves them out.
     for (const v of (await worldVisaCountries().catch(() => [])).filter((x) => hubIndexable(x.n))) {
       const path = visaHubPath(v.code).slice(1);
-      const langs = Object.fromEntries([...WORLD_LIST_INDEXED.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
-      for (const l of WORLD_LIST_INDEXED) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
+      const langs = Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
+      for (const l of LIVE_LOCALES) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
     }
   }
 

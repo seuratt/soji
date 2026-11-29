@@ -55,4 +55,11 @@ describe("visa sponsorship hubs (SEO-22)", () => {
     expect(worldWhere({ q: "", visa: "yes" })).toMatchObject({ closedAt: null, visa: "yes" });
     expect(worldWhere({ q: "" })).not.toHaveProperty("visa");
   });
+
+  it("hubs are written and indexed in all 7 live locales (lead decision 2026-11-29)", async () => {
+    expect([...VISA_HUB_LOCALES]).toEqual(["en", "pt", "es", "fr", "de", "it", "hi"]);
+    const { formatWorldSalary } = await import("./filter-copy");
+    expect(formatWorldSalary(60000, 80000, "EUR", "year", "de")).toMatch(/ \/ Jahr$/);
+    expect(formatWorldSalary(30, 30, "USD", "hour", "fr")).toMatch(/ \/ heure$/);
+  });
 });

@@ -27,6 +27,14 @@ const es: FilterCopy = {
 
 export const worldFilterCopy = (locale: string) => (locale === "pt" ? pt : locale === "es" ? es : en);
 
+/** Pay periods on cards in the hub languages the filter copy does not cover (the hubs are indexed in all 7). */
+const PER: Record<string, Record<string, string>> = {
+  fr: { hour: "heure", month: "mois", year: "an" },
+  de: { hour: "Stunde", month: "Monat", year: "Jahr" },
+  it: { hour: "ora", month: "mese", year: "anno" },
+  hi: { hour: "घंटा", month: "महीना", year: "साल" },
+};
+
 export const OFFICE_DAY_BUCKETS = ["1-2", "3", "4+"] as const;
 export type OfficeDayBucket = (typeof OFFICE_DAY_BUCKETS)[number];
 
@@ -42,5 +50,5 @@ export function formatWorldSalary(min: number | null, max: number | null, curren
     }
   };
   const range = max !== null && max !== min ? `${fmt(min)}–${fmt(max)}` : fmt(min);
-  return `${range} / ${c.per[period] ?? period}`;
+  return `${range} / ${(PER[locale] ?? c.per)[period] ?? period}`;
 }

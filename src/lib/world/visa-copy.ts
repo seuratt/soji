@@ -1,12 +1,14 @@
 import { slugify } from "@/lib/slugify";
+import { LIVE_LOCALES } from "@/i18n/config";
 
 /**
  * Visa sponsorship hubs of Worldwide Jobs (ticket SEO-22, plan §2.2 names): /jobs/worldwide/visa-sponsorship/{country}.
- * EN/PT/ES written by hand and indexed (the Worldwide list's languages); FR/DE/IT/HI translated from EN with the same structure
- * and kept noindex like the rest of the section. Country slugs are the English name ("united-kingdom").
+ * EN/PT/ES written by hand; FR/DE/IT/HI translated from EN with the same structure. All 7 are indexed (lead decision
+ * 2026-11-29: fully translated new page types are indexed in every live locale). Country slugs are the English name ("united-kingdom").
  */
 export const VISA_HUB_BASE = "/jobs/worldwide/visa-sponsorship";
-export const VISA_HUB_LOCALES = ["en", "pt", "es", "fr", "de", "it", "hi"] as const;
+/** Languages the hubs are written and indexed in: every live locale. */
+export const VISA_HUB_LOCALES = LIVE_LOCALES;
 
 const EN_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
 /** Old or grouping codes Intl still names (DD is "Germany", UK is "United Kingdom"): the current code wins. */

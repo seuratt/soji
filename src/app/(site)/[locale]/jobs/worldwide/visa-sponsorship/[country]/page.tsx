@@ -8,10 +8,11 @@ import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl } from "@/l
 import { hubIndexable } from "@/lib/hub-intro";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { worldVisaHub } from "@/lib/world/queries";
-import { WORLD_LIST, WORLD_LIST_INDEXED, worldCopy, worldListPath } from "@/lib/world/copy";
-import { VISA_HUB_BASE, visaCopy, visaCountryFromSlug, visaCountrySlug, visaHubContent } from "@/lib/world/visa-copy";
+import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
+import { VISA_HUB_BASE, VISA_HUB_LOCALES, visaCopy, visaCountryFromSlug, visaCountrySlug, visaHubContent } from "@/lib/world/visa-copy";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
 import { formatWorldSalary } from "@/lib/world/filter-copy";
+import { cityCopy } from "@/lib/tech-jobs/city-copy";
 
 // Built on first request, then kept 10 minutes (ISR): a hub is a few queries on the world database, not one per visit.
 export const revalidate = 600;
@@ -43,15 +44,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!data) return { robots: { index: false } };
   const content = visaHubContent(locale, data.code, data.hub, worldCopy(locale).areas);
   const path = `${VISA_HUB_BASE.slice(1)}/${visaCountrySlug(data.code)}`;
-  // Indexed: the Worldwide list's languages (EN/PT/ES), and only with at least MIN_JOBS_INDEXABLE roles (hubIndexable).
-  const index = WORLD_LIST_INDEXED.includes(locale) && hubIndexable(data.hub.total);
+  // Indexed in every live locale (all fully translated), only with at least MIN_JOBS_INDEXABLE roles (hubIndexable).
+  const index = (VISA_HUB_LOCALES as readonly string[]).includes(locale) && hubIndexable(data.hub.total);
   return {
     title: content.title,
     description: content.meta,
     robots: index ? undefined : { index: false, follow: true },
     alternates: {
       canonical: localizedPath(locale, path),
-      languages: Object.fromEntries([...WORLD_LIST_INDEXED.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
+      languages: Object.fromEntries([...VISA_HUB_LOCALES.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
     },
     openGraph: { title: content.title, description: content.meta, url: localizedUrl(locale, path) },
   };
@@ -68,13 +69,15 @@ export default async function VisaHubPage({ params }: { params: Params }) {
   const { hub, code } = data;
   const w = worldCopy(locale);
   const v = visaCopy(locale);
+  const modes = cityCopy(locale).modes;
   const content = visaHubContent(locale, code, hub, w.areas);
   const path = `${VISA_HUB_BASE.slice(1)}/${slug}`;
   const card = (j: (typeof hub.jobs)[number]) => ({
     slug: j.slug,
     href: j.techSlug ? `${TECH_LIST}/${j.techSlug}` : `${WORLD_LIST}/${j.slug}`,
-    company: j.company, location: j.location || w.modes[j.workMode], remote: j.workMode === "remote",
-    badge: `${j.workMode === "remote" ? "" : `${w.modes[j.workMode]} · `}${v.badge}`,
+    // Work-mode words from the city hub copy, which exists in all 7 languages.
+    company: j.company, location: j.location || modes[j.workMode], remote: j.workMode === "remote",
+    badge: `${j.workMode === "remote" ? "" : `${modes[j.workMode]} · `}${v.badge}`,
     salaryMin: null, salaryMax: null, salaryCurrency: "USD", salaryText: formatWorldSalary(j.salaryMin, j.salaryMax, j.salaryCurrency, j.salaryPeriod, locale), title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
   });
   const faqJsonLd = {

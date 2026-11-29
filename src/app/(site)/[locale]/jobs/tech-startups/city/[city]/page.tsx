@@ -8,7 +8,8 @@ import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl } from "@/l
 import { hubIndexable } from "@/lib/hub-intro";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
-import { TECH_LIST_INDEXED, techCopy } from "@/lib/tech-jobs/copy";
+import { techCopy } from "@/lib/tech-jobs/copy";
+import { LIVE_LOCALES } from "@/i18n/config";
 import { CITY_HUB_BASE, CITY_MIN_ROLES, cityBySlug, cityHub, cityName } from "@/lib/tech-jobs/cities";
 import { cityCopy, cityHubContent } from "@/lib/tech-jobs/city-copy";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
@@ -43,15 +44,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!data) return { robots: { index: false } };
   const content = cityHubContent(locale, cityName(data.city, locale), data.hub, techCopy(locale).areas);
   const path = `${CITY_HUB_BASE.slice(1)}/${data.city.slug}`;
-  // Indexed in the section's languages (EN/PT/ES) once the city has CITY_MIN_ROLES roles (spec: 10+; hubIndexable is 3+).
-  const index = TECH_LIST_INDEXED.includes(locale) && data.hub.total >= CITY_MIN_ROLES && hubIndexable(data.hub.total);
+  // Indexed in every live locale (fully translated) once the city has CITY_MIN_ROLES roles (spec: 10+; hubIndexable is 3+).
+  const index = (LIVE_LOCALES as readonly string[]).includes(locale) && data.hub.total >= CITY_MIN_ROLES && hubIndexable(data.hub.total);
   return {
     title: content.title,
     description: content.meta,
     robots: index ? undefined : { index: false, follow: true },
     alternates: {
       canonical: localizedPath(locale, path),
-      languages: Object.fromEntries([...TECH_LIST_INDEXED.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
+      languages: Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
     },
     openGraph: { title: content.title, description: content.meta, url: localizedUrl(locale, path) },
   };

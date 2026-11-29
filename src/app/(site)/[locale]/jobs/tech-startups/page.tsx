@@ -11,6 +11,10 @@ import { HIGHLIGHT_REGIONS, listHighlightedTechJobs, listTechJobs, techFacetCoun
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { TECH_LIST_INDEXED, techCopy } from "@/lib/tech-jobs/copy";
 import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
+import { Link } from "@/i18n/navigation";
+import { CITY_MIN_ROLES, cityCounts, cityHubPath, cityName } from "@/lib/tech-jobs/cities";
+import { cityCopy } from "@/lib/tech-jobs/city-copy";
+import { worldEnabled } from "@/lib/world/db";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +70,8 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
   const showHighlight = p === 1 && !q && !area && !region;
   const [data, counts, highlighted] = await Promise.all([listTechJobs({ q, area, region }, p), techFacetCounts(), showHighlight ? listHighlightedTechJobs(6) : Promise.resolve([])]);
   if (p > data.totalPages) notFound();
+  // City hubs (SEO-24) live on the Worldwide database: without it the list simply shows no city links.
+  const cities = worldEnabled() ? (await cityCounts().catch(() => [])).filter((x) => x.n >= CITY_MIN_ROLES) : [];
   const href = (over: { page?: number; area?: string | null; region?: string | null }) => {
     const next = { q, area: over.area === undefined ? area : over.area ?? undefined, region: over.region === undefined ? region : over.region ?? undefined, page: over.page ?? 1 };
     const qs = new URLSearchParams({ ...(next.q && { q: next.q }), ...(next.area && { area: next.area }), ...(next.region && { region: next.region }), ...(next.page > 1 && { page: String(next.page) }) });
@@ -121,6 +127,16 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {data.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}
         </div>
+      )}
+      {cities.length > 0 && (
+        <nav aria-label={cityCopy(locale).byCity} className="mt-10 text-sm">
+          <h2 className="font-semibold text-text">{cityCopy(locale).byCity}</h2>
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {cities.map((x) => (
+              <li key={x.city.slug}><Link href={cityHubPath(x.city.slug)} className="text-accent-strong hover:underline">{cityName(x.city, locale)} ({x.n})</Link></li>
+            ))}
+          </ul>
+        </nav>
       )}
       <Pagination locale={locale} page={p} totalPages={data.totalPages} hrefFor={(n) => path({ page: n })} />
     </Container>

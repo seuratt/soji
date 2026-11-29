@@ -41,6 +41,8 @@ model WorldJob {
   descZ       Bytes?    @db.MediumBlob
   words       Int       @default(0)
   salary      String?   @db.VarChar(160)
+  /// Visa sponsorship stated by the posting (src/lib/world/visa.ts): "yes" | "no"; null when it does not say. Added by migrate.ts.
+  visa        String?   @db.VarChar(4)
   /// Copies of the role per city or country: [{location, countries, url, applyUrl}]; null for one posting.
   variants    Json?
   /// Slug of the TechJob page for a mirrored remote role.
@@ -59,6 +61,7 @@ model WorldJob {
   @@index([board])
   @@index([dedupKey])
   @@index([area])
+  @@index([closedAt, visa, country])
 }
 
 /// Crawl cursor per source (one cron call reads a slice).

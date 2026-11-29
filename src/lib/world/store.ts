@@ -6,6 +6,7 @@ import { techSlug } from "@/lib/tech-jobs/crawl";
 import { areaOf, regionsOf } from "@/lib/tech-jobs/classify";
 import { wordCount } from "@/lib/tech-jobs/text";
 import { summaryOf } from "@/lib/tech-jobs/queries";
+import { visaSignal } from "./visa";
 import { baseTitle, groupClones, mergeGroup, type CloneInput, type Variant } from "@/lib/tech-jobs/clones";
 
 /**
@@ -96,7 +97,7 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
     source: p.source, board: p.board.slice(0, 120), company: p.company.slice(0, 160), title: g.title.slice(0, 300), url: p.url.slice(0, 1000),
     applyUrl: p.applyUrl?.slice(0, 1000) ?? null, location, countries, country: primaryCountry(countries), regions: regionsOf(countries),
     workMode: p.workMode, area: areaOf(g.title), summary: summaryOf(p.description).slice(0, 220), descZ: gz(p.description), words,
-    salary: p.salary?.slice(0, 160) ?? null, variants: g.variants ? (g.variants as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+    salary: p.salary?.slice(0, 160) ?? null, visa: visaSignal(p.description), variants: g.variants ? (g.variants as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
     techSlug: null, dedupKey, postedAt: g.postedAt ? new Date(g.postedAt) : null, lastSeenAt: now, missCount: 0, closedAt: null,
   };
   if (existing) {

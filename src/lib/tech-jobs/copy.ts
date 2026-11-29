@@ -8,9 +8,10 @@ const en = {
   proTitle: "Can you apply to this role?",
   proBody: "SOJI Pro checks the countries this role accepts against yours, and every week brings you the open roles that match your profile.",
   proCta: "See SOJI Pro",
-  listTitle: "Remote jobs at tech companies and startups",
-  listMetaTitle: "Remote tech & startup jobs",
-  listIntro: "Remote roles read from the companies' own career sites (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio and Recruitee), checked at least every 2 days. You apply on the company's site.",
+  // Title, H1 and the first words of the intro use the searched phrase "remote startup jobs" (plan §2.2, SEO-05).
+  listTitle: "Remote startup jobs at tech companies worldwide",
+  listMetaTitle: "Remote Startup Jobs Worldwide — Tech Companies Hiring",
+  listIntro: "Remote startup jobs and roles at tech companies, read from the companies' own career sites (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio and Recruitee), checked at least every 2 days. You apply on the company's site.",
   listHow: "Each role links to the original posting. A role that disappears from the company's site is removed here.",
   highlightTitle: "Open to more than the US",
   highlightBody: "Newest roles open to applicants in any country, in Latin America or in Europe.",
@@ -55,7 +56,7 @@ const en = {
 type Copy = typeof en;
 const pt: Copy = {
   ...en,
-  listTitle: "Vagas remotas em empresas tech e startups",
+  listTitle: "Vagas remotas em startups e empresas tech",
   area: "Área", region: "Trabalhar a partir de", all: "Todas",
   areas: { engineering: "Engenharia", data: "Dados e IA", product: "Produto e Design", sales: "Vendas e Marketing", operations: "Operações e Pessoas", support: "Apoio ao cliente", other: "Outras" },
   regions: { WW: "Qualquer país", EU: "Europa", NA: "EUA e Canadá", LATAM: "América Latina", APAC: "Ásia-Pacífico", MEA: "Médio Oriente e África" },
@@ -63,8 +64,8 @@ const pt: Copy = {
   proTitle: "Podes candidatar-te a esta vaga?",
   proBody: "A SOJI Pro compara os países que esta vaga aceita com o teu e, todas as semanas, traz-te as vagas abertas que combinam com o teu perfil.",
   proCta: "Ver a SOJI Pro",
-  listMetaTitle: "Vagas remotas tech e startups",
-  listIntro: "Vagas remotas lidas nos sites de carreiras das próprias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio e Recruitee), verificadas pelo menos de 2 em 2 dias. Candidatas-te no site da empresa.",
+  listMetaTitle: "Vagas em startups e empresas tech, remotas",
+  listIntro: "Vagas remotas em startups e empresas tech, lidas nos sites de carreiras das próprias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio e Recruitee), verificadas pelo menos de 2 em 2 dias. Candidatas-te no site da empresa.",
   listHow: "Cada vaga liga ao anúncio original. Uma vaga que desaparece do site da empresa sai daqui.",
   highlightTitle: "Abertas a mais do que os EUA",
   highlightBody: "As vagas mais recentes abertas a candidatos de qualquer país, da América Latina ou da Europa.",
@@ -108,7 +109,7 @@ const pt: Copy = {
 };
 const es: Copy = {
   ...en,
-  listTitle: "Empleos remotos en empresas tech y startups",
+  listTitle: "Trabajos remotos en startups y empresas tech",
   area: "Área", region: "Trabajar desde", all: "Todas",
   areas: { engineering: "Ingeniería", data: "Datos e IA", product: "Producto y Diseño", sales: "Ventas y Marketing", operations: "Operaciones y Personas", support: "Atención al cliente", other: "Otras" },
   regions: { WW: "Cualquier país", EU: "Europa", NA: "EE. UU. y Canadá", LATAM: "América Latina", APAC: "Asia-Pacífico", MEA: "Oriente Medio y África" },
@@ -116,8 +117,8 @@ const es: Copy = {
   proTitle: "¿Puedes postularte a esta oferta?",
   proBody: "SOJI Pro compara los países que acepta esta oferta con el tuyo y, cada semana, te trae las ofertas abiertas que encajan con tu perfil.",
   proCta: "Ver SOJI Pro",
-  listMetaTitle: "Empleos remotos tech y startups",
-  listIntro: "Ofertas remotas leídas en las webs de empleo de las propias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio y Recruitee), revisadas al menos cada 2 días. Te postulas en la web de la empresa.",
+  listMetaTitle: "Trabajos en startups y empresas tech, remotos",
+  listIntro: "Trabajos remotos en startups y empresas tech, leídos en las webs de empleo de las propias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio y Recruitee), revisados al menos cada 2 días. Te postulas en la web de la empresa.",
   listHow: "Cada oferta enlaza al anuncio original. Una oferta que desaparece de la web de la empresa sale de aquí.",
   highlightTitle: "Abiertas a más que EE. UU.",
   highlightBody: "Las ofertas más recientes abiertas a candidatos de cualquier país, de América Latina o de Europa.",

@@ -244,7 +244,7 @@ export async function wizardResult(locale: string): Promise<WizardResult | null>
   if (!p || !profileToPrefs(p)) return null;
   // Paid plans: exactly what Vagas loads (early access included). Free: scored on the server for the count, but only
   // public jobs (no early access) and only titles leave the server.
-  const rows = await allJobsForAccount(account.id, appLocale(locale), { scored: true, early: scored });
+  const rows = await allJobsForAccount(account.id, appLocale(locale), { scored: true, early: scored, world: true });
   const fits = forYouCandidates(rows);
   // APP-546 C · per kind: the same fits split by the role's kind (APP-547 facts, title heuristic when unstated), and the
   // fits the "Onde e como" answers rule out (other country or visa), said apart, never added in.

@@ -10,6 +10,7 @@ import { cleanExternalUrl, isStatus, snoozeUntil, statusPatch } from "@/lib/app/
 import type { ApplicationStatus } from "@/lib/app/profile-schema";
 import { prisma } from "@/lib/prisma";
 import { parseTechRowSlug, techRowSlug } from "@/lib/app/tech-feed";
+import { getWorldRole, parseWorldRowSlug, worldRowSlug } from "@/lib/app/world-feed";
 import { signUndo, verifyUndo } from "@/lib/app/undo-token";
 import { accountToday, eventDateError } from "@/lib/app/date-guards";
 import { eventParts } from "@/lib/app/application-event";
@@ -76,7 +77,19 @@ export async function createApplication(input: {
   let externalUrl: string | null = null;
 
   const techSlug = input.jobSlug ? parseTechRowSlug(input.jobSlug) : null;
-  if (techSlug) {
+  const worldSlug = input.jobSlug ? parseWorldRowSlug(input.jobSlug) : null;
+  if (worldSlug) {
+    // APP-549 · Worldwide role: tracked as "world:<slug>", linked to the employer's posting.
+    const w = await getWorldRole(worldSlug);
+    if (!w || w.techSlug) return { ok: false, error: "not_found" };
+    const rowSlug = worldRowSlug(w.slug);
+    const existing = await appDb().proApplication.findFirst({ where: { accountId: g.accountId, jobSlug: rowSlug } });
+    if (existing) return already(existing, status);
+    jobSlug = rowSlug;
+    externalUrl = cleanExternalUrl(w.applyUrl || w.url);
+    title = w.title.slice(0, 200);
+    company = w.company.slice(0, 120);
+  } else if (techSlug) {
     // Tech & Startups role (audit 2026-11-25, step 3): tracked as "tech:<slug>", linked to the employer's posting.
     const t = await prisma.techJob.findUnique({ where: { slug: techSlug }, select: { slug: true, title: true, company: true, url: true } });
     if (!t) return { ok: false, error: "not_found" };

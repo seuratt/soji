@@ -75,6 +75,21 @@ const TABLES: { name: string; sql: string }[] = [
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
 ];
 
+/**
+ * Columns and indexes added after the tables existed (only ever appended; each step checks information_schema first, so a
+ * re-run is a no-op). MySQL 8 and MariaDB both accept these statements (no CAST AS JSON, no IF NOT EXISTS needed).
+ */
+export const WORLD_STEPS: { name: string; check: { kind: "column" | "index"; table: string; name: string }; sql: string }[] = [
+  // APP-549 · structured facts for the App's matching (same JSON shape as Job.facts / TechJob.facts, APP-547).
+  { name: "WorldJob.facts", check: { kind: "column", table: "WorldJob", name: "facts" }, sql: "ALTER TABLE `WorldJob` ADD COLUMN `facts` JSON NULL" },
+  // APP-549 · the App's candidate query (open, not mirrored, by country and work mode, newest first).
+  {
+    name: "WorldJob_app_candidates_idx",
+    check: { kind: "index", table: "WorldJob", name: "WorldJob_closedAt_techSlug_country_workMode_postedAt_idx" },
+    sql: "CREATE INDEX `WorldJob_closedAt_techSlug_country_workMode_postedAt_idx` ON `WorldJob`(`closedAt`, `techSlug`, `country`, `workMode`, `postedAt`)",
+  },
+];
+
 export async function runWorldMigrations(): Promise<{ applied: string[]; skipped: string[] }> {
   const db = wdb();
   const applied: string[] = [];
@@ -84,6 +99,16 @@ export async function runWorldMigrations(): Promise<{ applied: string[]; skipped
     if (Number(rows[0]?.c ?? 0) > 0) { skipped.push(`world.${t.name}`); continue; }
     await db.$executeRawUnsafe(t.sql);
     applied.push(`world.${t.name}`);
+  }
+  for (const s of WORLD_STEPS) {
+    const q =
+      s.check.kind === "column"
+        ? "SELECT COUNT(*) AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?"
+        : "SELECT COUNT(*) AS c FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?";
+    const rows = await db.$queryRawUnsafe<{ c: bigint }[]>(q, s.check.table, s.check.name);
+    if (Number(rows[0]?.c ?? 0) > 0) { skipped.push(`world.${s.name}`); continue; }
+    await db.$executeRawUnsafe(s.sql);
+    applied.push(`world.${s.name}`);
   }
   return { applied, skipped };
 }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
-import { jobPanelData } from "@/app/actions/app-jobs";
+import { jobPanelData, moreWorldJobs } from "@/app/actions/app-jobs";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { appLocale } from "@/lib/app/copy";
@@ -36,6 +36,8 @@ export type JobsClientProps = {
   prepared: Record<string, string>;
   /** Current job alert frequency when the plan can edit alerts (APP-516); null hides Alertas. */
   alert: AlertFreq | null;
+  /** APP-549: open Worldwide roles this list can reach (the "Origem" menu count; 0 hides "Pelo mundo"). */
+  worldTotal?: number;
 };
 
 /**
@@ -46,7 +48,7 @@ export type JobsClientProps = {
  * - Statuses changed in the panel (save, undo, applied) override the list's until the next server render.
  * - Alertas: the same action as v1, optimistic; only the latest request may put the old value back (APP-516 QA M3).
  */
-export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert }: JobsClientProps) {
+export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0 }: JobsClientProps) {
   const router = useRouter();
   const nav = useNavigate();
   const panel = useUrlLayer("job", { shallow: true });
@@ -60,8 +62,26 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
     return { country: (code: string) => regions.of(code) ?? code, language: (code: string) => langs.of(code) ?? code };
   }, [locale]);
 
+  // APP-549 · "Ver mais vagas pelo mundo": pages of Worldwide roles read from the database (keyset cursor), appended to the
+  // list so the panel, compare and save work on them like on any row. A new search starts the pages again.
+  const [world, setWorld] = React.useState<{ q: string; rows: SojiJob[]; next: string | null; done: boolean; busy: boolean }>({ q: "", rows: [], next: null, done: false, busy: false });
+  const loadMoreWorld = React.useCallback(
+    async (q: string) => {
+      const fresh = world.q !== q;
+      const after = fresh ? null : world.next;
+      setWorld((w) => ({ ...(fresh ? { q, rows: [], next: null, done: false } : w), busy: true }));
+      const res = await moreWorldJobs(locale, after, q).catch(() => ({ rows: [] as SojiJob[], next: null }));
+      setWorld((w) => {
+        const base = fresh ? [] : w.rows;
+        const have = new Set([...jobs.map((j) => j.slug), ...base.map((j) => j.slug)]);
+        return { q, rows: [...base, ...res.rows.filter((r) => !have.has(r.slug))], next: res.next, done: res.next === null, busy: false };
+      });
+    },
+    [world.q, world.next, locale, jobs],
+  );
+  const merged = React.useMemo(() => (world.rows.length ? [...jobs, ...world.rows] : jobs), [jobs, world.rows]);
   const [overrides, setOverrides] = React.useState<Record<string, string | null>>({});
-  const list = React.useMemo(() => (Object.keys(overrides).length ? jobs.map((j) => (j.slug in overrides ? { ...j, status: overrides[j.slug] } : j)) : jobs), [jobs, overrides]);
+  const list = React.useMemo(() => (Object.keys(overrides).length ? merged.map((j) => (j.slug in overrides ? { ...j, status: overrides[j.slug] } : j)) : merged), [merged, overrides]);
   const onStatus = React.useCallback(
     (slug: string, status: string | null) => {
       setOverrides((o) => ({ ...o, [slug]: status }));
@@ -188,6 +208,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         onOpen={panel.open}
         onOpenFromCompare={openFromCompare}
         scamHref={scamHref}
+        world={{ total: worldTotal, more: loadMoreWorld, busy: world.busy, done: world.done, q: world.q }}
       />
       <JobPanel
         job={panelJob}

@@ -10,7 +10,10 @@ import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { asEducation, asExperience, asNotice, asSeniority, asStart, equipmentAnswer, profileHints, schedulesAnswer } from "@/lib/app/profile-wizard";
 import { asMinPay, payBelow } from "@/lib/app/wizard-pay";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
-import { kindsOf } from "@/lib/app/jobs-feed";
+import { kindsOf, moreWorldForAccount, type SojiJob } from "@/lib/app/jobs-feed";
+import { JOBS_COPY } from "@/lib/app/copy-jobs";
+import { jobWhere } from "@/lib/app/job-row";
+import { fitReasonTexts } from "@/lib/app/fit-text";
 
 /** Job panel data for the signed-in person (any plan). Early-access roles only for paid plans, as in the list. */
 export async function jobDetail(locale: string, slug: string): Promise<JobDetail | null> {
@@ -128,4 +131,26 @@ function hintTexts(detail: JobDetail, p: HintProfile, l: ReturnType<typeof appLo
     }
   }
   return out;
+}
+
+/**
+ * APP-549 · "Ver mais vagas pelo mundo": the next page of Worldwide roles (keyset cursor = id of the last row shown), shaped
+ * exactly like the list rows (place line, eligibility texts for paid plans), so the screen just appends them.
+ */
+export async function moreWorldJobs(locale: string, after: string | null, q: string): Promise<{ rows: SojiJob[]; next: string | null }> {
+  const { account, ent } = await currentAccess();
+  if (!account) return { rows: [], next: null };
+  if (after !== null && (typeof after !== "string" || !/^[a-z0-9]{10,40}$/i.test(after))) return { rows: [], next: null };
+  const l = appLocale(locale);
+  const c = JOBS_COPY[l];
+  const scored = ent.can("alerts", "view");
+  const { rows, next } = await moreWorldForAccount(account.id, { scored, after, q: typeof q === "string" ? q.slice(0, 80) : "" });
+  return {
+    next,
+    rows: rows.map((j) => ({
+      ...j,
+      where: jobWhere(j, l, { ...c.v2, hybrid: c.v2.bar.mode.hybrid }),
+      fitText: scored ? fitReasonTexts(j.fit?.reasons, l, WIZARD_V2_COPY[l].reasons, c.v2.world) : undefined,
+    })),
+  };
 }

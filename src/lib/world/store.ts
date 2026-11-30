@@ -7,6 +7,7 @@ import { areaOf, regionsOf } from "@/lib/tech-jobs/classify";
 import { wordCount } from "@/lib/tech-jobs/text";
 import { summaryOf } from "@/lib/tech-jobs/queries";
 import { baseTitle, groupClones, mergeGroup, type CloneInput, type Variant } from "@/lib/tech-jobs/clones";
+import { factsForWorldJob } from "./facts";
 
 /**
  * Worldwide Jobs storage (analysis ANALISE_WORLDWIDE_JOBS.md; Pedro 2026-11-27: every board we can read, as long as no role is
@@ -98,6 +99,8 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
     workMode: p.workMode, area: areaOf(g.title), summary: summaryOf(p.description).slice(0, 220), descZ: gz(p.description), words,
     salary: p.salary?.slice(0, 160) ?? null, variants: g.variants ? (g.variants as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
     techSlug: null, dedupKey, postedAt: g.postedAt ? new Date(g.postedAt) : null, lastSeenAt: now, missCount: 0, closedAt: null,
+    // APP-549 · structured facts for the App's matching (APP-547 rules; the board's work mode, offices, salary, visa).
+    facts: factsForWorldJob({ title: g.title, location, countries, workMode: p.workMode, salary: p.salary ?? null, description: p.description }) as unknown as Prisma.InputJsonValue,
   };
   if (existing) {
     await db.worldJob.update({ where: { id: existing.id }, data: fields });

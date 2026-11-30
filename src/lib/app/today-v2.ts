@@ -394,7 +394,7 @@ async function loadForYou(account: Account, ent: Ent, l: AppLocale, now: Date): 
   const c = HOME_COPY[l].v2.forYou;
   const jc = JOBS_COPY[l];
   const scored = ent.can("alerts", "view");
-  const all: SojiJob[] = scored ? await allJobsForAccount(account.id, l, { scored }) : [];
+  const all: SojiJob[] = scored ? await allJobsForAccount(account.id, l, { scored, world: true }) : [];
   const picks = pickForYou(all);
   return {
     title: c.title,
@@ -416,7 +416,7 @@ async function loadForYou(account: Account, ent: Ent, l: AppLocale, now: Date): 
 async function loadRecentFree(account: Account, l: AppLocale, now: Date): Promise<NonNullable<TodayData["forYou"]>> {
   const c = HOME_COPY[l].v2.forYou;
   const jc = JOBS_COPY[l];
-  const all = (await allJobsForAccount(account.id, l, { scored: false })).slice().sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  const all = (await allJobsForAccount(account.id, l, { scored: false, world: true })).slice().sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   return {
     title: c.titleRecent,
     seeAll: fill(c.seeAll, { n: all.length }),

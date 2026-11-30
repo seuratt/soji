@@ -4,6 +4,7 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { BellRing, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
+import { Button } from "@/components/app/v2/ui/button";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import {
@@ -48,6 +49,8 @@ export type JobsScreenProps = {
   scamHref?: string;
   /** "Abrir" in the compare dialog: the client pushes the panel entry (QA M7). Defaults to `onOpen`. */
   onOpenFromCompare?: (slug: string) => void;
+  /** APP-549 · Worldwide roles: the total the list can reach, and "Ver mais" (next database page for the current search). */
+  world?: { total: number; more: (q: string) => void; busy: boolean; done: boolean; q: string };
 };
 
 /**
@@ -66,7 +69,7 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare }: JobsScreenProps) {
+export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world }: JobsScreenProps) {
   const params = useSearchParams();
   const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, forYou: hasForYou(jobs, scored, hasProfile) }), [jobs, scored, hasProfile]);
   const query = React.useMemo(() => parseJobsQuery(params, ctx), [params, ctx]);
@@ -132,6 +135,15 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     focusList();
   }, [rows, focusList]);
   const filterCount = jobsFilterCount(query, ctx);
+  // APP-549 · counts per origin for the Filtros menu: the loaded rows for IA and Tech, the database total for Pelo mundo.
+  const originCounts = React.useMemo(
+    () => ({
+      soji: jobs.filter((j) => j.source === "soji").length,
+      tech: jobs.filter((j) => j.source === "tech").length,
+      world: Math.max(world?.total ?? 0, jobs.filter((j) => j.source === "world").length),
+    }),
+    [jobs, world?.total],
+  );
   const narrowed = filterCount > 0 || query.q !== "";
 
   // Empty: the view's own state (nothing saved / prepared yet) only when the view itself is empty; otherwise "no results".
@@ -212,7 +224,7 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     <>
       <PageHeader
         title={c.title}
-        description={c.intro}
+        description={c.introAll}
         secondary={
           alertChoices
             ? {
@@ -239,6 +251,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           scored={scored}
           onLocked={onLocked}
           hasTech={jobs.some((j) => j.source === "tech")}
+          origins={originCounts}
+          locale={locale}
           alerts={alertChoices}
         />
         <JobsList
@@ -257,6 +271,18 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           emptyLabel={emptyLabel}
           emptyQuery={query.q}
         />
+        {/* APP-549 · with "Pelo mundo" chosen, the next Worldwide roles come from the database (beyond the ones loaded). */}
+        {world && query.origin === "world" && world.total > 0 && query.view === "all" && (
+          <div className="flex flex-col items-start gap-1">
+            {world.done && world.q === query.q ? (
+              <p className="v2-caption" role="status">{t.worldEnd}</p>
+            ) : (
+              <Button variant="secondary" loading={world.busy} loadingLabel={t.worldMoreLoading} onClick={() => world.more(query.q)}>
+                {t.worldMore}
+              </Button>
+            )}
+          </div>
+        )}
         {scored && (
           <CompareBar jobs={pickedJobs} c={c} onUntick={untick} onClear={clearSelection} onCompare={() => compareLayer.open("1")} compareRef={compareRef} />
         )}

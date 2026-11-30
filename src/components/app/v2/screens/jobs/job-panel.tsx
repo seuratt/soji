@@ -314,6 +314,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
           </Chip>
           {hours && <Chip icon={<Clock />}>{hours}</Chip>}
           {job.source === "tech" && <Chip>{c.source.tech}</Chip>}
+          {job.source === "world" && <Chip>{c.source.world}</Chip>}
         </div>
       </SheetHeader>
 
@@ -340,7 +341,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                   </span>
                 </p>
               )}
-              <p className="v2-caption pl-10">{job.source === "tech" ? c.elig.disclaimerEmployer : c.elig.disclaimer}</p>
+              <p className="v2-caption pl-10">{job.source === "tech" || job.source === "world" ? c.elig.disclaimerEmployer : c.elig.disclaimer}</p>
             </section>
           ) : !paid ? (
             <section className="flex items-start gap-3">

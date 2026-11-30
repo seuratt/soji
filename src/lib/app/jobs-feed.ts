@@ -13,6 +13,7 @@ import { fitOrder } from "./for-you-pick";
 import { readFacts, type EmploymentType, type JobFacts } from "@/lib/jobs/facts";
 import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibility";
 import { profilePrefs } from "./wizard-where";
+import { countWorldRows, loadWorldRows, worldCandidateScope, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_PAID_ROWS, WORLD_POOL, type WorldRow } from "./world-feed";
 
 /** APP-547 contract types → the wizard's kinds of work. */
 const KIND: Record<EmploymentType, WorkType> = { FULL_TIME: "fulltime", PART_TIME: "parttime", CONTRACT: "contract", HOURLY: "hourly" };
@@ -35,6 +36,9 @@ export type FeedJob = {
   /** SOJI Pro early access: the job is not public yet; ISO date when it goes public. */
   earlyUntil?: string | null;
 };
+
+/** Where a row of the App list comes from (APP-549: one list, the "Origem" filter). */
+export type JobSource = "soji" | "tech" | "world";
 
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 export const NEW_DAYS = 7;
@@ -76,9 +80,13 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   score: number | null;
   elig: CanApply | null;
   matched: boolean;
-  /** "tech": Tech & Startups employer role (slug is "tech:<slug>"; techId for the apply route). */
-  source: "soji" | "tech";
+  /** "tech": Tech & Startups employer role (slug is "tech:<slug>"; techId for the apply route). "world": Worldwide hybrid or
+   *  on-site role (slug is "world:<slug>"; worldId for /go/world), APP-549. */
+  source: JobSource;
   techId?: string;
+  worldId?: string;
+  /** APP-549: hybrid / on-site for Worldwide roles (the row says "Híbrido · Lisboa"). */
+  workMode?: "hybrid" | "onsite";
   salaryText?: string | null;
   /** Location text as stored (eligibility list or place) and work mode, for the v2 row's "Remoto · Mundo" (APP-515). */
   location?: string;
@@ -117,7 +125,8 @@ const TECH_POOL = 1500;
  * eligible ones (newest first), then the ones the person cannot apply to, marked. Free: the full list, newest first, no score.
  */
 /** `early`: include SOJI Pro early-access jobs (defaults to `scored`; the wizard scores for the free plan without them, APP-544). */
-export async function allJobsForAccount(accountId: string, locale: string, opts: { scored: boolean; early?: boolean }): Promise<SojiJob[]> {
+/** `world` (APP-549): add the Worldwide hybrid / on-site roles (the v2 App only; the v1 list and the e-mails stay as they were). */
+export async function allJobsForAccount(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean }): Promise<SojiJob[]> {
   const [{ getActiveJobs }, apps] = await Promise.all([import("@/lib/jobs"), appDb().proApplication.findMany({ where: { accountId, jobSlug: { not: null } }, select: { jobSlug: true, status: true } })]);
   // Paid plans see SOJI Pro early-access jobs; the free plan sees the same public list as the site.
   const jobs = await getActiveJobs(locale, { early: opts.early ?? opts.scored, source: appJobReader() });
@@ -151,9 +160,34 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     remote: true,
     facts: readFacts(t.facts),
   });
+  const worldBase = (w: WorldRow) => ({
+    slug: w.rowSlug,
+    title: w.title,
+    company: w.company,
+    createdAt: w.createdAt,
+    salary: { min: null, max: null, currency: "USD" },
+    status: statusBySlug.get(w.rowSlug) ?? null,
+    earlyUntil: null,
+    source: "world" as const,
+    worldId: w.id,
+    salaryText: w.salaryText,
+    location: w.location,
+    remote: false,
+    workMode: w.workMode,
+    facts: readFacts(w.facts),
+  });
   if (!opts.scored) {
-    const tech = techOn ? await loadTechRows({ regions: ["WW", "EU"], take: TECH_FREE_ROWS }) : [];
-    return [...jobs.map((j) => ({ ...base(j), score: null, elig: null, matched: false })), ...tech.map((t) => ({ ...techBase(t), score: null, elig: null, matched: false }))]
+    // APP-549: the free plan sees the newest Worldwide roles of its own country (or anywhere), like the public section.
+    const own = opts.world ? await appDb().proProfile.findUnique({ where: { accountId }, select: { country: true } }).catch(() => null) : null;
+    const [tech, world] = await Promise.all([
+      techOn ? loadTechRows({ regions: ["WW", "EU"], take: TECH_FREE_ROWS }) : Promise.resolve([]),
+      opts.world ? loadWorldRows({ countries: own?.country ? [own.country.toUpperCase()] : null, modes: null, take: WORLD_FREE_ROWS }) : Promise.resolve([]),
+    ]);
+    return [
+      ...jobs.map((j) => ({ ...base(j), score: null, elig: null, matched: false })),
+      ...tech.map((t) => ({ ...techBase(t), score: null, elig: null, matched: false })),
+      ...world.map((w) => ({ ...worldBase(w), score: null, elig: null, matched: false })),
+    ]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map(({ facts, ...r }) => ({ ...r, employmentTypes: kindsOf(facts) }));
   }
@@ -207,6 +241,24 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   }
   // APP-546 B: the wizard's "Onde e como" answers decide eligibility (unknown facts never block); APP-547 facts give the kinds.
   const prefs = p ? profilePrefs(p, acc?.timezone) : null;
+  // APP-549: Worldwide hybrid / on-site roles — the candidates are filtered in the database by the wizard's countries and
+  // work modes, a bounded pool is scored, the best fits are kept, then the newest fill the list (same rule as Tech).
+  const scope = worldCandidateScope(prefs, p?.country ?? null);
+  if (opts.world && !scope.skip) {
+    const pool = await loadWorldRows({ countries: scope.countries, modes: scope.modes, take: p && input ? WORLD_POOL : WORLD_FREE_ROWS });
+    const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
+    const fits = p && input ? matchJobs(pool, input.prefs, input.targetField, text).filter((m) => !excluded.some((x) => m.job.company.toLowerCase().includes(x))) : [];
+    const picked: { w: WorldRow; score: number | null; reason?: MatchReason }[] = fits.slice(0, WORLD_PAID_ROWS).map((m) => ({ w: m.job, score: m.score, reason: m.reason }));
+    const seen = new Set(picked.map((x) => x.w.id));
+    for (const w of pool) {
+      if (picked.length >= WORLD_FREE_ROWS) break;
+      if (!seen.has(w.id)) picked.push({ w, score: null });
+    }
+    for (const { w, score, reason } of picked)
+      // The office place is not an eligibility list (canApply reads it as one), so a Worldwide row's eligibility comes only from
+      // the wizard answers (`fit`, below): offices, visa, work mode.
+      rows.push({ ...worldBase(w), score, reason: reason ?? null, matched: score !== null, elig: null });
+  }
   // APP-546 C: minimum pay per kind, level and company kind order the fits (notes, never hidden).
   const mins = asMinPay(p?.minPay);
   const seniority = asSeniority(p?.seniority);
@@ -226,8 +278,10 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
 }
 
 /** APP-546 C: does the role's company kind match the person's preference? null without a preference (or wanting all kinds). */
-export function companySizeFit(source: "soji" | "tech", sizes: CompanySize[]): boolean | null {
+export function companySizeFit(source: JobSource, sizes: CompanySize[]): boolean | null {
   if (!sizes.length || sizes.length === 3) return null;
+  // APP-549: Worldwide boards mix every kind of employer, so the source says nothing about size.
+  if (source === "world") return null;
   const tech = sizes.includes("startup") || sizes.includes("scaleup");
   const established = sizes.includes("established");
   return source === "tech" ? tech : established;
@@ -237,7 +291,7 @@ export function companySizeFit(source: "soji" | "tech", sizes: CompanySize[]): b
  * APP-546: a role of a kind the person did not ask for stops being a fit (it stays in Todas, never hidden); fits keep
  * their kind rank (principal first) and the avoided-sector flag for ordering.
  */
-export function applyWizardPrefs<T extends { source: "soji" | "tech"; title: string; company: string; matched: boolean; employmentTypes?: WorkType[] | null }>(rows: T[], wanted: WorkType[], main: WorkType | null, avoid: Sector[]): (T & { typeRank: 0 | 1 | 2 | null; avoided: boolean })[] {
+export function applyWizardPrefs<T extends { source: JobSource; title: string; company: string; matched: boolean; employmentTypes?: WorkType[] | null }>(rows: T[], wanted: WorkType[], main: WorkType | null, avoid: Sector[]): (T & { typeRank: 0 | 1 | 2 | null; avoided: boolean })[] {
   return rows.map((r) => {
     const typeRank = workTypeRank(r, wanted, main);
     return { ...r, typeRank, avoided: avoid.length > 0 && sectorHit(r, avoid), matched: r.matched && typeRank !== 2 };
@@ -252,4 +306,72 @@ export function sortSojiJobs<T extends { score: number | null; matched: boolean;
     .map((r, i) => ({ r, i }))
     .sort((a, b) => tier(a.r) - tier(b.r) || (tier(a.r) === 0 ? fitOrder(a.r, b.r) : b.r.createdAt.localeCompare(a.r.createdAt)) || a.i - b.i)
     .map((x) => x.r);
+}
+
+/**
+ * APP-549 · "Ver mais vagas pelo mundo": the next page of Worldwide roles for this account, newest first, with a keyset
+ * cursor (the id of the last row shown). Same candidate scope as the list (the wizard's countries and work modes; the free
+ * plan: its own country). Paid plans get eligibility and the wizard notes; nothing is scored (the list already holds the fits).
+ */
+export async function moreWorldForAccount(
+  accountId: string,
+  opts: { scored: boolean; after: string | null; q?: string },
+): Promise<{ rows: SojiJob[]; next: string | null }> {
+  const [p, acc, apps] = await Promise.all([
+    appDb().proProfile.findUnique({ where: { accountId } }),
+    appDb().academyLearner.findUnique({ where: { id: accountId }, select: { timezone: true } }),
+    appDb().proApplication.findMany({ where: { accountId, jobSlug: { startsWith: "world:" } }, select: { jobSlug: true, status: true } }),
+  ]);
+  const statusBySlug = new Map(apps.map((a) => [a.jobSlug!, a.status]));
+  const prefs = opts.scored && p ? profilePrefs(p, acc?.timezone) : null;
+  const scope = opts.scored ? worldCandidateScope(prefs, p?.country ?? null) : { countries: p?.country ? [p.country.toUpperCase()] : null, modes: null, skip: false };
+  if (scope.skip) return { rows: [], next: null };
+  const page = await loadWorldRows({ countries: scope.countries, modes: scope.modes, q: opts.q, take: WORLD_PAGE + 1, after: opts.after });
+  const more = page.length > WORLD_PAGE;
+  const list = page.slice(0, WORLD_PAGE);
+  const wanted = asWorkTypes(p?.workTypes);
+  const mainType = mainWorkType(p);
+  const avoid = asSectors(p?.sectorsAvoid);
+  const mins = asMinPay(p?.minPay);
+  const seniority = asSeniority(p?.seniority);
+  const rows = list.map((w) => {
+    const facts = readFacts(w.facts);
+    const employmentTypes = kindsOf(facts);
+    return {
+      slug: w.rowSlug,
+      title: w.title,
+      company: w.company,
+      createdAt: w.createdAt,
+      salary: { min: null, max: null, currency: "USD" },
+      status: statusBySlug.get(w.rowSlug) ?? null,
+      earlyUntil: null,
+      source: "world" as const,
+      worldId: w.id,
+      salaryText: w.salaryText,
+      location: w.location,
+      remote: false,
+      workMode: w.workMode,
+      score: null,
+      reason: null,
+      matched: false,
+      elig: null,
+      employmentTypes,
+      // Eligibility and notes only for paid plans (the free plan sees neither, R4).
+      fit: prefs ? jobEligibility(facts, prefs) : null,
+      payLow: opts.scored ? !!payBelow(facts.salary, employmentTypes ?? jobWorkTypes({ source: "world", title: w.title, employmentTypes }), mins) : false,
+      levelGap: opts.scored ? levelGap(w.title, seniority) : false,
+      sizeFit: null,
+    };
+  });
+  return { rows: opts.scored ? applyWizardPrefs(rows, wanted, mainType, avoid) : rows, next: more ? list[list.length - 1].id : null };
+}
+
+/** APP-549 · How many open Worldwide roles this account's list can reach (the "Origem" menu's count). */
+export async function worldTotalForAccount(accountId: string, scored: boolean): Promise<number> {
+  const [p, acc] = await Promise.all([
+    appDb().proProfile.findUnique({ where: { accountId } }),
+    appDb().academyLearner.findUnique({ where: { id: accountId }, select: { timezone: true } }),
+  ]);
+  const scope = scored ? worldCandidateScope(p ? profilePrefs(p, acc?.timezone) : null, p?.country ?? null) : { countries: p?.country ? [p.country.toUpperCase()] : null, modes: null, skip: false };
+  return scope.skip ? 0 : countWorldRows({ countries: scope.countries, modes: scope.modes });
 }

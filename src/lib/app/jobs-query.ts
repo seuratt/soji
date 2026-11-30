@@ -6,15 +6,17 @@
  *   exist depends on the plan (`jobsViews`); the default is the first one, and the default is never written in the URL.
  * - `q` (`?q=`): title or company, accent and case insensitive, trimmed, at most 80 characters.
  * - `f` (`?f=can,new,tech`): `can` (Só as que posso, paid plans only), `new` (Novas esta semana) and one origin,
- *   `soji` or `tech` (the origin is a single choice; both at once means "every origin" and is dropped).
+ *   `soji` (IA), `tech` (Tech & Startups) or `world` (Pelo mundo, APP-549). The origin is a single choice; more than one
+ *   at once means "every origin" and is dropped.
  *
  * Pure functions, shared by the screen and the tests. Unknown values are dropped, never thrown.
  */
 import { pickForYou } from "./for-you-pick";
 
 export type JobsView = "foryou" | "all" | "saved" | "prepared";
-export type JobsFilter = "can" | "new" | "soji" | "tech";
-export type JobsOrigin = "soji" | "tech" | null;
+export type JobsFilter = "can" | "new" | "soji" | "tech" | "world";
+export const JOBS_ORIGINS = ["soji", "tech", "world"] as const;
+export type JobsOrigin = (typeof JOBS_ORIGINS)[number] | null;
 
 export type JobsQuery = { view: JobsView; q: string; can: boolean; fresh: boolean; origin: JobsOrigin };
 
@@ -48,9 +50,8 @@ export function parseJobsQuery(params: ParamsLike, ctx: JobsQueryCtx): JobsQuery
   const view = views.includes(v as JobsView) ? (v as JobsView) : views[0];
   const q = (params.get("q") ?? "").replace(/\s+/g, " ").trim().slice(0, JOBS_Q_MAX);
   const f = new Set((params.get("f") ?? "").split(",").map((s) => s.trim()));
-  const soji = f.has("soji");
-  const tech = f.has("tech");
-  return { view, q, can: ctx.scored && f.has("can"), fresh: f.has("new"), origin: soji === tech ? null : soji ? "soji" : "tech" };
+  const origins = JOBS_ORIGINS.filter((o) => f.has(o));
+  return { view, q, can: ctx.scored && f.has("can"), fresh: f.has("new"), origin: origins.length === 1 ? origins[0] : null };
 }
 
 /**
@@ -94,7 +95,7 @@ export type JobsQueryRow = {
   title: string;
   company: string;
   createdAt: string;
-  source: "soji" | "tech";
+  source: "soji" | "tech" | "world";
   status: string | null;
   matched: boolean;
   score: number | null;

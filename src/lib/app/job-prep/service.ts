@@ -14,6 +14,7 @@ import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { getJobBySlug } from "@/lib/jobs";
 import { getTechJob, countryList } from "@/lib/tech-jobs/queries";
 import { parseTechRowSlug, techLocation } from "@/lib/app/tech-feed";
+import { getWorldRole, parseWorldRowSlug } from "@/lib/app/world-feed";
 import { techTextToMarkdown } from "@/lib/app/job-detail";
 import { entrySlug } from "@/lib/app/preparation";
 import { renderAppEmail } from "@/lib/mail/layout";
@@ -49,6 +50,18 @@ type JobSource = { title: string; company: string; text: string; tech: boolean; 
 
 /** The role as the worker reads it, plus the eligibility the list shows (the server re-checks it). */
 async function jobSource(jobRef: string, locale: string, early: boolean, profile: { country: string | null; workAuth: unknown; languages: unknown } | null): Promise<JobSource | null> {
+  // APP-549 · Worldwide hybrid / on-site role: the office place is not an eligibility list, so no ad-based verdict here
+  // (the list's eligibility comes from the wizard answers).
+  const world = parseWorldRowSlug(jobRef);
+  if (world) {
+    const w = await getWorldRole(world);
+    if (!w || w.closedAt || w.techSlug) return null;
+    return {
+      title: w.title, company: w.company, tech: true, externalUrl: w.applyUrl || w.url,
+      text: `${w.title} · ${w.company} · ${w.location}\n\n${techTextToMarkdown(w.description)}`.slice(0, JOB_TEXT_MAX),
+      elig: null,
+    };
+  }
   const tech = parseTechRowSlug(jobRef);
   if (tech) {
     const t = await getTechJob(tech);

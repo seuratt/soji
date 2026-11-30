@@ -4,6 +4,7 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { BellRing, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
+import { Button } from "@/components/app/v2/ui/button";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import {
@@ -48,6 +49,25 @@ export type JobsScreenProps = {
   scamHref?: string;
   /** "Abrir" in the compare dialog: the client pushes the panel entry (QA M7). Defaults to `onOpen`. */
   onOpenFromCompare?: (slug: string) => void;
+  /**
+   * APP-549 · Worldwide roles: database counts per "q|fresh" (QA I3; `requestCount` asks for a missing one), "Ver mais"
+   * (next database page for the current search and "Novas"; `key` = the "q|fresh" the pages belong to), `mixed` (free
+   * plan without a known country, QA M5) and `pending` (compare refs still being fetched, QA B1).
+   */
+  /** QA M1: paid plan without the wizard's "Onde e como" answers. */
+  whereUnknown?: boolean;
+  world?: {
+    /** Roles the account can reach at all (no search, no filter): 0 hides "Pelo mundo". */
+    total: number;
+    counts: Record<string, { n: number; atLeast: boolean }>;
+    requestCount: (q: string, fresh: boolean) => void;
+    more: (q: string, fresh: boolean) => void;
+    busy: boolean;
+    done: boolean;
+    key: string;
+    mixed: boolean;
+    pending: ReadonlySet<string>;
+  };
 };
 
 /**
@@ -66,7 +86,7 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare }: JobsScreenProps) {
+export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false }: JobsScreenProps) {
   const params = useSearchParams();
   const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, forYou: hasForYou(jobs, scored, hasProfile) }), [jobs, scored, hasProfile]);
   const query = React.useMemo(() => parseJobsQuery(params, ctx), [params, ctx]);
@@ -132,25 +152,60 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     focusList();
   }, [rows, focusList]);
   const filterCount = jobsFilterCount(query, ctx);
+  // APP-549 · counts per origin for the Filtros menu (QA I3): what each origin would show with the current view, filters
+  // and search. Pelo mundo in Todas (without "Só as que posso") counts in the database with the same search and "Novas",
+  // since "Ver mais" reaches all of them; elsewhere it counts the loaded rows like the other origins.
+  const worldKey = `${query.q}|${query.fresh}`;
+  const requestCount = world?.requestCount;
+  const dbWorld = query.view === "all" && !query.can;
+  React.useEffect(() => {
+    if (dbWorld) requestCount?.(query.q, query.fresh);
+  }, [dbWorld, requestCount, query.q, query.fresh]);
+  const originCounts = React.useMemo(() => {
+    const all = applyJobsQuery(jobs, { ...query, origin: null }, { now: new Date(now), prepared }).rows;
+    const n = (o: SojiJob["source"]) => all.filter((j) => j.source === o).length;
+    const loadedWorld = n("world");
+    const db = dbWorld ? world?.counts[worldKey] : undefined;
+    return {
+      soji: n("soji"),
+      tech: n("tech"),
+      world: db ? Math.max(db.n, loadedWorld) : loadedWorld,
+      worldAtLeast: !!db?.atLeast,
+      worldOn: (world?.total ?? 0) > 0 || jobs.some((j) => j.source === "world"),
+    };
+  }, [jobs, query, now, prepared, dbWorld, world?.counts, world?.total, worldKey]);
   const narrowed = filterCount > 0 || query.q !== "";
 
   // Empty: the view's own state (nothing saved / prepared yet) only when the view itself is empty; otherwise "no results".
   const viewEmpty = inView.length === 0 && (query.view === "saved" || query.view === "prepared");
   // By cause (QA M1): search only → "Nenhuma vaga com «q»" + "Limpar pesquisa"; any filter → "… limpa os filtros" + "Limpar filtros".
-  const empty: JobsEmptyKind = viewEmpty ? (query.view as "saved" | "prepared") : filterCount === 0 && query.q ? "search" : "none";
+  // QA I2: Para ti with one origin and no fit of that origin → its own state ("Ainda não há vagas pelo mundo para o teu
+  // perfil · Ver todas pelo mundo"), never "no results for this search" when nothing was searched.
+  const originEmpty = query.view === "foryou" && query.origin !== null && inView.length === 0 && !query.q;
+  const empty: JobsEmptyKind = viewEmpty
+    ? (query.view as "saved" | "prepared")
+    : originEmpty
+      ? (`foryou-${query.origin}` as JobsEmptyKind)
+      : filterCount === 0 && query.q
+        ? "search"
+        : "none";
   const firstView = views[0];
   const emptyAction = viewEmpty
     ? { onClick: () => clearAll(firstView) }
-    : narrowed
-      ? { onClick: () => clearAll() }
-      : undefined;
+    : originEmpty
+      ? { onClick: () => commit({ ...current(), q: typed.current, view: "all" }, "push") }
+      : narrowed
+        ? { onClick: () => clearAll() }
+        : undefined;
   // "Ver vagas para ti" only makes sense when Para ti exists; otherwise "Ver todas as vagas".
   const emptyLabel = viewEmpty && firstView !== "foryou" ? t.allCta : undefined;
 
   // The selection to compare (APP-518) lives in the URL (`?cmp=a,b,c`): global across views and filters (APP-516 QA I3),
   // kept on reload and in shared links. Only roles of this list count; the free plan has no compare (no checkboxes).
   const known = React.useMemo(() => new Set(jobs.map((j) => j.slug)), [jobs]);
-  const allowed = React.useCallback((s: string) => known.has(s), [known]);
+  // QA B1: Worldwide refs still being fetched (a compare link to roles that came with "Ver mais") stay in the URL.
+  const pending = world?.pending;
+  const allowed = React.useCallback((s: string) => known.has(s) || !!pending?.has(s), [known, pending]);
   const picked = React.useMemo(() => (scored ? parseCompare(params, allowed) : []), [params, allowed, scored]);
   const selected: ReadonlySet<string> = React.useMemo(() => new Set(picked), [picked]);
   const pickedJobs = React.useMemo(() => picked.map((s) => jobs.find((j) => j.slug === s)).filter((j): j is SojiJob => Boolean(j)), [picked, jobs]);
@@ -212,7 +267,7 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     <>
       <PageHeader
         title={c.title}
-        description={c.intro}
+        description={c.introAll}
         secondary={
           alertChoices
             ? {
@@ -239,6 +294,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           scored={scored}
           onLocked={onLocked}
           hasTech={jobs.some((j) => j.source === "tech")}
+          origins={originCounts}
+          locale={locale}
           alerts={alertChoices}
         />
         <JobsList
@@ -256,12 +313,25 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           emptyAction={emptyAction}
           emptyLabel={emptyLabel}
           emptyQuery={query.q}
+          captionNote={world?.mixed && query.origin === "world" ? t.worldMixed : undefined}
         />
+        {/* APP-549 · with "Pelo mundo" chosen, the next Worldwide roles come from the database (beyond the ones loaded). */}
+        {world && query.origin === "world" && query.view === "all" && (originCounts.world > rows.length || (world.done && world.key === worldKey)) && (
+          <div className="flex flex-col items-start gap-1">
+            {world.done && world.key === worldKey ? (
+              <p className="v2-caption" role="status">{t.worldEnd}</p>
+            ) : (
+              <Button variant="secondary" loading={world.busy} loadingLabel={t.worldMoreLoading} onClick={() => world.more(query.q, query.fresh)}>
+                {t.worldMore}
+              </Button>
+            )}
+          </div>
+        )}
         {scored && (
           <CompareBar jobs={pickedJobs} c={c} onUntick={untick} onClear={clearSelection} onCompare={() => compareLayer.open("1")} compareRef={compareRef} />
         )}
       </div>
-      {scored && <CompareDialog open={compareOpen} onOpenChange={compareLayer.onOpenChange} jobs={pickedJobs} c={c} locale={locale} onOpenJob={openFromCompare} />}
+      {scored && <CompareDialog open={compareOpen} onOpenChange={compareLayer.onOpenChange} jobs={pickedJobs} c={c} locale={locale} onOpenJob={openFromCompare} whereUnknown={whereUnknown} />}
     </>
   );
 }

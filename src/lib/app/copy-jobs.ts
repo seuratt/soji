@@ -4,9 +4,12 @@ import type { AppLocale } from "./copy";
 type C = {
   title: string;
   intro: string;
+  /** APP-549 · v2 lead: the list also carries hybrid / on-site roles around the world (v1 keeps `intro`). */
+  introAll: string;
   search: string;
   filter: { all: string; ok: string; check: string; no: string; new: string; match: string; tech: string; prepared: string };
-  source: { tech: string };
+  /** APP-549: "world" = Worldwide hybrid / on-site roles. */
+  source: { tech: string; world: string };
   prep: { ready: string; running: string };
   fitWord: { high: string; good: string; fair: string };
   hideNo: string;
@@ -78,6 +81,10 @@ type C = {
       /** Search only, no filters ("{q}" = the search). */
       search: { title: string; body: string; cta: string };
       none: { title: string; body: string; cta: string };
+      /** APP-549 QA I2: Para ti with one origin and no fit of it. */
+      "foryou-soji": { title: string; body: string; cta: string };
+      "foryou-tech": { title: string; body: string; cta: string };
+      "foryou-world": { title: string; body: string; cta: string };
     };
     /** APP-516 · Vagas bar: view, search, Filtros, Alertas. */
     bar: {
@@ -94,6 +101,16 @@ type C = {
       origin: string;
       originAny: string;
       originSoji: string;
+      /** APP-549: how many roles of an origin (the menu item's count). */
+      originCount: string;
+      /** APP-549: "Ver mais pelo mundo" (next page of Worldwide roles, read from the database). */
+      worldMore: string;
+      worldMoreLoading: string;
+      worldEnd: string;
+      /** QA M5: free plan without a known country. */
+      worldMixed: string;
+      /** APP-549: the row's work mode for Worldwide roles. */
+      mode: { hybrid: string; onsite: string };
       clear: string;
       alertsHeading: string;
       alertsButton: string;
@@ -109,6 +126,9 @@ type C = {
       why: string;
       score: string;
       lockedTitle: string;
+      /** QA M1: paid plan without the wizard's "Onde e como" answers. */
+      wizardElig: string;
+      wizardOpen: string;
       lockedBody: string;
       trialCta: string;
       seePro: string;
@@ -167,11 +187,12 @@ export const JOBS_COPY: Record<AppLocale, C> = {
   en: {
     title: "Jobs",
     intro: "Remote roles on SOJI and at tech companies and startups. Open one to see it and prepare your CV and message with AI.",
+    introAll: "AI roles on SOJI, tech and startup roles, and jobs around the world. Open one to see it and prepare your CV and message with AI.",
     search: "Search title or company…",
     filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "For you", tech: "Tech & Startups", prepared: "Prepared" },
     prep: { ready: "CV + message ready", running: "Preparing…" },
     fitWord: { high: "Strong fit", good: "Good fit", fair: "Partial fit" },
-    source: { tech: "Tech & Startups" },
+    source: { tech: "Tech & Startups", world: "Worldwide" },
     hideNo: "Hide the ones I cannot apply to",
     more: "Show more ({n} left)",
     count: "{n} open roles",
@@ -237,6 +258,9 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         prepared: { title: "No prepared roles yet", body: "Open a role and prepare your CV and message with AI. It shows up here when it is ready.", cta: "See roles for you" },
         search: { title: "No role matches “{q}”", body: "Check the spelling or try a shorter word.", cta: "Clear search" },
         none: { title: "No role matches this search", body: "Try another word, or clear the filters to see every open role.", cta: "Clear filters" },
+        "foryou-soji": { title: "No AI role fits your profile yet", body: "New ones come in every week. Meanwhile, see every AI role.", cta: "See all AI roles" },
+        "foryou-tech": { title: "No tech or startup role fits your profile yet", body: "New ones come in every week. Meanwhile, see every tech and startup role.", cta: "See all tech and startup roles" },
+        "foryou-world": { title: "No worldwide job fits your profile yet", body: "We look for hybrid and on-site jobs in the countries you chose. Meanwhile, see every worldwide job.", cta: "See all worldwide jobs" },
       },
       bar: {
         viewLabel: "View",
@@ -251,7 +275,13 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         fresh: "New this week",
         origin: "Source",
         originAny: "All sources",
-        originSoji: "SOJI",
+        originSoji: "AI jobs",
+        originCount: "{n}",
+        worldMore: "More jobs worldwide",
+        worldMoreLoading: "Loading…",
+        worldEnd: "That is every worldwide job for these filters.",
+        worldMixed: "from several countries",
+        mode: { hybrid: "Hybrid", onsite: "On-site" },
         clear: "Clear filters",
         alertsHeading: "Job alerts by e-mail",
         alertsButton: "Alerts: {f}",
@@ -266,6 +296,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         why: "Why it fits you",
         score: "{n}/100",
         lockedTitle: "Can you apply? · Why it fits you",
+        wizardElig: "Answer the set-up questions so we can tell whether you can apply",
+        wizardOpen: "Open",
         lockedBody: "With Pro you see your eligibility and how well each role fits you.",
         trialCta: "Prepare with AI · 7 days free",
         seePro: "See Pro",
@@ -320,11 +352,12 @@ export const JOBS_COPY: Record<AppLocale, C> = {
   pt: {
     title: "Vagas",
     intro: "Vagas remotas da SOJI e de empresas tech e startups. Abre uma para a ver e preparar o CV e a mensagem com IA.",
+    introAll: "Vagas IA da SOJI, de empresas tech e startups e pelo mundo. Abre uma para a ver e preparar o CV e a mensagem com IA.",
     search: "Procurar título ou empresa…",
     filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
     prep: { ready: "CV + mensagem prontos", running: "A preparar…" },
     fitWord: { high: "Muito compatível", good: "Compatível", fair: "Em parte" },
-    source: { tech: "Tech & Startups" },
+    source: { tech: "Tech & Startups", world: "Pelo mundo" },
     hideNo: "Esconder as que não posso",
     more: "Ver mais (faltam {n})",
     count: "{n} vagas abertas",
@@ -390,6 +423,9 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         prepared: { title: "Ainda não preparaste vagas", body: "Abre uma vaga e prepara o CV e a mensagem com IA. Aparece aqui quando estiver pronta.", cta: "Ver vagas para ti" },
         search: { title: "Nenhuma vaga com «{q}»", body: "Confirma a ortografia ou experimenta uma palavra mais curta.", cta: "Limpar pesquisa" },
         none: { title: "Nenhuma vaga com esta pesquisa", body: "Experimenta outra palavra ou limpa os filtros para veres todas as vagas abertas.", cta: "Limpar filtros" },
+        "foryou-soji": { title: "Ainda não há vagas IA para o teu perfil", body: "Entram vagas novas todas as semanas. Entretanto, vê todas as vagas IA.", cta: "Ver todas as vagas IA" },
+        "foryou-tech": { title: "Ainda não há vagas tech e startups para o teu perfil", body: "Entram vagas novas todas as semanas. Entretanto, vê todas as vagas tech e startups.", cta: "Ver todas as tech e startups" },
+        "foryou-world": { title: "Ainda não há vagas pelo mundo para o teu perfil", body: "Procuramos vagas híbridas e presenciais nos países que escolheste. Entretanto, vê todas as vagas pelo mundo.", cta: "Ver todas pelo mundo" },
       },
       bar: {
         viewLabel: "Vista",
@@ -404,7 +440,13 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         fresh: "Novas esta semana",
         origin: "Origem",
         originAny: "Todas as origens",
-        originSoji: "SOJI",
+        originSoji: "Vagas IA",
+        originCount: "{n}",
+        worldMore: "Ver mais vagas pelo mundo",
+        worldMoreLoading: "A carregar…",
+        worldEnd: "São todas as vagas pelo mundo com estes filtros.",
+        worldMixed: "de vários países",
+        mode: { hybrid: "Híbrido", onsite: "Presencial" },
         clear: "Limpar filtros",
         alertsHeading: "Alertas de vagas por e-mail",
         alertsButton: "Alertas: {f}",
@@ -419,6 +461,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         why: "Porque te serve",
         score: "{n}/100",
         lockedTitle: "Podes candidatar-te? · Porque te serve",
+        wizardElig: "Responde ao wizard para vermos se és elegível",
+        wizardOpen: "Abrir",
         lockedBody: "Vês a elegibilidade e a compatibilidade com o Pro.",
         trialCta: "Preparar com IA · 7 dias grátis",
         seePro: "Ver o Pro",
@@ -473,11 +517,12 @@ export const JOBS_COPY: Record<AppLocale, C> = {
   es: {
     title: "Ofertas",
     intro: "Ofertas remotas de SOJI y de empresas tech y startups. Abre una para verla y preparar el CV y el mensaje con IA.",
+    introAll: "Empleos IA de SOJI, de empresas tech y startups y por el mundo. Abre uno para verlo y preparar el CV y el mensaje con IA.",
     search: "Buscar título o empresa…",
     filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
     prep: { ready: "CV + mensaje listos", running: "Preparando…" },
     fitWord: { high: "Muy compatible", good: "Compatible", fair: "En parte" },
-    source: { tech: "Tech & Startups" },
+    source: { tech: "Tech & Startups", world: "Por el mundo" },
     hideNo: "Ocultar las que no puedo",
     more: "Ver más (quedan {n})",
     count: "{n} ofertas abiertas",
@@ -543,6 +588,9 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         prepared: { title: "Aún no has preparado ofertas", body: "Abre una oferta y prepara el CV y el mensaje con IA. Aparece aquí cuando esté lista.", cta: "Ver ofertas para ti" },
         search: { title: "Ninguna oferta con «{q}»", body: "Revisa la ortografía o prueba una palabra más corta.", cta: "Borrar búsqueda" },
         none: { title: "Ninguna oferta con esta búsqueda", body: "Prueba otra palabra o borra los filtros para ver todas las ofertas abiertas.", cta: "Borrar filtros" },
+        "foryou-soji": { title: "Aún no hay empleos IA para tu perfil", body: "Entran empleos nuevos cada semana. Mientras tanto, mira todos los empleos IA.", cta: "Ver todos los empleos IA" },
+        "foryou-tech": { title: "Aún no hay empleos tech y startups para tu perfil", body: "Entran empleos nuevos cada semana. Mientras tanto, mira todos los empleos tech y startups.", cta: "Ver todos los tech y startups" },
+        "foryou-world": { title: "Aún no hay empleos por el mundo para tu perfil", body: "Buscamos empleos híbridos y presenciales en los países que elegiste. Mientras tanto, mira todos los empleos por el mundo.", cta: "Ver todos por el mundo" },
       },
       bar: {
         viewLabel: "Vista",
@@ -557,7 +605,13 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         fresh: "Nuevas esta semana",
         origin: "Origen",
         originAny: "Todos los orígenes",
-        originSoji: "SOJI",
+        originSoji: "Empleos IA",
+        originCount: "{n}",
+        worldMore: "Ver más empleos por el mundo",
+        worldMoreLoading: "Cargando…",
+        worldEnd: "Son todos los empleos por el mundo con estos filtros.",
+        worldMixed: "de varios países",
+        mode: { hybrid: "Híbrido", onsite: "Presencial" },
         clear: "Borrar filtros",
         alertsHeading: "Alertas de ofertas por correo",
         alertsButton: "Alertas: {f}",
@@ -572,6 +626,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         why: "Por qué te encaja",
         score: "{n}/100",
         lockedTitle: "¿Puedes presentarte? · Por qué te encaja",
+        wizardElig: "Responde al asistente para ver si puedes presentarte",
+        wizardOpen: "Abrir",
         lockedBody: "Con Pro ves si puedes presentarte y cuánto te encaja cada oferta.",
         trialCta: "Preparar con IA · 7 días gratis",
         seePro: "Ver Pro",

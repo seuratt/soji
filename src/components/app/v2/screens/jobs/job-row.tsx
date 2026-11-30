@@ -100,9 +100,9 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
           {brandChip}
         </Chip>
       )}
-      {job.source === "tech" && (
+      {(job.source === "tech" || job.source === "world") && (
         <Chip size="sm" className="v2-hide-narrow ml-1.5 shrink-0 self-center">
-          {c.source.tech}
+          {job.source === "tech" ? c.source.tech : c.source.world}
         </Chip>
       )}
     </span>,

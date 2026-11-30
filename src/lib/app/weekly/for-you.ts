@@ -25,7 +25,7 @@ const COPY: Record<AppLocale, { subject: string; heading: string; intro: string;
   es: { subject: "Tus 10 ofertas de esta semana", heading: "10 ofertas que encajan contigo esta semana", intro: "Abre las que te gusten: ves la oferta completa y puedes preparar el CV y el mensaje con IA.", button: "Ver mis ofertas", bell: "Ya llegaron tus 10 ofertas de la semana", more: "y más en la App" },
 };
 
-type Pick = { slug: string; title: string; company: string; score: number | null; source: "soji" | "tech" };
+type Pick = { slug: string; title: string; company: string; score: number | null; source: "soji" | "tech" | "world" };
 
 /** The week's picks for one account: matched, not ruled out, best score first. */
 export async function forYouPicks(accountId: string, locale: string): Promise<Pick[]> {

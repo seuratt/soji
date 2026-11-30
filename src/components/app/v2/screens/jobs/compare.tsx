@@ -124,7 +124,10 @@ export function CompareDialog({
   c,
   locale,
   onOpenJob,
+  whereUnknown = false,
 }: {
+  /** QA M1: no "Onde e como" answers, so a Worldwide role's eligibility is unknown (the panel asks for them). */
+  whereUnknown?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   jobs: SojiJob[];
@@ -158,15 +161,18 @@ export function CompareDialog({
         const h = loaded[j.slug]?.hoursPerWeek;
         return h ? c.v2.panel.hours.replace("{h}", h) : <span className="text-v2-fg-3">{t.unknown}</span>;
       }
-      case "elig":
-        return j.elig ? (
+      case "elig": {
+        // APP-549: Worldwide roles have no ad-based verdict; the wizard answers decide (blocked → no, a note → check).
+        const st = j.elig?.status ?? (j.source === "world" && j.fit && !whereUnknown ? (!j.fit.eligible ? "no" : j.fit.reasons.length ? "check" : "ok") : null);
+        return st ? (
           <span className="v2-cmp-elig">
-            <EligibilityIcon status={ELIG[j.elig.status]} label={c.elig[j.elig.status]} />
-            <span>{c.elig[j.elig.status]}</span>
+            <EligibilityIcon status={ELIG[st]} label={c.elig[st]} />
+            <span>{c.elig[st]}</span>
           </span>
         ) : (
           <span className="text-v2-fg-3">{t.unknown}</span>
         );
+      }
       case "fit":
         return j.score != null ? <span className="num">{c.v2.panel.score.replace("{n}", String(Math.min(100, Math.round(j.score))))}</span> : <span className="text-v2-fg-3">{t.unknown}</span>;
       case "why":

@@ -52,6 +52,8 @@ model WorldJob {
   lastSeenAt  DateTime
   missCount   Int       @default(0)
   closedAt    DateTime?
+  /// APP-549 · structured facts (APP-547 JobFacts: kinds of work, workplace, offices, salary, visa) for the App's matching.
+  facts       Json?
 
   @@index([closedAt, postedAt])
   @@index([closedAt, workMode])
@@ -59,6 +61,8 @@ model WorldJob {
   @@index([board])
   @@index([dedupKey])
   @@index([area])
+  /// APP-549 · the App's candidate query: open, not mirrored, by country and work mode, newest first.
+  @@index([closedAt, techSlug, country, workMode, postedAt])
 }
 
 /// Crawl cursor per source (one cron call reads a slice).

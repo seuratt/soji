@@ -7,7 +7,7 @@ import { sojiMatches } from "@/lib/cv/match";
 import { appLocale } from "@/lib/app/copy";
 import { onboardingStepAllowed } from "@/lib/app/onboarding-v2";
 import { z } from "zod";
-import { allJobsForAccount } from "@/lib/app/jobs-feed";
+import { allJobsForAccount, worldFitsForWizard } from "@/lib/app/jobs-feed";
 import { forYouCandidates } from "@/lib/app/for-you-pick";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
 import { professionText } from "@/lib/app/profession-text";
@@ -253,8 +253,13 @@ export async function wizardResult(locale: string): Promise<WizardResult | null>
   if (!p || !profileToPrefs(p)) return null;
   // Paid plans: exactly what Vagas loads (early access included). Free: scored on the server for the count, but only
   // public jobs (no early access) and only titles leave the server.
-  const rows = await allJobsForAccount(account.id, appLocale(locale), { scored: true, early: scored });
+  const [rows, world] = await Promise.all([
+    allJobsForAccount(account.id, appLocale(locale), { scored: true, early: scored, world: true }),
+    // APP-549 QA I3: the Worldwide part of the counts over the person's whole scope (the list keeps only its 80 best).
+    worldFitsForWizard(account.id),
+  ]);
   const fits = forYouCandidates(rows);
+  const listed = (j: (typeof rows)[number]) => j.source !== "world";
   // APP-546 C · per kind: the same fits split by the role's kind (APP-547 facts, title heuristic when unstated), and the
   // fits the "Onde e como" answers rule out (other country or visa), said apart, never added in.
   const wanted = asWorkTypes(p.workTypes);
@@ -264,12 +269,16 @@ export async function wizardResult(locale: string): Promise<WizardResult | null>
   // that kind of work) and differs only in the "Onde e como" eligibility: the count is the fits of that kind, +N the jobs
   // that would be fits there with another visa or country. Jobs outside the person's roles are in neither.
   const outside = rows.filter((j) => j.matched && j.elig?.status !== "no" && j.fit?.eligible === false);
-  const kinds = wanted.map((kind) => ({ kind, count: fits.filter((j) => kindOf(j).includes(kind)).length, elsewhere: outside.filter((j) => kindOf(j).includes(kind)).length }));
+  const kinds = wanted.map((kind) => ({
+    kind,
+    count: fits.filter((j) => listed(j) && kindOf(j).includes(kind)).length + (world.byKind.get(kind)?.count ?? 0),
+    elsewhere: outside.filter((j) => listed(j) && kindOf(j).includes(kind)).length + (world.byKind.get(kind)?.elsewhere ?? 0),
+  }));
   const firstOfMain = main ? fits.filter((j) => kindOf(j).includes(main)) : fits;
   // The principal kind first; fewer than 3 of it → completed with the other fits (QA M1), never padded with non-fits.
   const top = [...firstOfMain, ...fits.filter((j) => !firstOfMain.includes(j))].slice(0, 3);
   const canAlerts = ent.can("alerts", "edit");
   const pref = canAlerts ? await appDb().jobAlertPref.findUnique({ where: { accountId: account.id }, select: { frequency: true } }) : null;
   const frequency = pref?.frequency === "DAILY" || pref?.frequency === "OFF" ? pref.frequency : "WEEKLY";
-  return { count: fits.length, jobs: top.map((j) => ({ slug: j.slug, title: j.title, company: j.company })), scored, kinds, main, alerts: { can: canAlerts, frequency } };
+  return { count: fits.filter(listed).length + world.fits, jobs: top.map((j) => ({ slug: j.slug, title: j.title, company: j.company })), scored, kinds, main, alerts: { can: canAlerts, frequency } };
 }

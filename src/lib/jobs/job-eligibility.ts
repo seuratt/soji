@@ -122,22 +122,31 @@ export function jobEligibility(job: JobForEligibility, prefs: ProfilePrefs): { e
     const wanted = expand(scope);
     if (restricted && !regions.some((c) => wanted.has(c.toUpperCase()))) reasons.push({ code: "remote_scope", blocking: false, countries: regions.slice(0, 8) });
   }
-  // Hybrid / on-site offices away from every city the person chose.
+  // Hybrid / on-site offices away from every city the person chose. APP-549 QA I4: a distance we cannot measure (an office
+  // without a city, or a city missing from our coordinates table) is unknown, and unknown never warns: the note only comes
+  // when every office is known to be away (another country, another city with no distance set, or measured beyond it).
   const cities = prefs.cities ?? [];
   if (officeKinds.length && job.locations.length && cities.length) {
-    const near = job.locations.some((l) => {
-      if (!l.city) return false;
-      return cities.some((pc) => {
-        if (pc.country && l.country && pc.country !== l.country) return false;
-        if (sameCityName(pc.city, l.city!)) return true;
-        const max = prefs.maxDistanceKm ?? 0;
-        if (!max || pc.lat == null || pc.lng == null) return false;
+    const max = prefs.maxDistanceKm ?? 0;
+    const place = (l: (typeof job.locations)[number]): "near" | "far" | "unknown" => {
+      if (!l.city) return "unknown";
+      let unknown = false;
+      for (const pc of cities) {
+        if (pc.country && l.country && pc.country !== l.country) continue;
+        if (sameCityName(pc.city, l.city)) return "near";
+        if (!max) continue;
         const at = findCity(l.city, l.country);
-        return !!at && distanceKm({ lat: pc.lat, lng: pc.lng }, at) <= max;
-      });
-    });
+        if (pc.lat == null || pc.lng == null || !at) {
+          unknown = true;
+          continue;
+        }
+        if (distanceKm({ lat: pc.lat, lng: pc.lng }, at) <= max) return "near";
+      }
+      return unknown ? "unknown" : "far";
+    };
+    const seen = job.locations.map(place);
     const named = job.locations.map((l) => l.city).filter((x): x is string => !!x);
-    if (named.length && !near) reasons.push({ code: "far_city", blocking: false, cities: [...new Set(named)].slice(0, 4) });
+    if (named.length && seen.every((x) => x === "far")) reasons.push({ code: "far_city", blocking: false, cities: [...new Set(named)].slice(0, 4) });
   }
   // A stated time-zone overlap far from the person's own zone.
   const tz = job.timezoneOverlap;

@@ -3,7 +3,7 @@ import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
-import { allJobsForAccount } from "@/lib/app/jobs-feed";
+import { allJobsForAccount, worldTotalForAccount } from "@/lib/app/jobs-feed";
 import { JobsFeed } from "@/components/app/jobs-feed";
 import { preparedRefs } from "@/lib/app/job-prep/service";
 import { JobsClient } from "@/components/app/v2/screens/jobs/jobs-client";
@@ -38,15 +38,21 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
   if (!account) return null;
   // Spec 2026-11-12 §4: everyone sees every open SOJI job; paid plans get score, eligibility, order by profile and alerts.
   const scored = ent.can("alerts", "view");
-  const [jobs, pref, profile, prepared] = await Promise.all([
-    allJobsForAccount(account.id, l, { scored }),
+  // APP-515: the v2 screen once Jobs is marked ready (APP-518 flips V2_SCREENS.jobs; development: `?v2ready=jobs`).
+  const v2 = (await currentUiVersion()) === "v2" && screenReady("jobs", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS);
+  const [jobs, pref, profile, prepared, worldTotal] = await Promise.all([
+    // APP-549: the v2 list also carries the Worldwide hybrid / on-site roles (the v1 list stays as it was).
+    allJobsForAccount(account.id, l, { scored, world: v2 }),
     appDb().jobAlertPref.findUnique({ where: { accountId: account.id } }),
-    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true } }),
+    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true } }),
     ent.paid ? preparedRefs(account.id) : {},
+    v2 ? worldTotalForAccount(account.id, scored) : { total: 0, mixed: false },
   ]);
   const hasProfile = Array.isArray(profile?.targetRoles) && (profile!.targetRoles as unknown[]).length > 0;
-  // APP-515: the v2 screen once Jobs is marked ready (APP-518 flips V2_SCREENS.jobs; development: `?v2ready=jobs`).
-  if ((await currentUiVersion()) === "v2" && screenReady("jobs", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS)) {
+  // QA M1: answers to the wizard's "Onde e como" (without them the panel asks for them instead of an eligibility verdict).
+  const listed = (v: unknown) => Array.isArray(v) && v.length > 0;
+  const whereAnswered = !!profile && (listed(profile.workplaces) || listed(profile.workCountries) || listed(profile.workAuth) || !!profile.relocate);
+  if (v2) {
     // "Porque te serve" (APP-517): the factors that scored, as texts, computed here (site CV texts, pt-PT country names).
     const m = cvMessages(l);
     const intl = l === "pt" ? "pt-PT" : l === "es" ? "es-ES" : "en";
@@ -56,7 +62,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
       <JobsClient
         jobs={jobs.map((j) => ({
           ...j,
-          where: jobWhere(j, l, c.v2),
+          where: jobWhere(j, l, { ...c.v2, hybrid: c.v2.bar.mode.hybrid }),
           why: j.reason ? matchReasonList(m, j.reason, intl).slice(0, WHY_MAX).map(item) : undefined,
           // APP-546 B: why a role sits at the end or carries a note, from the wizard's "Onde e como" answers.
           fitText: scored ? fitReasonTexts(j.fit?.reasons, l, WIZARD_V2_COPY[l].reasons, c.v2.world) : undefined,
@@ -75,6 +81,9 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         scamHref={appPath(l, "/scam-check")}
         prepared={prepared}
         alert={ent.can("alerts", "edit") ? alertFreq(pref?.frequency) : null}
+        worldTotal={worldTotal.total}
+        worldMixed={worldTotal.mixed}
+        wizardHref={scored && !whereAnswered ? appPath(l, "/onboarding") : undefined}
       />
     );
   }

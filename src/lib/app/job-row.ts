@@ -14,7 +14,7 @@ import { countryCode, describeLocation } from "@/lib/location";
  */
 export const FRESH_HOURS = 72;
 
-export type WhereCopy = { world: string; onsite: string };
+export type WhereCopy = { world: string; onsite: string; /** APP-549: Worldwide hybrid roles ("Híbrido · Lisboa"). */ hybrid?: string };
 export type JobWhere = { label: string; full: string | null };
 
 const TAG: Record<string, string> = { en: "en", pt: "pt-PT", es: "es-ES" };
@@ -61,12 +61,13 @@ function compoundName(token: string, locale: string): string | null {
   return joinNames(names.map((n, i) => n ?? parts[i]), and ? "conjunction" : "disjunction", locale);
 }
 
-export function jobWhere(job: { location?: string | null; remote?: boolean | null }, locale: string, c: WhereCopy): JobWhere {
+export function jobWhere(job: { location?: string | null; remote?: boolean | null; workMode?: "hybrid" | "onsite" | null }, locale: string, c: WhereCopy): JobWhere {
   const remote = job.remote !== false;
   const raw = job.location ?? "";
   if (!remote) {
     const place = raw.trim();
-    return { label: place ? `${c.onsite} · ${place}` : c.onsite, full: null };
+    const mode = job.workMode === "hybrid" && c.hybrid ? c.hybrid : c.onsite;
+    return { label: place ? `${mode} · ${place}` : mode, full: null };
   }
   const en = describeLocation(raw, true, "en");
   if (en.worldwide) return { label: c.world, full: null };

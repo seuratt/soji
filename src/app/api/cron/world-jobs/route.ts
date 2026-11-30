@@ -6,6 +6,7 @@ import { worldWorkdaySlice } from "@/lib/world/workday";
 import { backfillWorldSignalsFor } from "@/lib/world/signals";
 import { warmWorldPayMarkets } from "@/lib/world/pay-market";
 import { usajobsSlice } from "@/lib/world/usajobs";
+import { workableSlice } from "@/lib/world/workable";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -25,10 +26,12 @@ async function handle(req: Request) {
     const signals = await backfillWorldSignalsFor(15_000);
     // USAJOBS (U.S. federal roles, usajobs.ts): up to 20 s per call while a pass runs, a no-op between passes.
     const usajobs = await usajobsSlice(20_000);
+    // Jobs by Workable (workable.ts): at most PAGES_PER_SLICE pages per call (a fixed, slow pace), paused after a 429.
+    const workable = await workableSlice(30_000);
     const workday = await worldWorkdaySlice(Math.max(20_000, 80_000 - (Date.now() - start)));
     // Pay-against-the-market medians rebuilt here, off the role pages' request path (QA final F-15).
     const markets = await warmWorldPayMarkets();
-    return NextResponse.json({ ok: true, mirror, signals, usajobs, workday, markets });
+    return NextResponse.json({ ok: true, mirror, signals, usajobs, workable, workday, markets });
   } catch (e) {
     console.error("[world-jobs] slice failed", e instanceof Error ? e.message.slice(0, 200) : "error");
     return NextResponse.json({ ok: false }, { status: 503 });

@@ -91,6 +91,9 @@ const COLUMNS: { table: string; column: string; sql: string }[] = [
   { table: "WorldJob", column: "signalsV", sql: "ALTER TABLE `WorldJob` ADD COLUMN `signalsV` TINYINT NULL" },
   // Lead decision 2026-11-29: keep both ends of "2–3 days" (officeDays stays the upper end, which the filter uses).
   { table: "WorldJob", column: "officeDaysMin", sql: "ALTER TABLE `WorldJob` ADD COLUMN `officeDaysMin` TINYINT NULL" },
+  // Workable (workable.ts) pages by token: the next page of a running lane.
+  { table: "WorldCrawlState", column: "token", sql: "ALTER TABLE `WorldCrawlState` ADD COLUMN `token` VARCHAR(512) NULL" },
+  { table: "WorldCrawlState", column: "pausedUntil", sql: "ALTER TABLE `WorldCrawlState` ADD COLUMN `pausedUntil` DATETIME(3) NULL" },
 ];
 const INDEXES: { table: string; name: string; sql: string }[] = [
   { table: "WorldJob", name: "WorldJob_closedAt_visa_country_idx", sql: "CREATE INDEX `WorldJob_closedAt_visa_country_idx` ON `WorldJob`(`closedAt`, `visa`, `country`)" },

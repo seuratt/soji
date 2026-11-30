@@ -85,6 +85,10 @@ model WorldCrawlState {
   passes     Int       @default(0)
   lastPassAt DateTime?
   lastRunAt  DateTime?
+  /// Next page token of a source that pages by token (Workable). Added by migrate.ts.
+  token      String?   @db.VarChar(512)
+  /// No request to the source before this time (Workable: pace between slices, or the Retry-After of a 429). Added by migrate.ts.
+  pausedUntil DateTime?
 }
 
 /// Every posting seen on a Workday site's full list (all work modes). Same life cycle as WorkdayPosting in the site database:

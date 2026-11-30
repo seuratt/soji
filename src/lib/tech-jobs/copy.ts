@@ -199,4 +199,4 @@ const es: Copy = {
 export const techCopy = (locale: string): Copy => (locale === "pt" ? pt : locale === "es" ? es : en);
 /** Locales whose listing is indexed (the App's languages); the role pages are indexed in English only. */
 export const TECH_LIST_INDEXED = ["en", "pt", "es"];
-export const ATS_NAME: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", personio: "Personio", recruitee: "Recruitee", smartrecruiters: "SmartRecruiters", workday: "Workday", usajobs: "USAJOBS" };
+export const ATS_NAME: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", personio: "Personio", recruitee: "Recruitee", smartrecruiters: "SmartRecruiters", workday: "Workday", usajobs: "USAJOBS", workable: "Workable" };

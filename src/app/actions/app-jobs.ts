@@ -37,6 +37,8 @@ export type JobPanelData = {
   prep: Awaited<ReturnType<typeof jobPrepState>> | undefined;
   /** APP-544: what the posting asks that the person said in the wizard they don't have (equipment, years). Texts, every plan. */
   hints?: string[];
+  /** APP-551 QA R2-M6: the level hint among `hints`, so the panel can leave it out when "Não conta como compatível" says it. */
+  levelHint?: string;
 };
 
 export async function jobPanelData(locale: string, slug: string, opts: { prep: boolean }): Promise<JobPanelData> {
@@ -53,8 +55,8 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
         })
       : Promise.resolve(null),
   ]);
-  const hints = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : [];
-  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints };
+  const h = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : { texts: [] as string[], level: undefined };
+  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level };
 }
 
 /**
@@ -93,8 +95,9 @@ type HintProfile = {
 };
 
 /** The wizard notes on a role (APP-544, APP-546 C): only claims backed by the posting, its facts or its title. */
-function hintTexts(detail: JobDetail, p: HintProfile, l: ReturnType<typeof appLocale>): string[] {
+function hintTexts(detail: JobDetail, p: HintProfile, l: ReturnType<typeof appLocale>): { texts: string[]; level?: string } {
   const w = WIZARD_V2_COPY[l];
+  let level: string | undefined;
   const seniority = asSeniority(p.seniority);
   const out = profileHints(
     detail.description,
@@ -119,7 +122,8 @@ function hintTexts(detail: JobDetail, p: HintProfile, l: ReturnType<typeof appLo
       case "hours":
         return w.hints.hours.replace("{asks}", String(h.asks)).replace("{have}", String(h.have));
       case "level":
-        return (h.asks === "senior" ? w.hints.levelSenior : w.hints.levelJunior).replace("{have}", w.seniority.options[h.have].toLowerCase());
+        level = (h.asks === "senior" ? w.hints.levelSenior : w.hints.levelJunior).replace("{have}", w.seniority.options[h.have].toLowerCase());
+        return level;
       default:
         return w.hints[h.kind];
     }
@@ -134,7 +138,7 @@ function hintTexts(detail: JobDetail, p: HintProfile, l: ReturnType<typeof appLo
       out.push(w.hints.pay.replace("{asks}", money(below.top, below.min.currency) + per).replace("{have}", money(below.min.amount, below.min.currency) + per));
     }
   }
-  return out;
+  return { texts: out, level };
 }
 
 /**

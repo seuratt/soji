@@ -22,7 +22,9 @@ import { createApplication, deleteApplication } from "@/app/actions/app-applicat
 import { fmtDate, fmtRelative } from "@/lib/app/format";
 import { formatPay } from "@/lib/app/format-pay";
 import { jobWhere } from "@/lib/app/job-row";
-import { eligLines, fitScore, hoursLabel, primaryState, WHY_MAX, type Names } from "@/lib/app/job-panel";
+import { FitScore } from "@/components/app/v2/ui/fit-score";
+import { fitPercent } from "@/lib/app/fit-band";
+import { eligLines, hoursLabel, primaryState, WHY_MAX, type Names } from "@/lib/app/job-panel";
 import type { ClosedJob, JobDetail } from "@/lib/app/job-detail";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
@@ -135,6 +137,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   const [seed, setSeed] = React.useState<JobPrepState | null | undefined>(undefined);
   // APP-544: what this posting asks that the person said (wizard) they don't have.
   const [hints, setHints] = React.useState<string[]>([]);
+  const [levelHint, setLevelHint] = React.useState<string | undefined>(undefined);
   const [attempt, setAttempt] = React.useState(0);
   const refocusTitle = React.useRef(false);
   React.useEffect(() => {
@@ -146,6 +149,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
           setData({ state: "ok", detail: d.detail });
           setSeed(d.prep ?? null);
           setHints(d.hints ?? []);
+          setLevelHint(d.levelHint);
         } else setData({ state: "closed", closed: d.closed });
       })
       .catch(() => alive && setData({ state: "error" }));
@@ -191,8 +195,12 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   const pay = formatPay(job, locale);
   const where = job.where ?? jobWhere(job, locale, c.v2);
   const hours = hoursLabel(detail?.hoursPerWeek, t.hours);
-  const score = paid ? fitScore(job.score) : null;
-  const why = paid ? (job.why ?? []).slice(0, WHY_MAX) : [];
+  // QA I1: the same rule as the row (fitPercent): no % and no "Porque te serve" on a role that is not a fit.
+  const score = fitPercent(job, paid);
+  const why = score !== null ? (job.why ?? []).slice(0, WHY_MAX) : [];
+  const notFit = paid && score === null ? job.notFitText : undefined;
+  // QA R2-M6: the level is said once, in "Não conta como compatível", when that section shows it.
+  const shownHints = notFit && job.notFit?.kind === "level" ? hints.filter((h) => h !== levelHint) : hints;
   const elig = paid ? job.elig : null;
 
   // Save → "Guardada", with Desfazer (QA I2–I4): one request at a time; Desfazer only deletes a row THIS click created;
@@ -365,9 +373,9 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
             </section>
           ) : null}
 
-          {(paid ? [...(job.fitText ?? []), ...hints] : hints).length > 0 && (
+          {(paid ? [...(job.fitText ?? []), ...shownHints] : shownHints).length > 0 && (
             <ul className="flex flex-col gap-1.5" aria-label={c.elig.title}>
-              {(paid ? [...(job.fitText ?? []), ...hints] : hints).map((h) => (
+              {(paid ? [...(job.fitText ?? []), ...shownHints] : shownHints).map((h) => (
                 <li key={h} className="v2-meta flex gap-2">
                   <TriangleAlert className="v2-hint-icon mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>{h}</span>
@@ -387,9 +395,17 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
 
           {why.length > 0 && (
             <section aria-labelledby="jp-why" className="flex flex-col gap-2">
-              <h3 id="jp-why" className="v2-heading">
+              {/* APP-551: the compatibility % beside the heading, coloured by band (same FitScore as the row). */}
+              <h3 id="jp-why" className="v2-heading flex flex-wrap items-center gap-2">
                 {t.why}
-                {score !== null && <span className="num font-medium text-v2-fg-3"> · {t.score.replace("{n}", String(score))}</span>}
+                {score !== null && (
+                  <FitScore
+                    inline
+                    score={score}
+                    text={t.score.replace("{n}", String(score))}
+                    label={t.fit.replace("{n}", String(score))}
+                  />
+                )}
               </h3>
               <div className="v2-prose">
                 <ul>
@@ -398,6 +414,15 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                   ))}
                 </ul>
               </div>
+            </section>
+          )}
+
+          {notFit && (
+            <section aria-labelledby="jp-notfit" className="flex flex-col gap-2">
+              <h3 id="jp-notfit" className="v2-heading">
+                {t.notFitTitle}
+              </h3>
+              <p className="v2-body text-v2-fg-2">{notFit}</p>
             </section>
           )}
 

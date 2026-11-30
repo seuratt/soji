@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { escoAreaSearch, escoSearch } from "@/app/actions/app-esco";
+import { escoAreaSearch, escoSearch, escoTypedHint } from "@/app/actions/app-esco";
 import type { EscoItem } from "@/lib/app/esco-search";
 
 /**
@@ -27,4 +27,28 @@ export function useEscoSearch(kind: "occupation" | "skill" | "area", text: strin
   }, [kind, q, locale, delay]);
   if (q.length < 2) return { items: [], loading: false };
   return { items: res.items, loading: res.q !== q };
+}
+
+/**
+ * APP-551 round 4 · For a profession left as free text (`active`: no ESCO pick), how it is searched: the English word used
+ * for English postings, or none. Debounced; null while typing or when inactive (no note).
+ */
+export function useTypedHint(text: string, active: boolean, delay = 500): { en: string | null; concept: boolean } | null {
+  const q = text.trim();
+  const [res, setRes] = React.useState<{ q: string; v: { en: string | null; concept: boolean } } | null>(null);
+  React.useEffect(() => {
+    if (!active || q.length < 2) return;
+    let live = true;
+    const t = setTimeout(() => {
+      escoTypedHint(q)
+        .then((v) => live && setRes({ q, v }))
+        .catch(() => live && setRes(null));
+    }, delay);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q, active, delay]);
+  if (!active || q.length < 2 || !res || res.q !== q) return null;
+  return res.v;
 }

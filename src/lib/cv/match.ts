@@ -5,6 +5,7 @@ import { FIELD_TO_JOB_CATEGORIES } from "./fields";
 import { WORLDWIDE, isTargetField, type RoleType } from "./constants";
 import type { CvPrefs } from "./prefs";
 import { profileTerms, relevancePoints, subjectMismatch } from "./relevance";
+import { AI_COMPANY, isAiCompany } from "./ai-company";
 
 /**
  * SOJI job matching (spec 18.4): deterministic, no AI, on the server.
@@ -16,8 +17,8 @@ import { profileTerms, relevancePoints, subjectMismatch } from "./relevance";
  */
 export const MATCH_MIN = 50;
 
-/** AI-training platforms and labs whose roles count as "AI training & RLHF" whatever the title says. */
-const AI_COMPANY = /mercor|micro1|outlier|alignerr|data ?annotation|handshake|scale ai|remotasks|turing|invisible|prolific|appen|telus|toloka|surge|labelbox|snorkel|mindrift|oneforma|welocalize|xai|rex\.?zone|deccan|crossing hurdles|soul ai|abaka/i;
+/** AI-training platforms and labs (./ai-company) count as "AI training & RLHF" whatever the title says. */
+export { isAiCompany };
 const AI_CATS = ["data-collection-annotation", "ai-evaluator", "ai-safety-red-teaming", "ai-ml-data-science"];
 /** Expert fields a "domain expert" may come from (plus the CV's own field). */
 const EXPERT_CATS = ["software-engineering", "engineering-science", "healthcare-medicine", "mental-health-psychology", "legal", "finance-accounting", "ai-ml-data-science", "education"];
@@ -41,6 +42,40 @@ export const ROLE_CATEGORIES: Record<RoleType, string[]> = {
   operations: ["consulting-business", "recruiting-hr"],
 };
 
+/**
+ * APP-551 · Role types the person picks by kind of work (AI training, writing review) reach a job through its board
+ * categories, which are coarse ("Principal, Executive Communications" sits in writing-editing, "Red Team Lead" in
+ * ai-safety-red-teaming). Such a role type keeps a job only with proof in its title, or when the company is an AI-training
+ * platform (their categories are curated). Folded, lower-case titles.
+ */
+const AI_WORK = /\b(ai (trainer|tutor|rater|evaluator|reviewer|annotator|writer|specialist|data|model|red[- ]team(er|ing)?)|rlhf|annotat|label(l)?(ing|er)|data (specialist|annotator|contributor|labeler)|prompt (engineer|writer|specialist)|model (evaluat|trainer|training)|llm|(ai|llm|model) red[- ]team|red[- ]team(er|ing)? (for |of )?(ai|llm|models?)|search quality|quality rater|response (evaluat|review)|transcri)/;
+const WRITING_WORK = /\b(writer|writing|editor|editorial|copy ?(writer|editor|edit)|copywrit|proofread|review(er|ing)?\b|content (writer|editor|reviewer|moderat|specialist|strategist)|redat|redact|revisor|technical writ|documentation|translat|linguist|journalis|grammar|fact[- ]check)/;
+export const ROLE_TITLE_PROOF: Partial<Record<RoleType, RegExp>> = { rlhf: AI_WORK, annotation: AI_WORK, data_qa: AI_WORK, writing_review: WRITING_WORK, writing: WRITING_WORK };
+const foldTitle = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * QA R2-I4 · "Evaluator", "rater", "reviewer" are AI-training work only next to an AI context ("AI Evaluator", "Search
+ * Rater", "LLM Response Reviewer"); "Credit Evaluator" and "Mortgage Evaluator" are not.
+ */
+const AI_EVAL = /\b(evaluat\w*|raters?|reviewers?|avaliador(a|es)?|evaluador(a|es)?)\b/;
+export const AI_CONTEXT = /\b(ai|ia|llm|models?|search|data|dados|annotation|linguistic|response|rlhf|prompt|chatbot|generative|genai)\b/;
+/** Engineering titles are never AI-training work, not even at an AI-training platform (QA I5, R2-M5). */
+const AI_ENGINEERING = /\b(engineer|developer|scientist|architect|technical staff)\b/;
+
+/** Does a job reached through `role` prove it in its title (or come from an AI-training platform)? Roles without a rule: yes. */
+export function roleProof(role: RoleType, title: string, company = ""): boolean {
+  const rx = ROLE_TITLE_PROOF[role];
+  if (!rx) return true;
+  const t = foldTitle(title);
+  if (rx === AI_WORK && AI_ENGINEERING.test(t)) return false;
+  if (AI_COMPANY.test(company)) return true;
+  if (rx === AI_WORK) return rx.test(t) || (AI_EVAL.test(t) && AI_CONTEXT.test(t));
+  return rx.test(t);
+}
+
+/** The shown score never passes 100 (the CV relevance points only order the list). */
+export const MATCH_MAX = 100;
+
 const PAY_FLOOR_USD: Record<string, number> = { "10": 10, "20": 20, "35": 35 };
 const TYPE_OF: Record<string, string[]> = { CONTRACT: ["contract"], FREELANCE: ["contract"], PART_TIME: ["part_time"], FULL_TIME: ["full_time"] };
 
@@ -63,7 +98,7 @@ export type MatchJob = {
 
 /** Which factors scored, for the "why it fits" line. Never a factor that did not score. */
 export type MatchReason = { goal?: "ai" | "remote"; role?: RoleType; country?: "worldwide" | string; language?: string; type?: boolean; pay?: boolean };
-export type Match<J> = { job: J; score: number; reason: MatchReason };
+export type Match<J> = { job: J; score: number; reason: MatchReason; /** Order key: the score with the CV points above 100. */ rank?: number };
 
 /** ISO codes of the countries a remote job is open to; null = worldwide. */
 export function eligibleCodes(job: MatchJob): Set<string> | null {
@@ -128,9 +163,11 @@ export function scoreJob<J extends MatchJob>(job: J, prefs: CvPrefs, targetField
   else [goal, goalPts] = [isAi ? "ai" : "remote", 35];
 
   // Role: the first chosen role whose categories the job is in. A domain expert also matches their own field.
+  // APP-551: a kind-of-work role (AI training, writing review) needs proof in the title (`roleProof`).
+  const title = job.enTitle ?? job.translation?.title ?? "";
   const role = prefs.roleTypes.find((r) => {
     const cats = r === "domain_expert" ? [...new Set([...ROLE_CATEGORIES[r], ...fieldCats])] : ROLE_CATEGORIES[r];
-    return job.categories.some((c) => cats.includes(c));
+    return job.categories.some((c) => cats.includes(c)) && roleProof(r, title, job.company);
   });
   const rolePts = role ? 25 : 0;
 
@@ -144,7 +181,8 @@ export function scoreJob<J extends MatchJob>(job: J, prefs: CvPrefs, targetField
   // Past every filter: the person's own CV words only decide the order inside the list.
   const t = job.translation;
   const cv = terms ? relevancePoints(terms, job.enTitle ?? t?.title ?? "", `${t?.summary ?? ""} ${t?.description ?? ""}`) : 0;
-  return { job, score: score + cv, reason: { goal, role, country, language, type: type || undefined, pay: pay || undefined } };
+  // APP-551: the shown score is out of 100; `rank` keeps the CV points for the order inside the list.
+  return { job, score: Math.min(MATCH_MAX, score + cv), rank: score + cv, reason: { goal, role, country, language, type: type || undefined, pay: pay || undefined } };
 }
 
 /** Matches, best first; ties keep the input order (featured, then newest), so the order is stable. */
@@ -153,7 +191,7 @@ export function matchJobs<J extends MatchJob>(jobs: J[], prefs: CvPrefs, targetF
   return jobs
     .map((job, i) => ({ m: scoreJob(job, prefs, targetField, terms), i }))
     .filter((x): x is { m: Match<J>; i: number } => !!x.m)
-    .sort((a, b) => b.m.score - a.m.score || a.i - b.i)
+    .sort((a, b) => (b.m.rank ?? b.m.score) - (a.m.rank ?? a.m.score) || a.i - b.i)
     .map((x) => x.m);
 }
 

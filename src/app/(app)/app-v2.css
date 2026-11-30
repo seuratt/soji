@@ -809,6 +809,25 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-elig--no { background: var(--v2-danger-soft); color: var(--v2-danger); }
 .soji-app[data-ui="v2"] .v2-elig--locked { background: var(--v2-surface-2); color: var(--v2-fg-3); }
 
+/* APP-551 · FitScore: the compatibility % of a fit, in place of the eligibility tick (28 px, same height as .v2-elig). */
+.soji-app[data-ui="v2"] .v2-fit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 44px;
+  padding: 0 8px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+.soji-app[data-ui="v2"] .v2-fit--top { background: var(--v2-success-soft); color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-fit--high { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-fit--mid { background: var(--v2-surface-2); color: var(--v2-fg-2); }
+
 /* Narrow-screen utility (< 560 px of App width): hides secondary text such as row action labels and section meta. */
 @container app (max-width: 560px) {
   .soji-app[data-ui="v2"] .v2-hide-narrow { display: none !important; }

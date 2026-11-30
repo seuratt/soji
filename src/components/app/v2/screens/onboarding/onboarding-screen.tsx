@@ -27,7 +27,7 @@ import { skillSuggestions } from "@/lib/app/wizard-skills";
 import { AREA_LEVELS, MAX_AREAS, PROFESSION_MAX_LEN, areaRoleSlugs, occupationIds, type AreaLevel, type SecondaryArea } from "@/lib/app/profile-profession";
 import { ESCO_ATTRIBUTION, escoLocale, type EscoItem } from "@/lib/app/esco-search";
 import { escoSkillSuggestions } from "@/app/actions/app-esco";
-import { useEscoSearch } from "./use-esco";
+import { useEscoSearch, useTypedHint } from "./use-esco";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import { DONE, initialStep, moveWhy, nextStep, ordinal, prevStep, remoteAbroadOn, sectionOf, sectionProgress, type Progress, type StepId, type WizardAnswers } from "@/lib/app/wizard-graph";
@@ -594,6 +594,9 @@ export function OnboardingScreen({
   // profession and the secondary areas (ESCO relations), then the CV and the roles.
   const skillSearch = useEscoSearch("skill", skillText, locale);
   const professionSearch = useEscoSearch("occupation", profession, locale);
+  // APP-551 round 4: a profession left as free text says how it is searched (and nudges to pick a suggestion).
+  const typedHint = useTypedHint(profession, !professionEsco);
+  const typedNote = !typedHint ? null : typedHint.en ? w.profession.typedEn.replace("{x}", typedHint.en) : typedHint.concept ? null : w.profession.typedNone;
   const areaSearch = useEscoSearch("area", areaText, locale);
   const occIds = occupationIds(professionEsco, areas).join(",");
   React.useEffect(() => {
@@ -1307,6 +1310,9 @@ export function OnboardingScreen({
                 max={8}
               />
             </Field>
+            <p className="v2-caption v2-flow-note" aria-live="polite">
+              {typedNote}
+            </p>
             <p className="v2-caption v2-flow-note">{attribution}</p>
             <p id="wiz-level" className="v2-label">
               {w.seniority.label}

@@ -23,11 +23,12 @@ const many = <T extends readonly string[]>(list: T, v: unknown, max: number): T[
  * Parses wizard answers from a form or stored JSON. Unknown values are dropped (never an error).
  * Returns null when the person skipped the questions: no goal, or no role, or no country.
  */
-export function parsePrefs(input: Record<string, unknown> | null | undefined): CvPrefs | null {
+export function parsePrefs(input: Record<string, unknown> | null | undefined, opts: { maxRoles?: number } = {}): CvPrefs | null {
   if (!input) return null;
   const goal = one(GOALS, input.goal);
   if (!goal) return null;
-  const roleTypes = many(rolesForGoal(goal), input.roleTypes, 3);
+  // The public form offers 3 role types; the App passes every role its profile opens (APP-551 B1, `maxRoles`).
+  const roleTypes = many(rolesForGoal(goal), input.roleTypes, opts.maxRoles ?? 3);
   const rawCountries = (Array.isArray(input.countries) ? input.countries : String(input.countries ?? "").split(",")).map((c) => String(c).toUpperCase());
   const countries = rawCountries.includes(WORLDWIDE) ? [WORLDWIDE] : [...new Set(rawCountries.filter(isCountry))].slice(0, 5);
   if (roleTypes.length === 0 || countries.length === 0) return null;

@@ -1,3 +1,4 @@
+import { fitBand, type FitBand } from "./fit-band";
 /** "For you" (audit 2026-11-25 step 5): the week's 10 best fits, never one the ad rules out. Shared by the list and the e-mail. */
 export const FOR_YOU_TOP = 10;
 
@@ -5,26 +6,26 @@ export const FOR_YOU_TOP = 10;
  * Every open job that fits the profile and that the ad does not rule out, best first (APP-544). Its length is the
  * wizard's "N vagas abertas encaixam no teu perfil"; `pickForYou` (Vagas › Para ti) is its first 10.
  */
-type Fit = { matched: boolean; score: number | null; elig: { status: string } | null; typeRank?: 0 | 1 | 2 | null; avoided?: boolean; fit?: { eligible: boolean; reasons: { blocking: boolean }[] } | null; payLow?: boolean; levelGap?: boolean; sizeFit?: boolean | null };
+type Fit = { matched: boolean; score: number | null; elig: { status: string } | null; typeRank?: 0 | 1 | 2 | null; avoided?: boolean; fit?: { eligible: boolean; reasons: { blocking: boolean }[] } | null; payLow?: boolean; levelGap?: boolean; sizeFit?: boolean | null; createdAt?: string };
 
 /**
  * APP-546 B/C: roles carrying a note go after the others (remote only for other regions, office away from the chosen
- * cities, a stated salary below the minimum, a title level far from the person's). Never hidden.
+ * cities, a stated salary below the minimum, a title level far from the person's, a sector the person avoids). Never hidden.
  */
-const hinted = (r: Pick<Fit, "fit" | "payLow" | "levelGap">) => !!r.fit?.reasons.some((x) => !x.blocking) || !!r.payLow || !!r.levelGap;
+const hinted = (r: Pick<Fit, "fit" | "payLow" | "levelGap" | "avoided">) => !!r.fit?.reasons.some((x) => !x.blocking) || !!r.payLow || !!r.levelGap || !!r.avoided;
 
 /**
- * Order among fits (APP-546): the person's principal kind of work first, then roles without notes, then roles outside
- * avoided sectors, then the preferred company kind, then the score. Rows without wizard answers (typeRank null, avoided false) keep the plain score order.
+ * Order among fits (APP-551, Lead decision after QA I2): the compatibility band (very high ≥ 85, high 70–84, medium), then
+ * roles without notes, then the % (the principal kind of work is already in it, +5), then the newest. "Ordenadas por
+ * compatibilidade" means exactly that: within a band and without notes, a higher % is always first.
  */
+const BAND_RANK: Record<FitBand, number> = { top: 0, high: 1, mid: 2 };
 export function fitOrder(a: Omit<Fit, "elig" | "matched">, b: Omit<Fit, "elig" | "matched">): number {
   return (
-    (a.typeRank ?? 0) - (b.typeRank ?? 0) ||
+    BAND_RANK[fitBand(a.score)] - BAND_RANK[fitBand(b.score)] ||
     Number(hinted(a)) - Number(hinted(b)) ||
-    Number(!!a.avoided) - Number(!!b.avoided) ||
-    // APP-546 C: the preferred company kind first (no preference = no effect).
-    Number(a.sizeFit === false) - Number(b.sizeFit === false) ||
-    (b.score ?? 0) - (a.score ?? 0)
+    (b.score ?? 0) - (a.score ?? 0) ||
+    (b.createdAt ?? "").localeCompare(a.createdAt ?? "")
   );
 }
 

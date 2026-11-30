@@ -38,7 +38,9 @@ describe("Worldwide scoring (V9 QA I1)", () => {
     expect(n.keywords).toContain("enfermeira");
   });
   it("database words come from the profession and areas; skills go to the title/summary words", () => {
-    expect(t.keywords).toEqual(expect.arrayContaining(["designer", "product manager", "frontend"]));
+    expect(t.keywords).toEqual(expect.arrayContaining(["product designer", "designer"]));
+    expect([...t.keywords, ...t.areaKeywords]).toEqual(expect.arrayContaining(["product manager", "frontend"]));
+    expect([...t.keywords, ...t.areaKeywords]).not.toContain("design");
     expect(t.skillKeywords).toEqual(["figma", "design systems", "react"]);
   });
   it("nothing to score by → no terms; the threshold and the 0–100 scale", () => {

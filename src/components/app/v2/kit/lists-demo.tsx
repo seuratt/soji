@@ -5,6 +5,7 @@ import { Clock, Ellipsis, ListChecks, Send, Sparkles, UserRoundCheck } from "luc
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { EligibilityIcon } from "../ui/eligibility-icon";
+import { FitScore } from "../ui/fit-score";
 import { List } from "../ui/list";
 import { Panel } from "../ui/panel";
 import { Row, RowIcon, type RowForce } from "../ui/row";
@@ -104,6 +105,7 @@ export function ListsDemo() {
             chevron
           />
           <Row onClick={() => setRowClicks((n) => n + 1)} hasControls title="AI Safety Red Teamer" meta={["Mercor", "60–80 US$/h", "Remoto · Mundo", "há 1 dia"]} trailing={<EligibilityIcon status="warn" label="Confirma no anúncio" />} hoverActions={<Button variant="icon" aria-label="Mais ações"><Ellipsis /></Button>} chevron />
+          <Row onClick={() => setRowClicks((n) => n + 1)} title="Staff Product Designer" meta={["Decagon", "Tarifa não indicada", "Híbrido · Lisboa", "há 1 dia"]} trailing={<FitScore score={95} text="95 %" label="Compatibilidade 95 %" tip="Compatibilidade muito alta · 95 %" />} chevron />
           <Row onClick={() => setRowClicks((n) => n + 1)} title="Data Annotator (Spanish)" meta={["Micro1", "20 US$/h", "Remoto · LATAM"]} trailing={<EligibilityIcon status="no" label="Não podes (região)" />} chevron />
           <Row onClick={() => setRowClicks((n) => n + 1)} title="Search Quality Rater · Portugal" meta={["TELUS Digital", "14 €/h", <Chip key="t" size="sm">Tech & Startups</Chip>]} trailing={<EligibilityIcon status="locked" label="Elegibilidade no Pro" />} chevron />
         </List>
@@ -198,6 +200,10 @@ export function ListsDemo() {
             <EligibilityIcon status="warn" label="Confirma no anúncio" />
             <EligibilityIcon status="no" label="Não podes (região)" />
             <EligibilityIcon status="locked" label="Elegibilidade no Pro" />
+            {/* APP-551 · FitScore: a fit's compatibility % by band (very high, high, medium). */}
+            <FitScore score={94} text="94 %" label="Compatibilidade 94 %" tip="Compatibilidade muito alta · 94 %" />
+            <FitScore score={78} text="78 %" label="Compatibilidade 78 %" tip="Compatibilidade alta · 78 %" />
+            <FitScore score={64} text="64 %" label="Compatibilidade 64 %" tip="Compatibilidade média · 64 %" />
           </div>
         </Panel>
       </Section>

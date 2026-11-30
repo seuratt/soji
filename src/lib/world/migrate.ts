@@ -1,4 +1,5 @@
 import { wdb } from "./db";
+import { worldOnVps } from "./store";
 
 /**
  * Tables of the Worldwide Jobs database (prisma/world/schema.prisma), created when missing. Same rule as src/lib/migrate.ts:
@@ -95,9 +96,17 @@ const COLUMNS: { table: string; column: string; sql: string }[] = [
   { table: "WorldCrawlState", column: "token", sql: "ALTER TABLE `WorldCrawlState` ADD COLUMN `token` VARCHAR(512) NULL" },
   { table: "WorldCrawlState", column: "pausedUntil", sql: "ALTER TABLE `WorldCrawlState` ADD COLUMN `pausedUntil` DATETIME(3) NULL" },
 ];
-const INDEXES: { table: string; name: string; sql: string }[] = [
+/** `vps`: only on the dedicated VPS (WORLD_DB_LIMIT_GB set), never built on the shared-hosting database. */
+const INDEXES: { table: string; name: string; sql: string; vps?: boolean }[] = [
   { table: "WorldJob", name: "WorldJob_closedAt_visa_country_idx", sql: "CREATE INDEX `WorldJob_closedAt_visa_country_idx` ON `WorldJob`(`closedAt`, `visa`, `country`)" },
   { table: "WorldJob", name: "WorldJob_signalsV_idx", sql: "CREATE INDEX `WorldJob_signalsV_idx` ON `WorldJob`(`signalsV`)" },
+  // VPS scale (7M+ roles): filtered lists sorted by date, and word search on title / company (queries.ts).
+  { table: "WorldJob", name: "WorldJob_closedAt_postedAt_firstSeenAt_idx", sql: "CREATE INDEX `WorldJob_closedAt_postedAt_firstSeenAt_idx` ON `WorldJob`(`closedAt`, `postedAt`, `firstSeenAt`)" , vps: true },
+  { table: "WorldJob", name: "WorldJob_closedAt_country_postedAt_firstSeenAt_idx", sql: "CREATE INDEX `WorldJob_closedAt_country_postedAt_firstSeenAt_idx` ON `WorldJob`(`closedAt`, `country`, `postedAt`, `firstSeenAt`)" , vps: true },
+  { table: "WorldJob", name: "WorldJob_closedAt_workMode_postedAt_firstSeenAt_idx", sql: "CREATE INDEX `WorldJob_closedAt_workMode_postedAt_firstSeenAt_idx` ON `WorldJob`(`closedAt`, `workMode`, `postedAt`, `firstSeenAt`)" , vps: true },
+  { table: "WorldJob", name: "WorldJob_closedAt_area_postedAt_firstSeenAt_idx", sql: "CREATE INDEX `WorldJob_closedAt_area_postedAt_firstSeenAt_idx` ON `WorldJob`(`closedAt`, `area`, `postedAt`, `firstSeenAt`)" , vps: true },
+  { table: "WorldJob", name: "WorldJob_title_company_idx", sql: "CREATE FULLTEXT INDEX `WorldJob_title_company_idx` ON `WorldJob`(`title`, `company`)" , vps: true },
+  { table: "WorldJob", name: "WorldJob_location_idx", sql: "CREATE FULLTEXT INDEX `WorldJob_location_idx` ON `WorldJob`(`location`)" , vps: true },
 ];
 
 export async function runWorldMigrations(): Promise<{ applied: string[]; skipped: string[] }> {
@@ -117,6 +126,7 @@ export async function runWorldMigrations(): Promise<{ applied: string[]; skipped
     applied.push(`world.${c.table}.${c.column}`);
   }
   for (const i of INDEXES) {
+    if (i.vps && !worldOnVps()) { skipped.push(`world.${i.name} (VPS only)`); continue; }
     const rows = await db.$queryRawUnsafe<{ c: bigint }[]>("SELECT COUNT(*) AS c FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?", i.table, i.name);
     if (Number(rows[0]?.c ?? 0) > 0) { skipped.push(`world.${i.name}`); continue; }
     await db.$executeRawUnsafe(i.sql);

@@ -1,0 +1,36 @@
+# Worldwide jobs store on the dedicated VPS (world.sojistudio.com, Hostinger KVM 4, Paris).
+# MariaDB with the same schema as prisma/world/schema.prisma, so the site and the readers only change WORLD_DATABASE_URL.
+# Secrets come from /opt/soji-world/.env on the server (never committed, never deployed from the repo).
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: world-mariadb
+    restart: unless-stopped
+    command:
+      - --innodb-buffer-pool-size=8G
+      - --innodb-log-file-size=1G
+      - --innodb-flush-log-at-trx-commit=2
+      - --max-connections=400
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --require-secure-transport=ON
+      - --ssl-cert=/etc/mysql/tls/server-cert.pem
+      - --ssl-key=/etc/mysql/tls/server-key.pem
+      - --ssl-ca=/etc/mysql/tls/ca.pem
+      - --skip-name-resolve
+      - --log-warnings=2
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      MARIADB_DATABASE: soji_world
+      MARIADB_USER: soji_world
+      MARIADB_PASSWORD: ${MARIADB_APP_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - /opt/soji-world/mysql:/var/lib/mysql
+      - /opt/soji-world/tls:/etc/mysql/tls:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 30s
+      timeout: 10s
+      retries: 5

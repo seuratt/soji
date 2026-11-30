@@ -76,6 +76,13 @@ model WorldJob {
   @@index([area])
   @@index([closedAt, visa, country])
   @@index([signalsV])
+  /// VPS scale (7M+ roles, 2026-11-30): filtered lists sorted by date, and word search on title / company.
+  @@index([closedAt, postedAt, firstSeenAt])
+  @@index([closedAt, country, postedAt, firstSeenAt])
+  @@index([closedAt, workMode, postedAt, firstSeenAt])
+  @@index([closedAt, area, postedAt, firstSeenAt])
+  @@fulltext([title, company])
+  @@fulltext([location])
 }
 
 /// Crawl cursor per source (one cron call reads a slice).

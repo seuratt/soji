@@ -30,8 +30,13 @@ export const gunz = (buf: Uint8Array | null | undefined) => {
   return (b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : brotliDecompressSync(b)).toString("utf8");
 };
 
-/** The world database has a 3 GB cap on Hostinger: new roles stop at this size (open ones keep updating), so it never fills up. */
-export const WORLD_DB_LIMIT_BYTES = 2.7 * 1024 ** 3;
+/**
+ * The world database had a 3 GB cap on Hostinger shared hosting: new roles stop at this size (open ones keep updating), so it
+ * never fills up. On the dedicated VPS (2026-11-30, 200 GB disk) WORLD_DB_LIMIT_GB raises it (e.g. 150).
+ */
+/** True when the world database is the dedicated VPS (WORLD_DB_LIMIT_GB set): word search and the VPS indexes are on. */
+export const worldOnVps = () => Number(process.env.WORLD_DB_LIMIT_GB) > 0;
+export const WORLD_DB_LIMIT_BYTES = (Number(process.env.WORLD_DB_LIMIT_GB) > 0 ? Number(process.env.WORLD_DB_LIMIT_GB) : 2.7) * 1024 ** 3;
 let sizeCache: { at: number; bytes: number } | null = null;
 /** True when the world database is near its cap. Measured at most every 10 minutes. */
 export async function worldDbFull(): Promise<boolean> {

@@ -7,6 +7,7 @@ import { backfillWorldSignalsFor } from "@/lib/world/signals";
 import { warmWorldPayMarkets } from "@/lib/world/pay-market";
 import { usajobsSlice } from "@/lib/world/usajobs";
 import { workableSlice } from "@/lib/world/workable";
+import { warmWorldCounts, worldFacetCounts } from "@/lib/world/queries";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -31,7 +32,10 @@ async function handle(req: Request) {
     const workday = await worldWorkdaySlice(Math.max(20_000, 80_000 - (Date.now() - start)));
     // Pay-against-the-market medians rebuilt here, off the role pages' request path (QA final F-15).
     const markets = await warmWorldPayMarkets();
-    return NextResponse.json({ ok: true, mirror, signals, usajobs, workable, workday, markets });
+    // List counts and filter menus refreshed here, so at millions of roles no visitor waits for a COUNT (queries.ts).
+    const facets = await worldFacetCounts();
+    const counts = await warmWorldCounts(facets.country.slice(0, 20).map((c) => c.code));
+    return NextResponse.json({ ok: true, mirror, signals, usajobs, workable, workday, markets, counts });
   } catch (e) {
     console.error("[world-jobs] slice failed", e instanceof Error ? e.message.slice(0, 200) : "error");
     return NextResponse.json({ ok: false }, { status: 503 });

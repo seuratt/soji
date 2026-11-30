@@ -9,7 +9,7 @@ describe("privacy policy: counting requests to public data files", () => {
     it(`${l}: the paragraph sits right after the visit counting and keeps its promises`, () => {
       const legal = JSON.parse(readFileSync(join(process.cwd(), "src/messages", `${l}.json`), "utf8")).legal as { privacyBody: string[]; privacyUpdated: string };
       const body = legal.privacyBody;
-      expect(body).toHaveLength(26); // 23 + the SOJI Academy paragraph + the SOJI Pro waiting list + the sj_land landing cookie
+      expect(body).toHaveLength(27); // 23 + the SOJI Academy paragraph + the SOJI Pro waiting list + the sj_land landing cookie + Careerjet partner roles
       const p = body[5];
       expect(p.startsWith("**")).toBe(true);
       expect(p).toMatch(/MCP/);
@@ -27,10 +27,23 @@ describe("privacy policy: landing-page cookie (SEO-01)", () => {
   for (const l of LOCALES) {
     it(`${l}: one paragraph right after the cookies paragraph names sj_land and says it is a session cookie with daily totals`, () => {
       const body = (JSON.parse(readFileSync(join(process.cwd(), "src/messages", `${l}.json`), "utf8")).legal as { privacyBody: string[] }).privacyBody;
-      expect(body[16].startsWith("## ")).toBe(true);
-      expect(body[18].startsWith("**")).toBe(true);
-      expect(body[18]).toContain("sj_land");
+      expect(body[17].startsWith("## ")).toBe(true);
+      expect(body[19].startsWith("**")).toBe(true);
+      expect(body[19]).toContain("sj_land");
       expect(body.filter((p) => p.includes("sj_land"))).toHaveLength(1);
+    });
+  }
+});
+
+describe("privacy policy: partner roles under Worldwide searches (Pedro approved 2026-11-30)", () => {
+  for (const l of LOCALES) {
+    it(`${l}: one paragraph after the referral links says the IP and browser name go to Careerjet and are not stored`, () => {
+      const body = (JSON.parse(readFileSync(join(process.cwd(), "src/messages", `${l}.json`), "utf8")).legal as { privacyBody: string[] }).privacyBody;
+      expect(body[14].startsWith("## ")).toBe(true);
+      expect(body[16].startsWith("**")).toBe(true);
+      expect(body[16]).toContain("Careerjet");
+      expect(body[16]).toContain("IP");
+      expect(body.filter((p) => p.includes("Careerjet"))).toHaveLength(1);
     });
   }
 });

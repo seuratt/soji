@@ -181,11 +181,12 @@ export async function loadWorldCandidates(q: WorldFilter, titleWords: string[], 
     let ids: { id: string }[];
     if (hit && Date.now() - hit.at < 300_000) ids = hit.ids;
     else {
-      const cutoff = await searchCutoff(q);
+      const cutoff = await searchCutoff(q, WORLD_CANDIDATE_WINDOW);
       const conds = [...tw.map(() => "`title` LIKE ?"), ...sw.flatMap(() => ["`title` LIKE ?", "`summary` LIKE ?"])];
+      // APP-551: one row per company and title (the same role for several offices or boards would fill the pool).
       ids = await wdb().$queryRawUnsafe<{ id: string }[]>(
-        "SELECT `id` FROM `WorldJob` FORCE INDEX (`WorldJob_closedAt_techSlug_country_workMode_postedAt_idx`) WHERE " + scope.sql +
-          (cutoff ? " AND `postedAt` >= ?" : "") + " AND (" + conds.join(" OR ") + ") ORDER BY `postedAt` DESC, `id` DESC LIMIT " + lim,
+        "SELECT MAX(`id`) AS `id` FROM `WorldJob` FORCE INDEX (`WorldJob_closedAt_techSlug_country_workMode_postedAt_idx`) WHERE " + scope.sql +
+          (cutoff ? " AND `postedAt` >= ?" : "") + " AND (" + conds.join(" OR ") + ") GROUP BY `company`, `title` ORDER BY MAX(`postedAt`) DESC LIMIT " + lim,
         ...scope.params,
         ...(cutoff ? [cutoff] : []),
         ...tw.map(likeTerm),
@@ -252,13 +253,13 @@ export function countryFromAccount(timezone: string | null | undefined, locale: 
  * One index read, kept 5 minutes per scope.
  */
 const cutoffs = new Map<string, { at: number; v: Date | null }>();
-async function searchCutoff(q: WorldFilter): Promise<Date | null> {
+async function searchCutoff(q: WorldFilter, window = WORLD_SEARCH_WINDOW): Promise<Date | null> {
   const scope = scopeSql({ countries: q.countries, modes: q.modes, since: q.since });
-  const key = JSON.stringify(scope.params);
+  const key = JSON.stringify([scope.params, window]);
   const hit = cutoffs.get(key);
   if (hit && Date.now() - hit.at < 300_000) return hit.v;
   const rows = await wdb().$queryRawUnsafe<{ postedAt: Date | null }[]>(
-    "SELECT `postedAt` FROM `WorldJob` WHERE " + scope.sql + " ORDER BY `postedAt` DESC, `id` DESC LIMIT 1 OFFSET " + (WORLD_SEARCH_WINDOW - 1),
+    "SELECT `postedAt` FROM `WorldJob` WHERE " + scope.sql + " ORDER BY `postedAt` DESC, `id` DESC LIMIT 1 OFFSET " + (window - 1),
     ...scope.params,
   );
   const v = rows[0]?.postedAt ?? null;
@@ -269,6 +270,12 @@ async function searchCutoff(q: WorldFilter): Promise<Date | null> {
 
 /** A search count reads at most this many of the newest roles in scope (QA I3 re-measure: a LIKE over ~195k rows took 1 s). */
 export const WORLD_SEARCH_WINDOW = 20000;
+/**
+ * APP-551 · The scoring candidates read a wider window (precise words, one query per pool, cached 5 minutes): measured
+ * 30/11 on the local copy (146k rows in a Product Designer's EU + US scope) 0.75 s for 60k rows and 330 distinct roles,
+ * against 111 with the 20k search window.
+ */
+export const WORLD_CANDIDATE_WINDOW = 60000;
 
 /** The scope part of the raw count queries (same predicates as `worldQueryWhere`, without the search). */
 function scopeSql(q: WorldFilter): { sql: string; params: (string | Date)[] } {

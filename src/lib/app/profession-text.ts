@@ -20,3 +20,13 @@ export function professionText(p: { profession?: string | null; professionEsco?:
   }
   return professionScoringText(p.profession, en, areas);
 }
+
+/** APP-551 · The English ESCO label of the profession (English postings match a Portuguese profession), or null. Server only. */
+export function professionEnLabel(p: { professionEsco?: string | null } | null | undefined): string | null {
+  if (!p?.professionEsco) return null;
+  try {
+    return byIds(escoIndex(), "occupation", [p.professionEsco], "en")[0]?.label ?? null;
+  } catch {
+    return null;
+  }
+}

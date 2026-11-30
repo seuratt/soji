@@ -101,7 +101,7 @@ describe("APP-546 B · eligibility from the answers", () => {
 describe("APP-546 B · Vagas order and Para ti", () => {
   const row = (slug: string, extra: object) => ({ slug, score: 80, matched: true, elig: { status: "ok" }, createdAt: "2026-11-27", ...extra });
   it("ruled-out roles go to the end and leave Para ti; notes go after clean fits", () => {
-    const rows = [row("blocked", { fit: { eligible: false, reasons: [{ blocking: true }] } }), row("note", { fit: { eligible: true, reasons: [{ blocking: false }] }, score: 95 }), row("clean", {})];
+    const rows = [row("blocked", { fit: { eligible: false, reasons: [{ blocking: true }] } }), row("note", { fit: { eligible: true, reasons: [{ blocking: false }] }, score: 84 }), row("clean", {})];
     expect(sortSojiJobs(rows).map((r) => r.slug)).toEqual(["clean", "note", "blocked"]);
     expect(forYouCandidates(rows).map((r) => r.slug)).toEqual(["clean", "note"]);
   });

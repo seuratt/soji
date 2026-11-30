@@ -125,6 +125,16 @@ type C = {
       prepTitle: string;
       why: string;
       score: string;
+      /** APP-551 · the compatibility % (row and panel): screen-reader name, tooltip with the band, parts of "Porque te serve". */
+      fit: string;
+      fitTip: string;
+      fitBands: { top: string; high: string; mid: string };
+      whyProfession: string;
+      whyTitle: string;
+      whyArea: string;
+      whySkills: string;
+      whyLevel: string;
+      whyType: string;
       lockedTitle: string;
       /** QA M1: paid plan without the wizard's "Onde e como" answers. */
       wizardElig: string;
@@ -294,7 +304,16 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         hours: "{h} h/week",
         prepTitle: "Your preparation",
         why: "Why it fits you",
-        score: "{n}/100",
+        score: "{n}%",
+        fit: "Compatibility {n}%",
+        fitTip: "Compatibility {band} · {n}%",
+        fitBands: { top: "very high", high: "high", mid: "medium" },
+        whyProfession: "It is your profession: {x}",
+        whyTitle: "A title you look for: {x}",
+        whyArea: "Uses your area {x} ({level})",
+        whySkills: "Asks for skills you have: {x}",
+        whyLevel: "The title's level is close to yours ({x})",
+        whyType: "The kind of work you chose: {x}",
         lockedTitle: "Can you apply? · Why it fits you",
         wizardElig: "Answer the set-up questions so we can tell whether you can apply",
         wizardOpen: "Open",
@@ -459,7 +478,16 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         hours: "{h} h/semana",
         prepTitle: "A tua preparação",
         why: "Porque te serve",
-        score: "{n}/100",
+        score: "{n} %",
+        fit: "Compatibilidade {n} %",
+        fitTip: "Compatibilidade {band} · {n} %",
+        fitBands: { top: "muito alta", high: "alta", mid: "média" },
+        whyProfession: "É a tua profissão: {x}",
+        whyTitle: "É um título que procuras: {x}",
+        whyArea: "Usa a tua área {x} ({level})",
+        whySkills: "Pede competências que tens: {x}",
+        whyLevel: "O nível do título está perto do teu ({x})",
+        whyType: "É o tipo de trabalho que escolheste: {x}",
         lockedTitle: "Podes candidatar-te? · Porque te serve",
         wizardElig: "Responde ao wizard para vermos se és elegível",
         wizardOpen: "Abrir",
@@ -624,7 +652,16 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         hours: "{h} h/semana",
         prepTitle: "Tu preparación",
         why: "Por qué te encaja",
-        score: "{n}/100",
+        score: "{n} %",
+        fit: "Compatibilidad {n} %",
+        fitTip: "Compatibilidad {band} · {n} %",
+        fitBands: { top: "muy alta", high: "alta", mid: "media" },
+        whyProfession: "Es tu profesión: {x}",
+        whyTitle: "Es un puesto que buscas: {x}",
+        whyArea: "Usa tu área {x} ({level})",
+        whySkills: "Pide competencias que tienes: {x}",
+        whyLevel: "El nivel del puesto está cerca del tuyo ({x})",
+        whyType: "Es el tipo de trabajo que elegiste: {x}",
         lockedTitle: "¿Puedes presentarte? · Por qué te encaja",
         wizardElig: "Responde al asistente para ver si puedes presentarte",
         wizardOpen: "Abrir",

@@ -13,6 +13,7 @@ import { matchReasonList } from "@/lib/cv/target";
 import { WHY_MAX } from "@/lib/app/job-panel";
 import { jobWhere } from "@/lib/app/job-row";
 import { fitReasonTexts } from "@/lib/app/fit-text";
+import { fitWhyTexts } from "@/lib/app/fit-why";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
@@ -58,12 +59,15 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
     const intl = l === "pt" ? "pt-PT" : l === "es" ? "es-ES" : "en";
     // The site texts are written to be joined inline ("treino de IA · aberta a todo o mundo"); as list items they start upper case.
     const item = (x: string) => x.charAt(0).toLocaleUpperCase(intl) + x.slice(1);
+    // APP-551: the parts of the profile that counted (profession or area, kind of work, skills, level), then the engine's factors.
+    const wz = WIZARD_V2_COPY[l];
+    const whyLabels = { areaLevels: wz.areas.levels, seniority: wz.seniority.options, roles: m.cv.wizard.roles as Record<string, string> };
     return (
       <JobsClient
         jobs={jobs.map((j) => ({
           ...j,
           where: jobWhere(j, l, { ...c.v2, hybrid: c.v2.bar.mode.hybrid }),
-          why: j.reason ? matchReasonList(m, j.reason, intl).slice(0, WHY_MAX).map(item) : undefined,
+          why: j.reason || j.fitParts ? fitWhyTexts(j.fitParts, j.reason ? matchReasonList(m, j.reason, intl) : [], c.v2.panel, whyLabels, WHY_MAX).map(item) : undefined,
           // APP-546 B: why a role sits at the end or carries a note, from the wizard's "Onde e como" answers.
           fitText: scored ? fitReasonTexts(j.fit?.reasons, l, WIZARD_V2_COPY[l].reasons, c.v2.world) : undefined,
         }))}

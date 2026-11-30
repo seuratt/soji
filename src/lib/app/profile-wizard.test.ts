@@ -195,12 +195,14 @@ describe("APP-546 C · Hoje tip and ordering", () => {
     expect(companySizeFit("tech", [])).toBeNull();
     expect(companySizeFit("tech", ["startup", "scaleup", "established"])).toBeNull();
   });
-  it("fits with a pay or level note go after the others; the preferred company kind before the score", () => {
-    const base = { score: 90, typeRank: 0 as const, avoided: false, fit: null };
-    expect(fitOrder({ ...base, payLow: true }, { ...base, score: 50 })).toBeGreaterThan(0);
-    expect(fitOrder({ ...base, levelGap: true }, { ...base, score: 50 })).toBeGreaterThan(0);
-    expect(fitOrder({ ...base, sizeFit: false }, { ...base, score: 50, sizeFit: true })).toBeGreaterThan(0);
-    expect(fitOrder({ ...base, sizeFit: null }, { ...base, score: 50, sizeFit: null })).toBeLessThan(0);
+  it("fits with a pay or level note go after the others; the preferred company kind before the score (within a band)", () => {
+    const base = { score: 97, typeRank: 0 as const, avoided: false, fit: null };
+    expect(fitOrder({ ...base, payLow: true }, { ...base, score: 86 })).toBeGreaterThan(0);
+    expect(fitOrder({ ...base, levelGap: true }, { ...base, score: 86 })).toBeGreaterThan(0);
+    expect(fitOrder({ ...base, sizeFit: false }, { ...base, score: 86, sizeFit: true })).toBeGreaterThan(0);
+    expect(fitOrder({ ...base, sizeFit: null }, { ...base, score: 86, sizeFit: null })).toBeLessThan(0);
+    // APP-551: a higher band always comes first, with or without notes.
+    expect(fitOrder({ ...base, payLow: true }, { ...base, score: 84 })).toBeLessThan(0);
   });
 });
 

@@ -33,7 +33,8 @@ describe("area concepts (V9 QA I4)", () => {
   });
   it("keywords for the database pre-filter, most specific first, deduplicated and capped", () => {
     const k = conceptKeywords(["Product Designer", "Gestão de produto"], 6);
-    expect(k[0]).toBe("designer");
+    expect(k[0]).toBe("product designer");
+    expect(k).not.toContain("design");
     expect(k).toHaveLength(6);
     expect(new Set(k).size).toBe(k.length);
     expect(conceptKeywords(["Liderança"])).toEqual([]);

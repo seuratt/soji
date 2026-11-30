@@ -6,8 +6,8 @@ import { canApply, type CanApply } from "./eligibility";
 import { loadTechRows, type TechRow } from "./tech-feed";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { regionsOf } from "@/lib/tech-jobs/classify";
-import { asCompanySizes, asSectors, asSeniority, asTitles, asWorkTypes, levelGap, mainWorkType, type CompanySize, type Sector, type WorkType } from "./profile-wizard";
-import { professionText } from "./profession-text";
+import { asCompanySizes, asSectors, asSeniority, asTitles, asWorkTypes, levelGap, mainWorkType, titleLevel, type CompanySize, type Sector, type WorkType } from "./profile-wizard";
+import { professionEnLabel, professionText } from "./profession-text";
 import { jobWorkTypes, sectorHit, wizardScoringText, workTypeRank } from "./job-work-types";
 import { asMinPay, payBelow } from "./wizard-pay";
 import { fitOrder } from "./for-you-pick";
@@ -16,9 +16,9 @@ import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibili
 import { profilePrefs } from "./wizard-where";
 import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRows, loadWorldRowsBySlugs, nextWorldPage, parseWorldRowSlug, worldCandidateScope, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_PAID_ROWS, WORLD_POOL, type WorldRow } from "./world-feed";
 
-import { passesGuard, roleGuards } from "./area-concepts";
+import { passesGuard, roleGuards, type ConceptId } from "./area-concepts";
 import { asAreas } from "./profile-profession";
-import { dedupeWorld, hasWorldTerms, scoreWorldRow, worldKey, worldTerms } from "./world-score";
+import { dedupeWorld, engineCompat, hasWorldTerms, pointsScore, scoreWorldRow, worldExplain, worldKey, worldTerms, type FitParts, type WorldTerms } from "./world-score";
 
 /**
  * V9 QA I4 · Title guards: role types opened only by the profession / areas keep a job only when its title belongs to the
@@ -26,7 +26,7 @@ import { dedupeWorld, hasWorldTerms, scoreWorldRow, worldKey, worldTerms } from 
  * Manager"). Role types the person chose themselves have no guard.
  */
 export function guardsFor(p: { profession?: string | null; secondaryAreas?: unknown; targetRoles?: unknown } | null | undefined) {
-  if (!p) return new Map<string, RegExp[]>();
+  if (!p) return new Map<string, ConceptId[]>();
   return roleGuards([p.profession, ...asAreas(p.secondaryAreas).flatMap((a) => [a.label, a.en])], arr<string>(p.targetRoles));
 }
 
@@ -131,6 +131,8 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   levelGap?: boolean;
   /** APP-546 C: the company kind the person prefers (startups/scale-ups = Tech & Startups boards; established = platforms). */
   sizeFit?: boolean | null;
+  /** APP-551: the parts of the profile that made the role a fit (profession, area, kind of work, skills), for "Porque te serve". */
+  fitParts?: FitParts | null;
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */
@@ -219,7 +221,12 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   ]);
   const input = p ? profileToPrefs(p) : null;
   const guards = guardsFor(p);
+  // APP-551: one compatibility scale for every source (world-score), from the profession, titles, areas, roles and skills.
+  const terms = p ? worldTerms({ ...p, professionEn: professionEnLabel(p) }, skills.map((s) => s.name)) : null;
+  const chosen = new Set(arr<string>(p?.targetRoles));
+  const compat = (title: string, company: string, body: string, engine: number, role: string | undefined) => engineCompat({ title, company, body }, engine, role, terms, chosen);
   const scoreBy = new Map<string, number>();
+  const partsBy = new Map<string, FitParts>();
   const reasonBy = new Map<string, MatchReason>();
   let text: string | null = null;
   // APP-546: the wizard's kinds of work, free-text titles and sectors.
@@ -233,8 +240,12 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
     for (const m of matchJobs(jobs, input.prefs, input.targetField, text)) {
       if (excluded.some((x) => m.job.company.toLowerCase().includes(x))) continue;
-      if (!passesGuard(m.reason.role, m.job.translation?.title ?? m.job.enTitle ?? "", guards)) continue;
-      scoreBy.set(m.job.slug, m.score);
+      const title = m.job.translation?.title ?? m.job.enTitle ?? "";
+      if (!passesGuard(m.reason.role, title, guards)) continue;
+      const c = compat(m.job.enTitle ?? title, m.job.company, `${m.job.translation?.summary ?? ""} ${m.job.translation?.description ?? ""}`, m.score, m.reason.role);
+      if (c.score === null) continue;
+      scoreBy.set(m.job.slug, c.score);
+      partsBy.set(m.job.slug, c.parts);
       reasonBy.set(m.job.slug, m.reason);
     }
   }
@@ -243,6 +254,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     ...base(j),
     score: scoreBy.get(j.slug) ?? null,
     reason: reasonBy.get(j.slug) ?? null,
+    fitParts: partsBy.get(j.slug) ?? null,
     matched: scoreBy.has(j.slug),
     elig: p ? canApply(j, p) : null,
   }));
@@ -250,16 +262,19 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     const region = p?.country ? regionsOf([p.country]).split(",").filter(Boolean) : [];
     const pool = await loadTechRows({ regions: region.length ? ["WW", ...region] : null, take: TECH_POOL });
     const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
-    const fits = p && input ? matchJobs(pool, input.prefs, input.targetField, text).filter((m) => !excluded.some((x) => m.job.company.toLowerCase().includes(x)) && passesGuard(m.reason.role, m.job.title, guards)) : [];
+    const fits = (p && input ? matchJobs(pool, input.prefs, input.targetField, text).filter((m) => !excluded.some((x) => m.job.company.toLowerCase().includes(x)) && passesGuard(m.reason.role, m.job.title, guards)) : [])
+      .map((m) => ({ m, c: compat(m.job.title, m.job.company, m.job.translation?.description ?? "", m.score, m.reason.role) }))
+      .filter((x): x is { m: (typeof x)["m"]; c: { score: number; parts: FitParts } } => x.c.score !== null)
+      .sort((a, b) => b.c.score - a.c.score);
     // Best fits first; then the newest roles in the person's regions, unscored, so the Tech filter is never near empty.
-    const picked: { t: TechRow; score: number | null; reason?: MatchReason }[] = fits.slice(0, TECH_PAID_ROWS).map((m) => ({ t: m.job, score: m.score, reason: m.reason }));
+    const picked: { t: TechRow; score: number | null; reason?: MatchReason; parts?: FitParts }[] = fits.slice(0, TECH_PAID_ROWS).map(({ m, c }) => ({ t: m.job, score: c.score, reason: m.reason, parts: c.parts }));
     const seen = new Set(picked.map((x) => x.t.id));
     for (const t of pool) {
       if (picked.length >= TECH_FREE_ROWS) break;
       if (!seen.has(t.id)) picked.push({ t, score: null });
     }
-    for (const { t, score, reason } of picked)
-      rows.push({ ...techBase(t), score, reason: reason ?? null, matched: score !== null, elig: p ? canApply(t, p, { platform: false }) : null });
+    for (const { t, score, reason, parts } of picked)
+      rows.push({ ...techBase(t), score, reason: reason ?? null, fitParts: parts ?? null, matched: score !== null, elig: p ? canApply(t, p, { platform: false }) : null });
   }
   // APP-546 B: the wizard's "Onde e como" answers decide eligibility (unknown facts never block); APP-547 facts give the kinds.
   const prefs = p ? profilePrefs(p, acc?.timezone) : null;
@@ -270,32 +285,34 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     // V9 QA I1: the shared engine rejects every non-remote role, so Worldwide roles are scored by `world-score` from the
     // profession, titles, areas, roles and skills; the candidates are read in the database by those words (not the
     // newest WORLD_POOL roles of any kind). The newest roles of the scope fill the list after the fits, unscored.
-    const terms = p ? worldTerms(p, skills.map((s) => s.name)) : null;
     const scorable = !!terms && hasWorldTerms(terms);
     const [cands, newest] = await Promise.all([
-      scorable ? loadWorldCandidates(scope, terms!.keywords, terms!.skillKeywords, WORLD_POOL) : Promise.resolve([] as WorldRow[]),
+      scorable ? worldCandidatePool(scope, terms!) : Promise.resolve([] as WorldRow[]),
       loadWorldRows({ countries: scope.countries, modes: scope.modes, take: WORLD_FREE_ROWS }),
     ]);
     const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
     const fits = scorable
       ? cands
           .filter((w) => !excluded.some((x) => w.company.toLowerCase().includes(x)))
-          .map((w) => ({ w, score: scoreWorldRow(w, terms!) }))
-          .filter((x): x is { w: WorldRow; score: number } => x.score !== null)
+          .map((w) => {
+            const e = worldExplain(w, terms!);
+            return { w, score: pointsScore(e.pts), parts: e.parts };
+          })
+          .filter((x): x is { w: WorldRow; score: number; parts: FitParts } => x.score !== null)
           .sort((a, b) => b.score - a.score || b.w.createdAt.localeCompare(a.w.createdAt))
       : [];
     const unique = dedupeWorld(fits);
-    const picked: { w: WorldRow; score: number | null }[] = unique.slice(0, WORLD_PAID_ROWS);
+    const picked: { w: WorldRow; score: number | null; parts?: FitParts }[] = unique.slice(0, WORLD_PAID_ROWS);
     const seen = new Set(picked.map((x) => x.w.id));
     const seenKey = new Set(picked.map((x) => worldKey(x.w)));
     for (const w of newest) {
       if (picked.length >= WORLD_FREE_ROWS) break;
       if (!seen.has(w.id) && !seenKey.has(worldKey(w))) picked.push({ w, score: null });
     }
-    for (const { w, score } of picked)
+    for (const { w, score, parts } of picked)
       // The office place is not an eligibility list (canApply reads it as one), so a Worldwide row's eligibility comes only from
       // the wizard answers (`fit`, below): offices, visa, work mode.
-      rows.push({ ...worldBase(w), score, reason: null, matched: score !== null, elig: null });
+      rows.push({ ...worldBase(w), score, reason: null, fitParts: parts ?? null, matched: score !== null, elig: null });
   }
   // APP-546 C: minimum pay per kind, level and company kind order the fits (notes, never hidden).
   const mins = asMinPay(p?.minPay);
@@ -303,16 +320,36 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   const sizes = asCompanySizes(p?.companySizes);
   const withFacts = rows.map(({ facts, ...r }) => {
     const employmentTypes = kindsOf(facts);
+    const gap = levelGap(r.title, seniority);
     return {
       ...r,
+      // APP-551: a title two or more levels from the person's ("Product Design Intern" for a lead) is not a fit; it stays
+      // in Todas with the level note.
+      matched: r.matched && !gap,
       employmentTypes,
       fit: prefs ? jobEligibility(facts, prefs) : null,
       payLow: !!payBelow(facts.salary, employmentTypes ?? jobWorkTypes(r), mins),
-      levelGap: levelGap(r.title, seniority),
+      levelGap: gap,
+      // "Porque te serve": the title's level is close to the person's (a level in the title, not two or more away).
+      fitParts: r.fitParts && seniority && !gap && titleLevel(r.title) ? { ...r.fitParts, level: seniority } : r.fitParts,
       sizeFit: companySizeFit(r.source, sizes),
     };
   });
   return sortSojiJobs(applyWizardPrefs(withFacts, wanted, mainType, avoid));
+}
+
+/**
+ * APP-551 · Worldwide candidates in two pools read in the database: the profession and titles' precise words first, then
+ * the secondary areas' and skills' words, so a broad area ("software") never crowds the person's own roles out of the
+ * WORLD_POOL newest. Deduplicated, profession pool first.
+ */
+async function worldCandidatePool(scope: ReturnType<typeof worldCandidateScope>, t: WorldTerms): Promise<WorldRow[]> {
+  const [own, more] = await Promise.all([
+    t.keywords.length ? loadWorldCandidates(scope, t.keywords, [], WORLD_POOL) : Promise.resolve([] as WorldRow[]),
+    t.areaKeywords.length || t.skillKeywords.length ? loadWorldCandidates(scope, t.areaKeywords, t.skillKeywords, WORLD_POOL) : Promise.resolve([] as WorldRow[]),
+  ]);
+  const seen = new Set<string>();
+  return [...own, ...more].filter((w) => (seen.has(w.id) ? false : (seen.add(w.id), true)));
 }
 
 /** APP-546 C: does the role's company kind match the person's preference? null without a preference (or wanting all kinds). */
@@ -455,7 +492,7 @@ export async function worldFitsForWizard(accountId: string): Promise<{ fits: num
   // V9 QA I1: same Worldwide scoring as the list (world-score), from the profession, titles, areas, roles and skills.
   const skills = await appDb().proSkill.findMany({ where: { accountId }, select: { name: true } });
   const p = ctx.p;
-  const terms = worldTerms(p, skills.map((s) => s.name));
+  const terms = worldTerms({ ...p, professionEn: professionEnLabel(p) }, skills.map((s) => s.name));
   if (!hasWorldTerms(terms)) return empty;
   const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
   const counted = new Set<string>();
@@ -478,7 +515,11 @@ export async function worldFitsForWizard(accountId: string): Promise<{ fits: num
         counted.add(k);
         return true;
       });
-    const rows = withWizard(scored.map((m) => ({ ...worldListRow(m.w, ctx, true), score: m.score, matched: true })), ctx, true);
+    // APP-551: a title far from the person's level is not a fit (same rule as the list).
+    const rows = withWizard(scored.map((m) => {
+      const row = worldListRow(m.w, ctx, true);
+      return { ...row, score: m.score, matched: !row.levelGap };
+    }), ctx, true);
     for (const r of rows) {
       if (!r.matched) continue;
       const kinds = jobWorkTypes(r) ?? [];

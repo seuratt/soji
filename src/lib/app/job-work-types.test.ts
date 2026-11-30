@@ -41,7 +41,9 @@ describe("APP-546 Para ti and the result count follow the kinds of work", () => 
   });
   it("avoided sectors go last among fits; nothing changes without answers", () => {
     const out = applyWizardPrefs(rows, [], null, ["gambling"]);
-    expect(forYouCandidates(out).map((r) => r.slug)).toEqual(["s1", "t1", "t2"]);
+    // APP-551: the compatibility band comes first (t2 95 and s1 90 are "very high", t1 70 is "high"); the avoided sector
+    // goes last within its band.
+    expect(forYouCandidates(out).map((r) => r.slug)).toEqual(["s1", "t2", "t1"]);
     const plain = applyWizardPrefs(rows, [], null, []);
     expect(sortSojiJobs(plain).map((r) => r.slug)).toEqual(["t2", "s1", "t1"]);
   });

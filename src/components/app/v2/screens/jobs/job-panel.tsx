@@ -22,6 +22,7 @@ import { createApplication, deleteApplication } from "@/app/actions/app-applicat
 import { fmtDate, fmtRelative } from "@/lib/app/format";
 import { formatPay } from "@/lib/app/format-pay";
 import { jobWhere } from "@/lib/app/job-row";
+import { FitScore } from "@/components/app/v2/ui/fit-score";
 import { eligLines, fitScore, hoursLabel, primaryState, WHY_MAX, type Names } from "@/lib/app/job-panel";
 import type { ClosedJob, JobDetail } from "@/lib/app/job-detail";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
@@ -387,9 +388,17 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
 
           {why.length > 0 && (
             <section aria-labelledby="jp-why" className="flex flex-col gap-2">
-              <h3 id="jp-why" className="v2-heading">
+              {/* APP-551: the compatibility % beside the heading, coloured by band (same FitScore as the row). */}
+              <h3 id="jp-why" className="v2-heading flex flex-wrap items-center gap-2">
                 {t.why}
-                {score !== null && <span className="num font-medium text-v2-fg-3"> · {t.score.replace("{n}", String(score))}</span>}
+                {score !== null && (
+                  <FitScore
+                    inline
+                    score={score}
+                    text={t.score.replace("{n}", String(score))}
+                    label={t.fit.replace("{n}", String(score))}
+                  />
+                )}
               </h3>
               <div className="v2-prose">
                 <ul>

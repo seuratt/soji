@@ -139,5 +139,5 @@ export function fitScore(score: number | null | undefined): number | null {
   return Math.max(0, Math.min(100, Math.round(score)));
 }
 
-/** At most this many "Porque te serve" reasons (ticket §3). */
-export const WHY_MAX = 3;
+/** At most this many "Porque te serve" reasons (ticket APP-517 §3; 4 since APP-551: profession or area, kind, skills, level). */
+export const WHY_MAX = 4;

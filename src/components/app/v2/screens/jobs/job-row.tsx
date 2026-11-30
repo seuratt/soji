@@ -8,6 +8,8 @@ import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import { Tip } from "@/components/app/v2/ui/tip";
 import type { TipBinding } from "@/components/app/v2/hooks/tips";
 import { EligibilityIcon, type EligibilityStatus } from "@/components/app/v2/ui/eligibility-icon";
+import { FitScore, fitScoreValue } from "@/components/app/v2/ui/fit-score";
+import { fitBand } from "@/lib/app/fit-band";
 import { fmtRelative } from "@/lib/app/format";
 import { formatPay } from "@/lib/app/format-pay";
 import { isFreshJob, jobWhere } from "@/lib/app/job-row";
@@ -45,8 +47,9 @@ export type JobRowProps = {
 /**
  * Job row v2 (APP-515, decision R3.1): what helps to choose, in one line of meta.
  * Title (one line, ellipsis) · company · pay (fg-2, 550) · mode and region · age, then the chips "Nova" or "Acesso
- * antecipado" (brand, at most one) and "Tech & Startups" (neutral). The score lives in the panel, never on the row.
- * Right: eligibility icon (lock on the free plan) and chevron. Row pattern: stretched title, so the checkbox never
+ * antecipado" (brand, at most one) and "Tech & Startups" (neutral).
+ * Right: on a fit (Pro and trial) the compatibility % in place of the tick (APP-551, `FitScore`), with the warn icon
+ * beside it when there is something to confirm; otherwise the eligibility icon (lock on the free plan); then the chevron. Row pattern: stretched title, so the checkbox never
  * opens the panel.
  */
 /** Separator inside a meta group, same look as the Row's own "·" (18 px gap, centred dot). */
@@ -112,6 +115,10 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
   const fitBlocked = job.fit?.eligible === false;
   const fitNote = !fitBlocked && !!job.fit?.reasons.some((r) => !r.blocking);
   const fitLabel = job.fitText?.[0];
+  // APP-551: a fit shows its compatibility % (the same 0–100 scale for SOJI, Tech and Worldwide) instead of the tick.
+  const fitPct = !locked && !fitBlocked && job.elig?.status !== "no" && job.matched && job.score != null ? fitScoreValue(job.score) : null;
+  const warn = !!job.elig && (job.elig.status === "check" || (fitNote && job.elig.status === "ok"));
+  const fitFill = (t: string) => t.replace("{n}", String(fitPct)).replace("{band}", c.v2.panel.fitBands[fitBand(fitPct)]);
   const trailing = locked ? (
     <EligibilityIcon status="locked" label={c.v2.eligLocked} />
   ) : fitBlocked && fitLabel ? (
@@ -121,6 +128,11 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
         {fitLabel}
       </span>
       <EligibilityIcon status="no" label={fitLabel} />
+    </span>
+  ) : fitPct !== null ? (
+    <span className="flex items-center gap-1.5">
+      {warn && <EligibilityIcon status="warn" label={fitNote && fitLabel ? fitLabel : c.elig.check} />}
+      <FitScore score={fitPct} text={fitFill(c.v2.panel.score)} label={fitFill(c.v2.panel.fit)} tip={fitFill(c.v2.panel.fitTip)} />
     </span>
   ) : job.elig ? (
     <EligibilityIcon status={fitNote && job.elig.status === "ok" ? "warn" : ELIG[job.elig.status]} label={fitNote && job.elig.status === "ok" && fitLabel ? fitLabel : c.elig[job.elig.status]} />

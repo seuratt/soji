@@ -203,8 +203,10 @@ const SENIOR_TITLE = [
   new RegExp(`\\blead\\s+${ROLE_NOUN}\\b`, "i"),
   /\b(?:team|tech|technical|engineering|design|product|project|data|qa|ux|ui|frontend|backend|content|research)\s+lead\b/i,
   /^\s*(?:head of|director\b|diretora?\b|directora?\b)/i,
+  // APP-551: executive titles anywhere ("SVP, Design", "Chief Design Officer").
+  /\b(?:vp|svp|evp|vice president|chief [a-z]+ officer)\b/i,
 ];
-const JUNIOR_TITLE = /\b(?:junior|jr\.?(?=\s|$)|j[uú]nior|interns?|internship|trainee|entry[- ]level|graduate (?:program(?:me)?|scheme|engineer|analyst|developer|trainee|role)|est[aá]gi[oá]ri[oa]|est[aá]gio|becari[oa]|pr[aá]cticas)\b/i;
+const JUNIOR_TITLE = /\b(?:junior|jr\.?(?=\s|$)|j[uú]nior|interns?|internship|trainee|entry[- ]level|early[- ]career|new grad(?:uate)?|graduate (?:program(?:me)?|scheme|engineer|analyst|developer|trainee|role)|est[aá]gi[oá]ri[oa]|est[aá]gio|becari[oa]|pr[aá]cticas)\b/i;
 export function titleLevel(title: string): "senior" | "junior" | null {
   if (SENIOR_TITLE.some((re) => re.test(title))) return "senior";
   if (JUNIOR_TITLE.test(title)) return "junior";

@@ -137,6 +137,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   const [seed, setSeed] = React.useState<JobPrepState | null | undefined>(undefined);
   // APP-544: what this posting asks that the person said (wizard) they don't have.
   const [hints, setHints] = React.useState<string[]>([]);
+  const [levelHint, setLevelHint] = React.useState<string | undefined>(undefined);
   const [attempt, setAttempt] = React.useState(0);
   const refocusTitle = React.useRef(false);
   React.useEffect(() => {
@@ -148,6 +149,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
           setData({ state: "ok", detail: d.detail });
           setSeed(d.prep ?? null);
           setHints(d.hints ?? []);
+          setLevelHint(d.levelHint);
         } else setData({ state: "closed", closed: d.closed });
       })
       .catch(() => alive && setData({ state: "error" }));
@@ -197,6 +199,8 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   const score = fitPercent(job, paid);
   const why = score !== null ? (job.why ?? []).slice(0, WHY_MAX) : [];
   const notFit = paid && score === null ? job.notFitText : undefined;
+  // QA R2-M6: the level is said once, in "Não conta como compatível", when that section shows it.
+  const shownHints = notFit && job.notFit?.kind === "level" ? hints.filter((h) => h !== levelHint) : hints;
   const elig = paid ? job.elig : null;
 
   // Save → "Guardada", with Desfazer (QA I2–I4): one request at a time; Desfazer only deletes a row THIS click created;
@@ -369,9 +373,9 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
             </section>
           ) : null}
 
-          {(paid ? [...(job.fitText ?? []), ...hints] : hints).length > 0 && (
+          {(paid ? [...(job.fitText ?? []), ...shownHints] : shownHints).length > 0 && (
             <ul className="flex flex-col gap-1.5" aria-label={c.elig.title}>
-              {(paid ? [...(job.fitText ?? []), ...hints] : hints).map((h) => (
+              {(paid ? [...(job.fitText ?? []), ...shownHints] : shownHints).map((h) => (
                 <li key={h} className="v2-meta flex gap-2">
                   <TriangleAlert className="v2-hint-icon mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>{h}</span>

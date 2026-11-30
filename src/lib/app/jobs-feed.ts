@@ -1,4 +1,4 @@
-import { detectLanguages, getLanguageFacet } from "@/lib/job-facets";
+import { LANGUAGE_FACETS } from "@/lib/job-facets";
 import { appDb, appJobReader } from "@/lib/app/db";
 import { matchJobs, sojiMatches, type MatchReason } from "@/lib/cv/match";
 import { profileToPrefs } from "./match-adapter";
@@ -361,10 +361,32 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
  * Evaluator") that the person does not list: language codes, or [] (none asked, one of them spoken, or no languages in
  * the profile).
  */
-const LANGUAGE_ASK = /\b(speaking|speaker|native|fluent|fluency|bilingual|linguist\w*|translat\w*|interpret\w*|localization|localisation|transcri\w*)\b/i;
+const EXTRA_LANGUAGES: { name: string; code: string }[] = [{ name: "ukrainian", code: "uk" }, { name: "chinese", code: "zh" }];
+const LANGUAGE_NAMES = [...LANGUAGE_FACETS.map((l) => ({ name: l.slug.replace(/-/g, " "), code: l.code })), ...EXTRA_LANGUAGES];
+/**
+ * QA R2-M1/M2 · A language is asked only as "X Speaking", "X-speaking", "X speaker", "fluent (in) X", "native X",
+ * "X native", "bilingual X", or with a language job word (linguist, translator, interpreter, localization, transcriber).
+ * "German team", "French market" and "React Native" ask for nothing.
+ */
+function askedLanguages(title: string): string[] {
+  const t = title.toLowerCase();
+  const langJob = /\b(linguist\w*|translat\w*|interpret\w*|locali[sz]ation|transcri\w*)\b/.test(t);
+  const out: string[] = [];
+  for (const { name, code } of LANGUAGE_NAMES) {
+    const n = name.replace(/ /g, "\\s+");
+    const asked =
+      new RegExp(`\\b${n}[\\s-]+(speaking|speaker|native)\\b`).test(t) ||
+      new RegExp(`\\b(fluent|fluency|native|bilingual)\\s+(in\\s+)?(\\w+\\s*[/&,]\\s*)*${n}\\b`).test(t) ||
+      (langJob && new RegExp(`\\b${n}\\b`).test(t)) ||
+      // A list of languages before "Speaking": "(Chinese / Russian / French Speaking)".
+      new RegExp(`\\b${n}\\s*[/&,]\\s*([\\w ]+[/&,]\\s*)*[\\w]+[\\s-]+speaking\\b`).test(t);
+    if (asked && !out.includes(code)) out.push(code);
+  }
+  return out;
+}
 export function missingLanguages(title: string, speaks: Set<string>): string[] {
-  if (!speaks.size || !LANGUAGE_ASK.test(title)) return [];
-  const asked = detectLanguages(title).map((slug) => getLanguageFacet(slug)?.code).filter((c): c is string => !!c && c !== "en");
+  if (!speaks.size) return [];
+  const asked = askedLanguages(title).filter((c) => c !== "en");
   if (!asked.length || asked.some((c) => speaks.has(c))) return [];
   return asked;
 }

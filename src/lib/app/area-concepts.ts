@@ -116,7 +116,8 @@ export const CONCEPTS: Concept[] = [
     id: "ai_training",
     label: /\b(rlhf|treino de ia|treinador(a)? de ia|ai train|ai tutor|entrenamiento de ia|entrenador(a)? de ia|anotacao|anotador(a)?|annotat|anotacion|etiquetagem de dados|data label|avaliador(a)? de ia|ai evaluat|ai rater)/,
     roles: ["rlhf", "annotation"],
-    title: /\b(ai (trainer|tutor|rater|evaluator|reviewer|annotator|writer|data (specialist|trainer))|rlhf|raters?|evaluators?|avaliador(a|es)?|evaluador(a|es)?|anotador(a|es)?|treinador(a)? de ia|annotat\w*|label(l)?(ing|er)|data annotation|prompt writer|linguistic evaluator|search quality|ai training)\b/,
+    // QA R2-I4: evaluator / rater / reviewer only next to an AI context ("Credit Evaluator" is not AI training).
+    title: /\b(ai (trainer|tutor|rater|evaluator|reviewer|annotator|writer|data (specialist|trainer))|rlhf|anotador(a|es)?|treinador(a)? de ia|annotat\w*|label(l)?(ing|er)|data annotation|prompt writer|linguistic evaluator|search quality|ai training)\b|^(?=.*\b(ai|ia|llm|models?|search|data|dados|annotation|linguistic|response|rlhf|prompt|chatbot|generative|genai)\b).*\b(evaluat\w*|raters?|reviewers?|avaliador(a|es)?|evaluador(a|es)?)\b/,
     not: /\b(engineer|engineering|developer|scientist|architect|researcher|technical staff|(product|program|engineering) manager)\b/,
     kw: ["ai trainer", "annotator", "annotation", "labeling", "labelling", "data annotation", "evaluator", "rater", "rlhf", "ai tutor"],
   },
@@ -124,12 +125,15 @@ export const CONCEPTS: Concept[] = [
   { id: "operations", label: /\b(operac(oes|iones)|operations|logistic|supply chain|cadeia de abastecimento|melhoria de processos|process improvement|lean|six sigma)/, roles: ["operations"], title: /\b(operations|ops\b|logistic|supply|process|operaciones|operacoes)/, kw: ["operations", "logistics", "supply chain"] },
   { id: "marketing", label: /\b(marketing|seo\b|sem\b|growth|redes sociais|social media|redes sociales|conteudos|contenidos|content|publicidade|publicidad|advertis|brand manager)/, roles: ["sales_marketing"], title: /\b(marketing|growth|seo|content|brand|social|community|campaign)/, kw: ["marketing", "growth", "seo", "content"] },
   { id: "sales", label: /\b(vendas|ventas|sales|comercial|business development|desenvolvimento de negocio|account (executive|manager)|negocia)/, roles: ["sales_marketing"], title: /\b(sales|account (executive|manager)|business development|bdr|sdr|comercial|vendas|ventas)/, kw: ["sales", "account executive", "business development", "comercial"] },
-  { id: "support", label: /\b(apoio ao cliente|atendimento|customer (support|success|service)|soporte|suporte|helpdesk|atencion al cliente)/, roles: ["support"], title: /\b(support|customer|success|service|helpdesk|atendimento|soporte)/, kw: ["support", "customer success", "customer service"] },
+  { id: "support", label: /\b(apoio ao cliente|atendimento|customer (support|success|service)|soporte|suporte|helpdesk|atencion al cliente)/, roles: ["support"], // QA R2-M3: customer or user support, not engineering / purchasing / sales support.
+    title: /\b(customer (support|success|service|care|experience)|user support|client (support|services?)|help ?desk|service desk|support (agent|specialist|representative|associate|advisor|team)|contact cent(er|re)|call cent(er|re)|atendimento|apoio ao cliente|soporte|atencion al cliente)/,
+    not: /\b(engineer|engineering|purchasing|fabrication|sales support|technical data)\b/,
+    kw: ["support", "customer success", "customer service"] },
   { id: "writing", label: /\b(escrita|redac|writ|copy|conteudo|editor|revisao de texto|proofread|jornal|journal|periodis|documenta)/, roles: ["writing"], title: /\b(writer|writing|copy|editor|content|redator|redactor|documentation)/, kw: ["writer", "copywriter", "editor", "content"] },
   { id: "translation", label: /\b(tradu(cao|ccion|tor)|translat|interpret|locali[sz]|legenda|subtit|transcri)/, roles: ["language"], title: /\b(translat|tradu|locali[sz]|interpret|linguist|subtit|transcri)/, kw: ["translator", "localization", "linguist", "tradutor"] },
   { id: "hr", label: /\b(recursos humanos|human resources|\bhr\b|recruta|recruit|recluta|talent|people (operations|partner)|gestao de talento)/, roles: ["operations"], title: /\b(recruit|talent|hr\b|human resources|people|recursos humanos|recrut|reclut)/, kw: ["recruiter", "talent", "people", "human resources"] },
   { id: "finance", label: /\b(financ|contabil|accounting|contab|fiscal|tesouraria|treasury|auditor)/, roles: [], title: /\b(accountant|accounting|contabil\w*|contador|bookkeep\w*|tax|treasury|audit\w*|controller|payroll|fp&a|financial (analyst|accountant|controller|reporting|planning)|finance (manager|analyst|director|business partner|lead))\b/, not: /\b(account (executive|manager|director|lead|development|representative)|key account|banker|advis[oe]r|crime|sales|business development|partnership)\b/, kw: ["finance", "accountant", "financial"] },
-  { id: "admin", label: /\b(administra|assistente|assistant|asistente|secretar|recepc|virtual assistant)/, roles: ["admin_va"], title: /\b(assistant|assistente|asistente|admin|secretar|office)/, kw: ["assistant", "administrative", "office"] },
+  { id: "admin", label: /\b(administra|assistente|assistant|asistente|secretar|recepc|virtual assistant)/, roles: ["admin_va"], title: /\b(assistant|assistente|asistente|admin|secretar|office\b)/, kw: ["assistant", "administrative", "office"] },
   { id: "leadership", label: /\b(lideran|leadership|liderazgo|lider\b|leader|gest(ao|ion) de (pessoas|equipas|equipos|people)|people manage|team (lead|manage)|chefia|mentor|direc(ao|cion))/, roles: [], title: /\b(lead|leader|head of|manager|director|principal|staff|chief|vp\b|chefe|gestor|jefe|responsable)/, kw: [] },
 ];
 
@@ -142,7 +146,8 @@ export function conceptsOf(label: string | null | undefined): ConceptId[] {
   const t = fold(label);
   const ids = CONCEPTS.filter((c) => c.label.test(t)).map((c) => c.id);
   // QA I5: "Treinador de IA" is AI-training work, not AI engineering.
-  return ids.includes("ai_training") ? ids.filter((id) => id !== "ml_ai") : ids;
+  // QA R2-I2: nor general data work ("Anotação de dados" is annotation, not data engineering).
+  return ids.includes("ai_training") ? ids.filter((id) => id !== "ml_ai" && id !== "data") : ids;
 }
 
 /** Role types implied by labels (leadership and finance imply none). */

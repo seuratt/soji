@@ -48,19 +48,28 @@ export const ROLE_CATEGORIES: Record<RoleType, string[]> = {
  * ai-safety-red-teaming). Such a role type keeps a job only with proof in its title, or when the company is an AI-training
  * platform (their categories are curated). Folded, lower-case titles.
  */
-const AI_WORK = /\b(ai (trainer|tutor|rater|evaluator|reviewer|annotator|writer|specialist|data|model|red[- ]team(er|ing)?)|rlhf|raters?|evaluat|annotat|label(l)?(ing|er)|data (specialist|annotator|contributor|labeler)|prompt (engineer|writer|specialist)|model (evaluat|trainer|training)|llm|(ai|llm|model) red[- ]team|red[- ]team(er|ing)? (for |of )?(ai|llm|models?)|search quality|quality rater|response (evaluat|review)|transcri)/;
+const AI_WORK = /\b(ai (trainer|tutor|rater|evaluator|reviewer|annotator|writer|specialist|data|model|red[- ]team(er|ing)?)|rlhf|annotat|label(l)?(ing|er)|data (specialist|annotator|contributor|labeler)|prompt (engineer|writer|specialist)|model (evaluat|trainer|training)|llm|(ai|llm|model) red[- ]team|red[- ]team(er|ing)? (for |of )?(ai|llm|models?)|search quality|quality rater|response (evaluat|review)|transcri)/;
 const WRITING_WORK = /\b(writer|writing|editor|editorial|copy ?(writer|editor|edit)|copywrit|proofread|review(er|ing)?\b|content (writer|editor|reviewer|moderat|specialist|strategist)|redat|redact|revisor|technical writ|documentation|translat|linguist|journalis|grammar|fact[- ]check)/;
 export const ROLE_TITLE_PROOF: Partial<Record<RoleType, RegExp>> = { rlhf: AI_WORK, annotation: AI_WORK, data_qa: AI_WORK, writing_review: WRITING_WORK, writing: WRITING_WORK };
 const foldTitle = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * QA R2-I4 · "Evaluator", "rater", "reviewer" are AI-training work only next to an AI context ("AI Evaluator", "Search
+ * Rater", "LLM Response Reviewer"); "Credit Evaluator" and "Mortgage Evaluator" are not.
+ */
+const AI_EVAL = /\b(evaluat\w*|raters?|reviewers?|avaliador(a|es)?|evaluador(a|es)?)\b/;
+export const AI_CONTEXT = /\b(ai|ia|llm|models?|search|data|dados|annotation|linguistic|response|rlhf|prompt|chatbot|generative|genai)\b/;
+/** Engineering titles are never AI-training work, not even at an AI-training platform (QA I5, R2-M5). */
+const AI_ENGINEERING = /\b(engineer|developer|scientist|architect|technical staff)\b/;
 
 /** Does a job reached through `role` prove it in its title (or come from an AI-training platform)? Roles without a rule: yes. */
 export function roleProof(role: RoleType, title: string, company = ""): boolean {
   const rx = ROLE_TITLE_PROOF[role];
   if (!rx) return true;
-  if (AI_COMPANY.test(company)) return true;
   const t = foldTitle(title);
-  // QA I5: "Agent Evaluation Platform" engineering is not AI-training work.
-  if (rx === AI_WORK && /\b(engineer|engineering|developer|scientist|architect)\b/.test(t)) return false;
+  if (rx === AI_WORK && AI_ENGINEERING.test(t)) return false;
+  if (AI_COMPANY.test(company)) return true;
+  if (rx === AI_WORK) return rx.test(t) || (AI_EVAL.test(t) && AI_CONTEXT.test(t));
   return rx.test(t);
 }
 

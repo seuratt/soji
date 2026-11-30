@@ -34,8 +34,8 @@ const SKILL_MAX = 15;
 const SHOWN_MAX = 97;
 /** A role reached only by a chosen kind of work (AI training, writing review) shows at most 84 (high band). */
 const TYPE_MAX = 84;
-/** QA I8: a chosen role type without proof in the title (category only) shows at most 70. */
-const TYPE_UNPROVEN_MAX = 70;
+/** QA I8, R2-I1: a chosen role type without proof in the title (category only) shows at most 69 (medium band). */
+const TYPE_UNPROVEN_MAX = 69;
 
 export type WorldTerms = {
   labels: WeightedLabel[];
@@ -91,6 +91,7 @@ export function coreWords(label: string, english = false): string[] {
   if (english && last && !GENERIC_WORDS.has(last)) return [last];
   return core.length ? core : distinctive(f);
 }
+const SOFTWARE_SUBJECT = /\b(software|developer|app|apps|platform|infrastructure|saas|product (designer|manager)|ux|ui|frontend|front[- ]end|backend|back[- ]end|full[- ]?stack|scheduling|data scientist)\b/;
 /** A word or its plural / "-ing" form ("nurse" → nurses, nursing). */
 const hasStem = (text: string, w: string) => hasWord(text, w) || hasWord(text, `${w}s`) || (w.endsWith("e") && hasWord(text, `${w.slice(0, -1)}ing`));
 
@@ -100,7 +101,9 @@ const hasStem = (text: string, w: string) => hasWord(text, w) || hasWord(text, `
  */
 export const stripSector = (title: string) =>
   title
-    .replace(/\b[\w&'-]+(\s+[\w&'-]+)?\s+(sector|partnerships?|industry|industries|vertical|segment)\b/gi, " ")
+    // QA R2-I3: only a suffix after a separator or in brackets ("… - Accountant Sector", "(Accountant partnerships)"),
+    // never the function before it ("Senior Accountant - Partnerships" keeps "Senior Accountant").
+    .replace(/(\s*[,|:]\s*|\s[-–—]\s*|\s*\()([\w&'-]+\s+){0,2}(sector|partnerships?|industry|industries|vertical|segment)\b\)?/gi, " ")
     // French "chef d'équipe / de projet" is a lead, not a cook.
     .replace(/\bchef(\(fe\))?\s+(d['’]\s*[ée]quipe|de (projet|produit|service|mission))/gi, " ");
 
@@ -109,39 +112,43 @@ export const titleParts = (s: string) => s.split(/\s*(?:&|\/|,|\+|\||;|\s-\s|\s�
 
 const hasConcept = (s: string) => conceptsOf(s).some((c) => c !== "leadership");
 
-export function worldTerms(p: (ProfileLike & { professionEn?: string | null }) | null | undefined, skillNames: string[]): WorldTerms {
+export function worldTerms(p: (ProfileLike & { professionEn?: string | null; professionEnLookedUp?: boolean }) | null | undefined, skillNames: string[]): WorldTerms {
   const profession = (p?.profession ?? "").trim();
   const professionEn = (p?.professionEn ?? "").trim();
+  // QA R2-B1: an English label looked up for typed text is matched as words only, never as concepts.
+  const profEnLookedUp = !!p?.professionEnLookedUp;
   // English labels resolved on the server for free areas (scoringProfile) are kept; asAreas keeps them only for ESCO picks.
-  const rawAreas = Array.isArray(p?.secondaryAreas) ? (p!.secondaryAreas as { label?: unknown; en?: unknown }[]) : [];
-  const areas = asAreas(p?.secondaryAreas).map((a) => {
+  const rawAreas = Array.isArray(p?.secondaryAreas) ? (p!.secondaryAreas as { label?: unknown; en?: unknown; enLookedUp?: unknown }[]) : [];
+  const areas: (ReturnType<typeof asAreas>[number] & { enLookedUp?: boolean })[] = asAreas(p?.secondaryAreas).map((a) => {
     if (a.en) return a;
-    const en = rawAreas.find((r) => typeof r?.label === "string" && fold(r.label).trim() === fold(a.label))?.en;
-    return typeof en === "string" && en.trim() ? { ...a, en: en.trim().slice(0, 120) } : a;
+    const raw = rawAreas.find((r) => typeof r?.label === "string" && fold(r.label).trim() === fold(a.label));
+    const en = raw?.en;
+    return typeof en === "string" && en.trim() ? { ...a, en: en.trim().slice(0, 120), enLookedUp: raw?.enLookedUp === true } : a;
   });
   const titles = asTitles(p?.targetTitles);
   const labels: WeightedLabel[] = [];
   if (profession) labels.push({ label: profession, weight: PROFESSION_WEIGHT, from: "profession", shown: profession });
-  if (professionEn && fold(professionEn) !== fold(profession)) labels.push({ label: professionEn, weight: PROFESSION_WEIGHT, from: "profession", shown: profession || professionEn });
+  if (professionEn && !profEnLookedUp && fold(professionEn) !== fold(profession)) labels.push({ label: professionEn, weight: PROFESSION_WEIGHT, from: "profession", shown: profession || professionEn });
   for (const t of titles) for (const part of [t, ...titleParts(t)]) labels.push({ label: part, weight: TITLE_WEIGHT, from: "title", shown: t });
   for (const a of areas) {
     const weight = AREA_WEIGHT[a.level] ?? AREA_WEIGHT.basic;
     labels.push({ label: a.label, weight, from: "area", shown: a.label, level: a.level });
-    if (a.en) labels.push({ label: a.en, weight, from: "area", shown: a.label, level: a.level });
+    if (a.en && !a.enLookedUp) labels.push({ label: a.en, weight, from: "area", shown: a.label, level: a.level });
   }
   // A profession or title (or a part of one) no concept knows ("Enfermeira", "Mechanical Engineer") is matched by its
   // own distinctive words; generic words ("Founder", "Engineer") alone never count.
   const phrases: WorldTerms["phrases"] = [];
   // QA I4: areas no concept knows ("Enfermagem", "Cozinha") count by their words too, with the area's weight.
-  const free: [string, number, "profession" | "title" | "area", string, AreaLevel | undefined, boolean][] = [
-    [profession, PROFESSION_WEIGHT, "profession", profession, undefined, false],
-    [professionEn, PROFESSION_WEIGHT, "profession", profession || professionEn, undefined, true],
-    ...titles.flatMap((t) => titleParts(t).map((part) => [part, TITLE_WEIGHT, "title", t, undefined, false] as [string, number, "title", string, undefined, boolean])),
-    ...areas.flatMap((a) => ([[a.label, false], [a.en ?? "", true]] as const).map(([x, en]) => [x, AREA_WEIGHT[a.level] ?? AREA_WEIGHT.basic, "area", a.label, a.level, en] as [string, number, "area", string, AreaLevel, boolean])),
+  // The last flag: a looked-up label (R2-B1) is always a phrase, whatever concepts its words would name.
+  const free: [string, number, "profession" | "title" | "area", string, AreaLevel | undefined, boolean, boolean][] = [
+    [profession, PROFESSION_WEIGHT, "profession", profession, undefined, false, false],
+    [professionEn, PROFESSION_WEIGHT, "profession", profession || professionEn, undefined, true, profEnLookedUp],
+    ...titles.flatMap((t) => titleParts(t).map((part) => [part, TITLE_WEIGHT, "title", t, undefined, false, false] as [string, number, "title", string, undefined, boolean, boolean])),
+    ...areas.flatMap((a) => ([[a.label, false, false], [a.en ?? "", true, !!a.enLookedUp]] as const).map(([x, en, lu]) => [x, AREA_WEIGHT[a.level] ?? AREA_WEIGHT.basic, "area", a.label, a.level, en, lu] as [string, number, "area", string, AreaLevel, boolean, boolean])),
   ];
-  for (const [text, weight, from, shown, level, english] of free) {
+  for (const [text, weight, from, shown, level, english, lookedUp] of free) {
     // A label with any concept (leadership included) is scored by the concepts, not by its words.
-    if (!text || conceptsOf(text).length) continue;
+    if (!text || (!lookedUp && conceptsOf(text).length)) continue;
     const ws = distinctive(text);
     if (!ws.length || phrases.some((x) => x.text === fold(text))) continue;
     phrases.push({ text: fold(text), words: ws, core: coreWords(text, english), weight, from, shown, ...(level ? { level } : {}) });
@@ -157,9 +164,9 @@ export function worldTerms(p: (ProfileLike & { professionEn?: string | null }) |
     skills.push({ key, name: name.trim() });
     if (skills.length >= 50) break;
   }
-  const kw = conceptKeywords([profession, professionEn, ...titles.flatMap((t) => [t, ...titleParts(t)])], 24);
+  const kw = conceptKeywords([profession, profEnLookedUp ? null : professionEn, ...titles.flatMap((t) => [t, ...titleParts(t)])], 24);
   for (const ph of phrases) for (const w of [ph.text, ...ph.words]) if (w.length >= 3 && !kw.includes(w)) kw.push(w);
-  const areaKw = conceptKeywords(areas.flatMap((a) => [a.label, a.en ?? null]), 24).filter((k) => !kw.includes(k));
+  const areaKw = conceptKeywords(areas.flatMap((a) => [a.label, a.enLookedUp ? null : (a.en ?? null)]), 24).filter((k) => !kw.includes(k));
   const exact = [profession, professionEn, ...titles].map((x) => fold(x).trim()).filter((x) => x.length >= 4 && (hasConcept(x) || distinctive(x).length > 0));
   return {
     labels,
@@ -202,7 +209,11 @@ export function worldExplain(row: ScoreRow, t: WorldTerms, opts: { types?: boole
   let best = hit.best?.weight ?? 0;
   // The best free phrase counts (the pt and en labels of one profession are one profession, never twice).
   let phrasePts = 0;
+  // QA R2-M3: in a software / product title a profession word is the product's subject ("Software Engineer, Chef
+  // Infrastructure", "Product Designer, Nursing App"), unless the person's own words are software words.
+  const software = SOFTWARE_SUBJECT.test(title);
   for (const ph of t.phrases) {
+    if (software && !ph.words.some((w) => SOFTWARE_SUBJECT.test(w))) continue;
     const all = ph.words.every((w) => hasStem(title, w));
     const core = ph.core.length > 0 && ph.core.every((w) => hasStem(title, w));
     const n = ph.words.filter((w) => hasStem(title, w)).length;
@@ -277,7 +288,7 @@ export function engineCompat(
   const explicit = !!role && chosenRoles.has(role);
   // Capped below the very-high band: a kind of work never sits with the person's own profession at the top. The engine
   // already required proof in the title (or an AI-training platform) for the kinds that need it; any other chosen role
-  // type reached only by board categories ("design" → "Creative Producer") is worth at most the bottom of the high band.
+  // type reached only by board categories ("design" → "Creative Producer") stays in the medium band (69, R2-I1).
   const proven = !!ROLE_TITLE_PROOF[role as RoleType];
   const byType = explicit ? Math.min(proven ? TYPE_MAX : TYPE_UNPROVEN_MAX, Math.round(55 + engine * 0.3)) : 0;
   const score = Math.max(byTitle, byType);

@@ -8,6 +8,7 @@ import { profileToPrefs } from "./match-adapter";
 import { missingLanguages, withNotFit } from "./jobs-feed";
 import { fitPercent } from "./fit-band";
 import { coreWords, stripSector } from "./world-score";
+import { exactOccupationEn, scoringProfile } from "./profession-text";
 import { isAiCompany } from "@/lib/cv/ai-company";
 
 /**
@@ -286,7 +287,7 @@ describe("APP-551 QA round", () => {
     expect(fits(t, "Financial Solutions Advisor")).toBe(false);
     expect(fits(t, "Partnership Manager - Accountant Sector")).toBe(false);
     expect(fits(t, "Business Development Representative (Accountant partnerships)")).toBe(false);
-    expect(stripSector("Software Engineer, Public Sector").trim()).toBe("Software Engineer,");
+    expect(stripSector("Software Engineer, Public Sector").trim()).toBe("Software Engineer");
   });
 
   it("I7: a title that asks for a language the person does not list is not a fit (with the reason)", () => {
@@ -319,5 +320,82 @@ describe("APP-551 QA round", () => {
     expect(isAiCompany("Turing")).toBe(true);
     expect(isAiCompany("Re:Build Manufacturing")).toBe(false);
     expect(isAiCompany("Micron Semiconductor Manufacturing")).toBe(false);
+  });
+});
+
+describe("APP-551 QA round 3", () => {
+  const free = (o: Record<string, unknown>) => worldTerms(scoringProfile(o as { profession?: string }), []);
+
+  it("R2-B1: typed text takes an ESCO label only when ESCO has exactly that label", () => {
+    expect(exactOccupationEn("Contabilista")).toBe("accountant");
+    expect(exactOccupationEn("Enfermeira de cuidados gerais")).toBe("nurse responsible for general care");
+    for (const x of ["Enfermeira", "Enfermagem", "Motorista", "Enfermeira obstetra"]) expect(exactOccupationEn(x)).toBeNull();
+  });
+
+  it("R2-B1: a nurse typed by hand never gets IT Security Officer nor veterinary roles", () => {
+    for (const t of [free({ profession: "Enfermeira", secondaryAreas: [{ label: "Enfermagem", level: "adv", kind: "free" }] }), free({ profession: "Enfermeira de cuidados gerais" })]) {
+      for (const x of ["IT Security Officer", "Contract Mobile Veterinary Technician / Assistant", "Office Manager", "Software Engineer, Nurse Scheduling", "Product Designer, Nursing App"]) expect(fits(t, x)).toBe(false);
+      expect(fits(t, "Enfermeira de cuidados gerais")).toBe(true);
+    }
+    expect(fits(free({ profession: "Enfermeira de cuidados gerais" }), "Registered Nurse - ICU")).toBe(true);
+    const driver = free({ profession: "Motorista" });
+    expect(fits(driver, "Taxi Driver")).toBe(false);
+    expect(fits(driver, "Motorista de pesados")).toBe(true);
+  });
+
+  it("R2-B1: a looked-up label never opens concepts; 'office' is not 'Officer'", () => {
+    const t = worldTerms({ profession: "Recepcionista", professionEn: "office assistant", professionEnLookedUp: true }, []);
+    expect(fits(t, "IT Security Officer")).toBe(false);
+    const admin = worldTerms({ profession: "Assistente administrativa" }, []);
+    expect(fits(admin, "IT Security Officer")).toBe(false);
+    expect(fits(admin, "Office Assistant")).toBe(true);
+  });
+
+  it("R2-I1: a chosen role type without proof stays in the medium band (69)", () => {
+    const t = worldTerms({ profession: "Product Designer", targetRoles: ["design"] }, []);
+    const c = engineCompat({ title: "Creative Producer", company: "Linear" }, 100, "design", t, new Set(["design"]));
+    expect(c.score).toBe(69);
+    expect(fitBand(c.score)).toBe("mid");
+  });
+
+  it("R2-I2: 'Anotação de dados' is AI training only, not data engineering", () => {
+    const t = worldTerms({ profession: "Treinador de IA", secondaryAreas: [{ label: "Anotação de dados", level: "adv", kind: "free" }] }, []);
+    for (const x of ["Head of Data Science", "Data Engineer (Natural Gas)", "Data Center Hardware Operations Site Manager"]) expect(fits(t, x)).toBe(false);
+    expect(fits(t, "Data Annotation Specialist")).toBe(true);
+  });
+
+  it("R2-I3: a sector suffix goes, the function stays", () => {
+    expect(fits(pedro, "Senior Product Designer - Partnerships")).toBe(true);
+    const acc = worldTerms({ profession: "Contabilista", professionEn: "Accountant" }, []);
+    expect(fits(acc, "Senior Accountant - Partnerships")).toBe(true);
+    expect(fits(acc, "Partnership Manager - Accountant Sector")).toBe(false);
+  });
+
+  it("R2-I4: evaluator / rater / reviewer only in an AI context", () => {
+    const t = worldTerms({ profession: "Treinador de IA" }, []);
+    for (const x of ["Credit Evaluator", "Mortgage Evaluator", "Real Estate Evaluator", "Product Evaluator"]) expect(fits(t, x)).toBe(false);
+    for (const x of ["AI Evaluator", "Search Quality Rater", "LLM Response Reviewer"]) expect(fits(t, x)).toBe(true);
+    expect(roleProof("rlhf", "Credit Evaluator", "Acme")).toBe(false);
+    expect(roleProof("rlhf", "AI Model Evaluator", "Acme")).toBe(true);
+    expect(roleProof("annotation", "Member of Technical Staff, Annotation UI", "Mercor")).toBe(false);
+    expect(roleProof("annotation", "Avaliador de QA de Folhas de Cálculo", "Mercor")).toBe(true);
+  });
+
+  it("R2-M1/M2: only real language asks count", () => {
+    const pt = new Set(["pt", "en"]);
+    for (const x of ["Senior React Native Engineer - German team", "iOS Engineer (Native) - French market", "Native Mobile Engineer, Spanish Expansion", "Product Designer, Spanish market"]) expect(missingLanguages(x, pt)).toEqual([]);
+    expect(missingLanguages("Customer Support Agent - (Ukrainian Speaking)", pt)).toEqual(["uk"]);
+    expect(missingLanguages("German-speaking Account Manager", pt)).toEqual(["de"]);
+    expect(missingLanguages("Support Specialist, fluent German", pt)).toEqual(["de"]);
+    expect(missingLanguages("Native Japanese Speaker - AI Trainer", pt)).toEqual(["ja"]);
+  });
+
+  it("R2-M3: customer support only", () => {
+    const t = worldTerms({ profession: "Apoio ao cliente" }, []);
+    for (const x of ["F135 Technical Data Customer Support Engineer", "Purchasing / Fabrication Support Assistant", "Sales Support Engineer Marine Fire & Security"]) expect(fits(t, x)).toBe(false);
+    expect(fits(t, "Customer Support Specialist")).toBe(true);
+    const chef = worldTerms({ profession: "Chef de cozinha" }, []);
+    expect(fits(chef, "Software Engineer, Chef Infrastructure")).toBe(false);
+    expect(fits(chef, "Head Chef")).toBe(true);
   });
 });

@@ -22,6 +22,7 @@ import { TECH_LIST } from "@/lib/tech-jobs/paths";
 import { techCopyLocale } from "@/lib/tech-jobs/copy";
 import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
 import { countryNames } from "@/lib/tech-jobs/queries";
+import { PartnerJobs } from "@/components/partner-jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -187,6 +188,8 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
           {data.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}
         </div>
       )}
+      {/* Partner roles under a search only (a query, a place or a country), loaded in the browser; never on the plain list. */}
+      {(f.q || f.loc || f.country) && <PartnerJobs q={f.q} loc={f.loc ?? ""} country={f.country ?? ""} locale={locale} />}
       {visaHubs.length > 0 && (
         <nav aria-label={v.byCountry} className="mt-10 text-sm">
           <h2 className="font-semibold text-text">{v.byCountry}</h2>

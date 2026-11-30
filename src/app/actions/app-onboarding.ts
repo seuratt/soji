@@ -10,6 +10,8 @@ import { z } from "zod";
 import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { forYouCandidates } from "@/lib/app/for-you-pick";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
+import { professionText } from "@/lib/app/profession-text";
+import { ESCO_ID, MAX_AREAS, PROFESSION_MAX_LEN, asAreas } from "@/lib/app/profile-profession";
 import { COMPANY_SIZES, EDUCATION, EQUIPMENT, EXPERIENCE, GOALS, MAX_TITLES, MAX_WIZARD_SKILLS, NOTICE, SCHEDULES, SEARCHING, SECTORS, SENIORITY, SITUATIONS, SKILL_MAX_LEN, START_WHEN, TITLE_MAX_LEN, WORK_TYPES, asTitles, asWorkTypes, goalsOf, mainGoal, mainWorkType, type WorkType } from "@/lib/app/profile-wizard";
 import { asMinPay, asPayMin, hourlyUsd } from "@/lib/app/wizard-pay";
 import { legacyOnboarding, progressAllowed, stepsDone, storedProgress, type Progress, type WizardAnswers } from "@/lib/app/wizard-graph";
@@ -39,7 +41,7 @@ export async function firstMatches(locale: string): Promise<FirstMatch[] | null>
   const input = profileToPrefs(p);
   if (!input) return [];
   // Profile text only orders roles by closeness; it never leaves the server.
-  const text = [p.headline, p.summary, ...exps.map((e) => `${e.title} ${Array.isArray(e.bullets) ? e.bullets.join(" ") : ""}`), ...skills.map((s) => s.name)].filter(Boolean).join("\n");
+  const text = [p.headline, p.summary, ...exps.map((e) => `${e.title} ${Array.isArray(e.bullets) ? e.bullets.join(" ") : ""}`), ...skills.map((s) => s.name), professionText(p)].filter(Boolean).join("\n");
   const matches = await sojiMatches(input.prefs, input.targetField, appLocale(locale), text, { source: appJobReader() });
   return matches.slice(0, 5).map((m) => ({ slug: m.job.slug, title: m.job.translation?.title ?? m.job.slug, company: m.job.company, score: m.score }));
 }
@@ -109,6 +111,10 @@ const wizardAnswersSchema = z
     remoteAbroad: z.boolean().nullable().optional(),
     // APP-546 C · "Experiência" and "Condições".
     seniority: z.enum(SENIORITY).nullable().optional(),
+    // APP-550 · detailed profile: profession (ESCO or free text), its ESCO id, up to 5 secondary areas with a level.
+    profession: z.string().trim().max(PROFESSION_MAX_LEN).nullable().optional(),
+    professionEsco: z.string().regex(ESCO_ID).nullable().optional(),
+    secondaryAreas: z.array(z.unknown()).max(MAX_AREAS).optional(),
     educationLevel: z.enum(EDUCATION).nullable().optional(),
     situation: z.enum(SITUATIONS).nullable().optional(),
     searchingFor: z.enum(SEARCHING).nullable().optional(),
@@ -165,6 +171,9 @@ export async function saveWizardAnswers(payload: unknown): Promise<{ ok: true } 
       visaNeed: d.visaNeed,
       remoteAbroad: d.remoteAbroad,
       seniority: d.seniority,
+      profession: d.profession === undefined ? undefined : d.profession || null,
+      professionEsco: d.profession === "" || d.profession === null ? null : d.professionEsco,
+      secondaryAreas: d.secondaryAreas ? asAreas(d.secondaryAreas) : undefined,
       educationLevel: d.educationLevel,
       situation: d.situation,
       searchingFor: d.searchingFor,

@@ -44,7 +44,7 @@ export type ProfileScreenProps = {
   /** `?check=1` (old /cv-check route, Hoje "Faz o CV check grátis"): open the CV check once. */
   openCheck: boolean;
   /** APP-544: the wizard answers (goal, start, experience, equipment) as texts, and where to review them. */
-  wizard?: { groups: { title: string; href: string; rows: { label: string; value: string | null }[] }[]; reviewLabel: string; experience: string | null; none: string };
+  wizard?: { groups: { title: string; href: string; rows: { label: string; value: string | null }[] }[]; reviewLabel: string; experience: string | null; none: string; /** APP-550: ESCO attribution when ESCO data is shown. */ escoNote?: string | null };
   /** YYYY-MM in the account's time zone (experience can't start after it). */
   currentMonth: string;
 };
@@ -192,6 +192,7 @@ export function ProfileScreen(p: ProfileScreenProps) {
                   </dl>
                 </div>
               ))}
+              {p.wizard.escoNote ? <p className="v2-caption text-v2-fg-3">{p.wizard.escoNote}</p> : null}
             </div>
           </Panel>
         ) : (

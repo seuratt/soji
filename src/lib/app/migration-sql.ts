@@ -260,6 +260,10 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "ProProfile", column: "schedules", sql: "ALTER TABLE `ProProfile` ADD COLUMN `schedules` JSON NULL" },
   { kind: "column", table: "ProProfile", column: "companySizes", sql: "ALTER TABLE `ProProfile` ADD COLUMN `companySizes` JSON NULL" },
   { kind: "column", table: "ProProfile", column: "inclusiveHints", sql: "ALTER TABLE `ProProfile` ADD COLUMN `inclusiveHints` BOOLEAN NULL" },
+  // APP-550 · detailed profile: main profession (ESCO or free text) and up to 5 secondary areas with a level (prisma/migrations/20261130120000_profile_profession).
+  { kind: "column", table: "ProProfile", column: "profession", sql: "ALTER TABLE `ProProfile` ADD COLUMN `profession` VARCHAR(120) NULL" },
+  { kind: "column", table: "ProProfile", column: "professionEsco", sql: "ALTER TABLE `ProProfile` ADD COLUMN `professionEsco` VARCHAR(40) NULL" },
+  { kind: "column", table: "ProProfile", column: "secondaryAreas", sql: "ALTER TABLE `ProProfile` ADD COLUMN `secondaryAreas` JSON NULL" },
   // APP-547 · structured facts on Tech & Startups roles (prisma/migrations/20261128120000_job_facts; site table, MySQL only).
   { kind: "column", table: "TechJob", column: "facts", sql: "ALTER TABLE `TechJob` ADD COLUMN `facts` JSON NULL" },
 ];

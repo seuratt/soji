@@ -203,8 +203,8 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     // "Prefiro não dizer" on the hourly minimum clears the engine's hourly floor.
     expect(await saveWizardAnswers({ minPay: { hourly: "undisclosed" } })).toEqual({ ok: true });
     expect((await prisma.proProfile.findUnique({ where: { accountId: id }, select: { minHourlyUsd: true } }))?.minHourlyUsd).toBeNull();
-    // Skills (QA M7): at most 10 from the screen; first spelling wins; only the ones removed there are deleted.
-    expect(await saveWizardAnswers({ skills: Array.from({ length: 11 }, (_, i) => `S${i}`) })).toEqual({ ok: false, error: "invalid" });
+    // Skills (APP-550: up to 50 from the screen, was 10); first spelling wins; only the ones removed there are deleted.
+    expect(await saveWizardAnswers({ skills: Array.from({ length: 51 }, (_, i) => `S${i}`) })).toEqual({ ok: false, error: "invalid" });
     expect(await saveWizardAnswers({ skills: ["Figma", "figma", ...Array.from({ length: 8 }, (_, i) => `Skill ${i}`)] })).toEqual({ ok: true });
     let names = (await prisma.proSkill.findMany({ where: { accountId: id }, select: { name: true } })).map((s) => s.name);
     expect(names).toHaveLength(9);
@@ -220,6 +220,37 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     const payload = JSON.stringify(await exportAccount(id));
     expect(payload).toContain('"seniority":"senior"');
     expect(payload).toContain('"minPay":');
+    await prisma.proSkill.deleteMany({ where: { accountId: id } });
+  });
+
+  it("APP-550 · profession, secondary areas with a level, 50 skills; export carries them", async () => {
+    const OCC = "8a7f0e7b-3c41-4f3e-9b1a-0f6c2a5d9e11";
+    expect(await saveWizardAnswers({ professionEsco: "not-an-id" })).toEqual({ ok: false, error: "invalid" });
+    expect(await saveWizardAnswers({ secondaryAreas: Array.from({ length: 6 }, (_, i) => ({ label: `A${i}` })) })).toEqual({ ok: false, error: "invalid" });
+    expect(
+      await saveWizardAnswers({
+        profession: " Product Designer ",
+        professionEsco: OCC,
+        secondaryAreas: [
+          { label: "Gestão de produto", level: "adv", kind: "o", esco: OCC, en: "product manager" },
+          { label: "Liderança de equipas", level: "mid" },
+          { label: "liderança de equipas", level: "basic" },
+        ],
+      }),
+    ).toEqual({ ok: true });
+    const p = await prisma.proProfile.findUnique({ where: { accountId: id }, select: { profession: true, professionEsco: true, secondaryAreas: true } });
+    expect(p?.profession).toBe("Product Designer");
+    expect(p?.professionEsco).toBe(OCC);
+    expect(p?.secondaryAreas).toEqual([
+      { label: "Gestão de produto", level: "adv", kind: "o", esco: OCC, en: "product manager" },
+      { label: "Liderança de equipas", level: "mid", kind: "free" },
+    ]);
+    // Clearing the profession also clears its ESCO id.
+    expect(await saveWizardAnswers({ profession: "", professionEsco: OCC })).toEqual({ ok: true });
+    expect(await prisma.proProfile.findUnique({ where: { accountId: id }, select: { profession: true, professionEsco: true } })).toEqual({ profession: null, professionEsco: null });
+    expect(await saveWizardAnswers({ skills: Array.from({ length: 50 }, (_, i) => `Skill ${i}`) })).toEqual({ ok: true });
+    expect(await prisma.proSkill.count({ where: { accountId: id } })).toBe(50);
+    expect(JSON.stringify(await exportAccount(id))).toContain('"secondaryAreas":');
     await prisma.proSkill.deleteMany({ where: { accountId: id } });
   });
 

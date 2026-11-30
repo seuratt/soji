@@ -29,7 +29,7 @@ export const NOTICE = ["none", "w2", "m1", "m2", "m3p"] as const;
 export const SCHEDULES = ["weekends", "nights"] as const;
 /** Company size: startups and scale-ups are the Tech & Startups boards; "established" are the large platforms SOJI lists. */
 export const COMPANY_SIZES = ["startup", "scaleup", "established"] as const;
-export const MAX_WIZARD_SKILLS = 10;
+export const MAX_WIZARD_SKILLS = 50;
 export const SKILL_MAX_LEN = 60;
 export const MAX_TITLES = 5;
 export const TITLE_MAX_LEN = 60;

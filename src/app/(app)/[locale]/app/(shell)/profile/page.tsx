@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { asAreas } from "@/lib/app/profile-profession";
+import { ESCO_ATTRIBUTION, escoLocale } from "@/lib/app/esco-search";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { PROFILE_COPY } from "@/lib/app/copy-profile";
@@ -61,7 +63,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
       getAppSettings(),
       ent.paid ? creditBalance(account.id) : Promise.resolve(null),
       viewable ? loadCvVersions(account, ent, l) : Promise.resolve(null),
-      appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, workTypes: true, workTypeMain: true, targetTitles: true, sectorsSeek: true, sectorsAvoid: true, startWhen: true, experience: true, equipment: true, country: true, workplaces: true, remoteScope: true, tzRange: true, cities: true, maxDistanceKm: true, nationalities: true, workCountries: true, relocate: true, relocateCountries: true, relocateWhen: true, visaNeed: true, remoteAbroad: true, seniority: true, educationLevel: true, situation: true, searchingFor: true, minPay: true, noticePeriod: true, schedules: true, companySizes: true, inclusiveHints: true } }),
+      appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, workTypes: true, workTypeMain: true, targetTitles: true, sectorsSeek: true, sectorsAvoid: true, startWhen: true, experience: true, equipment: true, country: true, workplaces: true, remoteScope: true, tzRange: true, cities: true, maxDistanceKm: true, nationalities: true, workCountries: true, relocate: true, relocateCountries: true, relocateWhen: true, visaNeed: true, remoteAbroad: true, seniority: true, profession: true, secondaryAreas: true, educationLevel: true, situation: true, searchingFor: true, minPay: true, noticePeriod: true, schedules: true, companySizes: true, inclusiveHints: true } }),
       appDb().proSkill.findMany({ where: { accountId: account.id }, select: { name: true }, orderBy: { id: "asc" } }),
     ]);
     const skillNames = skillRows.map((x) => x.name);
@@ -134,7 +136,7 @@ type LegacyPrefs = { roles: string[]; field: string | null; minHourlyUsd: number
  */
 function wizardRows(
   l: ReturnType<typeof appLocale>,
-  a: { goal: string | null; goals?: unknown; goalMain?: string | null; workTypes?: unknown; workTypeMain?: string | null; targetTitles?: unknown; sectorsSeek?: unknown; sectorsAvoid?: unknown; startWhen: string | null; experience: string | null; equipment: unknown; country?: string | null; workplaces?: unknown; remoteScope?: unknown; tzRange?: unknown; cities?: unknown; maxDistanceKm?: unknown; nationalities?: unknown; workCountries?: unknown; relocate?: unknown; relocateCountries?: unknown; relocateWhen?: unknown; visaNeed?: unknown; remoteAbroad?: unknown; seniority?: unknown; educationLevel?: unknown; situation?: unknown; searchingFor?: unknown; minPay?: unknown; noticePeriod?: unknown; schedules?: unknown; companySizes?: unknown; inclusiveHints?: unknown },
+  a: { goal: string | null; goals?: unknown; goalMain?: string | null; workTypes?: unknown; workTypeMain?: string | null; targetTitles?: unknown; sectorsSeek?: unknown; sectorsAvoid?: unknown; startWhen: string | null; experience: string | null; equipment: unknown; country?: string | null; workplaces?: unknown; remoteScope?: unknown; tzRange?: unknown; cities?: unknown; maxDistanceKm?: unknown; nationalities?: unknown; workCountries?: unknown; relocate?: unknown; relocateCountries?: unknown; relocateWhen?: unknown; visaNeed?: unknown; remoteAbroad?: unknown; seniority?: unknown; profession?: string | null; secondaryAreas?: unknown; educationLevel?: unknown; situation?: unknown; searchingFor?: unknown; minPay?: unknown; noticePeriod?: unknown; schedules?: unknown; companySizes?: unknown; inclusiveHints?: unknown },
   skills: string[] = [],
   legacy: LegacyPrefs = { roles: [], field: null, minHourlyUsd: null, hoursPerWeek: null, timezones: [], workAuth: [] },
 ) {
@@ -168,6 +170,7 @@ function wizardRows(
   const list = (xs: string[]) => (xs.length ? xs.map(region).join(", ") : null);
   const graph = { goals, workTypes: types, workplaces: places, cities, country: a.country ?? null, nationalities: nats, workCountries: work, remoteScope: scope };
   const level = asSeniority(a.seniority);
+  const areaList = asAreas(a.secondaryAreas);
   const edu = asEducation(a.educationLevel);
   const sit = asSituation(a.situation);
   const searching = asSearching(a.searchingFor);
@@ -220,7 +223,9 @@ function wizardRows(
       title: w.sections.experience,
       href: at("experience"),
       rows: [
+        { label: w.summary.profession, value: a.profession?.trim() || null },
         { label: w.summary.seniority, value: level ? w.seniority.options[level] : null },
+        { label: w.summary.areas, value: areaList.length ? areaList.map((x) => `${x.label} · ${w.areas.levels[x.level]}`).join(", ") : null },
         { label: w.summary.experience, value: exp ? w.exp.options[exp] : null },
         { label: w.summary.education, value: edu ? w.education.options[edu] : null },
         { label: w.summary.skills, value: skills.length ? skills.join(", ") : null },
@@ -246,5 +251,7 @@ function wizardRows(
       rows: [{ label: w.summary.inclusive, value: typeof a.inclusiveHints === "boolean" ? (a.inclusiveHints ? w.summary.yes : w.summary.no) : null }],
     },
   ];
-  return { groups, reviewLabel: w.summary.review, experience: exp ? w.exp.options[exp] : null, none: w.summary.none };
+  // APP-550: CC BY 4.0 attribution when the profession or an area came from ESCO.
+  const escoNote = a.profession || areaList.length ? ESCO_ATTRIBUTION[escoLocale(l)] : null;
+  return { groups, reviewLabel: w.summary.review, experience: exp ? w.exp.options[exp] : null, none: w.summary.none, escoNote };
 }

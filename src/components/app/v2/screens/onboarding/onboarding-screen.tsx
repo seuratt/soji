@@ -24,6 +24,10 @@ import { duplicateLanguageIndex, nextFreeLanguage, parsePrefsNumbers, type Prefs
 import { COMPANY_SIZES, EDUCATION, EQUIPMENT, EXPERIENCE, GOALS, MAX_TITLES, MAX_WIZARD_SKILLS, NOTICE, SCHEDULES, SEARCHING, SECTORS, SENIORITY, SITUATIONS, SKILL_MAX_LEN, START_WHEN, TITLE_MAX_LEN, WORK_TYPES, type CompanySize, type Education, type Equipment, type Experience, type Goal, type Notice, type Schedule, type Searching, type Sector, type Seniority, type Situation, type StartWhen, type WorkType } from "@/lib/app/profile-wizard";
 import { ALL_CURRENCIES, PAY_FORMATS, PAY_MAX, parseAmount, type MinPay, type PayCurrency, type PayPeriod } from "@/lib/app/wizard-pay";
 import { skillSuggestions } from "@/lib/app/wizard-skills";
+import { AREA_LEVELS, MAX_AREAS, PROFESSION_MAX_LEN, occupationIds, type AreaLevel, type SecondaryArea } from "@/lib/app/profile-profession";
+import { ESCO_ATTRIBUTION, escoLocale, type EscoItem } from "@/lib/app/esco-search";
+import { escoSkillSuggestions } from "@/app/actions/app-esco";
+import { useEscoSearch } from "./use-esco";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import { DONE, initialStep, moveWhy, nextStep, ordinal, prevStep, remoteAbroadOn, sectionOf, sectionProgress, type Progress, type StepId, type WizardAnswers } from "@/lib/app/wizard-graph";
@@ -78,6 +82,10 @@ export type WizardInitial = {
   remoteAbroad: boolean | null;
   /** APP-546 C · sections 4–6. `skills`: the saved skill names (CV or earlier answers). */
   seniority: Seniority | null;
+  /** APP-550 · detailed profile. */
+  profession: string | null;
+  professionEsco: string | null;
+  secondaryAreas: SecondaryArea[];
   educationLevel: Education | null;
   situation: Situation | null;
   searchingFor: Searching | null;
@@ -228,7 +236,13 @@ export function OnboardingScreen({
   const [exp, setExp] = React.useState<Experience | null>(initial.experience);
   // APP-546 C · sections 4–6.
   const [seniority, setSeniority] = React.useState<Seniority | null>(initial.seniority);
-  // Up to 10 chips (QA M7: the server takes 10); a longer list from the CV keeps its extra entries in the Profile.
+  // APP-550 · profession (ESCO or free text) and up to 5 secondary areas with a level.
+  const [profession, setProfession] = React.useState(initial.profession ?? "");
+  const [professionEsco, setProfessionEsco] = React.useState<string | null>(initial.professionEsco);
+  const [areas, setAreas] = React.useState<SecondaryArea[]>(initial.secondaryAreas);
+  const [areaText, setAreaText] = React.useState("");
+  const [escoSuggest, setEscoSuggest] = React.useState<EscoItem[]>([]);
+  // Up to 50 chips (APP-550; the server takes the same); a longer list from the CV keeps its extra entries in the Profile.
   const [skills, setSkills] = React.useState<string[]>(initial.skills.slice(0, MAX_WIZARD_SKILLS));
   /** Saved skills the person removed here (the only ones the server deletes). */
   const [removedSkills, setRemovedSkills] = React.useState<string[]>([]);
@@ -293,10 +307,10 @@ export function OnboardingScreen({
   }, [goals, types, workplaces, cities, country, nats, workCountries, scope]);
 
   const whereNow = whereSig({ workplaces, remoteScope: scope, tzRange: tz, cities, maxDistanceKm: distance, nationalities: nats, workCountries, relocate, relocateCountries, relocateWhen, visaNeed: visa, remoteAbroad });
-  const condNow = JSON.stringify([seniority, [...skills].sort(), education, situation, searching, paySig(pay), notice, schedules ? [...schedules].sort() : null, [...sizes].sort(), inclusive]);
+  const condNow = JSON.stringify([seniority, profession.trim(), professionEsco, JSON.stringify(areas), [...skills].sort(), education, situation, searching, paySig(pay), notice, schedules ? [...schedules].sort() : null, [...sizes].sort(), inclusive]);
   const current: SnapIn = { goals, goalMain, types, typeMain, titles, seek, avoid, roles: roleSel, field, langs, country, hours, start, cond: condNow, exp, equip, where: whereNow };
   const [baseline, setBaseline] = React.useState<Answers>(() =>
-    snap({ goals: initial.goals, goalMain: initial.goalMain, types: initial.workTypes, typeMain: initial.workTypeMain, titles: initial.targetTitles, seek: initial.sectorsSeek, avoid: initial.sectorsAvoid, roles: initial.targetRoles, field: initial.targetField, langs: initial.languages, country: initial.country, hours: initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek), start: initial.startWhen, cond: JSON.stringify([initial.seniority, [...initial.skills].sort(), initial.educationLevel, initial.situation, initial.searchingFor, paySig(payRows(initial.minPay, initial.country, initial.minHourlyUsd, locale)), initial.noticePeriod, initial.schedules ? [...initial.schedules].sort() : null, [...initial.companySizes].sort(), initial.inclusiveHints]), exp: initial.experience, equip: equipStart, where: whereSig(initial) }),
+    snap({ goals: initial.goals, goalMain: initial.goalMain, types: initial.workTypes, typeMain: initial.workTypeMain, titles: initial.targetTitles, seek: initial.sectorsSeek, avoid: initial.sectorsAvoid, roles: initial.targetRoles, field: initial.targetField, langs: initial.languages, country: initial.country, hours: initial.hoursPerWeek == null ? "" : String(initial.hoursPerWeek), start: initial.startWhen, cond: JSON.stringify([initial.seniority, (initial.profession ?? "").trim(), initial.professionEsco, JSON.stringify(initial.secondaryAreas), [...initial.skills].sort(), initial.educationLevel, initial.situation, initial.searchingFor, paySig(payRows(initial.minPay, initial.country, initial.minHourlyUsd, locale)), initial.noticePeriod, initial.schedules ? [...initial.schedules].sort() : null, [...initial.companySizes].sort(), initial.inclusiveHints]), exp: initial.experience, equip: equipStart, where: whereSig(initial) }),
   );
   const now = snap(current);
   const answered = !!file || (step === "cv" && !!draft) || (Object.keys(now) as (keyof Answers)[]).some((k) => now[k] !== baseline[k]);
@@ -494,9 +508,9 @@ export function OnboardingScreen({
           ...(remoteAbroadOn(graph) === "move" && remoteAbroad !== null ? { remoteAbroad } : {}),
         });
       case "seniority":
-        return saveAnswers({ seniority, experience: exp, educationLevel: education });
+        return saveAnswers({ seniority, experience: exp, educationLevel: education, profession: profession.trim() || null, professionEsco: profession.trim() ? professionEsco : null });
       case "skills":
-        return saveAnswers({ skills, skillsRemoved: removedSkills });
+        return saveAnswers({ secondaryAreas: areas, skills, skillsRemoved: removedSkills });
       case "situation":
         // Notice period only for people who are working (it is their current job's).
         return saveAnswers({ situation, searchingFor: searching, startWhen: start, noticePeriod: situation === "employed" ? notice : null });
@@ -576,7 +590,53 @@ export function OnboardingScreen({
     setRemovedSkills((r) => r.filter((x) => x.toLocaleLowerCase() !== t.toLocaleLowerCase()));
     setSkillText("");
   };
-  const skillOptions = skillSuggestions(roleSel, skills, [...initial.skills, ...cvSkills]);
+  // APP-550 · ESCO search while typing (server search, the Combobox does not filter again) and suggestions from the
+  // profession and the secondary areas (ESCO relations), then the CV and the roles.
+  const skillSearch = useEscoSearch("skill", skillText, locale);
+  const professionSearch = useEscoSearch("occupation", profession, locale);
+  const areaSearch = useEscoSearch("area", areaText, locale);
+  const occIds = occupationIds(professionEsco, areas).join(",");
+  React.useEffect(() => {
+    if (step !== "skills") return;
+    let live = true;
+    const t = setTimeout(() => {
+      escoSkillSuggestions({ professionEsco, areas, chosen: skills }, locale)
+        .then((r) => live && setEscoSuggest(r))
+        .catch(() => live && setEscoSuggest([]));
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run when the occupations or the chosen skills change
+  }, [step, occIds, skills.length, locale]);
+  const skillOptions = skillText.trim().length >= 2 ? skillSearch.items.map((x) => x.label) : [];
+  const suggested = (() => {
+    const have = new Set(skills.map((x) => x.toLocaleLowerCase()));
+    const out: string[] = [];
+    for (const x of [...escoSuggest.map((e) => e.label), ...skillSuggestions(roleSel, skills, [...initial.skills, ...cvSkills])]) {
+      const k = x.toLocaleLowerCase();
+      if (have.has(k)) continue;
+      have.add(k);
+      out.push(x);
+      if (out.length >= 10) break;
+    }
+    return out;
+  })();
+  const areaFull = areas.length >= MAX_AREAS;
+  const addArea = (raw: string, picked?: EscoItem) => {
+    const label = (picked?.label ?? raw).replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!label || areaFull) return;
+    if (areas.some((a) => a.label.toLocaleLowerCase() === label.toLocaleLowerCase())) {
+      setAreaText("");
+      return;
+    }
+    const kind: SecondaryArea["kind"] = picked ? (picked.kind === "occupation" ? "o" : "s") : "free";
+    setAreas([...areas, { label, level: "mid", kind, ...(picked ? { esco: picked.id, en: picked.en } : {}) }]);
+    setAreaText("");
+  };
+  const setAreaLevel = (label: string, level: AreaLevel) => setAreas(areas.map((a) => (a.label === label ? { ...a, level } : a)));
+  const attribution = ESCO_ATTRIBUTION[escoLocale(locale)];
 
   /** Roles step: the chips are the matched role types (slugs) and free-text titles, 5 in all. */
   const roleCount = roleSel.length + titles.length;
@@ -1213,6 +1273,27 @@ export function OnboardingScreen({
         {step === "seniority" && (
           <>
             {q(w.merged.seniorityTitle, w.merged.seniorityBody)}
+            <Field label={w.profession.label} hint={w.profession.hint}>
+              <Combobox
+                value={profession}
+                onValueChange={(v) => {
+                  setProfession(v.slice(0, PROFESSION_MAX_LEN));
+                  // Typing after a pick turns it into free text (the ESCO id no longer describes it).
+                  setProfessionEsco(null);
+                }}
+                onSelect={(o) => {
+                  setProfession(o.label);
+                  setProfessionEsco(o.value);
+                }}
+                options={professionSearch.items.map((x) => ({ value: x.id, label: x.label }))}
+                filter={false}
+                loading={professionSearch.loading}
+                loadingText={w.profession.searching}
+                emptyText={profession.trim().length >= 2 ? w.profession.none : undefined}
+                max={8}
+              />
+            </Field>
+            <p className="v2-caption v2-flow-note">{attribution}</p>
             <p id="wiz-level" className="v2-label">
               {w.seniority.label}
             </p>
@@ -1230,6 +1311,49 @@ export function OnboardingScreen({
 
         {step === "skills" && (
           <>
+            <h2 id="wiz-areas" className="v2-label">{w.areas.title}</h2>
+            <p className="v2-meta">{w.areas.body}</p>
+            {areas.length === 0 ? (
+              <p className="v2-meta">{w.areas.none}</p>
+            ) : (
+              <ul className="v2-flow-areas" aria-labelledby="wiz-areas">
+                {areas.map((a) => (
+                  <li key={`ar:${a.label}`} className="v2-flow-area">
+                    <span className="v2-body v2-flow-area-label">{a.label}</span>
+                    <Select
+                      aria-label={w.areas.level.replace("{x}", a.label)}
+                      value={a.level}
+                      onValueChange={(v) => setAreaLevel(a.label, v as AreaLevel)}
+                      options={AREA_LEVELS.map((x) => ({ value: x, label: w.areas.levels[x] }))}
+                    />
+                    <Button variant="icon" size="sm" aria-label={w.areas.remove.replace("{x}", a.label)} onClick={() => setAreas(areas.filter((y) => y.label !== a.label))}>
+                      <X aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="v2-flow-add-row">
+              <Field label={w.areas.label} hint={areaFull ? w.areas.max : undefined}>
+                <Combobox
+                  value={areaText}
+                  disabled={areaFull}
+                  onValueChange={setAreaText}
+                  onSelect={(o) => {
+                    const it = areaSearch.items.find((x) => x.id === o.value);
+                    addArea(o.label, it);
+                  }}
+                  options={areaSearch.items.map((x) => ({ value: x.id, label: x.label }))}
+                  filter={false}
+                  loading={areaSearch.loading}
+                  loadingText={w.profession.searching}
+                  max={8}
+                />
+              </Field>
+              <Button variant="secondary" onClick={() => addArea(areaText)} disabledReason={areaFull ? w.areas.max : undefined}>
+                <Plus aria-hidden="true" /> {w.areas.add}
+              </Button>
+            </div>
             {q(w.skills.title, w.skills.body)}
             <div className="v2-flow-chips" aria-live="polite">
               {skills.length === 0 ? <span className="v2-meta">{w.skills.none}</span> : null}
@@ -1254,9 +1378,11 @@ export function OnboardingScreen({
                   onValueChange={setSkillText}
                   onSelect={(o) => addSkill(o.label)}
                   options={skillOptions.map((x) => ({ value: x, label: x }))}
-                  filter
+                  filter={false}
+                  loading={skillSearch.loading}
+                  loadingText={w.profession.searching}
                   max={8}
-                  emptyText={w.skills.none}
+                  emptyText={skillText.trim().length >= 2 ? w.skillsFree : w.skillsSearchHint}
                 />
               </Field>
               <Button
@@ -1267,11 +1393,11 @@ export function OnboardingScreen({
                 <Plus aria-hidden="true" /> {w.skills.add}
               </Button>
             </div>
-            {!skillFull && skillOptions.length > 0 ? (
+            {!skillFull && suggested.length > 0 ? (
               <div role="group" aria-label={w.skills.suggestions} className="v2-flow-suggest">
                 <span className="v2-meta">{w.skills.suggestions}</span>
                 <div className="v2-flow-chips">
-                  {skillOptions.slice(0, 8).map((x) => (
+                  {suggested.map((x) => (
                     <Button key={`sg:${x}`} variant="secondary" size="sm" onClick={() => addSkill(x)}>
                       <Plus aria-hidden="true" /> {x}
                     </Button>
@@ -1279,6 +1405,7 @@ export function OnboardingScreen({
                 </div>
               </div>
             ) : null}
+            <p className="v2-caption v2-flow-note">{attribution}</p>
           </>
         )}
 

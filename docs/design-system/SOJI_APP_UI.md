@@ -506,6 +506,7 @@ import { List } from "@/components/app/v2/ui/list";
 - **Filtrar:** por omissão, "contém" sem diferenças de maiúsculas e acentos, no rótulo e na descrição. Com opções já filtradas no servidor, passa `filter={false}`; `loading` e `loadingText` mostram a procura; `emptyText` aparece quando nada coincide. Mostra no máximo `max` (8).
 - **Exportações puras para testes:** `comboboxMatches(options, query, { filter, max })` e `comboboxStep(items, from, dir)`.
 - **Quando usar:** escolher entre muitas opções conhecidas, ou escrever uma nova. **Quando não usar:** poucas opções fixas (usa `Select` ou `Segmented`).
+- **Pesquisa ESCO (APP-550):** profissões, áreas e competências do wizard usam o Combobox sem alterações, com `filter={false}` e o hook `onboarding/use-esco.ts` (pesquisa no servidor com atraso de 200 ms, a partir de 2 letras). Onde aparecerem dados ESCO, mostra a legenda `ESCO_ATTRIBUTION` (`lib/app/esco-search.ts`) em `v2-caption`: é exigida pela licença CC BY 4.0.
 
 #### Checkbox · `v2/ui/checkbox.tsx`
 `<Checkbox label="Só as que posso" checked={only} onCheckedChange={(v) => setOnly(v === true)} />`

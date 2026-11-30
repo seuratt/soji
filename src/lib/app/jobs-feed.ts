@@ -7,6 +7,7 @@ import { loadTechRows, type TechRow } from "./tech-feed";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { regionsOf } from "@/lib/tech-jobs/classify";
 import { asCompanySizes, asSectors, asSeniority, asTitles, asWorkTypes, levelGap, mainWorkType, type CompanySize, type Sector, type WorkType } from "./profile-wizard";
+import { professionText } from "./profession-text";
 import { jobWorkTypes, sectorHit, wizardScoringText, workTypeRank } from "./job-work-types";
 import { asMinPay, payBelow } from "./wizard-pay";
 import { fitOrder } from "./for-you-pick";
@@ -50,7 +51,7 @@ export async function jobsForAccount(accountId: string, locale: string, limit = 
   if (!p) return null;
   const input = profileToPrefs(p);
   if (!input) return null;
-  const text = [p.headline, p.summary, ...exps.map((e) => `${e.title} ${arr<string>(e.bullets).join(" ")}`), ...skills.map((s) => s.name)].filter(Boolean).join("\n");
+  const text = [p.headline, p.summary, ...exps.map((e) => `${e.title} ${arr<string>(e.bullets).join(" ")}`), ...skills.map((s) => s.name), professionText(p)].filter(Boolean).join("\n");
   const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
   const matches = (await sojiMatches(input.prefs, input.targetField, locale, text, { early: opts.early, source: appJobReader() })).filter((m) => !excluded.some((x) => m.job.company.toLowerCase().includes(x)));
   const statusBySlug = new Map(apps.map((a) => [a.jobSlug!, a.status]));
@@ -172,7 +173,8 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   const wanted = asWorkTypes(p?.workTypes);
   const mainType = mainWorkType(p);
   const avoid = asSectors(p?.sectorsAvoid);
-  const extra = p ? wizardScoringText(asTitles(p.targetTitles), asSectors(p.sectorsSeek)) : "";
+  // APP-550: the profession (twice) and the secondary areas (once) with their English ESCO labels.
+  const extra = p ? [wizardScoringText(asTitles(p.targetTitles), asSectors(p.sectorsSeek)), professionText(p)].filter(Boolean).join("\n") : "";
   if (p && input) {
     text = [p.headline, p.summary, ...exps.map((e) => `${e.title} ${arr<string>(e.bullets).join(" ")}`), ...skills.map((s) => s.name), extra].filter(Boolean).join("\n");
     const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());

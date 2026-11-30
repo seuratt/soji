@@ -17,6 +17,19 @@ export const JOB_PREP_COUNTED: JobPrepStatus[] = ["QUEUED", "RUNNING", "READY"];
 export const MESSAGE_MAX_CHARS = 1500;
 export const NOTE_MAX_CHARS = 300;
 export const MAX_ATTEMPTS = 3;
+/**
+ * APP-552 · consent to send the CV text (no contacts) and the ad to the AI provider, once per account (Pedro 30/11). Bump the
+ * version whenever the consent text changes: everyone is asked again.
+ */
+export const JOB_PREP_CONSENT_VERSION = "2026-11-30";
+export type ConsentRow = { jobPrepConsentAt: Date | null; jobPrepConsentVersion: string | null } | null | undefined;
+export const hasJobPrepConsent = (a: ConsentRow) => !!a?.jobPrepConsentAt && a.jobPrepConsentVersion === JOB_PREP_CONSENT_VERSION;
+/** What the server does with a request: stored consent → ok; ticked now → store it, then ok; neither → refuse. */
+export function consentDecision(a: ConsentRow, ticked: boolean): "ok" | "store" | "refuse" {
+  if (hasJobPrepConsent(a)) return "ok";
+  return ticked === true ? "store" : "refuse";
+}
+
 /** APP-552 · kinds of preparation: the CV and the message (null in the database), or only the message (the person's own CV). */
 export const JOB_PREP_KINDS = ["FULL", "MESSAGE"] as const;
 export type JobPrepKind = (typeof JOB_PREP_KINDS)[number];

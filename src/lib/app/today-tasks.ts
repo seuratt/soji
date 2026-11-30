@@ -6,7 +6,7 @@
  *   1. interview or test today            → open the application
  *   2. reminders due today or overdue     → open the calendar
  *   3. follow-ups (applied, no reply)     → open the application (oldest first)
- *   3. still want to apply? (APP-552)     → open the job panel; Candidatei-me / Já não quero on the row
+ *   3b. still want to apply? (APP-552)    → open the job panel; Candidatei-me / Já não quero in the row's ⋯ (same rank as 4)
  *   4. AI preparation ready, not applied  → open the job panel (preparation section)
  *   5. log today's hours (active work)    → open Registar · Horas
  *   6. this week's picks for you arrived  → open Vagas

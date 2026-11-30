@@ -13,7 +13,7 @@ import { Segmented } from "@/components/app/v2/ui/segmented";
 import { StatusDot } from "@/components/app/v2/ui/count-filters";
 import { toast } from "@/components/app/v2/ui/toast";
 import { prepareForJob } from "@/app/actions/app-job-prep";
-import { startApply } from "@/app/actions/app-apply";
+import { startApply, type CvChoiceKind } from "@/app/actions/app-apply";
 import { aiUsable, mailtoHref, prepSteps, type AiOptionKind, type CvChoice, type StepState } from "@/lib/app/apply-flow";
 import { fmtDate } from "@/lib/app/format";
 import type { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
@@ -24,6 +24,10 @@ import type { JobPrepState } from "./use-job-prep";
 type T = (typeof APPLY_V2_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
 export type ApplyStep = "choose" | "progress" | "review";
+/** CvVersion sources the AI can start a full preparation from (same list as the server's REVIEWABLE_SOURCES). */
+const REVIEWABLE = ["BASE", "MANUAL", "AI_REVIEW", "AI_LANG"];
+
+export type OpenedApp = { id: string; status: string; listingOpenedAt: string; cvVersionId: string | null; cvChoice: CvChoiceKind };
 
 export type ApplyDialogProps = {
   open: boolean;
@@ -45,21 +49,27 @@ export type ApplyDialogProps = {
   sourceLabels: Record<string, string>;
   cvBase: string;
   profileHref: string;
+  /** Definições › IA nas candidaturas (withdraw the consent). */
+  consentHref: string;
   /** The free plan's locked AI option: opens the trial dialog, or goes to the plan page. */
   onUpgrade: () => void;
   /** A preparation was requested: the panel reloads its state (and polls). */
   onRequested: () => void;
-  /** The listing (or the e-mail) was opened and recorded: the panel waits for the person to come back to ask. */
-  onOpened: (app: { id: string; status: string; listingOpenedAt: string; cvVersionId: string | null }) => void;
+  /** Called SYNCHRONOUSLY in the click that opens the listing or the e-mail, before the server answers (QA I1). */
+  onOpening: () => void;
+  onOpenFailed: () => void;
+  /** The listing (or the e-mail) was recorded. */
+  onOpened: (app: OpenedApp) => void;
   onMarkApplied: () => void;
   freeLimit: string;
 };
 
 /**
  * "Candidatar" (APP-552): choose a CV (tailored by the AI for this role, or one the person already has) → the honest
- * progress of the queue (the person can close) → review (copy, PDF, Word, edit) → open the listing or prepare the e-mail.
- * SOJI never submits anything: the last step is always the listing or the person's own mail app.
- * Dialog on desktop, bottom sheet below 900 px (the library's Dialog).
+ * progress of the queue (the person can close) → review (copy, PDF, Word, edit) → open the listing (or prepare the e-mail
+ * when the ad asks for it). SOJI never submits anything: the last step is the listing or the person's own mail app.
+ * With "Um CV que já tens" the footer opens the listing straight away (3 taps; 2 on the free plan, QA I4).
+ * Dialog on desktop, bottom sheet below 900 px. The panel remounts it on each opening (key).
  */
 export function ApplyDialog(props: ApplyDialogProps) {
   const { open, onOpenChange, startAt, t, prep, ai } = props;
@@ -68,21 +78,30 @@ export function ApplyDialog(props: ApplyDialogProps) {
   const [choice, setChoice] = React.useState<"ai" | "existing">(aiUsable(ai) ? "ai" : "existing");
   const [cvKey, setCvKey] = React.useState<string>(props.cvs[0]?.key ?? "");
   const [withMessage, setWithMessage] = React.useState(false);
+  // The review shows the AI's work, or the CV picked in the list ("Escolher outro CV" from a ready preparation, QA M12).
+  const [source, setSource] = React.useState<"prep" | "picked">(startAt === "review" ? "prep" : "picked");
+  const [emailMode, setEmailMode] = React.useState(false);
 
-  // Each opening remounts the dialog (the panel changes its key), so it starts where the panel says.
   // The real queue drives the steps: ready → review; failed → back to the choice (with "não contou").
   const status = prepRow?.status;
   const shown: ApplyStep = step === "progress" && status === "READY" ? "review" : step === "progress" && status === "FAILED" ? "choose" : step;
-
-  // A review without AI uses the CV picked in the list; with a preparation, the CV it made (or the person's own, message only).
-  const usingPrep = shown === "review" && prepRow?.status === "READY";
+  const usingPrep = shown === "review" && prepRow?.status === "READY" && (source === "prep" || step === "progress");
   const picked = props.cvs.find((c) => c.key === cvKey) ?? null;
+
+  // QA M10: each new step puts the focus on its title, so a screen reader hears it (the opening is the Dialog's own rule).
+  const titleRef = React.useRef<HTMLHeadingElement>(null);
+  const firstStep = React.useRef(shown);
+  React.useEffect(() => {
+    if (shown === firstStep.current) return;
+    firstStep.current = shown;
+    requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
+  }, [shown]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{shown === "review" ? t.review.title : shown === "progress" ? t.progress.title : t.dialog.title}</DialogTitle>
+          <DialogTitle ref={titleRef}>{shown === "review" ? t.review.title : shown === "progress" ? t.progress.title : t.dialog.title}</DialogTitle>
           <DialogDescription>
             {props.job.title} · {props.job.company}
           </DialogDescription>
@@ -96,8 +115,18 @@ export function ApplyDialog(props: ApplyDialogProps) {
             setCvKey={setCvKey}
             withMessage={withMessage}
             setWithMessage={setWithMessage}
-            onReview={() => setStep("review")}
+            picked={picked}
+            onReviewPrep={() => {
+              setSource("prep");
+              setStep("review");
+            }}
+            onEmail={() => {
+              setSource("picked");
+              setEmailMode(true);
+              setStep("review");
+            }}
             onRequested={() => {
+              setSource("prep");
               setStep("progress");
               props.onRequested();
             }}
@@ -109,12 +138,62 @@ export function ApplyDialog(props: ApplyDialogProps) {
             {...props}
             prepRow={usingPrep ? prepRow : null}
             picked={usingPrep ? null : picked}
-            onBack={prepRow?.status === "READY" ? undefined : () => setStep("choose")}
+            emailFirst={emailMode}
+            onBack={() => {
+              setEmailMode(false);
+              setSource("picked");
+              setStep("choose");
+            }}
           />
         )}
       </DialogContent>
     </Dialog>
   );
+}
+
+/** "CV · do perfil · 28 nov" (QA M1): the name, where it came from and when. */
+function cvOptionLabel(c: CvChoice, p: Pick<ApplyDialogProps, "t" | "sourceLabels" | "locale">) {
+  const src = c.kind === "file" ? p.t.existing.file : (p.sourceLabels[c.source] ?? c.source);
+  return [c.label, src.toLocaleLowerCase(p.locale), fmtDate(c.at, "list", p.locale)].join(" · ");
+}
+
+/**
+ * Opens the listing (or the mail app) and records it. The return watch is armed synchronously in the click, before the
+ * server action is awaited (QA I1); the browser follows the link by itself (never prevented, so popups are not blocked).
+ */
+function useRecord(p: ApplyDialogProps) {
+  const busy = React.useRef(false);
+  return (cvKey: string | null) => {
+    if (busy.current) return;
+    busy.current = true;
+    p.onOpening();
+    void startApply({ jobRef: p.job.slug, cvKey })
+      .catch(() => null)
+      .then((r) => {
+        busy.current = false;
+        if (r?.ok) {
+          p.onOpened({ id: r.id, status: r.status, listingOpenedAt: r.listingOpenedAt, cvVersionId: r.cvVersionId, cvChoice: r.cvChoice });
+          p.onOpenChange(false);
+        } else {
+          p.onOpenFailed();
+          toast.error(r && !r.ok && r.error === "free_limit" ? p.freeLimit : p.t.error);
+        }
+      });
+  };
+}
+
+function ConsentLine({ p, consent, setConsent }: { p: ApplyDialogProps; consent: boolean; setConsent: (v: boolean) => void }) {
+  // Pedro 30/11: consent once per account. Given → one short line with where to manage it; not given → the box.
+  if (p.prep?.consented)
+    return (
+      <p className="v2-meta">
+        {p.t.consent.short}{" "}
+        <Button variant="link" size="sm" asChild>
+          <Link href={p.consentHref}>{p.t.consent.manage}</Link>
+        </Button>
+      </p>
+    );
+  return <Checkbox label={<span className="v2-meta">{p.prepCopy.dialog.consent}</span>} checked={consent} onCheckedChange={(v) => setConsent(v === true)} />;
 }
 
 function ChooseStep(
@@ -125,23 +204,29 @@ function ChooseStep(
     setCvKey: (k: string) => void;
     withMessage: boolean;
     setWithMessage: (v: boolean) => void;
-    onReview: () => void;
+    picked: CvChoice | null;
+    onReviewPrep: () => void;
+    onEmail: () => void;
   },
 ) {
-  const { t, prepCopy, ai, choice } = p;
-  const versions = p.prep?.versions ?? [];
-  const [version, setVersion] = React.useState(versions[0]?.id ?? "");
+  const { t, prepCopy, ai, choice, picked } = p;
+  const prepRow = p.prep?.prep ?? null;
+  const ready = prepRow?.status === "READY";
+  // "Partir de": the versions the AI can start from, with name · source · date (QA M1).
+  const sources = p.cvs.filter((c) => c.kind === "version" && REVIEWABLE.includes(c.source));
+  const [version, setVersion] = React.useState(sources[0]?.id ?? p.prep?.versions[0]?.id ?? "");
   const [note, setNote] = React.useState("");
   const [consent, setConsent] = React.useState(false);
   const [pending, start] = React.useTransition();
   const questionId = React.useId();
   const msgReasonId = React.useId();
+  const record = useRecord(p);
 
   const lockedReason =
     ai === "trial" ? t.choose.lockedTrial : ai === "pro" ? t.choose.lockedPro : ai === "no" ? prepCopy.notEligible : ai === "quota" ? (p.prep?.usage.trial ? prepCopy.noneTrial : prepCopy.none).replace("{limit}", String(p.prep?.usage.limit ?? 10)) : undefined;
-  const aiDesc = [t.choose.aiDesc, aiUsable(ai) ? p.quotaText : ""].filter(Boolean).join(" ");
+  const aiDesc = [t.choose.aiDesc, aiUsable(ai) && !ready ? p.quotaText : ""].filter(Boolean).join(" ");
   const options = [
-    ...(ai === "off"
+    ...(ai === "off" && !ready
       ? []
       : [
           {
@@ -151,25 +236,31 @@ function ChooseStep(
                 <Sparkles className="size-4 shrink-0 text-v2-brand" aria-hidden /> {t.choose.ai}
               </span>
             ),
-            description: <span className="num">{aiDesc}</span>,
-            disabledReason: lockedReason,
+            description: <span className="num">{ready ? (prepRow?.kind === "MESSAGE" ? t.reviewCaptionMessage : t.reviewCaption) : aiDesc}</span>,
+            disabledReason: ready ? undefined : lockedReason,
           },
         ]),
     { value: "existing", label: t.choose.existing, description: t.choose.existingDesc },
   ];
 
-  const picked = p.cvs.find((c) => c.key === p.cvKey) ?? null;
-  // The AI message needs a CV made in the App (the imported file is not text the AI can read here).
-  const msgBlocked = !aiUsable(ai) ? lockedReason : picked?.kind === "file" ? t.existing.aiMessageFile : undefined;
-  const needsConsent = choice === "ai" || (p.withMessage && !msgBlocked);
+  // The AI message needs a CV made in the App; one preparation per role (a ready or running one is reused, never doubled).
+  const msgBlocked = !aiUsable(ai) ? lockedReason : prepRow && prepRow.status !== "FAILED" ? t.existing.aiMessageTaken : picked?.kind === "file" ? t.existing.aiMessageFile : undefined;
+  const consented = !!p.prep?.consented;
+  const needsConsent = !ready && (choice === "ai" || (p.withMessage && !msgBlocked));
+  const consentOk = consented || consent;
 
   const request = (kind: "FULL" | "MESSAGE") =>
     start(async () => {
       const versionId = kind === "MESSAGE" ? (picked?.id ?? null) : version || null;
-      const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consent, kind }).catch(() => null);
+      const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consent: consentOk, kind }).catch(() => null);
       if (r?.ok) p.onRequested();
       else toast.error(r ? prepCopy.errors[r.error] : t.error);
     });
+
+  const detail = p.detail;
+  const listingHref = detail?.hasApplyLink !== false ? (detail?.applyHref ?? null) : null;
+  const email = detail?.applyEmail ?? null;
+  const pickedKey = picked?.key ?? null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -182,49 +273,71 @@ function ChooseStep(
           <Sparkles aria-hidden /> {ai === "trial" ? t.choose.trialCta : t.choose.proCta}
         </Button>
       )}
-      {choice === "ai" && ai === "retry" && <p className="v2-meta" role="status">{t.choose.retry}</p>}
-      {choice === "ai" && ai === "check" && <p className="v2-meta">{t.choose.check}</p>}
+      {choice === "ai" && ai === "retry" && !ready && (
+        <p className="v2-meta" role="status">
+          {t.choose.retry}
+        </p>
+      )}
+      {choice === "ai" && ai === "check" && !ready && <p className="v2-meta">{t.choose.check}</p>}
 
       {choice === "ai" ? (
-        <>
-          <Field label={prepCopy.dialog.cv}>
-            {versions.length ? (
-              <Select value={version} onValueChange={setVersion} options={versions.map((v) => ({ value: v.id, label: v.label }))} />
-            ) : (
-              <Input value={prepCopy.dialog.cvBase} readOnly />
-            )}
-          </Field>
-          <Field label={prepCopy.dialog.note}>
-            <Input maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={prepCopy.dialog.notePlaceholder} />
-          </Field>
-        </>
+        !ready && (
+          <>
+            <Field label={prepCopy.dialog.cv}>
+              {sources.length ? (
+                <Select value={version} onValueChange={setVersion} options={sources.map((c) => ({ value: c.id!, label: cvOptionLabel(c, p) }))} />
+              ) : (
+                <Input value={prepCopy.dialog.cvBase} readOnly />
+              )}
+            </Field>
+            <Field label={prepCopy.dialog.note}>
+              <Input maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={prepCopy.dialog.notePlaceholder} />
+            </Field>
+          </>
+        )
       ) : (
-        <ExistingList {...p} picked={picked} msgBlocked={msgBlocked} msgReasonId={msgReasonId} />
+        <ExistingList {...p} msgBlocked={msgBlocked} msgReasonId={msgReasonId} />
       )}
 
-      {needsConsent && <Checkbox label={<span className="v2-meta">{prepCopy.dialog.consent}</span>} checked={consent} onCheckedChange={(v) => setConsent(v === true)} />}
+      {needsConsent && <ConsentLine p={p} consent={consent} setConsent={setConsent} />}
 
       <DialogFooter>
         <Button type="button" variant="secondary" onClick={() => p.onOpenChange(false)}>
           {t.dialog.close}
         </Button>
         {choice === "ai" ? (
-          <Button loading={pending} loadingLabel={prepCopy.queued} disabledReason={consent ? undefined : prepCopy.dialog.consentNeeded} reasonPlacement="tooltip" onClick={() => request("FULL")}>
-            <Sparkles aria-hidden /> {prepCopy.dialog.submit}
-          </Button>
+          ready ? (
+            <Button onClick={p.onReviewPrep}>{t.choose.next}</Button>
+          ) : (
+            <Button loading={pending} loadingLabel={prepCopy.queued} disabledReason={consentOk ? undefined : prepCopy.dialog.consentNeeded} reasonPlacement="tooltip" onClick={() => request("FULL")}>
+              <Sparkles aria-hidden /> {prepCopy.dialog.submit}
+            </Button>
+          )
         ) : p.withMessage && !msgBlocked ? (
-          <Button loading={pending} loadingLabel={prepCopy.queued} disabledReason={consent ? undefined : prepCopy.dialog.consentNeeded} reasonPlacement="tooltip" onClick={() => request("MESSAGE")}>
+          <Button loading={pending} loadingLabel={prepCopy.queued} disabledReason={consentOk ? undefined : prepCopy.dialog.consentNeeded} reasonPlacement="tooltip" onClick={() => request("MESSAGE")}>
             <Sparkles aria-hidden /> {t.existing.prepare}
           </Button>
+        ) : listingHref ? (
+          // QA I4: no review step without AI; the listing opens straight from here.
+          <Button asChild>
+            <a href={listingHref} target="_blank" rel="noopener" onClick={() => record(pickedKey)}>
+              <ExternalLink aria-hidden /> {t.review.openListing}
+            </a>
+          </Button>
         ) : (
-          <Button onClick={p.onReview}>{t.existing.continue}</Button>
+          <Button onClick={p.onEmail}>{t.existing.continue}</Button>
         )}
       </DialogFooter>
+      {choice === "existing" && !(p.withMessage && !msgBlocked) && listingHref && email && (
+        <Button variant="link" className="self-end" onClick={p.onEmail}>
+          <Mail aria-hidden /> {t.email.orEmail}
+        </Button>
+      )}
     </div>
   );
 }
 
-function ExistingList(p: ApplyDialogProps & { cvKey: string; setCvKey: (k: string) => void; withMessage: boolean; setWithMessage: (v: boolean) => void; picked: CvChoice | null; msgBlocked?: string; msgReasonId: string }) {
+function ExistingList(p: ApplyDialogProps & { cvKey: string; setCvKey: (k: string) => void; withMessage: boolean; setWithMessage: (v: boolean) => void; msgBlocked?: string; msgReasonId: string }) {
   const { t } = p;
   const labelId = React.useId();
   return (
@@ -323,33 +436,29 @@ function ProgressStep({ t, status, messageOnly, onClose }: { t: T; status: strin
 
 type PrepRow = NonNullable<NonNullable<JobPrepState>["prep"]>;
 
-function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvChoice | null; onBack?: () => void }) {
+function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvChoice | null; emailFirst: boolean; onBack: () => void }) {
   const { t, prepCopy, prepRow, picked, detail } = p;
   const [tab, setTab] = React.useState<"message" | "cv">("message");
-  const [busy, setBusy] = React.useState(false);
+  const record = useRecord(p);
   const message = prepRow?.message ?? "";
   // The CV the person applies with: the one the AI made, their own (message only), or the one they picked.
   const versionId = prepRow ? (prepRow.kind === "MESSAGE" ? prepRow.sourceVersionId : prepRow.versionId) : picked?.kind === "version" ? picked.id : null;
+  const cvKey = versionId ? `v:${versionId}` : picked?.kind === "file" ? "file" : null;
   const cvLabel = prepRow ? (prepRow.kind === "MESSAGE" ? (p.cvs.find((c) => c.id === prepRow.sourceVersionId)?.label ?? t.review.noCv) : null) : (picked?.label ?? t.review.noCv);
-  const pdfHref = versionId ? `${p.cvBase}/${versionId}/export?format=pdf` : picked?.kind === "file" ? `${p.cvBase}/file` : null;
+  // QA M4: the e-mail step only offers a real PDF (a version exported as PDF, or an imported PDF); a Word file is not offered as PDF.
+  const pdfHref = versionId ? `${p.cvBase}/${versionId}/export?format=pdf` : picked?.kind === "file" && picked.fileType !== "docx" ? `${p.cvBase}/file` : null;
+  const listingHref = detail?.hasApplyLink !== false ? (detail?.applyHref ?? null) : null;
   const email = detail?.applyEmail ?? null;
-  const hasLink = detail?.hasApplyLink !== false;
-  const listingHref = detail?.applyHref ?? null;
+  // QA M7/M9: an address that cannot make a valid link falls back to the listing; a long message is copied, not put in the link.
+  const mail = email ? mailtoHref(email, t.email.subject.replace("{title}", p.job.title), message) : null;
+  // Pedro/Lead: the listing stays the primary whenever the role has a link; the e-mail is the alternative (primary only without a link).
+  const emailPrimary = !!mail && !listingHref;
+  const showEmail = !!mail;
+  void p.emailFirst;
 
-  const record = async () => {
-    if (busy) return;
-    setBusy(true);
-    const key = versionId ? `v:${versionId}` : picked?.kind === "file" ? "file" : null;
-    const r = await startApply({ jobRef: p.job.slug, cvKey: key }).catch(() => null);
-    setBusy(false);
-    if (r?.ok) {
-      p.onOpened({ id: r.id, status: r.status, listingOpenedAt: r.listingOpenedAt, cvVersionId: versionId });
-      p.onOpenChange(false);
-    } else toast.error(r && !r.ok && r.error === "free_limit" ? p.freeLimit : t.error);
-  };
-
-  const showTabs = !!prepRow && !!message;
-  const text = tab === "cv" ? (prepRow?.kind === "FULL" ? (prepRow.cvText ?? "") : "") : message;
+  const showTabs = !!prepRow && !!message && prepRow.kind === "FULL";
+  const text = tab === "cv" && showTabs ? (prepRow?.cvText ?? "") : message;
+  const copyMessage = () => void navigator.clipboard.writeText(message).then(() => toast.success(prepCopy.copied)).catch(() => undefined);
   return (
     <div className="flex flex-col gap-4">
       {showTabs && (
@@ -364,23 +473,25 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
           ]}
         />
       )}
-      {showTabs && text ? (
+      {message && (tab === "message" || showTabs) ? (
         <pre className="v2-prose max-h-64 overflow-y-auto rounded-v2-md bg-v2-surface-2 p-4 font-sans whitespace-pre-wrap text-v2-fg" tabIndex={0}>
           {text}
         </pre>
       ) : null}
       {(!showTabs || tab === "cv") && cvLabel && <p className="v2-body">{t.review.using.replace("{cv}", cvLabel)}</p>}
       <div className="flex flex-wrap gap-2">
-        {showTabs && tab === "message" && (
-          <Button size="sm" variant="secondary" onClick={() => void navigator.clipboard.writeText(message).then(() => toast.success(prepCopy.copied)).catch(() => undefined)}>
+        {message && tab === "message" && (
+          <Button size="sm" variant="secondary" onClick={copyMessage}>
             <Copy aria-hidden /> {prepCopy.copy}
           </Button>
         )}
         {(tab === "cv" || !showTabs) && versionId && (
           <>
-            <Button size="sm" variant="secondary" asChild>
-              <a href={`${p.cvBase}/${versionId}/export?format=pdf`}>{prepCopy.pdf}</a>
-            </Button>
+            {!showEmail && (
+              <Button size="sm" variant="secondary" asChild>
+                <a href={`${p.cvBase}/${versionId}/export?format=pdf`}>{prepCopy.pdf}</a>
+              </Button>
+            )}
             <Button size="sm" variant="secondary" asChild>
               <a href={`${p.cvBase}/${versionId}/export?format=docx`}>{prepCopy.word}</a>
             </Button>
@@ -389,7 +500,7 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
             </Button>
           </>
         )}
-        {(tab === "cv" || !showTabs) && !versionId && picked?.kind === "file" && (
+        {(tab === "cv" || !showTabs) && !versionId && picked?.kind === "file" && !showEmail && (
           <Button size="sm" variant="secondary" asChild>
             <a href={`${p.cvBase}/file`}>
               <Download aria-hidden /> {t.review.download}
@@ -398,28 +509,33 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
         )}
       </div>
 
-      {email ? (
+      {showEmail && mail ? (
         <div className="flex flex-col gap-2">
-          <p className="v2-meta">{t.email.note}</p>
-          <p className="v2-label">{t.email.to.replace("{email}", email)}</p>
-          <p className="v2-body">{t.email.step1}</p>
-          {pdfHref && (
-            <Button variant="secondary" size="sm" className="self-start" asChild>
-              <a href={pdfHref}>
-                <Download aria-hidden /> {t.email.download}
-              </a>
-            </Button>
+          {!emailPrimary && <p className="v2-label">{t.email.orEmail}</p>}
+          <p className="v2-meta">{mail.withBody ? t.email.note : message ? t.email.noteLong : t.email.noteNoMessage}</p>
+          <p className="v2-label">{t.email.to.replace("{email}", email!)}</p>
+          {pdfHref ? (
+            <>
+              <p className="v2-body">{t.email.step1}</p>
+              <Button variant="secondary" size="sm" className="self-start" asChild>
+                <a href={pdfHref}>
+                  <Download aria-hidden /> {t.email.download}
+                </a>
+              </Button>
+            </>
+          ) : (
+            <p className="v2-body">{t.email.step1Own}</p>
           )}
           <p className="v2-body">{t.email.step2}</p>
-          {hasLink && listingHref && (
-            <Button variant="link" className="self-start" asChild>
-              <a href={listingHref} target="_blank" rel="noopener" onClick={() => void record()}>
-                {t.email.orListing}
+          {!emailPrimary && (
+            <Button variant="secondary" size="sm" className="self-start" asChild>
+              <a href={mail.href} onClick={() => record(cvKey)}>
+                <Mail aria-hidden /> {t.email.open}
               </a>
             </Button>
           )}
         </div>
-      ) : hasLink ? (
+      ) : listingHref ? (
         <p className="v2-meta">{t.review.listingNote}</p>
       ) : (
         <p className="v2-meta" role="status">
@@ -428,25 +544,19 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
       )}
 
       <DialogFooter>
-        {p.onBack ? (
-          <Button variant="secondary" onClick={p.onBack}>
-            {t.dialog.back}
-          </Button>
-        ) : (
-          <Button variant="secondary" onClick={() => p.onOpenChange(false)}>
-            {t.dialog.close}
-          </Button>
-        )}
-        {email ? (
+        <Button variant="secondary" onClick={p.onBack}>
+          {t.dialog.back}
+        </Button>
+        {listingHref ? (
           <Button asChild>
-            <a href={mailtoHref(email, t.email.subject.replace("{title}", p.job.title), message)} onClick={() => void record()}>
-              <Mail aria-hidden /> {t.email.open}
+            <a href={listingHref} target="_blank" rel="noopener" onClick={() => record(cvKey)}>
+              <ExternalLink aria-hidden /> {t.review.openListing}
             </a>
           </Button>
-        ) : hasLink && listingHref ? (
+        ) : emailPrimary && mail ? (
           <Button asChild>
-            <a href={listingHref} target="_blank" rel="noopener" onClick={() => void record()}>
-              <ExternalLink aria-hidden /> {t.review.openListing}
+            <a href={mail.href} onClick={() => record(cvKey)}>
+              <Mail aria-hidden /> {t.email.open}
             </a>
           </Button>
         ) : (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiOption, aiUsable, applyReminderDue, applyStage, extractApplyEmail, mailtoHref, prepSteps, rankCvChoices, shouldAskApplied } from "./apply-flow";
+import { aiOption, aiUsable, applyReminderDue, applyStage, cutGraphemes, extractApplyEmail, mailtoHref, MAILTO_MAX, prepSteps, rankCvChoices, shouldAskApplied } from "./apply-flow";
 
 const prep = (o: Partial<{ enabled: boolean; paid: boolean; status: "QUEUED" | "RUNNING" | "READY" | "FAILED" | null; left: number }> = {}) => ({ enabled: true, paid: true, status: null, left: 5, ...o });
 
@@ -40,6 +40,8 @@ describe("applyStage", () => {
     expect(applyStage({ ...base, appStatus: "APPLIED", prepStatus: "READY" })).toBe("applied");
     expect(applyStage({ ...base, appStatus: "INTERVIEW" })).toBe("applied");
     expect(applyStage({ ...base, appStatus: "SAVED" })).toBe("apply");
+    // QA M11: "Já não quero" (Desisti) can apply again
+    expect(applyStage({ ...base, appStatus: "WITHDRAWN" })).toBe("apply");
   });
   it("preparing and review follow the real queue", () => {
     expect(applyStage({ ...base, prepStatus: "QUEUED" })).toBe("preparing");
@@ -140,9 +142,52 @@ describe("extractApplyEmail (conservative, never invented)", () => {
   });
 });
 
+describe("extractApplyEmail · QA false positives (APP-552 QA I2)", () => {
+  it("status, examples and referrals never count", () => {
+    expect(extractApplyEmail("For the status of your application, email support@acme.io.")).toBeNull();
+    expect(extractApplyEmail("Candidates must provide an e-mail like john@gmail.com in the application.")).toBeNull();
+    expect(extractApplyEmail("Refer a friend: send their CV to referrals@acme.io")).toBeNull();
+    expect(extractApplyEmail("Send your CV to support@acme.io or help@acme.io.")).toBeNull();
+    expect(extractApplyEmail("Apply here. Email hello@acme.io with your application questions.")).toBeNull();
+  });
+  it("'e-mail', 'mail' or 'apply' alone are not instructions", () => {
+    expect(extractApplyEmail("Please include your e-mail in the application: jobs@acme.io")).toBeNull();
+    expect(extractApplyEmail("Apply on our site; our mail is office@acme.io and your application matters.")).toBeNull();
+  });
+  it("clear instructions still work, a personal address only with 'send your CV to'", () => {
+    expect(extractApplyEmail("Apply by email at jobs@acme.io.")).toBe("jobs@acme.io");
+    expect(extractApplyEmail("Applications should be sent to hr@acme.io.")).toBe("hr@acme.io");
+    expect(extractApplyEmail("Candidaturas para rh@empresa.pt.")).toBe("rh@empresa.pt");
+    expect(extractApplyEmail("Applicants should email resume/cover letter to resumes@replit.com.")).toBe("resumes@replit.com");
+    expect(extractApplyEmail("Send your CV to maria.recruiter@gmail.com.")).toBe("maria.recruiter@gmail.com");
+    expect(extractApplyEmail("Apply by email at maria@gmail.com.")).toBeNull();
+  });
+  it("malformed or multi-address mailto never throws and never passes", () => {
+    expect(extractApplyEmail("", "mailto:hr%zz@acme.io")).toBeNull();
+    expect(extractApplyEmail("", "mailto:a@acme.io,b@evil.io")).toBeNull();
+  });
+});
+
+describe("mailto safety (QA M7–M9)", () => {
+  it("cuts by graphemes, never half an emoji", () => {
+    const s = "a".repeat(199) + "👩‍💻x";
+    expect(cutGraphemes(s, 200)).toBe("a".repeat(199) + "👩‍💻");
+    expect(() => mailtoHref("jobs@acme.io", s, "")).not.toThrow();
+  });
+  it("one valid address or null", () => {
+    expect(mailtoHref("a@acme.io,b@evil.io", "S", "")).toBeNull();
+    expect(mailtoHref("not an email", "S", "")).toBeNull();
+  });
+  it("a long body is left out so the link is never cut", () => {
+    const r = mailtoHref("jobs@acme.io", "S", "á".repeat(1500));
+    expect(r?.withBody).toBe(false);
+    expect(r!.href.length).toBeLessThanOrEqual(MAILTO_MAX);
+  });
+});
+
 describe("mailtoHref", () => {
   it("encodes subject and body; no body when empty", () => {
-    expect(mailtoHref("jobs@acme.io", "Candidatura: QA", "Olá & obrigado")).toBe("mailto:jobs@acme.io?subject=Candidatura%3A%20QA&body=Ol%C3%A1%20%26%20obrigado");
-    expect(mailtoHref("jobs@acme.io", "S", "  ")).toBe("mailto:jobs@acme.io?subject=S");
+    expect(mailtoHref("jobs@acme.io", "Candidatura: QA", "Olá & obrigado")).toEqual({ href: "mailto:jobs@acme.io?subject=Candidatura%3A%20QA&body=Ol%C3%A1%20%26%20obrigado", withBody: true });
+    expect(mailtoHref("jobs@acme.io", "S", "  ")).toEqual({ href: "mailto:jobs@acme.io?subject=S", withBody: false });
   });
 });

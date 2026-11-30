@@ -13,6 +13,7 @@
  *            now from "Candidatar" and not answered yet → the panel opens with "Já te candidataste?"
  *   later    (APP-552) the trial account answered "Ainda não" 3 days ago on mercor-ai-safety-red-teamer → Hoje shows
  *            "Ainda te queres candidatar a …?"
+ *   consent  (APP-552) the trial account has the AI consent stored (the dialog shows the short line; Definições shows the date)
  *   setup    the free test account (academy.test) gets onboardingStep = 2 (Hoje Grátis with the set-up banner, APP-523);
  *            `done` instead sets it to 5 (onboarding finished)
  * What `up` changed is kept in scripts/ux/.job-panel-state.json (git-ignored) so `down` restores the exact old values.
@@ -100,6 +101,12 @@ try {
         });
         saved[st] = { ref };
         console.log(`${st}: seeded application on ${ref} (trial account).`);
+      } else if (st === "consent") {
+        const t = await db.academyLearner.findFirst({ where: { email: "qa-f1-percurso@example.test" }, select: { id: true, jobPrepConsentAt: true, jobPrepConsentVersion: true } });
+        if (!t) throw new Error("trial test account not found");
+        await db.academyLearner.update({ where: { id: t.id }, data: { jobPrepConsentAt: new Date(), jobPrepConsentVersion: "2026-11-30" } });
+        saved.consent = { id: t.id, at: t.jobPrepConsentAt?.toISOString() ?? null, version: t.jobPrepConsentVersion };
+        console.log("consent: trial account has the AI consent stored.");
       } else if (st === "listing") {
         const row = await db.appSetting.findUnique({ where: { key: "job_prep_enabled" } });
         await db.appSetting.upsert({ where: { key: "job_prep_enabled" }, update: { value: "false" }, create: { key: "job_prep_enabled", value: "false" } });
@@ -126,6 +133,10 @@ try {
       await db.academyLearner.update({ where: { id: saved.setup.id }, data: { onboardingStep: saved.setup.onboardingStep } });
       console.log(`setup: free account onboardingStep restored (${saved.setup.onboardingStep}).`);
     }
+    if (saved.consent) {
+      await db.academyLearner.update({ where: { id: saved.consent.id }, data: { jobPrepConsentAt: saved.consent.at ? new Date(saved.consent.at) : null, jobPrepConsentVersion: saved.consent.version } });
+      console.log("consent: trial account restored.");
+    }
     if (saved.listing) {
       if (saved.listing.value === null) await db.appSetting.deleteMany({ where: { key: "job_prep_enabled" } });
       else await db.appSetting.update({ where: { key: "job_prep_enabled" }, data: { value: saved.listing.value } });
@@ -133,7 +144,7 @@ try {
     }
     if (existsSync(STATE)) unlinkSync(STATE);
   } else {
-    console.error("Usage: job-panel-states.mjs up [running] [pro] [listing] [ask] [later] [setup|done] [--running <jobRef>] | down");
+    console.error("Usage: job-panel-states.mjs up [running] [pro] [listing] [ask] [later] [consent] [setup|done] [--running <jobRef>] | down");
     process.exitCode = 1;
   }
 } finally {

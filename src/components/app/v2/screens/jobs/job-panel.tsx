@@ -32,7 +32,9 @@ import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import { useJobPrep, type JobPrepState } from "./use-job-prep";
 import { TrialDialog } from "./job-panel-dialogs";
-import { ApplyDialog, type ApplyStep } from "./apply-dialog";
+import { ApplyDialog, type ApplyStep, type OpenedApp } from "./apply-dialog";
+import { createReturnWatch } from "./return-watch";
+import { startApply } from "@/app/actions/app-apply";
 import { aiOption, applyStage, shouldAskApplied, type ApplyStage } from "@/lib/app/apply-flow";
 import type { ApplyData } from "@/lib/app/apply-data";
 import { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
@@ -226,18 +228,12 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   const stage: ApplyStage = applyStage({ data: data.state, prepLoading: paid && prep === undefined && data.state === "ok", prepStatus: prep?.prep?.status, appStatus: app?.status ?? status });
   // "Já te candidataste?": on opening the panel (the listing was opened earlier), or when the person comes back to the App
   // after opening it here (visibility/focus after leaving). Never twice in a row: an answer after the last opening ends it.
-  const armed = React.useRef(false);
-  const left = React.useRef(false);
+  // QA I1: armed synchronously in the click (before the server answers), so a tab switch while it records is not lost.
+  const [watch] = React.useState(createReturnWatch);
   React.useEffect(() => {
-    const away = () => {
-      if (armed.current) left.current = true;
-    };
+    const away = () => watch.away();
     const back = () => {
-      if (armed.current && left.current && document.visibilityState === "visible") {
-        armed.current = false;
-        left.current = false;
-        setAsking(true);
-      }
+      if (document.visibilityState === "visible" && watch.back()) setAsking(true);
     };
     const vis = () => (document.visibilityState === "hidden" ? away() : back());
     document.addEventListener("visibilitychange", vis);
@@ -248,7 +244,26 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
       window.removeEventListener("blur", away);
       window.removeEventListener("focus", back);
     };
-  }, []);
+  }, [watch]);
+  // The listing or the e-mail was recorded (startApply): the role is on the board with the CV chosen.
+  const opened = (a: OpenedApp) => {
+    setApp((cur) => ({ id: a.id, status: a.status, cvVersionId: a.cvVersionId, cvChoice: a.cvChoice, listingOpenedAt: a.listingOpenedAt, applyAskedAt: cur?.applyAskedAt ?? null }));
+    if (status !== a.status) {
+      setStatus(a.status);
+      onStatus(job.slug, a.status);
+    }
+  };
+  // QA I4: the direct "Anúncio" also records the application (with the suggested CV) and arms the question; still 1 tap.
+  const openDirect = () => {
+    if (!canEdit) return;
+    watch.arm();
+    void startApply({ jobRef: job.slug, cvKey: applyData?.cvs[0]?.key ?? null })
+      .catch(() => null)
+      .then((r) => {
+        if (r?.ok) opened({ id: r.id, status: r.status, listingOpenedAt: r.listingOpenedAt, cvVersionId: r.cvVersionId, cvChoice: r.cvChoice });
+        else watch.disarm();
+      });
+  };
   const askRef = React.useRef<HTMLParagraphElement>(null);
   React.useEffect(() => {
     if (asking) restoreFocusSoon(() => askRef.current);
@@ -337,7 +352,8 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
         setApp((a) => (a ? { ...a, status: "SAVED" } : a));
         onStatus(job.slug, "SAVED");
       },
-      message: ac.ask.yesToast,
+      // QA I3: the toast names the CV only when one is linked.
+      message: app?.cvChoice === "version" || (!app?.cvChoice && app?.cvVersionId) ? ac.ask.yesToast : app?.cvChoice === "file" ? ac.ask.yesToastFile : ac.ask.yesToastPlain,
       undoneMessage: ac.ask.undone,
       errorMessage: ac.error,
       focusAfter: () => applyBtnRef.current,
@@ -467,7 +483,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
               <h3 id="jp-prep" className="v2-heading">
                 {t.prepTitle}
               </h3>
-              <PrepResult c={prepCopy} t={t} prep={prep.prep} cvBase={cvBase} />
+              <PrepResult c={prepCopy} t={t} prep={prep.prep} cvBase={cvBase} usingLabel={prep.prep.kind === "MESSAGE" ? ac.review.using.replace("{cv}", applyData?.cvs.find((x) => x.id === prep.prep?.sourceVersionId)?.label ?? ac.review.noCv) : null} />
             </section>
           )}
 
@@ -567,7 +583,8 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
             (status ? (
               <Button asChild variant="secondary" className="flex-1">
                 <Link href={appsHref} ref={savedLinkRef}>
-                  <BookmarkCheck aria-hidden /> {status === "SAVED" ? t.saved : appsCopy.status[status as keyof typeof appsCopy.status] ?? t.saved}
+                  {/* QA M11: Desisti is not a done state: no check icon. */}
+                  {status === "WITHDRAWN" ? <Bookmark aria-hidden /> : <BookmarkCheck aria-hidden />} {status === "SAVED" ? t.saved : appsCopy.status[status as keyof typeof appsCopy.status] ?? t.saved}
                 </Link>
               </Button>
             ) : (
@@ -578,7 +595,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
           {(
             listingHref ? (
               <Button asChild variant="secondary" className="flex-1">
-                <a href={listingHref} target="_blank" rel="noopener">
+                <a href={listingHref} target="_blank" rel="noopener" onClick={openDirect}>
                   <ExternalLink aria-hidden /> {t.listing}
                 </a>
               </Button>
@@ -636,15 +653,10 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
             else nav.push(billingHref);
           }}
           onRequested={() => void reload()}
-          onOpened={(a) => {
-            setApp((cur) => ({ id: a.id, status: cur?.status ?? a.status, cvVersionId: a.cvVersionId ?? cur?.cvVersionId ?? null, listingOpenedAt: a.listingOpenedAt, applyAskedAt: cur?.applyAskedAt ?? null }));
-            if (!status) {
-              setStatus("SAVED");
-              onStatus(job.slug, "SAVED");
-            }
-            armed.current = true;
-            left.current = false;
-          }}
+          consentHref={`${appPath(l, "/settings")}#ai`}
+          onOpening={() => watch.arm()}
+          onOpenFailed={() => watch.disarm()}
+          onOpened={opened}
           onMarkApplied={() => {
             setApplyOpen(false);
             void markApplied();
@@ -769,7 +781,7 @@ function Description({ markdown, more, less, newTab }: { markdown: string; more:
 type PrepRow = NonNullable<NonNullable<ReturnType<typeof useJobPrep>["state"]>["prep"]>;
 
 /** "A tua preparação": being prepared, or the message and the CV with Copiar, PDF, Word and Editar CV. */
-function PrepResult({ c, t, prep, cvBase }: { c: PrepC; t: C["v2"]["panel"]; prep: PrepRow; cvBase: string }) {
+function PrepResult({ c, t, prep, cvBase, usingLabel }: { c: PrepC; t: C["v2"]["panel"]; prep: PrepRow; cvBase: string; usingLabel: string | null }) {
   const [tab, setTab] = React.useState<"message" | "cv">("message");
   if (prep.status === "QUEUED" || prep.status === "RUNNING") {
     return (
@@ -785,10 +797,13 @@ function PrepResult({ c, t, prep, cvBase }: { c: PrepC; t: C["v2"]["panel"]; pre
       </div>
     );
   }
-  const text = tab === "cv" ? (prep.cvText ?? "") : (prep.message ?? "");
+  // APP-552 QA M6: a message-only preparation shows only the message (the person's own CV was not touched).
+  const messageOnly = prep.kind === "MESSAGE";
+  const text = tab === "cv" && !messageOnly ? (prep.cvText ?? "") : (prep.message ?? "");
   return (
     <div className="flex flex-col gap-3">
-      <Segmented
+      {usingLabel && <p className="v2-meta">{usingLabel}</p>}
+      {!messageOnly && <Segmented
         ariaLabel={t.prepTitle}
         value={tab}
         onChange={setTab}
@@ -797,7 +812,7 @@ function PrepResult({ c, t, prep, cvBase }: { c: PrepC; t: C["v2"]["panel"]; pre
           { value: "message", label: c.messageTab },
           { value: "cv", label: c.cvTab },
         ]}
-      />
+      />}
       <pre className="v2-prose max-h-96 overflow-y-auto rounded-v2-md bg-v2-surface-2 p-4 font-sans whitespace-pre-wrap text-v2-fg" tabIndex={0}>
         {text}
       </pre>
@@ -814,7 +829,7 @@ function PrepResult({ c, t, prep, cvBase }: { c: PrepC; t: C["v2"]["panel"]; pre
         >
           <Copy aria-hidden /> {c.copy}
         </Button>
-        {tab === "cv" && prep.versionId && (
+        {tab === "cv" && !messageOnly && prep.versionId && (
           <>
             <Button size="sm" variant="secondary" asChild>
               <a href={`${cvBase}/${prep.versionId}/export?format=pdf`}>{c.pdf}</a>

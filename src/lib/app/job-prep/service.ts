@@ -23,7 +23,7 @@ import { sendOwnerAlert } from "@/lib/cv/emails";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
-import { JOB_PREP_COUNTED, MAX_ATTEMPTS, NOTE_MAX_CHARS, jobPrepAllowance, prepKind, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
+import { JOB_PREP_COUNTED, MAX_ATTEMPTS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, prepKind, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, jobPrepConfigured } from "./ai";
 
 /**
@@ -35,7 +35,7 @@ const asDate = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
 const LEASE_MS = 5 * 60_000;
 const JOB_TEXT_MAX = 12_000;
 
-export type JobPrepError = "disabled" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid";
+export type JobPrepError = "disabled" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "consent";
 
 /** Allowance for the panel: how many are left and the limit (trial: total of the free week; paid: this week). */
 export async function jobPrepUsage(accountId: string, ent: Entitlement, now: Date) {
@@ -186,6 +186,8 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
   const fail = (error: string) => appDb().jobPrep.update({ where: { id: row.id }, data: { status: "FAILED", error, leaseUntil: null, finishedAt: new Date() } });
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
   if (!acc || acc.deletedAt || !getEntitlement(acc, now).paid) return void (await fail("plan_changed")), null;
+  // APP-552: nothing goes to the AI provider without the account's stored consent (withdrawn or an older text → stops here).
+  if (!hasJobPrepConsent(acc)) return void (await fail("no_consent")), null;
   const src = await appDb().cvVersion.findFirst({ where: { id: row.versionId, accountId: row.accountId } });
   const parsed = src ? cvDocSchema.safeParse(src.doc) : null;
   const source = parsed?.success ? (parsed.data as CvDoc) : null;
@@ -367,6 +369,7 @@ export const prepSourceVersions = (accountId: string) =>
 
 /** Rows in the jobs list that have a preparation (any status but failed), for the "Prepared" filter and the dot. */
 export async function preparedRefs(accountId: string) {
-  const rows = await appDb().jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED } }, select: { jobRef: true, status: true } });
-  return Object.fromEntries(rows.map((r) => [r.jobRef, r.status as JobPrepStatus]));
+  const rows = await appDb().jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED } }, select: { jobRef: true, status: true, kind: true } });
+  // APP-552 QA M6: a ready message-only preparation reads "READY_MESSAGE", so the list never says "CV + mensagem".
+  return Object.fromEntries(rows.map((r) => [r.jobRef, r.status === "READY" && prepKind(r.kind) === "MESSAGE" ? "READY_MESSAGE" : (r.status as JobPrepStatus)])) as Record<string, JobPrepStatus | "READY_MESSAGE">;
 }

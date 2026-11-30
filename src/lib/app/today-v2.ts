@@ -30,7 +30,7 @@ import { dayPart, daysBetween, eventInProgress, isLiveEvent, localHour, nextLive
 import type { TodayData } from "@/components/app/v2/screens/today/today-screen";
 import { applyReminderDue } from "@/lib/app/apply-flow";
 import { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
-import { loadJobDetail } from "@/lib/app/job-detail";
+import { openJobRefs } from "@/lib/app/job-detail";
 import type { getEntitlement } from "@/lib/app/entitlements";
 
 const DAY = 86_400_000;
@@ -83,7 +83,7 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
     appDb().jobPrep.findMany({
       where: { accountId: account.id, status: "READY", finishedAt: { gte: new Date(now.getTime() - 14 * DAY) } },
       orderBy: { finishedAt: "desc" },
-      select: { id: true, jobRef: true, jobTitle: true, company: true, finishedAt: true },
+      select: { id: true, jobRef: true, jobTitle: true, company: true, finishedAt: true, kind: true },
       take: 20,
     }),
     // APP-544: goal and start from the wizard (Hoje line and the "candidata-te esta semana" task).
@@ -165,13 +165,14 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
   }
 
   // 3b. APP-552 · "Ainda não" to "Já te candidataste?" 2 days ago: once per role, gone when the role closes.
-  const later = apps.filter((a) => a.jobSlug && applyReminderDue(a, now)).slice(0, 5);
+  // QA M15: closed roles are left out before the 5-row cap, with one light query per source.
+  const due = apps.filter((a) => a.jobSlug && applyReminderDue(a, now));
+  const openRefs = due.length ? await openJobRefs(due.map((a) => a.jobSlug!), { early: ent.paid }).catch(() => new Set<string>()) : new Set<string>();
+  const later = due.filter((a) => openRefs.has(a.jobSlug!)).slice(0, 5);
   const laterRefs = new Set(later.map((a) => a.jobSlug));
   if (later.length) {
     const ac = APPLY_V2_COPY[l];
-    const open = await Promise.all(later.map((a) => loadJobDetail(a.jobSlug!, l, { early: ent.paid }).then((d) => !!d).catch(() => false)));
-    later.forEach((a, i) => {
-      if (!open[i]) return;
+    for (const a of later) {
       const opened = a.listingOpenedAt ?? a.applyLaterAt!;
       tasks.push({
         id: `later-${a.id}`,
@@ -183,7 +184,7 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
         href: jobHref(a.jobSlug!),
         applyLater: { appId: a.id, applied: ac.today.applied, drop: ac.today.drop, appliedToast: ac.today.appliedToast, dropToast: ac.today.dropToast, undone: ac.today.undone, error: ac.error },
       });
-    });
+    }
   }
 
   // 4. AI preparation ready and not applied yet (no application past SAVED for that job).
@@ -197,7 +198,8 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
       kind: "prep",
       at: (p.finishedAt ?? now).toISOString(),
       title: fill(t.prep, { job: p.jobTitle }),
-      meta: fill(t.prepMeta, { company: p.company }),
+      // APP-552 QA M6: a message-only preparation says "Mensagem", never "CV e mensagem".
+      meta: fill(p.kind === "MESSAGE" ? t.prepMetaMessage : t.prepMeta, { company: p.company }),
       action: t.prepCta,
       href: jobHref(p.jobRef),
     });

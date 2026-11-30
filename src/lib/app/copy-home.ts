@@ -46,7 +46,7 @@ type C = {
       interview: string; test: string; eventMeta: string; eventNow: string; eventCta: string;
       reminderMeta: string; reminderAllDay: string; reminderOverdue: string; reminderCta: string;
       followup: string; followupMeta: string; followupCta: string;
-      prep: string; prepMeta: string; prepCta: string;
+      prep: string; prepMeta: string; prepMetaMessage: string; prepCta: string;
       hours: string; hoursMeta: [string, string]; hoursCta: string;
       picks: string; picksMeta: string; picksCta: string;
       setup: string; setupMeta: string; setupCta: string;
@@ -95,7 +95,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
         interview: "Interview: {job}", test: "Test: {job}", eventMeta: "{company} · today, {time}", eventNow: "{company} · now", eventCta: "Open",
         reminderMeta: "Reminder · {time}", reminderAllDay: "all day", reminderOverdue: "overdue", reminderCta: "Open",
         followup: "Follow-up: {job}", followupMeta: "{company} · applied {n} days ago, no reply", followupCta: "Open",
-        prep: "Your preparation for {job} is ready", prepMeta: "CV and message · {company}", prepCta: "Open",
+        prep: "Your preparation for {job} is ready", prepMeta: "CV and message · {company}", prepMetaMessage: "Message · {company}", prepCta: "Open",
         hours: "Log today's hours", hoursMeta: ["{n} active job · one line is enough", "{n} active jobs · one line is enough"], hoursCta: "Log",
         picks: "Your picks for this week are in", picksMeta: "{n} roles that fit you", picksCta: "Open",
         setup: "Finish setting up", setupMeta: "Step {n} of {total} · your goal, your CV, what you look for and where you can work", setupCta: "Continue",
@@ -135,7 +135,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
         interview: "Entrevista: {job}", test: "Teste: {job}", eventMeta: "{company} · hoje, {time}", eventNow: "{company} · agora", eventCta: "Abrir",
         reminderMeta: "Lembrete · {time}", reminderAllDay: "o dia todo", reminderOverdue: "em atraso", reminderCta: "Abrir",
         followup: "Seguimento: {job}", followupMeta: "{company} · candidatura há {n} dias sem resposta", followupCta: "Abrir",
-        prep: "A preparação para {job} está pronta", prepMeta: "CV e mensagem · {company}", prepCta: "Abrir",
+        prep: "A preparação para {job} está pronta", prepMeta: "CV e mensagem · {company}", prepMetaMessage: "Mensagem · {company}", prepCta: "Abrir",
         hours: "Regista as horas de hoje", hoursMeta: ["{n} trabalho ativo · basta uma linha", "{n} trabalhos ativos · basta uma linha"], hoursCta: "Registar",
         picks: "Já chegaram as tuas vagas da semana", picksMeta: "{n} vagas que servem ao teu perfil", picksCta: "Abrir",
         setup: "Termina a configuração", setupMeta: "Passo {n} de {total} · o teu objetivo, o CV, o que procuras e onde podes trabalhar", setupCta: "Continuar",
@@ -175,7 +175,7 @@ export const HOME_COPY: Record<AppLocale, C> = {
         interview: "Entrevista: {job}", test: "Prueba: {job}", eventMeta: "{company} · hoy, {time}", eventNow: "{company} · ahora", eventCta: "Abrir",
         reminderMeta: "Recordatorio · {time}", reminderAllDay: "todo el día", reminderOverdue: "atrasado", reminderCta: "Abrir",
         followup: "Seguimiento: {job}", followupMeta: "{company} · candidatura hace {n} días sin respuesta", followupCta: "Abrir",
-        prep: "La preparación para {job} está lista", prepMeta: "CV y mensaje · {company}", prepCta: "Abrir",
+        prep: "La preparación para {job} está lista", prepMeta: "CV y mensaje · {company}", prepMetaMessage: "Mensaje · {company}", prepCta: "Abrir",
         hours: "Registra las horas de hoy", hoursMeta: ["{n} trabajo activo · basta una línea", "{n} trabajos activos · basta una línea"], hoursCta: "Registrar",
         picks: "Ya llegaron tus ofertas de la semana", picksMeta: "{n} ofertas que encajan contigo", picksCta: "Abrir",
         setup: "Termina la configuración", setupMeta: "Paso {n} de {total} · tu objetivo, tu CV, qué buscas y dónde puedes trabajar", setupCta: "Continuar",

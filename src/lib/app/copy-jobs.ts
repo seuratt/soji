@@ -10,7 +10,7 @@ type C = {
   filter: { all: string; ok: string; check: string; no: string; new: string; match: string; tech: string; prepared: string };
   /** APP-549: "world" = Worldwide hybrid / on-site roles. */
   source: { tech: string; world: string };
-  prep: { ready: string; running: string };
+  prep: { ready: string; readyMessage: string; running: string };
   fitWord: { high: string; good: string; fair: string };
   hideNo: string;
   more: string;
@@ -206,7 +206,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     introAll: "AI roles on SOJI, tech and startup roles, and jobs around the world. Open one to apply with a CV you have or one the AI tailors to the role.",
     search: "Search title or company…",
     filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "For you", tech: "Tech & Startups", prepared: "Prepared" },
-    prep: { ready: "CV + message ready", running: "Preparing…" },
+    prep: { ready: "CV + message ready", readyMessage: "Message ready", running: "Preparing…" },
     fitWord: { high: "Strong fit", good: "Good fit", fair: "Partial fit" },
     source: { tech: "Tech & Startups", world: "Worldwide" },
     hideNo: "Hide the ones I cannot apply to",
@@ -385,7 +385,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     introAll: "Vagas IA da SOJI, de empresas tech e startups e pelo mundo. Abre uma para te candidatares com um CV que já tens ou ajustado pela IA.",
     search: "Procurar título ou empresa…",
     filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
-    prep: { ready: "CV + mensagem prontos", running: "A preparar…" },
+    prep: { ready: "CV + mensagem prontos", readyMessage: "Mensagem pronta", running: "A preparar…" },
     fitWord: { high: "Muito compatível", good: "Compatível", fair: "Em parte" },
     source: { tech: "Tech & Startups", world: "Pelo mundo" },
     hideNo: "Esconder as que não posso",
@@ -564,7 +564,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     introAll: "Empleos IA de SOJI, de empresas tech y startups y por el mundo. Abre uno para postularte con un CV que ya tienes o uno ajustado por la IA.",
     search: "Buscar título o empresa…",
     filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
-    prep: { ready: "CV + mensaje listos", running: "Preparando…" },
+    prep: { ready: "CV + mensaje listos", readyMessage: "Mensaje listo", running: "Preparando…" },
     fitWord: { high: "Muy compatible", good: "Compatible", fair: "En parte" },
     source: { tech: "Tech & Startups", world: "Por el mundo" },
     hideNo: "Ocultar las que no puedo",

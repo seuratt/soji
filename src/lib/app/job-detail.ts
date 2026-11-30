@@ -5,6 +5,8 @@ import { parseTechRowSlug, techLocation } from "./tech-feed";
 import { getWorldRole, parseWorldRowSlug, worldPlace } from "./world-feed";
 import { readFacts, type JobFacts } from "@/lib/jobs/facts";
 import { extractApplyEmail } from "./apply-flow";
+import { prisma } from "@/lib/prisma";
+import { wdb, worldEnabled } from "@/lib/world/db";
 
 /** What the App's job panel shows (audit 2026-11-25, step 2). Plain data, no AI; the eligibility comes from the list row. */
 export type JobDetail = {
@@ -151,4 +153,35 @@ export async function loadJobPanel(slug: string, locale: string, opts: { early: 
   const job = clean ? await getJobBySlug(clean, locale) : null;
   if (!job || job.active || (job.earlyUntil && !opts.early)) return { missing: true };
   return { closed: { slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, closedAt: (job.expiresAt ?? job.updatedAt ?? null)?.toISOString() ?? null } };
+}
+
+/**
+ * APP-552 QA M15 · which of these role refs are still open, with light selects (no description, no translations). For Hoje's
+ * "Ainda te queres candidatar a …?" reminders. Early-access SOJI roles count as open for paid plans only, like the list.
+ */
+export async function openJobRefs(refs: string[], opts: { early: boolean }): Promise<Set<string>> {
+  const out = new Set<string>();
+  const soji: string[] = [];
+  const tech = new Map<string, string>();
+  const world = new Map<string, string>();
+  for (const r of refs) {
+    const w = parseWorldRowSlug(r);
+    const t = w ? null : parseTechRowSlug(r);
+    if (w) world.set(w, r);
+    else if (t) tech.set(t, r);
+    else {
+      const s = entrySlug(r);
+      if (s) soji.push(s);
+    }
+  }
+  const now = new Date();
+  const [sojiRows, techRows, worldRows] = await Promise.all([
+    soji.length ? prisma.job.findMany({ where: { slug: { in: soji }, active: true }, select: { slug: true, publicAt: true } }) : Promise.resolve([]),
+    tech.size ? prisma.techJob.findMany({ where: { slug: { in: [...tech.keys()] }, closedAt: null }, select: { slug: true } }) : Promise.resolve([]),
+    world.size && worldEnabled() ? wdb().worldJob.findMany({ where: { slug: { in: [...world.keys()] }, closedAt: null, techSlug: null }, select: { slug: true } }).catch(() => []) : Promise.resolve([]),
+  ]);
+  for (const j of sojiRows) if (opts.early || !j.publicAt || j.publicAt <= now) out.add(j.slug);
+  for (const t of techRows) out.add(tech.get(t.slug)!);
+  for (const w of worldRows) out.add(world.get(w.slug)!);
+  return out;
 }

@@ -41,7 +41,8 @@ export function aiOption(o: { paid: boolean; elig: CanApply["status"] | null; pr
 export const aiUsable = (k: AiOptionKind) => k === "ok" || k === "check" || k === "retry";
 
 /** Application stages after "Guardada": the role is already applied to (or further), so the footer shows that state. */
-export const APPLIED_STAGES = ["APPLIED", "TEST", "INTERVIEW", "OFFER", "WORKING", "REJECTED", "NO_REPLY", "WITHDRAWN"] as const;
+/** WITHDRAWN ("Já não quero" / Desisti) is not here: the person can still apply again (QA M11). */
+export const APPLIED_STAGES = ["APPLIED", "TEST", "INTERVIEW", "OFFER", "WORKING", "REJECTED", "NO_REPLY"] as const;
 
 /** Where the panel's "Candidatar" stands. */
 export type ApplyStage =
@@ -122,6 +123,8 @@ export type CvChoice = {
   forThisJob: boolean;
   /** Prepared for another role: listed, but only suggested when nothing else exists. */
   forOtherJob?: boolean;
+  /** Imported file only: "pdf" or "docx" (the e-mail step only offers a real PDF). */
+  fileType?: "pdf" | "docx";
   /** The one we suggest: prepared for this role, else the best score, else the newest (a CV made for another role last). */
   best: boolean;
 };
@@ -139,37 +142,67 @@ export function rankCvChoices(list: Omit<CvChoice, "best">[]): CvChoice[] {
   return [{ ...pick, best: true }, ...byDate.filter((c) => c.key !== pick.key).map((c) => ({ ...c, best: false }))];
 }
 
-// ——— Apply by e-mail (Pedro 30/11, item 11) ———
+// ——— Apply by e-mail (Pedro 30/11, item 11; tightened after QA I2) ———
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}/g;
-/** A verb that sends something (en/pt/es/fr/de/it) … */
-const SEND_RE = /\b(send|sending|e-?mail|mail|submit|forward|write to|apply|env[ií][ae]\w*|mand[ae]\w*|remet\w*|submet\w*|candidat[ae]\w*|postula\w*|envoy\w*|schick\w*|send\w*|bewerb\w*|invia\w*|candida\w*)\b/i;
-/** … and the thing sent: an application, a CV, a cover letter. */
-const DOC_RE = /\b(cv|c\.v\.|resume|résumé|curr[ií]cul\w*|cover letter|application|applications|candidatura|candidature|solicitud|lettre de motivation|lebenslauf|bewerbung\w*|portfolio)\b/i;
-/** Sentences that mention an e-mail for something other than applying. */
-const NOT_APPLY_RE = /accommodat|error|did not receive|didn.t receive|trouble|difficult|technical issue|besoin d.aide|\baide\b|\bhelp\b|ayuda|ajuda|accessib|disabilit|adjustment|assistance|privacy|data protection|gdpr|personal data|unsubscribe|fraud|scam|phishing|question|queries|query|inquir|agenc|press|media|partnership|sales@|billing|invoice|complain|report|dados pessoais|privacidade|dúvidas|duvidas|preguntas|datos personales/i;
-const NOT_APPLY_LOCAL = /^(no-?reply|do-?not-?reply|privacy|dpo|gdpr|legal|abuse|security|unsubscribe|press|media|sales|billing|accommodations?|accessibility)$/i;
+const ONE_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}$/;
+/**
+ * Clear instructions to send the application itself: a send verb with the CV / résumé / application as its object
+ * ("send your CV to", "email your resume to", "envia o teu CV para", "envía tu CV a", "schicke deine Bewerbung").
+ * "e-mail", "mail" or "apply" alone never count.
+ */
+const STRONG_RE = [
+  /\b(send|submit|forward|e-?mail|mail)\s+(us\s+|over\s+)?(a\s+copy\s+of\s+)?((your|a|an|the)\s+)?((updated|full|detailed|current)\s+)?(cv|c\.v\.|resume|résumé|application|cover letter)s?\b/i,
+  /\b(envi[ae]\w*|mand[ae]\w*|remet[ae]\w*)\s+((o|a)\s+)?((teu|tua|seu|sua|vosso|vossa)\s+)?(cv|curr[ií]cul\w*|candidatura)\b/i,
+  /\b(env[ií][ae]\w*|mand[ae]\w*|remit[ae]\w*)\s+((tu|su|el|la)\s+)?(cv|curr[ií]cul\w*|candidatura|solicitud)\b/i,
+  /\b(envoy\w*|adress\w*)\s+(votre|ton|un)\s+(cv|candidature)\b/i,
+  /\b(schick\w*|sende\w*|send\w*)\s+(uns\s+)?(deine|ihre|deinen|ihren)\s+(lebenslauf|bewerbung\w*)/i,
+];
+/** Other clear forms, without a personal (gmail, outlook…) address: "apply by e-mail", "applications should be sent to", "candidaturas para". */
+const CLEAR_RE = [
+  /\bapply\s+(by|via)\s+e-?mail\b/i,
+  /\b(applications?|cvs?|resumes?)\s+((should|can|must|may)\s+)?(be\s+)?(sent|submitted|forwarded|e-?mailed)\s+to\b/i,
+  /\bcandidaturas?\s+(para|por\s+e-?mail)\b/i,
+  /\bpostula(r|te|ción)?\s+(por|vía)\s+(correo|e-?mail)\b/i,
+  /\bbewerbung\w*[^.]*\be-?mail\s+an\b/i,
+];
+/** Sentences that mention an address for something other than applying (status, support, referrals, examples…). */
+const NOT_APPLY_RE = /accommodat|error|did not receive|didn.t receive|trouble|difficult|technical issue|besoin d.aide|\baide\b|\bhelp\b|ayuda|ajuda|accessib|disabilit|adjustment|assistance|privacy|data protection|gdpr|personal data|unsubscribe|fraud|scam|phishing|question|queries|query|inquir|agenc|press|media|partnership|sales@|billing|invoice|complain|report|dados pessoais|privacidade|dúvidas|duvidas|preguntas|datos personales|status|support|refer|friend|recommend|\blike\b|e\.g\.|for example|such as|por exemplo|por ejemplo|\btheir\b/i;
+const NOT_APPLY_LOCAL = /^(no-?reply|do-?not-?reply|privacy|dpo|gdpr|legal|abuse|security|unsubscribe|press|media|sales|billing|accommodations?|accessibility|support|help|helpdesk|referrals?|refer|hello)$/i;
 const PLACEHOLDER_DOMAIN = /(^|\.)(example\.(com|org|net)|test|invalid|localhost|domain\.com|email\.com|company\.com|yourcompany\.com)$/i;
+const PERSONAL_DOMAIN = /^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|gmx|mail|yandex)\.[a-z.]+$/i;
 
-function cleanAddress(raw: string): string | null {
-  const a = raw.replace(/[.,;:]+$/, "").toLowerCase();
+function cleanAddress(raw: string, personalOk: boolean): string | null {
+  const a = raw.trim().replace(/[.,;:]+$/, "").toLowerCase();
+  if (!ONE_EMAIL.test(a)) return null;
   const [local, domain] = a.split("@");
   if (!local || !domain || NOT_APPLY_LOCAL.test(local) || PLACEHOLDER_DOMAIN.test(domain)) return null;
   if (/\.(png|jpe?g|gif|svg|webp)$/i.test(domain)) return null;
+  if (!personalOk && PERSONAL_DOMAIN.test(domain)) return null;
   return a;
+}
+
+function decodeSafe(x: string): string | null {
+  try {
+    return decodeURIComponent(x);
+  } catch {
+    return null;
+  }
 }
 
 /**
  * The address the ad asks applications to be sent to, extracted conservatively (never invented):
- * - the apply link itself is `mailto:` → that address;
- * - otherwise one address in the ad, in a sentence that asks to send an application / CV (send verb + document), and that
- *   is not about accommodations, privacy, questions or agencies;
- * - two different candidate addresses → null (ambiguous).
+ * - the apply link itself is `mailto:` with exactly one address → that address;
+ * - otherwise one address in the ad, in a sentence with a clear application instruction (`STRONG_RE` / `CLEAR_RE`), not
+ *   about status, support, referrals, accommodations, privacy, questions, agencies or examples; a personal address
+ *   (gmail, outlook…) only with a strong "send your CV to";
+ * - two different candidate addresses → null (ambiguous). Malformed input never throws.
  */
 export function extractApplyEmail(text: string | null | undefined, applyUrl?: string | null): string | null {
   const mailto = applyUrl?.trim().match(/^mailto:([^?]+)/i);
   if (mailto) {
-    const a = cleanAddress(decodeURIComponent(mailto[1]!));
+    const raw = decodeSafe(mailto[1]!);
+    const a = raw && !/[,;]/.test(raw) ? cleanAddress(raw, true) : null;
     if (a) return a;
   }
   if (!text) return null;
@@ -181,18 +214,38 @@ export function extractApplyEmail(text: string | null | undefined, applyUrl?: st
     if (!hits) continue;
     if (NOT_APPLY_RE.test(sentence)) continue;
     const words = sentence.replace(EMAIL_RE, " ");
-    if (!SEND_RE.test(words) || !DOC_RE.test(words)) continue;
+    const strong = STRONG_RE.some((re) => re.test(words));
+    if (!strong && !CLEAR_RE.some((re) => re.test(words))) continue;
     for (const h of hits) {
-      const a = cleanAddress(h);
+      const a = cleanAddress(h, strong);
       if (a) found.add(a);
     }
   }
   return found.size === 1 ? [...found][0]! : null;
 }
 
-/** mailto: with subject and body. The CV cannot travel in a mailto link: the flow downloads the PDF beside it. */
-export function mailtoHref(to: string, subject: string, body: string): string {
-  const q = [`subject=${encodeURIComponent(subject.slice(0, 200))}`];
-  if (body.trim()) q.push(`body=${encodeURIComponent(body.slice(0, 1800))}`);
-  return `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}?${q.join("&")}`;
+/** The first `n` characters a person sees (grapheme clusters: never half an emoji). */
+export function cutGraphemes(s: string, n: number): string {
+  const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment: (x: string) => Iterable<{ segment: string }> } }).Segmenter;
+  const parts = Seg ? Array.from(new Seg(undefined, { granularity: "grapheme" }).segment(s), (x) => x.segment) : Array.from(s);
+  return parts.length <= n ? s : parts.slice(0, n).join("");
+}
+
+/** Above this the mail app may cut the link (Windows ~2k): the body is left out and the person copies the message. */
+export const MAILTO_MAX = 1900;
+
+/**
+ * mailto: with subject and body, or null when the address is not one valid address (the flow then falls back to the
+ * listing). The CV cannot travel in a mailto link: the flow downloads the PDF beside it. A long body is left out
+ * (`withBody: false`) so the link never gets cut.
+ */
+export function mailtoHref(to: string, subject: string, body: string): { href: string; withBody: boolean } | null {
+  try {
+    if (!ONE_EMAIL.test(to)) return null;
+    const head = `mailto:${to}?subject=${encodeURIComponent(cutGraphemes(subject, 200))}`;
+    const full = body.trim() ? `${head}&body=${encodeURIComponent(cutGraphemes(body, 1800))}` : head;
+    return full.length <= MAILTO_MAX ? { href: full, withBody: !!body.trim() } : { href: head, withBody: false };
+  } catch {
+    return null;
+  }
 }

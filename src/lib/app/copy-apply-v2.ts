@@ -37,6 +37,7 @@ type C = {
     aiMessage: string;
     aiMessageDesc: string;
     aiMessageFile: string;
+    aiMessageTaken: string;
     continue: string;
     prepare: string;
   };
@@ -66,14 +67,18 @@ type C = {
     to: string;
     subject: string;
     step1: string;
+    step1Own: string;
     step2: string;
     download: string;
     open: string;
     note: string;
-    orListing: string;
+    noteLong: string;
+    noteNoMessage: string;
+    orEmail: string;
   };
-  ask: { question: string; yes: string; no: string; yesToast: string; undone: string; noToast: string };
+  ask: { question: string; yes: string; no: string; yesToast: string; yesToastFile: string; yesToastPlain: string; undone: string; noToast: string };
   today: { title: string; meta: string; applied: string; drop: string; open: string; appliedToast: string; dropToast: string; undone: string };
+  consent: { short: string; manage: string; title: string; given: string; none: string; withdraw: string; withdrawn: string; restored: string };
   error: string;
 };
 
@@ -109,6 +114,7 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       aiMessage: "Also write the message with AI",
       aiMessageDesc: "Uses 1 preparation",
       aiMessageFile: "For the AI message, pick a CV made in the App.",
+      aiMessageTaken: "This role already has a preparation. Open it with “A CV tailored to this role”.",
       continue: "Continue",
       prepare: "Prepare the message",
     },
@@ -138,17 +144,22 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       to: "To: {email}",
       subject: "Application: {title}",
       step1: "1. Download your CV as a PDF",
-      step2: "2. Open the e-mail, attach the PDF and send it",
+      step1Own: "1. Have your CV file ready to attach",
+      step2: "2. Open the e-mail, attach your CV and send it",
       download: "Download CV (PDF)",
       open: "Prepare e-mail",
-      note: "This ad asks for applications by e-mail. The e-mail opens in your mail app with the subject and the message; attach the PDF yourself. SOJI never sends anything.",
-      orListing: "Or open the listing",
+      note: "This ad also accepts applications by e-mail. The e-mail opens in your mail app with the subject and the message; attach the CV yourself. SOJI never sends anything.",
+      noteLong: "This ad also accepts applications by e-mail. The e-mail opens with the subject; the message is too long for the link, so copy it above and paste it. Attach the CV yourself. SOJI never sends anything.",
+      noteNoMessage: "This ad also accepts applications by e-mail. The e-mail opens in your mail app with the subject; write your message and attach the CV. SOJI never sends anything.",
+      orEmail: "Or send by e-mail",
     },
     ask: {
       question: "Did you apply to {title}?",
       yes: "Yes, I applied",
       no: "Not yet",
       yesToast: "Marked as applied, with the CV you used",
+      yesToastFile: "Marked as applied, with your imported CV",
+      yesToastPlain: "Marked as applied",
       undone: "Back to Saved",
       noToast: "OK. It will be in Today in 2 days.",
     },
@@ -161,6 +172,16 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       appliedToast: "Marked as applied",
       dropToast: "Marked as withdrawn",
       undone: "Back to Saved",
+    },
+    consent: {
+      short: "Your data goes to our AI provider (Anthropic) only to prepare this ·",
+      manage: "Manage in Settings",
+      title: "AI in applications",
+      given: "On {date} you agreed that your CV text (without contact details) and the job ad go to our AI provider (Anthropic), only to prepare your applications.",
+      none: "You have not agreed yet. We ask the first time you prepare an application with AI.",
+      withdraw: "Withdraw consent",
+      withdrawn: "Consent withdrawn. We ask again the next time you use AI.",
+      restored: "Consent restored",
     },
     error: "Could not save. Try again.",
   },
@@ -195,6 +216,7 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       aiMessage: "Escrever também a mensagem com IA",
       aiMessageDesc: "Gasta 1 preparação",
       aiMessageFile: "Para a mensagem com IA, escolhe um CV feito na App.",
+      aiMessageTaken: "Esta vaga já tem uma preparação. Abre-a em “CV personalizado para esta vaga”.",
       continue: "Continuar",
       prepare: "Preparar a mensagem",
     },
@@ -224,17 +246,22 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       to: "Para: {email}",
       subject: "Candidatura: {title}",
       step1: "1. Descarrega o teu CV em PDF",
-      step2: "2. Abre o email, anexa o PDF e envia",
+      step1Own: "1. Tem à mão o ficheiro do teu CV para anexar",
+      step2: "2. Abre o email, anexa o teu CV e envia",
       download: "Descarregar CV (PDF)",
       open: "Preparar email",
-      note: "Este anúncio pede candidaturas por email. O email abre na tua app de email com o assunto e a mensagem; o PDF anexas tu. A SOJI nunca envia nada.",
-      orListing: "Ou abrir o anúncio",
+      note: "Este anúncio também aceita candidaturas por email. O email abre na tua app de email com o assunto e a mensagem; o CV anexas tu. A SOJI nunca envia nada.",
+      noteLong: "Este anúncio também aceita candidaturas por email. O email abre com o assunto; a mensagem é longa demais para a ligação, por isso copia-a acima e cola-a. O CV anexas tu. A SOJI nunca envia nada.",
+      noteNoMessage: "Este anúncio também aceita candidaturas por email. O email abre na tua app de email com o assunto; escreves a mensagem e anexas o CV. A SOJI nunca envia nada.",
+      orEmail: "Ou enviar por email",
     },
     ask: {
       question: "Já te candidataste a {title}?",
       yes: "Sim, candidatei-me",
       no: "Ainda não",
       yesToast: "Marcada como candidatada, com o CV que usaste",
+      yesToastFile: "Marcada como candidatada, com o teu CV importado",
+      yesToastPlain: "Marcada como candidatada",
       undone: "Voltou a Guardada",
       noToast: "Ok. Fica em Hoje daqui a 2 dias.",
     },
@@ -247,6 +274,16 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       appliedToast: "Marcada como candidatada",
       dropToast: "Marcada como Desisti",
       undone: "Voltou a Guardada",
+    },
+    consent: {
+      short: "Os teus dados vão para o nosso fornecedor de IA (Anthropic) só para preparar isto ·",
+      manage: "Gerir em Definições",
+      title: "IA nas candidaturas",
+      given: "A {date} aceitaste que o texto do teu CV (sem contactos) e o anúncio vão para o nosso fornecedor de IA (Anthropic), só para preparar as tuas candidaturas.",
+      none: "Ainda não aceitaste. Perguntamos da primeira vez que preparares uma candidatura com IA.",
+      withdraw: "Retirar consentimento",
+      withdrawn: "Consentimento retirado. Perguntamos outra vez da próxima vez que usares a IA.",
+      restored: "Consentimento reposto",
     },
     error: "Não foi possível guardar. Tenta outra vez.",
   },
@@ -281,6 +318,7 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       aiMessage: "Escribir también el mensaje con IA",
       aiMessageDesc: "Usa 1 preparación",
       aiMessageFile: "Para el mensaje con IA, elige un CV hecho en la App.",
+      aiMessageTaken: "Esta oferta ya tiene una preparación. Ábrela en “CV personalizado para esta oferta”.",
       continue: "Continuar",
       prepare: "Preparar el mensaje",
     },
@@ -310,17 +348,22 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       to: "Para: {email}",
       subject: "Candidatura: {title}",
       step1: "1. Descarga tu CV en PDF",
-      step2: "2. Abre el correo, adjunta el PDF y envíalo",
+      step1Own: "1. Ten a mano el archivo de tu CV para adjuntarlo",
+      step2: "2. Abre el correo, adjunta tu CV y envíalo",
       download: "Descargar CV (PDF)",
       open: "Preparar correo",
-      note: "Este anuncio pide candidaturas por correo. El correo se abre en tu app de correo con el asunto y el mensaje; el PDF lo adjuntas tú. SOJI nunca envía nada.",
-      orListing: "O abrir el anuncio",
+      note: "Este anuncio también acepta candidaturas por correo. El correo se abre en tu app de correo con el asunto y el mensaje; el CV lo adjuntas tú. SOJI nunca envía nada.",
+      noteLong: "Este anuncio también acepta candidaturas por correo. El correo se abre con el asunto; el mensaje es demasiado largo para el enlace, así que cópialo arriba y pégalo. El CV lo adjuntas tú. SOJI nunca envía nada.",
+      noteNoMessage: "Este anuncio también acepta candidaturas por correo. El correo se abre en tu app de correo con el asunto; escribes el mensaje y adjuntas el CV. SOJI nunca envía nada.",
+      orEmail: "O enviar por correo",
     },
     ask: {
       question: "¿Ya te postulaste a {title}?",
       yes: "Sí, me postulé",
       no: "Todavía no",
       yesToast: "Marcada como enviada, con el CV que usaste",
+      yesToastFile: "Marcada como enviada, con tu CV importado",
+      yesToastPlain: "Marcada como enviada",
       undone: "Volvió a Guardada",
       noToast: "Vale. Estará en Hoy dentro de 2 días.",
     },
@@ -333,6 +376,16 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       appliedToast: "Marcada como enviada",
       dropToast: "Marcada como retirada",
       undone: "Volvió a Guardada",
+    },
+    consent: {
+      short: "Tus datos van a nuestro proveedor de IA (Anthropic) solo para preparar esto ·",
+      manage: "Gestionar en Ajustes",
+      title: "IA en las candidaturas",
+      given: "El {date} aceptaste que el texto de tu CV (sin datos de contacto) y el anuncio vayan a nuestro proveedor de IA (Anthropic), solo para preparar tus candidaturas.",
+      none: "Aún no lo has aceptado. Te lo preguntamos la primera vez que prepares una candidatura con IA.",
+      withdraw: "Retirar el consentimiento",
+      withdrawn: "Consentimiento retirado. Te lo preguntamos de nuevo la próxima vez que uses la IA.",
+      restored: "Consentimiento restablecido",
     },
     error: "No se pudo guardar. Inténtalo de nuevo.",
   },

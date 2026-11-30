@@ -25,7 +25,7 @@ type C = {
   edit: string;
   tips: string;
   markApplied: string;
-  errors: Record<"disabled" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "signed_out", string>;
+  errors: Record<"disabled" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "signed_out" | "consent", string>;
   ready: { bell: string; subject: string; heading: string; body: string; button: string };
   /** APP-552 · only the message (the person applies with their own CV). */
   readyMessage: { bell: string; subject: string; body: string };
@@ -76,6 +76,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       no_profile: "Add your experience to your profile first.",
       invalid: "Something is missing. Try again.",
       signed_out: "Sign in again.",
+      consent: "Tick the box about the AI provider to prepare.",
     },
     ready: {
       bell: "Your CV and message are ready",
@@ -130,6 +131,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       no_profile: "Junta primeiro a tua experiência ao perfil.",
       invalid: "Falta alguma coisa. Tenta outra vez.",
       signed_out: "Entra outra vez.",
+      consent: "Marca a caixa sobre o fornecedor de IA para preparar.",
     },
     ready: {
       bell: "O teu CV e a mensagem estão prontos",
@@ -184,6 +186,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       no_profile: "Añade primero tu experiencia al perfil.",
       invalid: "Falta algo. Inténtalo de nuevo.",
       signed_out: "Vuelve a entrar.",
+      consent: "Marca la casilla sobre el proveedor de IA para preparar.",
     },
     ready: {
       bell: "Tu CV y el mensaje están listos",

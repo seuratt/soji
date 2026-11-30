@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardList, slugsFromCsv, slugsFromJson, worldInputs } from "./ats-runner";
+import { boardList, namesFromCsv, slugsFromCsv, slugsFromJson, worldInputs } from "./ats-runner";
 
 describe("world ATS runner helpers", () => {
   it("reads slugs from the kalil CSV, including names with quoted commas", () => {
@@ -23,5 +23,9 @@ describe("world ATS runner helpers", () => {
     const out = worldInputs("greenhouse", "acme", read);
     expect(out.map((o) => [o.title, o.workMode, o.board])).toEqual([["Engineer", "remote", "greenhouse:acme"], ["Nurse", "onsite", "greenhouse:acme"]]);
     expect(out[1].description).toContain("Full ad");
+  });
+  it("keeps the case of SmartRecruiters ids, dedupes case-insensitively, reads names with commas", () => {
+    expect(boardList("smartrecruiters", [["Visa", "visa", "01Systems"]], [])).toEqual(["01Systems", "Visa"]);
+    expect(namesFromCsv('name,slug,url\n"Foo, Inc.",foo,https://x/foo\nAcme,acme,https://x/acme').get("foo")).toBe("Foo, Inc.");
   });
 });

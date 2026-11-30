@@ -11,13 +11,14 @@
  * and the board is tried again once; after 3 pauses the ATS stops for this run. Usage on the VPS:
  *   WORLD_DATABASE_URL=... WORLD_DB_LIMIT_GB=150 APP_DB=mysql npx tsx scripts/world-ats-run.ts greenhouse lever ashby [--gap 500] [--limit N]
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { configureHttp, fetchText } from "@/lib/cv/market/http";
 import { TECH_SOURCES } from "@/lib/tech-jobs/crawl";
 import type { Load } from "@/lib/tech-jobs/sources/extra";
 import { syncWorldBoard } from "@/lib/world/store";
 import { WORLD_READERS } from "@/lib/world/ats-readers";
-import { KALIL, RILEY, RUN_ATS, boardList, slugsFromCsv, slugsFromJson, worldInputs, type Ats } from "@/lib/world/ats-runner";
+import { DETAIL_READERS, type Ctx, type DetailRead } from "@/lib/world/ats-readers-detail";
+import { KALIL, RILEY, RUN_ATS, boardList, namesFromCsv, slugsFromCsv, slugsFromJson, worldInputs, type Ats } from "@/lib/world/ats-runner";
 import { wdb } from "@/lib/world/db";
 
 class RateLimited extends Error {}
@@ -41,15 +42,26 @@ async function fetchList(url: string): Promise<string> {
 
 async function runAts(ats: Ats, limit: number) {
   const tech = TECH_SOURCES.find((s) => s.id === ats);
-  const read = ats in WORLD_READERS ? WORLD_READERS[ats as keyof typeof WORLD_READERS] : tech?.read;
-  if (!read) throw new Error(`no reader for ${ats}`);
-  const source = { read, boards: tech?.boards ?? [] };
+  const simple = ats in WORLD_READERS ? WORLD_READERS[ats as keyof typeof WORLD_READERS] : tech?.read;
+  const detailed = ats in DETAIL_READERS ? DETAIL_READERS[ats as keyof typeof DETAIL_READERS] : undefined;
+  if (!simple && !detailed) throw new Error(`no reader for ${ats}`);
   const [csv, json] = await Promise.all([fetchList(KALIL(ats)), fetchList(RILEY(ats))]);
   let riley: unknown = [];
   try { riley = json ? JSON.parse(json) : []; } catch { riley = []; }
+  const names = namesFromCsv(csv);
+  // Boards found by the Common Crawl discovery (scripts/world-cc-discover.ts), one id per line.
+  const ccFile = `${process.env.WORLD_TENANTS_DIR ?? "/opt/soji-world/tenants"}/${ats}.txt`;
+  const discovered = existsSync(ccFile) ? readFileSync(ccFile, "utf8").split(/\s+/).filter(Boolean) : [];
   const extraFile = arg("--extra");
   const extra = extraFile ? readFileSync(extraFile, "utf8").split(/\s+/).filter(Boolean) : [];
-  const boards = boardList(ats, [slugsFromCsv(csv), slugsFromJson(riley), extra], source.boards).slice(0, limit);
+  const boards = boardList(ats, [slugsFromCsv(csv), slugsFromJson(riley), discovered, extra], tech?.boards ?? []).slice(0, limit);
+  const detailCap = Number(arg("--detail-cap")) || 300;
+  const readBoard = async (board: string): Promise<DetailRead> => {
+    if (!detailed) return { ...(await simple!(board, load)), seen: [] };
+    const known = new Set((await wdb().worldJob.findMany({ where: { board: `${ats}:${board}`, closedAt: null }, select: { externalId: true } })).map((r) => r.externalId));
+    const ctx: Ctx = { known, name: names.get(board.toLowerCase()), detailCap };
+    return (detailed as (b: string, l: Load, c: Ctx) => Promise<DetailRead>)(board, load, ctx);
+  };
   const t = { boards: boards.length, ok: 0, gone: 0, failed: 0, roles: 0, added: 0, taken: 0, updated: 0, same: 0, duplicates: 0, closed: 0, full: 0, pauses: 0 };
   const t0 = Date.now();
   console.log(`[ats] ${ats} start: ${boards.length} boards`);
@@ -59,10 +71,10 @@ async function runAts(ats: Ats, limit: number) {
     let tries = 0;
     for (;;) {
       try {
-        const read = await source.read(board, load);
+        const read = await readBoard(board);
         const items = worldInputs(ats, board, read);
-        const r = await syncWorldBoard(`${ats}:${board}`, items, now);
-        t.ok++; t.roles += items.length; t.added += r.added; t.taken += r.taken ?? 0; t.updated += r.updated; t.same += r.same;
+        const r = await syncWorldBoard(`${ats}:${board}`, items, now, read.seen);
+        t.ok++; t.roles += items.length + read.seen.length; t.added += r.added; t.taken += r.taken ?? 0; t.updated += r.updated; t.same += r.same;
         t.duplicates += r.duplicates; t.closed += r.closed; t.full += r.full;
         break;
       } catch (e) {

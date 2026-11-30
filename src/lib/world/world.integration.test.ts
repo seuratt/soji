@@ -51,6 +51,19 @@ describe.skipIf(process.env.SOJI_WORLD_TEST !== "1")("Worldwide Jobs (MySQL)", (
     });
   });
 
+  describe("roles seen in a board list without a new full-ad read", () => {
+    it("stay open and are not counted as missing", async () => {
+      const { syncWorldBoard } = await import("./store");
+      await syncWorldBoard("bamboohr:acme", [item({ id: "bamboohr:acme:1", title: "Data Analyst", board: "bamboohr:acme", source: "bamboohr" })]);
+      await syncWorldBoard("bamboohr:acme", [], new Date(), ["bamboohr:acme:1"]);
+      await syncWorldBoard("bamboohr:acme", [], new Date(), ["bamboohr:acme:1"]);
+      expect(await wdb().worldJob.count({ where: { closedAt: null } })).toBe(1);
+      await syncWorldBoard("bamboohr:acme", []);
+      await syncWorldBoard("bamboohr:acme", []);
+      expect(await wdb().worldJob.count({ where: { closedAt: null } })).toBe(0);
+    });
+  });
+
   describe("boards read by the Tech & Startups crawl", () => {
     it("stores hybrid and on-site roles once, groups city copies, closes after 2 reads without them", async () => {
       const { syncWorldBoard } = await import("./store");

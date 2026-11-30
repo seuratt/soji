@@ -4,7 +4,9 @@ import { isRealRole } from "@/lib/tech-jobs/crawl";
 import { htmlToStructuredText } from "@/lib/tech-jobs/text";
 import type { WorldInput } from "./store";
 
-export const RUN_ATS = ["greenhouse", "lever", "ashby", "personio", "recruitee", "teamtailor"] as const;
+export const RUN_ATS = ["greenhouse", "lever", "ashby", "personio", "recruitee", "teamtailor", "workable", "bamboohr", "smartrecruiters", "paylocity", "breezy"] as const;
+/** ATS whose board ids are case-sensitive (kept as written; duplicates are still found case-insensitively). */
+const CASE_SENSITIVE: readonly string[] = ["smartrecruiters"];
 export type Ats = (typeof RUN_ATS)[number];
 
 export const KALIL = (ats: string) => `https://raw.githubusercontent.com/kalil0321/ats-scrapers/main/ats-companies/${ats}.csv`;
@@ -25,11 +27,29 @@ export function slugsFromJson(data: unknown): string[] {
   return data.flatMap((x) => (typeof x === "string" ? [x] : x && typeof x === "object" ? [String((x as Record<string, unknown>).slug ?? (x as Record<string, unknown>).token ?? "")] : [])).filter(Boolean);
 }
 
-/** Union of the lists, lower-cased for Greenhouse/Lever/Ashby (their slugs are case-insensitive), minus the boards the shared host reads. */
+/** Union of the lists minus the boards the shared host reads. Ids are lower-cased except for case-sensitive ATS. */
 export function boardList(ats: Ats, lists: string[][], skip: readonly string[]): string[] {
-  const norm = (s: string) => s.trim().toLowerCase();
-  const skipSet = new Set(skip.map(norm));
-  return [...new Set(lists.flat().map(norm))].filter((s) => /^[a-z0-9][a-z0-9._-]{0,80}$/.test(s) && !skipSet.has(s)).sort();
+  const key = (s: string) => s.trim().toLowerCase();
+  const keep = CASE_SENSITIVE.includes(ats) ? (s: string) => s.trim() : key;
+  const skipSet = new Set(skip.map(key));
+  const out = new Map<string, string>();
+  for (const s of lists.flat()) {
+    const k = key(s);
+    if (/^[a-z0-9][a-z0-9._-]{0,80}$/.test(k) && !skipSet.has(k) && !out.has(k)) out.set(k, keep(s));
+  }
+  return [...out.values()].sort();
+}
+
+/** Company names from a kalil CSV (name,slug,url), by lower-cased board id. */
+export function namesFromCsv(csv: string): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const line of csv.split(/\r?\n/).slice(1)) {
+    const parts = line.split(",");
+    if (parts.length < 3) continue;
+    const name = parts.slice(0, -2).join(",").replace(/^"|"$/g, "").replace(/""/g, '"').trim();
+    if (name) m.set(parts[parts.length - 2].replace(/"/g, "").trim().toLowerCase(), name);
+  }
+  return m;
 }
 
 /** One board's roles as world inputs: every work mode, talent pools left out. */

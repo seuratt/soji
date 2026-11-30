@@ -10,6 +10,6 @@ if pgrep -f "stapply-all.sh|world-ats-run.ts" >/dev/null; then echo "$(date -u +
 echo "$(date -u +%FT%TZ) daily start"
 [ -f logs/stapply-done.txt ] && mv logs/stapply-done.txt "logs/stapply-done.$(date -u +%F).txt"
 bash stapply-all.sh 3 > "logs/stapply-all.$(date -u +%F).log" 2>&1
-bash ats-run.sh greenhouse lever ashby personio recruitee teamtailor > "logs/ats-run.$(date -u +%F).log" 2>&1
+bash ats-run.sh greenhouse lever ashby personio recruitee teamtailor workable bamboohr smartrecruiters paylocity breezy > "logs/ats-run.$(date -u +%F).log" 2>&1
 find logs -name "*.20*.log" -mtime +14 -delete
 echo "$(date -u +%FT%TZ) daily done"

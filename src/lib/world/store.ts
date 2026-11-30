@@ -140,7 +140,7 @@ export type WorldBoardResult = { added: number; updated: number; same: number; d
  * One board read by the Tech & Startups crawl (Greenhouse, Lever, Ashby): its hybrid and on-site roles, grouped and stored;
  * roles of the board missing from 2 successful reads in a row close (like TechJob). Never called for a board that failed.
  */
-export async function syncWorldBoard(board: string, items: WorldInput[], now = new Date()): Promise<WorldBoardResult> {
+export async function syncWorldBoard(board: string, items: WorldInput[], now = new Date(), alsoSeen: string[] = []): Promise<WorldBoardResult> {
   const db = wdb();
   const res: WorldBoardResult = { added: 0, updated: 0, same: 0, duplicates: 0, closed: 0, full: 0, taken: 0 };
   const stored = new Set((await db.worldJob.findMany({ where: { board, externalId: { in: items.length ? items.map((i) => i.id) : ["-"] } }, select: { externalId: true } })).map((r) => r.externalId));
@@ -152,7 +152,12 @@ export async function syncWorldBoard(board: string, items: WorldInput[], now = n
   }
   const absorbed = groups.flatMap((g) => g.absorbed);
   if (absorbed.length) res.closed += (await db.worldJob.updateMany({ where: { board, closedAt: null, externalId: { in: absorbed } }, data: { closedAt: now, missCount: 2 } })).count;
-  const seen = [...groups.map((g) => g.primary.id), ...absorbed];
+  // Roles the reader saw in the board's list but did not read again (we already hold their full ad): seen, not missing.
+  for (let i = 0; i < alsoSeen.length; i += 500) {
+    await db.worldJob.updateMany({ where: { board, closedAt: null, externalId: { in: alsoSeen.slice(i, i + 500) } }, data: { lastSeenAt: now, missCount: 0 } });
+  }
+  res.same += alsoSeen.length;
+  const seen = [...groups.map((g) => g.primary.id), ...absorbed, ...alsoSeen];
   const missing = await db.worldJob.findMany({ where: { board, techSlug: null, closedAt: null, externalId: { notIn: seen.length ? seen : ["-"] } }, select: { id: true, missCount: true } });
   for (const m of missing) {
     const missCount = m.missCount + 1;

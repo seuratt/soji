@@ -31,3 +31,12 @@ export function fitWhyTexts(
   for (const e of engine) if (e !== role && !out.includes(e)) out.push(e);
   return out.slice(0, max);
 }
+
+type NotFitCopy = { notFitBelow: string; notFitAbove: string; notFitType: string; notFitLanguage: string };
+/** QA I1 · Why a scored role is not a fit, as one sentence (language names in the App's language). */
+export function notFitText(nf: { kind: "level"; dir: "below" | "above" } | { kind: "type" } | { kind: "language"; langs: string[] } | null | undefined, c: NotFitCopy, langName: (code: string) => string): string | undefined {
+  if (!nf) return undefined;
+  if (nf.kind === "level") return nf.dir === "above" ? c.notFitAbove : c.notFitBelow;
+  if (nf.kind === "type") return c.notFitType;
+  return fill(c.notFitLanguage, { x: nf.langs.map(langName).join(" / ") });
+}

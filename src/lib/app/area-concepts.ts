@@ -1,3 +1,4 @@
+import { isAiCompany } from "@/lib/cv/ai-company";
 /**
  * V9 QA I1/I4 · Area concepts: what a profession or a secondary area ("Product Designer", "Gestão de produto · avançado",
  * "Liderança de equipas", "Desenvolvimento front-end") means for the matching.
@@ -26,6 +27,12 @@ type Concept = {
   not?: RegExp;
   /** APP-551: titles that belong to it whatever `not` says ("Product Designer, Machine Learning"). */
   strong?: RegExp;
+  /** QA I3: titles that never belong to it, not even by a strong signal ("Hardware Interaction Designer"). */
+  veto?: RegExp;
+  /** QA I3: weak signals do not count in an engineering title ("Software Engineer, UI Automation"), except "Design Engineer". */
+  engineeringNot?: boolean;
+  /** QA B2: a web / back-end word that keeps the title in the concept whatever `not` says. */
+  signal?: RegExp;
   kw: string[];
 };
 
@@ -35,19 +42,29 @@ export const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g
  * APP-551 · Physical engineering and other fields that share the words "design" and "engineer" with product design and
  * software ("Mechanical Design Engineer", "Organizational Design Lead", "Principal Robotic Controls Engineer"). A person of
  * those fields still gets them by their own words (world-score phrases), never through the product / software concepts.
+ *
+ * QA B2: only words that name a physical or other field on their own. Ordinary words ("process", "test", "network",
+ * "automation", "verification", "safety", "space", "launch", "materials") count only as the field of the role noun
+ * ("Process Design Consultant", "Test Engineer", "Controls Engineer"), never as the subject of a software role ("Backend
+ * Engineer, Payment Processing", "Frontend Engineer, Test Platform").
  */
-const OTHER_FIELDS =
-  "mechanical|mecanic|electrical|electric|electronic|eletric|optical|optics|photonic|hardware|aeronautic|aerospace|aircraft|avionics|propulsion|" +
-  "structural|civil|process|organi[sz]ational|packaging|circuit|chip|asic|fpga|rf|pcb|reliability|interior|landscape|instructional|curriculum|" +
-  "learning experience|fashion|apparel|footwear|garment|textile|outerwear|menswear|womenswear|jewel|furniture|industrial|revit|bim|cad|drafting|" +
-  "piping|hvac|plumbing|mep|lighting|kitchen|floral|qpu|quantum|silicon|analog|mixed[- ]signal|verification|embedded|firmware|thermal|antenna|" +
-  "power (electronics|systems)|substation|architectural|automotive|vehicle|robot|robotic|robotics|controls?|manufactur|tooling|mold|mould|" +
-  "composite|materials|chemical|biomedical|medical device|nuclear|naval|marine|satellite|spacecraft|rocket|starship|test|validation|safety|" +
-  "network|telecom|level design|sound|costume|set design|exhibit|merchandis|knit|construction|geotech|surveying|ui automation|automation|" +
-  "design transfer|systems engineer|space|launch|weapon|defen[cs]e";
-const OTHER = new RegExp(`\\b(${OTHER_FIELDS})`);
+const FIELD_WORDS =
+  "mechanical|mecanic|electrical|electronics?|eletric|optical|optics|photonic|hardware|aeronautic|aerospace|aircraft|avionics|propulsion|" +
+  "aerostructures?|structural|civil|organi[sz]ational|packaging|circuit|asic|fpga|rf|pcb|emc|reliability|interior|landscape|instructional|" +
+  "curriculum|learning experience|fashion|apparel|footwear|garment|textile|outerwear|menswear|womenswear|jewel\\w*|furniture|industrial|revit|" +
+  "bim|cad|drafting|piping|hvac|plumbing|mep|kitchen|floral|qpu|quantum|silicon|analog|mixed[- ]signal|embedded|firmware|thermal|antenna|" +
+  "power (electronics|systems)|substation|architectural|automotive|robot|robotic|robotics|manufactur\\w*|tooling|mold|mould|composites?|" +
+  "chemical|biomedical|medical device|nuclear|naval|marine|satellite|spacecraft|rocket|starship|telecom|hazardous|chiller|construction|" +
+  "geotech\\w*|surveying|weapons?|munitions";
+/** Ordinary words that name a field only right before the role noun ("Test Engineer", "Process Design Consultant"). */
+const FIELD_BEFORE_ROLE =
+  "(process|test|validation|verification|safety|controls?|network|systems|automation|launch|space|materials|power|lighting|sound|level|set|" +
+  "costume|exhibit(ion)?)\\s+(design\\s+)?(engineer|designer|consultant|manager|lead|technician|specialist)";
+const OTHER = new RegExp(`\\b(${FIELD_WORDS})\\b|\\b${FIELD_BEFORE_ROLE}\\b|\\b(design transfer|engineering design)\\b`);
 /** Software titles outside web / product work (for the web and software concepts). */
-const NOT_SOFTWARE = new RegExp(`\\b(${OTHER_FIELDS}|security|machine learning|ml\\b|data (engineer|scien)|sre\\b|devops)`);
+const NOT_SOFTWARE = new RegExp(`${OTHER.source}|\\b(security engineer|machine learning|ml engineer|data (engineer|scien\\w*)|sre|devops)\\b`);
+/** QA B2: a web / back-end word in the title keeps a software role whatever field words it also has. */
+const WEB_SIGNAL = /\b(front[- ]?end|frontend|back[- ]?end|backend|full[- ]?stack|fullstack|web (developer|engineer)|react|javascript|typescript|node(\.js)?|python|golang|java|ruby|php|api|server[- ]side)\b/;
 
 /**
  * "Design Engineer" is a product / front-end title only bare or after a level or a design / web word ("Senior Design
@@ -55,6 +72,9 @@ const NOT_SOFTWARE = new RegExp(`\\b(${OTHER_FIELDS}|security|machine learning|m
  * Design Engineer", "Product Design Engineer" in hardware).
  */
 const DESIGN_ENGINEER = "(^|[(,&/:|-]\\s*|\\b(senior|sr\\.?|staff|lead|principal|founding|founder|ui|ux|web|front[- ]?end|frontend|brand|creative|software|i{1,3})\\s+)design engineer";
+/** Engineering titles: "design system" or "UX" there is front-end work, not the designer's profession (QA I3). */
+const ENGINEERING_TITLE = /\b(engineer|engineering|developer|programmer)\b/;
+const DESIGN_ENGINEER_RX = new RegExp(DESIGN_ENGINEER);
 
 export const CONCEPTS: Concept[] = [
   { id: "product_management", label: /\b(gest(ao|ion) de (produtos?|productos?)|gestor(a)? de produto|product (manage|owner|strateg|lead|discovery|analy)|estrategia de produc?to|\bpm\b|roadmap)/, roles: ["operations"], title: /\b(product (manager|owner|lead|director|management|ops|operations)|head of product|vp,? product|gestor(a)? de produto|\bp\.?m\.?\b)/, not: /\b(product (manager|owner|lead),? (hardware|mechanical|electrical|semiconductor|silicon))/, kw: ["product manager", "product owner", "head of product", "product lead", "gestor de produto"] },
@@ -62,32 +82,44 @@ export const CONCEPTS: Concept[] = [
     id: "product_design",
     label: /\b(product design|design(er)? de produto|ux|ui\b|user experience|experiencia do utilizador|experiencia de usuario|interac(cao|tion|cion)|interface|usabilid|user research|service design|design system|design engineer|design lead|lider de design|lideranca de design|head of design|design manag|diret(or|ora) de design)/,
     roles: ["design"],
-    // Weak signals ("designer", "design lead", "UI") count only outside other fields; strong ones always.
-    title: new RegExp(`\\b(designer|design (lead|manager|director|principal|technologist|ops|operations)|(director|vp|head|vice president),? (of )?(product |ux |user experience )?design\\b|ui\\b|ux\\b|user experience|usabil|(ux|user|design) research)|${DESIGN_ENGINEER}`),
-    // Other design disciplines (graphic, brand, games, print…) are graphic_design's; physical fields are their own.
-    not: new RegExp(`${OTHER.source}|\\b(product design engineer|engineering design|chiller|graphic|brand|motion|art director|creative director|technical designer|game|narrative|illustrat|3d\\b|print|visual merchand|packaging)`),
-    strong: /\b(product designer|product design (lead|manager|director|intern|internship)|(ux|ui|ui\/ux|ux\/ui|user experience|user interface|interaction|visual|digital|web|app|mobile|service|(?<!learning )experience|conversational|content)\s*(\/\s*\w+\s*)?designer|ux\b|user experience|(ux|user|design) research|usability|design systems?|head of (product )?design|(product|ux) design (team|org|lead))/,
-    kw: ["product designer", "ux", "ui designer", "ui/ux", "ux/ui", "design lead", "head of design", "design manager", "user research", "interaction design", "design system", "designer"],
+    // Weak signals ("designer", "design lead", "UX Designer") count only outside other fields and engineering titles; strong ones always.
+    title: new RegExp(`\\b(designer|design (lead|manager|director|principal|technologist|ops|operations)|(director|vp|head|vice president),? (of )?(product |ux |user experience )?design\\b|ui\\b|(ux|ui) (designer|design|research|researcher|writer|lead|manager|director|architect)|user experience|usabil|(ux|user|design) research)|${DESIGN_ENGINEER}`),
+    // Other design disciplines (graphic, brand, games, print, marketing, editorial) are graphic_design's; physical fields their own.
+    not: new RegExp(`${OTHER.source}|\\b(product design engineer|engineering design|graphic|brand|motion|art director|creative director|technical designer|game|narrative|illustrat|3d|print|visual merchand|packaging|marketing|editorial|production designer)\\b`),
+    strong: /\b(product designer|product design (lead|manager|director|intern|internship)|(ux|ui|ui\/ux|ux\/ui|user experience|user interface|interaction|visual|digital|web|app|mobile|service|(?<!learning )experience|conversational|content)\s*(\/\s*\w+\s*)?designer|(ux|ui) (design|research|writer|lead|manager|director)|user experience design|(ux|user|design) research|usability|head of (product )?design|(product|ux) design (team|org|lead))/,
+    veto: /\b(hardware|industrial|learning experience|instructional)\b/,
+    engineeringNot: true,
+    kw: ["product designer", "ux designer", "ui designer", "ui/ux", "ux/ui", "design lead", "head of design", "design manager", "user research", "interaction design", "design system", "designer"],
   },
   { id: "graphic_design", label: /\b(grafic|graphic|brand|marca|motion|ilustra|illustrat|video|fotograf|photograph|criativ|creativ|game design|3d\b)/, roles: ["design"], title: /\b(designer|creative|graphic|brand|motion|illustrat|video|art director)/, not: OTHER, kw: ["graphic designer", "brand designer", "motion designer", "creative", "illustrator"] },
   {
     id: "frontend",
     label: /\b(front[- ]?end|desenvolvimento web|web develop|desarrollo web|programador web|desenvolvedor web|desarrollador web|web programm|react|javascript|typescript|html|css|vue|angular|design engineer)/,
     roles: ["software_it"],
-    title: new RegExp(`\\b(front[- ]?end|frontend|full[- ]?stack|fullstack|react|javascript|typescript|vue|angular|web (developer|engineer|programmer|designer)|ui (engineer|developer)|programador web|desenvolvedor web|wordpress|shopify)|${DESIGN_ENGINEER}`),
+    // "Front End of the Business" is not front-end work: the phrase needs a role noun or stands alone as one word.
+    title: new RegExp(`\\b(front[- ]?end\\s*(\\/\\s*\\w+\\s*)?(developer|engineer|dev|lead|architect|programmer|specialist|platform|infrastructure|team)|frontend|full[- ]?stack|fullstack|react(?! native)|javascript|typescript|vue|angular|web (developer|engineer|programmer|designer)|ui (engineer|developer)|programador web|desenvolvedor web|wordpress|shopify|design systems?)|${DESIGN_ENGINEER}`),
     not: new RegExp(`${NOT_SOFTWARE.source}|\\b(react native|ios|android|mobile)\\b`),
+    signal: WEB_SIGNAL,
     kw: ["frontend", "front-end", "front end", "full stack", "full-stack", "fullstack", "react", "web developer", "javascript", "design engineer"],
   },
-  { id: "backend", label: /\b(back[- ]?end|servidor|server[- ]side|node|python|java\b|golang|api\b|apis\b|bases de dados|databases?)/, roles: ["software_it"], title: /\b(back[- ]?end|backend|server|api|platform|python|java\b|golang|node|full[- ]?stack|software (engineer|developer))/, not: NOT_SOFTWARE, kw: ["backend", "back-end", "back end", "software engineer", "python", "java"] },
+  { id: "backend", label: /\b(back[- ]?end|servidor|server[- ]side|node|python|java\b|golang|api\b|apis\b|bases de dados|databases?)/, roles: ["software_it"], title: /\b(back[- ]?end|backend|server|api|platform|python|java\b|golang|node|full[- ]?stack|software (engineer|developer))/, not: NOT_SOFTWARE, signal: WEB_SIGNAL, kw: ["backend", "back-end", "back end", "software engineer", "python", "java"] },
   // "Programador web" is front-end / web (above), not every software role.
-  { id: "fullstack", label: /\b(full[- ]?stack|programa(dor|cao|cion)(?! web)|desenvolv(edor|imento) de software|software (engineer|develop)|engenh(eiro|aria) de software|ingenier(o|ia) de software|tech lead|cto\b)/, roles: ["software_it"], title: /\b(software|developer|programador|desarrollador|desenvolvedor|full[- ]?stack|front[- ]?end|back[- ]?end|web (engineer|developer)|tech lead)/, not: NOT_SOFTWARE, kw: ["software engineer", "software developer", "full stack", "programador", "desarrollador"] },
+  { id: "fullstack", label: /\b(full[- ]?stack|programa(dor|cao|cion)(?! web)|desenvolv(edor|imento) de software|software (engineer|develop)|engenh(eiro|aria) de software|ingenier(o|ia) de software|tech lead|cto\b)/, roles: ["software_it"], title: /\b(software|developer|programador|desarrollador|desenvolvedor|full[- ]?stack|front[- ]?end|back[- ]?end|web (engineer|developer)|tech lead)/, not: NOT_SOFTWARE, signal: WEB_SIGNAL, kw: ["software engineer", "software developer", "full stack", "programador", "desarrollador"] },
   { id: "mobile", label: /\b(mobile|movel|movil|ios\b|android|flutter|react native|swift|kotlin)/, roles: ["software_it"], title: /\b(mobile|ios|android|flutter|react native)/, kw: ["mobile", "ios", "android", "flutter"] },
   { id: "devops", label: /\b(devops|sre\b|cloud|infraestrutura|infrastructure|infraestructura|aws|azure|kubernetes|docker|platform engineer|arquitet(o|ura) de solu)/, roles: ["software_it"], title: /\b(devops|sre|site reliability|cloud|infrastructure|platform|kubernetes|solutions architect)/, kw: ["devops", "cloud", "infrastructure", "sre", "platform engineer"] },
   { id: "security", label: /\b(seguranca|security|ciberseg|cybersec|seguridad|pentest|penetration)/, roles: ["software_it"], title: /\b(security|seguran|seguridad|cyber|pentest|soc\b)/, kw: ["security", "cyber"] },
   { id: "qa", label: /\b(\bqa\b|quality assurance|testes|testing|tester|automacao de testes|test automation|controlo de qualidade|calidad)/, roles: ["data_qa", "software_it"], title: /\b(qa|quality|test|tester|sdet)/, kw: ["qa", "quality", "tester", "test"] },
   { id: "data", label: /\b(dados|data\b|datos|analytics|analitica|analise de dados|business intelligence|\bbi\b|sql|estatistic|statistic|power bi|tableau)/, roles: ["software_it", "data_qa"], title: /\b(data|analyt|analista|bi\b|business intelligence|insights)/, kw: ["data", "analyst", "analytics", "analista"] },
   { id: "ml_ai", label: /\b(machine learning|aprendizagem automatica|aprendizaje automatico|inteligencia artificial|artificial intelligence|\bia\b|\bai\b|\bml\b|llm|deep learning|nlp|computer vision|prompt)/, roles: ["software_it"], title: /\b(machine learning|ml\b|ai\b|artificial intelligence|llm|nlp|deep learning|prompt|data scien)/, kw: ["machine learning", "ai ", "ml ", "llm"] },
-  { id: "ai_training", label: /\b(rlhf|treino de ia|ai train|entrenamiento de ia|anotacao|annotation|anotacion)/, roles: ["rlhf", "annotation"], title: /./, kw: [] },
+  // QA I5: AI-training work by its own words (trainer, annotator, rater, evaluator), never AI engineering.
+  {
+    id: "ai_training",
+    label: /\b(rlhf|treino de ia|treinador(a)? de ia|ai train|ai tutor|entrenamiento de ia|entrenador(a)? de ia|anotacao|anotador(a)?|annotat|anotacion|etiquetagem de dados|data label|avaliador(a)? de ia|ai evaluat|ai rater)/,
+    roles: ["rlhf", "annotation"],
+    title: /\b(ai (trainer|tutor|rater|evaluator|reviewer|annotator|writer|data (specialist|trainer))|rlhf|raters?|evaluators?|avaliador(a|es)?|evaluador(a|es)?|anotador(a|es)?|treinador(a)? de ia|annotat\w*|label(l)?(ing|er)|data annotation|prompt writer|linguistic evaluator|search quality|ai training)\b/,
+    not: /\b(engineer|engineering|developer|scientist|architect|researcher|technical staff|(product|program|engineering) manager)\b/,
+    kw: ["ai trainer", "annotator", "annotation", "labeling", "labelling", "data annotation", "evaluator", "rater", "rlhf", "ai tutor"],
+  },
   { id: "project", label: /\b(gest(ao|ion) de projet|gestor(a)? de projet|project manag|program manag|scrum|agile|agil|delivery|pmo|business analys|analista de negocio)/, roles: ["operations"], title: /\b(project|program|scrum|agile|delivery|pmo|business analyst|analista de negocio)/, kw: ["project manager", "program manager", "scrum", "delivery manager"] },
   { id: "operations", label: /\b(operac(oes|iones)|operations|logistic|supply chain|cadeia de abastecimento|melhoria de processos|process improvement|lean|six sigma)/, roles: ["operations"], title: /\b(operations|ops\b|logistic|supply|process|operaciones|operacoes)/, kw: ["operations", "logistics", "supply chain"] },
   { id: "marketing", label: /\b(marketing|seo\b|sem\b|growth|redes sociais|social media|redes sociales|conteudos|contenidos|content|publicidade|publicidad|advertis|brand manager)/, roles: ["sales_marketing"], title: /\b(marketing|growth|seo|content|brand|social|community|campaign)/, kw: ["marketing", "growth", "seo", "content"] },
@@ -96,7 +128,7 @@ export const CONCEPTS: Concept[] = [
   { id: "writing", label: /\b(escrita|redac|writ|copy|conteudo|editor|revisao de texto|proofread|jornal|journal|periodis|documenta)/, roles: ["writing"], title: /\b(writer|writing|copy|editor|content|redator|redactor|documentation)/, kw: ["writer", "copywriter", "editor", "content"] },
   { id: "translation", label: /\b(tradu(cao|ccion|tor)|translat|interpret|locali[sz]|legenda|subtit|transcri)/, roles: ["language"], title: /\b(translat|tradu|locali[sz]|interpret|linguist|subtit|transcri)/, kw: ["translator", "localization", "linguist", "tradutor"] },
   { id: "hr", label: /\b(recursos humanos|human resources|\bhr\b|recruta|recruit|recluta|talent|people (operations|partner)|gestao de talento)/, roles: ["operations"], title: /\b(recruit|talent|hr\b|human resources|people|recursos humanos|recrut|reclut)/, kw: ["recruiter", "talent", "people", "human resources"] },
-  { id: "finance", label: /\b(financ|contabil|accounting|contab|fiscal|tesouraria|treasury|auditor)/, roles: [], title: /\b(financ|account|contab|tax|treasury|audit|controller)/, not: /\b(account (executive|manager|director|lead|development|representative)|key account|accounts? receivable clerk)/, kw: ["finance", "accountant", "financial"] },
+  { id: "finance", label: /\b(financ|contabil|accounting|contab|fiscal|tesouraria|treasury|auditor)/, roles: [], title: /\b(accountant|accounting|contabil\w*|contador|bookkeep\w*|tax|treasury|audit\w*|controller|payroll|fp&a|financial (analyst|accountant|controller|reporting|planning)|finance (manager|analyst|director|business partner|lead))\b/, not: /\b(account (executive|manager|director|lead|development|representative)|key account|banker|advis[oe]r|crime|sales|business development|partnership)\b/, kw: ["finance", "accountant", "financial"] },
   { id: "admin", label: /\b(administra|assistente|assistant|asistente|secretar|recepc|virtual assistant)/, roles: ["admin_va"], title: /\b(assistant|assistente|asistente|admin|secretar|office)/, kw: ["assistant", "administrative", "office"] },
   { id: "leadership", label: /\b(lideran|leadership|liderazgo|lider\b|leader|gest(ao|ion) de (pessoas|equipas|equipos|people)|people manage|team (lead|manage)|chefia|mentor|direc(ao|cion))/, roles: [], title: /\b(lead|leader|head of|manager|director|principal|staff|chief|vp\b|chefe|gestor|jefe|responsable)/, kw: [] },
 ];
@@ -108,7 +140,9 @@ export const conceptById = (id: string) => BY_ID.get(id as ConceptId);
 export function conceptsOf(label: string | null | undefined): ConceptId[] {
   if (!label) return [];
   const t = fold(label);
-  return CONCEPTS.filter((c) => c.label.test(t)).map((c) => c.id);
+  const ids = CONCEPTS.filter((c) => c.label.test(t)).map((c) => c.id);
+  // QA I5: "Treinador de IA" is AI-training work, not AI engineering.
+  return ids.includes("ai_training") ? ids.filter((id) => id !== "ml_ai") : ids;
 }
 
 /** Role types implied by labels (leadership and finance imply none). */
@@ -122,8 +156,11 @@ export function conceptRoles(labels: (string | null | undefined)[]): string[] {
 export function titleIn(id: ConceptId, foldedTitle: string): boolean {
   const c = BY_ID.get(id);
   if (!c) return false;
+  if (c.veto?.test(foldedTitle)) return false;
   if (c.strong?.test(foldedTitle)) return true;
-  return c.title.test(foldedTitle) && !c.not?.test(foldedTitle);
+  if (!c.title.test(foldedTitle)) return false;
+  if (c.engineeringNot && ENGINEERING_TITLE.test(foldedTitle) && !DESIGN_ENGINEER_RX.test(foldedTitle)) return false;
+  return !(c.not?.test(foldedTitle) && !c.signal?.test(foldedTitle));
 }
 
 /**
@@ -146,10 +183,12 @@ export function roleGuards(labels: (string | null | undefined)[], chosenRoles: s
 }
 
 /** Does a job matched through `role` pass the concept guards? (No guard for that role → yes.) */
-export function passesGuard(role: string | null | undefined, title: string, guards: Map<string, ConceptId[]>): boolean {
+export function passesGuard(role: string | null | undefined, title: string, guards: Map<string, ConceptId[]>, company = ""): boolean {
   if (!role) return true;
   const g = guards.get(role);
   if (!g?.length) return true;
+  // AI-training platforms curate their categories: an AI-training role there needs no title proof.
+  if (g.includes("ai_training") && isAiCompany(company)) return true;
   const t = fold(title);
   return g.some((id) => titleIn(id, t));
 }
@@ -189,7 +228,6 @@ export function conceptTitleHit(title: string, labels: WeightedLabel[]): Concept
         lead = true;
         continue;
       }
-      if (id === "ai_training") continue;
       const cur = best.get(id);
       if (!cur || l.weight > cur.weight) best.set(id, l);
     }

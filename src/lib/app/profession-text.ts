@@ -1,5 +1,5 @@
 import { escoIndex } from "./esco";
-import { byIds } from "./esco-search";
+import { byIds, resolveOccupation } from "./esco-search";
 import { asAreas, professionScoringText } from "./profile-profession";
 
 /**
@@ -21,12 +21,33 @@ export function professionText(p: { profession?: string | null; professionEsco?:
   return professionScoringText(p.profession, en, areas);
 }
 
-/** APP-551 · The English ESCO label of the profession (English postings match a Portuguese profession), or null. Server only. */
-export function professionEnLabel(p: { professionEsco?: string | null } | null | undefined): string | null {
-  if (!p?.professionEsco) return null;
+/**
+ * APP-551 · The English ESCO label of the profession (English postings match a Portuguese profession), or null. Server
+ * only. QA I4: a profession typed by hand takes the English label of the closest ESCO occupation when it matches well
+ * ("Enfermeira" → "nurse responsible for general care"); never an invented translation.
+ */
+export function professionEnLabel(p: { profession?: string | null; professionEsco?: string | null } | null | undefined): string | null {
+  if (!p) return null;
   try {
-    return byIds(escoIndex(), "occupation", [p.professionEsco], "en")[0]?.label ?? null;
+    if (p.professionEsco) return byIds(escoIndex(), "occupation", [p.professionEsco], "en")[0]?.label ?? null;
+    return p.profession ? (resolveOccupation(escoIndex(), p.profession, "pt")?.en ?? null) : null;
   } catch {
     return null;
   }
 }
+
+/** QA I4 · The areas with an English label: picked ESCO ones keep theirs; free ones take the closest ESCO occupation's. */
+export function areasWithEn(v: unknown) {
+  return asAreas(v).map((a) => {
+    if (a.en) return a;
+    try {
+      const en = resolveOccupation(escoIndex(), a.label, "pt")?.en;
+      return en ? { ...a, en } : a;
+    } catch {
+      return a;
+    }
+  });
+}
+
+/** The profile as the scoring reads it: with the English labels of the profession and the areas. */
+export const scoringProfile = <P extends { profession?: string | null; professionEsco?: string | null; secondaryAreas?: unknown }>(p: P) => ({ ...p, professionEn: professionEnLabel(p), secondaryAreas: areasWithEn(p.secondaryAreas) });

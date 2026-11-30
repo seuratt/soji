@@ -37,7 +37,9 @@ describe("APP-546 Para ti and the result count follow the kinds of work", () => 
     expect(forYouCandidates(out).map((r) => r.slug)).toEqual(["t2", "t1"]);
     expect(out.find((r) => r.slug === "s1")!.matched).toBe(false);
     const both = applyWizardPrefs(rows, ["fulltime", "hourly"], "hourly", []);
-    expect(forYouCandidates(both).map((r) => r.slug)).toEqual(["s1", "t2", "t1"]);
+    // APP-551 (Lead, QA I2): the principal kind adds 5 points (s1 90 → 95); the order is the %, then the newest (t2).
+    expect(both.find((r) => r.slug === "s1")!.score).toBe(95);
+    expect(forYouCandidates(both).map((r) => r.slug)).toEqual(["t2", "s1", "t1"]);
   });
   it("avoided sectors go last among fits; nothing changes without answers", () => {
     const out = applyWizardPrefs(rows, [], null, ["gambling"]);

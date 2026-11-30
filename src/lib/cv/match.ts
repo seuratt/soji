@@ -5,6 +5,7 @@ import { FIELD_TO_JOB_CATEGORIES } from "./fields";
 import { WORLDWIDE, isTargetField, type RoleType } from "./constants";
 import type { CvPrefs } from "./prefs";
 import { profileTerms, relevancePoints, subjectMismatch } from "./relevance";
+import { AI_COMPANY, isAiCompany } from "./ai-company";
 
 /**
  * SOJI job matching (spec 18.4): deterministic, no AI, on the server.
@@ -16,8 +17,8 @@ import { profileTerms, relevancePoints, subjectMismatch } from "./relevance";
  */
 export const MATCH_MIN = 50;
 
-/** AI-training platforms and labs whose roles count as "AI training & RLHF" whatever the title says. */
-const AI_COMPANY = /mercor|micro1|outlier|alignerr|data ?annotation|handshake|scale ai|remotasks|turing|invisible|prolific|appen|telus|toloka|surge|labelbox|snorkel|mindrift|oneforma|welocalize|xai|rex\.?zone|deccan|crossing hurdles|soul ai|abaka/i;
+/** AI-training platforms and labs (./ai-company) count as "AI training & RLHF" whatever the title says. */
+export { isAiCompany };
 const AI_CATS = ["data-collection-annotation", "ai-evaluator", "ai-safety-red-teaming", "ai-ml-data-science"];
 /** Expert fields a "domain expert" may come from (plus the CV's own field). */
 const EXPERT_CATS = ["software-engineering", "engineering-science", "healthcare-medicine", "mental-health-psychology", "legal", "finance-accounting", "ai-ml-data-science", "education"];
@@ -57,7 +58,10 @@ export function roleProof(role: RoleType, title: string, company = ""): boolean 
   const rx = ROLE_TITLE_PROOF[role];
   if (!rx) return true;
   if (AI_COMPANY.test(company)) return true;
-  return rx.test(foldTitle(title));
+  const t = foldTitle(title);
+  // QA I5: "Agent Evaluation Platform" engineering is not AI-training work.
+  if (rx === AI_WORK && /\b(engineer|engineering|developer|scientist|architect)\b/.test(t)) return false;
+  return rx.test(t);
 }
 
 /** The shown score never passes 100 (the CV relevance points only order the list). */

@@ -1,3 +1,4 @@
+import { detectLanguages, getLanguageFacet } from "@/lib/job-facets";
 import { appDb, appJobReader } from "@/lib/app/db";
 import { matchJobs, sojiMatches, type MatchReason } from "@/lib/cv/match";
 import { profileToPrefs } from "./match-adapter";
@@ -7,7 +8,7 @@ import { loadTechRows, type TechRow } from "./tech-feed";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { regionsOf } from "@/lib/tech-jobs/classify";
 import { asCompanySizes, asSectors, asSeniority, asTitles, asWorkTypes, levelGap, mainWorkType, titleLevel, type CompanySize, type Sector, type WorkType } from "./profile-wizard";
-import { professionEnLabel, professionText } from "./profession-text";
+import { professionText, scoringProfile } from "./profession-text";
 import { jobWorkTypes, sectorHit, wizardScoringText, workTypeRank } from "./job-work-types";
 import { asMinPay, payBelow } from "./wizard-pay";
 import { fitOrder } from "./for-you-pick";
@@ -73,7 +74,7 @@ export async function jobsForAccount(accountId: string, locale: string, limit = 
   const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
   const guards = guardsFor(p);
   const matches = (await sojiMatches(input.prefs, input.targetField, locale, text, { early: opts.early, source: appJobReader() })).filter(
-    (m) => !excluded.some((x) => m.job.company.toLowerCase().includes(x)) && passesGuard(m.reason.role, m.job.translation?.title ?? m.job.enTitle ?? "", guards),
+    (m) => !excluded.some((x) => m.job.company.toLowerCase().includes(x)) && passesGuard(m.reason.role, m.job.translation?.title ?? m.job.enTitle ?? "", guards, m.job.company),
   );
   const statusBySlug = new Map(apps.map((a) => [a.jobSlug!, a.status]));
   const prof = { country: p.country, workAuth: arr<{ country: string }>(p.workAuth), languages: arr<{ code: string }>(p.languages) };
@@ -133,6 +134,14 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   sizeFit?: boolean | null;
   /** APP-551: the parts of the profile that made the role a fit (profession, area, kind of work, skills), for "Porque te serve". */
   fitParts?: FitParts | null;
+  /** QA I7: languages the title asks for that the person does not list (not a fit). */
+  missingLangs?: string[];
+  /** QA I1: why a scored role is not a fit (level, kind of work, language); the panel shows it instead of the %. */
+  notFit?: NotFit;
+  /** That reason as a sentence in the App's language (page.tsx). */
+  notFitText?: string;
+  /** QA I8: the highest % this role may show (a chosen role type without proof in the title: 70), bonuses included. */
+  scoreCap?: number;
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */
@@ -222,11 +231,12 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   const input = p ? profileToPrefs(p) : null;
   const guards = guardsFor(p);
   // APP-551: one compatibility scale for every source (world-score), from the profession, titles, areas, roles and skills.
-  const terms = p ? worldTerms({ ...p, professionEn: professionEnLabel(p) }, skills.map((s) => s.name)) : null;
+  const terms = p ? worldTerms(scoringProfile(p), skills.map((s) => s.name)) : null;
   const chosen = new Set(arr<string>(p?.targetRoles));
   const compat = (title: string, company: string, body: string, engine: number, role: string | undefined) => engineCompat({ title, company, body }, engine, role, terms, chosen);
   const scoreBy = new Map<string, number>();
   const partsBy = new Map<string, FitParts>();
+  const capBy = new Map<string, number>();
   const reasonBy = new Map<string, MatchReason>();
   let text: string | null = null;
   // APP-546: the wizard's kinds of work, free-text titles and sectors.
@@ -241,11 +251,12 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     for (const m of matchJobs(jobs, input.prefs, input.targetField, text)) {
       if (excluded.some((x) => m.job.company.toLowerCase().includes(x))) continue;
       const title = m.job.translation?.title ?? m.job.enTitle ?? "";
-      if (!passesGuard(m.reason.role, title, guards)) continue;
+      if (!passesGuard(m.reason.role, title, guards, m.job.company)) continue;
       const c = compat(m.job.enTitle ?? title, m.job.company, `${m.job.translation?.summary ?? ""} ${m.job.translation?.description ?? ""}`, m.score, m.reason.role);
       if (c.score === null) continue;
       scoreBy.set(m.job.slug, c.score);
       partsBy.set(m.job.slug, c.parts);
+      if (c.cap) capBy.set(m.job.slug, c.cap);
       reasonBy.set(m.job.slug, m.reason);
     }
   }
@@ -255,6 +266,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     score: scoreBy.get(j.slug) ?? null,
     reason: reasonBy.get(j.slug) ?? null,
     fitParts: partsBy.get(j.slug) ?? null,
+    scoreCap: capBy.get(j.slug),
     matched: scoreBy.has(j.slug),
     elig: p ? canApply(j, p) : null,
   }));
@@ -262,19 +274,19 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     const region = p?.country ? regionsOf([p.country]).split(",").filter(Boolean) : [];
     const pool = await loadTechRows({ regions: region.length ? ["WW", ...region] : null, take: TECH_POOL });
     const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
-    const fits = (p && input ? matchJobs(pool, input.prefs, input.targetField, text).filter((m) => !excluded.some((x) => m.job.company.toLowerCase().includes(x)) && passesGuard(m.reason.role, m.job.title, guards)) : [])
+    const fits = (p && input ? matchJobs(pool, input.prefs, input.targetField, text).filter((m) => !excluded.some((x) => m.job.company.toLowerCase().includes(x)) && passesGuard(m.reason.role, m.job.title, guards, m.job.company)) : [])
       .map((m) => ({ m, c: compat(m.job.title, m.job.company, m.job.translation?.description ?? "", m.score, m.reason.role) }))
-      .filter((x): x is { m: (typeof x)["m"]; c: { score: number; parts: FitParts } } => x.c.score !== null)
+      .filter((x): x is { m: (typeof x)["m"]; c: { score: number; parts: FitParts; cap?: number } } => x.c.score !== null)
       .sort((a, b) => b.c.score - a.c.score);
     // Best fits first; then the newest roles in the person's regions, unscored, so the Tech filter is never near empty.
-    const picked: { t: TechRow; score: number | null; reason?: MatchReason; parts?: FitParts }[] = fits.slice(0, TECH_PAID_ROWS).map(({ m, c }) => ({ t: m.job, score: c.score, reason: m.reason, parts: c.parts }));
+    const picked: { t: TechRow; score: number | null; reason?: MatchReason; parts?: FitParts; cap?: number }[] = fits.slice(0, TECH_PAID_ROWS).map(({ m, c }) => ({ t: m.job, score: c.score, reason: m.reason, parts: c.parts, cap: c.cap }));
     const seen = new Set(picked.map((x) => x.t.id));
     for (const t of pool) {
       if (picked.length >= TECH_FREE_ROWS) break;
       if (!seen.has(t.id)) picked.push({ t, score: null });
     }
-    for (const { t, score, reason, parts } of picked)
-      rows.push({ ...techBase(t), score, reason: reason ?? null, fitParts: parts ?? null, matched: score !== null, elig: p ? canApply(t, p, { platform: false }) : null });
+    for (const { t, score, reason, parts, cap } of picked)
+      rows.push({ ...techBase(t), score, reason: reason ?? null, fitParts: parts ?? null, scoreCap: cap, matched: score !== null, elig: p ? canApply(t, p, { platform: false }) : null });
   }
   // APP-546 B: the wizard's "Onde e como" answers decide eligibility (unknown facts never block); APP-547 facts give the kinds.
   const prefs = p ? profilePrefs(p, acc?.timezone) : null;
@@ -307,7 +319,10 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     const seenKey = new Set(picked.map((x) => worldKey(x.w)));
     for (const w of newest) {
       if (picked.length >= WORLD_FREE_ROWS) break;
-      if (!seen.has(w.id) && !seenKey.has(worldKey(w))) picked.push({ w, score: null });
+      // QA M7: the same role for several offices is listed once among the newest too.
+      if (seen.has(w.id) || seenKey.has(worldKey(w))) continue;
+      seenKey.add(worldKey(w));
+      picked.push({ w, score: null });
     }
     for (const { w, score, parts } of picked)
       // The office place is not an eligibility list (canApply reads it as one), so a Worldwide row's eligibility comes only from
@@ -318,14 +333,17 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   const mins = asMinPay(p?.minPay);
   const seniority = asSeniority(p?.seniority);
   const sizes = asCompanySizes(p?.companySizes);
+  const speaks = new Set(arr<{ code?: string }>(p?.languages).map((l) => l.code).filter((c): c is string => !!c));
   const withFacts = rows.map(({ facts, ...r }) => {
     const employmentTypes = kindsOf(facts);
     const gap = levelGap(r.title, seniority);
+    const langs = missingLanguages(r.title, speaks);
     return {
       ...r,
       // APP-551: a title two or more levels from the person's ("Product Design Intern" for a lead) is not a fit; it stays
-      // in Todas with the level note.
-      matched: r.matched && !gap,
+      // in Todas with the level note. QA I7: nor one that asks for a language the person does not list.
+      matched: r.matched && !gap && !langs.length,
+      missingLangs: langs.length ? langs : undefined,
       employmentTypes,
       fit: prefs ? jobEligibility(facts, prefs) : null,
       payLow: !!payBelow(facts.salary, employmentTypes ?? jobWorkTypes(r), mins),
@@ -335,7 +353,28 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
       sizeFit: companySizeFit(r.source, sizes),
     };
   });
-  return sortSojiJobs(applyWizardPrefs(withFacts, wanted, mainType, avoid));
+  return sortSojiJobs(applyWizardPrefs(withFacts, wanted, mainType, avoid).map(withNotFit));
+}
+
+/**
+ * QA I7 · Languages a title asks for ("Customer Support - French Speaking", "Native Japanese", "Portuguese Linguistic
+ * Evaluator") that the person does not list: language codes, or [] (none asked, one of them spoken, or no languages in
+ * the profile).
+ */
+const LANGUAGE_ASK = /\b(speaking|speaker|native|fluent|fluency|bilingual|linguist\w*|translat\w*|interpret\w*|localization|localisation|transcri\w*)\b/i;
+export function missingLanguages(title: string, speaks: Set<string>): string[] {
+  if (!speaks.size || !LANGUAGE_ASK.test(title)) return [];
+  const asked = detectLanguages(title).map((slug) => getLanguageFacet(slug)?.code).filter((c): c is string => !!c && c !== "en");
+  if (!asked.length || asked.some((c) => speaks.has(c))) return [];
+  return asked;
+}
+
+/** QA I1 · Why a scored role is not a fit (the panel says it instead of the %): level, kind of work or language. */
+export type NotFit = { kind: "level"; dir: "below" | "above" } | { kind: "type" } | { kind: "language"; langs: string[] };
+export function withNotFit<T extends { matched: boolean; score: number | null; title: string; levelGap?: boolean; typeRank?: 0 | 1 | 2 | null; missingLangs?: string[] }>(r: T): T & { notFit?: NotFit } {
+  if (r.matched || r.score == null) return r;
+  const notFit: NotFit | undefined = r.levelGap ? { kind: "level", dir: titleLevel(r.title) === "senior" ? "above" : "below" } : r.missingLangs?.length ? { kind: "language", langs: r.missingLangs } : r.typeRank === 2 ? { kind: "type" } : undefined;
+  return notFit ? { ...r, notFit } : r;
 }
 
 /**
@@ -366,10 +405,15 @@ export function companySizeFit(source: JobSource, sizes: CompanySize[]): boolean
  * APP-546: a role of a kind the person did not ask for stops being a fit (it stays in Todas, never hidden); fits keep
  * their kind rank (principal first) and the avoided-sector flag for ordering.
  */
-export function applyWizardPrefs<T extends { source: JobSource; title: string; company: string; matched: boolean; employmentTypes?: WorkType[] | null }>(rows: T[], wanted: WorkType[], main: WorkType | null, avoid: Sector[]): (T & { typeRank: 0 | 1 | 2 | null; avoided: boolean })[] {
+export const PRINCIPAL_KIND_POINTS = 5;
+export function applyWizardPrefs<T extends { source: JobSource; title: string; company: string; matched: boolean; score?: number | null; scoreCap?: number; employmentTypes?: WorkType[] | null }>(rows: T[], wanted: WorkType[], main: WorkType | null, avoid: Sector[]): (T & { typeRank: 0 | 1 | 2 | null; avoided: boolean })[] {
   return rows.map((r) => {
     const typeRank = workTypeRank(r, wanted, main);
-    return { ...r, typeRank, avoided: avoid.length > 0 && sectorHit(r, avoid), matched: r.matched && typeRank !== 2 };
+    // QA I2 (Lead decision): the principal kind of work adds 5 points to the %, another wanted kind 0, an unwanted kind
+    // is not a fit. The order then follows the % (fitOrder).
+    // Never above 97 by this bonus (the top of the title scale), so the % keeps telling roles apart.
+    const score = r.score != null && typeRank === 0 ? Math.max(r.score, Math.min(r.scoreCap ?? 97, r.score + PRINCIPAL_KIND_POINTS)) : r.score;
+    return { ...r, score, typeRank, avoided: avoid.length > 0 && sectorHit(r, avoid), matched: r.matched && typeRank !== 2 };
   });
 }
 
@@ -492,7 +536,7 @@ export async function worldFitsForWizard(accountId: string): Promise<{ fits: num
   // V9 QA I1: same Worldwide scoring as the list (world-score), from the profession, titles, areas, roles and skills.
   const skills = await appDb().proSkill.findMany({ where: { accountId }, select: { name: true } });
   const p = ctx.p;
-  const terms = worldTerms({ ...p, professionEn: professionEnLabel(p) }, skills.map((s) => s.name));
+  const terms = worldTerms(scoringProfile(p), skills.map((s) => s.name));
   if (!hasWorldTerms(terms)) return empty;
   const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
   const counted = new Set<string>();

@@ -199,8 +199,9 @@ describe("APP-546 C · Hoje tip and ordering", () => {
     const base = { score: 97, typeRank: 0 as const, avoided: false, fit: null };
     expect(fitOrder({ ...base, payLow: true }, { ...base, score: 86 })).toBeGreaterThan(0);
     expect(fitOrder({ ...base, levelGap: true }, { ...base, score: 86 })).toBeGreaterThan(0);
-    expect(fitOrder({ ...base, sizeFit: false }, { ...base, score: 86, sizeFit: true })).toBeGreaterThan(0);
-    expect(fitOrder({ ...base, sizeFit: null }, { ...base, score: 86, sizeFit: null })).toBeLessThan(0);
+    // APP-551 (Lead, QA I2): after band and notes, the % and then the newest; the company kind no longer reorders.
+    expect(fitOrder({ ...base, sizeFit: false }, { ...base, score: 86, sizeFit: true })).toBeLessThan(0);
+    expect(fitOrder({ ...base, createdAt: "2026-11-01" }, { ...base, createdAt: "2026-11-02" })).toBeGreaterThan(0);
     // APP-551: a higher band always comes first, with or without notes.
     expect(fitOrder({ ...base, payLow: true }, { ...base, score: 84 })).toBeLessThan(0);
   });

@@ -4,6 +4,11 @@ import { parsePrefs, type CvPrefs } from "@/lib/cv/prefs";
 import { engineCompat, fitBand, scoreWorldRow, worldExplain, worldTerms } from "./world-score";
 import { fitOrder, pickForYou } from "./for-you-pick";
 import { levelGap } from "./profile-wizard";
+import { profileToPrefs } from "./match-adapter";
+import { missingLanguages, withNotFit } from "./jobs-feed";
+import { fitPercent } from "./fit-band";
+import { coreWords, stripSector } from "./world-score";
+import { isAiCompany } from "@/lib/cv/ai-company";
 
 /**
  * APP-551 · Golden table of the matching: Pedro's real profile (what must and must not be a fit), five other personas so
@@ -41,6 +46,11 @@ describe("APP-551 · Pedro (Product Designer, web developer and design lead)", (
     "Software Engineer, Full Stack — ChatGPT Voice",
     "Design Engineer (Brand Team)",
     "Senior Design Engineer",
+    // QA B2: ordinary words are the subject of the role, not another field.
+    "Frontend Engineer, Test Platform",
+    "Front-end Developer, Network Tools",
+    "Senior Frontend Engineer, Safety",
+    "Lead Designer, Space Systems UI",
     "Product Design Intern", // a fit by function; the level rule takes it out of Para ti (below)
   ])("fits: %s", (title) => {
     expect(fits(pedro, title)).toBe(true);
@@ -78,6 +88,15 @@ describe("APP-551 · Pedro (Product Designer, web developer and design lead)", (
     "Sr. Engineering Design Manager – 3",
     "European Chiller Engineering Design Manager",
     "Learning Experience Designer",
+    // QA I3: other domains and engineering titles.
+    "Senior Design Engineer (Hazardous Environments)",
+    "Digital Enterprise Architect (Associate Director) - Proposal and Front End of the Business (Hybrid)",
+    "Staff Software Engineer, CV UX",
+    "Software Engineer, Discovery UX",
+    "Hardware Interaction Designer",
+    "Senior Designer, Performance Marketing",
+    "Production Designer",
+    "Creative Producer",
   ])("does not fit: %s", (title) => {
     expect(fits(pedro, title)).toBe(false);
   });
@@ -91,7 +110,7 @@ describe("APP-551 · Pedro (Product Designer, web developer and design lead)", (
 
   it("the database pre-filter uses precise words only (never a lone 'design' or 'engineer')", () => {
     const all = [...pedro.keywords, ...pedro.areaKeywords];
-    expect(all).toEqual(expect.arrayContaining(["product designer", "ux", "design lead", "full stack"]));
+    expect(all).toEqual(expect.arrayContaining(["product designer", "ux designer", "design lead", "full stack"]));
     expect(all).not.toContain("design");
     expect(all).not.toContain("engineer");
     expect(all).not.toContain("founder");
@@ -215,5 +234,90 @@ describe("APP-551 · other personas keep their matches (no regression)", () => {
     expect(fits(t, "Data Annotator", ["data-collection-annotation"])).toBe(true);
     expect(fits(t, "Red Team Lead", ["ai-safety-red-teaming"])).toBe(false);
     expect(fits(t, "Mechanical Design Engineer")).toBe(false);
+  });
+});
+
+describe("APP-551 QA round", () => {
+  it("B1: the App keeps every role the profession, the areas and the choices open (design and software for Pedro)", () => {
+    const r = profileToPrefs({ ...PEDRO, targetField: null, country: "PT", workAuth: [], languages: [{ code: "en", level: "C2" }, { code: "pt", level: "native" }], hoursPerWeek: null, minHourlyUsd: null })!;
+    expect(r.prefs.roleTypes).toEqual(expect.arrayContaining(["rlhf", "annotation", "writing_review", "design", "software_it"]));
+  });
+
+  it("B2: a back-end developer keeps back-end roles whatever their subject; robotics and controls stay out", () => {
+    const t = worldTerms({ profession: "Backend Developer", targetTitles: ["Backend Engineer"] }, ["Python"]);
+    for (const x of ["Senior Backend Engineer, Payment Processing", "Backend Engineer, Test Infrastructure", "Backend Engineer - Network Services", "Backend Engineer (Automation)", "Backend Engineer, Identity Verification", "Backend Engineer, Materials Science"])
+      expect(fits(t, x)).toBe(true);
+    for (const x of ["Principal Robotics Software Engineer", "Principal Robotic Controls Engineer", "Test Engineer", "Mechanical Design Engineer"]) expect(fits(t, x)).toBe(false);
+  });
+
+  it("I3: 'Design System' in an engineering title is the front-end area, never 'your profession'", () => {
+    const e = worldExplain(row("Engineering Manager - Design System"), pedro);
+    expect(e.parts.label?.from).toBe("area");
+    expect(e.parts.label?.text).toBe("Programador web");
+  });
+
+  it("I4: nurse and chef by the head of their ESCO label or their own words", () => {
+    const nurse = worldTerms({ profession: "Enfermeira", professionEn: "nurse responsible for general care" }, []);
+    for (const x of ["Registered Nurse - ICU", "Clinic Nurse RN", "Nursing Assistant", "Enfermeira de cuidados gerais"]) expect(fits(nurse, x)).toBe(true);
+    for (const x of ["Software Engineer", "Care Coordinator"]) expect(fits(nurse, x)).toBe(false);
+    const chef = worldTerms({ profession: "Chef de cozinha", professionEn: "cook" }, []);
+    for (const x of ["Head Chef", "Sous Chef", "Line Cook", "Resident Chef"]) expect(fits(chef, x)).toBe(true);
+    expect(fits(chef, "Kitchen Designer")).toBe(false);
+    expect(coreWords("nurse responsible for general care")).toEqual(["nurse"]);
+    expect(coreWords("chef de cozinha")).toEqual(["chef"]);
+    // An area no concept knows counts by its words.
+    const area = worldTerms({ profession: "Assistente", secondaryAreas: [{ label: "Enfermagem", en: "nursing", level: "adv", kind: "free" }] }, []);
+    expect(fits(area, "Nursing Assistant")).toBe(true);
+  });
+
+  it("I5: an AI trainer gets trainer / annotation roles, never AI engineering", () => {
+    const t = worldTerms({ profession: "Treinador de IA", targetRoles: ["rlhf", "annotation"] }, []);
+    expect(t.keywords).toEqual(expect.arrayContaining(["ai trainer", "annotator", "labeling", "evaluator"]));
+    for (const x of ["Data Labeling Associate", "AI Evaluator", "Portuguese (Portugal) Linguistic Evaluator", "AI Tutor"]) expect(fits(t, x)).toBe(true);
+    expect(fits(t, "Staff AI Engineer - Agent Evaluation Platform", ["ai-evaluator"])).toBe(false);
+    expect(roleProof("rlhf", "Staff AI Engineer - Agent Evaluation Platform", "doctolib")).toBe(false);
+  });
+
+  it("I6: accountant roles above banking; a sector word is not the job", () => {
+    const t = worldTerms({ profession: "Contabilista", professionEn: "Accountant" }, []);
+    const acc = scoreWorldRow(row("Accountant"), t)!;
+    expect(acc).toBeGreaterThan(80);
+    expect(fits(t, "Senior Banker")).toBe(false);
+    expect(fits(t, "Financial Solutions Advisor")).toBe(false);
+    expect(fits(t, "Partnership Manager - Accountant Sector")).toBe(false);
+    expect(fits(t, "Business Development Representative (Accountant partnerships)")).toBe(false);
+    expect(stripSector("Software Engineer, Public Sector").trim()).toBe("Software Engineer,");
+  });
+
+  it("I7: a title that asks for a language the person does not list is not a fit (with the reason)", () => {
+    const pt = new Set(["pt", "en"]);
+    expect(missingLanguages("Customer Support Agent - (Chinese / Russian / French Speaking)", pt).sort()).toEqual(["fr", "ru", "zh"]);
+    expect(missingLanguages("Customer Support Agent - Portuguese Speaking", pt)).toEqual([]);
+    expect(missingLanguages("German Market Product Designer", pt)).toEqual([]); // no language ask
+    expect(missingLanguages("French Speaking Agent", new Set())).toEqual([]);
+    const r = withNotFit({ matched: false, score: 80, title: "Agent - French Speaking", missingLangs: ["fr"] });
+    expect(r.notFit).toEqual({ kind: "language", langs: ["fr"] });
+  });
+
+  it("I8: a chosen role type without proof in the title shows at most 70", () => {
+    const t = worldTerms({ profession: "Product Designer", targetRoles: ["design"] }, []);
+    expect(engineCompat({ title: "Creative Producer", company: "Acme" }, 95, "design", t, new Set(["design"])).score).toBeLessThanOrEqual(70);
+  });
+
+  it("I1: one rule for the %: no % on a role that is not a fit, a ruled-out one or the free plan", () => {
+    expect(fitPercent({ matched: true, score: 92.4 }, true)).toBe(92);
+    expect(fitPercent({ matched: false, score: 95 }, true)).toBeNull();
+    expect(fitPercent({ matched: true, score: 95, elig: { status: "no" } }, true)).toBeNull();
+    expect(fitPercent({ matched: true, score: 95, fit: { eligible: false } }, true)).toBeNull();
+    expect(fitPercent({ matched: true, score: 95 }, false)).toBeNull();
+    const lv = withNotFit({ matched: false, score: 95, title: "2027 Product Designer Intern", levelGap: true });
+    expect(lv.notFit).toEqual({ kind: "level", dir: "below" });
+  });
+
+  it("M4: AI-training companies by whole words", () => {
+    expect(isAiCompany("Mercor")).toBe(true);
+    expect(isAiCompany("Turing")).toBe(true);
+    expect(isAiCompany("Re:Build Manufacturing")).toBe(false);
+    expect(isAiCompany("Micron Semiconductor Manufacturing")).toBe(false);
   });
 });

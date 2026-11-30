@@ -14,6 +14,7 @@ import { jobsCompareFacts, type JobsCompareFacts } from "@/app/actions/app-jobs"
 import { useEdgeFade } from "@/components/app/v2/hooks/use-edge-fade";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
+import { fitPercent } from "@/lib/app/fit-band";
 
 type C = (typeof JOBS_COPY)["en"];
 
@@ -174,7 +175,7 @@ export function CompareDialog({
         );
       }
       case "fit":
-        return j.score != null ? <span className="num">{c.v2.panel.score.replace("{n}", String(Math.min(100, Math.round(j.score))))}</span> : <span className="text-v2-fg-3">{t.unknown}</span>;
+        return fitPercent(j, true) != null ? <span className="num">{c.v2.panel.score.replace("{n}", String(fitPercent(j, true)))}</span> : <span className="text-v2-fg-3">{t.unknown}</span>;
       case "why":
         return j.why && j.why.length ? (
           <ul className="v2-cmp-why">

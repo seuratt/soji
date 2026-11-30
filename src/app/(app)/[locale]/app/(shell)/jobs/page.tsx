@@ -13,7 +13,8 @@ import { matchReasonList } from "@/lib/cv/target";
 import { WHY_MAX } from "@/lib/app/job-panel";
 import { jobWhere } from "@/lib/app/job-row";
 import { fitReasonTexts } from "@/lib/app/fit-text";
-import { fitWhyTexts } from "@/lib/app/fit-why";
+import { fitWhyTexts, notFitText } from "@/lib/app/fit-why";
+import { languageName } from "@/lib/job-facets";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
@@ -67,7 +68,9 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         jobs={jobs.map((j) => ({
           ...j,
           where: jobWhere(j, l, { ...c.v2, hybrid: c.v2.bar.mode.hybrid }),
-          why: j.reason || j.fitParts ? fitWhyTexts(j.fitParts, j.reason ? matchReasonList(m, j.reason, intl) : [], c.v2.panel, whyLabels, WHY_MAX).map(item) : undefined,
+          // QA I1: only a fit has "Porque te serve"; a scored role that is not a fit says why (level, kind, language).
+          notFitText: scored ? notFitText(j.notFit, c.v2.panel, (code) => languageName(code, intl).toLowerCase()) : undefined,
+          why: j.matched && (j.reason || j.fitParts) ? fitWhyTexts(j.fitParts, j.reason ? matchReasonList(m, j.reason, intl) : [], c.v2.panel, whyLabels, WHY_MAX).map(item) : undefined,
           // APP-546 B: why a role sits at the end or carries a note, from the wizard's "Onde e como" answers.
           fitText: scored ? fitReasonTexts(j.fit?.reasons, l, WIZARD_V2_COPY[l].reasons, c.v2.world) : undefined,
         }))}

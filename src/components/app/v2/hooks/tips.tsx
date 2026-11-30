@@ -60,6 +60,21 @@ export function useKeyboardDevice(): boolean {
   return ok;
 }
 
+/** Is a modal layer (Sheet, Dialog, AlertDialog, CommandDialog) open? Watches the document for open dialogs. */
+// The tip itself is a non-modal dialog (`data-tip`); it never counts as a layer.
+const OPEN_LAYER = '[role="dialog"][data-state="open"]:not([data-tip]), [role="alertdialog"][data-state="open"]';
+function useLayerOpen(): boolean {
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    const check = () => setOpen(!!document.querySelector(OPEN_LAYER));
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state"] });
+    return () => mo.disconnect();
+  }, []);
+  return open;
+}
+
 export function TipsProvider({ seen: seenInitial, accountKey, todayPath, children }: { seen: string[]; accountKey: string; todayPath: string; children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const keyboard = useKeyboardDevice();
@@ -105,9 +120,12 @@ export function TipsProvider({ seen: seenInitial, accountKey, todayPath, childre
     });
   }, []);
 
+  // APP-551 QA M1: while a sheet, dialog or panel is open a tip waits (queued) and shows again once it closes.
+  const layerOpen = useLayerOpen();
+
   // Pick the winner a moment after the page settles, so a page tip can claim before the shell-wide one.
   React.useEffect(() => {
-    if (active || shownThisVisit.current) return;
+    if (active || shownThisVisit.current || layerOpen) return;
     const candidates = [...wanted].filter((id) => !seen.has(id)).sort((a, b) => TIP_PRIORITY[a] - TIP_PRIORITY[b]);
     if (!candidates.length) return;
     const t = window.setTimeout(() => {
@@ -115,7 +133,7 @@ export function TipsProvider({ seen: seenInitial, accountKey, todayPath, childre
       setActive(candidates[0]!);
     }, 700);
     return () => window.clearTimeout(t);
-  }, [wanted, seen, active]);
+  }, [wanted, seen, active, layerOpen]);
 
   const dismiss = React.useCallback((id: TipId) => {
     setActive((a) => (a === id ? null : a));
@@ -124,7 +142,8 @@ export function TipsProvider({ seen: seenInitial, accountKey, todayPath, childre
   }, []);
 
   const announce = React.useCallback((text: string) => setSaid(text), []);
-  const value = React.useMemo<Ctx>(() => ({ active, request, dismiss, counters, keyboard, announce }), [active, request, dismiss, counters, keyboard, announce]);
+  const shown = layerOpen ? null : active;
+  const value = React.useMemo<Ctx>(() => ({ active: shown, request, dismiss, counters, keyboard, announce }), [shown, request, dismiss, counters, keyboard, announce]);
   return (
     <TipsContext.Provider value={value}>
       {children}

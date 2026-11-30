@@ -8,8 +8,8 @@ import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import { Tip } from "@/components/app/v2/ui/tip";
 import type { TipBinding } from "@/components/app/v2/hooks/tips";
 import { EligibilityIcon, type EligibilityStatus } from "@/components/app/v2/ui/eligibility-icon";
-import { FitScore, fitScoreValue } from "@/components/app/v2/ui/fit-score";
-import { fitBand } from "@/lib/app/fit-band";
+import { FitScore } from "@/components/app/v2/ui/fit-score";
+import { fitBand, fitPercent } from "@/lib/app/fit-band";
 import { fmtRelative } from "@/lib/app/format";
 import { formatPay } from "@/lib/app/format-pay";
 import { isFreshJob, jobWhere } from "@/lib/app/job-row";
@@ -49,7 +49,8 @@ export type JobRowProps = {
  * Title (one line, ellipsis) · company · pay (fg-2, 550) · mode and region · age, then the chips "Nova" or "Acesso
  * antecipado" (brand, at most one) and "Tech & Startups" (neutral).
  * Right: on a fit (Pro and trial) the compatibility % in place of the tick (APP-551, `FitScore`), with the warn icon
- * beside it when there is something to confirm; otherwise the eligibility icon (lock on the free plan); then the chevron. Row pattern: stretched title, so the checkbox never
+ * beside it when there is something to confirm; otherwise, on paid plans, only a warn or "no" icon (QA I9: no green tick; the
+ * eligibility is in the panel) and on the free plan the lock; then the chevron. Row pattern: stretched title, so the checkbox never
  * opens the panel.
  */
 /** Separator inside a meta group, same look as the Row's own "·" (18 px gap, centred dot). */
@@ -116,7 +117,8 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
   const fitNote = !fitBlocked && !!job.fit?.reasons.some((r) => !r.blocking);
   const fitLabel = job.fitText?.[0];
   // APP-551: a fit shows its compatibility % (the same 0–100 scale for SOJI, Tech and Worldwide) instead of the tick.
-  const fitPct = !locked && !fitBlocked && job.elig?.status !== "no" && job.matched && job.score != null ? fitScoreValue(job.score) : null;
+  // QA I1: one rule for "a fit, with its %" (fitPercent), shared with the panel.
+  const fitPct = fitPercent(job, !locked);
   const warn = !!job.elig && (job.elig.status === "check" || (fitNote && job.elig.status === "ok"));
   const fitFill = (t: string) => t.replace("{n}", String(fitPct)).replace("{band}", c.v2.panel.fitBands[fitBand(fitPct)]);
   const trailing = locked ? (
@@ -134,7 +136,9 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
       {warn && <EligibilityIcon status="warn" label={fitNote && fitLabel ? fitLabel : c.elig.check} />}
       <FitScore score={fitPct} text={fitFill(c.v2.panel.score)} label={fitFill(c.v2.panel.fit)} tip={fitFill(c.v2.panel.fitTip)} />
     </span>
-  ) : job.elig ? (
+  ) : job.elig && (job.elig.status !== "ok" || fitNote) ? (
+    // QA I9: on paid plans green is only the %: a role that is not a fit shows no tick (eligibility stays in the panel);
+    // something to confirm or a ruled-out role keeps its icon.
     <EligibilityIcon status={fitNote && job.elig.status === "ok" ? "warn" : ELIG[job.elig.status]} label={fitNote && job.elig.status === "ok" && fitLabel ? fitLabel : c.elig[job.elig.status]} />
   ) : null;
 

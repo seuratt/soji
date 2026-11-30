@@ -23,7 +23,8 @@ import { fmtDate, fmtRelative } from "@/lib/app/format";
 import { formatPay } from "@/lib/app/format-pay";
 import { jobWhere } from "@/lib/app/job-row";
 import { FitScore } from "@/components/app/v2/ui/fit-score";
-import { eligLines, fitScore, hoursLabel, primaryState, WHY_MAX, type Names } from "@/lib/app/job-panel";
+import { fitPercent } from "@/lib/app/fit-band";
+import { eligLines, hoursLabel, primaryState, WHY_MAX, type Names } from "@/lib/app/job-panel";
 import type { ClosedJob, JobDetail } from "@/lib/app/job-detail";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
@@ -192,8 +193,10 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   const pay = formatPay(job, locale);
   const where = job.where ?? jobWhere(job, locale, c.v2);
   const hours = hoursLabel(detail?.hoursPerWeek, t.hours);
-  const score = paid ? fitScore(job.score) : null;
-  const why = paid ? (job.why ?? []).slice(0, WHY_MAX) : [];
+  // QA I1: the same rule as the row (fitPercent): no % and no "Porque te serve" on a role that is not a fit.
+  const score = fitPercent(job, paid);
+  const why = score !== null ? (job.why ?? []).slice(0, WHY_MAX) : [];
+  const notFit = paid && score === null ? job.notFitText : undefined;
   const elig = paid ? job.elig : null;
 
   // Save → "Guardada", with Desfazer (QA I2–I4): one request at a time; Desfazer only deletes a row THIS click created;
@@ -407,6 +410,15 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                   ))}
                 </ul>
               </div>
+            </section>
+          )}
+
+          {notFit && (
+            <section aria-labelledby="jp-notfit" className="flex flex-col gap-2">
+              <h3 id="jp-notfit" className="v2-heading">
+                {t.notFitTitle}
+              </h3>
+              <p className="v2-body text-v2-fg-2">{notFit}</p>
             </section>
           )}
 

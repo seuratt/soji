@@ -1,4 +1,4 @@
-import { AI_ROLES, REMOTE_ROLES, WORK_LANGUAGES, WORLDWIDE, isTargetField, type TargetField } from "@/lib/cv/constants";
+import { AI_ROLES, REMOTE_ROLES, ROLE_TYPES, WORK_LANGUAGES, WORLDWIDE, isTargetField, type TargetField } from "@/lib/cv/constants";
 import { areaRoleSlugs, asAreas } from "./profile-profession";
 import { parsePrefs, type CvPrefs } from "@/lib/cv/prefs";
 
@@ -44,7 +44,9 @@ export function profileToPrefs(p: ProfileForMatch): { prefs: CvPrefs; targetFiel
     jobTypes: [],
     platformExperience: null,
     payFloorBand,
-  });
+    // APP-551 B1: the roles the profession and the areas open (design, software…) and the chosen ones all count; the
+    // public form's limit of 3 dropped Pedro's design / software roles and every Tech design job with them.
+  }, { maxRoles: ROLE_TYPES.length });
   if (!prefs) return null;
   return { prefs, targetField: p.targetField && isTargetField(p.targetField) ? p.targetField : "other_expert" };
 }

@@ -31,6 +31,26 @@ describe.skipIf(process.env.SOJI_WORLD_TEST !== "1")("Worldwide Jobs (MySQL)", (
   });
   const open = () => wdb().worldJob.findMany({ where: { closedAt: null }, orderBy: { title: "asc" } });
 
+  describe("Stapply rows taken over by our own readers", () => {
+    it("keeps the Stapply row and its page address, moves it to our board, and later closes it with our reads", async () => {
+      const { storeWorldRole, syncWorldBoard } = await import("./store");
+      const st = item({ id: "st:greenhouse:abc", title: "Data Analyst", source: "greenhouse", board: "stapply" });
+      expect(await storeWorldRole({ primary: st, title: st.title, countries: st.countries, location: st.location, postedAt: st.postedAt ?? null, variants: null })).toBe("added");
+      const before = await wdb().worldJob.findFirstOrThrow({ where: { externalId: "st:greenhouse:abc" } });
+      const r = await syncWorldBoard("greenhouse:acme", [item({ id: "greenhouse:acme:1", title: "Data Analyst" })]);
+      expect(r.taken).toBe(1);
+      expect(r.added).toBe(0);
+      const after = await wdb().worldJob.findMany({ where: { closedAt: null } });
+      expect(after).toHaveLength(1);
+      expect(after[0]).toMatchObject({ id: before.id, slug: before.slug, externalId: "greenhouse:acme:1", board: "greenhouse:acme" });
+      // A Stapply reload sees our row as the same role and does not add it back.
+      expect(await storeWorldRole({ primary: st, title: st.title, countries: st.countries, location: st.location, postedAt: st.postedAt ?? null, variants: null })).toBe("duplicate");
+      await syncWorldBoard("greenhouse:acme", []);
+      await syncWorldBoard("greenhouse:acme", []);
+      expect(await wdb().worldJob.count({ where: { closedAt: null } })).toBe(0);
+    });
+  });
+
   describe("boards read by the Tech & Startups crawl", () => {
     it("stores hybrid and on-site roles once, groups city copies, closes after 2 reads without them", async () => {
       const { syncWorldBoard } = await import("./store");

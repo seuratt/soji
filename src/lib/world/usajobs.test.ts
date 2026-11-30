@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { usaCountries, usaDescription, usaLocation, usaRole, usaSalary, usaWorkMode } from "./usajobs";
+import { usaCountries, usaDescription, usaLocation, usaRole, usaSalary, usaTitle, usaWorkMode } from "./usajobs";
 import { usaItem } from "./usajobs.fixture";
 
 describe("USAJOBS mapping", () => {
@@ -10,6 +10,13 @@ describe("USAJOBS mapping", () => {
     expect(usaSalary({ MinimumRange: "0", MaximumRange: "0", RateIntervalCode: "WC" })).toBeNull();
     expect(usaSalary({ MinimumRange: "3000", MaximumRange: "4000", RateIntervalCode: "BW" })).toBeNull();
     expect(usaSalary(undefined)).toBeNull();
+    expect(usaSalary({ MinimumRange: "126384", MaximumRange: "164301", RateIntervalCode: "PA" }, true)).toBe("US$126,384–US$164,301 per year");
+  });
+
+  it("writes capitalised titles in normal case and keeps acronyms", () => {
+    expect(usaTitle("WOOD WORKER (TITLE 32)")).toBe("Wood Worker (Title 32)");
+    expect(usaTitle("IT SPECIALIST (INFOSEC)")).toBe("IT Specialist (Infosec)");
+    expect(usaTitle("Practical Nurse- Primary Care")).toBe("Practical Nurse- Primary Care");
   });
 
   it("reads remote, telework and on-site roles", () => {
@@ -44,5 +51,7 @@ describe("USAJOBS mapping", () => {
     });
     expect(usaRole(usaItem({ close: "2026-11-29T23:59:59.9970" }), now)).toBeNull();
     expect(usaRole(usaItem({ title: "Custodian" }), now)).toBeNull();
+    // Overseas roles are still paid in U.S. dollars.
+    expect(usaRole(usaItem({ places: [{ LocationName: "Hong Kong, Hong Kong", CountryCode: "Hong Kong" }] }), now)!.primary).toMatchObject({ countries: ["HK"], salary: "US$93,994–US$121,785 per year" });
   });
 });

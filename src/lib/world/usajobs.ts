@@ -72,17 +72,28 @@ export const defaultUsaDeps: UsaDeps = {
 
 const clean = (s: string | undefined | null) => (s ?? "").replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 const isoDay = (s: string | undefined) => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null);
-const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: n % 1 ? 2 : 0, minimumFractionDigits: n % 1 ? 2 : 0 })}`;
+const money = (n: number, abroad: boolean) => `${abroad ? "US$" : "$"}${n.toLocaleString("en-US", { maximumFractionDigits: n % 1 ? 2 : 0, minimumFractionDigits: n % 1 ? 2 : 0 })}`;
 const PERIOD: Record<string, string> = { PA: "year", PH: "hour", PM: "month" };
 
-/** "$93,994–$121,785 per year" from the first pay band; null for pay without a fixed rate (WC) or bi-weekly bands. */
-export function usaSalary(r: Remuneration | undefined): string | null {
+/**
+ * "$93,994–$121,785 per year" from the first pay band; null for pay without a fixed rate (WC) or bi-weekly bands. Federal pay is
+ * in U.S. dollars everywhere: roles abroad say "US$" so the salary reader does not take "$" in Hong Kong for HK$.
+ */
+export function usaSalary(r: Remuneration | undefined, abroad = false): string | null {
   const period = r?.RateIntervalCode ? PERIOD[r.RateIntervalCode] : undefined;
   const min = Number(r?.MinimumRange);
   const max = Number(r?.MaximumRange);
   if (!period || !(min > 0)) return null;
-  return max > min ? `${money(min)}–${money(max)} per ${period}` : `${money(min)} per ${period}`;
+  return max > min ? `${money(min, abroad)}–${money(max, abroad)} per ${period}` : `${money(min, abroad)} per ${period}`;
 }
+
+const ACRONYM = new Set(["IT", "HR", "RN", "LPN", "LVN", "EMT", "US", "USA", "VA", "GS", "WG", "WL", "WS", "NF", "TSA", "CBP", "FBI", "IRS", "NASA", "CIA", "DOD", "DHA", "AI", "II", "III", "IV", "ATC", "HVAC", "PA", "NP", "MD"]);
+/** Some agencies write titles in capitals ("WOOD WORKER (TITLE 32)"); those read as "Wood Worker (Title 32)", acronyms kept. */
+export const usaTitle = (raw: string) => {
+  const t = clean(raw);
+  if (/\p{Ll}/u.test(t)) return t;
+  return t.replace(/\p{L}[\p{L}']*/gu, (w) => (ACRONYM.has(w) ? w : w[0] + w.slice(1).toLowerCase()));
+};
 
 /** Remote when the announcement says so; telework-eligible roles mix office and home days (hybrid); the rest are on site. */
 export const usaWorkMode = (d: { TeleworkEligible?: boolean; RemoteIndicator?: boolean } | undefined): WorkMode =>
@@ -135,13 +146,14 @@ export function usaRole(item: UsaJob, now = new Date()) {
   if (!j.PositionTitle || !qualified(j.PositionTitle)) return null;
   const details = j.UserArea?.Details;
   const countries = usaCountries(j.PositionLocation);
+  const title = usaTitle(j.PositionTitle);
   const location = usaLocation(j.PositionLocation, j.PositionLocationDisplay);
   const url = j.PositionURI.replace(":443/", "/");
   const primary = {
     id: `${SOURCE}:${item.MatchedObjectId}`, source: SOURCE, board: SOURCE, company: clean(j.OrganizationName) || clean(j.DepartmentName) || "U.S. federal government",
-    title: clean(j.PositionTitle), location, countries: countries.length ? countries : ["US"], url,
+    title, location, countries: countries.length ? countries : ["US"], url,
     applyUrl: (j.ApplyURI?.[0] ?? j.PositionURI).replace(":443/", "/"), description: usaDescription(j), postedAt: isoDay(j.PublicationStartDate),
-    workMode: usaWorkMode(details), salary: usaSalary(j.PositionRemuneration?.[0]),
+    workMode: usaWorkMode(details), salary: usaSalary(j.PositionRemuneration?.[0], countries.some((c) => c !== "US")),
   };
   return { primary, title: primary.title, countries: primary.countries, location, postedAt: primary.postedAt, variants: null };
 }

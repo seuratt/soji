@@ -1,6 +1,7 @@
 {
   "nav": {
     "jobs": "Offres",
+    "aiJobs": "Emplois IA",
     "guides": "Blog",
     "about": "À propos",
     "cta": "Voir les offres",
@@ -225,7 +226,10 @@
     "askQ2": "Combien d'offres de {platform} sont ouvertes sur SOJI ?",
     "askA2": "{count, plural, =0 {Aucune pour le moment.} one {# offre est ouverte aujourd'hui sur SOJI.} other {# offres sont ouvertes aujourd'hui sur SOJI.}}",
     "askQ3": "Quand ce guide a-t-il été vérifié pour la dernière fois ?",
-    "askA3": "Il a été vérifié pour la dernière fois le {date}. La paie et les règles changent ; confirmez sur la plateforme avant de postuler."
+    "askA3": "Il a été vérifié pour la dernière fois le {date}. La paie et les règles changent ; confirmez sur la plateforme avant de postuler.",
+    "hubBanner": "{name} : {count, plural, one {# offre ouverte en ce moment} other {# offres ouvertes en ce moment}}.",
+    "hubBannerCta": "Voir la liste",
+    "hubBannerVa": "{count, plural, one {# offre à distance en service client ouverte en ce moment} other {# offres à distance en service client ouvertes en ce moment}}."
   },
   "about": {
     "title": "À propos de SOJI",
@@ -372,17 +376,14 @@
     "languageMetaTitle": "Emplois à distance en {name} : freelance et travail linguistique",
     "languageH1": "Offres {name}",
     "languageMetaDescription": "{count, plural, one {# offre à distance ouverte} other {# offres à distance ouvertes}} nécessitant {name} : entraînement et évaluation d'IA, travail d'expert. Postulez via SOJI.",
-    "languageIntro": "Missions freelance à distance nécessitant {name} : entraînement d'IA, évaluation, transcription et travail d'expert. {count, plural, one {Il y a # offre ouverte} other {Il y a # offres ouvertes}} en ce moment, chez {companies}.",
     "languageHow": "Un niveau natif ou quasi natif est généralement exigé, et beaucoup d'offres demandent de le démontrer lors d'un court test. Chaque annonce mène à la description complète, à la rémunération et à la marche à suivre.",
     "payMetaTitle": "Emplois à distance payés ${amount}+ de l'heure",
     "payH1": "Emplois à distance payés ${amount}+ de l'heure",
     "payMetaDescription": "{count, plural, one {# offre ouverte} other {# offres ouvertes}} payées ${amount}+ de l'heure. Emplois à distance et freelance bien payés pour experts.",
-    "payIntro": "{count, plural, one {# offre ouverte indique} other {# offres ouvertes indiquent}} un minimum de ${amount} de l'heure ou plus, chez {companies}.",
     "payNote": "Les taux affichés sont ceux de chaque annonce, pas des revenus garantis : ils varient selon le projet et certaines offres paient à la tâche plutôt qu'à l'heure.",
     "countryMetaTitle": "Emplois à distance : {country}",
     "countryH1": "Emplois à distance : {country}",
     "countryMetaDescription": "Emplois à distance pour {country} : {specific, plural, one {# offre locale} other {# offres locales}} et des offres ouvertes dans le monde entier.",
-    "countryIntro": "Marché : {country}. {specific, plural, one {# offre est spécifiquement ouverte, ou recherchée,} other {# offres sont spécifiquement ouvertes, ou recherchées,}} pour les candidats de ce marché, et {open, plural, one {# autre offre est ouverte} other {# autres offres sont ouvertes}} dans le monde entier.",
     "countryNote": "Vérifiez toujours les « Pays éligibles » de chaque annonce avant de postuler : certaines offres sont limitées à certains pays ou exigent une licence ou une autorisation de travail.",
     "newMetaTitle": "Nouveaux emplois à distance cette semaine",
     "newH1": "Nouveaux emplois à distance",
@@ -400,7 +401,10 @@
     "filterLanguage": "Langue",
     "filterCountry": "Pays",
     "filterClose": "Fermer",
-    "filterRole": "Poste"
+    "filterRole": "Poste",
+    "languageLead": "Missions freelance à distance nécessitant {name} : entraînement d'IA, évaluation, transcription et travail d'expert.",
+    "countryLead": "Marché : {country}. Les offres spécifiquement ouvertes, ou recherchées, pour les candidats de ce marché apparaissent d'abord, puis celles ouvertes dans le monde entier.",
+    "payLead": "Les offres de cette page indiquent un minimum de ${amount} de l'heure ou plus."
   },
   "popup": {
     "title": "Recevez les nouveaux emplois à distance par email",
@@ -435,12 +439,6 @@
   },
   "listingFaq": {
     "title": "Questions fréquentes",
-    "q1": "Les offres de cette page sont-elles à distance ?",
-    "a1": "Oui. Toutes les offres listées ici sont des missions à distance sous contrat sur des plateformes comme Mercor et Micro1. Certaines sont ouvertes au monde entier et d'autres limitées à certains pays : vérifiez les localisations éligibles sur chaque offre.",
-    "q2": "Combien paient ces offres ?",
-    "a2": "La rémunération indiquée sur cette page va de {min} à {max} par heure. Les taux varient selon le poste, l'expérience et le projet, et certaines offres sont au forfait ou à la tâche. Confirmez les conditions sur la plateforme avant de commencer.",
-    "q3": "Comment postuler ?",
-    "a3": "Ouvrez une offre et utilisez le bouton de candidature. Postuler via SOJI est gratuit. SOJI peut toucher une commission de parrainage si vous êtes embauché, ce qui n'influence pas les offres que nous publions. La candidature elle-même se termine sur la plateforme.",
     "q4": "SOJI est-il affilié à Mercor ou à Micro1 ?",
     "a4": "Non. SOJI est un site d'offres indépendant. Il collecte des annonces publiques, les vérifie chaque jour et archive celles qui se ferment."
   },
@@ -751,7 +749,13 @@
     "metaTitle": "{name} : freelance et temps partiel, rémunération affichée",
     "metaDescription": "{count, plural, one {# offre ouverte} other {# offres ouvertes}} : {name}. {pay}Taux horaire affiché, vérifié chaque jour, gratuit.",
     "how": "Chaque offre mène à une description complète avec exigences, rémunération et marche à suivre. Une offre apparaît ici quand son intitulé correspond à ce domaine, et les nouvelles offres s'ajoutent à leur ouverture.",
-    "otherRoles": "Plus d'offres à distance"
+    "otherRoles": "Plus d'offres à distance",
+    "headlineCount": "{headline} : {count, plural, one {# offre ouverte} other {# offres ouvertes}}",
+    "guideLink": "Lire le guide : {title}",
+    "headlinePaid": "{headline} (payés à l'heure)",
+    "remoteHourly": "Les offres sont à distance et payées à l'heure.",
+    "remote": "Les offres sont à distance.",
+    "metaDescriptionNoHourly": "{count, plural, one {# offre ouverte} other {# offres ouvertes}} : {name}. Vérifié chaque jour, gratuit."
   },
   "alertCapture": {
     "eyebrow": "Alertes hebdomadaires",
@@ -829,6 +833,9 @@
     "sample": "{n} offres dans l'Index de paie",
     "noData": "Pas encore assez de données",
     "roles": "Offres ouvertes sur SOJI",
+    "worldwide": "Ouvertes à tous les pays",
+    "countries": "Pays les plus cités",
+    "lastChecked": "Dernière vérification",
     "readReview": "Lire l'avis",
     "seeRoles": "Voir les offres ouvertes",
     "note": "La paie et les offres proviennent uniquement des offres listées sur SOJI ; « n/d » signifie que nous n'avons pas de données, pas que la paie est nulle. Les avis sont neutres et indiquent leur date de dernière vérification.",
@@ -946,5 +953,28 @@
     "mcpToolPay": "Rémunération horaire médiane et typique par domaine et plateforme.",
     "mcpToolFilters": "Les domaines, plateformes et pays utilisés, avec les effectifs.",
     "mcpLimits": "Jusqu'à 60 requêtes par minute et par utilisateur. Les réponses sont en CC BY 4.0 : citez SOJI et renvoyez vers chaque offre."
+  },
+  "hubIntro": {
+    "count": "Cette page liste {count, plural, one {# offre ouverte} other {# offres ouvertes}} en ce moment, sur {platforms, plural, one {# plateforme} other {# plateformes}} : {companies}.",
+    "pay": "{priced, plural, one {# d'entre elles affiche} other {# d'entre elles affichent}} un tarif horaire, et le tarif médian annoncé est de {median} de l'heure, avec des annonces allant de {lowest} à {highest}.",
+    "payNone": "Aucune de ces annonces n'affiche encore de tarif horaire : la rémunération est fixée par projet sur chaque plateforme.",
+    "worldwide": "{worldwide, plural, =0 {Aucune n'accepte} one {# d'entre elles accepte} other {# d'entre elles acceptent}} des candidats de n'importe quel pays.",
+    "countries": "Lorsqu'une offre est limitée par la localisation, les pays éligibles les plus fréquents sont {countries}.",
+    "updated": "Ces chiffres sont calculés à partir des annonces en ligne et ont été mis à jour pour la dernière fois le {date}.",
+    "method": "La rémunération est celle qu'affiche chaque annonce, pas un revenu garanti, et les tarifs varient selon le projet et l'expérience. SOJI vérifie chaque annonce tous les jours et retire les offres qui ferment.",
+    "apply": "Avant de postuler, ouvrez une annonce pour lire les exigences, les lieux éligibles et la façon dont la plateforme sélectionne les candidats. Postuler via SOJI est gratuit, et SOJI peut toucher une commission de parrainage si vous êtes embauché.",
+    "qPay": "Combien paient ces offres ?",
+    "aPay": "Le tarif médian annoncé est de {median} de l'heure {priced, plural, one {sur la # offre qui affiche} other {sur les # offres qui affichent}} une rémunération, de {lowest} à {highest}. C'est ce qu'affichent les annonces, pas un revenu garanti.",
+    "qCountries": "Depuis quels pays peut-on postuler ?",
+    "aCountries": "{worldwide} des {count, plural, one {# offre} other {# offres}} {worldwide, plural, one {accepte} other {acceptent}} des candidats de n'importe quel pays.",
+    "qCount": "Combien d'offres sont ouvertes en ce moment ?",
+    "aCount": "{count, plural, one {# offre est ouverte} other {# offres sont ouvertes}} sur cette page au {date}, chez {companies}. Les offres qui ferment sont retirées après la vérification quotidienne."
+  },
+  "liveFacts": {
+    "title": "Données du jour sur SOJI",
+    "range": "Fourchette typique (moitié centrale)",
+    "method": "Données des offres listées sur SOJI ; médiane du point milieu de chaque fourchette horaire en USD ; ce n'est pas une garantie de revenu.",
+    "seeRoles": "Offres ouvertes chez {platform}",
+    "payIndex": "Index de paie"
   }
 }

@@ -10,6 +10,8 @@ import { getActiveJobs } from "@/lib/jobs";
 import { getPayIndex, platformOf, usd } from "@/lib/pay-index";
 import { PLATFORMS, REVIEW_SLUG, platformForSlug } from "@/lib/platforms";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl, pageAlternates } from "@/lib/seo";
+import { platformFacts } from "@/lib/platform-facts";
+import { formatDate } from "@/lib/utils";
 
 export const revalidate = 300;
 
@@ -42,7 +44,8 @@ export default async function PlatformsPage({ params }: { params: Params }) {
     const review = reviews.find((a) => /pay/.test(a.slug)) ?? reviews[0];
     const roles = p.company ? jobs.filter((j) => platformOf(j.company) === p.company).length : 0;
     const stat = p.company ? payIndex.platforms.find((x) => x.name === p.company)?.stat : undefined;
-    return { p, review, roles, stat };
+    const facts = p.company ? platformFacts(jobs, p.company, locale) : null;
+    return { p, review, roles, stat, facts };
   })
     .filter((r) => r.review || r.roles > 0)
     .sort((a, b) => b.roles - a.roles || a.p.name.localeCompare(b.p.name));
@@ -77,7 +80,7 @@ export default async function PlatformsPage({ params }: { params: Params }) {
       </div>
 
       <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {rows.map(({ p, review, roles, stat }) => (
+        {rows.map(({ p, review, roles, stat, facts }) => (
           <div key={p.id} className="flex flex-col rounded-2xl border border-surface-border bg-surface p-6">
             <div className="flex items-center gap-3">
               <CompanyLogo company={p.name} />
@@ -93,6 +96,26 @@ export default async function PlatformsPage({ params }: { params: Params }) {
                 <dt className="text-xs text-text-muted">{t("roles")}</dt>
                 <dd className="mt-1 text-lg font-semibold text-text">{roles}</dd>
               </div>
+              {facts && roles > 0 && (
+                <>
+                  <div>
+                    <dt className="text-xs text-text-muted">{t("worldwide")}</dt>
+                    <dd className="mt-1 text-lg font-semibold text-text">{facts.worldwide}</dd>
+                  </div>
+                  {facts.lastChecked && (
+                    <div>
+                      <dt className="text-xs text-text-muted">{t("lastChecked")}</dt>
+                      <dd className="mt-1 text-sm font-semibold text-text">{formatDate(facts.lastChecked, locale)}</dd>
+                    </div>
+                  )}
+                  {facts.countries.length > 0 && (
+                    <div className="col-span-2">
+                      <dt className="text-xs text-text-muted">{t("countries")}</dt>
+                      <dd className="mt-1 text-sm text-text">{facts.countries.map((c) => `${c.name} (${c.n})`).join(" · ")}</dd>
+                    </div>
+                  )}
+                </>
+              )}
             </dl>
             <div className="mt-5 flex flex-1 flex-wrap items-end gap-x-5 gap-y-2">
               {review && (

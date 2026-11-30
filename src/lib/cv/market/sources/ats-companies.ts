@@ -1,3 +1,4 @@
+import { TECH_WAVE2, TECH_WAVE2_NAMES } from "./tech-wave2";
 /**
  * Public job boards of remote-friendly companies. Every slug answered HTTP 200 with at least one open role when probed on
  * 2026-10-30 (slugs are the ones in the board URL: boards.greenhouse.io/<slug>, jobs.lever.co/<slug>, jobs.ashbyhq.com/<slug>,
@@ -44,4 +45,7 @@ const NAMES: Record<string, string> = {
   hex: "Hex", watershed: "Watershed", resend: "Resend", cursor: "Cursor", sanity: "Sanity", synthesia: "Synthesia", oyster: "Oyster",
   runway: "Runway", clerk: "Clerk", spotify: "Spotify", aircall: "Aircall", neon: "Neon",
 };
-export const companyName = (board: string) => NAMES[board] ?? board;
+const WAVE2 = new Set([...TECH_WAVE2.lever, ...TECH_WAVE2.ashby]);
+/** "hire-hangar" → "Hire Hangar", only for wave-2 boards without a known name (older boards keep their slug as before). */
+const pretty = (slug: string) => slug.replace(/[-_.]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+export const companyName = (board: string) => NAMES[board] ?? TECH_WAVE2_NAMES[board] ?? (WAVE2.has(board) ? pretty(board) : board);

@@ -1,0 +1,164 @@
+"use client";
+
+import { useCallback, useState, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Check, Sparkles } from "lucide-react";
+import { PopupShell } from "@/components/popup-shell";
+import { WaitlistForm, type WaitlistCopy } from "@/components/pro/pro-parts";
+import { fill, type ProCopy } from "@/lib/pro/copy";
+import { track } from "@/lib/track";
+import { applyRegisterHref, dailyCents, eurFromCents, hideProGateToday, skipProGate } from "@/lib/pro/gate-storage";
+
+/**
+ * SOJI Pro popup on every "Apply" click (spec POPUP_PRO_CANDIDATAR_2026-11-26; Pedro: everyone, no A/B test). It never blocks the
+ * application: "Continue to the application" and every way of closing it go on to the form or the employer's site.
+ * Skipped for paid accounts (the App marks the browser) and for the rest of the day after "Don't show again today".
+ * While subscriptions are closed the primary action saves a founder seat together with the job (double opt-in e-mail); once the
+ * App, billing and sign-ups are on (mode "open") it goes straight to the free week, with no code change.
+ */
+
+export type ProApplyGate = { copy: { popup: ProCopy["applyPopup"]; waitlist: WaitlistCopy }; locale: string; mode: "open" | "seat"; monthCents: number };
+export type ApplyJob = { ref: string; title: string };
+
+/** The newsletter / CV popup's once-per-session flag: after this popup, no second popup in the same visit. */
+const POPUP_SESSION_KEY = "soji-newsletter-popup-seen";
+
+/**
+ * `intercept(e, job, go)` in an Apply click handler: shows the popup and returns true (the caller must not navigate), or returns
+ * false and lets the click through. `go` runs when the person continues. Modified clicks (new tab) always go through.
+ */
+export function useProApplyGate(gate: ProApplyGate | null) {
+  const [open, setOpen] = useState<{ job: ApplyJob; go: () => void } | null>(null);
+
+  const intercept = useCallback(
+    (e: MouseEvent, job: ApplyJob, go: () => void) => {
+      if (!gate || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || skipProGate(gate.mode)) return false;
+      e.preventDefault();
+      try {
+        window.sessionStorage.setItem(POPUP_SESSION_KEY, "1");
+      } catch {
+        /* ignore */
+      }
+      setOpen({ job, go });
+      track("pro_popup_view", { job: job.ref.slice(0, 80) });
+      return true;
+    },
+    [gate],
+  );
+
+  // Portal: an Apply button can sit in a bar with backdrop-blur, which would trap a fixed popup inside the bar.
+  const dialog: ReactNode =
+    open && gate ? createPortal(
+      <ProApplyDialog
+        gate={gate}
+        job={open.job}
+        onContinue={(via) => {
+          track("pro_popup_continue", { job: open.job.ref.slice(0, 80), via });
+          const go = open.go;
+          setOpen(null);
+          go();
+        }}
+      />,
+      document.body,
+    ) : null;
+
+  return { intercept, dialog };
+}
+
+function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: ApplyJob; onContinue: (via: "button" | "close" | "hide") => void }) {
+  const c = gate.copy.popup;
+  const [step, setStep] = useState<"offer" | "seat" | "saved">("offer");
+  const close = useCallback(() => onContinue("close"), [onContinue]);
+  const ref = job.ref.slice(0, 80);
+  return (
+    <PopupShell titleId="pro-apply-title" closeLabel={c.close} onClose={close} focusSelector={step === "offer" ? "[data-primary]" : step === "seat" ? "input[type=email]" : "[data-continue]"}>
+      <p className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent-strong">
+        <Sparkles className="size-3.5" aria-hidden />
+        {c.eyebrow}
+      </p>
+      <h2 id="pro-apply-title" className="mt-2 pr-10 font-display text-xl leading-tight font-semibold text-balance text-text sm:text-2xl">
+        {c.title}
+      </h2>
+      <p className="mt-2 text-sm leading-relaxed text-text-muted">{fill(c.body, { job: job.title })}</p>
+
+      {step === "offer" ? (
+        <>
+          <ul className="mt-4 grid gap-1.5 text-sm text-text/85">
+            {c.points.map((p) => (
+              <li key={p} className="flex items-start gap-2">
+                <Check className="mt-0.5 size-4 shrink-0 text-accent-strong" aria-hidden />
+                {p}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5">
+            <p className="text-lg font-semibold text-text tabular-nums">{fill(c.perDay, { price: eurFromCents(dailyCents(gate.monthCents), gate.locale, 2) })}</p>
+            <p className="mt-0.5 text-sm text-text/80">{fill(c.terms, { month: eurFromCents(gate.monthCents, gate.locale, 0) })}</p>
+          </div>
+          {gate.mode === "open" ? (
+            // Subscriptions open: straight to the free week (sign-up, then the App opens this job).
+            <a
+              href={applyRegisterHref(gate.locale, job.ref)}
+              data-primary
+              onClick={() => track("pro_popup_primary", { job: ref, mode: "open" })}
+              className="mt-5 block w-full rounded-full bg-accent-button px-5 py-3.5 text-center text-base font-semibold text-white transition-colors hover:opacity-90"
+            >
+              {c.primary}
+            </a>
+          ) : (
+            <button
+              type="button"
+              data-primary
+              onClick={() => {
+                track("pro_popup_primary", { job: ref, mode: "seat" });
+                setStep("seat");
+              }}
+              className="mt-5 w-full rounded-full bg-accent-button px-5 py-3.5 text-base font-semibold text-white transition-colors hover:opacity-90"
+            >
+              {c.primary}
+            </button>
+          )}
+        </>
+      ) : (
+        <div className="mt-4">
+          <p className="text-sm leading-relaxed text-text/85">{step === "saved" ? c.savedNote : c.seatNote}</p>
+          <p className="mt-2 text-sm text-text/80">
+            {fill(c.perDay, { price: eurFromCents(dailyCents(gate.monthCents), gate.locale, 2) })} · {fill(c.terms, { month: eurFromCents(gate.monthCents, gate.locale, 0) })}
+          </p>
+          <WaitlistForm c={gate.copy.waitlist} locale={gate.locale} source="apply" job={job.ref} id="pro-apply-email" className="mt-3" onSent={() => {
+              setStep("saved");
+              track("pro_popup_seat", { job: ref });
+            }}
+          />
+        </div>
+      )}
+
+      {/* After the seat is saved, going on with the application is the next step: it becomes the main button. */}
+      <button
+        type="button"
+        data-continue
+        onClick={() => onContinue("button")}
+        className={
+          step === "saved"
+            ? "mt-3 min-h-12 w-full rounded-full bg-accent-button px-5 text-base font-semibold text-white transition-colors hover:opacity-90"
+            : "mt-3 min-h-11 w-full rounded-full border border-line px-5 text-sm font-medium text-text-muted transition-colors hover:text-text"
+        }
+      >
+        {c.continue}
+      </button>
+      <div className="mt-2 text-center">
+        <button
+          type="button"
+          onClick={() => {
+            hideProGateToday();
+            track("pro_popup_hide_today", { job: ref });
+            onContinue("hide");
+          }}
+          className="min-h-9 px-2 text-xs text-text-muted underline underline-offset-2 hover:text-text"
+        >
+          {c.hideToday}
+        </button>
+      </div>
+    </PopupShell>
+  );
+}

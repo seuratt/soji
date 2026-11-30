@@ -88,3 +88,60 @@ describe("weekly digest product card", () => {
   });
 });
 
+
+describe("approved story of 2026-12-01", () => {
+  const s = STORIES.find((x) => x.edition === "2026-12-01");
+  it("is loaded, valid and in EN/PT/ES", () => {
+    expect(s).toBeDefined();
+    expect(storyProblems(s!)).toEqual([]);
+    for (const l of ["en", "pt", "es"]) expect(storyFor("2026-12-01", l)).not.toBeNull();
+  });
+  it("speaks to the PT reader as tu", () => {
+    const pt = s!.pt!;
+    const all = [pt.subject, pt.preheader, pt.title, pt.body, pt.cvLead].join(" ");
+    expect(all).toContain("o teu currículo");
+    expect(all).toContain("Vê ");
+    expect(all).not.toMatch(/\bo seu\b|\bVeja\b/);
+  });
+  it("renders in every language with its subject, title and next read", () => {
+    for (const l of ["en", "pt", "es"] as const) {
+      const st = storyFor("2026-12-01", l)!;
+      const m = renderDigest({ ...base, locale: l, story: st, edition: new Date("2026-12-01T10:00:00Z") });
+      expect(m.subject).toBe(st.subject);
+      expect(m.html).toContain(st.title.replace(/&/g, "&amp;"));
+      expect(m.html).toContain(`blog/${st.nextRead!.slug}`);
+      expect(m.text).toContain(st.body);
+    }
+  });
+});
+
+describe("readers without preferences (T2/T4)", () => {
+  it("invites them to set field and country, tagged set-prefs, above the jobs", () => {
+    const m = renderDigest({ ...base, locale: "pt", byReach: true, askPrefs: true });
+    expect(m.html).toContain("Recebe só vagas da tua área e do teu país");
+    expect(m.html).toContain("https://x/m?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=weekly-digest&amp;utm_content=set-prefs".replace(/&amp;/g, "&"));
+    expect(m.html.indexOf("set-prefs")).toBeLessThan(m.html.indexOf("job-1"));
+    expect(m.html).toContain(TEXTS.pt.newKickerReach);
+    expect(m.text).toContain("utm_content=set-prefs");
+  });
+  it("shows neither for readers with an alert", () => {
+    const m = renderDigest({ ...base, locale: "en", alertSummary: "Legal · Portugal" });
+    expect(m.html).not.toContain("set-prefs");
+    expect(m.html).toContain(TEXTS.en.newKicker);
+  });
+  it("every language has the new texts", () => {
+    for (const l of Object.keys(TEXTS)) expect(TEXTS[l].setPrefs && TEXTS[l].newKickerReach).toBeTruthy();
+  });
+});
+
+describe("story link (T3)", () => {
+  it("renders the optional link tagged utm_content=story inside the story card", () => {
+    const st = { ...story.en, link: { path: "jobs/inpatient-facility-coder-icd-10-drg-review", label: "See the role" } };
+    const m = renderDigest({ ...base, promo: "cv", locale: "pt", story: st });
+    expect(m.html).toContain("/pt/jobs/inpatient-facility-coder-icd-10-drg-review?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=weekly-digest&amp;utm_content=story".replace(/&amp;/g, "&"));
+    expect(m.html.indexOf("utm_content=story")).toBeLessThan(m.html.indexOf("cv-card"));
+    expect(m.text).toContain("See the role: https://");
+    expect(storyProblems({ ...story, en: st })).toEqual([]);
+    expect(storyProblems({ ...story, en: { ...st, link: { path: "https://evil.com", label: "x" } } })).not.toEqual([]);
+  });
+});

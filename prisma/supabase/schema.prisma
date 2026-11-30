@@ -1031,6 +1031,8 @@ model ProWaitlist {
   seat        Int?
   /// Page the sign-up came from (hero, home, job, blog, calculator, cv, newsletter…).
   source      String?   @db.VarChar(40)
+  /// Job the person was about to apply to when they joined from the apply popup (spec POPUP_PRO_CANDIDATAR 2026-11-26).
+  jobRef      String?   @db.VarChar(200)
   mailedAt    DateTime? @db.Timestamptz(3)
   mailError   String?   @db.VarChar(300)
   convertedAt DateTime? @db.Timestamptz(3)

@@ -17,6 +17,7 @@ import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
+import { groupPriceFor } from "@/lib/pro/waitlist";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,8 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
       />
     );
   }
+  // SOJI Pro popup on "Open the listing" for free accounts (2026-11-26): the price this account would pay (its founder group or the normal one).
+  const proMonthCents = ent.paid && !ent.readOnly ? null : await groupPriceFor(account).then((g) => g.price.month).catch(() => null);
   return (
     <JobsFeed
       jobs={jobs}
@@ -91,6 +94,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
       statusLabel={APPLICATIONS_COPY[l].status}
       now={new Date().toISOString()}
       prepared={prepared}
+      proMonthCents={proMonthCents}
     />
   );
 }

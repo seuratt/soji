@@ -9,7 +9,7 @@ import { Container } from "./container";
 import { LanguageSwitcher } from "./language-switcher";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
 
-const linkCls = "text-sm font-medium text-text-muted hover:text-text";
+const linkCls = "whitespace-nowrap text-sm font-medium text-text-muted hover:text-text";
 
 /** "Free tools" dropdown: Pay Index, Calculator and all tools. Opens on click; Escape or a click outside closes it. */
 function ToolsMenu({ label, items }: { label: string; items: { href: string; label: string }[] }) {
@@ -47,7 +47,7 @@ function ToolsMenu({ label, items }: { label: string; items: { href: string; lab
  * the App); CV Review sits in the Free tools dropdown.
  * Saved roles are a heart with a counter next to the language switcher (an account will be required at the App launch).
  */
-export function SiteHeader({ techLabel }: { techLabel?: string }) {
+export function SiteHeader({ techLabel, worldLabel }: { techLabel?: string; worldLabel?: string }) {
   const t = useTranslations("nav");
   const ts = useTranslations("saved");
   const { saved } = useSavedJobs();
@@ -80,15 +80,20 @@ export function SiteHeader({ techLabel }: { techLabel?: string }) {
           />
         </Link>
 
-        <nav className="hidden items-center gap-7 md:flex">
-          <Link href="/jobs" className={linkCls}>{t("jobs")}</Link>
+        <nav className="hidden items-center gap-6 lg:flex">
+          {/* Pedro, 2026-11-27: AI jobs first and highlighted, then jobs worldwide, then Tech & Startups. */}
+          <Link href="/jobs" className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-accent-strong transition-colors hover:text-text">
+            <span aria-hidden className="size-1.5 rounded-full bg-accent-strong" />
+            {t("aiJobs")}
+          </Link>
+          {worldLabel && <Link href="/jobs/worldwide" className={linkCls}>{worldLabel}</Link>}
           {techLabel && <Link href="/jobs/tech-startups" className={linkCls}>{techLabel}</Link>}
           <ToolsMenu label={t("tools")} items={tools} />
           <Link href="/blog" className={linkCls}>{t("guides")}</Link>
           <Link href="/about" className={linkCls}>{t("about")}</Link>
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-3 lg:flex">
           {savedLink()}
           <LanguageSwitcher variant="dark" />
           <Link
@@ -102,7 +107,7 @@ export function SiteHeader({ techLabel }: { techLabel?: string }) {
 
         <button
           type="button"
-          className="flex size-11 items-center justify-center rounded-full border border-line text-text md:hidden"
+          className="flex size-11 items-center justify-center rounded-full border border-line text-text lg:hidden"
           onClick={() => setOpen((v) => !v)}
           aria-label="Menu"
         >
@@ -113,15 +118,21 @@ export function SiteHeader({ techLabel }: { techLabel?: string }) {
       </Container>
 
       {open && (
-        <div className="border-t border-line bg-paper md:hidden">
+        <div className="border-t border-line bg-paper lg:hidden">
           <Container className="flex flex-col gap-1 py-4">
             <Link
               href="/jobs"
               onClick={() => setOpen(false)}
-              className="rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-base font-semibold text-accent-strong hover:bg-paper-soft"
             >
-              {t("jobs")}
+              <span aria-hidden className="size-1.5 rounded-full bg-accent-strong" />
+              {t("aiJobs")}
             </Link>
+            {worldLabel && (
+              <Link href="/jobs/worldwide" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft">
+                {worldLabel}
+              </Link>
+            )}
             {techLabel && (
               <Link href="/jobs/tech-startups" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft">
                 {techLabel}

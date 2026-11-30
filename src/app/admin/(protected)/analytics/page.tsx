@@ -400,6 +400,7 @@ function VisitCounter({ hits }: { hits: HitSummary }) {
     ...(countryKnown ? [{ title: "Country", rows: hits.byCountry, header: "Country" }] : []),
     { title: "Language", rows: hits.byLocale, header: "Language" },
     { title: "Top pages", rows: hits.topPages, header: "Page" },
+    ...(hits.byCampaign.length ? [{ title: "Tagged links (first page of the visit)", rows: hits.byCampaign, header: "Source / campaign / content" }] : []),
   ];
   return (
     <section className="space-y-4">
@@ -410,10 +411,17 @@ function VisitCounter({ hits }: { hits: HitSummary }) {
           accepted analytics. Bots and custom events (such as the CV wizard steps, counted in CV Review) are excluded. &quot;Direct&quot; includes visits that arrive with no referrer, such as many from AI assistants, so it is higher than in Google Analytics. The country list only appears when the host provides it.
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatTile label="Page views today" value={hits.today.toLocaleString()} />
         <StatTile label={`Page views, ${hits.days} days`} value={hits.total.toLocaleString()} />
+        <StatTile label={`AI line: views from an assistant, ${hits.days} d`} value={hits.ai.visits.toLocaleString()} />
+        <StatTile label={`AI line: people opening .md / llms, ${hits.days} d`} value={hits.ai.browserFeed.toLocaleString()} />
       </div>
+      <p className="text-xs text-muted-foreground">
+        AI line: views whose landing referrer is ChatGPT, Perplexity, Gemini, Claude, Copilot and similar, and browser (not crawler) requests to the
+        Markdown job pages and llms files. Assistants that send no referrer still land in &quot;direct&quot;. Shares from the site&apos;s buttons show as
+        &quot;share:&lt;network&gt;&quot; in Traffic type.
+      </p>
       {hits.total === 0 ? (
         <p className="text-sm text-muted-foreground">No visits counted yet.</p>
       ) : (

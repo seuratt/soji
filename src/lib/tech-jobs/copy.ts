@@ -10,8 +10,11 @@ const en = {
   proCta: "See SOJI Pro",
   listTitle: "Remote jobs at tech companies and startups",
   listMetaTitle: "Remote tech & startup jobs",
-  listIntro: "Remote roles read twice a day from the companies' own career sites (Greenhouse, Lever, Ashby, Personio and Recruitee). You apply on the company's site.",
+  listIntro: "Remote roles read from the companies' own career sites (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio and Recruitee), checked at least every 2 days. You apply on the company's site.",
   listHow: "Each role links to the original posting. A role that disappears from the company's site is removed here.",
+  highlightTitle: "Open to more than the US",
+  highlightBody: "Newest roles open to applicants in any country, in Latin America or in Europe.",
+  highlightAll: (region: string, n: number) => `All ${region} (${n})`,
   search: "Search role or company",
   searchButton: "Search",
   results: (n: number) => (n === 1 ? "1 open role" : `${n} open roles`),
@@ -45,6 +48,9 @@ const en = {
   limitFreeBody: "SOJI Pro picks the roles that accept your country, adjusts your CV and message for each one, and has no weekly number.",
   limitFreeCta: "See SOJI Pro",
   continue: "Continue to the posting",
+  variantsTitle: (n: number) => `Open in ${n} locations`,
+  variantsBody: "The company posts this role once per location. Apply through the posting for the place you will work from.",
+  variantApply: "Apply",
 };
 type Copy = typeof en;
 const pt: Copy = {
@@ -58,8 +64,11 @@ const pt: Copy = {
   proBody: "A SOJI Pro compara os países que esta vaga aceita com o teu e, todas as semanas, traz-te as vagas abertas que combinam com o teu perfil.",
   proCta: "Ver a SOJI Pro",
   listMetaTitle: "Vagas remotas tech e startups",
-  listIntro: "Vagas remotas lidas duas vezes por dia nos sites de carreiras das próprias empresas (Greenhouse, Lever, Ashby, Personio e Recruitee). Candidatas-te no site da empresa.",
+  listIntro: "Vagas remotas lidas nos sites de carreiras das próprias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio e Recruitee), verificadas pelo menos de 2 em 2 dias. Candidatas-te no site da empresa.",
   listHow: "Cada vaga liga ao anúncio original. Uma vaga que desaparece do site da empresa sai daqui.",
+  highlightTitle: "Abertas a mais do que os EUA",
+  highlightBody: "As vagas mais recentes abertas a candidatos de qualquer país, da América Latina ou da Europa.",
+  highlightAll: (region: string, n: number) => `Todas: ${region} (${n})`,
   search: "Procurar função ou empresa",
   searchButton: "Procurar",
   results: (n) => (n === 1 ? "1 vaga aberta" : `${n} vagas abertas`),
@@ -93,6 +102,9 @@ const pt: Copy = {
   limitFreeBody: "A SOJI Pro escolhe as vagas que aceitam o teu país, ajusta o CV e a mensagem a cada uma e não tem número semanal.",
   limitFreeCta: "Ver a SOJI Pro",
   continue: "Continuar para o anúncio",
+  variantsTitle: (n) => `Aberta em ${n} locais`,
+  variantsBody: "A empresa publica esta vaga uma vez por local. Candidata-te pelo anúncio do sítio de onde vais trabalhar.",
+  variantApply: "Candidatar",
 };
 const es: Copy = {
   ...en,
@@ -105,8 +117,11 @@ const es: Copy = {
   proBody: "SOJI Pro compara los países que acepta esta oferta con el tuyo y, cada semana, te trae las ofertas abiertas que encajan con tu perfil.",
   proCta: "Ver SOJI Pro",
   listMetaTitle: "Empleos remotos tech y startups",
-  listIntro: "Ofertas remotas leídas dos veces al día en las webs de empleo de las propias empresas (Greenhouse, Lever, Ashby, Personio y Recruitee). Te postulas en la web de la empresa.",
+  listIntro: "Ofertas remotas leídas en las webs de empleo de las propias empresas (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Personio y Recruitee), revisadas al menos cada 2 días. Te postulas en la web de la empresa.",
   listHow: "Cada oferta enlaza al anuncio original. Una oferta que desaparece de la web de la empresa sale de aquí.",
+  highlightTitle: "Abiertas a más que EE. UU.",
+  highlightBody: "Las ofertas más recientes abiertas a candidatos de cualquier país, de América Latina o de Europa.",
+  highlightAll: (region: string, n: number) => `Todas: ${region} (${n})`,
   search: "Buscar puesto o empresa",
   searchButton: "Buscar",
   results: (n) => (n === 1 ? "1 oferta abierta" : `${n} ofertas abiertas`),
@@ -140,8 +155,11 @@ const es: Copy = {
   limitFreeBody: "SOJI Pro elige las ofertas que aceptan tu país, ajusta el CV y el mensaje a cada una y no tiene número semanal.",
   limitFreeCta: "Ver SOJI Pro",
   continue: "Continuar al anuncio",
+  variantsTitle: (n) => `Abierta en ${n} ubicaciones`,
+  variantsBody: "La empresa publica esta oferta una vez por ubicación. Postúlate por el anuncio del lugar desde donde vas a trabajar.",
+  variantApply: "Postularme",
 };
 export const techCopy = (locale: string): Copy => (locale === "pt" ? pt : locale === "es" ? es : en);
 /** Locales whose listing is indexed (the App's languages); the role pages are indexed in English only. */
 export const TECH_LIST_INDEXED = ["en", "pt", "es"];
-export const ATS_NAME: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", personio: "Personio", recruitee: "Recruitee", smartrecruiters: "SmartRecruiters" };
+export const ATS_NAME: Record<string, string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", personio: "Personio", recruitee: "Recruitee", smartrecruiters: "SmartRecruiters", workday: "Workday" };

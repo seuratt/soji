@@ -11,7 +11,6 @@ import {
   getPayCollection,
 } from "@/lib/facet-collections";
 import { countryName, languageName } from "@/lib/job-facets";
-import { payParts } from "@/lib/job-collections";
 import { slicePage, totalPagesFor } from "@/lib/pagination";
 import { pageAlternates } from "@/lib/seo";
 
@@ -29,7 +28,6 @@ type Loaded = {
   jobs: Awaited<ReturnType<typeof getLanguageCollection>> extends infer T ? (T extends { jobs: infer J } ? J : never) : never;
   indexable: boolean;
   paginate: boolean;
-  payRange?: { min: string; max: string } | null;
   savePrefill?: { fields?: string[]; country?: string | null; minPay?: number | null; label: string };
 };
 
@@ -40,15 +38,14 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
     const c = await getLanguageCollection(key, locale);
     if (!c) return null;
     const name = languageName(c.facet.code, locale);
-    const companies = c.stats.companies.join(", ");
     return {
       base: `jobs/language/${key}`,
       title: t("languageH1", { name }),
       metaTitle: t("languageMetaTitle", { name }),
       description: t("languageMetaDescription", { count: c.stats.count, name }),
-      paragraphs: [t("languageIntro", { count: c.stats.count, name, companies }), t("languageHow")],
+      // The count lives in the generated intro (job-listing-view); the lead line stays count-free to avoid saying it twice.
+      paragraphs: [t("languageLead", { name }), t("languageHow")],
       crumbName: name,
-      payRange: payParts(c.stats),
       jobs: c.jobs,
       indexable: c.indexable,
       paginate: true,
@@ -59,15 +56,13 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
     const c = await getPayCollection(key, locale);
     if (!c) return null;
     const amount = String(c.band);
-    const companies = c.stats.companies.join(", ");
     return {
       base: `jobs/pay/${key}`,
       title: t("payH1", { amount }),
       metaTitle: t("payMetaTitle", { amount }),
       description: t("payMetaDescription", { count: c.stats.count, amount }),
-      paragraphs: [t("payIntro", { count: c.stats.count, amount, companies }), t("payNote")],
+      paragraphs: [t("payLead", { amount }), t("payNote")],
       crumbName: t("payChip", { amount }),
-      payRange: payParts(c.stats),
       jobs: c.jobs,
       indexable: c.indexable,
       paginate: true,
@@ -84,7 +79,7 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
       title: t("countryH1", { country }),
       metaTitle: t("countryMetaTitle", { country }),
       description: t("countryMetaDescription", { specific: c.specificCount, country }),
-      paragraphs: [t("countryIntro", { specific: c.specificCount, open: c.openCount, country }), t("countryNote")],
+      paragraphs: [t("countryLead", { country }), t("countryNote")],
       crumbName: country,
       jobs: c.jobs,
       indexable: c.indexable,
@@ -135,7 +130,7 @@ export async function FacetView({ kind, facetKey, locale, page }: { kind: FacetK
       paragraphs={page > 1 ? [] : f.paragraphs}
       jobs={f.paginate ? slicePage(f.jobs, page) : f.jobs}
       totalCount={f.jobs.length}
-      payRange={f.payRange}
+      allJobs={f.jobs}
       savePrefill={f.savePrefill}
       pagination={f.paginate ? { page, totalPages, hrefFor: (p) => `/${withPage(f.base, p)}` } : undefined}
       thin={!f.indexable}

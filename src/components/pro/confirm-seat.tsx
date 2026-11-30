@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { forgetProSeat, rememberProSeat } from "@/lib/pro/gate-storage";
 import { Link } from "@/i18n/navigation";
 import { confirmProSeat, leaveProWaitlist } from "@/app/actions/pro-waitlist";
 import { fill, type ProCopy } from "@/lib/pro/copy";
@@ -31,6 +32,11 @@ export function ConfirmSeat({
   sample: { locale: string; countries: Option[]; fields: Option[]; defaultCountry: string };
 }) {
   const [view, setView] = useState<View>(initial);
+  // The apply popup stops asking for a seat in any browser where the seat is confirmed (often the phone that opened the e-mail).
+  useEffect(() => {
+    if (view.state === "confirmed") rememberProSeat();
+    else if (view.state === "left") forgetProSeat();
+  }, [view.state]);
   const [pending, start] = useTransition();
   const k = c.confirm;
 

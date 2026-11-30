@@ -8,14 +8,15 @@ cd "$(dirname "$0")/.."
 rm -f "$OUT"
 zip -qr "$OUT" . \
   -x '.env' '.env.*' '*/.env' '*/.env.*' '.mcp.json' '*/.mcp.json' '.mail-outbox/*' \
-     'node_modules/*' '.next/*' '.git/*' 'docs/*' '.agents/*' '.claude/*' '.impeccable/*' 'graphify-out/*' 'img/*' \
+     'node_modules/*' '.next/*' '.git' '.git/*' '*/.git' 'docs/*' '.agents/*' '.claude/*' '.impeccable/*' 'graphify-out/*' 'img/*' \
      'soji-app-agent/*' 'soji-cv-ai/*' 'soji-cv-agent/*' 'soji-scout/*' 'soji-interview-agent/*' \
      'src/generated/*' 'supabase/*' 'tsconfig.tsbuildinfo' 'scripts/.*' '.DS_Store' '*/.DS_Store' 'coverage/*' 'test-results/*'
 python3 - "$OUT" <<'PY'
 import re, sys, zipfile, pathlib
 z = zipfile.ZipFile(sys.argv[1])
 names = z.namelist()
-bad = [n for n in names if re.search(r"(^|/)\.env($|\.)|(^|/)\.mcp\.json$|^\.mail-outbox/|^docs/|^\.agents/|^\.claude/|^supabase/|^public/axe-local-check\.js$|^soji-[a-z-]+-?agent/|^soji-(cv-ai|scout)/|^src/generated/|^scripts/\.", n)]
+# ".git" is a file (not a folder) in git worktrees: it names the local repository path and must never ship.
+bad = [n for n in names if re.search(r"(^|/)\.env($|\.)|(^|/)\.git($|/)|(^|/)\.mcp\.json$|^\.mail-outbox/|^docs/|^\.agents/|^\.claude/|^supabase/|^public/axe-local-check\.js$|^soji-[a-z-]+-?agent/|^soji-(cv-ai|scout)/|^src/generated/|^scripts/\.", n)]
 # Every value in the local env files that looks secret (keys, passwords, tokens, DB URLs) must not appear in any zipped file.
 secrets = []
 for f in [".env", ".env.local", ".env.production", ".env.stripe-test"]:

@@ -4,13 +4,15 @@ import { setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
 import { TechApplyButton } from "@/components/tech-jobs/apply-button";
+import { proApplyGate } from "@/lib/pro/apply-gate";
+import { techRowSlug } from "@/lib/app/tech-feed";
 import { formatDate } from "@/lib/utils";
 import { absoluteUrl } from "@/lib/site";
 import { jobValidThrough, jsonLdString, localizedPath } from "@/lib/seo";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { countryList, countryNames, descriptionHtml, getTechJob, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
 import { toBlocks } from "@/lib/tech-jobs/text";
-import { lisbonWeekKey } from "@/lib/tech-jobs/week";
+import { variantList } from "@/lib/tech-jobs/clones";
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { ATS_NAME, techCopy } from "@/lib/tech-jobs/copy";
 
@@ -75,13 +77,16 @@ export default async function TechJobPage({ params, searchParams }: Props) {
   const names = countryNames(codes, locale);
   const shown = names.length > 8 ? `${names.slice(0, 8).join(", ")} ${c.andMore(names.length - 8)}` : names.join(", ");
   const where = worldwide ? c.worldwide : names.length ? c.countriesSaid(shown) : c.unknownPlace;
+  const variants = variantList(job.variants);
   const ats = ATS_NAME[job.source] ?? job.source;
   const goHref = `/go/tech/${job.id}?l=${locale}`;
   const page = localizedPath(locale, `${TECH_LIST.slice(1)}/${job.slug}`);
   const blocks = toBlocks(job.description);
   const apply = {
-    href: goHref, cvHref: prefixed(locale, "/cv-review?src=tech-1"), week: lisbonWeekKey(),
-    copy: { apply: c.apply, applyNote: c.applyNote, firstInviteTitle: c.firstInviteTitle, firstInviteBody: c.firstInviteBody, firstInviteCta: c.firstInviteCta, close: c.close },
+    href: goHref,
+    copy: { apply: c.apply, applyNote: c.applyNote },
+    gate: await proApplyGate(locale),
+    job: { ref: techRowSlug(job.slug), title: job.title },
   };
 
   const jsonLd = {
@@ -131,6 +136,20 @@ export default async function TechJobPage({ params, searchParams }: Props) {
             <h2 className="text-sm font-semibold text-text">{c.where}</h2>
             <p className="mt-2 text-sm text-text-muted">{where}</p>
           </section>
+          {variants.length > 1 && (
+            <section className="mt-6 rounded-2xl border border-line p-5">
+              <h2 className="text-sm font-semibold text-text">{c.variantsTitle(variants.length)}</h2>
+              <p className="mt-1 text-sm text-text-muted">{c.variantsBody}</p>
+              <ul className="mt-4 divide-y divide-line">
+                {variants.map((v, i) => (
+                  <li key={i} className="flex items-center justify-between gap-4 py-2 text-sm">
+                    <span className="text-text">{v.location || "Remote"}</span>
+                    <a href={`${goHref}&v=${i}`} target="_blank" rel="noopener nofollow" className="shrink-0 font-medium text-accent-strong underline underline-offset-4 hover:text-text">{c.variantApply} →</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="mt-10">
             <h2 className="text-xl font-semibold text-text">{c.description}</h2>
             <div className="mt-4 space-y-4 leading-relaxed text-text-muted">

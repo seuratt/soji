@@ -270,3 +270,74 @@ export function summarizeSources(subs: { signupSource: string | null; createdAt:
   }
   return [...rows.values()].sort((a, b) => b.d28 - a.d28 || b.total - a.total);
 }
+
+export type SiteReach = {
+  days: number;
+  activeSubscribers: number;
+  /** Page views of visits that landed from an e-mail link (utm_medium=email), own counter. */
+  emailViews: number;
+  viewsPerSubscriber: number | null;
+  /** Landings from newsletter links per edition (week starting Tuesday) and utm_content, newest edition first. */
+  byEdition: { edition: string; total: number; byContent: { content: string; campaign: string; count: number }[] }[];
+  /** Active subscribers with each kind of preference. */
+  prefs: { any: number; fields: number; country: number; minPay: number };
+};
+
+type HitRow = { day: Date | string; path: string; source: string; n: bigint | number };
+
+/** The digest edition a calendar day belongs to (the Tuesday that starts its week; Tuesdays before 10:00 UTC count as the new one). */
+export function editionOfDay(day: Date | string) {
+  const d = typeof day === "string" ? day.slice(0, 10) : day.toISOString().slice(0, 10);
+  return editionKey(currentWeekStart(new Date(`${d}T23:59:59Z`)));
+}
+
+/** Pure part of the newsletter reach panel (T6), from own-counter rows. */
+export function buildSiteReach(rows: HitRow[], activeSubscribers: number, prefs: SiteReach["prefs"], days: number): SiteReach {
+  let emailViews = 0;
+  const editions = new Map<string, Map<string, { content: string; campaign: string; count: number }>>();
+  for (const r of rows) {
+    const n = Number(r.n);
+    if (r.path.startsWith("event/utm/newsletter/")) {
+      const [campaign = "-", content = "-"] = r.path.slice("event/utm/newsletter/".length).split("/");
+      const ed = editionOfDay(r.day);
+      const m = editions.get(ed) ?? new Map();
+      const key = `${campaign}/${content}`;
+      const c = m.get(key) ?? { content, campaign, count: 0 };
+      c.count += n;
+      m.set(key, c);
+      editions.set(ed, m);
+    } else if (r.source === "email" && !r.path.startsWith("event/") && !r.path.startsWith("/feed/")) emailViews += n;
+  }
+  const byEdition = [...editions.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([edition, m]) => {
+      const byContent = [...m.values()].sort((a, b) => b.count - a.count);
+      return { edition, total: byContent.reduce((s, c) => s + c.count, 0), byContent };
+    });
+  return {
+    days,
+    activeSubscribers,
+    emailViews,
+    viewsPerSubscriber: activeSubscribers > 0 ? Math.round((emailViews / activeSubscribers) * 100) / 100 : null,
+    byEdition,
+    prefs,
+  };
+}
+
+/** Visits per subscriber and landings per link (own counter), plus how many subscribers set preferences. */
+export async function getNewsletterSiteReach(days = 30): Promise<SiteReach> {
+  const since = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const active = { unsubscribedAt: null };
+  const [rows, activeSubscribers, fields, country, minPay, any] = await Promise.all([
+    prisma.$queryRawUnsafe<HitRow[]>(
+      "SELECT `day`, `path`, `source`, SUM(`count`) AS n FROM `PageHit` WHERE `day` >= ? AND (`source` = 'email' OR `path` LIKE 'event/utm/newsletter/%') GROUP BY `day`, `path`, `source`",
+      since,
+    ),
+    prisma.newsletterSubscriber.count({ where: active }),
+    prisma.newsletterSubscriber.count({ where: { ...active, fields: { not: null } } }),
+    prisma.newsletterSubscriber.count({ where: { ...active, country: { not: null } } }),
+    prisma.newsletterSubscriber.count({ where: { ...active, minPay: { not: null } } }),
+    prisma.newsletterSubscriber.count({ where: { ...active, OR: [{ fields: { not: null } }, { country: { not: null } }, { minPay: { not: null } }] } }),
+  ]);
+  return buildSiteReach(rows, activeSubscribers, { any, fields, country, minPay }, days);
+}

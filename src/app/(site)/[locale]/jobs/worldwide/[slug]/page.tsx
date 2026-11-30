@@ -1,0 +1,177 @@
+import type { Metadata } from "next";
+import { notFound, permanentRedirect } from "next/navigation";
+import { setRequestLocale } from "next-intl/server";
+import { Container } from "@/components/container";
+import { Link } from "@/i18n/navigation";
+import { TechApplyButton } from "@/components/tech-jobs/apply-button";
+import { proApplyGate } from "@/lib/pro/apply-gate";
+import { formatDate } from "@/lib/utils";
+import { absoluteUrl } from "@/lib/site";
+import { jobValidThrough, jsonLdString, localizedPath } from "@/lib/seo";
+import { markWorldDown, worldEnabled } from "@/lib/world/db";
+import { getWorldJob } from "@/lib/world/queries";
+import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
+import { countryList, countryNames, descriptionHtml, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
+import { toBlocks } from "@/lib/tech-jobs/text";
+import { variantList } from "@/lib/tech-jobs/clones";
+import { TECH_LIST } from "@/lib/tech-jobs/paths";
+import { ATS_NAME } from "@/lib/tech-jobs/copy";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ locale: string; slug: string }>; searchParams: Promise<{ limit?: string }> };
+
+/** A short one-line paragraph without closing punctuation reads as a section title ("About the role", "Requirements:"). */
+const isSubheading = (lines: string[]) => lines.length === 1 && lines[0].length <= 70 && !/[.,;!?]$/.test(lines[0]);
+
+/** SOJI Pro, above the apply button (desktop) and right under the role header (mobile). */
+function ProCard({ c, href }: { c: ReturnType<typeof worldCopy>; href: string }) {
+  return (
+    <section className="rounded-2xl border border-accent/50 bg-gradient-to-br from-accent/25 via-accent-soft to-transparent p-5">
+      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent-strong"><span aria-hidden>✨</span> SOJI Pro</p>
+      <h2 className="mt-2 text-lg font-semibold leading-snug text-text">{c.proTitle}</h2>
+      <p className="mt-2 text-sm text-text-muted">{c.proBody}</p>
+      <a href={href} className="mt-4 inline-flex w-full items-center justify-center rounded-full border border-accent bg-paper/40 px-4 py-2.5 text-sm font-semibold text-text hover:bg-accent-soft">{c.proCta} →</a>
+    </section>
+  );
+}
+
+const prefixed = (locale: string, path: string) => `${locale === "en" ? "" : `/${locale}`}${path}`;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const job = worldEnabled() ? await getWorldJob(slug).catch(() => null) : null;
+  if (!job || job.techSlug) return { robots: { index: false } };
+  // Role pages: English only, open, with a real description (spec §9/§15); other languages are noindex with their own canonical.
+  const index = locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS;
+  return {
+    title: `${job.title} · ${job.company}`,
+    description: job.description.slice(0, 155),
+    robots: index ? undefined : { index: false, follow: true },
+    alternates: { canonical: localizedPath(locale, `${WORLD_LIST.slice(1)}/${job.slug}`) },
+  };
+}
+
+export default async function WorldJobPage({ params, searchParams }: Props) {
+  const { locale, slug } = await params;
+  setRequestLocale(locale);
+  if (!worldEnabled()) notFound();
+  const job = await getWorldJob(slug).catch(() => { markWorldDown(); return null; });
+  if (!job) notFound();
+  // A remote role has its page in Tech & Startups.
+  if (job.techSlug) permanentRedirect(`${locale === "en" ? "" : `/${locale}`}${TECH_LIST}/${job.techSlug}`);
+  const c = worldCopy(locale);
+  const { limit } = await searchParams;
+
+  if (job.closedAt) {
+    return (
+      <Container className="pb-20 pt-10">
+        <h1 className="font-display text-3xl font-semibold text-text">{c.closedTitle}</h1>
+        <p className="mt-3 text-text-muted">{job.title} · {job.company}</p>
+        <p className="mt-2 text-text-muted">{c.closedBody}</p>
+        <Link href={WORLD_LIST} className="mt-6 inline-flex rounded-full bg-accent-button px-5 py-3 text-sm font-semibold text-white hover:opacity-90">{c.more}</Link>
+      </Container>
+    );
+  }
+
+  const codes = countryList(job.countries);
+  const worldwide = codes.includes("worldwide");
+  const names = countryNames(codes, locale);
+  const shown = names.length > 8 ? `${names.slice(0, 8).join(", ")} ${c.andMore(names.length - 8)}` : names.join(", ");
+  const where = worldwide ? c.worldwide : names.length ? c.countriesSaid(shown) : c.unknownPlace;
+  const variants = variantList(job.variants);
+  const ats = ATS_NAME[job.source] ?? job.source;
+  const goHref = `/go/world/${job.id}?l=${locale}`;
+  const page = localizedPath(locale, `${WORLD_LIST.slice(1)}/${job.slug}`);
+  const blocks = toBlocks(job.description);
+  const apply = {
+    href: goHref,
+    copy: { apply: c.apply, applyNote: c.applyNote },
+    gate: await proApplyGate(locale),
+    job: { ref: `world-${job.slug}`.slice(0, 190), title: job.title },
+  };
+
+  const jsonLd = {
+    "@context": "https://schema.org/",
+    "@type": "JobPosting",
+    title: job.title,
+    description: descriptionHtml(job.description),
+    url: absoluteUrl(page),
+    directApply: false,
+    identifier: { "@type": "PropertyValue", name: job.company, value: job.id },
+    datePosted: (job.postedAt ?? job.firstSeenAt).toISOString(),
+    validThrough: jobValidThrough(null),
+    hiringOrganization: { "@type": "Organization", name: job.company },
+    // Hybrid and on-site roles: the workplace address (city and country) is what Google needs.
+    ...(job.workMode === "remote"
+      ? { jobLocationType: "TELECOMMUTE", applicantLocationRequirements: (worldwide || names.length === 0 ? ["Worldwide"] : names).map((name) => ({ "@type": "Country", name })) }
+      : { jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location.split(/[,·+]/)[0].trim(), ...(job.country && { addressCountry: job.country }) } } }),
+  };
+
+  return (
+    <Container className="pb-28 pt-10 lg:pb-20">
+      {job.words >= MIN_INDEX_WORDS && locale === "en" && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
+      <Link href={WORLD_LIST} className="text-sm font-medium text-text-muted hover:text-text">← {c.listTitle}</Link>
+      {limit === "anon" || limit === "free" ? (
+        <section role="status" className="mt-6 rounded-2xl border border-accent/40 bg-accent-soft p-6">
+          <h2 className="text-lg font-semibold text-text">{limit === "anon" ? c.limitAnonTitle : c.limitFreeTitle}</h2>
+          <p className="mt-2 text-sm text-text-muted">{limit === "anon" ? c.limitAnonBody : c.limitFreeBody}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <a href={limit === "anon" ? prefixed(locale, "/app/register?src=world-limit-anon") : prefixed(locale, "/pro?src=world-limit")}
+              className="rounded-full bg-accent-button px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">{limit === "anon" ? c.limitAnonCta : c.limitFreeCta}</a>
+            <a href={`${goHref}&continue=1`} target="_blank" rel="noopener" className="text-sm font-medium text-text-muted underline underline-offset-4 hover:text-text">{c.continue}</a>
+          </div>
+          <p className="mt-3 text-xs text-text-muted">{c.renews}</p>
+        </section>
+      ) : null}
+      <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_320px]">
+        <article>
+          <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge} · {c.modes[job.workMode] ?? job.workMode}</span>
+          <p className="mt-4 text-sm font-medium uppercase tracking-wide text-text-muted">{job.company}</p>
+          <h1 className="font-display mt-1 text-3xl font-semibold leading-tight text-text sm:text-4xl">{job.title}</h1>
+          <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-text-muted">
+            <div><dt className="inline">{c.location}: </dt><dd className="inline text-text">{job.location || c.modes[job.workMode]}</dd></div>
+            <div><dt className="inline">{c.posted}: </dt><dd className="inline text-text">{formatDate(job.postedAt ?? job.firstSeenAt, locale)}</dd></div>
+            <div><dt className="inline">{c.checked}: </dt><dd className="inline text-text">{formatDate(job.lastSeenAt, locale)}</dd></div>
+          </dl>
+          <div className="mt-6 lg:hidden"><ProCard c={c} href={prefixed(locale, "/pro?src=world-job")} /></div>
+          <section className="mt-8 rounded-2xl border border-line p-5">
+            <h2 className="text-sm font-semibold text-text">{job.workMode === "remote" ? c.where : c.placeTitle}</h2>
+            <p className="mt-2 text-sm text-text-muted">{job.workMode === "remote" ? where : `${job.workMode === "hybrid" ? c.placeHybrid : c.placeOnsite} ${job.location}${names.length ? ` (${names.slice(0, 3).join(", ")})` : ""}.`}</p>
+          </section>
+          {variants.length > 1 && (
+            <section className="mt-6 rounded-2xl border border-line p-5">
+              <h2 className="text-sm font-semibold text-text">{c.variantsTitle(variants.length)}</h2>
+              <p className="mt-1 text-sm text-text-muted">{c.variantsBody}</p>
+              <ul className="mt-4 divide-y divide-line">
+                {variants.map((v, i) => (
+                  <li key={i} className="flex items-center justify-between gap-4 py-2 text-sm">
+                    <span className="text-text">{v.location || job.location}</span>
+                    <a href={`${goHref}&v=${i}`} target="_blank" rel="noopener nofollow" className="shrink-0 font-medium text-accent-strong underline underline-offset-4 hover:text-text">{c.variantApply} →</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section className="mt-10">
+            <h2 className="text-xl font-semibold text-text">{c.description}</h2>
+            <div className="mt-4 space-y-4 leading-relaxed text-text-muted">
+              {blocks.map((b, i) => b.kind === "list"
+                ? <ul key={i} className="list-disc space-y-1 pl-5">{b.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>
+                : isSubheading(b.lines) ? <h3 key={i} className="pt-2 font-semibold text-text">{b.lines[0]}</h3>
+                : <p key={i}>{b.lines.map((l, k) => <span key={k}>{k > 0 && <br />}{l}</span>)}</p>)}
+            </div>
+          </section>
+          <p className="mt-10 text-sm text-text-muted">{c.source(job.company, ats)} <a href={job.url} rel="nofollow noopener" target="_blank" className="underline underline-offset-4 hover:text-text">{job.url.replace(/^https?:\/\//, "").slice(0, 60)}</a></p>
+          <p className="mt-2 text-xs text-text-muted">{c.removal}</p>
+        </article>
+        <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+          <div className="mb-5"><ProCard c={c} href={prefixed(locale, "/pro?src=world-job")} /></div>
+          <TechApplyButton {...apply} />
+          <p className="mt-6 text-center text-xs text-text-muted"><a href={worldListPath(locale)} className="hover:text-text">{c.more}</a></p>
+        </aside>
+      </div>
+      <TechApplyButton {...apply} sticky />
+    </Container>
+  );
+}

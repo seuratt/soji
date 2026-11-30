@@ -7,7 +7,7 @@ import { FilterMenu } from "@/components/filter-menu";
 import { Pagination } from "@/components/pagination";
 import { localizedPath } from "@/lib/seo";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
-import { listTechJobs, techFacetCounts } from "@/lib/tech-jobs/queries";
+import { HIGHLIGHT_REGIONS, listHighlightedTechJobs, listTechJobs, techFacetCounts } from "@/lib/tech-jobs/queries";
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { TECH_LIST_INDEXED, techCopy } from "@/lib/tech-jobs/copy";
 import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
@@ -24,6 +24,13 @@ const placeOnly = (location: string) => {
   s = s.replace(/^(fully\s+)?remote\b\s*[-–—,:/|]*\s*/i, "").replace(/\s*[-–—,/|]\s*remote$/i, "").trim();
   return s || "Global";
 };
+
+type CardJob = { id: string; slug: string; company: string; location: string; title: string; summary: string; lastSeenAt: Date };
+const card = (j: CardJob) => ({
+  slug: j.slug, href: `${TECH_LIST}/${j.slug}`, company: j.company, location: placeOnly(j.location), remote: true,
+  salaryMin: null, salaryMax: null, salaryCurrency: "USD", title: j.title, summary: j.summary,
+  verifiedAt: j.lastSeenAt, saveable: false,
+});
 
 const pageOf = (raw?: string) => Math.max(1, Math.min(500, Number.parseInt(raw ?? "1", 10) || 1));
 
@@ -55,7 +62,9 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
   const region = (TECH_REGIONS as readonly string[]).includes(sp.region ?? "") ? sp.region : undefined;
   const p = pageOf(sp.page);
   const c = techCopy(locale);
-  const [data, counts] = await Promise.all([listTechJobs({ q, area, region }, p), techFacetCounts()]);
+  // Traffic plan P1: on the unfiltered first page, roles open beyond the US come first in their own block.
+  const showHighlight = p === 1 && !q && !area && !region;
+  const [data, counts, highlighted] = await Promise.all([listTechJobs({ q, area, region }, p), techFacetCounts(), showHighlight ? listHighlightedTechJobs(6) : Promise.resolve([])]);
   if (p > data.totalPages) notFound();
   const href = (over: { page?: number; area?: string | null; region?: string | null }) => {
     const next = { q, area: over.area === undefined ? area : over.area ?? undefined, region: over.region === undefined ? region : over.region ?? undefined, page: over.page ?? 1 };
@@ -94,15 +103,23 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
         <span className="text-text-muted" role="status">{c.results(data.total)}</span>
         {(q || area || region) && <a href={techListPath(locale)} className="font-semibold text-accent-strong hover:underline">{c.clear}</a>}
       </div>
+      {highlighted.length > 0 && (
+        <section aria-labelledby="tech-highlight" className="mt-10 rounded-3xl border border-accent/30 bg-accent-soft/40 p-5 sm:p-7">
+          <h2 id="tech-highlight" className="font-display text-xl font-semibold text-text">{c.highlightTitle}</h2>
+          <p className="mt-1 text-sm text-text-muted">{c.highlightBody}</p>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {highlighted.map((j) => <JobCard key={j.id} job={card(j)} />)}
+          </div>
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {HIGHLIGHT_REGIONS.filter((r) => (counts.region[r] ?? 0) > 0).map((r) => (
+              <a key={r} href={href({ region: r })} className="font-semibold text-accent-strong hover:underline">{c.highlightAll(c.regions[r], counts.region[r] ?? 0)} →</a>
+            ))}
+          </div>
+        </section>
+      )}
       {data.jobs.length === 0 ? <p className="mt-16 text-center text-text-muted">{c.none}</p> : (
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {data.jobs.map((j) => (
-            <JobCard key={j.id} job={{
-              slug: j.slug, href: `${TECH_LIST}/${j.slug}`, company: j.company, location: placeOnly(j.location), remote: true,
-              salaryMin: null, salaryMax: null, salaryCurrency: "USD", title: j.title, summary: j.summary,
-              verifiedAt: j.lastSeenAt, saveable: false,
-            }} />
-          ))}
+          {data.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}
         </div>
       )}
       <Pagination locale={locale} page={p} totalPages={data.totalPages} hrefFor={(n) => path({ page: n })} />

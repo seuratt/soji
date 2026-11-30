@@ -20,6 +20,7 @@ import { SITE_NAME } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { proShot } from "@/components/pro/pro-promo";
 import { cleanSource } from "@/lib/pro/waves";
+import { bfCopy, bfOn } from "@/lib/pro/black-friday";
 
 /**
  * Public SOJI Pro page (spec docs/ESPECIFICACAO_SOJI_PRO_PROMO_2026-11-12.md, ticket APP-110).
@@ -204,6 +205,10 @@ export default async function ProPage({ params, searchParams }: { params: Params
   const normalPrice = regional ? regionalPrice(PRO_NORMAL) : PRO_NORMAL;
   const regionalNote = regional && ipCountry ? fill(c.pricing.regionalNote, { country: new Intl.DisplayNames([locale], { type: "region" }).of(ipCountry) ?? ipCountry }) : null;
   const priceText = new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(wave.month / 100);
+  // Black Friday (Pedro, 2026-11-26): shown while the deadline has not passed and group 1 has seats; disappears by itself.
+  const bf = bfOn() && open.wave === 1 ? bfCopy(locale) : null;
+  const eur0 = (cents: number) => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(cents / 100);
+  const bfAfter = eur0((regional ? regionalPrice(PRO_WAVES[1]) : PRO_WAVES[1]).month);
   const stage = open.wave === 1 ? "1" : open.wave === 2 ? "2" : "full";
   const pill = fill(stage === "1" ? c.hero.pill : stage === "2" ? c.hero.pill2 : c.hero.pillFull, { total, price: priceText });
   const after = stage === "1" ? c.hero.after : stage === "2" ? c.hero.after2 : c.hero.afterFull;
@@ -266,12 +271,20 @@ export default async function ProPage({ params, searchParams }: { params: Params
       <section className="relative pt-16 text-center sm:pt-24" id="join">
         <div aria-hidden className="pointer-events-none absolute top-[380px] left-1/2 h-[700px] w-[1100px] max-w-[200vw] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(99,102,241,0.38),rgba(99,102,241,0.08)_55%,transparent_75%)] blur-[10px]" />
         <Container className="relative">
+          {bf && (
+            <aside aria-label={bf.kicker} className="mx-auto mb-10 max-w-3xl rounded-2xl border border-amber-300/40 bg-amber-300/[0.08] px-5 py-5 text-left sm:px-7">
+              <p className="text-xs font-semibold tracking-[0.14em] text-amber-200 uppercase">{bf.kicker}</p>
+              <p className="mt-2 text-lg font-semibold text-text sm:text-xl">{fill(bf.title, { price: priceText })}</p>
+              <p className="mt-2 text-sm leading-relaxed text-text-muted">{fill(bf.body, { price: priceText, after: bfAfter })}</p>
+              <a href="#join-form" className="mt-4 inline-flex rounded-full bg-amber-300 px-5 py-2.5 text-sm font-semibold text-[#1a1405] hover:opacity-90">{bf.cta} →</a>
+            </aside>
+          )}
           <Eyebrow center>{pill}</Eyebrow>
           <h1 className="mx-auto mt-6 max-w-4xl text-[clamp(38px,6.4vw,76px)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance">
             {c.hero.title} <Serif>{c.hero.titleSerif}</Serif>
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-[clamp(16px,1.6vw,18px)] leading-relaxed text-text-muted">{c.hero.sub}</p>
-          <div className="mx-auto mt-9 max-w-[480px]">
+          <div id="join-form" className="mx-auto mt-9 max-w-[480px] scroll-mt-24">
             <WaitlistForm c={c} locale={locale} source={src ?? "hero"} />
             {few ? (
               <p className="mt-4 text-[13px] text-text-muted">{fill(c.hero.seatsFew, { total, price: priceText })}</p>

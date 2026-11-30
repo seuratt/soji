@@ -4,6 +4,7 @@ import { getRoleEntries } from "@/lib/job-collections";
 import { COUNTRIES } from "@/lib/tax/countries";
 import type { MetadataRoute } from "next";
 import { CLUSTERS } from "@/lib/blog-clusters";
+import { mergedInto } from "@/lib/article-merges";
 import { prisma } from "@/lib/prisma";
 import { routing } from "@/i18n/routing";
 import { getCollections } from "@/lib/job-collections";
@@ -15,6 +16,8 @@ import { getCvSettings } from "@/lib/cv/settings";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
 import { TECH_LIST_INDEXED } from "@/lib/tech-jobs/copy";
+import { worldEnabled } from "@/lib/world/db";
+import { WORLD_LIST_INDEXED } from "@/lib/world/copy";
 
 export type SitemapEntry = MetadataRoute.Sitemap[number];
 type Entry = SitemapEntry;
@@ -141,6 +144,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     );
   }
   for (const article of articles) {
+    if (mergedInto(article.slug)) continue; // merged duplicates redirect (traffic plan P4)
     out.push(
       ...entries(`blog/${article.slug}`, {
         lastModified: article.updatedAt,
@@ -156,6 +160,12 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     const listLangs = Object.fromEntries([...TECH_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/tech-startups")]), ["x-default", localizedUrl("en", "jobs/tech-startups")]]);
     for (const l of TECH_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/tech-startups"), alternates: { languages: listLangs }, lastModified: latest(tech.map((t) => t.lastSeenAt)), changeFrequency: "daily", priority: 0.6 });
     for (const t of tech) out.push({ url: localizedUrl("en", `jobs/tech-startups/${t.slug}`), lastModified: t.lastSeenAt, changeFrequency: "daily", priority: 0.5 });
+  }
+
+  // Worldwide Jobs listing in EN/PT/ES (its role pages are in the world-N files, see /sitemaps/[name]).
+  if (worldEnabled()) {
+    const worldLangs = Object.fromEntries([...WORLD_LIST_INDEXED.map((l) => [l, localizedUrl(l, "jobs/worldwide")]), ["x-default", localizedUrl("en", "jobs/worldwide")]]);
+    for (const l of WORLD_LIST_INDEXED) out.push({ url: localizedUrl(l, "jobs/worldwide"), alternates: { languages: worldLangs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
   }
 
   return out;

@@ -1,6 +1,7 @@
 {
   "nav": {
     "jobs": "Lavori",
+    "aiJobs": "Lavori IA",
     "guides": "Blog",
     "about": "Chi siamo",
     "cta": "Sfoglia gli annunci",
@@ -225,7 +226,10 @@
     "askQ2": "Quanti ruoli di {platform} sono aperti su SOJI?",
     "askA2": "{count, plural, =0 {Nessuno al momento.} one {# ruolo è aperto oggi su SOJI.} other {# ruoli sono aperti oggi su SOJI.}}",
     "askQ3": "Quando è stata verificata l'ultima volta questa guida?",
-    "askA3": "È stata verificata l'ultima volta il {date}. Paga e regole cambiano, quindi conferma sulla piattaforma prima di candidarti."
+    "askA3": "È stata verificata l'ultima volta il {date}. Paga e regole cambiano, quindi conferma sulla piattaforma prima di candidarti.",
+    "hubBanner": "{name}: {count, plural, one {# offerta aperta in questo momento} other {# offerte aperte in questo momento}}.",
+    "hubBannerCta": "Vedi la lista",
+    "hubBannerVa": "{count, plural, one {# offerta da remoto di assistenza clienti aperta ora} other {# offerte da remoto di assistenza clienti aperte ora}}."
   },
   "about": {
     "title": "Chi è SOJI",
@@ -372,17 +376,14 @@
     "languageMetaTitle": "Lavori da remoto in {name}: freelance e lavoro linguistico",
     "languageH1": "Offerte di {name}",
     "languageMetaDescription": "{count, plural, one {# offerta da remoto aperta} other {# offerte da remoto aperte}} che richiedono {name}: addestramento e valutazione di IA, lavoro da esperto. Candidati su SOJI.",
-    "languageIntro": "Offerte freelance da remoto che richiedono {name}: addestramento di IA, valutazione, trascrizione e lavoro da esperto. {count, plural, one {C'è # offerta aperta} other {Ci sono # offerte aperte}} in questo momento, da {companies}.",
     "languageHow": "Di solito è richiesta una padronanza madrelingua o quasi, e molte offerte chiedono di dimostrarla con un breve test. Ogni annuncio porta alla descrizione completa, al compenso e a come candidarsi.",
     "payMetaTitle": "Lavori da remoto pagati ${amount}+ all'ora",
     "payH1": "Lavori da remoto pagati ${amount}+ all'ora",
     "payMetaDescription": "{count, plural, one {# offerta aperta} other {# offerte aperte}} pagate ${amount}+ all'ora. Lavori da remoto e freelance ben pagati per esperti.",
-    "payIntro": "{count, plural, one {# offerta aperta indica} other {# offerte aperte indicano}} un minimo di ${amount} all'ora o più, da {companies}.",
     "payNote": "Le tariffe indicate sono quelle di ciascun annuncio, non guadagni garantiti: variano in base al progetto e alcune offerte pagano a compito anziché a ora.",
     "countryMetaTitle": "Lavori da remoto: {country}",
     "countryH1": "Lavori da remoto: {country}",
     "countryMetaDescription": "Lavori da remoto per {country}: {specific, plural, one {# offerta locale} other {# offerte locali}} e offerte aperte a tutto il mondo.",
-    "countryIntro": "Mercato: {country}. {specific, plural, one {# offerta è aperta specificamente, o richiesta,} other {# offerte sono aperte specificamente, o richieste,}} per candidati di questo mercato, e {open, plural, one {# altra offerta è aperta} other {altre # offerte sono aperte}} in tutto il mondo.",
     "countryNote": "Controlla sempre le “Località idonee” di ogni annuncio prima di candidarti: alcune offerte sono limitate a certi paesi o richiedono una licenza o un'autorizzazione al lavoro.",
     "newMetaTitle": "Nuovi lavori da remoto questa settimana",
     "newH1": "Nuovi lavori da remoto",
@@ -400,7 +401,10 @@
     "filterLanguage": "Lingua",
     "filterCountry": "Paese",
     "filterClose": "Chiudi",
-    "filterRole": "Ruolo"
+    "filterRole": "Ruolo",
+    "languageLead": "Offerte freelance da remoto che richiedono {name}: addestramento di IA, valutazione, trascrizione e lavoro da esperto.",
+    "countryLead": "Mercato: {country}. Prima compaiono le offerte aperte specificamente, o richieste, per candidati di questo mercato, poi quelle aperte in tutto il mondo.",
+    "payLead": "Le offerte di questa pagina indicano un minimo di ${amount} all'ora o più."
   },
   "popup": {
     "title": "Ricevi i nuovi lavori da remoto via email",
@@ -435,12 +439,6 @@
   },
   "listingFaq": {
     "title": "Domande frequenti",
-    "q1": "I ruoli di questa pagina sono da remoto?",
-    "a1": "Sì. Tutti i ruoli elencati qui sono lavori da remoto a contratto su piattaforme come Mercor e Micro1. Alcuni sono aperti a tutto il mondo e altri limitati a certi paesi, quindi controlla le località ammesse in ogni offerta.",
-    "q2": "Quanto pagano questi ruoli?",
-    "a2": "La paga indicata in questa pagina va da {min} a {max} all'ora. Le tariffe variano per ruolo, esperienza e progetto, e alcune offerte prevedono una paga fissa o a compito. Conferma le condizioni sulla piattaforma prima di iniziare.",
-    "q3": "Come mi candido?",
-    "a3": "Apri un ruolo e usa il pulsante di candidatura. Candidarsi tramite SOJI è gratis. SOJI può ricevere una commissione di referral se vieni assunto, il che non influisce sulle offerte che pubblichiamo. La candidatura vera e propria si completa sulla piattaforma.",
     "q4": "SOJI è affiliata a Mercor o Micro1?",
     "a4": "No. SOJI è un job board indipendente. Raccoglie annunci pubblici, li controlla ogni giorno e archivia quelli che chiudono."
   },
@@ -751,7 +749,13 @@
     "metaTitle": "{name}: freelance e part-time, paga visibile",
     "metaDescription": "{count, plural, one {# offerta aperta} other {# offerte aperte}}: {name}. {pay}Paga oraria visibile, verificata ogni giorno, gratis.",
     "how": "Ogni offerta porta a una descrizione completa con requisiti, paga e come candidarsi. Un'offerta compare qui quando il titolo corrisponde a questo ambito, e le nuove offerte vengono aggiunte quando aprono.",
-    "otherRoles": "Altre offerte da remoto"
+    "otherRoles": "Altre offerte da remoto",
+    "headlineCount": "{headline}: {count, plural, one {# offerta aperta} other {# offerte aperte}}",
+    "guideLink": "Leggi la guida: {title}",
+    "headlinePaid": "{headline} (pagati a ore)",
+    "remoteHourly": "Le offerte sono da remoto e pagate a ore.",
+    "remote": "Le offerte sono da remoto.",
+    "metaDescriptionNoHourly": "{count, plural, one {# offerta aperta} other {# offerte aperte}}: {name}. Verificata ogni giorno, gratis."
   },
   "alertCapture": {
     "eyebrow": "Avvisi settimanali",
@@ -829,6 +833,9 @@
     "sample": "{n} ruoli nell'Indice dei pagamenti",
     "noData": "Ancora pochi dati",
     "roles": "Ruoli aperti su SOJI",
+    "worldwide": "Aperte a qualsiasi paese",
+    "countries": "Paesi più citati",
+    "lastChecked": "Ultima verifica",
     "readReview": "Leggi la recensione",
     "seeRoles": "Vedi i ruoli aperti",
     "note": "Paga e ruoli provengono solo dai ruoli elencati su SOJI; \"n/d\" significa che non abbiamo dati, non che la paga sia zero. Le recensioni sono neutrali e mostrano la data dell'ultima verifica.",
@@ -946,5 +953,28 @@
     "mcpToolPay": "Compenso orario mediano e tipico per area e piattaforma.",
     "mcpToolFilters": "Le aree, le piattaforme e i paesi in uso, con i conteggi.",
     "mcpLimits": "Fino a 60 richieste al minuto per utente. Le risposte sono CC BY 4.0: cita SOJI e linka ogni offerta."
+  },
+  "hubIntro": {
+    "count": "Questa pagina elenca {count, plural, one {# offerta aperta} other {# offerte aperte}} in questo momento, da {platforms, plural, one {# piattaforma} other {# piattaforme}}: {companies}.",
+    "pay": "{priced, plural, one {# di esse mostra} other {# di esse mostrano}} una paga oraria, e la tariffa mediana indicata è di {median} l'ora, con annunci da {lowest} a {highest}.",
+    "payNone": "Nessuno di questi annunci mostra ancora una tariffa oraria, quindi la paga è stabilita per progetto su ogni piattaforma.",
+    "worldwide": "{worldwide, plural, =0 {Nessuna di esse accetta} one {# di esse accetta} other {# di esse accettano}} candidati da qualsiasi paese.",
+    "countries": "Quando un'offerta è limitata per località, i paesi ammessi più comuni sono {countries}.",
+    "updated": "Questi dati sono calcolati dagli annunci attivi e sono stati aggiornati l'ultima volta il {date}.",
+    "method": "La paga è quella indicata da ogni annuncio, non un guadagno garantito, e le tariffe variano in base al progetto e all'esperienza. SOJI controlla ogni annuncio ogni giorno e rimuove le offerte che chiudono.",
+    "apply": "Prima di candidarti, apri un annuncio per leggere i requisiti, le località ammesse e come la piattaforma seleziona i candidati. Candidarsi tramite SOJI è gratuito, e SOJI può ricevere una commissione di referral se vieni assunto.",
+    "qPay": "Quanto pagano queste offerte?",
+    "aPay": "La tariffa mediana indicata è di {median} l'ora {priced, plural, one {sulla # offerta che mostra} other {sulle # offerte che mostrano}} la paga, da {lowest} a {highest}. È ciò che mostrano gli annunci, non un guadagno garantito.",
+    "qCountries": "Da quali paesi posso candidarmi?",
+    "aCountries": "{worldwide} delle {count, plural, one {# offerta} other {# offerte}} {worldwide, plural, one {accetta} other {accettano}} candidati da qualsiasi paese.",
+    "qCount": "Quante offerte sono aperte adesso?",
+    "aCount": "{count, plural, one {# offerta è aperta} other {# offerte sono aperte}} in questa pagina al {date}, da {companies}. Le offerte che chiudono vengono rimosse dopo il controllo giornaliero."
+  },
+  "liveFacts": {
+    "title": "Dati di oggi su SOJI",
+    "range": "Intervallo tipico (metà centrale)",
+    "method": "Dati dalle offerte elencate su SOJI; mediana del punto medio di ogni intervallo orario in USD; non è una garanzia di guadagno.",
+    "seeRoles": "Offerte aperte su {platform}",
+    "payIndex": "Indice dei pagamenti"
   }
 }

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { ProCta } from "@/components/pro/pro-promo";
 import { AcademyPromo } from "@/components/academy/academy-promo";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { mergedInto } from "@/lib/article-merges";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -16,7 +17,7 @@ import { Container } from "@/components/container";
 import { JobCard } from "@/components/job-card";
 import { Link } from "@/i18n/navigation";
 import { getArticleBySlug } from "@/lib/articles";
-import { jsonLdString, localizedUrl, pageAlternates, socialImages } from "@/lib/seo";
+import { jsonLdString, localizedPath, localizedUrl, pageAlternates, socialImages } from "@/lib/seo";
 import { extractFaq, hubForGuide } from "@/lib/guides";
 import { getCategory, pick } from "@/lib/job-taxonomy";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
@@ -25,10 +26,17 @@ import { ArticleCard } from "@/components/article-card";
 import { getPublishedArticles } from "@/lib/articles";
 import { getPayIndex, platformOf, usd } from "@/lib/pay-index";
 import { REVIEW_SLUG, platformForSlug } from "@/lib/platforms";
+import { vsCopy, vsFacts, vsPlatformsOf } from "@/lib/vs-facts";
+import { describeLocation } from "@/lib/location";
 import { pickShowcase } from "@/lib/showcase";
 import { clusterOf } from "@/lib/blog-clusters";
-import { estimateReadMinutes, extractHeadings } from "@/lib/content";
+import { estimateReadMinutes, extractHeadings, splitBeforeH2 } from "@/lib/content";
+import { LiveFacts } from "@/components/live-facts";
+import { factColumns, factPlatformsFor } from "@/lib/platform-article-facts";
 import { formatDate } from "@/lib/utils";
+import { articleHubBanner } from "@/lib/article-hubs";
+import { englishTitle } from "@/lib/job-collections";
+import { pickLoc } from "@/lib/job-roles";
 
 // Cached for 5 minutes; publishing/archiving content purges it immediately.
 export const revalidate = 300;
@@ -75,17 +83,6 @@ const AUTHOR_NAME = "SOJI Research";
 /** Articles that rank for "is X legit / pay / scam" questions: the visitors most likely to want pay alerts. */
 const CAPTURE_SLUG = /(legit|confiable|scam|golpe|avis|recensioni|pay)/;
 
-/** Splits markdown before its second "## " heading, so a signup block can sit in the middle of the article. */
-function splitAtSecondH2(md: string): [string, string] {
-  let seen = 0;
-  let offset = 0;
-  for (const line of md.split("\n")) {
-    if (/^## /.test(line) && ++seen === 2) return [md.slice(0, offset), md.slice(offset)];
-    offset += line.length + 1;
-  }
-  return [md, ""];
-}
-
 /** Country guess from the reader's language only where it is clear (no forced inference otherwise). */
 function audienceCountry(locale: string): { slug: string; iso: string } | null {
   if (locale === "pt") return { slug: "brazil", iso: "BR" };
@@ -100,6 +97,9 @@ export default async function ArticlePage({
 }) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
+  // Merged duplicate (traffic plan P4): 301 to the article that absorbed it, in the same language.
+  const target = mergedInto(slug);
+  if (target) permanentRedirect(localizedPath(locale, `blog/${target}`));
 
   const article = await getArticleBySlug(slug, locale);
   if (!article || !article.published) notFound();
@@ -114,10 +114,19 @@ export default async function ArticlePage({
   const review = REVIEW_SLUG.test(slug);
   const partnerBox = partnerBoxFor(slug, locale);
 
+  // Live data block (SEO wave 2): Micro1/Mercor articles, placed after the introduction (before the first "## " heading).
+  const factPlatforms = factPlatformsFor(slug);
+  const [introMd, bodyMd] = factPlatforms.length ? splitBeforeH2(content, 1) : ["", content];
+  const [articleIntro, articleBody] = bodyMd ? [introMd, bodyMd] : ["", introMd]; // no "## " heading: block goes first
+
   const capture = CAPTURE_SLUG.test(slug);
-  const [midBefore, midAfter] = capture ? splitAtSecondH2(content) : [content, ""];
+  // A signup block sits before the article's second "## " heading (articleBody still holds every heading).
+  const [midBefore, midAfter] = capture ? splitBeforeH2(articleBody, 2) : [articleBody, ""];
   const audience = audienceCountry(locale);
   const audienceName = audience ? new Intl.DisplayNames([locale], { type: "region" }).of(audience.iso) : undefined;
+
+  // List-intent articles (S1): "N open now" block linking to the matching hub, only when at least one role is open.
+  const hubBanner = articleHubBanner(slug, allJobs.map((j) => ({ englishTitle: englishTitle(j) })));
 
   const faq = extractFaq(content);
   const hub = hubForGuide(slug);
@@ -147,7 +156,14 @@ export default async function ArticlePage({
   }
 
   // Facts box for platform reviews: only numbers that come from the site's own data.
-  const payIndex = platform && review ? await getPayIndex(locale) : null;
+  const vsPlatforms = vsPlatformsOf(slug);
+  const payIndex = (platform && review) || vsPlatforms.some((p) => p.company) || factPlatforms.length ? await getPayIndex(locale) : null;
+  const factCols = factPlatforms.length && payIndex ? factColumns(factPlatforms, allJobs, payIndex, locale) : [];
+  // "X vs Y" articles (traffic plan P4): live numbers from SOJI's own listings, for the platforms SOJI lists.
+  const vsRows = !factCols.length && vsPlatforms.some((p) => p.company)
+    ? vsFacts(vsPlatforms, allJobs.map((j) => ({ company: j.company, remote: j.remote, worldwide: describeLocation(j.location, j.remote, "en").worldwide })), payIndex)
+    : [];
+  const vc = vsCopy(locale);
   const payStat = platform?.company ? payIndex?.platforms.find((p) => p.name === platform.company)?.stat : undefined;
   const platformRoles = platform?.company ? allJobs.filter((j) => platformOf(j.company) === platform.company).length : 0;
 
@@ -252,7 +268,19 @@ export default async function ArticlePage({
             · {t("updated")} {formatDate(article.updatedAt, locale)}
           </p>
 
-          {platform && review && (
+          {hubBanner && (
+            <Link
+              href={hubBanner.href}
+              className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-surface-border bg-surface p-5 hover:border-accent/50"
+            >
+              <span className="text-base font-semibold text-text">
+                {t(hubBanner.messageKey, { name: pickLoc(hubBanner.role.name, locale), count: hubBanner.count })}
+              </span>
+              <span className="text-sm font-semibold text-accent-strong">{t("hubBannerCta")} →</span>
+            </Link>
+          )}
+
+          {platform && review && !factCols.length && (
             <div className="mt-6 rounded-2xl border border-surface-border bg-surface p-5">
               <div className="grid grid-cols-3 gap-4">
                 <div>
@@ -283,6 +311,37 @@ export default async function ArticlePage({
             </div>
           )}
 
+          {vsRows.length > 0 && (
+            <section aria-labelledby="vs-live" className="mt-6 rounded-2xl border border-surface-border bg-surface p-5">
+              <h2 id="vs-live" className="text-sm font-semibold text-text">{vc.title}</h2>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                {vsRows.map((r) => (
+                  <div key={r.name} className="rounded-xl border border-line p-4">
+                    <p className="font-semibold text-text">{r.name}</p>
+                    {r.listed ? (
+                      <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                        <div><dt className="text-xs text-text-muted">{vc.roles}</dt><dd className="mt-0.5 font-semibold text-text">{r.roles}</dd></div>
+                        <div><dt className="text-xs text-text-muted">{vc.worldwide}</dt><dd className="mt-0.5 font-semibold text-text">{r.worldwide}</dd></div>
+                        <div><dt className="text-xs text-text-muted">{vc.median}</dt><dd className="mt-0.5 font-semibold text-text">{r.median !== null ? `${usd(r.median)}/h` : "n/d"}</dd></div>
+                      </dl>
+                    ) : (
+                      <p className="mt-2 text-sm text-text-muted">{vc.notListed}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-text-muted">{vc.note}</p>
+            </section>
+          )}
+
+          {articleIntro && (
+            <div className="prose-article mt-8">
+              <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug]}>
+                {articleIntro}
+              </ReactMarkdown>
+            </div>
+          )}
+          <LiveFacts locale={locale} columns={factCols} />
           <div className="prose-article mt-8">
             <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug]}>
               {midBefore}

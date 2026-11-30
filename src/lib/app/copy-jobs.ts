@@ -28,6 +28,7 @@ type C = {
   open: string;
   onBoard: string;
   panel: { close: string; about: string; readMore: string; readLess: string; applyExternal: string; loading: string; gone: string; verified: string; notVerified: string; remote: string };
+  proGate: { title: string; body: string; points: string[]; perDay: string; terms: string; primary: string; continue: string; hideToday: string };
   elig: {
     title: string;
     ok: string;
@@ -189,6 +190,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     open: "View job",
     onBoard: "On your board: {status}",
     panel: { close: "Close", about: "About the role", readMore: "Read all", readLess: "Show less", applyExternal: "Open the listing", loading: "Loading the role…", gone: "This role is no longer open.", verified: "Checked on {date}", notVerified: "Not checked yet", remote: "Remote" },
+    proGate: { title: "Want SOJI to prepare this application?", body: "With SOJI Pro, SOJI tailors your CV and writes the cover message for “{job}”, using only what your CV says. You review it and send it.", points: ["CV and message prepared for each role you pick · 10 a week", "The 10 roles that fit you best, every Monday", "Reminders, interview practice and earnings"], perDay: "≈ {price} a day", terms: "7 days free, then {month}/month. Cancel any time.", primary: "Prepare this application", continue: "Continue to the application", hideToday: "Don’t show again today" },
     elig: {
       title: "Can I apply?",
       ok: "You can apply",
@@ -341,6 +343,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     open: "Ver vaga",
     onBoard: "No teu painel: {status}",
     panel: { close: "Fechar", about: "Sobre a vaga", readMore: "Ler tudo", readLess: "Mostrar menos", applyExternal: "Abrir anúncio", loading: "A carregar a vaga…", gone: "Esta vaga já não está aberta.", verified: "Verificada a {date}", notVerified: "Ainda não verificada", remote: "Remoto" },
+    proGate: { title: "Queres que a SOJI prepare esta candidatura?", body: "Com o SOJI Pro, a SOJI ajusta o teu CV e escreve a mensagem de apresentação para «{job}», só com o que o teu CV diz. Tu revês e envias.", points: ["CV e mensagem preparados para cada vaga que escolhes · 10 por semana", "As 10 vagas que mais te servem, todas as segundas", "Lembretes, treino de entrevistas e ganhos"], perDay: "≈ {price} por dia", terms: "7 dias grátis, depois {month}/mês. Cancelas quando quiseres.", primary: "Preparar esta candidatura", continue: "Continuar para a candidatura", hideToday: "Não mostrar hoje" },
     elig: {
       title: "Posso candidatar-me?",
       ok: "Podes candidatar-te",
@@ -493,6 +496,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
     open: "Ver oferta",
     onBoard: "En tu panel: {status}",
     panel: { close: "Cerrar", about: "Sobre la oferta", readMore: "Leer todo", readLess: "Mostrar menos", applyExternal: "Abrir el anuncio", loading: "Cargando la oferta…", gone: "Esta oferta ya no está abierta.", verified: "Verificada el {date}", notVerified: "Aún sin verificar", remote: "Remoto" },
+    proGate: { title: "¿Quieres que SOJI prepare esta candidatura?", body: "Con SOJI Pro, SOJI adapta tu CV y escribe el mensaje de presentación para «{job}», solo con lo que dice tu CV. Tú lo revisas y lo envías.", points: ["CV y mensaje preparados para cada oferta que eliges · 10 por semana", "Las 10 ofertas que mejor encajan contigo, cada lunes", "Recordatorios, práctica de entrevistas e ingresos"], perDay: "≈ {price} al día", terms: "7 días gratis, después {month}/mes. Cancela cuando quieras.", primary: "Preparar esta candidatura", continue: "Continuar a la candidatura", hideToday: "No mostrar hoy" },
     elig: {
       title: "¿Puedo presentarme?",
       ok: "Puedes presentarte",

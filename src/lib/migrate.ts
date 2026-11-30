@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { ACADEMY_TABLES } from "@/lib/academy/migration-sql";
 import { APP_STEPS, stepName } from "@/lib/app/migration-sql";
 import { APP_ADMIN_CAPABILITIES, bootstrapAdminEmails } from "@/lib/admin/app-capabilities";
+import { worldEnabled } from "@/lib/world/db";
+import { runWorldMigrations } from "@/lib/world/migrate";
 
 export type MigrationResult = { ok: boolean; applied: string[]; skipped: string[]; error?: string };
 
@@ -198,6 +200,16 @@ export async function runMigrations(): Promise<MigrationResult> {
     }
   } catch (err) {
     return { ok: false, applied, skipped, error: err instanceof Error ? err.message : String(err) };
+  }
+  // Worldwide Jobs lives in its own database: a failure there is reported but never fails the site's own migrations.
+  if (worldEnabled()) {
+    try {
+      const w = await runWorldMigrations();
+      applied.push(...w.applied);
+      skipped.push(...w.skipped);
+    } catch (err) {
+      skipped.push(`world failed: ${err instanceof Error ? err.message.slice(0, 160) : "error"}`);
+    }
   }
   return { ok: true, applied, skipped };
 }

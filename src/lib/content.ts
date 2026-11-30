@@ -25,3 +25,14 @@ export function slugify(text: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 }
+
+/** Splits markdown right before its nth "## " heading (1-based). Without one, everything stays in the first part. */
+export function splitBeforeH2(md: string, n: number): [string, string] {
+  let seen = 0;
+  let offset = 0;
+  for (const line of md.split("\n")) {
+    if (/^## /.test(line) && ++seen === n) return [md.slice(0, offset), md.slice(offset)];
+    offset += line.length + 1;
+  }
+  return [md, ""];
+}

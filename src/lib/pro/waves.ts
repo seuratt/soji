@@ -48,5 +48,8 @@ export function normalizeEmail(raw: unknown): string | null {
   return e.length <= 191 && EMAIL.test(e) ? e : null;
 }
 
-const SOURCES = new Set(["hero", "final", "pricing", "home", "job", "applied", "blog", "calculator", "cv", "newsletter", "menu", "app"]);
+const SOURCES = new Set(["hero", "final", "pricing", "home", "job", "applied", "blog", "calculator", "cv", "newsletter", "menu", "app", "apply"]);
+/** Job reference from the apply popup: a SOJI slug or a Tech row slug. Anything else is dropped. */
+export const cleanJobRef = (raw: unknown) => (typeof raw === "string" && /^[a-z0-9][a-z0-9:_-]{0,199}$/i.test(raw.trim()) ? raw.trim() : null);
+
 export const cleanSource = (raw: unknown) => (typeof raw === "string" && SOURCES.has(raw) ? raw : null);

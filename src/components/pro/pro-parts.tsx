@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { fill, type ProCopy } from "@/lib/pro/copy";
 import { joinProWaitlist } from "@/app/actions/pro-waitlist";
+import { rememberProSeat } from "@/lib/pro/gate-storage";
 
 type JoinError = "email" | "consent" | "rate" | "mail" | "server";
 
@@ -31,7 +32,10 @@ export function SeatBar({ taken, total, label, after, className }: { taken: numb
  * Founder waitlist form (spec §2 "Estados do formulário"). Double opt-in: the server sends a confirmation e-mail; the answer is
  * the same whether or not the e-mail was already on the list. The consent box is required. `company` is a honeypot.
  */
-export function WaitlistForm({ c, locale, source, className, id = "pro-email" }: { c: ProCopy; locale: string; source: string; className?: string; id?: string }) {
+/** The part of the /pro copy the waitlist form uses (the apply popup sends only this to the browser). */
+export type WaitlistCopy = { hero: Pick<ProCopy["hero"], "placeholder" | "cta" | "consent" | "privacy">; form: ProCopy["form"] };
+
+export function WaitlistForm({ c, locale, source, job, onSent, className, id = "pro-email" }: { c: WaitlistCopy; locale: string; source: string; job?: string; onSent?: () => void; className?: string; id?: string }) {
   const [state, setState] = useState<"idle" | "sent" | JoinError>("idle");
   const [pending, start] = useTransition();
   return (
@@ -43,11 +47,17 @@ export function WaitlistForm({ c, locale, source, className, id = "pro-email" }:
         start(async () => {
           const r = await joinProWaitlist(fd);
           setState(r.ok ? "sent" : r.error);
+          if (r.ok) {
+            // Any founder sign-up (the /pro page too): the apply popup stops asking this browser for a seat.
+            rememberProSeat();
+            onSent?.();
+          }
         });
       }}
     >
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="source" value={source} />
+      {job && <input type="hidden" name="job" value={job} />}
       <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
         <label>
           Company

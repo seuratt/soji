@@ -4,6 +4,7 @@
 set -uo pipefail
 LANES="${1:-3}"
 cd /opt/soji-world && set -a && . ./.env && set +a
+export WORLD_DB_LIMIT_GB=150 # without it storeWorldRole caps the DB at the shared-host 2.7 GB and answers "full"
 export WORLD_DATABASE_URL="mysql://soji_world:${MARIADB_APP_PASSWORD}@127.0.0.1:3306/soji_world?sslaccept=accept_invalid_certs&connection_limit=20" APP_DB=mysql
 mkdir -p logs data
 curl -fsSL https://storage.stapply.ai/jobs/v1/manifest.json -o data/manifest.json

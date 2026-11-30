@@ -501,12 +501,14 @@ import { List } from "@/components/app/v2/ui/list";
 - **O que é:** um campo de texto com sugestões (nomes de plataformas, títulos de vagas). O texto escrito é o valor; escolher uma sugestão preenche o campo e chama `onSelect(option)` (por exemplo, para guardar o slug da vaga). Texto livre continua válido.
 - **Acessibilidade:** padrão ARIA 1.2: o input tem `role="combobox"`, `aria-expanded`, `aria-controls` e `aria-activedescendant`; a lista é um `listbox` de `option`, opcionalmente em `group` com cabeçalho. O foco nunca sai do input.
 - **Teclado:** ↓/↑ movem (↓ abre), Enter escolhe, Esc fecha a lista (o segundo Esc chega ao diálogo), Tab fecha e segue.
+- **Enter sem opção ativa (V9 QA M2):** com `onEnter(text)`, Enter chama-o em vez de submeter o formulário à volta (num passo do wizard, Enter escolhe ou acrescenta o texto, nunca avança o passo). Sem `onEnter`, Enter faz o que o browser faz.
 - **Abrir:** só ao escrever, com ↓/↑ ou com um clique. Nunca só por receber foco: o foco no primeiro campo inválido, depois de submeter, deixa a mensagem de erro visível.
 - **Lista:** Radix Popover ancorado ao campo (em portal, por isso o scroll de um diálogo não a corta), com a largura do campo, por baixo e a virar para cima perto do fundo. Os itens têm o aspeto dos do Select, com 44 px de altura.
 - **Filtrar:** por omissão, "contém" sem diferenças de maiúsculas e acentos, no rótulo e na descrição. Com opções já filtradas no servidor, passa `filter={false}`; `loading` e `loadingText` mostram a procura; `emptyText` aparece quando nada coincide. Mostra no máximo `max` (8).
-- **Exportações puras para testes:** `comboboxMatches(options, query, { filter, max })` e `comboboxStep(items, from, dir)`.
+- **Exportações puras para testes:** `comboboxMatches(options, query, { filter, max })`, `comboboxStep(items, from, dir)` e `comboboxEnter(expanded, hasActive, hasOnEnter)` ("pick" | "enter" | "default").
 - **Quando usar:** escolher entre muitas opções conhecidas, ou escrever uma nova. **Quando não usar:** poucas opções fixas (usa `Select` ou `Segmented`).
 - **Pesquisa ESCO (APP-550):** profissões, áreas e competências do wizard usam o Combobox sem alterações, com `filter={false}` e o hook `onboarding/use-esco.ts` (pesquisa no servidor com atraso de 200 ms, a partir de 2 letras). Onde aparecerem dados ESCO, mostra a legenda `ESCO_ATTRIBUTION` (`lib/app/esco-search.ts`) em `v2-caption`: é exigida pela licença CC BY 4.0.
+- **Suplemento SOJI (V9 QA I2):** a pesquisa junta ~290 profissões e competências digitais que o ESCO não tem (Product Designer, UX/UI, Product Manager, React, Figma, TypeScript, Next.js, Design Systems, OKRs…), em `lib/app/soji-terms.ts`, com ids `soji:<slug>` e `esco: false`. Não são ESCO: nunca levam a legenda por si só (a legenda aparece quando há pelo menos um item ESCO ou competências no perfil). Ordem: exato > início > início de palavra > outra língua > rótulo alternativo; nunca a meio de uma palavra ("ux" não encontra "luxemburguês").
 
 #### Checkbox · `v2/ui/checkbox.tsx`
 `<Checkbox label="Só as que posso" checked={only} onCheckedChange={(v) => setOnly(v === true)} />`

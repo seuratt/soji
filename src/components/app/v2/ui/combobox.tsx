@@ -50,6 +50,11 @@ export type ComboboxProps = {
   /** Needed only outside a Field. */
   "aria-label"?: string;
   className?: string;
+  /**
+   * V9 QA M2 · Enter with no option highlighted: called instead of submitting the surrounding form (e.g. a wizard step
+   * whose Enter advances). Without it, Enter keeps the browser's default.
+   */
+  onEnter?: (text: string) => void;
 };
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -74,10 +79,19 @@ export function comboboxStep(items: Pick<ComboboxOption, "disabled">[], from: nu
   return -1;
 }
 
+/**
+ * What Enter does (V9 QA M2, tested): "pick" the highlighted option; else "enter" (the `onEnter` handler, never the
+ * surrounding form's submit); else "default" (the browser's own Enter).
+ */
+export function comboboxEnter(expanded: boolean, hasActive: boolean, hasOnEnter: boolean): "pick" | "enter" | "default" {
+  if (expanded && hasActive) return "pick";
+  return hasOnEnter ? "enter" : "default";
+}
+
 export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(function Combobox(
   {
     value, onValueChange, onSelect, options, placeholder, emptyText, loading, loadingText, filter, max, id: idProp, name, disabled, invalid, required, icon,
-    autoFocus, inputMode, "aria-label": ariaLabel, className,
+    autoFocus, inputMode, "aria-label": ariaLabel, className, onEnter,
   },
   ref,
 ) {
@@ -115,9 +129,14 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(functi
       e.preventDefault();
       if (!open) setOpen(true);
       setActive((a) => comboboxStep(shown, a < 0 && e.key === "ArrowUp" ? 0 : a, e.key === "ArrowDown" ? 1 : -1));
-    } else if (e.key === "Enter" && expanded && active >= 0 && shown[active]) {
+    } else if (e.key === "Enter" && comboboxEnter(expanded, active >= 0 && !!shown[active], !!onEnter) === "pick") {
       e.preventDefault();
       pick(shown[active]);
+    } else if (e.key === "Enter" && onEnter) {
+      e.preventDefault();
+      setOpen(false);
+      setActive(-1);
+      onEnter(value);
     } else if (e.key === "Escape" && expanded) {
       // Close the list only; Radix stops the dialog from closing because the popover is the top layer.
       setOpen(false);

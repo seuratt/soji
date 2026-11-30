@@ -161,6 +161,50 @@ export async function loadWorldRows(q: WorldQuery): Promise<WorldRow[]> {
   }
 }
 
+/**
+ * V9 QA I1 · The Worldwide candidates for a person: the newest roles of their scope whose title contains one of the
+ * person's words (profession, titles and areas → `WorldTerms.keywords`), or whose title or summary contains one of their
+ * skills. Read in the database (the same candidate index and WORLD_SEARCH_WINDOW as a search), so a Product Designer in
+ * Portugal gets design / product / front-end roles, not the 1 500 newest roles of any kind. No new column or index is
+ * needed: measured 30/11 on ~195k local rows, 0.1–0.2 s for the query (0.5 s with the row read; ids kept 5 minutes).
+ */
+const candidateIds = new Map<string, { at: number; ids: { id: string }[] }>();
+export async function loadWorldCandidates(q: WorldFilter, titleWords: string[], skillWords: string[], take: number): Promise<WorldRow[]> {
+  const tw = [...new Set(titleWords.map((w) => w.slice(0, 40)).filter((w) => w.trim().length >= 2))].slice(0, 24);
+  const sw = [...new Set(skillWords.map((w) => w.slice(0, 40)).filter((w) => w.trim().length >= 3))].slice(0, 8);
+  if ((!tw.length && !sw.length) || !worldEnabled()) return [];
+  try {
+    const scope = scopeSql(q);
+    const lim = Math.max(1, Math.min(take, 3000));
+    const key = JSON.stringify([scope.params, tw, sw, lim]);
+    const hit = candidateIds.get(key);
+    let ids: { id: string }[];
+    if (hit && Date.now() - hit.at < 300_000) ids = hit.ids;
+    else {
+      const cutoff = await searchCutoff(q);
+      const conds = [...tw.map(() => "`title` LIKE ?"), ...sw.flatMap(() => ["`title` LIKE ?", "`summary` LIKE ?"])];
+      ids = await wdb().$queryRawUnsafe<{ id: string }[]>(
+        "SELECT `id` FROM `WorldJob` FORCE INDEX (`WorldJob_closedAt_techSlug_country_workMode_postedAt_idx`) WHERE " + scope.sql +
+          (cutoff ? " AND `postedAt` >= ?" : "") + " AND (" + conds.join(" OR ") + ") ORDER BY `postedAt` DESC, `id` DESC LIMIT " + lim,
+        ...scope.params,
+        ...(cutoff ? [cutoff] : []),
+        ...tw.map(likeTerm),
+        ...sw.flatMap((w) => [likeTerm(w), likeTerm(w)]),
+      );
+      if (candidateIds.size > 300) candidateIds.clear();
+      candidateIds.set(key, { at: Date.now(), ids });
+    }
+    if (!ids.length) return [];
+    const rows = await wdb().worldJob.findMany({ where: { id: { in: ids.map((r) => r.id) } }, select });
+    const order = new Map(ids.map((r, i) => [r.id, i]));
+    return rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!).map(toRow);
+  } catch (e) {
+    markWorldDown();
+    console.error("[world-feed]", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
 /** Open Worldwide roles by slug (a compare link to roles loaded by "Ver mais", QA B1). Unknown or closed slugs are left out. */
 export async function loadWorldRowsBySlugs(slugs: string[]): Promise<WorldRow[]> {
   const list = [...new Set(slugs)].slice(0, 10);

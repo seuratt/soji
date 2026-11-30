@@ -11,7 +11,7 @@ import { allJobsForAccount, worldFitsForWizard } from "@/lib/app/jobs-feed";
 import { forYouCandidates } from "@/lib/app/for-you-pick";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
 import { professionText } from "@/lib/app/profession-text";
-import { ESCO_ID, MAX_AREAS, PROFESSION_MAX_LEN, asAreas } from "@/lib/app/profile-profession";
+import { MAX_AREAS, PROFESSION_MAX_LEN, asAreas, isPickId } from "@/lib/app/profile-profession";
 import { COMPANY_SIZES, EDUCATION, EQUIPMENT, EXPERIENCE, GOALS, MAX_TITLES, MAX_WIZARD_SKILLS, NOTICE, SCHEDULES, SEARCHING, SECTORS, SENIORITY, SITUATIONS, SKILL_MAX_LEN, START_WHEN, TITLE_MAX_LEN, WORK_TYPES, asTitles, asWorkTypes, goalsOf, mainGoal, mainWorkType, type WorkType } from "@/lib/app/profile-wizard";
 import { asMinPay, asPayMin, hourlyUsd } from "@/lib/app/wizard-pay";
 import { legacyOnboarding, progressAllowed, stepsDone, storedProgress, type Progress, type WizardAnswers } from "@/lib/app/wizard-graph";
@@ -113,7 +113,7 @@ const wizardAnswersSchema = z
     seniority: z.enum(SENIORITY).nullable().optional(),
     // APP-550 · detailed profile: profession (ESCO or free text), its ESCO id, up to 5 secondary areas with a level.
     profession: z.string().trim().max(PROFESSION_MAX_LEN).nullable().optional(),
-    professionEsco: z.string().regex(ESCO_ID).nullable().optional(),
+    professionEsco: z.string().refine(isPickId).nullable().optional(),
     secondaryAreas: z.array(z.unknown()).max(MAX_AREAS).optional(),
     educationLevel: z.enum(EDUCATION).nullable().optional(),
     situation: z.enum(SITUATIONS).nullable().optional(),
@@ -237,7 +237,7 @@ async function saveWizardSkills(accountId: string, names: string[], removed: str
 export type WizardJob = { slug: string; title: string; company: string };
 /** One kind of work the person asked for: the fits they can apply to, and how many more need another visa or country. */
 export type WizardKindCount = { kind: WorkType; count: number; elsewhere: number };
-export type WizardResult = { count: number; jobs: WizardJob[]; scored: boolean; kinds: WizardKindCount[]; main: WorkType | null; alerts: { can: boolean; frequency: "DAILY" | "WEEKLY" | "OFF" } };
+export type WizardResult = { count: number; /** V9 QA M6: how many of `count` are Worldwide roles. */ world: number; jobs: WizardJob[]; scored: boolean; kinds: WizardKindCount[]; main: WorkType | null; alerts: { can: boolean; frequency: "DAILY" | "WEEKLY" | "OFF" } };
 
 /**
  * Screen 10 (APP-544): the real number of open jobs that fit the saved profile and that the ad does not rule out
@@ -280,5 +280,5 @@ export async function wizardResult(locale: string): Promise<WizardResult | null>
   const canAlerts = ent.can("alerts", "edit");
   const pref = canAlerts ? await appDb().jobAlertPref.findUnique({ where: { accountId: account.id }, select: { frequency: true } }) : null;
   const frequency = pref?.frequency === "DAILY" || pref?.frequency === "OFF" ? pref.frequency : "WEEKLY";
-  return { count: fits.filter(listed).length + world.fits, jobs: top.map((j) => ({ slug: j.slug, title: j.title, company: j.company })), scored, kinds, main, alerts: { can: canAlerts, frequency } };
+  return { count: fits.filter(listed).length + world.fits, world: world.fits, jobs: top.map((j) => ({ slug: j.slug, title: j.title, company: j.company })), scored, kinds, main, alerts: { can: canAlerts, frequency } };
 }

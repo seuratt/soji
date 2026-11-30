@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { ESCO_ATTRIBUTION, buildIndex, byIds, escoLocale, fold, search, suggestSkills, type EscoFile } from "./esco-search";
+import { ESCO_ATTRIBUTION, buildIndex, byIds, escoLocale, fold, resolveOccupation, search, suggestSkills, type EscoFile } from "./esco-search";
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const fixture: EscoFile = {
@@ -28,10 +28,17 @@ describe("ESCO search (APP-550)", () => {
     expect(fold("  Gestão  de PRODUTO ")).toBe("gestao de produto");
   });
   it("ranks a prefix in the person's language first, then other languages, then alternative labels", () => {
-    expect(search(ix, "occupation", "gest", "pt").map((x) => x.id)).toEqual([U(3)]);
+    // The SOJI supplement (not ESCO) also answers, and a label both have is listed once (here the curated entry).
+    const gest = search(ix, "occupation", "gest", "pt", 100);
+    expect(gest.filter((x) => fold(x.label) === "gestor de produto")).toHaveLength(1);
+    expect(gest.filter((x) => x.esco)).toEqual([]);
     expect(search(ix, "occupation", "software dev", "pt")[0].id).toBe(U(2));
-    expect(search(ix, "occupation", "product owner", "pt")[0].id).toBe(U(3));
-    expect(search(ix, "occupation", "designer", "es")[0]).toMatchObject({ id: U(1), label: "diseñador gráfico", en: "graphic designer" });
+    expect(search(ix, "occupation", "product owner", "pt")[0].id).toBe("soji:product-owner"); // exact curated label beats an alt label
+    expect(search(ix, "occupation", "product owner", "pt").find((x) => x.esco)?.id).toBe(U(3));
+    // Spanish label in Spanish, with the English one; the ESCO item and the curated one share the label, listed once.
+    const dis = search(ix, "occupation", "designer", "es", 100).filter((x) => fold(x.label) === "disenador grafico");
+    expect(dis).toHaveLength(1);
+    expect(fold(dis[0].en ?? "")).toBe("graphic designer");
   });
   it("matches every word when the phrase is not contiguous (stop words ignored)", () => {
     expect(search(ix, "skill", "gestão equipas", "pt").map((x) => x.id)).toContain(U(14));
@@ -59,8 +66,47 @@ describe("ESCO search (APP-550)", () => {
     expect(file.skills).toHaveLength(13939);
     const real = buildIndex(file);
     const t = performance.now();
-    expect(search(real, "occupation", "desarrollador web", "es")[0].label).toMatch(/^desarrollador web/);
+    expect(search(real, "occupation", "desarrollador web", "es")[0].label).toMatch(/^desarrollador web/i);
     expect(search(real, "skill", "liderança", "pt").length).toBeGreaterThan(0);
     expect(performance.now() - t).toBeLessThan(200);
+  });
+});
+
+describe("ESCO search · V9 QA queries on the shipped dataset (I2/I3)", () => {
+  const real = buildIndex(JSON.parse(gunzipSync(readFileSync(join(__dirname, "../../../data/esco-derived/esco.json.gz"))).toString("utf8")) as EscoFile);
+  it("'Product Designer' → the SOJI supplement entry first (not ESCO, no attribution needed for it)", () => {
+    const r = search(real, "occupation", "Product Designer", "pt");
+    expect(r[0]).toMatchObject({ id: "soji:product-designer", label: "Product Designer", esco: false });
+    expect(r.slice(1).every((x) => x.esco)).toBe(true);
+  });
+  it("'Liderança' → leadership skills, the curated one first", () => {
+    const r = search(real, "skill", "Liderança", "pt");
+    expect(r[0].label).toMatch(/^Liderança/);
+    expect(r.every((x) => /lideran/i.test(fold(x.label)) || /lideran/.test(fold(x.label)))).toBe(true);
+  });
+  it("'ux' matches whole words only (never 'luxemburguês' or 'Kali Linux')", () => {
+    for (const kind of ["skill", "occupation"] as const) {
+      const r = search(real, kind, "ux", "pt");
+      expect(r.length).toBeGreaterThan(0);
+      expect(r.some((x) => /luxemb|linux|luxo/i.test(x.label))).toBe(false);
+    }
+    expect(search(real, "occupation", "ux", "pt")[0].label).toMatch(/UX/);
+  });
+  it("'react' → React first, then React Native; no 'reação química' on top", () => {
+    const r = search(real, "skill", "react", "pt");
+    expect(r[0]).toMatchObject({ id: "soji:react", label: "React", esco: false });
+    expect(r[1].label).toBe("React Native");
+  });
+  it("supplement ids round-trip through byIds; free text resolves to the nearest entry", () => {
+    expect(byIds(real, "skill", ["soji:figma", "soji:nope"], "pt").map((x) => x.label)).toEqual(["Figma"]);
+    expect(resolveOccupation(real, "Product Designer", "pt")?.id).toBe("soji:product-designer");
+    expect(resolveOccupation(real, "zzzz qqqq", "pt")).toBeNull();
+  });
+  it("suggestions for a free-text designer with product management and leadership mix those areas (never RLHF)", () => {
+    const s = suggestSkills(real, [], [], "pt", 12, ["Product Designer", "Gestão de produto", "Liderança"]).map((x) => x.label);
+    expect(s).toContain("Figma");
+    expect(s).toContain("Gestão de produto");
+    expect(s).toContain("Liderança de equipas");
+    expect(s.some((x) => /rlhf|anota/i.test(x))).toBe(false);
   });
 });

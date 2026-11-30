@@ -303,7 +303,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           c={c}
           locale={locale}
           now={now}
-          byFit={scored && hasProfile}
+          // QA I1 (V9): "ordenadas por compatibilidade" only when the rows shown carry a score; otherwise they are the newest.
+          byFit={scored && hasProfile && rows.some((j) => j.score != null)}
           locked={!scored}
           selectable={scored}
           selected={selected}

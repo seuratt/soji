@@ -41,7 +41,8 @@ describe("Detailed profile (APP-550)", () => {
     const without = profileToPrefs(base)!;
     const withAreas = profileToPrefs({ ...base, profession: "Product Designer", secondaryAreas: [{ label: "Desenvolvimento front-end", level: "basic" }, { label: "Liderança de equipas", level: "mid" }] })!;
     expect(without.prefs.roleTypes).toEqual(["design"]);
-    expect([...withAreas.prefs.roleTypes].sort()).toEqual(["design", "operations", "software_it"]);
+    // V9 QA I4: leadership is a modifier (lead titles within the person's functions), it opens no business/finance roles.
+    expect([...withAreas.prefs.roleTypes].sort()).toEqual(["design", "software_it"]);
     // A profession alone is enough for the engine to have a role to match.
     expect(profileToPrefs({ ...base, targetRoles: [], profession: "Programador de software" })?.prefs.roleTypes).toEqual(["software_it"]);
   });

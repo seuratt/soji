@@ -252,6 +252,8 @@ function wizardRows(
     },
   ];
   // APP-550: CC BY 4.0 attribution when the profession or an area came from ESCO.
-  const escoNote = a.profession || areaList.length ? ESCO_ATTRIBUTION[escoLocale(l)] : null;
-  return { groups, reviewLabel: w.summary.review, experience: exp ? w.exp.options[exp] : null, none: w.summary.none, escoNote };
+  // V9 QA M5: skills can be ESCO-derived too, so any skill also shows it.
+  const escoNote = a.profession || areaList.length || skills.length ? ESCO_ATTRIBUTION[escoLocale(l)] : null;
+  const profession = typeof a.profession === "string" && a.profession.trim() ? a.profession.trim() : null;
+  return { groups, reviewLabel: w.summary.review, experience: exp ? w.exp.options[exp] : null, none: w.summary.none, escoNote, profession };
 }

@@ -24,7 +24,7 @@ import { duplicateLanguageIndex, nextFreeLanguage, parsePrefsNumbers, type Prefs
 import { COMPANY_SIZES, EDUCATION, EQUIPMENT, EXPERIENCE, GOALS, MAX_TITLES, MAX_WIZARD_SKILLS, NOTICE, SCHEDULES, SEARCHING, SECTORS, SENIORITY, SITUATIONS, SKILL_MAX_LEN, START_WHEN, TITLE_MAX_LEN, WORK_TYPES, type CompanySize, type Education, type Equipment, type Experience, type Goal, type Notice, type Schedule, type Searching, type Sector, type Seniority, type Situation, type StartWhen, type WorkType } from "@/lib/app/profile-wizard";
 import { ALL_CURRENCIES, PAY_FORMATS, PAY_MAX, parseAmount, type MinPay, type PayCurrency, type PayPeriod } from "@/lib/app/wizard-pay";
 import { skillSuggestions } from "@/lib/app/wizard-skills";
-import { AREA_LEVELS, MAX_AREAS, PROFESSION_MAX_LEN, occupationIds, type AreaLevel, type SecondaryArea } from "@/lib/app/profile-profession";
+import { AREA_LEVELS, MAX_AREAS, PROFESSION_MAX_LEN, areaRoleSlugs, occupationIds, type AreaLevel, type SecondaryArea } from "@/lib/app/profile-profession";
 import { ESCO_ATTRIBUTION, escoLocale, type EscoItem } from "@/lib/app/esco-search";
 import { escoSkillSuggestions } from "@/app/actions/app-esco";
 import { useEscoSearch } from "./use-esco";
@@ -600,7 +600,7 @@ export function OnboardingScreen({
     if (step !== "skills") return;
     let live = true;
     const t = setTimeout(() => {
-      escoSkillSuggestions({ professionEsco, areas, chosen: skills }, locale)
+      escoSkillSuggestions({ professionEsco, profession, areas, chosen: skills }, locale)
         .then((r) => live && setEscoSuggest(r))
         .catch(() => live && setEscoSuggest([]));
     }, 150);
@@ -609,12 +609,17 @@ export function OnboardingScreen({
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run when the occupations or the chosen skills change
-  }, [step, occIds, skills.length, locale]);
+  }, [step, occIds, profession, skills.length, locale]);
   const skillOptions = skillText.trim().length >= 2 ? skillSearch.items.map((x) => x.label) : [];
   const suggested = (() => {
     const have = new Set(skills.map((x) => x.toLocaleLowerCase()));
     const out: string[] = [];
-    for (const x of [...escoSuggest.map((e) => e.label), ...skillSuggestions(roleSel, skills, [...initial.skills, ...cvSkills])]) {
+    // V9 QA I3: with a profession or areas, the role-type suggestions only for roles those imply (no RLHF list for a
+    // designer just because an old role was saved); without them, the chosen roles as before.
+    const described = profession.trim() || areas.length;
+    const implied = described ? areaRoleSlugs([profession, ...areas.map((a) => a.label)]) : null;
+    const suggestRoles = implied ? roleSel.filter((r) => implied.includes(r)) : roleSel;
+    for (const x of [...escoSuggest.map((e) => e.label), ...skillSuggestions(suggestRoles, skills, [...initial.skills, ...cvSkills])]) {
       const k = x.toLocaleLowerCase();
       if (have.has(k)) continue;
       have.add(k);
@@ -1285,6 +1290,15 @@ export function OnboardingScreen({
                   setProfession(o.label);
                   setProfessionEsco(o.value);
                 }}
+                // V9 QA M2: Enter keeps the text (or picks the option with exactly that name); it never advances the step.
+                onEnter={(text) => {
+                  const k = text.trim().toLocaleLowerCase();
+                  const same = professionSearch.items.find((x) => x.label.toLocaleLowerCase() === k);
+                  if (same) {
+                    setProfession(same.label);
+                    setProfessionEsco(same.id);
+                  }
+                }}
                 options={professionSearch.items.map((x) => ({ value: x.id, label: x.label }))}
                 filter={false}
                 loading={professionSearch.loading}
@@ -1557,6 +1571,9 @@ export function OnboardingScreen({
             <h1 id={headingId} ref={headingRef} tabIndex={-1} className="v2-display v2-flow-q" aria-live="polite" aria-busy={result === undefined || undefined}>
               {result === undefined ? <span className="v2-sr-only">{w.result.loading}</span> : result === null ? w.result.noRoles : countLine}
             </h1>
+            {result && result.count > 0 ? (
+              <p className="v2-caption v2-flow-note">{result.world > 0 ? w.result.originsWorld.replace("{n}", new Intl.NumberFormat(locale).format(result.world)) : w.result.origins}</p>
+            ) : null}
             {result === undefined ? (
               <List aria-busy>
                 <LoadingStatus loading={showResultSkel} label={w.result.loading} />

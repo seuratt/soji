@@ -197,5 +197,6 @@ export async function applyProfileDraft(draft: ProfileDraft, opts: SaveOpts = {}
     if (!r.ok) return r;
   }
   const certs = await appDb().proCertificate.findMany({ where: { accountId: account.id, academyCertId: null } });
-  return saveProfileSection("skills", { skills: draft.skills.map((name) => ({ name })), certificates: certs.map((c) => ({ name: c.name, issuer: c.issuer, date: c.date, url: c.url })) }, opts);
+  // V9 QA M4: a CV with more than the cap keeps the first ones (the cap is the same as in the wizard and the editor).
+  return saveProfileSection("skills", { skills: draft.skills.slice(0, L.skills).map((name) => ({ name })), certificates: certs.map((c) => ({ name: c.name, issuer: c.issuer, date: c.date, url: c.url })) }, opts);
 }

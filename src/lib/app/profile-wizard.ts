@@ -1,3 +1,4 @@
+import { PROFILE_LIMITS } from "./profile-limits";
 /**
  * Profile wizard after sign-up (APP-544, made adaptive in APP-546). Pure answer rules shared by the screen, the server
  * actions and their tests. The step graph (sections, conditions, progress) lives in `wizard-graph.ts`.
@@ -29,7 +30,8 @@ export const NOTICE = ["none", "w2", "m1", "m2", "m3p"] as const;
 export const SCHEDULES = ["weekends", "nights"] as const;
 /** Company size: startups and scale-ups are the Tech & Startups boards; "established" are the large platforms SOJI lists. */
 export const COMPANY_SIZES = ["startup", "scaleup", "established"] as const;
-export const MAX_WIZARD_SKILLS = 50;
+/** V9 QA M4: the same cap as the Perfil editor and the server (profile-limits.ts). */
+export const MAX_WIZARD_SKILLS = PROFILE_LIMITS.skills;
 export const SKILL_MAX_LEN = 60;
 export const MAX_TITLES = 5;
 export const TITLE_MAX_LEN = 60;

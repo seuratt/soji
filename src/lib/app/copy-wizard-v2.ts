@@ -100,6 +100,9 @@ type W = {
     kindsTitle: string;
     kindLine: string;
     elsewhere: string;
+    /** V9 QA M6: which sources the count includes. */
+    origins: string;
+    originsWorld: string;
     alertsLabel: string;
     alerts: Record<"DAILY" | "WEEKLY" | "OFF", string>;
     alertsSaved: string;
@@ -206,6 +209,8 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       kindsTitle: "By kind of work",
       kindLine: "{kind}: {n}",
       elsewhere: "+{n} where you would need another country or visa",
+      origins: "Counts AI and Tech & Startups roles.",
+      originsWorld: "Counts AI, Tech & Startups and worldwide roles (hybrid and on-site: {n}).",
       alertsLabel: "E-mail alerts with new jobs that fit you",
       alerts: { DAILY: "Every day", WEEKLY: "Once a week", OFF: "Off" },
       alertsSaved: "Alerts saved.",
@@ -307,6 +312,8 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       kindsTitle: "Por tipo de trabalho",
       kindLine: "{kind}: {n}",
       elsewhere: "+{n} onde precisarias de outro país ou visto",
+      origins: "Conta vagas de IA e Tech & Startups.",
+      originsWorld: "Inclui vagas de IA, Tech & Startups e pelo mundo (híbridas e presenciais: {n}).",
       alertsLabel: "Alertas por e-mail com vagas novas que te servem",
       alerts: { DAILY: "Todos os dias", WEEKLY: "Uma vez por semana", OFF: "Desligados" },
       alertsSaved: "Alertas guardados.",
@@ -408,6 +415,8 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       kindsTitle: "Por tipo de trabajo",
       kindLine: "{kind}: {n}",
       elsewhere: "+{n} donde necesitarías otro país o visado",
+      origins: "Cuenta empleos de IA y Tech & Startups.",
+      originsWorld: "Incluye empleos de IA, Tech & Startups y por el mundo (híbridos y presenciales: {n}).",
       alertsLabel: "Alertas por e-mail con vacantes nuevas que te sirven",
       alerts: { DAILY: "Cada día", WEEKLY: "Una vez por semana", OFF: "Desactivadas" },
       alertsSaved: "Alertas guardadas.",

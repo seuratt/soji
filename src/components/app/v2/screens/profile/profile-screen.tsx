@@ -44,7 +44,7 @@ export type ProfileScreenProps = {
   /** `?check=1` (old /cv-check route, Hoje "Faz o CV check grátis"): open the CV check once. */
   openCheck: boolean;
   /** APP-544: the wizard answers (goal, start, experience, equipment) as texts, and where to review them. */
-  wizard?: { groups: { title: string; href: string; rows: { label: string; value: string | null }[] }[]; reviewLabel: string; experience: string | null; none: string; /** APP-550: ESCO attribution when ESCO data is shown. */ escoNote?: string | null };
+  wizard?: { groups: { title: string; href: string; rows: { label: string; value: string | null }[] }[]; reviewLabel: string; experience: string | null; none: string; /** APP-550: ESCO attribution when ESCO data is shown. */ escoNote?: string | null; /** V9 QA M1: the person's profession, shown first in the header. */ profession?: string | null };
   /** YYYY-MM in the account's time zone (experience can't start after it). */
   currentMonth: string;
 };
@@ -106,7 +106,8 @@ export function ProfileScreen(p: ProfileScreenProps) {
 
   const d = p.data;
   const country = d.eligibility.country ? (p.countries.find((x) => x.code === d.eligibility.country)?.name ?? d.eligibility.country) : "";
-  const role = d.about.headline.trim() || (d.preferences.targetRoles[0] ? (p.roles.find((r) => r.slug === d.preferences.targetRoles[0])?.label ?? "") : "");
+  // V9 QA M1: profession first, then the headline, then the first legacy role.
+  const role = p.wizard?.profession?.trim() || d.about.headline.trim() || (d.preferences.targetRoles[0] ? (p.roles.find((r) => r.slug === d.preferences.targetRoles[0])?.label ?? "") : "");
   const langs = d.eligibility.languages.map((x) => x.code.toUpperCase()).join(", ");
   const metaParts = [role, country, langs, p.wizard?.experience ?? ""].filter(Boolean);
   const name = p.name.trim() || p.email.split("@")[0] || c.title;

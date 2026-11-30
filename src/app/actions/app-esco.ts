@@ -5,6 +5,8 @@ import { escoIndex } from "@/lib/app/esco";
 import { byIds, resolveOccupation, search, suggestSkills, type EscoItem, type EscoKind } from "@/lib/app/esco-search";
 import { asAreas, occupationIds } from "@/lib/app/profile-profession";
 import { appDb } from "@/lib/app/db";
+import { typedMatch } from "@/lib/app/profession-text";
+import { conceptsOf } from "@/lib/app/area-concepts";
 
 /**
  * APP-550 · ESCO search for the wizard and the Perfil (signed-in accounts, every plan). Reads the in-memory dataset only;
@@ -62,4 +64,15 @@ export async function escoLabels(kind: EscoKind, ids: string[], locale: string):
   const { account } = await currentAccess();
   if (!account || !Array.isArray(ids)) return [];
   return byIds(escoIndex(), kind, ids.filter((x) => typeof x === "string").slice(0, 20), locale);
+}
+
+/**
+ * APP-551 round 4 · How a profession left as free text is searched, for the one-line note under the field: the English
+ * word used for English postings (exact ESCO label or head noun), or null. `concept`: the text names a function the
+ * matching knows ("Product Designer"), so no "pick a suggestion" nudge is needed.
+ */
+export async function escoTypedHint(text: string): Promise<{ en: string | null; concept: boolean }> {
+  const { account } = await currentAccess();
+  if (!account || typeof text !== "string" || text.trim().length < 2 || text.length > 120) return { en: null, concept: false };
+  return { en: typedMatch(text)?.en ?? null, concept: conceptsOf(text).some((c) => c !== "leadership") };
 }

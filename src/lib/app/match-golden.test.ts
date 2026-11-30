@@ -8,7 +8,7 @@ import { profileToPrefs } from "./match-adapter";
 import { missingLanguages, withNotFit } from "./jobs-feed";
 import { fitPercent } from "./fit-band";
 import { coreWords, stripSector } from "./world-score";
-import { exactOccupationEn, scoringProfile } from "./profession-text";
+import { exactOccupationEn, headNounFallback, scoringProfile, typedMatch } from "./profession-text";
 import { isAiCompany } from "@/lib/cv/ai-company";
 
 /**
@@ -338,9 +338,7 @@ describe("APP-551 QA round 3", () => {
       expect(fits(t, "Enfermeira de cuidados gerais")).toBe(true);
     }
     expect(fits(free({ profession: "Enfermeira de cuidados gerais" }), "Registered Nurse - ICU")).toBe(true);
-    const driver = free({ profession: "Motorista" });
-    expect(fits(driver, "Taxi Driver")).toBe(false);
-    expect(fits(driver, "Motorista de pesados")).toBe(true);
+    expect(fits(free({ profession: "Motorista" }), "Motorista de pesados")).toBe(true);
   });
 
   it("R2-B1: a looked-up label never opens concepts; 'office' is not 'Officer'", () => {
@@ -397,5 +395,41 @@ describe("APP-551 QA round 3", () => {
     const chef = worldTerms({ profession: "Chef de cozinha" }, []);
     expect(fits(chef, "Software Engineer, Chef Infrastructure")).toBe(false);
     expect(fits(chef, "Head Chef")).toBe(true);
+  });
+});
+
+describe("APP-551 round 4 · head-noun fallback for typed professions", () => {
+  const free = (o: Record<string, unknown>) => worldTerms(scoringProfile(o as { profession?: string }), []);
+
+  it("finds one English head noun when the ESCO labels that start with the text agree", () => {
+    expect(headNounFallback("Enfermeira")).toBe("nurse");
+    expect(headNounFallback("Enfermagem")).toBe("nurse");
+    expect(headNounFallback("Motorista")).toBe("driver");
+    expect(headNounFallback("Chef de cozinha")).toBe("chef");
+    expect(headNounFallback("Enfermeira obstetra")).toBeNull();
+    expect(typedMatch("Contabilista")).toEqual({ en: "accountant", how: "exact" });
+    expect(typedMatch("Enfermeira")).toEqual({ en: "nurse", how: "head" });
+  });
+
+  it("a nurse typed by hand gets nurse jobs again, never Officer, scheduling software or veterinary aides", () => {
+    for (const t of [free({ profession: "Enfermeira" }), free({ profession: "Enfermeira", secondaryAreas: [{ label: "Enfermagem", level: "adv", kind: "free" }] })]) {
+      for (const x of ["Registered Nurse - ICU", "Clinic Nurse, RN", "Float Registered Nurse"]) expect(fits(t, x)).toBe(true);
+      for (const x of ["IT Security Officer", "Software Engineer, Nurse Scheduling", "Product Designer, Nursing App", "Office Manager"]) expect(fits(t, x)).toBe(false);
+    }
+  });
+
+  it("a driver and a chef typed by hand", () => {
+    const driver = free({ profession: "Motorista" });
+    for (const x of ["Delivery Driver", "Truck Driver (CDL A)", "Bus Driver"]) expect(fits(driver, x)).toBe(true);
+    for (const x of ["Driver Software Engineer", "Software Engineer, Driver Platform", "Product Designer", "2027 Summer Intern, PhD, Driver Understanding and Evaluation, Large Model Evaluation"]) expect(fits(driver, x)).toBe(false);
+    const chef = free({ profession: "Chef de cozinha" });
+    for (const x of ["Head Chef", "Sous Chef", "Resident Chef"]) expect(fits(chef, x)).toBe(true);
+    for (const x of ["Software Engineer, Chef Infrastructure", "Chef(fe) d'équipe Support"]) expect(fits(chef, x)).toBe(false);
+  });
+
+  it("the fallback noun is a word only: it never opens concepts", () => {
+    const t = free({ profession: "Enfermeira" });
+    expect(t.labels.map((l) => l.label)).not.toContain("nurse");
+    expect(t.keywords).toContain("nurse");
   });
 });

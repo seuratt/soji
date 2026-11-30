@@ -91,7 +91,7 @@ export function coreWords(label: string, english = false): string[] {
   if (english && last && !GENERIC_WORDS.has(last)) return [last];
   return core.length ? core : distinctive(f);
 }
-const SOFTWARE_SUBJECT = /\b(software|developer|app|apps|platform|infrastructure|saas|product (designer|manager)|ux|ui|frontend|front[- ]end|backend|back[- ]end|full[- ]?stack|scheduling|data scientist)\b/;
+const SOFTWARE_SUBJECT = /\b(software|developer|app|apps|platform|infrastructure|saas|phd|large model|model evaluation|product (designer|manager)|ux|ui|frontend|front[- ]end|backend|back[- ]end|full[- ]?stack|scheduling|data scientist)\b/;
 /** A word or its plural / "-ing" form ("nurse" → nurses, nursing). */
 const hasStem = (text: string, w: string) => hasWord(text, w) || hasWord(text, `${w}s`) || (w.endsWith("e") && hasWord(text, `${w.slice(0, -1)}ing`));
 

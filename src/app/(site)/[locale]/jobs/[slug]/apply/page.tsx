@@ -5,7 +5,10 @@ import { Container } from "@/components/container";
 import { ApplyForm } from "@/components/apply-form";
 import { Link } from "@/i18n/navigation";
 import { getJobBySlug, isJobOpen } from "@/lib/jobs";
-import { localizedPath, pageAlternates } from "@/lib/seo";
+import { localizedPath, localizedUrl, pageAlternates } from "@/lib/seo";
+import { describeLocation } from "@/lib/location";
+import { formatSalary } from "@/lib/utils";
+import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 
 // Cached for 5 minutes; publishing/archiving content purges it immediately.
 export const revalidate = 300;
@@ -44,6 +47,7 @@ export default async function JobApplyPage({
   if (!isJobOpen(job) || job.earlyUntil) redirect(localizedPath(locale, `jobs/${slug}`));
 
   const t = await getTranslations("applyForm");
+  const place = describeLocation(job.location, job.remote, locale);
 
   return (
     <Container className="py-14 sm:py-20">
@@ -63,6 +67,17 @@ export default async function JobApplyPage({
         <div className="mt-8">
           <ApplyForm jobId={job.id} locale={locale} />
         </div>
+
+        <WhatsAppShareButton
+          className="mt-10 border-t border-line pt-6"
+          withHint
+          locale={locale}
+          url={localizedUrl(locale, `jobs/${job.slug}`)}
+          title={job.translation?.title ?? job.slug}
+          pay={formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency)}
+          where={{ remote: job.remote, worldwide: place.worldwide, label: place.label }}
+          content="apply-page"
+        />
       </div>
     </Container>
   );

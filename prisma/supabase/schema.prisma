@@ -370,6 +370,11 @@ model ProProfile {
   companySizes      Json?
   /// APP-546 C: optional, only for the person: show when a posting mentions accommodations or inclusion. Never shared.
   inclusiveHints    Boolean?
+  /// APP-550: main profession (ESCO occupation label or free text) and its ESCO id when picked from the list. Matching text, Perfil.
+  profession        String?  @db.VarChar(120)
+  professionEsco    String?  @db.VarChar(40)
+  /// APP-550: up to 5 secondary areas [{label, esco?, kind: "o"|"s"|"free", level: "basic"|"mid"|"adv"}]. Matching (extra roles), Perfil.
+  secondaryAreas    Json?
   createdAt         DateTime @db.Timestamptz(3) @default(now())
   updatedAt         DateTime @db.Timestamptz(3) @updatedAt
 
@@ -1031,6 +1036,8 @@ model ProWaitlist {
   seat        Int?
   /// Page the sign-up came from (hero, home, job, blog, calculator, cv, newsletter…).
   source      String?   @db.VarChar(40)
+  /// Job the person was about to apply to when they joined from the apply popup (spec POPUP_PRO_CANDIDATAR 2026-11-26).
+  jobRef      String?   @db.VarChar(200)
   mailedAt    DateTime? @db.Timestamptz(3)
   mailError   String?   @db.VarChar(300)
   convertedAt DateTime? @db.Timestamptz(3)

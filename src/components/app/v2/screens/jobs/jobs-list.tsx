@@ -15,10 +15,20 @@ import { useTipProps } from "@/components/app/v2/hooks/tips";
 type C = (typeof JOBS_COPY)["en"];
 
 /** Which empty state the list shows when it has no rows (APP-516 picks the view; "none" = search/filters). */
-export type JobsEmptyKind = "saved" | "prepared" | "search" | "none";
+export type JobsEmptyKind = "saved" | "prepared" | "search" | "none" | "foryou-soji" | "foryou-tech" | "foryou-world";
 
 export const JOBS_PAGE = 30;
 export { COMPARE_MAX };
+
+/**
+ * How many rows to show after the list changed (APP-515 paging, APP-549 QA I1): a new list (another first row, or fewer
+ * rows: a filter, a search) starts at the first page; the same list growing at the end ("Ver mais vagas pelo mundo")
+ * never shrinks and shows every row loaded so far.
+ */
+export function nextListLimit(prev: { first: string | null; length: number }, next: { first: string | null; length: number }, limit: number): number {
+  const grew = prev.first === next.first && next.length > prev.length;
+  return grew ? Math.max(limit, next.length) : JOBS_PAGE;
+}
 
 /**
  * "30 vagas · ordenadas por compatibilidade · marca até 3 para comparar" (the last part only when rows can be ticked).
@@ -55,23 +65,27 @@ export type JobsListProps = {
   emptyQuery?: string;
   /** "Limpar seleção" next to the caption while roles are ticked (in every view). */
   onClearSelection?: () => void;
+  /** APP-549 QA M5: added to the caption ("de vários países"). */
+  captionNote?: string;
 };
 
 /**
  * Jobs list v2 (APP-515): caption, one `List` of `JobRow` entering with `.v2-stagger`, "Mostrar mais" by pages of 30,
  * empty state per view (illustration `jobs-saved`) and loading skeleton (6 rows, only after 300 ms).
  */
-export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", onClearSelection }: JobsListProps) {
+export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", onClearSelection, captionNote }: JobsListProps) {
   const [limit, setLimit] = React.useState(JOBS_PAGE);
   const showSkeleton = useDelayedFlag(loading);
   // APP-536: first visit to Vagas with ≥ 3 jobs that can be ticked → "compare up to 3" on the first row's checkbox.
   const compareTip = useTipProps("compare-jobs", locale, { jobsVisible: loading ? 0 : jobs.length, jobsSelectable: !!selectable && !locked });
-  // A new list (filters, search) starts at the first page again.
-  const key = jobs.length > 0 ? `${jobs.length}:${jobs[0].slug}` : "0";
-  const [seen, setSeen] = React.useState(key);
-  if (seen !== key) {
-    setSeen(key);
-    setLimit(JOBS_PAGE);
+  // A new list (filters, search) starts at the first page again. APP-549 QA I1: the same list growing at the end (more
+  // Worldwide roles, asked for with "Ver mais vagas pelo mundo") never shrinks: every row loaded so far shows.
+  const [seen, setSeen] = React.useState({ first: jobs[0]?.slug ?? null, length: jobs.length });
+  const first = jobs[0]?.slug ?? null;
+  if (seen.first !== first || seen.length !== jobs.length) {
+    const prev = seen;
+    setSeen({ first, length: jobs.length });
+    setLimit((n) => nextListLimit(prev, { first, length: jobs.length }, n));
   }
   const full = selected.size >= COMPARE_MAX;
   const captionId = React.useId();
@@ -92,7 +106,7 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
   const emptyTitle = e ? e.title.replace("{q}", emptyQuery) : "";
   // One live region, always mounted (QA I2): "N vagas · …" over the list; with no rows it says "0 vagas · <empty title>"
   // for screen readers only (the EmptyState below is not live, so nothing is announced twice). Empty while loading.
-  const caption = loading ? "" : e ? `${c.v2.count.replace("{n}", "0")} · ${emptyTitle}` : jobsCaption(c, jobs.length, { byFit, selectable: canTick, selected: selected.size });
+  const caption = loading ? "" : e ? `${c.v2.count.replace("{n}", "0")} · ${emptyTitle}` : [jobsCaption(c, jobs.length, { byFit, selectable: canTick, selected: selected.size }), captionNote].filter(Boolean).join(" · ");
   const head = (
     <div className={e ? "sr-only" : "flex flex-wrap items-baseline gap-x-3 gap-y-1 px-0.5"}>
       <p id={captionId} className="v2-caption num" aria-live="polite">

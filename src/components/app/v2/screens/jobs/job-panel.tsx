@@ -68,6 +68,8 @@ export type JobPanelProps = {
   onClose: () => void;
   /** The role's status on the board changed here (save, undo, applied), so the list follows without a reload. */
   onStatus: (slug: string, status: string | null) => void;
+  /** APP-549 QA M1: paid plan without the wizard's "Onde e como" answers: where to answer them. */
+  wizardHref?: string;
 };
 
 /** The last non-null value, so the panel keeps its content during the exit animation. */
@@ -121,7 +123,7 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref }: JobPanelProps & { job: SojiJob }) {
   const nav = useNavigate();
   const t = c.v2.panel;
   const run = useUndoable();
@@ -314,6 +316,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
           </Chip>
           {hours && <Chip icon={<Clock />}>{hours}</Chip>}
           {job.source === "tech" && <Chip>{c.source.tech}</Chip>}
+          {job.source === "world" && <Chip>{c.source.world}</Chip>}
         </div>
       </SheetHeader>
 
@@ -340,7 +343,17 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                   </span>
                 </p>
               )}
-              <p className="v2-caption pl-10">{job.source === "tech" ? c.elig.disclaimerEmployer : c.elig.disclaimer}</p>
+              <p className="v2-caption pl-10">{job.source === "tech" || job.source === "world" ? c.elig.disclaimerEmployer : c.elig.disclaimer}</p>
+            </section>
+          ) : paid && wizardHref ? (
+            <section className="flex items-start gap-3">
+              <EligibilityIcon status="warn" label={t.wizardElig} />
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <p className="v2-meta">{t.wizardElig}</p>
+                <Button variant="link" size="sm" asChild>
+                  <Link href={wizardHref}>{t.wizardOpen}</Link>
+                </Button>
+              </div>
             </section>
           ) : !paid ? (
             <section className="flex items-start gap-3">

@@ -153,6 +153,8 @@ export function renderLifecycle(opts: {
   median?: { value: string; n: number } | null;
   /** Signed up for the platform entry kit (spec 2026-11-18 §12): the welcome e-mail carries its link first. */
   kit?: boolean;
+  /** Day 3, reader without preferences: invite them to set field and country (T4). */
+  askPrefs?: boolean;
 }) {
   const loc = COPY[opts.locale] ? opts.locale : "en";
   const c = COPY[loc];
@@ -166,7 +168,8 @@ export function renderLifecycle(opts: {
   const intro = opts.kind === "welcome" ? c.welcomeIntro : c.day3Intro;
   const cta = opts.kind === "welcome" ? c.welcomeCta : c.day3Cta;
   const extra = opts.kind === "day3" && opts.median ? c.day3Median(opts.median.value, opts.median.n) : "";
-  const customize = opts.kind === "welcome" ? c.welcomeCustomize : "";
+  const customize = opts.kind === "welcome" ? c.welcomeCustomize : opts.askPrefs ? t.setPrefs : "";
+  const customizeUrl = opts.kind === "day3" ? utm(opts.manageUrl, campaign, "set-prefs") : opts.manageUrl;
   const KIT_LINE: Record<string, string> = { en: "Your platform entry kit (PDF)", pt: "O teu kit de entrada nas plataformas (PDF)", es: "Tu kit de entrada en las plataformas (PDF)", fr: "Your platform entry kit (PDF, in English)", de: "Your platform entry kit (PDF, in English)", it: "Your platform entry kit (PDF, in English)", hi: "Your platform entry kit (PDF, in English)" };
   const kitLoc = ["en", "pt", "es"].includes(loc) ? loc : "en";
   const kitHtml = opts.kind === "welcome" && opts.kit ? `<tr><td style="padding:16px 0 4px"><a href="${utm(absoluteUrl(localizedPath(kitLoc, "tools/platform-kit/pdf")), "welcome")}" style="display:inline-block;background:#4f46e5;color:#fff;font-weight:600;font-size:15px;padding:12px 18px;border-radius:10px;text-decoration:none">${esc(KIT_LINE[loc] ?? KIT_LINE.en)} →</a></td></tr>` : "";
@@ -190,7 +193,7 @@ export function renderLifecycle(opts: {
 <tr><td style="padding-top:14px;font-size:15px;line-height:1.6;color:#374151">${esc(intro)}</td></tr>
 ${kitHtml}${extra ? `<tr><td style="padding-top:8px;font-size:14px;line-height:1.6;color:#374151">${esc(extra)}</td></tr>\n` : ""}${opts.alertSummary ? `<tr><td style="padding-top:8px;font-size:13px;color:#6b7280">${esc(t.alertLabel)}: <strong style="color:#374151">${esc(opts.alertSummary)}</strong></td></tr>\n` : ""}<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px">${rows}</table></td></tr>
 <tr><td style="padding-top:22px"><a href="${mainUrl}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:999px">${esc(cta)}</a></td></tr>
-${cv.html}${customize ? `<tr><td style="padding-top:16px;font-size:14px;line-height:1.6;color:#374151"><a href="${opts.manageUrl}" style="color:#4f46e5">${esc(customize)} →</a></td></tr>\n` : ""}<tr><td style="padding-top:22px;font-size:12px;line-height:1.6;color:#6b7280">${esc(t.payNote)}<br>${esc(t.referral)}</td></tr>
+${cv.html}${customize ? `<tr><td style="padding-top:16px;font-size:14px;line-height:1.6;color:#374151"><a href="${customizeUrl}" style="color:#4f46e5">${esc(customize)} →</a></td></tr>\n` : ""}<tr><td style="padding-top:22px;font-size:12px;line-height:1.6;color:#6b7280">${esc(t.payNote)}<br>${esc(t.referral)}</td></tr>
 <tr><td style="padding-top:18px;font-size:12px;line-height:1.6;color:#9ca3af;border-top:1px solid #e8e8ef">${esc(t.why)}<br>
 <a href="${opts.manageUrl}" style="color:#6b7280">${esc(t.manage)}</a> · <a href="${opts.unsubscribeUrl}" style="color:#6b7280">${esc(t.unsubscribe)}</a> · <a href="${privacyUrl}" style="color:#6b7280">${esc(t.privacy)}</a> · info@sojistudio.com</td></tr>
 </table></td></tr></table></body></html>`;
@@ -206,7 +209,7 @@ ${cv.html}${customize ? `<tr><td style="padding-top:16px;font-size:14px;line-hei
     `${cta}: ${mainUrl}`,
     "",
     cv.text,
-    ...(customize ? [`${customize}: ${opts.manageUrl}`] : []),
+    ...(customize ? [`${customize}: ${customizeUrl}`] : []),
     "",
     t.payNote,
     t.referral,
@@ -232,6 +235,7 @@ export async function previewLifecycle(kind: LifecycleKind, locale: string) {
     jobs,
     unsubscribeUrl: unsubscribeUrl(locale, "preview"),
     manageUrl: manageUrl(locale, "preview"),
+    askPrefs: true,
     median: idx?.overall ? { value: usd(idx.overall.median), n: idx.overall.n } : null,
   });
 }
@@ -299,6 +303,7 @@ export async function runLifecycle(now = new Date()): Promise<LifecycleSummary> 
         alertSummary: hasPrefs(prefs) ? alertSummary(prefs, locale) : undefined,
         median: idx?.overall ? { value: usd(idx.overall.median), n: idx.overall.n } : null,
         kit: sub.signupSource?.startsWith("kit") ?? false,
+        askPrefs: !hasPrefs(prefs),
       });
       try {
         const { messageId } = await sendViaBrevo({ to: sub.email, subject: mail.subject, html: mail.html, text: mail.text, unsubscribe: unsub, tags: [`lifecycle-${kind}`] });

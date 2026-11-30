@@ -56,7 +56,7 @@ describe("slugs and sitemap groups", () => {
 
 describe("real roles only", () => {
   it("drops talent pools and open applications", () => {
-    for (const t of ["Your Chance to Join Our Talent Community!", "Oyster Talent Community Sign Up", "Account Executive – Future Opportunities", "General Application", "Don't see a role that fits?"]) expect(isRealRole(t), t).toBe(false);
+    for (const t of ["Your Chance to Join Our Talent Community!", "Oyster Talent Community Sign Up", "Account Executive – Future Opportunities", "General Application", "Don't see a role that fits?", "Initiativbewerbung (m/w/d)", "Candidature spontanée"]) expect(isRealRole(t), t).toBe(false);
     for (const t of ["Senior Backend Engineer", "Talent Acquisition Partner", "Community Manager"]) expect(isRealRole(t), t).toBe(true);
   });
 });
@@ -99,5 +99,16 @@ describe("Personio and Recruitee readers", () => {
     ] });
     expect(r.jobs.map((j) => j.title)).toEqual(["Product Designer"]);
     expect(r.jobs[0].countries).toEqual(["PT"]);
+  });
+});
+
+describe("highlight of roles open beyond the US (traffic plan P1)", async () => {
+  const { highlightRank } = await import("./queries");
+  it("ranks anywhere, then Latin America, then Europe; others are not highlighted", () => {
+    expect(highlightRank(",WW,")).toBe(0);
+    expect(highlightRank(",NA,LATAM,")).toBe(1);
+    expect(highlightRank(",EU,NA,")).toBe(2);
+    expect(highlightRank(",NA,")).toBeNull();
+    expect(highlightRank("")).toBeNull();
   });
 });

@@ -115,6 +115,8 @@ export function NewsletterPopup({ cvEnabled = false, academyEnabled = false }: {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const show = () => {
       try {
+        // The SOJI Pro popup on "Apply" (2026-11-26) takes this visit's popup slot, even on the page it opened on.
+        if (window.sessionStorage.getItem(SESSION_KEY)) return;
         if (kind === "newsletter" && window.sessionStorage.getItem(APPLIED_KEY)) return;
         window.sessionStorage.setItem(SESSION_KEY, "1");
       } catch {

@@ -10,7 +10,7 @@ export function groupOf(url: string): string {
   const rest = path.replace(LOCALE_RE, "") || "/";
   let kind = "pages";
   if (/^\/jobs\/tech-startups\/[^/]+$/.test(rest)) kind = "tech";
-  else if (/^\/jobs\/[^/]+$/.test(rest) && !/^\/jobs\/(new|search|tech-startups)$/.test(rest)) kind = "jobs";
+  else if (/^\/jobs\/[^/]+$/.test(rest) && !/^\/jobs\/(new|search|tech-startups|worldwide)$/.test(rest)) kind = "jobs";
   else if (/^\/blog\/category\//.test(rest) || /^\/jobs\//.test(rest)) kind = "lists";
   else if (/^\/blog\/[^/]+$/.test(rest)) kind = "blog";
   return `${kind}-${locale}`;
@@ -49,14 +49,18 @@ export function renderUrlset(entries: SitemapEntry[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${rows.join("\n")}\n</urlset>\n`;
 }
 
-export function renderIndex(groups: Map<string, SitemapEntry[]>, origin = SITE_ORIGIN): string {
+/** `extra`: more child sitemaps by name (Worldwide Jobs files, read straight from their own database). */
+export function renderIndex(groups: Map<string, SitemapEntry[]>, origin = SITE_ORIGIN, extra: string[] = []): string {
   const rows = [...groups.entries()].map(([name, entries]) => {
     const times = entries.map((e) => (e.lastModified ? new Date(e.lastModified).getTime() : 0)).filter(Boolean);
     const last = times.length ? new Date(Math.max(...times)).toISOString() : "";
     return `<sitemap>\n<loc>${esc(`${origin}/sitemaps/${name}.xml`)}</loc>${last ? `\n<lastmod>${last}</lastmod>` : ""}\n</sitemap>`;
   });
+  for (const name of extra) rows.push(`<sitemap>\n<loc>${esc(`${origin}/sitemaps/${name}.xml`)}</loc>\n</sitemap>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.join("\n")}\n</sitemapindex>\n`;
 }
 
 /** Group names are lowercase kind-locale only: anything else is not one of ours. */
 export const GROUP_NAME_RE = /^(jobs|blog|lists|pages|tech)-(en|pt|es|fr|de|it|hi)$/;
+/** Worldwide Jobs role pages: world-1, world-2… (40 000 URLs each). */
+export const WORLD_FILE_RE = /^world-([1-9]\d{0,2})$/;

@@ -1,0 +1,30 @@
+import { NextResponse } from "next/server";
+import { cronSecretOk } from "@/lib/cron-auth";
+import { worldEnabled } from "@/lib/world/db";
+import { mirrorRemote } from "@/lib/world/mirror";
+import { worldWorkdaySlice } from "@/lib/world/workday";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+
+/**
+ * Worldwide Jobs, one slice per call (80 s; Hostinger crons stop at 100 s): Tech & Startups' remote roles mirrored as short
+ * entries, then Workday (full lists every 2 days, details of new postings, confirmations of postings that left). Greenhouse,
+ * Lever and Ashby come from the Tech & Startups crawl itself (/api/cron/tech-jobs), which reads every work mode.
+ */
+async function handle(req: Request) {
+  if (!cronSecretOk(req.headers.get("x-cron-secret"), process.env.CRON_SECRET)) return new NextResponse(null, { status: 404 });
+  if (!worldEnabled()) return NextResponse.json({ ok: false, reason: "WORLD_DATABASE_URL not set" }, { status: 503 });
+  const start = Date.now();
+  try {
+    const mirror = await mirrorRemote();
+    const workday = await worldWorkdaySlice(Math.max(20_000, 80_000 - (Date.now() - start)));
+    return NextResponse.json({ ok: true, mirror, workday });
+  } catch (e) {
+    console.error("[world-jobs] slice failed", e instanceof Error ? e.message.slice(0, 200) : "error");
+    return NextResponse.json({ ok: false }, { status: 503 });
+  }
+}
+
+export const GET = handle;
+export const POST = handle;

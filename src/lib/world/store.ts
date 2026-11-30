@@ -1,0 +1,146 @@
+import { createHash } from "node:crypto";
+import { brotliCompressSync, brotliDecompressSync, constants, gunzipSync } from "node:zlib";
+import { Prisma } from "@/generated/prisma-world";
+import { wdb } from "./db";
+import { techSlug } from "@/lib/tech-jobs/crawl";
+import { areaOf, regionsOf } from "@/lib/tech-jobs/classify";
+import { wordCount } from "@/lib/tech-jobs/text";
+import { summaryOf } from "@/lib/tech-jobs/queries";
+import { baseTitle, groupClones, mergeGroup, type CloneInput, type Variant } from "@/lib/tech-jobs/clones";
+import { factsForWorldJob } from "./facts";
+
+/**
+ * Worldwide Jobs storage (analysis ANALISE_WORLDWIDE_JOBS.md; Pedro 2026-11-27: every board we can read, as long as no role is
+ * stored twice). Three guards against duplicates:
+ *  1. externalId is unique (one row per posting id; Workday uses tenant + requisition, so one requisition on two sites is one row);
+ *  2. copies of one role per city or country on one board become one row with per-location links (clones.ts);
+ *  3. dedupKey (company + title without places + work mode + place): the same role on two boards or two sources is stored once.
+ * Remote roles are never stored here in full: they belong to Tech & Startups (mirror.ts adds a short entry pointing there).
+ */
+export type WorkMode = "remote" | "hybrid" | "onsite";
+export const WORK_MODES: readonly WorkMode[] = ["remote", "hybrid", "onsite"];
+
+/** Descriptions are stored compressed with brotli (measured 2026-11-27 on 2 000 roles: 5.3 KB of text → 1.8 KB; gzip gave 2.4 KB). */
+export const gz = (text: string) =>
+  brotliCompressSync(Buffer.from(text, "utf8"), { params: { [constants.BROTLI_PARAM_QUALITY]: 10, [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT } });
+/** Reads brotli, or gzip (rows written before the switch start with 1f 8b). */
+export const gunz = (buf: Uint8Array | null | undefined) => {
+  if (!buf || !buf.length) return "";
+  const b = Buffer.from(buf);
+  return (b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : brotliDecompressSync(b)).toString("utf8");
+};
+
+/** The world database has a 3 GB cap on Hostinger: new roles stop at this size (open ones keep updating), so it never fills up. */
+export const WORLD_DB_LIMIT_BYTES = 2.7 * 1024 ** 3;
+let sizeCache: { at: number; bytes: number } | null = null;
+/** True when the world database is near its cap. Measured at most every 10 minutes. */
+export async function worldDbFull(): Promise<boolean> {
+  if (!sizeCache || Date.now() - sizeCache.at > 600_000) {
+    const rows = await wdb().$queryRawUnsafe<{ b: bigint | number | null }[]>("SELECT SUM(data_length + index_length) AS b FROM information_schema.tables WHERE table_schema = DATABASE()");
+    sizeCache = { at: Date.now(), bytes: Number(rows[0]?.b ?? 0) };
+  }
+  return sizeCache.bytes >= WORLD_DB_LIMIT_BYTES;
+}
+
+/**
+ * Roles outside "qualified work" (Pedro's poll, 2026-11-27: office, tech, health, engineering, finance, management, B2B sales;
+ * internships and entry level count as qualified). Retail floor, warehouse, driving, food service and cleaning stay out.
+ */
+const NOT_QUALIFIED = /\b(cashier|warehouse (associate|worker|operative|operator|team member)|order picker|picker|packer|forklift|delivery driver|truck driver|cdl\b|crew member|store associate|retail (sales )?associate|sales floor|barista|line cook|prep cook|dishwasher|housekeep(er|ing)|janitor|custodian|cleaner|stocker|shelf stacker|merchandiser|bartender|busser|valet|courier|car wash)\b/i;
+export const qualified = (title: string) => !NOT_QUALIFIED.test(title);
+
+const squash = (x: string) => x.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
+const COMPANY_SUFFIX = /\b(inc|llc|ltd|limited|corp|corporation|gmbh|ag|sa|s a|bv|plc|co|group|holdings?)\b/g;
+
+/** The same role on two boards gives the same key: employer without legal suffix, title without places, work mode, first place. */
+export function dedupKeyOf(company: string, title: string, location: string, workMode: WorkMode): string {
+  const place = squash(location.split(/[,·|;]| \+\d/)[0] ?? "");
+  const who = squash(company).replace(COMPANY_SUFFIX, " ").replace(/\s+/g, " ").trim();
+  return createHash("sha1").update([who, squash(baseTitle(title, location)), workMode, place].join("|")).digest("hex");
+}
+
+/** The first country of the role, for the country filter ("" for worldwide or unknown). */
+export const primaryCountry = (countries: string[]) => (countries.includes("worldwide") ? "" : (countries.find((c) => /^[A-Z]{2}$/i.test(c)) ?? "").toUpperCase());
+
+/** A grouped role's location line without the remote wording clones.ts uses ("Remote · Lisbon, Porto" → "Lisbon, Porto"). */
+const placesLine = (line: string, fallback: string) => {
+  const s = line.replace(/^Remote\s*·\s*/i, "").trim();
+  return !s || /^remote$/i.test(s) ? fallback : s;
+};
+
+export type WorldInput = CloneInput & { source: string; board: string; workMode: WorkMode; salary?: string | null };
+export type StoreOutcome = "added" | "updated" | "same" | "duplicate" | "full";
+
+type Group = { primary: WorldInput; title: string; countries: string[] | "worldwide"; location: string; postedAt: string | null; variants: Variant[] | null };
+
+/** Writes one role (or one grouped role). Unchanged rows only get their "seen" date. */
+export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreOutcome> {
+  const db = wdb();
+  const p = g.primary;
+  const countries = g.countries === "worldwide" ? ["worldwide"] : g.countries;
+  const location = (g.variants ? placesLine(g.location, p.location) : p.location || g.location).slice(0, 300);
+  const dedupKey = dedupKeyOf(p.company, g.title, location, p.workMode);
+  const existing = await db.worldJob.findUnique({ where: { externalId: p.id }, select: { id: true, title: true, location: true, words: true, closedAt: true, workMode: true } });
+  const words = wordCount(p.description);
+  if (existing && !existing.closedAt && existing.title === g.title.slice(0, 300) && existing.location === location && existing.words === words && existing.workMode === p.workMode) {
+    await db.worldJob.update({ where: { id: existing.id }, data: { lastSeenAt: now, missCount: 0 } });
+    return "same";
+  }
+  if (!existing) {
+    const twin = await db.worldJob.findFirst({ where: { dedupKey, closedAt: null, externalId: { not: p.id } }, select: { id: true } });
+    if (twin) {
+      await db.worldJob.update({ where: { id: twin.id }, data: { lastSeenAt: now, missCount: 0 } });
+      return "duplicate";
+    }
+  }
+  const fields = {
+    source: p.source, board: p.board.slice(0, 120), company: p.company.slice(0, 160), title: g.title.slice(0, 300), url: p.url.slice(0, 1000),
+    applyUrl: p.applyUrl?.slice(0, 1000) ?? null, location, countries, country: primaryCountry(countries), regions: regionsOf(countries),
+    workMode: p.workMode, area: areaOf(g.title), summary: summaryOf(p.description).slice(0, 220), descZ: gz(p.description), words,
+    salary: p.salary?.slice(0, 160) ?? null, variants: g.variants ? (g.variants as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+    techSlug: null, dedupKey, postedAt: g.postedAt ? new Date(g.postedAt) : null, lastSeenAt: now, missCount: 0, closedAt: null,
+    // APP-549 · structured facts for the App's matching (APP-547 rules; the board's work mode, offices, salary, visa).
+    facts: factsForWorldJob({ title: g.title, location, countries, workMode: p.workMode, salary: p.salary ?? null, description: p.description }) as unknown as Prisma.InputJsonValue,
+  };
+  if (existing) {
+    await db.worldJob.update({ where: { id: existing.id }, data: fields });
+    return "updated";
+  }
+  if (await worldDbFull()) return "full";
+  try {
+    await db.worldJob.create({ data: { externalId: p.id, slug: techSlug(g.title, p.company, p.id), firstSeenAt: now, ...fields } });
+  } catch (e) {
+    // Created a moment ago by another lane (same requisition on two sites): it is the same role.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return "duplicate";
+    throw e;
+  }
+  return "added";
+}
+
+export type WorldBoardResult = { added: number; updated: number; same: number; duplicates: number; closed: number; full: number };
+
+/**
+ * One board read by the Tech & Startups crawl (Greenhouse, Lever, Ashby): its hybrid and on-site roles, grouped and stored;
+ * roles of the board missing from 2 successful reads in a row close (like TechJob). Never called for a board that failed.
+ */
+export async function syncWorldBoard(board: string, items: WorldInput[], now = new Date()): Promise<WorldBoardResult> {
+  const db = wdb();
+  const res: WorldBoardResult = { added: 0, updated: 0, same: 0, duplicates: 0, closed: 0, full: 0 };
+  const stored = new Set((await db.worldJob.findMany({ where: { board, externalId: { in: items.length ? items.map((i) => i.id) : ["-"] } }, select: { externalId: true } })).map((r) => r.externalId));
+  // Copies are grouped per work mode: an on-site and a hybrid posting of one title are different jobs.
+  const groups = WORK_MODES.flatMap((m) => groupClones(items.filter((i) => i.workMode === m)).map((g) => mergeGroup(g, stored)));
+  for (const g of groups) {
+    const out = await storeWorldRole(g, now);
+    if (out === "added") res.added++; else if (out === "updated") res.updated++; else if (out === "same") res.same++; else if (out === "full") res.full++; else res.duplicates++;
+  }
+  const absorbed = groups.flatMap((g) => g.absorbed);
+  if (absorbed.length) res.closed += (await db.worldJob.updateMany({ where: { board, closedAt: null, externalId: { in: absorbed } }, data: { closedAt: now, missCount: 2 } })).count;
+  const seen = [...groups.map((g) => g.primary.id), ...absorbed];
+  const missing = await db.worldJob.findMany({ where: { board, techSlug: null, closedAt: null, externalId: { notIn: seen.length ? seen : ["-"] } }, select: { id: true, missCount: true } });
+  for (const m of missing) {
+    const missCount = m.missCount + 1;
+    await db.worldJob.update({ where: { id: m.id }, data: { missCount, ...(missCount >= 2 && { closedAt: now }) } });
+    if (missCount >= 2) res.closed++;
+  }
+  return res;
+}

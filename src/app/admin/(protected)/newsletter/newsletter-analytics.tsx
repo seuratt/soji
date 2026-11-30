@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { EditionStats, NewsletterAnalytics, RecipientStat } from "@/lib/newsletter-stats";
+import type { EditionStats, NewsletterAnalytics, RecipientStat, SiteReach } from "@/lib/newsletter-stats";
 
 const TZ = "Europe/Lisbon";
 
@@ -130,9 +130,55 @@ function Edition({ ed, open }: { ed: EditionStats; open: boolean }) {
   );
 }
 
-export function NewsletterAnalyticsSection({ data }: { data: NewsletterAnalytics }) {
+/** Own-counter view of the newsletter: visits per subscriber, landings per link and edition, preferences (traffic plan T6). */
+function SiteReachPanel({ r }: { r: SiteReach }) {
+  return (
+    <div className="rounded-xl border p-4">
+      <h3 className="text-base font-semibold">Visits from the newsletter · last {r.days} days</h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Own cookieless counter. &quot;Views&quot; counts every page of a visit that landed from an e-mail link (utm_medium=email, so welcome, day-3 and
+        campaigns too). &quot;Landings&quot; counts the first page of a visit per newsletter link (utm_content), grouped by the week of the digest.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Views from e-mail links" value={r.emailViews} />
+        <Stat label="Views per active subscriber" value={r.viewsPerSubscriber ?? "—"} hint={`${r.activeSubscribers} active`} />
+        <Stat label="Subscribers with preferences" value={r.prefs.any} hint={pct(r.prefs.any, r.activeSubscribers)} />
+        <Stat label="Field / country / min. pay" value={`${r.prefs.fields} / ${r.prefs.country} / ${r.prefs.minPay}`} />
+      </div>
+      {r.byEdition.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">No landings from tagged newsletter links counted yet.</p>
+      ) : (
+        <Table className="mt-3">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Week of</TableHead>
+              <TableHead>Campaign</TableHead>
+              <TableHead>Link (utm_content)</TableHead>
+              <TableHead className="text-right">Landings</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {r.byEdition.flatMap((e) =>
+              e.byContent.map((c) => (
+                <TableRow key={`${e.edition}/${c.campaign}/${c.content}`}>
+                  <TableCell>{e.edition}</TableCell>
+                  <TableCell>{c.campaign}</TableCell>
+                  <TableCell>{c.content}</TableCell>
+                  <TableCell className="text-right tabular-nums">{c.count}</TableCell>
+                </TableRow>
+              )),
+            )}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  );
+}
+
+export function NewsletterAnalyticsSection({ data, reach }: { data: NewsletterAnalytics; reach?: SiteReach | null }) {
   return (
     <section className="mb-8 space-y-4">
+      {reach && <SiteReachPanel r={reach} />}
       <div>
         <h2 className="text-base font-semibold">Digest analytics</h2>
         <p className="mt-1 text-sm text-muted-foreground">

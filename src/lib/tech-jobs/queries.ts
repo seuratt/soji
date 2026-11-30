@@ -27,6 +27,34 @@ export async function listTechJobs(f: TechFilters, page: number) {
   return { total, jobs, totalPages: Math.max(1, Math.ceil(total / TECH_PAGE_SIZE)) };
 }
 
+/** Regions the traffic plan puts first (P1, 25/11): SOJI's public is mostly outside the US. Lower = shown first. */
+export const HIGHLIGHT_REGIONS = ["WW", "LATAM", "EU"] as const;
+
+/** Rank of a role for the highlight: open anywhere first, then Latin America, then Europe; null when it is none of them. */
+export function highlightRank(regions: string): number | null {
+  const i = HIGHLIGHT_REGIONS.findIndex((r) => regions.includes(`,${r},`));
+  return i < 0 ? null : i;
+}
+
+/** Newest open roles open to any country, Latin America or Europe, for the block above the full list (no filter, page 1). */
+export async function listHighlightedTechJobs(limit = 6) {
+  const rows = await prisma.techJob.findMany({
+    where: { closedAt: null, OR: HIGHLIGHT_REGIONS.map((r) => ({ regions: { contains: `,${r},` } })) },
+    select: { ...cardSelect, regions: true },
+    orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }],
+    take: 60,
+  });
+  return rows
+    .map((r, i) => ({ r, i, rank: highlightRank(r.regions) ?? 9 }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .slice(0, limit)
+    .map(({ r }) => {
+      const { description, regions, ...j } = r;
+      void regions;
+      return { ...j, summary: summaryOf(description) };
+    });
+}
+
 /** Open roles per area and per region (a worldwide role counts in every region), for the filter menus. */
 export async function techFacetCounts() {
   const [areas, regionRows] = await Promise.all([

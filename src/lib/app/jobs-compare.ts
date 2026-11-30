@@ -9,11 +9,11 @@
 export const COMPARE_PARAM = "cmp";
 export const COMPARE_MAX = 3;
 
-/** A SOJI job slug ("mercor-ai-safety-red-teamer") or a Tech & Startups row slug ("tech:<slug>"). */
-const SLUG = /^(tech:)?[a-z0-9][a-z0-9-]{0,190}$/i;
+import { isJobRef } from "./job-ref";
 
+/** A SOJI job slug, a Tech & Startups row ("tech:<slug>") or a Worldwide row ("world:<slug>", APP-549): the shared parser. */
 export function isCompareSlug(s: string): boolean {
-  return SLUG.test(s);
+  return isJobRef(s);
 }
 
 type ParamsLike = { get(name: string): string | null };
@@ -47,7 +47,7 @@ export function toggleCompare(list: readonly string[], slug: string, on: boolean
 
 /**
  * Writes the selection into `base` (keeps every other parameter: view, q, f, job, v2ready) and returns the search string
- * without "?" ("" when nothing is left). An empty selection removes `cmp`. Commas and the "tech:" colon stay readable.
+ * without "?" ("" when nothing is left). An empty selection removes `cmp`. Commas and the "tech:" / "world:" colon stay readable.
  */
 export function writeCompare(base: string | URLSearchParams, slugs: readonly string[]): string {
   const p = new URLSearchParams(base);

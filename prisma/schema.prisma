@@ -778,6 +778,11 @@ model ProProfile {
   companySizes      Json?
   /// APP-546 C: optional, only for the person: show when a posting mentions accommodations or inclusion. Never shared.
   inclusiveHints    Boolean?
+  /// APP-550: main profession (ESCO occupation label or free text) and its ESCO id when picked from the list. Matching text, Perfil.
+  profession        String?  @db.VarChar(120)
+  professionEsco    String?  @db.VarChar(40)
+  /// APP-550: up to 5 secondary areas [{label, esco?, kind: "o"|"s"|"free", level: "basic"|"mid"|"adv"}]. Matching (extra roles), Perfil.
+  secondaryAreas    Json?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }
@@ -1351,6 +1356,8 @@ model ProWaitlist {
   seat        Int?
   /// Page the sign-up came from (hero, home, job, blog, calculator, cv, newsletter…).
   source      String?   @db.VarChar(40)
+  /// Job the person was about to apply to when they joined from the apply popup (spec POPUP_PRO_CANDIDATAR 2026-11-26).
+  jobRef      String?   @db.VarChar(200)
   mailedAt    DateTime?
   mailError   String?   @db.VarChar(300)
   convertedAt DateTime?
@@ -1810,6 +1817,8 @@ model TechJob {
   area        String    @default("other") @db.VarChar(16)
   /// ",WW," or ",EU,NA,"…; "" when the posting names no country (classify.ts).
   regions     String    @default("") @db.VarChar(40)
+  /// Copies of this role published once per country or city (clones.ts): [{location, countries, url, applyUrl}]; null for one posting.
+  variants    Json?
   firstSeenAt DateTime  @default(now())
   lastSeenAt  DateTime
   /// Successful reads of the board in a row without this role; 2 closes it.
@@ -1839,6 +1848,33 @@ model TechJobApply {
 }
 
 /// Crawl cursor per source, so each cron call reads a slice of boards within the host's request time limit.
+/// Workday list memory for Tech & Startups (workday/sync.ts): every remote role seen on a Workday site's list. The list is read
+/// every 2 days without descriptions; a role's detail is read once (pending → stored/skipped) and again only to confirm it left.
+model WorkdayPosting {
+  id          String    @id @default(cuid())
+  /// sha1 of `${site}${path}`.
+  key         String    @unique @db.VarChar(40)
+  /// "tenant/site".
+  site        String    @db.VarChar(120)
+  path        String    @db.VarChar(600)
+  title       String    @db.VarChar(300)
+  /// pending (detail not read yet) | stored (a TechJob holds it) | skipped (not remote or not a role) | closed
+  state       String    @default("pending") @db.VarChar(12)
+  /// TechJob.externalId once stored (several postings can share one role: same requisition on two sites, or grouped copies).
+  externalId  String?   @db.VarChar(191)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime
+  /// Complete list scans in a row without this posting.
+  missCount   Int       @default(0)
+  /// Set when a complete scan missed it: the next slice reads its detail to confirm it left.
+  checkAt     DateTime?
+
+  @@index([state])
+  @@index([site])
+  @@index([checkAt])
+  @@index([externalId])
+}
+
 model TechCrawlState {
   source     String    @id @db.VarChar(16)
   cursor     Int       @default(0)

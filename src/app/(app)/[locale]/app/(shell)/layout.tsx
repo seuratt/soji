@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { localizedPath } from "@/lib/seo";
 import { headers } from "next/headers";
 import { safeNext } from "@/lib/app/auth-helpers";
+import { carryUtm } from "@/lib/utm-carry";
 import { AppShell } from "@/components/app/app-shell";
 import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { currentAccess } from "@/lib/app/entitlements-server";
@@ -40,7 +41,8 @@ export default async function ShellLayout({ children, params }: { children: Reac
     const next = safeNext((await headers()).get("x-app-path"));
     // Spec SOJI Pro promo §1: someone signed out opening the app's home sees the public SOJI Pro page (with a sign-in link);
     // deep links (from e-mails) still go to the sign-in page and come back after it.
-    if (!next || /^\/(?:(?:pt|es)\/)?app\/?$/.test(next)) redirect(localizedPath(locale, "pro"));
+    // The app home with a query (e.g. a newsletter link with utm_*) is still the home: /pro, keeping the utm_* (traffic plan P0).
+    if (!next || /^\/(?:(?:pt|es)\/)?app\/?$/.test(next.split(/[?#]/)[0])) redirect(carryUtm(localizedPath(locale, "pro"), next));
     redirect(appPath(locale, next ? `/login?next=${encodeURIComponent(next)}` : "/login"));
   }
   const copy = APP_COPY[appLocale(locale)];

@@ -7,7 +7,7 @@
  */
 import type { Sector, WorkType } from "./profile-wizard";
 
-export type WorkTypeJob = { source: "soji" | "tech"; title: string; employmentTypes?: WorkType[] | null };
+export type WorkTypeJob = { source: "soji" | "tech" | "world"; title: string; employmentTypes?: WorkType[] | null };
 
 export function jobWorkTypes(j: WorkTypeJob): WorkType[] | null {
   if (j.employmentTypes?.length) return j.employmentTypes;

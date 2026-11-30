@@ -2,6 +2,7 @@ import { getJobBySlug } from "@/lib/jobs";
 import { entrySlug } from "./preparation";
 import { getTechJob, countryList } from "@/lib/tech-jobs/queries";
 import { parseTechRowSlug, techLocation } from "./tech-feed";
+import { getWorldRole, parseWorldRowSlug, worldPlace } from "./world-feed";
 import { readFacts, type JobFacts } from "@/lib/jobs/facts";
 
 /** What the App's job panel shows (audit 2026-11-25, step 2). Plain data, no AI; the eligibility comes from the list row. */
@@ -24,8 +25,10 @@ export type JobDetail = {
   /** Counts the click and sends the person to the listing (same route as the public job page). */
   applyHref: string;
   /** APP-547 structured facts (kinds of work, salary…), for the panel's wizard notes (APP-546 C). */
-  source?: "soji" | "tech";
+  source?: "soji" | "tech" | "world";
   facts?: JobFacts;
+  /** APP-549: Worldwide roles are hybrid or on-site (the panel says so next to the place). */
+  workMode?: "hybrid" | "onsite";
 };
 
 /**
@@ -42,6 +45,29 @@ export function hoursFact(meta: unknown): string | null {
 export const techTextToMarkdown = (text: string) => text.replace(/^• /gm, "- ");
 
 export async function loadJobDetail(slug: string, locale: string, opts: { early: boolean }): Promise<JobDetail | null> {
+  // APP-549 · Worldwide hybrid / on-site role ("world:<slug>"), read from the world database.
+  const world = parseWorldRowSlug(slug);
+  if (world) {
+    const w = await getWorldRole(world);
+    if (!w || w.closedAt || w.techSlug) return null;
+    return {
+      slug,
+      title: w.title,
+      company: w.company,
+      location: worldPlace(w.location, w.country),
+      remote: false,
+      salary: { min: null, max: null, currency: "USD" },
+      salaryText: w.salary,
+      description: techTextToMarkdown(w.description),
+      verifiedAt: w.lastSeenAt.toISOString(),
+      hoursPerWeek: null,
+      createdAt: (w.postedAt ?? w.firstSeenAt).toISOString(),
+      applyHref: `/go/world/${w.id}?l=${locale}`,
+      source: "world",
+      facts: readFacts((w as { facts?: unknown }).facts),
+      workMode: w.workMode === "hybrid" ? "hybrid" : "onsite",
+    };
+  }
   const tech = parseTechRowSlug(slug);
   if (tech) {
     const t = await getTechJob(tech);
@@ -96,6 +122,11 @@ export type ClosedJob = { slug: string; title: string; company: string; closedAt
 export async function loadJobPanel(slug: string, locale: string, opts: { early: boolean }): Promise<{ detail: JobDetail } | { closed: ClosedJob } | { missing: true }> {
   const detail = await loadJobDetail(slug, locale, opts);
   if (detail) return { detail };
+  const world = parseWorldRowSlug(slug);
+  if (world) {
+    const w = await getWorldRole(world);
+    return w?.closedAt ? { closed: { slug, title: w.title, company: w.company, closedAt: w.closedAt.toISOString() } } : { missing: true };
+  }
   const tech = parseTechRowSlug(slug);
   if (tech) {
     const t = await getTechJob(tech);

@@ -57,6 +57,31 @@ export async function fetchText(url: string, o: HttpOptions = {}): Promise<HttpR
   }
 }
 
+/** One polite JSON request of any method (Workday lists are POST): same user agent, per-host throttle and timeout as fetchText. */
+export async function fetchJson(url: string, init: { method?: "GET" | "POST"; body?: unknown } = {}, o: HttpOptions = {}): Promise<{ status: number; json: unknown }> {
+  await waitTurn(new URL(url).host);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), o.timeoutMs ?? 20_000);
+  try {
+    const res = await (o.fetchImpl ?? fetch)(url, {
+      method: init.method ?? "GET",
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...(init.body !== undefined && { "Content-Type": "application/json" }) },
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      redirect: "follow",
+      signal: ctl.signal,
+    });
+    const text = await res.text();
+    let json: unknown = null;
+    try { json = text ? (JSON.parse(text) as unknown) : null; } catch { json = null; }
+    return { status: res.status, json };
+  } catch (e) {
+    if (isAbort(e)) throw new HttpTimeoutError(url);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const cache = new Map<string, { at: number; value: Promise<unknown> }>();
 export function clearFeedCache() {
   cache.clear();

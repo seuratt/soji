@@ -1,3 +1,4 @@
+import { shownGiven } from "@/lib/pro/black-friday";
 import { appDb } from "@/lib/app/db";
 import { SITE_URL } from "@/lib/site";
 import { appLocale, appPath } from "./copy";
@@ -78,7 +79,7 @@ export async function sendTrialNotices(now = new Date(), limit = 40, clock: () =
     orderBy: { trialEndsAt: "asc" },
   });
   if (!accounts.length) return sum;
-  const open = openWave(await seatsGiven());
+  const open = openWave(shownGiven(await seatsGiven(), now));
   const openMonth = open.wave ? open.price.month : null;
   const processed = await appDb().trialNotice.findMany({
     where: { accountId: { in: accounts.map((a) => a.id) }, OR: [{ sentAt: { not: null } }, { skippedAt: { not: null } }] },

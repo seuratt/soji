@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { mergedInto } from "./article-merges";
 
 function pickTranslation<T extends { locale: string }>(
   translations: T[],
@@ -18,10 +19,13 @@ export async function getPublishedArticles(locale: string) {
     orderBy: { publishedAt: "desc" },
   });
 
-  return articles.map((article) => ({
-    ...article,
-    translation: pickTranslation(article.translations, locale),
-  }));
+  // Merged duplicates (traffic plan P4) redirect, so they leave every list, feed and sitemap.
+  return articles
+    .filter((article) => !mergedInto(article.slug))
+    .map((article) => ({
+      ...article,
+      translation: pickTranslation(article.translations, locale),
+    }));
 }
 
 export async function getArticleBySlug(slug: string, locale: string) {

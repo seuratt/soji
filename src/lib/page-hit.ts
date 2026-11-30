@@ -3,18 +3,33 @@
  * no IP address, no user agent, no visitor id, no fingerprint. Known bots are dropped, not stored.
  */
 import { routing } from "@/i18n/routing";
+import { AGGREGATORS, type Aggregator } from "@/lib/aggregator-feed";
 
-export type SourceClass = "ai" | "organic" | "social" | "email" | "referral" | "direct";
+export type SourceClass = "ai" | "organic" | "social" | "email" | "referral" | "direct" | "share";
+/** A source class, or "share:<network>" for a visit from one of the site's own share buttons (fits the 16-character column). */
+export type HitSource = SourceClass | `share:${ShareNetwork}` | "aggregator" | `agg:${Aggregator}`;
+
+/** Networks of the share buttons (components/share-buttons.tsx sets utm_source to one of these and utm_medium=share). */
+export const SHARE_NETWORKS = ["whatsapp", "linkedin", "x", "facebook", "telegram", "copy"] as const;
+export type ShareNetwork = (typeof SHARE_NETWORKS)[number];
 
 const AI_HOSTS = ["chatgpt.com", "chat.openai.com", "openai.com", "perplexity.ai", "gemini.google.com", "claude.ai", "copilot.microsoft.com", "you.com", "phind.com", "poe.com", "meta.ai", "grok.com"];
 const SEARCH = ["google.", "bing.com", "duckduckgo.com", "ecosia.org", "yahoo.", "baidu.com", "yandex.", "brave.com", "startpage.com", "qwant.com", "search.naver.com"];
 const SOCIAL = ["facebook.com", "instagram.com", "t.co", "twitter.com", "x.com", "linkedin.com", "lnkd.in", "reddit.com", "tiktok.com", "youtube.com", "pinterest.", "t.me", "telegram.", "whatsapp.com", "wa.me", "threads.net", "bsky.app", "quora.com"];
 const MAIL = ["mail.google.com", "outlook.live.com", "outlook.office.com", "mail.yahoo.com", "mail.", "webmail"];
 
-/** One source class from the referrer host of the landing and its utm_medium (never stored raw). */
-export function classifySource(refHost: string | null | undefined, utmMedium: string | null | undefined, ownHost: string): SourceClass {
+/** One source class from the referrer host of the landing, its utm_medium and utm_source (never stored raw). */
+export function classifySource(refHost: string | null | undefined, utmMedium: string | null | undefined, ownHost: string, utmSource?: string | null): HitSource {
   const medium = (utmMedium ?? "").toLowerCase();
   if (medium === "email" || medium === "newsletter") return "email";
+  if (medium === "aggregator") {
+    const agg = (utmSource ?? "").toLowerCase();
+    return (AGGREGATORS as readonly string[]).includes(agg) ? `agg:${agg as Aggregator}` : "aggregator";
+  }
+  if (medium === "share") {
+    const net = (utmSource ?? "").toLowerCase();
+    return (SHARE_NETWORKS as readonly string[]).includes(net) ? `share:${net as ShareNetwork}` : "share";
+  }
   if (medium === "social") return "social";
   const host = (refHost ?? "").toLowerCase().replace(/^www\./, "");
   if (!host || host === ownHost.toLowerCase().replace(/^www\./, "") || host.endsWith(`.${ownHost}`)) return "direct";
@@ -24,6 +39,19 @@ export function classifySource(refHost: string | null | undefined, utmMedium: st
   if (has(SOCIAL)) return "social";
   if (has(MAIL)) return "email";
   return "referral";
+}
+
+const slugPart = (v: string | null | undefined, max: number) =>
+  (v ?? "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max);
+
+/**
+ * Path of the extra counter row for a landing that carries utm_campaign: "event/utm/<source>/<campaign>/<content>".
+ * Lets the admin count each tagged link (e.g. newsletter app-cta vs all-jobs). Null without a campaign.
+ */
+export function campaignEventPath(utm: { source?: string | null; campaign?: string | null; content?: string | null }): string | null {
+  const campaign = slugPart(utm.campaign, 60);
+  if (!campaign) return null;
+  return `event/utm/${slugPart(utm.source, 40) || "-"}/${campaign}/${slugPart(utm.content, 60) || "-"}`;
 }
 
 /** Sections whose paths carry a secret token or are private: never counted. */
@@ -70,7 +98,14 @@ export type HitSummary = {
   byCountry: { label: string; count: number }[];
   byLocale: { label: string; count: number }[];
   topPages: { label: string; count: number }[];
+  /** Tagged landings (utm_campaign), as "source / campaign / content". */
+  byCampaign: { label: string; count: number }[];
+  /** AI line: visits referred by an AI assistant (ChatGPT, Perplexity, Gemini, Claude...) and browser requests to the
+   * Markdown job pages and llms files (people opening what an assistant linked). */
+  ai: { visits: number; browserFeed: number };
 };
+
+const AI_FEEDS = ["/feed/jobs-md", "/feed/llms.txt", "/feed/llms-full.txt"];
 
 type Row = { label: string; n: bigint | number };
 const toRows = (rows: Row[]) => rows.map((r) => ({ label: r.label, count: Number(r.n) }));
@@ -84,14 +119,23 @@ export async function summarizeHits(days = 7): Promise<HitSummary> {
       `SELECT \`${col}\` AS label, SUM(\`count\`) AS n FROM \`PageHit\` WHERE \`day\` >= ? AND \`path\` NOT LIKE '/feed/%' AND \`path\` NOT LIKE 'event/%' GROUP BY \`${col}\` ORDER BY n DESC LIMIT ${limit}`,
       since,
     );
-  const [bySource, byCountry, byLocale, topPages, totals] = await Promise.all([
-    group("source"),
+  const [bySource, byCountry, byLocale, topPages, totals, byCampaign, aiFeed] = await Promise.all([
+    group("source", 16),
     group("country"),
     group("locale"),
     group("path", 12),
     prisma.$queryRawUnsafe<{ total: bigint | number | null; today: bigint | number | null }[]>(
       "SELECT SUM(`count`) AS total, SUM(CASE WHEN `day` = CURDATE() THEN `count` ELSE 0 END) AS today FROM `PageHit` WHERE `day` >= ? AND `path` NOT LIKE '/feed/%' AND `path` NOT LIKE 'event/%'",
       since,
+    ),
+    prisma.$queryRawUnsafe<Row[]>(
+      "SELECT REPLACE(SUBSTRING(`path`, 11), '/', ' / ') AS label, SUM(`count`) AS n FROM `PageHit` WHERE `day` >= ? AND `path` LIKE 'event/utm/%' GROUP BY label ORDER BY n DESC LIMIT 20",
+      since,
+    ),
+    prisma.$queryRawUnsafe<{ n: bigint | number | null }[]>(
+      `SELECT SUM(\`count\`) AS n FROM \`PageHit\` WHERE \`day\` >= ? AND \`source\` = 'browser' AND \`path\` IN (${AI_FEEDS.map(() => "?").join(", ")})`,
+      since,
+      ...AI_FEEDS,
     ),
   ]);
   return {
@@ -102,6 +146,8 @@ export async function summarizeHits(days = 7): Promise<HitSummary> {
     byCountry: toRows(byCountry),
     byLocale: toRows(byLocale),
     topPages: toRows(topPages),
+    byCampaign: toRows(byCampaign),
+    ai: { visits: toRows(bySource).find((r) => r.label === "ai")?.count ?? 0, browserFeed: Number(aiFeed[0]?.n ?? 0) },
   };
 }
 

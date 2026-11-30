@@ -1,0 +1,1 @@
+ALTER TABLE `TechJob` ADD COLUMN `variants` JSON NULL;

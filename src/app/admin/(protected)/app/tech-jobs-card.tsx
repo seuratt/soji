@@ -26,7 +26,7 @@ export async function TechJobsCard() {
       <ConfirmSubmit message={message} variant={on ? "outline" : "default"}>{label}</ConfirmSubmit></form>
   );
   return <section id="tech-jobs" lang="pt-PT" className="scroll-mt-24"><SectionCard title="Tech & Startups"
-    description="Vagas remotas lidas dos sites de carreiras das empresas (Greenhouse, Lever, Ashby, Personio, Recruitee), duas vezes por dia. Fichas indexadas só em inglês e com descrição longa."
+    description="Vagas remotas lidas dos sites de carreiras das empresas (Greenhouse, Lever, Ashby, Personio, Recruitee duas vezes por dia; Workday de 2 em 2 dias, de madrugada). Fichas indexadas só em inglês e com descrição longa."
     action={<StatusPill tone={settings.publicOn ? "success" : "neutral"}>{settings.publicOn ? "Público" : "Escondido"}</StatusPill>}>
     <dl className="grid gap-2 text-sm sm:grid-cols-2">
       <div><dt className="text-muted-foreground">Vagas abertas</dt><dd className="font-medium">{open} ({indexable} indexáveis)</dd></div>

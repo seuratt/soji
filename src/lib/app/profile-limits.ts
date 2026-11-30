@@ -13,7 +13,8 @@ export const PROFILE_LIMITS = {
   bulletLength: 400,
   education: 15,
   eduText: 160,
-  skills: 80,
+  // V9 QA M4: one skills cap everywhere (wizard, Perfil editor, server), = MAX_WIZARD_SKILLS.
+  skills: 50,
   skillLength: 80,
   certificates: 30,
   certText: 160,

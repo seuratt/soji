@@ -1,4 +1,5 @@
 import { AI_ROLES, REMOTE_ROLES, WORK_LANGUAGES, WORLDWIDE, isTargetField, type TargetField } from "@/lib/cv/constants";
+import { areaRoleSlugs, asAreas } from "./profile-profession";
 import { parsePrefs, type CvPrefs } from "@/lib/cv/prefs";
 
 /**
@@ -13,12 +14,15 @@ export type ProfileForMatch = {
   languages: unknown;
   hoursPerWeek: number | null;
   minHourlyUsd: number | null;
+  /** APP-550: the profession and the secondary areas add matching role types (other functions the person fits). */
+  profession?: string | null;
+  secondaryAreas?: unknown;
 };
 
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
 export function profileToPrefs(p: ProfileForMatch): { prefs: CvPrefs; targetField: TargetField } | null {
-  const roles = arr<string>(p.targetRoles);
+  const roles = [...new Set([...arr<string>(p.targetRoles), ...areaRoleSlugs([p.profession, ...asAreas(p.secondaryAreas).flatMap((a) => [a.label, a.en])])])];
   const ai = roles.some((r) => (AI_ROLES as readonly string[]).includes(r));
   const remote = roles.some((r) => (REMOTE_ROLES as readonly string[]).includes(r));
   const goal = ai && remote ? "both" : ai ? "ai_training" : remote ? "remote_general" : null;

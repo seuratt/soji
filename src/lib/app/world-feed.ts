@@ -1,0 +1,363 @@
+import { classifyTitle } from "@/lib/job-taxonomy";
+import { wdb, worldEnabled, markWorldDown } from "@/lib/world/db";
+import type { Prisma } from "@/generated/prisma-world";
+import { expandRegions, type ProfilePrefs } from "@/lib/jobs/job-eligibility";
+import { parseJobRef } from "./job-ref";
+
+/**
+ * APP-549 · Worldwide roles (hybrid and on-site, from the world database) in the App's job list, next to the SOJI (IA) and
+ * Tech & Startups roles. Pedro, 30/11: one list with an "Origem" filter; everyone sees them; paid plans get the fits.
+ *
+ * The world database holds hundreds of thousands of roles, so the App never loads it whole: the candidates are filtered in
+ * the database (open, not mirrored, the person's countries and work modes, a search term) and only a bounded pool is scored
+ * (the same "top N per source, then merge" rule as Tech & Startups). Further pages come with a cursor (`moreWorldRows`).
+ * Remote roles are not read here: in the world database they are only mirrors of Tech & Startups roles (techSlug set).
+ */
+const WORLD_PREFIX = "world:";
+
+export const worldRowSlug = (slug: string) => WORLD_PREFIX + slug;
+export function parseWorldRowSlug(rowSlug: string): string | null {
+  const ref = parseJobRef(rowSlug);
+  return ref?.source === "world" ? ref.slug : null;
+}
+
+/** How many Worldwide roles the App list carries: the newest for the free plan, the best fits (+ newest) for paid plans. */
+export const WORLD_FREE_ROWS = 40;
+export const WORLD_PAID_ROWS = 80;
+/** Candidates scored per request for paid plans (bounded, whatever the size of the world database). */
+export const WORLD_POOL = 1500;
+/** One "Ver mais pelo mundo" page. */
+export const WORLD_PAGE = 30;
+
+export type WorldMode = "hybrid" | "onsite";
+export type WorldQuery = {
+  /** ISO countries of the role's first office; null = any country. */
+  countries: string[] | null;
+  /** Work modes; null = hybrid and on-site. */
+  modes: WorldMode[] | null;
+  /** Title or company (case-insensitive by the column collation), at most 80 characters. */
+  q?: string;
+  /** Posted (or first seen) on or after this date: "Novas esta semana". */
+  since?: Date | null;
+  take: number;
+  /** Keyset cursor: the id of the last row of the previous page (order: postedAt desc, id desc). */
+  after?: string | null;
+};
+
+const EN = new Intl.DisplayNames(["en"], { type: "region" });
+
+/** The where clause of a world query (pure, tested). Never returns mirrored remote roles. */
+export type WorldFilter = Pick<WorldQuery, "countries" | "modes" | "q" | "since">;
+
+export function worldQueryWhere(q: WorldFilter): Prisma.WorldJobWhereInput {
+  const term = worldTerm(q.q);
+  const modes = q.modes?.length ? q.modes : (["hybrid", "onsite"] as WorldMode[]);
+  return {
+    closedAt: null,
+    techSlug: null,
+    workMode: { in: modes },
+    ...(q.countries ? { country: { in: q.countries.slice(0, 60) } } : {}),
+    ...(term ? { OR: [{ title: { contains: term } }, { company: { contains: term } }] } : {}),
+    // Same date as the row shows (postedAt, or firstSeenAt when the board gives none).
+    ...(q.since ? { AND: [{ OR: [{ postedAt: { gte: q.since } }, { postedAt: null, firstSeenAt: { gte: q.since } }] }] } : {}),
+  };
+}
+
+const worldTerm = (q: string | undefined) => (q ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+
+/** At most this many already-shown roles are skipped by one "Ver mais" request (the initial list holds ≤ WORLD_PAID_ROWS). */
+export const WORLD_EXCLUDE_MAX = 120;
+
+/**
+ * One "Ver mais vagas pelo mundo" page (QA I1): the next roles in the database order after `after`, without the roles the
+ * list already shows (`exclude`, the initial list's best fits and newest). Because at most `exclude.size` rows can be
+ * dropped, one read of `page + 1 + exclude.size` rows is enough. `next` is the last kept row: the following page starts
+ * there, and an excluded row after it is dropped again (never shown twice, never skipped).
+ */
+export async function nextWorldPage<R extends { id: string }>(
+  load: (take: number, after: string | null) => Promise<R[]>,
+  opts: { after: string | null; exclude: ReadonlySet<string>; page: number },
+): Promise<{ rows: R[]; next: string | null }> {
+  const raw = await load(opts.page + 1 + opts.exclude.size, opts.after);
+  const kept = raw.filter((r) => !opts.exclude.has(r.id));
+  const rows = kept.slice(0, opts.page);
+  return { rows, next: kept.length > opts.page && rows.length ? rows[rows.length - 1].id : null };
+}
+
+/**
+ * Rows after `last` in the order postedAt desc, id desc (MySQL sorts NULL dates last in a descending order): older date, or
+ * the same date and a smaller id, or no date at all; after a row without a date, only rows without a date and a smaller id.
+ */
+export function worldKeyset(last: { id: string; postedAt: Date | null }): Prisma.WorldJobWhereInput {
+  if (!last.postedAt) return { postedAt: null, id: { lt: last.id } };
+  return { OR: [{ postedAt: { lt: last.postedAt } }, { postedAt: last.postedAt, id: { lt: last.id } }, { postedAt: null }] };
+}
+
+const select = { id: true, slug: true, company: true, title: true, location: true, country: true, workMode: true, salary: true, summary: true, postedAt: true, firstSeenAt: true, facts: true } as const;
+
+/** The place line: the board's location, or the country's name when the board only gave a work mode ("Hybrid") or nothing. */
+export function worldPlace(location: string, country: string): string {
+  const loc = location.trim();
+  if (loc && !/^(hybrid|on-?site|in[- ]office|remote|office)$/i.test(loc)) return loc;
+  return country ? EN.of(country) ?? country : "";
+}
+
+/** One world role shaped like a SOJI job for the shared match engine (title, categories, location) and the list. */
+function toRow(r: { id: string; slug: string; company: string; title: string; location: string; country: string; workMode: string; salary: string | null; summary: string; postedAt: Date | null; firstSeenAt: Date; facts: unknown }) {
+  return {
+    id: r.id,
+    slug: r.slug,
+    rowSlug: worldRowSlug(r.slug),
+    company: r.company,
+    title: r.title,
+    salaryText: r.salary,
+    createdAt: (r.postedAt ?? r.firstSeenAt).toISOString(),
+    location: worldPlace(r.location, r.country),
+    remote: false,
+    workMode: r.workMode as WorldMode,
+    country: r.country,
+    contractType: "full_time",
+    salaryMin: null,
+    salaryMax: null,
+    categories: classifyTitle(r.title).map((c) => c.slug),
+    languages: [] as string[],
+    // The summary only (220 chars): the full description stays compressed in the database (scoring reads titles mostly).
+    translation: { title: r.title, description: r.summary },
+    enTitle: r.title,
+    meta: null,
+    facts: r.facts as unknown,
+  };
+}
+export type WorldRow = ReturnType<typeof toRow>;
+
+/** Open Worldwide roles matching `q`, newest first, bounded by `take`. [] when the section is off or the database is down. */
+export async function loadWorldRows(q: WorldQuery): Promise<WorldRow[]> {
+  if (!worldEnabled()) return [];
+  try {
+    // Keyset page (measured 30/11 on ~195k rows: Prisma's own `cursor` turned into a sort over every matching row, 1.6 s;
+    // the explicit (postedAt, id) condition reads the index from where the last page stopped).
+    let keyset: Prisma.WorldJobWhereInput | null = null;
+    if (q.after) {
+      const last = await wdb().worldJob.findUnique({ where: { id: q.after }, select: { id: true, postedAt: true } });
+      if (!last) return [];
+      keyset = worldKeyset(last);
+    }
+    const base = worldQueryWhere(q);
+    // A search reads only the newest WORLD_SEARCH_WINDOW roles of the scope (same window as its count; QA I3 re-measure:
+    // a LIKE ordered by date over ~195k rows took ~0.9 s even for a common word).
+    const cutoff = worldTerm(q.q) ? await searchCutoff(q) : null;
+    const scoped = cutoff ? { AND: [base, { postedAt: { gte: cutoff } }] } : base;
+    const rows = await wdb().worldJob.findMany({
+      where: keyset ? { AND: [scoped, keyset] } : scoped,
+      orderBy: [{ postedAt: "desc" }, { id: "desc" }],
+      take: q.take,
+      select,
+    });
+    return rows.map(toRow);
+  } catch (e) {
+    markWorldDown();
+    console.error("[world-feed]", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
+/**
+ * V9 QA I1 · The Worldwide candidates for a person: the newest roles of their scope whose title contains one of the
+ * person's words (profession, titles and areas → `WorldTerms.keywords`), or whose title or summary contains one of their
+ * skills. Read in the database (the same candidate index and WORLD_SEARCH_WINDOW as a search), so a Product Designer in
+ * Portugal gets design / product / front-end roles, not the 1 500 newest roles of any kind. No new column or index is
+ * needed: measured 30/11 on ~195k local rows, 0.1–0.2 s for the query (0.5 s with the row read; ids kept 5 minutes).
+ */
+const candidateIds = new Map<string, { at: number; ids: { id: string }[] }>();
+export async function loadWorldCandidates(q: WorldFilter, titleWords: string[], skillWords: string[], take: number): Promise<WorldRow[]> {
+  const tw = [...new Set(titleWords.map((w) => w.slice(0, 40)).filter((w) => w.trim().length >= 2))].slice(0, 24);
+  const sw = [...new Set(skillWords.map((w) => w.slice(0, 40)).filter((w) => w.trim().length >= 3))].slice(0, 8);
+  if ((!tw.length && !sw.length) || !worldEnabled()) return [];
+  try {
+    const scope = scopeSql(q);
+    const lim = Math.max(1, Math.min(take, 3000));
+    const key = JSON.stringify([scope.params, tw, sw, lim]);
+    const hit = candidateIds.get(key);
+    let ids: { id: string }[];
+    if (hit && Date.now() - hit.at < 300_000) ids = hit.ids;
+    else {
+      const cutoff = await searchCutoff(q);
+      const conds = [...tw.map(() => "`title` LIKE ?"), ...sw.flatMap(() => ["`title` LIKE ?", "`summary` LIKE ?"])];
+      ids = await wdb().$queryRawUnsafe<{ id: string }[]>(
+        "SELECT `id` FROM `WorldJob` FORCE INDEX (`WorldJob_closedAt_techSlug_country_workMode_postedAt_idx`) WHERE " + scope.sql +
+          (cutoff ? " AND `postedAt` >= ?" : "") + " AND (" + conds.join(" OR ") + ") ORDER BY `postedAt` DESC, `id` DESC LIMIT " + lim,
+        ...scope.params,
+        ...(cutoff ? [cutoff] : []),
+        ...tw.map(likeTerm),
+        ...sw.flatMap((w) => [likeTerm(w), likeTerm(w)]),
+      );
+      if (candidateIds.size > 300) candidateIds.clear();
+      candidateIds.set(key, { at: Date.now(), ids });
+    }
+    if (!ids.length) return [];
+    const rows = await wdb().worldJob.findMany({ where: { id: { in: ids.map((r) => r.id) } }, select });
+    const order = new Map(ids.map((r, i) => [r.id, i]));
+    return rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!).map(toRow);
+  } catch (e) {
+    markWorldDown();
+    console.error("[world-feed]", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
+/** Open Worldwide roles by slug (a compare link to roles loaded by "Ver mais", QA B1). Unknown or closed slugs are left out. */
+export async function loadWorldRowsBySlugs(slugs: string[]): Promise<WorldRow[]> {
+  const list = [...new Set(slugs)].slice(0, 10);
+  if (!list.length || !worldEnabled()) return [];
+  try {
+    const rows = await wdb().worldJob.findMany({ where: { slug: { in: list }, closedAt: null, techSlug: null }, select });
+    return rows.map(toRow);
+  } catch (e) {
+    markWorldDown();
+    console.error("[world-feed]", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
+/**
+ * QA M5 · The free plan's country when the profile has none: from the account's time zone (IANA zone → country, the
+ * zones people actually use). The stored default ("Europe/Lisbon") only counts for a Portuguese-speaking account, since
+ * every account starts with it. null = unknown (the list then shows the newest roles of several countries, and says so).
+ */
+const TZ_COUNTRY: Record<string, string> = {
+  "Europe/Lisbon": "PT", "Atlantic/Madeira": "PT", "Atlantic/Azores": "PT", "Europe/Madrid": "ES", "Atlantic/Canary": "ES",
+  "Europe/London": "GB", "Europe/Dublin": "IE", "Europe/Paris": "FR", "Europe/Berlin": "DE", "Europe/Amsterdam": "NL",
+  "Europe/Brussels": "BE", "Europe/Luxembourg": "LU", "Europe/Zurich": "CH", "Europe/Vienna": "AT", "Europe/Rome": "IT",
+  "Europe/Stockholm": "SE", "Europe/Oslo": "NO", "Europe/Copenhagen": "DK", "Europe/Helsinki": "FI", "Europe/Warsaw": "PL",
+  "Europe/Prague": "CZ", "Europe/Budapest": "HU", "Europe/Bucharest": "RO", "Europe/Sofia": "BG", "Europe/Athens": "GR",
+  "Europe/Istanbul": "TR", "Europe/Kiev": "UA", "Europe/Kyiv": "UA", "Europe/Tallinn": "EE", "Europe/Riga": "LV", "Europe/Vilnius": "LT",
+  "America/Sao_Paulo": "BR", "America/Fortaleza": "BR", "America/Recife": "BR", "America/Bahia": "BR", "America/Manaus": "BR",
+  "America/Belem": "BR", "America/New_York": "US", "America/Chicago": "US", "America/Denver": "US", "America/Los_Angeles": "US",
+  "America/Phoenix": "US", "America/Toronto": "CA", "America/Vancouver": "CA", "America/Mexico_City": "MX", "America/Bogota": "CO",
+  "America/Lima": "PE", "America/Santiago": "CL", "America/Argentina/Buenos_Aires": "AR", "America/Buenos_Aires": "AR",
+  "America/Montevideo": "UY", "America/Caracas": "VE", "Africa/Luanda": "AO", "Africa/Maputo": "MZ", "Africa/Lagos": "NG",
+  "Africa/Johannesburg": "ZA", "Africa/Cairo": "EG", "Africa/Casablanca": "MA", "Africa/Nairobi": "KE", "Asia/Kolkata": "IN",
+  "Asia/Calcutta": "IN", "Asia/Dubai": "AE", "Asia/Singapore": "SG", "Asia/Tokyo": "JP", "Asia/Shanghai": "CN", "Asia/Hong_Kong": "HK",
+  "Asia/Manila": "PH", "Asia/Jakarta": "ID", "Asia/Karachi": "PK", "Asia/Seoul": "KR", "Australia/Sydney": "AU", "Australia/Melbourne": "AU",
+  "Pacific/Auckland": "NZ",
+};
+export function countryFromAccount(timezone: string | null | undefined, locale: string | null | undefined): string | null {
+  if (!timezone) return null;
+  if (timezone === "Europe/Lisbon" && locale !== "pt") return null;
+  return TZ_COUNTRY[timezone] ?? null;
+}
+
+/**
+ * The date of the WORLD_SEARCH_WINDOW-th newest role of a scope (null when the scope is smaller): searches stop there.
+ * One index read, kept 5 minutes per scope.
+ */
+const cutoffs = new Map<string, { at: number; v: Date | null }>();
+async function searchCutoff(q: WorldFilter): Promise<Date | null> {
+  const scope = scopeSql({ countries: q.countries, modes: q.modes, since: q.since });
+  const key = JSON.stringify(scope.params);
+  const hit = cutoffs.get(key);
+  if (hit && Date.now() - hit.at < 300_000) return hit.v;
+  const rows = await wdb().$queryRawUnsafe<{ postedAt: Date | null }[]>(
+    "SELECT `postedAt` FROM `WorldJob` WHERE " + scope.sql + " ORDER BY `postedAt` DESC, `id` DESC LIMIT 1 OFFSET " + (WORLD_SEARCH_WINDOW - 1),
+    ...scope.params,
+  );
+  const v = rows[0]?.postedAt ?? null;
+  if (cutoffs.size > 200) cutoffs.clear();
+  cutoffs.set(key, { at: Date.now(), v });
+  return v;
+}
+
+/** A search count reads at most this many of the newest roles in scope (QA I3 re-measure: a LIKE over ~195k rows took 1 s). */
+export const WORLD_SEARCH_WINDOW = 20000;
+
+/** The scope part of the raw count queries (same predicates as `worldQueryWhere`, without the search). */
+function scopeSql(q: WorldFilter): { sql: string; params: (string | Date)[] } {
+  const modes = q.modes?.length ? q.modes : ["hybrid", "onsite"];
+  const countries = q.countries?.slice(0, 60) ?? null;
+  return {
+    sql:
+      "`closedAt` IS NULL AND `techSlug` IS NULL AND `workMode` IN (" + modes.map(() => "?").join(",") + ")" +
+      (countries ? (countries.length ? " AND `country` IN (" + countries.map(() => "?").join(",") + ")" : " AND 1 = 0") : "") +
+      (q.since ? " AND (`postedAt` >= ? OR (`postedAt` IS NULL AND `firstSeenAt` >= ?))" : ""),
+    params: [...modes, ...(countries ?? []), ...(q.since ? [q.since, q.since] : [])],
+  };
+}
+const likeTerm = (t: string) => "%" + t.replace(/[\\%_]/g, (m) => "\\" + m) + "%";
+
+/**
+ * COUNT over the App's candidate index. Measured 30/11 on ~195k rows: MySQL picked the (closedAt, postedAt) index and read
+ * every open row (0.9 s for the US); forcing the (closedAt, techSlug, country, workMode, postedAt) index reads only the
+ * matching range (≈ 40 ms). With a search term, only the newest WORLD_SEARCH_WINDOW roles of the scope are searched
+ * (≈ 160 ms instead of 1 s); when the scope is bigger, the count is a lower bound (`atLeast`, the menu says "N+").
+ */
+async function countWithIndex(q: WorldFilter): Promise<{ n: number; atLeast: boolean }> {
+  const scope = scopeSql(q);
+  const total = await wdb().$queryRawUnsafe<{ n: bigint | number }[]>(
+    "SELECT COUNT(*) AS n FROM `WorldJob` FORCE INDEX (`WorldJob_closedAt_techSlug_country_workMode_postedAt_idx`) WHERE " + scope.sql,
+    ...scope.params,
+  );
+  const all = Number(total[0]?.n ?? 0);
+  const term = worldTerm(q.q);
+  if (!term) return { n: all, atLeast: false };
+  const like = likeTerm(term);
+  const rows = await wdb().$queryRawUnsafe<{ n: bigint | number }[]>(
+    "SELECT COUNT(*) AS n FROM (SELECT `title`, `company` FROM `WorldJob` WHERE " + scope.sql +
+      " ORDER BY `postedAt` DESC, `id` DESC LIMIT " + WORLD_SEARCH_WINDOW + ") t WHERE t.`title` LIKE ? OR t.`company` LIKE ?",
+    ...scope.params,
+    like,
+    like,
+  );
+  return { n: Number(rows[0]?.n ?? 0), atLeast: all > WORLD_SEARCH_WINDOW };
+}
+
+/** How many open roles match `q` (for the "Origem" filter's count). Kept 5 minutes per query. */
+const counts = new Map<string, { at: number; v: { n: number; atLeast: boolean } }>();
+export async function countWorldRows(q: WorldFilter): Promise<{ n: number; atLeast: boolean }> {
+  if (!worldEnabled()) return { n: 0, atLeast: false };
+  // Day precision for "since", so the cache key (and the count) holds for the 5 minutes.
+  const day = q.since ? new Date(Math.floor(q.since.getTime() / 86_400_000) * 86_400_000) : null;
+  const norm = { ...q, since: day };
+  const key = JSON.stringify(worldQueryWhere(norm));
+  const hit = counts.get(key);
+  if (hit && Date.now() - hit.at < 300_000) return hit.v;
+  try {
+    const v = await countWithIndex(norm);
+    if (counts.size > 500) counts.clear();
+    counts.set(key, { at: Date.now(), v });
+    return v;
+  } catch {
+    markWorldDown();
+    return { n: 0, atLeast: false };
+  }
+}
+
+/**
+ * Countries to read Worldwide roles from, from the wizard answers (APP-546 B): where the person can work, where they would
+ * move, the countries of their cities, and their own country. null = any country (they would move anywhere, or nothing is
+ * known). Remote-only people get [] (no hybrid / on-site roles to read).
+ */
+export function worldCandidateScope(prefs: ProfilePrefs | null, ownCountry: string | null): { countries: string[] | null; modes: WorldMode[] | null; skip: boolean } {
+  const accepts = prefs?.workplaces?.length ? prefs.workplaces : null;
+  if (accepts && !accepts.some((w) => w === "HYBRID" || w === "ONSITE")) return { countries: [], modes: null, skip: true };
+  const modes: WorldMode[] | null = accepts ? accepts.flatMap((w) => (w === "HYBRID" ? ["hybrid" as const] : w === "ONSITE" ? ["onsite" as const] : [])) : null;
+  if (prefs?.relocate === "any") return { countries: null, modes, skip: false };
+  const set = new Set<string>();
+  for (const c of expandRegions(prefs?.workCountries)) set.add(c);
+  if (prefs?.relocate === "countries") for (const c of expandRegions(prefs.relocateCountries)) set.add(c);
+  for (const c of prefs?.cities ?? []) if (c.country && /^[A-Z]{2}$/.test(c.country)) set.add(c.country);
+  if (ownCountry && /^[A-Z]{2}$/i.test(ownCountry)) set.add(ownCountry.toUpperCase());
+  return { countries: set.size ? [...set].sort() : null, modes, skip: false };
+}
+
+/** One Worldwide role with its description unpacked (panel, prepare, save); null when the section is off, down or unknown. */
+export async function getWorldRole(slug: string) {
+  if (!worldEnabled()) return null;
+  try {
+    const { getWorldJob } = await import("@/lib/world/queries");
+    return await getWorldJob(slug);
+  } catch (e) {
+    markWorldDown();
+    console.error("[world-feed]", e instanceof Error ? e.message : e);
+    return null;
+  }
+}

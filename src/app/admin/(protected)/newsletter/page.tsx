@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getNewsletterMode, previewDigest } from "@/lib/newsletter";
-import { getNewsletterAnalytics, summarizeSources } from "@/lib/newsletter-stats";
+import { getNewsletterAnalytics, getNewsletterSiteReach, summarizeSources } from "@/lib/newsletter-stats";
 import { sendNewsletterTest, sendLifecycleTest } from "@/app/admin/actions";
 import { StatusPill } from "@/components/admin/status-pill";
 import { campaignState, campaignTotals, type SendRow } from "@/lib/newsletter-campaign-render";
@@ -61,6 +61,7 @@ export default async function AdminNewsletterPage({
   });
 
   const analytics = await getNewsletterAnalytics();
+  const reach = tab === "analytics" ? await getNewsletterSiteReach(30).catch(() => null) : null;
   const mode = getNewsletterMode();
   const [active, unsubscribed, preview] = await Promise.all([
     prisma.newsletterSubscriber.count({ where: { unsubscribedAt: null } }),
@@ -163,7 +164,7 @@ export default async function AdminNewsletterPage({
         </>
       )}
       {tab === "campaigns" && <NewslettersTable initialRows={newsletterRows} />}
-      {tab === "analytics" && <NewsletterAnalyticsSection data={analytics} />}
+      {tab === "analytics" && <NewsletterAnalyticsSection data={analytics} reach={reach} />}
     </>
   );
 }

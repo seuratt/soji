@@ -58,3 +58,6 @@ scripts/ux/.job-panel-state.json
 scripts/ux/.apps-state.json
 scripts/ux/.billing-state.json
 scripts/ux/.demo-seed-state.json
+
+# APP-550: raw ESCO CSVs stay local (derived file data/esco-derived is in git)
+/data/esco/

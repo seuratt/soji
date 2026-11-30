@@ -1,6 +1,7 @@
 {
   "nav": {
     "jobs": "Jobs",
+    "aiJobs": "AI jobs",
     "guides": "Blog",
     "about": "About",
     "cta": "Browse jobs",
@@ -225,7 +226,10 @@
     "askQ2": "How many {platform} roles are open on SOJI?",
     "askA2": "{count, plural, =0 {None right now.} one {# role is open on SOJI today.} other {# roles are open on SOJI today.}}",
     "askQ3": "When was this guide last checked?",
-    "askA3": "It was last checked on {date}. Pay and policies change, so confirm on the platform before applying."
+    "askA3": "It was last checked on {date}. Pay and policies change, so confirm on the platform before applying.",
+    "hubBanner": "{name}: {count, plural, one {# open role right now} other {# open roles right now}}.",
+    "hubBannerCta": "See the list",
+    "hubBannerVa": "{count, plural, one {# remote customer-support role open now} other {# remote customer-support roles open now}}."
   },
   "about": {
     "title": "About SOJI",
@@ -372,17 +376,14 @@
     "languageMetaTitle": "Remote {name} jobs: freelance & language work",
     "languageH1": "{name} jobs",
     "languageMetaDescription": "{count, plural, one {# open remote role} other {# open remote roles}} that need {name}: AI training, evaluation and expert work. Apply via SOJI.",
-    "languageIntro": "Remote freelance roles that need {name}: AI training, evaluation, transcription and expert work. {count, plural, one {There is # open role} other {There are # open roles}} right now, from {companies}.",
     "languageHow": "Native or near-native proficiency is usually required, and many roles ask you to show it in a short test. Each listing links to the full description, pay and how to apply.",
     "payMetaTitle": "Remote jobs paying ${amount}+ per hour",
     "payH1": "Remote jobs paying ${amount}+ an hour",
     "payMetaDescription": "{count, plural, one {# open role} other {# open roles}} paying ${amount}+ per hour. High-paying remote and freelance jobs for experts.",
-    "payIntro": "{count, plural, one {# open role lists} other {# open roles list}} a minimum of ${amount} per hour or more, from {companies}.",
     "payNote": "Listed rates are what each listing shows, not guaranteed earnings: they vary by project and some roles pay per task rather than per hour.",
     "countryMetaTitle": "Remote jobs: {country}",
     "countryH1": "Remote jobs: {country}",
     "countryMetaDescription": "Remote jobs for {country}: {specific, plural, one {# local role} other {# local roles}} plus roles open worldwide.",
-    "countryIntro": "Market: {country}. {specific, plural, one {# role is specifically open to, or in demand for,} other {# roles are specifically open to, or in demand for,}} candidates from this market, and {open, plural, one {# more role is} other {# more roles are}} open worldwide.",
     "countryNote": "Always check “Eligible locations” on each listing before you apply: some roles are limited to certain countries or require a licence or work authorisation.",
     "newMetaTitle": "New remote jobs this week",
     "newH1": "New remote jobs",
@@ -400,7 +401,10 @@
     "filterLanguage": "Language",
     "filterCountry": "Country",
     "filterClose": "Close",
-    "filterRole": "Role"
+    "filterRole": "Role",
+    "languageLead": "Remote freelance roles that need {name}: AI training, evaluation, transcription and expert work.",
+    "countryLead": "Market: {country}. Roles specifically open to, or in demand for, candidates from this market come first, followed by roles open worldwide.",
+    "payLead": "Roles on this page list a minimum of ${amount} per hour or more."
   },
   "popup": {
     "title": "Get new remote jobs by email",
@@ -435,12 +439,6 @@
   },
   "listingFaq": {
     "title": "Frequently asked questions",
-    "q1": "Are the roles on this page remote?",
-    "a1": "Yes. Every role listed here is remote contract work with platforms such as Mercor and Micro1. Some roles are open worldwide and others are limited to specific countries, so check the eligible locations on each listing.",
-    "q2": "How much do these jobs pay?",
-    "a2": "Listed pay on this page runs from {min} to {max} per hour. Rates vary by role, seniority and project, and some listings use flat or per-task pay. Confirm the terms on the platform before you start.",
-    "q3": "How do I apply?",
-    "a3": "Open a role and use the apply button. Applying through SOJI is free. SOJI may earn a referral commission if you are hired, which does not affect which jobs we list. The application itself is completed on the platform.",
     "q4": "Is SOJI affiliated with Mercor or Micro1?",
     "a4": "No. SOJI is an independent job board. It collects public listings, checks them daily and archives the ones that close."
   },
@@ -751,7 +749,13 @@
     "metaTitle": "{name}: freelance & part-time, pay shown",
     "metaDescription": "{count, plural, one {# open role} other {# open roles}}: {name}. {pay}Hourly pay shown, checked daily, free.",
     "how": "Each listing links to a full description with requirements, pay and how to apply. A role appears here when its title matches this field, and new roles are added as they open.",
-    "otherRoles": "More remote roles"
+    "otherRoles": "More remote roles",
+    "headlineCount": "{headline}: {count} Open Now",
+    "guideLink": "Read the guide: {title}",
+    "headlinePaid": "{headline} (Paid Hourly)",
+    "remoteHourly": "Roles are remote and paid by the hour.",
+    "remote": "Roles are remote.",
+    "metaDescriptionNoHourly": "{count, plural, one {# open role} other {# open roles}}: {name}. Checked daily, free."
   },
   "alertCapture": {
     "eyebrow": "Weekly alerts",
@@ -829,6 +833,9 @@
     "sample": "{n} roles in the Pay Index",
     "noData": "Not enough data yet",
     "roles": "Open roles on SOJI",
+    "worldwide": "Open to any country",
+    "countries": "Countries named most",
+    "lastChecked": "Last checked",
     "readReview": "Read the review",
     "seeRoles": "See open roles",
     "note": "Pay and roles come only from the roles listed on SOJI; \"n/d\" means we have no data, not zero pay. Reviews are neutral and show the date they were last checked.",
@@ -946,5 +953,28 @@
     "mcpToolPay": "Median and typical hourly pay by field and platform.",
     "mcpToolFilters": "The fields, platforms and countries in use, with counts.",
     "mcpLimits": "Up to 60 requests a minute per caller. Answers are CC BY 4.0: credit SOJI and link to each role."
+  },
+  "hubIntro": {
+    "count": "This page lists {count, plural, one {# open role} other {# open roles}} right now, from {platforms, plural, one {# platform} other {# platforms}}: {companies}.",
+    "pay": "{priced, plural, one {# of them shows} other {# of them show}} hourly pay, and the median listed rate is {median} per hour, with listings ranging from {lowest} to {highest}.",
+    "payNone": "None of these listings shows an hourly rate yet, so pay is set per project on each platform.",
+    "worldwide": "{worldwide, plural, =0 {None of them accepts} one {# of them accepts} other {# of them accept}} applicants from any country.",
+    "countries": "Where a role is limited by location, the most common eligible countries are {countries}.",
+    "updated": "These figures are counted from the live listings and were last updated on {date}.",
+    "method": "Pay is what each listing shows, not guaranteed earnings, and rates vary by project and seniority. SOJI checks every listing daily and removes roles that close.",
+    "apply": "Before you apply, open a listing to read the requirements, the eligible locations and how the platform screens candidates. Applying through SOJI is free, and SOJI may earn a referral commission if you are hired.",
+    "qPay": "How much do these roles pay?",
+    "aPay": "The median listed rate is {median} per hour across the {priced, plural, one {# role that shows} other {# roles that show}} pay, from {lowest} to {highest}. This is what the listings show, not guaranteed earnings.",
+    "qCountries": "Which countries can apply?",
+    "aCountries": "{worldwide} of the {count, plural, one {# role} other {# roles}} {worldwide, plural, one {accepts} other {accept}} applicants from any country.",
+    "qCount": "How many roles are open right now?",
+    "aCount": "{count, plural, one {# role is} other {# roles are}} open on this page as of {date}, from {companies}. Roles that close are removed after the daily check."
+  },
+  "liveFacts": {
+    "title": "Live data on SOJI today",
+    "range": "Typical range (middle half)",
+    "method": "Data from the roles listed on SOJI; median of the midpoint of each hourly USD range; not a guarantee of earnings.",
+    "seeRoles": "Open {platform} roles",
+    "payIndex": "Pay Index"
   }
 }

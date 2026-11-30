@@ -516,5 +516,23 @@
   "reachWorld": "open worldwide",
   "note": "Check the location requirements in the listing. Even for a worldwide role, platform sign-up and payment in your country may still need confirmation.",
   "empty": "No open job matches this right now. Try another field."
+ },
+ "applyPopup": {
+  "eyebrow": "SOJI Pro",
+  "title": "Want SOJI to prepare this application?",
+  "body": "For “{job}”, SOJI tailors your CV and writes the cover message, using only what your CV says. You review it and send it.",
+  "points": [
+   "CV and message prepared for each role you pick · 10 a week",
+   "The 10 roles that fit you best, every Monday",
+   "Applications, reminders and earnings in one place"
+  ],
+  "perDay": "≈ {price} a day",
+  "terms": "7 days free, then {month}/month. Cancel any time.",
+  "primary": "Prepare this application",
+  "seatNote": "Subscriptions open soon. Save your founder seat and this role now: we’ll e-mail you when you can start.",
+  "continue": "Continue to the application",
+  "hideToday": "Don’t show again today",
+  "close": "Close",
+  "savedNote": "We’ve kept this role so we can prepare it when Pro opens. You can go on with your application now."
  }
 }

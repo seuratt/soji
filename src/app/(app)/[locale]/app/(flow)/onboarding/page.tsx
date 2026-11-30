@@ -1,4 +1,5 @@
 import { appDb } from "@/lib/app/db";
+import { asAreas } from "@/lib/app/profile-profession";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { PREP } from "@/lib/app/copy-preparation";
@@ -118,6 +119,9 @@ export default async function OnboardingPage({ params, searchParams }: { params:
           experience: asExperience(p?.experience),
           equipment: equipmentAnswer(p?.equipment),
           seniority: asSeniority(p?.seniority),
+          profession: p?.profession ?? null,
+          professionEsco: p?.professionEsco ?? null,
+          secondaryAreas: asAreas(p?.secondaryAreas),
           educationLevel: asEducation(p?.educationLevel),
           situation: asSituation(p?.situation),
           searchingFor: asSearching(p?.searchingFor),

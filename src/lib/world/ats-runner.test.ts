@@ -3,8 +3,8 @@ import { boardList, slugsFromCsv, slugsFromJson, worldInputs } from "./ats-runne
 
 describe("world ATS runner helpers", () => {
   it("reads slugs from the kalil CSV, including names with quoted commas", () => {
-    const csv = 'name,slug,url\nAcme,acme,https://job-boards.greenhouse.io/acme\n"Foo, Inc.",foo,https://jobs.lever.co/foo/\n\n';
-    expect(slugsFromCsv(csv)).toEqual(["acme", "foo"]);
+    const csv = 'name,slug,url\nAcme,acme,https://job-boards.greenhouse.io/acme\n"Foo, Inc.",foo,https://jobs.lever.co/foo/\nPersonio Co,effzeh,https://effzeh.jobs.personio.com\n\n';
+    expect(slugsFromCsv(csv)).toEqual(["acme", "foo", "effzeh"]);
   });
   it("reads slugs from Riley lists of strings or objects", () => {
     expect(slugsFromJson(["a", "b"])).toEqual(["a", "b"]);

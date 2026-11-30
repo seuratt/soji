@@ -16,6 +16,7 @@ import { configureHttp, fetchText } from "@/lib/cv/market/http";
 import { TECH_SOURCES } from "@/lib/tech-jobs/crawl";
 import type { Load } from "@/lib/tech-jobs/sources/extra";
 import { syncWorldBoard } from "@/lib/world/store";
+import { WORLD_READERS } from "@/lib/world/ats-readers";
 import { KALIL, RILEY, RUN_ATS, boardList, slugsFromCsv, slugsFromJson, worldInputs, type Ats } from "@/lib/world/ats-runner";
 import { wdb } from "@/lib/world/db";
 
@@ -39,8 +40,10 @@ async function fetchList(url: string): Promise<string> {
 }
 
 async function runAts(ats: Ats, limit: number) {
-  const source = TECH_SOURCES.find((s) => s.id === ats);
-  if (!source) throw new Error(`no reader for ${ats}`);
+  const tech = TECH_SOURCES.find((s) => s.id === ats);
+  const read = ats in WORLD_READERS ? WORLD_READERS[ats as keyof typeof WORLD_READERS] : tech?.read;
+  if (!read) throw new Error(`no reader for ${ats}`);
+  const source = { read, boards: tech?.boards ?? [] };
   const [csv, json] = await Promise.all([fetchList(KALIL(ats)), fetchList(RILEY(ats))]);
   let riley: unknown = [];
   try { riley = json ? JSON.parse(json) : []; } catch { riley = []; }

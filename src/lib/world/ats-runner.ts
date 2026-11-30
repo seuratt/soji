@@ -4,17 +4,17 @@ import { isRealRole } from "@/lib/tech-jobs/crawl";
 import { htmlToStructuredText } from "@/lib/tech-jobs/text";
 import type { WorldInput } from "./store";
 
-export const RUN_ATS = ["greenhouse", "lever", "ashby"] as const;
+export const RUN_ATS = ["greenhouse", "lever", "ashby", "personio", "recruitee", "teamtailor"] as const;
 export type Ats = (typeof RUN_ATS)[number];
 
 export const KALIL = (ats: string) => `https://raw.githubusercontent.com/kalil0321/ats-scrapers/main/ats-companies/${ats}.csv`;
 export const RILEY = (ats: string) => `https://raw.githubusercontent.com/Riley-Dorrington/job-board-aggregator/HEAD/data/${ats}_companies.json`;
 
-/** Board slugs from a kalil CSV (name,slug,url; names may hold quoted commas, so the slug is read from the URL's last part). */
+/** Board slugs from a kalil CSV (name,slug,url). Names may hold quoted commas, so the slug is the second field from the end. */
 export function slugsFromCsv(csv: string): string[] {
   return csv.split(/\r?\n/).slice(1).flatMap((line) => {
-    const url = line.match(/https?:\/\/[^\s,"]+/)?.[0];
-    const slug = url ? url.replace(/\/+$/, "").split("/").pop() : undefined;
+    const parts = line.split(",");
+    const slug = parts.length >= 3 ? parts[parts.length - 2].replace(/"/g, "").trim() : "";
     return slug ? [slug] : [];
   });
 }

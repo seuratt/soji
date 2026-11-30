@@ -1,11 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
-import { jobPanelData, moreWorldJobs } from "@/app/actions/app-jobs";
+import { jobPanelData, moreWorldJobs, worldJobsByRefs, worldJobsCount } from "@/app/actions/app-jobs";
+import { parseCompare, writeCompare } from "@/lib/app/jobs-compare";
+import { parseJobRef } from "@/lib/app/job-ref";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { appLocale } from "@/lib/app/copy";
@@ -38,6 +40,10 @@ export type JobsClientProps = {
   alert: AlertFreq | null;
   /** APP-549: open Worldwide roles this list can reach (the "Origem" menu count; 0 hides "Pelo mundo"). */
   worldTotal?: number;
+  /** QA M5: free plan without a known country (the Worldwide roles come from several countries; the caption says so). */
+  worldMixed?: boolean;
+  /** QA M1: paid plan without the wizard's "Onde e como" answers: the panel links here instead of an eligibility verdict. */
+  wizardHref?: string;
 };
 
 /**
@@ -48,7 +54,7 @@ export type JobsClientProps = {
  * - Statuses changed in the panel (save, undo, applied) override the list's until the next server render.
  * - Alertas: the same action as v1, optimistic; only the latest request may put the old value back (APP-516 QA M3).
  */
-export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0 }: JobsClientProps) {
+export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref }: JobsClientProps) {
   const router = useRouter();
   const nav = useNavigate();
   const panel = useUrlLayer("job", { shallow: true });
@@ -62,24 +68,78 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
     return { country: (code: string) => regions.of(code) ?? code, language: (code: string) => langs.of(code) ?? code };
   }, [locale]);
 
-  // APP-549 · "Ver mais vagas pelo mundo": pages of Worldwide roles read from the database (keyset cursor), appended to the
-  // list so the panel, compare and save work on them like on any row. A new search starts the pages again.
-  const [world, setWorld] = React.useState<{ q: string; rows: SojiJob[]; next: string | null; done: boolean; busy: boolean }>({ q: "", rows: [], next: null, done: false, busy: false });
+  // APP-549 · "Ver mais vagas pelo mundo": pages of Worldwide roles read from the database, appended to the list so the
+  // panel, compare and save work on them like on any row. QA I1: the pages skip the roles the list already shows (the
+  // initial best fits and newest, by world id), so the first click always adds new roles. A new search or "Novas" filter
+  // starts the pages again.
+  const shownWorld = React.useMemo(() => jobs.filter((j) => j.source === "world" && j.worldId).map((j) => j.worldId!), [jobs]);
+  type WorldPages = { key: string; rows: SojiJob[]; next: string | null; done: boolean; busy: boolean };
+  const [world, setWorld] = React.useState<WorldPages>({ key: "", rows: [], next: null, done: false, busy: false });
   const loadMoreWorld = React.useCallback(
-    async (q: string) => {
-      const fresh = world.q !== q;
-      const after = fresh ? null : world.next;
-      setWorld((w) => ({ ...(fresh ? { q, rows: [], next: null, done: false } : w), busy: true }));
-      const res = await moreWorldJobs(locale, after, q).catch(() => ({ rows: [] as SojiJob[], next: null }));
+    async (q: string, fresh: boolean) => {
+      const key = `${q}|${fresh}`;
+      const restart = world.key !== key;
+      const after = restart ? null : world.next;
+      setWorld((w) => ({ ...(restart ? { key, rows: [], next: null, done: false } : w), busy: true }));
+      const res = await moreWorldJobs(locale, after, q, { fresh, exclude: shownWorld }).catch(() => ({ rows: [] as SojiJob[], next: null }));
       setWorld((w) => {
-        const base = fresh ? [] : w.rows;
+        const base = restart ? [] : w.rows;
         const have = new Set([...jobs.map((j) => j.slug), ...base.map((j) => j.slug)]);
-        return { q, rows: [...base, ...res.rows.filter((r) => !have.has(r.slug))], next: res.next, done: res.next === null, busy: false };
+        return { key, rows: [...base, ...res.rows.filter((r) => !have.has(r.slug))], next: res.next, done: res.next === null, busy: false };
       });
     },
-    [world.q, world.next, locale, jobs],
+    [world.key, world.next, locale, jobs, shownWorld],
   );
-  const merged = React.useMemo(() => (world.rows.length ? [...jobs, ...world.rows] : jobs), [jobs, world.rows]);
+
+  // QA B1/M2: a compare link (`?cmp=`) to Worldwide roles that came with "Ver mais" survives a reload: they are fetched by
+  // reference once; the ones that closed leave the URL.
+  // Read from the request's search params (the same on the server and in the browser, so the first render matches).
+  const params = useSearchParams();
+  const [pendingRefs, setPendingRefs] = React.useState<ReadonlySet<string>>(() => {
+    if (!scored) return new Set();
+    const known = new Set(jobs.map((j) => j.slug));
+    return new Set(parseCompare(params).filter((r) => parseJobRef(r)?.source === "world" && !known.has(r)));
+  });
+  const [restored, setRestored] = React.useState<SojiJob[]>([]);
+  const askedRefs = React.useRef(false);
+  React.useEffect(() => {
+    if (askedRefs.current || pendingRefs.size === 0) return;
+    askedRefs.current = true;
+    const refs = [...pendingRefs];
+    worldJobsByRefs(locale, refs)
+      .catch(() => [] as SojiJob[])
+      .then((found) => {
+        setRestored(found);
+        setPendingRefs(new Set());
+        const ok = new Set(found.map((j) => j.slug));
+        const lost = refs.filter((r) => !ok.has(r));
+        if (lost.length) {
+          const p = new URLSearchParams(window.location.search);
+          const keep = parseCompare(p).filter((r) => !lost.includes(r));
+          const search = writeCompare(p, keep);
+          window.history.replaceState(null, "", `${window.location.pathname}${search ? `?${search}` : ""}`);
+        }
+      });
+  }, [pendingRefs, locale]);
+
+  // QA I3: the "Origem" count of Worldwide roles follows the search and "Novas" (database count, cached on the server).
+  const [worldCounts, setWorldCounts] = React.useState<Record<string, { n: number; atLeast: boolean }>>({ "|false": { n: worldTotal, atLeast: false } });
+  const askedCounts = React.useRef(new Set<string>(["|false"]));
+  const requestWorldCount = React.useCallback((q: string, fresh: boolean) => {
+    const key = `${q}|${fresh}`;
+    if (askedCounts.current.has(key)) return;
+    askedCounts.current.add(key);
+    void worldJobsCount(q, fresh)
+      .then((v) => setWorldCounts((m) => ({ ...m, [key]: v })))
+      .catch(() => askedCounts.current.delete(key));
+  }, []);
+
+  const merged = React.useMemo(() => {
+    if (!world.rows.length && !restored.length) return jobs;
+    const have = new Set(jobs.map((j) => j.slug));
+    const extra = [...world.rows, ...restored].filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
+    return [...jobs, ...extra];
+  }, [jobs, world.rows, restored]);
   const [overrides, setOverrides] = React.useState<Record<string, string | null>>({});
   const list = React.useMemo(() => (Object.keys(overrides).length ? merged.map((j) => (j.slug in overrides ? { ...j, status: overrides[j.slug] } : j)) : merged), [merged, overrides]);
   const onStatus = React.useCallback(
@@ -173,7 +233,8 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
             salaryText: d.detail?.salaryText ?? null,
             status: null,
             earlyUntil: null,
-            source: lookingUp.startsWith("tech:") ? "tech" : "soji",
+            source: parseJobRef(lookingUp)?.source ?? "soji",
+            workMode: d.detail?.workMode,
             location: d.detail?.location,
             remote: d.detail?.remote,
             score: null,
@@ -208,7 +269,8 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         onOpen={panel.open}
         onOpenFromCompare={openFromCompare}
         scamHref={scamHref}
-        world={{ total: worldTotal, more: loadMoreWorld, busy: world.busy, done: world.done, q: world.q }}
+        whereUnknown={!!wizardHref}
+        world={{ total: worldTotal, counts: worldCounts, requestCount: requestWorldCount, more: loadMoreWorld, busy: world.busy, done: world.done, key: world.key, mixed: worldMixed, pending: pendingRefs }}
       />
       <JobPanel
         job={panelJob}
@@ -229,6 +291,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         onClose={panel.close}
         onReturnFocus={panelReturnFocus}
         onStatus={onStatus}
+        wizardHref={wizardHref}
       />
     </>
   );

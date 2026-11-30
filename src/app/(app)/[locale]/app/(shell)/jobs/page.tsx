@@ -44,11 +44,14 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
     // APP-549: the v2 list also carries the Worldwide hybrid / on-site roles (the v1 list stays as it was).
     allJobsForAccount(account.id, l, { scored, world: v2 }),
     appDb().jobAlertPref.findUnique({ where: { accountId: account.id } }),
-    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true } }),
+    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true } }),
     ent.paid ? preparedRefs(account.id) : {},
-    v2 ? worldTotalForAccount(account.id, scored) : 0,
+    v2 ? worldTotalForAccount(account.id, scored) : { total: 0, mixed: false },
   ]);
   const hasProfile = Array.isArray(profile?.targetRoles) && (profile!.targetRoles as unknown[]).length > 0;
+  // QA M1: answers to the wizard's "Onde e como" (without them the panel asks for them instead of an eligibility verdict).
+  const listed = (v: unknown) => Array.isArray(v) && v.length > 0;
+  const whereAnswered = !!profile && (listed(profile.workplaces) || listed(profile.workCountries) || listed(profile.workAuth) || !!profile.relocate);
   if (v2) {
     // "Porque te serve" (APP-517): the factors that scored, as texts, computed here (site CV texts, pt-PT country names).
     const m = cvMessages(l);
@@ -78,7 +81,9 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         scamHref={appPath(l, "/scam-check")}
         prepared={prepared}
         alert={ent.can("alerts", "edit") ? alertFreq(pref?.frequency) : null}
-        worldTotal={worldTotal}
+        worldTotal={worldTotal.total}
+        worldMixed={worldTotal.mixed}
+        wizardHref={scored && !whereAnswered ? appPath(l, "/onboarding") : undefined}
       />
     );
   }

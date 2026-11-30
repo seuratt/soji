@@ -29,8 +29,14 @@ export function factsForWorldJob(job: WorldFactsInput): JobFacts {
     description: job.description,
     workplace: [MODE[job.workMode]],
   });
+  const iso = job.countries.filter((c) => /^[A-Z]{2}$/.test(c)).slice(0, 10);
+  // QA re-check 30/11: "Hawthorne, CA" or "Austin, TX" — the location parser reads a US state (or a Canadian / Australian
+  // province) as a country code (CA → Canada, DE → Germany, IN → India…): 2 657 US roles named Canada locally. When the
+  // board's own country list holds exactly one country, every office is in it.
+  if (job.workMode !== "remote" && iso.length === 1) {
+    f.locations = f.locations.map((l) => (l.country && l.country !== iso[0] ? { ...l, country: iso[0] } : l));
+  }
   if (job.workMode !== "remote" && !f.locations.length) {
-    const iso = job.countries.filter((c) => /^[A-Z]{2}$/.test(c)).slice(0, 10);
     if (iso.length) {
       f.locations = iso.map((country) => ({ city: null, country }));
       f.sources.locations = "ats";

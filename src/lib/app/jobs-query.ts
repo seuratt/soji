@@ -111,13 +111,16 @@ export type JobsQueryResult<T> = {
 };
 
 /**
- * The rows to show: the view first (Para ti = the week's 10 best fits, `pickForYou`; Guardadas = on the board as
+ * The rows to show: the view first (Para ti = the week's 10 best fits, `pickForYou`, of the chosen origin when there is one; Guardadas = on the board as
  * SAVED; Preparadas = an AI preparation exists), then search and filters. Order is kept as the server sorted it.
  */
 export function applyJobsQuery<T extends JobsQueryRow>(jobs: T[], query: JobsQuery, opts: { now: Date; prepared: Record<string, string> }): JobsQueryResult<T> {
   let inView: T[];
   if (query.view === "foryou") {
-    const top = new Set(pickForYou(jobs).map((j) => j.slug));
+    // APP-549 QA I2: with one origin chosen, Para ti is that origin's best fits (the week's 10 best of all origins
+    // rarely include a Worldwide role, which left "Pelo mundo" empty).
+    const pool = query.origin ? jobs.filter((j) => j.source === query.origin) : jobs;
+    const top = new Set(pickForYou(pool).map((j) => j.slug));
     inView = jobs.filter((j) => top.has(j.slug));
   } else if (query.view === "saved") inView = jobs.filter((j) => j.status === "SAVED");
   else if (query.view === "prepared") inView = jobs.filter((j) => Boolean(opts.prepared[j.slug]));

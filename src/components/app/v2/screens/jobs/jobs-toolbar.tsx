@@ -46,7 +46,12 @@ export type JobsToolbarProps = {
   onLocked: () => void;
   hasTech: boolean;
   /** APP-549 · rows per origin (IA, Tech & Startups, Pelo mundo); an origin with 0 is not offered. */
-  origins?: { soji: number; tech: number; world: number };
+  /**
+   * APP-549 · counts per origin with the current view, filters and search (QA I3). `worldAtLeast`: the Worldwide count
+   * is a lower bound ("1 200+"); `worldOn`: the account can reach Worldwide roles at all (the item stays while a search
+   * finds none).
+   */
+  origins?: { soji: number; tech: number; world: number; worldAtLeast?: boolean; worldOn?: boolean };
   /** For the counts' digit grouping (same on the server and the browser). */
   locale?: string;
   /** Below 900 px the header shows no actions, so Alertas becomes the last group of Filtros (narrow only). */
@@ -79,7 +84,8 @@ export function JobsToolbar(props: JobsToolbarProps) {
   const fmt = new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en");
   const count = (n: number) => c.v2.bar.originCount.replace("{n}", fmt.format(n));
   // The menu shows the origin group when more than one origin has roles (or when Tech exists, as before APP-549).
-  const showOrigins = origins ? [origins.soji, origins.tech, origins.world].filter((n) => n > 0).length > 1 || hasTech : hasTech;
+  const worldOn = !!origins && (origins.worldOn ?? origins.world > 0);
+  const showOrigins = origins ? worldOn || hasTech || [origins.soji, origins.tech].filter((n) => n > 0).length > 1 : hasTech;
   const t = c.v2.bar;
   const keep = (e: Event) => e.preventDefault(); // checkbox and radio items keep the menu open
   return (
@@ -175,10 +181,13 @@ export function JobsToolbar(props: JobsToolbarProps) {
                       {origins && <span className="v2-meta ml-auto pl-3 tabular-nums">{count(origins.tech)}</span>}
                     </MenuRadioItem>
                   )}
-                  {origins && origins.world > 0 && (
+                  {origins && worldOn && (
                     <MenuRadioItem value="world" onSelect={keep}>
                       {c.source.world}
-                      <span className="v2-meta ml-auto pl-3 tabular-nums">{count(origins.world)}</span>
+                      <span className="v2-meta ml-auto pl-3 tabular-nums">
+                        {count(origins.world)}
+                        {origins.worldAtLeast ? "+" : ""}
+                      </span>
                     </MenuRadioItem>
                   )}
                 </MenuRadioGroup>

@@ -10,7 +10,10 @@ import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { asEducation, asExperience, asNotice, asSeniority, asStart, equipmentAnswer, profileHints, schedulesAnswer } from "@/lib/app/profile-wizard";
 import { asMinPay, payBelow } from "@/lib/app/wizard-pay";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
-import { kindsOf, moreWorldForAccount, type SojiJob } from "@/lib/app/jobs-feed";
+import { kindsOf, moreWorldForAccount, worldRowsByRefs, worldTotalForAccount, type SojiJob } from "@/lib/app/jobs-feed";
+import { parseJobRef, isJobRef } from "@/lib/app/job-ref";
+import { WORLD_EXCLUDE_MAX } from "@/lib/app/world-feed";
+import { JOBS_NEW_DAYS } from "@/lib/app/jobs-query";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { jobWhere } from "@/lib/app/job-row";
 import { fitReasonTexts } from "@/lib/app/fit-text";
@@ -64,7 +67,8 @@ export type JobsCompareFacts = Record<string, { hoursPerWeek: string | null }>;
 export async function jobsCompareFacts(locale: string, slugs: string[]): Promise<JobsCompareFacts> {
   const { account, ent } = await currentAccess();
   if (!account || !ent.paid || !Array.isArray(slugs)) return {};
-  const list = [...new Set(slugs.filter((s): s is string => typeof s === "string" && s.length > 0 && s.length <= 200))].slice(0, 3);
+  // QA B1: one parser for every source (SOJI, tech:, world:).
+  const list = [...new Set(slugs.filter(isJobRef))].slice(0, 3);
   const out: JobsCompareFacts = {};
   await Promise.all(
     list.map(async (slug) => {
@@ -137,20 +141,49 @@ function hintTexts(detail: JobDetail, p: HintProfile, l: ReturnType<typeof appLo
  * APP-549 · "Ver mais vagas pelo mundo": the next page of Worldwide roles (keyset cursor = id of the last row shown), shaped
  * exactly like the list rows (place line, eligibility texts for paid plans), so the screen just appends them.
  */
-export async function moreWorldJobs(locale: string, after: string | null, q: string): Promise<{ rows: SojiJob[]; next: string | null }> {
+const WORLD_ID = /^[a-z0-9]{10,40}$/i;
+const since = (fresh: unknown) => (fresh === true ? new Date(Date.now() - JOBS_NEW_DAYS * 86_400_000) : null);
+
+/** Rows as the v2 list shows them (place line, wizard notes for paid plans). */
+function worldForList(rows: SojiJob[], l: ReturnType<typeof appLocale>, scored: boolean): SojiJob[] {
+  const c = JOBS_COPY[l];
+  return rows.map((j) => ({
+    ...j,
+    where: jobWhere(j, l, { ...c.v2, hybrid: c.v2.bar.mode.hybrid }),
+    fitText: scored ? fitReasonTexts(j.fit?.reasons, l, WIZARD_V2_COPY[l].reasons, c.v2.world) : undefined,
+  }));
+}
+
+/**
+ * APP-549 · "Ver mais vagas pelo mundo" (QA I1): the next page after `after`, without the roles already shown (`exclude`,
+ * world ids). `fresh` = "Novas esta semana".
+ */
+export async function moreWorldJobs(locale: string, after: string | null, q: string, opts: { fresh?: boolean; exclude?: string[] } = {}): Promise<{ rows: SojiJob[]; next: string | null }> {
   const { account, ent } = await currentAccess();
   if (!account) return { rows: [], next: null };
-  if (after !== null && (typeof after !== "string" || !/^[a-z0-9]{10,40}$/i.test(after))) return { rows: [], next: null };
+  if (after !== null && (typeof after !== "string" || !WORLD_ID.test(after))) return { rows: [], next: null };
+  const exclude = Array.isArray(opts?.exclude) ? opts.exclude.filter((x): x is string => typeof x === "string" && WORLD_ID.test(x)).slice(0, WORLD_EXCLUDE_MAX) : [];
   const l = appLocale(locale);
-  const c = JOBS_COPY[l];
   const scored = ent.can("alerts", "view");
-  const { rows, next } = await moreWorldForAccount(account.id, { scored, after, q: typeof q === "string" ? q.slice(0, 80) : "" });
-  return {
-    next,
-    rows: rows.map((j) => ({
-      ...j,
-      where: jobWhere(j, l, { ...c.v2, hybrid: c.v2.bar.mode.hybrid }),
-      fitText: scored ? fitReasonTexts(j.fit?.reasons, l, WIZARD_V2_COPY[l].reasons, c.v2.world) : undefined,
-    })),
-  };
+  const { rows, next } = await moreWorldForAccount(account.id, { scored, after, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), exclude });
+  return { next, rows: worldForList(rows, l, scored) };
+}
+
+/** APP-549 · Worldwide rows by reference (a compare link to roles loaded with "Ver mais", QA B1). Paid plans only (compare). */
+export async function worldJobsByRefs(locale: string, refs: string[]): Promise<SojiJob[]> {
+  const { account, ent } = await currentAccess();
+  if (!account || !Array.isArray(refs)) return [];
+  const scored = ent.can("alerts", "view");
+  if (!scored) return [];
+  const list = [...new Set(refs.filter((r) => parseJobRef(r)?.source === "world"))].slice(0, 3);
+  if (!list.length) return [];
+  return worldForList(await worldRowsByRefs(account.id, list, scored), appLocale(locale), scored);
+}
+
+/** APP-549 · The "Origem" count of Worldwide roles with the list's search and "Novas" filter (QA I3), cached 5 minutes. */
+export async function worldJobsCount(q: string, fresh: boolean): Promise<{ n: number; atLeast: boolean }> {
+  const { account, ent } = await currentAccess();
+  if (!account) return { n: 0, atLeast: false };
+  const { total, atLeast } = await worldTotalForAccount(account.id, ent.can("alerts", "view"), { q: typeof q === "string" ? q.slice(0, 80) : "", since: since(fresh) });
+  return { n: total, atLeast };
 }

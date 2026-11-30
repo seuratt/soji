@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Banknote, BookmarkCheck, Bookmark, CircleCheck, Clock, Copy, Ellipsis, ExternalLink, Link2, Quote, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react";
+import { Banknote, BookmarkCheck, Bookmark, CircleCheck, Clock, Copy, Ellipsis, ExternalLink, Link2, Quote, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/app/v2/ui/sheet";
 import { Button } from "@/components/app/v2/ui/button";
 import { Chip } from "@/components/app/v2/ui/chip";
@@ -24,14 +24,21 @@ import { formatPay } from "@/lib/app/format-pay";
 import { jobWhere } from "@/lib/app/job-row";
 import { FitScore } from "@/components/app/v2/ui/fit-score";
 import { fitPercent } from "@/lib/app/fit-band";
-import { eligLines, hoursLabel, primaryState, WHY_MAX, type Names } from "@/lib/app/job-panel";
+import { eligLines, hoursLabel, WHY_MAX, type Names } from "@/lib/app/job-panel";
 import type { ClosedJob, JobDetail } from "@/lib/app/job-detail";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import { useJobPrep, type JobPrepState } from "./use-job-prep";
-import { PrepDialog, TrialDialog } from "./job-panel-dialogs";
+import { TrialDialog } from "./job-panel-dialogs";
+import { ApplyDialog, type ApplyStep } from "./apply-dialog";
+import { aiOption, applyStage, shouldAskApplied, type ApplyStage } from "@/lib/app/apply-flow";
+import type { ApplyData } from "@/lib/app/apply-data";
+import { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
+import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
+import { appLocale, appPath } from "@/lib/app/copy";
+import { answerApplied, undoApplyAnswer } from "@/app/actions/app-apply";
 import { celebrate } from "@/components/app/v2/celebrate/celebrations";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
@@ -138,6 +145,11 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   // APP-544: what this posting asks that the person said (wizard) they don't have.
   const [hints, setHints] = React.useState<string[]>([]);
   const [levelHint, setLevelHint] = React.useState<string | undefined>(undefined);
+  // APP-552: the person's CVs and the role's application (for "Candidatar" and "Já te candidataste?").
+  const [applyData, setApplyData] = React.useState<ApplyData | null>(null);
+  // The role's application as the flow knows it (server row, then local changes), and whether "Já te candidataste?" shows.
+  const [app, setApp] = React.useState<ApplyData["app"]>(null);
+  const [asking, setAsking] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
   const refocusTitle = React.useRef(false);
   React.useEffect(() => {
@@ -150,6 +162,9 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
           setSeed(d.prep ?? null);
           setHints(d.hints ?? []);
           setLevelHint(d.levelHint);
+          setApplyData(d.apply ?? null);
+          setApp(d.apply?.app ?? null);
+          setAsking(shouldAskApplied(d.apply?.app));
         } else setData({ state: "closed", closed: d.closed });
       })
       .catch(() => alive && setData({ state: "error" }));
@@ -181,15 +196,17 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
 
   // AI preparation (paid plans only; the free plan never asks). Polls while it is being prepared.
   const { state: prep, reload } = useJobPrep(paid ? job.slug : null, { manual: true, seed });
-  const kind = primaryState({
-    paid,
-    elig: job.elig?.status ?? null,
-    prep: prep === undefined ? undefined : prep === null ? { enabled: false, paid, status: null, left: 0 } : { enabled: prep.enabled, paid: prep.paid, status: prep.prep?.status ?? null, left: prep.usage.left },
-    trialAvailable,
-    data: data.state,
-  });
-  const [prepOpen, setPrepOpen] = React.useState(false);
+  const prepInput = prep === undefined ? undefined : prep === null ? { enabled: false, paid, status: null, left: 0 } : { enabled: prep.enabled, paid: prep.paid, status: prep.prep?.status ?? null, left: prep.usage.left };
+  const ai = aiOption({ paid, elig: job.elig?.status ?? null, prep: prepInput, trialAvailable });
+  const [applyOpen, setApplyOpen] = React.useState(false);
+  const [applyKey, setApplyKey] = React.useState(0);
+  const openApply = () => {
+    setApplyKey((k) => k + 1);
+    setApplyOpen(true);
+  };
   const [trialOpen, setTrialOpen] = React.useState(false);
+  const l = appLocale(locale);
+  const ac = APPLY_V2_COPY[l];
 
   const at = new Date(now);
   const pay = formatPay(job, locale);
@@ -206,6 +223,36 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   // Save → "Guardada", with Desfazer (QA I2–I4): one request at a time; Desfazer only deletes a row THIS click created;
   // focus moves to the element that takes the button's place ("Guardada" after saving, "Guardar" after undoing).
   const [status, setStatus] = React.useState(job.status);
+  const stage: ApplyStage = applyStage({ data: data.state, prepLoading: paid && prep === undefined && data.state === "ok", prepStatus: prep?.prep?.status, appStatus: app?.status ?? status });
+  // "Já te candidataste?": on opening the panel (the listing was opened earlier), or when the person comes back to the App
+  // after opening it here (visibility/focus after leaving). Never twice in a row: an answer after the last opening ends it.
+  const armed = React.useRef(false);
+  const left = React.useRef(false);
+  React.useEffect(() => {
+    const away = () => {
+      if (armed.current) left.current = true;
+    };
+    const back = () => {
+      if (armed.current && left.current && document.visibilityState === "visible") {
+        armed.current = false;
+        left.current = false;
+        setAsking(true);
+      }
+    };
+    const vis = () => (document.visibilityState === "hidden" ? away() : back());
+    document.addEventListener("visibilitychange", vis);
+    window.addEventListener("blur", away);
+    window.addEventListener("focus", back);
+    return () => {
+      document.removeEventListener("visibilitychange", vis);
+      window.removeEventListener("blur", away);
+      window.removeEventListener("focus", back);
+    };
+  }, []);
+  const askRef = React.useRef<HTMLParagraphElement>(null);
+  React.useEffect(() => {
+    if (asking) restoreFocusSoon(() => askRef.current);
+  }, [asking]);
   const [saving, setSaving] = React.useState(false);
   const inFlight = React.useRef(false);
   const savedLinkRef = React.useRef<HTMLAnchorElement>(null);
@@ -258,6 +305,46 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
     } else toast.error(r.error === "free_limit" ? appsCopy.errors.free_limit : c.v2.bar.alertErrors.default);
   };
 
+  // "Sim, candidatei-me" → Candidatada (with the CV used, linked at "Abrir anúncio"), with Desfazer. "Ainda não" → stays,
+  // a task in Hoje 2 days later.
+  const answer = async (applied: boolean) => {
+    if (!app) return;
+    const id = app.id;
+    setAsking(false);
+    if (!applied) {
+      const r = await answerApplied({ id, applied: false }).catch(() => null);
+      if (r?.ok) {
+        setApp((a) => (a ? { ...a, applyAskedAt: new Date().toISOString() } : a));
+        toast(ac.ask.noToast);
+      } else toast.error(ac.error);
+      return;
+    }
+    let token: string | undefined;
+    void run({
+      do: async () => {
+        const r = await answerApplied({ id, applied: true });
+        if (!r.ok) throw new Error(r.error);
+        token = r.undo;
+        setStatus("APPLIED");
+        setApp((a) => (a ? { ...a, status: "APPLIED", applyAskedAt: new Date().toISOString() } : a));
+        onStatus(job.slug, "APPLIED");
+        void celebrate("first-application", null, locale);
+      },
+      undo: async () => {
+        const u = token ? await undoApplyAnswer({ id, token }) : null;
+        if (!u || !u.ok) throw new Error(u ? u.error : "invalid");
+        setStatus("SAVED");
+        setApp((a) => (a ? { ...a, status: "SAVED" } : a));
+        onStatus(job.slug, "SAVED");
+      },
+      message: ac.ask.yesToast,
+      undoneMessage: ac.ask.undone,
+      errorMessage: ac.error,
+      focusAfter: () => applyBtnRef.current,
+    });
+  };
+  const applyBtnRef = React.useRef<HTMLButtonElement>(null);
+
   const copyLink = () => {
     const href = `${window.location.origin}${window.location.pathname}?job=${encodeURIComponent(job.slug)}`;
     void navigator.clipboard
@@ -287,18 +374,9 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
           </p>
         </SheetBody>
         <SheetFooter>
-          <Primary
-            kind="closed"
-            t={t}
-            prepCopy={prepCopy}
-            quotaText=""
-            listingHref={null}
-            billingHref={billingHref}
-            onPrepare={() => undefined}
-            onTrial={() => undefined}
-            onOtherJobs={onClose}
-            usage={undefined}
-          />
+          <Button size="lg" block onClick={onClose}>
+            {t.otherJobs}
+          </Button>
         </SheetFooter>
       </>
     );
@@ -456,18 +534,34 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
       </SheetBody>
 
       <SheetFooter>
-        <Primary
-          kind={kind}
-          t={t}
-          prepCopy={prepCopy}
-          quotaText={quotaText}
-          listingHref={listingHref}
-          billingHref={billingHref}
-          onPrepare={() => setPrepOpen(true)}
-          onTrial={() => setTrialOpen(true)}
-          onOtherJobs={onClose}
-          usage={usage}
-        />
+        {asking && app && shouldAskApplied(app) ? (
+          <div className="flex flex-col gap-2" role="group" aria-labelledby="jp-ask">
+            <p id="jp-ask" ref={askRef} tabIndex={-1} className="v2-label outline-none" aria-live="polite">
+              {ac.ask.question.replace("{title}", job.title)}
+            </p>
+            <div className="flex gap-2">
+              <Button className="flex-1" onClick={() => void answer(true)}>
+                <CircleCheck aria-hidden /> {ac.ask.yes}
+              </Button>
+              <Button variant="secondary" className="flex-1" onClick={() => void answer(false)}>
+                {ac.ask.no}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <ApplyPrimary
+            stage={stage}
+            ac={ac}
+            t={t}
+            quotaText={ai === "ok" || ai === "check" || ai === "retry" ? quotaText : ""}
+            messageOnly={prep?.prep?.kind === "MESSAGE"}
+            statusLabel={appsCopy.status[(app?.status ?? status ?? "SAVED") as keyof typeof appsCopy.status] ?? t.saved}
+            appsHref={appsHref}
+            btnRef={applyBtnRef}
+            onApply={openApply}
+            onOtherJobs={onClose}
+          />
+        )}
         <div className="flex gap-2">
           {canEdit &&
             (status ? (
@@ -481,7 +575,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                 <Bookmark aria-hidden /> {t.save}
               </Button>
             ))}
-          {kind !== "listing" && kind !== "ready" && (
+          {(
             listingHref ? (
               <Button asChild variant="secondary" className="flex-1">
                 <a href={listingHref} target="_blank" rel="noopener">
@@ -494,11 +588,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
               </Button>
             ) : null
           )}
-          {kind === "ready" && canEdit && status !== "APPLIED" && (
-            <Button variant="secondary" className="flex-1" onClick={() => void markApplied()}>
-              {prepCopy.markApplied}
-            </Button>
-          )}
+
           <Menu>
             <MenuTrigger asChild>
               <Button variant="icon" aria-label={t.more}>
@@ -512,7 +602,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
               <MenuItem icon={<Link2 />} onSelect={copyLink}>
                 {t.copyLink}
               </MenuItem>
-              {canEdit && status !== "APPLIED" && kind !== "ready" && (
+              {canEdit && stage !== "applied" && (
                 <MenuItem icon={<CircleCheck />} onSelect={() => void markApplied()}>
                   {prepCopy.markApplied}
                 </MenuItem>
@@ -522,47 +612,79 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
         </div>
       </SheetFooter>
 
-      {paid && prep && prep.paid && (
-        <PrepDialog
-          open={prepOpen}
-          onOpenChange={setPrepOpen}
-          c={prepCopy}
-          jobRef={job.slug}
-          versions={prep.versions}
-          onDone={() => void reload()}
+      {detail && (
+        <ApplyDialog
+          key={applyKey}
+          open={applyOpen}
+          onOpenChange={setApplyOpen}
+          startAt={(stage === "preparing" ? "progress" : stage === "review" ? "review" : "choose") as ApplyStep}
+          job={{ slug: job.slug, title: job.title, company: job.company }}
+          detail={detail}
+          t={ac}
+          prepCopy={prepCopy}
+          locale={locale}
+          ai={ai}
+          quotaText={quotaText}
+          prep={prep}
+          cvs={applyData?.cvs ?? []}
+          sourceLabels={CV_V2_COPY[l].source}
+          cvBase={cvBase}
+          profileHref={appPath(l, "/profile")}
+          onUpgrade={() => {
+            setApplyOpen(false);
+            if (trialAvailable) setTrialOpen(true);
+            else nav.push(billingHref);
+          }}
+          onRequested={() => void reload()}
+          onOpened={(a) => {
+            setApp((cur) => ({ id: a.id, status: cur?.status ?? a.status, cvVersionId: a.cvVersionId ?? cur?.cvVersionId ?? null, listingOpenedAt: a.listingOpenedAt, applyAskedAt: cur?.applyAskedAt ?? null }));
+            if (!status) {
+              setStatus("SAVED");
+              onStatus(job.slug, "SAVED");
+            }
+            armed.current = true;
+            left.current = false;
+          }}
+          onMarkApplied={() => {
+            setApplyOpen(false);
+            void markApplied();
+          }}
+          freeLimit={appsCopy.errors.free_limit}
         />
       )}
-      {!paid && trialAvailable && <TrialDialog open={trialOpen} onOpenChange={setTrialOpen} t={t.trial} errors={trialErrors} />}
+      {trialAvailable && <TrialDialog open={trialOpen} onOpenChange={setTrialOpen} t={t.trial} errors={trialErrors} />}
     </>
   );
 }
 
-/** The footer's one primary action and its caption (`primaryState`). */
-function Primary({
-  kind,
+/**
+ * The footer's one primary (APP-552): "Candidatar" (no star: the AI is one of the options inside), with what is under way;
+ * the role's state once applied; "Ver outras vagas" when it closed.
+ */
+function ApplyPrimary({
+  stage,
+  ac,
   t,
-  prepCopy,
   quotaText,
-  listingHref,
-  billingHref,
-  onPrepare,
-  onTrial,
+  messageOnly,
+  statusLabel,
+  appsHref,
+  btnRef,
+  onApply,
   onOtherJobs,
-  usage,
 }: {
-  kind: ReturnType<typeof primaryState>;
+  stage: ApplyStage;
+  ac: (typeof APPLY_V2_COPY)["en"];
   t: C["v2"]["panel"];
-  prepCopy: PrepC;
   quotaText: string;
-  listingHref: string | null;
-  billingHref: string;
-  onPrepare: () => void;
-  onTrial: () => void;
+  messageOnly: boolean;
+  statusLabel: string;
+  appsHref: string;
+  btnRef: React.Ref<HTMLButtonElement>;
+  onApply: () => void;
   onOtherJobs: () => void;
-  usage: { left: number; limit: number; trial: boolean } | undefined;
 }) {
-  const icon = <Sparkles aria-hidden />;
-  switch (kind) {
+  switch (stage) {
     case "error":
       // QA I1: no primary while the data failed; the body offers "Tentar outra vez".
       return null;
@@ -573,82 +695,31 @@ function Primary({
         </Button>
       );
     case "loading":
-      // Keeps the footer's height while the preparation state loads (no jump when the button arrives).
+      // Keeps the footer's height while the state loads (no jump when the button arrives).
       return <div className="h-12" aria-hidden />;
-    case "prepare":
-    case "check":
-    case "retry":
+    case "applied":
+      return (
+        <Button asChild size="lg" block variant="secondary">
+          <Link href={appsHref}>
+            <CircleCheck aria-hidden /> {statusLabel} · {ac.appliedView}
+          </Link>
+        </Button>
+      );
+    default: {
+      const caption = stage === "preparing" ? ac.preparingCaption : stage === "review" ? (messageOnly ? ac.reviewCaptionMessage : ac.reviewCaption) : quotaText;
       return (
         <div className="flex flex-col gap-1.5">
-          <Button size="lg" block onClick={onPrepare}>
-            {icon} {prepCopy.cta}
+          <Button ref={btnRef} size="lg" block onClick={onApply}>
+            {ac.cta}
           </Button>
-          <p className="v2-caption num text-center">{kind === "check" ? `${prepCopy.checkFirst} · ${quotaText}` : kind === "retry" ? t.failed : quotaText}</p>
+          {caption && (
+            <p className="v2-caption num text-center" role={stage === "preparing" ? "status" : undefined}>
+              {caption}
+            </p>
+          )}
         </div>
       );
-    case "running":
-      return (
-        // QA M1: one message only; the preparation section says what happens (role=status there).
-        <Button size="lg" block loading loadingLabel={t.running}>
-          {icon} {t.running}
-        </Button>
-      );
-    case "ready":
-      return listingHref ? (
-        <div className="flex flex-col gap-1.5">
-          <Button asChild size="lg" block>
-            <a href={listingHref} target="_blank" rel="noopener">
-              <ExternalLink aria-hidden /> {t.applyListing}
-            </a>
-          </Button>
-          <p className="v2-caption text-center">{t.readyCaption}</p>
-        </div>
-      ) : (
-        <Button size="lg" block loading>
-          <ExternalLink aria-hidden /> {t.applyListing}
-        </Button>
-      );
-    case "no":
-      return (
-        <Button size="lg" block disabledReason={prepCopy.notEligible}>
-          {icon} {prepCopy.cta}
-        </Button>
-      );
-    case "quota":
-      return (
-        <Button size="lg" block disabledReason={(usage?.trial ? prepCopy.noneTrial : prepCopy.none).replace("{limit}", String(usage?.limit ?? 10))}>
-          {icon} {prepCopy.cta}
-        </Button>
-      );
-    case "trial":
-      return (
-        <Button size="lg" block onClick={onTrial}>
-          {icon} {t.trialCta}
-        </Button>
-      );
-    case "pro":
-      return (
-        <div className="flex flex-col gap-1.5">
-          <Button asChild size="lg" block>
-            <Link href={billingHref}>
-              {icon} {t.seePro}
-            </Link>
-          </Button>
-          <p className="v2-caption text-center">{prepCopy.locked.body}</p>
-        </div>
-      );
-    case "listing":
-      return listingHref ? (
-        <Button asChild size="lg" block>
-          <a href={listingHref} target="_blank" rel="noopener">
-            <ExternalLink aria-hidden /> {t.applyListing}
-          </a>
-        </Button>
-      ) : (
-        <Button size="lg" block loading>
-          <ExternalLink aria-hidden /> {t.applyListing}
-        </Button>
-      );
+    }
   }
 }
 

@@ -28,6 +28,9 @@ import { intlLocale } from "@/lib/app/money";
 import { fmtDate, fmtMoney, fmtTime } from "@/lib/app/format";
 import { dayPart, daysBetween, eventInProgress, isLiveEvent, localHour, nextLiveEvent, pickTasks, stateLine, type TodayTask } from "@/lib/app/today-tasks";
 import type { TodayData } from "@/components/app/v2/screens/today/today-screen";
+import { applyReminderDue } from "@/lib/app/apply-flow";
+import { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
+import { loadJobDetail } from "@/lib/app/job-detail";
 import type { getEntitlement } from "@/lib/app/entitlements";
 
 const DAY = 86_400_000;
@@ -161,11 +164,33 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
     });
   }
 
+  // 3b. APP-552 · "Ainda não" to "Já te candidataste?" 2 days ago: once per role, gone when the role closes.
+  const later = apps.filter((a) => a.jobSlug && applyReminderDue(a, now)).slice(0, 5);
+  const laterRefs = new Set(later.map((a) => a.jobSlug));
+  if (later.length) {
+    const ac = APPLY_V2_COPY[l];
+    const open = await Promise.all(later.map((a) => loadJobDetail(a.jobSlug!, l, { early: ent.paid }).then((d) => !!d).catch(() => false)));
+    later.forEach((a, i) => {
+      if (!open[i]) return;
+      const opened = a.listingOpenedAt ?? a.applyLaterAt!;
+      tasks.push({
+        id: `later-${a.id}`,
+        kind: "applyLater",
+        at: a.applyLaterAt!.toISOString(),
+        title: fill(ac.today.title, { title: a.title }),
+        meta: fill(ac.today.meta, { company: a.company ?? "—", n: Math.max(1, daysBetween(todayIn(tz, opened), today)) }),
+        action: ac.today.open,
+        href: jobHref(a.jobSlug!),
+        applyLater: { appId: a.id, applied: ac.today.applied, drop: ac.today.drop, appliedToast: ac.today.appliedToast, dropToast: ac.today.dropToast, undone: ac.today.undone, error: ac.error },
+      });
+    });
+  }
+
   // 4. AI preparation ready and not applied yet (no application past SAVED for that job).
   const movedOn = new Set(apps.filter((a) => a.jobSlug && a.status !== "SAVED").map((a) => a.jobSlug));
   const seen = new Set<string>();
   for (const p of preps) {
-    if (movedOn.has(p.jobRef) || seen.has(p.jobRef)) continue;
+    if (movedOn.has(p.jobRef) || seen.has(p.jobRef) || laterRefs.has(p.jobRef)) continue;
     seen.add(p.jobRef);
     tasks.push({
       id: `prep-${p.id}`,

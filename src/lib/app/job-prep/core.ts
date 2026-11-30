@@ -17,6 +17,10 @@ export const JOB_PREP_COUNTED: JobPrepStatus[] = ["QUEUED", "RUNNING", "READY"];
 export const MESSAGE_MAX_CHARS = 1500;
 export const NOTE_MAX_CHARS = 300;
 export const MAX_ATTEMPTS = 3;
+/** APP-552 · kinds of preparation: the CV and the message (null in the database), or only the message (the person's own CV). */
+export const JOB_PREP_KINDS = ["FULL", "MESSAGE"] as const;
+export type JobPrepKind = (typeof JOB_PREP_KINDS)[number];
+export const prepKind = (k: string | null | undefined): JobPrepKind => (k === "MESSAGE" ? "MESSAGE" : "FULL");
 
 /** Pedro, 2026-11-25: Pro (paid or offered) 10 a week, the free week 2 in total, free plan none. */
 export function jobPrepAllowance(plan: { paid: boolean; trial: boolean }, used: { week: number; trial: number }) {
@@ -71,11 +75,25 @@ const PLACEHOLDER_RE = /\[[^\]]*\]|\bTBD\b|\bTODO\b|\bXX+\b|\{\{|lorem ipsum/i;
  * Blocking checks. CV: the CV AI review rules (no new employer, title, date, number, link, skill or placeholder). Message: not
  * empty, no link or placeholder, and every number must already be in the CV or in the job ad.
  */
-export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string): JobPrepValidation {
+export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, opts: { messageOnly?: boolean } = {}): JobPrepValidation {
   const parsed = jobPrepOutputSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, issues: ["schema"], injection: false };
   const out = parsed.data;
   const issues = new Set<JobPrepIssue>();
+  // APP-552 · message only: the person keeps their CV exactly as it is, so whatever came back for the CV is ignored (only
+  // a sign of instructions in it still blocks the answer); the message gets every check.
+  if (opts.messageOnly) {
+    if (out.injectionSuspected) return { ok: false, issues: ["injection"], injection: true };
+    const message = out.message.trim();
+    if (INJECTION_RE.test(message)) return { ok: false, issues: ["injection"], injection: true };
+    if (!message) issues.add("message_empty");
+    if (URL_RE.test(message)) issues.add("message_link");
+    if (PLACEHOLDER_RE.test(message)) issues.add("placeholder");
+    const known = new Set([...numbersIn(JSON.stringify(source)), ...numbersIn(jobText)]);
+    if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
+    if (issues.size) return { ok: false, issues: [...issues], injection: false };
+    return { ok: true, cv: source, message, notes: out.notes };
+  }
   if (out.bullets.length !== source.experience.length || out.bullets.some((b, i) => b.length === 0 && (source.experience[i]?.bullets.length ?? 0) > 0)) {
     issues.add("bullets_shape");
   }

@@ -23,6 +23,9 @@ HOW TO WRITE THE MESSAGE
   availability or a simple next step only if the CV or the note says so.
 - Use the person's note only when it is consistent with the CV.
 
+MODE (APP-552): each item has `mode`. "message" = the person applies with their own CV: return headline, summary, skills and
+bullets exactly as in `cv`, and put the work in the message and notes. "full" = tailor the CV and write the message.
+
 Follow every rule in `instructions.rules`. Output exactly the shape in `instructions.output`:
 {"headline":"...","summary":"...","skills":["..."],"bullets":[["...","..."]],"message":"...","notes":["..."],"injectionSuspected":false}
 `bullets` has one list per role, in the same order as `cv.experience`. Valid JSON only, no markdown fences.

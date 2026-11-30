@@ -203,7 +203,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
   en: {
     title: "Jobs",
     intro: "Remote roles on SOJI and at tech companies and startups. Open one to see it and prepare your CV and message with AI.",
-    introAll: "AI roles on SOJI, tech and startup roles, and jobs around the world. Open one to see it and prepare your CV and message with AI.",
+    introAll: "AI roles on SOJI, tech and startup roles, and jobs around the world. Open one to apply with a CV you have or one the AI tailors to the role.",
     search: "Search title or company…",
     filter: { all: "All", ok: "You can apply", check: "Check first", no: "Not eligible", new: "New this week", match: "For you", tech: "Tech & Startups", prepared: "Prepared" },
     prep: { ready: "CV + message ready", running: "Preparing…" },
@@ -271,7 +271,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       more: "Show {n} more",
       empty: {
         saved: { title: "You have not saved any roles yet", body: "Tap Save on a role and it shows up here and in Applications, with a reminder to apply.", cta: "See roles for you" },
-        prepared: { title: "No prepared roles yet", body: "Open a role and prepare your CV and message with AI. It shows up here when it is ready.", cta: "See roles for you" },
+        prepared: { title: "No prepared roles yet", body: "Open a role, tap Apply and pick the CV tailored to the role. It shows up here when it is ready.", cta: "See roles for you" },
         search: { title: "No role matches “{q}”", body: "Check the spelling or try a shorter word.", cta: "Clear search" },
         none: { title: "No role matches this search", body: "Try another word, or clear the filters to see every open role.", cta: "Clear filters" },
         "foryou-soji": { title: "No AI role fits your profile yet", body: "New ones come in every week. Meanwhile, see every AI role.", cta: "See all AI roles" },
@@ -382,7 +382,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
   pt: {
     title: "Vagas",
     intro: "Vagas remotas da SOJI e de empresas tech e startups. Abre uma para a ver e preparar o CV e a mensagem com IA.",
-    introAll: "Vagas IA da SOJI, de empresas tech e startups e pelo mundo. Abre uma para a ver e preparar o CV e a mensagem com IA.",
+    introAll: "Vagas IA da SOJI, de empresas tech e startups e pelo mundo. Abre uma para te candidatares com um CV que já tens ou ajustado pela IA.",
     search: "Procurar título ou empresa…",
     filter: { all: "Todas", ok: "Podes candidatar-te", check: "Confirma primeiro", no: "Não elegível", new: "Novas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
     prep: { ready: "CV + mensagem prontos", running: "A preparar…" },
@@ -450,7 +450,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       more: "Mostrar mais {n}",
       empty: {
         saved: { title: "Ainda não guardaste vagas", body: "Toca em Guardar numa vaga e ela aparece aqui e em Candidaturas, com lembrete para te candidatares.", cta: "Ver vagas para ti" },
-        prepared: { title: "Ainda não preparaste vagas", body: "Abre uma vaga e prepara o CV e a mensagem com IA. Aparece aqui quando estiver pronta.", cta: "Ver vagas para ti" },
+        prepared: { title: "Ainda não preparaste vagas", body: "Abre uma vaga, carrega em Candidatar e escolhe o CV personalizado. Aparece aqui quando estiver pronta.", cta: "Ver vagas para ti" },
         search: { title: "Nenhuma vaga com «{q}»", body: "Confirma a ortografia ou experimenta uma palavra mais curta.", cta: "Limpar pesquisa" },
         none: { title: "Nenhuma vaga com esta pesquisa", body: "Experimenta outra palavra ou limpa os filtros para veres todas as vagas abertas.", cta: "Limpar filtros" },
         "foryou-soji": { title: "Ainda não há vagas IA para o teu perfil", body: "Entram vagas novas todas as semanas. Entretanto, vê todas as vagas IA.", cta: "Ver todas as vagas IA" },
@@ -561,7 +561,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
   es: {
     title: "Ofertas",
     intro: "Ofertas remotas de SOJI y de empresas tech y startups. Abre una para verla y preparar el CV y el mensaje con IA.",
-    introAll: "Empleos IA de SOJI, de empresas tech y startups y por el mundo. Abre uno para verlo y preparar el CV y el mensaje con IA.",
+    introAll: "Empleos IA de SOJI, de empresas tech y startups y por el mundo. Abre uno para postularte con un CV que ya tienes o uno ajustado por la IA.",
     search: "Buscar título o empresa…",
     filter: { all: "Todas", ok: "Puedes presentarte", check: "Revisa primero", no: "No elegible", new: "Nuevas esta semana", match: "Para ti", tech: "Tech & Startups", prepared: "Preparadas" },
     prep: { ready: "CV + mensaje listos", running: "Preparando…" },
@@ -629,7 +629,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
       more: "Mostrar {n} más",
       empty: {
         saved: { title: "Aún no has guardado ofertas", body: "Toca Guardar en una oferta y aparece aquí y en Candidaturas, con un recordatorio para presentarte.", cta: "Ver ofertas para ti" },
-        prepared: { title: "Aún no has preparado ofertas", body: "Abre una oferta y prepara el CV y el mensaje con IA. Aparece aquí cuando esté lista.", cta: "Ver ofertas para ti" },
+        prepared: { title: "Aún no has preparado ofertas", body: "Abre una oferta, pulsa Postularme y elige el CV personalizado. Aparece aquí cuando esté lista.", cta: "Ver ofertas para ti" },
         search: { title: "Ninguna oferta con «{q}»", body: "Revisa la ortografía o prueba una palabra más corta.", cta: "Borrar búsqueda" },
         none: { title: "Ninguna oferta con esta búsqueda", body: "Prueba otra palabra o borra los filtros para ver todas las ofertas abiertas.", cta: "Borrar filtros" },
         "foryou-soji": { title: "Aún no hay empleos IA para tu perfil", body: "Entran empleos nuevos cada semana. Mientras tanto, mira todos los empleos IA.", cta: "Ver todos los empleos IA" },

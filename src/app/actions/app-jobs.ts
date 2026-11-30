@@ -1,6 +1,7 @@
 "use server";
 
 import { jobPrepState } from "./app-job-prep";
+import { loadApplyData, type ApplyData } from "@/lib/app/apply-data";
 
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale } from "@/lib/app/copy";
@@ -39,6 +40,8 @@ export type JobPanelData = {
   hints?: string[];
   /** APP-551 QA R2-M6: the level hint among `hints`, so the panel can leave it out when "Não conta como compatível" says it. */
   levelHint?: string;
+  /** APP-552: the person's CVs and the role's application, for "Candidatar" (open roles only). */
+  apply?: ApplyData;
 };
 
 export async function jobPanelData(locale: string, slug: string, opts: { prep: boolean }): Promise<JobPanelData> {
@@ -46,7 +49,7 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
   if (!account || typeof slug !== "string" || slug.length > 200) return { detail: null, closed: null, missing: true, prep: undefined };
   const view = await loadJobPanel(slug, appLocale(locale), { early: ent.paid });
   const detail = "detail" in view ? view.detail : null;
-  const [prep, profile] = await Promise.all([
+  const [prep, profile, apply] = await Promise.all([
     detail && opts.prep ? jobPrepState(slug) : Promise.resolve(undefined),
     detail
       ? appDb().proProfile.findUnique({
@@ -54,9 +57,10 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
           select: { experience: true, equipment: true, educationLevel: true, schedules: true, startWhen: true, noticePeriod: true, hoursPerWeek: true, seniority: true, inclusiveHints: true, minPay: true },
         })
       : Promise.resolve(null),
+    detail ? loadApplyData(account, ent, slug) : Promise.resolve(undefined),
   ]);
   const h = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : { texts: [] as string[], level: undefined };
-  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level };
+  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply };
 }
 
 /**

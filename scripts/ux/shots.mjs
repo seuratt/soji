@@ -38,6 +38,7 @@
  *   --storage "soji.apps.view.=board"   (APP-520) localStorage preferences for the run: every key starting with the
  *                           prefix reads as the value (per-account keys such as the Lista/Quadro choice); comma separated
  *   --tag board             (APP-520) added to the file names, so a run with --storage does not overwrite the plain one
+ *   --click "<sel>||<sel>"  (APP-552) Playwright selectors clicked in order after the load (dialogs, steps); use with --tag
  */
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
@@ -112,6 +113,8 @@ const storagePrefs = String(args.storage || "")
   .filter((kv) => kv.length === 2 && kv[0])
   .map(([k, v]) => [k.trim(), v.trim()]);
 const tag = typeof args.tag === "string" && /^[a-z0-9-]{1,20}$/.test(args.tag) ? args.tag : null;
+// APP-552: Playwright selectors clicked in order after the page loads ("||" between them), to capture dialogs and steps.
+const clicks = typeof args.click === "string" ? args.click.split("||").map((x) => x.trim()).filter(Boolean) : [];
 const variants = args.variants
   ? String(args.variants).split(",").map((v) => {
       const [w, theme] = v.split("-");
@@ -323,11 +326,15 @@ try {
       for (const route of routes) {
         const url = withUi(route);
         const file = `${key}_${slug(route)}${tag ? `_${tag}` : ""}_${v.w}_${v.theme}.png`;
-        const cap = { account: key, route, url, width: v.w, theme: v.theme, file, path: path.join(outDir, file) };
+        const cap = { account: key, route, url, width: v.w, theme: v.theme, file, path: path.join(outDir, file), tag: tag ?? undefined, clicks: clicks.length ? clicks : undefined };
         try {
           const res = await page.goto(url, { waitUntil: "networkidle", timeout: 90_000 });
           cap.status = res?.status() ?? null;
           await page.waitForTimeout(500);
+          for (const sel of clicks) {
+            await page.locator(sel).first().click({ timeout: 30_000 });
+            await page.waitForTimeout(900);
+          }
           Object.assign(cap, await page.evaluate(pageChecks, { ignore: ignoreSelector, scopeMain }));
           let axe = new AxeBuilder({ page }).withTags(AXE_TAGS);
           if (scopeMain) axe = axe.include("#app-main");
@@ -380,7 +387,7 @@ function mergeReport(file, run) {
   } catch {
     prev = null;
   }
-  const key = (c) => `${c.account} ${c.route} ${c.width} ${c.theme}`;
+  const key = (c) => `${c.account} ${c.route} ${c.tag ?? ""} ${c.width} ${c.theme}`;
   const mine = new Set(run.captures.map(key));
   const kept = (prev?.captures ?? []).filter((c) => !mine.has(key(c)));
   const { captures: _c, runs: _r, ...meta } = run;

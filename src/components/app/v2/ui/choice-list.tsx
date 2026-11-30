@@ -18,7 +18,21 @@ import { cn } from "@/lib/utils";
  * - Selected: brand border + brand-soft background + a check box/radio dot on the left. Hover and pressed follow the
  *   library layers (`--v2-layer-hover` / `--v2-layer-press`). Motion only through tokens.
  */
-export type ChoiceOption = { value: string; label: React.ReactNode; description?: React.ReactNode };
+export type ChoiceOption = {
+  value: string;
+  label: React.ReactNode;
+  description?: React.ReactNode;
+  /**
+   * APP-552: this answer cannot be chosen now, and why (visible under the label, read by the screen reader). The row stays
+   * focusable with `aria-disabled="true"`; clicking or pressing it does nothing. Never a silent grey row.
+   */
+  disabledReason?: string;
+};
+
+/** Pure (exported for tests): the row a single list selects after an arrow/Home/End key, skipping unavailable rows. */
+export function choiceSelectable(options: Pick<ChoiceOption, "disabledReason">[], to: number | null): boolean {
+  return to != null && !!options[to] && !options[to]!.disabledReason;
+}
 
 type Common = {
   options: ChoiceOption[];
@@ -67,7 +81,8 @@ export function ChoiceList(props: ChoiceListProps) {
         <div role="group" aria-label={props.labelledBy ? undefined : props.label} aria-labelledby={props.labelledBy} className="v2-choice-list">
           {options.map((o) => {
             const on = value.includes(o.value);
-            const blocked = !on && full;
+            const blocked = (!on && full) || !!o.disabledReason;
+            const why = o.disabledReason ? `${id}-why-${o.value}` : blocked && maxReason ? reasonId : undefined;
             return (
               <button
                 key={o.value}
@@ -75,10 +90,11 @@ export function ChoiceList(props: ChoiceListProps) {
                 role="checkbox"
                 aria-checked={on}
                 aria-disabled={blocked || undefined}
-                aria-describedby={blocked && maxReason ? reasonId : undefined}
+                aria-describedby={blocked ? why : undefined}
                 data-on={on ? "" : undefined}
                 className="v2-choice-row"
                 onClick={() => {
+                  if (o.disabledReason) return;
                   const next = toggleChoice(value, o.value, max);
                   if (next) onChange(next);
                 }}
@@ -89,6 +105,11 @@ export function ChoiceList(props: ChoiceListProps) {
                 <span className="v2-choice-text">
                   <span className="v2-choice-label">{o.label}</span>
                   {o.description ? <span className="v2-choice-desc">{o.description}</span> : null}
+                  {o.disabledReason ? (
+                    <span className="v2-choice-desc" id={`${id}-why-${o.value}`}>
+                      {o.disabledReason}
+                    </span>
+                  ) : null}
                 </span>
               </button>
             );
@@ -117,12 +138,14 @@ export function ChoiceList(props: ChoiceListProps) {
         const to = choiceStep(e.key, from < 0 ? sel : from, options.length);
         if (to == null) return;
         e.preventDefault();
-        onChange(options[to]!.value);
+        // An unavailable row takes the focus (its reason is read) but is never selected.
+        if (choiceSelectable(options, to)) onChange(options[to]!.value);
         refs.current[to]?.focus();
       }}
     >
       {options.map((o, i) => {
         const on = o.value === value;
+        const why = o.disabledReason ? `${id}-why-${o.value}` : undefined;
         return (
           <button
             key={o.value}
@@ -132,15 +155,22 @@ export function ChoiceList(props: ChoiceListProps) {
             type="button"
             role="radio"
             aria-checked={on}
+            aria-disabled={o.disabledReason ? true : undefined}
+            aria-describedby={why}
             tabIndex={i === sel ? 0 : -1}
             data-on={on ? "" : undefined}
             className="v2-choice-row"
-            onClick={() => onChange(o.value)}
+            onClick={() => !o.disabledReason && onChange(o.value)}
           >
             <span className="v2-choice-mark v2-choice-mark--radio" aria-hidden="true" />
             <span className="v2-choice-text">
               <span className="v2-choice-label">{o.label}</span>
               {o.description ? <span className="v2-choice-desc">{o.description}</span> : null}
+              {o.disabledReason ? (
+                <span className="v2-choice-desc" id={why}>
+                  {o.disabledReason}
+                </span>
+              ) : null}
             </span>
           </button>
         );

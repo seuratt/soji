@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { AlarmClock, Bookmark, CalendarClock, Clock, FileCheck, ListChecks, Send, Sparkles, UserRoundCheck } from "lucide-react";
+import { AlarmClock, Bookmark, CalendarClock, CircleCheck, CircleX, Clock, Ellipsis, FileCheck, Hourglass, ListChecks, Send, Sparkles, UserRoundCheck } from "lucide-react";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/app/v2/ui/menu";
+import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
+import { useLayersCopy } from "@/components/app/v2/hooks/use-layers-copy";
+import { resolveApplyReminder, undoApplyAnswer } from "@/app/actions/app-apply";
 import { Banner } from "@/components/app/v2/ui/banner";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
 import { StatStrip, type StatItem } from "@/components/app/v2/ui/stat-strip";
@@ -67,6 +71,7 @@ const ICON: Record<TodayTaskKind, { icon: React.ReactNode; tone: "neutral" | "br
   event: { icon: <CalendarClock />, tone: "brand" },
   reminder: { icon: <AlarmClock />, tone: "neutral" },
   followup: { icon: <Send />, tone: "warn" },
+  applyLater: { icon: <Hourglass />, tone: "warn" },
   prep: { icon: <Sparkles />, tone: "brand" },
   hours: { icon: <Clock />, tone: "neutral" },
   picks: { icon: <ListChecks />, tone: "brand" },
@@ -97,6 +102,30 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
   const { stats, todo, tasks, locale } = data;
   const shown = expanded ? tasks : tasks.slice(0, TODAY_TASKS_MAX);
   const more = tasks.length > TODAY_TASKS_MAX;
+  // APP-552 · reminder rows acted on here leave the list at once (Desfazer brings them back).
+  const [gone, setGone] = React.useState<string[]>([]);
+  const run = useUndoable();
+  const layers = useLayersCopy();
+  const resolve = (task: TodayTask, action: "applied" | "drop") => {
+    const a = task.applyLater!;
+    let token: string | undefined;
+    void run({
+      do: async () => {
+        const r = await resolveApplyReminder({ id: a.appId, action });
+        if (!r.ok) throw new Error(r.error);
+        token = r.undo;
+        setGone((g) => [...g, task.id]);
+      },
+      undo: async () => {
+        const u = token ? await undoApplyAnswer({ id: a.appId, token, reminder: true }) : null;
+        if (!u || !u.ok) throw new Error("undo");
+        setGone((g) => g.filter((x) => x !== task.id));
+      },
+      message: action === "applied" ? a.appliedToast : a.dropToast,
+      undoneMessage: a.undone,
+      errorMessage: a.error,
+    });
+  };
 
   const items: StatItem[] = !stats ? [] : [
     { label: stats.active.label, value: stats.active.value, sub: stats.active.sub, href: stats.active.href },
@@ -128,7 +157,7 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
       >
         {tasks.length ? (
           <List id={listId} className="v2-stagger">
-            {shown.map((task) => {
+            {shown.filter((task) => !gone.includes(task.id)).map((task) => {
               const ic = ICON[task.kind];
               return (
                 <Row
@@ -138,6 +167,25 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
                   meta={task.meta}
                   actionLabel={task.action}
                   chevron
+                  hoverActions={
+                    task.applyLater ? (
+                      <Menu>
+                        <MenuTrigger asChild>
+                          <Button variant="icon" aria-label={`${layers.moreActions} · ${task.title}`}>
+                            <Ellipsis aria-hidden />
+                          </Button>
+                        </MenuTrigger>
+                        <MenuContent>
+                          <MenuItem icon={<CircleCheck />} onSelect={() => resolve(task, "applied")}>
+                            {task.applyLater.applied}
+                          </MenuItem>
+                          <MenuItem icon={<CircleX />} onSelect={() => resolve(task, "drop")}>
+                            {task.applyLater.drop}
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
+                    ) : undefined
+                  }
                   {...(task.href ? { href: task.href } : { onClick: () => openCapture("horas") })}
                 />
               );

@@ -7,12 +7,12 @@ import { getAppSettings } from "@/lib/app/settings";
 import { jobPrepFor, jobPrepUsage, prepSourceVersions, requestJobPrep, runJobPrep, type JobPrepError } from "@/lib/app/job-prep/service";
 
 /** "Prepare CV and message with AI" from the job panel (audit 2026-11-25 step 4). Runs right after the response (API worker). */
-export async function prepareForJob(input: { jobRef: string; versionId?: string | null; note?: string | null; consent: boolean }): Promise<{ ok: true; id: string } | { ok: false; error: JobPrepError | "signed_out" }> {
+export async function prepareForJob(input: { jobRef: string; versionId?: string | null; note?: string | null; consent: boolean; kind?: "FULL" | "MESSAGE" }): Promise<{ ok: true; id: string } | { ok: false; error: JobPrepError | "signed_out" }> {
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
   if (!ent.paid || ent.readOnly) return { ok: false, error: "quota" };
   if (!input.consent || typeof input.jobRef !== "string" || input.jobRef.length > 200) return { ok: false, error: "invalid" };
-  const r = await requestJobPrep(account, ent, { jobRef: input.jobRef, versionId: input.versionId ?? null, note: input.note ?? null }, new Date());
+  const r = await requestJobPrep(account, ent, { jobRef: input.jobRef, versionId: input.versionId ?? null, note: input.note ?? null, kind: input.kind === "MESSAGE" ? "MESSAGE" : "FULL" }, new Date());
   if (!r.ok) return r;
   if (!r.existing) after(() => runJobPrep(r.id).catch(() => undefined));
   revalidatePath("/[locale]/app", "layout");

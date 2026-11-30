@@ -23,7 +23,8 @@ Rules for the message:
 - At most 120 words, in messageLanguage, ready to paste into an application form or an e-mail to the company. No subject line, no signature placeholders.
 - Say why this person fits this role using only facts from the CV; you may name the role and the company. No links, no numbers that are not in the CV or the ad.
 - If the person added a note, use it only when it is consistent with the CV.
-notes: at most 6 short, practical tips in messageLanguage about gaps between the CV and the ad. Never promise results.`;
+notes: at most 6 short, practical tips in messageLanguage about gaps between the CV and the ad. Never promise results.
+mode: "full" = the CV and the message. "message" = the person applies with their CV as it is: return headline, summary, skills and bullets unchanged from the CV, and put the work in the message and notes.`;
 
 export type JobPrepInput = {
   doc: CvDoc;
@@ -31,6 +32,8 @@ export type JobPrepInput = {
   messageLanguage: string;
   job: { title: string; company: string; text: string };
   note: string | null;
+  /** APP-552: "message" = only the message (the CV fields come back unchanged). */
+  mode?: "full" | "message";
 };
 export type JobPrepCall =
   | { ok: true; output: unknown; model: string; inputTokens: number; outputTokens: number }
@@ -44,6 +47,7 @@ export async function callJobPrep(input: JobPrepInput): Promise<JobPrepCall> {
   if (!jobPrepConfigured()) return { ok: false, retry: true, error: "no_api_key", ...base };
   client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 4 * 60_000 });
   const user = JSON.stringify({
+    mode: input.mode ?? "full",
     docLanguage: input.docLanguage,
     messageLanguage: input.messageLanguage,
     note: input.note,

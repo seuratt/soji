@@ -127,9 +127,39 @@ function mergeCodes(rows: { code: string; n: number }[]) {
 export type WorldFacets = { mode: Record<string, number>; country: { code: string; n: number }[]; area: Record<string, number>; region: Record<string, number>; visa: number; salary: number; days: Record<OfficeDayBucket, number> };
 let facetCache: { at: number; v: WorldFacets } | null = null;
 
+/**
+ * Snapshots: on the VPS store (millions of rows) the filter counts, visa countries and last check are whole-table scans of
+ * 10 s or more each. Run from a page they held every pool connection and the page failed (2026-11-30, /jobs/worldwide 404).
+ * There, scripts/world-snapshots.ts computes them every 10 minutes into WorldCrawlState rows `snap:<name>`; pages only read
+ * that row (one primary-key lookup) and never compute. A missing or unreadable snapshot gives the fallback, never an error.
+ */
+const snapMem = new Map<string, { at: number; v: unknown }>();
+export async function readSnapshot<T>(name: string, fallback: T): Promise<T> {
+  const mem = snapMem.get(name);
+  if (mem && Date.now() - mem.at < 60_000) return mem.v as T;
+  try {
+    const row = await wdb().worldCrawlState.findUnique({ where: { source: `snap:${name}` }, select: { data: true } });
+    if (row?.data) {
+      const v = JSON.parse(row.data) as T;
+      snapMem.set(name, { at: Date.now(), v });
+      return v;
+    }
+  } catch (e) {
+    console.error("[world] snapshot read failed", name, e instanceof Error ? e.message.slice(0, 120) : "error");
+  }
+  return mem ? (mem.v as T) : fallback;
+}
+export async function writeSnapshot(name: string, v: unknown) {
+  const data = JSON.stringify(v);
+  await wdb().worldCrawlState.upsert({ where: { source: `snap:${name}` }, create: { source: `snap:${name}`, data, lastRunAt: new Date() }, update: { data, lastRunAt: new Date() } });
+  snapMem.set(name, { at: Date.now(), v: JSON.parse(data) });
+}
+export const EMPTY_FACETS: WorldFacets = { mode: { remote: 0, hybrid: 0, onsite: 0 }, country: [], area: {}, region: {}, visa: 0, salary: 0, days: { "1-2": 0, "3": 0, "4+": 0 } };
+
 let facetRefresh: Promise<WorldFacets> | null = null;
 /** Facet counts, served from the last value and refreshed in the background when older than 10 minutes. */
 export async function worldFacetCounts(): Promise<WorldFacets> {
+  if (worldOnVps()) return readSnapshot("facets", EMPTY_FACETS);
   if (facetCache) {
     if (Date.now() - facetCache.at > 600_000 && !facetRefresh) facetRefresh = computeFacets().finally(() => { facetRefresh = null; });
     return facetCache.v;
@@ -139,7 +169,7 @@ export async function worldFacetCounts(): Promise<WorldFacets> {
 }
 
 /** Open roles per work mode, country (top 60), area and region, for the filter menus. */
-async function computeFacets(): Promise<WorldFacets> {
+export async function computeFacets(): Promise<WorldFacets> {
   const db = wdb();
   const where = { closedAt: null };
   const [modes, countries, areas, regionRows, visa, salary, dayRows] = await Promise.all([
@@ -173,10 +203,18 @@ async function computeFacets(): Promise<WorldFacets> {
 let lastChecked: { at: number; v: Date | null } | null = null;
 /** When the newest open role was last confirmed on the company's site (SEO-08 "Updated"). Kept 10 minutes. */
 export async function worldLastChecked(): Promise<Date | null> {
+  if (worldOnVps()) {
+    const iso = await readSnapshot<string | null>("lastChecked", null);
+    return iso ? new Date(iso) : null;
+  }
   if (lastChecked && Date.now() - lastChecked.at < 600_000) return lastChecked.v;
+  const v = await computeLastChecked();
+  lastChecked = { at: Date.now(), v };
+  return v;
+}
+export async function computeLastChecked(): Promise<Date | null> {
   const r = await wdb().worldJob.aggregate({ where: { closedAt: null }, _max: { lastSeenAt: true } });
-  lastChecked = { at: Date.now(), v: r._max.lastSeenAt };
-  return lastChecked.v;
+  return r._max.lastSeenAt;
 }
 
 /** Hubs list at most this many roles; the rest are one click away in the filtered list. */
@@ -185,11 +223,15 @@ let visaCountryCache: { at: number; v: { code: string; n: number }[] } | null = 
 
 /** Open roles whose posting offers visa sponsorship, per country (most first), for the hubs, their links and the sitemap. Kept 10 minutes. */
 export async function worldVisaCountries(): Promise<{ code: string; n: number }[]> {
+  if (worldOnVps()) return readSnapshot<{ code: string; n: number }[]>("visaCountries", []);
   if (visaCountryCache && Date.now() - visaCountryCache.at < 600_000) return visaCountryCache.v;
-  const rows = await wdb().worldJob.groupBy({ by: ["country"], where: { closedAt: null, visa: "yes", country: { not: "" } }, _count: true, orderBy: { _count: { country: "desc" } } });
-  const v = mergeCodes(rows.map((r) => ({ code: r.country, n: r._count })));
+  const v = await computeVisaCountries();
   visaCountryCache = { at: Date.now(), v };
   return v;
+}
+export async function computeVisaCountries(): Promise<{ code: string; n: number }[]> {
+  const rows = await wdb().worldJob.groupBy({ by: ["country"], where: { closedAt: null, visa: "yes", country: { not: "" } }, _count: true, orderBy: { _count: { country: "desc" } } });
+  return mergeCodes(rows.map((r) => ({ code: r.country, n: r._count })));
 }
 
 /** One visa hub: newest roles in the country whose posting offers sponsorship, how many there are, their main areas and newest date. */

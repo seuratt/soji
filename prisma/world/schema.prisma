@@ -96,6 +96,8 @@ model WorldCrawlState {
   token      String?   @db.VarChar(512)
   /// No request to the source before this time (Workable: pace between slices, or the Retry-After of a 429). Added by migrate.ts.
   pausedUntil DateTime?
+  /// Precomputed snapshot (JSON) for rows keyed `snap:<name>`: filter counts, visa countries, last check. Written on the VPS. Added by migrate.ts.
+  data        String?   @db.MediumText
 }
 
 /// Every posting seen on a Workday site's full list (all work modes). Same life cycle as WorkdayPosting in the site database:

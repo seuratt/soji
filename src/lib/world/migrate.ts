@@ -95,6 +95,7 @@ const COLUMNS: { table: string; column: string; sql: string }[] = [
   // Workable (workable.ts) pages by token: the next page of a running lane.
   { table: "WorldCrawlState", column: "token", sql: "ALTER TABLE `WorldCrawlState` ADD COLUMN `token` VARCHAR(512) NULL" },
   { table: "WorldCrawlState", column: "pausedUntil", sql: "ALTER TABLE `WorldCrawlState` ADD COLUMN `pausedUntil` DATETIME(3) NULL" },
+  { table: "WorldCrawlState", column: "data", sql: "ALTER TABLE `WorldCrawlState` ADD COLUMN `data` MEDIUMTEXT NULL" },
 ];
 /** `vps`: only on the dedicated VPS (WORLD_DB_LIMIT_GB set), never built on the shared-hosting database. */
 const INDEXES: { table: string; name: string; sql: string; vps?: boolean }[] = [

@@ -9,6 +9,7 @@ describe.skipIf(process.env.SOJI_WORKABLE_WORLD_TEST !== "1")("Workable source (
     const world = new URL(process.env.WORLD_DATABASE_URL ?? "");
     if (world.hostname !== "127.0.0.1" || world.pathname !== "/soji_workable_world_test") throw new Error("Use the isolated soji_workable_world_test database");
     vi.stubEnv("APP_DB", "mysql");
+    vi.stubEnv("WORKABLE_WORLD", "on");
   });
   const wipe = async () => { await wdb().worldJob.deleteMany(); await wdb().worldCrawlState.deleteMany(); };
   beforeEach(wipe);

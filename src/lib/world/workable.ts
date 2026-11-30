@@ -29,7 +29,8 @@ import { countryCode } from "@/lib/location";
  *    cron calls cannot speed it up): at most ~9,200 pages a day;
  *  - a 429 pauses the source until its Retry-After (plus a margin) and the call returns at once: the cron and the other sources
  *    are never held up, and nothing is retried while blocked;
- *  - requests carry an honest User-Agent with the site address.
+ *  - requests carry an honest User-Agent with the site address;
+ *  - the source is off unless WORKABLE_WORLD=on.
  *
  * Two lanes, each a chain of page tokens kept in WorldCrawlState (`token`), so a lane resumes on the right page next call:
  *  - the full pass reads the whole list (~24 h at this pace); when it ends, Workable roles it did not see close (the list is the
@@ -193,7 +194,8 @@ const due = (st: { token: string | null; lastPassAt: Date | null }, every: numbe
  */
 export async function workableSlice(budgetMs: number, deps: WkDeps = defaultWkDeps, now = new Date()): Promise<WkSlice> {
   const res: WkSlice = { lane: null, ran: false, pages: 0, listed: 0, added: 0, updated: 0, same: 0, copies: 0, duplicates: 0, skipped: 0, full: 0, closed: 0, laneDone: false };
-  if (process.env.WORKABLE_WORLD === "off") return { ...res, reason: "off" };
+  // Off until the pace is proven (pace test 2026-12-01); WORKABLE_WORLD=on turns it on.
+  if (process.env.WORKABLE_WORLD !== "on") return { ...res, reason: "off" };
   const deadline = Date.now() + budgetMs;
   const db = wdb();
   const pass = await db.worldCrawlState.upsert({ where: { source: PASS }, create: { source: PASS }, update: {} });

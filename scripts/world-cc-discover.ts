@@ -46,7 +46,7 @@ async function main() {
     const before = new Set(existsSync(file) ? readFileSync(file, "utf8").split(/\s+/).filter(Boolean) : []);
     const found = new Set<string>();
     for (const pattern of CC_PATTERNS[ats]) {
-      const base = `https://index.commoncrawl.org/${crawl}-index?url=${encodeURIComponent(pattern)}&output=json&fl=url&filter=status:200`;
+      const base = `https://index.commoncrawl.org/${crawl}-index?url=${encodeURIComponent(pattern)}&output=json&fl=url`;
       let pages = 1;
       try { pages = Number(JSON.parse(await get(`${base}&showNumPages=true`)).pages) || 1; } catch { pages = 1; }
       for (let p = 0; p < Math.min(pages, maxPages); p++) {

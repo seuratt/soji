@@ -7,7 +7,8 @@ export type BaseCurrencyOption = { value: string; label: string };
 export function baseCurrencyOptions(currencies: readonly string[], current: string, locale: string): BaseCurrencyOption[] {
   let names: Intl.DisplayNames | null = null;
   try {
-    names = new Intl.DisplayNames([locale], { type: "currency" });
+    // The App's "pt" is European Portuguese ("Dólar canadiano", not "canadense").
+    names = new Intl.DisplayNames([locale === "pt" ? "pt-PT" : locale], { type: "currency" });
   } catch {
     names = null;
   }

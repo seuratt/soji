@@ -9,6 +9,7 @@ import { summaryOf } from "@/lib/tech-jobs/queries";
 import { roleSignals } from "./signals";
 import { baseTitle, groupClones, mergeGroup, type CloneInput, type Variant } from "@/lib/tech-jobs/clones";
 import { factsForWorldJob } from "./facts";
+import { appFacetsFor } from "./app-facets";
 
 /**
  * Worldwide Jobs storage (analysis ANALISE_WORLDWIDE_JOBS.md; Pedro 2026-11-27: every board we can read, as long as no role is
@@ -111,6 +112,8 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
     ...roleSignals(p.description, { salary: p.salary, country: primaryCountry(countries), workMode: p.workMode }), variants: g.variants ? (g.variants as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
     techSlug: null, dedupKey, postedAt: g.postedAt ? new Date(g.postedAt) : null, lastSeenAt: now, missCount: 0, closedAt: null,
     // APP-549 · structured facts for the App's matching (APP-547 rules; the board's work mode, offices, salary, visa).
+    // APP-553 · the App's filter facets (kinds, areas, sectors, level, city).
+    ...appFacetsFor({ title: g.title, company: p.company, description: p.description, location, country: primaryCountry(countries), workMode: p.workMode }),
     facts: factsForWorldJob({ title: g.title, location, countries, workMode: p.workMode, salary: p.salary ?? null, description: p.description }) as unknown as Prisma.InputJsonValue,
   };
   if (existing) {

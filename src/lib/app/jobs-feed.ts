@@ -19,6 +19,14 @@ import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRows,
 
 import { passesGuard, roleGuards, type ConceptId } from "./area-concepts";
 import { asAreas } from "./profile-profession";
+import { rightsOf, sojiFacets, techFacets, visaOf } from "./row-facets";
+import { sponsorRecords } from "@/lib/visa-sponsors/lookup";
+import { normalizeCompany } from "@/lib/visa-sponsors/registers";
+import { EMPTY_FILTERS, type FacetCounts, type JobFacets, type JobFilters } from "./job-filters";
+import { appCities, appCube, cubeCounts } from "./world-counts";
+import { worldOnVps } from "@/lib/world/store";
+import type { WorldAppFilter, WorldMode } from "./world-feed";
+import type { VisaStatus } from "./visa-status";
 import { dedupeWorld, engineCompat, hasWorldTerms, pointsScore, scoreWorldRow, worldExplain, worldKey, worldTerms, type FitParts, type WorldTerms } from "./world-score";
 
 /**
@@ -142,6 +150,10 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   notFitText?: string;
   /** QA I8: the highest % this role may show (a chosen role type without proof in the title: 70), bonuses included. */
   scoreCap?: number;
+  /** APP-553: the filter facets (country, city, mode, kind, area, sector, level, pay, the ad's visa signal). */
+  facets?: JobFacets;
+  /** APP-553: the visa state for this person (null without nationality / authorisation in the profile, or an unknown place). */
+  visa?: VisaStatus | null;
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */
@@ -173,6 +185,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     remote: j.remote,
     facts: readFacts((j as { facts?: unknown }).facts),
   });
+  const sojiF = (j: (typeof jobs)[number]) => sojiFacets({ title: j.translation?.title ?? j.slug, company: j.company, location: j.location, remote: j.remote, salaryMin: j.salaryMin, salaryMax: j.salaryMax, salaryCurrency: j.salaryCurrency }, readFacts((j as { facts?: unknown }).facts));
   const techOn = (await getTechSettings()).publicOn;
   const techBase = (t: TechRow) => ({
     slug: t.rowSlug,
@@ -188,6 +201,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     location: t.location,
     remote: true,
     facts: readFacts(t.facts),
+    facets: techFacets({ title: t.title, company: t.company, countries: t.countries, salaryText: t.salaryText, description: t.translation.description }, readFacts(t.facts), jobWorkTypes({ source: "tech", title: t.title, employmentTypes: kindsOf(readFacts(t.facts)) })),
   });
   const worldBase = (w: WorldRow) => ({
     slug: w.rowSlug,
@@ -204,6 +218,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     remote: false,
     workMode: w.workMode,
     facts: readFacts(w.facts),
+    facets: w.facets,
   });
   if (!opts.scored) {
     // APP-549: the free plan sees the newest Worldwide roles of its own country (or anywhere), like the public section.
@@ -213,13 +228,16 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
       techOn ? loadTechRows({ regions: ["WW", "EU"], take: TECH_FREE_ROWS }) : Promise.resolve([]),
       ctx ? loadWorldRows({ countries: ctx.scope.countries, modes: null, take: WORLD_FREE_ROWS }) : Promise.resolve([]),
     ]);
+    // APP-553: the visa state needs only the person's nationalities and work authorisations (any plan).
+    const rights = rightsOf(await appDb().proProfile.findUnique({ where: { accountId }, select: { nationalities: true, workAuth: true, workCountries: true } }));
     return [
-      ...jobs.map((j) => ({ ...base(j), score: null, elig: null, matched: false })),
+      ...jobs.map((j) => ({ ...base(j), facets: sojiF(j), score: null, elig: null, matched: false })),
       ...tech.map((t) => ({ ...techBase(t), score: null, elig: null, matched: false })),
       ...world.map((w) => ({ ...worldBase(w), score: null, elig: null, matched: false })),
     ]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map(({ facts, ...r }) => ({ ...r, employmentTypes: kindsOf(facts) }));
+      .map(({ facts, ...r }) => ({ ...r, employmentTypes: kindsOf(facts) }))
+      .map(withRegisters(rights, rights ? await sponsorRecords([...jobs.map((j) => j.company), ...tech.map((t) => t.company), ...world.map((w) => w.company)]) : null));
   }
 
   const [p, exps, skills, acc] = await Promise.all([
@@ -263,6 +281,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   type Row = SojiJob & { facts: JobFacts };
   const rows: Row[] = jobs.map((j) => ({
     ...base(j),
+    facets: sojiF(j),
     score: scoreBy.get(j.slug) ?? null,
     reason: reasonBy.get(j.slug) ?? null,
     fitParts: partsBy.get(j.slug) ?? null,
@@ -334,6 +353,8 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   const seniority = asSeniority(p?.seniority);
   const sizes = asCompanySizes(p?.companySizes);
   const speaks = new Set(arr<{ code?: string }>(p?.languages).map((l) => l.code).filter((c): c is string => !!c));
+  const rights = rightsOf(p);
+  const registers = rights ? await sponsorRecords(rows.map((r) => r.company)) : null;
   const withFacts = rows.map(({ facts, ...r }) => {
     const employmentTypes = kindsOf(facts);
     const gap = levelGap(r.title, seniority);
@@ -351,6 +372,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
       // "Porque te serve": the title's level is close to the person's (a level in the title, not two or more away).
       fitParts: r.fitParts && seniority && !gap && titleLevel(r.title) ? { ...r.fitParts, level: seniority } : r.fitParts,
       sizeFit: companySizeFit(r.source, sizes),
+      visa: r.facets ? visaOf(r.facets, rights, registers?.get(normalizeCompany(r.company))) : null,
     };
   });
   return sortSojiJobs(applyWizardPrefs(withFacts, wanted, mainType, avoid).map(withNotFit));
@@ -468,8 +490,12 @@ async function worldContext(accountId: string, scored: boolean) {
 }
 type WorldCtx = Awaited<ReturnType<typeof worldContext>>;
 
+/** APP-553: the visa state with the register entries of each row's company. */
+const withRegisters = (rights: Set<string> | null, registers: Map<string, import("./visa-status").SponsorRecord[]> | null) =>
+  <R extends { company: string; facets?: JobFacets }>(r: R) => ({ ...r, visa: r.facets ? visaOf(r.facets, rights, registers?.get(normalizeCompany(r.company))) : null });
+
 /** One Worldwide role as a list row for this account (eligibility and notes only for paid plans, R4). Not scored. */
-function worldListRow(w: WorldRow, ctx: WorldCtx, scored: boolean) {
+function worldListRow(w: WorldRow, ctx: WorldCtx, scored: boolean, registers?: Map<string, import("./visa-status").SponsorRecord[]> | null) {
   const facts = readFacts(w.facts);
   const employmentTypes = kindsOf(facts);
   const mins = asMinPay(ctx.p?.minPay);
@@ -496,6 +522,8 @@ function worldListRow(w: WorldRow, ctx: WorldCtx, scored: boolean) {
     payLow: scored ? !!payBelow(facts.salary, employmentTypes ?? jobWorkTypes({ source: "world", title: w.title, employmentTypes }), mins) : false,
     levelGap: scored ? levelGap(w.title, asSeniority(ctx.p?.seniority)) : false,
     sizeFit: null,
+    facets: w.facets,
+    visa: visaOf(w.facets, rightsOf(ctx.p), registers?.get(normalizeCompany(w.company))),
   };
 }
 const withWizard = <T extends { source: JobSource; title: string; company: string; matched: boolean; employmentTypes?: WorkType[] | null }>(rows: T[], ctx: WorldCtx, scored: boolean) =>
@@ -508,17 +536,53 @@ const withWizard = <T extends { source: JobSource; title: string; company: strin
  */
 export async function moreWorldForAccount(
   accountId: string,
-  opts: { scored: boolean; after: string | null; q?: string; since?: Date | null; exclude?: string[] },
+  opts: { scored: boolean; after: string | null; q?: string; since?: Date | null; exclude?: string[]; filters?: JobFilters },
 ): Promise<{ rows: SojiJob[]; next: string | null }> {
   const ctx = await worldContext(accountId, opts.scored);
-  if (ctx.scope.skip) return { rows: [], next: null };
+  const scope = filteredScope(ctx, opts.filters);
+  if (!scope) return { rows: [], next: null };
   const exclude = new Set((opts.exclude ?? []).slice(0, WORLD_EXCLUDE_MAX));
   const page = await nextWorldPage(
-    (take, after) => loadWorldRows({ countries: ctx.scope.countries, modes: ctx.scope.modes, q: opts.q, since: opts.since, take, after }),
+    (take, after) => loadWorldRows({ countries: scope.countries, modes: scope.modes, q: opts.q, since: opts.since, take, after, app: scope.app }),
     { after: opts.after, exclude, page: WORLD_PAGE },
   );
-  const rows = page.rows.map((w) => worldListRow(w, ctx, opts.scored));
+  const registers = rightsOf(ctx.p) ? await sponsorRecords(page.rows.map((w) => w.company)) : null;
+  const rows = page.rows.map((w) => worldListRow(w, ctx, opts.scored, registers));
   return { rows: withWizard(rows, ctx, opts.scored), next: page.next };
+}
+
+/**
+ * APP-553 · The Worldwide scope with the App filters: chosen countries replace the person's scope (any country may be
+ * explored; "Remoto, todo o mundo" has no Worldwide role), chosen modes narrow hybrid / on-site (remote only → none), and
+ * the other filters go to the database. null = no Worldwide role can match.
+ */
+function filteredScope(ctx: WorldCtx, f: JobFilters | undefined): { countries: string[] | null; modes: WorldMode[] | null; app: WorldAppFilter | null } | null {
+  if (!f) return ctx.scope.skip ? null : { countries: ctx.scope.countries, modes: ctx.scope.modes, app: null };
+  const chosen = f.countries.filter((c) => /^[A-Z]{2}$/.test(c) && c !== "WW");
+  if (f.countries.length && !chosen.length) return null;
+  if (!chosen.length && ctx.scope.skip) return null;
+  const wanted = f.modes.filter((m): m is WorldMode => m === "hybrid" || m === "onsite");
+  if (f.modes.length && !wanted.length) return null;
+  const modes = wanted.length ? (ctx.scope.modes && !chosen.length ? wanted.filter((m) => ctx.scope.modes!.includes(m)) : wanted) : ctx.scope.modes;
+  if (modes && !modes.length) return null;
+  const rights = rightsOf(ctx.p);
+  return { countries: chosen.length ? chosen : ctx.scope.countries, modes, app: { ...f, rights: rights ? [...rights].sort() : null } };
+}
+
+/**
+ * APP-553 · Worldwide counts for the filters, from the snapshot cube (never counted in the request, VPS rule): every option
+ * with the other filters applied, the total, and the top cities of the chosen countries. `counts` null when the cube cannot
+ * give exact numbers (search, city, salary minimum) or there is no snapshot; the screen then shows no Worldwide count.
+ */
+export async function worldCountsForAccount(accountId: string, scored: boolean, opts: { q?: string; fresh?: boolean; filters?: JobFilters }): Promise<{ counts: FacetCounts | null; cities: { city: string; n: number }[]; mixed: boolean }> {
+  const ctx = await worldContext(accountId, scored);
+  const filters = opts.filters ?? EMPTY_FILTERS;
+  const [cube, cities] = await Promise.all([appCube(), filters.countries.length ? appCities() : Promise.resolve({} as Record<string, { city: string; n: number }[]>)]);
+  const counts = ctx.scope.skip && !filters.countries.length
+    ? null
+    : cubeCounts(cube, { filters, scope: ctx.scope.countries, scopeModes: ctx.scope.modes, fresh: !!opts.fresh, rights: rightsOf(ctx.p), search: opts.q ?? "" });
+  const cityList = filters.countries.flatMap((c) => cities[c] ?? []).sort((a, b) => b.n - a.n).slice(0, 40);
+  return { counts, cities: cityList, mixed: ctx.mixed };
 }
 
 /** APP-549 · Worldwide rows by reference (a compare link to roles that came with "Ver mais", QA B1). Closed ones are left out. */
@@ -536,6 +600,12 @@ export async function worldRowsByRefs(accountId: string, refs: string[], scored:
 export async function worldTotalForAccount(accountId: string, scored: boolean, opts: { q?: string; since?: Date | null } = {}): Promise<{ total: number; atLeast: boolean; mixed: boolean }> {
   const ctx = await worldContext(accountId, scored);
   if (ctx.scope.skip) return { total: 0, atLeast: false, mixed: false };
+  // APP-553 · VPS rule: no COUNT over the scope in a request. Without a search the snapshot cube gives the total; a
+  // search on the VPS store gets no count (the menu then counts the loaded rows).
+  if (!opts.q?.trim()) {
+    const c = cubeCounts(await appCube(), { filters: EMPTY_FILTERS, scope: ctx.scope.countries, scopeModes: ctx.scope.modes, fresh: !!opts.since, rights: null, search: "" });
+    if (c || worldOnVps()) return { total: c?.total ?? 0, atLeast: false, mixed: ctx.mixed };
+  } else if (worldOnVps()) return { total: 0, atLeast: true, mixed: ctx.mixed };
   const { n, atLeast } = await countWorldRows({ countries: ctx.scope.countries, modes: ctx.scope.modes, q: opts.q, since: opts.since });
   return { total: n, atLeast, mixed: ctx.mixed };
 }
@@ -606,4 +676,17 @@ export async function worldFitsForWizard(accountId: string): Promise<{ fits: num
     after = batch[batch.length - 1].id;
   }
   return { fits, byKind, capped };
+}
+
+/** APP-553 · The visa state of one Worldwide role for this account (a link to a role outside the loaded list). */
+export async function worldVisaForAccount(accountId: string, rowSlug: string): Promise<VisaStatus | null> {
+  const slug = parseWorldRowSlug(rowSlug);
+  if (!slug) return null;
+  const p = await appDb().proProfile.findUnique({ where: { accountId }, select: { nationalities: true, workAuth: true, workCountries: true } });
+  const rights = rightsOf(p);
+  if (!rights) return null;
+  const [w] = await loadWorldRowsBySlugs([slug]);
+  if (!w) return null;
+  const registers = await sponsorRecords([w.company]);
+  return visaOf(w.facets, rights, registers.get(normalizeCompany(w.company)));
 }

@@ -20,6 +20,7 @@ import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 import { groupPriceFor } from "@/lib/pro/waitlist";
+import { workRights } from "@/lib/app/visa-status";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
     // APP-549: the v2 list also carries the Worldwide hybrid / on-site roles (the v1 list stays as it was).
     allJobsForAccount(account.id, l, { scored, world: v2 }),
     appDb().jobAlertPref.findUnique({ where: { accountId: account.id } }),
-    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true } }),
+    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true, nationalities: true } }),
     ent.paid ? preparedRefs(account.id) : {},
     v2 ? worldTotalForAccount(account.id, scored) : { total: 0, mixed: false },
   ]);
@@ -91,6 +92,12 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         worldTotal={worldTotal.total}
         worldMixed={worldTotal.mixed}
         wizardHref={scored && !whereAnswered ? appPath(l, "/onboarding") : undefined}
+        // APP-553: where the person may work without a visa (nationalities + authorisations; EU/EEA/CH free movement).
+        visaRights={(() => {
+          const r = workRights(profile);
+          return r ? [...r].sort() : null;
+        })()}
+        profileWhereHref={appPath(l, "/onboarding")}
       />
     );
   }

@@ -323,6 +323,8 @@ try {
       const page = await ctx.newPage();
       const consoleErrors = [];
       page.on("pageerror", (e) => consoleErrors.push(String(e.message).slice(0, 200)));
+      // APP-553: console errors too (React warnings in development show as the Next "Issue" badge); reported, not a failure.
+      page.on("console", (m) => m.type() === "error" && consoleErrors.push(`console: ${m.text().slice(0, 300)}`));
       for (const route of routes) {
         const url = withUi(route);
         const file = `${key}_${slug(route)}${tag ? `_${tag}` : ""}_${v.w}_${v.theme}.png`;

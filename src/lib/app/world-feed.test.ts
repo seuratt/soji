@@ -42,10 +42,12 @@ describe("APP-549 · world query (DB-side filters)", () => {
     const w = worldQueryWhere({ countries: null, modes: null, q: "x".repeat(200) });
     expect((w.OR as { title: { contains: string } }[])[0].title.contains).toHaveLength(80);
   });
-  it("keyset after a dated row: older, same date with smaller id, or undated", () => {
+  it("keyset after a dated row (postedAt, firstSeenAt, id: the VPS date indexes' order)", () => {
     const at = new Date("2026-11-20T10:00:00Z");
-    expect(worldKeyset({ id: "abc", postedAt: at })).toEqual({ OR: [{ postedAt: { lt: at } }, { postedAt: at, id: { lt: "abc" } }, { postedAt: null }] });
-    expect(worldKeyset({ id: "abc", postedAt: null })).toEqual({ postedAt: null, id: { lt: "abc" } });
+    const seen = new Date("2026-11-21T08:00:00Z");
+    const tail = [{ firstSeenAt: { lt: seen } }, { firstSeenAt: seen, id: { lt: "abc" } }];
+    expect(worldKeyset({ id: "abc", postedAt: at, firstSeenAt: seen })).toEqual({ OR: [{ postedAt: { lt: at } }, { postedAt: at, OR: tail }, { postedAt: null }] });
+    expect(worldKeyset({ id: "abc", postedAt: null, firstSeenAt: seen })).toEqual({ postedAt: null, OR: tail });
   });
 });
 
@@ -149,6 +151,10 @@ describe("APP-549 · world database steps (additive, MariaDB-safe)", () => {
       expect(s.sql).not.toMatch(/CAST\s*\(.*AS\s+JSON/i);
       expect(s.check.name).toBeTruthy();
     }
-    expect(WORLD_STEPS.map((s) => s.name)).toEqual(["WorldJob.facts", "WorldJob_app_candidates_idx"]);
+    expect(WORLD_STEPS.map((s) => s.name)).toEqual([
+      "WorldJob.facts", "WorldJob_app_candidates_idx",
+      // APP-553 · the App's filter facets.
+      "WorldJob.appKinds", "WorldJob.appAreas", "WorldJob.appSectors", "WorldJob.appLevel", "WorldJob.appCity", "WorldJob.appV", "WorldJob_appV_idx",
+    ]);
   });
 });

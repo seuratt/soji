@@ -15,6 +15,9 @@ import { formatPay } from "@/lib/app/format-pay";
 import { isFreshJob, jobWhere } from "@/lib/app/job-row";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
+import { VisaTag } from "@/components/app/v2/ui/visa-tag";
+import { JOB_FILTERS_COPY } from "@/lib/app/copy-job-filters";
+import { appLocale } from "@/lib/app/copy";
 
 type C = (typeof JOBS_COPY)["en"];
 
@@ -71,6 +74,8 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
   const age = fmtRelative(job.createdAt, locale, { now: at });
   // Server-computed (page.tsx) so the HTML and the hydrated row agree; computed here only as a fallback.
   const where = job.where ?? jobWhere(job, locale, c.v2);
+  const visa = job.visa ?? null;
+  const vc = JOB_FILTERS_COPY[appLocale(locale)];
 
   // Two meta groups, never more than two lines on a phone (Lead review + QA 26/11), down to 320 px without a hard clip:
   // A = company · pay: only the company shrinks (ellipsis); the pay stays whole. A long Tech free text is capped
@@ -103,6 +108,11 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
         <Chip tone="brand" size="sm" className="ml-2 shrink-0 self-center">
           {brandChip}
         </Chip>
+      )}
+      {visa && visa.state !== "unknown" && (
+        // APP-553: the visa state for this person (neutral in the row: one coloured chip per row at most; the panel colours
+        // it). "Não indicado" (most roles) only in the panel and the filter, so the row is not one more chip of noise.
+        <VisaTag quiet state={visa.state} text={vc.visaTag[visa.state]} label={vc.visaTagLabel.replace("{s}", vc.visaStates[visa.state])} className="ml-1.5 shrink-0 self-center" />
       )}
       {(job.source === "tech" || job.source === "world") && (
         <Chip size="sm" className="v2-hide-narrow ml-1.5 shrink-0 self-center">

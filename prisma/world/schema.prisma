@@ -69,6 +69,14 @@ model WorldJob {
   closedAt    DateTime?
   /// APP-549 · structured facts (APP-547 JobFacts: kinds of work, workplace, offices, salary, visa) for the App's matching.
   facts       Json?
+  /// APP-553 · the App's filter facets (src/lib/world/app-facets.ts): kinds of work, APP-551 areas and sectors as ",a,b,",
+  /// level from the title, first office's city, and the rules' version (null / lower = not filled yet).
+  appKinds    String?   @db.VarChar(48)
+  appAreas    String?   @db.VarChar(191)
+  appSectors  String?   @db.VarChar(120)
+  appLevel    String?   @db.VarChar(10)
+  appCity     String?   @db.VarChar(80)
+  appV        Int?      @db.TinyInt
 
   @@index([closedAt, postedAt])
   @@index([closedAt, workMode])
@@ -78,6 +86,8 @@ model WorldJob {
   @@index([area])
   /// APP-549 · the App's candidate query: open, not mirrored, by country and work mode, newest first.
   @@index([closedAt, techSlug, country, workMode, postedAt])
+  /// APP-553 · rows the App facets backfill still has to read.
+  @@index([appV])
   @@index([closedAt, visa, country])
   @@index([signalsV])
   /// VPS scale (7M+ roles, 2026-11-30): filtered lists sorted by date, and word search on title / company.
@@ -124,4 +134,28 @@ model WorldWorkdayPosting {
   @@index([site])
   @@index([checkAt])
   @@index([externalId])
+}
+
+/// APP-553 · Companies in official registers of visa sponsors (UK licensed sponsors, USCIS H-1B Employer Data Hub, IND
+/// recognised sponsors, ESDC positive LMIA). One row per register, company (exact normalised name) and period. A row counts
+/// only for its register's country; it says the company sponsored (or may sponsor) in the past, never that it will.
+/// Filled by scripts/visa-sponsors/import.ts from files in data/visa-sponsors/<country>/raw/ (manual runs only).
+model CompanyVisaSponsor {
+  id         String   @id @default(cuid())
+  /// uk_sponsors | us_h1b | nl_ind | ca_lmia
+  register   String   @db.VarChar(16)
+  /// ISO alpha-2 of the register (GB, US, NL, CA).
+  country    String   @db.VarChar(2)
+  /// src/lib/visa-sponsors/registers.ts normalizeCompany.
+  nameNorm   String   @db.VarChar(191)
+  name       String   @db.VarChar(300)
+  city       String?  @db.VarChar(120)
+  /// Register date (YYYY-MM-DD), fiscal year ("2023") or quarter ("2026Q2").
+  period     String   @db.VarChar(12)
+  /// Visas (H-1B approvals) or positions (LMIA) in the period; null when the register gives no number.
+  count      Int?
+  loadedAt   DateTime @default(now())
+
+  @@unique([register, nameNorm, period])
+  @@index([nameNorm, country])
 }

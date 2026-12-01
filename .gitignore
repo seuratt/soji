@@ -61,3 +61,6 @@ scripts/ux/.demo-seed-state.json
 
 # APP-550: raw ESCO CSVs stay local (derived file data/esco-derived is in git)
 /data/esco/
+
+# APP-553: downloaded sponsor registers stay local (README and scripts are in git)
+/data/visa-sponsors/*/raw/

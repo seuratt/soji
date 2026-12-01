@@ -43,6 +43,8 @@ import { appLocale, appPath } from "@/lib/app/copy";
 import { answerApplied, undoApplyAnswer } from "@/app/actions/app-apply";
 import { celebrate } from "@/components/app/v2/celebrate/celebrations";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
+import { VisaTag } from "@/components/app/v2/ui/visa-tag";
+import { JOB_FILTERS_COPY } from "@/lib/app/copy-job-filters";
 
 type C = (typeof JOBS_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -478,6 +480,9 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
             </ul>
           )}
 
+          {/* APP-553: the visa state for this person, with its source; never a promise. */}
+          {job.visa && <VisaSection visa={job.visa} locale={locale} names={names} />}
+
           {paid && prep?.prep && prep.prep.status !== "FAILED" && (
             <section aria-labelledby="jp-prep" className="flex flex-col gap-3">
               <h3 id="jp-prep" className="v2-heading">
@@ -856,5 +861,32 @@ function PrepResult({ c, t, prep, cvBase, usingLabel }: { c: PrepC; t: C["v2"]["
         </div>
       )}
     </div>
+  );
+}
+
+/** APP-553 · Visa: the state (coloured tag), where it comes from (the ad, an official register with its date) and the rule. */
+function VisaSection({ visa, locale, names }: { visa: NonNullable<SojiJob["visa"]>; locale: string; names: { country: (code: string) => string } }) {
+  const v = JOB_FILTERS_COPY[appLocale(locale)];
+  const lines: string[] = [];
+  for (const src of visa.sources) {
+    if (src.kind === "ad") lines.push(v.visaSourceAd[src.says]);
+    else lines.push(v.visaRegister[src.register].replace("{n}", String(src.count ?? "")).replace("{date}", src.date));
+  }
+  if (visa.state !== "free" && !visa.sources.some((x) => x.kind === "ad")) lines.push(v.visaSourceNone);
+  const state = v.visaStates[visa.state] + (visa.country && visa.state !== "free" ? ` (${names.country(visa.country)})` : "");
+  return (
+    <section aria-labelledby="jp-visa" className="flex flex-col gap-2">
+      <h3 id="jp-visa" className="v2-heading flex flex-wrap items-center gap-2">
+        {v.visaPanelTitle}
+        <VisaTag size="md" state={visa.state} text={v.visaStates[visa.state]} label={v.visaTagLabel.replace("{s}", state)} />
+      </h3>
+      {lines.map((l) => (
+        <p key={l} className="v2-meta">
+          {l}
+        </p>
+      ))}
+      <p className="v2-caption">{v.visaRule}</p>
+      {visa.state === "sponsors" && <p className="v2-caption">{v.visaNoPromise}</p>}
+    </section>
   );
 }

@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
-import { jobPanelData, moreWorldJobs, worldJobsByRefs, worldJobsCount } from "@/app/actions/app-jobs";
+import { jobPanelData, moreWorldJobs, worldFilterCounts, worldJobsByRefs, worldJobsCount } from "@/app/actions/app-jobs";
+import type { FacetCounts } from "@/lib/app/job-filters";
 import { parseCompare, writeCompare } from "@/lib/app/jobs-compare";
 import { parseJobRef } from "@/lib/app/job-ref";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
@@ -44,6 +45,10 @@ export type JobsClientProps = {
   worldMixed?: boolean;
   /** QA M1: paid plan without the wizard's "Onde e como" answers: the panel links here instead of an eligibility verdict. */
   wizardHref?: string;
+  /** APP-553: countries the person may work in without a visa (null: no nationality nor authorisation in the profile). */
+  visaRights?: string[] | null;
+  /** APP-553: where to add nationality and work authorisation (Perfil › O que procuras). */
+  profileWhereHref?: string;
 };
 
 /**
@@ -54,7 +59,7 @@ export type JobsClientProps = {
  * - Statuses changed in the panel (save, undo, applied) override the list's until the next server render.
  * - Alertas: the same action as v1, optimistic; only the latest request may put the old value back (APP-516 QA M3).
  */
-export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref }: JobsClientProps) {
+export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "" }: JobsClientProps) {
   const router = useRouter();
   const nav = useNavigate();
   const panel = useUrlLayer("job", { shallow: true });
@@ -75,14 +80,17 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
   const shownWorld = React.useMemo(() => jobs.filter((j) => j.source === "world" && j.worldId).map((j) => j.worldId!), [jobs]);
   type WorldPages = { key: string; rows: SojiJob[]; next: string | null; done: boolean; busy: boolean };
   const [world, setWorld] = React.useState<WorldPages>({ key: "", rows: [], next: null, done: false, busy: false });
+  // APP-553: the App filters (as the URL writes them) are part of the key: new filters start the pages again.
   const loadMoreWorld = React.useCallback(
-    async (q: string, fresh: boolean) => {
-      const key = `${q}|${fresh}`;
+    async (q: string, fresh: boolean, filters = "") => {
+      const key = `${q}|${fresh}|${filters}`;
       const restart = world.key !== key;
       const after = restart ? null : world.next;
       setWorld((w) => ({ ...(restart ? { key, rows: [], next: null, done: false } : w), busy: true }));
-      const res = await moreWorldJobs(locale, after, q, { fresh, exclude: shownWorld }).catch(() => ({ rows: [] as SojiJob[], next: null }));
+      const res = await moreWorldJobs(locale, after, q, { fresh, exclude: shownWorld, filters }).catch(() => ({ rows: [] as SojiJob[], next: null }));
       setWorld((w) => {
+        // A newer key started while this page was on its way: drop it.
+        if (w.key !== key) return w;
         const base = restart ? [] : w.rows;
         const have = new Set([...jobs.map((j) => j.slug), ...base.map((j) => j.slug)]);
         return { key, rows: [...base, ...res.rows.filter((r) => !have.has(r.slug))], next: res.next, done: res.next === null, busy: false };
@@ -90,6 +98,18 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
     },
     [world.key, world.next, locale, jobs, shownWorld],
   );
+
+  // APP-553 · Worldwide counts for the filters (snapshot cube on the server), per "filters|q|fresh".
+  const [facets, setFacets] = React.useState<Record<string, { counts: FacetCounts | null; cities: { city: string; n: number }[] }>>({});
+  const askedFacets = React.useRef(new Set<string>());
+  const requestFacets = React.useCallback((filters: string, q: string, fresh: boolean) => {
+    const key = `${filters}|${q}|${fresh}`;
+    if (askedFacets.current.has(key)) return;
+    askedFacets.current.add(key);
+    void worldFilterCounts(filters, q, fresh)
+      .then((v) => setFacets((m) => ({ ...m, [key]: v })))
+      .catch(() => askedFacets.current.delete(key));
+  }, []);
 
   // QA B1/M2: a compare link (`?cmp=`) to Worldwide roles that came with "Ver mais" survives a reload: they are fetched by
   // reference once; the ones that closed leave the URL.
@@ -240,6 +260,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
             score: null,
             elig: null,
             matched: false,
+            visa: d.visa ?? null,
           },
         });
       })
@@ -270,7 +291,9 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         onOpenFromCompare={openFromCompare}
         scamHref={scamHref}
         whereUnknown={!!wizardHref}
-        world={{ total: worldTotal, counts: worldCounts, requestCount: requestWorldCount, more: loadMoreWorld, busy: world.busy, done: world.done, key: world.key, mixed: worldMixed, pending: pendingRefs }}
+        world={{ total: worldTotal, counts: worldCounts, requestCount: requestWorldCount, more: loadMoreWorld, busy: world.busy, done: world.done, key: world.key, mixed: worldMixed, pending: pendingRefs, facets, requestFacets }}
+        visaRights={visaRights}
+        profileWhereHref={profileWhereHref}
       />
       <JobPanel
         job={panelJob}

@@ -450,6 +450,13 @@ import { List } from "@/components/app/v2/ui/list";
 - **Acessibilidade:** o texto visível é `aria-hidden` e o leitor de ecrã lê `label` ("Compatibilidade 92 %"). `tip` mostra a faixa num tooltip para rato. `inline` tira o tooltip e a marca de controlo de linha (dentro de um título, como no painel).
 - **Quando usar:** na linha de uma vaga compatível (Pro e trial), no lugar do visto de elegibilidade; ao lado de "Porque te serve" no painel. **Quando não usar:** no Grátis (sem pontuação, fica o cadeado), em vagas que não são compatíveis, para completude (é o `ProgressRing`) ou para estados (é o `Chip`).
 
+#### VisaTag · `v2/ui/visa-tag.tsx` · APP-553
+`<VisaTag state="sponsors" text="Visto · patrocina" label="Visto: Precisas de visto · patrocina (Estados Unidos)" />`
+- **O que é:** o estado do visto de uma vaga para a pessoa, num `Chip` com ícone de avião. Quatro estados (`VisaTagState`), cada um com as suas palavras (a cor nunca vai sozinha): `free` "Sem visto para ti" (ok), `sponsors` "Precisas de visto · patrocina" (brand), `no` "· não patrocina" (warn), `unknown` "· não indicado" (neutro).
+- **Acessibilidade:** o texto visível (curto) é `aria-hidden`; o leitor de ecrã lê `label`, o estado completo.
+- **`quiet`:** tom neutro, para a linha da lista (regra do `Chip`: no máximo um chip colorido por linha). Na linha só aparecem `free`, `sponsors` e `no`; "não indicado" fica no painel e no filtro (decisão APP-553: é o estado de quase todas as vagas e seria ruído).
+- **Quando usar:** linha da vaga (`quiet`) e painel da vaga (com cor, `size="md"`, ao lado do título "Visto", com a fonte por baixo). **Quando não usar:** sem nacionalidade nem autorizações no perfil, ou sem país na vaga: aí não há etiqueta (`visaStatusFor` devolve null). Nunca para prometer: a fonte e a regra vão sempre ao lado.
+
 <a id="controlos"></a>
 ### Controlos · kit `#controlos`
 
@@ -563,6 +570,24 @@ import { Switch } from "@/components/app/v2/ui/switch";
 
 <a id="camadas"></a>
 ### Camadas · kit `#camadas`
+
+#### Painel de filtros · `v2/ui/filter-panel.tsx` · APP-553
+```tsx
+import { FilterChips, FilterOption, FilterSection, FilterSubhead } from "@/components/app/v2/ui/filter-panel";
+
+<Sheet open={open} onOpenChange={setOpen}>…<SheetBody>
+  <FilterSection title="Modalidade" active={1}>
+    <FilterOption label="Híbrido" count="120" checked onCheckedChange={…} />
+  </FilterSection>
+</SheetBody>…</Sheet>
+<FilterChips items={[{ key: "country:PT", label: "Portugal" }]} onRemove={…} onClear={…} ariaLabel="Filtros ativos" removeLabel={(l) => `Tirar o filtro ${l}`} clearLabel="Limpar filtros" />
+```
+- **O que é:** as peças de um painel de filtros com secções. O painel em si é um `Sheet` (à direita a partir de 900 px, ecrã inteiro no telemóvel), por isso a camada, o foco preso, Esc e o fundo vêm de lá.
+- **`FilterSection({ title, active?, defaultOpen?, children })`:** secção que recolhe: `h3` com botão de 44 px (`aria-expanded`, `aria-controls`), contagem de opções ativas numa pílula brand e chevron que roda. Recolhida, as opções saem do DOM. Divisória fina entre secções.
+- **`FilterOption({ label, count?, checked, onCheckedChange, hint? })`:** uma escolha como `Checkbox` com rótulo; a linha inteira é o alvo (44 px), a contagem à direita (números tabulares) faz parte do rótulo, por isso o leitor lê "Portugal, 120". `hint` é uma segunda linha em fg-3 ("12 patrocinam"). Uma opção com 0 fica (explica porque a lista ficaria vazia), em fg-3.
+- **`FilterSubhead`:** subtítulo de grupo dentro de uma secção (legenda em fg-3), por exemplo "Sem visto para ti" / "Precisas de visto" na lista de países.
+- **`FilterChips({ items, onRemove, onClear, ariaLabel, removeLabel, clearLabel })`:** os filtros ativos por cima da lista: `ul` com nome, cada chip é um botão (32 px, alvo alargado a 44) com × que tira esse filtro ("Tirar o filtro Portugal"), e "Limpar filtros" (`link`) no fim. Sem itens não desenha nada. Depois de tirar um, o ecrã move o foco para o chip seguinte, ou para o botão Filtros.
+- **Quando usar:** filtros com várias secções e contagens (Vagas). **Quando não usar:** uma só escolha de vista (é o `Segmented`), um filtro de poucos estados com número grande (são os `CountFilters`).
 
 #### Sheet (painel) · `v2/ui/sheet.tsx`
 ```tsx
@@ -1085,7 +1110,9 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **Ordem das compatíveis** (`fitOrder`, decisão do Lead 30/11, QA I2): faixa (muito alta ≥ 85, alta 70–84, média) → sem notas primeiro (cidades, visto, salário, nível, setor a evitar) → % → mais recente. O tipo de trabalho principal soma 5 pontos à % (até 97); outro tipo pedido soma 0; um tipo não pedido não é compatível.
   - Checkbox de comparar (só Pro e trial) à esquerda; não abre o painel. Com 3 escolhidas, as outras ficam **indisponíveis com motivo** (`Checkbox unavailableReasonId`): focáveis, `aria-disabled`, e descritas pela legenda da lista, que passa a "3 de 3 marcadas · desmarca uma para trocar".
 - `JobsList`: legenda "N vagas · ordenadas por compatibilidade · marca até 3 para comparar" (`jobsCaption`; "mais recentes primeiro" sem perfil ou no Grátis; a dica de comparar só quando se pode marcar; a 3/3 dá o motivo acima; região `aria-live`), `List` com `.v2-stagger`, "Mostrar mais N" em páginas de 30 (o foco passa para o título da primeira linha nova), carregamento com `RowSkeleton` × 6 depois de 300 ms (`loading`) e vazio com ilustração `jobs-saved` (`empty`). Os vazios por vista e o "Limpar filtros" vêm da barra (APP-516, abaixo); `emptyLabel` troca o texto do primário quando não há Para ti.
-- `JobsToolbar` (APP-516): separa **o que vejo** (vista) de **como restrinjo** (pesquisa e filtros). Por ordem: `Segmented` de vista (`block`), `Input` de pesquisa (ícone de lupa, máx. 360 px, `role="searchbox"`, × para limpar, Esc limpa) e botão "Filtros" (secundário, "Filtros · N" com filtros ativos) que abre um `Menu`:
+- **Filtros (APP-553)** · `jobs-filters.tsx` (`JobsFilters`) e `src/lib/app/job-filters.ts` (funções puras com testes): "Filtros" abre um `Sheet` com secções: Mostrar (Só as que posso, Novas esta semana), Origem, País (pesquisa, "Remoto, em qualquer país", agrupado em "Sem visto para ti" / "Precisas de visto" com vagas e quantas patrocinam), Cidade (`Select`, só com país), Modalidade, Tipo de trabalho, Área (conceitos do APP-551), Setor, Nível (palavras do título; "Sem nível no título"), Salário ("Só com salário indicado" + mínimo por ano ou por hora numa moeda, sem conversão) e Visto (4 estados; sem nacionalidade no perfil, convite para o wizard), e Alertas abaixo de 900 px. Cada mudança aplica-se logo (entrada no histórico; "voltar" desfaz); o rodapé tem "Limpar filtros" e "Ver N vagas". Dentro de um grupo as opções somam (OU), entre grupos restringem (E); a contagem de cada opção tem os outros filtros aplicados (`facetCounts`). Por cima da lista, os chips dos filtros ativos (`FilterChips`). URL: `country`, `city`, `mode`, `kind`, `area`, `sector`, `level`, `pay`, `min`/`cur`/`per`, `visa`.
+  - SOJI e Tech filtram no browser (facetas calculadas no servidor por linha, `row-facets.ts`); Pelo mundo filtra na base de dados (`worldAppWhere`, páginas keyset com os mesmos filtros, nunca só as linhas carregadas) e as contagens vêm do snapshot `appCube` (regra do VPS: nada de agregados em pedidos). Com pesquisa, cidade ou mínimo não há contagem exata de Pelo mundo e o painel diz isso.
+- `JobsToolbar` (APP-516; APP-553: o botão Filtros abre o painel acima, o menu saiu): separa **o que vejo** (vista) de **como restrinjo** (pesquisa e filtros). Por ordem: `Segmented` de vista (`block`), `Input` de pesquisa (ícone de lupa, máx. 360 px, `role="searchbox"`, × para limpar, Esc limpa) e botão "Filtros" (secundário, "Filtros · N" com filtros ativos) que abre um `Menu`:
   - "Só as que posso" (`MenuCheckboxItem`; no Grátis é um item com cadeado "Só as que posso · no Pro" que abre o plano, nunca um item cinzento);
   - "Novas esta semana" (7 dias);
   - Origem (só quando há vagas Tech): uma escolha, "Todas as origens" · "SOJI" · "Tech & Startups" (`MenuRadioGroup`);

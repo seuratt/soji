@@ -8,6 +8,7 @@ import { computeWorldPayMarkets, marketsSnapshot } from "@/lib/world/pay-market"
 import { computeCitySummaries } from "@/lib/tech-jobs/cities";
 import { backfillCountryCodes } from "@/lib/country-backfill";
 import { wdb } from "@/lib/world/db";
+import { computeAppCities, computeAppCube } from "@/lib/app/world-counts";
 
 async function main() {
   const t0 = Date.now();
@@ -18,6 +19,11 @@ async function main() {
   // Pay-against-the-market medians and the common list counts, moved off the shared host (2026-12-01).
   await writeSnapshot("payMarkets", marketsSnapshot(await computeWorldPayMarkets()));
   await writeSnapshot("cities", await computeCitySummaries());
+  // APP-553 · the App's filter counts (country × mode × kinds × areas × sectors × level × visa × salary × new) and top cities.
+  const cube = await computeAppCube();
+  await writeSnapshot("appCube", cube);
+  await writeSnapshot("appCities", await computeAppCities());
+  console.log(`[snap] app cube: ${cube.cells.length} cells`);
   const counts = await warmWorldCounts(facets.country.slice(0, 20).map((c) => c.code));
   console.log(`[snap] counts refreshed: ${counts}`);
   // Old ISO codes (FX for France…) from loaded rows; moved here from the site's start (world/migrate.ts). A full LIKE scan,

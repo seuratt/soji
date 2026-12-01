@@ -11,7 +11,8 @@ import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { asEducation, asExperience, asNotice, asSeniority, asStart, equipmentAnswer, profileHints, schedulesAnswer } from "@/lib/app/profile-wizard";
 import { asMinPay, payBelow } from "@/lib/app/wizard-pay";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
-import { kindsOf, moreWorldForAccount, worldRowsByRefs, worldTotalForAccount, type SojiJob } from "@/lib/app/jobs-feed";
+import { kindsOf, moreWorldForAccount, worldCountsForAccount, worldVisaForAccount, worldRowsByRefs, worldTotalForAccount, type SojiJob } from "@/lib/app/jobs-feed";
+import { parseJobFilters, type FacetCounts } from "@/lib/app/job-filters";
 import { parseJobRef, isJobRef } from "@/lib/app/job-ref";
 import { WORLD_EXCLUDE_MAX } from "@/lib/app/world-feed";
 import { JOBS_NEW_DAYS } from "@/lib/app/jobs-query";
@@ -42,6 +43,8 @@ export type JobPanelData = {
   levelHint?: string;
   /** APP-552: the person's CVs and the role's application, for "Candidatar" (open roles only). */
   apply?: ApplyData;
+  /** APP-553: the visa state of a Worldwide role opened by link (rows in the list carry their own). */
+  visa?: SojiJob["visa"];
 };
 
 export async function jobPanelData(locale: string, slug: string, opts: { prep: boolean }): Promise<JobPanelData> {
@@ -59,8 +62,9 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
       : Promise.resolve(null),
     detail ? loadApplyData(account, ent, slug) : Promise.resolve(undefined),
   ]);
+  const visa = detail && parseJobRef(slug)?.source === "world" ? await worldVisaForAccount(account.id, slug).catch(() => null) : undefined;
   const h = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : { texts: [] as string[], level: undefined };
-  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply };
+  return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply, visa };
 }
 
 /**
@@ -166,14 +170,16 @@ function worldForList(rows: SojiJob[], l: ReturnType<typeof appLocale>, scored: 
  * APP-549 · "Ver mais vagas pelo mundo" (QA I1): the next page after `after`, without the roles already shown (`exclude`,
  * world ids). `fresh` = "Novas esta semana".
  */
-export async function moreWorldJobs(locale: string, after: string | null, q: string, opts: { fresh?: boolean; exclude?: string[] } = {}): Promise<{ rows: SojiJob[]; next: string | null }> {
+export async function moreWorldJobs(locale: string, after: string | null, q: string, opts: { fresh?: boolean; exclude?: string[]; filters?: string } = {}): Promise<{ rows: SojiJob[]; next: string | null }> {
   const { account, ent } = await currentAccess();
   if (!account) return { rows: [], next: null };
   if (after !== null && (typeof after !== "string" || !WORLD_ID.test(after))) return { rows: [], next: null };
   const exclude = Array.isArray(opts?.exclude) ? opts.exclude.filter((x): x is string => typeof x === "string" && WORLD_ID.test(x)).slice(0, WORLD_EXCLUDE_MAX) : [];
   const l = appLocale(locale);
   const scored = ent.can("alerts", "view");
-  const { rows, next } = await moreWorldForAccount(account.id, { scored, after, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), exclude });
+  // APP-553: the App filters as the URL writes them (parsed and validated here, unknown values dropped).
+  const filters = typeof opts?.filters === "string" ? parseJobFilters(new URLSearchParams(opts.filters.slice(0, 2000))) : undefined;
+  const { rows, next } = await moreWorldForAccount(account.id, { scored, after, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), exclude, filters });
   return { next, rows: worldForList(rows, l, scored) };
 }
 
@@ -194,4 +200,16 @@ export async function worldJobsCount(q: string, fresh: boolean): Promise<{ n: nu
   if (!account) return { n: 0, atLeast: false };
   const { total, atLeast } = await worldTotalForAccount(account.id, ent.can("alerts", "view"), { q: typeof q === "string" ? q.slice(0, 80) : "", since: since(fresh) });
   return { n: total, atLeast };
+}
+
+/**
+ * APP-553 · Worldwide counts for the filters (each option with the other filters applied), from the snapshot cube, and the
+ * top cities of the chosen countries. `counts` null = no exact Worldwide count for this combination (search, city, minimum).
+ */
+export async function worldFilterCounts(filters: string, q: string, fresh: boolean): Promise<{ counts: FacetCounts | null; cities: { city: string; n: number }[] }> {
+  const { account, ent } = await currentAccess();
+  if (!account) return { counts: null, cities: [] };
+  const f = parseJobFilters(new URLSearchParams(typeof filters === "string" ? filters.slice(0, 2000) : ""));
+  const { counts, cities } = await worldCountsForAccount(account.id, ent.can("alerts", "view"), { q: typeof q === "string" ? q.slice(0, 80) : "", fresh: fresh === true, filters: f });
+  return { counts, cities };
 }

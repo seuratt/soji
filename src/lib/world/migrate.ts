@@ -74,6 +74,22 @@ const TABLES: { name: string; sql: string }[] = [
     INDEX \`WorldWorkdayPosting_externalId_idx\`(\`externalId\`),
     PRIMARY KEY (\`id\`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  // APP-553 · official registers of visa-sponsoring companies (scripts/visa-sponsors/import.ts).
+  { name: "CompanyVisaSponsor", sql: `CREATE TABLE \`CompanyVisaSponsor\` (
+    \`id\` VARCHAR(191) NOT NULL,
+    \`register\` VARCHAR(16) NOT NULL,
+    \`country\` VARCHAR(2) NOT NULL,
+    \`nameNorm\` VARCHAR(191) NOT NULL,
+    \`name\` VARCHAR(300) NOT NULL,
+    \`city\` VARCHAR(120) NULL,
+    \`period\` VARCHAR(12) NOT NULL,
+    \`count\` INTEGER NULL,
+    \`loadedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX \`CompanyVisaSponsor_register_nameNorm_period_key\`(\`register\`, \`nameNorm\`, \`period\`),
+    INDEX \`CompanyVisaSponsor_nameNorm_country_idx\`(\`nameNorm\`, \`country\`),
+    PRIMARY KEY (\`id\`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
 ];
 
 /**
@@ -123,6 +139,12 @@ export const WORLD_STEPS: { name: string; check: { kind: "column" | "index"; tab
     check: { kind: "index", table: "WorldJob", name: "WorldJob_closedAt_techSlug_country_workMode_postedAt_idx" },
     sql: "CREATE INDEX `WorldJob_closedAt_techSlug_country_workMode_postedAt_idx` ON `WorldJob`(`closedAt`, `techSlug`, `country`, `workMode`, `postedAt`)",
   },
+  // APP-553 · the App's filter facets (app-facets.ts). Nullable columns at the end: an instant ALTER on MySQL 8.
+  ...(["appKinds VARCHAR(48)", "appAreas VARCHAR(191)", "appSectors VARCHAR(120)", "appLevel VARCHAR(10)", "appCity VARCHAR(80)", "appV TINYINT"] as const).map((d) => {
+    const col = d.split(" ")[0];
+    return { name: `WorldJob.${col}`, check: { kind: "column" as const, table: "WorldJob", name: col }, sql: `ALTER TABLE \`WorldJob\` ADD COLUMN \`${col}\` ${d.slice(col.length + 1)} NULL` };
+  }),
+  { name: "WorldJob_appV_idx", check: { kind: "index", table: "WorldJob", name: "WorldJob_appV_idx" }, sql: "CREATE INDEX `WorldJob_appV_idx` ON `WorldJob`(`appV`)" },
 ];
 
 export async function runWorldMigrations(): Promise<{ applied: string[]; skipped: string[] }> {

@@ -13,6 +13,7 @@ import { defaultDeps, placeLabel, workdayBaseTitle, type Deps } from "@/lib/tech
 import { listHead, listUnits, parseSite, readDetail, readUnit, siteAllowed, type WorkdayRole, type WorkdaySite } from "@/lib/tech-jobs/workday/reader";
 import { WORLD_WORKDAY_SITES } from "@/lib/tech-jobs/workday/world-sites";
 import { roleSignals } from "./signals";
+import { appFacetsFor } from "./app-facets";
 
 /**
  * Workday for Worldwide Jobs: every work mode on every career site found (world-sites.ts), same cycle as the remote reader
@@ -166,6 +167,7 @@ function roleFields(role: WorkdayRole, site: string, title: string, now: Date) {
     applyUrl: null, location, countries, country: primaryCountry(countries), regions: regionsOf(countries), workMode: mode, area: areaOf(title),
     summary: summaryOf(role.description).slice(0, 220), descZ: gz(role.description), words: wordCount(role.description), salary: null,
     ...roleSignals(role.description, { country: primaryCountry(countries), workMode: mode }),
+    ...appFacetsFor({ title, company: role.company, description: role.description, location, country: primaryCountry(countries), workMode: mode }),
     techSlug: null, dedupKey: dedupKeyOf(role.company, title, location, mode), postedAt: role.postedAt ? new Date(role.postedAt) : null,
     lastSeenAt: now, missCount: 0, closedAt: null,
   };

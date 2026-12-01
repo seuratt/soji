@@ -3,6 +3,12 @@ import { wdb, worldEnabled, markWorldDown } from "@/lib/world/db";
 import type { Prisma } from "@/generated/prisma-world";
 import { expandRegions, type ProfilePrefs } from "@/lib/jobs/job-eligibility";
 import { parseJobRef } from "./job-ref";
+import { worldOnVps } from "@/lib/world/store";
+import { ftWords } from "@/lib/world/queries";
+import { unpack } from "@/lib/world/app-facets";
+import { FILTER_AREAS, JOB_LEVELS, jobAreas, jobLevel, jobSectors, payOf, type JobFacets, type JobFilters, type JobLevel } from "./job-filters";
+import { SECTORS, WORK_TYPES } from "./profile-wizard";
+import { jobWorkTypes } from "./job-work-types";
 
 /**
  * APP-549 · Worldwide roles (hybrid and on-site, from the world database) in the App's job list, next to the SOJI (IA) and
@@ -40,9 +46,55 @@ export type WorldQuery = {
   /** Posted (or first seen) on or after this date: "Novas esta semana". */
   since?: Date | null;
   take: number;
-  /** Keyset cursor: the id of the last row of the previous page (order: postedAt desc, id desc). */
+  /** Keyset cursor: the id of the last row of the previous page (order: postedAt desc, firstSeenAt desc, id desc). */
   after?: string | null;
+  /** APP-553 · the App's filters (kinds, areas, sectors, level, city, salary, visa), read in the database. */
+  app?: WorldAppFilter | null;
 };
+
+/**
+ * APP-553 · The App filters that Worldwide rows are filtered by in the database. `rights`: the countries the person may
+ * work in without a visa (visa-status.ts `workRights`), needed only when `visa` is set (no rights → the visa filter is off).
+ */
+export type WorldAppFilter = Pick<JobFilters, "city" | "kinds" | "areas" | "sectors" | "levels" | "pay" | "min" | "cur" | "per" | "visa"> & { rights: string[] | null };
+
+/** Has any App filter that narrows Worldwide rows beyond country and mode. */
+export const hasAppFilter = (f: WorldAppFilter | null | undefined) =>
+  !!f && (!!f.city || f.kinds.length > 0 || f.areas.length > 0 || f.sectors.length > 0 || f.levels.length > 0 || f.pay || f.min != null || (f.visa.length > 0 && !!f.rights));
+
+const packedIn = (col: "appKinds" | "appAreas" | "appSectors", vals: readonly string[]): Prisma.WorldJobWhereInput => ({ OR: vals.map((v) => ({ [col]: { contains: `,${v},` } })) });
+
+/**
+ * The where clause of the App filters on Worldwide rows (pure, tested). Mirrors job-filters.ts `matchesGroup`: lists are OR
+ * within a group; salary minimum in the posting's own currency (no conversion) on the top of the range; visa relative to
+ * the person's rights (free = a country they may work in; otherwise the ad's signal: yes / no / not said).
+ */
+export function worldAppWhere(f: WorldAppFilter): Prisma.WorldJobWhereInput[] {
+  const and: Prisma.WorldJobWhereInput[] = [];
+  if (f.city) and.push({ appCity: f.city.slice(0, 80) });
+  if (f.kinds.length) and.push(packedIn("appKinds", f.kinds));
+  if (f.areas.length) and.push(packedIn("appAreas", f.areas));
+  if (f.sectors.length) and.push(packedIn("appSectors", f.sectors));
+  if (f.levels.length) and.push({ appLevel: { in: f.levels.map((l) => (l === "none" ? "" : l)) } });
+  if (f.min != null) {
+    const per = f.per === "hour" ? [{ period: "hour", k: 1 }] : [{ period: "year", k: 1 }, { period: "month", k: 12 }];
+    and.push({
+      salaryCurrency: f.cur,
+      OR: per.map(({ period, k }) => ({ salaryPeriod: period, OR: [{ salaryMax: { gte: f.min! / k } }, { salaryMin: { gte: f.min! / k } }] })),
+    });
+  } else if (f.pay) and.push({ salaryMin: { not: null } });
+  if (f.visa.length && f.rights) {
+    const rights = f.rights.slice(0, 60);
+    const out: Prisma.WorldJobWhereInput = { country: { notIn: [...rights, ""] } };
+    const ors: Prisma.WorldJobWhereInput[] = [];
+    if (f.visa.includes("free")) ors.push({ country: { in: rights.length ? rights : ["--"] } });
+    if (f.visa.includes("sponsors")) ors.push({ AND: [out, { visa: "yes" }] });
+    if (f.visa.includes("no")) ors.push({ AND: [out, { visa: "no" }] });
+    if (f.visa.includes("unknown")) ors.push({ AND: [out, { visa: null }] });
+    and.push({ OR: ors });
+  }
+  return and;
+}
 
 const EN = new Intl.DisplayNames(["en"], { type: "region" });
 
@@ -57,10 +109,16 @@ export function worldQueryWhere(q: WorldFilter): Prisma.WorldJobWhereInput {
     techSlug: null,
     workMode: { in: modes },
     ...(q.countries ? { country: { in: q.countries.slice(0, 60) } } : {}),
-    ...(term ? { OR: [{ title: { contains: term } }, { company: { contains: term } }] } : {}),
+    ...(term ? { OR: termWhere(term) } : {}),
     // Same date as the row shows (postedAt, or firstSeenAt when the board gives none).
     ...(q.since ? { AND: [{ OR: [{ postedAt: { gte: q.since } }, { postedAt: null, firstSeenAt: { gte: q.since } }] }] } : {}),
   };
+}
+
+/** VPS: word search through the FULLTEXT index (a LIKE over millions of rows scans them all), like /jobs/worldwide. */
+function termWhere(term: string): Prisma.WorldJobWhereInput[] {
+  const words = worldOnVps() ? ftWords(term) : null;
+  return words ? [{ title: { search: words } }, { company: { search: words } }] : [{ title: { contains: term } }, { company: { contains: term } }];
 }
 
 const worldTerm = (q: string | undefined) => (q ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -85,15 +143,38 @@ export async function nextWorldPage<R extends { id: string }>(
 }
 
 /**
- * Rows after `last` in the order postedAt desc, id desc (MySQL sorts NULL dates last in a descending order): older date, or
- * the same date and a smaller id, or no date at all; after a row without a date, only rows without a date and a smaller id.
+ * Rows after `last` in the order postedAt desc, firstSeenAt desc, id desc (the VPS date indexes end in postedAt,
+ * firstSeenAt, so the walk needs no sort; MySQL sorts NULL dates last in a descending order).
  */
-export function worldKeyset(last: { id: string; postedAt: Date | null }): Prisma.WorldJobWhereInput {
-  if (!last.postedAt) return { postedAt: null, id: { lt: last.id } };
-  return { OR: [{ postedAt: { lt: last.postedAt } }, { postedAt: last.postedAt, id: { lt: last.id } }, { postedAt: null }] };
+export function worldKeyset(last: { id: string; postedAt: Date | null; firstSeenAt: Date }): Prisma.WorldJobWhereInput {
+  const tail: Prisma.WorldJobWhereInput[] = [{ firstSeenAt: { lt: last.firstSeenAt } }, { firstSeenAt: last.firstSeenAt, id: { lt: last.id } }];
+  if (!last.postedAt) return { postedAt: null, OR: tail };
+  return { OR: [{ postedAt: { lt: last.postedAt } }, { postedAt: last.postedAt, OR: tail }, { postedAt: null }] };
 }
 
-const select = { id: true, slug: true, company: true, title: true, location: true, country: true, workMode: true, salary: true, summary: true, postedAt: true, firstSeenAt: true, facts: true } as const;
+const select = {
+  id: true, slug: true, company: true, title: true, location: true, country: true, workMode: true, salary: true, summary: true, postedAt: true, firstSeenAt: true, facts: true,
+  // APP-553 · signals (visa, pay) and the App facets.
+  visa: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, appKinds: true, appAreas: true, appSectors: true, appLevel: true, appCity: true, appV: true,
+} as const;
+type SelectedRow = { id: string; slug: string; company: string; title: string; location: string; country: string; workMode: string; salary: string | null; summary: string; postedAt: Date | null; firstSeenAt: Date; facts: unknown; visa: string | null; salaryMin: number | null; salaryMax: number | null; salaryCurrency: string | null; salaryPeriod: string | null; appKinds: string | null; appAreas: string | null; appSectors: string | null; appLevel: string | null; appCity: string | null; appV: number | null };
+
+const pickList = <T extends string>(v: string | null, allowed: readonly T[]) => unpack(v).filter((x): x is T => (allowed as readonly string[]).includes(x));
+/** APP-553 · the filter facets of a Worldwide row from its columns (the same rules as `jobFacets`, filled at store time). */
+export function worldRowFacets(r: Pick<SelectedRow, "country" | "workMode" | "visa" | "salaryMin" | "salaryMax" | "salaryCurrency" | "salaryPeriod" | "appKinds" | "appAreas" | "appSectors" | "appLevel" | "appCity">): JobFacets {
+  return {
+    countries: r.country ? [r.country] : [],
+    worldwide: false,
+    city: r.appCity || null,
+    modes: [r.workMode === "hybrid" ? "hybrid" : "onsite"],
+    kinds: pickList(r.appKinds, WORK_TYPES),
+    areas: pickList(r.appAreas, FILTER_AREAS),
+    sectors: pickList(r.appSectors, SECTORS),
+    level: (JOB_LEVELS as readonly string[]).includes(r.appLevel ?? "") && r.appLevel !== "none" ? (r.appLevel as JobLevel) : null,
+    pay: r.salaryMin != null || r.salaryMax != null ? payOf({ min: r.salaryMin, max: r.salaryMax, period: r.salaryPeriod, currency: r.salaryCurrency }) : null,
+    ad: r.visa === "yes" ? "yes" : r.visa === "no" ? "no" : null,
+  };
+}
 
 /** The place line: the board's location, or the country's name when the board only gave a work mode ("Hybrid") or nothing. */
 export function worldPlace(location: string, country: string): string {
@@ -103,7 +184,7 @@ export function worldPlace(location: string, country: string): string {
 }
 
 /** One world role shaped like a SOJI job for the shared match engine (title, categories, location) and the list. */
-function toRow(r: { id: string; slug: string; company: string; title: string; location: string; country: string; workMode: string; salary: string | null; summary: string; postedAt: Date | null; firstSeenAt: Date; facts: unknown }) {
+function toRow(r: SelectedRow) {
   return {
     id: r.id,
     slug: r.slug,
@@ -126,6 +207,8 @@ function toRow(r: { id: string; slug: string; company: string; title: string; lo
     enTitle: r.title,
     meta: null,
     facts: r.facts as unknown,
+    // A row the App facets backfill has not reached yet: the title's facets (kinds as the row shows them).
+    facets: r.appV == null ? { ...worldRowFacets(r), kinds: jobWorkTypes({ source: "world", title: r.title }) ?? [], areas: jobAreas(r.title), sectors: jobSectors(r.title, r.company), level: jobLevel(r.title) } : worldRowFacets(r),
   };
 }
 export type WorldRow = ReturnType<typeof toRow>;
@@ -138,18 +221,22 @@ export async function loadWorldRows(q: WorldQuery): Promise<WorldRow[]> {
     // the explicit (postedAt, id) condition reads the index from where the last page stopped).
     let keyset: Prisma.WorldJobWhereInput | null = null;
     if (q.after) {
-      const last = await wdb().worldJob.findUnique({ where: { id: q.after }, select: { id: true, postedAt: true } });
+      const last = await wdb().worldJob.findUnique({ where: { id: q.after }, select: { id: true, postedAt: true, firstSeenAt: true } });
       if (!last) return [];
       keyset = worldKeyset(last);
     }
     const base = worldQueryWhere(q);
-    // A search reads only the newest WORLD_SEARCH_WINDOW roles of the scope (same window as its count; QA I3 re-measure:
-    // a LIKE ordered by date over ~195k rows took ~0.9 s even for a common word).
-    const cutoff = worldTerm(q.q) ? await searchCutoff(q) : null;
-    const scoped = cutoff ? { AND: [base, { postedAt: { gte: cutoff } }] } : base;
+    // A search reads only the newest roles of the scope (same window as its count; QA I3 re-measure: a LIKE ordered by date
+    // over ~195k rows took ~0.9 s even for a common word). APP-553: App filters on columns without an index of their own
+    // (kinds, areas, level…) read only the newest VPS_APP_WINDOW roles (measured 01/12: a rare combination walks the date
+    // index row by row, ~1.8 ms per 1 000 rows locally), so it never walks millions. Without the VPS date index (shared
+    // host) the cut-off read fails and is skipped.
+    const app = hasAppFilter(q.app) ? worldAppWhere(q.app!) : [];
+    const cutoff = worldTerm(q.q) ? await searchCutoff(q) : app.length ? await vpsWindowCutoff() : null;
+    const and: Prisma.WorldJobWhereInput[] = [base, ...app, ...(cutoff ? [{ postedAt: { gte: cutoff } }] : []), ...(keyset ? [keyset] : [])];
     const rows = await wdb().worldJob.findMany({
-      where: keyset ? { AND: [scoped, keyset] } : scoped,
-      orderBy: [{ postedAt: "desc" }, { id: "desc" }],
+      where: and.length === 1 ? base : { AND: and },
+      orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }, { id: "desc" }],
       take: q.take,
       select,
     });
@@ -272,6 +359,8 @@ const CUTOFF_TTL_MS = 30 * 60_000;
 /** Cut-offs being read right now: two pools of one request share one read. */
 const cutoffReads = new Map<string, Promise<Date | null>>();
 function searchCutoff(q: WorldFilter, window = WORLD_SEARCH_WINDOW): Promise<Date | null> {
+  // VPS rule (2026-11-30): no per-scope GROUP BY over millions of rows in a request; the window is the newest roles overall.
+  if (worldOnVps()) return vpsWindowCutoff(window * VPS_WINDOW_FACTOR);
   const key = JSON.stringify([scopeSql({ countries: q.countries, modes: q.modes, since: q.since }).params, window]);
   const running = cutoffReads.get(key);
   if (running) return running;
@@ -296,6 +385,29 @@ async function readCutoff(q: WorldFilter, window: number): Promise<Date | null> 
   if (cutoffs.size > 200) cutoffs.clear();
   cutoffs.set(key, { at: Date.now(), v });
   return v;
+}
+
+/**
+ * APP-553 · On the VPS store a scope can hold millions of roles, so windows are counted over the whole open table instead
+ * of the person's scope: the date of the n-th newest open role, read by walking the (closedAt, postedAt, firstSeenAt) index
+ * (index-only, n entries; never a sort). Kept 30 minutes. Roles without a posting date fall outside a window.
+ */
+export const VPS_WINDOW_FACTOR = 10;
+export const VPS_APP_WINDOW = 50_000;
+const vpsCutoffs = new Map<number, { at: number; v: Date | null; p?: Promise<Date | null> }>();
+export function vpsWindowCutoff(n = VPS_APP_WINDOW): Promise<Date | null> {
+  const hit = vpsCutoffs.get(n);
+  if (hit?.p) return hit.p;
+  if (hit && Date.now() - hit.at < CUTOFF_TTL_MS) return Promise.resolve(hit.v);
+  const p = wdb()
+    .$queryRawUnsafe<{ d: Date | null }[]>(
+      "SELECT `postedAt` AS `d` FROM `WorldJob` FORCE INDEX (`WorldJob_closedAt_postedAt_firstSeenAt_idx`) WHERE `closedAt` IS NULL AND `postedAt` IS NOT NULL ORDER BY `postedAt` DESC, `firstSeenAt` DESC LIMIT 1 OFFSET " + Math.max(0, Math.floor(n)),
+    )
+    .then((r) => r[0]?.d ?? null)
+    .catch(() => hit?.v ?? null)
+    .then((v) => (vpsCutoffs.set(n, { at: Date.now(), v }), v));
+  vpsCutoffs.set(n, { at: hit?.at ?? 0, v: hit?.v ?? null, p });
+  return p;
 }
 
 /** A search count reads at most this many of the newest roles in scope (QA I3 re-measure: a LIKE over ~195k rows took 1 s). */

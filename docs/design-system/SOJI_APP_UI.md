@@ -6,14 +6,14 @@
 - componentes em `src/components/app/v2/ui/`, hooks em `src/components/app/v2/hooks/`;
 - tokens em `src/app/(app)/app-v2.css`, formatos em `src/lib/app/format.ts`.
 
-**Catálogo vivo:** `/app/kit?ui=v2` em `npm run dev`. Cada secção do kit tem a ligação para a secção deste documento.
+**Catálogo vivo:** `/app/kit` em `npm run dev`. Cada secção do kit tem a ligação para a secção deste documento.
 
 > **Regra única:** um ecrã da App usa só componentes desta biblioteca, tokens `--v2-*` e os formatos de `format.ts`. Se nenhum componente servir, não se improvisa no ecrã: acrescenta-se um componente à biblioteca (§8). O teste `src/lib/app/v2-library-guard.test.ts` falha quando esta regra é quebrada.
 
 ## Índice
 
 1. [Princípios](#principios)
-2. [Como ativar o v2](#ativar)
+2. [Uma só interface (v2)](#ativar)
 3. [Tokens](#tokens)
 4. [Tipografia e classes de texto](#tipografia)
 5. [Componentes](#componentes)
@@ -49,12 +49,12 @@
 ---
 
 <a id="ativar"></a>
-## 2. Como ativar o v2
+## 2. Uma só interface (v2)
 
-- O switch `app_v2` vive no admin (`/admin/app`): `off`, `preview` (só para os e-mails em `app_v2_preview`) ou `on`. A versão escolhe-se uma vez por pedido em `src/app/(app)/[locale]/app/layout.tsx`, com `uiVersion()` de `src/lib/app/ui-version.ts`.
-- Com o v2, o `<body class="soji-app">` recebe `data-ui="v2"`. Todos os tokens e estilos v2 só existem dentro desse atributo.
-- Num componente: `const ui = useUiVersion()` (de `src/components/app/v2/ui-version-context.tsx`). Numa página: `return ui === "v2" ? <EcraV2 … /> : <EcraV1 … />`, com os mesmos dados do servidor e as mesmas server actions.
-- Em desenvolvimento, `?ui=v2` ou `?ui=v1` força a versão. Em produção é ignorado.
+- Desde o APP-539 o v2 é a única interface da App: os ecrãs e componentes v1 foram apagados e já não há switch. As chaves `app_v2` e `app_v2_preview` continuam na base de dados, mas nada as lê para decidir a interface (o admin mostra-as só para leitura).
+- O `<body class="soji-app">` do layout da App tem sempre `data-ui="v2"`: todos os tokens e estilos de `app-v2.css` vivem dentro desse atributo.
+- Uma página da App desenha só o ecrã v2, com os dados do servidor e as server actions partilhadas. `?ui=v2` (ou `?ui=v1`) em links antigos é ignorado e nunca dá erro.
+- Voltar atrás depois de publicado = voltar a publicar o build anterior; não há switch para desligar.
 
 ---
 
@@ -762,10 +762,10 @@ const show = useDelayedFlag(loading);
 - **`PageSkeleton`:** cabeçalho (`page`, `greeting`, `avatar`, `back`, `none`), separadores, ação à direita e blocos (`rows`, `stats`, `chart`, `panel`, `form`, `toolbar`, `filters`, `grid`), com coluna lateral opcional. Nada focável lá dentro.
 - **Navegação entre páginas (shell, `v2/shell/nav-pending.tsx`):** um clique num link interno (fase de captura, antes do `Link` do Next) ou um `announceNav(href)` antes de `router.push` (`v2/hooks/nav-event.ts`) marcam o `<main>` com `data-nav-pending`: a página antiga esbate-se logo (80 ms de atraso para não piscar em navegações rápidas) e, passados 300 ms, um skeleton opaco da página de destino cobre-a em posição absoluta (nada se mexe por baixo: CLS 0). O destino vem de `routeSkeleton(path)` (`nav-pending-logic.ts`, com testes). Acaba quando o endereço muda, no voltar/avançar do browser ou ao fim de 15 s.
 - **Separadores do servidor na mesma página** (`?tab=`, `?p=`, `?t=`, `?y=`): só o contentor marcado com `data-v2-pending-scope` se esbate e é coberto (Dinheiro, Relatório). Parâmetros tratados no browser (camadas `?job=`, `?app=`…, filtros `view`, `q`, `f`, `st`) não contam.
-- **Sem `loading.tsx` por rota:** um `loading.tsx` no grupo `(shell)` também apareceria no v1 (as rotas são as mesmas) e trocava o comportamento do v1 (página antiga até a nova chegar). O shell v2 faz o mesmo papel só no v2 (decisão do Lead, APP-545).
+- **Sem `loading.tsx` por rota:** o shell v2 já faz esse papel (página antiga esbatida, depois o skeleton do destino; decisão do Lead, APP-545).
 - **Ver os skeletons em desenvolvimento:** `?slow=800` em qualquer URL da App liga um atraso artificial (cookie `v2slow`, máx. 5 s) nas páginas e server actions; `?slow=0` desliga. Só com `NODE_ENV=development` (`src/lib/app/dev-slow.ts`, testado).
 - **Cancelar e foco:** um clique só inicia o pendente no tick seguinte, e só se ninguém o segurou: o guarda de alterações por guardar chama `cancelNav()`. Em código usa-se `useNavigate()` (`hooks/use-navigate.ts`: `nav.push`/`nav.replace` anunciam e navegam); um teste proíbe `router.push`/`router.replace` nos ficheiros v2 (lista branca: o próprio hook, `useUrlLayer` e o onboarding). Com o pendente, a página antiga fica `inert`; se o foco estava lá (ou no `<body>`), passa para o `<main>`, rotulado "A carregar <destino>…"; no voltar do browser a meio, o foco também vai para o `<main>`.
-- **Página que não existe dentro da App:** `(shell)/[...missing]` chama `notFound()` e o `(shell)/not-found.tsx` mostra, no v2, um `EmptyState` (ilustração `offline`, "Esta página não existe", "Ir para Hoje", `h1`); no v1, o mesmo texto simples com uma ligação.
+- **Página que não existe dentro da App:** `(shell)/[...missing]` chama `notFound()` e o `(shell)/not-found.tsx` mostra um `EmptyState` (ilustração `offline`, "Esta página não existe", "Ir para Hoje", `h1`).
 - **Onde já há skeleton:** navegação (todas as páginas), separadores do Dinheiro e anos do Relatório, painéis da vaga, da candidatura e da plataforma, comparar vagas, Registar, lista de Vagas, CVs, mês/semana/lista da Agenda, notificações (1.ª abertura), resultados do ⌘K, nota do movimento ao editar, primeiros matches do onboarding.
 
 ### Registar · `v2/capture/` · APP-513
@@ -798,7 +798,7 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 - **Registar:** `useCapture().openCapture(tipo?, preset?)` (de `v2/capture/capture-provider.tsx`) abre o diálogo de registo a partir de qualquer ecrã. A tecla **N** faz o mesmo (com o último tipo usado), exceto quando se está a escrever num campo ou há uma camada aberta. Ver a secção Registar abaixo.
 - **⌘K** (`v2/shell/command-palette-v2.tsx`, APP-514): abre com ⌘K / Ctrl+K, com a pesquisa da barra de topo e com a lupa do telemóvel (evento `soji:palette`). Como a tecla N, não abre por cima de outra camada modal (`modalLayerOpen` em `v2/hooks/shortcuts.ts`); com o próprio ⌘K aberto, ⌘K fecha-o. Grupos: **Ir para** (os 5 destinos), **Ações** (Registar ganho, horas, candidatura e lembrete, que chamam `openCapture`), **Ferramentas** (Plataformas, Trabalhos, Cofre, Relatório, O teu ano, Calculadora, Comparar vagas, Formas de receber, Conferência mensal, Agenda, Treino de entrevista, Esta proposta é segura?, Versões do CV, CV check, Revisão humana, Academy, Plano, Definições e Ajuda; as que a conta não tem, via `hidden`, ficam de fora), **Vagas** (vagas SOJI lidas uma vez por abertura e filtradas no browser; abrem `/jobs?job=`) e **Candidaturas** (pesquisa no servidor a partir de 2 letras, 200 ms depois de parar de escrever; abrem `/applications?app=`). As entradas fixas vêm de `paletteEntries(copy, base, hidden)` em `v2/shell/palette-items.ts`, testado.
 - **Sino** (`v2/shell/notifications-bell-v2.tsx`, APP-514): `Menu` da biblioteca com um cabeçalho, "Marcar tudo como lido" (item de menu, para as setas lá chegarem; o menu fica aberto e o item passa a "Tudo lido", desligado, até o menu fechar, para o foco não cair no `<body>`) e um item por notificação, com ícone por tipo (`BELL_ICON`), tempo relativo (`fmtRelative`) e negrito + ponto enquanto não lida. O botão mede 44 px no telemóvel, o ponto de não lidas é índigo e a contagem vai no nome acessível (`bellLabel`: "Notificações (2 novas)"). Mesmos dados do v1 (`getBell`, `readAllBell`), atualizados ao abrir e a cada 5 minutos.
-- **Peça ainda v1:** só os separadores de secção v1, que entram pelo `src/components/app/shell-v2-bridge.tsx`, fora de `v2/`, para o shell nunca importar código v1. Só aparecem nos destinos cujo ecrã v2 ainda não está pronto (§7.8); a ponte desaparece quando todos estiverem (APP-539).
+- **Peças v1:** nenhuma. Os separadores de secção v1 e a ponte `shell-v2-bridge.tsx` saíram no APP-539. O shell ainda aceita as props `sectionNav` e `ready` (agora sem efeito); saem quando o trabalho paralelo no shell estiver junto.
 
 **Larguras: dois contentores e uma classe de dispositivo.**
 
@@ -830,7 +830,7 @@ Moldura dos fluxos de ecrã inteiro sem sidebar (onboarding; depois o login, APP
 
 ### AuthShell · `v2/screens/auth/auth-shell.tsx` · APP-534
 
-Moldura das páginas de autenticação (entrar, criar conta, repor password, nova password, confirmar e-mail, convite). O layout `(auth)` escolhe-a com o mesmo `uiVersion` do resto da App: um visitante sem sessão segue o modo do switch (`on` = v2; `preview`/`off` = v1).
+Moldura das páginas de autenticação (entrar, criar conta, repor password, nova password, confirmar e-mail, convite). O layout `(auth)` usa-a sempre.
 - **Um só cartão** centrado (400 px; no telemóvel com a margem da página), a marca SOJI por cima e mais nada: sem navegação nem upsell. Aqui o cartão é a página (a única moldura permitida destas páginas).
 - `AuthHeading` dá o título (`v2-title`, `h1`) e uma linha de introdução.
 - **Ligações** do rodapé do cartão usam o botão-link da biblioteca (`v2-btn v2-btn--link`: 24 px no computador, 44 px no telemóvel).
@@ -1050,26 +1050,19 @@ Pela classe de dispositivo (`data-app-w`, ver "Shell" no §5):
 
 ---
 
-### 7.8 Ecrãs v2 ainda por fazer, separadores v1 e redirecionamentos
+### 7.8 Rotas antigas e redirecionamentos
 
-Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que ainda mostram as páginas v1 dentro do shell v2. Quem decide é o `V2_SCREENS`, em `src/lib/app/v2-screens.ts`: um booleano por destino, que passa a `true` no ticket que entrega esse ecrã.
+Os cinco destinos e todas as páginas secundárias estão em v2 (o `V2_SCREENS` de `src/lib/app/v2-screens.ts` fica todo a `true` só porque o shell ainda o lê). As rotas antigas que passaram para dentro de um destino redirecionam para toda a gente com 308 e mantêm a query (`src/lib/app/v2-redirects.ts`, chamado com `await v2Redirect("rota", locale, searchParams)` na página antiga):
 
-- **Destino ainda v1** (`false`): o shell mostra os separadores de secção v1 por cima das páginas v1. São a única entrada visível para sub-páginas como Plataformas, Cofre, CV check ou Agenda, por isso não se tiram antes de o ecrã v2 trazer o seu `PageHeader`, `PageTabs` e menus.
-- **Destino com ecrã v2** (`true`): o shell deixa de mostrar os separadores v1 nesse destino. A página usa o `PageHeader` e, em Dinheiro, os `PageTabs`.
-- **Redirecionamentos** (`src/lib/app/v2-redirects.ts`, chamados com `await v2Redirect("rota", locale, searchParams)` no topo da página antiga): só para contas em v2 e só quando o destino de chegada já está pronto. Usam 308 e mantêm a query.
+| Rota antiga | Vai para |
+|---|---|
+| `/app/platforms`, `/app/work` | `/app/finance?tab=platforms` |
+| `/app/cv` | `/app/profile#cvs` |
+| `/app/cv-check` | `/app/profile?check=1` |
+| `/app/preview` (antiga pré-visualização v1 da folha) | `/app/finance/statement` |
 
-| Rota antiga | Vai para | Liga com |
-|---|---|---|
-| `/app/platforms`, `/app/work` | `/app/finance?tab=platforms` | `money` (APP-525; em desenvolvimento com `?v2ready=money`, liga a sério no APP-528) |
-| `/app/cv` | `/app/profile#cvs` | `profile` (ligado desde o APP-530) |
-| `/app/cv-check` | `/app/profile?check=1` | `profile` (ligado desde o APP-530) |
-
-- **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
-- **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 (`/matches` sem escrever `view`, porque Para ti já é a vista de omissão; APP-518 QA M8) e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
-- **Candidaturas (APP-519/520):** `V2_SCREENS.applications = true` desde o APP-520 (lista, quadro, painel e importar). Contas em v2 veem o ecrã v2 de Candidaturas sem `?v2ready`, e o shell deixa de mostrar os separadores v1 de Candidaturas por cima de `/calendar` e `/interview` (Agenda e Treino de entrevista ficam no ⋯ do cabeçalho de Candidaturas e no ⌘K). O v1 não muda.
-- **Perfil (APP-529/530):** `V2_SCREENS.profile = true` desde o APP-530: os cinco destinos estão em v2. Contas em v2 veem o Perfil v2 (com os CVs em `#cvs`) e o shell deixa de mostrar os separadores v1 de Perfil. O v1 não muda.
-- **Vagas (APP-515 a 518):** `V2_SCREENS.jobs = true` desde o APP-518. Contas em v2 veem o ecrã v2 de Vagas (§7.9) sem `?v2ready`, e o shell deixa de mostrar os separadores v1 de Vagas. "Verificar proposta" (`/app/scam-check`), que era um separador, passa para o ⋯ do cabeçalho de Vagas ("Verificar uma proposta"), além do ⌘K e do ⋯ do painel. O v1 não muda.
-- **Páginas secundárias (`V2_PAGES`, APP-531):** as páginas que não são destinos (Plano, e no APP-532 as restantes) têm o seu próprio booleano em `V2_PAGES`, com `pageReady(chave, search)`. `V2_PAGES.billing = true` desde o APP-531; em desenvolvimento, `?v2ready=billing`.
+- **`/app/matches` e `/app/prepare`:** redirecionam para Vagas desde 25/11 (`/matches` sem escrever `view`, porque Para ti já é a vista de omissão; APP-518 QA M8) e mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
+- O `?v2ready=` (teste de destinos ainda por fazer) saiu no APP-539; num link antigo é só mais um parâmetro ignorado.
 
 ### 7.9 Ecrãs v2 (`v2/screens/`)
 

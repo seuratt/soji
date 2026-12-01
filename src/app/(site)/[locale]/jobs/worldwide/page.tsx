@@ -75,12 +75,14 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   const c = worldCopy(locale);
   const v = visaCopy(locale);
   const fc = worldFilterCopy(locale);
+  let failure: unknown = null;
   const loaded = await Promise.all([listWorldJobs(f, p), worldFacetCounts(), worldLastChecked(), worldVisaCountries()]).catch((e) => {
     console.error("[world] list failed", e instanceof Error ? e.message.slice(0, 160) : "error");
-    markWorldDown();
+    failure = e;
     return null;
   });
-  if (!loaded) notFound();
+  // Unreachable database: the section is off (404). A slow or busy one: this request fails (5xx, retried later), never a 404.
+  if (!loaded) { if (markWorldDown(failure)) notFound(); throw failure; }
   const [data, counts, checked, visaCountries] = loaded;
   if (p > data.totalPages) notFound();
 

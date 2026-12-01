@@ -134,6 +134,9 @@ export async function runWorldMigrations(): Promise<{ applied: string[]; skipped
     applied.push(`world.${i.name}`);
   }
   // QA FINAL_2 F-1: rows saved with old ISO codes (FX for France…) get the current ones; idempotent (see country-backfill.ts).
+  // On the VPS store this LIKE scan reads millions of rows on every start of every site process and held the pool (2026-12-01):
+  // there it runs from scripts/world-snapshots.ts instead.
+  if (worldOnVps()) { skipped.push("world.WorldJob country codes (VPS: snapshot script)"); return { applied, skipped }; }
   const { backfillCountryCodes } = await import("@/lib/country-backfill");
   const n = await backfillCountryCodes(db, "WorldJob");
   (n ? applied : skipped).push(`world.WorldJob country codes${n ? ` (${n} rows)` : ""}`);

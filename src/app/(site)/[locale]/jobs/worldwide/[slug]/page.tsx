@@ -67,7 +67,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
   if (!worldEnabled()) notFound();
-  const job = await getWorldJob(slug).catch(() => { markWorldDown(); return null; });
+  const job = await getWorldJob(slug).catch((e) => { if (!markWorldDown(e)) throw e; return null; });
   if (!job) notFound();
   // A remote role has its page in Tech & Startups.
   if (job.techSlug) permanentRedirect(`${locale === "en" ? "" : `/${locale}`}${TECH_LIST}/${job.techSlug}`);

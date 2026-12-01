@@ -31,8 +31,24 @@ export function resolveWorldUrl(env: NodeJS.ProcessEnv = process.env): string | 
 }
 
 const g0 = globalThis as unknown as { worldDownUntil?: number };
-/** A page that could not reach the world database turns the section off for 5 minutes (menu link hidden, pages 404). */
-export const markWorldDown = () => { g0.worldDownUntil = Date.now() + 300_000; };
+/** True for errors that mean the world database cannot be reached at all (not a slow query or a busy pool). */
+export function worldUnreachable(e: unknown): boolean {
+  const code = (e as { code?: unknown; errorCode?: unknown } | null)?.code ?? (e as { errorCode?: unknown } | null)?.errorCode;
+  if (code === "P1001" || code === "P1002" || code === "P1017") return true;
+  const msg = e instanceof Error ? e.message : String(e ?? "");
+  return /Can't reach database server|ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|Server has closed the connection/i.test(msg);
+}
+
+/**
+ * A page that could not reach the world database turns the section off for 5 minutes (menu link hidden, pages 404). Only
+ * for an unreachable database: a slow query or a busy pool (one crawler's filter) used to switch off the whole section
+ * (2026-12-01), so those now fail that one request only. Without an error it marks down unconditionally.
+ */
+export const markWorldDown = (e?: unknown) => {
+  if (e !== undefined && !worldUnreachable(e)) return false;
+  g0.worldDownUntil = Date.now() + 300_000;
+  return true;
+};
 
 export const worldEnabled = (env: NodeJS.ProcessEnv = process.env) =>
   Boolean(resolveWorldUrl(env)) && !(g0.worldDownUntil && Date.now() < g0.worldDownUntil);

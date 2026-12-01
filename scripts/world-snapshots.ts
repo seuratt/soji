@@ -5,6 +5,8 @@
  */
 import { computeFacets, computeLastChecked, computeVisaCountries, warmWorldCounts, writeSnapshot } from "@/lib/world/queries";
 import { computeWorldPayMarkets, marketsSnapshot } from "@/lib/world/pay-market";
+import { computeCitySummaries } from "@/lib/tech-jobs/cities";
+import { backfillCountryCodes } from "@/lib/country-backfill";
 import { wdb } from "@/lib/world/db";
 
 async function main() {
@@ -15,8 +17,12 @@ async function main() {
   await writeSnapshot("lastChecked", (await computeLastChecked())?.toISOString() ?? null);
   // Pay-against-the-market medians and the common list counts, moved off the shared host (2026-12-01).
   await writeSnapshot("payMarkets", marketsSnapshot(await computeWorldPayMarkets()));
+  await writeSnapshot("cities", await computeCitySummaries());
   const counts = await warmWorldCounts(facets.country.slice(0, 20).map((c) => c.code));
   console.log(`[snap] counts refreshed: ${counts}`);
+  // Old ISO codes (FX for France…) from loaded rows; moved here from the site's start (world/migrate.ts). A full LIKE scan,
+  // so once a day (the first run after 03:00 UTC).
+  if (new Date().getUTCHours() === 3) console.log(`[snap] country codes repaired: ${await backfillCountryCodes(wdb(), "WorldJob")}`);
   console.log(`[snap] done in ${Math.round((Date.now() - t0) / 1000)} s`, JSON.stringify(facets.mode));
   await wdb().$disconnect();
 }

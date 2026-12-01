@@ -32,7 +32,7 @@ async function load(slug: string) {
     return hub.total ? { code, hub } : null;
   } catch (e) {
     console.error("[world] visa hub failed", e instanceof Error ? e.message.slice(0, 160) : "error");
-    markWorldDown();
+    markWorldDown(e);
     // Thrown, not 404: the cached page stays up while the database is away.
     throw e;
   }

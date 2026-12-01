@@ -60,11 +60,34 @@ const counts = new Map<string, { at: number; n: number }>();
 const refreshing = new Map<string, Promise<number>>();
 const countKey = (where: Prisma.WorldJobWhereInput) => `count:${createHash("sha1").update(JSON.stringify(where)).digest("hex").slice(0, 26)}`;
 
+/**
+ * At most 3 counts at once on the VPS store (each can scan millions of rows): crawlers walking filter combinations used to
+ * take every pool connection with counts and the whole section failed (2026-12-01). A count that waits 20 s for a slot fails
+ * its own request only. Waiting holds no connection.
+ */
+const COUNT_SLOTS = 3;
+let countsRunning = 0;
+const countQueue: (() => void)[] = [];
+async function countSlot(): Promise<() => void> {
+  if (!worldOnVps()) return () => {};
+  if (countsRunning >= COUNT_SLOTS) {
+    await new Promise<void>((resolve, reject) => {
+      const go = () => { clearTimeout(timer); resolve(); };
+      const timer = setTimeout(() => { const i = countQueue.indexOf(go); if (i >= 0) countQueue.splice(i, 1); reject(new Error("world count queue full")); }, 20_000);
+      countQueue.push(go);
+    });
+  }
+  countsRunning++;
+  return () => { countsRunning--; countQueue.shift()?.(); };
+}
+
 async function computeCount(key: string, where: Prisma.WorldJobWhereInput): Promise<number> {
   const running = refreshing.get(key);
   if (running) return running;
   const p = (async () => {
-    const n = await wdb().worldJob.count({ where });
+    const release = await countSlot();
+    let n: number;
+    try { n = await wdb().worldJob.count({ where }); } finally { release(); }
     const at = new Date();
     if (counts.size > 2000) counts.clear();
     counts.set(key, { at: at.getTime(), n });

@@ -4,7 +4,6 @@ import { notFound, redirect } from "next/navigation";
 import { ThemeProvider } from "next-themes";
 import { setRequestLocale } from "next-intl/server";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Toaster } from "@/components/ui/sonner";
 import { requireApp } from "@/lib/app/gate";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { routing } from "@/i18n/routing";
@@ -49,7 +48,6 @@ export default async function AppRootLayout({ children, params }: { children: Re
       <body className="soji-app min-h-full" data-ui="v2">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider>{children}</TooltipProvider>
-          <Toaster richColors closeButton />
           <ToasterV2 />
           <PwaRegister />
         </ThemeProvider>

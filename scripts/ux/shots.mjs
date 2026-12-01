@@ -27,12 +27,12 @@
  *   --routes /app,/app/jobs (comma separated; the /pt locale is added; query strings allowed)
  *   --accounts pro,trial,free   pro = app.test (set to ACTIVE, restored after), trial = qa-f1-percurso, free = academy.test,
  *                           anon = signed out (APP-534, sign-in pages)
- *   --ui v1|v2              adds ?ui= (only honoured by a development server)
+ *   --ui v1|v2              adds ?ui= (ignored by the App since APP-539, v2 only; kept so old commands and links still run)
  *   --base http://localhost:3040
  *   --locale pt
  *   --out-root <soji-app folder>   default: the soji-app planning folder
  *   --ignore-selector "<css>"  excluded from every check
- *   --scope main            check only the page content (#app-main): use it while the v1 shell is still around (until APP-511);
+ *   --scope main            check only the page content (#app-main);
  *                           screenshots stay full page
  *   --variants 390-light,1440-dark   subset of the 6 variants
  *   --storage "soji.apps.view.=board"   (APP-520) localStorage preferences for the run: every key starting with the

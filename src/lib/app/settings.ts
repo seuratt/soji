@@ -55,7 +55,8 @@ export type AppSettings = {
   /** "Prepare CV and message with AI" per role (audit 2026-11-25 step 4). Off until the API key is set and Pedro says yes. */
   jobPrepEnabled: boolean;
   /**
-   * UX/UI redesign v2 (PLANO_REDESIGN_UX_UI.md §3, APP-500). off: everyone sees v1; preview: only the e-mails in `uiV2Preview`;
+   * IGNORED since APP-539 (v2 is the only App UI; the keys stay readable, nothing deletes them, admin shows them read-only).
+   * Was: UX/UI redesign v2 switch (PLANO_REDESIGN_UX_UI.md §3, APP-500). off: everyone sees v1; preview: only the e-mails in `uiV2Preview`;
    * on: everyone. Any other stored value counts as off.
    */
   uiV2: UiV2Mode;

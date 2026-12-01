@@ -10,5 +10,6 @@ describe("worldUnreachable", () => {
   it("is false for timeouts and a full pool", () => {
     expect(worldUnreachable(Object.assign(new Error("Timed out fetching a new connection from the connection pool"), { code: "P2024" }))).toBe(false);
     expect(worldUnreachable(new Error("world count queue full"))).toBe(false);
+    expect(worldUnreachable(new Error("Server has closed the connection."))).toBe(false);
   });
 });

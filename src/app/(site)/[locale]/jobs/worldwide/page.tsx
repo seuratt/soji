@@ -65,6 +65,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 
 type Row = Awaited<ReturnType<typeof listWorldJobs>>["jobs"][number];
 
+/** Shown when this filter mix takes too long to read (the list query hit the database's statement limit). */
+const BUSY: Record<string, string> = {
+  en: "This combination of filters is taking too long to load right now. Try fewer filters, or one country or work mode.",
+  pt: "Esta combinação de filtros está a demorar demasiado a carregar. Experimenta menos filtros, ou só um país ou modo de trabalho.",
+  es: "Esta combinación de filtros tarda demasiado en cargar ahora mismo. Prueba con menos filtros, o solo un país o modalidad.",
+};
+
 export default async function WorldJobsPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -76,15 +83,23 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   const v = visaCopy(locale);
   const fc = worldFilterCopy(locale);
   let failure: unknown = null;
-  const loaded = await Promise.all([listWorldJobs(f, p), worldFacetCounts(), worldLastChecked(), worldVisaCountries()]).catch((e) => {
-    console.error("[world] list failed", e instanceof Error ? e.message.slice(0, 160) : "error");
-    failure = e;
-    return null;
-  });
-  // Unreachable database: the section is off (404). A slow or busy one: this request fails (5xx, retried later), never a 404.
-  if (!loaded) { if (markWorldDown(failure)) notFound(); throw failure; }
-  const [data, counts, checked, visaCountries] = loaded;
-  if (p > data.totalPages) notFound();
+  // Filter menus, last check and visa countries are snapshot reads (one primary-key lookup each); only the list can be slow.
+  const side = await Promise.all([worldFacetCounts(), worldLastChecked(), worldVisaCountries()]).catch((e) => { failure = e; return null; });
+  let busy = false;
+  const list = side
+    ? await listWorldJobs(f, p).catch((e) => {
+        console.error("[world] list failed", e instanceof Error ? e.message.slice(0, 160) : "error");
+        failure = e;
+        return null;
+      })
+    : null;
+  // Unreachable database: the section is off (404). A slow list (a rare filter mix scans millions of rows and hits the 12 s
+  // statement limit, 2026-12-01): the page still renders, with a notice instead of roles, never a 500.
+  if (!side || (!list && markWorldDown(failure))) { if (markWorldDown(failure)) notFound(); throw failure; }
+  if (!list) busy = true;
+  const data = list ?? { total: 0, jobs: [] as Awaited<ReturnType<typeof listWorldJobs>>["jobs"], totalPages: 1 };
+  const [counts, checked, visaCountries] = side;
+  if (!busy && p > data.totalPages) notFound();
 
   type Key = "mode" | "country" | "area" | "region" | "visa" | "salary" | "days";
   const current: Record<Key, string | undefined> = { mode: f.mode, country: f.country, area: f.area, region: f.region, visa: f.visa, salary: f.salary ? "1" : undefined, days: f.days };
@@ -182,10 +197,10 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
         </div>
       </nav>
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <span className="text-text-muted" role="status">{c.results(data.total)}</span>
+        <span className="text-text-muted" role="status">{busy ? "" : c.results(data.total)}</span>
         {filtered && <a href={worldListPath(locale)} className="font-semibold text-accent-strong hover:underline">{c.clear}</a>}
       </div>
-      {data.jobs.length === 0 ? <p className="mt-16 text-center text-text-muted">{c.none}</p> : (
+      {busy ? <p className="mt-16 text-center text-text-muted" role="status">{BUSY[locale] ?? BUSY.en}</p> : data.jobs.length === 0 ? <p className="mt-16 text-center text-text-muted">{c.none}</p> : (
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {data.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}
         </div>

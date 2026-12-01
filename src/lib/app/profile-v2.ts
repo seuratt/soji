@@ -1,9 +1,18 @@
-import type { ProfileData } from "@/components/app/profile-editor";
 import { MAX_TARGET_ROLES } from "./profile-schema";
 import { duplicateLanguageIndex } from "./onboarding-v2";
 import { PROFILE_LIMITS as L } from "./profile-limits";
 
-export type { ProfileData } from "@/components/app/profile-editor";
+/** The professional profile as the server loads it (`loadProfile`). Moved here from the v1 editor in APP-539. */
+export type ProfileData = {
+  about: { headline: string; summary: string };
+  experiences: { title: string; company: string; startDate: string | null; endDate: string | null; current: boolean; bullets: string[] }[];
+  education: { school: string; degree: string; field: string; startDate: string | null; endDate: string | null }[];
+  skills: string[];
+  certificates: { name: string; issuer: string; date: string; url: string; academy: boolean }[];
+  preferences: { targetRoles: string[]; targetField: string | null; minHourlyUsd: number | null; hoursPerWeek: number | null; timezones: string[]; excludedPlatforms: string[] };
+  eligibility: { country: string; languages: { code: string; level: string }[]; workAuth: { country: string; status: string }[]; paymentMethods: string[] };
+  links: { type: string; url: string }[];
+};
 
 /**
  * Perfil v2 (APP-529, PLANO_REDESIGN_UX_UI.md §6 Perfil): the pure rules behind the completeness row ("Perfil 88 %

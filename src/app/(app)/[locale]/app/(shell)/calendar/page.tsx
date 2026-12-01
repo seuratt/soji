@@ -2,10 +2,10 @@ import { appDb } from "@/lib/app/db";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { CALENDAR_COPY } from "@/lib/app/copy-calendar";
-import { type SeriesRow } from "@/components/app/calendar-board";
 import { calendarItems, ensureCategories, loadReminders, seriesOf } from "@/lib/app/reminders/service";
 import { todayIn } from "@/lib/app/reminders/engine";
 import { monthGrid } from "@/lib/app/calendar";
+import type { SeriesRowV2 } from "@/lib/app/calendar-v2";
 import { absoluteUrl } from "@/lib/site";
 import { CalendarLocked, CalendarScreen } from "@/components/app/v2/screens/calendar/calendar-screen";
 import { SECONDARY_V2_COPY } from "@/lib/app/copy-secondary-v2";
@@ -36,7 +36,7 @@ export default async function CalendarPage({ params }: { params: Promise<{ local
     loadReminders(account.id),
     appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true } }),
   ]);
-  const series: SeriesRow[] = reminders.map((r) => ({ id: r.id, title: r.title, notes: r.notes, categoryId: r.categoryId, ...seriesOf(r), leadDays: r.leadDays, email: r.email, sourceUrl: r.sourceUrl, templateKey: r.templateKey }));
+  const series: SeriesRowV2[] = reminders.map((r) => ({ id: r.id, title: r.title, notes: r.notes, categoryId: r.categoryId, ...seriesOf(r), leadDays: r.leadDays, email: r.email, sourceUrl: r.sourceUrl, templateKey: r.templateKey }));
   return (
     <CalendarScreen
       c={c}

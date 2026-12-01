@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { getAppSettings } from "@/lib/app/settings";
 import { appAdminStats } from "@/lib/app/admin-stats";
+import { gamificationAdminStats } from "@/lib/app/gamification/admin-stats";
 import { saveAppSettings, setAppMaintenance } from "../../app-actions";
 import { convertLegacyTestPlansAction } from "../../subscriber-actions";
 import { countLegacyTestPlans } from "@/lib/app/pro-grant";
@@ -257,6 +258,23 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
               <Input id="uiV2Preview" name="uiV2Preview" defaultValue={settings.uiV2Preview.join(", ")} placeholder="you@example.com, other@example.com" />
             </div>
             <div className="grid gap-1.5">
+              <Label htmlFor="gamification">Gamification: streak, weekly goal, XP, missions, Progresso (APP-554)</Label>
+              <select id="gamification" name="gamification" defaultValue={settings.gamification} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
+                <option value="off">Off: the App looks as before</option>
+                <option value="preview">Preview: only the e-mails below</option>
+                <option value="on">On: everyone on v2</option>
+              </select>
+              <Label htmlFor="gamificationPreview" className="mt-2">Gamification preview e-mails (comma separated)</Label>
+              <Input id="gamificationPreview" name="gamificationPreview" defaultValue={settings.gamificationPreview.join(", ")} placeholder="you@example.com" />
+            </div>
+            <label className="flex items-center justify-between gap-4 text-sm">
+              <span>
+                <b>Full-week chest: 1 extra AI preparation</b>
+                <span className="block text-muted-foreground">At most once a week, paid plans only, logged. Leave off until billing and AI preparations are live.</span>
+              </span>
+              <Switch name="gamificationChestReward" defaultChecked={settings.gamificationChestReward} />
+            </label>
+            <div className="grid gap-1.5">
               <Label htmlFor="plusCapacity">Pro+ human reviews you can do per month</Label>
               <Input id="plusCapacity" name="plusCapacity" type="number" min={0} max={1000} defaultValue={plusCap} className="max-w-32" />
             </div>
@@ -266,6 +284,7 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
           </form>
         </SectionCard>}
 
+        {settings.gamification !== "off" && <GamificationStats />}
         <SectionCard title="Why people cancel" description="From the 2-click cancel dialog (APP-043).">
           {s.reasons.length ? (
             <ul className="grid gap-2 text-sm">
@@ -283,5 +302,21 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
       </div>
 
     </div>
+  );
+}
+
+/** APP-554 · gamification measurement (only while the switch is preview or on). */
+async function GamificationStats() {
+  const g = await gamificationAdminStats().catch(() => null);
+  if (!g) return null;
+  return (
+    <SectionCard title="Gamification (APP-554)" description="Counts only. Compare confirmed applications per week with the preview cohort on and off.">
+      <ul className="grid gap-1 text-sm">
+        <li>People with progress: {g.people} ({g.hidden} hid it)</li>
+        <li>Missions completed, last 7 days: {g.missions7} · freezes used: {g.freezes7} · weekly goals met (4 weeks): {g.goalsMet4w}</li>
+        <li>Active in week 4: {g.week4.active} of {g.week4.cohort} · median best streak: {g.bestStreakMedian} days</li>
+        <li>Confirmed applications per week: {g.confirmedPerWeek.map((w) => `${w.week}: ${w.n}`).join(" · ")}</li>
+      </ul>
+    </SectionCard>
   );
 }

@@ -23,6 +23,7 @@
    - [Controlos: Segmented, PageTabs, Field, Input, Textarea, Select, Combobox, Checkbox, Switch, FileDrop, ChoiceList](#controlos)
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, CommandDialog, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
+   - [Progresso (gamificação): Mascot, StreakFlame, MissionCard, JourneyPath, StreakCalendar, LevelMeter](#progresso)
    - [Internos](#internos)
 6. [Hooks](#hooks)
 7. [Padrões de ecrã](#padroes)
@@ -706,7 +707,54 @@ notifyMoneySaved(); // depois de guardar um ganho pago
 - **Quando:** três momentos raros, cada um uma só vez (guardado em `uiTips.celebrated`): candidatura que passa a Oferta (`offer:<id>`, uma vez por candidatura), meta do mês atingida pela primeira vez nesse mês (`goal:YYYY-MM`, mês no fuso da conta, os mesmos números do Resumo) e a primeira candidatura da conta (`first-application`, só com uma candidatura criada há menos de 10 min).
 - **Quem decide:** contas só de leitura não celebram (`forbidden`). Uma chave já celebrada sai logo, sem contas. A action `claimCelebration(kind, ref)` verifica no servidor (a candidatura é da conta e está em Oferta; a meta está atingida; a conta tem uma só candidatura recente) e grava a chave; a referência do browser só serve para a Oferta (o mês é sempre o do servidor). Já celebrado → nada extra (o aviso normal da ação já apareceu).
 - **API:** `playCelebration(message)` (biblioteca: confetti + aviso, usado no kit "Testar celebração"); `CelebrationLayer` (o overlay, montado pelo `CelebrationHost` do shell); `celebrate(kind, ref, locale)` e `notifyMoneySaved()` em `v2/celebrate/`. Gatilhos ligados: `APPLICATION_OFFER_EVENT` (Candidaturas), `CAPTURE_SAVED_EVENT` (Registar ganho e candidatura), `MONEY_SAVED_EVENT` (Movimentos: novo, editar, marcar como pago), Guardar / Já me candidatei no painel da vaga.
-- **Quando não usar:** confirmações normais (é o `toast`), metas intermédias, nada que aconteça mais de uma vez por mês. Sem som nem vibração.
+- **Quando não usar:** confirmações normais (é o `toast`), metas intermédias, nada que aconteça mais de uma vez por mês. Sem som nem vibração (exceção APP-554: os marcos da gamificação tocam `playChime` só com "Sons" ligado em Definições).
+
+<a id="progresso"></a>
+### Progresso (gamificação) · kit `#progresso` · APP-554
+
+Peças da gamificação "estilo Duolingo, sem culpa" (sequência diária pequena, meta semanal de qualidade, congelamentos, XP só por qualidade, 3 missões + baú, marcos, percurso). Só aparecem com o switch global `gamification` (off/preview/on, **off por omissão**) e enquanto a pessoa não escondeu tudo em Definições ("Mostrar progresso e metas"); com o switch desligado a App fica exatamente igual. Os números vêm sempre do servidor (`src/lib/app/gamification/service.ts`, regras puras e testadas em `engine.ts`).
+
+#### Mascot · `v2/ui/mascot.tsx`
+```tsx
+<Mascot pose="consolar" size="sm" />            // decorativo (alt vazio, aria-hidden)
+<Mascot pose="acenar" size="md" alt="Mascote SOJI a acenar" /> // só quando a imagem informa
+```
+- **O que é:** o avião de papel da SOJI, coach caloroso e divertido, sério nas rejeições. `MASCOT_POSES`: celebrar, pensar, consolar, lembrar, acenar, dormir (pausa), chama e bau. `MASCOT_SIZES`: `sm` 48, `md` 80, `lg` 120 px (tamanho fixo, sem CLS). `<picture>` com WebP + PNG de 160 e 320 px em `public/app/mascot/` (`mascotSrc(pose, ext)`).
+- **Quando usar:** celebrar (marcos), consolar (rejeição registada), dormir (em pausa), acenar (boas-vindas em Progresso), bau (baú das missões). Nunca como ícone de botão nem acima de 160 px (para maior, vetorizar).
+
+#### StreakFlame · `v2/ui/streak-flame.tsx`
+`<StreakFlame days={5} state={streakState(todayDone, paused)} label="5 dias seguidos, tarefa de hoje feita" freezes={1} freezesLabel="1 congelamento" />`
+- **Estados:** `done` (chama cheia âmbar), `pending` (só contorno), `paused` (lua, cinzento). O estado está na forma do ícone **e** no texto `label` (leitor de ecrã); nunca só na cor. `freezes` junta o floco de neve com quantos congelamentos estão guardados. `size="lg"` para Progresso (fundo `--v2-warn-soft`).
+- **Barra de topo:** `GameBarChip` (`v2/shell/game-bar.tsx`) é uma ligação para Progresso com a chama e "120 XP · nível 2" (o XP só a partir de 900 px). Carrega depois da pintura (`getGameBar`) e outra vez a cada navegação; enquanto não chega guarda o espaço (52 px).
+
+#### ProgressRing com texto · `v2/ui/progress-ring.tsx`
+- A meta da semana usa `ProgressRing size="lg" text="3/5"` ao lado da frase "3 de 5 ações de qualidade esta semana" (o anel é decorativo; a frase diz o número). Meta cumprida: o anel passa a verde (`[data-met]`).
+
+#### MissionCard · `v2/ui/mission-card.tsx`
+```tsx
+<MissionCard doneLabel="Feita" items={[{ key: "view3", name: "Vê 3 vagas", done: false, progress: "1 de 3", href: "/pt/app/jobs" }]} chest={{ open: false, label: "Baú de hoje", text: "Completa as 3 para abrir o baú de hoje." }} />
+```
+- **O que é:** as 3 missões do dia como `Row` (cada uma leva ao sítio onde se faz) dentro de uma `List`, e o baú por baixo (mascote `bau` + uma frase em `role="status"`). Feita = visto + chip "Feita"; em curso = "1 de 3". O baú fechado fica esbatido; ao abrir tem um pequeno salto (`v2-game-pop`, nenhum com reduzir movimento).
+- **Missões** (`missionsFor`, estáveis no dia): uma pequena (ver 3 vagas ou guardar 1), uma candidatura de qualidade (com CV ou confirmada) e uma terceira que roda (melhorar o CV, follow-up só com follow-ups pendentes, atualizar um estado só com candidaturas ativas).
+
+#### JourneyPath · `v2/ui/journey-path.tsx`
+`<JourneyPath label="O teu percurso" nodes={[{ key, label, state: "done" | "current" | "locked", stateLabel }]} justUnlocked="first-interview" />`
+- Lista ordenada vertical: feito (visto, índigo), próximo passo (realçado, `aria-current="step"`), por desbloquear (cadeado). Cada nó diz o estado em texto. `justUnlocked` faz o salto do nó acabado de desbloquear (o marco foi celebrado agora).
+
+#### StreakCalendar · `v2/ui/streak-calendar.tsx`
+- Tabela real (cabeçalhos dos dias, segunda primeiro) com as últimas 5 semanas. Cada estado tem forma própria: feito (cheio com visto), congelado (floco), pausa (lua), sem atividade (anel tracejado, tom neutro, nunca vermelho), hoje (contorno forte). Cada célula tem o texto completo para leitores de ecrã ("1 dez: Feito"); a legenda repete as formas.
+
+#### LevelMeter · `v2/ui/level-meter.tsx`
+`<LevelMeter level="Nível 3" xp="340 XP" progress={45} left="Faltam 110 XP para o nível 4" />`
+- Distintivo do nível, XP total, barra (`role="progressbar"` com `aria-valuetext` = a frase) e a frase do que falta. Níveis em `levelOf` (0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, depois +800).
+
+#### Regras (não reabrir sem motivo)
+- **Só qualidade conta** para a meta e para o XP alto: candidatura confirmada ("Já te candidataste? Sim", APP-552) ou com CV ligado, follow-up ("Fiz follow-up" na tarefa de Hoje), preparação de entrevista, rejeição registada; entrevista e oferta também. Candidaturas em massa sem CV nunca contam (0 XP). Ver/guardar vagas, melhorar o CV e mudar estados dão poucos XP, com teto de 20 por dia (anti-farm).
+- **XP nunca é guardado como número:** é derivado dos eventos reais (histórico da candidatura, registo de vistas e follow-ups, edições do CV), por isso o mesmo evento nunca conta duas vezes e um Desfazer (que apaga o evento) tira o XP.
+- **Sequência diária pequena** (ver 3 vagas, guardar 1, melhorar o CV, follow-up ou registar estado); hoje por fazer não parte a sequência. **Congelamentos** ganhos ao cumprir a meta semanal (máx. 2); um dia sem atividade com a sequência viva gasta um; "Estou de pausa" congela tudo sem gastar. Fuso da conta; semana de segunda a domingo.
+- **Sem culpa:** nunca "vais perder" nem "falhaste". Lembrete só no sino, no máximo 1 por dia à hora escolhida (desligado por omissão), humor leve, pára depois de 3 dias sem resposta.
+- **Marcos** (perfil completo, primeira candidatura, entrevista, oferta, primeiro pagamento, 4 semanas seguidas): reutilizam `Celebrate`, decididos no servidor (`claimGameMilestones`, guardados em `uiTips.celebrated`), nunca repetem e trazem uma dica para o passo seguinte. Na primeira vez que a gamificação carrega, os marcos já alcançados ficam guardados sem confetti.
+- **Som:** desligado por omissão; um toque curto sintetizado (`playChime` em `v2/hooks/game-sound.ts`) só com "Sons" ligado em Definições (baú aberto uma vez por dia e marcos).
 
 <a id="vazios"></a>
 #### Trial · `v2/trial/trial-dialog.tsx` · APP-523
@@ -797,6 +845,7 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 - **Nota do plano:** Grátis vê "7 dias de Pro grátis · Ver o que ganhas →" como link (escondida enquanto a configuração inicial não acabar, para Hoje ter um só primário); Pro e trial veem as preparações IA disponíveis com uma barra; só leitura vê o convite para renovar.
 - **Registar:** `useCapture().openCapture(tipo?, preset?)` (de `v2/capture/capture-provider.tsx`) abre o diálogo de registo a partir de qualquer ecrã. A tecla **N** faz o mesmo (com o último tipo usado), exceto quando se está a escrever num campo ou há uma camada aberta. Ver a secção Registar abaixo.
 - **⌘K** (`v2/shell/command-palette-v2.tsx`, APP-514): abre com ⌘K / Ctrl+K, com a pesquisa da barra de topo e com a lupa do telemóvel (evento `soji:palette`). Como a tecla N, não abre por cima de outra camada modal (`modalLayerOpen` em `v2/hooks/shortcuts.ts`); com o próprio ⌘K aberto, ⌘K fecha-o. Grupos: **Ir para** (os 5 destinos), **Ações** (Registar ganho, horas, candidatura e lembrete, que chamam `openCapture`), **Ferramentas** (Plataformas, Trabalhos, Cofre, Relatório, O teu ano, Calculadora, Comparar vagas, Formas de receber, Conferência mensal, Agenda, Treino de entrevista, Esta proposta é segura?, Versões do CV, CV check, Revisão humana, Academy, Plano, Definições e Ajuda; as que a conta não tem, via `hidden`, ficam de fora), **Vagas** (vagas SOJI lidas uma vez por abertura e filtradas no browser; abrem `/jobs?job=`) e **Candidaturas** (pesquisa no servidor a partir de 2 letras, 200 ms depois de parar de escrever; abrem `/applications?app=`). As entradas fixas vêm de `paletteEntries(copy, base, hidden)` em `v2/shell/palette-items.ts`, testado.
+- **Chama + XP** (`v2/shell/game-bar.tsx`, APP-554): com a gamificação ligada e visível, `GameBarChip` antes do sino (ver Progresso no §5). O sino recebe também o lembrete diário (tipo `STREAK`, ícone chama).
 - **Sino** (`v2/shell/notifications-bell-v2.tsx`, APP-514): `Menu` da biblioteca com um cabeçalho, "Marcar tudo como lido" (item de menu, para as setas lá chegarem; o menu fica aberto e o item passa a "Tudo lido", desligado, até o menu fechar, para o foco não cair no `<body>`) e um item por notificação, com ícone por tipo (`BELL_ICON`), tempo relativo (`fmtRelative`) e negrito + ponto enquanto não lida. O botão mede 44 px no telemóvel, o ponto de não lidas é índigo e a contagem vai no nome acessível (`bellLabel`: "Notificações (2 novas)"). Mesmos dados do v1 (`getBell`, `readAllBell`), atualizados ao abrir e a cada 5 minutos.
 - **Peça ainda v1:** só os separadores de secção v1, que entram pelo `src/components/app/shell-v2-bridge.tsx`, fora de `v2/`, para o shell nunca importar código v1. Só aparecem nos destinos cujo ecrã v2 ainda não está pronto (§7.8); a ponte desaparece quando todos estiverem (APP-539).
 
@@ -865,6 +914,7 @@ Moldura das páginas de autenticação (entrar, criar conta, repor password, nov
 | `useEdgeFade(ref, key?)` | Esbatido de 40 px nas pontas de qualquer contentor com scroll horizontal (o mesmo do `Segmented`, `EDGE_FADE`): devolve `data-fade` e acompanha scroll e tamanho. Põe `className="v2-edge-fade"` e `data-fade={fade}` no contentor (APP-518: chips da barra de comparar). |
 | `useUnsavedGuard(dirty, copy)` | Formulário de página com alterações por guardar (APP-532 A QA M2, a mesma regra do "Sair sem guardar?" do Perfil): fechar ou recarregar o separador pergunta (`beforeunload`) e um clique numa ligação interna fica retido e abre um `AlertDialog`; "Sair sem guardar" segue a ligação. Devolve o diálogo para pôr na página. O voltar do browser não é intercetado. `shouldHoldLink(a, e, here)` é a regra pura (testada). Usado em Definições. |
 | `useReorder()` | Listas ordenáveis com botões subir/descer/remover (APP-532 D QA I1/I2): cada item tem chave estável (não o índice) e `data-reorder-item`, dentro de `data-reorder`; os botões `data-move="up"|"down"` e `data-remove`, com o texto do item no nome ("Descer: Liderei a migração…"). Depois de mover, o foco segue o item para o mesmo botão (no limite, o outro) e uma região viva diz "Movido para a posição 3 de 5."; depois de remover, vai para o primeiro controlo do item seguinte, senão do anterior, senão para o `fallback` (o "Adicionar"). Devolve `moved`, `removed` e `live` (pôr uma vez na camada). `moveFocusButton` e `removeFocusTarget` são as regras puras (testadas). Usado no editor de CV. |
+| `playChime(enabled)` · `v2/hooks/game-sound.ts` (APP-554) | Toque curto (duas notas suaves, Web Audio, sem ficheiro) para o baú e os marcos. Só toca com `enabled` (preferência "Sons", desligada por omissão); falha em silêncio se o browser bloquear áudio. |
 | `useAppFloatingBar()` | Altura em px da `FloatingBar` visível (`<body data-app-fbar>`), 0 sem barra ou com uma camada aberta. O `ToasterV2` usa-a para subir os avisos (APP-518). |
 | `shortcuts.ts` | Regras dos atalhos globais (N = Registar, ⌘K = pesquisa): `modalLayerOpen(root, except?)` (há uma camada modal aberta? os atalhos nunca disparam por cima de outra), `typingTarget(e)` (a tecla foi para um campo, camada, menu ou lista) e `isSearchShortcut(e)`. Qualquer atalho novo usa estas funções. |
 | `focus-return.ts` | `returnFocus` e `restoreFocusSoon` decidem para onde vai o foco quando o elemento que o tinha desaparece: alvo explícito, depois o foco atual, depois `#main`, `#app-main`, o `h1` ou o `main`. Um alvo explícito (`focusAfter`/`focusAfterUndo`) que ainda não esteja na página é procurado de novo durante 1,5 s (a linha reposta chega com o refresh). Depois de receber o foco fica **guardado** durante 2 s (`guardFocus`, APP-537): é procurado de novo a cada verificação (pode ser remontado) e, se o foco for levado para outro sítio sem a pessoa carregar numa tecla ou no ecrã (o sonner devolve o foco ao que o tinha antes do aviso) ou cair no `<body>`, volta ao alvo. Uma tecla ou um toque terminam a guarda; uma camada que abriu entretanto (diálogo, menu) fica com o foco. Um temporizador apoia o `requestAnimationFrame`, que pára em separadores escondidos. Não pôr remendos locais (`setTimeout(... .focus())`) nos ecrãs. | Os títulos de camada focados ao abrir (`.v2-layer-title`, `tabIndex=-1`) não desenham anel de foco (APP-517).
@@ -1254,6 +1304,13 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - **Alterações por guardar:** `useUnsavedGuard` (§6).
 
 - **IA nas candidaturas** (`ai-consent.tsx`, `AiConsentSection`, APP-552, `id="ai"`): a data em que a pessoa aceitou enviar o texto do CV (sem contactos) e o anúncio ao fornecedor de IA, e "Retirar consentimento" (com Desfazer). Depois de retirar, a próxima preparação com IA pergunta outra vez; o servidor recusa qualquer preparação sem consentimento guardado (`consentDecision`, versão do texto `JOB_PREP_CONSENT_VERSION`: texto novo → pergunta de novo) e o worker falha as que estão na fila sem consentimento. Aparece nos planos pagos ou a quem já deu o consentimento.
+
+- **Progresso e metas** (`game-settings.tsx`, `GameSettingsSection`, APP-554, `id="game"`): só com o switch `gamification` ligado. "Mostrar progresso e metas" (desligado esconde tudo, barra de topo incluída, e Progresso responde 404), "Sons" (desligados por omissão) e "Lembrete diário" (`Select`: Desligado ou 08:00–22:00; só no sino). Cada controlo grava logo (`saveGamePrefs`), com aviso.
+
+#### Progresso · `v2/screens/progress/` · APP-554
+- **Rota:** `/app/progress` (conta como Hoje na navegação). Só existe com o switch ligado e a gamificação visível; senão 404.
+- **Estrutura:** `PageHeader`; boas-vindas com a mascote a acenar nos primeiros dias; cartão de rejeição (mascote a consolar, dica pelo padrão: 3 na mesma fase → dica dessa fase); duas colunas a partir de 900 px. Primeiro (esquerda; no telemóvel em cima): Sequência (`StreakFlame lg`, melhor, congelamentos, "Estou de pausa" com a mascote a dormir, `StreakCalendar`), Meta da semana (`WeekGoal`, com o diálogo de meta 1–30) e Nível (`LevelMeter` + "Como se ganha XP"). Depois (direita): O teu percurso (`JourneyPath`), Missões de hoje (`MissionCard`) e Marcos (`List` de `Row` estáticas com troféu ou cadeado e a dica). Os títulos das missões quebram linha (nunca cortados).
+- **Hoje** (`v2/screens/today/game-today.tsx`): secção "Missões de hoje" logo depois dos números, com o anel da semana ao lado das 3 missões (empilhados abaixo de 560 px), a nota de pausa e o cartão de rejeição. As tarefas de follow-up ganham "Fiz follow-up" no ⋯ (com Desfazer). Peças partilhadas em `v2/screens/progress/game-parts.tsx`; marcos com `useGameMilestones` (`game-milestones.tsx`).
 
 #### Ajuda · `v2/screens/help/` · APP-532 A
 

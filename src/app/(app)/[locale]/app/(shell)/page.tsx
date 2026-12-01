@@ -39,6 +39,7 @@ import { Pill, LockedPreview } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
 import { TodayScreen } from "@/components/app/v2/screens/today/today-screen";
 import { loadTodayV2 } from "@/lib/app/today-v2";
+import { gameVisible, loadGame } from "@/lib/app/gamification/service";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
@@ -73,7 +74,10 @@ export default async function AppHome({
     (await currentUiVersion()) === "v2" &&
     screenReady("today", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS)
   ) {
-    return <TodayScreen data={await loadTodayV2(account, ent, l)} jobsCopy={JOBS_COPY[l]} />;
+    // APP-554: missions + weekly ring only while the game switch is on and the person did not hide it.
+    const game = (await gameVisible(account).catch(() => false)) ? (await loadGame(account, ent, { base: appPath(l) }).catch(() => null))?.data ?? null : null;
+    const data = await loadTodayV2(account, ent, l, undefined, { game });
+    return <TodayScreen data={game ? { ...data, gameLinks: { progress: appPath(l, "/progress"), applications: appPath(l, "/applications") } } : data} jobsCopy={JOBS_COPY[l]} />;
   }
   const now = new Date();
   const first = account.name.split(" ")[0];

@@ -3087,3 +3087,109 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 @media (prefers-reduced-motion: reduce) {
   .soji-app[data-ui="v2"] .v2-confetti { display: none; }
 }
+
+/* ── APP-554 · gamification: mascot, streak flame, top bar chip, missions + chest, weekly goal, journey path,
+   streak calendar, level. Colours from the existing tokens only (flame = warn/amber, freeze = brand). ── */
+@keyframes v2-game-pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.soji-app[data-ui="v2"] .v2-mascot { display: inline-block; flex: none; line-height: 0; }
+.soji-app[data-ui="v2"] .v2-mascot img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.soji-app[data-ui="v2"] .v2-mascot--sm { width: 48px; height: 48px; }
+.soji-app[data-ui="v2"] .v2-mascot--md { width: 80px; height: 80px; }
+.soji-app[data-ui="v2"] .v2-mascot--lg { width: 120px; height: 120px; }
+
+.soji-app[data-ui="v2"] .v2-flame { display: inline-flex; align-items: center; gap: 8px; color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-flame-main { display: inline-flex; align-items: center; gap: 4px; }
+.soji-app[data-ui="v2"] .v2-flame-icon { width: 20px; height: 20px; flex: none; color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-flame--done .v2-flame-icon { fill: var(--v2-cat-amber); }
+.soji-app[data-ui="v2"] .v2-flame--pending .v2-flame-icon { fill: none; }
+.soji-app[data-ui="v2"] .v2-flame--paused .v2-flame-icon { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-flame-n { font-size: 14px; line-height: 20px; font-weight: 650; }
+.soji-app[data-ui="v2"] .v2-flame-freeze { display: inline-flex; align-items: center; gap: 2px; color: var(--v2-brand-text); font-size: 13px; line-height: 18px; font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-flame-freeze svg { width: 16px; height: 16px; }
+.soji-app[data-ui="v2"] .v2-flame--lg .v2-flame-icon { width: 40px; height: 40px; }
+.soji-app[data-ui="v2"] .v2-flame--lg .v2-flame-n { font-size: 28px; line-height: 34px; }
+.soji-app[data-ui="v2"] .v2-flame--lg { padding: 12px 16px; border-radius: var(--v2-r-lg); background: var(--v2-warn-soft); }
+.soji-app[data-ui="v2"] .v2-flame--lg.v2-flame--paused { background: var(--v2-surface-2); }
+
+.soji-app[data-ui="v2"] .v2-gamebar { display: inline-flex; align-items: center; gap: 8px; min-width: 52px; min-height: 40px; padding: 0 10px; border-radius: var(--v2-r-pill); color: var(--v2-fg); text-decoration: none; transition: background-color var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-gamebar:hover { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-gamebar:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-gamebar--empty { width: 52px; height: 40px; padding: 0; }
+.soji-app[data-ui="v2"] .v2-gamebar-xp { display: none; color: var(--v2-fg-2); font-size: 13px; line-height: 18px; white-space: nowrap; }
+@container shell (min-width: 900px) {
+  .soji-app[data-ui="v2"] .v2-gamebar-xp { display: inline; }
+}
+
+.soji-app[data-ui="v2"] .v2-missions { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-chest { display: flex; align-items: center; gap: 12px; }
+.soji-app[data-ui="v2"] .v2-chest-text { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-chest:not([data-open]) .v2-chest-art { filter: grayscale(.85); opacity: .7; }
+.soji-app[data-ui="v2"] .v2-chest[data-open] .v2-chest-art { animation: v2-game-pop var(--v2-dur-slow) var(--v2-ease-out) both; }
+.soji-app[data-ui="v2"] .v2-chest[data-open] .v2-chest-text { color: var(--v2-fg); font-weight: 600; }
+
+.soji-app[data-ui="v2"] .v2-game-today { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@container app (min-width: 560px) {
+  .soji-app[data-ui="v2"] .v2-game-today { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); }
+}
+.soji-app[data-ui="v2"] .v2-game-week { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-game-week-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-game-week-text .v2-body { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-game-week-btn { margin-top: 4px; }
+.soji-app[data-ui="v2"] .v2-game-week-btn svg { width: 16px; height: 16px; }
+.soji-app[data-ui="v2"] .v2-game-week[data-met] .v2-ring { background: conic-gradient(var(--v2-st-oferta) calc(var(--v2-ring-p) * 1%), var(--v2-surface-3) 0); }
+
+.soji-app[data-ui="v2"] .v2-game-note { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 12px 16px; border-radius: var(--v2-r-lg); background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-game-note[data-tone="welcome"] { background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-game-note-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-game-note-text .v2-body { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-section .v2-game-note:last-child { margin: 16px 0 0; }
+.soji-app[data-ui="v2"] .v2-game-pause { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 16px 0; }
+.soji-app[data-ui="v2"] .v2-game-pause .v2-game-note { margin: 0; }
+
+.soji-app[data-ui="v2"] .v2-progress-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+@container app (min-width: 900px) {
+  .soji-app[data-ui="v2"] .v2-progress-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; }
+}
+.soji-app[data-ui="v2"] .v2-game-streak { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.soji-app[data-ui="v2"] .v2-game-streak-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 200px; }
+.soji-app[data-ui="v2"] .v2-game-rules { margin-top: 12px; }
+.soji-app[data-ui="v2"] .v2-game-rules summary { cursor: pointer; min-height: 24px; }
+.soji-app[data-ui="v2"] .v2-game-rules summary:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; border-radius: var(--v2-r-sm); }
+.soji-app[data-ui="v2"] .v2-game-rules ul { margin: 8px 0 0; padding-left: 18px; list-style: disc; display: grid; gap: 4px; }
+.soji-app[data-ui="v2"] .v2-game-settings { margin-top: 28px; }
+.soji-app[data-ui="v2"] .v2-milestone--locked .v2-row-title { color: var(--v2-fg-2); }
+
+.soji-app[data-ui="v2"] .v2-path { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.soji-app[data-ui="v2"] .v2-path-node { position: relative; display: flex; align-items: center; gap: 14px; padding: 8px 0; }
+.soji-app[data-ui="v2"] .v2-path-node:not(:last-child)::after { content: ""; position: absolute; left: 21px; top: 52px; bottom: -8px; width: 2px; background: var(--v2-border-strong); }
+.soji-app[data-ui="v2"] .v2-path-node--done:not(:last-child)::after { background: var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-path-dot { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--v2-border-strong); background: var(--v2-surface); color: var(--v2-fg-3); font-size: 15px; font-weight: 650; }
+.soji-app[data-ui="v2"] .v2-path-dot svg { width: 20px; height: 20px; }
+.soji-app[data-ui="v2"] .v2-path-node--done .v2-path-dot { border-color: var(--v2-brand-btn); background: var(--v2-brand-btn); color: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-path-node--current .v2-path-dot { border-color: var(--v2-brand); background: var(--v2-brand-soft); color: var(--v2-brand-text); box-shadow: 0 0 0 4px var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-path-node--new .v2-path-dot { animation: v2-game-pop var(--v2-dur-slow) var(--v2-ease-out) both; }
+.soji-app[data-ui="v2"] .v2-path-text { display: flex; flex-direction: column; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-path-node--locked .v2-path-text .v2-label { color: var(--v2-fg-2); }
+
+.soji-app[data-ui="v2"] .v2-scal { margin-top: 16px; }
+.soji-app[data-ui="v2"] .v2-scal-table { width: 100%; max-width: 360px; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
+.soji-app[data-ui="v2"] .v2-scal-table th { color: var(--v2-fg-3); font-weight: 600; text-align: center; padding-bottom: 2px; }
+.soji-app[data-ui="v2"] .v2-scal-table td { text-align: center; padding: 0; }
+.soji-app[data-ui="v2"] .v2-scal-day { display: inline-grid; place-items: center; width: 36px; height: 36px; max-width: 100%; border-radius: 50%; font-size: 12px; line-height: 16px; color: var(--v2-fg-3); border: 1.5px dashed var(--v2-border-control); }
+.soji-app[data-ui="v2"] .v2-scal-day svg { width: 16px; height: 16px; }
+.soji-app[data-ui="v2"] .v2-scal-day--active { border: 0; background: var(--v2-brand-btn); color: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-scal-day--frozen { border: 1.5px solid var(--v2-brand); background: var(--v2-brand-soft); color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-scal-day--paused { border: 1.5px solid var(--v2-border-strong); background: var(--v2-surface-2); color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-scal-day--today { border: 2px solid var(--v2-fg); color: var(--v2-fg); font-weight: 650; }
+.soji-app[data-ui="v2"] .v2-scal-day--future { border: 0; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-scal-day--sm { width: 20px; height: 20px; }
+.soji-app[data-ui="v2"] .v2-scal-day--sm svg { width: 12px; height: 12px; }
+.soji-app[data-ui="v2"] .v2-scal-legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.soji-app[data-ui="v2"] .v2-scal-legend li { display: inline-flex; align-items: center; gap: 6px; }
+
+.soji-app[data-ui="v2"] .v2-level { display: flex; flex-direction: column; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-level-head { display: flex; align-items: center; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-level-badge { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: var(--v2-r-pill); background: var(--v2-brand-soft); color: var(--v2-brand-text); font-size: 14px; line-height: 20px; font-weight: 650; }
+.soji-app[data-ui="v2"] .v2-level-bar { display: block; height: 8px; border-radius: var(--v2-r-pill); background: var(--v2-surface-3); overflow: hidden; }
+.soji-app[data-ui="v2"] .v2-level-bar i { display: block; height: 100%; background: var(--v2-brand); transform-origin: left; transition: transform var(--v2-dur-count) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-missions .v2-row-title { white-space: normal; overflow: visible; text-overflow: clip; }

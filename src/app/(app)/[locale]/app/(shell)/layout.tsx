@@ -28,6 +28,7 @@ import type { ShellNote } from "@/components/app/v2/shell/app-shell-v2";
 import { TOOL_FEATURE } from "@/components/app/v2/shell/palette-items";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
+import { gameVisible } from "@/lib/app/gamification/service";
 
 /** Whole days left until `end` (request time; a server component renders once per request). */
 const daysUntil = (end: Date | null) => (end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) : null);
@@ -110,6 +111,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
         hidden={hidden}
         hiddenTabs={hidden}
         ready={ready}
+        game={await gameVisible(account).catch(() => false)}
         signOut={appLogout}
       >
         {banner}

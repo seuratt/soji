@@ -1572,6 +1572,59 @@ model ProCredit {
   @@index([accountId, kind])
 }
 
+/// APP-554 · gamification, one row per account: weekly goal, streak freezes (max 2), pause, the daily reminder and the
+/// "Mostrar progresso e metas" choice. Days are YYYY-MM-DD in the account's time zone; weeks are their Monday.
+model ProGameState {
+  accountId      String   @id
+  /// Quality actions per week the person chose (min 1). Null = not chosen yet (the suggestion from the wizard is shown).
+  weeklyGoal     Int?
+  /// Streak freezes held (0..2), earned by meeting the weekly goal.
+  freezes        Int      @default(0)
+  /// Days a freeze covered: string[] (last 60).
+  frozenDays     Json?
+  /// Pause periods: { from: day, to: day | null }[] (last 10). "Estou de pausa" freezes everything.
+  pauses         Json?
+  /// Last day the streak was settled (freezes consumed up to it).
+  settledDay     String?  @db.VarChar(10)
+  /// Weeks (Monday) the goal was met: string[] (last 60).
+  goalWeeks      Json?
+  /// First day the person saw the gamification (cohort: "active in week 4").
+  startedDay     String?  @db.VarChar(10)
+  bestStreak     Int      @default(0)
+  /// "Mostrar progresso e metas" off (Definições).
+  hidden         Boolean  @default(false)
+  /// Sounds on (off by default).
+  sound          Boolean  @default(false)
+  /// Daily reminder hour 0..23 in the account's time zone; null = off.
+  reminderHour   Int?
+  /// Last day a reminder went to the bell.
+  reminderDay    String?  @db.VarChar(10)
+  /// Reminders in a row with no activity that day (stops at 3).
+  reminderMisses Int      @default(0)
+  /// Last week (Monday) the full-week chest reward was granted (at most once a week).
+  chestWeek      String?  @db.VarChar(10)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+/// APP-554 · gamification ledger: actions that leave no other trace (job views, follow-ups) and measurement events (days
+/// active, missions completed, freezes used, goals met, chest rewards). One row per (account, kind, ref): idempotent.
+model ProGameEvent {
+  id        String   @id @default(cuid())
+  accountId String
+  /// view | followup | active_day | missions | freeze_used | goal_met | chest_reward
+  kind      String   @db.VarChar(24)
+  ref       String   @db.VarChar(191)
+  /// YYYY-MM-DD in the account's time zone
+  day       String   @db.VarChar(10)
+  xp        Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([accountId, kind, ref])
+  @@index([accountId, day])
+  @@index([kind, day])
+}
+
 /// Human review requests (§10 Pro+ monthly, §11 one-off). Done by the owner from the admin.
 model HumanReview {
   id          String    @id @default(cuid())

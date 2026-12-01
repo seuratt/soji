@@ -2,6 +2,9 @@
 
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { listNotifications, markAllRead } from "@/lib/app/notifications";
+import { gameVisible, maybeSendReminder } from "@/lib/app/gamification/service";
+import { GAME_COPY } from "@/lib/app/copy-gamification";
+import { appLocale, appPath } from "@/lib/app/copy";
 
 export type BellItem = { id: string; kind: string; title: string; body: string | null; href: string | null; read: boolean; at: string };
 
@@ -9,6 +12,11 @@ export type BellItem = { id: string; kind: string; title: string; body: string |
 export async function getBell(): Promise<{ items: BellItem[]; unread: number } | null> {
   const { account } = await currentAccess();
   if (!account) return null;
+  // APP-554 · the daily streak reminder lands in the bell (at most one a day, at the chosen hour). Never blocks the bell.
+  if (await gameVisible(account).catch(() => false)) {
+    const l = appLocale(account.locale);
+    await maybeSendReminder(account, GAME_COPY[l].reminder, appPath(l)).catch(() => false);
+  }
   const { items, unread } = await listNotifications(account.id);
   return {
     unread,

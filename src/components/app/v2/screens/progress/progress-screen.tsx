@@ -1,0 +1,140 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Lock, Trophy } from "lucide-react";
+import { PageHeader } from "@/components/app/v2/ui/page-header";
+import { Section } from "@/components/app/v2/ui/section";
+import { List } from "@/components/app/v2/ui/list";
+import { Row, RowIcon } from "@/components/app/v2/ui/row";
+import { Button } from "@/components/app/v2/ui/button";
+import { Mascot } from "@/components/app/v2/ui/mascot";
+import { JourneyPath } from "@/components/app/v2/ui/journey-path";
+import { StreakFlame, streakState } from "@/components/app/v2/ui/streak-flame";
+import { StreakCalendar, type CalendarCell } from "@/components/app/v2/ui/streak-calendar";
+import { LevelMeter } from "@/components/app/v2/ui/level-meter";
+import { fmtDate } from "@/lib/app/format";
+import { fillGame, pluralGame } from "@/lib/app/copy-gamification";
+import type { MilestoneKey } from "@/lib/app/gamification/engine";
+import type { GameData } from "@/lib/app/gamification/service";
+import { gameCopy, Missions, PauseControl, RejectionCard, WeekGoal } from "./game-parts";
+import { useGameMilestones } from "./game-milestones";
+
+/**
+ * Progresso (APP-554): the journey path (perfil → primeiras candidaturas → entrevista → oferta → primeiro pagamento),
+ * the daily streak with freezes and its calendar, the weekly goal, today's missions, the level and the milestones, each
+ * with a useful tip. A milestone reached now plays the existing Celebrate (decided by the server) and its path node pops.
+ */
+export function ProgressScreen({ game, locale, links }: { game: Required<Pick<GameData, "path" | "calendar" | "milestones">> & GameData; locale: string; links: { settings: string; applications: string } }) {
+  const c = gameCopy(locale);
+  const [justUnlocked, setJustUnlocked] = React.useState<MilestoneKey | null>(null);
+  useGameMilestones(locale, game.prefs.sound, setJustUnlocked);
+  const s = game.streak;
+  const state = streakState(s.todayDone, s.paused);
+  const streakText = `${s.days ? pluralGame(s.days, c.bar.streak) : c.bar.streakZero}, ${s.paused ? c.bar.paused : s.todayDone ? c.bar.todayDone : c.bar.todayPending}`;
+  const current = game.path.find((n) => n.state === "current");
+
+  const weekdays = game.calendar[0]!.map((d) => {
+    const name = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : "pt-PT", { weekday: "short", timeZone: "UTC" }).format(new Date(`${d.day}T12:00:00Z`));
+    return name.replace(/\.$/, "").slice(0, 3);
+  });
+  const now = new Date(`${game.today}T12:00:00Z`);
+  const weeks: CalendarCell[][] = game.calendar.map((w) =>
+    w.map((d) => ({
+      day: d.day,
+      num: String(Number(d.day.slice(8, 10))),
+      state: d.state,
+      label: `${fmtDate(`${d.day}T12:00:00Z`, "list", locale, { timeZone: "UTC", now })}: ${c.streak.legend[d.state]}`,
+    })),
+  );
+  const legend = (["active", "frozen", "paused", "missed", "today"] as const).map((k) => ({ state: k, label: c.streak.legend[k] }));
+
+  return (
+    <>
+      <PageHeader title={c.progress.title} description={c.progress.description} />
+      {game.fresh && (
+        <div className="v2-game-note v2-game-welcome" data-tone="welcome">
+          <Mascot pose="acenar" size="md" />
+          <div className="v2-game-note-text">
+            <p className="v2-label">{c.progress.welcomeTitle}</p>
+            <p className="v2-body">{c.progress.welcome}</p>
+          </div>
+        </div>
+      )}
+      <RejectionCard game={game} locale={locale} applicationsHref={links.applications} />
+      <div className="v2-progress-grid">
+        <div className="flex min-w-0 flex-col">
+          <Section title={c.streak.title}>
+            <div className="v2-game-streak">
+              <StreakFlame
+                size="lg"
+                days={s.days}
+                state={state}
+                label={streakText}
+                freezes={s.freezes}
+                freezesLabel={pluralGame(s.freezes, c.streak.freezes)}
+              />
+              <div className="v2-game-streak-text">
+                <p className="v2-label">{s.days ? pluralGame(s.days, c.bar.streak) : c.bar.streakZero}</p>
+                <p className="v2-meta">{s.paused ? c.bar.paused : s.todayDone ? c.bar.todayDone : c.bar.todayPending} · {fillGame(c.streak.best, { n: s.best })}</p>
+                <p className="v2-meta">{s.freezes ? `${pluralGame(s.freezes, c.streak.freezes)}.` : c.streak.freezesNone} {c.streak.freezesHow}</p>
+              </div>
+            </div>
+            <PauseControl game={game} locale={locale} />
+            <StreakCalendar weeks={weeks} weekdays={weekdays} caption={c.streak.calendar} legend={legend} />
+          </Section>
+          <Section title={c.week.title}>
+            <WeekGoal game={game} locale={locale} />
+          </Section>
+          <Section title={c.progress.level}>
+            <LevelMeter
+              level={fillGame(c.progress.levelN, { n: game.xp.level })}
+              xp={fillGame(c.progress.xpTotal, { xp: game.xp.total })}
+              progress={game.xp.progress}
+              left={fillGame(c.progress.toNext, { left: Math.max(0, game.xp.to - game.xp.total), next: game.xp.level + 1 })}
+            />
+            <details className="v2-game-rules">
+              <summary className="v2-label">{c.progress.xpHow}</summary>
+              <ul>
+                {c.progress.xpRules.map((r) => (
+                  <li key={r} className="v2-meta">{r}</li>
+                ))}
+              </ul>
+            </details>
+          </Section>
+          <p className="v2-meta v2-game-settings">
+            {c.progress.settings}{" "}
+            <Button variant="link" size="sm" asChild>
+              <Link href={links.settings}>{c.progress.openSettings}</Link>
+            </Button>
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-col">
+          <Section title={c.progress.path} meta={current ? fillGame(c.progress.pathNow, { node: c.progress.nodes[current.key] }) : undefined}>
+            <JourneyPath
+              label={c.progress.path}
+              justUnlocked={justUnlocked}
+              nodes={game.path.map((n) => ({ key: n.key, label: c.progress.nodes[n.key], state: n.state, stateLabel: c.progress.pathState[n.state] }))}
+            />
+          </Section>
+          <Section title={c.missions.title} meta={fillGame(c.missions.meta, { done: game.missions.done })}>
+            <Missions game={game} locale={locale} />
+          </Section>
+          <Section title={c.progress.milestones}>
+            <List>
+              {game.milestones.map((m) => (
+                <Row
+                  key={m.key}
+                  leading={<RowIcon icon={m.reached ? <Trophy /> : <Lock />} tone={m.reached ? "brand" : "neutral"} />}
+                  title={m.reached ? c.milestone[m.key].title : c.progress.nodes[m.key]}
+                  meta={m.reached ? c.milestone[m.key].tip : c.progress.pathState.locked}
+                  className={m.reached ? undefined : "v2-milestone--locked"}
+                />
+              ))}
+            </List>
+          </Section>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -22,6 +22,7 @@ export async function saveAppSettings(fd: FormData) {
     app_packs_enabled: "packsEnabled",
     app_trial_emails_enabled: "trialEmailsEnabled",
     job_prep_enabled: "jobPrepEnabled",
+    gamification_chest_reward: "gamificationChestReward",
   } satisfies Partial<Record<AppSettingKey, string>>;
   await prisma.$transaction(async (tx) => {
     for (const [key, field] of Object.entries(switches)) {
@@ -35,6 +36,9 @@ export async function saveAppSettings(fd: FormData) {
     // APP-500: redesign v2 switch and its preview list (only valid values are stored).
     if (fd.has("uiV2")) await setAppSetting("app_v2", parseUiV2Mode(String(fd.get("uiV2"))), tx);
     if (fd.has("uiV2Preview")) await setAppSetting("app_v2_preview", parseUiV2Preview(String(fd.get("uiV2Preview"))).join(","), tx);
+    // APP-554: gamification switch (off by default) and its preview list.
+    if (fd.has("gamification")) await setAppSetting("gamification", parseUiV2Mode(String(fd.get("gamification"))), tx);
+    if (fd.has("gamificationPreview")) await setAppSetting("gamification_preview", parseUiV2Preview(String(fd.get("gamificationPreview"))).join(","), tx);
     await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "APP_SETTINGS_UPDATE" });
   });
   revalidatePath("/admin/app");

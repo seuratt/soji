@@ -8,6 +8,7 @@ import { FoundationsDemo } from "./foundations-demo";
 import { HeaderDemo } from "./header-demo";
 import { LayersDemo } from "./layers-demo";
 import { ListsDemo } from "./lists-demo";
+import { GameDemo } from "./game-demo";
 
 const PARTS = [
   { id: "fundacoes", label: "Fundações", doc: "tokens", node: <FoundationsDemo /> },
@@ -17,6 +18,7 @@ const PARTS = [
   { id: "controlos", label: "Controlos", doc: "controlos", node: <ControlsDemo /> },
   { id: "camadas", label: "Camadas", doc: "camadas", node: <LayersDemo /> },
   { id: "vazios", label: "Vazios e carregamento", doc: "vazios", node: <EmptyDemo /> },
+  { id: "progresso", label: "Progresso", doc: "progresso", node: <GameDemo /> },
 ];
 
 /**

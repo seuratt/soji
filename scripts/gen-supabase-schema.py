@@ -19,7 +19,7 @@ JobAlertPref JobReport MatchFeedback WeeklyMatch WeeklyMatchItem ProWork ProPlat
 PlatformPulse ProReminderCategory ProReminder ProReminderOccurrence InterviewSim ProCredit AppNotification SubEvent
 CancelReason ProWaitlist TrialNotice SupportTicket SupportEvent SupportMessage SupportDelivery
 SupportExternalRequest AppInvitation ProGrant BillingState ServiceMessage
-SupportIncident SupportIncidentTicket SupportIncidentUpdate SupportIncidentNotice SubscriptionChange JobPrep""".split()
+SupportIncident SupportIncidentTicket SupportIncidentUpdate SupportIncidentNotice SubscriptionChange JobPrep ProGameState ProGameEvent""".split()
 
 # Fields of moved models that point at tables staying in MySQL (or replaced by Supabase Auth): dropped here.
 DROP_FIELDS = {"AcademyLearner": {"sessions", "authTokens", "vouchers", "passwordHash", "failedLogins", "lockedUntil"}}

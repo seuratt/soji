@@ -18,6 +18,7 @@ import { JOBS_NEW_DAYS } from "@/lib/app/jobs-query";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { jobWhere } from "@/lib/app/job-row";
 import { fitReasonTexts } from "@/lib/app/fit-text";
+import { recordJobView } from "@/lib/app/gamification/service";
 
 /** Job panel data for the signed-in person (any plan). Early-access roles only for paid plans, as in the list. */
 export async function jobDetail(locale: string, slug: string): Promise<JobDetail | null> {
@@ -58,6 +59,8 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
         })
       : Promise.resolve(null),
     detail ? loadApplyData(account, ent, slug) : Promise.resolve(undefined),
+    // APP-554 · a role seen counts for the daily "see 3 roles" task (only while the game is visible; never fails the panel).
+    detail ? recordJobView(account, slug).catch(() => undefined) : Promise.resolve(undefined),
   ]);
   const h = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : { texts: [] as string[], level: undefined };
   return { detail, closed: "closed" in view ? view.closed : null, missing: "missing" in view, prep, hints: h.texts, levelHint: h.level, apply };

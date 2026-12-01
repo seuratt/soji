@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { AlarmClock, Bell, Briefcase, CreditCard, FileText, Info, LifeBuoy, Sparkles, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, Briefcase, CreditCard, FileText, Flame, Info, LifeBuoy, Sparkles, type LucideIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../ui/menu";
 import { getBell, readAllBell, type BellItem } from "@/app/actions/app-notifications";
@@ -27,6 +27,8 @@ export const BELL_ICON: Record<string, LucideIcon> = {
   CV_AI_READY: FileText,
   SUPPORT_REPLY: LifeBuoy,
   JOB_PREP_READY: Sparkles,
+  /** APP-554 · the daily streak reminder. */
+  STREAK: Flame,
 };
 
 /** Pure: the accessible name of the bell button for an unread count. */

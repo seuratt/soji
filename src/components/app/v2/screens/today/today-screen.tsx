@@ -22,6 +22,9 @@ import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { WeekAgenda } from "./week-agenda";
 import { ForYou } from "./for-you";
 import { AcademyRow } from "./academy-row";
+import { GameToday } from "./game-today";
+import { logFollowup, undoFollowup } from "@/app/actions/app-gamification";
+import type { GameData } from "@/lib/app/gamification/service";
 
 /** Everything the screen shows, computed on the server (text in the account's locale and time zone: no hydration drift). */
 export type TodayData = {
@@ -65,6 +68,10 @@ export type TodayData = {
   } | null;
   /** APP-522 · Academy: the module of the next step, only with access. */
   academy: { title: string; module: string; meta: string; href: string } | null;
+  /** APP-554 · missions + weekly ring (and the rejection card). Absent/null while the game is off or hidden: Hoje is unchanged. */
+  game?: GameData | null;
+  /** Links used by the game section. */
+  gameLinks?: { progress: string; applications: string };
 };
 
 const ICON: Record<TodayTaskKind, { icon: React.ReactNode; tone: "neutral" | "brand" | "warn" | "ok" }> = {
@@ -126,6 +133,27 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
       errorMessage: a.error,
     });
   };
+  // APP-554 · "Fiz follow-up": the row leaves the list (the reminder moves 7 days on); Desfazer brings it back.
+  const followedUp = (task: TodayTask) => {
+    const f = task.followup!;
+    let token: string | undefined;
+    void run({
+      do: async () => {
+        const r = await logFollowup(f.appId);
+        if (!r.ok) throw new Error(r.error);
+        token = r.undo;
+        setGone((g) => [...g, task.id]);
+      },
+      undo: async () => {
+        const u = token ? await undoFollowup(token) : null;
+        if (!u || !u.ok) throw new Error("undo");
+        setGone((g) => g.filter((x) => x !== task.id));
+      },
+      message: f.done,
+      undoneMessage: f.undone,
+      errorMessage: f.error,
+    });
+  };
 
   const items: StatItem[] = !stats ? [] : [
     { label: stats.active.label, value: stats.active.value, sub: stats.active.sub, href: stats.active.href },
@@ -144,6 +172,7 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
   const main = (
     <div className="flex min-w-0 flex-col">
       {stats && <StatStrip aria-label={stats.label} items={items} />}
+      {data.game && data.gameLinks && <GameToday game={data.game} locale={locale} links={data.gameLinks} />}
       <Section
         title={todo.title}
         meta={tasks.length ? todo.meta : undefined}
@@ -181,6 +210,19 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
                           </MenuItem>
                           <MenuItem icon={<CircleX />} onSelect={() => resolve(task, "drop")}>
                             {task.applyLater.drop}
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
+                    ) : task.followup ? (
+                      <Menu>
+                        <MenuTrigger asChild>
+                          <Button variant="icon" aria-label={`${layers.moreActions} · ${task.title}`}>
+                            <Ellipsis aria-hidden />
+                          </Button>
+                        </MenuTrigger>
+                        <MenuContent>
+                          <MenuItem icon={<CircleCheck />} onSelect={() => followedUp(task)}>
+                            {task.followup.action}
                           </MenuItem>
                         </MenuContent>
                       </Menu>

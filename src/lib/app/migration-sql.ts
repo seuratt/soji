@@ -276,6 +276,9 @@ export const APP_STEPS: AppStep[] = [
   // APP-552 · AI consent for job preparations, once per account, with the version of the text accepted.
   col("jobPrepConsentAt", "DATETIME(3) NULL"),
   col("jobPrepConsentVersion", "VARCHAR(16) NULL"),
+  // APP-554 · gamification: per-account state and an idempotent ledger (prisma/migrations/20261201120000_gamification).
+  { kind: "table", table: "ProGameState", sql: "CREATE TABLE `ProGameState` ( `accountId` VARCHAR(191) NOT NULL, `weeklyGoal` INTEGER NULL, `freezes` INTEGER NOT NULL DEFAULT 0, `frozenDays` JSON NULL, `pauses` JSON NULL, `settledDay` VARCHAR(10) NULL, `goalWeeks` JSON NULL, `startedDay` VARCHAR(10) NULL, `bestStreak` INTEGER NOT NULL DEFAULT 0, `hidden` BOOLEAN NOT NULL DEFAULT false, `sound` BOOLEAN NOT NULL DEFAULT false, `reminderHour` INTEGER NULL, `reminderDay` VARCHAR(10) NULL, `reminderMisses` INTEGER NOT NULL DEFAULT 0, `chestWeek` VARCHAR(10) NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), `updatedAt` DATETIME(3) NOT NULL, PRIMARY KEY (`accountId`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  { kind: "table", table: "ProGameEvent", sql: "CREATE TABLE `ProGameEvent` ( `id` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `kind` VARCHAR(24) NOT NULL, `ref` VARCHAR(191) NOT NULL, `day` VARCHAR(10) NOT NULL, `xp` INTEGER NOT NULL DEFAULT 0, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), UNIQUE INDEX `ProGameEvent_accountId_kind_ref_key`(`accountId`, `kind`, `ref`), INDEX `ProGameEvent_accountId_day_idx`(`accountId`, `day`), INDEX `ProGameEvent_kind_day_idx`(`kind`, `day`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
 ];
 
 /** Stable name used in the migration report. */

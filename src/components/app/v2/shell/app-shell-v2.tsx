@@ -33,6 +33,7 @@ import { PageTitleProvider, shellTitle } from "../hooks/page-title";
 import { CommandPaletteV2 } from "./command-palette-v2";
 import { UpgradeProvider, type UpgradeConfig } from "../trial/trial-dialog";
 import { NotificationsBellV2 } from "./notifications-bell-v2";
+import { GameBarChip } from "./game-bar";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
 import { getJobsNewCount } from "@/app/actions/app-jobs-badge";
@@ -88,6 +89,8 @@ export type AppShellV2Props = {
   sectionNav?: React.ReactNode;
   /** Destinations whose v2 screen is live (`V2_SCREENS`, with the development `?v2ready=` override). */
   ready?: V2Ready;
+  /** APP-554: the game is on for this account and not hidden → flame + XP in the top bar. */
+  game?: boolean;
   children: React.ReactNode;
 };
 
@@ -194,7 +197,7 @@ function useJobsNewCount(enabled: boolean, locale: string): number {
   return n;
 }
 
-function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], upgrade, signOut, sectionNav, ready, children }: AppShellV2Props) {
+function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], upgrade, signOut, sectionNav, ready, game, children }: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(locale)];
   const pathname = usePathname() ?? "";
   const shellRef = React.useRef<HTMLDivElement>(null);
@@ -324,6 +327,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             <Button variant="icon" className="v2-top-search" aria-label={c.top.searchShort} onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
               <Search aria-hidden="true" />
             </Button>
+            {game && <GameBarChip locale={locale} href={`${base}/progress`} />}
             <NotificationsBellV2 locale={locale} />
             <ThemeMenu c={c} />
             <AccountMenu {...meProps} variant="top" />

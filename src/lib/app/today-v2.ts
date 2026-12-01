@@ -32,6 +32,8 @@ import { applyReminderDue } from "@/lib/app/apply-flow";
 import { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { openJobRefs } from "@/lib/app/job-detail";
 import type { getEntitlement } from "@/lib/app/entitlements";
+import type { GameData } from "@/lib/app/gamification/service";
+import { GAME_COPY } from "@/lib/app/copy-gamification";
 
 const DAY = 86_400_000;
 const ACTIVE = ["APPLIED", "TEST", "INTERVIEW", "OFFER", "WORKING"];
@@ -53,7 +55,7 @@ const shortDay = (d: Date, l: AppLocale, timeZone: string) => {
  * and their history, finance this month and the goal, works, profile completeness, reminders, AI preparations, the
  * weekly picks and the jobs feed. Every text is built here, in the account's locale and time zone.
  */
-export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now = new Date()): Promise<TodayData> {
+export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now = new Date(), opts: { game?: GameData | null } = {}): Promise<TodayData> {
   const c = HOME_COPY[l].v2;
   const tz = account.timezone;
   const today = todayIn(tz, now);
@@ -161,6 +163,8 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
       meta: since != null ? fill(t.followupMeta, { company: a.company ?? "—", n: since }) : (a.company ?? ""),
       action: t.followupCta,
       href: appHref(a.id),
+      // APP-554: with the game visible, the row also logs "Fiz follow-up" (a quality action for the week).
+      ...(opts.game ? { followup: { appId: a.id, ...GAME_COPY[l].followup } } : {}),
     });
   }
 
@@ -343,6 +347,7 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
     week,
     forYou,
     academy,
+    game: opts.game ?? null,
   };
 }
 

@@ -36,7 +36,7 @@ export function worldUnreachable(e: unknown): boolean {
   const code = (e as { code?: unknown; errorCode?: unknown } | null)?.code ?? (e as { errorCode?: unknown } | null)?.errorCode;
   if (code === "P1001" || code === "P1002" || code === "P1017") return true;
   const msg = e instanceof Error ? e.message : String(e ?? "");
-  return /Can't reach database server|ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|Server has closed the connection/i.test(msg);
+  return /Can't reach database server|ECONNREFUSED|ENOTFOUND|EHOSTUNREACH/i.test(msg);
 }
 
 /**

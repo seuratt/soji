@@ -19,11 +19,37 @@ export function ftWords(term: string): string | null {
   return words.length ? words.map((w) => `+${w}*`).join(" ") : null;
 }
 
-export function worldWhere(f: WorldFilters): Prisma.WorldJobWhereInput {
+/** Most rows a word search reads from the FULLTEXT index on the VPS store (see searchIds). */
+export const SEARCH_CAP = 2000;
+const searchCache = new Map<string, { at: number; ids: string[] }>();
+
+/**
+ * Ids of rows whose title or company has every word, from the combined FULLTEXT index (title, company), on the VPS store.
+ * Prisma's `title: { search }` OR `company: { search }` needs one FULLTEXT index per column and, without them, scanned all
+ * 5M rows (2026-12-01, every search hit the 12 s limit). Sorting all matches by date is also too slow for common words, so
+ * the index gives up to SEARCH_CAP matches in its own order and the list sorts those by date. Kept 10 minutes per term.
+ */
+export async function searchIds(words: string): Promise<string[]> {
+  const hit = searchCache.get(words);
+  if (hit && Date.now() - hit.at < 600_000) return hit.ids;
+  const rows = await wdb().$queryRawUnsafe<{ id: string }[]>(
+    // The site's database user stops statements at 12 s; one index read for common words can take longer under load, so
+    // this statement alone may run 25 s (MariaDB SET STATEMENT … FOR). The result is cached, so a term pays it once.
+    "SET STATEMENT max_statement_time=25 FOR SELECT `id` FROM `WorldJob` WHERE MATCH(`title`, `company`) AGAINST (? IN BOOLEAN MODE) LIMIT " + SEARCH_CAP,
+    words,
+  );
+  const ids = rows.map((r) => r.id);
+  if (searchCache.size > 500) searchCache.clear();
+  searchCache.set(words, { at: Date.now(), ids });
+  return ids;
+}
+
+export function worldWhere(f: WorldFilters, ids?: string[]): Prisma.WorldJobWhereInput {
   const term = f.q.trim().slice(0, 80);
   const loc = f.loc?.trim().slice(0, 60);
   const and: Prisma.WorldJobWhereInput[] = [];
-  if (term) {
+  if (term && ids) and.push({ id: { in: ids } });
+  else if (term) {
     // Word search through the FULLTEXT indexes (a LIKE '%term%' scans every row, too slow at millions of roles). Each word of
     // 3+ letters must appear, as a prefix ("nurs" finds "nurse"); shorter terms ("QA", "UX") fall back to a plain match.
     const words = worldOnVps() ? ftWords(term) : null;
@@ -147,12 +173,16 @@ export async function warmWorldCounts(topCountries: string[]): Promise<number> {
 export const openWorldCount = () => countCached(worldWhere({ q: "" }));
 
 export async function listWorldJobs(f: WorldFilters, page: number) {
-  const where = worldWhere(f);
+  const words = f.q.trim() && worldOnVps() ? ftWords(f.q.trim().slice(0, 80)) : null;
+  const ids = words ? await searchIds(words) : undefined;
+  const where = worldWhere(f, ids);
   const [total, jobs] = await Promise.all([
     countCached(where),
     wdb().worldJob.findMany({ where, select: cardSelect, orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }], skip: (page - 1) * WORLD_PAGE_SIZE, take: WORLD_PAGE_SIZE }),
   ]);
-  return { total, jobs, totalPages: Math.min(WORLD_MAX_PAGE, Math.max(1, Math.ceil(total / WORLD_PAGE_SIZE))) };
+  // A search that filled the cap has more matches than it read: the page says "2000+" rather than a smaller exact number.
+  const capped = !!ids && ids.length >= SEARCH_CAP;
+  return { total, capped, jobs, totalPages: Math.min(WORLD_MAX_PAGE, Math.max(1, Math.ceil(total / WORLD_PAGE_SIZE))) };
 }
 
 /** Counts per country with old codes folded into the current one ("FX" into "FR"), most first. */

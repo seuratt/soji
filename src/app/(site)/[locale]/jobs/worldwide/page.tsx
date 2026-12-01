@@ -97,7 +97,7 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   // statement limit, 2026-12-01): the page still renders, with a notice instead of roles, never a 500.
   if (!side || (!list && markWorldDown(failure))) { if (markWorldDown(failure)) notFound(); throw failure; }
   if (!list) busy = true;
-  const data = list ?? { total: 0, jobs: [] as Awaited<ReturnType<typeof listWorldJobs>>["jobs"], totalPages: 1 };
+  const data = list ?? { total: 0, capped: false, jobs: [] as Awaited<ReturnType<typeof listWorldJobs>>["jobs"], totalPages: 1 };
   const [counts, checked, visaCountries] = side;
   if (!busy && p > data.totalPages) notFound();
 
@@ -197,7 +197,7 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
         </div>
       </nav>
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <span className="text-text-muted" role="status">{busy ? "" : c.results(data.total)}</span>
+        <span className="text-text-muted" role="status">{busy ? "" : data.capped ? c.results(data.total).replace(/\d[\d.,\s]*/, (m) => `${m.trim()}+ `) : c.results(data.total)}</span>
         {filtered && <a href={worldListPath(locale)} className="font-semibold text-accent-strong hover:underline">{c.clear}</a>}
       </div>
       {busy ? <p className="mt-16 text-center text-text-muted" role="status">{BUSY[locale] ?? BUSY.en}</p> : data.jobs.length === 0 ? <p className="mt-16 text-center text-text-muted">{c.none}</p> : (

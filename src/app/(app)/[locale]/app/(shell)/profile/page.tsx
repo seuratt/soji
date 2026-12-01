@@ -1,11 +1,9 @@
-import { createHash } from "node:crypto";
 import { asAreas } from "@/lib/app/profile-profession";
 import { ESCO_ATTRIBUTION, escoLocale } from "@/lib/app/esco-search";
 import { currentAccess } from "@/lib/app/entitlements-server";
-import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
+import { appLocale, appPath } from "@/lib/app/copy";
 import { PROFILE_COPY } from "@/lib/app/copy-profile";
 import { loadProfile, syncAcademyCertificates } from "@/lib/app/profile-load";
-import { ProfileEditor } from "@/components/app/profile-editor";
 import { ROLE_TYPES, TARGET_FIELDS } from "@/lib/cv/constants";
 import { roleLabels } from "@/lib/app/role-labels";
 import { COUNTRY_CODES } from "@/lib/cv/countries";
@@ -23,8 +21,6 @@ import { firstStepOf } from "@/lib/app/wizard-graph";
 import { asCities, asCountries, asDistance, asRelocate, asRelocateWhen, asScope, asTzRange, asVisaNeed, asWorkCountries, asWorkplaces } from "@/lib/app/wizard-where";
 import { regionName } from "@/lib/app/job-row";
 import { loadCvVersions } from "@/lib/app/cv-rows-load";
-import { currentUiVersion } from "@/lib/app/v2-redirect-server";
-import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +29,7 @@ const LANGUAGE_CODES = ["en", "pt", "es", "fr", "de", "it", "nl", "pl", "ro", "r
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const l = appLocale((await params).locale);
-  return { title: (await currentUiVersion()) === "v2" ? PROFILE_V2_COPY[l].title : PROFILE_COPY[l].title };
+  return { title: PROFILE_V2_COPY[l].title };
 }
 
 /** Professional profile (APP-061). Free plan: edits country and languages only; the rest is shown read-only. */
@@ -55,73 +51,54 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   const roles = ROLE_TYPES.map((slug) => ({ slug, label: labels.roles[slug] ?? slug }));
   const fields = TARGET_FIELDS.map((slug) => ({ slug, label: labels.fields[slug] ?? slug }));
 
-  // APP-529/530: Perfil v2 (with the CV versions at #cvs) for v2 accounts (V2_SCREENS.profile; development: `?v2ready=profile`).
-  if ((await currentUiVersion()) === "v2" && screenReady("profile", readyOverride(search) ?? V2_SCREENS)) {
-    const viewable = ent.can("cvVersions", "view");
-    const [kept, settings, credits, cv, answers, skillRows] = await Promise.all([
-      appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
-      getAppSettings(),
-      ent.paid ? creditBalance(account.id) : Promise.resolve(null),
-      viewable ? loadCvVersions(account, ent, l) : Promise.resolve(null),
-      appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, workTypes: true, workTypeMain: true, targetTitles: true, sectorsSeek: true, sectorsAvoid: true, startWhen: true, experience: true, equipment: true, country: true, workplaces: true, remoteScope: true, tzRange: true, cities: true, maxDistanceKm: true, nationalities: true, workCountries: true, relocate: true, relocateCountries: true, relocateWhen: true, visaNeed: true, remoteAbroad: true, seniority: true, profession: true, secondaryAreas: true, educationLevel: true, situation: true, searchingFor: true, minPay: true, noticePeriod: true, schedules: true, companySizes: true, inclusiveHints: true } }),
-      appDb().proSkill.findMany({ where: { accountId: account.id }, select: { name: true }, orderBy: { id: "asc" } }),
-    ]);
-    const skillNames = skillRows.map((x) => x.name);
-    // Same rule as the human review page: Pro+ with the feature on, or a one-off review credit.
-    const review = ent.paid && ((ent.plus && settings.plusEnabled) || (credits?.HUMAN_REVIEW ?? 0) > 0);
-    return (
-      <ProfileScreen
-        data={data}
-        percent={percent}
-        paid={ent.can("profile", "edit")}
-        name={account.name ?? ""}
-        email={account.email}
-        roles={roles}
-        fields={fields}
-        countries={countries}
-        languages={languages}
-        cvChecksLeft={ent.cvChecksLeft}
-        hasProfileCv={!!kept}
-        humanReviewHref={review ? appPath(l, "/human-review") : null}
-        cvs={{
-          viewable,
-          canEdit: ent.can("cvVersions", "edit"),
-          rows: cv?.rows ?? [],
-          ai: cv?.ai ?? { visible: false, enabled: false, can: false, trialBlocked: false, quotaLeft: 0, consented: false },
-          timeZone: account.timezone,
-          exportBase: appPath(l, "/cv"),
-          jobsHref: appPath(l, "/jobs"),
-          billingHref: appPath(l, "/billing"),
-          contact: { name: account.name || undefined, email: account.email },
-        }}
-        openCheck={search.get("check") === "1"}
-        wizard={wizardRows(l, answers ?? { goal: null, startWhen: null, experience: null, equipment: null }, skillNames, {
-          roles: data.preferences.targetRoles.map((s) => labels.roles[s] ?? s),
-          field: data.preferences.targetField ? (labels.fields[data.preferences.targetField] ?? data.preferences.targetField) : null,
-          minHourlyUsd: data.preferences.minHourlyUsd,
-          hoursPerWeek: data.preferences.hoursPerWeek,
-          timezones: data.preferences.timezones,
-          workAuth: data.eligibility.workAuth.map((x) => x.country).filter(Boolean),
-        })}
-        currentMonth={accountToday(account.timezone).slice(0, 7)}
-      />
-    );
-  }
-
+  // APP-529/530: Perfil v2 (with the CV versions at #cvs).
+  const viewable = ent.can("cvVersions", "view");
+  const [kept, settings, credits, cv, answers, skillRows] = await Promise.all([
+    appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
+    getAppSettings(),
+    ent.paid ? creditBalance(account.id) : Promise.resolve(null),
+    viewable ? loadCvVersions(account, ent, l) : Promise.resolve(null),
+    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { goal: true, goals: true, goalMain: true, workTypes: true, workTypeMain: true, targetTitles: true, sectorsSeek: true, sectorsAvoid: true, startWhen: true, experience: true, equipment: true, country: true, workplaces: true, remoteScope: true, tzRange: true, cities: true, maxDistanceKm: true, nationalities: true, workCountries: true, relocate: true, relocateCountries: true, relocateWhen: true, visaNeed: true, remoteAbroad: true, seniority: true, profession: true, secondaryAreas: true, educationLevel: true, situation: true, searchingFor: true, minPay: true, noticePeriod: true, schedules: true, companySizes: true, inclusiveHints: true } }),
+    appDb().proSkill.findMany({ where: { accountId: account.id }, select: { name: true }, orderBy: { id: "asc" } }),
+  ]);
+  const skillNames = skillRows.map((x) => x.name);
+  // Same rule as the human review page: Pro+ with the feature on, or a one-off review credit.
+  const review = ent.paid && ((ent.plus && settings.plusEnabled) || (credits?.HUMAN_REVIEW ?? 0) > 0);
   return (
-    <ProfileEditor
-      // QA B-02: new server data (after an import) remounts the editor, so every tab shows it and the dialog closes.
-      key={createHash("sha1").update(JSON.stringify(data)).digest("hex")}
+    <ProfileScreen
       data={data}
-      c={c}
-      paid={ent.can("profile", "edit")}
       percent={percent}
+      paid={ent.can("profile", "edit")}
+      name={account.name ?? ""}
+      email={account.email}
       roles={roles}
       fields={fields}
       countries={countries}
       languages={languages}
-      billingHref={appPath(l, "/billing")}
-      file={APP_COPY[l].file}
+      cvChecksLeft={ent.cvChecksLeft}
+      hasProfileCv={!!kept}
+      humanReviewHref={review ? appPath(l, "/human-review") : null}
+      cvs={{
+        viewable,
+        canEdit: ent.can("cvVersions", "edit"),
+        rows: cv?.rows ?? [],
+        ai: cv?.ai ?? { visible: false, enabled: false, can: false, trialBlocked: false, quotaLeft: 0, consented: false },
+        timeZone: account.timezone,
+        exportBase: appPath(l, "/cv"),
+        jobsHref: appPath(l, "/jobs"),
+        billingHref: appPath(l, "/billing"),
+        contact: { name: account.name || undefined, email: account.email },
+      }}
+      openCheck={search.get("check") === "1"}
+      wizard={wizardRows(l, answers ?? { goal: null, startWhen: null, experience: null, equipment: null }, skillNames, {
+        roles: data.preferences.targetRoles.map((s) => labels.roles[s] ?? s),
+        field: data.preferences.targetField ? (labels.fields[data.preferences.targetField] ?? data.preferences.targetField) : null,
+        minHourlyUsd: data.preferences.minHourlyUsd,
+        hoursPerWeek: data.preferences.hoursPerWeek,
+        timezones: data.preferences.timezones,
+        workAuth: data.eligibility.workAuth.map((x) => x.country).filter(Boolean),
+      })}
+      currentMonth={accountToday(account.timezone).slice(0, 7)}
     />
   );
 }

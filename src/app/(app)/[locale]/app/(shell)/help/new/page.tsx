@@ -1,17 +1,11 @@
-import Link from "next/link";
-import { LifeBuoy } from "lucide-react";
-import { EmptyState } from "@/components/app/states";
-import { SupportForm } from "@/components/app/support-form";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/app/v2/ui/empty-state";
+import { PageHeader } from "@/components/app/v2/ui/page-header";
 import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { isSupportPilotIntakeOpen } from "@/lib/app/settings";
 import { SUPPORT_COPY } from "@/lib/app/copy-support";
 import { SUPPORT_CATEGORIES } from "@/lib/app/support-data";
 import { readAccountSupportContext, readAccountSupportFollowUp, SupportError } from "@/lib/app/support";
-import { currentUiVersion } from "@/lib/app/v2-redirect-server";
-import { pageReady } from "@/lib/app/v2-screens";
 import { NewRequestPage } from "@/components/app/v2/screens/help/help-pages";
-import { toSearchParams } from "@/lib/app/v2-redirects";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -27,9 +21,12 @@ export default async function NewSupportRequestPage({ params, searchParams }: Pr
   const c = SUPPORT_COPY[locale];
   const base = appPath(locale, "/help");
   if (!(await isSupportPilotIntakeOpen())) {
-    return <EmptyState icon={<LifeBuoy />} title={c.newTicket} body={c.intakePaused}
-      action={<Button asChild variant="outline" className="min-h-11"><Link href={base}>{c.title}</Link></Button>}
-    />;
+    return (
+      <>
+        <PageHeader title={c.newTicket} back={{ href: base, label: APP_COPY[locale].nav.help }} />
+        <EmptyState title={c.newTicket} body={c.intakePaused} primary={{ label: c.title, href: base }} />
+      </>
+    );
   }
   const { contextKind, contextId, previous, category } = await searchParams;
   const defaultCategory = typeof category === "string" && (SUPPORT_CATEGORIES as readonly string[]).includes(category) ? category : undefined;
@@ -48,9 +45,10 @@ export default async function NewSupportRequestPage({ params, searchParams }: Pr
     if (error instanceof SupportError && error.code === "SIGNED_OUT") return null;
     if (!(error instanceof SupportError) || error.code !== "NOT_FOUND") throw error;
     return (
-      <EmptyState icon={<LifeBuoy />} title={c.missing} body={c.unavailable}
-        action={<Button asChild variant="outline" className="min-h-11"><Link href={base}>{APP_COPY[locale].nav.help}</Link></Button>}
-      />
+      <>
+        <PageHeader title={APP_COPY[locale].nav.help} back={{ href: base, label: APP_COPY[locale].nav.help }} />
+        <EmptyState title={c.missing} body={c.unavailable} primary={{ label: APP_COPY[locale].nav.help, href: base }} />
+      </>
     );
   }
 
@@ -62,36 +60,18 @@ export default async function NewSupportRequestPage({ params, searchParams }: Pr
   if (priorTicket) query.set("previous", priorTicket.id);
 
   const next = `${base}/new${query.size ? `?${query}` : ""}`;
-  if ((await currentUiVersion()) === "v2" && pageReady("help", toSearchParams(await searchParams))) {
-    return (
-      <NewRequestPage
-        locale={locale}
-        form={{
-          copy: c,
-          base,
-          signInHref: appPath(locale, `/login?next=${encodeURIComponent(next)}`),
-          context: reference,
-          previous: priorTicket && { id: priorTicket.id, subject: priorTicket.subject, category: priorTicket.category },
-          defaultCategory,
-          backLabel: APP_COPY[locale].nav.help,
-        }}
-      />
-    );
-  }
   return (
-    <div className="grid max-w-2xl gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">{c.newTicket}</h1>
-      <div className="rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
-        <SupportForm
-          copy={c}
-          base={base}
-          signInHref={appPath(locale, `/login?next=${encodeURIComponent(next)}`)}
-          context={reference}
-          previous={priorTicket && { id: priorTicket.id, subject: priorTicket.subject, category: priorTicket.category }}
-          defaultCategory={defaultCategory}
-          backLabel={c.title}
-        />
-      </div>
-    </div>
+    <NewRequestPage
+      locale={locale}
+      form={{
+        copy: c,
+        base,
+        signInHref: appPath(locale, `/login?next=${encodeURIComponent(next)}`),
+        context: reference,
+        previous: priorTicket && { id: priorTicket.id, subject: priorTicket.subject, category: priorTicket.category },
+        defaultCategory,
+        backLabel: APP_COPY[locale].nav.help,
+      }}
+    />
   );
 }

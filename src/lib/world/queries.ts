@@ -33,7 +33,9 @@ export async function searchIds(words: string): Promise<string[]> {
   const hit = searchCache.get(words);
   if (hit && Date.now() - hit.at < 600_000) return hit.ids;
   const rows = await wdb().$queryRawUnsafe<{ id: string }[]>(
-    "SELECT `id` FROM `WorldJob` WHERE MATCH(`title`, `company`) AGAINST (? IN BOOLEAN MODE) LIMIT " + SEARCH_CAP,
+    // The site's database user stops statements at 12 s; one index read for common words can take longer under load, so
+    // this statement alone may run 25 s (MariaDB SET STATEMENT … FOR). The result is cached, so a term pays it once.
+    "SET STATEMENT max_statement_time=25 FOR SELECT `id` FROM `WorldJob` WHERE MATCH(`title`, `company`) AGAINST (? IN BOOLEAN MODE) LIMIT " + SEARCH_CAP,
     words,
   );
   const ids = rows.map((r) => r.id);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choiceStep, toggleChoice } from "./choice-list";
+import { choiceSelectable, choiceStep, toggleChoice } from "./choice-list";
 
 describe("toggleChoice", () => {
   it("adds and removes", () => {
@@ -33,5 +33,15 @@ describe("compact density (APP-546)", () => {
     const css = readFileSync(join(__dirname, "../../../../app/(app)/app-v2.css"), "utf8");
     expect(css).toMatch(/\.v2-choice--compact \.v2-choice-list[^{]*\{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
     expect(css).toMatch(/\.v2-choice--compact \.v2-choice-row \{ min-height: 44px;/);
+  });
+});
+
+describe("choiceSelectable (APP-552)", () => {
+  it("an unavailable answer takes the focus but is never selected", () => {
+    const opts = [{}, { disabledReason: "Com o Pro" }, {}];
+    expect(choiceSelectable(opts, 0)).toBe(true);
+    expect(choiceSelectable(opts, 1)).toBe(false);
+    expect(choiceSelectable(opts, null)).toBe(false);
+    expect(choiceSelectable(opts, 5)).toBe(false);
   });
 });

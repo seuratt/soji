@@ -306,7 +306,7 @@ export function JobsFeed({
                       <span className={cn("truncate font-medium", j.elig?.status === "no" && "text-muted-foreground")}>{j.title}</span>
                       {flat && j.score !== null && <Pill tone={j.score >= 85 ? "brand" : "neutral"}>{fitWord(j.score)}</Pill>}
                       {prepared[j.slug] && (
-                        <Pill tone={prepared[j.slug] === "READY" ? "success" : "brand"}>{prepared[j.slug] === "READY" ? c.prep.ready : c.prep.running}</Pill>
+                        <Pill tone={prepared[j.slug]!.startsWith("READY") ? "success" : "brand"}>{prepared[j.slug] === "READY_MESSAGE" ? c.prep.readyMessage : prepared[j.slug] === "READY" ? c.prep.ready : c.prep.running}</Pill>
                       )}
                       {j.earlyUntil ? (
                         <Pill tone="brand">{c.early.replace("{date}", new Date(j.earlyUntil).toLocaleDateString(locale, { day: "numeric", month: "short" }))}</Pill>

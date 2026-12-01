@@ -266,6 +266,16 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "ProProfile", column: "secondaryAreas", sql: "ALTER TABLE `ProProfile` ADD COLUMN `secondaryAreas` JSON NULL" },
   // APP-547 · structured facts on Tech & Startups roles (prisma/migrations/20261128120000_job_facts; site table, MySQL only).
   { kind: "column", table: "TechJob", column: "facts", sql: "ALTER TABLE `TechJob` ADD COLUMN `facts` JSON NULL" },
+  // APP-552 · "Candidatar" flow: listing opened, "Já te candidataste?" answer, Hoje reminder, message-only preparations (prisma/migrations/20261130180000_apply_flow).
+  { kind: "column", table: "ProApplication", column: "listingOpenedAt", sql: "ALTER TABLE `ProApplication` ADD COLUMN `listingOpenedAt` DATETIME(3) NULL" },
+  { kind: "column", table: "ProApplication", column: "applyAskedAt", sql: "ALTER TABLE `ProApplication` ADD COLUMN `applyAskedAt` DATETIME(3) NULL" },
+  { kind: "column", table: "ProApplication", column: "applyLaterAt", sql: "ALTER TABLE `ProApplication` ADD COLUMN `applyLaterAt` DATETIME(3) NULL" },
+  { kind: "column", table: "ProApplication", column: "applyReminderDoneAt", sql: "ALTER TABLE `ProApplication` ADD COLUMN `applyReminderDoneAt` DATETIME(3) NULL" },
+  { kind: "column", table: "JobPrep", column: "kind", sql: "ALTER TABLE `JobPrep` ADD COLUMN `kind` VARCHAR(8) NULL" },
+  { kind: "column", table: "ProApplication", column: "cvChoice", sql: "ALTER TABLE `ProApplication` ADD COLUMN `cvChoice` VARCHAR(8) NULL" },
+  // APP-552 · AI consent for job preparations, once per account, with the version of the text accepted.
+  col("jobPrepConsentAt", "DATETIME(3) NULL"),
+  col("jobPrepConsentVersion", "VARCHAR(16) NULL"),
 ];
 
 /** Stable name used in the migration report. */

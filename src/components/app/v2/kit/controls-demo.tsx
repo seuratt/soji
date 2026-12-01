@@ -284,6 +284,7 @@ function ChoiceDemo() {
   const [roles, setRoles] = React.useState<string[]>(["eval", "rlhf"]);
   const [pace, setPace] = React.useState("part");
   const [sectors, setSectors] = React.useState<string[]>(["ai"]);
+  const [cv, setCv] = React.useState("existing");
   const opts = [
     { value: "eval", label: "Avaliação de IA" },
     { value: "rlhf", label: "RLHF: ranking e avaliação" },
@@ -313,6 +314,17 @@ function ChoiceDemo() {
         options={["IA", "Tecnologia", "Saúde", "Educação", "Jogos", "Cripto"].map((x) => ({ value: x.toLowerCase(), label: x }))}
         value={sectors}
         onChange={setSectors}
+      />
+      <p className="v2-meta" style={{ marginTop: 16 }}>disabledReason · APP-552 (opção indisponível, focável, com o motivo visível)</p>
+      <ChoiceList
+        type="single"
+        label="Com que CV te candidatas?"
+        options={[
+          { value: "ai", label: "CV personalizado para esta vaga", description: "A IA ajusta o teu CV e escreve uma mensagem.", disabledReason: "Com o Pro · 7 dias grátis, sem cartão" },
+          { value: "existing", label: "Um CV que já tens", description: "Sem IA. Escolhes o CV e vais ao anúncio." },
+        ]}
+        value={cv}
+        onChange={setCv}
       />
     </Section>
   );

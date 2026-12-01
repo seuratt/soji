@@ -23,7 +23,7 @@ import { sendOwnerAlert } from "@/lib/cv/emails";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
-import { JOB_PREP_COUNTED, MAX_ATTEMPTS, NOTE_MAX_CHARS, jobPrepAllowance, validateJobPrep, type JobPrepStatus } from "./core";
+import { JOB_PREP_COUNTED, MAX_ATTEMPTS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, prepKind, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, jobPrepConfigured } from "./ai";
 
 /**
@@ -35,7 +35,7 @@ const asDate = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
 const LEASE_MS = 5 * 60_000;
 const JOB_TEXT_MAX = 12_000;
 
-export type JobPrepError = "disabled" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid";
+export type JobPrepError = "disabled" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "consent";
 
 /** Allowance for the panel: how many are left and the limit (trial: total of the free week; paid: this week). */
 export async function jobPrepUsage(accountId: string, ent: Entitlement, now: Date) {
@@ -97,9 +97,10 @@ async function lockAccount(tx: Prisma.TransactionClient, accountId: string) {
 export async function requestJobPrep(
   account: { id: string; locale: string },
   ent: Entitlement,
-  input: { jobRef: string; versionId?: string | null; note?: string | null },
+  input: { jobRef: string; versionId?: string | null; note?: string | null; kind?: JobPrepKind },
   now: Date,
 ): Promise<{ ok: true; id: string; existing: boolean } | { ok: false; error: JobPrepError }> {
+  const kind = prepKind(input.kind);
   if (!(await getAppSettings()).jobPrepEnabled) return { ok: false, error: "disabled" };
   const l = appLocale(account.locale);
   const note = (input.note ?? "").trim().slice(0, NOTE_MAX_CHARS) || null;
@@ -109,8 +110,11 @@ export async function requestJobPrep(
   if (job.elig?.status === "no") return { ok: false, error: "not_eligible" };
 
   // Source CV: the version the person picked, else the newest reviewable one, else a new base version from the profile.
+  // APP-552 · message only: any of the person's versions (also one prepared for another role), never rewritten; it is required.
+  if (kind === "MESSAGE" && !input.versionId) return { ok: false, error: "invalid" };
+  const sources = kind === "MESSAGE" ? {} : { source: { in: REVIEWABLE_SOURCES } };
   let version = input.versionId
-    ? await appDb().cvVersion.findFirst({ where: { id: input.versionId, accountId: account.id, source: { in: REVIEWABLE_SOURCES } } })
+    ? await appDb().cvVersion.findFirst({ where: { id: input.versionId, accountId: account.id, ...sources } })
     : await appDb().cvVersion.findFirst({ where: { accountId: account.id, source: { in: REVIEWABLE_SOURCES } }, orderBy: { updatedAt: "desc" } });
   if (input.versionId && !version) return { ok: false, error: "invalid" };
   if (!version) {
@@ -142,7 +146,7 @@ export async function requestJobPrep(
       await tx.proApplicationEvent.create({ data: { applicationId: app.id, from: null, to: "SAVED" } });
     }
     const row = await tx.jobPrep.create({
-      data: { accountId: account.id, jobRef: input.jobRef, jobTitle: job.title.slice(0, 300), company: job.company.slice(0, 160), versionId: version!.id, note, status: "QUEUED", weekOf, applicationId: app.id },
+      data: { accountId: account.id, jobRef: input.jobRef, jobTitle: job.title.slice(0, 300), company: job.company.slice(0, 160), versionId: version!.id, note, status: "QUEUED", kind: kind === "MESSAGE" ? "MESSAGE" : null, weekOf, applicationId: app.id },
     });
     return { ok: true as const, id: row.id, existing: false };
   });
@@ -158,10 +162,13 @@ export const JOB_PREP_RULES = [
   "Message: at most 120 words, ready to paste into an application form or an e-mail to the company. Why this person fits this role, using only facts from the CV; you may name the role and the company. No links; no numbers that are not in the CV or the ad.",
   "If the person added a note, use it only when it is consistent with the CV.",
   "notes: at most 6 short, practical tips about gaps between the CV and the ad. Never promise results.",
+  "mode \"message\" (APP-552): the person applies with their CV as it is. Return headline, summary, skills and bullets unchanged from the CV; only the message and notes matter.",
 ];
 
 export type JobPrepItem = {
   id: string;
+  /** APP-552: "message" = only the message; the CV comes back unchanged and is never stored. */
+  mode: "full" | "message";
   docLanguage: string;
   messageLanguage: string;
   note: string | null;
@@ -179,6 +186,8 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
   const fail = (error: string) => appDb().jobPrep.update({ where: { id: row.id }, data: { status: "FAILED", error, leaseUntil: null, finishedAt: new Date() } });
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
   if (!acc || acc.deletedAt || !getEntitlement(acc, now).paid) return void (await fail("plan_changed")), null;
+  // APP-552: nothing goes to the AI provider without the account's stored consent (withdrawn or an older text → stops here).
+  if (!hasJobPrepConsent(acc)) return void (await fail("no_consent")), null;
   const src = await appDb().cvVersion.findFirst({ where: { id: row.versionId, accountId: row.accountId } });
   const parsed = src ? cvDocSchema.safeParse(src.doc) : null;
   const source = parsed?.success ? (parsed.data as CvDoc) : null;
@@ -191,7 +200,7 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
     source,
     jobText: job.text,
     item: {
-      id: row.id, docLanguage: src.locale, messageLanguage: appLocale(acc.locale), note: row.note,
+      id: row.id, mode: prepKind(row.kind) === "MESSAGE" ? "message" : "full", docLanguage: src.locale, messageLanguage: appLocale(acc.locale), note: row.note,
       job: { title: job.title, company: job.company, text: job.text },
       cv: { headline, summary, skills, experience, education, languages, certifications },
       instructions: { rules: JOB_PREP_RULES, output: OUTPUT_SHAPE },
@@ -244,7 +253,8 @@ export async function storeJobPrepResult(id: string, raw: unknown, now = new Dat
     return { ok: false, status: 410 };
   }
   const source = parsed.data as CvDoc;
-  const v = validateJobPrep(raw, source, job.text);
+  const messageOnly = prepKind(row.kind) === "MESSAGE";
+  const v = validateJobPrep(raw, source, job.text, { messageOnly });
   if (!v.ok) {
     if (v.injection) {
       await sendOwnerAlert("[SOJI App] Job prep: possible instructions in a CV or ad", `Job prep ${id} (account ${row.accountId}, role ${row.jobRef}) was rejected: instructions inside the CV or the ad. Nothing was saved.`).catch(() => undefined);
@@ -253,15 +263,18 @@ export async function storeJobPrepResult(id: string, raw: unknown, now = new Dat
     return { ok: false, status: 422, issues: v.issues };
   }
 
-  const ctx = await loadScoreCtx(row.accountId);
-  const score = safeScore(v.cv, { name: acc.name || undefined, email: acc.email }, src.locale, ctx);
+  const ctx = messageOnly ? null : await loadScoreCtx(row.accountId);
+  const score = !ctx ? null : safeScore(v.cv, { name: acc.name || undefined, email: acc.email }, src.locale, ctx);
   await appDb().$transaction(async (tx) => {
-    const version = await tx.cvVersion.create({
-      data: {
-        accountId: row.accountId, label: `${row.jobTitle} · ${row.company}`.slice(0, 80), source: "AI_JOB", jobId: row.jobRef, locale: src.locale,
-        doc: v.cv as unknown as Prisma.InputJsonValue, template: src.template, score, scoreAt: score === null ? null : now, parentId: src.id,
-      },
-    });
+    // APP-552 · message only: no new version; the result points at the person's own CV, untouched.
+    const version = messageOnly
+      ? { id: src.id }
+      : await tx.cvVersion.create({
+          data: {
+            accountId: row.accountId, label: `${row.jobTitle} · ${row.company}`.slice(0, 80), source: "AI_JOB", jobId: row.jobRef, locale: src.locale,
+            doc: v.cv as unknown as Prisma.InputJsonValue, template: src.template, score, scoreAt: score === null ? null : now, parentId: src.id,
+          },
+        });
     await tx.jobPrep.update({
       where: { id },
       data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
@@ -274,10 +287,12 @@ export async function storeJobPrepResult(id: string, raw: unknown, now = new Dat
   const l = appLocale(acc.locale);
   const c = JOBPREP_COPY[l];
   const href = appPath(l, `/jobs?job=${encodeURIComponent(row.jobRef)}`);
-  await notify(row.accountId, "JOB_PREP_READY", c.ready.bell, { body: `${row.jobTitle} · ${row.company}`, href }).catch(() => undefined);
+  // APP-552: a message-only preparation says so (no "your CV is ready" when the CV was not touched).
+  const said = messageOnly ? { ...c.ready, ...c.readyMessage } : c.ready;
+  await notify(row.accountId, "JOB_PREP_READY", said.bell, { body: `${row.jobTitle} · ${row.company}`, href }).catch(() => undefined);
   const fill = (x: string) => x.replace("{title}", row.jobTitle).replace("{company}", row.company);
-  const { html, text } = renderAppEmail({ locale: l, heading: c.ready.heading, body: fill(c.ready.body), button: { label: c.ready.button, href: absoluteUrl(href) } });
-  await sendTransactional({ to: acc.email, subject: fill(c.ready.subject), html, text, tag: "job_prep_ready", locale: l }).catch(() => undefined);
+  const { html, text } = renderAppEmail({ locale: l, heading: said.heading, body: fill(said.body), button: { label: said.button, href: absoluteUrl(href) } });
+  await sendTransactional({ to: acc.email, subject: fill(said.subject), html, text, tag: "job_prep_ready", locale: l }).catch(() => undefined);
   return { ok: true, status: 200 };
 }
 
@@ -296,7 +311,7 @@ export async function runJobPrep(id: string, now = new Date()): Promise<JobPrepS
   const loaded = await itemFor(row, now);
   if (!loaded) return "FAILED";
   const { item } = loaded;
-  const call = await callJobPrep({ doc: { ...loaded.source, ...item.cv } as CvDoc, docLanguage: item.docLanguage, messageLanguage: item.messageLanguage, job: item.job, note: item.note });
+  const call = await callJobPrep({ doc: { ...loaded.source, ...item.cv } as CvDoc, docLanguage: item.docLanguage, messageLanguage: item.messageLanguage, job: item.job, note: item.note, mode: item.mode });
   const usage = { model: call.model, inputTokens: call.inputTokens, outputTokens: call.outputTokens };
   if (!call.ok) {
     const failed = !call.retry || row.attempts + 1 >= MAX_ATTEMPTS;
@@ -336,6 +351,10 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
   return {
     id: row.id,
     status: row.status as JobPrepStatus,
+    /** APP-552: FULL (CV + message) or MESSAGE (only the message, with the person's own CV). */
+    kind: prepKind(row.kind),
+    /** The CV the preparation started from (for MESSAGE, the CV the person applies with). */
+    sourceVersionId: row.versionId,
     message: row.message,
     notes,
     versionId: version?.id ?? null,
@@ -350,6 +369,7 @@ export const prepSourceVersions = (accountId: string) =>
 
 /** Rows in the jobs list that have a preparation (any status but failed), for the "Prepared" filter and the dot. */
 export async function preparedRefs(accountId: string) {
-  const rows = await appDb().jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED } }, select: { jobRef: true, status: true } });
-  return Object.fromEntries(rows.map((r) => [r.jobRef, r.status as JobPrepStatus]));
+  const rows = await appDb().jobPrep.findMany({ where: { accountId, status: { in: JOB_PREP_COUNTED } }, select: { jobRef: true, status: true, kind: true } });
+  // APP-552 QA M6: a ready message-only preparation reads "READY_MESSAGE", so the list never says "CV + mensagem".
+  return Object.fromEntries(rows.map((r) => [r.jobRef, r.status === "READY" && prepKind(r.kind) === "MESSAGE" ? "READY_MESSAGE" : (r.status as JobPrepStatus)])) as Record<string, JobPrepStatus | "READY_MESSAGE">;
 }

@@ -55,3 +55,22 @@ describe("job preparation result", () => {
     expect(cv.headline).toBe(good.headline);
   });
 });
+
+describe("message-only preparation (APP-552)", () => {
+  it("keeps the person's CV exactly, whatever came back for it", () => {
+    const r = validateJobPrep({ ...good, headline: "Invented senior lead", bullets: [] }, source, job, { messageOnly: true });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.cv).toBe(source);
+      expect(r.message).toBe(good.message);
+    }
+  });
+  it("the message still gets every check, and instructions anywhere still block it", () => {
+    const bad = validateJobPrep({ ...good, message: "See https://x.io, I did 99 projects" }, source, job, { messageOnly: true });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.issues).toEqual(expect.arrayContaining(["message_link", "message_number"]));
+    const inj = validateJobPrep({ ...good, injectionSuspected: true }, source, job, { messageOnly: true });
+    expect(inj.ok).toBe(false);
+    if (!inj.ok) expect(inj.injection).toBe(true);
+  });
+});

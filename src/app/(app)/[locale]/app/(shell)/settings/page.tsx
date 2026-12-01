@@ -11,6 +11,8 @@ import { PUBLIC_PROFILE_COPY } from "@/lib/app/copy-public-profile";
 import { slugify } from "@/lib/app/public-profile";
 import { SITE_URL } from "@/lib/site";
 import { SettingsScreen } from "@/components/app/v2/screens/settings/settings-screen";
+import { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
+import { hasJobPrepConsent } from "@/lib/app/job-prep/core";
 import { SECONDARY_V2_COPY } from "@/lib/app/copy-secondary-v2";
 import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { pageReady } from "@/lib/app/v2-screens";
@@ -50,6 +52,11 @@ export default async function SettingsPage({ params, searchParams }: { params: P
         basePathFor={{ en: appPath("en"), pt: appPath("pt"), es: appPath("es") }}
         proFeatures={ent.paid}
         publicProfile={pp ? { initial: publicInitial, siteBase: SITE_URL } : null}
+        aiConsent={
+          ent.paid || hasJobPrepConsent(account)
+            ? { at: hasJobPrepConsent(account) ? account.jobPrepConsentAt!.toISOString() : null, t: APPLY_V2_COPY[l].consent, locale: l }
+            : null
+        }
       />
     );
   }

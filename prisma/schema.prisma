@@ -572,6 +572,10 @@ model AcademyLearner {
   financeCurrency  String    @default("EUR") @db.VarChar(3)
   /// CV AI (spec CV IA §11): first time the person agreed to send a CV (no name or contacts) to an AI service.
   cvAiConsentAt    DateTime?
+  /// APP-552 · consent to send the CV text and the job ad to the AI provider for job preparations (once per account)
+  jobPrepConsentAt      DateTime?
+  /// APP-552 · version of the consent text accepted; a new version asks again
+  jobPrepConsentVersion String?   @db.VarChar(16)
   /// APP-136: when the latest offered PRO access ends (end, or the revocation instant). Mirror of ProGrant, written in the same
   /// transaction; access ends exactly at this instant, no Stripe grace. Never touches plan, Stripe fields or payer counts.
   proGrantEndsAt   DateTime?
@@ -923,6 +927,8 @@ model JobPrep {
   note            String?   @db.VarChar(300)
   /// QUEUED | RUNNING | READY | FAILED
   status          String    @db.VarChar(10)
+  /// APP-552 · null = CV and message; "MESSAGE" = only the message (the person keeps their CV)
+  kind            String?   @db.VarChar(8)
   /// Monday (Lisbon) of the week it was asked in (quota)
   weekOf          DateTime  @db.Date
   attempts        Int       @default(0)
@@ -967,6 +973,16 @@ model ProApplication {
   /// INTERVIEW | TEST
   eventKind    String?   @db.VarChar(16)
   cvVersionId  String?
+  /// APP-552 · "Candidatar" flow: last time the person opened the listing (or the e-mail) from the flow ("A candidatar")
+  listingOpenedAt     DateTime?
+  /// APP-552 · last answer to "Já te candidataste?" (asked once per listing opened, never twice in a row)
+  applyAskedAt        DateTime?
+  /// APP-552 · "Ainda não" answered at: a task in Hoje 2 days later
+  applyLaterAt        DateTime?
+  /// APP-552 · the Hoje reminder was acted on (Candidatei-me / Já não quero): never shown again for this role
+  applyReminderDoneAt DateTime?
+  /// APP-552 · which CV the person chose in "Candidatar": version | file | device (cvVersionId is set only for version)
+  cvChoice            String?   @db.VarChar(8)
   notes        String?   @db.Text
   /// SITE | MM_WEEKLY | MANUAL
   source       String    @db.VarChar(16)

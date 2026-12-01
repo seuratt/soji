@@ -6,6 +6,7 @@
  *   1. interview or test today            → open the application
  *   2. reminders due today or overdue     → open the calendar
  *   3. follow-ups (applied, no reply)     → open the application (oldest first)
+ *   3b. still want to apply? (APP-552)    → open the job panel; Candidatei-me / Já não quero in the row's ⋯ (same rank as 4)
  *   4. AI preparation ready, not applied  → open the job panel (preparation section)
  *   5. log today's hours (active work)    → open Registar · Horas
  *   6. this week's picks for you arrived  → open Vagas
@@ -13,12 +14,14 @@
  * Inside a kind the order is by time (earliest first). `total` counts every task, for the greeting and "Ver todas (N)".
  */
 
-export type TodayTaskKind = "event" | "reminder" | "followup" | "prep" | "hours" | "picks" | "save" | "cvcheck" | "setup" | "profile";
+export type TodayTaskKind = "event" | "reminder" | "followup" | "applyLater" | "prep" | "hours" | "picks" | "save" | "cvcheck" | "setup" | "profile";
 
 export const TASK_RANK: Record<TodayTaskKind, number> = {
   event: 0,
   reminder: 1,
   followup: 2,
+  // APP-552 · "Ainda te queres candidatar a …?" (2 days after "Ainda não" to "Já te candidataste?").
+  applyLater: 3,
   prep: 3,
   hours: 4,
   picks: 5,
@@ -41,6 +44,8 @@ export type TodayTask = {
   action: string;
   /** Where the row goes; absent for `hours` (the screen opens Registar). */
   href?: string;
+  /** APP-552 · `applyLater` rows: the application, for the row's "Candidatei-me" / "Já não quero" (undoable). */
+  applyLater?: { appId: string; applied: string; drop: string; appliedToast: string; dropToast: string; undone: string; error: string };
 };
 
 export function sortTasks(tasks: TodayTask[]): TodayTask[] {

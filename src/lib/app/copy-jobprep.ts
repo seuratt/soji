@@ -25,8 +25,10 @@ type C = {
   edit: string;
   tips: string;
   markApplied: string;
-  errors: Record<"disabled" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "signed_out", string>;
+  errors: Record<"disabled" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "signed_out" | "consent", string>;
   ready: { bell: string; subject: string; heading: string; body: string; button: string };
+  /** APP-552 · only the message (the person applies with their own CV). */
+  readyMessage: { bell: string; subject: string; body: string };
 };
 
 export const JOBPREP_COPY: Record<AppLocale, C> = {
@@ -74,6 +76,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       no_profile: "Add your experience to your profile first.",
       invalid: "Something is missing. Try again.",
       signed_out: "Sign in again.",
+      consent: "Tick the box about the AI provider to prepare.",
     },
     ready: {
       bell: "Your CV and message are ready",
@@ -82,6 +85,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       body: "We tailored your CV and wrote an intro message for {title} at {company}.\n\nOpen it, check it, and apply.",
       button: "Open my preparation",
     },
+    readyMessage: { bell: "Your message is ready", subject: "Ready: your message for {title}", body: "We wrote an intro message for {title} at {company}, to send with your CV.\n\nOpen it, check it, and apply." },
   },
   pt: {
     cta: "Preparar CV e mensagem com IA",
@@ -127,6 +131,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       no_profile: "Junta primeiro a tua experiência ao perfil.",
       invalid: "Falta alguma coisa. Tenta outra vez.",
       signed_out: "Entra outra vez.",
+      consent: "Marca a caixa sobre o fornecedor de IA para preparar.",
     },
     ready: {
       bell: "O teu CV e a mensagem estão prontos",
@@ -135,6 +140,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       body: "Ajustámos o teu CV e escrevemos uma mensagem de apresentação para {title} na {company}.\n\nAbre, revê e candidata-te.",
       button: "Abrir a minha preparação",
     },
+    readyMessage: { bell: "A tua mensagem está pronta", subject: "Pronta: a tua mensagem para {title}", body: "Escrevemos uma mensagem de apresentação para {title} na {company}, para enviares com o teu CV.\n\nAbre, revê e candidata-te." },
   },
   es: {
     cta: "Preparar CV y mensaje con IA",
@@ -180,6 +186,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       no_profile: "Añade primero tu experiencia al perfil.",
       invalid: "Falta algo. Inténtalo de nuevo.",
       signed_out: "Vuelve a entrar.",
+      consent: "Marca la casilla sobre el proveedor de IA para preparar.",
     },
     ready: {
       bell: "Tu CV y el mensaje están listos",
@@ -188,5 +195,6 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       body: "Adaptamos tu CV y escribimos un mensaje de presentación para {title} en {company}.\n\nÁbrelo, revísalo y preséntate.",
       button: "Abrir mi preparación",
     },
+    readyMessage: { bell: "Tu mensaje está listo", subject: "Listo: tu mensaje para {title}", body: "Escribimos un mensaje de presentación para {title} en {company}, para enviarlo con tu CV.\n\nÁbrelo, revísalo y preséntate." },
   },
 };

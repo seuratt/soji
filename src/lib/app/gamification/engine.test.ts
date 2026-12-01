@@ -21,6 +21,7 @@ import {
   pauseDaysUsed,
   expiredPause,
   pauseUntil,
+  closeExpired,
   reachMilestones,
   readPauses,
   rejectionTip,
@@ -220,6 +221,40 @@ describe("Pauses (I7, M6)", () => {
     expect(pauseAllowed(two, new Date("2027-07-01T00:00:00Z"))).toBe(true);
   });
 
+  it("R3-M1: a pause never runs past the allowance left when it started", () => {
+    const now = new Date("2026-12-01T10:00:00Z");
+    // 55 days already used: the new pause may last 1 day only.
+    const p = readPauses([
+      { from: "2026-03-01T00:00:00Z", to: "2026-03-29T00:00:00Z" },
+      { from: "2026-06-01T00:00:00Z", to: "2026-06-28T00:00:00Z" },
+      { from: "2026-11-30T00:00:00Z", to: null },
+    ]);
+    expect(pauseDaysUsed(p, now)).toBe(56);
+    expect(pausedNow(p, now)).toBe(false);
+    expect(pauseUntil(p, new Date("2026-11-30T12:00:00Z"), tz)).toBe("2026-12-01");
+  });
+
+  it("R3-M2: hiding freezes with no limit and never uses the allowance", () => {
+    const now = new Date("2026-12-01T10:00:00Z");
+    const p = readPauses([{ from: "2026-09-01T10:00:00Z", to: null, kind: "hidden" }]);
+    expect(pauseDaysUsed(p, now)).toBe(0);
+    expect(pausedNow(p, now)).toBe(true);
+    expect(pausedDays(p, tz, "2026-09-01", "2026-11-30", now).size).toBeGreaterThan(80);
+    expect(pauseAllowed(p, now)).toBe(true);
+    expect(expiredPause(p, now)).toBeNull();
+  });
+
+  it("R3-M3: an expired open pause is closed (idempotent) and never blocks a new one", () => {
+    const now = new Date("2026-12-01T10:00:00Z");
+    const old = readPauses([{ from: "2026-10-01T10:00:00Z", to: null }]);
+    const closed = closeExpired(old, now);
+    expect(closed[0]!.to).toBe("2026-10-29T10:00:00.000Z");
+    expect(closeExpired(readPauses(closed), now)[0]!.to).toBe("2026-10-29T10:00:00.000Z");
+    const next = togglePause(old, now, true);
+    expect(next).toHaveLength(2);
+    expect(pausedNow(readPauses(next), now)).toBe(true);
+  });
+
   it("R2-I5: activity on a paused day never grows the streak", () => {
     const r = replay({ startedDay: "2026-11-23", today: "2026-11-28", rows: rows(active("2026-11-23"), active("2026-11-24"), active("2026-11-25"), active("2026-11-26"), active("2026-11-27")), paused: new Set(["2026-11-25", "2026-11-26"]), goalFor: goal3 });
     expect(r.streak).toBe(3);
@@ -241,6 +276,17 @@ describe("Pauses (I7, M6)", () => {
     // ... unless that week was paused (3+ full days).
     const paused = new Set(["2026-11-16", "2026-11-17", "2026-11-18"]);
     expect(weeksRun({ firstWeek: "2026-11-02", thisWeek: "2026-12-07", met: met2, paused }).best).toBe(3);
+  });
+});
+
+describe("Plural rules (R3-M5)", () => {
+  it("uses the language's plural rules", async () => {
+    const { GAME_COPY, pluralGame } = await import("../copy-gamification");
+    expect(pluralGame(1, GAME_COPY.pt.bar.streak, "pt")).toBe("1 dia seguido");
+    expect(pluralGame(2, GAME_COPY.pt.bar.streak, "pt")).toBe("2 dias seguidos");
+    expect(pluralGame(1, GAME_COPY.en.bar.streak, "en")).toBe("1 day in a row");
+    expect(pluralGame(1, GAME_COPY.es.missions.coach.zeroStreak, "es")).toMatch(/^¡1 día seguido!/);
+    expect(pluralGame(0, GAME_COPY.pt.bar.streak, "pt")).toBe("0 dias seguidos");
   });
 });
 

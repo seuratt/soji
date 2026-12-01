@@ -183,44 +183,79 @@ export function levelOf(xp: number): { level: number; from: number; to: number; 
 // ── Pauses (I7, M6) ───────────────────────────────────────────────────────────────────────────────────────────────
 
 /** A pause period as instants (ISO). `hidden` = the person hid the game in Definições (counts as a pause). */
-export type Pause = { from: string; to: string | null; kind?: "pause" | "hidden" };
+/**
+ * A pause period as instants (ISO). `hidden` = the person hid the game in Definições: it freezes the streak with no
+ * limit and does not use the pause allowance (R3-M2). `capMs` is computed on read (never stored): how long a
+ * "pause" may last, min(4 weeks, what is left of the 8 weeks per 12 months when it started) (R3-M1).
+ */
+export type Pause = { from: string; to: string | null; kind?: "pause" | "hidden"; capMs?: number };
 
 const isIso = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
 export function readPauses(v: unknown): Pause[] {
   if (!Array.isArray(v)) return [];
-  return v
+  const list = v
     .filter((p): p is Pause => !!p && typeof p === "object" && isIso((p as Pause).from) && ((p as Pause).to == null || isIso((p as Pause).to)))
     .map((p) => ({ from: p.from, to: p.to ?? null, kind: p.kind === "hidden" ? ("hidden" as const) : ("pause" as const) }));
+  return withCaps(list);
+}
+
+/** Sets `capMs` on every "pause" (chronological): 4 weeks at most, and never past the 8-weeks-per-12-months allowance. */
+export function withCaps(pauses: readonly Pause[]): Pause[] {
+  const out = pauses.map((p) => ({ ...p, capMs: (p.kind ?? "pause") === "hidden" ? Number.POSITIVE_INFINITY : 0 }));
+  const order = out.filter((p) => p.kind !== "hidden").sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
+  for (const p of order) {
+    const start = Date.parse(p.from);
+    let used = 0;
+    for (const q of order) {
+      if (q === p || Date.parse(q.from) >= start) continue;
+      const a = Math.max(Date.parse(q.from), start - 365 * DAY_MS);
+      const b = Math.min(q.to == null ? start : Date.parse(q.to), Date.parse(q.from) + q.capMs, start);
+      if (b > a) used += b - a;
+    }
+    p.capMs = Math.max(0, Math.min(PAUSE_MAX_DAYS * DAY_MS, PAUSE_BUDGET_DAYS * DAY_MS - used));
+  }
+  return out;
 }
 
 /** Opens (on) or closes (off) a pause of one kind at `now`. Full history kept; touching periods are merged. */
 export function togglePause(pauses: readonly Pause[], now: Date, on: boolean, kind: "pause" | "hidden" = "pause"): Pause[] {
-  const list = pauses.map((p) => ({ ...p }));
+  // R3-M3: an open pause past its cap is closed first (idempotent), so it never blocks a new one.
+  const list = storedPauses(closeExpired(pauses, now));
   const open = list.find((p) => p.to == null && (p.kind ?? "pause") === kind);
   const at = now.toISOString();
   if (on && !open) list.push({ from: at, to: null, kind });
   if (!on && open) open.to = at;
   return list.filter((p) => p.to == null || Date.parse(p.to) > Date.parse(p.from));
 }
+
+/** What is stored (the cap is computed on read, never saved). */
+export const storedPauses = (ps: readonly Pause[]): Pause[] => ps.map((p) => ({ from: p.from, to: p.to, kind: p.kind }));
+
+/** Pure: open pauses past their cap get their real end written (what the server stores; idempotent). */
+export function closeExpired(pauses: readonly Pause[], now: Date): Pause[] {
+  const capped = withCaps(pauses);
+  return capped.map((p) => (p.to == null && p.kind !== "hidden" && Date.parse(p.from) + (p.capMs ?? 0) <= now.getTime() ? { ...p, to: new Date(Date.parse(p.from) + (p.capMs ?? 0)).toISOString() } : p));
+}
 /** R2-I5 (Lead decision, Pedro confirms): a pause lasts at most 4 weeks, then ends by itself. */
 export const PAUSE_MAX_DAYS = 28;
 /** At most 8 paused weeks in any rolling 12 months; after that "Estou de pausa" explains the limit. */
 export const PAUSE_BUDGET_DAYS = 56;
-const PAUSE_MAX_MS = PAUSE_MAX_DAYS * DAY_MS;
-/** When a pause really ends: its own end, or 4 weeks after it started, whichever is first (open ones: now). */
+const capOf = (p: Pause) => (p.kind === "hidden" ? Number.POSITIVE_INFINITY : (p.capMs ?? PAUSE_MAX_DAYS * DAY_MS));
+/** When a pause really ends: its own end, or its cap (4 weeks / what is left of the allowance); hidden: no cap. */
 export function pauseEnd(p: Pause, now: Date): number {
   const from = Date.parse(p.from);
-  return Math.min(p.to == null ? now.getTime() : Date.parse(p.to), from + PAUSE_MAX_MS);
+  return Math.min(p.to == null ? now.getTime() : Date.parse(p.to), from + capOf(p));
 }
 export const pausedNow = (pauses: readonly Pause[], now: Date, kind?: "pause" | "hidden") =>
-  pauses.some((p) => p.to == null && (!kind || (p.kind ?? "pause") === kind) && Date.parse(p.from) + PAUSE_MAX_MS > now.getTime());
-/** An open pause that already passed its 4 weeks (the bell closes it with a friendly note). */
-export const expiredPause = (pauses: readonly Pause[], now: Date) => pauses.find((p) => p.to == null && Date.parse(p.from) + PAUSE_MAX_MS <= now.getTime()) ?? null;
-/** Paused days used in the last 365 days (capped periods). */
+  pauses.some((p) => p.to == null && (!kind || (p.kind ?? "pause") === kind) && Date.parse(p.from) + capOf(p) > now.getTime());
+/** An open "pause" already past its cap (the bell sends the friendly note when it closes it). */
+export const expiredPause = (pauses: readonly Pause[], now: Date) => pauses.find((p) => p.to == null && p.kind !== "hidden" && Date.parse(p.from) + capOf(p) <= now.getTime()) ?? null;
+/** "Estou de pausa" days used in the last 365 days (capped periods; hidden periods never count, R3-M2). */
 export function pauseDaysUsed(pauses: readonly Pause[], now: Date): number {
   const since = now.getTime() - 365 * DAY_MS;
   let ms = 0;
   for (const p of pauses) {
+    if (p.kind === "hidden") continue;
     const a = Math.max(Date.parse(p.from), since);
     const b = pauseEnd(p, now);
     if (b > a) ms += b - a;
@@ -230,8 +265,8 @@ export function pauseDaysUsed(pauses: readonly Pause[], now: Date): number {
 export const pauseAllowed = (pauses: readonly Pause[], now: Date) => pauseDaysUsed(pauses, now) < PAUSE_BUDGET_DAYS;
 /** The last day of an open pause (4 weeks after it started), for "Em pausa até …". */
 export function pauseUntil(pauses: readonly Pause[], now: Date, timeZone: string): Day | null {
-  const open = pauses.find((p) => p.to == null && Date.parse(p.from) + PAUSE_MAX_MS > now.getTime());
-  return open ? dayIn(timeZone, new Date(Date.parse(open.from) + PAUSE_MAX_MS)) : null;
+  const open = pauses.find((p) => p.to == null && p.kind !== "hidden" && Date.parse(p.from) + capOf(p) > now.getTime());
+  return open ? dayIn(timeZone, new Date(Date.parse(open.from) + capOf(open))) : null;
 }
 
 /** Days in [from, to] fully covered by a pause (the whole local day, 00:00 to 24:00, in the account's zone). */

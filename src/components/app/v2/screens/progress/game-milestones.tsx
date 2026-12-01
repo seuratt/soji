@@ -48,7 +48,7 @@ export function GameMilestone({ locale, base, sound, pending, onShown }: { local
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent className="v2-milestone-dialog" aria-describedby="game-milestone-tip">
-        <DialogHeader closeLabel={c.dialog.continue}>
+        <DialogHeader closeLabel={c.dialog.close}>
           <DialogTitle>{m.title}</DialogTitle>
         </DialogHeader>
         <div className="v2-milestone-body">

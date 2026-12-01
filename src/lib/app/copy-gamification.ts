@@ -8,12 +8,12 @@ import type { MilestoneKey, MissionKind, RejectionStage } from "./gamification/e
 type Pair = [one: string, many: string];
 export type GameCopy = {
   bar: { streak: Pair; streakZero: string; todayDone: string; todayPending: string; paused: string; xp: string; open: string; frozen: Pair };
-  missions: { title: string; meta: string; names: Record<MissionKind, string>; progress: string; done: string; chestClosed: string; chestOpen: string; chestLabel: string; chestTips: string[]; fullWeek: string; reward: string; coach: { zero: string; zeroStreak: string; one: string; oneFirst: string; two: string; done: string } };
+  missions: { title: string; meta: string; names: Record<MissionKind, string>; progress: string; done: string; chestClosed: string; chestOpen: string; chestLabel: string; chestTips: string[]; fullWeek: string; reward: string; coach: { zero: string; zeroStreak: Pair; one: string; oneFirst: string; two: string; done: string } };
   week: { title: string; ring: string; done: string; doneFreeze: string; doneFull: string; choose: string; change: string; suggestion: string; counts: string; dialogTitle: string; dialogLabel: string; dialogHint: string; save: string; cancel: string; saved: string; error: string };
   streak: { title: string; days: Pair; best: string; freezes: Pair; freezesNone: string; freezesHow: string; pause: string; resume: string; pausedNote: string; pauseUntil: string; pauseLimit: string; pausedToast: string; resumedToast: string; calendar: string; legend: Record<"active" | "frozen" | "paused" | "missed" | "today" | "future", string>; weekRow: string };
   progress: { title: string; description: string; path: string; pathNow: string; pathState: Record<"done" | "current" | "todo", string>; coach: Record<"pause" | "console" | "goal" | "start" | "habit" | "week" | "month" | "pending", string>; nodes: Record<MilestoneKey, string>; milestones: string; milestonesEmpty: string; reached: string; level: string; levelN: string; xpTotal: string; toNext: string; xpHow: string; xpRules: string[]; settings: string; welcome: string; welcomeTitle: string; openSettings: string };
   milestone: Record<MilestoneKey, { title: string; tip: string; action: string; href: string }>;
-  dialog: { continue: string; label: string };
+  dialog: { continue: string; close: string; label: string };
   rejection: { title: string; body: string; tips: Record<RejectionStage | "general", string>; cta: string };
   reminder: { title: string; lines: string[]; back: { title: string; body: string } };
   followup: { action: string; done: string; undone: string; error: string; notDue: string };
@@ -54,7 +54,7 @@ const PT: GameCopy = {
       "Dica: adapta as 3 primeiras linhas do CV a cada vaga.",
       "Dica: guarda as vagas que te interessam e candidata-te no mesmo dia.",
     ],
-    coach: { zero: "Vamos a isto? 3 missões pequenas e o baú é teu.", zeroStreak: "{n} dias seguidos! Hoje: 3 missões pequenas e o baú é teu.", one: "Boa! Faltam 2 para o baú.", oneFirst: "Bom começo! Faltam 2 para o baú.", two: "Falta 1 para o baú de hoje. Vamos?", done: "Baú aberto! Hoje fizeste a tua parte." },
+    coach: { zero: "Vamos a isto? 3 missões pequenas e o baú é teu.", zeroStreak: ["{n} dia seguido! Hoje: 3 missões pequenas e o baú é teu.", "{n} dias seguidos! Hoje: 3 missões pequenas e o baú é teu."], one: "Boa! Faltam 2 para o baú.", oneFirst: "Bom começo! Faltam 2 para o baú.", two: "Falta 1 para o baú de hoje. Vamos?", done: "Baú aberto! Hoje fizeste a tua parte." },
   },
   week: {
     title: "Meta da semana",
@@ -135,7 +135,7 @@ const PT: GameCopy = {
     "first-payment": { title: "Primeiro pagamento!", tip: "Dica: regista cada pagamento em Dinheiro para veres o teu valor por hora real.", action: "Abrir Dinheiro", href: "/finance" },
     "weeks-4": { title: "4 semanas com a meta cumprida!", tip: "Constância é o que mais leva a entrevistas. Mantém a meta ou sobe-a em 1.", action: "Ver Progresso", href: "/progress" },
   },
-  dialog: { continue: "Continuar", label: "Marco alcançado" },
+  dialog: { continue: "Continuar", close: "Fechar", label: "Marco alcançado" },
   rejection: {
     title: "Uma rejeição também é progresso",
     body: "Registaste-a, e isso conta para a tua semana. Faz parte do caminho de toda a gente.",
@@ -177,7 +177,7 @@ const PT: GameCopy = {
 
 const EN: GameCopy = {
   bar: {
-    streak: ["{n} day streak", "{n} day streak"],
+    streak: ["{n} day in a row", "{n} days in a row"],
     streakZero: "Start your streak today",
     todayDone: "today's task done",
     todayPending: "today's task to do",
@@ -208,7 +208,7 @@ const EN: GameCopy = {
       "Tip: fit the first 3 lines of your CV to each role.",
       "Tip: save roles you like and apply the same day.",
     ],
-    coach: { zero: "Shall we? 3 small missions and the chest is yours.", zeroStreak: "{n} days in a row! Today: 3 small missions and the chest is yours.", one: "Nice! 2 more for the chest.", oneFirst: "Good start! 2 more for the chest.", two: "1 more for today's chest. Shall we?", done: "Chest open! You did your part today." },
+    coach: { zero: "Shall we? 3 small missions and the chest is yours.", zeroStreak: ["{n} day in a row! Today: 3 small missions and the chest is yours.", "{n} days in a row! Today: 3 small missions and the chest is yours."], one: "Nice! 2 more for the chest.", oneFirst: "Good start! 2 more for the chest.", two: "1 more for today's chest. Shall we?", done: "Chest open! You did your part today." },
   },
   week: {
     title: "Weekly goal",
@@ -289,7 +289,7 @@ const EN: GameCopy = {
     "first-payment": { title: "First payment!", tip: "Tip: log every payment in Money to see your real hourly rate.", action: "Open Money", href: "/finance" },
     "weeks-4": { title: "4 weeks with the goal met!", tip: "Consistency is what leads to interviews. Keep the goal or raise it by 1.", action: "See Progress", href: "/progress" },
   },
-  dialog: { continue: "Continue", label: "Milestone reached" },
+  dialog: { continue: "Continue", close: "Close", label: "Milestone reached" },
   rejection: {
     title: "A rejection is progress too",
     body: "You logged it, and it counts for your week. It's part of everyone's path.",
@@ -362,7 +362,7 @@ const ES: GameCopy = {
       "Consejo: adapta las 3 primeras líneas del CV a cada oferta.",
       "Consejo: guarda las ofertas que te interesan y postúlate el mismo día.",
     ],
-    coach: { zero: "¿Vamos? 3 misiones pequeñas y el cofre es tuyo.", zeroStreak: "¡{n} días seguidos! Hoy: 3 misiones pequeñas y el cofre es tuyo.", one: "¡Bien! Faltan 2 para el cofre.", oneFirst: "¡Buen comienzo! Faltan 2 para el cofre.", two: "Falta 1 para el cofre de hoy. ¿Vamos?", done: "¡Cofre abierto! Hoy has hecho tu parte." },
+    coach: { zero: "¿Vamos? 3 misiones pequeñas y el cofre es tuyo.", zeroStreak: ["¡{n} día seguido! Hoy: 3 misiones pequeñas y el cofre es tuyo.", "¡{n} días seguidos! Hoy: 3 misiones pequeñas y el cofre es tuyo."], one: "¡Bien! Faltan 2 para el cofre.", oneFirst: "¡Buen comienzo! Faltan 2 para el cofre.", two: "Falta 1 para el cofre de hoy. ¿Vamos?", done: "¡Cofre abierto! Hoy has hecho tu parte." },
   },
   week: {
     title: "Meta de la semana",
@@ -443,7 +443,7 @@ const ES: GameCopy = {
     "first-payment": { title: "¡Primer pago!", tip: "Consejo: registra cada pago en Dinero para ver tu valor por hora real.", action: "Abrir Dinero", href: "/finance" },
     "weeks-4": { title: "¡4 semanas con la meta cumplida!", tip: "La constancia es lo que más lleva a entrevistas. Mantén la meta o súbela en 1.", action: "Ver Progreso", href: "/progress" },
   },
-  dialog: { continue: "Continuar", label: "Hito conseguido" },
+  dialog: { continue: "Continuar", close: "Cerrar", label: "Hito conseguido" },
   rejection: {
     title: "Un rechazo también es progreso",
     body: "Lo has registrado, y cuenta para tu semana. Forma parte del camino de todos.",
@@ -486,4 +486,12 @@ const ES: GameCopy = {
 export const GAME_COPY: Record<AppLocale, GameCopy> = { pt: PT, en: EN, es: ES };
 
 export const fillGame = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
-export const pluralGame = (n: number, [one, many]: Pair) => fillGame(n === 1 ? one : many, { n });
+const TAGS: Record<string, string> = { pt: "pt-PT", en: "en-GB", es: "es-ES" };
+const rules = new Map<string, Intl.PluralRules>();
+/** R3-M5: the plural form from the language's own rules (Intl.PluralRules: "1 dia seguido", "1 day", "1 día"). */
+export const pluralGame = (n: number, [one, many]: Pair, locale = "pt") => {
+  const tag = TAGS[locale] ?? locale;
+  const r = rules.get(tag) ?? new Intl.PluralRules(tag);
+  rules.set(tag, r);
+  return fillGame(r.select(n) === "one" ? one : many, { n });
+};

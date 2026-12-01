@@ -28,7 +28,8 @@ import {
   pauseAllowed,
   pauseUntil,
   expiredPause,
-  PAUSE_MAX_DAYS,
+  closeExpired,
+  storedPauses,
   togglePause,
   withGoal,
   type GoalChange,
@@ -367,14 +368,27 @@ type LedgerRow = { id: string; kind: string; ref: string; day: string; xp: numbe
 /** A snapshot of removed ledger rows (kept in the delete undo token so "Desfazer" puts them back). */
 export type GameRows = Omit<LedgerRow, "id">[];
 
+/**
+ * R3-I1: deleting an application takes back only what it was worth (XP, the goal count, the "com CV" mission), never the
+ * activity of the day it happened: past days stay active, so a deletion never breaks a streak or spends a freeze.
+ */
+const valueOnly = (d: Partial<Omit<DayRow, "day">>): Partial<Omit<DayRow, "day">> => {
+  const out: Partial<Omit<DayRow, "day">> = {};
+  for (const k of ["qualityXp", "quality", "lowXp", "bonusXp", "applyCv"] as const) if (d[k] != null) out[k] = d[k];
+  return out;
+};
+
 /** Deletes ledger rows and their summary deltas; R2-M6: `lastActiveDay` follows when a day stops being active. */
-async function removeRows(tx: Tx, accountId: string, rows: LedgerRow[]) {
+async function removeRows(tx: Tx, accountId: string, rows: LedgerRow[], mode: "all" | "value" = "all") {
   const days = new Set<string>();
   for (const e of rows) {
     const k = logical(e);
     await tx.proGameEvent.delete({ where: { id: e.id } });
-    if (k in XP_RULES) await applyDelta(tx, accountId, e.day, dayDelta(k, e.xp, e.quality, k === "apply_cv"), -1);
-    days.add(e.day);
+    if (k in XP_RULES) {
+      const d = dayDelta(k, e.xp, e.quality, k === "apply_cv");
+      await applyDelta(tx, accountId, e.day, mode === "value" ? valueOnly(d) : d, -1);
+    }
+    if (mode === "all") days.add(e.day);
   }
   const st = await tx.proGameState.findUnique({ where: { accountId }, select: { lastActiveDay: true } });
   if (st?.lastActiveDay && days.has(st.lastActiveDay)) {
@@ -409,21 +423,28 @@ export async function gameRevokeApp(accountId: string, appId: string, eventIds: 
     const rows = await tx.proGameEvent.findMany({
       where: { accountId, OR: [{ ref: appId }, { ref: { startsWith: `${appId}:` } }, ...(eventIds.length ? [{ src: { in: eventIds } }] : [])], kind: { notIn: ["active_day", "freeze_used", "goal_met", "chest_reward", "missions"] } },
     });
-    await removeRows(tx, accountId, rows);
+    await removeRows(tx, accountId, rows, "value");
     return rows.map(({ kind, ref, day, xp, quality, tier, src }) => ({ kind, ref, day, xp, quality, tier, src }));
   });
 }
 
-/** "Desfazer" after deleting: puts the removed rows (and their summary deltas) back, once. */
-export async function gameRestoreRows(accountId: string, rows: GameRows) {
+/** "Desfazer" after deleting: puts the removed rows and their value back, once (the activity never left). */
+export async function gameRestoreRows(accountId: string, rows: GameRows, ctx?: RecordCtx) {
   if (!rows.length) return;
-  await accountTransaction(accountId, async (tx) => {
+  const back = await accountTransaction(accountId, async (tx) => {
+    let last: { day: string; row: DayRow; kind: GameKind } | null = null;
     for (const e of rows) {
       const added = await tx.proGameEvent.createMany({ data: [{ accountId, ...e }], skipDuplicates: true });
       const k = logical(e);
-      if (added.count && k in XP_RULES) await applyDelta(tx, accountId, e.day, dayDelta(k, e.xp, e.quality, k === "apply_cv"), 1);
+      if (added.count && k in XP_RULES) {
+        const row = toRow(await applyDelta(tx, accountId, e.day, valueOnly(dayDelta(k, e.xp, e.quality, k === "apply_cv")), 1));
+        if (e.quality > 0) last = { day: e.day, row, kind: k };
+      }
     }
+    return last;
   });
+  // The restore may meet the weekly goal again: the same goal-met path as every other source.
+  if (back && ctx) await afterRecord(ctx.account, back.day, back.kind, back.row, false, ctx).catch(() => undefined);
 }
 
 /**
@@ -601,7 +622,7 @@ export async function maybeSendReminder(account: Account, text: { title: string;
       const cur = readPauses((await tx.proGameState.findUnique({ where: { accountId: account.id }, select: { pauses: true } }))?.pauses);
       const open = expiredPause(cur, now);
       if (!open) return null;
-      await tx.proGameState.update({ where: { accountId: account.id }, data: { pauses: cur.map((p) => (p.from === open.from && p.to == null ? { ...p, to: new Date(Date.parse(p.from) + PAUSE_MAX_DAYS * 86_400_000).toISOString() } : p)) } });
+      await tx.proGameState.update({ where: { accountId: account.id }, data: { pauses: storedPauses(closeExpired(cur, now)) } });
       return open;
     });
     if (closedNow && text.back && (closedNow.kind ?? "pause") === "pause") {

@@ -30,7 +30,7 @@ export function ProgressScreen({ game, locale, links }: { game: GameData; locale
   const [justUnlocked, setJustUnlocked] = React.useState<MilestoneKey | null>(null);
   const s = game.streak;
   const state = streakState(s.todayDone, s.paused);
-  const streakText = `${s.days ? pluralGame(s.days, c.bar.streak) : c.bar.streakZero}, ${s.paused ? c.bar.paused : s.todayDone ? c.bar.todayDone : c.bar.todayPending}`;
+  const streakText = `${s.days ? pluralGame(s.days, c.bar.streak, locale) : c.bar.streakZero}, ${s.paused ? c.bar.paused : s.todayDone ? c.bar.todayDone : c.bar.todayPending}`;
   const current = game.path.find((n) => n.state === "current");
 
   const weekdays = game.calendar[0]!.map((d) => {
@@ -81,12 +81,12 @@ export function ProgressScreen({ game, locale, links }: { game: GameData; locale
                 state={state}
                 label={streakText}
                 freezes={s.freezes}
-                freezesLabel={pluralGame(s.freezes, c.streak.freezes)}
+                freezesLabel={pluralGame(s.freezes, c.streak.freezes, locale)}
               />
               <div className="v2-game-streak-text">
-                <p className="v2-label">{s.days ? pluralGame(s.days, c.bar.streak) : c.bar.streakZero}</p>
+                <p className="v2-label">{s.days ? pluralGame(s.days, c.bar.streak, locale) : c.bar.streakZero}</p>
                 <p className="v2-meta">{s.paused ? c.bar.paused : s.todayDone ? c.bar.todayDone : c.bar.todayPending} · {fillGame(c.streak.best, { n: s.best })}</p>
-                <p className="v2-meta">{s.freezes ? `${pluralGame(s.freezes, c.streak.freezes)}.` : c.streak.freezesNone} {c.streak.freezesHow}</p>
+                <p className="v2-meta">{s.freezes ? `${pluralGame(s.freezes, c.streak.freezes, locale)}.` : c.streak.freezesNone} {c.streak.freezesHow}</p>
               </div>
             </div>
             <PauseControl game={game} locale={locale} />

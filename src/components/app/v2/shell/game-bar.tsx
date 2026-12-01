@@ -15,7 +15,7 @@ import { appLocale } from "@/lib/app/copy";
 export function GameBarChip({ locale, href, bar }: { locale: string; href: string; bar: GameBarData }) {
   const c = GAME_COPY[appLocale(locale)].bar;
   const state = streakState(bar.todayDone, bar.paused);
-  const label = `${bar.streak ? pluralGame(bar.streak, c.streak) : c.streakZero}, ${bar.paused ? c.paused : bar.todayDone ? c.todayDone : c.todayPending}${bar.freezes ? `, ${pluralGame(bar.freezes, c.frozen)}` : ""}.`;
+  const label = `${bar.streak ? pluralGame(bar.streak, c.streak, locale) : c.streakZero}, ${bar.paused ? c.paused : bar.todayDone ? c.todayDone : c.todayPending}${bar.freezes ? `, ${pluralGame(bar.freezes, c.frozen, locale)}` : ""}.`;
   return (
     <Link href={href} className="v2-gamebar" data-state={state}>
       <StreakFlame days={bar.streak} state={state} label={label} />

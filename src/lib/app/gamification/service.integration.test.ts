@@ -142,6 +142,41 @@ describe.skipIf(!run)("APP-554 gamification (fix 1) in local MySQL", () => {
     expect(await goal(a.id)).toBe(1);
   });
 
+  it("R3-I1: deleting an old application keeps that day's activity: the streak and freezes do not change", async () => {
+    const a = await mk("r3i1");
+    sw.account = a;
+    const today = dayIn("Europe/Lisbon", new Date());
+    const add = (n: number) => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
+    // 6 active days; 3 days ago the only gesture was saving X (its ledger row).
+    await prisma.proGameState.create({ data: { accountId: a.id, startedDay: add(-6), weeklyGoal: 30, milestones: {}, celebrate: [] } });
+    const x = await app(a.id);
+    for (let i = 6; i >= 1; i--) {
+      const d = add(-i);
+      await prisma.proGameDaily.create({ data: { accountId: a.id, day: d, ...(i === 3 ? { saves: 1, lowXp: 5 } : { views: 3, lowXp: 6 }) } });
+    }
+    await prisma.proGameEvent.create({ data: { accountId: a.id, kind: "save", ref: x.id, day: add(-3), xp: 5, tier: "low" } });
+    const before = await gameView(a.id, a.email, a.timezone, "/pt/app/r3a");
+    expect(before?.streak.days).toBe(6);
+    await gameRevokeApp(a.id, x.id, []);
+    const after = await gameView(a.id, a.email, a.timezone, "/pt/app/r3b");
+    expect(after?.streak.days).toBe(6);
+    expect(after?.streak.freezes).toBe(before?.streak.freezes);
+    expect(after!.xp.total).toBe(before!.xp.total - 5);
+    void today;
+  });
+
+  it("R3-M4: a failed quota preparation frees its slot for the credit preparation (the credit comes back)", async () => {
+    const a = await mk("r3m4");
+    const week = new Date("2026-11-30T00:00:00Z");
+    await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: 1, ref: "game:2026-11-30" } });
+    const preps = [];
+    for (let k = 0; k < 11; k++) preps.push(await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: `j${k}`, jobTitle: "R", company: "X", versionId: "v", status: "READY", weekOf: week } }));
+    await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: -1, ref: preps[10]!.id } });
+    expect(await extraPrepCredits(a.id)).toBe(0);
+    await prisma.jobPrep.update({ where: { id: preps[2]!.id }, data: { status: "FAILED" } });
+    expect(await extraPrepCredits(a.id)).toBe(1);
+  });
+
   it("R2-I3: imported history gives no XP for follow-ups and no stage XP", async () => {
     const a = await mk("i3imp");
     const imp = await prisma.proApplication.create({ data: { accountId: a.id, title: "Old", status: "NO_REPLY", source: "MANUAL", appliedAt: new Date(Date.now() - 60 * DAY), createdAt: new Date(Date.now() - 2 * DAY) } });
@@ -200,6 +235,7 @@ describe.skipIf(!run)("APP-554 gamification (fix 1) in local MySQL", () => {
   it("R2-I6: a failed preparation gives the extra credit back", async () => {
     const a = await mk("i6");
     await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: 1, ref: "game:2026-11-30" } });
+    for (let k = 0; k < 10; k++) await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: `q${k}`, jobTitle: "Rater", company: "X", versionId: "v", status: "READY", weekOf: new Date("2026-11-30") } });
     const prep = await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: "job", jobTitle: "Rater", company: "X", versionId: "v", status: "QUEUED", weekOf: new Date("2026-11-30") } });
     await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: -1, ref: prep.id } });
     expect(await extraPrepCredits(a.id)).toBe(0);

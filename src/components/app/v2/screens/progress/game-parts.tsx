@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, Input } from "@/components/app/v2/ui/field";
 import { toast } from "@/components/app/v2/ui/toast";
 import { setGamePause, setWeeklyGoal } from "@/app/actions/app-gamification";
-import { fillGame, GAME_COPY, type GameCopy } from "@/lib/app/copy-gamification";
+import { fillGame, GAME_COPY, pluralGame, type GameCopy } from "@/lib/app/copy-gamification";
 import { appLocale } from "@/lib/app/copy";
 import { fmtDate } from "@/lib/app/format";
 import { GOAL_MAX, GOAL_MIN } from "@/lib/app/gamification/engine";
@@ -101,7 +101,7 @@ export function Missions({ game, locale, coach = true }: { game: GameData; local
   const done = Math.min(3, game.missions.done);
   const first = game.streak.days === 0 || game.fresh;
   // R2-M2: the coach line follows the state (missions done, streak), never "Bom começo!" on day 34.
-  const line = done >= 3 ? c.coach.done : done === 2 ? c.coach.two : done === 1 ? (first ? c.coach.oneFirst : c.coach.one) : game.streak.days > 0 ? fillGame(c.coach.zeroStreak, { n: game.streak.days }) : c.coach.zero;
+  const line = done >= 3 ? c.coach.done : done === 2 ? c.coach.two : done === 1 ? (first ? c.coach.oneFirst : c.coach.one) : game.streak.days > 0 ? pluralGame(game.streak.days, c.coach.zeroStreak, locale) : c.coach.zero;
   return (
     <MissionCard
       items={game.missions.items.map((m) => ({

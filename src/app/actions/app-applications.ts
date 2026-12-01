@@ -487,7 +487,7 @@ export async function restoreApplication(token: string): Promise<RestoreResult> 
     }),
     appDb().proApplicationEvent.createMany({ data: u.events.map((e) => ({ id: e.id, applicationId: r.id, from: e.from, to: e.to, at: date(e.at) ?? new Date() })) }),
   ]);
-  if (u.game?.length) await gameRestoreRows(g.accountId, u.game).catch(() => undefined);
+  if (u.game?.length) await gameRestoreRows(g.accountId, u.game, g.game).catch(() => undefined);
   return done(r.id);
 }
 

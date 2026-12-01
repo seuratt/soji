@@ -23,7 +23,7 @@ import { sendOwnerAlert } from "@/lib/cv/emails";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
-import { JOB_PREP_COUNTED, MAX_ATTEMPTS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, prepKind, spendsExtra, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
+import { JOB_PREP_COUNTED, MAX_ATTEMPTS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, jobPrepConfigured } from "./ai";
 
 /**
@@ -60,8 +60,16 @@ export async function extraPrepCredits(accountId: string, db: Pick<Prisma.Transa
   // R2-I6: a spend only counts while its preparation counts (QUEUED/RUNNING/READY). A FAILED preparation gives the credit
   // back, the same rule as the weekly quota ("Não contou para o teu limite").
   const refs = spent.map((x) => x.ref).filter((x): x is string => !!x);
-  const counted = refs.length ? new Set((await db.jobPrep.findMany({ where: { id: { in: refs }, status: { in: JOB_PREP_COUNTED } }, select: { id: true } })).map((x) => x.id)) : new Set<string>();
-  const used = spent.reduce((n, x) => n + (x.ref && counted.has(x.ref) ? -x.qty : 0), 0);
+  const counted = refs.length ? await db.jobPrep.findMany({ where: { id: { in: refs }, status: { in: JOB_PREP_COUNTED } }, select: { id: true, weekOf: true } }) : [];
+  // R3-M4: a credit is only "used" while that week really went past the quota. If a quota preparation of the same week
+  // fails later, the freed slot covers the credit preparation and the credit comes back.
+  const perWeek = new Map<string, number>();
+  for (const c of counted) perWeek.set(c.weekOf.toISOString().slice(0, 10), (perWeek.get(c.weekOf.toISOString().slice(0, 10)) ?? 0) + 1);
+  let used = 0;
+  for (const [week, spends] of perWeek) {
+    const total = await db.jobPrep.count({ where: { accountId, weekOf: new Date(`${week}T00:00:00Z`), status: { in: JOB_PREP_COUNTED } } });
+    used += Math.min(spends, Math.max(0, total - JOB_PREPS_PER_WEEK));
+  }
   return Math.max(0, (granted._sum.qty ?? 0) - used);
 }
 

@@ -152,7 +152,7 @@ describe("APP-553 L3 · organisation codes (round 2: the exact EIN shape only)",
     expect(stripOrgCode("13-5674085 Merrill Lynch, Pierce, Fenner & Smith")).toBe("Merrill Lynch, Pierce, Fenner & Smith");
     expect(stripOrgCode("13-5674085 - Merrill Lynch")).toBe("Merrill Lynch");
   });
-  it.each(["3M Company", "C3 AI", "2U Inc", "3D Systems", "1Password", "37signals", "7-Eleven", "23andMe", "1-800-Flowers.com", "100 Thieves", "Bank of America"])("keeps %s whole", (name) => {
+  it.each(["12-34567890 Foo", "3M Company", "C3 AI", "2U Inc", "3D Systems", "1Password", "37signals", "7-Eleven", "23andMe", "1-800-Flowers.com", "100 Thieves", "Bank of America"])("keeps %s whole", (name) => {
     expect(stripOrgCode(name)).toBe(name);
   });
 });

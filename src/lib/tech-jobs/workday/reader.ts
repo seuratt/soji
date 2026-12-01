@@ -237,7 +237,7 @@ const isRemote = (remoteType: string, locations: string[]) => {
  * nothing else is cut, so names that start with digits stay whole ("3M Company", "C3 AI", "2U Inc", "3D Systems", "1Password",
  * "37signals", "7-Eleven", "23andMe"). scripts/world-clean-company.ts repairs rows stored before.
  */
-export const stripOrgCode = (org: string) => org.replace(/^\d{2}-\d{7}\s*(?:[-–:|]\s*)?(?=\S)/, "").trim();
+export const stripOrgCode = (org: string) => org.replace(/^\d{2}-\d{7}(?!\d)\s*(?:[-–:|]\s*)?(?=\S)/, "").trim();
 
 export function cleanCompany(name: string, tenant: string): string {
   const n = name.replace(/[,.]?\s+(LLC|L\.L\.C\.|Inc\.?|Incorporated|Corp\.?|Corporation|Ltd\.?|Limited|PLC|plc|GmbH|AG|S\.A\.|SA|B\.V\.|BV|LP|L\.P\.|Co\.)$/i, "").trim();

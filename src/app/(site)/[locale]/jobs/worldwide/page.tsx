@@ -23,6 +23,7 @@ import { techCopyLocale } from "@/lib/tech-jobs/copy";
 import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
 import { countryNames } from "@/lib/tech-jobs/queries";
 import { PartnerJobs } from "@/components/partner-jobs";
+import { WORLD_BUSY } from "@/lib/world/busy-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -65,12 +66,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 
 type Row = Awaited<ReturnType<typeof listWorldJobs>>["jobs"][number];
 
-/** Shown when this filter mix takes too long to read (the list query hit the database's statement limit). */
-const BUSY: Record<string, string> = {
-  en: "This combination of filters is taking too long to load right now. Try fewer filters, or one country or work mode.",
-  pt: "Esta combinação de filtros está a demorar demasiado a carregar. Experimenta menos filtros, ou só um país ou modo de trabalho.",
-  es: "Esta combinación de filtros tarda demasiado en cargar ahora mismo. Prueba con menos filtros, o solo un país o modalidad.",
-};
+/** Shown when this filter mix takes too long to read (shared with the App, APP-553 QA I3). */
+const BUSY = WORLD_BUSY;
 
 export default async function WorldJobsPage({ params, searchParams }: Props) {
   const { locale } = await params;

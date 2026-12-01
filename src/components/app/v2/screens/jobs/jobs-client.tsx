@@ -78,7 +78,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
   // initial best fits and newest, by world id), so the first click always adds new roles. A new search or "Novas" filter
   // starts the pages again.
   const shownWorld = React.useMemo(() => jobs.filter((j) => j.source === "world" && j.worldId).map((j) => j.worldId!), [jobs]);
-  type WorldPages = { key: string; rows: SojiJob[]; next: string | null; done: boolean; busy: boolean };
+  type WorldPages = { key: string; rows: SojiJob[]; next: string | null; done: boolean; busy: boolean; slow?: boolean };
   const [world, setWorld] = React.useState<WorldPages>({ key: "", rows: [], next: null, done: false, busy: false });
   // APP-553: the App filters (as the URL writes them) are part of the key: new filters start the pages again.
   const loadMoreWorld = React.useCallback(
@@ -87,13 +87,14 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
       const restart = world.key !== key;
       const after = restart ? null : world.next;
       setWorld((w) => ({ ...(restart ? { key, rows: [], next: null, done: false } : w), busy: true }));
-      const res = await moreWorldJobs(locale, after, q, { fresh, exclude: shownWorld, filters }).catch(() => ({ rows: [] as SojiJob[], next: null }));
+      // A failed call is "slow" (try again), never the end of the list (QA I3).
+      const res: { rows: SojiJob[]; next: string | null; slow?: boolean } = await moreWorldJobs(locale, after, q, { fresh, exclude: shownWorld, filters }).catch(() => ({ rows: [] as SojiJob[], next: after, slow: true }));
       setWorld((w) => {
         // A newer key started while this page was on its way: drop it.
         if (w.key !== key) return w;
         const base = restart ? [] : w.rows;
         const have = new Set([...jobs.map((j) => j.slug), ...base.map((j) => j.slug)]);
-        return { key, rows: [...base, ...res.rows.filter((r) => !have.has(r.slug))], next: res.next, done: res.next === null, busy: false };
+        return { key, rows: [...base, ...res.rows.filter((r) => !have.has(r.slug))], next: res.next, done: res.next === null && !res.slow, busy: false, slow: !!res.slow };
       });
     },
     [world.key, world.next, locale, jobs, shownWorld],
@@ -291,7 +292,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         onOpenFromCompare={openFromCompare}
         scamHref={scamHref}
         whereUnknown={!!wizardHref}
-        world={{ total: worldTotal, counts: worldCounts, requestCount: requestWorldCount, more: loadMoreWorld, busy: world.busy, done: world.done, key: world.key, mixed: worldMixed, pending: pendingRefs, facets, requestFacets }}
+        world={{ total: worldTotal, counts: worldCounts, requestCount: requestWorldCount, more: loadMoreWorld, busy: world.busy, done: world.done, slow: !!world.slow, key: world.key, mixed: worldMixed, pending: pendingRefs, facets, requestFacets }}
         visaRights={visaRights}
         profileWhereHref={profileWhereHref}
       />

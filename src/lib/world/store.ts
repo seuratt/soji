@@ -9,7 +9,7 @@ import { summaryOf } from "@/lib/tech-jobs/queries";
 import { roleSignals } from "./signals";
 import { baseTitle, groupClones, mergeGroup, type CloneInput, type Variant } from "@/lib/tech-jobs/clones";
 import { factsForWorldJob } from "./facts";
-import { appFacetsFor } from "./app-facets";
+import { appFacetsFor, appRegFor, writePostingsSafe } from "./app-facets";
 
 /**
  * Worldwide Jobs storage (analysis ANALISE_WORLDWIDE_JOBS.md; Pedro 2026-11-27: every board we can read, as long as no role is
@@ -117,7 +117,8 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
     facts: factsForWorldJob({ title: g.title, location, countries, workMode: p.workMode, salary: p.salary ?? null, description: p.description }) as unknown as Prisma.InputJsonValue,
   };
   if (existing) {
-    await db.worldJob.update({ where: { id: existing.id }, data: fields });
+    await db.worldJob.update({ where: { id: existing.id }, data: { ...fields, appReg: await appRegFor(p.company, fields.country, fields.appCity) } });
+    await writePostingsSafe([existing.id]);
     return "updated";
   }
   if (takeover !== null) {
@@ -131,7 +132,8 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
   }
   if (await worldDbFull()) return "full";
   try {
-    await db.worldJob.create({ data: { externalId: p.id, slug: techSlug(g.title, p.company, p.id), firstSeenAt: now, ...fields } });
+    const made = await db.worldJob.create({ data: { externalId: p.id, slug: techSlug(g.title, p.company, p.id), firstSeenAt: now, ...fields, appReg: await appRegFor(p.company, fields.country, fields.appCity) }, select: { id: true } });
+    await writePostingsSafe([made.id]);
   } catch (e) {
     // Created a moment ago by another lane (same requisition on two sites): it is the same role.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return "duplicate";

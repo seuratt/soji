@@ -18,6 +18,7 @@ export type SponsorRow = { register: RegisterId; country: string; name: string; 
 const LEGAL = new Set([
   "inc", "incorporated", "llc", "lc", "ltd", "limited", "plc", "corp", "corporation", "co", "company", "bv", "nv", "gmbh", "ag", "sa", "sas", "sarl",
   "srl", "spa", "lda", "ltda", "pty", "llp", "lp", "pc", "pllc", "ulc", "se", "oy", "ab", "as", "aps", "kg", "ug", "sl", "slu", "doo", "kft", "sp z oo", "zoo",
+  "ou", "oue", "sro", "spol s r o", "bvba", "nv sa", "ehf", "kk",
 ]);
 
 export function normalizeCompany(name: string): string {
@@ -25,6 +26,7 @@ export function normalizeCompany(name: string): string {
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
+    .replace(/\s+t\/a\s+.*$/i, "") // "Everest Kitchen Ltd T/A Gurkha Swindon" → the legal name
     .replace(/&/g, " and ")
     .replace(/\b([a-z])\.(?=[a-z]\.)/g, "$1") // "b.v." → "bv."
     .replace(/[^a-z0-9]+/g, " ")
@@ -46,6 +48,26 @@ export function normalizeCompany(name: string): string {
   }
   return s.slice(0, 191);
 }
+
+/**
+ * The match key of a company: its normalised name, and whether it is a single word. QA M11 / Lead: one-word names ("Ramp",
+ * "Engine", "Phil") are too often another company with the same word, so they match only when the register gives a city and
+ * it is the role's city (`sameEmployer`); a register without cities (IND) never matches a one-word name.
+ */
+export function matchKey(company: string): { name: string; oneWord: boolean } | null {
+  const name = normalizeCompany(company);
+  return name ? { name, oneWord: !name.includes(" ") } : null;
+}
+const foldCity = (c: string | null | undefined) => (c ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
+export function sameEmployer(key: { oneWord: boolean }, registerCity: string | null | undefined, roleCity: string | null | undefined): boolean {
+  if (!key.oneWord) return true;
+  const a = foldCity(registerCity);
+  const b = foldCity(roleCity);
+  return !!a && !!b && (a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `));
+}
+
+/** UK routes that sponsor ordinary jobs (Lead decision 01/12): Skilled Worker and the Global Business Mobility work routes. */
+export const UK_WORK_ROUTES = /^(skilled worker|global business mobility: (senior or specialist worker|graduate trainee|uk expansion worker|service supplier|secondment worker)|tier 2 general|intra[- ]company)/i;
 
 const header = (rows: string[][]) => (rows[0] ?? []).map((h) => h.trim().toLowerCase());
 const col = (h: string[], ...names: string[]) => {
@@ -74,9 +96,12 @@ export function parseUkRegister(csv: string, date: string): SponsorRow[] {
   const h = header(rows);
   const iName = col(h, "organisation name");
   const iCity = col(h, "town/city", "town");
+  const iRoute = col(h, "route");
   if (iName < 0) throw new Error("UK register: no 'Organisation Name' column");
   const seen = new Map<string, SponsorRow>();
   for (const r of rows.slice(1)) {
+    // Religious, sports, creative, charity, seasonal and exchange routes do not sponsor ordinary jobs.
+    if (iRoute >= 0 && !UK_WORK_ROUTES.test(String(r[iRoute] ?? "").trim())) continue;
     const x = r[iName] ? row("uk_sponsors", r[iName], iCity >= 0 ? r[iCity] : null, date, null) : null;
     if (x && !seen.has(x.nameNorm)) seen.set(x.nameNorm, x);
   }
@@ -112,17 +137,27 @@ export function parseUsH1b(csv: string): SponsorRow[] {
   return [...by.values()].filter((x) => (x.count ?? 0) > 0);
 }
 
-/** IND public register (Work): the HTML table's first column is the organisation, the second the KvK number. */
-export function parseNlRegister(html: string, date: string): SponsorRow[] {
+/**
+ * IND public register (Work): each row is `<th scope="row">organisation</th><td>KvK number</td>` (fixed 01/12: the name is in
+ * a row header). The register's own date is in the page ("updated on 3 November 2026"); `fallbackDate` when it is missing.
+ */
+export function parseNlRegister(html: string, fallbackDate: string): SponsorRow[] {
+  const date = nlRegisterDate(html) ?? fallbackDate;
   const out = new Map<string, SponsorRow>();
   const text = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   for (const tr of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
-    const cells = [...tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => text(m[1]));
+    const cells = [...tr[1].matchAll(/<t([hd])([^>]*)>([\s\S]*?)<\/t[hd]>/gi)].filter((m) => !/scope="col"/i.test(m[2])).map((m) => text(m[3]));
     if (cells.length < 2 || !cells[0] || !/^\d{6,9}$/.test(cells[1].replace(/\s/g, ""))) continue;
-    const x = row("nl_ind", cells[0], null, date, null);
+    const x = row("nl_ind", cells[0].replace(/^"|"(?=\s)/g, ""), null, date, null);
     if (x && !out.has(x.nameNorm)) out.set(x.nameNorm, x);
   }
   return [...out.values()];
+}
+const MONTHS: Record<string, string> = { january: "01", february: "02", march: "03", april: "04", may: "05", june: "06", july: "07", august: "08", september: "09", october: "10", november: "11", december: "12" };
+export function nlRegisterDate(html: string): string | null {
+  const m = /updated on (\d{1,2}) ([A-Za-z]+) (\d{4})/i.exec(html);
+  const mm = m ? MONTHS[m[2].toLowerCase()] : undefined;
+  return m && mm ? `${m[3]}-${mm}-${m[1].padStart(2, "0")}` : null;
 }
 
 /**

@@ -170,7 +170,7 @@ function worldForList(rows: SojiJob[], l: ReturnType<typeof appLocale>, scored: 
  * APP-549 · "Ver mais vagas pelo mundo" (QA I1): the next page after `after`, without the roles already shown (`exclude`,
  * world ids). `fresh` = "Novas esta semana".
  */
-export async function moreWorldJobs(locale: string, after: string | null, q: string, opts: { fresh?: boolean; exclude?: string[]; filters?: string } = {}): Promise<{ rows: SojiJob[]; next: string | null }> {
+export async function moreWorldJobs(locale: string, after: string | null, q: string, opts: { fresh?: boolean; exclude?: string[]; filters?: string } = {}): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
   const { account, ent } = await currentAccess();
   if (!account) return { rows: [], next: null };
   if (after !== null && (typeof after !== "string" || !WORLD_ID.test(after))) return { rows: [], next: null };
@@ -179,8 +179,8 @@ export async function moreWorldJobs(locale: string, after: string | null, q: str
   const scored = ent.can("alerts", "view");
   // APP-553: the App filters as the URL writes them (parsed and validated here, unknown values dropped).
   const filters = typeof opts?.filters === "string" ? parseJobFilters(new URLSearchParams(opts.filters.slice(0, 2000))) : undefined;
-  const { rows, next } = await moreWorldForAccount(account.id, { scored, after, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), exclude, filters });
-  return { next, rows: worldForList(rows, l, scored) };
+  const { rows, next, slow } = await moreWorldForAccount(account.id, { scored, after, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), exclude, filters });
+  return { next, slow, rows: worldForList(rows, l, scored) };
 }
 
 /** APP-549 · Worldwide rows by reference (a compare link to roles loaded with "Ver mais", QA B1). Paid plans only (compare). */

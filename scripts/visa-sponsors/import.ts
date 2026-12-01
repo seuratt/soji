@@ -30,15 +30,25 @@ async function main() {
 for (const k of process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(readers)) {
   const rows = readers[k]();
   console.log(`[${k}] ${rows.length} companies`);
+  if (!rows.length) continue;
+  // UK and NL list today's sponsors: rows of older files are revoked or gone (QA I9), so only the newest file stays active.
+  const snapshot = rows[0].register === "uk_sponsors" || rows[0].register === "nl_ind";
+  if (snapshot) await db.companyVisaSponsor.updateMany({ where: { register: rows[0].register }, data: { active: false } });
+  const started = new Date();
   for (let i = 0; i < rows.length; i += 500) {
     const chunk = rows.slice(i, i + 500);
     await db.$transaction(chunk.map((r) => db.companyVisaSponsor.upsert({
       where: { register_nameNorm_period: { register: r.register, nameNorm: r.nameNorm, period: r.date } },
-      create: { register: r.register, country: r.country, nameNorm: r.nameNorm, name: r.name, city: r.city?.slice(0, 120) ?? null, period: r.date, count: r.count },
-      update: { name: r.name, city: r.city?.slice(0, 120) ?? null, count: r.count, loadedAt: new Date() },
+      create: { register: r.register, country: r.country, nameNorm: r.nameNorm, name: r.name, city: r.city?.slice(0, 120) ?? null, period: r.date, count: r.count, active: true },
+      update: { name: r.name, city: r.city?.slice(0, 120) ?? null, count: r.count, active: true, loadedAt: new Date() },
     })));
   }
+  // Rows of the same periods that this file no longer lists (renamed by a newer normalisation, or removed) stop counting.
+  const periods = [...new Set(rows.map((r) => r.date))];
+  const stale = await db.companyVisaSponsor.updateMany({ where: { register: rows[0].register, period: { in: periods }, loadedAt: { lt: started } }, data: { active: false } });
+  if (stale.count) console.log(`[${k}] ${stale.count} older rows of the same periods set inactive`);
 }
+console.log("Next: npx tsx scripts/visa-sponsors/match.ts (sets WorldJob.appReg and the postings).");
 await db.$disconnect();
 }
 

@@ -147,7 +147,7 @@ describe("APP-549 · place line of a Worldwide row", () => {
 describe("APP-549 · world database steps (additive, MariaDB-safe)", () => {
   it("only ADD COLUMN / CREATE INDEX, checked before running", () => {
     for (const s of WORLD_STEPS) {
-      expect(s.sql).toMatch(/^(ALTER TABLE `WorldJob` ADD COLUMN|CREATE INDEX)/);
+      expect(s.sql).toMatch(/^(ALTER TABLE `(WorldJob|CompanyVisaSponsor)` ADD COLUMN|CREATE INDEX)/);
       expect(s.sql).not.toMatch(/CAST\s*\(.*AS\s+JSON/i);
       expect(s.check.name).toBeTruthy();
     }
@@ -155,6 +155,7 @@ describe("APP-549 · world database steps (additive, MariaDB-safe)", () => {
       "WorldJob.facts", "WorldJob_app_candidates_idx",
       // APP-553 · the App's filter facets.
       "WorldJob.appKinds", "WorldJob.appAreas", "WorldJob.appSectors", "WorldJob.appLevel", "WorldJob.appCity", "WorldJob.appV", "WorldJob_appV_idx",
+      "WorldJob.appReg", "CompanyVisaSponsor.active", "CompanyVisaSponsor_country_active_idx",
     ]);
   });
 });

@@ -74,6 +74,19 @@ const TABLES: { name: string; sql: string }[] = [
     INDEX \`WorldWorkdayPosting_externalId_idx\`(\`externalId\`),
     PRIMARY KEY (\`id\`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  // APP-553 B1 · posting lists of the App filters (app-facets.ts).
+  { name: "WorldAppFacet", sql: `CREATE TABLE \`WorldAppFacet\` (
+    \`k\` VARCHAR(96) NOT NULL,
+    \`country\` VARCHAR(2) NOT NULL,
+    \`workMode\` VARCHAR(8) NOT NULL,
+    \`postedAt\` DATETIME(3) NULL,
+    \`firstSeenAt\` DATETIME(3) NOT NULL,
+    \`jobId\` VARCHAR(191) NOT NULL,
+
+    INDEX \`WorldAppFacet_k_country_workMode_postedAt_firstSeenAt_jobId_idx\`(\`k\`, \`country\`, \`workMode\`, \`postedAt\`, \`firstSeenAt\`, \`jobId\`),
+    INDEX \`WorldAppFacet_jobId_idx\`(\`jobId\`),
+    PRIMARY KEY (\`k\`, \`jobId\`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
   // APP-553 · official registers of visa-sponsoring companies (scripts/visa-sponsors/import.ts).
   { name: "CompanyVisaSponsor", sql: `CREATE TABLE \`CompanyVisaSponsor\` (
     \`id\` VARCHAR(191) NOT NULL,
@@ -145,6 +158,11 @@ export const WORLD_STEPS: { name: string; check: { kind: "column" | "index"; tab
     return { name: `WorldJob.${col}`, check: { kind: "column" as const, table: "WorldJob", name: col }, sql: `ALTER TABLE \`WorldJob\` ADD COLUMN \`${col}\` ${d.slice(col.length + 1)} NULL` };
   }),
   { name: "WorldJob_appV_idx", check: { kind: "index", table: "WorldJob", name: "WorldJob_appV_idx" }, sql: "CREATE INDEX `WorldJob_appV_idx` ON `WorldJob`(`appV`)" },
+  // APP-553 B2 · register sponsor of the role's own country.
+  { name: "WorldJob.appReg", check: { kind: "column", table: "WorldJob", name: "appReg" }, sql: "ALTER TABLE `WorldJob` ADD COLUMN `appReg` TINYINT NULL" },
+  // APP-553 I9 · register rows of today's file (UK / NL revocations).
+  { name: "CompanyVisaSponsor.active", check: { kind: "column", table: "CompanyVisaSponsor", name: "active" }, sql: "ALTER TABLE `CompanyVisaSponsor` ADD COLUMN `active` BOOLEAN NOT NULL DEFAULT true" },
+  { name: "CompanyVisaSponsor_country_active_idx", check: { kind: "index", table: "CompanyVisaSponsor", name: "CompanyVisaSponsor_country_active_idx" }, sql: "CREATE INDEX `CompanyVisaSponsor_country_active_idx` ON `CompanyVisaSponsor`(`country`, `active`)" },
 ];
 
 export async function runWorldMigrations(): Promise<{ applied: string[]; skipped: string[] }> {

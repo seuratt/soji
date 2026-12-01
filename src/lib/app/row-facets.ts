@@ -9,7 +9,8 @@ import { extractSalary } from "@/lib/world/salary";
 import { payPeriod } from "./format-pay";
 import { jobWorkTypes } from "./job-work-types";
 import { jobFacets, type JobFacets, type JobMode } from "./job-filters";
-import { adVisa, visaStatusFor, workRights, type SponsorRecord, type VisaPerson, type VisaStatus } from "./visa-status";
+import { adVisa, sponsorSignal, visaStatusFor, workRights, type SponsorRecord, type VisaPerson, type VisaStatus } from "./visa-status";
+import type { SponsorLookup } from "@/lib/visa-sponsors/lookup";
 
 const MODES: Record<string, JobMode> = { REMOTE: "remote", HYBRID: "hybrid", ONSITE: "onsite" };
 
@@ -60,7 +61,26 @@ export function techFacets(t: { title: string; company: string; countries: strin
 /** The person's work rights (null: no nationality nor authorisation → no visa state anywhere). */
 export const rightsOf = (p: VisaPerson | null | undefined) => workRights(p);
 
-/** `registers`: entries of official registers for the job's company (lookup.ts); each counts only for its own country. */
-export function visaOf(f: JobFacets, rights: Set<string> | null, registers?: SponsorRecord[]): VisaStatus | null {
-  return visaStatusFor({ countries: f.countries, worldwide: f.worldwide, ad: f.ad, registers }, rights);
+const REGISTER_OF: Record<string, SponsorRecord["register"]> = { GB: "uk_sponsors", US: "us_h1b", NL: "nl_ind", CA: "ca_lmia" };
+
+/**
+ * APP-553 B2 · The facets' register and "apoio de visto" signals, and the visa state, from ONE source per row, so the tag
+ * and the filter can never disagree:
+ * - Worldwide rows: `facets.reg` (WorldJob.appReg, the same column the database filter and the counts read). The lookup only
+ *   adds the register's name, date and count for the panel; without it a generic entry of that country's register stands in.
+ * - SOJI / Tech rows (filtered in the browser): the lookup, kept to the job's own countries.
+ */
+export function finishVisa<R extends { source: string; company: string; facets?: JobFacets }>(r: R, rights: Set<string> | null, lookup: SponsorLookup): R & { visa: VisaStatus | null } {
+  const f = r.facets;
+  if (!f) return { ...r, visa: null };
+  const own = new Set(f.countries);
+  let registers: SponsorRecord[];
+  if (r.source === "world") {
+    const c = f.countries[0];
+    const found = lookup(r.company, f.city).filter((x) => x.country === c);
+    registers = f.reg && c ? (found.length ? found : REGISTER_OF[c] ? [{ register: REGISTER_OF[c], country: c, date: "", count: null }] : []) : [];
+  } else registers = lookup(r.company, f.city).filter((x) => own.has(x.country));
+  const job = { countries: f.countries, worldwide: f.worldwide, ad: f.ad, registers };
+  const facets: JobFacets = { ...f, reg: registers.length > 0, support: sponsorSignal(job) };
+  return { ...r, facets, visa: visaStatusFor(job, rights) };
 }

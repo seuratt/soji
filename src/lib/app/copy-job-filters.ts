@@ -41,10 +41,20 @@ export type JobFiltersCopy = {
   payAny: string;
   noWorldCount: string;
   /** The end of the Worldwide pages with panel filters: only the most recent roles are searched (bounded read). */
-  worldEndRecent: string;
+  keepLooking: string;
+  /** QA M13: city counts of worldwide roles come from a summary without the other filters. */
+  cityCountsNote: string;
   visaStates: Record<VisaState, string>;
-  /** Row tag (short) and its screen-reader name. */
+  /** "Com apoio de visto (anúncio ou registo)": offered to everyone (Lead 01/12). */
+  visaSupport: string;
+  /** Row tag (short) and its screen-reader name; `visaTagShort` on phones (L2). */
   visaTag: Record<VisaState, string>;
+  visaTagShort: Record<VisaState, string>;
+  /** Screen-reader: "2 ativos" after a section title (QA M2). */
+  activeSr: string;
+  visaSourceRegisterGeneric: string;
+  visaAdWins: string;
+  visaConfirm: string;
   visaTagLabel: string;
   visaInvite: string;
   visaInviteCta: string;
@@ -52,6 +62,8 @@ export type JobFiltersCopy = {
   visaSourceAd: { yes: string; no: string };
   visaSourceNone: string;
   visaRegister: { us_h1b: string; uk_sponsors: string; nl_ind: string; ca_lmia: string };
+  /** Name of each register (generic register line). */
+  registerName: { us_h1b: string; uk_sponsors: string; nl_ind: string; ca_lmia: string };
   visaNoPromise: string;
   visaPanelTitle: string;
   moreLess: { more: string; less: string };
@@ -75,8 +87,8 @@ const en: JobFiltersCopy = {
   countrySearch: "Find a country",
   countryEmpty: "No country with that name has jobs.",
   countryCount: "{n} jobs",
-  countrySponsors: "{n} sponsor",
-  countrySponsorsOne: "1 sponsors",
+  countrySponsors: "{n} sponsor visas",
+  countrySponsorsOne: "1 sponsors visas",
   cityAny: "Any city",
   cityHint: "Choose a country to see its cities.",
   modes: { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" },
@@ -95,22 +107,30 @@ const en: JobFiltersCopy = {
   payCurrency: "Currency",
   payNoConvert: "Only jobs paid in {cur}: we do not convert currencies.",
   payAny: "No minimum",
-  worldEndRecent: "No more recent worldwide jobs with these filters (we search the newest 50,000).",
+  keepLooking: "Keep looking",
+  cityCountsNote: "City counts of worldwide jobs do not apply the other filters.",
   noWorldCount: "Without a count for worldwide jobs (search, city or minimum on).",
   visaStates: { free: "No visa for you", sponsors: "You need a visa · sponsors", no: "You need a visa · does not sponsor", unknown: "You need a visa · not stated" },
+  visaSupport: "With visa support (job ad or register)",
   visaTag: { free: "No visa", sponsors: "Visa · sponsors", no: "Visa · no sponsor", unknown: "Visa · not stated" },
+  visaTagShort: { free: "No visa", sponsors: "Sponsors", no: "No sponsor", unknown: "Not stated" },
+  activeSr: "{n} on",
+  visaSourceRegisterGeneric: "The company is in the official register of sponsors of {country} ({register}).",
+  visaAdWins: "The job ad says it does not sponsor, and the ad counts over the register.",
+  visaConfirm: "Confirm with the company before you apply.",
   visaTagLabel: "Visa: {s}",
   visaInvite: "Add your nationality and where you can already work, and we will show which jobs need a visa.",
-  visaInviteCta: "Fill in Profile › What you look for",
-  visaRule: "From your nationalities and work authorisations. EU, EEA and Swiss citizens may work in all of those countries.",
+  visaInviteCta: "Add it in the profile wizard (Where you can work)",
+  visaRule: "From your nationalities and work authorisations. EU, EEA and Swiss citizens may work in all of those countries; British and Irish citizens in both the UK and Ireland (Common Travel Area).",
   visaSourceAd: { yes: "The job ad says the company sponsors visas.", no: "The job ad says the company does not sponsor visas." },
   visaSourceNone: "The job ad does not say whether the company sponsors visas.",
   visaRegister: {
-    us_h1b: "Sponsored {n} H-1B visas in {date} (USCIS).",
+    us_h1b: "Had {n} H-1B approvals in fiscal year {date} (USCIS).",
     uk_sponsors: "Licensed sponsor in the United Kingdom (register of {date}).",
-    nl_ind: "Recognised sponsor in the Netherlands (IND, {date}).",
+    nl_ind: "Recognised sponsor in the Netherlands (IND register of {date}).",
     ca_lmia: "Positive LMIA for {n} positions in {date} (Canada, ESDC).",
   },
+  registerName: { us_h1b: "USCIS H-1B Employer Data Hub", uk_sponsors: "UK register of licensed sponsors", nl_ind: "IND register of recognised sponsors", ca_lmia: "ESDC positive LMIA list" },
   visaNoPromise: "Sponsoring in the past is not a guarantee. Confirm with the company before you apply.",
   visaPanelTitle: "Visa",
   moreLess: { more: "Show all ({n})", less: "Show fewer" },
@@ -154,22 +174,30 @@ const pt: JobFiltersCopy = {
   payCurrency: "Moeda",
   payNoConvert: "Só vagas pagas em {cur}: não convertemos moedas.",
   payAny: "Sem mínimo",
-  worldEndRecent: "Não há mais vagas recentes pelo mundo com estes filtros (procuramos nas 50 000 mais recentes).",
+  keepLooking: "Continuar a procurar",
+  cityCountsNote: "As contagens das cidades pelo mundo não aplicam os outros filtros.",
   noWorldCount: "Sem contagem das vagas pelo mundo (pesquisa, cidade ou mínimo ativos).",
   visaStates: { free: "Sem visto para ti", sponsors: "Precisas de visto · patrocina", no: "Precisas de visto · não patrocina", unknown: "Precisas de visto · não indicado" },
+  visaSupport: "Com apoio de visto (anúncio ou registo)",
   visaTag: { free: "Sem visto", sponsors: "Visto · patrocina", no: "Visto · não patrocina", unknown: "Visto · não indicado" },
+  visaTagShort: { free: "Sem visto", sponsors: "Patrocina", no: "Não patrocina", unknown: "Não indicado" },
+  activeSr: "{n} ativos",
+  visaSourceRegisterGeneric: "A empresa está no registo oficial de patrocinadores de {country} ({register}).",
+  visaAdWins: "O anúncio diz que não patrocina, e o anúncio conta mais do que o registo.",
+  visaConfirm: "Confirma com a empresa antes de te candidatares.",
   visaTagLabel: "Visto: {s}",
   visaInvite: "Indica a tua nacionalidade e onde já podes trabalhar, e mostramos que vagas precisam de visto.",
-  visaInviteCta: "Preencher Perfil › O que procuras",
-  visaRule: "Pelas tuas nacionalidades e autorizações de trabalho. Quem é cidadão da UE, do EEE ou da Suíça pode trabalhar em todos esses países.",
+  visaInviteCta: "Indicar no wizard do perfil (Onde podes trabalhar)",
+  visaRule: "Pelas tuas nacionalidades e autorizações de trabalho. Quem é cidadão da UE, do EEE ou da Suíça pode trabalhar em todos esses países; cidadãos britânicos e irlandeses no Reino Unido e na Irlanda (Zona Comum de Viagem).",
   visaSourceAd: { yes: "O anúncio diz que a empresa patrocina vistos.", no: "O anúncio diz que a empresa não patrocina vistos." },
   visaSourceNone: "O anúncio não diz se a empresa patrocina vistos.",
   visaRegister: {
-    us_h1b: "Patrocinou {n} vistos H-1B em {date} (USCIS).",
+    us_h1b: "Teve {n} aprovações H-1B no ano fiscal de {date} (USCIS).",
     uk_sponsors: "Patrocinadora licenciada no Reino Unido (registo de {date}).",
-    nl_ind: "Patrocinadora reconhecida nos Países Baixos (IND, {date}).",
+    nl_ind: "Patrocinadora reconhecida nos Países Baixos (registo do IND de {date}).",
     ca_lmia: "LMIA positivo para {n} postos em {date} (Canadá, ESDC).",
   },
+  registerName: { us_h1b: "USCIS, H-1B Employer Data Hub", uk_sponsors: "registo de patrocinadores licenciados do Reino Unido", nl_ind: "registo de patrocinadores reconhecidos do IND", ca_lmia: "lista de LMIA positivos do ESDC" },
   visaNoPromise: "Ter patrocinado no passado não é garantia. Confirma com a empresa antes de te candidatares.",
   visaPanelTitle: "Visto",
   moreLess: { more: "Ver todos ({n})", less: "Ver menos" },
@@ -213,22 +241,30 @@ const es: JobFiltersCopy = {
   payCurrency: "Moneda",
   payNoConvert: "Solo empleos pagados en {cur}: no convertimos monedas.",
   payAny: "Sin mínimo",
-  worldEndRecent: "No hay más empleos recientes por el mundo con estos filtros (buscamos en los 50 000 más recientes).",
+  keepLooking: "Seguir buscando",
+  cityCountsNote: "Los recuentos de ciudades por el mundo no aplican los otros filtros.",
   noWorldCount: "Sin recuento de los empleos por el mundo (búsqueda, ciudad o mínimo activos).",
   visaStates: { free: "Sin visado para ti", sponsors: "Necesitas visado · patrocina", no: "Necesitas visado · no patrocina", unknown: "Necesitas visado · no indicado" },
+  visaSupport: "Con apoyo de visado (anuncio o registro)",
   visaTag: { free: "Sin visado", sponsors: "Visado · patrocina", no: "Visado · no patrocina", unknown: "Visado · no indicado" },
+  visaTagShort: { free: "Sin visado", sponsors: "Patrocina", no: "No patrocina", unknown: "No indicado" },
+  activeSr: "{n} activos",
+  visaSourceRegisterGeneric: "La empresa está en el registro oficial de patrocinadores de {country} ({register}).",
+  visaAdWins: "El anuncio dice que no patrocina, y el anuncio cuenta más que el registro.",
+  visaConfirm: "Confírmalo con la empresa antes de postularte.",
   visaTagLabel: "Visado: {s}",
   visaInvite: "Indica tu nacionalidad y dónde ya puedes trabajar, y te mostramos qué empleos necesitan visado.",
-  visaInviteCta: "Completar Perfil › Lo que buscas",
-  visaRule: "Según tus nacionalidades y autorizaciones de trabajo. Quien es ciudadano de la UE, del EEE o de Suiza puede trabajar en todos esos países.",
+  visaInviteCta: "Indicarlo en el asistente del perfil (Dónde puedes trabajar)",
+  visaRule: "Según tus nacionalidades y autorizaciones de trabajo. Quien es ciudadano de la UE, del EEE o de Suiza puede trabajar en todos esos países; los ciudadanos británicos e irlandeses en el Reino Unido y en Irlanda (Zona Común de Viaje).",
   visaSourceAd: { yes: "El anuncio dice que la empresa patrocina visados.", no: "El anuncio dice que la empresa no patrocina visados." },
   visaSourceNone: "El anuncio no dice si la empresa patrocina visados.",
   visaRegister: {
-    us_h1b: "Patrocinó {n} visados H-1B en {date} (USCIS).",
+    us_h1b: "Tuvo {n} aprobaciones H-1B en el año fiscal {date} (USCIS).",
     uk_sponsors: "Patrocinadora con licencia en el Reino Unido (registro de {date}).",
-    nl_ind: "Patrocinadora reconocida en los Países Bajos (IND, {date}).",
+    nl_ind: "Patrocinadora reconocida en los Países Bajos (registro del IND de {date}).",
     ca_lmia: "LMIA positivo para {n} puestos en {date} (Canadá, ESDC).",
   },
+  registerName: { us_h1b: "USCIS, H-1B Employer Data Hub", uk_sponsors: "registro de patrocinadores con licencia del Reino Unido", nl_ind: "registro de patrocinadores reconocidos del IND", ca_lmia: "lista de LMIA positivos de ESDC" },
   visaNoPromise: "Haber patrocinado en el pasado no es una garantía. Confírmalo con la empresa antes de postularte.",
   visaPanelTitle: "Visado",
   moreLess: { more: "Ver todos ({n})", less: "Ver menos" },

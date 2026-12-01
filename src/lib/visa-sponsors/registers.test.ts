@@ -33,8 +33,11 @@ describe("APP-553 · register parsers", () => {
     expect(parseUsH1b(csv).map((r) => [r.nameNorm, r.count, r.date])).toEqual([["google", 3030, "2023"]]);
   });
   it("NL IND table: name + KvK rows only", () => {
-    const html = "<table><tr><th>Organisation</th><th>KvK</th></tr><tr><td>ASML Netherlands B.V.</td><td>17085815</td></tr><tr><td>Booking.com B.V.</td><td> 31047344 </td></tr><tr><td>Note</td><td>see above</td></tr></table>";
-    expect(parseNlRegister(html, "2026-11-03").map((r) => r.nameNorm)).toEqual(["asml netherlands", "booking com"]);
+    // The real page: the name is a row header (fixed in the fix round), the date is in the text.
+    const html = '<p>The register is updated on 3 November 2026.</p><table><thead><tr><th scope="col">Organisation</th><th scope="col">KVK (Chamber of Commerce) number</th></tr></thead><tbody><tr><th scope="row">ASML Netherlands B.V.</th><td>17085815</td></tr><tr><th scope="row">Booking.com B.V.</th><td> 31047344 </td></tr><tr><th scope="row">Note</th><td>see above</td></tr></tbody></table>';
+    const rows = parseNlRegister(html, "2026-12-01");
+    expect(rows.map((r) => r.nameNorm)).toEqual(["asml netherlands", "booking com"]);
+    expect(rows[0].date).toBe("2026-11-03");
   });
   it("CA LMIA rows: header found below the title rows, positions summed", () => {
     const rows = [["Positive LMIA Employers List, 2026Q2"], [], ["Province/Territory", "Program Stream", "Employer", "Address", "Occupation", "Approved LMIAs", "Approved Positions"], ["Ontario", "High-wage", "Shopify Inc.", "Ottawa, ON K2P 1L4", "2174", "1", "3"], ["Ontario", "High-wage", "SHOPIFY INC", "Ottawa, ON", "2173", "1", "2"]];
@@ -71,5 +74,21 @@ describe("APP-553 · xlsx reader (no dependency)", () => {
       "xl/worksheets/sheet1.xml": '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="inlineStr"><is><t>Approved Positions</t></is></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="C2"><v>4</v></c></row></sheetData></worksheet>',
     });
     expect(readFirstSheet(buf)).toEqual([["Employer", "", "Approved Positions"], ["Shopify & Co", "", "4"]]);
+  });
+});
+
+import { matchKey, sameEmployer } from "./registers";
+describe("APP-553 fix round · one-word names need the same city", () => {
+  it("Ramp (UK, London) does not match a role of Ramp in New York; multi-word names match anywhere", () => {
+    const k = matchKey("Ramp")!;
+    expect(k.oneWord).toBe(true);
+    expect(sameEmployer(k, "London", "New York")).toBe(false);
+    expect(sameEmployer(k, "London", "London")).toBe(true);
+    expect(sameEmployer(k, null, "London")).toBe(false);
+    expect(sameEmployer(matchKey("Monzo Bank Ltd")!, null, null)).toBe(true);
+  });
+  it("Estonian OÜ and 'T/A' trading names are stripped", () => {
+    expect(normalizeCompany("Wise OÜ")).toBe("wise");
+    expect(normalizeCompany("Everest Kitchen Ltd T/A Gurkha Swindon")).toBe("everest kitchen");
   });
 });

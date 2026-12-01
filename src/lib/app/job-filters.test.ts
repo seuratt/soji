@@ -99,15 +99,35 @@ describe("APP-553 · URL", () => {
     expect(s).toBe("view=all&job=x&country=PT,DE&city=Lisbon&mode=hybrid&kind=fulltime&area=product_design&sector=health&level=senior,none&min=50000&cur=EUR&visa=free,sponsors");
     expect(parseJobFilters(new URLSearchParams(s))).toEqual(fl);
     expect(parseJobFilters(new URLSearchParams("mode=boat&level=god&min=123&visa=maybe&country=xx1"))).toEqual(EMPTY_FILTERS);
+    // QA M9: only real countries.
+    expect(parseJobFilters(new URLSearchParams("country=XX,PT,QQ,WW")).countries).toEqual(["PT", "WW"]);
     expect(parseJobFilters(new URLSearchParams("city=Lisbon")).city).toBeNull();
     expect(writeJobFilters("q=a", EMPTY_FILTERS)).toBe("q=a");
   });
   it("count of groups and removable chips", () => {
     const fl = f({ countries: ["PT"], city: "Lisbon", visa: ["free"], pay: true });
+    // QA M9: one per chip.
     expect(jobFiltersCount(fl)).toBe(4);
+    expect(jobFiltersCount(f({ countries: ["PT", "ES"], modes: ["hybrid"] }))).toBe(3);
     const chips = activeChips(fl);
     expect(chips.map((c) => `${c.group}:${c.value}`)).toEqual(["country:PT", "city:Lisbon", "pay:any", "visa:free"]);
     // Removing the only country also removes its city.
     expect(chips[0].remove()).toMatchObject({ countries: [], city: null });
+  });
+});
+
+describe("APP-553 fix round · visa support and the tag/filter property", () => {
+  it("'Com apoio de visto' matches the ad's yes (and register rows), for any person", () => {
+    const rows = ROWS.map((r) => ({ ...r, visa: null }));
+    expect(rows.filter((r) => matchesFilters(r, f({ visa: ["support"] }))).length).toBe(1);
+    expect(facetCounts(rows, EMPTY_FILTERS).visa.support).toBe(1);
+  });
+  it("property: every row shown with visa=X carries the tag X (B2)", () => {
+    for (const st of ["free", "sponsors", "no", "unknown"] as const)
+      for (const r of ROWS.filter((x) => matchesFilters(x, f({ visa: [st] })))) expect(r.visa?.state).toBe(st);
+  });
+  it("QA I10: a role open to many countries keeps them all", () => {
+    const many = jobFacets({ title: "x", company: "y", countries: ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","BR"], modes: ["remote"], kinds: null, ad: null });
+    expect(many.countries).toContain("BR");
   });
 });

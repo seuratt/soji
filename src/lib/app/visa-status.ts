@@ -47,6 +47,8 @@ export type VisaJob = {
 };
 
 export type VisaPerson = { nationalities?: unknown; workAuth?: unknown; workCountries?: unknown };
+/** URL / filter value of "Com apoio de visto (anúncio ou registo)", offered whatever the person's profile says. */
+export const VISA_SUPPORT = "support";
 
 export type VisaStatus = {
   state: VisaState;
@@ -58,12 +60,25 @@ export type VisaStatus = {
 const codes = (v: unknown): string[] => {
   if (!Array.isArray(v)) return [];
   const out: string[] = [];
-  for (const x of v) {
-    const raw = typeof x === "string" ? x : x && typeof x === "object" && typeof (x as { country?: unknown }).country === "string" ? (x as { country: string }).country : null;
-    if (raw) out.push(raw.trim().toUpperCase());
-  }
+  for (const x of v) if (typeof x === "string") out.push(x.trim().toUpperCase());
   return out;
 };
+
+/**
+ * A free-text work authorisation status (`workAuth[].status`, Perfil). QA I7 / Lead: "needs visa", "no", "pending" never give
+ * a right to work; "citizen" counts as a nationality (free movement, QA M6); permits, permanent residence, green cards and
+ * work visas give the right in that country; anything else unclear does not count (no promise from vague text).
+ */
+export function authKind(status: unknown): "citizen" | "right" | "none" {
+  const s = typeof status === "string" ? status.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim() : "";
+  if (!s || /\b(no|nao|not|need|needs|needed|precis\w*|necesit\w*|requires?|require[ds]?|sponsor\w*|pending|pendente|applying|apply|without|sem|sin|expired|expirad\w*)\b/.test(s)) return "none";
+  if (/\b(citizen\w*|cidada\w*|cidadania|ciudadan\w*|nationality|nacionalidade|nacionalidad|national|passport|passaporte|pasaporte)\b/.test(s)) return "citizen";
+  if (/\b(yes|sim|si|permit\w*|autoriza\w*|authori[sz]\w*|residen\w*|pr\b|permanent|green card|work visa|visto de trabalho|visa de trabajo|blue card|cartao azul|settled|ilr|indefinite|eligible|allowed|right to work|can work|posso trabalhar|puedo trabajar)\b/.test(s)) return "right";
+  return "none";
+}
+
+/** UK–Ireland Common Travel Area (gov.ie, gov.uk): British and Irish citizens may live and work in both countries. */
+export const COMMON_TRAVEL_AREA = ["GB", "IE"] as const;
 
 /**
  * Every country the person may work in without a visa, or null when the profile says nothing (no nationality and no work
@@ -72,19 +87,41 @@ const codes = (v: unknown): string[] => {
 export function workRights(p: VisaPerson | null | undefined): Set<string> | null {
   if (!p) return null;
   const nat = codes(p.nationalities).filter((c) => /^[A-Z]{2}$/.test(c));
-  const auth = [...codes(p.workAuth), ...codes(p.workCountries)];
+  const auth: string[] = [];
+  for (const x of Array.isArray(p.workAuth) ? p.workAuth : []) {
+    const c = x && typeof x === "object" && typeof (x as { country?: unknown }).country === "string" ? (x as { country: string }).country.trim().toUpperCase() : null;
+    if (!c || !/^[A-Z]{2}$/.test(c)) continue;
+    const kind = authKind((x as { status?: unknown }).status);
+    if (kind === "citizen") nat.push(c);
+    else if (kind === "right") auth.push(c);
+  }
+  auth.push(...codes(p.workCountries));
   if (!nat.length && !auth.length) return null;
   const out = new Set<string>();
   for (const c of nat) {
     out.add(c);
     // Free movement: an EU / EEA / Swiss citizen may work in every one of them.
     if (FREE.has(c)) for (const x of FREE) out.add(x);
+    // Common Travel Area: British and Irish citizens in both countries.
+    if ((COMMON_TRAVEL_AREA as readonly string[]).includes(c)) for (const x of COMMON_TRAVEL_AREA) out.add(x);
   }
   for (const c of auth) {
     if (REGIONS[c]) for (const x of REGIONS[c]) out.add(x);
     else if (/^[A-Z]{2}$/.test(c)) out.add(c);
   }
   return out;
+}
+
+/**
+ * The person-independent sponsorship signal (Lead 01/12: "Com apoio de visto (anúncio ou registo)" for everyone): the ad
+ * says the company sponsors, or the ad says nothing and an official register of one of the job's countries lists it. An ad
+ * that says it does not sponsor wins.
+ */
+export function sponsorSignal(job: VisaJob): boolean {
+  if (job.ad === "no") return false;
+  if (job.ad === "yes") return true;
+  const cs = new Set(job.countries.map((c) => c.toUpperCase()));
+  return (job.registers ?? []).some((r) => cs.has(r.country.toUpperCase()));
 }
 
 /** Normalises the ad's sponsorship value (APP-547 "YES" | "NO" | "UNKNOWN", the Worldwide "yes" | "no" | null). */

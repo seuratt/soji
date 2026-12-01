@@ -77,6 +77,9 @@ model WorldJob {
   appLevel    String?   @db.VarChar(10)
   appCity     String?   @db.VarChar(80)
   appV        Int?      @db.TinyInt
+  /// APP-553 B2 · the company is in an official sponsor register of this role's own country (1), or not (0 / null).
+  /// Set by scripts/visa-sponsors/match.ts after an import, and when the role is stored.
+  appReg      Int?      @db.TinyInt
 
   @@index([closedAt, postedAt])
   @@index([closedAt, workMode])
@@ -154,8 +157,29 @@ model CompanyVisaSponsor {
   period     String   @db.VarChar(12)
   /// Visas (H-1B approvals) or positions (LMIA) in the period; null when the register gives no number.
   count      Int?
+  /// The row is in the register's current file (UK and NL list today's sponsors: older periods are revoked or gone and
+  /// stay inactive; US and CA periods are years / quarters and all stay active).
+  active     Boolean  @default(true)
   loadedAt   DateTime @default(now())
 
   @@unique([register, nameNorm, period])
   @@index([nameNorm, country])
+  @@index([country, active])
+}
+
+/// APP-553 B1 · Posting lists of the App filters for open hybrid / on-site roles: one row per role and facet value
+/// ("lv:senior", "kd:contract", "ar:product_design", "sc:health", "ct:lisbon", "py:EUR", "sp:1"), with the role's country,
+/// mode and dates, so a rare filter reads only its own roles in date order (never the whole table). Written with the App
+/// facets (store.ts, workday.ts, scripts/world-app-facets.ts); rows of closed roles are removed by the snapshot script.
+model WorldAppFacet {
+  k           String    @db.VarChar(96)
+  country     String    @db.VarChar(2)
+  workMode    String    @db.VarChar(8)
+  postedAt    DateTime?
+  firstSeenAt DateTime
+  jobId       String    @db.VarChar(191)
+
+  @@id([k, jobId])
+  @@index([k, country, workMode, postedAt, firstSeenAt, jobId])
+  @@index([jobId])
 }

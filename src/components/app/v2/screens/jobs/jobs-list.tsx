@@ -67,13 +67,16 @@ export type JobsListProps = {
   onClearSelection?: () => void;
   /** APP-549 QA M5: added to the caption ("de vários países"). */
   captionNote?: string;
+  /** APP-553 L1/L7: every role the list can reach with these filters (Worldwide beyond the loaded rows); "N+" with `totalAtLeast`. */
+  total?: number;
+  totalAtLeast?: boolean;
 };
 
 /**
  * Jobs list v2 (APP-515): caption, one `List` of `JobRow` entering with `.v2-stagger`, "Mostrar mais" by pages of 30,
  * empty state per view (illustration `jobs-saved`) and loading skeleton (6 rows, only after 300 ms).
  */
-export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", onClearSelection, captionNote }: JobsListProps) {
+export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", onClearSelection, captionNote, total, totalAtLeast }: JobsListProps) {
   const [limit, setLimit] = React.useState(JOBS_PAGE);
   const showSkeleton = useDelayedFlag(loading);
   // APP-536: first visit to Vagas with ≥ 3 jobs that can be ticked → "compare up to 3" on the first row's checkbox.
@@ -106,7 +109,7 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
   const emptyTitle = e ? e.title.replace("{q}", emptyQuery) : "";
   // One live region, always mounted (QA I2): "N vagas · …" over the list; with no rows it says "0 vagas · <empty title>"
   // for screen readers only (the EmptyState below is not live, so nothing is announced twice). Empty while loading.
-  const caption = loading ? "" : e ? `${c.v2.count.replace("{n}", "0")} · ${emptyTitle}` : [jobsCaption(c, jobs.length, { byFit, selectable: canTick, selected: selected.size }), captionNote].filter(Boolean).join(" · ");
+  const caption = loading ? "" : e ? `${c.v2.count.replace("{n}", "0")} · ${emptyTitle}` : [jobsCaption(c, Math.max(total ?? 0, jobs.length), { byFit, selectable: canTick, selected: selected.size }).replace(/^(\S+)/, (m) => (totalAtLeast && (total ?? 0) > jobs.length ? `${m}+` : m)), captionNote].filter(Boolean).join(" · ");
   const head = (
     <div className={e ? "sr-only" : "flex flex-wrap items-baseline gap-x-3 gap-y-1 px-0.5"}>
       <p id={captionId} className="v2-caption num" aria-live="polite">

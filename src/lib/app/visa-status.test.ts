@@ -50,3 +50,26 @@ describe("visaStatusFor (APP-553 table)", () => {
     expect([adVisa("YES"), adVisa("no"), adVisa("UNKNOWN"), adVisa(null)]).toEqual(["yes", "no", null, null]);
   });
 });
+
+import { authKind, sponsorSignal } from "./visa-status";
+describe("APP-553 fix round · rights and signals", () => {
+  it("QA I7: 'needs visa' / 'no' / pending never give a right to work", () => {
+    for (const st of ["needs visa sponsorship", "no", "Não", "pending", "precisa de visto", "requires sponsorship"]) expect(authKind(st)).toBe("none");
+    expect(state({ countries: ["US"], ad: null }, workRights({ nationalities: ["BR"], workAuth: [{ country: "US", status: "needs visa sponsorship" }] }))).toBe("unknown");
+    expect(state({ countries: ["US"], ad: null }, workRights({ nationalities: ["BR"], workAuth: [{ country: "US", status: "green card" }] }))).toBe("free");
+  });
+  it("QA M6: a 'citizen' authorisation is a nationality (free movement)", () => {
+    expect(state({ countries: ["DE"], ad: null }, workRights({ workAuth: [{ country: "PT", status: "citizen" }] }))).toBe("free");
+  });
+  it("Common Travel Area: British in Ireland, Irish in the UK", () => {
+    expect(state({ countries: ["IE"], ad: null }, workRights({ nationalities: ["GB"] }))).toBe("free");
+    expect(state({ countries: ["GB"], ad: null }, workRights({ nationalities: ["IE"] }))).toBe("free");
+    expect(state({ countries: ["FR"], ad: null }, workRights({ nationalities: ["GB"] }))).toBe("unknown");
+  });
+  it("'apoio de visto' is person-independent; the ad's no wins; registers only of the job's countries", () => {
+    expect(sponsorSignal({ countries: ["GB"], ad: null, registers: [{ register: "uk_sponsors", country: "GB", date: "2026-11-30" }] })).toBe(true);
+    expect(sponsorSignal({ countries: ["US"], ad: null, registers: [{ register: "uk_sponsors", country: "GB", date: "2026-11-30" }] })).toBe(false);
+    expect(sponsorSignal({ countries: ["GB"], ad: "no", registers: [{ register: "uk_sponsors", country: "GB", date: "2026-11-30" }] })).toBe(false);
+    expect(sponsorSignal({ countries: [], ad: "yes" })).toBe(true);
+  });
+});

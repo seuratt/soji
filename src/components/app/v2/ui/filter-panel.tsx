@@ -18,7 +18,7 @@ import { Checkbox } from "./checkbox";
  * - `FilterChips`: the active filters above the list, each a button that removes it ("Tirar o filtro Portugal"), and
  *   "Limpar filtros" at the end. After a removal the caller moves focus (to the next chip, or the Filtros button).
  */
-export function FilterSection({ title, active = 0, defaultOpen = true, children, className }: { title: string; active?: number; defaultOpen?: boolean; children: React.ReactNode; className?: string }) {
+export function FilterSection({ title, active = 0, activeLabel = "{n}", defaultOpen = true, children, className }: { title: string; active?: number; /** Screen-reader words for the count ("{n} ativos"), so the heading does not read "País2" (QA M2). */ activeLabel?: string; defaultOpen?: boolean; children: React.ReactNode; className?: string }) {
   const [open, setOpen] = React.useState(defaultOpen);
   const id = React.useId();
   return (
@@ -26,7 +26,12 @@ export function FilterSection({ title, active = 0, defaultOpen = true, children,
       <h3 className="v2-fsec-h">
         <button type="button" className="v2-fsec-btn" aria-expanded={open} aria-controls={`${id}c`} onClick={() => setOpen(!open)}>
           <span className="v2-fsec-t">{title}</span>
-          {active > 0 && <span className="v2-fsec-n num">{active}</span>}
+          {active > 0 && (
+            <>
+              <span className="v2-fsec-n num" aria-hidden="true">{active}</span>
+              <span className="sr-only">, {activeLabel.replace("{n}", String(active))}</span>
+            </>
+          )}
           <ChevronDown className="v2-fsec-chev" aria-hidden />
         </button>
       </h3>

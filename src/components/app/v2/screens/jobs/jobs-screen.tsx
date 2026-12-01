@@ -31,6 +31,7 @@ import { activeChips, addCounts, EMPTY_FILTERS, facetCounts, jobFiltersCount, ma
 import { JOB_FILTERS_COPY, type JobFiltersCopy } from "@/lib/app/copy-job-filters";
 import { appLocale } from "@/lib/app/copy";
 import { useAppWidth } from "@/components/app/v2/hooks/use-app-width";
+import { worldBusyText } from "@/lib/world/busy-copy";
 
 type C = (typeof JOBS_COPY)["en"];
 type AlertFreq = "DAILY" | "WEEKLY" | "OFF";
@@ -71,6 +72,8 @@ export type JobsScreenProps = {
     more: (q: string, fresh: boolean, filters?: string) => void;
     busy: boolean;
     done: boolean;
+    /** The last page was cut short by the time limit (or failed): the list says so and offers to keep going. */
+    slow?: boolean;
     key: string;
     mixed: boolean;
     pending: ReadonlySet<string>;
@@ -194,7 +197,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   const facetKey = `${filtersQS}|${query.q}|${query.fresh}`;
   const requestFacets = world?.requestFacets;
   React.useEffect(() => {
-    if (worldViaDb && (filtersOpen || panelCount > 0)) requestFacets?.(filtersQS, query.q, query.fresh);
+    // L1/I1: always, so the totals (caption, panel, Origem) include every Worldwide role, not the loaded ones.
+    if (worldViaDb) requestFacets?.(filtersQS, query.q, query.fresh);
   }, [worldViaDb, filtersOpen, panelCount, requestFacets, filtersQS, query.q, query.fresh]);
   const worldFacets = worldViaDb ? world?.facets?.[facetKey] : undefined;
   const moreWorld = world?.more;
@@ -216,6 +220,11 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     return [...m.entries()].map(([city, n]) => ({ city, n })).sort((a, b) => b.n - a.n).slice(0, 60);
   }, [counts.city, worldFacets]);
   const rights = React.useMemo(() => (visaRights ? new Set(visaRights) : null), [visaRights]);
+  // L1/L7: the real total with these filters: SOJI/Tech rows here + every Worldwide role (cube) when that count is exact.
+  const worldExact = worldViaDb && !!worldFacets?.counts;
+  const listTotal = worldExact ? counts.total : rows.length;
+  const pageLoaded = !worldViaDb || world?.key === pageKey || panelCount === 0;
+  const totalAtLeast = worldViaDb && !worldExact && !(world?.done && world.key === pageKey);
   const narrow = useAppWidth() !== "wide";
   const intl = locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en";
   const regionNames = React.useMemo(() => new Intl.DisplayNames([intl], { type: "region" }), [intl]);
@@ -232,7 +241,7 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     const loadedWorld = n("world");
     const db = dbWorld ? world?.counts[worldKey] : undefined;
     // APP-553: with panel filters, the Worldwide count is the cube's (all filters applied), when it can be exact.
-    const filtered = panelCount > 0 ? (worldFacets?.counts ? worldFacets.counts.total : null) : undefined;
+    const filtered = worldFacets?.counts ? worldFacets.counts.total : panelCount > 0 ? null : undefined;
     const n2 = (o: SojiJob["source"]) => (panelCount > 0 ? all.filter((j) => j.source === o && matchesFilters(j, filters)).length : n(o));
     return {
       soji: n2("soji"),
@@ -388,17 +397,25 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           emptyLabel={emptyLabel}
           emptyQuery={query.q}
           captionNote={world?.mixed && query.origin === "world" ? t.worldMixed : undefined}
+          total={listTotal}
+          totalAtLeast={totalAtLeast}
+          // I6: a shared or reloaded link shows the skeleton until the first filtered Worldwide page arrives (never "0 vagas").
+          loading={!pageLoaded && rows.length === 0}
         />
         {/* APP-549 · with "Pelo mundo" chosen (APP-553: or with panel filters), the next Worldwide roles come from the
-            database with the same search and filters (beyond the ones loaded). */}
-        {world && worldViaDb && query.view === "all" && (query.origin === "world" || panelCount > 0) && (originCounts.world > rows.filter((j) => j.source === "world").length || (world.done && world.key === pageKey)) && (
+            database with the same search and filters. B3: the button stays while the keyset says there is more (next ≠ null),
+            whatever the counts; a slow page says so (BUSY wording shared with /jobs/worldwide) and offers to keep going. */}
+        {world && worldViaDb && query.view === "all" && (query.origin === "world" || panelCount > 0) && (world.key === pageKey ? true : originCounts.world > rows.filter((j) => j.source === "world").length) && (
           <div className="flex flex-col items-start gap-1">
-            {world.done && world.key === pageKey ? (
-              <p className="v2-caption" role="status">{panelCount > 0 ? v.worldEndRecent : t.worldEnd}</p>
+            {world.key === pageKey && world.done ? (
+              <p className="v2-caption" role="status">{t.worldEnd}</p>
             ) : (
-              <Button variant="secondary" loading={world.busy} loadingLabel={t.worldMoreLoading} onClick={() => world.more(query.q, query.fresh, filtersQS)}>
-                {t.worldMore}
-              </Button>
+              <>
+                {world.key === pageKey && world.slow && !world.busy && <p className="v2-caption" role="status">{worldBusyText(locale)}</p>}
+                <Button variant="secondary" loading={world.busy} loadingLabel={t.worldMoreLoading} onClick={() => world.more(query.q, query.fresh, filtersQS)}>
+                  {world.key === pageKey && world.slow ? v.keepLooking : t.worldMore}
+                </Button>
+              </>
             )}
           </div>
         )}
@@ -414,9 +431,10 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
         onClear={clearFilters}
         counts={counts}
         cities={cities}
-        total={rows.length + (worldViaDb && panelCount > 0 && worldFacets?.counts ? Math.max(0, worldFacets.counts.total - rows.filter((j) => j.source === "world").length) : 0)}
-        totalAtLeast={noWorldCount}
+        total={listTotal}
+        totalAtLeast={totalAtLeast}
         noWorldCount={noWorldCount}
+        worldIncluded={worldViaDb}
         rights={rights}
         profileHref={profileWhereHref}
         v={v}

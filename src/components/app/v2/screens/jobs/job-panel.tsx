@@ -867,18 +867,30 @@ function PrepResult({ c, t, prep, cvBase, usingLabel }: { c: PrepC; t: C["v2"]["
 /** APP-553 · Visa: the state (coloured tag), where it comes from (the ad, an official register with its date) and the rule. */
 function VisaSection({ visa, locale, names }: { visa: NonNullable<SojiJob["visa"]>; locale: string; names: { country: (code: string) => string } }) {
   const v = JOB_FILTERS_COPY[appLocale(locale)];
+  const intl = locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en";
+  // QA M4: register dates by language ("30/11/2026", "30 Nov 2026"); quarters and fiscal years stay as written ("2026 T2").
+  const when = (d: string) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return new Intl.DateTimeFormat(intl, { day: "numeric", month: locale === "en" ? "short" : "2-digit", year: "numeric" }).format(new Date(`${d}T12:00:00Z`));
+    const q = /^(\d{4})Q(\d)$/i.exec(d);
+    return q ? `${q[1]} ${locale === "en" ? "Q" : "T"}${q[2]}` : d;
+  };
+  const nf = new Intl.NumberFormat(intl);
+  const ad = visa.sources.find((x) => x.kind === "ad");
+  const regs = visa.sources.filter((x): x is Extract<typeof x, { kind: "register" }> => x.kind === "register");
   const lines: string[] = [];
-  for (const src of visa.sources) {
-    if (src.kind === "ad") lines.push(v.visaSourceAd[src.says]);
-    else lines.push(v.visaRegister[src.register].replace("{n}", String(src.count ?? "")).replace("{date}", src.date));
-  }
-  if (visa.state !== "free" && !visa.sources.some((x) => x.kind === "ad")) lines.push(v.visaSourceNone);
+  if (ad) lines.push(v.visaSourceAd[ad.says]);
+  for (const r of regs)
+    lines.push(r.date ? v.visaRegister[r.register].replace("{n}", nf.format(r.count ?? 0)).replace("{date}", when(r.date)) : v.visaSourceRegisterGeneric.replace("{country}", names.country(r.country)).replace("{register}", v.registerName[r.register]));
+  if (visa.state !== "free" && !ad) lines.push(v.visaSourceNone);
+  // QA M3: with the ad's "no" and a register, say which one counts.
+  if (ad?.says === "no" && regs.length) lines.push(v.visaAdWins);
   const state = v.visaStates[visa.state] + (visa.country && visa.state !== "free" ? ` (${names.country(visa.country)})` : "");
   return (
     <section aria-labelledby="jp-visa" className="flex flex-col gap-2">
+      {/* QA M2: the heading reads "Visto" once; the tag's words follow without repeating it. */}
       <h3 id="jp-visa" className="v2-heading flex flex-wrap items-center gap-2">
         {v.visaPanelTitle}
-        <VisaTag size="md" state={visa.state} text={v.visaStates[visa.state]} label={v.visaTagLabel.replace("{s}", state)} />
+        <VisaTag size="md" state={visa.state} text={v.visaStates[visa.state]} label={`: ${state}`} />
       </h3>
       {lines.map((l) => (
         <p key={l} className="v2-meta">
@@ -886,7 +898,8 @@ function VisaSection({ visa, locale, names }: { visa: NonNullable<SojiJob["visa"
         </p>
       ))}
       <p className="v2-caption">{v.visaRule}</p>
-      {visa.state === "sponsors" && <p className="v2-caption">{v.visaNoPromise}</p>}
+      {/* L6 / QA M3: "sponsored in the past is no guarantee" only when a register says so; with the ad as source, confirm. */}
+      {visa.state === "sponsors" && <p className="v2-caption">{regs.length && ad?.says !== "yes" ? v.visaNoPromise : v.visaConfirm}</p>}
     </section>
   );
 }

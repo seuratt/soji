@@ -14,7 +14,11 @@
 import { CONCEPTS, fold, titleIn, type ConceptId } from "./area-concepts";
 import { SECTORS, WORK_TYPES, type Sector, type WorkType } from "./profile-wizard";
 import { sectorHit } from "./job-work-types";
-import { VISA_STATES, type AdVisa, type VisaState } from "./visa-status";
+import { VISA_STATES, VISA_SUPPORT, type AdVisa, type VisaState } from "./visa-status";
+
+/** Visa filter values: the person's 4 states, and "support" (ad or register says the company sponsors), for everyone. */
+export const VISA_OPTIONS = [...VISA_STATES, VISA_SUPPORT] as const;
+export type VisaOption = (typeof VISA_OPTIONS)[number];
 
 export const JOB_MODES = ["remote", "hybrid", "onsite"] as const;
 export type JobMode = (typeof JOB_MODES)[number];
@@ -45,6 +49,10 @@ export type JobFacets = {
   pay: { cur: string; year: number | null; hour: number | null } | null;
   /** What the ad says about visa sponsorship. */
   ad: AdVisa;
+  /** An official register of one of the job's countries lists the company (Worldwide: WorldJob.appReg). */
+  reg?: boolean;
+  /** "Com apoio de visto": the ad says it sponsors, or it says nothing and a register of the job's country lists the company. */
+  support?: boolean;
 };
 
 export type JobFilters = {
@@ -61,7 +69,7 @@ export type JobFilters = {
   min: number | null;
   cur: string;
   per: PayPer;
-  visa: VisaState[];
+  visa: VisaOption[];
 };
 
 export const EMPTY_FILTERS: JobFilters = { countries: [], city: null, modes: [], kinds: [], areas: [], sectors: [], levels: [], pay: false, min: null, cur: "EUR", per: "year", visa: [] };
@@ -79,7 +87,8 @@ export const FILTER_GROUPS: readonly FilterGroup[] = ["country", "city", "mode",
  * early career, graduate). Anything else → null ("Não indicado" in the filter).
  */
 const LEVEL_RX: [JobLevel, RegExp][] = [
-  ["director", /^\s*(head of|director\b|diretora?\b|directora?\b)|\b(vp|svp|evp|vice president|chief [a-z]+ officer|cto|ceo|cpo|cfo|managing director)\b/i],
+  // QA M8: "Director of Photography" is a craft, not a level; "CTO Office Analyst" is not the CTO.
+  ["director", /^\s*(head of|director\b(?! of photography)|diretora?\b|directora?\b)|\b(vp|svp|evp|vice president|chief [a-z]+ officer|managing director)\b|^\s*(cto|ceo|cpo|cfo|coo)\s*(,|$|-|\()/i],
   ["lead", /\b(lead|principal|staff (software |data |machine learning |ml |product |ux |ui |research |platform |security |backend |frontend )?(engineer|scientist|designer|architect|developer|researcher))\b|\b(team|tech|technical|engineering|design|product) lead\b/i],
   ["senior", /\b(senior|s[eé]nior|snr)\b|\bsr\.?(?=\s)/i],
   ["intern", /\b(interns?|internship|trainee|est[aá]gi[oá]ri[oa]|est[aá]gio|becari[oa]|pr[aá]cticas|working student|werkstudent|apprentice(ship)?)\b/i],
@@ -103,13 +112,14 @@ export function jobAreas(title: string): FilterArea[] {
 
 export const jobSectors = (title: string, company: string): Sector[] => SECTORS.filter((s) => sectorHit({ title, company }, [s]));
 
-/** Per year from a stated period ("year", "month" ×12); per hour only from "hour". Top of the range; nonsense values dropped. */
+/** Per year from a stated period ("year", "month" ×12, "week" ×52, "day" ×260); per hour only from "hour". Top of the range; nonsense values dropped. */
 export function payOf(s: { min: number | null; max: number | null; period: string | null; currency: string | null } | null | undefined): JobFacets["pay"] {
   if (!s || !s.currency) return null;
   const top = Math.max(s.min ?? 0, s.max ?? 0);
   if (!(top > 0)) return null;
   const p = (s.period ?? "").toLowerCase();
-  const year = p === "year" ? top : p === "month" ? top * 12 : null;
+  // QA M12: week and day too (52 weeks, 260 working days), the same factors as the database filter (world-feed.ts).
+  const year = p === "year" ? top : p === "month" ? top * 12 : p === "week" ? top * 52 : p === "day" ? top * 260 : null;
   const hour = p === "hour" ? top : null;
   return {
     cur: s.currency.toUpperCase(),
@@ -133,7 +143,7 @@ export type FacetInput = {
 export function jobFacets(j: FacetInput): JobFacets {
   const worldwide = j.countries.some((c) => c.toLowerCase() === "worldwide");
   return {
-    countries: [...new Set(j.countries.map((c) => c.toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c)))].slice(0, 12),
+    countries: [...new Set(j.countries.map((c) => c.toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c)))].slice(0, 250),
     worldwide,
     city: j.city?.trim() ? j.city.trim().slice(0, 80) : null,
     modes: j.modes,
@@ -143,6 +153,7 @@ export function jobFacets(j: FacetInput): JobFacets {
     level: jobLevel(j.title),
     pay: payOf(j.salary),
     ad: j.ad,
+    support: j.ad === "yes",
   };
 }
 
@@ -181,7 +192,7 @@ export function matchesGroup(r: FilterRow, f: JobFilters, g: FilterGroup): boole
       return x.pay.cur === f.cur && v != null && v >= f.min;
     }
     case "visa":
-      return !f.visa.length || (!!r.visa && f.visa.includes(r.visa.state));
+      return !f.visa.length || (!!r.visa && f.visa.includes(r.visa.state)) || (f.visa.includes(VISA_SUPPORT) && !!x?.support);
   }
 }
 
@@ -201,7 +212,7 @@ export type FacetCounts = {
   sector: Record<string, number>;
   level: Record<LevelOption, number>;
   pay: { any: number; min: Record<string, number>; currencies: Record<string, number> };
-  visa: Record<VisaState, number>;
+  visa: Record<VisaOption, number>;
   /** Rows that pass every filter. */
   total: number;
 };
@@ -223,7 +234,7 @@ export function facetCounts(rows: FilterRow[], f: JobFilters): FacetCounts {
     sector: zero(SECTORS),
     level: zero(JOB_LEVELS),
     pay: { any: 0, min: {}, currencies: {} },
-    visa: zero(VISA_STATES),
+    visa: zero(VISA_OPTIONS),
     total: 0,
   };
   const mins = PAY_MINIMUMS[f.per];
@@ -258,7 +269,10 @@ export function facetCounts(rows: FilterRow[], f: JobFilters): FacetCounts {
       if (v != null) out.pay.currencies[x.pay.cur] = (out.pay.currencies[x.pay.cur] ?? 0) + w;
       if (x.pay.cur === f.cur && v != null) for (const m of mins) if (v >= m) out.pay.min[String(m)] = (out.pay.min[String(m)] ?? 0) + w;
     }
-    if (only("visa") && r.visa) out.visa[r.visa.state] += w;
+    if (only("visa")) {
+      if (r.visa) out.visa[r.visa.state] += w;
+      if (x.support) out.visa[VISA_SUPPORT] += w;
+    }
   }
   return out;
 }
@@ -291,6 +305,17 @@ export function addCounts(a: FacetCounts, b: FacetCounts | null | undefined): Fa
 // ---------------------------------------------------------------------------------------------------------------
 
 type ParamsLike = { get(name: string): string | null };
+const REGION_EN = new Intl.DisplayNames(["en"], { type: "region" });
+/** QA M9: a real ISO country (Intl knows its name), not any two letters ("XX"). */
+export function isRegion(code: string): boolean {
+  if (!/^[A-Z]{2}$/.test(code) || code === "XX" || code === "ZZ" || code === "EU" || code === "UN") return false;
+  try {
+    const n = REGION_EN.of(code);
+    return !!n && n !== code;
+  } catch {
+    return false;
+  }
+}
 const list = (p: ParamsLike, key: string) => (p.get(key) ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const pick = <T extends string>(vals: string[], allowed: readonly T[]) => [...new Set(vals.filter((v): v is T => (allowed as readonly string[]).includes(v)))];
 const CUR = /^[A-Z]{3}$/;
@@ -300,7 +325,7 @@ export function parseJobFilters(p: ParamsLike): JobFilters {
   const minRaw = Number(p.get("min"));
   const min = (PAY_MINIMUMS[per] as readonly number[]).includes(minRaw) ? minRaw : null;
   const cur = (p.get("cur") ?? "").toUpperCase();
-  const countries = [...new Set(list(p, "country").map((c) => c.toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c)))].slice(0, 10);
+  const countries = [...new Set(list(p, "country").map((c) => c.toUpperCase()).filter((c) => c === WORLDWIDE || isRegion(c)))].slice(0, 10);
   const city = (p.get("city") ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   return {
     countries,
@@ -315,7 +340,7 @@ export function parseJobFilters(p: ParamsLike): JobFilters {
     min,
     cur: CUR.test(cur) ? cur : EMPTY_FILTERS.cur,
     per,
-    visa: pick(list(p, "visa"), VISA_STATES),
+    visa: pick(list(p, "visa"), VISA_OPTIONS),
   };
 }
 
@@ -342,9 +367,10 @@ export function writeJobFilters(base: string | URLSearchParams, f: JobFilters): 
   return p.toString().replace(/%2C/gi, ",");
 }
 
-/** How many filter groups are on ("Filtros · N"). */
+/** How many filters are on ("Filtros · N" = the number of chips). */
 export function jobFiltersCount(f: JobFilters): number {
-  return [f.countries.length, f.city, f.modes.length, f.kinds.length, f.areas.length, f.sectors.length, f.levels.length, f.pay || f.min != null, f.visa.length].filter(Boolean).length;
+  // QA M9: one per chosen value (the number of chips), not per group.
+  return f.countries.length + (f.city ? 1 : 0) + f.modes.length + f.kinds.length + f.areas.length + f.sectors.length + f.levels.length + (f.pay || f.min != null ? 1 : 0) + f.visa.length;
 }
 
 export const sameFilters = (a: JobFilters, b: JobFilters) => writeJobFilters("", a) === writeJobFilters("", b);

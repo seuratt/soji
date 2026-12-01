@@ -13,7 +13,7 @@ import { defaultDeps, placeLabel, workdayBaseTitle, type Deps } from "@/lib/tech
 import { listHead, listUnits, parseSite, readDetail, readUnit, siteAllowed, type WorkdayRole, type WorkdaySite } from "@/lib/tech-jobs/workday/reader";
 import { WORLD_WORKDAY_SITES } from "@/lib/tech-jobs/workday/world-sites";
 import { roleSignals } from "./signals";
-import { appFacetsFor } from "./app-facets";
+import { appFacetsFor, appRegFor, writePostingsSafe } from "./app-facets";
 
 /**
  * Workday for Worldwide Jobs: every work mode on every career site found (world-sites.ts), same cycle as the remote reader
@@ -259,7 +259,8 @@ export async function storeWorldPosting(p: { id: string; site: string; path: str
   // Database near its cap: the posting waits (pending) until there is room (a second database, or roles closing).
   if (await worldDbFull()) return "full";
   try {
-    await db.worldJob.create({ data: { externalId: role.externalId, slug: techSlug(role.title, role.company, role.externalId), firstSeenAt: now, ...fields } });
+    const made = await db.worldJob.create({ data: { externalId: role.externalId, slug: techSlug(role.title, role.company, role.externalId), firstSeenAt: now, ...fields, appReg: await appRegFor(role.company, fields.country, fields.appCity) }, select: { id: true } });
+    await writePostingsSafe([made.id]);
   } catch (e) {
     if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
     await link(role.externalId);

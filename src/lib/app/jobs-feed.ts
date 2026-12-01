@@ -15,15 +15,14 @@ import { fitOrder } from "./for-you-pick";
 import { readFacts, type EmploymentType, type JobFacts } from "@/lib/jobs/facts";
 import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibility";
 import { profilePrefs } from "./wizard-where";
-import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRows, loadWorldRowsBySlugs, nextWorldPage, parseWorldRowSlug, worldCandidateScope, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_PAID_ROWS, WORLD_POOL, type WorldRow } from "./world-feed";
+import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRows, loadWorldRowsBySlugs, parseWorldRowSlug, readWorldPage, worldCandidateScope, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_PAID_ROWS, WORLD_POOL, type WorldRow } from "./world-feed";
 
 import { passesGuard, roleGuards, type ConceptId } from "./area-concepts";
 import { asAreas } from "./profile-profession";
-import { rightsOf, sojiFacets, techFacets, visaOf } from "./row-facets";
-import { sponsorRecords } from "@/lib/visa-sponsors/lookup";
-import { normalizeCompany } from "@/lib/visa-sponsors/registers";
+import { finishVisa, rightsOf, sojiFacets, techFacets } from "./row-facets";
+import { sponsorRecords, type SponsorLookup } from "@/lib/visa-sponsors/lookup";
 import { EMPTY_FILTERS, type FacetCounts, type JobFacets, type JobFilters } from "./job-filters";
-import { appCities, appCube, cubeCounts } from "./world-counts";
+import { appCities, appCube, cubeCounts, postingEstimates } from "./world-counts";
 import { worldOnVps } from "@/lib/world/store";
 import type { WorldAppFilter, WorldMode } from "./world-feed";
 import type { VisaStatus } from "./visa-status";
@@ -237,7 +236,8 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     ]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map(({ facts, ...r }) => ({ ...r, employmentTypes: kindsOf(facts) }))
-      .map(withRegisters(rights, rights ? await sponsorRecords([...jobs.map((j) => j.company), ...tech.map((t) => t.company), ...world.map((w) => w.company)]) : null));
+      // The register lookup runs for everyone: "Com apoio de visto" does not depend on the person (Lead 01/12).
+      .map(((lookup: SponsorLookup) => (r: Parameters<typeof finishVisa>[0] & Record<string, unknown>) => finishVisa(r, rights, lookup))(await sponsorRecords([...jobs.map((j) => j.company), ...tech.map((t) => t.company), ...world.map((w) => w.company)]))) as SojiJob[];
   }
 
   const [p, exps, skills, acc] = await Promise.all([
@@ -354,7 +354,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
   const sizes = asCompanySizes(p?.companySizes);
   const speaks = new Set(arr<{ code?: string }>(p?.languages).map((l) => l.code).filter((c): c is string => !!c));
   const rights = rightsOf(p);
-  const registers = rights ? await sponsorRecords(rows.map((r) => r.company)) : null;
+  const lookup = await sponsorRecords(rows.map((r) => r.company));
   const withFacts = rows.map(({ facts, ...r }) => {
     const employmentTypes = kindsOf(facts);
     const gap = levelGap(r.title, seniority);
@@ -372,10 +372,9 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
       // "Porque te serve": the title's level is close to the person's (a level in the title, not two or more away).
       fitParts: r.fitParts && seniority && !gap && titleLevel(r.title) ? { ...r.fitParts, level: seniority } : r.fitParts,
       sizeFit: companySizeFit(r.source, sizes),
-      visa: r.facets ? visaOf(r.facets, rights, registers?.get(normalizeCompany(r.company))) : null,
     };
   });
-  return sortSojiJobs(applyWizardPrefs(withFacts, wanted, mainType, avoid).map(withNotFit));
+  return sortSojiJobs(applyWizardPrefs(withFacts.map((r) => finishVisa(r, rights, lookup)), wanted, mainType, avoid).map(withNotFit));
 }
 
 /**
@@ -490,12 +489,8 @@ async function worldContext(accountId: string, scored: boolean) {
 }
 type WorldCtx = Awaited<ReturnType<typeof worldContext>>;
 
-/** APP-553: the visa state with the register entries of each row's company. */
-const withRegisters = (rights: Set<string> | null, registers: Map<string, import("./visa-status").SponsorRecord[]> | null) =>
-  <R extends { company: string; facets?: JobFacets }>(r: R) => ({ ...r, visa: r.facets ? visaOf(r.facets, rights, registers?.get(normalizeCompany(r.company))) : null });
-
 /** One Worldwide role as a list row for this account (eligibility and notes only for paid plans, R4). Not scored. */
-function worldListRow(w: WorldRow, ctx: WorldCtx, scored: boolean, registers?: Map<string, import("./visa-status").SponsorRecord[]> | null) {
+function worldListRow(w: WorldRow, ctx: WorldCtx, scored: boolean, lookup?: SponsorLookup) {
   const facts = readFacts(w.facts);
   const employmentTypes = kindsOf(facts);
   const mins = asMinPay(ctx.p?.minPay);
@@ -522,8 +517,7 @@ function worldListRow(w: WorldRow, ctx: WorldCtx, scored: boolean, registers?: M
     payLow: scored ? !!payBelow(facts.salary, employmentTypes ?? jobWorkTypes({ source: "world", title: w.title, employmentTypes }), mins) : false,
     levelGap: scored ? levelGap(w.title, asSeniority(ctx.p?.seniority)) : false,
     sizeFit: null,
-    facets: w.facets,
-    visa: visaOf(w.facets, rightsOf(ctx.p), registers?.get(normalizeCompany(w.company))),
+    ...(({ facets, visa }) => ({ facets, visa }))(finishVisa({ source: "world", company: w.company, facets: w.facets }, rightsOf(ctx.p), lookup ?? (() => []))),
   };
 }
 const withWizard = <T extends { source: JobSource; title: string; company: string; matched: boolean; employmentTypes?: WorkType[] | null }>(rows: T[], ctx: WorldCtx, scored: boolean) =>
@@ -537,18 +531,17 @@ const withWizard = <T extends { source: JobSource; title: string; company: strin
 export async function moreWorldForAccount(
   accountId: string,
   opts: { scored: boolean; after: string | null; q?: string; since?: Date | null; exclude?: string[]; filters?: JobFilters },
-): Promise<{ rows: SojiJob[]; next: string | null }> {
+): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
   const ctx = await worldContext(accountId, opts.scored);
   const scope = filteredScope(ctx, opts.filters);
   if (!scope) return { rows: [], next: null };
   const exclude = new Set((opts.exclude ?? []).slice(0, WORLD_EXCLUDE_MAX));
-  const page = await nextWorldPage(
-    (take, after) => loadWorldRows({ countries: scope.countries, modes: scope.modes, q: opts.q, since: opts.since, take, after, app: scope.app }),
-    { after: opts.after, exclude, page: WORLD_PAGE },
-  );
-  const registers = rightsOf(ctx.p) ? await sponsorRecords(page.rows.map((w) => w.company)) : null;
-  const rows = page.rows.map((w) => worldListRow(w, ctx, opts.scored, registers));
-  return { rows: withWizard(rows, ctx, opts.scored), next: page.next };
+  // B1: the posting driver's estimates come from the same snapshot cube as the counts.
+  const estimates = scope.app ? postingEstimates(await appCube(), { filters: opts.filters ?? EMPTY_FILTERS, scope: scope.countries, scopeModes: scope.modes, fresh: !!opts.since, rights: rightsOf(ctx.p) }, scope.app.city ? (await appCities())[scope.countries?.[0] ?? ""] ?? [] : []) : undefined;
+  const page = await readWorldPage({ countries: scope.countries, modes: scope.modes, q: opts.q, since: opts.since, take: WORLD_PAGE, after: opts.after, app: scope.app }, { take: WORLD_PAGE, after: opts.after, exclude, estimates });
+  const lookup = await sponsorRecords(page.rows.map((w) => w.company));
+  const rows = page.rows.map((w) => worldListRow(w, ctx, opts.scored, lookup));
+  return { rows: withWizard(rows, ctx, opts.scored), next: page.next, slow: page.slow };
 }
 
 /**
@@ -687,6 +680,5 @@ export async function worldVisaForAccount(accountId: string, rowSlug: string): P
   if (!rights) return null;
   const [w] = await loadWorldRowsBySlugs([slug]);
   if (!w) return null;
-  const registers = await sponsorRecords([w.company]);
-  return visaOf(w.facets, rights, registers.get(normalizeCompany(w.company)));
+  return finishVisa({ source: "world", company: w.company, facets: w.facets }, rights, await sponsorRecords([w.company])).visa;
 }

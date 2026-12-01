@@ -12,10 +12,17 @@ const TONE: Record<VisaTagState, ChipTone> = { free: "ok", sponsors: "brand", no
  * visible text is short ("Visto · patrocina"); the screen reader reads `label`, the full state ("Visto: Precisas de visto ·
  * patrocina"). No tag at all when the state is unknown to us (no nationality in the profile, or no place in the posting).
  */
-export function VisaTag({ state, text, label, size = "sm", quiet, className }: { state: VisaTagState; text: string; label: string; size?: "sm" | "md"; /** Neutral colour (in a list row, where another chip may already carry colour). */ quiet?: boolean; className?: string }) {
+export function VisaTag({ state, text, short, label, size = "sm", quiet, className }: { state: VisaTagState; text: string; /** Shorter words below 560 px of App width ("Patrocina"), so the row's place stays readable (L2). */ short?: string; label: string; size?: "sm" | "md"; /** Neutral colour (in a list row, where another chip may already carry colour). */ quiet?: boolean; className?: string }) {
   return (
     <Chip tone={quiet ? "neutral" : TONE[state]} size={size} icon={<Plane />} className={className} data-visa={state}>
-      <span aria-hidden="true">{text}</span>
+      {short ? (
+        <>
+          <span aria-hidden="true" className="v2-hide-narrow">{text}</span>
+          <span aria-hidden="true" className="v2-only-narrow">{short}</span>
+        </>
+      ) : (
+        <span aria-hidden="true">{text}</span>
+      )}
       <span className="sr-only">{label}</span>
     </Chip>
   );

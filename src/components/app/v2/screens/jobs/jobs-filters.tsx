@@ -30,6 +30,8 @@ export type JobsFiltersProps = {
   totalAtLeast?: boolean;
   /** Worldwide counts left out (search, city or minimum on): said once, at the top. */
   noWorldCount?: boolean;
+  /** Worldwide roles are in the list (their salary amounts are not counted, city counts ignore the other filters, QA M13). */
+  worldIncluded?: boolean;
   /** The person's work rights (nationalities, authorisations): without them the visa section invites to fill the profile. */
   rights: ReadonlySet<string> | null;
   profileHref: string;
@@ -48,7 +50,7 @@ const TOP = 8;
  * applies at once (the URL and the list follow; each change is a history entry, so "back" undoes it); the footer says how
  * many roles are shown and closes. Counts: each option with the other filters applied (`facetCounts`).
  */
-export function JobsFilters({ open, onOpenChange, filters: f, onChange, onClear, counts, cities, total, totalAtLeast, noWorldCount, rights, profileHref, v, locale, countryName, top, bottom }: JobsFiltersProps) {
+export function JobsFilters({ open, onOpenChange, filters: f, onChange, onClear, counts, cities, total, totalAtLeast, noWorldCount, rights, profileHref, v, locale, countryName, top, bottom, worldIncluded = false }: JobsFiltersProps) {
   const nf = React.useMemo(() => new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en"), [locale]);
   const fmt = (n: number | undefined) => nf.format(n ?? 0);
   const toggle = <K extends "countries" | "modes" | "kinds" | "areas" | "sectors" | "levels" | "visa">(k: K, value: JobFilters[K][number], on: boolean) => {
@@ -73,7 +75,7 @@ export function JobsFilters({ open, onOpenChange, filters: f, onChange, onClear,
           {noWorldCount && <p className="v2-caption mb-3">{v.noWorldCount}</p>}
           {top}
           <CountrySection f={f} counts={counts} rights={rights} v={v} fmt={fmt} countryName={countryName} onToggle={(c, on) => toggle("countries", c, on)} />
-          <FilterSection title={v.sections.city} active={f.city ? 1 : 0} defaultOpen={!!f.countries.length}>
+          <FilterSection title={v.sections.city} active={f.city ? 1 : 0} activeLabel={v.activeSr} defaultOpen={!!f.countries.length}>
             {f.countries.filter((c) => c !== WORLDWIDE).length ? (
               <div className="p-1">
                 <Select
@@ -82,34 +84,37 @@ export function JobsFilters({ open, onOpenChange, filters: f, onChange, onClear,
                   onValueChange={(val) => onChange({ ...f, city: val === "__any" ? null : val })}
                   options={[{ value: "__any", label: v.cityAny }, ...withChosen(cities, f.city).map((c) => ({ value: c.city, label: `${c.city} · ${fmt(c.n)}` }))]}
                 />
+                {worldIncluded && <p className="v2-caption pt-1">{v.cityCountsNote}</p>}
               </div>
             ) : (
               <p className="v2-caption p-1">{v.cityHint}</p>
             )}
           </FilterSection>
-          <FilterSection title={v.sections.mode} active={f.modes.length}>
+          <FilterSection title={v.sections.mode} active={f.modes.length} activeLabel={v.activeSr}>
             {JOB_MODES.map((m) => (
               <FilterOption key={m} label={v.modes[m]} count={fmt(counts.mode[m])} checked={f.modes.includes(m)} onCheckedChange={(on) => toggle("modes", m, on)} />
             ))}
           </FilterSection>
-          <FilterSection title={v.sections.kind} active={f.kinds.length}>
+          <FilterSection title={v.sections.kind} active={f.kinds.length} activeLabel={v.activeSr}>
             {WORK_TYPES.map((k) => (
               <FilterOption key={k} label={v.kinds[k]} count={fmt(counts.kind[k])} checked={f.kinds.includes(k)} onCheckedChange={(on) => toggle("kinds", k, on)} />
             ))}
           </FilterSection>
           <LongSection title={v.sections.area} keys={FILTER_AREAS} labels={v.areas} counts={counts.area} chosen={f.areas} fmt={fmt} v={v} onToggle={(k, on) => toggle("areas", k, on)} />
           <LongSection title={v.sections.sector} keys={SECTORS} labels={v.sectors} counts={counts.sector} chosen={f.sectors} fmt={fmt} v={v} onToggle={(k, on) => toggle("sectors", k, on)} defaultOpen={false} />
-          <FilterSection title={v.sections.level} active={f.levels.length}>
+          <FilterSection title={v.sections.level} active={f.levels.length} activeLabel={v.activeSr}>
             {JOB_LEVELS.map((l) => (
               <FilterOption key={l} label={v.levels[l]} count={fmt(counts.level[l])} checked={f.levels.includes(l)} onCheckedChange={(on) => toggle("levels", l, on)} />
             ))}
           </FilterSection>
-          <PaySection f={f} counts={counts} v={v} fmt={fmt} onChange={onChange} />
-          <FilterSection title={v.sections.visa} active={f.visa.length}>
+          <PaySection f={f} counts={counts} v={v} fmt={fmt} onChange={onChange} minCounts={!worldIncluded} />
+          <FilterSection title={v.sections.visa} active={f.visa.length} activeLabel={v.activeSr}>
+            {/* Lead 01/12: "Com apoio de visto" for everyone; the person's 4 states only when nationality / authorisation are known. */}
+            <FilterOption label={v.visaSupport} count={fmt(counts.visa.support)} checked={f.visa.includes("support")} onCheckedChange={(on) => toggle("visa", "support", on)} />
             {rights ? (
               <>
-                {VISA_STATES.map((s) => (
-                  <FilterOption key={s} label={v.visaStates[s]} count={fmt(counts.visa[s])} checked={f.visa.includes(s)} onCheckedChange={(on) => toggle("visa", s, on)} />
+                {VISA_STATES.map((st) => (
+                  <FilterOption key={st} label={v.visaStates[st]} count={fmt(counts.visa[st])} checked={f.visa.includes(st)} onCheckedChange={(on) => toggle("visa", st, on)} />
                 ))}
                 <p className="v2-caption px-1 pt-1">{v.visaRule}</p>
               </>
@@ -166,7 +171,7 @@ function CountrySection({ f, counts, rights, v, fmt, countryName, onToggle }: { 
   const visa = rights ? shown.filter((c) => !rights.has(c)) : shown;
   const hidden = !all && !needle && (rights ? free.length > TOP || visa.length > TOP : visa.length > TOP);
   return (
-    <FilterSection title={v.sections.country} active={f.countries.length}>
+    <FilterSection title={v.sections.country} active={f.countries.length} activeLabel={v.activeSr}>
       <div className="p-1">
         <Input type="text" role="searchbox" icon={<Search />} value={find} onChange={(e) => setFind(e.target.value)} onClear={() => setFind("")} placeholder={v.countrySearch} aria-label={v.countrySearch} maxLength={40} />
       </div>
@@ -201,7 +206,7 @@ function LongSection<K extends string>({ title, keys, labels, counts, chosen, fm
   const list = keys.filter((k) => (counts[k] ?? 0) > 0 || chosen.includes(k)).sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0));
   const shown = all ? list : list.slice(0, TOP);
   return (
-    <FilterSection title={title} active={chosen.length} defaultOpen={defaultOpen}>
+    <FilterSection title={title} active={chosen.length} activeLabel={v.activeSr} defaultOpen={defaultOpen}>
       {shown.map((k) => (
         <FilterOption key={k} label={labels[k]} count={fmt(counts[k])} checked={chosen.includes(k)} onCheckedChange={(on) => onToggle(k, on)} />
       ))}
@@ -216,11 +221,11 @@ function LongSection<K extends string>({ title, keys, labels, counts, chosen, fm
   );
 }
 
-function PaySection({ f, counts, v, fmt, onChange }: { f: JobFilters; counts: FacetCounts; v: JobFiltersCopy; fmt: (n?: number) => string; onChange: (next: JobFilters) => void }) {
+function PaySection({ f, counts, v, fmt, onChange, minCounts }: { f: JobFilters; counts: FacetCounts; v: JobFiltersCopy; fmt: (n?: number) => string; onChange: (next: JobFilters) => void; /** QA M13: no counts on the minimums when Worldwide roles (no amounts in the summary) are in the list. */ minCounts: boolean }) {
   const currencies = [...new Set([f.cur, "EUR", "USD", "GBP", ...Object.keys(counts.pay.currencies).filter((c) => c)])];
   const sym = (n: number) => `${fmt(n)} ${f.cur}`;
   return (
-    <FilterSection title={v.sections.pay} active={f.pay || f.min != null ? 1 : 0}>
+    <FilterSection title={v.sections.pay} active={f.pay || f.min != null ? 1 : 0} activeLabel={v.activeSr}>
       <FilterOption label={v.payOnly} count={fmt(counts.pay.any)} checked={f.pay || f.min != null} onCheckedChange={(on) => onChange({ ...f, pay: on, min: on ? f.min : null })} />
       <div className="v2-fpay">
         <Segmented<PayPer>
@@ -237,13 +242,13 @@ function PaySection({ f, counts, v, fmt, onChange }: { f: JobFilters; counts: Fa
           aria-label={v.payCurrency}
           value={f.cur}
           onValueChange={(cur) => onChange({ ...f, cur })}
-          options={currencies.map((c) => ({ value: c, label: counts.pay.currencies[c] ? `${c} · ${fmt(counts.pay.currencies[c])}` : c }))}
+          options={currencies.map((c) => ({ value: c, label: minCounts && counts.pay.currencies[c] ? `${c} · ${fmt(counts.pay.currencies[c])}` : c }))}
         />
         <Select
           aria-label={`${v.payMin} ${v.payPer[f.per]}`}
           value={f.min == null ? "__any" : String(f.min)}
           onValueChange={(val) => onChange({ ...f, min: val === "__any" ? null : Number(val), pay: val === "__any" ? f.pay : true })}
-          options={[{ value: "__any", label: v.payAny }, ...PAY_MINIMUMS[f.per].map((m) => ({ value: String(m), label: `≥ ${sym(m)}${counts.pay.min[String(m)] != null ? ` · ${fmt(counts.pay.min[String(m)])}` : ""}` }))]}
+          options={[{ value: "__any", label: v.payAny }, ...PAY_MINIMUMS[f.per].map((m) => ({ value: String(m), label: `≥ ${sym(m)}${minCounts && counts.pay.min[String(m)] != null ? ` · ${fmt(counts.pay.min[String(m)])}` : ""}` }))]}
         />
       </div>
       <p className="v2-caption px-1">{v.payNoConvert.replace("{cur}", f.cur)}</p>

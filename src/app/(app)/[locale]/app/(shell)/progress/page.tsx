@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { GAME_COPY } from "@/lib/app/copy-gamification";
-import { gameView } from "@/lib/app/gamification/service";
+import { baselineMilestones, gameView, withReached } from "@/lib/app/gamification/service";
 import { ProgressScreen } from "@/components/app/v2/screens/progress/progress-screen";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,9 @@ export default async function ProgressPage({ params }: { params: Promise<{ local
   const l = appLocale((await params).locale);
   const { account } = await currentAccess();
   if (!account) return null;
-  const game = await gameView(account.id, account.email, account.timezone, appPath(l));
-  if (!game) notFound();
+  const view = await gameView(account.id, account.email, account.timezone, appPath(l));
+  if (!view) notFound();
+  // R2-M3: before the first action there is no state row yet; show the history read-only (nothing is written).
+  const game = view.hasState ? view : withReached(view, await baselineMilestones(account.id).catch(() => []));
   return <ProgressScreen game={game} locale={l} links={{ settings: `${appPath(l, "/settings")}#game`, applications: appPath(l, "/applications"), base: appPath(l) }} />;
 }

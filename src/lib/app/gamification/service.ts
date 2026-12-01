@@ -25,13 +25,20 @@ import {
   pathNodes,
   pausedDays,
   pausedNow,
+  pauseAllowed,
+  pauseUntil,
+  expiredPause,
+  PAUSE_MAX_DAYS,
+  togglePause,
+  withGoal,
+  type GoalChange,
   reachMilestones,
   readGoalHistory,
   readMilestones,
   readPauses,
   readQueue,
   rejectionTip,
-  REJECTIONS_PER_DAY,
+  STAGE_EVENTS_PER_DAY,
   reminderDecision,
   reminderLine,
   replay,
@@ -79,11 +86,22 @@ export async function gameSwitchOn(account: { email?: string | null } | null, se
 
 type StateRow = NonNullable<Awaited<ReturnType<ReturnType<typeof appDb>["proGameState"]["findUnique"]>>>;
 
+/** R2-I4: the one place the weekly goal is read: the person's chosen goal (history), else the wizard suggestion. */
+export function goalFn(state: { weeklyGoal: number | null; goalHistory: unknown } | null, suggestion: number): (week: Day) => number {
+  const history: GoalChange[] = readGoalHistory(state?.goalHistory);
+  const fallback = clampGoal(state?.weeklyGoal ?? suggestion);
+  return (w: Day) => goalFor(history, w, fallback);
+}
+async function suggestionFor(accountId: string): Promise<number> {
+  const a = await appDb().proProfile.findUnique({ where: { accountId }, select: { goal: true, goalMain: true, startWhen: true } });
+  return suggestedGoal(a?.goalMain ?? a?.goal ?? null, a?.startWhen ?? null);
+}
+
 // ── Read path ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type GameData = {
   today: Day;
-  streak: { days: number; todayDone: boolean; best: number; freezes: number; paused: boolean };
+  streak: { days: number; todayDone: boolean; best: number; freezes: number; paused: boolean; pauseUntil: Day | null; pauseLimited: boolean };
   xp: { total: number; level: number; from: number; to: number; progress: number };
   week: { goal: number; chosen: boolean; suggested: number; done: number; met: boolean; earnedFreeze: boolean; freezesFull: boolean };
   missions: { items: (Mission & { href: string })[]; done: number; chest: boolean };
@@ -97,7 +115,9 @@ export type GameData = {
   /** First days: the mascot waves. */
   fresh: boolean;
   /** The coach pose for the top of Progresso and the missions card. */
-  mood: "pause" | "console" | "streak" | "start";
+  mood: "pause" | "console" | "goal" | "streak" | "start";
+  /** false = an older account before its first action (Progresso shows its history read-only, R2-M3). */
+  hasState: boolean;
 };
 export type GameBarData = { streak: number; todayDone: boolean; paused: boolean; freezes: number; xp: number; level: number };
 
@@ -124,8 +144,7 @@ export function computeView(input: { state: StateRow | null; rows: DayRow[]; tod
   const pauses = readPauses(state?.pauses);
   const paused = pausedDays(pauses, input.timeZone, startedDay, today, input.now);
   const history = readGoalHistory(state?.goalHistory);
-  const fallback = clampGoal(state?.weeklyGoal ?? input.suggestion);
-  const goalOf = (w: Day) => goalFor(history, w, fallback);
+  const goalOf = goalFn(state, input.suggestion);
   const r = replay({ startedDay, today, rows, paused, goalFor: goalOf });
   const week = weekOf(today);
   const goal = goalOf(week);
@@ -135,10 +154,11 @@ export function computeView(input: { state: StateRow | null; rows: DayRow[]; tod
   const xpTotal = xpOfDays(input.rows);
   const lv = levelOf(xpTotal);
   const href = (k: Mission["kind"]) => (k === "cv" ? `${input.base}/cv` : k === "status" ? `${input.base}/applications` : `${input.base}/jobs`);
-  const isPaused = pausedNow(pauses);
+  const now = input.now ?? new Date();
+  const isPaused = pausedNow(pauses, now);
   return {
     today,
-    streak: { days: r.streak, todayDone: r.todayDone, best: r.best, freezes: r.freezes, paused: isPaused },
+    streak: { days: r.streak, todayDone: r.todayDone, best: r.best, freezes: r.freezes, paused: isPaused, pauseUntil: pauseUntil(pauses, now, input.timeZone), pauseLimited: !isPaused && !pauseAllowed(pauses, now) },
     xp: { total: xpTotal, ...lv },
     week: { goal, chosen: state?.weeklyGoal != null || history.length > 0, suggested: clampGoal(input.suggestion), done: r.weekQuality, met: r.weekQuality >= goal, earnedFreeze: r.earnedThisWeek, freezesFull: r.met.has(week) && !r.earnedThisWeek },
     missions: { items: items.map((m) => ({ ...m, href: href(m.kind) })), done: missionsDone(items), chest: chestOpen(items) },
@@ -149,7 +169,8 @@ export function computeView(input: { state: StateRow | null; rows: DayRow[]; tod
     milestones: MILESTONES.map((key) => ({ key, reached: reachedSet.has(key) })),
     pending: readQueue(state?.celebrate).length,
     fresh: !state || startedDay >= addDays(today, -2),
-    mood: isPaused ? "pause" : input.rejection ? "console" : r.streak > 0 ? "streak" : "start",
+    mood: isPaused ? "pause" : input.rejection ? "console" : r.weekQuality >= goal ? "goal" : r.streak > 0 ? "streak" : "start",
+    hasState: !!state,
   };
 }
 
@@ -180,6 +201,12 @@ export const gameView = cache(async (accountId: string, email: string | null, ti
 
 export const gameBar = (g: GameData | null): GameBarData | null =>
   g ? { streak: g.streak.days, todayDone: g.streak.todayDone, paused: g.streak.paused, freezes: g.streak.freezes, xp: g.xp.total, level: g.xp.level } : null;
+
+/** R2-M3: an older account before its first action sees its history on the path and milestones (read only, no writes). */
+export function withReached(g: GameData, keys: readonly MilestoneKey[]): GameData {
+  const set = new Set<string>([...g.milestones.filter((m) => m.reached).map((m) => m.key), ...keys]);
+  return { ...g, path: pathNodes(set), milestones: MILESTONES.map((key) => ({ key, reached: set.has(key) })) };
+}
 
 /** Milestones reached before the game existed for the account (read only; Progresso without a state row). */
 export async function baselineMilestones(accountId: string, exclude: string[] = []): Promise<MilestoneKey[]> {
@@ -232,7 +259,16 @@ async function applyDelta(tx: Tx, accountId: string, day: Day, delta: Partial<Om
   return tx.proGameDaily.upsert({ where: { accountId_day: { accountId, day } }, create: { accountId, ...create }, update: inc });
 }
 
-export type RecordEntry = { kind: GameKind | "apply"; ref: string; xp: number; quality: number; src?: string | null; milestones?: MilestoneKey[] };
+export type RecordEntry = {
+  kind: GameKind | "apply";
+  ref: string;
+  xp: number;
+  quality: number;
+  src?: string | null;
+  milestones?: MilestoneKey[];
+  /** Atomic daily cap (checked inside the locked transaction): at most `max` rows of these kinds today (R2-I1/M1). */
+  cap?: { kinds: string[]; max: number };
+};
 type RecordCtx = { account: PayingAccount; settings?: AppSettings; exclude?: string[]; now?: Date; granted?: boolean };
 
 /** Logical kind of an "apply" ledger row from its XP (30 with a CV at confirmation, 20 confirmed, 0 bulk). */
@@ -244,7 +280,7 @@ const tierOf = (k: GameKind) => XP_RULES[k].tier;
  * Records one event (idempotent: the same kind + reference never counts twice). Only while the switch is on and the
  * game is not hidden. Returns whether a row was added.
  */
-export async function gameRecord(entry: RecordEntry, ctx: RecordCtx): Promise<boolean> {
+export async function gameRecord(entry: RecordEntry, ctx: RecordCtx): Promise<false | { firstActiveToday: boolean; row: DayRow }> {
   const { account } = ctx;
   if (!(await gameSwitchOn(account, ctx.settings))) return false;
   const now = ctx.now ?? new Date();
@@ -255,6 +291,7 @@ export async function gameRecord(entry: RecordEntry, ctx: RecordCtx): Promise<bo
   const kind = logical(entry);
   const delta = dayDelta(kind, entry.xp, entry.quality, kind === "apply_cv");
   const result = await accountTransaction(account.id, async (tx) => {
+    if (entry.cap && (await tx.proGameEvent.count({ where: { accountId: account.id, day: today, kind: { in: entry.cap.kinds } } })) >= entry.cap.max) return null;
     const added = await tx.proGameEvent.createMany({
       data: [{ accountId: account.id, kind: entry.kind, ref: entry.ref.slice(0, 191), day: today, xp: entry.xp, quality: entry.quality, tier: tierOf(kind), src: entry.src ?? null }],
       skipDuplicates: true,
@@ -273,7 +310,7 @@ export async function gameRecord(entry: RecordEntry, ctx: RecordCtx): Promise<bo
   });
   if (!result) return false;
   await afterRecord(account, today, kind, result.row, result.firstActiveToday, ctx).catch(() => undefined);
-  return true;
+  return result;
 }
 
 /** After a row: daily chest (bonus XP), measurement rows, weekly goal (reward + "4 semanas seguidas"). */
@@ -288,9 +325,7 @@ async function afterRecord(account: PayingAccount, today: Day, kind: GameKind, r
   const map = new Map(rows.map((r) => [r.day, toRow(r)]));
   const startedDay = state.startedDay ?? today;
   const paused = pausedDays(readPauses(state.pauses), tz, startedDay, today, ctx.now);
-  const history = readGoalHistory(state.goalHistory);
-  const fallback = clampGoal(state.weeklyGoal ?? 3);
-  const r = replay({ startedDay, today, rows: map, paused, goalFor: (w) => goalFor(history, w, fallback) });
+  const r = replay({ startedDay, today, rows: map, paused, goalFor: goalFn(state, await suggestionFor(account.id)) });
   const meta: { kind: string; ref: string; day: Day }[] = [];
   if (firstActiveToday) {
     meta.push({ kind: "active_day", ref: today, day: today });
@@ -328,16 +363,30 @@ export async function gameMilestone(account: Account, keys: MilestoneKey[], sett
   await queueMilestones(account.id, keys, today);
 }
 
+type LedgerRow = { id: string; kind: string; ref: string; day: string; xp: number; quality: number; tier: string; src: string | null };
+/** A snapshot of removed ledger rows (kept in the delete undo token so "Desfazer" puts them back). */
+export type GameRows = Omit<LedgerRow, "id">[];
+
+/** Deletes ledger rows and their summary deltas; R2-M6: `lastActiveDay` follows when a day stops being active. */
+async function removeRows(tx: Tx, accountId: string, rows: LedgerRow[]) {
+  const days = new Set<string>();
+  for (const e of rows) {
+    const k = logical(e);
+    await tx.proGameEvent.delete({ where: { id: e.id } });
+    if (k in XP_RULES) await applyDelta(tx, accountId, e.day, dayDelta(k, e.xp, e.quality, k === "apply_cv"), -1);
+    days.add(e.day);
+  }
+  const st = await tx.proGameState.findUnique({ where: { accountId }, select: { lastActiveDay: true } });
+  if (st?.lastActiveDay && days.has(st.lastActiveDay)) {
+    const recent = await tx.proGameDaily.findMany({ where: { accountId, day: { lte: st.lastActiveDay } }, orderBy: { day: "desc" }, take: 60 });
+    const last = recent.map(toRow).find((r) => isActiveDay(r))?.day ?? null;
+    if (last !== st.lastActiveDay) await tx.proGameState.update({ where: { accountId }, data: { lastActiveDay: last } });
+  }
+}
+
 /** Undo of a board move: removes every ledger row that move produced and its summary delta. */
 export async function gameRevokeBySrc(accountId: string, src: string) {
-  await accountTransaction(accountId, async (tx) => {
-    const rows = await tx.proGameEvent.findMany({ where: { accountId, src } });
-    for (const e of rows) {
-      const k = logical(e);
-      await tx.proGameEvent.delete({ where: { id: e.id } });
-      await applyDelta(tx, accountId, e.day, dayDelta(k, e.xp, e.quality, k === "apply_cv"), -1);
-    }
-  });
+  await accountTransaction(accountId, async (tx) => removeRows(tx, accountId, await tx.proGameEvent.findMany({ where: { accountId, src } })));
 }
 
 /** Removes one ledger row by kind + reference (follow-up undo). */
@@ -345,10 +394,35 @@ export async function gameRevoke(accountId: string, kind: string, ref: string): 
   return accountTransaction(accountId, async (tx) => {
     const e = await tx.proGameEvent.findUnique({ where: { accountId_kind_ref: { accountId, kind, ref } } });
     if (!e) return false;
-    const k = logical(e);
-    await tx.proGameEvent.delete({ where: { id: e.id } });
-    await applyDelta(tx, accountId, e.day, dayDelta(k, e.xp, e.quality, k === "apply_cv"), -1);
+    await removeRows(tx, accountId, [e]);
     return true;
+  });
+}
+
+/**
+ * R2-I2: deleting an application reverses everything it gave (XP, goal count, mission progress): the rows that point at
+ * it (application, stages, save, follow-ups) and the status rows of its history events. Milestones already shown stay.
+ * Returns the removed rows for the delete's undo token.
+ */
+export async function gameRevokeApp(accountId: string, appId: string, eventIds: string[]): Promise<GameRows> {
+  return accountTransaction(accountId, async (tx) => {
+    const rows = await tx.proGameEvent.findMany({
+      where: { accountId, OR: [{ ref: appId }, { ref: { startsWith: `${appId}:` } }, ...(eventIds.length ? [{ src: { in: eventIds } }] : [])], kind: { notIn: ["active_day", "freeze_used", "goal_met", "chest_reward", "missions"] } },
+    });
+    await removeRows(tx, accountId, rows);
+    return rows.map(({ kind, ref, day, xp, quality, tier, src }) => ({ kind, ref, day, xp, quality, tier, src }));
+  });
+}
+
+/** "Desfazer" after deleting: puts the removed rows (and their summary deltas) back, once. */
+export async function gameRestoreRows(accountId: string, rows: GameRows) {
+  if (!rows.length) return;
+  await accountTransaction(accountId, async (tx) => {
+    for (const e of rows) {
+      const added = await tx.proGameEvent.createMany({ data: [{ accountId, ...e }], skipDuplicates: true });
+      const k = logical(e);
+      if (added.count && k in XP_RULES) await applyDelta(tx, accountId, e.day, dayDelta(k, e.xp, e.quality, k === "apply_cv"), 1);
+    }
   });
 }
 
@@ -374,20 +448,23 @@ export async function gameOnMove(ctx: RecordCtx, app: { id: string; createdAt: D
       return;
     }
   }
-  const real = stageSignals(app, now);
+  // R2-I1: stage XP (and its milestones) only after the application was confirmed as applied (a quality "apply" row), with
+  // real signals, and at most 3 stage events a day across interview, offer and rejection (atomic). R2-I3: imported rows
+  // never have that row, so they never give stage XP.
+  const applied = !!(await appDb().proGameEvent.findFirst({ where: { accountId, kind: "apply", ref: app.id, quality: 1 }, select: { id: true } }));
+  const real = applied && stageSignals(app, now);
+  const cap = { kinds: ["interview", "offer", "rejection"], max: STAGE_EVENTS_PER_DAY };
   if ((to === "INTERVIEW" || to === "TEST") && real) {
     const s = stageXp("interview", false);
-    if (await gameRecord({ kind: "interview", ref: app.id, xp: s.xp, quality: s.quality, src: eventId, milestones: ["first-interview"] }, c)) return;
+    if (await gameRecord({ kind: "interview", ref: app.id, xp: s.xp, quality: s.quality, src: eventId, milestones: ["first-interview"], cap }, c)) return;
   }
   if (to === "OFFER" && real) {
     const had = !!(await appDb().proGameEvent.findUnique({ where: { accountId_kind_ref: { accountId, kind: "interview", ref: app.id } }, select: { id: true } }));
     const s = stageXp("offer", had);
-    if (await gameRecord({ kind: "offer", ref: app.id, xp: s.xp, quality: s.quality, src: eventId, milestones: ["first-offer"] }, c)) return;
+    if (await gameRecord({ kind: "offer", ref: app.id, xp: s.xp, quality: s.quality, src: eventId, milestones: ["first-offer"], cap }, c)) return;
   }
   if (to === "REJECTED" && real) {
-    const today = dayIn(tzOf(ctx.account), now);
-    const row = await appDb().proGameDaily.findUnique({ where: { accountId_day: { accountId, day: today } }, select: { rejections: true } });
-    if ((row?.rejections ?? 0) < REJECTIONS_PER_DAY && (await gameRecord({ kind: "rejection", ref: app.id, xp: XP_RULES.rejection.xp, quality: 1, src: eventId }, c))) return;
+    if (await gameRecord({ kind: "rejection", ref: app.id, xp: XP_RULES.rejection.xp, quality: 1, src: eventId, cap }, c)) return;
   }
   if (to === "SAVED" && from == null) {
     await gameRecord({ kind: "save", ref: app.id, xp: XP_RULES.save.xp, quality: 0, src: eventId }, c);
@@ -403,15 +480,22 @@ export async function gameOnMove(ctx: RecordCtx, app: { id: string; createdAt: D
 export async function gameConfirmApply(ctx: RecordCtx, appId: string, eventId: string) {
   if (!(await gameSwitchOn(ctx.account, ctx.settings))) return;
   const accountId = ctx.account.id;
-  await accountTransaction(accountId, async (tx) => {
+  const done = await accountTransaction(accountId, async (tx) => {
     const e = await tx.proGameEvent.findUnique({ where: { accountId_kind_ref: { accountId, kind: "apply", ref: appId } } });
-    if (!e || e.src !== eventId || e.xp !== 0) return;
+    if (!e || e.src !== eventId || e.xp !== 0) return null;
     const before = dayDelta("apply_bulk", 0, 0);
     const after = dayDelta("apply_confirmed", XP_RULES.apply_confirmed.xp, 1);
     await tx.proGameEvent.update({ where: { id: e.id }, data: { xp: XP_RULES.apply_confirmed.xp, quality: 1, tier: "quality" } });
     await applyDelta(tx, accountId, e.day, before, -1);
-    await applyDelta(tx, accountId, e.day, after, 1);
+    return { day: e.day, row: toRow(await applyDelta(tx, accountId, e.day, after, 1)) };
   });
+  // R2-I4: the same goal-met path as every other source (goal record, "4 semanas", weekly reward).
+  if (done) await afterRecord(ctx.account, done.day, "apply_confirmed", done.row, false, ctx).catch(() => undefined);
+}
+
+/** R2-I3: a follow-up gives XP only on an application confirmed as applied here (imported history gives none). */
+export async function followupQuality(accountId: string, appId: string): Promise<boolean> {
+  return !!(await appDb().proGameEvent.findFirst({ where: { accountId, kind: "apply", ref: appId, quality: 1 }, select: { id: true } }));
 }
 
 /** I3: whether a follow-up may be logged now on this application. */
@@ -432,7 +516,12 @@ export async function gameCvEdit(account: Account, changed: boolean) {
 export async function recordJobView(account: Account, slug: string, now = new Date()) {
   if (typeof slug !== "string" || !slug) return;
   const day = dayIn(tzOf(account), now);
-  await gameRecord({ kind: "view", ref: `${day}:${slug}`, xp: XP_RULES.view.xp, quality: 0 }, { account, now });
+  const r = await gameRecord({ kind: "view", ref: `${day}:${slug}`, xp: XP_RULES.view.xp, quality: 0 }, { account, now });
+  // R2-M5: the top bar refreshes when the views make today's task done (at most once a day).
+  if (r && (r.firstActiveToday || r.row.views === 3)) {
+    const { revalidatePath } = await import("next/cache");
+    revalidatePath("/[locale]/app", "layout");
+  }
 }
 
 /**
@@ -453,31 +542,38 @@ export async function grantChestReward(accountId: string, week: Day, today: Day,
   return true;
 }
 
-/** Pops the next milestone to celebrate (M4: one per visit, the rest on the next visits). */
-export async function popMilestone(account: Account & { uiTips?: unknown }): Promise<MilestoneKey | null> {
+/** The next milestone to celebrate, left in the queue until the dialog is acknowledged (R2-M4). */
+export async function peekMilestone(account: Account): Promise<MilestoneKey | null> {
+  const st = await appDb().proGameState.findUnique({ where: { accountId: account.id }, select: { celebrate: true, hidden: true } });
+  if (!st || st.hidden) return null;
+  return readQueue(st.celebrate)[0] ?? null;
+}
+
+/** The dialog was closed or acknowledged: that milestone leaves the queue (the next one shows on the next visit). */
+export async function ackMilestone(account: Account, key: MilestoneKey): Promise<boolean> {
   return accountTransaction(account.id, async (tx) => {
-    const st = await tx.proGameState.findUnique({ where: { accountId: account.id }, select: { celebrate: true, hidden: true } });
-    if (!st || st.hidden) return null;
-    const q = readQueue(st.celebrate);
-    if (!q.length) return null;
-    const [next, ...rest] = q;
-    await tx.proGameState.update({ where: { accountId: account.id }, data: { celebrate: rest } });
-    return next!;
+    const st = await tx.proGameState.findUnique({ where: { accountId: account.id }, select: { celebrate: true } });
+    const q = readQueue(st?.celebrate);
+    if (!q.includes(key)) return false;
+    await tx.proGameState.update({ where: { accountId: account.id }, data: { celebrate: q.filter((k) => k !== key) } });
+    return true;
   });
 }
 
 /** Pauses: "Estou de pausa" or hidden in Definições (M6). */
-export async function gameSetPause(account: Account, on: boolean, kind: "pause" | "hidden", now = new Date()) {
+export async function gameSetPause(account: Account, on: boolean, kind: "pause" | "hidden", now = new Date()): Promise<"ok" | "limit"> {
   const today = dayIn(tzOf(account), now);
   const st = await ensureState(account.id, today, []);
-  const { togglePause } = await import("./engine");
-  await appDb().proGameState.update({ where: { accountId: account.id }, data: { pauses: togglePause(readPauses(st.pauses), now, on, kind), ...(kind === "hidden" ? { hidden: on } : {}) } });
+  const pauses = readPauses(st.pauses);
+  // R2-I5: at most 8 paused weeks in 12 months for "Estou de pausa" (hiding the game is always allowed).
+  if (on && kind === "pause" && !pauseAllowed(pauses, now)) return "limit";
+  await appDb().proGameState.update({ where: { accountId: account.id }, data: { pauses: togglePause(pauses, now, on, kind), ...(kind === "hidden" ? { hidden: on } : {}) } });
+  return "ok";
 }
 
 export async function gameSetGoal(account: Account, goal: number) {
   const today = dayIn(tzOf(account), new Date());
   const st = await ensureState(account.id, today, []);
-  const { withGoal } = await import("./engine");
   const g = clampGoal(goal);
   await appDb().proGameState.update({ where: { accountId: account.id }, data: { weeklyGoal: g, goalHistory: withGoal(readGoalHistory(st.goalHistory), weekOf(today), g) } });
   return g;
@@ -493,15 +589,32 @@ export async function gameSetPrefs(account: Account, data: { sound?: boolean; re
  * The daily reminder in the bell (I6): reads only the state row; at most one a day, from the chosen hour, only while
  * today's task is not done (`lastActiveDay`), never paused or hidden, stops after 3 days with no activity.
  */
-export async function maybeSendReminder(account: Account, text: { title: string; lines: string[] }, href: string, now = new Date()): Promise<boolean> {
+export async function maybeSendReminder(account: Account, text: { title: string; lines: string[]; back?: { title: string; body: string } }, href: string, now = new Date()): Promise<boolean> {
   if (!(await gameSwitchOn(account))) return false;
   const st = await appDb().proGameState.findUnique({ where: { accountId: account.id }, select: { hidden: true, reminderHour: true, reminderDay: true, reminderMisses: true, lastActiveDay: true, pauses: true } });
-  if (!st || st.hidden || st.reminderHour == null) return false;
+  if (!st || st.hidden) return false;
+  // R2-I5: a pause ends by itself after 4 weeks, with a friendly note in the bell (once: the claim closes it).
+  const pauses = readPauses(st.pauses);
+  const expired = expiredPause(pauses, now);
+  if (expired) {
+    const closedNow = await accountTransaction(account.id, async (tx) => {
+      const cur = readPauses((await tx.proGameState.findUnique({ where: { accountId: account.id }, select: { pauses: true } }))?.pauses);
+      const open = expiredPause(cur, now);
+      if (!open) return null;
+      await tx.proGameState.update({ where: { accountId: account.id }, data: { pauses: cur.map((p) => (p.from === open.from && p.to == null ? { ...p, to: new Date(Date.parse(p.from) + PAUSE_MAX_DAYS * 86_400_000).toISOString() } : p)) } });
+      return open;
+    });
+    if (closedNow && text.back && (closedNow.kind ?? "pause") === "pause") {
+      const { notify } = await import("@/lib/app/notifications");
+      await notify(account.id, "STREAK", text.back.title, { body: text.back.body, href });
+    }
+  }
+  if (st.reminderHour == null) return false;
   const tz = tzOf(account);
   const today = dayIn(tz, now);
   const hour = hourIn(tz, now);
   if (st.reminderDay === today || hour < st.reminderHour || st.lastActiveDay === today) return false;
-  const d = reminderDecision({ today, hour, reminderHour: st.reminderHour, reminderDay: st.reminderDay as Day | null, misses: st.reminderMisses, lastActiveDay: st.lastActiveDay as Day | null, paused: pausedNow(readPauses(st.pauses)), hidden: st.hidden });
+  const d = reminderDecision({ today, hour, reminderHour: st.reminderHour, reminderDay: st.reminderDay as Day | null, misses: st.reminderMisses, lastActiveDay: st.lastActiveDay as Day | null, paused: pausedNow(pauses, now), hidden: st.hidden });
   if (!d.send) {
     if (d.misses !== st.reminderMisses) await appDb().proGameState.updateMany({ where: { accountId: account.id }, data: { reminderMisses: d.misses } });
     return false;

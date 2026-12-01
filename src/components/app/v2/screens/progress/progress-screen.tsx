@@ -17,17 +17,14 @@ import { fmtDate } from "@/lib/app/format";
 import { fillGame, pluralGame } from "@/lib/app/copy-gamification";
 import type { MilestoneKey } from "@/lib/app/gamification/engine";
 import type { GameData } from "@/lib/app/gamification/service";
-import { gameCopy, Missions, PauseControl, RejectionCard, WeekGoal } from "./game-parts";
+import { coachLine, gameCopy, Missions, PauseControl, RejectionCard, WeekGoal } from "./game-parts";
 import { GameMilestone } from "./game-milestones";
-import type { MascotPose } from "@/components/app/v2/ui/mascot";
 
 /**
  * Progresso (APP-554): the journey path (perfil → primeiras candidaturas → entrevista → oferta → primeiro pagamento),
  * the daily streak with freezes and its calendar, the weekly goal, today's missions, the level and the milestones, each
  * with a useful tip. A milestone reached now plays the existing Celebrate (decided by the server) and its path node pops.
  */
-const MOOD_POSE: Record<GameData["mood"], MascotPose> = { pause: "dormir", console: "consolar", streak: "chama", start: "acenar" };
-
 export function ProgressScreen({ game, locale, links }: { game: GameData; locale: string; links: { settings: string; applications: string; base: string } }) {
   const c = gameCopy(locale);
   const [justUnlocked, setJustUnlocked] = React.useState<MilestoneKey | null>(null);
@@ -60,8 +57,8 @@ export function ProgressScreen({ game, locale, links }: { game: GameData; locale
       <GameMilestone locale={locale} base={links.base} sound={game.prefs.sound} pending={game.pending} onShown={setJustUnlocked} />
       {!game.fresh && (
         <div className="v2-coach v2-coach--top">
-          <Mascot pose={MOOD_POSE[game.mood]} size="coach" />
-          <p className="v2-body v2-coach-text">{c.progress.coach[game.mood]}</p>
+          <Mascot pose={coachLine(game, locale).pose} size="coach" />
+          <p className="v2-body v2-coach-text">{coachLine(game, locale).text}</p>
         </div>
       )}
       {game.fresh && (

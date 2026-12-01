@@ -6,13 +6,14 @@ import { currentAccess } from "@/lib/app/entitlements-server";
 import { snoozeUntil } from "@/lib/app/applications";
 import { signUndo, verifyUndo } from "@/lib/app/undo-token";
 import { dayIn, XP_RULES, type MilestoneKey } from "@/lib/app/gamification/engine";
-import { followupEligible, gameRecord, gameRevoke, gameSetGoal, gameSetPause, gameSetPrefs, gameSwitchOn, popMilestone } from "@/lib/app/gamification/service";
+import { ackMilestone, followupEligible, followupQuality, gameRecord, gameRevoke, gameSetGoal, gameSetPause, gameSetPrefs, gameSwitchOn, peekMilestone } from "@/lib/app/gamification/service";
+import { isMilestone } from "@/lib/app/gamification/engine";
 
 /**
  * APP-554 · gamification actions. Every action: signed in and the game switch on for this account (M2: nothing is
  * written with the switch off); writes also refuse read-only accounts. Numbers always come from the server.
  */
-type Err = { ok: false; error: "signed_out" | "off" | "forbidden" | "invalid" | "not_found" | "not_due" };
+type Err = { ok: false; error: "signed_out" | "off" | "forbidden" | "invalid" | "not_found" | "not_due" | "pause_limit" };
 
 async function writer() {
   const { account, ent } = await currentAccess();
@@ -24,15 +25,22 @@ async function writer() {
 const isErr = (x: object): x is Err => "ok" in x;
 const refresh = () => revalidatePath("/[locale]/app", "layout");
 
-/** The next milestone to celebrate (M4: one per visit; the server decides and remembers). */
+/** The next milestone to celebrate (M4: one per visit). It stays queued until the dialog is acknowledged (R2-M4). */
 export async function claimGameMilestone(): Promise<MilestoneKey | null> {
   const { account, ent } = await currentAccess();
   if (!account || ent.readOnly || !(await gameSwitchOn(account))) return null;
   try {
-    return await popMilestone(account);
+    return await peekMilestone(account);
   } catch {
     return null;
   }
+}
+
+/** The milestone dialog was closed (Continuar, the action, Esc or ✕): it leaves the queue. */
+export async function ackGameMilestone(key: unknown): Promise<{ ok: boolean }> {
+  const { account, ent } = await currentAccess();
+  if (!account || ent.readOnly || !isMilestone(key) || !(await gameSwitchOn(account))) return { ok: false };
+  return { ok: await ackMilestone(account, key).catch(() => false) };
 }
 
 export async function setWeeklyGoal(goal: unknown): Promise<{ ok: true; goal: number } | Err> {
@@ -49,7 +57,7 @@ export async function setGamePause(on: unknown): Promise<{ ok: true; paused: boo
   const w = await writer();
   if (isErr(w)) return w;
   if (typeof on !== "boolean") return { ok: false, error: "invalid" };
-  await gameSetPause(w.account, on, "pause");
+  if ((await gameSetPause(w.account, on, "pause")) === "limit") return { ok: false, error: "pause_limit" };
   refresh();
   return { ok: true, paused: on };
 }
@@ -86,7 +94,9 @@ export async function logFollowup(id: unknown): Promise<{ ok: true; undo: string
   if (!(await followupEligible(w.account, row))) return { ok: false, error: "not_due" };
   const day = dayIn(w.account.timezone || "Europe/Lisbon", new Date());
   const ref = `${row.id}:${day}`;
-  if (!(await gameRecord({ kind: "followup", ref, xp: XP_RULES.followup.xp, quality: 1 }, { account: w.account, granted: w.ent.granted }))) return { ok: false, error: "not_due" };
+  // R2-I3: XP and the goal only on an application confirmed as applied here; imported history still counts as activity.
+  const q = await followupQuality(w.account.id, row.id);
+  if (!(await gameRecord({ kind: "followup", ref, xp: q ? XP_RULES.followup.xp : 0, quality: q ? 1 : 0 }, { account: w.account, granted: w.ent.granted }))) return { ok: false, error: "not_due" };
   if (row.status === "APPLIED") await appDb().proApplication.update({ where: { id: row.id }, data: { remindAt: snoozeUntil(new Date()), remindSentAt: null } });
   refresh();
   const undo = signUndo<FollowUndo>("game-followup", w.account.id, { id: row.id, ref, remindAt: row.remindAt?.toISOString() ?? null, remindSentAt: row.remindSentAt?.toISOString() ?? null });

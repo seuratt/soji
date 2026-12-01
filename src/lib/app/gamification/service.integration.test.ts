@@ -20,8 +20,9 @@ vi.mock("@/lib/app/entitlements-server", () => ({
 }));
 
 import { prisma } from "@/lib/prisma";
-import { followupEligible, fullWeekRewardEligible, gameConfirmApply, gameOnMove, gameRecord, gameRevokeBySrc, gameView, grantChestReward } from "./service";
-import { claimGameMilestone } from "@/app/actions/app-gamification";
+import { followupEligible, followupQuality, fullWeekRewardEligible, gameConfirmApply, gameOnMove, gameRecord, gameRestoreRows, gameRevoke, gameRevokeApp, gameRevokeBySrc, gameSetGoal, gameView, grantChestReward } from "./service";
+import { ackGameMilestone, claimGameMilestone } from "@/app/actions/app-gamification";
+import { extraPrepCredits } from "@/lib/app/job-prep/service";
 import { dayIn } from "./engine";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
@@ -53,6 +54,9 @@ describe.skipIf(!run)("APP-554 gamification (fix 1) in local MySQL", () => {
       await prisma.proApplicationEvent.deleteMany({ where: { applicationId: { in: apps.map((a) => a.id) } } });
       await prisma.proApplication.deleteMany({ where: { accountId: id } });
       await prisma.cvVersion.deleteMany({ where: { accountId: id } });
+      await prisma.proProfile.deleteMany({ where: { accountId: id } });
+      await prisma.jobPrep.deleteMany({ where: { accountId: id } });
+      await prisma.appNotification.deleteMany({ where: { accountId: id } });
       for (const t of ["proGameEvent", "proGameDaily", "proGameState", "proCredit"] as const) await (prisma[t] as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { accountId: id } });
       await prisma.academyLearner.deleteMany({ where: { id } });
     }
@@ -79,30 +83,129 @@ describe.skipIf(!run)("APP-554 gamification (fix 1) in local MySQL", () => {
     expect(await claimGameMilestone()).toBeNull();
   });
 
-  it("I1: fake applications give no stage XP; real ones give it once (highest stage); max 3 rejections a day", async () => {
+  const applyQ = async (a: { id: string; email: string; timezone: string; plan: string; stripeSubId: string | null }, x: { id: string; createdAt: Date; listingOpenedAt: Date | null; jobSlug: string | null; cvVersionId: string | null; cvChoice: string | null }) => {
+    const e = await ev(x.id, "SAVED", "APPLIED");
+    await gameOnMove({ account: a }, x, "SAVED", "APPLIED", e.id);
+    await gameConfirmApply({ account: a }, x.id, e.id);
+  };
+
+  it("R2-I1: no stage XP without a confirmed application; highest stage once; max 3 stage events a day (atomic)", async () => {
     const a = await mk("i1");
-    const fake = await app(a.id, { ageDays: 0 });
-    const e1 = await ev(fake.id, "SAVED", "REJECTED");
-    await gameOnMove({ account: a }, fake, "SAVED", "REJECTED", e1.id);
-    expect(await goal(a.id)).toBe(0);
-    expect(await prisma.proGameEvent.count({ where: { accountId: a.id, kind: "rejection" } })).toBe(0);
-    // Real: job link, created 3 days ago. Interview then offer = 50 XP, 1 for the goal.
+    await gameSetGoal(a, 30);
+    // Saved real job, 2 days old, moved straight to Entrevista: nothing.
+    const saved = await app(a.id, { jobSlug: "job-s", ageDays: 2 });
+    const s1 = await ev(saved.id, "SAVED", "INTERVIEW");
+    await gameOnMove({ account: a }, saved, "SAVED", "INTERVIEW", s1.id);
+    expect(await prisma.proGameEvent.count({ where: { accountId: a.id, kind: "interview" } })).toBe(0);
+    // Confirmed application: interview then offer = 50 XP in all, 1 for the goal (plus 1 for the application).
     const real = await app(a.id, { jobSlug: "job-1", ageDays: 3 });
+    await applyQ(a, real);
     const i = await ev(real.id, "APPLIED", "INTERVIEW");
     await gameOnMove({ account: a }, real, "APPLIED", "INTERVIEW", i.id);
     const o = await ev(real.id, "INTERVIEW", "OFFER");
     await gameOnMove({ account: a }, real, "INTERVIEW", "OFFER", o.id);
     const ledger = await prisma.proGameEvent.findMany({ where: { accountId: a.id, kind: { in: ["interview", "offer"] } } });
     expect(ledger.reduce((s, e) => s + e.xp, 0)).toBe(50);
-    expect(await goal(a.id)).toBe(1);
-    // 4 real rejections the same day: only 3 count.
+    expect(await goal(a.id)).toBe(2);
+    // 4 confirmed applications rejected in parallel: the daily cap (3 stage events in all, 2 already used) lets 1 in.
+    const apps = [];
     for (let k = 0; k < 4; k++) {
       const r = await app(a.id, { jobSlug: `job-r${k}`, ageDays: 2 });
+      await applyQ(a, r);
+      apps.push(r);
+    }
+    await Promise.all(apps.map(async (r) => {
       const e = await ev(r.id, "APPLIED", "REJECTED");
       await gameOnMove({ account: a }, r, "APPLIED", "REJECTED", e.id);
-    }
-    expect(await prisma.proGameEvent.count({ where: { accountId: a.id, kind: "rejection" } })).toBe(3);
-    expect(await goal(a.id)).toBe(4);
+    }));
+    expect(await prisma.proGameEvent.count({ where: { accountId: a.id, kind: { in: ["interview", "offer", "rejection"] } } })).toBe(3);
+  });
+
+  it("R2-I2: deleting an application reverses its XP, goal count and missions; undo puts them back", async () => {
+    const a = await mk("i2del");
+    const v = await prisma.cvVersion.create({ data: { accountId: a.id, label: "CV", source: "BASE", locale: "pt", doc: {} } });
+    const x = await app(a.id, { cvVersionId: v.id });
+    const c = await ev(x.id, null, "SAVED");
+    await gameOnMove({ account: a }, x, null, "SAVED", c.id);
+    const e = await ev(x.id, "SAVED", "APPLIED");
+    await gameOnMove({ account: a }, x, "SAVED", "APPLIED", e.id);
+    expect(await goal(a.id)).toBe(1);
+    const day = await prisma.proGameDaily.findFirstOrThrow({ where: { accountId: a.id } });
+    expect(day.applyCv).toBe(1);
+    const rows = await gameRevokeApp(a.id, x.id, [c.id, e.id]);
+    expect(await goal(a.id)).toBe(0);
+    expect(await xp(a.id)).toBe(0);
+    expect((await prisma.proGameDaily.findFirstOrThrow({ where: { accountId: a.id } })).applyCv).toBe(0);
+    await gameRestoreRows(a.id, rows);
+    expect(await goal(a.id)).toBe(1);
+    await gameRestoreRows(a.id, rows);
+    expect(await goal(a.id)).toBe(1);
+  });
+
+  it("R2-I3: imported history gives no XP for follow-ups and no stage XP", async () => {
+    const a = await mk("i3imp");
+    const imp = await prisma.proApplication.create({ data: { accountId: a.id, title: "Old", status: "NO_REPLY", source: "MANUAL", appliedAt: new Date(Date.now() - 60 * DAY), createdAt: new Date(Date.now() - 2 * DAY) } });
+    expect(await followupQuality(a.id, imp.id)).toBe(false);
+    const e = await ev(imp.id, "NO_REPLY", "INTERVIEW");
+    await gameOnMove({ account: a }, imp, "NO_REPLY", "INTERVIEW", e.id);
+    expect(await xp(a.id)).toBe(2); // only the status move (low XP)
+    expect(await goal(a.id)).toBe(0);
+  });
+
+  it("R2-I4: the weekly goal is met by every source through one path (goal record written)", async () => {
+    const met = async (accountId: string) => prisma.proGameEvent.count({ where: { accountId, kind: "goal_met" } });
+    // Board move with a CV.
+    const a1 = await mk("g1");
+    await gameSetGoal(a1, 1);
+    const v = await prisma.cvVersion.create({ data: { accountId: a1.id, label: "CV", source: "BASE", locale: "pt", doc: {} } });
+    const x1 = await app(a1.id, { cvVersionId: v.id });
+    const e1 = await ev(x1.id, "SAVED", "APPLIED");
+    await gameOnMove({ account: a1 }, x1, "SAVED", "APPLIED", e1.id);
+    expect(await met(a1.id)).toBe(1);
+    // "Sim, candidatei-me".
+    const a2 = await mk("g2");
+    await gameSetGoal(a2, 1);
+    await applyQ(a2, await app(a2.id, { jobSlug: "job-g2", listing: true }));
+    expect(await met(a2.id)).toBe(1);
+    // Follow-up on a confirmed application.
+    const a3 = await mk("g3");
+    await gameSetGoal(a3, 2);
+    await applyQ(a3, await app(a3.id, { jobSlug: "job-g3" }));
+    expect(await met(a3.id)).toBe(0);
+    await gameRecord({ kind: "followup", ref: "x:today", xp: 25, quality: 1 }, { account: a3 });
+    expect(await met(a3.id)).toBe(1);
+    // Wizard suggestion when no goal was chosen (2 for "extra"): one action does not meet it.
+    const a4 = await mk("g4");
+    await prisma.proProfile.create({ data: { accountId: a4.id, goalMain: "extra" } });
+    await applyQ(a4, await app(a4.id, { jobSlug: "job-g4" }));
+    expect(await met(a4.id)).toBe(0);
+    await prisma.proProfile.deleteMany({ where: { accountId: a4.id } });
+  });
+
+  it("R2-M4 and R2-M6: a milestone stays queued until acknowledged; undoing a follow-up moves lastActiveDay back", async () => {
+    const a = await mk("m4");
+    sw.account = a;
+    await gameRecord({ kind: "status", ref: "s1", xp: 2, quality: 0, milestones: ["first-interview"] }, { account: a });
+    expect(await claimGameMilestone()).toBe("first-interview");
+    expect(await claimGameMilestone()).toBe("first-interview");
+    expect(await ackGameMilestone("first-interview")).toEqual({ ok: true });
+    expect(await claimGameMilestone()).toBeNull();
+    const b = await mk("m6");
+    await gameRecord({ kind: "followup", ref: "f:1", xp: 0, quality: 0 }, { account: b });
+    expect((await prisma.proGameState.findUniqueOrThrow({ where: { accountId: b.id } })).lastActiveDay).toBe(dayIn("Europe/Lisbon", new Date()));
+    await gameRevoke(b.id, "followup", "f:1");
+    expect((await prisma.proGameState.findUniqueOrThrow({ where: { accountId: b.id } })).lastActiveDay).toBeNull();
+  });
+
+  it("R2-I6: a failed preparation gives the extra credit back", async () => {
+    const a = await mk("i6");
+    await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: 1, ref: "game:2026-11-30" } });
+    const prep = await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: "job", jobTitle: "Rater", company: "X", versionId: "v", status: "QUEUED", weekOf: new Date("2026-11-30") } });
+    await prisma.proCredit.create({ data: { accountId: a.id, kind: "JOB_PREP", qty: -1, ref: prep.id } });
+    expect(await extraPrepCredits(a.id)).toBe(0);
+    await prisma.jobPrep.update({ where: { id: prep.id }, data: { status: "FAILED" } });
+    expect(await extraPrepCredits(a.id)).toBe(1);
+    await prisma.jobPrep.deleteMany({ where: { accountId: a.id } });
   });
 
   it("I2: CV quality is fixed at confirmation; linking a CV later adds nothing; 'file' needs a file; deleting the CV keeps XP", async () => {

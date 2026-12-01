@@ -51,10 +51,18 @@ export async function jobPrepUsage(accountId: string, ent: Entitlement, now: Dat
  * APP-554 G7: extra AI preparations left from the full-week reward (ProCredit JOB_PREP: +1 granted, -1 used). 0 while
  * the reward switch (`gamification_chest_reward`) is off, so nothing changes until it is turned on.
  */
-export async function extraPrepCredits(accountId: string, db: Pick<Prisma.TransactionClient, "proCredit"> = appDb()): Promise<number> {
+export async function extraPrepCredits(accountId: string, db: Pick<Prisma.TransactionClient, "proCredit" | "jobPrep"> = appDb()): Promise<number> {
   if (!(await getAppSettings()).gamificationChestReward) return 0;
-  const r = await db.proCredit.aggregate({ where: { accountId, kind: "JOB_PREP" }, _sum: { qty: true } });
-  return Math.max(0, r._sum.qty ?? 0);
+  const [granted, spent] = await Promise.all([
+    db.proCredit.aggregate({ where: { accountId, kind: "JOB_PREP", qty: { gt: 0 } }, _sum: { qty: true } }),
+    db.proCredit.findMany({ where: { accountId, kind: "JOB_PREP", qty: { lt: 0 } }, select: { ref: true, qty: true } }),
+  ]);
+  // R2-I6: a spend only counts while its preparation counts (QUEUED/RUNNING/READY). A FAILED preparation gives the credit
+  // back, the same rule as the weekly quota ("Não contou para o teu limite").
+  const refs = spent.map((x) => x.ref).filter((x): x is string => !!x);
+  const counted = refs.length ? new Set((await db.jobPrep.findMany({ where: { id: { in: refs }, status: { in: JOB_PREP_COUNTED } }, select: { id: true } })).map((x) => x.id)) : new Set<string>();
+  const used = spent.reduce((n, x) => n + (x.ref && counted.has(x.ref) ? -x.qty : 0), 0);
+  return Math.max(0, (granted._sum.qty ?? 0) - used);
 }
 
 type JobSource = { title: string; company: string; text: string; tech: boolean; externalUrl: string | null; elig: ReturnType<typeof canApply> | null };

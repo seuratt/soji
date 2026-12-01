@@ -82,8 +82,10 @@ export const XP_RULES: Record<GameKind, { xp: number; tier: Tier }> = {
 };
 /** Most low-value XP per day (seeing, saving, CV edits, status changes). */
 export const LOW_XP_DAILY_CAP = 20;
-/** Most rejections per day that give XP and count for the goal (I1). */
-export const REJECTIONS_PER_DAY = 3;
+/** Most stage events per day (interview, offer and rejection together) that give XP and count for the goal (R2-I1). */
+export const STAGE_EVENTS_PER_DAY = 3;
+/** Kept for readers of round 1: rejections are inside the stage cap. */
+export const REJECTIONS_PER_DAY = STAGE_EVENTS_PER_DAY;
 /** An application must exist this long before an interview, offer or rejection move counts (I1). */
 export const STAGE_MIN_AGE_MS = 24 * 3_600_000;
 
@@ -200,7 +202,37 @@ export function togglePause(pauses: readonly Pause[], now: Date, on: boolean, ki
   if (!on && open) open.to = at;
   return list.filter((p) => p.to == null || Date.parse(p.to) > Date.parse(p.from));
 }
-export const pausedNow = (pauses: readonly Pause[], kind?: "pause" | "hidden") => pauses.some((p) => p.to == null && (!kind || (p.kind ?? "pause") === kind));
+/** R2-I5 (Lead decision, Pedro confirms): a pause lasts at most 4 weeks, then ends by itself. */
+export const PAUSE_MAX_DAYS = 28;
+/** At most 8 paused weeks in any rolling 12 months; after that "Estou de pausa" explains the limit. */
+export const PAUSE_BUDGET_DAYS = 56;
+const PAUSE_MAX_MS = PAUSE_MAX_DAYS * DAY_MS;
+/** When a pause really ends: its own end, or 4 weeks after it started, whichever is first (open ones: now). */
+export function pauseEnd(p: Pause, now: Date): number {
+  const from = Date.parse(p.from);
+  return Math.min(p.to == null ? now.getTime() : Date.parse(p.to), from + PAUSE_MAX_MS);
+}
+export const pausedNow = (pauses: readonly Pause[], now: Date, kind?: "pause" | "hidden") =>
+  pauses.some((p) => p.to == null && (!kind || (p.kind ?? "pause") === kind) && Date.parse(p.from) + PAUSE_MAX_MS > now.getTime());
+/** An open pause that already passed its 4 weeks (the bell closes it with a friendly note). */
+export const expiredPause = (pauses: readonly Pause[], now: Date) => pauses.find((p) => p.to == null && Date.parse(p.from) + PAUSE_MAX_MS <= now.getTime()) ?? null;
+/** Paused days used in the last 365 days (capped periods). */
+export function pauseDaysUsed(pauses: readonly Pause[], now: Date): number {
+  const since = now.getTime() - 365 * DAY_MS;
+  let ms = 0;
+  for (const p of pauses) {
+    const a = Math.max(Date.parse(p.from), since);
+    const b = pauseEnd(p, now);
+    if (b > a) ms += b - a;
+  }
+  return Math.floor(ms / DAY_MS);
+}
+export const pauseAllowed = (pauses: readonly Pause[], now: Date) => pauseDaysUsed(pauses, now) < PAUSE_BUDGET_DAYS;
+/** The last day of an open pause (4 weeks after it started), for "Em pausa até …". */
+export function pauseUntil(pauses: readonly Pause[], now: Date, timeZone: string): Day | null {
+  const open = pauses.find((p) => p.to == null && Date.parse(p.from) + PAUSE_MAX_MS > now.getTime());
+  return open ? dayIn(timeZone, new Date(Date.parse(open.from) + PAUSE_MAX_MS)) : null;
+}
 
 /** Days in [from, to] fully covered by a pause (the whole local day, 00:00 to 24:00, in the account's zone). */
 export function pausedDays(pauses: readonly Pause[], timeZone: string, from: Day, to: Day, now = new Date()): Set<Day> {
@@ -208,7 +240,7 @@ export function pausedDays(pauses: readonly Pause[], timeZone: string, from: Day
   if (!pauses.length || from > to) return out;
   // Merge overlapping / touching periods first so two halves of a day still cover it.
   const spans = pauses
-    .map((p) => [Date.parse(p.from), p.to == null ? now.getTime() : Date.parse(p.to)] as [number, number])
+    .map((p) => [Date.parse(p.from), pauseEnd(p, now)] as [number, number])
     .sort((a, b) => a[0] - b[0]);
   const merged: [number, number][] = [];
   for (const s of spans) {
@@ -309,11 +341,12 @@ export function replay(input: { startedDay: Day; today: Day; rows: ReadonlyMap<D
       }
     }
     if (d === today) break;
-    if (isActiveDay(r)) {
+    if (paused.has(d)) {
+      // R2-I5: a paused day keeps the chain and never adds to it, even with activity.
+      if (isActiveDay(r)) alive = true;
+    } else if (isActiveDay(r)) {
       alive = true;
       run++;
-    } else if (paused.has(d)) {
-      // kept, not counted
     } else if (alive && freezes > 0) {
       freezes--;
       frozen.add(d);

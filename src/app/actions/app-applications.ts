@@ -14,7 +14,7 @@ import { getWorldRole, parseWorldRowSlug, worldRowSlug } from "@/lib/app/world-f
 import { signUndo, verifyUndo } from "@/lib/app/undo-token";
 import { accountToday, eventDateError } from "@/lib/app/date-guards";
 import { eventParts } from "@/lib/app/application-event";
-import { gameOnMove, gameRevokeBySrc } from "@/lib/app/gamification/service";
+import { gameOnMove, gameRestoreRows, gameRevokeApp, gameRevokeBySrc, type GameRows } from "@/lib/app/gamification/service";
 
 /** APP-554 · game hook after a board move; never fails the action. */
 async function gameMove(g: GameCtx, app: Parameters<typeof gameOnMove>[1], from: string | null, to: string, eventId: string) {
@@ -249,7 +249,10 @@ export async function deleteApplication(id: string): Promise<ActionResult> {
   if (isErr(g)) return g;
   const row = await own(g.accountId, id);
   if (!row) return { ok: false, error: "not_found" };
+  const evIds = (await appDb().proApplicationEvent.findMany({ where: { applicationId: id }, select: { id: true } })).map((e) => e.id);
   await appDb().$transaction([appDb().proApplicationEvent.deleteMany({ where: { applicationId: id } }), appDb().proApplication.delete({ where: { id } })]);
+  // APP-554 R2-I2: deleting reverses what the application gave (milestones already shown stay).
+  await gameRevokeApp(g.accountId, id, evIds).catch(() => []);
   return done();
 }
 
@@ -400,7 +403,7 @@ type RowSnapshot = {
   preparedMessage: string | null;
   preparedRate: unknown;
 };
-type DeleteUndo = { row: RowSnapshot; events: { id: string; from: string | null; to: string; at: string }[] };
+type DeleteUndo = { row: RowSnapshot; events: { id: string; from: string | null; to: string; at: string }[]; game?: GameRows };
 
 /** Delete an application and its history (APP-519); the answer's undo token holds both for restoreApplication. */
 export async function removeApplication(id: string): Promise<UndoableResult> {
@@ -410,6 +413,8 @@ export async function removeApplication(id: string): Promise<UndoableResult> {
   if (!row) return { ok: false, error: "not_found" };
   const events = await appDb().proApplicationEvent.findMany({ where: { applicationId: id }, orderBy: { at: "asc" } });
   await appDb().$transaction([appDb().proApplicationEvent.deleteMany({ where: { applicationId: id } }), appDb().proApplication.delete({ where: { id } })]);
+  // APP-554 R2-I2: what the application gave goes with it; the undo token keeps it for "Desfazer".
+  const game = await gameRevokeApp(g.accountId, id, events.map((e) => e.id)).catch(() => [] as GameRows);
   const snap: RowSnapshot = {
     id: row.id,
     jobSlug: row.jobSlug,
@@ -431,7 +436,7 @@ export async function removeApplication(id: string): Promise<UndoableResult> {
     preparedMessage: row.preparedMessage,
     preparedRate: row.preparedRate ?? null,
   };
-  const undo = signUndo<DeleteUndo>("app-delete", g.accountId, { row: snap, events: events.map((e) => ({ id: e.id, from: e.from, to: e.to, at: e.at.toISOString() })) });
+  const undo = signUndo<DeleteUndo>("app-delete", g.accountId, { row: snap, events: events.map((e) => ({ id: e.id, from: e.from, to: e.to, at: e.at.toISOString() })), game });
   revalidatePath("/[locale]/app", "layout");
   return { ok: true, undo };
 }
@@ -482,6 +487,7 @@ export async function restoreApplication(token: string): Promise<RestoreResult> 
     }),
     appDb().proApplicationEvent.createMany({ data: u.events.map((e) => ({ id: e.id, applicationId: r.id, from: e.from, to: e.to, at: date(e.at) ?? new Date() })) }),
   ]);
+  if (u.game?.length) await gameRestoreRows(g.accountId, u.game).catch(() => undefined);
   return done(r.id);
 }
 

@@ -8,14 +8,14 @@ import type { MilestoneKey, MissionKind, RejectionStage } from "./gamification/e
 type Pair = [one: string, many: string];
 export type GameCopy = {
   bar: { streak: Pair; streakZero: string; todayDone: string; todayPending: string; paused: string; xp: string; open: string; frozen: Pair };
-  missions: { title: string; meta: string; names: Record<MissionKind, string>; progress: string; done: string; chestClosed: string; chestOpen: string; chestLabel: string; chestTips: string[]; fullWeek: string; reward: string; coach: [string, string, string, string] };
+  missions: { title: string; meta: string; names: Record<MissionKind, string>; progress: string; done: string; chestClosed: string; chestOpen: string; chestLabel: string; chestTips: string[]; fullWeek: string; reward: string; coach: { zero: string; zeroStreak: string; one: string; oneFirst: string; two: string; done: string } };
   week: { title: string; ring: string; done: string; doneFreeze: string; doneFull: string; choose: string; change: string; suggestion: string; counts: string; dialogTitle: string; dialogLabel: string; dialogHint: string; save: string; cancel: string; saved: string; error: string };
-  streak: { title: string; days: Pair; best: string; freezes: Pair; freezesNone: string; freezesHow: string; pause: string; resume: string; pausedNote: string; pausedToast: string; resumedToast: string; calendar: string; legend: Record<"active" | "frozen" | "paused" | "missed" | "today" | "future", string>; weekRow: string };
-  progress: { title: string; description: string; path: string; pathNow: string; pathState: Record<"done" | "current" | "todo", string>; coach: Record<"pause" | "console" | "streak" | "start", string>; nodes: Record<MilestoneKey, string>; milestones: string; milestonesEmpty: string; reached: string; level: string; levelN: string; xpTotal: string; toNext: string; xpHow: string; xpRules: string[]; settings: string; welcome: string; welcomeTitle: string; openSettings: string };
+  streak: { title: string; days: Pair; best: string; freezes: Pair; freezesNone: string; freezesHow: string; pause: string; resume: string; pausedNote: string; pauseUntil: string; pauseLimit: string; pausedToast: string; resumedToast: string; calendar: string; legend: Record<"active" | "frozen" | "paused" | "missed" | "today" | "future", string>; weekRow: string };
+  progress: { title: string; description: string; path: string; pathNow: string; pathState: Record<"done" | "current" | "todo", string>; coach: Record<"pause" | "console" | "goal" | "start" | "habit" | "week" | "month" | "pending", string>; nodes: Record<MilestoneKey, string>; milestones: string; milestonesEmpty: string; reached: string; level: string; levelN: string; xpTotal: string; toNext: string; xpHow: string; xpRules: string[]; settings: string; welcome: string; welcomeTitle: string; openSettings: string };
   milestone: Record<MilestoneKey, { title: string; tip: string; action: string; href: string }>;
   dialog: { continue: string; label: string };
   rejection: { title: string; body: string; tips: Record<RejectionStage | "general", string>; cta: string };
-  reminder: { title: string; lines: string[] };
+  reminder: { title: string; lines: string[]; back: { title: string; body: string } };
   followup: { action: string; done: string; undone: string; error: string; notDue: string };
   settings: { title: string; show: string; showHint: string; sound: string; soundHint: string; reminder: string; reminderHint: string; off: string; saved: string; error: string; at: string };
   mascot: { coach: string };
@@ -54,7 +54,7 @@ const PT: GameCopy = {
       "Dica: adapta as 3 primeiras linhas do CV a cada vaga.",
       "Dica: guarda as vagas que te interessam e candidata-te no mesmo dia.",
     ],
-    coach: ["Vamos a isto? 3 missões pequenas e o baú é teu.", "Bom começo! Faltam 2 para o baú.", "Falta 1 para o baú de hoje. Vamos?", "Baú aberto! Hoje fizeste a tua parte."],
+    coach: { zero: "Vamos a isto? 3 missões pequenas e o baú é teu.", zeroStreak: "{n} dias seguidos! Hoje: 3 missões pequenas e o baú é teu.", one: "Boa! Faltam 2 para o baú.", oneFirst: "Bom começo! Faltam 2 para o baú.", two: "Falta 1 para o baú de hoje. Vamos?", done: "Baú aberto! Hoje fizeste a tua parte." },
   },
   week: {
     title: "Meta da semana",
@@ -84,6 +84,8 @@ const PT: GameCopy = {
     pause: "Estou de pausa",
     resume: "Voltar da pausa",
     pausedNote: "Em pausa: a sequência e a meta ficam congeladas até voltares.",
+    pauseUntil: "Em pausa até {date}. Uma pausa dura no máximo 4 semanas.",
+    pauseLimit: "Já usaste 8 semanas de pausa nos últimos 12 meses. Volta a ficar disponível mais tarde.",
     pausedToast: "Pausa ligada. Nada se perde enquanto descansas.",
     resumedToast: "Que bom ver-te de volta. A sequência continua de onde ficou.",
     calendar: "Calendário da sequência",
@@ -96,14 +98,14 @@ const PT: GameCopy = {
     path: "O teu percurso",
     pathNow: "Próximo passo: {node}",
     pathState: { done: "feito", current: "próximo passo", todo: "por alcançar" },
-    coach: { pause: "Estás de pausa. Descansa, eu guardo a tua sequência.", console: "Uma rejeição dói, mas registá-la já é avançar. Estou contigo.", streak: "Estás a criar o hábito. Uma tarefa pequena por dia chega.", start: "Uma tarefa de 2 minutos hoje e começamos a tua sequência." },
+    coach: { pause: "Estás de pausa. Descansa, eu guardo a tua sequência.", console: "Uma rejeição dói, mas registá-la já é avançar. Estou contigo.", goal: "Meta da semana cumprida. Que ritmo!", start: "Uma tarefa de 2 minutos hoje e começamos a tua sequência.", habit: "Estás a criar o hábito.", week: "Uma semana inteira! O ritmo já é teu.", month: "Isto já é um hábito. Orgulho!", pending: "A tarefa de hoje ainda está à tua espera." },
     nodes: {
       "profile-complete": "Perfil completo",
       "first-application": "Primeiras candidaturas",
       "first-interview": "Entrevista",
       "first-offer": "Oferta",
       "first-payment": "Primeiro pagamento",
-      "weeks-4": "4 semanas seguidas",
+      "weeks-4": "4 semanas com a meta cumprida",
     },
     milestones: "Marcos",
     milestonesEmpty: "Os marcos aparecem aqui à medida que avanças.",
@@ -131,7 +133,7 @@ const PT: GameCopy = {
     "first-interview": { title: "Primeira entrevista!", tip: "Dica: prepara 3 exemplos concretos do teu trabalho e uma pergunta para fazeres no fim.", action: "Preparar entrevista", href: "/interview" },
     "first-offer": { title: "Primeira oferta!", tip: "Dica: antes de aceitar, confirma por escrito o valor, a forma de pagamento e as horas.", action: "Ver candidaturas", href: "/applications" },
     "first-payment": { title: "Primeiro pagamento!", tip: "Dica: regista cada pagamento em Dinheiro para veres o teu valor por hora real.", action: "Abrir Dinheiro", href: "/finance" },
-    "weeks-4": { title: "4 semanas seguidas!", tip: "Constância é o que mais leva a entrevistas. Mantém a meta ou sobe-a em 1.", action: "Ver Progresso", href: "/progress" },
+    "weeks-4": { title: "4 semanas com a meta cumprida!", tip: "Constância é o que mais leva a entrevistas. Mantém a meta ou sobe-a em 1.", action: "Ver Progresso", href: "/progress" },
   },
   dialog: { continue: "Continuar", label: "Marco alcançado" },
   rejection: {
@@ -147,6 +149,7 @@ const PT: GameCopy = {
   },
   reminder: {
     title: "A tua tarefa de hoje",
+    back: { title: "Bem-vindo de volta!", body: "A tua pausa terminou e a sequência continua de onde ficou. Uma tarefa pequena hoje?" },
     lines: [
       "2 minutos chegam: vê 3 vagas e já está.",
       "O teu CV pediu-me para te dizer olá. Talvez um retoque?",
@@ -205,7 +208,7 @@ const EN: GameCopy = {
       "Tip: fit the first 3 lines of your CV to each role.",
       "Tip: save roles you like and apply the same day.",
     ],
-    coach: ["Shall we? 3 small missions and the chest is yours.", "Good start! 2 more for the chest.", "1 more for today's chest. Shall we?", "Chest open! You did your part today."],
+    coach: { zero: "Shall we? 3 small missions and the chest is yours.", zeroStreak: "{n} days in a row! Today: 3 small missions and the chest is yours.", one: "Nice! 2 more for the chest.", oneFirst: "Good start! 2 more for the chest.", two: "1 more for today's chest. Shall we?", done: "Chest open! You did your part today." },
   },
   week: {
     title: "Weekly goal",
@@ -235,6 +238,8 @@ const EN: GameCopy = {
     pause: "I'm taking a break",
     resume: "End the break",
     pausedNote: "On a break: the streak and the goal stay frozen until you come back.",
+    pauseUntil: "On a break until {date}. A break lasts 4 weeks at most.",
+    pauseLimit: "You've used 8 weeks of breaks in the last 12 months. It becomes available again later.",
     pausedToast: "Break on. Nothing is lost while you rest.",
     resumedToast: "Welcome back. The streak carries on where it was.",
     calendar: "Streak calendar",
@@ -247,14 +252,14 @@ const EN: GameCopy = {
     path: "Your journey",
     pathNow: "Next step: {node}",
     pathState: { done: "done", current: "next step", todo: "to reach" },
-    coach: { pause: "You're on a break. Rest, I'll keep your streak.", console: "A rejection stings, but logging it is moving forward. I'm with you.", streak: "You're building the habit. One small task a day is enough.", start: "One 2-minute task today and your streak begins." },
+    coach: { pause: "You're on a break. Rest, I'll keep your streak.", console: "A rejection stings, but logging it is moving forward. I'm with you.", goal: "Weekly goal met. What a pace!", start: "One 2-minute task today and your streak begins.", habit: "You're building the habit.", week: "A whole week! The pace is yours now.", month: "This is a habit now. Proud of you!", pending: "Today's task is still waiting for you." },
     nodes: {
       "profile-complete": "Profile complete",
       "first-application": "First applications",
       "first-interview": "Interview",
       "first-offer": "Offer",
       "first-payment": "First payment",
-      "weeks-4": "4 weeks in a row",
+      "weeks-4": "4 weeks with the goal met",
     },
     milestones: "Milestones",
     milestonesEmpty: "Milestones show up here as you go.",
@@ -282,7 +287,7 @@ const EN: GameCopy = {
     "first-interview": { title: "First interview!", tip: "Tip: prepare 3 concrete examples of your work and one question to ask at the end.", action: "Prepare the interview", href: "/interview" },
     "first-offer": { title: "First offer!", tip: "Tip: before saying yes, get the rate, how you're paid and the hours in writing.", action: "See applications", href: "/applications" },
     "first-payment": { title: "First payment!", tip: "Tip: log every payment in Money to see your real hourly rate.", action: "Open Money", href: "/finance" },
-    "weeks-4": { title: "4 weeks in a row!", tip: "Consistency is what leads to interviews. Keep the goal or raise it by 1.", action: "See Progress", href: "/progress" },
+    "weeks-4": { title: "4 weeks with the goal met!", tip: "Consistency is what leads to interviews. Keep the goal or raise it by 1.", action: "See Progress", href: "/progress" },
   },
   dialog: { continue: "Continue", label: "Milestone reached" },
   rejection: {
@@ -298,6 +303,7 @@ const EN: GameCopy = {
   },
   reminder: {
     title: "Today's task",
+    back: { title: "Welcome back!", body: "Your break is over and your streak carries on where it was. One small task today?" },
     lines: [
       "2 minutes is enough: see 3 roles and you're done.",
       "Your CV says hi. Maybe a small touch-up?",
@@ -356,7 +362,7 @@ const ES: GameCopy = {
       "Consejo: adapta las 3 primeras líneas del CV a cada oferta.",
       "Consejo: guarda las ofertas que te interesan y postúlate el mismo día.",
     ],
-    coach: ["¿Vamos? 3 misiones pequeñas y el cofre es tuyo.", "¡Buen comienzo! Faltan 2 para el cofre.", "Falta 1 para el cofre de hoy. ¿Vamos?", "¡Cofre abierto! Hoy has hecho tu parte."],
+    coach: { zero: "¿Vamos? 3 misiones pequeñas y el cofre es tuyo.", zeroStreak: "¡{n} días seguidos! Hoy: 3 misiones pequeñas y el cofre es tuyo.", one: "¡Bien! Faltan 2 para el cofre.", oneFirst: "¡Buen comienzo! Faltan 2 para el cofre.", two: "Falta 1 para el cofre de hoy. ¿Vamos?", done: "¡Cofre abierto! Hoy has hecho tu parte." },
   },
   week: {
     title: "Meta de la semana",
@@ -386,6 +392,8 @@ const ES: GameCopy = {
     pause: "Estoy de pausa",
     resume: "Volver de la pausa",
     pausedNote: "En pausa: la racha y la meta quedan congeladas hasta que vuelvas.",
+    pauseUntil: "En pausa hasta el {date}. Una pausa dura como máximo 4 semanas.",
+    pauseLimit: "Ya has usado 8 semanas de pausa en los últimos 12 meses. Vuelve a estar disponible más adelante.",
     pausedToast: "Pausa activada. No se pierde nada mientras descansas.",
     resumedToast: "Bienvenido de nuevo. La racha sigue donde estaba.",
     calendar: "Calendario de la racha",
@@ -398,14 +406,14 @@ const ES: GameCopy = {
     path: "Tu recorrido",
     pathNow: "Siguiente paso: {node}",
     pathState: { done: "hecho", current: "siguiente paso", todo: "por alcanzar" },
-    coach: { pause: "Estás de pausa. Descansa, yo guardo tu racha.", console: "Un rechazo duele, pero registrarlo ya es avanzar. Estoy contigo.", streak: "Estás creando el hábito. Una tarea pequeña al día basta.", start: "Una tarea de 2 minutos hoy y empieza tu racha." },
+    coach: { pause: "Estás de pausa. Descansa, yo guardo tu racha.", console: "Un rechazo duele, pero registrarlo ya es avanzar. Estoy contigo.", goal: "Meta de la semana cumplida. ¡Qué ritmo!", start: "Una tarea de 2 minutos hoy y empieza tu racha.", habit: "Estás creando el hábito.", week: "¡Una semana entera! El ritmo ya es tuyo.", month: "Esto ya es un hábito. ¡Orgullo!", pending: "La tarea de hoy todavía te espera." },
     nodes: {
       "profile-complete": "Perfil completo",
       "first-application": "Primeras candidaturas",
       "first-interview": "Entrevista",
       "first-offer": "Oferta",
       "first-payment": "Primer pago",
-      "weeks-4": "4 semanas seguidas",
+      "weeks-4": "4 semanas con la meta cumplida",
     },
     milestones: "Hitos",
     milestonesEmpty: "Los hitos aparecen aquí a medida que avanzas.",
@@ -433,7 +441,7 @@ const ES: GameCopy = {
     "first-interview": { title: "¡Primera entrevista!", tip: "Consejo: prepara 3 ejemplos concretos de tu trabajo y una pregunta para el final.", action: "Preparar la entrevista", href: "/interview" },
     "first-offer": { title: "¡Primera oferta!", tip: "Consejo: antes de aceptar, confirma por escrito el importe, la forma de pago y las horas.", action: "Ver candidaturas", href: "/applications" },
     "first-payment": { title: "¡Primer pago!", tip: "Consejo: registra cada pago en Dinero para ver tu valor por hora real.", action: "Abrir Dinero", href: "/finance" },
-    "weeks-4": { title: "¡4 semanas seguidas!", tip: "La constancia es lo que más lleva a entrevistas. Mantén la meta o súbela en 1.", action: "Ver Progreso", href: "/progress" },
+    "weeks-4": { title: "¡4 semanas con la meta cumplida!", tip: "La constancia es lo que más lleva a entrevistas. Mantén la meta o súbela en 1.", action: "Ver Progreso", href: "/progress" },
   },
   dialog: { continue: "Continuar", label: "Hito conseguido" },
   rejection: {
@@ -449,6 +457,7 @@ const ES: GameCopy = {
   },
   reminder: {
     title: "Tu tarea de hoy",
+    back: { title: "¡Bienvenido de nuevo!", body: "Tu pausa ha terminado y la racha sigue donde estaba. ¿Una tarea pequeña hoy?" },
     lines: [
       "Con 2 minutos basta: mira 3 ofertas y listo.",
       "Tu CV te manda saludos. ¿Un pequeño retoque?",

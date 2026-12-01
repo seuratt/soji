@@ -14,6 +14,7 @@ import { toast } from "@/components/app/v2/ui/toast";
 import { setGamePause, setWeeklyGoal } from "@/app/actions/app-gamification";
 import { fillGame, GAME_COPY, type GameCopy } from "@/lib/app/copy-gamification";
 import { appLocale } from "@/lib/app/copy";
+import { fmtDate } from "@/lib/app/format";
 import { GOAL_MAX, GOAL_MIN } from "@/lib/app/gamification/engine";
 import type { GameData } from "@/lib/app/gamification/service";
 
@@ -97,7 +98,10 @@ function GoalDialog({ c, initial, onClose }: { c: GameCopy["week"]; initial: num
 export function Missions({ game, locale, coach = true }: { game: GameData; locale: string; coach?: boolean }) {
   const c = gameCopy(locale).missions;
   const tip = c.chestTips[Number(game.today.slice(8, 10)) % c.chestTips.length]!;
-  const done = Math.min(3, game.missions.done) as 0 | 1 | 2 | 3;
+  const done = Math.min(3, game.missions.done);
+  const first = game.streak.days === 0 || game.fresh;
+  // R2-M2: the coach line follows the state (missions done, streak), never "Bom começo!" on day 34.
+  const line = done >= 3 ? c.coach.done : done === 2 ? c.coach.two : done === 1 ? (first ? c.coach.oneFirst : c.coach.one) : game.streak.days > 0 ? fillGame(c.coach.zeroStreak, { n: game.streak.days }) : c.coach.zero;
   return (
     <MissionCard
       items={game.missions.items.map((m) => ({
@@ -108,7 +112,7 @@ export function Missions({ game, locale, coach = true }: { game: GameData; local
         href: m.href,
       }))}
       doneLabel={c.done}
-      coach={coach ? { text: c.coach[done], pose: game.missions.chest ? "celebrar" : game.streak.paused ? "dormir" : "lembrar" } : undefined}
+      coach={coach ? { text: line, pose: game.missions.chest ? "celebrar" : game.streak.paused ? "dormir" : "lembrar" } : undefined}
       chest={{ open: game.missions.chest, label: c.chestLabel, text: game.missions.chest ? `${c.chestOpen} ${tip}` : c.chestClosed }}
     />
   );
@@ -133,6 +137,18 @@ export function RejectionCard({ game, locale, applicationsHref }: { game: GameDa
   );
 }
 
+/** R2-M2: the coach line at the top of Progresso, by state and streak length. */
+export function coachLine(game: GameData, locale: string): { text: string; pose: "dormir" | "consolar" | "celebrar" | "chama" | "acenar" } {
+  const c = gameCopy(locale).progress.coach;
+  if (game.mood === "pause") return { text: c.pause, pose: "dormir" };
+  if (game.mood === "console") return { text: c.console, pose: "consolar" };
+  if (game.mood === "goal") return { text: c.goal, pose: "celebrar" };
+  const d = game.streak.days;
+  if (d <= 0) return { text: c.start, pose: "acenar" };
+  const tier = d >= 30 ? c.month : d >= 7 ? c.week : c.habit;
+  return { text: game.streak.todayDone ? tier : `${tier} ${c.pending}`, pose: "chama" };
+}
+
 /** "Estou de pausa": the sleeping mascot while paused, and the toggle. */
 export function PauseControl({ game, locale, withNote = true }: { game: GameData; locale: string; withNote?: boolean }) {
   const c = gameCopy(locale).streak;
@@ -144,7 +160,7 @@ export function PauseControl({ game, locale, withNote = true }: { game: GameData
     const r = await setGamePause(!paused).catch(() => null);
     setPending(false);
     if (!r || !r.ok) {
-      toast.error(gameCopy(locale).week.error);
+      toast.error(r && !r.ok && r.error === "pause_limit" ? c.pauseLimit : gameCopy(locale).week.error);
       return;
     }
     toast.success(r.paused ? c.pausedToast : c.resumedToast);
@@ -155,10 +171,13 @@ export function PauseControl({ game, locale, withNote = true }: { game: GameData
       {paused && withNote && (
         <div className="v2-game-note" data-tone="pause">
           <Mascot pose="dormir" size="sm" />
-          <p className="v2-body v2-game-note-text">{c.pausedNote}</p>
+          <p className="v2-body v2-game-note-text">
+            {c.pausedNote}
+            {game.streak.pauseUntil ? ` ${fillGame(c.pauseUntil, { date: fmtDate(`${game.streak.pauseUntil}T12:00:00Z`, "list", locale, { timeZone: "UTC" }) })}` : ""}
+          </p>
         </div>
       )}
-      <Button variant="secondary" size="sm" loading={pending} onClick={toggle}>
+      <Button variant="secondary" size="sm" loading={pending} onClick={toggle} disabledReason={!paused && game.streak.pauseLimited ? c.pauseLimit : undefined}>
         {paused ? c.resume : c.pause}
       </Button>
     </div>

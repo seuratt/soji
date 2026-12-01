@@ -16,6 +16,11 @@ import {
   missionsFor,
   pathNodes,
   pausedDays,
+  pausedNow,
+  pauseAllowed,
+  pauseDaysUsed,
+  expiredPause,
+  pauseUntil,
   reachMilestones,
   readPauses,
   rejectionTip,
@@ -187,6 +192,37 @@ describe("Pauses (I7, M6)", () => {
     p = togglePause(p, new Date("2026-12-01T10:00:00Z"), true, "hidden");
     expect(p.filter((x) => x.to == null)).toHaveLength(1);
     expect(p.at(-1)?.kind).toBe("hidden");
+  });
+
+  it("R2-I5: a pause lasts at most 4 weeks; after that it no longer covers days and is closed by the bell", () => {
+    const p = readPauses([{ from: "2026-10-01T10:00:00Z", to: null }]);
+    const now = new Date("2026-12-01T10:00:00Z");
+    const days = pausedDays(p, tz, "2026-09-25", "2026-12-01", now);
+    expect(days.has("2026-10-15")).toBe(true);
+    expect(days.has("2026-10-29")).toBe(false);
+    expect(days.size).toBeLessThanOrEqual(28);
+    expect(pausedNow(p, now)).toBe(false);
+    expect(expiredPause(p, now)).not.toBeNull();
+    expect(pausedNow(p, new Date("2026-10-20T10:00:00Z"))).toBe(true);
+    expect(pauseUntil(p, new Date("2026-10-20T10:00:00Z"), tz)).toBe("2026-10-29");
+  });
+
+  it("R2-I5: at most 8 paused weeks in a rolling 12 months", () => {
+    const now = new Date("2026-12-01T10:00:00Z");
+    const two = readPauses([
+      { from: "2026-03-01T00:00:00Z", to: "2026-03-29T00:00:00Z" },
+      { from: "2026-06-01T00:00:00Z", to: "2026-06-29T00:00:00Z" },
+    ]);
+    expect(pauseDaysUsed(two, now)).toBe(56);
+    expect(pauseAllowed(two, now)).toBe(false);
+    expect(pauseAllowed(two.slice(0, 1), now)).toBe(true);
+    // A year later the old pauses are out of the window.
+    expect(pauseAllowed(two, new Date("2027-07-01T00:00:00Z"))).toBe(true);
+  });
+
+  it("R2-I5: activity on a paused day never grows the streak", () => {
+    const r = replay({ startedDay: "2026-11-23", today: "2026-11-28", rows: rows(active("2026-11-23"), active("2026-11-24"), active("2026-11-25"), active("2026-11-26"), active("2026-11-27")), paused: new Set(["2026-11-25", "2026-11-26"]), goalFor: goal3 });
+    expect(r.streak).toBe(3);
   });
 
   it("paused days keep the streak without adding to it", () => {

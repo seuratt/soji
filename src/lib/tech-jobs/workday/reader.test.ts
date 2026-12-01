@@ -144,3 +144,13 @@ describe("place labels without work-from-home words", async () => {
     expect(workdayBaseTitle("Clinical Education Specialist (CES) -", ["Remote"])).toBe("Clinical Education Specialist (CES)");
   });
 });
+
+import { stripOrgCode } from "./reader";
+describe("APP-553 L3 · organisation codes", () => {
+  it("drops US tax ids and numeric codes before the name", () => {
+    expect(stripOrgCode("94-1687665 Bank of America, National Association")).toBe("Bank of America, National Association");
+    expect(stripOrgCode("13-5674085 Merrill Lynch, Pierce, Fenner & Smith")).toBe("Merrill Lynch, Pierce, Fenner & Smith");
+    expect(stripOrgCode("1000 Acme")).toBe("Acme");
+    expect(stripOrgCode("Bank of America")).toBe("Bank of America");
+  });
+});

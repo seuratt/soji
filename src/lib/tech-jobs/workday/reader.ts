@@ -232,11 +232,12 @@ const isRemote = (remoteType: string, locations: string[]) => {
 
 /** "Centene Management Company LLC" → "Centene Management Company". */
 /**
- * A Workday organisation name without its leading code: "1000 Acme" and, since 01/12 (APP-553 L3), US tax ids
- * "94-1687665 Bank of America, National Association" (the hyphen was not in the pattern). Shared by Tech & Startups and
- * Worldwide; scripts/world-clean-company.ts repairs rows stored before.
+ * A Workday organisation name without a leading US tax id (EIN, exactly "NN-NNNNNNN"), optionally followed by the separator
+ * the tenant uses: "94-1687665 Bank of America, National Association", "13-5674085 - Merrill Lynch". APP-553 L3, round 2 N3:
+ * nothing else is cut, so names that start with digits stay whole ("3M Company", "C3 AI", "2U Inc", "3D Systems", "1Password",
+ * "37signals", "7-Eleven", "23andMe"). scripts/world-clean-company.ts repairs rows stored before.
  */
-export const stripOrgCode = (org: string) => org.replace(/^[A-Z0-9-]*\d[A-Z0-9-]*\s+/, "");
+export const stripOrgCode = (org: string) => org.replace(/^\d{2}-\d{7}\s*(?:[-–:|]\s*)?(?=\S)/, "").trim();
 
 export function cleanCompany(name: string, tenant: string): string {
   const n = name.replace(/[,.]?\s+(LLC|L\.L\.C\.|Inc\.?|Incorporated|Corp\.?|Corporation|Ltd\.?|Limited|PLC|plc|GmbH|AG|S\.A\.|SA|B\.V\.|BV|LP|L\.P\.|Co\.)$/i, "").trim();

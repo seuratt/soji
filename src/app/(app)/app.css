@@ -1,7 +1,12 @@
-/* SOJI App tokens (APP_DESIGN_SYSTEM.md §2, values from the approved mockup). Built from admin.css so src/components/ui/* work unchanged. */
+/*
+ * Tailwind entry of the App root layout and of the public support pages ((support)/[locale]/layout.tsx), plus the
+ * shadcn tokens that src/components/ui/* and the shared card-shell / help-center pieces still read. APP-539 kept it:
+ * the support pages use it and the App needs the Tailwind base. The App's own design system is app-v2.css
+ * (APP_DESIGN_SYSTEM.md, docs/design-system/SOJI_APP_UI.md).
+ */
 @import "tailwindcss";
 @import "tw-animate-css";
-/* App v2 tokens (APP-501): only active under [data-ui="v2"]. */
+/* App v2 tokens and styles (APP-501), scoped to .soji-app[data-ui="v2"]; the App root layout always sets it. */
 @import "./app-v2.css";
 
 @custom-variant dark (&:is(.dark *));

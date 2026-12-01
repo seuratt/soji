@@ -1,5 +1,7 @@
 "use server";
 
+import { gameProfileCheck } from "@/lib/app/gamification/service";
+
 import { MAX_CV_BYTES, putCv } from "@/lib/app/cv-storage";
 import { appDb } from "@/lib/app/db";
 import { revalidatePath } from "next/cache";
@@ -147,6 +149,8 @@ export async function saveProfileSection(section: ProfileSection, payload: unkno
       break;
     }
   }
+  // APP-554: "Perfil completo" milestone (only with the game on; never fails the save).
+  await gameProfileCheck(account).catch(() => undefined);
   return done(opts.quiet === true);
 }
 

@@ -1,4 +1,3 @@
-import { getAppSettings } from "@/lib/app/settings";
 import { moneyToolKey, pageReady, readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
 import { BackLink } from "@/components/app/v2/ui/page-header";
 import { MONEY_V2_COPY } from "@/lib/app/copy-money-v2";
@@ -28,7 +27,7 @@ import type { ShellNote } from "@/components/app/v2/shell/app-shell-v2";
 import { TOOL_FEATURE } from "@/components/app/v2/shell/palette-items";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
-import { gameVisible } from "@/lib/app/gamification/service";
+import { appSettingsCached, gameBar, gameView } from "@/lib/app/gamification/service";
 
 /** Whole days left until `end` (request time; a server component renders once per request). */
 const daysUntil = (end: Date | null) => (end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) : null);
@@ -50,7 +49,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
   // APP-145: only people with a ticket linked to an open incident see its public message. Never blocks the page.
   const incident = await incidentBannerFor(account).catch(() => null);
   const dismiss = { pt: "Fechar aviso", es: "Cerrar aviso", en: "Dismiss notice" }[appLocale(locale)];
-  const settings = await getAppSettings();
+  const settings = await appSettingsCached();
   const hidden = [...((await academyVisible()) ? [] : ["academy"]), ...(settings.interviewEnabled ? [] : ["interview"]), ...(settings.plusEnabled || settings.packsEnabled ? [] : ["human-review"])];
   const banner = incident && <div className="mb-4"><TopBanner tone="info" dismissKey={incident.key} dismissLabel={dismiss}>{incident.message}</TopBanner></div>;
 
@@ -111,7 +110,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
         hidden={hidden}
         hiddenTabs={hidden}
         ready={ready}
-        game={await gameVisible(account).catch(() => false)}
+        game={gameBar(await gameView(account.id, account.email, account.timezone, appPath(locale)).catch(() => null))}
         signOut={appLogout}
       >
         {banner}

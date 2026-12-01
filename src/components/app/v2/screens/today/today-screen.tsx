@@ -4,6 +4,7 @@ import * as React from "react";
 import { AlarmClock, Bookmark, CalendarClock, CircleCheck, CircleX, Clock, Ellipsis, FileCheck, Hourglass, ListChecks, Send, Sparkles, UserRoundCheck } from "lucide-react";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/app/v2/ui/menu";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
+import { ActionRefused } from "@/components/app/v2/hooks/undoable";
 import { useLayersCopy } from "@/components/app/v2/hooks/use-layers-copy";
 import { resolveApplyReminder, undoApplyAnswer } from "@/app/actions/app-apply";
 import { Banner } from "@/components/app/v2/ui/banner";
@@ -71,7 +72,7 @@ export type TodayData = {
   /** APP-554 · missions + weekly ring (and the rejection card). Absent/null while the game is off or hidden: Hoje is unchanged. */
   game?: GameData | null;
   /** Links used by the game section. */
-  gameLinks?: { progress: string; applications: string };
+  gameLinks?: { progress: string; applications: string; base: string };
 };
 
 const ICON: Record<TodayTaskKind, { icon: React.ReactNode; tone: "neutral" | "brand" | "warn" | "ok" }> = {
@@ -140,7 +141,7 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
     void run({
       do: async () => {
         const r = await logFollowup(f.appId);
-        if (!r.ok) throw new Error(r.error);
+        if (!r.ok) throw r.error === "not_due" ? new ActionRefused(f.notDue) : new Error(r.error);
         token = r.undo;
         setGone((g) => [...g, task.id]);
       },

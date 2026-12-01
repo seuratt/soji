@@ -140,6 +140,7 @@ model AcademyLearner {
   ownedJobPrep JobPrep[]
   ownedProGameState ProGameState?
   ownedProGameEvent ProGameEvent[]
+  ownedProGameDaily ProGameDaily[]
 }
 
 model AcademyModule {
@@ -1468,6 +1469,14 @@ model ProGameState {
   reminderMisses Int      @default(0)
   /// Last week (Monday) the full-week chest reward was granted (at most once a week).
   chestWeek      String?  @db.VarChar(10)
+  /// APP-554 fix 1 · milestones reached { key: day } (the baseline of an older account is written with the row).
+  milestones     Json?
+  /// Milestones waiting to be celebrated, oldest first (one per visit).
+  celebrate      Json?
+  /// Weekly goal history { from: Monday, goal }[] (a goal change never rewrites past weeks).
+  goalHistory    Json?
+  /// Day of the last activity (cheap early exit for the bell reminder).
+  lastActiveDay  String?  @db.VarChar(10)
   createdAt      DateTime @db.Timestamptz(3) @default(now())
   updatedAt      DateTime @db.Timestamptz(3) @updatedAt
 
@@ -1485,11 +1494,47 @@ model ProGameEvent {
   /// YYYY-MM-DD in the account's time zone
   day       String   @db.VarChar(10)
   xp        Int      @default(0)
+  /// APP-554 fix 1 · quality | low | bonus | none | meta (measurement only)
+  tier      String   @default("meta") @db.VarChar(8)
+  /// 1 when it counts for the weekly goal (snapshot at the moment of the action)
+  quality   Int      @default(0)
+  /// ProApplicationEvent id that produced it (undo of that move removes the row)
+  src       String?  @db.VarChar(191)
   createdAt DateTime @db.Timestamptz(3) @default(now())
 
   @@unique([accountId, kind, ref])
+  @@index([accountId, src])
   @@index([accountId, day])
   @@index([kind, day])
+
+  account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+/// APP-554 fix 1 · incremental daily summary per account (updated with each ledger row, in the same transaction). Hoje,
+/// the top bar, Progresso and the bell read only this and ProGameState, never the full history.
+model ProGameDaily {
+  /// Single id (the Supabase cutover copy needs one key per table)
+  id        String   @id @default(cuid())
+  accountId String
+  /// YYYY-MM-DD in the account's time zone
+  day       String   @db.VarChar(10)
+  views     Int      @default(0)
+  saves     Int      @default(0)
+  cv        Int      @default(0)
+  statusLogs Int     @default(0)
+  followups Int      @default(0)
+  /// Applications confirmed with a CV linked at that moment (the "com CV" mission)
+  applyCv   Int      @default(0)
+  /// Actions that count for the weekly goal
+  quality   Int      @default(0)
+  qualityXp Int      @default(0)
+  /// Low-value XP before the daily cap
+  lowXp     Int      @default(0)
+  bonusXp   Int      @default(0)
+  rejections Int     @default(0)
+  updatedAt DateTime @db.Timestamptz(3) @updatedAt
+
+  @@unique([accountId, day])
 
   account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }

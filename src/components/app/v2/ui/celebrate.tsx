@@ -18,6 +18,12 @@ import { toast } from "./toast";
 const EVENT = "v2:celebrate";
 type Detail = { seed: number };
 
+/** APP-554 G2: the confetti burst only (the milestone dialog says the message). Nothing with "reduzir movimento". */
+export function playConfetti() {
+  const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (!reduce && typeof window !== "undefined") window.dispatchEvent(new CustomEvent<Detail>(EVENT, { detail: { seed: Date.now() & 0xffff } }));
+}
+
 export function playCelebration(message: string) {
   const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   if (!reduce && typeof window !== "undefined") window.dispatchEvent(new CustomEvent<Detail>(EVENT, { detail: { seed: Date.now() & 0xffff } }));

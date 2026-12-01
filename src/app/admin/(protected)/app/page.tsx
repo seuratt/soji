@@ -314,7 +314,7 @@ async function GamificationStats() {
       <ul className="grid gap-1 text-sm">
         <li>People with progress: {g.people} ({g.hidden} hid it)</li>
         <li>Missions completed, last 7 days: {g.missions7} · freezes used: {g.freezes7} · weekly goals met (4 weeks): {g.goalsMet4w}</li>
-        <li>Active in week 4: {g.week4.active} of {g.week4.cohort} · median best streak: {g.bestStreakMedian} days</li>
+        <li>Active in week 4: {g.week4.active} of {g.week4.cohort} · active person-days, last 7 days: {g.activeDays7}</li>
         <li>Confirmed applications per week: {g.confirmedPerWeek.map((w) => `${w.week}: ${w.n}`).join(" · ")}</li>
       </ul>
     </SectionCard>

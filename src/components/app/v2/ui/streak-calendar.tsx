@@ -5,14 +5,15 @@ import { cn } from "@/lib/utils";
 /**
  * StreakCalendar (APP-554): the last weeks of the daily streak, Monday first. Each state has its own shape, not only a
  * colour: done = filled with a check, frozen = snowflake, paused = moon, no activity = empty ring, today = outlined.
- * A real table (weekday headers) and each cell's full text for screen readers ("1 dez: Feito").
+ * `month` shows the month name(s) above the grid ("novembro – dezembro", G4). A real table (weekday headers) and each cell's full text for screen readers ("1 dez: Feito").
  */
 export type CalendarCellState = "active" | "frozen" | "paused" | "missed" | "future" | "today";
 export type CalendarCell = { day: string; num: string; state: CalendarCellState; label: string };
 
-export function StreakCalendar({ weeks, weekdays, caption, legend, className }: { weeks: CalendarCell[][]; weekdays: string[]; caption: string; legend: { state: CalendarCellState; label: string }[]; className?: string }) {
+export function StreakCalendar({ weeks, weekdays, caption, month, legend, className }: { weeks: CalendarCell[][]; weekdays: string[]; caption: string; month?: string; legend: { state: CalendarCellState; label: string }[]; className?: string }) {
   return (
     <div className={cn("v2-scal", className)} data-slot="v2-streak-calendar">
+      {month && <p className="v2-label v2-scal-month" aria-hidden="true">{month}</p>}
       <table className="v2-scal-table">
         <caption className="sr-only">{caption}</caption>
         <thead>

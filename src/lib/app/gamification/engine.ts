@@ -1,15 +1,14 @@
+import { zonedToUtc } from "../reminders/engine";
+
 /**
- * APP-554 · gamification engine (pure). Ticket round 2 "estilo Duolingo, sem culpa":
- * - a small DAILY streak (one 2–5 minute task: see 3 roles, save 1, improve the CV, answer a follow-up, log a status);
- * - a WEEKLY goal of quality actions (confirmed application, application with a CV linked, follow-up, interview prep,
- *   logged rejection; an interview or an offer counts too). Bulk applications without a CV never count;
- * - streak FREEZES earned by meeting the weekly goal (max 2 held); "Estou de pausa" freezes everything;
- * - XP for quality only (high) plus a little for seeing or saving roles, with a daily cap on low-value XP (anti-farm);
- * - 3 daily missions + a chest; a "full week" may grant 1 extra AI preparation (behind its own switch).
- *
- * XP is never stored as a number: it is derived from real events every time (application history, the ledger of
- * views and follow-ups, CV edits), so the same event can never count twice and an undo (which deletes the history
- * event or the ledger row) removes its XP. Days are YYYY-MM-DD in the account's time zone; a week is its Monday.
+ * APP-554 · gamification engine (pure). Round 2 "estilo Duolingo, sem culpa", fix round 1 decisions:
+ * - XP and the weekly goal come from a LEDGER written when the action happens (one row per event, unique per account,
+ *   kind and reference), with the quality fixed at that moment (I2/M7). A daily summary row per account is updated in
+ *   the same transaction; screens read only the summary (I5). Undo deletes the ledger row and its summary delta.
+ * - Daily small streak; freezes earned when the weekly goal is reached (max 2, M1: "earned" only if the count grew);
+ *   a day is paused only when a pause covered the whole local day (I7); hiding the game counts as a pause (M6).
+ * - Freezes, streak and weeks in a row are REPLAYED from the summary rows on every read (no writes on page views).
+ * Days are YYYY-MM-DD in the account's time zone; a week is its Monday.
  */
 
 export type Day = string;
@@ -44,134 +43,124 @@ export function hourIn(timeZone: string, at: Date): number {
   }
 }
 
-// ── XP ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Ledger kinds and XP ───────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Kinds of action. `quality` ones count for the weekly goal and give high XP; `low` ones give a little XP, capped per
- * day; `apply_bulk` (an application with no CV linked and never confirmed) gives nothing and never counts for the goal,
- * but it is still a status logged for the daily streak.
+ * Ledger kinds. `quality` count for the weekly goal (once) and give high XP; `low` give a little XP, capped per day;
+ * `bonus` is the daily chest; `none` is logged for the streak only (an application with no CV and not confirmed).
  */
-export type ActionKind =
+export type GameKind =
   | "apply_cv"
   | "apply_confirmed"
+  | "apply_bulk"
   | "followup"
   | "interview"
-  | "interview_prep"
-  | "rejection"
   | "offer"
-  | "apply_bulk"
+  | "rejection"
+  | "interview_prep"
   | "view"
   | "save"
   | "cv"
-  | "status";
+  | "status"
+  | "chest";
 
-export const XP_RULES: Record<ActionKind, { xp: number; tier: "quality" | "low" | "none" }> = {
+export type Tier = "quality" | "low" | "bonus" | "none";
+export const XP_RULES: Record<GameKind, { xp: number; tier: Tier }> = {
   apply_cv: { xp: 30, tier: "quality" },
   apply_confirmed: { xp: 20, tier: "quality" },
+  apply_bulk: { xp: 0, tier: "none" },
   followup: { xp: 25, tier: "quality" },
   interview: { xp: 40, tier: "quality" },
-  interview_prep: { xp: 25, tier: "quality" },
-  rejection: { xp: 20, tier: "quality" },
   offer: { xp: 50, tier: "quality" },
-  apply_bulk: { xp: 0, tier: "none" },
+  rejection: { xp: 20, tier: "quality" },
+  interview_prep: { xp: 25, tier: "quality" },
   view: { xp: 2, tier: "low" },
   save: { xp: 5, tier: "low" },
   cv: { xp: 5, tier: "low" },
   status: { xp: 2, tier: "low" },
+  chest: { xp: 15, tier: "bonus" },
 };
-/** Most low-value XP per day (seeing, saving, CV edits, status changes): farming views or saves stops here. */
+/** Most low-value XP per day (seeing, saving, CV edits, status changes). */
 export const LOW_XP_DAILY_CAP = 20;
-export const isQuality = (k: ActionKind) => XP_RULES[k].tier === "quality";
+/** Most rejections per day that give XP and count for the goal (I1). */
+export const REJECTIONS_PER_DAY = 3;
+/** An application must exist this long before an interview, offer or rejection move counts (I1). */
+export const STAGE_MIN_AGE_MS = 24 * 3_600_000;
 
-export type GameAction = { kind: ActionKind; ref: string; day: Day };
-
-/** Facts the loader reads from the database (already in the account's time zone). */
-export type GameFacts = {
-  apps: { id: string; cvLinked: boolean; confirmed: boolean }[];
-  /** Application history (ProApplicationEvent), any order. `from` null = the row was created with that stage. */
-  events: { id: string; applicationId: string; from: string | null; to: string; day: Day; at?: number }[];
-  /** Ledger rows for actions with no other trace. */
-  views: { ref: string; day: Day }[];
-  followups: { ref: string; day: Day }[];
-  /** Days a CV version was created or edited. */
-  cvDays: Day[];
-  /** Interview simulations finished. */
-  interviewPreps: { id: string; day: Day }[];
+/** One account-day of the incremental summary (ProGameDaily). */
+export type DayRow = {
+  day: Day;
+  views: number;
+  saves: number;
+  cv: number;
+  statusLogs: number;
+  followups: number;
+  applyCv: number;
+  quality: number;
+  qualityXp: number;
+  lowXp: number;
+  bonusXp: number;
+  rejections: number;
 };
+export const emptyDay = (day: Day): DayRow => ({ day, views: 0, saves: 0, cv: 0, statusLogs: 0, followups: 0, applyCv: 0, quality: 0, qualityXp: 0, lowXp: 0, bonusXp: 0, rejections: 0 });
 
-const INTERVIEW_STAGES = new Set(["INTERVIEW", "TEST"]);
+/** What one ledger row adds to its day (the undo subtracts the same). `cvAtConfirm` = a CV was linked at that moment. */
+export function dayDelta(kind: GameKind, xp: number, quality: number, cvAtConfirm = false): Partial<Omit<DayRow, "day">> {
+  const tier = XP_RULES[kind].tier;
+  const d: Partial<Omit<DayRow, "day">> = {};
+  if (tier === "quality") {
+    d.qualityXp = xp;
+    d.quality = quality;
+  } else if (tier === "low") d.lowXp = xp;
+  else if (tier === "bonus") d.bonusXp = xp;
+  if (kind === "view") d.views = 1;
+  if (kind === "save") d.saves = 1;
+  if (kind === "cv") d.cv = 1;
+  if (kind === "status" || kind === "apply_bulk") d.statusLogs = 1;
+  if (kind === "followup") d.followups = 1;
+  if (kind === "rejection") d.rejections = 1;
+  if ((kind === "apply_cv" || kind === "apply_confirmed") && cvAtConfirm) d.applyCv = 1;
+  // An application or a stage move is also a status logged (the streak's "registar estado").
+  if (kind === "apply_cv" || kind === "apply_confirmed" || kind === "interview" || kind === "offer" || kind === "rejection") d.statusLogs = 1;
+  return d;
+}
+
+/** Total XP from the summary rows: quality XP in full, low-value XP capped per day, chest bonus. */
+export function xpOfDays(rows: readonly DayRow[]): number {
+  let xp = 0;
+  for (const r of rows) xp += r.qualityXp + Math.min(LOW_XP_DAILY_CAP, Math.max(0, r.lowXp)) + r.bonusXp;
+  return Math.max(0, xp);
+}
+
+/** The small daily task: 3 roles seen, or any save, CV edit, status, follow-up or quality action. */
+export const DAILY_VIEWS = 3;
+export const isActiveDay = (r: DayRow | undefined) => !!r && (r.views >= DAILY_VIEWS || r.saves > 0 || r.cv > 0 || r.statusLogs > 0 || r.followups > 0 || r.quality > 0);
 
 /**
- * Every action, once. Per application: its first move to Candidatada (with a CV → apply_cv; confirmed in the
- * "Já te candidataste?" flow → apply_confirmed; otherwise apply_bulk), its first interview or test, its first offer, its
- * first rejection; a role saved (created as Guardada) is a save; any other move is a status logged.
+ * I1: an interview, offer or rejection only gives XP (and its milestone) on an application with real signals: opened
+ * from the listing in the apply flow, or linked to a job, and created more than 24 h before that move.
  */
-export function deriveActions(f: GameFacts): GameAction[] {
-  const apps = new Map(f.apps.map((a) => [a.id, a]));
-  const out: GameAction[] = [];
-  const seen = new Set<string>();
-  const push = (a: GameAction) => {
-    const k = `${a.kind}:${a.ref}`;
-    if (seen.has(k)) return;
-    seen.add(k);
-    out.push(a);
-  };
-  const events = [...f.events].sort((a, b) => a.day.localeCompare(b.day) || (a.at ?? 0) - (b.at ?? 0) || a.id.localeCompare(b.id));
-  for (const e of events) {
-    const app = apps.get(e.applicationId);
-    if (!app) continue;
-    if (e.to === "APPLIED") {
-      const kind: ActionKind = app.cvLinked ? "apply_cv" : app.confirmed ? "apply_confirmed" : "apply_bulk";
-      // One application action per application, whatever its kind (moving back and forth never adds XP).
-      if (!seen.has(`apply:${app.id}`)) {
-        seen.add(`apply:${app.id}`);
-        push({ kind, ref: app.id, day: e.day });
-        continue;
-      }
-    } else if (INTERVIEW_STAGES.has(e.to)) {
-      if (!seen.has(`interview:${app.id}`)) {
-        push({ kind: "interview", ref: app.id, day: e.day });
-        continue;
-      }
-    } else if (e.to === "OFFER") {
-      if (!seen.has(`offer:${app.id}`)) {
-        push({ kind: "offer", ref: app.id, day: e.day });
-        continue;
-      }
-    } else if (e.to === "REJECTED") {
-      if (!seen.has(`rejection:${app.id}`)) {
-        push({ kind: "rejection", ref: app.id, day: e.day });
-        continue;
-      }
-    } else if (e.to === "SAVED" && e.from == null) {
-      push({ kind: "save", ref: app.id, day: e.day });
-      continue;
-    }
-    if (e.from != null) push({ kind: "status", ref: e.id, day: e.day });
-  }
-  for (const v of f.views) push({ kind: "view", ref: v.ref, day: v.day });
-  for (const x of f.followups) push({ kind: "followup", ref: x.ref, day: x.day });
-  for (const d of new Set(f.cvDays)) push({ kind: "cv", ref: d, day: d });
-  for (const p of f.interviewPreps) push({ kind: "interview_prep", ref: p.id, day: p.day });
-  return out;
+export function stageSignals(app: { listingOpenedAt: Date | null; jobSlug: string | null; createdAt: Date }, at: Date): boolean {
+  return (!!app.listingOpenedAt || !!app.jobSlug) && at.getTime() - app.createdAt.getTime() > STAGE_MIN_AGE_MS;
 }
 
-/** XP of a list of actions: quality XP in full, low-value XP capped per day. */
-export function totalXp(actions: GameAction[]): number {
-  let quality = 0;
-  const low = new Map<Day, number>();
-  for (const a of actions) {
-    const r = XP_RULES[a.kind];
-    if (r.tier === "quality") quality += r.xp;
-    else if (r.tier === "low") low.set(a.day, (low.get(a.day) ?? 0) + r.xp);
-  }
-  let capped = 0;
-  for (const v of low.values()) capped += Math.min(LOW_XP_DAILY_CAP, v);
-  return quality + capped;
+/**
+ * Stage XP: once per application for the highest stage reached (interview 40 → offer 50 in all). The first stage move
+ * counts for the weekly goal; moving up to Oferta adds only the difference and does not count again.
+ */
+export function stageXp(stage: "interview" | "offer", hadInterview: boolean): { xp: number; quality: number } {
+  if (stage === "interview") return { xp: XP_RULES.interview.xp, quality: 1 };
+  return hadInterview ? { xp: XP_RULES.offer.xp - XP_RULES.interview.xp, quality: 0 } : { xp: XP_RULES.offer.xp, quality: 1 };
 }
 
-/** XP earned on one day (same rules). */
-export const dayXp = (actions: GameAction[], day: Day) => totalXp(actions.filter((a) => a.day === day));
+/** I3: a follow-up counts only on an application in Candidatada / Sem resposta, 5+ days after applying, max 1 per 7 days. */
+export const FOLLOWUP_MIN_DAYS = 5;
+export const FOLLOWUP_EVERY_DAYS = 7;
+export function followupAllowed(app: { status: string; appliedAt: Date | null }, lastFollowupDay: Day | null, today: Day, timeZone: string): boolean {
+  if (app.status !== "APPLIED" && app.status !== "NO_REPLY") return false;
+  if (!app.appliedAt || daysBetween(dayIn(timeZone, app.appliedAt), today) < FOLLOWUP_MIN_DAYS) return false;
+  return !lastFollowupDay || daysBetween(lastFollowupDay, today) >= FOLLOWUP_EVERY_DAYS;
+}
 
 /** Level thresholds: 0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, then +800 per level. */
 export function levelStart(level: number): number {
@@ -189,84 +178,55 @@ export function levelOf(xp: number): { level: number; from: number; to: number; 
   return { level, from, to, progress: Math.round(((x - from) / (to - from)) * 100) };
 }
 
-// ── Days, streak, freezes ─────────────────────────────────────────────────────────────────────────────────────────
+// ── Pauses (I7, M6) ───────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Days where the small daily task was done: 3 roles seen, or any other action (saving, CV, follow-up, a status...). */
-export function activeDays(actions: GameAction[]): Set<Day> {
-  const views = new Map<Day, number>();
+/** A pause period as instants (ISO). `hidden` = the person hid the game in Definições (counts as a pause). */
+export type Pause = { from: string; to: string | null; kind?: "pause" | "hidden" };
+
+const isIso = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
+export function readPauses(v: unknown): Pause[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((p): p is Pause => !!p && typeof p === "object" && isIso((p as Pause).from) && ((p as Pause).to == null || isIso((p as Pause).to)))
+    .map((p) => ({ from: p.from, to: p.to ?? null, kind: p.kind === "hidden" ? ("hidden" as const) : ("pause" as const) }));
+}
+
+/** Opens (on) or closes (off) a pause of one kind at `now`. Full history kept; touching periods are merged. */
+export function togglePause(pauses: readonly Pause[], now: Date, on: boolean, kind: "pause" | "hidden" = "pause"): Pause[] {
+  const list = pauses.map((p) => ({ ...p }));
+  const open = list.find((p) => p.to == null && (p.kind ?? "pause") === kind);
+  const at = now.toISOString();
+  if (on && !open) list.push({ from: at, to: null, kind });
+  if (!on && open) open.to = at;
+  return list.filter((p) => p.to == null || Date.parse(p.to) > Date.parse(p.from));
+}
+export const pausedNow = (pauses: readonly Pause[], kind?: "pause" | "hidden") => pauses.some((p) => p.to == null && (!kind || (p.kind ?? "pause") === kind));
+
+/** Days in [from, to] fully covered by a pause (the whole local day, 00:00 to 24:00, in the account's zone). */
+export function pausedDays(pauses: readonly Pause[], timeZone: string, from: Day, to: Day, now = new Date()): Set<Day> {
   const out = new Set<Day>();
-  for (const a of actions) {
-    if (a.kind === "view") views.set(a.day, (views.get(a.day) ?? 0) + 1);
-    else out.add(a.day);
+  if (!pauses.length || from > to) return out;
+  // Merge overlapping / touching periods first so two halves of a day still cover it.
+  const spans = pauses
+    .map((p) => [Date.parse(p.from), p.to == null ? now.getTime() : Date.parse(p.to)] as [number, number])
+    .sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [];
+  for (const s of spans) {
+    const last = merged[merged.length - 1];
+    if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+    else merged.push([...s]);
   }
-  for (const [d, n] of views) if (n >= DAILY_VIEWS) out.add(d);
+  for (const [a, b] of merged) {
+    let d = dayIn(timeZone, new Date(a));
+    if (d < from) d = from;
+    const end = dayIn(timeZone, new Date(b)) < to ? dayIn(timeZone, new Date(b)) : to;
+    for (let i = 0; d <= end && i < 4000; i++, d = addDays(d, 1)) {
+      const start = zonedToUtc(d, "00:00", timeZone).getTime();
+      const stop = zonedToUtc(addDays(d, 1), "00:00", timeZone).getTime();
+      if (a <= start && b >= stop) out.add(d);
+    }
+  }
   return out;
-}
-export const DAILY_VIEWS = 3;
-
-export type Pause = { from: Day; to: Day | null };
-export const inPause = (pauses: readonly Pause[], d: Day) => pauses.some((p) => p.from <= d && (p.to == null || d <= p.to));
-
-/**
- * The current streak: active days in a row up to today. Today not done yet does not break it (it shows "today
- * pending"). A frozen day (a freeze spent) or a paused day keeps the chain without adding to it.
- */
-export function streakOf(today: Day, active: ReadonlySet<Day>, frozen: ReadonlySet<Day>, pauses: readonly Pause[]): { days: number; todayDone: boolean } {
-  const todayDone = active.has(today);
-  let days = todayDone ? 1 : 0;
-  let d = addDays(today, -1);
-  for (let i = 0; i < 3660; i++) {
-    if (active.has(d)) days++;
-    else if (!frozen.has(d) && !inPause(pauses, d)) break;
-    d = addDays(d, -1);
-  }
-  return { days, todayDone };
-}
-
-export const MAX_FREEZES = 2;
-
-/**
- * Settles the days between the last settled day and yesterday: a missed day while the streak is alive spends a freeze
- * (when there is one); paused days are covered for free; once the chain is broken no freeze is spent (nothing to save).
- * Pure: returns the new freezes, the days frozen now and the new settled day.
- */
-export function settleStreak(input: { settled: Day; yesterday: Day; active: ReadonlySet<Day>; frozen: ReadonlySet<Day>; pauses: readonly Pause[]; freezes: number }): {
-  freezes: number;
-  frozenNow: Day[];
-  settled: Day;
-} {
-  const { settled, yesterday, active, frozen, pauses } = input;
-  let freezes = Math.max(0, Math.min(MAX_FREEZES, input.freezes));
-  const frozenNow: Day[] = [];
-  if (settled >= yesterday) return { freezes, frozenNow, settled };
-  // Is the chain alive at the settled day? Walk back from it (bounded).
-  let alive = false;
-  let d = settled;
-  for (let i = 0; i < 3660; i++) {
-    if (active.has(d)) {
-      alive = true;
-      break;
-    }
-    if (!frozen.has(d) && !inPause(pauses, d)) break;
-    d = addDays(d, -1);
-  }
-  const span = Math.min(daysBetween(settled, yesterday), 400);
-  for (let i = 1; i <= span; i++) {
-    const day = addDays(settled, i);
-    if (active.has(day)) {
-      alive = true;
-      continue;
-    }
-    if (frozen.has(day) || inPause(pauses, day)) continue;
-    if (!alive) continue;
-    if (freezes > 0) {
-      freezes--;
-      frozenNow.push(day);
-      continue;
-    }
-    alive = false;
-  }
-  return { freezes, frozenNow, settled: yesterday };
 }
 
 // ── Weekly goal ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -282,43 +242,123 @@ export function suggestedGoal(goal: string | null | undefined, start: string | n
   return 3;
 }
 
-/** Quality actions in the week starting `monday`. */
-export const weekQuality = (actions: GameAction[], monday: Day) => {
-  const end = addDays(monday, 6);
-  return actions.filter((a) => isQuality(a.kind) && a.day >= monday && a.day <= end).length;
+export type GoalChange = { from: Day; goal: number };
+export function readGoalHistory(v: unknown): GoalChange[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((g): g is GoalChange => !!g && isDay((g as GoalChange).from) && Number.isFinite((g as GoalChange).goal)).sort((a, b) => a.from.localeCompare(b.from));
+}
+/** The goal in force in a week: the last change made on or before that Monday (a new goal applies from this week on). */
+export function goalFor(history: readonly GoalChange[], week: Day, fallback: number): number {
+  let g = fallback;
+  for (const c of history) if (c.from <= week) g = c.goal;
+  return clampGoal(g);
+}
+/** Records a goal change from this week on (replacing an earlier change of the same week). */
+export function withGoal(history: readonly GoalChange[], week: Day, goal: number): GoalChange[] {
+  return [...history.filter((c) => c.from !== week), { from: week, goal: clampGoal(goal) }].sort((a, b) => a.from.localeCompare(b.from));
+}
+
+// ── Replay: streak, freezes, weeks ────────────────────────────────────────────────────────────────────────────────
+
+export const MAX_FREEZES = 2;
+
+export type Replay = {
+  streak: number;
+  todayDone: boolean;
+  best: number;
+  freezes: number;
+  frozen: Set<Day>;
+  /** Weeks whose goal was met → the day it was reached. */
+  met: Map<Day, Day>;
+  /** This week's goal reached and a freeze was added (M1: false when already at 2). */
+  earnedThisWeek: boolean;
+  weekQuality: number;
 };
 
 /**
- * Weeks (this one and the one before) whose goal is now met and were not credited yet: each one earns a freeze
- * (max 2 held). Older weeks are never re-judged (a lower goal later does not rewrite history).
+ * Replays every day from the first day of the game to today: the weekly goal reached on a day adds a freeze (max 2);
+ * a missed day while the streak is alive spends one, otherwise the streak ends; a fully paused day keeps the chain
+ * without adding to it. Today not done yet never breaks the streak. Pure and cheap (one entry per day).
  */
-export function creditWeeks(input: { today: Day; actions: GameAction[]; goal: number; credited: readonly string[]; startedDay: Day | null; freezes: number }): { weeks: Day[]; freezes: number } {
-  const thisWeek = weekOf(input.today);
-  const candidates = [addDays(thisWeek, -7), thisWeek].filter((w) => !input.startedDay || addDays(w, 6) >= input.startedDay);
-  const weeks = candidates.filter((w) => !input.credited.includes(w) && weekQuality(input.actions, w) >= clampGoal(input.goal));
-  return { weeks, freezes: Math.min(MAX_FREEZES, Math.max(0, input.freezes) + weeks.length) };
+export function replay(input: { startedDay: Day; today: Day; rows: ReadonlyMap<Day, DayRow>; paused: ReadonlySet<Day>; goalFor: (week: Day) => number }): Replay {
+  const { startedDay, today, rows, paused } = input;
+  let freezes = 0;
+  const frozen = new Set<Day>();
+  const met = new Map<Day, Day>();
+  let cum = 0;
+  let week = "";
+  let alive = false;
+  let run = 0;
+  let best = 0;
+  let earnedThisWeek = false;
+  const thisWeek = weekOf(today);
+  const start = startedDay <= today ? startedDay : today;
+  for (let d = start, i = 0; d <= today && i < 4000; d = addDays(d, 1), i++) {
+    const w = weekOf(d);
+    if (w !== week) {
+      week = w;
+      cum = 0;
+    }
+    const r = rows.get(d);
+    cum += r?.quality ?? 0;
+    if (!met.has(w) && cum >= input.goalFor(w) && cum > 0) {
+      met.set(w, d);
+      if (freezes < MAX_FREEZES) {
+        freezes++;
+        if (w === thisWeek) earnedThisWeek = true;
+      }
+    }
+    if (d === today) break;
+    if (isActiveDay(r)) {
+      alive = true;
+      run++;
+    } else if (paused.has(d)) {
+      // kept, not counted
+    } else if (alive && freezes > 0) {
+      freezes--;
+      frozen.add(d);
+    } else {
+      alive = false;
+      run = 0;
+    }
+    best = Math.max(best, run);
+  }
+  const todayDone = isActiveDay(rows.get(today));
+  const streak = run + (todayDone ? 1 : 0);
+  return { streak, todayDone, best: Math.max(best, streak), freezes, frozen, met, earnedThisWeek, weekQuality: cum };
 }
 
-/** Longest run of consecutive weeks (Mondays) in a list. */
-export function weeksInARow(weeks: readonly string[]): number {
-  const set = new Set(weeks);
+/**
+ * Weeks in a row with the goal met. Neutral (neither break nor count): a week with 3+ fully paused days, the week in
+ * progress, and once per calendar month one missed week (the ticket's automatic "1 semana de pausa por mês").
+ */
+export function weeksRun(input: { firstWeek: Day; thisWeek: Day; met: ReadonlyMap<Day, Day>; paused: ReadonlySet<Day> }): { current: number; best: number } {
+  let run = 0;
   let best = 0;
-  for (const w of set) {
-    if (set.has(addDays(w, -7))) continue;
-    let n = 0;
-    let d = w;
-    while (set.has(d)) {
-      n++;
-      d = addDays(d, 7);
+  const usedMonth = new Set<string>();
+  for (let w = input.firstWeek, i = 0; w <= input.thisWeek && i < 600; w = addDays(w, 7), i++) {
+    if (input.met.has(w)) {
+      run++;
+      best = Math.max(best, run);
+      continue;
     }
-    best = Math.max(best, n);
+    if (w === input.thisWeek) continue;
+    let pausedIn = 0;
+    for (let k = 0; k < 7; k++) if (input.paused.has(addDays(w, k))) pausedIn++;
+    if (pausedIn >= 3) continue;
+    const month = w.slice(0, 7);
+    if (!usedMonth.has(month) && run > 0) {
+      usedMonth.add(month);
+      continue;
+    }
+    run = 0;
   }
-  return best;
+  return { current: run, best };
 }
 
 // ── Missions and chest ────────────────────────────────────────────────────────────────────────────────────────────
 
-export type MissionKind = "view3" | "save1" | "quality1" | "cv" | "followup" | "status";
+export type MissionKind = "view3" | "save1" | "quality1" | "cv" | "status";
 export type Mission = { kind: MissionKind; done: number; target: number };
 
 const hash = (s: string) => {
@@ -328,46 +368,38 @@ const hash = (s: string) => {
 };
 
 /**
- * The 3 missions of a day (stable for the day): one small one (see 3 roles or save 1, alternating), one quality
- * application, and a third that rotates among improving the CV, a follow-up (only with follow-ups due) and logging a
- * status (only with active applications).
+ * The 3 missions of a day (stable for the day, never depends on other data): one small one (see 3 roles or save 1,
+ * alternating), one application confirmed with a CV linked (G5), and a third among improving the CV, logging a status
+ * and the other small one.
  */
-export function missionsFor(day: Day, ctx: { followupsDue: boolean; hasActive: boolean }): MissionKind[] {
+export function missionsFor(day: Day): MissionKind[] {
   const h = hash(day);
   const small: MissionKind = h % 2 ? "view3" : "save1";
   const other: MissionKind = small === "view3" ? "save1" : "view3";
-  const pool: MissionKind[] = ["cv", ...(ctx.followupsDue ? (["followup"] as const) : []), ...(ctx.hasActive ? (["status"] as const) : []), other];
+  const pool: MissionKind[] = ["cv", "status", other];
   return [small, "quality1", pool[(h >>> 3) % pool.length]!];
 }
 
-/** Progress of each mission on a day. */
-export function missionProgress(kinds: MissionKind[], actions: GameAction[], day: Day): Mission[] {
-  const today = actions.filter((a) => a.day === day);
-  const n = (k: ActionKind) => today.filter((a) => a.kind === k).length;
+/** Progress of each mission from the day's summary row. */
+export function missionProgress(kinds: MissionKind[], r: DayRow | undefined): Mission[] {
+  const row = r ?? emptyDay("");
   return kinds.map((kind) => {
     switch (kind) {
       case "view3":
-        return { kind, done: Math.min(DAILY_VIEWS, n("view")), target: DAILY_VIEWS };
+        return { kind, done: Math.min(DAILY_VIEWS, row.views), target: DAILY_VIEWS };
       case "save1":
-        return { kind, done: Math.min(1, n("save")), target: 1 };
+        return { kind, done: Math.min(1, row.saves), target: 1 };
       case "quality1":
-        // "Candidata-te a 1 vaga com CV": a quality application (with a CV, or confirmed), not any quality action.
-        return { kind, done: Math.min(1, n("apply_cv") + n("apply_confirmed")), target: 1 };
+        return { kind, done: Math.min(1, row.applyCv), target: 1 };
       case "cv":
-        return { kind, done: Math.min(1, n("cv")), target: 1 };
-      case "followup":
-        return { kind, done: Math.min(1, n("followup")), target: 1 };
+        return { kind, done: Math.min(1, row.cv), target: 1 };
       case "status":
-        return { kind, done: Math.min(1, today.filter((a) => a.kind === "status" || a.kind === "apply_bulk" || isQuality(a.kind)).length), target: 1 };
+        return { kind, done: Math.min(1, row.statusLogs), target: 1 };
     }
   });
 }
 export const missionsDone = (m: Mission[]) => m.filter((x) => x.done >= x.target).length;
 export const chestOpen = (m: Mission[]) => m.length > 0 && missionsDone(m) === m.length;
-
-/** Days with all 3 missions done needed in a week (plus the weekly goal) for a "full week". */
-export const FULL_WEEK_CHEST_DAYS = 5;
-export const fullWeek = (goalMet: boolean, chestDays: number) => goalMet && chestDays >= FULL_WEEK_CHEST_DAYS;
 
 // ── Reminder ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -376,8 +408,8 @@ export const REMINDER_STOP_AFTER = 3;
 
 /**
  * The daily reminder (bell only): at most one per day, from the chosen hour, only while today's task is not done,
- * never while paused or hidden. A previous reminder with no activity that day counts as a miss; after 3 misses in a
- * row they stop; any activity after the last reminder starts them again.
+ * never while paused or hidden. A previous reminder with no activity since counts as a miss; after 3 misses in a row
+ * they stop; any activity after the last reminder starts them again. `lastActiveDay` is the latest active day.
  */
 export function reminderDecision(input: {
   today: Day;
@@ -385,20 +417,16 @@ export function reminderDecision(input: {
   reminderHour: number | null;
   reminderDay: Day | null;
   misses: number;
-  active: ReadonlySet<Day>;
+  lastActiveDay: Day | null;
   paused: boolean;
   hidden: boolean;
 }): { send: boolean; misses: number } {
-  const { today, hour, reminderHour, reminderDay, active } = input;
+  const { today, hour, reminderHour, reminderDay, lastActiveDay } = input;
   let misses = Math.max(0, input.misses);
-  let answered = false;
-  if (reminderDay) {
-    // Activity on any day from the last reminder until today answers it.
-    for (let d = reminderDay; d <= today; d = addDays(d, 1)) if (active.has(d)) answered = true;
-    if (answered) misses = 0;
-  }
+  const answered = !!reminderDay && !!lastActiveDay && lastActiveDay >= reminderDay;
+  if (answered) misses = 0;
   if (reminderHour == null || input.paused || input.hidden) return { send: false, misses };
-  if (reminderDay === today || active.has(today) || hour < reminderHour) return { send: false, misses };
+  if (reminderDay === today || lastActiveDay === today || hour < reminderHour) return { send: false, misses };
   const missed = reminderDay != null && !answered && misses < REMINDER_STOP_AFTER ? misses + 1 : misses;
   if (missed >= REMINDER_STOP_AFTER) return { send: false, misses: missed };
   return { send: true, misses: missed };
@@ -407,18 +435,40 @@ export function reminderDecision(input: {
 /** Which of the rotating reminder lines to use today (stable per day). */
 export const reminderLine = (today: Day, count: number) => hash(`r${today}`) % Math.max(1, count);
 
-// ── Milestones, path and rejection ────────────────────────────────────────────────────────────────────────────────
+// ── Milestones, path, rejection ───────────────────────────────────────────────────────────────────────────────────
 
 export const MILESTONES = ["profile-complete", "first-application", "first-interview", "first-offer", "first-payment", "weeks-4"] as const;
 export type MilestoneKey = (typeof MILESTONES)[number];
+export const isMilestone = (v: unknown): v is MilestoneKey => typeof v === "string" && (MILESTONES as readonly string[]).includes(v);
 
-/** Key stored in `uiTips.celebrated` (first-application is shared with APP-535, so it never celebrates twice). */
-export const milestoneKey = (m: MilestoneKey) => (m === "first-application" ? "first-application" : `m:${m}`);
+/** Reached milestones { key: day } and the celebration queue, read defensively. */
+export function readMilestones(v: unknown): Partial<Record<MilestoneKey, Day>> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const out: Partial<Record<MilestoneKey, Day>> = {};
+  for (const [k, d] of Object.entries(v)) if (isMilestone(k) && isDay(d)) out[k] = d;
+  return out;
+}
+export const readQueue = (v: unknown): MilestoneKey[] => (Array.isArray(v) ? v.filter(isMilestone) : []);
+
+/**
+ * Adds newly reached milestones: each goes into `reached` and to the end of the celebration queue, once. Already
+ * reached keys change nothing (a milestone never celebrates twice).
+ */
+export function reachMilestones(reached: Partial<Record<MilestoneKey, Day>>, queue: readonly MilestoneKey[], keys: readonly MilestoneKey[], day: Day) {
+  const r = { ...reached };
+  const q = [...queue];
+  for (const k of keys) {
+    if (r[k]) continue;
+    r[k] = day;
+    q.push(k);
+  }
+  return { reached: r, queue: q, changed: q.length !== queue.length };
+}
 
 /** The journey path, in order. */
 export const PATH: MilestoneKey[] = ["profile-complete", "first-application", "first-interview", "first-offer", "first-payment"];
-export type PathNode = { key: MilestoneKey; state: "done" | "current" | "locked" };
-export function pathNodes(reached: ReadonlySet<MilestoneKey>): PathNode[] {
+export type PathNode = { key: MilestoneKey; state: "done" | "current" | "todo" };
+export function pathNodes(reached: ReadonlySet<string>): PathNode[] {
   let current = false;
   return PATH.map((key) => {
     if (reached.has(key)) return { key, state: "done" as const };
@@ -426,40 +476,37 @@ export function pathNodes(reached: ReadonlySet<MilestoneKey>): PathNode[] {
       current = true;
       return { key, state: "current" as const };
     }
-    return { key, state: "locked" as const };
+    return { key, state: "todo" as const };
   });
 }
 
-/** Stage a rejection came from: the CV/screening stage, a test, or an interview. */
 export type RejectionStage = "screening" | "test" | "interview";
 export const rejectionStage = (from: string | null): RejectionStage => (from === "TEST" ? "test" : from === "INTERVIEW" || from === "OFFER" ? "interview" : "screening");
 
-/**
- * The tip after a rejection: 3 or more at the same stage → the tip for that stage (CV, test practice, interview
- * preparation); otherwise the general one. Never "you failed".
- */
+/** The tip after a rejection: 3 or more at the same stage → that stage's tip; otherwise the general one. */
 export function rejectionTip(rejections: { from: string | null }[]): RejectionStage | "general" {
   const count = new Map<RejectionStage, number>();
   for (const r of rejections) count.set(rejectionStage(r.from), (count.get(rejectionStage(r.from)) ?? 0) + 1);
   let best: RejectionStage | "general" = "general";
   let n = 2;
-  for (const [k, v] of count) if (v > n) {
-    best = k;
-    n = v;
-  }
+  for (const [k, v] of count)
+    if (v > n) {
+      best = k;
+      n = v;
+    }
   return best;
 }
 
 /** Calendar of the streak: the last `weeks` weeks (Monday first), each day active, frozen, paused, missed or future. */
 export type CalendarDay = { day: Day; state: "active" | "frozen" | "paused" | "missed" | "future" | "today" };
-export function streakCalendar(today: Day, weeks: number, active: ReadonlySet<Day>, frozen: ReadonlySet<Day>, pauses: readonly Pause[], startedDay: Day | null): CalendarDay[][] {
+export function streakCalendar(today: Day, weeks: number, rows: ReadonlyMap<Day, DayRow>, frozen: ReadonlySet<Day>, paused: ReadonlySet<Day>, startedDay: Day | null): CalendarDay[][] {
   const first = addDays(weekOf(today), -7 * (weeks - 1));
   const out: CalendarDay[][] = [];
   for (let w = 0; w < weeks; w++) {
     const row: CalendarDay[] = [];
     for (let i = 0; i < 7; i++) {
       const day = addDays(first, w * 7 + i);
-      const state: CalendarDay["state"] = active.has(day)
+      const state: CalendarDay["state"] = isActiveDay(rows.get(day))
         ? "active"
         : day > today
           ? "future"
@@ -467,7 +514,7 @@ export function streakCalendar(today: Day, weeks: number, active: ReadonlySet<Da
             ? "today"
             : frozen.has(day)
               ? "frozen"
-              : inPause(pauses, day)
+              : paused.has(day)
                 ? "paused"
                 : startedDay && day < startedDay
                   ? "future"
@@ -479,25 +526,4 @@ export function streakCalendar(today: Day, weeks: number, active: ReadonlySet<Da
   return out;
 }
 
-// ── Stored JSON (defensive readers) ───────────────────────────────────────────────────────────────────────────────
-
-export const readDays = (v: unknown, max = 60): Day[] => (Array.isArray(v) ? v.filter(isDay).slice(-max) : []);
-export function readPauses(v: unknown): Pause[] {
-  if (!Array.isArray(v)) return [];
-  return v
-    .filter((p): p is { from: Day; to: Day | null } => !!p && typeof p === "object" && isDay((p as Pause).from) && ((p as Pause).to == null || isDay((p as Pause).to)))
-    .map((p) => ({ from: p.from, to: p.to ?? null }))
-    .slice(-10);
-}
-/** Starts or ends a pause today. Ending one on the day it started removes it. */
-export function togglePause(pauses: readonly Pause[], today: Day, on: boolean): Pause[] {
-  const list = pauses.map((p) => ({ ...p }));
-  const open = list.find((p) => p.to == null);
-  if (on) {
-    if (!open) list.push({ from: today, to: null });
-  } else if (open) {
-    if (open.from >= today) list.splice(list.indexOf(open), 1);
-    else open.to = addDays(today, -1);
-  }
-  return list.slice(-10);
-}
+export const readDays = (v: unknown, max = 400): Day[] => (Array.isArray(v) ? v.filter(isDay).slice(-max) : []);

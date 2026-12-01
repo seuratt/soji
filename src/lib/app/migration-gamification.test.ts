@@ -28,11 +28,26 @@ describe("Gamification migration", () => {
     expect(sql).toMatch(/ALTER TABLE "ProGameEvent" ENABLE ROW LEVEL SECURITY/);
     expect(sql).not.toMatch(/DROP|RENAME/i);
   });
+  it("fix round 1: only ADD COLUMN, CREATE INDEX and CREATE TABLE, all in APP_STEPS; Supabase mirrors with IF NOT EXISTS", () => {
+    const st = statements(read("prisma/migrations/20261202090000_gamification_r1/migration.sql"));
+    expect(st).toHaveLength(9);
+    const steps = new Set(APP_STEPS.map((s) => s.sql.replace(/\s+/g, " ").trim()));
+    for (const x of st) {
+      expect(steps.has(x), x).toBe(true);
+      expect(x).toMatch(/^(ALTER TABLE `ProGame\w+` ADD COLUMN|CREATE INDEX|CREATE TABLE `ProGameDaily`)/);
+      expect(x).not.toMatch(/DROP|RENAME|MODIFY/i);
+    }
+    const sup = read("prisma/supabase/migrations/20261202090000_gamification_r1/migration.sql");
+    expect(sup).toMatch(/CREATE TABLE IF NOT EXISTS "ProGameDaily"/);
+    expect(sup).toMatch(/ALTER TABLE "ProGameDaily" ENABLE ROW LEVEL SECURITY/);
+    expect((sup.match(/ADD COLUMN IF NOT EXISTS/g) ?? []).length).toBe(7);
+  });
   it("both Prisma schemas carry the models", () => {
     for (const f of ["prisma/schema.prisma", "prisma/supabase/schema.prisma"]) {
       const s = read(f);
       expect(s, f).toMatch(/model ProGameState \{/);
       expect(s, f).toMatch(/model ProGameEvent \{/);
+      expect(s, f).toMatch(/model ProGameDaily \{/);
       expect(s, f).toMatch(/@@unique\(\[accountId, kind, ref\]\)/);
     }
   });

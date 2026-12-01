@@ -9,7 +9,7 @@ import { playChime } from "@/components/app/v2/hooks/game-sound";
 import { fillGame } from "@/lib/app/copy-gamification";
 import type { GameData } from "@/lib/app/gamification/service";
 import { gameCopy, Missions, RejectionCard, WeekGoal } from "../progress/game-parts";
-import { useGameMilestones } from "../progress/game-milestones";
+import { GameMilestone } from "../progress/game-milestones";
 
 const CHIME_KEY = "soji.v2.game.chime";
 
@@ -18,9 +18,8 @@ const CHIME_KEY = "soji.v2.game.chime";
  * consoling card after a rejection, and the sleeping mascot while paused. Milestones are claimed once after paint.
  * Only rendered while the game is on and not hidden; otherwise Hoje is exactly as before.
  */
-export function GameToday({ game, locale, links }: { game: GameData; locale: string; links: { progress: string; applications: string } }) {
+export function GameToday({ game, locale, links }: { game: GameData; locale: string; links: { progress: string; applications: string; base: string } }) {
   const c = gameCopy(locale);
-  useGameMilestones(locale, game.prefs.sound);
   // The chest chime plays once per day per browser (sounds are off unless the person turned them on).
   React.useEffect(() => {
     if (!game.missions.chest || !game.prefs.sound) return;
@@ -54,6 +53,7 @@ export function GameToday({ game, locale, links }: { game: GameData; locale: str
         <Missions game={game} locale={locale} />
       </div>
       <RejectionCard game={game} locale={locale} applicationsHref={links.applications} />
+      <GameMilestone locale={locale} base={links.base} sound={game.prefs.sound} pending={game.pending} />
     </Section>
   );
 }

@@ -36,11 +36,18 @@ export type JobPrepKind = (typeof JOB_PREP_KINDS)[number];
 export const prepKind = (k: string | null | undefined): JobPrepKind => (k === "MESSAGE" ? "MESSAGE" : "FULL");
 
 /** Pedro, 2026-11-25: Pro (paid or offered) 10 a week, the free week 2 in total, free plan none. */
-export function jobPrepAllowance(plan: { paid: boolean; trial: boolean }, used: { week: number; trial: number }) {
-  if (!plan.paid) return { limit: 0, left: 0 };
-  if (plan.trial) return { limit: TRIAL_JOB_PREPS, left: Math.max(0, TRIAL_JOB_PREPS - used.trial) };
-  return { limit: JOB_PREPS_PER_WEEK, left: Math.max(0, JOB_PREPS_PER_WEEK - used.week) };
+export function jobPrepAllowance(plan: { paid: boolean; trial: boolean }, used: { week: number; trial: number }, extra = 0) {
+  if (!plan.paid) return { limit: 0, left: 0, extra: 0 };
+  if (plan.trial) return { limit: TRIAL_JOB_PREPS, left: Math.max(0, TRIAL_JOB_PREPS - used.trial), extra: 0 };
+  // APP-554 G7: extra preparations earned with the full-week reward (ProCredit JOB_PREP), only on a paid plan (not the
+  // trial) and only while the reward switch is on (the caller passes 0 otherwise). Used after the weekly quota.
+  const bonus = Math.max(0, Math.floor(extra));
+  return { limit: JOB_PREPS_PER_WEEK, left: Math.max(0, JOB_PREPS_PER_WEEK - used.week) + bonus, extra: bonus };
 }
+
+/** Whether the next preparation spends an extra credit (the weekly quota is used up and a credit is left). */
+export const spendsExtra = (plan: { paid: boolean; trial: boolean }, used: { week: number; trial: number }, extra: number) =>
+  plan.paid && !plan.trial && extra > 0 && JOB_PREPS_PER_WEEK - used.week <= 0;
 
 /** What the model returns (structured output). Bounded so a bad answer cannot flood the database. */
 export const jobPrepOutputSchema = z.object({

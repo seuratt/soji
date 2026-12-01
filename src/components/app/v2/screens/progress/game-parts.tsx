@@ -26,7 +26,8 @@ export function WeekGoal({ game, locale, compact }: { game: GameData; locale: st
   const w = game.week;
   const pct = Math.round((Math.min(w.done, w.goal) / w.goal) * 100);
   const sentence = fillGame(c.ring, { done: w.done, goal: w.goal });
-  const note = w.met ? (w.earnedFreeze ? c.doneFreeze : c.done) : !w.chosen ? fillGame(c.suggestion, { n: w.suggested }) : null;
+  // M1: "ganhaste um congelamento" only when the count grew; at 2 already, say so.
+  const note = w.met ? (w.earnedFreeze ? c.doneFreeze : w.freezesFull ? c.doneFull : c.done) : !w.chosen ? fillGame(c.suggestion, { n: w.suggested }) : null;
   return (
     <div className={compact ? "v2-game-week v2-game-week--compact" : "v2-game-week"} data-met={w.met ? "" : undefined}>
       <ProgressRing value={pct} size="lg" text={`${w.done}/${w.goal}`} />
@@ -93,8 +94,10 @@ function GoalDialog({ c, initial, onClose }: { c: GameCopy["week"]; initial: num
   );
 }
 
-export function Missions({ game, locale }: { game: GameData; locale: string }) {
+export function Missions({ game, locale, coach = true }: { game: GameData; locale: string; coach?: boolean }) {
   const c = gameCopy(locale).missions;
+  const tip = c.chestTips[Number(game.today.slice(8, 10)) % c.chestTips.length]!;
+  const done = Math.min(3, game.missions.done) as 0 | 1 | 2 | 3;
   return (
     <MissionCard
       items={game.missions.items.map((m) => ({
@@ -105,7 +108,8 @@ export function Missions({ game, locale }: { game: GameData; locale: string }) {
         href: m.href,
       }))}
       doneLabel={c.done}
-      chest={{ open: game.missions.chest, label: c.chestLabel, text: game.missions.chest ? (game.missions.fullWeek ? `${c.chestOpen} ${c.fullWeek}` : c.chestOpen) : c.chestClosed }}
+      coach={coach ? { text: c.coach[done], pose: game.missions.chest ? "celebrar" : game.streak.paused ? "dormir" : "lembrar" } : undefined}
+      chest={{ open: game.missions.chest, label: c.chestLabel, text: game.missions.chest ? `${c.chestOpen} ${tip}` : c.chestClosed }}
     />
   );
 }

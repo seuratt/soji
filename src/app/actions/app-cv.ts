@@ -1,5 +1,7 @@
 "use server";
 
+import { gameCvEdit } from "@/lib/app/gamification/service";
+
 import { appDb } from "@/lib/app/db";
 import { revalidatePath } from "next/cache";
 import { requireFeature, currentAccess, AppAccessError } from "@/lib/app/entitlements-server";
@@ -97,6 +99,8 @@ export async function updateVersion(id: string, input: { label?: string; doc?: C
     Object.assign(data, await scoreFields(account, parsed.data as CvDoc, v.locale));
   }
   await appDb().cvVersion.update({ where: { id }, data });
+  // APP-554 M8: the CV mission counts only a saved edit that changes the content.
+  if (data.doc) await gameCvEdit(account as { id: string; email?: string; timezone?: string }, JSON.stringify(data.doc) !== JSON.stringify(v.doc)).catch(() => undefined);
   return done(id);
 }
 

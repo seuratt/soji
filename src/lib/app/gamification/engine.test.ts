@@ -1,297 +1,269 @@
 import { describe, expect, it } from "vitest";
 import {
-  activeDays,
   addDays,
   chestOpen,
   clampGoal,
-  creditWeeks,
+  dayDelta,
   dayIn,
-  deriveActions,
-  fullWeek,
+  emptyDay,
+  followupAllowed,
+  goalFor,
   hourIn,
+  isActiveDay,
   levelOf,
   LOW_XP_DAILY_CAP,
   missionProgress,
   missionsFor,
   pathNodes,
+  pausedDays,
+  reachMilestones,
   readPauses,
   rejectionTip,
   reminderDecision,
-  settleStreak,
+  replay,
+  stageSignals,
+  stageXp,
   streakCalendar,
-  streakOf,
   suggestedGoal,
   togglePause,
-  totalXp,
   weekOf,
-  weekQuality,
-  weeksInARow,
+  weeksRun,
+  withGoal,
+  xpOfDays,
   XP_RULES,
-  type GameFacts,
+  type DayRow,
 } from "./engine";
 
-const facts = (p: Partial<GameFacts> = {}): GameFacts => ({ apps: [], events: [], views: [], followups: [], cvDays: [], interviewPreps: [], ...p });
-const ev = (id: string, applicationId: string, from: string | null, to: string, day: string) => ({ id, applicationId, from, to, day });
+const row = (day: string, p: Partial<DayRow> = {}): DayRow => ({ ...emptyDay(day), ...p });
+const rows = (...r: DayRow[]) => new Map(r.map((x) => [x.day, x]));
+const active = (day: string) => row(day, { views: 3, lowXp: 6 });
+const goal3 = () => 3;
 
-describe("XP (APP-554): quality only, idempotent, undo removes it", () => {
-  it("an application with a CV linked gives high XP; confirmed without CV less; bulk without CV nothing", () => {
-    const f = facts({
-      apps: [
-        { id: "a1", cvLinked: true, confirmed: false },
-        { id: "a2", cvLinked: false, confirmed: true },
-        { id: "a3", cvLinked: false, confirmed: false },
-      ],
-      events: [ev("e1", "a1", "SAVED", "APPLIED", "2026-12-01"), ev("e2", "a2", "SAVED", "APPLIED", "2026-12-01"), ev("e3", "a3", null, "APPLIED", "2026-12-01")],
-    });
-    const acts = deriveActions(f);
-    expect(acts.map((a) => a.kind).sort()).toEqual(["apply_bulk", "apply_confirmed", "apply_cv"]);
-    expect(totalXp(acts)).toBe(XP_RULES.apply_cv.xp + XP_RULES.apply_confirmed.xp);
-    // Bulk applications never count for the weekly goal.
-    expect(weekQuality(acts, "2026-11-30")).toBe(2);
+describe("XP from the daily summary (APP-554 fix 1)", () => {
+  it("quality XP in full, low-value XP capped per day, chest bonus", () => {
+    expect(xpOfDays([row("2026-12-01", { qualityXp: 30, lowXp: 100, bonusXp: 15 })])).toBe(30 + LOW_XP_DAILY_CAP + 15);
+    expect(xpOfDays([row("2026-12-01", { lowXp: 50 }), row("2026-12-02", { lowXp: 50 })])).toBe(2 * LOW_XP_DAILY_CAP);
   });
 
-  it("the same event never gives XP twice (moving back and forth, duplicated rows)", () => {
-    const f = facts({
-      apps: [{ id: "a1", cvLinked: true, confirmed: true }],
-      events: [
-        ev("e1", "a1", "SAVED", "APPLIED", "2026-12-01"),
-        ev("e2", "a1", "APPLIED", "SAVED", "2026-12-01"),
-        ev("e3", "a1", "SAVED", "APPLIED", "2026-12-02"),
-        ev("e4", "a1", "APPLIED", "INTERVIEW", "2026-12-03"),
-        ev("e5", "a1", "INTERVIEW", "APPLIED", "2026-12-03"),
-        ev("e6", "a1", "APPLIED", "INTERVIEW", "2026-12-04"),
-      ],
-      views: [{ ref: "job-1", day: "2026-12-01" }, { ref: "job-1", day: "2026-12-01" }],
-    });
-    const acts = deriveActions(f);
-    expect(acts.filter((a) => a.kind === "apply_cv")).toHaveLength(1);
-    expect(acts.filter((a) => a.kind === "interview")).toHaveLength(1);
-    expect(acts.filter((a) => a.kind === "view")).toHaveLength(1);
-    // Calling twice gives the same result.
-    expect(totalXp(deriveActions(f))).toBe(totalXp(acts));
+  it("each ledger kind adds the right counters; undo subtracts the same", () => {
+    expect(dayDelta("apply_cv", 30, 1, true)).toMatchObject({ qualityXp: 30, quality: 1, applyCv: 1, statusLogs: 1 });
+    expect(dayDelta("apply_confirmed", 20, 1)).toMatchObject({ qualityXp: 20, quality: 1, statusLogs: 1 });
+    expect(dayDelta("apply_confirmed", 20, 1).applyCv).toBeUndefined();
+    // Bulk application without a CV: no XP, no goal, but a status for the streak.
+    expect(dayDelta("apply_bulk", 0, 0)).toEqual({ statusLogs: 1 });
+    expect(dayDelta("view", 2, 0)).toEqual({ lowXp: 2, views: 1 });
+    expect(dayDelta("rejection", 20, 1)).toMatchObject({ rejections: 1, quality: 1 });
+    expect(dayDelta("chest", 15, 0)).toEqual({ bonusXp: 15 });
   });
 
-  it("undo deletes the history event, so its XP goes away", () => {
-    const base = facts({ apps: [{ id: "a1", cvLinked: true, confirmed: true }], events: [ev("e1", "a1", null, "SAVED", "2026-12-01")] });
-    const before = totalXp(deriveActions(base));
-    const moved = { ...base, events: [...base.events, ev("e2", "a1", "SAVED", "APPLIED", "2026-12-01")] };
-    expect(totalXp(deriveActions(moved))).toBe(before + XP_RULES.apply_cv.xp);
-    // undoMove deletes e2 → back to the same XP.
-    expect(totalXp(deriveActions(base))).toBe(before);
-    // A follow-up undone removes its ledger row.
-    const fu = facts({ followups: [{ ref: "a1:2026-12-01", day: "2026-12-01" }] });
-    expect(totalXp(deriveActions(fu))).toBe(XP_RULES.followup.xp);
-    expect(totalXp(deriveActions(facts()))).toBe(0);
+  it("stage XP once per application for the highest stage; Oferta after Entrevista adds only the difference", () => {
+    expect(stageXp("interview", false)).toEqual({ xp: 40, quality: 1 });
+    expect(stageXp("offer", true)).toEqual({ xp: 10, quality: 0 });
+    expect(stageXp("offer", false)).toEqual({ xp: 50, quality: 1 });
   });
 
-  it("anti-farm: low-value XP is capped per day, quality XP is not", () => {
-    const views = Array.from({ length: 50 }, (_, i) => ({ ref: `job-${i}`, day: "2026-12-01" }));
-    const acts = deriveActions(facts({ views, followups: [{ ref: "a:1", day: "2026-12-01" }] }));
-    expect(totalXp(acts)).toBe(LOW_XP_DAILY_CAP + XP_RULES.followup.xp);
-    // The cap is per day: another day earns again.
-    const two = deriveActions(facts({ views: [...views, ...views.map((v) => ({ ...v, ref: `${v.ref}b`, day: "2026-12-02" }))] }));
-    expect(totalXp(two)).toBe(2 * LOW_XP_DAILY_CAP);
+  it("I1: stage XP needs a listing or job link and an application older than 24 h", () => {
+    const at = new Date("2026-12-02T12:00:00Z");
+    const old = new Date("2026-11-30T12:00:00Z");
+    expect(stageSignals({ listingOpenedAt: null, jobSlug: null, createdAt: old }, at)).toBe(false);
+    expect(stageSignals({ listingOpenedAt: null, jobSlug: "job-1", createdAt: old }, at)).toBe(true);
+    expect(stageSignals({ listingOpenedAt: old, jobSlug: null, createdAt: new Date("2026-12-02T00:00:00Z") }, at)).toBe(false);
   });
 
-  it("rejection, interview prep and offer are quality; saves and status moves are low", () => {
-    const acts = deriveActions(
-      facts({
-        apps: [{ id: "a1", cvLinked: false, confirmed: false }],
-        events: [ev("e1", "a1", null, "SAVED", "2026-12-01"), ev("e2", "a1", "SAVED", "REJECTED", "2026-12-02"), ev("e3", "a1", "REJECTED", "OFFER", "2026-12-03")],
-        interviewPreps: [{ id: "s1", day: "2026-12-02" }],
-        cvDays: ["2026-12-01", "2026-12-01"],
-      }),
-    );
-    expect(acts.map((a) => a.kind).sort()).toEqual(["cv", "interview_prep", "offer", "rejection", "save"]);
+  it("I3: follow-up only on Candidatada / Sem resposta, 5+ days after applying, once per 7 days", () => {
+    const applied = new Date("2026-11-25T10:00:00Z");
+    expect(followupAllowed({ status: "APPLIED", appliedAt: applied }, null, "2026-12-01", "Europe/Lisbon")).toBe(true);
+    expect(followupAllowed({ status: "APPLIED", appliedAt: applied }, null, "2026-11-28", "Europe/Lisbon")).toBe(false);
+    expect(followupAllowed({ status: "SAVED", appliedAt: null }, null, "2026-12-01", "Europe/Lisbon")).toBe(false);
+    expect(followupAllowed({ status: "REJECTED", appliedAt: applied }, null, "2026-12-01", "Europe/Lisbon")).toBe(false);
+    expect(followupAllowed({ status: "NO_REPLY", appliedAt: applied }, "2026-11-28", "2026-12-01", "Europe/Lisbon")).toBe(false);
+    expect(followupAllowed({ status: "NO_REPLY", appliedAt: applied }, "2026-11-24", "2026-12-01", "Europe/Lisbon")).toBe(true);
   });
 
   it("levels", () => {
     expect(levelOf(0)).toMatchObject({ level: 1, from: 0, to: 100, progress: 0 });
-    expect(levelOf(99).level).toBe(1);
-    expect(levelOf(100).level).toBe(2);
     expect(levelOf(175)).toMatchObject({ level: 2, progress: 50 });
     expect(levelOf(3200).level).toBe(10);
     expect(levelOf(4000).level).toBe(11);
-    expect(levelOf(-5).level).toBe(1);
   });
 });
 
-describe("Daily streak, freezes and pause", () => {
-  const set = (...d: string[]) => new Set(d);
-
-  it("counts active days in a row; today pending does not break it", () => {
-    const active = set("2026-11-28", "2026-11-29", "2026-11-30");
-    expect(streakOf("2026-12-01", active, set(), [])).toEqual({ days: 3, todayDone: false });
-    expect(streakOf("2026-12-01", set(...active, "2026-12-01"), set(), [])).toEqual({ days: 4, todayDone: true });
-    // A missed day breaks it.
-    expect(streakOf("2026-12-01", set("2026-11-28", "2026-11-30"), set(), [])).toEqual({ days: 1, todayDone: false });
+describe("Replay: streak, freezes, weekly goal", () => {
+  it("counts active days in a row; today pending does not break it; 3 views make a day active", () => {
+    const r = replay({ startedDay: "2026-11-28", today: "2026-12-01", rows: rows(active("2026-11-28"), active("2026-11-29"), active("2026-11-30")), paused: new Set(), goalFor: goal3 });
+    expect(r).toMatchObject({ streak: 3, todayDone: false });
+    expect(isActiveDay(row("x", { views: 2 }))).toBe(false);
+    expect(isActiveDay(row("x", { views: 3 }))).toBe(true);
   });
 
-  it("3 roles seen make a day active; 2 do not", () => {
-    const acts = (n: number) => deriveActions(facts({ views: Array.from({ length: n }, (_, i) => ({ ref: `j${i}`, day: "2026-12-01" })) }));
-    expect(activeDays(acts(2)).has("2026-12-01")).toBe(false);
-    expect(activeDays(acts(3)).has("2026-12-01")).toBe(true);
+  it("the streak starts at the first day of the game (nothing judged backwards)", () => {
+    const r = replay({ startedDay: "2026-11-30", today: "2026-12-01", rows: rows(active("2026-11-20"), active("2026-11-30")), paused: new Set(), goalFor: goal3 });
+    expect(r.streak).toBe(1);
   });
 
-  it("a frozen or paused day keeps the chain without adding to it", () => {
-    const active = set("2026-11-27", "2026-11-28", "2026-11-30");
-    expect(streakOf("2026-12-01", active, set("2026-11-29"), []).days).toBe(3);
-    expect(streakOf("2026-12-01", active, set(), [{ from: "2026-11-29", to: "2026-11-29" }]).days).toBe(3);
-  });
-
-  it("settle spends a freeze for a missed day while the streak is alive", () => {
-    const r = settleStreak({ settled: "2026-11-28", yesterday: "2026-11-30", active: set("2026-11-27", "2026-11-28", "2026-11-30"), frozen: set(), pauses: [], freezes: 2 });
-    expect(r).toEqual({ freezes: 1, frozenNow: ["2026-11-29"], settled: "2026-11-30" });
-  });
-
-  it("settle with no freezes breaks the chain and never spends later; settling twice changes nothing", () => {
-    const r = settleStreak({ settled: "2026-11-25", yesterday: "2026-11-30", active: set("2026-11-25"), frozen: set(), pauses: [], freezes: 1 });
-    // 26 is frozen (1 freeze), 27 breaks it, 28–30 nothing is spent.
-    expect(r.frozenNow).toEqual(["2026-11-26"]);
+  it("meeting the weekly goal earns a freeze; a missed day spends it and the streak stays", () => {
+    // Mon–Wed active with 3 quality actions on Wed (goal 3 met → +1 freeze); Thu missed; Fri active.
+    const r = replay({
+      startedDay: "2026-11-23",
+      today: "2026-11-28",
+      rows: rows(active("2026-11-23"), active("2026-11-24"), row("2026-11-25", { quality: 3, qualityXp: 75 }), active("2026-11-27")),
+      paused: new Set(),
+      goalFor: goal3,
+    });
+    expect(r.frozen.has("2026-11-26")).toBe(true);
     expect(r.freezes).toBe(0);
-    const again = settleStreak({ settled: r.settled, yesterday: "2026-11-30", active: set("2026-11-25"), frozen: set(...r.frozenNow), pauses: [], freezes: r.freezes });
-    expect(again.frozenNow).toEqual([]);
+    expect(r.streak).toBe(4);
+    expect(r.met.get("2026-11-23")).toBe("2026-11-25");
   });
 
-  it("a broken streak never burns freezes", () => {
-    const r = settleStreak({ settled: "2026-11-20", yesterday: "2026-11-30", active: set(), frozen: set(), pauses: [], freezes: 2 });
-    expect(r).toMatchObject({ freezes: 2, frozenNow: [] });
+  it("no freezes: a missed day ends the streak, and a broken streak never burns freezes", () => {
+    const r = replay({ startedDay: "2026-11-26", today: "2026-12-01", rows: rows(active("2026-11-26")), paused: new Set(), goalFor: goal3 });
+    expect(r.streak).toBe(0);
+    expect(r.frozen.size).toBe(0);
   });
 
-  it('"Estou de pausa" freezes everything without spending freezes', () => {
-    const pauses = [{ from: "2026-11-26", to: null }];
-    const r = settleStreak({ settled: "2026-11-25", yesterday: "2026-11-30", active: set("2026-11-25"), frozen: set(), pauses, freezes: 2 });
-    expect(r).toMatchObject({ freezes: 2, frozenNow: [] });
-    expect(streakOf("2026-12-01", set("2026-11-25"), set(), pauses).days).toBe(1);
+  it("M1: at 2 freezes, meeting the goal does not 'earn' one", () => {
+    const q = (d: string) => row(d, { quality: 3, qualityXp: 60, views: 3 });
+    const r = replay({ startedDay: "2026-11-16", today: "2026-12-01", rows: rows(q("2026-11-16"), q("2026-11-23"), q("2026-11-30"), ...["17", "18", "19", "20", "21", "22", "24", "25", "26", "27", "28", "29"].map((d) => active(`2026-11-${d}`))), paused: new Set(), goalFor: goal3 });
+    expect(r.freezes).toBe(2);
+    expect(r.met.has("2026-11-30")).toBe(true);
+    expect(r.earnedThisWeek).toBe(false);
   });
 
-  it("pause toggling and defensive readers", () => {
-    const on = togglePause([], "2026-12-01", true);
-    expect(on).toEqual([{ from: "2026-12-01", to: null }]);
-    // Same day off → removed.
-    expect(togglePause(on, "2026-12-01", false)).toEqual([]);
-    expect(togglePause(on, "2026-12-05", false)).toEqual([{ from: "2026-12-01", to: "2026-12-04" }]);
-    expect(readPauses([{ from: "x" }, { from: "2026-12-01" }, null])).toEqual([{ from: "2026-12-01", to: null }]);
+  it("goal history: a goal change applies from that week on, never backwards", () => {
+    const h = withGoal(withGoal([], "2026-11-16", 2), "2026-11-30", 5);
+    expect(goalFor(h, "2026-11-09", 3)).toBe(3);
+    expect(goalFor(h, "2026-11-23", 3)).toBe(2);
+    expect(goalFor(h, "2026-12-07", 3)).toBe(5);
+    expect(clampGoal(0)).toBe(1);
+    expect(clampGoal(99)).toBe(30);
+    expect(suggestedGoal("stable", "now")).toBe(5);
+    expect(suggestedGoal("extra", null)).toBe(2);
   });
-});
 
-describe("Weekly goal, rollover and time zone", () => {
-  it("weeks start on Monday", () => {
-    expect(weekOf("2026-12-01")).toBe("2026-11-30"); // Tuesday
-    expect(weekOf("2026-11-30")).toBe("2026-11-30"); // Monday
-    expect(weekOf("2026-12-06")).toBe("2026-11-30"); // Sunday
+  it("week rollover: Sunday counts for the old week, Monday for the new one", () => {
+    expect(weekOf("2026-12-06")).toBe("2026-11-30");
     expect(weekOf("2026-12-07")).toBe("2026-12-07");
-    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
-  });
-
-  it("week rollover: Sunday's actions count for the old week, Monday's for the new one", () => {
-    const acts = deriveActions(facts({ followups: [{ ref: "x:1", day: "2026-12-06" }, { ref: "x:2", day: "2026-12-07" }] }));
-    expect(weekQuality(acts, "2026-11-30")).toBe(1);
-    expect(weekQuality(acts, "2026-12-07")).toBe(1);
+    const r = replay({ startedDay: "2026-11-30", today: "2026-12-07", rows: rows(row("2026-12-06", { quality: 1 }), row("2026-12-07", { quality: 1 })), paused: new Set(), goalFor: () => 2 });
+    expect(r.met.size).toBe(0);
+    expect(r.weekQuality).toBe(1);
   });
 
   it("the day comes from the account's time zone", () => {
-    const at = new Date("2026-12-06T23:30:00Z"); // Sunday 23:30 in Lisbon, Monday 08:30 in Tokyo
+    const at = new Date("2026-12-06T23:30:00Z");
     expect(dayIn("Europe/Lisbon", at)).toBe("2026-12-06");
     expect(dayIn("Asia/Tokyo", at)).toBe("2026-12-07");
-    expect(dayIn("America/Sao_Paulo", at)).toBe("2026-12-06");
     expect(dayIn("Not/AZone", at)).toBe("2026-12-06");
     expect(hourIn("Asia/Tokyo", at)).toBe(8);
   });
+});
 
-  it("meeting the goal earns a freeze once per week, max 2 held", () => {
-    const acts = deriveActions(facts({ followups: [{ ref: "1", day: "2026-12-01" }, { ref: "2", day: "2026-12-02" }] }));
-    const r = creditWeeks({ today: "2026-12-02", actions: acts, goal: 2, credited: [], startedDay: "2026-11-01", freezes: 0 });
-    expect(r).toEqual({ weeks: ["2026-11-30"], freezes: 1 });
-    expect(creditWeeks({ today: "2026-12-02", actions: acts, goal: 2, credited: ["2026-11-30"], startedDay: null, freezes: 1 }).weeks).toEqual([]);
-    expect(creditWeeks({ today: "2026-12-02", actions: acts, goal: 2, credited: [], startedDay: null, freezes: 2 }).freezes).toBe(2);
-    expect(creditWeeks({ today: "2026-12-02", actions: acts, goal: 3, credited: [], startedDay: null, freezes: 0 }).weeks).toEqual([]);
+describe("Pauses (I7, M6)", () => {
+  const tz = "Europe/Lisbon";
+  it("a day is paused only when the pause covered the whole local day", () => {
+    // On at 21:00, off at 08:00 next day: no full day covered.
+    const evening = [{ from: "2026-11-25T21:00:00Z", to: "2026-11-26T08:00:00Z" }];
+    expect([...pausedDays(readPauses(evening), tz, "2026-11-20", "2026-11-30")]).toEqual([]);
+    // On Tuesday evening, off Friday morning: Wednesday and Thursday covered.
+    const trip = [{ from: "2026-11-24T20:00:00Z", to: "2026-11-27T08:00:00Z" }];
+    expect([...pausedDays(readPauses(trip), tz, "2026-11-20", "2026-11-30")]).toEqual(["2026-11-25", "2026-11-26"]);
   });
 
-  it("goal limits and suggestion from the wizard", () => {
-    expect(clampGoal(0)).toBe(1);
-    expect(clampGoal(99)).toBe(30);
-    expect(clampGoal(Number.NaN)).toBe(1);
-    expect(suggestedGoal("stable", "now")).toBe(5);
-    expect(suggestedGoal("extra", null)).toBe(2);
-    expect(suggestedGoal(null, null)).toBe(3);
+  it("touching periods (a pause and a hidden period) merge to cover a day", () => {
+    const p = readPauses([
+      { from: "2026-11-24T20:00:00Z", to: "2026-11-25T12:00:00Z", kind: "pause" },
+      { from: "2026-11-25T12:00:00Z", to: "2026-11-26T06:00:00Z", kind: "hidden" },
+    ]);
+    expect([...pausedDays(p, tz, "2026-11-20", "2026-11-30")]).toEqual(["2026-11-25"]);
   });
 
-  it("weeks in a row", () => {
-    expect(weeksInARow(["2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"])).toBe(4);
-    expect(weeksInARow(["2026-11-09", "2026-11-23", "2026-11-30"])).toBe(2);
-    expect(weeksInARow([])).toBe(0);
+  it("history is kept in full (no cap) and toggling opens/closes by kind", () => {
+    let p = readPauses([]);
+    for (let i = 0; i < 15; i++) {
+      p = togglePause(p, new Date(Date.UTC(2026, 0, 1 + i * 3, 20)), true);
+      p = togglePause(p, new Date(Date.UTC(2026, 0, 3 + i * 3, 8)), false);
+    }
+    expect(p).toHaveLength(15);
+    p = togglePause(p, new Date("2026-12-01T10:00:00Z"), true, "hidden");
+    expect(p.filter((x) => x.to == null)).toHaveLength(1);
+    expect(p.at(-1)?.kind).toBe("hidden");
+  });
+
+  it("paused days keep the streak without adding to it", () => {
+    const r = replay({ startedDay: "2026-11-23", today: "2026-11-28", rows: rows(active("2026-11-23"), active("2026-11-24"), active("2026-11-27")), paused: new Set(["2026-11-25", "2026-11-26"]), goalFor: goal3 });
+    expect(r.streak).toBe(3);
+    expect(r.frozen.size).toBe(0);
+  });
+
+  it("weeks in a row: a paused week is neutral; one missed week per month is the automatic pause", () => {
+    const met = new Map([["2026-11-02", "x"], ["2026-11-09", "x"], ["2026-11-23", "x"], ["2026-11-30", "x"]]);
+    // 16 Nov missed: the November automatic pause keeps the run.
+    expect(weeksRun({ firstWeek: "2026-11-02", thisWeek: "2026-12-07", met, paused: new Set() }).best).toBe(4);
+    // A second missed week in November breaks it.
+    const met2 = new Map([["2026-11-02", "x"], ["2026-11-23", "x"], ["2026-11-30", "x"]]);
+    expect(weeksRun({ firstWeek: "2026-11-02", thisWeek: "2026-12-07", met: met2, paused: new Set() }).best).toBe(2);
+    // ... unless that week was paused (3+ full days).
+    const paused = new Set(["2026-11-16", "2026-11-17", "2026-11-18"]);
+    expect(weeksRun({ firstWeek: "2026-11-02", thisWeek: "2026-12-07", met: met2, paused }).best).toBe(3);
   });
 });
 
-describe("Missions, chest, reminder, path, rejection", () => {
-  it("3 missions a day, stable, always one quality application", () => {
-    const a = missionsFor("2026-12-01", { followupsDue: true, hasActive: true });
+describe("Missions, chest, reminder, milestones, path, rejection, calendar", () => {
+  it("3 missions a day, stable, always the 'com CV' application (G5)", () => {
+    const a = missionsFor("2026-12-01");
     expect(a).toHaveLength(3);
     expect(a).toContain("quality1");
-    expect(missionsFor("2026-12-01", { followupsDue: true, hasActive: true })).toEqual(a);
     expect(new Set(a).size).toBe(3);
-    // No follow-up mission without follow-ups due.
-    for (let i = 0; i < 30; i++) expect(missionsFor(addDays("2026-12-01", i), { followupsDue: false, hasActive: false })).not.toContain("followup");
+    expect(missionsFor("2026-12-01")).toEqual(a);
   });
 
-  it("chest opens when the 3 missions are done", () => {
-    const acts = deriveActions(
-      facts({
-        apps: [{ id: "a1", cvLinked: true, confirmed: false }, { id: "a2", cvLinked: false, confirmed: false }],
-        events: [ev("e1", "a1", null, "SAVED", "2026-12-01"), ev("e2", "a1", "SAVED", "APPLIED", "2026-12-01"), ev("e3", "a2", null, "SAVED", "2026-12-01")],
-        views: ["a", "b", "c"].map((r) => ({ ref: r, day: "2026-12-01" })),
-        cvDays: ["2026-12-01"],
-      }),
-    );
-    const m = missionProgress(["view3", "quality1", "cv"], acts, "2026-12-01");
-    expect(chestOpen(m)).toBe(true);
-    expect(chestOpen(missionProgress(["view3", "quality1", "followup"], acts, "2026-12-01"))).toBe(false);
-    expect(fullWeek(true, 5)).toBe(true);
-    expect(fullWeek(true, 4)).toBe(false);
-    expect(fullWeek(false, 7)).toBe(false);
+  it("the 'com CV' mission needs an application with a CV linked at confirmation", () => {
+    expect(missionProgress(["quality1"], row("d", { quality: 1 }))[0]!.done).toBe(0);
+    expect(missionProgress(["quality1"], row("d", { quality: 1, applyCv: 1 }))[0]!.done).toBe(1);
+    expect(chestOpen(missionProgress(["view3", "quality1", "cv"], row("d", { views: 3, applyCv: 1, cv: 1 })))).toBe(true);
+    expect(chestOpen(missionProgress(["view3", "quality1", "cv"], row("d", { views: 3, applyCv: 1 })))).toBe(false);
   });
 
   it("reminder: once a day from the chosen hour, never when done, paused or hidden, stops after 3 misses", () => {
-    const base = { today: "2026-12-01", hour: 19, reminderHour: 18, reminderDay: null, misses: 0, active: new Set<string>(), paused: false, hidden: false };
+    const base = { today: "2026-12-01", hour: 19, reminderHour: 18, reminderDay: null, misses: 0, lastActiveDay: null, paused: false, hidden: false };
     expect(reminderDecision(base)).toEqual({ send: true, misses: 0 });
     expect(reminderDecision({ ...base, hour: 17 }).send).toBe(false);
     expect(reminderDecision({ ...base, reminderDay: "2026-12-01" }).send).toBe(false);
-    expect(reminderDecision({ ...base, active: new Set(["2026-12-01"]) }).send).toBe(false);
+    expect(reminderDecision({ ...base, lastActiveDay: "2026-12-01" }).send).toBe(false);
     expect(reminderDecision({ ...base, paused: true }).send).toBe(false);
     expect(reminderDecision({ ...base, hidden: true }).send).toBe(false);
-    expect(reminderDecision({ ...base, reminderHour: null }).send).toBe(false);
-    // Yesterday's reminder unanswered → miss 1, 2; the third unanswered stops them.
     expect(reminderDecision({ ...base, reminderDay: "2026-11-30", misses: 0 })).toEqual({ send: true, misses: 1 });
-    expect(reminderDecision({ ...base, reminderDay: "2026-11-30", misses: 1 })).toEqual({ send: true, misses: 2 });
     expect(reminderDecision({ ...base, reminderDay: "2026-11-30", misses: 2 })).toEqual({ send: false, misses: 3 });
-    expect(reminderDecision({ ...base, reminderDay: "2026-11-28", misses: 3 }).send).toBe(false);
-    // Activity after the last reminder starts them again.
-    expect(reminderDecision({ ...base, reminderDay: "2026-11-28", misses: 3, active: new Set(["2026-11-29"]) })).toEqual({ send: true, misses: 0 });
+    expect(reminderDecision({ ...base, reminderDay: "2026-11-28", misses: 3, lastActiveDay: "2026-11-29" })).toEqual({ send: true, misses: 0 });
   });
 
-  it("path: done nodes, then one current, then locked", () => {
-    expect(pathNodes(new Set(["first-application"])).map((n) => n.state)).toEqual(["current", "done", "locked", "locked", "locked"]);
-    expect(pathNodes(new Set(["profile-complete", "first-application", "first-interview", "first-offer", "first-payment"])).every((n) => n.state === "done")).toBe(true);
+  it("milestones: reached once, queued in order (M4), never twice", () => {
+    const a = reachMilestones({}, [], ["first-interview", "first-offer"], "2026-12-01");
+    expect(a.queue).toEqual(["first-interview", "first-offer"]);
+    const b = reachMilestones(a.reached, [], ["first-offer"], "2026-12-02");
+    expect(b.changed).toBe(false);
+  });
+
+  it("path: done nodes, one current, the rest 'por alcançar' (G3)", () => {
+    expect(pathNodes(new Set(["first-application"])).map((n) => n.state)).toEqual(["current", "done", "todo", "todo", "todo"]);
   });
 
   it("rejection tip follows the pattern (3 at the same stage)", () => {
     expect(rejectionTip([{ from: "APPLIED" }])).toBe("general");
-    expect(rejectionTip([{ from: "INTERVIEW" }, { from: "INTERVIEW" }, { from: "INTERVIEW" }, { from: "APPLIED" }])).toBe("interview");
+    expect(rejectionTip([{ from: "INTERVIEW" }, { from: "INTERVIEW" }, { from: "INTERVIEW" }])).toBe("interview");
     expect(rejectionTip([{ from: "TEST" }, { from: "TEST" }, { from: "TEST" }])).toBe("test");
-    expect(rejectionTip([{ from: "APPLIED" }, { from: null }, { from: "NO_REPLY" }])).toBe("screening");
   });
 
   it("calendar marks active, frozen, paused, missed and future days", () => {
-    const cal = streakCalendar("2026-12-02", 2, new Set(["2026-11-30"]), new Set(["2026-11-29"]), [{ from: "2026-11-27", to: "2026-11-28" }], "2026-11-24");
+    const cal = streakCalendar("2026-12-02", 2, rows(active("2026-11-30")), new Set(["2026-11-29"]), new Set(["2026-11-27"]), "2026-11-24");
     const flat = Object.fromEntries(cal.flat().map((d) => [d.day, d.state]));
-    expect(cal).toHaveLength(2);
-    expect(flat["2026-11-23"]).toBe("future"); // before the person started
+    expect(flat["2026-11-23"]).toBe("future");
     expect(flat["2026-11-26"]).toBe("missed");
     expect(flat["2026-11-27"]).toBe("paused");
     expect(flat["2026-11-29"]).toBe("frozen");
     expect(flat["2026-11-30"]).toBe("active");
     expect(flat["2026-12-02"]).toBe("today");
-    expect(flat["2026-12-03"]).toBe("future");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(XP_RULES.apply_bulk.xp).toBe(0);
   });
 });

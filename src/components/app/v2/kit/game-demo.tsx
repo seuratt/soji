@@ -67,7 +67,7 @@ export function GameDemo() {
             { key: "first-application", label: "Primeiras candidaturas", state: "done", stateLabel: "feito" },
             { key: "first-interview", label: "Entrevista", state: "done", stateLabel: "feito" },
             { key: "first-offer", label: "Oferta", state: "current", stateLabel: "próximo passo" },
-            { key: "first-payment", label: "Primeiro pagamento", state: "locked", stateLabel: "por desbloquear" },
+            { key: "first-payment", label: "Primeiro pagamento", state: "todo", stateLabel: "por alcançar" },
           ]}
         />
       </Section>

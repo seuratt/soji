@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobPrepAllowance, mergeJobPrep, validateJobPrep, JOB_PREPS_PER_WEEK, TRIAL_JOB_PREPS } from "./core";
+import { jobPrepAllowance, spendsExtra, mergeJobPrep, validateJobPrep, JOB_PREPS_PER_WEEK, TRIAL_JOB_PREPS } from "./core";
 import type { CvDoc } from "@/lib/cv/render";
 
 const source: CvDoc = {
@@ -21,11 +21,19 @@ const good = {
 
 describe("job preparation allowance (Pedro 2026-11-25: Pro 10/week, trial 2, free 0)", () => {
   it("free plan cannot prepare; trial has 2 in total; paid has 10 a week", () => {
-    expect(jobPrepAllowance({ paid: false, trial: false }, { week: 0, trial: 0 })).toEqual({ limit: 0, left: 0 });
-    expect(jobPrepAllowance({ paid: true, trial: true }, { week: 1, trial: 1 })).toEqual({ limit: TRIAL_JOB_PREPS, left: 1 });
+    expect(jobPrepAllowance({ paid: false, trial: false }, { week: 0, trial: 0 })).toEqual({ limit: 0, left: 0, extra: 0 });
+    expect(jobPrepAllowance({ paid: true, trial: true }, { week: 1, trial: 1 })).toEqual({ limit: TRIAL_JOB_PREPS, left: 1, extra: 0 });
     expect(jobPrepAllowance({ paid: true, trial: true }, { week: 2, trial: 2 }).left).toBe(0);
-    expect(jobPrepAllowance({ paid: true, trial: false }, { week: 3, trial: 2 })).toEqual({ limit: JOB_PREPS_PER_WEEK, left: 7 });
+    expect(jobPrepAllowance({ paid: true, trial: false }, { week: 3, trial: 2 })).toEqual({ limit: JOB_PREPS_PER_WEEK, left: 7, extra: 0 });
     expect(jobPrepAllowance({ paid: true, trial: false }, { week: 12, trial: 0 }).left).toBe(0);
+  });
+  it("APP-554 G7: extra credits from the full-week reward add after the weekly quota, paid plans only (not the trial)", () => {
+    expect(jobPrepAllowance({ paid: true, trial: false }, { week: 10, trial: 0 }, 1)).toEqual({ limit: JOB_PREPS_PER_WEEK, left: 1, extra: 1 });
+    expect(jobPrepAllowance({ paid: true, trial: true }, { week: 2, trial: 2 }, 3).left).toBe(0);
+    expect(jobPrepAllowance({ paid: false, trial: false }, { week: 0, trial: 0 }, 3).left).toBe(0);
+    expect(spendsExtra({ paid: true, trial: false }, { week: 9, trial: 0 }, 1)).toBe(false);
+    expect(spendsExtra({ paid: true, trial: false }, { week: 10, trial: 0 }, 1)).toBe(true);
+    expect(spendsExtra({ paid: true, trial: false }, { week: 10, trial: 0 }, 0)).toBe(false);
   });
 });
 

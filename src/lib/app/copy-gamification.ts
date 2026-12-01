@@ -8,14 +8,15 @@ import type { MilestoneKey, MissionKind, RejectionStage } from "./gamification/e
 type Pair = [one: string, many: string];
 export type GameCopy = {
   bar: { streak: Pair; streakZero: string; todayDone: string; todayPending: string; paused: string; xp: string; open: string; frozen: Pair };
-  missions: { title: string; meta: string; names: Record<MissionKind, string>; progress: string; done: string; chestClosed: string; chestOpen: string; chestLabel: string; fullWeek: string; reward: string };
-  week: { title: string; ring: string; done: string; doneFreeze: string; choose: string; change: string; suggestion: string; counts: string; dialogTitle: string; dialogLabel: string; dialogHint: string; save: string; cancel: string; saved: string; error: string };
+  missions: { title: string; meta: string; names: Record<MissionKind, string>; progress: string; done: string; chestClosed: string; chestOpen: string; chestLabel: string; chestTips: string[]; fullWeek: string; reward: string; coach: [string, string, string, string] };
+  week: { title: string; ring: string; done: string; doneFreeze: string; doneFull: string; choose: string; change: string; suggestion: string; counts: string; dialogTitle: string; dialogLabel: string; dialogHint: string; save: string; cancel: string; saved: string; error: string };
   streak: { title: string; days: Pair; best: string; freezes: Pair; freezesNone: string; freezesHow: string; pause: string; resume: string; pausedNote: string; pausedToast: string; resumedToast: string; calendar: string; legend: Record<"active" | "frozen" | "paused" | "missed" | "today" | "future", string>; weekRow: string };
-  progress: { title: string; description: string; path: string; pathNow: string; pathState: Record<"done" | "current" | "locked", string>; nodes: Record<MilestoneKey, string>; milestones: string; milestonesEmpty: string; reached: string; level: string; levelN: string; xpTotal: string; toNext: string; xpHow: string; xpRules: string[]; settings: string; welcome: string; welcomeTitle: string; openSettings: string };
-  milestone: Record<MilestoneKey, { title: string; tip: string }>;
+  progress: { title: string; description: string; path: string; pathNow: string; pathState: Record<"done" | "current" | "todo", string>; coach: Record<"pause" | "console" | "streak" | "start", string>; nodes: Record<MilestoneKey, string>; milestones: string; milestonesEmpty: string; reached: string; level: string; levelN: string; xpTotal: string; toNext: string; xpHow: string; xpRules: string[]; settings: string; welcome: string; welcomeTitle: string; openSettings: string };
+  milestone: Record<MilestoneKey, { title: string; tip: string; action: string; href: string }>;
+  dialog: { continue: string; label: string };
   rejection: { title: string; body: string; tips: Record<RejectionStage | "general", string>; cta: string };
   reminder: { title: string; lines: string[] };
-  followup: { action: string; done: string; undone: string; error: string };
+  followup: { action: string; done: string; undone: string; error: string; notDue: string };
   settings: { title: string; show: string; showHint: string; sound: string; soundHint: string; reminder: string; reminderHint: string; off: string; saved: string; error: string; at: string };
   mascot: { coach: string };
 };
@@ -37,28 +38,34 @@ const PT: GameCopy = {
     names: {
       view3: "Vê 3 vagas",
       save1: "Guarda 1 vaga",
-      quality1: "Candidata-te a 1 vaga com CV",
+      quality1: "Candidata-te a 1 vaga com um CV ligado",
       cv: "Melhora o teu CV",
-      followup: "Faz um follow-up",
       status: "Atualiza o estado de uma candidatura",
     },
     progress: "{done} de {target}",
     done: "Feita",
     chestClosed: "Completa as 3 para abrir o baú de hoje.",
-    chestOpen: "Baú aberto! Bom trabalho hoje.",
+    chestOpen: "Baú aberto! +15 XP.",
     chestLabel: "Baú de hoje",
-    fullWeek: "Semana cheia: meta cumprida e baú aberto em 5 dias.",
+    fullWeek: "Semana cheia: meta da semana cumprida.",
     reward: "Semana cheia! Tens 1 preparação com IA extra.",
+    chestTips: [
+      "Dica: um follow-up curto 7 dias depois aumenta as respostas.",
+      "Dica: adapta as 3 primeiras linhas do CV a cada vaga.",
+      "Dica: guarda as vagas que te interessam e candidata-te no mesmo dia.",
+    ],
+    coach: ["Vamos a isto? 3 missões pequenas e o baú é teu.", "Bom começo! Faltam 2 para o baú.", "Falta 1 para o baú de hoje. Vamos?", "Baú aberto! Hoje fizeste a tua parte."],
   },
   week: {
     title: "Meta da semana",
     ring: "{done} de {goal} ações de qualidade esta semana",
     done: "Meta da semana cumprida.",
     doneFreeze: "Meta cumprida: ganhaste um congelamento da sequência.",
+    doneFull: "Meta cumprida. Já tens o máximo de congelamentos (2).",
     choose: "Escolher meta",
     change: "Mudar meta",
     suggestion: "Sugestão pelo teu objetivo: {n} por semana.",
-    counts: "Contam candidaturas confirmadas ou com CV, follow-ups, preparação de entrevistas e rejeições registadas.",
+    counts: "Contam candidaturas confirmadas ou com CV, follow-ups, entrevistas e rejeições registadas (uma vez por candidatura).",
     dialogTitle: "Meta da semana",
     dialogLabel: "Ações de qualidade por semana",
     dialogHint: "Entre 1 e 30. Melhor poucas e boas do que muitas à pressa.",
@@ -78,7 +85,7 @@ const PT: GameCopy = {
     resume: "Voltar da pausa",
     pausedNote: "Em pausa: a sequência e a meta ficam congeladas até voltares.",
     pausedToast: "Pausa ligada. Nada se perde enquanto descansas.",
-    resumedToast: "Bem-vindo de volta. A sequência continua de onde ficou.",
+    resumedToast: "Que bom ver-te de volta. A sequência continua de onde ficou.",
     calendar: "Calendário da sequência",
     legend: { active: "Feito", frozen: "Congelado", paused: "Pausa", missed: "Sem atividade", today: "Hoje", future: "—" },
     weekRow: "Semana de {date}",
@@ -88,7 +95,8 @@ const PT: GameCopy = {
     description: "O teu ritmo semana a semana: pequenas tarefas diárias e candidaturas de qualidade.",
     path: "O teu percurso",
     pathNow: "Próximo passo: {node}",
-    pathState: { done: "feito", current: "próximo passo", locked: "por desbloquear" },
+    pathState: { done: "feito", current: "próximo passo", todo: "por alcançar" },
+    coach: { pause: "Estás de pausa. Descansa, eu guardo a tua sequência.", console: "Uma rejeição dói, mas registá-la já é avançar. Estou contigo.", streak: "Estás a criar o hábito. Uma tarefa pequena por dia chega.", start: "Uma tarefa de 2 minutos hoje e começamos a tua sequência." },
     nodes: {
       "profile-complete": "Perfil completo",
       "first-application": "Primeiras candidaturas",
@@ -107,8 +115,8 @@ const PT: GameCopy = {
     xpHow: "Como se ganha XP",
     xpRules: [
       "Candidatura com CV: 30 XP · confirmada sem CV: 20 XP",
-      "Entrevista: 40 XP · oferta: 50 XP · follow-up: 25 XP",
-      "Preparação de entrevista: 25 XP · rejeição registada: 20 XP",
+      "Entrevista: 40 XP · oferta: 50 XP no total, uma vez por candidatura · follow-up: 25 XP",
+      "Rejeição registada: 20 XP (até 3 por dia) · baú do dia: +15 XP",
       "Ver ou guardar vagas, melhorar o CV: poucos XP, até 20 por dia",
       "Candidaturas em massa sem CV não dão XP.",
     ],
@@ -118,13 +126,14 @@ const PT: GameCopy = {
     openSettings: "Abrir Definições",
   },
   milestone: {
-    "profile-complete": { title: "Perfil completo!", tip: "Próximo passo: as vagas para ti ficam mais certeiras. Guarda 3 que te interessem." },
-    "first-application": { title: "Primeira candidatura!", tip: "Dica: daqui a 7 dias sem resposta, um follow-up curto aumenta as hipóteses." },
-    "first-interview": { title: "Primeira entrevista!", tip: "Dica: prepara 3 exemplos concretos do teu trabalho e uma pergunta para fazeres no fim." },
-    "first-offer": { title: "Primeira oferta!", tip: "Dica: antes de aceitar, confirma por escrito o valor, a forma de pagamento e as horas." },
-    "first-payment": { title: "Primeiro pagamento!", tip: "Dica: regista cada pagamento em Dinheiro para veres o teu valor por hora real." },
-    "weeks-4": { title: "4 semanas seguidas!", tip: "Constância é o que mais leva a entrevistas. Mantém a meta ou sobe-a em 1." },
+    "profile-complete": { title: "Perfil completo!", tip: "Próximo passo: as vagas para ti ficam mais certeiras. Guarda 3 que te interessem.", action: "Ver vagas para ti", href: "/jobs" },
+    "first-application": { title: "Primeira candidatura!", tip: "Dica: daqui a 7 dias sem resposta, um follow-up curto aumenta as hipóteses.", action: "Ver candidaturas", href: "/applications" },
+    "first-interview": { title: "Primeira entrevista!", tip: "Dica: prepara 3 exemplos concretos do teu trabalho e uma pergunta para fazeres no fim.", action: "Preparar entrevista", href: "/interview" },
+    "first-offer": { title: "Primeira oferta!", tip: "Dica: antes de aceitar, confirma por escrito o valor, a forma de pagamento e as horas.", action: "Ver candidaturas", href: "/applications" },
+    "first-payment": { title: "Primeiro pagamento!", tip: "Dica: regista cada pagamento em Dinheiro para veres o teu valor por hora real.", action: "Abrir Dinheiro", href: "/finance" },
+    "weeks-4": { title: "4 semanas seguidas!", tip: "Constância é o que mais leva a entrevistas. Mantém a meta ou sobe-a em 1.", action: "Ver Progresso", href: "/progress" },
   },
+  dialog: { continue: "Continuar", label: "Marco alcançado" },
   rejection: {
     title: "Uma rejeição também é progresso",
     body: "Registaste-a, e isso conta para a tua semana. Faz parte do caminho de toda a gente.",
@@ -146,7 +155,7 @@ const PT: GameCopy = {
       "Café e 3 vagas? Combinação clássica.",
     ],
   },
-  followup: { action: "Fiz follow-up", done: "Follow-up registado. Conta para a tua semana.", undone: "Follow-up removido.", error: "Não foi possível registar. Tenta outra vez." },
+  followup: { action: "Fiz follow-up", done: "Follow-up registado. Conta para a tua semana.", undone: "Follow-up removido.", error: "Não foi possível registar. Tenta outra vez.", notDue: "O follow-up conta 5 dias depois de te candidatares, uma vez por semana." },
   settings: {
     title: "Progresso e metas",
     show: "Mostrar progresso e metas",
@@ -182,26 +191,32 @@ const EN: GameCopy = {
       save1: "Save 1 role",
       quality1: "Apply to 1 role with a CV",
       cv: "Improve your CV",
-      followup: "Send a follow-up",
       status: "Update an application's stage",
     },
     progress: "{done} of {target}",
     done: "Done",
     chestClosed: "Finish all 3 to open today's chest.",
-    chestOpen: "Chest open! Good work today.",
+    chestOpen: "Chest open! +15 XP.",
     chestLabel: "Today's chest",
-    fullWeek: "Full week: goal met and chest opened on 5 days.",
+    fullWeek: "Full week: weekly goal met.",
     reward: "Full week! You have 1 extra AI preparation.",
+    chestTips: [
+      "Tip: a short follow-up after 7 days gets more replies.",
+      "Tip: fit the first 3 lines of your CV to each role.",
+      "Tip: save roles you like and apply the same day.",
+    ],
+    coach: ["Shall we? 3 small missions and the chest is yours.", "Good start! 2 more for the chest.", "1 more for today's chest. Shall we?", "Chest open! You did your part today."],
   },
   week: {
     title: "Weekly goal",
     ring: "{done} of {goal} quality actions this week",
     done: "Weekly goal met.",
     doneFreeze: "Goal met: you earned a streak freeze.",
+    doneFull: "Goal met. You already hold the most freezes (2).",
     choose: "Choose goal",
     change: "Change goal",
     suggestion: "Suggested from your goal: {n} a week.",
-    counts: "Counted: confirmed applications or ones with a CV, follow-ups, interview prep and logged rejections.",
+    counts: "Counted: confirmed applications or ones with a CV, follow-ups, interviews and logged rejections (once per application).",
     dialogTitle: "Weekly goal",
     dialogLabel: "Quality actions per week",
     dialogHint: "From 1 to 30. A few good ones beat many rushed ones.",
@@ -231,7 +246,8 @@ const EN: GameCopy = {
     description: "Your pace week by week: small daily tasks and quality applications.",
     path: "Your journey",
     pathNow: "Next step: {node}",
-    pathState: { done: "done", current: "next step", locked: "locked" },
+    pathState: { done: "done", current: "next step", todo: "to reach" },
+    coach: { pause: "You're on a break. Rest, I'll keep your streak.", console: "A rejection stings, but logging it is moving forward. I'm with you.", streak: "You're building the habit. One small task a day is enough.", start: "One 2-minute task today and your streak begins." },
     nodes: {
       "profile-complete": "Profile complete",
       "first-application": "First applications",
@@ -250,8 +266,8 @@ const EN: GameCopy = {
     xpHow: "How XP works",
     xpRules: [
       "Application with a CV: 30 XP · confirmed without a CV: 20 XP",
-      "Interview: 40 XP · offer: 50 XP · follow-up: 25 XP",
-      "Interview prep: 25 XP · logged rejection: 20 XP",
+      "Interview: 40 XP · offer: 50 XP in all, once per application · follow-up: 25 XP",
+      "Logged rejection: 20 XP (up to 3 a day) · daily chest: +15 XP",
       "Seeing or saving roles, improving the CV: a little XP, up to 20 a day",
       "Bulk applications without a CV give no XP.",
     ],
@@ -261,13 +277,14 @@ const EN: GameCopy = {
     openSettings: "Open Settings",
   },
   milestone: {
-    "profile-complete": { title: "Profile complete!", tip: "Next step: your picks get sharper. Save 3 roles you like." },
-    "first-application": { title: "First application!", tip: "Tip: after 7 days with no reply, a short follow-up helps." },
-    "first-interview": { title: "First interview!", tip: "Tip: prepare 3 concrete examples of your work and one question to ask at the end." },
-    "first-offer": { title: "First offer!", tip: "Tip: before saying yes, get the rate, how you're paid and the hours in writing." },
-    "first-payment": { title: "First payment!", tip: "Tip: log every payment in Money to see your real hourly rate." },
-    "weeks-4": { title: "4 weeks in a row!", tip: "Consistency is what leads to interviews. Keep the goal or raise it by 1." },
+    "profile-complete": { title: "Profile complete!", tip: "Next step: your picks get sharper. Save 3 roles you like.", action: "See your picks", href: "/jobs" },
+    "first-application": { title: "First application!", tip: "Tip: after 7 days with no reply, a short follow-up helps.", action: "See applications", href: "/applications" },
+    "first-interview": { title: "First interview!", tip: "Tip: prepare 3 concrete examples of your work and one question to ask at the end.", action: "Prepare the interview", href: "/interview" },
+    "first-offer": { title: "First offer!", tip: "Tip: before saying yes, get the rate, how you're paid and the hours in writing.", action: "See applications", href: "/applications" },
+    "first-payment": { title: "First payment!", tip: "Tip: log every payment in Money to see your real hourly rate.", action: "Open Money", href: "/finance" },
+    "weeks-4": { title: "4 weeks in a row!", tip: "Consistency is what leads to interviews. Keep the goal or raise it by 1.", action: "See Progress", href: "/progress" },
   },
+  dialog: { continue: "Continue", label: "Milestone reached" },
   rejection: {
     title: "A rejection is progress too",
     body: "You logged it, and it counts for your week. It's part of everyone's path.",
@@ -289,7 +306,7 @@ const EN: GameCopy = {
       "Coffee and 3 roles? A classic.",
     ],
   },
-  followup: { action: "I followed up", done: "Follow-up logged. It counts for your week.", undone: "Follow-up removed.", error: "Couldn't log it. Please try again." },
+  followup: { action: "I followed up", done: "Follow-up logged. It counts for your week.", undone: "Follow-up removed.", error: "Couldn't log it. Please try again.", notDue: "A follow-up counts 5 days after you applied, once a week." },
   settings: {
     title: "Progress and goals",
     show: "Show progress and goals",
@@ -325,26 +342,32 @@ const ES: GameCopy = {
       save1: "Guarda 1 oferta",
       quality1: "Postúlate a 1 oferta con CV",
       cv: "Mejora tu CV",
-      followup: "Haz un seguimiento",
       status: "Actualiza el estado de una candidatura",
     },
     progress: "{done} de {target}",
     done: "Hecha",
     chestClosed: "Completa las 3 para abrir el cofre de hoy.",
-    chestOpen: "¡Cofre abierto! Buen trabajo hoy.",
+    chestOpen: "¡Cofre abierto! +15 XP.",
     chestLabel: "Cofre de hoy",
-    fullWeek: "Semana completa: meta cumplida y cofre abierto 5 días.",
+    fullWeek: "Semana completa: meta de la semana cumplida.",
     reward: "¡Semana completa! Tienes 1 preparación con IA extra.",
+    chestTips: [
+      "Consejo: un seguimiento breve a los 7 días consigue más respuestas.",
+      "Consejo: adapta las 3 primeras líneas del CV a cada oferta.",
+      "Consejo: guarda las ofertas que te interesan y postúlate el mismo día.",
+    ],
+    coach: ["¿Vamos? 3 misiones pequeñas y el cofre es tuyo.", "¡Buen comienzo! Faltan 2 para el cofre.", "Falta 1 para el cofre de hoy. ¿Vamos?", "¡Cofre abierto! Hoy has hecho tu parte."],
   },
   week: {
     title: "Meta de la semana",
     ring: "{done} de {goal} acciones de calidad esta semana",
     done: "Meta de la semana cumplida.",
     doneFreeze: "Meta cumplida: has ganado una congelación de la racha.",
+    doneFull: "Meta cumplida. Ya tienes el máximo de congelaciones (2).",
     choose: "Elegir meta",
     change: "Cambiar meta",
     suggestion: "Sugerencia según tu objetivo: {n} por semana.",
-    counts: "Cuentan candidaturas confirmadas o con CV, seguimientos, preparación de entrevistas y rechazos registrados.",
+    counts: "Cuentan candidaturas confirmadas o con CV, seguimientos, entrevistas y rechazos registrados (una vez por candidatura).",
     dialogTitle: "Meta de la semana",
     dialogLabel: "Acciones de calidad por semana",
     dialogHint: "Entre 1 y 30. Mejor pocas y buenas que muchas con prisa.",
@@ -374,7 +397,8 @@ const ES: GameCopy = {
     description: "Tu ritmo semana a semana: pequeñas tareas diarias y candidaturas de calidad.",
     path: "Tu recorrido",
     pathNow: "Siguiente paso: {node}",
-    pathState: { done: "hecho", current: "siguiente paso", locked: "por desbloquear" },
+    pathState: { done: "hecho", current: "siguiente paso", todo: "por alcanzar" },
+    coach: { pause: "Estás de pausa. Descansa, yo guardo tu racha.", console: "Un rechazo duele, pero registrarlo ya es avanzar. Estoy contigo.", streak: "Estás creando el hábito. Una tarea pequeña al día basta.", start: "Una tarea de 2 minutos hoy y empieza tu racha." },
     nodes: {
       "profile-complete": "Perfil completo",
       "first-application": "Primeras candidaturas",
@@ -393,8 +417,8 @@ const ES: GameCopy = {
     xpHow: "Cómo se gana XP",
     xpRules: [
       "Candidatura con CV: 30 XP · confirmada sin CV: 20 XP",
-      "Entrevista: 40 XP · oferta: 50 XP · seguimiento: 25 XP",
-      "Preparación de entrevista: 25 XP · rechazo registrado: 20 XP",
+      "Entrevista: 40 XP · oferta: 50 XP en total, una vez por candidatura · seguimiento: 25 XP",
+      "Rechazo registrado: 20 XP (hasta 3 al día) · cofre del día: +15 XP",
       "Ver o guardar ofertas, mejorar el CV: pocos XP, hasta 20 al día",
       "Las candidaturas masivas sin CV no dan XP.",
     ],
@@ -404,13 +428,14 @@ const ES: GameCopy = {
     openSettings: "Abrir Ajustes",
   },
   milestone: {
-    "profile-complete": { title: "¡Perfil completo!", tip: "Siguiente paso: tus ofertas serán más acertadas. Guarda 3 que te interesen." },
-    "first-application": { title: "¡Primera candidatura!", tip: "Consejo: a los 7 días sin respuesta, un seguimiento breve ayuda." },
-    "first-interview": { title: "¡Primera entrevista!", tip: "Consejo: prepara 3 ejemplos concretos de tu trabajo y una pregunta para el final." },
-    "first-offer": { title: "¡Primera oferta!", tip: "Consejo: antes de aceptar, confirma por escrito el importe, la forma de pago y las horas." },
-    "first-payment": { title: "¡Primer pago!", tip: "Consejo: registra cada pago en Dinero para ver tu valor por hora real." },
-    "weeks-4": { title: "¡4 semanas seguidas!", tip: "La constancia es lo que más lleva a entrevistas. Mantén la meta o súbela en 1." },
+    "profile-complete": { title: "¡Perfil completo!", tip: "Siguiente paso: tus ofertas serán más acertadas. Guarda 3 que te interesen.", action: "Ver ofertas para ti", href: "/jobs" },
+    "first-application": { title: "¡Primera candidatura!", tip: "Consejo: a los 7 días sin respuesta, un seguimiento breve ayuda.", action: "Ver candidaturas", href: "/applications" },
+    "first-interview": { title: "¡Primera entrevista!", tip: "Consejo: prepara 3 ejemplos concretos de tu trabajo y una pregunta para el final.", action: "Preparar la entrevista", href: "/interview" },
+    "first-offer": { title: "¡Primera oferta!", tip: "Consejo: antes de aceptar, confirma por escrito el importe, la forma de pago y las horas.", action: "Ver candidaturas", href: "/applications" },
+    "first-payment": { title: "¡Primer pago!", tip: "Consejo: registra cada pago en Dinero para ver tu valor por hora real.", action: "Abrir Dinero", href: "/finance" },
+    "weeks-4": { title: "¡4 semanas seguidas!", tip: "La constancia es lo que más lleva a entrevistas. Mantén la meta o súbela en 1.", action: "Ver Progreso", href: "/progress" },
   },
+  dialog: { continue: "Continuar", label: "Hito conseguido" },
   rejection: {
     title: "Un rechazo también es progreso",
     body: "Lo has registrado, y cuenta para tu semana. Forma parte del camino de todos.",
@@ -432,7 +457,7 @@ const ES: GameCopy = {
       "¿Café y 3 ofertas? Un clásico.",
     ],
   },
-  followup: { action: "He hecho seguimiento", done: "Seguimiento registrado. Cuenta para tu semana.", undone: "Seguimiento eliminado.", error: "No se ha podido registrar. Inténtalo de nuevo." },
+  followup: { action: "He hecho seguimiento", done: "Seguimiento registrado. Cuenta para tu semana.", undone: "Seguimiento eliminado.", error: "No se ha podido registrar. Inténtalo de nuevo.", notDue: "El seguimiento cuenta 5 días después de postularte, una vez por semana." },
   settings: {
     title: "Progreso y metas",
     show: "Mostrar progreso y metas",

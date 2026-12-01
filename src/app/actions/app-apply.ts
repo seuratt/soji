@@ -5,6 +5,19 @@ import { appDb } from "@/lib/app/db";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { createApplication, moveApplication, undoMove, type ActionResult } from "./app-applications";
 import { verifyUndo } from "@/lib/app/undo-token";
+import { gameConfirmApply } from "@/lib/app/gamification/service";
+
+/** APP-554 · "Sim, candidatei-me" upgrades the application the move just recorded to "confirmada" (same event). */
+async function confirmForGame(appId: string, undo: string | undefined) {
+  try {
+    const { account, ent } = await currentAccess();
+    if (!account || !undo) return;
+    const u = verifyUndo<{ id: string; eventId: string }>(undo, "app-move", account.id);
+    if (u && u.id === appId) await gameConfirmApply({ account, granted: ent.granted }, appId, u.eventId);
+  } catch (e) {
+    console.error("[game] confirm hook", e instanceof Error ? e.message : e);
+  }
+}
 
 /** Which CV the person chose: one of their App versions, the imported file, or the CV on their device (none picked). */
 export type CvChoiceKind = "version" | "file" | "device";
@@ -70,6 +83,7 @@ export async function answerApplied(input: { id: string; applied: boolean }): Pr
   if (!input.applied) return { ok: true };
   const m = await moveApplication(own.row.id, "APPLIED");
   if (!m.ok) return m as Err;
+  await confirmForGame(own.row.id, m.undo);
   return { ok: true, undo: m.undo };
 }
 
@@ -97,5 +111,6 @@ export async function resolveApplyReminder(input: { id: string; action: "applied
     await appDb().proApplication.update({ where: { id: own.row.id }, data: { applyReminderDoneAt: null } });
     return m as Err;
   }
+  if (input.action === "applied") await confirmForGame(own.row.id, m.undo);
   return { ok: true, undo: m.undo };
 }

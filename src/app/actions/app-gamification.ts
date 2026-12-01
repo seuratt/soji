@@ -3,119 +3,93 @@
 import { revalidatePath } from "next/cache";
 import { appDb } from "@/lib/app/db";
 import { currentAccess } from "@/lib/app/entitlements-server";
-import { appPath, appLocale } from "@/lib/app/copy";
 import { snoozeUntil } from "@/lib/app/applications";
 import { signUndo, verifyUndo } from "@/lib/app/undo-token";
-import { clampGoal, dayIn, readPauses, togglePause, type MilestoneKey } from "@/lib/app/gamification/engine";
-import { claimMilestones, ensureState, gameSwitchOn, gameVisible, loadGame } from "@/lib/app/gamification/service";
+import { dayIn, XP_RULES, type MilestoneKey } from "@/lib/app/gamification/engine";
+import { followupEligible, gameRecord, gameRevoke, gameSetGoal, gameSetPause, gameSetPrefs, gameSwitchOn, popMilestone } from "@/lib/app/gamification/service";
 
 /**
- * APP-554 · gamification actions. Every action: signed in, the game switch on for this account; writes also refuse
- * read-only accounts. Numbers always come from the server (`loadGame`); the browser only asks.
+ * APP-554 · gamification actions. Every action: signed in and the game switch on for this account (M2: nothing is
+ * written with the switch off); writes also refuse read-only accounts. Numbers always come from the server.
  */
-type Err = { ok: false; error: "signed_out" | "off" | "forbidden" | "invalid" | "not_found" };
+type Err = { ok: false; error: "signed_out" | "off" | "forbidden" | "invalid" | "not_found" | "not_due" };
 
-export type GameBar = { streak: number; todayDone: boolean; paused: boolean; freezes: number; xp: number; level: number };
-
-/** Top bar: flame + XP, loaded after paint (no page waits for it). null when the game is off or hidden. */
-export async function getGameBar(): Promise<GameBar | null> {
+async function writer() {
   const { account, ent } = await currentAccess();
-  if (!account || !(await gameVisible(account))) return null;
-  const { data } = await loadGame(account, ent, { base: appPath(appLocale(account.locale)) });
-  return { streak: data.streak.days, todayDone: data.streak.todayDone, paused: data.streak.paused, freezes: data.streak.freezes, xp: data.xp.total, level: data.xp.level };
-}
-
-/** Milestones to celebrate now (Hoje and Progresso call it once after paint). The server decides and remembers. */
-export async function claimGameMilestones(): Promise<MilestoneKey[]> {
-  const { account, ent } = await currentAccess();
-  if (!account || ent.readOnly || !(await gameVisible(account))) return [];
-  try {
-    const { reached, fresh } = await loadGame(account, ent, { full: true });
-    return await claimMilestones(account, reached, fresh);
-  } catch {
-    return [];
-  }
-}
-
-async function writer(): Promise<{ id: string; timezone: string } | Err> {
-  const { account, ent } = await currentAccess();
-  if (!account) return { ok: false, error: "signed_out" };
-  if (ent.readOnly) return { ok: false, error: "forbidden" };
-  if (!(await gameSwitchOn(account))) return { ok: false, error: "off" };
-  return { id: account.id, timezone: account.timezone || "Europe/Lisbon" };
+  if (!account) return { ok: false, error: "signed_out" } as Err;
+  if (ent.readOnly) return { ok: false, error: "forbidden" } as Err;
+  if (!(await gameSwitchOn(account))) return { ok: false, error: "off" } as Err;
+  return { account, ent };
 }
 const isErr = (x: object): x is Err => "ok" in x;
+const refresh = () => revalidatePath("/[locale]/app", "layout");
+
+/** The next milestone to celebrate (M4: one per visit; the server decides and remembers). */
+export async function claimGameMilestone(): Promise<MilestoneKey | null> {
+  const { account, ent } = await currentAccess();
+  if (!account || ent.readOnly || !(await gameSwitchOn(account))) return null;
+  try {
+    return await popMilestone(account);
+  } catch {
+    return null;
+  }
+}
 
 export async function setWeeklyGoal(goal: unknown): Promise<{ ok: true; goal: number } | Err> {
   const w = await writer();
   if (isErr(w)) return w;
   if (typeof goal !== "number" || !Number.isFinite(goal)) return { ok: false, error: "invalid" };
-  const g = clampGoal(goal);
-  await ensureState(w.id, dayIn(w.timezone, new Date()));
-  await appDb().proGameState.update({ where: { accountId: w.id }, data: { weeklyGoal: g } });
-  revalidatePath("/[locale]/app", "layout");
+  const g = await gameSetGoal(w.account, goal);
+  refresh();
   return { ok: true, goal: g };
 }
 
-/** "Estou de pausa": freezes the streak and the goal until the person comes back. */
+/** "Estou de pausa": a day counts as paused only when the pause covered the whole local day (I7). */
 export async function setGamePause(on: unknown): Promise<{ ok: true; paused: boolean } | Err> {
   const w = await writer();
   if (isErr(w)) return w;
   if (typeof on !== "boolean") return { ok: false, error: "invalid" };
-  const today = dayIn(w.timezone, new Date());
-  const { state } = await ensureState(w.id, today);
-  await appDb().proGameState.update({ where: { accountId: w.id }, data: { pauses: togglePause(readPauses(state.pauses), today, on) } });
-  revalidatePath("/[locale]/app", "layout");
+  await gameSetPause(w.account, on, "pause");
+  refresh();
   return { ok: true, paused: on };
 }
 
-/** Definições › Progresso e metas. Hiding works even with the switch off (it is the person's own choice). */
+/** Definições › Progresso e metas. Hiding counts as a pause (M6). Only while the switch is on (M2). */
 export async function saveGamePrefs(input: { hidden?: unknown; sound?: unknown; reminderHour?: unknown }): Promise<{ ok: true } | Err> {
-  const { account, ent } = await currentAccess();
-  if (!account) return { ok: false, error: "signed_out" };
-  if (ent.readOnly) return { ok: false, error: "forbidden" };
-  const data: { hidden?: boolean; sound?: boolean; reminderHour?: number | null; reminderMisses?: number } = {};
-  if (input.hidden !== undefined) {
-    if (typeof input.hidden !== "boolean") return { ok: false, error: "invalid" };
-    data.hidden = input.hidden;
-  }
-  if (input.sound !== undefined) {
-    if (typeof input.sound !== "boolean") return { ok: false, error: "invalid" };
-    data.sound = input.sound;
-  }
-  if (input.reminderHour !== undefined) {
-    const h = input.reminderHour;
-    if (h !== null && (typeof h !== "number" || !Number.isInteger(h) || h < 0 || h > 23)) return { ok: false, error: "invalid" };
-    data.reminderHour = h;
-    // Choosing a time again starts the reminders again.
-    data.reminderMisses = 0;
-  }
-  await ensureState(account.id, dayIn(account.timezone || "Europe/Lisbon", new Date()));
-  await appDb().proGameState.update({ where: { accountId: account.id }, data });
-  revalidatePath("/[locale]/app", "layout");
+  const w = await writer();
+  if (isErr(w)) return w;
+  if (input.hidden !== undefined && typeof input.hidden !== "boolean") return { ok: false, error: "invalid" };
+  if (input.sound !== undefined && typeof input.sound !== "boolean") return { ok: false, error: "invalid" };
+  const h = input.reminderHour;
+  if (h !== undefined && h !== null && (typeof h !== "number" || !Number.isInteger(h) || h < 0 || h > 23)) return { ok: false, error: "invalid" };
+  if (typeof input.hidden === "boolean") await gameSetPause(w.account, input.hidden, "hidden");
+  const prefs: { sound?: boolean; reminderHour?: number | null } = {};
+  if (typeof input.sound === "boolean") prefs.sound = input.sound;
+  if (h !== undefined) prefs.reminderHour = h as number | null;
+  if (Object.keys(prefs).length) await gameSetPrefs(w.account, prefs);
+  refresh();
   return { ok: true };
 }
 
 type FollowUndo = { id: string; ref: string; remindAt: string | null; remindSentAt: string | null };
 
 /**
- * "Fiz follow-up" on a Hoje follow-up task: a quality action for the week (ledger row, once per application per day)
- * and the "no reply" reminder moves 7 days on, like "remind me again". Undoable.
+ * "Fiz follow-up" (I3): only on Candidatada / Sem resposta, 5+ days after applying, at most once per application in
+ * 7 days. A quality action for the week; the "no reply" reminder moves 7 days on. Undoable.
  */
 export async function logFollowup(id: unknown): Promise<{ ok: true; undo: string } | Err> {
   const w = await writer();
   if (isErr(w)) return w;
   if (typeof id !== "string" || id.length > 40) return { ok: false, error: "invalid" };
-  const row = await appDb().proApplication.findFirst({ where: { id, accountId: w.id }, select: { id: true, status: true, remindAt: true, remindSentAt: true } });
+  const row = await appDb().proApplication.findFirst({ where: { id, accountId: w.account.id }, select: { id: true, status: true, appliedAt: true, remindAt: true, remindSentAt: true } });
   if (!row) return { ok: false, error: "not_found" };
-  const day = dayIn(w.timezone, new Date());
+  if (!(await followupEligible(w.account, row))) return { ok: false, error: "not_due" };
+  const day = dayIn(w.account.timezone || "Europe/Lisbon", new Date());
   const ref = `${row.id}:${day}`;
-  await appDb().$transaction([
-    appDb().proGameEvent.createMany({ data: [{ accountId: w.id, kind: "followup", ref, day, xp: 25 }], skipDuplicates: true }),
-    ...(row.status === "APPLIED" ? [appDb().proApplication.update({ where: { id: row.id }, data: { remindAt: snoozeUntil(new Date()), remindSentAt: null } })] : []),
-  ]);
-  revalidatePath("/[locale]/app", "layout");
-  const undo = signUndo<FollowUndo>("game-followup", w.id, { id: row.id, ref, remindAt: row.remindAt?.toISOString() ?? null, remindSentAt: row.remindSentAt?.toISOString() ?? null });
+  if (!(await gameRecord({ kind: "followup", ref, xp: XP_RULES.followup.xp, quality: 1 }, { account: w.account, granted: w.ent.granted }))) return { ok: false, error: "not_due" };
+  if (row.status === "APPLIED") await appDb().proApplication.update({ where: { id: row.id }, data: { remindAt: snoozeUntil(new Date()), remindSentAt: null } });
+  refresh();
+  const undo = signUndo<FollowUndo>("game-followup", w.account.id, { id: row.id, ref, remindAt: row.remindAt?.toISOString() ?? null, remindSentAt: row.remindSentAt?.toISOString() ?? null });
   return { ok: true, undo };
 }
 
@@ -123,12 +97,11 @@ export async function undoFollowup(token: unknown): Promise<{ ok: true } | Err> 
   const w = await writer();
   if (isErr(w)) return w;
   if (typeof token !== "string") return { ok: false, error: "invalid" };
-  const u = verifyUndo<FollowUndo>(token, "game-followup", w.id);
+  const u = verifyUndo<FollowUndo>(token, "game-followup", w.account.id);
   if (!u) return { ok: false, error: "invalid" };
-  const del = await appDb().proGameEvent.deleteMany({ where: { accountId: w.id, kind: "followup", ref: u.ref } });
-  if (!del.count) return { ok: false, error: "invalid" };
+  if (!(await gameRevoke(w.account.id, "followup", u.ref))) return { ok: false, error: "invalid" };
   const d = (s: string | null) => (s ? new Date(s) : null);
-  await appDb().proApplication.updateMany({ where: { id: u.id, accountId: w.id, status: "APPLIED" }, data: { remindAt: d(u.remindAt), remindSentAt: d(u.remindSentAt) } });
-  revalidatePath("/[locale]/app", "layout");
+  await appDb().proApplication.updateMany({ where: { id: u.id, accountId: w.account.id, status: "APPLIED" }, data: { remindAt: d(u.remindAt), remindSentAt: d(u.remindSentAt) } });
+  refresh();
   return { ok: true };
 }

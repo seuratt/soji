@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Lock, Trophy } from "lucide-react";
+import { Flag, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/app/v2/ui/page-header";
 import { Section } from "@/components/app/v2/ui/section";
 import { List } from "@/components/app/v2/ui/list";
@@ -18,17 +18,19 @@ import { fillGame, pluralGame } from "@/lib/app/copy-gamification";
 import type { MilestoneKey } from "@/lib/app/gamification/engine";
 import type { GameData } from "@/lib/app/gamification/service";
 import { gameCopy, Missions, PauseControl, RejectionCard, WeekGoal } from "./game-parts";
-import { useGameMilestones } from "./game-milestones";
+import { GameMilestone } from "./game-milestones";
+import type { MascotPose } from "@/components/app/v2/ui/mascot";
 
 /**
  * Progresso (APP-554): the journey path (perfil → primeiras candidaturas → entrevista → oferta → primeiro pagamento),
  * the daily streak with freezes and its calendar, the weekly goal, today's missions, the level and the milestones, each
  * with a useful tip. A milestone reached now plays the existing Celebrate (decided by the server) and its path node pops.
  */
-export function ProgressScreen({ game, locale, links }: { game: Required<Pick<GameData, "path" | "calendar" | "milestones">> & GameData; locale: string; links: { settings: string; applications: string } }) {
+const MOOD_POSE: Record<GameData["mood"], MascotPose> = { pause: "dormir", console: "consolar", streak: "chama", start: "acenar" };
+
+export function ProgressScreen({ game, locale, links }: { game: GameData; locale: string; links: { settings: string; applications: string; base: string } }) {
   const c = gameCopy(locale);
   const [justUnlocked, setJustUnlocked] = React.useState<MilestoneKey | null>(null);
-  useGameMilestones(locale, game.prefs.sound, setJustUnlocked);
   const s = game.streak;
   const state = streakState(s.todayDone, s.paused);
   const streakText = `${s.days ? pluralGame(s.days, c.bar.streak) : c.bar.streakZero}, ${s.paused ? c.bar.paused : s.todayDone ? c.bar.todayDone : c.bar.todayPending}`;
@@ -47,14 +49,24 @@ export function ProgressScreen({ game, locale, links }: { game: Required<Pick<Ga
       label: `${fmtDate(`${d.day}T12:00:00Z`, "list", locale, { timeZone: "UTC", now })}: ${c.streak.legend[d.state]}`,
     })),
   );
+  const tag = locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : "pt-PT";
+  const months = [...new Set(game.calendar.flat().filter((d) => d.state !== "future" || d.day <= game.today).map((d) => new Intl.DateTimeFormat(tag, { month: "long", timeZone: "UTC" }).format(new Date(`${d.day}T12:00:00Z`))))];
+  const monthLabel = months.length > 1 ? `${months[0]} – ${months[months.length - 1]}` : (months[0] ?? "");
   const legend = (["active", "frozen", "paused", "missed", "today"] as const).map((k) => ({ state: k, label: c.streak.legend[k] }));
 
   return (
     <>
       <PageHeader title={c.progress.title} description={c.progress.description} />
+      <GameMilestone locale={locale} base={links.base} sound={game.prefs.sound} pending={game.pending} onShown={setJustUnlocked} />
+      {!game.fresh && (
+        <div className="v2-coach v2-coach--top">
+          <Mascot pose={MOOD_POSE[game.mood]} size="coach" />
+          <p className="v2-body v2-coach-text">{c.progress.coach[game.mood]}</p>
+        </div>
+      )}
       {game.fresh && (
         <div className="v2-game-note v2-game-welcome" data-tone="welcome">
-          <Mascot pose="acenar" size="md" />
+          <Mascot pose="acenar" size="coach" />
           <div className="v2-game-note-text">
             <p className="v2-label">{c.progress.welcomeTitle}</p>
             <p className="v2-body">{c.progress.welcome}</p>
@@ -81,7 +93,7 @@ export function ProgressScreen({ game, locale, links }: { game: Required<Pick<Ga
               </div>
             </div>
             <PauseControl game={game} locale={locale} />
-            <StreakCalendar weeks={weeks} weekdays={weekdays} caption={c.streak.calendar} legend={legend} />
+            <StreakCalendar weeks={weeks} weekdays={weekdays} caption={c.streak.calendar} month={monthLabel} legend={legend} />
           </Section>
           <Section title={c.week.title}>
             <WeekGoal game={game} locale={locale} />
@@ -118,16 +130,16 @@ export function ProgressScreen({ game, locale, links }: { game: Required<Pick<Ga
             />
           </Section>
           <Section title={c.missions.title} meta={fillGame(c.missions.meta, { done: game.missions.done })}>
-            <Missions game={game} locale={locale} />
+            <Missions game={game} locale={locale} coach={false} />
           </Section>
           <Section title={c.progress.milestones}>
             <List>
               {game.milestones.map((m) => (
                 <Row
                   key={m.key}
-                  leading={<RowIcon icon={m.reached ? <Trophy /> : <Lock />} tone={m.reached ? "brand" : "neutral"} />}
+                  leading={<RowIcon icon={m.reached ? <Trophy /> : <Flag />} tone={m.reached ? "brand" : "neutral"} />}
                   title={m.reached ? c.milestone[m.key].title : c.progress.nodes[m.key]}
-                  meta={m.reached ? c.milestone[m.key].tip : c.progress.pathState.locked}
+                  meta={m.reached ? c.milestone[m.key].tip : c.progress.pathState.todo}
                   className={m.reached ? undefined : "v2-milestone--locked"}
                 />
               ))}

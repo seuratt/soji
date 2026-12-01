@@ -2,31 +2,18 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { getGameBar, type GameBar } from "@/app/actions/app-gamification";
+import type { GameBarData } from "@/lib/app/gamification/service";
 import { StreakFlame, streakState } from "../ui/streak-flame";
 import { fillGame, GAME_COPY, pluralGame } from "@/lib/app/copy-gamification";
 import { appLocale } from "@/lib/app/copy";
 
 /**
- * Top bar flame + XP (APP-554): one link to Progresso. Loaded after paint and again after each navigation (no page waits
- * for it); nothing renders until the first answer, and the slot keeps its width so the bar does not jump. Only mounted
- * while the game is on and not hidden. The visible number and XP are part of the link's name; the rest is screen-reader text.
+ * Top bar flame + XP (APP-554): one link to Progresso. The numbers come from the shell layout (computed once per
+ * request with the page), so every action that revalidates the App refreshes them (M9). Only rendered while the game
+ * is on and not hidden. The visible number and XP are part of the link's name; the rest is screen-reader text.
  */
-export function GameBarChip({ locale, href }: { locale: string; href: string }) {
+export function GameBarChip({ locale, href, bar }: { locale: string; href: string; bar: GameBarData }) {
   const c = GAME_COPY[appLocale(locale)].bar;
-  const pathname = usePathname();
-  const [bar, setBar] = React.useState<GameBar | null>(null);
-  React.useEffect(() => {
-    let alive = true;
-    getGameBar()
-      .then((b) => alive && setBar(b))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [pathname]);
-  if (!bar) return <span className="v2-gamebar v2-gamebar--empty" aria-hidden="true" />;
   const state = streakState(bar.todayDone, bar.paused);
   const label = `${bar.streak ? pluralGame(bar.streak, c.streak) : c.streakZero}, ${bar.paused ? c.paused : bar.todayDone ? c.todayDone : c.todayPending}${bar.freezes ? `, ${pluralGame(bar.freezes, c.frozen)}` : ""}.`;
   return (

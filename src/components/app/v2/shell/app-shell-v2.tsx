@@ -34,6 +34,9 @@ import { CommandPaletteV2 } from "./command-palette-v2";
 import { UpgradeProvider, type UpgradeConfig } from "../trial/trial-dialog";
 import { NotificationsBellV2 } from "./notifications-bell-v2";
 import { GameBarChip } from "./game-bar";
+import type { GameBarData } from "@/lib/app/gamification/service";
+import { Trophy } from "lucide-react";
+import { GAME_COPY } from "@/lib/app/copy-gamification";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { appLocale } from "@/lib/app/copy";
 import { getJobsNewCount } from "@/app/actions/app-jobs-badge";
@@ -89,8 +92,8 @@ export type AppShellV2Props = {
   sectionNav?: React.ReactNode;
   /** Destinations whose v2 screen is live (`V2_SCREENS`, with the development `?v2ready=` override). */
   ready?: V2Ready;
-  /** APP-554: the game is on for this account and not hidden → flame + XP in the top bar. */
-  game?: boolean;
+  /** APP-554: the game is on for this account and not hidden → flame + XP in the top bar, Progresso in the sidebar. */
+  game?: GameBarData | null;
   children: React.ReactNode;
 };
 
@@ -274,11 +277,12 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
           </SideTip>
           <nav className="v2-side-nav" aria-label={c.nav.label}>
             {destinations(base).map((d) => {
+              const atProgress = !!game && pathname.replace(/\/$/, "") === `${base}/progress`;
               const Icon = ICONS[d.key];
               const count = d.key === "applications" ? counts.applications : undefined;
               return (
                 <SideTip key={d.key} label={label(d.key)} show={collapsed}>
-                  <Link href={d.href} className="v2-side-item" aria-current={active === d.key ? "page" : undefined}>
+                  <Link href={d.href} className="v2-side-item" aria-current={active === d.key && !(d.key === "today" && atProgress) ? "page" : undefined}>
                     <Icon aria-hidden="true" />
                     <span className="v2-side-label">{label(d.key)}</span>
                     {!!count && (
@@ -297,6 +301,15 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
                 </SideTip>
               );
             })}
+            {game && (
+              // G8: Progresso is its own sidebar item on desktop (phones keep the 5 bottom items; the flame opens it).
+              <SideTip label={progressLabel(locale)} show={collapsed}>
+                <Link href={`${base}/progress`} className="v2-side-item" aria-current={pathname.replace(/\/$/, "") === `${base}/progress` ? "page" : undefined}>
+                  <Trophy aria-hidden="true" />
+                  <span className="v2-side-label">{progressLabel(locale)}</span>
+                </Link>
+              </SideTip>
+            )}
           </nav>
           <div className="v2-side-foot">
             <SideNote note={note} c={c} />
@@ -327,7 +340,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             <Button variant="icon" className="v2-top-search" aria-label={c.top.searchShort} onClick={() => window.dispatchEvent(new Event("soji:palette"))}>
               <Search aria-hidden="true" />
             </Button>
-            {game && <GameBarChip locale={locale} href={`${base}/progress`} />}
+            {game && <GameBarChip locale={locale} href={`${base}/progress`} bar={game} />}
             <NotificationsBellV2 locale={locale} />
             <ThemeMenu c={c} />
             <AccountMenu {...meProps} variant="top" />
@@ -361,6 +374,8 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
     </PageTitleProvider>
   );
 }
+
+const progressLabel = (locale: string) => GAME_COPY[appLocale(locale)].progress.title;
 
 /** Tooltip with the label, only while the sidebar is collapsed to icons. */
 function SideTip({ label, show, children }: { label: string; show: boolean; children: React.ReactElement }) {

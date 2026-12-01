@@ -235,8 +235,12 @@ export type WorldRow = ReturnType<typeof toRow>;
 
 /** Open Worldwide roles matching `q`, newest first, bounded by `take`. [] when the section is off or the database fails. */
 export async function loadWorldRows(q: WorldQuery): Promise<WorldRow[]> {
+  return (await loadWorldRowsState(q)).rows;
+}
+/** Round 3 N3-5: the rows and whether the read was cut or queued out (`slow`), so the list can say so and offer a retry. */
+export async function loadWorldRowsState(q: WorldQuery): Promise<{ rows: WorldRow[]; slow: boolean }> {
   const page = await readWorldPage(q, { take: q.take, after: q.after ?? null, exclude: new Set() });
-  return page.rows;
+  return { rows: page.rows, slow: page.slow };
 }
 
 /** One page of Worldwide rows: `next` = where the following page starts (null at the true end); `slow` = the read was cut
@@ -300,6 +304,9 @@ export async function readWorldPage(q: WorldQuery, opts: { take: number; after: 
 
 async function readWorldPageNow(q: WorldQuery, opts: { take: number; after: string | null; exclude: ReadonlySet<string>; estimates?: Record<string, number> }): Promise<WorldPage> {
   const t0 = Date.now();
+  // Round 3: the last position read, so a statement the database cuts also resumes from there (not from `after`).
+  let lastRead: string | null = null;
+  const out: SelectedRow[] = [];
   try {
     let pos: Pos | null = null;
     if (opts.after) {
@@ -319,7 +326,6 @@ async function readWorldPageNow(q: WorldQuery, opts: { take: number; after: stri
       return finish(raw, opts, null);
     }
     const driver = q.app ? pickDriver(q, opts.estimates ?? {}) : null;
-    const out: SelectedRow[] = [];
     const seen = new Set<string>();
     for (;;) {
       const step = driver ? await postingStep(driver, q, pos, POSTING_STEP) : await scanStep(q, pos, SCAN_STEP);
@@ -337,12 +343,15 @@ async function readWorldPageNow(q: WorldQuery, opts: { take: number; after: stri
       }
       const last = step[step.length - 1];
       pos = { id: last.jobId, postedAt: last.postedAt, firstSeenAt: last.firstSeenAt };
+      lastRead = last.jobId;
       if (Date.now() - t0 > PAGE_BUDGET_MS) return finish(out, opts, pos.id, true);
     }
   } catch (e) {
     if (markWorldDown(e)) console.error("[world-feed] unreachable", e instanceof Error ? e.message.slice(0, 160) : e);
     else console.error("[world-feed] slow or failed read", e instanceof Error ? e.message.slice(0, 160) : e);
-    return { rows: [], next: opts.after, slow: true };
+    // Keep what was found before the cut.
+    const rows = out.filter((r) => !opts.exclude.has(r.id)).slice(0, opts.take);
+    return { rows: rows.map(toRow), next: lastRead ?? opts.after, slow: true };
   }
 }
 

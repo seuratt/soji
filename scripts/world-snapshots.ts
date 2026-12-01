@@ -8,7 +8,7 @@ import { computeWorldPayMarkets, marketsSnapshot } from "@/lib/world/pay-market"
 import { computeCitySummaries } from "@/lib/tech-jobs/cities";
 import { backfillCountryCodes } from "@/lib/country-backfill";
 import { wdb } from "@/lib/world/db";
-import { purgeClosedPostings, reconcileApp } from "@/lib/world/app-facets";
+import { afterWorldWrite, purgeClosedPostings, reconcileApp } from "@/lib/world/app-facets";
 import { computeAppCities, computeAppCube, writeAppCube } from "@/lib/app/world-counts";
 
 async function main() {
@@ -32,7 +32,7 @@ async function main() {
   console.log(`[snap] counts refreshed: ${counts}`);
   // Old ISO codes (FX for France…) from loaded rows; moved here from the site's start (world/migrate.ts). A full LIKE scan,
   // so once a day (the first run after 03:00 UTC).
-  if (new Date().getUTCHours() === 3) console.log(`[snap] country codes repaired: ${await backfillCountryCodes(wdb(), "WorldJob")}`);
+  if (new Date().getUTCHours() === 3) console.log(`[snap] country codes repaired: ${await backfillCountryCodes(wdb(), "WorldJob", afterWorldWrite)}`);
   console.log(`[snap] done in ${Math.round((Date.now() - t0) / 1000)} s`, JSON.stringify(facets.mode));
   await wdb().$disconnect();
 }

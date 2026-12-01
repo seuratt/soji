@@ -119,3 +119,18 @@ describe("APP-553 round 2 R2 · a page cut by the budget resumes after the last 
     }
   });
 });
+
+describe("APP-553 round 3 · a statement cut by the database resumes from the last position read", () => {
+  it("first step read, second step cut → next = last id of the first step", async () => {
+    for (const r of [role("a", 9), role("b", 8)]) state.rows.set(r.id, r);
+    state.steps = [[{ jobId: "a", postedAt: day(9), firstSeenAt: day(9) }, { jobId: "b", postedAt: day(8), firstSeenAt: day(8) }]];
+    const orig = state.steps;
+    // The second raw call throws a statement-limit error.
+    state.steps = new Proxy(orig, { get: (t, k) => (k === "1" ? (() => { throw new Error("max_statement_time exceeded"); })() : (t as unknown as Record<string, unknown>)[k as string]) }) as unknown as Cand[][];
+    const page = await readWorldPage({ countries: ["US"], modes: null, take: 30 }, { take: 30, after: null, exclude: new Set() });
+    expect(page.slow).toBe(true);
+    expect(page.rows.map((r) => r.id)).toEqual(["a", "b"]);
+    expect(page.next).toBe("b");
+    expect(state.down).toBe(0);
+  });
+});

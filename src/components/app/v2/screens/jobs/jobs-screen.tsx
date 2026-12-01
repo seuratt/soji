@@ -84,6 +84,8 @@ export type JobsScreenProps = {
   /** APP-553: countries the person may work in without a visa (null: none in the profile; the visa filter invites). */
   visaRights?: string[] | null;
   profileWhereHref?: string;
+  worldBusy?: boolean;
+  onRetryWorld?: () => void;
 };
 
 /**
@@ -102,7 +104,7 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "" }: JobsScreenProps) {
+export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld }: JobsScreenProps) {
   const params = useSearchParams();
   const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, forYou: hasForYou(jobs, scored, hasProfile) }), [jobs, scored, hasProfile]);
   const query = React.useMemo(() => parseJobsQuery(params, ctx), [params, ctx]);
@@ -380,6 +382,17 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
             });
           }}
         />
+        {worldBusy && query.origin !== "soji" && query.origin !== "tech" && (
+          // Round 3 N3-5: never omit Worldwide roles silently when the one App connection was busy.
+          <p className="v2-caption flex flex-wrap items-baseline gap-x-2" role="status">
+            <span>{v.worldBusyList}</span>
+            {onRetryWorld && (
+              <Button variant="link" size="sm" onClick={onRetryWorld}>
+                {v.retry}
+              </Button>
+            )}
+          </p>
+        )}
         <JobsList
           jobs={rows}
           c={c}
@@ -400,7 +413,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           total={listTotal}
           totalAtLeast={totalAtLeast}
           // I6: a shared or reloaded link shows the skeleton until the first filtered Worldwide page arrives (never "0 vagas").
-          loading={!pageLoaded && rows.length === 0}
+          // N3-10: also while the first page of a new key is on its way (the key changes as the request starts).
+          loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === pageKey && !world.done))}
         />
         {/* APP-549 · with "Pelo mundo" chosen (APP-553: or with panel filters), the next Worldwide roles come from the
             database with the same search and filters. B3: the button stays while the keyset says there is more (next ≠ null),

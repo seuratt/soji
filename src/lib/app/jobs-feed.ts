@@ -15,7 +15,7 @@ import { fitOrder } from "./for-you-pick";
 import { readFacts, type EmploymentType, type JobFacts } from "@/lib/jobs/facts";
 import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibility";
 import { profilePrefs } from "./wizard-where";
-import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRows, loadWorldRowsBySlugs, parseWorldRowSlug, readWorldPage, worldCandidateScope, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_PAID_ROWS, WORLD_POOL, type WorldRow } from "./world-feed";
+import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRows, loadWorldRowsBySlugs, loadWorldRowsState, parseWorldRowSlug, readWorldPage, worldCandidateScope, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_PAID_ROWS, WORLD_POOL, type WorldRow } from "./world-feed";
 
 import { passesGuard, roleGuards, type ConceptId } from "./area-concepts";
 import { asAreas } from "./profile-profession";
@@ -168,7 +168,16 @@ const TECH_POOL = 1500;
  */
 /** `early`: include SOJI Pro early-access jobs (defaults to `scored`; the wizard scores for the free plan without them, APP-544). */
 /** `world` (APP-549): add the Worldwide hybrid / on-site roles (the v2 App only; the v1 list and the e-mails stay as they were). */
-export async function allJobsForAccount(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean }): Promise<SojiJob[]> {
+/** The list's Worldwide read was cut or queued out (round 3 N3-5): the screen shows a notice with "Tentar outra vez". */
+export type JobList = SojiJob[] & { worldBusy?: boolean };
+export async function allJobsForAccount(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean }): Promise<JobList> {
+  let worldBusy = false;
+  const list = await allJobsInner(accountId, locale, opts, (v) => (worldBusy = v));
+  return Object.assign(list, { worldBusy });
+}
+async function allJobsInner(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean }, setBusy: (v: boolean) => void): Promise<SojiJob[]> {
+  let worldBusy = false;
+  const done = <T,>(v: T): T => (setBusy(worldBusy), v);
   const [{ getActiveJobs }, apps] = await Promise.all([import("@/lib/jobs"), appDb().proApplication.findMany({ where: { accountId, jobSlug: { not: null } }, select: { jobSlug: true, status: true } })]);
   // Paid plans see SOJI Pro early-access jobs; the free plan sees the same public list as the site.
   const jobs = await getActiveJobs(locale, { early: opts.early ?? opts.scored, source: appJobReader() });
@@ -227,11 +236,14 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     const ctx = opts.world ? await worldContext(accountId, false) : null;
     const [tech, world] = await Promise.all([
       techOn ? loadTechRows({ regions: ["WW", "EU"], take: TECH_FREE_ROWS }) : Promise.resolve([]),
-      ctx ? loadWorldRows({ countries: ctx.scope.countries, modes: null, take: WORLD_FREE_ROWS }) : Promise.resolve([]),
-    ]);
+      ctx ? loadWorldRowsState({ countries: ctx.scope.countries, modes: null, take: WORLD_FREE_ROWS }) : Promise.resolve({ rows: [] as WorldRow[], slow: false }),
+    ]).then(([t, w]) => {
+      worldBusy = w.slow;
+      return [t, w.rows] as const;
+    });
     // APP-553: the visa state needs only the person's nationalities and work authorisations (any plan).
     const rights = rightsOf(await appDb().proProfile.findUnique({ where: { accountId }, select: { nationalities: true, workAuth: true, workCountries: true } }));
-    return [
+    return done([
       ...jobs.map((j) => ({ ...base(j), facets: sojiF(j), score: null, elig: null, matched: false })),
       ...tech.map((t) => ({ ...techBase(t), score: null, elig: null, matched: false })),
       ...world.map((w) => ({ ...worldBase(w), score: null, elig: null, matched: false })),
@@ -239,7 +251,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map(({ facts, ...r }) => ({ ...r, employmentTypes: kindsOf(facts) }))
       // The register lookup runs for everyone: "Com apoio de visto" does not depend on the person (Lead 01/12).
-      .map(((lookup: SponsorLookup) => (r: Parameters<typeof finishVisa>[0] & Record<string, unknown>) => finishVisa(r, rights, lookup))(await sponsorRecords([...jobs.map((j) => j.company), ...tech.map((t) => t.company), ...world.map((w) => w.company)]))) as SojiJob[];
+      .map(((lookup: SponsorLookup) => (r: Parameters<typeof finishVisa>[0] & Record<string, unknown>) => finishVisa(r, rights, lookup))(await sponsorRecords([...jobs.map((j) => j.company), ...tech.map((t) => t.company), ...world.map((w) => w.company)]))) as SojiJob[]);
   }
 
   const [p, exps, skills, acc] = await Promise.all([
@@ -321,7 +333,10 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
     const scorable = !!terms && hasWorldTerms(terms);
     const [cands, newest] = await Promise.all([
       scorable ? worldCandidatePool(scope, terms!) : Promise.resolve([] as WorldRow[]),
-      loadWorldRows({ countries: scope.countries, modes: scope.modes, take: WORLD_FREE_ROWS }),
+      loadWorldRowsState({ countries: scope.countries, modes: scope.modes, take: WORLD_FREE_ROWS }).then((w) => {
+        worldBusy = w.slow;
+        return w.rows;
+      }),
     ]);
     const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
     const fits = scorable
@@ -376,7 +391,7 @@ export async function allJobsForAccount(accountId: string, locale: string, opts:
       sizeFit: companySizeFit(r.source, sizes),
     };
   });
-  return sortSojiJobs(applyWizardPrefs(withFacts.map((r) => finishVisa(r, rights, lookup)), wanted, mainType, avoid).map(withNotFit));
+  return done(sortSojiJobs(applyWizardPrefs(withFacts.map((r) => finishVisa(r, rights, lookup)), wanted, mainType, avoid).map(withNotFit)));
 }
 
 /**

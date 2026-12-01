@@ -100,7 +100,7 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
       )}
     </span>,
     <span key="b" className="flex w-full min-w-0">
-      <span className="min-w-[10ch] shrink truncate" {...cutTitle(where.full ?? where.label)}>
+      <span className="min-w-[5ch] shrink truncate" {...cutTitle(where.full ?? where.label)}>
         {where.label}
       </span>
       {/* L2: on phones a visa tag takes the age's place, so the place stays readable (the age is in the panel). */}

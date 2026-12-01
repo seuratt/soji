@@ -48,7 +48,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
     // APP-549: the v2 list also carries the Worldwide hybrid / on-site roles (the v1 list stays as it was).
     allJobsForAccount(account.id, l, { scored, world: v2 }),
     appDb().jobAlertPref.findUnique({ where: { accountId: account.id } }),
-    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true, nationalities: true } }),
+    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true, nationalities: true, country: true } }),
     ent.paid ? preparedRefs(account.id) : {},
     v2 ? worldTotalForAccount(account.id, scored) : { total: 0, mixed: false },
   ]);
@@ -101,6 +101,9 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         })()}
         // Round 2 M5: straight to the wizard step with nationality and "where you may work".
         profileWhereHref={appPath(l, "/onboarding?step=workAuth")}
+        // Round 3 (Lead): residence alone is not a right to work; the panel asks about it for roles in that country.
+        residence={profile?.country ? profile.country.toUpperCase() : null}
+        worldBusy={!!jobs.worldBusy}
       />
     );
   }

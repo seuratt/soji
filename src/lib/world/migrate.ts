@@ -203,7 +203,7 @@ export async function runWorldMigrations(): Promise<{ applied: string[]; skipped
   // there it runs from scripts/world-snapshots.ts instead.
   if (worldOnVps()) { skipped.push("world.WorldJob country codes (VPS: snapshot script)"); return { applied, skipped }; }
   const { backfillCountryCodes } = await import("@/lib/country-backfill");
-  const n = await backfillCountryCodes(db, "WorldJob");
+  const n = await backfillCountryCodes(db, "WorldJob", async (ids) => (await import("./app-facets")).afterWorldWrite(ids));
   (n ? applied : skipped).push(`world.WorldJob country codes${n ? ` (${n} rows)` : ""}`);
   return { applied, skipped };
 }

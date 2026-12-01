@@ -99,7 +99,8 @@ export function softenEligBlock(elig: CanApply, visa: VisaStatus | null, ad: Job
   if (elig.status !== "no" || visa?.state !== "sponsors") return elig;
   const blockers = elig.reasons.filter((x) => x.kind === "country_no" || x.kind === "rules_excluded" || x.kind === "signup_no" || x.kind === "payout_no");
   const target = visa.only ?? visa.country ?? "";
-  const onlyCountry = blockers.length > 0 && blockers.every((x) => x.kind === "country_no" && (ad === "yes" || x.allowed.includes(target)));
+  // Round 3: the ad's "yes" on a remote role restricted to one country does not soften (the visa need is not what blocks).
+  const onlyCountry = blockers.length > 0 && blockers.every((x) => x.kind === "country_no" && x.allowed.includes(target) && !(ad === "yes" && x.allowed.length === 1));
   return onlyCountry ? { ...elig, status: "check" } : elig;
 }
 
@@ -110,7 +111,10 @@ export function softenEligBlock(elig: CanApply, visa: VisaStatus | null, ad: Job
  */
 export function softenVisaBlock(fit: { eligible: boolean; reasons: EligibilityReason[] }, visa: VisaStatus | null, ad: JobFacets["ad"]): { eligible: boolean; reasons: EligibilityReason[] } {
   if (visa?.state !== "sponsors") return fit;
-  const covered = (cs?: string[]) => ad === "yes" || !cs?.length || cs.includes(visa.only ?? visa.country ?? "");
-  const reasons = fit.reasons.map((x) => ((x.code === "office_country" || x.code === "remote_region") && x.blocking && covered(x.countries) ? { ...x, blocking: false } : x));
+  const covered = (cs?: string[]) => !cs?.length || cs.includes(visa.only ?? visa.country ?? "") || (ad === "yes" && !visa.only);
+  // Round 3: an office country the person may not work in (the visa need) and an older "no sponsorship" fact (the column
+  // signal says otherwise) stop blocking. A remote role restricted to other countries keeps blocking: a visa does not let
+  // the person work remotely from where they live.
+  const reasons = fit.reasons.map((x) => ((x.code === "office_country" && x.blocking && covered(x.countries)) || (x.code === "no_sponsorship" && x.blocking && ad !== "no") ? { ...x, blocking: false } : x));
   return { eligible: !reasons.some((x) => x.blocking), reasons };
 }

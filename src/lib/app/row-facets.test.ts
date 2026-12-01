@@ -12,10 +12,14 @@ describe("APP-553 round 2 I11 · a visa the company sponsors is not a 'não pode
     expect(softenVisaBlock({ eligible: false, reasons: [{ code: "office_country", blocking: true, countries: ["US"] }] }, sponsorsGB, null).eligible).toBe(false);
     expect(softenVisaBlock({ eligible: false, reasons: [{ code: "workplace", blocking: true }] }, sponsorsGB, null).eligible).toBe(false);
     expect(softenVisaBlock({ eligible: false, reasons: [{ code: "office_country", blocking: true, countries: ["GB"] }] }, { ...sponsorsGB, state: "no" }, "no").eligible).toBe(false);
+    // Round 3: a remote role restricted to other countries keeps blocking; an older "no sponsorship" fact does not.
+    expect(softenVisaBlock({ eligible: false, reasons: [{ code: "remote_region", blocking: true, countries: ["GB"] }] }, sponsorsGB, "yes").eligible).toBe(false);
+    expect(softenVisaBlock({ eligible: false, reasons: [{ code: "office_country", blocking: true, countries: ["US"] }, { code: "no_sponsorship", blocking: true, countries: ["US"] }] }, { ...sponsorsGB, country: "US", only: undefined }, null).eligible).toBe(true);
   });
   it("canApply 'country_no' alone → check; a missing language or excluded country stays", () => {
     const elig = { status: "no" as const, reasons: [{ kind: "country_no" as const, allowed: ["GB", "SE"] }], excerpt: null, notes: [] };
     expect(softenEligBlock(elig, sponsorsGB, null).status).toBe("check");
+    expect(softenEligBlock({ ...elig, reasons: [{ kind: "country_no" as const, allowed: ["GB"] }] }, sponsorsGB, "yes").status).toBe("no");
     expect(softenEligBlock({ ...elig, reasons: [...elig.reasons, { kind: "rules_excluded" as const, country: "BR" }] }, sponsorsGB, null).status).toBe("no");
   });
 });

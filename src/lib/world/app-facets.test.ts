@@ -60,3 +60,10 @@ describe("APP-553 round 2 R4 · every WorldJob writer refreshes the App's postin
     expect((text.match(/await afterWorldWrite\(/g) ?? []).length).toBeGreaterThanOrEqual(n);
   });
 });
+
+describe("APP-553 round 3 · the country-code repair refreshes the App too", () => {
+  it("world migrate and the snapshot script pass afterWorldWrite to backfillCountryCodes", () => {
+    expect(readFileSync(join(process.cwd(), "scripts/world-snapshots.ts"), "utf8")).toContain('backfillCountryCodes(wdb(), "WorldJob", afterWorldWrite)');
+    expect(readFileSync(join(process.cwd(), "src/lib/world/migrate.ts"), "utf8")).toContain('backfillCountryCodes(db, "WorldJob", async (ids) => (await import("./app-facets")).afterWorldWrite(ids))');
+  });
+});

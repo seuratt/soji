@@ -45,6 +45,7 @@ import { celebrate } from "@/components/app/v2/celebrate/celebrations";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 import { VisaTag } from "@/components/app/v2/ui/visa-tag";
 import { JOB_FILTERS_COPY } from "@/lib/app/copy-job-filters";
+import { countryList, countryPhrase } from "@/lib/app/country-grammar";
 
 type C = (typeof JOBS_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -83,6 +84,8 @@ export type JobPanelProps = {
   onStatus: (slug: string, status: string | null) => void;
   /** APP-549 QA M1: paid plan without the wizard's "Onde e como" answers: where to answer them. */
   wizardHref?: string;
+  /** Round 3: residence without a work authorisation there — a one-line question on roles in that country. */
+  residenceHint?: { country: string; href: string };
 };
 
 /** The last non-null value, so the panel keeps its content during the exit animation. */
@@ -136,7 +139,7 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint }: JobPanelProps & { job: SojiJob }) {
   const nav = useNavigate();
   const t = c.v2.panel;
   const run = useUndoable();
@@ -482,6 +485,14 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
 
           {/* APP-553: the visa state for this person, with its source; never a promise. */}
           {job.visa && <VisaSection visa={job.visa} locale={locale} names={names} />}
+          {residenceHint && [...(job.facets?.allCountries ?? job.facets?.countries ?? []), ...(job.visa?.country ? [job.visa.country] : [])].includes(residenceHint.country) && (
+            <p className="v2-meta flex flex-wrap items-baseline gap-x-2">
+              <span>{JOB_FILTERS_COPY[appLocale(locale)].residenceHint.replace("{inC}", countryPhrase(residenceHint.country, names.country(residenceHint.country), appLocale(locale)).in)}</span>
+              <Button variant="link" size="sm" asChild>
+                <Link href={residenceHint.href}>{JOB_FILTERS_COPY[appLocale(locale)].residenceCta}</Link>
+              </Button>
+            </p>
+          )}
 
           {paid && prep?.prep && prep.prep.status !== "FAILED" && (
             <section aria-labelledby="jp-prep" className="flex flex-col gap-3">
@@ -882,20 +893,24 @@ function VisaSection({ visa, locale, names }: { visa: NonNullable<SojiJob["visa"
   for (const r of regs)
     lines.push(r.date ? v.visaRegister[r.register].replace("{n}", nf.format(r.count ?? 0)).replace("{date}", when(r.date)) : v.visaSourceRegisterGeneric.replace("{country}", names.country(r.country)).replace("{register}", v.registerName[r.register]));
   // R6: the register covers its own country only; the role's other countries have no register data.
+  const lc = appLocale(locale);
+  const phrase = (c: string) => countryPhrase(c, names.country(c), lc);
   if (visa.only) {
-    lines.push(v.visaOnlyPanel.replace("{c}", names.country(visa.only)));
-    if (visa.others?.length) lines.push(v.visaOthersPanel.replace("{list}", new Intl.ListFormat(intl, { type: "conjunction" }).format(visa.others.map(names.country))));
+    lines.push(v.visaOnlyPanel.replace("{ofC}", phrase(visa.only).of));
+    if (visa.others?.length) lines.push(v.visaOthersPanel.replace("{list}", countryList(visa.others, names.country, lc)));
   }
   if (visa.state !== "free" && !ad) lines.push(v.visaSourceNone);
   // QA M3: with the ad's "no" and a register, say which one counts.
   if (ad?.says === "no" && regs.length) lines.push(v.visaAdWins);
-  const state = visa.only ? v.visaOnlyLabel.replace("{c}", names.country(visa.only)) : v.visaStates[visa.state] + (visa.country && visa.state !== "free" ? ` (${names.country(visa.country)})` : "");
+  const state = visa.only ? v.visaOnlyLabel.replace("{inC}", phrase(visa.only).in) : v.visaStates[visa.state] + (visa.country && visa.state !== "free" ? ` (${names.country(visa.country)})` : "");
+  // Round 3 N3-1: the panel tag names the register country too.
+  const tagText = visa.only ? v.visaOnlyTag.replace("{inC}", phrase(visa.only).in) : v.visaStates[visa.state];
   return (
     <section aria-labelledby="jp-visa" className="flex flex-col gap-2">
       {/* QA M2: the heading reads "Visto" once; the tag's words follow without repeating it. */}
       <h3 id="jp-visa" className="v2-heading flex flex-wrap items-center gap-2">
         {v.visaPanelTitle}
-        <VisaTag size="md" state={visa.state} text={v.visaStates[visa.state]} label={`: ${state}`} />
+        <VisaTag size="md" state={visa.state} text={tagText} label={`: ${state}`} />
       </h3>
       {lines.map((l) => (
         <p key={l} className="v2-meta">

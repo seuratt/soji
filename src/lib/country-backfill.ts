@@ -47,7 +47,7 @@ type Raw = {
 };
 
 /** Repairs `table` ("TechJob" in the site DB, "WorldJob" in the world DB) in batches; returns how many rows changed. */
-export async function backfillCountryCodes(db: Raw, table: "TechJob" | "WorldJob"): Promise<number> {
+export async function backfillCountryCodes(db: Raw, table: "TechJob" | "WorldJob", onChanged?: (ids: string[]) => Promise<void>): Promise<number> {
   const withCountry = table === "WorldJob";
   const likes = OLD.map(() => "`countries` LIKE ? OR `variants` LIKE ?").join(" OR ");
   const params = OLD.flatMap((c) => [`%"${c}"%`, `%"${c}"%`]);
@@ -65,6 +65,7 @@ export async function backfillCountryCodes(db: Raw, table: "TechJob" | "WorldJob
     if (!rows.length) break;
     lastId = rows[rows.length - 1].id;
     let batch = 0;
+    const ids: string[] = [];
     for (const row of rows) {
       const fix = repairRow(row);
       if (!fix) continue;
@@ -75,7 +76,10 @@ export async function backfillCountryCodes(db: Raw, table: "TechJob" | "WorldJob
         await db.$executeRawUnsafe(`UPDATE \`${table}\` SET \`countries\` = ?, \`regions\` = ?, \`variants\` = ? WHERE \`id\` = ?`, JSON.stringify(fix.countries), fix.regions, variants, row.id);
       }
       batch++;
+      ids.push(row.id);
     }
+    // APP-553 round 3: the country decides the App's postings and register signal (afterWorldWrite on WorldJob).
+    if (onChanged && ids.length) await onChanged(ids);
     changed += batch;
   }
   return changed;

@@ -2,6 +2,7 @@ import { appLocale } from "./copy";
 import { JOB_FILTERS_COPY } from "./copy-job-filters";
 import { regionName } from "./job-row";
 import type { VisaStatus } from "./visa-status";
+import { countryPhrase } from "./country-grammar";
 
 /** "GB" → "UK" on the short tag (the code people read); other countries keep their ISO code. */
 const shortCode = (c: string) => (c === "GB" ? "UK" : c);
@@ -20,7 +21,7 @@ export function visaRowText(visa: VisaStatus | null | undefined, locale: string)
     return {
       text: v.visaTagOnly.replace("{c}", name),
       short: `${v.visaTagShort.sponsors} · ${shortCode(visa.only)}`,
-      label: v.visaTagLabel.replace("{s}", v.visaOnlyLabel.replace("{c}", name)),
+      label: v.visaTagLabel.replace("{s}", v.visaOnlyLabel.replace("{inC}", countryPhrase(visa.only, name, appLocale(locale)).in)),
     };
   }
   return { text: v.visaTag[visa.state], short: v.visaTagShort[visa.state], label: v.visaTagLabel.replace("{s}", v.visaStates[visa.state]) };

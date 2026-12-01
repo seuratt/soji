@@ -54,6 +54,14 @@ export type JobFiltersCopy = {
   visaTagOnly: string;
   visaOnlyLabel: string;
   visaOnlyPanel: string;
+  /** Panel tag with the register country ("Precisas de visto · patrocina no Reino Unido"). */
+  visaOnlyTag: string;
+  /** Round 3: residence without a work authorisation for that country. */
+  residenceHint: string;
+  residenceCta: string;
+  /** The single App world connection was busy: Worldwide roles left out of this list. */
+  worldBusyList: string;
+  retry: string;
   visaOthersPanel: string;
   /** Screen-reader: "2 ativos" after a section title (QA M2). */
   activeSr: string;
@@ -120,8 +128,13 @@ const en: JobFiltersCopy = {
   visaTag: { free: "No visa", sponsors: "Visa · sponsors", no: "Visa · no sponsor", unknown: "Visa · not stated" },
   visaTagShort: { free: "No visa", sponsors: "Sponsors", no: "No sponsor", unknown: "Not stated" },
   visaTagOnly: "Sponsors · {c}",
-  visaOnlyLabel: "You need a visa · sponsors in {c} (official register)",
-  visaOnlyPanel: "The register is from {c}: it covers only this role's offices there.",
+  visaOnlyTag: "You need a visa · sponsors {inC}",
+  residenceHint: "You live {inC}? Tell us if you have a work authorisation there.",
+  residenceCta: "Add it",
+  worldBusyList: "Worldwide jobs could not load right now.",
+  retry: "Try again",
+  visaOnlyLabel: "You need a visa · sponsors {inC} (official register)",
+  visaOnlyPanel: "The register is {ofC}: it covers only this role's offices there.",
   visaOthersPanel: "For {list} we have no register data.",
   activeSr: "{n} on",
   visaSourceRegisterGeneric: "The company is in the official register of sponsors of {country} ({register}).",
@@ -191,8 +204,13 @@ const pt: JobFiltersCopy = {
   visaTag: { free: "Sem visto", sponsors: "Visto · patrocina", no: "Visto · não patrocina", unknown: "Visto · não indicado" },
   visaTagShort: { free: "Sem visto", sponsors: "Patrocina", no: "Não patrocina", unknown: "Não indicado" },
   visaTagOnly: "Patrocina · {c}",
-  visaOnlyLabel: "Precisas de visto · patrocina em {c} (registo oficial)",
-  visaOnlyPanel: "O registo é de {c}: cobre só os escritórios desta vaga nesse país.",
+  visaOnlyTag: "Precisas de visto · patrocina {inC}",
+  residenceHint: "Vives {inC}? Diz-nos se tens autorização de trabalho.",
+  residenceCta: "Indicar",
+  worldBusyList: "As vagas pelo mundo não carregaram agora.",
+  retry: "Tentar outra vez",
+  visaOnlyLabel: "Precisas de visto · patrocina {inC} (registo oficial)",
+  visaOnlyPanel: "O registo é {ofC}: cobre só os escritórios desta vaga nesse país.",
   visaOthersPanel: "Para {list} não temos dados de registos.",
   activeSr: "{n} ativos",
   visaSourceRegisterGeneric: "A empresa está no registo oficial de patrocinadores de {country} ({register}).",
@@ -262,8 +280,13 @@ const es: JobFiltersCopy = {
   visaTag: { free: "Sin visado", sponsors: "Visado · patrocina", no: "Visado · no patrocina", unknown: "Visado · no indicado" },
   visaTagShort: { free: "Sin visado", sponsors: "Patrocina", no: "No patrocina", unknown: "No indicado" },
   visaTagOnly: "Patrocina · {c}",
-  visaOnlyLabel: "Necesitas visado · patrocina en {c} (registro oficial)",
-  visaOnlyPanel: "El registro es de {c}: cubre solo las oficinas de este empleo en ese país.",
+  visaOnlyTag: "Necesitas visado · patrocina {inC}",
+  residenceHint: "¿Vives {inC}? Dinos si tienes autorización de trabajo.",
+  residenceCta: "Indicarlo",
+  worldBusyList: "Los empleos por el mundo no se han podido cargar ahora.",
+  retry: "Reintentar",
+  visaOnlyLabel: "Necesitas visado · patrocina {inC} (registro oficial)",
+  visaOnlyPanel: "El registro es {ofC}: cubre solo las oficinas de este empleo en ese país.",
   visaOthersPanel: "Para {list} no tenemos datos de registros.",
   activeSr: "{n} activos",
   visaSourceRegisterGeneric: "La empresa está en el registro oficial de patrocinadores de {country} ({register}).",

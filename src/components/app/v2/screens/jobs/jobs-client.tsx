@@ -49,6 +49,10 @@ export type JobsClientProps = {
   visaRights?: string[] | null;
   /** APP-553: where to add nationality and work authorisation (Perfil › O que procuras). */
   profileWhereHref?: string;
+  /** Round 3: the person's country of residence (not a right to work by itself). */
+  residence?: string | null;
+  /** Round 3 N3-5: the server's Worldwide read was cut or queued out; the list says so and offers a retry. */
+  worldBusy?: boolean;
 };
 
 /**
@@ -59,7 +63,7 @@ export type JobsClientProps = {
  * - Statuses changed in the panel (save, undo, applied) override the list's until the next server render.
  * - Alertas: the same action as v1, optimistic; only the latest request may put the old value back (APP-516 QA M3).
  */
-export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "" }: JobsClientProps) {
+export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false }: JobsClientProps) {
   const router = useRouter();
   const nav = useNavigate();
   const panel = useUrlLayer("job", { shallow: true });
@@ -295,6 +299,8 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         world={{ total: worldTotal, counts: worldCounts, requestCount: requestWorldCount, more: loadMoreWorld, busy: world.busy, done: world.done, slow: !!world.slow, key: world.key, mixed: worldMixed, pending: pendingRefs, facets, requestFacets }}
         visaRights={visaRights}
         profileWhereHref={profileWhereHref}
+        worldBusy={worldBusy}
+        onRetryWorld={() => router.refresh()}
       />
       <JobPanel
         job={panelJob}
@@ -316,6 +322,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         onReturnFocus={panelReturnFocus}
         onStatus={onStatus}
         wizardHref={wizardHref}
+        residenceHint={residence && !(visaRights ?? []).includes(residence) ? { country: residence, href: profileWhereHref } : undefined}
       />
     </>
   );

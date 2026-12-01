@@ -55,6 +55,9 @@ export type VisaStatus = {
   /** The country the state is about (the first office or open country the person needs a visa for, or may work in). */
   country: string | null;
   sources: VisaSource[];
+  /** Round 2 R6: the sponsorship comes from a register of ONE of the role's countries; `others` = its other countries (no data). */
+  only?: string;
+  others?: string[];
 };
 
 const codes = (v: unknown): string[] => {
@@ -70,9 +73,16 @@ const codes = (v: unknown): string[] => {
  * work visas give the right in that country; anything else unclear does not count (no promise from vague text).
  */
 export function authKind(status: unknown): "citizen" | "right" | "none" {
-  const s = typeof status === "string" ? status.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim() : "";
+  let s = typeof status === "string" ? status.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim() : "";
+  // Round 2 N4: "no visa needed" / "no sponsorship required" / "sem necessidade de visto" say the person needs NOTHING:
+  // drop that phrase before the negation check, and with nothing else said it is a right to work.
+  const noNeed = /\b(no|not|without|sem|sin|nao)\b[^,;()]{0,20}\b(visa|sponsor\w*|visto|visado|patroc\w*)\b[^,;()]{0,20}\b(need\w*|required|requir\w*|necess\w*|precis\w*)\b|\b(visa|sponsor\w*|visto|visado)\b[^,;()]{0,12}\bnot (needed|required)\b|\bsem necessidade de visto\b/;
+  const freed = noNeed.test(s);
+  if (freed) s = s.replace(noNeed, " ").trim();
+  if (!s && freed) return "right";
   if (!s || /\b(no|nao|not|need|needs|needed|precis\w*|necesit\w*|requires?|require[ds]?|sponsor\w*|pending|pendente|applying|apply|without|sem|sin|expired|expirad\w*)\b/.test(s)) return "none";
   if (/\b(citizen\w*|cidada\w*|cidadania|ciudadan\w*|nationality|nacionalidade|nacionalidad|national|passport|passaporte|pasaporte)\b/.test(s)) return "citizen";
+  if (freed) return "right";
   if (/\b(yes|sim|si|permit\w*|autoriza\w*|authori[sz]\w*|residen\w*|pr\b|permanent|green card|work visa|visto de trabalho|visa de trabajo|blue card|cartao azul|settled|ilr|indefinite|eligible|allowed|right to work|can work|posso trabalhar|puedo trabajar)\b/.test(s)) return "right";
   return "none";
 }

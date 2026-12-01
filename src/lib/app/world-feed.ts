@@ -3,6 +3,7 @@ import { wdb, worldEnabled, markWorldDown } from "@/lib/world/db";
 import type { Prisma } from "@/generated/prisma-world";
 import { expandRegions, type ProfilePrefs } from "@/lib/jobs/job-eligibility";
 import { parseJobRef } from "./job-ref";
+import { readFacts } from "@/lib/jobs/facts";
 import { worldOnVps } from "@/lib/world/store";
 import { ftWords } from "@/lib/world/queries";
 import { cityKey, unpack } from "@/lib/world/app-facets";
@@ -162,11 +163,11 @@ export function worldKeyset(last: { id: string; postedAt: Date | null; firstSeen
 }
 
 const select = {
-  id: true, slug: true, company: true, title: true, location: true, country: true, workMode: true, salary: true, summary: true, postedAt: true, firstSeenAt: true, facts: true,
+  id: true, slug: true, company: true, title: true, location: true, country: true, workMode: true, salary: true, summary: true, postedAt: true, firstSeenAt: true, facts: true, countries: true,
   // APP-553 · signals (visa, pay) and the App facets.
-  visa: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, appKinds: true, appAreas: true, appSectors: true, appLevel: true, appCity: true, appV: true, appReg: true,
+  visa: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, appKinds: true, appAreas: true, appSectors: true, appLevel: true, appCity: true, appV: true, appReg: true, dedupKey: true,
 } as const;
-type SelectedRow = { id: string; slug: string; company: string; title: string; location: string; country: string; workMode: string; salary: string | null; summary: string; postedAt: Date | null; firstSeenAt: Date; facts: unknown; visa: string | null; salaryMin: number | null; salaryMax: number | null; salaryCurrency: string | null; salaryPeriod: string | null; appKinds: string | null; appAreas: string | null; appSectors: string | null; appLevel: string | null; appCity: string | null; appV: number | null; appReg: number | null };
+type SelectedRow = { id: string; slug: string; company: string; title: string; location: string; country: string; workMode: string; salary: string | null; summary: string; postedAt: Date | null; firstSeenAt: Date; facts: unknown; countries: unknown; visa: string | null; salaryMin: number | null; salaryMax: number | null; salaryCurrency: string | null; salaryPeriod: string | null; appKinds: string | null; appAreas: string | null; appSectors: string | null; appLevel: string | null; appCity: string | null; appV: number | null; appReg: number | null; dedupKey: string };
 
 const pickList = <T extends string>(v: string | null, allowed: readonly T[]) => unpack(v).filter((x): x is T => (allowed as readonly string[]).includes(x));
 /** APP-553 · the filter facets of a Worldwide row from its columns (the same rules as `jobFacets`, filled at store time). */
@@ -219,8 +220,16 @@ function toRow(r: SelectedRow) {
     meta: null,
     facts: r.facts as unknown,
     // A row the App facets backfill has not reached yet: the title's facets (kinds as the row shows them).
-    facets: r.appV == null ? { ...worldRowFacets(r), kinds: jobWorkTypes({ source: "world", title: r.title }) ?? [], areas: jobAreas(r.title), sectors: jobSectors(r.title, r.company), level: jobLevel(r.title) } : worldRowFacets(r),
+    facets: withAllCountries(r, r.appV == null ? { ...worldRowFacets(r), kinds: jobWorkTypes({ source: "world", title: r.title }) ?? [], areas: jobAreas(r.title), sectors: jobSectors(r.title, r.company), level: jobLevel(r.title) } : worldRowFacets(r)),
   };
+}
+/** R6: all office countries of the role (its facts' offices + the stored first country), for the visa tag and panel. */
+function withAllCountries(r: { country: string; facts: unknown; countries?: unknown }, f: JobFacets): JobFacets {
+  const offices = (readFacts(r.facts).locations ?? []).map((l) => l.country).filter((c): c is string => !!c && /^[A-Z]{2}$/.test(c));
+  // The board's own country list ("London, New York, NY, Toronto" → GB, US, CA); facts keep one office when it lists one.
+  const board = Array.isArray(r.countries) ? r.countries.filter((c): c is string => typeof c === "string" && /^[A-Z]{2}$/.test(c)) : [];
+  const all = [...new Set([r.country, ...offices, ...board].filter(Boolean))];
+  return all.length > 1 ? { ...f, allCountries: all } : f;
 }
 export type WorldRow = ReturnType<typeof toRow>;
 
@@ -234,69 +243,101 @@ export async function loadWorldRows(q: WorldQuery): Promise<WorldRow[]> {
  *  short by the time limit (a rare mix on millions of rows), so the list says so and offers to continue, never "the end". */
 export type WorldPage = { rows: WorldRow[]; next: string | null; slow: boolean };
 
-/** Posting rows read per step and the time a page may take before it returns what it has, marked slow. */
+/** Candidates read per step, the time a page may take, and the hard limit of each statement (the database cuts it). */
 const POSTING_STEP = 400;
+const SCAN_STEP = 2000;
 export const PAGE_BUDGET_MS = 4000;
+export const STATEMENT_LIMIT_S = 4;
 /** A filter group whose roles in the scope are at most this many is read through its posting list (B1, measured). */
 export const POSTING_MAX = 60_000;
 
 /**
- * APP-553 B1 · No window: every role a filter matches is reachable, so the counts (snapshot cube) equal the results.
- * - Rare filters (a group with ≤ POSTING_MAX roles in the scope, `estimates` from the cube): its posting list
- *   (WorldAppFacet, index (k, country, workMode, postedAt, firstSeenAt, jobId)) gives the candidates in date order, in
- *   steps of POSTING_STEP; the other filters are checked on those rows only.
- * - Common filters: the date index is walked (a common value fills a page after few rows).
- * - Search on the VPS store: the FULLTEXT id read shared with /jobs/worldwide (`searchIds`, ≤ 2 000 ids), then the filters.
- * Errors: only an unreachable database marks the section down (12-01 rule); a slow query or timeout returns `slow`.
+ * Round 2 (Lead): an App world read holds at most ONE of the pool's 4 connections, so App reads queue here (one at a time
+ * per process) and never starve /jobs/worldwide. A read that waits longer than its budget returns `slow`.
+ */
+let appReadBusy: Promise<void> = Promise.resolve();
+async function oneConnection<T>(fn: () => Promise<T>, waitMs: number): Promise<T | "busy"> {
+  let release!: () => void;
+  const mine = new Promise<void>((r) => (release = r));
+  const prev = appReadBusy;
+  appReadBusy = prev.then(() => mine);
+  const waited = await Promise.race([prev.then(() => true), new Promise<false>((r) => setTimeout(() => r(false), waitMs))]);
+  if (!waited) {
+    void prev.then(release);
+    return "busy";
+  }
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
+/** A statement the database stops itself after STATEMENT_LIMIT_S (MariaDB on the VPS, the 12-01 pattern; MySQL hint locally). */
+export function limited(sql: string): string {
+  return worldOnVps() ? `SET STATEMENT max_statement_time=${STATEMENT_LIMIT_S} FOR ${sql}` : sql.replace(/^SELECT /, `SELECT /*+ MAX_EXECUTION_TIME(${STATEMENT_LIMIT_S * 1000}) */ `);
+}
+
+type Pos = { id: string; postedAt: Date | null; firstSeenAt: Date };
+type Cand = { jobId: string; postedAt: Date | null; firstSeenAt: Date };
+
+/**
+ * APP-553 B1 + round 2 · No window: every role a filter matches is reachable, so the counts (snapshot cube) equal the results.
+ * One loop for every read: candidates come in date order in steps, from
+ * - the driver's posting list (WorldAppFacet; one row per job, `DISTINCT`, so two values of one group never repeat a role,
+ *   R1) when a filter group has a known estimate ≤ POSTING_MAX in the scope (a missing estimate = large, R3), or
+ * - the scope's own date order (closedAt, techSlug, country, workMode, postedAt…) otherwise;
+ * then the other filters are checked on those ids only. Each statement is cut by the database at STATEMENT_LIMIT_S (frees its
+ * connection) and the page by PAGE_BUDGET_MS; a cut page returns what it found and `next` = the last position SCANNED, so
+ * "Continuar a procurar" always moves forward (R2). Search on the VPS: the FULLTEXT id read shared with /jobs/worldwide.
+ * Errors: only an unreachable database marks the section down (12-01 rule); a slow statement returns `slow`.
  */
 export async function readWorldPage(q: WorldQuery, opts: { take: number; after: string | null; exclude: ReadonlySet<string>; estimates?: Record<string, number> }): Promise<WorldPage> {
-  const empty = { rows: [], next: null, slow: false };
-  if (!worldEnabled()) return empty;
+  if (!worldEnabled()) return { rows: [], next: null, slow: false };
+  const r = await oneConnection(() => readWorldPageNow(q, opts), PAGE_BUDGET_MS);
+  return r === "busy" ? { rows: [], next: opts.after, slow: true } : r;
+}
+
+async function readWorldPageNow(q: WorldQuery, opts: { take: number; after: string | null; exclude: ReadonlySet<string>; estimates?: Record<string, number> }): Promise<WorldPage> {
   const t0 = Date.now();
   try {
-    let last: { id: string; postedAt: Date | null; firstSeenAt: Date } | null = null;
+    let pos: Pos | null = null;
     if (opts.after) {
-      last = await wdb().worldJob.findUnique({ where: { id: opts.after }, select: { id: true, postedAt: true, firstSeenAt: true } });
-      if (!last) return empty;
+      pos = await wdb().worldJob.findUnique({ where: { id: opts.after }, select: { id: true, postedAt: true, firstSeenAt: true } });
+      if (!pos) return { rows: [], next: null, slow: false };
     }
     const term = worldTerm(q.q);
     const ids = term && worldOnVps() ? await searchIdsFor(term) : null;
     const base = worldQueryWhere(ids ? { ...q, q: "" } : q);
     const app = hasAppFilter(q.app) ? worldAppWhere(q.app!) : [];
     const filters: Prisma.WorldJobWhereInput[] = [base, ...app, ...(ids ? [{ id: { in: ids.length ? ids : ["-"] } }] : [])];
-    const driver = !ids && q.app ? pickDriver(q, opts.estimates ?? {}) : null;
-    const want = opts.take + 1;
-    if (!driver) {
-      // Local search: the same window as its count (APP-549); the VPS uses the id read above instead.
-      const cutoff = term && !ids ? await searchCutoff(q) : null;
-      const where = { AND: [...filters, ...(cutoff ? [{ postedAt: { gte: cutoff } }] : []), ...(last ? [worldKeyset(last)] : [])] };
-      const raw = await withBudget(
-        wdb().worldJob.findMany({ where, orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }, { id: "desc" }], take: want + opts.exclude.size, select }),
-        PAGE_BUDGET_MS,
-      );
-      if (!raw) return { rows: [], next: opts.after, slow: true };
-      const kept = raw.filter((r) => !opts.exclude.has(r.id));
-      const rows = kept.slice(0, opts.take);
-      return { rows: rows.map(toRow), next: kept.length > opts.take && rows.length ? rows[rows.length - 1].id : null, slow: false };
+    const cutoff = term && !ids ? await searchCutoff(q) : null;
+    if (cutoff) filters.push({ postedAt: { gte: cutoff } });
+    // Search on the VPS: at most SEARCH_CAP ids, read and sorted in one go (as /jobs/worldwide).
+    if (ids) {
+      const raw = await wdb().worldJob.findMany({ where: { AND: [...filters, ...(pos ? [worldKeyset(pos)] : [])] }, orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }, { id: "desc" }], take: opts.take + 1 + opts.exclude.size, select });
+      return finish(raw, opts, null);
     }
-    // Posting path: walk the driver's postings in date order, check the other filters on each step's rows.
+    const driver = q.app ? pickDriver(q, opts.estimates ?? {}) : null;
     const out: SelectedRow[] = [];
-    let pos = last;
+    const seen = new Set<string>();
     for (;;) {
-      const step = await postingStep(driver, q, pos, POSTING_STEP);
-      if (!step.length) return { rows: out.slice(0, opts.take).map(toRow), next: out.length > opts.take ? out[opts.take - 1].id : null, slow: false };
+      const step = driver ? await postingStep(driver, q, pos, POSTING_STEP) : await scanStep(q, pos, SCAN_STEP);
+      if (!step.length) return finish(out, opts, null);
       const found = await wdb().worldJob.findMany({ where: { AND: [...filters, { id: { in: step.map((x) => x.jobId) } }] }, select });
       const byId = new Map(found.map((r) => [r.id, r]));
       for (const x of step) {
         const r = byId.get(x.jobId);
-        if (r && !opts.exclude.has(r.id)) out.push(r);
-        if (out.length >= want) return { rows: out.slice(0, opts.take).map(toRow), next: out[opts.take - 1].id, slow: false };
+        // R1: one row per job id. (Not per dedupKey: the counts count ids, and the store already keeps one open row per
+        // dedupKey — 0 repeats among real roles; the local repeats are the synthetic copies, round 2 N9.)
+        if (!r || seen.has(r.id) || opts.exclude.has(r.id)) continue;
+        seen.add(r.id);
+        out.push(r);
+        if (out.length > opts.take) return finish(out, opts, null);
       }
-      pos = { id: step[step.length - 1].jobId, postedAt: step[step.length - 1].postedAt, firstSeenAt: step[step.length - 1].firstSeenAt };
-      if (Date.now() - t0 > PAGE_BUDGET_MS) {
-        // Return what was found; the next page continues after the last posting read (a valid role id).
-        return { rows: out.slice(0, opts.take).map(toRow), next: out.length > opts.take ? out[opts.take - 1].id : pos.id, slow: out.length < opts.take };
-      }
+      const last = step[step.length - 1];
+      pos = { id: last.jobId, postedAt: last.postedAt, firstSeenAt: last.firstSeenAt };
+      if (Date.now() - t0 > PAGE_BUDGET_MS) return finish(out, opts, pos.id, true);
     }
   } catch (e) {
     if (markWorldDown(e)) console.error("[world-feed] unreachable", e instanceof Error ? e.message.slice(0, 160) : e);
@@ -305,15 +346,34 @@ export async function readWorldPage(q: WorldQuery, opts: { take: number; after: 
   }
 }
 
-/** Resolves to null when `p` takes longer than `ms` (the query keeps running; its result is dropped). */
-async function withBudget<T>(p: Promise<T>, ms: number): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>((r) => (timer = setTimeout(() => r(null), ms)));
-  try {
-    return await Promise.race([p, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
+/** A full page (take + 1 found) → next = its last row; fewer → the true end, unless the budget ran out (`scanned`). */
+function finish(found: SelectedRow[], opts: { take: number; exclude: ReadonlySet<string> }, scanned: string | null, cut = false): WorldPage {
+  const kept = found.filter((r) => !opts.exclude.has(r.id));
+  const rows = kept.slice(0, opts.take);
+  if (kept.length > opts.take) return { rows: rows.map(toRow), next: rows[rows.length - 1].id, slow: false };
+  return { rows: rows.map(toRow), next: cut ? (rows.length ? rows[rows.length - 1].id : scanned) : null, slow: cut && rows.length < opts.take };
+}
+
+/** Keyset condition (postedAt, firstSeenAt, id desc) in SQL for the candidate steps. */
+function keysetSql(pos: Pos | null, idCol: string): { sql: string; params: (string | Date)[] } {
+  if (!pos) return { sql: "", params: [] };
+  if (pos.postedAt)
+    return { sql: ` AND (\`postedAt\` < ? OR (\`postedAt\` = ? AND (\`firstSeenAt\` < ? OR (\`firstSeenAt\` = ? AND \`${idCol}\` < ?))) OR \`postedAt\` IS NULL)`, params: [pos.postedAt, pos.postedAt, pos.firstSeenAt, pos.firstSeenAt, pos.id] };
+  return { sql: ` AND \`postedAt\` IS NULL AND (\`firstSeenAt\` < ? OR (\`firstSeenAt\` = ? AND \`${idCol}\` < ?))`, params: [pos.firstSeenAt, pos.firstSeenAt, pos.id] };
+}
+
+/** The scope's roles in date order (scope columns only: open, not mirrored, modes, countries, "Novas"). */
+export function scanStepSql(q: WorldQuery, pos: Pos | null, n: number): { sql: string; params: (string | Date)[] } {
+  const scope = scopeSql(q);
+  const ks = keysetSql(pos, "id");
+  return {
+    sql: limited("SELECT `id` AS `jobId`, `postedAt`, `firstSeenAt` FROM `WorldJob` WHERE " + scope.sql + ks.sql + " ORDER BY `postedAt` DESC, `firstSeenAt` DESC, `id` DESC LIMIT " + n),
+    params: [...scope.params, ...ks.params],
+  };
+}
+async function scanStep(q: WorldQuery, pos: Pos | null, n: number): Promise<Cand[]> {
+  const { sql, params } = scanStepSql(q, pos, n);
+  return wdb().$queryRawUnsafe<Cand[]>(sql, ...params);
 }
 
 async function searchIdsFor(term: string): Promise<string[]> {
@@ -341,32 +401,30 @@ export function pickDriver(q: Pick<WorldQuery, "app" | "countries">, est: Record
   if (visa.length && visa.every((v) => v === "no")) groups.push({ keys: ["vs:no"] });
   let best: { keys: string[]; countries?: string[] | null; n: number } | null = null;
   for (const g of groups) {
-    const n = g.keys.reduce((sum, k) => sum + (est[k] ?? POSTING_MAX), 0);
+    // R3: a key without an estimate (no snapshot, a salary currency, a city outside the top 40) is "large": date path.
+    const n = g.keys.reduce((sum, k) => sum + (est[k] ?? Infinity), 0);
     if (n <= POSTING_MAX && (!best || n < best.n)) best = { ...g, n };
   }
   return best ? { keys: best.keys, countries: best.countries ?? q.countries ?? null } : null;
 }
 
-async function postingStep(d: PostingDriver, q: WorldQuery, pos: { id: string; postedAt: Date | null; firstSeenAt: Date } | null, n: number) {
+export function postingStepSql(d: PostingDriver, q: WorldQuery, pos: Pos | null, n: number): { sql: string; params: (string | Date)[] } {
   const modes = q.modes?.length ? q.modes : ["hybrid", "onsite"];
   const params: (string | Date)[] = [...d.keys, ...modes];
-  let sql = "SELECT `jobId`, `postedAt`, `firstSeenAt` FROM `WorldAppFacet` WHERE `k` IN (" + d.keys.map(() => "?").join(",") + ") AND `workMode` IN (" + modes.map(() => "?").join(",") + ")";
+  // R1: DISTINCT — a role with two values of the driving group (two areas) is one candidate. All its postings share the
+  // role's dates, so the order (postedAt, firstSeenAt, jobId) stays a total order.
+  let sql = "SELECT DISTINCT `jobId`, `postedAt`, `firstSeenAt` FROM `WorldAppFacet` WHERE `k` IN (" + d.keys.map(() => "?").join(",") + ") AND `workMode` IN (" + modes.map(() => "?").join(",") + ")";
   if (d.countries) {
-    if (!d.countries.length) return [];
     sql += " AND `country` IN (" + d.countries.slice(0, 300).map(() => "?").join(",") + ")";
     params.push(...d.countries.slice(0, 300));
   }
-  if (pos) {
-    if (pos.postedAt) {
-      sql += " AND (`postedAt` < ? OR (`postedAt` = ? AND (`firstSeenAt` < ? OR (`firstSeenAt` = ? AND `jobId` < ?))) OR `postedAt` IS NULL)";
-      params.push(pos.postedAt, pos.postedAt, pos.firstSeenAt, pos.firstSeenAt, pos.id);
-    } else {
-      sql += " AND `postedAt` IS NULL AND (`firstSeenAt` < ? OR (`firstSeenAt` = ? AND `jobId` < ?))";
-      params.push(pos.firstSeenAt, pos.firstSeenAt, pos.id);
-    }
-  }
-  sql += " ORDER BY `postedAt` DESC, `firstSeenAt` DESC, `jobId` DESC LIMIT " + n;
-  return wdb().$queryRawUnsafe<{ jobId: string; postedAt: Date | null; firstSeenAt: Date }[]>(sql, ...params);
+  const ks = keysetSql(pos, "jobId");
+  return { sql: limited(sql + ks.sql + " ORDER BY `postedAt` DESC, `firstSeenAt` DESC, `jobId` DESC LIMIT " + n), params: [...params, ...ks.params] };
+}
+async function postingStep(d: PostingDriver, q: WorldQuery, pos: Pos | null, n: number): Promise<Cand[]> {
+  if (d.countries && !d.countries.length) return [];
+  const { sql, params } = postingStepSql(d, q, pos, n);
+  return wdb().$queryRawUnsafe<Cand[]>(sql, ...params);
 }
 
 /**

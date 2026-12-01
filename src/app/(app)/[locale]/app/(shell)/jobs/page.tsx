@@ -21,6 +21,7 @@ import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 import { groupPriceFor } from "@/lib/pro/waitlist";
 import { workRights } from "@/lib/app/visa-status";
+import { visaRowText } from "@/lib/app/visa-text";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         jobs={jobs.map((j) => ({
           ...j,
           where: jobWhere(j, l, { ...c.v2, hybrid: c.v2.bar.mode.hybrid }),
+          visaText: visaRowText(j.visa, l),
           // QA I1: only a fit has "Porque te serve"; a scored role that is not a fit says why (level, kind, language).
           notFitText: scored ? notFitText(j.notFit, c.v2.panel, (code) => languageName(code, intl).toLowerCase()) : undefined,
           why: j.matched && (j.reason || j.fitParts) ? fitWhyTexts(j.fitParts, j.reason ? matchReasonList(m, j.reason, intl) : [], c.v2.panel, whyLabels, WHY_MAX).map(item) : undefined,
@@ -97,7 +99,8 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
           const r = workRights(profile);
           return r ? [...r].sort() : null;
         })()}
-        profileWhereHref={appPath(l, "/onboarding")}
+        // Round 2 M5: straight to the wizard step with nationality and "where you may work".
+        profileWhereHref={appPath(l, "/onboarding?step=workAuth")}
       />
     );
   }

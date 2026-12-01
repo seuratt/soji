@@ -78,7 +78,12 @@ describe("APP-553 · xlsx reader (no dependency)", () => {
 });
 
 import { matchKey, sameEmployer } from "./registers";
-describe("APP-553 fix round · one-word names need the same city", () => {
+describe("APP-553 round 2 · ordinary one-word names need the same city; distinctive ones do not", () => {
+  it("Klaviyo matches without a city; New York Mills is not New York", () => {
+    expect(matchKey("Klaviyo")!.oneWord).toBe(false);
+    expect(sameEmployer(matchKey("Klaviyo")!, null, "Boston")).toBe(true);
+    expect(sameEmployer(matchKey("Engine")!, "New York Mills", "New York")).toBe(false);
+  });
   it("Ramp (UK, London) does not match a role of Ramp in New York; multi-word names match anywhere", () => {
     const k = matchKey("Ramp")!;
     expect(k.oneWord).toBe(true);

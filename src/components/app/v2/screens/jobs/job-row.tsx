@@ -117,7 +117,7 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
         // APP-553 L5 (Lead decision): the row shows only the states that decide ("Precisas de visto · patrocina / não
         // patrocina"); "Sem visto para ti" and "não indicado" stay in the panel and the filter. Neutral in the row (one
         // coloured chip per row at most), short words on phones (L2).
-        <VisaTag quiet state={visa.state} text={vc.visaTag[visa.state]} short={vc.visaTagShort[visa.state]} label={vc.visaTagLabel.replace("{s}", vc.visaStates[visa.state])} className="ml-1.5 shrink-0 self-center" />
+        <VisaTag quiet state={visa.state} text={job.visaText?.text ?? vc.visaTag[visa.state]} short={job.visaText?.short ?? vc.visaTagShort[visa.state]} label={job.visaText?.label ?? vc.visaTagLabel.replace("{s}", vc.visaStates[visa.state])} className="ml-1.5 shrink-0 self-center" />
       )}
       {(job.source === "tech" || job.source === "world") && (
         <Chip size="sm" className="v2-hide-narrow ml-1.5 shrink-0 self-center">

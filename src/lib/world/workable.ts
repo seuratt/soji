@@ -7,6 +7,7 @@ import { variantList, type Variant } from "@/lib/tech-jobs/clones";
 import { htmlToStructuredText } from "@/lib/tech-jobs/text";
 import { mergeCountries } from "@/lib/cv/market/eligibility";
 import { countryCode } from "@/lib/location";
+import { afterWorldWrite } from "./app-facets";
 
 /**
  * Jobs by Workable (jobs.workable.com) for Worldwide Jobs: every role every Workable customer publishes, all work modes (Pedro,
@@ -175,6 +176,7 @@ export async function storeWorkableRow(j: WkJob, since: Date, now = new Date()):
       where: { id: row.id },
       data: { variants: variants.length > 1 ? (variants as unknown as Prisma.InputJsonValue) : Prisma.DbNull, ...fromVariants(variants), lastSeenAt: now, missCount: 0 },
     });
+    await afterWorldWrite([row.id]);
     return "copy";
   }
   return storeWorldRole({ primary: g.primary, title: g.title, countries: g.countries, location: g.location, postedAt: g.postedAt, variants: null }, now);

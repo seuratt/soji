@@ -15,7 +15,7 @@ import type { WorkType } from "@/lib/app/profile-wizard";
  * fills them (scripts/world-app-facets.ts, manual or from the snapshot cron in slices). Bump APP_FACETS_VERSION when a rule
  * changes so every row is read again. A row without them simply matches no App facet filter until it is filled.
  */
-export const APP_FACETS_VERSION = 3;
+export const APP_FACETS_VERSION = 4;
 
 export type AppFacetColumns = { appKinds: string; appAreas: string; appSectors: string; appLevel: string; appCity: string; appV: number };
 
@@ -31,7 +31,7 @@ const REGION_NAMES = new Set([
 ]);
 /** City aliases folded into one name (QA I12: "New York", "New York City", "NYC" were five cities). */
 const CITY_ALIASES: Record<string, string> = {
-  "new york city": "New York", nyc: "New York", "new york city (nyc)": "New York", "new york, ny": "New York", "nyc metro": "New York",
+  "new york city": "New York", nyc: "New York", ny: "New York", "new york city (nyc)": "New York", "new york, ny": "New York", "nyc metro": "New York",
   "sf": "San Francisco", "san francisco bay area": "San Francisco", "bay area": "San Francisco", "washington dc": "Washington", "washington d.c.": "Washington",
   "lisboa": "Lisbon", "münchen": "Munich", "muenchen": "Munich", "köln": "Cologne", "wien": "Vienna", "praha": "Prague", "warszawa": "Warsaw", "milano": "Milan",
   "roma": "Rome", "bruxelles": "Brussels", "brussel": "Brussels", "zürich": "Zurich", "genève": "Geneva", "den haag": "The Hague", "københavn": "Copenhagen",
@@ -97,7 +97,7 @@ export async function backfillAppFacets(batch = 500): Promise<{ read: number; do
     take: batch,
   });
   for (const r of rows) await db.worldJob.update({ where: { id: r.id }, data: appFacetsFor({ ...r, description: gunz(r.descZ) }) });
-  await writePostings(rows.map((r) => r.id));
+  await afterWorldWrite(rows.map((r) => r.id));
   return { read: rows.length, done: rows.length < batch };
 }
 
@@ -148,15 +148,80 @@ export async function appRegFor(company: string, country: string, city?: string 
   return hits.some((h) => sameEmployer(key, h.city, city)) ? 1 : 0;
 }
 
-/** Removes posting rows of closed roles, 5 000 at a time, at most 50 batches per call (scripts/world-snapshots.ts). */
+/**
+ * Removes posting rows of roles closed since the last run (round 2 N8: never a read of every closed role), via the
+ * (closedAt, postedAt) index, 5 000 roles per batch, at most 50 batches; the time of the run is kept in WorldCrawlState
+ * ("app:purge"). The first run looks back 2 days.
+ */
 export async function purgeClosedPostings(maxBatches = 50): Promise<number> {
+  const db = wdb();
+  const st = await db.worldCrawlState.findUnique({ where: { source: "app:purge" }, select: { lastRunAt: true } });
+  const since = st?.lastRunAt ?? new Date(Date.now() - 2 * 86_400_000);
+  const started = new Date();
   let n = 0;
+  let after = "";
   for (let i = 0; i < maxBatches; i++) {
-    const ids = await wdb().$queryRawUnsafe<{ jobId: string }[]>(
-      "SELECT DISTINCT f.`jobId` FROM `WorldAppFacet` f JOIN `WorldJob` w ON w.`id` = f.`jobId` WHERE w.`closedAt` IS NOT NULL LIMIT 5000",
-    );
-    if (!ids.length) break;
-    n += (await wdb().worldAppFacet.deleteMany({ where: { jobId: { in: ids.map((x) => x.jobId) } } })).count;
+    const rows = await db.worldJob.findMany({ where: { closedAt: { gte: since }, ...(after ? { id: { gt: after } } : {}) }, select: { id: true }, orderBy: { id: "asc" }, take: 5000 });
+    if (!rows.length) break;
+    n += (await db.worldAppFacet.deleteMany({ where: { jobId: { in: rows.map((r) => r.id) } } })).count;
+    after = rows[rows.length - 1].id;
   }
+  await db.worldCrawlState.upsert({ where: { source: "app:purge" }, create: { source: "app:purge", lastRunAt: started }, update: { lastRunAt: started } });
   return n;
+}
+
+/**
+ * APP-553 round 2 R4 · THE refresh after any write to WorldJob rows (store, takeover, Workday copies / detach / reopen,
+ * Workable copies, signals backfill, company cleanup): recomputes `appReg` (registers of the role's own country, registers.ts
+ * rules) and rewrites the role's posting rows, so the App filters, counts and tag never go stale. Failures are logged, never
+ * thrown (the snapshot script's reconcile pass catches up). Every writer calls this; app-facets.test.ts checks each file.
+ */
+export async function afterWorldWrite(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  try {
+    const db = wdb();
+    const rows = await db.worldJob.findMany({ where: { id: { in: ids } }, select: { id: true, company: true, country: true, appCity: true, appReg: true } });
+    for (const r of rows) {
+      const reg = await appRegFor(r.company, r.country, r.appCity);
+      if (reg !== r.appReg) await db.worldJob.update({ where: { id: r.id }, data: { appReg: reg } });
+    }
+    await writePostings(ids);
+  } catch (e) {
+    console.error("[world] afterWorldWrite", e instanceof Error ? e.message.slice(0, 120) : "error");
+  }
+}
+
+/**
+ * Safety net (scripts/world-snapshots.ts): `n` open roles per run, in id order from a cursor kept in WorldCrawlState
+ * ("app:reconcile"), get their postings compared with `postingKeys(role)` and rewritten when they differ. Bounded batches,
+ * no whole-table lock; a full lap over 6–7M roles takes ~(rows / n) runs.
+ */
+export async function reconcileApp(n = 20_000): Promise<{ read: number; fixed: number; lap: boolean }> {
+  const db = wdb();
+  const st = await db.worldCrawlState.findUnique({ where: { source: "app:reconcile" }, select: { token: true } });
+  let after = st?.token ?? "";
+  let read = 0, fixed = 0, lap = false;
+  while (read < n) {
+    const rows = await db.worldJob.findMany({
+      where: { closedAt: null, techSlug: null, workMode: { in: ["hybrid", "onsite"] }, ...(after ? { id: { gt: after } } : {}) },
+      select: { id: true, appKinds: true, appAreas: true, appSectors: true, appLevel: true, appCity: true, visa: true, appReg: true, salaryMin: true, salaryCurrency: true },
+      orderBy: { id: "asc" },
+      take: 1000,
+    });
+    if (!rows.length) { after = ""; lap = true; break; }
+    const have = await db.worldAppFacet.findMany({ where: { jobId: { in: rows.map((r) => r.id) } }, select: { jobId: true, k: true } });
+    const byJob = new Map<string, Set<string>>();
+    for (const h of have) (byJob.get(h.jobId) ?? byJob.set(h.jobId, new Set()).get(h.jobId)!).add(h.k);
+    const stale = rows.filter((r) => {
+      const want = postingKeys(r);
+      const got = byJob.get(r.id) ?? new Set<string>();
+      return want.length !== got.size || want.some((k) => !got.has(k));
+    });
+    if (stale.length) await afterWorldWrite(stale.map((r) => r.id));
+    fixed += stale.length;
+    read += rows.length;
+    after = rows[rows.length - 1].id;
+  }
+  await db.worldCrawlState.upsert({ where: { source: "app:reconcile" }, create: { source: "app:reconcile", token: after }, update: { token: after, lastRunAt: new Date() } });
+  return { read, fixed, lap };
 }

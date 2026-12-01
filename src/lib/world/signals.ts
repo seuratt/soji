@@ -4,6 +4,7 @@ import { gunz } from "./store";
 import { visaSignal } from "./visa";
 import { extractSalary } from "./salary";
 import { officeDayRangeFor } from "./office-days";
+import { afterWorldWrite } from "./app-facets";
 
 /**
  * Facts read from a posting's text and stored on WorldJob so the list can filter on them: visa sponsorship (SEO-21), pay and
@@ -65,15 +66,19 @@ export async function backfillWorldSignals(batch = 500): Promise<BackfillResult>
     mirrored.length ? (await prisma.techJob.findMany({ where: { externalId: { in: mirrored } }, select: { externalId: true, description: true } })).map((t) => [t.externalId, t.description]) : [],
   );
   const same: string[] = [];
+  const changedIds: string[] = [];
   let changed = 0;
   for (const r of rows) {
     const text = r.descZ ? gunz(r.descZ) : techText.get(r.externalId) ?? "";
     const s = roleSignals(text, { salary: r.salary, country: r.country, workMode: r.workMode });
     if (KEYS.every((k) => r[k] === s[k])) { same.push(r.id); continue; }
     await db.worldJob.update({ where: { id: r.id }, data: s });
+    changedIds.push(r.id);
     changed++;
   }
   if (same.length) await db.worldJob.updateMany({ where: { id: { in: same } }, data: { signalsV: SIGNALS_VERSION } });
+  // APP-553 R4: a new visa or pay signal changes the App's postings ("sp:1", "vs:no", "py:…").
+  if (changedIds.length) await afterWorldWrite(changedIds);
   return { read: rows.length, changed, done: rows.length < batch };
 }
 

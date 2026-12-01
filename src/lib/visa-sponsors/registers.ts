@@ -50,20 +50,36 @@ export function normalizeCompany(name: string): string {
 }
 
 /**
- * The match key of a company: its normalised name, and whether it is a single word. QA M11 / Lead: one-word names ("Ramp",
- * "Engine", "Phil") are too often another company with the same word, so they match only when the register gives a city and
- * it is the role's city (`sameEmployer`); a register without cities (IND) never matches a one-word name.
+ * One-word names that are ordinary words (round 2, Lead item 9): another company with the same word is likely ("Ramp" ⇄
+ * "The Ramp", "Engine" ⇄ "ENGINE LLC"), so they match only in the register's city. Distinctive one-word names (Klaviyo,
+ * Spotify, Algolia) match without a city. Small built-in list from the local samples and common English / Portuguese /
+ * Spanish words that are company names; extend it when a sample shows a new one.
+ */
+export const COMMON_WORDS = new Set(
+  ("ramp engine ahead plaid braze kong apple amazon square block stripe ring nest box drop dropbox slack notion figma canva gusto " +
+    "brex mercury rippling deel remote vanta modern merge loop pilot signal focus pulse spark bolt lime bird wave tide orbit atlas " +
+    "summit vertex apex zenith nova sage alpha beta delta gamma omega prime core edge peak bright clear blue green red black white " +
+    "global united general national american international digital smart data cloud tech labs studio works group partners solutions " +
+    "systems services consulting capital ventures health care medical energy power water food home city metro urban grand royal " +
+    "first one zero unity harmony horizon frontier pioneer liberty freedom phoenix eagle falcon lion tiger fox wolf bear rocket " +
+    "mosaic canvas compass anchor beacon bridge harbor haven oasis spring river ocean forest mountain sun moon star sky earth fire " +
+    "phil rise hive flow path link lead way well good best true pure simple open next new now plus max pro go up hub nexus").split(" "),
+);
+
+/**
+ * The match key of a company: its normalised name, and whether it is a single ordinary word that needs the same city
+ * (`sameEmployer`). A register without cities (IND) never matches an ordinary one-word name.
  */
 export function matchKey(company: string): { name: string; oneWord: boolean } | null {
   const name = normalizeCompany(company);
-  return name ? { name, oneWord: !name.includes(" ") } : null;
+  return name ? { name, oneWord: !name.includes(" ") && COMMON_WORDS.has(name) } : null;
 }
 const foldCity = (c: string | null | undefined) => (c ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
+/** Round 2 N5: the cities must be equal after normalisation ("New York Mills" is not "New York"). */
 export function sameEmployer(key: { oneWord: boolean }, registerCity: string | null | undefined, roleCity: string | null | undefined): boolean {
   if (!key.oneWord) return true;
   const a = foldCity(registerCity);
-  const b = foldCity(roleCity);
-  return !!a && !!b && (a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `));
+  return !!a && a === foldCity(roleCity);
 }
 
 /** UK routes that sponsor ordinary jobs (Lead decision 01/12): Skilled Worker and the Global Business Mobility work routes. */

@@ -29,17 +29,22 @@ async function main() {
     ["qualquer · com apoio de visto", null, { visa: ["support"] }],
     ["qualquer · ≥ 100 000 USD/ano", null, { min: 100000, cur: "USD", pay: true }],
     ["qualquer · saúde + dados", null, { sectors: ["health"], areas: ["data"] }],
+    // Round 2: two values of one group (R1), a key without an estimate (R3).
+    ["US · back-end + desenvolvimento de software (R1)", ["US"], { areas: ["backend", "fullstack"] }],
+    ["GB · setores tech + fintech (R1)", ["GB"], { sectors: ["tech", "fintech"] }],
+    ["qualquer · tecnologia, sem estimativa (R3)", null, { sectors: ["tech"] }],
   ];
+  const noEstimate = (name: string) => name.includes("sem estimativa");
   console.log(`rows: ${(await wdb().$queryRawUnsafe<{ n: bigint }[]>("SELECT COUNT(*) n FROM WorldJob"))[0].n} · postings: ${(await wdb().$queryRawUnsafe<{ n: bigint }[]>("SELECT COUNT(*) n FROM WorldAppFacet"))[0].n} · VPS paths: ${Number(process.env.WORLD_DB_LIMIT_GB) > 0}`);
-  console.log("| Caso | contagem (cubo) | alcançadas | 1.ª página | pior página | páginas | lento |");
+  console.log("| Caso | contagem (cubo) | alcançadas | repetidas | 1.ª página | pior página | páginas | lento |");
   for (const [name, countries, p] of cases) {
     const filters: JobFilters = { ...EMPTY_FILTERS, countries: countries ?? [], ...p };
     const modes = filters.modes.filter((m): m is "hybrid" | "onsite" => m !== "remote");
     const app: WorldAppFilter = { ...filters, rights };
     const q = { filters, scope: countries, scopeModes: modes.length ? modes : null, fresh: false, rights: rightsSet };
     const counted = cubeCounts(cube, { ...q, search: "" })?.total;
-    const est = postingEstimates(cube, q, filters.city ? cities[countries?.[0] ?? ""] ?? [] : []);
-    let after: string | null = null, reached = 0, first = 0, worst = 0, pages = 0, slow = false;
+    const est = noEstimate(name) ? {} : postingEstimates(cube, q, filters.city ? cities[countries?.[0] ?? ""] ?? [] : []);
+    let after: string | null = null, reached = 0, first = 0, worst = 0, pages = 0, slow = false, returned = 0;
     const seen = new Set<string>();
     for (;;) {
       const t = performance.now();
@@ -49,12 +54,13 @@ async function main() {
       worst = Math.max(worst, ms);
       pages++;
       for (const r of page.rows) seen.add(r.id);
+      returned += page.rows.length;
       reached = seen.size;
       slow ||= page.slow;
       if (!page.next || pages >= 400) break;
       after = page.next;
     }
-    console.log(`| ${name} | ${counted ?? "—"} | ${reached}${pages >= 400 ? "+" : ""} | ${first} ms | ${worst} ms | ${pages} | ${slow ? "sim" : "não"} |`);
+    console.log(`| ${name} | ${counted ?? "—"} | ${reached}${pages >= 400 ? "+" : ""} | ${returned - reached} | ${first} ms | ${worst} ms | ${pages} | ${slow ? "sim" : "não"} |`);
   }
   const cells = Object.values(cube.byCountry).reduce((n, l) => n + l.length, 0);
   const largest = Math.max(...Object.values(cube.byCountry).map((l) => JSON.stringify(l).length));

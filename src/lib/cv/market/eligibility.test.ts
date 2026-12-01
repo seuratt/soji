@@ -90,3 +90,12 @@ describe("isOpenTo", () => {
     expect(isOpenTo({ countries: ["US"] }, [], true)).toBe(false);
   });
 });
+
+import { countriesFromLocation as cfl } from "./eligibility";
+describe("APP-553 QA I12 · Porto Alegre is in Brazil", () => {
+  it("does not read Porto (PT) inside Porto Alegre", () => {
+    expect(cfl("Porto Alegre, Brazil")).toEqual(["BR"]);
+    expect(cfl("Porto Alegre,Rio Grande do Sul,Brazil")).toEqual(["BR"]);
+    expect(cfl("Porto, Portugal")).toEqual(["PT"]);
+  });
+});

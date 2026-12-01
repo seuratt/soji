@@ -73,3 +73,14 @@ describe("APP-553 fix round · rights and signals", () => {
     expect(sponsorSignal({ countries: [], ad: "yes" })).toBe(true);
   });
 });
+
+describe("APP-553 round 2 N4 · 'no visa needed' is not a negation", () => {
+  it.each([
+    ["citizen, no visa needed", "citizen"],
+    ["Citizen (no sponsorship required)", "citizen"],
+    ["permanent resident, no sponsorship needed", "right"],
+    ["no visa needed", "right"],
+    ["needs visa sponsorship", "none"],
+    ["not a citizen", "none"],
+  ])("%s → %s", (st, want) => expect(authKind(st)).toBe(want));
+});

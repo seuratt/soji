@@ -881,10 +881,15 @@ function VisaSection({ visa, locale, names }: { visa: NonNullable<SojiJob["visa"
   if (ad) lines.push(v.visaSourceAd[ad.says]);
   for (const r of regs)
     lines.push(r.date ? v.visaRegister[r.register].replace("{n}", nf.format(r.count ?? 0)).replace("{date}", when(r.date)) : v.visaSourceRegisterGeneric.replace("{country}", names.country(r.country)).replace("{register}", v.registerName[r.register]));
+  // R6: the register covers its own country only; the role's other countries have no register data.
+  if (visa.only) {
+    lines.push(v.visaOnlyPanel.replace("{c}", names.country(visa.only)));
+    if (visa.others?.length) lines.push(v.visaOthersPanel.replace("{list}", new Intl.ListFormat(intl, { type: "conjunction" }).format(visa.others.map(names.country))));
+  }
   if (visa.state !== "free" && !ad) lines.push(v.visaSourceNone);
   // QA M3: with the ad's "no" and a register, say which one counts.
   if (ad?.says === "no" && regs.length) lines.push(v.visaAdWins);
-  const state = v.visaStates[visa.state] + (visa.country && visa.state !== "free" ? ` (${names.country(visa.country)})` : "");
+  const state = visa.only ? v.visaOnlyLabel.replace("{c}", names.country(visa.only)) : v.visaStates[visa.state] + (visa.country && visa.state !== "free" ? ` (${names.country(visa.country)})` : "");
   return (
     <section aria-labelledby="jp-visa" className="flex flex-col gap-2">
       {/* QA M2: the heading reads "Visto" once; the tag's words follow without repeating it. */}

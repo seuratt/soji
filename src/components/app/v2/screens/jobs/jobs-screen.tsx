@@ -405,7 +405,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
         {/* APP-549 · with "Pelo mundo" chosen (APP-553: or with panel filters), the next Worldwide roles come from the
             database with the same search and filters. B3: the button stays while the keyset says there is more (next ≠ null),
             whatever the counts; a slow page says so (BUSY wording shared with /jobs/worldwide) and offers to keep going. */}
-        {world && worldViaDb && query.view === "all" && (query.origin === "world" || panelCount > 0) && (world.key === pageKey ? true : originCounts.world > rows.filter((j) => j.source === "world").length) && (
+        {/* Round 2 R5: also without filters, so the list can page to the total the caption gives. */}
+        {world && worldViaDb && query.view === "all" && (world.key === pageKey ? true : originCounts.world > rows.filter((j) => j.source === "world").length) && (
           <div className="flex flex-col items-start gap-1">
             {world.key === pageKey && world.done ? (
               <p className="v2-caption" role="status">{t.worldEnd}</p>

@@ -41,3 +41,22 @@ describe("APP-553 B1 · posting keys", () => {
     expect(postingKeys({ appKinds: ",fulltime,", appAreas: "", appSectors: "", appLevel: "", appCity: "", visa: "no", appReg: 1, salaryMin: null, salaryCurrency: null })).toEqual(["vs:no"]);
   });
 });
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+describe("APP-553 round 2 R4 · every WorldJob writer refreshes the App's postings and appReg", () => {
+  // The files that create or change open WorldJob rows (closing only sets closedAt: the posting path filters it out and the
+  // snapshot script purges those postings). A new writer must call afterWorldWrite too.
+  const writers: [string, number][] = [
+    ["src/lib/world/store.ts", 3], // update, takeover, create
+    ["src/lib/world/workday.ts", 4], // create, copy, detach, reopen
+    ["src/lib/world/workable.ts", 1], // copy
+    ["src/lib/world/signals.ts", 1], // signals backfill
+    ["src/lib/world/app-facets.ts", 2], // facets backfill, reconcile
+    ["scripts/world-clean-company.ts", 1], // company cleanup
+  ];
+  it.each(writers)("%s calls afterWorldWrite (%i paths)", (file, n) => {
+    const text = readFileSync(join(process.cwd(), file), "utf8");
+    expect((text.match(/await afterWorldWrite\(/g) ?? []).length).toBeGreaterThanOrEqual(n);
+  });
+});

@@ -37,17 +37,28 @@ export async function computeAppCube(): Promise<AppCube> {
   return { at: new Date().toISOString(), byCountry };
 }
 
-/** Writes the cube as one snapshot row per country and an index row (scripts/world-snapshots.ts). */
-export async function writeAppCube(cube: AppCube): Promise<{ countries: number; cells: number; largestKB: number }> {
-  const { writeSnapshot } = await import("@/lib/world/queries");
+/**
+ * Writes the cube as one snapshot row per country under a NEW version id, then switches the index row last (round 2 N10),
+ * so a reader always sees one version: it reads the index (version + countries) and then that version's rows. The rows of
+ * versions older than the previous one are deleted afterwards (the previous stays for readers mid-read).
+ */
+export async function writeAppCube(cube: AppCube): Promise<{ countries: number; cells: number; largestKB: number; version: string }> {
+  const { writeSnapshot, readSnapshot: read } = await import("@/lib/world/queries");
+  const version = Date.now().toString(36);
+  const previous = (await read<{ version?: string } | null>("appCube", null))?.version;
   let cells = 0, largest = 0;
   for (const [c, list] of Object.entries(cube.byCountry)) {
     cells += list.length;
     largest = Math.max(largest, JSON.stringify(list).length);
-    await writeSnapshot(`appCube:${c || "--"}`, list);
+    await writeSnapshot(`appCube:${version}:${c || "--"}`, list);
   }
-  await writeSnapshot("appCube", { at: cube.at, countries: Object.keys(cube.byCountry).map((c) => c || "--") });
-  return { countries: Object.keys(cube.byCountry).length, cells, largestKB: Math.round(largest / 1024) };
+  await writeSnapshot("appCube", { at: cube.at, version, countries: Object.keys(cube.byCountry).map((c) => c || "--") });
+  // Old versions (and the unversioned rows of round 1): keep the current and the previous one.
+  const keep = [version, previous].filter(Boolean).map((v) => `snap:appCube:${v}:`);
+  const old = await wdb().worldCrawlState.findMany({ where: { source: { startsWith: "snap:appCube:" } }, select: { source: true } });
+  const drop = old.map((o) => o.source).filter((src) => !keep.some((k) => src.startsWith(k)));
+  for (let i = 0; i < drop.length; i += 500) await wdb().worldCrawlState.deleteMany({ where: { source: { in: drop.slice(i, i + 500) } } });
+  return { countries: Object.keys(cube.byCountry).length, cells, largestKB: Math.round(largest / 1024), version };
 }
 
 export async function computeAppCities(perCountry = 40): Promise<AppCities> {
@@ -70,10 +81,11 @@ export async function appCube(): Promise<AppCube | null> {
   if (!worldEnabled()) return null;
   if (worldOnVps()) {
     if (vps.cube && Date.now() - vps.cube.at < VPS_TTL) return vps.cube.v;
-    const index = await readSnapshot<{ at: string; countries: string[] } | null>("appCube", null);
-    if (!index) return null;
+    const index = await readSnapshot<{ at: string; version?: string; countries: string[] } | null>("appCube", null);
+    if (!index?.version) return null;
     const byCountry: Record<string, CubeCell[]> = {};
-    for (const c of index.countries) byCountry[c === "--" ? "" : c] = await readSnapshot<CubeCell[]>(`appCube:${c}`, []);
+    // One version only: the index names it, and its rows were all written before the index switched.
+    for (const c of index.countries) byCountry[c === "--" ? "" : c] = await readSnapshot<CubeCell[]>(`appCube:${index.version}:${c}`, []);
     vps.cube = { at: Date.now(), v: { at: index.at, byCountry } };
     return vps.cube.v;
   }

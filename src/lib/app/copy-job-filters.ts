@@ -50,6 +50,11 @@ export type JobFiltersCopy = {
   /** Row tag (short) and its screen-reader name; `visaTagShort` on phones (L2). */
   visaTag: Record<VisaState, string>;
   visaTagShort: Record<VisaState, string>;
+  /** R6: sponsorship from the register of one of the role's countries. */
+  visaTagOnly: string;
+  visaOnlyLabel: string;
+  visaOnlyPanel: string;
+  visaOthersPanel: string;
   /** Screen-reader: "2 ativos" after a section title (QA M2). */
   activeSr: string;
   visaSourceRegisterGeneric: string;
@@ -87,8 +92,8 @@ const en: JobFiltersCopy = {
   countrySearch: "Find a country",
   countryEmpty: "No country with that name has jobs.",
   countryCount: "{n} jobs",
-  countrySponsors: "{n} sponsor visas",
-  countrySponsorsOne: "1 sponsors visas",
+  countrySponsors: "{n} roles sponsor visas",
+  countrySponsorsOne: "1 role sponsors visas",
   cityAny: "Any city",
   cityHint: "Choose a country to see its cities.",
   modes: { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" },
@@ -114,6 +119,10 @@ const en: JobFiltersCopy = {
   visaSupport: "With visa support (job ad or register)",
   visaTag: { free: "No visa", sponsors: "Visa · sponsors", no: "Visa · no sponsor", unknown: "Visa · not stated" },
   visaTagShort: { free: "No visa", sponsors: "Sponsors", no: "No sponsor", unknown: "Not stated" },
+  visaTagOnly: "Sponsors · {c}",
+  visaOnlyLabel: "You need a visa · sponsors in {c} (official register)",
+  visaOnlyPanel: "The register is from {c}: it covers only this role's offices there.",
+  visaOthersPanel: "For {list} we have no register data.",
   activeSr: "{n} on",
   visaSourceRegisterGeneric: "The company is in the official register of sponsors of {country} ({register}).",
   visaAdWins: "The job ad says it does not sponsor, and the ad counts over the register.",
@@ -181,6 +190,10 @@ const pt: JobFiltersCopy = {
   visaSupport: "Com apoio de visto (anúncio ou registo)",
   visaTag: { free: "Sem visto", sponsors: "Visto · patrocina", no: "Visto · não patrocina", unknown: "Visto · não indicado" },
   visaTagShort: { free: "Sem visto", sponsors: "Patrocina", no: "Não patrocina", unknown: "Não indicado" },
+  visaTagOnly: "Patrocina · {c}",
+  visaOnlyLabel: "Precisas de visto · patrocina em {c} (registo oficial)",
+  visaOnlyPanel: "O registo é de {c}: cobre só os escritórios desta vaga nesse país.",
+  visaOthersPanel: "Para {list} não temos dados de registos.",
   activeSr: "{n} ativos",
   visaSourceRegisterGeneric: "A empresa está no registo oficial de patrocinadores de {country} ({register}).",
   visaAdWins: "O anúncio diz que não patrocina, e o anúncio conta mais do que o registo.",
@@ -248,6 +261,10 @@ const es: JobFiltersCopy = {
   visaSupport: "Con apoyo de visado (anuncio o registro)",
   visaTag: { free: "Sin visado", sponsors: "Visado · patrocina", no: "Visado · no patrocina", unknown: "Visado · no indicado" },
   visaTagShort: { free: "Sin visado", sponsors: "Patrocina", no: "No patrocina", unknown: "No indicado" },
+  visaTagOnly: "Patrocina · {c}",
+  visaOnlyLabel: "Necesitas visado · patrocina en {c} (registro oficial)",
+  visaOnlyPanel: "El registro es de {c}: cubre solo las oficinas de este empleo en ese país.",
+  visaOthersPanel: "Para {list} no tenemos datos de registros.",
   activeSr: "{n} activos",
   visaSourceRegisterGeneric: "La empresa está en el registro oficial de patrocinadores de {country} ({register}).",
   visaAdWins: "El anuncio dice que no patrocina, y el anuncio cuenta más que el registro.",

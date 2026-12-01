@@ -153,6 +153,8 @@ export type SojiJob = Omit<FeedJob, "score" | "elig"> & {
   facets?: JobFacets;
   /** APP-553: the visa state for this person (null without nationality / authorisation in the profile, or an unknown place). */
   visa?: VisaStatus | null;
+  /** The row tag's words, computed on the server (visa-text.ts; country names differ between Node and browser ICU). */
+  visaText?: { text: string; short: string; label: string };
 };
 
 /** How many Tech & Startups roles the App list carries: the newest for the free plan, the best fits for paid plans. */
@@ -494,7 +496,7 @@ function worldListRow(w: WorldRow, ctx: WorldCtx, scored: boolean, lookup?: Spon
   const facts = readFacts(w.facts);
   const employmentTypes = kindsOf(facts);
   const mins = asMinPay(ctx.p?.minPay);
-  return {
+  return finishVisa({
     slug: w.rowSlug,
     title: w.title,
     company: w.company,
@@ -517,8 +519,8 @@ function worldListRow(w: WorldRow, ctx: WorldCtx, scored: boolean, lookup?: Spon
     payLow: scored ? !!payBelow(facts.salary, employmentTypes ?? jobWorkTypes({ source: "world", title: w.title, employmentTypes }), mins) : false,
     levelGap: scored ? levelGap(w.title, asSeniority(ctx.p?.seniority)) : false,
     sizeFit: null,
-    ...(({ facets, visa }) => ({ facets, visa }))(finishVisa({ source: "world", company: w.company, facets: w.facets }, rightsOf(ctx.p), lookup ?? (() => []))),
-  };
+    facets: w.facets,
+  }, rightsOf(ctx.p), lookup ?? (() => []));
 }
 const withWizard = <T extends { source: JobSource; title: string; company: string; matched: boolean; employmentTypes?: WorkType[] | null }>(rows: T[], ctx: WorldCtx, scored: boolean) =>
   scored ? applyWizardPrefs(rows, asWorkTypes(ctx.p?.workTypes), mainWorkType(ctx.p), asSectors(ctx.p?.sectorsAvoid)) : rows;

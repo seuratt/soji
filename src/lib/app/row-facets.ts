@@ -3,6 +3,8 @@
  * texts and the person's profile are). Worldwide rows read theirs from columns (world-feed.ts `worldRowFacets`).
  */
 import type { JobFacts } from "@/lib/jobs/facts";
+import type { EligibilityReason } from "@/lib/jobs/job-eligibility";
+import type { CanApply } from "./eligibility";
 import { countriesFromLocation } from "@/lib/cv/market/eligibility";
 import { visaSignal } from "@/lib/world/visa";
 import { extractSalary } from "@/lib/world/salary";
@@ -70,7 +72,7 @@ const REGISTER_OF: Record<string, SponsorRecord["register"]> = { GB: "uk_sponsor
  *   adds the register's name, date and count for the panel; without it a generic entry of that country's register stands in.
  * - SOJI / Tech rows (filtered in the browser): the lookup, kept to the job's own countries.
  */
-export function finishVisa<R extends { source: string; company: string; facets?: JobFacets }>(r: R, rights: Set<string> | null, lookup: SponsorLookup): R & { visa: VisaStatus | null } {
+export function finishVisa<R extends { source: string; company: string; facets?: JobFacets; fit?: { eligible: boolean; reasons: EligibilityReason[] } | null; elig?: CanApply | null }>(r: R, rights: Set<string> | null, lookup: SponsorLookup): R & { visa: VisaStatus | null } {
   const f = r.facets;
   if (!f) return { ...r, visa: null };
   const own = new Set(f.countries);
@@ -82,5 +84,33 @@ export function finishVisa<R extends { source: string; company: string; facets?:
   } else registers = lookup(r.company, f.city).filter((x) => own.has(x.country));
   const job = { countries: f.countries, worldwide: f.worldwide, ad: f.ad, registers };
   const facets: JobFacets = { ...f, reg: registers.length > 0, support: sponsorSignal(job) };
-  return { ...r, facets, visa: visaStatusFor(job, rights) };
+  let visa = visaStatusFor(job, rights);
+  // R6: a register covers only its own country. When the role has offices in several countries, say which one it covers.
+  const all = f.allCountries ?? f.countries;
+  if (visa?.state === "sponsors" && f.ad !== "yes" && registers.length && all.length > 1) {
+    const only = registers[0].country;
+    visa = { ...visa, only, others: all.filter((c) => c !== only) };
+  }
+  return { ...r, facets, visa, ...(r.fit ? { fit: softenVisaBlock(r.fit, visa, f.ad) } : {}), ...(r.elig ? { elig: softenEligBlock(r.elig, visa, f.ad) } : {}) };
+}
+
+/** I11 for the posting's own country list (SOJI / Tech `canApply`): "country_no" alone, covered by the sponsorship → "check". */
+export function softenEligBlock(elig: CanApply, visa: VisaStatus | null, ad: JobFacets["ad"]): CanApply {
+  if (elig.status !== "no" || visa?.state !== "sponsors") return elig;
+  const blockers = elig.reasons.filter((x) => x.kind === "country_no" || x.kind === "rules_excluded" || x.kind === "signup_no" || x.kind === "payout_no");
+  const target = visa.only ?? visa.country ?? "";
+  const onlyCountry = blockers.length > 0 && blockers.every((x) => x.kind === "country_no" && (ad === "yes" || x.allowed.includes(target)));
+  return onlyCountry ? { ...elig, status: "check" } : elig;
+}
+
+/**
+ * Round 2 I11 (Lead): when the only thing in the way is the visa and the company sponsors for that country (ad or register),
+ * the row must not say "não podes": the office-country / remote-region reasons stop blocking (they stay as notes) and the
+ * visa tag says the rest. Language, level, workplace and "no sponsorship" keep blocking.
+ */
+export function softenVisaBlock(fit: { eligible: boolean; reasons: EligibilityReason[] }, visa: VisaStatus | null, ad: JobFacets["ad"]): { eligible: boolean; reasons: EligibilityReason[] } {
+  if (visa?.state !== "sponsors") return fit;
+  const covered = (cs?: string[]) => ad === "yes" || !cs?.length || cs.includes(visa.only ?? visa.country ?? "");
+  const reasons = fit.reasons.map((x) => ((x.code === "office_country" || x.code === "remote_region") && x.blocking && covered(x.countries) ? { ...x, blocking: false } : x));
+  return { eligible: !reasons.some((x) => x.blocking), reasons };
 }

@@ -64,6 +64,9 @@ const REGIONS: Record<string, string[]> = {
 /** Cities as they appear in ATS location fields (a remote role "in Lisbon" is hired in Portugal). */
 const CITIES: Record<string, string> = {
   ...cityMap("PT", "lisbon, lisboa, porto, braga, coimbra, faro"),
+  // APP-553 QA I12: Brazilian cities that start with a Portuguese city's name ("Porto Alegre" read as Porto, PT). The longest
+  // phrase wins in scanPlaces, so these take precedence over "porto".
+  ...cityMap("BR", "porto alegre, porto velho, porto seguro"),
   ...cityMap("ES", "madrid, barcelona, valencia, seville, sevilla, malaga, bilbao"),
   ...cityMap("DE", "berlin, munich, hamburg, frankfurt, cologne, stuttgart, dusseldorf"),
   ...cityMap("GB", "london, manchester, edinburgh, bristol, glasgow, leeds, belfast, cardiff"),

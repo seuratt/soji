@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { wdb } from "@/lib/world/db";
 import { dedupKeyOf, type WorkMode } from "@/lib/world/store";
 import { stripOrgCode } from "@/lib/tech-jobs/workday/reader";
+import { afterWorldWrite } from "@/lib/world/app-facets";
 
 const EIN = "^[0-9]{2}-[0-9]{7}[[:space:]]";
 
@@ -23,6 +24,8 @@ async function main() {
       const company = stripOrgCode(r.company).slice(0, 160);
       await wdb().worldJob.update({ where: { id: r.id }, data: { company, dedupKey: dedupKeyOf(company, r.title, r.location, r.workMode as WorkMode) } });
     }
+    // APP-553 R4: the new name may be in a register (appReg) — same refresh as every other writer.
+    await afterWorldWrite(rows.map((r) => r.id));
     world += rows.length;
   }
   for (;;) {

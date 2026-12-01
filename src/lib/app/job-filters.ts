@@ -49,6 +49,8 @@ export type JobFacets = {
   pay: { cur: string; year: number | null; hour: number | null } | null;
   /** What the ad says about visa sponsorship. */
   ad: AdVisa;
+  /** Every country of the role's offices (Worldwide keeps one in `countries` for the filters; the panel and tag need all). */
+  allCountries?: string[];
   /** An official register of one of the job's countries lists the company (Worldwide: WorldJob.appReg). */
   reg?: boolean;
   /** "Com apoio de visto": the ad says it sponsors, or it says nothing and a register of the job's country lists the company. */

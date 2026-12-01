@@ -19,6 +19,7 @@ import { JOBS_NEW_DAYS } from "@/lib/app/jobs-query";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { jobWhere } from "@/lib/app/job-row";
 import { fitReasonTexts } from "@/lib/app/fit-text";
+import { visaRowText } from "@/lib/app/visa-text";
 
 /** Job panel data for the signed-in person (any plan). Early-access roles only for paid plans, as in the list. */
 export async function jobDetail(locale: string, slug: string): Promise<JobDetail | null> {
@@ -162,6 +163,7 @@ function worldForList(rows: SojiJob[], l: ReturnType<typeof appLocale>, scored: 
   return rows.map((j) => ({
     ...j,
     where: jobWhere(j, l, { ...c.v2, hybrid: c.v2.bar.mode.hybrid }),
+    visaText: visaRowText(j.visa, l),
     fitText: scored ? fitReasonTexts(j.fit?.reasons, l, WIZARD_V2_COPY[l].reasons, c.v2.world) : undefined,
   }));
 }

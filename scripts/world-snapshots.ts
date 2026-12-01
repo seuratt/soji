@@ -8,7 +8,7 @@ import { computeWorldPayMarkets, marketsSnapshot } from "@/lib/world/pay-market"
 import { computeCitySummaries } from "@/lib/tech-jobs/cities";
 import { backfillCountryCodes } from "@/lib/country-backfill";
 import { wdb } from "@/lib/world/db";
-import { purgeClosedPostings } from "@/lib/world/app-facets";
+import { purgeClosedPostings, reconcileApp } from "@/lib/world/app-facets";
 import { computeAppCities, computeAppCube, writeAppCube } from "@/lib/app/world-counts";
 
 async function main() {
@@ -23,9 +23,11 @@ async function main() {
   // APP-553 · the App's filter counts (country × mode × kinds × areas × sectors × level × visa × salary × new) and top cities.
   const cube = await writeAppCube(await computeAppCube());
   await writeSnapshot("appCities", await computeAppCities());
-  console.log(`[snap] app cube: ${cube.cells} cells in ${cube.countries} country rows, largest ${cube.largestKB} KB`);
+  console.log(`[snap] app cube ${cube.version}: ${cube.cells} cells in ${cube.countries} country rows, largest ${cube.largestKB} KB`);
   // Posting rows of roles that closed since the last run (APP-553 B1), in bounded batches.
   console.log(`[snap] app postings removed: ${await purgeClosedPostings()}`);
+  // Safety net for the App's postings and appReg (APP-553 R4): 20 000 roles per run, rotating cursor.
+  console.log(`[snap] app reconcile: ${JSON.stringify(await reconcileApp())}`);
   const counts = await warmWorldCounts(facets.country.slice(0, 20).map((c) => c.code));
   console.log(`[snap] counts refreshed: ${counts}`);
   // Old ISO codes (FX for France…) from loaded rows; moved here from the site's start (world/migrate.ts). A full LIKE scan,

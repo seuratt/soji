@@ -55,6 +55,7 @@ export function worldWhere(f: WorldFilters): Prisma.WorldJobWhereInput {
  * has asked for yet is computed while the page waits.
  */
 const COUNT_FRESH_MS = 10 * 60_000;
+const VPS_RECOUNT_MS = 2 * 3_600_000;
 const counts = new Map<string, { at: number; n: number }>();
 const refreshing = new Map<string, Promise<number>>();
 const countKey = (where: Prisma.WorldJobWhereInput) => `count:${createHash("sha1").update(JSON.stringify(where)).digest("hex").slice(0, 26)}`;
@@ -82,8 +83,22 @@ export async function countCached(where: Prisma.WorldJobWhereInput): Promise<num
     if (row?.lastRunAt) { hit = { at: row.lastRunAt.getTime(), n: row.cursor }; counts.set(key, hit); }
   }
   if (!hit) return computeCount(key, where);
-  if (Date.now() - hit.at > COUNT_FRESH_MS) void computeCount(key, where).catch(() => {});
+  if (Date.now() - hit.at > COUNT_FRESH_MS) {
+    // On the VPS store the snapshot script refreshes the common counts every 10 minutes (warmWorldCounts): read its row
+    // back (one primary-key lookup) and recount here only a filter it does not warm, once its count is 2 hours old (a snapshot
+    // run takes about 15 minutes at 4M rows while imports run).
+    if (worldOnVps()) void rereadCount(key, where, hit).catch(() => {});
+    else void computeCount(key, where).catch(() => {});
+  }
   return hit.n;
+}
+
+async function rereadCount(key: string, where: Prisma.WorldJobWhereInput, hit: { at: number; n: number }) {
+  const row = await wdb().worldCrawlState.findUnique({ where: { source: key }, select: { cursor: true, lastRunAt: true } });
+  const at = row?.lastRunAt?.getTime() ?? 0;
+  if (row && at > hit.at) { counts.set(key, { at, n: row.cursor }); return; }
+  if (Date.now() - Math.max(at, hit.at) > VPS_RECOUNT_MS) await computeCount(key, where);
+  else counts.set(key, { at: Date.now() - COUNT_FRESH_MS / 2, n: hit.n }); // look again in 5 minutes, not on every request
 }
 
 /** The counts most pages ask for, refreshed by the world-jobs cron so no visitor waits for them. */

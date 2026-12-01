@@ -8,6 +8,7 @@ import { warmWorldPayMarkets } from "@/lib/world/pay-market";
 import { usajobsSlice } from "@/lib/world/usajobs";
 import { workableSlice } from "@/lib/world/workable";
 import { warmWorldCounts, worldFacetCounts } from "@/lib/world/queries";
+import { worldOnVps } from "@/lib/world/store";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -31,10 +32,12 @@ async function handle(req: Request) {
     const workable = await workableSlice(30_000);
     const workday = await worldWorkdaySlice(Math.max(20_000, 80_000 - (Date.now() - start)));
     // Pay-against-the-market medians rebuilt here, off the role pages' request path (QA final F-15).
-    const markets = await warmWorldPayMarkets();
+    // On the VPS store (millions of rows) the VPS snapshot script does both (scripts/world-snapshots.ts): here they held the
+    // shared pool for minutes and other pages timed out (2026-12-01, /llms.txt).
+    const vps = worldOnVps();
+    const markets = vps ? "vps" : await warmWorldPayMarkets();
     // List counts and filter menus refreshed here, so at millions of roles no visitor waits for a COUNT (queries.ts).
-    const facets = await worldFacetCounts();
-    const counts = await warmWorldCounts(facets.country.slice(0, 20).map((c) => c.code));
+    const counts = vps ? "vps" : await warmWorldCounts((await worldFacetCounts()).country.slice(0, 20).map((c) => c.code));
     return NextResponse.json({ ok: true, mirror, signals, usajobs, workable, workday, markets, counts });
   } catch (e) {
     console.error("[world-jobs] slice failed", e instanceof Error ? e.message.slice(0, 200) : "error");

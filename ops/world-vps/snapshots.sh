@@ -4,4 +4,4 @@ set -uo pipefail
 cd /opt/soji-world && exec 9>logs/snapshots.lock && flock -n 9 || exit 0
 set -a && . ./.env && set +a
 export WORLD_DB_LIMIT_GB=150 APP_DB=mysql WORLD_DATABASE_URL="mysql://soji_world:${MARIADB_APP_PASSWORD}@127.0.0.1:3306/soji_world?sslaccept=accept_invalid_certs&connection_limit=8&pool_timeout=120"
-cd app && timeout 900 npx tsx scripts/world-snapshots.ts
+cd app && timeout 2400 npx tsx scripts/world-snapshots.ts

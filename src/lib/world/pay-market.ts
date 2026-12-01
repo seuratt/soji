@@ -1,5 +1,7 @@
 import { MIN_N, type PayStat } from "@/lib/pay-index";
 import { wdb } from "./db";
+import { readSnapshot } from "./queries";
+import { worldOnVps } from "./store";
 import { COUNTRY_CURRENCY } from "./salary";
 
 /**
@@ -81,15 +83,27 @@ export function pickMarket(markets: Markets, role: MarketRow): WorldMarket | nul
 let cache: { at: number; v: Markets; asOf: Date } | null = null;
 let inflight: Promise<{ markets: Markets; asOf: Date }> | null = null;
 
+/** The open priced rows grouped into markets (one read of every priced row; the VPS snapshot script runs this). */
+export async function computeWorldPayMarkets(): Promise<Markets> {
+  const rows = await wdb().worldJob.findMany({
+    where: { closedAt: null, salaryMin: { not: null } },
+    select: { area: true, country: true, regions: true, salaryPeriod: true, salaryCurrency: true, salaryMin: true, salaryMax: true },
+  });
+  return buildMarkets(rows);
+}
+
+/** Snapshot form of the markets (scripts/world-snapshots.ts writes it as `snap:payMarkets`). */
+export type MarketsSnapshot = { asOf: string; entries: [string, PayStat][] };
+export const marketsSnapshot = (m: Markets): MarketsSnapshot => ({ asOf: new Date().toISOString(), entries: [...m.entries()] });
+
+let snapSeen: MarketsSnapshot | null = null;
+let snapValue: { markets: Markets; asOf: Date } = { markets: new Map(), asOf: new Date(0) };
+
 /** One read of the open priced rows at a time, however many requests ask at once (QA final F-15). */
 function rebuild() {
-  inflight ??= wdb()
-    .worldJob.findMany({
-      where: { closedAt: null, salaryMin: { not: null } },
-      select: { area: true, country: true, regions: true, salaryPeriod: true, salaryCurrency: true, salaryMin: true, salaryMax: true },
-    })
-    .then((rows) => {
-      cache = { at: Date.now(), v: buildMarkets(rows), asOf: new Date() };
+  inflight ??= computeWorldPayMarkets()
+    .then((v) => {
+      cache = { at: Date.now(), v, asOf: new Date() };
       return { markets: cache.v, asOf: cache.asOf };
     })
     .finally(() => {
@@ -104,6 +118,12 @@ function rebuild() {
  * (warmWorldPayMarkets), so normally no page request pays for the first build either.
  */
 export async function worldPayMarkets(): Promise<{ markets: Markets; asOf: Date }> {
+  // On the VPS store the read of every priced row is far too big for a page process (2026-12-01): only the snapshot is read.
+  if (worldOnVps()) {
+    const snap = await readSnapshot<MarketsSnapshot | null>("payMarkets", null);
+    if (snap && snap !== snapSeen) { snapSeen = snap; snapValue = { markets: new Map(snap.entries), asOf: new Date(snap.asOf) }; }
+    return snapValue;
+  }
   if (cache) {
     if (Date.now() - cache.at >= 600_000) void rebuild().catch(() => {});
     return { markets: cache.v, asOf: cache.asOf };
@@ -112,4 +132,4 @@ export async function worldPayMarkets(): Promise<{ markets: Markets; asOf: Date 
 }
 
 /** Builds the markets now (from the cron, off the request path). */
-export const warmWorldPayMarkets = () => rebuild().then(() => true).catch(() => false);
+export const warmWorldPayMarkets = () => (worldOnVps() ? Promise.resolve(false) : rebuild().then(() => true).catch(() => false));

@@ -26,6 +26,7 @@ const readers: Record<string, () => SponsorRow[]> = {
 };
 
 const db = wdb();
+async function main() {
 for (const k of process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(readers)) {
   const rows = readers[k]();
   console.log(`[${k}] ${rows.length} companies`);
@@ -39,3 +40,6 @@ for (const k of process.argv.slice(2).length ? process.argv.slice(2) : Object.ke
   }
 }
 await db.$disconnect();
+}
+
+void main();

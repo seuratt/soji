@@ -6,6 +6,7 @@
 import { wdb } from "@/lib/world/db";
 import { normalizeCompany } from "@/lib/visa-sponsors/registers";
 
+async function main() {
 const url = process.env.WORLD_DATABASE_URL ?? "";
 if (!/@(127\.0\.0\.1|localhost)[:/]/.test(url)) throw new Error("Local world database only");
 const db = wdb();
@@ -20,3 +21,7 @@ for (const country of ["GB", "US", "NL", "CA"]) {
   for (const m of sample) console.log(`  ${m.company}  ⇄  ${byKey.get(`${normalizeCompany(m.company)}|${country}`)!.name}`);
 }
 process.exit(0);
+
+}
+
+void main();

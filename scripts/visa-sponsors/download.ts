@@ -66,9 +66,13 @@ async function ca() {
   }
 }
 
+async function main() {
 const pick = process.argv.slice(2);
 const jobs: Record<string, () => Promise<void>> = { uk, us, nl, ca };
 for (const k of pick.length ? pick : Object.keys(jobs)) {
   if (!jobs[k]) throw new Error(`unknown source ${k}`);
   await jobs[k]();
 }
+}
+
+void main();

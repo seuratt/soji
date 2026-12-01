@@ -1,4 +1,5 @@
 import { appDb } from "@/lib/app/db";
+import { suggestWork } from "./work";
 import { accountMonth } from "./periods";
 import { periodRange, shiftMonth, type Movement, type MovementPeriod } from "./money-movements";
 
@@ -12,6 +13,8 @@ export type MovementsData = {
   /** Platforms and works for the edit dialog's suggestions. */
   platforms: string[];
   works: { id: string; title: string; company: string | null }[];
+  /** APP-539 M1: income without a project → the one project its platform/project name matches (`suggestWork`, as in v1). */
+  suggestions: Record<string, { id: string; title: string }>;
 };
 
 /**
@@ -45,6 +48,12 @@ export async function loadMoneyMovements(account: { id: string; timezone: string
     createdAt: e.createdAt.toISOString(),
     locked: Boolean(e.earningPeriod && e.platform && closedKey.has(`${e.earningPeriod}|${e.platform}|${e.currency}`)),
   }));
+  const suggestions: Record<string, { id: string; title: string }> = {};
+  for (const e of rows) {
+    if (e.kind !== "INCOME" || e.workId) continue;
+    const w = suggestWork(e, works);
+    if (w) suggestions[e.id] = { id: w.id, title: w.title };
+  }
   return {
     period,
     currentMonth,
@@ -53,5 +62,6 @@ export async function loadMoneyMovements(account: { id: string; timezone: string
     months: Array.from({ length: 27 }, (_, i) => shiftMonth(currentMonth, 3 - i)),
     platforms: platforms.map((p) => p.platform!).filter(Boolean),
     works,
+    suggestions,
   };
 }

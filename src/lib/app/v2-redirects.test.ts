@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toSearchParams, v2RedirectTarget, V2_REDIRECTS, withQuery } from "./v2-redirects";
+import { englishAppPath, toSearchParams, v2RedirectTarget, V2_REDIRECTS, withQuery } from "./v2-redirects";
 import { screenReady, V2_SCREENS } from "./v2-screens";
 
 describe("old-route redirects (APP-512, everyone since APP-539)", () => {
@@ -39,5 +39,17 @@ describe("withQuery (APP-515)", () => {
     expect(withQuery("/pt/app/jobs", { job: "bad slug", ref: "x" }, { job: "good" }, ["job"])).toBe("/pt/app/jobs?ref=x&job=good");
     expect(withQuery("/app/jobs", { job: "x" }, {}, ["job"])).toBe("/app/jobs");
     expect(withQuery("/app/jobs", null)).toBe("/app/jobs");
+  });
+});
+
+describe("other site languages land on the same App page in English (APP-539 QA M2)", () => {
+  it("keeps the path and the query", () => {
+    expect(englishAppPath("/fr/app/platforms?utm_source=x")).toBe("/app/platforms?utm_source=x");
+    expect(englishAppPath("/de/app")).toBe("/app");
+    expect(englishAppPath("/hi/app?ui=v2")).toBe("/app?ui=v2");
+    expect(englishAppPath("/it/app/jobs?job=a:b")).toBe("/app/jobs?job=a:b");
+  });
+  it("falls back to /app for anything else", () => {
+    for (const p of [null, "", "/fr/apple", "//evil.com/app", "/fr/app//evil.com", "https://evil.com/fr/app"]) expect(englishAppPath(p)).toBe("/app");
   });
 });

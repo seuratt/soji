@@ -111,6 +111,16 @@ export async function getAppSettings(): Promise<AppSettings> {
   return parseAppSettings((k) => rows.find((r) => r.key === k)?.value);
 }
 
+/**
+ * APP-539: the raw stored values of the retired v1/v2 switch, for the admin's read-only note (null = no row stored).
+ * Nothing reads them to choose the UI any more.
+ */
+export async function readRetiredUiSwitch(): Promise<{ appV2: string | null; appV2Preview: string | null }> {
+  const rows = await prisma.appSetting.findMany({ where: { key: { in: ["app_v2", "app_v2_preview"] } } }).catch(() => []);
+  const raw = (k: string) => rows.find((r) => r.key === k)?.value ?? null;
+  return { appV2: raw("app_v2"), appV2Preview: raw("app_v2_preview") };
+}
+
 /** Writes one switch. Callers (admin actions) must check the admin session first. */
 export async function setAppSetting(key: AppSettingKey, value: string, db: Pick<typeof prisma, "appSetting"> = prisma) {
   await db.appSetting.upsert({ where: { key }, update: { value }, create: { key, value } });

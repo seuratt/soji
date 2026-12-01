@@ -675,6 +675,15 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-banner-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--v2-surface); color: var(--v2-brand-text); }
 .soji-app[data-ui="v2"] .v2-banner-icon svg { width: 20px; height: 20px; }
 .soji-app[data-ui="v2"] .v2-banner-body { flex: 1; min-width: 0; }
+/* APP-539 M6: incident notice in the shell (was the v1 TopBanner). */
+.soji-app[data-ui="v2"] .v2-incident { display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 16px; margin-bottom: 24px; border-radius: var(--v2-r-lg); background: var(--v2-brand-soft); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-incident[data-tone="warning"] { background: var(--v2-warn-soft); }
+.soji-app[data-ui="v2"] .v2-incident[data-tone="danger"] { background: var(--v2-danger-soft); }
+.soji-app[data-ui="v2"] .v2-incident-icon { flex: none; width: 18px; height: 18px; color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-incident[data-tone="warning"] .v2-incident-icon { color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-incident[data-tone="danger"] .v2-incident-icon { color: var(--v2-danger); }
+.soji-app[data-ui="v2"] .v2-incident-text { flex: 1; min-width: 0; padding: 8px 0; }
+.soji-app[data-ui="v2"] .v2-incident-close { flex: none; min-width: 44px; min-height: 44px; }
 .soji-app[data-ui="v2"] .v2-banner-bar { display: block; height: 6px; margin-top: 8px; border-radius: 6px; background: var(--v2-surface); overflow: hidden; }
 .soji-app[data-ui="v2"] .v2-banner-bar > i { display: block; width: 100%; height: 100%; border-radius: 6px; background: var(--v2-brand); transform-origin: left center; transition: transform var(--v2-dur-base) var(--v2-ease-out); }
 /* APP-529 · ProgressRing: conic ring with the percentage inside (Perfil completeness). Decorative next to its text. */
@@ -2359,7 +2368,6 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 
 /* APP-525 · Dinheiro v2: the summary footnote sits apart from the tab content. */
 .soji-app[data-ui="v2"] .v2-money-foot { margin-top: 24px; color: var(--v2-fg-3); }
-.soji-app[data-ui="v2"] .v2-money-back { margin-bottom: 8px; }
 
 /* ===== APP-526 · BarChart (v2/ui/bar-chart.tsx) ===== */
 .soji-app[data-ui="v2"] .v2-bars { display: flex; align-items: stretch; gap: 10px; height: calc(var(--v2-bars-h, 120px) + 22px); margin-top: 14px; padding-top: 22px; box-sizing: content-box; }
@@ -2393,6 +2401,8 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-msum-pace { margin-top: 8px; }
 .soji-app[data-ui="v2"] .v2-msum-nogoal { margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .soji-app[data-ui="v2"] .v2-msum-help { margin-top: 8px; }
+/* APP-539 B1: "Somado em EUR · Mudar moeda" under the Resumo (also under its empty state). */
+.soji-app[data-ui="v2"] .v2-msum-base { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 28px; }
 .soji-app[data-ui="v2"] .v2-msum-rate { color: var(--v2-fg); }
 
 /* ===== APP-527 · Dinheiro › Movimentos ===== */

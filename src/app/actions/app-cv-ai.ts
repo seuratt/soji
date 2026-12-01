@@ -29,7 +29,7 @@ export async function requestCvAi(versionId: string, kind: AiKind, targetLocale?
   }
   if (!limiter.check(account.id).ok) return { ok: false, error: "rate_limited" };
   const r = await createRequest(account, { versionId, kind, targetLocale: kind === "LANGUAGE" ? targetLocale ?? null : null }, new Date());
-  if (r.ok) revalidatePath("/[locale]/app/cv", "page");
+  if (r.ok) revalidatePath("/[locale]/app/profile", "page");
   return r;
 }
 
@@ -44,6 +44,6 @@ export async function discardAiVersion(versionId: string): Promise<{ ok: boolean
     appDb().proApplication.updateMany({ where: { accountId: account.id, cvVersionId: v.id }, data: { cvVersionId: null } }),
     appDb().aiCvRequest.updateMany({ where: { accountId: account.id, resultVersionId: v.id }, data: { resultVersionId: null } }),
   ]);
-  revalidatePath("/[locale]/app/cv", "page");
+  revalidatePath("/[locale]/app/profile", "page");
   return { ok: true };
 }

@@ -7,8 +7,7 @@ import { appLocale } from "@/lib/app/copy";
 import { onboardingStepAllowed } from "@/lib/app/onboarding-v2";
 import { z } from "zod";
 import { allJobsForAccount, worldFitsForWizard } from "@/lib/app/jobs-feed";
-import { forYouCandidates, pickForYou } from "@/lib/app/for-you-pick";
-import { fitPercent } from "@/lib/app/fit-band";
+import { forYouCandidates } from "@/lib/app/for-you-pick";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
 import { MAX_AREAS, PROFESSION_MAX_LEN, asAreas, isPickId } from "@/lib/app/profile-profession";
 import { COMPANY_SIZES, EDUCATION, EQUIPMENT, EXPERIENCE, GOALS, MAX_TITLES, MAX_WIZARD_SKILLS, NOTICE, SCHEDULES, SEARCHING, SECTORS, SENIORITY, SITUATIONS, SKILL_MAX_LEN, START_WHEN, TITLE_MAX_LEN, WORK_TYPES, asTitles, asWorkTypes, goalsOf, mainGoal, mainWorkType, type WorkType } from "@/lib/app/profile-wizard";
@@ -25,23 +24,8 @@ export async function setOnboardingStep(step: number): Promise<void> {
   if (onboardingStepAllowed(step, account.onboardingStep)) await appDb().academyLearner.update({ where: { id: account.id }, data: { onboardingStep: step } });
 }
 
-export type FirstMatch = { slug: string; title: string; company: string; score: number };
-
-/** Step 5: up to 5 open SOJI roles for the saved profile, from the same engine as the CV Review (no AI). Paid plans only. */
-export async function firstMatches(locale: string): Promise<FirstMatch[] | null> {
-  const { account, ent } = await currentAccess();
-  if (!account || !ent.can("weeklyMatch", "view")) return null;
-  // QA M5 (APP-551): the same list and the same % as Vagas › Para ti (SOJI roles, like before), never a second scale.
-  const p = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { id: true } });
-  if (!p) return [];
-  const rows = await allJobsForAccount(account.id, appLocale(locale), { scored: true });
-  return pickForYou(rows.filter((j) => j.source === "soji"))
-    .slice(0, 5)
-    .map((j) => ({ slug: j.slug, title: j.title, company: j.company, score: fitPercent(j, true) ?? 0 }));
-}
-
 // ---------------------------------------------------------------------------------------------------------------
-// APP-544/546 · adaptive profile wizard after sign-up (v2). v1 keeps setOnboardingStep / firstMatches above.
+// APP-544/546 · adaptive profile wizard after sign-up (v2). setOnboardingStep above stays for the step counter.
 // ---------------------------------------------------------------------------------------------------------------
 
 /** The answers that decide which steps are visible, read from the saved profile (the server never trusts the browser's). */

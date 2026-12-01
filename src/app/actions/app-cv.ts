@@ -29,7 +29,7 @@ async function guard() {
   }
 }
 const done = (id?: string): CvResult => {
-  revalidatePath("/[locale]/app/cv", "page");
+  revalidatePath("/[locale]/app/profile", "page");
   revalidatePath("/[locale]/app/profile", "page");
   return { ok: true, id };
 };

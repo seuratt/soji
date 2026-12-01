@@ -18,7 +18,7 @@ export default async function Feedback({
     q = await searchParams;
   const { account, ent } = await currentAccess();
   if (!account) return null; // the shell layout already redirects to login
-  if (!ent.can("weeklyMatch", "view")) redirect(appPath(l, "/matches"));
+  if (!ent.can("weeklyMatch", "view")) redirect(appPath(l, "/jobs"));
   if (!q.match || !q.job) notFound();
   const week = await appDb().weeklyMatch.findFirst({ where: { accountId: account.id, id: q.match, status: "DELIVERED" } });
   const job = Array.isArray(week?.jobs) && week.jobs.find((j) => j && typeof j === "object" && !Array.isArray(j) && j.ref === q.job);

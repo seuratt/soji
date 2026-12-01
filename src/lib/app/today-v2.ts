@@ -222,7 +222,7 @@ export async function loadTodayV2(account: Account, ent: Ent, l: AppLocale, now 
       tasks.push({ id: "save", kind: "save", at: "1", title: t.saveJobs, meta: t.saveJobsMeta, action: t.saveJobsCta, href: appPath(l, "/jobs") });
     }
     const left = typeof ent.cvChecksLeft === "number" ? ent.cvChecksLeft : 0;
-    if (left > 0) tasks.push({ id: "cvcheck", kind: "cvcheck", at: "2", title: t.cvCheck, meta: fill(t.cvCheckMeta, { left }), action: t.cvCheckCta, href: appPath(l, "/cv-check") });
+    if (left > 0) tasks.push({ id: "cvcheck", kind: "cvcheck", at: "2", title: t.cvCheck, meta: fill(t.cvCheckMeta, { left }), action: t.cvCheckCta, href: appPath(l, "/profile?check=1") });
   }
 
   // 7. Setup (onboarding not finished) or, after it, an incomplete profile. On the free plan the set-up banner says it.

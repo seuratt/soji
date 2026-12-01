@@ -2,7 +2,7 @@ import type { AppLocale } from "./copy";
 
 /**
  * Copy for the v2 Dinheiro page shell (APP-525): header, the three tabs, the Ferramentas menu and the plan states.
- * The content of each tab keeps its own copy (FINANCE_COPY, PLATFORMS_COPY) until APP-526–528.
+ * Each tab's content copy lives in this file (Resumo, Movimentos) and in copy-money-platforms.ts (Plataformas).
  */
 export type MoneyTab = "summary" | "movements" | "platforms";
 
@@ -23,6 +23,9 @@ export type MoneyV2Copy = {
 
 /** Dinheiro › Movimentos (APP-527). `{x}` placeholders are filled with already formatted values. */
 export type MoneyMovementsCopy = {
+  /** APP-539 M1: ⋯ shortcut on an income without a project when one project clearly matches (v1 "Ligar a …"). */
+  linkTo: string;
+  linked: string;
   periodLabel: string;
   thisMonth: string;
   lastMonth: string;
@@ -150,6 +153,8 @@ export type MoneySummaryCopy = {
   goalSaved: string;
   goalRemoved: string;
   goalErrors: { invalid: string; generic: string };
+  /** APP-539 B1: "Moeda base" line and dialog (was v1 "Somar em"). */
+  base: { line: string; change: string; title: string; body: string; label: string; confirm: string; cancel: string; same: string; saved: string; error: string };
   goalPct: string;
   months: string;
   monthsChart: string;
@@ -208,6 +213,18 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       goalSaved: "Goal saved",
       goalRemoved: "Goal removed",
       goalErrors: { invalid: "Write an amount between 0 and 10 000 000.", generic: "Could not save. Try again." },
+      base: {
+        line: "Added up in {cur}",
+        change: "Change currency",
+        title: "Base currency",
+        body: "Totals, the goal and the real hourly rate will show in the currency you choose, converted at each record's own day rate. Every record keeps its own currency. A goal set in another currency stops counting until you set it again.",
+        label: "Add up in",
+        confirm: "Add up in {cur}",
+        cancel: "Cancel",
+        same: "Choose another currency.",
+        saved: "Now added up in {cur}",
+        error: "Could not change the currency. Try again.",
+      },
       goalPct: "{p} % of the goal",
       months: "Last months",
       monthsChart: "Received in the last months",
@@ -253,6 +270,8 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       edit: "Edit",
       duplicate: "Duplicate",
       markPaid: "Mark as paid",
+      linkTo: "Link to “{work}”",
+      linked: "Linked to “{work}”",
       remove: "Delete",
       removed: "Transaction deleted",
       paidDone: "Marked as paid",
@@ -375,6 +394,18 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       goalSaved: "Meta guardada",
       goalRemoved: "Meta retirada",
       goalErrors: { invalid: "Escreve um valor entre 0 e 10 000 000.", generic: "Não foi possível guardar. Tenta outra vez." },
+      base: {
+        line: "Somado em {cur}",
+        change: "Mudar moeda",
+        title: "Moeda base",
+        body: "Os totais, a meta e o valor por hora real passam a aparecer na moeda que escolheres, convertidos com o câmbio do dia de cada registo. Cada registo mantém a sua moeda. Uma meta definida noutra moeda deixa de contar até a definires outra vez.",
+        label: "Somar em",
+        confirm: "Somar em {cur}",
+        cancel: "Cancelar",
+        same: "Escolhe outra moeda.",
+        saved: "Agora somado em {cur}",
+        error: "Não foi possível mudar a moeda. Tenta outra vez.",
+      },
       goalPct: "{p} % da meta",
       months: "Últimos meses",
       monthsChart: "Recebido nos últimos meses",
@@ -420,6 +451,8 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       edit: "Editar",
       duplicate: "Duplicar",
       markPaid: "Marcar como pago",
+      linkTo: "Ligar a “{work}”",
+      linked: "Ligado a “{work}”",
       remove: "Apagar",
       removed: "Movimento apagado",
       paidDone: "Marcado como pago",
@@ -542,6 +575,18 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       goalSaved: "Meta guardada",
       goalRemoved: "Meta quitada",
       goalErrors: { invalid: "Escribe un importe entre 0 y 10 000 000.", generic: "No se pudo guardar. Inténtalo de nuevo." },
+      base: {
+        line: "Sumado en {cur}",
+        change: "Cambiar moneda",
+        title: "Moneda base",
+        body: "Los totales, la meta y el valor por hora real se mostrarán en la moneda que elijas, convertidos con el cambio del día de cada registro. Cada registro mantiene su moneda. Una meta definida en otra moneda deja de contar hasta que la vuelvas a definir.",
+        label: "Sumar en",
+        confirm: "Sumar en {cur}",
+        cancel: "Cancelar",
+        same: "Elige otra moneda.",
+        saved: "Ahora sumado en {cur}",
+        error: "No se pudo cambiar la moneda. Inténtalo de nuevo.",
+      },
       goalPct: "{p} % de la meta",
       months: "Últimos meses",
       monthsChart: "Recibido en los últimos meses",
@@ -587,6 +632,8 @@ export const MONEY_V2_COPY: Record<AppLocale, MoneyV2Copy> = {
       edit: "Editar",
       duplicate: "Duplicar",
       markPaid: "Marcar como pagado",
+      linkTo: "Enlazar con “{work}”",
+      linked: "Enlazado con “{work}”",
       remove: "Eliminar",
       removed: "Movimiento eliminado",
       paidDone: "Marcado como pagado",

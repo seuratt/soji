@@ -69,6 +69,7 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
             statementHref={tools.statement}
             movementsHref={`${appPath(l, "/finance")}?tab=movements`}
             openGoal={goalParam === "1"}
+            currencies={FX_CURRENCIES}
             data={{
               summary: summary.summary,
               hourly: summary.hourly,

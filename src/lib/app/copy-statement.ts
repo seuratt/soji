@@ -1,6 +1,6 @@
 import type { AppLocale } from "./copy";
 
-/** Monthly reconciliation page (/app/finance/statement) and the sheet paste card (also on /app/preview). */
+/** Monthly reconciliation page (/app/finance/statement) and its sheet paste card. */
 type Copy = {
   title: string;
   intro: string;

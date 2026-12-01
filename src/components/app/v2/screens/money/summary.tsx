@@ -21,6 +21,7 @@ import { REAL_HOURLY_HELP, REAL_HOURLY_MISSING_FX } from "@/lib/app/money";
 import { moneyFigureSize, type MoneySummary } from "@/lib/app/money-summary";
 import type { SummaryHourly } from "@/lib/app/money-summary-load";
 import type { MoneySummaryCopy } from "@/lib/app/copy-money-v2";
+import { BaseCurrency } from "./base-currency";
 
 export type MoneySummaryData = {
   summary: MoneySummary;
@@ -49,6 +50,7 @@ export function MoneySummaryView({
   statementHref,
   movementsHref,
   openGoal,
+  currencies,
 }: {
   data: MoneySummaryData;
   c: MoneySummaryCopy;
@@ -58,6 +60,8 @@ export function MoneySummaryView({
   statementHref: string;
   movementsHref: string;
   openGoal?: boolean;
+  /** APP-539 B1: the currencies the base can switch to; with edit rights the Resumo shows "Somado em X · Mudar moeda". */
+  currencies?: readonly string[];
 }) {
   const { summary: s, hourly } = data;
   const { openCapture } = useCapture();
@@ -99,15 +103,20 @@ export function MoneySummaryView({
     return () => window.clearTimeout(t);
   }, [openGoal]);
 
+  const baseControl = canEdit && currencies?.length ? <BaseCurrency c={c.base} current={s.base} currencies={currencies} locale={locale} /> : null;
+
   if (!data.hasRecords) {
     return (
-      <EmptyState
-        illustration="money"
-        title={c.emptyTitle}
-        body={c.emptyBody}
-        primary={canEdit ? { label: c.emptyAdd, onClick: () => openCapture("ganho") } : undefined}
-        secondary={canEdit ? { label: c.emptyPaste, href: statementHref, variant: "ghost" } : undefined}
-      />
+      <>
+        <EmptyState
+          illustration="money"
+          title={c.emptyTitle}
+          body={c.emptyBody}
+          primary={canEdit ? { label: c.emptyAdd, onClick: () => openCapture("ganho") } : undefined}
+          secondary={canEdit ? { label: c.emptyPaste, href: statementHref, variant: "ghost" } : undefined}
+        />
+        {baseControl}
+      </>
     );
   }
 
@@ -226,6 +235,8 @@ export function MoneySummaryView({
           <p className="v2-meta">{c.hourlyEmpty}</p>
         )}
       </Section>
+
+      {baseControl}
 
       {canEdit && (
         <GoalDialog

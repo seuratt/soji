@@ -24,7 +24,7 @@ export default async function NewSupportRequestPage({ params, searchParams }: Pr
     return (
       <>
         <PageHeader title={c.newTicket} back={{ href: base, label: APP_COPY[locale].nav.help }} />
-        <EmptyState title={c.newTicket} body={c.intakePaused} primary={{ label: c.title, href: base }} />
+        <EmptyState title={c.pausedTitle} body={c.intakePaused} primary={{ label: c.title, href: base }} />
       </>
     );
   }
@@ -46,8 +46,8 @@ export default async function NewSupportRequestPage({ params, searchParams }: Pr
     if (!(error instanceof SupportError) || error.code !== "NOT_FOUND") throw error;
     return (
       <>
-        <PageHeader title={APP_COPY[locale].nav.help} back={{ href: base, label: APP_COPY[locale].nav.help }} />
-        <EmptyState title={c.missing} body={c.unavailable} primary={{ label: APP_COPY[locale].nav.help, href: base }} />
+        <PageHeader title={c.newTicket} back={{ href: base, label: APP_COPY[locale].nav.help }} />
+        <EmptyState title={c.missing} body={c.unavailable} primary={{ label: c.backToHelp, href: base }} />
       </>
     );
   }

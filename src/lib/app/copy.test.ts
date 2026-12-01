@@ -11,7 +11,6 @@ import { HOME_COPY } from "./copy-home";
 import { SETTINGS_COPY } from "./copy-settings";
 import { CV_COPY } from "./copy-cv";
 import { CVCHECK_COPY } from "./copy-cvcheck";
-import { FINANCE_COPY } from "./copy-finance";
 import { WEEKLY_COPY } from "./copy-weekly";
 import { BILLING_COPY } from "./copy-billing";
 import { WORK_COPY } from "./copy-work";
@@ -32,7 +31,7 @@ function leaves(o: unknown, prefix = ""): Record<string, string> {
   return Object.entries(o as Record<string, unknown>).reduce((acc, [k, v]) => ({ ...acc, ...leaves(v, prefix ? `${prefix}.${k}` : k) }), {});
 }
 
-const SETS = { APP_COPY, APPLICATIONS_COPY, APP_AUTH_COPY, REMINDER_COPY, PROFILE_COPY, ONBOARDING_COPY, CALC_COPY, JOBS_COPY, HOME_COPY, SETTINGS_COPY, CV_COPY, CVCHECK_COPY, FINANCE_COPY, WEEKLY_COPY, BILLING_COPY, WORK_COPY, BILLING_MAIL_COPY, CALENDAR_COPY, PLATFORMS_COPY, LAYERS_COPY, SHELL_COPY, CAPTURE_COPY, SECONDARY_V2_COPY, PAGES_C_V2_COPY, APPLY_V2_COPY, JOBPREP_COPY } as const;
+const SETS = { APP_COPY, APPLICATIONS_COPY, APP_AUTH_COPY, REMINDER_COPY, PROFILE_COPY, ONBOARDING_COPY, CALC_COPY, JOBS_COPY, HOME_COPY, SETTINGS_COPY, CV_COPY, CVCHECK_COPY, WEEKLY_COPY, BILLING_COPY, WORK_COPY, BILLING_MAIL_COPY, CALENDAR_COPY, PLATFORMS_COPY, LAYERS_COPY, SHELL_COPY, CAPTURE_COPY, SECONDARY_V2_COPY, PAGES_C_V2_COPY, APPLY_V2_COPY, JOBPREP_COPY } as const;
 
 for (const [name, set] of Object.entries(SETS)) describe(`${name} parity (APP-026)`, () => {
   const en = leaves(set.en);

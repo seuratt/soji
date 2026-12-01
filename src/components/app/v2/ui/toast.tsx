@@ -12,10 +12,8 @@ import { createToastTimers } from "../hooks/toast-timers";
 /**
  * Toasts v2 (PLANO_REDESIGN_UX_UI.md §4.7, APP-507).
  *
- * A second sonner `Toaster` with `id="v2"` lives next to the v1 one (rendered by the App root layout only when the
- * account sees v2). Sonner sends a toast with `toasterId: "v2"` only to this Toaster, and toasts without it only to
- * the v1 one, so v1 screens that still call `toast()` from "sonner" keep their look while v2 code imports `toast` from
- * here. Look: inverted surface (near-black on light, near-white on dark), radius 12, 3.2 s. A toast with an action
+ * The App's only sonner `Toaster` (`id="v2"`, rendered by the App root layout; the v1 one left with APP-539). Sonner
+ * sends a toast with `toasterId: "v2"` only to this Toaster, so App code always imports `toast` from here. Look: inverted surface (near-black on light, near-white on dark), radius 12, 3.2 s. A toast with an action
  * ("Desfazer") lasts 8 s of unattended time: its clock stops while it is hovered or focused and while a modal layer is
  * open, and resumes after (`toast-timers.ts`, APP-520 QA I3). Position: bottom right on desktop; above the bottom bar (88 px + safe area) below 900 px, or above the + button
  * of the shell (152 px + safe area) while it is visible.

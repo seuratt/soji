@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { readUiTips } from "@/lib/app/ui-tips";
 import { appLogout } from "@/app/actions/app-auth";
 import { academyVisible } from "@/lib/academy/gate";
-import { TopBanner } from "@/components/app/top-banner";
+import { IncidentBanner } from "@/components/app/v2/shell/incident-banner";
 import { incidentBannerFor } from "@/lib/admin/incidents";
 import { SHELL_COPY } from "@/lib/app/copy-shell";
 import { fmtDate } from "@/lib/app/format";
@@ -43,7 +43,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
   const dismiss = { pt: "Fechar aviso", es: "Cerrar aviso", en: "Dismiss notice" }[appLocale(locale)];
   const settings = await getAppSettings();
   const hidden = [...((await academyVisible()) ? [] : ["academy"]), ...(settings.interviewEnabled ? [] : ["interview"]), ...(settings.plusEnabled || settings.packsEnabled ? [] : ["human-review"])];
-  const banner = incident && <div className="mb-4"><TopBanner tone="info" dismissKey={incident.key} dismissLabel={dismiss}>{incident.message}</TopBanner></div>;
+  const banner = incident && <IncidentBanner tone="info" dismissKey={incident.key} dismissLabel={dismiss}>{incident.message}</IncidentBanner>;
 
   // APP-511: the v2 shell (since APP-539 the only App UI).
   const lc = appLocale(locale);

@@ -55,3 +55,13 @@ export function withQuery(path: string, search: SearchInput, set: Record<string,
   const qs = q.toString();
   return qs ? `${path}?${qs}` : path;
 }
+
+/**
+ * The App exists in EN/PT/ES only (APP-539 QA M2): `/fr/app/platforms?x=1` → `/app/platforms?x=1` (English has no
+ * prefix), keeping the rest of the path and the query. Anything that is not an App path falls back to `/app`.
+ */
+export function englishAppPath(requested: string | null | undefined): string {
+  const m = /^\/[a-z]{2}(\/app(?:[/?#][^\s]*)?)$/.exec(requested ?? "");
+  if (!m || m[1]!.startsWith("/app//")) return "/app";
+  return m[1]!;
+}

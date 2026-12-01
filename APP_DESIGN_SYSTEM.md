@@ -1,7 +1,8 @@
 # SOJI App design system (`/[locale]/app` only)
 
 **Status:** v2, the only App UI since APP-539 (01/12/2026). The v1 system described here until then (shadcn dashboard,
-`CardShell`, `KpiTile`, `LockedPreview`) is gone from the code; see git history before APP-539 if you need it.
+`CardShell`, `KpiTile`, `LockedPreview`) is gone from the App; `card-shell.tsx` survives only for the public support pages.
+See git history before APP-539 if you need the old text.
 
 **This file is the overview.** The rules, every component with its props, the patterns and the delivery checklist live
 in **[`docs/design-system/SOJI_APP_UI.md`](docs/design-system/SOJI_APP_UI.md)** (Portuguese, mandatory for any App work,

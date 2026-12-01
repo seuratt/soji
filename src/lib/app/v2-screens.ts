@@ -20,9 +20,3 @@ export type V2Ready = Partial<Record<DestinationKey, boolean>>;
 export function screenReady(key: DestinationKey | null, ready: V2Ready = V2_SCREENS): boolean {
   return key != null && ready[key] === true;
 }
-
-/** Dinheiro's Ferramentas pages (APP-525): they show "← Dinheiro" in v2 once the Dinheiro page is live. */
-const MONEY_TOOLS = /^(?:\/(?:pt|es|en))?\/app\/(vault|report|year|calculator|payouts|finance\/statement)(?:\/|$)/;
-export function isMoneyToolPath(path: string): boolean {
-  return MONEY_TOOLS.test(path);
-}

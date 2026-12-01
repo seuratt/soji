@@ -5,7 +5,9 @@ import { ThemeProvider } from "next-themes";
 import { setRequestLocale } from "next-intl/server";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { requireApp } from "@/lib/app/gate";
-import { appLocale, appPath } from "@/lib/app/copy";
+import { appLocale } from "@/lib/app/copy";
+import { englishAppPath } from "@/lib/app/v2-redirects";
+import { headers } from "next/headers";
 import { routing } from "@/i18n/routing";
 import { PwaRegister } from "@/components/app/pwa";
 import { ToasterV2 } from "@/components/app/v2/ui/toast";
@@ -38,8 +40,8 @@ export default async function AppRootLayout({ children, params }: { children: Re
   const { locale } = await params;
   if (!(routing.locales as readonly string[]).includes(locale)) notFound();
   await requireApp(locale);
-  // The app exists in EN/PT/ES only: other site languages go to the English app.
-  if (appLocale(locale) !== locale) redirect(appPath("en"));
+  // The app exists in EN/PT/ES only: other site languages go to the same page of the English app (APP-539 QA M2).
+  if (appLocale(locale) !== locale) redirect(englishAppPath((await headers()).get("x-app-path")));
   setRequestLocale(locale);
 
   return (

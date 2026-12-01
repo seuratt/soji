@@ -19,7 +19,16 @@ export type JobRole = {
   headline?: Loc;
   /** Slug of the blog guide this hub links to (and whose article shows the "N open now" block). */
   guide?: string;
+  /**
+   * AI training hub (SEO-25): `match` runs on the English title AND summary; `form` is the searched title/H1 ("AI jobs for nurses");
+   * `tech` adds remote Tech & Startups roles whose title matches and that are AI training work (TECH_AI_SIGNAL), linking to their
+   * Tech page. `keywords` pre-filter the Tech table in SQL.
+   */
+  aiHub?: { form: Loc; tech?: { keywords: string[] } };
 };
+
+/** A Tech & Startups role counts for an AI hub only when it is AI training work (xAI, Prolific, Meridial… "AI Trainer Project"). */
+export const TECH_AI_SIGNAL = /\bAI (?:trainer|training|tutor|tutoring)\b|\brlhf\b|human feedback|data annotat|model (?:training|evaluation)|\bLLM\b/i;
 
 export const JOB_ROLES: JobRole[] = [
   {
@@ -230,11 +239,159 @@ export const JOB_ROLES: JobRole[] = [
       hi: "बिज़नेस और मैनेजमेंट एनालिस्ट और सलाहकार विश्लेषण, रणनीति और प्रक्रिया पर AI के जवाबों को आँकते हैं और यथार्थवादी केस टास्क लिखते हैं।",
     },
   },
+  /* ---- AI training hubs (SEO-25): searched forms from plan §2.2; title + summary rule; remote Tech AI-training roles included ---- */
+  {
+    slug: "nurses",
+    match: /\bnurs/i,
+    aiHub: {
+      form: { en: "AI jobs for nurses", pt: "Vagas de IA para enfermeiros", es: "Trabajos de IA para enfermeras", fr: "Emplois en IA pour infirmiers", de: "KI-Jobs für Pflegekräfte", it: "Lavori nell'IA per infermieri", hi: "नर्सों के लिए AI जॉब" },
+      tech: { keywords: ["nurs"] },
+    },
+    name: { en: "AI jobs for nurses", pt: "Vagas de IA para enfermeiros", es: "Trabajos de IA para enfermeras", fr: "Emplois en IA pour infirmiers", de: "KI-Jobs für Pflegekräfte", it: "Lavori nell'IA per infermieri", hi: "नर्सों के लिए AI जॉब" },
+    intro: {
+      en: "Nurses review and write answers to clinical questions so AI models give safe, accurate health information: patient care scenarios, medication questions, triage and nursing procedures.",
+      pt: "Enfermeiros revêem e escrevem respostas a perguntas clínicas para que os modelos de IA deem informação de saúde segura e correta: cenários de cuidados ao doente, medicação, triagem e procedimentos de enfermagem.",
+      es: "Enfermeras y enfermeros revisan y redactan respuestas a preguntas clínicas para que los modelos de IA den información de salud segura y correcta: cuidados al paciente, medicación, triaje y procedimientos de enfermería.",
+      fr: "Les infirmiers relisent et rédigent des réponses à des questions cliniques pour que les modèles d'IA donnent des informations de santé sûres et exactes : soins aux patients, médicaments, triage et actes infirmiers.",
+      de: "Pflegekräfte prüfen und schreiben Antworten auf klinische Fragen, damit KI-Modelle sichere, korrekte Gesundheitsinformationen geben: Patientenversorgung, Medikamente, Triage und Pflegeabläufe.",
+      it: "Gli infermieri rivedono e scrivono risposte a domande cliniche perché i modelli di IA diano informazioni sanitarie sicure e corrette: assistenza ai pazienti, farmaci, triage e procedure infermieristiche.",
+      hi: "नर्सें क्लिनिकल सवालों के जवाब जाँचती और लिखती हैं ताकि AI मॉडल सुरक्षित और सही स्वास्थ्य जानकारी दें: मरीज़ की देखभाल, दवाइयाँ, ट्राइएज और नर्सिंग प्रक्रियाएँ।",
+    },
+  },
+  {
+    slug: "ai-tutor",
+    match: /\btutor(?:s|ing)?\b/i,
+    aiHub: {
+      form: { en: "AI tutor jobs", pt: "Vagas de tutor de IA", es: "Empleos de tutor de IA", fr: "Emplois de tuteur d'IA", de: "KI-Tutor-Jobs", it: "Lavori da tutor di IA", hi: "AI ट्यूटर जॉब" },
+      tech: { keywords: ["tutor"] },
+    },
+    name: { en: "AI tutor jobs", pt: "Vagas de tutor de IA", es: "Empleos de tutor de IA", fr: "Emplois de tuteur d'IA", de: "KI-Tutor-Jobs", it: "Lavori da tutor di IA", hi: "AI ट्यूटर जॉब" },
+    intro: {
+      en: "AI tutors teach models a subject: they write hard questions and worked solutions, find the mistakes in the model's answers and explain step by step how to fix them.",
+      pt: "Os tutores de IA ensinam uma disciplina aos modelos: escrevem perguntas difíceis e resoluções completas, encontram os erros nas respostas do modelo e explicam passo a passo como corrigi-los.",
+      es: "Los tutores de IA enseñan una materia a los modelos: escriben preguntas difíciles y soluciones completas, encuentran los errores en las respuestas del modelo y explican paso a paso cómo corregirlos.",
+      fr: "Les tuteurs d'IA enseignent une matière aux modèles : ils rédigent des questions difficiles et des solutions détaillées, repèrent les erreurs dans les réponses du modèle et expliquent pas à pas comment les corriger.",
+      de: "KI-Tutoren bringen Modellen ein Fach bei: Sie schreiben schwierige Fragen und ausgearbeitete Lösungen, finden Fehler in den Antworten des Modells und erklären Schritt für Schritt, wie man sie behebt.",
+      it: "I tutor di IA insegnano una materia ai modelli: scrivono domande difficili e soluzioni svolte, trovano gli errori nelle risposte del modello e spiegano passo per passo come correggerli.",
+      hi: "AI ट्यूटर मॉडल को कोई विषय सिखाते हैं: वे कठिन सवाल और हल लिखते हैं, मॉडल के जवाबों में गलतियाँ ढूँढते हैं और चरण-दर-चरण समझाते हैं कि उन्हें कैसे ठीक करें।",
+    },
+  },
+  {
+    slug: "rlhf",
+    match: /rlhf|preference|human feedback/i,
+    aiHub: {
+      form: { en: "RLHF jobs", pt: "Vagas de RLHF", es: "Empleos de RLHF", fr: "Emplois RLHF", de: "RLHF-Jobs", it: "Lavori RLHF", hi: "RLHF जॉब" },
+      tech: { keywords: ["rlhf", "human feedback", "preference"] },
+    },
+    name: { en: "RLHF jobs", pt: "Vagas de RLHF", es: "Empleos de RLHF", fr: "Emplois RLHF", de: "RLHF-Jobs", it: "Lavori RLHF", hi: "RLHF जॉब" },
+    intro: {
+      en: "RLHF (reinforcement learning from human feedback) work means comparing and rating AI answers against guidelines; those preferences are used to train models to give the answers people rate higher.",
+      pt: "O trabalho de RLHF (aprendizagem por reforço com feedback humano) consiste em comparar e avaliar respostas de IA segundo diretrizes; essas preferências servem para treinar os modelos a dar as respostas mais bem avaliadas.",
+      es: "El trabajo de RLHF (aprendizaje por refuerzo con retroalimentación humana) consiste en comparar y valorar respuestas de IA según pautas; esas preferencias sirven para entrenar a los modelos a dar las respuestas mejor valoradas.",
+      fr: "Le travail RLHF (apprentissage par renforcement à partir de retours humains) consiste à comparer et noter des réponses d'IA selon des consignes ; ces préférences servent à entraîner les modèles à donner les réponses les mieux notées.",
+      de: "RLHF-Arbeit (Reinforcement Learning from Human Feedback) heißt, KI-Antworten nach Richtlinien zu vergleichen und zu bewerten; mit diesen Präferenzen lernen Modelle, die besser bewerteten Antworten zu geben.",
+      it: "Il lavoro RLHF (apprendimento per rinforzo dal feedback umano) consiste nel confrontare e valutare risposte di IA secondo linee guida; queste preferenze servono ad addestrare i modelli a dare le risposte valutate meglio.",
+      hi: "RLHF (ह्यूमन फ़ीडबैक से रीइन्फ़ोर्समेंट लर्निंग) के काम में दिशानिर्देशों के अनुसार AI जवाबों की तुलना और रेटिंग की जाती है; इन पसंदों से मॉडल बेहतर आँके गए जवाब देना सीखते हैं।",
+    },
+  },
+  {
+    slug: "teachers",
+    match: /teacher|educat/i,
+    aiHub: {
+      form: { en: "AI trainer jobs for teachers", pt: "Vagas de treinador de IA para professores", es: "Trabajos de entrenador de IA para profesores", fr: "Emplois d'entraîneur d'IA pour enseignants", de: "KI-Trainer-Jobs für Lehrkräfte", it: "Lavori da trainer IA per insegnanti", hi: "शिक्षकों के लिए AI ट्रेनर जॉब" },
+      tech: { keywords: ["teach", "educat"] },
+    },
+    name: { en: "AI trainer jobs for teachers", pt: "Vagas de treinador de IA para professores", es: "Trabajos de entrenador de IA para profesores", fr: "Emplois d'entraîneur d'IA pour enseignants", de: "KI-Trainer-Jobs für Lehrkräfte", it: "Lavori da trainer IA per insegnanti", hi: "शिक्षकों के लिए AI ट्रेनर जॉब" },
+    intro: {
+      en: "Teachers and educators write lessons, questions and model explanations, and judge whether AI answers are correct and pitched at the right level for learners.",
+      pt: "Professores e educadores escrevem lições, perguntas e explicações-modelo e avaliam se as respostas da IA estão certas e ao nível adequado para quem aprende.",
+      es: "Profesores y educadores escriben lecciones, preguntas y explicaciones modelo, y evalúan si las respuestas de la IA son correctas y están al nivel adecuado para quien aprende.",
+      fr: "Les enseignants et éducateurs rédigent des leçons, des questions et des explications modèles, et jugent si les réponses de l'IA sont justes et adaptées au niveau des apprenants.",
+      de: "Lehrkräfte schreiben Lektionen, Fragen und Mustererklärungen und beurteilen, ob KI-Antworten richtig und auf dem passenden Niveau für Lernende sind.",
+      it: "Insegnanti ed educatori scrivono lezioni, domande e spiegazioni modello e valutano se le risposte dell'IA sono corrette e al livello giusto per chi impara.",
+      hi: "शिक्षक पाठ, सवाल और मॉडल व्याख्याएँ लिखते हैं और आँकते हैं कि AI के जवाब सही हैं और सीखने वालों के स्तर के अनुसार हैं या नहीं।",
+    },
+  },
+  {
+    slug: "biology",
+    match: /biolog/i,
+    aiHub: {
+      form: { en: "AI training jobs in biology", pt: "Vagas de treino de IA em biologia", es: "Trabajos de entrenamiento de IA en biología", fr: "Emplois d'entraînement d'IA en biologie", de: "KI-Trainingsjobs in der Biologie", it: "Lavori di addestramento IA in biologia", hi: "बायोलॉजी में AI ट्रेनिंग जॉब" },
+      tech: { keywords: ["biolog"] },
+    },
+    name: { en: "AI training jobs in biology", pt: "Vagas de treino de IA em biologia", es: "Trabajos de entrenamiento de IA en biología", fr: "Emplois d'entraînement d'IA en biologie", de: "KI-Trainingsjobs in der Biologie", it: "Lavori di addestramento IA in biologia", hi: "बायोलॉजी में AI ट्रेनिंग जॉब" },
+    intro: {
+      en: "Biologists write and check questions in molecular biology, genetics, ecology and physiology, and grade AI reasoning on experiments and data.",
+      pt: "Biólogos escrevem e verificam perguntas de biologia molecular, genética, ecologia e fisiologia e avaliam o raciocínio da IA sobre experiências e dados.",
+      es: "Biólogos escriben y revisan preguntas de biología molecular, genética, ecología y fisiología, y evalúan el razonamiento de la IA sobre experimentos y datos.",
+      fr: "Les biologistes rédigent et vérifient des questions de biologie moléculaire, génétique, écologie et physiologie, et évaluent le raisonnement de l'IA sur des expériences et des données.",
+      de: "Biologen schreiben und prüfen Fragen aus Molekularbiologie, Genetik, Ökologie und Physiologie und bewerten die Argumentation der KI zu Experimenten und Daten.",
+      it: "I biologi scrivono e controllano domande di biologia molecolare, genetica, ecologia e fisiologia e valutano il ragionamento dell'IA su esperimenti e dati.",
+      hi: "जीवविज्ञानी मॉलिक्यूलर बायोलॉजी, जेनेटिक्स, इकोलॉजी और फ़िज़ियोलॉजी के सवाल लिखते और जाँचते हैं और प्रयोगों व डेटा पर AI के तर्क को आँकते हैं।",
+    },
+  },
+  {
+    slug: "chemistry",
+    match: /chemi/i,
+    aiHub: {
+      form: { en: "AI training jobs in chemistry", pt: "Vagas de treino de IA em química", es: "Trabajos de entrenamiento de IA en química", fr: "Emplois d'entraînement d'IA en chimie", de: "KI-Trainingsjobs in der Chemie", it: "Lavori di addestramento IA in chimica", hi: "केमिस्ट्री में AI ट्रेनिंग जॉब" },
+      tech: { keywords: ["chemi"] },
+    },
+    name: { en: "AI training jobs in chemistry", pt: "Vagas de treino de IA em química", es: "Trabajos de entrenamiento de IA en química", fr: "Emplois d'entraînement d'IA en chimie", de: "KI-Trainingsjobs in der Chemie", it: "Lavori di addestramento IA in chimica", hi: "केमिस्ट्री में AI ट्रेनिंग जॉब" },
+    intro: {
+      en: "Chemists write and check problems in organic, analytical and physical chemistry, verify reactions and calculations, and grade AI answers for correctness and safety.",
+      pt: "Químicos escrevem e verificam problemas de química orgânica, analítica e física, confirmam reações e cálculos e avaliam respostas da IA quanto a correção e segurança.",
+      es: "Químicos escriben y revisan problemas de química orgánica, analítica y física, verifican reacciones y cálculos, y evalúan respuestas de la IA en corrección y seguridad.",
+      fr: "Les chimistes rédigent et vérifient des problèmes de chimie organique, analytique et physique, contrôlent réactions et calculs, et évaluent l'exactitude et la sécurité des réponses de l'IA.",
+      de: "Chemiker schreiben und prüfen Aufgaben aus organischer, analytischer und physikalischer Chemie, kontrollieren Reaktionen und Rechnungen und bewerten KI-Antworten auf Richtigkeit und Sicherheit.",
+      it: "I chimici scrivono e controllano problemi di chimica organica, analitica e fisica, verificano reazioni e calcoli e valutano correttezza e sicurezza delle risposte dell'IA.",
+      hi: "रसायनज्ञ ऑर्गेनिक, एनालिटिकल और फ़िज़िकल केमिस्ट्री की समस्याएँ लिखते और जाँचते हैं, अभिक्रियाएँ और गणनाएँ सत्यापित करते हैं और AI जवाबों की सटीकता व सुरक्षा आँकते हैं।",
+    },
+  },
+  {
+    slug: "dental",
+    // "dent" alone would match "student", "independent", "president": only dental, dentist(s) and dentistry count.
+    match: /\bdent(?:al|ists?|istry)\b/i,
+    aiHub: {
+      form: { en: "AI training jobs for dentists", pt: "Vagas de treino de IA para dentistas", es: "Trabajos de entrenamiento de IA para dentistas", fr: "Emplois d'entraînement d'IA pour dentistes", de: "KI-Trainingsjobs für Zahnärzte", it: "Lavori di addestramento IA per dentisti", hi: "दंत चिकित्सकों के लिए AI ट्रेनिंग जॉब" },
+      tech: { keywords: ["dental", "dentist"] },
+    },
+    name: { en: "AI training jobs for dentists", pt: "Vagas de treino de IA para dentistas", es: "Trabajos de entrenamiento de IA para dentistas", fr: "Emplois d'entraînement d'IA pour dentistes", de: "KI-Trainingsjobs für Zahnärzte", it: "Lavori di addestramento IA per dentisti", hi: "दंत चिकित्सकों के लिए AI ट्रेनिंग जॉब" },
+    intro: {
+      en: "Dentists and dental professionals review AI answers on diagnosis, treatment planning, procedures and patient advice, and write expert reference answers.",
+      pt: "Dentistas e profissionais de saúde oral revêem respostas da IA sobre diagnóstico, planos de tratamento, procedimentos e conselhos ao doente e escrevem respostas de referência.",
+      es: "Dentistas y profesionales de la salud bucodental revisan respuestas de la IA sobre diagnóstico, planes de tratamiento, procedimientos y consejos al paciente, y redactan respuestas de referencia.",
+      fr: "Les dentistes et professionnels dentaires relisent les réponses de l'IA sur le diagnostic, les plans de traitement, les actes et les conseils aux patients, et rédigent des réponses de référence.",
+      de: "Zahnärzte und zahnmedizinische Fachkräfte prüfen KI-Antworten zu Diagnose, Behandlungsplanung, Eingriffen und Patientenberatung und schreiben fachliche Musterantworten.",
+      it: "Dentisti e professionisti odontoiatrici rivedono le risposte dell'IA su diagnosi, piani di trattamento, procedure e consigli ai pazienti e scrivono risposte di riferimento.",
+      hi: "दंत चिकित्सक और डेंटल पेशेवर निदान, इलाज की योजना, प्रक्रियाओं और मरीज़ को सलाह पर AI जवाबों की समीक्षा करते हैं और विशेषज्ञ संदर्भ जवाब लिखते हैं।",
+    },
+  },
+  {
+    slug: "architecture",
+    // Building architects, not software, cloud or solutions architects.
+    match: /(?<!\b(?:software|solutions?|cloud|data|systems?|enterprise|security|technical|platform|network|infrastructure|application|it|ai|ml)\s)architect(?!ure engineer)/i,
+    aiHub: {
+      form: { en: "AI training jobs for architects", pt: "Vagas de treino de IA para arquitetos", es: "Trabajos de entrenamiento de IA para arquitectos", fr: "Emplois d'entraînement d'IA pour architectes", de: "KI-Trainingsjobs für Architekten", it: "Lavori di addestramento IA per architetti", hi: "आर्किटेक्ट्स के लिए AI ट्रेनिंग जॉब" },
+      tech: { keywords: ["architect"] },
+    },
+    name: { en: "AI training jobs for architects", pt: "Vagas de treino de IA para arquitetos", es: "Trabajos de entrenamiento de IA para arquitectos", fr: "Emplois d'entraînement d'IA pour architectes", de: "KI-Trainingsjobs für Architekten", it: "Lavori di addestramento IA per architetti", hi: "आर्किटेक्ट्स के लिए AI ट्रेनिंग जॉब" },
+    intro: {
+      en: "Architects review AI answers on building design, codes and regulations, materials and drawings, and write expert tasks and reference answers.",
+      pt: "Arquitetos revêem respostas da IA sobre projeto de edifícios, normas e regulamentos, materiais e desenhos e escrevem tarefas e respostas de referência.",
+      es: "Arquitectos revisan respuestas de la IA sobre diseño de edificios, normativa, materiales y planos, y redactan tareas y respuestas de referencia.",
+      fr: "Les architectes relisent les réponses de l'IA sur la conception de bâtiments, les normes et règlements, les matériaux et les plans, et rédigent des tâches et réponses de référence.",
+      de: "Architekten prüfen KI-Antworten zu Gebäudeentwurf, Normen und Vorschriften, Materialien und Plänen und schreiben fachliche Aufgaben und Musterantworten.",
+      it: "Gli architetti rivedono le risposte dell'IA su progettazione di edifici, norme e regolamenti, materiali e disegni e scrivono compiti e risposte di riferimento.",
+      hi: "आर्किटेक्ट भवन डिज़ाइन, कोड और नियमों, सामग्री और ड्रॉइंग पर AI जवाबों की समीक्षा करते हैं और विशेषज्ञ टास्क व संदर्भ जवाब लिखते हैं।",
+    },
+  },
 ];
 
 export const ROLE_BY_SLUG = new Map(JOB_ROLES.map((r) => [r.slug, r]));
 export const pickLoc = (v: Loc, locale: string) => v[locale as keyof Loc] ?? v.en;
 
-export function matchesRole(role: JobRole, englishTitle: string) {
-  return role.match.test(englishTitle);
+/** Fields match the English title; AI training hubs (aiHub) also read the English summary. */
+export function matchesRole(role: JobRole, englishTitle: string, englishSummary = "") {
+  return role.match.test(role.aiHub ? `${englishTitle}\n${englishSummary}` : englishTitle);
 }

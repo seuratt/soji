@@ -12,7 +12,9 @@ import {
 } from "@/lib/facet-collections";
 import { countryName, languageName } from "@/lib/job-facets";
 import { slicePage, totalPagesFor } from "@/lib/pagination";
-import { pageAlternates } from "@/lib/seo";
+import { indexAlternates } from "@/lib/seo";
+import { hubSearchForm, hubTitle, hubVariant } from "@/lib/hub-search-forms";
+import { getExperimentConfig } from "@/lib/experiments";
 
 export type FacetKind = "language" | "pay" | "country" | "new";
 
@@ -29,20 +31,27 @@ type Loaded = {
   indexable: boolean;
   paginate: boolean;
   savePrefill?: { fields?: string[]; country?: string | null; minPay?: number | null; label: string };
+  /** AI hubs with a searched form: shows the answer block (SEO-16). */
+  answerTopic?: string;
 };
 
 async function load(kind: FacetKind, key: string, locale: string): Promise<Loaded | null> {
   const t = await getTranslations({ locale, namespace: "facets" });
+  // English language/country hubs run the e9 title test ("AI training" vs "AI trainer"), split by hub (SEO-15).
+  const e9 = kind === "language" || kind === "country" ? (await getExperimentConfig().catch(() => null))?.["e9-hub-titles"] : null;
 
   if (kind === "language") {
     const c = await getLanguageCollection(key, locale);
     if (!c) return null;
     const name = languageName(c.facet.code, locale);
+    // Searched form ("AI training jobs in Arabic") for the title, H1 and description (SEO-14).
+    const form = hubSearchForm("language", key, locale, name, hubVariant("language", key, locale, e9))!;
     return {
       base: `jobs/language/${key}`,
-      title: t("languageH1", { name }),
-      metaTitle: t("languageMetaTitle", { name }),
-      description: t("languageMetaDescription", { count: c.stats.count, name }),
+      title: form,
+      answerTopic: form,
+      metaTitle: hubTitle(form, locale),
+      description: `${form}. ${t("languageMetaDescription", { count: c.stats.count, name })}`,
       // The count lives in the generated intro (job-listing-view); the lead line stays count-free to avoid saying it twice.
       paragraphs: [t("languageLead", { name }), t("languageHow")],
       crumbName: name,
@@ -74,11 +83,13 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
     const c = await getCountryCollection(key, locale);
     if (!c) return null;
     const country = countryName(c.facet.iso, locale);
+    const form = hubSearchForm("country", key, locale, country, hubVariant("country", key, locale, e9))!;
     return {
       base: `jobs/country/${key}`,
-      title: t("countryH1", { country }),
-      metaTitle: t("countryMetaTitle", { country }),
-      description: t("countryMetaDescription", { specific: c.specificCount, country }),
+      title: form,
+      answerTopic: form,
+      metaTitle: hubTitle(form, locale),
+      description: `${form}. ${t("countryMetaDescription", { specific: c.specificCount, country })}`,
       paragraphs: [t("countryLead", { country }), t("countryNote")],
       crumbName: country,
       jobs: c.jobs,
@@ -110,7 +121,7 @@ export async function facetMetadata(kind: FacetKind, key: string, locale: string
   return {
     title: f.metaTitle + (page > 1 ? ` — ${root("pageSuffix", { page })}` : ""),
     description: f.description,
-    alternates: pageAlternates(locale, withPage(f.base, page)),
+    alternates: indexAlternates(locale, withPage(f.base, page), f.indexable),
     robots: f.indexable ? undefined : { index: false, follow: true },
   };
 }
@@ -132,6 +143,7 @@ export async function FacetView({ kind, facetKey, locale, page }: { kind: FacetK
       totalCount={f.jobs.length}
       allJobs={f.jobs}
       savePrefill={f.savePrefill}
+      answerTopic={f.answerTopic}
       pagination={f.paginate ? { page, totalPages, hrefFor: (p) => `/${withPage(f.base, p)}` } : undefined}
       thin={!f.indexable}
       crumbs={[

@@ -1,7 +1,7 @@
 import { companySlug } from "./job-taxonomy";
 import { usd, type PayIndex } from "./pay-index";
 import { platformFacts } from "./platform-facts";
-import { PLATFORMS, type Platform } from "./platforms";
+import { PLATFORMS, REVIEW_SLUG, platformForSlug, type Platform } from "./platforms";
 import { formatDate } from "./utils";
 
 /**
@@ -21,12 +21,22 @@ export const FACT_ARTICLES: Record<string, string[]> = {
 /** Articles about the platforms in the running merge/control tests (until 24/12) are never changed. */
 const UNDER_TEST = /alignerr|handshake|outlier|data-?annotation|prolific|remotasks/;
 
-/** Platforms whose live data the article shows (empty = no block). Only platforms SOJI lists roles for. */
+/** True for an article in the running merge/control tests: its content and byline stay as they are until 24/12. */
+export const articleUnderTest = (slug: string) => UNDER_TEST.test(slug);
+
+/**
+ * Platforms whose live data the article shows (empty = no block). Only platforms SOJI lists roles for. Besides the mapped
+ * articles, every trust ("is X legit", "X é confiável", "¿X es confiable?") article about one such platform gets the block
+ * (SEO-18), in any language slug.
+ */
 export function factPlatformsFor(slug: string): Platform[] {
-  if (UNDER_TEST.test(slug)) return [];
-  return (FACT_ARTICLES[slug] ?? [])
-    .map((id) => PLATFORMS.find((p) => p.id === id))
-    .filter((p): p is Platform => !!p?.company);
+  if (articleUnderTest(slug)) return [];
+  const mapped = FACT_ARTICLES[slug];
+  if (!mapped) {
+    const p = REVIEW_SLUG.test(slug) ? platformForSlug(slug) : null;
+    return p?.company ? [p] : [];
+  }
+  return mapped.map((id) => PLATFORMS.find((p) => p.id === id)).filter((p): p is Platform => !!p?.company);
 }
 
 /** "n/d" = no data (same convention as /platforms), never zero pay. */

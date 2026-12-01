@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname as useRawPathname } from "next/navigation";
+import { LANDING_COOKIE, landingCookieValue } from "@/lib/landing";
 
 const LANDING_KEY = "soji-landing";
 
@@ -9,6 +10,8 @@ const LANDING_KEY = "soji-landing";
  * Sends one anonymous page-view count per navigation (see lib/page-hit.ts for what is and is not stored).
  * The landing referrer and utm_medium/utm_source are remembered for the browser session so later pages keep the same source.
  * The landing hit alone also carries utm_campaign/utm_content, counted once per tagged link (see campaignEventPath).
+ * The first page of a browser session also sets the essential session cookie `sj_land` = "<page type>.<organic|other>"
+ * (lib/landing.ts), read only to add 1 to a daily count when the visitor applies or signs up (SEO-01).
  */
 export function PageHitBeacon() {
   const pathname = useRawPathname();
@@ -18,6 +21,7 @@ export function PageHitBeacon() {
     if (!pathname || last.current === pathname) return;
     last.current = pathname;
     if (navigator.webdriver) return;
+    rememberLanding(pathname);
 
     let landing: { ref: string; utm: string; src?: string } = { ref: "", utm: "" };
     let campaign: { cmp: string; cnt: string } | null = null;
@@ -42,4 +46,20 @@ export function PageHitBeacon() {
   }, [pathname]);
 
   return null;
+}
+
+/** Sets `sj_land` once per browser session (no expiry: the browser deletes it when it closes). */
+function rememberLanding(pathname: string) {
+  try {
+    if (document.cookie.split("; ").some((c) => c.startsWith(`${LANDING_COOKIE}=`))) return;
+    let refHost: string | null = null;
+    if (document.referrer) {
+      const host = new URL(document.referrer).host;
+      if (host !== window.location.host) refHost = host;
+    }
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${LANDING_COOKIE}=${landingCookieValue(pathname, refHost)}; Path=/; SameSite=Lax${secure}`;
+  } catch {
+    /* cookies unavailable: conversions of this visit are simply not attributed */
+  }
 }

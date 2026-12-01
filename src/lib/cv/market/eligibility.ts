@@ -1,4 +1,4 @@
-import { countryCode } from "@/lib/location";
+import { CANONICAL_CODE, canonicalCode, countryCode } from "@/lib/location";
 import type { MarketJob } from "./types";
 
 const codes = (s: string) => s.split(" ");
@@ -138,7 +138,8 @@ function allCodes(): string[] {
     for (const b of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
       try {
         const n = dn.of(a + b);
-        if (n && n !== a + b) out.push(a + b);
+        // Old codes (FX, SU, YU…) share a name with the current one and must never be emitted (QA FINAL_2 F-1).
+        if (n && n !== a + b && !CANONICAL_CODE[a + b]) out.push(a + b);
       } catch {
         /* not a region code */
       }
@@ -189,7 +190,8 @@ function lookup(phrase: string, slice: string[], totalWords: number): string[] |
   if (slice.length === 1 && AMBIGUOUS_WORDS.has(phrase)) return undefined;
   if (slice.length === 1 && /^[A-Z]{2}$/.test(slice[0])) {
     if (AMBIGUOUS_CODES.has(slice[0])) return undefined;
-    return allCodes().includes(slice[0]) ? [slice[0]] : undefined;
+    const code = canonicalCode(slice[0]);
+    return allCodes().includes(code) ? [code] : undefined;
   }
   if (US_STATES.has(phrase)) return ["US"];
   const code = nameToCode(phrase) ?? CITIES[phrase];

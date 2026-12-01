@@ -10,16 +10,33 @@ const KEY = "ai-layer-health";
 const EVERY_MS = 6 * 3_600_000;
 const MAX_AGE_MS = 36 * 3_600_000;
 
-async function get(path: string) {
+async function fetchOnce(path: string) {
   const res = await fetch(`${SITE_URL}${path}`, { signal: AbortSignal.timeout(20_000), headers: { "user-agent": "soji-health-check" } });
   return { status: res.status, body: await res.text() };
 }
 
+/**
+ * One retry after 5 s: a single slow answer (a busy minute on the server) is not a broken file. Retries stop once the
+ * check has used 45 s, so a real outage cannot push the cron route past Hostinger's 100 s.
+ */
+async function get(path: string, startedAt: number) {
+  try {
+    const r = await fetchOnce(path);
+    if (r.status < 500) return r;
+    if (Date.now() - startedAt > 45_000) return r;
+  } catch (e) {
+    if (Date.now() - startedAt > 45_000) throw e;
+  }
+  await new Promise((r) => setTimeout(r, 5_000));
+  return fetchOnce(path);
+}
+
 export async function checkAiLayer(): Promise<AiHealth> {
   const problems: string[] = [];
+  const startedAt = Date.now();
   for (const path of ["/llms.txt", "/llms-full.txt"]) {
     try {
-      const r = await get(path);
+      const r = await get(path, startedAt);
       if (r.status !== 200) problems.push(`${path} answered ${r.status}`);
       else if (r.body.length < 500) problems.push(`${path} is almost empty (${r.body.length} characters)`);
     } catch (e) {
@@ -28,7 +45,7 @@ export async function checkAiLayer(): Promise<AiHealth> {
   }
   for (const [path, field] of [["/feed/jobs.json", "generatedAt"], ["/feed/pay-index.json", "updatedAt"]] as const) {
     try {
-      const r = await get(path);
+      const r = await get(path, startedAt);
       if (r.status !== 200) {
         problems.push(`${path} answered ${r.status}`);
         continue;

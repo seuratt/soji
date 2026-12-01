@@ -1,43 +1,150 @@
+import { createHash } from "node:crypto";
+import { canonicalCode, storedCodesOf } from "@/lib/location";
 import type { Prisma } from "@/generated/prisma-world";
 import { wdb } from "./db";
-import { gunz, WORK_MODES, type WorkMode } from "./store";
+import { gunz, WORK_MODES, worldOnVps, type WorkMode } from "./store";
+import type { OfficeDayBucket } from "./filter-copy";
 
 export const WORLD_PAGE_SIZE = 30;
 /** Deepest page reachable by paging (filters reach the rest; the sitemap lists every role). */
 export const WORLD_MAX_PAGE = 500;
 
-export type WorldFilters = { q: string; mode?: WorkMode; country?: string; area?: string; region?: string; loc?: string };
+export type WorldFilters = { q: string; mode?: WorkMode; country?: string; area?: string; region?: string; loc?: string; visa?: "yes"; salary?: boolean; days?: OfficeDayBucket };
 
-const cardSelect = { id: true, slug: true, techSlug: true, title: true, company: true, location: true, workMode: true, salary: true, summary: true, postedAt: true, firstSeenAt: true, lastSeenAt: true } as const;
+const cardSelect = { id: true, slug: true, techSlug: true, title: true, company: true, location: true, workMode: true, salary: true, visa: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, officeDays: true, summary: true, postedAt: true, firstSeenAt: true, lastSeenAt: true } as const;
+
+/** "+senior* +nurse*" for MATCH … IN BOOLEAN MODE, or null when no word is long enough for the index (3 letters, InnoDB). */
+export function ftWords(term: string): string | null {
+  const words = term.toLowerCase().normalize("NFKC").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3).slice(0, 6);
+  return words.length ? words.map((w) => `+${w}*`).join(" ") : null;
+}
 
 export function worldWhere(f: WorldFilters): Prisma.WorldJobWhereInput {
   const term = f.q.trim().slice(0, 80);
   const loc = f.loc?.trim().slice(0, 60);
   const and: Prisma.WorldJobWhereInput[] = [];
-  if (term) and.push({ OR: [{ title: { contains: term } }, { company: { contains: term } }] });
-  if (loc) and.push({ location: { contains: loc } });
+  if (term) {
+    // Word search through the FULLTEXT indexes (a LIKE '%term%' scans every row, too slow at millions of roles). Each word of
+    // 3+ letters must appear, as a prefix ("nurs" finds "nurse"); shorter terms ("QA", "UX") fall back to a plain match.
+    const words = worldOnVps() ? ftWords(term) : null;
+    and.push(words ? { OR: [{ title: { search: words } }, { company: { search: words } }] } : { OR: [{ title: { contains: term } }, { company: { contains: term } }] });
+  }
+  if (loc) {
+    const placeWords = worldOnVps() ? ftWords(loc) : null;
+    and.push(placeWords ? { location: { search: placeWords } } : { location: { contains: loc } });
+  }
   // A worldwide remote role is open to every region.
   if (f.region) and.push({ OR: [{ regions: { contains: `,${f.region},` } }, { regions: { contains: ",WW," } }] });
   return {
     closedAt: null,
     ...(f.mode && { workMode: f.mode }),
-    ...(f.country && { country: f.country }),
+    // Rows not yet backfilled may still carry an old code for the same country ("FX" for France).
+    ...(f.country && { country: { in: storedCodesOf(f.country) } }),
     ...(f.area && { area: f.area }),
+    ...(f.visa && { visa: f.visa }),
+    ...(f.salary && { salaryMin: { not: null } }),
+    ...(f.days && { officeDays: f.days === "1-2" ? { in: [1, 2] } : f.days === "3" ? 3 : { gte: 4 } }),
     ...(and.length && { AND: and }),
   };
 }
 
-/** Counts of a filtered list, kept 5 minutes (a count over hundreds of thousands of rows is the slow part of a page). */
+/**
+ * Counts of a filtered list. A count over millions of rows takes seconds, so a page never waits for one it already knows:
+ * the last value (this process's memory, then the shared row in WorldCrawlState written by any process or by the cron's
+ * warmWorldCounts) is served at once and refreshed in the background when older than COUNT_FRESH_MS. Only a count nobody
+ * has asked for yet is computed while the page waits.
+ */
+const COUNT_FRESH_MS = 10 * 60_000;
+const VPS_RECOUNT_MS = 2 * 3_600_000;
 const counts = new Map<string, { at: number; n: number }>();
-async function countCached(where: Prisma.WorldJobWhereInput) {
-  const key = JSON.stringify(where);
-  const hit = counts.get(key);
-  if (hit && Date.now() - hit.at < 300_000) return hit.n;
-  const n = await wdb().worldJob.count({ where });
-  if (counts.size > 500) counts.clear();
-  counts.set(key, { at: Date.now(), n });
+const refreshing = new Map<string, Promise<number>>();
+const countKey = (where: Prisma.WorldJobWhereInput) => `count:${createHash("sha1").update(JSON.stringify(where)).digest("hex").slice(0, 26)}`;
+
+/**
+ * At most 3 counts at once on the VPS store (each can scan millions of rows): crawlers walking filter combinations used to
+ * take every pool connection with counts and the whole section failed (2026-12-01). A count that waits 20 s for a slot fails
+ * its own request only. Waiting holds no connection.
+ */
+const COUNT_SLOTS = 3;
+let countsRunning = 0;
+const countQueue: (() => void)[] = [];
+async function countSlot(): Promise<() => void> {
+  if (!worldOnVps()) return () => {};
+  if (countsRunning >= COUNT_SLOTS) {
+    await new Promise<void>((resolve, reject) => {
+      const go = () => { clearTimeout(timer); resolve(); };
+      const timer = setTimeout(() => { const i = countQueue.indexOf(go); if (i >= 0) countQueue.splice(i, 1); reject(new Error("world count queue full")); }, 20_000);
+      countQueue.push(go);
+    });
+  }
+  countsRunning++;
+  return () => { countsRunning--; countQueue.shift()?.(); };
+}
+
+async function computeCount(key: string, where: Prisma.WorldJobWhereInput): Promise<number> {
+  const running = refreshing.get(key);
+  if (running) return running;
+  const p = (async () => {
+    const release = await countSlot();
+    let n: number;
+    try { n = await wdb().worldJob.count({ where }); } finally { release(); }
+    const at = new Date();
+    if (counts.size > 2000) counts.clear();
+    counts.set(key, { at: at.getTime(), n });
+    await wdb().worldCrawlState.upsert({ where: { source: key }, create: { source: key, cursor: n, lastRunAt: at }, update: { cursor: n, lastRunAt: at } }).catch(() => {});
+    return n;
+  })().finally(() => refreshing.delete(key));
+  refreshing.set(key, p);
+  return p;
+}
+
+export async function countCached(where: Prisma.WorldJobWhereInput): Promise<number> {
+  const key = countKey(where);
+  let hit = counts.get(key);
+  if (!hit) {
+    const row = await wdb().worldCrawlState.findUnique({ where: { source: key }, select: { cursor: true, lastRunAt: true } }).catch(() => null);
+    if (row?.lastRunAt) { hit = { at: row.lastRunAt.getTime(), n: row.cursor }; counts.set(key, hit); }
+  }
+  if (!hit) return computeCount(key, where);
+  if (Date.now() - hit.at > COUNT_FRESH_MS) {
+    // On the VPS store the snapshot script refreshes the common counts every 10 minutes (warmWorldCounts): read its row
+    // back (one primary-key lookup) and recount here only a filter it does not warm, once its count is 2 hours old (a snapshot
+    // run takes about 15 minutes at 4M rows while imports run).
+    if (worldOnVps()) void rereadCount(key, where, hit).catch(() => {});
+    else void computeCount(key, where).catch(() => {});
+  }
+  return hit.n;
+}
+
+async function rereadCount(key: string, where: Prisma.WorldJobWhereInput, hit: { at: number; n: number }) {
+  const row = await wdb().worldCrawlState.findUnique({ where: { source: key }, select: { cursor: true, lastRunAt: true } });
+  const at = row?.lastRunAt?.getTime() ?? 0;
+  if (row && at > hit.at) { counts.set(key, { at, n: row.cursor }); return; }
+  if (Date.now() - Math.max(at, hit.at) > VPS_RECOUNT_MS) await computeCount(key, where);
+  else counts.set(key, { at: Date.now() - COUNT_FRESH_MS / 2, n: hit.n }); // look again in 5 minutes, not on every request
+}
+
+/** The counts most pages ask for, refreshed by the world-jobs cron so no visitor waits for them. */
+export async function warmWorldCounts(topCountries: string[]): Promise<number> {
+  const filters: WorldFilters[] = [
+    { q: "" }, { q: "", salary: true }, { q: "", visa: "yes" },
+    ...WORK_MODES.map((mode) => ({ q: "", mode })),
+    ...topCountries.map((country) => ({ q: "", country })),
+  ];
+  let n = 0;
+  for (const f of filters) {
+    const where = worldWhere(f);
+    const key = countKey(where);
+    const hit = counts.get(key);
+    if (hit && Date.now() - hit.at < COUNT_FRESH_MS / 2) continue;
+    await computeCount(key, where);
+    n++;
+  }
   return n;
 }
+
+/** Open roles in the whole section, from the same 5-minute cache as the unfiltered list (so both show one number). */
+export const openWorldCount = () => countCached(worldWhere({ q: "" }));
 
 export async function listWorldJobs(f: WorldFilters, page: number) {
   const where = worldWhere(f);
@@ -48,20 +155,71 @@ export async function listWorldJobs(f: WorldFilters, page: number) {
   return { total, jobs, totalPages: Math.min(WORLD_MAX_PAGE, Math.max(1, Math.ceil(total / WORLD_PAGE_SIZE))) };
 }
 
-export type WorldFacets = { mode: Record<string, number>; country: { code: string; n: number }[]; area: Record<string, number>; region: Record<string, number> };
+/** Counts per country with old codes folded into the current one ("FX" into "FR"), most first. */
+function mergeCodes(rows: { code: string; n: number }[]) {
+  const m = new Map<string, number>();
+  for (const r of rows) m.set(canonicalCode(r.code), (m.get(canonicalCode(r.code)) ?? 0) + r.n);
+  return [...m.entries()].map(([code, n]) => ({ code, n })).sort((a, b) => b.n - a.n);
+}
+
+export type WorldFacets = { mode: Record<string, number>; country: { code: string; n: number }[]; area: Record<string, number>; region: Record<string, number>; visa: number; salary: number; days: Record<OfficeDayBucket, number> };
 let facetCache: { at: number; v: WorldFacets } | null = null;
 
-/** Open roles per work mode, country (top 60), area and region, for the filter menus. Kept 10 minutes. */
+/**
+ * Snapshots: on the VPS store (millions of rows) the filter counts, visa countries and last check are whole-table scans of
+ * 10 s or more each. Run from a page they held every pool connection and the page failed (2026-11-30, /jobs/worldwide 404).
+ * There, scripts/world-snapshots.ts computes them every 10 minutes into WorldCrawlState rows `snap:<name>`; pages only read
+ * that row (one primary-key lookup) and never compute. A missing or unreadable snapshot gives the fallback, never an error.
+ */
+const snapMem = new Map<string, { at: number; v: unknown }>();
+export async function readSnapshot<T>(name: string, fallback: T): Promise<T> {
+  const mem = snapMem.get(name);
+  if (mem && Date.now() - mem.at < 60_000) return mem.v as T;
+  try {
+    const row = await wdb().worldCrawlState.findUnique({ where: { source: `snap:${name}` }, select: { data: true } });
+    if (row?.data) {
+      const v = JSON.parse(row.data) as T;
+      snapMem.set(name, { at: Date.now(), v });
+      return v;
+    }
+  } catch (e) {
+    console.error("[world] snapshot read failed", name, e instanceof Error ? e.message.slice(0, 120) : "error");
+  }
+  return mem ? (mem.v as T) : fallback;
+}
+export async function writeSnapshot(name: string, v: unknown) {
+  const data = JSON.stringify(v);
+  await wdb().worldCrawlState.upsert({ where: { source: `snap:${name}` }, create: { source: `snap:${name}`, data, lastRunAt: new Date() }, update: { data, lastRunAt: new Date() } });
+  snapMem.set(name, { at: Date.now(), v: JSON.parse(data) });
+}
+export const EMPTY_FACETS: WorldFacets = { mode: { remote: 0, hybrid: 0, onsite: 0 }, country: [], area: {}, region: {}, visa: 0, salary: 0, days: { "1-2": 0, "3": 0, "4+": 0 } };
+
+let facetRefresh: Promise<WorldFacets> | null = null;
+/** Facet counts, served from the last value and refreshed in the background when older than 10 minutes. */
 export async function worldFacetCounts(): Promise<WorldFacets> {
-  if (facetCache && Date.now() - facetCache.at < 600_000) return facetCache.v;
+  if (worldOnVps()) return readSnapshot("facets", EMPTY_FACETS);
+  if (facetCache) {
+    if (Date.now() - facetCache.at > 600_000 && !facetRefresh) facetRefresh = computeFacets().finally(() => { facetRefresh = null; });
+    return facetCache.v;
+  }
+  facetRefresh ??= computeFacets().finally(() => { facetRefresh = null; });
+  return facetRefresh;
+}
+
+/** Open roles per work mode, country (top 60), area and region, for the filter menus. */
+export async function computeFacets(): Promise<WorldFacets> {
   const db = wdb();
   const where = { closedAt: null };
-  const [modes, countries, areas, regionRows] = await Promise.all([
+  const [modes, countries, areas, regionRows, visa, salary, dayRows] = await Promise.all([
     db.worldJob.groupBy({ by: ["workMode"], where, _count: true }),
     db.worldJob.groupBy({ by: ["country"], where: { ...where, country: { not: "" } }, _count: true, orderBy: { _count: { country: "desc" } }, take: 60 }),
     db.worldJob.groupBy({ by: ["area"], where, _count: true }),
     db.worldJob.groupBy({ by: ["regions"], where, _count: true }),
+    db.worldJob.count({ where: { ...where, visa: "yes" } }),
+    db.worldJob.count({ where: { ...where, salaryMin: { not: null } } }),
+    db.worldJob.groupBy({ by: ["officeDays"], where: { ...where, officeDays: { not: null } }, _count: true }),
   ]);
+  const dayCount = (ok: (n: number) => boolean) => dayRows.filter((r) => r.officeDays !== null && ok(r.officeDays)).reduce((n, r) => n + r._count, 0);
   const region: Record<string, number> = {};
   const ww = regionRows.filter((r) => r.regions.includes(",WW,")).reduce((n, r) => n + r._count, 0);
   for (const r of regionRows) for (const code of r.regions.split(",").filter(Boolean)) if (code !== "WW") region[code] = (region[code] ?? 0) + r._count;
@@ -69,12 +227,61 @@ export async function worldFacetCounts(): Promise<WorldFacets> {
   region.WW = ww;
   const v: WorldFacets = {
     mode: Object.fromEntries(WORK_MODES.map((m) => [m, modes.find((x) => x.workMode === m)?._count ?? 0])),
-    country: countries.map((c) => ({ code: c.country, n: c._count })),
+    country: mergeCodes(countries.map((c) => ({ code: c.country, n: c._count }))),
     area: Object.fromEntries(areas.map((a) => [a.area, a._count])),
     region,
+    visa,
+    salary,
+    days: { "1-2": dayCount((n) => n <= 2), "3": dayCount((n) => n === 3), "4+": dayCount((n) => n >= 4) },
   };
   facetCache = { at: Date.now(), v };
   return v;
+}
+
+let lastChecked: { at: number; v: Date | null } | null = null;
+/** When the newest open role was last confirmed on the company's site (SEO-08 "Updated"). Kept 10 minutes. */
+export async function worldLastChecked(): Promise<Date | null> {
+  if (worldOnVps()) {
+    const iso = await readSnapshot<string | null>("lastChecked", null);
+    return iso ? new Date(iso) : null;
+  }
+  if (lastChecked && Date.now() - lastChecked.at < 600_000) return lastChecked.v;
+  const v = await computeLastChecked();
+  lastChecked = { at: Date.now(), v };
+  return v;
+}
+export async function computeLastChecked(): Promise<Date | null> {
+  const r = await wdb().worldJob.aggregate({ where: { closedAt: null }, _max: { lastSeenAt: true } });
+  return r._max.lastSeenAt;
+}
+
+/** Hubs list at most this many roles; the rest are one click away in the filtered list. */
+export const VISA_HUB_LIMIT = 60;
+let visaCountryCache: { at: number; v: { code: string; n: number }[] } | null = null;
+
+/** Open roles whose posting offers visa sponsorship, per country (most first), for the hubs, their links and the sitemap. Kept 10 minutes. */
+export async function worldVisaCountries(): Promise<{ code: string; n: number }[]> {
+  if (worldOnVps()) return readSnapshot<{ code: string; n: number }[]>("visaCountries", []);
+  if (visaCountryCache && Date.now() - visaCountryCache.at < 600_000) return visaCountryCache.v;
+  const v = await computeVisaCountries();
+  visaCountryCache = { at: Date.now(), v };
+  return v;
+}
+export async function computeVisaCountries(): Promise<{ code: string; n: number }[]> {
+  const rows = await wdb().worldJob.groupBy({ by: ["country"], where: { closedAt: null, visa: "yes", country: { not: "" } }, _count: true, orderBy: { _count: { country: "desc" } } });
+  return mergeCodes(rows.map((r) => ({ code: r.country, n: r._count })));
+}
+
+/** One visa hub: newest roles in the country whose posting offers sponsorship, how many there are, their main areas and newest date. */
+export async function worldVisaHub(country: string) {
+  const where: Prisma.WorldJobWhereInput = { closedAt: null, visa: "yes", country: { in: storedCodesOf(country) } };
+  const [total, jobs, areas, latest] = await Promise.all([
+    wdb().worldJob.count({ where }),
+    wdb().worldJob.findMany({ where, select: cardSelect, orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }], take: VISA_HUB_LIMIT }),
+    wdb().worldJob.groupBy({ by: ["area"], where, _count: true, orderBy: { _count: { area: "desc" } } }),
+    wdb().worldJob.aggregate({ where, _max: { lastSeenAt: true } }),
+  ]);
+  return { total, jobs, areas: areas.map((a) => ({ area: a.area, n: a._count })), updatedAt: latest._max.lastSeenAt };
 }
 
 /** One role with its description unpacked; null when unknown. */
@@ -92,4 +299,4 @@ export const worldSitemapPage = (n: number) =>
   wdb().worldJob.findMany({ where: { closedAt: null, techSlug: null }, select: { slug: true, lastSeenAt: true }, orderBy: { id: "asc" }, skip: n * WORLD_SITEMAP_SIZE, take: WORLD_SITEMAP_SIZE });
 
 /** How many sitemap files the roles need. */
-export const worldSitemapFiles = async () => Math.ceil((await wdb().worldJob.count({ where: { closedAt: null, techSlug: null } })) / WORLD_SITEMAP_SIZE);
+export const worldSitemapFiles = async () => Math.ceil((await countCached({ closedAt: null, techSlug: null })) / WORLD_SITEMAP_SIZE);

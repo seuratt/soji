@@ -14,6 +14,8 @@ import {
 } from "@/lib/clarity";
 import { summarizeHits, type HitSummary } from "@/lib/page-hit";
 import { summarizeFeedHits, type FeedSummary } from "@/lib/feed-hit";
+import { ratePer100, summarizeLandingConversions, type LandingRow } from "@/lib/landing-conversion";
+import { LANDING_EVENTS } from "@/lib/landing";
 import { summarizeSources } from "@/lib/newsletter-stats";
 import { prisma } from "@/lib/prisma";
 import { getAiHealth } from "@/lib/ai-health";
@@ -87,6 +89,7 @@ export default async function AdminAnalyticsPage({
   const feeds = await summarizeFeedHits(days).catch(() => null);
   const aiHealth = await getAiHealth();
   const funnel = await applyFunnel(days).catch(() => []);
+  const landings = await summarizeLandingConversions(days).catch(() => null);
   const since30 = daysAgo(30);
   const [subs, lifecycle] = await Promise.all([
     prisma.newsletterSubscriber.findMany({ select: { signupSource: true, createdAt: true, unsubscribedAt: true } }).catch(() => []),
@@ -138,6 +141,7 @@ export default async function AdminAnalyticsPage({
       {hits && <VisitCounter hits={hits} />}
       {feeds && <FeedUsage feeds={feeds} />}
       <FunnelPanel rows={funnel} days={days} />
+      {landings && <LandingPanel rows={landings} days={days} />}
       <SubscriberPanel subs={subs} lifecycle={lifecycle.map((l) => ({ kind: l.kind, status: l.status, n: l._count }))} />
       <h2 className="flex items-center gap-2 text-base font-semibold">Visitor behaviour <Badge variant="outline">Microsoft Clarity · last 3 days</Badge></h2>
       {missingToken ? (
@@ -549,6 +553,51 @@ function FunnelPanel({ rows, days }: { rows: FunnelRow[]; days: number }) {
                 { key: "yes", header: "Applied", align: "right", className: "tabular-nums", cell: (r) => r.yes },
                 { key: "notYet", header: "Not yet", align: "right", className: "tabular-nums", cell: (r) => r.notYet },
                 { key: "notForMe", header: "Not for me", align: "right", className: "tabular-nums", cell: (r) => r.notForMe },
+              ]}
+            />
+          )}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
+const EVENT_LABEL: Record<(typeof LANDING_EVENTS)[number], string> = {
+  apply_ai: "AI apply form",
+  referral_ai: "AI referral click",
+  apply_tech: "Tech apply click",
+  apply_world: "Worldwide apply click",
+  pro_signup: "Pro sign-up",
+  app_signup: "App sign-up",
+};
+
+/** SEO-01: which landing-page type leads to applications, referral clicks and sign-ups. */
+function LandingPanel({ rows, days }: { rows: LandingRow[]; days: number }) {
+  const cell = (r: LandingRow, n: number) => {
+    const rate = ratePer100(n, r.visits);
+    return n ? <span>{n}{rate !== null && <span className="ml-1 text-xs text-muted-foreground">({rate}/100)</span>}</span> : "—";
+  };
+  return (
+    <section className="space-y-4">
+      <div>
+        <h2 className="flex items-center gap-2 text-base font-semibold">Conversions by landing page <Badge variant="outline">Own counter · {days} days</Badge></h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          The type of the first page of each visit (session cookie sj_land, no person stored) against what the visit led to. Page views are all views of pages of that type in the same days, so &quot;/100&quot; is conversions per 100 page views, not per visitor. Visits without the cookie (blocked cookies, links opened later from an e-mail) are not counted.
+        </p>
+      </div>
+      <Card>
+        <CardContent>
+          {rows.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">No data yet.</p>
+          ) : (
+            <ResponsiveTable
+              data={rows}
+              rowKey={(r) => r.landingType}
+              columns={[
+                { key: "type", header: "Landing type", primary: true, cell: (r) => r.landingType },
+                { key: "visits", header: "Page views", align: "right", className: "tabular-nums", cell: (r) => r.visits.toLocaleString() },
+                ...LANDING_EVENTS.map((e) => ({ key: e, header: EVENT_LABEL[e], align: "right" as const, className: "tabular-nums", cell: (r: LandingRow) => cell(r, r.events[e] ?? 0) })),
+                { key: "total", header: "All", align: "right", className: "tabular-nums font-semibold", cell: (r) => cell(r, r.total) },
               ]}
             />
           )}

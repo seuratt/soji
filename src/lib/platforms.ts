@@ -31,4 +31,4 @@ export function platformForSlug(slug: string): Platform | null {
 }
 
 /** Slugs of the "is X legit"-type review articles. */
-export const REVIEW_SLUG = /(legit|confiable|scam|golpe|avis|recensioni)/;
+export const REVIEW_SLUG = /(legit|confiable|confiavel|scam|golpe|avis|recensioni)/;

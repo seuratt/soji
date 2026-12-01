@@ -41,6 +41,21 @@ model WorldJob {
   descZ       Bytes?    @db.MediumBlob
   words       Int       @default(0)
   salary      String?   @db.VarChar(160)
+  /// Visa sponsorship stated by the posting (src/lib/world/visa.ts): "yes" | "no"; null when it does not say. Added by migrate.ts.
+  visa        String?   @db.VarChar(4)
+  /// Pay read from the description (src/lib/world/salary.ts), in salaryCurrency per salaryPeriod (hour | month | year); null when not stated.
+  /// Float, not Int: hourly pay has cents ($40.34). Added by migrate.ts (SEO-23).
+  salaryMin      Float?
+  salaryMax      Float?
+  salaryCurrency String? @db.VarChar(3)
+  salaryPeriod   String? @db.VarChar(5)
+  /// Days a week at the office, hybrid roles only (src/lib/world/office-days.ts); null when not stated.
+  officeDays     Int?    @db.TinyInt
+  /// Lower end when the posting gives a range ("2–3 days" → 2, officeDays 3); equal to officeDays for one number.
+  officeDaysMin  Int?    @db.TinyInt
+  /// Version of the extractors that wrote the five fields above and visa (signals.ts SIGNALS_VERSION); null = not read yet.
+  /// The world-jobs cron re-reads rows below the current version, so an improved extractor reaches every row.
+  signalsV       Int?    @db.TinyInt
   /// Copies of the role per city or country: [{location, countries, url, applyUrl}]; null for one posting.
   variants    Json?
   /// Slug of the TechJob page for a mirrored remote role.
@@ -63,6 +78,15 @@ model WorldJob {
   @@index([area])
   /// APP-549 · the App's candidate query: open, not mirrored, by country and work mode, newest first.
   @@index([closedAt, techSlug, country, workMode, postedAt])
+  @@index([closedAt, visa, country])
+  @@index([signalsV])
+  /// VPS scale (7M+ roles, 2026-11-30): filtered lists sorted by date, and word search on title / company.
+  @@index([closedAt, postedAt, firstSeenAt])
+  @@index([closedAt, country, postedAt, firstSeenAt])
+  @@index([closedAt, workMode, postedAt, firstSeenAt])
+  @@index([closedAt, area, postedAt, firstSeenAt])
+  @@fulltext([title, company])
+  @@fulltext([location])
 }
 
 /// Crawl cursor per source (one cron call reads a slice).
@@ -72,6 +96,12 @@ model WorldCrawlState {
   passes     Int       @default(0)
   lastPassAt DateTime?
   lastRunAt  DateTime?
+  /// Next page token of a source that pages by token (Workable). Added by migrate.ts.
+  token      String?   @db.VarChar(512)
+  /// No request to the source before this time (Workable: pace between slices, or the Retry-After of a 429). Added by migrate.ts.
+  pausedUntil DateTime?
+  /// Precomputed snapshot (JSON) for rows keyed `snap:<name>`: filter counts, visa countries, last check. Written on the VPS. Added by migrate.ts.
+  data        String?   @db.MediumText
 }
 
 /// Every posting seen on a Workday site's full list (all work modes). Same life cycle as WorkdayPosting in the site database:

@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { classifyTitle } from "./job-taxonomy";
 import { detectLanguages } from "./job-facets";
 import { pickShowcase } from "./showcase";
+import { memoizeAsync } from "./memo";
 
 function withMeta<
   J extends { translations: { locale: string; title: string }[] },
@@ -68,6 +69,24 @@ async function appReaderJobs(locale: string, source: Pick<typeof prisma.job, "fi
   type Full = Awaited<ReturnType<typeof prisma.job.findMany<{ include: { translations: true } }>>>[number];
   const jobs = rows.map((r) => ({ ...r, translations: r.translations.map((t) => ({ ...t, description: t.summary ?? "" })) })) as unknown as Full[];
   return jobs.map((job) => ({ ...withMeta(job, locale), createdAt: job.publicAt && job.publicAt <= now ? job.publicAt : job.createdAt, addedAt: job.createdAt, earlyUntil: earlyUntil(job, now) }));
+}
+
+type SlimJobs = Awaited<ReturnType<typeof appReaderJobs>>;
+const slimByLocale = new Map<string, () => Promise<SlimJobs>>();
+
+/**
+ * The public catalogue per page language without descriptions (titles and summaries in that language and English only), kept
+ * 5 minutes and shared. For pages that need cards, pay facts and eligibility but not full descriptions: AI job extras, pay by
+ * country, glossary terms, "can I apply". ISR regenerations of many such pages then reuse one slim read instead of each loading
+ * every job with every translation (QA D2 R-2, QA D5a F5-3).
+ */
+export function getSlimActiveJobs(locale: string): Promise<SlimJobs> {
+  let get = slimByLocale.get(locale);
+  if (!get) {
+    get = memoizeAsync(() => appReaderJobs(locale, prisma.job, false, new Date()), 5 * 60_000);
+    slimByLocale.set(locale, get);
+  }
+  return get();
 }
 
 export async function getShowcaseJobs(locale: string, limit = 6) {

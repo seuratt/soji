@@ -6,6 +6,7 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { confirmToken, joinWaitlist, leaveWaitlist, viewToken, type ConfirmView } from "@/lib/pro/waitlist";
 import { sampleJobs, type SampleJob } from "@/lib/pro/sample";
 import { cleanJobRef, cleanSource, normalizeEmail } from "@/lib/pro/waves";
+import { countLandingConversionFromRequest } from "@/lib/landing-conversion";
 
 // Spec §3: 5 sign-ups per IP per hour; a global ceiling so a flood cannot burn the SMTP quota.
 const joinLimit = createRateLimiter({ limit: 5, windowMs: 3_600_000, globalLimit: 200 });
@@ -25,6 +26,7 @@ export async function joinProWaitlist(fd: FormData): Promise<JoinResult> {
   const locale = (routing.locales as readonly string[]).includes(raw) ? raw : routing.defaultLocale;
   try {
     const r = await joinWaitlist({ email, locale, source: cleanSource(fd.get("source")), jobRef: cleanJobRef(fd.get("job")) });
+    if (r.mailed) await countLandingConversionFromRequest("pro_signup");
     return r.mailed ? { ok: true } : { ok: false, error: "mail" };
   } catch (e) {
     console.error("pro waitlist join failed", e instanceof Error ? e.message : e);

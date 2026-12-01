@@ -15,6 +15,7 @@ import { jobPageTitle } from "@/lib/job-title";
 import { getExperimentConfig } from "@/lib/experiments";
 import { ProApplyLink } from "@/components/pro/pro-apply-link";
 import { proApplyGate } from "@/lib/pro/apply-gate";
+import { cleanMetaText } from "@/lib/job-meta";
 import { SaveJobButton } from "@/components/save-job-button";
 import { JobTrackButtons } from "@/components/app/job-track-buttons";
 import { CvCta } from "@/components/cv-cta";
@@ -32,12 +33,17 @@ import {
   extractCountries,
   googleEmploymentType,
 } from "@/lib/site";
-import { breadcrumbJsonLd, jobValidThrough, jsonLdString, localizedUrl, markdownToHtml, pageAlternates } from "@/lib/seo";
+import { breadcrumbJsonLd, indexAlternates, jobValidThrough, jsonLdString, localizedUrl, markdownToHtml, pageAlternates } from "@/lib/seo";
 import { companySlug, getCategory, pick } from "@/lib/job-taxonomy";
 import { describeLocation } from "@/lib/location";
 import { guidesForJob } from "@/lib/guides";
 import { verifiedWhen } from "@/lib/verified";
 import { singleCountrySlug } from "@/lib/alerts";
+import { aiJobExtras } from "@/lib/job-extras/extras";
+import { PayVsMarket } from "@/components/job-extras/pay-vs-market";
+import { CanApply } from "@/components/job-extras/can-apply";
+import { TrustBlock } from "@/components/job-extras/trust-block";
+import { JobFaq } from "@/components/job-extras/job-faq";
 
 // Cached for 5 minutes; publishing/archiving content purges it immediately.
 export const revalidate = 300;
@@ -68,12 +74,14 @@ export async function generateMetadata({
   if (job.earlyUntil) return { title, robots: { index: false, follow: true } };
   if (!isJobOpen(job)) {
     // Closed listings stay reachable for people arriving from old links/emails, but leave the index.
-    return { title, robots: { index: false, follow: true }, alternates: pageAlternates(locale, `jobs/${slug}`) };
+    return { title, robots: { index: false, follow: true }, alternates: indexAlternates(locale, `jobs/${slug}`, false) };
   }
 
+  // SEO-06: same summary, without doubled punctuation ("own., Remote" → "own, Remote"). The title is untouched (experiment E8).
+  const description = job.translation?.summary ? cleanMetaText(job.translation.summary) : undefined;
   return {
     title,
-    description: job.translation?.summary,
+    description,
     alternates: {
       ...pageAlternates(locale, `jobs/${slug}`),
       // Plain-text version of the role for AI assistants and text readers.
@@ -82,11 +90,11 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       title,
-      description: job.translation?.summary,
+      description,
       url: localizedUrl(locale, `jobs/${slug}`),
       images: [{ url: absoluteUrl(`/og/job/${slug}`), width: 1200, height: 630, alt: title }],
     },
-    twitter: { card: "summary_large_image", title, description: job.translation?.summary, images: [absoluteUrl(`/og/job/${slug}`)] },
+    twitter: { card: "summary_large_image", title, description, images: [absoluteUrl(`/og/job/${slug}`)] },
   };
 }
 
@@ -191,6 +199,8 @@ export default async function JobDetailPage({
   // SOJI Pro popup on every "Apply" (spec POPUP_PRO_CANDIDATAR_2026-11-26); never blocks the form.
   const applyGate = await proApplyGate(locale);
   const applyJob = { ref: job.slug, title: job.translation?.title ?? job.slug };
+  // Pay against the market, "can I apply?", platform trust and the job FAQ (SEO-10..13).
+  const extras = await aiJobExtras({ ...job, title: job.translation?.title ?? job.slug }, locale);
 
   const jsonLd = {
     "@context": "https://schema.org/",
@@ -398,11 +408,17 @@ export default async function JobDetailPage({
             </div>
           </div>
 
+          <PayVsMarket locale={locale} {...extras.pay} />
+          <CanApply locale={locale} section="ai" slug={job.slug} {...extras.apply} />
+
           <div className="prose-article mt-10">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
               {job.translation?.description ?? ""}
             </ReactMarkdown>
           </div>
+
+          <TrustBlock locale={locale} data={extras.trust} />
+          <JobFaq locale={locale} items={extras.faq} />
 
           <div className="mt-12 rounded-2xl border border-accent/30 bg-accent-soft p-6">
             <h2 className="font-display text-lg font-semibold text-text">{t("alertTitle")}</h2>

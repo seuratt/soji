@@ -33,11 +33,29 @@ mysql_suite SOJI_APP142_TEST soji_app142_test src/lib/app-segments.integration.t
 mysql_suite SOJI_APP147_TEST soji_app147_test src/lib/app/subscription-changes.integration.test.ts
 mysql_suite SOJI_TRANSITION_TEST soji_transition_test src/lib/app/transition.integration.test.ts
 mysql_suite SOJI_TECH_JOBS_TEST soji_tech_jobs_test src/lib/tech-jobs/tech-jobs.integration.test.ts
+mysql_suite SOJI_LANDING_TEST soji_landing_test src/lib/landing-conversion.integration.test.ts
+mysql_suite SOJI_D5_REPORT_TEST soji_d5_report_test src/lib/pay-report.integration.test.ts
 mysql_suite SOJI_TECH_WORKDAY_TEST soji_tech_workday_test src/lib/tech-jobs/workday/workday.integration.test.ts
 # Worldwide Jobs: a site database and its own world database.
 $MYSQL -e "DROP DATABASE IF EXISTS soji_world_test; CREATE DATABASE soji_world_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_world_test" ./node_modules/.bin/prisma db push --schema prisma/world/schema.prisma --skip-generate >/dev/null 2>&1
 WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_world_test" mysql_suite SOJI_WORLD_TEST soji_world_main_test src/lib/world/world.integration.test.ts
+# Worldwide signals (visa, salary, office days): own pair of databases.
+$MYSQL -e "DROP DATABASE IF EXISTS soji_d4_world_test; CREATE DATABASE soji_d4_world_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_d4_world_test" ./node_modules/.bin/prisma db push --schema prisma/world/schema.prisma --skip-generate >/dev/null 2>&1
+WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_d4_world_test" mysql_suite SOJI_D4_WORLD_TEST soji_d4_main_test src/lib/world/signals.integration.test.ts
+# USAJOBS source: own world database (the site database is unused but required by the suite helper).
+$MYSQL -e "DROP DATABASE IF EXISTS soji_usa_world_test; CREATE DATABASE soji_usa_world_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_usa_world_test" ./node_modules/.bin/prisma db push --schema prisma/world/schema.prisma --skip-generate >/dev/null 2>&1
+WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_usa_world_test" mysql_suite SOJI_USA_WORLD_TEST soji_usa_main_test src/lib/world/usajobs.integration.test.ts
+# Partner roles block (daily allowance, cache): own world database.
+$MYSQL -e "DROP DATABASE IF EXISTS soji_partners_world_test; CREATE DATABASE soji_partners_world_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_partners_world_test" ./node_modules/.bin/prisma db push --schema prisma/world/schema.prisma --skip-generate >/dev/null 2>&1
+WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_partners_world_test" mysql_suite SOJI_PARTNERS_TEST soji_partners_main_test src/lib/partner-jobs/jobs.integration.test.ts
+# Workable source (pace, 429 pause, per-country copies): own world database.
+$MYSQL -e "DROP DATABASE IF EXISTS soji_workable_world_test; CREATE DATABASE soji_workable_world_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_workable_world_test" ./node_modules/.bin/prisma db push --schema prisma/world/schema.prisma --skip-generate >/dev/null 2>&1
+WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_workable_world_test" mysql_suite SOJI_WORKABLE_WORLD_TEST soji_workable_main_test src/lib/world/workable.integration.test.ts
 mysql_suite SOJI_MONTHLY_MYSQL_TEST soji_monthly_value_test src/lib/app/statement.integration.test.ts src/lib/app/weekly
 mysql_suite SOJI_FOUNDER_MYSQL_TEST soji_founder_047_test src/lib/app/account-export.integration.test.ts src/lib/app/founder-launch.integration.test.ts
 if [ "${SKIP_POSTGRES:-0}" != 1 ]; then

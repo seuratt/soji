@@ -214,7 +214,7 @@ describe("APP-556 · CREATE (a first CV from guided answers) · B1 allowlist", (
   });
   it("R2-I1: tools and skills from the curated list and the ESCO labels", () => {
     const b = (x: string) => ({ experience: [{ ...good.experience[0]!, bullets: [x] }] });
-    for (const x of ["Tracked ratings in Google Sheets", "Worked over Slack and Zoom", "Brought machine learning and data annotation expertise"]) expect(issuesOf(b(x)), x).toContain("new_skill");
+    for (const x of ["Tracked ratings in Google Sheets", "Coordinated shifts with Slack and Zoom", "Brought machine learning and data annotation expertise"]) expect(issuesOf(b(x)), x).toContain("new_skill");
   });
   it("R2-I1: number words, quantity words and digits in other scripts", () => {
     const b = (x: string) => ({ experience: [{ ...good.experience[0]!, bullets: [x] }] });

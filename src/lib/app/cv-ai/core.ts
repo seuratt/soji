@@ -421,7 +421,8 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   // Round 6 (Lead: hard vs soft) · unknown capitalised names and names after a bare preposition are SOFT flags.
   const flags = softFactFlags(proseWithTitles, src);
   // R7-I4 · until the UI shows soft flags, an unknown organisation is HARD.
-  if (opts.softFlags !== "soft" && flags.some((f) => f.reason === "unknown_org")) issues.add("employer_changed");
+  // Round 8 (RF-I2) · the "hard" switch rejects every name still to confirm.
+  if (opts.softFlags !== "soft" && flags.length) issues.add("employer_changed");
   return issues.size ? fail() : { ok: true, cv: original, result: r, flags };
 }
 

@@ -169,7 +169,7 @@ export function factsSource(facts: string | GapFact[] | undefined): string {
  */
 export function unknownNames(message: string, known: string, allow: string[] = []): string[] {
   // Round 5: messages and letters get the strict checks (context rule, capitalised candidates, generic skill phrases).
-  return unsupportedFacts(message, known, allow, { strict: true });
+  return unsupportedFacts(message, known, allow, { strict: true, message: true });
 }
 export type JobPrepValidation =
   | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[]; flags: FactFlag[] }
@@ -225,8 +225,9 @@ export function validateJobPrep(
     if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
     if (unknownNames(message, knownForNames, opts.allowNames).length) issues.add("message_new_name");
     if (unsupportedClaims(message, claimSource, jobText).length) issues.add("message_claim");
-    const mflags = softFactFlags(message, knownForNames, opts.allowNames);
-    if (opts.softFlags !== "soft" && mflags.some((f) => f.reason === "unknown_org")) issues.add("message_new_name");
+    const mflags = softFactFlags(message, knownForNames, opts.allowNames, { message: true });
+    // Round 8 (RF-I2) · the "hard" switch rejects every name still to confirm (organisations and names alike).
+    if (opts.softFlags !== "soft" && mflags.length) issues.add("message_new_name");
     if (issues.size) return { ok: false, issues: [...issues], injection: false };
     return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [], flags: mflags };
   }
@@ -270,9 +271,9 @@ export function validateJobPrep(
   if (issues.size) return { ok: false, issues: [...issues], injection: false };
   // The check ran on the source + facts; the stored CV keeps the real source fields (links included).
   // Round 6 · SOFT flags (accepted; the person confirms them): unknown names in the message and the change reasons.
-  const flags = softFactFlags([message, ...changes.map((c) => c.why)].join("\n"), knownForNames, opts.allowNames);
-  // R7-I4 · until the UI shows soft flags, an unknown organisation is HARD.
-  if (opts.softFlags !== "soft" && flags.some((f) => f.reason === "unknown_org")) return { ok: false, issues: ["message_new_name"], injection: false };
+  const flags = softFactFlags([message, ...changes.map((c) => c.why)].join("\n"), knownForNames, opts.allowNames, { message: true });
+  // Round 8 (RF-I2) · the "hard" switch rejects every name still to confirm (organisations and names alike).
+  if (opts.softFlags !== "soft" && flags.length) return { ok: false, issues: ["message_new_name"], injection: false };
   return { ok: true, cv: review.ok ? { ...review.cv, links: source.links } : cv, message, notes: out.notes, gaps, changes, flags };
 }
 

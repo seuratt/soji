@@ -329,7 +329,8 @@ describe("APP-556 round 6 · R6-B1 a name stops at a pronoun; hard vs soft", () 
     for (const m of ["I rate answers in English, and at Example Labs I review AI answers about health.", "During my time at Example Labs I reviewed answers on health topics.", "Before that, at Acme I rated answers."]) expect(check(m), m).toMatchObject({ ok: true });
   });
   it("SOFT: a name after a bare preposition or an unknown capitalised word is accepted and flagged", () => {
-    const v = check("I rated answers for Zalando support on weekends.");
+    // Round 8: "com a X" in a sentence about work → an organisation to confirm (RF-I2).
+    const v = check("Fiz um projeto com a Zalando no ano passado.");
     expect(v.ok).toBe(true);
     if (v.ok) expect(v.flags).toEqual([{ text: "Zalando", reason: "unknown_org" }]);
     const w = check("I rated answers, and Wefox liked the work.");
@@ -345,7 +346,7 @@ describe("APP-556 round 6 · R6-B1 a name stops at a pronoun; hard vs soft", () 
 
 describe("R7-I4 · ai_soft_flags_mode: hard by default", () => {
   it("an unknown organisation after a preposition is HARD in the default mode, a flag in soft mode", () => {
-    const run = (softFlags?: "hard" | "soft") => validateJobPrep({ ...good, message: "I rated spreadsheets for Zalando support." }, source, job, { messageOnly: true, ...(softFlags ? { softFlags } : {}) });
+    const run = (softFlags?: "hard" | "soft") => validateJobPrep({ ...good, message: "Fiz um projeto com a Zalando no ano passado." }, source, job, { messageOnly: true, ...(softFlags ? { softFlags } : {}) });
     expect(run()).toMatchObject({ ok: false, issues: ["message_new_name"] });
     expect(run("hard")).toMatchObject({ ok: false });
     expect(run("soft")).toMatchObject({ ok: true, flags: [{ text: "Zalando", reason: "unknown_org" }] });

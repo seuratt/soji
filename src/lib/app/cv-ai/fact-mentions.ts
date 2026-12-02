@@ -129,6 +129,16 @@ function isKnownOrg(f: string): boolean {
   const { multi, single } = knownOrgs();
   return single.has(f) || multi.includes(f) || BRAND_WORDS.has(f);
 }
+/**
+ * Round 8 · an ordinary word in another inflection ("Doctors", "Crónicos", "Nurses"): singular/plural and gender
+ * variants only (a looser stem would make made-up names like "Brightwave" look ordinary). Never a brand or known name.
+ */
+const ordinaryLoose = (f: string) => {
+  if (ordinary(f)) return true;
+  if (BRAND_WORDS.has(f) || isKnownOrg(f) || f.length < 4) return false;
+  const v = [f.replace(/s$/, ""), f.replace(/es$/, ""), f.replace(/ies$/, "y"), f.replace(/os$/, "as"), f.replace(/as$/, "os"), f.replace(/o$/, "a"), f.replace(/a$/, "o"), f.replace(/os$/, "o"), f.replace(/as$/, "a"), `${f}s`, f.replace(/oes$/, "ao"), f.replace(/aes$/, "ao")];
+  return v.some((x) => x !== f && x.length >= 3 && escoVocabulary().has(x));
+};
 // R6-I1 · brand names are never "ordinary", even when ESCO happens to contain the word.
 const ordinary = (f: string) => !escoLoaded() || ((escoVocabulary().has(f) || FUNCTION_WORDS.has(f) || NEUTRAL_WORDS.has(f) || isPlaceOrCommon(f)) && !BRAND_WORDS.has(f));
 
@@ -163,14 +173,40 @@ export function orgMentions(text: string): string[] {
   return [...out];
 }
 
+/**
+ * Round 8 · tool names that are also ordinary words ("indeed", "notion", "slack", "word", "go", "rust", "spark",
+ * "chef", "linear", "cursor"…) count as tools only when written with a capital AND in a tool context ("used Notion",
+ * "with Slack", "experience in Spark", "ferramentas: …", "herramientas como …").
+ */
+const AMBIGUOUS_TOOLS = new Set(
+  "indeed|notion|slack|teams|word|office|git|go|rust|swift|spark|chef|puppet|linear|cursor|figma|monday|asana|excel|access|outlook|sage|box|front|close|make|apollo|gong|harvest|segment|amplitude|loom|miro|obs|unity|maya|vegas|nice|mural|framer|dynamics|workday|lever|greenhouse|mocha|jest|insomnia|moz|sentry|kong|render|temporal|shield|basecamp|wrike|teamwork|toggl|zoom|meet|dropbox|airflow".split("|"),
+);
+/** Strong tool context (up to 3 words before the name, a list may follow: "used Slack, Notion and Figma"). */
+const TOOL_CONTEXT_STRONG = /\b(?:used|use|uses|using|experience (?:in|with)|skilled in|proficient in|knowledge of|tools?|stack|software|platforms?|apps?|ferramentas?|programas?|plataformas?|aplica[cç][oõ]es|usei|uso|utilizei|utilizo|herramientas?|aplicaciones|us[eé]|utilic[eé])\b(?:[\s,:]+(?:and|e|y|&)?\s*[\p{L}\d.+#-]+){0,4}?[\s,:]*(?:and|e|y|&)?\s*$/iu;
+/** Weak tool context: the word right before the name ("in Notion", "with Slack", "over Zoom", "no Teams"). */
+const TOOL_CONTEXT_WEAK = /\b(?:with|in|com|em|con|en)\s+$/iu;
+function ambiguousToolUses(t: string): string[] {
+  const out: string[] = [];
+  for (const m of t.matchAll(/[\p{L}\d][\p{L}\d.+#-]*/gu)) {
+    const w = m[0];
+    const f = foldText(w).trim();
+    if (!AMBIGUOUS_TOOLS.has(f) || !/^\p{Lu}/u.test(w)) continue;
+    const before = t.slice(Math.max(0, m.index! - 80), m.index!);
+    // Weekdays and months ("Monday") only with a strong context ("used Monday").
+    if (TOOL_CONTEXT_STRONG.test(before) || (!MONTHS_DAYS.has(f) && TOOL_CONTEXT_WEAK.test(before))) out.push(w);
+  }
+  return out;
+}
 /** Tools and skills named in `text`: tool-shaped tokens, the tools dictionary, ESCO skill labels (folded). */
 export function toolMentions(text: string): { token: string[]; phrase: string[] } {
   const t = prep(text);
   const token = [...t.matchAll(new RegExp(TECH_SHAPE.source, "gu")), ...t.matchAll(new RegExp(KNOWN_TOOLS.source, "gi"))]
     .map((m) => m[0])
-    .filter((x) => !/^(?:I|A|CV|OK|AI|IA|EU|UK|US|USA|EMEA|LATAM|APAC|CET|CEST|GMT|UTC|WET|WEST|EST|EDT|PST|PDT|BRT|ART|EUR|USD|GBP|BRL|MXN|ARS|COP|CLP|PT|EN|ES|FR|DE|IT|HR|RH|PhD|MBA|BSc|MSc|BA|MA|CEO|CTO|CFO|COO|CMO|VP|PM|Q[1-4]|H[12]|N\/A)$/.test(x) && !COMMON.has(foldText(x).trim()) && !knownOrgs().single.has(foldText(x).trim()));
+    .filter((x) => !/^(?:I|A|CV|OK|AI|IA|EU|UK|US|USA|EMEA|LATAM|APAC|CET|CEST|GMT|UTC|WET|WEST|EST|EDT|PST|PDT|BRT|ART|EUR|USD|GBP|BRL|MXN|ARS|COP|CLP|PT|EN|ES|FR|DE|IT|HR|RH|PhD|MBA|BSc|MSc|BA|MA|CEO|CTO|CFO|COO|CMO|VP|PM|Q[1-4]|H[12]|N\/A)$/.test(x) && !COMMON.has(foldText(x).trim()) && !isKnownOrg(foldText(x).trim()))
+    .filter((x) => !AMBIGUOUS_TOOLS.has(foldText(x).trim()));
+  token.push(...ambiguousToolUses(t));
   // R7-B1 · ESCO language skills ("speak Portuguese") are left to the language check (one multilingual table).
-  const phrase = wordsIn(foldText(t), [...CURATED_TOOLS, ...escoSkillPhrases()]).filter((p) => languagesIn(p).size === 0);
+  const phrase = wordsIn(foldText(t), [...CURATED_TOOLS, ...escoSkillPhrases()]).filter((p) => languagesIn(p).size === 0 && !AMBIGUOUS_TOOLS.has(p) && !SOFT_SKILLS.has(p));
   return { token, phrase };
 }
 
@@ -319,14 +355,15 @@ const EMPLOY_PHRASES: RegExp[] = [
   new RegExp(`\\bform[eé]\\s+parte\\s+del\\s+equipo\\s+de\\s+${NAME_SPAN}`, "giu"),
 ];
 /** R6-I1 (2) · a name at the start of a sentence followed by an employment verb ("Securitas employed me", "Atento was my employer"). */
-const INITIAL_EMPLOYER = new RegExp(`^${NAME_SPAN}\\s+(?:hired me|employed me|recruited me|contracted me|was my (?:employer|company|client|first job)|contratou-me|me contratou|me contrató|me empleó|foi o meu empregador|fue mi empleador)`, "u");
+const INITIAL_EMPLOYER = new RegExp(`^${NAME_SPAN}\\s+(?:hired me|employed me|recruited me|contracted me|was my (?:\\p{Ll}+\\s+)?(?:employer|company|client|job|workplace)|contratou-me|me contratou|me contrató|me empleó|foi o meu empregador|fue mi empleador)`, "u");
 /** R7 point 4 · after an employment phrase, platform names (LinkedIn, WhatsApp, Teams…) are organisations too. */
 const PLATFORM_ORGS = new Set("linkedin|whatsapp|teams|zoom|slack|google|facebook|instagram|tiktok|youtube|meta|x|twitter|microsoft".split("|"));
 const employmentCommon = (w: string) => !PLATFORM_ORGS.has(w) && ordinary(w);
 const isTool = (f: string) => wordsIn(` ${f} `, CURATED_TOOLS).length > 0 || new RegExp(KNOWN_TOOLS.source, "i").test(f);
 function allCommon(span: string): boolean {
+  if (isKnownOrg(foldText(span).trim())) return false;
   if (/^[A-Z0-9]{2,5}$/.test(span.trim())) return true; // acronyms: the tool check handles them
-  return foldText(span).trim().split(" ").every((w) => !w || (ordinary(w) && !isKnownOrg(w)) || CONNECTORS.has(w) || isTool(w) || /^\d+$/.test(w));
+  return foldText(span).trim().split(" ").every((w) => !w || (ordinaryLoose(w) && !isKnownOrg(w)) || CONNECTORS.has(w) || isTool(w) || /^\d+$/.test(w));
 }
 const sentencesOf = (text: string) => prep(text).split(/(?<=[.!?;:])\s+|\n+/);
 function spans(re: RegExp, sentence: string, employment = false): string[] {
@@ -335,7 +372,9 @@ function spans(re: RegExp, sentence: string, employment = false): string[] {
     const span = cutTail(m[1]!.replace(/[.,;:'-]+$/, "").trim());
     // Some patterns are case-insensitive for their keywords: the name itself must still start with a capital or a digit.
     if (!span || !/^[\p{Lu}\d]/u.test(span)) continue;
-    const common = employment
+    const common = isKnownOrg(foldText(span).trim())
+      ? false
+      : employment
       ? /^[A-Z0-9]{2,5}$/.test(span.trim()) && !isKnownOrg(foldText(span).trim()) ? true : foldText(span).trim().split(" ").every((w) => !w || (employmentCommon(w) && !isKnownOrg(w)) || CONNECTORS.has(w) || /^\d+$/.test(w))
       : allCommon(span);
     if (!common) out.push(span);
@@ -379,7 +418,10 @@ export function capitalCandidates(text: string): string[] {
       const w = raw.replace(/[.'’-]+$/, "");
       if (!/^\p{Lu}\p{Ll}/u.test(w) || /['’\d]/.test(w)) return;
       const f = foldText(w).trim();
-      if (!f || ordinary(f) || isTool(f)) return;
+      if (!f || ordinaryLoose(f) || isTool(f)) return;
+      // Title case of an ordinary phrase ("Contrato Indefinido", "Customer Success"): the word before is a capitalised ordinary word.
+      const prev = words[i - 1] ?? "";
+      if (/^\p{Lu}/u.test(prev) && i - 1 > 0 && ordinaryLoose(foldText(prev).trim())) return;
       out.add(w);
     });
   }
@@ -410,25 +452,110 @@ export function skillPhraseMentions(text: string): { phrase: string; modifiers: 
   return out;
 }
 
-/** HARD organisations (messages, letters, CREATE): known list or shape, and names after an employment verb. */
+/**
+ * Round 8 (Lead: general rules) · in a MESSAGE or a LETTER an organisation is a fact only in an employment or credential
+ * context: an employment verb/phrase, "<Name> hired me / was my employer", a work noun in the same sentence (worked, role,
+ * job, team, contract, intern, shift, turno, trabalho, empleo…) with the name after "at/na/no/em/en/para/for/by", a
+ * possessive + role ("Mapfre's call centre"), or a school after a study verb. Elsewhere ("Uber drivers know me", "Google
+ * Maps helps me plan routes", "Tesla drivers…") a name is free. The CV text of CREATE is employment context by itself.
+ */
+const WORK_NOUN = /\b(?:work|worked|working|works|job|jobs|role|roles|position|positions|team|teams|contract|contracts|contractor|intern|interned|internship|shift|shifts|employer|employers|employee|employees|employed|hired|hire|staff|career|office|company|companies|project|projects|trabalho|trabalhos|trabalhei|trabalhava|trabalhou|trabalhar|emprego|empregado|empregada|empregador|contrato|contratos|contratou|estagio|estagiei|estagiaria|estagiario|turno|turnos|equipa|equipas|cargo|funcao|projeto|projetos|empresa|empresas|empleo|empleos|trabajo|trabajos|trabaje|trabajaba|trabajar|puesto|equipo|equipos|practicas|becario|becaria|proyecto|proyectos|empleado|empleada|support|supported|supporting|handled|handling|served|serving|reviewed|reviewing|rated|rating|annotated|labelled|labeled|delivered|delivering|deliveries|drove|assisted|answered|freelance|freelanced|gig|gigs|entregas|entreguei|entregue|apoio|apoiei|atendi|atendimento|avaliei|reparti|repartos|atendí|atención|soporte|evalué)\b/;
+const STUDY = /\b(?:studied|study|studying|graduated|graduate|degree|diploma|bachelor|master|masters|phd|course|certified|certification|certificate|estudei|estudou|estudar|licenciei|licenciatura|mestrado|curso|formei|formado|formada|certificado|certificada|estudie|estudio|estudiar|me gradue|grado|master|carrera)\b/;
+const POSSESSIVE_ROLE = new RegExp(`${NAME_SPAN}\\s+(?:call cent(?:re|er)|contact cent(?:re|er)|support team|warehouse|store|shop|office|team|headquarters|plant|factory|hospital|clinic)\\b`, "gu");
+const WITH_ARTICLE_CTX = new RegExp(`(?:^|[^\\p{L}])(?:with|com|con)\\s+(?:o|a|os|as|el|la|los|las|the)\\s+${NAME_SPAN}`, "gu");
+/** HARD organisations in a message/letter: employment/credential context only. */
+function messageHardOrgs(text: string, source: string, allow: string[]): string[] {
+  const idx = sourceIndex(source, allow);
+  const out = new Set<string>();
+  for (const c of employmentOrgMentions(text)) if (!orgSupported(c, idx)) out.add(c);
+  for (const sentence of sentencesOf(text)) {
+    const f = ` ${foldText(sentence)} `;
+    const work = WORK_NOUN.test(f) || STUDY.test(f);
+    if (!work) continue;
+    // A known or organisation-shaped name used as a workplace: right after a preposition ("for Bolt", "na Sonae", "at Acme
+    // Corp"), or as the subject of "is/was where I…" ("Microsoft is where I learned…"). A name after "on/via/through"
+    // (a job board: "found the role on Indeed") or as a customer ("Airbnb guests") is not a workplace.
+    for (const o of orgMentions(sentence)) {
+      const fo = foldText(o).trim();
+      const name = isKnownOrg(fo) ? o : cutTail(trimLead(o));
+      const fn = foldText(name).trim();
+      if (!name || MONTHS_DAYS.has(fn) || TIMEZONES.has(fn) || LANGUAGE_WORDS.includes(fn) || countryNames().has(fn)) continue;
+      const at = f.indexOf(` ${fn} `);
+      const before = at >= 0 ? f.slice(Math.max(0, at - 24), at + 1) : "";
+      const after = at >= 0 ? f.slice(at + fn.length + 1, at + fn.length + 30) : "";
+      const workplace =
+        /\b(?:at|for|by|in|na|no|nos|nas|em|en|para|pela|pelo|com a|com o|con la|con el|with the|from)\s+(?:the\s+|a\s+|o\s+|el\s+|la\s+)?$/.test(before) ||
+        (isKnownOrg(fn) && /\b(?:with|com|con)\s+$/.test(before)) ||
+        /^\s*(?:is|was|foi|e|fue|es)\s+(?:where|onde|donde|my|o meu|mi)\b/.test(after);
+      if (workplace && (isKnownOrg(fn) || !isPlaceOrCommon(fn)) && !orgSupported(name, idx)) out.add(name);
+    }
+    // A name after a short preposition, in a sentence about work or study.
+    for (const c of spans(PREP_CTX, sentence)) if (!orgSupported(c, idx) && (isKnownOrg(foldText(c).trim()) || !allCommon(c))) out.add(c);
+    // Possessive + role ("Mapfre's call centre", after the possessive is folded away).
+    for (const c0 of spans(POSSESSIVE_ROLE, sentence)) {
+      const c = trimLead(c0);
+      if (!orgSupported(c, idx) && (isKnownOrg(foldText(c).trim()) || orgMentions(c).length)) out.add(c);
+    }
+  }
+  // Weekdays, months, time zones, languages and countries are never employers ("Monday" is also a company name).
+  return [...out].filter((n) => {
+    const f = foldText(n).trim();
+    return !(MONTHS_DAYS.has(f) || TIMEZONES.has(f) || LANGUAGE_WORDS.includes(f) || countryNames().has(f));
+  });
+}
+/** SOFT names in a message/letter: in a sentence about work or study, unknown capitalised names and names after "with/com/con". */
+function messageSoftNames(text: string, source: string, allow: string[], hard: Set<string>): FactFlag[] {
+  const idx = sourceIndex(source, allow);
+  const out = new Map<string, FactFlag>();
+  const add = (t: string, reason: FactFlag["reason"]) => {
+    const f = foldText(t).trim();
+    if (!f || hard.has(f) || [...hard].some((h) => h.includes(f) || f.includes(h)) || out.has(f)) return;
+    out.set(f, { text: t, reason });
+  };
+  for (const sentence of sentencesOf(text)) {
+    const f = ` ${foldText(sentence)} `;
+    if (!WORK_NOUN.test(f) && !STUDY.test(f)) continue;
+    // "projeto com a X", "trabalhei com a X", "colaborei com a X": an organisation to confirm (RF-I2).
+    // Only with an article ("com a X", "con la X", "with the X"): "Estoy con Contrato Indefinido" is not a company.
+    for (const c of spans(WITH_ARTICLE_CTX, sentence)) if (!orgSupported(c, idx) && !allCommon(c)) add(c, "unknown_org");
+    for (const c of capitalCandidates(sentence)) {
+      const fc = foldText(c).trim();
+      if (!idx.fsrc.includes(` ${fc} `) && !wordSupported(fc, idx) && !isKnownOrg(fc)) add(c, "unknown_name");
+    }
+  }
+  return [...out.values()];
+}
+
+/** HARD organisations (CREATE text: every name is in employment context): known list or shape, and names after an employment verb. */
 export function strictUnsupportedOrgs(text: string, source: string, allow: string[] = []): string[] {
   const idx = sourceIndex(source, allow);
   const out = new Set(unsupportedOrgs(text, source, allow));
   for (const c of employmentOrgMentions(text)) if (!orgSupported(c, idx)) out.add(c);
   return [...out];
 }
+/**
+ * Round 8 · generic soft skills are never HARD facts (teamwork, communication, time management…); leadership is
+ * covered by the leadership-verb rule.
+ */
+const SOFT_SKILLS = new Set(
+  ("teamwork|team work|team player|communication|communications|communication skills|interpersonal skills|time management|problem solving|problem-solving|critical thinking|adaptability|flexibility|creativity|leadership|organisation|organization|organisational skills|organizational skills|attention to detail|work ethic|customer service|customer focus|empathy|resilience|multitasking|self-management|" +
+    "trabalho em equipa|trabalho em equipe|comunicacao|gestao do tempo|resolucao de problemas|pensamento critico|adaptabilidade|criatividade|lideranca|organizacao|atencao ao detalhe|empatia|" +
+    "trabajo en equipo|comunicacion|gestion del tiempo|resolucion de problemas|pensamiento critico|adaptabilidad|creatividad|liderazgo|organizacion|atencion al detalle|empatia")
+    .split("|"),
+);
 /** HARD tools/skills (messages, letters, CREATE): dictionary, ESCO, generic skill phrases whose describing word is missing. */
 export function strictUnsupportedSkills(text: string, source: string, allow: string[] = []): string[] {
   const idx = sourceIndex(source, allow);
   const out = new Set(unsupportedTools(text, source, allow));
-  for (const sp of skillPhraseMentions(text)) if (!idx.fsrc.includes(` ${sp.phrase} `) && !sp.modifiers.some((w) => wordSupported(w, idx))) out.add(sp.phrase);
-  return [...out];
+  for (const sp of skillPhraseMentions(text)) if (!SOFT_SKILLS.has(sp.phrase) && !idx.fsrc.includes(` ${sp.phrase} `) && !sp.modifiers.some((w) => wordSupported(w, idx))) out.add(sp.phrase);
+  return [...[...out].filter((x) => !SOFT_SKILLS.has(foldText(x).trim()))];
 }
 
-/** A soft flag: accepted, shown to the person for confirmation; never a 422. */
+/** A soft flag: accepted (soft mode) and shown to the person for confirmation. */
 export type FactFlag = { text: string; reason: "unknown_name" | "unknown_org" };
-/** SOFT (messages, letters, CREATE): names after a bare preposition and capitalised candidates the source lacks. */
-export function softFactFlags(text: string, source: string, allow: string[] = []): FactFlag[] {
+/** SOFT (CREATE text): names after a bare preposition and capitalised candidates the source lacks. */
+export function softFactFlags(text: string, source: string, allow: string[] = [], opts: { message?: boolean } = {}): FactFlag[] {
+  if (opts.message) return messageSoftNames(text, source, allow, new Set(messageHardOrgs(text, source, allow).map((x) => foldText(x).trim())));
   const idx = sourceIndex(source, allow);
   const hard = new Set(strictUnsupportedOrgs(text, source, allow).map((x) => foldText(x).trim()));
   const out = new Map<string, FactFlag>();
@@ -447,10 +574,12 @@ export function softFactFlags(text: string, source: string, allow: string[] = []
 }
 
 /**
- * HARD facts of `text` that the source does not support. `allow`: names that are always fine. `strict` (messages,
- * letters, CREATE text): also names after employment verbs and generic skill phrases. The soft ones: softFactFlags.
+ * HARD facts of `text` that the source does not support. `allow`: names that are always fine. `strict` (CREATE text,
+ * messages, letters): also names after employment verbs and generic skill phrases; `message`: organisations only in an
+ * employment/credential context (round 8). The soft ones: softFactFlags.
  */
-export function unsupportedFacts(text: string, source: string, allow: string[] = [], opts: { strict?: boolean } = {}): string[] {
+export function unsupportedFacts(text: string, source: string, allow: string[] = [], opts: { strict?: boolean; message?: boolean } = {}): string[] {
+  if (opts.message) return [...new Set([...messageHardOrgs(text, source, allow), ...strictUnsupportedSkills(text, source, allow)])];
   if (opts.strict) return [...new Set([...strictUnsupportedOrgs(text, source, allow), ...strictUnsupportedSkills(text, source, allow)])];
   return [...new Set([...unsupportedOrgs(text, source, allow), ...unsupportedTools(text, source, allow)])];
 }

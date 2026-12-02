@@ -296,8 +296,8 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
             <div className="grid gap-1.5">
               <Label htmlFor="aiSoftFlagsMode">Unknown company names in AI text</Label>
               <select id="aiSoftFlagsMode" name="aiSoftFlagsMode" defaultValue={settings.aiSoftFlagsMode} className="max-w-72 rounded-md border bg-background px-2 py-1.5 text-sm">
-                <option value="hard">Reject (until the app shows them to the person)</option>
-                <option value="soft">Accept and ask the person to confirm</option>
+                <option value="hard">Rejeitar qualquer nome por confirmar (o trabalhador tenta outra vez)</option>
+                <option value="soft">Aceitar e pedir à pessoa que confirme</option>
               </select>
             </div>
             <Button type="submit" className="justify-self-start">

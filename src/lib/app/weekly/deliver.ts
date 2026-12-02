@@ -35,7 +35,7 @@ export async function deliverReady(now: Date) {
     delivered++;
     const l = appLocale(acc.locale);
     const c = WEEKLY_COPY[l].mail;
-    const href = appPath(l, "/matches");
+    const href = appPath(l, "/jobs");
     const n = Array.isArray(r.jobs) ? r.jobs.length : 0;
     await notify(acc.id, "MM_READY", c.notify, { href });
     if (readEmailPrefs(acc.emailPrefs).weeklyMatch) {
@@ -61,7 +61,7 @@ export async function notifyLate(now: Date) {
     if (!acc || acc.deletedAt) continue;
     const l = appLocale(acc.locale);
     const c = WEEKLY_COPY[l].mail;
-    const { html, text } = renderAppEmail({ locale: l, heading: c.lateHeading, body: c.lateBody, button: { label: c.readyButton, href: absoluteUrl(appPath(l, "/matches")) } });
+    const { html, text } = renderAppEmail({ locale: l, heading: c.lateHeading, body: c.lateBody, button: { label: c.readyButton, href: absoluteUrl(appPath(l, "/jobs")) } });
     await sendTransactional({ to: acc.email, subject: c.lateSubject, html, text, tag: "weekly_late", locale: l });
   }
   if (rows.length) {

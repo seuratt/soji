@@ -1,45 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { toSearchParams, v2RedirectTarget, V2_REDIRECTS, withQuery } from "./v2-redirects";
-import { readyOverride, screenReady, V2_SCREENS } from "./v2-screens";
+import { englishAppPath, toSearchParams, v2RedirectTarget, V2_REDIRECTS, withQuery } from "./v2-redirects";
+import { screenReady, V2_SCREENS } from "./v2-screens";
 
-const allReady = { today: true, jobs: true, applications: true, money: true, profile: true };
-
-describe("v2 redirects (APP-512)", () => {
-  it("never redirects v1 accounts", () => {
-    for (const route of Object.keys(V2_REDIRECTS) as (keyof typeof V2_REDIRECTS)[]) {
-      expect(v2RedirectTarget(route, { locale: "pt", ui: "v1", ready: allReady })).toBeNull();
-    }
-  });
-
-  it("does not redirect v2 accounts while the destination's v2 screen is not live", () => {
-    expect(v2RedirectTarget("platforms", { locale: "pt", ui: "v2", ready: { ...allReady, money: false } })).toBeNull();
-    expect(v2RedirectTarget("cv", { locale: "pt", ui: "v2", ready: { ...allReady, profile: false } })).toBeNull();
-  });
-
-  it("follows V2_SCREENS by default (all five destinations are live since APP-530)", () => {
-    expect(Object.values(V2_SCREENS).every((v) => v === true)).toBe(true);
-    // Dinheiro: Plataformas and Trabalhos move into its Plataformas tab; Perfil (APP-530): CV versions and CV check.
-    expect(v2RedirectTarget("platforms", { locale: "pt", ui: "v2" })).toBe("/pt/app/finance?tab=platforms");
-    expect(v2RedirectTarget("work", { locale: "pt", ui: "v2" })).toBe("/pt/app/finance?tab=platforms");
-    expect(v2RedirectTarget("cv", { locale: "pt", ui: "v2" })).toBe("/pt/app/profile#cvs");
-    expect(v2RedirectTarget("cv-check", { locale: "pt", ui: "v2" })).toBe("/pt/app/profile?check=1");
-    expect(v2RedirectTarget("platforms", { locale: "pt", ui: "v1" })).toBeNull();
-  });
-
+describe("old-route redirects (APP-512, everyone since APP-539)", () => {
   it("maps every route to its new home, per locale (English has no prefix)", () => {
-    expect(v2RedirectTarget("platforms", { locale: "pt", ui: "v2", ready: allReady })).toBe("/pt/app/finance?tab=platforms");
-    expect(v2RedirectTarget("work", { locale: "es", ui: "v2", ready: allReady })).toBe("/es/app/finance?tab=platforms");
-    expect(v2RedirectTarget("cv", { locale: "en", ui: "v2", ready: allReady })).toBe("/app/profile#cvs");
-    expect(v2RedirectTarget("cv-check", { locale: "pt", ui: "v2", ready: allReady })).toBe("/pt/app/profile?check=1");
+    expect(v2RedirectTarget("platforms", { locale: "pt" })).toBe("/pt/app/finance?tab=platforms");
+    expect(v2RedirectTarget("work", { locale: "es" })).toBe("/es/app/finance?tab=platforms");
+    expect(v2RedirectTarget("cv", { locale: "en" })).toBe("/app/profile#cvs");
+    expect(v2RedirectTarget("cv-check", { locale: "pt" })).toBe("/pt/app/profile?check=1");
+    for (const route of Object.keys(V2_REDIRECTS) as (keyof typeof V2_REDIRECTS)[]) expect(v2RedirectTarget(route, { locale: "pt" })).toMatch(/^\/pt\/app\//);
   });
 
-  it("keeps the query and lets the target's own parameter win", () => {
-    expect(v2RedirectTarget("platforms", { locale: "pt", ui: "v2", ready: allReady, search: "?from=email&tab=old" })).toBe(
-      "/pt/app/finance?from=email&tab=platforms",
-    );
-    expect(v2RedirectTarget("cv", { locale: "pt", ui: "v2", ready: allReady, search: { utm_source: "x", tag: ["a", "b"] } })).toBe(
-      "/pt/app/profile?utm_source=x&tag=a&tag=b#cvs",
-    );
+  it("keeps the query (an old ?ui=v2 included) and lets the target's own parameter win", () => {
+    expect(v2RedirectTarget("platforms", { locale: "pt", search: "?from=email&tab=old" })).toBe("/pt/app/finance?from=email&tab=platforms");
+    expect(v2RedirectTarget("cv", { locale: "pt", search: { utm_source: "x", tag: ["a", "b"] } })).toBe("/pt/app/profile?utm_source=x&tag=a&tag=b#cvs");
+    expect(v2RedirectTarget("cv-check", { locale: "en", search: "ui=v2" })).toBe("/app/profile?ui=v2&check=1");
   });
 
   it("normalises Next searchParams", () => {
@@ -50,18 +25,11 @@ describe("v2 redirects (APP-512)", () => {
 });
 
 describe("v2 screen readiness (APP-512)", () => {
-  it("screenReady is false for null (account pages) and unknown", () => {
+  it("every destination is live and screenReady is false for null (account pages) and unknown", () => {
+    expect(Object.values(V2_SCREENS).every((v) => v === true)).toBe(true);
     expect(screenReady(null)).toBe(false);
     expect(screenReady("money", { money: true })).toBe(true);
     expect(screenReady("money", {})).toBe(false);
-  });
-
-  it("the ?v2ready override only works in development", () => {
-    expect(readyOverride("v2ready=all", "production")).toBeUndefined();
-    expect(readyOverride("v2ready=all", "test")).toBeUndefined();
-    expect(readyOverride("x=1", "development")).toBeUndefined();
-    expect(readyOverride("v2ready=all", "development")).toEqual(allReady);
-    expect(readyOverride("v2ready=money,nope", "development")).toEqual({ ...V2_SCREENS, money: true });
   });
 });
 
@@ -71,5 +39,17 @@ describe("withQuery (APP-515)", () => {
     expect(withQuery("/pt/app/jobs", { job: "bad slug", ref: "x" }, { job: "good" }, ["job"])).toBe("/pt/app/jobs?ref=x&job=good");
     expect(withQuery("/app/jobs", { job: "x" }, {}, ["job"])).toBe("/app/jobs");
     expect(withQuery("/app/jobs", null)).toBe("/app/jobs");
+  });
+});
+
+describe("other site languages land on the same App page in English (APP-539 QA M2)", () => {
+  it("keeps the path and the query", () => {
+    expect(englishAppPath("/fr/app/platforms?utm_source=x")).toBe("/app/platforms?utm_source=x");
+    expect(englishAppPath("/de/app")).toBe("/app");
+    expect(englishAppPath("/hi/app?ui=v2")).toBe("/app?ui=v2");
+    expect(englishAppPath("/it/app/jobs?job=a:b")).toBe("/app/jobs?job=a:b");
+  });
+  it("falls back to /app for anything else", () => {
+    for (const p of [null, "", "/fr/apple", "//evil.com/app", "/fr/app//evil.com", "https://evil.com/fr/app"]) expect(englishAppPath(p)).toBe("/app");
   });
 });

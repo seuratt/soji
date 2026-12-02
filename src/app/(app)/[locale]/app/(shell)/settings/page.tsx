@@ -1,12 +1,8 @@
-import { SupportLink } from "@/components/app/support-link";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { SETTINGS_COPY } from "@/lib/app/copy-settings";
 import { readEmailPrefs } from "@/lib/app/account-data";
-import { SettingsForm } from "@/components/app/settings-form";
-
 import { getAppSettings } from "@/lib/app/settings";
-import { PublicProfileCard } from "@/components/app/public-profile-card";
 import { PUBLIC_PROFILE_COPY } from "@/lib/app/copy-public-profile";
 import { slugify } from "@/lib/app/public-profile";
 import { SITE_URL } from "@/lib/site";
@@ -14,9 +10,6 @@ import { SettingsScreen } from "@/components/app/v2/screens/settings/settings-sc
 import { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { hasJobPrepConsent } from "@/lib/app/job-prep/core";
 import { SECONDARY_V2_COPY } from "@/lib/app/copy-secondary-v2";
-import { currentUiVersion } from "@/lib/app/v2-redirect-server";
-import { pageReady } from "@/lib/app/v2-screens";
-import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /** Settings (APP-130): name, language, time zone, e-mail choices, download data, delete account. Any plan. */
-export default async function SettingsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<SearchInput> }) {
+export default async function SettingsPage({ params }: { params: Promise<{ locale: string }> }) {
   const l = appLocale((await params).locale);
   const { account, ent } = await currentAccess();
   if (!account) return null;
@@ -37,48 +30,25 @@ export default async function SettingsPage({ params, searchParams }: { params: P
   const initial = { name: account.name, locale: appLocale(account.locale), timezone: account.timezone, reminders: prefs.reminders, weeklyMatch: prefs.weeklyMatch, newsletter: account.newsletterOptIn };
   const publicInitial = { on: account.publicOn, slug: account.publicSlug ?? slugify(account.name), name: account.publicName === "FULL" ? ("FULL" as const) : ("INITIALS" as const), index: account.publicIndex };
 
-  // APP-532 A: Definições v2 for v2 accounts (V2_PAGES.settings; development: `?v2ready=settings`). Same data and actions.
-  if ((await currentUiVersion()) === "v2" && pageReady("settings", toSearchParams(await searchParams))) {
-    return (
-      <SettingsScreen
-        c={SETTINGS_COPY[l]}
-        pp={PUBLIC_PROFILE_COPY[l]}
-        v={SECONDARY_V2_COPY[l].settings}
-        initial={initial}
-        email={account.email}
-        timezones={timezones}
-        exportHref={appPath(l, "/settings/export")}
-        helpHref={appPath(l, "/help")}
-        basePathFor={{ en: appPath("en"), pt: appPath("pt"), es: appPath("es") }}
-        proFeatures={ent.paid}
-        publicProfile={pp ? { initial: publicInitial, siteBase: SITE_URL } : null}
-        aiConsent={
-          ent.paid || hasJobPrepConsent(account)
-            ? { at: hasJobPrepConsent(account) ? account.jobPrepConsentAt!.toISOString() : null, t: APPLY_V2_COPY[l].consent, locale: l }
-            : null
-        }
-      />
-    );
-  }
+  // APP-532 A: Definições v2.
   return (
-    <div className="flex flex-col gap-6">
-    <SettingsForm
+    <SettingsScreen
       c={SETTINGS_COPY[l]}
-      email={account.email}
+      pp={PUBLIC_PROFILE_COPY[l]}
+      v={SECONDARY_V2_COPY[l].settings}
       initial={initial}
+      email={account.email}
       timezones={timezones}
       exportHref={appPath(l, "/settings/export")}
+      helpHref={appPath(l, "/help")}
       basePathFor={{ en: appPath("en"), pt: appPath("pt"), es: appPath("es") }}
       proFeatures={ent.paid}
+      publicProfile={pp ? { initial: publicInitial, siteBase: SITE_URL } : null}
+      aiConsent={
+        ent.paid || hasJobPrepConsent(account)
+          ? { at: hasJobPrepConsent(account) ? account.jobPrepConsentAt!.toISOString() : null, t: APPLY_V2_COPY[l].consent, locale: l }
+          : null
+      }
     />
-    <SupportLink locale={l} />
-    {pp && (
-      <PublicProfileCard
-        c={PUBLIC_PROFILE_COPY[l]}
-        initial={publicInitial}
-        siteBase={SITE_URL}
-      />
-    )}
-    </div>
   );
 }

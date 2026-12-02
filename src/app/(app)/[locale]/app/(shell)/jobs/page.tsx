@@ -2,9 +2,7 @@ import { appDb } from "@/lib/app/db";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
-import { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import { allJobsForAccount, worldTotalForAccount } from "@/lib/app/jobs-feed";
-import { JobsFeed } from "@/components/app/jobs-feed";
 import { preparedRefs } from "@/lib/app/job-prep/service";
 import { JobsClient } from "@/components/app/v2/screens/jobs/jobs-client";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
@@ -16,10 +14,6 @@ import { fitReasonTexts } from "@/lib/app/fit-text";
 import { fitWhyTexts, notFitText } from "@/lib/app/fit-why";
 import { languageName } from "@/lib/job-facets";
 import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
-import { currentUiVersion } from "@/lib/app/v2-redirect-server";
-import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
-import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
-import { groupPriceFor } from "@/lib/pro/waitlist";
 import { workRights } from "@/lib/app/visa-status";
 import { visaRowText } from "@/lib/app/visa-text";
 
@@ -35,28 +29,25 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /** "SOJI jobs" (spec 2026-11-12 §4): every open job for everyone; score, eligibility, order by profile and alerts for paid plans. */
-export default async function JobsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<SearchInput> }) {
+export default async function JobsPage({ params }: { params: Promise<{ locale: string }> }) {
   const l = appLocale((await params).locale);
   const c = JOBS_COPY[l];
   const { account, ent } = await currentAccess();
   if (!account) return null;
   // Spec 2026-11-12 §4: everyone sees every open SOJI job; paid plans get score, eligibility, order by profile and alerts.
   const scored = ent.can("alerts", "view");
-  // APP-515: the v2 screen once Jobs is marked ready (APP-518 flips V2_SCREENS.jobs; development: `?v2ready=jobs`).
-  const v2 = (await currentUiVersion()) === "v2" && screenReady("jobs", readyOverride(toSearchParams(await searchParams)) ?? V2_SCREENS);
   const [jobs, pref, profile, prepared, worldTotal] = await Promise.all([
-    // APP-549: the v2 list also carries the Worldwide hybrid / on-site roles (the v1 list stays as it was).
-    allJobsForAccount(account.id, l, { scored, world: v2 }),
+    // APP-549: the list also carries the Worldwide hybrid / on-site roles.
+    allJobsForAccount(account.id, l, { scored, world: true }),
     appDb().jobAlertPref.findUnique({ where: { accountId: account.id } }),
     appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true, nationalities: true, country: true } }),
     ent.paid ? preparedRefs(account.id) : {},
-    v2 ? worldTotalForAccount(account.id, scored) : { total: 0, mixed: false },
+    worldTotalForAccount(account.id, scored),
   ]);
   const hasProfile = Array.isArray(profile?.targetRoles) && (profile!.targetRoles as unknown[]).length > 0;
   // QA M1: answers to the wizard's "Onde e como" (without them the panel asks for them instead of an eligibility verdict).
   const listed = (v: unknown) => Array.isArray(v) && v.length > 0;
   const whereAnswered = !!profile && (listed(profile.workplaces) || listed(profile.workCountries) || listed(profile.workAuth) || !!profile.relocate);
-  if (v2) {
     // "Porque te serve" (APP-517): the factors that scored, as texts, computed here (site CV texts, pt-PT country names).
     const m = cvMessages(l);
     const intl = l === "pt" ? "pt-PT" : l === "es" ? "es-ES" : "en";
@@ -106,24 +97,4 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         worldBusy={!!jobs.worldBusy}
       />
     );
-  }
-  // SOJI Pro popup on "Open the listing" for free accounts (2026-11-26): the price this account would pay (its founder group or the normal one).
-  const proMonthCents = ent.paid && !ent.readOnly ? null : await groupPriceFor(account).then((g) => g.price.month).catch(() => null);
-  return (
-    <JobsFeed
-      jobs={jobs}
-      c={c}
-      locale={l}
-      alert={pref?.frequency ?? "WEEKLY"}
-      canEdit={ent.can("applications", "edit")}
-      scored={scored}
-      hasProfile={hasProfile}
-      billingHref={appPath(l, "/billing")}
-      profileHref={appPath(l, "/profile")}
-      statusLabel={APPLICATIONS_COPY[l].status}
-      now={new Date().toISOString()}
-      prepared={prepared}
-      proMonthCents={proMonthCents}
-    />
-  );
 }

@@ -12,8 +12,8 @@ import { PageHeader } from "@/components/app/v2/ui/page-header";
 import type { SupportFormV2Props } from "./support-form-v2";
 
 /**
- * Server halves of Ajuda v2 (APP-532 part A): they load the same data as v1's SupportScreen / HelpCenter and hand it to
- * the v2 screens. The route pages pick these when the account is on v2 and `pageReady("help")`.
+ * Server halves of Ajuda v2 (APP-532 part A): they load the help and support data and hand it to the v2 screens. The
+ * /app/help route pages render them.
  */
 async function timeZone() {
   const { account } = await currentAccess();

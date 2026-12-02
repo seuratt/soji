@@ -21,7 +21,8 @@ export type MoneyPlatformsCopy = {
   worksMeta: string;
   worksMetaOne: string;
   readOnly: string;
-  empty: { title: string; body: string; add: string };
+  /** `bodyRead` (APP-539 M10): read-only accounts have no add button, so the sentence does not offer one. */
+  empty: { title: string; body: string; bodyRead: string; add: string };
   noPlatform: { title: string; meta: string; metaOne: string };
   panel: {
     close: string;
@@ -125,7 +126,7 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
     worksMeta: "{n} active projects",
     worksMetaOne: "1 active project",
     readOnly: "Read-only: renew SOJI Pro to log hours and edit platforms.",
-    empty: { title: "No platforms yet", body: "They appear by themselves from your applications, work and money, or add one now.", add: "Add platform" },
+    empty: { title: "No platforms yet", body: "They appear by themselves from your applications, work and money, or add one now.", bodyRead: "They appear by themselves from your applications, work and money.", add: "Add platform" },
     noPlatform: { title: "Work without a platform", meta: "{n} jobs with no platform or client written", metaOne: "1 job with no platform or client written" },
     panel: {
       close: "Close",
@@ -244,7 +245,7 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
     worksMeta: "{n} projetos ativos",
     worksMetaOne: "1 projeto ativo",
     readOnly: "Só leitura: renova o SOJI Pro para registar horas e editar plataformas.",
-    empty: { title: "Ainda não há plataformas", body: "Aparecem sozinhas a partir das candidaturas, dos trabalhos e do dinheiro, ou adiciona uma agora.", add: "Adicionar plataforma" },
+    empty: { title: "Ainda não há plataformas", body: "Aparecem sozinhas a partir das candidaturas, dos trabalhos e do dinheiro, ou adiciona uma agora.", bodyRead: "Aparecem sozinhas a partir das candidaturas, dos trabalhos e do dinheiro.", add: "Adicionar plataforma" },
     noPlatform: { title: "Trabalhos sem plataforma", meta: "{n} trabalhos sem plataforma nem cliente escritos", metaOne: "1 trabalho sem plataforma nem cliente escritos" },
     panel: {
       close: "Fechar",
@@ -363,7 +364,7 @@ export const MONEY_PLATFORMS_COPY: Record<AppLocale, MoneyPlatformsCopy> = {
     worksMeta: "{n} proyectos activos",
     worksMetaOne: "1 proyecto activo",
     readOnly: "Solo lectura: renueva SOJI Pro para registrar horas y editar plataformas.",
-    empty: { title: "Aún no hay plataformas", body: "Aparecen solas a partir de candidaturas, trabajos y dinero, o añade una ahora.", add: "Añadir plataforma" },
+    empty: { title: "Aún no hay plataformas", body: "Aparecen solas a partir de candidaturas, trabajos y dinero, o añade una ahora.", bodyRead: "Aparecen solas a partir de candidaturas, trabajos y dinero.", add: "Añadir plataforma" },
     noPlatform: { title: "Trabajos sin plataforma", meta: "{n} trabajos sin plataforma ni cliente escritos", metaOne: "1 trabajo sin plataforma ni cliente escritos" },
     panel: {
       close: "Cerrar",

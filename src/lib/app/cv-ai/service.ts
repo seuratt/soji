@@ -238,6 +238,6 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
       data: { status: "READY", resultVersionId: version.id, report: { changes: v.result.changes, notes: v.result.notes } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: now },
     });
   });
-  await notify(row.accountId, "CV_AI_READY", c.ai.readyTitle, { body: src.label, href: appPath(l, "/cv") }).catch(() => undefined);
+  await notify(row.accountId, "CV_AI_READY", c.ai.readyTitle, { body: src.label, href: appPath(l, "/profile#cvs") }).catch(() => undefined);
   return { ok: true, status: 200 };
 }

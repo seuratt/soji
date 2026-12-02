@@ -6,7 +6,7 @@ import { requireAppAdmin } from "@/lib/admin/app-access";
 import { founderRestoreReasons, afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
-import { setAppSetting, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
+import { setAppSetting, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
 
 export async function saveAppSettings(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
@@ -33,8 +33,6 @@ export async function saveAppSettings(fd: FormData) {
     if (Number.isInteger(cap) && cap >= 0 && cap <= 100_000) await setAppSetting("app_seat_cap", String(cap), tx);
     await setAppSetting("pro_early_days", "0", tx);
     // APP-500: redesign v2 switch and its preview list (only valid values are stored).
-    if (fd.has("uiV2")) await setAppSetting("app_v2", parseUiV2Mode(String(fd.get("uiV2"))), tx);
-    if (fd.has("uiV2Preview")) await setAppSetting("app_v2_preview", parseUiV2Preview(String(fd.get("uiV2Preview"))).join(","), tx);
     await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "APP_SETTINGS_UPDATE" });
   });
   revalidatePath("/admin/app");

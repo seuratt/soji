@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { getAppSettings } from "@/lib/app/settings";
+import { getAppSettings, readRetiredUiSwitch } from "@/lib/app/settings";
 import { appAdminStats } from "@/lib/app/admin-stats";
 import { saveAppSettings, setAppMaintenance } from "../../app-actions";
 import { convertLegacyTestPlansAction } from "../../subscriber-actions";
@@ -54,6 +54,7 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
   const mxMessage = { on: "Manutenção ligada. Este browser continua a ver a App para verificares antes de reabrir.", off: "Manutenção desligada: a App e a Academy voltaram ao normal.", invalid: "Indica entre 5 e 720 minutos." }[String(params.mx ?? "")];
   const showMetrics = canSupport || canConfigure;
   const [settings, s, plusCap, metrics] = await Promise.all([getAppSettings(), appAdminStats(), plusCapacity(), showMetrics ? readSupportMetrics(days) : null]);
+  const retiredUi = await readRetiredUiSwitch();
   const h = (v: number | null) => (v == null ? "—" : `${v} h`);
   return (
     <div className="flex flex-col gap-6">
@@ -246,15 +247,12 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
               <Label htmlFor="seatCap">Seat cap (while the weekly Market Match runs on the Claude routine)</Label>
               <Input id="seatCap" name="seatCap" type="number" min={0} defaultValue={settings.seatCap} className="max-w-32" />
             </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="uiV2">App redesign v2 (APP-500)</Label>
-              <select id="uiV2" name="uiV2" defaultValue={settings.uiV2} className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm">
-                <option value="off">Off: everyone sees v1</option>
-                <option value="preview">Preview: only the e-mails below</option>
-                <option value="on">On: everyone sees v2</option>
-              </select>
-              <Label htmlFor="uiV2Preview" className="mt-2">Preview e-mails (comma separated)</Label>
-              <Input id="uiV2Preview" name="uiV2Preview" defaultValue={settings.uiV2Preview.join(", ")} placeholder="you@example.com, other@example.com" />
+            <div className="grid gap-1 text-sm">
+              <b>App redesign v2</b>
+              <span className="text-muted-foreground">
+                v2 is the only App UI (APP-539). The old switch is ignored. Stored: app_v2 = {retiredUi.appV2 ?? "nothing stored"}, app_v2_preview ={" "}
+                {retiredUi.appV2Preview == null ? "nothing stored" : `${retiredUi.appV2Preview.split(",").filter((x) => x.trim()).length} e-mail(s)`}.
+              </span>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="plusCapacity">Pro+ human reviews you can do per month</Label>

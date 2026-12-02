@@ -70,6 +70,11 @@ export default async function proxy(req: NextRequest) {
     const headers = new Headers(req.headers);
     headers.set("x-app-path", (p + req.nextUrl.search).slice(0, 300));
     res = appIntl(new NextRequest(req, { headers }));
+  } else if (/^\/(?:fr|de|it|hi)\/app(?:\/|$)/.test(p)) {
+    // APP-539 QA M2: the App has no fr/de/it/hi; its root layout sends these to the same page in English, so it needs the path.
+    const headers = new Headers(req.headers);
+    headers.set("x-app-path", (p + req.nextUrl.search).slice(0, 300));
+    res = intl(new NextRequest(req, { headers }));
   } else {
     res = externalSupportPath ? appIntl(req) : intl(req);
   }

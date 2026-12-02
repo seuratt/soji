@@ -3,7 +3,7 @@
 import * as React from "react";
 import { flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowDownLeft, ArrowUpRight, CheckCircle2, ClipboardCheck, Clock, Copy, Download, Ellipsis, FileUp, Pencil, Plus, Sheet as SheetIcon, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CheckCircle2, ClipboardCheck, Clock, Copy, Download, Ellipsis, FileUp, Link2, Pencil, Plus, Sheet as SheetIcon, Trash2 } from "lucide-react";
 import { List } from "@/components/app/v2/ui/list";
 import { Row, RowIcon } from "@/components/app/v2/ui/row";
 import { Button } from "@/components/app/v2/ui/button";
@@ -15,7 +15,7 @@ import { useTipProps } from "@/components/app/v2/hooks/tips";
 import { EmptyState } from "@/components/app/v2/ui/empty-state";
 import { useUndoable } from "@/components/app/v2/hooks/use-undoable";
 import { ActionRefused } from "@/components/app/v2/hooks/undoable";
-import { markPaid, removeEntry, restoreEntry, undoMarkPaid } from "@/app/actions/app-finance";
+import { linkEntryToWork, markPaid, removeEntry, restoreEntry, undoMarkPaid } from "@/app/actions/app-finance";
 import { fmtDate, fmtHours, fmtMoney } from "@/lib/app/format";
 import { groupByDay, matchesType, missingFx, movementTone, movementValue, parseMovementType, pendingCount, shiftMonth, type Movement, type MovementType } from "@/lib/app/money-movements";
 import type { MovementsData } from "@/lib/app/money-movements-load";
@@ -219,6 +219,26 @@ export function MoneyMovementsView({
     });
   };
 
+  // APP-539 M1: the v1 one-click "Ligar a …" for an income without a project; Desfazer unlinks it again.
+  const onLink = (row: Movement, work: { id: string; title: string }) => {
+    void run({
+      do: async () => {
+        const r = await linkEntryToWork(row.id, work.id);
+        if (!r.ok) throw new ActionRefused(errorText(r.error));
+        router.refresh();
+      },
+      undo: async () => {
+        const r = await linkEntryToWork(row.id, null);
+        if (!r.ok) throw new ActionRefused(errorText(r.error));
+        router.refresh();
+      },
+      message: fill(c.linked, { work: work.title }),
+      errorMessage: c.undoNetwork,
+      undoErrorMessage: c.undoNetwork,
+      focusAfter: findRow(row.id),
+    });
+  };
+
   const periodOptions = [
     { value: "this" as const, label: labels.thisMonth },
     { value: "last" as const, label: labels.lastMonth },
@@ -338,6 +358,8 @@ export function MoneyMovementsView({
                     onDuplicate={() => setDialog({ mode: "copy", row: r })}
                     onMarkPaid={() => onMarkPaid(r)}
                     onRemove={() => onRemove(r)}
+                    suggestion={data.suggestions?.[r.id]}
+                    onLink={(w) => onLink(r, w)}
                   />
                 ))}
               </React.Fragment>
@@ -380,6 +402,8 @@ function MovementRow({
   onDuplicate,
   onMarkPaid,
   onRemove,
+  suggestion,
+  onLink,
 }: {
   row: Movement;
   c: MoneyMovementsCopy;
@@ -392,6 +416,8 @@ function MovementRow({
   onDuplicate: () => void;
   onMarkPaid: () => void;
   onRemove: () => void;
+  suggestion?: { id: string; title: string };
+  onLink: (work: { id: string; title: string }) => void;
 }) {
   const tone = movementTone(row);
   const value = movementValue(row, base);
@@ -446,6 +472,11 @@ function MovementRow({
               {row.kind === "INCOME" && row.status === "PENDING" && (
                 <MenuItem icon={<CheckCircle2 />} onSelect={onMarkPaid}>
                   {c.markPaid}
+                </MenuItem>
+              )}
+              {editable && row.kind === "INCOME" && !row.workId && suggestion && (
+                <MenuItem icon={<Link2 />} onSelect={() => onLink(suggestion)}>
+                  {fill(c.linkTo, { work: suggestion.title })}
                 </MenuItem>
               )}
               {editable && (

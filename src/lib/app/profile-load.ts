@@ -1,6 +1,6 @@
 import { appDb } from "@/lib/app/db";
 import { completeness } from "./profile";
-import type { ProfileData } from "@/components/app/profile-editor";
+import type { ProfileData } from "./profile-v2";
 
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 

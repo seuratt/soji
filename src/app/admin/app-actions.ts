@@ -6,7 +6,7 @@ import { requireAppAdmin } from "@/lib/admin/app-access";
 import { founderRestoreReasons, afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
-import { setAppSetting, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
+import { setAppSetting, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
 
 export async function saveAppSettings(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
@@ -22,6 +22,7 @@ export async function saveAppSettings(fd: FormData) {
     app_packs_enabled: "packsEnabled",
     app_trial_emails_enabled: "trialEmailsEnabled",
     job_prep_enabled: "jobPrepEnabled",
+    gamification_chest_reward: "gamificationChestReward",
   } satisfies Partial<Record<AppSettingKey, string>>;
   await prisma.$transaction(async (tx) => {
     for (const [key, field] of Object.entries(switches)) {
@@ -33,6 +34,9 @@ export async function saveAppSettings(fd: FormData) {
     if (Number.isInteger(cap) && cap >= 0 && cap <= 100_000) await setAppSetting("app_seat_cap", String(cap), tx);
     await setAppSetting("pro_early_days", "0", tx);
     // APP-500: redesign v2 switch and its preview list (only valid values are stored).
+    // APP-554: gamification switch (off by default) and its preview list.
+    if (fd.has("gamification")) await setAppSetting("gamification", parseUiV2Mode(String(fd.get("gamification"))), tx);
+    if (fd.has("gamificationPreview")) await setAppSetting("gamification_preview", parseUiV2Preview(String(fd.get("gamificationPreview"))).join(","), tx);
     await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "APP_SETTINGS_UPDATE" });
   });
   revalidatePath("/admin/app");

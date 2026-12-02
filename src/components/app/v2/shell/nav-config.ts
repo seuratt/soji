@@ -10,7 +10,7 @@ export type Destination = { key: DestinationKey; href: string; match: string[] }
 export function destinations(base: string): Destination[] {
   const p = (s: string) => `${base}/${s}`;
   return [
-    { key: "today", href: base, match: [] },
+    { key: "today", href: base, match: [p("progress")] }, // APP-554: Progresso is reached from Hoje and the top bar
     { key: "jobs", href: p("jobs"), match: [p("matches"), p("scam-check"), p("prepare")] },
     { key: "applications", href: p("applications"), match: [p("calendar"), p("interview")] },
     { key: "money", href: p("finance"), match: [p("platforms"), p("work"), p("vault"), p("report"), p("year"), p("calculator"), p("payouts")] },

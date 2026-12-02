@@ -10,8 +10,8 @@ export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
 /** New App identities: registration, social sign-up, trial, waitlist and invitations for people without App access. */
 export const APP_ADMISSIONS_KEY = "app_admissions_open";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -62,6 +62,14 @@ export type AppSettings = {
   uiV2: UiV2Mode;
   /** Lower-case e-mails allowed to see v2 while `uiV2` is "preview". */
   uiV2Preview: string[];
+  /**
+   * APP-554 · gamification (streak, weekly goal, XP, missions, Progresso). Same modes as `uiV2`: off (default, the App looks
+   * exactly as before), preview (only the e-mails in `gamificationPreview`), on (everyone on v2).
+   */
+  gamification: UiV2Mode;
+  gamificationPreview: string[];
+  /** APP-554 · the full-week chest grants 1 extra AI preparation. Off by default (billing and AI are not live). */
+  gamificationChestReward: boolean;
 };
 
 export type UiV2Mode = "off" | "preview" | "on";
@@ -98,6 +106,9 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     jobPrepEnabled: get("job_prep_enabled") === "true",
     uiV2: parseUiV2Mode(get("app_v2")),
     uiV2Preview: parseUiV2Preview(get("app_v2_preview")),
+    gamification: parseUiV2Mode(get("gamification")),
+    gamificationPreview: parseUiV2Preview(get("gamification_preview")),
+    gamificationChestReward: get("gamification_chest_reward") === "true",
   };
 }
 

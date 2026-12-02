@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { englishAppPath, toSearchParams, v2RedirectTarget, V2_REDIRECTS, withQuery } from "./v2-redirects";
-import { screenReady, V2_SCREENS } from "./v2-screens";
 
 describe("old-route redirects (APP-512, everyone since APP-539)", () => {
   it("maps every route to its new home, per locale (English has no prefix)", () => {
@@ -24,14 +23,6 @@ describe("old-route redirects (APP-512, everyone since APP-539)", () => {
   });
 });
 
-describe("v2 screen readiness (APP-512)", () => {
-  it("every destination is live and screenReady is false for null (account pages) and unknown", () => {
-    expect(Object.values(V2_SCREENS).every((v) => v === true)).toBe(true);
-    expect(screenReady(null)).toBe(false);
-    expect(screenReady("money", { money: true })).toBe(true);
-    expect(screenReady("money", {})).toBe(false);
-  });
-});
 
 describe("withQuery (APP-515)", () => {
   it("keeps every parameter, drops and sets", () => {

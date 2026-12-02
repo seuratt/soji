@@ -7,8 +7,9 @@ import { cn } from "@/lib/utils";
  *
  * Decorative by default (`aria-hidden`), because the row or heading beside it already says the number. Pass `label`
  * only when the ring stands alone: it then becomes `role="img"` with that name.
+ * APP-554: `text` replaces the percentage inside (the weekly goal shows "3/5").
  */
-export function ProgressRing({ value, size = "md", label, className }: { value: number; size?: "md" | "lg"; label?: string; className?: string }) {
+export function ProgressRing({ value, size = "md", label, text, className }: { value: number; size?: "md" | "lg"; label?: string; text?: string; className?: string }) {
   const pct = progressRingValue(value);
   return (
     <span
@@ -17,7 +18,7 @@ export function ProgressRing({ value, size = "md", label, className }: { value: 
       data-slot="v2-progress-ring"
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
-      <span className="v2-ring-value num">{pct}%</span>
+      <span className="v2-ring-value num">{text ?? `${pct}%`}</span>
     </span>
   );
 }

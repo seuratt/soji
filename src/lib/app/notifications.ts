@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { appDb } from "@/lib/app/db";
 
 /** In-app notifications (bell, DS8, APP-025). Kinds are fixed so the UI can pick an icon. */
-export const NOTIFICATION_KINDS = ["MM_READY", "REMINDER", "NEW_JOBS", "BILLING", "SYSTEM", "CV_AI_READY", "SUPPORT_REPLY", "JOB_PREP_READY"] as const;
+export const NOTIFICATION_KINDS = ["MM_READY", "REMINDER", "NEW_JOBS", "BILLING", "SYSTEM", "CV_AI_READY", "SUPPORT_REPLY", "JOB_PREP_READY", "STREAK"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Keep the table small: an account never has more than this many notifications (oldest go first). */

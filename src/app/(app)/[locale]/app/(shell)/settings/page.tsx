@@ -10,6 +10,8 @@ import { SettingsScreen } from "@/components/app/v2/screens/settings/settings-sc
 import { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { hasJobPrepConsent } from "@/lib/app/job-prep/core";
 import { SECONDARY_V2_COPY } from "@/lib/app/copy-secondary-v2";
+import { gameSwitchOn } from "@/lib/app/gamification/service";
+import { appDb } from "@/lib/app/db";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +46,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ local
       basePathFor={{ en: appPath("en"), pt: appPath("pt"), es: appPath("es") }}
       proFeatures={ent.paid}
       publicProfile={pp ? { initial: publicInitial, siteBase: SITE_URL } : null}
+      game={
+        (await gameSwitchOn(account))
+          ? await appDb()
+              .proGameState.findUnique({ where: { accountId: account.id }, select: { hidden: true, sound: true, reminderHour: true } })
+              .then((st) => ({ prefs: { hidden: st?.hidden ?? false, sound: st?.sound ?? false, reminderHour: st?.reminderHour ?? null }, locale: l }))
+          : null
+      }
       aiConsent={
         ent.paid || hasJobPrepConsent(account)
           ? { at: hasJobPrepConsent(account) ? account.jobPrepConsentAt!.toISOString() : null, t: APPLY_V2_COPY[l].consent, locale: l }

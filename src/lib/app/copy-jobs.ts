@@ -176,7 +176,7 @@ type C = {
       missing: string;
       newTab: string;
     };
-    /** APP-518 · compare jobs: floating bar and dialog. "Verificar uma proposta" in the page ⋯ (the v1 tab leaves with V2_SCREENS.jobs). */
+    /** APP-518 · compare jobs: floating bar and dialog. "Verificar uma proposta" in the page ⋯. */
     scamCheck: string;
     compareUi: {
       bar: string;

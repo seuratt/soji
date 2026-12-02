@@ -14,6 +14,12 @@ import { getWorldRole, parseWorldRowSlug, worldRowSlug } from "@/lib/app/world-f
 import { signUndo, verifyUndo } from "@/lib/app/undo-token";
 import { accountToday, eventDateError } from "@/lib/app/date-guards";
 import { eventParts } from "@/lib/app/application-event";
+import { gameOnMove, gameRestoreRows, gameRevokeApp, gameRevokeBySrc, type GameRows } from "@/lib/app/gamification/service";
+
+/** APP-554 · game hook after a board move; never fails the action. */
+async function gameMove(g: GameCtx, app: Parameters<typeof gameOnMove>[1], from: string | null, to: string, eventId: string) {
+  await gameOnMove(g, app, from, to, eventId).catch((e) => console.error("[game] move hook", e instanceof Error ? e.message : e));
+}
 
 /**
  * Applications board actions (APP-070). Every action: signed in + `applications:edit` (paid plans) + the row belongs to the account.
@@ -29,10 +35,18 @@ export type CreateResult = { ok: true; id?: string; created: boolean; status: Ap
 const activeApplications = (accountId: string) =>
   appDb().proApplication.count({ where: { accountId, status: { notIn: CLOSED_APPLICATION_STATUSES } } });
 
-async function guard(): Promise<{ accountId: string; paid: boolean; timezone: string | null } | ActionResult> {
+type GameCtx = { account: { id: string; email: string; timezone: string | null; plan: string; stripeSubId: string | null }; granted: boolean };
+async function guard(): Promise<{ accountId: string; paid: boolean; timezone: string | null; game: GameCtx } | ActionResult> {
   try {
     const { account, ent } = await requireFeature("applications", "edit");
-    return { accountId: account.id, paid: ent.paid, timezone: (account as { timezone?: string | null }).timezone ?? null };
+    const a = account as { id: string; email: string; timezone?: string | null; plan: string; stripeSubId?: string | null };
+    return {
+      accountId: account.id,
+      paid: ent.paid,
+      timezone: a.timezone ?? null,
+      // APP-554: what the game hooks need (they run only while the gamification switch is on).
+      game: { account: { id: a.id, email: a.email, timezone: a.timezone ?? null, plan: a.plan, stripeSubId: a.stripeSubId ?? null }, granted: ent.granted },
+    };
   } catch (e) {
     if (e instanceof AppAccessError) return { ok: false, error: e.reason };
     throw e;
@@ -133,7 +147,7 @@ export async function createApplication(input: {
       cvVersionId,
     },
   });
-  await appDb().proApplicationEvent.create({ data: { applicationId: row.id, from: null, to: status } });
+  const created = await appDb().proApplicationEvent.create({ data: { applicationId: row.id, from: null, to: status } });
   // Idempotency without a schema change (APP-517 QA I4): two simultaneous requests for the same job can both pass the
   // findFirst above. After creating, the oldest row for this job wins; a younger duplicate (this one) is removed and the
   // call answers like "it already existed".
@@ -145,6 +159,7 @@ export async function createApplication(input: {
       return already(keep as { id: string; status: string }, status);
     }
   }
+  await gameMove(g.game, row, null, status, created.id);
   revalidatePath("/[locale]/app", "layout");
   return { ok: true, id: row.id, created: true, status };
 }
@@ -167,10 +182,11 @@ export async function changeStatus(id: string, to: string): Promise<ActionResult
   if (!row) return { ok: false, error: "not_found" };
   const patch = statusPatch(row, to, new Date());
   if (!patch) return { ok: true, id };
-  await appDb().$transaction([
+  const [, ev] = await appDb().$transaction([
     appDb().proApplication.update({ where: { id }, data: patch }),
     appDb().proApplicationEvent.create({ data: { applicationId: id, from: row.status, to } }),
   ]);
+  await gameMove(g.game, row, row.status, to, (ev as { id: string }).id);
   // Hired (spec 2026-11-12 §5): the first move to WORKING opens a "work" for it, so incomes can be linked.
   if (to === "WORKING" && !(await appDb().proWork.findFirst({ where: { accountId: g.accountId, applicationId: id }, select: { id: true } }))) {
     await appDb().proWork.create({
@@ -233,7 +249,10 @@ export async function deleteApplication(id: string): Promise<ActionResult> {
   if (isErr(g)) return g;
   const row = await own(g.accountId, id);
   if (!row) return { ok: false, error: "not_found" };
+  const evIds = (await appDb().proApplicationEvent.findMany({ where: { applicationId: id }, select: { id: true } })).map((e) => e.id);
   await appDb().$transaction([appDb().proApplicationEvent.deleteMany({ where: { applicationId: id } }), appDb().proApplication.delete({ where: { id } })]);
+  // APP-554 R2-I2: deleting reverses what the application gave (milestones already shown stay).
+  await gameRevokeApp(g.accountId, id, evIds).catch(() => []);
   return done();
 }
 
@@ -323,6 +342,7 @@ export async function moveApplication(id: string, to: string): Promise<UndoableR
     });
     workId = work.id;
   }
+  await gameMove(g.game, row, row.status, to, (event as { id: string }).id);
   const prev: MovePrev = { status: row.status, appliedAt: iso(row.appliedAt), lastChangeAt: row.lastChangeAt.toISOString(), remindAt: iso(row.remindAt), remindSentAt: iso(row.remindSentAt) };
   const undo = signUndo<MoveUndo>("app-move", g.accountId, { id, to, prev, eventId: (event as { id: string }).id, workId });
   revalidatePath("/[locale]/app", "layout");
@@ -349,6 +369,8 @@ export async function undoMove(token: string): Promise<ActionResult> {
     }),
     appDb().proApplicationEvent.deleteMany({ where: { id: u.eventId, applicationId: u.id } }),
   ]);
+  // APP-554: the XP that move gave goes with it.
+  await gameRevokeBySrc(g.accountId, u.eventId).catch(() => undefined);
   // The work opened by that move goes too, unless money or hours were already logged against it.
   if (u.workId) {
     const [entries, sessions] = await Promise.all([
@@ -381,7 +403,7 @@ type RowSnapshot = {
   preparedMessage: string | null;
   preparedRate: unknown;
 };
-type DeleteUndo = { row: RowSnapshot; events: { id: string; from: string | null; to: string; at: string }[] };
+type DeleteUndo = { row: RowSnapshot; events: { id: string; from: string | null; to: string; at: string }[]; game?: GameRows };
 
 /** Delete an application and its history (APP-519); the answer's undo token holds both for restoreApplication. */
 export async function removeApplication(id: string): Promise<UndoableResult> {
@@ -391,6 +413,8 @@ export async function removeApplication(id: string): Promise<UndoableResult> {
   if (!row) return { ok: false, error: "not_found" };
   const events = await appDb().proApplicationEvent.findMany({ where: { applicationId: id }, orderBy: { at: "asc" } });
   await appDb().$transaction([appDb().proApplicationEvent.deleteMany({ where: { applicationId: id } }), appDb().proApplication.delete({ where: { id } })]);
+  // APP-554 R2-I2: what the application gave goes with it; the undo token keeps it for "Desfazer".
+  const game = await gameRevokeApp(g.accountId, id, events.map((e) => e.id)).catch(() => [] as GameRows);
   const snap: RowSnapshot = {
     id: row.id,
     jobSlug: row.jobSlug,
@@ -412,7 +436,7 @@ export async function removeApplication(id: string): Promise<UndoableResult> {
     preparedMessage: row.preparedMessage,
     preparedRate: row.preparedRate ?? null,
   };
-  const undo = signUndo<DeleteUndo>("app-delete", g.accountId, { row: snap, events: events.map((e) => ({ id: e.id, from: e.from, to: e.to, at: e.at.toISOString() })) });
+  const undo = signUndo<DeleteUndo>("app-delete", g.accountId, { row: snap, events: events.map((e) => ({ id: e.id, from: e.from, to: e.to, at: e.at.toISOString() })), game });
   revalidatePath("/[locale]/app", "layout");
   return { ok: true, undo };
 }
@@ -463,6 +487,7 @@ export async function restoreApplication(token: string): Promise<RestoreResult> 
     }),
     appDb().proApplicationEvent.createMany({ data: u.events.map((e) => ({ id: e.id, applicationId: r.id, from: e.from, to: e.to, at: date(e.at) ?? new Date() })) }),
   ]);
+  if (u.game?.length) await gameRestoreRows(g.accountId, u.game, g.game).catch(() => undefined);
   return done(r.id);
 }
 

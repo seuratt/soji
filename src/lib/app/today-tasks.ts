@@ -46,6 +46,8 @@ export type TodayTask = {
   href?: string;
   /** APP-552 · `applyLater` rows: the application, for the row's "Candidatei-me" / "Já não quero" (undoable). */
   applyLater?: { appId: string; applied: string; drop: string; appliedToast: string; dropToast: string; undone: string; error: string };
+  /** APP-554 · `followup` rows while the game is visible: "Fiz follow-up" (a quality action, undoable). */
+  followup?: { appId: string; action: string; done: string; undone: string; error: string; notDue: string };
 };
 
 export function sortTasks(tasks: TodayTask[]): TodayTask[] {

@@ -1,5 +1,7 @@
 "use server";
 
+import { gameMilestone } from "@/lib/app/gamification/service";
+
 import { accountTransaction } from "@/lib/app/account-transaction";
 import { appDb } from "@/lib/app/db";
 import { revalidatePath } from "next/cache";
@@ -51,6 +53,8 @@ async function guard() {
     throw e;
   }
 }
+/** APP-554: "Primeiro pagamento" milestone (only with the game on; never fails the save). */
+const paidMilestone = (a: { id: string; email: string; timezone: string }) => gameMilestone(a, ["first-payment"]).catch(() => undefined);
 const done = (r: Omit<Extract<FinResult, { ok: true }>, "ok"> = {}): FinResult => {
   revalidatePath("/[locale]/app/finance", "page");
   return { ok: true, ...r };
@@ -94,6 +98,7 @@ export async function addEntry(input: EntryInput): Promise<FinResult> {
   if (dateError) return { ok: false, error: dateError };
   p.data.workId = await ownWork(a.id, p.data.workId);
   const row = await appDb().finEntry.create({ data: await toRow(a.id, a.financeCurrency, p.data) });
+  if (p.data.kind === "INCOME" && p.data.status === "PAID") await paidMilestone(a);
   return done({ id: row.id });
 }
 
@@ -118,6 +123,7 @@ export async function updateEntry(id: string, input: EntryInput): Promise<FinRes
     const sameGroup=entry.platform===data.platform && entry.currency===data.currency && data.status==="PAID" && data.kind==="INCOME";
     await tx.finEntry.update({where:{id},data:{...data,earningPeriod:sameGroup?entry.earningPeriod:null}});return true;
   });
+  if (changed && p.data.kind === "INCOME" && p.data.status === "PAID") await paidMilestone(a);
   return changed?done({id}):{ok:false,error:"invalid"};
 }
 
@@ -142,6 +148,7 @@ export async function markPaid(id: string): Promise<FinResult> {
     data.amountBaseCents = fx == null ? null : Math.round(old.amountCents * fx);
   }
   await appDb().finEntry.update({ where: { id }, data });
+  await paidMilestone(a);
   const undo = signUndo<PaidUndo>("fin-paid", a.id, {
     id,
     status: old.status,

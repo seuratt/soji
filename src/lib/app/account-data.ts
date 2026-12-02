@@ -61,6 +61,10 @@ export const ACCOUNT_TABLES = [
   "serviceMessage",
   "supportIncidentNotice",
   "subscriptionChange",
+  // APP-554 · gamification state and ledger.
+  "proGameState",
+  "proGameEvent",
+  "proGameDaily",
   // Site table (MySQL): Tech & Startups clicks, exported and deleted with the account.
   "techJobApply",
 ] as const;
@@ -150,6 +154,12 @@ export async function exportAccount(accountId: string) {
     items.push(item);
     itemsByMatch.set(weeklyMatchId, items);
   }
+  // APP-554 · gamification: the person's choices and the ledger of views, follow-ups and measurement days.
+  const [gameState, gameEvents, gameDays] = await Promise.all([
+    appDb().proGameState.findUnique({ where: { accountId } }),
+    appDb().proGameEvent.findMany({ where: { accountId }, select: { kind: true, ref: true, day: true, xp: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
+    appDb().proGameDaily.findMany({ where: { accountId }, orderBy: { day: "asc" } }),
+  ]);
   const strip = <T extends Record<string, unknown>>(rows: T[]) => rows.map(({ accountId: _a, ...r }) => r);
   return {
     exportedAt: new Date().toISOString(),
@@ -192,6 +202,7 @@ export async function exportAccount(accountId: string) {
     subscriptionChanges,
     trialNotices,
     hourSessions: strip(sessions),
+    progress: { state: gameState ? strip([gameState])[0] : null, events: gameEvents, days: strip(gameDays) },
   };
 }
 
@@ -270,6 +281,9 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.serviceMessage.deleteMany({ where: { accountId } }),
     client.supportIncidentNotice.deleteMany({ where: { accountId } }),
     client.subscriptionChange.deleteMany({ where: { accountId } }),
+    client.proGameState.deleteMany({ where: { accountId } }),
+    client.proGameEvent.deleteMany({ where: { accountId } }),
+    client.proGameDaily.deleteMany({ where: { accountId } }),
     // The founder-list row is its own sign-up (by e-mail): only the link to this account goes.
     client.proWaitlist.updateMany({ where: { OR: [{ accountId }, { linkAccountId: accountId }] }, data: { accountId: null, linkAccountId: null, linkTokenHash: null, linkTokenAt: null } }),
     // Same anonymisation as the Academy's deleteAccount (certificates stay valid without a name).

@@ -23,7 +23,7 @@ import { sendOwnerAlert } from "@/lib/cv/emails";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
-import { JOB_PREP_COUNTED, MAX_ATTEMPTS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, prepKind, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
+import { JOB_PREP_COUNTED, MAX_ATTEMPTS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, jobPrepConfigured } from "./ai";
 
 /**
@@ -39,11 +39,38 @@ export type JobPrepError = "disabled" | "quota" | "not_found" | "not_eligible" |
 
 /** Allowance for the panel: how many are left and the limit (trial: total of the free week; paid: this week). */
 export async function jobPrepUsage(accountId: string, ent: Entitlement, now: Date) {
-  const [week, total] = await Promise.all([
+  const [week, total, extra] = await Promise.all([
     appDb().jobPrep.count({ where: { accountId, weekOf: asDate(quotaWeek(now)), status: { in: JOB_PREP_COUNTED } } }),
     appDb().jobPrep.count({ where: { accountId, status: { in: JOB_PREP_COUNTED } } }),
+    extraPrepCredits(accountId),
   ]);
-  return { ...jobPrepAllowance({ paid: ent.paid, trial: ent.trialLimited }, { week, trial: total }), trial: ent.trialLimited };
+  return { ...jobPrepAllowance({ paid: ent.paid, trial: ent.trialLimited }, { week, trial: total }, extra), trial: ent.trialLimited };
+}
+
+/**
+ * APP-554 G7: extra AI preparations left from the full-week reward (ProCredit JOB_PREP: +1 granted, -1 used). 0 while
+ * the reward switch (`gamification_chest_reward`) is off, so nothing changes until it is turned on.
+ */
+export async function extraPrepCredits(accountId: string, db: Pick<Prisma.TransactionClient, "proCredit" | "jobPrep"> = appDb()): Promise<number> {
+  if (!(await getAppSettings()).gamificationChestReward) return 0;
+  const [granted, spent] = await Promise.all([
+    db.proCredit.aggregate({ where: { accountId, kind: "JOB_PREP", qty: { gt: 0 } }, _sum: { qty: true } }),
+    db.proCredit.findMany({ where: { accountId, kind: "JOB_PREP", qty: { lt: 0 } }, select: { ref: true, qty: true } }),
+  ]);
+  // R2-I6: a spend only counts while its preparation counts (QUEUED/RUNNING/READY). A FAILED preparation gives the credit
+  // back, the same rule as the weekly quota ("Não contou para o teu limite").
+  const refs = spent.map((x) => x.ref).filter((x): x is string => !!x);
+  const counted = refs.length ? await db.jobPrep.findMany({ where: { id: { in: refs }, status: { in: JOB_PREP_COUNTED } }, select: { id: true, weekOf: true } }) : [];
+  // R3-M4: a credit is only "used" while that week really went past the quota. If a quota preparation of the same week
+  // fails later, the freed slot covers the credit preparation and the credit comes back.
+  const perWeek = new Map<string, number>();
+  for (const c of counted) perWeek.set(c.weekOf.toISOString().slice(0, 10), (perWeek.get(c.weekOf.toISOString().slice(0, 10)) ?? 0) + 1);
+  let used = 0;
+  for (const [week, spends] of perWeek) {
+    const total = await db.jobPrep.count({ where: { accountId, weekOf: new Date(`${week}T00:00:00Z`), status: { in: JOB_PREP_COUNTED } } });
+    used += Math.min(spends, Math.max(0, total - JOB_PREPS_PER_WEEK));
+  }
+  return Math.max(0, (granted._sum.qty ?? 0) - used);
 }
 
 type JobSource = { title: string; company: string; text: string; tech: boolean; externalUrl: string | null; elig: ReturnType<typeof canApply> | null };
@@ -135,7 +162,10 @@ export async function requestJobPrep(
       tx.jobPrep.count({ where: { accountId: account.id, weekOf, status: { in: JOB_PREP_COUNTED } } }),
       tx.jobPrep.count({ where: { accountId: account.id, status: { in: JOB_PREP_COUNTED } } }),
     ]);
-    if (jobPrepAllowance({ paid: ent.paid, trial: ent.trialLimited }, { week, trial: total }).left <= 0) return { ok: false as const, error: "quota" as const };
+    const extra = await extraPrepCredits(account.id, tx);
+    const plan = { paid: ent.paid, trial: ent.trialLimited };
+    if (jobPrepAllowance(plan, { week, trial: total }, extra).left <= 0) return { ok: false as const, error: "quota" as const };
+    const useCredit = spendsExtra(plan, { week, trial: total }, extra);
 
     // The role goes on the board as Saved right away, so the person finds it there while it is being prepared.
     let app = await tx.proApplication.findFirst({ where: { accountId: account.id, jobSlug: input.jobRef }, orderBy: { createdAt: "asc" } });
@@ -148,6 +178,8 @@ export async function requestJobPrep(
     const row = await tx.jobPrep.create({
       data: { accountId: account.id, jobRef: input.jobRef, jobTitle: job.title.slice(0, 300), company: job.company.slice(0, 160), versionId: version!.id, note, status: "QUEUED", kind: kind === "MESSAGE" ? "MESSAGE" : null, weekOf, applicationId: app.id },
     });
+    // APP-554 G7: past the weekly quota, the preparation spends one extra credit (logged as -1 with the preparation id).
+    if (useCredit) await tx.proCredit.create({ data: { accountId: account.id, kind: "JOB_PREP", qty: -1, ref: row.id } });
     return { ok: true as const, id: row.id, existing: false };
   });
 }

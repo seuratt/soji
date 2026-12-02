@@ -1,4 +1,3 @@
-import { getAppSettings } from "@/lib/app/settings";
 import { redirect } from "next/navigation";
 import { localizedPath } from "@/lib/seo";
 import { headers } from "next/headers";
@@ -18,6 +17,7 @@ import { jobPrepUsage } from "@/lib/app/job-prep/service";
 import { appDb } from "@/lib/app/db";
 import { CLOSED_APPLICATION_STATUSES } from "@/lib/app/entitlements";
 import { AppShellV2, type ShellNote } from "@/components/app/v2/shell/app-shell-v2";
+import { appSettingsCached, gameBar, gameView } from "@/lib/app/gamification/service";
 import { TOOL_FEATURE } from "@/components/app/v2/shell/palette-items";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
@@ -41,7 +41,8 @@ export default async function ShellLayout({ children, params }: { children: Reac
   // APP-145: only people with a ticket linked to an open incident see its public message. Never blocks the page.
   const incident = await incidentBannerFor(account).catch(() => null);
   const dismiss = { pt: "Fechar aviso", es: "Cerrar aviso", en: "Dismiss notice" }[appLocale(locale)];
-  const settings = await getAppSettings();
+  // One AppSetting read per request, shared with the game (APP-554).
+  const settings = await appSettingsCached();
   const hidden = [...((await academyVisible()) ? [] : ["academy"]), ...(settings.interviewEnabled ? [] : ["interview"]), ...(settings.plusEnabled || settings.packsEnabled ? [] : ["human-review"])];
   const banner = incident && <IncidentBanner tone="info" dismissKey={incident.key} dismissLabel={dismiss}>{incident.message}</IncidentBanner>;
 
@@ -90,6 +91,8 @@ export default async function ShellLayout({ children, params }: { children: Reac
       counts={{ applications: active, jobsNew: ent.can("alerts", "view") }}
       tips={{ seen: readUiTips(account.uiTips).seen, accountKey: createHash("sha256").update(account.id).digest("hex").slice(0, 16) }}
       hidden={hidden}
+      // APP-554: flame + XP in the top bar and Progresso in the sidebar (null with the switch off or hidden).
+      game={gameBar(await gameView(account.id, account.email, account.timezone, appPath(locale)).catch(() => null))}
       signOut={appLogout}
     >
       {banner}

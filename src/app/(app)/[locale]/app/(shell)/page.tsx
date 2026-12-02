@@ -1,8 +1,9 @@
 import { currentAccess } from "@/lib/app/entitlements-server";
-import { APP_COPY, appLocale } from "@/lib/app/copy";
+import { APP_COPY, appLocale, appPath } from "@/lib/app/copy";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { TodayScreen } from "@/components/app/v2/screens/today/today-screen";
 import { loadTodayV2 } from "@/lib/app/today-v2";
+import { gameView } from "@/lib/app/gamification/service";
 
 export const dynamic = "force-dynamic";
 
@@ -26,5 +27,8 @@ export default async function AppHome({
   const l = appLocale((await params).locale);
   const { account, ent } = await currentAccess();
   if (!account) return null;
-  return <TodayScreen data={await loadTodayV2(account, ent, l)} jobsCopy={JOBS_COPY[l]} />;
+  // APP-554: missions + weekly ring, from the same cached result as the shell's top bar (once per request, no writes).
+  const game = await gameView(account.id, account.email, account.timezone, appPath(l)).catch(() => null);
+  const data = await loadTodayV2(account, ent, l, undefined, { game });
+  return <TodayScreen data={game ? { ...data, gameLinks: { progress: appPath(l, "/progress"), applications: appPath(l, "/applications"), base: appPath(l) } } : data} jobsCopy={JOBS_COPY[l]} />;
 }

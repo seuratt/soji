@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AiConsentSection } from "./ai-consent";
+import { GameSettingsSection, type GamePrefs } from "./game-settings";
 import type { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { useRouter } from "next/navigation";
 import { Download, ExternalLink, LifeBuoy, Trash2 } from "lucide-react";
@@ -63,6 +64,7 @@ export function SettingsScreen({
   proFeatures,
   publicProfile,
   aiConsent,
+  game,
 }: {
   c: C;
   pp: PP;
@@ -77,6 +79,8 @@ export function SettingsScreen({
   publicProfile: { initial: { on: boolean; slug: string; name: "FULL" | "INITIALS"; index: boolean }; siteBase: string } | null;
   /** APP-552 · AI consent for job preparations (paid plans, or anyone who already gave it). */
   aiConsent?: { at: string | null; t: (typeof APPLY_V2_COPY)["en"]["consent"]; locale: string } | null;
+  /** APP-554 · Progresso e metas (only while the game switch is on). */
+  game?: { prefs: GamePrefs; locale: string } | null;
 }) {
   const router = useRouter();
   const nav = useNavigate();
@@ -198,6 +202,7 @@ export function SettingsScreen({
 
       {publicProfile && <PublicProfileSection pp={pp} v={v} {...publicProfile} />}
 
+      {game && <GameSettingsSection initial={game.prefs} locale={game.locale} />}
       {aiConsent && <AiConsentSection t={aiConsent.t} at={aiConsent.at} locale={aiConsent.locale} />}
 
       <Section title={c.data}>

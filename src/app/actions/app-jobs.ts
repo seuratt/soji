@@ -19,6 +19,7 @@ import { JOBS_NEW_DAYS } from "@/lib/app/jobs-query";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { jobWhere } from "@/lib/app/job-row";
 import { fitReasonTexts } from "@/lib/app/fit-text";
+import { recordJobView } from "@/lib/app/gamification/service";
 import { visaRowText } from "@/lib/app/visa-text";
 
 /**
@@ -55,6 +56,8 @@ export async function jobPanelData(locale: string, slug: string, opts: { prep: b
         })
       : Promise.resolve(null),
     detail ? loadApplyData(account, ent, slug) : Promise.resolve(undefined),
+    // APP-554 · a role seen counts for the daily "see 3 roles" task (only while the game is visible; never fails the panel).
+    detail ? recordJobView(account, slug).catch(() => undefined) : Promise.resolve(undefined),
   ]);
   const visa = detail && parseJobRef(slug)?.source === "world" ? await worldVisaForAccount(account.id, slug).catch(() => null) : undefined;
   const h = detail && profile ? hintTexts(detail, profile, appLocale(locale)) : { texts: [] as string[], level: undefined };

@@ -11,11 +11,11 @@ import { asCompanySizes, asSectors, asSeniority, asTitles, asWorkTypes, levelGap
 import { professionText, scoringProfile } from "./profession-text";
 import { jobWorkTypes, sectorHit, wizardScoringText, workTypeRank } from "./job-work-types";
 import { asMinPay, payBelow } from "./wizard-pay";
-import { fitOrder } from "./for-you-pick";
+import { fitOrder, forYouCandidates } from "./for-you-pick";
 import { readFacts, type EmploymentType, type JobFacts } from "@/lib/jobs/facts";
 import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibility";
 import { profilePrefs } from "./wizard-where";
-import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRows, loadWorldRowsBySlugs, loadWorldRowsState, parseWorldRowSlug, readWorldPage, worldCandidateScope, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_PAID_ROWS, WORLD_POOL, type WorldRow } from "./world-feed";
+import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRowsBySlugs, loadWorldRowsState, parseWorldRowSlug, readWorldPage, worldCandidateScope, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_POOL, type WorldRow } from "./world-feed";
 
 import { passesGuard, roleGuards, type ConceptId } from "./area-concepts";
 import { asAreas } from "./profile-profession";
@@ -26,7 +26,7 @@ import { appCities, appCube, cubeCounts, postingEstimates } from "./world-counts
 import { worldOnVps } from "@/lib/world/store";
 import type { WorldAppFilter, WorldMode } from "./world-feed";
 import type { VisaStatus } from "./visa-status";
-import { dedupeWorld, engineCompat, hasWorldTerms, pointsScore, scoreWorldRow, worldExplain, worldKey, worldTerms, type FitParts, type WorldTerms } from "./world-score";
+import { dedupeWorld, engineCompat, hasWorldTerms, pointsScore, worldExplain, worldKey, worldTerms, type FitParts, type WorldTerms } from "./world-score";
 
 /**
  * V9 QA I4 · Title guards: role types opened only by the profession / areas keep a job only when its title belongs to the
@@ -169,12 +169,73 @@ const TECH_POOL = 1500;
 /** `early`: include SOJI Pro early-access jobs (defaults to `scored`; the wizard scores for the free plan without them, APP-544). */
 /** `world` (APP-549): add the Worldwide hybrid / on-site roles (the v2 App only; the v1 list and the e-mails stay as they were). */
 /** The list's Worldwide read was cut or queued out (round 3 N3-5): the screen shows a notice with "Tentar outra vez". */
-export type JobList = SojiJob[] & { worldBusy?: boolean };
-export async function allJobsForAccount(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean }): Promise<JobList> {
+export type JobList = SojiJob[] & {
+  worldBusy?: boolean;
+  /** 02/12 paging: the scored Worldwide rows beyond the first page stay on the server (cache below). */
+  worldScored?: { total: number; fits: number; next: WorldFitCursor | null };
+};
+/** Where the next page of scored Worldwide rows starts: the last row sent and its position (fallback when it left). */
+export type WorldFitCursor = { slug: string; offset: number };
+export const WORLD_FIT_PAGE = 30;
+
+/**
+ * 02/12 (Lead) · The scored Worldwide rows of a person (fits first, in the list's order), computed with the whole list and
+ * kept 5 minutes per account + answers (the profile's updatedAt and skills are in the key, so a changed answer recomputes).
+ * The list sends the first WORLD_FIT_PAGE; "Ver mais" reads the next pages from here (`moreWorldFits`); the wizard counts the
+ * same set (no truncation).
+ */
+const fitPages = new Map<string, { at: number; rows: SojiJob[] }>();
+/** Tests and profile changes: drop the kept sets (the next "Ver mais" recomputes and continues after its cursor). */
+export const clearWorldFitPages = () => fitPages.clear();
+const FIT_PAGE_TTL_MS = 300_000;
+async function fitPagesKey(accountId: string, locale: string, early: boolean): Promise<string> {
+  const [p, skills] = await Promise.all([
+    appDb().proProfile.findUnique({ where: { accountId }, select: { updatedAt: true } }),
+    appDb().proSkill.findMany({ where: { accountId }, select: { name: true }, orderBy: { name: "asc" } }),
+  ]);
+  return JSON.stringify([accountId, locale, early, p?.updatedAt?.toISOString() ?? null, skills.map((x) => x.name)]);
+}
+
+/**
+ * `worldPage`: send only the first page of scored Worldwide rows (the list); without it every row is returned (the wizard,
+ * the alerts). Unscored Worldwide rows (the newest, filling a short list) are always sent.
+ */
+export async function allJobsForAccount(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean; worldPage?: boolean }): Promise<JobList> {
   let worldBusy = false;
   const list = await allJobsInner(accountId, locale, opts, (v) => (worldBusy = v));
-  return Object.assign(list, { worldBusy });
+  if (!opts.world || !opts.scored) return Object.assign(list, { worldBusy });
+  const scoredWorld = list.filter((j) => j.source === "world" && j.score != null);
+  const key = await fitPagesKey(accountId, locale, opts.early ?? opts.scored);
+  if (fitPages.size > 500) fitPages.clear();
+  fitPages.set(key, { at: Date.now(), rows: scoredWorld });
+  const fits = forYouCandidates(scoredWorld).length;
+  if (!opts.worldPage || scoredWorld.length <= WORLD_FIT_PAGE) return Object.assign(list, { worldBusy, worldScored: { total: scoredWorld.length, fits, next: null } });
+  const keep = new Set(scoredWorld.slice(0, WORLD_FIT_PAGE).map((j) => j.slug));
+  const sent = list.filter((j) => !(j.source === "world" && j.score != null) || keep.has(j.slug));
+  const last = scoredWorld[WORLD_FIT_PAGE - 1];
+  return Object.assign(sent, { worldBusy, worldScored: { total: scoredWorld.length, fits, next: { slug: last.slug, offset: WORLD_FIT_PAGE } } });
 }
+
+/**
+ * The next page of scored Worldwide rows after `cursor`, from the 5-minute set; when it expired (or the answers changed) the
+ * set is computed again and the page continues after the cursor's row (or at its offset if that row left). Never repeats a
+ * row the cursor passed, never skips one that stayed.
+ */
+export async function moreWorldFits(accountId: string, locale: string, opts: { early: boolean; cursor: WorldFitCursor }): Promise<{ rows: SojiJob[]; next: WorldFitCursor | null; fits: number; total: number }> {
+  const key = await fitPagesKey(accountId, locale, opts.early);
+  let hit = fitPages.get(key);
+  if (!hit || Date.now() - hit.at > FIT_PAGE_TTL_MS) {
+    await allJobsForAccount(accountId, locale, { scored: true, early: opts.early, world: true });
+    hit = fitPages.get(key);
+  }
+  const rows = hit?.rows ?? [];
+  const at = rows.findIndex((j) => j.slug === opts.cursor.slug);
+  const from = at >= 0 ? at + 1 : Math.min(Math.max(0, opts.cursor.offset), rows.length);
+  const page = rows.slice(from, from + WORLD_FIT_PAGE);
+  const end = from + page.length;
+  return { rows: page, next: end < rows.length && page.length ? { slug: page[page.length - 1].slug, offset: end } : null, fits: forYouCandidates(rows).length, total: rows.length };
+}
+
 async function allJobsInner(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean }, setBusy: (v: boolean) => void): Promise<SojiJob[]> {
   let worldBusy = false;
   const done = <T,>(v: T): T => (setBusy(worldBusy), v);
@@ -331,26 +392,17 @@ async function allJobsInner(accountId: string, locale: string, opts: { scored: b
     // profession, titles, areas, roles and skills; the candidates are read in the database by those words (not the
     // newest WORLD_POOL roles of any kind). The newest roles of the scope fill the list after the fits, unscored.
     const scorable = !!terms && hasWorldTerms(terms);
-    const [cands, newest] = await Promise.all([
-      scorable ? worldCandidatePool(scope, terms!) : Promise.resolve([] as WorldRow[]),
+    const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
+    const [unique, newest] = await Promise.all([
+      scorable ? worldPoolFits(scope, terms!, excluded) : Promise.resolve([] as { w: WorldRow; score: number; parts: FitParts }[]),
       loadWorldRowsState({ countries: scope.countries, modes: scope.modes, take: WORLD_FREE_ROWS }).then((w) => {
         worldBusy = w.slow;
         return w.rows;
       }),
     ]);
-    const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
-    const fits = scorable
-      ? cands
-          .filter((w) => !excluded.some((x) => w.company.toLowerCase().includes(x)))
-          .map((w) => {
-            const e = worldExplain(w, terms!);
-            return { w, score: pointsScore(e.pts), parts: e.parts };
-          })
-          .filter((x): x is { w: WorldRow; score: number; parts: FitParts } => x.score !== null)
-          .sort((a, b) => b.score - a.score || b.w.createdAt.localeCompare(a.w.createdAt))
-      : [];
-    const unique = dedupeWorld(fits);
-    const picked: { w: WorldRow; score: number | null; parts?: FitParts }[] = unique.slice(0, WORLD_PAID_ROWS);
+    // 02/12 (Lead): every Worldwide fit is in the list (no 80 cap): the list's fits after the per-row rules (level,
+    // languages, visa-softened eligibility) are what the wizard counts. The newest roles only fill a short list.
+    const picked: { w: WorldRow; score: number | null; parts?: FitParts }[] = [...unique];
     const seen = new Set(picked.map((x) => x.w.id));
     const seenKey = new Set(picked.map((x) => worldKey(x.w)));
     for (const w of newest) {
@@ -442,10 +494,45 @@ export function withNotFit<T extends { matched: boolean; score: number | null; t
  * the secondary areas' and skills' words, so a broad area ("software") never crowds the person's own roles out of the
  * WORLD_POOL newest. Deduplicated, profession pool first.
  */
+/**
+ * 02/12 · The Worldwide fits of a person, from ONE place: the candidate pool scored with world-score, without the excluded
+ * platforms, one per role (dedupeWorld), best first. The Vagas list carries them all and the wizard counts the list's fits (product
+ * rule: the wizard count equals the fits Vagas can show).
+ */
+type PoolFit = { w: WorldRow; score: number; parts: FitParts };
+/** Kept 5 minutes per scope + scoring terms + excluded platforms: a changed answer changes the key (no stale count). */
+const poolFitCache = new Map<string, { at: number; v: Promise<PoolFit[]> }>();
+export const POOL_FIT_TTL_MS = 300_000;
+function worldPoolFits(scope: ReturnType<typeof worldCandidateScope>, terms: WorldTerms, excluded: string[]): Promise<PoolFit[]> {
+  const key = JSON.stringify([scope, terms, excluded]);
+  const hit = poolFitCache.get(key);
+  if (hit && Date.now() - hit.at < POOL_FIT_TTL_MS) return hit.v;
+  const v = computePoolFits(scope, terms, excluded).catch((e) => {
+    poolFitCache.delete(key);
+    throw e;
+  });
+  if (poolFitCache.size > 300) poolFitCache.clear();
+  poolFitCache.set(key, { at: Date.now(), v });
+  return v;
+}
+async function computePoolFits(scope: ReturnType<typeof worldCandidateScope>, terms: WorldTerms, excluded: string[]): Promise<PoolFit[]> {
+  const cands = await worldCandidatePool(scope, terms);
+  return dedupeWorld(
+    cands
+      .filter((w) => !excluded.some((x) => w.company.toLowerCase().includes(x)))
+      .map((w) => {
+        const e = worldExplain(w, terms);
+        return { w, score: pointsScore(e.pts), parts: e.parts };
+      })
+      .filter((x): x is { w: WorldRow; score: number; parts: FitParts } => x.score !== null)
+      .sort((a, b) => b.score - a.score || b.w.createdAt.localeCompare(a.w.createdAt)),
+  );
+}
+
 async function worldCandidatePool(scope: ReturnType<typeof worldCandidateScope>, t: WorldTerms): Promise<WorldRow[]> {
   const [own, more] = await Promise.all([
     t.keywords.length ? loadWorldCandidates(scope, t.keywords, [], WORLD_POOL) : Promise.resolve([] as WorldRow[]),
-    t.areaKeywords.length || t.skillKeywords.length ? loadWorldCandidates(scope, t.areaKeywords, t.skillKeywords, WORLD_POOL) : Promise.resolve([] as WorldRow[]),
+    t.areaKeywords.length || t.skillKeywords.length || t.roleKeywords.length ? loadWorldCandidates(scope, [...t.areaKeywords, ...t.roleKeywords], t.skillKeywords, WORLD_POOL) : Promise.resolve([] as WorldRow[]),
   ]);
   const seen = new Set<string>();
   return [...own, ...more].filter((w) => (seen.has(w.id) ? false : (seen.add(w.id), true)));
@@ -620,73 +707,6 @@ export async function worldTotalForAccount(accountId: string, scored: boolean, o
   return { total: n, atLeast, mixed: ctx.mixed };
 }
 
-/** Rows read per batch and in all by `worldFitsForWizard` (the scope of a whole country fits; beyond, the count is "at least"). */
-export const WORLD_WIZARD_BATCH = 2000;
-export const WORLD_WIZARD_MAX = 20000;
-
-/**
- * QA I3 · The wizard's real count of Worldwide fits, not capped by the list's WORLD_PAID_ROWS: every role in the
- * person's scope (up to WORLD_WIZARD_MAX, newest first) is scored with the same rules as the list, in batches, and split
- * by kind of work: fits (they can apply) and roles that would fit with another visa or country. Fits need scoring by
- * the CV and roles, so a plain database COUNT cannot give them; the reads use the candidate index (keyset batches).
- */
-export async function worldFitsForWizard(accountId: string): Promise<{ fits: number; byKind: Map<WorkType, { count: number; elsewhere: number }>; capped: boolean }> {
-  const byKind = new Map<WorkType, { count: number; elsewhere: number }>();
-  const empty = { fits: 0, byKind, capped: false };
-  const ctx = await worldContext(accountId, true);
-  if (ctx.scope.skip || !ctx.p) return empty;
-  // V9 QA I1: same Worldwide scoring as the list (world-score), from the profession, titles, areas, roles and skills.
-  const skills = await appDb().proSkill.findMany({ where: { accountId }, select: { name: true } });
-  const p = ctx.p;
-  const terms = worldTerms(scoringProfile(p), skills.map((s) => s.name));
-  if (!hasWorldTerms(terms)) return empty;
-  const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
-  const counted = new Set<string>();
-  let after: string | null = null;
-  let read = 0;
-  let fits = 0;
-  let capped = false;
-  for (;;) {
-    const batch = await loadWorldRows({ countries: ctx.scope.countries, modes: ctx.scope.modes, take: WORLD_WIZARD_BATCH, after });
-    if (!batch.length) break;
-    read += batch.length;
-    const scored = batch
-      .filter((w) => !excluded.some((x) => w.company.toLowerCase().includes(x)))
-      .map((w) => ({ w, score: scoreWorldRow(w, terms) }))
-      .filter((x): x is { w: WorldRow; score: number } => x.score !== null)
-      // Same role for several offices or boards: counted once, like the list (dedupeWorld), across batches.
-      .filter((x) => {
-        const k = worldKey(x.w);
-        if (counted.has(k)) return false;
-        counted.add(k);
-        return true;
-      });
-    // APP-551: a title far from the person's level is not a fit (same rule as the list).
-    const rows = withWizard(scored.map((m) => {
-      const row = worldListRow(m.w, ctx, true);
-      return { ...row, score: m.score, matched: !row.levelGap };
-    }), ctx, true);
-    for (const r of rows) {
-      if (!r.matched) continue;
-      const kinds = jobWorkTypes(r) ?? [];
-      const ok = r.fit?.eligible !== false;
-      if (ok) fits++;
-      for (const k of kinds) {
-        const cur = byKind.get(k) ?? { count: 0, elsewhere: 0 };
-        if (ok) cur.count++;
-        else cur.elsewhere++;
-        byKind.set(k, cur);
-      }
-    }
-    if (batch.length < WORLD_WIZARD_BATCH) break;
-    if (read >= WORLD_WIZARD_MAX) {
-      capped = true;
-      break;
-    }
-    after = batch[batch.length - 1].id;
-  }
-  return { fits, byKind, capped };
-}
 
 /** APP-553 · The visa state of one Worldwide role for this account (a link to a role outside the loaded list). */
 export async function worldVisaForAccount(accountId: string, rowSlug: string): Promise<VisaStatus | null> {

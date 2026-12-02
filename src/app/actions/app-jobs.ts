@@ -11,7 +11,7 @@ import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { asEducation, asExperience, asNotice, asSeniority, asStart, equipmentAnswer, profileHints, schedulesAnswer } from "@/lib/app/profile-wizard";
 import { asMinPay, payBelow } from "@/lib/app/wizard-pay";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
-import { kindsOf, moreWorldForAccount, worldCountsForAccount, worldVisaForAccount, worldRowsByRefs, worldTotalForAccount, type SojiJob } from "@/lib/app/jobs-feed";
+import { kindsOf, moreWorldFits as moreWorldFitsFor, type WorldFitCursor, moreWorldForAccount, worldCountsForAccount, worldVisaForAccount, worldRowsByRefs, worldTotalForAccount, type SojiJob } from "@/lib/app/jobs-feed";
 import { parseJobFilters, type FacetCounts } from "@/lib/app/job-filters";
 import { parseJobRef, isJobRef } from "@/lib/app/job-ref";
 import { WORLD_EXCLUDE_MAX } from "@/lib/app/world-feed";
@@ -21,6 +21,7 @@ import { jobWhere } from "@/lib/app/job-row";
 import { fitReasonTexts } from "@/lib/app/fit-text";
 import { recordJobView } from "@/lib/app/gamification/service";
 import { visaRowText } from "@/lib/app/visa-text";
+import { withListTexts } from "@/lib/app/job-list-texts";
 
 /**
  * Everything the v2 job panel needs on open, in ONE server action (APP-517 Lead review): server actions run one after the
@@ -210,4 +211,18 @@ export async function worldFilterCounts(filters: string, q: string, fresh: boole
   const f = parseJobFilters(new URLSearchParams(typeof filters === "string" ? filters.slice(0, 2000) : ""));
   const { counts, cities } = await worldCountsForAccount(account.id, ent.can("alerts", "view"), { q: typeof q === "string" ? q.slice(0, 80) : "", fresh: fresh === true, filters: f });
   return { counts, cities };
+}
+
+/**
+ * 02/12 · The next page of the person's scored Worldwide rows (fits first, the list's order), from the server's 5-minute
+ * set (recomputed when it expired), after `cursor`. Paid plans only (scores).
+ */
+export async function moreWorldFits(locale: string, cursor: WorldFitCursor): Promise<{ rows: SojiJob[]; next: WorldFitCursor | null }> {
+  const { account, ent } = await currentAccess();
+  if (!account || !cursor || typeof cursor.slug !== "string" || cursor.slug.length > 200 || !Number.isInteger(cursor.offset) || cursor.offset < 0) return { rows: [], next: null };
+  const scored = ent.can("alerts", "view");
+  if (!scored) return { rows: [], next: null };
+  const l = appLocale(locale);
+  const { rows, next } = await moreWorldFitsFor(account.id, l, { early: scored, cursor: { slug: cursor.slug, offset: cursor.offset } });
+  return { rows: withListTexts(rows, l, true), next };
 }

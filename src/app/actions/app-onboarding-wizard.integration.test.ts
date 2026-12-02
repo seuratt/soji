@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
  * APP-544/546 · profile wizard actions against the local MySQL (never a remote database):
  * - setWizardProgress: forward only over the step graph, two visible steps at a time, keeps onboardingStep in step;
  * - saveWizardAnswers: validated, partial (absent keys kept);
- * - wizardResult: the count equals forYouCandidates() of the same list Vagas loads (Para ti = its first 10);
+ * - wizardResult: the count equals forYouCandidates() of the same list Vagas loads, Worldwide included (Para ti = its first
+ *   10); the list carries every Worldwide fit (no 80 cap), so the total is reachable (02/12, Lead);
  * - the data export carries the answers and the wizard progress.
  * Run with: SOJI_APPS_MYSQL_TEST=1 npx vitest run src/app/actions/app-onboarding-wizard.integration.test.ts
  */
@@ -23,7 +24,7 @@ vi.mock("@/lib/app/entitlements-server", () => ({
 import { prisma } from "@/lib/prisma";
 import { saveWizardAnswers, setWizardProgress, wizardResult } from "./app-onboarding";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
-import { allJobsForAccount } from "@/lib/app/jobs-feed";
+import { allJobsForAccount, clearWorldFitPages, moreWorldFits, WORLD_FIT_PAGE } from "@/lib/app/jobs-feed";
 import { forYouCandidates, pickForYou } from "@/lib/app/for-you-pick";
 import { exportAccount } from "@/lib/app/account-data";
 
@@ -108,9 +109,11 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
   it("wizardResult: same count as the Vagas list (Para ti is its first 10)", async () => {
     await prisma.proProfile.update({ where: { accountId: id }, data: { targetRoles: ["rlhf", "language", "data_qa"], country: "PT", languages: [{ code: "pt", level: "native" }, { code: "en", level: "C1" }] } });
     const r = await wizardResult("pt");
-    const rows = await allJobsForAccount(id, "pt", { scored: true });
+    const rows = await allJobsForAccount(id, "pt", { scored: true, world: true });
     const fits = forYouCandidates(rows);
+    // One source (02/12): the wizard total is the list's fits, Worldwide included.
     expect(r?.count).toBe(fits.length);
+    expect(r?.world).toBe(fits.filter((j) => j.source === "world").length);
     expect(r?.jobs.map((j) => j.slug)).toEqual(fits.slice(0, 3).map((j) => j.slug));
     expect(pickForYou(rows).map((j) => j.slug)).toEqual(fits.slice(0, 10).map((j) => j.slug));
     expect(r?.scored).toBe(true);
@@ -119,16 +122,16 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
   it("kinds of work narrow the count; the result equals the Vagas fits for the same answers", async () => {
     await prisma.proProfile.update({ where: { accountId: id }, data: { workTypes: ["fulltime"] } });
     const r = await wizardResult("pt");
-    const fits = forYouCandidates(await allJobsForAccount(id, "pt", { scored: true }));
+    const fits = forYouCandidates(await allJobsForAccount(id, "pt", { scored: true, world: true }));
     expect(r?.count).toBe(fits.length);
-    expect(fits.every((j) => j.source === "tech")).toBe(true);
+    expect(fits.every((j) => j.source === "tech" || j.source === "world")).toBe(true);
     await prisma.proProfile.update({ where: { accountId: id }, data: { workTypes: [] } });
   });
 
   it("free plan: count without early access, titles only", async () => {
     user.paid = false;
     const r = await wizardResult("pt");
-    const fits = forYouCandidates(await allJobsForAccount(id, "pt", { scored: true, early: false }));
+    const fits = forYouCandidates(await allJobsForAccount(id, "pt", { scored: true, early: false, world: true }));
     expect(r?.count).toBe(fits.length);
     expect(r?.scored).toBe(false);
     for (const j of r?.jobs ?? []) expect(Object.keys(j).sort()).toEqual(["company", "slug", "title"]);
@@ -257,7 +260,7 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
   it("APP-546 C · result per kind: each count equals the Vagas fits of that kind; +N elsewhere = matched rows outside the person's work countries", async () => {
     await prisma.proProfile.update({ where: { accountId: id }, data: { workTypes: ["hourly", "fulltime"], workTypeMain: "hourly", workCountries: ["PT"], visaNeed: null, relocate: "no" } });
     const r = await wizardResult("pt");
-    const rows = await allJobsForAccount(id, "pt", { scored: true });
+    const rows = await allJobsForAccount(id, "pt", { scored: true, world: true });
     const fits = forYouCandidates(rows);
     expect(r?.count).toBe(fits.length);
     expect(r?.main).toBe("hourly");
@@ -277,5 +280,37 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     expect((await wizardResult("pt"))?.alerts.can).toBe(false);
     user.paid = true;
     await prisma.proProfile.update({ where: { accountId: id }, data: { workTypes: [], workTypeMain: null, workCountries: [] } });
+  });
+
+  it("02/12 · more than 80 Worldwide fits: the wizard total equals the reachable list (no 80 cap)", async () => {
+    // A Portuguese driver, on-site only (QA persona C): the local world copy has ~1 000 driver roles for this scope.
+    await prisma.proProfile.update({ where: { accountId: id }, data: { profession: "Motorista", targetRoles: ["domain_expert"], targetTitles: [], secondaryAreas: [], workplaces: ["ONSITE"], workTypes: [], workTypeMain: null, workCountries: ["PT"], relocate: null, nationalities: ["PT"], country: "PT", seniority: null } });
+    const r = await wizardResult("pt");
+    const rows = await allJobsForAccount(id, "pt", { scored: true, world: true });
+    const fits = forYouCandidates(rows);
+    const world = fits.filter((j) => j.source === "world").length;
+    expect(world).toBeGreaterThan(80);
+    expect(r?.count).toBe(fits.length);
+    expect(r?.world).toBe(world);
+    // Every fit is a row of the list (reachable with "Mostrar mais"), none dropped after a cut.
+    const slugs = new Set(rows.map((j) => j.slug));
+    expect(fits.every((j) => slugs.has(j.slug))).toBe(true);
+
+    // 02/12 paging: the list sends the first 30 scored Worldwide rows; pages 2 and 3 come from the server's set (page 3
+    // after the set expired: recomputed, continued after the cursor). 1 + 2 + 3 = the first 90 of the full set, no repeats.
+    const full = rows.filter((j) => j.source === "world" && j.score != null).map((j) => j.slug);
+    const first = await allJobsForAccount(id, "pt", { scored: true, world: true, worldPage: true });
+    const p1 = first.filter((j) => j.source === "world" && j.score != null).map((j) => j.slug);
+    expect(p1).toHaveLength(WORLD_FIT_PAGE);
+    expect(first.worldScored?.total).toBe(full.length);
+    const p2 = await moreWorldFits(id, "pt", { early: true, cursor: first.worldScored!.next! });
+    clearWorldFitPages();
+    const p3 = await moreWorldFits(id, "pt", { early: true, cursor: p2.next! });
+    const got = [...p1, ...p2.rows.map((j) => j.slug), ...p3.rows.map((j) => j.slug)];
+    expect(got).toEqual(full.slice(0, 90));
+    expect(new Set(got).size).toBe(90);
+    // The first load is light: every unscored row plus 30 scored Worldwide rows, not the whole set.
+    expect(first.length).toBe(rows.length - (full.length - WORLD_FIT_PAGE));
+    await prisma.proProfile.update({ where: { accountId: id }, data: { profession: null, workplaces: [], workCountries: [], nationalities: [] } });
   });
 });

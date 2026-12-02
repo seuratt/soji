@@ -394,3 +394,17 @@ export function activeChips(f: JobFilters): FilterChip[] {
   for (const v of f.visa) out.push({ group: "visa", value: v, remove: without("visa", v) });
   return out;
 }
+
+/**
+ * 02/12 · Facets on the wire without their defaults (empty lists, null, false): about a third of a Vagas row was facet keys.
+ * `packFacets` on the server (job-list-texts.ts), `unpackFacets` in the browser (jobs-client.tsx) before any filter reads them.
+ */
+export function packFacets(f: JobFacets): Partial<JobFacets> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(f)) if (!(v == null || v === false || (Array.isArray(v) && !v.length))) out[k] = v;
+  return out as Partial<JobFacets>;
+}
+export function unpackFacets(f: Partial<JobFacets> | null | undefined): JobFacets | undefined {
+  if (!f) return undefined;
+  return { countries: [], worldwide: false, city: null, modes: [], kinds: [], areas: [], sectors: [], level: null, pay: null, ad: null, ...f };
+}

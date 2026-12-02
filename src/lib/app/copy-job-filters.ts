@@ -61,6 +61,8 @@ export type JobFiltersCopy = {
   residenceCta: string;
   /** The single App world connection was busy: Worldwide roles left out of this list. */
   worldBusyList: string;
+  /** 02/12: next page of compatible Worldwide roles, with how many are left. */
+  fitMore: string;
   retry: string;
   visaOthersPanel: string;
   /** Screen-reader: "2 ativos" after a section title (QA M2). */
@@ -132,6 +134,7 @@ const en: JobFiltersCopy = {
   residenceHint: "You live {inC}? Tell us if you have a work authorisation there.",
   residenceCta: "Add it",
   worldBusyList: "Worldwide jobs could not load right now.",
+  fitMore: "See more · {n} matching jobs left",
   retry: "Try again",
   visaOnlyLabel: "You need a visa · sponsors {inC} (official register)",
   visaOnlyPanel: "The register is {ofC}: it covers only this role's offices there.",
@@ -208,6 +211,7 @@ const pt: JobFiltersCopy = {
   residenceHint: "Vives {inC}? Diz-nos se tens autorização de trabalho.",
   residenceCta: "Indicar",
   worldBusyList: "As vagas pelo mundo não carregaram agora.",
+  fitMore: "Ver mais · {n} compatíveis por ver",
   retry: "Tentar outra vez",
   visaOnlyLabel: "Precisas de visto · patrocina {inC} (registo oficial)",
   visaOnlyPanel: "O registo é {ofC}: cobre só os escritórios desta vaga nesse país.",
@@ -284,6 +288,7 @@ const es: JobFiltersCopy = {
   residenceHint: "¿Vives {inC}? Dinos si tienes autorización de trabajo.",
   residenceCta: "Indicarlo",
   worldBusyList: "Los empleos por el mundo no se han podido cargar ahora.",
+  fitMore: "Ver más · faltan {n} compatibles",
   retry: "Reintentar",
   visaOnlyLabel: "Necesitas visado · patrocina {inC} (registro oficial)",
   visaOnlyPanel: "El registro es {ofC}: cubre solo las oficinas de este empleo en ese país.",

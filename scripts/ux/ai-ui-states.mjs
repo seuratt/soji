@@ -16,6 +16,7 @@
  *   improve     AI_REVIEW version (+ READY request with reasons) from the seeded Portuguese CV; prints its id
  *   hidecv      app.test's CV versions and uploaded file moved to a placeholder account (CV page without a CV)
  *   expbullets  app.test's profile experiences get two bullets (so "Criar o meu CV" can reach the review step)
+ *   notverified the review's preparation also says the verifier could not check it (after `review`)
  *
  * Safety: the first `up` takes a snapshot of everything these states can touch (both accounts' plan/trial/consent fields,
  * CV versions, uploaded file, profile experiences, preparations, CV AI requests, applications, notifications, and the
@@ -197,6 +198,14 @@ if (cmd === "up") {
     add("version", ai.id);
     const prep = await db.jobPrep.create({ data: { accountId: pro.id, jobRef: JOB_FR, jobTitle: "Accounting Expert", company: "Mercor", versionId: base, status: "READY", weekOf: monday(), resultVersionId: ai.id, language: "fr", finishedAt: new Date(), message: "Bonjour, je suis consultant en gestion chez Acme Consulting, où j'analyse les processus d'achat des clients et prépare des présentations pour la direction.", report: { notes: [], gaps: [], changes: [] } } });
     add("frprep", prep.id);
+  }
+  if (want.includes("notverified")) {
+    // The verifier could not check the review's text (Haiku error): the review shows the gentle "revê-o" line.
+    for (const id of st.created.prep ?? []) {
+      const p = await db.jobPrep.findUnique({ where: { id }, select: { report: true } });
+      const flags = [...(p?.report?.flags ?? []).filter((f) => f.reason !== "not_verified"), { text: "not verified", reason: "not_verified" }];
+      await db.jobPrep.update({ where: { id }, data: { report: { ...(p?.report ?? {}), flags } } });
+    }
   }
   if (want.includes("improve") && !(st.created.request ?? []).length) {
     const parentId = await baseVersion();

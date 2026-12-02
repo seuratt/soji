@@ -45,7 +45,8 @@ export async function recordWorkerUsage(queue: AiQueue, id: string, calls: Worke
   // the item's state now (the call was billed). Without a token (older callers): only while leased, no idempotency key.
   const inWindow = !!claim && claim.issuedAt.getTime() >= now.getTime() - CLAIM_MAX_LIFE_MS - USAGE_GRACE_MS && claim.issuedAt.getTime() <= now.getTime() + 60_000;
   if (!leased && !inWindow) return { recorded: 0, status: 409 };
-  const fromRow: AiUsageKind = queue === "JOB_PREP" ? (prepKind(row.kind) === "FULL" ? "JOB_PREP" : (prepKind(row.kind) as AiUsageKind)) : (row.kind as AiUsageKind);
+  // Round 9 · the verifier's calls are recorded as their own kind ("VERIFY"); every other kind comes from the row.
+  const fromRow: AiUsageKind = opts.kindHint === "VERIFY" ? "VERIFY" : queue === "JOB_PREP" ? (prepKind(row.kind) === "FULL" ? "JOB_PREP" : (prepKind(row.kind) as AiUsageKind)) : (row.kind as AiUsageKind);
   const r = await recordAiUsage({ kind: fromRow, queue, itemId: id.slice(0, 191), learnerId: row.accountId }, calls, now, claim ? String(opts.claimToken) : undefined);
   return { recorded: r.recorded, status: 200 };
 }

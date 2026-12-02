@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmFlagIn, flagId, flagViews, splitFlagged, unconfirmed } from "./flags";
+import { confirmFlagIn, flagId, flagViews, notVerifiedIn, splitFlagged, unconfirmed } from "./flags";
 
 const flags = [
   { text: "Deloitte", reason: "unknown_org" },
@@ -30,5 +30,11 @@ describe("names to confirm (APP-557/558)", () => {
     const parts = splitFlagged("Trabalhei com a Deloitte e a joana silva.", v);
     expect(parts.filter((p) => p.flag).map((p) => p.text)).toEqual(["Deloitte", "joana silva"]);
     expect(parts.map((p) => p.text).join("")).toBe("Trabalhei com a Deloitte e a joana silva.");
+  });
+  it("verifier flags are names to confirm; not_verified is a line, never a name", () => {
+    const v = flagViews("prep", [{ text: "Acme Labs", reason: "verifier" }, { text: "not verified", reason: "not_verified" }], []);
+    expect(v.map((f) => f.text)).toEqual(["Acme Labs"]);
+    expect(notVerifiedIn([{ text: "not verified", reason: "not_verified" }])).toBe(true);
+    expect(notVerifiedIn([{ text: "Acme", reason: "verifier" }])).toBe(false);
   });
 });

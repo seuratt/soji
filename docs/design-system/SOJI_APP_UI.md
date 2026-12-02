@@ -829,6 +829,7 @@ Peças da IA no CV e na candidatura (spec `ESPECIFICACAO_IA_CV_MENSAGEM_2026-12-
 - Nomes que a IA escreveu e o verificador não encontrou no CV (avisos suaves do trabalhador, `flags: [{ text, reason }]`): **nunca bloqueiam**. Cada nome aberto aparece marcado (`<mark>` com fundo, sublinhado tracejado e ícone, mais "nome por confirmar" para leitores de ecrã — nunca só cor) e tem um cartão "Confirma: «X» não aparece no teu CV. Mantém só se for verdade." com "Está certo" e "Editar".
 - Em caixas editáveis (mensagem, carta) o texto não pode ser marcado: a linha "Nomes por confirmar: «X», «Y»" fica por cima do campo; "Editar" leva o foco ao campo. Nas mudanças do CV, `AiChangeList renderText` marca os nomes no "Depois" e no "Porquê".
 - "Está certo" grava no servidor (`confirmAiFlag`, ids estáveis por item em `JobPrep.confirmedFlags` / `CvVersion.confirmedFlags`, `src/lib/app/ai/flags.ts`) e só então o cartão sai e o leitor de ecrã ouve "Confirmado: «X»." (erro → anunciado).
+- Razões: `unknown_name`, `unknown_org` e `verifier` (o verificador não encontrou apoio no CV) são nomes por confirmar com o mesmo cartão. `not_verified` (o verificador não conseguiu verificar) é só uma linha calma, `<NotVerifiedLine text="Não conseguimos verificar este texto automaticamente; revê-o antes de usar." />`. Injeção nunca é mostrada à pessoa (só no diagnóstico do admin).
 - `FlagNotice`: só informação ("Tens 2 nomes por confirmar."); "Abrir anúncio", PDF/Word e Copiar continuam disponíveis.
 
 #### Onde se usam

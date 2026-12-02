@@ -26,7 +26,7 @@ import { appLocale } from "@/lib/app/copy";
 import { CV_DOC_LOCALES } from "@/lib/cv/cv-options";
 import { intlLocale } from "@/lib/app/money";
 import { LetterBlock, MessageEditor, PrepCvReview, useFlags } from "./apply-review-ai";
-import { FlagNote, FlagNotice } from "@/components/app/v2/ui/flag-note";
+import { FlagNote, FlagNotice, NotVerifiedLine } from "@/components/app/v2/ui/flag-note";
 
 type T = (typeof APPLY_V2_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -553,6 +553,7 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
   return (
     <div className="flex flex-col gap-4">
       {redacted && <p className="v2-meta">{redacted}</p>}
+      {prepRow?.notVerified && <NotVerifiedLine text={ui.flags.notVerified} />}
       {showTabs && (
         <Segmented
           ariaLabel={t.review.title}

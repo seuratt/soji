@@ -17,7 +17,11 @@ export function flagId(where: string, text: string): string {
   return `f${h.toString(36)}`;
 }
 
-const isFlag = (x: unknown): x is FactFlag => !!x && typeof (x as FactFlag).text === "string" && ((x as FactFlag).reason === "unknown_name" || (x as FactFlag).reason === "unknown_org");
+/** Flags with a text to confirm: unknown names, organisations, and what the verifier could not support ("verifier"). */
+const SPAN_REASONS = ["unknown_name", "unknown_org", "verifier"];
+const isFlag = (x: unknown): x is FactFlag => !!x && typeof (x as FactFlag).text === "string" && SPAN_REASONS.includes((x as FactFlag).reason);
+/** The verifier could not check the text at all ("not_verified"): a gentle line, never a name to confirm. */
+export const notVerifiedIn = (flags: unknown): boolean => Array.isArray(flags) && flags.some((f) => !!f && (f as FactFlag).reason === "not_verified");
 
 /** The item's flags (deduplicated) with the person's confirmations. Unknown shapes are dropped. */
 export function flagViews(where: string, flags: unknown, confirmed: unknown): FlagView[] {

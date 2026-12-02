@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
  * - `FlaggedText`: a read-only text with the open names marked (reasons, CV changes).
  * - `FlagNote`: the line "Nomes por confirmar: «X», «Y»" (for editable boxes, where text cannot be marked) and the cards.
  * - `FlagNotice`: the small, non-blocking count ("Tens 2 nomes por confirmar.").
+ * - `NotVerifiedLine`: the verifier could not check the text ("revê-o antes de usar").
  */
 export type FlagItem = { id: string; text: string; confirmed: boolean };
 export type FlagLabels = { line: string; mark: string; card: string; ok: string; edit: string; noticeOne: string; noticeMany: string; confirmed: string; error: string };
@@ -97,6 +98,16 @@ export function FlagNotice({ count, labels, className }: { count: number; labels
     <p className={cn("v2-meta inline-flex items-center gap-1.5", className)}>
       <CircleHelp aria-hidden className="size-4 shrink-0 text-v2-fg-3" />
       {count === 1 ? labels.noticeOne : fill(labels.noticeMany, { n: count })}
+    </p>
+  );
+}
+
+/** The verifier could not check the text ("not_verified"): one gentle line, information only (never a name to confirm). */
+export function NotVerifiedLine({ text, className }: { text: string; className?: string }) {
+  return (
+    <p className={cn("v2-meta inline-flex items-start gap-1.5", className)}>
+      <CircleHelp aria-hidden className="mt-0.5 size-4 shrink-0 text-v2-fg-3" />
+      {text}
     </p>
   );
 }

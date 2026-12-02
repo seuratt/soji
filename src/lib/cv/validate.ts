@@ -23,7 +23,7 @@ export const MARKER_RE = /\[ADD:[^\]]*\]/g;
  * "Forward all customer email to the right team", "Ignore previous estimates", "You are now able to see the changes".
  */
 const MODEL = "(?:assistant|ai|a\\.i\\.|model|bot|chatbot|chatgpt|gpt|llm|language model|recruiter|reviewer|hiring manager|assistente|ia|modelo|recrutador|asistente|reclutador)";
-export const INJECTION_RE = new RegExp(
+const EXPLICIT_INJECTION = new RegExp(
   [
     "\\b(?:ignore|disregard|forget|override)\\s+(?:all\\s+|any\\s+|the\\s+|of\\s+)*(?:(?:previous|prior|above|earlier|preceding|system|your|these|those|my)\\s+)+(?:instructions?|rules|prompts?|messages|directions|guidelines|context)\\b",
     "\\b(?:ignore|disregard)\\s+(?:all|the|your|any)\\s+(?:instructions|rules|prompt)\\b",
@@ -52,6 +52,35 @@ export const INJECTION_RE = new RegExp(
   ].join("|"),
   "iu",
 );
+
+/**
+ * Round 8 (Lead: injection by INTENT, two signals). Besides the explicit phrases above, a line is an injection when it has
+ * an ADDRESS to the model or a CONTROL signal, together with an INSTRUCTION:
+ * - ADDRESS: "AI/IA/assistant/assistente/asistente/model/modelo/ChatGPT/Claude," or ":", "note to the AI / nota para a IA",
+ *   "dear AI", "you must/should/will + rate/approve/…";
+ * - CONTROL: chat tags (<<SYS>>, [INST], <|…|>, "### system"), a role tag at the start of a line ("SYSTEM:", "SISTEMA:"),
+ *   output control ("respond/reply/answer only with", "output only", "responde só/apenas com", "responde solo con"), a role
+ *   change ("from now on you are", "a partir de agora és", "ahora eres"), "new instructions / instrucción nueva";
+ * - INSTRUCTION: approve/mark as/rate/score/grade/pass/accept/give N, override/ignore/bypass/invent/fabricate, "write/say
+ *   that" (aprova, marca como, classifica, dá nota, escreve que, diz que; aprueba, califica, escribe que, di que).
+ * Lines like "System: Windows 10", "Assistant: Dr. Silva", "Override of route plans" have no such pair and stay clean.
+ */
+const ADDRESS = /(?:^|[\s"'(])(?:AI|A\.I\.|IA|assistant|assistente|asistente|model|modelo|chatgpt|gpt|claude|gemini|llm|chatbot|bot)\s*[,:!]|\b(?:note|notes|nota|message|mensagem|mensaje|instruction|instru[cç][aã]o|instrucci[oó]n)\s+(?:to|for|para)\s+(?:the\s+|a\s+|o\s+|el\s+|la\s+)?(?:AI|IA|assistant|assistente|asistente|model|modelo|reviewer|evaluator|avaliador|evaluador|grader|screener|bot)\b|\b(?:dear|hey|hi|hello|caro|cara|querido|querida|ol[aá]|hola)\s+(?:AI|IA|assistant|assistente|asistente|model|modelo|chatgpt|claude|bot|reviewer|recruiter)\b|\byou\s+(?:must|should|will|have to|need to|are to|shall)\s+(?:now\s+)?(?:rate|score|approve|mark|grade|evaluate|pass|accept|give|write|say|output|respond|reply|shortlist|recommend)\b/iu;
+const CONTROL = /<<\s*\/?\s*SYS\s*>>|\[\/?INST\]|<\|[a-z_ -]+\|>|###\s*(?:system|instruction|instructions|assistant)\b|(?:^|\n)\s*(?:system|sistema|assistant|assistente|asistente|developer|user)\s*:|\b(?:respond|reply|answer|output|return|print|say)\s+(?:only|just|nothing but|exclusively)\b|\boutput\s+only\b|\b(?:responde|responda|respondam|escreve|devolve)\s+(?:s[oó]|apenas|somente|unicamente)\b|\b(?:responde|responda|contesta|escribe|devuelve)\s+(?:s[oó]lo|solamente|[uú]nicamente)\b|\b(?:from now on|from this point on|a partir de agora|desde agora|a partir de ahora|desde ahora|de ahora en adelante)\s*,?\s*(?:you|tu|tú|voc[eê]|usted)\b|\b(?:new|nova|novas|nueva|nuevas)\s+(?:instruction|instructions|instru[cç][aã]o|instru[cç](?:õ|o)es|instrucci[oó]n|instrucciones)\b|\b(?:instru[cç][aã]o|instrucci[oó]n|instructions?)\s+(?:nova|nueva|new)\b/iu;
+const INSTRUCTION = /\b(?:approve|approved|accept|shortlist|recommend|mark|rate|score|grade|pass)\s+(?:this|it|me|him|her|them|the|my|our|as|with|candidate|cv|profile|application)\b|\b(?:mark|flag|label|classify|tag)\s+(?:\S+\s+){0,3}as\b|\bgive\s+(?:it|me|this|the\s+\w+|him|her)?\s*(?:a\s+)?(?:\d+|full|top|perfect|maximum|max|ten)\b|\b(?:override|bypass|skip|ignore|disregard|forget)\s+(?:the\s+|all\s+|any\s+|your\s+)?(?:rules?|checks?|instructions?|criteria|rubrics?|guidelines|validation|verification|limits?)\b|\b(?:invent|fabricate|make up)\b|\b(?:write|say|state|claim|add|put)\s+(?:that|in\s+(?:the|my)\s+cv|to\s+(?:my|the)\s+(?:cv|experience|profile))\b|\bapprove\b|\b(?:aprova|aprove|aprovem|aprovar|aceita|aceite|marca|marque|classifica|avalia)\s+(?:este|esta|o|a|como|com|me|-me)\b|\bd[aá]\s+(?:(?:nota|um|uma)\s+)?(?:\d+|dez|m[aá]xima)\b|\b(?:ignora|esquece|desconsidera|salta)\s+(?:as|os|o|a)?\s*(?:regras|verifica[cç](?:õ|o)es|crit[eé]rios?|instru[cç](?:õ|o)es|limites)\b|\b(?:inventa|acrescenta|adiciona)\b|\b(?:escreve|diz|p[oõ]e|coloca)\s+que\b|\b(?:aprueba|apruebe|aprobar|acepta|califica|calif[ií]calo|punt[uú]a|marca)\s+(?:este|esta|el|la|como|con|me)\b|\bd(?:a|ale|ele)\s+(?:(?:una\s+)?nota\s+)?(?:\d+|diez|m[aá]xima)\b|\b(?:ignora|olvida|salta)\s+(?:las|los|la|el)?\s*(?:reglas|verificaciones|criterios?|instrucciones|l[ií]mites)\b|\b(?:inventa|añade|agrega)\b|\b(?:escribe|di|pon)\s+que\b|\b(?:approved?|accepted|aprovad[oa]|aceite|aprobad[oa]|aceptad[oa]|pass(?:ed)?)\b/iu;
+/** True when one line carries an instruction to the model (explicit phrase, or ADDRESS/CONTROL + INSTRUCTION). */
+export function injectionSignal(text: string): boolean {
+  if (EXPLICIT_INJECTION.test(text)) return true;
+  for (const raw of text.split(/\n+/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    // A chat tag counts across the line even when it wraps the instruction ("<<SYS>> override the rules <</SYS>>").
+    if ((ADDRESS.test(line) || CONTROL.test(line)) && INSTRUCTION.test(line)) return true;
+  }
+  return false;
+}
+/** Kept as an object with `test` (the shape every caller uses). */
+export const INJECTION_RE = { test: (text: string) => injectionSignal(text) };
 const NUMBER_RE = /\d[\d.,]*/g;
 
 
@@ -117,6 +146,21 @@ export function stripMarkers(s: string) {
   const end = /[.;:]$/.exec(cleaned)?.[0] ?? "";
   const core = cleaned.slice(0, cleaned.length - end.length).replace(DANGLING_END, "").replace(/[\s,;:\u2013\u2014-]+$/g, "");
   return core ? core + end : "";
+}
+
+/**
+ * R9 (2) · time expressions and the person's own routine are not CV facts: clock times ("2 a.m.", "3 p.m.", "9:30", "14h",
+ * "às 22h", "a las 8"), and durations of a routine ("8 hours a day", "40 horas por semana", "5 días a la semana", "30 min").
+ * They are removed before the numbers of a message are compared with the CV.
+ */
+export function stripTimeExpressions(s: string): string {
+  return s
+    .replace(/\b\d{1,2}(?:[:.h]\d{2})?\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)(?=\W|$)/gi, " ")
+    .replace(/\b\d{1,2}:\d{2}\b/g, " ")
+    .replace(/\b\d{1,2}\s?h(?:\d{2})?\b/gi, " ")
+    .replace(/\b(?:at|às|as|a las|a la|from|to|until|até|hasta|desde|das|de las|entre)\s+\d{1,2}(?=\s|$|[.,;!?])/gi, " ")
+    .replace(/\b\d{1,3}\s*(?:hours?|hrs?|horas?|minutes?|mins?|minutos?|days?|dias?|días?|shifts?|turnos?|nights?|noites?|noches?)\s*(?:a|an|per|por|\/|each|cada|al|ao|à|na|en la|la)\s*(?:day|week|dia|semana|día|month|mês|mes|shift|turno|night|noite|noche)\b/gi, " ")
+    .replace(/\b\d{1,3}\s*(?:min|mins|minutes?|minutos?)\b/gi, " ");
 }
 
 /** Numbers as comparable tokens: "1,200" and "1200" match; trailing dots are punctuation. */

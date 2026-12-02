@@ -41,6 +41,8 @@ export type VersionRow = {
   createdFresh?: boolean;
   /** APP-558 · names to confirm in the AI's text of this version (CREATE), with the person's confirmations. */
   flags?: FlagView[];
+  /** The verifier could not check what the AI wrote: a gentle line. */
+  notVerified?: boolean;
 };
 export type AiState = {
   /** Paid or trial: the AI actions are shown (switched off in the trial). */

@@ -13,9 +13,8 @@ import { toast } from "@/components/app/v2/ui/toast";
 import { createCvWithAi, requestCvAi, type CvAiActionError } from "@/app/actions/app-cv-ai";
 import { AI_UI_COPY, fillAi } from "@/lib/app/copy-ai-ui";
 import { ChangesBlock, changeItems, changeLabels, useChangeReview, useFlags } from "@/components/app/v2/screens/jobs/apply-review-ai";
-import { FlagNote, FlagNotice } from "@/components/app/v2/ui/flag-note";
+import { FlagNote, FlagNotice, NotVerifiedLine } from "@/components/app/v2/ui/flag-note";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
-import type { CreateAnswers } from "@/lib/app/cv-ai/core";
 import { draftKey } from "@/components/app/v2/hooks/cv-drafts";
 import { draftAnswers, draftFromPrefill, draftSummary, formatMonthInput, emptyEdu, emptyExp, MONTH_RE, STEPS, toMonth, type CreateDraft, type CreatePrefill, type CreateStep, type Edu, type Exp, type Step } from "@/lib/app/ai/create-draft";
 export type { CreatePrefill, CreateStep } from "@/lib/app/ai/create-draft";
@@ -404,6 +403,7 @@ export function CvAiReview({ v, ui, c, cost, usable, paused, canEdit, consented,
     <div className="v2-ai-block">
       {canEdit && flagState.flags.length > 0 && <FlagNote flags={flagState.flags} labels={ui.flags} onConfirm={flagState.confirm} busy={flagState.busy} onEdit={onEdit} />}
       <FlagNotice count={flagState.open} labels={ui.flags} />
+      {v.notVerified && <NotVerifiedLine text={ui.flags.notVerified} />}
       {canEdit ? (
         <ChangesBlock ui={ui} state={state} context={v.source === "AI_JOB" ? "job" : "cv"} />
       ) : state.review ? (

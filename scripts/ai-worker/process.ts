@@ -5,7 +5,7 @@ import { echoOf, type CallTokens, type ModelClient } from "./model";
 import { redactItem } from "./privacy";
 import { rejectionNote, systemPrompt, userPayload } from "./prompts";
 import { toContract } from "./schemas";
-import type { CallUsage, CvAiItem, FailMode, JobPrepItem, TaskKind, WorkItem } from "./types";
+import type { CallUsage, CvAiItem, FailMode, JobPrepItem, TaskKind, Verification, WorkItem } from "./types";
 
 /**
  * APP-556 · one item, start to end. The SERVER counts attempts and decides (fix round 1, I5); the worker only asks:
@@ -32,6 +32,8 @@ export type ProcessDeps = {
   log?: (line: string) => void;
   /** Backoff before each provider retry (ms); a longer retry-after from the provider wins (capped at 2 min). */
   backoff?: number[];
+  /** Round 9 · run the second-pass verifier (worker config AI_VERIFIER, default on); false → "skipped". */
+  verifier?: boolean;
 };
 export type ProcessOutcome =
   | { state: "done"; attempts: number }
@@ -81,10 +83,10 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
   };
   // Usage right after the call. Retried once on a network error: the server stores each call once (idempotency key
   // item + attempt + call index). 404/409 = the item is no longer ours: stop.
-  const record = async (calls: CallUsage[]): Promise<"ok" | "gone"> => {
+  const record = async (calls: CallUsage[], usageKind: TaskKind | "VERIFY" = kind): Promise<"ok" | "gone"> => {
     for (let i = 0; i < 2; i++) {
       try {
-        const r = await api.recordUsage(queue, item.id, kind, calls, item.claimToken);
+        const r = await api.recordUsage(queue, item.id, usageKind, calls, item.claimToken);
         if (r.status === 200) return "ok";
         if (r.status === 404 || r.status === 409 || r.status === 403) return "gone";
       } catch {
@@ -93,6 +95,37 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
     }
     log(`${queue} ${item.id} usage NOT recorded (${calls.length} call(s))`);
     return "ok";
+  };
+
+  /** The verifier step: precheck on the server, then (if it passed) one Haiku call, its usage recorded as "VERIFY". */
+  const verify = async (contract: unknown): Promise<Verification | undefined> => {
+    if (!deps.verifier || !model.verify) return deps.verifier === false ? { status: "skipped" } : undefined;
+    let pre;
+    try {
+      pre = await api.precheck(queue, item.id, contract);
+    } catch {
+      return { status: "error", reason: "precheck_failed" };
+    }
+    // Not passing the deterministic checks (422) or gone (409/410): the submit gets the server's own answer; no verifier spend.
+    if (pre.status !== 200 || !pre.verifierInput) return undefined;
+    let extOk = false;
+    try {
+      extOk = (await api.extend(queue, item.id)).status === 200;
+    } catch {
+      extOk = false;
+    }
+    if (!extOk) return { status: "error", reason: "lease" };
+    try {
+      const v = await model.verify(pre.verifierInput);
+      await record(v.calls.map((c, i, all): CallUsage => ({ ...c, attempt: 0, call: seq++, outcome: i < all.length - 1 ? "refusal" : v.message.stop_reason === "refusal" ? "refusal" : v.json ? "ok" : "rejected" })), "VERIFY");
+      if (v.message.stop_reason === "refusal" || !v.json || !Array.isArray((v.json as { unsupported?: unknown }).unsupported)) return { status: "error", reason: v.message.stop_reason === "refusal" ? "refusal" : "no_json" };
+      // Server contract: at most 30 items, text/reason ≤ 300 chars (anything longer would read as "not verified").
+      const items = (v.json as { unsupported: { text: string; category: string; reason: string }[] }).unsupported;
+      return { status: "ok", model: v.message.model, unsupported: items.slice(0, 30).map((u) => ({ text: String(u.text ?? "").slice(0, 300), category: String(u.category ?? "other"), reason: String(u.reason ?? "").slice(0, 300) })) };
+    } catch (e) {
+      log(`${queue} ${item.id} verifier failed (${e instanceof Error ? e.message.slice(0, 80) : "error"}): not verified`);
+      return { status: "error", reason: e instanceof Anthropic.APIError ? `api_${e.status ?? "error"}` : "error" };
+    }
   };
 
   try {
@@ -172,7 +205,11 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
         continue;
       }
 
-      const r = await api.submit(queue, item.id, toContract(kind, json!, item));
+      // Round 9 (owner decision A) · second pass: when the server's deterministic checks pass, the verifier lists the claims
+      // the source does not support; the server applies the policy. An outage never blocks ("error" → not verified).
+      const contract = toContract(kind, json!, item);
+      const verification = await verify(contract);
+      const r = await api.submit(queue, item.id, contract, verification);
       if (r.status === 200 && r.ok) {
         concluded = true;
         log(`${queue} ${item.id} ${kind} ready (call ${n})`);
@@ -180,7 +217,7 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
       }
       if (r.status === 422 && r.retry) {
         log(`${queue} ${item.id} rejected (${(r.issues ?? []).join(",")}), asking again`);
-        messages.push(echoOf(message), { role: "user", content: [{ type: "text", text: rejectionNote(r.issues ?? []) }] });
+        messages.push(echoOf(message), { role: "user", content: [{ type: "text", text: rejectionNote(r.issues ?? [], r.reasons) }] });
         continue;
       }
       // Injection, the last rejection, or the item is gone (409/410): the server has decided; nothing more to do.

@@ -20,6 +20,12 @@ const monday = (now: Date) => {
   return d;
 };
 
+/** Round 9 · a suspected prompt injection (monitoring only): the snippet hash, never the text. */
+const injectionOf = (report: unknown): string | null => {
+  const inj = (report as { injection?: { suspected?: boolean; hash?: string } } | null)?.injection;
+  return inj?.suspected ? (inj.hash ?? "?") : null;
+};
+
 export async function readModuleDiagnostics(accountId: string, now = new Date()) {
   const db = appDb();
   const week = monday(now);
@@ -30,7 +36,7 @@ export async function readModuleDiagnostics(accountId: string, now = new Date())
     }),
     db.aiCvRequest.findMany({
       where: { accountId }, orderBy: { createdAt: "desc" }, take: 5,
-      select: { id: true, kind: true, targetLocale: true, status: true, attempts: true, leaseUntil: true, createdAt: true, finishedAt: true, error: true, redactions: true },
+      select: { id: true, kind: true, targetLocale: true, status: true, attempts: true, leaseUntil: true, createdAt: true, finishedAt: true, error: true, redactions: true, report: true },
     }),
     // APP-559: one AI pool for every kind (job preparations + CV AI), Lisbon week, pack-paid rows outside it.
     aiPoolCounts(accountId, new Date(`${quotaWeek(now)}T00:00:00Z`), db).then((c) => c.week),
@@ -44,7 +50,7 @@ export async function readModuleDiagnostics(accountId: string, now = new Date())
     db.academyCertificate.count({ where: { learnerId: accountId } }),
     db.appNotification.findMany({ where: { accountId }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, kind: true, readAt: true, createdAt: true } }),
     // APP-556 round 3 · job preparations with how many contact details were removed from what went to the AI.
-    db.jobPrep.findMany({ where: { accountId }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, kind: true, status: true, attempts: true, leaseUntil: true, createdAt: true, finishedAt: true, error: true, redactions: true } }),
+    db.jobPrep.findMany({ where: { accountId }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, kind: true, status: true, attempts: true, leaseUntil: true, createdAt: true, finishedAt: true, error: true, redactions: true, report: true } }),
   ]);
   return {
     weekly: weekly.map(({ jobs, error, ...w }) => {
@@ -54,9 +60,9 @@ export async function readModuleDiagnostics(accountId: string, now = new Date())
         late: !["DELIVERED", "SKIPPED"].includes(w.status) && now > due, noticeSent: !!w.emailedAt || !!w.lateNotifiedAt,
       };
     }),
-    cvAi: { quota: JOB_PREPS_PER_WEEK, usedThisWeek: cvAiWeek, pool: true, rows: cvAi.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now) })) },
+    cvAi: { quota: JOB_PREPS_PER_WEEK, usedThisWeek: cvAiWeek, pool: true, rows: cvAi.map(({ error, report, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now), injection: injectionOf(report) })) },
     interviews: { quota: INTERVIEWS_PER_WEEK, usedThisWeek: interviewsWeek, rows: interviews.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now) })) },
-    jobPreps: jobPreps.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: r.status === "RUNNING" && !!r.leaseUntil && r.leaseUntil < now })),
+    jobPreps: jobPreps.map(({ error, report, ...r }) => ({ ...r, error: errorSummary(error), stuck: r.status === "RUNNING" && !!r.leaseUntil && r.leaseUntil < now, injection: injectionOf(report) })),
     reviews,
     academy: { modulesDone: progress, certificates },
     notifications,

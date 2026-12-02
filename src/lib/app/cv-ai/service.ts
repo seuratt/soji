@@ -10,7 +10,6 @@ import { analyzeDoc, safeScore } from "@/lib/app/cv-score";
 import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { engineBrief, type EngineBrief } from "@/lib/cv/queue";
 import { docToText, isCvDocLocale, type CvDoc } from "@/lib/cv/render";
-import { sendOwnerAlert } from "@/lib/cv/emails";
 import { aiPaused } from "@/lib/app/ai/cost";
 import { aiPoolCounts } from "@/lib/app/ai/quota";
 import { extraPrepCredits } from "@/lib/app/job-prep/service";
@@ -19,6 +18,9 @@ import { buildBaseDoc } from "@/lib/app/base-cv";
 import { findPIIIn, redactPIIIn } from "@/lib/cv/pii";
 import { issueClaimToken } from "@/lib/app/ai/worker-ops";
 import { dropFailedCreateSource } from "@/lib/app/ai/create-source";
+import { alertInjection, snippetHash } from "@/lib/app/ai/monitor";
+import { cvVerifierInput } from "@/lib/app/ai/verifier-input";
+import { applyVerification, verifierIssues, verifierReasons, type VerifierInput } from "@/lib/app/ai/verifier";
 import {
   answersForModel,
   answersText,
@@ -87,7 +89,12 @@ export async function createRequest(
   // wording and goes inside the answer ("question → answer"), because the model sees answers only (B1). Contact data in an
   // answer is refused here, so the person sees it on that answer (QA M1 rule for every answer the person types).
   const owner = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true } });
-  const answers = input.kind === "REVIEW" ? (input.answers ?? []).map((a) => ({ section: "other" as const, question: "", answer: `${String(a.question ?? "").slice(0, 300)} → ${String(a.answer ?? "").replace(/\s+/g, " ").trim().slice(0, 500)}`, raw: String(a.answer ?? "").trim() })).filter((a) => a.raw).slice(0, 5).map(({ raw: _raw, ...a }) => a) : [];
+  const answers = input.kind === "REVIEW"
+    ? (input.answers ?? [])
+        .filter((a) => String(a.answer ?? "").trim())
+        .slice(0, 5)
+        .map((a) => ({ section: "other" as const, question: "", answer: `${String(a.question ?? "").slice(0, 300)} → ${String(a.answer ?? "").replace(/\s+/g, " ").trim().slice(0, 500)}` }))
+    : [];
   if (answers.length && findPIIIn(answers.map((a) => a.answer), { names: [owner?.name] })) return { ok: false, error: "contact_in_text" };
 
   const weekOf = asDate(quotaWeek(now));
@@ -224,8 +231,27 @@ export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
   return out;
 }
 
+/**
+ * Round 9 (owner decision A) · deterministic checks only, no change to the request: the worker calls this before the
+ * verifier. 409 not leased, 410 source gone, 422 with issues, or 200 with the verifier's input.
+ */
+export async function precheckResult(id: string, raw: unknown): Promise<{ ok: boolean; status: number; issues?: string[]; verifierInput?: VerifierInput }> {
+  const row = await appDb().aiCvRequest.findUnique({ where: { id } });
+  if (!row || row.status !== "CLAIMED") return { ok: false, status: 409 };
+  const src = await appDb().cvVersion.findFirst({ where: { id: row.versionId, accountId: row.accountId } });
+  const srcDoc = src ? cvDocSchema.safeParse(src.doc) : null;
+  if (!src || !srcDoc?.success) return { ok: false, status: 410 };
+  const input = row.kind === "CREATE" ? createAnswersSchema.safeParse(row.input) : null;
+  if (row.kind === "CREATE" && !input?.success) return { ok: false, status: 410 };
+  const owner = await appDb().academyLearner.findUnique({ where: { id: row.accountId }, select: { name: true } });
+  const seen = { ...docForAgent(srcDoc.data as CvDoc, [owner?.name]), links: (srcDoc.data as CvDoc).links };
+  const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!, { softFlags: (await getAppSettings()).aiSoftFlagsMode }) : validateCvAiResult(raw, seen, row.kind as AiKind);
+  if (!checked.ok) return { ok: false, status: 422, issues: checked.issues };
+  return { ok: true, status: 200, verifierInput: cvVerifierInput(row.kind, seen, row.kind === "CREATE" ? input!.data! : null, raw) };
+}
+
 /** Validates and delivers one answer: a new version (the original is never touched), the report, a notification. */
-export async function storeResult(id: string, raw: unknown, now: Date): Promise<{ ok: boolean; status: number; issues?: string[]; retry?: boolean }> {
+export async function storeResult(id: string, raw: unknown, now: Date, verification?: unknown): Promise<{ ok: boolean; status: number; issues?: string[]; retry?: boolean; reasons?: string[] }> {
   const row = await appDb().aiCvRequest.findUnique({ where: { id } });
   if (!row || row.status !== "CLAIMED") return { ok: false, status: 409 };
   const failNow = async (error: string) => {
@@ -265,19 +291,25 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
   const checkDoc = facts ? { ...seen, summary: [seen.summary, facts].filter(Boolean).join("\n") } : seen;
   const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!, { softFlags: (await getAppSettings()).aiSoftFlagsMode }) : validateCvAiResult(raw, checkDoc, row.kind as AiKind);
   if (!checked.ok) {
-    if (checked.injection) {
-      // Same CV, same instructions: retrying would not help. The owner looks at it; the person's quota is not spent.
-      await failNow("injection");
-      await sendOwnerAlert("[SOJI App] CV AI: possible instructions inside a CV", `Request ${id} (account ${row.accountId}) was rejected: the answer or the runner flagged instructions inside the CV. Nothing was saved.`).catch(() => undefined);
-      return { ok: false, status: 422, issues: checked.issues, retry: false };
-    }
+    // Round 9 (owner decision B): a suspected injection no longer rejects by itself (the failNow("injection") branch is
+    // gone); only the fact checks reject, through the normal retry path.
     const again = await retry(`invalid: ${checked.issues.join(",")}`);
     return { ok: false, status: 422, issues: checked.issues, retry: again };
   }
+  // Round 9 (owner decision A) · the verifier's verdict: HARD categories reject (an attempt), the rest are soft flags.
+  const verdict = applyVerification(verification);
+  if (verdict.reject.length) {
+    const again = await retry(`verifier: ${verifierReasons(verdict.reject).join(" | ")}`.slice(0, 500));
+    return { ok: false, status: 422, issues: verifierIssues(verdict.reject), reasons: verifierReasons(verdict.reject), retry: again };
+  }
+  // Round 9 (owner decision B) · injection = monitoring: stored with the request (hash only), rate-limited owner alert.
+  const injectionRec = checked.injection ? { suspected: true as const, hash: snippetHash(JSON.stringify(raw ?? "").slice(0, 500)), source: "rules" as const } : null;
+  if (injectionRec) await alertInjection("CV_AI", id, injectionRec, now);
   // CREATE: the report keeps the questions for real numbers (A5); REVIEW/LANGUAGE: the change list.
+  const inj = injectionRec ? { injection: injectionRec } : {};
   const v = "changes" in checked.result
-    ? { cv: checked.cv, result: checked.result, report: { changes: checked.result.changes, notes: checked.result.notes } }
-    : { cv: checked.cv, result: checked.result, report: { changes: [], notes: checked.result.notes, questions: checked.result.questions, flags: "flags" in checked ? checked.flags : [] } };
+    ? { cv: checked.cv, result: checked.result, report: { changes: checked.result.changes, notes: checked.result.notes, ...(verdict.flags.length ? { flags: verdict.flags } : {}), ...inj } }
+    : { cv: checked.cv, result: checked.result, report: { changes: [], notes: checked.result.notes, questions: checked.result.questions, flags: [...("flags" in checked ? checked.flags : []), ...verdict.flags], ...inj } };
 
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
   if (!acc) {

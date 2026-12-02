@@ -131,7 +131,8 @@ const PLACEHOLDER_RE = /\[[^\]]*\]|\bTBD\b|\bTODO\b|\bXX+\b|\{\{|lorem ipsum/i;
 const URL_RE = /https?:\/\/\S+|www\.\S+/i;
 const SENIOR_CLAIM = /\b(senior|sr\.?|lead|principal|head of|director|manager|chief|staff|s[eé]nior|diretor|director[a]?|gerente|chefe|jefe|responsable)\b/i;
 
-export type CvAiValidation = { ok: true; cv: CvDoc; result: CvAiResult } | { ok: false; issues: CvAiIssue[]; injection: boolean };
+/** `injection` (round 9): a monitoring signal only, never a rejection (owner decision B). */
+export type CvAiValidation = { ok: true; cv: CvDoc; result: CvAiResult; injection: boolean } | { ok: false; issues: CvAiIssue[]; injection: boolean };
 
 /**
  * Blocking checks on a runner answer (spec §7.4). `source` is the version the person asked about (with its links).
@@ -159,12 +160,8 @@ export function validateCvAiResult(raw: unknown, source: CvDoc, kind: AiKind, op
   const src = sourceIndex(srcText);
   const outText = [docText(cv), ...r.changes.flatMap((c) => [c.after, c.why]), ...r.notes].join("\n");
 
-  // Injection: the runner says so, or the answer carries instructions. Rejected and reported to the owner by the caller.
+  // Injection (round 9, owner decision B): a monitoring signal only. The fact checks below are the guard.
   const injection = r.injectionSuspected || INJECTION_RE.test(outText);
-  if (injection) {
-    issues.add("injection");
-    return fail(true);
-  }
 
   // Experience: same roles, same order; employers and dates never change.
   if (cv.experience.length !== source.experience.length) issues.add("experience_shape");
@@ -231,7 +228,7 @@ export function validateCvAiResult(raw: unknown, source: CvDoc, kind: AiKind, op
     const knownSenior = new Set(seniorWords(srcText));
     if (seniorWords(`${cv.headline} ${cv.summary}`).some((w) => !knownSenior.has(w))) issues.add("ownership");
   }
-  return issues.size ? fail() : { ok: true, cv, result: r };
+  return issues.size ? fail(injection) : { ok: true, cv, result: r, injection };
 }
 
 /**
@@ -272,7 +269,7 @@ export const runnerCvCreateResultSchema = z.object({
 });
 export type CvCreateResult = z.infer<typeof runnerCvCreateResultSchema>;
 /** `flags` (round 6): SOFT facts the person should confirm (never a rejection). */
-export type CvCreateValidation = { ok: true; cv: CvDoc; result: CvCreateResult; flags: FactFlag[] } | { ok: false; issues: CvAiIssue[]; injection: boolean };
+export type CvCreateValidation = { ok: true; cv: CvDoc; result: CvCreateResult; flags: FactFlag[]; injection: boolean } | { ok: false; issues: CvAiIssue[]; injection: boolean };
 
 /**
  * B1 · what the model gets: the person's ANSWERS only. Guided text: the section and the answer (the question wording never
@@ -343,7 +340,8 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   const proseAll = [prose, ...cv.experience.map((e) => e.title)].join("\n");
   const fprose = foldText([prose, ...cv.experience.map((e) => e.title)].join("\n"));
   const outText = [docText(cv), ...r.questions, ...r.notes].join("\n");
-  if (r.injectionSuspected || INJECTION_RE.test(normalizeFacts(outText))) return issues.add("injection"), fail(true);
+  // Round 9 (owner decision B): injection is monitored, not rejected.
+  const injection = r.injectionSuspected || INJECTION_RE.test(normalizeFacts(outText));
   const token = (t: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${t.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^\\p{L}\\p{N}])`, "u").test(src);
   const unsupported = (words: string[]) => wordsIn(fprose, words).some((w) => !fsrc.includes(` ${w} `));
 
@@ -421,8 +419,9 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   // Round 6 (Lead: hard vs soft) · unknown capitalised names and names after a bare preposition are SOFT flags.
   const flags = softFactFlags(proseWithTitles, src);
   // R7-I4 · until the UI shows soft flags, an unknown organisation is HARD.
-  if (opts.softFlags !== "soft" && flags.some((f) => f.reason === "unknown_org")) issues.add("employer_changed");
-  return issues.size ? fail() : { ok: true, cv: original, result: r, flags };
+  // Round 8 (RF-I2) · the "hard" switch rejects every name still to confirm.
+  if (opts.softFlags !== "soft" && flags.length) issues.add("employer_changed");
+  return issues.size ? fail(injection) : { ok: true, cv: original, result: r, flags, injection };
 }
 
 function deepMapStrings<T>(v: T, f: (s: string) => string): T {

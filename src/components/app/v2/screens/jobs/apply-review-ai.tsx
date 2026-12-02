@@ -10,7 +10,7 @@ import { GapCard, type GapValue } from "@/components/app/v2/ui/gap-card";
 import { AiCostConfirm } from "@/components/app/v2/ui/ai-cost-confirm";
 import { toast } from "@/components/app/v2/ui/toast";
 import { confirmAiFlag, decideCvChange, prepareForJob, saveJobPrepGaps, saveJobPrepText } from "@/app/actions/app-job-prep";
-import { FlagNote, FlaggedText } from "@/components/app/v2/ui/flag-note";
+import { FlagNote, FlaggedText, NotVerifiedLine } from "@/components/app/v2/ui/flag-note";
 import { splitFlagged, type FlagView } from "@/lib/app/ai/flags";
 import { AI_UI_COPY, fillAi } from "@/lib/app/copy-ai-ui";
 import type { AiChange } from "@/lib/app/ai/changes";
@@ -326,6 +326,7 @@ export function LetterBlock({
     return (
       <div className="v2-ai-block">
         {redacted && <p className="v2-meta">{redacted}</p>}
+        {letter.notVerified && <NotVerifiedLine text={ui.flags.notVerified} />}
         {flagState && <FlagNote flags={flagState.flags} labels={ui.flags} onConfirm={flagState.confirm} busy={flagState.busy} onEdit={() => document.getElementById("prep-letter")?.focus()} />}
         <MessageEditor prepId={letter.id} value={value} onChange={setText} ui={ui} label={ui.letter.title} max={4000} id="prep-letter" />
         <div className="flex flex-wrap gap-2">

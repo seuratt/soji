@@ -7,7 +7,7 @@ import type { TaskKind, WorkItem } from "./types";
  * APP-556 · the loop: claim from both queues, process one item at a time, then wait 5 s when there was work or 30 s when
  * both queues were empty. While the monthly AI cap is reached the server's claim returns nothing, so the worker spends nothing.
  */
-export type LoopDeps = { api: SojiApi; model: ModelClient; batch: number; pollBusyMs: number; pollIdleMs: number; log: (l: string) => void; sleep?: (ms: number) => Promise<void>; maxTokens?: (k: TaskKind) => number };
+export type LoopDeps = { api: SojiApi; model: ModelClient; batch: number; pollBusyMs: number; pollIdleMs: number; log: (l: string) => void; sleep?: (ms: number) => Promise<void>; maxTokens?: (k: TaskKind) => number; verifier?: boolean };
 
 /** Both queues; one failing claim never drops the items the other one already leased (M3). */
 export async function claimAll(api: SojiApi, batch: number, log: (l: string) => void = () => undefined): Promise<WorkItem[]> {
@@ -26,7 +26,7 @@ export async function claimAll(api: SojiApi, batch: number, log: (l: string) => 
 export async function runOnce(deps: LoopDeps): Promise<ProcessOutcome[]> {
   const work = await claimAll(deps.api, deps.batch, deps.log);
   const out: ProcessOutcome[] = [];
-  for (const w of work) out.push(await processItem(w, { api: deps.api, model: deps.model, log: deps.log, sleep: deps.sleep, maxTokens: deps.maxTokens }));
+  for (const w of work) out.push(await processItem(w, { api: deps.api, model: deps.model, log: deps.log, sleep: deps.sleep, maxTokens: deps.maxTokens, verifier: deps.verifier }));
   return out;
 }
 

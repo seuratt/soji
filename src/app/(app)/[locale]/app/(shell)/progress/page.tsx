@@ -4,6 +4,8 @@ import { appLocale, appPath } from "@/lib/app/copy";
 import { GAME_COPY } from "@/lib/app/copy-gamification";
 import { baselineMilestones, gameView, withReached } from "@/lib/app/gamification/service";
 import { ProgressScreen } from "@/components/app/v2/screens/progress/progress-screen";
+import { inviteView, leagueView, peerView } from "@/lib/app/gamification/phase2-service";
+import { SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -27,5 +29,7 @@ export default async function ProgressPage({ params }: { params: Promise<{ local
   if (!view) notFound();
   // R2-M3: before the first action there is no state row yet; show the history read-only (nothing is written).
   const game = view.hasState ? view : withReached(view, await baselineMilestones(account.id).catch(() => []));
-  return <ProgressScreen game={game} locale={l} links={{ settings: `${appPath(l, "/settings")}#game`, applications: appPath(l, "/applications"), base: appPath(l) }} />;
+  // Phase 2: the league (≤ 30 rows), the k ≥ 20 snapshot row and the invite panel (each behind its switch).
+  const [league, peers, invite] = await Promise.all([leagueView(account.id).catch(() => ({ joined: false }) as const), peerView(account.id).catch(() => null), inviteView(account.id).catch(() => null)]);
+  return <ProgressScreen phase2={{ league, peers, invite, origin: SITE_URL }} game={game} locale={l} links={{ settings: `${appPath(l, "/settings")}#game`, applications: appPath(l, "/applications"), base: appPath(l) }} />;
 }

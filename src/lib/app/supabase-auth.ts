@@ -1,4 +1,5 @@
 import { isAppAdmissionsOpen } from "./settings";
+import { isInviteCode } from "@/lib/app/gamification/invite-cookie";
 import { entrySlug } from "./preparation";
 import { cache } from "react";
 import { passwordProblem, verifyPassword } from "@/lib/academy/crypto";
@@ -172,11 +173,13 @@ export const getSupabaseLearner = cache(async () => (await readAuthSession(false
 
 export async function signUpWithSupabase(input: {
   email: string; password: string; name: string; locale: Locale; area: Area; newsletter?: boolean; entryJobSlug?: string | null;
+  /** APP-554 F2R2-M2 · invite code kept on the pending account, so confirming on another device still attributes it. */
+  ref?: string | null;
 }) {
   const client = await supabaseServer();
   const { email, password, name, locale, area, newsletter } = input;
   const { data, error } = await client.auth.signUp({
-    email, password, options: { data: { ...(input.entryJobSlug && { entryJobSlug: input.entryJobSlug }), name, locale, newsletter: !!newsletter }, emailRedirectTo: authCallbackUrl("signup", locale, area) },
+    email, password, options: { data: { ...(input.entryJobSlug && { entryJobSlug: input.entryJobSlug }), ...(isInviteCode(input.ref) && { ref: input.ref }), name, locale, newsletter: !!newsletter }, emailRedirectTo: authCallbackUrl("signup", locale, area) },
   });
   // The local stack must be configured to confirm email. Do not keep a session from an immediate signup.
   if (data.session) await client.auth.signOut({ scope: "local" });

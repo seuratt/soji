@@ -10,6 +10,7 @@ import { fillGame } from "@/lib/app/copy-gamification";
 import type { GameData } from "@/lib/app/gamification/service";
 import { gameCopy, Missions, RejectionCard, WeekGoal } from "../progress/game-parts";
 import { GameMilestone } from "../progress/game-milestones";
+import { SummaryCard } from "../progress/phase2-parts";
 
 const CHIME_KEY = "soji.v2.game.chime";
 
@@ -32,6 +33,8 @@ export function GameToday({ game, locale, links }: { game: GameData; locale: str
     playChime(true);
   }, [game.missions.chest, game.prefs.sound, game.today]);
   return (
+    <>
+    {game.summary && <SummaryCard summary={game.summary} locale={locale} progressHref={links.progress} />}
     <Section
       id="game"
       title={c.missions.title}
@@ -55,5 +58,6 @@ export function GameToday({ game, locale, links }: { game: GameData; locale: str
       <RejectionCard game={game} locale={locale} applicationsHref={links.applications} />
       <GameMilestone locale={locale} base={links.base} sound={game.prefs.sound} pending={game.pending} />
     </Section>
+    </>
   );
 }

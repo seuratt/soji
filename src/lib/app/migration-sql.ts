@@ -297,6 +297,21 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "ProWaitlist", column: "listOptOutAt", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `listOptOutAt` DATETIME(3) NULL" },
   // APP-555 fix round 2 (prisma/migrations/20261202230000_founder_launch_r2).
   { kind: "column", table: "ProWaitlist", column: "bonusRemovedAt", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `bonusRemovedAt` DATETIME(3) NULL" },
+  // APP-554 phase 2 (prisma/migrations/20261202120000_gamification_phase2).
+  { kind: "column", table: "ProGameState", column: "leagueOn", sql: "ALTER TABLE `ProGameState` ADD COLUMN `leagueOn` BOOLEAN NOT NULL DEFAULT false" },
+  { kind: "column", table: "ProGameState", column: "leagueTier", sql: "ALTER TABLE `ProGameState` ADD COLUMN `leagueTier` INTEGER NOT NULL DEFAULT 1" },
+  { kind: "table", table: "ProLeague", sql: "CREATE TABLE `ProLeague` ( `id` VARCHAR(191) NOT NULL, `week` VARCHAR(10) NOT NULL, `tier` INTEGER NOT NULL, `closedAt` DATETIME(3) NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), INDEX `ProLeague_week_tier_idx`(`week`, `tier`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  { kind: "table", table: "ProLeagueMember", sql: "CREATE TABLE `ProLeagueMember` ( `id` VARCHAR(191) NOT NULL, `leagueId` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `week` VARCHAR(10) NOT NULL, `pseudonym` VARCHAR(40) NOT NULL, `avatar` VARCHAR(16) NOT NULL, `xp` INTEGER NULL, `rank` INTEGER NULL, `outcome` VARCHAR(8) NULL, `joinedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), UNIQUE INDEX `ProLeagueMember_accountId_week_key`(`accountId`, `week`), INDEX `ProLeagueMember_leagueId_idx`(`leagueId`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  { kind: "table", table: "ProPeerStat", sql: "CREATE TABLE `ProPeerStat` ( `id` VARCHAR(191) NOT NULL, `groupKey` VARCHAR(191) NOT NULL, `people` INTEGER NOT NULL, `appsPerWeek10` INTEGER NOT NULL, `interviewEvery` INTEGER NULL, `computedAt` DATETIME(3) NOT NULL, UNIQUE INDEX `ProPeerStat_groupKey_key`(`groupKey`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  { kind: "table", table: "ProReferralCode", sql: "CREATE TABLE `ProReferralCode` ( `accountId` VARCHAR(191) NOT NULL, `code` VARCHAR(16) NOT NULL, `signals` JSON NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), UNIQUE INDEX `ProReferralCode_code_key`(`code`), PRIMARY KEY (`accountId`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  { kind: "table", table: "ProReferral", sql: "CREATE TABLE `ProReferral` ( `id` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `inviteeId` VARCHAR(191) NOT NULL, `ipHash` VARCHAR(64) NULL, `deviceHash` VARCHAR(64) NULL, `status` VARCHAR(12) NOT NULL, `reason` VARCHAR(40) NULL, `days` INTEGER NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), `rewardedAt` DATETIME(3) NULL, UNIQUE INDEX `ProReferral_inviteeId_key`(`inviteeId`), INDEX `ProReferral_accountId_createdAt_idx`(`accountId`, `createdAt`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  // APP-554 phase 2 fix round 1 (prisma/migrations/20261202180000_gamification_phase2_r1).
+  { kind: "column", table: "ProGameEvent", column: "leagueXp", sql: "ALTER TABLE `ProGameEvent` ADD COLUMN `leagueXp` INTEGER NOT NULL DEFAULT 0" },
+  { kind: "column", table: "ProGameDaily", column: "leagueXp", sql: "ALTER TABLE `ProGameDaily` ADD COLUMN `leagueXp` INTEGER NOT NULL DEFAULT 0" },
+  { kind: "column", table: "ProLeagueMember", column: "leftAt", sql: "ALTER TABLE `ProLeagueMember` ADD COLUMN `leftAt` DATETIME(3) NULL" },
+  // APP-554 phase 2 fix round 3 (prisma/migrations/20261202200000_gamification_phase2_r3).
+  { kind: "column", table: "ProGameEvent", column: "viaFlow", sql: "ALTER TABLE `ProGameEvent` ADD COLUMN `viaFlow` BOOLEAN NOT NULL DEFAULT false" },
+  { kind: "column", table: "ProReferral", column: "renewalTargetAt", sql: "ALTER TABLE `ProReferral` ADD COLUMN `renewalTargetAt` DATETIME(3) NULL" },
 ];
 
 /** Stable name used in the migration report. */

@@ -65,6 +65,10 @@ export const ACCOUNT_TABLES = [
   "proGameState",
   "proGameEvent",
   "proGameDaily",
+  // APP-554 phase 2 · league memberships, invite code and invites sent.
+  "proLeagueMember",
+  "proReferralCode",
+  "proReferral",
   // Site table (MySQL): Tech & Startups clicks, exported and deleted with the account.
   "techJobApply",
 ] as const;
@@ -155,10 +159,13 @@ export async function exportAccount(accountId: string) {
     itemsByMatch.set(weeklyMatchId, items);
   }
   // APP-554 · gamification: the person's choices and the ledger of views, follow-ups and measurement days.
-  const [gameState, gameEvents, gameDays] = await Promise.all([
+  const [gameState, gameEvents, gameDays, leagues, refCode, referrals] = await Promise.all([
     appDb().proGameState.findUnique({ where: { accountId } }),
     appDb().proGameEvent.findMany({ where: { accountId }, select: { kind: true, ref: true, day: true, xp: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
     appDb().proGameDaily.findMany({ where: { accountId }, orderBy: { day: "asc" } }),
+    appDb().proLeagueMember.findMany({ where: { accountId }, select: { week: true, pseudonym: true, xp: true, rank: true, outcome: true, joinedAt: true } }),
+    appDb().proReferralCode.findUnique({ where: { accountId }, select: { code: true, createdAt: true } }),
+    appDb().proReferral.findMany({ where: { OR: [{ accountId }, { inviteeId: accountId }] }, select: { accountId: true, status: true, reason: true, days: true, createdAt: true, rewardedAt: true } }),
   ]);
   const strip = <T extends Record<string, unknown>>(rows: T[]) => rows.map(({ accountId: _a, ...r }) => r);
   return {
@@ -202,7 +209,7 @@ export async function exportAccount(accountId: string) {
     subscriptionChanges,
     trialNotices,
     hourSessions: strip(sessions),
-    progress: { state: gameState ? strip([gameState])[0] : null, events: gameEvents, days: strip(gameDays) },
+    progress: { state: gameState ? strip([gameState])[0] : null, events: gameEvents, days: strip(gameDays), leagues, inviteCode: refCode, invites: referrals.map((r) => ({ role: r.accountId === accountId ? "inviter" : "invited", status: r.status, reason: r.reason, days: r.days, createdAt: r.createdAt, rewardedAt: r.rewardedAt })) },
   };
 }
 
@@ -284,6 +291,11 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.proGameState.deleteMany({ where: { accountId } }),
     client.proGameEvent.deleteMany({ where: { accountId } }),
     client.proGameDaily.deleteMany({ where: { accountId } }),
+    client.proLeagueMember.deleteMany({ where: { accountId } }),
+    client.proReferralCode.deleteMany({ where: { accountId } }),
+    client.proReferral.deleteMany({ where: { accountId } }),
+    // F2-I4: an invited account deleted later still counts toward its inviter's monthly limit: the row stays, anonymised.
+    client.proReferral.updateMany({ where: { inviteeId: accountId }, data: { ipHash: null, deviceHash: null } }),
     // The founder-list row is its own sign-up (by e-mail): only the link to this account goes.
     client.proWaitlist.updateMany({ where: { OR: [{ accountId }, { linkAccountId: accountId }] }, data: { accountId: null, linkAccountId: null, linkTokenHash: null, linkTokenAt: null } }),
     // Same anonymisation as the Academy's deleteAccount (certificates stay valid without a name).

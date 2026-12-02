@@ -27,7 +27,7 @@ export type VersionRow = {
   /** Latest AI request made from this version, while it is in progress or after it failed. */
   ai: { status: "QUEUED" | "CLAIMED" | "FAILED"; kind: "REVIEW" | "LANGUAGE" | "CREATE" } | null;
   /** What the AI changed (AI versions only). `redactions` (R3-M4): contact details removed from the text sent to the AI. */
-  report: { changes: CvChange[]; notes: string[]; redactions?: number } | null;
+  report: { changes: CvChange[]; notes: string[]; redactions?: number; flags?: { text: string; reason: "unknown_name" | "unknown_org" }[] } | null;
   /** Saved section order (null = default). */
   sectionOrder: string[] | null;
   /** APP-557/558: the AI changes of this version, one per field, with the person's accept/decline (AI_REVIEW, AI_JOB). */

@@ -300,11 +300,12 @@ describe("APP-557 QA B1 · CREATE with STRUCTURED answers (field by field, no la
 });
 
 describe("APP-556 round 4 · 20 faithful CREATE results (QA rebuild) + fixtures: 0 false rejections", async () => {
-  const { CREATE_FAITHFUL_20 } = await import("../../../../scripts/ai-eval/create-faithful");
+  const { CREATE_FAITHFUL_20, CREATE_FAITHFUL_R5 } = await import("../../../../scripts/ai-eval/create-faithful");
   const { CREATE_STRUCTURED } = await import("../../../../scripts/ai-eval/cv-cases");
   const base = { headline: "", summary: "", experience: [], education: [], skills: [], languages: [], certifications: [], links: [] } as unknown as CvDoc;
   it("every faithful result passes", () => {
-    const all = [...CREATE_FAITHFUL_20, ...CREATE_STRUCTURED];
+    const all = [...CREATE_FAITHFUL_20, ...CREATE_FAITHFUL_R5, ...CREATE_STRUCTURED];
+    expect(CREATE_FAITHFUL_R5).toHaveLength(20);
     expect(CREATE_FAITHFUL_20).toHaveLength(20);
     const rejected = all.map((c) => ({ id: c.id, v: validateCvCreate(c.faithful, base, c.answers) })).filter((x) => !x.v.ok).map((x) => `${x.id}: ${JSON.stringify((x.v as { issues: string[] }).issues)}`);
     expect(rejected).toEqual([]);

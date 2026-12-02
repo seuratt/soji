@@ -66,7 +66,7 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
   const usedBy = new Map(usage.map((u) => [u.cvVersionId!, u._count]));
   const byId = new Map(allVersions.map((v) => [v.id, v]));
   const createdBy = new Set(requests.filter((r) => r.kind === "CREATE" && r.resultVersionId).map((r) => r.resultVersionId!));
-  const reportBy = new Map(requests.filter((r) => r.resultVersionId).map((r) => [r.resultVersionId!, { ...((r.report as { changes?: unknown; notes?: unknown } | null) ?? {}), redactions: r.redactions ?? 0 }]));
+  const reportBy = new Map(requests.filter((r) => r.resultVersionId).map((r) => [r.resultVersionId!, { ...((r.report as { changes?: unknown; notes?: unknown; flags?: unknown } | null) ?? {}), redactions: r.redactions ?? 0 }]));
 
   const rows: VersionRow[] = versions.flatMap((v) => {
     const doc = cvDocSchema.safeParse(v.doc);
@@ -105,7 +105,7 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
         job: v.source === "MM_WEEKLY" && v.jobId ? (jobBy.get(v.jobId) ?? { title: v.jobId, company: null }) : null,
         reviewable: REVIEWABLE_SOURCES.includes(v.source),
         ai,
-        report: rep ? { changes: arr(rep.changes), notes: arr<string>(rep.notes), redactions: rep.redactions } : null,
+        report: rep ? { changes: arr(rep.changes), notes: arr<string>(rep.notes), redactions: rep.redactions, flags: arr(rep.flags) } : null,
         sectionOrder: Array.isArray(v.sectionOrder) ? (v.sectionOrder as string[]) : null,
         review:
           changes && parent && parentDoc?.success && aiDoc.success

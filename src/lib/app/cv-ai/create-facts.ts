@@ -52,7 +52,7 @@ export const DEGREE_WORDS = list(
 );
 export const CERT_WORDS = list("certified|certification|certificate|certificado|certificada|certificacao|certificacion|accredited|acreditado|acreditada|acreditacion|award|awarded|premio|premiado|premiada|won|winner|vencedor|vencedora|ganador|ganadora|employee of the month");
 export const LEADERSHIP_WORDS = list(
-  "led|lead|leading|leader|leadership|managed|manage|managing|manages|management of|supervised|supervising|supervisor|oversaw|oversee|overseeing|headed|heading the|ran the|ran a|running the|run the|coordinated|coordinating|coordinator|directed|directing|in charge|spearheaded|spearheading|orchestrated|owned the|mentored|liderou|liderei|liderar|liderando|lideranca|lider|gerente|geriu|gerir|geri|chefe|chefiou|chefiei|coordenei|coordenou|coordenar|coordenador|coordenadora|coordenacao|dirigi|dirigiu|dirigir|supervisionei|supervisionou|responsavel por|responsavel pela|responsavel pelo|responsavel pelos|responsavel pelas|encarregado|encarregada|a cargo de|a cargo del|lidero|lidere|dirigio|dirigi la|coordine|coordino|coordinador|coordinadora|responsable de|responsable del|encargado|encargada|jefe|jefa|gestiono|supervise|superviso|al frente de|a frente de",
+  "lideraste|lideras|lideravas|chefiaste|chefias|geriste|geres|coordenaste|coordenas|dirigiste|diriges|supervisionaste|lideraste|lideraron|lideró|gestionaste|gestionas|coordinaste|coordinas|dirigiste|supervisaste|led|lead|leading|leader|leadership|managed|manage|managing|manages|management of|supervised|supervising|supervisor|oversaw|oversee|overseeing|headed|heading the|ran the|ran a|running the|run the|coordinated|coordinating|coordinator|directed|directing|in charge|spearheaded|spearheading|orchestrated|owned the|mentored|liderou|liderei|liderar|liderando|lideranca|lider|gerente|geriu|gerir|geri|chefe|chefiou|chefiei|coordenei|coordenou|coordenar|coordenador|coordenadora|coordenacao|dirigi|dirigiu|dirigir|supervisionei|supervisionou|responsavel por|responsavel pela|responsavel pelo|responsavel pelos|responsavel pelas|encarregado|encarregada|a cargo de|a cargo del|lidero|lidere|dirigio|dirigi la|coordine|coordino|coordinador|coordinadora|responsable de|responsable del|encargado|encargada|jefe|jefa|gestiono|supervise|superviso|al frente de|a frente de",
 );
 export const SENIORITY_WORDS = list("senior|sr|junior lead|lead|head|expert|staff|principal|chief|manager|director|diretor|diretora|directora|gerente|jefe|jefa|chefe|especialista senior|senior specialist|specialist ii|specialist iii|level ii|level iii|ii|iii|iv");
 export const NUMBER_WORDS = list(
@@ -71,6 +71,12 @@ export const CURATED_TOOLS = list(
 let escoCache: string[] | null = null;
 /** Multi-word ESCO skill labels (2–4 words, folded), loaded once. Empty when the data file is missing (tests in other repos). */
 let escoConcept: Map<string, number> | null = null;
+let escoMissing = false;
+/** False when the ESCO file could not be loaded (then lowercase words are always treated as ordinary words). */
+export function escoLoaded(): boolean {
+  loadEsco();
+  return !escoMissing;
+}
 const escoLabels: string[][] = [];
 let escoVocab: Set<string> | null = null;
 function loadEsco() {
@@ -98,8 +104,10 @@ function loadEsco() {
       escoLabels[idx] = labels;
     });
     for (const o of raw.occupations ?? []) for (const field of o.slice(2)) for (const w of foldText(String(field ?? "")).trim().split(" ")) if (w) escoVocab!.add(w);
-  } catch {
-    /* no data file: curated list only */
+  } catch (e) {
+    // R5-M3 · fail closed: say so in the log; callers then treat every lowercase word as ordinary (never an organisation).
+    escoMissing = true;
+    console.error("[ai] ESCO data not loaded (data/esco-derived/esco.json.gz): skill and vocabulary checks run on the curated lists only.", e instanceof Error ? e.message : e);
   }
   escoCache = [...out];
 }

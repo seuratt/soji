@@ -86,6 +86,7 @@ describe.skipIf(!runIt)("Founder free month in the Stripe sandbox (APP-555)", ()
   afterAll(async () => {
     vi.unstubAllEnvs();
     for (const step of cleanup.reverse()) await step().catch(() => {});
+    await prisma.subscriptionExtension.deleteMany({ where: { subscriptionId: { startsWith: "sub_" }, accountId: { in: (await prisma.academyLearner.findMany({ where: { email: { contains: `-${run}@` } }, select: { id: true } })).map((a) => a.id) } } });
     await prisma.proWaitlist.deleteMany({ where: { email: { contains: `-${run}@` } } });
   }, 120_000);
 
@@ -372,4 +373,23 @@ describe.skipIf(!runIt)("Founder free month in the Stripe sandbox (APP-555)", ()
     expect((await stripe.subscriptions.retrieve(sub.id)).trial_end).toBe(bonus.addMonth(paidUntil + 7 * DAY));
     expect((await prisma.proWaitlist.findUniqueOrThrow({ where: { id: row.id } })).bonusPaidUntil?.getTime()).toBe(paidUntil * 1000);
   }, 120_000);
+
+  it("CVM-I1: first-payment webhook and invite job at the same moment, 10 times on real Stripe: both rewards survive", async () => {
+    await mode("extend");
+    const game = await import("./gamification/phase2-service");
+    for (let n = 0; n < 10; n++) {
+      const { acc, row } = await founder(`race${n}`);
+      const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+      const paidUntil = sub.items.data[0]!.current_period_end;
+      const ref = await prisma.proReferral.create({ data: { accountId: acc.id, inviteeId: `sbx555-race-${run}-${n}`, status: "REWARDED", reason: "renewal", days: 7, rewardedAt: new Date() } });
+      cleanup.push(() => prisma.proReferral.delete({ where: { id: ref.id } }));
+      await Promise.all([
+        sync.handleAppInvoice(first, true, new Date()),
+        game.extendRenewal(stripe as unknown as import("./gamification/phase2-service").StripeSubs, sub.id, 7, ref.id),
+      ]);
+      const bonusRow = await prisma.subscriptionExtension.findUniqueOrThrow({ where: { kind_ref: { kind: "BONUS", ref: row.id } } });
+      const after = await stripe.subscriptions.retrieve(sub.id);
+      expect(after.trial_end, `round ${n}`).toBe(paidUntil + bonusRow.seconds + 7 * DAY);
+    }
+  }, 600_000);
 });

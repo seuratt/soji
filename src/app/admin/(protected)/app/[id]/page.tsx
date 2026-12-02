@@ -132,10 +132,8 @@ export default async function SubscriberPage({ params, searchParams }: { params:
     sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant, billing, service, diagnostics, canRequeue, canChangeBilling, subscriptionChanges,
   } = await readSubscriberFile(id, fromSupport ? origin.ticket : undefined);
   // APP-555 (M5): the founder free month shows as Stripe "trialing"; name it for what it is.
-  const ext = billing ? (await import("@/lib/app/founder-bonus").then((m) => m.extensionInfoFor([{ id, email: acc.email }]))).get(id) : undefined;
-  const founderPhase = billing && ext
-    ? (await import("@/lib/app/founder-bonus")).billingPhase({ status: billing.status, periodEnd: billing.periodEnd, ...ext })
-    : null;
+  const ext = billing ? (await import("@/lib/app/founder-bonus").then((m) => m.extensionInfoFor([{ id, email: acc.email, subscriptionId: billing.subscriptionId, periodEnd: billing.periodEnd }]))).get(id) : undefined;
+  const founderPhase = billing && ext ? (await import("@/lib/app/founder-bonus")).billingPhase({ status: billing.status, ...ext }) : null;
   const inviteDays = ext?.inviteDays ?? 0;
   const changeKind = typeof origin.change === "string" && (CHANGE_KINDS as readonly string[]).includes(origin.change) ? origin.change as ChangeKind : null;
   const changePreview = canChangeBilling && changeKind ? await previewSubscriptionChange(id, changeKind).catch(() => null) : null;

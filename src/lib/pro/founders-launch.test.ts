@@ -4,7 +4,8 @@ import type Stripe from "stripe";
 const sync = vi.hoisted(() => ({ isApp: true, synced: [] as unknown[] }));
 vi.mock("@/lib/app/billing-sync", () => ({ isAppSubscription: () => sync.isApp, syncSubscription: async (s: unknown) => void sync.synced.push(s) }));
 import { canonicalEmail, checkMx, classifyPending, looksLikeTypo, type MxState } from "./merge-pending";
-import { addMonth, appRefundWork, revokeFounderBonus, bonusDeadline, bonusDeadlineText, bonusDecision, bonusPhase, billingPhase, bonusPromised, type BonusInput } from "@/lib/app/founder-bonus";
+import { cycleOf, segmentsOf, targetOf } from "@/lib/app/subscription-extensions";
+import { addMonth, appRefundWork, revokeFounderBonus, bonusDeadline, bonusDeadlineText, bonusDecision, billingPhase, bonusPromised, type BonusInput } from "@/lib/app/founder-bonus";
 import { renderLaunchMail, LAUNCH_MAIL } from "./launch-mail";
 import { activeSince } from "./idle-seats";
 import { BF_END, group1Closed, honoursGroup1 } from "./black-friday";
@@ -138,13 +139,6 @@ describe("free month (D4/D5)", () => {
     expect(bonusDeadlineText({ trialEndsAt, founderWindowEndsAt: null }, "pt", "Europe/Lisbon")).toMatch(/17 de dezembro/);
     expect(bonusDeadlineText(null, "pt", null, "3 dias depois do fim dos teus 7 dias de teste")).toBe("3 dias depois do fim dos teus 7 dias de teste");
   });
-  it("admin phase: trialing before the paid date is a paid month, after it the free month (M5)", () => {
-    const paidUntil = new Date("2027-01-10T00:00:00Z");
-    expect(bonusPhase("trialing", paidUntil, new Date("2027-01-05"))).toBe("paid");
-    expect(bonusPhase("trialing", paidUntil, new Date("2027-01-20"))).toBe("free");
-    expect(bonusPhase("active", paidUntil, new Date("2027-01-20"))).toBeNull();
-    expect(bonusPhase("trialing", null)).toBeNull();
-  });
   it("plan page promise follows the same row rules, and stops after the person's deadline", () => {
     const acc = { trialEndsAt: new Date("2026-12-14T10:00:00Z"), founderWindowEndsAt: null };
     expect(bonusPromised(row, acc, new Date("2026-12-17T09:00:00Z"))).toBe(true);
@@ -264,31 +258,38 @@ describe("refund work shared by both webhook paths (round 2)", () => {
 });
 
 describe("founder free month and invite days together (r3)", () => {
-  const D = 86_400_000;
   const P = new Date("2027-01-10T00:00:00Z"); // end of the paid first month
   const M = new Date("2027-02-10T00:00:00Z"); // + 1 month
   const at = (iso: string) => new Date(iso);
-  it("labels and MRR phase come only from founder and invite data", () => {
-    // bonus then invite: paid → free month → invite days → renewal at M + 7 d
-    const bonusThenInvite = { status: "trialing", periodEnd: new Date(M.getTime() + 7 * D), bonus: { paidUntil: P, start: P, end: M, removed: false }, inviteDays: 7 };
-    expect(billingPhase({ ...bonusThenInvite, now: at("2027-01-05") })).toBe("paid");
-    expect(billingPhase({ ...bonusThenInvite, now: at("2027-01-20") })).toBe("free");
-    expect(billingPhase({ ...bonusThenInvite, now: at("2027-02-12") })).toBe("invite");
-    // invite then bonus: paid → invite days → free month (starts at P + 7 d)
-    const S = new Date(P.getTime() + 7 * D);
-    const inviteThenBonus = { status: "trialing", periodEnd: new Date("2027-02-17T00:00:00Z"), bonus: { paidUntil: P, start: S, end: new Date("2027-02-17T00:00:00Z"), removed: false }, inviteDays: 7 };
-    expect(billingPhase({ ...inviteThenBonus, now: at("2027-01-12") })).toBe("invite");
-    expect(billingPhase({ ...inviteThenBonus, now: at("2027-01-20") })).toBe("free");
-    // invite days only (no founder row): the last 7 days before the renewal
-    const inviteOnly = { status: "trialing", periodEnd: new Date(P.getTime() + 7 * D), bonus: null, inviteDays: 7 };
-    expect(billingPhase({ ...inviteOnly, now: at("2027-01-05") })).toBe("paid");
-    expect(billingPhase({ ...inviteOnly, now: at("2027-01-12") })).toBe("invite");
-    // bonus removed, invite kept: paid until P, then the invite days
-    const removed = { status: "trialing", periodEnd: new Date(P.getTime() + 7 * D), bonus: { paidUntil: P, start: P, end: M, removed: true }, inviteDays: 7 };
-    expect(billingPhase({ ...removed, now: at("2027-01-05") })).toBe("removed");
-    expect(billingPhase({ ...removed, now: at("2027-01-12") })).toBe("invite");
-    // "trialing" with neither founder nor invite data is never a free month
-    expect(billingPhase({ status: "trialing", periodEnd: M, bonus: null, inviteDays: 0, now: at("2027-01-20") })).toBeNull();
+  it("ledger: cycle, derived target and segments; labels and MRR phase come only from the ledger and the founder row", () => {
+    const p = P.getTime() / 1000;
+    const month = (M.getTime() - P.getTime()) / 1000;
+    const row = (id: string, kind: string, seconds: number, at: number, removedAt: Date | null = null) => ({ id, kind, ref: id, paidEnd: P, seconds, appliedAt: new Date(at), removedAt });
+    const bonusFirst = [row("b", "BONUS", month, 1), row("i", "INVITE", 7 * 86_400, 2)];
+    const c = cycleOf(p + month + 7 * 86_400, bonusFirst);
+    expect([c.paidEnd, targetOf(c)]).toEqual([p, p + month + 7 * 86_400]);
+    expect(segmentsOf(c).map((x) => [x.kind, x.from - p])).toEqual([["BONUS", 0], ["INVITE", month]]);
+    // A lost write (end still at the paid date + month) belongs to the same cycle and is repaired to the derived target.
+    expect(targetOf(cycleOf(p + month, bonusFirst))).toBe(p + month + 7 * 86_400);
+    // After the renewal the end is past the extended cycle: a new cycle with nothing in it.
+    expect(cycleOf(p + month + 7 * 86_400 + 30 * 86_400, bonusFirst)).toEqual({ paidEnd: p + month + 37 * 86_400, active: [] });
+    const info = (rows: ReturnType<typeof row>[], removed = false) => {
+      const cy = cycleOf(targetOf(cycleOf(p, rows)) || p, rows);
+      const segments = segmentsOf(cy);
+      return { segments, paidEnd: cy.paidEnd, inviteDays: segments.filter((x) => x.kind === "INVITE").length * 7, bonusRemoved: removed };
+    };
+    const a = info(bonusFirst);
+    expect(billingPhase({ status: "trialing", now: at("2027-01-05"), ...a })).toBe("paid");
+    expect(billingPhase({ status: "trialing", now: at("2027-01-20"), ...a })).toBe("free");
+    expect(billingPhase({ status: "trialing", now: at("2027-02-12"), ...a })).toBe("invite");
+    const b = info([row("i", "INVITE", 7 * 86_400, 1), row("b", "BONUS", month, 2)]);
+    expect(billingPhase({ status: "trialing", now: at("2027-01-12"), ...b })).toBe("invite");
+    expect(billingPhase({ status: "trialing", now: at("2027-01-20"), ...b })).toBe("free");
+    const removed = info([row("b", "BONUS", month, 1, at("2027-01-04")), row("i", "INVITE", 7 * 86_400, 2)], true);
+    expect(billingPhase({ status: "trialing", now: at("2027-01-05"), ...removed })).toBe("removed");
+    expect(billingPhase({ status: "trialing", now: at("2027-01-12"), ...removed })).toBe("invite");
+    // "trialing" with no ledger and no founder row is never a free month
+    expect(billingPhase({ status: "trialing", now: at("2027-01-20"), segments: [], paidEnd: null, inviteDays: 0, bonusRemoved: false })).toBeNull();
   });
   it("removal takes off only the bonus window, keeping invite days granted before or after it", async () => {
     const update = vi.fn(async (id: string, params: Record<string, unknown>) => ({ id, ...params }) as unknown as Stripe.Subscription);

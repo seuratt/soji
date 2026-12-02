@@ -73,16 +73,18 @@ export async function readAppSubscriptions(params: SubscriptionsParams) {
     db.billingState.count({ where }),
     db.billingState.findMany({ where, orderBy: [{ syncedAt: "desc" }, { accountId: "asc" }], skip: (filters.page - 1) * PAGE, take: PAGE }),
     Promise.all((Object.keys(subscriptionViews) as SubscriptionView[]).map(async (v) => [v, await db.billingState.count({ where: viewWhere(v, now) })] as const)),
-    db.billingState.findMany({ where: { status: { in: LIVE } }, select: { accountId: true, cadence: true, amountCents: true, currency: true, status: true, periodEnd: true } }),
+    db.billingState.findMany({ where: { status: { in: LIVE } }, select: { accountId: true, cadence: true, amountCents: true, currency: true, status: true, periodEnd: true, subscriptionId: true } }),
   ]);
-  // APP-555 (M5 / r3): founder free month and invite days, from founder and invite data only (never from "trialing" alone).
-  const ids = [...new Set([...live, ...page].map((r) => r.accountId))];
-  const accountsForInfo = ids.length ? await db.academyLearner.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } }) : [];
+  // APP-555 (M5 / r3): founder free month and invite days from the extension ledger and the founder row only (never from
+  // "trialing" alone), against each subscription's current end.
+  const states = new Map([...live, ...page].map((r) => [r.accountId, r]));
+  const ids = [...states.keys()];
+  const emails = new Map((ids.length ? await db.academyLearner.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } }) : []).map((a) => [a.id, a.email]));
   const { extensionInfoFor, billingPhase } = await import("@/lib/app/founder-bonus");
-  const info = await extensionInfoFor(accountsForInfo, now);
-  const phaseOf = (r: { accountId: string; status: string | null; periodEnd?: Date | null }) => {
+  const info = await extensionInfoFor(ids.filter((id) => emails.has(id)).map((id) => ({ id, email: emails.get(id)!, subscriptionId: states.get(id)?.subscriptionId ?? null, periodEnd: states.get(id)?.periodEnd ?? null })));
+  const phaseOf = (r: { accountId: string; status: string | null }) => {
     const x = info.get(r.accountId);
-    return x ? billingPhase({ status: r.status, periodEnd: r.periodEnd ?? null, now, ...x }) : null;
+    return x ? billingPhase({ status: r.status, now, ...x }) : null;
   };
   const inviteDaysOf = (accountId: string) => info.get(accountId)?.inviteDays ?? 0;
   const accounts = new Map((await db.academyLearner.findMany({

@@ -1,4 +1,3 @@
--- APP-555 r3 (founder free month vs invite days) · additive: the free month window and the removal target.
-ALTER TABLE `ProWaitlist` ADD COLUMN `bonusStartsAt` DATETIME(3) NULL;
-ALTER TABLE `ProWaitlist` ADD COLUMN `bonusEndsAt` DATETIME(3) NULL;
-ALTER TABLE `ProWaitlist` ADD COLUMN `bonusRemovalTarget` DATETIME(3) NULL;
+-- APP-555 r3 (founder free month vs invite days) · additive: the ledger of renewal-date changes and a per-subscription lock row.
+CREATE TABLE `SubscriptionExtension` ( `id` VARCHAR(191) NOT NULL, `subscriptionId` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `kind` VARCHAR(8) NOT NULL, `ref` VARCHAR(191) NOT NULL, `paidEnd` DATETIME(3) NOT NULL, `seconds` INTEGER NOT NULL, `appliedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), `removedAt` DATETIME(3) NULL, UNIQUE INDEX `SubscriptionExtension_kind_ref_key`(`kind`, `ref`), INDEX `SubscriptionExtension_subscriptionId_idx`(`subscriptionId`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE TABLE `SubscriptionLock` ( `subscriptionId` VARCHAR(191) NOT NULL, `updatedAt` DATETIME(3) NOT NULL, PRIMARY KEY (`subscriptionId`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

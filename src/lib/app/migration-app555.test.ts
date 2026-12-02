@@ -46,14 +46,18 @@ describe("Founders launch migration (APP-555)", () => {
     expect(read("prisma/supabase/migrations/20261202230000_founder_launch_r2/migration.sql")).toMatch(/ADD COLUMN IF NOT EXISTS "bonusRemovedAt"/);
     for (const f of ["prisma/schema.prisma", "prisma/supabase/schema.prisma"]) expect(read(f), f).toMatch(/bonusRemovedAt DateTime\?/);
   });
-  it("r3: free month window and removal target, nullable, mirrored", () => {
+  it("r3: two new tables (extension ledger, per-subscription lock), in APP_STEPS; Supabase mirror with RLS", () => {
     const st = statements(read("prisma/migrations/20261203090000_founder_launch_r3/migration.sql"));
-    expect(st).toHaveLength(3);
-    const steps = new Set(APP_STEPS.map((s) => s.sql));
+    expect(st).toHaveLength(2);
+    const steps = new Map(APP_STEPS.map((s) => [s.sql.replace(/\s+/g, " ").trim(), s]));
     for (const x of st) {
-      expect(steps.has(x), x).toBe(true);
-      expect(x).toMatch(/^ALTER TABLE `ProWaitlist` ADD COLUMN `bonus(StartsAt|EndsAt|RemovalTarget)` DATETIME\(3\) NULL$/);
+      expect(steps.get(x)?.kind, x).toBe("table");
+      expect(x).toMatch(/^CREATE TABLE `Subscription(Extension|Lock)`/);
     }
-    expect((read("prisma/supabase/migrations/20261203090000_founder_launch_r3/migration.sql").match(/ADD COLUMN IF NOT EXISTS/g) ?? []).length).toBe(3);
+    expect(st[0]).toContain("UNIQUE INDEX `SubscriptionExtension_kind_ref_key`(`kind`, `ref`)");
+    const sup = read("prisma/supabase/migrations/20261203090000_founder_launch_r3/migration.sql");
+    expect(sup).toMatch(/ALTER TABLE "SubscriptionExtension" ENABLE ROW LEVEL SECURITY/);
+    expect(sup).toMatch(/ALTER TABLE "SubscriptionLock" ENABLE ROW LEVEL SECURITY/);
+    expect(sup).not.toMatch(/DROP|RENAME/i);
   });
 });

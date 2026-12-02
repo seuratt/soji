@@ -105,7 +105,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   );
   // APP-555 r3: invite days added to the next renewal (from the invites, never from Stripe's "trialing" alone).
   const inviteDays = ent.paid && !ent.granted
-    ? ((await import("@/lib/app/founder-bonus").then((m) => m.extensionInfoFor([{ id: account.id, email: account.email }], now))).get(account.id)?.inviteDays ?? 0)
+    ? ((await import("@/lib/app/founder-bonus").then((m) => m.extensionInfoFor([{ id: account.id, email: account.email, subscriptionId: state?.subscriptionId ?? account.stripeSubId, periodEnd: state?.periodEnd ?? account.currentPeriodEnd }]))).get(account.id)?.inviteDays ?? 0)
     : 0;
   const inviteNote = inviteDays > 0 && account.currentPeriodEnd
     ? { title: v.inviteDays.title.replace("{days}", String(inviteDays)), body: v.inviteDays.body.replace("{days}", String(inviteDays)).replace("{date}", dateTz(account.currentPeriodEnd)) }

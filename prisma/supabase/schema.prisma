@@ -1079,12 +1079,6 @@ model ProWaitlist {
   listOptOutAt DateTime? @db.Timestamptz(3)
   /// APP-555 r2 · the free month was taken back (cancel or refund in the paid first period). bonusAppliedAt stays, so it is never applied again.
   bonusRemovedAt DateTime? @db.Timestamptz(3)
-  /// APP-555 r3 · the free month window as applied on Stripe (from the subscription end at that moment, invite days included,
-  /// to that + 1 month). Stored once so a retry sends the same body; the removal subtracts exactly this window.
-  bonusStartsAt DateTime? @db.Timestamptz(3)
-  bonusEndsAt DateTime? @db.Timestamptz(3)
-  /// APP-555 r3 · Stripe trial_end chosen on the first removal attempt (current end minus the bonus window), for retries.
-  bonusRemovalTarget DateTime? @db.Timestamptz(3)
   createdAt   DateTime @db.Timestamptz(3)  @default(now())
 
   @@unique([wave, seat])
@@ -1754,3 +1748,30 @@ model LegacyCredential {
   migratedAt   DateTime @default(now()) @db.Timestamptz(3)
   account      AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }
+
+/// APP-555 r3 · every change to a SOJI Pro subscription's renewal date (founder free month, invite days). Stripe's trial_end is
+/// always derived from here: end of the paid period + the active extensions of that period, so concurrent writers cannot erase
+/// each other and "already applied" is decided here, not in Stripe metadata.
+model SubscriptionExtension {
+  id             String    @id @default(cuid())
+  subscriptionId String    @db.VarChar(191)
+  accountId      String    @db.VarChar(191)
+  /// BONUS (founder free month, ref = list row id) | INVITE (invite days, ref = ProReferral id)
+  kind           String    @db.VarChar(8)
+  ref            String    @db.VarChar(191)
+  /// End of the paid period this extension follows (the cycle it belongs to).
+  paidEnd        DateTime @db.Timestamptz(3)
+  seconds        Int
+  appliedAt      DateTime  @default(now()) @db.Timestamptz(3)
+  removedAt      DateTime? @db.Timestamptz(3)
+
+  @@unique([kind, ref])
+  @@index([subscriptionId])
+}
+
+/// APP-555 r3 · one row per subscription, locked for the read-compute-write of its renewal date.
+model SubscriptionLock {
+  subscriptionId String   @id @db.VarChar(191)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+}
+

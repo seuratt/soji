@@ -69,6 +69,8 @@ export const ACCOUNT_TABLES = [
   "proLeagueMember",
   "proReferralCode",
   "proReferral",
+  // APP-555 r3 · renewal-date changes (founder free month, invite days) of the account's subscription.
+  "subscriptionExtension",
   // Site table (MySQL): Tech & Startups clicks, exported and deleted with the account.
   "techJobApply",
 ] as const;

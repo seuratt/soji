@@ -83,7 +83,7 @@ export async function priceForEmail(email: string) {
  */
 export async function founderRowFor(acc: { id: string; email: string }, db: Db = appDb()) {
   const rows = await db.proWaitlist
-    .findMany({ where: { confirmedAt: { not: null }, OR: [{ accountId: acc.id }, { accountId: null, email: acc.email.trim().toLowerCase() }] }, select: { id: true, email: true, wave: true, seat: true, confirmedAt: true, forfeitedAt: true, accountId: true, convertedAt: true, consentAt: true, confirmedBy: true, bonusAppliedAt: true, bonusRemovedAt: true, bonusPaidUntil: true, bonusStartsAt: true, bonusEndsAt: true } });
+    .findMany({ where: { confirmedAt: { not: null }, OR: [{ accountId: acc.id }, { accountId: null, email: acc.email.trim().toLowerCase() }] }, select: { id: true, email: true, wave: true, seat: true, confirmedAt: true, forfeitedAt: true, accountId: true, convertedAt: true, consentAt: true, confirmedBy: true, bonusAppliedAt: true, bonusRemovedAt: true, bonusPaidUntil: true } });
   return rows.find((r) => r.accountId === acc.id) ?? rows.find((r) => !r.accountId) ?? null;
 }
 

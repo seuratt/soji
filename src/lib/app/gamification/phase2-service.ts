@@ -7,7 +7,7 @@ import { grantConflict, grantTransaction, lockGrantAccount, writeGrant } from "@
 import { gamificationOn } from "./gate";
 import { REFERRAL_COOKIE } from "./invite-cookie";
 import { addDays, dayIn, emptyDay, isActiveDay, pausedDays, pausedNow, readPauses, weekOf, type Day, type DayRow } from "./engine";
-import { appSettingsCached, ensureState, goalFn } from "./service";
+import { appSettingsCached, ensureState, freezeLeagueMember, goalFn } from "./service";
 import {
   aggregatePeers,
   closeStandings,
@@ -59,7 +59,7 @@ const devQuery = async (name: string) => {
 // ── Leagues ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type LeagueRow = { pseudonym: string; avatar: string; xp: number; rank: number | null; paused: boolean; me: boolean };
-export type LeagueView = { joined: false } | { joined: true; week: Day; tier: number; members: LeagueRow[]; pending: boolean; meRank: number | null; meXp: number };
+export type LeagueView = { joined: false } | { joined: true; week: Day; tier: number; members: LeagueRow[]; pending: boolean; meRank: number | null; meXp: number; meQuality: number };
 
 /**
  * Progresso › Liga: the person's league of the running week (only pseudonyms; hidden people and people who left are out
@@ -70,20 +70,23 @@ export async function leagueView(accountId: string, now = new Date()): Promise<L
   if (!st?.leagueOn) return { joined: false };
   const week = leagueWeek(now);
   const mine = await appDb().proLeagueMember.findUnique({ where: { accountId_week: { accountId, week } } });
-  if (!mine || mine.leftAt) return { joined: true, week, tier: st.leagueTier, members: [], pending: true, meRank: null, meXp: 0 };
+  if (!mine || mine.leftAt) return { joined: true, week, tier: st.leagueTier, members: [], pending: true, meRank: null, meXp: 0, meQuality: 0 };
   const members = await appDb().proLeagueMember.findMany({ where: { leagueId: mine.leagueId }, take: LEAGUE_SIZE + 5 });
   const ids = members.map((m) => m.accountId);
-  const [states, rows] = await Promise.all([
+  const [states, rows, zones] = await Promise.all([
     appDb().proGameState.findMany({ where: { accountId: { in: ids } }, select: { accountId: true, hidden: true, pauses: true } }),
-    appDb().proGameDaily.findMany({ where: { accountId: { in: ids }, day: { gte: week, lte: addDays(week, 6) } }, select: { accountId: true, day: true, leagueXp: true } }),
+    appDb().proGameDaily.findMany({ where: { accountId: { in: ids }, day: { gte: week, lte: addDays(week, 6) } }, select: { accountId: true, day: true, leagueXp: true, quality: true } }),
+    appDb().academyLearner.findMany({ where: { id: { in: ids } }, select: { id: true, timezone: true } }),
   ]);
+  const tz = new Map(zones.map((a) => [a.id, a.timezone || LEAGUE_ZONE]));
   const byId = new Map(states.map((x) => [x.accountId, x]));
   const visible = members.filter((m) => m.accountId === accountId || (!byId.get(m.accountId)?.hidden && !m.leftAt));
   const ordered = liveOrder(
     visible.map((m) => {
       const x = byId.get(m.accountId);
-      // F2-M6: an expired pause (past its 4 weeks / allowance) no longer shows "Em pausa".
-      const paused = !!x && pausedNow(readPauses(x.pauses), now);
+      // F2-M6: an expired pause no longer shows "Em pausa"; F2R2-I2: only a pause that started before the week counts.
+      const zone = tz.get(m.accountId) ?? LEAGUE_ZONE;
+      const paused = !!x && !m.leftAt && pausedNow(readPauses(x.pauses).filter((p) => p.kind !== "hidden" && dayIn(zone, new Date(p.from)) < week), now);
       return { id: m.id, me: m.accountId === accountId, pseudonym: m.pseudonym, avatar: m.avatar, xp: leagueXp(rows.filter((r) => r.accountId === m.accountId), week), paused };
     }),
   );
@@ -95,6 +98,8 @@ export async function leagueView(accountId: string, now = new Date()): Promise<L
     pending: false,
     meRank: me.rank,
     meXp: me.xp,
+    // M3: quality actions in the same league week, for the "open the listing from SOJI" hint.
+    meQuality: rows.filter((r) => r.accountId === accountId && r.day >= week && r.day <= addDays(week, 6)).reduce((n, r) => n + r.quality, 0),
     members: ordered.map((m) => ({ pseudonym: m.pseudonym, avatar: m.avatar, xp: m.xp, rank: m.rank, paused: m.paused, me: m.me })),
   };
 }
@@ -111,18 +116,16 @@ export async function joinLeague(account: Account, now = new Date()) {
  */
 export async function leaveLeague(account: Account, now = new Date()) {
   await appDb().proGameState.updateMany({ where: { accountId: account.id }, data: { leagueOn: false } });
-  const week = leagueWeek(now);
-  const m = await appDb().proLeagueMember.findUnique({ where: { accountId_week: { accountId: account.id, week } } });
-  if (!m || m.leftAt) return;
-  const rows = await appDb().proGameDaily.findMany({ where: { accountId: account.id, day: { gte: week, lte: addDays(week, 6) } }, select: { day: true, leagueXp: true } });
-  await appDb().proLeagueMember.updateMany({ where: { id: m.id, leftAt: null }, data: { leftAt: now, xp: leagueXp(rows, week) } });
+  await freezeLeagueMember(account.id, now);
 }
 
 /**
  * Weekly job, from Monday 12:00 UTC (F2-M3):
  * 1. Closes every league of earlier weeks, oldest first, one transaction per league (F2-M5: atomic and resumable — a
  *    failure leaves that league open for the next run). XP, rank and outcome are frozen; tiers move. Members who left
- *    keep the XP frozen when they left; hidden or 4+ fully paused days = "paused" (place and tier kept).
+ *    or hid the game keep the XP frozen at that moment and are ranked (F2R2-I2); "paused" (place and tier kept) only
+ *    for a pause that started before the week did and covers 4+ days of it. Size and the 10-person minimum always come
+ *    from the week-start membership (every member row, left or not).
  * 2. Places this week's members once (everyone opted in and not hidden), with `planLeagues` (deterministic, even split).
  */
 export async function runLeagueWeek(now = new Date()) {
@@ -143,8 +146,13 @@ export async function runLeagueWeek(now = new Date()) {
       members.map((m) => {
         if (m.leftAt) return { id: m.id, xp: m.xp ?? 0, paused: false };
         const x = byId.get(m.accountId);
-        const pausedCount = x ? pausedDays(readPauses(x.pauses), tz.get(m.accountId) ?? LEAGUE_ZONE, league.week, addDays(league.week, 6), now).size : 0;
-        return { id: m.id, xp: leagueXp(rows.filter((r) => r.accountId === m.accountId), league.week), paused: !!x?.hidden || pausedCount >= 4 };
+        const zone = tz.get(m.accountId) ?? LEAGUE_ZONE;
+        const xp = leagueXp(rows.filter((r) => r.accountId === m.accountId), league.week);
+        // Hidden without a frozen row (older data): ranked like someone who left, with this week's XP.
+        if (x?.hidden) return { id: m.id, xp, paused: false };
+        const before = readPauses(x?.pauses).filter((p) => p.kind !== "hidden" && dayIn(zone, new Date(p.from)) < league.week);
+        const pausedCount = pausedDays(before, zone, league.week, addDays(league.week, 6), now).size;
+        return { id: m.id, xp, paused: pausedCount >= 4 };
       }),
       league.tier,
     );
@@ -340,11 +348,23 @@ export async function inviteCodeFromCookie(): Promise<string | null> {
 }
 
 /** Sign-up with an invite code (form field, or the landing cookie for Supabase Auth and social sign-up): PENDING, hashed signals. */
-export async function recordReferralSignup(inviteeId: string, ref: unknown, signals: { ip: string | null; device: string | null }) {
-  if (!isReferralCode(ref) || !(await invitesOn())) return;
+/** Links the new account to the inviter. Returns whether the account is now attributed (so the cookie can be cleared). */
+export async function recordReferralSignup(inviteeId: string, ref: unknown, signals: { ip: string | null; device: string | null }): Promise<boolean> {
+  if (!isReferralCode(ref) || !(await invitesOn())) return false;
   const code = await appDb().proReferralCode.findUnique({ where: { code: ref } });
-  if (!code || code.accountId === inviteeId) return;
+  if (!code || code.accountId === inviteeId) return false;
   await appDb().proReferral.createMany({ data: [{ accountId: code.accountId, inviteeId, ipHash: signalHash("ip", signals.ip), deviceHash: signalHash("device", signals.device), status: "PENDING" }], skipDuplicates: true });
+  return true;
+}
+
+/** F2R2-M2 · forgets the invite cookie after a successful attribution (server actions and route handlers). */
+export async function clearInviteCookie() {
+  try {
+    const { cookies } = await import("next/headers");
+    (await cookies()).delete(REFERRAL_COOKIE);
+  } catch {
+    /* read-only context: the cookie simply expires */
+  }
 }
 
 /** Days with something done by the invited account in its first 14 days (applications, CV edits, game actions, money). */
@@ -361,12 +381,13 @@ async function inviteeActiveDays(inviteeId: string, from: Date): Promise<number>
 }
 
 /** Pushes the next renewal of a Stripe subscription by `days` (trial_end, no proration). Injected client: sandbox tests only. */
-export type StripeSubs = { subscriptions: { retrieve: (id: string) => Promise<{ trial_end?: number | null; current_period_end?: number | null; items?: { data?: { current_period_end?: number | null }[] } }>; update: (id: string, p: { trial_end: number; proration_behavior: "none" }) => Promise<unknown> } };
-export async function extendRenewal(stripe: StripeSubs, subId: string, days: number) {
+export type StripeSubs = { subscriptions: { retrieve: (id: string) => Promise<{ trial_end?: number | null; current_period_end?: number | null; items?: { data?: { current_period_end?: number | null }[] } }>; update: (id: string, p: { trial_end: number; proration_behavior: "none" }, o?: { idempotencyKey?: string }) => Promise<unknown> } };
+/** F2R2-M2: `key` (the invite id) is sent as the Stripe idempotency key, so a retried push never adds the days twice. */
+export async function extendRenewal(stripe: StripeSubs, subId: string, days: number, key: string) {
   const sub = await stripe.subscriptions.retrieve(subId);
   const end = Math.max(sub.trial_end ?? 0, sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? 0);
   if (!end) throw new Error("no period end");
-  await stripe.subscriptions.update(subId, { trial_end: end + days * 86_400, proration_behavior: "none" });
+  await stripe.subscriptions.update(subId, { trial_end: end + days * 86_400, proration_behavior: "none" }, { idempotencyKey: `invite-renewal-${key}` });
 }
 
 /**
@@ -426,7 +447,7 @@ export async function processReferral(refId: string, now = new Date(), deps: { s
       const acc = await appDb().academyLearner.findUnique({ where: { id: ref.accountId }, select: { stripeSubId: true } });
       const stripe = deps.stripe ?? null;
       if (!stripe || !acc?.stripeSubId) throw new Error("no stripe");
-      await extendRenewal(stripe, acc.stripeSubId, REFERRAL_DAYS);
+      await extendRenewal(stripe, acc.stripeSubId, REFERRAL_DAYS, refId);
     } catch {
       await appDb().proReferral.updateMany({ where: { id: ref.id, reason: "renewal" }, data: { status: "DEFERRED", reason: "stripe_error", rewardedAt: null, days: null } });
       return "deferred";

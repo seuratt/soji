@@ -25,7 +25,7 @@ import {
 import { emptyDay, isActiveDay, type DayRow } from "./engine";
 import { GAME2_COPY, summaryEmailBlock } from "../copy-gamification-2";
 import { forYouBody } from "../weekly/for-you";
-import { inviteCookieFromRequest } from "./invite-cookie";
+import { inviteCodeFromMetadata, inviteCookieFromRequest } from "./invite-cookie";
 
 const row = (day: string, p: Partial<DayRow> = {}): DayRow => ({ ...emptyDay(day), ...p });
 const h = (c: string) => c.repeat(64).slice(0, 64);
@@ -73,7 +73,7 @@ describe("Leagues (APP-554 phase 2, fix round 1)", () => {
     expect(nextTier(1, "down")).toBe(1);
   });
 
-  it("F2-M4: ties share rank and outcome; a 0-XP tie never goes down; a tie crossing the line does not go down", () => {
+  it("F2-M4 / F2R2-M1: ties share rank and outcome; 0-XP ties never go down; ties crossing a line never move", () => {
     const zeros = Array.from({ length: 10 }, (_, i) => ({ id: `z${i}`, xp: i < 6 ? 10 : 0, paused: false }));
     const a = closeStandings(zeros, 3);
     expect(a.filter((x) => x.outcome === "down")).toHaveLength(0);
@@ -81,9 +81,16 @@ describe("Leagues (APP-554 phase 2, fix round 1)", () => {
     // Tie of 3 at 5 XP straddling the bottom 2: nobody in it goes down.
     const straddle = [...Array.from({ length: 7 }, (_, i) => ({ id: `s${i}`, xp: 100 - i, paused: false })), ...["t1", "t2", "t3"].map((id) => ({ id, xp: 5, paused: false }))];
     expect(closeStandings(straddle, 3).filter((x) => x.outcome === "down")).toHaveLength(0);
-    // Tie reaching into the top 2 goes up together.
+    // F2R2-M1: a tie that would overflow the 2 top slots does not go up (only "a" moves); a tie that fits does.
     const top = [{ id: "a", xp: 50, paused: false }, ...["b", "c"].map((id) => ({ id, xp: 40, paused: false })), ...Array.from({ length: 7 }, (_, i) => ({ id: `r${i}`, xp: 30 - i, paused: false }))];
-    expect(closeStandings(top, 3).filter((x) => x.outcome === "up").map((x) => x.id).sort()).toEqual(["a", "b", "c"]);
+    expect(closeStandings(top, 3).filter((x) => x.outcome === "up").map((x) => x.id)).toEqual(["a"]);
+    const fits = [...["a", "b"].map((id) => ({ id, xp: 50, paused: false })), ...Array.from({ length: 8 }, (_, i) => ({ id: `r${i}`, xp: 30 - i, paused: false }))];
+    expect(closeStandings(fits, 3).filter((x) => x.outcome === "up").map((x) => x.id)).toEqual(["a", "b"]);
+    // A whole quiet league on the same XP never all moves up (nor down).
+    expect(closeStandings(Array.from({ length: 12 }, (_, i) => ({ id: `q${i}`, xp: 20, paused: false })), 3).every((x) => x.outcome === "stay")).toBe(true);
+    // F2R2-I2: the 10-person minimum counts the week-start membership (9 competing + 1 paused still move).
+    const nine = Array.from({ length: 9 }, (_, i) => ({ id: `n${i}`, xp: 90 - i * 10, paused: false }));
+    expect(closeStandings([...nine, { id: "pz", xp: 0, paused: true }], 3).filter((x) => x.outcome === "up").map((x) => x.id)).toEqual(["n0", "n1"]);
     // A single 0-XP last place (no tie) still goes down.
     expect(closeStandings(Array.from({ length: 10 }, (_, i) => ({ id: `u${i}`, xp: 9 - i, paused: false })), 3).find((x) => x.id === "u9")?.outcome).toBe("down");
     expect(liveOrder([{ id: "a", xp: 10, paused: false }, { id: "b", xp: 10, paused: false }]).map((x) => x.rank)).toEqual([1, 1]);
@@ -158,6 +165,10 @@ describe("Invites", () => {
 
   it("F2-I5: the invite landing cookie only on the register page with a well-formed code", () => {
     expect(inviteCookieFromRequest("/pt/app/register", "ABCD2345")).toBe("ABCD2345");
+    // F2R2-M2: the code kept on the pending Supabase account (confirmed on another device); anything else is ignored.
+    expect(inviteCodeFromMetadata({ ref: "ABCD2345", name: "x" })).toBe("ABCD2345");
+    expect(inviteCodeFromMetadata({ ref: "abcd2345" })).toBeNull();
+    expect(inviteCodeFromMetadata(null)).toBeNull();
     expect(inviteCookieFromRequest("/app/register/", "ABCD2345")).toBe("ABCD2345");
     expect(inviteCookieFromRequest("/pt/app/login", "ABCD2345")).toBeNull();
     expect(inviteCookieFromRequest("/pt/app/register", "abcd")).toBeNull();

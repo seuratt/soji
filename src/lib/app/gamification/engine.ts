@@ -84,6 +84,8 @@ export const XP_RULES: Record<GameKind, { xp: number; tier: Tier }> = {
 export const LOW_XP_DAILY_CAP = 20;
 /** F2-I1: applications with no listing opened and no job link ("manual") give XP for at most 3 per day. */
 export const MANUAL_APPLIES_PER_DAY = 3;
+/** F2R2-I1 · applications opened through the apply flow that give league XP, per day. */
+export const LEAGUE_APPLIES_PER_DAY = 5;
 /** Most stage events per day (interview, offer and rejection together) that give XP and count for the goal (R2-I1). */
 export const STAGE_EVENTS_PER_DAY = 3;
 /** Kept for readers of round 1: rejections are inside the stage cap. */

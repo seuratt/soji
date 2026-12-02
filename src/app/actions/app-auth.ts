@@ -1,6 +1,6 @@
 "use server";
 
-import { inviteCodeFromCookie, recordReferralSignup } from "@/lib/app/gamification/phase2-service";
+import { clearInviteCookie, inviteCodeFromCookie, recordReferralSignup } from "@/lib/app/gamification/phase2-service";
 
 import { isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/app/settings";
 import { entrySlug } from "@/lib/app/preparation";
@@ -55,7 +55,9 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   // QA B-07: only well-formed attempts count against the limit, so typos do not lock people out.
   if (!signupLimit.check(await senderIp()).ok) return { error: "rate_limited", values };
   if (usingSupabaseAuth()) {
-    const sent = await signUpWithSupabase({ email, password, name, locale, entryJobSlug, area: "app" });
+    // F2R2-M2: the invite goes into the pending account's metadata (read again when the e-mail is confirmed, on any device).
+    const ref = clean(fd.get("ref"), 16) || (await inviteCodeFromCookie());
+    const sent = await signUpWithSupabase({ email, password, name, locale, entryJobSlug, area: "app", ref });
     if (sent) await countLandingConversionFromRequest("app_signup");
     return sent ? { ok: true, message: (await import("@/lib/academy/copy-auth")).AUTH_COPY[locale].verify.sent } : { error: "generic", values };
   }
@@ -69,7 +71,7 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   if (learner === false) return { error: "pilot_intake_paused", values };
   if (!learner) return { error: "exists", values };
   // APP-554 phase 2 · account created from an invite (`?ref=`): linked to the inviter with hashed signals only.
-  await recordReferralSignup(learner.id, clean(fd.get("ref"), 16) || (await inviteCodeFromCookie()), { ip: await senderIp(), device: clean(fd.get("dev"), 64) || null }).catch(() => undefined);
+  if (await recordReferralSignup(learner.id, clean(fd.get("ref"), 16) || (await inviteCodeFromCookie()), { ip: await senderIp(), device: clean(fd.get("dev"), 64) || null }).catch(() => false)) await clearInviteCookie();
   await sendAppVerification(learner);
   await countLandingConversionFromRequest("app_signup");
   await startSession(learner.id);

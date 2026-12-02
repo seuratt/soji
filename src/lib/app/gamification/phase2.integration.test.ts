@@ -8,11 +8,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
  * Stripe, deleted invitees still counting, the landing cookie) and the e-mail summary.
  * Run with: SOJI_APPS_MYSQL_TEST=1 npx vitest run src/lib/app/gamification/phase2.integration.test.ts
  */
-const jar = vi.hoisted(() => ({ ref: null as string | null }));
+const jar = vi.hoisted(() => ({ ref: null as string | null, deleted: [] as string[] }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/headers", () => ({
   headers: async () => new Map([["x-app-path", "/pt/app"]]),
-  cookies: async () => ({ get: (n: string) => (n === "soji_ref" && jar.ref ? { value: jar.ref } : undefined) }),
+  cookies: async () => ({ get: (n: string) => (n === "soji_ref" && jar.ref ? { value: jar.ref } : undefined), delete: (n: string) => void jar.deleted.push(n) }),
 }));
 vi.mock("@/lib/app/profile-load", () => ({ loadProfile: async () => ({ percent: 100, data: {} }) }));
 vi.mock("@/lib/app/settings", async (orig) => {
@@ -21,9 +21,9 @@ vi.mock("@/lib/app/settings", async (orig) => {
 });
 
 import { prisma } from "@/lib/prisma";
-import { computePeerStats, ensureInviteCode, inviteCodeFromCookie, joinLeague, leagueView, leaveLeague, peerView, processReferral, processReferrals, recordReferralSignup, runLeagueWeek, weeklySummaryForEmail, type StripeSubs } from "./phase2-service";
-import { gameOnMove } from "./service";
-import { addDays, dayIn, MANUAL_APPLIES_PER_DAY } from "./engine";
+import { clearInviteCookie, computePeerStats, ensureInviteCode, inviteCodeFromCookie, joinLeague, leagueView, leaveLeague, peerView, processReferral, processReferrals, recordReferralSignup, runLeagueWeek, weeklySummaryForEmail, type StripeSubs } from "./phase2-service";
+import { gameOnMove, gameSetPause } from "./service";
+import { addDays, dayIn, LEAGUE_APPLIES_PER_DAY, MANUAL_APPLIES_PER_DAY } from "./engine";
 import { leagueWeek, PEER_K } from "./phase2";
 import { parseAppSettings } from "@/lib/app/settings";
 
@@ -56,23 +56,23 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
     vi.unstubAllEnvs();
   });
 
-  it("F2-I1: 20 manual applications with a CV give XP for 3 only and nothing in the league; a linked one counts", async () => {
+  it("F2-I1 / F2R2-I1: 20 saved site jobs marked as applied give game XP for 3 and 0 league XP; 7 opened via the flow give 5", async () => {
     const a = await mk("manual");
     const v = await prisma.cvVersion.create({ data: { accountId: a.id, label: "CV", source: "BASE", locale: "pt", doc: {} } });
-    for (let i = 0; i < 20; i++) {
-      const app = await prisma.proApplication.create({ data: { accountId: a.id, title: `M${i}`, status: "SAVED", source: "MANUAL", cvVersionId: v.id } });
+    const move = async (data: Record<string, unknown>) => {
+      const app = await prisma.proApplication.create({ data: { accountId: a.id, status: "SAVED", cvVersionId: v.id, ...data } as never });
       const e = await prisma.proApplicationEvent.create({ data: { applicationId: app.id, from: "SAVED", to: "APPLIED" } });
       await gameOnMove({ account: a }, app, "SAVED", "APPLIED", e.id);
-    }
+    };
+    for (let i = 0; i < 20; i++) await move({ title: `S${i}`, source: "SITE", jobSlug: `job-${i}` });
     let day = await prisma.proGameDaily.findFirstOrThrow({ where: { accountId: a.id } });
     expect(day.qualityXp).toBe(MANUAL_APPLIES_PER_DAY * 30);
-    expect(day.quality).toBe(MANUAL_APPLIES_PER_DAY);
     expect(day.leagueXp).toBe(0);
-    const linked = await prisma.proApplication.create({ data: { accountId: a.id, title: "Site", status: "SAVED", source: "SITE", jobSlug: "job-x", cvVersionId: v.id } });
-    const e2 = await prisma.proApplicationEvent.create({ data: { applicationId: linked.id, from: "SAVED", to: "APPLIED" } });
-    await gameOnMove({ account: a }, linked, "SAVED", "APPLIED", e2.id);
+    for (let i = 0; i < 7; i++) await move({ title: `O${i}`, source: "SITE", jobSlug: `open-${i}`, listingOpenedAt: new Date() });
     day = await prisma.proGameDaily.findFirstOrThrow({ where: { accountId: a.id } });
-    expect(day.leagueXp).toBe(30);
+    expect(day.leagueXp).toBe(LEAGUE_APPLIES_PER_DAY * 30);
+    expect(await prisma.proGameEvent.count({ where: { accountId: a.id, kind: "apply", leagueXp: { gt: 0 } } })).toBe(5);
+    expect(day.qualityXp).toBe((MANUAL_APPLIES_PER_DAY + 7) * 30);
   });
 
   it("leagues: joining waits for the week-start placement; placed people see only pseudonyms; hidden and left are out of view", async () => {
@@ -101,7 +101,7 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
     expect(left.xp).toBe(0);
   });
 
-  it("F2-I2/M4/M5: someone who leaves is still ranked (relegation applies), size counts the start; standings frozen", async () => {
+  it("F2-I2 / F2R2-I2: leaving or hiding mid-week is still ranked (relegation applies); a mid-week pause does not protect; frozen", async () => {
     const last = addDays(leagueWeek(new Date()), -7);
     const league = await prisma.proLeague.create({ data: { week: last, tier: 2 } });
     const people: Awaited<ReturnType<typeof mk>>[] = [];
@@ -112,7 +112,14 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
       await prisma.proLeagueMember.create({ data: { leagueId: league.id, accountId: a.id, week: last, pseudonym: `P ${i}`, avatar: "chama", ...(i === 9 ? { leftAt: new Date(), xp: 1 } : {}) } });
       if (i !== 9) await prisma.proGameDaily.create({ data: { accountId: a.id, day: addDays(last, 2), leagueXp: (10 - i) * 10, qualityXp: (10 - i) * 10, quality: 1 } });
     }
+    // people[8] hides the game mid-week (Thursday of that week); people[7] starts a pause mid-week (Tuesday).
+    const thursday = new Date(`${addDays(last, 3)}T12:00:00Z`);
+    await gameSetPause(people[8]!, true, "hidden", thursday);
+    await prisma.proGameState.update({ where: { accountId: people[7]!.id }, data: { pauses: [{ from: `${addDays(last, 1)}T09:00:00.000Z`, to: null }] } });
+    expect((await prisma.proLeagueMember.findFirstOrThrow({ where: { accountId: people[8]!.id, week: last } })).leftAt).not.toBeNull();
     await runLeagueWeek(new Date());
+    expect(await prisma.proLeagueMember.findFirstOrThrow({ where: { accountId: people[8]!.id, week: last } })).toMatchObject({ xp: 20, outcome: "down" });
+    expect((await prisma.proLeagueMember.findFirstOrThrow({ where: { accountId: people[7]!.id, week: last } })).outcome).toBe("stay");
     const quitter = await prisma.proLeagueMember.findFirstOrThrow({ where: { accountId: people[9]!.id, week: last } });
     expect(quitter).toMatchObject({ xp: 1, outcome: "down" });
     expect((await prisma.proGameState.findUniqueOrThrow({ where: { accountId: people[9]!.id } })).leagueTier).toBe(1);
@@ -198,11 +205,15 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
     const friend = await mk("friend", { emailVerifiedAt: new Date(), createdAt: new Date(Date.now() - 3 * DAY) });
     await recordReferralSignup(friend.id, payCode, { ip: "10.8.8.8", device: "device-ffff-8888" });
     await activeFor(friend.id, 3);
-    const calls: { id: string; trial_end: number }[] = [];
+    const calls: { id: string; trial_end: number; key?: string }[] = [];
     const end = Math.floor(Date.now() / 1000) + 10 * 86_400;
-    const stripe: StripeSubs = { subscriptions: { retrieve: async () => ({ current_period_end: end }), update: async (id, p) => void calls.push({ id, trial_end: p.trial_end }) } };
-    expect(await processReferral((await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: friend.id } })).id, new Date(), { stripe })).toBe("renewal");
-    expect(calls).toEqual([{ id: `sub_${TAG}`, trial_end: end + 7 * 86_400 }]);
+    const stripe: StripeSubs = { subscriptions: { retrieve: async () => ({ current_period_end: end }), update: async (id, p, o) => void calls.push({ id, trial_end: p.trial_end, key: o?.idempotencyKey }) } };
+    const fr = await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: friend.id } });
+    expect(await processReferral(fr.id, new Date(), { stripe })).toBe("renewal");
+    expect(calls).toEqual([{ id: `sub_${TAG}`, trial_end: end + 7 * 86_400, key: `invite-renewal-${fr.id}` }]);
+    // F2R2-M2: the cookie is cleared after an attribution.
+    await clearInviteCookie();
+    expect(jar.deleted).toContain("soji_ref");
   });
 
   it("e-mail summary: last week with the game on; nothing when hidden or off", async () => {

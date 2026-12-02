@@ -1,6 +1,7 @@
 import { safeAuthNext } from "@/lib/app/auth-helpers";
 import { NextRequest, NextResponse } from "next/server";
 import { inviteCodeFromCookie, recordReferralSignup } from "@/lib/app/gamification/phase2-service";
+import { inviteCodeFromMetadata, REFERRAL_COOKIE } from "@/lib/app/gamification/invite-cookie";
 import { senderIp } from "@/lib/academy/session";
 import { acceptAuthSession, authAreaPath, authOrigin, usingSupabaseAuth } from "@/lib/app/supabase-auth";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -42,12 +43,19 @@ export async function GET(req: NextRequest) {
     return invalid();
   }
   if (recovery) return redirect(authAreaPath(locale, area, "/reset/auth"));
+  let attributed = false;
   if (area === "app") {
-    // APP-554 F2-I5: Supabase Auth and social sign-up keep the invite (cookie from the landing); only a just-created account.
-    if (Date.now() - account.createdAt.getTime() < 15 * 60_000) await recordReferralSignup(account.id, await inviteCodeFromCookie(), { ip: await senderIp().catch(() => null), device: null }).catch(() => undefined);
+    // APP-554 F2-I5 / F2R2-M2: Supabase Auth and social sign-up keep the invite — the cookie from the landing, or the
+    // code stored on the pending account at sign-up (e-mail confirmed on another device); only a just-created account.
+    if (Date.now() - account.createdAt.getTime() < 15 * 60_000) {
+      const ref = (await inviteCodeFromCookie()) ?? inviteCodeFromMetadata(result.data.session.user.user_metadata);
+      attributed = await recordReferralSignup(account.id, ref, { ip: await senderIp().catch(() => null), device: null }).catch(() => false);
+    }
     await setAppHint();
     await importSavedJobs(account).catch(() => console.error("[app] saved import failed"));
   }
   const next = flow === "oauth" && safeAuthNext(params.get("next"));
-  return redirect(next || authAreaPath(locale, area, area === "academy" ? "/me" : flow === "signup" ? (account.entryJobSlug ? "/prepare" : "/onboarding") : ""));
+  const res = redirect(next || authAreaPath(locale, area, area === "academy" ? "/me" : flow === "signup" ? (account.entryJobSlug ? "/prepare" : "/onboarding") : ""));
+  if (attributed) res.cookies.delete(REFERRAL_COOKIE);
+  return res;
 }

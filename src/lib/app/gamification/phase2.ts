@@ -87,14 +87,18 @@ export type Standing = { id: string; xp: number; paused: boolean; rank: number |
 export function closeStandings(members: { id: string; xp: number; paused: boolean }[], tier: number): Standing[] {
   const competing = members.filter((m) => !m.paused).sort((a, b) => b.xp - a.xp || a.id.localeCompare(b.id));
   const n = competing.length;
-  const move = n >= LEAGUE_MIN_TO_MOVE ? Math.max(1, Math.floor(n * LEAGUE_MOVE_SHARE)) : 0;
+  // F2R2-I2: size and the 10-person minimum come from the week-start membership (everyone placed, left/paused included).
+  const size0 = members.length;
+  const move = size0 >= LEAGUE_MIN_TO_MOVE ? Math.min(n, Math.max(1, Math.floor(size0 * LEAGUE_MOVE_SHARE))) : 0;
   const out: Standing[] = [];
   for (let s = 0; s < n; ) {
     let e = s;
     while (e + 1 < n && competing[e + 1]!.xp === competing[s]!.xp) e++;
     const xp = competing[s]!.xp;
     const size = e - s + 1;
-    const up = move > 0 && s < move && tier < LEAGUE_TIERS && xp > 0;
+    // F2R2-M1: a tie moves up only if the whole tie fits in the top slots and has XP; a tie that would overflow the slots
+    // (e.g. a quiet league all on the same XP) keeps everyone in it where they are.
+    const up = move > 0 && e < move && tier < LEAGUE_TIERS && xp > 0;
     const down = !up && move > 0 && s >= n - move && tier > 1 && !(xp === 0 && size > 1);
     for (let i = s; i <= e; i++) out.push({ ...competing[i]!, rank: s + 1, outcome: up ? "up" : down ? "down" : "stay" });
     s = e + 1;

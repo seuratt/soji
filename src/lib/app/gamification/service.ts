@@ -5,7 +5,7 @@ import { appDb } from "@/lib/app/db";
 import { accountTransaction } from "@/lib/app/account-transaction";
 import { getAppSettings, type AppSettings } from "@/lib/app/settings";
 import { gameQueryFromPath, gamificationOn } from "./gate";
-import { isMonday, weekSummary, type WeekSummary } from "./phase2";
+import { isMonday, leagueWeek, leagueXp, weekSummary, type WeekSummary } from "./phase2";
 import {
   addDays,
   chestOpen,
@@ -41,6 +41,7 @@ import {
   rejectionTip,
   STAGE_EVENTS_PER_DAY,
   MANUAL_APPLIES_PER_DAY,
+  LEAGUE_APPLIES_PER_DAY,
   reminderDecision,
   reminderLine,
   replay,
@@ -284,6 +285,8 @@ export type RecordEntry = {
   cap?: { kinds: string[]; max: number; where?: { quality?: number; leagueXp?: number } };
   /** Phase 2 F2-I1 · XP this row gives in the league (default: all of a stage/follow-up row, none of an application). */
   leagueXp?: number;
+  /** F2R2-I1 · at most this many application rows with league XP a day (checked in the locked transaction); over it, 0. */
+  leagueCap?: number;
 };
 type RecordCtx = { account: PayingAccount; settings?: AppSettings; exclude?: string[]; now?: Date; granted?: boolean };
 
@@ -305,9 +308,10 @@ export async function gameRecord(entry: RecordEntry, ctx: RecordCtx): Promise<fa
   const state = await ensureState(account.id, today, ctx.exclude ?? []);
   if (state.hidden) return false;
   const kind = logical(entry);
-  const league = entry.leagueXp ?? (XP_RULES[kind].tier === "quality" && entry.kind !== "apply" ? entry.xp : 0);
-  const delta = dayDelta(kind, entry.xp, entry.quality, kind === "apply_cv", league);
+  const wanted = entry.leagueXp ?? (XP_RULES[kind].tier === "quality" && entry.kind !== "apply" ? entry.xp : 0);
   const result = await accountTransaction(account.id, async (tx) => {
+    const league = wanted > 0 && entry.leagueCap != null && (await leagueAppliesToday(tx, account.id, today)) >= entry.leagueCap ? 0 : wanted;
+    const delta = dayDelta(kind, entry.xp, entry.quality, kind === "apply_cv", league);
     if (entry.cap && (await tx.proGameEvent.count({ where: { accountId: account.id, day: today, kind: { in: entry.cap.kinds }, ...(entry.cap.where ?? {}) } })) >= entry.cap.max) return null;
     const added = await tx.proGameEvent.createMany({
       data: [{ accountId: account.id, kind: entry.kind, ref: entry.ref.slice(0, 191), day: today, xp: entry.xp, quality: entry.quality, tier: tierOf(kind), src: entry.src ?? null, leagueXp: league }],
@@ -329,6 +333,10 @@ export async function gameRecord(entry: RecordEntry, ctx: RecordCtx): Promise<fa
   await afterRecord(account, today, kind, result.row, result.firstActiveToday, ctx).catch(() => undefined);
   return result;
 }
+
+/** F2R2-I1 · application rows that gave league XP today (the 5-a-day league cap). */
+type CountTx = { proGameEvent: { count: (a: { where: object }) => Promise<number> } };
+const leagueAppliesToday = (tx: CountTx, accountId: string, day: Day) => tx.proGameEvent.count({ where: { accountId, day, kind: "apply", leagueXp: { gt: 0 } } });
 
 /** After a row: daily chest (bonus XP), measurement rows, weekly goal (reward + "4 semanas seguidas"). */
 async function afterRecord(account: PayingAccount, today: Day, kind: GameKind, row: DayRow, firstActiveToday: boolean, ctx: RecordCtx) {
@@ -481,13 +489,14 @@ export async function gameOnMove(ctx: RecordCtx, app: { id: string; createdAt: D
         app.cvChoice === "file" ? appDb().proCvFile.findUnique({ where: { accountId }, select: { id: true } }) : null,
       ]);
       const cv = !!version || !!file;
-      // F2-I1: an application with a listing opened or a job link counts in the league; a "manual" one (neither) gives
-      // XP for at most 3 a day and never counts in the league.
-      const linked = !!app.listingOpenedAt || !!app.jobSlug;
+      // F2-I1 / F2R2-I1: only an application opened through the apply flow ("Abrir anúncio"/"Anúncio" sets
+      // listingOpenedAt) counts in the league, at most 5 a day. Anything else (manual, or a saved site job marked as
+      // applied without opening the listing) gives XP for at most 3 a day and never counts in the league.
+      const linked = !!app.listingOpenedAt;
       const xp = cv ? XP_RULES.apply_cv.xp : 0;
       const base = { kind: "apply" as const, ref: app.id, src: eventId, milestones: ["first-application" as MilestoneKey] };
       if (!cv || linked) {
-        await gameRecord({ ...base, xp, quality: cv ? 1 : 0, leagueXp: cv && linked ? xp : 0 }, c);
+        await gameRecord({ ...base, xp, quality: cv ? 1 : 0, leagueXp: cv && linked ? xp : 0, leagueCap: LEAGUE_APPLIES_PER_DAY }, c);
         return;
       }
       if (!(await gameRecord({ ...base, xp, quality: 1, leagueXp: 0, cap: { kinds: ["apply"], max: MANUAL_APPLIES_PER_DAY, where: { quality: 1, leagueXp: 0 } } }, c))) await gameRecord({ ...base, xp: 0, quality: 0, leagueXp: 0 }, c);
@@ -529,9 +538,9 @@ export async function gameConfirmApply(ctx: RecordCtx, appId: string, eventId: s
   const done = await accountTransaction(accountId, async (tx) => {
     const e = await tx.proGameEvent.findUnique({ where: { accountId_kind_ref: { accountId, kind: "apply", ref: appId } } });
     if (!e || e.src !== eventId || e.xp !== 0) return null;
-    // Confirmed in the "Candidatar" flow: the listing was opened, so it counts in the league (F2-I1).
-    const app = await tx.proApplication.findUnique({ where: { id: appId }, select: { listingOpenedAt: true, jobSlug: true } });
-    const league = app && (app.listingOpenedAt || app.jobSlug) ? XP_RULES.apply_confirmed.xp : 0;
+    // Confirmed "Sim" after the listing was opened in the apply flow: counts in the league (F2R2-I1), within 5 a day.
+    const app = await tx.proApplication.findUnique({ where: { id: appId }, select: { listingOpenedAt: true } });
+    const league = app?.listingOpenedAt && (await leagueAppliesToday(tx, accountId, e.day)) < LEAGUE_APPLIES_PER_DAY ? XP_RULES.apply_confirmed.xp : 0;
     const before = dayDelta("apply_bulk", 0, 0);
     const after = dayDelta("apply_confirmed", XP_RULES.apply_confirmed.xp, 1, false, league);
     await tx.proGameEvent.update({ where: { id: e.id }, data: { xp: XP_RULES.apply_confirmed.xp, quality: 1, tier: "quality", leagueXp: league } });
@@ -617,7 +626,21 @@ export async function gameSetPause(account: Account, on: boolean, kind: "pause" 
   // R2-I5: at most 8 paused weeks in 12 months for "Estou de pausa" (hiding the game is always allowed).
   if (on && kind === "pause" && !pauseAllowed(pauses, now)) return "limit";
   await appDb().proGameState.update({ where: { accountId: account.id }, data: { pauses: togglePause(pauses, now, on, kind), ...(kind === "hidden" ? { hidden: on } : {}) } });
+  // F2R2-I2: hiding the game mid-week is treated like leaving the league (ranked at the close with the XP of now).
+  if (on && kind === "hidden") await freezeLeagueMember(account.id, now);
   return "ok";
+}
+
+/**
+ * Leaving the league or hiding the game mid-week (F2-I2, F2R2-I2): the person stays in this week's league with the
+ * league XP they had at that moment (frozen, out of everyone's view) and is ranked at the close; relegation applies.
+ */
+export async function freezeLeagueMember(accountId: string, now = new Date()) {
+  const week = leagueWeek(now);
+  const m = await appDb().proLeagueMember.findUnique({ where: { accountId_week: { accountId, week } } });
+  if (!m || m.leftAt) return;
+  const rows = await appDb().proGameDaily.findMany({ where: { accountId, day: { gte: week, lte: addDays(week, 6) } }, select: { day: true, leagueXp: true } });
+  await appDb().proLeagueMember.updateMany({ where: { id: m.id, leftAt: null }, data: { leftAt: now, xp: leagueXp(rows, week) } });
 }
 
 export async function gameSetGoal(account: Account, goal: number) {

@@ -3284,3 +3284,26 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-fpay { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; }
 .soji-app[data-ui="v2"] .v2-fpay > * { flex: 1 1 140px; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-finvite { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 4px; color: var(--v2-fg-2); font-size: 14px; line-height: 20px; }
+
+/* ── APP-554 phase 2 · league table, invite link, comparison and Monday summary. ── */
+.soji-app[data-ui="v2"] .v2-league { overflow-x: auto; border: 1px solid var(--v2-border); border-radius: var(--v2-r-lg); background: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-league-table { width: 100%; border-collapse: collapse; }
+.soji-app[data-ui="v2"] .v2-league-table :is(th, td) { padding: 8px 12px; text-align: left; vertical-align: middle; border-top: 1px solid var(--v2-border); }
+.soji-app[data-ui="v2"] .v2-league-table thead th { border-top: 0; color: var(--v2-fg-3); font-weight: 600; padding-top: 10px; }
+.soji-app[data-ui="v2"] .v2-league-table td:first-child { width: 88px; color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-league-num { text-align: right !important; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-league-who { display: flex; align-items: center; gap: 10px; font-weight: 500; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-league-who .v2-mascot--sm { width: 32px; height: 32px; }
+.soji-app[data-ui="v2"] .v2-league-table tr[data-me] { background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-league-table tr[data-me] .v2-body { font-weight: 650; }
+.soji-app[data-ui="v2"] .v2-league-me { padding: 0 8px; border-radius: var(--v2-r-pill); background: var(--v2-brand-btn); color: #fff; }
+.soji-app[data-ui="v2"] .v2-league-you { margin: 0 0 10px; }
+.soji-app[data-ui="v2"] .v2-league-rules { margin-top: 10px; }
+.soji-app[data-ui="v2"] .v2-league-intro, .soji-app[data-ui="v2"] .v2-invite-panel, .soji-app[data-ui="v2"] .v2-peers { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-invite { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.soji-app[data-ui="v2"] .v2-invite-row { display: flex; gap: 8px; width: 100%; flex-wrap: wrap; }
+.soji-app[data-ui="v2"] .v2-invite-input { flex: 1 1 220px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-invite-row .v2-btn svg { width: 16px; height: 16px; }
+.soji-app[data-ui="v2"] .v2-summary { display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-radius: var(--v2-r-lg); background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-summary-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-summary-icon { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -2px; color: var(--v2-brand-text); }

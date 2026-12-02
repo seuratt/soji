@@ -8,6 +8,8 @@ import { signUndo, verifyUndo } from "@/lib/app/undo-token";
 import { dayIn, XP_RULES, type MilestoneKey } from "@/lib/app/gamification/engine";
 import { ackMilestone, followupEligible, followupQuality, gameRecord, gameRevoke, gameSetGoal, gameSetPause, gameSetPrefs, gameSwitchOn, peekMilestone } from "@/lib/app/gamification/service";
 import { isMilestone } from "@/lib/app/gamification/engine";
+import { ensureInviteCode, invitesOn, joinLeague, leaveLeague } from "@/lib/app/gamification/phase2-service";
+import { senderIp } from "@/lib/academy/session";
 
 /**
  * APP-554 · gamification actions. Every action: signed in and the game switch on for this account (M2: nothing is
@@ -114,4 +116,35 @@ export async function undoFollowup(token: unknown): Promise<{ ok: true } | Err> 
   await appDb().proApplication.updateMany({ where: { id: u.id, accountId: w.account.id, status: "APPLIED" }, data: { remindAt: d(u.remindAt), remindSentAt: d(u.remindSentAt) } });
   refresh();
   return { ok: true };
+}
+
+// ── APP-554 phase 2 ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Progresso › Liga › "Entrar" (opt-in). */
+export async function joinGameLeague(): Promise<{ ok: true } | Err> {
+  const w = await writer();
+  if (isErr(w)) return w;
+  await joinLeague(w.account);
+  refresh();
+  return { ok: true };
+}
+
+/** Progresso › Liga › "Sair": out at once, nothing left visible to others. */
+export async function leaveGameLeague(): Promise<{ ok: true } | Err> {
+  const w = await writer();
+  if (isErr(w)) return w;
+  await leaveLeague(w.account);
+  refresh();
+  return { ok: true };
+}
+
+/** Invite panel: creates (once) the invite code and remembers the inviter's hashed IP/device for the same-person check. */
+export async function createInviteLink(device: unknown): Promise<{ ok: true; code: string } | Err | { ok: false; error: "off" }> {
+  const w = await writer();
+  if (isErr(w)) return w;
+  if (!(await invitesOn())) return { ok: false, error: "off" };
+  const dev = typeof device === "string" && /^[a-z0-9-]{8,64}$/i.test(device) ? device : null;
+  const code = await ensureInviteCode(w.account.id, { ip: await senderIp().catch(() => null), device: dev });
+  refresh();
+  return { ok: true, code };
 }

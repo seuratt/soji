@@ -5,6 +5,7 @@ import { appDb } from "@/lib/app/db";
 import { accountTransaction } from "@/lib/app/account-transaction";
 import { getAppSettings, type AppSettings } from "@/lib/app/settings";
 import { gameQueryFromPath, gamificationOn } from "./gate";
+import { isMonday, weekSummary, type WeekSummary } from "./phase2";
 import {
   addDays,
   chestOpen,
@@ -118,6 +119,8 @@ export type GameData = {
   mood: "pause" | "console" | "goal" | "streak" | "start";
   /** false = an older account before its first action (Progresso shows its history read-only, R2-M3). */
   hasState: boolean;
+  /** APP-554 phase 2 · last week in numbers, on the person's Monday (their time zone); null on other days. */
+  summary: WeekSummary | null;
 };
 export type GameBarData = { streak: number; todayDone: boolean; paused: boolean; freezes: number; xp: number; level: number };
 
@@ -137,7 +140,7 @@ const toRow = (r: { day: string } & Omit<DayRow, "day">): DayRow => ({
 });
 
 /** Pure: the screen data from the state and the summary rows (exported for tests and the measurement script). */
-export function computeView(input: { state: StateRow | null; rows: DayRow[]; today: Day; timeZone: string; suggestion: number; base: string; rejection: RejectionStage | "general" | null; now?: Date }): GameData {
+export function computeView(input: { state: StateRow | null; rows: DayRow[]; today: Day; timeZone: string; suggestion: number; base: string; rejection: RejectionStage | "general" | null; now?: Date; forceSummary?: boolean }): GameData {
   const { state, today } = input;
   const rows = new Map(input.rows.map((r) => [r.day, r]));
   const startedDay = state?.startedDay ?? today;
@@ -171,6 +174,12 @@ export function computeView(input: { state: StateRow | null; rows: DayRow[]; tod
     fresh: !state || startedDay >= addDays(today, -2),
     mood: isPaused ? "pause" : input.rejection ? "console" : r.weekQuality >= goal ? "goal" : r.streak > 0 ? "streak" : "start",
     hasState: !!state,
+    summary: (() => {
+      // Phase 2 · Monday card: last week, only when the game existed for the whole of it (or forced in development).
+      const last = addDays(week, -7);
+      if (!(isMonday(today) || input.forceSummary) || !state || (state.startedDay ?? today) > addDays(last, 6)) return null;
+      return weekSummary(input.rows, last, goalOf(last), isActiveDay);
+    })(),
   };
 }
 
@@ -196,7 +205,9 @@ export const gameView = cache(async (accountId: string, email: string | null, ti
     const ev = src.length ? await appDb().proApplicationEvent.findMany({ where: { id: { in: src } }, select: { from: true } }) : [];
     rejection = rejectionTip(ev);
   }
-  return computeView({ state, rows: dayRows, today, timeZone: timezone, suggestion: suggestedGoal(answers?.goalMain ?? answers?.goal ?? null, answers?.startWhen ?? null), base, rejection, now });
+  // Development only: `?summary=1` shows the Monday card on any day (screenshot bank and QA).
+  const forceSummary = process.env.NODE_ENV === "development" && /[?&]summary=1\b/.test((await headers()).get("x-app-path") ?? "");
+  return computeView({ state, rows: dayRows, today, timeZone: timezone, suggestion: suggestedGoal(answers?.goalMain ?? answers?.goal ?? null, answers?.startWhen ?? null), base, rejection, now, forceSummary });
 });
 
 export const gameBar = (g: GameData | null): GameBarData | null =>
@@ -243,7 +254,7 @@ type Tx = Prisma.TransactionClient;
  * everything the account reached before, except the event that triggers this call, is stored as reached and is
  * never celebrated.
  */
-async function ensureState(accountId: string, today: Day, exclude: string[]): Promise<StateRow> {
+export async function ensureState(accountId: string, today: Day, exclude: string[]): Promise<StateRow> {
   const found = await appDb().proGameState.findUnique({ where: { accountId } });
   if (found) return found;
   const base = await baselineMilestones(accountId, exclude);

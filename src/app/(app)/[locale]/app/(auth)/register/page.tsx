@@ -15,10 +15,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: { absolute: c.register.title } };
 }
 
-export default async function RegisterPage({ params, searchParams }: { searchParams: Promise<{job?: string}>; params: Promise<{ locale: string }> }) {
+export default async function RegisterPage({ params, searchParams }: { searchParams: Promise<{ job?: string; ref?: string }>; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const l = appLocale(locale);
-  const job = entrySlug((await searchParams).job);
+  const sp = await searchParams;
+  const job = entrySlug(sp.job);
+  // APP-554 phase 2: invite code from the link (only the format is checked here; the server checks the rest).
+  const refCode = typeof sp.ref === "string" && /^[A-Z2-9]{8}$/.test(sp.ref) ? sp.ref : null;
   const next = appPath(l, job ? `/prepare?job=${job}` : "");
   if (await getLearner()) redirect(next);
   const c = APP_AUTH_COPY[l];
@@ -32,7 +35,7 @@ export default async function RegisterPage({ params, searchParams }: { searchPar
     <>
       <AuthHeading title={c.register.title} intro={intakeOpen ? v.registerIntro : undefined} />
       {intakeOpen ? (
-        <RegisterFormV2 c={c} v={v} locale={l} legalHref={legalHref} job={job} />
+        <RegisterFormV2 c={c} v={v} locale={l} legalHref={legalHref} job={job} refCode={refCode} />
       ) : (
         <p role="status" className="v2-body">
           {v.paused}

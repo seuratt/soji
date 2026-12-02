@@ -23,7 +23,7 @@
    - [Controlos: Segmented, PageTabs, Field, Input, Textarea, Select, Combobox, Checkbox, Switch, FileDrop, ChoiceList](#controlos)
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, CommandDialog, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
-   - [Progresso (gamificação): Mascot, StreakFlame, MissionCard, JourneyPath, StreakCalendar, LevelMeter](#progresso)
+   - [Progresso (gamificação): Mascot, StreakFlame, MissionCard, JourneyPath, StreakCalendar, LevelMeter, LeagueTable, InviteLink](#progresso)
    - [Internos](#internos)
 6. [Hooks](#hooks)
 7. [Padrões de ecrã](#padroes)
@@ -775,6 +775,21 @@ Peças da gamificação "estilo Duolingo, sem culpa" (sequência diária pequena
 #### LevelMeter · `v2/ui/level-meter.tsx`
 `<LevelMeter level="Nível 3" xp="340 XP" progress={45} left="Faltam 110 XP para o nível 4" />`
 - Distintivo do nível, XP total, barra (`role="progressbar"` com `aria-valuetext` = a frase) e a frase do que falta. Níveis em `levelOf` (0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, depois +800).
+
+#### LeagueTable · `v2/ui/league-table.tsx` · fase 2
+`<LeagueTable caption="Liga desta semana, por XP de qualidade" cols={{ rank, who, xp }} meLabel="Tu" pausedLabel="Em pausa" rows={[{ key, place: "2.º", pseudonym: "Cometa 17", avatar: "celebrar", xp: "125", me: true, paused: false }]} />`
+- Uma liga anónima da semana como **tabela real** (legenda para leitores de ecrã, cabeçalhos de coluna, nome da linha = pseudónimo). Avatar = mascote (decorativo). A própria linha diz "Tu" em texto e tem fundo `--v2-brand-soft` (nunca só cor); em pausa mostra "Em pausa" em vez da posição. Rolagem horizontal própria se faltar espaço.
+- **Quando usar:** só na Liga do Progresso. Nunca nomes, e-mails nem perfis: só o pseudónimo gerado (muda todas as semanas) e a XP de qualidade.
+
+#### InviteLink · `v2/ui/invite-link.tsx` · fase 2
+`<InviteLink url={url} label="O teu link de convite" copyLabel="Copiar link" onCopy={() => toast.success("Link copiado.")} />`
+- Campo só de leitura (`Input` da biblioteca, seleciona tudo ao focar) com a etiqueta e o botão "Copiar". Se a área de transferência estiver bloqueada, o campo continua selecionável; o aviso é do chamador.
+
+#### Fase 2 · liga, comparação, resumo e convites (APP-554)
+- **Liga** (Progresso › Liga, opcional): grupos de até 30 por divisão (Bronze → Diamante), por **XP de qualidade** da semana (nunca resultados, nunca vistas/baú). Semana de referência única: segunda 00:00 Europe/Lisbon (todos competem na mesma semana; a XP de cada um vem dos seus próprios dias). Entrar coloca a pessoa já numa liga com lugar (fill-first); com menos de 10 pessoas a competir ninguém sobe nem desce. Fecho semanal (cron `app-game`): XP, posição e resultado ficam **congelados**; desfazer ou apagar depois não muda nada. Top 20 % sobem, últimos 20 % descem. Em pausa (4+ dias inteiros da semana) ou escondido: mantém o lugar e a divisão sem competir; quem esconde sai da vista dos outros. "Sair" tira a pessoa da liga da semana na hora. Pseudónimo e avatar gerados do id da conta + semana (nunca do nome).
+- **Comparação anónima** (switch `gamification_peers`, desligado): grupo = profissão/área + nível + tipo de trabalho; snapshot calculado pelo job semanal (`ProPeerStat`), só grupos com **k ≥ 20** pessoas distintas nos últimos 90 dias; com menos, não aparece nada. Texto diz a base ("Baseado em N pessoas na SOJI, últimos 90 dias"), sem nomes nem rankings. Nunca se agrega entre contas num pedido.
+- **Resumo de segunda-feira** (Hoje, na segunda-feira da pessoa): a semana passada (ações de qualidade/meta, dias com atividade), cumprida ou "uma nova oportunidade", e um próximo passo. O mesmo bloco entra no e-mail semanal "Para ti" já existente (sem e-mail novo; respeita a preferência), só com o jogo ligado.
+- **Convites** (switch `gamification_invites`, desligado, só com pagamentos ligados): link `/app/register?ref=CÓDIGO`; 7 dias de Pro quando a conta convidada completa o perfil; máximo 3 por mês; a mesma pessoa/rede/dispositivo não conta (HMAC do IP e de um id aleatório do browser; nenhum IP em claro). Conflito com um plano ou oferta a correr: fica `DEFERRED`, nada é dado.
 
 #### Regras (não reabrir sem motivo) · rondas de correções 1 e 2
 - **Livro de eventos + resumo diário:** cada ação escreve uma linha em `ProGameEvent` (única por conta, tipo e referência: o mesmo evento nunca conta duas vezes) e soma ao resumo do dia (`ProGameDaily`) na mesma transação. Hoje, a barra de topo, o Progresso e o sino leem só o resumo e o estado, uma vez por pedido; **ver uma página nunca escreve**. Com o switch desligado nada corre (só a leitura de `AppSetting`, em cache por pedido).

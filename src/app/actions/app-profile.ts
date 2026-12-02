@@ -1,6 +1,7 @@
 "use server";
 
 import { gameProfileCheck } from "@/lib/app/gamification/service";
+import { referralProfileComplete } from "@/lib/app/gamification/phase2-service";
 
 import { MAX_CV_BYTES, putCv } from "@/lib/app/cv-storage";
 import { appDb } from "@/lib/app/db";
@@ -151,6 +152,8 @@ export async function saveProfileSection(section: ProfileSection, payload: unkno
   }
   // APP-554: "Perfil completo" milestone (only with the game on; never fails the save).
   await gameProfileCheck(account).catch(() => undefined);
+  // APP-554 phase 2: an invited account that completes its profile gives its inviter Pro days (switch, billing on).
+  await referralProfileComplete(account.id).catch(() => null);
   return done(opts.quiet === true);
 }
 

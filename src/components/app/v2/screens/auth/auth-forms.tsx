@@ -183,7 +183,29 @@ export function LoginFormV2({ c, v, locale, next, notice, pageError }: { c: AppA
   );
 }
 
-export function RegisterFormV2({ c, v, locale, legalHref, job }: { c: AppAuthCopy; v: AuthV2Copy; locale: string; legalHref: string; job?: string | null }) {
+/** APP-554 phase 2 · invite sign-up: the code and a random per-browser id (hashed on the server; never a raw IP). */
+function InviteFields({ code }: { code: string }) {
+  const [dev, setDev] = React.useState("");
+  React.useEffect(() => {
+    try {
+      let d = window.localStorage.getItem("soji.dev");
+      if (!d) {
+        d = crypto.randomUUID();
+        window.localStorage.setItem("soji.dev", d);
+      }
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only id read once after mount
+      setDev(d);
+    } catch {}
+  }, []);
+  return (
+    <>
+      <input type="hidden" name="ref" value={code} />
+      <input type="hidden" name="dev" value={dev} />
+    </>
+  );
+}
+
+export function RegisterFormV2({ c, v, locale, legalHref, job, refCode }: { c: AppAuthCopy; v: AuthV2Copy; locale: string; legalHref: string; job?: string | null; refCode?: string | null }) {
   const [state, action, pending] = useActionState(appSignup, {});
   const f = useAuthForm("register", state, c, v, { name: c.register.name, email: c.register.email, password: c.register.password });
   const id = (k: AuthField) => `register-${k}`;
@@ -193,6 +215,7 @@ export function RegisterFormV2({ c, v, locale, legalHref, job }: { c: AppAuthCop
       {state.message ? <AuthNotice>{state.message}</AuthNotice> : null}
       <ErrorSummary messages={f.messages} focusTick={f.focusTick} v={v} idFor={id} />
       {job ? <input type="hidden" name="job" value={job} /> : null}
+      {refCode ? <InviteFields code={refCode} /> : null}
       <input type="hidden" name="locale" value={locale} />
       {/* Honeypot: hidden from people, filled by bots (same as v1). */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />

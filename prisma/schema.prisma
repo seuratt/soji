@@ -1630,6 +1630,10 @@ model ProGameState {
   goalHistory    Json?
   /// Day of the last activity (cheap early exit for the bell reminder).
   lastActiveDay  String?  @db.VarChar(10)
+  /// APP-554 phase 2 · the person joined the anonymous leagues (opt-in; leaving sets it back to false).
+  leagueOn       Boolean  @default(false)
+  /// League tier 1..5 (weekly promotion and relegation).
+  leagueTier     Int      @default(1)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
@@ -1684,6 +1688,77 @@ model ProGameDaily {
   updatedAt DateTime @updatedAt
 
   @@unique([accountId, day])
+}
+
+/// APP-554 phase 2 · anonymous league of one week (Monday, Europe/Lisbon) and one tier: at most 30 members.
+model ProLeague {
+  id        String    @id @default(cuid())
+  /// Monday YYYY-MM-DD (Europe/Lisbon reference week)
+  week      String    @db.VarChar(10)
+  tier      Int
+  closedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([week, tier])
+}
+
+/// APP-554 phase 2 · one person in one weekly league. Only the generated pseudonym and mascot avatar are ever shown.
+/// `xp`, `rank` and `outcome` are frozen when the week closes (later undo or deletion never changes them).
+model ProLeagueMember {
+  id        String    @id @default(cuid())
+  leagueId  String
+  accountId String
+  week      String    @db.VarChar(10)
+  pseudonym String    @db.VarChar(40)
+  avatar    String    @db.VarChar(16)
+  xp        Int?
+  rank      Int?
+  /// up | down | stay | paused
+  outcome   String?   @db.VarChar(8)
+  joinedAt  DateTime  @default(now())
+
+  @@unique([accountId, week])
+  @@index([leagueId])
+}
+
+/// APP-554 phase 2 · anonymous comparison snapshot, computed by the weekly job (never in a request). One row per group
+/// (profession/area + level + kind of work); only groups with at least 20 distinct people over the last 90 days are kept.
+model ProPeerStat {
+  id             String   @id @default(cuid())
+  groupKey       String   @unique @db.VarChar(191)
+  people         Int
+  /// Applications per person per week × 10 (one decimal)
+  appsPerWeek10  Int
+  /// One interview in every N applications; null with no interviews in the group
+  interviewEvery Int?
+  computedAt     DateTime
+}
+
+/// APP-554 phase 2 · a person's invite code, plus hashed signals (never raw IP) seen when they used their invite panel.
+model ProReferralCode {
+  accountId String   @id
+  code      String   @unique @db.VarChar(16)
+  /// { ip: string[], device: string[] } HMAC hashes, last 10 each
+  signals   Json?
+  createdAt DateTime @default(now())
+}
+
+/// APP-554 phase 2 · an account created from someone's invite. `accountId` is the person who invited. Pro days are given
+/// when the new account completes its profile, within the monthly limit, never for the same person/IP/device.
+model ProReferral {
+  id         String    @id @default(cuid())
+  accountId  String
+  inviteeId  String    @unique
+  ipHash     String?   @db.VarChar(64)
+  deviceHash String?   @db.VarChar(64)
+  /// PENDING | REWARDED | REJECTED | DEFERRED
+  status     String    @db.VarChar(12)
+  reason     String?   @db.VarChar(40)
+  days       Int?
+  createdAt  DateTime  @default(now())
+  rewardedAt DateTime?
+
+  @@index([accountId, createdAt])
 }
 
 /// Human review requests (§10 Pro+ monthly, §11 one-off). Done by the owner from the admin.

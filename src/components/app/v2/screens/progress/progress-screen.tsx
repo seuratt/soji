@@ -19,13 +19,17 @@ import type { MilestoneKey } from "@/lib/app/gamification/engine";
 import type { GameData } from "@/lib/app/gamification/service";
 import { coachLine, gameCopy, Missions, PauseControl, RejectionCard, WeekGoal } from "./game-parts";
 import { GameMilestone } from "./game-milestones";
+import { InviteSection, LeagueSection, PeerCard } from "./phase2-parts";
+import type { InviteView, LeagueView, PeerView } from "@/lib/app/gamification/phase2-service";
 
 /**
  * Progresso (APP-554): the journey path (perfil → primeiras candidaturas → entrevista → oferta → primeiro pagamento),
  * the daily streak with freezes and its calendar, the weekly goal, today's missions, the level and the milestones, each
  * with a useful tip. A milestone reached now plays the existing Celebrate (decided by the server) and its path node pops.
  */
-export function ProgressScreen({ game, locale, links }: { game: GameData; locale: string; links: { settings: string; applications: string; base: string } }) {
+export type ProgressPhase2 = { league: LeagueView; peers: PeerView; invite: InviteView | null; origin: string };
+
+export function ProgressScreen({ game, locale, links, phase2 }: { game: GameData; locale: string; links: { settings: string; applications: string; base: string }; phase2?: ProgressPhase2 }) {
   const c = gameCopy(locale);
   const [justUnlocked, setJustUnlocked] = React.useState<MilestoneKey | null>(null);
   const s = game.streak;
@@ -95,6 +99,8 @@ export function ProgressScreen({ game, locale, links }: { game: GameData; locale
           <Section title={c.week.title}>
             <WeekGoal game={game} locale={locale} />
           </Section>
+          {phase2 && <LeagueSection league={phase2.league} locale={locale} />}
+          {phase2?.peers && <PeerCard peers={phase2.peers} locale={locale} />}
           <Section title={c.progress.level}>
             <LevelMeter
               level={fillGame(c.progress.levelN, { n: game.xp.level })}
@@ -142,6 +148,7 @@ export function ProgressScreen({ game, locale, links }: { game: GameData; locale
               ))}
             </List>
           </Section>
+          {phase2?.invite && <InviteSection invite={phase2.invite} locale={locale} origin={phase2.origin} />}
         </div>
       </div>
     </>

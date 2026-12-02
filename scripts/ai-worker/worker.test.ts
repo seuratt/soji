@@ -549,3 +549,52 @@ describe("round 9 · verifier request shape (no network)", () => {
     expect((buildVerifierParams(cfg, { kind: "CV_CREATE", source: "a", output: "b" }).system as { text: string }[])[0]!.text).toBe(sys[0]!.text);
   });
 });
+
+describe("round 9 · Lead decision: ordinary-word employer is SOFT, the verifier makes it HARD (fake client + fake server)", () => {
+  it('"worked at Clínica Animal Lagos" → deterministic SOFT → fake verifier says employer unsupported → 422, re-ask, then ready', async () => {
+    const { validateJobPrep } = await import("../../src/lib/app/job-prep/core");
+    const { applyVerification, verifierIssues, verifierReasons } = await import("../../src/lib/app/ai/verifier");
+    const { jobPrepVerifierInput } = await import("../../src/lib/app/ai/verifier-input");
+    const vetCv = { ...cv, headline: "Auxiliar veterinária", summary: "Auxiliar na Clínica Veterinária do Sul.", experience: [{ company: "Clínica Veterinária do Sul", title: "Auxiliar veterinária", start: "2019", end: "Present", location: "Faro", bullets: ["Preparação de consultas"] }], skills: [] };
+    const item = prep({ id: "vet1", mode: "message", cv: vetCv, job: { title: "Pet-care chat agent", company: "PetLine", text: "Remote pet-care chat agent · PetLine · Remote" } });
+    const invented = "Hello, I worked at Clínica Animal Lagos as an assistant and I would like to join PetLine.";
+    const faithful = "Hello, I worked at Clínica Veterinária do Sul as an assistant and I would like to join PetLine.";
+    const { model, verifyRequests } = fakeModel(
+      [msg({ json: { message: invented, notes: [], gaps: [], injectionSuspected: false } }), msg({ json: { message: faithful, notes: [], gaps: [], injectionSuspected: false } })],
+      [msg({ model: "claude-haiku-5-5", json: { unsupported: [{ text: "Clínica Animal Lagos", category: "employer", reason: "The CV names only Clínica Veterinária do Sul" }] } }), msg({ model: "claude-haiku-5-5", json: { unsupported: [] } })],
+    );
+    // A fake SOJI server running the REAL deterministic checks (soft-flags mode) and the REAL verifier policy.
+    const det = (raw: unknown) => validateJobPrep(raw, vetCv as never, item.job.text, { messageOnly: true, allowNames: [], softFlags: "soft" });
+    const seenFlags: unknown[] = [];
+    const replies: { status: number; issues?: string[] }[] = [];
+    const base = fakeApi();
+    const api = {
+      ...base.api,
+      precheck: async (_q: string, _id: string, raw: unknown) => {
+        const v = det(raw);
+        if (!v.ok) return { status: 422, ok: false, issues: v.issues };
+        seenFlags.push(v.flags);
+        return { status: 200, ok: true, verifierInput: jobPrepVerifierInput(vetCv as never, item.job.text, raw, true, null) };
+      },
+      submit: async (_q: string, _id: string, raw: unknown, verification?: unknown) => {
+        const v = det(raw);
+        if (!v.ok) return (replies.push({ status: 422, issues: v.issues }), { status: 422, ok: false, retry: true, issues: v.issues });
+        const verdict = applyVerification(verification);
+        if (verdict.reject.length) {
+          const r = { status: 422, ok: false, retry: true, issues: verifierIssues(verdict.reject), reasons: verifierReasons(verdict.reject) };
+          replies.push(r);
+          return r;
+        }
+        replies.push({ status: 200 });
+        return { status: 200, ok: true };
+      },
+    };
+    const out = await processItem({ queue: "JOB_PREP", kind: "MESSAGE", item }, { api, model, sleep: noSleep, verifier: true });
+    // Deterministic layer: SOFT (accepted with an unknown_org flag), then nothing for the faithful answer.
+    expect(seenFlags).toEqual([[{ text: "Clínica Animal Lagos", reason: "unknown_org" }], []]);
+    // The verifier rejected the invented employer: 422 verifier_employer, then the re-asked answer was accepted.
+    expect(replies).toEqual([{ status: 422, ok: false, retry: true, issues: ["verifier_employer"], reasons: ['employer: "Clínica Animal Lagos" (The CV names only Clínica Veterinária do Sul)'] }, { status: 200 }]);
+    expect(out).toEqual({ state: "done", attempts: 2 });
+    expect(JSON.parse(JSON.stringify(verifyRequests[0])).output).toContain("Clínica Animal Lagos");
+  });
+});

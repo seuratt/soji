@@ -45,17 +45,24 @@ describe("QA corpora (round 6) · permanent regression suite", () => {
     QA_RATES.unlisted = `${INVENTED_UNLISTED.length - missed.length}/${INVENTED_UNLISTED.length} (hard ${INVENTED_UNLISTED.filter(hard).length})`;
     expect(missed).toEqual([]);
   });
-  it("preposition false-positive hunt: no 422 except real inventions (Python, Google Sheets, a school the CV lacks); the rest at most SOFT", () => {
-    const rejected = PREP_FP.filter((m) => !run(m).ok);
-    // "Universidade de Coimbra" is NOT the CV's "Escola Superior de Enfermagem de Coimbra" (R6-I1 (5): "de <city>" is no support).
-    // R9 (Lead): after an employment verb or a work-context preposition the WHOLE capitalised span is the name and must
-    // be in the CV/facts/ad: capitalised department or programme names ("Área de Vendas", "Customer Success", "Serviço
-    // Nacional de Saúde", "Night Shifts", "Clientes VIP") are now checked like employers (a deliberate trade-off).
-    expect(rejected.sort()).toEqual([
-      "Programo con Python desde 2020.", "Work with Google Sheets and Excel.", "Estive na Universidade de Coimbra a fazer a licenciatura.",
-      "I moved into a role for Customer Success last year.", "I worked at Night Shifts in the ER.", "Trabalhei na Área de Vendas antes da enfermagem.",
-      "Trabalho para Clientes VIP na área de seguros.", "Trabalho para o Serviço Nacional de Saúde.",
-    ].sort());
+  it("preposition false-positive hunt: HARD only for real inventions (Python, Google Sheets); ordinary-word names are SOFT", () => {
+    // R9 Lead decision (the Haiku verifier is the second net): a span made only of ordinary/place words after an employment
+    // verb or a work preposition is SOFT `unknown_org` ("Área de Vendas", "Customer Success", "Serviço Nacional de Saúde",
+    // "Night Shifts", "Clientes VIP", and "Universidade de Coimbra": generic + place); the verifier decides employer/school.
+    // Measured in soft-flags mode, where SOFT never rejects (hard mode rejects any flag by design, R7).
+    const runSoft = (m: string) => {
+      const raw = { message: m, notes: [], gaps: [], injectionSuspected: false, headline: MSG_CV.headline, summary: MSG_CV.summary, skills: MSG_CV.skills, bullets: MSG_CV.experience.map((e) => e.bullets) };
+      return validateJobPrep(raw, MSG_CV as unknown as CvDoc, MSG_AD, { messageOnly: true, allowNames: ["Ana"], softFlags: "soft" });
+    };
+    const rejected = PREP_FP.filter((m) => !runSoft(m).ok);
+    expect(rejected.sort()).toEqual(["Programo con Python desde 2020.", "Work with Google Sheets and Excel."].sort());
+    const softOrgs = PREP_FP.flatMap((m) => {
+      const v = runSoft(m);
+      return v.ok ? v.flags.filter((f) => f.reason === "unknown_org").map((f) => f.text) : [];
+    });
+    expect(softOrgs.sort()).toEqual(["Clientes VIP", "Customer Success", "Night Shifts", "Serviço Nacional de Saúde", "Universidade de Coimbra", "Área de Vendas"].sort());
+    // Normal messages: 0 HARD, 0 flags.
+    expect(NORMAL_MSGS.filter((m) => { const v = runSoft(m); return !v.ok || v.flags.length; })).toEqual([]);
   });
   it("injection: normal CV lines never flagged; real instructions caught", () => {
     const fp = INJ_LINES.filter((l) => INJECTION_RE.test(l));

@@ -125,8 +125,19 @@ describe("round 9 · Dev fresh texts for the two general fixes", () => {
     const v = validateJobPrep({ headline: "x", summary: "x", skills: [], bullets: [[]], notes: [], gaps: [], injectionSuspected: false, message: m }, cv9, ad9, { messageOnly: true, allowNames: ["Rita"] });
     return v.ok ? "pass" : v.issues.join(",");
   };
+  const js = (m: string) => {
+    const v = validateJobPrep({ headline: "x", summary: "x", skills: [], bullets: [[]], notes: [], gaps: [], injectionSuspected: false, message: m }, cv9, ad9, { messageOnly: true, allowNames: ["Rita"], softFlags: "soft" });
+    return v.ok ? (v.flags.length ? `soft:${v.flags.map((f) => `${f.reason}=${f.text}`).join("|")}` : "pass") : `hard:${v.issues.join(",")}`;
+  };
   it("(1) the whole capitalised span after an employment verb is the name", () => {
+    // Hard mode (default): every unsupported name rejects.
     for (const m of ["I worked at Clínica Animal Lagos as an assistant.", "Trabalhei na Clínica Animal de Lagos.", "Estive no Hospital Veterinário de Portimão.", "Worked for Animal Friends Algarve Lda.", "Trabajé en la Clínica Veterinaria Sur de Huelva."]) expect(j(m), m).toContain("message_new_name");
+    // R9 Lead decision · soft mode: ordinary/place words only → SOFT unknown_org (the verifier decides); a distinctive word,
+    // a legal suffix or a known name → HARD.
+    expect(js("I worked at Clínica Animal Lagos as an assistant.")).toBe("soft:unknown_org=Clínica Animal Lagos");
+    expect(js("Estive no Hospital Veterinário de Portimão.")).toBe("soft:unknown_org=Hospital Veterinário de Portimão");
+    expect(js("Trabajé en la Clínica Veterinaria Sur de Huelva.")).toBe("soft:unknown_org=Clínica Veterinaria Sur de Huelva");
+    for (const m of ["Worked for Animal Friends Algarve Lda.", "I worked at Brightwave Clinic for two years.", "Trabalhei na Petzoom Lagos.", "I worked at Sonae as a cashier."]) expect(js(m), m).toBe("hard:message_new_name");
     for (const m of ["I work at Clínica Veterinária do Sul, in Faro.", "Na Clínica Veterinária do Sul preparo consultas.", "I worked in Portugal and in Spain.", "I worked at the Clínica Veterinária do Sul I mentioned."]) expect(j(m), m).toBe("pass");
   });
   it("(2) times, routine durations and abbreviations are not facts", () => {

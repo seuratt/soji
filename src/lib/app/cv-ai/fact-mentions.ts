@@ -412,6 +412,22 @@ function notANameInEmployment(span: string): boolean {
   // A single ordinary word ("worked at Night", "na Loja") is not a name either; two or more capitalised words are (Lead R9).
   return words.length === 1 && (employmentCommon(words[0]!) || ordinaryLoose(words[0]!));
 }
+/**
+ * R9 Lead decision (verifier is the second net) · an employment span made ONLY of ordinary words (ESCO, common words,
+ * places, demonyms, languages) and generic organisation words ("Customer Success", "Área de Vendas", "Serviço Nacional de
+ * Saúde", "Clínica Animal Lagos") is SOFT (`unknown_org`) when the source lacks it; the verifier decides. A span with any
+ * distinctive word, a trailing legal/organisation suffix (Lda, Inc, GmbH, Labs, Solutions…) or on the known list stays HARD.
+ */
+const LEGAL_SUFFIX = /^(?:inc|ltd|ltda|limited|llc|plc|sa|lda|sl|gmbh|ag|bv|nv|sas|sarl|spa|srl|corp|corporation|company|co|group|grupo|holding|holdings|labs?|technologies|technology|solutions|consulting|consultores|partners|systems|software)$/;
+// Compass and position words are place words in names ("Clínica Veterinaria Sur", "Norte Shopping").
+const COMPASS = new Set("north|south|east|west|northern|southern|eastern|western|central|norte|sul|sur|este|leste|oeste|centro|nordeste|noroeste|sudeste|sudoeste|suroeste|alto|baixo|bajo|grande|nova|novo|nueva|nuevo|new|old|velho|velha|viejo|vieja".split("|"));
+export function commonOnlySpan(span: string): boolean {
+  const f = foldText(span).trim();
+  if (!f || isKnownOrg(f)) return false;
+  const words = f.split(" ").filter((w) => w && !CONNECTORS.has(w));
+  if (!words.length || LEGAL_SUFFIX.test(words[words.length - 1]!)) return false;
+  return words.every((w) => ordinaryLoose(w) || isPlaceOrCommon(w) || GENERIC_ORG_WORDS.test(w) || COMPASS.has(w));
+}
 function spans(re: RegExp, sentence: string, employment = false): string[] {
   const out: string[] = [];
   for (const m of sentence.matchAll(new RegExp(re.source, re.flags))) {
@@ -506,8 +522,8 @@ const WORK_NOUN = /\b(?:work|worked|working|works|job|jobs|role|roles|position|p
 const STUDY = /\b(?:studied|study|studying|graduated|graduate|degree|diploma|bachelor|master|masters|phd|course|certified|certification|certificate|estudei|estudou|estudar|licenciei|licenciatura|mestrado|curso|formei|formado|formada|certificado|certificada|estudie|estudio|estudiar|me gradue|grado|master|carrera)\b/;
 const POSSESSIVE_ROLE = new RegExp(`${NAME_SPAN}\\s+(?:call cent(?:re|er)|contact cent(?:re|er)|support team|warehouse|store|shop|office|team|headquarters|plant|factory|hospital|clinic)\\b`, "gu");
 const WITH_ARTICLE_CTX = new RegExp(`(?:^|[^\\p{L}])(?:with|com|con)\\s+(?:o|a|os|as|el|la|los|las|the)\\s+${NAME_SPAN}`, "gu");
-/** HARD organisations in a message/letter: employment/credential context only. */
-function messageHardOrgs(text: string, source: string, allow: string[]): string[] {
+/** Unsupported organisations in a message/letter (employment/credential context only), before the hard/soft split. */
+function messageOrgCandidates(text: string, source: string, allow: string[]): string[] {
   const idx = sourceIndex(source, allow);
   const out = new Set<string>();
   for (const c of employmentOrgMentions(text)) if (!orgSupported(c, idx)) out.add(c);
@@ -546,6 +562,14 @@ function messageHardOrgs(text: string, source: string, allow: string[]): string[
     return !(MONTHS_DAYS.has(f) || TIMEZONES.has(f) || LANGUAGE_WORDS.includes(f) || countryNames().has(f));
   });
 }
+/** HARD organisations in a message/letter: a distinctive word, a legal suffix or a known name. */
+function messageHardOrgs(text: string, source: string, allow: string[]): string[] {
+  return messageOrgCandidates(text, source, allow).filter((n) => !commonOnlySpan(n));
+}
+/** SOFT (`unknown_org`) organisations in a message/letter: ordinary words only; the verifier decides. */
+function messageCommonOrgs(text: string, source: string, allow: string[]): string[] {
+  return messageOrgCandidates(text, source, allow).filter((n) => commonOnlySpan(n));
+}
 /** SOFT names in a message/letter: in a sentence about work or study, unknown capitalised names and names after "with/com/con". */
 function messageSoftNames(text: string, source: string, allow: string[], hard: Set<string>): FactFlag[] {
   const idx = sourceIndex(source, allow);
@@ -555,6 +579,7 @@ function messageSoftNames(text: string, source: string, allow: string[], hard: S
     if (!f || hard.has(f) || [...hard].some((h) => h.includes(f) || f.includes(h)) || out.has(f)) return;
     out.set(f, { text: t, reason });
   };
+  for (const c of messageCommonOrgs(text, source, allow)) add(c, "unknown_org");
   for (const sentence of sentencesOf(text)) {
     const f = ` ${foldText(sentence)} `;
     if (!WORK_NOUN.test(f) && !STUDY.test(f)) continue;
@@ -570,11 +595,14 @@ function messageSoftNames(text: string, source: string, allow: string[], hard: S
 }
 
 /** HARD organisations (CREATE text: every name is in employment context): known list or shape, and names after an employment verb. */
-export function strictUnsupportedOrgs(text: string, source: string, allow: string[] = []): string[] {
+function strictOrgCandidates(text: string, source: string, allow: string[] = []): string[] {
   const idx = sourceIndex(source, allow);
   const out = new Set(unsupportedOrgs(text, source, allow));
   for (const c of employmentOrgMentions(text)) if (!orgSupported(c, idx)) out.add(c);
   return [...out];
+}
+export function strictUnsupportedOrgs(text: string, source: string, allow: string[] = []): string[] {
+  return strictOrgCandidates(text, source, allow).filter((n) => !commonOnlySpan(n));
 }
 /**
  * Round 8 · generic soft skills are never HARD facts (teamwork, communication, time management…); leadership is
@@ -607,6 +635,7 @@ export function softFactFlags(text: string, source: string, allow: string[] = []
     if (!f || hard.has(f) || [...hard].some((h) => h.includes(f) || f.includes(h)) || out.has(f)) return;
     out.set(f, { text: t, reason });
   };
+  for (const c of strictOrgCandidates(text, source, allow)) if (commonOnlySpan(c)) add(c, "unknown_org");
   for (const c of contextOrgMentions(text)) if (!orgSupported(c, idx)) add(c, "unknown_org");
   for (const c of withMentions(text)) if (!orgSupported(c, idx)) add(c, "unknown_name");
   for (const c of capitalCandidates(text)) {

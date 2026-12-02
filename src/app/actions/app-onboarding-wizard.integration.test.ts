@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
  * APP-544/546 · profile wizard actions against the local MySQL (never a remote database):
  * - setWizardProgress: forward only over the step graph, two visible steps at a time, keeps onboardingStep in step;
  * - saveWizardAnswers: validated, partial (absent keys kept);
- * - wizardResult: the count equals forYouCandidates() of the same list Vagas loads (Para ti = its first 10);
+ * - wizardResult: the count equals forYouCandidates() of the same list Vagas loads (Para ti = its first 10), plus the
+ *   Worldwide fits over the person's whole scope (APP-549 QA I3: the list keeps only its 80 best, the count reads them all);
  * - the data export carries the answers and the wizard progress.
  * Run with: SOJI_APPS_MYSQL_TEST=1 npx vitest run src/app/actions/app-onboarding-wizard.integration.test.ts
  */
@@ -23,7 +24,7 @@ vi.mock("@/lib/app/entitlements-server", () => ({
 import { prisma } from "@/lib/prisma";
 import { saveWizardAnswers, setWizardProgress, wizardResult } from "./app-onboarding";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
-import { allJobsForAccount } from "@/lib/app/jobs-feed";
+import { allJobsForAccount, worldFitsForWizard } from "@/lib/app/jobs-feed";
 import { forYouCandidates, pickForYou } from "@/lib/app/for-you-pick";
 import { exportAccount } from "@/lib/app/account-data";
 
@@ -110,7 +111,14 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     const r = await wizardResult("pt");
     const rows = await allJobsForAccount(id, "pt", { scored: true });
     const fits = forYouCandidates(rows);
-    expect(r?.count).toBe(fits.length);
+    // The Worldwide part (fixed 02/12): the count adds the Worldwide fits of the person's scope (worldFitsForWizard), as
+    // wizardResult has done since APP-549; the local world copy now holds fits for this person, so it is not 0.
+    const world = await worldFitsForWizard(id);
+    expect(r?.world).toBe(world.fits);
+    expect(r?.count).toBe(fits.length + world.fits);
+    // The Vagas list (with Worldwide) carries those fits too, up to its 80 best.
+    const listWorld = forYouCandidates(await allJobsForAccount(id, "pt", { scored: true, world: true })).filter((j) => j.source === "world").length;
+    expect(listWorld).toBe(Math.min(world.fits, 80));
     expect(r?.jobs.map((j) => j.slug)).toEqual(fits.slice(0, 3).map((j) => j.slug));
     expect(pickForYou(rows).map((j) => j.slug)).toEqual(fits.slice(0, 10).map((j) => j.slug));
     expect(r?.scored).toBe(true);
@@ -129,7 +137,7 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     user.paid = false;
     const r = await wizardResult("pt");
     const fits = forYouCandidates(await allJobsForAccount(id, "pt", { scored: true, early: false }));
-    expect(r?.count).toBe(fits.length);
+    expect(r?.count).toBe(fits.length + (await worldFitsForWizard(id)).fits);
     expect(r?.scored).toBe(false);
     for (const j of r?.jobs ?? []) expect(Object.keys(j).sort()).toEqual(["company", "slug", "title"]);
     user.paid = true;
@@ -259,18 +267,19 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     const r = await wizardResult("pt");
     const rows = await allJobsForAccount(id, "pt", { scored: true });
     const fits = forYouCandidates(rows);
-    expect(r?.count).toBe(fits.length);
+    const world = await worldFitsForWizard(id);
+    expect(r?.count).toBe(fits.length + world.fits);
     expect(r?.main).toBe("hourly");
     expect(r?.kinds.map((k) => k.kind)).toEqual(["hourly", "fulltime"]);
     for (const k of r?.kinds ?? []) {
-      expect(k.count).toBe(fits.filter((j) => (jobWorkTypes(j) ?? []).includes(k.kind)).length);
+      expect(k.count).toBe(fits.filter((j) => (jobWorkTypes(j) ?? []).includes(k.kind)).length + (world.byKind.get(k.kind)?.count ?? 0));
     }
     // Top 3: the principal kind first, completed with the other fits when it has fewer than 3 (QA M1).
     const ofMain = fits.filter((j) => (jobWorkTypes(j) ?? []).includes("hourly"));
     expect(r?.jobs.map((j) => j.slug)).toEqual([...ofMain, ...fits.filter((j) => !ofMain.includes(j))].slice(0, 3).map((j) => j.slug));
     // "+N noutro visto" (QA M2): same base as the count (role-matched, of that kind), only the eligibility differs.
     const outside = rows.filter((j) => j.matched && j.elig?.status !== "no" && j.fit?.eligible === false);
-    for (const k of r?.kinds ?? []) expect(k.elsewhere).toBe(outside.filter((j) => (jobWorkTypes(j) ?? []).includes(k.kind)).length);
+    for (const k of r?.kinds ?? []) expect(k.elsewhere).toBe(outside.filter((j) => (jobWorkTypes(j) ?? []).includes(k.kind)).length + (world.byKind.get(k.kind)?.elsewhere ?? 0));
     // Alerts: paid can choose; the frequency is read back.
     expect(r?.alerts.can).toBe(true);
     user.paid = false;

@@ -331,25 +331,14 @@ async function allJobsInner(accountId: string, locale: string, opts: { scored: b
     // profession, titles, areas, roles and skills; the candidates are read in the database by those words (not the
     // newest WORLD_POOL roles of any kind). The newest roles of the scope fill the list after the fits, unscored.
     const scorable = !!terms && hasWorldTerms(terms);
-    const [cands, newest] = await Promise.all([
-      scorable ? worldCandidatePool(scope, terms!) : Promise.resolve([] as WorldRow[]),
+    const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
+    const [unique, newest] = await Promise.all([
+      scorable ? worldPoolFits(scope, terms!, excluded) : Promise.resolve([] as { w: WorldRow; score: number; parts: FitParts }[]),
       loadWorldRowsState({ countries: scope.countries, modes: scope.modes, take: WORLD_FREE_ROWS }).then((w) => {
         worldBusy = w.slow;
         return w.rows;
       }),
     ]);
-    const excluded = p ? arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()) : [];
-    const fits = scorable
-      ? cands
-          .filter((w) => !excluded.some((x) => w.company.toLowerCase().includes(x)))
-          .map((w) => {
-            const e = worldExplain(w, terms!);
-            return { w, score: pointsScore(e.pts), parts: e.parts };
-          })
-          .filter((x): x is { w: WorldRow; score: number; parts: FitParts } => x.score !== null)
-          .sort((a, b) => b.score - a.score || b.w.createdAt.localeCompare(a.w.createdAt))
-      : [];
-    const unique = dedupeWorld(fits);
     const picked: { w: WorldRow; score: number | null; parts?: FitParts }[] = unique.slice(0, WORLD_PAID_ROWS);
     const seen = new Set(picked.map((x) => x.w.id));
     const seenKey = new Set(picked.map((x) => worldKey(x.w)));
@@ -442,10 +431,29 @@ export function withNotFit<T extends { matched: boolean; score: number | null; t
  * the secondary areas' and skills' words, so a broad area ("software") never crowds the person's own roles out of the
  * WORLD_POOL newest. Deduplicated, profession pool first.
  */
+/**
+ * 02/12 · The Worldwide fits of a person, from ONE place: the candidate pool scored with world-score, without the excluded
+ * platforms, one per role (dedupeWorld), best first. The Vagas list keeps its first WORLD_PAID_ROWS; the wizard counts them
+ * all (product rule: the wizard count equals the fits Vagas can show).
+ */
+async function worldPoolFits(scope: ReturnType<typeof worldCandidateScope>, terms: WorldTerms, excluded: string[]): Promise<{ w: WorldRow; score: number; parts: FitParts }[]> {
+  const cands = await worldCandidatePool(scope, terms);
+  return dedupeWorld(
+    cands
+      .filter((w) => !excluded.some((x) => w.company.toLowerCase().includes(x)))
+      .map((w) => {
+        const e = worldExplain(w, terms);
+        return { w, score: pointsScore(e.pts), parts: e.parts };
+      })
+      .filter((x): x is { w: WorldRow; score: number; parts: FitParts } => x.score !== null)
+      .sort((a, b) => b.score - a.score || b.w.createdAt.localeCompare(a.w.createdAt)),
+  );
+}
+
 async function worldCandidatePool(scope: ReturnType<typeof worldCandidateScope>, t: WorldTerms): Promise<WorldRow[]> {
   const [own, more] = await Promise.all([
     t.keywords.length ? loadWorldCandidates(scope, t.keywords, [], WORLD_POOL) : Promise.resolve([] as WorldRow[]),
-    t.areaKeywords.length || t.skillKeywords.length ? loadWorldCandidates(scope, t.areaKeywords, t.skillKeywords, WORLD_POOL) : Promise.resolve([] as WorldRow[]),
+    t.areaKeywords.length || t.skillKeywords.length || t.roleKeywords.length ? loadWorldCandidates(scope, [...t.areaKeywords, ...t.roleKeywords], t.skillKeywords, WORLD_POOL) : Promise.resolve([] as WorldRow[]),
   ]);
   const seen = new Set<string>();
   return [...own, ...more].filter((w) => (seen.has(w.id) ? false : (seen.add(w.id), true)));
@@ -635,57 +643,34 @@ export async function worldFitsForWizard(accountId: string): Promise<{ fits: num
   const empty = { fits: 0, byKind, capped: false };
   const ctx = await worldContext(accountId, true);
   if (ctx.scope.skip || !ctx.p) return empty;
-  // V9 QA I1: same Worldwide scoring as the list (world-score), from the profession, titles, areas, roles and skills.
   const skills = await appDb().proSkill.findMany({ where: { accountId }, select: { name: true } });
   const p = ctx.p;
   const terms = worldTerms(scoringProfile(p), skills.map((s) => s.name));
   if (!hasWorldTerms(terms)) return empty;
-  const excluded = arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase());
-  const counted = new Set<string>();
-  let after: string | null = null;
-  let read = 0;
+  // 02/12: the same fits the Vagas list reads (worldPoolFits), all of them (the list keeps its best WORLD_PAID_ROWS), with
+  // the same per-row rules as the list: level gap and missing languages are not fits; the wizard's kinds and sectors; the
+  // "Onde e como" eligibility (softened when the company sponsors the visa, finishVisa).
+  const unique = await worldPoolFits(ctx.scope, terms, arr<string>(p.excludedPlatforms).map((x) => x.toLowerCase()));
+  const speaks = new Set(arr<{ code?: string }>(p.languages).map((l) => l.code).filter((c): c is string => !!c));
+  const lookup = await sponsorRecords(unique.map((x) => x.w.company));
+  const rows = withWizard(unique.map(({ w, score }) => {
+    const row = worldListRow(w, ctx, true, lookup);
+    return { ...row, score, matched: !row.levelGap && !missingLanguages(w.title, speaks).length };
+  }), ctx, true);
   let fits = 0;
-  let capped = false;
-  for (;;) {
-    const batch = await loadWorldRows({ countries: ctx.scope.countries, modes: ctx.scope.modes, take: WORLD_WIZARD_BATCH, after });
-    if (!batch.length) break;
-    read += batch.length;
-    const scored = batch
-      .filter((w) => !excluded.some((x) => w.company.toLowerCase().includes(x)))
-      .map((w) => ({ w, score: scoreWorldRow(w, terms) }))
-      .filter((x): x is { w: WorldRow; score: number } => x.score !== null)
-      // Same role for several offices or boards: counted once, like the list (dedupeWorld), across batches.
-      .filter((x) => {
-        const k = worldKey(x.w);
-        if (counted.has(k)) return false;
-        counted.add(k);
-        return true;
-      });
-    // APP-551: a title far from the person's level is not a fit (same rule as the list).
-    const rows = withWizard(scored.map((m) => {
-      const row = worldListRow(m.w, ctx, true);
-      return { ...row, score: m.score, matched: !row.levelGap };
-    }), ctx, true);
-    for (const r of rows) {
-      if (!r.matched) continue;
-      const kinds = jobWorkTypes(r) ?? [];
-      const ok = r.fit?.eligible !== false;
-      if (ok) fits++;
-      for (const k of kinds) {
-        const cur = byKind.get(k) ?? { count: 0, elsewhere: 0 };
-        if (ok) cur.count++;
-        else cur.elsewhere++;
-        byKind.set(k, cur);
-      }
+  for (const r of rows) {
+    if (!r.matched) continue;
+    const kinds = jobWorkTypes(r) ?? [];
+    const ok = r.fit?.eligible !== false;
+    if (ok) fits++;
+    for (const k of kinds) {
+      const cur = byKind.get(k) ?? { count: 0, elsewhere: 0 };
+      if (ok) cur.count++;
+      else cur.elsewhere++;
+      byKind.set(k, cur);
     }
-    if (batch.length < WORLD_WIZARD_BATCH) break;
-    if (read >= WORLD_WIZARD_MAX) {
-      capped = true;
-      break;
-    }
-    after = batch[batch.length - 1].id;
   }
-  return { fits, byKind, capped };
+  return { fits, byKind, capped: unique.length >= WORLD_POOL };
 }
 
 /** APP-553 · The visa state of one Worldwide role for this account (a link to a role outside the loaded list). */

@@ -1,7 +1,7 @@
 import { ROLE_CATEGORIES, roleProof, ROLE_TITLE_PROOF } from "@/lib/cv/match";
 
 type RoleType = keyof typeof ROLE_CATEGORIES;
-import { conceptKeywords, conceptsOf, conceptTitleHit, fold, type WeightedLabel } from "./area-concepts";
+import { CONCEPTS, conceptKeywords, conceptsOf, conceptTitleHit, fold, type WeightedLabel } from "./area-concepts";
 import { asAreas, type AreaLevel } from "./profile-profession";
 import { asTitles } from "./profile-wizard";
 
@@ -50,6 +50,9 @@ export type WorldTerms = {
   keywords: string[];
   /** APP-551: the secondary areas' words, read in a separate pool so they never crowd the profession out. */
   areaKeywords: string[];
+  /** 02/12 · Words of the chosen kinds of work (role types: AI training, translation, QA…) for the database pre-filter, so
+   *  a profile with only role types gets Worldwide candidates (the wizard count and the list read the same pool). */
+  roleKeywords: string[];
   /** Skill words for the database pre-filter (title or summary LIKE). */
   skillKeywords: string[];
 };
@@ -176,9 +179,18 @@ export function worldTerms(p: (ProfileLike & { professionEn?: string | null; pro
     roles,
     keywords: kw.slice(0, 24),
     areaKeywords: areaKw.slice(0, 16),
+    roleKeywords: roleKeywordsFor(roles.map((r) => r.role)).filter((k) => !kw.includes(k) && !areaKw.includes(k)).slice(0, 16),
     // QA M8: plain skill names only ("figma", "react"), never "ai & emerging tools: figma ai" (useless as a LIKE).
     skillKeywords: skills.map((s) => s.key).filter((s) => /^[a-z0-9+#.]+( [a-z0-9+#.]+)?$/.test(s) && s.length >= 3 && s.length <= 24).slice(0, 8),
   };
+}
+
+/** The pre-filter words of the APP-551 concepts that open a chosen role type (leadership opens none). */
+export function roleKeywordsFor(roles: string[]): string[] {
+  const want = new Set(roles);
+  const out: string[] = [];
+  for (const c of CONCEPTS) if (c.roles.some((r) => want.has(r))) for (const k of c.kw) if (k.trim().length >= 3 && !out.includes(k)) out.push(k);
+  return out;
 }
 
 /** Does the person give us anything to score roles by? */

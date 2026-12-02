@@ -61,13 +61,15 @@ const AI_EVAL = /\b(evaluat\w*|raters?|reviewers?|avaliador(a|es)?|evaluador(a|e
 export const AI_CONTEXT = /\b(ai|ia|llm|models?|search|data|dados|annotation|linguistic|response|rlhf|prompt|chatbot|generative|genai)\b/;
 /** Engineering titles are never AI-training work, not even at an AI-training platform (QA I5, R2-M5). */
 const AI_ENGINEERING = /\b(engineer|developer|scientist|architect|technical staff)\b/;
+/** 02/12 (FWC-M1): managing or directing the work is not doing it ("Product Manager, Labeling & Annotation"). */
+const AI_MANAGEMENT = /\b(product|program|programme|project|engineering|account|marketing|sales|operations)\s+manag\w*|\b(director|head of|vice president|vp|chief)\b/;
 
 /** Does a job reached through `role` prove it in its title (or come from an AI-training platform)? Roles without a rule: yes. */
 export function roleProof(role: RoleType, title: string, company = ""): boolean {
   const rx = ROLE_TITLE_PROOF[role];
   if (!rx) return true;
   const t = foldTitle(title);
-  if (rx === AI_WORK && AI_ENGINEERING.test(t)) return false;
+  if (rx === AI_WORK && (AI_ENGINEERING.test(t) || AI_MANAGEMENT.test(t))) return false;
   if (AI_COMPANY.test(company)) return true;
   if (rx === AI_WORK) return rx.test(t) || (AI_EVAL.test(t) && AI_CONTEXT.test(t));
   return rx.test(t);

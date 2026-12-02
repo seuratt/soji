@@ -1,7 +1,7 @@
 import { ROLE_CATEGORIES, roleProof, ROLE_TITLE_PROOF } from "@/lib/cv/match";
 
 type RoleType = keyof typeof ROLE_CATEGORIES;
-import { CONCEPTS, conceptKeywords, conceptsOf, conceptTitleHit, fold, type WeightedLabel } from "./area-concepts";
+import { conceptKeywords, conceptsOf, conceptTitleHit, fold, type WeightedLabel } from "./area-concepts";
 import { asAreas, type AreaLevel } from "./profile-profession";
 import { asTitles } from "./profile-wizard";
 
@@ -185,11 +185,21 @@ export function worldTerms(p: (ProfileLike & { professionEn?: string | null; pro
   };
 }
 
-/** The pre-filter words of the APP-551 concepts that open a chosen role type (leadership opens none). */
+/**
+ * Pre-filter words of the chosen kinds of work (02/12, FWC-M2): phrases only, never bare "data", "test", "analyst" or
+ * "quality", which filled the candidate pool with any data or test role (and tripled the read time).
+ */
+const ROLE_PHRASES: Partial<Record<RoleType, string[]>> = {
+  rlhf: ["ai trainer", "ai tutor", "rlhf", "ai rater", "ai evaluator", "linguistic evaluator", "search quality", "ai training"],
+  annotation: ["annotation", "annotator", "labeling", "labelling", "data annotation"],
+  data_qa: ["data quality", "qa tester", "quality assurance", "data annotation", "qa analyst", "ai quality"],
+  language: ["translator", "localization", "localisation", "linguist", "interpreter", "tradutor", "transcri"],
+  writing_review: ["writer", "copywriter", "editor", "proofread"],
+  writing: ["writer", "copywriter", "editor", "content writer"],
+};
 export function roleKeywordsFor(roles: string[]): string[] {
-  const want = new Set(roles);
   const out: string[] = [];
-  for (const c of CONCEPTS) if (c.roles.some((r) => want.has(r))) for (const k of c.kw) if (k.trim().length >= 3 && !out.includes(k)) out.push(k);
+  for (const r of roles) for (const k of ROLE_PHRASES[r as RoleType] ?? []) if (!out.includes(k)) out.push(k);
   return out;
 }
 

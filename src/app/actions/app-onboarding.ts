@@ -6,7 +6,7 @@ import { profileToPrefs } from "@/lib/app/match-adapter";
 import { appLocale } from "@/lib/app/copy";
 import { onboardingStepAllowed } from "@/lib/app/onboarding-v2";
 import { z } from "zod";
-import { allJobsForAccount, worldFitsForWizard } from "@/lib/app/jobs-feed";
+import { allJobsForAccount } from "@/lib/app/jobs-feed";
 import { forYouCandidates } from "@/lib/app/for-you-pick";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
 import { MAX_AREAS, PROFESSION_MAX_LEN, asAreas, isPickId } from "@/lib/app/profile-profession";
@@ -231,26 +231,24 @@ export async function wizardResult(locale: string): Promise<WizardResult | null>
   if (!p || !profileToPrefs(p)) return null;
   // Paid plans: exactly what Vagas loads (early access included). Free: scored on the server for the count, but only
   // public jobs (no early access) and only titles leave the server.
-  const [rows, world] = await Promise.all([
-    allJobsForAccount(account.id, appLocale(locale), { scored: true, early: scored, world: true }),
-    // APP-549 QA I3: the Worldwide part of the counts over the person's whole scope (the list keeps only its 80 best).
-    worldFitsForWizard(account.id),
-  ]);
+  // 02/12 (Lead): ONE source — the Vagas list itself, which carries every Worldwide fit (no 80 cap) after the same per-row
+  // rules. The count, the per-kind counts and "+N elsewhere" are read from it, so the wizard total equals the fits Vagas
+  // can show.
+  const rows = await allJobsForAccount(account.id, appLocale(locale), { scored: true, early: scored, world: true });
   const fits = forYouCandidates(rows);
-  const listed = (j: (typeof rows)[number]) => j.source !== "world";
+  const worldFits = fits.filter((j) => j.source === "world").length;
   // APP-546 C · per kind: the same fits split by the role's kind (APP-547 facts, title heuristic when unstated), and the
   // fits the "Onde e como" answers rule out (other country or visa), said apart, never added in.
   const wanted = asWorkTypes(p.workTypes);
   const main = mainWorkType(p) ?? (wanted.length === 1 ? wanted[0] : null);
   const kindOf = (j: (typeof rows)[number]) => jobWorkTypes(j) ?? [];
   // QA M2: "+N noutro visto" uses the same base as the per-kind count (a role-matched job the ad does not rule out, of
-  // that kind of work) and differs only in the "Onde e como" eligibility: the count is the fits of that kind, +N the jobs
-  // that would be fits there with another visa or country. Jobs outside the person's roles are in neither.
+  // that kind of work) and differs only in the "Onde e como" eligibility.
   const outside = rows.filter((j) => j.matched && j.elig?.status !== "no" && j.fit?.eligible === false);
   const kinds = wanted.map((kind) => ({
     kind,
-    count: fits.filter((j) => listed(j) && kindOf(j).includes(kind)).length + (world.byKind.get(kind)?.count ?? 0),
-    elsewhere: outside.filter((j) => listed(j) && kindOf(j).includes(kind)).length + (world.byKind.get(kind)?.elsewhere ?? 0),
+    count: fits.filter((j) => kindOf(j).includes(kind)).length,
+    elsewhere: outside.filter((j) => kindOf(j).includes(kind)).length,
   }));
   const firstOfMain = main ? fits.filter((j) => kindOf(j).includes(main)) : fits;
   // The principal kind first; fewer than 3 of it → completed with the other fits (QA M1), never padded with non-fits.
@@ -258,5 +256,5 @@ export async function wizardResult(locale: string): Promise<WizardResult | null>
   const canAlerts = ent.can("alerts", "edit");
   const pref = canAlerts ? await appDb().jobAlertPref.findUnique({ where: { accountId: account.id }, select: { frequency: true } }) : null;
   const frequency = pref?.frequency === "DAILY" || pref?.frequency === "OFF" ? pref.frequency : "WEEKLY";
-  return { count: fits.filter(listed).length + world.fits, world: world.fits, jobs: top.map((j) => ({ slug: j.slug, title: j.title, company: j.company })), scored, kinds, main, alerts: { can: canAlerts, frequency } };
+  return { count: fits.length, world: worldFits, jobs: top.map((j) => ({ slug: j.slug, title: j.title, company: j.company })), scored, kinds, main, alerts: { can: canAlerts, frequency } };
 }

@@ -10,8 +10,8 @@ export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
 /** New App identities: registration, social sign-up, trial, waitlist and invitations for people without App access. */
 export const APP_ADMISSIONS_KEY = "app_admissions_open";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -84,7 +84,17 @@ export type AppSettings = {
    * in-app executor: they always go through the claim endpoint. The monthly cap and the cost record apply to both modes.
    */
   aiExecutor: AiExecutor;
+  /**
+   * APP-556 round 7 (R7-I4) · "soft" (default since APP-557 shows names to confirm): accepted and returned in `flags` for
+   * the person to confirm. "hard": an unknown organisation after a preposition
+   * is rejected like any invented employer.
+   */
+  aiSoftFlagsMode: SoftFlagsMode;
 };
+
+export type SoftFlagsMode = "hard" | "soft";
+/** APP-557/558 · the review shows names to confirm (FlagNote), so "soft" is the default now; "hard" only when set. */
+export const parseSoftFlagsMode = (raw: string | undefined): SoftFlagsMode => (raw?.trim() === "hard" ? "hard" : "soft");
 
 export type AiExecutor = "worker" | "app";
 export const parseAiExecutor = (raw: string | undefined): AiExecutor => (raw?.trim() === "app" ? "app" : "worker");
@@ -139,6 +149,7 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     aiDailyAlertEur: parseEuros(get("ai_daily_alert_eur"), DEFAULT_AI_DAILY_ALERT_EUR),
     aiMonthlyCapEur: parseEuros(get("ai_monthly_cap_eur"), DEFAULT_AI_MONTHLY_CAP_EUR),
     aiExecutor: parseAiExecutor(get("ai_executor")),
+    aiSoftFlagsMode: parseSoftFlagsMode(get("ai_soft_flags_mode")),
   };
 }
 

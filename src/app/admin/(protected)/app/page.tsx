@@ -293,6 +293,14 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
               </select>
               <span className="text-sm text-muted-foreground">Only one runs. CV AI always goes through the agent API. The cap and the spend record apply to both.</span>
             </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="aiSoftFlagsMode">Unknown company names in AI text</Label>
+              <select id="aiSoftFlagsMode" name="aiSoftFlagsMode" defaultValue={settings.aiSoftFlagsMode} className="max-w-72 rounded-md border bg-background px-2 py-1.5 text-sm">
+                <option value="soft">Accept and ask the person to confirm (default)</option>
+                <option value="hard">Reject the answer (the worker tries again)</option>
+              </select>
+              <span className="text-sm text-muted-foreground">Soft: the review marks each name the checker could not find in the CV and asks the person (Está certo / Editar); nothing is blocked.</span>
+            </div>
             <Button type="submit" className="justify-self-start">
               Save
             </Button>

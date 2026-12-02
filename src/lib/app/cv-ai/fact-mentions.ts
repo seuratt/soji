@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { languagesIn } from "./claims";
 import { join } from "node:path";
 import { CURATED_TOOLS, KNOWN_TOOLS, LANGUAGE_WORDS, TECH_SHAPE, escoLoaded, escoSiblings, escoSkillPhrases, escoVocabulary, FUNCTION_WORDS, foldText, NEUTRAL_WORDS, normalizeFacts, stem, wordsIn } from "./create-facts";
 
@@ -133,7 +134,8 @@ const ordinary = (f: string) => !escoLoaded() || ((escoVocabulary().has(f) || FU
 
 /** Organisations named in `text` (as written). */
 /** NFKC etc., and a sentence glued to the next ("notes.I write") split, so it never looks like "Node.js". */
-const prep = (text: string) => normalizeFacts(text).replace(/(\p{Ll})\.(\p{Lu})/gu, "$1. $2");
+// R7-M3 · an English possessive is the name itself ("Mapfre's chatbot" → "Mapfre chatbot").
+const prep = (text: string) => normalizeFacts(text).replace(/(\p{Ll})\.(\p{Lu})/gu, "$1. $2").replace(/(\p{L})['’]s\b/gu, "$1");
 export function orgMentions(text: string): string[] {
   const t = prep(text);
   const out = new Set<string>();
@@ -167,7 +169,8 @@ export function toolMentions(text: string): { token: string[]; phrase: string[] 
   const token = [...t.matchAll(new RegExp(TECH_SHAPE.source, "gu")), ...t.matchAll(new RegExp(KNOWN_TOOLS.source, "gi"))]
     .map((m) => m[0])
     .filter((x) => !/^(?:I|A|CV|OK|AI|IA|EU|UK|US|USA|EMEA|LATAM|APAC|CET|CEST|GMT|UTC|WET|WEST|EST|EDT|PST|PDT|BRT|ART|EUR|USD|GBP|BRL|MXN|ARS|COP|CLP|PT|EN|ES|FR|DE|IT|HR|RH|PhD|MBA|BSc|MSc|BA|MA|CEO|CTO|CFO|COO|CMO|VP|PM|Q[1-4]|H[12]|N\/A)$/.test(x) && !COMMON.has(foldText(x).trim()) && !knownOrgs().single.has(foldText(x).trim()));
-  const phrase = wordsIn(foldText(t), [...CURATED_TOOLS, ...escoSkillPhrases()]);
+  // R7-B1 · ESCO language skills ("speak Portuguese") are left to the language check (one multilingual table).
+  const phrase = wordsIn(foldText(t), [...CURATED_TOOLS, ...escoSkillPhrases()]).filter((p) => languagesIn(p).size === 0);
   return { token, phrase };
 }
 
@@ -282,23 +285,60 @@ const NAME_TOKEN = "(?:\\p{Lu}|\\d)[\\p{L}\\d&+'-]*(?:\\.[\\p{L}\\d]+)*";
 const NAME_SPAN = `(${NAME_TOKEN}(?:\\s+(?:&\\s*)?(?:${NAME_TOKEN}|&|Co\\.?|de|da|do|del|of)){0,4})`;
 const ARTICLE = "(?:(?:o|a|os|as|el|la|los|las|the|um|uma|un|una)\\s+)?";
 const EMPLOY_VERB =
-  "(?:worked|work|working|employed|hired|interned|consulted|freelanced|volunteered|joined|join|previously|trabalhei|trabalho|trabalhava|trabalhou|estive|estou|estava|colaborei|colaboro|colaborava|estagiei|trabaj[eé]|trabajo|trabajaba|estuve|estaba|colabor[eé]|colaboro|did (?:support|rating|work|reviews?|deliveries))";
-const EMPLOY_CTX = new RegExp(`(?:^|[^\\p{L}])${EMPLOY_VERB}(?:\\s+\\p{Ll}+){0,3}?\\s+(?:at|for|with|by|in|na|no|nos|nas|em|para|pela|pelo|com|en|con|para)\\s+${ARTICLE}${NAME_SPAN}`, "gu");
-const JOINED = new RegExp(`(?:^|[^\\p{L}])(?:joined|joining|join)\\s+${ARTICLE}${NAME_SPAN}`, "gu");
-const PREP_CTX = new RegExp(`(?:^|[^\\p{L}])(?:at|for|with|by|na|no|nos|nas|em|para|pela|pelo|com|en|con)\\s+${ARTICLE}${NAME_SPAN}`, "gu");
+  "(?:worked|work|working|collaborated|collaborate|collaborating|partnered|employed|hired|interned|consulted|freelanced|volunteered|joined|join|previously|trabalhei|trabalho|trabalhava|trabalhou|estive|estou|estava|colaborei|colaboro|colaborava|estagiei|trabaj[eé]|trabajo|trabajaba|estuve|estaba|colabor[eé]|colaboro|did (?:support|rating|work|reviews?|deliveries))";
+const EMPLOY_CTX = new RegExp(`(?:^|[^\\p{L}])${EMPLOY_VERB}(?:\\s+\\p{Ll}+){0,3}?\\s+(?:at|for|by|in|na|no|nos|nas|em|para|pela|pelo|en)\\s+${ARTICLE}${NAME_SPAN}`, "giu");
+/** "collaborated with / colaborei com / colaboré con / partnered with" + a name (HARD). Bare "with/com/con" is not. */
+const COLLAB = new RegExp(`(?:^|[^\\p{L}])(?:collaborated|collaborate|collaborating|partnered|colaborei|colaboro|colaborava|colaborou|colabor[eé]|colaboraba)\\s+(?:\\p{Ll}+\\s+){0,2}?(?:with|com|con|junto com|junto con)\\s+${ARTICLE}${NAME_SPAN}`, "giu");
+const JOINED = new RegExp(`(?:^|[^\\p{L}])(?:joined|joining|join)\\s+${ARTICLE}${NAME_SPAN}`, "giu");
+const PREP_CTX = new RegExp(`(?:^|[^\\p{L}])(?:at|for|by|na|no|nos|nas|em|para|pela|pelo|en)\\s+${ARTICLE}${NAME_SPAN}`, "gu");
+/** "with/com/con" + a capitalised name is more often people or things ("con Pacientes Crónicos"): only ever "unknown_name". */
+const WITH_CTX = new RegExp(`(?:^|[^\\p{L}])(?:with|com|con)\\s+${ARTICLE}${NAME_SPAN}`, "gu");
+/**
+ * R7 point 3 · more HARD employment phrases (EN/PT/ES): "spent N years at", "my last/previous/current role was at", "my time
+ * at", "N years at", "part of the X team", "as an X employee", "currently with", "I was (an intern) at"; "passei N anos na",
+ * "o meu último trabalho foi na", "fui <cargo> na", "fiz parte da equipa da"; "pasé N años en", "mi último trabajo fue en",
+ * "fui <cargo> en", "formé parte del equipo de".
+ */
+const NUMWORD = "(?:\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|un|una|dos|cuatro|siete|ocho|nueve|diez|several|many|alguns|algumas|varios|varias)";
+const EMPLOY_PHRASES: RegExp[] = [
+  new RegExp(`\\bspent\\s+(?:\\S+\\s+){0,3}?(?:years?|months?|weeks?)\\s+(?:at|with|in)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\b(?:my|our)\\s+(?:last|previous|current|first|former|latest)\\s+(?:role|job|position|employer|company|contract)\\s+(?:was\\s+|is\\s+)?(?:at|with|in|for)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\b(?:my\\s+time|my\\s+years|my\\s+work)\\s+(?:at|with)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\b${NUMWORD}\\s+(?:years?|months?)\\s+(?:at|with)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\b[Pp]art\\s+of\\s+(?:the\\s+)?${NAME_SPAN}\\s+team\\b`, "gu"),
+  new RegExp(`\\b[Aa]s\\s+(?:an?|the)\\s+${NAME_SPAN}\\s+(?:employee|contractor|intern|staff member|agent|rider|driver|courier|associate|consultant)\\b`, "gu"),
+  new RegExp(`\\b(?:[Aa]|[Aa]n)\\s+${NAME_SPAN}\\s+(?:employee|contractor|intern|rider|driver|courier|associate)\\b`, "gu"),
+  new RegExp(`\\b(?:currently|presently|now)\\s+(?:with|at)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\b(?:I|we)\\s+(?:was|were|have been|ve been|am|m)\\s+(?:(?:an?|the)\\s+(?:\\p{Ll}+\\s+){0,2})?(?:at|with)\\s+${ARTICLE}${NAME_SPAN}`, "gu"),
+  new RegExp(`\\bpassei\\s+(?:\\S+\\s+){0,3}?(?:anos?|meses)\\s+(?:na|no|em|com)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\b(?:o\\s+)?meu\\s+(?:ultimo|último|anterior|atual|primeiro)\\s+(?:trabalho|emprego|empregador|cargo|contrato)\\s+(?:foi|é|e)\\s+(?:na|no|em|com|a|o)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\b[Ff]ui\\s+(?:\\p{Ll}+\\s+){1,3}(?:na|no|em|en|para)\\s+${ARTICLE}${NAME_SPAN}`, "gu"),
+  new RegExp(`\\b(?:fiz|faço|fazia)\\s+parte\\s+da\\s+equipa\\s+(?:da|do|de)\\s+${NAME_SPAN}`, "giu"),
+  new RegExp(`\\bpas[eé]\\s+(?:\\S+\\s+){0,3}?(?:años?|meses)\\s+en\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\bmi\\s+(?:ultimo|último|anterior|actual|primer)\\s+(?:trabajo|empleo|empleador|puesto|contrato)\\s+(?:fue|es)\\s+(?:en|con|para)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\bform[eé]\\s+parte\\s+del\\s+equipo\\s+de\\s+${NAME_SPAN}`, "giu"),
+];
 /** R6-I1 (2) · a name at the start of a sentence followed by an employment verb ("Securitas employed me", "Atento was my employer"). */
 const INITIAL_EMPLOYER = new RegExp(`^${NAME_SPAN}\\s+(?:hired me|employed me|recruited me|contracted me|was my (?:employer|company|client|first job)|contratou-me|me contratou|me contrató|me empleó|foi o meu empregador|fue mi empleador)`, "u");
+/** R7 point 4 · after an employment phrase, platform names (LinkedIn, WhatsApp, Teams…) are organisations too. */
+const PLATFORM_ORGS = new Set("linkedin|whatsapp|teams|zoom|slack|google|facebook|instagram|tiktok|youtube|meta|x|twitter|microsoft".split("|"));
+const employmentCommon = (w: string) => !PLATFORM_ORGS.has(w) && ordinary(w);
 const isTool = (f: string) => wordsIn(` ${f} `, CURATED_TOOLS).length > 0 || new RegExp(KNOWN_TOOLS.source, "i").test(f);
 function allCommon(span: string): boolean {
   if (/^[A-Z0-9]{2,5}$/.test(span.trim())) return true; // acronyms: the tool check handles them
   return foldText(span).trim().split(" ").every((w) => !w || (ordinary(w) && !isKnownOrg(w)) || CONNECTORS.has(w) || isTool(w) || /^\d+$/.test(w));
 }
 const sentencesOf = (text: string) => prep(text).split(/(?<=[.!?;:])\s+|\n+/);
-function spans(re: RegExp, sentence: string): string[] {
+function spans(re: RegExp, sentence: string, employment = false): string[] {
   const out: string[] = [];
   for (const m of sentence.matchAll(new RegExp(re.source, re.flags))) {
     const span = cutTail(m[1]!.replace(/[.,;:'-]+$/, "").trim());
-    if (span && !allCommon(span)) out.push(span);
+    // Some patterns are case-insensitive for their keywords: the name itself must still start with a capital or a digit.
+    if (!span || !/^[\p{Lu}\d]/u.test(span)) continue;
+    const common = employment
+      ? /^[A-Z0-9]{2,5}$/.test(span.trim()) && !isKnownOrg(foldText(span).trim()) ? true : foldText(span).trim().split(" ").every((w) => !w || (employmentCommon(w) && !isKnownOrg(w)) || CONNECTORS.has(w) || /^\d+$/.test(w))
+      : allCommon(span);
+    if (!common) out.push(span);
   }
   return out;
 }
@@ -306,7 +346,7 @@ function spans(re: RegExp, sentence: string): string[] {
 export function employmentOrgMentions(text: string): string[] {
   const out = new Set<string>();
   for (const sentence of sentencesOf(text)) {
-    for (const s of [...spans(EMPLOY_CTX, sentence), ...spans(JOINED, sentence)]) out.add(s);
+    for (const s of [...spans(EMPLOY_CTX, sentence, true), ...spans(JOINED, sentence, true), ...spans(COLLAB, sentence, true), ...EMPLOY_PHRASES.flatMap((re) => spans(re, sentence, true))]) out.add(s);
     const m = INITIAL_EMPLOYER.exec(sentence.trim());
     if (m) {
       const span = cutTail(m[1]!);
@@ -319,6 +359,11 @@ export function employmentOrgMentions(text: string): string[] {
 export function contextOrgMentions(text: string): string[] {
   const out = new Set<string>();
   for (const sentence of sentencesOf(text)) for (const s of spans(PREP_CTX, sentence)) out.add(s);
+  return [...out];
+}
+export function withMentions(text: string): string[] {
+  const out = new Set<string>();
+  for (const sentence of sentencesOf(text)) for (const s of spans(WITH_CTX, sentence)) out.add(s);
   return [...out];
 }
 /**
@@ -350,7 +395,10 @@ const DETERMINERS = new Set("the|a|an|my|our|their|your|his|her|its|o|a|os|as|um
 export function skillPhraseMentions(text: string): { phrase: string; modifiers: string[] }[] {
   const f = foldText(prep(text));
   const out: { phrase: string; modifiers: string[] }[] = [];
-  const contentWord = (w: string | undefined) => !!w && w.length >= 3 && !DETERMINERS.has(w) && !FUNCTION_WORDS.has(w) && !NEUTRAL_WORDS.has(w);
+  // A describing word is a noun or adjective, never a verb in the past ("ran tests", "wrote reports", "built pipelines" → the
+  // verb is not the skill; "built data pipelines" still has "data").
+  const PAST = /^(?:ran|led|wrote|built|did|made|ran|took|gave|got|saw|set|put|kept|held|brought|bought|taught|thought|found|sent|spent|left|met|won|read|began|drew|grew|knew|rode|drove|chose|spoke|broke|wore|ate|fed|fell|felt|fought|hid|hung|lost|meant|paid|said|sold|shot|shut|sat|slept|stood|struck|swam|swore|told|understood|woke)$/;
+  const contentWord = (w: string | undefined) => !!w && w.length >= 3 && !DETERMINERS.has(w) && !FUNCTION_WORDS.has(w) && !NEUTRAL_WORDS.has(w) && !PAST.test(w) && !/[a-z]{3,}ed$/.test(w);
   for (const m of f.matchAll(new RegExp(` ([a-z][a-z0-9+#-]*) (${SKILL_HEAD_EN})(?= ([a-z0-9]+)|\\s*$| )`, "g"))) {
     const [, mod, head, next] = m;
     if (/ing$/.test(head!) && next && !DETERMINERS.has(next) && !FUNCTION_WORDS.has(next)) continue;
@@ -390,6 +438,7 @@ export function softFactFlags(text: string, source: string, allow: string[] = []
     out.set(f, { text: t, reason });
   };
   for (const c of contextOrgMentions(text)) if (!orgSupported(c, idx)) add(c, "unknown_org");
+  for (const c of withMentions(text)) if (!orgSupported(c, idx)) add(c, "unknown_name");
   for (const c of capitalCandidates(text)) {
     const f = foldText(c).trim();
     if (!idx.fsrc.includes(` ${f} `) && !wordSupported(f, idx)) add(c, "unknown_name");

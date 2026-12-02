@@ -356,12 +356,12 @@ describe("APP-556 round 6 · R6-B1 a name stops at a pronoun; hard vs soft", () 
     education: [], skills: [], languages: [], certifications: [],
   } as unknown as CvDoc;
   const out = { ...good, headline: cv.headline, summary: cv.summary, skills: [], bullets: cv.experience.map((e) => e.bullets), notes: [], gaps: [] };
-  const check = (message: string) => validateJobPrep({ ...out, message }, cv, "AI rater · Outlier · Remote", { messageOnly: true });
+  const check = (message: string) => validateJobPrep({ ...out, message }, cv, "AI rater · Outlier · Remote", { messageOnly: true, softFlags: "soft" });
   it("the QA's 3 sentences pass", () => {
     for (const m of ["I rate answers in English, and at Example Labs I review AI answers about health.", "During my time at Example Labs I reviewed answers on health topics.", "Before that, at Acme I rated answers."]) expect(check(m), m).toMatchObject({ ok: true });
   });
   it("SOFT: a name after a bare preposition or an unknown capitalised word is accepted and flagged", () => {
-    const v = check("I rated answers with Zalando support on weekends.");
+    const v = check("I rated answers for Zalando support on weekends.");
     expect(v.ok).toBe(true);
     if (v.ok) expect(v.flags).toEqual([{ text: "Zalando", reason: "unknown_org" }]);
     const w = check("I rated answers, and Wefox liked the work.");
@@ -372,5 +372,14 @@ describe("APP-556 round 6 · R6-B1 a name stops at a pronoun; hard vs soft", () 
       const v = check(m);
       expect(v.ok ? [] : v.issues, m).toContain("message_new_name");
     }
+  });
+});
+
+describe("R7-I4 · ai_soft_flags_mode: hard by default", () => {
+  it("an unknown organisation after a preposition is HARD in the default mode, a flag in soft mode", () => {
+    const run = (softFlags?: "hard" | "soft") => validateJobPrep({ ...good, message: "I rated spreadsheets for Zalando support." }, source, job, { messageOnly: true, ...(softFlags ? { softFlags } : {}) });
+    expect(run()).toMatchObject({ ok: false, issues: ["message_new_name"] });
+    expect(run("hard")).toMatchObject({ ok: false });
+    expect(run("soft")).toMatchObject({ ok: true, flags: [{ text: "Zalando", reason: "unknown_org" }] });
   });
 });

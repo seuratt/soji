@@ -263,7 +263,7 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
   const extra = row.kind === "REVIEW" ? createAnswersSchema.safeParse(row.input) : null;
   const facts = extra?.success ? answersText(extra.data) : "";
   const checkDoc = facts ? { ...seen, summary: [seen.summary, facts].filter(Boolean).join("\n") } : seen;
-  const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!) : validateCvAiResult(raw, checkDoc, row.kind as AiKind);
+  const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!, { softFlags: (await getAppSettings()).aiSoftFlagsMode }) : validateCvAiResult(raw, checkDoc, row.kind as AiKind);
   if (!checked.ok) {
     if (checked.injection) {
       // Same CV, same instructions: retrying would not help. The owner looks at it; the person's quota is not spent.

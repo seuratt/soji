@@ -34,6 +34,8 @@ import type { DocScore } from "@/lib/app/cv-score";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 import { AiCostDialog, clearCvDrafts, draftKey, CreateCvSheet, CreatedReady, CreatingBanner, CvAiReview, CvStartChoices, type CreatePrefill, type CreateStep } from "./cv-ai-parts";
 import { AI_UI_COPY, costLine } from "@/lib/app/copy-ai-ui";
+import { redactedLine } from "@/lib/app/copy-jobprep";
+const uiLocaleOf = (ui: (typeof AI_UI_COPY)["en"]) => (ui === AI_UI_COPY.pt ? "pt" : ui === AI_UI_COPY.es ? "es" : "en");
 
 type C = (typeof CV_COPY)["en"];
 type V = (typeof CV_V2_COPY)["en"];
@@ -1015,6 +1017,7 @@ function ChangesSheet({
               </p>
             )}
             <p className="v2-meta">{c.ai.notice}</p>
+            {v && redactedLine(uiLocaleOf(ui), v.report?.redactions) ? <p className="v2-meta">{redactedLine(uiLocaleOf(ui), v.report?.redactions)}</p> : null}
             {v?.review || (v?.questions?.length ?? 0) > 0 ? null : list.length === 0 ? (
               <p className="v2-body text-v2-fg-2">{c.ai.changes.empty}</p>
             ) : (

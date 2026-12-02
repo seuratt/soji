@@ -17,8 +17,10 @@ import { extraPrepCredits } from "@/lib/app/job-prep/service";
 import { consentDecision, hasJobPrepConsent, JOB_PREP_CONSENT_VERSION, jobPrepAllowance, spendsExtra } from "@/lib/app/job-prep/core";
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { findPIIIn, redactPIIIn } from "@/lib/cv/pii";
+import { issueClaimToken } from "@/lib/app/ai/worker-ops";
 import {
   answersForModel,
+  answersText,
   createAnswersSchema,
   validateCvCreate,
   COUNTED,
@@ -26,6 +28,7 @@ import {
   MAX_ATTEMPTS,
   REVIEWABLE_SOURCES,
   docForAgent,
+  redactionsIn,
   quotaWeek,
   validateCvAiResult,
   type AiKind,
@@ -136,6 +139,8 @@ export type CvAiItem = {
    */
   input?: ReturnType<typeof answersForModel>;
   instructions: { rules: string[] };
+  /** R3-I2 · issued at claim; sent back with every usage report (idempotency key = token + call index). */
+  claimToken: string;
 };
 
 /** Gives the runner up to `limit` items. Expired leases go back to the queue; too many attempts, a lost plan or a deleted version → FAILED. */
@@ -194,6 +199,12 @@ export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
       engine = null;
     }
     const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
+    // R3-M4 · contact details removed from what goes to the AI.
+    const redactions =
+      (r.kind === "CREATE" ? 0 : redactionsIn({ ...(parsed!.data as CvDoc), links: [] }, [acc.name])) +
+      (createInput?.success ? redactionsIn(answersForModel(createInput.data), [acc.name]) : 0) +
+      (p0 ? redactionsIn([p0.targetRoles, p0.languages, p0.country], [acc.name]) : 0);
+    if (redactions) await appDb().aiCvRequest.update({ where: { id: r.id }, data: { redactions } }).catch(() => undefined);
     out.push({
       id: r.id,
       kind: r.kind as AiKind,
@@ -205,6 +216,7 @@ export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
       engine,
       ...(createInput?.success ? { input: redactPIIIn(answersForModel(createInput.data), { names: [acc.name] }) } : {}),
       instructions: { rules: cvAiRules(r.kind as AiKind) },
+      claimToken: issueClaimToken("CV_AI", r.id, now),
     });
   }
   return out;
@@ -245,7 +257,7 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
   const owner = await appDb().academyLearner.findUnique({ where: { id: row.accountId }, select: { name: true } });
   const seen = { ...docForAgent(srcDoc.data as CvDoc, [owner?.name]), links: (srcDoc.data as CvDoc).links } as CvDoc;
   const extra = row.kind === "REVIEW" ? createAnswersSchema.safeParse(row.input) : null;
-  const facts = extra?.success ? extra.data.answers.map((a) => `${a.question} ${a.answer}`).join("\n") : "";
+  const facts = extra?.success ? answersText(extra.data) : "";
   const checkDoc = facts ? { ...seen, summary: [seen.summary, facts].filter(Boolean).join("\n") } : seen;
   const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!) : validateCvAiResult(raw, checkDoc, row.kind as AiKind);
   if (!checked.ok) {

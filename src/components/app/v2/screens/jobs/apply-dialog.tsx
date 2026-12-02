@@ -21,6 +21,7 @@ import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { JobDetail } from "@/lib/app/job-detail";
 import type { JobPrepState } from "./use-job-prep";
 import { AI_UI_COPY, costLine } from "@/lib/app/copy-ai-ui";
+import { redactedLine } from "@/lib/app/copy-jobprep";
 import { appLocale } from "@/lib/app/copy";
 import { CV_DOC_LOCALES } from "@/lib/cv/cv-options";
 import { intlLocale } from "@/lib/app/money";
@@ -541,8 +542,11 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
   const showTabs = !!prepRow && !!message && prepRow.kind === "FULL";
   const text = tab === "cv" && showTabs ? (prepRow?.cvText ?? "") : message;
   const copyMessage = () => void navigator.clipboard.writeText(message).then(() => toast.success(prepCopy.copied)).catch(() => undefined);
+  // R3-M4 (worker 529447a): how many contact details were removed from what went to the AI.
+  const redacted = prepRow ? redactedLine(appLocale(p.locale), prepRow.redactions) : null;
   return (
     <div className="flex flex-col gap-4">
+      {redacted && <p className="v2-meta">{redacted}</p>}
       {showTabs && (
         <Segmented
           ariaLabel={t.review.title}

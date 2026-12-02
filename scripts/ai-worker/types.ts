@@ -25,6 +25,8 @@ export type JobPrepItem = {
   job: { title: string; company: string; text: string };
   cv: Omit<CvDocLike, "links">;
   instructions: { rules: string[]; output: string };
+  /** R3-I2 · issued by the server at claim; sent with every usage report. */
+  claimToken?: string;
 };
 
 export type CvAiItem = {
@@ -37,8 +39,19 @@ export type CvAiItem = {
   doc: CvDocLike;
   engine: unknown;
   /** CREATE only: the person's answers, already stripped of the question wording and examples by the server. */
-  input?: { targetRole: string; answers: { section: string; answer: string }[] };
+  input?:
+    | { targetRole: string; answers: { section: string; answer: string }[] }
+    | {
+        targetRole: string;
+        experiences: { company: string; title: string; start: string; end: string; did: string; results: string }[];
+        education: { school: string; degree: string; start: string; end: string }[];
+        skills: string[];
+        languages: { name: string; level: string }[];
+        other: string;
+      };
   instructions: { rules: string[] };
+  /** R3-I2 · issued by the server at claim; sent with every usage report. */
+  claimToken?: string;
 };
 
 /** The task family decides the model, the frozen system prompt, the output schema and the effort. */
@@ -50,7 +63,7 @@ export type CallUsage = {
   model: string;
   attempt: number;
   outcome: "ok" | "rejected" | "refusal" | "max_tokens" | "error" | "injection";
-  /** Index of the run inside its request (fallback iterations): with the item and attempt, the server's idempotency key. */
+  /** Index of the call inside this claim (0, 1, 2 … across attempts and fallback runs): with the claim token, the key. */
   call?: number;
   inputTokens: number;
   outputTokens: number;

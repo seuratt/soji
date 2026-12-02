@@ -13,7 +13,7 @@ import { decideCvChange, prepareForJob, saveJobPrepGaps, saveJobPrepText } from 
 import { AI_UI_COPY, fillAi } from "@/lib/app/copy-ai-ui";
 import type { AiChange } from "@/lib/app/ai/changes";
 import type { ChangeReview } from "@/lib/app/ai/decisions";
-import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
+import { redactedLine, type JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { JobPrepState } from "./use-job-prep";
 
 type UI = (typeof AI_UI_COPY)["en"];
@@ -159,7 +159,7 @@ export function PrepCvReview({
         setGapErrors((e) => {
           const n = { ...e };
           delete n[changed];
-          for (const [req] of Object.entries(r.errors)) n[req] = errors.contact_in_text;
+          for (const [req, why] of Object.entries(r.errors)) n[req] = why === "injection" ? ui.gaps.injection : errors.contact_in_text;
           return n;
         });
         if (!r.errors[changed]) toast.success(ui.gaps.saved);
@@ -307,8 +307,10 @@ export function LetterBlock({
     );
   if (status === "READY" && letter?.letter) {
     const value = text ?? letter.letter;
+    const redacted = redactedLine(ui === AI_UI_COPY.pt ? "pt" : ui === AI_UI_COPY.es ? "es" : "en", letter.redactions);
     return (
       <div className="v2-ai-block">
+        {redacted && <p className="v2-meta">{redacted}</p>}
         <MessageEditor prepId={letter.id} value={value} onChange={setText} ui={ui} label={ui.letter.title} max={4000} />
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => void navigator.clipboard.writeText(value).then(() => toast.success(ui.letter.copied)).catch(() => undefined)}>

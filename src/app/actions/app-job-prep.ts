@@ -106,7 +106,7 @@ export async function restoreJobPrepConsent(at: string): Promise<{ ok: boolean }
 }
 
 /** APP-557 (A3) · the person's answers to the gaps of a ready preparation ("Sim, onde usei" / "Não"). Free, no AI. */
-export async function saveJobPrepGaps(prepId: string, answers: unknown): Promise<{ ok: boolean; errors: Record<string, "contact_in_text"> }> {
+export async function saveJobPrepGaps(prepId: string, answers: unknown): Promise<{ ok: boolean; errors: Record<string, "contact_in_text" | "injection"> }> {
   const { account } = await currentAccess();
   if (!account || typeof prepId !== "string") return { ok: false, errors: {} };
   const r = await saveGapAnswers(account.id, prepId, answers);

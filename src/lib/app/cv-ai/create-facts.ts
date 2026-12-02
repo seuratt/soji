@@ -94,3 +94,62 @@ export function escoSkillPhrases(): string[] {
 export function wordsIn(folded: string, words: string[]): string[] {
   return words.filter((w) => folded.includes(` ${w} `));
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// R3-I1 · novelty check: every content word of the created CV's prose must come from the answers. Ban lists can never be
+// complete ("seasoned", "selenium", "in half" …); this catches what they miss. Light PT/EN/ES stemming, then a 6-letter
+// prefix compare. Allowed without support: function words, neutral action verbs/nouns, section-heading words.
+// ---------------------------------------------------------------------------------------------------------------------
+const set = (s: string) => new Set(list(s).map((w) => fold(w)));
+export const FUNCTION_WORDS = set(
+  "the|and|with|for|from|into|onto|over|under|about|that|this|these|those|their|them|they|which|while|when|where|also|each|every|more|most|than|then|such|both|other|others|across|within|without|through|during|using|based|including|between|after|before|until|since|will|would|have|has|had|been|being|were|was|are|its|our|your|some|many|much|very|well|just|only|same|into|upon|onto|whom|whose|what|who|how|why|there|here|still|even|ever|often|again|already|always|around|along|against|among|toward|towards|via|plus|able|available|" +
+    "para|com|sem|pelo|pela|pelos|pelas|como|onde|quando|entre|sobre|desde|até|cada|todo|toda|todos|todas|outro|outra|outros|outras|mais|menos|também|este|esta|estes|estas|esse|essa|esses|essas|isso|isto|aquele|aquela|umas|uns|numa|nuns|numas|seu|sua|seus|suas|muito|muita|muitos|muitas|através|durante|segundo|conforme|ainda|sempre|onde|qual|quais|porque|pois|assim|então|depois|antes|junto|cerca|além|" +
+    "con|sin|por|donde|cuando|hasta|otro|otra|otros|otras|más|también|estos|estas|ese|esa|esos|esas|eso|esto|aquel|aquella|unas|unos|del|los|las|sus|muy|través|según|todavía|siempre|cual|cuales|porque|pues|así|entonces|después|antes|junto|además",
+);
+export const NEUTRAL_WORDS = set(
+  "annotated|annotating|annotation|annotations|labelled|labeled|labelling|labeling|reviewed|reviewing|review|reviews|rated|rating|ratings|wrote|written|writing|supported|supporting|support|handled|handling|prepared|preparing|organised|organized|organising|organizing|helped|helping|worked|working|work|assisted|assisting|checked|checking|evaluated|evaluating|evaluation|assessed|assessing|tested|testing|created|creating|delivered|delivering|maintained|used|using|applied|applying|followed|following|completed|completing|provided|providing|performed|responded|answered|processed|processing|updated|updating|documented|documenting|collaborated|collaborating|communicated|ensured|ensuring|contributed|participated|carried|responsible|tasks|task|daily|weekly|monthly|regular|regularly|accurate|accurately|clear|clearly|quality|detail|details|consistent|consistently|experience|experienced|background|strong|solid|skills|skill|ability|knowledge|focus|focused|including|various|different|several|multiple|team|teams|role|roles|projects|project|work|job|tasks|people|years|year|months|month|" +
+    "anotei|anotou|anotação|anotações|rotulei|rotulagem|revi|reviu|revisei|revisão|revisões|avaliei|avaliou|avaliação|avaliações|escrevi|escreveu|redigi|apoiei|apoiou|apoio|tratei|tratou|preparei|preparação|organizei|organização|ajudei|ajudou|trabalhei|trabalhou|trabalho|verifiquei|verificação|testei|criei|criação|usei|utilizei|utilização|apliquei|segui|respondi|resposta|respostas|processei|atualizei|documentei|colaborei|colaboração|participei|atendi|atendimento|assegurei|garanti|executei|realizei|efetuei|elaborei|elaboração|tarefas|tarefa|diário|diária|diariamente|semanal|semanalmente|mensal|mensalmente|regular|regularmente|rigor|rigoroso|rigorosa|qualidade|detalhe|experiência|experiente|competências|competência|conhecimento|conhecimentos|equipa|equipas|funções|função|projeto|projetos|anos|meses|pessoas|vários|várias|diversos|diversas|" +
+    "anoté|etiqueté|etiquetado|revisé|revisión|evalué|evaluación|escribí|redacté|apoyé|apoyo|traté|preparé|preparación|organicé|organización|ayudé|trabajé|trabajo|verifiqué|verificación|probé|creé|creación|usé|utilicé|apliqué|seguí|respondí|respuesta|respuestas|procesé|actualicé|documenté|colaboré|colaboración|participé|atendí|atención|aseguré|garanticé|ejecuté|realicé|elaboré|elaboración|tareas|tarea|diario|diaria|semanal|mensual|calidad|detalle|experiencia|competencias|competencia|conocimiento|conocimientos|equipo|equipos|funciones|función|proyecto|proyectos|años|meses|personas|varios|varias|diversos|diversas",
+);
+export const HEADING_WORDS = set(
+  "experience|education|skills|languages|summary|profile|professional|certifications|other|" +
+    "experiência|educação|formação|competências|línguas|idiomas|resumo|perfil|profissional|certificações|outros|" +
+    "experiencia|educación|formación|habilidades|idiomas|resumen|perfil|profesional|certificaciones|otros",
+);
+const SUFFIXES = ["ciones", "cion", "ções", "ção", "mente", "ments", "ment", "ings", "ing", "ados", "adas", "idos", "idas", "ado", "ada", "ido", "ida", "ers", "ies", "ied", "ed", "es", "er", "ly", "ar", "ir", "ei", "ou", "ió", "io", "s", "e", "a", "o", "y"];
+/** Light stem: folded, one common suffix off, first 6 letters (enough to match rate/rated/rating, avaliar/avaliei/avaliação). */
+export function stem(word: string): string {
+  let w = fold(word);
+  for (const suf of SUFFIXES) {
+    if (w.length - suf.length >= 4 && w.endsWith(suf)) {
+      w = w.slice(0, -suf.length);
+      break;
+    }
+  }
+  return w.slice(0, 6);
+}
+const contentWords = (s: string) => (normalizeFacts(s).match(/[\p{L}][\p{L}'’-]*[\p{L}]|[\p{L}]/gu) ?? []).filter((w) => w.replace(/['’-]/g, "").length >= 4);
+/** Words of `prose` that the answers never use (none of them function, neutral or heading words). */
+export function novelWords(prose: string, answers: string): string[] {
+  const words = contentWords(answers);
+  const known = new Set(words.map(stem));
+  // Shared beginning of 3–5 letters (rates/rated, calibrate/calibration, atendi/atendimento).
+  const prefixes = new Set(words.flatMap((w) => [3, 4, 5].map((k) => fold(w).slice(0, k))));
+  const out = new Set<string>();
+  for (const w of contentWords(prose)) {
+    const f = fold(w);
+    if (FUNCTION_WORDS.has(f) || NEUTRAL_WORDS.has(f) || HEADING_WORDS.has(f)) continue;
+    if (known.has(stem(w))) continue;
+    const k = Math.max(3, Math.min(5, f.replace(/['’-]/g, "").length - 1));
+    if (prefixes.has(f.slice(0, k))) continue;
+    out.add(w);
+  }
+  return [...out];
+}
+
+/** R3-I1 · praise and leadership phrases (also caught by the novelty check unless the answers use them). */
+export const PRAISE_WORDS = list(
+  "seasoned|veteran|highly experienced|deep expertise|expert|expertise|top|top performer|outstanding|exceptional|award|awarded|recognised|recognized|recognition|distinguished|renowned|accomplished|proven|took charge|guided a team|guided the team|championed|drove|trained new hires|trained new|onboarded|mentoring|reconhecido|reconhecida|premiado|premiada|destaque|reconocido|reconocida|destacado|destacada",
+);
+/** R3-I1 · quantity phrases without digits: they need support in the answers too. */
+export const QUANTITY_PHRASES = list("in half|by half|half|double|doubled|doubling|twice|triple|tripled|threefold|tenfold|metade|para metade|dobro|duplicou|duplicar|dupliquei|triplicou|mitad|el doble|duplicó|triplicó|percent|per cent|por cento|por ciento");

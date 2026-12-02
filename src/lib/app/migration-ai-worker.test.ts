@@ -37,4 +37,10 @@ describe("AI worker migration", () => {
     expect(pg).toMatch(/ADD COLUMN IF NOT EXISTS "callKey"/);
     expect(pg).toMatch(/CREATE UNIQUE INDEX IF NOT EXISTS "AiUsage_callKey_key"/);
   });
+  it("fix round 3: redaction counts, additive, in APP_STEPS and mirrored", () => {
+    const st = statements(read("prisma/migrations/20261202200500_ai_worker_r3/migration.sql"));
+    expect(st).toHaveLength(2);
+    for (const x of st) expect(APP_STEPS.some((s) => s.sql === x), x).toBe(true);
+    expect(read("prisma/supabase/migrations/20261202200500_ai_worker_r3/migration.sql")).toMatch(/"AiCvRequest" ADD COLUMN IF NOT EXISTS "redactions" INTEGER/);
+  });
 });

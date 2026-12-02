@@ -1,9 +1,9 @@
-import type { CreateAnswers } from "@/lib/app/cv-ai/core";
+import type { CreateAnswersStructured } from "@/lib/app/cv-ai/core";
 import type { AI_UI_COPY } from "@/lib/app/copy-ai-ui";
 
 /**
  * APP-558 · "Criar o meu CV" draft and how it becomes the CREATE answers. Pure (tested with the server's CREATE validator).
- * Interim until the structured answers (worker branch) land: one answer per section, one "Label: value." line per field.
+ * The answers are structured (one field per fact), the shape the server's CREATE check compares field by field.
  */
 type UI = (typeof AI_UI_COPY)["en"];
 export type CreatePrefill = {
@@ -41,32 +41,45 @@ export function draftFromPrefill(p: CreatePrefill | null | undefined): CreateDra
   };
 }
 
-/** The draft as guided answers (one per section question), in the person's words; empty entries are left out. */
-export function draftAnswers(d: CreateDraft, ui: UI): CreateAnswers {
+/** Language levels the person may write after the name ("Inglês C1", "Português nativo"). */
+const LEVEL = /^(?:[abc][12]|nativo|nativa|native|nativo\/a|fluente|fluent|fluido|fluida|básico|básica|basic|intermédio|intermédia|intermediate|intermedio|intermedia|avançado|avançada|advanced|avanzado|avanzada|bilingue|bilíngue|bilingual|bilingüe)$/i;
+function language(item: string): { name: string; level: string } {
+  const words = item.trim().split(/\s+/);
+  const last = words[words.length - 1] ?? "";
+  return words.length > 1 && LEVEL.test(last) ? { name: words.slice(0, -1).join(" "), level: last } : { name: item.trim(), level: "" };
+}
+const list = (v: string) => v.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+
+/**
+ * The draft as STRUCTURED answers (worker 529447a, QA B1): one field per fact, exactly as the person typed it (dates
+ * included, Lead 8), so the server compares each company, title, school and date with its own field. Empty entries are left out.
+ */
+export function draftAnswers(d: CreateDraft, ui: UI): CreateAnswersStructured {
   const k = ui.cv.create;
-  // QA B1 (interim, until the structured answers land): "label: value" pairs with lowercase labels, joined by "; " and
-  // ended with a full stop. A capitalised label right next to a name ("Empresa: Loja Azul\nCargo") read as a longer,
-  // "shortened" name to the server's CREATE check; this shape passes it (tested with the real validator).
-  const clean = (v: string) => v.trim().replace(/\s*\n+\s*/g, "; ").replace(/[.;]+$/, "");
-  const lbl = (label: string) => label.replace(/[?¿:]+$/, "").replace(/^¿/, "").replace(/\s*\(.*\)\s*$/, "").toLocaleLowerCase();
-  const line = (label: string, v: string) => (v.trim() ? `${lbl(label)}: ${clean(v)}` : "");
-  const join = (parts: string[]) => {
-    const t = parts.filter(Boolean).join("; ");
-    return t ? `${t}.` : "";
+  return {
+    targetRole: d.targetRole.trim().slice(0, 160),
+    experiences: d.exps
+      .filter((e) => e.company.trim() || e.title.trim() || e.did.trim())
+      .slice(0, 12)
+      .map((e) => ({ company: e.company.trim(), title: e.title.trim(), start: e.start.trim(), end: e.end.trim(), did: e.did.trim().slice(0, 2000), results: e.results.trim().slice(0, 1000) })),
+    education: d.edus.filter((e) => e.school.trim() || e.course.trim()).slice(0, 8).map((e) => ({ school: e.school.trim(), degree: e.course.trim(), start: "", end: e.year.trim() })),
+    skills: list(d.skills).slice(0, 40).map((x) => x.slice(0, 80)),
+    languages: list(d.languages).slice(0, 10).map(language),
+    other: d.years.trim() ? `${k.years}: ${d.years.trim()}`.slice(0, 2000) : "",
   };
-  const answers: CreateAnswers["answers"] = [];
-  if (d.years.trim()) answers.push({ section: "summary", question: k.years, answer: d.years.trim() });
-  for (const e of d.exps) {
-    const text = join([line(k.company, e.company), line(k.jobTitle, e.title), line(k.start, e.start), line(k.end, e.end), line(k.did, e.did), line(k.results, e.results)]);
-    if (e.company.trim() || e.title.trim() || e.did.trim()) answers.push({ section: "experience", question: k.steps.experience, answer: text.slice(0, 2000) });
-  }
-  for (const e of d.edus) {
-    const text = join([line(k.school, e.school), line(k.course, e.course), line(k.year, e.year)]);
-    if (text) answers.push({ section: "education", question: k.steps.education, answer: text.slice(0, 2000) });
-  }
-  if (d.skills.trim()) answers.push({ section: "skills", question: k.skills, answer: d.skills.trim().slice(0, 2000) });
-  if (d.languages.trim()) answers.push({ section: "languages", question: k.languages, answer: d.languages.trim().slice(0, 2000) });
-  if (!answers.length) answers.push({ section: "summary", question: k.targetRole, answer: d.targetRole.trim() });
-  return { targetRole: d.targetRole.trim().slice(0, 160), answers: answers.slice(0, 40) };
 }
 
+/** What the review step shows: one block per section, in the person's words. */
+export function draftSummary(d: CreateDraft, ui: UI): { title: string; lines: string[] }[] {
+  const k = ui.cv.create;
+  const a = draftAnswers(d, ui);
+  const out: { title: string; lines: string[] }[] = [{ title: k.targetRole, lines: [a.targetRole || k.empty] }];
+  if (d.years.trim()) out.push({ title: k.years, lines: [d.years.trim()] });
+  a.experiences.forEach((e, i) =>
+    out.push({ title: `${k.steps.experience} ${i + 1}`, lines: [`${k.company}: ${e.company}`, `${k.jobTitle}: ${e.title}`, `${k.start}: ${e.start || "—"} · ${k.end}: ${e.end || "—"}`, e.did, e.results].filter(Boolean) }),
+  );
+  a.education.forEach((e, i) => out.push({ title: `${k.steps.education} ${i + 1}`, lines: [e.school, e.degree, e.end].filter(Boolean) }));
+  if (a.skills.length) out.push({ title: k.skills, lines: [a.skills.join(", ")] });
+  if (a.languages.length) out.push({ title: k.languages, lines: [a.languages.map((l) => [l.name, l.level].filter(Boolean).join(" ")).join(", ")] });
+  return out;
+}

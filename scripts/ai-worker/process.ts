@@ -72,6 +72,7 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
   // Privacy (round 2): contact data is removed again before anything is sent; nothing is refused for it.
   const item = redactItem(w.item);
   let concluded = false;
+  let seq = 0;
   const fail = async (reason: string, mode: FailMode) => {
     const r = await api.fail(queue, item.id, reason, mode);
     // With `again` the server either keeps the lease (retry) or has closed the item; without it, it is closed.
@@ -83,9 +84,9 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
   const record = async (calls: CallUsage[]): Promise<"ok" | "gone"> => {
     for (let i = 0; i < 2; i++) {
       try {
-        const r = await api.recordUsage(queue, item.id, kind, calls);
+        const r = await api.recordUsage(queue, item.id, kind, calls, item.claimToken);
         if (r.status === 200) return "ok";
-        if (r.status === 404 || r.status === 409) return "gone";
+        if (r.status === 404 || r.status === 409 || r.status === 403) return "gone";
       } catch {
         /* retried once below */
       }
@@ -144,7 +145,8 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
       const outcome: CallUsage["outcome"] =
         message.stop_reason === "refusal" ? "refusal" : message.stop_reason === "max_tokens" ? "max_tokens" : !json ? "rejected" : json.injectionSuspected === true ? "injection" : "ok";
       // Earlier runs of the same request were models that declined before a fallback.
-      const calls = reply!.calls.map((c: CallTokens, i, all): CallUsage => ({ ...c, attempt: n, call: i, outcome: i < all.length - 1 ? "refusal" : outcome }));
+      // R3-I2 · `call` counts every billed run of THIS claim (attempts and fallback runs): token + call is the key.
+      const calls = reply!.calls.map((c: CallTokens, i, all): CallUsage => ({ ...c, attempt: n, call: seq++, outcome: i < all.length - 1 ? "refusal" : outcome }));
       if ((await record(calls)) === "gone") {
         concluded = true;
         log(`${queue} ${item.id} no longer leased, stopping`);

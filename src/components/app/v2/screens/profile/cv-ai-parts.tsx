@@ -16,7 +16,7 @@ import { ChangesBlock, changeItems, changeLabels, useChangeReview } from "@/comp
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import type { CreateAnswers } from "@/lib/app/cv-ai/core";
 import { draftKey } from "@/components/app/v2/hooks/cv-drafts";
-import { draftAnswers, draftFromPrefill, emptyEdu, emptyExp, MONTH_RE, STEPS, toMonth, type CreateDraft, type CreatePrefill, type CreateStep, type Edu, type Exp, type Step } from "@/lib/app/ai/create-draft";
+import { draftAnswers, draftFromPrefill, draftSummary, emptyEdu, emptyExp, MONTH_RE, STEPS, toMonth, type CreateDraft, type CreatePrefill, type CreateStep, type Edu, type Exp, type Step } from "@/lib/app/ai/create-draft";
 export type { CreatePrefill, CreateStep } from "@/lib/app/ai/create-draft";
 export { draftAnswers } from "@/lib/app/ai/create-draft";
 export { clearCvDrafts, draftKey } from "@/components/app/v2/hooks/cv-drafts";
@@ -305,14 +305,14 @@ export function CreateCvSheet({
               <>
                 <p className="v2-meta">{k.reviewHint}</p>
                 <dl className="flex flex-col gap-3">
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="v2-label">{k.targetRole}</dt>
-                    <dd className="v2-body text-v2-fg-2">{draft.targetRole.trim() || k.empty}</dd>
-                  </div>
-                  {draftAnswers(draft, ui).answers.map((a, i) => (
+                  {draftSummary(draft, ui).map((b, i) => (
                     <div key={i} className="flex flex-col gap-0.5">
-                      <dt className="v2-label">{a.question}</dt>
-                      <dd className="v2-body whitespace-pre-wrap text-v2-fg-2">{a.answer || k.empty}</dd>
+                      <dt className="v2-label">{b.title}</dt>
+                      {b.lines.map((l, j) => (
+                        <dd key={j} className="v2-body whitespace-pre-wrap text-v2-fg-2">
+                          {l}
+                        </dd>
+                      ))}
                     </div>
                   ))}
                 </dl>

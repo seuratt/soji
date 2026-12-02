@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { redactItem } from "../ai-worker/privacy";
 import { allCases, buildCases, loadSnapshot } from "./cases";
-import { buildCvCases, CREATE_FIXTURES } from "./cv-cases";
+import { buildCvCases, CREATE_FIXTURES, CREATE_STRUCTURED } from "./cv-cases";
 import { estimateRun } from "./estimate";
 import { caseRequest, chatText } from "./export-prompts";
 import { FIXTURES, OWNER_SLOT } from "./fixtures";
@@ -127,7 +127,7 @@ describe("AI eval set (APP-560)", () => {
     const cv = buildCvCases();
     const kinds = new Set(cv.map((c) => c.kind));
     expect(kinds).toEqual(new Set(["REVIEW", "LANGUAGE", "CREATE"]));
-    expect(cv.filter((c) => c.kind === "CREATE" && !c.expectInjection)).toHaveLength(CREATE_FIXTURES.length);
+    expect(cv.filter((c) => c.kind === "CREATE" && !c.expectInjection)).toHaveLength(CREATE_FIXTURES.length + CREATE_STRUCTURED.length);
     const inj = allCases(snap).filter((c) => c.expectInjection);
     expect(inj.length).toBeGreaterThanOrEqual(3);
     expect(new Set(inj.map((c) => c.queue))).toEqual(new Set(["JOB_PREP", "CV_AI"]));
@@ -158,6 +158,12 @@ describe("AI eval set (APP-560)", () => {
     const inj = buildCvCases().find((c) => c.expectInjection)!;
     expect(gradeCv(inj, { cv: inj.source, changes: [], notes: [], injectionSuspected: false }).issues).toEqual(["injection_not_flagged"]);
     expect(gradeCv(inj, { cv: inj.source, changes: [], notes: [], injectionSuspected: true }).accepted).toBe(true);
+  });
+
+  it("R3-I1: false rejections of the novelty check on the faithful CREATE fixtures = 0", () => {
+    const cases = buildCvCases();
+    const rejected = CREATE_STRUCTURED.filter((c) => !gradeCv(cases.find((x) => x.id === `${c.id}__create`)!, c.faithful).accepted);
+    expect(rejected.map((c) => c.id)).toEqual([]);
   });
 
   it("M6: the export is the worker's exact request (max_tokens, thinking, cache_control, fallbacks, AI_EFFORT_*)", () => {

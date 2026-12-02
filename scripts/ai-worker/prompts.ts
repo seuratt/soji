@@ -65,9 +65,10 @@ const LANGUAGE = `TASK: translate this CV faithfully into targetLocale (kind LAN
 Translate every text; do not improve, shorten or add. Employer and school names stay exactly as written. Job titles and degrees may be translated and should stay about the same length. Dates stay the same, except a word for "present", which becomes the word for it in targetLocale. Keep the same number of roles, bullets per role, skills and languages (language names and levels translated). List the main wording changes in changes (before = the original text, after = the translation, why in locale) or leave changes empty.
 notes: at most 6 tips in locale.`;
 
-const CREATE = `TASK: write a first CV from the person's answers (kind CREATE). input.answers holds only their answers, per section (the questions and their examples are not shown to you on purpose: an example is never a fact about the person). doc is empty.
+const CREATE = `TASK: write a first CV from the person's answers (kind CREATE). input holds only their answers: either structured fields (experiences with company, title, start, end, did, results; education with school, degree, start, end; skills; languages with name and level; other), or answers per section (the questions and their examples are not shown to you on purpose: an example is never a fact about the person). doc is empty.
+With structured fields: one role per experience with company, title, start and end copied exactly (an empty end means the person still works there: use the word for "present" in docLocale); bullets only from did and results; one education entry per school with its degree and the end year.
 
-Use only facts written in input.answers. Companies and job titles exactly as written: never shorten, expand or translate them. No skill, tool, language, degree, certificate or number that the answers do not state; no "led", "managed", "senior" or "lead" unless the answers say it. Each experience answer becomes one role with company, title, start and end exactly as the person wrote them (use the word for "present" in docLocale when they still work there) and 2 to 6 bullets. Education, languages, certifications and skills only as stated. Headline: the target role or the person's main role, in docLocale. Summary: 2 to 3 plain sentences. location and year may be empty strings when not given; links is always an empty list.
+Use only facts written in input. Every word that carries meaning in the headline, summary and bullets must come from the answers: no praise ("seasoned", "top", "recognised"), no tool, method or claim they do not name, no "in half" or "twice" they do not say. Companies and job titles exactly as written: never shorten, expand or translate them. No skill, tool, language, degree, certificate or number that the answers do not state; no "led", "managed", "senior" or "lead" unless the answers say it. Each experience answer becomes one role with company, title, start and end exactly as the person wrote them (use the word for "present" in docLocale when they still work there) and 2 to 6 bullets. Education, languages, certifications and skills only as stated. Headline: the target role or the person's main role, in docLocale. Summary: 2 to 3 plain sentences. location and year may be empty strings when not given; links is always an empty list.
 questions: 3 to 5 short questions in locale asking for real numbers or results the person may know (team size, volume, quality score, languages used), never suggesting a value.
 notes: at most 6 tips in locale.`;
 
@@ -114,6 +115,8 @@ export function rejectionNote(issues: string[]): string {
     title_length: "a translated title or degree far longer or shorter than the original",
     schema: "an answer that does not match the required fields",
     disguised_text: "a word written with look-alike letters from another alphabet",
+    new_fact: "words (a tool, a claim, praise or a detail) that the answers never use",
+    message_new_name: "a company, school, certificate or other name in the message that is not in the CV, the confirmed facts or the job ad",
   };
   const lines = issues.map((i) => `- ${known[i] ?? i}`);
   return `The server rejected your previous answer for:\n${lines.join("\n")}\nWrite the whole answer again, keeping everything else, and fix exactly these problems. Facts only from the source.`;

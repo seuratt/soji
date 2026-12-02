@@ -6,7 +6,7 @@ import { appLocale, appPath } from "@/lib/app/copy";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { cvDocSchema } from "@/lib/app/cv-doc";
 import { buildBaseDoc } from "@/lib/app/base-cv";
-import { docForAgent, quotaWeek, REVIEWABLE_SOURCES, type CvChange } from "@/lib/app/cv-ai/core";
+import { docForAgent, quotaWeek, redactionsIn, REVIEWABLE_SOURCES, type CvChange } from "@/lib/app/cv-ai/core";
 import { canApply } from "@/lib/app/eligibility";
 import { notify } from "@/lib/app/notifications";
 import { safeScore } from "@/lib/app/cv-score";
@@ -25,8 +25,8 @@ import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
 import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, hasJobPrepConsent, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
-import { extendLease } from "@/lib/app/ai/worker-ops";
-import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
+import { extendLease, issueClaimToken } from "@/lib/app/ai/worker-ops";
+import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, gapFactProblem, type GapAnswer } from "./core";
 export { cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
 import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
 import { redactPII } from "@/lib/cv/pii";
@@ -53,7 +53,6 @@ export type JobPrepError = "disabled" | "paused" | "quota" | "not_found" | "not_
 
 const asConfirmed = (v: unknown): { requirement: string; where: string }[] =>
   Array.isArray(v) ? v.filter((x): x is { requirement: string; where: string } => !!x && typeof x.requirement === "string" && typeof x.where === "string") : [];
-const factsText = (c: { requirement: string; where: string }[]) => c.map((x) => `${x.requirement}: ${x.where}`).join("\n");
 const gapsOf = (report: unknown): { requirement: string; why: string; question: string }[] => {
   const g = (report as { gaps?: unknown } | null)?.gaps;
   return Array.isArray(g) ? g.filter((x): x is { requirement: string; why: string; question: string } => !!x && typeof x.requirement === "string") : [];
@@ -251,6 +250,8 @@ export type JobPrepItem = {
   job: { title: string; company: string; text: string };
   cv: Pick<CvDoc, "headline" | "summary" | "skills" | "experience" | "education" | "languages" | "certifications">;
   instructions: { rules: string[]; output: string };
+  /** R3-I2 · issued at claim; sent back with every usage report (idempotency key = token + call index). */
+  claimToken: string;
 };
 const OUTPUT_SHAPE = '{"headline":string,"summary":string,"skills":string[],"bullets":string[][],"message":string,"notes":string[],"gaps":[{"requirement":string,"why":string,"question":string}],"injectionSuspected":boolean}';
 const MODE: Record<JobPrepKind, JobPrepItem["mode"]> = { FULL: "full", MESSAGE: "message", LETTER: "letter" };
@@ -274,6 +275,9 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
   // APP-556 B2 (round 2): contact data and the account's name are removed from the CV and the note, never refused.
   const forAgent = docForAgent(source, [acc.name]);
   const note = row.note ? redactPII(row.note, { names: [acc.name] }) || null : null;
+  // R3-M4 · how many contact details were removed from what goes to the AI (shown to the person and in admin).
+  const redactions = redactionsIn({ ...source, links: [] }, [acc.name]) + (row.note ? redactionsIn(row.note, [acc.name]) : 0);
+  if (redactions !== (row.redactions ?? 0)) await appDb().jobPrep.update({ where: { id: row.id }, data: { redactions } }).catch(() => undefined);
   const job = await jobSource(row.jobRef, appLocale(acc.locale), true, null);
   if (!job) return void (await fail("job_closed")), null;
   const { headline, summary, skills, experience, education, languages, certifications } = forAgent;
@@ -288,6 +292,7 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
       job: { title: job.title, company: job.company, text: job.text },
       cv: { headline, summary, skills, experience, education, languages, certifications },
       instructions: { rules: JOB_PREP_RULES, output: OUTPUT_SHAPE },
+      claimToken: issueClaimToken("JOB_PREP", row.id, now),
     },
   };
 }
@@ -359,7 +364,7 @@ export async function storeJobPrepResult(
   const kind = prepKind(row.kind);
   const messageOnly = keepsCv(kind);
   const docLocale = row.language ?? src.locale;
-  const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER", translate: !messageOnly && docLocale !== src.locale, facts: factsText(asConfirmed(row.confirmed)) });
+  const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER", translate: !messageOnly && docLocale !== src.locale, facts: asConfirmed(row.confirmed) });
   if (!v.ok) {
     if (v.injection) {
       await sendOwnerAlert("[SOJI App] Job prep: possible instructions in a CV or ad", `Job prep ${id} (account ${row.accountId}, role ${row.jobRef}) was rejected: instructions inside the CV or the ad. Nothing was saved.`).catch(() => undefined);
@@ -434,8 +439,8 @@ export async function runJobPrep(id: string, now = new Date()): Promise<JobPrepS
   const call = await callJobPrep({ doc: { ...loaded.source, ...item.cv } as CvDoc, docLanguage: item.docLanguage, messageLanguage: item.messageLanguage, job: item.job, note: item.note, mode: item.mode });
   // Cost first, whatever happens next (same rule as the worker's /usage call).
   const attempt = row.attempts + 1;
-  const calls: WorkerUsage[] = call.calls.map((c, i) => ({ ...c, attempt, outcome: call.ok && i === call.calls.length - 1 ? "ok" : "error" }));
-  await recordAiUsage({ kind: usageKind(row.kind), queue: "JOB_PREP", itemId: id, learnerId: row.accountId }, calls, now);
+  const calls: WorkerUsage[] = call.calls.map((c, i) => ({ ...c, attempt, call: i, outcome: call.ok && i === call.calls.length - 1 ? "ok" : "error" }));
+  await recordAiUsage({ kind: usageKind(row.kind), queue: "JOB_PREP", itemId: id, learnerId: row.accountId }, calls, now, item.claimToken);
   if (!call.ok) {
     const r = await failJobPrep(id, call.error, { retry: call.retry }, now);
     return r.state === "FAILED" ? "FAILED" : "QUEUED";
@@ -482,6 +487,8 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
     message: row.message,
     notes,
     changes,
+    /** R3-M4 · contact details removed from the text sent to the AI ("Removemos N contactos do texto enviado à IA"). */
+    redactions: row.redactions ?? 0,
     versionId: version?.id ?? null,
     cvText: doc && version ? docToText(doc, {}, undefined, CV_SECTION_LABELS[isCvDocLocale(version.locale) ? version.locale : "en"]) : null,
     createdAt: row.createdAt.toISOString(),
@@ -499,7 +506,7 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
 }
 
 /** APP-557 (A3) · stores the person's answers to a ready preparation's gaps (only known requirements, bounded text). */
-export async function saveGapAnswers(accountId: string, prepId: string, raw: unknown): Promise<{ answers: GapAnswer[]; errors: Record<string, "contact_in_text"> } | null> {
+export async function saveGapAnswers(accountId: string, prepId: string, raw: unknown): Promise<{ answers: GapAnswer[]; errors: Record<string, "contact_in_text" | "injection"> } | null> {
   const row = await appDb().jobPrep.findFirst({ where: { id: prepId, accountId, status: "READY" }, select: { id: true, report: true, gapAnswers: true } });
   if (!row) return null;
   const gaps = gapsOf(row.report);
@@ -507,11 +514,16 @@ export async function saveGapAnswers(accountId: string, prepId: string, raw: unk
   // APP-556 B2 / QA M1: "where I used it" is free text that may go to the AI: the same PII check as every other field, answer
   // by answer. An answer with contact data is not stored (the previous one stays) and is reported on that answer only.
   const owner = await appDb().academyLearner.findUnique({ where: { id: accountId }, select: { name: true } });
-  const errors: Record<string, "contact_in_text"> = {};
+  const errors: Record<string, "contact_in_text" | "injection"> = {};
   const kept = new Map(cleanGapAnswers(row.gapAnswers, gaps).map((a) => [a.requirement, a]));
   for (const a of sent) {
     if (a.where && findPII(a.where, { names: [owner?.name] })) {
       errors[a.requirement] = "contact_in_text";
+      continue;
+    }
+    // QA M2 (worker 529447a): an answer that carries instructions is never a fact.
+    if (a.has && gapFactProblem({ requirement: a.requirement, where: a.where })) {
+      errors[a.requirement] = "injection";
       continue;
     }
     kept.set(a.requirement, a);
@@ -549,7 +561,7 @@ export async function preparedRefs(accountId: string) {
 /** APP-556 (A4) · the person's newest cover letter for one role, for the panel (UI in APP-557). */
 export async function jobLetterFor(accountId: string, jobRef: string) {
   const row = await appDb().jobPrep.findFirst({ where: { accountId, jobRef, kind: "LETTER" }, orderBy: { createdAt: "desc" } });
-  return row ? { id: row.id, status: row.status as JobPrepStatus, letter: row.message, language: row.language, error: row.status === "FAILED" ? row.error : null, createdAt: row.createdAt.toISOString() } : null;
+  return row ? { id: row.id, status: row.status as JobPrepStatus, letter: row.message, language: row.language, error: row.status === "FAILED" ? row.error : null, redactions: row.redactions ?? 0, createdAt: row.createdAt.toISOString() } : null;
 }
 
 /**

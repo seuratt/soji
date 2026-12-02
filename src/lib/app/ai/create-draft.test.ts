@@ -30,7 +30,7 @@ const faithful = {
 };
 
 describe("APP-558 · Criar o meu CV answers", () => {
-  it("QA B1: a faithful result to the UI's own answers passes the server's CREATE check (pt/en/es labels)", () => {
+  it("QA B1: a faithful result to the UI's own structured answers passes the server's CREATE check", () => {
     for (const l of ["pt", "en", "es"] as const) {
       const v = validateCvCreate(faithful, EMPTY, draftAnswers(draft, AI_UI_COPY[l]));
       expect(v.ok ? [] : v.issues, l).toEqual([]);
@@ -45,8 +45,9 @@ describe("APP-558 · Criar o meu CV answers", () => {
     expect(d.exps[0]).toMatchObject({ start: "05/2020", end: "" });
   });
   it("the dates are sent exactly as typed", () => {
-    const a = draftAnswers(draft, AI_UI_COPY.pt).answers.find((x) => x.section === "experience")!.answer;
-    expect(a).toContain("01/2022");
-    expect(a).toContain("03/2024");
+    const a = draftAnswers(draft, AI_UI_COPY.pt);
+    expect(a.experiences[0]).toMatchObject({ company: "Loja Azul", title: "Assistente de loja", start: "01/2022", end: "03/2024" });
+    expect(a.languages).toEqual([{ name: "Português", level: "nativo" }]);
+    expect(a.skills).toEqual(["Excel", "atendimento ao cliente"]);
   });
 });

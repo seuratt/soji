@@ -303,6 +303,9 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "JobPrep", column: "confirmed", sql: "ALTER TABLE `JobPrep` ADD COLUMN `confirmed` JSON NULL" },
   { kind: "column", table: "CvVersion", column: "aiDoc", sql: "ALTER TABLE `CvVersion` ADD COLUMN `aiDoc` JSON NULL" },
   { kind: "column", table: "CvVersion", column: "aiDeclined", sql: "ALTER TABLE `CvVersion` ADD COLUMN `aiDeclined` JSON NULL" },
+  // APP-556 fix round 3 · redaction counts (prisma/migrations/20261202200500_ai_worker_r3)
+  { kind: "column", table: "JobPrep", column: "redactions", sql: "ALTER TABLE `JobPrep` ADD COLUMN `redactions` INTEGER NULL" },
+  { kind: "column", table: "AiCvRequest", column: "redactions", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `redactions` INTEGER NULL" },
 ];
 
 /** Stable name used in the migration report. */

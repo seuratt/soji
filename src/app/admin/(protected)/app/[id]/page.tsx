@@ -392,8 +392,22 @@ export default async function SubscriberPage({ params, searchParams }: { params:
                 </div>
                 <span className="text-muted-foreground">{r.attempts} tentativas · pedido {dateTime.format(r.createdAt)}{r.finishedAt ? ` · fim ${dateTime.format(r.finishedAt)}` : ""}</span>
                 {r.error && <span className="wrap-anywhere text-muted-foreground">Erro: {r.error}</span>}
+                {!!r.redactions && <span className="text-muted-foreground">{r.redactions} contacto(s) retirado(s) do texto enviado à IA</span>}
                 <code className="text-[11px] text-muted-foreground">{r.id}</code>
               </li>)}</ul> : <p className="text-xs text-muted-foreground">Sem pedidos.</p>}
+            </div>
+            <div className="grid content-start gap-2">
+              <h3 className="text-sm font-semibold">Preparações com IA</h3>
+              {diagnostics.jobPreps.length ? <ul className="grid gap-2">{diagnostics.jobPreps.map((r) => <li key={r.id} className="grid gap-1 rounded-lg border p-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusPill tone={queueTone(r.status, r.stuck)} className={contrast[queueTone(r.status, r.stuck)]}>{queueStates[r.status] ?? r.status}</StatusPill>
+                  <span>{r.kind === "LETTER" ? "Carta" : r.kind === "MESSAGE" ? "Só mensagem" : "CV + mensagem"}</span>
+                </div>
+                <span className="text-muted-foreground">{r.attempts} tentativas · pedido {dateTime.format(r.createdAt)}{r.finishedAt ? ` · fim ${dateTime.format(r.finishedAt)}` : ""}</span>
+                {r.error && <span className="wrap-anywhere text-muted-foreground">Erro: {r.error}</span>}
+                {!!r.redactions && <span className="text-muted-foreground">{r.redactions} contacto(s) retirado(s) do texto enviado à IA</span>}
+                <code className="text-[11px] text-muted-foreground">{r.id}</code>
+              </li>)}</ul> : <p className="text-xs text-muted-foreground">Sem preparações.</p>}
             </div>
             <div className="grid content-start gap-2">
               <h3 className="text-sm font-semibold">Entrevistas <span className="font-normal text-muted-foreground">· {diagnostics.interviews.usedThisWeek}/{diagnostics.interviews.quota} esta semana</span></h3>

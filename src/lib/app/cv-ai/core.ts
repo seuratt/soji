@@ -127,7 +127,8 @@ const sameList = (a: string[], b: string[]) => a.length === b.length && a.every(
  * grow a lot in translation ("AI Rater" → "Avaliador de IA") without saying more.
  */
 const lengthOk = (out: string, src: string) => !src.length || (out.length >= src.length * 0.4 && out.length <= src.length * 1.6 + 12);
-const PLACEHOLDER_RE = /\[[^\]]*\]|\bTBD\b|\bTODO\b|\bXX+\b|\{\{|lorem ipsum/i;
+/** R12 · TODO / TBD / XX / XXX only in CAPITALS and as whole words ("todo el día", "sobre todo", "todo o dia" are words). */
+const PLACEHOLDER_RE = /\[[^\]]*\]|(?<![\p{L}\d])(?:TBD|TODO|XX+)(?![\p{L}\d])|\{\{|[Ll]orem [Ii]psum/u;
 const URL_RE = /https?:\/\/\S+|www\.\S+/i;
 const SENIOR_CLAIM = /\b(senior|sr\.?|lead|principal|head of|director|manager|chief|staff|s[eé]nior|diretor|director[a]?|gerente|chefe|jefe|responsable)\b/i;
 
@@ -208,7 +209,7 @@ export function validateCvAiResult(raw: unknown, source: CvDoc, kind: AiKind, op
   // No links in the words, no placeholders.
   if (URL_RE.test(outText)) issues.add("new_link");
   // Placeholders: brackets, TBD, "XX"… unless the very same text is already in the source.
-  const placeholders = [...outText.matchAll(new RegExp(PLACEHOLDER_RE.source, "gi"))].map((m) => m[0]);
+  const placeholders = [...outText.matchAll(new RegExp(PLACEHOLDER_RE.source, "gu"))].map((m) => m[0]);
   if (placeholders.some((p) => !srcText.includes(p)) || (outText.match(MARKER_RE) ?? []).length) issues.add("placeholder");
 
   // Every "before" in the change list is text from the source (a translation quotes the source too).
@@ -413,7 +414,7 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   // "Trained new hires" only when the answers talk about training.
   if (/\btrain(?:ed|ing)?\b|\bformei\b|\bformou\b|\bformé\b|\bcapacit/i.test(fprose) && !/train|form(?:ei|ou|ação|acao|e|é|aci)|capacit/i.test(fsrc)) issues.add("ownership");
   if (URL_RE.test(outText)) issues.add("new_link");
-  const placeholders = [...outText.matchAll(new RegExp(PLACEHOLDER_RE.source, "gi"))].map((m) => m[0]);
+  const placeholders = [...outText.matchAll(new RegExp(PLACEHOLDER_RE.source, "gu"))].map((m) => m[0]);
   if (placeholders.some((p) => !src.includes(p)) || (outText.match(MARKER_RE) ?? []).length) issues.add("placeholder");
   if (!cv.experience.length && !cv.summary.trim()) issues.add("missing_text");
   // Round 6 (Lead: hard vs soft) · unknown capitalised names and names after a bare preposition are SOFT flags.

@@ -176,7 +176,8 @@ export type JobPrepValidation =
   | { ok: false; issues: JobPrepIssue[]; injection: boolean };
 
 const URL_RE = /https?:\/\/\S+|www\.\S+/i;
-const PLACEHOLDER_RE = /\[[^\]]*\]|\bTBD\b|\bTODO\b|\bXX+\b|\{\{|lorem ipsum/i;
+/** R12 · TODO / TBD / XX / XXX only in CAPITALS and as whole words ("todo el día", "sobre todo", "todo o dia" are words). */
+const PLACEHOLDER_RE = /\[[^\]]*\]|(?<![\p{L}\d])(?:TBD|TODO|XX+)(?![\p{L}\d])|\{\{|[Ll]orem [Ii]psum/u;
 
 /**
  * Blocking checks. CV: the CV AI review rules (no new employer, title, date, number, link, skill or placeholder). Message: not

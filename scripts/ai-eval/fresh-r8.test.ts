@@ -195,3 +195,38 @@ describe("round 10 · Dev fresh texts for the three general fixes (written befor
     expect(js("I can start at 7 a.m., e.g. on Mondays, etc.")).toBe("pass");
   });
 });
+
+describe("round 11 · Dev fresh texts: times, dates and stray numbers are never names (written before reading the QA's r11 set)", () => {
+  const cv11 = {
+    name: "", headline: "Library assistant", summary: "Library assistant who also reviews transcripts.", contact: [], links: [],
+    experience: [{ company: "Riverside Library", title: "Library Assistant", start: "2018-01", end: "Present", location: "Leeds", bullets: ["Shelving and lending desk", "Reviewed 200 transcripts a month"] }],
+    education: [], skills: [], languages: [], certifications: [],
+  } as unknown as CvDoc;
+  const ad11 = "Clearwave Audio is hiring remote transcript reviewers.";
+  const run = (m: string, mode: "soft" | "hard") => {
+    const v = validateJobPrep({ headline: "x", summary: "x", skills: [], bullets: [[]], notes: [], gaps: [], injectionSuspected: false, message: m }, cv11, ad11, { messageOnly: true, allowNames: ["Tom"], softFlags: mode });
+    return v.ok ? (v.flags.length ? `soft:${v.flags.map((f) => f.text).join("|")}` : "pass") : `hard:${v.issues.join(",")}`;
+  };
+  const TEN = [
+    "My library hours end at 3 p.m., so afternoons are free for reviewing.",
+    "I can review from 9 to 5, Mondays to Fridays.",
+    "Since 2018-01 I have worked at Riverside Library.",
+    "I'm free after 18:30 and at weekends, and I can start on 3 March.",
+    "O meu turno na biblioteca acaba às 15h, por isso tenho as tardes livres.",
+    "Posso começar a 03/12 e trabalhar das 9h às 13h.",
+    "Trabalho na Riverside Library desde 2018, 20 horas por semana.",
+    "Mi turno termina a las 14:30; por la tarde puedo revisar.",
+    "Puedo empezar el 15 de enero, de lunes a viernes, de 9 a 13 h.",
+    "Reviso unos 200 transcripts al mes desde 2018.",
+  ];
+  it("10 messages (PT/EN/ES) with times, dates and numbers: all pass in both modes", () => {
+    for (const mode of ["soft", "hard"] as const) expect(TEN.filter((m) => run(m, mode) !== "pass").map((m) => `${m} → ${run(m, mode)}`), mode).toEqual([]);
+  });
+  it("numeric spans are never names; a real unsupported count is still a number issue", async () => {
+    const { isNumericSpan } = await import("../../src/lib/app/cv-ai/fact-mentions");
+    for (const s of ["3", "14:30", "9h", "22h00", "2024-05", "03/12", "3 p.m.", "9 a.m.", "20 min", "7h30"]) expect(isNumericSpan(s), s).toBe(true);
+    for (const s of ["3M", "7-Eleven", "Studio 54", "Riverside Library"]) expect(isNumericSpan(s), s).toBe(false);
+    expect(run("I reviewed 450 transcripts last month.", "soft")).toBe("hard:message_number");
+    expect(run("Worked at Northbeam Audio from 9 to 5.", "soft")).toBe("hard:message_new_name");
+  });
+});

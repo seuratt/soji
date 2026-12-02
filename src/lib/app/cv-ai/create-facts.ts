@@ -107,7 +107,11 @@ function loadEsco() {
       }
       escoLabels[idx] = labels;
     });
-    for (const o of raw.occupations ?? []) for (const field of o.slice(2)) for (const w of new Set(foldText(String(field ?? "")).trim().split(" "))) if (w) (escoVocab!.add(w), escoCounts.set(w, (escoCounts.get(w) ?? 0) + 1));
+    for (const o of raw.occupations ?? []) for (const field of o.slice(2)) for (const w of new Set(foldText(String(field ?? "")).trim().split(" "))) {
+      if (!w) continue;
+      escoVocab!.add(w);
+      escoCounts.set(w, (escoCounts.get(w) ?? 0) + 1);
+    }
   } catch (e) {
     // R5-M3 · fail closed: say so in the log; callers then treat every lowercase word as ordinary (never an organisation).
     escoMissing = true;

@@ -7,13 +7,40 @@ let settings = { aiDailyAlertEur: 1, aiMonthlyCapEur: 5, jobPrepEnabled: true, c
 vi.mock("@/lib/app/db", () => ({
   appDb: () => ({
     aiUsage: {
-      findMany: async ({ where }: { where: { createdAt: { gte: Date } } }) => rows.filter((r) => r.createdAt >= where.createdAt.gte),
+      groupBy: async ({ where }: { where: { createdAt: { gte: Date } } }) => {
+        const by = new Map<string, typeof rows>();
+        for (const r of rows.filter((r) => r.createdAt >= where.createdAt.gte)) by.set(r.kind, [...(by.get(r.kind) ?? []), r]);
+        const sum = (rs: typeof rows, k: "costMicroUsd" | "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens") => rs.reduce((n, r) => n + r[k], 0);
+        return [...by].map(([kind, rs]) => ({
+          kind,
+          _count: { _all: rs.length },
+          _sum: { costMicroUsd: sum(rs, "costMicroUsd"), inputTokens: sum(rs, "inputTokens"), outputTokens: sum(rs, "outputTokens"), cacheReadTokens: sum(rs, "cacheReadTokens"), cacheWriteTokens: sum(rs, "cacheWriteTokens") },
+        }));
+      },
       create: async ({ data }: { data: Record<string, unknown> }) => {
         rows.push({ ...(data as Record<string, never>), createdAt: new Date(NOW) } as (typeof rows)[number]);
         return data;
       },
     },
   }),
+}));
+// AppSetting rows (the once-a-day alert marker).
+const kv = new Map<string, string>();
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    appSetting: {
+      updateMany: async ({ where, data }: { where: { key: string; NOT: { value: string } }; data: { value: string } }) => {
+        if (kv.has(where.key) && kv.get(where.key) !== where.NOT.value) return (kv.set(where.key, data.value), { count: 1 });
+        return { count: 0 };
+      },
+      findUnique: async ({ where }: { where: { key: string } }) => (kv.has(where.key) ? { key: where.key, value: kv.get(where.key) } : null),
+      create: async ({ data }: { data: { key: string; value: string } }) => {
+        if (kv.has(data.key)) throw new Error("unique");
+        kv.set(data.key, data.value);
+        return data;
+      },
+    },
+  },
 }));
 vi.mock("@/lib/app/settings", () => ({ getAppSettings: async () => settings }));
 vi.mock("@/lib/mail/transactional", () => ({ sendTransactional: async (m: { to: string; subject: string }) => (sent.push(m), { ok: true, provider: "dev" }) }));
@@ -26,6 +53,7 @@ const opus = (n: number) => ({ model: "claude-opus-5-5", attempt: 1, outcome: "o
 describe("AI cost (APP-559)", () => {
   beforeEach(() => {
     rows.length = 0;
+    kv.clear();
     sent.length = 0;
     settings = { aiDailyAlertEur: 1, aiMonthlyCapEur: 5, jobPrepEnabled: true, cvAiEnabled: true };
     vi.stubEnv("AI_EUR_PER_USD", "1");
@@ -68,6 +96,22 @@ describe("AI cost (APP-559)", () => {
     expect(sent[0]!.subject).toMatch(/AI spend passed 1\.00 €/);
     await recordAiUsage({ kind: "REVIEW", queue: "CV_AI", itemId: "r3", learnerId: null }, [opus(30_000)], new Date(NOW));
     expect(sent).toHaveLength(1);
+  });
+
+  it("M4: the alert is sent at most once per Lisbon day, also when calls are recorded at the same moment", async () => {
+    await Promise.all([1, 2, 3].map((i) => recordAiUsage({ kind: "REVIEW", queue: "CV_AI", itemId: `x${i}`, learnerId: null }, [opus(60_000)], new Date(NOW))));
+    expect(sent).toHaveLength(1);
+    // Next day, the spend of that day crosses again: one more.
+    await recordAiUsage({ kind: "REVIEW", queue: "CV_AI", itemId: "y", learnerId: null }, [opus(60_000)], new Date("2026-12-03T12:00:00Z"));
+    rows.forEach((r) => (r.createdAt = new Date("2026-12-03T12:00:00Z")));
+    await recordAiUsage({ kind: "REVIEW", queue: "CV_AI", itemId: "z", learnerId: null }, [opus(1)], new Date("2026-12-03T12:00:00Z"));
+    expect(sent).toHaveLength(2);
+  });
+
+  it("M5: Lisbon day bounds in summer time (UTC+1) and winter (UTC+0)", async () => {
+    const { lisbonDayStart } = await import("./cost");
+    expect(lisbonDayStart("2026-07-15").toISOString()).toBe("2026-07-14T23:00:00.000Z");
+    expect(lisbonDayStart("2026-12-02").toISOString()).toBe("2026-12-02T00:00:00.000Z");
   });
 
   it("pauses when the month reaches the cap; 0 means no cap", async () => {

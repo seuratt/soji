@@ -977,6 +977,8 @@ model JobPrep {
   status          String    @db.VarChar(10)
   /// APP-552 · null = CV and message; "MESSAGE" = only the message (the person keeps their CV)
   kind            String?   @db.VarChar(8)
+  /// APP-556 M7 · language picked for the message/letter (en|pt|es); null = the account language
+  messageLocale   String?   @db.VarChar(5)
   /// Monday (Lisbon) of the week it was asked in (quota)
   weekOf          DateTime  @db.Date
   attempts        Int       @default(0)

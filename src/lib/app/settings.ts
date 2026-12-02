@@ -10,8 +10,8 @@ export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
 /** New App identities: registration, social sign-up, trial, waitlist and invitations for people without App access. */
 export const APP_ADMISSIONS_KEY = "app_admissions_open";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "ai_daily_alert_eur" | "ai_monthly_cap_eur";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "ai_daily_alert_eur", "ai_monthly_cap_eur"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -77,7 +77,17 @@ export type AppSettings = {
    * requests are refused with an honest message, without using anyone's allowance. 0 = no cap.
    */
   aiMonthlyCapEur: number;
+  /**
+   * APP-559 I3 · who runs job preparations. "worker" (default): only the agent API (the VPS worker, or the routine) claims
+   * them; the in-app executor never runs, even with a key on the host. "app": only the in-app executor (ANTHROPIC_API_KEY on
+   * the web host) runs them and the claim endpoint returns nothing for job preparations. Never both. CV AI requests have no
+   * in-app executor: they always go through the claim endpoint. The monthly cap and the cost record apply to both modes.
+   */
+  aiExecutor: AiExecutor;
 };
+
+export type AiExecutor = "worker" | "app";
+export const parseAiExecutor = (raw: string | undefined): AiExecutor => (raw?.trim() === "app" ? "app" : "worker");
 
 export const DEFAULT_AI_DAILY_ALERT_EUR = 10;
 export const DEFAULT_AI_MONTHLY_CAP_EUR = 100;
@@ -128,6 +138,7 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     gamificationChestReward: get("gamification_chest_reward") === "true",
     aiDailyAlertEur: parseEuros(get("ai_daily_alert_eur"), DEFAULT_AI_DAILY_ALERT_EUR),
     aiMonthlyCapEur: parseEuros(get("ai_monthly_cap_eur"), DEFAULT_AI_MONTHLY_CAP_EUR),
+    aiExecutor: parseAiExecutor(get("ai_executor")),
   };
 }
 

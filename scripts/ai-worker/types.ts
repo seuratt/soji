@@ -34,7 +34,8 @@ export type CvAiItem = {
   profile: { targetRoles: string[]; languages: { code: string; level: string }[]; country: string | null };
   doc: CvDocLike;
   engine: unknown;
-  input?: { targetRole: string; answers: { section: string; question: string; answer: string }[] };
+  /** CREATE only: the person's answers, already stripped of the question wording and examples by the server. */
+  input?: { targetRole: string; answers: { section: string; answer: string }[] };
   instructions: { rules: string[] };
 };
 
@@ -55,3 +56,8 @@ export type CallUsage = {
 
 /** Server answer to a result: 200 ok; 422 with `retry` true = ask again now with `issues`; anything else = done. */
 export type ResultReply = { status: number; ok: boolean; issues?: string[]; retry?: boolean };
+/** Server answer to a failure: with `again`, `retry` true = the server counted the attempt and kept the lease (go on now). */
+export type FailReply = { status: number; retry?: boolean; state?: string };
+/** How a failure is reported: `again` = this attempt produced nothing usable, may I try once more now? (the server decides);
+ * `retry` = give it back to the queue; neither = FAILED now. */
+export type FailMode = { retry: boolean; again?: boolean };

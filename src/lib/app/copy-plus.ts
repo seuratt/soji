@@ -14,7 +14,7 @@ const en = {
   soon: "Soon",
   pack: {
     interview5: { name: "5 interview practices", body: "On top of the 3 a week." },
-    cv5: { name: "5 extra AI CV reviews", body: "On top of the 3 a week." },
+    cv5: { name: "5 extra AI CV reviews", body: "On top of the 10 AI uses a week." },
     human1: { name: "1 human review", body: "Your CV or one application, reviewed by a person." },
   },
   balance: "Your credits",
@@ -52,7 +52,7 @@ const pt: C = {
   soon: "Em breve",
   pack: {
     interview5: { name: "5 treinos de entrevista", body: "Além dos 3 por semana." },
-    cv5: { name: "5 revisões IA do CV extra", body: "Além das 3 por semana." },
+    cv5: { name: "5 revisões IA do CV extra", body: "Além das 10 utilizações IA por semana." },
     human1: { name: "1 revisão humana", body: "O teu CV ou uma candidatura, revistos por uma pessoa." },
   },
   balance: "Os teus créditos",
@@ -89,7 +89,7 @@ const es: C = {
   soon: "Pronto",
   pack: {
     interview5: { name: "5 prácticas de entrevista", body: "Además de las 3 por semana." },
-    cv5: { name: "5 revisiones IA del CV extra", body: "Además de las 3 por semana." },
+    cv5: { name: "5 revisiones IA del CV extra", body: "Además de los 10 usos de IA por semana." },
     human1: { name: "1 revisión humana", body: "Tu CV o una candidatura, revisados por una persona." },
   },
   balance: "Tus créditos",

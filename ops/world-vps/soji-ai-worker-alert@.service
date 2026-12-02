@@ -1,0 +1,9 @@
+# APP-556 fix round 1 (I8) · runs once when soji-ai-worker.service fails (crash loop, rejected key, missing config):
+# asks the SOJI app to e-mail the owner through the existing transactional adapter. Install next to the worker unit.
+[Unit]
+Description=E-mail the owner that %i stopped
+
+[Service]
+Type=oneshot
+# Root reads the env file (root:root 600) for SOJI_BASE_URL and APP_AGENT_API_KEY; the key is passed to curl on stdin.
+ExecStart=/usr/local/bin/soji-ai-worker-alert %i

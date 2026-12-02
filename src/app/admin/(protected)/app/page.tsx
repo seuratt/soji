@@ -193,7 +193,7 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
             <label className="flex items-center justify-between gap-4 text-sm">
               <span>
                 <b>AI preparation per role (CV + message)</b>
-                <span className="block text-muted-foreground">Off: the job panel hides the button and no request runs. Needs ANTHROPIC_API_KEY on the host and the privacy text naming Anthropic. Pro 10/week, trial 2.</span>
+                <span className="block text-muted-foreground">Off: the job panel hides the button and no request runs. Needs the AI worker running (or, in Needs ANTHROPIC_API_KEY on the host and the privacy text naming Anthropic. Pro 10/week, trial 1, shared with CV AI.quot;appNeeds ANTHROPIC_API_KEY on the host and the privacy text naming Anthropic. Pro 10/week, trial 1, shared with CV AI.quot; mode below, ANTHROPIC_API_KEY on this host) and the privacy text naming Anthropic. Pro 10/week, trial 1, shared with CV AI.</span>
               </span>
               <Switch name="jobPrepEnabled" defaultChecked={settings.jobPrepEnabled} />
             </label>
@@ -284,6 +284,14 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
               <Label htmlFor="aiMonthlyCapEur" className="mt-2">AI spend: monthly cap (€, 0 = no cap)</Label>
               <Input id="aiMonthlyCapEur" name="aiMonthlyCapEur" inputMode="decimal" defaultValue={String(settings.aiMonthlyCapEur)} className="max-w-32" />
               <span className="text-sm text-muted-foreground">At the cap the worker gets no work and new requests say the AI is paused; nobody&apos;s allowance is used.</span>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="aiExecutor">Who runs AI job preparations</Label>
+              <select id="aiExecutor" name="aiExecutor" defaultValue={settings.aiExecutor} className="max-w-72 rounded-md border bg-background px-2 py-1.5 text-sm">
+                <option value="worker">Worker on the VPS (or the routine), via the agent API</option>
+                <option value="app">This web app (needs ANTHROPIC_API_KEY on the host)</option>
+              </select>
+              <span className="text-sm text-muted-foreground">Only one runs. CV AI always goes through the agent API. The cap and the spend record apply to both.</span>
             </div>
             <Button type="submit" className="justify-self-start">
               Save

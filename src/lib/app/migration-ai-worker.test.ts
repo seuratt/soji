@@ -23,4 +23,10 @@ describe("AI worker migration", () => {
     expect(sql).toMatch(/ALTER TABLE "AiUsage" ENABLE ROW LEVEL SECURITY/);
     expect(sql).not.toMatch(/DROP|RENAME/i);
   });
+  it("fix round 1: JobPrep.messageLocale, additive, in APP_STEPS and mirrored", () => {
+    const st = statements(read("prisma/migrations/20261202180000_ai_worker_r1/migration.sql"));
+    expect(st).toEqual(["ALTER TABLE `JobPrep` ADD COLUMN `messageLocale` VARCHAR(5) NULL"]);
+    expect(APP_STEPS.some((s) => s.sql === st[0])).toBe(true);
+    expect(read("prisma/supabase/migrations/20261202180000_ai_worker_r1/migration.sql")).toMatch(/ADD COLUMN IF NOT EXISTS "messageLocale" VARCHAR\(5\)/);
+  });
 });

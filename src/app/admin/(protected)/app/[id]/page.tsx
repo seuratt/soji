@@ -384,7 +384,7 @@ export default async function SubscriberPage({ params, searchParams }: { params:
               </li>)}</ul> : <p className="text-xs text-muted-foreground">Sem Market Match.</p>}
             </div>
             <div className="grid content-start gap-2">
-              <h3 className="text-sm font-semibold">CV com IA <span className="font-normal text-muted-foreground">· {diagnostics.cvAi.usedThisWeek}/{diagnostics.cvAi.quota} esta semana</span></h3>
+              <h3 className="text-sm font-semibold">CV com IA <span className="font-normal text-muted-foreground">· IA (todos os tipos) {diagnostics.cvAi.usedThisWeek}/{diagnostics.cvAi.quota} esta semana</span></h3>
               {diagnostics.cvAi.rows.length ? <ul className="grid gap-2">{diagnostics.cvAi.rows.map((r) => <li key={r.id} className="grid gap-1 rounded-lg border p-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusPill tone={queueTone(r.status, r.stuck)} className={contrast[queueTone(r.status, r.stuck)]}>{queueStates[r.status] ?? r.status}</StatusPill>

@@ -6,7 +6,7 @@ import { requireAppAdmin } from "@/lib/admin/app-access";
 import { founderRestoreReasons, afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
-import { setAppSetting, parseEuros, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
+import { setAppSetting, parseEuros, parseAiExecutor, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
 
 export async function saveAppSettings(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
@@ -39,6 +39,8 @@ export async function saveAppSettings(fd: FormData) {
       const v = parseEuros(String(fd.get(field)), NaN);
       if (Number.isFinite(v)) await setAppSetting(key, String(v), tx);
     }
+    // APP-559 I3: one executor for job preparations.
+    if (fd.has("aiExecutor")) await setAppSetting("ai_executor", parseAiExecutor(String(fd.get("aiExecutor"))), tx);
     // APP-500: redesign v2 switch and its preview list (only valid values are stored).
     // APP-554: gamification switch (off by default) and its preview list.
     if (fd.has("gamification")) await setAppSetting("gamification", parseUiV2Mode(String(fd.get("gamification"))), tx);

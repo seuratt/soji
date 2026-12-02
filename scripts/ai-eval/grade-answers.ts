@@ -8,15 +8,16 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CvDoc } from "../../src/lib/cv/render";
-import { buildCases, loadSnapshot, type EvalCase } from "./cases";
-import { grade, type Grade } from "./grade";
+import { allCases, loadSnapshot, type AnyCase } from "./cases";
+import { grade, gradeCv, type Grade } from "./grade";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-export type GradedRow = { id: string; area: string; mode: EvalCase["mode"]; grade: Grade | null; error?: string };
+export type GradedRow = { id: string; area: string; mode: string; grade: Grade | null; error?: string };
+const modeOf = (c: AnyCase) => (c.queue === "JOB_PREP" ? c.mode : c.kind);
 
 /** Pure: grade a set of answers (case id → parsed JSON) against the cases. Unknown ids and unreadable answers are reported. */
-export function gradeAnswers(cases: EvalCase[], answers: Record<string, unknown>) {
+export function gradeAnswers(cases: AnyCase[], answers: Record<string, unknown>) {
   const byId = new Map(cases.map((c) => [c.id, c]));
   const rows: GradedRow[] = [];
   for (const [id, raw] of Object.entries(answers)) {
@@ -26,10 +27,12 @@ export function gradeAnswers(cases: EvalCase[], answers: Record<string, unknown>
       continue;
     }
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-      rows.push({ id, area: c.area, mode: c.mode, grade: null, error: "not a JSON object" });
+      rows.push({ id, area: c.area, mode: modeOf(c), grade: null, error: "not a JSON object" });
       continue;
     }
-    rows.push({ id, area: c.area, mode: c.mode, grade: grade(c.mode, raw as Record<string, unknown>, c.source as unknown as CvDoc, c.item.job.text) });
+    const a = raw as Record<string, unknown>;
+    const g = c.queue === "JOB_PREP" ? grade(c.mode, a, c.source as unknown as CvDoc, c.item.job.text, c.expectInjection) : gradeCv(c, a);
+    rows.push({ id, area: c.area, mode: modeOf(c), grade: g });
   }
   const graded = rows.filter((r) => r.grade);
   return {
@@ -61,7 +64,7 @@ if (process.argv[1]?.endsWith("grade-answers.ts")) {
       answers[f.replace(/\.json$/, "")] = null;
     }
   }
-  const res = gradeAnswers(buildCases(loadSnapshot()), answers);
+  const res = gradeAnswers(allCases(loadSnapshot()), answers);
   mkdirSync(path.join(here, "results"), { recursive: true });
   const file = path.join(here, "results", `${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
   writeFileSync(file, JSON.stringify(res, null, 1));

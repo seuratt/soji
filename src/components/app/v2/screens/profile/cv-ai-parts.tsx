@@ -34,18 +34,18 @@ export function CvStartChoices({ ui, onUpload, onCreate, canEdit }: { ui: UI; on
       </div>
       {canEdit && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Button variant="secondary" block onClick={onUpload} className="h-auto flex-col items-start gap-1 py-3 text-left">
-            <span className="inline-flex items-center gap-2">
+          <button type="button" className="v2-ai-choice" onClick={onUpload}>
+            <span className="v2-label inline-flex items-center gap-2">
               <Upload aria-hidden /> {ui.noCv.upload}
             </span>
             <span className="v2-meta">{ui.noCv.uploadDesc}</span>
-          </Button>
-          <Button variant="secondary" block onClick={onCreate} className="h-auto flex-col items-start gap-1 py-3 text-left">
-            <span className="inline-flex items-center gap-2">
+          </button>
+          <button type="button" className="v2-ai-choice" onClick={onCreate}>
+            <span className="v2-label inline-flex items-center gap-2">
               <FilePlus2 aria-hidden /> {ui.noCv.create}
             </span>
             <span className="v2-meta">{ui.noCv.createDesc}</span>
-          </Button>
+          </button>
         </div>
       )}
     </div>
@@ -84,6 +84,7 @@ type Edu = { school: string; course: string; year: string };
 export type CreateDraft = { targetRole: string; years: string; exps: Exp[]; edus: Edu[]; skills: string; languages: string };
 const STEPS = ["role", "experience", "education", "skills", "languages", "review"] as const;
 type Step = (typeof STEPS)[number];
+export type CreateStep = Step;
 const DRAFT_KEY = "soji-cv-create-draft";
 const emptyExp = (): Exp => ({ company: "", title: "", start: "", end: "", did: "", results: "" });
 const emptyEdu = (): Edu => ({ school: "", course: "", year: "" });
@@ -102,7 +103,7 @@ export function draftFromPrefill(p: CreatePrefill | null | undefined): CreateDra
 /** The draft as guided answers (one per section question), in the person's words; empty entries are left out. */
 export function draftAnswers(d: CreateDraft, ui: UI): CreateAnswers {
   const k = ui.cv.create;
-  const line = (label: string, v: string) => (v.trim() ? `${label}: ${v.trim()}` : "");
+  const line = (label: string, v: string) => (v.trim() ? `${label.replace(/[?¿:]+$/, "").replace(/^¿/, "")}: ${v.trim()}` : "");
   const answers: CreateAnswers["answers"] = [];
   if (d.years.trim()) answers.push({ section: "summary", question: k.years, answer: d.years.trim() });
   for (const e of d.exps) {
@@ -142,11 +143,14 @@ const writeDraft = (d: CreateDraft | null) => {
  * from the profile, with a local draft. Each step is a real form: native validation through the v2 Field (the first
  * invalid control gets focus), and focus goes to the step title on every move. The last step says the cost and queues CREATE.
  */
-export function CreateCvSheet({ open, onOpenChange, ui, c, prefill, cost, usable, paused, consented, initialStep }: { open: boolean; onOpenChange: (o: boolean) => void; ui: UI; c: C; prefill: CreatePrefill | null | undefined; cost: string; usable: boolean; paused: boolean; consented: boolean; initialStep?: Step }) {
+export function CreateCvSheet({ open, onOpenChange, ui, c, prefill, cost, usable, paused, step: stepProp, onStep }: { open: boolean; onOpenChange: (o: boolean) => void; ui: UI; c: C; prefill: CreatePrefill | null | undefined; cost: string; usable: boolean; paused: boolean; consented?: boolean; step?: CreateStep; onStep?: (s: CreateStep) => void }) {
   const router = useRouter();
   const k = ui.cv.create;
   const [draft, setDraft] = React.useState<CreateDraft>(() => draftFromPrefill(prefill));
-  const [step, setStep] = React.useState<Step>(initialStep ?? "role");
+  // The step can live in the caller (it survives a remount of this sheet); otherwise here.
+  const [ownStep, setOwnStep] = React.useState<Step>("role");
+  const step = stepProp ?? ownStep;
+  const setStep = onStep ?? setOwnStep;
   const [restored, setRestored] = React.useState(false);
   const [consent, setConsent] = React.useState(false);
   const [askConsent, setAskConsent] = React.useState(false);
@@ -295,6 +299,10 @@ export function CreateCvSheet({ open, onOpenChange, ui, c, prefill, cost, usable
               <>
                 <p className="v2-meta">{k.reviewHint}</p>
                 <dl className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="v2-label">{k.targetRole}</dt>
+                    <dd className="v2-body text-v2-fg-2">{draft.targetRole.trim() || k.empty}</dd>
+                  </div>
                   {draftAnswers(draft, ui).answers.map((a, i) => (
                     <div key={i} className="flex flex-col gap-0.5">
                       <dt className="v2-label">{a.question}</dt>

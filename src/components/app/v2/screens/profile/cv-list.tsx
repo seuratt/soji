@@ -32,7 +32,7 @@ import { discardAiVersion, requestCvAi, type CvAiActionError } from "@/app/actio
 import type { CV_COPY } from "@/lib/app/copy-cv";
 import type { DocScore } from "@/lib/app/cv-score";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
-import { AiCostDialog, CreateCvSheet, CreatedReady, CreatingBanner, CvAiReview, CvStartChoices, type CreatePrefill } from "./cv-ai-parts";
+import { AiCostDialog, CreateCvSheet, CreatedReady, CreatingBanner, CvAiReview, CvStartChoices, type CreatePrefill, type CreateStep } from "./cv-ai-parts";
 import { AI_UI_COPY, costLine } from "@/lib/app/copy-ai-ui";
 
 type C = (typeof CV_COPY)["en"];
@@ -179,21 +179,30 @@ export function CvList(props: CvListProps) {
   // APP-558 · AI UI: "Criar o meu CV", the cost said before "Melhorar", the pool line.
   const ui = AI_UI_COPY[p.locale];
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [createStep, setCreateStep] = React.useState<CreateStep>("role");
   const [improving, setImproving] = React.useState<VersionRow | null>(null);
   const pool = { left: p.ai.quotaLeft, limit: p.ai.quotaLimit, trial: false };
   const cost = costLine(ui.cost, pool, !!p.ai.paused);
   const usable = p.ai.can && p.ai.enabled && p.ai.quotaLeft > 0 && !p.ai.paused;
   // From the Candidatar dialog without a CV: `?cv-start=create|upload` opens the matching way in (once).
-  const onUpload = props.onUpload;
+  // A ref, so a new onUpload function on each parent render does not re-run (and cancel) the one-time start below.
+  const uploadRef = React.useRef(props.onUpload);
+  React.useEffect(() => {
+    uploadRef.current = props.onUpload;
+  });
   React.useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const start = q.get("cv-start");
     if (!start) return;
-    q.delete("cv-start");
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}${q.size ? `?${q}` : ""}${window.location.hash}`);
-    const id = window.setTimeout(() => (start === "create" ? setCreateOpen(true) : start === "upload" ? onUpload?.() : undefined), 0);
+    // The parameter leaves the URL inside the timer, so a cancelled first run (React strict mode) still opens it once.
+    const id = window.setTimeout(() => {
+      q.delete("cv-start");
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${q.size ? `?${q}` : ""}${window.location.hash}`);
+      if (start === "create") setCreateOpen(true);
+      else if (start === "upload") uploadRef.current?.();
+    }, 0);
     return () => window.clearTimeout(id);
-  }, [onUpload]);
+  }, []);
   const newestCreated = p.rows.find((r) => r.createdFresh) ?? null;
 
   const langName = React.useMemo(() => {
@@ -468,6 +477,8 @@ export function CvList(props: CvListProps) {
           usable={p.ai.enabled && p.ai.quotaLeft > 0 && !p.ai.paused}
           paused={!!p.ai.paused}
           consented={p.ai.consented}
+          step={createStep}
+          onStep={setCreateStep}
         />
       )}
       <TranslateDialog

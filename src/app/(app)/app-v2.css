@@ -3299,3 +3299,7 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-ai-cost:focus-visible { box-shadow: 0 0 0 2px var(--v2-brand); }
 .soji-app[data-ui="v2"] .v2-ai-block { display: flex; flex-direction: column; gap: 12px; }
 .soji-app[data-ui="v2"] .v2-ai-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.soji-app[data-ui="v2"] .v2-ai-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 64px; padding: 14px 16px; text-align: left; color: var(--v2-fg); background: var(--v2-surface); border: 1px solid var(--v2-border-strong); border-radius: var(--v2-r-md); cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease; }
+.soji-app[data-ui="v2"] .v2-ai-choice:hover { background: var(--v2-layer-hover, var(--v2-surface-2)); }
+.soji-app[data-ui="v2"] .v2-ai-choice:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-ai-choice svg { width: 18px; height: 18px; color: var(--v2-brand-text); }

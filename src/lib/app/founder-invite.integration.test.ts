@@ -20,7 +20,7 @@ const run = randomUUID().slice(0, 6);
 const pause = () => new Promise((r) => setTimeout(r, Math.floor(Math.random() * 15)));
 
 function fakeStripe(paidEnd: number) {
-  const sub = { id: `sub_${randomUUID().slice(0, 8)}`, status: "active", cancel_at_period_end: false, cancel_at: null as number | null, trial_end: null as number | null, metadata: {} as Record<string, string>, items: { data: [{ current_period_end: paidEnd, price: { recurring: { interval: "month" } } }] } };
+  const sub = { id: `sub_${randomUUID().slice(0, 8)}`, status: "active", cancel_at_period_end: false, cancel_at: null as number | null, trial_end: null as number | null, metadata: {} as Record<string, string>, items: { data: [{ current_period_end: paidEnd, current_period_start: paidEnd - 30 * DAY, price: { recurring: { interval: "month" } } }] } };
   const seen = new Map<string, string>();
   const calls: { key?: string; body: Record<string, unknown>; replay: boolean }[] = [];
   let fail = 0;
@@ -63,6 +63,7 @@ function fakeStripe(paidEnd: number) {
   const renew = () => {
     const end = Math.max(sub.trial_end ?? 0, sub.items.data[0].current_period_end);
     Object.assign(sub, { trial_end: null, status: "active" });
+    sub.items.data[0].current_period_start = end;
     sub.items.data[0].current_period_end = end + 30 * DAY;
     return end + 30 * DAY;
   };
@@ -315,5 +316,43 @@ describe.skipIf(!enabled)("Founder free month × invite days (APP-555 r3)", () =
     await expect(y.push(r2.id)).rejects.toThrow("stripe down");
     y.f.sub.status = "canceled";
     expect(await reconcilePendingExtensions(y.f.client as never, later)).toMatchObject({ voided: 1 });
+  });
+
+  it("R4-M1: Stripe took the invite days, the answer was lost, then it renewed: the retry marks the row APPLIED and adds nothing", async () => {
+    const x = await founder("settled", P);
+    const ref = await x.invite();
+    x.f.failAfterNext();
+    await expect(x.push(ref.id)).rejects.toThrow("lost answer");
+    expect(x.f.sub.trial_end).toBe(P + 7 * DAY);
+    const newEnd = x.f.renew(); // the period that ended already carried the 7 days
+    const calls = x.f.calls.length;
+    await x.push(ref.id);
+    expect(x.f.calls.length).toBe(calls);
+    expect(ext.currentEnd(x.f.sub)).toBe(newEnd);
+    const row = await prisma.subscriptionExtension.findUniqueOrThrow({ where: { kind_ref: { kind: "INVITE", ref: ref.id } } });
+    expect([row.status, row.paidEnd.getTime() / 1000]).toEqual(["APPLIED", P]);
+  });
+
+  it("R4-M2: the daily pass never rewards an invite held back by the monthly limit, and keeps an earlier rewardedAt", async () => {
+    const { reconcilePendingExtensions } = await import("./extension-reconcile");
+    const later = new Date(Date.now() + 2 * 3_600_000);
+    const x = await founder("limit", P);
+    const held = await x.invite();
+    x.f.failNext();
+    await expect(x.push(held.id)).rejects.toThrow("stripe down");
+    await prisma.proReferral.update({ where: { id: held.id }, data: { status: "DEFERRED", reason: "monthly_limit", rewardedAt: null, days: null } });
+    const kept = await x.invite();
+    const rewardedAt = new Date("2026-12-01T10:00:00Z");
+    await prisma.proReferral.update({ where: { id: kept.id }, data: { rewardedAt } });
+    x.f.failNext();
+    await expect(x.push(kept.id)).rejects.toThrow("stripe down");
+    expect(await reconcilePendingExtensions(x.f.client as never, later)).toMatchObject({ checked: 2, applied: 1, voided: 1, failed: 0 });
+    expect(await prisma.proReferral.findUniqueOrThrow({ where: { id: held.id } })).toMatchObject({ status: "DEFERRED", reason: "monthly_limit", rewardedAt: null });
+    expect((await prisma.proReferral.findUniqueOrThrow({ where: { id: kept.id } })).rewardedAt?.toISOString()).toBe(rewardedAt.toISOString());
+    expect(x.f.sub.trial_end).toBe(P + 7 * DAY);
+    expect((await prisma.subscriptionExtension.findUniqueOrThrow({ where: { kind_ref: { kind: "INVITE", ref: held.id } } })).status).toBe("VOID");
+    // Rewarded later after all (next month): the VOID row counts again, once.
+    await x.push(held.id);
+    expect(x.f.sub.trial_end).toBe(P + 14 * DAY);
   });
 });

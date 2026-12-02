@@ -20,8 +20,10 @@ export async function reconcilePendingExtensions(stripe: ExtStripe | null, now =
   // Rejected invites and released seats first, so a re-driven row never counts days that are about to be voided.
   for (const row of rows) {
     if (row.kind === "INVITE") {
-      const ref = await appDb().proReferral.findUnique({ where: { id: row.ref }, select: { status: true } });
-      if (ref && ref.status !== "REJECTED") continue;
+      // R4-M2: only invites given as renewal days, or held back after a Stripe error, are re-driven. Anything else (rejected,
+      // held by the monthly limit, still pending) is not earned now: VOID (it counts again if the invite is rewarded later).
+      const ref = await appDb().proReferral.findUnique({ where: { id: row.ref }, select: { status: true, reason: true } });
+      if (ref && ((ref.status === "REWARDED" && ref.reason === "renewal") || (ref.status === "DEFERRED" && ref.reason === "stripe_error"))) continue;
     } else {
       const seat = await appDb().proWaitlist.findUnique({ where: { id: row.ref }, select: { forfeitedAt: true } });
       if (seat && !seat.forfeitedAt) continue;
@@ -46,16 +48,13 @@ export async function reconcilePendingExtensions(stripe: ExtStripe | null, now =
         continue;
       }
       if (row.kind === "INVITE") {
-        const ref = await appDb().proReferral.findUnique({ where: { id: row.ref }, select: { status: true } });
-        if (!ref || ref.status === "REJECTED") {
-          await voidExtension(row.id);
-          out.voided++;
-          continue;
-        }
         const done = await addExtension(stripe, { id: row.subscriptionId, accountId: row.accountId }, { kind: "INVITE", ref: row.ref, seconds: () => row.seconds }, now);
+        const days = Math.round(row.seconds / 86_400);
+        // Already rewarded: keep its original rewardedAt. Held back after a Stripe error: rewarded now.
+        await appDb().proReferral.updateMany({ where: { id: row.ref, status: "REWARDED", reason: "renewal" }, data: { days, renewalTargetAt: new Date(done.target * 1000) } });
         await appDb().proReferral.updateMany({
-          where: { id: row.ref, status: { in: ["DEFERRED", "PENDING", "REWARDED"] } },
-          data: { status: "REWARDED", reason: "renewal", rewardedAt: now, days: Math.round(row.seconds / 86_400), renewalTargetAt: new Date(done.target * 1000) },
+          where: { id: row.ref, status: "DEFERRED", reason: "stripe_error" },
+          data: { status: "REWARDED", reason: "renewal", rewardedAt: now, days, renewalTargetAt: new Date(done.target * 1000) },
         });
       } else {
         const seat = await appDb().proWaitlist.findUnique({ where: { id: row.ref }, select: { forfeitedAt: true, bonusPaidUntil: true } });

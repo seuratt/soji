@@ -25,7 +25,7 @@ import { appDb, usingAppPostgres } from "./db";
 export type ExtKind = "BONUS" | "INVITE";
 export type ExtStatus = "PENDING" | "APPLIED" | "VOID";
 export type ExtRow = { id: string; kind: string; ref: string; paidEnd: Date; seconds: number; appliedAt: Date; removedAt: Date | null; status?: string; subscriptionId?: string; accountId?: string };
-type SubShape = { id: string; status?: string; trial_end?: number | null; current_period_end?: number | null; cancel_at?: number | null; items?: { data?: { current_period_end?: number | null }[] } };
+type SubShape = { id: string; status?: string; trial_end?: number | null; current_period_end?: number | null; cancel_at?: number | null; items?: { data?: { current_period_end?: number | null; current_period_start?: number | null }[] } };
 type UpdateParams = { trial_end?: number; proration_behavior?: "none"; metadata?: Record<string, string>; cancel_at?: number };
 export type ExtStripe = {
   subscriptions: {
@@ -192,9 +192,24 @@ export async function addExtension(
     const rows = (await tx.subscriptionExtension.findMany({ where: { subscriptionId: sub.id } })) as ExtRow[];
     const c = currentCycle(liveSub, rows, now);
     const known = rows.find((r) => r.kind === ext.kind && r.ref === ext.ref);
+    if (known?.status === "VOID") {
+      // Made VOID by the daily pass (e.g. an invite held back) and now earned after all: counts again, in the current cycle.
+      const revived = await tx.subscriptionExtension.update({ where: { id: known.id }, data: { status: "PENDING", paidEnd: new Date(c.paidEnd * 1000), appliedAt: new Date() } });
+      return { row: revived as ExtRow, fresh: true };
+    }
     if (known) {
       if (known.status === "PENDING" && !known.removedAt && secondsOf(known.paidEnd) !== c.paidEnd) {
-        // R3-I2: left from an earlier cycle; its days now come after the current paid end.
+        // R4-M1: the period that just ended may already have included it (Stripe took the write, the answer was lost, then
+        // renewed): its paid end + the APPLIED days of that cycle + this row's days = where the new period started. Then it was
+        // applied; nothing more to do.
+        const oldEnd = secondsOf(known.paidEnd);
+        const applied = rows.filter((r) => live(r) && r.status === "APPLIED" && secondsOf(r.paidEnd) === oldEnd).reduce((n, r) => n + r.seconds, 0);
+        const started = liveSub.items?.data?.[0]?.current_period_start ?? null;
+        if (started != null && Math.abs(started - (oldEnd + applied + known.seconds)) <= SLACK) {
+          const done = await tx.subscriptionExtension.update({ where: { id: known.id }, data: { status: "APPLIED" } });
+          return { row: done as ExtRow, fresh: false, settled: true };
+        }
+        // R3-I2: left from an earlier cycle and never applied; its days now come after the current paid end.
         const moved = await tx.subscriptionExtension.update({ where: { id: known.id }, data: { paidEnd: new Date(c.paidEnd * 1000), appliedAt: new Date() } });
         return { row: moved as ExtRow, fresh: false };
       }
@@ -206,6 +221,7 @@ export async function addExtension(
     return { row: row as ExtRow, fresh: true };
   });
   const { row } = rec;
+  if ("settled" in rec && rec.settled) return { state: "already", target: currentEnd(liveSub)!, paidEnd: secondsOf(row.paidEnd), seconds: row.seconds };
   if (row.status === "VOID") return { state: "void", target: currentEnd(liveSub)!, paidEnd: secondsOf(row.paidEnd), seconds: row.seconds };
   if (row.removedAt) throw new Error("extension was removed");
   const target = await writeDerived(stripe, sub.id, secondsOf(row.paidEnd), row.status === "APPLIED" ? null : `soji-ext-${row.id}`, ext.metadata);

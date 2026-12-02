@@ -15,6 +15,15 @@ export const BF_END = new Date("2026-12-01T00:00:00Z");
 export const bfOn = (now: Date = new Date()) => now.getTime() < BF_END.getTime();
 
 /**
+ * D1 (Pedro, 01/12, APP-555): every sign-up saved until the deadline is honoured in group 1, even past its 50 seats.
+ * Decided by the first consent date (consentAt), which signing up again never moves (F1).
+ */
+export const honoursGroup1 = (consentAt: Date) => bfOn(consentAt);
+
+/** After the deadline group 1 is closed to newcomers: the public counter shows it as closed, with the saved seats honoured. */
+export const group1Closed = (now: Date = new Date()) => !bfOn(now);
+
+/**
  * Position a newly confirmed seat takes, from the seats already given and when the person signed up (consentAt).
  * Signed up before the deadline: the next seat, so group 1 while it has room (even if they confirm the e-mail after
  * midnight). Signed up after it: never group 1, so at least the first seat of group 2.

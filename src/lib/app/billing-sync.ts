@@ -190,6 +190,12 @@ export async function handleAppInvoice(inv: Stripe.Invoice, paid: boolean, sourc
       if (!paid && inv.attempt_count <= 1) await tell(acc, "failed", null);
     }
     await recordInvoiceState(acc.id, inv as unknown as InvoiceShape, paid, sourceAt);
+    // APP-555 (D4/D5): the group-1 free month, on the first paid invoice only.
+    if (paid && inv.billing_reason === "subscription_create") {
+      const { applyFounderBonus } = await import("./founder-bonus");
+      const bonus = await applyFounderBonus(inv, sub, stripe, acc, sourceAt);
+      if ("applied" in bonus) sub = bonus.sub;
+    }
   }
   // The subscription was just read from Stripe: it is the freshest state there is.
   await syncSubscription(sub, undefined, new Date());

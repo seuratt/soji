@@ -23,6 +23,8 @@ type Copy = {
   linkSent: string;
   rate: string;
   error: string;
+  /** APP-555 (D4/D5): the group-1 Black Friday free month, on the plan page and in Stripe Checkout. */
+  bonus: { plan: string; applied: string; checkoutMonth: string; checkoutYear: string };
   linkMail: { subject: string; body: string; ignore: string; button: string };
   linkPage: { title: string; pending: string; cta: string; linked: string; expired: string; invalid: string; back: string };
 };
@@ -46,6 +48,12 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     linkSent: "If that e-mail holds a seat, it got a link. Open it to move the seat to this account.",
     rate: "Too many tries. Try again in an hour.",
     error: "Something went wrong. Try again.",
+    bonus: {
+      plan: "You saved your seat by 30 November: you pay the 1st month and the 2nd is on us. On the yearly plan, your year lasts 13 months. Applied automatically, no codes.",
+      applied: "Your founder free month is applied.",
+      checkoutMonth: "Founder group 1: you pay the 1st month today and the 2nd is on us. It is applied automatically after this payment.",
+      checkoutYear: "Founder group 1: your year lasts 13 months. You pay the year today and the renewal moves one month later, automatically after this payment.",
+    },
     linkMail: {
       subject: "Link your SOJI founder seat to your account",
       body: "Someone signed in to SOJI as {account} asked to use the founder seat of this e-mail. If that was you, open the link and press the button.",
@@ -80,6 +88,12 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     linkSent: "Se esse e-mail tiver um lugar, recebeu um link. Abre-o para passares o lugar para esta conta.",
     rate: "Demasiadas tentativas. Tenta daqui a uma hora.",
     error: "Algo correu mal. Tenta outra vez.",
+    bonus: {
+      plan: "Guardaste o lugar até 30 de novembro: pagas o 1.º mês e o 2.º é por nossa conta. No plano anual, o teu ano dura 13 meses. É aplicado automaticamente, sem códigos.",
+      applied: "O teu mês grátis de fundador já está aplicado.",
+      checkoutMonth: "Fundador do grupo 1: pagas hoje o 1.º mês e o 2.º é por nossa conta. É aplicado automaticamente depois deste pagamento.",
+      checkoutYear: "Fundador do grupo 1: o teu ano dura 13 meses. Pagas hoje o ano e a renovação passa um mês para a frente, automaticamente depois deste pagamento.",
+    },
     linkMail: {
       subject: "Liga o teu lugar de fundador SOJI à tua conta",
       body: "Alguém com sessão iniciada no SOJI como {account} pediu para usar o lugar de fundador deste e-mail. Se foste tu, abre o link e carrega no botão.",
@@ -114,6 +128,12 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     linkSent: "Si ese correo tiene plaza, ha recibido un enlace. Ábrelo para pasar la plaza a esta cuenta.",
     rate: "Demasiados intentos. Prueba dentro de una hora.",
     error: "Algo ha fallado. Inténtalo de nuevo.",
+    bonus: {
+      plan: "Reservaste tu plaza hasta el 30 de noviembre: pagas el 1.er mes y el 2.º corre de nuestra cuenta. En el plan anual, tu año dura 13 meses. Se aplica automáticamente, sin códigos.",
+      applied: "Tu mes gratis de fundador ya está aplicado.",
+      checkoutMonth: "Fundador del grupo 1: pagas hoy el 1.er mes y el 2.º corre de nuestra cuenta. Se aplica automáticamente después de este pago.",
+      checkoutYear: "Fundador del grupo 1: tu año dura 13 meses. Pagas hoy el año y la renovación se mueve un mes, automáticamente después de este pago.",
+    },
     linkMail: {
       subject: "Vincula tu plaza de fundador SOJI a tu cuenta",
       body: "Alguien con sesión iniciada en SOJI como {account} ha pedido usar la plaza de fundador de este correo. Si has sido tú, abre el enlace y pulsa el botón.",

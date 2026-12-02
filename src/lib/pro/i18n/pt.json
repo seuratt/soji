@@ -22,6 +22,7 @@
   "signIn": "Já tens conta?",
   "signInLink": "Entrar",
   "seatsFew": "{total} lugares de fundador a {price}/mês para sempre",
+  "group1Closed": "Grupo 1 fechado · lugares guardados até 30/11 honrados",
   "assure": "7 dias grátis no lançamento, sem cartão · Cancelas quando quiseres"
  },
  "why": {
@@ -266,7 +267,7 @@
   "eyebrow": "Preço",
   "title": "Começa grátis.",
   "titleSerif": "Fica com o preço de fundador.",
-  "lead": "Os primeiros 50 pagam 19 € por mês para sempre, enquanto mantiverem a subscrição. Os 50 seguintes pagam 24 €. Depois disso, o preço é 29 €.",
+  "lead": "O grupo 1 (todos os lugares guardados até 30 de novembro) paga 19 € por mês para sempre, enquanto mantiver a subscrição. O grupo 2, com 50 lugares, paga 24 €. Depois disso, o preço é 29 €.",
   "monthly": "Mensal",
   "yearly": "Anual",
   "yearlyNote": "2 meses grátis",
@@ -324,15 +325,15 @@
    },
    {
     "q": "O que quer dizer “para sempre”?",
-    "a": "As primeiras 50 pessoas que confirmarem o email pagam 19 € por mês ou 190 € por ano enquanto a subscrição se mantiver ativa. Se cancelares e voltares mais tarde, pagas o preço desse momento."
+    "a": "Quem guardou o lugar até 30 de novembro está no grupo 1 e paga 19 € por mês ou 190 € por ano enquanto a subscrição se mantiver ativa. Se cancelares e voltares mais tarde, pagas o preço desse momento."
    },
    {
     "q": "Pago alguma coisa para entrar na lista?",
     "a": "Não. Deixas o email e confirmas. No lançamento recebes um link para começar os 7 dias grátis e depois escolhes mensal ou anual."
    },
    {
-    "q": "O que acontece depois dos 50 lugares de fundador?",
-    "a": "Um segundo grupo de 50 paga 24 € por mês ou 240 € por ano, com a mesma regra. Depois disso, o SOJI Pro custa 29 € por mês ou 290 € por ano."
+    "q": "O que acontece agora que o grupo 1 fechou?",
+    "a": "O grupo 2 tem 50 lugares a 24 € por mês ou 240 € por ano, com a mesma regra. Depois disso, o SOJI Pro custa 29 € por mês ou 290 € por ano."
    },
    {
     "q": "Porque é que algumas vagas aparecem primeiro no SOJI Pro?",
@@ -427,6 +428,7 @@
   "ignore": "O link funciona durante 72 horas. Se não pediste isto, ignora este email e nada acontece.",
   "alreadySubject": "Já estás na lista do SOJI Pro",
   "alreadySeat": "Já tens o lugar {seat} de {total}, a {price} por mês enquanto mantiveres a subscrição.",
+  "alreadySeatHonoured": "Já tens o lugar {seat} do grupo 1 de fundadores, a {price} por mês enquanto mantiveres a subscrição.",
   "alreadyList": "Já estás na lista de lançamento do SOJI Pro.",
   "alreadyNext": "Enviamos-te um email quando o SOJI Pro abrir, com o link para começares os 7 dias grátis."
  },
@@ -437,6 +439,7 @@
   "button": "Confirmar o meu lugar",
   "confirmedTitle": "O teu lugar está guardado",
   "seat": "Lugar {seat} de {total} · {price} por mês enquanto mantiveres a subscrição.",
+  "seatHonoured": "Lugar {seat} do grupo 1 de fundadores · {price} por mês enquanto mantiveres a subscrição.",
   "list": "Os grupos de fundadores estão cheios. Estás na lista de lançamento com o preço normal.",
   "next": "Enviamos-te um email quando o SOJI Pro abrir, com o link para começares os 7 dias grátis.",
   "expiredTitle": "Este link expirou",

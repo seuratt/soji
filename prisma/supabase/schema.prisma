@@ -1066,6 +1066,10 @@ model ProWaitlist {
   linkTokenHash String? @unique @db.VarChar(64)
   linkTokenAt DateTime? @db.Timestamptz(3)
   linkAccountId String? @db.VarChar(191)
+  /// APP-555 · who confirmed the seat when it was not the person by e-mail: "admin-bf" = admin merge of pending sign-ups (D2).
+  confirmedBy String? @db.VarChar(16)
+  /// APP-555 · when the group-1 Black Friday free month was applied to the Stripe subscription (once per row).
+  bonusAppliedAt DateTime? @db.Timestamptz(3)
   createdAt   DateTime @db.Timestamptz(3)  @default(now())
 
   @@unique([wave, seat])

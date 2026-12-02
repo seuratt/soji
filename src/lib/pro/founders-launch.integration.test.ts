@@ -1,0 +1,228 @@
+import { randomUUID } from "node:crypto";
+import type Stripe from "stripe";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { prisma } from "@/lib/prisma";
+
+/**
+ * APP-555 founders launch against a throwaway local MySQL (real named lock, real unique (wave, seat)):
+ *   SOJI_APP555_MYSQL_TEST=1 APP_DB=mysql DATABASE_URL=mysql://root@127.0.0.1:<port>/soji_app555_test vitest run <this file>
+ * No e-mail leaves (the mailer is mocked), no DNS (a fake resolver), no Stripe (a fake client; the real sandbox is in
+ * founder-bonus.sandbox.integration.test.ts).
+ */
+const mail = vi.hoisted(() => ({ sent: [] as { to: string; text: string }[] }));
+vi.mock("@/lib/mailer", () => ({ sendMailStrict: vi.fn(async (m: { to: string; text: string }) => void mail.sent.push(m)) }));
+vi.mock("@/lib/mail/transactional", () => ({ providerFromEnv: () => "dev", sendTransactional: vi.fn(async () => ({ ok: true })) }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: (f: unknown) => f }));
+
+const enabled = process.env.SOJI_APP555_MYSQL_TEST === "1";
+const BEFORE = new Date("2026-11-30T20:00:00Z");
+const AFTER = new Date("2026-12-02T09:00:00Z");
+const run = randomUUID().slice(0, 6);
+const email = (k: string) => `app555-${k}-${run}@example.test`;
+const secretOf = (to: string) => {
+  const m = [...mail.sent].reverse().find((x) => x.to === to)?.text.match(/\/pro\/confirm\/([a-f0-9]{64})/);
+  if (!m) throw new Error(`no link for ${to}`);
+  return m[1];
+};
+
+describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
+  let w: typeof import("./waitlist");
+  let merge: typeof import("./merge-pending");
+  let idle: typeof import("./idle-seats");
+  let launch: typeof import("./launch-mail");
+  let bonus: typeof import("@/lib/app/founder-bonus");
+  let audit: typeof import("@/lib/admin/app-audit");
+
+  const seat = (k: string) => prisma.proWaitlist.findUniqueOrThrow({ where: { email: email(k) } });
+  const pending = (k: string, consentAt: Date) =>
+    prisma.proWaitlist.create({ data: { email: email(k), locale: "pt", tokenHash: randomUUID().replace(/-/g, "").padEnd(64, "0"), tokenAt: consentAt, consentAt, createdAt: consentAt } });
+
+  beforeAll(async () => {
+    const url = new URL(process.env.DATABASE_URL ?? "");
+    if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/soji_app555_test" || process.env.APP_DB !== "mysql") {
+      throw new Error("Use the throwaway local soji_app555_test database");
+    }
+    w = await import("./waitlist");
+    merge = await import("./merge-pending");
+    idle = await import("./idle-seats");
+    launch = await import("./launch-mail");
+    bonus = await import("@/lib/app/founder-bonus");
+    audit = await import("@/lib/admin/app-audit");
+    await prisma.proWaitlist.deleteMany({});
+    await prisma.appSetting.deleteMany({ where: { key: { in: [merge.MERGE_PREVIEW_KEY, bonus.BONUS_COUPON_KEY, bonus.BONUS_MONTHLY_KEY] } } });
+    // Group 1 already full with 50 seats confirmed by e-mail before the deadline.
+    await prisma.proWaitlist.createMany({
+      data: Array.from({ length: 50 }, (_, i) => ({
+        email: email(`g1-${i + 1}`), locale: "pt", tokenHash: `${run}${String(i).padStart(4, "0")}`.padEnd(64, "a"), tokenAt: BEFORE, consentAt: BEFORE,
+        confirmedAt: BEFORE, wave: 1, seat: i + 1,
+      })),
+    });
+  });
+
+  afterAll(async () => {
+    if (!enabled) return;
+    await prisma.proWaitlist.deleteMany({ where: { email: { contains: `-${run}@` } } });
+    await prisma.academyLearner.deleteMany({ where: { email: { contains: `-${run}@` } } });
+    await prisma.adminAccessLog.deleteMany({ where: { accountId: "pro-waitlist" } });
+  });
+
+  beforeEach(() => vi.unstubAllEnvs());
+
+  it("F1: signing up again after the deadline keeps the first consent date, and the seat lands in group 1 (past 50, D1)", async () => {
+    await w.joinWaitlist({ email: email("f1"), locale: "pt", source: "hero", now: BEFORE });
+    const first = await seat("f1");
+    await w.joinWaitlist({ email: email("f1"), locale: "pt", source: "hero", now: AFTER });
+    const again = await seat("f1");
+    expect(again.consentAt.toISOString()).toBe(BEFORE.toISOString());
+    expect(again.tokenHash).not.toBe(first.tokenHash);
+    expect(again.tokenAt.toISOString()).toBe(AFTER.toISOString());
+    expect(await w.confirmToken(secretOf(email("f1")), AFTER)).toEqual({ state: "confirmed", wave: 1, seat: 51 });
+    expect(await w.seatsGiven()).toBe(50);
+  });
+
+  it("D3: a sign-up after the deadline starts group 2 at seat 1 even with group 1 past 50; group 1 keeps growing for older sign-ups", async () => {
+    await w.joinWaitlist({ email: email("late1"), locale: "en", source: "hero", now: AFTER });
+    expect(await w.confirmToken(secretOf(email("late1")), AFTER)).toEqual({ state: "confirmed", wave: 2, seat: 1 });
+    await w.joinWaitlist({ email: email("old2"), locale: "pt", source: "hero", now: BEFORE });
+    expect(await w.confirmToken(secretOf(email("old2")), AFTER)).toEqual({ state: "confirmed", wave: 1, seat: 52 });
+    expect(await w.seatsGiven()).toBe(51);
+    expect((await w.waitlistState(AFTER))).toMatchObject({ wave: 2, taken: 1, left: 49 });
+  });
+
+  it("eight confirmations at once get eight different, consecutive seats (lock held until commit)", async () => {
+    const keys = Array.from({ length: 8 }, (_, i) => `burst${i}`);
+    for (const k of keys) await w.joinWaitlist({ email: email(k), locale: "pt", source: "hero", now: BEFORE });
+    const results = await Promise.all(keys.map((k) => w.confirmToken(secretOf(email(k)), AFTER)));
+    const seats = results.map((r) => (r.state === "confirmed" ? r.seat : null)).sort((a, b) => a! - b!);
+    expect(new Set(seats).size).toBe(8);
+    expect(seats[7]! - seats[0]!).toBe(7);
+    await prisma.proWaitlist.deleteMany({ where: { email: { in: keys.map(email) } } });
+  });
+
+  it("Juntar pendentes: dry run with a fake resolver, then only clean rows are placed, admin-bf, audited, under the lock", async () => {
+    await pending("m-ok1", new Date(BEFORE.getTime() - 60_000));
+    await pending("m-ok2", BEFORE);
+    await prisma.proWaitlist.create({ data: { email: `app555-typo-${run}@gmial.com`, locale: "pt", tokenHash: `typo${run}`.padEnd(64, "b"), tokenAt: BEFORE, consentAt: BEFORE } });
+    await prisma.proWaitlist.create({ data: { email: `app555-nomx-${run}@nomx.test`, locale: "pt", tokenHash: `nomx${run}`.padEnd(64, "c"), tokenAt: BEFORE, consentAt: BEFORE } });
+    await pending("m-late", AFTER);
+    await prisma.proWaitlist.create({ data: { email: `app555-late1+again-${run}@example.test`.replace(`+again-${run}`, `-${run}+again`), locale: "en", tokenHash: `dup${run}`.padEnd(64, "d"), tokenAt: AFTER, consentAt: AFTER } });
+    const looked: string[] = [];
+    const resolver = async (d: string) => (looked.push(d), d === "nomx.test" ? [] : [{ exchange: `mx.${d}` }]);
+    const preview = await merge.previewMerge("admin@example.test", resolver, AFTER);
+    expect(new Set(looked)).toEqual(new Set(["example.test", "gmial.com", "nomx.test"]));
+    const flags = Object.fromEntries(await Promise.all(preview.rows.map(async (r) => [(await prisma.proWaitlist.findUniqueOrThrow({ where: { id: r.id } })).email.replace(`-${run}`, ""), r.flags])));
+    expect(flags).toMatchObject({ "app555-m-ok1@example.test": [], "app555-m-ok2@example.test": [], "app555-typo@gmial.com": ["typo"], "app555-nomx@nomx.test": ["no_mx"], "app555-m-late@example.test": [] });
+    expect(Object.entries(flags).find(([k]) => k.includes("+again"))?.[1]).toEqual(["duplicate"]);
+    // Nothing changed yet.
+    expect((await seat("m-ok1")).confirmedAt).toBeNull();
+
+    // A normal confirmation racing with the merge never shares a seat (same lock, unique (wave, seat)).
+    await w.joinWaitlist({ email: email("race"), locale: "pt", source: "hero", now: BEFORE });
+    const now = new Date(AFTER.getTime() + 60_000);
+    const [result, raced] = await Promise.all([
+      merge.applyMerge(preview.at, (tx, summary) => audit.recordAppAdminAudit(tx, null, { targetId: "pro-waitlist", targetType: "FOUNDER_LIST", action: "FOUNDER_MERGE", field: summary, reason: "test" }), now),
+      w.confirmToken(secretOf(email("race")), now),
+    ]);
+    expect(result).toMatchObject({ state: "applied", group1: 2, group2: 1, launchList: 0, skipped: 3 });
+    expect(raced).toMatchObject({ state: "confirmed", wave: 1 });
+    const g1 = await prisma.proWaitlist.findMany({ where: { wave: 1, seat: { gt: 52 } }, orderBy: { seat: "asc" }, select: { email: true, seat: true, confirmedBy: true } });
+    expect(g1.map((r) => r.seat)).toEqual([53, 54, 55]);
+    expect(g1.filter((r) => r.confirmedBy === "admin-bf").map((r) => r.email).sort()).toEqual([email("m-ok1"), email("m-ok2")].sort());
+    expect(await seat("m-late")).toMatchObject({ wave: 2, seat: 2, confirmedBy: "admin-bf" });
+    expect((await prisma.proWaitlist.findFirstOrThrow({ where: { email: { startsWith: `app555-typo-${run}` } } })).confirmedAt).toBeNull();
+    expect((await prisma.proWaitlist.findFirstOrThrow({ where: { email: { startsWith: `app555-nomx-${run}` } } })).confirmedAt).toBeNull();
+    const log = await prisma.adminAccessLog.findFirstOrThrow({ where: { accountId: "pro-waitlist", action: "FOUNDER_MERGE" } });
+    expect(log.field).toBe("admin-bf g1=2 g2=1 list=0 skip=3");
+    // The preview is consumed: confirming it again changes nothing.
+    expect(await merge.applyMerge(preview.at, async () => {}, now)).toEqual({ state: "stale" });
+    expect(mail.sent.filter((m) => m.to.includes("m-ok"))).toHaveLength(0); // nothing was e-mailed
+  });
+
+  it("'não fui eu': the prepared leave link releases an admin-merged seat; its number is never reused", async () => {
+    const row = await seat("m-ok2");
+    const url = await launch.prepareLeaveLink(row.id);
+    const secret = url!.match(/confirm\/([a-f0-9]{64})$/)![1];
+    const before = await w.seatsGiven();
+    expect(await w.leaveWaitlist(secret)).toBe(true);
+    const gone = await prisma.proWaitlist.findUniqueOrThrow({ where: { id: row.id } });
+    expect(gone.email).toBe(`${w.REMOVED_PREFIX}${row.id}`);
+    expect(gone.forfeitedAt).not.toBeNull();
+    expect(gone.seat).toBe(row.seat);
+    expect(await w.seatsGiven()).toBe(before);
+  });
+
+  it("idle admin seats: nothing while off or before day 30; then only rows with no App sign-in since launch are released", async () => {
+    const launchAt = new Date("2026-12-10T00:00:00Z");
+    const day31 = new Date(launchAt.getTime() + 31 * 86_400_000);
+    expect(await idle.releaseIdleAdminSeats(day31, { on: false, launchAt })).toBeNull();
+    expect(await idle.releaseIdleAdminSeats(new Date(launchAt.getTime() + 29 * 86_400_000), { on: true, launchAt })).toBeNull();
+    const acc = await prisma.academyLearner.create({ data: { email: email("m-ok1"), name: "x", src: "app", createdAt: new Date("2026-12-01") } });
+    await prisma.academySession.create({ data: { learnerId: acc.id, tokenHash: `s${run}`.padEnd(64, "e"), lastSeenAt: new Date("2026-12-20") } });
+    const out = await idle.releaseIdleAdminSeats(day31, { on: true, launchAt });
+    expect(out).toEqual({ released: 1, checked: 2 });
+    expect((await seat("m-ok1")).forfeitedAt).toBeNull();
+    expect((await seat("m-late")).forfeitedAt?.toISOString()).toBe(day31.toISOString());
+  });
+
+  describe("free month on the first paid invoice (fake Stripe)", () => {
+    const calls: { id: string; params: Record<string, unknown>; key?: string }[] = [];
+    let fail = false;
+    const stripe = {
+      coupons: { retrieve: vi.fn(async () => ({ valid: true, percent_off: 100, duration: "once" })) },
+      subscriptions: {
+        update: vi.fn(async (id: string, params: Record<string, unknown>, opts?: { idempotencyKey?: string }) => {
+          if (fail) throw new Error("stripe down");
+          calls.push({ id, params, key: opts?.idempotencyKey });
+          return { id, status: params.trial_end ? "trialing" : "active" };
+        }),
+      },
+    } as unknown as Stripe;
+    const sub = (rowId: string, interval: "month" | "year", periodEnd = Date.UTC(2027, 0, 10) / 1000) =>
+      ({ id: `sub_${rowId}`, status: "active", cancel_at_period_end: false, metadata: { founderSeatId: rowId, group: "1" }, items: { data: [{ current_period_end: periodEnd, price: { recurring: { interval } } }] } }) as unknown as Stripe.Subscription;
+    const inv = (reason = "subscription_create") => ({ billing_reason: reason, status_transitions: { paid_at: Date.UTC(2026, 11, 10) / 1000 } }) as unknown as Stripe.Invoice;
+
+    it("monthly in coupon mode: coupon from the setting, applied once; a Stripe error releases the claim", async () => {
+      await prisma.appSetting.upsert({ where: { key: bonus.BONUS_COUPON_KEY }, create: { key: bonus.BONUS_COUPON_KEY, value: "coupon_fake_test" }, update: { value: "coupon_fake_test" } });
+      await prisma.appSetting.upsert({ where: { key: bonus.BONUS_MONTHLY_KEY }, create: { key: bonus.BONUS_MONTHLY_KEY, value: "coupon" }, update: { value: "coupon" } });
+      const row = await seat("f1");
+      const acc = { id: "acc-f1", email: email("f1"), founderWindowEndsAt: null };
+      fail = true;
+      await expect(bonus.applyFounderBonus(inv(), sub(row.id, "month"), stripe, acc)).rejects.toThrow("stripe down");
+      expect((await seat("f1")).bonusAppliedAt).toBeNull();
+      fail = false;
+      expect(await bonus.applyFounderBonus(inv("subscription_cycle"), sub(row.id, "month"), stripe, acc)).toEqual({ skip: "not_first_invoice" });
+      const out = await bonus.applyFounderBonus(inv(), sub(row.id, "month"), stripe, acc);
+      expect("applied" in out && out.applied).toBe("coupon");
+      expect(calls.at(-1)).toMatchObject({ id: `sub_${row.id}`, params: { discounts: [{ coupon: "coupon_fake_test" }] } });
+      expect((await seat("f1")).bonusAppliedAt).not.toBeNull();
+      expect(await bonus.applyFounderBonus(inv(), sub(row.id, "month"), stripe, acc)).toEqual({ skip: "already" });
+      expect(calls.filter((c) => c.id === `sub_${row.id}`)).toHaveLength(1);
+    });
+
+    it("monthly by default: no coupon needed, the next charge moves one month later", async () => {
+      await prisma.appSetting.deleteMany({ where: { key: { in: [bonus.BONUS_MONTHLY_KEY, bonus.BONUS_COUPON_KEY] } } });
+      await w.joinWaitlist({ email: email("m-default"), locale: "pt", source: "hero", now: BEFORE });
+      await w.confirmToken(secretOf(email("m-default")), AFTER);
+      const row = await seat("m-default");
+      const out = await bonus.applyFounderBonus(inv(), sub(row.id, "month", Date.UTC(2027, 0, 31) / 1000), stripe, { id: "acc-md", email: email("m-default"), founderWindowEndsAt: null });
+      expect("applied" in out && out.applied).toBe("extend");
+      expect(calls.at(-1)?.params).toMatchObject({ trial_end: Date.UTC(2027, 1, 28) / 1000, proration_behavior: "none", metadata: { founderBonus: "month" } });
+    });
+
+    it("yearly, account with another e-mail linked to the row: renewal moved one month, no proration", async () => {
+      const row = await seat("old2");
+      const acc = await prisma.academyLearner.create({ data: { email: email("other-mail"), name: "y", src: "app" } });
+      await prisma.proWaitlist.update({ where: { id: row.id }, data: { accountId: acc.id } });
+      const out = await bonus.applyFounderBonus(inv(), sub(row.id, "year", Date.UTC(2027, 11, 10) / 1000), stripe, { id: acc.id, email: acc.email, founderWindowEndsAt: null });
+      expect("applied" in out && out.applied).toBe("extend");
+      expect(calls.at(-1)?.params).toMatchObject({ trial_end: Date.UTC(2028, 0, 10) / 1000, proration_behavior: "none" });
+    });
+
+    it("no bonus: group 2, paid after the window, admin row released", async () => {
+      const g2 = await seat("late1");
+      expect(await bonus.applyFounderBonus(inv(), sub(g2.id, "month"), stripe, { id: "x", email: email("late1"), founderWindowEndsAt: null })).toEqual({ skip: "not_eligible" });
+      const r = await seat("m-ok1");
+      expect(await bonus.applyFounderBonus(inv(), sub(r.id, "month"), stripe, { id: "y", email: email("m-ok1"), founderWindowEndsAt: new Date(Date.UTC(2026, 11, 9)) })).toEqual({ skip: "after_window" });
+    });
+  });
+});

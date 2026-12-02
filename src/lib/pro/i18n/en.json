@@ -22,6 +22,7 @@
   "signIn": "Already have an account?",
   "signInLink": "Sign in",
   "seatsFew": "{total} founder seats at {price}/month for life",
+  "group1Closed": "Group 1 closed · seats saved until 30/11 honoured",
   "assure": "7 free days at launch, no card · Cancel anytime"
  },
  "why": {
@@ -266,7 +267,7 @@
   "eyebrow": "Price",
   "title": "Start free.",
   "titleSerif": "Keep the founder price.",
-  "lead": "The first 50 pay €19 a month for life, as long as they stay subscribed. The next 50 pay €24. After that the price is €29.",
+  "lead": "Group 1 (every seat saved until 30 November) pays €19 a month for life, as long as they stay subscribed. Group 2, 50 seats, pays €24. After that the price is €29.",
   "monthly": "Monthly",
   "yearly": "Yearly",
   "yearlyNote": "2 months free",
@@ -324,15 +325,15 @@
    },
    {
     "q": "What does “for life” mean?",
-    "a": "The first 50 people who confirm their e-mail pay €19 a month or €190 a year for as long as their subscription stays active. If you cancel and come back later, you pay the price of that moment."
+    "a": "Everyone who saved a seat until 30 November is in group 1 and pays €19 a month or €190 a year for as long as their subscription stays active. If you cancel and come back later, you pay the price of that moment."
    },
    {
     "q": "Do I pay anything to join the list?",
     "a": "No. You leave your e-mail and confirm it. At launch you get a link to start the 7 free days and then choose monthly or yearly."
    },
    {
-    "q": "What happens after the 50 founder seats?",
-    "a": "A second group of 50 pays €24 a month or €240 a year, with the same rule. After that SOJI Pro costs €29 a month or €290 a year."
+    "q": "What happens now that group 1 is closed?",
+    "a": "Group 2 has 50 seats at €24 a month or €240 a year, with the same rule. After that SOJI Pro costs €29 a month or €290 a year."
    },
    {
     "q": "Why do some jobs show up in SOJI Pro first?",
@@ -427,6 +428,7 @@
   "ignore": "The link works for 72 hours. If you did not ask for this, ignore this e-mail and nothing happens.",
   "alreadySubject": "You are already on the SOJI Pro list",
   "alreadySeat": "You already have seat {seat} of {total}, at {price} a month for as long as you stay subscribed.",
+  "alreadySeatHonoured": "You already have seat {seat} in the founders' group 1, at {price} a month for as long as you stay subscribed.",
   "alreadyList": "You are already on the SOJI Pro launch list.",
   "alreadyNext": "We will e-mail you when SOJI Pro opens, with the link to start your 7 free days."
  },
@@ -437,6 +439,7 @@
   "button": "Confirm my seat",
   "confirmedTitle": "Your seat is saved",
   "seat": "Seat {seat} of {total} · {price} a month for as long as you stay subscribed.",
+  "seatHonoured": "Seat {seat} in the founders' group 1 · {price} a month for as long as you stay subscribed.",
   "list": "The founder groups are full. You are on the launch list at the normal price.",
   "next": "We will e-mail you when SOJI Pro opens, with the link to start your 7 free days.",
   "expiredTitle": "This link has expired",

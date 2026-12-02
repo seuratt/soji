@@ -1,0 +1,225 @@
+import { randomUUID } from "node:crypto";
+import Stripe from "stripe";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { MailMessage } from "@/lib/mail/transactional";
+import { prisma } from "@/lib/prisma";
+
+/**
+ * APP-555 (D4/D5) free month against the real Stripe sandbox (test key only, network, run on purpose):
+ *   set -a; . ./.env.stripe-test; set +a
+ *   SOJI_STRIPE_SANDBOX_TEST=1 APP_DB=mysql DATABASE_URL=mysql://root@127.0.0.1:<port>/soji_stripe_sandbox vitest run <this file>
+ * Prices come from scripts/stripe-sandbox-setup.ts. The test creates its own 100 %-off "once" coupon in test mode and deletes
+ * every Stripe object it made at the end.
+ */
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: (f: unknown) => f }));
+vi.mock("@/lib/mail/transactional", () => ({
+  providerFromEnv: () => "dev",
+  sendTransactional: vi.fn(async (_m: MailMessage) => ({ ok: true, provider: "dev", id: "local" })),
+}));
+
+const key = process.env.STRIPE_SECRET_KEY ?? "";
+const runIt = process.env.SOJI_STRIPE_SANDBOX_TEST === "1" && /^(sk|rk)_test_/.test(key);
+const DAY = 86_400;
+const BEFORE = new Date("2026-11-29T12:00:00Z");
+
+describe.skipIf(!runIt)("Founder free month in the Stripe sandbox (APP-555)", () => {
+  const run = randomUUID().slice(0, 8);
+  let stripe: Stripe;
+  let coupon: Stripe.Coupon;
+  const cleanup: (() => Promise<unknown>)[] = [];
+  let sync: typeof import("./billing-sync");
+  let bonus: typeof import("./founder-bonus");
+  const priceOf = async (k: string) => (await stripe.prices.list({ lookup_keys: [k] })).data[0]!;
+
+  /** Account + confirmed group-1 list row saved before the deadline (optionally under another e-mail, linked). */
+  const founder = async (name: string, opts: { otherEmail?: boolean; windowEndsAt?: Date } = {}) => {
+    const acc = await prisma.academyLearner.create({
+      data: { email: `sbx555-${name}-${run}@example.test`, name, src: "app", emailVerifiedAt: new Date(), founderWindowEndsAt: opts.windowEndsAt ?? null },
+    });
+    const row = await prisma.proWaitlist.create({
+      data: {
+        email: opts.otherEmail ? `sbx555-list-${name}-${run}@example.test` : acc.email, locale: "pt", tokenHash: randomUUID().replace(/-/g, "").padEnd(64, "0"),
+        tokenAt: BEFORE, consentAt: BEFORE, confirmedAt: BEFORE, wave: 1, seat: 900 + Math.floor(Math.random() * 99_000), confirmedBy: "admin-bf",
+        accountId: opts.otherEmail ? acc.id : null,
+      },
+    });
+    return { acc, row };
+  };
+  const subscribe = async (accountId: string, rowId: string, priceKey: string, clock?: string) => {
+    const customer = await stripe.customers.create({ email: `sbx555-${run}@example.test`, payment_method: "pm_card_visa", invoice_settings: { default_payment_method: "pm_card_visa" }, ...(clock ? { test_clock: clock } : {}) });
+    if (!clock) cleanup.push(() => stripe.customers.del(customer.id));
+    const sub = await stripe.subscriptions.create({
+      customer: customer.id, items: [{ price: (await priceOf(priceKey)).id }],
+      metadata: { kind: "app", accountId, founderSeatId: rowId, group: "1" },
+    });
+    if (!clock) cleanup.push(() => stripe.subscriptions.cancel(sub.id).catch(() => {}));
+    await prisma.academyLearner.update({ where: { id: accountId }, data: { stripeSubId: sub.id, stripeCustomerId: customer.id } });
+    const first = await stripe.invoices.retrieve(String(sub.latest_invoice));
+    return { customer, sub, first };
+  };
+  const mode = (value: "extend" | "coupon") =>
+    prisma.appSetting.upsert({ where: { key: bonus.BONUS_MONTHLY_KEY }, create: { key: bonus.BONUS_MONTHLY_KEY, value }, update: { value } });
+  const bonusAt = async (rowId: string) => (await prisma.proWaitlist.findUniqueOrThrow({ where: { id: rowId } })).bonusAppliedAt;
+  const nextInvoice = (subscription: string) => stripe.invoices.createPreview({ subscription });
+
+  beforeAll(async () => {
+    const url = new URL(process.env.DATABASE_URL ?? "");
+    if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/soji_stripe_sandbox" || process.env.APP_DB !== "mysql") throw new Error("Use the isolated soji_stripe_sandbox MySQL database");
+    if (!process.env.STRIPE_APP_PRODUCT) throw new Error("Set STRIPE_APP_PRODUCT to the sandbox product (scripts/stripe-sandbox-setup.ts)");
+    stripe = new Stripe(key);
+    coupon = await stripe.coupons.create({ percent_off: 100, duration: "once", name: `SOJI founder month (sandbox ${run})` });
+    cleanup.push(() => stripe.coupons.del(coupon.id));
+    vi.stubEnv("FOUNDER_BF_COUPON_ID", coupon.id);
+    sync = await import("./billing-sync");
+    bonus = await import("./founder-bonus");
+  }, 60_000);
+
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    for (const step of cleanup.reverse()) await step().catch(() => {});
+    await prisma.proWaitlist.deleteMany({ where: { email: { contains: `-${run}@` } } });
+  }, 120_000);
+
+  it("monthly (default): the next charge moves one month later, no coupon; a webhook retry changes nothing", async () => {
+    await mode("extend");
+    const { acc, row } = await founder("month-extend");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    const periodEnd = sub.items.data[0]!.current_period_end;
+    await sync.handleAppInvoice(first, true, new Date());
+    const applied = await bonusAt(row.id);
+    expect(applied).not.toBeNull();
+    const after = await stripe.subscriptions.retrieve(sub.id);
+    expect(after.status).toBe("trialing");
+    expect(after.trial_end).toBe(bonus.addMonth(periodEnd));
+    expect(after.discounts).toHaveLength(0);
+    const next = await nextInvoice(sub.id);
+    expect(next.amount_due).toBe(1900);
+    expect((await stripe.invoices.list({ subscription: sub.id, limit: 10 })).data.filter((i) => i.amount_paid > 0)).toHaveLength(1);
+    await sync.handleAppInvoice(first, true, new Date());
+    expect((await bonusAt(row.id))?.toISOString()).toBe(applied!.toISOString());
+    expect((await prisma.academyLearner.findUniqueOrThrow({ where: { id: acc.id } })).plan).toBe("ACTIVE");
+
+    // Switch to yearly in the 1st month (app flow, always_invoice): nothing is charged until the free month ends, then 190 €.
+    const yearly = await priceOf("soji_pro_founder1_year");
+    await stripe.subscriptions.update(sub.id, { items: [{ id: after.items.data[0]!.id, price: yearly.id }], proration_behavior: "always_invoice" });
+    const change = (await stripe.invoices.list({ subscription: sub.id, limit: 10 })).data.find((i) => i.billing_reason === "subscription_update");
+    console.info("[APP-555] extend mode, switch in month 1: amount_due", change?.amount_due ?? "no invoice");
+    expect(change?.amount_due ?? 0).toBe(0);
+    const afterSwitch = await nextInvoice(sub.id);
+    expect(afterSwitch.amount_due).toBe(19000);
+  }, 120_000);
+
+  it("monthly (coupon mode): the coupon goes on the subscription and the 2nd invoice is 0 €", async () => {
+    await mode("coupon");
+    const { acc, row } = await founder("month");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    expect(first.billing_reason).toBe("subscription_create");
+    expect(first.amount_paid).toBe(1900);
+    await sync.handleAppInvoice(first, true, new Date());
+    const applied = await bonusAt(row.id);
+    expect(applied).not.toBeNull();
+    const after = await stripe.subscriptions.retrieve(sub.id);
+    expect(after.discounts.map((d) => (typeof d === "string" ? d : d.source?.coupon && (typeof d.source.coupon === "string" ? d.source.coupon : d.source.coupon.id)))).toHaveLength(1);
+    expect(after.metadata.founderBonus).toBe("month");
+    expect((await nextInvoice(sub.id)).amount_due).toBe(0);
+    await sync.handleAppInvoice(first, true, new Date());
+    expect((await bonusAt(row.id))?.toISOString()).toBe(applied!.toISOString());
+    expect((await prisma.academyLearner.findUniqueOrThrow({ where: { id: acc.id } })).plan).toBe("ACTIVE");
+  }, 120_000);
+
+  it("yearly: the renewal moves one month later without proration (13-month first year); the account stays ACTIVE", async () => {
+    const { acc, row } = await founder("year");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_year");
+    const periodEnd = sub.items.data[0]!.current_period_end;
+    await sync.handleAppInvoice(first, true, new Date());
+    const after = await stripe.subscriptions.retrieve(sub.id);
+    expect(after.status).toBe("trialing");
+    expect(after.trial_end).toBe(bonus.addMonth(periodEnd));
+    const next = await nextInvoice(sub.id);
+    expect(next.amount_due).toBe(19000);
+    expect(next.period_end ?? 0).toBeGreaterThanOrEqual(bonus.addMonth(periodEnd) - DAY);
+    const invoices = await stripe.invoices.list({ subscription: sub.id, limit: 10 });
+    expect(invoices.data.filter((i) => i.amount_paid > 0)).toHaveLength(1); // nothing charged or credited by the move
+    expect((await prisma.academyLearner.findUniqueOrThrow({ where: { id: acc.id } })).plan).toBe("ACTIVE");
+  }, 120_000);
+
+  it("account with another e-mail than the list row (linked): the bonus follows the row", async () => {
+    const { acc, row } = await founder("linked", { otherEmail: true });
+    const { first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    await mode("extend");
+    await sync.handleAppInvoice(first, true, new Date());
+    expect(await bonusAt(row.id)).not.toBeNull();
+  }, 120_000);
+
+  it("no bonus: first payment after the founder window; cancelled (at period end) before the invoice is handled", async () => {
+    const late = await founder("late", { windowEndsAt: new Date(Date.now() - DAY * 1000) });
+    const a = await subscribe(late.acc.id, late.row.id, "soji_pro_founder1_month");
+    await sync.handleAppInvoice(a.first, true, new Date());
+    expect(await bonusAt(late.row.id)).toBeNull();
+    expect((await nextInvoice(a.sub.id)).amount_due).toBe(1900);
+
+    const quit = await founder("quit");
+    const b = await subscribe(quit.acc.id, quit.row.id, "soji_pro_founder1_month");
+    await stripe.subscriptions.update(b.sub.id, { cancel_at_period_end: true });
+    await sync.handleAppInvoice(b.first, true, new Date());
+    expect(await bonusAt(quit.row.id)).toBeNull();
+  }, 120_000);
+
+  it("refund within 14 days, then cancel: nothing else is charged", async () => {
+    await mode("extend");
+    const { acc, row } = await founder("refund");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    await sync.handleAppInvoice(first, true, new Date());
+    const payments = await stripe.invoicePayments.list({ invoice: first.id! });
+    const pi = payments.data[0]?.payment.payment_intent;
+    const refund = await stripe.refunds.create({ payment_intent: typeof pi === "string" ? pi : pi!.id });
+    expect(refund.amount).toBe(1900);
+    const ended = await stripe.subscriptions.cancel(sub.id);
+    expect(ended.status).toBe("canceled");
+    await sync.syncSubscription(ended);
+    expect((await prisma.academyLearner.findUniqueOrThrow({ where: { id: acc.id } })).plan).toBe("FREE");
+    const invoices = await stripe.invoices.list({ subscription: sub.id, limit: 10 });
+    expect(invoices.data.filter((i) => i.amount_paid > 0)).toHaveLength(1); // the moved renewal adds a 0 € invoice, never a charge
+    expect(invoices.data.every((i) => i.amount_due <= 1900)).toBe(true);
+  }, 120_000);
+
+  it("coupon mode, monthly → yearly in the 1st month (coupon not used yet): the coupon pays the whole switch (why it is not the default)", async () => {
+    await mode("coupon");
+    const { acc, row } = await founder("switch1");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    await sync.handleAppInvoice(first, true, new Date());
+    const cur = await stripe.subscriptions.retrieve(sub.id);
+    const yearly = await priceOf("soji_pro_founder1_year");
+    await stripe.subscriptions.update(sub.id, { items: [{ id: cur.items.data[0]!.id, price: yearly.id }], proration_behavior: "always_invoice" });
+    const invoices = await stripe.invoices.list({ subscription: sub.id, limit: 10 });
+    const change = invoices.data.find((i) => i.billing_reason === "subscription_update")!;
+    // Sandbox 02/12: lines "Unused time … -19 €" and "Remaining time … (with 100.0% off) 0 €": the year costs nothing and the
+    // person keeps 19 € of credit. This is why the monthly bonus moves the next charge instead (default "extend").
+    console.info("[APP-555] coupon mode, switch in month 1: total", change.total, "lines", change.lines.data.map((l) => l.amount).join(" "));
+    expect(change.amount_due).toBe(0);
+    expect(change.total).toBeLessThanOrEqual(0);
+  }, 120_000);
+
+  it("coupon mode, monthly → yearly during the free month (test clock): the 2nd invoice is 0 €, the switch is charged normally", async () => {
+    await mode("coupon");
+    const clock = await stripe.testHelpers.testClocks.create({ frozen_time: Math.floor(Date.now() / 1000), name: `soji555-${run}` });
+    cleanup.push(() => stripe.testHelpers.testClocks.del(clock.id));
+    const { acc, row } = await founder("switch2");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month", clock.id);
+    await sync.handleAppInvoice(first, true, new Date());
+    const target = (await stripe.testHelpers.testClocks.retrieve(clock.id)).frozen_time + 32 * DAY;
+    await stripe.testHelpers.testClocks.advance(clock.id, { frozen_time: target });
+    for (let i = 0; i < 60 && (await stripe.testHelpers.testClocks.retrieve(clock.id)).status !== "ready"; i++) await new Promise((r) => setTimeout(r, 2000));
+    const second = (await stripe.invoices.list({ subscription: sub.id, limit: 10 })).data.find((i) => i.billing_reason === "subscription_cycle")!;
+    expect(second.amount_due).toBe(0);
+    await sync.handleAppInvoice(second, true, new Date());
+    expect((await stripe.subscriptions.retrieve(sub.id)).discounts).toHaveLength(0);
+    const cur = await stripe.subscriptions.retrieve(sub.id);
+    const yearly = await priceOf("soji_pro_founder1_year");
+    await stripe.subscriptions.update(sub.id, { items: [{ id: cur.items.data[0]!.id, price: yearly.id }], proration_behavior: "always_invoice" });
+    const change = (await stripe.invoices.list({ subscription: sub.id, limit: 10 })).data.find((i) => i.billing_reason === "subscription_update")!;
+    console.info("[APP-555] switch in the free month: amount_due", change.amount_due);
+    expect(change.amount_due).toBeGreaterThan(17_000);
+    expect(change.amount_due).toBeLessThanOrEqual(19_000);
+  }, 300_000);
+});

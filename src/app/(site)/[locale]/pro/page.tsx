@@ -20,7 +20,7 @@ import { SITE_NAME } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { proShot } from "@/components/pro/pro-promo";
 import { cleanSource } from "@/lib/pro/waves";
-import { bfCopy, bfOn } from "@/lib/pro/black-friday";
+import { bfCopy, bfOn, group1Closed } from "@/lib/pro/black-friday";
 
 /**
  * Public SOJI Pro page (spec docs/ESPECIFICACAO_SOJI_PRO_PROMO_2026-11-12.md, ticket APP-110).
@@ -213,6 +213,9 @@ export default async function ProPage({ params, searchParams }: { params: Params
   const pill = fill(stage === "1" ? c.hero.pill : stage === "2" ? c.hero.pill2 : c.hero.pillFull, { total, price: priceText });
   const after = stage === "1" ? c.hero.after : stage === "2" ? c.hero.after2 : c.hero.afterFull;
   const few = stage === "1" && takenInWave < 10;
+  // D1 (APP-555): after 30/11 group 1 is closed to newcomers but may hold more than 50 seats (every saved seat is honoured),
+  // so it is never shown as "N/50"; group 2 keeps its own counter.
+  const closedNote = stage !== "1" && group1Closed() ? c.hero.group1Closed : null;
   const badge = few ? fill(c.pricing.badgeFew, { total }) : stage === "1" ? c.pricing.badge : stage === "2" ? c.pricing.badge2 : c.pricing.badgeFull;
   const nf = new Intl.NumberFormat(locale);
   // A figure of 0 (e.g. no new job this week) is left out rather than shown.
@@ -291,6 +294,7 @@ export default async function ProPage({ params, searchParams }: { params: Params
             ) : (
               <SeatBar className="mt-4" taken={takenInWave} total={total} label={c.hero.seats} after={after} />
             )}
+            {closedNote && <p className="mt-2 text-[13px] text-text-muted">{closedNote}</p>}
             <p className="mt-3 flex items-center justify-center gap-1.5 text-[13px] text-text-muted">
               <Check className="size-3.5 text-accent-strong" aria-hidden />
               {c.hero.assure}
@@ -539,6 +543,7 @@ export default async function ProPage({ params, searchParams }: { params: Params
           <div className="mx-auto mt-8 max-w-[480px]">
             <WaitlistForm c={c} locale={locale} source={src ?? "final"} id="pro-email-final" />
             {!few && <SeatBar className="mt-4" taken={takenInWave} total={total} />}
+            {closedNote && <p className="mt-2 text-[13px] text-text-muted">{closedNote}</p>}
           </div>
         </Container>
         <p aria-hidden className="mt-24 text-[clamp(84px,19vw,250px)] leading-[0.8] font-bold tracking-[-0.06em] text-white/[0.06] select-none">

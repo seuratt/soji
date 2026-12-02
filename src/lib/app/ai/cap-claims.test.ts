@@ -57,3 +57,13 @@ describe("one executor for job preparations (APP-559 I3)", () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe("in-app executor lease (APP-556 round 2, R2-I2)", () => {
+  it("outlasts the worst-case in-app call (timeout × attempts) with a margin", async () => {
+    vi.resetModules();
+    const { LEASE_MS } = await import("@/lib/app/job-prep/service");
+    const { IN_APP_WORST_CALL_MS } = await import("@/lib/app/job-prep/ai");
+    expect(IN_APP_WORST_CALL_MS).toBe(12 * 60_000);
+    expect(LEASE_MS).toBeGreaterThan(IN_APP_WORST_CALL_MS);
+  });
+});

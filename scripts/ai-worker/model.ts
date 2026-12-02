@@ -48,10 +48,7 @@ export function usageOf(message: BetaMessage): CallTokens[] {
 
 const lastFallback = (content: BetaMessage["content"]) => content.map((b) => b.type).lastIndexOf("fallback");
 
-/** I4 · the answer is every text block after the last fallback boundary, joined (a fallback can start mid-answer). */
-export function jsonOf(message: BetaMessage): Record<string, unknown> | null {
-  const from = lastFallback(message.content) + 1;
-  const text = message.content.slice(from).map((b) => (b.type === "text" ? b.text : "")).join("");
+const parseObject = (text: string): Record<string, unknown> | null => {
   if (!text.trim()) return null;
   try {
     const v = JSON.parse(text);
@@ -59,6 +56,15 @@ export function jsonOf(message: BetaMessage): Record<string, unknown> | null {
   } catch {
     return null;
   }
+};
+/**
+ * R2-I3 · the answer is EVERY text block in order, joined: on a mid-answer fallback the next model continues the partial
+ * text it was given (claude-api skill, refusals and fallback), so the JSON spans the boundary. If that does not parse
+ * (the fallback happened before any usable output), the text after the last boundary alone is tried.
+ */
+export function jsonOf(message: BetaMessage): Record<string, unknown> | null {
+  const text = (blocks: BetaMessage["content"]) => blocks.map((b) => (b.type === "text" ? b.text : "")).join("");
+  return parseObject(text(message.content)) ?? parseObject(text(message.content.slice(lastFallback(message.content) + 1)));
 }
 
 /**

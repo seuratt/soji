@@ -111,6 +111,7 @@ export function rejectionNote(issues: string[]): string {
     missing_text: "a headline or summary that was dropped",
     title_length: "a translated title or degree far longer or shorter than the original",
     schema: "an answer that does not match the required fields",
+    disguised_text: "a word written with look-alike letters from another alphabet",
   };
   const lines = issues.map((i) => `- ${known[i] ?? i}`);
   return `The server rejected your previous answer for:\n${lines.join("\n")}\nWrite the whole answer again, keeping everything else, and fix exactly these problems. Facts only from the source.`;

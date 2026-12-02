@@ -55,9 +55,11 @@ describe("docForAgent", () => {
   it("drops links (never sent) and keeps the words", () => {
     expect(docForAgent(SRC)).toMatchObject({ links: [], summary: SRC.summary });
   });
-  it("refuses a CV with contact details inside the words", () => {
-    expect(docForAgent({ ...SRC, summary: "Write to me at ana@example.com" })).toBeNull();
-    expect(docForAgent({ ...SRC, experience: [{ ...SRC.experience[0]!, bullets: ["Call +351 912 345 678"] }] })).toBeNull();
+  it("round 2: removes contact details inside the words, never refuses; a normal CV is unchanged (bar links)", () => {
+    expect(docForAgent({ ...SRC, summary: "Write to me at ana@example.com" }).summary).toBe("Write to me at");
+    expect(docForAgent({ ...SRC, experience: [{ ...SRC.experience[0]!, bullets: ["Call +351 912 345 678"] }] }).experience[0]!.bullets).toEqual(["Call"]);
+    expect(docForAgent({ ...SRC, summary: "Rater at Scale.ai, Outlier.ai and Booking.com" }).summary).toBe("Rater at Scale.ai, Outlier.ai and Booking.com");
+    expect(docForAgent(SRC)).toEqual({ ...SRC, links: [] });
   });
 });
 
@@ -199,6 +201,34 @@ describe("APP-556 · CREATE (a first CV from guided answers) · B1 allowlist", (
     expect(issuesOf({ experience: [{ ...good.experience[0]!, company: "Lab" }] })).toContain("employer_changed");
     expect(issuesOf({ experience: [{ ...good.experience[0]!, title: "Rater" }] })).toContain("title_changed");
     expect(issuesOf({ education: [{ institution: "Universidade", degree: "BA Linguistics", year: "2020" }] })).toContain("facts_changed");
+  });
+  it("R2-I1: languages, fluency, degrees, certificates and awards in the prose need the answers", () => {
+    const b = (x: string) => ({ experience: [{ ...good.experience[0]!, bullets: [x] }] });
+    for (const summary of ["Bilingual AI rater, fluent in French and German.", "Avaliador trilingue (português, inglês e francês).", "AI rater with a Master's degree in Data Science.", "Avaliador com mestrado em Ciência de Dados.", "Certified Scrum Master and AI rater."]) expect(issuesOf({ summary }), summary).toContain("facts_changed");
+    expect(issuesOf(b("Won Employee of the Month award"))).toContain("facts_changed");
+  });
+  it("R2-I1: leadership synonyms (EN/PT/ES) and seniority titles", () => {
+    const b = (x: string) => ({ experience: [{ ...good.experience[0]!, bullets: [x] }] });
+    for (const x of ["Headed the calibration", "Ran the rating team", "Coordinated a team of raters", "Directed weekly calibration", "In charge of the calibration team", "Spearheaded the rubric", "Coordenei a equipa de avaliação", "Responsável pela equipa de avaliadores", "Coordiné el equipo", "Responsable de la calibración"]) expect(issuesOf(b(x)), x).toContain("ownership");
+    for (const headline of ["Expert AI rater", "Staff AI rater", "Principal AI rater", "Head of AI rating"]) expect(issuesOf({ headline }), headline).toContain("ownership");
+  });
+  it("R2-I1: tools and skills from the curated list and the ESCO labels", () => {
+    const b = (x: string) => ({ experience: [{ ...good.experience[0]!, bullets: [x] }] });
+    for (const x of ["Tracked ratings in Google Sheets", "Worked over Slack and Zoom", "Brought machine learning and data annotation expertise"]) expect(issuesOf(b(x)), x).toContain("new_skill");
+  });
+  it("R2-I1: number words, quantity words and digits in other scripts", () => {
+    const b = (x: string) => ({ experience: [{ ...good.experience[0]!, bullets: [x] }] });
+    for (const x of ["Ten years of experience rating answers", "Apoiei dez clientes por dia", "Rated hundreds of model answers", "Rated dozens of answers a day", "Rated １０００ answers", "Rated ٤٠٠٠ answers", "Avaliei centenas de respostas"]) expect(issuesOf(b(x)), x).toContain("new_number");
+  });
+  it("R2-I1: look-alike letters are a disguise ('Lеd' with a Cyrillic е)", () => {
+    const issues = issuesOf({ experience: [{ ...good.experience[0]!, bullets: ["Lеd the rating team"] }] });
+    expect(issues).toContain("disguised_text");
+    expect(issues).toContain("ownership");
+  });
+  it("R2-I1: the faithful CV still passes (no false positives from the new lists)", () => {
+    expect(validateCvCreate(out(), base, input)).toMatchObject({ ok: true });
+    // Arabic-Indic digits read as the same number: "٣٬٠٠٠"-style 3000 is in the answers (3,000).
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, bullets: ["Rated around ٣٠٠٠ model answers with a rubric", "Helped with weekly calibration"] }] })).not.toContain("new_number");
   });
   it("rejects numbers, dates and a 'present' start date that are not in the answers", () => {
     expect(issuesOf({ summary: "Rated 10,000 answers with 99% accuracy." })).toContain("new_number");

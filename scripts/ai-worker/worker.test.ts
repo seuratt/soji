@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { SojiApi } from "./api";
 import { ConfigError, describeConfig, loadConfig } from "./config";
 import { buildParams, echoOf, jsonOf, usageOf, type ModelClient, type ModelRequest } from "./model";
-import { contactProblem } from "./privacy";
+import { redactItem } from "./privacy";
 import { FatalWorkerError, processItem } from "./process";
 import { toContract } from "./schemas";
 import { systemPrompt, userPayload } from "./prompts";
@@ -106,7 +106,7 @@ describe("AI worker (APP-556) with a fake client", () => {
     expect(fails).toHaveLength(0);
     expect(log).toEqual(["extend", "usage", "submit"]);
     expect(submits[0]!.result).toEqual(answer);
-    expect(usage).toEqual([[{ model: "claude-opus-5-5", attempt: 1, outcome: "ok", inputTokens: 100, outputTokens: 2000, cacheReadTokens: 1500, cacheWriteTokens: 0 }]]);
+    expect(usage).toEqual([[{ model: "claude-opus-5-5", attempt: 1, call: 0, outcome: "ok", inputTokens: 100, outputTokens: 2000, cacheReadTokens: 1500, cacheWriteTokens: 0 }]]);
   });
 
   it("I2: a fallback answer records every billed run (usage.iterations), the declined one as refusal", async () => {
@@ -120,8 +120,18 @@ describe("AI worker (APP-556) with a fake client", () => {
     expect(usage[0]!.map((u) => [u.model, u.outputTokens, u.outcome])).toEqual([["claude-opus-5-5", 300, "refusal"], ["claude-sonnet-5-5", 1800, "ok"]]);
   });
 
-  it("I4: JSON split by a mid-answer fallback is read from the text blocks after the last boundary, joined", async () => {
+  it("R2-I3: JSON split by a mid-answer fallback is every text block in order (before + after the boundary), joined", async () => {
     const text = JSON.stringify(answer);
+    const fb = { type: "fallback", from: { model: "claude-opus-5-5" }, to: { model: "claude-sonnet-5-5" }, trigger: { type: "refusal" } };
+    const split = msg({ content: [{ type: "thinking", thinking: "…", signature: "s" }, { type: "text", text: text.slice(0, 30) }, fb, { type: "thinking", thinking: "…", signature: "t" }, { type: "text", text: text.slice(30, 70) }, { type: "text", text: text.slice(70) }] });
+    expect(jsonOf(split)).toEqual(answer);
+    // End to end: the split answer is submitted, not re-asked.
+    const { model } = fakeModel([split]);
+    const { api, submits, fails } = fakeApi();
+    expect(await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep })).toEqual({ state: "done", attempts: 1 });
+    expect(submits[0]!.result).toEqual(answer);
+    expect(fails).toHaveLength(0);
+    // A fallback before any usable output: the text after the boundary alone.
     const content = [
       { type: "thinking", thinking: "…", signature: "s" },
       { type: "text", text: '{"headline": "half' },
@@ -226,6 +236,37 @@ describe("AI worker (APP-556) with a fake client", () => {
     expect(fails).toHaveLength(0);
   });
 
+  it("R2-M3: ANY non-200 extend (500, 404) or a network error stops before the model is called", async () => {
+    for (const st of [500, 404, 0]) {
+      const { model, requests } = fakeModel([msg({ json: answer })]);
+      const { api } = fakeApi([], {}, { extend: [st] });
+      if (st === 0) {
+        api.extend = async () => {
+          throw new Error("network");
+        };
+      }
+      expect((await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep })).state).toBe("gone");
+      expect(requests).toHaveLength(0);
+    }
+  });
+
+  it("R2-M2: usage answered 409 (item closed or expired) stops the item; a network error is retried once", async () => {
+    const { model } = fakeModel([msg({ json: answer })]);
+    const { api, submits } = fakeApi();
+    api.recordUsage = async () => ({ status: 409 });
+    expect(await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep })).toEqual({ state: "gone", attempts: 1 });
+    expect(submits).toHaveLength(0);
+    const second = fakeModel([msg({ json: answer })]);
+    const f = fakeApi();
+    let tries = 0;
+    f.api.recordUsage = async () => {
+      if (++tries === 1) throw new Error("network");
+      return { status: 200 };
+    };
+    expect((await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api: f.api, model: second.model, sleep: noSleep })).state).toBe("done");
+    expect(tries).toBe(2);
+  });
+
   it("I5: anything unexpected gives the item back to the queue (never left leased)", async () => {
     const { model } = fakeModel([msg({ json: answer })]);
     const { api, fails } = fakeApi();
@@ -278,23 +319,24 @@ describe("AI worker (APP-556) with a fake client", () => {
     expect(fails).toEqual([expect.objectContaining({ reason: "api_401", mode: { retry: true } })]);
   });
 
-  it("B2 privacy: the shared server function; contacts in CV, note, answers or profile never reach the model", async () => {
-    const samples = ["mail me: ana@example.com", "ana at gmail dot com", "call +351 912 345 678", "912345678", "see https://ana.dev", "linkedin.com/in/ana-silva", "github.com/anasilva", "anasilva.dev", "Rua das Flores 12, 1000-123 Lisboa"];
+  it("B2 privacy (round 2): contacts are removed before sending, the item is never refused; ordinary text is untouched", async () => {
+    const samples = ["mail me: ana@example.com", "ana at gmail dot com", "call +351 912 345 678", "912345678", "see https://ana.dev", "linkedin.com/in/ana-silva", "github.com/anasilva", "linkedin: ana-silva", "Rua das Flores 12, 1000-123 Lisboa"];
     for (const bad of samples) {
-      for (const item of [prep({ cv: { ...cv, summary: bad } }), prep({ note: bad })]) {
-        expect(contactProblem(item), bad).not.toBeNull();
+      for (const item of [prep({ cv: { ...cv, summary: `Five years. ${bad}` } }), prep({ note: bad })]) {
         const { model, requests } = fakeModel([msg({ json: answer })]);
         const { api, fails } = fakeApi();
-        expect((await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item }, { api, model, sleep: noSleep })).state).toBe("failed");
-        expect(requests).toHaveLength(0);
-        expect(fails[0]!.mode.retry).toBe(false);
+        expect((await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item }, { api, model, sleep: noSleep })).state, bad).toBe("done");
+        expect(fails).toHaveLength(0);
+        const sent = JSON.stringify(requests[0]!.messages);
+        for (const secret of ["ana@", "gmail", "912", "ana.dev", "ana-silva", "anasilva", "Flores"]) if (bad.includes(secret)) expect(sent, bad).not.toContain(secret);
       }
     }
-    expect(contactProblem(cvItem({ kind: "CREATE", input: { targetRole: "QA", answers: [{ section: "experience", answer: "Acme, call me 912 345 678" }] } }))).toBe("contact_phone");
-    // Years, ranges and the company's own contact in the job ad are fine.
-    expect(contactProblem(prep())).toBeNull();
-    expect(contactProblem(prep({ cv: { ...cv, summary: "2019 - 2024, 40 workbooks a month" } }))).toBeNull();
-    expect(contactProblem(cvItem({ doc: { ...cv, links: ["https://linkedin.com/in/x"] } }))).toBe("contact_link");
+    const create = redactItem(cvItem({ kind: "CREATE", input: { targetRole: "QA", answers: [{ section: "experience", answer: "Acme, call me 912 345 678" }] } }));
+    expect(JSON.stringify(create.input)).not.toContain("912");
+    // Company names with a TLD, dates and amounts are not contact data.
+    const normal = prep({ cv: { ...cv, summary: "Rater at Scale.ai and Booking.com support, 01.2019 - 03.2021, budget 120.000.000 MZN" } });
+    expect(redactItem(normal)).toEqual(normal);
+    expect(redactItem(cvItem({ doc: { ...cv, links: ["https://linkedin.com/in/x"] } })).doc.links).toEqual([]);
   });
 
   it("M2: MESSAGE/LETTER ask only for the text; the contract's CV fields come from the item, unchanged", () => {
@@ -380,6 +422,11 @@ describe("AI worker request shape (APP-556)", () => {
     expect(unit).not.toMatch(/^ReadWritePaths=/m);
     expect(unit).toMatch(/^OnFailure=soji-ai-worker-alert@%n\.service$/m);
     expect(unit).toMatch(/^ExecStart=\/opt\/soji-ai-worker\/app\/node_modules\/\.bin\/tsx /m);
-    expect(read("ai-worker-alert.sh")).toMatch(/--config -/);
+    const alert = read("ai-worker-alert.sh");
+    expect(alert).toMatch(/--config -/);
+    // R2-M4: never sourced, the Anthropic key never read.
+    expect(alert).not.toMatch(/^\s*(?:\.|source)\s/m);
+    expect(alert).not.toMatch(/set -a/);
+    expect(alert).not.toMatch(/ANTHROPIC_API_KEY=|\$ANTHROPIC_API_KEY|value ANTHROPIC/);
   });
 });

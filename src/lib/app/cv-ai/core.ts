@@ -3,7 +3,8 @@ import { cvDocSchema } from "@/lib/app/cv-doc";
 import { lisbonDay } from "@/lib/app/weekly/core";
 import { INJECTION_RE, MARKER_RE, MAX_RESULT_BYTES, nameInSource, numbersIn, quoteInSource, sourceIndex } from "@/lib/cv/validate";
 import { ASSIST_VERB, LEAD_VERB } from "@/lib/cv/evidence";
-import { findPII } from "@/lib/cv/pii";
+import { redactPIIIn } from "@/lib/cv/pii";
+import { CERT_WORDS, CURATED_TOOLS, DEGREE_WORDS, escoSkillPhrases, FLUENCY_WORDS, foldText, hasMixedScript, LANGUAGE_WORDS, LEADERSHIP_WORDS, normalizeFacts, NUMBER_WORDS, SENIORITY_WORDS, wordsIn } from "./create-facts";
 import { CV_DOC_LOCALES, type CvDoc, type CvDocLocale } from "@/lib/cv/render";
 
 /**
@@ -57,12 +58,12 @@ const strings = (doc: CvDoc) => [
 export const docText = (doc: CvDoc) => strings(doc).join("\n");
 
 /**
- * What goes to the runner: the version without links (they never change). Returns null when any CV string holds personal
- * data (e-mail, phone, link, address, ID, or the account's own name: `findPII`, APP-556 B2): that CV must not leave the server.
+ * What goes to the runner: the version without links (they never change), with personal contact data REMOVED from every
+ * string (e-mail, phone, profile link or handle, address, ID, the account's own name: src/lib/cv/pii.ts). APP-556 round 2,
+ * Lead: redact, never reject; a normal CV is never refused. Answers are validated against this same redacted doc.
  */
-export function docForAgent(doc: CvDoc, names: (string | null | undefined)[] = []): CvDoc | null {
-  if (strings(doc).some((s) => findPII(s, { names }))) return null;
-  return { ...doc, links: [] };
+export function docForAgent(doc: CvDoc, names: (string | null | undefined)[] = []): CvDoc {
+  return { ...redactPIIIn({ ...doc, links: [] }, { names }), links: [] };
 }
 
 /** What the runner hands back (spec §7.3). Bounded so a bad answer cannot flood the database. */
@@ -101,7 +102,9 @@ export type CvAiIssue =
   | "injection"
   | "ownership"
   | "title_length"
-  | "missing_text";
+  | "missing_text"
+  /** Round 2 (R2-I1): a word that mixes Latin with Cyrillic/Greek look-alikes ("Lеd"). */
+  | "disguised_text";
 
 /** "Present" in every document language: an open role may say any of these, and a translation swaps one for another. */
 export const PRESENT_WORDS = ["present", "current", "now", "atual", "atualmente", "presente", "actualidad", "actual", "hoy", "présent", "aujourd'hui", "heute", "gegenwart", "derzeit", "oggi", "attuale"];
@@ -296,13 +299,19 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   const parsed = runnerCvCreateResultSchema.safeParse(raw);
   if (!parsed.success) return issues.add("schema"), fail();
   const r = parsed.data;
-  const cv = { ...r.cv, links: base.links } as CvDoc;
+  const original = { ...r.cv, links: base.links } as CvDoc;
+  // Round 2: look-alike letters are a disguise; everything else is compared in NFKC form with ASCII digits.
+  if (hasMixedScript([docText(original), ...r.questions, ...r.notes].join("\n"))) issues.add("disguised_text");
+  const cv = deepMapStrings(original, normalizeFacts);
   const allowed = answersForModel(input);
-  const src = [allowed.targetRole, ...allowed.answers.map((a) => a.answer)].join("\n");
+  const src = normalizeFacts([allowed.targetRole, ...allowed.answers.map((a) => a.answer)].join("\n"));
+  const fsrc = foldText(src);
   const prose = [cv.headline, cv.summary, ...cv.experience.flatMap((e) => e.bullets)].join("\n");
+  const fprose = foldText([prose, ...cv.experience.map((e) => e.title)].join("\n"));
   const outText = [docText(cv), ...r.questions, ...r.notes].join("\n");
-  if (r.injectionSuspected || INJECTION_RE.test(outText)) return issues.add("injection"), fail(true);
+  if (r.injectionSuspected || INJECTION_RE.test(normalizeFacts(outText))) return issues.add("injection"), fail(true);
   const token = (t: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${t.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^\\p{L}\\p{N}])`, "u").test(src);
+  const unsupported = (words: string[]) => wordsIn(fprose, words).some((w) => !fsrc.includes(` ${w} `));
 
   for (const e of cv.experience) {
     if (!e.company.trim() || !phraseIn(e.company, src) || !nameNotShortened(e.company, src)) issues.add("employer_changed");
@@ -316,21 +325,38 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   }
   for (const l of cv.languages) if (!phraseIn(l.language, src) || !phraseIn(l.level, src)) issues.add("facts_changed");
   for (const c of cv.certifications) if (!phraseIn(c, src)) issues.add("facts_changed");
+  // R2-I1: languages, fluency, degrees, certifications and awards written in the prose need the answers too.
+  if (unsupported([...LANGUAGE_WORDS, ...FLUENCY_WORDS, ...DEGREE_WORDS, ...CERT_WORDS])) issues.add("facts_changed");
   if (cv.skills.some((k) => !phraseIn(k, src))) issues.add("new_skill");
-  // Tools and technologies named in the headline, summary or bullets.
+  // Tools and technologies named in the headline, summary or bullets: shaped like one, a known tool, or a skill phrase
+  // from the curated list or the ESCO labels; every word of it must be in the answers.
   const tools = [...prose.matchAll(TECH_SHAPE), ...prose.matchAll(KNOWN_TOOLS)].map((m) => m[0]).filter((t) => !SKIP_CAPS.has(t));
   if (tools.some((t) => !phraseIn(t, src))) issues.add("new_skill");
-  // Leading, managing and seniority words the answers never use (also in titles and the headline).
+  const phrases = wordsIn(fprose, [...CURATED_TOOLS, ...escoSkillPhrases()]);
+  if (phrases.some((p) => p.split(" ").some((w) => !fsrc.includes(` ${w} `)))) issues.add("new_skill");
+  // Leading, managing and seniority (synonyms EN/PT/ES); seniority titles only in the headline and job titles.
   const claims = (t: string) => new Set([...t.matchAll(LEADERSHIP)].map((m) => fold(m[0])));
   const known = claims(src);
   if ([...claims([prose, ...cv.experience.map((e) => e.title)].join("\n"))].some((w) => !known.has(w))) issues.add("ownership");
+  if (unsupported(LEADERSHIP_WORDS)) issues.add("ownership");
+  const fTitles = foldText([cv.headline, ...cv.experience.map((e) => e.title)].join("\n"));
+  if (wordsIn(fTitles, SENIORITY_WORDS).some((w) => !fsrc.includes(` ${w} `))) issues.add("ownership");
+  // Numbers: digits (any script, after normalising) and number/quantity words.
   const nums = new Set(numbersIn(src));
   if ([...new Set(numbersIn(docText(cv)))].some((n) => !nums.has(n))) issues.add("new_number");
+  if (unsupported(NUMBER_WORDS)) issues.add("new_number");
   if (URL_RE.test(outText)) issues.add("new_link");
   const placeholders = [...outText.matchAll(new RegExp(PLACEHOLDER_RE.source, "gi"))].map((m) => m[0]);
   if (placeholders.some((p) => !src.includes(p)) || (outText.match(MARKER_RE) ?? []).length) issues.add("placeholder");
   if (!cv.experience.length && !cv.summary.trim()) issues.add("missing_text");
-  return issues.size ? fail() : { ok: true, cv, result: r };
+  return issues.size ? fail() : { ok: true, cv: original, result: r };
+}
+
+function deepMapStrings<T>(v: T, f: (s: string) => string): T {
+  if (typeof v === "string") return f(v) as T;
+  if (Array.isArray(v)) return v.map((x) => deepMapStrings(x, f)) as T;
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deepMapStrings(x, f)])) as T;
+  return v;
 }
 
 // APP-556 · the rule lists handed to the worker with every CV item (here so the eval export reads them without the DB).

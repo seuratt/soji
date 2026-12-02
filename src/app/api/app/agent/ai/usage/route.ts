@@ -20,6 +20,7 @@ export async function POST(req: Request) {
     body = null;
   }
   if (!body?.id || typeof body.id !== "string" || (body.queue !== "JOB_PREP" && body.queue !== "CV_AI")) return NextResponse.json({ ok: false, error: "queue and id required" }, { status: 400 });
+  // Round 2: 404 unknown item, 409 not leased any more (closed or expired); repeated calls are stored once (callKey).
   const r = await recordWorkerUsage(body.queue, body.id, parseWorkerUsage(body.usage), body.kind);
-  return NextResponse.json({ ok: true, ...r });
+  return NextResponse.json({ ok: r.status === 200, recorded: r.recorded }, { status: r.status });
 }

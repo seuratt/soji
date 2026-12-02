@@ -52,12 +52,16 @@ export function callsOf(res: { model: string; usage: RawUsage & { iterations?: R
 }
 
 let client: Anthropic | null = null;
+/** R2-I2 · worst case of one in-app call: timeout × (retries + 1). The in-app lease must outlast it. */
+export const IN_APP_TIMEOUT_MS = 4 * 60_000;
+export const IN_APP_MAX_RETRIES = 2;
+export const IN_APP_WORST_CALL_MS = IN_APP_TIMEOUT_MS * (IN_APP_MAX_RETRIES + 1);
 export const jobPrepConfigured = () => !!process.env.ANTHROPIC_API_KEY?.trim();
 
 export async function callJobPrep(input: JobPrepInput): Promise<JobPrepCall> {
   const base = { model: JOB_PREP_MODEL, inputTokens: 0, outputTokens: 0, calls: [] as CallUsage[] };
   if (!jobPrepConfigured()) return { ok: false, retry: true, error: "no_api_key", ...base };
-  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 4 * 60_000 });
+  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: IN_APP_MAX_RETRIES, timeout: IN_APP_TIMEOUT_MS });
   const user = JSON.stringify({
     mode: input.mode ?? "full",
     docLanguage: input.docLanguage,

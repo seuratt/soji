@@ -18,6 +18,7 @@ vi.mock("@/lib/app/db", () => ({
         }));
       },
       create: async ({ data }: { data: Record<string, unknown> }) => {
+        if (data.callKey && rows.some((r) => r.callKey === data.callKey)) throw Object.assign(new Error("unique"), { code: "P2002" });
         rows.push({ ...(data as Record<string, never>), createdAt: new Date(NOW) } as (typeof rows)[number]);
         return data;
       },
@@ -34,6 +35,7 @@ vi.mock("@/lib/prisma", () => ({
         return { count: 0 };
       },
       findUnique: async ({ where }: { where: { key: string } }) => (kv.has(where.key) ? { key: where.key, value: kv.get(where.key) } : null),
+      deleteMany: async ({ where }: { where: { key: string; value: string } }) => (kv.get(where.key) === where.value ? (kv.delete(where.key), { count: 1 }) : { count: 0 }),
       create: async ({ data }: { data: { key: string; value: string } }) => {
         if (kv.has(data.key)) throw new Error("unique");
         kv.set(data.key, data.value);
@@ -126,5 +128,25 @@ describe("AI cost (APP-559)", () => {
     rows.push({ kind: "JOB_PREP", createdAt: new Date("2026-11-30T12:00:00Z"), costMicroUsd: 9_000_000, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 });
     expect((await aiSpend(new Date(NOW))).monthEur).toBe(0);
     expect(await aiPaused(new Date(NOW))).toBe(false);
+  });
+
+  it("R2-M2: a usage report sent twice (same item, attempt, call) is stored once", async () => {
+    const item = { kind: "REVIEW" as const, queue: "CV_AI" as const, itemId: "dup", learnerId: null };
+    const calls = [{ ...opus(100), call: 0 }, { ...opus(200), call: 1 }];
+    expect((await recordAiUsage(item, calls, new Date(NOW))).recorded).toBe(2);
+    expect((await recordAiUsage(item, calls, new Date(NOW))).recorded).toBe(0);
+    expect(rows.filter((r) => r.itemId === "dup")).toHaveLength(2);
+    expect(rows.map((r) => r.callKey)).toEqual(["CV_AI:dup:1:0", "CV_AI:dup:1:1"]);
+  });
+
+  it("R2-M5: when the alert e-mail fails, the day is given back and the next call today tries again", async () => {
+    const mail = await import("@/lib/mail/transactional");
+    const spy = vi.spyOn(mail, "sendTransactional").mockResolvedValueOnce({ ok: false, provider: "dev" } as never);
+    await recordAiUsage({ kind: "REVIEW", queue: "CV_AI", itemId: "a1", learnerId: null }, [opus(60_000)], new Date(NOW));
+    expect(kv.get("ai_daily_alert_sent_day")).toBeUndefined();
+    await recordAiUsage({ kind: "REVIEW", queue: "CV_AI", itemId: "a2", learnerId: null }, [opus(1)], new Date(NOW));
+    expect(sent).toHaveLength(1);
+    expect(kv.get("ai_daily_alert_sent_day")).toBe("2026-12-02");
+    spy.mockRestore();
   });
 });

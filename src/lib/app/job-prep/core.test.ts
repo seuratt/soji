@@ -110,3 +110,11 @@ describe("APP-556 · cover letter and gaps", () => {
     }
   });
 });
+
+describe("R2-M6 · message language", () => {
+  it("accepts EN/PT/ES and FR/DE/IT; anything else falls back (null)", async () => {
+    const { messageLocaleOf } = await import("./core");
+    for (const l of ["en", "pt", "es", "fr", "de", "it", "FR", "de-DE"]) expect(messageLocaleOf(l)).toBe(l.slice(0, 2).toLowerCase());
+    for (const l of ["nl", "", null, undefined, "xx"]) expect(messageLocaleOf(l as string)).toBeNull();
+  });
+});

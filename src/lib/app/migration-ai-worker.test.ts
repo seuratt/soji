@@ -29,4 +29,12 @@ describe("AI worker migration", () => {
     expect(APP_STEPS.some((s) => s.sql === st[0])).toBe(true);
     expect(read("prisma/supabase/migrations/20261202180000_ai_worker_r1/migration.sql")).toMatch(/ADD COLUMN IF NOT EXISTS "messageLocale" VARCHAR\(5\)/);
   });
+  it("fix round 2: AiUsage.callKey + unique index, additive, in APP_STEPS and mirrored", () => {
+    const st = statements(read("prisma/migrations/20261202190000_ai_worker_r2/migration.sql"));
+    expect(st).toHaveLength(2);
+    for (const x of st) expect(APP_STEPS.some((s) => s.sql === x), x).toBe(true);
+    const pg = read("prisma/supabase/migrations/20261202190000_ai_worker_r2/migration.sql");
+    expect(pg).toMatch(/ADD COLUMN IF NOT EXISTS "callKey"/);
+    expect(pg).toMatch(/CREATE UNIQUE INDEX IF NOT EXISTS "AiUsage_callKey_key"/);
+  });
 });

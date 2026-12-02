@@ -60,6 +60,17 @@ export function jobPrepAllowance(plan: { paid: boolean; trial: boolean }, used: 
 export const spendsExtra = (plan: { paid: boolean; trial: boolean }, used: { week: number; trial: number }, extra: number) =>
   plan.paid && !plan.trial && extra > 0 && JOB_PREPS_PER_WEEK - used.week <= 0;
 
+/**
+ * R2-M6 (A7) · languages a message or cover letter can be written in: the App's three plus FR/DE/IT for ads in those
+ * languages. Anything else falls back to the account language.
+ */
+export const MESSAGE_LOCALES = ["en", "pt", "es", "fr", "de", "it"] as const;
+export type MessageLocale = (typeof MESSAGE_LOCALES)[number];
+export const messageLocaleOf = (raw: string | null | undefined): MessageLocale | null => {
+  const v = raw?.trim().toLowerCase().slice(0, 2);
+  return v && (MESSAGE_LOCALES as readonly string[]).includes(v) ? (v as MessageLocale) : null;
+};
+
 /** What the model returns (structured output). Bounded so a bad answer cannot flood the database. */
 export const jobPrepOutputSchema = z.object({
   headline: z.string().max(160),

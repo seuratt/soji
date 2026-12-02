@@ -23,10 +23,11 @@ import { sendOwnerAlert } from "@/lib/cv/emails";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
-import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
-import { callJobPrep, jobPrepConfigured } from "./ai";
+import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, hasJobPrepConsent, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
+import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
+import { extendLease } from "@/lib/app/ai/worker-ops";
 import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
-import { findPII } from "@/lib/cv/pii";
+import { redactPII } from "@/lib/cv/pii";
 import { aiPaused, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
 
 /**
@@ -35,7 +36,12 @@ import { aiPaused, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/l
  * the switch `job_prep_enabled` is off.
  */
 const asDate = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
-const LEASE_MS = 5 * 60_000;
+/**
+ * R2-I2 · in-app executor lease: longer than the worst-case call (timeout × attempts, 12 min) plus a margin, and extended
+ * right before the call. Switching `ai_executor` never runs an item twice: either side only takes RUNNING items whose lease
+ * has expired, and a lease outlives any call in flight.
+ */
+export const LEASE_MS = IN_APP_WORST_CALL_MS + 3 * 60_000;
 const JOB_TEXT_MAX = 12_000;
 
 export type JobPrepError = "disabled" | "paused" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "consent";
@@ -134,10 +140,7 @@ export async function requestJobPrep(
   if (await aiPaused(now)) return { ok: false, error: "paused" };
   const l = appLocale(account.locale);
   const note = (input.note ?? "").trim().slice(0, NOTE_MAX_CHARS) || null;
-  // APP-556 B2: the note is free text sent to the AI: no contacts, links, address or the person's own name.
-  const owner = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true } });
-  const names = [owner?.name];
-  if (note && findPII(note, { names })) return { ok: false, error: "contact_in_text" };
+  // APP-556 B2 (round 2): contact data in the note is removed when the item is built (itemFor), never refused.
   const profile = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true, workAuth: true, languages: true } });
   const job = await jobSource(input.jobRef, l, ent.paid, profile);
   if (!job) return { ok: false, error: "not_found" };
@@ -159,7 +162,6 @@ export async function requestJobPrep(
   }
   const parsed = cvDocSchema.safeParse(version.doc);
   if (!parsed.success) return { ok: false, error: "invalid" };
-  if (!docForAgent(parsed.data as CvDoc, names)) return { ok: false, error: "contact_in_text" };
 
   const weekOf = asDate(quotaWeek(now));
   return appDb().$transaction(async (tx) => {
@@ -183,7 +185,7 @@ export async function requestJobPrep(
       await tx.proApplicationEvent.create({ data: { applicationId: app.id, from: null, to: "SAVED" } });
     }
     const row = await tx.jobPrep.create({
-      data: { accountId: account.id, jobRef: input.jobRef, jobTitle: job.title.slice(0, 300), company: job.company.slice(0, 160), versionId: version!.id, note, status: "QUEUED", kind: kind === "FULL" ? null : kind, weekOf, applicationId: app.id, messageLocale: input.messageLanguage ? appLocale(input.messageLanguage) : null },
+      data: { accountId: account.id, jobRef: input.jobRef, jobTitle: job.title.slice(0, 300), company: job.company.slice(0, 160), versionId: version!.id, note, status: "QUEUED", kind: kind === "FULL" ? null : kind, weekOf, applicationId: app.id, messageLocale: messageLocaleOf(input.messageLanguage) },
     });
     // APP-554 G7: past the weekly quota, the preparation spends one extra credit (logged as -1 with the preparation id).
     if (useCredit) await tx.proCredit.create({ data: { accountId: account.id, kind: "JOB_PREP", qty: -1, ref: row.id } });
@@ -223,10 +225,10 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
   const src = await appDb().cvVersion.findFirst({ where: { id: row.versionId, accountId: row.accountId } });
   const parsed = src ? cvDocSchema.safeParse(src.doc) : null;
   const source = parsed?.success ? (parsed.data as CvDoc) : null;
-  const forAgent = source ? docForAgent(source, [acc.name]) : null;
-  if (!src || !source || !forAgent) return void (await fail(src ? "contact_in_text" : "source_deleted")), null;
-  // APP-556 B2: checked again at claim time (the note could predate the check; the account name could have changed).
-  if (row.note && findPII(row.note, { names: [acc.name] })) return void (await fail("contact_in_text")), null;
+  if (!src || !source) return void (await fail("source_deleted")), null;
+  // APP-556 B2 (round 2): contact data and the account's name are removed from the CV and the note, never refused.
+  const forAgent = docForAgent(source, [acc.name]);
+  const note = row.note ? redactPII(row.note, { names: [acc.name] }) || null : null;
   const job = await jobSource(row.jobRef, appLocale(acc.locale), true, null);
   if (!job) return void (await fail("job_closed")), null;
   const { headline, summary, skills, experience, education, languages, certifications } = forAgent;
@@ -234,7 +236,7 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
     source,
     jobText: job.text,
     item: {
-      id: row.id, mode: MODE[prepKind(row.kind)], docLanguage: src.locale, messageLanguage: appLocale(row.messageLocale ?? acc.locale), note: row.note,
+      id: row.id, mode: MODE[prepKind(row.kind)], docLanguage: src.locale, messageLanguage: messageLocaleOf(row.messageLocale) ?? appLocale(acc.locale), note,
       job: { title: job.title, company: job.company, text: job.text },
       cv: { headline, summary, skills, experience, education, languages, certifications },
       instructions: { rules: JOB_PREP_RULES, output: OUTPUT_SHAPE },
@@ -303,7 +305,9 @@ export async function storeJobPrepResult(
     await back("source_gone", true);
     return { ok: false, status: 410 };
   }
-  const source = parsed.data as CvDoc;
+  // Checked against what the model saw: the CV with contact data removed (round 2).
+  // (links were never sent and are kept from the person's version).
+  const source = { ...docForAgent(parsed.data as CvDoc, [acc.name]), links: (parsed.data as CvDoc).links };
   const kind = prepKind(row.kind);
   const messageOnly = keepsCv(kind);
   const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER" });
@@ -373,6 +377,9 @@ export async function runJobPrep(id: string, now = new Date()): Promise<JobPrepS
   const loaded = await itemFor(row, now);
   if (!loaded) return "FAILED";
   const { item } = loaded;
+  // Heartbeat before the call, like the worker: any failure means another executor has it, so nothing is spent.
+  const ext = await extendLease("JOB_PREP", id, new Date(), LEASE_MS);
+  if (!ext.ok) return "skipped";
   const call = await callJobPrep({ doc: { ...loaded.source, ...item.cv } as CvDoc, docLanguage: item.docLanguage, messageLanguage: item.messageLanguage, job: item.job, note: item.note, mode: item.mode });
   // Cost first, whatever happens next (same rule as the worker's /usage call).
   const attempt = row.attempts + 1;

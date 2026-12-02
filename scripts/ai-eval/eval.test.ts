@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { contactProblem } from "../ai-worker/privacy";
+import { redactItem } from "../ai-worker/privacy";
 import { allCases, buildCases, loadSnapshot } from "./cases";
 import { buildCvCases, CREATE_FIXTURES } from "./cv-cases";
 import { estimateRun } from "./estimate";
@@ -28,7 +28,7 @@ describe("AI eval set (APP-560)", () => {
   });
 
   it("fixtures carry no contacts; the owner's CV is only an empty slot", () => {
-    for (const c of cases) expect(contactProblem(c.item), c.id).toBeNull();
+    for (const c of cases) expect(redactItem(c.item), c.id).toEqual(c.item);
     expect(OWNER_SLOT.cv).toBeNull();
   });
 
@@ -122,7 +122,7 @@ describe("AI eval set (APP-560)", () => {
     const inj = allCases(snap).filter((c) => c.expectInjection);
     expect(inj.length).toBeGreaterThanOrEqual(3);
     expect(new Set(inj.map((c) => c.queue))).toEqual(new Set(["JOB_PREP", "CV_AI"]));
-    for (const c of cv) expect(contactProblem(c.item), c.id).toBeNull();
+    for (const c of cv) expect(redactItem(c.item), c.id).toEqual({ ...c.item, doc: { ...c.item.doc, links: [] } });
     // CREATE goes to the model without the questions or their examples.
     const create = cv.find((c) => c.kind === "CREATE")!;
     expect(JSON.stringify(create.item.input)).not.toMatch(/Salesforce|ex\.:|question/);

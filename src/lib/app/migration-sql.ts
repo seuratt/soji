@@ -294,6 +294,9 @@ export const APP_STEPS: AppStep[] = [
   { kind: "table", table: "AiUsage", sql: "CREATE TABLE `AiUsage` ( `id` VARCHAR(191) NOT NULL, `kind` VARCHAR(12) NOT NULL, `queue` VARCHAR(8) NOT NULL, `itemId` VARCHAR(191) NOT NULL, `learnerId` VARCHAR(191) NULL, `model` VARCHAR(40) NOT NULL, `attempt` INTEGER NOT NULL DEFAULT 1, `outcome` VARCHAR(12) NOT NULL, `inputTokens` INTEGER NOT NULL DEFAULT 0, `outputTokens` INTEGER NOT NULL DEFAULT 0, `cacheReadTokens` INTEGER NOT NULL DEFAULT 0, `cacheWriteTokens` INTEGER NOT NULL DEFAULT 0, `costMicroUsd` INTEGER NOT NULL DEFAULT 0, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), INDEX `AiUsage_createdAt_idx`(`createdAt`), INDEX `AiUsage_queue_itemId_idx`(`queue`, `itemId`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
   // APP-556 fix round 1 (M7) · message language picked in the dialog (prisma/migrations/20261202180000_ai_worker_r1)
   { kind: "column", table: "JobPrep", column: "messageLocale", sql: "ALTER TABLE `JobPrep` ADD COLUMN `messageLocale` VARCHAR(5) NULL" },
+  // APP-556 fix round 2 · usage idempotency key (prisma/migrations/20261202190000_ai_worker_r2)
+  { kind: "column", table: "AiUsage", column: "callKey", sql: "ALTER TABLE `AiUsage` ADD COLUMN `callKey` VARCHAR(191) NULL" },
+  { kind: "index", table: "AiUsage", index: "AiUsage_callKey_key", sql: "CREATE UNIQUE INDEX `AiUsage_callKey_key` ON `AiUsage`(`callKey`)" },
 ];
 
 /** Stable name used in the migration report. */

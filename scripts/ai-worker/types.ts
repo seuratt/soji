@@ -48,6 +48,8 @@ export type CallUsage = {
   model: string;
   attempt: number;
   outcome: "ok" | "rejected" | "refusal" | "max_tokens" | "error" | "injection";
+  /** Index of the run inside its request (fallback iterations): with the item and attempt, the server's idempotency key. */
+  call?: number;
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;

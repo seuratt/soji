@@ -144,3 +144,15 @@ describe("place labels without work-from-home words", async () => {
     expect(workdayBaseTitle("Clinical Education Specialist (CES) -", ["Remote"])).toBe("Clinical Education Specialist (CES)");
   });
 });
+
+import { stripOrgCode } from "./reader";
+describe("APP-553 L3 · organisation codes (round 2: the exact EIN shape only)", () => {
+  it("drops a US tax id, with or without a separator", () => {
+    expect(stripOrgCode("94-1687665 Bank of America, National Association")).toBe("Bank of America, National Association");
+    expect(stripOrgCode("13-5674085 Merrill Lynch, Pierce, Fenner & Smith")).toBe("Merrill Lynch, Pierce, Fenner & Smith");
+    expect(stripOrgCode("13-5674085 - Merrill Lynch")).toBe("Merrill Lynch");
+  });
+  it.each(["12-34567890 Foo", "3M Company", "C3 AI", "2U Inc", "3D Systems", "1Password", "37signals", "7-Eleven", "23andMe", "1-800-Flowers.com", "100 Thieves", "Bank of America"])("keeps %s whole", (name) => {
+    expect(stripOrgCode(name)).toBe(name);
+  });
+});

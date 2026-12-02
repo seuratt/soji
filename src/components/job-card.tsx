@@ -25,6 +25,8 @@ export type JobCardData = {
   href?: string;
   /** Small label next to the logo (e.g. "Tech & Startups"). */
   badge?: string;
+  /** Pay already written out with its period ("$120,000–$150,000 / year"); replaces the hourly salaryMin/salaryMax line. */
+  salaryText?: string | null;
   /** Saved roles only know the referral jobs table. */
   saveable?: boolean;
 };
@@ -34,7 +36,7 @@ export function JobCard({ job }: { job: JobCardData }) {
   const tv = useTranslations("verified");
   const locale = useLocale();
   const verified = verifiedWhen(job.verifiedAt, locale);
-  const salary = formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency);
+  const salary = job.salaryText ?? formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency);
   const place = describeLocation(job.location, job.remote, locale);
 
   return (

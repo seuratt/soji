@@ -43,6 +43,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { chromium } from "playwright";
@@ -62,7 +63,9 @@ const ACCOUNTS = {
   anon: { anonymous: true },
 };
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const STATE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".shots-state.json");
+// APP-553 round 3: one state file for every worktree of this machine (several worktrees share the local database and the
+// test accounts; a per-worktree file let two runs overwrite each other's restore values, leaving app.test on ACTIVE).
+const STATE_FILE = path.join(os.tmpdir(), "soji-shots-state.json");
 const ALL_VARIANTS = [
   { w: 390, h: 844, theme: "light" },
   { w: 390, h: 844, theme: "dark" },
@@ -252,6 +255,16 @@ try {
   if (stale.count) console.warn(`Removed ${stale.count} stale shots_* session(s) from a previous run.`);
   if (existsSync(STATE_FILE)) {
     const prev = JSON.parse(readFileSync(STATE_FILE, "utf8"));
+    // APP-553: another run still going (its pid is alive) — never "restore" its Pro state mid-run, and never save it as
+    // the value to restore (that is how app.test was left on ACTIVE): refuse instead.
+    if (prev.pid && prev.pid !== process.pid) {
+      let alive = false;
+      try {
+        process.kill(prev.pid, 0);
+        alive = true;
+      } catch {}
+      if (alive) throw new Error(`Another shots.mjs run (pid ${prev.pid}) is changing the test accounts; wait for it to finish.`);
+    }
     for (const r of prev.restore || []) {
       await prisma.academyLearner.update({
         where: { id: r.id },
@@ -272,7 +285,7 @@ try {
     if (spec.forcePro) {
       restore.push({ id: learner.id, data: { plan: learner.plan, currentPeriodEnd: learner.currentPeriodEnd } });
       // Written before the change, so a killed run can be undone at the next start.
-      writeFileSync(STATE_FILE, JSON.stringify({ savedAt: new Date().toISOString(), restore }, null, 2));
+      writeFileSync(STATE_FILE, JSON.stringify({ savedAt: new Date().toISOString(), pid: process.pid, restore }, null, 2));
       await prisma.academyLearner.update({
         where: { id: learner.id },
         data: { plan: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 30 * 86400_000) },
@@ -323,6 +336,8 @@ try {
       const page = await ctx.newPage();
       const consoleErrors = [];
       page.on("pageerror", (e) => consoleErrors.push(String(e.message).slice(0, 200)));
+      // APP-553: console errors too (React warnings in development show as the Next "Issue" badge); reported, not a failure.
+      page.on("console", (m) => m.type() === "error" && consoleErrors.push(`console: ${m.text().slice(0, 300)}`));
       for (const route of routes) {
         const url = withUi(route);
         const file = `${key}_${slug(route)}${tag ? `_${tag}` : ""}_${v.w}_${v.theme}.png`;
@@ -368,6 +383,19 @@ try {
   if (created.length) await prisma.academySession.deleteMany({ where: { id: { in: created } } }).catch(() => {});
   let restored = true;
   for (const r of restore) await prisma.academyLearner.update({ where: { id: r.id }, data: r.data }).catch(() => (restored = false));
+  // APP-553 round 3: a request still in flight on the dev server could write the Pro state back after the restore (app.test
+  // was found on ACTIVE). Wait, check again, and restore once more if it changed; say so.
+  if (restore.length) {
+    await new Promise((r) => setTimeout(r, 3000));
+    for (const r of restore) {
+      const now = await prisma.academyLearner.findUnique({ where: { id: r.id }, select: { plan: true, currentPeriodEnd: true } }).catch(() => null);
+      const same = now && now.plan === r.data.plan && String(now.currentPeriodEnd ?? "") === String(r.data.currentPeriodEnd ?? "");
+      if (!same) {
+        console.warn(`Account ${r.id} changed after the restore; restoring again.`);
+        await prisma.academyLearner.update({ where: { id: r.id }, data: r.data }).catch(() => (restored = false));
+      }
+    }
+  }
   if (restored && existsSync(STATE_FILE)) unlinkSync(STATE_FILE);
   await prisma.$disconnect().catch(() => {});
   report.finishedAt = new Date().toISOString();

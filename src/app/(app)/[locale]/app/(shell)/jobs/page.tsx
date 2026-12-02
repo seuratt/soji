@@ -20,6 +20,8 @@ import { currentUiVersion } from "@/lib/app/v2-redirect-server";
 import { readyOverride, screenReady, V2_SCREENS } from "@/lib/app/v2-screens";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
 import { groupPriceFor } from "@/lib/pro/waitlist";
+import { workRights } from "@/lib/app/visa-status";
+import { visaRowText } from "@/lib/app/visa-text";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +48,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
     // APP-549: the v2 list also carries the Worldwide hybrid / on-site roles (the v1 list stays as it was).
     allJobsForAccount(account.id, l, { scored, world: v2 }),
     appDb().jobAlertPref.findUnique({ where: { accountId: account.id } }),
-    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true } }),
+    appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { targetRoles: true, workplaces: true, workCountries: true, workAuth: true, relocate: true, nationalities: true, country: true } }),
     ent.paid ? preparedRefs(account.id) : {},
     v2 ? worldTotalForAccount(account.id, scored) : { total: 0, mixed: false },
   ]);
@@ -68,6 +70,7 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         jobs={jobs.map((j) => ({
           ...j,
           where: jobWhere(j, l, { ...c.v2, hybrid: c.v2.bar.mode.hybrid }),
+          visaText: visaRowText(j.visa, l),
           // QA I1: only a fit has "Porque te serve"; a scored role that is not a fit says why (level, kind, language).
           notFitText: scored ? notFitText(j.notFit, c.v2.panel, (code) => languageName(code, intl).toLowerCase()) : undefined,
           why: j.matched && (j.reason || j.fitParts) ? fitWhyTexts(j.fitParts, j.reason ? matchReasonList(m, j.reason, intl) : [], c.v2.panel, whyLabels, WHY_MAX).map(item) : undefined,
@@ -91,6 +94,16 @@ export default async function JobsPage({ params, searchParams }: { params: Promi
         worldTotal={worldTotal.total}
         worldMixed={worldTotal.mixed}
         wizardHref={scored && !whereAnswered ? appPath(l, "/onboarding") : undefined}
+        // APP-553: where the person may work without a visa (nationalities + authorisations; EU/EEA/CH free movement).
+        visaRights={(() => {
+          const r = workRights(profile);
+          return r ? [...r].sort() : null;
+        })()}
+        // Round 2 M5: straight to the wizard step with nationality and "where you may work".
+        profileWhereHref={appPath(l, "/onboarding?step=workAuth")}
+        // Round 3 (Lead): residence alone is not a right to work; the panel asks about it for roles in that country.
+        residence={profile?.country ? profile.country.toUpperCase() : null}
+        worldBusy={!!jobs.worldBusy}
       />
     );
   }

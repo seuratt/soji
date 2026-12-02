@@ -39,13 +39,15 @@ describe("isFreshJob", () => {
 
 describe("jobWhere · places joined in one token (APP-517 QA M2)", () => {
   const c = { world: "Mundo", onsite: "Presencial" };
-  it("'or' reads as a disjunction in the App's language", () => {
-    expect(jobWhere({ location: "United States or Canada", remote: true }, "pt", c).label).toBe("Estados Unidos ou Canadá");
-    expect(jobWhere({ location: "United States or Canada", remote: true }, "es", c).label).toBe("Estados Unidos o Canadá");
-    expect(jobWhere({ location: "United States or Canada", remote: true }, "en", c).label).toBe("United States or Canada");
+  // Merge of the prod lineage (APP-553, 01/12): the shared location parser now splits "A or B" / "A and B" into countries
+  // (55c957e), so the row lists them like any other list of countries.
+  it("'or' and 'and' lists become separate countries (shared parser)", () => {
+    expect(jobWhere({ location: "United States or Canada", remote: true }, "pt", c).label).toBe("Estados Unidos, Canadá");
+    expect(jobWhere({ location: "United States or Canada", remote: true }, "es", c).label).toBe("Estados Unidos, Canadá");
+    expect(jobWhere({ location: "United States or Canada", remote: true }, "en", c).label).toBe("United States, Canada");
   });
-  it("'/' is a choice too; 'and' a conjunction", () => {
+  it("'/' is still one choice token", () => {
     expect(jobWhere({ location: "Spain/Portugal", remote: true }, "pt", c).label).toBe("Espanha ou Portugal");
-    expect(jobWhere({ location: "United Kingdom and Ireland", remote: true }, "pt", c).label).toBe("Reino Unido e Irlanda");
+    expect(jobWhere({ location: "United Kingdom and Ireland", remote: true }, "pt", c).label).toBe("Reino Unido, Irlanda");
   });
 });

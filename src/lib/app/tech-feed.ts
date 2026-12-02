@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { classifyTitle } from "@/lib/job-taxonomy";
 import { countryList } from "@/lib/tech-jobs/queries";
 
+
 /** Tech & Startups roles in the App jobs list (audit 2026-11-25, step 3). Same list, same rules as the SOJI roles. */
 const TECH_PREFIX = "tech:";
 const SLUG = /^[a-z0-9][a-z0-9-]{0,185}$/;
@@ -60,6 +61,8 @@ export async function loadTechRows(opts: { regions: string[] | null; take: numbe
       meta: null,
       /** APP-547 structured facts (read with readFacts). */
       facts: r.facts as unknown,
+      /** APP-553 · stored countries (["worldwide"], ISO codes or []) for the filters and the visa state. */
+      countries,
     };
   });
 }

@@ -14,6 +14,14 @@ describe("live-data block: article -> platforms (wave 2)", () => {
     expect(factPlatformsFor("how-to-pass-the-mercor-interview-and-assessment").map((p) => p.id)).toEqual(["mercor"]);
   });
 
+  it("shows the block on every trust article about a platform SOJI lists, in any language (SEO-18)", () => {
+    expect(factPlatformsFor("mercor-e-confiavel-paga-mesmo").map((p) => p.id)).toEqual(["mercor"]);
+    expect(factPlatformsFor("micro1-es-confiable-opiniones-y-pagos").map((p) => p.id)).toEqual(["micro1"]);
+    // Platforms without roles on SOJI, and platforms in the running tests, get no block.
+    expect(factPlatformsFor("is-toloka-legit-pay")).toEqual([]);
+    expect(factPlatformsFor("outlier-e-confiavel")).toEqual([]);
+  });
+
   it("never touches articles of the platforms under test, nor unmapped articles", () => {
     for (const slug of [
       "alignerr-vs-mercor-which-fits-your-profile",

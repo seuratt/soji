@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { UpdatedLine } from "@/components/updated-line";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AlertCapture } from "@/components/alert-capture";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
-import { getPayIndex, MIN_N, usd, type PayStat } from "@/lib/pay-index";
+import { getPayIndex, MIN_N, PAY_COUNTRIES, usd, type PayStat } from "@/lib/pay-index";
+import { countryLabel } from "@/lib/country-phrases";
 import { companySlug, pick } from "@/lib/job-taxonomy";
 import { SITE_URL } from "@/lib/site";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl, pageAlternates, socialImages } from "@/lib/seo";
@@ -107,6 +109,7 @@ export default async function PayIndexPage({ params }: { params: Params }) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("payIndex");
+  const tc = await getTranslations("payCountry");
   const data = await getPayIndex(locale);
   const { overall, fields, platforms, scopes, levels, lastUpdated } = data;
 
@@ -123,9 +126,9 @@ export default async function PayIndexPage({ params }: { params: Params }) {
   const scale = Math.ceil(Math.max(...fields.map((f) => f.stat.p75), overall.p75) / 25) * 25;
   const params0 = { n: overall.n, low: usd(overall.p25), high: usd(overall.p75), median: usd(overall.median), min: MIN_N, date: calculated };
 
-  const faq: { q: string; a: string }[] = [
-    { q: t("q1"), a: t("a1", { ...params0, top: usd(overall.top) }) },
-  ];
+  // 40–60 word answer with live numbers and the date (SEO-16); it also answers the first FAQ question.
+  const answer = t("answer", { ...params0, top: usd(overall.top) });
+  const faq: { q: string; a: string }[] = [{ q: t("q1"), a: answer }];
   if (fields.length >= 3) {
     const [f1, f2, f3] = fields;
     faq.push({
@@ -206,6 +209,8 @@ export default async function PayIndexPage({ params }: { params: Params }) {
       <div className="mx-auto max-w-4xl">
         <p className="text-sm font-semibold uppercase tracking-wide text-accent-strong">{t("eyebrow")}</p>
         <h1 className="font-display mt-2 text-3xl font-semibold text-text sm:text-5xl">{t("title")}</h1>
+        <UpdatedLine locale={locale} date={lastUpdated ?? null} />
+        <p className="mt-4 max-w-3xl text-lg font-medium leading-relaxed text-text">{answer}</p>
         <p className="mt-4 max-w-3xl text-lg leading-relaxed text-text-muted">{t("intro", params0)}</p>
 
         <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -319,6 +324,20 @@ export default async function PayIndexPage({ params }: { params: Params }) {
               </tbody>
             </table>
           </div>
+        </section>
+
+        {/* SEO-26: one page per country (links help them get crawled). */}
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-semibold text-text">{tc("byCountryTitle")}</h2>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {PAY_COUNTRIES.map((x) => (
+              <li key={x.slug}>
+                <Link href={`/pay/${x.slug}`} className="inline-flex rounded-full border border-line px-3.5 py-1.5 text-sm text-text-muted transition-colors hover:border-accent/50 hover:text-text">
+                  {countryLabel(x.iso, locale)}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section className="mt-14 rounded-2xl border border-line bg-paper-soft p-6">

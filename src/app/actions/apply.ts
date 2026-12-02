@@ -9,6 +9,7 @@ import { normalizeLocale } from "@/i18n/config";
 import { headers } from "next/headers";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { trustedClientIp } from "@/lib/client-ip";
+import { countLandingConversionFromRequest } from "@/lib/landing-conversion";
 
 export type ApplyState = { status: "idle" | "success" | "error"; message?: string };
 
@@ -82,6 +83,8 @@ export async function submitApplication(
       token: newToken(),
     },
   });
+
+  await countLandingConversionFromRequest("apply_ai");
 
   const jobTitle =
     job.translations.find((t) => t.locale === "en")?.title ?? job.translations[0]?.title ?? job.slug;

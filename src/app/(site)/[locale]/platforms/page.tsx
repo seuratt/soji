@@ -12,6 +12,10 @@ import { PLATFORMS, REVIEW_SLUG, platformForSlug } from "@/lib/platforms";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl, pageAlternates } from "@/lib/seo";
 import { platformFacts } from "@/lib/platform-facts";
 import { formatDate } from "@/lib/utils";
+import { platformPageState } from "@/lib/platform-page";
+import { processFor, type ProcessT } from "@/lib/platform-process";
+import { processLabels } from "@/lib/platform-page";
+import { listFormat } from "@/lib/job-extras/extras";
 
 export const revalidate = 300;
 
@@ -35,19 +39,24 @@ export default async function PlatformsPage({ params }: { params: Params }) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("platforms");
+  const tp = (await getTranslations("platformProcess")) as unknown as ProcessT;
+  const tool = await getTranslations("compareTool");
 
   const [articles, jobs, payIndex] = await Promise.all([getPublishedArticles(locale), getActiveJobs(locale), getPayIndex(locale)]);
 
-  // One row per platform that has a review or open roles; every number comes from the site's own data.
+  // One row per platform with a review, open roles or a data page; numbers come from the site's own data, process facts from the platforms' own pages.
   const rows = PLATFORMS.map((p) => {
     const reviews = articles.filter((a) => REVIEW_SLUG.test(a.slug) && platformForSlug(a.slug)?.id === p.id);
     const review = reviews.find((a) => /pay/.test(a.slug)) ?? reviews[0];
     const roles = p.company ? jobs.filter((j) => platformOf(j.company) === p.company).length : 0;
     const stat = p.company ? payIndex.platforms.find((x) => x.name === p.company)?.stat : undefined;
     const facts = p.company ? platformFacts(jobs, p.company, locale) : null;
-    return { p, review, roles, stat, facts };
+    const process = processFor(p.id);
+    // The data page exists for platforms with roles, sourced facts or a review (SEO-19).
+    const page = platformPageState(roles, process, !!review) !== "none";
+    return { p, review, roles, stat, facts, page, labels: processLabels(process, tp, listFormat(locale, "disjunction")) };
   })
-    .filter((r) => r.review || r.roles > 0)
+    .filter((r) => r.review || r.roles > 0 || r.page)
     .sort((a, b) => b.roles - a.roles || a.p.name.localeCompare(b.p.name));
 
   const itemList = {
@@ -79,8 +88,41 @@ export default async function PlatformsPage({ params }: { params: Params }) {
         <p className="mt-3 text-text-muted">{t("subtitle")}</p>
       </div>
 
+      <section className="mt-10" aria-labelledby="platforms-table">
+        <h2 id="platforms-table" className="font-display text-xl font-semibold text-text">{t("tableTitle")}</h2>
+        <div className="mt-4 overflow-x-auto rounded-2xl border border-line">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="bg-paper-soft text-xs uppercase tracking-wide text-text-muted">
+              <tr>
+                {[t("colPlatform"), t("colRoles"), t("colMedian"), t("colPays"), t("colCadence"), t("colScreening")].map((h) => (
+                  <th key={h} className="px-3 py-3 font-semibold">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ p, roles, stat, page, labels }) => (
+                <tr key={p.id} className="border-t border-line">
+                  <td className="px-3 py-3 font-medium text-text">
+                    {page ? <Link href={`/platforms/${p.id}`} className="text-accent-strong hover:underline">{p.name}</Link> : p.name}
+                  </td>
+                  <td className="px-3 py-3 tabular-nums text-text">{roles}</td>
+                  <td className="px-3 py-3 tabular-nums text-text">{stat ? `${usd(stat.median)}/h` : "n/d"}</td>
+                  <td className="px-3 py-3 text-text-muted">{labels.methods ?? t("notFound")}</td>
+                  <td className="px-3 py-3 text-text-muted">{labels.cadence ?? t("notFound")}</td>
+                  <td className="px-3 py-3 text-text-muted">{labels.interview ?? t("notFound")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 max-w-3xl text-xs text-text-muted">{t("tableNote")}</p>
+        <p className="mt-3 text-sm">
+          <Link href="/tools/compare-platforms" className="font-semibold text-accent-strong hover:underline">{tool("toolLink")} →</Link>
+        </p>
+      </section>
+
       <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {rows.map(({ p, review, roles, stat, facts }) => (
+        {rows.map(({ p, review, roles, stat, facts, page }) => (
           <div key={p.id} className="flex flex-col rounded-2xl border border-surface-border bg-surface p-6">
             <div className="flex items-center gap-3">
               <CompanyLogo company={p.name} />
@@ -118,6 +160,11 @@ export default async function PlatformsPage({ params }: { params: Params }) {
               )}
             </dl>
             <div className="mt-5 flex flex-1 flex-wrap items-end gap-x-5 gap-y-2">
+              {page && (
+                <Link href={`/platforms/${p.id}`} className="text-sm font-semibold text-accent-strong hover:underline">
+                  {t("dataPage")} →
+                </Link>
+              )}
               {review && (
                 <Link href={`/blog/${review.slug}`} className="text-sm font-semibold text-accent-strong hover:underline">
                   {t("readReview")} →

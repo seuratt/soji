@@ -10,6 +10,8 @@ export const EXPERIMENTS = [
   { id: "e7-popup-kind", label: "E7 · Popup kind", a: "CV check", b: "newsletter", metric: "newsletter_signup + cv_submit per 100 sessions (guard-rail: apply_click)" },
   { id: "e6-titles", label: "E6 · Article titles", a: "current", b: "new", metric: "Search Console CTR (3 articles)" },
   { id: "e8-job-titles", label: "E8 · Job page titles", a: "Title (Platform)", b: "Remote Title — $X/h, Where (Platform)", metric: "Search Console CTR of job pages, A vs B, 28 days (pages split by slug, the share is of pages)" },
+  // On at 50 % from its first deploy (Pedro, 2026-11-29); switching it off in the admin stores `on: false` and wins.
+  { id: "e9-hub-titles", label: "E9 · AI hub titles (EN)", a: "AI training jobs…", b: "AI trainer jobs…", metric: "Search Console CTR of the English AI hubs, A vs B, 28 days (hubs split by slug, the share is of hubs)", defaultOn: true },
 ] as const;
 
 export type ExperimentId = (typeof EXPERIMENTS)[number]["id"];
@@ -28,7 +30,9 @@ export async function getExperimentConfig(): Promise<Record<string, ExperimentCo
     EXPERIMENTS.map((e) => {
       const s = stored[e.id] ?? {};
       const split = Number(s.split);
-      return [e.id, { on: s.on === true, split: Number.isFinite(split) ? Math.min(100, Math.max(0, split)) : 50 }];
+      // A stored choice wins; without one, an experiment is off unless the registry starts it on.
+      const on = typeof s.on === "boolean" ? s.on : "defaultOn" in e && e.defaultOn === true;
+      return [e.id, { on, split: Number.isFinite(split) ? Math.min(100, Math.max(0, split)) : 50 }];
     }),
   );
 }

@@ -5,6 +5,7 @@ import { BYPASS_COOKIE, maintenanceBypass, maintenancePage, maintenanceScope, re
 import { SLOW_COOKIE, slowDelay } from "@/lib/app/dev-slow";
 
 const intl = createMiddleware(routing);
+const HUB_CASE = /^(?:\/(?:pt|es|fr|de|it|hi))?\/(?:jobs\/worldwide\/visa-sponsorship|jobs\/tech-startups\/city|tools\/can-i-apply)\/[^/]+$/;
 // In the app the URL decides the language (QA B-11): a NEXT_LOCALE cookie or the browser language must not move /app to /pt/app.
 // People change the app language in Settings, which navigates to the new prefix.
 const appIntl = createMiddleware({ ...routing, localeDetection: false });
@@ -20,6 +21,13 @@ export default async function proxy(req: NextRequest) {
     const canonical = req.nextUrl.clone();
     canonical.pathname = p.slice(3) || "/";
     return NextResponse.redirect(canonical, 308);
+  }
+  // Hub slugs are lower case (QA D4 F-9). Redirect here, before the page: a redirect rendered by an ISR page is cached under
+  // a path that a case-insensitive file system shares with the lower-case one, which made "/london" redirect to itself.
+  if (HUB_CASE.test(p) && /[A-Z]/.test(p.slice(p.lastIndexOf("/")))) {
+    const lower = req.nextUrl.clone();
+    lower.pathname = p.slice(0, p.lastIndexOf("/")) + p.slice(p.lastIndexOf("/")).toLowerCase();
+    return NextResponse.redirect(lower, 308);
   }
   // App + Academy maintenance (cutover/rollback): their pages, server actions and APIs answer 503; the site is untouched.
   const scope = maintenanceScope(p);

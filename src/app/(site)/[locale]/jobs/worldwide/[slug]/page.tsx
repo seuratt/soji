@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { setRequestLocale } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
 import { TechApplyButton } from "@/components/tech-jobs/apply-button";
@@ -12,10 +12,20 @@ import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { getWorldJob } from "@/lib/world/queries";
 import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
 import { countryList, countryNames, descriptionHtml, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
+import { inCountries } from "@/lib/country-phrases";
+import { canonicalCode } from "@/lib/location";
 import { toBlocks } from "@/lib/tech-jobs/text";
+import { roleMetaDescription } from "@/lib/job-meta";
 import { variantList } from "@/lib/tech-jobs/clones";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
 import { ATS_NAME } from "@/lib/tech-jobs/copy";
+import { careersJobExtras } from "@/lib/job-extras/extras";
+import { formatWorldSalary } from "@/lib/world/filter-copy";
+import { visaHubPath } from "@/lib/world/visa-copy";
+import { CanApplyLive } from "@/components/job-extras/can-apply";
+import { TrustBlock } from "@/components/job-extras/trust-block";
+import { JobFaq } from "@/components/job-extras/job-faq";
+import { PayVsMarket } from "@/components/job-extras/pay-vs-market";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +56,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const index = locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS;
   return {
     title: `${job.title} · ${job.company}`,
-    description: job.description.slice(0, 155),
+    // SEO-06: built from the stored summary, never the raw posting ("About the Role\n\n…").
+    description: roleMetaDescription({ title: job.title, company: job.company, place: job.location, mode: worldCopy(locale).modes[job.workMode] ?? job.workMode, summary: job.summary }, locale),
     robots: index ? undefined : { index: false, follow: true },
     alternates: { canonical: localizedPath(locale, `${WORLD_LIST.slice(1)}/${job.slug}`) },
   };
@@ -56,7 +67,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
   if (!worldEnabled()) notFound();
-  const job = await getWorldJob(slug).catch(() => { markWorldDown(); return null; });
+  const job = await getWorldJob(slug).catch((e) => { if (!markWorldDown(e)) throw e; return null; });
   if (!job) notFound();
   // A remote role has its page in Tech & Startups.
   if (job.techSlug) permanentRedirect(`${locale === "en" ? "" : `/${locale}`}${TECH_LIST}/${job.techSlug}`);
@@ -91,6 +102,19 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
     job: { ref: `world-${job.slug}`.slice(0, 190), title: job.title },
   };
 
+  // Who posted it and the job FAQ (SEO-12/13); the visitor's own country is answered in the browser (SEO-11).
+  // Pay read from the description (SEO-23) when the board gives none, so the pay question can be answered.
+  const payText = formatWorldSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, locale);
+  const extras = await careersJobExtras({ ...job, salary: job.salary ?? payText, ats, world: job }, locale);
+  const tx = await getTranslations({ locale, namespace: "jobExtras" });
+  // Where an on-site/hybrid job is: every country it names (London + New York → UK and US), in each language's own "in X"
+  // wording when it has one ("in the US", "nos Estados Unidos", "aux États-Unis"), otherwise as a plain list (QA D2 F-2).
+  // The stored first country may still be an old code ("FX"); read it as the current one (QA FINAL_2 F-1).
+  const mainCountry = job.country ? canonicalCode(job.country) : "";
+  const officeCodes = job.workMode === "remote" ? [] : [...new Set(codes.filter((x) => /^[A-Z]{2}$/.test(x)).concat(mainCountry && codes.length === 0 ? [mainCountry] : []))];
+  const officeIn = officeCodes.length ? inCountries(officeCodes, locale) : null;
+  const officeLine = officeCodes.length ? (officeIn ? tx("jobIn", { where: officeIn }) : tx("jobInList", { countries: countryNames(officeCodes, locale).join(", ") })) : null;
+
   const jsonLd = {
     "@context": "https://schema.org/",
     "@type": "JobPosting",
@@ -105,7 +129,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
     // Hybrid and on-site roles: the workplace address (city and country) is what Google needs.
     ...(job.workMode === "remote"
       ? { jobLocationType: "TELECOMMUTE", applicantLocationRequirements: (worldwide || names.length === 0 ? ["Worldwide"] : names).map((name) => ({ "@type": "Country", name })) }
-      : { jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location.split(/[,·+]/)[0].trim(), ...(job.country && { addressCountry: job.country }) } } }),
+      : { jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location.split(/[,·+]/)[0].trim(), ...(mainCountry && { addressCountry: mainCountry }) } } }),
   };
 
   return (
@@ -138,7 +162,16 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
           <section className="mt-8 rounded-2xl border border-line p-5">
             <h2 className="text-sm font-semibold text-text">{job.workMode === "remote" ? c.where : c.placeTitle}</h2>
             <p className="mt-2 text-sm text-text-muted">{job.workMode === "remote" ? where : `${job.workMode === "hybrid" ? c.placeHybrid : c.placeOnsite} ${job.location}${names.length ? ` (${names.slice(0, 3).join(", ")})` : ""}.`}</p>
+            {/* Hybrid/on-site (Pedro, Q-D2-4): where the job is, not who may apply; the visa line only on a clear positive signal. */}
+            {officeLine && <p className="mt-2 text-sm font-medium text-text">{officeLine}</p>}
+            {job.workMode !== "remote" && job.visa === "yes" && (
+              <p className="mt-1 text-sm font-medium text-text">
+                {mainCountry ? <Link href={visaHubPath(mainCountry)} className="hover:underline">{tx("jobVisa")}</Link> : tx("jobVisa")}
+              </p>
+            )}
+            <CanApplyLive locale={locale} section="world" slug={job.slug} />
           </section>
+          {extras.pay && <PayVsMarket locale={locale} {...extras.pay} />}
           {variants.length > 1 && (
             <section className="mt-6 rounded-2xl border border-line p-5">
               <h2 className="text-sm font-semibold text-text">{c.variantsTitle(variants.length)}</h2>
@@ -164,6 +197,8 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
           </section>
           <p className="mt-10 text-sm text-text-muted">{c.source(job.company, ats)} <a href={job.url} rel="nofollow noopener" target="_blank" className="underline underline-offset-4 hover:text-text">{job.url.replace(/^https?:\/\//, "").slice(0, 60)}</a></p>
           <p className="mt-2 text-xs text-text-muted">{c.removal}</p>
+          <TrustBlock locale={locale} data={extras.trust} />
+          <JobFaq locale={locale} items={extras.faq} />
         </article>
         <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
           <div className="mb-5"><ProCard c={c} href={prefixed(locale, "/pro?src=world-job")} /></div>

@@ -1,5 +1,6 @@
 import { COUNTRY_FACETS, countryName, eligibility } from "@/lib/job-facets";
 import { platformOf } from "@/lib/pay-index";
+import { countryCode } from "@/lib/location";
 
 /**
  * Facts per platform for the /platforms hub (traffic plan P5 #16): open roles open to any country, the countries named
@@ -19,8 +20,9 @@ export function platformFacts(jobs: FactJob[], company: string, locale: string, 
     if (j.verifiedAt && (!last || j.verifiedAt > last)) last = j.verifiedAt;
   }
   const label = (name: string) => {
-    const facet = COUNTRY_FACETS.find((f) => f.name === name);
-    return facet ? countryName(facet.iso, locale) : name;
+    // Every country in the page language, not only the curated hub markets ("Austria" → "Áustria").
+    const iso = COUNTRY_FACETS.find((f) => f.name === name)?.iso ?? countryCode(name);
+    return iso ? countryName(iso, locale) : name;
   };
   const countries = [...count.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))

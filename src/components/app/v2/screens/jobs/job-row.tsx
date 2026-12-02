@@ -15,6 +15,9 @@ import { formatPay } from "@/lib/app/format-pay";
 import { isFreshJob, jobWhere } from "@/lib/app/job-row";
 import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
+import { VisaTag } from "@/components/app/v2/ui/visa-tag";
+import { JOB_FILTERS_COPY } from "@/lib/app/copy-job-filters";
+import { appLocale } from "@/lib/app/copy";
 
 type C = (typeof JOBS_COPY)["en"];
 
@@ -71,6 +74,9 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
   const age = fmtRelative(job.createdAt, locale, { now: at });
   // Server-computed (page.tsx) so the HTML and the hydrated row agree; computed here only as a fallback.
   const where = job.where ?? jobWhere(job, locale, c.v2);
+  const visa = job.visa ?? null;
+  const vc = JOB_FILTERS_COPY[appLocale(locale)];
+  const visaTagged = !!visa && (visa.state === "sponsors" || visa.state === "no");
 
   // Two meta groups, never more than two lines on a phone (Lead review + QA 26/11), down to 320 px without a hard clip:
   // A = company · pay: only the company shrinks (ellipsis); the pay stays whole. A long Tech free text is capped
@@ -94,15 +100,24 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
       )}
     </span>,
     <span key="b" className="flex w-full min-w-0">
-      <span className="min-w-0 shrink truncate" {...cutTitle(where.full ?? where.label)}>
+      <span className="min-w-[5ch] shrink truncate" {...cutTitle(where.full ?? where.label)}>
         {where.label}
       </span>
-      <Sep />
-      <span className="shrink-0 whitespace-nowrap">{age}</span>
+      {/* L2: on phones a visa tag takes the age's place, so the place stays readable (the age is in the panel). */}
+      <span className={visaTagged ? "contents v2-hide-narrow" : "contents"}>
+        <Sep />
+        <span className="shrink-0 whitespace-nowrap">{age}</span>
+      </span>
       {brandChip && (
         <Chip tone="brand" size="sm" className="ml-2 shrink-0 self-center">
           {brandChip}
         </Chip>
+      )}
+      {visa && (visa.state === "sponsors" || visa.state === "no") && (
+        // APP-553 L5 (Lead decision): the row shows only the states that decide ("Precisas de visto · patrocina / não
+        // patrocina"); "Sem visto para ti" and "não indicado" stay in the panel and the filter. Neutral in the row (one
+        // coloured chip per row at most), short words on phones (L2).
+        <VisaTag quiet state={visa.state} text={job.visaText?.text ?? vc.visaTag[visa.state]} short={job.visaText?.short ?? vc.visaTagShort[visa.state]} label={job.visaText?.label ?? vc.visaTagLabel.replace("{s}", vc.visaStates[visa.state])} className="ml-1.5 shrink-0 self-center" />
       )}
       {(job.source === "tech" || job.source === "world") && (
         <Chip size="sm" className="v2-hide-narrow ml-1.5 shrink-0 self-center">

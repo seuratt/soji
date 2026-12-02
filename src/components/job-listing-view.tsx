@@ -5,9 +5,10 @@ import { Link } from "@/i18n/navigation";
 import { BrowseChips } from "@/components/browse-chips";
 import { AlertCapture } from "@/components/alert-capture";
 import { Pagination } from "@/components/pagination";
+import { UpdatedLine } from "@/components/updated-line";
 import { toCardData } from "@/lib/job-collections";
 import { breadcrumbJsonLd, jsonLdString, localizedUrl } from "@/lib/seo";
-import { hubFacts, hubFaq, hubIntro, type HubT } from "@/lib/hub-intro";
+import { hubAnswer, hubFacts, hubFaq, hubIntro, type HubT } from "@/lib/hub-intro";
 
 type Job = Parameters<typeof toCardData>[0];
 
@@ -27,6 +28,7 @@ export async function JobListingView({
   pagination,
   totalCount,
   allJobs,
+  answerTopic,
 }: {
   locale: string;
   path: string;
@@ -45,6 +47,8 @@ export async function JobListingView({
   totalCount?: number;
   /** Every job of the collection (all pages): the data intro and FAQ are computed from it (traffic plan S6). */
   allJobs: Job[];
+  /** AI hubs: the searched form; turns on the 40–60 word answer block at the top, which also opens the FAQ (SEO-16). */
+  answerTopic?: string;
 }) {
   const t = await getTranslations({ locale, namespace: "browse" });
   const tf = await getTranslations({ locale, namespace: "listingFaq" });
@@ -52,7 +56,8 @@ export async function JobListingView({
   const page1 = (pagination?.page ?? 1) === 1;
   // Intro and FAQ come from the collection's own numbers; only the factual answers go into FAQPage markup.
   const facts = hubFacts(allJobs);
-  const dataFaq = hubFaq(facts, th, locale);
+  const answer = page1 && answerTopic ? hubAnswer(facts, th, locale, answerTopic) : null;
+  const dataFaq = [...(answer ? [{ q: th("qAnswer"), a: answer }] : []), ...hubFaq(facts, th, locale)];
   const faq = [...dataFaq, { q: tf("q4"), a: tf("a4") }];
   const faqJsonLd =
     page1 && dataFaq.length > 0
@@ -70,6 +75,7 @@ export async function JobListingView({
     "@type": "CollectionPage",
     name: title,
     url: localizedUrl(locale, path),
+    ...(facts.updatedAt && { dateModified: facts.updatedAt.toISOString() }),
     mainEntity: {
       "@type": "ItemList",
       numberOfItems: totalCount ?? jobs.length,
@@ -102,6 +108,8 @@ export async function JobListingView({
         <h1 className="font-display text-3xl font-semibold leading-tight text-text sm:text-4xl">
           {title}
         </h1>
+        <UpdatedLine locale={locale} date={facts.updatedAt} />
+        {answer && <p className="mt-4 text-lg font-medium leading-relaxed text-text">{answer}</p>}
         <div className="mt-4 space-y-3 leading-relaxed text-text-muted">
           {shown.map((p, i) => (
             <p key={i}>{p}</p>
@@ -110,12 +118,17 @@ export async function JobListingView({
         {thin && <p className="mt-4 text-sm text-text-muted">{t("thinNotice")}</p>}
       </div>
 
-      <h2 className="font-display mt-12 text-2xl font-semibold text-text">{t("openRoles")}</h2>
-      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {jobs.map((job) => (
-          <JobCard key={job.id} job={toCardData(job)} />
-        ))}
-      </div>
+      {/* An AI hub can have only Tech & Startups roles (shown in `extra`): no empty "Open roles" block then (SEO-25). */}
+      {jobs.length > 0 && (
+        <>
+          <h2 className="font-display mt-12 text-2xl font-semibold text-text">{t("openRoles")}</h2>
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {jobs.map((job) => (
+              <JobCard key={job.id} job={toCardData(job)} />
+            ))}
+          </div>
+        </>
+      )}
 
       {pagination && (
         <Pagination

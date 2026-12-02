@@ -4,6 +4,7 @@ import * as React from "react";
 import { Bookmark, Copy, ExternalLink, Pencil, ShieldCheck, Trash2, Ellipsis, Sun, Search, Banknote, Clock, Settings } from "lucide-react";
 import { Button } from "../ui/button";
 import { Section } from "../ui/section";
+import { FilterChips, FilterOption, FilterSection, FilterSubhead } from "../ui/filter-panel";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "../ui/sheet";
 import { Field, Input } from "../ui/field";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "../ui/dialog";
@@ -87,6 +88,8 @@ export function LayersDemo() {
           </Sheet>
         </div>
       </Section>
+
+      <FilterPanelDemo />
 
       <Section title="Diálogo">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -331,6 +334,49 @@ function CommandDemo({ onRun }: { onRun: (s: string) => void }) {
         groups={commandMatches(base, q)}
         emptyText="Sem resultados."
       />
+    </Section>
+  );
+}
+
+/** APP-553 · Filter panel parts: sections with options and counts in a Sheet, and the active filter chips. */
+function FilterPanelDemo() {
+  const [on, setOn] = React.useState<Record<string, boolean>>({ PT: true, hybrid: true });
+  const set = (k: string) => (v: boolean) => setOn((o) => ({ ...o, [k]: v }));
+  const chips = Object.entries(on).filter(([, v]) => v).map(([k]) => ({ key: k, label: k === "PT" ? "Portugal" : k === "DE" ? "Alemanha" : k === "US" ? "Estados Unidos" : k === "hybrid" ? "Híbrido" : "Presencial" }));
+  return (
+    <Section title="Painel de filtros (APP-553)">
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <FilterChips items={chips} onRemove={(k) => set(k)(false)} onClear={() => setOn({})} ariaLabel="Filtros ativos" removeLabel={(l) => `Tirar o filtro ${l}`} clearLabel="Limpar filtros" />
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="secondary" data-testid="open-filters">Abrir filtros</Button>
+          </SheetTrigger>
+          <SheetContent aria-describedby={undefined}>
+            <SheetHeader>
+              <SheetTitle>Filtros</SheetTitle>
+            </SheetHeader>
+            <SheetBody>
+              <FilterSection title="País" active={["PT", "DE", "US"].filter((k) => on[k]).length}>
+                <FilterSubhead>Sem visto para ti</FilterSubhead>
+                <FilterOption label="Portugal" count="1 204" checked={!!on.PT} onCheckedChange={set("PT")} />
+                <FilterOption label="Alemanha" count="3 980" hint="12 patrocinam" checked={!!on.DE} onCheckedChange={set("DE")} />
+                <FilterSubhead>Precisas de visto</FilterSubhead>
+                <FilterOption label="Estados Unidos" count="52 310" hint="96 patrocinam" checked={!!on.US} onCheckedChange={set("US")} />
+              </FilterSection>
+              <FilterSection title="Modalidade" active={["hybrid", "onsite"].filter((k) => on[k]).length}>
+                <FilterOption label="Híbrido" count="12 004" checked={!!on.hybrid} onCheckedChange={set("hybrid")} />
+                <FilterOption label="Presencial" count={0} checked={!!on.onsite} onCheckedChange={set("onsite")} />
+              </FilterSection>
+              <FilterSection title="Nível" defaultOpen={false}>
+                <FilterOption label="Sénior" count="430" checked={false} onCheckedChange={() => {}} />
+              </FilterSection>
+            </SheetBody>
+            <SheetFooter>
+              <Button block>Ver 1 204 vagas</Button>
+            </SheetFooter>
+          </SheetContent>
+        </Sheet>
+      </div>
     </Section>
   );
 }

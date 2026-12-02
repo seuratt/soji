@@ -153,8 +153,17 @@ export function stripMarkers(s: string) {
  * "às 22h", "a las 8"), and durations of a routine ("8 hours a day", "40 horas por semana", "5 días a la semana", "30 min").
  * They are removed before the numbers of a message are compared with the CV.
  */
+const MONTH_NAMES = "january|february|march|april|may|june|july|august|september|october|november|december|janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|enero|febrero|marzo|mayo|junio|julio|septiembre|setiembre|octubre|noviembre|diciembre";
+/** R11 · a start/availability date ("start on 03/12", "começar a 15 de janeiro", "empezar el 15 de enero") is not a CV fact. */
+const START_DATE = new RegExp(
+  `\\b(?:start|starting|begin|join|available|começar|comecar|iniciar|entrar|disponível|disponivel|empezar|incorporarme|disponible)\\s+(?:on|from|the|a|em|no|na|el|desde|a partir de|a partir del)?\\s*(?:(?:\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?)|(?:\\d{1,2}(?:st|nd|rd|th|º)?\\s+(?:de\\s+|of\\s+)?(?:${MONTH_NAMES}))|(?:(?:${MONTH_NAMES})\\s+\\d{1,2}(?:st|nd|rd|th)?))`,
+  "giu",
+);
 export function stripTimeExpressions(s: string): string {
   return s
+    .replace(START_DATE, " ")
+    // A clock range ("de 9 a 13 h", "from 9 to 5", "das 9 às 13").
+    .replace(/\b(?:de|from|das|desde las)\s+\d{1,2}\s+(?:a|to|às|as|until|till|até|hasta|a las)\s+\d{1,2}\b/gi, " ")
     .replace(/\b\d{1,2}(?:[:.h]\d{2})?\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)(?=\W|$)/gi, " ")
     .replace(/\b\d{1,2}:\d{2}\b/g, " ")
     .replace(/\b\d{1,2}\s?h(?:\d{2})?\b/gi, " ")

@@ -122,7 +122,8 @@ function countryNames(): Set<string> {
 }
 /** Words that are never an organisation by themselves: languages, countries, places, months, days, time zones, currencies. */
 export function isPlaceOrCommon(f: string): boolean {
-  return COMMON.has(f) || MONTHS_DAYS.has(f) || TIMEZONES.has(f) || PLACES.has(f) || placesData().has(f) || countryNames().has(f) || LANGUAGE_WORDS.includes(f);
+  // R11 · plural weekdays/months too ("on Mondays", "los lunes" is already a word, "Sundays").
+  return COMMON.has(f) || MONTHS_DAYS.has(f) || (f.endsWith("s") && MONTHS_DAYS.has(f.slice(0, -1))) || TIMEZONES.has(f) || PLACES.has(f) || placesData().has(f) || countryNames().has(f) || LANGUAGE_WORDS.includes(f);
 }
 /** A known organisation name (curated or from the job DB), folded. */
 function isKnownOrg(f: string): boolean {
@@ -266,6 +267,17 @@ const LEGAL = /\s+(?:inc|ltd|llc|plc|sa|s a|lda|sl|gmbh|ag|bv|corp|corporation|c
  */
 const LEGAL_TOKEN = /^(?:Inc|Ltd|Ltda|LLC|PLC|plc|SA|S\.A|S\.A\.|Lda|SL|S\.L|S\.L\.|GmbH|AG|BV|NV|SAS|SARL|SpA|Srl|SRL|Corp|Co|Cia|Bros)\.?$/;
 export const isLegalToken = (w: string) => LEGAL_TOKEN.test(w.trim());
+/**
+ * R11 · digits, digits with separators (3, 14:30, 9h, 22h00, 2024-05, 03/12) or digits with a.m./p.m./h/min are never a
+ * name or an organisation.
+ */
+export function isNumericSpan(span: string): boolean {
+  const rest = span
+    .replace(/\d+/g, " ")
+    .replace(/(?:^|[\s\d:./,-])(?:a\.?\s?m|p\.?\s?m|h|hr|hrs|min|mins|horas?|hours?)\.?(?=$|[\s\d:./,-])/gi, " ")
+    .replace(/[\s:./,º-]+/g, "");
+  return /\d/.test(span) && rest === "";
+}
 /** The span plus the period of a trailing legal suffix when the text has it ("Hummingtone Ltd" → "Hummingtone Ltd."). */
 function withLegalDot(span: string, text: string): string {
   const last = span.trim().split(/\s+/).pop() ?? "";
@@ -357,7 +369,9 @@ export function unsupportedTools(text: string, source: string, allow: string[] =
  * between ("com a Médis", "con la …", "at the …"). Names that are wholly common (languages, countries, places, months,
  * days, time zones, tools, ordinary words) are skipped.
  */
-const NAME_TOKEN = "(?:\\p{Lu}|\\d)[\\p{L}\\d&+'-]*(?:\\.[\\p{L}\\d]+)*";
+// R11 · a name never starts with a digit-only token ("at 3 p.m.", "en 2024-05"): a leading digit needs a letter in the same
+// token ("3M", "7-Eleven").
+const NAME_TOKEN = "(?:\\p{Lu}|\\d+(?=[\\p{L}\\d&+'-]*\\p{L}))[\\p{L}\\d&+'-]*(?:\\.[\\p{L}\\d]+)*";
 const NAME_SPAN = `(${NAME_TOKEN}(?:\\s+(?:&\\s*)?(?:${NAME_TOKEN}|&|Co\\.?|de|da|do|del|of)){0,4})`;
 const ARTICLE = "(?:(?:o|a|os|as|el|la|los|las|the|um|uma|un|una)\\s+)?";
 const EMPLOY_VERB =
@@ -402,7 +416,6 @@ const EMPLOY_PHRASES: RegExp[] = [
 const INITIAL_EMPLOYER = new RegExp(`^${NAME_SPAN}\\s+(?:hired me|employed me|recruited me|contracted me|was my (?:\\p{Ll}+\\s+)?(?:employer|company|client|job|workplace)|contratou-me|me contratou|me contrató|me empleó|foi o meu empregador|fue mi empleador)`, "u");
 /** R7 point 4 · after an employment phrase, platform names (LinkedIn, WhatsApp, Teams…) are organisations too. */
 const PLATFORM_ORGS = new Set("linkedin|whatsapp|teams|zoom|slack|google|facebook|instagram|tiktok|youtube|meta|x|twitter|microsoft".split("|"));
-const employmentCommon = (w: string) => !PLATFORM_ORGS.has(w) && ordinary(w);
 const isTool = (f: string) => wordsIn(` ${f} `, CURATED_TOOLS).length > 0 || new RegExp(KNOWN_TOOLS.source, "i").test(f);
 function allCommon(span: string): boolean {
   if (isKnownOrg(foldText(span).trim())) return false;
@@ -485,7 +498,7 @@ function spans(re: RegExp, sentence: string, employment = false): string[] {
     const raw = m[1]!.replace(/[.,;:'-]+$/, "").trim();
     const span = withLegalDot(employment ? cutPronouns(raw) : cutTail(raw), sentence);
     // Some patterns are case-insensitive for their keywords: the name itself must still start with a capital or a digit.
-    if (!span || !/^[\p{Lu}\d]/u.test(span)) continue;
+    if (!span || !/^[\p{Lu}\d]/u.test(span) || isNumericSpan(span)) continue;
     const common = isKnownOrg(foldText(span).trim()) ? false : employment ? notANameInEmployment(span) : allCommon(span);
     if (!common) out.push(span);
   }
@@ -609,6 +622,7 @@ function messageOrgCandidates(text: string, source: string, allow: string[]): st
   }
   // Weekdays, months, time zones, languages and countries are never employers ("Monday" is also a company name).
   return dropFragments([...out].filter((n) => {
+    if (isNumericSpan(n)) return false;
     const f = foldText(n).trim();
     return !(MONTHS_DAYS.has(f) || TIMEZONES.has(f) || LANGUAGE_WORDS.includes(f) || countryNames().has(f));
   }));
@@ -655,7 +669,7 @@ function strictOrgCandidates(text: string, source: string, allow: string[] = [])
   const idx = sourceIndex(source, allow);
   const out = new Set(unsupportedOrgs(text, source, allow));
   for (const c of employmentOrgMentions(text)) if (!orgSupported(c, idx)) out.add(c);
-  return dropFragments([...out]);
+  return dropFragments([...out].filter((n) => !isNumericSpan(n)));
 }
 export function strictUnsupportedOrgs(text: string, source: string, allow: string[] = []): string[] {
   return strictOrgCandidates(text, source, allow).filter((n) => !commonOnlySpan(n));

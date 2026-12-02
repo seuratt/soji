@@ -82,7 +82,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         viewable,
         canEdit: ent.can("cvVersions", "edit"),
         rows: cv?.rows ?? [],
-        ai: cv?.ai ?? { visible: false, enabled: false, can: false, trialBlocked: false, quotaLeft: 0, consented: false },
+        ai: cv?.ai ?? { visible: false, enabled: false, can: false, trialBlocked: false, quotaLeft: 0, quotaLimit: 0, consented: false },
         timeZone: account.timezone,
         exportBase: appPath(l, "/cv"),
         jobsHref: appPath(l, "/jobs"),

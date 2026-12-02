@@ -5,7 +5,7 @@ const from = (o: Partial<Record<AppSettingKey, string>>) => (k: AppSettingKey) =
 
 describe("parseAppSettings", () => {
   it("defaults to off, sign-up open, cap 50, CV AI off", () => {
-    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, appAdmissionsOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false, jobPrepEnabled: false, uiV2: "off", uiV2Preview: [], gamification: "off", gamificationPreview: [], gamificationChestReward: false });
+    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, appAdmissionsOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false, jobPrepEnabled: false, uiV2: "off", uiV2Preview: [], gamification: "off", gamificationPreview: [], gamificationChestReward: false, aiDailyAlertEur: 10, aiMonthlyCapEur: 100 });
   });
   it("early access is always off (owner 2026-11-13), whatever is stored", () => {
     expect(parseAppSettings(from({ pro_early_days: "0" })).earlyDays).toBe(0);
@@ -38,5 +38,11 @@ describe("parseAppSettings", () => {
     expect(parseAppSettings(from({ app_seat_cap: "10" })).seatCap).toBe(10);
     expect(parseAppSettings(from({ app_seat_cap: "0" })).seatCap).toBe(0);
     for (const bad of ["-1", "2.5", "abc", "", "1000001"]) expect(parseAppSettings(from({ app_seat_cap: bad })).seatCap).toBe(DEFAULT_SEAT_CAP);
+  });
+  it("APP-559: AI euro amounts parse with a comma or a dot, bad values fall back", () => {
+    expect(parseAppSettings(from({ ai_monthly_cap_eur: "50,5" })).aiMonthlyCapEur).toBe(50.5);
+    expect(parseAppSettings(from({ ai_monthly_cap_eur: "0" })).aiMonthlyCapEur).toBe(0);
+    expect(parseAppSettings(from({ ai_daily_alert_eur: "-3" })).aiDailyAlertEur).toBe(10);
+    expect(parseAppSettings(from({ ai_daily_alert_eur: "x" })).aiDailyAlertEur).toBe(10);
   });
 });

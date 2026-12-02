@@ -11,8 +11,15 @@ import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { engineBrief, type EngineBrief } from "@/lib/cv/queue";
 import { docToText, isCvDocLocale, type CvDoc } from "@/lib/cv/render";
 import { sendOwnerAlert } from "@/lib/cv/emails";
+import { aiPaused, recordAiUsage, type WorkerUsage } from "@/lib/app/ai/cost";
+import { aiPoolCounts } from "@/lib/app/ai/quota";
+import { extraPrepCredits } from "@/lib/app/job-prep/service";
+import { jobPrepAllowance, spendsExtra } from "@/lib/app/job-prep/core";
+import { buildBaseDoc } from "@/lib/app/base-cv";
 import {
-  AI_REQUESTS_PER_WEEK,
+  createAnswersSchema,
+  validateCvCreate,
+  type CreateAnswers,
   COUNTED,
   LEASE_MS,
   MAX_ATTEMPTS,
@@ -31,7 +38,7 @@ import {
 const asDate = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
 const MAX_VERSIONS = 20;
 
-export type RequestError = "disabled" | "not_found" | "not_reviewable" | "already_pending" | "quota" | "limit" | "same_language" | "bad_language" | "contact_in_text" | "consent";
+export type RequestError = "disabled" | "paused" | "not_found" | "not_reviewable" | "already_pending" | "quota" | "limit" | "same_language" | "bad_language" | "contact_in_text" | "consent";
 
 export async function quotaUsed(accountId: string, now: Date) {
   return appDb().aiCvRequest.count({ where: { accountId, weekOf: asDate(quotaWeek(now)), status: { in: COUNTED } } });
@@ -47,6 +54,10 @@ export async function createRequest(
   now: Date,
 ): Promise<{ ok: true; id: string } | { ok: false; error: RequestError }> {
   if (!(await getAppSettings()).cvAiEnabled) return { ok: false, error: "disabled" };
+  // APP-559: monthly AI cap reached → refused before anything is stored (no allowance used).
+  if (await aiPaused(now)) return { ok: false, error: "paused" };
+  // CREATE has its own entry point (createCvFromAnswers): it starts from answers, not from a version.
+  if (input.kind === "CREATE") return { ok: false, error: "not_reviewable" };
   const v = await appDb().cvVersion.findFirst({ where: { id: input.versionId, accountId: account.id } });
   if (!v) return { ok: false, error: "not_found" };
   const parsed = cvDocSchema.safeParse(v.doc);
@@ -66,9 +77,14 @@ export async function createRequest(
     else await tx.$queryRaw`SELECT id FROM AcademyLearner WHERE id = ${account.id} FOR UPDATE`;
     const pending = await tx.aiCvRequest.count({ where: { accountId: account.id, versionId: v.id, status: { in: ["QUEUED", "CLAIMED"] } } });
     if (pending) return { ok: false as const, error: "already_pending" as const };
-    const used = await tx.aiCvRequest.count({ where: { accountId: account.id, weekOf, status: { in: COUNTED } } });
-    // Over the weekly allowance: spend one CV_REVIEW credit from a pack, if there is one (spec 2026-11-18 §11).
-    const overQuota = used >= AI_REQUESTS_PER_WEEK;
+    // APP-559: the one weekly AI pool (preparations + CV AI) with the gamification credits; only CV AI is reachable here,
+    // and only on a fully paid plan (entitlement cvAi), so the plan is paid and not the free week.
+    const used = await aiPoolCounts(account.id, weekOf, tx);
+    const extra = await extraPrepCredits(account.id, tx);
+    const plan = { paid: true, trial: false };
+    const useCredit = spendsExtra(plan, used, extra);
+    // Past the pool and the credits: spend one CV_REVIEW credit from a pack, if there is one (spec 2026-11-18 §11).
+    const overQuota = jobPrepAllowance(plan, used, extra).left <= 0;
     if (overQuota) {
       const credits = (await tx.proCredit.aggregate({ where: { accountId: account.id, kind: "CV_REVIEW" }, _sum: { qty: true } }))._sum.qty ?? 0;
       if (credits <= 0) return { ok: false as const, error: "quota" as const };
@@ -78,6 +94,7 @@ export async function createRequest(
     if (versions + open >= MAX_VERSIONS) return { ok: false as const, error: "limit" as const };
     const row = await tx.aiCvRequest.create({ data: { accountId: account.id, versionId: v.id, kind: input.kind, targetLocale, status: "QUEUED", weekOf } });
     if (overQuota) await tx.proCredit.create({ data: { accountId: account.id, kind: "CV_REVIEW", qty: -1, ref: row.id } });
+    else if (useCredit) await tx.proCredit.create({ data: { accountId: account.id, kind: "JOB_PREP", qty: -1, ref: row.id } });
     return { ok: true as const, id: row.id };
   });
   if (result.ok) await dailyAlert(now).catch(() => undefined);
@@ -105,6 +122,8 @@ export type CvAiItem = {
   profile: { targetRoles: string[]; languages: { code: string; level: string }[]; country: string | null };
   doc: CvDoc;
   engine: EngineBrief | null;
+  /** CREATE only (APP-556): the guided answers the CV is written from. `doc` is then the profile base (may be nearly empty). */
+  input?: CreateAnswers;
   instructions: { rules: string[] };
 };
 
@@ -121,6 +140,12 @@ const RULES_REVIEW = [
   "Titles stay exactly as they are. Skills: reorder or reword only skills already stated in doc; put suggestions for new skills in notes.",
   "Do not turn assisting or supporting into leading or managing, and do not claim seniority the CV never states.",
 ];
+const RULES_CREATE = [
+  "Write a first CV from `input.answers` and `doc` (the profile base). Use only facts written there: employers, titles, schools, dates, numbers, tools, languages and certificates.",
+  "Turn each experience answer into short bullets: verb + what + scale + result, with scale and result ONLY when the person gave them. No invented numbers.",
+  "Return `questions`: 3 to 5 short questions, in `locale`, asking for real numbers or results the person may know (team size, volume, quality score), never suggesting a value.",
+  "Plain text, one column; dates written as the person wrote them; no photo, no contact details, no links.",
+];
 const RULES_LANGUAGE = [
   "Translate the whole CV faithfully into targetLocale. Do not improve, shorten or add content.",
   "Employer and school names stay exactly as written. Job titles and degrees may be translated. 'Present' becomes the word for it in targetLocale.",
@@ -130,6 +155,8 @@ const RULES_LANGUAGE = [
 /** Gives the runner up to `limit` items. Expired leases go back to the queue; too many attempts, a lost plan or a deleted version → FAILED. */
 export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
   if (!(await getAppSettings()).cvAiEnabled) return [];
+  // APP-559: monthly cap reached → nothing for the worker; queued requests wait and nobody is charged.
+  if (await aiPaused(now)) return [];
   const expired = await appDb().aiCvRequest.findMany({ where: { status: "CLAIMED", leaseUntil: { lt: now } } });
   for (const e of expired) {
     await appDb().aiCvRequest.updateMany({
@@ -174,22 +201,32 @@ export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
       profile: { targetRoles: arr<string>(p?.targetRoles), languages: arr<{ code: string; level: string }>(p?.languages), country: p?.country ?? null },
       doc,
       engine,
-      instructions: { rules: [...RULES_COMMON, ...(r.kind === "LANGUAGE" ? RULES_LANGUAGE : RULES_REVIEW)] },
+      ...(r.kind === "CREATE" ? { input: createAnswersSchema.safeParse(r.input).data } : {}),
+      instructions: { rules: [...RULES_COMMON, ...(r.kind === "LANGUAGE" ? RULES_LANGUAGE : r.kind === "CREATE" ? RULES_CREATE : RULES_REVIEW)] },
     });
   }
   return out;
 }
 
 /** Validates and delivers one answer: a new version (the original is never touched), the report, a notification. */
-export async function storeResult(id: string, raw: unknown, now: Date): Promise<{ ok: boolean; status: number; issues?: string[] }> {
+export async function storeResult(id: string, raw: unknown, now: Date, calls: WorkerUsage[] = []): Promise<{ ok: boolean; status: number; issues?: string[]; retry?: boolean }> {
   const row = await appDb().aiCvRequest.findUnique({ where: { id } });
   if (!row || row.status !== "CLAIMED") return { ok: false, status: 409 };
+  if (calls.length) await recordAiUsage({ kind: row.kind as AiKind, queue: "CV_AI", itemId: id, learnerId: row.accountId }, calls, now);
   const failNow = async (error: string) => {
     await appDb().aiCvRequest.update({ where: { id }, data: { status: "FAILED", error: error.slice(0, 500), finishedAt: now, leaseUntil: null } });
   };
+  // APP-556: a rejected answer keeps the lease 10 more minutes, so the worker re-asks at once with the reasons; the third
+  // rejection fails the request (never charged to the person).
   const retry = async (error: string) => {
     const failed = row.attempts + 1 >= MAX_ATTEMPTS;
-    await appDb().aiCvRequest.update({ where: { id }, data: { status: failed ? "FAILED" : "QUEUED", attempts: { increment: 1 }, leaseUntil: null, error: error.slice(0, 500), ...(failed ? { finishedAt: now } : {}) } });
+    await appDb().aiCvRequest.update({
+      where: { id },
+      data: failed
+        ? { status: "FAILED", attempts: { increment: 1 }, leaseUntil: null, error: error.slice(0, 500), finishedAt: now }
+        : { status: "CLAIMED", attempts: { increment: 1 }, leaseUntil: new Date(now.getTime() + 10 * 60_000), error: error.slice(0, 500) },
+    });
+    return !failed;
   };
   const src = await appDb().cvVersion.findFirst({ where: { id: row.versionId, accountId: row.accountId } });
   const srcDoc = src ? cvDocSchema.safeParse(src.doc) : null;
@@ -197,15 +234,26 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
     await failNow("source_deleted");
     return { ok: false, status: 410 };
   }
-  const v = validateCvAiResult(raw, srcDoc.data as CvDoc, row.kind as AiKind);
-  if (!v.ok) {
-    if (v.injection) {
+  const input = row.kind === "CREATE" ? createAnswersSchema.safeParse(row.input) : null;
+  if (row.kind === "CREATE" && !input?.success) {
+    await failNow("input_invalid");
+    return { ok: false, status: 410 };
+  }
+  const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!) : validateCvAiResult(raw, srcDoc.data as CvDoc, row.kind as AiKind);
+  if (!checked.ok) {
+    if (checked.injection) {
       // Same CV, same instructions: retrying would not help. The owner looks at it; the person's quota is not spent.
       await failNow("injection");
       await sendOwnerAlert("[SOJI App] CV AI: possible instructions inside a CV", `Request ${id} (account ${row.accountId}) was rejected: the answer or the runner flagged instructions inside the CV. Nothing was saved.`).catch(() => undefined);
-    } else await retry(`invalid: ${v.issues.join(",")}`);
-    return { ok: false, status: 422, issues: v.issues };
+      return { ok: false, status: 422, issues: checked.issues, retry: false };
+    }
+    const again = await retry(`invalid: ${checked.issues.join(",")}`);
+    return { ok: false, status: 422, issues: checked.issues, retry: again };
   }
+  // CREATE: the report keeps the questions for real numbers (A5); REVIEW/LANGUAGE: the change list.
+  const v = "changes" in checked.result
+    ? { cv: checked.cv, result: checked.result, report: { changes: checked.result.changes, notes: checked.result.notes } }
+    : { cv: checked.cv, result: checked.result, report: { changes: [], notes: checked.result.notes, questions: checked.result.questions } };
 
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
   if (!acc) {
@@ -216,14 +264,16 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
   const c = CV_COPY[l];
   const locale = row.kind === "LANGUAGE" && row.targetLocale ? row.targetLocale : src.locale;
   const suffix = row.kind === "LANGUAGE" ? locale.toUpperCase() : c.ai.labelSuffix;
+  const label = row.kind === "CREATE" ? `CV · ${c.ai.labelSuffix}` : `${src.label} · ${suffix}`;
   const ctx = await loadScoreCtx(row.accountId);
   const score = safeScore(v.cv, { name: acc.name || undefined, email: acc.email }, locale, ctx);
   await appDb().$transaction(async (tx) => {
     const version = await tx.cvVersion.create({
       data: {
         accountId: row.accountId,
-        label: `${src.label} · ${suffix}`.slice(0, 80),
-        source: row.kind === "LANGUAGE" ? "AI_LANG" : "AI_REVIEW",
+        label: label.slice(0, 80),
+        // A created CV is the person's own (written from their answers): MANUAL, so it can be reviewed and translated later.
+        source: row.kind === "LANGUAGE" ? "AI_LANG" : row.kind === "CREATE" ? "MANUAL" : "AI_REVIEW",
         locale,
         doc: v.cv as unknown as Prisma.InputJsonValue,
         template: src.template,
@@ -235,9 +285,49 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
     });
     await tx.aiCvRequest.update({
       where: { id },
-      data: { status: "READY", resultVersionId: version.id, report: { changes: v.result.changes, notes: v.result.notes } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: now },
+      data: { status: "READY", resultVersionId: version.id, report: v.report as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: now },
     });
   });
   await notify(row.accountId, "CV_AI_READY", c.ai.readyTitle, { body: src.label, href: appPath(l, "/profile#cvs") }).catch(() => undefined);
   return { ok: true, status: 200 };
+}
+
+/** APP-556 · the worker reports an attempt with nothing to submit (refusal, cut output, provider error). Same rules as job prep. */
+export async function failRequest(id: string, reason: string, retry: boolean, calls: WorkerUsage[], now = new Date()): Promise<{ ok: boolean; status: number; state?: "QUEUED" | "FAILED" }> {
+  const row = await appDb().aiCvRequest.findUnique({ where: { id } });
+  if (!row || row.status !== "CLAIMED") return { ok: false, status: 409 };
+  if (calls.length) await recordAiUsage({ kind: row.kind as AiKind, queue: "CV_AI", itemId: id, learnerId: row.accountId }, calls, now);
+  const failed = !retry || row.attempts + 1 >= MAX_ATTEMPTS;
+  await appDb().aiCvRequest.update({ where: { id }, data: { status: failed ? "FAILED" : "QUEUED", attempts: { increment: 1 }, leaseUntil: null, error: reason.slice(0, 500), ...(failed ? { finishedAt: now } : {}) } });
+  return { ok: true, status: 200, state: failed ? "FAILED" : "QUEUED" };
+}
+
+/**
+ * APP-556 (A5) · "Criar o meu CV": queues a CREATE request from the guided answers (the page itself is APP-558). Uses 1 of
+ * the weekly pool like every AI kind; the answers must not contain contact details. The new CV arrives as a MANUAL version.
+ */
+export async function createCvFromAnswers(account: { id: string; locale: string }, rawAnswers: unknown, now: Date): Promise<{ ok: true; id: string } | { ok: false; error: RequestError | "invalid" }> {
+  const s = await getAppSettings();
+  if (!s.cvAiEnabled) return { ok: false, error: "disabled" };
+  if (await aiPaused(now)) return { ok: false, error: "paused" };
+  const parsed = createAnswersSchema.safeParse(rawAnswers);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const answers = parsed.data;
+  const probe = { headline: answers.targetRole, summary: answers.answers.map((a) => a.answer).join("\n"), experience: [], education: [], skills: [], languages: [], certifications: [], links: [] } as unknown as CvDoc;
+  if (!docForAgent(probe)) return { ok: false, error: "contact_in_text" };
+  const l = appLocale(account.locale);
+  const weekOf = asDate(quotaWeek(now));
+  return appDb().$transaction(async (tx) => {
+    if (usingAppPostgres()) await tx.$queryRaw`SELECT id FROM "AcademyLearner" WHERE id = ${account.id} FOR UPDATE`;
+    else await tx.$queryRaw`SELECT id FROM AcademyLearner WHERE id = ${account.id} FOR UPDATE`;
+    const used = await aiPoolCounts(account.id, weekOf, tx);
+    const extra = await extraPrepCredits(account.id, tx);
+    const plan = { paid: true, trial: false };
+    if (jobPrepAllowance(plan, used, extra).left <= 0) return { ok: false as const, error: "quota" as const };
+    const base = await buildBaseDoc(account.id, l);
+    const version = await tx.cvVersion.create({ data: { accountId: account.id, label: "CV", source: "BASE", locale: l, doc: base as unknown as Prisma.InputJsonValue } });
+    const row = await tx.aiCvRequest.create({ data: { accountId: account.id, versionId: version.id, kind: "CREATE", status: "QUEUED", weekOf, input: answers as unknown as Prisma.InputJsonValue } });
+    if (spendsExtra(plan, used, extra)) await tx.proCredit.create({ data: { accountId: account.id, kind: "JOB_PREP", qty: -1, ref: row.id } });
+    return { ok: true as const, id: row.id };
+  });
 }

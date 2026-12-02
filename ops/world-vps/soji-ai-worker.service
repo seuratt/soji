@@ -1,0 +1,36 @@
+# APP-556 · SOJI AI worker on the world VPS (NOT deployed yet: install only after Pedro's yes).
+#
+# One-time install, as root on the VPS:
+#   mkdir -p /opt/soji-ai-worker && cd /opt/soji-ai-worker
+#   git clone <soji-studio repo> app   (or copy the repo without any .env*), then: cd app && npm ci
+#   install -m 600 /dev/null /opt/soji-ai-worker/worker.env   and fill it from ai-worker.env.example (the key goes ONLY here)
+#   useradd --system --home /opt/soji-ai-worker --shell /usr/sbin/nologin soji-ai
+#   chown -R soji-ai:soji-ai /opt/soji-ai-worker && chmod 600 /opt/soji-ai-worker/worker.env
+#   cp ops/world-vps/soji-ai-worker.service /etc/systemd/system/ && systemctl daemon-reload
+#   sudo -u soji-ai env $(cat /opt/soji-ai-worker/worker.env | xargs) npx tsx scripts/ai-worker/main.ts --once   # smoke test
+#   systemctl enable --now soji-ai-worker && journalctl -u soji-ai-worker -f
+# Stop at any time: systemctl stop soji-ai-worker (queued requests wait; nobody is charged).
+[Unit]
+Description=SOJI AI worker (CV and message preparations via the Anthropic API)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=soji-ai
+WorkingDirectory=/opt/soji-ai-worker/app
+EnvironmentFile=/opt/soji-ai-worker/worker.env
+ExecStart=/usr/bin/npx tsx scripts/ai-worker/main.ts
+Restart=on-failure
+RestartSec=30
+# Exit 2 = missing configuration, 3 = the provider rejected the key: do not loop on those.
+RestartPreventExitStatus=2 3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/soji-ai-worker
+MemoryMax=768M
+
+[Install]
+WantedBy=multi-user.target

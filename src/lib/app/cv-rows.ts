@@ -39,6 +39,8 @@ export type AiState = {
   can: boolean;
   trialBlocked: boolean;
   quotaLeft: number;
+  /** APP-559: size of the one AI pool (10 a week on Pro, 1 in the free week). */
+  quotaLimit: number;
   consented: boolean;
 };
 

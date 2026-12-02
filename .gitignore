@@ -64,3 +64,7 @@ scripts/ux/.demo-seed-state.json
 
 # APP-553: downloaded sponsor registers stay local (README and scripts are in git)
 /data/visa-sponsors/*/raw/
+
+# APP-560 eval run outputs (answers and costs; reviewed locally, not committed)
+/scripts/ai-eval/results/
+/scripts/ai-eval/prompts/

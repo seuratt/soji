@@ -1,8 +1,9 @@
 import { appDb, appJobReader } from "@/lib/app/db";
 import { cvDocSchema } from "@/lib/app/cv-doc";
 import { getAppSettings } from "@/lib/app/settings";
-import { AI_REQUESTS_PER_WEEK, REVIEWABLE_SOURCES } from "@/lib/app/cv-ai/core";
-import { quotaUsed } from "@/lib/app/cv-ai/service";
+import { REVIEWABLE_SOURCES } from "@/lib/app/cv-ai/core";
+import { jobPrepUsage } from "@/lib/app/job-prep/service";
+import type { Entitlement } from "@/lib/app/entitlements";
 import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { safeScore } from "@/lib/app/cv-score";
 import type { CvDoc } from "@/lib/cv/render";
@@ -13,7 +14,7 @@ const asSource = (s: string): CvSource => ((SOURCES as readonly string[]).includ
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
 type Account = { id: string; name: string | null; email: string; cvAiConsentAt: Date | null };
-type Ent = { can: (feature: "cvVersions" | "cvAi", level: "view" | "edit") => boolean; aiTrialBlocked: boolean };
+type Ent = Pick<Entitlement, "can" | "aiTrialBlocked" | "paid" | "trialLimited">;
 
 /**
  * The account's CV versions with score, usage, the job a prepared version was made for, the AI state of each and the
@@ -22,12 +23,13 @@ type Ent = { can: (feature: "cvVersions" | "cvAi", level: "view" | "edit") => bo
  */
 export async function loadCvVersions(account: Account, ent: Ent, l: string): Promise<{ rows: VersionRow[]; ai: AiState }> {
   const now = new Date();
-  const [versions, usage, requests, settings, used] = await Promise.all([
+  const [versions, usage, requests, settings, pool] = await Promise.all([
     appDb().cvVersion.findMany({ where: { accountId: account.id }, orderBy: { updatedAt: "desc" } }),
     appDb().proApplication.groupBy({ by: ["cvVersionId"], where: { accountId: account.id, cvVersionId: { not: null } }, _count: true }),
     appDb().aiCvRequest.findMany({ where: { accountId: account.id, createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, orderBy: { createdAt: "desc" } }),
     getAppSettings(),
-    quotaUsed(account.id, now),
+    // APP-559: the one weekly AI pool (preparations + CV AI), not a separate CV quota.
+    jobPrepUsage(account.id, ent as Entitlement, now),
   ]);
   const unscored = versions.filter((v) => v.score === null);
   if (unscored.length && ent.can("cvVersions", "edit")) {
@@ -83,7 +85,8 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     enabled: settings.cvAiEnabled,
     can: ent.can("cvAi", "edit"),
     trialBlocked: ent.aiTrialBlocked,
-    quotaLeft: Math.max(0, AI_REQUESTS_PER_WEEK - used),
+    quotaLeft: pool.left,
+    quotaLimit: pool.limit,
     consented: !!account.cvAiConsentAt,
   };
   return { rows, ai };

@@ -1,0 +1,26 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { APP_STEPS } from "./migration-sql";
+
+/** APP-556/559: the AI worker migration is additive (one column, one table), mirrored in APP_STEPS and in Supabase. */
+describe("AI worker migration", () => {
+  const read = (p: string) => readFileSync(join(__dirname, "../../../", p), "utf8");
+  const statements = (sql: string) => sql.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n").split(";").map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+  it("MySQL: ADD COLUMN + CREATE TABLE, both in APP_STEPS, nothing destructive", () => {
+    const st = statements(read("prisma/migrations/20261202150000_ai_worker/migration.sql"));
+    expect(st).toHaveLength(2);
+    const steps = new Set(APP_STEPS.map((s) => s.sql.replace(/\s+/g, " ").trim()));
+    for (const x of st) {
+      expect(steps.has(x), x).toBe(true);
+      expect(x).not.toMatch(/DROP|RENAME|MODIFY/i);
+    }
+  });
+  it("Supabase mirror: IF NOT EXISTS, RLS on, no client grants", () => {
+    const sql = read("prisma/supabase/migrations/20261202150000_ai_worker/migration.sql");
+    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS "input" JSONB/);
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS "AiUsage"/);
+    expect(sql).toMatch(/ALTER TABLE "AiUsage" ENABLE ROW LEVEL SECURITY/);
+    expect(sql).not.toMatch(/DROP|RENAME/i);
+  });
+});

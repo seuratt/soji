@@ -11,7 +11,11 @@ import { CV_DOC_LOCALES, type CvDoc, type CvDocLocale } from "@/lib/cv/render";
  * contract and the blocking validation (no invented numbers, employers, titles, dates, links or placeholders). No human approval:
  * whatever passes here is delivered, so every check that protects the person is blocking.
  */
-export const AI_REQUESTS_PER_WEEK = 3;
+/**
+ * @deprecated APP-559: there is no separate CV AI quota any more; every AI kind uses the one weekly pool (`aiPoolCounts`,
+ * job-prep `jobPrepAllowance`). Kept only so older references compile.
+ */
+export const AI_REQUESTS_PER_WEEK = 10;
 export const LEASE_MS = 30 * 60_000;
 export const MAX_ATTEMPTS = 3;
 /** Owner alert when the whole platform passes this many AI requests in one Lisbon day (decision 2026-11-12: alert only, no hard stop). */
@@ -21,7 +25,8 @@ export const dailyAlertThreshold = () => {
   return Number.isInteger(n) && n > 0 ? n : DAILY_ALERT_DEFAULT;
 };
 
-export const AI_KINDS = ["REVIEW", "LANGUAGE"] as const;
+/** APP-556 (A5): "CREATE" writes a first CV from the person's guided answers and profile (no source CV text to keep). */
+export const AI_KINDS = ["REVIEW", "LANGUAGE", "CREATE"] as const;
 export type AiKind = (typeof AI_KINDS)[number];
 export const AI_STATUSES = ["QUEUED", "CLAIMED", "READY", "FAILED"] as const;
 export type AiStatus = (typeof AI_STATUSES)[number];
@@ -218,5 +223,58 @@ export function validateCvAiResult(raw: unknown, source: CvDoc, kind: AiKind): C
     const knownSenior = new Set(seniorWords(srcText));
     if (seniorWords(`${cv.headline} ${cv.summary}`).some((w) => !knownSenior.has(w))) issues.add("ownership");
   }
+  return issues.size ? fail() : { ok: true, cv, result: r };
+}
+
+/**
+ * APP-556 (A5) · "Criar o meu CV": the guided answers (one entry per section question) the new CV is written from. Plain text,
+ * bounded, no contacts (checked with the same redaction as docForAgent before anything leaves the server).
+ */
+export const createAnswersSchema = z.object({
+  targetRole: z.string().max(160).default(""),
+  answers: z.array(z.object({ section: z.enum(["summary", "experience", "education", "skills", "languages", "certifications", "other"]), question: z.string().max(300), answer: z.string().max(2000) })).min(1).max(40),
+});
+export type CreateAnswers = z.infer<typeof createAnswersSchema>;
+
+/** What the worker returns for CREATE: the CV, up to 5 questions for real numbers the person may know, notes. */
+export const runnerCvCreateResultSchema = z.object({
+  cv: cvDocSchema,
+  questions: z.array(z.string().max(240)).max(5),
+  notes: z.array(z.string().max(240)).max(6),
+  injectionSuspected: z.boolean(),
+});
+export type CvCreateResult = z.infer<typeof runnerCvCreateResultSchema>;
+export type CvCreateValidation = { ok: true; cv: CvDoc; result: CvCreateResult } | { ok: false; issues: CvAiIssue[]; injection: boolean };
+
+/** Every fact of a created CV must come from the answers or the profile base: employers, titles, schools, dates, numbers. */
+export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers): CvCreateValidation {
+  const issues = new Set<CvAiIssue>();
+  const fail = (injection = false): CvCreateValidation => ({ ok: false, issues: [...issues], injection });
+  if (Buffer.byteLength(JSON.stringify(raw ?? null)) > MAX_RESULT_BYTES) return issues.add("size"), fail();
+  const parsed = runnerCvCreateResultSchema.safeParse(raw);
+  if (!parsed.success) return issues.add("schema"), fail();
+  const r = parsed.data;
+  const cv = { ...r.cv, links: base.links } as CvDoc;
+  const srcText = [docText(base), input.targetRole, ...input.answers.flatMap((a) => [a.question, a.answer])].join("\n");
+  const src = sourceIndex(srcText);
+  const outText = [docText(cv), ...r.questions, ...r.notes].join("\n");
+  if (r.injectionSuspected || INJECTION_RE.test(outText)) return issues.add("injection"), fail(true);
+  const inSource = (t: string | undefined) => !t?.trim() || fold(srcText).includes(fold(t));
+  // Facts: every employer, school and date is written somewhere in the answers or the profile.
+  for (const e of cv.experience) {
+    if (!inSource(e.company)) issues.add("employer_changed");
+    if (!inSource(e.start) && !isPresent(e.start)) issues.add("dates_changed");
+    if (!inSource(e.end) && !isPresent(e.end)) issues.add("dates_changed");
+    if (!nameInSource(e.title, src) && !inSource(e.title)) issues.add("title_changed");
+  }
+  for (const e of cv.education) if (!inSource(e.institution) || !inSource(e.year)) issues.add("facts_changed");
+  for (const c of cv.certifications) if (!inSource(c)) issues.add("facts_changed");
+  if (cv.skills.some((k) => !nameInSource(k, src) && !inSource(k))) issues.add("new_skill");
+  const known = new Set(numbersIn(srcText));
+  if ([...new Set(numbersIn(docText(cv)))].some((n) => !known.has(n))) issues.add("new_number");
+  if (URL_RE.test(outText)) issues.add("new_link");
+  const placeholders = [...outText.matchAll(new RegExp(PLACEHOLDER_RE.source, "gi"))].map((m) => m[0]);
+  if (placeholders.some((p) => !srcText.includes(p)) || (outText.match(MARKER_RE) ?? []).length) issues.add("placeholder");
+  if (!cv.experience.length && !cv.summary.trim()) issues.add("missing_text");
   return issues.size ? fail() : { ok: true, cv, result: r };
 }

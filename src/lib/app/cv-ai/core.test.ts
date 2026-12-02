@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_REQUESTS_PER_WEEK, docForAgent, nextQuotaMonday, quotaWeek, validateCvAiResult, type CvAiResult } from "./core";
+import { AI_REQUESTS_PER_WEEK, docForAgent, nextQuotaMonday, quotaWeek, validateCvAiResult, validateCvCreate, type CvAiResult } from "./core";
 import type { CvDoc } from "@/lib/cv/render";
 
 const SRC: CvDoc = {
@@ -47,7 +47,8 @@ describe("quota week (Lisbon)", () => {
     // 2026-06-14 Sunday 23:30 UTC = Monday 00:30 in Lisbon.
     expect(quotaWeek(new Date("2026-06-14T23:30:00Z"))).toBe("2026-06-15");
   });
-  it("three requests a week", () => expect(AI_REQUESTS_PER_WEEK).toBe(3));
+  // APP-559: the separate 3/week CV AI quota is gone; the constant only mirrors the one pool (10).
+  it("no separate CV AI quota: it is the one weekly pool of 10", () => expect(AI_REQUESTS_PER_WEEK).toBe(10));
 });
 
 describe("docForAgent", () => {
@@ -137,5 +138,43 @@ describe("validateCvAiResult — LANGUAGE", () => {
     const v = validateCvAiResult(raw, SRC, "LANGUAGE");
     expect(v.ok).toBe(false);
     if (!v.ok) expect(v.issues).toContain(issue);
+  });
+});
+
+describe("APP-556 · CREATE (a first CV from guided answers)", () => {
+  const base = { ...SRC, headline: "", summary: "", experience: [], education: [], skills: [], languages: [], certifications: [], links: [] } as unknown as CvDoc;
+  const input = {
+    targetRole: "AI rater",
+    answers: [
+      { section: "experience" as const, question: "Where did you work and what did you do?", answer: "Example Labs, AI Rater, from 2024-01 until now. I rated around 3,000 model answers with a rubric and helped with weekly calibration." },
+      { section: "education" as const, question: "What did you study?", answer: "BA Linguistics at Universidade de Lisboa, 2020." },
+      { section: "skills" as const, question: "Tools and skills?", answer: "Annotation, rubrics, English" },
+    ],
+  };
+  const out = (cv: Partial<CvDoc> = {}) => ({
+    cv: {
+      ...base,
+      headline: "AI rater",
+      summary: "AI rater who reviews model answers against rubrics.",
+      experience: [{ company: "Example Labs", title: "AI Rater", start: "2024-01", end: "Present", bullets: ["Rated around 3,000 model answers against a rubric", "Helped with weekly calibration"] }],
+      education: [{ institution: "Universidade de Lisboa", degree: "BA Linguistics", year: "2020" }],
+      skills: ["Annotation", "Rubrics", "English"],
+      ...cv,
+    },
+    questions: ["How many answers did you rate in a typical week?"],
+    notes: [],
+    injectionSuspected: false,
+  });
+  it("accepts a CV built only from the answers", () => {
+    expect(validateCvCreate(out(), base, input)).toMatchObject({ ok: true });
+  });
+  it("rejects an invented employer, number, school or skill", () => {
+    expect(validateCvCreate(out({ experience: [{ company: "Google", title: "AI Rater", start: "2024-01", end: "Present", bullets: ["Rated answers"] }] }), base, input)).toMatchObject({ ok: false, issues: expect.arrayContaining(["employer_changed"]) });
+    expect(validateCvCreate(out({ summary: "Rated 10,000 answers with 99% accuracy." }), base, input)).toMatchObject({ ok: false, issues: expect.arrayContaining(["new_number"]) });
+    expect(validateCvCreate(out({ education: [{ institution: "MIT", degree: "BA Linguistics", year: "2020" }] }), base, input)).toMatchObject({ ok: false, issues: expect.arrayContaining(["facts_changed"]) });
+    expect(validateCvCreate(out({ skills: ["Python"] }), base, input)).toMatchObject({ ok: false, issues: expect.arrayContaining(["new_skill"]) });
+  });
+  it("an injection flag fails at once", () => {
+    expect(validateCvCreate({ ...out(), injectionSuspected: true }, base, input)).toMatchObject({ ok: false, injection: true });
   });
 });

@@ -25,10 +25,12 @@ type C = {
   edit: string;
   tips: string;
   markApplied: string;
-  errors: Record<"disabled" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "signed_out" | "consent", string>;
+  errors: Record<"disabled" | "paused" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "signed_out" | "consent", string>;
   ready: { bell: string; subject: string; heading: string; body: string; button: string };
   /** APP-552 · only the message (the person applies with their own CV). */
   readyMessage: { bell: string; subject: string; body: string };
+  /** APP-556 (A4) · a full cover letter. */
+  readyLetter: { bell: string; subject: string; body: string };
 };
 
 export const JOBPREP_COPY: Record<AppLocale, C> = {
@@ -37,7 +39,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     left: "{n} of {limit} left this week · back on Monday",
     leftTrial: "{n} of {limit} left in your free week",
     none: "You have used this week's {limit}. They come back on Monday.",
-    noneTrial: "You have used the {limit} of your free week. With Pro you get 10 a week.",
+    noneTrial: "You have used the AI preparation of your free week. With Pro you get 10 a week.",
     locked: { title: "A CV and a message for this role", body: "With Pro, the AI tailors your CV to the role and writes a short intro message, using only what your CV says. 10 a week.", cta: "See Pro" },
     notEligible: "The ad rules you out, so we do not spend a preparation on it.",
     checkFirst: "Check the conditions above before you apply.",
@@ -70,6 +72,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     errors: {
       disabled: "AI preparation is not available yet.",
       quota: "No preparations left for now.",
+      paused: "The AI is paused for today; it does not use your allowance.",
       not_found: "This role is no longer open.",
       not_eligible: "The ad rules you out for this role.",
       contact_in_text: "Your CV has contact details inside the text (e-mail, phone). Move them to the contact fields and try again.",
@@ -86,13 +89,14 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       button: "Open my preparation",
     },
     readyMessage: { bell: "Your message is ready", subject: "Ready: your message for {title}", body: "We wrote an intro message for {title} at {company}, to send with your CV.\n\nOpen it, check it, and apply." },
+    readyLetter: { bell: "Your cover letter is ready", subject: "Ready: your cover letter for {title}", body: "We wrote a full cover letter for {title} at {company}, using only what your CV says.\n\nOpen it, check it, and apply." },
   },
   pt: {
     cta: "Preparar CV e mensagem com IA",
     left: "Restam {n} de {limit} esta semana · renovam à segunda",
     leftTrial: "Restam {n} de {limit} na tua semana grátis",
     none: "Já usaste as {limit} desta semana. Voltam na segunda.",
-    noneTrial: "Já usaste as {limit} da semana grátis. Com o Pro tens 10 por semana.",
+    noneTrial: "Já usaste a preparação de IA da semana grátis. Com o Pro tens 10 por semana.",
     locked: { title: "Um CV e uma mensagem para esta vaga", body: "Com o Pro, a IA ajusta o teu CV à vaga e escreve uma mensagem de apresentação curta, só com o que o teu CV diz. 10 por semana.", cta: "Ver Pro" },
     notEligible: "O anúncio exclui-te, por isso não gastamos uma preparação nesta vaga.",
     checkFirst: "Confirma as condições acima antes de te candidatares.",
@@ -125,6 +129,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     errors: {
       disabled: "A preparação com IA ainda não está disponível.",
       quota: "Não tens preparações disponíveis agora.",
+      paused: "A IA está em pausa por hoje; não gasta o teu limite.",
       not_found: "Esta vaga já não está aberta.",
       not_eligible: "O anúncio exclui-te desta vaga.",
       contact_in_text: "O teu CV tem contactos dentro do texto (email, telefone). Passa-os para os campos de contacto e tenta outra vez.",
@@ -141,13 +146,14 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       button: "Abrir a minha preparação",
     },
     readyMessage: { bell: "A tua mensagem está pronta", subject: "Pronta: a tua mensagem para {title}", body: "Escrevemos uma mensagem de apresentação para {title} na {company}, para enviares com o teu CV.\n\nAbre, revê e candidata-te." },
+    readyLetter: { bell: "A tua carta de apresentação está pronta", subject: "Pronta: a tua carta para {title}", body: "Escrevemos uma carta de apresentação completa para {title} na {company}, só com o que o teu CV diz.\n\nAbre, revê e candidata-te." },
   },
   es: {
     cta: "Preparar CV y mensaje con IA",
     left: "Te quedan {n} de {limit} esta semana · vuelven el lunes",
     leftTrial: "Te quedan {n} de {limit} en tu semana gratis",
     none: "Ya usaste las {limit} de esta semana. Vuelven el lunes.",
-    noneTrial: "Ya usaste las {limit} de la semana gratis. Con Pro tienes 10 por semana.",
+    noneTrial: "Ya usaste la preparación de IA de la semana gratis. Con Pro tienes 10 por semana.",
     locked: { title: "Un CV y un mensaje para esta oferta", body: "Con Pro, la IA adapta tu CV a la oferta y escribe un mensaje de presentación corto, solo con lo que dice tu CV. 10 por semana.", cta: "Ver Pro" },
     notEligible: "El anuncio te excluye, así que no gastamos una preparación en esta oferta.",
     checkFirst: "Revisa las condiciones de arriba antes de presentarte.",
@@ -180,6 +186,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     errors: {
       disabled: "La preparación con IA aún no está disponible.",
       quota: "No te quedan preparaciones ahora.",
+      paused: "La IA está en pausa por hoy; no gasta tu límite.",
       not_found: "Esta oferta ya no está abierta.",
       not_eligible: "El anuncio te excluye de esta oferta.",
       contact_in_text: "Tu CV tiene contactos dentro del texto (correo, teléfono). Pásalos a los campos de contacto e inténtalo de nuevo.",
@@ -196,5 +203,6 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       button: "Abrir mi preparación",
     },
     readyMessage: { bell: "Tu mensaje está listo", subject: "Listo: tu mensaje para {title}", body: "Escribimos un mensaje de presentación para {title} en {company}, para enviarlo con tu CV.\n\nÁbrelo, revísalo y preséntate." },
+    readyLetter: { bell: "Tu carta de presentación está lista", subject: "Lista: tu carta para {title}", body: "Escribimos una carta de presentación completa para {title} en {company}, solo con lo que dice tu CV.\n\nÁbrela, revísala y preséntate." },
   },
 };

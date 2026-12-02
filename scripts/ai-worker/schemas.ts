@@ -1,0 +1,105 @@
+import type { TaskKind } from "./types";
+
+/**
+ * APP-556 · JSON schemas for structured outputs (`output_config.format`), one per task family, matching the result
+ * contracts the server validates (job-prep `jobPrepOutputSchema`, cv-ai `runnerCvAiResultSchema` and
+ * `runnerCvCreateResultSchema`). Structured outputs need `additionalProperties: false` on every object and do not take
+ * length limits, so the limits are stated in the prompts and enforced again by the server.
+ */
+type Schema = Record<string, unknown>;
+const str: Schema = { type: "string" };
+const strs: Schema = { type: "array", items: str };
+const obj = (properties: Record<string, Schema>): Schema => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+
+export const CV_DOC_SCHEMA = obj({
+  headline: str,
+  summary: str,
+  experience: { type: "array", items: obj({ company: str, title: str, start: str, end: str, location: str, bullets: strs }) },
+  education: { type: "array", items: obj({ institution: str, degree: str, year: str }) },
+  skills: strs,
+  languages: { type: "array", items: obj({ language: str, level: str }) },
+  certifications: strs,
+  links: strs,
+});
+
+const GAPS = { type: "array", items: obj({ requirement: str, why: str, question: str }) };
+
+/** CV tailored to a role + short message (A2–A4). `gaps` is required: an empty list when nothing is missing. */
+export const JOB_PREP_SCHEMA = obj({
+  headline: str,
+  summary: str,
+  skills: strs,
+  bullets: { type: "array", items: strs },
+  message: str,
+  notes: strs,
+  gaps: GAPS,
+  injectionSuspected: { type: "boolean" },
+});
+
+/** Message only and cover letter: the same contract (the server ignores the CV fields), so the worker asks for less. */
+export const TEXT_SCHEMA = obj({
+  headline: str,
+  summary: str,
+  skills: strs,
+  bullets: { type: "array", items: strs },
+  message: str,
+  notes: strs,
+  gaps: GAPS,
+  injectionSuspected: { type: "boolean" },
+});
+
+export const CV_AI_SCHEMA = obj({
+  cv: CV_DOC_SCHEMA,
+  changes: {
+    type: "array",
+    items: obj({ field: { type: "string", enum: ["headline", "summary", "skills", "bullet"] }, role: { type: "integer" }, bullet: { type: "integer" }, before: str, after: str, why: str }),
+  },
+  notes: strs,
+  injectionSuspected: { type: "boolean" },
+});
+
+export const CV_CREATE_SCHEMA = obj({
+  cv: CV_DOC_SCHEMA,
+  questions: strs,
+  notes: strs,
+  injectionSuspected: { type: "boolean" },
+});
+
+export function schemaFor(kind: TaskKind): Schema {
+  switch (kind) {
+    case "JOB_PREP":
+      return JOB_PREP_SCHEMA;
+    case "MESSAGE":
+    case "LETTER":
+      return TEXT_SCHEMA;
+    case "CREATE":
+      return CV_CREATE_SCHEMA;
+    default:
+      return CV_AI_SCHEMA;
+  }
+}
+
+/**
+ * The model returns every field (structured outputs require them); the server contract has a few optional ones. Fix-ups
+ * that only drop what the contract does not expect: change `role`/`bullet` are omitted for headline/summary/skills, and an
+ * empty experience `location` / education `year` (absent in the source) goes back to absent.
+ */
+export function toContract(kind: TaskKind, parsed: Record<string, unknown>): Record<string, unknown> {
+  const without = (o: Record<string, unknown>, keys: string[]) => {
+    const copy = { ...o };
+    for (const k of keys) delete copy[k];
+    return copy;
+  };
+  const cleanCv = (cv: Record<string, unknown>) => ({
+    ...cv,
+    experience: (cv.experience as Record<string, unknown>[] | undefined)?.map((e) => (e.location === "" ? without(e, ["location"]) : e)),
+    education: (cv.education as Record<string, unknown>[] | undefined)?.map((e) => (e.year === "" ? without(e, ["year"]) : e)),
+    links: [],
+  });
+  if (kind === "REVIEW" || kind === "LANGUAGE") {
+    const changes = (parsed.changes as Record<string, unknown>[] | undefined)?.map((c) => (c.field === "bullet" ? c : without(c, ["role", "bullet"])));
+    return { ...parsed, cv: cleanCv(parsed.cv as Record<string, unknown>), changes };
+  }
+  if (kind === "CREATE") return { ...parsed, cv: cleanCv(parsed.cv as Record<string, unknown>) };
+  return parsed;
+}

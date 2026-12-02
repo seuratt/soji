@@ -520,6 +520,8 @@ model AiCvRequest {
   /// { changes, notes } shown to the person
   report          Json?
   error           String?   @db.VarChar(500)
+  /// APP-556 · CREATE only: the guided answers the new CV is written from (no contacts)
+  input           Json?
   createdAt       DateTime @db.Timestamptz(3)  @default(now())
   finishedAt      DateTime? @db.Timestamptz(3)
 
@@ -1537,6 +1539,33 @@ model ProGameDaily {
   @@unique([accountId, day])
 
   account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+/// APP-556/559 · one row per call to the AI provider (every attempt, also failed ones): tokens, model and cost, for the
+/// admin spend panel, the daily alert and the monthly cap. Never holds CV or message text.
+model AiUsage {
+  id               String   @id @default(cuid())
+  /// JOB_PREP | MESSAGE | LETTER | REVIEW | LANGUAGE | CREATE
+  kind             String   @db.VarChar(12)
+  /// JOB_PREP or CV_AI (which queue the item came from)
+  queue            String   @db.VarChar(8)
+  itemId           String   @db.VarChar(191)
+  /// the person the item belongs to (no relation: a deleted account keeps its cost history)
+  learnerId        String?  @db.VarChar(191)
+  model            String   @db.VarChar(40)
+  attempt          Int      @default(1)
+  /// ok | rejected | refusal | max_tokens | error | injection
+  outcome          String   @db.VarChar(12)
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  /// cost in millionths of a US dollar, from src/lib/app/ai/pricing.ts at the time of the call
+  costMicroUsd     Int      @default(0)
+  createdAt        DateTime @db.Timestamptz(3) @default(now())
+
+  @@index([createdAt])
+  @@index([queue, itemId])
 }
 
 enum ContractType {

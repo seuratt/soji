@@ -33,7 +33,7 @@ export type JobPrepInput = {
   job: { title: string; company: string; text: string };
   note: string | null;
   /** APP-552: "message" = only the message (the CV fields come back unchanged). */
-  mode?: "full" | "message";
+  mode?: "full" | "message" | "letter";
 };
 export type JobPrepCall =
   | { ok: true; output: unknown; model: string; inputTokens: number; outputTokens: number }

@@ -1,0 +1,4 @@
+-- APP-556/559 · additive: per-call AI usage and cost (admin spend, daily alert, monthly cap) and the answers of a CREATE request.
+-- Nothing is dropped or renamed.
+ALTER TABLE `AiCvRequest` ADD COLUMN `input` JSON NULL;
+CREATE TABLE `AiUsage` ( `id` VARCHAR(191) NOT NULL, `kind` VARCHAR(12) NOT NULL, `queue` VARCHAR(8) NOT NULL, `itemId` VARCHAR(191) NOT NULL, `learnerId` VARCHAR(191) NULL, `model` VARCHAR(40) NOT NULL, `attempt` INTEGER NOT NULL DEFAULT 1, `outcome` VARCHAR(12) NOT NULL, `inputTokens` INTEGER NOT NULL DEFAULT 0, `outputTokens` INTEGER NOT NULL DEFAULT 0, `cacheReadTokens` INTEGER NOT NULL DEFAULT 0, `cacheWriteTokens` INTEGER NOT NULL DEFAULT 0, `costMicroUsd` INTEGER NOT NULL DEFAULT 0, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), INDEX `AiUsage_createdAt_idx`(`createdAt`), INDEX `AiUsage_queue_itemId_idx`(`queue`, `itemId`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

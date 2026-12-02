@@ -6,7 +6,7 @@ import { requireAppAdmin } from "@/lib/admin/app-access";
 import { founderRestoreReasons, afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
-import { setAppSetting, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
+import { setAppSetting, parseEuros, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
 
 export async function saveAppSettings(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
@@ -33,6 +33,12 @@ export async function saveAppSettings(fd: FormData) {
     const cap = Number(fd.get("seatCap"));
     if (Number.isInteger(cap) && cap >= 0 && cap <= 100_000) await setAppSetting("app_seat_cap", String(cap), tx);
     await setAppSetting("pro_early_days", "0", tx);
+    // APP-559: AI daily alert and monthly cap, in euros (only valid amounts are stored).
+    for (const [field, key] of [["aiDailyAlertEur", "ai_daily_alert_eur"], ["aiMonthlyCapEur", "ai_monthly_cap_eur"]] as const) {
+      if (!fd.has(field)) continue;
+      const v = parseEuros(String(fd.get(field)), NaN);
+      if (Number.isFinite(v)) await setAppSetting(key, String(v), tx);
+    }
     // APP-500: redesign v2 switch and its preview list (only valid values are stored).
     // APP-554: gamification switch (off by default) and its preview list.
     if (fd.has("gamification")) await setAppSetting("gamification", parseUiV2Mode(String(fd.get("gamification"))), tx);

@@ -219,7 +219,7 @@ export function CvList(props: CvListProps) {
 
   const atLimit = p.rows.length >= MAX_CV_VERSIONS;
   const aiShown = p.canEdit && p.ai.visible;
-  const quota = p.ai.visible && p.ai.can && p.ai.enabled ? (p.ai.quotaLeft > 0 ? fill(c.ai.quota, { left: p.ai.quotaLeft }) : c.ai.quotaOut) : undefined;
+  const quota = p.ai.visible && p.ai.can && p.ai.enabled ? (p.ai.quotaLeft > 0 ? fill(c.ai.quota, { left: p.ai.quotaLeft, limit: p.ai.quotaLimit }) : fill(c.ai.quotaOut, { limit: p.ai.quotaLimit })) : undefined;
 
   if (!p.viewable) {
     // Free plan: the page's one invitation to Pro is the invite row above (APP-529 QA M4); this row only says what exists.

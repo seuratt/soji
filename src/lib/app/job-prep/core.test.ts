@@ -19,11 +19,12 @@ const good = {
   injectionSuspected: false,
 };
 
-describe("job preparation allowance (Pedro 2026-11-25: Pro 10/week, trial 2, free 0)", () => {
-  it("free plan cannot prepare; trial has 2 in total; paid has 10 a week", () => {
+describe("AI pool allowance (APP-559: Pro 10/week for every AI kind, trial 1 in total, free 0)", () => {
+  it("free plan cannot prepare; trial has exactly 1 in total; paid has 10 a week", () => {
+    expect(TRIAL_JOB_PREPS).toBe(1);
     expect(jobPrepAllowance({ paid: false, trial: false }, { week: 0, trial: 0 })).toEqual({ limit: 0, left: 0, extra: 0 });
-    expect(jobPrepAllowance({ paid: true, trial: true }, { week: 1, trial: 1 })).toEqual({ limit: TRIAL_JOB_PREPS, left: 1, extra: 0 });
-    expect(jobPrepAllowance({ paid: true, trial: true }, { week: 2, trial: 2 }).left).toBe(0);
+    expect(jobPrepAllowance({ paid: true, trial: true }, { week: 0, trial: 0 })).toEqual({ limit: TRIAL_JOB_PREPS, left: 1, extra: 0 });
+    expect(jobPrepAllowance({ paid: true, trial: true }, { week: 1, trial: 1 }).left).toBe(0);
     expect(jobPrepAllowance({ paid: true, trial: false }, { week: 3, trial: 2 })).toEqual({ limit: JOB_PREPS_PER_WEEK, left: 7, extra: 0 });
     expect(jobPrepAllowance({ paid: true, trial: false }, { week: 12, trial: 0 }).left).toBe(0);
   });
@@ -80,5 +81,32 @@ describe("message-only preparation (APP-552)", () => {
     const inj = validateJobPrep({ ...good, injectionSuspected: true }, source, job, { messageOnly: true });
     expect(inj.ok).toBe(false);
     if (!inj.ok) expect(inj.injection).toBe(true);
+  });
+});
+
+describe("APP-556 · cover letter and gaps", () => {
+  const letter = "Dear hiring team,\n\nI have five years of experience testing spreadsheets and reports at Acme, where I tested 40 workbooks a month and wrote test plans.\n\nReviewing AI-generated workbooks for accuracy at Mercor fits that work closely.\n\nThank you for your time.";
+  it("a letter keeps the CV untouched and may be longer than the short message", () => {
+    const v = validateJobPrep({ ...good, message: letter + " ".repeat(10) + "I write clear notes.".repeat(60) }, source, job, { letter: true });
+    expect(v.ok).toBe(true);
+    if (v.ok) expect(v.cv).toBe(source);
+  });
+  it("the short message stays within its bound; a letter has its own", () => {
+    const long = "I tested spreadsheets at Acme. ".repeat(60);
+    expect(validateJobPrep({ ...good, message: long }, source, job)).toMatchObject({ ok: false, issues: expect.arrayContaining(["message_long"]) });
+    expect(validateJobPrep({ ...good, message: long }, source, job, { letter: true }).ok).toBe(true);
+    expect(validateJobPrep({ ...good, message: long.repeat(3) }, source, job, { letter: true })).toMatchObject({ ok: false });
+  });
+  it("a letter with a number the CV and the ad never state is rejected", () => {
+    expect(validateJobPrep({ ...good, message: letter + " I reviewed 900 workbooks." }, source, job, { letter: true })).toMatchObject({ ok: false, issues: ["message_number"] });
+  });
+  it("gaps come back with the answer and are never merged into the CV", () => {
+    const gaps = [{ requirement: "Python", why: "The ad asks for Python; the CV does not mention it.", question: "The role asks for Python and your CV does not show it. Do you have it?" }];
+    const v = validateJobPrep({ ...good, gaps }, source, job);
+    expect(v.ok).toBe(true);
+    if (v.ok) {
+      expect(v.gaps).toEqual(gaps);
+      expect(JSON.stringify(v.cv)).not.toContain("Python");
+    }
   });
 });

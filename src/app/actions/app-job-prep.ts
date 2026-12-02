@@ -17,8 +17,10 @@ export async function prepareForJob(input: {
   note?: string | null;
   consent: boolean;
   kind?: "FULL" | "MESSAGE" | "LETTER";
-  /** APP-557 (A7) */
+  /** APP-557 (A7): the language of the CV and the message. */
   language?: string | null;
+  /** APP-556 M7: only the message's language (en | pt | es). */
+  messageLanguage?: "en" | "pt" | "es";
   /** APP-557 (A3): "Gerar de novo com isto" from this ready preparation. */
   regenerateFrom?: string | null;
 }): Promise<{ ok: true; id: string } | { ok: false; error: JobPrepError | "signed_out" }> {
@@ -35,7 +37,15 @@ export async function prepareForJob(input: {
   const r = await requestJobPrep(
     account,
     ent,
-    { jobRef: input.jobRef, versionId: input.versionId ?? null, note: input.note ?? null, kind, language: typeof input.language === "string" ? input.language : null, regenerateFrom: typeof input.regenerateFrom === "string" ? input.regenerateFrom : null },
+    {
+      jobRef: input.jobRef,
+      versionId: input.versionId ?? null,
+      note: input.note ?? null,
+      kind,
+      language: typeof input.language === "string" ? input.language : null,
+      messageLanguage: typeof input.messageLanguage === "string" ? input.messageLanguage : null,
+      regenerateFrom: typeof input.regenerateFrom === "string" ? input.regenerateFrom : null,
+    },
     new Date(),
   );
   if (!r.ok) return r;
@@ -94,10 +104,11 @@ export async function restoreJobPrepConsent(at: string): Promise<{ ok: boolean }
 }
 
 /** APP-557 (A3) · the person's answers to the gaps of a ready preparation ("Sim, onde usei" / "Não"). Free, no AI. */
-export async function saveJobPrepGaps(prepId: string, answers: unknown): Promise<{ ok: boolean }> {
+export async function saveJobPrepGaps(prepId: string, answers: unknown): Promise<{ ok: boolean; error?: "contact_in_text" }> {
   const { account } = await currentAccess();
   if (!account || typeof prepId !== "string") return { ok: false };
-  return { ok: !!(await saveGapAnswers(account.id, prepId, answers)) };
+  const r = await saveGapAnswers(account.id, prepId, answers);
+  return r === "contact_in_text" ? { ok: false, error: r } : { ok: !!r };
 }
 
 /** APP-557 (A4) · the edited short message (or letter). Free, no AI. */

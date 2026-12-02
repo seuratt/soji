@@ -14,6 +14,9 @@ export function redact(s: string) {
  */
 export function redactForAgent(s: string) {
   return redact(s)
+    // APP-556 B2: links without http/www and obfuscated e-mails too (same shapes as src/lib/cv/pii.ts).
+    .replace(/\b[\w.+-]{2,}\s*[([]?\s*(?:at|arroba)\s*[)\]]?\s*[\w-]{2,}\s*[([]?\s*(?:dot|ponto|punto|point)\s*[)\]]?\s*[a-z]{2,6}\b/gi, "[EMAIL]")
+    .replace(/\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|me|dev|app|ai|co|pt|es|br|uk|de|fr|it|eu|info|xyz)\b(?:\/\S*)?/gi, "[URL]")
     .replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, "[ID]") // Aadhaar-style
     .replace(/\b\d{7,8}[-\s]?[A-Z]\b/g, "[ID]") // DNI / NIF-style
     .split("\n")

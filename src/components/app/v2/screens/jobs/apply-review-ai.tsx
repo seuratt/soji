@@ -61,7 +61,7 @@ export function PrepCvReview({ prep, ui, cost, usage, paused, jobRef, onRegenera
   const [answers, setAnswers] = React.useState<Record<string, GapValue>>(() => Object.fromEntries(prep.gapAnswers.map((a) => [a.requirement, { has: a.has, where: a.where }])));
   const commit = (next: Record<string, GapValue>) =>
     void saveJobPrepGaps(prep.id, Object.entries(next).filter(([, v]) => v.has !== null).map(([requirement, v]) => ({ requirement, has: v.has === true, where: v.where })))
-      .then((r) => r.ok && toast.success(ui.gaps.saved))
+      .then((r) => (r.ok ? toast.success(ui.gaps.saved) : r.error === "contact_in_text" ? toast.error(errors.contact_in_text) : toast.error(ui.changes.error)))
       .catch(() => undefined);
   const confirmed = Object.values(answers).filter((v) => v.has === true && v.where.trim()).length;
   const [asking, setAsking] = React.useState(false);

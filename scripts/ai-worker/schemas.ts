@@ -1,4 +1,4 @@
-import type { TaskKind } from "./types";
+import type { CvAiItem, JobPrepItem, TaskKind } from "./types";
 
 /**
  * APP-556 · JSON schemas for structured outputs (`output_config.format`), one per task family, matching the result
@@ -36,12 +36,8 @@ export const JOB_PREP_SCHEMA = obj({
   injectionSuspected: { type: "boolean" },
 });
 
-/** Message only and cover letter: the same contract (the server ignores the CV fields), so the worker asks for less. */
+/** Message only and cover letter (M2): only the text; the CV fields of the contract are filled from the item (unchanged). */
 export const TEXT_SCHEMA = obj({
-  headline: str,
-  summary: str,
-  skills: strs,
-  bullets: { type: "array", items: strs },
   message: str,
   notes: strs,
   gaps: GAPS,
@@ -84,7 +80,7 @@ export function schemaFor(kind: TaskKind): Schema {
  * that only drop what the contract does not expect: change `role`/`bullet` are omitted for headline/summary/skills, and an
  * empty experience `location` / education `year` (absent in the source) goes back to absent.
  */
-export function toContract(kind: TaskKind, parsed: Record<string, unknown>): Record<string, unknown> {
+export function toContract(kind: TaskKind, parsed: Record<string, unknown>, item?: JobPrepItem | CvAiItem): Record<string, unknown> {
   const without = (o: Record<string, unknown>, keys: string[]) => {
     const copy = { ...o };
     for (const k of keys) delete copy[k];
@@ -101,5 +97,9 @@ export function toContract(kind: TaskKind, parsed: Record<string, unknown>): Rec
     return { ...parsed, cv: cleanCv(parsed.cv as Record<string, unknown>), changes };
   }
   if (kind === "CREATE") return { ...parsed, cv: cleanCv(parsed.cv as Record<string, unknown>) };
+  if ((kind === "MESSAGE" || kind === "LETTER") && item && "job" in item) {
+    // The person applies with their CV as it is: the contract's CV fields are the CV's own, never model output.
+    return { headline: item.cv.headline, summary: item.cv.summary, skills: item.cv.skills, bullets: item.cv.experience.map((e) => e.bullets), ...parsed };
+  }
   return parsed;
 }

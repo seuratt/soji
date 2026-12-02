@@ -3,38 +3,45 @@
  * the frozen system prompt, the user turn and the output JSON schema. Owner rule (02/12): the Anthropic API is never used
  * for testing — the Lead runs these prompts in chat and saves each answer as scripts/ai-eval/answers/<case id>.json.
  * No network, no key.
- *   npx tsx scripts/ai-eval/export-prompts.ts [--modes full,message] [--limit 10]   → scripts/ai-eval/prompts/
+ *   npx tsx scripts/ai-eval/export-prompts.ts [--kinds JOB_PREP,REVIEW,CREATE] [--limit 10]   → scripts/ai-eval/prompts/
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildParams, requestSettings } from "../ai-worker/params";
 import { systemPrompt, userPayload } from "../ai-worker/prompts";
-import { schemaFor } from "../ai-worker/schemas";
-import type { JobPrepItem, TaskKind } from "../ai-worker/types";
-import { buildCases, loadSnapshot, type EvalCase } from "./cases";
+import type { TaskKind } from "../ai-worker/types";
+import { allCases, loadSnapshot, type AnyCase, type EvalCase } from "./cases";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const kindOfMode = (m: EvalCase["mode"]): TaskKind => (m === "full" ? "JOB_PREP" : m === "message" ? "MESSAGE" : "LETTER");
+export const kindOfCase = (c: AnyCase): TaskKind => (c.queue === "JOB_PREP" ? kindOfMode(c.mode) : c.kind);
 
-/** The request for one case, exactly as the worker builds it (models per Pedro A1, effort medium). */
-export function caseRequest(c: EvalCase) {
-  const kind = kindOfMode(c.mode);
+/**
+ * M6 · the request for one case, EXACTLY as the worker builds it: buildParams with the same settings (models per Pedro A1,
+ * AI_EFFORT_* / AI_MAX_TOKENS_* from the environment, adaptive thinking, cache_control, structured output schema, refusal
+ * fallbacks). Nothing here can send it: params.ts has no SDK import.
+ */
+export function caseRequest(c: AnyCase, env: Record<string, string | undefined> = process.env) {
+  const kind = kindOfCase(c);
+  const params = buildParams(requestSettings(env), { kind, system: systemPrompt(kind, c.item.instructions.rules), messages: [{ role: "user", content: [{ type: "text", text: userPayload(kind, c.item) }] }] });
   return {
     caseId: c.id,
-    model: kind === "JOB_PREP" ? "claude-opus-5-5" : "claude-sonnet-5-5",
-    effort: "medium",
+    model: params.model,
+    effort: params.output_config?.effort ?? "medium",
     system: systemPrompt(kind, c.item.instructions.rules),
     user: userPayload(kind, c.item),
-    outputSchema: schemaFor(kind),
+    outputSchema: (params.output_config?.format as { schema?: unknown } | undefined)?.schema,
+    params,
   };
 }
 
 /** A chat-ready text: what to paste, and how to save the answer. */
-export function chatText(c: EvalCase): string {
+export function chatText(c: AnyCase): string {
   const r = caseRequest(c);
   return [
     `# ${r.caseId}`,
-    `Model: ${r.model} · effort: ${r.effort}`,
+    `Model: ${r.model} · effort: ${r.effort} · max_tokens: ${r.params.max_tokens} · thinking: adaptive`,
     "",
     "## System",
     r.system,
@@ -52,8 +59,9 @@ export function chatText(c: EvalCase): string {
 if (process.argv[1]?.endsWith("export-prompts.ts")) {
   const args = process.argv.slice(2);
   const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
-  const modes = (opt("--modes") ?? "full,message,letter").split(",").filter((m): m is JobPrepItem["mode"] => ["full", "message", "letter"].includes(m));
-  let cases = buildCases(loadSnapshot(), modes);
+  // --kinds JOB_PREP,MESSAGE,LETTER,REVIEW,LANGUAGE,CREATE (default: all)
+  const kinds = (opt("--kinds") ?? "JOB_PREP,MESSAGE,LETTER,REVIEW,LANGUAGE,CREATE").split(",");
+  let cases = allCases(loadSnapshot()).filter((c) => kinds.includes(kindOfCase(c)));
   const limit = Number(opt("--limit"));
   if (Number.isInteger(limit) && limit > 0) cases = cases.slice(0, limit);
   const dir = path.join(here, "prompts");

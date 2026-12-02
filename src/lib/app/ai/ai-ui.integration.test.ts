@@ -97,6 +97,7 @@ describe.skipIf(!run)("APP-557/558 AI UI in local MySQL", () => {
     expect(JSON.stringify((await prisma.cvVersion.findUniqueOrThrow({ where: { id: sourceId } })).doc)).toBe(sourceBefore);
     expect(await setChangeDecision(accountId, versionId, "bullets:9", false)).toBeNull();
     // Gaps: a forged requirement is dropped; "Sim, onde usei" becomes a confirmed fact for the new run.
+    expect(await saveGapAnswers(accountId, r.id, [{ requirement: "SQL", has: true, where: "Email me at x@y.com" }])).toBe("contact_in_text");
     expect(await saveGapAnswers(accountId, r.id, [{ requirement: "SQL", has: true, where: "Weekly SQL reports at Acme" }, { requirement: "X", has: true, where: "y" }])).toEqual([{ requirement: "SQL", has: true, where: "Weekly SQL reports at Acme" }]);
     const again = await requestJobPrep({ id: accountId, locale: "pt" }, ent, { jobRef: jobSlug, regenerateFrom: r.id }, new Date());
     expect(again.ok && !again.existing).toBe(true);
@@ -130,7 +131,10 @@ describe.skipIf(!run)("APP-557/558 AI UI in local MySQL", () => {
     const asked = await createRequest({ id: accountId }, { versionId: sourceId, kind: "REVIEW", answers: [{ question: "Quantos livros testavas por mês?", answer: "Cerca de 40" }] }, new Date());
     expect(asked.ok).toBe(true);
     if (!asked.ok) return;
-    expect((await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: asked.id } })).input).toMatchObject({ answers: [{ answer: "Cerca de 40" }] });
+    const stored = (await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: asked.id } })).input as { answers: { answer: string }[] };
+    expect(stored.answers[0]!.answer).toBe("Quantos livros testavas por mês? → Cerca de 40");
+    // B2: an answer with a phone number never leaves the server.
+    expect(await createRequest({ id: accountId }, { versionId: sourceId, kind: "REVIEW", answers: [{ question: "Q?", answer: "liga para 912 345 678" }] }, new Date())).toEqual({ ok: false, error: "contact_in_text" });
     await lease(asked.id);
     expect((await storeResult(asked.id, result("40"), new Date())).ok).toBe(true);
     const v = await prisma.cvVersion.findFirstOrThrow({ where: { accountId, aiRequestId: asked.id } });

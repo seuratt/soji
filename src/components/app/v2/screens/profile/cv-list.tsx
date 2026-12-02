@@ -465,7 +465,7 @@ export function CvList(props: CvListProps) {
           c={c}
           prefill={props.createPrefill}
           cost={cost}
-          usable={usable}
+          usable={p.ai.enabled && p.ai.quotaLeft > 0 && !p.ai.paused}
           paused={!!p.ai.paused}
           consented={p.ai.consented}
         />

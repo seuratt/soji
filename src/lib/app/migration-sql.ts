@@ -292,6 +292,8 @@ export const APP_STEPS: AppStep[] = [
   // APP-556/559 · AI worker: CREATE answers, per-call usage and cost (prisma/migrations/20261202150000_ai_worker)
   { kind: "column", table: "AiCvRequest", column: "input", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `input` JSON NULL" },
   { kind: "table", table: "AiUsage", sql: "CREATE TABLE `AiUsage` ( `id` VARCHAR(191) NOT NULL, `kind` VARCHAR(12) NOT NULL, `queue` VARCHAR(8) NOT NULL, `itemId` VARCHAR(191) NOT NULL, `learnerId` VARCHAR(191) NULL, `model` VARCHAR(40) NOT NULL, `attempt` INTEGER NOT NULL DEFAULT 1, `outcome` VARCHAR(12) NOT NULL, `inputTokens` INTEGER NOT NULL DEFAULT 0, `outputTokens` INTEGER NOT NULL DEFAULT 0, `cacheReadTokens` INTEGER NOT NULL DEFAULT 0, `cacheWriteTokens` INTEGER NOT NULL DEFAULT 0, `costMicroUsd` INTEGER NOT NULL DEFAULT 0, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), INDEX `AiUsage_createdAt_idx`(`createdAt`), INDEX `AiUsage_queue_itemId_idx`(`queue`, `itemId`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  // APP-556 fix round 1 (M7) · message language picked in the dialog (prisma/migrations/20261202180000_ai_worker_r1)
+  { kind: "column", table: "JobPrep", column: "messageLocale", sql: "ALTER TABLE `JobPrep` ADD COLUMN `messageLocale` VARCHAR(5) NULL" },
   // APP-557/558 · AI UI (prisma/migrations/20261202210000_ai_cv_ui)
   { kind: "column", table: "JobPrep", column: "language", sql: "ALTER TABLE `JobPrep` ADD COLUMN `language` VARCHAR(5) NULL" },
   { kind: "column", table: "JobPrep", column: "gapAnswers", sql: "ALTER TABLE `JobPrep` ADD COLUMN `gapAnswers` JSON NULL" },

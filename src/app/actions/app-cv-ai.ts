@@ -51,18 +51,14 @@ export async function discardAiVersion(versionId: string): Promise<{ ok: boolean
 
 /**
  * APP-558 (A5) · "Criar o meu CV": the guided answers go to the AI (CREATE, 1 of the weekly pool, failures never count).
- * Same checks as the other CV AI actions: fully paid plan, one-time consent, rate limit; answers are bounded plain text.
+ * Rate limit here; plan, consent, PII (one function for every free-text field) and limits are checked by the service.
  */
 export async function createCvWithAi(answers: unknown, opts: { consent?: boolean } = {}): Promise<CvAiActionResult | { ok: false; error: "invalid" }> {
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
-  if (!ent.can("cvAi", "edit")) return { ok: false, error: ent.aiTrialBlocked ? "forbidden_trial" : "forbidden" };
-  if (!account.cvAiConsentAt) {
-    if (!opts.consent) return { ok: false, error: "consent" };
-    await appDb().academyLearner.update({ where: { id: account.id }, data: { cvAiConsentAt: new Date() } });
-  }
   if (!limiter.check(account.id).ok) return { ok: false, error: "rate_limited" };
-  const r = await createCvFromAnswers(account, answers, new Date());
+  // The server checks plan (Pro or the free week, from the one pool), the AI consent, PII and the version limit (APP-556).
+  const r = await createCvFromAnswers(account, ent, answers, new Date(), { consent: opts.consent === true });
   if (r.ok) revalidatePath("/[locale]/app/profile", "page");
   return r;
 }

@@ -309,7 +309,7 @@ export function CreateCvSheet({ open, onOpenChange, ui, c, prefill, cost, usable
                     </Button>
                   ))}
                 </div>
-                {askConsent && !consented ? (
+                {askConsent ? (
                   <AiCostConfirm
                     title={c.ai.consent.title}
                     body={c.ai.consent.body}

@@ -130,7 +130,7 @@
    "body": "Pick a role and SOJI prepares the CV and the message. It may reword and reorder; it may not change employers, job titles or dates, or add skills you do not have. You review everything before you apply.",
    "points": [
     "CV and message for up to 10 roles a week, your choice.",
-    "3 AI CV reviews a week, CV versions in 6 languages",
+    "AI CV review, CV versions in 6 languages",
     "Locked facts: employers, titles, dates, education"
    ]
   },
@@ -199,7 +199,7 @@
    {
     "label": "AI CV review",
     "free": false,
-    "pro": "3 a week"
+    "pro": "In the 10 AI uses a week"
    },
    {
     "label": "Full professional profile",
@@ -292,8 +292,8 @@
   "proPoints": [
    "Everything in Free",
    "Application board with reminders",
-   "CV and message prepared with AI for the roles you pick · 10 a week",
-   "3 AI CV reviews a week",
+   "CV and message prepared with AI for the roles you pick · 10 AI uses a week, shared with the CV review",
+   "AI CV review, from the same 10 a week",
    "Financial and project management",
    "Reminders and calendar",
    "SOJI Academy with certificate"
@@ -378,7 +378,7 @@
   "eyebrow": "New · SOJI Pro",
   "title": "Your job search,",
   "titleSerif": "organised for you.",
-  "body": "Track applications, get the 10 roles that fit you best each week, prepare your CV and message for each one and compare your earnings per project. Includes three AI CV reviews a week on the paid plan.",
+  "body": "Track applications, get the 10 roles that fit you best each week, prepare your CV and message for each one and compare your earnings per project. The paid plan includes 10 AI uses a week, for job preparations and CV reviews.",
   "points": [
    "Applications with reminders",
    "An application prepared for each role you pick",

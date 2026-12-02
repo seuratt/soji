@@ -130,7 +130,7 @@
    "body": "Choisis une offre et SOJI prépare le CV et le message. Il peut reformuler et réordonner ; il ne peut pas changer les employeurs, les intitulés de poste ou les dates, ni ajouter des compétences que tu n’as pas. Tu relis tout avant de postuler.",
    "points": [
     "CV et message pour jusqu’à 10 offres par semaine, à ton choix.",
-    "3 relectures IA du CV par semaine, versions en 6 langues",
+    "Relecture IA du CV, versions en 6 langues",
     "Faits verrouillés : employeurs, postes, dates, formation"
    ]
   },
@@ -199,7 +199,7 @@
    {
     "label": "Relecture IA du CV",
     "free": false,
-    "pro": "3 par semaine"
+    "pro": "Dans les 10 utilisations IA par semaine"
    },
    {
     "label": "Profil professionnel complet",
@@ -292,8 +292,8 @@
   "proPoints": [
    "Tout ce qui est dans Gratuit",
    "Tableau des candidatures avec rappels",
-   "CV et message préparés avec l’IA pour les offres que tu choisis · 10 par semaine",
-   "3 relectures IA du CV par semaine",
+   "CV et message préparés avec l’IA pour les offres que tu choisis · 10 utilisations IA par semaine, partagées avec la relecture du CV",
+   "Relecture IA du CV, sur les mêmes 10 par semaine",
    "Gestion financière et de projets",
    "Rappels et calendrier",
    "SOJI Academy avec certificat"
@@ -378,7 +378,7 @@
   "eyebrow": "Nouveau · SOJI Pro",
   "title": "Votre recherche d’emploi,",
   "titleSerif": "organisée pour vous.",
-  "body": "Suis tes candidatures, reçois chaque semaine les 10 offres qui te correspondent le mieux, prépare le CV et le message pour chacune et compare tes revenus par projet. Comprend trois revues du CV par IA par semaine dans l’offre payante.",
+  "body": "Suis tes candidatures, reçois chaque semaine les 10 offres qui te correspondent le mieux, prépare le CV et le message pour chacune et compare tes revenus par projet. L’offre payante comprend 10 utilisations IA par semaine, pour préparer des offres et relire le CV.",
   "points": [
    "Candidatures avec rappels",
    "Une candidature préparée pour chaque offre que tu choisis",

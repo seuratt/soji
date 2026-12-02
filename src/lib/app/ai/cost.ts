@@ -1,4 +1,5 @@
 import { appDb } from "@/lib/app/db";
+import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/app/settings";
 import { lisbonDay } from "@/lib/app/weekly/core";
 import { sendTransactional } from "@/lib/mail/transactional";
@@ -43,10 +44,18 @@ export function parseWorkerUsage(raw: unknown): WorkerUsage[] {
 
 /** Lisbon day (YYYY-MM-DD) and month (YYYY-MM) of a moment. */
 export const lisbonMonth = (d: Date) => lisbonDay(d).slice(0, 7);
+/** The UTC instant a Lisbon calendar day starts (Lisbon is UTC+0 or UTC+1). */
+export function lisbonDayStart(ymd: string): Date {
+  for (const offsetH of [1, 0]) {
+    const t = new Date(new Date(`${ymd}T00:00:00Z`).getTime() - offsetH * 3_600_000);
+    if (lisbonDay(t) === ymd && lisbonDay(new Date(t.getTime() - 1)) !== ymd) return t;
+  }
+  return new Date(`${ymd}T00:00:00Z`);
+}
 
 /** Pure: the cap stops new work once the month's spend reaches it (0 = no cap). */
 export const capReached = (monthEur: number, capEur: number) => capEur > 0 && monthEur >= capEur;
-/** Pure: the alert fires once, on the call that takes the day's spend from below the threshold to at or above it. */
+/** Pure: the alert is due once the day's spend is at or above the threshold (sent at most once a day, see claimAlertDay). */
 export const crossesAlert = (beforeEur: number, afterEur: number, thresholdEur: number) => thresholdEur > 0 && beforeEur < thresholdEur && afterEur >= thresholdEur;
 
 export type AiSpend = {
@@ -57,42 +66,29 @@ export type AiSpend = {
   byKind: { kind: string; todayEur: number; monthEur: number; calls: number; tokens: { input: number; output: number; cacheRead: number; cacheWrite: number } }[];
 };
 
-/** Today's and this month's spend (Lisbon calendar), in euros, with a split per kind. */
+/** Today's and this month's spend (Lisbon calendar), in euros, with a split per kind. Summed in the database (M5). */
 export async function aiSpend(now = new Date()): Promise<AiSpend> {
-  const month = lisbonMonth(now);
   const day = lisbonDay(now);
-  // From a day before the month starts in UTC (Lisbon is UTC+0/+1); filtered by the Lisbon month below.
-  const since = new Date(`${month}-01T00:00:00Z`);
-  since.setUTCDate(since.getUTCDate() - 1);
-  const rows = await appDb().aiUsage.findMany({
-    where: { createdAt: { gte: since } },
-    select: { kind: true, createdAt: true, costMicroUsd: true, inputTokens: true, outputTokens: true, cacheReadTokens: true, cacheWriteTokens: true },
+  const monthStart = lisbonDayStart(`${lisbonMonth(now)}-01`);
+  const dayStart = lisbonDayStart(day);
+  const sums = { costMicroUsd: true, inputTokens: true, outputTokens: true, cacheReadTokens: true, cacheWriteTokens: true } as const;
+  const [month, today] = await Promise.all([
+    appDb().aiUsage.groupBy({ by: ["kind"], where: { createdAt: { gte: monthStart } }, _sum: sums, _count: { _all: true } }),
+    appDb().aiUsage.groupBy({ by: ["kind"], where: { createdAt: { gte: dayStart } }, _sum: sums, _count: { _all: true } }),
+  ]);
+  const byKind = month.map((m) => {
+    const t = today.find((x) => x.kind === m.kind);
+    return {
+      kind: m.kind,
+      monthEur: microUsdToEur(m._sum.costMicroUsd ?? 0),
+      todayEur: microUsdToEur(t?._sum.costMicroUsd ?? 0),
+      calls: m._count._all,
+      tokens: { input: m._sum.inputTokens ?? 0, output: m._sum.outputTokens ?? 0, cacheRead: m._sum.cacheReadTokens ?? 0, cacheWrite: m._sum.cacheWriteTokens ?? 0 },
+    };
   });
-  const kinds = new Map<string, AiSpend["byKind"][number]>();
-  let today = 0;
-  let monthMicro = 0;
-  let todayCalls = 0;
-  let monthCalls = 0;
-  for (const r of rows) {
-    if (lisbonMonth(r.createdAt) !== month) continue;
-    const isToday = lisbonDay(r.createdAt) === day;
-    monthMicro += r.costMicroUsd;
-    monthCalls++;
-    if (isToday) {
-      today += r.costMicroUsd;
-      todayCalls++;
-    }
-    const k = kinds.get(r.kind) ?? { kind: r.kind, todayEur: 0, monthEur: 0, calls: 0, tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
-    k.monthEur += microUsdToEur(r.costMicroUsd);
-    if (isToday) k.todayEur += microUsdToEur(r.costMicroUsd);
-    k.calls++;
-    k.tokens.input += r.inputTokens;
-    k.tokens.output += r.outputTokens;
-    k.tokens.cacheRead += r.cacheReadTokens;
-    k.tokens.cacheWrite += r.cacheWriteTokens;
-    kinds.set(r.kind, k);
-  }
-  return { todayEur: microUsdToEur(today), monthEur: microUsdToEur(monthMicro), todayCalls, monthCalls, byKind: [...kinds.values()].sort((a, b) => b.monthEur - a.monthEur) };
+  const total = (rows: typeof month) => rows.reduce((n, r) => n + (r._sum.costMicroUsd ?? 0), 0);
+  const calls = (rows: typeof month) => rows.reduce((n, r) => n + r._count._all, 0);
+  return { todayEur: microUsdToEur(total(today)), monthEur: microUsdToEur(total(month)), todayCalls: calls(today), monthCalls: calls(month), byKind: byKind.sort((a, b) => b.monthEur - a.monthEur) };
 }
 
 /** True while the month's spend has reached the cap: claims return nothing and new requests get the "paused" message. */
@@ -103,23 +99,45 @@ export async function aiPaused(now = new Date()): Promise<boolean> {
 }
 
 /**
- * Stores the calls of one item and, when today's spend just passed the alert threshold, e-mails the owner (through the
- * transactional adapter: in local development it lands in .mail-outbox/). Never throws: losing a usage row must not lose a result.
+ * M4 · the daily alert is sent once per Lisbon day, even when several calls are recorded at the same moment: whoever
+ * moves the stored day to today (a conditional update, or the first create) sends it; the others do not.
+ */
+export const ALERT_DAY_KEY = "ai_daily_alert_sent_day";
+export async function claimAlertDay(day: string): Promise<boolean> {
+  const moved = await prisma.appSetting.updateMany({ where: { key: ALERT_DAY_KEY, NOT: { value: day } }, data: { value: day } });
+  if (moved.count) return true;
+  const row = await prisma.appSetting.findUnique({ where: { key: ALERT_DAY_KEY } });
+  if (row) return false;
+  try {
+    await prisma.appSetting.create({ data: { key: ALERT_DAY_KEY, value: day } });
+    return true;
+  } catch {
+    return false; // someone else created it first
+  }
+}
+
+/**
+ * Stores the calls of one item and, when today's spend is at or above the alert threshold for the first time today,
+ * e-mails the owner (transactional adapter; in local development it lands in .mail-outbox/). Never throws.
  */
 export async function recordAiUsage(item: { kind: AiUsageKind; queue: AiQueue; itemId: string; learnerId: string | null }, calls: WorkerUsage[], now = new Date()) {
   if (!calls.length) return { recorded: 0, alerted: false };
   try {
-    const before = await aiSpend(now);
     const rows = calls.map((c) => ({
       kind: item.kind, queue: item.queue, itemId: item.itemId, learnerId: item.learnerId, model: c.model, attempt: c.attempt, outcome: c.outcome,
       inputTokens: c.inputTokens, outputTokens: c.outputTokens, cacheReadTokens: c.cacheReadTokens, cacheWriteTokens: c.cacheWriteTokens,
       costMicroUsd: costMicroUsd(c),
     }));
     for (const data of rows) await appDb().aiUsage.create({ data });
-    const added = rows.reduce((n, r) => n + microUsdToEur(r.costMicroUsd), 0);
     const s = await getAppSettings();
-    const alerted = crossesAlert(before.todayEur, before.todayEur + added, s.aiDailyAlertEur);
-    if (alerted) await ownerSpendAlert(before.todayEur + added, s.aiDailyAlertEur, s.aiMonthlyCapEur, before.monthEur + added).catch(() => undefined);
+    let alerted = false;
+    if (s.aiDailyAlertEur > 0) {
+      const after = await aiSpend(now);
+      if (after.todayEur >= s.aiDailyAlertEur && (await claimAlertDay(lisbonDay(now)))) {
+        alerted = true;
+        await ownerSpendAlert(after.todayEur, s.aiDailyAlertEur, s.aiMonthlyCapEur, after.monthEur).catch(() => undefined);
+      }
+    }
     return { recorded: rows.length, alerted };
   } catch (e) {
     console.warn("[app] ai usage not recorded", item.queue, item.itemId, e instanceof Error ? e.message : e);
@@ -128,14 +146,21 @@ export async function recordAiUsage(item: { kind: AiUsageKind; queue: AiQueue; i
 }
 
 const eur = (n: number) => `${n.toFixed(2)} €`;
-async function ownerSpendAlert(todayEur: number, alertEur: number, capEur: number, monthEur: number) {
+/** E-mail to the owner through the transactional adapter. In production without an owner address it says so in the log. */
+export async function sendOwnerAiAlert(subject: string, text: string) {
   // Local development without an owner address: a placeholder, so the message still lands in .mail-outbox/ to be seen.
   const to = process.env.CV_NOTIFY_EMAIL?.trim() || process.env.OWNER_EMAIL?.trim() || (process.env.NODE_ENV !== "production" ? "owner@example.test" : "");
-  if (!to) return;
+  if (!to) {
+    console.error("[app] AI alert NOT sent: set CV_NOTIFY_EMAIL (or OWNER_EMAIL) on the server.", subject);
+    return;
+  }
+  await sendTransactional({ to, subject, html: `<pre>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`, text, tag: "ai_owner_alert", locale: "en" });
+}
+async function ownerSpendAlert(todayEur: number, alertEur: number, capEur: number, monthEur: number) {
   const text = [
     `AI spend today: ${eur(todayEur)} (alert at ${eur(alertEur)}).`,
     `This month: ${eur(monthEur)}${capEur > 0 ? ` of the ${eur(capEur)} cap` : " (no cap set)"}.`,
     "Details in /admin/app (AI spend). The worker keeps running until the monthly cap is reached.",
   ].join("\n");
-  await sendTransactional({ to, subject: `[SOJI App] AI spend passed ${eur(alertEur)} today`, html: `<pre>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`, text, tag: "ai_spend_alert", locale: "en" });
+  await sendOwnerAiAlert(`[SOJI App] AI spend passed ${eur(alertEur)} today`, text);
 }

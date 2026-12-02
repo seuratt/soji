@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_REQUESTS_PER_WEEK, docForAgent, nextQuotaMonday, quotaWeek, validateCvAiResult, validateCvCreate, type CvAiResult } from "./core";
+import { AI_REQUESTS_PER_WEEK, docForAgent, nextQuotaMonday, quotaWeek, answersForModel, validateCvAiResult, validateCvCreate, type CvAiResult } from "./core";
 import type { CvDoc } from "@/lib/cv/render";
 
 const SRC: CvDoc = {
@@ -141,40 +141,83 @@ describe("validateCvAiResult — LANGUAGE", () => {
   });
 });
 
-describe("APP-556 · CREATE (a first CV from guided answers)", () => {
+describe("APP-556 · CREATE (a first CV from guided answers) · B1 allowlist", () => {
   const base = { ...SRC, headline: "", summary: "", experience: [], education: [], skills: [], languages: [], certifications: [], links: [] } as unknown as CvDoc;
   const input = {
     targetRole: "AI rater",
     answers: [
-      { section: "experience" as const, question: "Where did you work and what did you do?", answer: "Example Labs, AI Rater, from 2024-01 until now. I rated around 3,000 model answers with a rubric and helped with weekly calibration." },
+      { section: "experience" as const, question: "Where did you work, as what, and from when? (e.g. Google, Senior Engineer, 2019)", answer: "Example Labs, AI Rater, from 2024-01 until now. I rated around 3,000 model answers with a rubric and helped with weekly calibration." },
       { section: "education" as const, question: "What did you study?", answer: "BA Linguistics at Universidade de Lisboa, 2020." },
-      { section: "skills" as const, question: "Tools and skills?", answer: "Annotation, rubrics, English" },
+      { section: "skills" as const, question: "Which tools do you use (e.g. Python, SQL)?", answer: "Annotation, rubrics, Excel" },
+      { section: "languages" as const, question: "Languages and level?", answer: "Portuguese native, English C1" },
     ],
   };
-  const out = (cv: Partial<CvDoc> = {}) => ({
-    cv: {
-      ...base,
-      headline: "AI rater",
-      summary: "AI rater who reviews model answers against rubrics.",
-      experience: [{ company: "Example Labs", title: "AI Rater", start: "2024-01", end: "Present", bullets: ["Rated around 3,000 model answers against a rubric", "Helped with weekly calibration"] }],
-      education: [{ institution: "Universidade de Lisboa", degree: "BA Linguistics", year: "2020" }],
-      skills: ["Annotation", "Rubrics", "English"],
-      ...cv,
-    },
-    questions: ["How many answers did you rate in a typical week?"],
-    notes: [],
-    injectionSuspected: false,
-  });
+  const good = {
+    headline: "AI rater",
+    summary: "AI rater who reviews model answers against a rubric.",
+    experience: [{ company: "Example Labs", title: "AI Rater", start: "2024-01", end: "Present", bullets: ["Rated around 3,000 model answers with a rubric", "Helped with weekly calibration"] }],
+    education: [{ institution: "Universidade de Lisboa", degree: "BA Linguistics", year: "2020" }],
+    skills: ["Annotation", "Rubrics", "Excel"],
+    languages: [{ language: "Portuguese", level: "native" }, { language: "English", level: "C1" }],
+    certifications: [],
+  };
+  const out = (cv: Partial<CvDoc> = {}, extra: Record<string, unknown> = {}) => ({ cv: { ...base, ...good, ...cv }, questions: ["How many answers did you rate in a typical week?"], notes: [], injectionSuspected: false, ...extra });
+  const issuesOf = (cv: Partial<CvDoc>) => {
+    const v = validateCvCreate(out(cv), base, input);
+    return v.ok ? [] : v.issues;
+  };
+
   it("accepts a CV built only from the answers", () => {
     expect(validateCvCreate(out(), base, input)).toMatchObject({ ok: true });
   });
-  it("rejects an invented employer, number, school or skill", () => {
-    expect(validateCvCreate(out({ experience: [{ company: "Google", title: "AI Rater", start: "2024-01", end: "Present", bullets: ["Rated answers"] }] }), base, input)).toMatchObject({ ok: false, issues: expect.arrayContaining(["employer_changed"]) });
-    expect(validateCvCreate(out({ summary: "Rated 10,000 answers with 99% accuracy." }), base, input)).toMatchObject({ ok: false, issues: expect.arrayContaining(["new_number"]) });
-    expect(validateCvCreate(out({ education: [{ institution: "MIT", degree: "BA Linguistics", year: "2020" }] }), base, input)).toMatchObject({ ok: false, issues: expect.arrayContaining(["facts_changed"]) });
-    expect(validateCvCreate(out({ skills: ["Python"] }), base, input)).toMatchObject({ ok: false, issues: expect.arrayContaining(["new_skill"]) });
+  it("question wording and examples never reach the model (and never license a fact)", () => {
+    const m = answersForModel({ ...input, answers: [...input.answers, { section: "other" as const, question: "Anything else?", answer: "I like data (e.g. Tableau, Looker)." }] });
+    expect(JSON.stringify(m)).not.toMatch(/question|Python|SQL|Google|Senior Engineer|Tableau/);
+    expect(issuesOf({ skills: ["Annotation", "Python", "SQL"] })).toContain("new_skill");
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, company: "Google" }] })).toContain("employer_changed");
+  });
+  it("rejects invented languages and levels", () => {
+    expect(issuesOf({ languages: [...good.languages, { language: "French", level: "Fluent" }] })).toContain("facts_changed");
+    expect(issuesOf({ languages: [{ language: "German", level: "Native" }] })).toContain("facts_changed");
+    expect(issuesOf({ languages: [{ language: "English", level: "C2" }] })).toEqual(expect.arrayContaining(["facts_changed"]));
+  });
+  it("rejects an invented degree or certification at a school the answers name", () => {
+    expect(issuesOf({ education: [{ institution: "Universidade de Lisboa", degree: "PhD Computer Science", year: "2020" }] })).toContain("facts_changed");
+    expect(issuesOf({ certifications: ["AWS Cloud Practitioner"] })).toContain("facts_changed");
+  });
+  it("rejects leadership and seniority the answers never claim", () => {
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, bullets: ["Led the rating team and managed reviewers"] }] })).toContain("ownership");
+    expect(issuesOf({ headline: "Senior AI rater" })).toContain("ownership");
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, title: "Lead AI Rater" }] })).toEqual(expect.arrayContaining(["ownership"]));
+  });
+  it("rejects tools named only in the CV prose", () => {
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, bullets: ["Deployed rating pipelines with Kubernetes and Terraform"] }] })).toContain("new_skill");
+    expect(issuesOf({ summary: "AI rater fluent in SQL and Node.js." })).toContain("new_skill");
+  });
+  it("rejects a company, school or title that is shortened or changed", () => {
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, company: "Example" }] })).toContain("employer_changed");
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, company: "Lab" }] })).toContain("employer_changed");
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, title: "Rater" }] })).toContain("title_changed");
+    expect(issuesOf({ education: [{ institution: "Universidade", degree: "BA Linguistics", year: "2020" }] })).toContain("facts_changed");
+  });
+  it("rejects numbers, dates and a 'present' start date that are not in the answers", () => {
+    expect(issuesOf({ summary: "Rated 10,000 answers with 99% accuracy." })).toContain("new_number");
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, start: "2023-06" }] })).toContain("dates_changed");
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, start: "Present" }] })).toContain("dates_changed");
+    // A number that only appears in a question ("2019") never counts.
+    expect(issuesOf({ experience: [{ ...good.experience[0]!, start: "2019" }] })).toContain("dates_changed");
   });
   it("an injection flag fails at once", () => {
     expect(validateCvCreate({ ...out(), injectionSuspected: true }, base, input)).toMatchObject({ ok: false, injection: true });
+  });
+});
+
+describe("bullets: REVIEW keeps every bullet (Lead, fix round 1)", () => {
+  it("a review that drops a bullet is rejected; the job-tailored CV may drop but never add", () => {
+    const dropped = review({ experience: [{ ...SRC.experience[0]!, bullets: ["Rated 3,000 model answers against a detailed rubric"] }, SRC.experience[1]!] });
+    expect(validateCvAiResult(dropped, SRC, "REVIEW")).toMatchObject({ ok: false, issues: expect.arrayContaining(["experience_shape"]) });
+    expect(validateCvAiResult(dropped, SRC, "REVIEW", { allowDrop: true }).ok).toBe(true);
+    const added = review({ experience: [{ ...SRC.experience[0]!, bullets: [...SRC.experience[0]!.bullets, "Rated answers"] }, SRC.experience[1]!] });
+    expect(validateCvAiResult(added, SRC, "REVIEW", { allowDrop: true })).toMatchObject({ ok: false, issues: expect.arrayContaining(["experience_shape"]) });
   });
 });

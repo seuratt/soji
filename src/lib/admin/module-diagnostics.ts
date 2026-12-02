@@ -1,4 +1,6 @@
-import { AI_REQUESTS_PER_WEEK } from "@/lib/app/cv-ai/core";
+import { aiPoolCounts } from "@/lib/app/ai/quota";
+import { JOB_PREPS_PER_WEEK } from "@/lib/app/job-prep/core";
+import { quotaWeek } from "@/lib/app/cv-ai/core";
 import { PER_WEEK as INTERVIEWS_PER_WEEK } from "@/lib/app/interview/core";
 import { appDb } from "@/lib/app/db";
 
@@ -30,7 +32,8 @@ export async function readModuleDiagnostics(accountId: string, now = new Date())
       where: { accountId }, orderBy: { createdAt: "desc" }, take: 5,
       select: { id: true, kind: true, targetLocale: true, status: true, attempts: true, leaseUntil: true, createdAt: true, finishedAt: true, error: true },
     }),
-    db.aiCvRequest.count({ where: { accountId, weekOf: week, status: { not: "FAILED" } } }),
+    // APP-559: one AI pool for every kind (job preparations + CV AI), Lisbon week, pack-paid rows outside it.
+    aiPoolCounts(accountId, new Date(`${quotaWeek(now)}T00:00:00Z`), db).then((c) => c.week),
     db.interviewSim.findMany({
       where: { accountId, status: { not: "DRAFT" } }, orderBy: { createdAt: "desc" }, take: 5,
       select: { id: true, status: true, attempts: true, leaseUntil: true, submittedAt: true, doneAt: true, error: true },
@@ -49,7 +52,7 @@ export async function readModuleDiagnostics(accountId: string, now = new Date())
         late: !["DELIVERED", "SKIPPED"].includes(w.status) && now > due, noticeSent: !!w.emailedAt || !!w.lateNotifiedAt,
       };
     }),
-    cvAi: { quota: AI_REQUESTS_PER_WEEK, usedThisWeek: cvAiWeek, rows: cvAi.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now) })) },
+    cvAi: { quota: JOB_PREPS_PER_WEEK, usedThisWeek: cvAiWeek, pool: true, rows: cvAi.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now) })) },
     interviews: { quota: INTERVIEWS_PER_WEEK, usedThisWeek: interviewsWeek, rows: interviews.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now) })) },
     reviews,
     academy: { modulesDone: progress, certificates },

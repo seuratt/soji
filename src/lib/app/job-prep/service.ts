@@ -25,9 +25,10 @@ import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
 import { JOB_PREP_COUNTED, JOB_PREP_RULES, LETTER_MAX_CHARS, MAX_ATTEMPTS, MESSAGE_MAX_CHARS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, jobPrepConfigured } from "./ai";
-import { cleanGapAnswers, confirmedFacts } from "./core";
+import { cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
 export { cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
 import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
+import { findPII } from "@/lib/cv/pii";
 import { aiPaused, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
 import { changeReview } from "@/lib/app/ai/decisions";
 
@@ -142,6 +143,8 @@ export async function requestJobPrep(
     kind?: JobPrepKind;
     /** APP-557 (A7): the language of the CV and the message (en | pt | es | fr | de | it); default the CV's own. */
     language?: string | null;
+    /** APP-556 M7: only the message's language (en | pt | es); `language` wins when both are given. */
+    messageLanguage?: string | null;
     /** APP-557 (A3): "Gerar de novo com isto" — a new CV + message from this ready preparation with its confirmed answers. */
     regenerateFrom?: string | null;
   },
@@ -158,7 +161,7 @@ export async function requestJobPrep(
   if (input.regenerateFrom && !from) return { ok: false, error: "invalid" };
   const confirmed = from ? confirmedFacts(cleanGapAnswers(from.gapAnswers, gapsOf(from.report))) : [];
   if (from && !confirmed.length) return { ok: false, error: "invalid" };
-  if (from) input = { ...input, versionId: from.versionId, kind: prepKind(from.kind), note: input.note ?? from.note, language: input.language ?? from.language };
+  if (from) input = { ...input, versionId: from.versionId, kind: prepKind(from.kind), note: input.note ?? from.note, language: input.language ?? from.language, messageLanguage: input.messageLanguage ?? from.messageLocale };
   kind = prepKind(input.kind);
   const note = (input.note ?? "").trim().slice(0, NOTE_MAX_CHARS) || null;
   // APP-558 (A5): no CV yet (no version, no uploaded file) → the preparation waits for one ("Carregar CV" / "Criar o meu CV").
@@ -166,6 +169,11 @@ export async function requestJobPrep(
     const [versions, file] = await Promise.all([appDb().cvVersion.count({ where: { accountId: account.id } }), appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } })]);
     if (!versions && !file) return { ok: false, error: "no_cv" };
   }
+  // APP-556 B2: the note and (APP-557) the confirmed gap facts are free text sent to the AI: one PII check for both.
+  const owner = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true } });
+  const names = [owner?.name];
+  if (note && findPII(note, { names })) return { ok: false, error: "contact_in_text" };
+  if (confirmed.some((c) => findPII(`${c.requirement} ${c.where}`, { names }))) return { ok: false, error: "contact_in_text" };
   const profile = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true, workAuth: true, languages: true } });
   const job = await jobSource(input.jobRef, l, ent.paid, profile);
   if (!job) return { ok: false, error: "not_found" };
@@ -187,7 +195,7 @@ export async function requestJobPrep(
   }
   const parsed = cvDocSchema.safeParse(version.doc);
   if (!parsed.success) return { ok: false, error: "invalid" };
-  if (!docForAgent(parsed.data as CvDoc)) return { ok: false, error: "contact_in_text" };
+  if (!docForAgent(parsed.data as CvDoc, names)) return { ok: false, error: "contact_in_text" };
 
   const weekOf = asDate(quotaWeek(now));
   return appDb().$transaction(async (tx) => {
@@ -215,6 +223,7 @@ export async function requestJobPrep(
       data: {
         accountId: account.id, jobRef: input.jobRef, jobTitle: job.title.slice(0, 300), company: job.company.slice(0, 160), versionId: version!.id, note, status: "QUEUED", kind: kind === "FULL" ? null : kind, weekOf, applicationId: app.id,
         language: isCvDocLocale(input.language) ? input.language : null,
+        messageLocale: input.messageLanguage ? appLocale(input.messageLanguage) : null,
         ...(confirmed.length ? { confirmed: confirmed as unknown as Prisma.InputJsonValue } : {}),
       },
     });
@@ -258,8 +267,10 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
   const src = await appDb().cvVersion.findFirst({ where: { id: row.versionId, accountId: row.accountId } });
   const parsed = src ? cvDocSchema.safeParse(src.doc) : null;
   const source = parsed?.success ? (parsed.data as CvDoc) : null;
-  const forAgent = source ? docForAgent(source) : null;
+  const forAgent = source ? docForAgent(source, [acc.name]) : null;
   if (!src || !source || !forAgent) return void (await fail(src ? "contact_in_text" : "source_deleted")), null;
+  // APP-556 B2: checked again at claim time (the note could predate the check; the account name could have changed).
+  if (row.note && findPII(row.note, { names: [acc.name] })) return void (await fail("contact_in_text")), null;
   const job = await jobSource(row.jobRef, appLocale(acc.locale), true, null);
   if (!job) return void (await fail("job_closed")), null;
   const { headline, summary, skills, experience, education, languages, certifications } = forAgent;
@@ -267,8 +278,9 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
     source,
     jobText: job.text,
     item: {
-      // APP-557 (A7): the language the person chose for this role, else the CV's own and the account's.
-      id: row.id, mode: MODE[prepKind(row.kind)], docLanguage: row.language ?? src.locale, messageLanguage: row.language ?? appLocale(acc.locale), note: row.note,
+      // APP-557 (A7): the language the person chose for this role (CV + message), else the CV's own; the message alone
+      // may have its own language (APP-556 M7), else the account's.
+      id: row.id, mode: MODE[prepKind(row.kind)], docLanguage: row.language ?? src.locale, messageLanguage: row.language ?? appLocale(row.messageLocale ?? acc.locale), note: row.note,
       ...(asConfirmed(row.confirmed).length ? { confirmed: asConfirmed(row.confirmed) } : {}),
       job: { title: job.title, company: job.company, text: job.text },
       cv: { headline, summary, skills, experience, education, languages, certifications },
@@ -279,7 +291,10 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
 
 /** Routine executor: up to `limit` queued requests, leased for 30 minutes. Expired leases go back to the queue. */
 export async function claimJobPreps(limit: number, now = new Date()): Promise<JobPrepItem[]> {
-  if (!(await getAppSettings()).jobPrepEnabled) return [];
+  const settings = await getAppSettings();
+  if (!settings.jobPrepEnabled) return [];
+  // APP-559 I3: in "app" mode the web host runs job preparations itself; the worker gets none (never both).
+  if (settings.aiExecutor === "app") return [];
   // APP-559: monthly cap reached → the worker gets nothing (queued items wait; nothing is spent, nobody is charged).
   if (await aiPaused(now)) return [];
   const expired = await appDb().jobPrep.findMany({ where: { status: "RUNNING", leaseUntil: { lt: now } } });
@@ -309,14 +324,12 @@ export async function storeJobPrepResult(
   raw: unknown,
   now = new Date(),
   usage?: { model: string; inputTokens: number; outputTokens: number },
-  calls: WorkerUsage[] = [],
 ): Promise<{ ok: boolean; status: number; issues?: string[]; retry?: boolean }> {
   const row = await appDb().jobPrep.findUnique({ where: { id } });
   if (!row || row.status !== "RUNNING") return { ok: false, status: 409 };
-  // APP-556: the VPS worker sends every call it made for this item (attempts, fallbacks); stored for cost, never text.
-  const fromCalls = calls.length ? { model: calls[calls.length - 1]!.model, inputTokens: calls.reduce((n, c) => n + c.inputTokens + c.cacheReadTokens + c.cacheWriteTokens, 0), outputTokens: calls.reduce((n, c) => n + c.outputTokens, 0) } : usage;
-  const tokens = fromCalls ? { model: fromCalls.model, inputTokens: (row.inputTokens ?? 0) + fromCalls.inputTokens, outputTokens: (row.outputTokens ?? 0) + fromCalls.outputTokens } : {};
-  if (calls.length) await recordAiUsage({ kind: usageKind(row.kind), queue: "JOB_PREP", itemId: id, learnerId: row.accountId }, calls, now);
+  // Cost is recorded by the caller in AiUsage BEFORE this runs (route: recordWorkerUsage; in-app: runJobPrep), so a 409/410
+  // never loses it. These columns are only the item's running totals.
+  const tokens = usage ? { model: usage.model, inputTokens: (row.inputTokens ?? 0) + usage.inputTokens, outputTokens: (row.outputTokens ?? 0) + usage.outputTokens } : {};
   const back = async (error: string, failNow = false) => {
     const failed = failNow || row.attempts + 1 >= MAX_ATTEMPTS;
     // APP-556: a rejected answer keeps its lease (10 more minutes) so the worker can ask again at once with the reasons;
@@ -389,11 +402,18 @@ export async function storeJobPrepResult(
 }
 
 /**
- * API executor (only when ANTHROPIC_API_KEY is set; until then the routine does the work). Runs one request right after the
- * click, or from the cron. Safe to call twice: only one run claims it.
+ * In-app executor (APP-559 I3): runs only when the admin setting "Who runs AI job preparations" is "app" AND
+ * ANTHROPIC_API_KEY is set on the web host. In the default "worker" mode it never runs, so the VPS worker and this path can
+ * never both spend on the same request. Same monthly cap and same cost record as the worker. Safe to call twice: only one
+ * run claims it.
  */
+export async function inAppExecutorOn(): Promise<boolean> {
+  const s = await getAppSettings();
+  return s.jobPrepEnabled && s.aiExecutor === "app" && jobPrepConfigured();
+}
 export async function runJobPrep(id: string, now = new Date()): Promise<JobPrepStatus | "skipped"> {
-  if (!jobPrepConfigured() || !(await getAppSettings()).jobPrepEnabled) return "skipped";
+  if (!(await inAppExecutorOn())) return "skipped";
+  if (await aiPaused(now)) return "skipped";
   const claimed = await appDb().jobPrep.updateMany({
     where: { id, OR: [{ status: "QUEUED" }, { status: "RUNNING", leaseUntil: { lt: now } }] },
     data: { status: "RUNNING", leaseUntil: new Date(now.getTime() + LEASE_MS) },
@@ -404,31 +424,32 @@ export async function runJobPrep(id: string, now = new Date()): Promise<JobPrepS
   if (!loaded) return "FAILED";
   const { item } = loaded;
   const call = await callJobPrep({ doc: { ...loaded.source, ...item.cv } as CvDoc, docLanguage: item.docLanguage, messageLanguage: item.messageLanguage, job: item.job, note: item.note, mode: item.mode });
-  const usage = { model: call.model, inputTokens: call.inputTokens, outputTokens: call.outputTokens };
+  // Cost first, whatever happens next (same rule as the worker's /usage call).
+  const attempt = row.attempts + 1;
+  const calls: WorkerUsage[] = call.calls.map((c, i) => ({ ...c, attempt, outcome: call.ok && i === call.calls.length - 1 ? "ok" : "error" }));
+  await recordAiUsage({ kind: usageKind(row.kind), queue: "JOB_PREP", itemId: id, learnerId: row.accountId }, calls, now);
   if (!call.ok) {
-    const failed = !call.retry || row.attempts + 1 >= MAX_ATTEMPTS;
-    await appDb().jobPrep.update({
-      where: { id },
-      data: { status: failed ? "FAILED" : "QUEUED", attempts: { increment: 1 }, leaseUntil: null, error: call.error.slice(0, 500), ...(failed ? { finishedAt: new Date() } : {}), model: usage.model, inputTokens: (row.inputTokens ?? 0) + usage.inputTokens, outputTokens: (row.outputTokens ?? 0) + usage.outputTokens },
-    });
-    return failed ? "FAILED" : "QUEUED";
+    const r = await failJobPrep(id, call.error, { retry: call.retry }, now);
+    return r.state === "FAILED" ? "FAILED" : "QUEUED";
   }
-  const r = await storeJobPrepResult(id, call.output, now, usage);
+  const r = await storeJobPrepResult(id, call.output, now);
   return r.ok ? "READY" : r.status === 422 ? "QUEUED" : "FAILED";
 }
 
-/** Cron: requests left in the queue (no key at the time, a transient error, a restart). Oldest first, a few per call. */
+/** Cron (in-app mode only): requests left in the queue (a transient error, a restart). Oldest first, a few per call. */
 export async function runQueuedJobPreps(now = new Date(), limit = 5) {
-  if (!(await getAppSettings()).jobPrepEnabled) return { ran: 0, note: "off" };
-  if (!jobPrepConfigured()) return { ran: 0, note: "routine" };
+  const s = await getAppSettings();
+  if (!s.jobPrepEnabled) return { ran: 0, note: "off" };
+  if (s.aiExecutor !== "app") return { ran: 0, note: "worker" };
+  if (!jobPrepConfigured()) return { ran: 0, note: "no_key" };
   const rows = await appDb().jobPrep.findMany({
     where: { OR: [{ status: "QUEUED", createdAt: { lt: new Date(now.getTime() - 30_000) } }, { status: "RUNNING", leaseUntil: { lt: now } }] },
     orderBy: { createdAt: "asc" }, take: limit, select: { id: true },
   });
   const results: Record<string, number> = {};
   for (const r of rows) {
-    const s = await runJobPrep(r.id, now);
-    results[s] = (results[s] ?? 0) + 1;
+    const st = await runJobPrep(r.id, now);
+    results[st] = (results[st] ?? 0) + 1;
   }
   return { ran: rows.length, ...results };
 }
@@ -467,10 +488,13 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
 }
 
 /** APP-557 (A3) · stores the person's answers to a ready preparation's gaps (only known requirements, bounded text). */
-export async function saveGapAnswers(accountId: string, prepId: string, raw: unknown) {
+export async function saveGapAnswers(accountId: string, prepId: string, raw: unknown): Promise<GapAnswer[] | "contact_in_text" | null> {
   const row = await appDb().jobPrep.findFirst({ where: { id: prepId, accountId, status: "READY" }, select: { id: true, report: true } });
   if (!row) return null;
   const answers = cleanGapAnswers(raw, gapsOf(row.report));
+  // APP-556 B2: "where I used it" is free text that may go to the AI: the same PII check as every other field.
+  const owner = await appDb().academyLearner.findUnique({ where: { id: accountId }, select: { name: true } });
+  if (answers.some((a) => a.where && findPII(a.where, { names: [owner?.name] }))) return "contact_in_text" as const;
   await appDb().jobPrep.update({ where: { id: row.id }, data: { gapAnswers: answers as unknown as Prisma.InputJsonValue } });
   return answers;
 }
@@ -507,19 +531,25 @@ export async function jobLetterFor(accountId: string, jobRef: string) {
 }
 
 /**
- * APP-556 · the worker reports an attempt that produced no answer to submit: a refusal, output cut at max_tokens, an
- * error from the provider. `retry` false (refusal, bad request) fails the item now; otherwise it goes back to the queue until
- * the third attempt. FAILED never counts against the person's allowance.
+ * APP-556 · the worker reports an attempt that produced no answer to submit: a refusal, output cut at max_tokens, no JSON,
+ * an error from the provider. The SERVER keeps the attempt count (fix round 1, I5):
+ * - `again` (the worker wants to ask once more now): attempts +1; under the limit the lease is kept 30 more minutes and the
+ *   reply says `retry: true`; at the limit the item fails (`retry: false`);
+ * - `retry` without `again`: back to the queue until the third attempt;
+ * - neither: FAILED now. FAILED never counts against the person's allowance.
  */
-export async function failJobPrep(id: string, reason: string, retry: boolean, calls: WorkerUsage[], now = new Date()): Promise<{ ok: boolean; status: number; state?: JobPrepStatus }> {
+export async function failJobPrep(id: string, reason: string, mode: { retry: boolean; again?: boolean }, now = new Date()): Promise<{ ok: boolean; status: number; state?: JobPrepStatus; retry?: boolean }> {
   const row = await appDb().jobPrep.findUnique({ where: { id } });
   if (!row || row.status !== "RUNNING") return { ok: false, status: 409 };
-  if (calls.length) await recordAiUsage({ kind: usageKind(row.kind), queue: "JOB_PREP", itemId: id, learnerId: row.accountId }, calls, now);
-  const failed = !retry || row.attempts + 1 >= MAX_ATTEMPTS;
-  const tok = calls.length ? { model: calls[calls.length - 1]!.model, inputTokens: (row.inputTokens ?? 0) + calls.reduce((n, c) => n + c.inputTokens + c.cacheReadTokens + c.cacheWriteTokens, 0), outputTokens: (row.outputTokens ?? 0) + calls.reduce((n, c) => n + c.outputTokens, 0) } : {};
+  const last = row.attempts + 1 >= MAX_ATTEMPTS;
+  if (mode.again && !last) {
+    await appDb().jobPrep.update({ where: { id }, data: { attempts: { increment: 1 }, leaseUntil: new Date(now.getTime() + 30 * 60_000), error: reason.slice(0, 500) } });
+    return { ok: true, status: 200, state: "RUNNING", retry: true };
+  }
+  const failed = !mode.retry || mode.again || last;
   await appDb().jobPrep.update({
     where: { id },
-    data: { status: failed ? "FAILED" : "QUEUED", attempts: { increment: 1 }, leaseUntil: null, error: reason.slice(0, 500), ...(failed ? { finishedAt: now } : {}), ...tok },
+    data: { status: failed ? "FAILED" : "QUEUED", attempts: { increment: 1 }, leaseUntil: null, error: reason.slice(0, 500), ...(failed ? { finishedAt: now } : {}) },
   });
-  return { ok: true, status: 200, state: failed ? "FAILED" : "QUEUED" };
+  return { ok: true, status: 200, state: failed ? "FAILED" : "QUEUED", retry: false };
 }

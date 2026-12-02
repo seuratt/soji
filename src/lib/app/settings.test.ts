@@ -5,7 +5,7 @@ const from = (o: Partial<Record<AppSettingKey, string>>) => (k: AppSettingKey) =
 
 describe("parseAppSettings", () => {
   it("defaults to off, sign-up open, cap 50, CV AI off", () => {
-    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, appAdmissionsOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false, jobPrepEnabled: false, uiV2: "off", uiV2Preview: [], gamification: "off", gamificationPreview: [], gamificationChestReward: false, aiDailyAlertEur: 10, aiMonthlyCapEur: 100 });
+    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, appAdmissionsOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false, jobPrepEnabled: false, uiV2: "off", uiV2Preview: [], gamification: "off", gamificationPreview: [], gamificationChestReward: false, aiDailyAlertEur: 10, aiMonthlyCapEur: 100, aiExecutor: "worker" });
   });
   it("early access is always off (owner 2026-11-13), whatever is stored", () => {
     expect(parseAppSettings(from({ pro_early_days: "0" })).earlyDays).toBe(0);
@@ -44,5 +44,8 @@ describe("parseAppSettings", () => {
     expect(parseAppSettings(from({ ai_monthly_cap_eur: "0" })).aiMonthlyCapEur).toBe(0);
     expect(parseAppSettings(from({ ai_daily_alert_eur: "-3" })).aiDailyAlertEur).toBe(10);
     expect(parseAppSettings(from({ ai_daily_alert_eur: "x" })).aiDailyAlertEur).toBe(10);
+    // I3: one executor; anything but "app" is the worker.
+    expect(parseAppSettings(from({ ai_executor: "app" })).aiExecutor).toBe("app");
+    expect(parseAppSettings(from({ ai_executor: "both" })).aiExecutor).toBe("worker");
   });
 });

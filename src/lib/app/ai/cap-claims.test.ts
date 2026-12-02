@@ -21,16 +21,39 @@ describe("monthly AI cap (APP-559)", () => {
     const ent = { paid: true, trialLimited: false } as never;
     expect(await requestJobPrep({ id: "a", locale: "pt" }, ent, { jobRef: "x" }, new Date())).toEqual({ ok: false, error: "paused" });
     expect(await createRequest({ id: "a" }, { versionId: "v", kind: "REVIEW" }, new Date())).toEqual({ ok: false, error: "paused" });
-    expect(await createCvFromAnswers({ id: "a", locale: "pt" }, { targetRole: "x", answers: [] }, new Date())).toEqual({ ok: false, error: "paused" });
+    expect(await createCvFromAnswers({ id: "a", locale: "pt" }, { paid: true, trialLimited: false, readOnly: false }, { targetRole: "x", answers: [] }, new Date())).toEqual({ ok: false, error: "paused" });
     expect(touched).toEqual([]);
   });
   it("the paused message exists in every App language and says the allowance is not used", async () => {
     const { JOBPREP_COPY } = await import("@/lib/app/copy-jobprep");
     const { CV_COPY } = await import("@/lib/app/copy-cv");
-    expect(JOBPREP_COPY.pt.errors.paused).toBe("A IA está em pausa por hoje; não gasta o teu limite.");
+    expect(JOBPREP_COPY.pt.errors.paused).toBe("A IA está em pausa até ao início do próximo mês (ou até o limite ser revisto); não gasta o teu limite.");
     for (const l of ["en", "pt", "es"] as const) {
       expect(JOBPREP_COPY[l].errors.paused.length).toBeGreaterThan(10);
       expect(CV_COPY[l].ai.errors.paused).toBe(JOBPREP_COPY[l].errors.paused);
     }
+  });
+});
+
+describe("one executor for job preparations (APP-559 I3)", () => {
+  it("in 'app' mode the claim endpoint hands out no job preparation", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/app/settings", () => ({ getAppSettings: async () => ({ jobPrepEnabled: true, cvAiEnabled: true, aiMonthlyCapEur: 0, aiDailyAlertEur: 0, aiExecutor: "app" }) }));
+    vi.doMock("@/lib/app/ai/cost", async (orig) => ({ ...(await orig<typeof import("./cost")>()), aiPaused: async () => false }));
+    touched.length = 0;
+    const svc = await import("@/lib/app/job-prep/service");
+    expect(await svc.claimJobPreps(3)).toEqual([]);
+    expect(touched).toEqual([]);
+  });
+  it("in 'worker' mode (default) the in-app executor never runs, even with a key on the host", async () => {
+    vi.resetModules();
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-not-a-key");
+    vi.doMock("@/lib/app/settings", () => ({ getAppSettings: async () => ({ jobPrepEnabled: true, cvAiEnabled: true, aiMonthlyCapEur: 0, aiDailyAlertEur: 0, aiExecutor: "worker" }) }));
+    touched.length = 0;
+    const svc = await import("@/lib/app/job-prep/service");
+    expect(await svc.runJobPrep("p1")).toBe("skipped");
+    expect(await svc.runQueuedJobPreps()).toEqual({ ran: 0, note: "worker" });
+    expect(touched).toEqual([]);
+    vi.unstubAllEnvs();
   });
 });

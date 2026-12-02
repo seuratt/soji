@@ -46,4 +46,14 @@ describe("Founders launch migration (APP-555)", () => {
     expect(read("prisma/supabase/migrations/20261202230000_founder_launch_r2/migration.sql")).toMatch(/ADD COLUMN IF NOT EXISTS "bonusRemovedAt"/);
     for (const f of ["prisma/schema.prisma", "prisma/supabase/schema.prisma"]) expect(read(f), f).toMatch(/bonusRemovedAt DateTime\?/);
   });
+  it("r3: free month window and removal target, nullable, mirrored", () => {
+    const st = statements(read("prisma/migrations/20261203090000_founder_launch_r3/migration.sql"));
+    expect(st).toHaveLength(3);
+    const steps = new Set(APP_STEPS.map((s) => s.sql));
+    for (const x of st) {
+      expect(steps.has(x), x).toBe(true);
+      expect(x).toMatch(/^ALTER TABLE `ProWaitlist` ADD COLUMN `bonus(StartsAt|EndsAt|RemovalTarget)` DATETIME\(3\) NULL$/);
+    }
+    expect((read("prisma/supabase/migrations/20261203090000_founder_launch_r3/migration.sql").match(/ADD COLUMN IF NOT EXISTS/g) ?? []).length).toBe(3);
+  });
 });

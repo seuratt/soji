@@ -4,7 +4,7 @@ import type Stripe from "stripe";
 const sync = vi.hoisted(() => ({ isApp: true, synced: [] as unknown[] }));
 vi.mock("@/lib/app/billing-sync", () => ({ isAppSubscription: () => sync.isApp, syncSubscription: async (s: unknown) => void sync.synced.push(s) }));
 import { canonicalEmail, checkMx, classifyPending, looksLikeTypo, type MxState } from "./merge-pending";
-import { addMonth, appRefundWork, revokeFounderBonus, bonusDeadline, bonusDeadlineText, bonusDecision, bonusPhase, bonusPromised, type BonusInput } from "@/lib/app/founder-bonus";
+import { addMonth, appRefundWork, revokeFounderBonus, bonusDeadline, bonusDeadlineText, bonusDecision, bonusPhase, billingPhase, bonusPromised, type BonusInput } from "@/lib/app/founder-bonus";
 import { renderLaunchMail, LAUNCH_MAIL } from "./launch-mail";
 import { activeSince } from "./idle-seats";
 import { BF_END, group1Closed, honoursGroup1 } from "./black-friday";
@@ -260,6 +260,50 @@ describe("refund work shared by both webhook paths (round 2)", () => {
     expect(await appRefundWork("pi_1", fakeStripe().stripe)).toBeNull();
     sync.isApp = true;
     expect(await appRefundWork("pi_1", fakeStripe(false).stripe)).toBeNull();
+  });
+});
+
+describe("founder free month and invite days together (r3)", () => {
+  const D = 86_400_000;
+  const P = new Date("2027-01-10T00:00:00Z"); // end of the paid first month
+  const M = new Date("2027-02-10T00:00:00Z"); // + 1 month
+  const at = (iso: string) => new Date(iso);
+  it("labels and MRR phase come only from founder and invite data", () => {
+    // bonus then invite: paid → free month → invite days → renewal at M + 7 d
+    const bonusThenInvite = { status: "trialing", periodEnd: new Date(M.getTime() + 7 * D), bonus: { paidUntil: P, start: P, end: M, removed: false }, inviteDays: 7 };
+    expect(billingPhase({ ...bonusThenInvite, now: at("2027-01-05") })).toBe("paid");
+    expect(billingPhase({ ...bonusThenInvite, now: at("2027-01-20") })).toBe("free");
+    expect(billingPhase({ ...bonusThenInvite, now: at("2027-02-12") })).toBe("invite");
+    // invite then bonus: paid → invite days → free month (starts at P + 7 d)
+    const S = new Date(P.getTime() + 7 * D);
+    const inviteThenBonus = { status: "trialing", periodEnd: new Date("2027-02-17T00:00:00Z"), bonus: { paidUntil: P, start: S, end: new Date("2027-02-17T00:00:00Z"), removed: false }, inviteDays: 7 };
+    expect(billingPhase({ ...inviteThenBonus, now: at("2027-01-12") })).toBe("invite");
+    expect(billingPhase({ ...inviteThenBonus, now: at("2027-01-20") })).toBe("free");
+    // invite days only (no founder row): the last 7 days before the renewal
+    const inviteOnly = { status: "trialing", periodEnd: new Date(P.getTime() + 7 * D), bonus: null, inviteDays: 7 };
+    expect(billingPhase({ ...inviteOnly, now: at("2027-01-05") })).toBe("paid");
+    expect(billingPhase({ ...inviteOnly, now: at("2027-01-12") })).toBe("invite");
+    // bonus removed, invite kept: paid until P, then the invite days
+    const removed = { status: "trialing", periodEnd: new Date(P.getTime() + 7 * D), bonus: { paidUntil: P, start: P, end: M, removed: true }, inviteDays: 7 };
+    expect(billingPhase({ ...removed, now: at("2027-01-05") })).toBe("removed");
+    expect(billingPhase({ ...removed, now: at("2027-01-12") })).toBe("invite");
+    // "trialing" with neither founder nor invite data is never a free month
+    expect(billingPhase({ status: "trialing", periodEnd: M, bonus: null, inviteDays: 0, now: at("2027-01-20") })).toBeNull();
+  });
+  it("removal takes off only the bonus window, keeping invite days granted before or after it", async () => {
+    const update = vi.fn(async (id: string, params: Record<string, unknown>) => ({ id, ...params }) as unknown as Stripe.Subscription);
+    const stripe = { subscriptions: { update } } as unknown as Pick<Stripe, "subscriptions">;
+    const p = P.getTime() / 1000;
+    const seconds = (M.getTime() - P.getTime()) / 1000;
+    const sub = (trialEnd: number) => ({ id: "sub_x", status: "trialing", cancel_at_period_end: true, cancel_at: null, trial_end: trialEnd, items: { data: [{ current_period_end: trialEnd }] }, metadata: { founderBonus: "month", founderBonusPaidUntil: String(p), founderBonusSeconds: String(seconds) } }) as unknown as Stripe.Subscription;
+    await revokeFounderBonus(sub(M.getTime() / 1000 + 7 * 86_400), stripe, "cancel", at("2027-01-05"));
+    expect(update.mock.calls[0][1]).toMatchObject({ trial_end: p + 7 * 86_400 });
+    await revokeFounderBonus(sub(p + 7 * 86_400 + seconds), stripe, "cancel", at("2027-01-05")); // invite first, then bonus
+    expect(update.mock.calls[1][1]).toMatchObject({ trial_end: p + 7 * 86_400 });
+    // A retry after success: Stripe already says "removed" → no second call.
+    const done = { ...sub(p + 7 * 86_400), metadata: { founderBonus: "removed", founderBonusPaidUntil: String(p) } } as unknown as Stripe.Subscription;
+    expect(await revokeFounderBonus(done, stripe, "cancel", at("2027-01-05"))).toBeNull();
+    expect(update).toHaveBeenCalledTimes(2);
   });
 });
 

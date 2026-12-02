@@ -58,7 +58,7 @@ WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_workable_world_test" ./nod
 WORLD_DATABASE_URL="mysql://root@127.0.0.1:$PORT/soji_workable_world_test" mysql_suite SOJI_WORKABLE_WORLD_TEST soji_workable_main_test src/lib/world/workable.integration.test.ts
 mysql_suite SOJI_MONTHLY_MYSQL_TEST soji_monthly_value_test src/lib/app/statement.integration.test.ts src/lib/app/weekly
 mysql_suite SOJI_FOUNDER_MYSQL_TEST soji_founder_047_test src/lib/app/account-export.integration.test.ts src/lib/app/founder-launch.integration.test.ts
-mysql_suite SOJI_APP555_MYSQL_TEST soji_app555_test src/lib/pro/founders-launch.integration.test.ts
+mysql_suite SOJI_APP555_MYSQL_TEST soji_app555_test --no-file-parallelism src/lib/pro/founders-launch.integration.test.ts src/lib/app/founder-invite.integration.test.ts
 if [ "${SKIP_POSTGRES:-0}" != 1 ]; then
   export SOJI_TEST_MYSQL_DB=soji_founder_047_test
   . scripts/local-supabase-env.sh

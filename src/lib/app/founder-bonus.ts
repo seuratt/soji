@@ -83,7 +83,8 @@ export function bonusDecision(i: BonusInput): BonusDecision {
   if (!bfBonusMonth(i.row)) return { skip: "not_eligible" };
   if (i.row.bonusAppliedAt) return { skip: "already" };
   if (i.windowEndsAt && i.paidAt.getTime() > i.windowEndsAt.getTime()) return { skip: "after_window" };
-  if (i.status !== "active") return { skip: "not_active" };
+  // "trialing" too: invite days may already have moved the renewal (round 3).
+  if (i.status !== "active" && i.status !== "trialing") return { skip: "not_active" };
   // Cancelled before the 2nd month: nothing to give (D4: "cancelar antes do 2.º mês perde o bónus").
   if (i.cancelAtPeriodEnd) return { skip: "canceling" };
   if (i.interval === "month" && i.monthlyMode === "coupon") return { apply: "coupon" };
@@ -149,6 +150,14 @@ export async function applyFounderBonus(
   const row = await founderRowFor(acc);
   const item = sub.items.data[0];
   const paidAt = inv.status_transitions?.paid_at ? new Date(inv.status_transitions.paid_at * 1000) : sourceAt;
+  // Already on Stripe (an earlier attempt succeeded but our write did not): record it, never apply twice.
+  const onStripe = sub.metadata?.founderBonus;
+  if (row && (onStripe === "month" || onStripe === "year" || onStripe === "removed")) {
+    await appDb().proWaitlist.updateMany({ where: { id: row.id, bonusAppliedAt: null }, data: { bonusAppliedAt: new Date() } });
+    return { skip: "already" };
+  }
+  // Round 3 (invite days): one base for both features, the subscription's end right now (invite days included).
+  const base = subscriptionEnd(sub);
   const decision = bonusDecision({
     billingReason: inv.billing_reason,
     row,
@@ -159,7 +168,7 @@ export async function applyFounderBonus(
     cancelAtPeriodEnd: sub.cancel_at_period_end || !!sub.cancel_at,
     paidAt,
     windowEndsAt: bonusDeadline(acc),
-    periodEnd: item?.current_period_end ?? null,
+    periodEnd: base,
     monthlyMode: item?.price.recurring?.interval === "month" ? await monthlyMode() : "extend",
   });
   if ("skip" in decision || !row) return decision;
@@ -178,51 +187,104 @@ export async function applyFounderBonus(
     }
   }
 
-  const paidUntil = item?.current_period_end ?? null;
+  // The paid first period ends where the first invoice's line ends (invite days pushed before this webhook are not "paid").
+  const paidUntil = inv.lines?.data?.[0]?.period?.end ?? item?.current_period_end ?? null;
+  // The window is chosen once (first attempt) and reused, so a retry sends the same body with the same idempotency key.
+  // If invite days moved the end after a failed first attempt, the window is chosen again from the new end, with a key of
+  // its own (the old body was never applied: Stripe shows no founderBonus).
+  const storedStart = row.bonusStartsAt ? Math.floor(row.bonusStartsAt.getTime() / 1000) : null;
+  const reuse = decision.apply === "extend" && storedStart != null && row.bonusEndsAt && storedStart >= (base ?? 0);
+  const window = decision.apply === "extend"
+    ? reuse
+      ? { start: storedStart!, end: Math.floor(row.bonusEndsAt!.getTime() / 1000) }
+      : { start: base!, end: decision.trialEnd }
+    : null;
+  const keySuffix = decision.apply === "extend" && storedStart != null && !reuse ? `_${window!.start}` : "";
   const claim = await appDb().proWaitlist.updateMany({
     where: { id: row.id, bonusAppliedAt: null, forfeitedAt: null },
-    data: { bonusAppliedAt: new Date(), bonusPaidUntil: paidUntil ? new Date(paidUntil * 1000) : null },
+    data: {
+      bonusAppliedAt: new Date(),
+      bonusPaidUntil: paidUntil ? new Date(paidUntil * 1000) : null,
+      ...(window ? { bonusStartsAt: new Date(window.start * 1000), bonusEndsAt: new Date(window.end * 1000) } : {}),
+    },
   });
   if (!claim.count) return { skip: "already" };
   try {
-    const key = `soji555_bonus_${row.id}_${sub.id}`;
-    // The end of the paid first period travels with the subscription, so an early cancel or refund can take the bonus back.
-    const metadata = { founderBonus: item?.price.recurring?.interval === "month" ? "month" : "year", founderBonusPaidUntil: String(paidUntil ?? "") };
+    const key = `soji555_bonus_${row.id}_${sub.id}${keySuffix}`;
+    // The paid date and the exact window travel with the subscription, so an early cancel or refund takes back only this month.
+    const metadata = {
+      founderBonus: item?.price.recurring?.interval === "month" ? "month" : "year",
+      founderBonusPaidUntil: String(paidUntil ?? ""),
+      founderBonusSeconds: window ? String(window.end - window.start) : "",
+    };
     const updated = decision.apply === "coupon"
       ? await stripe.subscriptions.update(sub.id, { discounts: [{ coupon: coupon! }], metadata }, { idempotencyKey: key })
-      : await stripe.subscriptions.update(sub.id, { trial_end: decision.trialEnd, proration_behavior: "none", metadata }, { idempotencyKey: key });
+      : await stripe.subscriptions.update(sub.id, { trial_end: window!.end, proration_behavior: "none", metadata }, { idempotencyKey: key });
     return { applied: decision.apply, sub: updated };
   } catch (e) {
-    await appDb().proWaitlist.updateMany({ where: { id: row.id }, data: { bonusAppliedAt: null, bonusPaidUntil: null } }).catch(() => {});
+    // Only the claim is released; the chosen window stays for the retry.
+    await appDb().proWaitlist.updateMany({ where: { id: row.id }, data: { bonusAppliedAt: null } }).catch(() => {});
     throw e;
   }
 }
 
+/** The subscription's current end: the later of trial_end and the item's period end (both features move it). */
+export function subscriptionEnd(sub: { trial_end?: number | null; current_period_end?: number | null; items?: { data?: { current_period_end?: number | null }[] } }): number | null {
+  const end = Math.max(sub.trial_end ?? 0, sub.items?.data?.[0]?.current_period_end ?? 0, sub.current_period_end ?? 0);
+  return end > 0 ? end : null;
+}
+
 /**
  * D4: cancelling (portal or admin) or being refunded while still inside the paid first period loses the free month.
- * The extension is undone so access ends at the original paid date (trial_end back to it; cancel_at too when Stripe set one),
- * or, in coupon mode, the unused coupon is removed. Once the free month has started nothing changes: a cancel then ends at
- * the end of the free month. Returns the updated subscription, or null when there was nothing to undo. Idempotent.
+ * Round 3: only the bonus month is taken off: the new end is the current end minus the bonus window (founderBonusSeconds), so
+ * invite days granted before or after the bonus stay. cancel_at follows when Stripe set one. Coupon mode: the unused coupon is
+ * removed. Once the paid period is over nothing changes. Retry-safe: the target is chosen once and stored on the list row
+ * (bonusRemovalTarget), the call carries the same idempotency key, and a subscription already marked "removed" only gets the row
+ * updated. Returns the updated subscription, or null when there was nothing to undo.
  */
 export async function revokeFounderBonus(sub: Stripe.Subscription, stripe: Pick<Stripe, "subscriptions">, reason: "cancel" | "refund", now = new Date()): Promise<Stripe.Subscription | null> {
   const kind = sub.metadata?.founderBonus;
+  const seatId = sub.metadata?.founderSeatId && sub.metadata.founderSeatId !== "none" ? sub.metadata.founderSeatId : null;
+  const markRow = () =>
+    seatId ? appDb().proWaitlist.updateMany({ where: { id: seatId, bonusAppliedAt: { not: null }, bonusRemovedAt: null }, data: { bonusRemovedAt: new Date() } }) : null;
+  if (kind === "removed") {
+    await markRow();
+    return null;
+  }
   if (kind !== "month" && kind !== "year") return null;
   const paidUntil = Number(sub.metadata?.founderBonusPaidUntil);
   if (!Number.isFinite(paidUntil) || paidUntil <= 0 || now.getTime() >= paidUntil * 1000) return null;
   if (!["active", "trialing", "past_due"].includes(sub.status)) return null;
   if (reason === "cancel" && !sub.cancel_at_period_end && !sub.cancel_at) return null;
   const metadata = { founderBonus: "removed", founderBonusRemoved: reason };
-  const coupon = !sub.trial_end || sub.trial_end <= paidUntil;
-  const params: Stripe.SubscriptionUpdateParams = coupon
-    ? { discounts: "", metadata }
-    : { trial_end: paidUntil, proration_behavior: "none", metadata, ...(sub.cancel_at && sub.cancel_at > paidUntil ? { cancel_at: paidUntil } : {}) };
-  const updated = await stripe.subscriptions.update(sub.id, params, { idempotencyKey: `soji555_revoke_${sub.id}_${paidUntil}` });
+  const seconds = Number(sub.metadata?.founderBonusSeconds) || 0;
+  const end = subscriptionEnd(sub) ?? 0;
+  const coupon = !seconds && (!sub.trial_end || sub.trial_end <= paidUntil);
+  let params: Stripe.SubscriptionUpdateParams;
+  let keyExtra = "";
+  if (coupon) {
+    params = { discounts: "", metadata };
+  } else {
+    // Rows from before round 3 have no stored window: the bonus was one calendar month on the paid date.
+    const take = seconds || addMonth(paidUntil) - paidUntil;
+    let target = Math.max(paidUntil, end - take);
+    if (seatId) {
+      await appDb().proWaitlist.updateMany({ where: { id: seatId, bonusRemovalTarget: null }, data: { bonusRemovalTarget: new Date(target * 1000) } });
+      const stored = (await appDb().proWaitlist.findUnique({ where: { id: seatId }, select: { bonusRemovalTarget: true } }))?.bonusRemovalTarget;
+      const storedTarget = stored ? Math.floor(stored.getTime() / 1000) : null;
+      if (storedTarget != null && storedTarget >= target) target = storedTarget;
+      else if (storedTarget != null) {
+        // Invite days were added after a failed first attempt: keep them (new target, new key).
+        await appDb().proWaitlist.update({ where: { id: seatId }, data: { bonusRemovalTarget: new Date(target * 1000) } });
+        keyExtra = `_${target}`;
+      }
+    }
+    params = { trial_end: target, proration_behavior: "none", metadata, ...(sub.cancel_at && sub.cancel_at > target ? { cancel_at: target } : {}) };
+  }
+  const updated = await stripe.subscriptions.update(sub.id, params, { idempotencyKey: `soji555_revoke_${sub.id}_${paidUntil}${keyExtra}` });
   // Round 2 (R2-I2): the list row says so too (bonusAppliedAt stays, so the bonus can never be applied again). Undoing the cancel
   // later does not give it back (Lead decision 02/12, DECISIONS.md, for Pedro to confirm).
-  const seatId = sub.metadata?.founderSeatId;
-  if (seatId && seatId !== "none") {
-    await appDb().proWaitlist.updateMany({ where: { id: seatId, bonusAppliedAt: { not: null }, bonusRemovedAt: null }, data: { bonusRemovedAt: new Date() } });
-  }
+  await markRow();
   console.info("[app] founder free month removed", sub.id, reason, sub.metadata?.accountId ?? "");
   return updated;
 }
@@ -260,31 +322,65 @@ export async function appRefundWork(paymentIntent: string, stripe: RefundStripe,
   };
 }
 
-export type BonusPhase = "paid" | "free" | "removed" | null;
+export type BonusPhase = "paid" | "free" | "invite" | "removed" | null;
+export type ExtensionInfo = {
+  /** Founder free month from the list row (never inferred from Stripe's "trialing" or trial_end). */
+  bonus: { paidUntil: Date | null; start: Date | null; end: Date | null; removed: boolean } | null;
+  /** Invite days added to the current renewal (ProReferral REWARDED "renewal" whose target is still ahead). */
+  inviteDays: number;
+};
 
 /**
- * Where a founder subscription with the free month is (fix round 1 M5). Stripe shows the moved renewal as "trialing" for the
- * whole first period: before the paid date it is a normal paid period, after it the free month (0 € in the MRR).
+ * Where a paying subscription is when the founder free month and/or invite days moved its renewal (APP-555 r3).
+ * Only founder data and invite data decide; Stripe's "trialing" alone never makes a free month.
+ *   "free":    inside the founder free month window (row bonusStartsAt → bonusEndsAt).            MRR 0 €.
+ *   "invite":  inside the invite days: after the paid period (or after the free month), before the renewal. MRR 0 €.
+ *   "paid":    a paid period that will be followed by the free month or invite days.               MRR full price.
+ *   "removed": the free month was taken back; the rest of the paid period is a normal paid period. MRR full price.
+ * Decision (r3): invite days count 0 € in the MRR only while they run, like the free month; before and after, full price.
  */
-export function bonusPhase(status: string | null | undefined, paidUntil: Date | null | undefined, now = new Date(), removed = false): BonusPhase {
-  if (status !== "trialing" || !paidUntil) return null;
-  // Taken back (round 2): the rest of the paid period is a normal paid period, no free month follows.
-  if (removed) return "removed";
-  return now.getTime() >= paidUntil.getTime() ? "free" : "paid";
+export function billingPhase(i: { status: string | null | undefined; periodEnd: Date | null | undefined; now?: Date } & ExtensionInfo): BonusPhase {
+  const now = (i.now ?? new Date()).getTime();
+  const b = i.bonus;
+  const active = !!b && !b.removed && !!b.paidUntil;
+  const start = active ? (b!.start ?? b!.paidUntil!) : null;
+  const end = active ? (b!.end ?? new Date(addMonth(Math.floor(b!.paidUntil!.getTime() / 1000)) * 1000)) : null;
+  if (start && end && now >= start.getTime() && now < end.getTime()) return "free";
+  const periodEnd = i.periodEnd?.getTime() ?? null;
+  if (i.inviteDays > 0 && periodEnd && now < periodEnd) {
+    // With an active free month the paid period ends at the paid date; without one, the invite days are the last days.
+    const extStart = active ? b!.paidUntil!.getTime() : periodEnd - i.inviteDays * DAY_MS;
+    if (now >= extStart) return "invite";
+  }
+  if (i.status === "trialing" && (b || i.inviteDays > 0)) return b?.removed ? "removed" : "paid";
+  return null;
 }
 
-/** End of the paid first period per account, for accounts whose founder row got the free month (linked row or same e-mail). */
-export async function bonusPaidUntilFor(accounts: { id: string; email: string }[]): Promise<Map<string, { until: Date; removed: boolean }>> {
-  if (!accounts.length) return new Map();
-  const rows = await appDb().proWaitlist.findMany({
-    where: { bonusPaidUntil: { not: null }, OR: [{ accountId: { in: accounts.map((a) => a.id) } }, { accountId: null, email: { in: accounts.map((a) => a.email.trim().toLowerCase()) } }] },
-    select: { accountId: true, email: true, bonusPaidUntil: true, bonusRemovedAt: true },
-  });
-  const out = new Map<string, { until: Date; removed: boolean }>();
+/** Fix round 1 helper kept for callers that only know the founder row (no invite days). */
+export function bonusPhase(status: string | null | undefined, paidUntil: Date | null | undefined, now = new Date(), removed = false): BonusPhase {
+  if (status !== "trialing" || !paidUntil) return null;
+  return billingPhase({ status, periodEnd: null, now, inviteDays: 0, bonus: { paidUntil, start: null, end: null, removed } });
+}
+
+/** Founder free month (from the list row) and invite days (from ProReferral) per account. */
+export async function extensionInfoFor(accounts: { id: string; email: string }[], now = new Date()): Promise<Map<string, ExtensionInfo>> {
+  const out = new Map<string, ExtensionInfo>();
+  if (!accounts.length) return out;
+  const [rows, invites] = await Promise.all([
+    appDb().proWaitlist.findMany({
+      where: { bonusAppliedAt: { not: null }, OR: [{ accountId: { in: accounts.map((a) => a.id) } }, { accountId: null, email: { in: accounts.map((a) => a.email.trim().toLowerCase()) } }] },
+      select: { accountId: true, email: true, bonusPaidUntil: true, bonusStartsAt: true, bonusEndsAt: true, bonusRemovedAt: true },
+    }),
+    appDb().proReferral.findMany({
+      where: { accountId: { in: accounts.map((a) => a.id) }, status: "REWARDED", reason: "renewal", renewalTargetAt: { gt: now } },
+      select: { accountId: true, days: true },
+    }),
+  ]);
   for (const a of accounts) {
     const row = rows.find((r) => r.accountId === a.id) ?? rows.find((r) => !r.accountId && r.email === a.email.trim().toLowerCase());
-    if (row?.bonusPaidUntil) out.set(a.id, { until: row.bonusPaidUntil, removed: !!row.bonusRemovedAt });
+    const inviteDays = invites.filter((r) => r.accountId === a.id).reduce((n, r) => n + (r.days ?? 0), 0);
+    const bonus = row ? { paidUntil: row.bonusPaidUntil, start: row.bonusStartsAt, end: row.bonusEndsAt, removed: !!row.bonusRemovedAt } : null;
+    if (bonus || inviteDays) out.set(a.id, { bonus, inviteDays });
   }
   return out;
 }
-

@@ -1414,6 +1414,12 @@ model ProWaitlist {
   listOptOutAt DateTime?
   /// APP-555 r2 · the free month was taken back (cancel or refund in the paid first period). bonusAppliedAt stays, so it is never applied again.
   bonusRemovedAt DateTime?
+  /// APP-555 r3 · the free month window as applied on Stripe (from the subscription end at that moment, invite days included,
+  /// to that + 1 month). Stored once so a retry sends the same body; the removal subtracts exactly this window.
+  bonusStartsAt DateTime?
+  bonusEndsAt DateTime?
+  /// APP-555 r3 · Stripe trial_end chosen on the first removal attempt (current end minus the bonus window), for retries.
+  bonusRemovalTarget DateTime?
   createdAt   DateTime  @default(now())
 
   @@unique([wave, seat])

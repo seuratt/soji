@@ -381,22 +381,45 @@ async function inviteeActiveDays(inviteeId: string, from: Date): Promise<number>
 }
 
 /** Pushes the next renewal of a Stripe subscription by `days` (trial_end, no proration). Injected client: sandbox tests only. */
-export type StripeSubs = { subscriptions: { retrieve: (id: string) => Promise<{ trial_end?: number | null; current_period_end?: number | null; items?: { data?: { current_period_end?: number | null }[] } }>; update: (id: string, p: { trial_end: number; proration_behavior: "none" }, o?: { idempotencyKey?: string }) => Promise<unknown> } };
+export type StripeSubs = {
+  subscriptions: {
+    retrieve: (id: string) => Promise<{ trial_end?: number | null; current_period_end?: number | null; metadata?: Record<string, string> | null; items?: { data?: { current_period_end?: number | null }[] } }>;
+    update: (id: string, p: { trial_end: number; proration_behavior: "none"; metadata?: Record<string, string> }, o?: { idempotencyKey?: string }) => Promise<unknown>;
+  };
+};
+
+/** Invite ids already added to a subscription's renewal (Stripe metadata `inviteRenewals`, last 10). */
+const appliedInvites = (meta: Record<string, string> | null | undefined) => (meta?.inviteRenewals ?? "").split(",").filter(Boolean);
+
 /**
  * F2R2-M2 / round 3 · retry-safe: the target `trial_end` is computed once (first attempt) and stored on the invite
  * (`renewalTargetAt`); every attempt sends the same body with the same idempotency key (`invite-renewal-<invite id>`),
  * so a retry after a success matches the first request (Stripe replays it) and never adds the days twice.
+ * APP-555 r3 (with the founder free month, which also moves trial_end): the base is the subscription's end at the moment of
+ * the push (a free month already applied is included, so the 7 days land after it). The invite id is recorded in the
+ * subscription metadata in the same call: a retry that finds it does nothing. If something else moved the end later after the
+ * first attempt failed (the free month), the target is recomputed from the new end, with a key of its own.
  */
 export async function extendRenewal(stripe: StripeSubs, subId: string, days: number, refId: string) {
-  let target = (await appDb().proReferral.findUnique({ where: { id: refId }, select: { renewalTargetAt: true } }))?.renewalTargetAt ?? null;
-  if (!target) {
-    const sub = await stripe.subscriptions.retrieve(subId);
-    const end = Math.max(sub.trial_end ?? 0, sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? 0);
-    if (!end) throw new Error("no period end");
+  const sub = await stripe.subscriptions.retrieve(subId);
+  const done = appliedInvites(sub.metadata);
+  if (done.includes(refId)) return;
+  const end = Math.max(sub.trial_end ?? 0, sub.current_period_end ?? 0, sub.items?.data?.[0]?.current_period_end ?? 0);
+  if (!end) throw new Error("no period end");
+  const stored = (await appDb().proReferral.findUnique({ where: { id: refId }, select: { renewalTargetAt: true } }))?.renewalTargetAt ?? null;
+  let target = stored ? Math.floor(stored.getTime() / 1000) : null;
+  let key = `invite-renewal-${refId}`;
+  if (target == null) {
     await appDb().proReferral.updateMany({ where: { id: refId, renewalTargetAt: null }, data: { renewalTargetAt: new Date((end + days * 86_400) * 1000) } });
-    target = (await appDb().proReferral.findUniqueOrThrow({ where: { id: refId }, select: { renewalTargetAt: true } })).renewalTargetAt!;
+    target = Math.floor((await appDb().proReferral.findUniqueOrThrow({ where: { id: refId }, select: { renewalTargetAt: true } })).renewalTargetAt!.getTime() / 1000);
+  } else if (target < end) {
+    // Not applied (no marker) and the end moved past the old target since: add the days to the new end.
+    target = end + days * 86_400;
+    await appDb().proReferral.update({ where: { id: refId }, data: { renewalTargetAt: new Date(target * 1000) } });
+    key = `invite-renewal-${refId}-${target}`;
   }
-  await stripe.subscriptions.update(subId, { trial_end: Math.floor(target.getTime() / 1000), proration_behavior: "none" }, { idempotencyKey: `invite-renewal-${refId}` });
+  const inviteRenewals = [...done, refId].slice(-10).join(",");
+  await stripe.subscriptions.update(subId, { trial_end: target, proration_behavior: "none", metadata: { inviteRenewals } }, { idempotencyKey: key });
 }
 
 /**

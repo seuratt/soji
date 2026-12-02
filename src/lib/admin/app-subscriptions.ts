@@ -73,14 +73,18 @@ export async function readAppSubscriptions(params: SubscriptionsParams) {
     db.billingState.count({ where }),
     db.billingState.findMany({ where, orderBy: [{ syncedAt: "desc" }, { accountId: "asc" }], skip: (filters.page - 1) * PAGE, take: PAGE }),
     Promise.all((Object.keys(subscriptionViews) as SubscriptionView[]).map(async (v) => [v, await db.billingState.count({ where: viewWhere(v, now) })] as const)),
-    db.billingState.findMany({ where: { status: { in: LIVE } }, select: { accountId: true, cadence: true, amountCents: true, currency: true, status: true } }),
+    db.billingState.findMany({ where: { status: { in: LIVE } }, select: { accountId: true, cadence: true, amountCents: true, currency: true, status: true, periodEnd: true } }),
   ]);
-  // APP-555 (M5): founder free month. Only "trialing" rows can be in it (the App never uses Stripe trials otherwise).
-  const trialingIds = [...new Set([...live, ...page].filter((r) => r.status === "trialing").map((r) => r.accountId))];
-  const trialingAccounts = trialingIds.length ? await db.academyLearner.findMany({ where: { id: { in: trialingIds } }, select: { id: true, email: true } }) : [];
-  const { bonusPaidUntilFor, bonusPhase } = await import("@/lib/app/founder-bonus");
-  const paidUntil = await bonusPaidUntilFor(trialingAccounts);
-  const phaseOf = (r: { accountId: string; status: string | null }) => bonusPhase(r.status, paidUntil.get(r.accountId)?.until, now, paidUntil.get(r.accountId)?.removed);
+  // APP-555 (M5 / r3): founder free month and invite days, from founder and invite data only (never from "trialing" alone).
+  const ids = [...new Set([...live, ...page].map((r) => r.accountId))];
+  const accountsForInfo = ids.length ? await db.academyLearner.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } }) : [];
+  const { extensionInfoFor, billingPhase } = await import("@/lib/app/founder-bonus");
+  const info = await extensionInfoFor(accountsForInfo, now);
+  const phaseOf = (r: { accountId: string; status: string | null; periodEnd?: Date | null }) => {
+    const x = info.get(r.accountId);
+    return x ? billingPhase({ status: r.status, periodEnd: r.periodEnd ?? null, now, ...x }) : null;
+  };
+  const inviteDaysOf = (accountId: string) => info.get(accountId)?.inviteDays ?? 0;
   const accounts = new Map((await db.academyLearner.findMany({
     where: { id: { in: page.map((r) => r.accountId) }, deletedAt: null },
     select: { id: true, name: true, email: true, plan: true, trialEndsAt: true, trialUsedAt: true, currentPeriodEnd: true, cvChecksMonth: true, cvChecksUsed: true, proGrantEndsAt: true, tier: true },
@@ -90,13 +94,14 @@ export async function readAppSubscriptions(params: SubscriptionsParams) {
   return {
     filters, total, pages: Math.max(1, Math.ceil(total / PAGE)),
     counts: Object.fromEntries(counts) as Record<SubscriptionView, number>,
-    monthlyEquivalent: monthlyEquivalent(live.map((r) => ({ ...r, freeMonth: phaseOf(r) === "free" }))),
+    // Free month and running invite days: 0 € this month (r3 decision, see billingPhase).
+    monthlyEquivalent: monthlyEquivalent(live.map((r) => ({ ...r, freeMonth: phaseOf(r) === "free" || phaseOf(r) === "invite" }))),
     canManage,
     rows: page.flatMap((r) => {
       const a = accounts.get(r.accountId);
       if (!a) return [];
       const ent = getEntitlement(a, now);
-      return [{ ...r, founderBonus: phaseOf(r), account: { id: a.id, name: a.name, email: a.email }, access: { plan: ent.plan, paid: ent.paid, granted: ent.granted, plus: ent.plus } }];
+      return [{ ...r, founderBonus: phaseOf(r), inviteDays: inviteDaysOf(r.accountId), account: { id: a.id, name: a.name, email: a.email }, access: { plan: ent.plan, paid: ent.paid, granted: ent.granted, plus: ent.plus } }];
     }),
   };
 }

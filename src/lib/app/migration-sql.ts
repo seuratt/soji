@@ -301,6 +301,9 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "ProGameEvent", column: "leagueXp", sql: "ALTER TABLE `ProGameEvent` ADD COLUMN `leagueXp` INTEGER NOT NULL DEFAULT 0" },
   { kind: "column", table: "ProGameDaily", column: "leagueXp", sql: "ALTER TABLE `ProGameDaily` ADD COLUMN `leagueXp` INTEGER NOT NULL DEFAULT 0" },
   { kind: "column", table: "ProLeagueMember", column: "leftAt", sql: "ALTER TABLE `ProLeagueMember` ADD COLUMN `leftAt` DATETIME(3) NULL" },
+  // APP-554 phase 2 fix round 3 (prisma/migrations/20261202200000_gamification_phase2_r3).
+  { kind: "column", table: "ProGameEvent", column: "viaFlow", sql: "ALTER TABLE `ProGameEvent` ADD COLUMN `viaFlow` BOOLEAN NOT NULL DEFAULT false" },
+  { kind: "column", table: "ProReferral", column: "renewalTargetAt", sql: "ALTER TABLE `ProReferral` ADD COLUMN `renewalTargetAt` DATETIME(3) NULL" },
 ];
 
 /** Stable name used in the migration report. */

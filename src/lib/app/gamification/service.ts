@@ -282,11 +282,13 @@ export type RecordEntry = {
   src?: string | null;
   milestones?: MilestoneKey[];
   /** Atomic daily cap (checked inside the locked transaction): at most `max` rows of these kinds today (R2-I1/M1). */
-  cap?: { kinds: string[]; max: number; where?: { quality?: number; leagueXp?: number } };
+  cap?: { kinds: string[]; max: number; where?: { quality?: number; leagueXp?: number; viaFlow?: boolean } };
   /** Phase 2 F2-I1 · XP this row gives in the league (default: all of a stage/follow-up row, none of an application). */
   leagueXp?: number;
   /** F2R2-I1 · at most this many application rows with league XP a day (checked in the locked transaction); over it, 0. */
   leagueCap?: number;
+  /** F2R2 · opened through the App's apply flow: never counted in the 3-a-day manual allowance. */
+  viaFlow?: boolean;
 };
 type RecordCtx = { account: PayingAccount; settings?: AppSettings; exclude?: string[]; now?: Date; granted?: boolean };
 
@@ -314,7 +316,7 @@ export async function gameRecord(entry: RecordEntry, ctx: RecordCtx): Promise<fa
     const delta = dayDelta(kind, entry.xp, entry.quality, kind === "apply_cv", league);
     if (entry.cap && (await tx.proGameEvent.count({ where: { accountId: account.id, day: today, kind: { in: entry.cap.kinds }, ...(entry.cap.where ?? {}) } })) >= entry.cap.max) return null;
     const added = await tx.proGameEvent.createMany({
-      data: [{ accountId: account.id, kind: entry.kind, ref: entry.ref.slice(0, 191), day: today, xp: entry.xp, quality: entry.quality, tier: tierOf(kind), src: entry.src ?? null, leagueXp: league }],
+      data: [{ accountId: account.id, kind: entry.kind, ref: entry.ref.slice(0, 191), day: today, xp: entry.xp, quality: entry.quality, tier: tierOf(kind), src: entry.src ?? null, leagueXp: league, viaFlow: !!entry.viaFlow }],
       skipDuplicates: true,
     });
     if (!added.count) return null;
@@ -388,7 +390,7 @@ export async function gameMilestone(account: Account, keys: MilestoneKey[], sett
   await queueMilestones(account.id, keys, today);
 }
 
-type LedgerRow = { id: string; kind: string; ref: string; day: string; xp: number; quality: number; tier: string; src: string | null; leagueXp: number };
+type LedgerRow = { id: string; kind: string; ref: string; day: string; xp: number; quality: number; tier: string; src: string | null; leagueXp: number; viaFlow?: boolean };
 /** A snapshot of removed ledger rows (kept in the delete undo token so "Desfazer" puts them back). */
 export type GameRows = Omit<LedgerRow, "id">[];
 
@@ -448,7 +450,7 @@ export async function gameRevokeApp(accountId: string, appId: string, eventIds: 
       where: { accountId, OR: [{ ref: appId }, { ref: { startsWith: `${appId}:` } }, ...(eventIds.length ? [{ src: { in: eventIds } }] : [])], kind: { notIn: ["active_day", "freeze_used", "goal_met", "chest_reward", "missions"] } },
     });
     await removeRows(tx, accountId, rows, "value");
-    return rows.map(({ kind, ref, day, xp, quality, tier, src, leagueXp }) => ({ kind, ref, day, xp, quality, tier, src, leagueXp }));
+    return rows.map(({ kind, ref, day, xp, quality, tier, src, leagueXp, viaFlow }) => ({ kind, ref, day, xp, quality, tier, src, leagueXp, viaFlow: !!viaFlow }));
   });
 }
 
@@ -496,10 +498,10 @@ export async function gameOnMove(ctx: RecordCtx, app: { id: string; createdAt: D
       const xp = cv ? XP_RULES.apply_cv.xp : 0;
       const base = { kind: "apply" as const, ref: app.id, src: eventId, milestones: ["first-application" as MilestoneKey] };
       if (!cv || linked) {
-        await gameRecord({ ...base, xp, quality: cv ? 1 : 0, leagueXp: cv && linked ? xp : 0, leagueCap: LEAGUE_APPLIES_PER_DAY }, c);
+        await gameRecord({ ...base, xp, quality: cv ? 1 : 0, leagueXp: cv && linked ? xp : 0, leagueCap: LEAGUE_APPLIES_PER_DAY, viaFlow: linked }, c);
         return;
       }
-      if (!(await gameRecord({ ...base, xp, quality: 1, leagueXp: 0, cap: { kinds: ["apply"], max: MANUAL_APPLIES_PER_DAY, where: { quality: 1, leagueXp: 0 } } }, c))) await gameRecord({ ...base, xp: 0, quality: 0, leagueXp: 0 }, c);
+      if (!(await gameRecord({ ...base, xp, quality: 1, leagueXp: 0, cap: { kinds: ["apply"], max: MANUAL_APPLIES_PER_DAY, where: { quality: 1, viaFlow: false } } }, c))) await gameRecord({ ...base, xp: 0, quality: 0, leagueXp: 0 }, c);
       return;
     }
   }
@@ -543,7 +545,7 @@ export async function gameConfirmApply(ctx: RecordCtx, appId: string, eventId: s
     const league = app?.listingOpenedAt && (await leagueAppliesToday(tx, accountId, e.day)) < LEAGUE_APPLIES_PER_DAY ? XP_RULES.apply_confirmed.xp : 0;
     const before = dayDelta("apply_bulk", 0, 0);
     const after = dayDelta("apply_confirmed", XP_RULES.apply_confirmed.xp, 1, false, league);
-    await tx.proGameEvent.update({ where: { id: e.id }, data: { xp: XP_RULES.apply_confirmed.xp, quality: 1, tier: "quality", leagueXp: league } });
+    await tx.proGameEvent.update({ where: { id: e.id }, data: { xp: XP_RULES.apply_confirmed.xp, quality: 1, tier: "quality", leagueXp: league, viaFlow: !!app?.listingOpenedAt } });
     await applyDelta(tx, accountId, e.day, before, -1);
     return { day: e.day, row: toRow(await applyDelta(tx, accountId, e.day, after, 1)) };
   });

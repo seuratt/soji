@@ -1509,6 +1509,8 @@ model ProGameEvent {
   src       String?  @db.VarChar(191)
   /// APP-554 phase 2 F2-I1 · XP this row gives in the league (applications only when opened from the listing or linked to a job)
   leagueXp  Int      @default(0)
+  /// F2R2 · application opened through the App's apply flow (never uses the 3-a-day manual allowance).
+  viaFlow   Boolean  @default(false)
   createdAt DateTime @db.Timestamptz(3) @default(now())
 
   @@unique([accountId, kind, ref])
@@ -1623,6 +1625,8 @@ model ProReferral {
   days       Int?
   createdAt  DateTime @db.Timestamptz(3)  @default(now())
   rewardedAt DateTime? @db.Timestamptz(3)
+  /// F2R2 · Stripe trial_end chosen on the first renewal push; every retry sends the same body and idempotency key.
+  renewalTargetAt DateTime? @db.Timestamptz(3)
 
   @@index([accountId, createdAt])
 

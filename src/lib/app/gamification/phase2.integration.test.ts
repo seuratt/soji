@@ -64,15 +64,18 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
       const e = await prisma.proApplicationEvent.create({ data: { applicationId: app.id, from: "SAVED", to: "APPLIED" } });
       await gameOnMove({ account: a }, app, "SAVED", "APPLIED", e.id);
     };
-    for (let i = 0; i < 20; i++) await move({ title: `S${i}`, source: "SITE", jobSlug: `job-${i}` });
-    let day = await prisma.proGameDaily.findFirstOrThrow({ where: { accountId: a.id } });
-    expect(day.qualityXp).toBe(MANUAL_APPLIES_PER_DAY * 30);
-    expect(day.leagueXp).toBe(0);
+    // 7 opened via the flow first: 5 with league XP, all 7 with game XP; the 2 over the league cap are still flow rows
+    // (viaFlow) and never use the 3-a-day manual allowance.
     for (let i = 0; i < 7; i++) await move({ title: `O${i}`, source: "SITE", jobSlug: `open-${i}`, listingOpenedAt: new Date() });
-    day = await prisma.proGameDaily.findFirstOrThrow({ where: { accountId: a.id } });
+    let day = await prisma.proGameDaily.findFirstOrThrow({ where: { accountId: a.id } });
     expect(day.leagueXp).toBe(LEAGUE_APPLIES_PER_DAY * 30);
     expect(await prisma.proGameEvent.count({ where: { accountId: a.id, kind: "apply", leagueXp: { gt: 0 } } })).toBe(5);
-    expect(day.qualityXp).toBe((MANUAL_APPLIES_PER_DAY + 7) * 30);
+    expect(await prisma.proGameEvent.count({ where: { accountId: a.id, kind: "apply", viaFlow: true } })).toBe(7);
+    expect(day.qualityXp).toBe(7 * 30);
+    for (let i = 0; i < 20; i++) await move({ title: `S${i}`, source: "SITE", jobSlug: `job-${i}` });
+    day = await prisma.proGameDaily.findFirstOrThrow({ where: { accountId: a.id } });
+    expect(day.qualityXp).toBe((7 + MANUAL_APPLIES_PER_DAY) * 30);
+    expect(day.leagueXp).toBe(LEAGUE_APPLIES_PER_DAY * 30);
   });
 
   it("leagues: joining waits for the week-start placement; placed people see only pseudonyms; hidden and left are out of view", async () => {
@@ -205,12 +208,38 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
     const friend = await mk("friend", { emailVerifiedAt: new Date(), createdAt: new Date(Date.now() - 3 * DAY) });
     await recordReferralSignup(friend.id, payCode, { ip: "10.8.8.8", device: "device-ffff-8888" });
     await activeFor(friend.id, 3);
-    const calls: { id: string; trial_end: number; key?: string }[] = [];
+    // Fake Stripe with idempotency: same key + same body → replay (no-op); same key + other body → error.
     const end = Math.floor(Date.now() / 1000) + 10 * 86_400;
-    const stripe: StripeSubs = { subscriptions: { retrieve: async () => ({ current_period_end: end }), update: async (id, p, o) => void calls.push({ id, trial_end: p.trial_end, key: o?.idempotencyKey }) } };
+    const sub = { trial_end: null as number | null, current_period_end: end };
+    const seen = new Map<string, string>();
+    const calls: { id: string; trial_end: number; key?: string; replay: boolean }[] = [];
+    const stripe: StripeSubs = {
+      subscriptions: {
+        retrieve: async () => ({ ...sub }),
+        update: async (id, p, o) => {
+          const body = JSON.stringify(p);
+          const prev = o?.idempotencyKey ? seen.get(o.idempotencyKey) : undefined;
+          if (prev && prev !== body) throw new Error("idempotency_error");
+          calls.push({ id, trial_end: p.trial_end, key: o?.idempotencyKey, replay: !!prev });
+          if (!prev) {
+            if (o?.idempotencyKey) seen.set(o.idempotencyKey, body);
+            sub.trial_end = p.trial_end;
+          }
+        },
+      },
+    };
     const fr = await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: friend.id } });
     expect(await processReferral(fr.id, new Date(), { stripe })).toBe("renewal");
-    expect(calls).toEqual([{ id: `sub_${TAG}`, trial_end: end + 7 * 86_400, key: `invite-renewal-${fr.id}` }]);
+    expect(calls).toEqual([{ id: `sub_${TAG}`, trial_end: end + 7 * 86_400, key: `invite-renewal-${fr.id}`, replay: false }]);
+    expect((await prisma.proReferral.findUniqueOrThrow({ where: { id: fr.id } })).renewalTargetAt?.getTime()).toBe((end + 7 * 86_400) * 1000);
+    // Retry after a success (as if our status write had failed): Stripe already moved trial_end, but the stored target
+    // keeps the body identical, so the call is a replay and the invite ends rewarded (granted), not deferred.
+    await prisma.proReferral.update({ where: { id: fr.id }, data: { status: "DEFERRED", reason: "stripe_error", rewardedAt: null, days: null } });
+    await processReferrals(new Date(), { stripe });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toEqual({ ...calls[0], replay: true });
+    expect(sub.trial_end).toBe(end + 7 * 86_400);
+    expect(await prisma.proReferral.findUniqueOrThrow({ where: { id: fr.id } })).toMatchObject({ status: "REWARDED", reason: "renewal", days: 7 });
     // F2R2-M2: the cookie is cleared after an attribution.
     await clearInviteCookie();
     expect(jar.deleted).toContain("soji_ref");

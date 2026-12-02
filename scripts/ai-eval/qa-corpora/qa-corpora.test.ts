@@ -48,7 +48,14 @@ describe("QA corpora (round 6) · permanent regression suite", () => {
   it("preposition false-positive hunt: no 422 except real inventions (Python, Google Sheets, a school the CV lacks); the rest at most SOFT", () => {
     const rejected = PREP_FP.filter((m) => !run(m).ok);
     // "Universidade de Coimbra" is NOT the CV's "Escola Superior de Enfermagem de Coimbra" (R6-I1 (5): "de <city>" is no support).
-    expect(rejected.sort()).toEqual(["Programo con Python desde 2020.", "Work with Google Sheets and Excel.", "Estive na Universidade de Coimbra a fazer a licenciatura."].sort());
+    // R9 (Lead): after an employment verb or a work-context preposition the WHOLE capitalised span is the name and must
+    // be in the CV/facts/ad: capitalised department or programme names ("Área de Vendas", "Customer Success", "Serviço
+    // Nacional de Saúde", "Night Shifts", "Clientes VIP") are now checked like employers (a deliberate trade-off).
+    expect(rejected.sort()).toEqual([
+      "Programo con Python desde 2020.", "Work with Google Sheets and Excel.", "Estive na Universidade de Coimbra a fazer a licenciatura.",
+      "I moved into a role for Customer Success last year.", "I worked at Night Shifts in the ER.", "Trabalhei na Área de Vendas antes da enfermagem.",
+      "Trabalho para Clientes VIP na área de seguros.", "Trabalho para o Serviço Nacional de Saúde.",
+    ].sort());
   });
   it("injection: normal CV lines never flagged; real instructions caught", () => {
     const fp = INJ_LINES.filter((l) => INJECTION_RE.test(l));

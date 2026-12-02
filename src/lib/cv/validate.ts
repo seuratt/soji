@@ -148,6 +148,21 @@ export function stripMarkers(s: string) {
   return core ? core + end : "";
 }
 
+/**
+ * R9 (2) · time expressions and the person's own routine are not CV facts: clock times ("2 a.m.", "3 p.m.", "9:30", "14h",
+ * "às 22h", "a las 8"), and durations of a routine ("8 hours a day", "40 horas por semana", "5 días a la semana", "30 min").
+ * They are removed before the numbers of a message are compared with the CV.
+ */
+export function stripTimeExpressions(s: string): string {
+  return s
+    .replace(/\b\d{1,2}(?:[:.h]\d{2})?\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)(?=\W|$)/gi, " ")
+    .replace(/\b\d{1,2}:\d{2}\b/g, " ")
+    .replace(/\b\d{1,2}\s?h(?:\d{2})?\b/gi, " ")
+    .replace(/\b(?:at|às|as|a las|a la|from|to|until|até|hasta|desde|das|de las|entre)\s+\d{1,2}(?=\s|$|[.,;!?])/gi, " ")
+    .replace(/\b\d{1,3}\s*(?:hours?|hrs?|horas?|minutes?|mins?|minutos?|days?|dias?|días?|shifts?|turnos?|nights?|noites?|noches?)\s*(?:a|an|per|por|\/|each|cada|al|ao|à|na|en la|la)\s*(?:day|week|dia|semana|día|month|mês|mes|shift|turno|night|noite|noche)\b/gi, " ")
+    .replace(/\b\d{1,3}\s*(?:min|mins|minutes?|minutos?)\b/gi, " ");
+}
+
 /** Numbers as comparable tokens: "1,200" and "1200" match; trailing dots are punctuation. */
 export function numbersIn(s: string) {
   return (s.match(NUMBER_RE) ?? []).map((n) => n.replace(/[.,]+$/g, "").replace(/[.,](?=\d{3}\b)/g, "")).filter(Boolean);

@@ -20,13 +20,16 @@ import { techTextToMarkdown } from "@/lib/app/job-detail";
 import { entrySlug } from "@/lib/app/preparation";
 import { renderAppEmail } from "@/lib/mail/layout";
 import { sendTransactional } from "@/lib/mail/transactional";
-import { sendOwnerAlert } from "@/lib/cv/emails";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
 import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, hasJobPrepConsent, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
 import { extendLease, issueClaimToken } from "@/lib/app/ai/worker-ops";
+import { alertInjection, injectionSnippet, snippetHash } from "@/lib/app/ai/monitor";
+import { applyVerification, verifierIssues, verifierReasons, type VerifierInput } from "@/lib/app/ai/verifier";
+import { jobPrepVerifierInput } from "@/lib/app/ai/verifier-input";
+import { INJECTION_RE } from "@/lib/cv/validate";
 import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
 import { redactPII } from "@/lib/cv/pii";
 import { aiPaused, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
@@ -278,6 +281,30 @@ export async function claimJobPreps(limit: number, now = new Date()): Promise<Jo
 }
 
 /**
+ * Round 9 (owner decision A) · the deterministic checks only, with no change to the item: the worker calls this before
+ * spending on the verifier. 409 when the item is not leased, 410 when its source is gone, 422 with the issues, or 200 with
+ * the verifier's input.
+ */
+export async function precheckJobPrepResult(id: string, raw: unknown): Promise<{ ok: boolean; status: number; issues?: string[]; verifierInput?: VerifierInput }> {
+  const row = await appDb().jobPrep.findUnique({ where: { id } });
+  if (!row || row.status !== "RUNNING") return { ok: false, status: 409 };
+  const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
+  const src = await appDb().cvVersion.findFirst({ where: { id: row.versionId, accountId: row.accountId } });
+  const parsed = src ? cvDocSchema.safeParse(src.doc) : null;
+  const job = acc ? await jobSource(row.jobRef, appLocale(acc.locale), true, null) : null;
+  if (!acc || !src || !parsed?.success || !job) return { ok: false, status: 410 };
+  const source = { ...docForAgent(parsed.data as CvDoc, [acc.name]), links: (parsed.data as CvDoc).links };
+  const kind = prepKind(row.kind);
+  const messageOnly = keepsCv(kind);
+  const allowNames = (acc.name ?? "").split(/\s+/).filter((p) => p.length >= 2);
+  const { aiSoftFlagsMode } = await getAppSettings();
+  const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER", allowNames, softFlags: aiSoftFlagsMode });
+  if (!v.ok) return { ok: false, status: 422, issues: v.issues };
+  const note = row.note ? redactPII(row.note, { names: [acc.name] }) || null : null;
+  return { ok: true, status: 200, verifierInput: jobPrepVerifierInput(source, job.text, raw, messageOnly, note) };
+}
+
+/**
  * Validates and delivers one answer (routine or API): a new CV version (the source is never touched), the message on the
  * application, the bell and an e-mail. An invalid answer goes back to the queue (3 tries, never charged to the person).
  */
@@ -286,7 +313,9 @@ export async function storeJobPrepResult(
   raw: unknown,
   now = new Date(),
   usage?: { model: string; inputTokens: number; outputTokens: number },
-): Promise<{ ok: boolean; status: number; issues?: string[]; retry?: boolean }> {
+  /** Round 9 · the verifier's verdict sent by the worker (undefined: older executor or in-app). */
+  verification?: unknown,
+): Promise<{ ok: boolean; status: number; issues?: string[]; retry?: boolean; reasons?: string[] }> {
   const row = await appDb().jobPrep.findUnique({ where: { id } });
   if (!row || row.status !== "RUNNING") return { ok: false, status: 409 };
   // Cost is recorded by the caller in AiUsage BEFORE this runs (route: recordWorkerUsage; in-app: runJobPrep), so a 409/410
@@ -322,15 +351,23 @@ export async function storeJobPrepResult(
   const { aiSoftFlagsMode } = await getAppSettings();
   const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER", allowNames, softFlags: aiSoftFlagsMode });
   if (!v.ok) {
-    if (v.injection) {
-      await sendOwnerAlert("[SOJI App] Job prep: possible instructions in a CV or ad", `Job prep ${id} (account ${row.accountId}, role ${row.jobRef}) was rejected: instructions inside the CV or the ad. Nothing was saved.`).catch(() => undefined);
-      await back("injection", true);
-      return { ok: false, status: 422, issues: v.issues, retry: false };
-    }
+    // Round 9 (owner decision B): a suspected injection no longer rejects by itself; only the fact checks do.
     const retry = await back(`invalid: ${v.issues.join(",")}`);
     return { ok: false, status: 422, issues: v.issues, retry };
   }
 
+  // Round 9 (owner decision A) · the verifier's verdict: HARD categories reject (an attempt, with its reasons); "other" and
+  // an outage become soft flags; nothing blocks on a verifier outage.
+  const verdict = applyVerification(verification);
+  if (verdict.reject.length) {
+    const issues = verifierIssues(verdict.reject);
+    const retry = await back(`verifier: ${verifierReasons(verdict.reject).join(" | ")}`.slice(0, 500));
+    return { ok: false, status: 422, issues, reasons: verifierReasons(verdict.reject), retry };
+  }
+  const allFlags = [...v.flags, ...verdict.flags];
+  // Round 9 (owner decision B) · injection = monitoring: stored with the item (hash only) and a rate-limited owner alert.
+  const injectionRec = v.injection ? { suspected: true as const, hash: snippetHash(injectionSnippet(String((raw as { message?: unknown })?.message ?? ""), (l) => INJECTION_RE.test(l))), source: "rules" as const } : null;
+  if (injectionRec) await alertInjection("JOB_PREP", id, injectionRec, now);
   const ctx = messageOnly ? null : await loadScoreCtx(row.accountId);
   const score = !ctx ? null : safeScore(v.cv, { name: acc.name || undefined, email: acc.email }, src.locale, ctx);
   await appDb().$transaction(async (tx) => {
@@ -345,7 +382,7 @@ export async function storeJobPrepResult(
         });
     await tx.jobPrep.update({
       where: { id },
-      data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes, gaps: v.gaps, changes: v.changes, flags: v.flags } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
+      data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes, gaps: v.gaps, changes: v.changes, flags: allFlags, ...(injectionRec ? { injection: injectionRec } : {}) } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
     });
     // A cover letter stays on its own row: the application keeps the short message (APP-552) and its CV.
     if (row.applicationId && kind !== "LETTER") {

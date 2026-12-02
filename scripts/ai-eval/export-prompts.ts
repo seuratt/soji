@@ -4,11 +4,15 @@
  * for testing — the Lead runs these prompts in chat and saves each answer as scripts/ai-eval/answers/<case id>.json.
  * No network, no key.
  *   npx tsx scripts/ai-eval/export-prompts.ts [--kinds JOB_PREP,REVIEW,CREATE] [--limit 10]   → scripts/ai-eval/prompts/
+ * Round 9 · `--verify` also writes <case id>.verify.md for every case with a saved answer: the Haiku 5.5 verifier prompt
+ * (frozen system + the same input the server builds), so the Lead can run the second pass in chat too.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildParams, requestSettings } from "../ai-worker/params";
+import { buildParams, buildVerifierParams, requestSettings } from "../ai-worker/params";
+import { cvVerifierInput, jobPrepVerifierInput } from "../../src/lib/app/ai/verifier-input";
+import type { CvDoc } from "../../src/lib/cv/render";
 import { systemPrompt, userPayload } from "../ai-worker/prompts";
 import type { TaskKind } from "../ai-worker/types";
 import { allCases, loadSnapshot, type AnyCase, type EvalCase } from "./cases";
@@ -56,6 +60,40 @@ export function chatText(c: AnyCase): string {
   ].join("\n");
 }
 
+/**
+ * Round 9 · the verifier request for one case and one answer, EXACTLY as the worker builds it (buildVerifierParams) from the
+ * input the server builds (verifier-input.ts, shared with the precheck routes). Without an answer the output is a slot.
+ */
+export function verifierRequest(c: AnyCase, answer?: unknown, env: Record<string, string | undefined> = process.env) {
+  const input =
+    c.queue === "JOB_PREP"
+      ? jobPrepVerifierInput(c.item.cv as CvDoc, c.item.job.text, answer, c.mode !== "full", c.item.note)
+      : cvVerifierInput(c.kind, c.item.doc as CvDoc, c.answers ?? null, answer);
+  if (answer === undefined) input.output = "<paste the output to check here>";
+  const params = buildVerifierParams(requestSettings(env), input);
+  const system = (params.system as { text: string }[])[0]!.text;
+  return { caseId: c.id, model: params.model, effort: params.output_config?.effort ?? "low", system, user: JSON.stringify(input), outputSchema: (params.output_config?.format as { schema?: unknown } | undefined)?.schema, params };
+}
+
+export function verifierChatText(c: AnyCase, answer?: unknown): string {
+  const r = verifierRequest(c, answer);
+  return [
+    `# ${r.caseId} · verifier`,
+    `Model: ${r.model} · effort: ${r.effort} · max_tokens: ${r.params.max_tokens}`,
+    "",
+    "## System",
+    r.system,
+    "",
+    "## User",
+    r.user,
+    "",
+    "## Answer format (JSON only, matching this schema)",
+    JSON.stringify(r.outputSchema),
+    "",
+    `Save the JSON answer as scripts/ai-eval/answers/${r.caseId}.verify.json`,
+  ].join("\n");
+}
+
 if (process.argv[1]?.endsWith("export-prompts.ts")) {
   const args = process.argv.slice(2);
   const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
@@ -69,6 +107,11 @@ if (process.argv[1]?.endsWith("export-prompts.ts")) {
   for (const c of cases) {
     writeFileSync(path.join(dir, `${c.id}.json`), JSON.stringify(caseRequest(c), null, 1));
     writeFileSync(path.join(dir, `${c.id}.md`), chatText(c));
+    if (args.includes("--verify")) {
+      const answerFile = path.join(here, "answers", `${c.id}.json`);
+      const answer = existsSync(answerFile) ? JSON.parse(readFileSync(answerFile, "utf8")) : undefined;
+      writeFileSync(path.join(dir, `${c.id}.verify.md`), verifierChatText(c, answer));
+    }
   }
   console.log(`${cases.length} prompts written to scripts/ai-eval/prompts/ (run them in the Lead's chat; save answers in scripts/ai-eval/answers/)`);
 }

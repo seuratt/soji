@@ -203,7 +203,9 @@ export function toolMentions(text: string): { token: string[]; phrase: string[] 
   const token = [...t.matchAll(new RegExp(TECH_SHAPE.source, "gu")), ...t.matchAll(new RegExp(KNOWN_TOOLS.source, "gi"))]
     .map((m) => m[0])
     .filter((x) => !/^(?:I|A|CV|OK|AI|IA|EU|UK|US|USA|EMEA|LATAM|APAC|CET|CEST|GMT|UTC|WET|WEST|EST|EDT|PST|PDT|BRT|ART|EUR|USD|GBP|BRL|MXN|ARS|COP|CLP|PT|EN|ES|FR|DE|IT|HR|RH|PhD|MBA|BSc|MSc|BA|MA|CEO|CTO|CFO|COO|CMO|VP|PM|Q[1-4]|H[12]|N\/A)$/.test(x) && !COMMON.has(foldText(x).trim()) && !isKnownOrg(foldText(x).trim()))
-    .filter((x) => !AMBIGUOUS_TOOLS.has(foldText(x).trim()));
+    .filter((x) => !AMBIGUOUS_TOOLS.has(foldText(x).trim()))
+    // R9 (2) · abbreviations and time marks are never tools ("a.m.", "p.m.", "e.g.", "i.e.", "etc.", "approx.", "14h").
+    .filter((x) => !/^(?:a\.?m|p\.?m|e\.?g|i\.?e|etc|approx|aprox|vs|ca|cf|n\.?º|no|nr|h|hr|hrs|min|mins|seg|sec|km|kg|p\.?ex|ex|q\.?v|ps|ok|pt|eng)\.?$/i.test(x.trim()) && !/^\d+[hH](?:\d{2})?$/.test(x.trim()));
   token.push(...ambiguousToolUses(t));
   // R7-B1 · ESCO language skills ("speak Portuguese") are left to the language check (one multilingual table).
   const phrase = wordsIn(foldText(t), [...CURATED_TOOLS, ...escoSkillPhrases()]).filter((p) => languagesIn(p).size === 0 && !AMBIGUOUS_TOOLS.has(p) && !SOFT_SKILLS.has(p));
@@ -275,15 +277,22 @@ function orgSupported(o: string, idx: SourceIndex): boolean {
   const words = foldText(o).trim().split(" ").filter(Boolean);
   const has = (part: string[]) => idx.fsrc.includes(` ${part.join(" ")} `) || idx.fsrc.includes(` ${part.join(" ").replace(LEGAL, "")} `);
   if (has(words)) return true;
-  const distinctive = (part: string[]) => {
-    const c = part.filter(content);
-    return content(part[0]!) && content(part[part.length - 1]!) && (c.length >= 2 || (c.length === 1 && !GENERIC_ORG_WORDS.test(c[0]!) && !isPlaceOrCommon(c[0]!)));
-  };
+  // R9 · the core of the name: without trailing places, legal suffixes and connectors ("Example Labs Lisbon" → "Example Labs").
+  const core = [...words];
+  while (core.length > 1 && (CONNECTORS.has(core[core.length - 1]!) || LEGAL.test(` ${core[core.length - 1]!}`) || PLACES.has(core[core.length - 1]!) || placesData().has(core[core.length - 1]!) || countryNames().has(core[core.length - 1]!))) core.pop();
+  // The core must keep a word that is not a generic organisation word ("Universidade do Porto" → "Universidade" is not a core).
+  if (core.length < words.length && core.some((w) => content(w) && !GENERIC_ORG_WORDS.test(w)) && has(core)) return true;
+  // Any other part supports only with a DISTINCTIVE word in it (not a generic "Clínica/Hospital/Labs", not a place, not an
+  // ordinary word): "Clínica Veterinaria Sur de Huelva" is not supported by "Clínica Veterinária do Sul".
+  const distinctiveWord = (w: string) => content(w) && !GENERIC_ORG_WORDS.test(w) && !isPlaceOrCommon(w) && !ordinaryLoose(w);
+  const ok = (part: string[]) => content(part[0]!) && content(part[part.length - 1]!) && part.some(distinctiveWord);
+  // A known organisation ("Jerónimo Martins") is supported only by its whole name (a surname in allowNames is not it).
+  if (isKnownOrg(words.join(" "))) return false;
   for (let i = 1; i < words.length; i++) {
     const tail = words.slice(i);
-    if (distinctive(tail) && tail.filter(content).length >= 2 && has(tail)) return true;
+    if (ok(tail) && tail.filter(content).length >= 2 && has(tail)) return true;
     const head = words.slice(0, words.length - i);
-    if (distinctive(head) && has(head)) return true;
+    if (ok(head) && has(head)) return true;
   }
   return false;
 }
@@ -366,17 +375,51 @@ function allCommon(span: string): boolean {
   return foldText(span).trim().split(" ").every((w) => !w || (ordinaryLoose(w) && !isKnownOrg(w)) || CONNECTORS.has(w) || isTool(w) || /^\d+$/.test(w));
 }
 const sentencesOf = (text: string) => prep(text).split(/(?<=[.!?;:])\s+|\n+/);
+/**
+ * R9 (1) · in an employment context the WHOLE capitalised span is the name (connectors de/da/do/del/la/& kept): words are
+ * never dropped because they are common, generic or places ("Clínica Animal Lagos"). Only pronouns end it ("Example Labs I").
+ */
+function cutPronouns(span: string): string {
+  const words = span.trim().split(/\s+/);
+  const out: string[] = [];
+  for (const w of words) {
+    const f = foldText(w).trim();
+    // Pronouns end the name; so does any lowercase word that is not a connector (the keyword part of some patterns is
+    // case-insensitive, so the span may run into "con otras enfermeras" / "in the ER").
+    if (out.length && (STOP_WORDS.has(f) || (!/^[\p{Lu}\d&]/u.test(w) && !CONNECTORS.has(f)))) break;
+    out.push(w);
+  }
+  while (out.length > 1 && CONNECTORS.has(foldText(out[out.length - 1]!).trim())) out.pop();
+  return out.join(" ");
+}
+/**
+ * R9 (1) · an employment span is skipped only when it is plainly not a name: a place, country or language alone, or only
+ * ordinary words with no organisation cue ("Área de Vendas", "Customer Success", "Night Shifts"). A generic organisation
+ * word (Clínica, Hospital, Escola, Banco, Labs…) together with anything else makes it a name to check.
+ */
+function notANameInEmployment(span: string): boolean {
+  const f = foldText(span).trim();
+  if (isKnownOrg(f)) return false;
+  if (/^[A-Z0-9]{2,5}$/.test(span.trim())) return true; // acronyms: the tool check handles them
+  const words = f.split(" ").filter((w) => w && !CONNECTORS.has(w));
+  if (!words.length) return true;
+  const generic = words.filter((w) => GENERIC_ORG_WORDS.test(w)).length;
+  if (generic && words.length > 1) return false;
+  if (generic === words.length) return true; // "Hospital" alone
+  // A place, country, language, month or time zone on its own ("worked in Portugal", "Rio de Janeiro") is not a name.
+  if (words.every((w) => PLACES.has(w) || placesData().has(f) || countryNames().has(w) || countryNames().has(f) || LANGUAGE_WORDS.includes(w) || MONTHS_DAYS.has(w) || TIMEZONES.has(w))) return true;
+  if (placesData().has(f) || PLACES.has(f)) return true;
+  // A single ordinary word ("worked at Night", "na Loja") is not a name either; two or more capitalised words are (Lead R9).
+  return words.length === 1 && (employmentCommon(words[0]!) || ordinaryLoose(words[0]!));
+}
 function spans(re: RegExp, sentence: string, employment = false): string[] {
   const out: string[] = [];
   for (const m of sentence.matchAll(new RegExp(re.source, re.flags))) {
-    const span = cutTail(m[1]!.replace(/[.,;:'-]+$/, "").trim());
+    const raw = m[1]!.replace(/[.,;:'-]+$/, "").trim();
+    const span = employment ? cutPronouns(raw) : cutTail(raw);
     // Some patterns are case-insensitive for their keywords: the name itself must still start with a capital or a digit.
     if (!span || !/^[\p{Lu}\d]/u.test(span)) continue;
-    const common = isKnownOrg(foldText(span).trim())
-      ? false
-      : employment
-      ? /^[A-Z0-9]{2,5}$/.test(span.trim()) && !isKnownOrg(foldText(span).trim()) ? true : foldText(span).trim().split(" ").every((w) => !w || (employmentCommon(w) && !isKnownOrg(w)) || CONNECTORS.has(w) || /^\d+$/.test(w))
-      : allCommon(span);
+    const common = isKnownOrg(foldText(span).trim()) ? false : employment ? notANameInEmployment(span) : allCommon(span);
     if (!common) out.push(span);
   }
   return out;
@@ -490,7 +533,7 @@ function messageHardOrgs(text: string, source: string, allow: string[]): string[
       if (workplace && (isKnownOrg(fn) || !isPlaceOrCommon(fn)) && !orgSupported(name, idx)) out.add(name);
     }
     // A name after a short preposition, in a sentence about work or study.
-    for (const c of spans(PREP_CTX, sentence)) if (!orgSupported(c, idx) && (isKnownOrg(foldText(c).trim()) || !allCommon(c))) out.add(c);
+    for (const c of spans(PREP_CTX, sentence, true)) if (!orgSupported(c, idx)) out.add(c);
     // Possessive + role ("Mapfre's call centre", after the possessive is folded away).
     for (const c0 of spans(POSSESSIVE_ROLE, sentence)) {
       const c = trimLead(c0);
@@ -552,7 +595,7 @@ export function strictUnsupportedSkills(text: string, source: string, allow: str
 }
 
 /** A soft flag: accepted (soft mode) and shown to the person for confirmation. */
-export type FactFlag = { text: string; reason: "unknown_name" | "unknown_org" };
+export type FactFlag = { text: string; reason: "unknown_name" | "unknown_org" | "verifier" | "not_verified" };
 /** SOFT (CREATE text): names after a bare preposition and capitalised candidates the source lacks. */
 export function softFactFlags(text: string, source: string, allow: string[] = [], opts: { message?: boolean } = {}): FactFlag[] {
   if (opts.message) return messageSoftNames(text, source, allow, new Set(messageHardOrgs(text, source, allow).map((x) => foldText(x).trim())));

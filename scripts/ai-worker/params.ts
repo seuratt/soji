@@ -1,6 +1,7 @@
 import type { BetaMessageParam, BetaMessageStreamParams } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { WorkerConfig } from "./config";
-import { schemaFor } from "./schemas";
+import { schemaFor, VERIFIER_SCHEMA } from "./schemas";
+import { VERIFIER_SYSTEM } from "./prompts";
 import type { TaskKind } from "./types";
 
 /**
@@ -21,7 +22,7 @@ export const num = (v: string | undefined, d: number, min: number, max: number) 
  * The request settings alone (models, effort, token room, fallbacks), with no key: used by the worker and by the eval export
  * (scripts/ai-eval), so the exported requests are exactly what the worker would send.
  */
-export function requestSettings(env: Env = process.env): Pick<WorkerConfig, "models" | "effort" | "maxTokens" | "fallbacks"> {
+export function requestSettings(env: Env = process.env): Pick<WorkerConfig, "models" | "effort" | "maxTokens" | "fallbacks" | "verifier" | "verifierModel"> {
   const effort = Object.fromEntries(
     KINDS.map((k) => {
       const v = (env[`AI_EFFORT_${k}`] ?? env.AI_EFFORT ?? "medium").trim() as Effort;
@@ -34,6 +35,9 @@ export function requestSettings(env: Env = process.env): Pick<WorkerConfig, "mod
     // Room for adaptive thinking + the answer: a whole CV in JSON plus thinking needs far more than the answer alone.
     maxTokens: { cv: num(env.AI_MAX_TOKENS_CV, 64_000, 4_000, 128_000), text: num(env.AI_MAX_TOKENS_TEXT, 32_000, 2_000, 64_000) },
     fallbacks: env.AI_FALLBACKS !== "off",
+    // Round 9 (owner decision A): ON by default; AI_VERIFIER=off turns it off.
+    verifier: env.AI_VERIFIER !== "off",
+    verifierModel: env.AI_MODEL_VERIFY?.trim() || "claude-haiku-5-5",
   };
 }
 
@@ -66,3 +70,17 @@ export function buildParams(cfg: Pick<WorkerConfig, "models" | "effort" | "maxTo
   };
 }
 
+/**
+ * Round 9 (owner decision A) · the verifier's request: Claude Haiku 5.5 (cheapest), effort low, structured output, the
+ * frozen system prompt cached; the redacted source and the output go in the user turn as DATA. No thinking, no fallbacks.
+ */
+export type VerifierRequest = { kind: string; source: string; output: string };
+export function buildVerifierParams(cfg: Pick<WorkerConfig, "verifierModel">, req: VerifierRequest): BetaMessageStreamParams {
+  return {
+    model: cfg.verifierModel,
+    max_tokens: 4_000,
+    output_config: { effort: "low", format: { type: "json_schema", schema: VERIFIER_SCHEMA } },
+    system: [{ type: "text", text: VERIFIER_SYSTEM, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify({ kind: req.kind, source: req.source, output: req.output }) }] }],
+  };
+}

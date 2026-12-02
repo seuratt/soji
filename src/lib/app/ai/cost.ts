@@ -9,7 +9,8 @@ import { costMicroUsd, microUsdToEur, type TokenUsage } from "./pricing";
  * APP-556/559 · AI spend: one AiUsage row per call (every attempt, failed ones too, since the provider bills them), the
  * admin totals, the daily e-mail alert and the monthly cap. No CV or message text ever reaches these rows.
  */
-export const AI_USAGE_KINDS = ["JOB_PREP", "MESSAGE", "LETTER", "REVIEW", "LANGUAGE", "CREATE"] as const;
+/** "VERIFY" (round 9): the Haiku 5.5 second-pass verifier, recorded separately. */
+export const AI_USAGE_KINDS = ["JOB_PREP", "MESSAGE", "LETTER", "REVIEW", "LANGUAGE", "CREATE", "VERIFY"] as const;
 export type AiUsageKind = (typeof AI_USAGE_KINDS)[number];
 export const AI_USAGE_OUTCOMES = ["ok", "rejected", "refusal", "max_tokens", "error", "injection"] as const;
 export type AiUsageOutcome = (typeof AI_USAGE_OUTCOMES)[number];

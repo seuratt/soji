@@ -110,3 +110,11 @@ export function toContract(kind: TaskKind, parsed: Record<string, unknown>, item
   }
   return parsed;
 }
+
+/** Round 9 · the verifier's answer: every claim of the output the source does not support. */
+export const VERIFIER_SCHEMA = obj({
+  unsupported: {
+    type: "array",
+    items: obj({ text: str, category: { type: "string", enum: ["employer", "school", "credential", "tool", "skill", "number", "date", "language", "seniority", "leadership", "other"] }, reason: str }),
+  },
+});

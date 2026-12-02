@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   if (!isAuthorizedAppAgent(req)) return new NextResponse(null, { status: 404 });
   const text = await req.text();
   if (text.length > MAX_RESULT_BYTES + 4096) return NextResponse.json({ ok: false, error: "too large" }, { status: 413 });
-  let body: { id?: string; result?: unknown; usage?: unknown } | null = null;
+  let body: { id?: string; result?: unknown; usage?: unknown; verification?: unknown } | null = null;
   try {
     body = JSON.parse(text);
   } catch {
@@ -20,7 +20,8 @@ export async function POST(req: Request) {
   }
   if (!body?.id || typeof body.id !== "string") return NextResponse.json({ ok: false, error: "id required" }, { status: 400 });
   await recordWorkerUsage("CV_AI", body.id, parseWorkerUsage(body.usage));
-  const r = await storeResult(body.id, body.result, new Date());
+  // Round 9: the verifier's verdict (optional) goes along.
+  const r = await storeResult(body.id, body.result, new Date(), body.verification);
   // Logs: ids and status codes only, never CV text (spec §11).
   if (!r.ok) console.warn("[app] cv ai result rejected", body.id, r.status, r.issues?.join(",") ?? "");
   return NextResponse.json(r, { status: r.status });

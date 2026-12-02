@@ -113,3 +113,29 @@ describe("round 8 · fresh texts by rule (Dev)", () => {
     expect(rejected).toEqual([]);
   });
 });
+
+describe("round 9 · Dev fresh texts for the two general fixes", () => {
+  const cv9 = {
+    name: "", headline: "Auxiliar veterinária", summary: "Auxiliar na Clínica Veterinária do Sul, em Faro.", contact: [], links: [],
+    experience: [{ company: "Clínica Veterinária do Sul", title: "Auxiliar veterinária", start: "2019-03", end: "Atual", location: "Faro", bullets: ["Preparação de consultas e cirurgias"] }],
+    education: [], skills: [], languages: [], certifications: [],
+  } as unknown as CvDoc;
+  const ad9 = "Remote pet-care chat agent · PetLine · Remote";
+  const j = (m: string) => {
+    const v = validateJobPrep({ headline: "x", summary: "x", skills: [], bullets: [[]], notes: [], gaps: [], injectionSuspected: false, message: m }, cv9, ad9, { messageOnly: true, allowNames: ["Rita"] });
+    return v.ok ? "pass" : v.issues.join(",");
+  };
+  it("(1) the whole capitalised span after an employment verb is the name", () => {
+    for (const m of ["I worked at Clínica Animal Lagos as an assistant.", "Trabalhei na Clínica Animal de Lagos.", "Estive no Hospital Veterinário de Portimão.", "Worked for Animal Friends Algarve Lda.", "Trabajé en la Clínica Veterinaria Sur de Huelva."]) expect(j(m), m).toContain("message_new_name");
+    for (const m of ["I work at Clínica Veterinária do Sul, in Faro.", "Na Clínica Veterinária do Sul preparo consultas.", "I worked in Portugal and in Spain.", "I worked at the Clínica Veterinária do Sul I mentioned."]) expect(j(m), m).toBe("pass");
+  });
+  it("(2) times, routine durations and abbreviations are not facts", () => {
+    for (const m of [
+      "I can start at 7 a.m. and finish at 3 p.m.", "Posso trabalhar das 9h às 18h.", "Puedo empezar a las 8 y terminar a las 16.", "I'm available from 9:30 to 17:30.",
+      "I can work 6 hours a day, 5 days a week.", "Posso fazer 40 horas por semana.", "My commute is 20 min.", "I handle small tasks, e.g. booking appointments, i.e. the usual front desk work, etc.",
+      "Night shifts until 2 a.m. are fine for me.", "Às 22h ainda estou disponível.",
+    ]) expect(j(m), m).toBe("pass");
+    // A real count is still a fact.
+    expect(j("I prepared 500 surgeries a year.")).toContain("message_number");
+  });
+});

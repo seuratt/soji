@@ -5,7 +5,7 @@ import { redactItem } from "../ai-worker/privacy";
 import { allCases, buildCases, loadSnapshot } from "./cases";
 import { buildCvCases, CREATE_FIXTURES, CREATE_STRUCTURED } from "./cv-cases";
 import { estimateRun } from "./estimate";
-import { caseRequest, chatText } from "./export-prompts";
+import { caseRequest, chatText, verifierChatText, verifierRequest } from "./export-prompts";
 import { FIXTURES, OWNER_SLOT } from "./fixtures";
 import { gradeAnswers } from "./grade-answers";
 import { gradeCv, ruleCheck } from "./grade";
@@ -87,6 +87,24 @@ describe("AI eval set (APP-560)", () => {
     const r = estimateRun(cases);
     expect(r.usd / r.cases).toBeGreaterThan(0.005);
     expect(r.usd / r.cases).toBeLessThan(0.5);
+  });
+
+  it("round 9: the verifier prompt export (Haiku 5.5, effort low, frozen system, the server's own input; no network)", () => {
+    const cases = allCases(loadSnapshot());
+    const prepCase = cases.find((c) => c.queue === "JOB_PREP" && c.mode === "full")!;
+    const answer = { headline: "QA analyst", summary: "s", skills: ["Excel"], bullets: [["Led a team of 12"]], message: "Hello", changes: [] };
+    const r = verifierRequest(prepCase, answer);
+    expect(r.model).toBe("claude-haiku-5-5");
+    expect(r.effort).toBe("low");
+    const user = JSON.parse(r.user) as { kind: string; source: string; output: string };
+    expect(user.kind).toBe("job_prep");
+    expect(user.source).toContain("JOB AD:");
+    expect(user.output).toContain("Led a team of 12");
+    expect(verifierChatText(prepCase)).toContain("<paste the output to check here>");
+    const create = cases.find((c) => c.queue === "CV_AI" && c.kind === "CREATE");
+    if (create) expect(JSON.parse(verifierRequest(create, { cv: {} }).user).source).toContain("GUIDED ANSWERS:");
+    // Same system text for every case (cache prefix).
+    expect(verifierRequest(cases[1]!).system).toBe(r.system);
   });
 
   it("M6: nothing the eval runs can call the API: every file it imports, followed to the end, has no SDK value import, client or key", () => {

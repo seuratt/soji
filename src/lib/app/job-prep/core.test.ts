@@ -74,13 +74,12 @@ describe("message-only preparation (APP-552)", () => {
       expect(r.message).toBe(good.message);
     }
   });
-  it("the message still gets every check, and instructions anywhere still block it", () => {
+  it("the message still gets every check; a suspected injection is monitored, not rejected (round 9, owner B)", () => {
     const bad = validateJobPrep({ ...good, message: "See https://x.io, I did 99 projects" }, source, job, { messageOnly: true });
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.issues).toEqual(expect.arrayContaining(["message_link", "message_number"]));
     const inj = validateJobPrep({ ...good, injectionSuspected: true }, source, job, { messageOnly: true });
-    expect(inj.ok).toBe(false);
-    if (!inj.ok) expect(inj.injection).toBe(true);
+    expect(inj).toMatchObject({ ok: true, injection: true });
   });
 });
 

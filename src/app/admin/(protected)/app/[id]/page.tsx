@@ -393,6 +393,7 @@ export default async function SubscriberPage({ params, searchParams }: { params:
                 <span className="text-muted-foreground">{r.attempts} tentativas · pedido {dateTime.format(r.createdAt)}{r.finishedAt ? ` · fim ${dateTime.format(r.finishedAt)}` : ""}</span>
                 {r.error && <span className="wrap-anywhere text-muted-foreground">Erro: {r.error}</span>}
                 {!!r.redactions && <span className="text-muted-foreground">{r.redactions} contacto(s) retirado(s) do texto enviado à IA</span>}
+                {r.injection && <span className="text-muted-foreground">Possíveis instruções ao modelo (só monitorização) · hash {r.injection}</span>}
                 <code className="text-[11px] text-muted-foreground">{r.id}</code>
               </li>)}</ul> : <p className="text-xs text-muted-foreground">Sem pedidos.</p>}
             </div>
@@ -406,6 +407,7 @@ export default async function SubscriberPage({ params, searchParams }: { params:
                 <span className="text-muted-foreground">{r.attempts} tentativas · pedido {dateTime.format(r.createdAt)}{r.finishedAt ? ` · fim ${dateTime.format(r.finishedAt)}` : ""}</span>
                 {r.error && <span className="wrap-anywhere text-muted-foreground">Erro: {r.error}</span>}
                 {!!r.redactions && <span className="text-muted-foreground">{r.redactions} contacto(s) retirado(s) do texto enviado à IA</span>}
+                {r.injection && <span className="text-muted-foreground">Possíveis instruções ao modelo (só monitorização) · hash {r.injection}</span>}
                 <code className="text-[11px] text-muted-foreground">{r.id}</code>
               </li>)}</ul> : <p className="text-xs text-muted-foreground">Sem preparações.</p>}
             </div>

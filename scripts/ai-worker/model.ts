@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaContentBlockParam, BetaMessage, BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { WorkerConfig } from "./config";
-import { buildParams, type ModelRequest } from "./params";
+import { buildParams, buildVerifierParams, type ModelRequest, type VerifierRequest } from "./params";
 import type { CallUsage } from "./types";
 
 export { baseMaxTokens, buildParams, isCvKind, type ModelRequest } from "./params";
@@ -27,6 +27,8 @@ export type ModelReply = {
 };
 export interface ModelClient {
   run(req: ModelRequest): Promise<ModelReply>;
+  /** Round 9 · the second-pass verifier (Claude Haiku 5.5). Optional: without it the worker submits "skipped". */
+  verify?(req: VerifierRequest): Promise<ModelReply>;
 }
 
 type RawUsage = { model?: string | null; input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
@@ -84,6 +86,10 @@ export function anthropicClient(cfg: WorkerConfig): ModelClient {
   return {
     async run(req) {
       const message = await client.beta.messages.stream(buildParams(cfg, req)).finalMessage();
+      return { message, json: jsonOf(message), calls: usageOf(message) };
+    },
+    async verify(req) {
+      const message = await client.beta.messages.stream(buildVerifierParams(cfg, req)).finalMessage();
       return { message, json: jsonOf(message), calls: usageOf(message) };
     },
   };

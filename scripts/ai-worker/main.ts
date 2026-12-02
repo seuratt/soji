@@ -25,7 +25,7 @@ async function main() {
   }
   const log = (l: string) => console.log(`[ai-worker] ${new Date().toISOString()} ${l}`);
   log(`starting: ${describeConfig(cfg)}`);
-  const deps = { api: httpApi(cfg.baseUrl, cfg.agentKey), model: anthropicClient(cfg), batch: cfg.batch, pollBusyMs: cfg.pollBusyMs, pollIdleMs: cfg.pollIdleMs, log, maxTokens: (k: Parameters<typeof baseMaxTokens>[1]) => baseMaxTokens(cfg, k) };
+  const deps = { api: httpApi(cfg.baseUrl, cfg.agentKey), model: anthropicClient(cfg), batch: cfg.batch, pollBusyMs: cfg.pollBusyMs, pollIdleMs: cfg.pollIdleMs, log, verifier: cfg.verifier, maxTokens: (k: Parameters<typeof baseMaxTokens>[1]) => baseMaxTokens(cfg, k) };
   const stop = new AbortController();
   for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => stop.abort());
   try {

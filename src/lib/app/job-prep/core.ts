@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { INJECTION_RE, numbersIn } from "@/lib/cv/validate";
+import { INJECTION_RE, numbersIn, stripTimeExpressions } from "@/lib/cv/validate";
 import type { CvDoc } from "@/lib/cv/render";
 import { CHANGES_MAX, cvChangeSchema, KNOWN_TOOLS, TECH_SHAPE, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
 import { CURATED_TOOLS, foldText, LEADERSHIP_WORDS, normalizeFacts, PRAISE_WORDS, wordsIn } from "@/lib/app/cv-ai/create-facts";
@@ -172,7 +172,7 @@ export function unknownNames(message: string, known: string, allow: string[] = [
   return unsupportedFacts(message, known, allow, { strict: true, message: true });
 }
 export type JobPrepValidation =
-  | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[]; flags: FactFlag[] }
+  | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[]; flags: FactFlag[]; injection: boolean }
   | { ok: false; issues: JobPrepIssue[]; injection: boolean };
 
 const URL_RE = /https?:\/\/\S+|www\.\S+/i;
@@ -215,21 +215,21 @@ export function validateJobPrep(
   // APP-552 · message only: the person keeps their CV exactly as it is, so whatever came back for the CV is ignored (only
   // a sign of instructions in it still blocks the answer); the message gets every check.
   if (opts.messageOnly) {
-    if (out.injectionSuspected) return { ok: false, issues: ["injection"], injection: true };
     const message = out.message.trim();
-    if (INJECTION_RE.test(message)) return { ok: false, issues: ["injection"], injection: true };
+    // Round 9 (owner decision B): injection is a monitoring signal; the fact checks are the guard.
+    const injection = out.injectionSuspected || INJECTION_RE.test(message);
     if (!message) issues.add("message_empty");
     if (URL_RE.test(message)) issues.add("message_link");
     if (PLACEHOLDER_RE.test(message)) issues.add("placeholder");
     const known = new Set([...numbersIn(JSON.stringify(checkSource)), ...numbersIn(jobText)]);
-    if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
+    if (numbersIn(stripTimeExpressions(message)).some((n) => !known.has(n))) issues.add("message_number");
     if (unknownNames(message, knownForNames, opts.allowNames).length) issues.add("message_new_name");
     if (unsupportedClaims(message, claimSource, jobText).length) issues.add("message_claim");
     const mflags = softFactFlags(message, knownForNames, opts.allowNames, { message: true });
     // Round 8 (RF-I2) · the "hard" switch rejects every name still to confirm (organisations and names alike).
     if (opts.softFlags !== "soft" && mflags.length) issues.add("message_new_name");
-    if (issues.size) return { ok: false, issues: [...issues], injection: false };
-    return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [], flags: mflags };
+    if (issues.size) return { ok: false, issues: [...issues], injection };
+    return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [], flags: mflags, injection };
   }
   // A2 + Lead (fix round 1): bullets may be reworded, reordered or left out, never added; no role that had bullets ends with none.
   if (out.bullets.length !== source.experience.length || out.bullets.some((b, i) => (b.length === 0 && (source.experience[i]?.bullets.length ?? 0) > 0) || b.length > (source.experience[i]?.bullets.length ?? 0))) {
@@ -256,25 +256,25 @@ export function validateJobPrep(
   if (changes.some((c) => wordsIn(foldText(c.why), [...LEADERSHIP_WORDS, ...PRAISE_WORDS]).some((w) => !fknown.includes(` ${w} `)))) issues.add("ownership");
   const review = validateCvAiResult({ cv: { ...cv, links: [] }, changes, notes: out.notes, injectionSuspected: out.injectionSuspected }, checkSource, "REVIEW", { allowDrop: true });
   if (!review.ok) {
-    if (review.injection) return { ok: false, issues: ["injection"], injection: true };
     review.issues.forEach((x) => issues.add(x));
   }
   const message = out.message.trim();
-  if (INJECTION_RE.test(message)) return { ok: false, issues: ["injection"], injection: true };
+  // Round 9 (owner decision B): injection is a monitoring signal; the fact checks are the guard.
+  const injection = review.injection || out.injectionSuspected || INJECTION_RE.test(message);
   if (!message) issues.add("message_empty");
   if (URL_RE.test(message)) issues.add("message_link");
   if (PLACEHOLDER_RE.test(message)) issues.add("placeholder");
   const known = new Set([...numbersIn(JSON.stringify(checkSource)), ...numbersIn(jobText)]);
-  if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
+  if (numbersIn(stripTimeExpressions(message)).some((n) => !known.has(n))) issues.add("message_number");
   if (unknownNames(message, knownForNames, opts.allowNames).length) issues.add("message_new_name");
   if (unsupportedClaims(message, claimSource, jobText).length) issues.add("message_claim");
-  if (issues.size) return { ok: false, issues: [...issues], injection: false };
+  if (issues.size) return { ok: false, issues: [...issues], injection };
   // The check ran on the source + facts; the stored CV keeps the real source fields (links included).
   // Round 6 · SOFT flags (accepted; the person confirms them): unknown names in the message and the change reasons.
   const flags = softFactFlags([message, ...changes.map((c) => c.why)].join("\n"), knownForNames, opts.allowNames, { message: true });
   // Round 8 (RF-I2) · the "hard" switch rejects every name still to confirm (organisations and names alike).
-  if (opts.softFlags !== "soft" && flags.length) return { ok: false, issues: ["message_new_name"], injection: false };
-  return { ok: true, cv: review.ok ? { ...review.cv, links: source.links } : cv, message, notes: out.notes, gaps, changes, flags };
+  if (opts.softFlags !== "soft" && flags.length) return { ok: false, issues: ["message_new_name"], injection };
+  return { ok: true, cv: review.ok ? { ...review.cv, links: source.links } : cv, message, notes: out.notes, gaps, changes, flags, injection };
 }
 
 /** Rules the executor (Claude routine today, API worker later) follows. The server checks the blocking ones again. */

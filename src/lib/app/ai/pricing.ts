@@ -7,6 +7,9 @@
  * - Cache writes: 1.25 × the input price for the 5-minute TTL (the only TTL the worker uses), 2 × for the 1-hour TTL.
  *   So Opus 5.5 $5 and Sonnet 5.5 $2.50 per MTok written. Every value can be overridden with AI_PRICE_<MODEL>_<FIELD>
  *   (e.g. AI_PRICE_CLAUDE_OPUS_5_5_CACHE_WRITE=5), so a price change never needs a code change.
+ * - Claude Haiku 5.5 (verifier, round 9): input $0.10, output $0.50 (owner's figures). Cache read and write follow the
+ *   same ratios as the other 5.5 models (read 0.05 × input = $0.005, write 1.25 × input = $0.125): an assumption, to be
+ *   confirmed against the claude-api skill; override with AI_PRICE_CLAUDE_HAIKU_5_5_* without a code change.
  * Fallback re-runs (`fallbacks: "default"`) bill at the fallback model's own rates; the worker records the model that ran.
  */
 export type ModelPrice = { input: number; output: number; cacheRead: number; cacheWrite: number };
@@ -14,6 +17,7 @@ export type ModelPrice = { input: number; output: number; cacheRead: number; cac
 export const AI_PRICES: Record<string, ModelPrice> = {
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.005, cacheWrite: 0.125 },
   // Possible server-side fallback targets: recorded at their own list prices.
   "claude-opus-5": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   "claude-sonnet-5": { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },

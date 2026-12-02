@@ -24,6 +24,9 @@ export type WorkerConfig = {
   batch: number;
   /** Server-side refusal fallbacks (`fallbacks: "default"` + beta header). AI_FALLBACKS=off turns them off. */
   fallbacks: boolean;
+  /** Round 9 · second-pass verifier (Claude Haiku 5.5) after the deterministic checks pass. AI_VERIFIER=off turns it off. */
+  verifier: boolean;
+  verifierModel: string;
 };
 
 export class ConfigError extends Error {}
@@ -50,4 +53,4 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
 
 /** Safe summary for the start-up log: never the keys. */
 export const describeConfig = (c: WorkerConfig) =>
-  `base=${c.baseUrl} models=${c.models.cv}/${c.models.text} effort=${JSON.stringify(c.effort)} poll=${c.pollBusyMs}/${c.pollIdleMs}ms batch=${c.batch} fallbacks=${c.fallbacks ? "default" : "off"}`;
+  `base=${c.baseUrl} models=${c.models.cv}/${c.models.text} effort=${JSON.stringify(c.effort)} poll=${c.pollBusyMs}/${c.pollIdleMs}ms batch=${c.batch} fallbacks=${c.fallbacks ? "default" : "off"} verifier=${c.verifier ? c.verifierModel : "off"}`;

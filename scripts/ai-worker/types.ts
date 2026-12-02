@@ -70,7 +70,14 @@ export type CallUsage = {
 };
 
 /** Server answer to a result: 200 ok; 422 with `retry` true = ask again now with `issues`; anything else = done. */
-export type ResultReply = { status: number; ok: boolean; issues?: string[]; retry?: boolean };
+export type ResultReply = { status: number; ok: boolean; issues?: string[]; retry?: boolean; reasons?: string[] };
+/** Round 9 · the server's deterministic checks only (no change to the item); 200 carries the verifier's input. */
+export type PrecheckReply = { status: number; ok: boolean; issues?: string[]; verifierInput?: { kind: string; source: string; output: string } };
+/** Round 9 · the verifier's verdict, sent with the result. */
+export type Verification =
+  | { status: "ok"; model?: string; unsupported: { text: string; category: string; reason: string }[] }
+  | { status: "error"; reason?: string }
+  | { status: "skipped" };
 /** Server answer to a failure: with `again`, `retry` true = the server counted the attempt and kept the lease (go on now). */
 export type FailReply = { status: number; retry?: boolean; state?: string };
 /** How a failure is reported: `again` = this attempt produced nothing usable, may I try once more now? (the server decides);

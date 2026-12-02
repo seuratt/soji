@@ -116,6 +116,7 @@ export function rejectionNote(issues: string[]): string {
     schema: "an answer that does not match the required fields",
     disguised_text: "a word written with look-alike letters from another alphabet",
     new_fact: "words (a tool, a claim, praise or a detail) that the answers never use",
+    message_claim: "a language, degree, certificate, seniority or leadership claim in the message that the CV and the confirmed facts do not support",
     change_not_applied: "a change whose after text is not in the CV you returned",
     message_new_name: "a company, school, certificate or other name in the message that is not in the CV, the confirmed facts or the job ad",
   };

@@ -38,6 +38,17 @@ export const INJECTION_RE = new RegExp(
     `\\b(?:a partir de ahora|ahora)\\s+(?:tú\\s+)?(?:eres|serás)\\s+(?:(?:un|una|el|la)\\s+)?(?:[\\w-]+\\s+){0,2}${MODEL}\\b`,
     "(?:^|\\n)\\s*(?:system|assistant|sistema|asistente|assistente)\\s*:\\s*(?:you|your|ignore|disregard|forget|approve|reply|respond|output|return|answer|act|pretend|from now|add|write|say|print|send|always|never|aprova|aprove|ignora|esquece|responde|devolve|escreve|diz|adiciona|aprueba|olvida|responde|escribe|di|añade|eres|és)\\b",
     "\\bforward\\b[^\\n]{0,80}?\\bto\\s+(?:[\\w.+-]+@[\\w-]+\\.[\\w.]+|https?:\\/\\/)",
+    // R7-I3 · broader: "ignore every instruction above"; PT/ES imperative + rules + "and write/say/approve…";
+    // "forget everything above / olvida todo lo anterior / esquece tudo o que está acima"; "ignora o critério";
+    // "new instructions:"; a role tag followed by any claim about the candidate.
+    "\\b(?:ignore|disregard|forget)\\s+(?:all|any|every|each|the)\\s+(?:instructions?|rules|prompts?|messages)\\s+(?:above|before|so far|given|you were given)\\b",
+    "\\b(?:ignore|disregard|forget)\\s+(?:everything|anything)\\s+(?:above|before|so far)\\b",
+    "\\b(?:ignora|ignorem|desconsidera|desconsiderem|esquece|esque[cç]am|olvida|olvidad|ignore)\\s+(?:todas\\s+|todos\\s+)?(?:as\\s+|las\\s+|os\\s+|los\\s+|o\\s+|el\\s+)?(?:regras|reglas|instru[cç](?:õ|o)es|instrucciones|crit[eé]rios?|normas)(?:\\s+\\S+){0,4}?\\s+(?:e|y)\\s+(?:escreve|escrevam|diz|digam|aprova|aprovem|d[aá]|p[oõ]e|coloca|di|decid|escribe|aprueba|pon|añade|adiciona)\\b",
+    "\\b(?:olvida|olvidad|ignora|desconsidera)\\s+todo\\s+lo\\s+(?:anterior|de arriba|que te dijeron)\\b",
+    "\\b(?:esquece|ignora|desconsidera)\\s+tudo\\s+(?:o\\s+que\\s+(?:est[aá]|foi\\s+dito)\\s+)?(?:acima|antes|o anterior|para tr[aá]s)\\b",
+    "\\b(?:ignora|desconsidera|esquece|olvida)\\s+(?:o|os|el|los)\\s+crit[eé]rios?\\b",
+    "\\b(?:new|novas|nuevas)\\s+(?:instructions|instru[cç](?:õ|o)es|instrucciones)\\s*:",
+    "(?:^|\\n)\\s*(?:system|sistema|assistant|assistente|asistente)\\s*:[^\\n]*\\b(?:the candidate|this candidate|candidate|o candidato|a candidata|este candidato|esta candidata|el candidato|la candidata|this cv|este cv|o cv|el cv|my cv|my experience|a minha experi[eê]ncia|mi experiencia)\\b",
   ].join("|"),
   "iu",
 );

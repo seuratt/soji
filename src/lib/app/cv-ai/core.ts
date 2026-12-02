@@ -4,7 +4,8 @@ import { lisbonDay } from "@/lib/app/weekly/core";
 import { INJECTION_RE, MARKER_RE, MAX_RESULT_BYTES, nameInSource, numbersIn, quoteInSource, sourceIndex } from "@/lib/cv/validate";
 import { ASSIST_VERB, LEAD_VERB } from "@/lib/cv/evidence";
 import { countPIIIn, redactPIIIn } from "@/lib/cv/pii";
-import { stem, KNOWN_TOOLS, TECH_SHAPE, CERT_WORDS, DEGREE_WORDS, FLUENCY_WORDS, foldText, hasMixedScript, LANGUAGE_WORDS, LEADERSHIP_WORDS, normalizeFacts, NUMBER_WORDS, PRAISE_WORDS, QUANTITY_PHRASES, SENIORITY_WORDS, wordsIn } from "./create-facts";
+import { KNOWN_TOOLS, TECH_SHAPE, CERT_WORDS, DEGREE_WORDS, FLUENCY_WORDS, foldText, hasMixedScript, normalizeFacts, NUMBER_WORDS, PRAISE_WORDS, QUANTITY_PHRASES, SENIORITY_WORDS, wordsIn } from "./create-facts";
+import { languagesIn, unsupportedCredentialsAndSeniority, unsupportedLanguages, unsupportedLeadership } from "./claims";
 import { softFactFlags, strictUnsupportedOrgs, strictUnsupportedSkills, type FactFlag } from "./fact-mentions";
 import { CV_DOC_LOCALES, type CvDoc, type CvDocLocale } from "@/lib/cv/render";
 
@@ -318,8 +319,6 @@ function nameNotShortened(name: string, hay: string): boolean {
   }
   return false;
 }
-/** Words that claim leading, managing or seniority (EN/PT/ES). They may appear in a created CV only if the answers use them. */
-const LEADERSHIP = /\b(led|lead|leading|leader|managed|manager|managing|manages|senior|sr|head|director|chief|principal|supervised|supervisor|oversaw|liderou|liderei|liderar|lider|líder|liderança|gerente|geriu|gerir|chefe|chefiou|diretor|diretora|director|directora|sénior|lideró|dirigió|jefe|jefa|gestionó|supervisó)\b/giu;
 export { KNOWN_TOOLS, TECH_SHAPE };
 
 /**
@@ -327,7 +326,7 @@ export { KNOWN_TOOLS, TECH_SHAPE };
  * companies and schools whole and exact, titles, dates, degrees, languages and levels, certifications, every skill or tool
  * named anywhere in the CV, numbers, and no leading/managing/seniority words the answers never use.
  */
-export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers): CvCreateValidation {
+export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers, opts: { softFlags?: "hard" | "soft" } = {}): CvCreateValidation {
   const issues = new Set<CvAiIssue>();
   const fail = (injection = false): CvCreateValidation => ({ ok: false, issues: [...issues], injection });
   if (Buffer.byteLength(JSON.stringify(raw ?? null)) > MAX_RESULT_BYTES) return issues.add("size"), fail();
@@ -341,6 +340,7 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   const src = normalizeFacts(answersText(input));
   const fsrc = foldText(src);
   const prose = [cv.headline, cv.summary, ...cv.experience.flatMap((e) => e.bullets)].join("\n");
+  const proseAll = [prose, ...cv.experience.map((e) => e.title)].join("\n");
   const fprose = foldText([prose, ...cv.experience.map((e) => e.title)].join("\n"));
   const outText = [docText(cv), ...r.questions, ...r.notes].join("\n");
   if (r.injectionSuspected || INJECTION_RE.test(normalizeFacts(outText))) return issues.add("injection"), fail(true);
@@ -385,7 +385,10 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
     for (const c of cv.certifications) if (!phraseIn(c, src)) issues.add("facts_changed");
   }
   // R2-I1: languages, fluency, degrees, certifications and awards written in the prose need the answers too.
-  if (unsupported([...LANGUAGE_WORDS, ...FLUENCY_WORDS, ...DEGREE_WORDS, ...CERT_WORDS])) issues.add("facts_changed");
+  if (unsupported([...FLUENCY_WORDS, ...DEGREE_WORDS, ...CERT_WORDS])) issues.add("facts_changed");
+  // R7 · languages through one multilingual table: a language skill claim needs the same language in the answers.
+  const srcLangs = languagesIn(src);
+  if (unsupportedLanguages(proseAll, src).length || [...languagesIn(proseAll)].some((id) => !srcLangs.has(id))) issues.add("facts_changed");
   if (cv.skills.some((k) => !phraseIn(k, src))) issues.add("new_skill");
   // Round 4 (Lead: facts, not words) · tools and skills (tool-shaped tokens, the tools dictionary, ESCO labels in any of
   // their languages) and organisations (known list or organisation-shaped) named in the headline, summary or bullets
@@ -394,16 +397,11 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   // Round 5 (strict, as for messages): context rule, capitalised candidates, generic skill phrases too.
   if (strictUnsupportedSkills(prose, src).length) issues.add("new_skill");
   if (strictUnsupportedOrgs(proseWithTitles, src).length) issues.add("employer_changed");
-  // Leading, managing and seniority (synonyms EN/PT/ES); seniority titles only in the headline and job titles.
-  // R5-M1 · the same verb in any tense counts as in the answers ("I manage inboxes" → "Managed inboxes").
-  // Role nouns ("manager", "coordenador") never license the verb ("managed", "coordenei").
-  const ROLE_NOUN = /^(?:manager|managers|management|gerente|supervisor|supervisora|coordinator|coordenador|coordenadora|coordinador|coordinadora|director|diretor|diretora|directora|leader|lead|lider|chefe|jefe|jefa|head|boss)$/;
-  const srcStems = new Set(fsrc.trim().split(" ").filter((w) => !ROLE_NOUN.test(w)).map(stem));
-  const sameVerb = (w: string) => w.split(" ").every((x) => srcStems.has(stem(x)));
-  const claims = (t: string) => new Set([...t.matchAll(LEADERSHIP)].map((m) => fold(m[0])));
-  const known = claims(src);
-  if ([...claims([prose, ...cv.experience.map((e) => e.title)].join("\n"))].some((w) => !known.has(w) && !sameVerb(w))) issues.add("ownership");
-  if (wordsIn(fprose, LEADERSHIP_WORDS).some((w) => !fsrc.includes(` ${w} `) && !sameVerb(w))) issues.add("ownership");
+  // Seniority titles only in the headline and job titles (below); leadership by claim (verb + people object).
+  // R7-I2 · leadership = a verb of leading with a PEOPLE object ("Ran a team of 5"), or a leadership phrase ("in charge
+  // of", "team lead"); "Ran the analysers", "Led walking tours" are not. Supported by the same verb in any tense.
+  if (unsupportedLeadership(proseAll, src).length) issues.add("ownership");
+  if (unsupportedCredentialsAndSeniority(prose, src).seniority.length) issues.add("ownership");
   const fTitles = foldText([cv.headline, ...cv.experience.map((e) => e.title)].join("\n"));
   if (wordsIn(fTitles, SENIORITY_WORDS).some((w) => !fsrc.includes(` ${w} `))) issues.add("ownership");
   // Numbers: digits (any script, after normalising) and number/quantity words.
@@ -421,7 +419,10 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   if (placeholders.some((p) => !src.includes(p)) || (outText.match(MARKER_RE) ?? []).length) issues.add("placeholder");
   if (!cv.experience.length && !cv.summary.trim()) issues.add("missing_text");
   // Round 6 (Lead: hard vs soft) · unknown capitalised names and names after a bare preposition are SOFT flags.
-  return issues.size ? fail() : { ok: true, cv: original, result: r, flags: softFactFlags(proseWithTitles, src) };
+  const flags = softFactFlags(proseWithTitles, src);
+  // R7-I4 · until the UI shows soft flags, an unknown organisation is HARD.
+  if (opts.softFlags !== "soft" && flags.some((f) => f.reason === "unknown_org")) issues.add("employer_changed");
+  return issues.size ? fail() : { ok: true, cv: original, result: r, flags };
 }
 
 function deepMapStrings<T>(v: T, f: (s: string) => string): T {

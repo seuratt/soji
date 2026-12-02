@@ -4,6 +4,7 @@ import type { CvDoc } from "@/lib/cv/render";
 import { CHANGES_MAX, cvChangeSchema, KNOWN_TOOLS, TECH_SHAPE, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
 import { CURATED_TOOLS, foldText, LEADERSHIP_WORDS, normalizeFacts, PRAISE_WORDS, wordsIn } from "@/lib/app/cv-ai/create-facts";
 import { stringsIn } from "@/lib/cv/pii";
+import { unsupportedCredentialsAndSeniority, unsupportedLanguages, unsupportedLeadership } from "@/lib/app/cv-ai/claims";
 import { softFactFlags, unsupportedFacts, type FactFlag } from "@/lib/app/cv-ai/fact-mentions";
 
 /**
@@ -122,7 +123,18 @@ export function mergeJobPrep(source: CvDoc, out: JobPrepOutput): CvDoc {
   };
 }
 
-export type JobPrepIssue = CvAiIssue | "bullets_shape" | "message_empty" | "message_link" | "message_number" | "message_long" | "message_new_name";
+export type JobPrepIssue = CvAiIssue | "bullets_shape" | "message_empty" | "message_link" | "message_number" | "message_long" | "message_new_name" | "message_claim";
+
+/**
+ * R7-I1 · HARD claim checks on the message, the letter and the change reasons, like the CREATE text: languages (one
+ * multilingual table; a skill claim needs the same language in the CV or facts), degrees and certifications, seniority
+ * (the role's own title in the ad may name it), leadership (a verb of leading with a people object, any tense).
+ */
+export function unsupportedClaims(text: string, cvAndFacts: string, jobText: string): string[] {
+  const adTitle = jobText.split(/\n|·/)[0] ?? "";
+  const cs = unsupportedCredentialsAndSeniority(text, cvAndFacts, { seniorityAllowed: adTitle });
+  return [...unsupportedLanguages(text, cvAndFacts), ...cs.credentials, ...cs.seniority, ...unsupportedLeadership(text, cvAndFacts)];
+}
 
 /** APP-557 (A3) · a fact the person confirmed for one gap ("Sim" + where they used it). */
 export type GapFact = { requirement: string; where: string };
@@ -181,6 +193,8 @@ export function validateJobPrep(
     facts?: string | GapFact[];
     /** Round 4 · names that are always fine in the message (the person's first name for the sign-off). */
     allowNames?: string[];
+    /** R7-I4 · "hard" (default): unknown organisations after a preposition reject; "soft": they become flags. */
+    softFlags?: "hard" | "soft";
   } = {},
 ): JobPrepValidation {
   const parsed = jobPrepOutputSchema.safeParse(raw);
@@ -191,6 +205,8 @@ export function validateJobPrep(
   const checkSource: CvDoc = facts ? { ...source, summary: [source.summary, facts].filter(Boolean).join("\n") } : source;
   // I5 · names in the message must be in the CV, the facts or the ad.
   const knownForNames = [...stringsIn({ ...checkSource, links: [] }), jobText].join("\n");
+  // R7-I1 · claims (languages, degrees, seniority, leadership) only from the CV and the confirmed facts.
+  const claimSource = stringsIn({ ...checkSource, links: [] }).join("\n");
   const gaps = out.gaps ?? [];
   const issues = new Set<JobPrepIssue>();
   // The short message keeps its old bound; only a cover letter may be longer (APP-556).
@@ -208,8 +224,11 @@ export function validateJobPrep(
     const known = new Set([...numbersIn(JSON.stringify(checkSource)), ...numbersIn(jobText)]);
     if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
     if (unknownNames(message, knownForNames, opts.allowNames).length) issues.add("message_new_name");
+    if (unsupportedClaims(message, claimSource, jobText).length) issues.add("message_claim");
+    const mflags = softFactFlags(message, knownForNames, opts.allowNames);
+    if (opts.softFlags !== "soft" && mflags.some((f) => f.reason === "unknown_org")) issues.add("message_new_name");
     if (issues.size) return { ok: false, issues: [...issues], injection: false };
-    return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [], flags: softFactFlags(message, knownForNames, opts.allowNames) };
+    return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [], flags: mflags };
   }
   // A2 + Lead (fix round 1): bullets may be reworded, reordered or left out, never added; no role that had bullets ends with none.
   if (out.bullets.length !== source.experience.length || out.bullets.some((b, i) => (b.length === 0 && (source.experience[i]?.bullets.length ?? 0) > 0) || b.length > (source.experience[i]?.bullets.length ?? 0))) {
@@ -247,10 +266,13 @@ export function validateJobPrep(
   const known = new Set([...numbersIn(JSON.stringify(checkSource)), ...numbersIn(jobText)]);
   if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
   if (unknownNames(message, knownForNames, opts.allowNames).length) issues.add("message_new_name");
+  if (unsupportedClaims(message, claimSource, jobText).length) issues.add("message_claim");
   if (issues.size) return { ok: false, issues: [...issues], injection: false };
   // The check ran on the source + facts; the stored CV keeps the real source fields (links included).
   // Round 6 · SOFT flags (accepted; the person confirms them): unknown names in the message and the change reasons.
   const flags = softFactFlags([message, ...changes.map((c) => c.why)].join("\n"), knownForNames, opts.allowNames);
+  // R7-I4 · until the UI shows soft flags, an unknown organisation is HARD.
+  if (opts.softFlags !== "soft" && flags.some((f) => f.reason === "unknown_org")) return { ok: false, issues: ["message_new_name"], injection: false };
   return { ok: true, cv: review.ok ? { ...review.cv, links: source.links } : cv, message, notes: out.notes, gaps, changes, flags };
 }
 

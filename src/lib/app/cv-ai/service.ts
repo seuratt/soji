@@ -234,7 +234,7 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
   // Checked against what the model saw: the CV with contact data removed (round 2).
   const owner = await appDb().academyLearner.findUnique({ where: { id: row.accountId }, select: { name: true } });
   const seen = { ...docForAgent(srcDoc.data as CvDoc, [owner?.name]), links: (srcDoc.data as CvDoc).links };
-  const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!) : validateCvAiResult(raw, seen, row.kind as AiKind);
+  const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!, { softFlags: (await getAppSettings()).aiSoftFlagsMode }) : validateCvAiResult(raw, seen, row.kind as AiKind);
   if (!checked.ok) {
     if (checked.injection) {
       // Same CV, same instructions: retrying would not help. The owner looks at it; the person's quota is not spent.

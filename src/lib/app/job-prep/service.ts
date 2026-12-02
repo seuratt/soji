@@ -317,7 +317,10 @@ export async function storeJobPrepResult(
   const source = { ...docForAgent(parsed.data as CvDoc, [acc.name]), links: (parsed.data as CvDoc).links };
   const kind = prepKind(row.kind);
   const messageOnly = keepsCv(kind);
-  const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER" });
+  // R7-M1 · the person's own name (first and last) is always fine in the sign-off; R7-I4 · soft flags mode (default hard).
+  const allowNames = (acc.name ?? "").split(/\s+/).filter((p) => p.length >= 2);
+  const { aiSoftFlagsMode } = await getAppSettings();
+  const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER", allowNames, softFlags: aiSoftFlagsMode });
   if (!v.ok) {
     if (v.injection) {
       await sendOwnerAlert("[SOJI App] Job prep: possible instructions in a CV or ad", `Job prep ${id} (account ${row.accountId}, role ${row.jobRef}) was rejected: instructions inside the CV or the ad. Nothing was saved.`).catch(() => undefined);

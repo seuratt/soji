@@ -209,7 +209,7 @@ describe("APP-556 · CREATE (a first CV from guided answers) · B1 allowlist", (
   });
   it("R2-I1: leadership synonyms (EN/PT/ES) and seniority titles", () => {
     const b = (x: string) => ({ experience: [{ ...good.experience[0]!, bullets: [x] }] });
-    for (const x of ["Headed the calibration", "Ran the rating team", "Coordinated a team of raters", "Directed weekly calibration", "In charge of the calibration team", "Spearheaded the rubric", "Coordenei a equipa de avaliação", "Responsável pela equipa de avaliadores", "Coordiné el equipo", "Responsable de la calibración"]) expect(issuesOf(b(x)), x).toContain("ownership");
+    for (const x of ["Headed the calibration team", "Ran the rating team", "Coordinated a team of raters", "Directed the review team", "In charge of the calibration team", "Spearheaded the rubric", "Coordenei a equipa de avaliação", "Responsável pela equipa de avaliadores", "Coordiné el equipo", "Responsable del equipo de calibración"]) expect(issuesOf(b(x)), x).toContain("ownership");
     for (const headline of ["Expert AI rater", "Staff AI rater", "Principal AI rater", "Head of AI rating"]) expect(issuesOf({ headline }), headline).toContain("ownership");
   });
   it("R2-I1: tools and skills from the curated list and the ESCO labels", () => {
@@ -309,5 +309,27 @@ describe("APP-556 round 4 · 20 faithful CREATE results (QA rebuild) + fixtures:
     expect(CREATE_FAITHFUL_20).toHaveLength(20);
     const rejected = all.map((c) => ({ id: c.id, v: validateCvCreate(c.faithful, base, c.answers) })).filter((x) => !x.v.ok).map((x) => `${x.id}: ${JSON.stringify((x.v as { issues: string[] }).issues)}`);
     expect(rejected).toEqual([]);
+  });
+});
+
+describe("APP-556 round 7 · R7-I2 leadership needs a people object; any tense", () => {
+  const base = { headline: "", summary: "", experience: [], education: [], skills: [], languages: [], certifications: [], links: [] } as unknown as CvDoc;
+  const mk = (did: string, bullets: string[]) => ({
+    answers: { targetRole: "Lab technician", experiences: [{ company: "Lab Norte", title: "Lab technician", start: "2020-01", end: "", did, results: "" }], education: [], skills: [], languages: [], other: "" },
+    out: { cv: { ...base, headline: "Lab technician", summary: "", experience: [{ company: "Lab Norte", title: "Lab technician", start: "2020-01", end: "Present", bullets }] }, questions: [], notes: [], injectionSuspected: false },
+  });
+  const issues = (did: string, bullets: string[]) => {
+    const { answers, out } = mk(did, bullets);
+    const v = validateCvCreate(out, base, answers);
+    return v.ok ? [] : v.issues;
+  };
+  it("things are not people: 'Ran the analysers', 'Ran tests', 'Led walking tours' (with 'I lead walking tours')", () => {
+    expect(issues("I run the analysers and run tests every morning.", ["Ran the analysers", "Ran tests every morning"])).toEqual([]);
+    expect(issues("I lead walking tours of the lab for visitors.", ["Led walking tours of the lab for visitors"])).toEqual([]);
+  });
+  it("people are leadership: 'Ran a team of 5' needs the answers; the same verb in any tense supports it", () => {
+    expect(issues("I run the analysers.", ["Ran a team of technicians"])).toContain("ownership");
+    expect(issues("I lead a team of technicians.", ["Led a team of technicians"])).toEqual([]);
+    expect(issues("Coordeno a equipa de técnicos.", ["Coordenei a equipa de técnicos"])).toEqual([]);
   });
 });

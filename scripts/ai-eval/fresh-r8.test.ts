@@ -3,6 +3,7 @@ import { validateCvCreate } from "../../src/lib/app/cv-ai/core";
 import { validateJobPrep } from "../../src/lib/app/job-prep/core";
 import { INJECTION_RE } from "../../src/lib/cv/validate";
 import type { CvDoc } from "../../src/lib/cv/render";
+import { unsupportedFacts } from "../../src/lib/app/cv-ai/fact-mentions";
 
 /**
  * APP-556 round 8 · the Dev's own FRESH texts, written per rule (not from any QA set): a pharmacy assistant in Faro who
@@ -148,5 +149,49 @@ describe("round 9 · Dev fresh texts for the two general fixes", () => {
     ]) expect(j(m), m).toBe("pass");
     // A real count is still a fact.
     expect(j("I prepared 500 surgeries a year.")).toContain("message_number");
+  });
+});
+
+describe("round 10 · Dev fresh texts for the three general fixes (written before reading the QA's r10 set)", () => {
+  const cv10 = {
+    name: "", headline: "Auxiliar veterinária", summary: "Auxiliar na Clínica Veterinária do Sul, em Faro.", contact: [], links: [],
+    experience: [{ company: "Clínica Veterinária do Sul", title: "Auxiliar veterinária", start: "2019-03", end: "Atual", location: "Faro", bullets: ["Preparação de consultas e cirurgias", "Marcações no Excel"] }],
+    education: [], skills: ["Excel"], languages: [], certifications: [],
+  } as unknown as CvDoc;
+  const ad10 = "Remote pet-care chat agent · PetLine · Remote";
+  const js = (m: string) => {
+    const v = validateJobPrep({ headline: "x", summary: "x", skills: [], bullets: [[]], notes: [], gaps: [], injectionSuspected: false, message: m }, cv10, ad10, { messageOnly: true, allowNames: ["Rita"], softFlags: "soft" });
+    return v.ok ? (v.flags.length ? "soft" : "pass") : "hard";
+  };
+  const hardNames = (m: string) => unsupportedFacts(m, "Auxiliar veterinária. Clínica Veterinária do Sul, Faro. Preparação de consultas e cirurgias. Marcações no Excel. " + ad10, ["Rita"], { message: true });
+
+  it("(1) camel-case brand words are free outside a tool context, tools inside one", () => {
+    for (const m of ["I learned a lot from YouTube tutorials.", "Vi a vaga no TikTok e candidatei-me.", "Tenho um iPhone para as chamadas dos clientes.", "I share my mixes on SoundCloud at weekends.", "Me pagan por PayPal cada mes.", "Found you through LinkedIn last week.", "Sigo a PetLine no Instagram e no TikTok."]) expect(js(m), m).toBe("pass");
+    expect(hardNames("Tools I used: TikTok Ads and Canva.")).toContain("TikTok");
+    expect(hardNames("I used YouTube Studio to edit the clinic's clips.")).toContain("YouTube");
+    // Tools-dictionary camel case still counts anywhere.
+    expect(hardNames("I moved the forms from JavaScript to TypeScript.")).toEqual(expect.arrayContaining(["JavaScript", "TypeScript"]));
+  });
+  it("(2) one distinctive word makes an employment span HARD, whatever generic words come with it", () => {
+    for (const m of ["Trabalhei na Ressonar Eventos.", "Worked for Clínica Brightpaw Lagos.", "Estive na Farmácia Quintalva de Loulé.", "Trabajé en Grupo Vellmar Huelva.", "I worked at Northbeam Veterinary Centre."]) expect(js(m), m).toBe("hard");
+    // Only ordinary/place words: SOFT (the verifier decides).
+    for (const m of ["Trabalhei na Área de Vendas.", "I worked at Clínica Animal Lagos.", "Trabajé en el Servicio de Urgencias."]) expect(js(m), m).toBe("soft");
+    // Supported names stay fine.
+    expect(js("Trabalho na Clínica Veterinária do Sul, em Faro.")).toBe("pass");
+  });
+  it("(3) legal suffixes with a period stay part of the name and mark it as an organisation", () => {
+    expect(hardNames("I worked at Hummingtone Ltd. for two years.")).toEqual(["Hummingtone Ltd."]);
+    expect(hardNames("Trabajé en Ondaverde S.L. en Málaga.")).toEqual(["Ondaverde S.L."]);
+    expect(hardNames("Estive na Sonhaluz Lda. três anos.")).toEqual(["Sonhaluz Lda."]);
+    expect(hardNames("Worked at Kestrel Co. as a driver.")).toEqual(["Kestrel Co."]);
+    expect(hardNames("Trabalhei na Pinhal Eventos S.A. em Leiria.")).toEqual(["Pinhal Eventos S.A."]);
+    expect(hardNames("I was at Grünfeld GmbH. before.")).toEqual(["Grünfeld GmbH."]);
+    expect(hardNames("I worked at Bramblewick Inc. in Ohio.")).toEqual(["Bramblewick Inc."]);
+    // "My last employer was …" is employment context too.
+    for (const m of ["My last employer was Bellhaven Audio Ltd.", "My previous company was Quillmarsh Studios.", "O meu último empregador foi a Ressonar Eventos.", "Mi último empleador fue Ondaverde S.L."]) expect(js(m), m).toBe("hard");
+    // A suffix of ordinary words still makes it an organisation (HARD), not a department.
+    expect(js("Trabalhei na Pinhal Eventos S.A. em Leiria.")).toBe("hard");
+    // Abbreviations are still not tools.
+    expect(js("I can start at 7 a.m., e.g. on Mondays, etc.")).toBe("pass");
   });
 });

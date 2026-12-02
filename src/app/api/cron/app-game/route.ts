@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
  *   close earlier weeks' leagues (frozen standings, tiers move) and place this week's members. Idempotent and resumable.
  * - Anonymous comparison (only with `gamification_peers` on): Monday from 03:00 Lisbon, rebuild the k ≥ 20 snapshot.
  * - Invites (only with `gamification_invites` and billing on): daily at 04:00 Lisbon, decide pending and deferred invites.
- * ?task=league|peers|invites forces one step (tests, manual runs). No-op while the app is off.
+ * - Renewal-date extensions left PENDING > 1 h (billing on): daily at 04:00, re-driven or made VOID (APP-555).
+ * ?task=league|peers|invites|extensions forces one step (tests, manual runs). No-op while the app is off.
  */
 async function handle(req: Request) {
   if (!cronSecretOk(req.headers.get("x-cron-secret"), process.env.CRON_SECRET)) return new NextResponse(null, { status: 404 });
@@ -27,6 +28,11 @@ async function handle(req: Request) {
   if (s.gamificationPeers && (task === "peers" || (!task && weekday === 1 && hour >= 3))) out.peers = await computePeerStats(now);
   // Invites (switch + billing): pending ones whose activity arrived, deferred ones whose running grant ended. Daily, 04:00.
   if (s.gamificationInvites && s.billingEnabled && (task === "invites" || (!task && hour === 4))) out.invites = await processReferrals(now, { stripe: getAppStripe(), settings: s });
+  // APP-555 r3 · renewal-date extensions left PENDING for more than an hour: re-driven or made VOID. Daily, 04:00 (billing on).
+  if (s.billingEnabled && (task === "extensions" || (!task && hour === 4))) {
+    const { reconcilePendingExtensions } = await import("@/lib/app/extension-reconcile");
+    out.extensions = await reconcilePendingExtensions(getAppStripe() as unknown as import("@/lib/app/subscription-extensions").ExtStripe | null, now);
+  }
   return NextResponse.json({ ok: true, ...out });
 }
 

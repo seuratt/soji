@@ -396,13 +396,13 @@ export type StripeSubs = {
  * retry after Stripe accepted the write replays the same request instead of adding the days twice.
  * `renewalTargetAt` keeps the date written, for reference only (labels read the ledger).
  */
-export async function extendRenewal(stripe: StripeSubs, subId: string, days: number, refId: string) {
+export async function extendRenewal(stripe: StripeSubs, subId: string, days: number, refId: string, now = new Date()) {
   const ref = await appDb().proReferral.findUnique({ where: { id: refId }, select: { accountId: true } });
   if (!ref) throw new Error("invite not found");
   const { addExtension } = await import("../subscription-extensions");
   const out = await addExtension(stripe as unknown as import("../subscription-extensions").ExtStripe, { id: subId, accountId: ref.accountId }, {
     kind: "INVITE", ref: refId, seconds: () => days * 86_400,
-  });
+  }, now);
   await appDb().proReferral.update({ where: { id: refId }, data: { renewalTargetAt: new Date(out.target * 1000) } });
 }
 

@@ -328,7 +328,8 @@ export async function extensionInfoFor(accounts: { id: string; email: string; su
   ]);
   for (const a of accounts) {
     const removed = rows.some((r) => r.accountId === a.id || (!r.accountId && r.email === a.email.trim().toLowerCase()));
-    const ext = (ledger.get(a.id) ?? []).filter((r) => !a.subscriptionId || (r as { subscriptionId?: string }).subscriptionId === a.subscriptionId);
+    // Round 3: labels and MRR count only extensions Stripe confirmed (APPLIED); PENDING and VOID never show.
+    const ext = (ledger.get(a.id) ?? []).filter((r) => (r.status ?? "APPLIED") === "APPLIED" && (!a.subscriptionId || (r as { subscriptionId?: string }).subscriptionId === a.subscriptionId));
     if (!ext.length && !removed) continue;
     const end = a.periodEnd ? Math.floor(a.periodEnd.getTime() / 1000) : null;
     const c = end ? cycleOf(end, ext) : { paidEnd: null as number | null, active: [] as typeof ext };

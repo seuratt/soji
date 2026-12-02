@@ -59,7 +59,14 @@ function fakeStripe(paidEnd: number) {
     return structuredClone(sub);
   };
   const client = { subscriptions: { retrieve, update }, coupons: { retrieve: async () => null } };
-  return { sub, calls, client, failNext: (n = 1) => (fail = n), failAfterNext: (n = 1) => (failAfter = n) };
+  /** A normal renewal: the extension ran out, the next period was paid (30 days here), status back to active. */
+  const renew = () => {
+    const end = Math.max(sub.trial_end ?? 0, sub.items.data[0].current_period_end);
+    Object.assign(sub, { trial_end: null, status: "active" });
+    sub.items.data[0].current_period_end = end + 30 * DAY;
+    return end + 30 * DAY;
+  };
+  return { sub, calls, client, renew, failNext: (n = 1) => (fail = n), failAfterNext: (n = 1) => (failAfter = n) };
 }
 
 describe.skipIf(!enabled)("Founder free month × invite days (APP-555 r3)", () => {
@@ -200,7 +207,8 @@ describe.skipIf(!enabled)("Founder free month × invite days (APP-555 r3)", () =
     expect(x.f.sub.trial_end).toBe(P + 7 * DAY);
     await x.push(ref.id);
     expect(x.f.sub.trial_end).toBe(P + 7 * DAY);
-    expect(x.f.calls.filter((c) => c.key?.startsWith("soji-ext-") && !c.key.includes("repair")).map((c) => c.replay)).toEqual([false, true]);
+    // The retry finds Stripe already at the derived date: nothing is sent twice.
+    expect(x.f.calls.filter((c) => c.key?.startsWith("soji-ext-"))).toHaveLength(1);
     const y = await founder("lost-bonus", P);
     y.f.failAfterNext();
     await expect(y.applyBonus()).rejects.toThrow("lost answer");
@@ -241,5 +249,71 @@ describe.skipIf(!enabled)("Founder free month × invite days (APP-555 r3)", () =
     await deleteAccountData(x.acc.id);
     expect(await prisma.subscriptionExtension.count({ where: { accountId: x.acc.id } })).toBe(0);
     expect(await prisma.subscriptionLock.count({ where: { subscriptionId: x.f.sub.id } })).toBe(0);
+  });
+
+  it("R3-I1: removing the free month while an invite is pushed, 10 times: always paid + 7 days, bonus removed, cancel_at with it", async () => {
+    for (let n = 0; n < 10; n++) {
+      const x = await founder(`rm-race${n}`, P);
+      await x.applyBonus();
+      x.f.sub.cancel_at_period_end = true;
+      const ref = await x.invite();
+      await Promise.all([x.revoke(inMonth1), x.push(ref.id)]);
+      expect([x.f.sub.trial_end, x.f.sub.cancel_at], `round ${n}`).toEqual([P + 7 * DAY, P + 7 * DAY]);
+      const rows = await prisma.subscriptionExtension.findMany({ where: { subscriptionId: x.f.sub.id }, orderBy: { kind: "asc" } });
+      expect(rows.map((r) => [r.kind, !!r.removedAt, r.status, r.paidEnd.getTime() / 1000])).toEqual([["BONUS", true, "APPLIED", P], ["INVITE", false, "APPLIED", P]]);
+    }
+  });
+
+  it("R3-I2: invite push fails before Stripe, Stripe renews, the daily retry adds the days after the new paid end (never earlier)", async () => {
+    const x = await founder("stale", P);
+    const ref = await x.invite();
+    x.f.failNext();
+    await expect(x.push(ref.id)).rejects.toThrow("stripe down");
+    const newPaidEnd = x.f.renew();
+    await x.push(ref.id);
+    expect(x.f.sub.trial_end).toBe(newPaidEnd + 7 * DAY);
+    const row = await prisma.subscriptionExtension.findUniqueOrThrow({ where: { kind_ref: { kind: "INVITE", ref: ref.id } } });
+    expect([row.paidEnd.getTime() / 1000, row.status]).toEqual([newPaidEnd, "APPLIED"]);
+  });
+
+  it("hard guard: an addition never moves the date earlier than the current end", async () => {
+    const x = await founder("guard", P);
+    await x.applyBonus();
+    // Something already put the renewal far later (e.g. support): the invite is recorded but the date never goes back.
+    x.f.sub.trial_end = P + 200 * DAY;
+    x.f.sub.items.data[0].current_period_end = P + 200 * DAY;
+    await x.push((await x.invite()).id);
+    expect(x.f.sub.trial_end).toBe(P + 200 * DAY);
+  });
+
+  it("daily reconcile: a PENDING row older than 1 h is re-driven; an unresolvable one becomes VOID; labels count only APPLIED", async () => {
+    const { reconcilePendingExtensions } = await import("./extension-reconcile");
+    const x = await founder("reconcile", P);
+    const ok = await x.invite();
+    x.f.failNext();
+    await expect(x.push(ok.id)).rejects.toThrow("stripe down");
+    await prisma.proReferral.update({ where: { id: ok.id }, data: { status: "DEFERRED", reason: "stripe_error" } });
+    // While PENDING it counts for the date but never for labels or MRR.
+    expect((await x.info())?.inviteDays ?? 0).toBe(0);
+    const gone = await x.invite();
+    x.f.failNext();
+    await expect(x.push(gone.id)).rejects.toThrow("stripe down");
+    await prisma.proReferral.update({ where: { id: gone.id }, data: { status: "REJECTED", reason: "inactive" } });
+    // Not old enough yet: nothing happens.
+    expect(await reconcilePendingExtensions(x.f.client as never, new Date())).toMatchObject({ checked: 0 });
+    const later = new Date(Date.now() + 2 * 3_600_000);
+    expect(await reconcilePendingExtensions(x.f.client as never, later)).toMatchObject({ checked: 2, applied: 1, voided: 1, failed: 0 });
+    expect(x.f.sub.trial_end).toBe(P + 7 * DAY);
+    const rows = await prisma.subscriptionExtension.findMany({ where: { subscriptionId: x.f.sub.id }, orderBy: { appliedAt: "asc" } });
+    expect(rows.map((r) => [r.ref, r.status])).toEqual([[ok.id, "APPLIED"], [gone.id, "VOID"]]);
+    expect(await prisma.proReferral.findUniqueOrThrow({ where: { id: ok.id } })).toMatchObject({ status: "REWARDED", reason: "renewal", days: 7 });
+    expect((await x.info())?.inviteDays).toBe(7);
+    // A canceled subscription: its PENDING row becomes VOID.
+    const y = await founder("reconcile-dead", P);
+    const r2 = await y.invite();
+    y.f.failNext();
+    await expect(y.push(r2.id)).rejects.toThrow("stripe down");
+    y.f.sub.status = "canceled";
+    expect(await reconcilePendingExtensions(y.f.client as never, later)).toMatchObject({ voided: 1 });
   });
 });

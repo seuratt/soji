@@ -99,7 +99,7 @@ export function ProgressScreen({ game, locale, links, phase2 }: { game: GameData
           <Section title={c.week.title}>
             <WeekGoal game={game} locale={locale} />
           </Section>
-          {phase2 && <LeagueSection league={phase2.league} locale={locale} />}
+          {phase2 && <LeagueSection league={phase2.league} locale={locale} qualityThisWeek={game.week.done} />}
           {phase2?.peers && <PeerCard peers={phase2.peers} locale={locale} />}
           <Section title={c.progress.level}>
             <LevelMeter

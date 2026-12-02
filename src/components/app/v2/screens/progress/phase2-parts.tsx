@@ -22,7 +22,7 @@ import type { InviteView, LeagueView, PeerView } from "@/lib/app/gamification/ph
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
 const num = (n: number, locale: string) => new Intl.NumberFormat(locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : "pt-PT", { maximumFractionDigits: 1 }).format(n);
 
-export function LeagueSection({ league, locale }: { league: LeagueView; locale: string }) {
+export function LeagueSection({ league, locale, qualityThisWeek = 0 }: { league: LeagueView; locale: string; qualityThisWeek?: number }) {
   const c = GAME2_COPY[appLocale(locale)].league;
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
@@ -60,11 +60,16 @@ export function LeagueSection({ league, locale }: { league: LeagueView; locale: 
         </Button>
       }
     >
+      <details className="v2-game-rules v2-league-how">
+        <summary className="v2-meta">{c.howLabel}</summary>
+        <p className="v2-meta">{c.how}</p>
+      </details>
       {league.pending ? (
         <p className="v2-body">{c.pending}</p>
       ) : (
         <>
           {league.meRank != null && <p className="v2-body v2-league-you">{fill(c.you, { rank: fill(c.place, { rank: league.meRank }), xp: league.meXp })}</p>}
+          {league.meXp === 0 && qualityThisWeek > 0 && <p className="v2-meta v2-league-hint">{c.hint}</p>}
           <LeagueTable
             caption={c.caption}
             cols={c.cols}

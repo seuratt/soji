@@ -12,8 +12,8 @@ export function Game2Demo() {
     <div className="v2-body" style={{ maxWidth: 760 }}>
       <Section title="Liga" meta="LeagueTable">
         <LeagueTable
-          caption="Liga desta semana, por XP de qualidade"
-          cols={{ rank: "Posição", who: "Pessoa", xp: "XP de qualidade" }}
+          caption="Liga desta semana, por XP da liga"
+          cols={{ rank: "Posição", who: "Pessoa", xp: "XP da liga" }}
           meLabel="Tu"
           pausedLabel="Em pausa"
           rows={[

@@ -68,7 +68,7 @@ export async function syncSubscription(sub: Stripe.Subscription, confirmedChecko
   if (!(await recordSubscriptionState(acc.id, sub as unknown as SubShape, sourceAt))) return true;
   const before = asPlan(acc.plan);
   const end = periodEnd(sub as unknown as Parameters<typeof periodEnd>[0]);
-  const after = planFromSubscription({ status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: end });
+  const after = planFromSubscription({ status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: end, cancel_at: sub.cancel_at });
   const until = end ? new Date(end * 1000) : null;
   // Pro+ (spec 2026-11-18 §10): the tier follows the subscription's price.
   const { plusPriceId } = await import("./plus");

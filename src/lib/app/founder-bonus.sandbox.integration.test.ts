@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { MailMessage } from "@/lib/mail/transactional";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -14,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: (f: unknown) => f }));
 vi.mock("@/lib/mail/transactional", () => ({
   providerFromEnv: () => "dev",
-  sendTransactional: vi.fn(async (_m: MailMessage) => ({ ok: true, provider: "dev", id: "local" })),
+  sendTransactional: vi.fn(async () => ({ ok: true, provider: "dev", id: "local" })),
 }));
 
 const key = process.env.STRIPE_SECRET_KEY ?? "";
@@ -221,5 +220,69 @@ describe.skipIf(!runIt)("Founder free month in the Stripe sandbox (APP-555)", ()
     console.info("[APP-555] switch in the free month: amount_due", change.amount_due);
     expect(change.amount_due).toBeGreaterThan(17_000);
     expect(change.amount_due).toBeLessThanOrEqual(19_000);
+  }, 300_000);
+
+  it("I1: cancel in month 1 (as from the portal) → the bonus is removed and access ends at the paid date", async () => {
+    await mode("extend");
+    const { acc, row } = await founder("cancel-m1");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    const paidUntil = sub.items.data[0]!.current_period_end;
+    await sync.handleAppInvoice(first, true, new Date());
+    expect((await stripe.subscriptions.retrieve(sub.id)).trial_end).toBe(bonus.addMonth(paidUntil));
+    await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
+    const changed = await bonus.revokeFounderBonus(await stripe.subscriptions.retrieve(sub.id), stripe, "cancel");
+    expect(changed).not.toBeNull();
+    await sync.syncSubscription(changed!);
+    const after = await stripe.subscriptions.retrieve(sub.id);
+    expect(after.trial_end).toBe(paidUntil);
+    expect(after.items.data[0]!.current_period_end).toBe(paidUntil);
+    expect(after.cancel_at_period_end || after.cancel_at === paidUntil).toBe(true);
+    expect(after.metadata.founderBonus).toBe("removed");
+    const a = await prisma.academyLearner.findUniqueOrThrow({ where: { id: acc.id } });
+    expect(a.plan).toBe("CANCELED_UNTIL_END");
+    expect(a.currentPeriodEnd?.getTime()).toBe(paidUntil * 1000);
+    // Repeating the webhook changes nothing more.
+    expect(await bonus.revokeFounderBonus(after, stripe, "cancel")).toBeNull();
+  }, 120_000);
+
+  it("I1: refund in month 1 without cancelling → the bonus is removed, the 2nd month is charged at the paid date", async () => {
+    await mode("extend");
+    const { acc, row } = await founder("refund-m1");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    const paidUntil = sub.items.data[0]!.current_period_end;
+    await sync.handleAppInvoice(first, true, new Date());
+    const payments = await stripe.invoicePayments.list({ invoice: first.id! });
+    const pi = payments.data[0]?.payment.payment_intent;
+    const piId = typeof pi === "string" ? pi : pi!.id;
+    await stripe.refunds.create({ payment_intent: piId });
+    const changed = await bonus.revokeFounderBonusOnRefund(piId, stripe);
+    expect(changed).not.toBeNull();
+    const after = await stripe.subscriptions.retrieve(sub.id);
+    expect(after.trial_end).toBe(paidUntil);
+    expect(after.metadata.founderBonusRemoved).toBe("refund");
+    const next = await nextInvoice(sub.id);
+    expect(next.amount_due).toBe(1900);
+    expect(next.period_start ?? 0).toBeLessThanOrEqual(paidUntil + 60);
+  }, 120_000);
+
+  it("I1: cancel during the free month (test clock) → nothing removed, access ends at the end of the free month", async () => {
+    await mode("extend");
+    const clock = await stripe.testHelpers.testClocks.create({ frozen_time: Math.floor(Date.now() / 1000), name: `soji555-free-${run}` });
+    cleanup.push(() => stripe.testHelpers.testClocks.del(clock.id));
+    const { acc, row } = await founder("cancel-free");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month", clock.id);
+    const paidUntil = sub.items.data[0]!.current_period_end;
+    await sync.handleAppInvoice(first, true, new Date());
+    const freeEnd = bonus.addMonth(paidUntil);
+    const target = paidUntil + 3 * DAY;
+    await stripe.testHelpers.testClocks.advance(clock.id, { frozen_time: target });
+    for (let i = 0; i < 60 && (await stripe.testHelpers.testClocks.retrieve(clock.id)).status !== "ready"; i++) await new Promise((r) => setTimeout(r, 2000));
+    await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
+    const cur = await stripe.subscriptions.retrieve(sub.id);
+    expect(await bonus.revokeFounderBonus(cur, stripe, "cancel", new Date(target * 1000))).toBeNull();
+    expect(cur.trial_end).toBe(freeEnd);
+    expect(cur.status).toBe("trialing");
+    const charged = (await stripe.invoices.list({ subscription: sub.id, limit: 10 })).data.filter((i) => i.amount_paid > 0);
+    expect(charged).toHaveLength(1); // only the 1st month
   }, 300_000);
 });

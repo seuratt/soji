@@ -269,7 +269,9 @@ it.skipIf(process.env.SOJI_MONTHLY_MYSQL_TEST !== "1")(
           await prisma.weeklyMatchItem.count({
             where: { weeklyMatchId: { in: weeks } },
           }),
-        ).toBe(i === 0 ? 0 : 1);
+          // Since df87ea8 (canApply, Pedro's rule "misto", 25/11) a role without reviewed platform rules is "ok" with notes, so
+          // week 0 already gets its one trial material; later weeks keep the same single allowance (still 1 in total).
+        ).toBe(1);
       }
       expect(
         await prisma.proApplication.findUnique({ where: { id: draft.id } }),

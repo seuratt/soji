@@ -112,7 +112,7 @@ export async function restoreFounderSeat(fd: FormData) {
 
 /**
  * APP-555 "Juntar pendentes" (D1–D3), step 1: dry run. Lists the unconfirmed founder-list rows by group and flags the e-mails that
- * look wrong. The MX lookup runs here, and only on the production server (productionResolver); nothing on the list changes.
+ * look wrong. The MX lookup runs here, and only on a server with FOUNDER_MX_CHECK=1 (productionResolver); nothing on the list changes.
  */
 export async function previewFounderMerge() {
   const access = await requireAppAdmin("accounts:manage");

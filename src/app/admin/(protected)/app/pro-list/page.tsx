@@ -27,6 +27,7 @@ const restoreMessages = {
 } as const;
 
 const flagLabel: Record<MergeFlag, string> = {
+  link_valid: "E-mail link still valid (link ainda válido)",
   format: "Invalid format",
   typo: "Domain looks mistyped",
   duplicate: "Likely duplicate",
@@ -117,7 +118,7 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
               <p className="text-sm">
                 Preview of {preview.at.slice(0, 16).replace("T", " ")} UTC by {preview.by}: {preview.rows.length} pending · {preview.rows.filter((r) => r.group === 1 && !r.flags.length).length} to group 1 ·{" "}
                 {preview.rows.filter((r) => r.group === 2 && !r.flags.length).length} to group 2 · {preview.rows.length - previewClean.length} left out.{" "}
-                {preview.mxChecked ? "MX checked now." : "MX not checked (only the production server looks domains up)."} Valid for 30 minutes.
+                {preview.mxChecked ? "MX checked now." : "MX not checked (only a server with FOUNDER_MX_CHECK=1 looks domains up)."} Valid for 30 minutes.
               </p>
               {canMerge ? (
                 <form action={applyFounderMerge} className="flex flex-wrap items-center gap-3">
@@ -144,7 +145,7 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
                     header: "Check",
                     cell: (r) =>
                       r.flags.length ? (
-                        <span className="flex flex-wrap gap-1">{r.flags.map((f) => <StatusPill key={f} tone="danger">{flagLabel[f]}</StatusPill>)}</span>
+                        <span className="flex flex-wrap gap-1">{r.flags.map((f) => <StatusPill key={f} tone={f === "link_valid" ? "neutral" : "danger"}>{flagLabel[f]}</StatusPill>)}</span>
                       ) : (
                         <StatusPill tone="success">Clean</StatusPill>
                       ),

@@ -134,9 +134,12 @@ export async function startCheckout(interval: "month" | "year"): Promise<{ ok: t
 
     const metadata = { kind: "app", accountId: account.id, group: String(group.wave ?? "normal"), regional: group.regional ? "1" : "0", checkoutRef: ref, founderSeatId: group.reservationId ?? "none" };
     // APP-555 (D4/D5): group-1 founders read on the pay page that the 2nd month is on us (or that the year lasts 13 months).
-    const [{ bonusPromised }, { founderRowFor }, { FOUNDER_COPY }] = await Promise.all([import("@/lib/app/founder-bonus"), import("@/lib/pro/waitlist"), import("@/lib/app/copy-founder")]);
+    const [{ bonusPromised, bonusDeadlineText }, { founderRowFor }, { FOUNDER_COPY, fillFounder }] = await Promise.all([import("@/lib/app/founder-bonus"), import("@/lib/pro/waitlist"), import("@/lib/app/copy-founder")]);
     const row = group.wave === 1 && group.reservationId ? await founderRowFor(account) : null;
-    const bonusText = row?.id === group.reservationId && bonusPromised(row) ? FOUNDER_COPY[l].bonus[interval === "year" ? "checkoutYear" : "checkoutMonth"] : null;
+    const fb = FOUNDER_COPY[l].bonus;
+    const bonusText = row?.id === group.reservationId && bonusPromised(row, account)
+      ? fillFounder(fb[interval === "year" ? "checkoutYear" : "checkoutMonth"], { deadline: bonusDeadlineText(account, l, account.timezone, fb.deadlineGeneric) })
+      : null;
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       ...(hold.customer ? { customer: hold.customer } : { customer_email: account.email }),

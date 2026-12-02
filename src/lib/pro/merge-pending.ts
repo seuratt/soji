@@ -2,15 +2,15 @@ import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { honoursGroup1 } from "./black-friday";
 import { placeNext, WAITLIST_TX, withWaitlistLock } from "./waitlist";
-import { normalizeEmail } from "./waves";
+import { normalizeEmail, tokenExpired } from "./waves";
 
 /**
  * "Juntar pendentes" (APP-555, decisions D1–D3 of 01/12): the founder-list rows that never confirmed their e-mail get a seat by an
  * admin action instead of the e-mail link. First a dry run (who goes to group 1 or 2, which e-mails look wrong), then the admin
  * confirms and only the clean rows are placed, under the same lock as a normal confirmation, marked confirmedBy = "admin-bf".
  *
- * The MX lookup is the only network call. It runs when the admin presses "Preview" in production; anywhere else (local, tests,
- * scripts) the domains are reported as "not checked" unless a resolver is passed in (tests pass a fake one).
+ * The MX lookup is the only network call. It runs when the admin presses "Preview" on a server with FOUNDER_MX_CHECK=1 (production);
+ * anywhere else (local, tests, scripts) the domains are reported as "not checked" unless a resolver is passed in (tests: a fake).
  */
 
 export const ADMIN_BF = "admin-bf";
@@ -18,9 +18,9 @@ export const ADMIN_BF = "admin-bf";
 export const MERGE_PREVIEW_KEY = "founder_merge_preview";
 export const PREVIEW_TTL_MS = 30 * 60_000;
 
-export type MergeFlag = "format" | "typo" | "duplicate" | "no_mx" | "mx_unknown";
+export type MergeFlag = "link_valid" | "format" | "typo" | "duplicate" | "no_mx" | "mx_unknown";
 export type MxState = "ok" | "none" | "unknown" | "skipped";
-export type PendingRow = { id: string; email: string; consentAt: Date; createdAt: Date };
+export type PendingRow = { id: string; email: string; consentAt: Date; createdAt: Date; tokenAt?: Date };
 export type PlanRow = { id: string; group: 1 | 2; flags: MergeFlag[]; mx: MxState };
 export type MergePreview = { at: string; by: string; mxChecked: boolean; rows: PlanRow[] };
 
@@ -56,14 +56,16 @@ export const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 
  * Pure classification. `pending` are unconfirmed rows; `others` every other list e-mail (confirmed ones included).
  * Two pending rows for the same mailbox: the earliest sign-up stays, the later one is flagged as a duplicate.
  */
-export function classifyPending(pending: PendingRow[], others: string[], mx: Map<string, MxState>): PlanRow[] {
+export function classifyPending(pending: PendingRow[], others: string[], mx: Map<string, MxState>, now = new Date()): PlanRow[] {
   const taken = new Set(others.map(canonicalEmail));
   const seen = new Set<string>();
   const ordered = [...pending].sort((a, b) => a.consentAt.getTime() - b.consentAt.getTime() || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
   return ordered.map((r) => {
     const flags: MergeFlag[] = [];
-    const clean = normalizeEmail(r.email);
-    if (!clean || clean !== r.email) flags.push("format");
+    // Fix round 1 (M2): a confirmation link still valid (< 72 h) is left alone, so the person confirms it themselves.
+    if (r.tokenAt && !tokenExpired(r.tokenAt, now)) flags.push("link_valid");
+    // M9: only an address that cannot be one is "format"; case alone is not (the duplicate check compares lower-cased).
+    if (!normalizeEmail(r.email)) flags.push("format");
     const domain = domainOf(r.email);
     if (looksLikeTypo(domain)) flags.push("typo");
     const canon = canonicalEmail(r.email);
@@ -111,15 +113,18 @@ async function dnsResolver(domain: string) {
   return promises.resolveMx(domain);
 }
 
-/** DNS is used only by the production server; everywhere else the MX column says "not checked". */
-export const productionResolver = (): MxResolver | null => (process.env.NODE_ENV === "production" ? dnsResolver : null);
+/**
+ * DNS is used only where FOUNDER_MX_CHECK=1 is set (the production server, fix round 1 M7: not NODE_ENV, so a local
+ * `next start` never looks domains up); everywhere else the MX column says "not checked".
+ */
+export const productionResolver = (): MxResolver | null => (process.env.FOUNDER_MX_CHECK === "1" ? dnsResolver : null);
 
 /** Builds the dry run (no write to the list) and keeps it for the confirm step. */
 export async function previewMerge(adminEmail: string, resolve: MxResolver | null, now = new Date()): Promise<MergePreview> {
-  const rows = await appDb().proWaitlist.findMany({ where: { confirmedAt: null }, select: { id: true, email: true, consentAt: true, createdAt: true }, take: 2000 });
+  const rows = await appDb().proWaitlist.findMany({ where: { confirmedAt: null }, select: { id: true, email: true, consentAt: true, createdAt: true, tokenAt: true }, take: 2000 });
   const others = await appDb().proWaitlist.findMany({ where: { confirmedAt: { not: null } }, select: { email: true }, take: 5000 });
   const mx = resolve ? await checkMx(rows.map((r) => domainOf(r.email)).filter(Boolean), resolve) : new Map<string, MxState>();
-  const preview: MergePreview = { at: now.toISOString(), by: adminEmail.slice(0, 191), mxChecked: !!resolve, rows: classifyPending(rows, others.map((o) => o.email), mx) };
+  const preview: MergePreview = { at: now.toISOString(), by: adminEmail.slice(0, 191), mxChecked: !!resolve, rows: classifyPending(rows, others.map((o) => o.email), mx, now) };
   const value = JSON.stringify(preview);
   await prisma.appSetting.upsert({ where: { key: MERGE_PREVIEW_KEY }, create: { key: MERGE_PREVIEW_KEY, value }, update: { value } });
   return preview;
@@ -155,11 +160,11 @@ export async function applyMerge(previewAt: string, audit: AuditFn, now = new Da
   const result = await appDb().$transaction(
     (tx) =>
       withWaitlistLock(tx, async () => {
-        const rows = await tx.proWaitlist.findMany({ where: { id: { in: clean } }, select: { id: true, email: true, consentAt: true, createdAt: true, confirmedAt: true } });
+        const rows = await tx.proWaitlist.findMany({ where: { id: { in: clean } }, select: { id: true, email: true, consentAt: true, createdAt: true, tokenAt: true, confirmedAt: true } });
         const open = rows.filter((r) => !r.confirmedAt);
         // Recheck what needs no network (format, duplicates against rows confirmed since the preview).
         const others = await tx.proWaitlist.findMany({ where: { confirmedAt: { not: null } }, select: { email: true }, take: 5000 });
-        const again = classifyPending(open, others.map((o) => o.email), new Map());
+        const again = classifyPending(open, others.map((o) => o.email), new Map(), now);
         const ok = new Set(again.filter((r) => r.flags.length === 0).map((r) => r.id));
         const ordered = open.filter((r) => ok.has(r.id)).sort((a, b) => a.consentAt.getTime() - b.consentAt.getTime() || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
         const counts = { group1: 0, group2: 0, launchList: 0 };

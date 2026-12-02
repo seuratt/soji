@@ -50,10 +50,12 @@ export function viewWhere(view: SubscriptionView, now: Date): Prisma.BillingStat
 }
 
 /** Monthly equivalent of live subscriptions per currency (yearly / 12). Definition shown next to the number. */
-function monthlyEquivalent(rows: { cadence: string | null; amountCents: number | null; currency: string | null; status: string | null }[]) {
+function monthlyEquivalent(rows: { cadence: string | null; amountCents: number | null; currency: string | null; status: string | null; freeMonth?: boolean }[]) {
   const sums = new Map<string, number>();
   for (const r of rows) {
     if (!r.currency || r.amountCents == null || !r.status || !["active", "trialing"].includes(r.status)) continue;
+    // APP-555 (M5): a founder in the free month pays 0 € this month.
+    if (r.freeMonth) continue;
     const monthly = r.cadence === "YEARLY" ? r.amountCents / 12 : r.cadence === "MONTHLY" ? r.amountCents : null;
     if (monthly != null) sums.set(r.currency, (sums.get(r.currency) ?? 0) + monthly);
   }
@@ -71,8 +73,14 @@ export async function readAppSubscriptions(params: SubscriptionsParams) {
     db.billingState.count({ where }),
     db.billingState.findMany({ where, orderBy: [{ syncedAt: "desc" }, { accountId: "asc" }], skip: (filters.page - 1) * PAGE, take: PAGE }),
     Promise.all((Object.keys(subscriptionViews) as SubscriptionView[]).map(async (v) => [v, await db.billingState.count({ where: viewWhere(v, now) })] as const)),
-    db.billingState.findMany({ where: { status: { in: LIVE } }, select: { cadence: true, amountCents: true, currency: true, status: true } }),
+    db.billingState.findMany({ where: { status: { in: LIVE } }, select: { accountId: true, cadence: true, amountCents: true, currency: true, status: true } }),
   ]);
+  // APP-555 (M5): founder free month. Only "trialing" rows can be in it (the App never uses Stripe trials otherwise).
+  const trialingIds = [...new Set([...live, ...page].filter((r) => r.status === "trialing").map((r) => r.accountId))];
+  const trialingAccounts = trialingIds.length ? await db.academyLearner.findMany({ where: { id: { in: trialingIds } }, select: { id: true, email: true } }) : [];
+  const { bonusPaidUntilFor, bonusPhase } = await import("@/lib/app/founder-bonus");
+  const paidUntil = await bonusPaidUntilFor(trialingAccounts);
+  const phaseOf = (r: { accountId: string; status: string | null }) => bonusPhase(r.status, paidUntil.get(r.accountId), now);
   const accounts = new Map((await db.academyLearner.findMany({
     where: { id: { in: page.map((r) => r.accountId) }, deletedAt: null },
     select: { id: true, name: true, email: true, plan: true, trialEndsAt: true, trialUsedAt: true, currentPeriodEnd: true, cvChecksMonth: true, cvChecksUsed: true, proGrantEndsAt: true, tier: true },
@@ -82,13 +90,13 @@ export async function readAppSubscriptions(params: SubscriptionsParams) {
   return {
     filters, total, pages: Math.max(1, Math.ceil(total / PAGE)),
     counts: Object.fromEntries(counts) as Record<SubscriptionView, number>,
-    monthlyEquivalent: monthlyEquivalent(live),
+    monthlyEquivalent: monthlyEquivalent(live.map((r) => ({ ...r, freeMonth: phaseOf(r) === "free" }))),
     canManage,
     rows: page.flatMap((r) => {
       const a = accounts.get(r.accountId);
       if (!a) return [];
       const ent = getEntitlement(a, now);
-      return [{ ...r, account: { id: a.id, name: a.name, email: a.email }, access: { plan: ent.plan, paid: ent.paid, granted: ent.granted, plus: ent.plus } }];
+      return [{ ...r, founderBonus: phaseOf(r), account: { id: a.id, name: a.name, email: a.email }, access: { plan: ent.plan, paid: ent.paid, granted: ent.granted, plus: ent.plus } }];
     }),
   };
 }

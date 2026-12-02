@@ -34,8 +34,10 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
   let audit: typeof import("@/lib/admin/app-audit");
 
   const seat = (k: string) => prisma.proWaitlist.findUniqueOrThrow({ where: { email: email(k) } });
-  const pending = (k: string, consentAt: Date) =>
-    prisma.proWaitlist.create({ data: { email: email(k), locale: "pt", tokenHash: randomUUID().replace(/-/g, "").padEnd(64, "0"), tokenAt: consentAt, consentAt, createdAt: consentAt } });
+  // Pending rows whose e-mail link has expired (sent more than 72 h ago), unless a fresher tokenAt is given.
+  const OLD_LINK = new Date(BEFORE.getTime() - 5 * 86_400_000);
+  const pending = (k: string, consentAt: Date, tokenAt = OLD_LINK) =>
+    prisma.proWaitlist.create({ data: { email: email(k), locale: "pt", tokenHash: randomUUID().replace(/-/g, "").padEnd(64, "0"), tokenAt, consentAt, createdAt: consentAt } });
 
   beforeAll(async () => {
     const url = new URL(process.env.DATABASE_URL ?? "");
@@ -102,16 +104,18 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
   it("Juntar pendentes: dry run with a fake resolver, then only clean rows are placed, admin-bf, audited, under the lock", async () => {
     await pending("m-ok1", new Date(BEFORE.getTime() - 60_000));
     await pending("m-ok2", BEFORE);
-    await prisma.proWaitlist.create({ data: { email: `app555-typo-${run}@gmial.com`, locale: "pt", tokenHash: `typo${run}`.padEnd(64, "b"), tokenAt: BEFORE, consentAt: BEFORE } });
-    await prisma.proWaitlist.create({ data: { email: `app555-nomx-${run}@nomx.test`, locale: "pt", tokenHash: `nomx${run}`.padEnd(64, "c"), tokenAt: BEFORE, consentAt: BEFORE } });
+    await prisma.proWaitlist.create({ data: { email: `app555-typo-${run}@gmial.com`, locale: "pt", tokenHash: `typo${run}`.padEnd(64, "b"), tokenAt: OLD_LINK, consentAt: BEFORE } });
+    await prisma.proWaitlist.create({ data: { email: `app555-nomx-${run}@nomx.test`, locale: "pt", tokenHash: `nomx${run}`.padEnd(64, "c"), tokenAt: OLD_LINK, consentAt: BEFORE } });
     await pending("m-late", AFTER);
-    await prisma.proWaitlist.create({ data: { email: `app555-late1+again-${run}@example.test`.replace(`+again-${run}`, `-${run}+again`), locale: "en", tokenHash: `dup${run}`.padEnd(64, "d"), tokenAt: AFTER, consentAt: AFTER } });
+    await prisma.proWaitlist.create({ data: { email: `app555-late1+again-${run}@example.test`.replace(`+again-${run}`, `-${run}+again`), locale: "en", tokenHash: `dup${run}`.padEnd(64, "d"), tokenAt: OLD_LINK, consentAt: AFTER } });
+    // A link sent an hour ago is still valid: left for the person to confirm (M2).
+    await pending("m-fresh", BEFORE, new Date(AFTER.getTime() - 3_600_000));
     const looked: string[] = [];
     const resolver = async (d: string) => (looked.push(d), d === "nomx.test" ? [] : [{ exchange: `mx.${d}` }]);
     const preview = await merge.previewMerge("admin@example.test", resolver, AFTER);
     expect(new Set(looked)).toEqual(new Set(["example.test", "gmial.com", "nomx.test"]));
     const flags = Object.fromEntries(await Promise.all(preview.rows.map(async (r) => [(await prisma.proWaitlist.findUniqueOrThrow({ where: { id: r.id } })).email.replace(`-${run}`, ""), r.flags])));
-    expect(flags).toMatchObject({ "app555-m-ok1@example.test": [], "app555-m-ok2@example.test": [], "app555-typo@gmial.com": ["typo"], "app555-nomx@nomx.test": ["no_mx"], "app555-m-late@example.test": [] });
+    expect(flags).toMatchObject({ "app555-m-ok1@example.test": [], "app555-m-ok2@example.test": [], "app555-typo@gmial.com": ["typo"], "app555-nomx@nomx.test": ["no_mx"], "app555-m-late@example.test": [], "app555-m-fresh@example.test": ["link_valid"] });
     expect(Object.entries(flags).find(([k]) => k.includes("+again"))?.[1]).toEqual(["duplicate"]);
     // Nothing changed yet.
     expect((await seat("m-ok1")).confirmedAt).toBeNull();
@@ -123,7 +127,8 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
       merge.applyMerge(preview.at, (tx, summary) => audit.recordAppAdminAudit(tx, null, { targetId: "pro-waitlist", targetType: "FOUNDER_LIST", action: "FOUNDER_MERGE", field: summary, reason: "test" }), now),
       w.confirmToken(secretOf(email("race")), now),
     ]);
-    expect(result).toMatchObject({ state: "applied", group1: 2, group2: 1, launchList: 0, skipped: 3 });
+    expect(result).toMatchObject({ state: "applied", group1: 2, group2: 1, launchList: 0, skipped: 4 });
+    expect((await seat("m-fresh")).confirmedAt).toBeNull();
     expect(raced).toMatchObject({ state: "confirmed", wave: 1 });
     const g1 = await prisma.proWaitlist.findMany({ where: { wave: 1, seat: { gt: 52 } }, orderBy: { seat: "asc" }, select: { email: true, seat: true, confirmedBy: true } });
     expect(g1.map((r) => r.seat)).toEqual([53, 54, 55]);
@@ -132,7 +137,7 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
     expect((await prisma.proWaitlist.findFirstOrThrow({ where: { email: { startsWith: `app555-typo-${run}` } } })).confirmedAt).toBeNull();
     expect((await prisma.proWaitlist.findFirstOrThrow({ where: { email: { startsWith: `app555-nomx-${run}` } } })).confirmedAt).toBeNull();
     const log = await prisma.adminAccessLog.findFirstOrThrow({ where: { accountId: "pro-waitlist", action: "FOUNDER_MERGE" } });
-    expect(log.field).toBe("admin-bf g1=2 g2=1 list=0 skip=3");
+    expect(log.field).toBe("admin-bf g1=2 g2=1 list=0 skip=4");
     // The preview is consumed: confirming it again changes nothing.
     expect(await merge.applyMerge(preview.at, async () => {}, now)).toEqual({ state: "stale" });
     expect(mail.sent.filter((m) => m.to.includes("m-ok"))).toHaveLength(0); // nothing was e-mailed
@@ -149,6 +154,21 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
     expect(gone.forfeitedAt).not.toBeNull();
     expect(gone.seat).toBe(row.seat);
     expect(await w.seatsGiven()).toBe(before);
+  });
+
+  it("'sair' on a paying admin-added row keeps the seat and the e-mail, and only stops list e-mails (M3)", async () => {
+    const row = await seat("m-ok1");
+    await prisma.proWaitlist.update({ where: { id: row.id }, data: { convertedAt: new Date() } });
+    const url = await launch.prepareLeaveLink(row.id);
+    expect(await w.leaveWaitlist(url!.match(/confirm\/([a-f0-9]{64})$/)![1])).toBe(true);
+    const kept = await seat("m-ok1");
+    expect(kept).toMatchObject({ email: email("m-ok1"), forfeitedAt: null, seat: row.seat });
+    expect(kept.listOptOutAt).not.toBeNull();
+    const to = (await launch.launchMailRecipients()).map((r) => r.email);
+    expect(to).not.toContain(email("m-ok1"));
+    expect(to).not.toContain(email("m-ok2")); // released by "não fui eu"
+    expect(to).toContain(email("m-late"));
+    await prisma.proWaitlist.update({ where: { id: row.id }, data: { convertedAt: null, listOptOutAt: null } });
   });
 
   it("idle admin seats: nothing while off or before day 30; then only rows with no App sign-in since launch are released", async () => {
@@ -195,6 +215,8 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
       expect("applied" in out && out.applied).toBe("coupon");
       expect(calls.at(-1)).toMatchObject({ id: `sub_${row.id}`, params: { discounts: [{ coupon: "coupon_fake_test" }] } });
       expect((await seat("f1")).bonusAppliedAt).not.toBeNull();
+      expect((await seat("f1")).bonusPaidUntil?.toISOString()).toBe(new Date(Date.UTC(2027, 0, 10)).toISOString());
+      expect(calls.at(-1)?.params.metadata).toMatchObject({ founderBonus: "month", founderBonusPaidUntil: String(Date.UTC(2027, 0, 10) / 1000) });
       expect(await bonus.applyFounderBonus(inv(), sub(row.id, "month"), stripe, acc)).toEqual({ skip: "already" });
       expect(calls.filter((c) => c.id === `sub_${row.id}`)).toHaveLength(1);
     });

@@ -24,7 +24,7 @@ type Copy = {
   rate: string;
   error: string;
   /** APP-555 (D4/D5): the group-1 Black Friday free month, on the plan page and in Stripe Checkout. */
-  bonus: { plan: string; applied: string; checkoutMonth: string; checkoutYear: string };
+  bonus: { plan: string; applied: string; checkoutMonth: string; checkoutYear: string; deadlineGeneric: string };
   linkMail: { subject: string; body: string; ignore: string; button: string };
   linkPage: { title: string; pending: string; cta: string; linked: string; expired: string; invalid: string; back: string };
 };
@@ -49,10 +49,11 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     rate: "Too many tries. Try again in an hour.",
     error: "Something went wrong. Try again.",
     bonus: {
-      plan: "You saved your seat by 30 November: you pay the 1st month and the 2nd is on us. On the yearly plan, your year lasts 13 months. Applied automatically, no codes.",
+      plan: "Founder group 1: if you subscribe by {deadline}, you pay the 1st month and the 2nd is on us. On the yearly plan, your year lasts 13 months. Applied automatically, no codes. Cancelling or asking for a refund in the 1st month removes it.",
       applied: "Your founder free month is applied.",
-      checkoutMonth: "Founder group 1: you pay the 1st month today and the 2nd is on us. It is applied automatically after this payment.",
-      checkoutYear: "Founder group 1: your year lasts 13 months. You pay the year today and the renewal moves one month later, automatically after this payment.",
+      checkoutMonth: "Founder group 1: because you subscribe by {deadline}, you pay the 1st month today and the 2nd is on us. It is applied automatically after this payment; cancelling or a refund in the 1st month removes it.",
+      checkoutYear: "Founder group 1: because you subscribe by {deadline}, your year lasts 13 months. You pay the year today and the renewal moves one month later, automatically after this payment; cancelling or a refund in the 1st year removes it.",
+      deadlineGeneric: "3 days after your 7-day trial ends",
     },
     linkMail: {
       subject: "Link your SOJI founder seat to your account",
@@ -89,10 +90,11 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     rate: "Demasiadas tentativas. Tenta daqui a uma hora.",
     error: "Algo correu mal. Tenta outra vez.",
     bonus: {
-      plan: "Guardaste o lugar até 30 de novembro: pagas o 1.º mês e o 2.º é por nossa conta. No plano anual, o teu ano dura 13 meses. É aplicado automaticamente, sem códigos.",
+      plan: "Grupo 1 de fundadores: se subscreveres até {deadline}, pagas o 1.º mês e o 2.º é por nossa conta. No plano anual, o teu ano dura 13 meses. É aplicado automaticamente, sem códigos. Cancelar ou pedir reembolso no 1.º mês retira-o.",
       applied: "O teu mês grátis de fundador já está aplicado.",
-      checkoutMonth: "Fundador do grupo 1: pagas hoje o 1.º mês e o 2.º é por nossa conta. É aplicado automaticamente depois deste pagamento.",
-      checkoutYear: "Fundador do grupo 1: o teu ano dura 13 meses. Pagas hoje o ano e a renovação passa um mês para a frente, automaticamente depois deste pagamento.",
+      checkoutMonth: "Grupo 1 de fundadores: como subscreves até {deadline}, pagas hoje o 1.º mês e o 2.º é por nossa conta. É aplicado automaticamente depois deste pagamento; cancelar ou pedir reembolso no 1.º mês retira-o.",
+      checkoutYear: "Grupo 1 de fundadores: como subscreves até {deadline}, o teu ano dura 13 meses. Pagas hoje o ano e a renovação passa um mês para a frente, automaticamente depois deste pagamento; cancelar ou pedir reembolso no 1.º ano retira-o.",
+      deadlineGeneric: "3 dias depois do fim dos teus 7 dias de teste",
     },
     linkMail: {
       subject: "Liga o teu lugar de fundador SOJI à tua conta",
@@ -129,10 +131,11 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     rate: "Demasiados intentos. Prueba dentro de una hora.",
     error: "Algo ha fallado. Inténtalo de nuevo.",
     bonus: {
-      plan: "Reservaste tu plaza hasta el 30 de noviembre: pagas el 1.er mes y el 2.º corre de nuestra cuenta. En el plan anual, tu año dura 13 meses. Se aplica automáticamente, sin códigos.",
+      plan: "Grupo 1 de fundadores: si te suscribes hasta {deadline}, pagas el 1.er mes y el 2.º corre de nuestra cuenta. En el plan anual, tu año dura 13 meses. Se aplica automáticamente, sin códigos. Cancelar o pedir un reembolso en el 1.er mes lo retira.",
       applied: "Tu mes gratis de fundador ya está aplicado.",
-      checkoutMonth: "Fundador del grupo 1: pagas hoy el 1.er mes y el 2.º corre de nuestra cuenta. Se aplica automáticamente después de este pago.",
-      checkoutYear: "Fundador del grupo 1: tu año dura 13 meses. Pagas hoy el año y la renovación se mueve un mes, automáticamente después de este pago.",
+      checkoutMonth: "Grupo 1 de fundadores: como te suscribes hasta {deadline}, pagas hoy el 1.er mes y el 2.º corre de nuestra cuenta. Se aplica automáticamente después de este pago; cancelar o un reembolso en el 1.er mes lo retira.",
+      checkoutYear: "Grupo 1 de fundadores: como te suscribes hasta {deadline}, tu año dura 13 meses. Pagas hoy el año y la renovación se mueve un mes, automáticamente después de este pago; cancelar o un reembolso en el 1.er año lo retira.",
+      deadlineGeneric: "3 días después del fin de tus 7 días de prueba",
     },
     linkMail: {
       subject: "Vincula tu plaza de fundador SOJI a tu cuenta",

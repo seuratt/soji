@@ -77,7 +77,7 @@ export function ConfirmSeat({
     title = k.confirmedTitle;
     body = (
       <>
-        <p className="mt-3 text-lg">{view.wave && view.seat ? fill(view.seat > total ? k.seatHonoured : k.seat, { seat: view.seat, total, price: prices[view.wave] ?? "" }) : k.list}</p>
+        <p className="mt-3 text-lg">{view.wave && view.seat ? fill(view.wave === 1 ? k.seatHonoured : k.seat, { seat: view.seat, total, price: prices[view.wave] ?? "" }) : k.list}</p>
         <p className="mt-3 text-text-muted">{k.next}</p>
         <SampleJobs c={c} token={token} {...sample} />
         <div>{leave}</div>

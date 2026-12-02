@@ -1408,6 +1408,10 @@ model ProWaitlist {
   confirmedBy String? @db.VarChar(16)
   /// APP-555 · when the group-1 Black Friday free month was applied to the Stripe subscription (once per row).
   bonusAppliedAt DateTime?
+  /// APP-555 r1 · end of the first paid period when the free month was applied (the free month runs from here); kept to remove the bonus on an early cancel or refund.
+  bonusPaidUntil DateTime?
+  /// APP-555 r1 · the person left the list but keeps the seat because they pay: no more list e-mails.
+  listOptOutAt DateTime?
   createdAt   DateTime  @default(now())
 
   @@unique([wave, seat])

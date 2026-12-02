@@ -146,9 +146,9 @@ async function sendAlready(row: { id: string; email: string; locale: string; wav
   const m = proCopy(row.locale).mail;
   const price = priceForWave(row.wave);
   const total = PRO_WAVES[(row.wave ?? 1) - 1]?.size ?? PRO_WAVES[0].size;
-  // D1: an honoured group-1 seat can be past 50, so it never reads "seat 63 of 50".
+  // D1: group 1 can pass 50 and is closed, so a group-1 seat never reads "of 50" ("Seat 12 · Group 1").
   const line = row.wave && row.seat
-    ? fill(row.seat > total ? m.alreadySeatHonoured : m.alreadySeat, { seat: row.seat, total, price: eur(price.month, row.locale) })
+    ? fill(row.wave === 1 ? m.alreadySeatHonoured : m.alreadySeat, { seat: row.seat, total, price: eur(price.month, row.locale) })
     : m.alreadyList;
   const paras = [m.hello, line, m.alreadyNext];
   try {
@@ -231,6 +231,12 @@ export async function leaveWaitlist(secret: string) {
   if (!row) return false;
   if (!row.confirmedAt) {
     await appDb().proWaitlist.delete({ where: { id: row.id } });
+    return true;
+  }
+  // APP-555 fix round 1 (M3): someone who pays is an active founder. "Leave" keeps the seat and the e-mail (the price follows the
+  // row) and only stops list e-mails.
+  if (row.convertedAt && !row.forfeitedAt) {
+    await appDb().proWaitlist.update({ where: { id: row.id }, data: { listOptOutAt: row.listOptOutAt ?? new Date() } });
     return true;
   }
   await appDb().proWaitlist.update({

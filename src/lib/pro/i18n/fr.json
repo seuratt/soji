@@ -420,7 +420,7 @@
   "ignore": "Le lien est valable 72 heures. Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail : rien ne se passera.",
   "alreadySubject": "Vous êtes déjà sur la liste SOJI Pro",
   "alreadySeat": "Vous avez déjà la place {seat} sur {total}, à {price} par mois tant que vous restez abonné.",
-  "alreadySeatHonoured": "Vous avez déjà la place {seat} du groupe 1 des fondateurs, à {price} par mois tant que vous restez abonné.",
+  "alreadySeatHonoured": "Vous avez déjà la place {seat} · Groupe 1, à {price} par mois tant que vous restez abonné.",
   "alreadyList": "Vous êtes déjà sur la liste de lancement de SOJI Pro.",
   "alreadyNext": "Nous vous écrirons à l’ouverture de SOJI Pro, avec le lien pour commencer vos 7 jours gratuits."
  },
@@ -431,7 +431,7 @@
   "button": "Confirmer ma place",
   "confirmedTitle": "Votre place est réservée",
   "seat": "Place {seat} sur {total} · {price} par mois tant que vous restez abonné.",
-  "seatHonoured": "Place {seat} du groupe 1 des fondateurs · {price} par mois tant que vous restez abonné.",
+  "seatHonoured": "Place {seat} · Groupe 1 · {price} par mois tant que vous restez abonné.",
   "list": "Les groupes fondateurs sont complets. Vous êtes sur la liste de lancement au prix normal.",
   "next": "Nous vous écrirons à l’ouverture de SOJI Pro, avec le lien pour commencer vos 7 jours gratuits.",
   "expiredTitle": "Ce lien a expiré",

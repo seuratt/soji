@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type Stripe from "stripe";
 import { canonicalEmail, checkMx, classifyPending, looksLikeTypo, type MxState } from "./merge-pending";
-import { addMonth, bonusDecision, bonusPromised, type BonusInput } from "@/lib/app/founder-bonus";
+import { addMonth, revokeFounderBonus, bonusDeadline, bonusDeadlineText, bonusDecision, bonusPhase, bonusPromised, type BonusInput } from "@/lib/app/founder-bonus";
 import { renderLaunchMail, LAUNCH_MAIL } from "./launch-mail";
 import { activeSince } from "./idle-seats";
 import { BF_END, group1Closed, honoursGroup1 } from "./black-friday";
@@ -55,8 +56,16 @@ describe("merge dry run (D2/D3)", () => {
     expect(by.d.flags).toContain("duplicate"); // same Gmail mailbox as a confirmed row
     expect(by.e.flags).toEqual(["no_mx"]);
     expect(by.f.flags).toEqual(["mx_unknown"]);
-    expect(by.g.flags).toContain("format"); // not lower-cased: never stored that way by the form
+    expect(by.g.flags).toEqual(["duplicate"]); // case alone is not "format" (M9); same mailbox as "a", signed up later
     expect(by.h).toMatchObject({ group: 2, flags: [], mx: "ok" });
+  });
+  it("a confirmation link still valid (< 72 h) is left for the person to confirm (M2)", () => {
+    const now = new Date("2026-12-10T12:00:00Z");
+    const fresh = { ...row("fresh", "f@example.test", BEFORE), tokenAt: new Date("2026-12-09T13:00:00Z") };
+    const old = { ...row("old", "o@example.test", BEFORE), tokenAt: new Date("2026-12-07T11:00:00Z") };
+    const plan = classifyPending([fresh, old], [], new Map(), now);
+    expect(plan.find((p) => p.id === "fresh")?.flags).toEqual(["link_valid"]);
+    expect(plan.find((p) => p.id === "old")?.flags).toEqual([]);
   });
   it("two pending rows for one mailbox: the earliest sign-up stays", () => {
     const plan = classifyPending([row("late", "maria+x@example.test", AFTER), row("early", "maria@example.test", BEFORE)], [], new Map());
@@ -117,7 +126,26 @@ describe("free month (D4/D5)", () => {
     expect(bonusDecision({ ...base, cancelAtPeriodEnd: true })).toEqual({ skip: "canceling" });
     expect(bonusDecision({ ...base, status: "canceled" })).toEqual({ skip: "not_active" });
   });
-  it("plan page promise follows the same row rules", () => {
+  it("deadline from the account's own trial dates, whatever the e-mail switch (M8)", () => {
+    const trialEndsAt = new Date("2026-12-14T10:00:00Z");
+    expect(bonusDeadline({ trialEndsAt, founderWindowEndsAt: null })?.toISOString()).toBe("2026-12-17T10:00:00.000Z");
+    expect(bonusDeadline({ trialEndsAt: null, trialUsedAt: new Date("2026-12-07T10:00:00Z"), founderWindowEndsAt: null })?.toISOString()).toBe("2026-12-17T10:00:00.000Z");
+    expect(bonusDeadline({ trialEndsAt, founderWindowEndsAt: new Date("2026-12-18T09:00:00Z") })?.toISOString()).toBe("2026-12-18T09:00:00.000Z");
+    expect(bonusDeadline({ trialEndsAt: null, founderWindowEndsAt: null })).toBeNull();
+    expect(bonusDeadlineText({ trialEndsAt, founderWindowEndsAt: null }, "pt", "Europe/Lisbon")).toMatch(/17 de dezembro/);
+    expect(bonusDeadlineText(null, "pt", null, "3 dias depois do fim dos teus 7 dias de teste")).toBe("3 dias depois do fim dos teus 7 dias de teste");
+  });
+  it("admin phase: trialing before the paid date is a paid month, after it the free month (M5)", () => {
+    const paidUntil = new Date("2027-01-10T00:00:00Z");
+    expect(bonusPhase("trialing", paidUntil, new Date("2027-01-05"))).toBe("paid");
+    expect(bonusPhase("trialing", paidUntil, new Date("2027-01-20"))).toBe("free");
+    expect(bonusPhase("active", paidUntil, new Date("2027-01-20"))).toBeNull();
+    expect(bonusPhase("trialing", null)).toBeNull();
+  });
+  it("plan page promise follows the same row rules, and stops after the person's deadline", () => {
+    const acc = { trialEndsAt: new Date("2026-12-14T10:00:00Z"), founderWindowEndsAt: null };
+    expect(bonusPromised(row, acc, new Date("2026-12-17T09:00:00Z"))).toBe(true);
+    expect(bonusPromised(row, acc, new Date("2026-12-17T11:00:00Z"))).toBe(false);
     expect(bonusPromised(row)).toBe(true);
     expect(bonusPromised({ ...row, bonusAppliedAt: AFTER })).toBe(false);
     expect(bonusPromised({ ...row, consentAt: AFTER })).toBe(false);
@@ -126,13 +154,15 @@ describe("free month (D4/D5)", () => {
 });
 
 describe("launch e-mail (prepared, never sent here)", () => {
-  const links = { app: "https://example.test/app", leave: "https://example.test/pt/pro/confirm/abc" };
+  const links = { app: "https://example.test/app", leave: "https://example.test/pt/pro/confirm/abc", privacy: "https://example.test/pt/privacy" };
   it("PT group 1: why, seat past 50, free month, and the leave link", () => {
     const m = renderLaunchMail({ locale: "pt", wave: 1, seat: 63, consentAt: BEFORE }, links);
     expect(m.subject).toBe(LAUNCH_MAIL.pt.subject);
     expect(m.text).toContain("29 de novembro de 2026");
     expect(m.text).toContain("lugar 63 do grupo 1");
-    expect(m.text).toContain("o 2.º é por nossa conta");
+    expect(m.text).toContain("se subscreveres até 3 dias depois do fim dos teus 7 dias de teste, pagas o 1.º mês e o 2.º é por nossa conta");
+    expect(m.text).toContain("Cancelar ou pedir reembolso no 1.º mês retira-o");
+    expect(m.text).toContain(links.privacy);
     expect(m.text).toContain("13 meses");
     expect(m.text).toContain(links.leave);
     expect(m.html).toContain(`href="${links.leave}"`);
@@ -142,11 +172,13 @@ describe("launch e-mail (prepared, never sent here)", () => {
     expect(en.text).toContain("seat 4 in group 2");
     expect(en.text).not.toContain("2nd is on us");
     const es = renderLaunchMail({ locale: "es", wave: 1, seat: 2, consentAt: BEFORE }, links);
-    expect(es.text).toContain("el 2.º corre de nuestra cuenta");
+    expect(es.text).toContain("si te suscribes hasta 3 días después del fin de tus 7 días de prueba");
+    const dated = renderLaunchMail({ locale: "en", wave: 1, seat: 3, consentAt: BEFORE }, links, { trialEndsAt: new Date("2026-12-14T10:00:00Z"), founderWindowEndsAt: null, timezone: "Europe/Lisbon" });
+    expect(dated.text).toMatch(/if you subscribe by 17 December/);
     expect(renderLaunchMail({ locale: "fr", wave: 2, seat: 1, consentAt: AFTER }, links).subject).toBe(LAUNCH_MAIL.en.subject);
   });
   it("escapes the HTML", () => {
-    const m = renderLaunchMail({ locale: "en", wave: 2, seat: 1, consentAt: AFTER }, { app: "https://x.test/?a=1&b=2", leave: links.leave });
+    const m = renderLaunchMail({ locale: "en", wave: 2, seat: 1, consentAt: AFTER }, { app: "https://x.test/?a=1&b=2", leave: links.leave, privacy: links.privacy });
     expect(m.html).toContain("a=1&amp;b=2");
   });
 });
@@ -160,3 +192,39 @@ describe("idle admin seats (switch off by default)", () => {
     expect(activeSince({ createdAt: new Date("2026-12-12"), lastSeenAt: null }, launch)).toBe(true);
   });
 });
+
+describe("free month taken back on an early cancel or refund (I1, fake Stripe)", () => {
+  const paidUntil = Date.UTC(2027, 0, 10) / 1000;
+  const fake = () => {
+    const update = vi.fn(async (id: string, params: Record<string, unknown>) => ({ id, ...params }) as unknown as Stripe.Subscription);
+    return { stripe: { subscriptions: { update } } as unknown as Pick<Stripe, "subscriptions">, update };
+  };
+  const sub = (extra: Record<string, unknown> = {}) =>
+    ({ id: "sub_1", status: "trialing", cancel_at_period_end: true, cancel_at: null, trial_end: Date.UTC(2027, 1, 10) / 1000, metadata: { founderBonus: "month", founderBonusPaidUntil: String(paidUntil) }, ...extra }) as unknown as Stripe.Subscription;
+  const inMonth1 = new Date("2027-01-05T00:00:00Z");
+  it("cancel in month 1 → the renewal goes back to the paid date, no proration", async () => {
+    const { stripe, update } = fake();
+    expect(await revokeFounderBonus(sub(), stripe, "cancel", inMonth1)).not.toBeNull();
+    expect(update).toHaveBeenCalledWith("sub_1", { trial_end: paidUntil, proration_behavior: "none", metadata: { founderBonus: "removed", founderBonusRemoved: "cancel" } }, { idempotencyKey: `soji555_revoke_sub_1_${paidUntil}` });
+  });
+  it("a cancel_at later than the paid date is brought back to it", async () => {
+    const { stripe, update } = fake();
+    await revokeFounderBonus(sub({ cancel_at_period_end: false, cancel_at: Date.UTC(2027, 1, 10) / 1000 }), stripe, "cancel", inMonth1);
+    expect(update.mock.calls[0][1]).toMatchObject({ trial_end: paidUntil, cancel_at: paidUntil });
+  });
+  it("cancel during the free month, no cancel at all, or already removed → nothing", async () => {
+    const { stripe, update } = fake();
+    expect(await revokeFounderBonus(sub(), stripe, "cancel", new Date("2027-01-15T00:00:00Z"))).toBeNull();
+    expect(await revokeFounderBonus(sub({ cancel_at_period_end: false }), stripe, "cancel", inMonth1)).toBeNull();
+    expect(await revokeFounderBonus(sub({ metadata: { founderBonus: "removed", founderBonusPaidUntil: String(paidUntil) } }), stripe, "cancel", inMonth1)).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+  });
+  it("refund in month 1 without cancelling → bonus removed; coupon mode → the unused coupon is removed", async () => {
+    const { stripe, update } = fake();
+    await revokeFounderBonus(sub({ cancel_at_period_end: false }), stripe, "refund", inMonth1);
+    expect(update.mock.calls[0][1]).toMatchObject({ trial_end: paidUntil, metadata: { founderBonusRemoved: "refund" } });
+    await revokeFounderBonus(sub({ status: "active", trial_end: null, cancel_at_period_end: false }), stripe, "refund", inMonth1);
+    expect(update.mock.calls[1][1]).toMatchObject({ discounts: "" });
+  });
+});
+

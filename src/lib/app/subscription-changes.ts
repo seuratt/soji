@@ -175,6 +175,14 @@ export async function applySubscriptionChange(raw: unknown, stripe: StripeLike |
       updated = await stripe.subscriptions.retrieve(sub.id);
     } else {
       updated = await stripe.subscriptions.update(sub.id, { cancel_at_period_end: input.kind === "CANCEL_AT_END" }, { idempotencyKey: key });
+      // APP-555 (D4): cancelling inside the paid first month takes the founder free month back (the webhook does the same).
+      if (input.kind === "CANCEL_AT_END") {
+        const { revokeFounderBonus } = await import("./founder-bonus");
+        updated = (await revokeFounderBonus(updated, stripe, "cancel").catch((e) => {
+          console.error("[app] founder bonus removal after cancel", e instanceof Error ? e.message : e);
+          return null;
+        })) ?? updated;
+      }
     }
     await finish(row.id, "CONFIRMED", { stripeRef });
     // Same path as the webhook (idempotent): the App and the backoffice show the result now, the webhook confirms it.

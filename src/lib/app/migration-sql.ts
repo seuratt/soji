@@ -292,6 +292,9 @@ export const APP_STEPS: AppStep[] = [
   // APP-555 founders launch (prisma/migrations/20261202150000_founder_launch).
   { kind: "column", table: "ProWaitlist", column: "confirmedBy", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `confirmedBy` VARCHAR(16) NULL" },
   { kind: "column", table: "ProWaitlist", column: "bonusAppliedAt", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `bonusAppliedAt` DATETIME(3) NULL" },
+  // APP-555 fix round 1 (prisma/migrations/20261202200000_founder_launch_r1).
+  { kind: "column", table: "ProWaitlist", column: "bonusPaidUntil", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `bonusPaidUntil` DATETIME(3) NULL" },
+  { kind: "column", table: "ProWaitlist", column: "listOptOutAt", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `listOptOutAt` DATETIME(3) NULL" },
 ];
 
 /** Stable name used in the migration report. */

@@ -27,4 +27,16 @@ describe("Founders launch migration (APP-555)", () => {
       expect(s, f).toMatch(/bonusAppliedAt DateTime\?/);
     }
   });
+  it("fix round 1: two more nullable columns, mirrored", () => {
+    const st = statements(read("prisma/migrations/20261202200000_founder_launch_r1/migration.sql"));
+    expect(st).toEqual([
+      "ALTER TABLE `ProWaitlist` ADD COLUMN `bonusPaidUntil` DATETIME(3) NULL",
+      "ALTER TABLE `ProWaitlist` ADD COLUMN `listOptOutAt` DATETIME(3) NULL",
+    ]);
+    const steps = new Set(APP_STEPS.map((s) => s.sql));
+    for (const x of st) expect(steps.has(x), x).toBe(true);
+    const sup = read("prisma/supabase/migrations/20261202200000_founder_launch_r1/migration.sql");
+    expect((sup.match(/ADD COLUMN IF NOT EXISTS/g) ?? []).length).toBe(2);
+    for (const f of ["prisma/schema.prisma", "prisma/supabase/schema.prisma"]) expect(read(f), f).toMatch(/bonusPaidUntil DateTime\?[\s\S]*listOptOutAt DateTime\?/);
+  });
 });

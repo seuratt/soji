@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { bfBonusMonth } from "@/lib/pro/black-friday";
+import { DAY_MS, WINDOW_MS } from "@/lib/pro/window";
 
 /**
  * Black Friday free month for founder group 1 (APP-555, owner decisions D4 + D5, LANCAMENTO §3). Applied by the server when the
@@ -22,6 +23,24 @@ export const BONUS_COUPON_KEY = "founder_bf_coupon_id";
 export const BONUS_MONTHLY_KEY = "founder_bonus_monthly";
 export type MonthlyMode = "extend" | "coupon";
 
+/** The free week (app-billing.ts startTrial). */
+export const TRIAL_DAYS_MS = 7 * DAY_MS;
+
+export type DeadlineAccount = { trialEndsAt?: Date | null; trialUsedAt?: Date | null; founderWindowEndsAt?: Date | null };
+
+/**
+ * Last moment to subscribe and still get the free month (D4: the free week + 3 days). Computed from the account's own trial dates,
+ * whether or not app_trial_emails_enabled is on: that switch only gates the e-mails and the forfeit, never the bonus window
+ * (APP-555 fix round 1). A window already opened by the day-1 notice wins. Null: the free week has not started yet.
+ */
+export function bonusDeadline(acc: DeadlineAccount | null | undefined): Date | null {
+  if (!acc) return null;
+  if (acc.founderWindowEndsAt) return acc.founderWindowEndsAt;
+  if (acc.trialEndsAt) return new Date(acc.trialEndsAt.getTime() + WINDOW_MS);
+  if (acc.trialUsedAt) return new Date(acc.trialUsedAt.getTime() + TRIAL_DAYS_MS + WINDOW_MS);
+  return null;
+}
+
 export type BonusRow = { id: string; wave: number | null; consentAt: Date; forfeitedAt: Date | null; bonusAppliedAt: Date | null };
 export type BonusInput = {
   billingReason: string | null | undefined;
@@ -33,7 +52,7 @@ export type BonusInput = {
   cancelAtPeriodEnd: boolean;
   /** When the first invoice was paid. */
   paidAt: Date;
-  /** End of the founder window when it has started (null: still in the free week, or the window is not enforced). */
+  /** Last moment to subscribe for the bonus (bonusDeadline; null: the free week has not started, so paying now is in time). */
   windowEndsAt: Date | null;
   /** End of the period just paid (unix seconds). */
   periodEnd: number | null;
@@ -72,9 +91,32 @@ export function bonusDecision(i: BonusInput): BonusDecision {
   return { skip: "interval" };
 }
 
-/** The free month is still to come for this list row (shown on the plan page and in Checkout; the webhook decides for real). */
-export const bonusPromised = (row: (BonusRow & { confirmedAt?: Date | null }) | null | undefined) =>
-  !!row && row.wave === 1 && !row.bonusAppliedAt && bfBonusMonth(row);
+/**
+ * The free month is still to come for this list row (shown on the plan page and in Checkout; the webhook decides for real).
+ * With an account, also only while its deadline (bonusDeadline) has not passed.
+ */
+export const bonusPromised = (row: (BonusRow & { confirmedAt?: Date | null }) | null | undefined, acc?: DeadlineAccount | null, now = new Date()) => {
+  if (!row || row.wave !== 1 || row.bonusAppliedAt || !bfBonusMonth(row)) return false;
+  const deadline = acc ? bonusDeadline(acc) : null;
+  return !deadline || now.getTime() <= deadline.getTime();
+};
+
+const INTL = { en: "en-GB", pt: "pt-PT", es: "es-ES" } as const;
+
+/**
+ * The "{deadline}" of the free-month copy (APP-555 fix round 1, I2): the person's own date and time when their free week has
+ * started, otherwise "3 days after your 7-day trial ends".
+ */
+export function bonusDeadlineText(acc: DeadlineAccount | null | undefined, l: "en" | "pt" | "es", timeZone?: string | null, generic?: string): string {
+  const d = bonusDeadline(acc);
+  if (!d) return generic ?? "";
+  const opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZoneName: "short" };
+  try {
+    return new Intl.DateTimeFormat(INTL[l], { ...opts, timeZone: timeZone ?? "Europe/Lisbon" }).format(d);
+  } catch {
+    return new Intl.DateTimeFormat(INTL[l], { ...opts, timeZone: "UTC" }).format(d);
+  }
+}
 
 export async function monthlyMode(): Promise<MonthlyMode> {
   const row = await prisma.appSetting.findUnique({ where: { key: BONUS_MONTHLY_KEY } }).catch(() => null);
@@ -99,7 +141,7 @@ export async function applyFounderBonus(
   inv: Stripe.Invoice,
   sub: Stripe.Subscription,
   stripe: Stripe,
-  acc: { id: string; email: string; founderWindowEndsAt: Date | null },
+  acc: { id: string; email: string } & DeadlineAccount,
   sourceAt = new Date(),
 ): Promise<BonusOutcome> {
   if (inv.billing_reason !== "subscription_create") return { skip: "not_first_invoice" };
@@ -114,9 +156,9 @@ export async function applyFounderBonus(
     group: sub.metadata?.group,
     interval: item?.price.recurring?.interval,
     status: sub.status,
-    cancelAtPeriodEnd: sub.cancel_at_period_end,
+    cancelAtPeriodEnd: sub.cancel_at_period_end || !!sub.cancel_at,
     paidAt,
-    windowEndsAt: acc.founderWindowEndsAt,
+    windowEndsAt: bonusDeadline(acc),
     periodEnd: item?.current_period_end ?? null,
     monthlyMode: item?.price.recurring?.interval === "month" ? await monthlyMode() : "extend",
   });
@@ -136,16 +178,84 @@ export async function applyFounderBonus(
     }
   }
 
-  const claim = await appDb().proWaitlist.updateMany({ where: { id: row.id, bonusAppliedAt: null, forfeitedAt: null }, data: { bonusAppliedAt: new Date() } });
+  const paidUntil = item?.current_period_end ?? null;
+  const claim = await appDb().proWaitlist.updateMany({
+    where: { id: row.id, bonusAppliedAt: null, forfeitedAt: null },
+    data: { bonusAppliedAt: new Date(), bonusPaidUntil: paidUntil ? new Date(paidUntil * 1000) : null },
+  });
   if (!claim.count) return { skip: "already" };
   try {
     const key = `soji555_bonus_${row.id}_${sub.id}`;
+    // The end of the paid first period travels with the subscription, so an early cancel or refund can take the bonus back.
+    const metadata = { founderBonus: item?.price.recurring?.interval === "month" ? "month" : "year", founderBonusPaidUntil: String(paidUntil ?? "") };
     const updated = decision.apply === "coupon"
-      ? await stripe.subscriptions.update(sub.id, { discounts: [{ coupon: coupon! }], metadata: { founderBonus: "month" } }, { idempotencyKey: key })
-      : await stripe.subscriptions.update(sub.id, { trial_end: decision.trialEnd, proration_behavior: "none", metadata: { founderBonus: item?.price.recurring?.interval === "month" ? "month" : "year" } }, { idempotencyKey: key });
+      ? await stripe.subscriptions.update(sub.id, { discounts: [{ coupon: coupon! }], metadata }, { idempotencyKey: key })
+      : await stripe.subscriptions.update(sub.id, { trial_end: decision.trialEnd, proration_behavior: "none", metadata }, { idempotencyKey: key });
     return { applied: decision.apply, sub: updated };
   } catch (e) {
-    await appDb().proWaitlist.updateMany({ where: { id: row.id }, data: { bonusAppliedAt: null } }).catch(() => {});
+    await appDb().proWaitlist.updateMany({ where: { id: row.id }, data: { bonusAppliedAt: null, bonusPaidUntil: null } }).catch(() => {});
     throw e;
   }
 }
+
+/**
+ * D4: cancelling (portal or admin) or being refunded while still inside the paid first period loses the free month.
+ * The extension is undone so access ends at the original paid date (trial_end back to it; cancel_at too when Stripe set one),
+ * or, in coupon mode, the unused coupon is removed. Once the free month has started nothing changes: a cancel then ends at
+ * the end of the free month. Returns the updated subscription, or null when there was nothing to undo. Idempotent.
+ */
+export async function revokeFounderBonus(sub: Stripe.Subscription, stripe: Pick<Stripe, "subscriptions">, reason: "cancel" | "refund", now = new Date()): Promise<Stripe.Subscription | null> {
+  const kind = sub.metadata?.founderBonus;
+  if (kind !== "month" && kind !== "year") return null;
+  const paidUntil = Number(sub.metadata?.founderBonusPaidUntil);
+  if (!Number.isFinite(paidUntil) || paidUntil <= 0 || now.getTime() >= paidUntil * 1000) return null;
+  if (!["active", "trialing", "past_due"].includes(sub.status)) return null;
+  if (reason === "cancel" && !sub.cancel_at_period_end && !sub.cancel_at) return null;
+  const metadata = { founderBonus: "removed", founderBonusRemoved: reason };
+  const coupon = !sub.trial_end || sub.trial_end <= paidUntil;
+  const params: Stripe.SubscriptionUpdateParams = coupon
+    ? { discounts: "", metadata }
+    : { trial_end: paidUntil, proration_behavior: "none", metadata, ...(sub.cancel_at && sub.cancel_at > paidUntil ? { cancel_at: paidUntil } : {}) };
+  const updated = await stripe.subscriptions.update(sub.id, params, { idempotencyKey: `soji555_revoke_${sub.id}_${paidUntil}` });
+  const accountId = sub.metadata?.accountId;
+  console.info("[app] founder free month removed", sub.id, reason, accountId ?? "");
+  return updated;
+}
+
+/** charge.refunded for a SOJI Pro subscription payment: finds the subscription and takes the bonus back if still early. */
+export async function revokeFounderBonusOnRefund(paymentIntent: string, stripe: Stripe, now = new Date()) {
+  const payments = await stripe.invoicePayments.list({ payment: { type: "payment_intent", payment_intent: paymentIntent }, limit: 1 });
+  const inv = payments.data[0]?.invoice;
+  const invoice = typeof inv === "string" ? await stripe.invoices.retrieve(inv) : inv && !("deleted" in inv && inv.deleted) ? (inv as Stripe.Invoice) : null;
+  const subRef = invoice?.parent?.subscription_details?.subscription;
+  if (!subRef) return null;
+  const sub = typeof subRef === "string" ? await stripe.subscriptions.retrieve(subRef) : subRef;
+  return revokeFounderBonus(sub, stripe, "refund", now);
+}
+
+export type BonusPhase = "paid" | "free" | null;
+
+/**
+ * Where a founder subscription with the free month is (fix round 1 M5). Stripe shows the moved renewal as "trialing" for the
+ * whole first period: before the paid date it is a normal paid period, after it the free month (0 € in the MRR).
+ */
+export function bonusPhase(status: string | null | undefined, paidUntil: Date | null | undefined, now = new Date()): BonusPhase {
+  if (status !== "trialing" || !paidUntil) return null;
+  return now.getTime() >= paidUntil.getTime() ? "free" : "paid";
+}
+
+/** End of the paid first period per account, for accounts whose founder row got the free month (linked row or same e-mail). */
+export async function bonusPaidUntilFor(accounts: { id: string; email: string }[]): Promise<Map<string, Date>> {
+  if (!accounts.length) return new Map();
+  const rows = await appDb().proWaitlist.findMany({
+    where: { bonusPaidUntil: { not: null }, OR: [{ accountId: { in: accounts.map((a) => a.id) } }, { accountId: null, email: { in: accounts.map((a) => a.email.trim().toLowerCase()) } }] },
+    select: { accountId: true, email: true, bonusPaidUntil: true },
+  });
+  const out = new Map<string, Date>();
+  for (const a of accounts) {
+    const row = rows.find((r) => r.accountId === a.id) ?? rows.find((r) => !r.accountId && r.email === a.email.trim().toLowerCase());
+    if (row?.bonusPaidUntil) out.set(a.id, row.bonusPaidUntil);
+  }
+  return out;
+}
+

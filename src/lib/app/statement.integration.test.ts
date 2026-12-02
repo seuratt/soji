@@ -32,6 +32,9 @@ it.skipIf(process.env.SOJI_MONTHLY_MYSQL_TEST !== "1")(
       data: { name: "Other QA", email: randomUUID() + "@example.test" },
     });
     user.id = account.id;
+    // Pasted rows dated in the future are skipped since 0ceb93c (APP-532 B, same date rules as typing). Pin "today" after every
+    // row date so the test does not change with the calendar (APP-555 fix round 1: it started failing once 2026-12 began).
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-15T12:00:00Z") });
     const group = { platform: "QA", currency: "EUR", period: "2026-11" };
     const form = (mode: string, props: Record<string, string> = {}) => {
       const f = new FormData();
@@ -76,8 +79,8 @@ it.skipIf(process.env.SOJI_MONTHLY_MYSQL_TEST !== "1")(
           minutes: 120,
         },
       });
-      expect(await confirmPaste(rows)).toBe(5);
-      expect(await confirmPaste(rows)).toBe(0);
+      expect(await confirmPaste(rows)).toEqual({ inserted: 5, skipped: 0 });
+      expect(await confirmPaste(rows)).toEqual({ inserted: 0, skipped: 0 });
       await changeStatement(form("save", { expected: "200" }));
       const receipts = await prisma.finEntry.findMany({
         where: { accountId: user.id },
@@ -131,11 +134,13 @@ it.skipIf(process.env.SOJI_MONTHLY_MYSQL_TEST !== "1")(
       await changeStatement(form("remind",{date:"2027-02-02"}));
       expect(await prisma.proReminder.count({where:{accountId:user.id}})).toBe(1);
       const twins = [
-        row("2027-02-02", "10", "payment"),
-        row("2027-02-02", "10", "payment"),
+        row("2027-01-10", "10", "payment"),
+        row("2027-01-10", "10", "payment"),
       ];
-      expect(await confirmPaste(twins)).toBe(2);
-      expect(await confirmPaste(twins)).toBe(0);
+      expect(await confirmPaste(twins)).toEqual({ inserted: 2, skipped: 0 });
+      expect(await confirmPaste(twins)).toEqual({ inserted: 0, skipped: 0 });
+      // A future row follows the typing rule: skipped, and said so.
+      expect(await confirmPaste([row("2027-02-02", "10", "payment")])).toEqual({ inserted: 0, skipped: 1 });
       user.edit = false;
       await expect(confirmPaste(rows)).rejects.toThrow("read-only");
       user.edit = true;
@@ -145,6 +150,7 @@ it.skipIf(process.env.SOJI_MONTHLY_MYSQL_TEST !== "1")(
         changeStatement(form("assign", { entry: receipts[0]!.id })),
       ).rejects.toThrow();
     } finally {
+      vi.useRealTimers();
       user.edit = true;
       const where = { accountId: { in: [account.id, other.id] } };
       await prisma.proReminder.deleteMany({where});

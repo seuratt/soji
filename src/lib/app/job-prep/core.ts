@@ -2,7 +2,7 @@ import { z } from "zod";
 import { INJECTION_RE, numbersIn } from "@/lib/cv/validate";
 import type { CvDoc } from "@/lib/cv/render";
 import { CHANGES_MAX, cvChangeSchema, KNOWN_TOOLS, TECH_SHAPE, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
-import { CURATED_TOOLS, foldText, normalizeFacts, wordsIn } from "@/lib/app/cv-ai/create-facts";
+import { CURATED_TOOLS, foldText, LEADERSHIP_WORDS, normalizeFacts, PRAISE_WORDS, wordsIn } from "@/lib/app/cv-ai/create-facts";
 import { stringsIn } from "@/lib/cv/pii";
 import { unsupportedFacts } from "@/lib/app/cv-ai/fact-mentions";
 
@@ -156,7 +156,8 @@ export function factsSource(facts: string | GapFact[] | undefined): string {
  * "Portugal", the person's first name) are never facts, so they are never flagged.
  */
 export function unknownNames(message: string, known: string, allow: string[] = []): string[] {
-  return unsupportedFacts(message, known, allow);
+  // Round 5: messages and letters get the strict checks (context rule, capitalised candidates, generic skill phrases).
+  return unsupportedFacts(message, known, allow, { strict: true });
 }
 export type JobPrepValidation =
   | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[] }
@@ -230,6 +231,9 @@ export function validateJobPrep(
   };
   if (changes.some((c) => !inField(c))) issues.add("change_not_applied");
   if (changes.some((c) => unknownNames(`${c.why}\n${c.after}`, knownForNames, opts.allowNames).length)) issues.add("message_new_name");
+  // R5-M2 · a reason that claims leading, managing or seniority the CV (or facts, or ad) never states.
+  const fknown = foldText(knownForNames);
+  if (changes.some((c) => wordsIn(foldText(c.why), [...LEADERSHIP_WORDS, ...PRAISE_WORDS]).some((w) => !fknown.includes(` ${w} `)))) issues.add("ownership");
   const review = validateCvAiResult({ cv: { ...cv, links: [] }, changes, notes: out.notes, injectionSuspected: out.injectionSuspected }, checkSource, "REVIEW", { allowDrop: true });
   if (!review.ok) {
     if (review.injection) return { ok: false, issues: ["injection"], injection: true };

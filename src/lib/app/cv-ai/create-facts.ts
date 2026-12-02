@@ -71,6 +71,12 @@ export const CURATED_TOOLS = list(
 let escoCache: string[] | null = null;
 /** Multi-word ESCO skill labels (2–4 words, folded), loaded once. Empty when the data file is missing (tests in other repos). */
 let escoConcept: Map<string, number> | null = null;
+let escoMissing = false;
+/** False when the ESCO file could not be loaded (then lowercase words are always treated as ordinary words). */
+export function escoLoaded(): boolean {
+  loadEsco();
+  return !escoMissing;
+}
 const escoLabels: string[][] = [];
 let escoVocab: Set<string> | null = null;
 function loadEsco() {
@@ -98,8 +104,10 @@ function loadEsco() {
       escoLabels[idx] = labels;
     });
     for (const o of raw.occupations ?? []) for (const field of o.slice(2)) for (const w of foldText(String(field ?? "")).trim().split(" ")) if (w) escoVocab!.add(w);
-  } catch {
-    /* no data file: curated list only */
+  } catch (e) {
+    // R5-M3 · fail closed: say so in the log; callers then treat every lowercase word as ordinary (never an organisation).
+    escoMissing = true;
+    console.error("[ai] ESCO data not loaded (data/esco-derived/esco.json.gz): skill and vocabulary checks run on the curated lists only.", e instanceof Error ? e.message : e);
   }
   escoCache = [...out];
 }

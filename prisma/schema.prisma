@@ -906,6 +906,8 @@ model CvVersion {
 
 /// CV AI request (spec CV IA §3): queue, weekly quota and audit in one table.
 model AiCvRequest {
+  /// APP-556 round 3 · contact details removed from the text sent to the AI
+  redactions   Int?
   id              String    @id @default(cuid())
   accountId       String
   /// Source CvVersion
@@ -981,6 +983,8 @@ model JobPrep {
   kind            String?   @db.VarChar(8)
   /// APP-556 M7 · language picked for the message/letter (en|pt|es); null = the account language
   messageLocale   String?   @db.VarChar(5)
+  /// APP-556 round 3 · contact details removed from the text sent to the AI
+  redactions      Int?
   /// Monday (Lisbon) of the week it was asked in (quota)
   weekOf          DateTime  @db.Date
   attempts        Int       @default(0)

@@ -297,6 +297,9 @@ export const APP_STEPS: AppStep[] = [
   // APP-556 fix round 2 · usage idempotency key (prisma/migrations/20261202190000_ai_worker_r2)
   { kind: "column", table: "AiUsage", column: "callKey", sql: "ALTER TABLE `AiUsage` ADD COLUMN `callKey` VARCHAR(191) NULL" },
   { kind: "index", table: "AiUsage", index: "AiUsage_callKey_key", sql: "CREATE UNIQUE INDEX `AiUsage_callKey_key` ON `AiUsage`(`callKey`)" },
+  // APP-556 fix round 3 · redaction counts (prisma/migrations/20261202200500_ai_worker_r3)
+  { kind: "column", table: "JobPrep", column: "redactions", sql: "ALTER TABLE `JobPrep` ADD COLUMN `redactions` INTEGER NULL" },
+  { kind: "column", table: "AiCvRequest", column: "redactions", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `redactions` INTEGER NULL" },
 ];
 
 /** Stable name used in the migration report. */

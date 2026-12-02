@@ -3,8 +3,8 @@ import { cvDocSchema } from "@/lib/app/cv-doc";
 import { lisbonDay } from "@/lib/app/weekly/core";
 import { INJECTION_RE, MARKER_RE, MAX_RESULT_BYTES, nameInSource, numbersIn, quoteInSource, sourceIndex } from "@/lib/cv/validate";
 import { ASSIST_VERB, LEAD_VERB } from "@/lib/cv/evidence";
-import { redactPIIIn } from "@/lib/cv/pii";
-import { CERT_WORDS, CURATED_TOOLS, DEGREE_WORDS, escoSkillPhrases, FLUENCY_WORDS, foldText, hasMixedScript, LANGUAGE_WORDS, LEADERSHIP_WORDS, normalizeFacts, NUMBER_WORDS, SENIORITY_WORDS, wordsIn } from "./create-facts";
+import { countPIIIn, redactPIIIn } from "@/lib/cv/pii";
+import { CERT_WORDS, CURATED_TOOLS, DEGREE_WORDS, escoSkillPhrases, FLUENCY_WORDS, foldText, hasMixedScript, LANGUAGE_WORDS, LEADERSHIP_WORDS, normalizeFacts, novelWords, NUMBER_WORDS, PRAISE_WORDS, QUANTITY_PHRASES, SENIORITY_WORDS, wordsIn } from "./create-facts";
 import { CV_DOC_LOCALES, type CvDoc, type CvDocLocale } from "@/lib/cv/render";
 
 /**
@@ -65,6 +65,8 @@ export const docText = (doc: CvDoc) => strings(doc).join("\n");
 export function docForAgent(doc: CvDoc, names: (string | null | undefined)[] = []): CvDoc {
   return { ...redactPIIIn({ ...doc, links: [] }, { names }), links: [] };
 }
+/** R3-M4 · how many pieces of contact data docForAgent removes (shown to the person and in admin diagnostics). */
+export const redactionsIn = (value: unknown, names: (string | null | undefined)[] = []) => countPIIIn(value, { names });
 
 /** One wording change with its reason (REVIEW, LANGUAGE and, since 02/12, the job-tailored CV). Bounded. */
 export const cvChangeSchema = z.object({
@@ -105,7 +107,9 @@ export type CvAiIssue =
   | "title_length"
   | "missing_text"
   /** Round 2 (R2-I1): a word that mixes Latin with Cyrillic/Greek look-alikes ("Lеd"). */
-  | "disguised_text";
+  | "disguised_text"
+  /** Round 3 (R3-I1): a content word in the created CV that the answers never use. */
+  | "new_fact";
 
 /** "Present" in every document language: an open role may say any of these, and a translation swaps one for another. */
 export const PRESENT_WORDS = ["present", "current", "now", "atual", "atualmente", "presente", "actualidad", "actual", "hoy", "présent", "aujourd'hui", "heute", "gegenwart", "derzeit", "oggi", "attuale"];
@@ -227,14 +231,33 @@ export function validateCvAiResult(raw: unknown, source: CvDoc, kind: AiKind, op
 }
 
 /**
- * APP-556 (A5) · "Criar o meu CV": the guided answers (one entry per section question) the new CV is written from. Plain text,
- * bounded, no contacts (checked with the same redaction as docForAgent before anything leaves the server).
+ * APP-556 (A5) · "Criar o meu CV". Two accepted shapes:
+ * - STRUCTURED (APP-557 QA B1, preferred): one field per fact, so companies, titles and schools are compared field by field
+ *   (exact after normalisation, no label parsing): experiences, education, skills, languages and one free-text field;
+ * - the older guided text (section + question + answer), kept for compatibility.
+ * Plain text, bounded; contacts are removed before anything leaves the server.
  */
-export const createAnswersSchema = z.object({
+const sv = (n: number) => z.string().max(n).default("");
+export const createStructuredSchema = z
+  .object({
+    targetRole: sv(160),
+    experiences: z.array(z.object({ company: z.string().max(160), title: z.string().max(160), start: sv(20), end: sv(20), did: sv(2000), results: sv(1000) })).max(12).default([]),
+    education: z.array(z.object({ school: z.string().max(200), degree: sv(200), start: sv(20), end: sv(20) })).max(8).default([]),
+    skills: z.array(z.string().max(80)).max(40).default([]),
+    languages: z.array(z.object({ name: z.string().max(60), level: sv(60) })).max(10).default([]),
+    other: sv(2000),
+  })
+  .strict()
+  .refine((a) => a.experiences.length > 0 || a.education.length > 0 || a.other.trim().length > 0, { message: "empty" });
+export type CreateAnswersStructured = z.infer<typeof createStructuredSchema>;
+export const createGuidedSchema = z.object({
   targetRole: z.string().max(160).default(""),
   answers: z.array(z.object({ section: z.enum(["summary", "experience", "education", "skills", "languages", "certifications", "other"]), question: z.string().max(300), answer: z.string().max(2000) })).min(1).max(40),
 });
-export type CreateAnswers = z.infer<typeof createAnswersSchema>;
+export type CreateAnswersGuided = z.infer<typeof createGuidedSchema>;
+export const createAnswersSchema = z.union([createStructuredSchema, createGuidedSchema]);
+export type CreateAnswers = CreateAnswersStructured | CreateAnswersGuided;
+export const isStructured = (a: CreateAnswers): a is CreateAnswersStructured => "experiences" in a;
 
 /** What the worker returns for CREATE: the CV, up to 5 questions for real numbers the person may know, notes. */
 export const runnerCvCreateResultSchema = z.object({
@@ -247,14 +270,24 @@ export type CvCreateResult = z.infer<typeof runnerCvCreateResultSchema>;
 export type CvCreateValidation = { ok: true; cv: CvDoc; result: CvCreateResult } | { ok: false; issues: CvAiIssue[]; injection: boolean };
 
 /**
- * B1 · what the model gets from the guided answers: the section and the person's ANSWER only. The question wording never
- * goes along (a question such as "Which tools (e.g. Python, SQL)?" would otherwise license facts the person never wrote),
- * and example lists inside answers ("e.g. …", "ex.: …", "por ejemplo …" in brackets) are cut too.
+ * B1 · what the model gets: the person's ANSWERS only. Guided text: the section and the answer (the question wording never
+ * goes along, and "e.g. …" lists are cut). Structured: the fields as they are.
  */
 const EXAMPLES = /\(\s*(?:e\.g\.|eg\.|ex\.:?|ex:|p\.\s?ex\.|por ejemplo|por exemplo|for example|such as)[^)]*\)|\b(?:e\.g\.|ex\.:|p\. ?ex\.)\s*[^.;\n]*/gi;
-export function answersForModel(input: CreateAnswers): { targetRole: string; answers: { section: string; answer: string }[] } {
+export type CreateModelInput = { targetRole: string; answers: { section: string; answer: string }[] } | CreateAnswersStructured;
+export function answersForModel(input: CreateAnswers): CreateModelInput {
+  if (isStructured(input)) return input;
   const clean = (t: string) => t.replace(EXAMPLES, "").replace(/[ \t]{2,}/g, " ").trim();
   return { targetRole: clean(input.targetRole), answers: input.answers.map((a) => ({ section: a.section, answer: clean(a.answer) })).filter((a) => a.answer) };
+}
+/** All the answer text, one value per line (each ends a sentence, so no value runs into the next). */
+export function answersText(input: CreateAnswers): string {
+  const m = answersForModel(input);
+  if (!isStructured(input)) return [m.targetRole, ...(m as { answers: { answer: string }[] }).answers.map((a) => a.answer)].join("\n");
+  const s = input;
+  return [s.targetRole, ...s.experiences.flatMap((e) => [e.company, e.title, e.start, e.end, e.did, e.results]), ...s.education.flatMap((e) => [e.school, e.degree, e.start, e.end]), ...s.skills, ...s.languages.flatMap((l) => [l.name, l.level]), s.other]
+    .filter((x) => x && x.trim())
+    .join("\n");
 }
 
 const foldWords = (s: string) => ` ${fold(s).replace(/[^\p{L}\p{N}+#.]+/gu, " ").replace(/\s+/g, " ").trim()} `;
@@ -284,8 +317,8 @@ function nameNotShortened(name: string, hay: string): boolean {
 /** Words that claim leading, managing or seniority (EN/PT/ES). They may appear in a created CV only if the answers use them. */
 const LEADERSHIP = /\b(led|lead|leading|leader|managed|manager|managing|manages|senior|sr|head|director|chief|principal|supervised|supervisor|oversaw|liderou|liderei|liderar|lider|líder|liderança|gerente|geriu|gerir|chefe|chefiou|diretor|diretora|director|directora|sénior|lideró|dirigió|jefe|jefa|gestionó|supervisó)\b/giu;
 /** Tool, technology and skill names: tokens shaped like one (SQL, Node.js, C++, PL-300, PowerPoint) or a known name. */
-const TECH_SHAPE = /(?<![\p{L}\p{N}])(?:[A-Z]{2,}[A-Za-z0-9]*|[A-Za-z]+[.+#][A-Za-z0-9+#]+|[A-Za-z]+\+\+|[A-Za-z]+-\d+|[a-z]+[A-Z][A-Za-z]+|[A-Z][a-z]+[A-Z][A-Za-z]*)(?![\p{L}\p{N}])/gu;
-const KNOWN_TOOLS = /\b(python|java|javascript|typescript|kotlin|swift|golang|rust|ruby|php|scala|excel|word|powerpoint|outlook|figma|sketch|photoshop|illustrator|indesign|canva|kubernetes|terraform|docker|ansible|jenkins|react|angular|vue|django|flask|spring|node|tableau|looker|salesforce|hubspot|zendesk|intercom|jira|confluence|notion|trello|asana|sap|oracle|postgres|postgresql|mysql|mongodb|snowflake|databricks|spark|hadoop|pandas|numpy|tensorflow|pytorch|aws|azure|gcp|linux|git|github|gitlab|wordpress|shopify|quickbooks|xero|primavera|autocad|matlab|stata|spss)\b/gi;
+export const TECH_SHAPE = /(?<![\p{L}\p{N}])(?:[A-Z]{2,}[A-Za-z0-9]*|[A-Za-z]+[.+#][A-Za-z0-9+#]+|[A-Za-z]+\+\+|[A-Za-z]+-\d+|[a-z]+[A-Z][A-Za-z]+|[A-Z][a-z]+[A-Z][A-Za-z]*)(?![\p{L}\p{N}])/gu;
+export const KNOWN_TOOLS = /\b(python|java|javascript|typescript|kotlin|swift|golang|rust|ruby|php|scala|excel|word|powerpoint|outlook|figma|sketch|photoshop|illustrator|indesign|canva|kubernetes|terraform|docker|ansible|jenkins|react|angular|vue|django|flask|spring|node|tableau|looker|salesforce|hubspot|zendesk|intercom|jira|confluence|notion|trello|asana|sap|oracle|postgres|postgresql|mysql|mongodb|snowflake|databricks|spark|hadoop|pandas|numpy|tensorflow|pytorch|aws|azure|gcp|linux|git|github|gitlab|wordpress|shopify|quickbooks|xero|primavera|autocad|matlab|stata|spss)\b/gi;
 const SKIP_CAPS = new Set(["I", "A", "CV", "OK"]);
 
 /**
@@ -304,8 +337,7 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   // Round 2: look-alike letters are a disguise; everything else is compared in NFKC form with ASCII digits.
   if (hasMixedScript([docText(original), ...r.questions, ...r.notes].join("\n"))) issues.add("disguised_text");
   const cv = deepMapStrings(original, normalizeFacts);
-  const allowed = answersForModel(input);
-  const src = normalizeFacts([allowed.targetRole, ...allowed.answers.map((a) => a.answer)].join("\n"));
+  const src = normalizeFacts(answersText(input));
   const fsrc = foldText(src);
   const prose = [cv.headline, cv.summary, ...cv.experience.flatMap((e) => e.bullets)].join("\n");
   const fprose = foldText([prose, ...cv.experience.map((e) => e.title)].join("\n"));
@@ -314,18 +346,43 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   const token = (t: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${t.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^\\p{L}\\p{N}])`, "u").test(src);
   const unsupported = (words: string[]) => wordsIn(fprose, words).some((w) => !fsrc.includes(` ${w} `));
 
-  for (const e of cv.experience) {
-    if (!e.company.trim() || !phraseIn(e.company, src) || !nameNotShortened(e.company, src)) issues.add("employer_changed");
-    if (!phraseIn(e.title, src) || !nameNotShortened(e.title, src)) issues.add("title_changed");
-    // M10: a start date is a real date the person wrote; only the end may be "present".
-    if (!e.start.trim() || isPresent(e.start) || !token(e.start)) issues.add("dates_changed");
-    if (e.end.trim() && !isPresent(e.end) && !token(e.end)) issues.add("dates_changed");
+  if (isStructured(input)) {
+    // APP-557 QA B1 · structured answers: each fact is compared with ITS field, exact after normalisation.
+    const same = (a: string, b: string) => foldText(a) === foldText(normalizeFacts(b));
+    const exps = input.experiences;
+    for (const e of cv.experience) {
+      const match = exps.find((x) => same(x.company, e.company) && same(x.title, e.title));
+      if (!exps.some((x) => same(x.company, e.company))) issues.add("employer_changed");
+      if (!match) {
+        if (exps.some((x) => same(x.company, e.company))) issues.add("title_changed");
+        continue;
+      }
+      // M10: the start is the date the person gave; the end is theirs too, or "present" when they left it open.
+      if (!e.start.trim() || isPresent(e.start) || !same(match.start, e.start)) issues.add("dates_changed");
+      const openEnd = !match.end.trim() || isPresent(match.end);
+      if (!(same(match.end, e.end) || (openEnd && (isPresent(e.end) || !e.end.trim())))) issues.add("dates_changed");
+    }
+    for (const e of cv.education) {
+      const match = input.education.find((x) => same(x.school, e.institution));
+      const years = match ? [match.start, match.end].map((y) => normalizeFacts(y)).filter(Boolean) : [];
+      if (!match || (e.degree.trim() && !same(match.degree, e.degree)) || (e.year?.trim() && !years.some((y) => y.includes(normalizeFacts(e.year!).trim())))) issues.add("facts_changed");
+    }
+    for (const l of cv.languages) if (!input.languages.some((x) => same(x.name, l.language) && (!l.level.trim() || same(x.level, l.level)))) issues.add("facts_changed");
+    for (const c of cv.certifications) if (!phraseIn(c, src)) issues.add("facts_changed");
+  } else {
+    for (const e of cv.experience) {
+      if (!e.company.trim() || !phraseIn(e.company, src) || !nameNotShortened(e.company, src)) issues.add("employer_changed");
+      if (!phraseIn(e.title, src) || !nameNotShortened(e.title, src)) issues.add("title_changed");
+      // M10: a start date is a real date the person wrote; only the end may be "present".
+      if (!e.start.trim() || isPresent(e.start) || !token(e.start)) issues.add("dates_changed");
+      if (e.end.trim() && !isPresent(e.end) && !token(e.end)) issues.add("dates_changed");
+    }
+    for (const e of cv.education) {
+      if (!phraseIn(e.institution, src) || !nameNotShortened(e.institution, src) || !phraseIn(e.degree, src) || (e.year?.trim() && !token(e.year))) issues.add("facts_changed");
+    }
+    for (const l of cv.languages) if (!phraseIn(l.language, src) || !phraseIn(l.level, src)) issues.add("facts_changed");
+    for (const c of cv.certifications) if (!phraseIn(c, src)) issues.add("facts_changed");
   }
-  for (const e of cv.education) {
-    if (!phraseIn(e.institution, src) || !nameNotShortened(e.institution, src) || !phraseIn(e.degree, src) || (e.year?.trim() && !token(e.year))) issues.add("facts_changed");
-  }
-  for (const l of cv.languages) if (!phraseIn(l.language, src) || !phraseIn(l.level, src)) issues.add("facts_changed");
-  for (const c of cv.certifications) if (!phraseIn(c, src)) issues.add("facts_changed");
   // R2-I1: languages, fluency, degrees, certifications and awards written in the prose need the answers too.
   if (unsupported([...LANGUAGE_WORDS, ...FLUENCY_WORDS, ...DEGREE_WORDS, ...CERT_WORDS])) issues.add("facts_changed");
   if (cv.skills.some((k) => !phraseIn(k, src))) issues.add("new_skill");
@@ -346,6 +403,15 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   const nums = new Set(numbersIn(src));
   if ([...new Set(numbersIn(docText(cv)))].some((n) => !nums.has(n))) issues.add("new_number");
   if (unsupported(NUMBER_WORDS)) issues.add("new_number");
+  // R3-I1: quantity phrases without digits ("in half", "twice", "o dobro") and praise ("seasoned", "championed",
+  // "recognised as top rater") need the answers too.
+  if (unsupported(QUANTITY_PHRASES)) issues.add("new_number");
+  if (unsupported(PRAISE_WORDS)) issues.add("ownership");
+  // "Trained new hires" only when the answers talk about training.
+  if (/\btrain(?:ed|ing)?\b|\bformei\b|\bformou\b|\bformé\b|\bcapacit/i.test(fprose) && !/train|form(?:ei|ou|ação|acao|e|é|aci)|capacit/i.test(fsrc)) issues.add("ownership");
+  // R3-I1 novelty: every content word of the headline, summary and bullets comes from the answers (or is a function,
+  // neutral or heading word). Catches what the lists miss: invented tools ("selenium"), praise, claims.
+  if (novelWords(prose, src).length) issues.add("new_fact");
   if (URL_RE.test(outText)) issues.add("new_link");
   const placeholders = [...outText.matchAll(new RegExp(PLACEHOLDER_RE.source, "gi"))].map((m) => m[0]);
   if (placeholders.some((p) => !src.includes(p)) || (outText.match(MARKER_RE) ?? []).length) issues.add("placeholder");
@@ -376,7 +442,7 @@ const RULES_REVIEW = [
   "Do not turn assisting or supporting into leading or managing, and do not claim seniority the CV never states.",
 ];
 const RULES_CREATE = [
-  "Write a first CV from `input.answers` only (`doc` is empty). Use only facts written there: employers and titles exactly as written (never shortened), schools, dates, numbers, tools, languages and certificates. No 'led', 'managed', 'Senior' or 'Lead' unless the answers say it.",
+  "Write a first CV from `input` only (`doc` is empty): structured fields (experiences, education, skills, languages, other) or `input.answers`. Use only facts written there: employers and titles exactly as written (never shortened), schools, dates, numbers, tools, languages and certificates. No 'led', 'managed', 'Senior' or 'Lead' unless the answers say it.",
   "Turn each experience answer into short bullets: verb + what + scale + result, with scale and result ONLY when the person gave them. No invented numbers.",
   "Return `questions`: 3 to 5 short questions, in `locale`, asking for real numbers or results the person may know (team size, volume, quality score), never suggesting a value.",
   "Plain text, one column; dates written as the person wrote them; no photo, no contact details, no links.",

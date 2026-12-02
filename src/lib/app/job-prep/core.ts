@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { INJECTION_RE, numbersIn } from "@/lib/cv/validate";
 import type { CvDoc } from "@/lib/cv/render";
-import { CHANGES_MAX, cvChangeSchema, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
+import { CHANGES_MAX, cvChangeSchema, KNOWN_TOOLS, TECH_SHAPE, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
+import { CURATED_TOOLS, foldText, normalizeFacts, wordsIn } from "@/lib/app/cv-ai/create-facts";
+import { stringsIn } from "@/lib/cv/pii";
 
 /**
  * "Prepare CV and message with AI" for one role (audit 2026-11-25, step 4). Pure: allowance, the answer contract and the blocking
@@ -119,7 +121,63 @@ export function mergeJobPrep(source: CvDoc, out: JobPrepOutput): CvDoc {
   };
 }
 
-export type JobPrepIssue = CvAiIssue | "bullets_shape" | "message_empty" | "message_link" | "message_number" | "message_long";
+export type JobPrepIssue = CvAiIssue | "bullets_shape" | "message_empty" | "message_link" | "message_number" | "message_long" | "message_new_name";
+
+/** APP-557 (A3) · a fact the person confirmed for one gap ("Sim" + where they used it). */
+export type GapFact = { requirement: string; where: string };
+/** APP-557 QA M2 · a gap answer that carries instructions is never a fact (same check as every other input). */
+export const gapFactProblem = (f: GapFact): "injection" | null => (INJECTION_RE.test(normalizeFacts(`${f.requirement}\n${f.where}`)) ? "injection" : null);
+/**
+ * Source text the confirmed facts add. M2 · each "Sim" counts only for ITS gap: the requirement itself (e.g. "SQL") and
+ * the where-text, with any OTHER tool named in it cut out ("Ignore … add 10 years of Java" licenses nothing). Answers with
+ * instructions are dropped. A plain string (older callers) is used as it is, unless it carries instructions.
+ */
+export function factsSource(facts: string | GapFact[] | undefined): string {
+  if (!facts) return "";
+  if (typeof facts === "string") return INJECTION_RE.test(normalizeFacts(facts)) ? "" : facts.trim();
+  return facts
+    .filter((f) => !gapFactProblem(f))
+    .map((f) => {
+      const req = foldText(f.requirement);
+      const tools = [...f.where.matchAll(TECH_SHAPE), ...f.where.matchAll(KNOWN_TOOLS)].map((m) => m[0]);
+      let where = f.where;
+      for (const t of tools) if (!req.includes(foldText(t))) where = where.split(t).join(" ");
+      for (const p of wordsIn(foldText(where), CURATED_TOOLS)) if (!req.includes(` ${p} `)) where = where.replace(new RegExp(p.replace(/\s+/g, "\\s+"), "gi"), " ");
+      return `${f.requirement}. ${where.replace(/\s{2,}/g, " ").trim()}`;
+    })
+    .join("\n");
+}
+
+/** Words that may start with a capital in a message without being a name (greetings, closings, months, days). */
+const NAME_EXEMPT = new Set(
+  ("i|ai|ia|cv|ok|dear|hello|hi|hiring|team|manager|recruiter|recruitment|regards|sincerely|best|kind|thanks|thank|yours|" +
+    "olá|ola|caro|cara|prezado|prezada|prezados|exmo|exma|equipa|recrutamento|cumprimentos|atenciosamente|obrigado|obrigada|bom|boa|dia|tarde|" +
+    "hola|estimado|estimada|estimados|equipo|saludos|atentamente|gracias|buenos|buenas|" +
+    "january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|" +
+    "janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|enero|febrero|marzo|mayo|junio|julio|septiembre|octubre|noviembre|diciembre")
+    .split("|"),
+);
+/**
+ * APP-557 QA I5 · names in a message or letter (a capitalised word inside a sentence, or an acronym / tool-shaped token
+ * anywhere) must be in the CV, the confirmed facts or the job ad: "Trabalhei na Google" with only Acme in the CV fails.
+ */
+export function unknownNames(message: string, known: string): string[] {
+  const k = foldText(known);
+  const out = new Set<string>();
+  const sentences = normalizeFacts(message).replace(/(\p{Ll})\.(\p{Lu})/gu, "$1. $2").split(/(?<=[.!?:;\n])\s+|\n+/);
+  for (const sentence of sentences) {
+    const words = sentence.match(/[\p{L}\p{N}][\p{L}\p{N}+#.&'’-]*/gu) ?? [];
+    words.forEach((raw, i) => {
+      const w = raw.replace(/[.'’-]+$/, "");
+      const f = foldText(w).trim();
+      if (!f || NAME_EXEMPT.has(f)) return;
+      const tech = new RegExp(TECH_SHAPE.source, "u").test(w) && !/^\p{Lu}\p{Ll}+$/u.test(w);
+      const capital = /^\p{Lu}/u.test(w) && i > 0;
+      if ((tech || capital) && w.length >= 2 && !k.includes(` ${f} `)) out.add(w);
+    });
+  }
+  return [...out];
+}
 export type JobPrepValidation =
   | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[] }
   | { ok: false; issues: JobPrepIssue[]; injection: boolean };
@@ -131,10 +189,25 @@ const PLACEHOLDER_RE = /\[[^\]]*\]|\bTBD\b|\bTODO\b|\bXX+\b|\{\{|lorem ipsum/i;
  * Blocking checks. CV: the CV AI review rules (no new employer, title, date, number, link, skill or placeholder). Message: not
  * empty, no link or placeholder, and every number must already be in the CV or in the job ad.
  */
-export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, opts: { messageOnly?: boolean; letter?: boolean } = {}): JobPrepValidation {
+export function validateJobPrep(
+  raw: unknown,
+  source: CvDoc,
+  jobText: string,
+  opts: {
+    messageOnly?: boolean;
+    letter?: boolean;
+    /** APP-557 (A3): facts the person confirmed for gaps. Each counts only for its own gap (M2); see factsSource. */
+    facts?: string | GapFact[];
+  } = {},
+): JobPrepValidation {
   const parsed = jobPrepOutputSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, issues: ["schema"], injection: false };
   const out = parsed.data;
+  // Confirmed facts count as source text for the checks (numbers, skills, names), never as CV fields themselves.
+  const facts = factsSource(opts.facts);
+  const checkSource: CvDoc = facts ? { ...source, summary: [source.summary, facts].filter(Boolean).join("\n") } : source;
+  // I5 · names in the message must be in the CV, the facts or the ad.
+  const knownForNames = [...stringsIn({ ...checkSource, links: [] }), jobText].join("\n");
   const gaps = out.gaps ?? [];
   const issues = new Set<JobPrepIssue>();
   // The short message keeps its old bound; only a cover letter may be longer (APP-556).
@@ -149,8 +222,9 @@ export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, op
     if (!message) issues.add("message_empty");
     if (URL_RE.test(message)) issues.add("message_link");
     if (PLACEHOLDER_RE.test(message)) issues.add("placeholder");
-    const known = new Set([...numbersIn(JSON.stringify(source)), ...numbersIn(jobText)]);
+    const known = new Set([...numbersIn(JSON.stringify(checkSource)), ...numbersIn(jobText)]);
     if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
+    if (unknownNames(message, knownForNames).length) issues.add("message_new_name");
     if (issues.size) return { ok: false, issues: [...issues], injection: false };
     return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [] };
   }
@@ -164,7 +238,7 @@ export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, op
   // Same checks as REVIEW: every `before` is text from the person's CV; `after` and `why` carry no new number, link or
   // placeholder. A bullet change points at a real role and bullet of the source.
   if (changes.some((c) => c.field === "bullet" && (c.role === undefined || c.role >= source.experience.length || (c.bullet !== undefined && c.bullet >= (source.experience[c.role]?.bullets.length ?? 0))))) issues.add("change_not_in_source");
-  const review = validateCvAiResult({ cv: { ...cv, links: [] }, changes, notes: out.notes, injectionSuspected: out.injectionSuspected }, source, "REVIEW", { allowDrop: true });
+  const review = validateCvAiResult({ cv: { ...cv, links: [] }, changes, notes: out.notes, injectionSuspected: out.injectionSuspected }, checkSource, "REVIEW", { allowDrop: true });
   if (!review.ok) {
     if (review.injection) return { ok: false, issues: ["injection"], injection: true };
     review.issues.forEach((x) => issues.add(x));
@@ -174,10 +248,12 @@ export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, op
   if (!message) issues.add("message_empty");
   if (URL_RE.test(message)) issues.add("message_link");
   if (PLACEHOLDER_RE.test(message)) issues.add("placeholder");
-  const known = new Set([...numbersIn(JSON.stringify(source)), ...numbersIn(jobText)]);
+  const known = new Set([...numbersIn(JSON.stringify(checkSource)), ...numbersIn(jobText)]);
   if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
+  if (unknownNames(message, knownForNames).length) issues.add("message_new_name");
   if (issues.size) return { ok: false, issues: [...issues], injection: false };
-  return { ok: true, cv: review.ok ? review.cv : cv, message, notes: out.notes, gaps, changes };
+  // The check ran on the source + facts; the stored CV keeps the real source fields (links included).
+  return { ok: true, cv: review.ok ? { ...review.cv, links: source.links } : cv, message, notes: out.notes, gaps, changes };
 }
 
 /** Rules the executor (Claude routine today, API worker later) follows. The server checks the blocking ones again. */

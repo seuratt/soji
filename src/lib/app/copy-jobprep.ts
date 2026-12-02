@@ -25,6 +25,8 @@ type C = {
   edit: string;
   tips: string;
   markApplied: string;
+  /** R3-M4 · shown with an AI result when contact details were removed from what was sent ({n} = how many). */
+  redacted: { one: string; many: string };
   errors: Record<"disabled" | "paused" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "signed_out" | "consent", string>;
   ready: { bell: string; subject: string; heading: string; body: string; button: string };
   /** APP-552 · only the message (the person applies with their own CV). */
@@ -69,6 +71,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     edit: "Edit CV",
     tips: "Tips for this role",
     markApplied: "I applied",
+    redacted: { one: "We removed 1 contact detail from the text sent to the AI.", many: "We removed {n} contact details from the text sent to the AI." },
     errors: {
       disabled: "AI preparation is not available yet.",
       quota: "No preparations left for now.",
@@ -126,6 +129,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     edit: "Editar CV",
     tips: "Dicas para esta vaga",
     markApplied: "Já me candidatei",
+    redacted: { one: "Removemos 1 contacto do texto enviado à IA.", many: "Removemos {n} contactos do texto enviado à IA." },
     errors: {
       disabled: "A preparação com IA ainda não está disponível.",
       quota: "Não tens preparações disponíveis agora.",
@@ -183,6 +187,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     edit: "Editar CV",
     tips: "Consejos para esta oferta",
     markApplied: "Ya me presenté",
+    redacted: { one: "Quitamos 1 dato de contacto del texto enviado a la IA.", many: "Quitamos {n} datos de contacto del texto enviado a la IA." },
     errors: {
       disabled: "La preparación con IA aún no está disponible.",
       quota: "No te quedan preparaciones ahora.",
@@ -206,3 +211,10 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
     readyLetter: { bell: "Tu carta de presentación está lista", subject: "Lista: tu carta para {title}", body: "Escribimos una carta de presentación completa para {title} en {company}, solo con lo que dice tu CV.\n\nÁbrela, revísala y preséntate." },
   },
 };
+
+/** R3-M4 · "Removemos N contactos do texto enviado à IA." for an AI result (null when nothing was removed). */
+export function redactedLine(l: AppLocale, n: number | null | undefined): string | null {
+  if (!n || n < 1) return null;
+  const c = JOBPREP_COPY[l].redacted;
+  return n === 1 ? c.one : c.many.replace("{n}", String(n));
+}

@@ -23,14 +23,14 @@ const monday = (now: Date) => {
 export async function readModuleDiagnostics(accountId: string, now = new Date()) {
   const db = appDb();
   const week = monday(now);
-  const [weekly, cvAi, cvAiWeek, interviews, interviewsWeek, reviews, progress, certificates, notifications] = await Promise.all([
+  const [weekly, cvAi, cvAiWeek, interviews, interviewsWeek, reviews, progress, certificates, notifications, jobPreps] = await Promise.all([
     db.weeklyMatch.findMany({
       where: { accountId }, orderBy: { weekOf: "desc" }, take: 4,
       select: { id: true, weekOf: true, status: true, priority: true, attempts: true, claimedAt: true, leaseUntil: true, deliveredAt: true, emailedAt: true, lateNotifiedAt: true, error: true, jobs: true },
     }),
     db.aiCvRequest.findMany({
       where: { accountId }, orderBy: { createdAt: "desc" }, take: 5,
-      select: { id: true, kind: true, targetLocale: true, status: true, attempts: true, leaseUntil: true, createdAt: true, finishedAt: true, error: true },
+      select: { id: true, kind: true, targetLocale: true, status: true, attempts: true, leaseUntil: true, createdAt: true, finishedAt: true, error: true, redactions: true },
     }),
     // APP-559: one AI pool for every kind (job preparations + CV AI), Lisbon week, pack-paid rows outside it.
     aiPoolCounts(accountId, new Date(`${quotaWeek(now)}T00:00:00Z`), db).then((c) => c.week),
@@ -43,6 +43,8 @@ export async function readModuleDiagnostics(accountId: string, now = new Date())
     db.academyProgress.count({ where: { learnerId: accountId, completedAt: { not: null } } }),
     db.academyCertificate.count({ where: { learnerId: accountId } }),
     db.appNotification.findMany({ where: { accountId }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, kind: true, readAt: true, createdAt: true } }),
+    // APP-556 round 3 · job preparations with how many contact details were removed from what went to the AI.
+    db.jobPrep.findMany({ where: { accountId }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, kind: true, status: true, attempts: true, leaseUntil: true, createdAt: true, finishedAt: true, error: true, redactions: true } }),
   ]);
   return {
     weekly: weekly.map(({ jobs, error, ...w }) => {
@@ -54,6 +56,7 @@ export async function readModuleDiagnostics(accountId: string, now = new Date())
     }),
     cvAi: { quota: JOB_PREPS_PER_WEEK, usedThisWeek: cvAiWeek, pool: true, rows: cvAi.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now) })) },
     interviews: { quota: INTERVIEWS_PER_WEEK, usedThisWeek: interviewsWeek, rows: interviews.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: leaseExpired(r, now) })) },
+    jobPreps: jobPreps.map(({ error, ...r }) => ({ ...r, error: errorSummary(error), stuck: r.status === "RUNNING" && !!r.leaseUntil && r.leaseUntil < now })),
     reviews,
     academy: { modulesDone: progress, certificates },
     notifications,

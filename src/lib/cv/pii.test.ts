@@ -38,10 +38,31 @@ export const NORMAL_LINES = [
   "Look at data point of view", "Worked at Outlook team", "e.g. Python", "English C1, Español nativo",
 ];
 
+/**
+ * Round 3 · a second corpus in the spirit of the QA's own 57 lines (AI training, nursing, driving, hospitality, tech,
+ * finance; PT/EN/ES), plus the shapes the general phone rule must leave alone (amounts, measures, versions, IPs, IDs).
+ */
+export const QA_LINES = [
+  "Outlier.ai and DataAnnotation.tech contributor", "Toloka.ai annotator since 2021", "Mercor.com expert reviewer", "Booking.com Customer Service, Amsterdam",
+  "Socket.io and ASP.NET Core 8", "Node.js 20 LTS", "15.03.2022 - 30.09.2023", "01/2019 – 12/2021", "Managed €1,250,000.00 in yearly spend",
+  "Carteira de R$ 12.500.000,00", "Budget 250 000 000 EUR", "Drove 450 000 km without incidents", "NMC PIN 12A3456E", "Rua Augusta e Avenida da Liberdade",
+  "Calle Mayor y Plaza de España", "Paseo de la Castellana", "Worked @Google Cloud partners", "IPv4 10.0.0.0/16", "Subnet 192.168.100.200/24",
+  "Enfermeira no serviço de urgência, 2017 - 2023", "Triagem de 120 doentes por turno", "Glicemia alvo 70-180 mg/dL", "Técnica de farmácia, Hospital CUF Descobertas",
+  "Motorista de pesados, carta C+E", "Conduzi 1 200 000 km em 10 anos", "Camarero en Hotel NH Collection, 2016-2019", "Atendí a 2 500 000 clientes al año",
+  "Receção do Pestana Palace, turnos de 8 h", "Chef de partie, 120 covers", "Release v3.1.4 shipped to 1 200 000 users", "Version 2.10.15 of the SDK",
+  "Python 3.11, Django 4.2, PostgreSQL 15", "Kubernetes 1.29 clusters on GKE", "Reduced latency from 1200 ms to 300 ms", "Processed 123 456 789 events per day",
+  "Revenue 3 500 000 000 USD", "Invoice #2023000123 reconciled", "ISBN 978-0-306-40615-7 (co-author)", "Order 2023-0001-4567 tracked end to end",
+  "Fatura n.º 2023/000456", "Contabilista certificada, 2015–2020", "SAF-T exports for 45 clients", "Gestor de 35 contas, 2 400 000 € de volume",
+  "Mobile apps with React Native", "Contact centre team, 2019-2021", "Phone support in PT/EN/ES", "WhatsApp Business catalog setup",
+  "Trained 2019 2020 2021 cohorts", "Q1 2023 – Q4 2024", "From 2010 to 2015, then 2016 to 2020", "Coordenadas 38.7223, -9.1393 (projeto GIS)",
+  "Precision 0.987, recall 0.945", "Rated 12 345 prompts", "Score 98.5% on QA audits", "Kept a 4.95/5 rating over 3 000 rides", "Delivered 60 000 parcels, 99.2% on time", "Lote 2023-11-04-0007 auditado",
+];
+
 describe("PII redaction (APP-556 B2, round 2: redact, never reject; conservative)", () => {
-  it(`${NORMAL_LINES.length} ordinary CV lines come out byte-identical`, () => {
-    expect(NORMAL_LINES.length).toBeGreaterThanOrEqual(60);
-    for (const l of NORMAL_LINES) {
+  it(`${NORMAL_LINES.length} + ${QA_LINES.length} ordinary CV lines come out byte-identical (mandatory, R3-M3)`, () => {
+    expect(NORMAL_LINES.length).toBeGreaterThanOrEqual(80);
+    expect(QA_LINES.length).toBeGreaterThanOrEqual(57);
+    for (const l of [...NORMAL_LINES, ...QA_LINES]) {
       expect(redactPII(l), l).toBe(l);
       expect(redact(l), `redact: ${l}`).toBe(l);
       expect(redactForAgent(l), `redactForAgent: ${l}`).toBe(l);
@@ -58,6 +79,15 @@ describe("PII redaction (APP-556 B2, round 2: redact, never reject; conservative
     ["linkedin.com/in/joao-silva", "joao"], ["github.com/joaosilva", "joaosilva"], ["https://x.y/z", "x.y"], ["www.ana.pt", "ana"], ["joaosilva.dev/portfolio", "joaosilva"],
     ["wa.me/351912345678", "wa.me"], ["t.me/joaosilva", "joaosilva"], ["linkedin: joao-silva", "joao-silva"], ["linkedin: joao-silva-123", "joao"],
     ["in/joao-silva", "joao"], ["github: joaosilva", "joaosilva"], ["Skype: joao.silva", "joao.silva"], ["instagram @ana_costa", "ana_costa"],
+    // R3-B1 · phones without "+" or the PT shape (the QA's table), labels included.
+    ["(11) 98765-4321", "98765"], ["06 12 34 56 78", "34 56"], ["612 34 56 78", "34 56"], ["(415) 555-0132", "0132"], ["07700 900123", "900123"],
+    ["Contact: 0612345678", "0612345678"], ["Cel: (11) 98765-4321", "98765"], ["Mobile: 0612 345 678", "345"], ["tlf. 612 345 678", "345"],
+    ["1234 5678 9012", "5678"], ["12345678Z", "12345678"],
+    // R3-I3 · handles written in a sentence.
+    ["my handle is joaosilva on linkedin", "joaosilva"], ["find me on LinkedIn as joao-silva-123", "joao-silva-123"], ["LinkedIn /in/joaosilva", "joaosilva"],
+    ["my insta is joao.silva", "joao.silva"], ["o meu insta é joao.silva", "joao.silva"], ["mi instagram es joao_silva", "joao_silva"], ["on LinkedIn joao.silva", "joao.silva"],
+    // R3-M1 / M2 · wrapped e-mail, WhatsApp group link, ID labels in any case.
+    ["joao.silva@gm\nail.com", "joao.silva"], ["chat.whatsapp.com/AbCdEf12345", "AbCdEf"], ["Passport: P1234567", "P1234567"], ["nif 123456789", "123456789"],
     ["Rua das Flores 12, 1000-123 Lisboa", "Flores"], ["4000-123 Porto", "4000"], ["Calle Mayor 5, 28013 Madrid", "28013"], ["NIF: 123 456 789", "456"], ["CPF 123.456.789-09", "456"],
   ];
   it("leaks: the QA's samples are removed (and tagged in redact/redactForAgent)", () => {
@@ -85,5 +115,16 @@ describe("PII redaction (APP-556 B2, round 2: redact, never reject; conservative
   it("works on whole payloads, shape kept", () => {
     expect(redactPIIIn({ a: "2019", b: ["x", { c: "call 912345678" }] })).toEqual({ a: "2019", b: ["x", { c: "call" }] });
     expect(findPIIIn({ a: "Booking.com", b: ["Scale.ai"] })).toBeNull();
+  });
+
+  it("R3-B1: the CV Review path (redactForAgent) is at least as safe as a0da58d on the QA's phone table", () => {
+    for (const p of ["(11) 98765-4321", "06 12 34 56 78", "612 34 56 78", "(415) 555-0132", "07700 900123", "Contact: 0612345678", "+44 7700 900123", "+33 6 12 34 56 78"]) {
+      expect(redactForAgent(`Ana Lopes\n${p}\nMarketing`), p).toContain("[PHONE]");
+    }
+  });
+
+  it("R3-M4: counts what it removed", async () => {
+    const { redactPIIWithKinds } = await import("./pii");
+    expect(redactPIIWithKinds("ana@x.pt, 612 34 56 78, Booking.com").kinds).toEqual(["email", "phone"]);
   });
 });

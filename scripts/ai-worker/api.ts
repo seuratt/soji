@@ -10,7 +10,7 @@ import type { CallUsage, CvAiItem, FailMode, FailReply, JobPrepItem, Queue, Resu
 export interface SojiApi {
   claimJobPreps(limit: number): Promise<JobPrepItem[]>;
   claimCvAi(limit: number): Promise<CvAiItem[]>;
-  recordUsage(queue: Queue, id: string, kind: TaskKind, usage: CallUsage[]): Promise<{ status: number }>;
+  recordUsage(queue: Queue, id: string, kind: TaskKind, usage: CallUsage[], claimToken?: string): Promise<{ status: number }>;
   extend(queue: Queue, id: string): Promise<{ status: number }>;
   submit(queue: Queue, id: string, result: unknown): Promise<ResultReply>;
   fail(queue: Queue, id: string, reason: string, mode: FailMode): Promise<FailReply>;
@@ -39,7 +39,7 @@ export function httpApi(baseUrl: string, agentKey: string, fetchImpl: typeof fet
   return {
     claimJobPreps: async (limit) => items<JobPrepItem>(await post("/api/app/agent/job-prep/claim", { limit })),
     claimCvAi: async (limit) => items<CvAiItem>(await post("/api/app/agent/cv/claim", { limit })),
-    recordUsage: async (queue, id, kind, usage) => ({ status: (await post("/api/app/agent/ai/usage", { queue, id, kind, usage })).status }),
+    recordUsage: async (queue, id, kind, usage, claimToken) => ({ status: (await post("/api/app/agent/ai/usage", { queue, id, kind, usage, ...(claimToken ? { claimToken } : {}) })).status }),
     extend: async (queue, id) => ({ status: (await post("/api/app/agent/ai/extend", { queue, id })).status }),
     submit: (queue, id, res) => (queue === "JOB_PREP" ? submitJob(id, res) : submitCv(id, res)),
     fail: async (queue, id, reason, mode) => {

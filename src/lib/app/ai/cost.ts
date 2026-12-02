@@ -126,15 +126,16 @@ export async function claimAlertDay(day: string): Promise<boolean> {
  * Stores the calls of one item and, when today's spend is at or above the alert threshold for the first time today,
  * e-mails the owner (transactional adapter; in local development it lands in .mail-outbox/). Never throws.
  */
-export async function recordAiUsage(item: { kind: AiUsageKind; queue: AiQueue; itemId: string; learnerId: string | null }, calls: WorkerUsage[], now = new Date()) {
+export async function recordAiUsage(item: { kind: AiUsageKind; queue: AiQueue; itemId: string; learnerId: string | null }, calls: WorkerUsage[], now = new Date(), keyBase?: string) {
   if (!calls.length) return { recorded: 0, alerted: false };
   try {
-    // Round 2 (R2-M2): one key per provider call (queue:item:attempt:call). A report sent twice is stored once.
+    // R3-I2: one key per provider call = the server-issued claim token + the call's index in that claim. A report sent
+    // twice is stored once; a later claim of the same item has another token. No token (older callers): no key.
     const rows = calls.map((c, i) => ({
       kind: item.kind, queue: item.queue, itemId: item.itemId, learnerId: item.learnerId, model: c.model, attempt: c.attempt, outcome: c.outcome,
       inputTokens: c.inputTokens, outputTokens: c.outputTokens, cacheReadTokens: c.cacheReadTokens, cacheWriteTokens: c.cacheWriteTokens,
       costMicroUsd: costMicroUsd(c),
-      callKey: `${item.queue}:${item.itemId}:${c.attempt}:${c.call ?? i}`.slice(0, 191),
+      callKey: keyBase ? `${keyBase}:${c.call ?? i}`.slice(0, 191) : null,
     }));
     let stored = 0;
     for (const data of rows) {

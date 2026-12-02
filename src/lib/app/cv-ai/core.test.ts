@@ -225,6 +225,17 @@ describe("APP-556 · CREATE (a first CV from guided answers) · B1 allowlist", (
     expect(issues).toContain("disguised_text");
     expect(issues).toContain("ownership");
   });
+  it("R3-I1: the QA's round-3 bypasses are rejected (praise, synonyms, unlisted tools, quantities without digits, awards)", () => {
+    const b = (x: string) => ({ experience: [{ ...good.experience[0]!, bullets: [x] }] });
+    const cases: [Partial<CvDoc>, string][] = [
+      [{ summary: "Seasoned AI rater." }, "ownership"], [{ summary: "Veteran annotator with deep expertise." }, "ownership"], [{ summary: "Highly experienced AI rater." }, "ownership"],
+      [b("Took charge of weekly calibration"), "ownership"], [b("Guided a team of reviewers"), "ownership"], [b("Championed weekly calibration"), "ownership"],
+      [b("Drove the calibration process"), "ownership"], [b("Trained new hires on the rubric"), "ownership"],
+      [b("Automated checks with selenium"), "new_fact"], [b("Built dashboards in grafana"), "new_fact"], [b("Sent updates with mailchimp"), "new_fact"],
+      [b("Cut review time in half"), "new_number"], [b("Recognised as top rater of the quarter"), "ownership"],
+    ];
+    for (const [cv, issue] of cases) expect(issuesOf(cv), JSON.stringify(cv)).toContain(issue);
+  });
   it("R2-I1: the faithful CV still passes (no false positives from the new lists)", () => {
     expect(validateCvCreate(out(), base, input)).toMatchObject({ ok: true });
     // Arabic-Indic digits read as the same number: "٣٬٠٠٠"-style 3000 is in the answers (3,000).
@@ -249,5 +260,39 @@ describe("bullets: REVIEW keeps every bullet (Lead, fix round 1)", () => {
     expect(validateCvAiResult(dropped, SRC, "REVIEW", { allowDrop: true }).ok).toBe(true);
     const added = review({ experience: [{ ...SRC.experience[0]!, bullets: [...SRC.experience[0]!.bullets, "Rated answers"] }, SRC.experience[1]!] });
     expect(validateCvAiResult(added, SRC, "REVIEW", { allowDrop: true })).toMatchObject({ ok: false, issues: expect.arrayContaining(["experience_shape"]) });
+  });
+});
+
+describe("APP-557 QA B1 · CREATE with STRUCTURED answers (field by field, no label parsing)", async () => {
+  const { CREATE_STRUCTURED } = await import("../../../../scripts/ai-eval/cv-cases");
+  const base = { headline: "", summary: "", experience: [], education: [], skills: [], languages: [], certifications: [], links: [] } as unknown as CvDoc;
+  it("PT/EN/ES faithful results pass", () => {
+    for (const c of CREATE_STRUCTURED) expect(validateCvCreate(c.faithful, base, c.answers), c.id).toMatchObject({ ok: true });
+  });
+  it("company, title, school and dates are compared with their own field", () => {
+    const c = CREATE_STRUCTURED[0]!;
+    const f = c.faithful as { cv: CvDoc };
+    const with_ = (cv: Partial<CvDoc>) => {
+      const v = validateCvCreate({ ...c.faithful, cv: { ...f.cv, ...cv } }, base, c.answers);
+      return v.ok ? [] : v.issues;
+    };
+    const e0 = f.cv.experience[0]!;
+    expect(with_({ experience: [{ ...e0, company: "Loja" }] })).toContain("employer_changed");
+    expect(with_({ experience: [{ ...e0, title: "Assistente" }] })).toContain("title_changed");
+    // A title from the OTHER experience does not belong to this company.
+    expect(with_({ experience: [{ ...e0, title: "Empregada de balcão" }] })).toContain("title_changed");
+    expect(with_({ experience: [{ ...e0, start: "2021-01" }] })).toContain("dates_changed");
+    expect(with_({ education: [{ institution: "Escola Secundária", degree: "Ensino secundário", year: "2019" }] })).toContain("facts_changed");
+    expect(with_({ languages: [{ language: "Francês", level: "B1" }] })).toContain("facts_changed");
+    // Case and accents do not matter.
+    expect(with_({ experience: [{ ...e0, company: "LOJA AZUL" }, f.cv.experience[1]!] })).toEqual([]);
+  });
+  it("the guided-text form still works (backward compatible)", () => {
+    const v = validateCvCreate(
+      { cv: { ...base, headline: "AI rater", experience: [{ company: "Example Labs", title: "AI Rater", start: "2024-01", end: "Present", bullets: ["Rated model answers"] }] }, questions: [], notes: [], injectionSuspected: false },
+      base,
+      { targetRole: "AI rater", answers: [{ section: "experience", question: "Where?", answer: "Example Labs, AI Rater, 2024-01 until now. I rated model answers." }] },
+    );
+    expect(v.ok).toBe(true);
   });
 });

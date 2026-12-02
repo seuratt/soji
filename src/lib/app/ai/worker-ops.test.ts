@@ -20,15 +20,17 @@ vi.mock("@/lib/app/db", () => ({
     aiCvRequest: { findUnique: async () => null, updateMany: async () => ({ count: 0 }) },
   }),
 }));
-vi.mock("./cost", () => ({ recordAiUsage: async (item: unknown, calls: unknown[]) => (recorded.push(item), { recorded: calls.length, alerted: false }) }));
+const keys: (string | undefined)[] = [];
+vi.mock("./cost", () => ({ recordAiUsage: async (item: unknown, calls: unknown[], _now: Date, keyBase?: string) => (recorded.push(item), keys.push(keyBase), { recorded: calls.length, alerted: false }) }));
 
-import { extendLease, recordWorkerUsage } from "./worker-ops";
+import { extendLease, issueClaimToken, recordWorkerUsage, verifyClaimToken } from "./worker-ops";
 
 const call = { model: "claude-opus-5-5", attempt: 1, call: 0, outcome: "ok" as const, inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 describe("worker bookkeeping (APP-556 round 2)", () => {
   beforeEach(() => {
     recorded.length = 0;
+    keys.length = 0;
     preps = [
       { id: "held", accountId: "a", kind: null, status: "RUNNING", leaseUntil: new Date(NOW.getTime() + 60_000) },
       { id: "expired", accountId: "a", kind: "MESSAGE", status: "RUNNING", leaseUntil: new Date(NOW.getTime() - 1) },
@@ -41,7 +43,7 @@ describe("worker bookkeeping (APP-556 round 2)", () => {
     expect(await recordWorkerUsage("JOB_PREP", "done", [call], undefined, NOW)).toEqual({ recorded: 0, status: 409 });
     expect(await recordWorkerUsage("JOB_PREP", "expired", [call], undefined, NOW)).toEqual({ recorded: 0, status: 409 });
     expect(recorded).toHaveLength(0);
-    expect(await recordWorkerUsage("JOB_PREP", "held", [call], "CREATE", NOW)).toEqual({ recorded: 1, status: 200 });
+    expect(await recordWorkerUsage("JOB_PREP", "held", [call], { kindHint: "CREATE" }, NOW)).toEqual({ recorded: 1, status: 200 });
     expect(recorded[0]).toMatchObject({ kind: "JOB_PREP", itemId: "held", learnerId: "a" });
   });
 
@@ -49,5 +51,23 @@ describe("worker bookkeeping (APP-556 round 2)", () => {
     expect(await extendLease("JOB_PREP", "held", NOW)).toEqual({ ok: true, status: 200 });
     expect(await extendLease("JOB_PREP", "expired", NOW)).toEqual({ ok: false, status: 409 });
     expect(await extendLease("JOB_PREP", "done", NOW)).toEqual({ ok: false, status: 409 });
+  });
+
+  it("R3-I2: claim tokens are issued by the server, bound to the item, and key the usage", async () => {
+    const t = issueClaimToken("JOB_PREP", "expired", new Date(NOW.getTime() - 40 * 60_000));
+    expect(verifyClaimToken("JOB_PREP", "expired", t)).not.toBeNull();
+    expect(verifyClaimToken("JOB_PREP", "held", t)).toBeNull();
+    expect(verifyClaimToken("CV_AI", "expired", t)).toBeNull();
+    expect(verifyClaimToken("JOB_PREP", "expired", t.replace(/.$/, (c) => (c === "A" ? "B" : "A")))).toBeNull();
+    // Lease expired 40 min after the claim: the call was billed, so it is recorded (no state change), keyed by the token.
+    expect(await recordWorkerUsage("JOB_PREP", "expired", [call], { claimToken: t }, NOW)).toEqual({ recorded: 1, status: 200 });
+    expect(keys).toEqual([t]);
+    // Also a closed item, within the window.
+    expect((await recordWorkerUsage("JOB_PREP", "done", [call], { claimToken: issueClaimToken("JOB_PREP", "done", NOW) }, NOW)).status).toBe(200);
+    // A forged token, and one too old.
+    expect((await recordWorkerUsage("JOB_PREP", "done", [call], { claimToken: "abc.xyz" }, NOW)).status).toBe(403);
+    expect((await recordWorkerUsage("JOB_PREP", "done", [call], { claimToken: issueClaimToken("JOB_PREP", "done", new Date(NOW.getTime() - 4 * 3_600_000)) }, NOW)).status).toBe(409);
+    // Two claims of the same item have different tokens, so their call 0 never collide.
+    expect(issueClaimToken("JOB_PREP", "x", NOW)).not.toBe(issueClaimToken("JOB_PREP", "x", new Date(NOW.getTime() + 1)));
   });
 });

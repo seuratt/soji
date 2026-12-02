@@ -27,10 +27,12 @@ const TAG: Record<PiiKind, string> = { email: "[EMAIL]", phone: "[PHONE]", link:
 
 const PROVIDERS = "gmail|googlemail|hotmail|outlook|yahoo|icloud|protonmail|proton|sapo|gmx|aol|zoho|yandex";
 const TLDS = "com|net|org|io|ai|co|me|dev|app|pt|es|br|mx|ar|cl|uk|ie|de|fr|it|nl|be|ch|eu|info|biz|xyz|online|site|page|link|pro|tech|studio|design|ly|gl|gg|tv|in|us|ca|au";
-const HOSTS = "linkedin\\.com|lnkd\\.in|github\\.com|github\\.io|gitlab\\.com|behance\\.net|dribbble\\.com|instagram\\.com|facebook\\.com|fb\\.com|twitter\\.com|x\\.com|tiktok\\.com|medium\\.com|youtube\\.com|youtu\\.be|wa\\.me|t\\.me|threads\\.net|linktr\\.ee|calendly\\.com";
+const HOSTS = "(?:chat\\.|api\\.|web\\.)?whatsapp\\.com|linkedin\\.com|lnkd\\.in|github\\.com|github\\.io|gitlab\\.com|behance\\.net|dribbble\\.com|instagram\\.com|facebook\\.com|fb\\.com|twitter\\.com|x\\.com|tiktok\\.com|medium\\.com|youtube\\.com|youtu\\.be|wa\\.me|t\\.me|threads\\.net|linktr\\.ee|calendly\\.com";
 const PLATFORMS = "linkedin|github|gitlab|behance|dribbble|instagram|insta|ig|facebook|fb|twitter|x|tiktok|telegram|skype|whatsapp|discord|youtube|threads|medium";
-const PHONE_WORDS = "tel|telef|telefone|telemóvel|telemovel|tlm|tlf|teléfono|telefono|móvil|movil|celular|phone|whatsapp";
-const ID_WORDS = "NIF|NIE|DNI|CPF|NISS|NSS|SSN|passport|passaporte|pasaporte|cartão de cidadão|cartao de cidadao|aadhaar|PAN";
+const PHONE_WORDS = "tel|telef|telefone|telemóvel|telemovel|tlm|tlf|teléfono|telefono|móvil|movil|móvel|movel|celular|cel|cell|mobile|phone|whatsapp|contact|contacto|contato|fone";
+// R3-M2: ID labels in any case ("Passport", "nif"); "CC" and "PAN" only in capitals (they are ordinary words otherwise).
+const ID_WORDS_ANYCASE = "nif|nie|dni|cpf|niss|nss|ssn|nº de contribuinte|n\\.º de contribuinte|passport|passaporte|pasaporte|cartão de cidadão|cartao de cidadao|cédula|cedula|aadhaar|rg";
+const ID_WORDS_CAPS = "CC|PAN|BI";
 const STREET_WORDS = "rua|avenida|av\\.|travessa|largo|praça|praca|estrada|alameda|calle|avda\\.|carrer|plaza|paseo|street|st\\.|road|rd\\.|avenue|ave\\.|lane|boulevard|blvd\\.";
 // Street words, first letter in either case (the address rules run case-SENSITIVE so that \\p{Lu} means a capital).
 const STREET = STREET_WORDS.split("|").map((w) => `[${w[0]!.toUpperCase()}${w[0]}]${w.slice(1)}`).join("|");
@@ -46,8 +48,27 @@ const isDateLike = (m: string) => {
   return /^(?:\d{1,2}[./-])?\d{1,2}[./-]\d{4}(?:\s*[-–]\s*(?:\d{1,2}[./-])?\d{1,2}[./-]\d{4})?$/.test(t) || /^(?:(?:19|20)\d{2}[\s,;/–-]*){2,}$/.test(t);
 };
 const numberPart = (m: string) => m.replace(/^[^\d(+]+/, "");
+/** R3-B1 · what is right before / after a number decides whether it is an amount, a measure, a version or an ID. */
+const CURRENCY_BEFORE = /(?:R\$|US\$|\$|€|£|¥|EUR|USD|BRL|GBP|MZN|AOA|CVE|MXN|ARS|COP|CLP|kz)\s*$/i;
+const UNIT_AFTER = /^\s*(?:€|\$|£|%|‰|(?:EUR|USD|BRL|GBP|MZN|AOA|MXN|ARS|COP|CLP|euros?|d[oó]lares|dollars?|reais|kz|km|kms|kg|mg|g|t|ton|toneladas|tons?|m|m2|m²|m3|ml|l|litros?|liters?|kwh|mw|gb|tb|mb|users?|utilizadores|usuarios|usuários|people|pessoas|personas|clientes|customers|clients|items?|itens|units?|unidades|words?|palavras|palabras|tokens?|rows?|linhas|records?|registos|registros|downloads?|views?|visitas|calls?|chamadas|llamadas|tickets?|pedidos|orders?|encomendas)\b|\/(?:dl|l|h|m|mo|month|year|ano|año)\b)/i;
+const ID_CONTEXT_BEFORE = /(?:ISBN(?:-1[03])?|ISSN|DOI|order|pedido|encomenda|invoice|fatura|factura|ref\.?|referência|referencia|ticket|case|caso|processo|proceso|n\.?º|no\.|#)\s*[:#]?\s*$/i;
+/** R3-B1 · the general phone rule: 9–15 digits with spaces, dots, dashes or brackets, minus the shapes that are not phones. */
+function generalPhoneOk(m: string, before: string, after: string): boolean {
+  const n = digits(m);
+  if (n < 9 || n > 15) return false;
+  const t = m.trim().replace(/^\(|\)$/g, (x) => (m.trim().startsWith("(") && m.trim().includes(")") ? x : ""));
+  if (isDateLike(t) || isAmount(t)) return false;
+  if (CURRENCY_BEFORE.test(before) || UNIT_AFTER.test(after) || ID_CONTEXT_BEFORE.test(before)) return false;
+  // A count of things ("123 456 789 events", "2 500 000 clientes"): followed by a lowercase word that is not a phone word.
+  const next = /^\s+(\p{Ll}[\p{L}-]{2,})/u.exec(after)?.[1];
+  if (next && !/^(?:ext|ramal|extension|extensión|mobile|móvel|movel|móvil|whatsapp|home|work|casa|trabalho|trabajo|fixo|fijo|or|ou|o|and|e|y)$/i.test(next)) return false;
+  if (/v(?:ersion|ersão|ersión)?\s*$/i.test(before)) return false; // v3.1.4
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(t) || /^\//.test(after)) return false; // IPv4, CIDR
+  if (/^\d{4}[-–]\d{4}$/.test(t)) return false; // 2019-2024 written without spaces (8 digits anyway)
+  return true;
+}
 
-type Rule = { kind: PiiKind; re: RegExp; ok?: (m: string, groups: string[]) => boolean; group?: number };
+type Rule = { kind: PiiKind; re: RegExp; ok?: (m: string, before: string, after: string) => boolean };
 const RULES: Rule[] = [
   // URLs first, so an e-mail-looking part of a link is not split.
   { kind: "link", re: /\bhttps?:\/\/[^\s)>\]]+/giu },
@@ -65,17 +86,29 @@ const RULES: Rule[] = [
   // "linkedin: joao-silva" (a lone identifier, so "GitHub: version control" stays), "instagram @ana".
   { kind: "profile", re: new RegExp(`\\b(?:${PLATFORMS})\\s*[:：]\\s*@?[\\w][\\w.-]+(?=\\s*(?:$|[,;|)\\n]))`, "giu") },
   { kind: "profile", re: new RegExp(`\\b(?:${PLATFORMS})\\s*[:：]?\\s*@[\\w][\\w.]+`, "giu") },
-  { kind: "profile", re: /(?:^|(?<=[\s(,;]))in\/[\w-]{3,}/giu },
+  { kind: "profile", re: /(?:^|(?<=[\s(,;/]))in\/[\w-]{3,}/giu },
+  // R3-I3 · handles written in a sentence: "find me on LinkedIn as joao-silva-123", "my insta is joao.silva",
+  // "o meu insta é joao.silva", "my handle is joaosilva on linkedin", "on LinkedIn joao.silva".
+  { kind: "profile", re: new RegExp(`\\b(?:on|no|na|em|en|in|at)\\s+(?:${PLATFORMS})\\s+(?:as|como|com o nome|with)\\s+@?[\\w][\\w.-]{2,}`, "giu") },
+  { kind: "profile", re: new RegExp(`\\b(?:my|o meu|a minha|meu|minha|mi|mis)\\s+(?:${PLATFORMS})(?:\\s+(?:handle|user|username|profile|perfil|usuario|usuário|utilizador|account|conta|cuenta))?\\s*(?:is|é|e|es|=|:)\\s*@?[\\w][\\w.-]{2,}`, "giu") },
+  { kind: "profile", re: new RegExp(`\\b(?:handle|username|user name|user|utilizador|usuário|usuario|perfil|profile)\\s+(?:is|é|es|:)\\s+@?[\\w][\\w.-]{2,}(?=[^\\n]{0,40}\\b(?:${PLATFORMS})\\b)`, "giu") },
+  { kind: "profile", re: new RegExp(`\\b(?:on|no|na|em|en)\\s+(?:${PLATFORMS})\\s*:?\\s+@?(?=[\\w.-]*[._\\d-])[a-z0-9][\\w.-]{2,}`, "giu"), ok: (m) => !/\s(?:[A-Z][a-z]+)$/.test(m) },
   // IDs: CPF shape, or a number after an ID word.
   { kind: "id", re: /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g },
-  { kind: "id", re: new RegExp(`\\b(?:${ID_WORDS})\\b\\s*(?:n\\.?º|no\\.?|number|número|numero)?\\s*[:.]?\\s*[A-Z0-9][A-Z0-9.\\s-]{4,}[A-Z0-9]\\b`, "gu"), ok: (m) => digits(m) >= 6 },
+  { kind: "id", re: new RegExp(`\\b(?:${ID_WORDS_ANYCASE})\\b\\s*(?:n\\.?º|no\\.?|number|número|numero)?\\s*[:.]?\\s*[A-Za-z0-9][A-Za-z0-9.\\s-]{4,}[A-Za-z0-9]\\b`, "giu"), ok: (m) => digits(m) >= 6 },
+  { kind: "id", re: new RegExp(`\\b(?:${ID_WORDS_CAPS})\\b\\s*(?:n\\.?º|no\\.?)?\\s*[:.]?\\s*[A-Z0-9][A-Z0-9.\\s-]{4,}[A-Z0-9]\\b`, "gu"), ok: (m) => digits(m) >= 6 },
+  // DNI/NIE shape (as a0da58d caught it): 8 digits + letter, or X/Y/Z + 7 digits + letter.
+  { kind: "id", re: /\b[XYZ]?\d{7,8}[-\s]?[A-HJ-NP-TV-Z]\b/g },
   // Phones.
-  { kind: "phone", re: new RegExp(`\\b(?:${PHONE_WORDS})\\b\\s*[:.]?\\s*\\(?\\+?\\d[\\d\\s().-]{5,}\\d`, "giu"), ok: (m) => digits(m) >= 7 && !isAmount(numberPart(m)) && !isDateLike(numberPart(m)) },
+  { kind: "phone", re: new RegExp(`\\b(?:${PHONE_WORDS})\\b\\.?\\s*[:.]?\\s*\\(?\\+?\\d[\\d\\s().-]{5,}\\d`, "giu"), ok: (m, _b, after) => digits(m) >= 7 && !isAmount(numberPart(m)) && !isDateLike(numberPart(m)) && !UNIT_AFTER.test(after) },
   { kind: "phone", re: /(?:\(\+\d{1,3}\)|(?<![\w+])\+\d{1,3})[\s.-]*\(?\d[\d\s().-]{5,}\d/g, ok: (m) => digits(m) >= 8 && !isAmount(m.replace(/^\+/, "")) && !isDateLike(m.replace(/^\+/, "")) },
   { kind: "phone", re: /(?<![\w.,])00\d{2,3}[\s.-]?\d(?:[\s.-]?\d){7,11}(?![\d])/g },
   // PT mobile 9[1236]x xxx xxx and landline 2xx xxx xxx, not inside a longer number, not an amount.
   { kind: "phone", re: /(?<![\d.,])(?:9[1236]\d|2\d{2})(?:[\s.-]?\d{3}){2}(?![\d]|[.,]\d)/g, ok: (m) => !isAmount(m) && !/^\d{3}\.\d{3}\.\d{3}$/.test(m) },
   { kind: "phone", re: /(?<![\d.,])9[1236]\d\.\d{3}\.\d{3}(?![\d]|[.,]\d)/g, ok: (m) => !isAmount(m) },
+  // R3-B1 · any other phone: 9–15 digits with separators (BR "(11) 98765-4321", FR "06 12 34 56 78", ES "612 34 56 78",
+  // US "(415) 555-0132", UK "07700 900123", "0612345678"), minus dates, year lists, amounts, measures, versions, IPs, IDs.
+  { kind: "phone", re: /(?<![\w.,/:])\(?\d[\d\s().-]{7,22}\d(?![\w]|[.,]\d|\/\d)/g, ok: (m, before, after) => generalPhoneOk(m, before, after) },
   // Addresses: street keyword + number + postal code, or a PT postal code next to a locality.
   { kind: "address", re: new RegExp(`\\b(?:${STREET})\\s[^\\n]{0,60}?\\d{1,4}[A-Za-z]?\\b[^\\n]{0,25}?(?:${POSTCODE})(?:\\s+${LOCALITY})?`, "gu") },
   { kind: "address", re: new RegExp(`\\b\\d{4}-\\d{3}\\s+${LOCALITY}`, "gu") },
@@ -97,10 +130,13 @@ function nameRegexes(names: (string | null | undefined)[]): RegExp[] {
 
 function apply(text: string, mode: Redaction, names: (string | null | undefined)[]): { text: string; kinds: PiiKind[] } {
   const kinds: PiiKind[] = [];
-  let out = text;
+  // R3-M1 · an e-mail broken by a line wrap ("joao.silva@gm\nail.com") is joined first (only when the join is an e-mail).
+  let out = text.replace(/([\w.%+-]+@[\w.-]*)[ \t]*\r?\n[ \t]*([\w.-]*\.[a-z]{2,})\b/giu, (m, a: string, b: string) => (/^[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}$/i.test(a + b) ? a + b : m));
   for (const r of RULES) {
-    out = out.replace(new RegExp(r.re.source, r.re.flags), (m: string) => {
-      if (r.ok && !r.ok(m, [])) return m;
+    out = out.replace(new RegExp(r.re.source, r.re.flags), (m: string, ...rest: unknown[]) => {
+      const at = rest.find((x) => typeof x === "number") as number;
+      const whole = rest.find((x) => typeof x === "string" && (x as string).length >= m.length && (x as string).includes(m)) as string | undefined;
+      if (r.ok && !r.ok(m, whole ? whole.slice(Math.max(0, at - 24), at) : "", whole ? whole.slice(at + m.length, at + m.length + 24) : "")) return m;
       kinds.push(r.kind);
       return mode === "tag" ? TAG[r.kind] : "";
     });
@@ -156,6 +192,9 @@ export function findPIIIn(value: unknown, opts: { names?: (string | null | undef
   }
   return null;
 }
+
+/** How many pieces of personal data `value` holds (what redactPIIIn would remove). */
+export const countPIIIn = (value: unknown, opts: { names?: (string | null | undefined)[] } = {}) => stringsIn(value).reduce((n, s) => n + redactPIIWithKinds(s, { ...opts, mode: "tag" }).kinds.length, 0);
 
 /** A copy of `value` with every string redacted (objects and arrays keep their shape). */
 export function redactPIIIn<T>(value: T, opts: { names?: (string | null | undefined)[]; mode?: Redaction } = {}): T {

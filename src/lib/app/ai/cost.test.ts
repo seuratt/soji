@@ -130,13 +130,14 @@ describe("AI cost (APP-559)", () => {
     expect(await aiPaused(new Date(NOW))).toBe(false);
   });
 
-  it("R2-M2: a usage report sent twice (same item, attempt, call) is stored once", async () => {
+  it("R2-M2 / R3-I2: a usage report sent twice (same claim token, same call) is stored once; another claim is not a duplicate", async () => {
     const item = { kind: "REVIEW" as const, queue: "CV_AI" as const, itemId: "dup", learnerId: null };
     const calls = [{ ...opus(100), call: 0 }, { ...opus(200), call: 1 }];
-    expect((await recordAiUsage(item, calls, new Date(NOW))).recorded).toBe(2);
-    expect((await recordAiUsage(item, calls, new Date(NOW))).recorded).toBe(0);
-    expect(rows.filter((r) => r.itemId === "dup")).toHaveLength(2);
-    expect(rows.map((r) => r.callKey)).toEqual(["CV_AI:dup:1:0", "CV_AI:dup:1:1"]);
+    expect((await recordAiUsage(item, calls, new Date(NOW), "tokA")).recorded).toBe(2);
+    expect((await recordAiUsage(item, calls, new Date(NOW), "tokA")).recorded).toBe(0);
+    // The item came back to the queue and was claimed again: new token, its call 0 is a new call.
+    expect((await recordAiUsage(item, [{ ...opus(100), call: 0 }], new Date(NOW), "tokB")).recorded).toBe(1);
+    expect(rows.filter((r) => r.itemId === "dup").map((r) => r.callKey)).toEqual(["tokA:0", "tokA:1", "tokB:0"]);
   });
 
   it("R2-M5: when the alert e-mail fails, the day is given back and the next call today tries again", async () => {

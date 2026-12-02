@@ -13,12 +13,19 @@ BASE_URL="$(value SOJI_BASE_URL)"
 AGENT_KEY="$(value APP_AGENT_API_KEY)"
 [ -n "$BASE_URL" ] && [ -n "$AGENT_KEY" ] || { echo "soji-ai-worker-alert: SOJI_BASE_URL or APP_AGENT_API_KEY missing" >&2; exit 1; }
 case "$BASE_URL" in https://*|http://localhost*|http://127.0.0.1*) ;; *) echo "soji-ai-worker-alert: unexpected SOJI_BASE_URL" >&2; exit 1 ;; esac
-RESULT="$(systemctl show -p Result --value "$UNIT" 2>/dev/null || echo unknown)"
-STATUS="$(systemctl show -p ExecMainStatus --value "$UNIT" 2>/dev/null || echo "?")"
+# R3-M4 (cosmetic): without systemctl (or no answer) the reason says so instead of "unknown (exit )".
+if command -v systemctl >/dev/null 2>&1; then
+  RESULT="$(systemctl show -p Result --value "$UNIT" 2>/dev/null || true)"
+  STATUS="$(systemctl show -p ExecMainStatus --value "$UNIT" 2>/dev/null || true)"
+else
+  RESULT=""
+  STATUS=""
+fi
 case "$STATUS" in
   2) REASON="missing configuration (exit 2)" ;;
   3) REASON="the provider rejected the API key (exit 3)" ;;
-  *) REASON="${RESULT} (exit ${STATUS})" ;;
+  "") REASON="${RESULT:-stopped} (exit code not available)" ;;
+  *) REASON="${RESULT:-stopped} (exit ${STATUS})" ;;
 esac
 # Only safe characters go into the JSON body.
 REASON="$(printf '%s' "$REASON" | tr -cd 'A-Za-z0-9 ():._-')"

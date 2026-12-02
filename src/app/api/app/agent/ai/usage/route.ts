@@ -13,14 +13,14 @@ export async function POST(req: Request) {
   if (!isAuthorizedAppAgent(req)) return new NextResponse(null, { status: 404 });
   const text = await req.text();
   if (text.length > 16_384) return NextResponse.json({ ok: false, error: "too large" }, { status: 413 });
-  let body: { queue?: string; id?: string; kind?: string; usage?: unknown } | null = null;
+  let body: { queue?: string; id?: string; kind?: string; claimToken?: unknown; usage?: unknown } | null = null;
   try {
     body = JSON.parse(text);
   } catch {
     body = null;
   }
   if (!body?.id || typeof body.id !== "string" || (body.queue !== "JOB_PREP" && body.queue !== "CV_AI")) return NextResponse.json({ ok: false, error: "queue and id required" }, { status: 400 });
-  // Round 2: 404 unknown item, 409 not leased any more (closed or expired); repeated calls are stored once (callKey).
-  const r = await recordWorkerUsage(body.queue, body.id, parseWorkerUsage(body.usage), body.kind);
+  // R3-I2: keyed by the claim token + call index; 404 unknown item, 403 bad token, 409 outside the claim's window.
+  const r = await recordWorkerUsage(body.queue, body.id, parseWorkerUsage(body.usage), { claimToken: body.claimToken, kindHint: body.kind });
   return NextResponse.json({ ok: r.status === 200, recorded: r.recorded }, { status: r.status });
 }

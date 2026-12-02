@@ -68,12 +68,13 @@ function fakeApi(replies: ResultReply[] = [], claims: { preps?: JobPrepItem[]; c
   const submits: { queue: string; id: string; result: Record<string, unknown> }[] = [];
   const fails: { queue: string; id: string; reason: string; mode: FailMode }[] = [];
   const usage: CallUsage[][] = [];
+  const tokens: (string | undefined)[] = [];
   let attempts = 0;
   const extendStatus = [...(o.extend ?? [])];
   const api: SojiApi = {
     claimJobPreps: async () => claims.preps ?? [],
     claimCvAi: async () => claims.cvs ?? [],
-    recordUsage: async (_q, _id, _k, u) => (log.push("usage"), usage.push([...u]), { status: 200 }),
+    recordUsage: async (_q, _id, _k, u, token) => (log.push("usage"), usage.push([...u]), tokens.push(token), { status: 200 }),
     extend: async () => (log.push("extend"), { status: extendStatus.shift() ?? 200 }),
     submit: async (queue, id, result) => {
       log.push("submit");
@@ -89,7 +90,7 @@ function fakeApi(replies: ResultReply[] = [], claims: { preps?: JobPrepItem[]; c
       return { status: 200, retry: !!mode.again && attempts < 3 };
     },
   };
-  return { api, submits, fails, usage, log };
+  return { api, submits, fails, usage, log, tokens };
 }
 const noSleep = async () => undefined;
 const h = new Headers();
@@ -235,6 +236,14 @@ describe("AI worker (APP-556) with a fake client", () => {
     expect(await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep })).toEqual({ state: "gone", attempts: 0 });
     expect(requests).toHaveLength(0);
     expect(fails).toHaveLength(0);
+  });
+
+  it("R3-I2: usage carries the server's claim token and a call index that keeps counting across attempts", async () => {
+    const { model } = fakeModel([msg({ json: answer }), msg({ json: answer, iterations: [{ ...U1, model: "claude-opus-5-5" }, { ...U1, model: "claude-sonnet-5-5" }] })]);
+    const { api, usage, tokens } = fakeApi([{ status: 422, ok: false, retry: true, issues: ["placeholder"] }, { status: 200, ok: true }]);
+    await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep({ claimToken: "lmn0p1.tokentokentokentokento" }) }, { api, model, sleep: noSleep });
+    expect(tokens).toEqual(["lmn0p1.tokentokentokentokento", "lmn0p1.tokentokentokentokento"]);
+    expect(usage.flat().map((u) => u.call)).toEqual([0, 1, 2]);
   });
 
   it("R2-M3: ANY non-200 extend (500, 404) or a network error stops before the model is called", async () => {

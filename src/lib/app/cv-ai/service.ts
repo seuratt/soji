@@ -16,7 +16,7 @@ import { aiPoolCounts } from "@/lib/app/ai/quota";
 import { extraPrepCredits } from "@/lib/app/job-prep/service";
 import { consentDecision, hasJobPrepConsent, JOB_PREP_CONSENT_VERSION, jobPrepAllowance, spendsExtra } from "@/lib/app/job-prep/core";
 import { buildBaseDoc } from "@/lib/app/base-cv";
-import { findPIIIn } from "@/lib/cv/pii";
+import { findPIIIn, redactPIIIn } from "@/lib/cv/pii";
 import {
   answersForModel,
   createAnswersSchema,
@@ -77,10 +77,10 @@ export async function createRequest(
     if (input.targetLocale === v.locale) return { ok: false, error: "same_language" };
     targetLocale = input.targetLocale;
   }
-  const owner = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true } });
-  if (!docForAgent(parsed.data as CvDoc, [owner?.name])) return { ok: false, error: "contact_in_text" };
   // A6 · reinforcing answers: plain text, bounded, stored as the request input (CREATE's shape). The question is our own
-  // wording and goes inside the answer ("question → answer"), because the model sees answers only (B1). Same PII check (B2).
+  // wording and goes inside the answer ("question → answer"), because the model sees answers only (B1). Contact data in an
+  // answer is refused here, so the person sees it on that answer (QA M1 rule for every answer the person types).
+  const owner = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true } });
   const answers = input.kind === "REVIEW" ? (input.answers ?? []).map((a) => ({ section: "other" as const, question: "", answer: `${String(a.question ?? "").slice(0, 300)} → ${String(a.answer ?? "").replace(/\s+/g, " ").trim().slice(0, 500)}`, raw: String(a.answer ?? "").trim() })).filter((a) => a.raw).slice(0, 5).map(({ raw: _raw, ...a }) => a) : [];
   if (answers.length && findPIIIn(answers.map((a) => a.answer), { names: [owner?.name] })) return { ok: false, error: "contact_in_text" };
 
@@ -169,23 +169,20 @@ export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
     const v = await appDb().cvVersion.findFirst({ where: { id: r.versionId, accountId: r.accountId } });
     const parsed = v ? cvDocSchema.safeParse(v.doc) : null;
     // CREATE (B1): the CV is written from the guided answers ONLY, so nothing from the profile base goes along.
+    // Round 2 (Lead): contact data is removed from everything sent (CV, answers, profile fields), never refused.
     const doc = !parsed?.success ? null : r.kind === "CREATE" ? EMPTY_DOC : docForAgent(parsed.data as CvDoc, [acc.name]);
     if (!v || !doc) {
-      await fail(r.id, v ? "contact_in_text" : "source_deleted");
+      await fail(r.id, "source_deleted");
       continue;
     }
-    // CREATE always has answers; a REVIEW may (A6: the reinforcing answers). Both pass the same PII check (B2).
+    // CREATE always has answers; a REVIEW may (A6: the reinforcing answers).
     const createInput = r.kind === "CREATE" || (r.kind === "REVIEW" && r.input) ? createAnswersSchema.safeParse(r.input) : null;
-    if (createInput && (!createInput.success || findPIIIn(answersForModel(createInput.data), { names: [acc.name] }))) {
-      await fail(r.id, createInput.success ? "contact_in_text" : "input_invalid");
+    if (createInput && !createInput.success) {
+      await fail(r.id, "input_invalid");
       continue;
     }
-    const p = await appDb().proProfile.findUnique({ where: { accountId: r.accountId }, select: { targetRoles: true, languages: true, country: true, targetField: true } });
-    // B2: profile fields are free text too.
-    if (findPIIIn([p?.targetRoles, p?.languages, p?.country], { names: [acc.name] })) {
-      await fail(r.id, "contact_in_text");
-      continue;
-    }
+    const p0 = await appDb().proProfile.findUnique({ where: { accountId: r.accountId }, select: { targetRoles: true, languages: true, country: true, targetField: true } });
+    const p = p0 ? { ...p0, ...redactPIIIn({ targetRoles: p0.targetRoles, languages: p0.languages, country: p0.country }, { names: [acc.name] }) } : p0;
     const ctx = await loadScoreCtx(r.accountId);
     let engine: EngineBrief | null = null;
     try {
@@ -204,7 +201,7 @@ export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
       profile: { targetRoles: arr<string>(p?.targetRoles), languages: arr<{ code: string; level: string }>(p?.languages), country: p?.country ?? null },
       doc,
       engine,
-      ...(createInput?.success ? { input: answersForModel(createInput.data) } : {}),
+      ...(createInput?.success ? { input: redactPIIIn(answersForModel(createInput.data), { names: [acc.name] }) } : {}),
       instructions: { rules: cvAiRules(r.kind as AiKind) },
     });
   }
@@ -241,10 +238,13 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
     await failNow("input_invalid");
     return { ok: false, status: 410 };
   }
-  // A6: a REVIEW asked with answers may use the facts in them (numbers included): they count as source text for the checks.
+  // Checked against what the model saw: the CV with contact data removed (round 2). A6: a REVIEW asked with answers may use
+  // the facts in them (numbers included): they count as source text for the checks.
+  const owner = await appDb().academyLearner.findUnique({ where: { id: row.accountId }, select: { name: true } });
+  const seen = { ...docForAgent(srcDoc.data as CvDoc, [owner?.name]), links: (srcDoc.data as CvDoc).links } as CvDoc;
   const extra = row.kind === "REVIEW" ? createAnswersSchema.safeParse(row.input) : null;
   const facts = extra?.success ? extra.data.answers.map((a) => `${a.question} ${a.answer}`).join("\n") : "";
-  const checkDoc = facts ? { ...(srcDoc.data as CvDoc), summary: [(srcDoc.data as CvDoc).summary, facts].filter(Boolean).join("\n") } : (srcDoc.data as CvDoc);
+  const checkDoc = facts ? { ...seen, summary: [seen.summary, facts].filter(Boolean).join("\n") } : seen;
   const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!) : validateCvAiResult(raw, checkDoc, row.kind as AiKind);
   if (!checked.ok) {
     if (checked.injection) {
@@ -337,7 +337,6 @@ export async function createCvFromAnswers(
   const answers = parsed.data;
   const acc = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true, jobPrepConsentAt: true, jobPrepConsentVersion: true } });
   if (!acc) return { ok: false, error: "not_found" };
-  if (findPIIIn(answersForModel(answers), { names: [acc.name] })) return { ok: false, error: "contact_in_text" };
   const decision = consentDecision(acc, opts.consent === true);
   if (decision === "refuse") return { ok: false, error: "consent" };
   if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: now, jobPrepConsentVersion: JOB_PREP_CONSENT_VERSION } });

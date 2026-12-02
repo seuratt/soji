@@ -16,7 +16,7 @@ export type AiUsageOutcome = (typeof AI_USAGE_OUTCOMES)[number];
 export type AiQueue = "JOB_PREP" | "CV_AI";
 
 /** What the worker sends with a result or a failure. Anything malformed is dropped (a bad report must never block a result). */
-export type WorkerUsage = TokenUsage & { attempt: number; outcome: AiUsageOutcome };
+export type WorkerUsage = TokenUsage & { attempt: number; outcome: AiUsageOutcome; /** index of the call inside its attempt (fallback iterations) */ call?: number };
 
 const int = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.min(Math.round(x), 50_000_000) : 0);
 /** Parses the `usage` array of a worker request: at most 6 calls per item (3 attempts, each possibly a fallback). */
@@ -32,6 +32,7 @@ export function parseWorkerUsage(raw: unknown): WorkerUsage[] {
     out.push({
       model,
       attempt: Math.max(1, Math.min(int(o.attempt) || 1, 9)),
+      ...(o.call !== undefined ? { call: Math.min(int(o.call), 9) } : {}),
       outcome,
       inputTokens: int(o.inputTokens),
       outputTokens: int(o.outputTokens),
@@ -103,6 +104,11 @@ export async function aiPaused(now = new Date()): Promise<boolean> {
  * moves the stored day to today (a conditional update, or the first create) sends it; the others do not.
  */
 export const ALERT_DAY_KEY = "ai_daily_alert_sent_day";
+/** R2-M5 · gives the day back when the e-mail could not be sent, so a later call today tries again. */
+export async function releaseAlertDay(day: string, previous: string | null) {
+  if (previous === null) await prisma.appSetting.deleteMany({ where: { key: ALERT_DAY_KEY, value: day } });
+  else await prisma.appSetting.updateMany({ where: { key: ALERT_DAY_KEY, value: day }, data: { value: previous } });
+}
 export async function claimAlertDay(day: string): Promise<boolean> {
   const moved = await prisma.appSetting.updateMany({ where: { key: ALERT_DAY_KEY, NOT: { value: day } }, data: { value: day } });
   if (moved.count) return true;
@@ -123,22 +129,38 @@ export async function claimAlertDay(day: string): Promise<boolean> {
 export async function recordAiUsage(item: { kind: AiUsageKind; queue: AiQueue; itemId: string; learnerId: string | null }, calls: WorkerUsage[], now = new Date()) {
   if (!calls.length) return { recorded: 0, alerted: false };
   try {
-    const rows = calls.map((c) => ({
+    // Round 2 (R2-M2): one key per provider call (queue:item:attempt:call). A report sent twice is stored once.
+    const rows = calls.map((c, i) => ({
       kind: item.kind, queue: item.queue, itemId: item.itemId, learnerId: item.learnerId, model: c.model, attempt: c.attempt, outcome: c.outcome,
       inputTokens: c.inputTokens, outputTokens: c.outputTokens, cacheReadTokens: c.cacheReadTokens, cacheWriteTokens: c.cacheWriteTokens,
       costMicroUsd: costMicroUsd(c),
+      callKey: `${item.queue}:${item.itemId}:${c.attempt}:${c.call ?? i}`.slice(0, 191),
     }));
-    for (const data of rows) await appDb().aiUsage.create({ data });
+    let stored = 0;
+    for (const data of rows) {
+      try {
+        await appDb().aiUsage.create({ data });
+        stored++;
+      } catch (e) {
+        if ((e as { code?: string })?.code !== "P2002") throw e; // duplicate key: already recorded
+      }
+    }
+    if (!stored) return { recorded: 0, alerted: false };
     const s = await getAppSettings();
     let alerted = false;
     if (s.aiDailyAlertEur > 0) {
       const after = await aiSpend(now);
-      if (after.todayEur >= s.aiDailyAlertEur && (await claimAlertDay(lisbonDay(now)))) {
-        alerted = true;
-        await ownerSpendAlert(after.todayEur, s.aiDailyAlertEur, s.aiMonthlyCapEur, after.monthEur).catch(() => undefined);
+      const day = lisbonDay(now);
+      if (after.todayEur >= s.aiDailyAlertEur) {
+        const previous = (await prisma.appSetting.findUnique({ where: { key: ALERT_DAY_KEY } }))?.value ?? null;
+        if (previous !== day && (await claimAlertDay(day))) {
+          alerted = await ownerSpendAlert(after.todayEur, s.aiDailyAlertEur, s.aiMonthlyCapEur, after.monthEur).catch(() => false);
+          // R2-M5: not sent → the day is given back, so the next recorded call today tries again.
+          if (!alerted) await releaseAlertDay(day, previous).catch(() => undefined);
+        }
       }
     }
-    return { recorded: rows.length, alerted };
+    return { recorded: stored, alerted };
   } catch (e) {
     console.warn("[app] ai usage not recorded", item.queue, item.itemId, e instanceof Error ? e.message : e);
     return { recorded: 0, alerted: false };
@@ -147,20 +169,21 @@ export async function recordAiUsage(item: { kind: AiUsageKind; queue: AiQueue; i
 
 const eur = (n: number) => `${n.toFixed(2)} €`;
 /** E-mail to the owner through the transactional adapter. In production without an owner address it says so in the log. */
-export async function sendOwnerAiAlert(subject: string, text: string) {
+export async function sendOwnerAiAlert(subject: string, text: string): Promise<boolean> {
   // Local development without an owner address: a placeholder, so the message still lands in .mail-outbox/ to be seen.
   const to = process.env.CV_NOTIFY_EMAIL?.trim() || process.env.OWNER_EMAIL?.trim() || (process.env.NODE_ENV !== "production" ? "owner@example.test" : "");
   if (!to) {
     console.error("[app] AI alert NOT sent: set CV_NOTIFY_EMAIL (or OWNER_EMAIL) on the server.", subject);
-    return;
+    return false;
   }
-  await sendTransactional({ to, subject, html: `<pre>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`, text, tag: "ai_owner_alert", locale: "en" });
+  const r = await sendTransactional({ to, subject, html: `<pre>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`, text, tag: "ai_owner_alert", locale: "en" });
+  return !!(r as { ok?: boolean } | undefined)?.ok;
 }
-async function ownerSpendAlert(todayEur: number, alertEur: number, capEur: number, monthEur: number) {
+async function ownerSpendAlert(todayEur: number, alertEur: number, capEur: number, monthEur: number): Promise<boolean> {
   const text = [
     `AI spend today: ${eur(todayEur)} (alert at ${eur(alertEur)}).`,
     `This month: ${eur(monthEur)}${capEur > 0 ? ` of the ${eur(capEur)} cap` : " (no cap set)"}.`,
     "Details in /admin/app (AI spend). The worker keeps running until the monthly cap is reached.",
   ].join("\n");
-  await sendOwnerAiAlert(`[SOJI App] AI spend passed ${eur(alertEur)} today`, text);
+  return sendOwnerAiAlert(`[SOJI App] AI spend passed ${eur(alertEur)} today`, text);
 }

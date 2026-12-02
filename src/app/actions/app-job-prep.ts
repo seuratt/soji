@@ -20,7 +20,7 @@ export async function prepareForJob(input: {
   /** APP-557 (A7): the language of the CV and the message. */
   language?: string | null;
   /** APP-556 M7: only the message's language (en | pt | es). */
-  messageLanguage?: "en" | "pt" | "es";
+  messageLanguage?: "en" | "pt" | "es" | "fr" | "de" | "it";
   /** APP-557 (A3): "Gerar de novo com isto" from this ready preparation. */
   regenerateFrom?: string | null;
 }): Promise<{ ok: true; id: string } | { ok: false; error: JobPrepError | "signed_out" }> {

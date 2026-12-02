@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { SojiApi } from "./api";
 import { echoOf, type CallTokens, type ModelClient } from "./model";
-import { contactProblem } from "./privacy";
+import { redactItem } from "./privacy";
 import { rejectionNote, systemPrompt, userPayload } from "./prompts";
 import { toContract } from "./schemas";
 import type { CallUsage, CvAiItem, FailMode, JobPrepItem, TaskKind, WorkItem } from "./types";
@@ -68,7 +68,9 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
   const sleep = deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const log = deps.log ?? (() => undefined);
   const backoff = deps.backoff ?? [2_000, 8_000, 30_000];
-  const { queue, kind, item } = w;
+  const { queue, kind } = w;
+  // Privacy (round 2): contact data is removed again before anything is sent; nothing is refused for it.
+  const item = redactItem(w.item);
   let concluded = false;
   const fail = async (reason: string, mode: FailMode) => {
     const r = await api.fail(queue, item.id, reason, mode);
@@ -76,27 +78,23 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
     if (!(mode.again && r.retry)) concluded = true;
     return r;
   };
-  const record = async (calls: CallUsage[]) => {
+  // Usage right after the call. Retried once on a network error: the server stores each call once (idempotency key
+  // item + attempt + call index). 404/409 = the item is no longer ours: stop.
+  const record = async (calls: CallUsage[]): Promise<"ok" | "gone"> => {
     for (let i = 0; i < 2; i++) {
       try {
         const r = await api.recordUsage(queue, item.id, kind, calls);
-        if (r.status === 200) return;
+        if (r.status === 200) return "ok";
+        if (r.status === 404 || r.status === 409) return "gone";
       } catch {
         /* retried once below */
       }
     }
     log(`${queue} ${item.id} usage NOT recorded (${calls.length} call(s))`);
+    return "ok";
   };
 
   try {
-    // Privacy: never send the person's contacts, even if the server's own check were ever bypassed.
-    const contact = contactProblem(item);
-    if (contact) {
-      await fail(contact, { retry: false });
-      log(`${queue} ${item.id} not sent: ${contact}`);
-      return { state: "failed", reason: contact, attempts: 0 };
-    }
-
     const system = systemPrompt(kind, item.instructions.rules);
     const messages: BetaMessageParam[] = [{ role: "user", content: [{ type: "text", text: userPayload(kind, item) }] }];
     const base = deps.maxTokens?.(kind);
@@ -104,10 +102,17 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
 
     for (let n = 1; n <= MAX_MODEL_CALLS; n++) {
       // Heartbeat: the lease is ours for 30 more minutes, or the item is gone and nothing is spent.
-      const ext = await api.extend(queue, item.id);
-      if (ext.status === 409) {
+      // Round 2 (R2-M3): ANY answer but 200 (409, 404, 500, …) or a network error means stop; the model is never called
+      // after a failed extend. The item is not failed by us: its lease runs out and the server decides.
+      let extStatus = 0;
+      try {
+        extStatus = (await api.extend(queue, item.id)).status;
+      } catch {
+        extStatus = 0;
+      }
+      if (extStatus !== 200) {
         concluded = true;
-        log(`${queue} ${item.id} lease gone, stopping`);
+        log(`${queue} ${item.id} lease not extended (${extStatus || "network"}), stopping`);
         return { state: "gone", attempts: n - 1 };
       }
 
@@ -139,8 +144,12 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
       const outcome: CallUsage["outcome"] =
         message.stop_reason === "refusal" ? "refusal" : message.stop_reason === "max_tokens" ? "max_tokens" : !json ? "rejected" : json.injectionSuspected === true ? "injection" : "ok";
       // Earlier runs of the same request were models that declined before a fallback.
-      const calls = reply!.calls.map((c: CallTokens, i, all): CallUsage => ({ ...c, attempt: n, outcome: i < all.length - 1 ? "refusal" : outcome }));
-      await record(calls);
+      const calls = reply!.calls.map((c: CallTokens, i, all): CallUsage => ({ ...c, attempt: n, call: i, outcome: i < all.length - 1 ? "refusal" : outcome }));
+      if ((await record(calls)) === "gone") {
+        concluded = true;
+        log(`${queue} ${item.id} no longer leased, stopping`);
+        return { state: "gone", attempts: n };
+      }
 
       if (outcome === "refusal") {
         const reason = `refusal:${message.stop_details?.category ?? "none"}`;

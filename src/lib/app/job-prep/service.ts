@@ -6,7 +6,7 @@ import { appLocale, appPath } from "@/lib/app/copy";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { cvDocSchema } from "@/lib/app/cv-doc";
 import { buildBaseDoc } from "@/lib/app/base-cv";
-import { docForAgent, quotaWeek, REVIEWABLE_SOURCES } from "@/lib/app/cv-ai/core";
+import { docForAgent, quotaWeek, REVIEWABLE_SOURCES, type CvChange } from "@/lib/app/cv-ai/core";
 import { canApply } from "@/lib/app/eligibility";
 import { notify } from "@/lib/app/notifications";
 import { safeScore } from "@/lib/app/cv-score";
@@ -23,14 +23,17 @@ import { sendOwnerAlert } from "@/lib/cv/emails";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
-import { JOB_PREP_COUNTED, JOB_PREP_RULES, LETTER_MAX_CHARS, MAX_ATTEMPTS, MESSAGE_MAX_CHARS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
-import { callJobPrep, jobPrepConfigured } from "./ai";
-import { cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
+import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, hasJobPrepConsent, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
+import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
+import { extendLease } from "@/lib/app/ai/worker-ops";
+import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
 export { cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
 import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
-import { findPII } from "@/lib/cv/pii";
+import { redactPII } from "@/lib/cv/pii";
 import { aiPaused, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
 import { changeReview } from "@/lib/app/ai/decisions";
+import { createSourceIds, hasVisibleCv } from "@/lib/app/ai/create-source";
+import { findPII } from "@/lib/cv/pii";
 
 /**
  * "Prepare CV and message with AI" (audit 2026-11-25 step 4). The request is stored first (it holds the person's allowance), then
@@ -38,7 +41,12 @@ import { changeReview } from "@/lib/app/ai/decisions";
  * the switch `job_prep_enabled` is off.
  */
 const asDate = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
-const LEASE_MS = 5 * 60_000;
+/**
+ * R2-I2 · in-app executor lease: longer than the worst-case call (timeout × attempts, 12 min) plus a margin, and extended
+ * right before the call. Switching `ai_executor` never runs an item twice: either side only takes RUNNING items whose lease
+ * has expired, and a lease outlives any call in flight.
+ */
+export const LEASE_MS = IN_APP_WORST_CALL_MS + 3 * 60_000;
 const JOB_TEXT_MAX = 12_000;
 
 export type JobPrepError = "disabled" | "paused" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "consent" | "no_cv";
@@ -164,16 +172,12 @@ export async function requestJobPrep(
   if (from) input = { ...input, versionId: from.versionId, kind: prepKind(from.kind), note: input.note ?? from.note, language: input.language ?? from.language, messageLanguage: input.messageLanguage ?? from.messageLocale };
   kind = prepKind(input.kind);
   const note = (input.note ?? "").trim().slice(0, NOTE_MAX_CHARS) || null;
-  // APP-558 (A5): no CV yet (no version, no uploaded file) → the preparation waits for one ("Carregar CV" / "Criar o meu CV").
-  if (!input.versionId) {
-    const [versions, file] = await Promise.all([appDb().cvVersion.count({ where: { accountId: account.id } }), appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } })]);
-    if (!versions && !file) return { ok: false, error: "no_cv" };
-  }
-  // APP-556 B2: the note and (APP-557) the confirmed gap facts are free text sent to the AI: one PII check for both.
+  // APP-558 (A5): no CV yet (no visible version, no uploaded file) → the preparation waits for one ("Carregar CV" / "Criar o meu CV").
+  if (!input.versionId && !(await hasVisibleCv(account.id))) return { ok: false, error: "no_cv" };
+  // APP-556 B2 (round 2): contact data in the note is removed when the item is built (itemFor), never refused.
+  // APP-557: confirmed gap facts were checked one by one when saved; checked again here (same PII function).
   const owner = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true } });
-  const names = [owner?.name];
-  if (note && findPII(note, { names })) return { ok: false, error: "contact_in_text" };
-  if (confirmed.some((c) => findPII(`${c.requirement} ${c.where}`, { names }))) return { ok: false, error: "contact_in_text" };
+  if (confirmed.some((c) => findPII(`${c.requirement} ${c.where}`, { names: [owner?.name] }))) return { ok: false, error: "contact_in_text" };
   const profile = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true, workAuth: true, languages: true } });
   const job = await jobSource(input.jobRef, l, ent.paid, profile);
   if (!job) return { ok: false, error: "not_found" };
@@ -186,7 +190,7 @@ export async function requestJobPrep(
   const sources = keepsCv(kind) ? {} : { source: { in: REVIEWABLE_SOURCES } };
   let version = input.versionId
     ? await appDb().cvVersion.findFirst({ where: { id: input.versionId, accountId: account.id, ...sources } })
-    : await appDb().cvVersion.findFirst({ where: { accountId: account.id, source: { in: REVIEWABLE_SOURCES } }, orderBy: { updatedAt: "desc" } });
+    : await appDb().cvVersion.findFirst({ where: { accountId: account.id, source: { in: REVIEWABLE_SOURCES }, id: { notIn: [...(await createSourceIds(account.id))] } }, orderBy: { updatedAt: "desc" } });
   if (input.versionId && !version) return { ok: false, error: "invalid" };
   if (!version) {
     const base = await buildBaseDoc(account.id, l);
@@ -195,7 +199,6 @@ export async function requestJobPrep(
   }
   const parsed = cvDocSchema.safeParse(version.doc);
   if (!parsed.success) return { ok: false, error: "invalid" };
-  if (!docForAgent(parsed.data as CvDoc, names)) return { ok: false, error: "contact_in_text" };
 
   const weekOf = asDate(quotaWeek(now));
   return appDb().$transaction(async (tx) => {
@@ -223,7 +226,7 @@ export async function requestJobPrep(
       data: {
         accountId: account.id, jobRef: input.jobRef, jobTitle: job.title.slice(0, 300), company: job.company.slice(0, 160), versionId: version!.id, note, status: "QUEUED", kind: kind === "FULL" ? null : kind, weekOf, applicationId: app.id,
         language: isCvDocLocale(input.language) ? input.language : null,
-        messageLocale: input.messageLanguage ? appLocale(input.messageLanguage) : null,
+        messageLocale: messageLocaleOf(input.messageLanguage),
         ...(confirmed.length ? { confirmed: confirmed as unknown as Prisma.InputJsonValue } : {}),
       },
     });
@@ -267,10 +270,10 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
   const src = await appDb().cvVersion.findFirst({ where: { id: row.versionId, accountId: row.accountId } });
   const parsed = src ? cvDocSchema.safeParse(src.doc) : null;
   const source = parsed?.success ? (parsed.data as CvDoc) : null;
-  const forAgent = source ? docForAgent(source, [acc.name]) : null;
-  if (!src || !source || !forAgent) return void (await fail(src ? "contact_in_text" : "source_deleted")), null;
-  // APP-556 B2: checked again at claim time (the note could predate the check; the account name could have changed).
-  if (row.note && findPII(row.note, { names: [acc.name] })) return void (await fail("contact_in_text")), null;
+  if (!src || !source) return void (await fail("source_deleted")), null;
+  // APP-556 B2 (round 2): contact data and the account's name are removed from the CV and the note, never refused.
+  const forAgent = docForAgent(source, [acc.name]);
+  const note = row.note ? redactPII(row.note, { names: [acc.name] }) || null : null;
   const job = await jobSource(row.jobRef, appLocale(acc.locale), true, null);
   if (!job) return void (await fail("job_closed")), null;
   const { headline, summary, skills, experience, education, languages, certifications } = forAgent;
@@ -280,7 +283,7 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
     item: {
       // APP-557 (A7): the language the person chose for this role (CV + message), else the CV's own; the message alone
       // may have its own language (APP-556 M7), else the account's.
-      id: row.id, mode: MODE[prepKind(row.kind)], docLanguage: row.language ?? src.locale, messageLanguage: row.language ?? appLocale(row.messageLocale ?? acc.locale), note: row.note,
+      id: row.id, mode: MODE[prepKind(row.kind)], docLanguage: row.language ?? src.locale, messageLanguage: row.language ?? messageLocaleOf(row.messageLocale) ?? appLocale(acc.locale), note,
       ...(asConfirmed(row.confirmed).length ? { confirmed: asConfirmed(row.confirmed) } : {}),
       job: { title: job.title, company: job.company, text: job.text },
       cv: { headline, summary, skills, experience, education, languages, certifications },
@@ -350,7 +353,9 @@ export async function storeJobPrepResult(
     await back("source_gone", true);
     return { ok: false, status: 410 };
   }
-  const source = parsed.data as CvDoc;
+  // Checked against what the model saw: the CV with contact data removed (round 2).
+  // (links were never sent and are kept from the person's version).
+  const source = { ...docForAgent(parsed.data as CvDoc, [acc.name]), links: (parsed.data as CvDoc).links };
   const kind = prepKind(row.kind);
   const messageOnly = keepsCv(kind);
   const docLocale = row.language ?? src.locale;
@@ -381,7 +386,7 @@ export async function storeJobPrepResult(
         });
     await tx.jobPrep.update({
       where: { id },
-      data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes, gaps: v.gaps } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
+      data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes, gaps: v.gaps, changes: v.changes } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
     });
     // A cover letter stays on its own row: the application keeps the short message (APP-552) and its CV.
     if (row.applicationId && kind !== "LETTER") {
@@ -423,6 +428,9 @@ export async function runJobPrep(id: string, now = new Date()): Promise<JobPrepS
   const loaded = await itemFor(row, now);
   if (!loaded) return "FAILED";
   const { item } = loaded;
+  // Heartbeat before the call, like the worker: any failure means another executor has it, so nothing is spent.
+  const ext = await extendLease("JOB_PREP", id, new Date(), LEASE_MS);
+  if (!ext.ok) return "skipped";
   const call = await callJobPrep({ doc: { ...loaded.source, ...item.cv } as CvDoc, docLanguage: item.docLanguage, messageLanguage: item.messageLanguage, job: item.job, note: item.note, mode: item.mode });
   // Cost first, whatever happens next (same rule as the worker's /usage call).
   const attempt = row.attempts + 1;
@@ -462,6 +470,8 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
   const version = row.resultVersionId ? await appDb().cvVersion.findFirst({ where: { id: row.resultVersionId, accountId }, select: { id: true, doc: true, locale: true } }) : null;
   const doc = version ? (cvDocSchema.safeParse(version.doc).data as CvDoc | undefined) : undefined;
   const notes = Array.isArray((row.report as { notes?: unknown } | null)?.notes) ? ((row.report as { notes: string[] }).notes) : [];
+  // 02/12 · the tailored CV's changes with their reasons (empty for older rows and for message/letter).
+  const changes = Array.isArray((row.report as { changes?: unknown } | null)?.changes) ? ((row.report as { changes: CvChange[] }).changes) : [];
   return {
     id: row.id,
     status: row.status as JobPrepStatus,
@@ -471,6 +481,7 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
     sourceVersionId: row.versionId,
     message: row.message,
     notes,
+    changes,
     versionId: version?.id ?? null,
     cvText: doc && version ? docToText(doc, {}, undefined, CV_SECTION_LABELS[isCvDocLocale(version.locale) ? version.locale : "en"]) : null,
     createdAt: row.createdAt.toISOString(),
@@ -515,7 +526,7 @@ export async function saveJobPrepMessage(accountId: string, prepId: string, text
 
 /** CV versions the person can start from (the newest first). */
 export const prepSourceVersions = (accountId: string) =>
-  appDb().cvVersion.findMany({ where: { accountId, source: { in: REVIEWABLE_SOURCES } }, orderBy: { updatedAt: "desc" }, take: 20, select: { id: true, label: true } });
+  createSourceIds(accountId).then((hidden) => appDb().cvVersion.findMany({ where: { accountId, source: { in: REVIEWABLE_SOURCES }, id: { notIn: [...hidden] } }, orderBy: { updatedAt: "desc" }, take: 20, select: { id: true, label: true } }));
 
 /** Rows in the jobs list that have a preparation (any status but failed), for the "Prepared" filter and the dot. */
 export async function preparedRefs(accountId: string) {

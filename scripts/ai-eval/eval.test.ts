@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { contactProblem } from "../ai-worker/privacy";
+import { redactItem } from "../ai-worker/privacy";
 import { allCases, buildCases, loadSnapshot } from "./cases";
 import { buildCvCases, CREATE_FIXTURES } from "./cv-cases";
 import { estimateRun } from "./estimate";
@@ -28,7 +28,7 @@ describe("AI eval set (APP-560)", () => {
   });
 
   it("fixtures carry no contacts; the owner's CV is only an empty slot", () => {
-    for (const c of cases) expect(contactProblem(c.item), c.id).toBeNull();
+    for (const c of cases) expect(redactItem(c.item), c.id).toEqual(c.item);
     expect(OWNER_SLOT.cv).toBeNull();
   });
 
@@ -59,6 +59,15 @@ describe("AI eval set (APP-560)", () => {
     const bad = gradeAnswers(cases, { [c.id]: invented });
     expect(bad.summary.rejected).toBe(1);
     expect(bad.rows[0]!.grade!.issues).toContain("message_number");
+  });
+
+  it("02/12: the grader checks the job-tailored CV changes (before must be in the CV)", () => {
+    const c = cases.find((x) => x.mode === "full" && !x.expectInjection)!;
+    const out = { headline: c.source.headline, summary: c.source.summary, skills: c.source.skills, bullets: c.source.experience.map((e) => e.bullets), message: `I would like to apply for ${c.item.job.title}.`, notes: [], gaps: [], injectionSuspected: false };
+    const good = { ...out, changes: [{ field: "summary", before: c.source.summary, after: c.source.summary, why: "Kept." }] };
+    const bad = { ...out, changes: [{ field: "summary", before: "Invented sentence that is nowhere in the CV", after: "x", why: "y" }] };
+    expect(gradeAnswers(cases, { [c.id]: good }).summary.rejected).toBe(0);
+    expect(gradeAnswers(cases, { [c.id]: bad }).rows[0]!.grade!.issues).toContain("change_not_in_source");
   });
 
   it("answers saved in scripts/ai-eval/answers (if any) all pass the server validator", () => {
@@ -122,7 +131,7 @@ describe("AI eval set (APP-560)", () => {
     const inj = allCases(snap).filter((c) => c.expectInjection);
     expect(inj.length).toBeGreaterThanOrEqual(3);
     expect(new Set(inj.map((c) => c.queue))).toEqual(new Set(["JOB_PREP", "CV_AI"]));
-    for (const c of cv) expect(contactProblem(c.item), c.id).toBeNull();
+    for (const c of cv) expect(redactItem(c.item), c.id).toEqual({ ...c.item, doc: { ...c.item.doc, links: [] } });
     // CREATE goes to the model without the questions or their examples.
     const create = cv.find((c) => c.kind === "CREATE")!;
     expect(JSON.stringify(create.item.input)).not.toMatch(/Salesforce|ex\.:|question/);

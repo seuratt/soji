@@ -24,6 +24,7 @@ Rules for the message:
 - mode "letter": a cover letter of 3 to 4 short paragraphs, 220 to 380 words, separated by blank lines, in messageLanguage; no address block, no date, no placeholders.
 - Say why this person fits this role using only facts from the CV; you may name the role and the company. No links, no numbers that are not in the CV or the ad.
 - If the person added a note, use it only when it is consistent with the CV.
+changes (mode "full"): every wording change of the CV, at most 25: field (headline, summary, skills or bullet; for a bullet also role and bullet, its indexes in cv.experience; 0 otherwise), before = the exact original text from the CV, after = the new text, why = one short reason in messageLanguage tied to the ad. Empty list in the other modes.
 gaps: each clear requirement of the ad the CV does not show, with why and one short question to the person in messageLanguage. Empty list when nothing important is missing.
 notes: at most 6 short, practical tips in messageLanguage. Never promise results.
 mode "message" and "letter": the person applies with their CV as it is: return headline, summary, skills and bullets unchanged from the CV.`;
@@ -52,12 +53,16 @@ export function callsOf(res: { model: string; usage: RawUsage & { iterations?: R
 }
 
 let client: Anthropic | null = null;
+/** R2-I2 · worst case of one in-app call: timeout × (retries + 1). The in-app lease must outlast it. */
+export const IN_APP_TIMEOUT_MS = 4 * 60_000;
+export const IN_APP_MAX_RETRIES = 2;
+export const IN_APP_WORST_CALL_MS = IN_APP_TIMEOUT_MS * (IN_APP_MAX_RETRIES + 1);
 export const jobPrepConfigured = () => !!process.env.ANTHROPIC_API_KEY?.trim();
 
 export async function callJobPrep(input: JobPrepInput): Promise<JobPrepCall> {
   const base = { model: JOB_PREP_MODEL, inputTokens: 0, outputTokens: 0, calls: [] as CallUsage[] };
   if (!jobPrepConfigured()) return { ok: false, retry: true, error: "no_api_key", ...base };
-  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 4 * 60_000 });
+  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: IN_APP_MAX_RETRIES, timeout: IN_APP_TIMEOUT_MS });
   const user = JSON.stringify({
     mode: input.mode ?? "full",
     docLanguage: input.docLanguage,

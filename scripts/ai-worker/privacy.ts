@@ -1,17 +1,17 @@
-import { findPIIIn } from "../../src/lib/cv/pii";
+import { redactPIIIn, redactPII } from "../../src/lib/cv/pii";
 import type { CvAiItem, JobPrepItem } from "./types";
 
 /**
- * APP-556 B2 · second line of defence, with the SAME function the server uses (src/lib/cv/pii.ts): the server already
- * refuses to queue or hand out material with contacts. Before anything goes to the provider the worker checks again every
- * string of the person's material (CV, profile, guided answers, note): an e-mail (also "at"/"dot" spelled out), a phone
- * number, a link with or without http/www, a handle, an address or an ID stops the item. The job ad is not the person's
- * data and may contain the company's links; it is not checked.
+ * APP-556 B2 (round 2) · second line of defence with the SAME function the server uses (src/lib/cv/pii.ts). Lead decision:
+ * redact, never reject. Before anything goes to the provider, contact data is removed again from the person's material
+ * (CV, note, profile, guided answers); a normal CV is never stopped. The job ad is not the person's data (it may carry the
+ * company's own links) and is left as is.
  */
-export function contactProblem(item: JobPrepItem | CvAiItem): string | null {
-  const own = "job" in item ? [item.cv, item.note] : [item.doc.headline, item.doc.summary, item.doc.experience, item.doc.education, item.doc.skills, item.doc.languages, item.doc.certifications, item.profile, item.input];
-  const kind = findPIIIn(own);
-  if (kind) return `contact_${kind}`;
-  if (!("job" in item) && item.doc.links && item.doc.links.length) return "contact_link";
-  return null;
+export function redactItem<T extends JobPrepItem | CvAiItem>(item: T): T {
+  if ("job" in item) {
+    const j = item as JobPrepItem;
+    return { ...j, cv: redactPIIIn(j.cv), note: j.note ? redactPII(j.note) || null : null } as unknown as T;
+  }
+  const c = item as CvAiItem;
+  return { ...c, doc: { ...redactPIIIn(c.doc), links: [] }, profile: redactPIIIn(c.profile), ...(c.input ? { input: redactPIIIn(c.input) } : {}) } as unknown as T;
 }

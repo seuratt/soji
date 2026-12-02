@@ -1574,6 +1574,8 @@ model AiUsage {
   cacheWriteTokens Int      @default(0)
   /// cost in millionths of a US dollar, from src/lib/app/ai/pricing.ts at the time of the call
   costMicroUsd     Int      @default(0)
+  /// APP-556 round 2 · idempotency key: queue:item:attempt:call (null for rows written before it)
+  callKey          String?  @unique @db.VarChar(191)
   createdAt        DateTime @db.Timestamptz(3) @default(now())
 
   @@index([createdAt])

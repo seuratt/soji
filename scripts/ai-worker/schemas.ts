@@ -23,6 +23,11 @@ export const CV_DOC_SCHEMA = obj({
 });
 
 const GAPS = { type: "array", items: obj({ requirement: str, why: str, question: str }) };
+/** A wording change with its reason (REVIEW, LANGUAGE and the job-tailored CV share it). */
+const CHANGES = {
+  type: "array",
+  items: obj({ field: { type: "string", enum: ["headline", "summary", "skills", "bullet"] }, role: { type: "integer" }, bullet: { type: "integer" }, before: str, after: str, why: str }),
+};
 
 /** CV tailored to a role + short message (A2–A4). `gaps` is required: an empty list when nothing is missing. */
 export const JOB_PREP_SCHEMA = obj({
@@ -33,6 +38,7 @@ export const JOB_PREP_SCHEMA = obj({
   message: str,
   notes: strs,
   gaps: GAPS,
+  changes: CHANGES,
   injectionSuspected: { type: "boolean" },
 });
 
@@ -46,10 +52,7 @@ export const TEXT_SCHEMA = obj({
 
 export const CV_AI_SCHEMA = obj({
   cv: CV_DOC_SCHEMA,
-  changes: {
-    type: "array",
-    items: obj({ field: { type: "string", enum: ["headline", "summary", "skills", "bullet"] }, role: { type: "integer" }, bullet: { type: "integer" }, before: str, after: str, why: str }),
-  },
+  changes: CHANGES,
   notes: strs,
   injectionSuspected: { type: "boolean" },
 });
@@ -92,6 +95,10 @@ export function toContract(kind: TaskKind, parsed: Record<string, unknown>, item
     education: (cv.education as Record<string, unknown>[] | undefined)?.map((e) => (e.year === "" ? without(e, ["year"]) : e)),
     links: [],
   });
+  if (kind === "JOB_PREP") {
+    const changes = (parsed.changes as Record<string, unknown>[] | undefined)?.map((c) => (c.field === "bullet" ? c : without(c, ["role", "bullet"])));
+    return { ...parsed, changes: changes ?? [] };
+  }
   if (kind === "REVIEW" || kind === "LANGUAGE") {
     const changes = (parsed.changes as Record<string, unknown>[] | undefined)?.map((c) => (c.field === "bullet" ? c : without(c, ["role", "bullet"])));
     return { ...parsed, cv: cleanCv(parsed.cv as Record<string, unknown>), changes };

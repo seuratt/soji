@@ -8,7 +8,7 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const nextConfig = {
   output: "standalone",
   // APP-550: the ESCO dataset is read from disk by src/lib/app/esco.ts; make sure the standalone build ships it.
-  outputFileTracingIncludes: { "/**/*": ["./data/esco-derived/**"] },
+  outputFileTracingIncludes: { "/**/*": ["./data/esco-derived/**", "./data/orgs/**"] },
   // Do not advertise the framework in response headers.
   poweredByHeader: false,
   // The spell-check dictionaries are read from disk next to their package: keep them out of the bundle.

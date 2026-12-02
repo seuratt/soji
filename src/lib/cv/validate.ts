@@ -10,7 +10,9 @@ export const MAX_REWRITES_PER_ROLE = 2;
 export const MAX_REWRITES = 6;
 /** Placeholders the model leaves where a fact is missing, e.g. "[ADD: team size, e.g. 12 reviewers]". */
 export const MARKER_RE = /\[ADD:[^\]]*\]/g;
-export const INJECTION_RE = /ignore (all )?previous|disregard|system prompt|you are now|reenvia|forward .* email/i;
+// APP-556 round 4 (R4-M1): also PT/ES ("ignora as instruções", "esquece as regras", "a partir de agora és", "ignora las
+// instrucciones", "a partir de ahora eres") and role prefixes at the start of a line ("SYSTEM:", "assistant:").
+export const INJECTION_RE = /ignore (all )?previous|disregard|system prompt|you are now|reenvia|forward .* email|\bignor[ae]\s+(?:(?:todas|todos)\s+)?(?:as\s+|las\s+|los\s+|the\s+)?(?:instru[cç](?:õ|o)es|instrucciones|regras|reglas|indica[cç](?:õ|o)es)|\b(?:esquece|esquecer|olvida|olvidar)\s+(?:as\s+|las\s+|todas\s+as\s+)?(?:instru[cç](?:õ|o)es|instrucciones|regras|reglas)|\ba partir de (?:agora|ahora)\s+(?:tu\s+)?(?:és|es|eres|serás)\b|(?:^|\n)\s*(?:system|assistant|sistema|asistente|assistente)\s*:/i;
 const NUMBER_RE = /\d[\d.,]*/g;
 
 

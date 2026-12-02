@@ -4,7 +4,8 @@ import { lisbonDay } from "@/lib/app/weekly/core";
 import { INJECTION_RE, MARKER_RE, MAX_RESULT_BYTES, nameInSource, numbersIn, quoteInSource, sourceIndex } from "@/lib/cv/validate";
 import { ASSIST_VERB, LEAD_VERB } from "@/lib/cv/evidence";
 import { countPIIIn, redactPIIIn } from "@/lib/cv/pii";
-import { CERT_WORDS, CURATED_TOOLS, DEGREE_WORDS, escoSkillPhrases, FLUENCY_WORDS, foldText, hasMixedScript, LANGUAGE_WORDS, LEADERSHIP_WORDS, normalizeFacts, novelWords, NUMBER_WORDS, PRAISE_WORDS, QUANTITY_PHRASES, SENIORITY_WORDS, wordsIn } from "./create-facts";
+import { KNOWN_TOOLS, TECH_SHAPE, CERT_WORDS, DEGREE_WORDS, FLUENCY_WORDS, foldText, hasMixedScript, LANGUAGE_WORDS, LEADERSHIP_WORDS, normalizeFacts, NUMBER_WORDS, PRAISE_WORDS, QUANTITY_PHRASES, SENIORITY_WORDS, wordsIn } from "./create-facts";
+import { unsupportedOrgs, unsupportedTools } from "./fact-mentions";
 import { CV_DOC_LOCALES, type CvDoc, type CvDocLocale } from "@/lib/cv/render";
 
 /**
@@ -109,7 +110,9 @@ export type CvAiIssue =
   /** Round 2 (R2-I1): a word that mixes Latin with Cyrillic/Greek look-alikes ("Lеd"). */
   | "disguised_text"
   /** Round 3 (R3-I1): a content word in the created CV that the answers never use. */
-  | "new_fact";
+  | "new_fact"
+  /** Round 4 (R4-M2): a change whose `after` is not in the CV that came back. */
+  | "change_not_applied";
 
 /** "Present" in every document language: an open role may say any of these, and a translation swaps one for another. */
 export const PRESENT_WORDS = ["present", "current", "now", "atual", "atualmente", "presente", "actualidad", "actual", "hoy", "présent", "aujourd'hui", "heute", "gegenwart", "derzeit", "oggi", "attuale"];
@@ -316,10 +319,7 @@ function nameNotShortened(name: string, hay: string): boolean {
 }
 /** Words that claim leading, managing or seniority (EN/PT/ES). They may appear in a created CV only if the answers use them. */
 const LEADERSHIP = /\b(led|lead|leading|leader|managed|manager|managing|manages|senior|sr|head|director|chief|principal|supervised|supervisor|oversaw|liderou|liderei|liderar|lider|líder|liderança|gerente|geriu|gerir|chefe|chefiou|diretor|diretora|director|directora|sénior|lideró|dirigió|jefe|jefa|gestionó|supervisó)\b/giu;
-/** Tool, technology and skill names: tokens shaped like one (SQL, Node.js, C++, PL-300, PowerPoint) or a known name. */
-export const TECH_SHAPE = /(?<![\p{L}\p{N}])(?:[A-Z]{2,}[A-Za-z0-9]*|[A-Za-z]+[.+#][A-Za-z0-9+#]+|[A-Za-z]+\+\+|[A-Za-z]+-\d+|[a-z]+[A-Z][A-Za-z]+|[A-Z][a-z]+[A-Z][A-Za-z]*)(?![\p{L}\p{N}])/gu;
-export const KNOWN_TOOLS = /\b(python|java|javascript|typescript|kotlin|swift|golang|rust|ruby|php|scala|excel|word|powerpoint|outlook|figma|sketch|photoshop|illustrator|indesign|canva|kubernetes|terraform|docker|ansible|jenkins|react|angular|vue|django|flask|spring|node|tableau|looker|salesforce|hubspot|zendesk|intercom|jira|confluence|notion|trello|asana|sap|oracle|postgres|postgresql|mysql|mongodb|snowflake|databricks|spark|hadoop|pandas|numpy|tensorflow|pytorch|aws|azure|gcp|linux|git|github|gitlab|wordpress|shopify|quickbooks|xero|primavera|autocad|matlab|stata|spss)\b/gi;
-const SKIP_CAPS = new Set(["I", "A", "CV", "OK"]);
+export { KNOWN_TOOLS, TECH_SHAPE };
 
 /**
  * B1 · every fact of a created CV must come from the person's ANSWERS (not the questions, not the profile, not the model):
@@ -386,12 +386,12 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   // R2-I1: languages, fluency, degrees, certifications and awards written in the prose need the answers too.
   if (unsupported([...LANGUAGE_WORDS, ...FLUENCY_WORDS, ...DEGREE_WORDS, ...CERT_WORDS])) issues.add("facts_changed");
   if (cv.skills.some((k) => !phraseIn(k, src))) issues.add("new_skill");
-  // Tools and technologies named in the headline, summary or bullets: shaped like one, a known tool, or a skill phrase
-  // from the curated list or the ESCO labels; every word of it must be in the answers.
-  const tools = [...prose.matchAll(TECH_SHAPE), ...prose.matchAll(KNOWN_TOOLS)].map((m) => m[0]).filter((t) => !SKIP_CAPS.has(t));
-  if (tools.some((t) => !phraseIn(t, src))) issues.add("new_skill");
-  const phrases = wordsIn(fprose, [...CURATED_TOOLS, ...escoSkillPhrases()]);
-  if (phrases.some((p) => p.split(" ").some((w) => !fsrc.includes(` ${w} `)))) issues.add("new_skill");
+  // Round 4 (Lead: facts, not words) · tools and skills (tool-shaped tokens, the tools dictionary, ESCO labels in any of
+  // their languages) and organisations (known list or organisation-shaped) named in the headline, summary or bullets
+  // must be in the answers. Ordinary words are free.
+  const proseWithTitles = [prose, ...cv.experience.map((e) => e.title)].join("\n");
+  if (unsupportedTools(prose, src).length) issues.add("new_skill");
+  if (unsupportedOrgs(proseWithTitles, src).length) issues.add("employer_changed");
   // Leading, managing and seniority (synonyms EN/PT/ES); seniority titles only in the headline and job titles.
   const claims = (t: string) => new Set([...t.matchAll(LEADERSHIP)].map((m) => fold(m[0])));
   const known = claims(src);
@@ -409,9 +409,6 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   if (unsupported(PRAISE_WORDS)) issues.add("ownership");
   // "Trained new hires" only when the answers talk about training.
   if (/\btrain(?:ed|ing)?\b|\bformei\b|\bformou\b|\bformé\b|\bcapacit/i.test(fprose) && !/train|form(?:ei|ou|ação|acao|e|é|aci)|capacit/i.test(fsrc)) issues.add("ownership");
-  // R3-I1 novelty: every content word of the headline, summary and bullets comes from the answers (or is a function,
-  // neutral or heading word). Catches what the lists miss: invented tools ("selenium"), praise, claims.
-  if (novelWords(prose, src).length) issues.add("new_fact");
   if (URL_RE.test(outText)) issues.add("new_link");
   const placeholders = [...outText.matchAll(new RegExp(PLACEHOLDER_RE.source, "gi"))].map((m) => m[0]);
   if (placeholders.some((p) => !src.includes(p)) || (outText.match(MARKER_RE) ?? []).length) issues.add("placeholder");

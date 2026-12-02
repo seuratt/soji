@@ -173,7 +173,7 @@ export async function applyFounderBonus(
     const { addExtension } = await import("./subscription-extensions");
     // One calendar month from where the month starts (after any invite days already in this period).
     await addExtension(stripe as unknown as import("./subscription-extensions").ExtStripe, { id: sub.id, accountId: acc.id }, {
-      kind: "BONUS", ref: row.id, metadata, seconds: (start) => addMonth(start) - start, key: (target) => `soji555_bonus_${row.id}_${sub.id}_${target}`,
+      kind: "BONUS", ref: row.id, metadata, seconds: (start) => addMonth(start) - start,
     });
     await appDb().proWaitlist.updateMany({ where: { id: row.id, bonusAppliedAt: null }, data: { bonusAppliedAt: new Date(), bonusPaidUntil: paidUntil ? new Date(paidUntil * 1000) : null } });
     return { applied: "extend", sub: await stripe.subscriptions.retrieve(sub.id) };
@@ -224,7 +224,7 @@ export async function revokeFounderBonus(sub: Stripe.Subscription, stripe: Pick<
   const ledger = seatId ? await appDb().subscriptionExtension.findUnique({ where: { kind_ref: { kind: "BONUS", ref: seatId } } }) : null;
   if (kind === "removed") {
     // Already removed on Stripe: make sure the ledger and the row agree (a retry after a partial failure).
-    if (ledger && !ledger.removedAt) await removeExtension(stripe as never, sub.id, { kind: "BONUS", ref: seatId!, key: (t) => `soji555_revoke_${sub.id}_${t}` });
+    if (ledger && !ledger.removedAt) await removeExtension(stripe as never, sub.id, { kind: "BONUS", ref: seatId!, metadata: { founderBonus: "removed", founderBonusRemoved: sub.metadata?.founderBonusRemoved ?? "cancel" } });
     await markRow();
     return null;
   }
@@ -236,7 +236,7 @@ export async function revokeFounderBonus(sub: Stripe.Subscription, stripe: Pick<
   const metadata = { founderBonus: "removed", founderBonusRemoved: reason };
   let updated: Stripe.Subscription;
   if (ledger) {
-    await removeExtension(stripe as never, sub.id, { kind: "BONUS", ref: seatId!, metadata, key: (t) => `soji555_revoke_${sub.id}_${t}` });
+    await removeExtension(stripe as never, sub.id, { kind: "BONUS", ref: seatId!, metadata });
     updated = await stripe.subscriptions.retrieve(sub.id);
   } else if (!sub.trial_end || sub.trial_end <= paidUntil) {
     // Coupon mode: no ledger entry, only the unused coupon to remove.

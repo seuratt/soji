@@ -24,6 +24,7 @@ function fakeStripe(paidEnd: number) {
   const seen = new Map<string, string>();
   const calls: { key?: string; body: Record<string, unknown>; replay: boolean }[] = [];
   let fail = 0;
+  let failAfter = 0;
   const update = async (_id: string, p: Record<string, unknown>, o?: { idempotencyKey?: string }) => {
     await pause();
     if (fail > 0) {
@@ -40,11 +41,17 @@ function fakeStripe(paidEnd: number) {
         sub.trial_end = p.trial_end;
         sub.items.data[0].current_period_end = p.trial_end;
         sub.status = "trialing";
+        // Like Stripe (sandbox 02/12): a cancel at period end becomes an explicit cancel_at at the new end.
+        if (sub.cancel_at_period_end) Object.assign(sub, { cancel_at_period_end: false, cancel_at: p.trial_end });
       }
       if (typeof p.cancel_at === "number") sub.cancel_at = p.cancel_at;
       if (p.metadata) Object.assign(sub.metadata, p.metadata);
     }
     await pause();
+    if (failAfter > 0) {
+      failAfter--;
+      throw new Error("lost answer"); // Stripe executed the request, we never heard back
+    }
     return structuredClone(sub);
   };
   const retrieve = async () => {
@@ -52,7 +59,7 @@ function fakeStripe(paidEnd: number) {
     return structuredClone(sub);
   };
   const client = { subscriptions: { retrieve, update }, coupons: { retrieve: async () => null } };
-  return { sub, calls, client, failNext: (n = 1) => (fail = n) };
+  return { sub, calls, client, failNext: (n = 1) => (fail = n), failAfterNext: (n = 1) => (failAfter = n) };
 }
 
 describe.skipIf(!enabled)("Founder free month × invite days (APP-555 r3)", () => {
@@ -153,21 +160,26 @@ describe.skipIf(!enabled)("Founder free month × invite days (APP-555 r3)", () =
     const x = await founder("retry", P);
     x.f.failNext();
     await expect(x.applyBonus()).rejects.toThrow("stripe down");
-    expect(await prisma.subscriptionExtension.count({ where: { subscriptionId: x.f.sub.id } })).toBe(0); // rolled back
+    // Two phases: the month stays recorded PENDING (it already counts for the date); the retry finishes it.
+    expect(await prisma.subscriptionExtension.findMany({ where: { subscriptionId: x.f.sub.id }, select: { kind: true, status: true } })).toEqual([{ kind: "BONUS", status: "PENDING" }]);
     await x.push((await x.invite()).id);
     expect("applied" in (await x.applyBonus())).toBe(true);
-    expect(x.f.sub.trial_end).toBe(bonus.addMonth(P + 7 * DAY));
+    // The month was recorded at the paid date (before the invite), so it starts there and the invite follows it.
+    const month = bonus.addMonth(P) - P;
+    expect(x.f.sub.trial_end).toBe(P + month + 7 * DAY);
+    expect(await prisma.subscriptionExtension.count({ where: { subscriptionId: x.f.sub.id, status: "PENDING" } })).toBe(0);
     // Someone outside the ledger moves the date back (e.g. a lost write): the next change repairs it to the derived date.
     x.f.sub.trial_end = P + 7 * DAY;
     x.f.sub.items.data[0].current_period_end = P + 7 * DAY;
     await x.push((await x.invite()).id);
-    expect(x.f.sub.trial_end).toBe(bonus.addMonth(P + 7 * DAY) + 7 * DAY);
+    expect(x.f.sub.trial_end).toBe(P + month + 14 * DAY);
     // Removal fails once, then is retried: the ledger is rolled back, the retry applies it once.
     x.f.sub.cancel_at_period_end = true;
     x.f.failNext();
     await expect(x.revoke(inMonth1)).rejects.toThrow("stripe down");
     expect(await x.revoke(inMonth1)).not.toBeNull();
     expect(x.f.sub.trial_end).toBe(P + 14 * DAY);
+    expect(x.f.sub.cancel_at).toBe(P + 14 * DAY); // the scheduled cancel moved back by the month only
   });
 
   it("CVM-M2: applied invites are in the ledger, not a short metadata list: an old invite retried after many others is a no-op", async () => {
@@ -178,5 +190,56 @@ describe.skipIf(!enabled)("Founder free month × invite days (APP-555 r3)", () =
     expect(x.f.sub.trial_end).toBe(P + 12 * 7 * DAY);
     await x.push(first.id);
     expect(x.f.sub.trial_end).toBe(P + 12 * 7 * DAY);
+  });
+
+  it("CVM2-I1: Stripe accepted the write but the answer was lost; the retry replays the same key: exactly +7 days / +1 month", async () => {
+    const x = await founder("lost-invite", P);
+    const ref = await x.invite();
+    x.f.failAfterNext();
+    await expect(x.push(ref.id)).rejects.toThrow("lost answer");
+    expect(x.f.sub.trial_end).toBe(P + 7 * DAY);
+    await x.push(ref.id);
+    expect(x.f.sub.trial_end).toBe(P + 7 * DAY);
+    expect(x.f.calls.filter((c) => c.key?.startsWith("soji-ext-") && !c.key.includes("repair")).map((c) => c.replay)).toEqual([false, true]);
+    const y = await founder("lost-bonus", P);
+    y.f.failAfterNext();
+    await expect(y.applyBonus()).rejects.toThrow("lost answer");
+    expect(y.f.sub.trial_end).toBe(bonus.addMonth(P));
+    expect("applied" in (await y.applyBonus())).toBe(true); // the webhook retry
+    expect(y.f.sub.trial_end).toBe(bonus.addMonth(P));
+    expect(await y.applyBonus()).toEqual({ skip: "already" });
+    expect(await prisma.subscriptionExtension.findMany({ where: { subscriptionId: y.f.sub.id }, select: { status: true } })).toEqual([{ status: "APPLIED" }]);
+  });
+
+  it("CVM2-I2: earned invite days are honoured with a scheduled cancel, in both orders", async () => {
+    // Cancel in month 1 (bonus removed, cancel_at = paid date), then an invite: cancel_at moves +7 days with the renewal.
+    const a = await founder("cancel-then-invite", P);
+    await a.applyBonus();
+    a.f.sub.cancel_at_period_end = true;
+    await a.revoke(inMonth1);
+    expect([a.f.sub.trial_end, a.f.sub.cancel_at]).toEqual([P, P]);
+    await a.push((await a.invite()).id);
+    expect([a.f.sub.trial_end, a.f.sub.cancel_at]).toEqual([P + 7 * DAY, P + 7 * DAY]);
+    // Invite first, then a cancel in month 1: the removal moves cancel_at back by the free month only.
+    const b = await founder("invite-then-cancel", P);
+    await b.applyBonus();
+    await b.push((await b.invite()).id);
+    b.f.sub.cancel_at = ext.currentEnd(b.f.sub); // the portal cancel, as Stripe keeps it after trial_end moved
+    await b.revoke(inMonth1);
+    expect([b.f.sub.trial_end, b.f.sub.cancel_at]).toEqual([P + 7 * DAY, P + 7 * DAY]);
+  });
+
+  it("CVM2-I3: the renewal ledger is in the account export and leaves with the account", async () => {
+    const { exportAccount, deleteAccountData } = await import("./account-data");
+    const x = await founder("delete", P);
+    await x.applyBonus();
+    await x.push((await x.invite()).id);
+    await prisma.academyLearner.update({ where: { id: x.acc.id }, data: { stripeSubId: x.f.sub.id } });
+    const exported = await exportAccount(x.acc.id);
+    expect(exported?.renewalExtensions.map((r) => [r.kind, r.status])).toEqual([["founder_free_month", "APPLIED"], ["invite_days", "APPLIED"]]);
+    expect(await prisma.subscriptionLock.count({ where: { subscriptionId: x.f.sub.id } })).toBe(1);
+    await deleteAccountData(x.acc.id);
+    expect(await prisma.subscriptionExtension.count({ where: { accountId: x.acc.id } })).toBe(0);
+    expect(await prisma.subscriptionLock.count({ where: { subscriptionId: x.f.sub.id } })).toBe(0);
   });
 });

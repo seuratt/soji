@@ -161,15 +161,18 @@ export async function exportAccount(accountId: string) {
     itemsByMatch.set(weeklyMatchId, items);
   }
   // APP-554 · gamification: the person's choices and the ledger of views, follow-ups and measurement days.
-  const [gameState, gameEvents, gameDays, leagues, refCode, referrals] = await Promise.all([
+  const [gameState, gameEvents, gameDays, leagues, refCode, referrals, extensions] = await Promise.all([
     appDb().proGameState.findUnique({ where: { accountId } }),
     appDb().proGameEvent.findMany({ where: { accountId }, select: { kind: true, ref: true, day: true, xp: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
     appDb().proGameDaily.findMany({ where: { accountId }, orderBy: { day: "asc" } }),
     appDb().proLeagueMember.findMany({ where: { accountId }, select: { week: true, pseudonym: true, xp: true, rank: true, outcome: true, joinedAt: true } }),
     appDb().proReferralCode.findUnique({ where: { accountId }, select: { code: true, createdAt: true } }),
     appDb().proReferral.findMany({ where: { OR: [{ accountId }, { inviteeId: accountId }] }, select: { accountId: true, status: true, reason: true, days: true, createdAt: true, rewardedAt: true } }),
+    // APP-555 r3 · changes to the renewal date (founder free month, invite days).
+    appDb().subscriptionExtension.findMany({ where: { accountId }, select: { kind: true, paidEnd: true, seconds: true, status: true, appliedAt: true, removedAt: true }, orderBy: { appliedAt: "asc" } }),
   ]);
-  const strip = <T extends Record<string, unknown>>(rows: T[]) => rows.map(({ accountId: _a, ...r }) => r);
+  const strip = <T extends Record<string, unknown>>(rows: T[]) =>
+    rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => k !== "accountId")) as Omit<T, "accountId">);
   return {
     exportedAt: new Date().toISOString(),
     account: acc,
@@ -180,7 +183,7 @@ export async function exportAccount(accountId: string) {
     skills: strip(skills),
     certificates: strip(certificates),
     cvVersions: strip(cvVersions),
-    applications: strip(applications).map((a) => ({ ...a, history: events.filter((e) => e.applicationId === (a as { id: string }).id).map(({ applicationId: _x, ...e }) => e) })),
+    applications: strip(applications).map((a) => ({ ...a, history: events.filter((e) => e.applicationId === (a as { id: string }).id).map((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== "applicationId"))) })),
     jobAlerts: alerts ? { frequency: alerts.frequency, lastSentAt: alerts.lastSentAt } : null,
     notifications: strip(notifications),
     calculatorSimulations: strip(simulations),
@@ -209,6 +212,7 @@ export async function exportAccount(accountId: string) {
     subscriptionState: billing,
     serviceMessages,
     subscriptionChanges,
+    renewalExtensions: extensions.map((x) => ({ kind: x.kind === "BONUS" ? "founder_free_month" : "invite_days", days: Math.round(x.seconds / 86_400), afterPaidPeriodEnding: x.paidEnd, status: x.status, appliedAt: x.appliedAt, removedAt: x.removedAt })),
     trialNotices,
     hourSessions: strip(sessions),
     progress: { state: gameState ? strip([gameState])[0] : null, events: gameEvents, days: strip(gameDays), leagues, inviteCode: refCode, invites: referrals.map((r) => ({ role: r.accountId === accountId ? "inviter" : "invited", status: r.status, reason: r.reason, days: r.days, createdAt: r.createdAt, rewardedAt: r.rewardedAt })) },
@@ -250,6 +254,8 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
   const acc = await db.academyLearner.findUnique({ where: { id: accountId }, select: { stripeSubId: true } });
   const apps = await db.proApplication.findMany({ where: { accountId }, select: { id: true } });
   const weekly = await db.weeklyMatch.findMany({ where: { accountId }, select: { id: true } });
+  // APP-555 r3 · the renewal-date ledger and the lock rows of the account's subscriptions go with the account.
+  const extSubs = [...new Set([...(await db.subscriptionExtension.findMany({ where: { accountId }, select: { subscriptionId: true } })).map((r) => r.subscriptionId), ...(acc?.stripeSubId ? [acc.stripeSubId] : [])])];
   const remove = (client: Prisma.TransactionClient) => [
     client.proApplicationEvent.deleteMany({ where: { applicationId: { in: apps.map((a) => a.id) } } }),
     client.proProfile.deleteMany({ where: { accountId } }),
@@ -296,6 +302,8 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.proLeagueMember.deleteMany({ where: { accountId } }),
     client.proReferralCode.deleteMany({ where: { accountId } }),
     client.proReferral.deleteMany({ where: { accountId } }),
+    client.subscriptionExtension.deleteMany({ where: { accountId } }),
+    client.subscriptionLock.deleteMany({ where: { subscriptionId: { in: extSubs } } }),
     // F2-I4: an invited account deleted later still counts toward its inviter's monthly limit: the row stays, anonymised.
     client.proReferral.updateMany({ where: { inviteeId: accountId }, data: { ipHash: null, deviceHash: null } }),
     // The founder-list row is its own sign-up (by e-mail): only the link to this account goes.

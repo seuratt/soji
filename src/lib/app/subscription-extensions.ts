@@ -1,19 +1,26 @@
 import type { Prisma } from "@prisma/client";
-import { appDb, stripeTransaction, usingAppPostgres } from "./db";
+import { prisma } from "@/lib/prisma";
+import { appDb, usingAppPostgres } from "./db";
 
 /**
  * APP-555 r3 · one place that moves a SOJI Pro subscription's renewal date (Stripe trial_end): the founder free month and the
  * invite days both go through here.
  *
  * The ledger (SubscriptionExtension) is the source of truth. The renewal date is always derived from it:
- *   target = end of the paid period (paidEnd) + the seconds of the active extensions of that period.
- * Every read → compute → write runs under a per-subscription lock (MySQL: the SubscriptionLock row, held until commit;
- * PostgreSQL: a transaction advisory lock), and after the write the subscription is read again and repaired if its end is not
- * the derived target. Two writers can no longer erase each other's days, and a retry always converges to the same date.
+ *   target = end of the paid period (paidEnd) + the seconds of the extensions of that period (PENDING and APPLIED).
+ *
+ * Two phases (round 2, CVM2-I1):
+ *   1. Under a per-subscription lock, DB only: the extension row is written as PENDING (stable id) and committed on its own,
+ *      outside any webhook transaction. The lock is never held during a Stripe call (CVM2-M3).
+ *   2. Stripe is called with an idempotency key derived from that row id, the row is marked APPLIED, then the subscription is
+ *      read back and repaired if its end is not the derived date (another writer may have landed in between).
+ * A failure after Stripe accepted the write leaves the row PENDING: the retry finds it, reuses the same key, Stripe replays,
+ * and nothing is added twice. A scheduled cancel (cancel_at at the period end) moves with the date (CVM2-I2): earned invite days
+ * are honoured, and removing the free month moves it back by that month only.
  */
 
 export type ExtKind = "BONUS" | "INVITE";
-export type ExtRow = { id: string; kind: string; ref: string; paidEnd: Date; seconds: number; appliedAt: Date; removedAt: Date | null };
+export type ExtRow = { id: string; kind: string; ref: string; paidEnd: Date; seconds: number; appliedAt: Date; removedAt: Date | null; status?: string };
 type SubShape = { id: string; trial_end?: number | null; current_period_end?: number | null; cancel_at?: number | null; items?: { data?: { current_period_end?: number | null }[] } };
 type UpdateParams = { trial_end: number; proration_behavior: "none"; metadata?: Record<string, string>; cancel_at?: number };
 export type ExtStripe = {
@@ -34,9 +41,8 @@ const secondsOf = (d: Date) => Math.floor(d.getTime() / 1000);
 const SLACK = 60;
 
 /**
- * The cycle the subscription is in: the latest paid end whose active extensions still reach the current end. When the current
- * end is past every extended cycle (a renewal happened), a new cycle starts at the current end with no extension yet.
- * A current end between paidEnd and paidEnd + extensions (a lost write) still belongs to that cycle and is repaired.
+ * The cycle the subscription is in: the latest paid end whose extensions still reach the current end. When the current end is
+ * past every extended cycle (a renewal happened), a new cycle starts at the current end with no extension yet.
  */
 export function cycleOf(end: number, rows: ExtRow[]): { paidEnd: number; active: ExtRow[] } {
   const active = rows.filter((r) => !r.removedAt);
@@ -52,7 +58,7 @@ export function cycleOf(end: number, rows: ExtRow[]): { paidEnd: number; active:
 /** The derived renewal date of a cycle. */
 export const targetOf = (c: { paidEnd: number; active: { seconds: number }[] }) => c.paidEnd + c.active.reduce((n, r) => n + r.seconds, 0);
 
-/** The pieces of a cycle in order (paid period, then each extension as it was applied), for labels and MRR. */
+/** The pieces of a cycle in order (paid period, then each extension as it was recorded), for labels and MRR. */
 export function segmentsOf(c: { paidEnd: number; active: ExtRow[] }) {
   let at = c.paidEnd;
   return c.active.map((r) => {
@@ -62,30 +68,69 @@ export function segmentsOf(c: { paidEnd: number; active: ExtRow[] }) {
   });
 }
 
-/** Runs `fn` with the subscription locked (in the App transaction of a Stripe webhook when there is one). */
-export async function withSubscriptionLock<T>(subscriptionId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  const lock = async (tx: Tx) => {
-    if (usingAppPostgres()) {
-      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`soji_sub_${subscriptionId}`}))`;
-    } else {
-      await tx.$executeRaw`INSERT INTO SubscriptionLock (subscriptionId, updatedAt) VALUES (${subscriptionId}, NOW(3)) ON DUPLICATE KEY UPDATE updatedAt = NOW(3)`;
-    }
-    return fn(tx);
-  };
-  const current = stripeTransaction();
-  if (current) return lock(current as unknown as Tx);
-  return appDb().$transaction((tx) => lock(tx as unknown as Tx), { isolationLevel: "ReadCommitted", timeout: 60_000 });
+/**
+ * The ledger's own committed transaction: never the Stripe-webhook transaction, so a recorded extension survives a rollback of
+ * the webhook after Stripe accepted the write.
+ */
+async function ledgerDb() {
+  if (usingAppPostgres()) return (await import("@/lib/supabase-db")).sdb() as unknown as typeof prisma;
+  return prisma;
 }
 
-/** Writes `target` if Stripe does not already show it, then reads again and repairs once if another write slipped in. */
-async function writeTarget(stripe: ExtStripe, subId: string, target: number, key: string, extra: Omit<UpdateParams, "trial_end" | "proration_behavior"> = {}) {
-  const before = await stripe.subscriptions.retrieve(subId);
-  if (currentEnd(before) !== target || Object.keys(extra).length) {
-    await stripe.subscriptions.update(subId, { trial_end: target, proration_behavior: "none", ...extra }, { idempotencyKey: key });
+/** Runs DB-only work with the subscription locked (MySQL: SubscriptionLock row held until commit; PostgreSQL: xact lock). */
+export async function withSubscriptionLock<T>(subscriptionId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const db = await ledgerDb();
+  return db.$transaction(
+    async (tx) => {
+      if (usingAppPostgres()) {
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`soji_sub_${subscriptionId}`}))`;
+      } else {
+        await tx.$executeRaw`INSERT INTO SubscriptionLock (subscriptionId, updatedAt) VALUES (${subscriptionId}, NOW(3)) ON DUPLICATE KEY UPDATE updatedAt = NOW(3)`;
+      }
+      return fn(tx as unknown as Tx);
+    },
+    { isolationLevel: "ReadCommitted", timeout: 15_000 },
+  );
+}
+
+/** The derived date for the cycle a row belongs to: its paid end + every not-removed extension of that paid end. */
+async function derivedFor(subscriptionId: string, paidEnd: Date) {
+  const db = await ledgerDb();
+  const rows = await db.subscriptionExtension.findMany({ where: { subscriptionId, paidEnd, removedAt: null }, select: { seconds: true } });
+  return secondsOf(paidEnd) + rows.reduce((n, r) => n + r.seconds, 0);
+}
+
+/** cancel_at at (or after) the current end follows the new date; an earlier explicit cancel date is left alone. */
+const cancelFollows = (live: SubShape, target: number) => {
+  const end = currentEnd(live) ?? 0;
+  return live.cancel_at && live.cancel_at >= end - SLACK && live.cancel_at !== target ? { cancel_at: target } : {};
+};
+
+const isIdempotencyMismatch = (e: unknown) => {
+  const x = e as { type?: string; code?: string; message?: string };
+  return x?.type === "StripeIdempotencyError" || x?.code === "idempotency_key_in_use" || /idempotency/i.test(x?.message ?? "");
+};
+
+/**
+ * Phase 2: writes the derived date with the row's key, then reads back and repairs (up to 3 passes) if another writer moved it.
+ * A key already used with another body means the first request was executed: the read-back decides what is left to do.
+ */
+async function writeDerived(stripe: ExtStripe, subId: string, paidEnd: Date, key: string | null, metadata?: Record<string, string>) {
+  let live = await stripe.subscriptions.retrieve(subId);
+  let target = await derivedFor(subId, paidEnd);
+  // key null: already confirmed (APPLIED), only verify and repair.
+  if (key) {
+    try {
+      await stripe.subscriptions.update(subId, { trial_end: target, proration_behavior: "none", ...(metadata ? { metadata } : {}), ...cancelFollows(live, target) }, { idempotencyKey: key });
+    } catch (e) {
+      if (!isIdempotencyMismatch(e)) throw e;
+    }
   }
-  const after = await stripe.subscriptions.retrieve(subId);
-  if (currentEnd(after) !== target) {
-    await stripe.subscriptions.update(subId, { trial_end: target, proration_behavior: "none" }, { idempotencyKey: `soji-ext-repair-${subId}-${target}` });
+  for (let pass = 0; pass < 3; pass++) {
+    live = await stripe.subscriptions.retrieve(subId);
+    target = await derivedFor(subId, paidEnd);
+    if (currentEnd(live) === target) return target;
+    await stripe.subscriptions.update(subId, { trial_end: target, proration_behavior: "none", ...cancelFollows(live, target) }, { idempotencyKey: `soji-ext-repair-${subId}-${target}-${pass}` });
   }
   return target;
 }
@@ -93,68 +138,57 @@ async function writeTarget(stripe: ExtStripe, subId: string, target: number, key
 export type AddResult = { state: "applied" | "already"; target: number; paidEnd: number; seconds: number };
 
 /**
- * Adds one extension (idempotent by kind + ref): under the lock, reads the subscription, finds its cycle, records the extension
- * (its length may depend on where it starts, e.g. one calendar month) and writes the derived date. Already recorded → only
- * checks and repairs the date. A failed Stripe call rolls the ledger row back.
+ * Adds one extension (idempotent by kind + ref). Phase 1 (locked, DB only): find the cycle from the subscription's end read just
+ * before, and record the row as PENDING (its length may depend on where it starts, e.g. one calendar month). Phase 2: Stripe
+ * with the key `soji-ext-<row id>`, mark APPLIED, verify and repair.
  */
 export async function addExtension(
   stripe: ExtStripe,
   sub: { id: string; accountId: string },
-  ext: { kind: ExtKind; ref: string; seconds: (start: number) => number; metadata?: Record<string, string>; key: (target: number) => string },
+  ext: { kind: ExtKind; ref: string; seconds: (start: number) => number; metadata?: Record<string, string> },
 ): Promise<AddResult> {
-  return withSubscriptionLock(sub.id, async (tx) => {
+  const live = await stripe.subscriptions.retrieve(sub.id);
+  const end = currentEnd(live);
+  if (!end) throw new Error("subscription without an end");
+  const rec = await withSubscriptionLock(sub.id, async (tx) => {
+    const known = await tx.subscriptionExtension.findUnique({ where: { kind_ref: { kind: ext.kind, ref: ext.ref } } });
+    if (known) return { row: known as ExtRow, fresh: false };
     const rows = (await tx.subscriptionExtension.findMany({ where: { subscriptionId: sub.id } })) as ExtRow[];
-    const live = await stripe.subscriptions.retrieve(sub.id);
-    const end = currentEnd(live);
-    if (!end) throw new Error("subscription without an end");
-    const known = rows.find((r) => r.kind === ext.kind && r.ref === ext.ref);
-    if (known && !known.removedAt) {
-      const c = cycleOf(end, rows);
-      const target = c.active.some((r) => r.id === known.id) ? targetOf(c) : end;
-      if (c.active.some((r) => r.id === known.id)) await writeTarget(stripe, sub.id, target, `soji-ext-repair-${sub.id}-${target}`);
-      return { state: "already" as const, target, paidEnd: secondsOf(known.paidEnd), seconds: known.seconds };
-    }
-    if (known) throw new Error("extension was removed");
     const c = cycleOf(end, rows);
     const start = targetOf(c);
-    const seconds = ext.seconds(start);
-    await tx.subscriptionExtension.create({ data: { subscriptionId: sub.id, accountId: sub.accountId, kind: ext.kind, ref: ext.ref, paidEnd: new Date(c.paidEnd * 1000), seconds } });
-    const target = start + seconds;
-    await writeTarget(stripe, sub.id, target, ext.key(target), ext.metadata ? { metadata: ext.metadata } : {});
-    return { state: "applied" as const, target, paidEnd: c.paidEnd, seconds };
+    const row = await tx.subscriptionExtension.create({
+      data: { subscriptionId: sub.id, accountId: sub.accountId, kind: ext.kind, ref: ext.ref, paidEnd: new Date(c.paidEnd * 1000), seconds: ext.seconds(start), status: "PENDING" },
+    });
+    return { row: row as ExtRow, fresh: true };
   });
+  const { row } = rec;
+  if (row.removedAt) throw new Error("extension was removed");
+  const db = await ledgerDb();
+  // Same key and same body on every attempt (metadata included), so Stripe replays a request it already executed.
+  const target = await writeDerived(stripe, sub.id, row.paidEnd, row.status === "APPLIED" ? null : `soji-ext-${row.id}`, ext.metadata);
+  if (row.status !== "APPLIED") await db.subscriptionExtension.updateMany({ where: { id: row.id, status: "PENDING" }, data: { status: "APPLIED" } });
+  return { state: rec.fresh || row.status === "PENDING" ? "applied" : "already", target, paidEnd: secondsOf(row.paidEnd), seconds: row.seconds };
 }
 
 /**
- * Removes one extension (the founder free month on a month-1 cancel or refund): only its seconds come off, the others of the
- * cycle stay. A scheduled cancel_at follows the new date. Already removed → checks and repairs the date.
+ * Removes one extension (the founder free month on a month-1 cancel or refund): phase 1 marks it removed (locked, DB only);
+ * phase 2 writes the derived date with the key `soji-ext-remove-<row id>` (only its seconds come off; a cancel_at at the period
+ * end moves back with it), then verifies and repairs. Already removed → only verify and repair.
  */
 export async function removeExtension(
   stripe: ExtStripe,
   subId: string,
-  ext: { kind: ExtKind; ref: string; metadata?: Record<string, string>; key: (target: number) => string },
+  ext: { kind: ExtKind; ref: string; metadata?: Record<string, string> },
 ): Promise<{ state: "removed" | "already" | "none"; target: number | null }> {
-  return withSubscriptionLock(subId, async (tx) => {
-    const rows = (await tx.subscriptionExtension.findMany({ where: { subscriptionId: subId } })) as ExtRow[];
-    const row = rows.find((r) => r.kind === ext.kind && r.ref === ext.ref);
-    if (!row) return { state: "none" as const, target: null };
-    const live = await stripe.subscriptions.retrieve(subId);
-    const end = currentEnd(live);
-    if (!end) throw new Error("subscription without an end");
-    const c = cycleOf(end, rows.map((r) => (r.id === row.id ? { ...r, removedAt: null } : r)));
-    const inCycle = c.active.some((r) => r.id === row.id);
-    const rest = { paidEnd: c.paidEnd, active: c.active.filter((r) => r.id !== row.id) };
-    const target = inCycle ? targetOf(rest) : end;
-    if (row.removedAt) {
-      if (inCycle) await writeTarget(stripe, subId, target, `soji-ext-repair-${subId}-${target}`);
-      return { state: "already" as const, target };
-    }
-    await tx.subscriptionExtension.update({ where: { id: row.id }, data: { removedAt: new Date() } });
-    if (!inCycle) return { state: "removed" as const, target: null };
-    const cancelAt = live.cancel_at && live.cancel_at > target ? { cancel_at: target } : {};
-    await writeTarget(stripe, subId, target, ext.key(target), { ...(ext.metadata ? { metadata: ext.metadata } : {}), ...cancelAt });
-    return { state: "removed" as const, target };
+  const rec = await withSubscriptionLock(subId, async (tx) => {
+    const row = await tx.subscriptionExtension.findUnique({ where: { kind_ref: { kind: ext.kind, ref: ext.ref } } });
+    if (!row) return null;
+    if (!row.removedAt) await tx.subscriptionExtension.update({ where: { id: row.id }, data: { removedAt: new Date() } });
+    return { row: row as ExtRow, already: !!row.removedAt };
   });
+  if (!rec) return { state: "none", target: null };
+  const target = await writeDerived(stripe, subId, rec.row.paidEnd, `soji-ext-remove-${rec.row.id}`, ext.metadata);
+  return { state: rec.already ? "already" : "removed", target };
 }
 
 /** Ledger rows per account (for labels and MRR). */

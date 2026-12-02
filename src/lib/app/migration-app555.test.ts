@@ -60,4 +60,10 @@ describe("Founders launch migration (APP-555)", () => {
     expect(sup).toMatch(/ALTER TABLE "SubscriptionLock" ENABLE ROW LEVEL SECURITY/);
     expect(sup).not.toMatch(/DROP|RENAME/i);
   });
+  it("r4: SubscriptionExtension.status, additive with a default, mirrored", () => {
+    const st = statements(read("prisma/migrations/20261203120000_founder_launch_r4/migration.sql"));
+    expect(st).toEqual(["ALTER TABLE `SubscriptionExtension` ADD COLUMN `status` VARCHAR(8) NOT NULL DEFAULT 'APPLIED'"]);
+    expect(new Set(APP_STEPS.map((s) => s.sql)).has(st[0])).toBe(true);
+    expect(read("prisma/supabase/migrations/20261203120000_founder_launch_r4/migration.sql")).toMatch(/ADD COLUMN IF NOT EXISTS "status"/);
+  });
 });

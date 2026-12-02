@@ -1762,6 +1762,9 @@ model SubscriptionExtension {
   /// End of the paid period this extension follows (the cycle it belongs to).
   paidEnd        DateTime @db.Timestamptz(3)
   seconds        Int
+  /// APP-555 r3 round 2 · PENDING: recorded, Stripe call not confirmed yet (it already counts for the date; a retry reuses the
+  /// same idempotency key, derived from this row id). APPLIED: Stripe confirmed.
+  status         String    @default("APPLIED") @db.VarChar(8)
   appliedAt      DateTime  @default(now()) @db.Timestamptz(3)
   removedAt      DateTime? @db.Timestamptz(3)
 

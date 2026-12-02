@@ -231,7 +231,8 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
     const fr = await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: friend.id } });
     expect(await processReferral(fr.id, new Date(), { stripe })).toBe("renewal");
     // APP-555 r3: written through the subscription extension ledger; the key carries the target.
-    expect(calls).toEqual([{ id: `sub_${TAG}`, trial_end: end + 7 * 86_400, key: `invite-renewal-${fr.id}-${end + 7 * 86_400}`, replay: false }]);
+    // APP-555 r3 round 2: two phases, the key is derived from the ledger row (`soji-ext-<row id>`).
+    expect(calls).toEqual([{ id: `sub_${TAG}`, trial_end: end + 7 * 86_400, key: expect.stringMatching(/^soji-ext-/), replay: false }]);
     expect((await prisma.proReferral.findUniqueOrThrow({ where: { id: fr.id } })).renewalTargetAt?.getTime()).toBe((end + 7 * 86_400) * 1000);
     // Retry after a success (as if our status write had failed): the ledger already has this invite and Stripe already shows
     // the date, so nothing is sent again and the invite ends rewarded (granted), not deferred (APP-555 r3).

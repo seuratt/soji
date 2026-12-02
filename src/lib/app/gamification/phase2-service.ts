@@ -392,7 +392,8 @@ export type StripeSubs = {
  * F2R2-M2 / round 3 + APP-555 r3 · the invite days are an entry of the subscription's extension ledger
  * (subscription-extensions.ts): recorded and written under the per-subscription lock, next to the founder free month, so neither
  * can erase the other. The ledger (by invite id) is the source of truth for "already applied": a retry only checks and repairs
- * the date. The idempotency key carries the target (`invite-renewal-<invite id>-<target>`), so the same request is the same body.
+ * the date. Two phases (round 2): the row is recorded PENDING first, then Stripe is called with the key `soji-ext-<row id>`, so a
+ * retry after Stripe accepted the write replays the same request instead of adding the days twice.
  * `renewalTargetAt` keeps the date written, for reference only (labels read the ledger).
  */
 export async function extendRenewal(stripe: StripeSubs, subId: string, days: number, refId: string) {
@@ -400,7 +401,7 @@ export async function extendRenewal(stripe: StripeSubs, subId: string, days: num
   if (!ref) throw new Error("invite not found");
   const { addExtension } = await import("../subscription-extensions");
   const out = await addExtension(stripe as unknown as import("../subscription-extensions").ExtStripe, { id: subId, accountId: ref.accountId }, {
-    kind: "INVITE", ref: refId, seconds: () => days * 86_400, key: (target) => `invite-renewal-${refId}-${target}`,
+    kind: "INVITE", ref: refId, seconds: () => days * 86_400,
   });
   await appDb().proReferral.update({ where: { id: refId }, data: { renewalTargetAt: new Date(out.target * 1000) } });
 }

@@ -18,6 +18,7 @@ import { consentDecision, hasJobPrepConsent, JOB_PREP_CONSENT_VERSION, jobPrepAl
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { findPIIIn, redactPIIIn } from "@/lib/cv/pii";
 import { issueClaimToken } from "@/lib/app/ai/worker-ops";
+import { dropFailedCreateSource } from "@/lib/app/ai/create-source";
 import {
   answersForModel,
   answersText,
@@ -154,10 +155,11 @@ export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
       where: { id: e.id, status: "CLAIMED", leaseUntil: e.leaseUntil, attempts: e.attempts },
       data: e.attempts + 1 >= MAX_ATTEMPTS ? { status: "FAILED", error: "lease expired too many times", finishedAt: now } : { status: "QUEUED", attempts: { increment: 1 }, leaseUntil: null },
     });
+    if (e.attempts + 1 >= MAX_ATTEMPTS) await dropFailedCreateSource(e.id); // APP-558 hook: a failed CREATE leaves no CV behind
   }
   const rows = await appDb().aiCvRequest.findMany({ where: { status: "QUEUED" }, orderBy: { createdAt: "asc" }, take: Math.min(Math.max(limit, 1), 5) });
   const out: CvAiItem[] = [];
-  const fail = (id: string, error: string) => appDb().aiCvRequest.update({ where: { id }, data: { status: "FAILED", error, finishedAt: now, leaseUntil: null } });
+  const fail = (id: string, error: string) => appDb().aiCvRequest.update({ where: { id }, data: { status: "FAILED", error, finishedAt: now, leaseUntil: null } }).then(() => dropFailedCreateSource(id)); // APP-558 hook
   for (const r of rows) {
     const got = await appDb().aiCvRequest.updateMany({ where: { id: r.id, status: "QUEUED" }, data: { status: "CLAIMED", claimedAt: now, leaseUntil: new Date(now.getTime() + LEASE_MS) } });
     if (!got.count) continue; // another runner took it
@@ -228,6 +230,7 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
   if (!row || row.status !== "CLAIMED") return { ok: false, status: 409 };
   const failNow = async (error: string) => {
     await appDb().aiCvRequest.update({ where: { id }, data: { status: "FAILED", error: error.slice(0, 500), finishedAt: now, leaseUntil: null } });
+    await dropFailedCreateSource(id); // APP-558 hook
   };
   // APP-556: a rejected answer keeps the lease 10 more minutes, so the worker re-asks at once with the reasons; the third
   // rejection fails the request (never charged to the person).
@@ -239,6 +242,7 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
         ? { status: "FAILED", attempts: { increment: 1 }, leaseUntil: null, error: error.slice(0, 500), finishedAt: now }
         : { status: "CLAIMED", attempts: { increment: 1 }, leaseUntil: new Date(now.getTime() + 10 * 60_000), error: error.slice(0, 500) },
     });
+    if (failed) await dropFailedCreateSource(id); // APP-558 hook
     return !failed;
   };
   const src = await appDb().cvVersion.findFirst({ where: { id: row.versionId, accountId: row.accountId } });
@@ -325,6 +329,7 @@ export async function failRequest(id: string, reason: string, mode: { retry: boo
   }
   const failed = !mode.retry || mode.again || last;
   await appDb().aiCvRequest.update({ where: { id }, data: { status: failed ? "FAILED" : "QUEUED", attempts: { increment: 1 }, leaseUntil: null, error: reason.slice(0, 500), ...(failed ? { finishedAt: now } : {}) } });
+  if (failed) await dropFailedCreateSource(id); // APP-558 hook
   return { ok: true, status: 200, state: failed ? "FAILED" : "QUEUED", retry: false };
 }
 

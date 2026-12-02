@@ -68,3 +68,4 @@ scripts/ux/.demo-seed-state.json
 # APP-560 eval run outputs (answers and costs; reviewed locally, not committed)
 /scripts/ai-eval/results/
 /scripts/ai-eval/prompts/
+scripts/ux/.ai-ui-state*.json

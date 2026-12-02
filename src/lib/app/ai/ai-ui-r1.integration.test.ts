@@ -31,7 +31,7 @@ vi.mock("@/lib/app/entitlements-server", async () => {
 import { prisma } from "@/lib/prisma";
 import { prepareForJob } from "@/app/actions/app-job-prep";
 import { requestJobPrep, saveGapAnswers, storeJobPrepResult } from "@/lib/app/job-prep/service";
-import { createRequest } from "@/lib/app/cv-ai/service";
+import { createRequest, failRequest } from "@/lib/app/cv-ai/service";
 import { cleanupFailedCreateSources, createSourceIds, hasVisibleCv } from "./create-source";
 import { changeReview, setChangeDecision } from "./decisions";
 import type { Entitlement } from "@/lib/app/entitlements";
@@ -96,6 +96,27 @@ describe.skipIf(!run)("APP-557/558 fix round 1 in local MySQL", () => {
     if (jobSlug) expect(await requestJobPrep({ id: a.id, locale: "pt" }, ent, { jobRef: jobSlug }, new Date())).toEqual({ ok: false, error: "no_cv" });
     expect(await cleanupFailedCreateSources(a.id)).toBe(2);
     expect(await prisma.cvVersion.count({ where: { accountId: a.id } })).toBe(0);
+  });
+
+  it("Lead (round 1b): the source of a CREATE is deleted the moment the request fails (worker fail route, lease expiry)", async () => {
+    const a = await mk();
+    const mkReq = async () => {
+      const src = await prisma.cvVersion.create({ data: { accountId: a.id, label: "CV", source: "BASE", locale: "pt", doc: { ...doc, experience: [] } } });
+      const req = await prisma.aiCvRequest.create({ data: { accountId: a.id, versionId: src.id, kind: "CREATE", status: "CLAIMED", leaseUntil: new Date(Date.now() + 60_000), weekOf: new Date("2026-11-30T00:00:00Z"), input: { targetRole: "", answers: [{ section: "summary", question: "q", answer: "a" }] } } });
+      return { src, req };
+    };
+    const one = await mkReq();
+    expect((await failRequest(one.req.id, "refusal", { retry: false })).state).toBe("FAILED");
+    expect(await prisma.cvVersion.findUnique({ where: { id: one.src.id } })).toBeNull();
+    // A retryable failure keeps it (the request goes back to the queue).
+    const two = await mkReq();
+    expect((await failRequest(two.req.id, "overloaded", { retry: true })).state).toBe("QUEUED");
+    expect(await prisma.cvVersion.findUnique({ where: { id: two.src.id } })).not.toBeNull();
+    // A REVIEW request failing never deletes its (visible) source.
+    const v = await prisma.cvVersion.create({ data: { accountId: a.id, label: "CV", source: "BASE", locale: "pt", doc } });
+    const rev = await prisma.aiCvRequest.create({ data: { accountId: a.id, versionId: v.id, kind: "REVIEW", status: "CLAIMED", leaseUntil: new Date(Date.now() + 60_000), weekOf: new Date("2026-11-30T00:00:00Z") } });
+    await failRequest(rev.id, "refusal", { retry: false });
+    expect(await prisma.cvVersion.findUnique({ where: { id: v.id } })).not.toBeNull();
   });
 
   it("I1 + Lead 1: another language is decided as a whole (Recusar tudo = the original CV); a hand edit is detected", async () => {

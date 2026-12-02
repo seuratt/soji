@@ -17,22 +17,36 @@ export async function hasVisibleCv(accountId: string): Promise<boolean> {
   return (await appDb().cvVersion.count({ where: { accountId, id: { notIn: [...hidden] } } })) > 0;
 }
 
-/** Removes the internal sources of failed CREATE requests (no READY/queued request, no child, no application, no preparation). */
-export async function cleanupFailedCreateSources(accountId: string): Promise<number> {
-  const reqs = await appDb().aiCvRequest.findMany({ where: { accountId, kind: "CREATE" }, select: { versionId: true, status: true } });
-  const byVersion = new Map<string, string[]>();
-  for (const r of reqs) byVersion.set(r.versionId, [...(byVersion.get(r.versionId) ?? []), r.status]);
-  const dead = [...byVersion].filter(([, st]) => st.every((s) => s === "FAILED")).map(([id]) => id);
-  let n = 0;
-  for (const id of dead) {
-    const [children, apps, preps, others] = await Promise.all([
-      appDb().cvVersion.count({ where: { accountId, parentId: id } }),
-      appDb().proApplication.count({ where: { accountId, cvVersionId: id } }),
-      appDb().jobPrep.count({ where: { accountId, versionId: id } }),
-      appDb().aiCvRequest.count({ where: { accountId, versionId: id, kind: { not: "CREATE" } } }),
-    ]);
-    if (children || apps || preps || others) continue;
-    n += (await appDb().cvVersion.deleteMany({ where: { id, accountId, source: "BASE" } })).count;
+/** Deletes one internal CREATE source when every CREATE request on it failed and nothing else uses it. */
+async function dropIfDead(accountId: string, versionId: string): Promise<number> {
+  const reqs = await appDb().aiCvRequest.findMany({ where: { accountId, versionId }, select: { kind: true, status: true } });
+  if (!reqs.length || reqs.some((r) => r.kind !== "CREATE" || r.status !== "FAILED")) return 0;
+  const [children, apps, preps] = await Promise.all([
+    appDb().cvVersion.count({ where: { accountId, parentId: versionId } }),
+    appDb().proApplication.count({ where: { accountId, cvVersionId: versionId } }),
+    appDb().jobPrep.count({ where: { accountId, versionId } }),
+  ]);
+  if (children || apps || preps) return 0;
+  return (await appDb().cvVersion.deleteMany({ where: { id: versionId, accountId, source: "BASE" } })).count;
+}
+
+/**
+ * Called by the CV AI queue the moment a request turns FAILED (fix round 1, Lead): a failed CREATE leaves nothing behind.
+ * Any other kind, or a request that is not FAILED, is ignored. Never throws (a failure here must not break the queue).
+ */
+export async function dropFailedCreateSource(requestId: string): Promise<void> {
+  try {
+    const r = await appDb().aiCvRequest.findUnique({ where: { id: requestId }, select: { accountId: true, versionId: true, kind: true, status: true } });
+    if (r?.kind === "CREATE" && r.status === "FAILED") await dropIfDead(r.accountId, r.versionId);
+  } catch (e) {
+    console.error("[app] create source cleanup failed", e instanceof Error ? e.message : e);
   }
+}
+
+/** Safety net for older rows (failed before the queue hook existed): removes every dead internal source of the account. */
+export async function cleanupFailedCreateSources(accountId: string): Promise<number> {
+  const reqs = await appDb().aiCvRequest.findMany({ where: { accountId, kind: "CREATE", status: "FAILED" }, select: { versionId: true } });
+  let n = 0;
+  for (const id of new Set(reqs.map((r) => r.versionId))) n += await dropIfDead(accountId, id);
   return n;
 }

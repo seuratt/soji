@@ -179,14 +179,14 @@ try {
     await page.waitForTimeout(700);
     log("keyboard", "Painel · Esc devolve o foco à linha", (await focused(page)) === rowName, `${await focused(page)} (esperado ${rowName})`);
 
-    // Filtros menu: arrows, Esc returns.
+    // Filtros panel (APP-553: a Sheet, no longer a menu): focus inside the dialog, Tab stays in it, Esc returns.
     const filt = page.getByRole("button", { name: /Filtros/ }).first();
     if (await filt.count()) {
       await filt.focus();
       await page.keyboard.press("Enter");
-      await page.waitForTimeout(300);
-      await page.keyboard.press("ArrowDown");
-      log("keyboard", "Filtros · setas movem dentro do menu", await page.evaluate(() => !!document.activeElement?.closest('[role="menu"]')), await focused(page));
+      await page.waitForTimeout(500);
+      await page.keyboard.press("Tab");
+      log("keyboard", "Filtros · o foco fica dentro do painel", await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), await focused(page));
       await page.keyboard.press("Escape");
       await page.waitForTimeout(700);
       log("keyboard", "Filtros · Esc devolve ao botão", /Filtros/.test(await focused(page)), await focused(page));

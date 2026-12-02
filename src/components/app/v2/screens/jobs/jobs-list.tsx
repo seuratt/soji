@@ -35,8 +35,10 @@ export function nextListLimit(prev: { first: string | null; length: number }, ne
  * With 3 of 3 ticked the hint becomes the reason the other boxes are unavailable: "3 de 3 marcadas · desmarca uma para
  * trocar" (QA I5; the boxes point at this caption with aria-describedby).
  */
-export function jobsCaption(c: C, n: number, opts: { byFit: boolean; selectable: boolean; selected?: number }): string {
-  const count = n === 1 ? c.v2.countOne : c.v2.count.replace("{n}", String(n));
+export function jobsCaption(c: C, n: number, opts: { byFit: boolean; selectable: boolean; selected?: number; locale?: string }): string {
+  // Round 2 N7: digits grouped by language ("104 636 vagas"), like the panel.
+  const fmt = new Intl.NumberFormat(opts.locale === "pt" ? "pt-PT" : opts.locale === "es" ? "es-ES" : "en");
+  const count = n === 1 ? c.v2.countOne : c.v2.count.replace("{n}", fmt.format(n));
   const k = opts.selected ?? 0;
   // The selection is global across views (APP-516 QA I3): ticked roles hidden by the view or a filter still count.
   const hint = !opts.selectable ? null : k >= COMPARE_MAX ? c.v2.compareFull : k > 0 ? (k === 1 ? c.v2.selectedOne : c.v2.selected.replace("{n}", String(k))) : c.v2.compareHint;
@@ -67,13 +69,16 @@ export type JobsListProps = {
   onClearSelection?: () => void;
   /** APP-549 QA M5: added to the caption ("de vários países"). */
   captionNote?: string;
+  /** APP-553 L1/L7: every role the list can reach with these filters (Worldwide beyond the loaded rows); "N+" with `totalAtLeast`. */
+  total?: number;
+  totalAtLeast?: boolean;
 };
 
 /**
  * Jobs list v2 (APP-515): caption, one `List` of `JobRow` entering with `.v2-stagger`, "Mostrar mais" by pages of 30,
  * empty state per view (illustration `jobs-saved`) and loading skeleton (6 rows, only after 300 ms).
  */
-export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", onClearSelection, captionNote }: JobsListProps) {
+export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", onClearSelection, captionNote, total, totalAtLeast }: JobsListProps) {
   const [limit, setLimit] = React.useState(JOBS_PAGE);
   const showSkeleton = useDelayedFlag(loading);
   // APP-536: first visit to Vagas with ≥ 3 jobs that can be ticked → "compare up to 3" on the first row's checkbox.
@@ -106,7 +111,7 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
   const emptyTitle = e ? e.title.replace("{q}", emptyQuery) : "";
   // One live region, always mounted (QA I2): "N vagas · …" over the list; with no rows it says "0 vagas · <empty title>"
   // for screen readers only (the EmptyState below is not live, so nothing is announced twice). Empty while loading.
-  const caption = loading ? "" : e ? `${c.v2.count.replace("{n}", "0")} · ${emptyTitle}` : [jobsCaption(c, jobs.length, { byFit, selectable: canTick, selected: selected.size }), captionNote].filter(Boolean).join(" · ");
+  const caption = loading ? "" : e ? `${c.v2.count.replace("{n}", "0")} · ${emptyTitle}` : [jobsCaption(c, Math.max(total ?? 0, jobs.length), { byFit, selectable: canTick, selected: selected.size, locale }).replace(/^([\d\s.,\u00a0\u202f]+)/, (m) => (totalAtLeast && (total ?? 0) > jobs.length ? `${m.trim()}+ ` : m)), captionNote].filter(Boolean).join(" · ");
   const head = (
     <div className={e ? "sr-only" : "flex flex-wrap items-baseline gap-x-3 gap-y-1 px-0.5"}>
       <p id={captionId} className="v2-caption num" aria-live="polite">

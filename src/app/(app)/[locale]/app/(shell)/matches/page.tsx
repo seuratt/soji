@@ -7,6 +7,6 @@ import { withQuery, type SearchInput } from "@/lib/app/v2-redirects";
  * keeping their other parameters (APP-515).
  */
 export default async function MatchesPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<SearchInput> }) {
-  // "Para ti" is already the default view where it exists (v2 and v1), so no `view` is written (APP-518 QA M8).
+  // "Para ti" is already the default view, so no `view` is written (APP-518 QA M8).
   redirect(withQuery(appPath(appLocale((await params).locale), "/jobs"), await searchParams, {}, ["view"]));
 }

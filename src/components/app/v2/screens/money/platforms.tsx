@@ -150,7 +150,7 @@ export function MoneyPlatformsView({
       {rows.length > 0 && bar}
       {!canEdit && <p className="v2-meta text-v2-fg-2">{c.readOnly}</p>}
       {rows.length === 0 ? (
-        <EmptyState illustration="money" title={c.empty.title} body={c.empty.body} primary={canEdit ? { label: c.empty.add, onClick: () => setAdding(true) } : undefined} />
+        <EmptyState illustration="money" title={c.empty.title} body={canEdit ? c.empty.body : c.empty.bodyRead} primary={canEdit ? { label: c.empty.add, onClick: () => setAdding(true) } : undefined} />
       ) : (
         <List aria-label={c.listLabel} className="v2-plat-list">
           {rows.map((r) => (

@@ -55,7 +55,8 @@ export type AppSettings = {
   /** "Prepare CV and message with AI" per role (audit 2026-11-25 step 4). Off until the API key is set and Pedro says yes. */
   jobPrepEnabled: boolean;
   /**
-   * UX/UI redesign v2 (PLANO_REDESIGN_UX_UI.md §3, APP-500). off: everyone sees v1; preview: only the e-mails in `uiV2Preview`;
+   * IGNORED since APP-539 (v2 is the only App UI; the keys stay readable, nothing deletes them, admin shows them read-only).
+   * Was: UX/UI redesign v2 switch (PLANO_REDESIGN_UX_UI.md §3, APP-500). off: everyone sees v1; preview: only the e-mails in `uiV2Preview`;
    * on: everyone. Any other stored value counts as off.
    */
   uiV2: UiV2Mode;
@@ -119,6 +120,16 @@ export function parseEarlyDays(raw: string | undefined): number {
 export async function getAppSettings(): Promise<AppSettings> {
   const rows = await prisma.appSetting.findMany({ where: { key: { in: APP_SETTING_KEYS } } }).catch(() => []);
   return parseAppSettings((k) => rows.find((r) => r.key === k)?.value);
+}
+
+/**
+ * APP-539: the raw stored values of the retired v1/v2 switch, for the admin's read-only note (null = no row stored).
+ * Nothing reads them to choose the UI any more.
+ */
+export async function readRetiredUiSwitch(): Promise<{ appV2: string | null; appV2Preview: string | null }> {
+  const rows = await prisma.appSetting.findMany({ where: { key: { in: ["app_v2", "app_v2_preview"] } } }).catch(() => []);
+  const raw = (k: string) => rows.find((r) => r.key === k)?.value ?? null;
+  return { appV2: raw("app_v2"), appV2Preview: raw("app_v2_preview") };
 }
 
 /** Writes one switch. Callers (admin actions) must check the admin session first. */

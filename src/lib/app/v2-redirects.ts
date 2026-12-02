@@ -1,12 +1,9 @@
 import type { DestinationKey } from "@/components/app/v2/shell/nav-config";
 import { appPath } from "./copy";
-import type { UiVersion } from "./ui-version";
-import { screenReady, type V2Ready, V2_SCREENS } from "./v2-screens";
 
 /**
- * Old App routes that move inside a v2 destination (PLANO_REDESIGN_UX_UI.md §5.2, APP-512). Only for v2 accounts and
- * only once the destination's v2 screen is live (`V2_SCREENS`): before that the target does not exist in v1.
- * `/matches` and `/prepare` already redirect for everybody (since 25/11) and are not part of this table.
+ * Old App routes that moved inside a destination (PLANO_REDESIGN_UX_UI.md §5.2, APP-512). Since APP-539 (v1 removed)
+ * they redirect for everybody. `/matches` and `/prepare` already redirect since 25/11 and are not part of this table.
  */
 export type V2RedirectRoute = "platforms" | "work" | "cv" | "cv-check";
 
@@ -35,16 +32,11 @@ export function toSearchParams(search: SearchInput): URLSearchParams {
 }
 
 /**
- * Where an old route should go, or null to render it as it is. Keeps every query parameter and sets the ones the
- * target needs (they win over a parameter with the same name).
+ * Where an old route goes. Keeps every query parameter (utm, ref, an old `ui=v2`…) and sets the ones the target needs
+ * (they win over a parameter with the same name).
  */
-export function v2RedirectTarget(
-  route: V2RedirectRoute,
-  opts: { locale: string; ui: UiVersion; search?: SearchInput; ready?: V2Ready },
-): string | null {
-  if (opts.ui !== "v2") return null;
+export function v2RedirectTarget(route: V2RedirectRoute, opts: { locale: string; search?: SearchInput }): string {
   const rule = V2_REDIRECTS[route];
-  if (!screenReady(rule.screen, opts.ready ?? V2_SCREENS)) return null;
   const q = toSearchParams(opts.search);
   for (const [k, v] of Object.entries(rule.set ?? {})) q.set(k, v);
   const qs = q.toString();
@@ -62,4 +54,14 @@ export function withQuery(path: string, search: SearchInput, set: Record<string,
   for (const [k, v] of Object.entries(set)) q.set(k, v);
   const qs = q.toString();
   return qs ? `${path}?${qs}` : path;
+}
+
+/**
+ * The App exists in EN/PT/ES only (APP-539 QA M2): `/fr/app/platforms?x=1` → `/app/platforms?x=1` (English has no
+ * prefix), keeping the rest of the path and the query. Anything that is not an App path falls back to `/app`.
+ */
+export function englishAppPath(requested: string | null | undefined): string {
+  const m = /^\/[a-z]{2}(\/app(?:[/?#][^\s]*)?)$/.exec(requested ?? "");
+  if (!m || m[1]!.startsWith("/app//")) return "/app";
+  return m[1]!;
 }

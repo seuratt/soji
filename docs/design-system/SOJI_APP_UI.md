@@ -6,14 +6,14 @@
 - componentes em `src/components/app/v2/ui/`, hooks em `src/components/app/v2/hooks/`;
 - tokens em `src/app/(app)/app-v2.css`, formatos em `src/lib/app/format.ts`.
 
-**Catálogo vivo:** `/app/kit?ui=v2` em `npm run dev`. Cada secção do kit tem a ligação para a secção deste documento.
+**Catálogo vivo:** `/app/kit` em `npm run dev`. Cada secção do kit tem a ligação para a secção deste documento.
 
 > **Regra única:** um ecrã da App usa só componentes desta biblioteca, tokens `--v2-*` e os formatos de `format.ts`. Se nenhum componente servir, não se improvisa no ecrã: acrescenta-se um componente à biblioteca (§8). O teste `src/lib/app/v2-library-guard.test.ts` falha quando esta regra é quebrada.
 
 ## Índice
 
 1. [Princípios](#principios)
-2. [Como ativar o v2](#ativar)
+2. [Uma só interface (v2)](#ativar)
 3. [Tokens](#tokens)
 4. [Tipografia e classes de texto](#tipografia)
 5. [Componentes](#componentes)
@@ -50,12 +50,12 @@
 ---
 
 <a id="ativar"></a>
-## 2. Como ativar o v2
+## 2. Uma só interface (v2)
 
-- O switch `app_v2` vive no admin (`/admin/app`): `off`, `preview` (só para os e-mails em `app_v2_preview`) ou `on`. A versão escolhe-se uma vez por pedido em `src/app/(app)/[locale]/app/layout.tsx`, com `uiVersion()` de `src/lib/app/ui-version.ts`.
-- Com o v2, o `<body class="soji-app">` recebe `data-ui="v2"`. Todos os tokens e estilos v2 só existem dentro desse atributo.
-- Num componente: `const ui = useUiVersion()` (de `src/components/app/v2/ui-version-context.tsx`). Numa página: `return ui === "v2" ? <EcraV2 … /> : <EcraV1 … />`, com os mesmos dados do servidor e as mesmas server actions.
-- Em desenvolvimento, `?ui=v2` ou `?ui=v1` força a versão. Em produção é ignorado.
+- Desde o APP-539 o v2 é a única interface da App: os ecrãs e componentes v1 foram apagados e já não há switch. As chaves `app_v2` e `app_v2_preview` continuam na base de dados, mas nada as lê para decidir a interface (o admin mostra-as só para leitura).
+- O `<body class="soji-app">` do layout da App tem sempre `data-ui="v2"`: todos os tokens e estilos de `app-v2.css` vivem dentro desse atributo.
+- Uma página da App desenha só o ecrã v2, com os dados do servidor e as server actions partilhadas. `?ui=v2` (ou `?ui=v1`) em links antigos é ignorado e nunca dá erro.
+- Voltar atrás depois de publicado = voltar a publicar o build anterior; não há switch para desligar.
 
 ---
 
@@ -451,6 +451,16 @@ import { List } from "@/components/app/v2/ui/list";
 - **Acessibilidade:** o texto visível é `aria-hidden` e o leitor de ecrã lê `label` ("Compatibilidade 92 %"). `tip` mostra a faixa num tooltip para rato. `inline` tira o tooltip e a marca de controlo de linha (dentro de um título, como no painel).
 - **Quando usar:** na linha de uma vaga compatível (Pro e trial), no lugar do visto de elegibilidade; ao lado de "Porque te serve" no painel. **Quando não usar:** no Grátis (sem pontuação, fica o cadeado), em vagas que não são compatíveis, para completude (é o `ProgressRing`) ou para estados (é o `Chip`).
 
+#### VisaTag · `v2/ui/visa-tag.tsx` · APP-553
+`<VisaTag state="sponsors" text="Visto · patrocina" label="Visto: Precisas de visto · patrocina (Estados Unidos)" />`
+- **O que é:** o estado do visto de uma vaga para a pessoa, num `Chip` com ícone de avião. Quatro estados (`VisaTagState`), cada um com as suas palavras (a cor nunca vai sozinha): `free` "Sem visto para ti" (ok), `sponsors` "Precisas de visto · patrocina" (brand), `no` "· não patrocina" (warn), `unknown` "· não indicado" (neutro).
+- **Acessibilidade:** o texto visível (curto) é `aria-hidden`; o leitor de ecrã lê `label`, o estado completo.
+- **`quiet`:** tom neutro, para a linha da lista (regra do `Chip`: no máximo um chip colorido por linha). Na linha só aparecem `sponsors` e `no` (decisão do Lead 01/12, L5): "Sem visto para ti" e "não indicado" ficam no painel e no filtro.
+- **`short`:** palavras curtas abaixo de 560 px de largura da App ("Patrocina" / "Não patrocina"), para a localização da linha continuar legível (L2). Usa as utilidades `.v2-hide-narrow` / `.v2-only-narrow`.
+- **País do registo (ronda 2, R6):** quando o patrocínio vem do registo de UM dos países de uma vaga com escritórios em vários, o texto diz o país ("Patrocina · Reino Unido", curto "Patrocina · UK") e o painel diz que os outros países não têm dados. As palavras são calculadas no servidor (`src/lib/app/visa-text.ts`), porque o ICU do Node e o do browser dão nomes de países diferentes.
+- **Elegibilidade (ronda 2, I11):** quando a única coisa no caminho é o visto e a empresa patrocina para esse país, a linha não mostra o ✕ "não podes" (`softenVisaBlock`); o ✕ fica para língua, nível, modalidade e "não patrocina".
+- **Quando usar:** linha da vaga (`quiet`) e painel da vaga (com cor, `size="md"`, ao lado do título "Visto", com a fonte por baixo). **Quando não usar:** sem nacionalidade nem autorizações no perfil, ou sem país na vaga: aí não há etiqueta (`visaStatusFor` devolve null). Nunca para prometer: a fonte e a regra vão sempre ao lado.
+
 <a id="controlos"></a>
 ### Controlos · kit `#controlos`
 
@@ -564,6 +574,24 @@ import { Switch } from "@/components/app/v2/ui/switch";
 
 <a id="camadas"></a>
 ### Camadas · kit `#camadas`
+
+#### Painel de filtros · `v2/ui/filter-panel.tsx` · APP-553
+```tsx
+import { FilterChips, FilterOption, FilterSection, FilterSubhead } from "@/components/app/v2/ui/filter-panel";
+
+<Sheet open={open} onOpenChange={setOpen}>…<SheetBody>
+  <FilterSection title="Modalidade" active={1}>
+    <FilterOption label="Híbrido" count="120" checked onCheckedChange={…} />
+  </FilterSection>
+</SheetBody>…</Sheet>
+<FilterChips items={[{ key: "country:PT", label: "Portugal" }]} onRemove={…} onClear={…} ariaLabel="Filtros ativos" removeLabel={(l) => `Tirar o filtro ${l}`} clearLabel="Limpar filtros" />
+```
+- **O que é:** as peças de um painel de filtros com secções. O painel em si é um `Sheet` (à direita a partir de 900 px, ecrã inteiro no telemóvel), por isso a camada, o foco preso, Esc e o fundo vêm de lá.
+- **`FilterSection({ title, active?, activeLabel?, defaultOpen?, children })`:** secção que recolhe: `h3` com botão de 44 px (`aria-expanded`, `aria-controls`), contagem de opções ativas numa pílula brand (escondida do leitor de ecrã, que lê `activeLabel`, ex. ", 2 ativos") e chevron que roda. Recolhida, as opções saem do DOM. Divisória fina entre secções.
+- **`FilterOption({ label, count?, checked, onCheckedChange, hint? })`:** uma escolha como `Checkbox` com rótulo; a linha inteira é o alvo (44 px), a contagem à direita (números tabulares) faz parte do rótulo, por isso o leitor lê "Portugal, 120". `hint` é uma segunda linha em fg-3 ("12 patrocinam"). Uma opção com 0 fica (explica porque a lista ficaria vazia), em fg-3.
+- **`FilterSubhead`:** subtítulo de grupo dentro de uma secção (legenda em fg-3), por exemplo "Sem visto para ti" / "Precisas de visto" na lista de países.
+- **`FilterChips({ items, onRemove, onClear, ariaLabel, removeLabel, clearLabel })`:** os filtros ativos por cima da lista: `ul` com nome, cada chip é um botão (32 px, alvo alargado a 44) com × que tira esse filtro ("Tirar o filtro Portugal"), e "Limpar filtros" (`link`) no fim. Sem itens não desenha nada. Depois de tirar um, o ecrã move o foco para o chip seguinte, ou para o botão Filtros.
+- **Quando usar:** filtros com várias secções e contagens (Vagas). **Quando não usar:** uma só escolha de vista (é o `Segmented`), um filtro de poucos estados com número grande (são os `CountFilters`).
 
 #### Sheet (painel) · `v2/ui/sheet.tsx`
 ```tsx
@@ -817,10 +845,10 @@ const show = useDelayedFlag(loading);
 - **`PageSkeleton`:** cabeçalho (`page`, `greeting`, `avatar`, `back`, `none`), separadores, ação à direita e blocos (`rows`, `stats`, `chart`, `panel`, `form`, `toolbar`, `filters`, `grid`), com coluna lateral opcional. Nada focável lá dentro.
 - **Navegação entre páginas (shell, `v2/shell/nav-pending.tsx`):** um clique num link interno (fase de captura, antes do `Link` do Next) ou um `announceNav(href)` antes de `router.push` (`v2/hooks/nav-event.ts`) marcam o `<main>` com `data-nav-pending`: a página antiga esbate-se logo (80 ms de atraso para não piscar em navegações rápidas) e, passados 300 ms, um skeleton opaco da página de destino cobre-a em posição absoluta (nada se mexe por baixo: CLS 0). O destino vem de `routeSkeleton(path)` (`nav-pending-logic.ts`, com testes). Acaba quando o endereço muda, no voltar/avançar do browser ou ao fim de 15 s.
 - **Separadores do servidor na mesma página** (`?tab=`, `?p=`, `?t=`, `?y=`): só o contentor marcado com `data-v2-pending-scope` se esbate e é coberto (Dinheiro, Relatório). Parâmetros tratados no browser (camadas `?job=`, `?app=`…, filtros `view`, `q`, `f`, `st`) não contam.
-- **Sem `loading.tsx` por rota:** um `loading.tsx` no grupo `(shell)` também apareceria no v1 (as rotas são as mesmas) e trocava o comportamento do v1 (página antiga até a nova chegar). O shell v2 faz o mesmo papel só no v2 (decisão do Lead, APP-545).
+- **Sem `loading.tsx` por rota:** o shell v2 já faz esse papel (página antiga esbatida, depois o skeleton do destino; decisão do Lead, APP-545).
 - **Ver os skeletons em desenvolvimento:** `?slow=800` em qualquer URL da App liga um atraso artificial (cookie `v2slow`, máx. 5 s) nas páginas e server actions; `?slow=0` desliga. Só com `NODE_ENV=development` (`src/lib/app/dev-slow.ts`, testado).
 - **Cancelar e foco:** um clique só inicia o pendente no tick seguinte, e só se ninguém o segurou: o guarda de alterações por guardar chama `cancelNav()`. Em código usa-se `useNavigate()` (`hooks/use-navigate.ts`: `nav.push`/`nav.replace` anunciam e navegam); um teste proíbe `router.push`/`router.replace` nos ficheiros v2 (lista branca: o próprio hook, `useUrlLayer` e o onboarding). Com o pendente, a página antiga fica `inert`; se o foco estava lá (ou no `<body>`), passa para o `<main>`, rotulado "A carregar <destino>…"; no voltar do browser a meio, o foco também vai para o `<main>`.
-- **Página que não existe dentro da App:** `(shell)/[...missing]` chama `notFound()` e o `(shell)/not-found.tsx` mostra, no v2, um `EmptyState` (ilustração `offline`, "Esta página não existe", "Ir para Hoje", `h1`); no v1, o mesmo texto simples com uma ligação.
+- **Página que não existe dentro da App:** `(shell)/[...missing]` chama `notFound()` e o `(shell)/not-found.tsx` mostra um `EmptyState` (ilustração `offline`, "Esta página não existe", "Ir para Hoje", `h1`).
 - **Onde já há skeleton:** navegação (todas as páginas), separadores do Dinheiro e anos do Relatório, painéis da vaga, da candidatura e da plataforma, comparar vagas, Registar, lista de Vagas, CVs, mês/semana/lista da Agenda, notificações (1.ª abertura), resultados do ⌘K, nota do movimento ao editar, primeiros matches do onboarding.
 
 ### Registar · `v2/capture/` · APP-513
@@ -854,7 +882,7 @@ O shell é a moldura de todas as páginas da App em v2: navegação com 5 destin
 - **⌘K** (`v2/shell/command-palette-v2.tsx`, APP-514): abre com ⌘K / Ctrl+K, com a pesquisa da barra de topo e com a lupa do telemóvel (evento `soji:palette`). Como a tecla N, não abre por cima de outra camada modal (`modalLayerOpen` em `v2/hooks/shortcuts.ts`); com o próprio ⌘K aberto, ⌘K fecha-o. Grupos: **Ir para** (os 5 destinos), **Ações** (Registar ganho, horas, candidatura e lembrete, que chamam `openCapture`), **Ferramentas** (Plataformas, Trabalhos, Cofre, Relatório, O teu ano, Calculadora, Comparar vagas, Formas de receber, Conferência mensal, Agenda, Treino de entrevista, Esta proposta é segura?, Versões do CV, CV check, Revisão humana, Academy, Plano, Definições e Ajuda; as que a conta não tem, via `hidden`, ficam de fora), **Vagas** (vagas SOJI lidas uma vez por abertura e filtradas no browser; abrem `/jobs?job=`) e **Candidaturas** (pesquisa no servidor a partir de 2 letras, 200 ms depois de parar de escrever; abrem `/applications?app=`). As entradas fixas vêm de `paletteEntries(copy, base, hidden)` em `v2/shell/palette-items.ts`, testado.
 - **Chama + XP** (`v2/shell/game-bar.tsx`, APP-554): com a gamificação ligada e visível, `GameBarChip` antes do sino (ver Progresso no §5). O sino recebe também o lembrete diário (tipo `STREAK`, ícone chama).
 - **Sino** (`v2/shell/notifications-bell-v2.tsx`, APP-514): `Menu` da biblioteca com um cabeçalho, "Marcar tudo como lido" (item de menu, para as setas lá chegarem; o menu fica aberto e o item passa a "Tudo lido", desligado, até o menu fechar, para o foco não cair no `<body>`) e um item por notificação, com ícone por tipo (`BELL_ICON`), tempo relativo (`fmtRelative`) e negrito + ponto enquanto não lida. O botão mede 44 px no telemóvel, o ponto de não lidas é índigo e a contagem vai no nome acessível (`bellLabel`: "Notificações (2 novas)"). Mesmos dados do v1 (`getBell`, `readAllBell`), atualizados ao abrir e a cada 5 minutos.
-- **Peça ainda v1:** só os separadores de secção v1, que entram pelo `src/components/app/shell-v2-bridge.tsx`, fora de `v2/`, para o shell nunca importar código v1. Só aparecem nos destinos cujo ecrã v2 ainda não está pronto (§7.8); a ponte desaparece quando todos estiverem (APP-539).
+- **Peças v1:** nenhuma. Os separadores de secção v1 e a ponte `shell-v2-bridge.tsx` saíram no APP-539. O aviso de incidente (APP-145) é o `IncidentBanner` (`v2/shell/incident-banner.tsx`): faixa suave por tom (brand/warn/danger), texto `v2-body`, sem moldura, fechar com botão de ícone de 44 × 44 px (fica fechado nesta sessão do browser).
 
 **Larguras: dois contentores e uma classe de dispositivo.**
 
@@ -886,7 +914,7 @@ Moldura dos fluxos de ecrã inteiro sem sidebar (onboarding; depois o login, APP
 
 ### AuthShell · `v2/screens/auth/auth-shell.tsx` · APP-534
 
-Moldura das páginas de autenticação (entrar, criar conta, repor password, nova password, confirmar e-mail, convite). O layout `(auth)` escolhe-a com o mesmo `uiVersion` do resto da App: um visitante sem sessão segue o modo do switch (`on` = v2; `preview`/`off` = v1).
+Moldura das páginas de autenticação (entrar, criar conta, repor password, nova password, confirmar e-mail, convite). O layout `(auth)` usa-a sempre.
 - **Um só cartão** centrado (400 px; no telemóvel com a margem da página), a marca SOJI por cima e mais nada: sem navegação nem upsell. Aqui o cartão é a página (a única moldura permitida destas páginas).
 - `AuthHeading` dá o título (`v2-title`, `h1`) e uma linha de introdução.
 - **Ligações** do rodapé do cartão usam o botão-link da biblioteca (`v2-btn v2-btn--link`: 24 px no computador, 44 px no telemóvel).
@@ -1003,11 +1031,11 @@ import { Field, Input } from "@/components/app/v2/ui/field";
 import { toast } from "@/components/app/v2/ui/toast";
 import { setGoal } from "@/app/actions/app-finance";
 import { appLocale } from "@/lib/app/copy";
-import { FINANCE_COPY } from "@/lib/app/copy-finance";
+import { MONEY_V2_COPY } from "@/lib/app/copy-money-v2";
 
 export function GoalDialog({ month, open, onOpenChange }: { month: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { locale } = useParams<{ locale: string }>();
-  const c = FINANCE_COPY[appLocale(locale)];
+  const c = MONEY_V2_COPY[appLocale(locale)].summary;
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -1018,18 +1046,18 @@ export function GoalDialog({ month, open, onOpenChange }: { month: string; open:
     setPending(false);
     if (!r.ok) return setError(r.error);
     onOpenChange(false);
-    toast.success(c.goal.save);
+    toast.success(c.goalSaved);
     router.refresh();
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader><DialogTitle>{c.goal.amount}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{c.goalSet}</DialogTitle></DialogHeader>
         <form onSubmit={submit}>
-          <Field label={c.goal.amount} required error={error}>
+          <Field label={c.goalAmount} required error={error}>
             <Input name="amount" inputMode="decimal" data-v2-autofocus />
           </Field>
-          <DialogFooter><Button type="submit" size="lg" block loading={pending}>{c.goal.save}</Button></DialogFooter>
+          <DialogFooter><Button type="submit" size="lg" block loading={pending}>{c.goalSave}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -1107,26 +1135,19 @@ Pela classe de dispositivo (`data-app-w`, ver "Shell" no §5):
 
 ---
 
-### 7.8 Ecrãs v2 ainda por fazer, separadores v1 e redirecionamentos
+### 7.8 Rotas antigas e redirecionamentos
 
-Enquanto o redesign decorre, há destinos com o ecrã v2 pronto e destinos que ainda mostram as páginas v1 dentro do shell v2. Quem decide é o `V2_SCREENS`, em `src/lib/app/v2-screens.ts`: um booleano por destino, que passa a `true` no ticket que entrega esse ecrã.
+Os cinco destinos e todas as páginas secundárias estão em v2 (o `V2_SCREENS` e as props `sectionNav`/`ready` do shell saíram com o merge do APP-554). As rotas antigas que passaram para dentro de um destino redirecionam para toda a gente com 308 e mantêm a query (`src/lib/app/v2-redirects.ts`, chamado com `await v2Redirect("rota", locale, searchParams)` na página antiga):
 
-- **Destino ainda v1** (`false`): o shell mostra os separadores de secção v1 por cima das páginas v1. São a única entrada visível para sub-páginas como Plataformas, Cofre, CV check ou Agenda, por isso não se tiram antes de o ecrã v2 trazer o seu `PageHeader`, `PageTabs` e menus.
-- **Destino com ecrã v2** (`true`): o shell deixa de mostrar os separadores v1 nesse destino. A página usa o `PageHeader` e, em Dinheiro, os `PageTabs`.
-- **Redirecionamentos** (`src/lib/app/v2-redirects.ts`, chamados com `await v2Redirect("rota", locale, searchParams)` no topo da página antiga): só para contas em v2 e só quando o destino de chegada já está pronto. Usam 308 e mantêm a query.
+| Rota antiga | Vai para |
+|---|---|
+| `/app/platforms`, `/app/work` | `/app/finance?tab=platforms` |
+| `/app/cv` | `/app/profile#cvs` |
+| `/app/cv-check` | `/app/profile?check=1` |
+| `/app/preview` (antiga pré-visualização v1 da folha) | `/app/finance/statement` |
 
-| Rota antiga | Vai para | Liga com |
-|---|---|---|
-| `/app/platforms`, `/app/work` | `/app/finance?tab=platforms` | `money` (APP-525; em desenvolvimento com `?v2ready=money`, liga a sério no APP-528) |
-| `/app/cv` | `/app/profile#cvs` | `profile` (ligado desde o APP-530) |
-| `/app/cv-check` | `/app/profile?check=1` | `profile` (ligado desde o APP-530) |
-
-- **Teste em desenvolvimento:** `?v2ready=money,profile` (ou `?v2ready=all`) marca destinos como prontos só nesse pedido, para o QA e o banco de capturas. Em produção é ignorado.
-- **`/app/matches` e `/app/prepare`:** já redirecionam para Vagas para toda a gente desde 25/11 (`/matches` sem escrever `view`, porque Para ti já é a vista de omissão; APP-518 QA M8) e, desde o APP-515, mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
-- **Candidaturas (APP-519/520):** `V2_SCREENS.applications = true` desde o APP-520 (lista, quadro, painel e importar). Contas em v2 veem o ecrã v2 de Candidaturas sem `?v2ready`, e o shell deixa de mostrar os separadores v1 de Candidaturas por cima de `/calendar` e `/interview` (Agenda e Treino de entrevista ficam no ⋯ do cabeçalho de Candidaturas e no ⌘K). O v1 não muda.
-- **Perfil (APP-529/530):** `V2_SCREENS.profile = true` desde o APP-530: os cinco destinos estão em v2. Contas em v2 veem o Perfil v2 (com os CVs em `#cvs`) e o shell deixa de mostrar os separadores v1 de Perfil. O v1 não muda.
-- **Vagas (APP-515 a 518):** `V2_SCREENS.jobs = true` desde o APP-518. Contas em v2 veem o ecrã v2 de Vagas (§7.9) sem `?v2ready`, e o shell deixa de mostrar os separadores v1 de Vagas. "Verificar proposta" (`/app/scam-check`), que era um separador, passa para o ⋯ do cabeçalho de Vagas ("Verificar uma proposta"), além do ⌘K e do ⋯ do painel. O v1 não muda.
-- **Páginas secundárias (`V2_PAGES`, APP-531):** as páginas que não são destinos (Plano, e no APP-532 as restantes) têm o seu próprio booleano em `V2_PAGES`, com `pageReady(chave, search)`. `V2_PAGES.billing = true` desde o APP-531; em desenvolvimento, `?v2ready=billing`.
+- **`/app/matches` e `/app/prepare`:** redirecionam para Vagas desde 25/11 (`/matches` sem escrever `view`, porque Para ti já é a vista de omissão; APP-518 QA M8) e mantêm os outros parâmetros do link (utm, `ui`…) com `withQuery(path, search, set, drop)` de `v2-redirects.ts`. `/prepare?job=` passa o slug (validado) para `/jobs?job=`.
+- Parâmetros de teste antigos (`ui`, o override de destinos) são ignorados: num link antigo são só mais um parâmetro.
 
 ### 7.9 Ecrãs v2 (`v2/screens/`)
 
@@ -1142,7 +1163,9 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **Ordem das compatíveis** (`fitOrder`, decisão do Lead 30/11, QA I2): faixa (muito alta ≥ 85, alta 70–84, média) → sem notas primeiro (cidades, visto, salário, nível, setor a evitar) → % → mais recente. O tipo de trabalho principal soma 5 pontos à % (até 97); outro tipo pedido soma 0; um tipo não pedido não é compatível.
   - Checkbox de comparar (só Pro e trial) à esquerda; não abre o painel. Com 3 escolhidas, as outras ficam **indisponíveis com motivo** (`Checkbox unavailableReasonId`): focáveis, `aria-disabled`, e descritas pela legenda da lista, que passa a "3 de 3 marcadas · desmarca uma para trocar".
 - `JobsList`: legenda "N vagas · ordenadas por compatibilidade · marca até 3 para comparar" (`jobsCaption`; "mais recentes primeiro" sem perfil ou no Grátis; a dica de comparar só quando se pode marcar; a 3/3 dá o motivo acima; região `aria-live`), `List` com `.v2-stagger`, "Mostrar mais N" em páginas de 30 (o foco passa para o título da primeira linha nova), carregamento com `RowSkeleton` × 6 depois de 300 ms (`loading`) e vazio com ilustração `jobs-saved` (`empty`). Os vazios por vista e o "Limpar filtros" vêm da barra (APP-516, abaixo); `emptyLabel` troca o texto do primário quando não há Para ti.
-- `JobsToolbar` (APP-516): separa **o que vejo** (vista) de **como restrinjo** (pesquisa e filtros). Por ordem: `Segmented` de vista (`block`), `Input` de pesquisa (ícone de lupa, máx. 360 px, `role="searchbox"`, × para limpar, Esc limpa) e botão "Filtros" (secundário, "Filtros · N" com filtros ativos) que abre um `Menu`:
+- **Filtros (APP-553)** · `jobs-filters.tsx` (`JobsFilters`) e `src/lib/app/job-filters.ts` (funções puras com testes): "Filtros" abre um `Sheet` com secções: Mostrar (Só as que posso, Novas esta semana), Origem, País (pesquisa, "Remoto, em qualquer país", agrupado em "Sem visto para ti" / "Precisas de visto" com vagas e quantas patrocinam), Cidade (`Select`, só com país), Modalidade, Tipo de trabalho, Área (conceitos do APP-551), Setor, Nível (palavras do título; "Sem nível no título"), Salário ("Só com salário indicado" + mínimo por ano ou por hora numa moeda, sem conversão) e Visto ("Com apoio de visto (anúncio ou registo)" para todos; os 4 estados pessoais só com nacionalidade ou autorização no perfil, senão um convite para o wizard), e Alertas abaixo de 900 px. Cada mudança aplica-se logo (entrada no histórico; "voltar" desfaz); o rodapé tem "Limpar filtros" e "Ver N vagas". Dentro de um grupo as opções somam (OU), entre grupos restringem (E); a contagem de cada opção tem os outros filtros aplicados (`facetCounts`). Por cima da lista, os chips dos filtros ativos (`FilterChips`). URL: `country`, `city`, `mode`, `kind`, `area`, `sector`, `level`, `pay`, `min`/`cur`/`per`, `visa`.
+  - SOJI e Tech filtram no browser (facetas calculadas no servidor por linha, `row-facets.ts`); Pelo mundo filtra na base de dados (`worldAppWhere`, páginas keyset com os mesmos filtros, sem janela: um filtro raro lê a sua lista de postagens `WorldAppFacet`) e as contagens vêm dos snapshots `appCube:<país>` (regra do VPS: nada de agregados em pedidos), por isso a contagem é igual às vagas alcançáveis. Com pesquisa, cidade ou mínimo não há contagem exata de Pelo mundo e o painel diz isso. "Ver mais" fica enquanto há página seguinte, também sem filtros (a lista chega ao total da legenda); uma página lenta mostra o aviso partilhado com /jobs/worldwide ("Esta combinação de filtros está a demorar…") e "Continuar a procurar", nunca um falso fim. Um link partilhado mostra o esqueleto até chegar a 1.ª página.
+- `JobsToolbar` (APP-516; APP-553: o botão Filtros abre o painel acima, o menu saiu): separa **o que vejo** (vista) de **como restrinjo** (pesquisa e filtros). Por ordem: `Segmented` de vista (`block`), `Input` de pesquisa (ícone de lupa, máx. 360 px, `role="searchbox"`, × para limpar, Esc limpa) e botão "Filtros" (secundário, "Filtros · N" com filtros ativos) que abre um `Menu`:
   - "Só as que posso" (`MenuCheckboxItem`; no Grátis é um item com cadeado "Só as que posso · no Pro" que abre o plano, nunca um item cinzento);
   - "Novas esta semana" (7 dias);
   - Origem (só quando há vagas Tech): uma escolha, "Todas as origens" · "SOJI" · "Tech & Startups" (`MenuRadioGroup`);
@@ -1151,7 +1174,7 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - Os itens de escolha não fecham o menu (várias mudanças seguidas); "Limpar filtros" e o item bloqueado fecham.
   - Pesquisa e Filtros andam sempre juntos (grupo com mínimo de 20rem). Largo: tudo numa linha. Quando as três peças não cabem (por exemplo entre 900 e 960 px, ou no telemóvel), a vista fica sozinha na primeira linha e pesquisa + Filtros na segunda; nunca há um Filtros sozinho.
   - No telemóvel tudo tem 44 px de alvo (vista, pesquisa, × e Filtros), pelas regras da biblioteca.
-- Estado na URL (`src/lib/app/jobs-query.ts`, funções puras com testes): `view` (`foryou` · `all` · `saved` · `prepared`), `q` (até 80 caracteres; ignora acentos e maiúsculas) e `f` (`can,new,soji|tech`). As vistas dependem do plano (`jobsViews`): Pro/trial com perfil e escolhas: Para ti · Todas · Guardadas · Preparadas; sem perfil: sem Para ti; Grátis: Todas · Guardadas. A primeira é a de omissão e nunca se escreve na URL; valores desconhecidos caem na omissão. Os outros parâmetros (`job`, `v2ready`) ficam.
+- Estado na URL (`src/lib/app/jobs-query.ts`, funções puras com testes): `view` (`foryou` · `all` · `saved` · `prepared`), `q` (até 80 caracteres; ignora acentos e maiúsculas) e `f` (`can,new,soji|tech`). As vistas dependem do plano (`jobsViews`): Pro/trial com perfil e escolhas: Para ti · Todas · Guardadas · Preparadas; sem perfil: sem Para ti; Grátis: Todas · Guardadas. A primeira é a de omissão e nunca se escreve na URL; valores desconhecidos caem na omissão. Os outros parâmetros (por exemplo `job`) ficam.
   - A URL muda com `history.pushState` (vista e filtros: "voltar" desfaz) ou `replaceState` (pesquisa, 250 ms depois de parar de escrever; limpar é imediato), sem ida ao servidor: o Next mantém o `useSearchParams` sincronizado e a lista filtra-se no browser. Cada mudança parte da URL atual, não do último render, para dois cliques rápidos não se anularem.
   - Mudar de vista mantém a pesquisa e os filtros.
 - Vazios, por causa (QA M1):
@@ -1176,7 +1199,7 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **Cabeçalho:** título (foco inicial) · empresa (fg-2, 550) · região · idade, e chips com ícone: tarifa (`Banknote`, ou "Tarifa não indicada"), horas (`Clock`, de `job.meta.hoursPerWeek` via `JobDetail.hoursPerWeek`, só quando existe) e "Tech & Startups". Tarifa e horas visíveis sem scroll a 390.
   - **Hierarquia:** os títulos das secções do painel ("A tua preparação", "Porque te serve", "Sobre a vaga") são `.v2-heading` (16/600); a descrição e as dicas usam `.v2-prose`, onde os títulos internos do Markdown ficam a 14/600, sempre abaixo das secções.
   - **Corpo, sem molduras:** elegibilidade em linha (`EligibilityIcon` + resultado + frases de `eligLines`, citação do anúncio e aviso em `caption`); no Grátis, a linha com cadeado "Podes candidatar-te? · Porque te serve" e a explicação. Depois "A tua preparação" quando existe (a preparar: skeleton; pronta: `Segmented` Mensagem/CV, texto, Copiar, PDF, Word, Editar CV e dicas). Depois "Porque te serve" com o `FitScore inline` (só Pro/trial; até 4 partes do perfil que contaram, calculadas no servidor com `fitWhyTexts`: profissão, título procurado ou área com o nível, tipo de trabalho escolhido, competências encontradas, nível do título; depois os fatores do motor com `matchReasonList`; a % sai de `fitPercent`, limitada a 0–100). Numa vaga pontuada que **não** é compatível (nível a 2+ níveis, tipo de trabalho não pedido, língua que não indicaste), em vez da % e de "Porque te serve" aparece "Não conta como compatível" com o motivo ("Nível muito abaixo do teu: estágio ou júnior"; `notFitText`, QA I1). Por fim "Sobre a vaga" (Markdown cortado a 12 linhas com "Ler tudo"/"Mostrar menos", que expande no sítio) e "Confirmada aberta a …".
-  - **Rodapé (APP-552, substitui a tabela abaixo no v2):** um só primário **"Candidatar"** (sem estrela), decidido por `applyStage` (`src/lib/app/apply-flow.ts`, puro, testado): `apply` abre o diálogo na escolha (legenda = quota IA quando a IA se pode usar); `preparing` abre-o no progresso (legenda `role=status` "A IA está a preparar…"); `review` abre-o na revisão; `applied` mostra o estado ("Candidatada · Ver em Candidaturas", ligação); `closed`/`error`/`loading` como antes. Depois a linha Guardar · Anúncio · ⋯ ("Já me candidatei" fica no ⋯ até a vaga estar candidatada). A tabela de `primaryState` abaixo continua a descrever o painel v1.
+  - **Rodapé (APP-552, substitui a tabela abaixo no v2):** um só primário **"Candidatar"** (sem estrela), decidido por `applyStage` (`src/lib/app/apply-flow.ts`, puro, testado): `apply` abre o diálogo na escolha (legenda = quota IA quando a IA se pode usar); `preparing` abre-o no progresso (legenda `role=status` "A IA está a preparar…"); `review` abre-o na revisão; `applied` mostra o estado ("Candidatada · Ver em Candidaturas", ligação); `closed`/`error`/`loading` como antes. Depois a linha Guardar · Anúncio · ⋯ ("Já me candidatei" fica no ⋯ até a vaga estar candidatada). A tabela de `primaryState` abaixo é anterior ao APP-552: descreve os estados da preparação IA que `primaryState` (`src/lib/app/job-panel.ts`) ainda calcula.
   - **Diálogo "Candidatar"** (`apply-dialog.tsx`, `ApplyDialog`; `Dialog`, folha de baixo abaixo de 900 px; remonta a cada abertura com `key`; o foco vai para o título a cada passo novo): 1) **escolha** — `ChoiceList single` "CV personalizado para esta vaga" (Sparkles + quota, pré-escolhida quando se pode usar; bloqueada com `disabledReason` quando `aiOption` dá `trial`/`pro`/`no`/`quota`; Grátis vê o link "Começar 7 dias grátis"/"Ver o Pro" — este bloqueio substitui o popup do Pro ao candidatar no v2) ou "Um CV que já tens" (versões da App e ficheiro importado, origem e data, sugerido primeiro — `rankCvChoices`, um CV feito para outra vaga só é sugerido se não houver outro). Com "Um CV que já tens" sem mensagem IA, o rodapé tem logo **"Abrir anúncio"** (3 toques, 2 no Grátis) e, se o anúncio aceitar email, o link "Ou enviar por email". "Partir de" mostra nome · origem · data. A caixa "Escrever também a mensagem com IA" gasta 1 preparação (`kind: MESSAGE`); indisponível com motivo sem quota/Grátis/ficheiro importado/vaga já preparada. **Consentimento da IA uma vez por conta** (Pedro 30/11): só a primeira preparação mostra a caixa; depois uma linha "Os teus dados vão para o nosso fornecedor de IA (Anthropic) só para preparar isto · Gerir em Definições" (`/settings#ai`). 2) **progresso** — os estados reais da fila (`prepSteps`), `StatusDot` + spinner, `role=status`, "Podes fechar…". Falhou → volta à escolha com "não contou". 3) **revisão** — Mensagem/CV (`Segmented`, só com CV feito pela IA), Copiar, PDF, Word, Editar; "Escolher outro CV" volta sempre à escolha, também com a preparação pronta. **"Abrir anúncio"** é o primário sempre que a vaga tem ligação; o email do anúncio (`extractApplyEmail`, só instruções claras) aparece como alternativa "Ou enviar por email" (`mailto:` com assunto e, se couber, a mensagem; o PDF real descarrega-se ao lado; um .docx importado não é oferecido como PDF), e só é primário sem ligação. Um endereço que não dá ligação válida cai no anúncio. Sem ligação nem email: a frase que explica + "Já me candidatei".
   - **Registo ao abrir** (`startApply`): Guardada, `listingOpenedAt`, o CV escolhido (`cvVersionId` + `cvChoice` version/file/device; a escolha atual substitui sempre a anterior; Desisti volta a Guardada). O detetor do regresso (`createReturnWatch`, `return-watch.ts`, puro e testado) arma-se **no clique, antes de esperar pelo servidor**, nos dois caminhos e também no botão "Anúncio" da linha de baixo, que regista com o CV sugerido (1 toque).
   - **"Já te candidataste?"** (`shouldAskApplied`): ao voltar à App depois de abrir o anúncio (blur/visibilitychange → focus) ou na próxima abertura do painel, o rodapé troca o primário pela pergunta (foco no texto, `aria-live`): "Sim, candidatei-me" → Candidatada com Desfazer (`useUndoable`, `answerApplied`/`undoApplyAnswer`; idempotente entre separadores; o aviso só fala do CV quando há um ligado); "Ainda não" → fica, e 2 dias depois aparece a tarefa em Hoje. Uma vez por abertura do anúncio, nunca duas seguidas.
@@ -1201,11 +1224,11 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **Ligações para vagas fora da lista** (sino, e-mail, "Copiar ligação"; QA I5): o `JobsClient` pergunta ao servidor (`jobPanelData`). Vaga aberta: o painel abre com os dados do detalhe. Vaga que fechou: o painel mostra título, empresa e "Esta vaga fechou a 25 nov.", com o primário "Ver outras vagas". Vaga desconhecida: aviso "Esta vaga já não existe." e o `?job=` sai da URL sem entrada no histórico.
   - **Descrição:** ligações do anúncio abrem num separador novo (`rel="noopener noreferrer"`, ícone e "(abre noutro separador)" para o leitor de ecrã). "Ler tudo" tem alvo de 24 px (44 no telemóvel).
   - **Fechar** (Esc, fundo, ×, voltar do browser): o foco volta ao título da linha que abriu o painel, também depois de uma ligação direta, se a linha estiver na lista; senão vai para o recurso da página.
-  - **Estado da preparação:** `useJobPrep` (`use-job-prep.ts`, partilhado com o painel v1), que repete o pedido a cada 4 s enquanto está a preparar. No painel v2 corre em modo `manual`: o primeiro estado chega como `seed` com o `jobPanelData`.
+  - **Estado da preparação:** `useJobPrep` (`use-job-prep.ts`), que repete o pedido a cada 4 s enquanto está a preparar. No painel v2 corre em modo `manual`: o primeiro estado chega como `seed` com o `jobPanelData`.
   - **Forçar cada estado para capturas:** `scripts/ux/job-panel-states.mjs` (só base de dados local) explica que vaga e conta mostra cada estado e, com `up [running] [pro] [listing]` / `down`, cria e repõe exatamente: uma preparação RUNNING na conta trial (estados `running` e `quota`), a semana grátis usada na conta Grátis (`pro`) e o switch `job_prep_enabled` desligado (`listing`). O `report.json` do banco de capturas junta as várias corridas na mesma pasta (`runs` + capturas).
 - Dados: `SojiJob` (`src/lib/app/jobs-feed.ts`) traz agora `location` e `remote`. Regras puras em `src/lib/app/format-pay.ts` e `src/lib/app/job-row.ts`, com testes.
 
-**Hoje** · `v2/screens/today/` · APP-521/522/523 (`V2_SCREENS.today` ligado no APP-523, todos os planos)
+**Hoje** · `v2/screens/today/` · APP-521/522/523 (todos os planos)
 - `TodayScreen({ data, jobsCopy })`: `PageHeader variant="greeting"` ("Bom dia/Boa tarde/Boa noite, {nome}", pela hora local da conta: 05–11 · 12–19 · resto; `dayPart`/`localHour`) com a linha de estado "{Dia}, 26 de novembro · **N coisas** para hoje e **M vagas novas** para ti." (`stateLine`: só as partes com valor; nada → "Está tudo em dia."; vagas novas = vagas para ti com menos de 72 h, `isFreshJob`), depois `StatStrip` e "Para fazer".
 - Grelha: uma coluna no telemóvel, por esta ordem: números, Para fazer, Vagas para ti, Esta semana, Academy; a partir de 900 px `minmax(0,1.7fr) minmax(0,1fr)` (utilitários `@min-[900px]/app:`), com Vagas para ti no fim da coluna principal e Esta semana + Academy na lateral.
 - `StatStrip` com 3 números, cada um leva ao destino: Candidaturas ativas ("N com resposta", ou "N guardadas" sem respostas), Entrevistas e testes (sempre com meta, para os três números ficarem iguais: "próxima: agora" (até 30 min depois do início) · "hoje, 15:00" · "amanhã, 15:00" · "sáb, 28 nov, 10:00", "sem data marcada" quando há candidaturas em Teste ou Entrevista mas nenhuma data à frente, ou "nenhuma marcada" quando o número é 0 (QA I2 do APP-522); só candidaturas em Teste ou Entrevista e eventos que ainda não passaram, o mesmo filtro do número, `nextLiveEvent`/`isLiveEvent`, QA I1), Ganhos de {mês} (`fmtMoney`; com meta, barra + "80 % de 2 000,00 €" e `progressLabel` "80 % da meta de 2 000,00 €"; sem meta, "Definir meta", e o item leva diretamente ao diálogo da meta em Dinheiro (`/finance?goal=1`, QA M3); sem nada no mês nem meta, "–" e "Regista os teus ganhos"). Os números aparecem já no valor final (decisão de 26/11, `useCountUp`): o critério do ticket "números contam ao entrar" fica substituído por essa regra.
@@ -1216,7 +1239,7 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - **Academy** (`AcademyRow`, `academy-row.tsx`, APP-522): uma linha com o módulo do próximo passo por fazer ("Módulo 3 de 6 · 12 min") → `/academy`. Só com a Academy aberta (`academyVisible`) e com acesso (`ent.can("academy")` ou curso comprado); com tudo feito, não aparece.
 - **Vagas novas na sidebar** (APP-522, vindo do APP-514/515): `freshForYouCount` (`src/lib/app/for-you-badge.ts`) conta as vagas para ti com menos de 72 h (a regra do chip "Nova"); o número carrega depois de a página aparecer (server action `getJobsNewCount`, chamada pelo shell; o layout recebe só `counts.jobsNew: boolean`), para nenhuma página esperar pela lista pontuada (QA M3); fica em cache por conta e língua 5 minutos e depois serve o valor antigo enquanto atualiza em segundo plano (`cachedFreshForYouCount`). Só planos com pontuação. Não aparece na barra inferior do telemóvel.
 - **Grátis** (APP-523, decisão R4.4 "dados reais, valor escondido"): até a configuração acabar, a linha de estado é "Vamos pôr a tua procura a andar. Faltam N passos." e aparece o `Banner` "Configuração: N de 5 passos" com "Continuar" (`/onboarding`), o primário da página (a tarefa "Termina a configuração" sai, para não repetir). Sem números (`stats` null, como no protótipo). Para fazer do Grátis: "Guarda as vagas que te interessam" (sem nenhuma guardada) → Vagas, "Faz o CV check grátis" ("X de 3 este mês", só com verificações por usar) → `/cv-check` (passa para Perfil quando o Perfil v2 existir), e lembretes/seguimentos se houver. Sem pontuação (Grátis, só leitura ou expirado; a regra é `!ent.can("alerts")`, QA I2), a secção chama-se "Vagas recentes" (`loadRecentFree`): as 5 vagas reais mais recentes de Todas (lista pública, sem pontuação), `JobRow locked`, e no fim a linha de convite "Porque te servem, e CV + mensagem com IA" com "7 dias grátis" (ou "Ver o Pro" com a semana já usada). Vazio: "Não há vagas novas agora." (nunca a promessa de segunda às 08:00).
-- Saíram de Hoje v2: calendário mensal, funil, "Trabalhos ativos" e o KPI "Próximas vagas para ti" (a informação vai para Esta semana, APP-522). `V2_SCREENS.today` ligado no APP-523: Hoje v2 para todos os planos.
+- Saíram de Hoje v2: calendário mensal, funil, "Trabalhos ativos" e o KPI "Próximas vagas para ti" (a informação vai para Esta semana, APP-522). Hoje é o mesmo ecrã para todos os planos.
 
 **Candidaturas** · `v2/screens/applications/` · APP-519/520 (decisão R3.2: lista agrupada por omissão em todas as larguras; o quadro só a partir de 900 px, por escolha)
 - `ApplicationsScreen` (`applications-screen.tsx`): `PageHeader` ("Candidaturas"; descrição "Tudo o que guardaste ou a que te candidataste." ou, no Grátis, "X de 15 candidaturas ativas no plano Grátis." e, a 15/15, a explicação de como juntar outra; primário "+ Candidatura" → `openCapture("candidatura")`, que explica o limite do Grátis, nunca um botão cinzento; ⋯ com Agenda, Treino de entrevista (planos pagos), Importar candidaturas e Exportar CSV) → `CountFilters` com os 6 estados vivos (Guardada, Candidatada, Teste, Entrevista, Oferta, A trabalhar), cada um um filtro `?st=` (`pushState`: voltar desfaz) → pesquisa `?q=` (`Input` com lupa e ×, 250 ms, `replaceState`, Esc limpa) → grupos.
@@ -1232,16 +1255,17 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - Capturas com dados variados: `node scripts/ux/apps-states.mjs up` / `down` (só base local) junta 7 candidaturas às contas trial e Grátis de teste e tira-as depois. O quadro captura-se com `--storage "soji.apps.view.=board" --tag board` (APP-520: preferências do `localStorage` por prefixo, e um sufixo no nome dos ficheiros); o painel com `--routes "/app/applications?app=<id>"`.
 
 <a id="novo-componente"></a>
-**Dinheiro** · `v2/screens/money/` · APP-525 (`V2_SCREENS.money` liga no APP-528; em desenvolvimento `?v2ready=money`)
+**Dinheiro** · `v2/screens/money/` · APP-525 a 528
 - `MoneyPage({ c, tab, access, tools, showFootnote, hidePrimary, children })`: `PageHeader` "Dinheiro" · "Registo pessoal, não é contabilidade.", primário "+ Ganho" (`openCapture("ganho")`, `mobile: "hide"` porque o + do shell já abre o Registar), secundário "Ferramentas" com `items` (Cofre de impostos, Relatório anual, O teu ano, Calculadora de tarifa, Formas de receber, Conferência mensal). `PageTabs` Resumo · Movimentos · Plataformas (`?tab=`, sem `tab` = Resumo; os outros parâmetros mantêm-se). Abaixo de 900 px o cabeçalho não mostra ações, por isso Ferramentas passa a botão de ícone no fim da barra de separadores.
 - `access`: `edit` (primário), `read` (conta que deixou de pagar: sem primário, o conteúdo diz que é só leitura), `locked` (Grátis que nunca pagou: a estrutura real e um só `EmptyState` com ilustração `money` e o único upsell, `useUpgrade().open()`, "Experimentar 7 dias grátis" ou "Ver o Pro" com a semana grátis já usada; §7.6).
-- **Resumo** (APP-526) · `v2/screens/money/summary.tsx` · `MoneySummaryView({ data, c, locale, canEdit, platformsHref, statementHref, openGoal })`, dados de `loadMoneySummary(account)` (`src/lib/app/money-summary-load.ts`) e regras puras em `buildMoneySummary` (`src/lib/app/money-summary.ts`), sempre o mês corrente no fuso da conta:
+- **Resumo** (APP-526) · `v2/screens/money/summary.tsx` · `MoneySummaryView({ data, c, locale, canEdit, platformsHref, statementHref, openGoal, currencies })`, dados de `loadMoneySummary(account)` (`src/lib/app/money-summary-load.ts`) e regras puras em `buildMoneySummary` (`src/lib/app/money-summary.ts`), sempre o mês corrente no fuso da conta:
   - `Panel` principal (1,4fr; a coluna inteira abaixo de 900 px): "Recebido em {mês}", o número em `.v2-money` (só ganhos **pagos**, na moeda base, `useCountUp`), e numa linha `meta` o pendente, as horas e o "€/h real" (regra única `realHourly` do APP-524 para o mês todo; "—" com tooltip do motivo).
   - Meta numa frase: "Meta de {mês} · 2 000,00 €" + "Editar" (link), barra de 8 px (`role="progressbar"`) e "Faltam X · cerca de Y por dia útil." (dias úteis seg–sex que faltam, hoje incluído, `workdaysLeft`), "Faltam X." no fim do mês, ou "Meta atingida. Bom mês!". Sem meta: "Define uma meta para o mês" + secundário "Definir meta". Uma meta guardada noutra moeda base é ignorada. O diálogo (um `Field`, "Guardar meta" e, com meta, ghost "Tirar a meta") chama `setGoal`; `/finance?goal=1` abre-o uma vez e tira o parâmetro (Hoje › "Definir meta").
   - `Panel` "Últimos meses" (1fr): `BarChart` com os últimos 12 meses que têm ganhos pagos, mais o mês atual em brand; com menos de 2 meses **não há painel** (seria uma moldura vazia): o painel principal ocupa a linha toda e acaba numa linha `caption` "O gráfico dos últimos meses aparece a partir do 2.º mês com registos." (decisão do Lead, 27/11); com menos de 12, "Começaste a registar em {mês}…". O título da aba é "Dinheiro" no v2 ("Finanças" no v1).
   - Secção "Quanto ganhas mesmo por hora" (link "Plataformas" → `?tab=platforms`): uma `Row` por plataforma com as mesmas linhas de Plataformas (`loadPlatforms`), meta "N h este mês · tarifa X", valor à direita; por baixo, o texto de ajuda partilhado do €/h.
   - Ganhos pagos sem valor na moeda base não entram no número principal: por baixo aparece "N ganhos pagos sem câmbio não estão incluídos · Rever" (warn, link para Movimentos; QA I2). O €/h mostra o rótulo fora do número ("31,85 € por hora real", "— por hora real" com o motivo em tooltip; QA M3). Meta guardada noutra moeda: "A tua meta está em USD; define-a em EUR." com "Definir meta" (QA M1). O diálogo da meta abre no campo (`initialFocus="field"`) e, depois de guardar ou tirar, o foco vai para o controlo que fica no lugar ("Editar" ou "Definir meta"; QA I3).
   - Conta sem nenhum registo (ganhos nem horas): só um `EmptyState` (ilustração `money`) "Regista o primeiro ganho", primário "Registar ganho" (Registar) e ghost "Colar da folha" (Conferência mensal). Nessa altura o cabeçalho não tem primário (`hidePrimary`, um só primário). Nunca gráficos vazios nem bandeiras.
+  - **Moeda base** (APP-539 B1, era o "Somar em" do v1; `base-currency.tsx`, `BaseCurrency`, opções em `src/lib/app/money-base.ts`): só com permissão de editar, uma linha `meta` no fim do Resumo (também por baixo do estado vazio) "Somado em EUR · Mudar moeda". O link abre um diálogo curto (padrão §7.3) com o `Select` "Somar em" (a moeda da conta primeiro) e a frase do que muda: totais, meta e €/h passam para a nova moeda, convertidos com o câmbio do dia de cada registo; cada registo mantém a sua moeda; uma meta noutra moeda deixa de contar até ser definida outra vez. O primário "Somar em X" fica indisponível com motivo enquanto a moeda é a mesma e chama `setFinanceCurrency`; depois aviso "Agora somado em X" e `router.refresh()`.
 - **Movimentos** (APP-527) · `v2/screens/money/movements.tsx` · `MoneyMovementsView({ c, locale, data, labels, today, canEdit, currencies, statementHref, exportHref })`, dados de `loadMoneyMovements(account, period)` (`src/lib/app/money-movements-load.ts`) e regras puras em `src/lib/app/money-movements.ts`:
   - **Barra em duas linhas** (QA M6): linha 1 = período em `Segmented` (mês atual · mês anterior · ano, `?p=YYYY-MM` ou `?p=YYYY`; sem `p` = mês atual no fuso da conta) + `Select` de mês com nomes curtos ("dez 2026", próximos 3 meses e últimos 24; placeholder "Mês…"); linha 2 = tipo em `Segmented` Todos · Pagos · Pendentes · Despesas (`?t=`, filtro no browser, `replace`) + "+ Movimento" (secundário; o primário da página continua "+ Ganho"; no telemóvel passa para o ⋯) e ⋯ (Importar CSV, Colar da folha → Conferência mensal, "Exportar este período" com `?p=&t=` e "Exportar tudo"). Todos os parâmetros do URL são validados (`parsePeriod`, `parseMovementType`): lixo → valor por omissão (QA B1).
   - **Lista** agrupada por dia (`groupByDay`, cabeçalho `caption` maiúsculas "12 NOV", formatado no servidor), cada dia uma `List`. Linha: `RowIcon` por tom (entrada paga `ArrowDownLeft` ok, pendente `Clock` warn, despesa `ArrowUpRight` neutro), título = plataforma (ou projeto, categoria, "Ganho"/"Despesa"), meta = projeto · horas · valor original quando foi convertido ("100,00 US$") · "pendente" (warn) · "sem câmbio" (warn, com tooltip; é para aqui que o Resumo leva) · "numa conferência fechada"; à direita o valor na moeda base com sinal (`fmtMoney(…, { sign: true })`; + em success, pendente em fg-2, − em fg; zero sem sinal), coluna tabular.
@@ -1251,6 +1275,7 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **Diálogo de movimento** (`entry-dialog.tsx`, novo/editar/duplicar): tipo (só novo), estado (ganhos), valor (`parseMoneyInput`) e moeda, data (`min`/`max` com as regras do servidor, `entryDateError`), plataforma (sugestões por `datalist`), categoria (despesas) ou horas (ganhos), projeto, trabalho (ganhos, se a conta tiver). Nota: ao editar ou duplicar, a nota guardada é decifrada no servidor (`entryNote`) e fica editável (QA M1); a lista nunca decifra notas. Duplicar abre os mesmos campos como movimento novo com a data de hoje.
   - **Importar CSV** (`movements-import.tsx`; regras partilhadas com o v1 em `src/lib/app/finance-csv.ts`): `FileDrop` (.csv até 2 MB), "estas linhas são" ganhos/despesas, moeda por omissão, **separador decimal do ficheiro** (adivinhado pelos valores, `guessDecimal`, e editável; "1.500" num ficheiro com vírgula decimal é 1 500), mapa de colunas (`guessFinColumns`), as primeiras linhas como vão ficar, as linhas que ficam de fora com linha e motivo (data impossível, valor ilegível, negativo num ficheiro de ganhos, regras de data do App) e "Importar N" só com as válidas. O servidor (`importEntries`) volta a verificar cada linha (dia real, `entryDateError`, valor positivo) e devolve `skipped` (QA I1–I3). Datas impossíveis ("2026-02-31") são recusadas também no `parseDate` partilhado e no esquema de `addEntry`/`updateEntry`.
   - **Vazios:** período sem movimentos → `EmptyState` (ilustração `money`) "Sem movimentos em {mês}" com o primário "+ Movimento" e o cabeçalho sem primário (`hidePrimary`); filtro sem resultados → "Sem {tipo} neste período" + "Ver todos".
+  - **Ligar a um projeto** (APP-539 M1, era o atalho do v1): num ganho sem projeto em que o nome da plataforma ou do projeto coincide com um só projeto (`suggestWork`, `data.suggestions`), o ⋯ da linha tem "Ligar a “{projeto}”" (`linkEntryToWork`), com Desfazer que desliga outra vez.
 - **Plataformas** (APP-528) · `v2/screens/money/platforms.tsx` · `MoneyPlatformsView({ c, pc, wc, locale, data, monthName, today, canEdit, currencies, payoutsHref })`, dados de `loadMoneyPlatforms(account, canEdit)` (`src/lib/app/money-platforms-load.ts`: as mesmas linhas do €/h do Resumo, `loadPlatforms`, mês corrente no fuso da conta), copy em `src/lib/app/copy-money-platforms.ts` (fases, cadências e textos de trabalho vêm de `PLATFORMS_COPY` e `WORK_COPY`), regras puras em `src/lib/app/platforms-v2.ts`:
   - **Projetos em "A trabalhar" (correção 27/11):** mover uma candidatura para "A trabalhar" cria um trabalho debaixo da sua plataforma (a empresa). A linha da plataforma mostra "N projetos ativos" (`activeProjectsMeta`), o painel lista cada trabalho com o estado em `Chip` e "da tua candidatura" / "da candidatura: {título}" (`fromApplicationMeta`), e o aviso do movimento diz "Adicionado a {plataforma} em Dinheiro" com a ação secundária **Ver** (`workingToastTarget` → `/finance?tab=platforms&platform=…`, ou `__none` sem empresa; sem acesso ao Dinheiro, fica o aviso normal sem "Ver"). Desfazer continua a ser a ação principal.
   - **Barra:** `caption` "N plataformas · horas de {mês}: X h" + secundário "Registar horas" (Registar; no telemóvel passa para o ⋯) + ⋯ (Adicionar plataforma, Importar horas CSV). **Só o mês corrente** (decisão 27/11: o histórico vive em Movimentos e no Relatório anual; um seletor de mês aqui duplicava Movimentos).
@@ -1262,10 +1287,10 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
   - **Importar horas** (`hours-import.tsx`): `FileDrop` → primeiras linhas como vão ficar e quantas ficam de fora → "Importar N". `importableSessions` aplica a regra das horas (hoje ou antes, até 10 anos) e tira as repetidas no ficheiro; `countExistingSessions` diz quantas já existiam. O servidor (`importSessions`, também no v1) volta a aplicar tudo: mesma plataforma (`platformKey`), dia e duração = a mesma sessão (`sessionDupKey`/`dedupeSessions`), por isso importar a mesma folha duas vezes não duplica as horas (QA I3).
   - **Inquérito da semana** (piloto, `pulse-dialog.tsx`): uma linha "N perguntas sobre esta semana" que abre um diálogo com uma plataforma por passo (Seguinte → Enviar). Cada passo tem "Não uso esta plataforma" (salta e nada fica gravado para ela); Enviar manda só as respondidas, numa só chamada e numa transação (`savePulseBatch`), e pede pelo menos uma. A semana é a semana local da conta (`pulseWeek(now, timeZone)`), por isso "até domingo" é o domingo da pessoa (QA I2, M2, M3). O primário fica indisponível com o motivo à vista até as duas perguntas do passo terem resposta (nada de "Enviar" cinzento com ar de primário). Depois: "Respondido esta semana" → resultados só em totais e só a partir de 5 respostas. O texto diz isso e não promete anonimato: as respostas ficam ligadas à conta na base de dados, só a exibição é agregada.
   - **Vazio:** sem plataformas → `EmptyState` com "Adicionar plataforma" e o cabeçalho sem primário.
-- **`V2_SCREENS.money = true`** (APP-528): Dinheiro v2 completo; `/platforms` e `/work` redirecionam contas v2 para `?tab=platforms`. As páginas v1 (`FinanceSection`, `PlatformsSection`, `WorkBoard`) ficam só para o v1.
+- **Rotas antigas:** `/platforms` e `/work` redirecionam para `?tab=platforms` (§7.8).
 - Nota de rodapé "Isto é um registo pessoal…" só no Resumo, em `caption`.
 
-**Perfil** · `v2/screens/profile/` · APP-529/530 (`V2_SCREENS.profile = true` desde o APP-530, com os CVs; `/cv` → `/profile#cvs` e `/cv-check` → `/profile?check=1` para contas v2)
+**Perfil** · `v2/screens/profile/` · APP-529/530 (com os CVs; `/cv` → `/profile#cvs` e `/cv-check` → `/profile?check=1`)
 - `ProfileScreen(props: ProfileScreenProps)`: dados de `loadProfile(account.id)` (os mesmos do v1) mais `cvChecksLeft`, `hasProfileCv`, `humanReviewHref` (Pro+ com o Plus ligado, ou um crédito de revisão: a mesma regra da página da Revisão humana) e `openCheck` (`?check=1`). Textos em `PROFILE_V2_COPY` (`src/lib/app/copy-profile-v2.ts`); rótulos dos campos em `PROFILE_COPY` e do CV check em `CVCHECK_COPY`.
 - **Cabeçalho sem moldura:** `PageHeader` com `leading` = avatar de 64 px (iniciais por grafema, `initials` do shell, fundo neutro em gradiente suave), título = nome (ou a parte local do e-mail), descrição = título profissional (ou a 1.ª função alvo) · país · línguas ("PT, EN"); sem nada, "Junta o que fazes e onde vives…". Secundário "Editar perfil" (no ⋯ abaixo de 900 px) e ⋯ "Importar do CV". **Sem primário na página**: os primários vivem nas camadas (Guardar no editor, Verificar no CV check).
 - **Completude como ação:** uma `List` com uma `Row`: `ProgressRing`, "Perfil 88% completo", meta com o passo em falta e porquê ("Faltam as funções que procuras · são a base das vagas para ti"), ação "Completar" que abre o editor nesse campo (`nextProfileStep(data, paid)` em `src/lib/app/profile-v2.ts`: o passo mais pesado que o plano pode editar, com os mesmos pesos de `completeness()`; testado). Escondida a 100 %. No Grátis, se só faltam passos do Pro, a linha diz "faz parte do Pro" com cadeado e abre o `useUpgrade()`; e há uma linha de convite ("O perfil completo faz parte do Pro"), o único caminho de upsell da página.
@@ -1290,7 +1315,7 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 - **Outras regras:** `?edit=` com uma secção desconhecida é ignorado e limpo; uma camada aberta por ligação direta (`?edit=`, `?check=1`) devolve o foco ao seu gatilho ("Editar perfil", linha do CV check) ao fechar; com alterações por guardar, recarregar ou fechar o separador pergunta (`beforeunload`); uma experiência não pode começar depois do mês atual (fuso da conta). No Grátis há um só convite ao Pro na página: com só passos do Pro em falta, a linha de completude diz "faz parte do Pro" sem ação própria e o convite é a linha de convite. O resultado do CV check é anunciado por uma região viva sempre montada no diálogo.
 - **Limite mensal do CV check (Grátis, v1 e v2):** `runCvCheck` reserva a verificação de forma atómica antes de correr (`reserveCvCheck` em `src/lib/app/cv-check-quota.ts`: um `UPDATE … WHERE cvChecksUsed < 3`, ou "começa o mês a 1"), e devolve-a (`releaseCvCheck`) só se a verificação não correu (ficheiro ilegível). Dois pedidos em paralelo nunca passam as 3 (teste de integração).
 - **Importar do CV** (`import-cv-dialog.tsx`, mantido do v1): `FileDrop` → "Confirma o que encontrámos" → "Guardar no meu perfil" (`readCvForProfile`, `applyProfileDraft`).
-- **Ferramentas:** com Dinheiro pronto, as páginas das ferramentas mostram "← Dinheiro". Desde o APP-532 B cada ferramenta em v2 desenha o seu próprio cabeçalho com o `back`; o shell só o põe nas que ainda estiverem em v1 (`moneyToolKey`).
+- **Ferramentas:** cada ferramenta desenha o seu próprio cabeçalho com o `back` "← Dinheiro" (APP-532 B).
 
 #### Plano · `v2/screens/billing/billing-screen.tsx` · APP-531
 
@@ -1338,9 +1363,9 @@ Cada destino tem a sua pasta em `src/components/app/v2/screens/<destino>/`. Os e
 
 #### Ferramentas do Dinheiro · `v2/screens/money-tools/` · APP-532 B
 
-Seis páginas (`V2_PAGES.vault | report | year | calculator | payouts | statement`), com os mesmos dados e as mesmas ações do v1; textos novos em `copy-tools-v2.ts`.
+Seis páginas (Cofre, Relatório, O teu ano, Calculadora, Formas de receber, Conferência mensal), com as ações partilhadas de `src/app/actions`; textos novos em `copy-tools-v2.ts`.
 
-- **Moldura comum (`ToolPage`):** `PageHeader` com `back` "← Dinheiro" (o shell deixa de pôr o seu `BackLink` quando a página já está em v2: `moneyToolKey` + `pageReady`). Uma ferramenta paga no Grátis mostra um só estado vazio com o convite (`useUpgrade`, R4); a Conferência mensal deixa de saltar para Dinheiro no Grátis.
+- **Moldura comum (`ToolPage`):** `PageHeader` com `back` "← Dinheiro" (desenhado pela própria página). Uma ferramenta paga no Grátis mostra um só estado vazio com o convite (`useUpgrade`, R4); a Conferência mensal deixa de saltar para Dinheiro no Grátis.
 - **Cofre de impostos:** "Este mês" e "Este ano" lado a lado (`.v2-tools-pair`, ≥ 900 px) em `Panel` com `.v2-kv`; pagamentos do mês em `List`; conjuntos em `List` com ⋯ (Usar este, Editar, Apagar). Editar num `Dialog` (país em `Select`, percentagens lidas com `parseMoneyInput`). Apagar tem Desfazer real: o `deleteTaxProfile` devolve um código assinado (só para esta conta, 15 min) e `restoreTaxProfile(código)` recria o mesmo conjunto (mesmo id e data); volta ativo só se o ativo atual ainda for o que o apagar escolheu automaticamente, senão volta inativo e o aviso diz "Reposto como inativo". As linhas somam no máximo 100% (`taxTotalError`, no editor com o total ao vivo e no servidor); cada erro fica no seu campo (nome, nome da linha, percentagem, total) e o servidor devolve os caminhos recusados. Um primário: no cabeçalho enquanto há conjuntos; no estado vazio quando não há.
 - **Relatório anual:** anos como `PageTabs` (`?y=`), 4 números em `StatStrip`, "Por plataforma" (o total do ano é o valor principal, à direita; o €/h partilhado do APP-524 e as horas vão na meta: "39,63 € por hora real · 28 h") e "Por mês" com `BarChart` (≥ 2 meses com dados) e só os meses com rendimento. Primário "Descarregar PDF"; CSV e "O teu ano" no ⋯. Os números vêm do mesmo `loadAnnualReport` e do mesmo formatador do v1, CSV e PDF. A nota final diz a mesma regra do APP-524 ("ao câmbio do dia em que registaste cada ganho"), também no v1 e no PDF; percentagens sempre com `fmtPercent` ("40,5%"), nunca um número cru seguido de "%".
 - **O teu ano:** o cartão gerado + `Panel` com a `Checkbox` "Mostrar os meus ganhos" (desligada por omissão), primário Descarregar e Partilhar secundário.
@@ -1350,7 +1375,7 @@ Seis páginas (`V2_PAGES.vault | report | year | calculator | payouts | statemen
 
 #### Páginas restantes · APP-532 C
 
-Cinco páginas (`V2_PAGES.interview | scamCheck | humanReview | academy | matchFeedback`), com os mesmos dados e as mesmas ações do v1; textos novos em `copy-pages-c-v2.ts` (paridade testada). Nenhum texto promete prazos ou e-mails: "avisamos-te no sino" é o que o código faz (`notify()`).
+Cinco páginas (Treino de entrevista, Verificar proposta, Revisão humana, Academy, Feedback de uma sugestão), com as ações partilhadas de `src/app/actions`; textos novos em `copy-pages-c-v2.ts` (paridade testada). Nenhum texto promete prazos ou e-mails: "avisamos-te no sino" é o que o código faz (`notify()`).
 
 - **Treino de entrevista** (`v2/screens/interview/`): "Novo treino" num `Panel` com a quota da semana na primeira linha (visível em todas as larguras; origem em `Select`: "Escrever a vaga" ou uma candidatura; título, empresa e anúncio), meta da secção com o que resta da semana; "Começar" com `disabledReason` (sem treinos ou sem título, `startBlock`). Lista dos treinos em `List` com `Chip` do estado. A sessão: respostas em `Field` + `Textarea` (erro junto à primeira se estiverem todas vazias), "Enviar para feedback" com `loadingLabel`; na fila ou falhado, `EmptyState`; com feedback, uma `Section` por pergunta com a pontuação em `Chip` e um `Panel` (a resposta, o que funciona, o que mudar e a resposta mais forte com borda brand à esquerda). Grátis ou só leitura: um `EmptyState` com o convite (`useUpgrade`).
 - **Verificar proposta** (`v2/screens/scam-check/`): o mesmo `checkOffer` no browser (nada é enviado). `?job=<slug>` (⋯ do painel da vaga) cola o anúncio dessa vaga e corre a verificação uma vez; um slug inválido ou de uma vaga fechada mostra "Esta vaga já não está disponível; cola o anúncio para verificar." A região viva só anuncia um resumo curto (`scamSummary`: "Risco baixo · 2 avisos"); "Limpar" devolve o foco ao campo. Resultado com o nível no título da secção, sinais numa lista com `Chip` de gravidade.
@@ -1360,7 +1385,7 @@ Cinco páginas (`V2_PAGES.interview | scamCheck | humanReview | academy | matchF
 
 #### Onboarding · `v2/screens/onboarding/onboarding-screen.tsx` · APP-533
 
-`V2_PAGES.onboarding`. Os mesmos 5 passos, perguntas e ações do v1 (`readCvForProfile`, `applyProfileDraft`, `saveProfileSection`, `setOnboardingStep`, `firstMatches`), dentro de um `FlowShell`; textos novos em `copy-onboarding-v2.ts`, regras puras em `src/lib/app/onboarding-v2.ts` (testadas).
+O wizard do perfil (ações `saveWizardAnswers`, `setWizardProgress`, `wizardResult`, `setOnboardingStep`), dentro de um `FlowShell`; textos novos em `copy-onboarding-v2.ts`, regras puras em `src/lib/app/onboarding-v2.ts` (testadas).
 
 - **Uma pergunta por ecrã** com "Passo N de 5 · nome" em `meta`, título com foco ao mudar de passo e a frase de apoio.
 - **Passo 1 (CV):** `FileDrop` (PDF/Word, 5 MB). O primário "Ler o meu CV" tem `disabledReason` "Escolhe primeiro o teu CV." até haver ficheiro; "Preencho à mão" é ghost na barra.
@@ -1402,11 +1427,10 @@ O wizard do APP-544 passa a ser um **grafo declarativo**: secções → passos, 
 - **Campos:** `Field` + `Input` da biblioteca com o `autocomplete` certo (`email`, `current-password`, `new-password`, `name`); o e-mail com teclado de e-mail, sem maiúscula nem correção automática. **Colar nunca é bloqueado** (nenhum `onPaste`/`onCopy`/filtro de teclas; um teste garante). A password tem o botão "Mostrar password" (`aria-pressed`). Não há campos de código (`one-time-code`) nestas páginas.
 - **Erros:** os formulários são `noValidate` e verificam no envio com `validateAuth` (`src/lib/app/auth-v2.ts`, as mesmas regras do servidor; um teste compara a regra da password com `academy/crypto`). Com problemas nada é enviado: cada campo mostra a sua mensagem e um **resumo** no topo do formulário (uma secção com título, sem `role="alert"`: o foco basta e não há anúncio a dobrar) recebe o foco, com uma linha por campo ("E-mail: Preenche este campo.") que leva ao campo. Um erro do servidor vai para o mesmo resumo e, quando é de um campo (`serverErrorField`), também para o campo; "E-mail ou password errados" nunca aponta um campo (não revela se a conta existe). Editar um campo limpa a sua mensagem.
 - **Primário** com `loading` (spinner, sem duplo envio). Entrar com Google/Apple (quando ligados no servidor) são botões secundários abaixo de um separador "ou".
-- **Criar conta:** a introdução diz para que serve a conta, sem preços nem Pro. Com as adesões suspensas, uma frase e a ligação para entrar. O campo-armadilha (`website`) do v1 mantém-se.
+- **Criar conta:** a introdução diz para que serve a conta, sem preços nem Pro. Com as adesões suspensas, uma frase e a ligação para entrar. O campo-armadilha (`website`) mantém-se.
 - **Entrar:** o browser só pede o e-mail preenchido e com "@" (nunca mais exigente do que o servidor, que responde "E-mail ou password errados"); um erro do regresso do Google/Apple aparece no mesmo resumo.
 - **Nova password:** o link é verificado ao abrir (só leitura, `src/lib/app/reset-token.ts`, as mesmas condições de `appReset`); expirado ou usado mostra logo "Este link já não funciona" com "Pedir novo link".
 - **Confirmar e-mail:** ícone + título + frase (o ícone nunca é o único sinal) e um primário; a aba diz "Confirmar e-mail".
-- **Ligar:** `V2_PAGES.auth`.
 
 ## 8. Acrescentar um componente
 

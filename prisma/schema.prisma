@@ -190,6 +190,25 @@ model PageHit {
   @@unique([day, path, locale, source, country])
 }
 
+/// Conversions per landing-page type and day (SEO-01): aggregate counts only, read from the session cookie sj_land.
+model LandingConversion {
+  id          String   @id @default(cuid())
+  day         DateTime @db.Date
+  landingType String   @db.VarChar(16)
+  source      String   @db.VarChar(8)
+  event       String   @db.VarChar(16)
+  count       Int      @default(0)
+
+  @@unique([day, landingType, source, event])
+}
+
+/// Monthly AI training pay report (SEO-31): one immutable snapshot per month ("YYYY-MM"); `data` is PayReportData (lib/pay-report.ts).
+model PayReport {
+  month     String   @id @db.VarChar(7)
+  data      Json
+  createdAt DateTime @default(now())
+}
+
 enum NewsletterStatus {
   DRAFT
   READY

@@ -7,6 +7,7 @@ import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { registerApply, type Applicant } from "@/lib/tech-jobs/apply";
 import { absoluteUrl } from "@/lib/site";
 import { variantList } from "@/lib/tech-jobs/clones";
+import { countLandingConversion } from "@/lib/landing-conversion";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const target = state.showLimit
     ? absoluteUrl(`${worldPath(locale, job.slug)}?limit=${who.kind}`)
     : variantTarget(job.variants, req.nextUrl.searchParams.get("v")) ?? (job.applyUrl || job.url);
+  // SEO-01: a click that really opens the posting counts once for the landing type of this visit (not the limit screen).
+  if (!state.showLimit) await countLandingConversion(req.cookies, "apply_world");
   const res = NextResponse.redirect(target, 302);
   res.headers.set("Cache-Control", "no-store");
   res.headers.set("X-Robots-Tag", "noindex");

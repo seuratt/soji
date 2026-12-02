@@ -4,7 +4,6 @@ import type { Prisma } from "@prisma/client";
 import { appDb } from "@/lib/app/db";
 import { accountTransaction } from "@/lib/app/account-transaction";
 import { getAppSettings, type AppSettings } from "@/lib/app/settings";
-import { uiQueryFromPath, uiVersion } from "@/lib/app/ui-version";
 import { gameQueryFromPath, gamificationOn } from "./gate";
 import {
   addDays,
@@ -75,13 +74,13 @@ const tzOf = (a: Account) => a.timezone || "Europe/Lisbon";
 /** AppSetting read once per request (layout, page and bell share it). */
 export const appSettingsCached = cache(getAppSettings);
 
-/** The switch for this request: v2 UI + `gamification` on/preview (dev `?game=` override). Not the person's choice. */
+/** The switch for this request: `gamification` on/preview (dev `?game=` override). Not the person's choice. */
 export async function gameSwitchOn(account: { email?: string | null } | null, settings?: AppSettings): Promise<boolean> {
   if (!account) return false;
   const s = settings ?? (await appSettingsCached());
   if (s.gamification === "off" && process.env.NODE_ENV !== "development") return false;
+  // Since APP-539 v2 is the only App UI, so only the game switch (and the dev `?game=` override) decides.
   const path = (await headers()).get("x-app-path");
-  if (uiVersion(s, account, { query: uiQueryFromPath(path) }) !== "v2") return false;
   return gamificationOn(s, account, { query: gameQueryFromPath(path) });
 }
 

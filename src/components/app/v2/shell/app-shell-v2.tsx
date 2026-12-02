@@ -1,6 +1,5 @@
 "use client";
 
-import { screenReady, type V2Ready } from "@/lib/app/v2-screens";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -85,13 +84,6 @@ export type AppShellV2Props = {
   /** APP-536: first-visit tips the account already saw (AcademyLearner.uiTips) and a hashed key for the browser counters. */
   tips?: { seen: string[]; accountKey: string } | null;
   signOut: () => Promise<void>;
-  /**
-   * v1 section tabs over v1 page content. Shown only while the current destination's v2 screen is not live
-   * (`ready`, from `V2_SCREENS`, APP-512): a v2 screen brings its own PageHeader/PageTabs and never shows them.
-   */
-  sectionNav?: React.ReactNode;
-  /** Destinations whose v2 screen is live (`V2_SCREENS`, with the development `?v2ready=` override). */
-  ready?: V2Ready;
   /** APP-554: the game is on for this account and not hidden → flame + XP in the top bar, Progresso in the sidebar. */
   game?: GameBarData | null;
   children: React.ReactNode;
@@ -200,7 +192,7 @@ function useJobsNewCount(enabled: boolean, locale: string): number {
   return n;
 }
 
-function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], upgrade, signOut, sectionNav, ready, game, children }: AppShellV2Props) {
+function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], upgrade, signOut, game, children }: AppShellV2Props) {
   const c = SHELL_COPY[appLocale(locale)];
   const pathname = usePathname() ?? "";
   const shellRef = React.useRef<HTMLDivElement>(null);
@@ -347,7 +339,6 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
           </header>
           <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main" data-nav-pending={navPending?.intent} aria-busy={navPending ? true : undefined} aria-label={pendingPage ? c.top.loadingTo.replace("{d}", title || c.top.loading) : undefined}>
             <div key={pathname} className="v2-page v2-view-in" inert={navPending?.intent === "page" || undefined}>
-              {!screenReady(active, ready) && sectionNav}
               {children}
             </div>
             <NavPendingOverlay pending={navPending} base={base} label={c.top.loading} />

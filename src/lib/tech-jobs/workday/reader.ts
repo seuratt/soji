@@ -231,6 +231,14 @@ const isRemote = (remoteType: string, locations: string[]) => {
 };
 
 /** "Centene Management Company LLC" → "Centene Management Company". */
+/**
+ * A Workday organisation name without a leading US tax id (EIN, exactly "NN-NNNNNNN"), optionally followed by the separator
+ * the tenant uses: "94-1687665 Bank of America, National Association", "13-5674085 - Merrill Lynch". APP-553 L3, round 2 N3:
+ * nothing else is cut, so names that start with digits stay whole ("3M Company", "C3 AI", "2U Inc", "3D Systems", "1Password",
+ * "37signals", "7-Eleven", "23andMe"). scripts/world-clean-company.ts repairs rows stored before.
+ */
+export const stripOrgCode = (org: string) => org.replace(/^\d{2}-\d{7}(?!\d)\s*(?:[-–:|]\s*)?(?=\S)/, "").trim();
+
 export function cleanCompany(name: string, tenant: string): string {
   const n = name.replace(/[,.]?\s+(LLC|L\.L\.C\.|Inc\.?|Incorporated|Corp\.?|Corporation|Ltd\.?|Limited|PLC|plc|GmbH|AG|S\.A\.|SA|B\.V\.|BV|LP|L\.P\.|Co\.)$/i, "").trim();
   return n || tenant.replace(/^./, (c) => c.toUpperCase());
@@ -256,7 +264,7 @@ export async function readDetail(s: WorkdaySite, path: string, fetch: Fetch): Pr
     kind: "open",
     role: {
       externalId: `workday:${s.tenant.toLowerCase()}:${reqId}`.slice(0, 191),
-      company: WORKDAY_NAMES[s.tenant.toLowerCase()] ?? cleanCompany(org.replace(/^[A-Z0-9]*\d[A-Z0-9]*\s+/, ""), s.tenant),
+      company: WORKDAY_NAMES[s.tenant.toLowerCase()] ?? cleanCompany(stripOrgCode(org), s.tenant),
       title: str(i.title),
       location: locations.length <= 1 ? locations[0] ?? "Remote" : `${locations[0]} +${locations.length - 1}`,
       locations,

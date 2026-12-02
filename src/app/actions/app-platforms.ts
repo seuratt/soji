@@ -63,13 +63,6 @@ export async function savePlatform(input: PlatformInput): Promise<PlatResult> {
   return ok({ id: row.id });
 }
 
-export async function deletePlatform(id: string): Promise<PlatResult> {
-  const a = await guard("finance");
-  if (typeof a === "string") return { ok: false, error: a };
-  const r = await appDb().proPlatform.deleteMany({ where: { id, accountId: a.id } });
-  return r.count ? ok() : { ok: false, error: "not_found" };
-}
-
 const sessionSchema = z.object({ platform: z.string().trim().min(1).max(80), date: z.string().refine(isDate), hours: z.string().max(20), note: z.string().trim().max(300).optional().nullable(), workId: z.string().max(191).optional().nullable() });
 
 export async function logSession(input: z.input<typeof sessionSchema>): Promise<PlatResult> {

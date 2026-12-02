@@ -4,16 +4,12 @@ import { notFound, redirect } from "next/navigation";
 import { ThemeProvider } from "next-themes";
 import { setRequestLocale } from "next-intl/server";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Toaster } from "@/components/ui/sonner";
 import { requireApp } from "@/lib/app/gate";
-import { appLocale, appPath } from "@/lib/app/copy";
+import { appLocale } from "@/lib/app/copy";
+import { englishAppPath } from "@/lib/app/v2-redirects";
+import { headers } from "next/headers";
 import { routing } from "@/i18n/routing";
 import { PwaRegister } from "@/components/app/pwa";
-import { headers } from "next/headers";
-import { getAppSettings } from "@/lib/app/settings";
-import { uiQueryFromPath, uiVersion } from "@/lib/app/ui-version";
-import { getLearner } from "@/lib/academy/session";
-import { UiVersionProvider } from "@/components/app/v2/ui-version-context";
 import { ToasterV2 } from "@/components/app/v2/ui/toast";
 import "../../app.css";
 
@@ -44,21 +40,17 @@ export default async function AppRootLayout({ children, params }: { children: Re
   const { locale } = await params;
   if (!(routing.locales as readonly string[]).includes(locale)) notFound();
   await requireApp(locale);
-  // The app exists in EN/PT/ES only: other site languages go to the English app.
-  if (appLocale(locale) !== locale) redirect(appPath("en"));
+  // The app exists in EN/PT/ES only: other site languages go to the same page of the English app (APP-539 QA M2).
+  if (appLocale(locale) !== locale) redirect(englishAppPath((await headers()).get("x-app-path")));
   setRequestLocale(locale);
-  // APP-500: v1 or v2 once per request. The session is only read in "preview" (the only mode that depends on who is signed in).
-  const settings = await getAppSettings();
-  const account = settings.uiV2 === "preview" ? await getLearner().catch(() => null) : null;
-  const ui = uiVersion(settings, account, { query: uiQueryFromPath((await headers()).get("x-app-path")) });
 
   return (
     <html lang={locale} className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
-      <body className="soji-app min-h-full" data-ui={ui === "v2" ? "v2" : undefined}>
+      {/* `data-ui="v2"` scopes every App style (app-v2.css). Since APP-539 v2 is the only UI, so it is always set. */}
+      <body className="soji-app min-h-full" data-ui="v2">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <UiVersionProvider value={ui}><TooltipProvider>{children}</TooltipProvider></UiVersionProvider>
-          <Toaster richColors closeButton />
-          {ui === "v2" && <ToasterV2 />}
+          <TooltipProvider>{children}</TooltipProvider>
+          <ToasterV2 />
           <PwaRegister />
         </ThemeProvider>
       </body>

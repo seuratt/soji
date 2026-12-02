@@ -10,11 +10,17 @@ import { formatDate } from "@/lib/utils";
 import { absoluteUrl } from "@/lib/site";
 import { jobValidThrough, jsonLdString, localizedPath } from "@/lib/seo";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
-import { countryList, countryNames, descriptionHtml, getTechJob, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
-import { toBlocks } from "@/lib/tech-jobs/text";
+import { countryList, countryNames, descriptionHtml, getTechJob, MIN_INDEX_WORDS, summaryOf } from "@/lib/tech-jobs/queries";
+import { placeOnly, toBlocks } from "@/lib/tech-jobs/text";
+import { worldCopy } from "@/lib/world/copy";
+import { roleMetaDescription } from "@/lib/job-meta";
 import { variantList } from "@/lib/tech-jobs/clones";
 import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { ATS_NAME, techCopy } from "@/lib/tech-jobs/copy";
+import { careersJobExtras } from "@/lib/job-extras/extras";
+import { CanApplyLive } from "@/components/job-extras/can-apply";
+import { TrustBlock } from "@/components/job-extras/trust-block";
+import { JobFaq } from "@/components/job-extras/job-faq";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +51,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const index = locale === "en" && !job.closedAt && job.words >= MIN_INDEX_WORDS;
   return {
     title: `${job.title} · ${job.company}`,
-    description: job.description.slice(0, 155),
+    // SEO-06: built from the card summary, never the raw posting ("About the Role\n\n…").
+    description: roleMetaDescription({ title: job.title, company: job.company, place: placeOnly(job.location).replace(/^Global$/, ""), mode: worldCopy(locale).modes.remote, summary: summaryOf(job.description) }, locale),
     robots: index ? undefined : { index: false, follow: true },
     alternates: { canonical: localizedPath(locale, `${TECH_LIST.slice(1)}/${job.slug}`) },
   };
@@ -88,6 +95,9 @@ export default async function TechJobPage({ params, searchParams }: Props) {
     gate: await proApplyGate(locale),
     job: { ref: techRowSlug(job.slug), title: job.title },
   };
+
+  // Who posted it and the job FAQ (SEO-12/13); the visitor's own country is answered in the browser (SEO-11).
+  const extras = await careersJobExtras({ ...job, ats }, locale);
 
   const jsonLd = {
     "@context": "https://schema.org/",
@@ -135,6 +145,7 @@ export default async function TechJobPage({ params, searchParams }: Props) {
           <section className="mt-8 rounded-2xl border border-line p-5">
             <h2 className="text-sm font-semibold text-text">{c.where}</h2>
             <p className="mt-2 text-sm text-text-muted">{where}</p>
+            <CanApplyLive locale={locale} section="tech" slug={job.slug} />
           </section>
           {variants.length > 1 && (
             <section className="mt-6 rounded-2xl border border-line p-5">
@@ -161,6 +172,8 @@ export default async function TechJobPage({ params, searchParams }: Props) {
           </section>
           <p className="mt-10 text-sm text-text-muted">{c.source(job.company, ats)} <a href={job.url} rel="nofollow noopener" target="_blank" className="underline underline-offset-4 hover:text-text">{job.url.replace(/^https?:\/\//, "").slice(0, 60)}</a></p>
           <p className="mt-2 text-xs text-text-muted">{c.removal}</p>
+          <TrustBlock locale={locale} data={extras.trust} />
+          <JobFaq locale={locale} items={extras.faq} />
         </article>
         <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
           <div className="mb-5"><ProCard c={c} href={prefixed(locale, "/pro?src=tech-job")} /></div>

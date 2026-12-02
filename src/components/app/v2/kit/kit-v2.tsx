@@ -1,6 +1,5 @@
 "use client";
 
-import { useUiVersion } from "../ui-version-context";
 import { ButtonsDemo } from "./buttons-demo";
 import { ControlsDemo } from "./controls-demo";
 import { EmptyDemo } from "./empty-demo";
@@ -24,11 +23,8 @@ const PARTS = [
 /**
  * The v2 component kit (APP-510): every v2 primitive in one page, the counterpart of the prototype's "Sistema" page.
  * Each section names its section of docs/design-system/SOJI_APP_UI.md (the .md is not served, so the path is text).
- * Shown instead of the v1 kit when the account (or `?ui=v2` in development) is on v2; the v1 kit stays as `children`.
  */
-export function KitSwitch({ children }: { children: React.ReactNode }) {
-  const ui = useUiVersion();
-  if (ui !== "v2") return <>{children}</>;
+export function KitV2() {
   return (
     <div className="v2-kit">
       <header className="v2-kit-head">

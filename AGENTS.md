@@ -18,5 +18,5 @@ Any change, new feature or improvement in the SOJI App (`/[locale]/app`) uses **
 # SOJI App (subscription, `/[locale]/app`)
 Work on the SOJI App is tracked as tickets. Before touching anything under `src/app/(app)`, `src/lib/app` or `src/components/app`, read
 `/Users/pedroserra/Documents/Projects/Candidaturas em Bulk/Estrategia Social/soji-app/README.md` (protocol), then `HANDOFF.md` and the ticket you pick.
-Spec: `Candidaturas em Bulk/Estrategia Social/ESPECIFICACAO_SOJI_APP_SUBSCRICAO_2026-11-10.md`. Design: `docs/design-system/SOJI_APP_UI.md` (v2 library, mandatory); `APP_DESIGN_SYSTEM.md` is the old v1 system.
+Spec: `Candidaturas em Bulk/Estrategia Social/ESPECIFICACAO_SOJI_APP_SUBSCRICAO_2026-11-10.md`. Design: `docs/design-system/SOJI_APP_UI.md` (v2 library, mandatory); `APP_DESIGN_SYSTEM.md` is the short overview of the same v2 system (v1 removed in APP-539).
 Log every session in the ticket's "Registo de trabalho" and update BOARD.md + HANDOFF.md.

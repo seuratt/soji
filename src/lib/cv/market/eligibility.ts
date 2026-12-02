@@ -1,4 +1,4 @@
-import { countryCode } from "@/lib/location";
+import { CANONICAL_CODE, canonicalCode, countryCode } from "@/lib/location";
 import type { MarketJob } from "./types";
 
 const codes = (s: string) => s.split(" ");
@@ -64,6 +64,9 @@ const REGIONS: Record<string, string[]> = {
 /** Cities as they appear in ATS location fields (a remote role "in Lisbon" is hired in Portugal). */
 const CITIES: Record<string, string> = {
   ...cityMap("PT", "lisbon, lisboa, porto, braga, coimbra, faro"),
+  // APP-553 QA I12: Brazilian cities that start with a Portuguese city's name ("Porto Alegre" read as Porto, PT). The longest
+  // phrase wins in scanPlaces, so these take precedence over "porto".
+  ...cityMap("BR", "porto alegre, porto velho, porto seguro"),
   ...cityMap("ES", "madrid, barcelona, valencia, seville, sevilla, malaga, bilbao"),
   ...cityMap("DE", "berlin, munich, hamburg, frankfurt, cologne, stuttgart, dusseldorf"),
   ...cityMap("GB", "london, manchester, edinburgh, bristol, glasgow, leeds, belfast, cardiff"),
@@ -138,7 +141,8 @@ function allCodes(): string[] {
     for (const b of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
       try {
         const n = dn.of(a + b);
-        if (n && n !== a + b) out.push(a + b);
+        // Old codes (FX, SU, YU…) share a name with the current one and must never be emitted (QA FINAL_2 F-1).
+        if (n && n !== a + b && !CANONICAL_CODE[a + b]) out.push(a + b);
       } catch {
         /* not a region code */
       }
@@ -189,7 +193,8 @@ function lookup(phrase: string, slice: string[], totalWords: number): string[] |
   if (slice.length === 1 && AMBIGUOUS_WORDS.has(phrase)) return undefined;
   if (slice.length === 1 && /^[A-Z]{2}$/.test(slice[0])) {
     if (AMBIGUOUS_CODES.has(slice[0])) return undefined;
-    return allCodes().includes(slice[0]) ? [slice[0]] : undefined;
+    const code = canonicalCode(slice[0]);
+    return allCodes().includes(code) ? [code] : undefined;
   }
   if (US_STATES.has(phrase)) return ["US"];
   const code = nameToCode(phrase) ?? CITIES[phrase];

@@ -75,12 +75,3 @@ export async function setWorkStatus(id: string, status: "ACTIVE" | "PAUSED" | "E
   return done(id);
 }
 
-export async function deleteWork(id: string): Promise<WorkResult> {
-  const a = await guard();
-  if (typeof a === "string") return { ok: false, error: a };
-  const r = await appDb().proWork.deleteMany({ where: { id, accountId: a.id } });
-  if (!r.count) return { ok: false, error: "not_found" };
-  // Incomes stay; they only lose the link.
-  await appDb().finEntry.updateMany({ where: { accountId: a.id, workId: id }, data: { workId: null } });
-  return done();
-}

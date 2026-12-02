@@ -6,8 +6,10 @@ import { techSlug } from "@/lib/tech-jobs/crawl";
 import { areaOf, regionsOf } from "@/lib/tech-jobs/classify";
 import { wordCount } from "@/lib/tech-jobs/text";
 import { summaryOf } from "@/lib/tech-jobs/queries";
+import { roleSignals } from "./signals";
 import { baseTitle, groupClones, mergeGroup, type CloneInput, type Variant } from "@/lib/tech-jobs/clones";
 import { factsForWorldJob } from "./facts";
+import { afterWorldWrite, appFacetsFor } from "./app-facets";
 
 /**
  * Worldwide Jobs storage (analysis ANALISE_WORLDWIDE_JOBS.md; Pedro 2026-11-27: every board we can read, as long as no role is
@@ -30,8 +32,13 @@ export const gunz = (buf: Uint8Array | null | undefined) => {
   return (b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : brotliDecompressSync(b)).toString("utf8");
 };
 
-/** The world database has a 3 GB cap on Hostinger: new roles stop at this size (open ones keep updating), so it never fills up. */
-export const WORLD_DB_LIMIT_BYTES = 2.7 * 1024 ** 3;
+/**
+ * The world database had a 3 GB cap on Hostinger shared hosting: new roles stop at this size (open ones keep updating), so it
+ * never fills up. On the dedicated VPS (2026-11-30, 200 GB disk) WORLD_DB_LIMIT_GB raises it (e.g. 150).
+ */
+/** True when the world database is the dedicated VPS (WORLD_DB_LIMIT_GB set): word search and the VPS indexes are on. */
+export const worldOnVps = () => Number(process.env.WORLD_DB_LIMIT_GB) > 0;
+export const WORLD_DB_LIMIT_BYTES = (Number(process.env.WORLD_DB_LIMIT_GB) > 0 ? Number(process.env.WORLD_DB_LIMIT_GB) : 2.7) * 1024 ** 3;
 let sizeCache: { at: number; bytes: number } | null = null;
 /** True when the world database is near its cap. Measured at most every 10 minutes. */
 export async function worldDbFull(): Promise<boolean> {
@@ -69,7 +76,7 @@ const placesLine = (line: string, fallback: string) => {
 };
 
 export type WorldInput = CloneInput & { source: string; board: string; workMode: WorkMode; salary?: string | null };
-export type StoreOutcome = "added" | "updated" | "same" | "duplicate" | "full";
+export type StoreOutcome = "added" | "updated" | "same" | "duplicate" | "taken" | "full";
 
 type Group = { primary: WorldInput; title: string; countries: string[] | "worldwide"; location: string; postedAt: string | null; variants: Variant[] | null };
 
@@ -86,9 +93,13 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
     await db.worldJob.update({ where: { id: existing.id }, data: { lastSeenAt: now, missCount: 0 } });
     return "same";
   }
+  let takeover: string | null = null;
   if (!existing) {
-    const twin = await db.worldJob.findFirst({ where: { dedupKey, closedAt: null, externalId: { not: p.id } }, select: { id: true } });
-    if (twin) {
+    const twin = await db.worldJob.findFirst({ where: { dedupKey, closedAt: null, externalId: { not: p.id } }, select: { id: true, board: true } });
+    // A role first stored from the Stapply snapshot is taken over by our own reader of the same board: the row (and its page
+    // address) stays, but from now on our fresher read updates and closes it.
+    if (twin && twin.board === "stapply" && p.board !== "stapply") takeover = twin.id;
+    else if (twin) {
       await db.worldJob.update({ where: { id: twin.id }, data: { lastSeenAt: now, missCount: 0 } });
       return "duplicate";
     }
@@ -97,18 +108,33 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
     source: p.source, board: p.board.slice(0, 120), company: p.company.slice(0, 160), title: g.title.slice(0, 300), url: p.url.slice(0, 1000),
     applyUrl: p.applyUrl?.slice(0, 1000) ?? null, location, countries, country: primaryCountry(countries), regions: regionsOf(countries),
     workMode: p.workMode, area: areaOf(g.title), summary: summaryOf(p.description).slice(0, 220), descZ: gz(p.description), words,
-    salary: p.salary?.slice(0, 160) ?? null, variants: g.variants ? (g.variants as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+    salary: p.salary?.slice(0, 160) ?? null,
+    ...roleSignals(p.description, { salary: p.salary, country: primaryCountry(countries), workMode: p.workMode }), variants: g.variants ? (g.variants as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
     techSlug: null, dedupKey, postedAt: g.postedAt ? new Date(g.postedAt) : null, lastSeenAt: now, missCount: 0, closedAt: null,
     // APP-549 · structured facts for the App's matching (APP-547 rules; the board's work mode, offices, salary, visa).
+    // APP-553 · the App's filter facets (kinds, areas, sectors, level, city).
+    ...appFacetsFor({ title: g.title, company: p.company, description: p.description, location, country: primaryCountry(countries), workMode: p.workMode }),
     facts: factsForWorldJob({ title: g.title, location, countries, workMode: p.workMode, salary: p.salary ?? null, description: p.description }) as unknown as Prisma.InputJsonValue,
   };
   if (existing) {
     await db.worldJob.update({ where: { id: existing.id }, data: fields });
+    await afterWorldWrite([existing.id]);
     return "updated";
+  }
+  if (takeover !== null) {
+    try {
+      await db.worldJob.update({ where: { id: takeover }, data: { externalId: p.id, ...fields } });
+      await afterWorldWrite([takeover]);
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return "duplicate";
+      throw e;
+    }
+    return "taken";
   }
   if (await worldDbFull()) return "full";
   try {
-    await db.worldJob.create({ data: { externalId: p.id, slug: techSlug(g.title, p.company, p.id), firstSeenAt: now, ...fields } });
+    const made = await db.worldJob.create({ data: { externalId: p.id, slug: techSlug(g.title, p.company, p.id), firstSeenAt: now, ...fields }, select: { id: true } });
+    await afterWorldWrite([made.id]);
   } catch (e) {
     // Created a moment ago by another lane (same requisition on two sites): it is the same role.
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return "duplicate";
@@ -117,25 +143,30 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
   return "added";
 }
 
-export type WorldBoardResult = { added: number; updated: number; same: number; duplicates: number; closed: number; full: number };
+export type WorldBoardResult = { added: number; updated: number; same: number; duplicates: number; closed: number; full: number; taken?: number };
 
 /**
  * One board read by the Tech & Startups crawl (Greenhouse, Lever, Ashby): its hybrid and on-site roles, grouped and stored;
  * roles of the board missing from 2 successful reads in a row close (like TechJob). Never called for a board that failed.
  */
-export async function syncWorldBoard(board: string, items: WorldInput[], now = new Date()): Promise<WorldBoardResult> {
+export async function syncWorldBoard(board: string, items: WorldInput[], now = new Date(), alsoSeen: string[] = []): Promise<WorldBoardResult> {
   const db = wdb();
-  const res: WorldBoardResult = { added: 0, updated: 0, same: 0, duplicates: 0, closed: 0, full: 0 };
+  const res: WorldBoardResult = { added: 0, updated: 0, same: 0, duplicates: 0, closed: 0, full: 0, taken: 0 };
   const stored = new Set((await db.worldJob.findMany({ where: { board, externalId: { in: items.length ? items.map((i) => i.id) : ["-"] } }, select: { externalId: true } })).map((r) => r.externalId));
   // Copies are grouped per work mode: an on-site and a hybrid posting of one title are different jobs.
   const groups = WORK_MODES.flatMap((m) => groupClones(items.filter((i) => i.workMode === m)).map((g) => mergeGroup(g, stored)));
   for (const g of groups) {
     const out = await storeWorldRole(g, now);
-    if (out === "added") res.added++; else if (out === "updated") res.updated++; else if (out === "same") res.same++; else if (out === "full") res.full++; else res.duplicates++;
+    if (out === "added") res.added++; else if (out === "taken") res.taken = (res.taken ?? 0) + 1; else if (out === "updated") res.updated++; else if (out === "same") res.same++; else if (out === "full") res.full++; else res.duplicates++;
   }
   const absorbed = groups.flatMap((g) => g.absorbed);
   if (absorbed.length) res.closed += (await db.worldJob.updateMany({ where: { board, closedAt: null, externalId: { in: absorbed } }, data: { closedAt: now, missCount: 2 } })).count;
-  const seen = [...groups.map((g) => g.primary.id), ...absorbed];
+  // Roles the reader saw in the board's list but did not read again (we already hold their full ad): seen, not missing.
+  for (let i = 0; i < alsoSeen.length; i += 500) {
+    await db.worldJob.updateMany({ where: { board, closedAt: null, externalId: { in: alsoSeen.slice(i, i + 500) } }, data: { lastSeenAt: now, missCount: 0 } });
+  }
+  res.same += alsoSeen.length;
+  const seen = [...groups.map((g) => g.primary.id), ...absorbed, ...alsoSeen];
   const missing = await db.worldJob.findMany({ where: { board, techSlug: null, closedAt: null, externalId: { notIn: seen.length ? seen : ["-"] } }, select: { id: true, missCount: true } });
   for (const m of missing) {
     const missCount = m.missCount + 1;

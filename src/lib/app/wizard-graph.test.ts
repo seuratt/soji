@@ -182,3 +182,10 @@ describe("APP-546 · screens per persona (target ≤ 20)", () => {
     expect(STEP_IDS.filter((id) => !seen.has(id))).toEqual([]);
   });
 });
+
+describe("APP-553 round 3 · the visa invite opens the workAuth step directly", () => {
+  it("?step=workAuth opens it before the progress reaches it; other steps still resume", () => {
+    expect(initialStep("?step=workAuth", null, none)).toBe("workAuth");
+    expect(initialStep("?step=pay", null, none)).toBe("cv");
+  });
+});

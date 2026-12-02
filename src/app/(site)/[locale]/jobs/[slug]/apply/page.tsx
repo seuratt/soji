@@ -5,7 +5,7 @@ import { Container } from "@/components/container";
 import { ApplyForm } from "@/components/apply-form";
 import { Link } from "@/i18n/navigation";
 import { getJobBySlug, isJobOpen } from "@/lib/jobs";
-import { localizedPath, localizedUrl, pageAlternates } from "@/lib/seo";
+import { indexAlternates, localizedPath, localizedUrl } from "@/lib/seo";
 import { describeLocation } from "@/lib/location";
 import { formatSalary } from "@/lib/utils";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
@@ -29,7 +29,7 @@ export async function generateMetadata({
   const t = await getTranslations({ locale, namespace: "applyForm" });
   return {
     title: t("title", { title: job.translation?.title ?? "" }),
-    alternates: pageAlternates(locale, `jobs/${slug}/apply`),
+    alternates: indexAlternates(locale, `jobs/${slug}/apply`, false),
     robots: { index: false, follow: true },
   };
 }

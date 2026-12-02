@@ -6,8 +6,7 @@ import { jobPrepState } from "@/app/actions/app-job-prep";
 export type JobPrepState = NonNullable<Awaited<ReturnType<typeof jobPrepState>>>;
 
 /**
- * Loads and keeps the AI preparation state of one role; polls every 4 s while it is being prepared. Shared by the v1 job
- * panel (`job-prep.tsx` re-exports it) and the v2 panel (APP-517), so both read the same state the same way.
+ * Loads and keeps the AI preparation state of one role; polls every 4 s while it is being prepared (job panel, APP-517).
  * `state` is `undefined` while loading and `null` when the server returned nothing (signed out, bad ref).
  * With `{ manual: true, seed }` the hook does not fetch on its own: the caller passes the first state (the v2 panel gets it
  * in the same server call as the job detail) and the hook still polls while it is being prepared.

@@ -6,6 +6,7 @@ import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { EligibilityIcon } from "../ui/eligibility-icon";
 import { FitScore } from "../ui/fit-score";
+import { VisaTag } from "../ui/visa-tag";
 import { List } from "../ui/list";
 import { Panel } from "../ui/panel";
 import { Row, RowIcon, type RowForce } from "../ui/row";
@@ -204,6 +205,12 @@ export function ListsDemo() {
             <FitScore score={94} text="94 %" label="Compatibilidade 94 %" tip="Compatibilidade muito alta · 94 %" />
             <FitScore score={78} text="78 %" label="Compatibilidade 78 %" tip="Compatibilidade alta · 78 %" />
             <FitScore score={64} text="64 %" label="Compatibilidade 64 %" tip="Compatibilidade média · 64 %" />
+            {/* APP-553 · VisaTag: the 4 visa states (coloured in the panel, quiet in a row). */}
+            <VisaTag state="free" text="Sem visto para ti" label="Visto: Sem visto para ti" />
+            <VisaTag state="sponsors" text="Visto · patrocina" label="Visto: Precisas de visto · patrocina" />
+            <VisaTag state="no" text="Visto · não patrocina" label="Visto: Precisas de visto · não patrocina" />
+            <VisaTag state="unknown" text="Visto · não indicado" label="Visto: Precisas de visto · não indicado" />
+            <VisaTag quiet state="sponsors" text="Visto · patrocina" label="Visto: Precisas de visto · patrocina" />
           </div>
         </Panel>
       </Section>

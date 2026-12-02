@@ -12,6 +12,8 @@ import { mergeCountries } from "@/lib/cv/market/eligibility";
 import { defaultDeps, placeLabel, workdayBaseTitle, type Deps } from "@/lib/tech-jobs/workday/sync";
 import { listHead, listUnits, parseSite, readDetail, readUnit, siteAllowed, type WorkdayRole, type WorkdaySite } from "@/lib/tech-jobs/workday/reader";
 import { WORLD_WORKDAY_SITES } from "@/lib/tech-jobs/workday/world-sites";
+import { roleSignals } from "./signals";
+import { afterWorldWrite, appFacetsFor } from "./app-facets";
 
 /**
  * Workday for Worldwide Jobs: every work mode on every career site found (world-sites.ts), same cycle as the remote reader
@@ -164,6 +166,8 @@ function roleFields(role: WorkdayRole, site: string, title: string, now: Date) {
     source: "workday", board: site.slice(0, 120), company: role.company.slice(0, 160), title: title.slice(0, 300), url: role.url.slice(0, 1000),
     applyUrl: null, location, countries, country: primaryCountry(countries), regions: regionsOf(countries), workMode: mode, area: areaOf(title),
     summary: summaryOf(role.description).slice(0, 220), descZ: gz(role.description), words: wordCount(role.description), salary: null,
+    ...roleSignals(role.description, { country: primaryCountry(countries), workMode: mode }),
+    ...appFacetsFor({ title, company: role.company, description: role.description, location, country: primaryCountry(countries), workMode: mode }),
     techSlug: null, dedupKey: dedupKeyOf(role.company, title, location, mode), postedAt: role.postedAt ? new Date(role.postedAt) : null,
     lastSeenAt: now, missCount: 0, closedAt: null,
   };
@@ -202,6 +206,7 @@ async function addCopy(job: CopyRow, role: WorkdayRole, now: Date) {
     where: { id: job.id },
     data: { title: workdayBaseTitle(job.title, [job.location]).slice(0, 300), variants: variants as unknown as Prisma.InputJsonValue, ...fromVariants(variants), lastSeenAt: now, missCount: 0 },
   });
+  await afterWorldWrite([job.id]);
 }
 
 /** A posting left: its role closes when no other live posting holds it; otherwise only its location leaves the role. */
@@ -215,6 +220,7 @@ async function detach(postingId: string, externalId: string, path: string, now: 
   if (!variants.length) return;
   const main = job.url.endsWith(path) ? { url: variants[0].url.slice(0, 1000) } : {};
   await db.worldJob.update({ where: { id: job.id }, data: { ...main, variants: variants.length > 1 ? (variants as unknown as Prisma.InputJsonValue) : Prisma.DbNull, ...fromVariants(variants) } });
+  await afterWorldWrite([job.id]);
 }
 
 export type DetailOutcome = "added" | "linked" | "copy" | "duplicate" | "remote" | "skipped" | "gone" | "retry" | "full";
@@ -241,7 +247,11 @@ export async function storeWorldPosting(p: { id: string; site: string; path: str
 
   const same = await db.worldJob.findUnique({ where: { externalId: role.externalId }, select: { id: true, closedAt: true } });
   if (same) {
-    if (same.closedAt) await db.worldJob.update({ where: { id: same.id }, data: { ...roleFields(role, p.site, role.title, now), variants: Prisma.DbNull } });
+    if (same.closedAt) {
+      // A reopened role: its postings were purged when it closed.
+      await db.worldJob.update({ where: { id: same.id }, data: { ...roleFields(role, p.site, role.title, now), variants: Prisma.DbNull } });
+      await afterWorldWrite([same.id]);
+    }
     else await db.worldJob.update({ where: { id: same.id }, data: { lastSeenAt: now, missCount: 0 } });
     await link(role.externalId);
     return "linked";
@@ -255,7 +265,8 @@ export async function storeWorldPosting(p: { id: string; site: string; path: str
   // Database near its cap: the posting waits (pending) until there is room (a second database, or roles closing).
   if (await worldDbFull()) return "full";
   try {
-    await db.worldJob.create({ data: { externalId: role.externalId, slug: techSlug(role.title, role.company, role.externalId), firstSeenAt: now, ...fields } });
+    const made = await db.worldJob.create({ data: { externalId: role.externalId, slug: techSlug(role.title, role.company, role.externalId), firstSeenAt: now, ...fields }, select: { id: true } });
+    await afterWorldWrite([made.id]);
   } catch (e) {
     if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
     await link(role.externalId);

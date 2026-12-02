@@ -47,3 +47,12 @@ export function toBlocks(text: string): Block[] {
     return blocks;
   });
 }
+
+/** A remote role's place without the word "Remote" ("Remote - Canada" → "Canada"; a bare "Remote" → "Global"). */
+export const placeOnly = (location: string) => {
+  let s = location.trim();
+  const paren = /^(fully\s+)?remote\s*\(([^)]*)\)$/i.exec(s);
+  if (paren) s = paren[2];
+  s = s.replace(/^(fully\s+)?remote\b\s*[-–—,:/|]*\s*/i, "").replace(/\s*[-–—,/|]\s*remote$/i, "").trim();
+  return s || "Global";
+};

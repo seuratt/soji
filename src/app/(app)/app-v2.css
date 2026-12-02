@@ -675,6 +675,15 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-banner-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--v2-surface); color: var(--v2-brand-text); }
 .soji-app[data-ui="v2"] .v2-banner-icon svg { width: 20px; height: 20px; }
 .soji-app[data-ui="v2"] .v2-banner-body { flex: 1; min-width: 0; }
+/* APP-539 M6: incident notice in the shell (was the v1 TopBanner). */
+.soji-app[data-ui="v2"] .v2-incident { display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 16px; margin-bottom: 24px; border-radius: var(--v2-r-lg); background: var(--v2-brand-soft); color: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-incident[data-tone="warning"] { background: var(--v2-warn-soft); }
+.soji-app[data-ui="v2"] .v2-incident[data-tone="danger"] { background: var(--v2-danger-soft); }
+.soji-app[data-ui="v2"] .v2-incident-icon { flex: none; width: 18px; height: 18px; color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-incident[data-tone="warning"] .v2-incident-icon { color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-incident[data-tone="danger"] .v2-incident-icon { color: var(--v2-danger); }
+.soji-app[data-ui="v2"] .v2-incident-text { flex: 1; min-width: 0; padding: 8px 0; }
+.soji-app[data-ui="v2"] .v2-incident-close { flex: none; min-width: 44px; min-height: 44px; }
 .soji-app[data-ui="v2"] .v2-banner-bar { display: block; height: 6px; margin-top: 8px; border-radius: 6px; background: var(--v2-surface); overflow: hidden; }
 .soji-app[data-ui="v2"] .v2-banner-bar > i { display: block; width: 100%; height: 100%; border-radius: 6px; background: var(--v2-brand); transform-origin: left center; transition: transform var(--v2-dur-base) var(--v2-ease-out); }
 /* APP-529 · ProgressRing: conic ring with the percentage inside (Perfil completeness). Decorative next to its text. */
@@ -829,8 +838,10 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-fit--mid { background: var(--v2-surface-2); color: var(--v2-fg-2); }
 
 /* Narrow-screen utility (< 560 px of App width): hides secondary text such as row action labels and section meta. */
+.soji-app[data-ui="v2"] .v2-only-narrow { display: none; }
 @container app (max-width: 560px) {
   .soji-app[data-ui="v2"] .v2-hide-narrow { display: none !important; }
+  .soji-app[data-ui="v2"] .v2-only-narrow { display: inline; }
   .soji-app[data-ui="v2"] .v2-row-end { --v2-row-hover-w: 44px; }
 }
 
@@ -2359,7 +2370,6 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 
 /* APP-525 · Dinheiro v2: the summary footnote sits apart from the tab content. */
 .soji-app[data-ui="v2"] .v2-money-foot { margin-top: 24px; color: var(--v2-fg-3); }
-.soji-app[data-ui="v2"] .v2-money-back { margin-bottom: 8px; }
 
 /* ===== APP-526 · BarChart (v2/ui/bar-chart.tsx) ===== */
 .soji-app[data-ui="v2"] .v2-bars { display: flex; align-items: stretch; gap: 10px; height: calc(var(--v2-bars-h, 120px) + 22px); margin-top: 14px; padding-top: 22px; box-sizing: content-box; }
@@ -2393,6 +2403,8 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-msum-pace { margin-top: 8px; }
 .soji-app[data-ui="v2"] .v2-msum-nogoal { margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .soji-app[data-ui="v2"] .v2-msum-help { margin-top: 8px; }
+/* APP-539 B1: "Somado em EUR · Mudar moeda" under the Resumo (also under its empty state). */
+.soji-app[data-ui="v2"] .v2-msum-base { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 28px; }
 .soji-app[data-ui="v2"] .v2-msum-rate { color: var(--v2-fg); }
 
 /* ===== APP-527 · Dinheiro › Movimentos ===== */
@@ -3207,3 +3219,68 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   .soji-app[data-ui="v2"] .v2-chest { padding-inline-end: 72px; }
   .soji-app[data-ui="v2"] .v2-missions { padding-bottom: 8px; }
 }
+
+/* ── APP-553 · Filter panel parts (v2/ui/filter-panel.tsx) ─────────────────────────────────────────────────────── */
+.soji-app[data-ui="v2"] .v2-fsec { min-width: 0; border-bottom: 1px solid var(--v2-border); padding-bottom: 8px; }
+.soji-app[data-ui="v2"] .v2-fsec + .v2-fsec { margin-top: 8px; }
+.soji-app[data-ui="v2"] .v2-fsec:last-child { border-bottom: 0; }
+.soji-app[data-ui="v2"] .v2-fsec-h { margin: 0; font: inherit; }
+.soji-app[data-ui="v2"] .v2-fsec-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: var(--v2-r-sm);
+  background: transparent;
+  color: var(--v2-fg);
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  touch-action: manipulation;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-fsec-btn:hover { background: var(--v2-layer-hover); }
+.soji-app[data-ui="v2"] .v2-fsec-btn:focus-visible { box-shadow: 0 0 0 2px var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-fsec-t { flex: 1; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-fsec-n {
+  min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--v2-r-pill);
+  background: var(--v2-brand-soft); color: var(--v2-brand-text); font-size: 12px; line-height: 22px; font-weight: 650; text-align: center;
+}
+.soji-app[data-ui="v2"] .v2-fsec-chev { width: 18px; height: 18px; color: var(--v2-fg-3); transition: transform var(--v2-dur-base) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-fsec:not([data-open]) .v2-fsec-chev { transform: rotate(-90deg); }
+.soji-app[data-ui="v2"] .v2-fsec-b { display: flex; flex-direction: column; gap: 0; padding: 0 0 4px; }
+.soji-app[data-ui="v2"] .v2-fsec-b > * + .v2-fsub { margin-top: 10px; }
+.soji-app[data-ui="v2"] .v2-fsub { margin: 4px 4px 2px; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-fopt { min-width: 0; }
+.soji-app[data-ui="v2"] .v2-fopt > .v2-check-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 2px 4px; border-radius: var(--v2-r-sm); }
+.soji-app[data-ui="v2"] .v2-fopt > .v2-check-row:hover { background: var(--v2-layer-hover); }
+.soji-app[data-ui="v2"] .v2-fopt .v2-check-label { display: flex; align-items: center; flex: 1; min-width: 0; min-height: 40px; }
+.soji-app[data-ui="v2"] .v2-fopt-l { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; color: var(--v2-fg); font-size: 14px; line-height: 20px; }
+.soji-app[data-ui="v2"] .v2-fopt-t { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-fopt-hint { color: var(--v2-fg-3); font-size: 12px; line-height: 16px; }
+.soji-app[data-ui="v2"] .v2-fopt-n { flex-shrink: 0; color: var(--v2-fg-2); font-size: 13px; line-height: 18px; text-align: right; }
+.soji-app[data-ui="v2"] .v2-fopt[data-zero] .v2-fopt-t { color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-fchips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-fchips-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-fchip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 0 8px 0 12px;
+  border: 1px solid var(--v2-border-strong); border-radius: var(--v2-r-pill);
+  background: var(--v2-surface); color: var(--v2-fg); font: inherit; font-size: 13px; line-height: 18px; font-weight: 550;
+  cursor: pointer; outline: none; touch-action: manipulation; position: relative;
+  transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
+}
+.soji-app[data-ui="v2"] .v2-fchip::after { content: ""; position: absolute; inset: -6px 0; }
+.soji-app[data-ui="v2"] .v2-fchip:hover { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-fchip:focus-visible { box-shadow: 0 0 0 2px var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-fchip-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soji-app[data-ui="v2"] .v2-fchip svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--v2-fg-3); }
+.soji-app[data-ui="v2"] .v2-fpay { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; }
+.soji-app[data-ui="v2"] .v2-fpay > * { flex: 1 1 140px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-finvite { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 4px; color: var(--v2-fg-2); font-size: 14px; line-height: 20px; }

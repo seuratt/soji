@@ -164,6 +164,25 @@ export async function runMigrations(): Promise<MigrationResult> {
       () => tableExists("StripeEvent"),
       "CREATE TABLE `StripeEvent` ( `id` VARCHAR(191) NOT NULL, `type` VARCHAR(191) NOT NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
     );
+    // SEO-01: conversions per landing-page type (aggregate daily counts, no person).
+    await step(
+      "LandingConversion",
+      () => tableExists("LandingConversion"),
+      "CREATE TABLE `LandingConversion` (`id` VARCHAR(191) NOT NULL, `day` DATE NOT NULL, `landingType` VARCHAR(16) NOT NULL, `source` VARCHAR(8) NOT NULL, `event` VARCHAR(16) NOT NULL, `count` INTEGER NOT NULL DEFAULT 0, UNIQUE INDEX `LandingConversion_day_landingType_source_event_key`(`day`, `landingType`, `source`, `event`), PRIMARY KEY (`id`)) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+    );
+    // SEO-31: monthly pay report snapshots (one row per month).
+    await step(
+      "PayReport",
+      () => tableExists("PayReport"),
+      "CREATE TABLE `PayReport` (`month` VARCHAR(7) NOT NULL, `data` JSON NOT NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), PRIMARY KEY (`month`)) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+    );
+    // QA FINAL_2 F-1: Tech & Startups rows saved with old ISO codes (FX for France, SU, YU…) get the current ones. Idempotent:
+    // once no row has an old code this is one scan that changes nothing.
+    if (await tableExists("TechJob")) {
+      const { backfillCountryCodes } = await import("@/lib/country-backfill");
+      const n = await backfillCountryCodes(prisma, "TechJob");
+      (n ? applied : skipped).push(`TechJob country codes${n ? ` (${n} rows)` : ""}`);
+    }
     // SOJI Academy: whole tables, each created together with its foreign keys.
     for (const t of ACADEMY_TABLES) {
       if (await tableExists(t.table)) {

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { setRequestLocale } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
 import { toolsCopy } from "@/lib/tools/copy";
 import { kitFor } from "@/lib/tools/kit";
+import { canApplyCopy } from "@/lib/can-i-apply-copy";
 import { pageAlternates, socialImages } from "@/lib/seo";
 
 type Params = Promise<{ locale: string }>;
@@ -32,13 +33,16 @@ export default async function ToolsHub({ params }: { params: Params }) {
   setRequestLocale(locale);
   const t = toolsCopy(locale);
   const c = t.hub;
+  const tc = await getTranslations("compareTool");
   const items: [string, string, string][] = [
+    ["/tools/can-i-apply", canApplyCopy(locale).toolTitle, canApplyCopy(locale).toolIntro],
     ["/tools/scam-check", c.tools.scam, t.scam.intro],
     ["/tools/task-rate", c.tools.taskRate, t.taskRate.intro],
     ["/tools/tax-set-aside", c.tools.vault, t.vault.intro],
     ["/tools/payout-compare", c.tools.payout, t.payout.intro],
     ["/tools/application-message", c.tools.message, t.message.intro],
     ["/tools/platform-kit", kitFor(locale).title, kitFor(locale).intro],
+    ["/tools/compare-platforms", tc("title"), tc("intro")],
     ["/freelance-calculator", c.tools.calculator, ""],
     ["/pay-index", c.tools.payIndex, ""],
   ];

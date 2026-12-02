@@ -24,6 +24,14 @@ import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { JobsList, type JobsEmptyKind } from "./jobs-list";
 import { JobsToolbar, type JobsAlerts } from "./jobs-toolbar";
 import { CompareBar, CompareDialog } from "./compare";
+import { JobsFilters } from "./jobs-filters";
+import { Segmented } from "@/components/app/v2/ui/segmented";
+import { FilterChips, FilterOption, FilterSection } from "@/components/app/v2/ui/filter-panel";
+import { activeChips, addCounts, EMPTY_FILTERS, facetCounts, jobFiltersCount, matchesFilters, parseJobFilters, writeJobFilters, WORLDWIDE, type FacetCounts, type FilterChip, type JobFilters } from "@/lib/app/job-filters";
+import { JOB_FILTERS_COPY, type JobFiltersCopy } from "@/lib/app/copy-job-filters";
+import { appLocale } from "@/lib/app/copy";
+import { useAppWidth } from "@/components/app/v2/hooks/use-app-width";
+import { worldBusyText } from "@/lib/world/busy-copy";
 
 type C = (typeof JOBS_COPY)["en"];
 type AlertFreq = "DAILY" | "WEEKLY" | "OFF";
@@ -61,13 +69,23 @@ export type JobsScreenProps = {
     total: number;
     counts: Record<string, { n: number; atLeast: boolean }>;
     requestCount: (q: string, fresh: boolean) => void;
-    more: (q: string, fresh: boolean) => void;
+    more: (q: string, fresh: boolean, filters?: string) => void;
     busy: boolean;
     done: boolean;
+    /** The last page was cut short by the time limit (or failed): the list says so and offers to keep going. */
+    slow?: boolean;
     key: string;
     mixed: boolean;
     pending: ReadonlySet<string>;
+    /** APP-553: Worldwide counts per "filters|q|fresh" (snapshot cube) and the call that asks for a missing one. */
+    facets?: Record<string, { counts: FacetCounts | null; cities: { city: string; n: number }[] }>;
+    requestFacets?: (filters: string, q: string, fresh: boolean) => void;
   };
+  /** APP-553: countries the person may work in without a visa (null: none in the profile; the visa filter invites). */
+  visaRights?: string[] | null;
+  profileWhereHref?: string;
+  worldBusy?: boolean;
+  onRetryWorld?: () => void;
 };
 
 /**
@@ -86,10 +104,14 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false }: JobsScreenProps) {
+export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld }: JobsScreenProps) {
   const params = useSearchParams();
   const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, forYou: hasForYou(jobs, scored, hasProfile) }), [jobs, scored, hasProfile]);
   const query = React.useMemo(() => parseJobsQuery(params, ctx), [params, ctx]);
+  // APP-553: the filters of the panel (country, city, mode, kind, area, sector, level, salary, visa), also in the URL.
+  const filters = React.useMemo(() => parseJobFilters(params), [params]);
+  const filtersQS = React.useMemo(() => writeJobFilters("", filters), [filters]);
+  const v = JOB_FILTERS_COPY[appLocale(locale)];
   const views = jobsViews(ctx);
   const t = c.v2.bar;
 
@@ -107,7 +129,10 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   React.useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
   const commit = React.useCallback(
-    (next: JobsQuery, mode: "push" | "replace") => setUrl(writeJobsQuery(window.location.search, next, ctx), mode),
+    (next: JobsQuery, mode: "push" | "replace", nextFilters?: JobFilters) => {
+      const search = writeJobsQuery(window.location.search, next, ctx);
+      setUrl(nextFilters ? writeJobFilters(search, nextFilters) : search, mode);
+    },
     [ctx],
   );
   // Every change starts from the URL as it is now, not from the last render: Next applies history updates in a
@@ -124,7 +149,9 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   // Changing the view keeps the search and the filters (acceptance criterion).
   const onView = (view: JobsView) => commit({ ...current(), q: typed.current, view }, "push");
   const onFilters = (patch: Partial<Pick<JobsQuery, "can" | "fresh" | "origin">>) => commit({ ...current(), q: typed.current, ...patch }, "push");
-  const clearFilters = () => commit({ ...current(), q: typed.current, can: false, fresh: false, origin: null }, "push");
+  const clearFilters = () => commit({ ...current(), q: typed.current, can: false, fresh: false, origin: null }, "push", EMPTY_FILTERS);
+  /** APP-553: one change in the panel (a history entry, so "back" undoes it). */
+  const onPanelFilters = (next: JobFilters) => commit({ ...current(), q: typed.current }, "push", next);
   /** Empty-state actions: clear search and filters, optionally moving to another view (one history entry). */
   const clearAll = (view?: JobsView) => {
     if (timer.current) clearTimeout(timer.current);
@@ -132,10 +159,11 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     typed.current = "";
     const now = current();
     focusAfter.current = true;
-    commit({ ...now, view: view ?? now.view, q: "", can: false, fresh: false, origin: null }, "push");
+    commit({ ...now, view: view ?? now.view, q: "", can: false, fresh: false, origin: null }, "push", EMPTY_FILTERS);
   };
 
-  const { inView, rows } = React.useMemo(() => applyJobsQuery(jobs, query, { now: new Date(now), prepared }), [jobs, query, now, prepared]);
+  const { inView, rows: queried } = React.useMemo(() => applyJobsQuery(jobs, query, { now: new Date(now), prepared }), [jobs, query, now, prepared]);
+  const rows = React.useMemo(() => queried.filter((j) => matchesFilters(j, filters)), [queried, filters]);
 
   // The empty state's button (or "Limpar seleção") disappears with what it cleared; focus moves to the first row's
   // title when there are rows, otherwise to the checked view (QA I1). Runs once the new list has rendered.
@@ -151,7 +179,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     focusAfter.current = false;
     focusList();
   }, [rows, focusList]);
-  const filterCount = jobsFilterCount(query, ctx);
+  const panelCount = jobFiltersCount(filters);
+  const filterCount = jobsFilterCount(query, ctx) + panelCount;
   // APP-549 · counts per origin for the Filtros menu (QA I3): what each origin would show with the current view, filters
   // and search. Pelo mundo in Todas (without "Só as que posso") counts in the database with the same search and "Novas",
   // since "Ver mais" reaches all of them; elsewhere it counts the loaded rows like the other origins.
@@ -161,19 +190,71 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   React.useEffect(() => {
     if (dbWorld) requestCount?.(query.q, query.fresh);
   }, [dbWorld, requestCount, query.q, query.fresh]);
+  // APP-553 · Worldwide with the panel filters: the next database pages carry the filters (never only the loaded rows), and
+  // the counts come from the snapshot cube. Only in Todas without "Só as que posso" (as the Origem counts), and when the
+  // origin includes Worldwide.
+  const pageKey = `${query.q}|${query.fresh}|${filtersQS}`;
+  const worldViaDb = dbWorld && (query.origin === null || query.origin === "world") && (world?.total ?? 0) + jobs.filter((j) => j.source === "world").length > 0;
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const facetKey = `${filtersQS}|${query.q}|${query.fresh}`;
+  const requestFacets = world?.requestFacets;
+  React.useEffect(() => {
+    // L1/I1: always, so the totals (caption, panel, Origem) include every Worldwide role, not the loaded ones.
+    if (worldViaDb) requestFacets?.(filtersQS, query.q, query.fresh);
+  }, [worldViaDb, filtersOpen, panelCount, requestFacets, filtersQS, query.q, query.fresh]);
+  const worldFacets = worldViaDb ? world?.facets?.[facetKey] : undefined;
+  const moreWorld = world?.more;
+  React.useEffect(() => {
+    if (worldViaDb && panelCount > 0) void moreWorld?.(query.q, query.fresh, filtersQS);
+    // Only when the filters, search or "Novas" change (a new key restarts the pages).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [worldViaDb, panelCount > 0, filtersQS, query.q, query.fresh]);
+  const counts: FacetCounts = React.useMemo(() => {
+    const exact = worldFacets?.counts ?? null;
+    const local = exact ? queried.filter((j) => j.source !== "world") : queried;
+    return addCounts(facetCounts(local, filters), exact);
+  }, [queried, filters, worldFacets]);
+  const noWorldCount = worldViaDb && !!worldFacets && !worldFacets.counts;
+  const cities = React.useMemo(() => {
+    const m = new Map<string, number>();
+    for (const [city, n] of Object.entries(counts.city)) m.set(city, n);
+    for (const x of worldFacets?.cities ?? []) if (!worldFacets?.counts) m.set(x.city, Math.max(m.get(x.city) ?? 0, x.n));
+    return [...m.entries()].map(([city, n]) => ({ city, n })).sort((a, b) => b.n - a.n).slice(0, 60);
+  }, [counts.city, worldFacets]);
+  const rights = React.useMemo(() => (visaRights ? new Set(visaRights) : null), [visaRights]);
+  // L1/L7: the real total with these filters: SOJI/Tech rows here + every Worldwide role (cube) when that count is exact.
+  const worldExact = worldViaDb && !!worldFacets?.counts;
+  const listTotal = worldExact ? counts.total : rows.length;
+  const pageLoaded = !worldViaDb || world?.key === pageKey || panelCount === 0;
+  const totalAtLeast = worldViaDb && !worldExact && !(world?.done && world.key === pageKey);
+  const narrow = useAppWidth() !== "wide";
+  const intl = locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en";
+  const regionNames = React.useMemo(() => new Intl.DisplayNames([intl], { type: "region" }), [intl]);
+  const countryName = React.useCallback((code: string) => (code === WORLDWIDE ? v.worldwide : regionNames.of(code) ?? code), [regionNames, v.worldwide]);
+  const nfmt = React.useMemo(() => new Intl.NumberFormat(intl), [intl]);
+  const fmtN = (n: number) => nfmt.format(n);
+  const chips = React.useMemo(() => activeChips(filters).map((ch) => ({ key: `${ch.group}:${ch.value}`, label: chipLabel(ch, v, countryName, nfmt, filters), remove: () => onPanelFilters(ch.remove()) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filters, v, countryName, nfmt]);
+
   const originCounts = React.useMemo(() => {
     const all = applyJobsQuery(jobs, { ...query, origin: null }, { now: new Date(now), prepared }).rows;
     const n = (o: SojiJob["source"]) => all.filter((j) => j.source === o).length;
     const loadedWorld = n("world");
     const db = dbWorld ? world?.counts[worldKey] : undefined;
+    // APP-553: with panel filters, the Worldwide count is the cube's (all filters applied), when it can be exact.
+    const filtered = worldFacets?.counts ? worldFacets.counts.total : panelCount > 0 ? null : undefined;
+    const n2 = (o: SojiJob["source"]) => (panelCount > 0 ? all.filter((j) => j.source === o && matchesFilters(j, filters)).length : n(o));
     return {
-      soji: n("soji"),
-      tech: n("tech"),
-      world: db ? Math.max(db.n, loadedWorld) : loadedWorld,
+      soji: n2("soji"),
+      tech: n2("tech"),
+      world: filtered != null ? Math.max(filtered, n2("world")) : filtered === null ? n2("world") : db ? Math.max(db.n, loadedWorld) : loadedWorld,
       worldAtLeast: !!db?.atLeast,
       worldOn: (world?.total ?? 0) > 0 || jobs.some((j) => j.source === "world"),
     };
-  }, [jobs, query, now, prepared, dbWorld, world?.counts, world?.total, worldKey]);
+  }, [jobs, query, now, prepared, dbWorld, world?.counts, world?.total, worldKey, panelCount, worldFacets, filters]);
+  // The Origem section shows when more than one origin has roles (or when Tech exists, as before APP-549).
+  const showOrigins = originCounts.worldOn || jobs.some((j) => j.source === "tech") || [originCounts.soji, originCounts.tech].filter((n) => n > 0).length > 1;
   const narrowed = filterCount > 0 || query.q !== "";
 
   // Empty: the view's own state (nothing saved / prepared yet) only when the view itself is empty; otherwise "no results".
@@ -281,23 +362,37 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
         menu={scamHref ? [{ label: c.v2.scamCheck, icon: <ShieldCheck />, href: scamHref }] : undefined}
       />
       <div ref={bodyRef} className="flex flex-col gap-3">
-        <JobsToolbar
-          c={c}
-          views={views}
-          query={query}
-          search={search}
-          onSearch={onSearch}
-          onView={onView}
-          onFilters={onFilters}
-          onClearFilters={clearFilters}
-          filterCount={filterCount}
-          scored={scored}
-          onLocked={onLocked}
-          hasTech={jobs.some((j) => j.source === "tech")}
-          origins={originCounts}
-          locale={locale}
-          alerts={alertChoices}
+        <JobsToolbar c={c} views={views} query={query} search={search} onSearch={onSearch} onView={onView} filterCount={filterCount} onOpenFilters={() => setFiltersOpen(true)} />
+        {/* APP-553: the active filters, each removable, above the list. */}
+        <FilterChips
+          items={chips.map((ch) => ({ key: ch.key, label: ch.label }))}
+          ariaLabel={v.activeLabel}
+          removeLabel={(l) => v.removeChip.replace("{f}", l)}
+          clearLabel={v.clearAll}
+          onClear={() => {
+            clearFilters();
+            requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-filters-open]")?.focus());
+          }}
+          onRemove={(_key, i) => {
+            chips[i].remove();
+            // Focus the chip that takes its place, or Filtros when none is left.
+            requestAnimationFrame(() => {
+              const left = document.querySelectorAll<HTMLElement>("[data-chip]");
+              (left[Math.min(i, left.length - 1)] ?? document.querySelector<HTMLElement>("[data-filters-open]"))?.focus();
+            });
+          }}
         />
+        {worldBusy && query.origin !== "soji" && query.origin !== "tech" && (
+          // Round 3 N3-5: never omit Worldwide roles silently when the one App connection was busy.
+          <p className="v2-caption flex flex-wrap items-baseline gap-x-2" role="status">
+            <span>{v.worldBusyList}</span>
+            {onRetryWorld && (
+              <Button variant="link" size="sm" onClick={onRetryWorld}>
+                {v.retry}
+              </Button>
+            )}
+          </p>
+        )}
         <JobsList
           jobs={rows}
           c={c}
@@ -315,16 +410,27 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           emptyLabel={emptyLabel}
           emptyQuery={query.q}
           captionNote={world?.mixed && query.origin === "world" ? t.worldMixed : undefined}
+          total={listTotal}
+          totalAtLeast={totalAtLeast}
+          // I6: a shared or reloaded link shows the skeleton until the first filtered Worldwide page arrives (never "0 vagas").
+          // N3-10: also while the first page of a new key is on its way (the key changes as the request starts).
+          loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === pageKey && !world.done))}
         />
-        {/* APP-549 · with "Pelo mundo" chosen, the next Worldwide roles come from the database (beyond the ones loaded). */}
-        {world && query.origin === "world" && query.view === "all" && (originCounts.world > rows.length || (world.done && world.key === worldKey)) && (
+        {/* APP-549 · with "Pelo mundo" chosen (APP-553: or with panel filters), the next Worldwide roles come from the
+            database with the same search and filters. B3: the button stays while the keyset says there is more (next ≠ null),
+            whatever the counts; a slow page says so (BUSY wording shared with /jobs/worldwide) and offers to keep going. */}
+        {/* Round 2 R5: also without filters, so the list can page to the total the caption gives. */}
+        {world && worldViaDb && query.view === "all" && (world.key === pageKey ? true : originCounts.world > rows.filter((j) => j.source === "world").length) && (
           <div className="flex flex-col items-start gap-1">
-            {world.done && world.key === worldKey ? (
+            {world.key === pageKey && world.done ? (
               <p className="v2-caption" role="status">{t.worldEnd}</p>
             ) : (
-              <Button variant="secondary" loading={world.busy} loadingLabel={t.worldMoreLoading} onClick={() => world.more(query.q, query.fresh)}>
-                {t.worldMore}
-              </Button>
+              <>
+                {world.key === pageKey && world.slow && !world.busy && <p className="v2-caption" role="status">{worldBusyText(locale)}</p>}
+                <Button variant="secondary" loading={world.busy} loadingLabel={t.worldMoreLoading} onClick={() => world.more(query.q, query.fresh, filtersQS)}>
+                  {world.key === pageKey && world.slow ? v.keepLooking : t.worldMore}
+                </Button>
+              </>
             )}
           </div>
         )}
@@ -332,7 +438,89 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           <CompareBar jobs={pickedJobs} c={c} onUntick={untick} onClear={clearSelection} onCompare={() => compareLayer.open("1")} compareRef={compareRef} />
         )}
       </div>
+      <JobsFilters
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        filters={filters}
+        onChange={onPanelFilters}
+        onClear={clearFilters}
+        counts={counts}
+        cities={cities}
+        total={listTotal}
+        totalAtLeast={totalAtLeast}
+        noWorldCount={noWorldCount}
+        worldIncluded={worldViaDb}
+        rights={rights}
+        profileHref={profileWhereHref}
+        v={v}
+        locale={locale}
+        countryName={countryName}
+        top={
+          <>
+            <FilterSection title={v.show} active={(query.can ? 1 : 0) + (query.fresh ? 1 : 0)}>
+              {scored ? (
+                <FilterOption label={t.can} checked={query.can} onCheckedChange={(on) => onFilters({ can: on })} />
+              ) : (
+                <div className="p-1">
+                  <Button variant="link" size="sm" onClick={onLocked}>
+                    {t.can} · {t.canLocked}
+                  </Button>
+                </div>
+              )}
+              <FilterOption label={t.fresh} checked={query.fresh} onCheckedChange={(on) => onFilters({ fresh: on })} />
+            </FilterSection>
+            {showOrigins && (
+              <FilterSection title={t.origin} active={query.origin ? 1 : 0}>
+                {(["soji", "tech", "world"] as const)
+                  .filter((o) => o === "soji" || (o === "tech" ? originCounts.tech > 0 || jobs.some((j) => j.source === "tech") : originCounts.worldOn))
+                  .map((o) => (
+                    <FilterOption
+                      key={o}
+                      label={o === "soji" ? t.originSoji : c.source[o]}
+                      count={fmtN(originCounts[o]) + (o === "world" && originCounts.worldAtLeast ? "+" : "")}
+                      checked={query.origin === o}
+                      onCheckedChange={(on) => onFilters({ origin: on ? o : null })}
+                    />
+                  ))}
+              </FilterSection>
+            )}
+          </>
+        }
+        bottom={
+          alertChoices && narrow ? (
+            <FilterSection title={t.alertsHeading} active={0} defaultOpen={false}>
+              <div className="p-1">
+                <Segmented ariaLabel={t.alertsHeading} block size="sm" value={alertChoices.value} onChange={alertChoices.onChange} options={alertChoices.options} />
+              </div>
+            </FilterSection>
+          ) : null
+        }
+      />
       {scored && <CompareDialog open={compareOpen} onOpenChange={compareLayer.onOpenChange} jobs={pickedJobs} c={c} locale={locale} onOpenJob={openFromCompare} whereUnknown={whereUnknown} />}
     </>
   );
+}
+
+/** APP-553 · The words of an active filter chip ("Portugal", "Híbrido", "≥ 50 000 EUR por ano", "Visto · patrocina"). */
+function chipLabel(ch: FilterChip, v: JobFiltersCopy, countryName: (c: string) => string, nf: Intl.NumberFormat, f: JobFilters): string {
+  switch (ch.group) {
+    case "country":
+      return countryName(ch.value);
+    case "city":
+      return ch.value;
+    case "mode":
+      return v.modes[ch.value as keyof JobFiltersCopy["modes"]];
+    case "kind":
+      return v.kinds[ch.value as keyof JobFiltersCopy["kinds"]];
+    case "area":
+      return v.areas[ch.value as keyof JobFiltersCopy["areas"]];
+    case "sector":
+      return v.sectors[ch.value as keyof JobFiltersCopy["sectors"]];
+    case "level":
+      return v.levels[ch.value as keyof JobFiltersCopy["levels"]];
+    case "pay":
+      return ch.value === "any" ? v.chip.payAny : v.chip.payMin.replace("{v}", `${nf.format(f.min ?? 0)} ${f.cur} ${v.payPer[f.per]}`);
+    case "visa":
+      return v.visaStates[ch.value as keyof JobFiltersCopy["visaStates"]];
+  }
 }

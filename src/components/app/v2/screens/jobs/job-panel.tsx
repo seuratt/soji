@@ -43,6 +43,9 @@ import { appLocale, appPath } from "@/lib/app/copy";
 import { answerApplied, undoApplyAnswer } from "@/app/actions/app-apply";
 import { celebrate } from "@/components/app/v2/celebrate/celebrations";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
+import { VisaTag } from "@/components/app/v2/ui/visa-tag";
+import { JOB_FILTERS_COPY } from "@/lib/app/copy-job-filters";
+import { countryList, countryPhrase } from "@/lib/app/country-grammar";
 
 type C = (typeof JOBS_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -81,6 +84,8 @@ export type JobPanelProps = {
   onStatus: (slug: string, status: string | null) => void;
   /** APP-549 QA M1: paid plan without the wizard's "Onde e como" answers: where to answer them. */
   wizardHref?: string;
+  /** Round 3: residence without a work authorisation there — a one-line question on roles in that country. */
+  residenceHint?: { country: string; href: string };
 };
 
 /** The last non-null value, so the panel keeps its content during the exit animation. */
@@ -134,7 +139,7 @@ export function JobPanel(props: JobPanelProps) {
   );
 }
 
-function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref }: JobPanelProps & { job: SojiJob }) {
+function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEdit, trialAvailable, billingHref, trialErrors, cvBase, appsHref, scamHref, onClose, onStatus, wizardHref, residenceHint }: JobPanelProps & { job: SojiJob }) {
   const nav = useNavigate();
   const t = c.v2.panel;
   const run = useUndoable();
@@ -476,6 +481,17 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                 </li>
               ))}
             </ul>
+          )}
+
+          {/* APP-553: the visa state for this person, with its source; never a promise. */}
+          {job.visa && <VisaSection visa={job.visa} locale={locale} names={names} />}
+          {residenceHint && [...(job.facets?.allCountries ?? job.facets?.countries ?? []), ...(job.visa?.country ? [job.visa.country] : [])].includes(residenceHint.country) && (
+            <p className="v2-meta flex flex-wrap items-baseline gap-x-2">
+              <span>{JOB_FILTERS_COPY[appLocale(locale)].residenceHint.replace("{inC}", countryPhrase(residenceHint.country, names.country(residenceHint.country), appLocale(locale)).in)}</span>
+              <Button variant="link" size="sm" asChild>
+                <Link href={residenceHint.href}>{JOB_FILTERS_COPY[appLocale(locale)].residenceCta}</Link>
+              </Button>
+            </p>
           )}
 
           {paid && prep?.prep && prep.prep.status !== "FAILED" && (
@@ -856,5 +872,54 @@ function PrepResult({ c, t, prep, cvBase, usingLabel }: { c: PrepC; t: C["v2"]["
         </div>
       )}
     </div>
+  );
+}
+
+/** APP-553 · Visa: the state (coloured tag), where it comes from (the ad, an official register with its date) and the rule. */
+function VisaSection({ visa, locale, names }: { visa: NonNullable<SojiJob["visa"]>; locale: string; names: { country: (code: string) => string } }) {
+  const v = JOB_FILTERS_COPY[appLocale(locale)];
+  const intl = locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en";
+  // QA M4: register dates by language ("30/11/2026", "30 Nov 2026"); quarters and fiscal years stay as written ("2026 T2").
+  const when = (d: string) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return new Intl.DateTimeFormat(intl, { day: "numeric", month: locale === "en" ? "short" : "2-digit", year: "numeric" }).format(new Date(`${d}T12:00:00Z`));
+    const q = /^(\d{4})Q(\d)$/i.exec(d);
+    return q ? `${q[1]} ${locale === "en" ? "Q" : "T"}${q[2]}` : d;
+  };
+  const nf = new Intl.NumberFormat(intl);
+  const ad = visa.sources.find((x) => x.kind === "ad");
+  const regs = visa.sources.filter((x): x is Extract<typeof x, { kind: "register" }> => x.kind === "register");
+  const lines: string[] = [];
+  if (ad) lines.push(v.visaSourceAd[ad.says]);
+  for (const r of regs)
+    lines.push(r.date ? v.visaRegister[r.register].replace("{n}", nf.format(r.count ?? 0)).replace("{date}", when(r.date)) : v.visaSourceRegisterGeneric.replace("{country}", names.country(r.country)).replace("{register}", v.registerName[r.register]));
+  // R6: the register covers its own country only; the role's other countries have no register data.
+  const lc = appLocale(locale);
+  const phrase = (c: string) => countryPhrase(c, names.country(c), lc);
+  if (visa.only) {
+    lines.push(v.visaOnlyPanel.replace("{ofC}", phrase(visa.only).of));
+    if (visa.others?.length) lines.push(v.visaOthersPanel.replace("{list}", countryList(visa.others, names.country, lc)));
+  }
+  if (visa.state !== "free" && !ad) lines.push(v.visaSourceNone);
+  // QA M3: with the ad's "no" and a register, say which one counts.
+  if (ad?.says === "no" && regs.length) lines.push(v.visaAdWins);
+  const state = visa.only ? v.visaOnlyLabel.replace("{inC}", phrase(visa.only).in) : v.visaStates[visa.state] + (visa.country && visa.state !== "free" ? ` (${names.country(visa.country)})` : "");
+  // Round 3 N3-1: the panel tag names the register country too.
+  const tagText = visa.only ? v.visaOnlyTag.replace("{inC}", phrase(visa.only).in) : v.visaStates[visa.state];
+  return (
+    <section aria-labelledby="jp-visa" className="flex flex-col gap-2">
+      {/* QA M2: the heading reads "Visto" once; the tag's words follow without repeating it. */}
+      <h3 id="jp-visa" className="v2-heading flex flex-wrap items-center gap-2">
+        {v.visaPanelTitle}
+        <VisaTag size="md" state={visa.state} text={tagText} label={`: ${state}`} />
+      </h3>
+      {lines.map((l) => (
+        <p key={l} className="v2-meta">
+          {l}
+        </p>
+      ))}
+      <p className="v2-caption">{v.visaRule}</p>
+      {/* L6 / QA M3: "sponsored in the past is no guarantee" only when a register says so; with the ad as source, confirm. */}
+      {visa.state === "sponsors" && <p className="v2-caption">{regs.length && ad?.says !== "yes" ? v.visaNoPromise : v.visaConfirm}</p>}
+    </section>
   );
 }

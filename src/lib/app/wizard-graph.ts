@@ -139,10 +139,15 @@ export const firstStepOf = (section: SectionId, a: WizardAnswers): StepId | null
  * The step to show on load: a valid `?step=<id>` wins if it is visible and not beyond the next step after the stored
  * progress (any step once finished). Otherwise resume after the stored progress (finished → the first step).
  */
+/** Steps other screens link to directly (APP-553: the visa invite → nationality and work authorisation), open even before
+ *  the person's progress reaches them. */
+export const DIRECT_STEPS: readonly StepId[] = ["workAuth"];
+
 export function initialStep(search: string | null | undefined, stored: Progress, a: WizardAnswers): StepId {
   const vis = visibleSteps(a);
   const resume = stored === DONE ? vis[0] : (nextStep(stored, a) ?? vis[vis.length - 1]);
   const raw = search ? new URLSearchParams(search).get("step") : null;
+  if (raw && isStepId(raw) && vis.includes(raw) && DIRECT_STEPS.includes(raw)) return raw;
   if (raw && isStepId(raw) && vis.includes(raw)) {
     const furthest = stored === DONE ? vis[vis.length - 1] : resume;
     if (ordinal(raw) <= ordinal(furthest)) return raw;

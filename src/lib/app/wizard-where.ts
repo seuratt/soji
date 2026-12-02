@@ -17,6 +17,7 @@
 import { WORKPLACES, type WorkplaceKind } from "@/lib/jobs/facts";
 import { EU27, expandRegions, type ProfilePrefs } from "@/lib/jobs/job-eligibility";
 import { findCity } from "@/lib/jobs/cities";
+import { workRights } from "./visa-status";
 
 export { WORKPLACES };
 export type { WorkplaceKind };
@@ -131,9 +132,11 @@ export type WhereProfile = {
 /** The matching preferences of a saved profile (APP-547 `jobEligibility`). Nothing answered = nothing restricted. */
 export function profilePrefs(p: WhereProfile | null | undefined, timeZone?: string | null): ProfilePrefs {
   if (!p) return {};
-  const auth = Array.isArray(p.workAuth) ? p.workAuth.map((w) => (w && typeof w === "object" ? String((w as { country?: unknown }).country ?? "") : "")).filter(Boolean) : [];
-  const nat = asCountries(p.nationalities);
-  const work = [...new Set([...(p.country ? [String(p.country).toUpperCase()] : []), ...nat, ...asWorkCountries(p.workCountries), ...auth.map((x) => x.toUpperCase())])];
+  // APP-553 round 3 (Lead): one rule with the visa state (visa-status.ts workRights). The country of residence alone is not a
+  // right to work; work authorisations count only when they say the person may work there ("needs visa" never does);
+  // EU / EEA / Swiss citizens get free movement, British and Irish citizens the Common Travel Area.
+  const rights = workRights({ nationalities: p.nationalities, workAuth: p.workAuth, workCountries: p.workCountries });
+  const work = rights ? [...rights].sort() : [];
   const tz = asTzRange(p.tzRange);
   const reloc = asRelocate(p.relocate);
   return {

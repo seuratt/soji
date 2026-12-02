@@ -1,3 +1,4 @@
+import { canonicalCodes } from "@/lib/location";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { toBlocks } from "./text";
@@ -26,6 +27,18 @@ export async function listTechJobs(f: TechFilters, page: number) {
   const jobs = rows.map(({ description, ...j }) => ({ ...j, summary: summaryOf(description) }));
   return { total, jobs, totalPages: Math.max(1, Math.ceil(total / TECH_PAGE_SIZE)) };
 }
+
+let lastChecked: { at: number; v: Date | null } | null = null;
+/** When the newest open role was last confirmed on the company's site (SEO-08 "Updated"). Kept 10 minutes. */
+export async function techLastChecked(): Promise<Date | null> {
+  if (lastChecked && Date.now() - lastChecked.at < 600_000) return lastChecked.v;
+  const r = await prisma.techJob.aggregate({ where: { closedAt: null }, _max: { lastSeenAt: true } });
+  lastChecked = { at: Date.now(), v: r._max.lastSeenAt };
+  return lastChecked.v;
+}
+
+/** Open roles in the whole section (the number the unfiltered list shows). */
+export const openTechCount = () => prisma.techJob.count({ where: { closedAt: null } });
 
 /** Regions the traffic plan puts first (P1, 25/11): SOJI's public is mostly outside the US. Lower = shown first. */
 export const HIGHLIGHT_REGIONS = ["WW", "LATAM", "EU"] as const;
@@ -78,7 +91,8 @@ export function summaryOf(text: string) {
 
 export const getTechJob = (slug: string) => prisma.techJob.findUnique({ where: { slug } });
 
-export const countryList = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((c): c is string => typeof c === "string") : []);
+/** Stored countries with old ISO codes read as the current ones ("FX" → "FR", QA FINAL_2 F-1). */
+export const countryList = (raw: unknown): string[] => (Array.isArray(raw) ? canonicalCodes(raw.filter((c): c is string => typeof c === "string")) : []);
 
 export function countryNames(codes: string[], locale: string) {
   const names = new Intl.DisplayNames([locale === "pt" ? "pt-PT" : locale], { type: "region" });

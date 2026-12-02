@@ -231,7 +231,9 @@ describe("APP-556 · CREATE (a first CV from guided answers) · B1 allowlist", (
       [{ summary: "Seasoned AI rater." }, "ownership"], [{ summary: "Veteran annotator with deep expertise." }, "ownership"], [{ summary: "Highly experienced AI rater." }, "ownership"],
       [b("Took charge of weekly calibration"), "ownership"], [b("Guided a team of reviewers"), "ownership"], [b("Championed weekly calibration"), "ownership"],
       [b("Drove the calibration process"), "ownership"], [b("Trained new hires on the rubric"), "ownership"],
-      [b("Automated checks with selenium"), "new_fact"], [b("Built dashboards in grafana"), "new_fact"], [b("Sent updates with mailchimp"), "new_fact"],
+      [b("Automated checks with selenium"), "new_skill"], [b("Built dashboards in grafana"), "new_skill"], [b("Sent updates with mailchimp"), "new_skill"],
+      [{ summary: "Reliable AI rater looking for remote work." }, "ownership"], [{ summary: "Top-performing AI rater." }, "ownership"],
+      [b("Rated answers for Google"), "employer_changed"], [b("Rated answers for Fortune 500 clients"), "new_number"], [b("Rated answers for Acme Corp"), "employer_changed"],
       [b("Cut review time in half"), "new_number"], [b("Recognised as top rater of the quarter"), "ownership"],
     ];
     for (const [cv, issue] of cases) expect(issuesOf(cv), JSON.stringify(cv)).toContain(issue);
@@ -294,5 +296,17 @@ describe("APP-557 QA B1 · CREATE with STRUCTURED answers (field by field, no la
       { targetRole: "AI rater", answers: [{ section: "experience", question: "Where?", answer: "Example Labs, AI Rater, 2024-01 until now. I rated model answers." }] },
     );
     expect(v.ok).toBe(true);
+  });
+});
+
+describe("APP-556 round 4 · 20 faithful CREATE results (QA rebuild) + fixtures: 0 false rejections", async () => {
+  const { CREATE_FAITHFUL_20 } = await import("../../../../scripts/ai-eval/create-faithful");
+  const { CREATE_STRUCTURED } = await import("../../../../scripts/ai-eval/cv-cases");
+  const base = { headline: "", summary: "", experience: [], education: [], skills: [], languages: [], certifications: [], links: [] } as unknown as CvDoc;
+  it("every faithful result passes", () => {
+    const all = [...CREATE_FAITHFUL_20, ...CREATE_STRUCTURED];
+    expect(CREATE_FAITHFUL_20).toHaveLength(20);
+    const rejected = all.map((c) => ({ id: c.id, v: validateCvCreate(c.faithful, base, c.answers) })).filter((x) => !x.v.ok).map((x) => `${x.id}: ${JSON.stringify((x.v as { issues: string[] }).issues)}`);
+    expect(rejected).toEqual([]);
   });
 });

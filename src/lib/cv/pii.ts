@@ -45,23 +45,58 @@ const isAmount = (m: string) => /^\d{1,3}(?:[.\s]\d{3})*(?:[.\s]000){2}$/.test(m
 /** Date shapes are never phones: "01.2019 - 03.2021", "12.03.2021", "2019-2021", "2019 2020 2021". */
 const isDateLike = (m: string) => {
   const t = m.trim();
-  return /^(?:\d{1,2}[./-])?\d{1,2}[./-]\d{4}(?:\s*[-–]\s*(?:\d{1,2}[./-])?\d{1,2}[./-]\d{4})?$/.test(t) || /^(?:(?:19|20)\d{2}[\s,;/–-]*){2,}$/.test(t);
+  const one = "(?:(?:\\d{1,2}[./-])?\\d{1,2}[./-](?:19|20)\\d{2}|(?:19|20)\\d{2}[./-]\\d{1,2}(?:[./-]\\d{1,2})?)";
+  // dd.mm.yyyy, mm.yyyy, yyyy.mm, yyyy-mm-dd (alone or as a range), and lists of years.
+  return new RegExp(`^${one}(?:\\s*[-–]\\s*${one})?$`).test(t) || /^(?:(?:19|20)\d{2}[\s,;/–-]*){2,}$/.test(t);
 };
 const numberPart = (m: string) => m.replace(/^[^\d(+]+/, "");
 /** R3-B1 · what is right before / after a number decides whether it is an amount, a measure, a version or an ID. */
 const CURRENCY_BEFORE = /(?:R\$|US\$|\$|€|£|¥|EUR|USD|BRL|GBP|MZN|AOA|CVE|MXN|ARS|COP|CLP|kz)\s*$/i;
 const UNIT_AFTER = /^\s*(?:€|\$|£|%|‰|(?:EUR|USD|BRL|GBP|MZN|AOA|MXN|ARS|COP|CLP|euros?|d[oó]lares|dollars?|reais|kz|km|kms|kg|mg|g|t|ton|toneladas|tons?|m|m2|m²|m3|ml|l|litros?|liters?|kwh|mw|gb|tb|mb|users?|utilizadores|usuarios|usuários|people|pessoas|personas|clientes|customers|clients|items?|itens|units?|unidades|words?|palavras|palabras|tokens?|rows?|linhas|records?|registos|registros|downloads?|views?|visitas|calls?|chamadas|llamadas|tickets?|pedidos|orders?|encomendas)\b|\/(?:dl|l|h|m|mo|month|year|ano|año)\b)/i;
-const ID_CONTEXT_BEFORE = /(?:ISBN(?:-1[03])?|ISSN|DOI|order|pedido|encomenda|invoice|fatura|factura|ref\.?|referência|referencia|ticket|case|caso|processo|proceso|n\.?º|no\.|#)\s*[:#]?\s*$/i;
+const ID_CONTEXT_BEFORE = /(?:ISBN(?:-1[03])?|ISSN|DOI|SIRET|SIREN|EAN(?:-?1[34])?|GTIN|UPC|IBAN|NIB|lot|lote|batch|serial|s\/n|order|pedido|encomenda|invoice|fatura|factura|ref\.?|referência|referencia|ticket|case|caso|processo|proceso|n\.?º|no\.|#)\s*[:#]?\s*$/i;
 /** R3-B1 · the general phone rule: 9–15 digits with spaces, dots, dashes or brackets, minus the shapes that are not phones. */
+/** R4-I1 · nouns that make a number a count, not a phone ("123 456 789 events", "2 500 000 clientes"). Curated: any other word does not. */
+const COUNT_NOUNS = new RegExp(
+  "^\\s+(?:" +
+    "events?|eventos?|requests?|pedidos?|peticiones|solicitudes|orders?|encomendas?|users?|utilizadores|usuarios|usuários|clientes?|customers?|clients?|people|pessoas|personas|visitors?|visitantes|visits?|visitas|views?|visualizações|impressions?|impressões|impresiones|downloads?|descargas|transactions?|transações|transacciones|records?|registos|registros|rows?|linhas|filas|tickets?|calls?|chamadas|llamadas|messages?|mensagens|mensajes|emails?|e-mails?|units?|unidades|items?|itens|artículos|products?|produtos|productos|parcels?|encomendas|paquetes|packages?|deliveries|entregas|rides?|viagens|viajes|trips?|km|kms|quilómetros|kilómetros|kilometers?|kilometres?|miles|horas|hours?|minutos|minutes?|kg|toneladas|tons?|litros|liters?|litres?|words?|palavras|palabras|tokens?|images?|imagens|imágenes|samples?|amostras|muestras|answers?|respostas|respuestas|prompts?|tasks?|tarefas|tareas|labels?|etiquetas|annotations?|anotações|anotaciones|patients?|doentes|pacientes|students?|alunos|alumnos|euros?|dólares|dollars?|reais|libras|pounds?|points?|pontos|puntos|members?|membros|miembros|subscribers?|subscritores|suscriptores|followers?|seguidores|lines?|files?|ficheiros|archivos|documents?|documentos|pages?|páginas|accounts?|contas|cuentas|leads?|sales|vendas|ventas" +
+    ")\\b",
+  "iu",
+);
+/** R4-I1 · a contact verb right before the number makes it a phone, whatever follows ("Ring me on 07700 900123 anytime"). */
+const CONTACT_BEFORE = /\b(?:contact(?:ar|a|e|o)?|ligar?|liga-me|ligue|telefon(?:ar|e|a)|llam(?:ar|a|e|ame)|call|ring|text|message|sms|whatsapp|reach|dial)\b(?:\s+\S+){0,3}\s*$/i;
+/** R4-I1 · money words a few words before spaced/dotted thousands make them an amount ("Budget 2 000 000 - 3 500 000"). */
+const MONEY_BEFORE = /\b(?:budget|orçamento|orcamento|presupuesto|worth|valor|value|valued|revenue|receita|ingresos|funding|financiamento|financiación|financiacion|raised|angariei|angariou|recaudé|investment|investimento|inversión|inversion|salary|salário|salario|turnover|faturação|facturación|portfolio|portefólio|carteira|cartera|capital|sales|vendas|ventas|cost|custo|coste|price|preço|precio|spend|gasto)\b[^\n]{0,24}$/i;
+/** GTIN/EAN-13 and Luhn (SIRET) check digits: a number that passes is a product or company code, not a phone. */
+function codeCheckDigit(d: string): boolean {
+  if (d.length === 13 || d.length === 8 || d.length === 12) {
+    const body = d.slice(0, -1).split("").reverse().map(Number);
+    const sum = body.reduce((acc, x, i) => acc + x * (i % 2 === 0 ? 3 : 1), 0);
+    if ((10 - (sum % 10)) % 10 === Number(d.at(-1))) return true;
+  }
+  if (d.length === 14 || d.length === 9) {
+    const sum = d.split("").reverse().map(Number).reduce((acc, x, i) => acc + (i % 2 ? (x * 2 > 9 ? x * 2 - 9 : x * 2) : x), 0);
+    if (sum % 10 === 0 && d.length === 14) return true;
+  }
+  return false;
+}
+const groupedThousands = (t: string) => /^\d{1,3}(?:[ .]\d{3}){1,}(?:[.,]\d{1,2})?$/.test(t.trim());
 function generalPhoneOk(m: string, before: string, after: string): boolean {
   const n = digits(m);
   if (n < 9 || n > 15) return false;
   const t = m.trim().replace(/^\(|\)$/g, (x) => (m.trim().startsWith("(") && m.trim().includes(")") ? x : ""));
-  if (isDateLike(t) || isAmount(t)) return false;
+  if (isDateLike(t)) return false;
+  // A contact verb right before: a phone, whatever comes after.
+  if (CONTACT_BEFORE.test(before)) return true;
+  if (isAmount(t)) return false;
+  // A range of two amounts ("2 000 000 - 3 500 000") or grouped thousands after a money word.
+  const parts = t.split(/\s*[-–]\s+|\s+[-–]\s*/);
+  if (parts.length === 2 && parts.every((p) => groupedThousands(p) || isAmount(p))) return false;
+  if (MONEY_BEFORE.test(before) && parts.every(groupedThousands)) return false;
   if (CURRENCY_BEFORE.test(before) || UNIT_AFTER.test(after) || ID_CONTEXT_BEFORE.test(before)) return false;
-  // A count of things ("123 456 789 events", "2 500 000 clientes"): followed by a lowercase word that is not a phone word.
-  const next = /^\s+(\p{Ll}[\p{L}-]{2,})/u.exec(after)?.[1];
-  if (next && !/^(?:ext|ramal|extension|extensión|mobile|móvel|movel|móvil|whatsapp|home|work|casa|trabalho|trabajo|fixo|fijo|or|ou|o|and|e|y)$/i.test(next)) return false;
+  // The known check-digit shape: one unbroken run of 13/14 digits (EAN-13, SIRET) whose check digit is right.
+  if (/^\d{13,14}$/.test(t) && !/^0/.test(t) && codeCheckDigit(t)) return false;
+  // A count of things: followed by a noun from the curated list ("123 456 789 events"); any other word does not exempt.
+  if (COUNT_NOUNS.test(after) || /^\s*\/\s*(?:day|dia|día|month|mês|mes|year|ano|año|h|hour|hora)\b/i.test(after)) return false;
   if (/v(?:ersion|ersão|ersión)?\s*$/i.test(before)) return false; // v3.1.4
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(t) || /^\//.test(after)) return false; // IPv4, CIDR
   if (/^\d{4}[-–]\d{4}$/.test(t)) return false; // 2019-2024 written without spaces (8 digits anyway)

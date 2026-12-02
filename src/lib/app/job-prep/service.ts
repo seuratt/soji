@@ -364,7 +364,10 @@ export async function storeJobPrepResult(
   const kind = prepKind(row.kind);
   const messageOnly = keepsCv(kind);
   const docLocale = row.language ?? src.locale;
-  const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER", translate: !messageOnly && docLocale !== src.locale, facts: asConfirmed(row.confirmed) });
+  const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER", translate: !messageOnly && docLocale !== src.locale, facts: asConfirmed(row.confirmed),
+    // Round 4: the person's own first name may sign the message or the letter (it is never in the text sent to the AI).
+    allowNames: acc.name?.trim() ? [acc.name.trim().split(/\s+/)[0]!] : [],
+  });
   if (!v.ok) {
     if (v.injection) {
       await sendOwnerAlert("[SOJI App] Job prep: possible instructions in a CV or ad", `Job prep ${id} (account ${row.accountId}, role ${row.jobRef}) was rejected: instructions inside the CV or the ad. Nothing was saved.`).catch(() => undefined);

@@ -4,6 +4,7 @@ import type { CvDoc } from "@/lib/cv/render";
 import { CHANGES_MAX, cvChangeSchema, KNOWN_TOOLS, TECH_SHAPE, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
 import { CURATED_TOOLS, foldText, normalizeFacts, wordsIn } from "@/lib/app/cv-ai/create-facts";
 import { stringsIn } from "@/lib/cv/pii";
+import { unsupportedFacts } from "@/lib/app/cv-ai/fact-mentions";
 
 /**
  * "Prepare CV and message with AI" for one role (audit 2026-11-25, step 4). Pure: allowance, the answer contract and the blocking
@@ -148,35 +149,14 @@ export function factsSource(facts: string | GapFact[] | undefined): string {
     .join("\n");
 }
 
-/** Words that may start with a capital in a message without being a name (greetings, closings, months, days). */
-const NAME_EXEMPT = new Set(
-  ("i|ai|ia|cv|ok|dear|hello|hi|hiring|team|manager|recruiter|recruitment|regards|sincerely|best|kind|thanks|thank|yours|" +
-    "olá|ola|caro|cara|prezado|prezada|prezados|exmo|exma|equipa|recrutamento|cumprimentos|atenciosamente|obrigado|obrigada|bom|boa|dia|tarde|" +
-    "hola|estimado|estimada|estimados|equipo|saludos|atentamente|gracias|buenos|buenas|" +
-    "january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|" +
-    "janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|enero|febrero|marzo|mayo|junio|julio|septiembre|octubre|noviembre|diciembre")
-    .split("|"),
-);
 /**
- * APP-557 QA I5 · names in a message or letter (a capitalised word inside a sentence, or an acronym / tool-shaped token
- * anywhere) must be in the CV, the confirmed facts or the job ad: "Trabalhei na Google" with only Acme in the CV fails.
+ * APP-557 QA I5 / round 4 (Lead: facts, not words) · the FACTS a message, letter or change reason names — organisations
+ * (known list or organisation-shaped, any position in the sentence) and tools/skills (tool-shaped, dictionary, ESCO in any
+ * of its languages) — must be in the CV, the confirmed facts or the job ad. Ordinary words ("I'm", "CET", "English",
+ * "Portugal", the person's first name) are never facts, so they are never flagged.
  */
-export function unknownNames(message: string, known: string): string[] {
-  const k = foldText(known);
-  const out = new Set<string>();
-  const sentences = normalizeFacts(message).replace(/(\p{Ll})\.(\p{Lu})/gu, "$1. $2").split(/(?<=[.!?:;\n])\s+|\n+/);
-  for (const sentence of sentences) {
-    const words = sentence.match(/[\p{L}\p{N}][\p{L}\p{N}+#.&'’-]*/gu) ?? [];
-    words.forEach((raw, i) => {
-      const w = raw.replace(/[.'’-]+$/, "");
-      const f = foldText(w).trim();
-      if (!f || NAME_EXEMPT.has(f)) return;
-      const tech = new RegExp(TECH_SHAPE.source, "u").test(w) && !/^\p{Lu}\p{Ll}+$/u.test(w);
-      const capital = /^\p{Lu}/u.test(w) && i > 0;
-      if ((tech || capital) && w.length >= 2 && !k.includes(` ${f} `)) out.add(w);
-    });
-  }
-  return [...out];
+export function unknownNames(message: string, known: string, allow: string[] = []): string[] {
+  return unsupportedFacts(message, known, allow);
 }
 export type JobPrepValidation =
   | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[] }
@@ -200,6 +180,8 @@ export function validateJobPrep(
     translate?: boolean;
     /** APP-557 (A3): facts the person confirmed for gaps. Each counts only for its own gap (M2); see factsSource. */
     facts?: string | GapFact[];
+    /** Round 4 · names that are always fine in the message (the person's first name for the sign-off). */
+    allowNames?: string[];
   } = {},
 ): JobPrepValidation {
   const parsed = jobPrepOutputSchema.safeParse(raw);
@@ -226,7 +208,7 @@ export function validateJobPrep(
     if (PLACEHOLDER_RE.test(message)) issues.add("placeholder");
     const known = new Set([...numbersIn(JSON.stringify(checkSource)), ...numbersIn(jobText)]);
     if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
-    if (unknownNames(message, knownForNames).length) issues.add("message_new_name");
+    if (unknownNames(message, knownForNames, opts.allowNames).length) issues.add("message_new_name");
     if (issues.size) return { ok: false, issues: [...issues], injection: false };
     return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [] };
   }
@@ -240,6 +222,16 @@ export function validateJobPrep(
   // Same checks as REVIEW: every `before` is text from the person's CV; `after` and `why` carry no new number, link or
   // placeholder. A bullet change points at a real role and bullet of the source.
   if (changes.some((c) => c.field === "bullet" && (c.role === undefined || c.role >= source.experience.length || (c.bullet !== undefined && c.bullet >= (source.experience[c.role]?.bullets.length ?? 0))))) issues.add("change_not_in_source");
+  // R4-M2 · a change must be one the CV really has: its `after` is in the returned field (normalised), and its `why`
+  // names no organisation or tool the CV, facts or ad do not (same fact check as the message).
+  const inField = (c: CvChange) => {
+    const a = foldText(c.after).trim();
+    if (!a) return true;
+    const field = c.field === "headline" ? cv.headline : c.field === "summary" ? cv.summary : c.field === "skills" ? cv.skills.join("\n") : (cv.experience[c.role ?? -1]?.bullets ?? []).join("\n");
+    return foldText(field).includes(` ${a} `);
+  };
+  if (changes.some((c) => !inField(c))) issues.add("change_not_applied");
+  if (changes.some((c) => unknownNames(`${c.why}\n${c.after}`, knownForNames, opts.allowNames).length)) issues.add("message_new_name");
   const review = validateCvAiResult({ cv: { ...cv, links: [] }, changes, notes: out.notes, injectionSuspected: out.injectionSuspected }, checkSource, opts.translate ? "LANGUAGE" : "REVIEW", { allowDrop: !opts.translate });
   if (!review.ok) {
     if (review.injection) return { ok: false, issues: ["injection"], injection: true };
@@ -252,7 +244,7 @@ export function validateJobPrep(
   if (PLACEHOLDER_RE.test(message)) issues.add("placeholder");
   const known = new Set([...numbersIn(JSON.stringify(checkSource)), ...numbersIn(jobText)]);
   if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
-  if (unknownNames(message, knownForNames).length) issues.add("message_new_name");
+  if (unknownNames(message, knownForNames, opts.allowNames).length) issues.add("message_new_name");
   if (issues.size) return { ok: false, issues: [...issues], injection: false };
   // The check ran on the source + facts; the stored CV keeps the real source fields (summary comes from the answer).
   return { ok: true, cv: review.ok ? { ...review.cv, links: source.links } : cv, message, notes: out.notes, gaps, changes };

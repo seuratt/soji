@@ -56,6 +56,11 @@ export const QA_LINES = [
   "Mobile apps with React Native", "Contact centre team, 2019-2021", "Phone support in PT/EN/ES", "WhatsApp Business catalog setup",
   "Trained 2019 2020 2021 cohorts", "Q1 2023 – Q4 2024", "From 2010 to 2015, then 2016 to 2020", "Coordenadas 38.7223, -9.1393 (projeto GIS)",
   "Precision 0.987, recall 0.945", "Rated 12 345 prompts", "Score 98.5% on QA audits", "Kept a 4.95/5 rating over 3 000 rides", "Delivered 60 000 parcels, 99.2% on time", "Lote 2023-11-04-0007 auditado",
+  // Round 4 · the QA's risk lines (false positives in round 3, and the 18 that already passed).
+  "2018.09 - 2020.06", "Budget 2 000 000 - 3 500 000", "Portfolio worth 125 500 000.", "SIRET 123 456 789 00012", "EAN 4006381333931",
+  "03.2019 - 05.2021", "2019.01 – 2021.12", "Raised 12 500 000 in seed funding", "ISO 9001:2015 and ISO 27001", "1 200 000", "1.234.567.890 events",
+  "120 000 000 requests/day", "Batch IDs 2023-0001 to 2023-0450", "Lot 0001234567", "1999 - 2003 - 2007 - 2011", "Tel Aviv office", "Contact centre (EMEA)",
+  "Mobile developer (iOS 17, Android 14)", "Cell biology lab", "1 500 orders/day", "from 2 300 to 400", "Orçamento anual de 1 250 000 €", "Valor da carteira: 45 000 000",
 ];
 
 describe("PII redaction (APP-556 B2, round 2: redact, never reject; conservative)", () => {
@@ -83,6 +88,10 @@ describe("PII redaction (APP-556 B2, round 2: redact, never reject; conservative
     ["(11) 98765-4321", "98765"], ["06 12 34 56 78", "34 56"], ["612 34 56 78", "34 56"], ["(415) 555-0132", "0132"], ["07700 900123", "900123"],
     ["Contact: 0612345678", "0612345678"], ["Cel: (11) 98765-4321", "98765"], ["Mobile: 0612 345 678", "345"], ["tlf. 612 345 678", "345"],
     ["1234 5678 9012", "5678"], ["12345678Z", "12345678"],
+    // Round 4 · phones inside sentences, followed by an ordinary word.
+    ["Contactar 06 12 34 56 78 depois das 18h", "34 56"], ["Ring me on 07700 900123 anytime", "900123"], ["Call me at 612 34 56 78 tomorrow", "34 56"],
+    ["WhatsApp (21) 99876-5432", "99876"], ["tel. 21 123 4567", "4567"], ["Fixo: 213 456 789", "456"], ["(+55) 11 98765 4321", "98765"], ["+1 (415) 555 0132", "0132"],
+    ["Maria Silva\n(11) 98765-4321 | Rio de Janeiro", "98765"], ["Liga para 912 345 678 a qualquer hora", "345"],
     // R3-I3 · handles written in a sentence.
     ["my handle is joaosilva on linkedin", "joaosilva"], ["find me on LinkedIn as joao-silva-123", "joao-silva-123"], ["LinkedIn /in/joaosilva", "joaosilva"],
     ["my insta is joao.silva", "joao.silva"], ["o meu insta é joao.silva", "joao.silva"], ["mi instagram es joao_silva", "joao_silva"], ["on LinkedIn joao.silva", "joao.silva"],

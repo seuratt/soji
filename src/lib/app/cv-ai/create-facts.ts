@@ -63,31 +63,61 @@ export const NUMBER_WORDS = list(
 
 /** Common SaaS, tools and concepts (single and multi-word) the ESCO labels do not cover well. */
 export const CURATED_TOOLS = list(
-  "google sheets|google docs|google drive|google slides|google workspace|google analytics|google ads|gmail|slack|zoom|microsoft teams|skype|excel|powerpoint|outlook|office 365|microsoft 365|notion|jira|confluence|trello|asana|clickup|airtable|zapier|hubspot|salesforce|zendesk|freshdesk|intercom|gorgias|shopify|wordpress|wix|squarespace|webflow|canva|figma|sketch|photoshop|illustrator|indesign|premiere|after effects|lightroom|davinci resolve|final cut|chatgpt|copilot|midjourney|label studio|labelbox|cvat|prodigy|python|java|javascript|typescript|sql|rust|ruby|php|kotlin|swift|scala|bash|html|css|react|angular|vue|django|flask|node|docker|kubernetes|terraform|aws|azure|gcp|linux|git|github|gitlab|tableau|power bi|looker|metabase|spss|stata|matlab|sap|oracle|quickbooks|xero|primavera|autocad|revit|solidworks|" +
+  "selenium|cypress|playwright|puppeteer|jest|mocha|pytest|junit|postman|insomnia|swagger|grafana|kibana|prometheus|splunk|elasticsearch|logstash|sentry|new relic|pagerduty|mailchimp|klaviyo|sendgrid|brevo|activecampaign|marketo|pardot|semrush|ahrefs|moz|hotjar|mixpanel|amplitude|segment|optimizely|pandas|numpy|scipy|matplotlib|seaborn|scikit-learn|sklearn|keras|xgboost|langchain|hugging face|huggingface|jupyter|colab|airflow|dbt|kafka|redis|rabbitmq|graphql|nextjs|next.js|nuxt|svelte|tailwind|bootstrap|jquery|webpack|vite|babel|typescript|flutter|react native|xamarin|unity|unreal|blender|maya|cinema 4d|premiere pro|audition|final cut pro|logic pro|ableton|pro tools|obs|loom|miro|mural|lucidchart|visio|balsamiq|invision|zeplin|framer|procreate|capcut|vegas|quickbooks|sage|primavera|phc|moloni|toconline|holded|a3|contaplus|sap fi|sap mm|netsuite|dynamics|odoo|zoho|pipedrive|freshsales|close|outreach|salesloft|gong|lemlist|apollo|calendly|docusign|dropbox|box|onedrive|sharepoint|google meet|webex|teamviewer|anydesk|jira service management|servicenow|zendesk|freshdesk|helpscout|help scout|kustomer|front|livechat|tidio|crisp|aircall|talkdesk|five9|genesys|avaya|ringcentral|twilio|vonage|nice|tableau|qlik|looker studio|data studio|bigquery|redshift|snowflake|databricks|power automate|power apps|uipath|automation anywhere|blue prism|ms project|smartsheet|basecamp|wrike|teamwork|harvest|toggl|deel|remote.com|gusto|workday|bamboohr|personio|greenhouse|lever|ashby|indeed|linkedin recruiter|" +
+    "google sheets|google docs|google drive|google slides|google workspace|google analytics|google ads|gmail|slack|zoom|microsoft teams|skype|excel|powerpoint|outlook|office 365|microsoft 365|notion|jira|confluence|trello|asana|clickup|airtable|zapier|hubspot|salesforce|zendesk|freshdesk|intercom|gorgias|shopify|wordpress|wix|squarespace|webflow|canva|figma|sketch|photoshop|illustrator|indesign|premiere|after effects|lightroom|davinci resolve|final cut|chatgpt|copilot|midjourney|label studio|labelbox|cvat|prodigy|python|java|javascript|typescript|sql|rust|ruby|php|kotlin|swift|scala|bash|html|css|react|angular|vue|django|flask|node|docker|kubernetes|terraform|aws|azure|gcp|linux|git|github|gitlab|tableau|power bi|looker|metabase|spss|stata|matlab|sap|oracle|quickbooks|xero|primavera|autocad|revit|solidworks|" +
     "machine learning|deep learning|artificial intelligence|data annotation|data labeling|data labelling|data analysis|data science|data entry|prompt engineering|natural language processing|nlp|computer vision|llm|large language models|rlhf|reinforcement learning|neural networks|seo|sem|crm|erp|agile|scrum|kanban|lean|six sigma|ux|ui|ux design|ui design|qa|quality assurance|devops|ci cd|api|rest api|etl|big data|blockchain|cybersecurity",
 );
 
 let escoCache: string[] | null = null;
 /** Multi-word ESCO skill labels (2–4 words, folded), loaded once. Empty when the data file is missing (tests in other repos). */
-export function escoSkillPhrases(): string[] {
-  if (escoCache) return escoCache;
+let escoConcept: Map<string, number> | null = null;
+const escoLabels: string[][] = [];
+let escoVocab: Set<string> | null = null;
+function loadEsco() {
+  if (escoCache) return;
   const out = new Set<string>();
+  escoConcept = new Map();
+  escoVocab = new Set();
   try {
-    const raw = JSON.parse(gunzipSync(readFileSync(join(process.cwd(), "data", "esco-derived", "esco.json.gz"))).toString("utf8")) as { skills: (string | null)[][] };
-    for (const s of raw.skills) {
+    const raw = JSON.parse(gunzipSync(readFileSync(join(process.cwd(), "data", "esco-derived", "esco.json.gz"))).toString("utf8")) as { skills: (string | null)[][]; occupations?: (string | null)[][] };
+    raw.skills.forEach((s, idx) => {
+      const labels: string[] = [];
       for (const field of s.slice(2)) {
         for (const label of String(field ?? "").split("|")) {
           const f = foldText(label).trim();
+          if (!f) continue;
+          for (const w of f.split(" ")) escoVocab!.add(w);
           const n = f.split(" ").length;
-          if (n >= 2 && n <= 4 && f.length >= 6 && f.length <= 40) out.add(f);
+          if (n >= 2 && n <= 4 && f.length >= 6 && f.length <= 40) {
+            out.add(f);
+            labels.push(f);
+            if (!escoConcept!.has(f)) escoConcept!.set(f, idx);
+          }
         }
       }
-    }
+      escoLabels[idx] = labels;
+    });
+    for (const o of raw.occupations ?? []) for (const field of o.slice(2)) for (const w of foldText(String(field ?? "")).trim().split(" ")) if (w) escoVocab!.add(w);
   } catch {
     /* no data file: curated list only */
   }
   escoCache = [...out];
-  return escoCache;
+}
+/** Multi-word ESCO skill labels (2–4 words, folded), loaded once. Empty when the data file is missing. */
+export function escoSkillPhrases(): string[] {
+  loadEsco();
+  return escoCache!;
+}
+/** The other labels (PT/EN/ES, alternatives) of the ESCO concept a phrase belongs to: a translation counts as the same skill. */
+export function escoSiblings(phrase: string): string[] {
+  loadEsco();
+  const idx = escoConcept!.get(phrase);
+  return idx === undefined ? [] : escoLabels[idx] ?? [];
+}
+/** Every word used in ESCO labels (PT/EN/ES): a rough dictionary of ordinary words. */
+export function escoVocabulary(): Set<string> {
+  loadEsco();
+  return escoVocab!;
 }
 
 /** Whole-word phrase occurrences of `words` in folded text. */
@@ -149,7 +179,11 @@ export function novelWords(prose: string, answers: string): string[] {
 
 /** R3-I1 · praise and leadership phrases (also caught by the novelty check unless the answers use them). */
 export const PRAISE_WORDS = list(
-  "seasoned|veteran|highly experienced|deep expertise|expert|expertise|top|top performer|outstanding|exceptional|award|awarded|recognised|recognized|recognition|distinguished|renowned|accomplished|proven|took charge|guided a team|guided the team|championed|drove|trained new hires|trained new|onboarded|mentoring|reconhecido|reconhecida|premiado|premiada|destaque|reconocido|reconocida|destacado|destacada",
+  "reliable|hardworking|hard-working|hard working|dedicated|motivated|highly motivated|passionate|dynamic|results-driven|proactive|self-starter|go-getter|proativo|proativa|dedicado|dedicada|motivado|motivada|apaixonado|apaixonada|dinâmico|dinâmica|fiável|confiável|apasionado|apasionada|dinámico|dinámica|proactivo|proactiva|seasoned|veteran|highly experienced|deep expertise|expert|expertise|top|top performer|outstanding|exceptional|award|awarded|recognised|recognized|recognition|distinguished|renowned|accomplished|proven|took charge|guided a team|guided the team|championed|drove|trained new hires|trained new|onboarded|mentoring|reconhecido|reconhecida|premiado|premiada|destaque|reconocido|reconocida|destacado|destacada",
 );
 /** R3-I1 · quantity phrases without digits: they need support in the answers too. */
 export const QUANTITY_PHRASES = list("in half|by half|half|double|doubled|doubling|twice|triple|tripled|threefold|tenfold|metade|para metade|dobro|duplicou|duplicar|dupliquei|triplicou|mitad|el doble|duplicó|triplicó|percent|per cent|por cento|por ciento");
+
+/** Tool, technology and skill names: tokens shaped like one (SQL, Node.js, C++, PL-300, PowerPoint) or a known name. */
+export const TECH_SHAPE = /(?<![\p{L}\p{N}])(?:[A-Z]{2,}[A-Za-z0-9]*|[A-Za-z]+[.+#][A-Za-z0-9+#]+|[A-Za-z]+\+\+|[A-Za-z]+-\d+|[a-z]+[A-Z][A-Za-z]+|[A-Z][a-z]+[A-Z][A-Za-z]*)(?![\p{L}\p{N}])/gu;
+export const KNOWN_TOOLS = /\b(python|java|javascript|typescript|kotlin|swift|golang|rust|ruby|php|scala|excel|word|powerpoint|outlook|figma|sketch|photoshop|illustrator|indesign|canva|kubernetes|terraform|docker|ansible|jenkins|react|angular|vue|django|flask|spring|node|tableau|looker|salesforce|hubspot|zendesk|intercom|jira|confluence|notion|trello|asana|sap|oracle|postgres|postgresql|mysql|mongodb|snowflake|databricks|spark|hadoop|pandas|numpy|tensorflow|pytorch|aws|azure|gcp|linux|git|github|gitlab|wordpress|shopify|quickbooks|xero|primavera|autocad|matlab|stata|spss)\b/gi;

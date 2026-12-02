@@ -312,6 +312,11 @@ export const APP_STEPS: AppStep[] = [
   // APP-554 phase 2 fix round 3 (prisma/migrations/20261202200000_gamification_phase2_r3).
   { kind: "column", table: "ProGameEvent", column: "viaFlow", sql: "ALTER TABLE `ProGameEvent` ADD COLUMN `viaFlow` BOOLEAN NOT NULL DEFAULT false" },
   { kind: "column", table: "ProReferral", column: "renewalTargetAt", sql: "ALTER TABLE `ProReferral` ADD COLUMN `renewalTargetAt` DATETIME(3) NULL" },
+  // APP-555 r3 (prisma/migrations/20261203090000_founder_launch_r3).
+  { kind: "table", table: "SubscriptionExtension", sql: "CREATE TABLE `SubscriptionExtension` ( `id` VARCHAR(191) NOT NULL, `subscriptionId` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `kind` VARCHAR(8) NOT NULL, `ref` VARCHAR(191) NOT NULL, `paidEnd` DATETIME(3) NOT NULL, `seconds` INTEGER NOT NULL, `appliedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), `removedAt` DATETIME(3) NULL, UNIQUE INDEX `SubscriptionExtension_kind_ref_key`(`kind`, `ref`), INDEX `SubscriptionExtension_subscriptionId_idx`(`subscriptionId`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  { kind: "table", table: "SubscriptionLock", sql: "CREATE TABLE `SubscriptionLock` ( `subscriptionId` VARCHAR(191) NOT NULL, `updatedAt` DATETIME(3) NOT NULL, PRIMARY KEY (`subscriptionId`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  // APP-555 r3 round 2 (prisma/migrations/20261203120000_founder_launch_r4).
+  { kind: "column", table: "SubscriptionExtension", column: "status", sql: "ALTER TABLE `SubscriptionExtension` ADD COLUMN `status` VARCHAR(8) NOT NULL DEFAULT 'APPLIED'" },
 ];
 
 /** Stable name used in the migration report. */

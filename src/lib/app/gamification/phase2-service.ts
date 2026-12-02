@@ -381,22 +381,29 @@ async function inviteeActiveDays(inviteeId: string, from: Date): Promise<number>
 }
 
 /** Pushes the next renewal of a Stripe subscription by `days` (trial_end, no proration). Injected client: sandbox tests only. */
-export type StripeSubs = { subscriptions: { retrieve: (id: string) => Promise<{ trial_end?: number | null; current_period_end?: number | null; items?: { data?: { current_period_end?: number | null }[] } }>; update: (id: string, p: { trial_end: number; proration_behavior: "none" }, o?: { idempotencyKey?: string }) => Promise<unknown> } };
+export type StripeSubs = {
+  subscriptions: {
+    retrieve: (id: string) => Promise<{ id: string; trial_end?: number | null; current_period_end?: number | null; cancel_at?: number | null; metadata?: Record<string, string> | null; items?: { data?: { current_period_end?: number | null }[] } }>;
+    update: (id: string, p: { trial_end: number; proration_behavior: "none"; metadata?: Record<string, string>; cancel_at?: number }, o?: { idempotencyKey?: string }) => Promise<unknown>;
+  };
+};
+
 /**
- * F2R2-M2 / round 3 · retry-safe: the target `trial_end` is computed once (first attempt) and stored on the invite
- * (`renewalTargetAt`); every attempt sends the same body with the same idempotency key (`invite-renewal-<invite id>`),
- * so a retry after a success matches the first request (Stripe replays it) and never adds the days twice.
+ * F2R2-M2 / round 3 + APP-555 r3 · the invite days are an entry of the subscription's extension ledger
+ * (subscription-extensions.ts): recorded and written under the per-subscription lock, next to the founder free month, so neither
+ * can erase the other. The ledger (by invite id) is the source of truth for "already applied": a retry only checks and repairs
+ * the date. Two phases (round 2): the row is recorded PENDING first, then Stripe is called with the key `soji-ext-<row id>`, so a
+ * retry after Stripe accepted the write replays the same request instead of adding the days twice.
+ * `renewalTargetAt` keeps the date written, for reference only (labels read the ledger).
  */
-export async function extendRenewal(stripe: StripeSubs, subId: string, days: number, refId: string) {
-  let target = (await appDb().proReferral.findUnique({ where: { id: refId }, select: { renewalTargetAt: true } }))?.renewalTargetAt ?? null;
-  if (!target) {
-    const sub = await stripe.subscriptions.retrieve(subId);
-    const end = Math.max(sub.trial_end ?? 0, sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? 0);
-    if (!end) throw new Error("no period end");
-    await appDb().proReferral.updateMany({ where: { id: refId, renewalTargetAt: null }, data: { renewalTargetAt: new Date((end + days * 86_400) * 1000) } });
-    target = (await appDb().proReferral.findUniqueOrThrow({ where: { id: refId }, select: { renewalTargetAt: true } })).renewalTargetAt!;
-  }
-  await stripe.subscriptions.update(subId, { trial_end: Math.floor(target.getTime() / 1000), proration_behavior: "none" }, { idempotencyKey: `invite-renewal-${refId}` });
+export async function extendRenewal(stripe: StripeSubs, subId: string, days: number, refId: string, now = new Date()) {
+  const ref = await appDb().proReferral.findUnique({ where: { id: refId }, select: { accountId: true } });
+  if (!ref) throw new Error("invite not found");
+  const { addExtension } = await import("../subscription-extensions");
+  const out = await addExtension(stripe as unknown as import("../subscription-extensions").ExtStripe, { id: subId, accountId: ref.accountId }, {
+    kind: "INVITE", ref: refId, seconds: () => days * 86_400,
+  }, now);
+  await appDb().proReferral.update({ where: { id: refId }, data: { renewalTargetAt: new Date(out.target * 1000) } });
 }
 
 /**

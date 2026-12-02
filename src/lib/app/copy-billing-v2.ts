@@ -29,6 +29,8 @@ type Copy = {
   invoice: { title: string; kinds: Record<"PAID" | "ZERO" | "RECOVERED" | "FAILED" | "RETRY" | "ONE_OFF" | "OPEN", string> };
   extras: { title: string; soon: string; you: string; balance: string };
   founder: { title: string };
+  /** APP-555 r3: invite days added to the next renewal ({days}, {date}). */
+  inviteDays: { title: string; body: string };
   started: string;
   waitlisted: string;
 };
@@ -56,6 +58,7 @@ const en: Copy = {
   invoice: { title: "Last invoice", kinds: { PAID: "Paid", ZERO: "No charge", RECOVERED: "Paid after a retry", FAILED: "Failed", RETRY: "Failed again", ONE_OFF: "One-off", OPEN: "Open" } },
   extras: { title: "Pro+ and packs", soon: "Soon", you: "You are on Pro+", balance: "Your credits" },
   founder: { title: "Founder seat" },
+  inviteDays: { title: "Invite days (+{days})", body: "Your invites added {days} free days: your next renewal is on {date}." },
   started: "Your 7 free days have started.",
   waitlisted: "You are on the waiting list.",
 };
@@ -83,6 +86,7 @@ const pt: Copy = {
   invoice: { title: "Última fatura", kinds: { PAID: "Paga", ZERO: "Sem cobrança", RECOVERED: "Paga depois de nova tentativa", FAILED: "Falhou", RETRY: "Voltou a falhar", ONE_OFF: "Avulsa", OPEN: "Em aberto" } },
   extras: { title: "Pro+ e pacotes", soon: "Em breve", you: "Estás no Pro+", balance: "Os teus créditos" },
   founder: { title: "Lugar de fundador" },
+  inviteDays: { title: "Dias de convite (+{days})", body: "Os teus convites somaram {days} dias grátis: a próxima renovação é a {date}." },
   started: "Os teus 7 dias grátis começaram.",
   waitlisted: "Estás na lista de espera.",
 };
@@ -110,6 +114,7 @@ const es: Copy = {
   invoice: { title: "Última factura", kinds: { PAID: "Pagada", ZERO: "Sin cobro", RECOVERED: "Pagada tras un reintento", FAILED: "Falló", RETRY: "Volvió a fallar", ONE_OFF: "Puntual", OPEN: "Abierta" } },
   extras: { title: "Pro+ y paquetes", soon: "Pronto", you: "Estás en Pro+", balance: "Tus créditos" },
   founder: { title: "Plaza de fundador" },
+  inviteDays: { title: "Días de invitación (+{days})", body: "Tus invitaciones sumaron {days} días gratis: la próxima renovación es el {date}." },
   started: "Tus 7 días gratis han empezado.",
   waitlisted: "Estás en la lista de espera.",
 };

@@ -2107,3 +2107,33 @@ model TechCrawlState {
   lastRunAt  DateTime?
   lastPassAt DateTime?
 }
+
+/// APP-555 r3 · every change to a SOJI Pro subscription's renewal date (founder free month, invite days). Stripe's trial_end is
+/// always derived from here: end of the paid period + the active extensions of that period, so concurrent writers cannot erase
+/// each other and "already applied" is decided here, not in Stripe metadata.
+model SubscriptionExtension {
+  id             String    @id @default(cuid())
+  subscriptionId String    @db.VarChar(191)
+  accountId      String    @db.VarChar(191)
+  /// BONUS (founder free month, ref = list row id) | INVITE (invite days, ref = ProReferral id)
+  kind           String    @db.VarChar(8)
+  ref            String    @db.VarChar(191)
+  /// End of the paid period this extension follows (the cycle it belongs to).
+  paidEnd        DateTime
+  seconds        Int
+  /// APP-555 r3 round 2 · PENDING: recorded, Stripe call not confirmed yet (it already counts for the date; a retry reuses the
+  /// same idempotency key, derived from this row id). APPLIED: Stripe confirmed.
+  status         String    @default("APPLIED") @db.VarChar(8)
+  appliedAt      DateTime  @default(now())
+  removedAt      DateTime?
+
+  @@unique([kind, ref])
+  @@index([subscriptionId])
+}
+
+/// APP-555 r3 · one row per subscription, locked for the read-compute-write of its renewal date.
+model SubscriptionLock {
+  subscriptionId String   @id @db.VarChar(191)
+  updatedAt      DateTime @updatedAt
+}
+

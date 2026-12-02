@@ -86,6 +86,7 @@ describe.skipIf(!runIt)("Founder free month in the Stripe sandbox (APP-555)", ()
   afterAll(async () => {
     vi.unstubAllEnvs();
     for (const step of cleanup.reverse()) await step().catch(() => {});
+    await prisma.subscriptionExtension.deleteMany({ where: { subscriptionId: { startsWith: "sub_" }, accountId: { in: (await prisma.academyLearner.findMany({ where: { email: { contains: `-${run}@` } }, select: { id: true } })).map((a) => a.id) } } });
     await prisma.proWaitlist.deleteMany({ where: { email: { contains: `-${run}@` } } });
   }, 120_000);
 
@@ -337,4 +338,175 @@ describe.skipIf(!runIt)("Founder free month in the Stripe sandbox (APP-555)", ()
     const back = await stripe.subscriptions.retrieve(sub.id);
     expect([back.cancel_at, back.cancel_at_period_end]).toEqual([null, false]);
   }, 120_000);
+
+  it("r3: bonus then invite days, then a month-1 cancel → only the bonus month is removed (real Stripe)", async () => {
+    await mode("extend");
+    const game = await import("./gamification/phase2-service");
+    const { acc, row } = await founder("r3-bi");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    const paidUntil = sub.items.data[0]!.current_period_end;
+    await sync.handleAppInvoice(first, true, new Date());
+    expect((await stripe.subscriptions.retrieve(sub.id)).trial_end).toBe(bonus.addMonth(paidUntil));
+    const ref = await prisma.proReferral.create({ data: { accountId: acc.id, inviteeId: `sbx555-inv-${run}-${row.id}`, status: "REWARDED", reason: "renewal", days: 7, rewardedAt: new Date() } });
+    cleanup.push(() => prisma.proReferral.delete({ where: { id: ref.id } }));
+    await game.extendRenewal(stripe as unknown as import("./gamification/phase2-service").StripeSubs, sub.id, 7, ref.id);
+    await game.extendRenewal(stripe as unknown as import("./gamification/phase2-service").StripeSubs, sub.id, 7, ref.id); // retry: no-op
+    expect((await stripe.subscriptions.retrieve(sub.id)).trial_end).toBe(bonus.addMonth(paidUntil) + 7 * DAY);
+    await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
+    expect(await bonus.revokeFounderBonus(await stripe.subscriptions.retrieve(sub.id), stripe, "cancel")).not.toBeNull();
+    expect(await bonus.revokeFounderBonus(await stripe.subscriptions.retrieve(sub.id), stripe, "cancel")).toBeNull(); // retry
+    const after = await stripe.subscriptions.retrieve(sub.id);
+    expect(after.trial_end).toBe(paidUntil + 7 * DAY);
+    expect(after.cancel_at_period_end || after.cancel_at === paidUntil + 7 * DAY).toBe(true);
+  }, 120_000);
+
+  it("r3: invite days before the first-invoice webhook → the free month is added after them (real Stripe)", async () => {
+    await mode("extend");
+    const game = await import("./gamification/phase2-service");
+    const { acc, row } = await founder("r3-ib");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    const paidUntil = sub.items.data[0]!.current_period_end;
+    const ref = await prisma.proReferral.create({ data: { accountId: acc.id, inviteeId: `sbx555-inv-${run}-${row.id}`, status: "REWARDED", reason: "renewal", days: 7, rewardedAt: new Date() } });
+    cleanup.push(() => prisma.proReferral.delete({ where: { id: ref.id } }));
+    await game.extendRenewal(stripe as unknown as import("./gamification/phase2-service").StripeSubs, sub.id, 7, ref.id);
+    await sync.handleAppInvoice(first, true, new Date());
+    expect((await stripe.subscriptions.retrieve(sub.id)).trial_end).toBe(bonus.addMonth(paidUntil + 7 * DAY));
+    expect((await prisma.proWaitlist.findUniqueOrThrow({ where: { id: row.id } })).bonusPaidUntil?.getTime()).toBe(paidUntil * 1000);
+  }, 120_000);
+
+  it("CVM-I1: first-payment webhook and invite job at the same moment, 10 times on real Stripe: both rewards survive", async () => {
+    await mode("extend");
+    const game = await import("./gamification/phase2-service");
+    for (let n = 0; n < 10; n++) {
+      const { acc, row } = await founder(`race${n}`);
+      const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+      const paidUntil = sub.items.data[0]!.current_period_end;
+      const ref = await prisma.proReferral.create({ data: { accountId: acc.id, inviteeId: `sbx555-race-${run}-${n}`, status: "REWARDED", reason: "renewal", days: 7, rewardedAt: new Date() } });
+      cleanup.push(() => prisma.proReferral.delete({ where: { id: ref.id } }));
+      await Promise.all([
+        sync.handleAppInvoice(first, true, new Date()),
+        game.extendRenewal(stripe as unknown as import("./gamification/phase2-service").StripeSubs, sub.id, 7, ref.id),
+      ]);
+      const bonusRow = await prisma.subscriptionExtension.findUniqueOrThrow({ where: { kind_ref: { kind: "BONUS", ref: row.id } } });
+      const after = await stripe.subscriptions.retrieve(sub.id);
+      expect(after.trial_end, `round ${n}`).toBe(paidUntil + bonusRow.seconds + 7 * DAY);
+    }
+  }, 600_000);
+
+  /** The real client, except that the next update's answer is lost after Stripe executed it. */
+  const losingAnswer = () => {
+    let armed = true;
+    return {
+      ...stripe,
+      coupons: stripe.coupons,
+      subscriptions: {
+        retrieve: (id: string) => stripe.subscriptions.retrieve(id),
+        update: async (id: string, p: Stripe.SubscriptionUpdateParams, o?: Stripe.RequestOptions) => {
+          const out = await stripe.subscriptions.update(id, p, o);
+          if (armed) {
+            armed = false;
+            throw new Error("lost answer");
+          }
+          return out;
+        },
+      },
+    } as unknown as Stripe;
+  };
+
+  it("CVM2-I1: Stripe executes the write, the answer is lost, the retry replays: exactly +1 month, then exactly +7 days", async () => {
+    await mode("extend");
+    const game = await import("./gamification/phase2-service");
+    const { acc, row } = await founder("lost");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    const paidUntil = sub.items.data[0]!.current_period_end;
+    const account = { id: acc.id, email: acc.email };
+    await expect(bonus.applyFounderBonus(first, await stripe.subscriptions.retrieve(sub.id), losingAnswer(), account)).rejects.toThrow("lost answer");
+    expect((await stripe.subscriptions.retrieve(sub.id)).trial_end).toBe(bonus.addMonth(paidUntil));
+    expect("applied" in (await bonus.applyFounderBonus(first, await stripe.subscriptions.retrieve(sub.id), stripe, account))).toBe(true);
+    expect((await stripe.subscriptions.retrieve(sub.id)).trial_end).toBe(bonus.addMonth(paidUntil));
+    const ref = await prisma.proReferral.create({ data: { accountId: acc.id, inviteeId: `sbx555-lost-${run}`, status: "REWARDED", reason: "renewal", days: 7, rewardedAt: new Date() } });
+    cleanup.push(() => prisma.proReferral.delete({ where: { id: ref.id } }));
+    await expect(game.extendRenewal(losingAnswer() as unknown as import("./gamification/phase2-service").StripeSubs, sub.id, 7, ref.id)).rejects.toThrow("lost answer");
+    await game.extendRenewal(stripe as unknown as import("./gamification/phase2-service").StripeSubs, sub.id, 7, ref.id);
+    expect((await stripe.subscriptions.retrieve(sub.id)).trial_end).toBe(bonus.addMonth(paidUntil) + 7 * DAY);
+    expect((await prisma.subscriptionExtension.findMany({ where: { subscriptionId: sub.id } })).map((r) => r.status)).toEqual(["APPLIED", "APPLIED"]);
+  }, 180_000);
+
+  it("CVM2-I2: an invite after a month-1 cancel moves cancel_at with the renewal; a cancel after an invite only takes the month back", async () => {
+    await mode("extend");
+    const game = await import("./gamification/phase2-service");
+    const push = (subId: string, refId: string) => game.extendRenewal(stripe as unknown as import("./gamification/phase2-service").StripeSubs, subId, 7, refId);
+    const invite = async (accountId: string, tag: string) => {
+      const ref = await prisma.proReferral.create({ data: { accountId, inviteeId: `sbx555-${tag}-${run}`, status: "REWARDED", reason: "renewal", days: 7, rewardedAt: new Date() } });
+      cleanup.push(() => prisma.proReferral.delete({ where: { id: ref.id } }));
+      return ref.id;
+    };
+    const ends = async (subId: string) => {
+      const x = await stripe.subscriptions.retrieve(subId);
+      return { end: x.trial_end, cancelsAt: x.cancel_at ?? (x.cancel_at_period_end ? x.items.data[0]!.current_period_end : null) };
+    };
+    // Cancel first, then the invite.
+    const a = await founder("c-then-i");
+    const sa = await subscribe(a.acc.id, a.row.id, "soji_pro_founder1_month");
+    const pa = sa.sub.items.data[0]!.current_period_end;
+    await sync.handleAppInvoice(sa.first, true, new Date());
+    await stripe.subscriptions.update(sa.sub.id, { cancel_at_period_end: true });
+    await bonus.revokeFounderBonus(await stripe.subscriptions.retrieve(sa.sub.id), stripe, "cancel");
+    expect(await ends(sa.sub.id)).toEqual({ end: pa, cancelsAt: pa });
+    await push(sa.sub.id, await invite(a.acc.id, "ci"));
+    expect(await ends(sa.sub.id)).toEqual({ end: pa + 7 * DAY, cancelsAt: pa + 7 * DAY });
+    // Invite first, then the cancel.
+    const b = await founder("i-then-c");
+    const sb = await subscribe(b.acc.id, b.row.id, "soji_pro_founder1_month");
+    const pb = sb.sub.items.data[0]!.current_period_end;
+    await sync.handleAppInvoice(sb.first, true, new Date());
+    await push(sb.sub.id, await invite(b.acc.id, "ic"));
+    await stripe.subscriptions.update(sb.sub.id, { cancel_at_period_end: true });
+    await bonus.revokeFounderBonus(await stripe.subscriptions.retrieve(sb.sub.id), stripe, "cancel");
+    expect(await ends(sb.sub.id)).toEqual({ end: pb + 7 * DAY, cancelsAt: pb + 7 * DAY });
+  }, 240_000);
+
+  it("R3-I1: removing the free month (cancel in month 1) while an invite is pushed, 3 times on real Stripe: paid + 7 days", async () => {
+    await mode("extend");
+    const game = await import("./gamification/phase2-service");
+    for (let n = 0; n < 3; n++) {
+      const { acc, row } = await founder(`rmrace${n}`);
+      const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+      const paidUntil = sub.items.data[0]!.current_period_end;
+      await sync.handleAppInvoice(first, true, new Date());
+      await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
+      const ref = await prisma.proReferral.create({ data: { accountId: acc.id, inviteeId: `sbx555-rmrace-${run}-${n}`, status: "REWARDED", reason: "renewal", days: 7, rewardedAt: new Date() } });
+      cleanup.push(() => prisma.proReferral.delete({ where: { id: ref.id } }));
+      await Promise.all([
+        bonus.revokeFounderBonus(await stripe.subscriptions.retrieve(sub.id), stripe, "cancel"),
+        game.extendRenewal(stripe as unknown as import("./gamification/phase2-service").StripeSubs, sub.id, 7, ref.id),
+      ]);
+      const after = await stripe.subscriptions.retrieve(sub.id);
+      expect([after.trial_end, after.cancel_at ?? (after.cancel_at_period_end ? after.items.data[0]!.current_period_end : null)], `round ${n}`).toEqual([paidUntil + 7 * DAY, paidUntil + 7 * DAY]);
+      expect((await prisma.subscriptionExtension.findUniqueOrThrow({ where: { kind_ref: { kind: "BONUS", ref: row.id } } })).removedAt).not.toBeNull();
+    }
+  }, 300_000);
+
+  it("R3-I2: invite push fails before Stripe, Stripe renews (test clock), the retry adds 7 days after the new paid end", async () => {
+    const game = await import("./gamification/phase2-service");
+    const clock = await stripe.testHelpers.testClocks.create({ frozen_time: Math.floor(Date.now() / 1000), name: `soji555-renew-${run}` });
+    cleanup.push(() => stripe.testHelpers.testClocks.del(clock.id));
+    const { acc, row } = await founder("renew");
+    await prisma.proWaitlist.update({ where: { id: row.id }, data: { wave: 2 } }); // no free month here
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder2_month", clock.id);
+    await sync.handleAppInvoice(first, true, new Date());
+    const ref = await prisma.proReferral.create({ data: { accountId: acc.id, inviteeId: `sbx555-renew-${run}`, status: "REWARDED", reason: "renewal", days: 7, rewardedAt: new Date() } });
+    cleanup.push(() => prisma.proReferral.delete({ where: { id: ref.id } }));
+    const failing = { subscriptions: { retrieve: (id: string) => stripe.subscriptions.retrieve(id), update: async () => { throw new Error("stripe down"); } } };
+    await expect(game.extendRenewal(failing as unknown as import("./gamification/phase2-service").StripeSubs, sub.id, 7, ref.id)).rejects.toThrow("stripe down");
+    const paidEnd = sub.items.data[0]!.current_period_end;
+    await stripe.testHelpers.testClocks.advance(clock.id, { frozen_time: paidEnd + 2 * DAY });
+    for (let i = 0; i < 60 && (await stripe.testHelpers.testClocks.retrieve(clock.id)).status !== "ready"; i++) await new Promise((r) => setTimeout(r, 2000));
+    const renewed = await stripe.subscriptions.retrieve(sub.id);
+    const newPaidEnd = renewed.items.data[0]!.current_period_end;
+    expect(newPaidEnd).toBeGreaterThan(paidEnd);
+    await game.extendRenewal(stripe as unknown as import("./gamification/phase2-service").StripeSubs, sub.id, 7, ref.id, new Date((paidEnd + 2 * DAY) * 1000));
+    const after = await stripe.subscriptions.retrieve(sub.id);
+    expect(after.trial_end).toBe(newPaidEnd + 7 * DAY);
+  }, 300_000);
 });

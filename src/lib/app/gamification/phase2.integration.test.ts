@@ -215,7 +215,7 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
     const calls: { id: string; trial_end: number; key?: string; replay: boolean }[] = [];
     const stripe: StripeSubs = {
       subscriptions: {
-        retrieve: async () => ({ ...sub }),
+        retrieve: async () => ({ id: `sub_${TAG}`, ...sub }),
         update: async (id, p, o) => {
           const body = JSON.stringify(p);
           const prev = o?.idempotencyKey ? seen.get(o.idempotencyKey) : undefined;
@@ -230,14 +230,15 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
     };
     const fr = await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: friend.id } });
     expect(await processReferral(fr.id, new Date(), { stripe })).toBe("renewal");
-    expect(calls).toEqual([{ id: `sub_${TAG}`, trial_end: end + 7 * 86_400, key: `invite-renewal-${fr.id}`, replay: false }]);
+    // APP-555 r3: written through the subscription extension ledger; the key carries the target.
+    // APP-555 r3 round 2: two phases, the key is derived from the ledger row (`soji-ext-<row id>`).
+    expect(calls).toEqual([{ id: `sub_${TAG}`, trial_end: end + 7 * 86_400, key: expect.stringMatching(/^soji-ext-/), replay: false }]);
     expect((await prisma.proReferral.findUniqueOrThrow({ where: { id: fr.id } })).renewalTargetAt?.getTime()).toBe((end + 7 * 86_400) * 1000);
-    // Retry after a success (as if our status write had failed): Stripe already moved trial_end, but the stored target
-    // keeps the body identical, so the call is a replay and the invite ends rewarded (granted), not deferred.
+    // Retry after a success (as if our status write had failed): the ledger already has this invite and Stripe already shows
+    // the date, so nothing is sent again and the invite ends rewarded (granted), not deferred (APP-555 r3).
     await prisma.proReferral.update({ where: { id: fr.id }, data: { status: "DEFERRED", reason: "stripe_error", rewardedAt: null, days: null } });
     await processReferrals(new Date(), { stripe });
-    expect(calls).toHaveLength(2);
-    expect(calls[1]).toEqual({ ...calls[0], replay: true });
+    expect(calls).toHaveLength(1);
     expect(sub.trial_end).toBe(end + 7 * 86_400);
     expect(await prisma.proReferral.findUniqueOrThrow({ where: { id: fr.id } })).toMatchObject({ status: "REWARDED", reason: "renewal", days: 7 });
     // F2R2-M2: the cookie is cleared after an attribution.

@@ -187,18 +187,32 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
   describe("free month on the first paid invoice (fake Stripe)", () => {
     const calls: { id: string; params: Record<string, unknown>; key?: string }[] = [];
     let fail = false;
+    // Stateful fake (r3: the free month is written through the ledger, which reads the subscription back).
+    const subs = new Map<string, Record<string, unknown> & { items: { data: { current_period_end: number }[] }; metadata: Record<string, string> }>();
     const stripe = {
       coupons: { retrieve: vi.fn(async () => ({ valid: true, percent_off: 100, duration: "once" })) },
       subscriptions: {
+        retrieve: vi.fn(async (id: string) => structuredClone(subs.get(id))),
         update: vi.fn(async (id: string, params: Record<string, unknown>, opts?: { idempotencyKey?: string }) => {
           if (fail) throw new Error("stripe down");
           calls.push({ id, params, key: opts?.idempotencyKey });
-          return { id, status: params.trial_end ? "trialing" : "active" };
+          const cur = subs.get(id);
+          if (cur) {
+            if (typeof params.trial_end === "number") {
+              Object.assign(cur, { trial_end: params.trial_end, status: "trialing" });
+              cur.items.data[0].current_period_end = params.trial_end;
+            }
+            if (params.metadata) Object.assign(cur.metadata, params.metadata);
+          }
+          return structuredClone(cur) ?? { id, status: params.trial_end ? "trialing" : "active" };
         }),
       },
     } as unknown as Stripe;
-    const sub = (rowId: string, interval: "month" | "year", periodEnd = Date.UTC(2027, 0, 10) / 1000) =>
-      ({ id: `sub_${rowId}`, status: "active", cancel_at_period_end: false, metadata: { founderSeatId: rowId, group: "1" }, items: { data: [{ current_period_end: periodEnd, price: { recurring: { interval } } }] } }) as unknown as Stripe.Subscription;
+    const sub = (rowId: string, interval: "month" | "year", periodEnd = Date.UTC(2027, 0, 10) / 1000) => {
+      const s = { id: `sub_${rowId}`, status: "active", cancel_at_period_end: false, trial_end: null, metadata: { founderSeatId: rowId, group: "1" }, items: { data: [{ current_period_end: periodEnd, price: { recurring: { interval } } }] } };
+      if (!subs.has(s.id) || !subs.get(s.id)!.metadata.founderBonus) subs.set(s.id, structuredClone(s));
+      return structuredClone(subs.get(s.id)) as unknown as Stripe.Subscription;
+    };
     const inv = (reason = "subscription_create") => ({ billing_reason: reason, status_transitions: { paid_at: Date.UTC(2026, 11, 10) / 1000 } }) as unknown as Stripe.Invoice;
 
     it("monthly in coupon mode: coupon from the setting, applied once; a Stripe error releases the claim", async () => {

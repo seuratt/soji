@@ -521,7 +521,10 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
   const message = edited ?? prepRow?.message ?? "";
   const cost = costLine(ui.cost, p.prep?.usage, !!p.prep?.paused);
   // The CV the person applies with: the one the AI made, their own (message only), or the one they picked.
-  const versionId = prepRow ? (prepRow.kind === "MESSAGE" ? prepRow.sourceVersionId : prepRow.versionId) : picked?.kind === "version" ? picked.id : null;
+  // QA I1: after "Recusar tudo" on a CV in another language, the person applies with the original CV.
+  const [reviewNow, setReviewNow] = React.useState(prepRow?.review ?? null);
+  const aiVersion = reviewNow?.useSource ? reviewNow.sourceVersionId : prepRow?.versionId;
+  const versionId = prepRow ? (prepRow.kind === "MESSAGE" ? prepRow.sourceVersionId : aiVersion) : picked?.kind === "version" ? picked.id : null;
   const cvKey = versionId ? `v:${versionId}` : picked?.kind === "file" ? "file" : null;
   const cvLabel = prepRow ? (prepRow.kind === "MESSAGE" ? (p.cvs.find((c) => c.id === prepRow.sourceVersionId)?.label ?? t.review.noCv) : null) : (picked?.label ?? t.review.noCv);
   // QA M4: the e-mail step only offers a real PDF (a version exported as PDF, or an imported PDF); a Word file is not offered as PDF.
@@ -559,7 +562,7 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
           {text}
         </pre>
       ) : null}
-      {prepRow && showTabs && tab === "cv" && <PrepCvReview prep={prepRow} ui={ui} cost={cost} usage={p.prep?.usage ?? null} paused={!!p.prep?.paused} jobRef={p.job.slug} onRegenerated={p.onRegenerated} errors={prepCopy.errors} />}
+      {prepRow && showTabs && tab === "cv" && <PrepCvReview prep={prepRow} ui={ui} cost={cost} usage={p.prep?.usage ?? null} paused={!!p.prep?.paused} jobRef={p.job.slug} consented={!!p.prep?.consented} prepCopy={prepCopy} onRegenerated={p.onRegenerated} onReview={setReviewNow} />}
       {(!showTabs || tab === "cv") && cvLabel && <p className="v2-body">{t.review.using.replace("{cv}", cvLabel)}</p>}
       <div className="flex flex-wrap gap-2">
         {message && tab === "message" && (
@@ -599,8 +602,10 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
           ui={ui}
           cost={cost}
           usable={(p.prep?.usage.left ?? 0) > 0 && !p.prep?.paused}
+          consented={!!p.prep?.consented}
+          prepCopy={prepCopy}
+          letterBase={`${p.cvBase}/letter`}
           onRequested={p.onRequested}
-          errors={prepCopy.errors}
         />
       )}
 

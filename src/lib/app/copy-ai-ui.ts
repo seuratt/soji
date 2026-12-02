@@ -28,6 +28,17 @@ type C = {
     score: string;
     saved: string;
     error: string;
+    editedWarn: string;
+    editedGo: string;
+    cancel: string;
+    /** I1: another language → decided as a whole. */
+    wholeLine: string;
+    acceptAll: string;
+    declineAll: string;
+    usingOriginal: string;
+    noScore: string;
+    /** M3: announced after the server answered. */
+    said: string;
   };
   gaps: {
     title: string;
@@ -46,8 +57,8 @@ type C = {
     used: string;
   };
   message: { title: string; hint: string; save: string; saved: string; letterTitle: string };
-  letter: { cta: string; body: string; ok: string; queued: string; running: string; failed: string; retry: string; copy: string; copied: string; title: string };
-  confirm: { cancel: string };
+  letter: { cta: string; body: string; ok: string; queued: string; running: string; failed: string; retry: string; copy: string; copied: string; title: string; pdf: string; word: string };
+  confirm: { cancel: string; consentNeeded: string };
   states: { queued: string; running: string; failed: string; retry: string };
   cv: {
     emptyTitle: string;
@@ -64,6 +75,9 @@ type C = {
       jobTitle: string;
       start: string;
       startHint: string;
+      dateInvalid: string;
+      draftClear: string;
+      draftCleared: string;
       end: string;
       endHint: string;
       did: string;
@@ -139,6 +153,15 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       score: "Pontuação do verificador: {from} → {to}",
       saved: "Guardado nesta versão",
       error: "Não conseguimos guardar. Tenta outra vez.",
+      editedWarn: "As tuas edições manuais nesta função perdem-se.",
+      editedGo: "Continuar",
+      cancel: "Cancelar",
+      wholeLine: "O CV está noutra língua que o teu original: aceita-se ou recusa-se inteiro, para nunca ficar com duas línguas.",
+      acceptAll: "Aceitar tudo",
+      declineAll: "Recusar tudo",
+      usingOriginal: "Vais usar o teu CV original nesta candidatura.",
+      noScore: "Sem nota nesta língua (só PT/EN/ES).",
+      said: "{field}: {state}",
     },
     gaps: {
       title: "O que a vaga pede e o teu CV não mostra",
@@ -168,8 +191,10 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       copy: "Copiar carta",
       copied: "Carta copiada",
       title: "Carta de apresentação",
+      pdf: "PDF da carta",
+      word: "Word da carta",
     },
-    confirm: { cancel: "Cancelar" },
+    confirm: { cancel: "Cancelar", consentNeeded: "Marca a caixa acima para continuar." },
     states: { queued: "Na fila", running: "A trabalhar", failed: "Não contou para o teu limite", retry: "Tentar outra vez" },
     cv: {
       emptyTitle: "Ainda não tens CV",
@@ -185,9 +210,12 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
         company: "Empresa",
         jobTitle: "Cargo",
         start: "Início",
-        startHint: "ex.: 03/2021",
+        startHint: "MM/AAAA, por exemplo 03/2021",
+        dateInvalid: "Usa o formato MM/AAAA, por exemplo 03/2021.",
+        draftClear: "Apagar rascunho",
+        draftCleared: "Rascunho apagado deste dispositivo.",
         end: "Fim",
-        endHint: "Deixa vazio se ainda lá trabalhas.",
+        endHint: "MM/AAAA. Deixa vazio se ainda lá trabalhas.",
         did: "O que fazias?",
         didHint: "Uma tarefa por linha, com as tuas palavras.",
         results: "Resultados com números que saibas (opcional)",
@@ -266,6 +294,15 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       score: "Checker score: {from} → {to}",
       saved: "Saved in this version",
       error: "We could not save that. Try again.",
+      editedWarn: "Your manual edits in this field will be lost.",
+      editedGo: "Continue",
+      cancel: "Cancel",
+      wholeLine: "This CV is in another language than your original: accept or decline it as a whole, so it never mixes two languages.",
+      acceptAll: "Accept all",
+      declineAll: "Decline all",
+      usingOriginal: "You will use your original CV for this application.",
+      noScore: "No score in this language (PT/EN/ES only).",
+      said: "{field}: {state}",
     },
     gaps: {
       title: "What the role asks for and your CV does not show",
@@ -294,9 +331,11 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       retry: "Try again",
       copy: "Copy letter",
       copied: "Letter copied",
+      pdf: "Letter PDF",
+      word: "Letter Word",
       title: "Cover letter",
     },
-    confirm: { cancel: "Cancel" },
+    confirm: { cancel: "Cancel", consentNeeded: "Tick the box above to continue." },
     states: { queued: "In the queue", running: "Working", failed: "Did not count towards your limit", retry: "Try again" },
     cv: {
       emptyTitle: "You do not have a CV yet",
@@ -312,9 +351,12 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
         company: "Company",
         jobTitle: "Job title",
         start: "Start",
-        startHint: "e.g. 03/2021",
+        startHint: "MM/YYYY, for example 03/2021",
+        dateInvalid: "Use MM/YYYY, for example 03/2021.",
+        draftClear: "Delete draft",
+        draftCleared: "Draft deleted from this device.",
         end: "End",
-        endHint: "Leave empty if you still work there.",
+        endHint: "MM/YYYY. Leave empty if you still work there.",
         did: "What did you do?",
         didHint: "One task per line, in your own words.",
         results: "Results with numbers you know (optional)",
@@ -393,6 +435,15 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       score: "Puntuación del verificador: {from} → {to}",
       saved: "Guardado en esta versión",
       error: "No pudimos guardarlo. Inténtalo de nuevo.",
+      editedWarn: "Se pierden tus ediciones manuales en este campo.",
+      editedGo: "Continuar",
+      cancel: "Cancelar",
+      wholeLine: "El CV está en otro idioma que tu original: se acepta o se rechaza entero, para que nunca mezcle dos idiomas.",
+      acceptAll: "Aceptar todo",
+      declineAll: "Rechazar todo",
+      usingOriginal: "Usarás tu CV original en esta candidatura.",
+      noScore: "Sin nota en este idioma (solo PT/EN/ES).",
+      said: "{field}: {state}",
     },
     gaps: {
       title: "Lo que pide la oferta y tu CV no muestra",
@@ -422,8 +473,10 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       copy: "Copiar carta",
       copied: "Carta copiada",
       title: "Carta de presentación",
+      pdf: "PDF de la carta",
+      word: "Word de la carta",
     },
-    confirm: { cancel: "Cancelar" },
+    confirm: { cancel: "Cancelar", consentNeeded: "Marca la casilla de arriba para continuar." },
     states: { queued: "En la cola", running: "Trabajando", failed: "No contó para tu límite", retry: "Intentar de nuevo" },
     cv: {
       emptyTitle: "Aún no tienes CV",
@@ -439,9 +492,12 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
         company: "Empresa",
         jobTitle: "Puesto",
         start: "Inicio",
-        startHint: "p. ej.: 03/2021",
+        startHint: "MM/AAAA, por ejemplo 03/2021",
+        dateInvalid: "Usa el formato MM/AAAA, por ejemplo 03/2021.",
+        draftClear: "Borrar borrador",
+        draftCleared: "Borrador borrado de este dispositivo.",
         end: "Fin",
-        endHint: "Déjalo vacío si sigues trabajando allí.",
+        endHint: "MM/AAAA. Déjalo vacío si sigues trabajando allí.",
         did: "¿Qué hacías?",
         didHint: "Una tarea por línea, con tus palabras.",
         results: "Resultados con números que conozcas (opcional)",

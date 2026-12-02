@@ -60,6 +60,8 @@ export async function createRequest(
     answers?: { question: string; answer: string }[];
   },
   now: Date,
+  /** Lead decision 7: the free week's one preparation can pay for a review or a translation too (same pool rule). */
+  plan: { paid: boolean; trial: boolean } = { paid: true, trial: false },
 ): Promise<{ ok: true; id: string } | { ok: false; error: RequestError }> {
   if (!(await getAppSettings()).cvAiEnabled) return { ok: false, error: "disabled" };
   // APP-559: monthly AI cap reached → refused before anything is stored (no allowance used).
@@ -94,7 +96,6 @@ export async function createRequest(
     // and only on a fully paid plan (entitlement cvAi), so the plan is paid and not the free week.
     const used = await aiPoolCounts(account.id, weekOf, tx);
     const extra = await extraPrepCredits(account.id, tx);
-    const plan = { paid: true, trial: false };
     const useCredit = spendsExtra(plan, used, extra);
     // Past the pool and the credits: spend one CV_REVIEW credit from a pack, if there is one (spec 2026-11-18 §11).
     const overQuota = jobPrepAllowance(plan, used, extra).left <= 0;
@@ -157,7 +158,8 @@ export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
     if (!got.count) continue; // another runner took it
     const acc = await appDb().academyLearner.findUnique({ where: { id: r.accountId } });
     // CREATE uses the AI pool like a job preparation (the free week may use its 1); review and translation need cvAi.
-    const allowed = acc && !acc.deletedAt && (r.kind === "CREATE" ? getEntitlement(acc, now).paid && !getEntitlement(acc, now).readOnly : getEntitlement(acc, now).can("cvAi", "edit"));
+    // Lead decision 7: every kind uses the one pool, the free week included.
+    const allowed = acc && !acc.deletedAt && getEntitlement(acc, now).paid && !getEntitlement(acc, now).readOnly;
     if (!acc || !allowed) {
       await fail(r.id, "plan_changed");
       continue;

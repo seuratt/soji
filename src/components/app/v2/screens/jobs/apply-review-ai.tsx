@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Copy, Loader2, ScrollText, Sparkles } from "lucide-react";
+import { Copy, Download, Loader2, ScrollText, Sparkles } from "lucide-react";
 import { Button } from "@/components/app/v2/ui/button";
+import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import { Field, Textarea } from "@/components/app/v2/ui/field";
 import { AiChangeList, type AiChangeItem } from "@/components/app/v2/ui/ai-change-list";
 import { GapCard, type GapValue } from "@/components/app/v2/ui/gap-card";
@@ -11,65 +12,167 @@ import { toast } from "@/components/app/v2/ui/toast";
 import { decideCvChange, prepareForJob, saveJobPrepGaps, saveJobPrepText } from "@/app/actions/app-job-prep";
 import { AI_UI_COPY, fillAi } from "@/lib/app/copy-ai-ui";
 import type { AiChange } from "@/lib/app/ai/changes";
+import type { ChangeReview } from "@/lib/app/ai/decisions";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { JobPrepState } from "./use-job-prep";
 
 type UI = (typeof AI_UI_COPY)["en"];
-type Errors = (typeof JOBPREP_COPY)["en"]["errors"];
+type PrepCopy = (typeof JOBPREP_COPY)["en"];
+type Errors = PrepCopy["errors"];
 type PrepRow = NonNullable<JobPrepState["prep"]>;
 type Usage = JobPrepState["usage"];
 type Letter = JobPrepState["letter"];
+type ReviewLike = Pick<ChangeReview, "changes" | "declined" | "edited">;
 
 /** AI change → card: the field's name, before/after, and the AI's reason or what kind of change it is (never invented). */
-export function changeItems(changes: AiChange[], declined: string[], ui: UI, context: "job" | "cv" = "job"): AiChangeItem[] {
+export function changeItems(r: ReviewLike, ui: UI, context: "job" | "cv" = "job"): AiChangeItem[] {
   const kind = context === "job" ? ui.changes.kind : ui.changes.kindCv;
-  return changes.map((c) => ({
+  return r.changes.map((c: AiChange) => ({
     id: c.id,
-    title: c.field === "bullets" ? fillAi(ui.changes.fields.bullets, { role: c.roleLabel ?? "" }) : ui.changes.fields[c.field],
+    title: changeTitle(c, ui),
     before: c.before,
     after: c.after,
     why: c.why ?? kind[c.field],
-    accepted: !declined.includes(c.id),
+    accepted: !r.declined.includes(c.id),
+    edited: r.edited.includes(c.id),
   }));
+}
+const changeTitle = (c: AiChange, ui: UI) => (c.field === "bullets" ? fillAi(ui.changes.fields.bullets, { role: c.roleLabel ?? "" }) : ui.changes.fields[c.field]);
+
+/** Labels for AiChangeList from the AI UI copy. */
+export const changeLabels = (ui: UI) => ({ ...ui.changes, cancel: ui.changes.cancel });
+
+/** Score line: before → after, or why there is none (FR/DE/IT, M4). */
+export function ScoreLine({ ui, score, parentScore, noScore }: { ui: UI; score: number | null; parentScore: number | null; noScore: boolean }) {
+  if (noScore) return <p className="v2-meta">{ui.changes.noScore}</p>;
+  if (score === null || parentScore === null) return null;
+  return <p className="v2-label num">{fillAi(ui.changes.score, { from: parentScore, to: score })}</p>;
 }
 
 /**
- * Review of a job-tailored CV (APP-557, A2 + A3): the change list with accept/decline per field (the original CV never
- * changes), the checker score before → after, the gaps with "Sim, onde usei" / "Não", and "Gerar de novo com isto" with its
- * cost said first.
+ * The per-change review with the server as the only source of truth (QA M3): the choice shows while it is saved, then the
+ * server's answer is announced; on failure the card goes back and the error is announced. A CV in another language than
+ * its source is decided as a whole (QA I1).
  */
-export function PrepCvReview({ prep, ui, cost, usage, paused, jobRef, onRegenerated, errors }: { prep: PrepRow; ui: UI; cost: string; usage: Usage | null; paused: boolean; jobRef: string; onRegenerated: () => void; errors: Errors }) {
-  const [review, setReview] = React.useState(prep.review);
+export function useChangeReview<R extends ChangeReview>(initial: R | null, ui: UI, onSaved?: (r: ChangeReview) => void) {
+  const [review, setReview] = React.useState<ChangeReview | null>(initial);
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [status, setStatus] = React.useState("");
   const decide = (id: string, accept: boolean) => {
     if (!review) return;
+    const before = review;
+    const all = review.changes.map((c) => c.id);
     setBusy(id);
-    // Optimistic: the card shows the choice at once; the server rebuilds the version and the score.
-    setReview({ ...review, declined: accept ? review.declined.filter((x) => x !== id) : [...review.declined, id] });
+    setReview({ ...review, declined: id === "*" ? (accept ? [] : all) : accept ? review.declined.filter((x) => x !== id) : [...review.declined, id] });
     void decideCvChange(review.versionId, id, accept)
       .catch(() => null)
       .then((r) => {
         setBusy(null);
-        if (r) setReview(r);
-        else {
-          setReview(review);
+        const field = id === "*" ? (accept ? ui.changes.acceptAll : ui.changes.declineAll) : changeTitle(before.changes.find((c) => c.id === id)!, ui);
+        if (r) {
+          setReview(r);
+          onSaved?.(r);
+          setStatus(id === "*" ? `${field}: ${ui.changes.saved}` : fillAi(ui.changes.said, { field, state: accept ? ui.changes.accepted : ui.changes.declined }));
+        } else {
+          setReview(before);
+          setStatus(ui.changes.error);
           toast.error(ui.changes.error);
         }
       });
   };
+  return { review, busy, status, decide };
+}
 
+/** The changes block (field-by-field, or whole for another language), with the score line. */
+export function ChangesBlock({ ui, state, context }: { ui: UI; state: ReturnType<typeof useChangeReview>; context: "job" | "cv" }) {
+  const { review, busy, status, decide } = state;
+  if (!review) return null;
+  const items = changeItems(review, ui, context);
+  const whole = review.mode === "whole";
+  return (
+    <section className="v2-ai-block" aria-label={ui.changes.title}>
+      <h3 className="v2-heading">{ui.changes.title}</h3>
+      <p className="v2-meta">{whole ? ui.changes.wholeLine : ui.changes.hint}</p>
+      <ScoreLine ui={ui} score={review.score} parentScore={review.parentScore} noScore={review.noScore} />
+      {whole && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant={review.useSource ? "secondary" : "primary"} loading={busy === "*"} onClick={() => decide("*", true)}>
+            {ui.changes.acceptAll}
+          </Button>
+          <Button size="sm" variant="secondary" loading={busy === "*"} onClick={() => decide("*", false)}>
+            {ui.changes.declineAll}
+          </Button>
+          {review.useSource && <p className="v2-meta">{ui.changes.usingOriginal}</p>}
+        </div>
+      )}
+      <AiChangeList items={items} labels={changeLabels(ui)} onDecide={decide} busy={busy} status={status} readOnly={whole} />
+    </section>
+  );
+}
+
+/**
+ * Consent inside a cost confirmation (QA I2): never sent for the person. Given already → nothing to tick; withdrawn or
+ * never given → the same box as the dialog, and the action stays off until it is ticked.
+ */
+function ConsentBox({ consented, prepCopy, value, onChange }: { consented: boolean; prepCopy: PrepCopy; value: boolean; onChange: (v: boolean) => void }) {
+  if (consented) return null;
+  return <Checkbox label={<span className="v2-meta">{prepCopy.dialog.consent}</span>} checked={value} onCheckedChange={(v) => onChange(v === true)} />;
+}
+
+/**
+ * Review of a job-tailored CV (APP-557, A2 + A3): the change list (the original CV never changes), the checker score
+ * before → after, the gaps with "Sim, onde usei" / "Não", and "Gerar de novo com isto" with its cost said first.
+ */
+export function PrepCvReview({
+  prep,
+  ui,
+  cost,
+  usage,
+  paused,
+  jobRef,
+  consented,
+  prepCopy,
+  onRegenerated,
+  onReview,
+}: {
+  prep: PrepRow;
+  ui: UI;
+  cost: string;
+  usage: Usage | null;
+  paused: boolean;
+  jobRef: string;
+  consented: boolean;
+  prepCopy: PrepCopy;
+  onRegenerated: () => void;
+  /** The current review (the dialog applies with the original CV after "Recusar tudo" in another language). */
+  onReview?: (r: ChangeReview) => void;
+}) {
+  const errors = prepCopy.errors;
+  const state = useChangeReview(prep.review, ui, onReview);
   const [answers, setAnswers] = React.useState<Record<string, GapValue>>(() => Object.fromEntries(prep.gapAnswers.map((a) => [a.requirement, { has: a.has, where: a.where }])));
-  const commit = (next: Record<string, GapValue>) =>
+  // QA M1: an answer with contact data is refused on its own; its card shows the error and it never counts as confirmed.
+  const [gapErrors, setGapErrors] = React.useState<Record<string, string>>({});
+  const commit = (next: Record<string, GapValue>, changed: string) =>
     void saveJobPrepGaps(prep.id, Object.entries(next).filter(([, v]) => v.has !== null).map(([requirement, v]) => ({ requirement, has: v.has === true, where: v.where })))
-      .then((r) => (r.ok ? toast.success(ui.gaps.saved) : r.error === "contact_in_text" ? toast.error(errors.contact_in_text) : toast.error(ui.changes.error)))
+      .then((r) => {
+        if (!r.ok) return void toast.error(ui.changes.error);
+        setGapErrors((e) => {
+          const n = { ...e };
+          delete n[changed];
+          for (const [req] of Object.entries(r.errors)) n[req] = errors.contact_in_text;
+          return n;
+        });
+        if (!r.errors[changed]) toast.success(ui.gaps.saved);
+      })
       .catch(() => undefined);
-  const confirmed = Object.values(answers).filter((v) => v.has === true && v.where.trim()).length;
+  const confirmed = Object.entries(answers).filter(([req, v]) => v.has === true && v.where.trim() && !gapErrors[req]).length;
   const [asking, setAsking] = React.useState(false);
+  const [consent, setConsent] = React.useState(false);
   const [pending, start] = React.useTransition();
   const regenRef = React.useRef<HTMLButtonElement>(null);
   const regenerate = () =>
     start(async () => {
-      const r = await prepareForJob({ jobRef, consent: true, regenerateFrom: prep.id }).catch(() => null);
+      const r = await prepareForJob({ jobRef, consent: consented || consent, regenerateFrom: prep.id }).catch(() => null);
       if (r?.ok) onRegenerated();
       else toast.error(r ? errors[r.error] : ui.changes.error);
     });
@@ -77,14 +180,7 @@ export function PrepCvReview({ prep, ui, cost, usage, paused, jobRef, onRegenera
   return (
     <div className="v2-ai-block">
       {prep.confirmed.length > 0 && <p className="v2-meta">{fillAi(ui.gaps.used, { list: prep.confirmed.map((c) => c.requirement).join(", ") })}</p>}
-      {review && (
-        <section className="v2-ai-block" aria-label={ui.changes.title}>
-          <h3 className="v2-heading">{ui.changes.title}</h3>
-          <p className="v2-meta">{ui.changes.hint}</p>
-          {review.score !== null && review.parentScore !== null && <p className="v2-label num">{fillAi(ui.changes.score, { from: review.parentScore, to: review.score })}</p>}
-          <AiChangeList items={changeItems(review.changes, review.declined, ui)} labels={ui.changes} onDecide={decide} busy={busy} />
-        </section>
-      )}
+      <ChangesBlock ui={ui} state={state} context="job" />
       {prep.gaps.length > 0 && (
         <section className="v2-ai-block" aria-label={ui.gaps.title}>
           <h3 className="v2-heading">{ui.gaps.title}</h3>
@@ -96,23 +192,29 @@ export function PrepCvReview({ prep, ui, cost, usage, paused, jobRef, onRegenera
               why={g.why}
               value={answers[g.requirement] ?? { has: null, where: "" }}
               labels={ui.gaps}
+              error={gapErrors[g.requirement]}
               onChange={(v) => setAnswers((a) => ({ ...a, [g.requirement]: v }))}
               onCommit={(v) => {
                 const next = { ...answers, [g.requirement]: v };
                 setAnswers(next);
-                commit(next);
+                commit(next, g.requirement);
               }}
             />
           ))}
           {asking ? (
             <AiCostConfirm
               title={ui.gaps.regen}
-              body={ui.gaps.regenBody}
+              body={
+                <span className="flex flex-col gap-2">
+                  <span>{ui.gaps.regenBody}</span>
+                  <ConsentBox consented={consented} prepCopy={prepCopy} value={consent} onChange={setConsent} />
+                </span>
+              }
               cost={cost}
               confirmLabel={ui.gaps.regenOk}
               cancelLabel={ui.confirm.cancel}
               loading={pending}
-              disabledReason={paused ? ui.cost.paused : (usage?.left ?? 0) <= 0 ? ui.cost.none : undefined}
+              disabledReason={paused ? ui.cost.paused : (usage?.left ?? 0) <= 0 ? ui.cost.none : consented || consent ? undefined : ui.confirm.consentNeeded}
               onConfirm={regenerate}
               onCancel={() => {
                 setAsking(false);
@@ -153,21 +255,48 @@ export function MessageEditor({ prepId, value, onChange, ui, label, max }: { pre
 }
 
 /**
- * "Fazer carta de apresentação completa" (APP-557, A4): the cost first, then the real queue states; failed → "Não contou para
- * o teu limite" + retry; ready → the letter, editable, with Copy. The person's CV is not changed.
+ * "Fazer carta de apresentação completa" (APP-557, A4): the cost (and, without consent, the consent box) first, then the real
+ * queue states; failed → "Não contou para o teu limite" + retry; ready → the letter, editable, with Copy, PDF and Word
+ * (same renderers as the CV, Lead decision 4). The person's CV is not changed.
  */
-export function LetterBlock({ jobRef, versionId, language, letter, ui, cost, usable, onRequested, errors }: { jobRef: string; versionId: string | null; language: string | null; letter: Letter; ui: UI; cost: string; usable: boolean; onRequested: () => void; errors: Errors }) {
+export function LetterBlock({
+  jobRef,
+  versionId,
+  language,
+  letter,
+  ui,
+  cost,
+  usable,
+  consented,
+  prepCopy,
+  letterBase,
+  onRequested,
+}: {
+  jobRef: string;
+  versionId: string | null;
+  language: string | null;
+  letter: Letter;
+  ui: UI;
+  cost: string;
+  usable: boolean;
+  consented: boolean;
+  prepCopy: PrepCopy;
+  /** `/app/cv/letter` (downloads: `${letterBase}/${id}?format=pdf`). */
+  letterBase: string;
+  onRequested: () => void;
+}) {
   const [asking, setAsking] = React.useState(false);
+  const [consent, setConsent] = React.useState(false);
   const [pending, start] = React.useTransition();
   const [text, setText] = React.useState<string | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const ask = () =>
     start(async () => {
-      const r = await prepareForJob({ jobRef, versionId, consent: true, kind: "LETTER", language }).catch(() => null);
+      const r = await prepareForJob({ jobRef, versionId, consent: consented || consent, kind: "LETTER", language }).catch(() => null);
       if (r?.ok) {
         setAsking(false);
         onRequested();
-      } else toast.error(r ? errors[r.error] : ui.changes.error);
+      } else toast.error(r ? prepCopy.errors[r.error] : ui.changes.error);
     });
   const status = letter?.status;
   if (status === "QUEUED" || status === "RUNNING")
@@ -181,9 +310,21 @@ export function LetterBlock({ jobRef, versionId, language, letter, ui, cost, usa
     return (
       <div className="v2-ai-block">
         <MessageEditor prepId={letter.id} value={value} onChange={setText} ui={ui} label={ui.letter.title} max={4000} />
-        <Button size="sm" variant="secondary" className="self-start" onClick={() => void navigator.clipboard.writeText(value).then(() => toast.success(ui.letter.copied)).catch(() => undefined)}>
-          <Copy aria-hidden /> {ui.letter.copy}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" onClick={() => void navigator.clipboard.writeText(value).then(() => toast.success(ui.letter.copied)).catch(() => undefined)}>
+            <Copy aria-hidden /> {ui.letter.copy}
+          </Button>
+          <Button size="sm" variant="secondary" asChild>
+            <a href={`${letterBase}/${letter.id}?format=pdf`}>
+              <Download aria-hidden /> {ui.letter.pdf}
+            </a>
+          </Button>
+          <Button size="sm" variant="secondary" asChild>
+            <a href={`${letterBase}/${letter.id}?format=docx`}>
+              <Download aria-hidden /> {ui.letter.word}
+            </a>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -197,12 +338,17 @@ export function LetterBlock({ jobRef, versionId, language, letter, ui, cost, usa
       {asking ? (
         <AiCostConfirm
           title={ui.letter.cta}
-          body={ui.letter.body}
+          body={
+            <span className="flex flex-col gap-2">
+              <span>{ui.letter.body}</span>
+              <ConsentBox consented={consented} prepCopy={prepCopy} value={consent} onChange={setConsent} />
+            </span>
+          }
           cost={cost}
           confirmLabel={ui.letter.ok}
           cancelLabel={ui.confirm.cancel}
           loading={pending}
-          disabledReason={usable ? undefined : cost}
+          disabledReason={!usable ? cost : consented || consent ? undefined : ui.confirm.consentNeeded}
           onConfirm={ask}
           onCancel={() => {
             setAsking(false);

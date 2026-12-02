@@ -6,6 +6,7 @@ import { currentAccess } from "@/lib/app/entitlements-server";
 import { getAppSettings } from "@/lib/app/settings";
 import { jobLetterFor, jobPrepFor, jobPrepUsage, prepSourceVersions, requestJobPrep, runJobPrep, saveGapAnswers, saveJobPrepMessage, type JobPrepError } from "@/lib/app/job-prep/service";
 import { aiPaused } from "@/lib/app/ai/cost";
+import { cleanupFailedCreateSources, hasVisibleCv } from "@/lib/app/ai/create-source";
 import { setChangeDecision } from "@/lib/app/ai/decisions";
 import { appDb } from "@/lib/app/db";
 import { consentDecision, hasJobPrepConsent, JOB_PREP_CONSENT_VERSION } from "@/lib/app/job-prep/core";
@@ -32,7 +33,6 @@ export async function prepareForJob(input: {
   const stored = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } });
   const decision = consentDecision(stored, input.consent === true);
   if (decision === "refuse") return { ok: false, error: "consent" };
-  if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: new Date(), jobPrepConsentVersion: JOB_PREP_CONSENT_VERSION } });
   const kind = input.kind === "MESSAGE" || input.kind === "LETTER" ? input.kind : "FULL";
   const r = await requestJobPrep(
     account,
@@ -49,6 +49,8 @@ export async function prepareForJob(input: {
     new Date(),
   );
   if (!r.ok) return r;
+  // QA I2: the consent the person ticked is stored only once the request passed every check (never on a refused one).
+  if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: new Date(), jobPrepConsentVersion: JOB_PREP_CONSENT_VERSION } });
   if (!r.existing) after(() => runJobPrep(r.id).catch(() => undefined));
   revalidatePath("/[locale]/app", "layout");
   return { ok: true, id: r.id };
@@ -58,7 +60,7 @@ export async function prepareForJob(input: {
 export async function jobPrepState(jobRef: string) {
   const { account, ent } = await currentAccess();
   if (!account || typeof jobRef !== "string" || jobRef.length > 200) return null;
-  const [usage, prep, versions, settings, consent, letter, paused, cvCount, file] = await Promise.all([
+  const [usage, prep, versions, settings, consent, letter, paused, cvCount] = await Promise.all([
     jobPrepUsage(account.id, ent, new Date()),
     jobPrepFor(account.id, jobRef),
     ent.paid ? prepSourceVersions(account.id) : [],
@@ -66,8 +68,8 @@ export async function jobPrepState(jobRef: string) {
     appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } }),
     jobLetterFor(account.id, jobRef),
     aiPaused(new Date()),
-    appDb().cvVersion.count({ where: { accountId: account.id } }),
-    appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
+    hasVisibleCv(account.id),
+    cleanupFailedCreateSources(account.id).catch(() => 0),
   ]);
   return {
     enabled: settings.jobPrepEnabled,
@@ -81,7 +83,7 @@ export async function jobPrepState(jobRef: string) {
     /** APP-559: the monthly AI cap is reached; queued items wait and new ones are refused, nothing is spent. */
     paused,
     /** APP-558 (A5): the person has a CV (a version or an uploaded file); without one, AI preparations wait for it. */
-    hasCv: cvCount > 0 || !!file,
+    hasCv: cvCount,
   };
 }
 
@@ -104,11 +106,11 @@ export async function restoreJobPrepConsent(at: string): Promise<{ ok: boolean }
 }
 
 /** APP-557 (A3) · the person's answers to the gaps of a ready preparation ("Sim, onde usei" / "Não"). Free, no AI. */
-export async function saveJobPrepGaps(prepId: string, answers: unknown): Promise<{ ok: boolean; error?: "contact_in_text" }> {
+export async function saveJobPrepGaps(prepId: string, answers: unknown): Promise<{ ok: boolean; errors: Record<string, "contact_in_text"> }> {
   const { account } = await currentAccess();
-  if (!account || typeof prepId !== "string") return { ok: false };
+  if (!account || typeof prepId !== "string") return { ok: false, errors: {} };
   const r = await saveGapAnswers(account.id, prepId, answers);
-  return r === "contact_in_text" ? { ok: false, error: r } : { ok: !!r };
+  return r ? { ok: true, errors: r.errors } : { ok: false, errors: {} };
 }
 
 /** APP-557 (A4) · the edited short message (or letter). Free, no AI. */

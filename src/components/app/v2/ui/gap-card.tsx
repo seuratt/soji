@@ -13,7 +13,26 @@ import { cn } from "@/lib/utils";
 export type GapValue = { has: boolean | null; where: string };
 export type GapCardLabels = { yes: string; no: string; where: string; wherePlaceholder: string; whereNeeded: string };
 
-export function GapCard({ question, why, value, labels, onChange, onCommit, className }: { question: string; why?: string; value: GapValue; labels: GapCardLabels; onChange: (v: GapValue) => void; onCommit: (v: GapValue) => void; className?: string }) {
+export function GapCard({
+  question,
+  why,
+  value,
+  labels,
+  onChange,
+  onCommit,
+  error,
+  className,
+}: {
+  question: string;
+  why?: string;
+  value: GapValue;
+  labels: GapCardLabels;
+  onChange: (v: GapValue) => void;
+  onCommit: (v: GapValue) => void;
+  /** The server refused this answer (e.g. contact data in it, QA M1): shown on its own field; the others are kept. */
+  error?: string;
+  className?: string;
+}) {
   const qid = React.useId();
   const [touched, setTouched] = React.useState(false);
   const needs = value.has === true && touched && !value.where.trim();
@@ -38,7 +57,7 @@ export function GapCard({ question, why, value, labels, onChange, onCommit, clas
         ]}
       />
       {value.has === true && (
-        <Field label={labels.where} error={needs ? labels.whereNeeded : undefined}>
+        <Field label={labels.where} error={error ?? (needs ? labels.whereNeeded : undefined)}>
           <Input
             maxLength={300}
             value={value.where}

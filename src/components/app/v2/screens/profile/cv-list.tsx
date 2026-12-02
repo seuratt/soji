@@ -32,7 +32,7 @@ import { discardAiVersion, requestCvAi, type CvAiActionError } from "@/app/actio
 import type { CV_COPY } from "@/lib/app/copy-cv";
 import type { DocScore } from "@/lib/app/cv-score";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
-import { AiCostDialog, CreateCvSheet, CreatedReady, CreatingBanner, CvAiReview, CvStartChoices, type CreatePrefill, type CreateStep } from "./cv-ai-parts";
+import { AiCostDialog, clearCvDrafts, draftKey, CreateCvSheet, CreatedReady, CreatingBanner, CvAiReview, CvStartChoices, type CreatePrefill, type CreateStep } from "./cv-ai-parts";
 import { AI_UI_COPY, costLine } from "@/lib/app/copy-ai-ui";
 
 type C = (typeof CV_COPY)["en"];
@@ -58,6 +58,8 @@ export type CvListProps = {
   onUpload?: () => void;
   /** APP-558 (A5): what "Criar o meu CV" starts with (from the profile and the wizard). */
   createPrefill?: CreatePrefill | null;
+  /** QA I4: the account the local "Criar o meu CV" draft belongs to. */
+  accountKey: string;
 };
 
 const asTemplate = (t: string): CvTemplate => ((CV_TEMPLATES as readonly string[]).includes(t) ? (t as CvTemplate) : "classic");
@@ -181,10 +183,12 @@ export function CvList(props: CvListProps) {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [createStep, setCreateStep] = React.useState<CreateStep>("role");
   const [improving, setImproving] = React.useState<VersionRow | null>(null);
-  const pool = { left: p.ai.quotaLeft, limit: p.ai.quotaLimit, trial: false };
+  const pool = { left: p.ai.quotaLeft, limit: p.ai.quotaLimit, trial: !!p.ai.trial };
   const cost = costLine(ui.cost, pool, !!p.ai.paused);
   const usable = p.ai.can && p.ai.enabled && p.ai.quotaLeft > 0 && !p.ai.paused;
   // From the Candidatar dialog without a CV: `?cv-start=create|upload` opens the matching way in (once).
+  // QA I4: drafts of another account on this device go (account switch); this account's stays.
+  React.useEffect(() => clearCvDrafts(draftKey(props.accountKey)), [props.accountKey]);
   // A ref, so a new onUpload function on each parent render does not re-run (and cancel) the one-time start below.
   const uploadRef = React.useRef(props.onUpload);
   React.useEffect(() => {
@@ -479,6 +483,7 @@ export function CvList(props: CvListProps) {
           consented={p.ai.consented}
           step={createStep}
           onStep={setCreateStep}
+          accountKey={props.accountKey}
         />
       )}
       <TranslateDialog
@@ -520,6 +525,7 @@ export function CvList(props: CvListProps) {
         c={c}
         t={t}
         canEdit={p.canEdit}
+        consented={p.ai.consented}
         ui={ui}
         cost={cost}
         usable={usable}
@@ -969,6 +975,7 @@ function ChangesSheet({
   c,
   t,
   canEdit,
+  consented,
   ui,
   cost,
   usable,
@@ -981,6 +988,7 @@ function ChangesSheet({
   c: C;
   t: V;
   canEdit: boolean;
+  consented: boolean;
   ui: (typeof AI_UI_COPY)["en"];
   cost: string;
   usable: boolean;
@@ -1000,7 +1008,7 @@ function ChangesSheet({
         <SheetBody>
           <div className="flex flex-col gap-6">
             {/* APP-558 (A6): per-change accept/decline + questions for real numbers (AI review / created CV). */}
-            {v && (v.review || (v.questions?.length ?? 0) > 0) ? <CvAiReview key={v.id} v={v} ui={ui} cost={cost} usable={usable} paused={paused} canEdit={canEdit} /> : null}
+            {v && (v.review || (v.questions?.length ?? 0) > 0) ? <CvAiReview key={v.id} v={v} ui={ui} c={c} cost={cost} usable={usable} paused={paused} canEdit={canEdit} consented={consented} /> : null}
             {v && !v.review && v.score !== null && v.parentScore !== null && (
               <p className="v2-label num">
                 {c.score.label}: {fill(c.score.delta, { from: v.parentScore, to: v.score })}

@@ -10,11 +10,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { AiChangeList } from "@/components/app/v2/ui/ai-change-list";
 import { AiCostConfirm } from "@/components/app/v2/ui/ai-cost-confirm";
 import { toast } from "@/components/app/v2/ui/toast";
-import { decideCvChange } from "@/app/actions/app-job-prep";
 import { createCvWithAi, requestCvAi, type CvAiActionError } from "@/app/actions/app-cv-ai";
 import { AI_UI_COPY, fillAi } from "@/lib/app/copy-ai-ui";
-import { changeItems } from "@/components/app/v2/screens/jobs/apply-review-ai";
+import { ChangesBlock, changeItems, changeLabels, useChangeReview } from "@/components/app/v2/screens/jobs/apply-review-ai";
+import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import type { CreateAnswers } from "@/lib/app/cv-ai/core";
+import { draftKey } from "@/components/app/v2/hooks/cv-drafts";
+import { draftAnswers, draftFromPrefill, emptyEdu, emptyExp, MONTH_RE, STEPS, toMonth, type CreateDraft, type CreatePrefill, type CreateStep, type Edu, type Exp, type Step } from "@/lib/app/ai/create-draft";
+export type { CreatePrefill, CreateStep } from "@/lib/app/ai/create-draft";
+export { draftAnswers } from "@/lib/app/ai/create-draft";
+export { clearCvDrafts, draftKey } from "@/components/app/v2/hooks/cv-drafts";
 import type { VersionRow } from "@/lib/app/cv-rows";
 import type { CV_COPY } from "@/lib/app/copy-cv";
 
@@ -72,67 +77,19 @@ export function CreatingBanner({ ui, state, paused, onRetry }: { ui: UI; state: 
 
 // ── Create my CV ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type CreatePrefill = {
-  targetRole: string;
-  experience: { company: string; title: string; start: string; end: string; did: string }[];
-  education: { school: string; course: string; year: string }[];
-  skills: string;
-  languages: string;
-};
-type Exp = { company: string; title: string; start: string; end: string; did: string; results: string };
-type Edu = { school: string; course: string; year: string };
-export type CreateDraft = { targetRole: string; years: string; exps: Exp[]; edus: Edu[]; skills: string; languages: string };
-const STEPS = ["role", "experience", "education", "skills", "languages", "review"] as const;
-type Step = (typeof STEPS)[number];
-export type CreateStep = Step;
-const DRAFT_KEY = "soji-cv-create-draft";
-const emptyExp = (): Exp => ({ company: "", title: "", start: "", end: "", did: "", results: "" });
-const emptyEdu = (): Edu => ({ school: "", course: "", year: "" });
-
-export function draftFromPrefill(p: CreatePrefill | null | undefined): CreateDraft {
-  return {
-    targetRole: p?.targetRole ?? "",
-    years: "",
-    exps: p?.experience.length ? p.experience.map((e) => ({ ...e, results: "" })) : [emptyExp()],
-    edus: p?.education.length ? p.education : [emptyEdu()],
-    skills: p?.skills ?? "",
-    languages: p?.languages ?? "",
-  };
-}
-
-/** The draft as guided answers (one per section question), in the person's words; empty entries are left out. */
-export function draftAnswers(d: CreateDraft, ui: UI): CreateAnswers {
-  const k = ui.cv.create;
-  const line = (label: string, v: string) => (v.trim() ? `${label.replace(/[?¿:]+$/, "").replace(/^¿/, "")}: ${v.trim()}` : "");
-  const answers: CreateAnswers["answers"] = [];
-  if (d.years.trim()) answers.push({ section: "summary", question: k.years, answer: d.years.trim() });
-  for (const e of d.exps) {
-    const text = [line(k.company, e.company), line(k.jobTitle, e.title), line(k.start, e.start), line(k.end, e.end), line(k.did, e.did), line(k.results, e.results)].filter(Boolean).join("\n");
-    if (e.company.trim() || e.title.trim() || e.did.trim()) answers.push({ section: "experience", question: k.steps.experience, answer: text.slice(0, 2000) });
-  }
-  for (const e of d.edus) {
-    const text = [line(k.school, e.school), line(k.course, e.course), line(k.year, e.year)].filter(Boolean).join("\n");
-    if (text) answers.push({ section: "education", question: k.steps.education, answer: text.slice(0, 2000) });
-  }
-  if (d.skills.trim()) answers.push({ section: "skills", question: k.skills, answer: d.skills.trim().slice(0, 2000) });
-  if (d.languages.trim()) answers.push({ section: "languages", question: k.languages, answer: d.languages.trim().slice(0, 2000) });
-  if (!answers.length) answers.push({ section: "summary", question: k.targetRole, answer: d.targetRole.trim() });
-  return { targetRole: d.targetRole.trim().slice(0, 160), answers: answers.slice(0, 40) };
-}
-
-function readDraft(): CreateDraft | null {
+function readDraft(key: string): CreateDraft | null {
   try {
-    const raw = window.localStorage.getItem(DRAFT_KEY);
+    const raw = window.localStorage.getItem(key);
     const d = raw ? (JSON.parse(raw) as CreateDraft) : null;
-    return d && Array.isArray(d.exps) && Array.isArray(d.edus) ? d : null;
+    return d && Array.isArray(d.exps) && Array.isArray(d.edus) ? { ...d, exps: d.exps.map((e) => ({ ...e, start: toMonth(e.start), end: toMonth(e.end) })) } : null;
   } catch {
     return null;
   }
 }
-const writeDraft = (d: CreateDraft | null) => {
+const writeDraft = (key: string, d: CreateDraft | null) => {
   try {
-    if (d) window.localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
-    else window.localStorage.removeItem(DRAFT_KEY);
+    if (d) window.localStorage.setItem(key, JSON.stringify(d));
+    else window.localStorage.removeItem(key);
   } catch {
     /* private window or blocked storage: the form still works, only the draft is not kept */
   }
@@ -143,7 +100,34 @@ const writeDraft = (d: CreateDraft | null) => {
  * from the profile, with a local draft. Each step is a real form: native validation through the v2 Field (the first
  * invalid control gets focus), and focus goes to the step title on every move. The last step says the cost and queues CREATE.
  */
-export function CreateCvSheet({ open, onOpenChange, ui, c, prefill, cost, usable, paused, step: stepProp, onStep }: { open: boolean; onOpenChange: (o: boolean) => void; ui: UI; c: C; prefill: CreatePrefill | null | undefined; cost: string; usable: boolean; paused: boolean; consented?: boolean; step?: CreateStep; onStep?: (s: CreateStep) => void }) {
+export function CreateCvSheet({
+  open,
+  onOpenChange,
+  ui,
+  c,
+  prefill,
+  cost,
+  usable,
+  paused,
+  step: stepProp,
+  onStep,
+  accountKey,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  ui: UI;
+  c: C;
+  prefill: CreatePrefill | null | undefined;
+  cost: string;
+  usable: boolean;
+  paused: boolean;
+  consented?: boolean;
+  step?: CreateStep;
+  onStep?: (s: CreateStep) => void;
+  /** The account the draft belongs to (QA I4). */
+  accountKey: string;
+}) {
+  const key = draftKey(accountKey);
   const router = useRouter();
   const k = ui.cv.create;
   const [draft, setDraft] = React.useState<CreateDraft>(() => draftFromPrefill(prefill));
@@ -152,6 +136,9 @@ export function CreateCvSheet({ open, onOpenChange, ui, c, prefill, cost, usable
   const step = stepProp ?? ownStep;
   const setStep = onStep ?? setOwnStep;
   const [restored, setRestored] = React.useState(false);
+  // QA I4: saved only after the person edits something (never the profile prefill on open); the line says when it is.
+  const [dirty, setDirty] = React.useState(false);
+  const [saved, setSaved] = React.useState(false);
   const [consent, setConsent] = React.useState(false);
   const [askConsent, setAskConsent] = React.useState(false);
   const [pending, start] = React.useTransition();
@@ -161,30 +148,44 @@ export function CreateCvSheet({ open, onOpenChange, ui, c, prefill, cost, usable
     if (!open || restored) return;
     const id = window.setTimeout(() => {
       setRestored(true);
-      const d = readDraft();
+      const d = readDraft(key);
       if (d) {
         setDraft(d);
+        setSaved(true);
         toast(k.draftBack);
       }
     }, 0);
     return () => window.clearTimeout(id);
-  }, [open, restored, k.draftBack]);
+  }, [open, restored, k.draftBack, key]);
   React.useEffect(() => {
-    if (restored) writeDraft(draft);
-  }, [draft, restored]);
+    if (!restored || !dirty) return;
+    writeDraft(key, draft);
+    const id = window.setTimeout(() => setSaved(true), 0);
+    return () => window.clearTimeout(id);
+  }, [draft, restored, dirty, key]);
+  const clearDraft = () => {
+    writeDraft(key, null);
+    setDirty(false);
+    setSaved(false);
+    setDraft(draftFromPrefill(prefill));
+    toast(k.draftCleared);
+  };
   const idx = STEPS.indexOf(step);
   const go = (s: Step) => {
     setStep(s);
     requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: false }));
   };
-  const set = <K extends keyof CreateDraft>(key: K, v: CreateDraft[K]) => setDraft((d) => ({ ...d, [key]: v }));
+  const set = <K extends keyof CreateDraft>(field: K, v: CreateDraft[K]) => {
+    setDirty(true);
+    setDraft((d) => ({ ...d, [field]: v }));
+  };
   const setExp = (i: number, patch: Partial<Exp>) => set("exps", draft.exps.map((e, j) => (j === i ? { ...e, ...patch } : e)));
   const setEdu = (i: number, patch: Partial<Edu>) => set("edus", draft.edus.map((e, j) => (j === i ? { ...e, ...patch } : e)));
   const submit = (withConsent = false) =>
     start(async () => {
       const r = await createCvWithAi(draftAnswers(draft, ui), { consent: withConsent || consent }).catch(() => null);
       if (r?.ok) {
-        writeDraft(null);
+        writeDraft(key, null);
         toast.success(k.queued);
         onOpenChange(false);
         router.refresh();
@@ -209,9 +210,14 @@ export function CreateCvSheet({ open, onOpenChange, ui, c, prefill, cost, usable
             <h3 ref={titleRef} tabIndex={-1} className="v2-heading outline-none">
               {fillAi(k.stepOf, { n: idx + 1, total: STEPS.length, name: stepName })}
             </h3>
-            <p className="v2-meta" aria-live="polite">
-              {k.draftSaved}
-            </p>
+            {saved && (
+              <div className="flex flex-wrap items-center gap-2" aria-live="polite">
+                <p className="v2-meta">{k.draftSaved}</p>
+                <Button type="button" variant="link" size="sm" onClick={clearDraft}>
+                  {k.draftClear}
+                </Button>
+              </div>
+            )}
             {step === "role" && (
               <>
                 {prefill?.targetRole ? <p className="v2-meta">{k.prefilled}</p> : null}
@@ -235,11 +241,11 @@ export function CreateCvSheet({ open, onOpenChange, ui, c, prefill, cost, usable
                       <Input value={e.title} maxLength={120} onChange={(x) => setExp(i, { title: x.target.value })} />
                     </Field>
                     <div className="grid gap-3 self-stretch sm:grid-cols-2">
-                      <Field label={k.start} hint={k.startHint} required invalidMessage={k.required}>
-                        <Input value={e.start} maxLength={20} onChange={(x) => setExp(i, { start: x.target.value })} />
+                      <Field label={k.start} hint={k.startHint} required invalidMessage={k.dateInvalid}>
+                        <Input value={e.start} maxLength={7} inputMode="numeric" placeholder={k.startHint.split(",")[0]} pattern={MONTH_RE.source} onChange={(x) => setExp(i, { start: x.target.value })} />
                       </Field>
-                      <Field label={k.end} hint={k.endHint}>
-                        <Input value={e.end} maxLength={20} onChange={(x) => setExp(i, { end: x.target.value })} />
+                      <Field label={k.end} hint={k.endHint} invalidMessage={k.dateInvalid}>
+                        <Input value={e.end} maxLength={7} inputMode="numeric" placeholder={k.startHint.split(",")[0]} pattern={MONTH_RE.source} onChange={(x) => setExp(i, { end: x.target.value })} />
                       </Field>
                     </div>
                     <Field label={k.did} hint={k.didHint} required invalidMessage={k.required}>
@@ -371,52 +377,33 @@ export function CreateCvSheet({ open, onOpenChange, ui, c, prefill, cost, usable
  * APP-558 (A6) · inside "O que a IA mudou": the change list with accept/decline per field (the original never changes),
  * then 3–5 questions for real numbers; the answers can make a new improved version (1 preparation, said first).
  */
-export function CvAiReview({ v, ui, cost, usable, paused, canEdit }: { v: VersionRow; ui: UI; cost: string; usable: boolean; paused: boolean; canEdit: boolean }) {
+export function CvAiReview({ v, ui, c, cost, usable, paused, canEdit, consented }: { v: VersionRow; ui: UI; c: C; cost: string; usable: boolean; paused: boolean; canEdit: boolean; consented: boolean }) {
   const router = useRouter();
-  const [review, setReview] = React.useState(v.review ?? null);
-  const [score, setScore] = React.useState(v.score);
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const decide = (id: string, accept: boolean) => {
-    if (!review) return;
-    setBusy(id);
-    const before = review;
-    setReview({ ...review, declined: accept ? review.declined.filter((x) => x !== id) : [...review.declined, id] });
-    void decideCvChange(v.id, id, accept)
-      .catch(() => null)
-      .then((r) => {
-        setBusy(null);
-        if (!r) {
-          setReview(before);
-          return void toast.error(ui.changes.error);
-        }
-        setReview({ changes: r.changes, declined: r.declined });
-        setScore(r.score);
-        router.refresh();
-      });
-  };
+  const initial = v.review ? { versionId: v.id, ...v.review, score: v.score, parentScore: v.parentScore } : null;
+  const state = useChangeReview(initial, ui, () => router.refresh());
   const questions = v.questions ?? [];
   const [answers, setAnswers] = React.useState<Record<string, string>>({});
   const filled = questions.filter((q) => answers[q.id]?.trim()).map((q) => ({ question: q.bullet ? `${q.question} («${q.bullet}»)` : q.question, answer: answers[q.id]!.trim() }));
   const [asking, setAsking] = React.useState(false);
+  const [consent, setConsent] = React.useState(false);
   const [pending, start] = React.useTransition();
+  // QA I2: consent is only what the person ticks here (never sent for them).
   const regen = () =>
     start(async () => {
-      const r = await requestCvAi(v.id, "REVIEW", null, { answers: filled, consent: true }).catch(() => null);
+      const r = await requestCvAi(v.id, "REVIEW", null, { answers: filled, consent: consented || consent }).catch(() => null);
       if (r?.ok) {
         setAsking(false);
         toast.success(ui.states.queued);
         router.refresh();
-      } else toast.error(ui.changes.error);
+      } else toast.error(r && !r.ok ? (c.ai.errors[r.error] ?? ui.changes.error) : ui.changes.error);
     });
   return (
     <div className="v2-ai-block">
-      {review && (
-        <section className="v2-ai-block" aria-label={ui.changes.title}>
-          {score !== null && v.parentScore !== null && <p className="v2-label num">{fillAi(ui.changes.score, { from: v.parentScore, to: score })}</p>}
-          <p className="v2-meta">{ui.changes.hint}</p>
-          <AiChangeList items={changeItems(review.changes, review.declined, ui, v.source === "AI_JOB" ? "job" : "cv")} labels={ui.changes} onDecide={canEdit ? decide : () => undefined} busy={busy} />
-        </section>
-      )}
+      {canEdit ? (
+        <ChangesBlock ui={ui} state={state} context={v.source === "AI_JOB" ? "job" : "cv"} />
+      ) : state.review ? (
+        <AiChangeList items={changeItems(state.review, ui, "cv")} labels={changeLabels(ui)} onDecide={() => undefined} readOnly />
+      ) : null}
       {questions.length > 0 && canEdit && (
         <section className="v2-ai-block" aria-label={ui.cv.questions.title}>
           <h3 className="v2-heading">{ui.cv.questions.title}</h3>
@@ -429,12 +416,17 @@ export function CvAiReview({ v, ui, cost, usable, paused, canEdit }: { v: Versio
           {asking ? (
             <AiCostConfirm
               title={ui.cv.questions.regen}
-              body={ui.cv.questions.regenBody}
+              body={
+                <span className="flex flex-col gap-2">
+                  <span>{ui.cv.questions.regenBody}</span>
+                  {!consented && <Checkbox label={<span className="v2-meta">{c.ai.consent.body}</span>} checked={consent} onCheckedChange={(x) => setConsent(x === true)} />}
+                </span>
+              }
               cost={cost}
               confirmLabel={ui.cv.improve.ok}
               cancelLabel={ui.confirm.cancel}
               loading={pending}
-              disabledReason={paused ? ui.cost.paused : usable ? undefined : ui.cost.none}
+              disabledReason={paused ? ui.cost.paused : !usable ? ui.cost.none : consented || consent ? undefined : ui.confirm.consentNeeded}
               onConfirm={regen}
               onCancel={() => setAsking(false)}
             />

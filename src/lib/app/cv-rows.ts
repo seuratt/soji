@@ -31,7 +31,7 @@ export type VersionRow = {
   /** Saved section order (null = default). */
   sectionOrder: string[] | null;
   /** APP-557/558: the AI changes of this version, one per field, with the person's accept/decline (AI_REVIEW, AI_JOB). */
-  review?: { changes: AiChange[]; declined: string[] } | null;
+  review?: { changes: AiChange[]; declined: string[]; edited: string[]; mode: "field" | "whole"; useSource: boolean; sourceVersionId: string; noScore: boolean } | null;
   /** APP-558 (A6): 3–5 questions for real numbers (rules on the improved CV, or the AI's own after "Criar o meu CV"). */
   questions?: { id: string; question: string; bullet: string | null }[];
   /** APP-558 (A5): written by the AI from the guided answers ("Criar o meu CV"). */
@@ -55,6 +55,8 @@ export type AiState = {
   creating?: { status: "QUEUED" | "CLAIMED" | "FAILED"; error: string | null } | null;
   /** APP-559: the monthly AI cap is reached (requests are refused; nothing is spent). */
   paused?: boolean;
+  /** Lead 7: the free week (its one preparation pays for any AI kind). */
+  trial?: boolean;
   /** An uploaded CV file exists (Perfil › CV importado). */
   hasFile?: boolean;
 };

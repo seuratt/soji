@@ -106,3 +106,27 @@ export function answersText(rows: { question: string; answer: string }[]): strin
     .map((r) => `${r.q} → ${r.a}`)
     .join("\n");
 }
+
+/** The AI's reasons from a stored report (REVIEW request or job preparation): field, role index for bullets, why. */
+export function whysFrom(report: unknown): AiWhy[] {
+  const ch = (report as { changes?: unknown } | null)?.changes;
+  if (!Array.isArray(ch)) return [];
+  return ch.filter((c): c is AiWhy => !!c && typeof (c as AiWhy).why === "string" && ["headline", "summary", "skills", "bullet"].includes((c as AiWhy).field));
+}
+
+/**
+ * Lead decision 1 · changes the person edited by hand after the AI: the current text differs from what the decisions alone
+ * give. Deciding again on one of them would discard those edits, so the UI asks first.
+ */
+export function editedChanges(changes: AiChange[], source: CvDoc, ai: CvDoc, declined: string[], current: CvDoc): string[] {
+  const expected = applyDecisions(source, ai, declined);
+  return changes
+    .filter((c) => {
+      if (c.field === "headline") return norm(expected.headline ?? "") !== norm(current.headline ?? "");
+      if (c.field === "summary") return norm(expected.summary ?? "") !== norm(current.summary ?? "");
+      if (c.field === "skills") return !sameList(expected.skills ?? [], current.skills ?? []);
+      const i = c.role ?? -1;
+      return !sameList(expected.experience[i]?.bullets ?? [], current.experience[i]?.bullets ?? []);
+    })
+    .map((c) => c.id);
+}

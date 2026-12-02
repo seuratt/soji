@@ -29,14 +29,15 @@ describe("getEntitlement — spec §5 table", () => {
   for (const plan of ["TRIAL", "ACTIVE", "PAST_DUE", "CANCELED_UNTIL_END"]) {
     it(`${plan}: everything open (CV AI only when fully paid)`, () => {
       const m = matrix(acc({ plan, trialEndsAt: later(3), currentPeriodEnd: later(20), trialUsedAt: NOW }));
-      for (const f of FEATURES) expect(m[f]).toBe(f === "cvAi" && plan === "TRIAL" ? "v-" : "ve");
+      // Lead decision 7 (02/12): the free week may spend its one AI preparation on CV AI too.
+      for (const f of FEATURES) expect(m[f]).toBe("ve");
     });
   }
 
   it("CV AI: trial sees it switched off, never-paid and downgraded FREE do not get it", () => {
     const t = getEntitlement(acc({ plan: "TRIAL", trialEndsAt: later(3), trialUsedAt: NOW }), NOW);
-    expect(t.aiTrialBlocked).toBe(true);
-    expect([t.can("cvAi", "view"), t.can("cvAi", "edit")]).toEqual([true, false]);
+    expect(t.aiTrialBlocked).toBe(false);
+    expect([t.can("cvAi", "view"), t.can("cvAi", "edit")]).toEqual([true, true]);
     const a = getEntitlement(acc({ plan: "ACTIVE", currentPeriodEnd: later(20), trialUsedAt: later(-10) }), NOW);
     expect([a.aiTrialBlocked, a.can("cvAi", "edit")]).toEqual([false, true]);
     const d = getEntitlement(acc({ trialUsedAt: later(-60) }), NOW);

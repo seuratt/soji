@@ -8,7 +8,9 @@ import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { safeScore } from "@/lib/app/cv-score";
 import type { CvDoc } from "@/lib/cv/render";
 import type { AiState, CvSource, VersionRow } from "@/lib/app/cv-rows";
-import { cleanDeclined, cvChanges, reinforceQuestions, type AiWhy } from "@/lib/app/ai/changes";
+import { cleanDeclined, cvChanges, editedChanges, reinforceQuestions, whysFrom } from "@/lib/app/ai/changes";
+import { cleanupFailedCreateSources, createSourceIds } from "@/lib/app/ai/create-source";
+import { SCORED_LOCALES } from "@/lib/app/ai/decisions";
 import { aiPaused } from "@/lib/app/ai/cost";
 
 const SOURCES = ["BASE", "MANUAL", "MM_WEEKLY", "AI_REVIEW", "AI_LANG", "AI_JOB"] as const;
@@ -25,7 +27,10 @@ type Ent = Pick<Entitlement, "can" | "aiTrialBlocked" | "paid" | "trialLimited">
  */
 export async function loadCvVersions(account: Account, ent: Ent, l: string): Promise<{ rows: VersionRow[]; ai: AiState }> {
   const now = new Date();
-  const [versions, usage, requests, settings, pool, packCredits, paused, file] = await Promise.all([
+  // APP-558 I3: failed "Criar o meu CV" sources are removed; the internal source of a CREATE is never listed (Lead 6).
+  await cleanupFailedCreateSources(account.id).catch(() => 0);
+  const hidden = await createSourceIds(account.id);
+  const [allVersions, usage, requests, settings, pool, packCredits, paused, file] = await Promise.all([
     appDb().cvVersion.findMany({ where: { accountId: account.id }, orderBy: { updatedAt: "desc" } }),
     appDb().proApplication.groupBy({ by: ["cvVersionId"], where: { accountId: account.id, cvVersionId: { not: null } }, _count: true }),
     appDb().aiCvRequest.findMany({ where: { accountId: account.id, createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, orderBy: { createdAt: "desc" } }),
@@ -37,6 +42,11 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     aiPaused(now),
     appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
   ]);
+  const versions = allVersions.filter((v) => !hidden.has(v.id));
+  // Lead 2: the job preparation's own reasons per change (report.changes[].why).
+  const jobReports = new Map(
+    (await appDb().jobPrep.findMany({ where: { accountId: account.id, resultVersionId: { in: versions.filter((v) => v.source === "AI_JOB").map((v) => v.id) } }, select: { resultVersionId: true, report: true } })).map((r) => [r.resultVersionId!, r.report]),
+  );
   const unscored = versions.filter((v) => v.score === null);
   if (unscored.length && ent.can("cvVersions", "edit")) {
     const ctx = await loadScoreCtx(account.id);
@@ -54,7 +64,7 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     : [];
   const jobBy = new Map(jobs.map((j) => [j.slug, { title: (j.translations.find((t) => t.locale === l) ?? j.translations[0])?.title ?? j.slug, company: j.company }]));
   const usedBy = new Map(usage.map((u) => [u.cvVersionId!, u._count]));
-  const byId = new Map(versions.map((v) => [v.id, v]));
+  const byId = new Map(allVersions.map((v) => [v.id, v]));
   const createdBy = new Set(requests.filter((r) => r.kind === "CREATE" && r.resultVersionId).map((r) => r.resultVersionId!));
   const reportBy = new Map(requests.filter((r) => r.resultVersionId).map((r) => [r.resultVersionId!, r.report as { changes?: unknown; notes?: unknown } | null]));
 
@@ -69,8 +79,10 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     // APP-557/558: per-change review against the parent (AI_REVIEW, AI_JOB), and the reinforcing questions (A6).
     const parentDoc = parent ? cvDocSchema.safeParse(parent.doc) : null;
     const aiDoc = cvDocSchema.safeParse(v.aiDoc ?? v.doc);
-    const whys = arr<AiWhy>(rep?.changes).filter((c) => typeof c?.why === "string");
+    const whys = whysFrom(v.source === "AI_JOB" ? jobReports.get(v.id) : rep);
     const changes = (v.source === "AI_REVIEW" || v.source === "AI_JOB") && parentDoc?.success && aiDoc.success ? cvChanges(parentDoc.data as CvDoc, aiDoc.data as CvDoc, whys) : null;
+    const declined = changes ? cleanDeclined(changes, v.aiDeclined) : [];
+    const whole = !!parent && parent.locale !== v.locale;
     const created = createdBy.has(v.id);
     const questions = created
       ? arr<string>((rep as { questions?: unknown } | null | undefined)?.questions).slice(0, 5).map((q, i) => ({ id: `c:${i}`, question: q, bullet: null }))
@@ -95,7 +107,18 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
         ai,
         report: rep ? { changes: arr(rep.changes), notes: arr<string>(rep.notes) } : null,
         sectionOrder: Array.isArray(v.sectionOrder) ? (v.sectionOrder as string[]) : null,
-        review: changes ? { changes, declined: cleanDeclined(changes, v.aiDeclined) } : null,
+        review:
+          changes && parent && parentDoc?.success && aiDoc.success
+            ? {
+                changes,
+                declined,
+                edited: editedChanges(changes, parentDoc.data as CvDoc, aiDoc.data as CvDoc, declined, doc.data as CvDoc),
+                mode: whole ? ("whole" as const) : ("field" as const),
+                useSource: whole && changes.length > 0 && declined.length === changes.length,
+                sourceVersionId: parent.id,
+                noScore: !SCORED_LOCALES.includes(v.locale),
+              }
+            : null,
         questions,
         created,
         createdFresh: created && v.updatedAt.getTime() - v.createdAt.getTime() < 60_000,
@@ -116,6 +139,7 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     })(),
     paused,
     hasFile: !!file,
+    trial: ent.trialLimited,
   };
   return { rows, ai };
 }

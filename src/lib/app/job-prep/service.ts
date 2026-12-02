@@ -499,15 +499,26 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
 }
 
 /** APP-557 (A3) · stores the person's answers to a ready preparation's gaps (only known requirements, bounded text). */
-export async function saveGapAnswers(accountId: string, prepId: string, raw: unknown): Promise<GapAnswer[] | "contact_in_text" | null> {
-  const row = await appDb().jobPrep.findFirst({ where: { id: prepId, accountId, status: "READY" }, select: { id: true, report: true } });
+export async function saveGapAnswers(accountId: string, prepId: string, raw: unknown): Promise<{ answers: GapAnswer[]; errors: Record<string, "contact_in_text"> } | null> {
+  const row = await appDb().jobPrep.findFirst({ where: { id: prepId, accountId, status: "READY" }, select: { id: true, report: true, gapAnswers: true } });
   if (!row) return null;
-  const answers = cleanGapAnswers(raw, gapsOf(row.report));
-  // APP-556 B2: "where I used it" is free text that may go to the AI: the same PII check as every other field.
+  const gaps = gapsOf(row.report);
+  const sent = cleanGapAnswers(raw, gaps);
+  // APP-556 B2 / QA M1: "where I used it" is free text that may go to the AI: the same PII check as every other field, answer
+  // by answer. An answer with contact data is not stored (the previous one stays) and is reported on that answer only.
   const owner = await appDb().academyLearner.findUnique({ where: { id: accountId }, select: { name: true } });
-  if (answers.some((a) => a.where && findPII(a.where, { names: [owner?.name] }))) return "contact_in_text" as const;
+  const errors: Record<string, "contact_in_text"> = {};
+  const kept = new Map(cleanGapAnswers(row.gapAnswers, gaps).map((a) => [a.requirement, a]));
+  for (const a of sent) {
+    if (a.where && findPII(a.where, { names: [owner?.name] })) {
+      errors[a.requirement] = "contact_in_text";
+      continue;
+    }
+    kept.set(a.requirement, a);
+  }
+  const answers = [...kept.values()];
   await appDb().jobPrep.update({ where: { id: row.id }, data: { gapAnswers: answers as unknown as Prisma.InputJsonValue } });
-  return answers;
+  return { answers, errors };
 }
 
 /** APP-557 (A4) · the person edited the short message (or the letter): kept on the preparation and on the application. */

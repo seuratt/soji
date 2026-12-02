@@ -20,7 +20,7 @@ const limiter = createRateLimiter({ limit: 10, windowMs: 3_600_000, globalLimit:
 export async function requestCvAi(versionId: string, kind: AiKind, targetLocale?: string | null, opts: { consent?: boolean; answers?: { question: string; answer: string }[] } = {}): Promise<CvAiActionResult> {
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
-  if (!ent.can("cvAi", "edit")) return { ok: false, error: ent.aiTrialBlocked ? "forbidden_trial" : "forbidden" };
+  if (!ent.can("cvAi", "edit") || ent.readOnly) return { ok: false, error: "forbidden" };
   if (kind !== "REVIEW" && kind !== "LANGUAGE") return { ok: false, error: "not_found" };
   if (typeof versionId !== "string" || !versionId) return { ok: false, error: "not_found" };
   if (!account.cvAiConsentAt) {
@@ -29,7 +29,7 @@ export async function requestCvAi(versionId: string, kind: AiKind, targetLocale?
   }
   if (!limiter.check(account.id).ok) return { ok: false, error: "rate_limited" };
   const answers = kind === "REVIEW" && Array.isArray(opts.answers) ? opts.answers.filter((a) => a && typeof a.question === "string" && typeof a.answer === "string").slice(0, 5) : undefined;
-  const r = await createRequest(account, { versionId, kind, targetLocale: kind === "LANGUAGE" ? targetLocale ?? null : null, answers }, new Date());
+  const r = await createRequest(account, { versionId, kind, targetLocale: kind === "LANGUAGE" ? targetLocale ?? null : null, answers }, new Date(), { paid: ent.paid, trial: ent.trialLimited });
   if (r.ok) revalidatePath("/[locale]/app/profile", "page");
   return r;
 }

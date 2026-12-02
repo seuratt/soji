@@ -104,6 +104,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         billingHref: appPath(l, "/billing"),
         contact: { name: account.name || undefined, email: account.email },
         createPrefill,
+        accountKey: account.id,
       }}
       openCheck={search.get("check") === "1"}
       wizard={wizardRows(l, answers ?? { goal: null, startWhen: null, experience: null, equipment: null }, skillNames, {

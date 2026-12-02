@@ -97,8 +97,9 @@ describe.skipIf(!run)("APP-557/558 AI UI in local MySQL", () => {
     expect(JSON.stringify((await prisma.cvVersion.findUniqueOrThrow({ where: { id: sourceId } })).doc)).toBe(sourceBefore);
     expect(await setChangeDecision(accountId, versionId, "bullets:9", false)).toBeNull();
     // Gaps: a forged requirement is dropped; "Sim, onde usei" becomes a confirmed fact for the new run.
-    expect(await saveGapAnswers(accountId, r.id, [{ requirement: "SQL", has: true, where: "Email me at x@y.com" }])).toBe("contact_in_text");
-    expect(await saveGapAnswers(accountId, r.id, [{ requirement: "SQL", has: true, where: "Weekly SQL reports at Acme" }, { requirement: "X", has: true, where: "y" }])).toEqual([{ requirement: "SQL", has: true, where: "Weekly SQL reports at Acme" }]);
+    // QA M1: the answer with contact data is refused on its own; nothing else is lost.
+    expect(await saveGapAnswers(accountId, r.id, [{ requirement: "SQL", has: true, where: "Email me at x@y.com" }])).toEqual({ answers: [], errors: { SQL: "contact_in_text" } });
+    expect(await saveGapAnswers(accountId, r.id, [{ requirement: "SQL", has: true, where: "Weekly SQL reports at Acme" }, { requirement: "X", has: true, where: "y" }])).toEqual({ answers: [{ requirement: "SQL", has: true, where: "Weekly SQL reports at Acme" }], errors: {} });
     const again = await requestJobPrep({ id: accountId, locale: "pt" }, ent, { jobRef: jobSlug, regenerateFrom: r.id }, new Date());
     expect(again.ok && !again.existing).toBe(true);
     if (!again.ok) return;

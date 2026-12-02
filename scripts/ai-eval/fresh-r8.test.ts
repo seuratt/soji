@@ -230,3 +230,21 @@ describe("round 11 · Dev fresh texts: times, dates and stray numbers are never 
     expect(run("Worked at Northbeam Audio from 9 to 5.", "soft")).toBe("hard:message_new_name");
   });
 });
+
+describe("round 12 · placeholders: TODO/TBD/XX only in capitals, as whole words", () => {
+  const cv12 = {
+    name: "", headline: "Revisora", summary: "Revisora de textos.", contact: [], links: [],
+    experience: [{ company: "Editorial Sol", title: "Revisora", start: "2019-01", end: "Actualidad", location: "Sevilla", bullets: ["Revisión de textos"] }],
+    education: [], skills: [], languages: [], certifications: [],
+  } as unknown as CvDoc;
+  const issues = (m: string) => {
+    const v = validateJobPrep({ headline: "x", summary: "x", skills: [], bullets: [[]], notes: [], gaps: [], injectionSuspected: false, message: m }, cv12, "Editorial Sol busca revisores remotos.", { messageOnly: true, allowNames: [], softFlags: "soft" });
+    return v.ok ? [] : v.issues;
+  };
+  it('the word "todo" (ES/PT) is not a placeholder', () => {
+    for (const m of ["Tengo libre todo el día para revisar.", "Sobre todo, reviso textos con cuidado.", "Estou livre todo o dia para rever textos.", "Trabajo con todo tipo de textos."]) expect(issues(m), m).not.toContain("placeholder");
+  });
+  it("TODO / TBD / XX in capitals, [..] and [ADD:] are placeholders", () => {
+    for (const m of ["TODO: add metrics", "Disponible a partir de TBD.", "Reviso XX textos al mes.", "Reviso [número] textos.", "[ADD: métricas] Reviso textos."]) expect(issues(m), m).toContain("placeholder");
+  });
+});

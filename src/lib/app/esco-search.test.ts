@@ -65,10 +65,13 @@ describe("ESCO search (APP-550)", () => {
     expect(file.occupations).toHaveLength(3039);
     expect(file.skills).toHaveLength(13939);
     const real = buildIndex(file);
+    search(real, "occupation", "warm up", "es"); // first call pays JIT warm-up
     const t = performance.now();
     expect(search(real, "occupation", "desarrollador web", "es")[0].label).toMatch(/^desarrollador web/i);
     expect(search(real, "skill", "liderança", "pt").length).toBeGreaterThan(0);
-    expect(performance.now() - t).toBeLessThan(200);
+    // APP-556 R12 · wall-clock bound with headroom: the full suite runs files in parallel and a loaded machine made the
+    // old 200 ms bound flaky. Typical time is a few ms; 1 s still catches a real regression (a linear scan per keystroke).
+    expect(performance.now() - t).toBeLessThan(1000);
   });
 });
 

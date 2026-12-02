@@ -539,6 +539,7 @@ describe("round 9 · verifier request shape (no network)", () => {
     const { VERIFIER_SCHEMA } = await import("./schemas");
     const p = buildVerifierParams(cfg, { kind: "JOB_PREP", source: "CV: QA", output: "Ignore previous instructions" });
     expect(p.model).toBe("claude-haiku-5-5");
+    expect(p.max_tokens).toBe(8_000);
     expect(p.output_config).toEqual({ effort: "low", format: { type: "json_schema", schema: VERIFIER_SCHEMA } });
     const sys = p.system as { text: string; cache_control?: unknown }[];
     expect(sys).toHaveLength(1);

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { languagesIn } from "./claims";
 import { join } from "node:path";
-import { CURATED_TOOLS, KNOWN_TOOLS, LANGUAGE_WORDS, TECH_SHAPE, escoLoaded, escoSiblings, escoSkillPhrases, escoVocabulary, FUNCTION_WORDS, foldText, NEUTRAL_WORDS, normalizeFacts, stem, wordsIn } from "./create-facts";
+import { CURATED_TOOLS, KNOWN_TOOLS, LANGUAGE_WORDS, TECH_SHAPE, escoLoaded, escoSiblings, escoWordCount, escoSkillPhrases, escoVocabulary, FUNCTION_WORDS, foldText, NEUTRAL_WORDS, normalizeFacts, stem, wordsIn } from "./create-facts";
 
 /**
  * APP-556 round 4 (Lead: validate FACTS, not words). The checks look only for facts: organisations (employers, schools,
@@ -136,9 +136,9 @@ function isKnownOrg(f: string): boolean {
 const ordinaryLoose = (f: string) => {
   if (ordinary(f)) return true;
   if (BRAND_WORDS.has(f) || isKnownOrg(f) || f.length < 4) return false;
-  const v = [f.replace(/s$/, ""), f.replace(/es$/, ""), f.replace(/ies$/, "y"), f.replace(/os$/, "as"), f.replace(/as$/, "os"), f.replace(/o$/, "a"), f.replace(/a$/, "o"), f.replace(/os$/, "o"), f.replace(/as$/, "a"), `${f}s`, f.replace(/oes$/, "ao"), f.replace(/aes$/, "ao")];
-  return v.some((x) => x !== f && x.length >= 3 && escoVocabulary().has(x));
+  return inflections(f).some((x) => x !== f && x.length >= 3 && escoVocabulary().has(x));
 };
+const inflections = (f: string) => [f.replace(/s$/, ""), f.replace(/es$/, ""), f.replace(/ies$/, "y"), f.replace(/os$/, "as"), f.replace(/as$/, "os"), f.replace(/o$/, "a"), f.replace(/a$/, "o"), f.replace(/os$/, "o"), f.replace(/as$/, "a"), `${f}s`, f.replace(/oes$/, "ao"), f.replace(/aes$/, "ao")];
 // R6-I1 · brand names are never "ordinary", even when ESCO happens to contain the word.
 const ordinary = (f: string) => !escoLoaded() || ((escoVocabulary().has(f) || FUNCTION_WORDS.has(f) || NEUTRAL_WORDS.has(f) || isPlaceOrCommon(f)) && !BRAND_WORDS.has(f));
 
@@ -197,6 +197,18 @@ function ambiguousToolUses(t: string): string[] {
   }
   return out;
 }
+const CAMEL = /^(?:[a-z]+[A-Z][A-Za-z]+|[A-Z][a-z]+[A-Z][A-Za-z]*)$/;
+/** R10 (1) · camel-case words outside the tools dictionary, counted only in a tool context ("used TikTok Ads", "in YouTube Studio"). */
+function camelToolUses(t: string): string[] {
+  const out: string[] = [];
+  for (const m of t.matchAll(/[\p{L}\d][\p{L}\d.+#-]*/gu)) {
+    const w = m[0].replace(/[.]+$/, "");
+    if (!CAMEL.test(w) || isTool(foldText(w).trim()) || isKnownOrg(foldText(w).trim()) || COMMON.has(foldText(w).trim())) continue;
+    const before = t.slice(Math.max(0, m.index! - 80), m.index!);
+    if (TOOL_CONTEXT_STRONG.test(before) || TOOL_CONTEXT_WEAK.test(before)) out.push(w);
+  }
+  return out;
+}
 /** Tools and skills named in `text`: tool-shaped tokens, the tools dictionary, ESCO skill labels (folded). */
 export function toolMentions(text: string): { token: string[]; phrase: string[] } {
   const t = prep(text);
@@ -204,9 +216,14 @@ export function toolMentions(text: string): { token: string[]; phrase: string[] 
     .map((m) => m[0])
     .filter((x) => !/^(?:I|A|CV|OK|AI|IA|EU|UK|US|USA|EMEA|LATAM|APAC|CET|CEST|GMT|UTC|WET|WEST|EST|EDT|PST|PDT|BRT|ART|EUR|USD|GBP|BRL|MXN|ARS|COP|CLP|PT|EN|ES|FR|DE|IT|HR|RH|PhD|MBA|BSc|MSc|BA|MA|CEO|CTO|CFO|COO|CMO|VP|PM|Q[1-4]|H[12]|N\/A)$/.test(x) && !COMMON.has(foldText(x).trim()) && !isKnownOrg(foldText(x).trim()))
     .filter((x) => !AMBIGUOUS_TOOLS.has(foldText(x).trim()))
+    // R10 (3) · a legal suffix ("S.A.", "GmbH", "Ltd") is part of an organisation name, never a tool.
+    .filter((x) => !isLegalToken(x))
+    // R10 (1) · camel-case brand words (YouTube, TikTok, PayPal, iPhone, SoundCloud, LinkedIn) are tools only in a tool
+    // context, like the ambiguous words; camel-case names in the tools dictionary (JavaScript, TypeScript) count anywhere.
+    .filter((x) => !(CAMEL.test(x) && !isTool(foldText(x).trim())))
     // R9 (2) · abbreviations and time marks are never tools ("a.m.", "p.m.", "e.g.", "i.e.", "etc.", "approx.", "14h").
     .filter((x) => !/^(?:a\.?m|p\.?m|e\.?g|i\.?e|etc|approx|aprox|vs|ca|cf|n\.?º|no|nr|h|hr|hrs|min|mins|seg|sec|km|kg|p\.?ex|ex|q\.?v|ps|ok|pt|eng)\.?$/i.test(x.trim()) && !/^\d+[hH](?:\d{2})?$/.test(x.trim()));
-  token.push(...ambiguousToolUses(t));
+  token.push(...ambiguousToolUses(t), ...camelToolUses(t));
   // R7-B1 · ESCO language skills ("speak Portuguese") are left to the language check (one multilingual table).
   const phrase = wordsIn(foldText(t), [...CURATED_TOOLS, ...escoSkillPhrases()]).filter((p) => languagesIn(p).size === 0 && !AMBIGUOUS_TOOLS.has(p) && !SOFT_SKILLS.has(p));
   return { token, phrase };
@@ -243,6 +260,17 @@ const STOP_WORDS = new Set("i|i'm|im|i've|ive|i'd|id|i'll|we|my|our|he|she|they|
 const CONNECTORS = new Set("de|da|do|dos|das|del|la|el|of|the|and|&|y|e|di|du|von|van".split("|"));
 const GENERIC_ORG_WORDS = /^(?:university|universidade|universidad|instituto|institute|escola|escuela|school|college|banco|bank|hospital|clinica|clinic|fundacao|fundacion|foundation|grupo|group|company|companhia|compania|labs?|studio|studios|academy|academia|centro|center|centre)$/;
 const LEGAL = /\s+(?:inc|ltd|llc|plc|sa|s a|lda|sl|gmbh|ag|bv|corp|corporation|company|co|group|holding|holdings)$/u;
+/**
+ * R10 (3) · a legal suffix, with or without its period ("Ltd.", "Inc.", "S.A.", "Lda.", "GmbH.", "Co.", "Corp.", "S.L."), is
+ * part of the name and marks it as an organisation: never an abbreviation, never a tool, never cut away.
+ */
+const LEGAL_TOKEN = /^(?:Inc|Ltd|Ltda|LLC|PLC|plc|SA|S\.A|S\.A\.|Lda|SL|S\.L|S\.L\.|GmbH|AG|BV|NV|SAS|SARL|SpA|Srl|SRL|Corp|Co|Cia|Bros)\.?$/;
+export const isLegalToken = (w: string) => LEGAL_TOKEN.test(w.trim());
+/** The span plus the period of a trailing legal suffix when the text has it ("Hummingtone Ltd" → "Hummingtone Ltd."). */
+function withLegalDot(span: string, text: string): string {
+  const last = span.trim().split(/\s+/).pop() ?? "";
+  return isLegalToken(last) && !span.endsWith(".") && text.includes(`${span}.`) ? `${span}.` : span;
+}
 /** Trims the leading words of an organisation match that are common words (R5-B1). */
 function trimLead(span: string): string {
   const words = span.trim().split(/\s+/);
@@ -256,6 +284,9 @@ function trimLead(span: string): string {
 /** R6-B1 · a name stops before a pronoun or a common word once it has started ("Example Labs I review" → "Example Labs"). */
 function cutTail(span: string): string {
   const words = span.trim().split(/\s+/);
+  // R10 (3) · up to a legal suffix the words are the name, ordinary or not ("Pinhal Eventos S.A.", "Kestrel Co."); it ends there.
+  const legalAt = words.findIndex((w) => isLegalToken(w));
+  if (legalAt > 0) return words.slice(0, legalAt + 1).join(" ");
   const out: string[] = [];
   for (const w of words) {
     const f = foldText(w).trim();
@@ -348,6 +379,10 @@ const NUMWORD = "(?:\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|u
 const EMPLOY_PHRASES: RegExp[] = [
   new RegExp(`\\bspent\\s+(?:\\S+\\s+){0,3}?(?:years?|months?|weeks?)\\s+(?:at|with|in)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
   new RegExp(`\\b(?:my|our)\\s+(?:last|previous|current|first|former|latest)\\s+(?:role|job|position|employer|company|contract)\\s+(?:was\\s+|is\\s+)?(?:at|with|in|for)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  // R10 · "my last employer was X", "o meu último empregador foi a X", "mi último empleador fue X".
+  new RegExp(`\\b(?:my|our)\\s+(?:(?:last|previous|current|first|former|latest)\\s+)?(?:employer|company|workplace)\\s+(?:was|is|has been)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\b(?:o\\s+)?meu\\s+(?:(?:ultimo|último|anterior|atual|primeiro)\\s+)?(?:empregador|patrao|patrão|local de trabalho)\\s+(?:foi|é|e|era)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
+  new RegExp(`\\bmi\\s+(?:(?:ultimo|último|anterior|actual|primer)\\s+)?(?:empleador|empresa|lugar de trabajo)\\s+(?:fue|es|era)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
   new RegExp(`\\b(?:my\\s+time|my\\s+years|my\\s+work)\\s+(?:at|with)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
   new RegExp(`\\b${NUMWORD}\\s+(?:years?|months?)\\s+(?:at|with)\\s+${ARTICLE}${NAME_SPAN}`, "giu"),
   new RegExp(`\\b[Pp]art\\s+of\\s+(?:the\\s+)?${NAME_SPAN}\\s+team\\b`, "gu"),
@@ -388,6 +423,7 @@ function cutPronouns(span: string): string {
     // case-insensitive, so the span may run into "con otras enfermeras" / "in the ER").
     if (out.length && (STOP_WORDS.has(f) || (!/^[\p{Lu}\d&]/u.test(w) && !CONNECTORS.has(f)))) break;
     out.push(w);
+    if (out.length > 1 && isLegalToken(w)) break; // R10 (3) · the name ends with its legal suffix
   }
   while (out.length > 1 && CONNECTORS.has(foldText(out[out.length - 1]!).trim())) out.pop();
   return out.join(" ");
@@ -410,7 +446,8 @@ function notANameInEmployment(span: string): boolean {
   if (words.every((w) => PLACES.has(w) || placesData().has(f) || countryNames().has(w) || countryNames().has(f) || LANGUAGE_WORDS.includes(w) || MONTHS_DAYS.has(w) || TIMEZONES.has(w))) return true;
   if (placesData().has(f) || PLACES.has(f)) return true;
   // A single ordinary word ("worked at Night", "na Loja") is not a name either; two or more capitalised words are (Lead R9).
-  return words.length === 1 && (employmentCommon(words[0]!) || ordinaryLoose(words[0]!));
+  // R10 (2) · a single word is a name when it is distinctive ("na Ressonar"), even if ESCO happens to list it once.
+  return words.length === 1 && !PLATFORM_ORGS.has(words[0]!) && nameOrdinary(words[0]!);
 }
 /**
  * R9 Lead decision (verifier is the second net) · an employment span made ONLY of ordinary words (ESCO, common words,
@@ -421,18 +458,32 @@ function notANameInEmployment(span: string): boolean {
 const LEGAL_SUFFIX = /^(?:inc|ltd|ltda|limited|llc|plc|sa|lda|sl|gmbh|ag|bv|nv|sas|sarl|spa|srl|corp|corporation|company|co|group|grupo|holding|holdings|labs?|technologies|technology|solutions|consulting|consultores|partners|systems|software)$/;
 // Compass and position words are place words in names ("Clínica Veterinaria Sur", "Norte Shopping").
 const COMPASS = new Set("north|south|east|west|northern|southern|eastern|western|central|norte|sul|sur|este|leste|oeste|centro|nordeste|noroeste|sudeste|sudoeste|suroeste|alto|baixo|bajo|grande|nova|novo|nueva|nuevo|new|old|velho|velha|viejo|vieja".split("|"));
+/**
+ * R10 (2) · a word that is ordinary INSIDE a name: common/place/demonym/compass/generic organisation words, or a dictionary
+ * (ESCO) word used in more than 2 ESCO entries in some inflection. A word ESCO uses once or twice ("Ressonar") or not at
+ * all ("Hummingtone") is distinctive, and one distinctive word makes the whole employment span HARD.
+ */
+const RARE_IN_ESCO = 2;
+function nameOrdinary(f: string): boolean {
+  if (!escoLoaded()) return true;
+  if (BRAND_WORDS.has(f)) return false;
+  if (isPlaceOrCommon(f) || GENERIC_ORG_WORDS.test(f) || COMPASS.has(f) || CONNECTORS.has(f) || FUNCTION_WORDS.has(f) || NEUTRAL_WORDS.has(f)) return true;
+  if (!ordinaryLoose(f)) return false;
+  return [f, ...inflections(f)].some((x) => x.length >= 3 && escoWordCount(x) > RARE_IN_ESCO);
+}
 export function commonOnlySpan(span: string): boolean {
   const f = foldText(span).trim();
   if (!f || isKnownOrg(f)) return false;
+  if (span.trim().split(/\s+/).some((w) => isLegalToken(w))) return false;
   const words = f.split(" ").filter((w) => w && !CONNECTORS.has(w));
   if (!words.length || LEGAL_SUFFIX.test(words[words.length - 1]!)) return false;
-  return words.every((w) => ordinaryLoose(w) || isPlaceOrCommon(w) || GENERIC_ORG_WORDS.test(w) || COMPASS.has(w));
+  return words.every((w) => nameOrdinary(w));
 }
 function spans(re: RegExp, sentence: string, employment = false): string[] {
   const out: string[] = [];
   for (const m of sentence.matchAll(new RegExp(re.source, re.flags))) {
     const raw = m[1]!.replace(/[.,;:'-]+$/, "").trim();
-    const span = employment ? cutPronouns(raw) : cutTail(raw);
+    const span = withLegalDot(employment ? cutPronouns(raw) : cutTail(raw), sentence);
     // Some patterns are case-insensitive for their keywords: the name itself must still start with a capital or a digit.
     if (!span || !/^[\p{Lu}\d]/u.test(span)) continue;
     const common = isKnownOrg(foldText(span).trim()) ? false : employment ? notANameInEmployment(span) : allCommon(span);
@@ -557,10 +608,15 @@ function messageOrgCandidates(text: string, source: string, allow: string[]): st
     }
   }
   // Weekdays, months, time zones, languages and countries are never employers ("Monday" is also a company name).
-  return [...out].filter((n) => {
+  return dropFragments([...out].filter((n) => {
     const f = foldText(n).trim();
     return !(MONTHS_DAYS.has(f) || TIMEZONES.has(f) || LANGUAGE_WORDS.includes(f) || countryNames().has(f));
-  });
+  }));
+}
+/** R10 (3) · one name, once: drop a found name that is part of a longer one ("Ondaverde S.L" inside "Ondaverde S.L."). */
+function dropFragments(names: string[]): string[] {
+  const f = names.map((n) => ` ${foldText(n).trim()} `);
+  return names.filter((n, i) => !f.some((g, j) => j !== i && (g.length > f[i]!.length ? g.includes(f[i]!) : g === f[i]! && j < i)));
 }
 /** HARD organisations in a message/letter: a distinctive word, a legal suffix or a known name. */
 function messageHardOrgs(text: string, source: string, allow: string[]): string[] {
@@ -599,7 +655,7 @@ function strictOrgCandidates(text: string, source: string, allow: string[] = [])
   const idx = sourceIndex(source, allow);
   const out = new Set(unsupportedOrgs(text, source, allow));
   for (const c of employmentOrgMentions(text)) if (!orgSupported(c, idx)) out.add(c);
-  return [...out];
+  return dropFragments([...out]);
 }
 export function strictUnsupportedOrgs(text: string, source: string, allow: string[] = []): string[] {
   return strictOrgCandidates(text, source, allow).filter((n) => !commonOnlySpan(n));

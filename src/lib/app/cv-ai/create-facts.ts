@@ -79,6 +79,7 @@ export function escoLoaded(): boolean {
 }
 const escoLabels: string[][] = [];
 let escoVocab: Set<string> | null = null;
+const escoCounts = new Map<string, number>();
 function loadEsco() {
   if (escoCache) return;
   const out = new Set<string>();
@@ -92,7 +93,10 @@ function loadEsco() {
         for (const label of String(field ?? "").split("|")) {
           const f = foldText(label).trim();
           if (!f) continue;
-          for (const w of f.split(" ")) escoVocab!.add(w);
+          for (const w of new Set(f.split(" "))) {
+            escoVocab!.add(w);
+            escoCounts.set(w, (escoCounts.get(w) ?? 0) + 1);
+          }
           const n = f.split(" ").length;
           if (n >= 2 && n <= 4 && f.length >= 6 && f.length <= 40) {
             out.add(f);
@@ -103,7 +107,7 @@ function loadEsco() {
       }
       escoLabels[idx] = labels;
     });
-    for (const o of raw.occupations ?? []) for (const field of o.slice(2)) for (const w of foldText(String(field ?? "")).trim().split(" ")) if (w) escoVocab!.add(w);
+    for (const o of raw.occupations ?? []) for (const field of o.slice(2)) for (const w of new Set(foldText(String(field ?? "")).trim().split(" "))) if (w) (escoVocab!.add(w), escoCounts.set(w, (escoCounts.get(w) ?? 0) + 1));
   } catch (e) {
     // R5-M3 · fail closed: say so in the log; callers then treat every lowercase word as ordinary (never an organisation).
     escoMissing = true;
@@ -123,6 +127,14 @@ export function escoSiblings(phrase: string): string[] {
   return idx === undefined ? [] : escoLabels[idx] ?? [];
 }
 /** Every word used in ESCO labels (PT/EN/ES): a rough dictionary of ordinary words. */
+/**
+ * R10 · how many ESCO labels/occupation fields use a word. A word used once or twice in all of ESCO ("ressonar") is not
+ * dictionary-common for names: in an employment span it is distinctive.
+ */
+export function escoWordCount(w: string): number {
+  loadEsco();
+  return escoCounts.get(w) ?? 0;
+}
 export function escoVocabulary(): Set<string> {
   loadEsco();
   return escoVocab!;

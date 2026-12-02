@@ -78,7 +78,8 @@ export type VerifierRequest = { kind: string; source: string; output: string };
 export function buildVerifierParams(cfg: Pick<WorkerConfig, "verifierModel">, req: VerifierRequest): BetaMessageStreamParams {
   return {
     model: cfg.verifierModel,
-    max_tokens: 4_000,
+    // R10 · room for a long list at low effort; a max_tokens stop still reads as "not verified" (never blocks).
+    max_tokens: 8_000,
     output_config: { effort: "low", format: { type: "json_schema", schema: VERIFIER_SCHEMA } },
     system: [{ type: "text", text: VERIFIER_SYSTEM, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: [{ type: "text", text: JSON.stringify({ kind: req.kind, source: req.source, output: req.output }) }] }],

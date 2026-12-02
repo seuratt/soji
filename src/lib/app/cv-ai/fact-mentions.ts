@@ -14,7 +14,14 @@ import { CURATED_TOOLS, KNOWN_TOOLS, LANGUAGE_WORDS, TECH_SHAPE, escoLoaded, esc
  *   allowed when any of its PT/EN/ES labels is in the source, or when all its words are (light stemming).
  */
 const CURATED_ORGS =
-  "Google|Alphabet|Microsoft|Amazon|Amazon Web Services|Facebook|Apple|Netflix|IBM|Oracle|SAP|Salesforce|Adobe|Intel|Nvidia|AMD|Tesla|Uber|Airbnb|Spotify|Twitter|LinkedIn|OpenAI|Anthropic|DeepMind|Scale AI|Outlier|Appen|TELUS International|TELUS Digital|Toloka|Remotasks|DataAnnotation|Alignerr|Invisible Technologies|Upwork|Fiverr|Toptal|Deloitte|PwC|PricewaterhouseCoopers|EY|Ernst & Young|KPMG|Accenture|McKinsey|BCG|Boston Consulting Group|Capgemini|Cognizant|Infosys|TCS|Tata Consultancy Services|Wipro|HCL|Atos|Sopra Steria|Indra|NTT Data|Siemens|Bosch|Philips|Unilever|Nestlé|Nestle|Procter & Gamble|P&G|Coca-Cola|PepsiCo|L'Oréal|Santander|BBVA|CaixaBank|Millennium BCP|Caixa Geral de Depósitos|Novo Banco|Banco BPI|EDP|Galp|MEO|Vodafone|Altice|Sonae|Jerónimo Martins|Pingo Doce|Inditex|Zara|Telefónica|Iberdrola|Repsol|Mercadona|El Corte Inglés|Petrobras|Itaú|Bradesco|Nubank|Mercado Livre|Mercado Libre|Magazine Luiza|Ambev|Teleperformance|Concentrix|Sitel|Webhelp|Majorel|Transcom|Randstad|Adecco|Manpower|Booking.com|Expedia|Glovo|Uber Eats|Cabify|Rappi|iFood|Shopify|Stripe|PayPal|Revolut|Farfetch|Talkdesk|OutSystems|Feedzai|Critical Software|Unbabel";
+  "Google|Alphabet|Microsoft|Amazon|Amazon Web Services|Facebook|Apple|Netflix|IBM|Oracle|SAP|Salesforce|Adobe|Intel|Nvidia|AMD|Tesla|Uber|Airbnb|Spotify|Twitter|OpenAI|Anthropic|DeepMind|Scale AI|Outlier|Appen|TELUS International|TELUS Digital|Toloka|Remotasks|DataAnnotation|Alignerr|Invisible Technologies|Upwork|Fiverr|Toptal|Deloitte|PwC|PricewaterhouseCoopers|EY|Ernst & Young|KPMG|Accenture|McKinsey|BCG|Boston Consulting Group|Capgemini|Cognizant|Infosys|TCS|Tata Consultancy Services|Wipro|HCL|Atos|Sopra Steria|Indra|NTT Data|Siemens|Bosch|Philips|Unilever|Nestlé|Nestle|Procter & Gamble|P&G|Coca-Cola|PepsiCo|L'Oréal|Santander|BBVA|CaixaBank|Millennium BCP|Caixa Geral de Depósitos|Novo Banco|Banco BPI|EDP|Galp|MEO|Vodafone|Altice|Sonae|Jerónimo Martins|Pingo Doce|Inditex|Zara|Telefónica|Iberdrola|Repsol|Mercadona|El Corte Inglés|Petrobras|Itaú|Bradesco|Nubank|Mercado Livre|Mercado Libre|Magazine Luiza|Ambev|Teleperformance|Concentrix|Sitel|Webhelp|Majorel|Transcom|Randstad|Adecco|Manpower|Booking.com|Expedia|Glovo|Uber Eats|Cabify|Rappi|iFood|Shopify|Stripe|PayPal|Revolut|Farfetch|Talkdesk|OutSystems|Feedzai|Critical Software|Unbabel|Worten|Sonae|Decathlon|Ikea|IKEA|Sephora|Fnac|Leroy Merlin|Primark|Lidl|Aldi|Lusíadas|Lusiadas|CUF|Quirónsalud|Quironsalud|Médis|Medis|Sanitas|Securitas|Prosegur|Konecta|Mapfre|Vinted|Wallapop|Klarna|Celfocus|Altran|Kuehne+Nagel|Kuehne Nagel|DHL|FedEx|UPS|CTT|Correos|Ageas|Generali|Allianz|AXA|Zurich Insurance|Tranquilidade|Fidelidade|Natura &Co|Natura|Acme|Glovo|Wolt|Deliveroo|Just Eat|Cabify|Lyft|Carrefour|Auchan|Intermarché|Dia|Eroski|Lojas Americanas|Casas Bahia|Renner|Riachuelo|Grupo Boticário|O Boticário|Atento|Bolt|Webhelp|Konecta|Teleperformance";
+/**
+ * One-word brand names that ESCO also has as ordinary words ("fnac", "sanitas", "atento", "bolt"): never "common" for the
+ * organisation checks. Atento and Bolt also mean "attentive" and "bolt", so they count only in an employment context or
+ * with a capital inside a sentence (not as an always-on curated name).
+ */
+const BRAND_WORDS = new Set("fnac|sanitas|atento|bolt|worten|sonae|decathlon|securitas|medis|konecta|lusiadas|cuf|ageas|mapfre|vinted|celfocus|altran|lidl|aldi|primark|glovo|wolt|natura|fidelidade|tranquilidade|correos|dia|renner".split("|"));
+const SOFT_CURATED = new Set(["atento", "bolt", "dia", "natura", "fidelidade", "tranquilidade", "correos", "acme"]);
 const ORG_SUFFIX = "Inc|Inc\\.|Ltd|Ltd\\.|LLC|PLC|plc|SA|S\\.A\\.|Lda|Lda\\.|SL|S\\.L\\.|GmbH|AG|BV|NV|SAS|SARL|SpA|Srl|Corp|Corp\\.|Corporation|Company|Co\\.|Group|Grupo|Holding|Holdings|Bank|Banco|University|Universidade|Universidad|Università|Université|College|Institute|Instituto|Polytechnic|Politécnico|School|Escola|Escuela|Academy|Academia|Foundation|Fundação|Fundación|Labs|Lab|Technologies|Technology|Solutions|Consulting|Consultores|Partners|Studios|Studio|Systems|Software|Digital|Media|Hospital|Clinic|Clínica";
 const ORG_SHAPE = new RegExp(`(?:\\p{Lu}[\\p{L}\\d&'.-]*\\s+){1,4}(?:${ORG_SUFFIX})(?![\\p{L}])|(?:${"University|Universidade|Universidad|Instituto|Institute|Escola|Escuela|Banco|Bank|Hospital|Fundação|Fundación|Grupo"})\\s+(?:(?:of|de|da|do|dos|das|del|la|el)\\s+)?\\p{Lu}[\\p{L}'-]+(?:\\s+(?:(?:of|de|da|do|dos|das|del|la|el)\\s+)?\\p{Lu}[\\p{L}'-]+){0,3}`, "gu");
 
@@ -29,7 +36,7 @@ function knownOrgs() {
   }
   const multi: string[] = [];
   const single = new Map<string, string>();
-  const curated = new Set(CURATED_ORGS.split("|").map((n) => foldText(n).trim()));
+  const curated = new Set(CURATED_ORGS.split("|").map((n) => foldText(n).trim()).filter((n) => !SOFT_CURATED.has(n)));
   for (const name of [...CURATED_ORGS.split("|"), ...fromDb]) {
     const f = foldText(name).trim();
     if (!f || f.length < 2) continue;
@@ -46,7 +53,14 @@ function knownOrgs() {
 const COMMON = new Set(
   ("i|i'm|i've|i'd|i'll|im|ive|me|my|we|our|you|your|he|she|they|it|hello|hi|dear|hey|thanks|thank|regards|best|kind|sincerely|yours|cheers|please|team|hiring|manager|recruiter|recruitment|" +
     "olá|ola|caro|cara|prezado|prezada|prezados|bom|boa|dia|tarde|noite|obrigado|obrigada|cumprimentos|atenciosamente|equipa|recrutamento|eu|sou|hola|estimado|estimada|buenos|buenas|gracias|saludos|atentamente|equipo|yo|soy|" +
-    "remote|remoto|remota|online|hybrid|híbrido|full|part|time|freelance|junior|senior").split("|").map((w) => foldText(w).trim()),
+    "remote|remoto|remota|online|hybrid|híbrido|full|part|time|freelance|junior|senior|" +
+    // R6-I2 · frequent terms written with a capital
+    "erasmus|christmas|natal|navidad|easter|pascoa|pascua|covid|covid-19|ielts|toefl|cambridge|dele|celpe-bras|er|icu|uci|uti|vip|nhs|sns|ss|ok|ceo|hr|rh|it|ti|faq|kpi|kpis|sla|qa|ux|ui|seo|crm|erp|pdf|cv|curriculum|linkedin|whatsapp|zoom|teams|ordem|ordem dos enfermeiros|ordem dos medicos|colegio|catholic|catolico|catolica|protestant|muslim|jewish|" +
+    // R6-I2 · nationalities / demonyms (EN/PT/ES, frequent)
+    "portuguese|portugues|portuguesa|portugueses|portuguesas|brazilian|brasileiro|brasileira|brasileno|brasilena|spanish|espanhol|espanhola|espanol|espanola|angolan|angolano|angolana|mozambican|mocambicano|mocambicana|mozambiqueno|cape verdean|cabo-verdiano|cabo-verdiana|caboverdiano|guinean|guineense|santomean|sao-tomense|timorese|" +
+    "english|ingles|inglesa|british|britanico|britanica|irish|irlandes|irlandesa|scottish|escoces|american|americano|americana|norte-americano|estadounidense|canadian|canadiano|canadiense|mexican|mexicano|mexicana|colombian|colombiano|colombiana|argentinian|argentine|argentino|argentina|chilean|chileno|chilena|peruvian|peruano|peruana|venezuelan|venezuelano|venezolano|venezolana|uruguayan|uruguaio|uruguayo|cuban|cubano|cubana|dominican|dominicano|" +
+    "french|frances|francesa|german|alemao|alema|aleman|alemana|italian|italiano|italiana|dutch|holandes|holandesa|neerlandes|belgian|belga|swiss|suico|suica|suizo|suiza|austrian|austriaco|austriaca|polish|polaco|polaca|romanian|romeno|romena|rumano|rumana|ukrainian|ucraniano|ucraniana|russian|russo|russa|ruso|rusa|greek|grego|grega|griego|griega|swedish|sueco|sueca|danish|dinamarques|danes|norwegian|noruegues|noruego|finnish|finlandes|" +
+    "european|europeu|europeia|europeo|europea|african|africano|africana|asian|asiatico|asiatica|latin|latino|latina|latin american|latino-americano|latinoamericano|hispanic|hispano|lusophone|lusofono|lusofona|indian|indiano|indiana|indio|chinese|chines|chinesa|chino|china|japanese|japones|japonesa|korean|coreano|coreana|filipino|filipina|turkish|turco|turca|moroccan|marroquino|marroqui|egyptian|egipcio|nigerian|nigeriano|south african|sul-africano|sudafricano|australian|australiano|australiana|catalan|catala|catalao|galician|galego|galega|gallego|gallega|basque|basco|vasco|vasca|andalusian|andaluz|andaluza|madrileno|lisboeta|portuense|carioca|paulista|paulistano|mineiro|gaucho|nordestino|alentejano|algarvio|madeirense|acoriano").split("|").map((w) => foldText(w).trim()),
 );
 const MONTHS_DAYS = new Set(
   ("january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|" +
@@ -56,6 +70,21 @@ const MONTHS_DAYS = new Set(
 );
 const TIMEZONES = new Set("cet|cest|gmt|utc|wet|west|eet|est|edt|cst|cdt|mst|mdt|pst|pdt|brt|art|ist|jst|aest|emea|latam|apac|eu|uk|us|usa|eur|usd|gbp|brl|mxn|ars|cop|clp|aud|cad|chf".split("|"));
 /** Big cities and regions in PT/EN/ES spellings (a city in the CV may be written in another language in the message). */
+let placesFile: Set<string> | null = null;
+/** R6-I2 · data/places/places.json (curated PT/ES/BR/world towns + the local job DB's locations). */
+function placesData(): Set<string> {
+  if (placesFile) return placesFile;
+  placesFile = new Set();
+  try {
+    for (const n of (JSON.parse(readFileSync(join(process.cwd(), "data", "places", "places.json"), "utf8")) as { names: string[] }).names) {
+      const f = foldText(n).trim();
+      if (f) placesFile.add(f);
+    }
+  } catch (e) {
+    console.error("[ai] data/places/places.json not loaded: only the built-in place list is used.", e instanceof Error ? e.message : e);
+  }
+  return placesFile;
+}
 const PLACES = new Set(
   ("lisboa|lisbon|lisbonne|porto|oporto|braga|coimbra|faro|aveiro|setubal|funchal|algarve|alentejo|madeira|açores|azores|minho|" +
     "madrid|barcelona|valencia|valência|sevilla|sevilha|seville|bilbao|malaga|málaga|zaragoza|saragoça|granada|alicante|murcia|vigo|coruña|corunha|andalucia|andaluzia|andalusia|catalunya|cataluña|catalunha|catalonia|galicia|galiza|euskadi|canarias|canárias|baleares|" +
@@ -92,9 +121,15 @@ function countryNames(): Set<string> {
 }
 /** Words that are never an organisation by themselves: languages, countries, places, months, days, time zones, currencies. */
 export function isPlaceOrCommon(f: string): boolean {
-  return COMMON.has(f) || MONTHS_DAYS.has(f) || TIMEZONES.has(f) || PLACES.has(f) || countryNames().has(f) || LANGUAGE_WORDS.includes(f);
+  return COMMON.has(f) || MONTHS_DAYS.has(f) || TIMEZONES.has(f) || PLACES.has(f) || placesData().has(f) || countryNames().has(f) || LANGUAGE_WORDS.includes(f);
 }
-const ordinary = (f: string) => !escoLoaded() || escoVocabulary().has(f) || FUNCTION_WORDS.has(f) || NEUTRAL_WORDS.has(f) || isPlaceOrCommon(f);
+/** A known organisation name (curated or from the job DB), folded. */
+function isKnownOrg(f: string): boolean {
+  const { multi, single } = knownOrgs();
+  return single.has(f) || multi.includes(f) || BRAND_WORDS.has(f);
+}
+// R6-I1 · brand names are never "ordinary", even when ESCO happens to contain the word.
+const ordinary = (f: string) => !escoLoaded() || ((escoVocabulary().has(f) || FUNCTION_WORDS.has(f) || NEUTRAL_WORDS.has(f) || isPlaceOrCommon(f)) && !BRAND_WORDS.has(f));
 
 /** Organisations named in `text` (as written). */
 /** NFKC etc., and a sentence glued to the next ("notes.I write") split, so it never looks like "Node.js". */
@@ -114,6 +149,8 @@ export function orgMentions(text: string): string[] {
       const w = raw.replace(/[.'-]+$/, "");
       const f = foldText(w).trim();
       if (!single.has(f)) return;
+      // Brand words that are also ordinary words elsewhere ("Atento", "Bolt") never count as the first word of a sentence.
+      if (i === 0 && SOFT_CURATED.has(f)) return;
       // The curated big names (Google, Microsoft…) always count; a name from the job DB that is also an ordinary word only
       // with a capital inside a sentence.
       if (!curated.has(f) && ordinary(f) && (i === 0 || !/^\p{Lu}/u.test(w))) return;
@@ -129,7 +166,7 @@ export function toolMentions(text: string): { token: string[]; phrase: string[] 
   const t = prep(text);
   const token = [...t.matchAll(new RegExp(TECH_SHAPE.source, "gu")), ...t.matchAll(new RegExp(KNOWN_TOOLS.source, "gi"))]
     .map((m) => m[0])
-    .filter((x) => !/^(?:I|A|CV|OK|AI|IA|EU|UK|US|USA|EMEA|LATAM|APAC|CET|CEST|GMT|UTC|WET|WEST|EST|EDT|PST|PDT|BRT|ART|EUR|USD|GBP|BRL|MXN|ARS|COP|CLP|PT|EN|ES|FR|DE|IT|HR|PhD|MBA|BSc|MSc|BA|MA|CEO|CTO|CFO|COO|CMO|VP|PM|Q[1-4]|H[12]|N\/A)$/.test(x));
+    .filter((x) => !/^(?:I|A|CV|OK|AI|IA|EU|UK|US|USA|EMEA|LATAM|APAC|CET|CEST|GMT|UTC|WET|WEST|EST|EDT|PST|PDT|BRT|ART|EUR|USD|GBP|BRL|MXN|ARS|COP|CLP|PT|EN|ES|FR|DE|IT|HR|RH|PhD|MBA|BSc|MSc|BA|MA|CEO|CTO|CFO|COO|CMO|VP|PM|Q[1-4]|H[12]|N\/A)$/.test(x) && !COMMON.has(foldText(x).trim()) && !knownOrgs().single.has(foldText(x).trim()));
   const phrase = wordsIn(foldText(t), [...CURATED_TOOLS, ...escoSkillPhrases()]);
   return { token, phrase };
 }
@@ -158,34 +195,72 @@ function wordSupported(w: string, idx: SourceIndex): boolean {
 
 /** R5-B1 · words that open a sentence or a phrase and are never part of a name ("At Example Labs", "No Hospital de …"). */
 const LEAD_WORDS = new Set(
-  "at|in|on|before|after|since|today|yesterday|now|then|during|from|with|for|by|while|when|as|also|and|but|so|previously|currently|recently|no|na|nos|nas|em|en|el|la|los|las|o|a|os|as|do|da|dos|das|del|al|durante|desde|antes|depois|hoje|ahora|agora|para|com|con|ate|hasta|tambem|tambien|y|e|ou|pero|mas|actualmente|atualmente".split("|"),
+  "at|in|on|before|after|since|today|yesterday|now|then|during|from|with|for|by|while|when|as|also|and|but|so|previously|currently|recently|no|na|nos|nas|em|en|el|la|los|las|o|a|os|as|do|da|dos|das|del|al|durante|desde|antes|depois|hoje|ahora|agora|para|com|con|ate|hasta|tambem|tambien|y|e|ou|pero|mas|actualmente|atualmente|the|my|our".split("|"),
 );
+/** R6-B1 · words that end a name: pronouns and sentence words that follow it ("at Example Labs I review…"). */
+const STOP_WORDS = new Set("i|i'm|im|i've|ive|i'd|id|i'll|we|my|our|he|she|they|it|you|eu|yo|nos|nosotros|nós|ele|ela|ellos|ellas|and|e|y|or|ou|o|but|mas|pero|as|como|where|onde|donde|since|desde|while|enquanto|mientras".split("|"));
+const CONNECTORS = new Set("de|da|do|dos|das|del|la|el|of|the|and|&|y|e|di|du|von|van".split("|"));
+const GENERIC_ORG_WORDS = /^(?:university|universidade|universidad|instituto|institute|escola|escuela|school|college|banco|bank|hospital|clinica|clinic|fundacao|fundacion|foundation|grupo|group|company|companhia|compania|labs?|studio|studios|academy|academia|centro|center|centre)$/;
 const LEGAL = /\s+(?:inc|ltd|llc|plc|sa|s a|lda|sl|gmbh|ag|bv|corp|corporation|company|co|group|holding|holdings)$/u;
 /** Trims the leading words of an organisation match that are common words (R5-B1). */
 function trimLead(span: string): string {
   const words = span.trim().split(/\s+/);
   while (words.length > 1) {
     const f = foldText(words[0]!).trim();
-    if (LEAD_WORDS.has(f) || (ordinary(f) && !/^(?:university|universidade|universidad|instituto|institute|escola|escuela|banco|bank|hospital|fundacao|fundacion|grupo)$/.test(f))) words.shift();
+    if (LEAD_WORDS.has(f) || (ordinary(f) && !GENERIC_ORG_WORDS.test(f))) words.shift();
     else break;
   }
   return words.join(" ");
 }
-/** Supported when the whole name, the name without a legal suffix, or any trailing part of it is in the source. */
+/** R6-B1 · a name stops before a pronoun or a common word once it has started ("Example Labs I review" → "Example Labs"). */
+function cutTail(span: string): string {
+  const words = span.trim().split(/\s+/);
+  const out: string[] = [];
+  for (const w of words) {
+    const f = foldText(w).trim();
+    // A capitalised word right after a connector stays ("Universidade de Coimbra", "Hospital de Santa Maria").
+    const afterConnector = out.length > 0 && CONNECTORS.has(foldText(out[out.length - 1]!).trim()) && /^\p{Lu}/u.test(w);
+    if (out.length && !afterConnector && (STOP_WORDS.has(f) || (!CONNECTORS.has(f) && w !== "&" && ordinary(f) && !GENERIC_ORG_WORDS.test(f) && !isKnownOrg(f)))) break;
+    out.push(w);
+  }
+  while (out.length > 1 && CONNECTORS.has(foldText(out[out.length - 1]!).trim())) out.pop();
+  return out.join(" ");
+}
+const content = (w: string) => !CONNECTORS.has(w) && w !== "&";
+/**
+ * Supported when the whole name, the name without a legal suffix, a leading part, or a trailing part is in the source.
+ * R6-I1 (5) · a part counts only when it has 2+ content words, or 1 distinctive word (not a generic "University",
+ * "Hospital"…), and starts with a content word: "de Coimbra" alone never supports "Universidade de Coimbra".
+ */
 function orgSupported(o: string, idx: SourceIndex): boolean {
-  const words = foldText(o).trim().split(" ");
-  for (let i = 0; i < words.length; i++) {
-    // Whole name, or a trailing part of at least 2 words ("Example Labs" in "Before Example Labs").
-    if (i > 0 && words.length - i < 2) break;
-    const tail = words.slice(i).join(" ");
-    if (idx.fsrc.includes(` ${tail} `) || idx.fsrc.includes(` ${tail.replace(LEGAL, "")} `)) return true;
+  const words = foldText(o).trim().split(" ").filter(Boolean);
+  const has = (part: string[]) => idx.fsrc.includes(` ${part.join(" ")} `) || idx.fsrc.includes(` ${part.join(" ").replace(LEGAL, "")} `);
+  if (has(words)) return true;
+  const distinctive = (part: string[]) => {
+    const c = part.filter(content);
+    return content(part[0]!) && content(part[part.length - 1]!) && (c.length >= 2 || (c.length === 1 && !GENERIC_ORG_WORDS.test(c[0]!) && !isPlaceOrCommon(c[0]!)));
+  };
+  for (let i = 1; i < words.length; i++) {
+    const tail = words.slice(i);
+    if (distinctive(tail) && tail.filter(content).length >= 2 && has(tail)) return true;
+    const head = words.slice(0, words.length - i);
+    if (distinctive(head) && has(head)) return true;
   }
   return false;
 }
-/** Organisations in `text` the source does not name. */
+/** Organisations in `text` the source does not name (known list or organisation-shaped). */
 export function unsupportedOrgs(text: string, source: string, allow: string[] = []): string[] {
   const idx = sourceIndex(source, allow);
-  return orgMentions(text).map(trimLead).filter((o) => !isPlaceOrCommon(foldText(o).trim()) && !orgSupported(o, idx));
+  return orgMentions(text)
+    .map((o) => {
+      const f = foldText(o).trim();
+      // R6-I1 (4) · a known name stays whole ("El Corte Inglés"); a shaped match is trimmed and cut.
+      return isKnownOrg(f) ? o : cutTail(trimLead(o));
+    })
+    .filter((o) => {
+      const f = foldText(o).trim();
+      return (isKnownOrg(f) || !isPlaceOrCommon(f)) && !orgSupported(o, idx);
+    });
 }
 /** Tools and skills in `text` the source does not support (an ESCO skill in another of its languages counts). */
 export function unsupportedTools(text: string, source: string, allow: string[] = []): string[] {
@@ -198,33 +273,61 @@ export function unsupportedTools(text: string, source: string, allow: string[] =
 }
 
 /**
- * R5-I1 (1) · context rule: a capitalised name right after an employment phrase or a short preposition ("worked at",
- * "joined", "trabalhei na", "estive no", "trabajé en", "at/for/with/na/no/em/en/para/con") must be in the source, unless
- * every word of it is common (languages, countries, places, months, days, time zones, ordinary words) or a known tool.
+ * Context rule. HARD after an employment verb ("worked at/for/with", "joined", "previously at", "trabalhei na/no/em/para",
+ * "estive na/no", "colaborei com", "trabajé en/para", "estuve en"); SOFT after a bare short preposition. An article may sit
+ * between ("com a Médis", "con la …", "at the …"). Names that are wholly common (languages, countries, places, months,
+ * days, time zones, tools, ordinary words) are skipped.
  */
-const NAME_TOKEN = "(?:\\p{Lu}|\\d)[\\p{L}\\d&'-]*(?:\\.[\\p{L}\\d]+)*";
-const CONTEXT = new RegExp(`(?:^|[^\\p{L}])(?:worked|work|working|employed|hired|joined|join|interned|consulted|freelanced|trabalhei|trabalho|trabalhava|estive|estou|colaborei|colaboro|estagiei|trabajé|trabaje|trabajo|trabajaba|estuve|colaboré|colabore)?\\s*(?:at|for|with|by|na|no|nos|nas|em|para|com|en|con|joined|previously at|colaborei com|colaboré con|para la|para el|para a|para o)\\s+(${NAME_TOKEN}(?:\\s+(?:&\\s*)?(?:${NAME_TOKEN}|&|Co\\.?)){0,3})`, "gu");
+const NAME_TOKEN = "(?:\\p{Lu}|\\d)[\\p{L}\\d&+'-]*(?:\\.[\\p{L}\\d]+)*";
+const NAME_SPAN = `(${NAME_TOKEN}(?:\\s+(?:&\\s*)?(?:${NAME_TOKEN}|&|Co\\.?|de|da|do|del|of)){0,4})`;
+const ARTICLE = "(?:(?:o|a|os|as|el|la|los|las|the|um|uma|un|una)\\s+)?";
+const EMPLOY_VERB =
+  "(?:worked|work|working|employed|hired|interned|consulted|freelanced|volunteered|joined|join|previously|trabalhei|trabalho|trabalhava|trabalhou|estive|estou|estava|colaborei|colaboro|colaborava|estagiei|trabaj[eé]|trabajo|trabajaba|estuve|estaba|colabor[eé]|colaboro|did (?:support|rating|work|reviews?|deliveries))";
+const EMPLOY_CTX = new RegExp(`(?:^|[^\\p{L}])${EMPLOY_VERB}(?:\\s+\\p{Ll}+){0,3}?\\s+(?:at|for|with|by|in|na|no|nos|nas|em|para|pela|pelo|com|en|con|para)\\s+${ARTICLE}${NAME_SPAN}`, "gu");
+const JOINED = new RegExp(`(?:^|[^\\p{L}])(?:joined|joining|join)\\s+${ARTICLE}${NAME_SPAN}`, "gu");
+const PREP_CTX = new RegExp(`(?:^|[^\\p{L}])(?:at|for|with|by|na|no|nos|nas|em|para|pela|pelo|com|en|con)\\s+${ARTICLE}${NAME_SPAN}`, "gu");
+/** R6-I1 (2) · a name at the start of a sentence followed by an employment verb ("Securitas employed me", "Atento was my employer"). */
+const INITIAL_EMPLOYER = new RegExp(`^${NAME_SPAN}\\s+(?:hired me|employed me|recruited me|contracted me|was my (?:employer|company|client|first job)|contratou-me|me contratou|me contrató|me empleó|foi o meu empregador|fue mi empleador)`, "u");
 const isTool = (f: string) => wordsIn(` ${f} `, CURATED_TOOLS).length > 0 || new RegExp(KNOWN_TOOLS.source, "i").test(f);
 function allCommon(span: string): boolean {
-  return foldText(span).trim().split(" ").every((w) => !w || ordinary(w) || isTool(w) || /^\d+$/.test(w)) || /^[A-Z0-9]{2,5}$/.test(span.trim());
+  if (/^[A-Z0-9]{2,5}$/.test(span.trim())) return true; // acronyms: the tool check handles them
+  return foldText(span).trim().split(" ").every((w) => !w || (ordinary(w) && !isKnownOrg(w)) || CONNECTORS.has(w) || isTool(w) || /^\d+$/.test(w));
 }
-export function contextOrgMentions(text: string): string[] {
+const sentencesOf = (text: string) => prep(text).split(/(?<=[.!?;:])\s+|\n+/);
+function spans(re: RegExp, sentence: string): string[] {
+  const out: string[] = [];
+  for (const m of sentence.matchAll(new RegExp(re.source, re.flags))) {
+    const span = cutTail(m[1]!.replace(/[.,;:'-]+$/, "").trim());
+    if (span && !allCommon(span)) out.push(span);
+  }
+  return out;
+}
+/** Names after an employment verb (HARD). */
+export function employmentOrgMentions(text: string): string[] {
   const out = new Set<string>();
-  for (const sentence of prep(text).split(/(?<=[.!?;:])\s+|\n+/)) {
-    for (const m of sentence.matchAll(CONTEXT)) {
-      const span = m[1]!.replace(/[.,;:'-]+$/, "").trim();
+  for (const sentence of sentencesOf(text)) {
+    for (const s of [...spans(EMPLOY_CTX, sentence), ...spans(JOINED, sentence)]) out.add(s);
+    const m = INITIAL_EMPLOYER.exec(sentence.trim());
+    if (m) {
+      const span = cutTail(m[1]!);
       if (span && !allCommon(span)) out.add(span);
     }
   }
   return [...out];
 }
+/** Names after a bare short preposition (SOFT unless an employment verb is there). */
+export function contextOrgMentions(text: string): string[] {
+  const out = new Set<string>();
+  for (const sentence of sentencesOf(text)) for (const s of spans(PREP_CTX, sentence)) out.add(s);
+  return [...out];
+}
 /**
- * R5-I1 (2) · second net: a capitalised word inside a sentence that is not common (ESCO vocabulary, frequent words,
- * languages, countries, places, months, days, time zones), not an acronym, not a tool, counts as an organisation candidate.
+ * Second net (SOFT): a capitalised word inside a sentence that is not common (ESCO vocabulary minus brands, frequent
+ * words, demonyms, languages, countries, places, months, days, time zones), not an acronym, not a tool.
  */
 export function capitalCandidates(text: string): string[] {
   const out = new Set<string>();
-  for (const sentence of prep(text).split(/(?<=[.!?;:\n])\s+|\n+/)) {
+  for (const sentence of sentencesOf(text)) {
     const words = sentence.match(/[\p{L}\d][\p{L}\d&'’.+-]*/gu) ?? [];
     words.forEach((raw, i) => {
       if (i === 0) return;
@@ -239,49 +342,64 @@ export function capitalCandidates(text: string): string[] {
 }
 /**
  * R5-I3 · generic skills: a 2–3-word phrase whose head is a skill noun ("data pipelines", "stakeholder management", "unit
- * tests", "análise de dados") is a fact: at least one of its other words must be in the source.
+ * tests", "análise de dados") is a fact: its describing word must be in the source.
  */
-const SKILL_HEAD_EN = "management|analysis|analytics|pipeline|pipelines|testing|tests|engineering|development|design|onboarding|modelling|modeling|automation|reporting|forecasting|auditing|optimization|optimisation|strategy|operations";
+const SKILL_HEAD_EN = "management|analysis|analytics|pipeline|pipelines|testing|tests|engineering|development|design|onboarding|modelling|modeling|automation|reporting|forecasting|auditing|optimization|optimisation|strategy|operations|queries";
 const SKILL_HEAD_PT_ES = "gestao|analise|analises|analisis|desenvolvimento|desarrollo|testes|pruebas|automacao|automatizacion|concecao|otimizacao|optimizacion|estrategia|operacoes|operaciones";
-const DETERMINERS = new Set("the|a|an|my|our|their|your|his|her|its|o|a|os|as|um|uma|el|la|los|las|un|una|de|da|do|dos|das|del|and|e|y|of|for|in|with|of the|this|that".split("|"));
+const DETERMINERS = new Set("the|a|an|my|our|their|your|his|her|its|o|a|os|as|um|uma|el|la|los|las|un|una|de|da|do|dos|das|del|and|e|y|of|for|in|with|this|that".split("|"));
 export function skillPhraseMentions(text: string): { phrase: string; modifiers: string[] }[] {
   const f = foldText(prep(text));
   const out: { phrase: string; modifiers: string[] }[] = [];
-  const content = (w: string | undefined) => !!w && w.length >= 3 && !DETERMINERS.has(w) && !FUNCTION_WORDS.has(w) && !NEUTRAL_WORDS.has(w);
-  // EN: "<modifier> <head>", where an -ing head followed by another word is a verb ("testing spreadsheets"), not a skill.
+  const contentWord = (w: string | undefined) => !!w && w.length >= 3 && !DETERMINERS.has(w) && !FUNCTION_WORDS.has(w) && !NEUTRAL_WORDS.has(w);
   for (const m of f.matchAll(new RegExp(` ([a-z][a-z0-9+#-]*) (${SKILL_HEAD_EN})(?= ([a-z0-9]+)|\\s*$| )`, "g"))) {
     const [, mod, head, next] = m;
     if (/ing$/.test(head!) && next && !DETERMINERS.has(next) && !FUNCTION_WORDS.has(next)) continue;
-    if (content(mod)) out.push({ phrase: `${mod} ${head}`, modifiers: [mod!] });
+    if (contentWord(mod)) out.push({ phrase: `${mod} ${head}`, modifiers: [mod!] });
   }
-  // PT/ES: "<head> (de) <modifier>": "gestão de stakeholders", "análisis de churn".
   for (const m of f.matchAll(new RegExp(` (${SKILL_HEAD_PT_ES}) (?:(?:de|da|do|dos|das|del|de la|de los|de las) )?([a-z][a-z0-9+#-]*)`, "g"))) {
-    if (content(m[2])) out.push({ phrase: `${m[1]} ${m[2]}`, modifiers: [m[2]!] });
+    if (contentWord(m[2])) out.push({ phrase: `${m[1]} ${m[2]}`, modifiers: [m[2]!] });
   }
   return out;
 }
 
-/** Messages, letters, CREATE: organisations by list/shape, by context, and capitalised candidates the source lacks. */
+/** HARD organisations (messages, letters, CREATE): known list or shape, and names after an employment verb. */
 export function strictUnsupportedOrgs(text: string, source: string, allow: string[] = []): string[] {
   const idx = sourceIndex(source, allow);
   const out = new Set(unsupportedOrgs(text, source, allow));
-  for (const c of contextOrgMentions(text)) if (!orgSupported(c, idx)) out.add(c);
-  for (const c of capitalCandidates(text)) {
-    const f = foldText(c).trim();
-    if (!idx.fsrc.includes(` ${f} `) && !wordSupported(f, idx)) out.add(c);
-  }
+  for (const c of employmentOrgMentions(text)) if (!orgSupported(c, idx)) out.add(c);
   return [...out];
 }
-/** Messages, letters, CREATE: tools/skills, plus generic skill phrases ("data pipelines") whose other words the source lacks. */
+/** HARD tools/skills (messages, letters, CREATE): dictionary, ESCO, generic skill phrases whose describing word is missing. */
 export function strictUnsupportedSkills(text: string, source: string, allow: string[] = []): string[] {
   const idx = sourceIndex(source, allow);
   const out = new Set(unsupportedTools(text, source, allow));
   for (const sp of skillPhraseMentions(text)) if (!idx.fsrc.includes(` ${sp.phrase} `) && !sp.modifiers.some((w) => wordSupported(w, idx))) out.add(sp.phrase);
   return [...out];
 }
+
+/** A soft flag: accepted, shown to the person for confirmation; never a 422. */
+export type FactFlag = { text: string; reason: "unknown_name" | "unknown_org" };
+/** SOFT (messages, letters, CREATE): names after a bare preposition and capitalised candidates the source lacks. */
+export function softFactFlags(text: string, source: string, allow: string[] = []): FactFlag[] {
+  const idx = sourceIndex(source, allow);
+  const hard = new Set(strictUnsupportedOrgs(text, source, allow).map((x) => foldText(x).trim()));
+  const out = new Map<string, FactFlag>();
+  const add = (t: string, reason: FactFlag["reason"]) => {
+    const f = foldText(t).trim();
+    if (!f || hard.has(f) || [...hard].some((h) => h.includes(f) || f.includes(h)) || out.has(f)) return;
+    out.set(f, { text: t, reason });
+  };
+  for (const c of contextOrgMentions(text)) if (!orgSupported(c, idx)) add(c, "unknown_org");
+  for (const c of capitalCandidates(text)) {
+    const f = foldText(c).trim();
+    if (!idx.fsrc.includes(` ${f} `) && !wordSupported(f, idx)) add(c, "unknown_name");
+  }
+  return [...out.values()];
+}
+
 /**
- * Organisations, tools and skills of `text` that the source does not support. `allow`: names that are always fine.
- * `strict` (messages, letters, CREATE text): also the context rule, the capitalised-word net and generic skill phrases.
+ * HARD facts of `text` that the source does not support. `allow`: names that are always fine. `strict` (messages,
+ * letters, CREATE text): also names after employment verbs and generic skill phrases. The soft ones: softFactFlags.
  */
 export function unsupportedFacts(text: string, source: string, allow: string[] = [], opts: { strict?: boolean } = {}): string[] {
   if (opts.strict) return [...new Set([...strictUnsupportedOrgs(text, source, allow), ...strictUnsupportedSkills(text, source, allow)])];

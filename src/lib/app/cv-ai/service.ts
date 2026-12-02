@@ -248,7 +248,7 @@ export async function storeResult(id: string, raw: unknown, now: Date): Promise<
   // CREATE: the report keeps the questions for real numbers (A5); REVIEW/LANGUAGE: the change list.
   const v = "changes" in checked.result
     ? { cv: checked.cv, result: checked.result, report: { changes: checked.result.changes, notes: checked.result.notes } }
-    : { cv: checked.cv, result: checked.result, report: { changes: [], notes: checked.result.notes, questions: checked.result.questions } };
+    : { cv: checked.cv, result: checked.result, report: { changes: [], notes: checked.result.notes, questions: checked.result.questions, flags: "flags" in checked ? checked.flags : [] } };
 
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
   if (!acc) {

@@ -5,7 +5,7 @@ import { INJECTION_RE, MARKER_RE, MAX_RESULT_BYTES, nameInSource, numbersIn, quo
 import { ASSIST_VERB, LEAD_VERB } from "@/lib/cv/evidence";
 import { countPIIIn, redactPIIIn } from "@/lib/cv/pii";
 import { stem, KNOWN_TOOLS, TECH_SHAPE, CERT_WORDS, DEGREE_WORDS, FLUENCY_WORDS, foldText, hasMixedScript, LANGUAGE_WORDS, LEADERSHIP_WORDS, normalizeFacts, NUMBER_WORDS, PRAISE_WORDS, QUANTITY_PHRASES, SENIORITY_WORDS, wordsIn } from "./create-facts";
-import { strictUnsupportedOrgs, strictUnsupportedSkills } from "./fact-mentions";
+import { softFactFlags, strictUnsupportedOrgs, strictUnsupportedSkills, type FactFlag } from "./fact-mentions";
 import { CV_DOC_LOCALES, type CvDoc, type CvDocLocale } from "@/lib/cv/render";
 
 /**
@@ -270,7 +270,8 @@ export const runnerCvCreateResultSchema = z.object({
   injectionSuspected: z.boolean(),
 });
 export type CvCreateResult = z.infer<typeof runnerCvCreateResultSchema>;
-export type CvCreateValidation = { ok: true; cv: CvDoc; result: CvCreateResult } | { ok: false; issues: CvAiIssue[]; injection: boolean };
+/** `flags` (round 6): SOFT facts the person should confirm (never a rejection). */
+export type CvCreateValidation = { ok: true; cv: CvDoc; result: CvCreateResult; flags: FactFlag[] } | { ok: false; issues: CvAiIssue[]; injection: boolean };
 
 /**
  * B1 · what the model gets: the person's ANSWERS only. Guided text: the section and the answer (the question wording never
@@ -419,7 +420,8 @@ export function validateCvCreate(raw: unknown, base: CvDoc, input: CreateAnswers
   const placeholders = [...outText.matchAll(new RegExp(PLACEHOLDER_RE.source, "gi"))].map((m) => m[0]);
   if (placeholders.some((p) => !src.includes(p)) || (outText.match(MARKER_RE) ?? []).length) issues.add("placeholder");
   if (!cv.experience.length && !cv.summary.trim()) issues.add("missing_text");
-  return issues.size ? fail() : { ok: true, cv: original, result: r };
+  // Round 6 (Lead: hard vs soft) · unknown capitalised names and names after a bare preposition are SOFT flags.
+  return issues.size ? fail() : { ok: true, cv: original, result: r, flags: softFactFlags(proseWithTitles, src) };
 }
 
 function deepMapStrings<T>(v: T, f: (s: string) => string): T {

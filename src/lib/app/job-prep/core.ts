@@ -4,7 +4,7 @@ import type { CvDoc } from "@/lib/cv/render";
 import { CHANGES_MAX, cvChangeSchema, KNOWN_TOOLS, TECH_SHAPE, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
 import { CURATED_TOOLS, foldText, LEADERSHIP_WORDS, normalizeFacts, PRAISE_WORDS, wordsIn } from "@/lib/app/cv-ai/create-facts";
 import { stringsIn } from "@/lib/cv/pii";
-import { unsupportedFacts } from "@/lib/app/cv-ai/fact-mentions";
+import { softFactFlags, unsupportedFacts, type FactFlag } from "@/lib/app/cv-ai/fact-mentions";
 
 /**
  * "Prepare CV and message with AI" for one role (audit 2026-11-25, step 4). Pure: allowance, the answer contract and the blocking
@@ -160,7 +160,7 @@ export function unknownNames(message: string, known: string, allow: string[] = [
   return unsupportedFacts(message, known, allow, { strict: true });
 }
 export type JobPrepValidation =
-  | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[] }
+  | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[]; flags: FactFlag[] }
   | { ok: false; issues: JobPrepIssue[]; injection: boolean };
 
 const URL_RE = /https?:\/\/\S+|www\.\S+/i;
@@ -209,7 +209,7 @@ export function validateJobPrep(
     if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
     if (unknownNames(message, knownForNames, opts.allowNames).length) issues.add("message_new_name");
     if (issues.size) return { ok: false, issues: [...issues], injection: false };
-    return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [] };
+    return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [], flags: softFactFlags(message, knownForNames, opts.allowNames) };
   }
   // A2 + Lead (fix round 1): bullets may be reworded, reordered or left out, never added; no role that had bullets ends with none.
   if (out.bullets.length !== source.experience.length || out.bullets.some((b, i) => (b.length === 0 && (source.experience[i]?.bullets.length ?? 0) > 0) || b.length > (source.experience[i]?.bullets.length ?? 0))) {
@@ -249,7 +249,9 @@ export function validateJobPrep(
   if (unknownNames(message, knownForNames, opts.allowNames).length) issues.add("message_new_name");
   if (issues.size) return { ok: false, issues: [...issues], injection: false };
   // The check ran on the source + facts; the stored CV keeps the real source fields (links included).
-  return { ok: true, cv: review.ok ? { ...review.cv, links: source.links } : cv, message, notes: out.notes, gaps, changes };
+  // Round 6 · SOFT flags (accepted; the person confirms them): unknown names in the message and the change reasons.
+  const flags = softFactFlags([message, ...changes.map((c) => c.why)].join("\n"), knownForNames, opts.allowNames);
+  return { ok: true, cv: review.ok ? { ...review.cv, links: source.links } : cv, message, notes: out.notes, gaps, changes, flags };
 }
 
 /** Rules the executor (Claude routine today, API worker later) follows. The server checks the blocking ones again. */

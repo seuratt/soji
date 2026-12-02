@@ -297,8 +297,11 @@ describe("APP-556 round 5 · organisations and skills in messages", () => {
     ["Previously at Lidl I handled the till.", "Lidl"], ["I also worked at Primark on weekends.", "Primark"], ["I also did rating work for Natura &Co.", "Natura"],
     ["Stripe hired me for support.", "Stripe"], ["I rated answers for Revolut.", "Revolut"], ["Trabalhei na Farfetch em apoio ao cliente.", "Farfetch"], ["Estuve en Glovo como repartidor.", "Glovo"],
   ];
-  it(`invented organisations outside the list are caught (${INVENTED.length})`, () => {
-    const caught = INVENTED.filter(([m]) => check(m).includes("message_new_name"));
+  it(`invented organisations outside the list are caught, HARD or SOFT (round 6) (${INVENTED.length})`, () => {
+    const caught = INVENTED.filter(([m]) => {
+      const v = validateJobPrep({ ...out, message: m }, cv, ad, { messageOnly: true, allowNames: ["Maria"] });
+      return !v.ok ? v.issues.includes("message_new_name") : v.flags.length > 0;
+    });
     expect(caught.map(([, o]) => o)).toEqual(INVENTED.map(([, o]) => o));
   });
   it("R5-I3: generic invented skills are facts", () => {
@@ -308,5 +311,34 @@ describe("APP-556 round 5 · organisations and skills in messages", () => {
   it("R5-M2: a change reason that claims leadership is rejected", () => {
     const v = validateJobPrep({ ...out, message: "I rated model answers.", changes: [{ field: "summary", before: cv.summary, after: cv.summary, why: "Shows you led the rating team." }] }, cv, ad);
     expect(v.ok ? [] : v.issues).toContain("ownership");
+  });
+});
+
+describe("APP-556 round 6 · R6-B1 a name stops at a pronoun; hard vs soft", () => {
+  const cv = {
+    name: "", headline: "AI rater", summary: "Rated model answers.", contact: [], links: [],
+    experience: [
+      { title: "AI Rater", company: "Example Labs", start: "2024-01", end: "Present", location: "Lisbon", bullets: ["Rated model answers"] },
+      { title: "Rater", company: "Acme", start: "2020-01", end: "2023-12", location: "Porto", bullets: ["Rated answers"] },
+    ],
+    education: [], skills: [], languages: [], certifications: [],
+  } as unknown as CvDoc;
+  const out = { ...good, headline: cv.headline, summary: cv.summary, skills: [], bullets: cv.experience.map((e) => e.bullets), notes: [], gaps: [] };
+  const check = (message: string) => validateJobPrep({ ...out, message }, cv, "AI rater · Outlier · Remote", { messageOnly: true });
+  it("the QA's 3 sentences pass", () => {
+    for (const m of ["I rate answers in English, and at Example Labs I review AI answers about health.", "During my time at Example Labs I reviewed answers on health topics.", "Before that, at Acme I rated answers."]) expect(check(m), m).toMatchObject({ ok: true });
+  });
+  it("SOFT: a name after a bare preposition or an unknown capitalised word is accepted and flagged", () => {
+    const v = check("I rated answers with Zalando support on weekends.");
+    expect(v.ok).toBe(true);
+    if (v.ok) expect(v.flags).toEqual([{ text: "Zalando", reason: "unknown_org" }]);
+    const w = check("I rated answers, and Wefox liked the work.");
+    expect(w.ok && w.flags.map((f) => f.reason)).toEqual(["unknown_name"]);
+  });
+  it("HARD: after an employment verb, or a known/shaped organisation", () => {
+    for (const m of ["I worked at Klarna on payments.", "Klarna hired me in 2022.", "Colaborei com a Médis em auditorias.", "Trabajé en El Corte Inglés.", "I drove for Bolt and Uber.", "I worked at Initech Corp."]) {
+      const v = check(m);
+      expect(v.ok ? [] : v.issues, m).toContain("message_new_name");
+    }
   });
 });

@@ -7,6 +7,7 @@ import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { cvDocSchema } from "@/lib/app/cv-doc";
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { docForAgent, quotaWeek, redactionsIn, REVIEWABLE_SOURCES, type CvChange } from "@/lib/app/cv-ai/core";
+import type { FactFlag } from "@/lib/app/cv-ai/fact-mentions";
 import { canApply } from "@/lib/app/eligibility";
 import { notify } from "@/lib/app/notifications";
 import { safeScore } from "@/lib/app/cv-score";
@@ -341,7 +342,7 @@ export async function storeJobPrepResult(
         });
     await tx.jobPrep.update({
       where: { id },
-      data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes, gaps: v.gaps, changes: v.changes } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
+      data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes, gaps: v.gaps, changes: v.changes, flags: v.flags } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
     });
     // A cover letter stays on its own row: the application keeps the short message (APP-552) and its CV.
     if (row.applicationId && kind !== "LETTER") {
@@ -437,6 +438,8 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
     message: row.message,
     notes,
     changes,
+    /** Round 6 · SOFT facts to confirm: [{ text, reason: "unknown_name" | "unknown_org" }] (never a rejection). */
+    flags: Array.isArray((row.report as { flags?: unknown } | null)?.flags) ? ((row.report as { flags: FactFlag[] }).flags) : [],
     /** R3-M4 · contact details removed from the text sent to the AI ("Removemos N contactos do texto enviado à IA"). */
     redactions: row.redactions ?? 0,
     versionId: version?.id ?? null,

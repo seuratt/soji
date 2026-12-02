@@ -32,6 +32,8 @@ import { discardAiVersion, requestCvAi, type CvAiActionError } from "@/app/actio
 import type { CV_COPY } from "@/lib/app/copy-cv";
 import type { DocScore } from "@/lib/app/cv-score";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
+import { AiCostDialog, CreateCvSheet, CreatedReady, CreatingBanner, CvAiReview, CvStartChoices, type CreatePrefill } from "./cv-ai-parts";
+import { AI_UI_COPY, costLine } from "@/lib/app/copy-ai-ui";
 
 type C = (typeof CV_COPY)["en"];
 type V = (typeof CV_V2_COPY)["en"];
@@ -52,6 +54,10 @@ export type CvListProps = {
   /** Name and e-mail printed at the top of the CV (preview, text, PDF). */
   contact: { name?: string; email?: string };
   c: C;
+  /** APP-558 (A5): "Carregar CV" opens the page's upload (Perfil › Importar do CV). */
+  onUpload?: () => void;
+  /** APP-558 (A5): what "Criar o meu CV" starts with (from the profile and the wizard). */
+  createPrefill?: CreatePrefill | null;
 };
 
 const asTemplate = (t: string): CvTemplate => ((CV_TEMPLATES as readonly string[]).includes(t) ? (t as CvTemplate) : "classic");
@@ -170,6 +176,25 @@ export function CvList(props: CvListProps) {
   const [translating, setTranslating] = React.useState<VersionRow | null>(null);
   const [consentFor, setConsentFor] = React.useState<{ id: string; kind: "REVIEW" | "LANGUAGE"; target?: string } | null>(null);
   const removed = React.useRef<string | null>(null);
+  // APP-558 · AI UI: "Criar o meu CV", the cost said before "Melhorar", the pool line.
+  const ui = AI_UI_COPY[p.locale];
+  const [createOpen, setCreateOpen] = React.useState(false);
+  const [improving, setImproving] = React.useState<VersionRow | null>(null);
+  const pool = { left: p.ai.quotaLeft, limit: p.ai.quotaLimit, trial: false };
+  const cost = costLine(ui.cost, pool, !!p.ai.paused);
+  const usable = p.ai.can && p.ai.enabled && p.ai.quotaLeft > 0 && !p.ai.paused;
+  // From the Candidatar dialog without a CV: `?cv-start=create|upload` opens the matching way in (once).
+  const onUpload = props.onUpload;
+  React.useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const start = q.get("cv-start");
+    if (!start) return;
+    q.delete("cv-start");
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${q.size ? `?${q}` : ""}${window.location.hash}`);
+    const id = window.setTimeout(() => (start === "create" ? setCreateOpen(true) : start === "upload" ? onUpload?.() : undefined), 0);
+    return () => window.clearTimeout(id);
+  }, [onUpload]);
+  const newestCreated = p.rows.find((r) => r.createdFresh) ?? null;
 
   const langName = React.useMemo(() => {
     const names = new Intl.DisplayNames([intlLocale(p.locale)], { type: "language" });
@@ -242,16 +267,16 @@ export function CvList(props: CvListProps) {
     <Section id="cvs" title={t.title} meta={quota} action={p.rows.length ? newButton : undefined}>
       {!p.canEdit && <p className="v2-caption mb-2.5 text-v2-fg-2">{c.readOnly}</p>}
       {p.canEdit && p.ai.trialBlocked && p.rows.length > 0 && <p className="v2-caption mb-2.5 text-v2-fg-2">{c.ai.trialBanner}</p>}
+      {p.ai.creating && <CreatingBanner ui={ui} state={p.ai.creating} paused={!!p.ai.paused} onRetry={() => setCreateOpen(true)} />}
+      {newestCreated && p.canEdit && <CreatedReady ui={ui} onOpen={() => openEditor(newestCreated)} />}
       {p.rows.length === 0 ? (
-        <List>
-          <EmptyState
-            illustration="prep"
-            headingLevel={3}
-            title={t.empty.title}
-            body={t.empty.body}
-            primary={p.canEdit ? { label: t.empty.action, icon: <Plus aria-hidden />, onClick: () => setCreating(true) } : undefined}
-          />
-        </List>
+        p.canEdit && !p.ai.creating ? (
+          <CvStartChoices ui={ui} canEdit={p.canEdit} onUpload={() => props.onUpload?.()} onCreate={() => setCreateOpen(true)} />
+        ) : (
+          <List>
+            <EmptyState illustration="prep" headingLevel={3} title={t.empty.title} body={t.empty.body} />
+          </List>
+        )
       ) : (
         <List>
           {p.rows.map((v) => (
@@ -270,7 +295,7 @@ export function CvList(props: CvListProps) {
               narrow={narrow}
               onOpen={() => (p.canEdit ? openEditor(v) : setAnalysing(v))}
               onEdit={() => openEditor(v)}
-              onImprove={() => tryAi(v, () => askAi(v.id, "REVIEW"))}
+              onImprove={() => tryAi(v, () => setImproving(v))}
               onTranslate={() => tryAi(v, () => setTranslating(v))}
               onChanges={() => setChanges(v)}
               onAnalyse={() => setAnalysing(v)}
@@ -409,7 +434,44 @@ export function CvList(props: CvListProps) {
           setPicking(null);
         }}
       />
+      <AiCostDialog
+        open={improving !== null}
+        onOpenChange={(o) => {
+          if (o || !improving) return;
+          refocus(improving.id);
+          setImproving(null);
+        }}
+        title={ui.cv.improve.title}
+        description={improving?.label}
+        body={ui.cv.improve.body}
+        cost={cost}
+        confirmLabel={ui.cv.improve.ok}
+        cancelLabel={ui.confirm.cancel}
+        disabledReason={usable ? undefined : p.ai.paused ? ui.cost.paused : ui.cost.none}
+        onConfirm={() => {
+          const v = improving;
+          setImproving(null);
+          if (v) {
+            refocus(v.id);
+            askAi(v.id, "REVIEW");
+          }
+        }}
+      />
+      {p.canEdit && (
+        <CreateCvSheet
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          ui={ui}
+          c={c}
+          prefill={props.createPrefill}
+          cost={cost}
+          usable={usable}
+          paused={!!p.ai.paused}
+          consented={p.ai.consented}
+        />
+      )}
       <TranslateDialog
+        cost={cost}
         v={translating}
         onOpenChange={(o) => {
           if (o || !translating) return;
@@ -447,6 +509,10 @@ export function CvList(props: CvListProps) {
         c={c}
         t={t}
         canEdit={p.canEdit}
+        ui={ui}
+        cost={cost}
+        usable={usable}
+        paused={!!p.ai.paused}
         onEdit={() => {
           const v = changes;
           setChanges(null);
@@ -588,7 +654,7 @@ function CvRow({
                 </MenuItem>
               </>
             )}
-            {isAiSource(v.source) && v.report && (
+            {((isAiSource(v.source) && v.report) || v.review || (v.questions?.length ?? 0) > 0) && (
               <MenuItem icon={<ScrollText />} onSelect={onChanges}>
                 {t.menu.changes}
               </MenuItem>
@@ -706,7 +772,9 @@ function TranslateDialog({
   t,
   langName,
   onPick,
+  cost,
 }: {
+  cost: string;
   v: VersionRow | null;
   onOpenChange: (o: boolean) => void;
   c: C;
@@ -731,6 +799,8 @@ function TranslateDialog({
         <Field label={t.translate.field} hint={c.ai.languagesNote}>
           <Select value={lang} onValueChange={setLang} options={options} placeholder={c.ai.translateTo} />
         </Field>
+        {/* APP-558 (A9): the cost in the shared pool, before it runs. */}
+        <p className="v2-meta num">{cost}</p>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {c.ai.consent.cancel}
@@ -888,6 +958,10 @@ function ChangesSheet({
   c,
   t,
   canEdit,
+  ui,
+  cost,
+  usable,
+  paused,
   onEdit,
   onDiscard,
 }: {
@@ -896,6 +970,10 @@ function ChangesSheet({
   c: C;
   t: V;
   canEdit: boolean;
+  ui: (typeof AI_UI_COPY)["en"];
+  cost: string;
+  usable: boolean;
+  paused: boolean;
   onEdit: () => void;
   onDiscard: () => void;
 }) {
@@ -910,13 +988,15 @@ function ChangesSheet({
         </SheetHeader>
         <SheetBody>
           <div className="flex flex-col gap-6">
-            {v && v.score !== null && v.parentScore !== null && (
+            {/* APP-558 (A6): per-change accept/decline + questions for real numbers (AI review / created CV). */}
+            {v && (v.review || (v.questions?.length ?? 0) > 0) ? <CvAiReview key={v.id} v={v} ui={ui} cost={cost} usable={usable} paused={paused} canEdit={canEdit} /> : null}
+            {v && !v.review && v.score !== null && v.parentScore !== null && (
               <p className="v2-label num">
                 {c.score.label}: {fill(c.score.delta, { from: v.parentScore, to: v.score })}
               </p>
             )}
             <p className="v2-meta">{c.ai.notice}</p>
-            {list.length === 0 ? (
+            {v?.review || (v?.questions?.length ?? 0) > 0 ? null : list.length === 0 ? (
               <p className="v2-body text-v2-fg-2">{c.ai.changes.empty}</p>
             ) : (
               <ul className="flex flex-col gap-5">

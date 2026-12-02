@@ -20,6 +20,11 @@ import type { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { JobDetail } from "@/lib/app/job-detail";
 import type { JobPrepState } from "./use-job-prep";
+import { AI_UI_COPY, costLine } from "@/lib/app/copy-ai-ui";
+import { appLocale } from "@/lib/app/copy";
+import { CV_DOC_LOCALES } from "@/lib/cv/cv-options";
+import { intlLocale } from "@/lib/app/money";
+import { LetterBlock, MessageEditor, PrepCvReview } from "./apply-review-ai";
 
 type T = (typeof APPLY_V2_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -51,6 +56,8 @@ export type ApplyDialogProps = {
   profileHref: string;
   /** Definições › IA nas candidaturas (withdraw the consent). */
   consentHref: string;
+  /** APP-558 (A5): Perfil › CVs, opening the upload or the guided "Criar o meu CV". */
+  cvStartHref: { upload: string; create: string };
   /** The free plan's locked AI option: opens the trial dialog, or goes to the plan page. */
   onUpgrade: () => void;
   /** A preparation was requested: the panel reloads its state (and polls). */
@@ -75,7 +82,7 @@ export function ApplyDialog(props: ApplyDialogProps) {
   const { open, onOpenChange, startAt, t, prep, ai } = props;
   const prepRow = prep?.prep ?? null;
   const [step, setStep] = React.useState<ApplyStep>(startAt);
-  const [choice, setChoice] = React.useState<"ai" | "existing">(aiUsable(ai) ? "ai" : "existing");
+  const [choice, setChoice] = React.useState<"ai" | "existing">(aiUsable(ai) && prep?.hasCv !== false ? "ai" : "existing");
   const [cvKey, setCvKey] = React.useState<string>(props.cvs[0]?.key ?? "");
   const [withMessage, setWithMessage] = React.useState(false);
   // The review shows the AI's work, or the CV picked in the list ("Escolher outro CV" from a ready preparation, QA M12).
@@ -132,13 +139,18 @@ export function ApplyDialog(props: ApplyDialogProps) {
             }}
           />
         )}
-        {shown === "progress" && <ProgressStep t={t} status={status} messageOnly={prepRow?.kind === "MESSAGE"} onClose={() => onOpenChange(false)} />}
+        {shown === "progress" && <ProgressStep t={t} status={status} messageOnly={prepRow?.kind === "MESSAGE"} paused={!!prep?.paused} pausedText={AI_UI_COPY[appLocale(props.locale)].cost.paused} onClose={() => onOpenChange(false)} />}
         {shown === "review" && (
           <ReviewStep
             {...props}
             prepRow={usingPrep ? prepRow : null}
             picked={usingPrep ? null : picked}
             emailFirst={emailMode}
+            onRegenerated={() => {
+              setSource("prep");
+              setStep("progress");
+              props.onRequested();
+            }}
             onBack={() => {
               setEmailMode(false);
               setSource("picked");
@@ -217,14 +229,40 @@ function ChooseStep(
   const [version, setVersion] = React.useState(sources[0]?.id ?? p.prep?.versions[0]?.id ?? "");
   const [note, setNote] = React.useState("");
   const [consent, setConsent] = React.useState(false);
+  // APP-557 (A7): always ask the language; the ad's language comes preselected ("Língua do anúncio").
+  const ui = AI_UI_COPY[appLocale(p.locale)];
+  const adLang = p.detail?.adLanguage ?? null;
+  const [language, setLanguage] = React.useState<string>(adLang ?? appLocale(p.locale));
+  const langNames = React.useMemo(() => new Intl.DisplayNames([intlLocale(p.locale)], { type: "language" }), [p.locale]);
+  const langLabel = (code: string) => {
+    const n = langNames.of(code) ?? code;
+    return n.charAt(0).toLocaleUpperCase(intlLocale(p.locale)) + n.slice(1);
+  };
+  // APP-558 (A5): no CV at all → AI preparations wait for one, with the two ways to get it.
+  const noCv = !!p.prep && p.prep.hasCv === false;
+  const trialUsed = ai === "quota" && !!p.prep?.usage.trial;
   const [pending, start] = React.useTransition();
   const questionId = React.useId();
   const msgReasonId = React.useId();
   const record = useRecord(p);
 
   const lockedReason =
-    ai === "trial" ? t.choose.lockedTrial : ai === "pro" ? t.choose.lockedPro : ai === "no" ? prepCopy.notEligible : ai === "quota" ? (p.prep?.usage.trial ? prepCopy.noneTrial : prepCopy.none).replace("{limit}", String(p.prep?.usage.limit ?? 10)) : undefined;
-  const aiDesc = [t.choose.aiDesc, aiUsable(ai) && !ready ? p.quotaText : ""].filter(Boolean).join(" ");
+    ai === "trial"
+      ? t.choose.lockedTrial
+      : ai === "pro"
+        ? t.choose.lockedPro
+        : ai === "no"
+          ? prepCopy.notEligible
+          : trialUsed
+            ? ui.trial.used
+            : ai === "quota"
+              ? prepCopy.none.replace("{limit}", String(p.prep?.usage.limit ?? 10))
+              : aiUsable(ai) && noCv
+                ? ui.noCv.title
+                : undefined;
+  // APP-559 (A8): the free week shows "1 preparação incluída no teste" while it is unused; otherwise the shared pool.
+  const pool = p.prep?.usage.trial ? (p.prep.usage.left > 0 ? ui.trial.included : "") : p.quotaText;
+  const aiDesc = [t.choose.aiDesc, aiUsable(ai) && !ready && !noCv ? pool : ""].filter(Boolean).join(" ");
   const options = [
     ...(ai === "off" && !ready
       ? []
@@ -244,7 +282,7 @@ function ChooseStep(
   ];
 
   // The AI message needs a CV made in the App; one preparation per role (a ready or running one is reused, never doubled).
-  const msgBlocked = !aiUsable(ai) ? lockedReason : prepRow && prepRow.status !== "FAILED" ? t.existing.aiMessageTaken : picked?.kind === "file" ? t.existing.aiMessageFile : undefined;
+  const msgBlocked = !aiUsable(ai) || noCv ? lockedReason : prepRow && prepRow.status !== "FAILED" ? t.existing.aiMessageTaken : picked?.kind === "file" ? t.existing.aiMessageFile : undefined;
   const consented = !!p.prep?.consented;
   const needsConsent = !ready && (choice === "ai" || (p.withMessage && !msgBlocked));
   const consentOk = consented || consent;
@@ -252,7 +290,7 @@ function ChooseStep(
   const request = (kind: "FULL" | "MESSAGE") =>
     start(async () => {
       const versionId = kind === "MESSAGE" ? (picked?.id ?? null) : version || null;
-      const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consent: consentOk, kind }).catch(() => null);
+      const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consent: consentOk, kind, language }).catch(() => null);
       if (r?.ok) p.onRequested();
       else toast.error(r ? prepCopy.errors[r.error] : t.error);
     });
@@ -268,10 +306,29 @@ function ChooseStep(
         {t.choose.question}
       </p>
       <ChoiceList type="single" labelledBy={questionId} label={t.choose.question} options={options} value={choice} onChange={(v) => p.setChoice(v as "ai" | "existing")} />
-      {(ai === "trial" || ai === "pro") && (
+      {(ai === "trial" || ai === "pro" || trialUsed) && (
         <Button variant="link" className="self-start" onClick={p.onUpgrade}>
-          <Sparkles aria-hidden /> {ai === "trial" ? t.choose.trialCta : t.choose.proCta}
+          <Sparkles aria-hidden /> {ai === "trial" ? t.choose.trialCta : trialUsed ? ui.trial.cta : t.choose.proCta}
         </Button>
+      )}
+      {aiUsable(ai) && noCv && !ready && (
+        <div className="v2-ai-cost" role="group" aria-label={ui.noCv.title}>
+          <p className="v2-label">{ui.noCv.title}</p>
+          <p className="v2-body">{ui.noCv.body}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" asChild>
+              <Link href={p.cvStartHref.create}>{ui.noCv.create}</Link>
+            </Button>
+            <Button size="sm" variant="secondary" asChild>
+              <Link href={p.cvStartHref.upload}>{ui.noCv.upload}</Link>
+            </Button>
+          </div>
+        </div>
+      )}
+      {p.prep?.paused && aiUsable(ai) && !ready && (
+        <p className="v2-meta" role="status">
+          {ui.cost.paused}
+        </p>
       )}
       {choice === "ai" && ai === "retry" && !ready && (
         <p className="v2-meta" role="status">
@@ -280,8 +337,14 @@ function ChooseStep(
       )}
       {choice === "ai" && ai === "check" && !ready && <p className="v2-meta">{t.choose.check}</p>}
 
+      {(choice === "ai" ? !ready && !noCv : p.withMessage && !msgBlocked) && (
+        <Field label={ui.language.label} hint={adLang ? (language === adLang ? ui.language.hint : `${ui.language.hint}: ${langLabel(adLang)}`) : undefined}>
+          <Select value={language} onValueChange={setLanguage} options={CV_DOC_LOCALES.map((code) => ({ value: code, label: langLabel(code) }))} />
+        </Field>
+      )}
       {choice === "ai" ? (
-        !ready && (
+        !ready &&
+        !noCv && (
           <>
             <Field label={prepCopy.dialog.cv}>
               {sources.length ? (
@@ -309,7 +372,13 @@ function ChooseStep(
           ready ? (
             <Button onClick={p.onReviewPrep}>{t.choose.next}</Button>
           ) : (
-            <Button loading={pending} loadingLabel={prepCopy.queued} disabledReason={consentOk ? undefined : prepCopy.dialog.consentNeeded} reasonPlacement="tooltip" onClick={() => request("FULL")}>
+            <Button
+              loading={pending}
+              loadingLabel={prepCopy.queued}
+              disabledReason={!aiUsable(ai) || noCv ? lockedReason : consentOk ? undefined : prepCopy.dialog.consentNeeded}
+              reasonPlacement="tooltip"
+              onClick={() => request("FULL")}
+            >
               <Sparkles aria-hidden /> {prepCopy.dialog.submit}
             </Button>
           )
@@ -397,7 +466,7 @@ function ExistingList(p: ApplyDialogProps & { cvKey: string; setCvKey: (k: strin
 }
 
 /** The queue's real states, as steps (role=status announces each change). No fake bar. */
-function ProgressStep({ t, status, messageOnly, onClose }: { t: T; status: string | null | undefined; messageOnly: boolean; onClose: () => void }) {
+function ProgressStep({ t, status, messageOnly, paused, pausedText, onClose }: { t: T; status: string | null | undefined; messageOnly: boolean; paused: boolean; pausedText: string; onClose: () => void }) {
   const s = prepSteps(status);
   const word: Record<StepState, string> = { done: t.progress.done, active: t.progress.active, todo: t.progress.todo };
   const rows: [keyof typeof s, string][] = [
@@ -424,6 +493,12 @@ function ProgressStep({ t, status, messageOnly, onClose }: { t: T; status: strin
       <p className="sr-only" role="status">
         {now ? `${now[1]} · ${word.active}` : t.progress.ready}
       </p>
+      {/* APP-559: the monthly cap holds the queue; the server's own words, nothing is spent. */}
+      {paused && status === "QUEUED" ? (
+        <p className="v2-meta" role="status">
+          {pausedText}
+        </p>
+      ) : null}
       <p className="v2-meta">{t.progress.note}</p>
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
@@ -436,11 +511,15 @@ function ProgressStep({ t, status, messageOnly, onClose }: { t: T; status: strin
 
 type PrepRow = NonNullable<NonNullable<JobPrepState>["prep"]>;
 
-function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvChoice | null; emailFirst: boolean; onBack: () => void }) {
+function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvChoice | null; emailFirst: boolean; onBack: () => void; onRegenerated: () => void }) {
   const { t, prepCopy, prepRow, picked, detail } = p;
+  const ui = AI_UI_COPY[appLocale(p.locale)];
   const [tab, setTab] = React.useState<"message" | "cv">("message");
   const record = useRecord(p);
-  const message = prepRow?.message ?? "";
+  // APP-557 (A4): the message is editable; what the person copies, mails or keeps is their edited text.
+  const [edited, setEdited] = React.useState<string | null>(null);
+  const message = edited ?? prepRow?.message ?? "";
+  const cost = costLine(ui.cost, p.prep?.usage, !!p.prep?.paused);
   // The CV the person applies with: the one the AI made, their own (message only), or the one they picked.
   const versionId = prepRow ? (prepRow.kind === "MESSAGE" ? prepRow.sourceVersionId : prepRow.versionId) : picked?.kind === "version" ? picked.id : null;
   const cvKey = versionId ? `v:${versionId}` : picked?.kind === "file" ? "file" : null;
@@ -473,11 +552,14 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
           ]}
         />
       )}
-      {message && (tab === "message" || showTabs) ? (
+      {prepRow && message && tab === "message" ? (
+        <MessageEditor prepId={prepRow.id} value={message} onChange={setEdited} ui={ui} label={ui.message.title} max={1500} />
+      ) : message && (tab === "message" || showTabs) ? (
         <pre className="v2-prose max-h-64 overflow-y-auto rounded-v2-md bg-v2-surface-2 p-4 font-sans whitespace-pre-wrap text-v2-fg" tabIndex={0}>
           {text}
         </pre>
       ) : null}
+      {prepRow && showTabs && tab === "cv" && <PrepCvReview prep={prepRow} ui={ui} cost={cost} usage={p.prep?.usage ?? null} paused={!!p.prep?.paused} jobRef={p.job.slug} onRegenerated={p.onRegenerated} errors={prepCopy.errors} />}
       {(!showTabs || tab === "cv") && cvLabel && <p className="v2-body">{t.review.using.replace("{cv}", cvLabel)}</p>}
       <div className="flex flex-wrap gap-2">
         {message && tab === "message" && (
@@ -508,6 +590,19 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
           </Button>
         )}
       </div>
+      {prepRow && tab === "message" && (
+        <LetterBlock
+          jobRef={p.job.slug}
+          versionId={prepRow.kind === "MESSAGE" ? prepRow.sourceVersionId : (prepRow.versionId ?? prepRow.sourceVersionId)}
+          language={prepRow.language}
+          letter={p.prep?.letter ?? null}
+          ui={ui}
+          cost={cost}
+          usable={(p.prep?.usage.left ?? 0) > 0 && !p.prep?.paused}
+          onRequested={p.onRequested}
+          errors={prepCopy.errors}
+        />
+      )}
 
       {showEmail && mail ? (
         <div className="flex flex-col gap-2">

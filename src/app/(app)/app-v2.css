@@ -3284,3 +3284,18 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-fpay { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; }
 .soji-app[data-ui="v2"] .v2-fpay > * { flex: 1 1 140px; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-finvite { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 4px; color: var(--v2-fg-2); font-size: 14px; line-height: 20px; }
+
+/* APP-557/558 · AI UI: change list (accept/decline), gap cards, cost confirmation, create-CV steps. */
+.soji-app[data-ui="v2"] .v2-ai-change { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--v2-border); border-radius: var(--v2-r-md); background: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-ai-change[data-declined] { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-ai-change-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-ai-change-body { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 640px) { .soji-app[data-ui="v2"] .v2-ai-change-body { grid-template-columns: 1fr 1fr; } }
+.soji-app[data-ui="v2"] .v2-ai-change-body > div { min-width: 0; overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-ai-change-lines { display: flex; flex-direction: column; gap: 4px; padding-left: 18px; list-style: disc; }
+.soji-app[data-ui="v2"] .v2-gap-card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; border: 1px solid var(--v2-border); border-radius: var(--v2-r-md); background: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-gap-card .v2-field { align-self: stretch; }
+.soji-app[data-ui="v2"] .v2-ai-cost { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--v2-border-strong, var(--v2-border)); border-radius: var(--v2-r-md); background: var(--v2-brand-soft); outline: none; }
+.soji-app[data-ui="v2"] .v2-ai-cost:focus-visible { box-shadow: 0 0 0 2px var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-ai-block { display: flex; flex-direction: column; gap: 12px; }
+.soji-app[data-ui="v2"] .v2-ai-steps { display: flex; flex-wrap: wrap; gap: 6px; }

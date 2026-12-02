@@ -4,12 +4,24 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { getAppSettings } from "@/lib/app/settings";
-import { jobPrepFor, jobPrepUsage, prepSourceVersions, requestJobPrep, runJobPrep, type JobPrepError } from "@/lib/app/job-prep/service";
+import { jobLetterFor, jobPrepFor, jobPrepUsage, prepSourceVersions, requestJobPrep, runJobPrep, saveGapAnswers, saveJobPrepMessage, type JobPrepError } from "@/lib/app/job-prep/service";
+import { aiPaused } from "@/lib/app/ai/cost";
+import { setChangeDecision } from "@/lib/app/ai/decisions";
 import { appDb } from "@/lib/app/db";
 import { consentDecision, hasJobPrepConsent, JOB_PREP_CONSENT_VERSION } from "@/lib/app/job-prep/core";
 
 /** "Prepare CV and message with AI" from the job panel (audit 2026-11-25 step 4). Runs right after the response (API worker). */
-export async function prepareForJob(input: { jobRef: string; versionId?: string | null; note?: string | null; consent: boolean; kind?: "FULL" | "MESSAGE" }): Promise<{ ok: true; id: string } | { ok: false; error: JobPrepError | "signed_out" }> {
+export async function prepareForJob(input: {
+  jobRef: string;
+  versionId?: string | null;
+  note?: string | null;
+  consent: boolean;
+  kind?: "FULL" | "MESSAGE" | "LETTER";
+  /** APP-557 (A7) */
+  language?: string | null;
+  /** APP-557 (A3): "Gerar de novo com isto" from this ready preparation. */
+  regenerateFrom?: string | null;
+}): Promise<{ ok: true; id: string } | { ok: false; error: JobPrepError | "signed_out" }> {
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
   if (!ent.paid || ent.readOnly) return { ok: false, error: "quota" };
@@ -19,7 +31,13 @@ export async function prepareForJob(input: { jobRef: string; versionId?: string 
   const decision = consentDecision(stored, input.consent === true);
   if (decision === "refuse") return { ok: false, error: "consent" };
   if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: new Date(), jobPrepConsentVersion: JOB_PREP_CONSENT_VERSION } });
-  const r = await requestJobPrep(account, ent, { jobRef: input.jobRef, versionId: input.versionId ?? null, note: input.note ?? null, kind: input.kind === "MESSAGE" ? "MESSAGE" : "FULL" }, new Date());
+  const kind = input.kind === "MESSAGE" || input.kind === "LETTER" ? input.kind : "FULL";
+  const r = await requestJobPrep(
+    account,
+    ent,
+    { jobRef: input.jobRef, versionId: input.versionId ?? null, note: input.note ?? null, kind, language: typeof input.language === "string" ? input.language : null, regenerateFrom: typeof input.regenerateFrom === "string" ? input.regenerateFrom : null },
+    new Date(),
+  );
   if (!r.ok) return r;
   if (!r.existing) after(() => runJobPrep(r.id).catch(() => undefined));
   revalidatePath("/[locale]/app", "layout");
@@ -30,14 +48,31 @@ export async function prepareForJob(input: { jobRef: string; versionId?: string 
 export async function jobPrepState(jobRef: string) {
   const { account, ent } = await currentAccess();
   if (!account || typeof jobRef !== "string" || jobRef.length > 200) return null;
-  const [usage, prep, versions, settings, consent] = await Promise.all([
+  const [usage, prep, versions, settings, consent, letter, paused, cvCount, file] = await Promise.all([
     jobPrepUsage(account.id, ent, new Date()),
     jobPrepFor(account.id, jobRef),
     ent.paid ? prepSourceVersions(account.id) : [],
     getAppSettings(),
     appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } }),
+    jobLetterFor(account.id, jobRef),
+    aiPaused(new Date()),
+    appDb().cvVersion.count({ where: { accountId: account.id } }),
+    appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
   ]);
-  return { enabled: settings.jobPrepEnabled, paid: ent.paid && !ent.readOnly, usage, prep, versions, consented: hasJobPrepConsent(consent) };
+  return {
+    enabled: settings.jobPrepEnabled,
+    paid: ent.paid && !ent.readOnly,
+    usage,
+    prep,
+    versions,
+    consented: hasJobPrepConsent(consent),
+    /** APP-557 (A4): the cover letter of this role, if one was asked for. */
+    letter,
+    /** APP-559: the monthly AI cap is reached; queued items wait and new ones are refused, nothing is spent. */
+    paused,
+    /** APP-558 (A5): the person has a CV (a version or an uploaded file); without one, AI preparations wait for it. */
+    hasCv: cvCount > 0 || !!file,
+  };
 }
 
 /** APP-552 · Definições: withdraw the AI consent. The next AI preparation asks again; queued ones stop (the worker checks). */
@@ -56,4 +91,27 @@ export async function restoreJobPrepConsent(at: string): Promise<{ ok: boolean }
   if (!account || !d || Number.isNaN(d.getTime()) || d.getTime() > Date.now()) return { ok: false };
   await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: d, jobPrepConsentVersion: JOB_PREP_CONSENT_VERSION } });
   return { ok: true };
+}
+
+/** APP-557 (A3) · the person's answers to the gaps of a ready preparation ("Sim, onde usei" / "Não"). Free, no AI. */
+export async function saveJobPrepGaps(prepId: string, answers: unknown): Promise<{ ok: boolean }> {
+  const { account } = await currentAccess();
+  if (!account || typeof prepId !== "string") return { ok: false };
+  return { ok: !!(await saveGapAnswers(account.id, prepId, answers)) };
+}
+
+/** APP-557 (A4) · the edited short message (or letter). Free, no AI. */
+export async function saveJobPrepText(prepId: string, text: string): Promise<{ ok: boolean }> {
+  const { account } = await currentAccess();
+  if (!account || typeof prepId !== "string" || typeof text !== "string") return { ok: false };
+  return { ok: await saveJobPrepMessage(account.id, prepId, text) };
+}
+
+/** APP-557/558 · accept or decline one AI change in a version (the original never changes). Free, no AI. */
+export async function decideCvChange(versionId: string, changeId: string, accept: boolean) {
+  const { account, ent } = await currentAccess();
+  if (!account || !ent.paid || ent.readOnly || typeof versionId !== "string" || typeof changeId !== "string") return null;
+  const r = await setChangeDecision(account.id, versionId, changeId, accept === true);
+  if (r) revalidatePath("/[locale]/app/profile", "page");
+  return r;
 }

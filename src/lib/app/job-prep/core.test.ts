@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobPrepAllowance, spendsExtra, mergeJobPrep, validateJobPrep, JOB_PREPS_PER_WEEK, TRIAL_JOB_PREPS } from "./core";
+import { cleanGapAnswers, confirmedFacts, jobPrepAllowance, spendsExtra, mergeJobPrep, validateJobPrep, JOB_PREPS_PER_WEEK, TRIAL_JOB_PREPS } from "./core";
 import type { CvDoc } from "@/lib/cv/render";
 
 const source: CvDoc = {
@@ -108,5 +108,37 @@ describe("APP-556 · cover letter and gaps", () => {
       expect(v.gaps).toEqual(gaps);
       expect(JSON.stringify(v.cv)).not.toContain("Python");
     }
+  });
+});
+
+describe("APP-557 · gaps, confirmed facts and language", () => {
+  const gaps = [{ requirement: "SQL" }, { requirement: "Jira" }];
+  it("keeps only answers to known gaps; 'Não' drops the text; facts = Sim with where", () => {
+    const a = cleanGapAnswers(
+      [
+        { requirement: "SQL", has: true, where: "  Weekly reports at Acme  " },
+        { requirement: "Jira", has: false, where: "ignored" },
+        { requirement: "Forged", has: true, where: "x" },
+        "junk",
+      ],
+      gaps,
+    );
+    expect(a).toEqual([
+      { requirement: "SQL", has: true, where: "Weekly reports at Acme" },
+      { requirement: "Jira", has: false, where: "" },
+    ]);
+    expect(confirmedFacts(a)).toEqual([{ requirement: "SQL", where: "Weekly reports at Acme" }]);
+  });
+  it("a confirmed fact may enter the CV (skill and number); without it the same answer is rejected", () => {
+    const withJira = { ...good, skills: [...good.skills, "Jira"], bullets: [["Tested 40 workbooks a month for accuracy", "Tracked 25 defects a week in Jira"]] };
+    expect(validateJobPrep(withJira, source, job).ok).toBe(false);
+    expect(validateJobPrep(withJira, source, job, { facts: "Jira: tracked 25 defects a week in Jira at Acme" }).ok).toBe(true);
+    const ok = validateJobPrep(withJira, source, job, { facts: "Jira: tracked 25 defects a week in Jira at Acme" });
+    expect(ok.ok && ok.cv.summary).toBe(good.summary);
+  });
+  it("another language: the CV is checked with the translation rules (titles kept, same counts)", () => {
+    const pt = { ...good, headline: "Analista de QA de folhas de cálculo", summary: "Cinco anos a testar folhas de cálculo e relatórios.", skills: ["Excel", "Planos de teste", "SQL"], bullets: [["Testei 40 livros por mês", "Escrevi planos de teste"]], message: "Olá, tenho experiência a testar folhas de cálculo na Acme." };
+    expect(validateJobPrep(pt, source, job).ok).toBe(false);
+    expect(validateJobPrep(pt, source, job, { translate: true }).ok).toBe(true);
   });
 });

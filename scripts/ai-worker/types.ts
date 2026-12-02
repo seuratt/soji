@@ -20,6 +20,8 @@ export type JobPrepItem = {
   docLanguage: string;
   messageLanguage: string;
   note: string | null;
+  /** APP-557 (A3) · facts the person confirmed for earlier gaps ("where I used it"); may be used, never extended. */
+  confirmed?: { requirement: string; where: string }[];
   job: { title: string; company: string; text: string };
   cv: Omit<CvDocLike, "links">;
   instructions: { rules: string[]; output: string };

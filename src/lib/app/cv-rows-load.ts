@@ -8,6 +8,8 @@ import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { safeScore } from "@/lib/app/cv-score";
 import type { CvDoc } from "@/lib/cv/render";
 import type { AiState, CvSource, VersionRow } from "@/lib/app/cv-rows";
+import { cleanDeclined, cvChanges, reinforceQuestions, type AiWhy } from "@/lib/app/ai/changes";
+import { aiPaused } from "@/lib/app/ai/cost";
 
 const SOURCES = ["BASE", "MANUAL", "MM_WEEKLY", "AI_REVIEW", "AI_LANG", "AI_JOB"] as const;
 const asSource = (s: string): CvSource => ((SOURCES as readonly string[]).includes(s) ? (s as CvSource) : "MANUAL");
@@ -23,13 +25,15 @@ type Ent = Pick<Entitlement, "can" | "aiTrialBlocked" | "paid" | "trialLimited">
  */
 export async function loadCvVersions(account: Account, ent: Ent, l: string): Promise<{ rows: VersionRow[]; ai: AiState }> {
   const now = new Date();
-  const [versions, usage, requests, settings, pool] = await Promise.all([
+  const [versions, usage, requests, settings, pool, paused, file] = await Promise.all([
     appDb().cvVersion.findMany({ where: { accountId: account.id }, orderBy: { updatedAt: "desc" } }),
     appDb().proApplication.groupBy({ by: ["cvVersionId"], where: { accountId: account.id, cvVersionId: { not: null } }, _count: true }),
     appDb().aiCvRequest.findMany({ where: { accountId: account.id, createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, orderBy: { createdAt: "desc" } }),
     getAppSettings(),
     // APP-559: the one weekly AI pool (preparations + CV AI), not a separate CV quota.
     jobPrepUsage(account.id, ent as Entitlement, now),
+    aiPaused(now),
+    appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } }),
   ]);
   const unscored = versions.filter((v) => v.score === null);
   if (unscored.length && ent.can("cvVersions", "edit")) {
@@ -49,6 +53,7 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
   const jobBy = new Map(jobs.map((j) => [j.slug, { title: (j.translations.find((t) => t.locale === l) ?? j.translations[0])?.title ?? j.slug, company: j.company }]));
   const usedBy = new Map(usage.map((u) => [u.cvVersionId!, u._count]));
   const byId = new Map(versions.map((v) => [v.id, v]));
+  const createdBy = new Set(requests.filter((r) => r.kind === "CREATE" && r.resultVersionId).map((r) => r.resultVersionId!));
   const reportBy = new Map(requests.filter((r) => r.resultVersionId).map((r) => [r.resultVersionId!, r.report as { changes?: unknown; notes?: unknown } | null]));
 
   const rows: VersionRow[] = versions.flatMap((v) => {
@@ -57,8 +62,19 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     const parent = v.parentId ? byId.get(v.parentId) : undefined;
     // Latest request made from this version: shows "preparing…" or "failed" until a newer one replaces it.
     const last = requests.find((r) => r.versionId === v.id);
-    const ai = last && (last.status === "QUEUED" || last.status === "CLAIMED" || last.status === "FAILED") ? { status: last.status as "QUEUED" | "CLAIMED" | "FAILED", kind: last.kind as "REVIEW" | "LANGUAGE" } : null;
+    const ai = last && last.kind !== "CREATE" && (last.status === "QUEUED" || last.status === "CLAIMED" || last.status === "FAILED") ? { status: last.status as "QUEUED" | "CLAIMED" | "FAILED", kind: last.kind as "REVIEW" | "LANGUAGE" } : null;
     const rep = reportBy.get(v.id);
+    // APP-557/558: per-change review against the parent (AI_REVIEW, AI_JOB), and the reinforcing questions (A6).
+    const parentDoc = parent ? cvDocSchema.safeParse(parent.doc) : null;
+    const aiDoc = cvDocSchema.safeParse(v.aiDoc ?? v.doc);
+    const whys = arr<AiWhy>(rep?.changes).filter((c) => typeof c?.why === "string");
+    const changes = (v.source === "AI_REVIEW" || v.source === "AI_JOB") && parentDoc?.success && aiDoc.success ? cvChanges(parentDoc.data as CvDoc, aiDoc.data as CvDoc, whys) : null;
+    const created = createdBy.has(v.id);
+    const questions = created
+      ? arr<string>((rep as { questions?: unknown } | null | undefined)?.questions).slice(0, 5).map((q, i) => ({ id: `c:${i}`, question: q, bullet: null }))
+      : v.source === "AI_REVIEW"
+        ? reinforceQuestions(doc.data as CvDoc, l).map((q) => ({ id: q.id, question: q.question, bullet: q.bullet }))
+        : [];
     return [
       {
         id: v.id,
@@ -77,6 +93,10 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
         ai,
         report: rep ? { changes: arr(rep.changes), notes: arr<string>(rep.notes) } : null,
         sectionOrder: Array.isArray(v.sectionOrder) ? (v.sectionOrder as string[]) : null,
+        review: changes ? { changes, declined: cleanDeclined(changes, v.aiDeclined) } : null,
+        questions,
+        created,
+        createdFresh: created && v.updatedAt.getTime() - v.createdAt.getTime() < 60_000,
       },
     ];
   });
@@ -88,6 +108,12 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     quotaLeft: pool.left,
     quotaLimit: pool.limit,
     consented: !!account.cvAiConsentAt,
+    creating: (() => {
+      const c = requests.find((r) => r.kind === "CREATE");
+      return c && c.status !== "READY" ? { status: c.status as "QUEUED" | "CLAIMED" | "FAILED", error: c.error } : null;
+    })(),
+    paused,
+    hasFile: !!file,
   };
   return { rows, ai };
 }

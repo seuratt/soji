@@ -80,7 +80,7 @@ export function systemPrompt(kind: TaskKind, serverRules: string[]): string {
 export function userPayload(kind: TaskKind, item: JobPrepItem | CvAiItem): string {
   if ("job" in item) {
     const j = item as JobPrepItem;
-    return JSON.stringify({ mode: j.mode, docLanguage: j.docLanguage, messageLanguage: j.messageLanguage, note: j.note, job: j.job, cv: j.cv });
+    return JSON.stringify({ mode: j.mode, docLanguage: j.docLanguage, messageLanguage: j.messageLanguage, note: j.note, ...(j.confirmed?.length ? { confirmed: j.confirmed } : {}), job: j.job, cv: j.cv });
   }
   const c = item as CvAiItem;
   return JSON.stringify({ kind, locale: c.locale, docLocale: c.docLocale, targetLocale: c.targetLocale, profile: c.profile, engine: c.engine ?? null, ...(c.input ? { input: c.input } : {}), doc: { ...c.doc, links: [] } });

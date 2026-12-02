@@ -24,6 +24,7 @@
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, CommandDialog, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
    - [Progresso (gamificação): Mascot, StreakFlame, MissionCard, JourneyPath, StreakCalendar, LevelMeter](#progresso)
+   - [IA no CV: AiChangeList, GapCard, AiCostConfirm](#ia-no-cv)
    - [Internos](#internos)
 6. [Hooks](#hooks)
 7. [Padrões de ecrã](#padroes)
@@ -800,6 +801,28 @@ const upgrade = useUpgrade();
 - **`TrialDialog({ open, onOpenChange, t, errors })`:** o único diálogo "7 dias de Pro, grátis" da App (painel da vaga, Hoje, ⌘K). Primário "Começar 7 dias grátis" chama a action `startTrial` (sem cartão) e atualiza a página; ghost "Agora não". Texto honesto (o que o Pro mostra; "Sem cartão. Acaba sozinho ao fim de 7 dias, sem pagamento."; nunca promessas de resultados, R8). Se a action devolve `full` (lugares do teste esgotados), a conta já ficou na lista de espera e o aviso diz isso (`t.waitlisted`). `returnFocus?` diz para onde volta o foco quando quem abriu já não existe (o ⌘K fecha-se antes: volta ao botão de pesquisa do topo). Tipo do texto: `TrialCopy` (`JOBS_COPY[l].v2.panel.trial`).
 - **`UpgradeProvider({ config, children })`** montado pelo shell para Grátis e só leitura (`config` null nos planos pagos; tipo `UpgradeConfig`: `trialAvailable`, `billingHref`, `t`, `errors`). **`useUpgrade()`** devolve `{ open, trialAvailable }`: com a semana grátis por usar abre o diálogo; já usada, vai para a página do plano. Fora do provider (kit, testes) não faz nada.
 - **⌘K:** as ferramentas pagas (`TOOL_FEATURE` em `v2/shell/palette-items.ts`: Dinheiro e as suas ferramentas, Agenda, Treino de entrevista, Versões de CV, Comparar vagas) aparecem no Grátis com cadeado e "Pro · 7 dias grátis" (só "Pro" quando a semana grátis já foi usada ou acabou, e aí levam à página do plano), e escolhê-las abre o `useUpgrade()`. Nunca escondidas, nunca cinzentas. O mesmo para a linha de convite: "7 dias grátis" ou "Ver o Pro".
+
+### IA no CV · kit `#ia` · APP-557/558
+<a id="ia-no-cv"></a>
+
+Peças da IA no CV e na candidatura (spec `ESPECIFICACAO_IA_CV_MENSAGEM_2026-12-02.md` A2–A9). Regras comuns: **cada ação de IA diz o custo no saldo único antes de correr** (`costLine` em `src/lib/app/copy-ai-ui.ts`: "Gasta 1 preparação · restam N de 10 esta semana. Se falhar, não conta para o teu limite."; teste: "Usa a preparação incluída no teste"; teto mensal: a mensagem do servidor "A IA está em pausa por hoje; não gasta o teu limite."); estados honestos (fila real, "Não contou para o teu limite" + tentar outra vez); nada promete submissão; a IA só usa o que a pessoa escreveu.
+
+#### AiChangeList · `v2/ui/ai-change-list.tsx`
+`<AiChangeList items={[{ id, title, before: string[], after: string[], why, accepted }]} labels={ui.changes} onDecide={(id, accept) => …} busy={id} />`
+- Um cartão por campo mudado (título, resumo, competências, pontos de cada função — os pontos de uma função são um só item porque a IA os reordena). Antes/Depois em texto (lista quando o campo é lista), "Porquê": a razão da IA quando a deu (REVIEW), senão o tipo de mudança ("Pontos reescritos e reordenados para a vaga.") — nunca uma razão inventada. `Segmented` Aceitar/Recusar por cartão; recusada fica com fundo `surface-2` e o texto "Recusada"; a decisão é anunciada (`aria-live`).
+- Dados: `cvChanges`/`applyDecisions` (`src/lib/app/ai/changes.ts`, puros e testados) e `setChangeDecision` (`ai/decisions.ts`): recusar repõe esse campo **na versão nova** (a partir de `CvVersion.aiDoc` e do pai); a original nunca muda; a pontuação do verificador é recalculada (regras). Não se usa em traduções (tudo muda de propósito).
+
+#### GapCard · `v2/ui/gap-card.tsx`
+`<GapCard question="A vaga pede SQL e o teu CV não mostra. Tens?" why={…} value={{ has, where }} labels={ui.gaps} onChange={…} onCommit={…} />`
+- Grupo com a pergunta como nome; `Segmented` "Sim, onde usei" / "Não"; com Sim, um `Field` de uma frase ("Onde usaste?"), guardado ao sair da caixa (erro "Escreve onde usaste." se ficar vazio). Nada entra no CV daqui: as respostas ficam em `JobPrep.gapAnswers` e "Gerar de novo com isto" (custo dito antes, 1 preparação) cria uma preparação nova com `confirmed` (factos que o servidor aceita como fonte nas verificações).
+
+#### AiCostConfirm · `v2/ui/ai-cost-confirm.tsx`
+`<AiCostConfirm title body cost confirmLabel cancelLabel onConfirm onCancel loading disabledReason />`
+- Confirmação **inline** (funciona dentro de Dialog/Sheet sem empilhar modais): o que vai acontecer, a linha do custo, Cancelar / ação. Recebe o foco ao abrir; quem a abre devolve o foco ao gatilho ao cancelar. Fundo `brand-soft`. Para uma ação lançada de um menu usa-se dentro de um `Dialog` (`AiCostDialog` em `screens/profile/cv-ai-parts.tsx`).
+
+#### Onde se usam
+- **Diálogo Candidatar** (APP-557): seletor de língua (EN/PT/ES/FR/DE/IT, a língua do anúncio pré-escolhida por `detectLanguage` da descrição, com a dica "Língua do anúncio"); a linha do saldo único; no teste "1 preparação incluída no teste" e, depois de usada, o convite honesto ao Pro; **sem CV** a opção IA fica bloqueada com "Primeiro, o teu CV" e os dois caminhos ("Criar o meu CV" / "Carregar CV" → Perfil `?cv-start=create|upload#cvs`). Revisão: Mensagem (editável, `Textarea`, guardada ao sair) e CV (diff por campo com AiChangeList, pontuação antes → depois, lacunas com GapCard, "Gerar de novo com isto"); "Fazer carta de apresentação completa" (custo primeiro, estados da fila, falhou → "Não contou…" + tentar outra vez, pronta → editável + Copiar); PDF/Word/Copiar; "Abrir anúncio" como no APP-552.
+- **Perfil › Os teus CVs** (APP-558): sem CV, duas escolhas claras ("Carregar CV" PDF/Word, "Criar o meu CV"); "Criar o meu CV" é uma `Sheet` com passos (função e anos, experiências com empresa/cargo/datas/o que fazias/resultados com números que saibas, formação, competências, línguas, rever), preenchida a partir do perfil, rascunho local (`localStorage`, com try/catch), cada passo é um `form` com validação nativa do `Field` (foco no primeiro inválido) e foco no título a cada passo; no fim o custo e CREATE. "Melhorar o meu CV" pede confirmação com o custo; em "O que a IA mudou": AiChangeList, pontuação antes → depois e 3–5 perguntas para números reais (`reinforceQuestions`, regras sobre os pontos sem números; num CV criado, as perguntas da própria IA) com "Melhorar de novo com as respostas" (REVIEW com `input.answers`, 1 preparação). "Traduzir com IA" mostra o custo no diálogo.
 
 ### Vazios e carregamento · kit `#vazios`
 

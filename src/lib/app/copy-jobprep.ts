@@ -25,7 +25,7 @@ type C = {
   edit: string;
   tips: string;
   markApplied: string;
-  errors: Record<"disabled" | "paused" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "signed_out" | "consent", string>;
+  errors: Record<"disabled" | "paused" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "signed_out" | "consent" | "no_cv", string>;
   ready: { bell: string; subject: string; heading: string; body: string; button: string };
   /** APP-552 · only the message (the person applies with their own CV). */
   readyMessage: { bell: string; subject: string; body: string };
@@ -77,6 +77,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       not_eligible: "The ad rules you out for this role.",
       contact_in_text: "Your CV has contact details inside the text (e-mail, phone). Move them to the contact fields and try again.",
       no_profile: "Add your experience to your profile first.",
+      no_cv: "Upload your CV or create it with us first: the AI only works from your own CV.",
       invalid: "Something is missing. Try again.",
       signed_out: "Sign in again.",
       consent: "Tick the box about the AI provider to prepare.",
@@ -134,6 +135,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       not_eligible: "O anúncio exclui-te desta vaga.",
       contact_in_text: "O teu CV tem contactos dentro do texto (email, telefone). Passa-os para os campos de contacto e tenta outra vez.",
       no_profile: "Junta primeiro a tua experiência ao perfil.",
+      no_cv: "Carrega o teu CV ou cria-o connosco primeiro: a IA só trabalha a partir do teu CV.",
       invalid: "Falta alguma coisa. Tenta outra vez.",
       signed_out: "Entra outra vez.",
       consent: "Marca a caixa sobre o fornecedor de IA para preparar.",
@@ -191,6 +193,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       not_eligible: "El anuncio te excluye de esta oferta.",
       contact_in_text: "Tu CV tiene contactos dentro del texto (correo, teléfono). Pásalos a los campos de contacto e inténtalo de nuevo.",
       no_profile: "Añade primero tu experiencia al perfil.",
+      no_cv: "Sube tu CV o créalo con nosotros primero: la IA solo trabaja a partir de tu CV.",
       invalid: "Falta algo. Inténtalo de nuevo.",
       signed_out: "Vuelve a entrar.",
       consent: "Marca la casilla sobre el proveedor de IA para preparar.",

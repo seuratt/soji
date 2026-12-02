@@ -112,10 +112,25 @@ const PLACEHOLDER_RE = /\[[^\]]*\]|\bTBD\b|\bTODO\b|\bXX+\b|\{\{|lorem ipsum/i;
  * Blocking checks. CV: the CV AI review rules (no new employer, title, date, number, link, skill or placeholder). Message: not
  * empty, no link or placeholder, and every number must already be in the CV or in the job ad.
  */
-export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, opts: { messageOnly?: boolean; letter?: boolean } = {}): JobPrepValidation {
+export function validateJobPrep(
+  raw: unknown,
+  source: CvDoc,
+  jobText: string,
+  opts: {
+    messageOnly?: boolean;
+    letter?: boolean;
+    /** APP-557 (A7): the CV is written in another language than the source → the translation rules apply to the CV. */
+    translate?: boolean;
+    /** APP-557 (A3): facts the person confirmed for gaps ("where I used it"); they may appear in the CV and the message. */
+    facts?: string;
+  } = {},
+): JobPrepValidation {
   const parsed = jobPrepOutputSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, issues: ["schema"], injection: false };
   const out = parsed.data;
+  // Confirmed facts count as source text for every check (numbers, skills), never as CV fields themselves.
+  const facts = (opts.facts ?? "").trim();
+  const checkSource: CvDoc = facts ? { ...source, summary: [source.summary, facts].filter(Boolean).join("\n") } : source;
   const gaps = out.gaps ?? [];
   const issues = new Set<JobPrepIssue>();
   // The short message keeps its old bound; only a cover letter may be longer (APP-556).
@@ -130,7 +145,7 @@ export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, op
     if (!message) issues.add("message_empty");
     if (URL_RE.test(message)) issues.add("message_link");
     if (PLACEHOLDER_RE.test(message)) issues.add("placeholder");
-    const known = new Set([...numbersIn(JSON.stringify(source)), ...numbersIn(jobText)]);
+    const known = new Set([...numbersIn(JSON.stringify(checkSource)), ...numbersIn(jobText)]);
     if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
     if (issues.size) return { ok: false, issues: [...issues], injection: false };
     return { ok: true, cv: source, message, notes: out.notes, gaps };
@@ -139,7 +154,7 @@ export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, op
     issues.add("bullets_shape");
   }
   const cv = mergeJobPrep(source, out);
-  const review = validateCvAiResult({ cv: { ...cv, links: [] }, changes: [], notes: out.notes, injectionSuspected: out.injectionSuspected }, source, "REVIEW");
+  const review = validateCvAiResult({ cv: { ...cv, links: [] }, changes: [], notes: out.notes, injectionSuspected: out.injectionSuspected }, checkSource, opts.translate ? "LANGUAGE" : "REVIEW");
   if (!review.ok) {
     if (review.injection) return { ok: false, issues: ["injection"], injection: true };
     review.issues.forEach((x) => issues.add(x));
@@ -149,10 +164,11 @@ export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, op
   if (!message) issues.add("message_empty");
   if (URL_RE.test(message)) issues.add("message_link");
   if (PLACEHOLDER_RE.test(message)) issues.add("placeholder");
-  const known = new Set([...numbersIn(JSON.stringify(source)), ...numbersIn(jobText)]);
+  const known = new Set([...numbersIn(JSON.stringify(checkSource)), ...numbersIn(jobText)]);
   if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
   if (issues.size) return { ok: false, issues: [...issues], injection: false };
-  return { ok: true, cv: review.ok ? review.cv : cv, message, notes: out.notes, gaps };
+  // The check ran on the source + facts; the stored CV keeps the real source fields (summary comes from the answer).
+  return { ok: true, cv: review.ok ? { ...review.cv, links: source.links } : cv, message, notes: out.notes, gaps };
 }
 
 /** Rules the executor (Claude routine today, API worker later) follows. The server checks the blocking ones again. */
@@ -168,4 +184,25 @@ export const JOB_PREP_RULES = [
   "mode \"message\" (APP-552): the person applies with their CV as it is. Return headline, summary, skills and bullets unchanged from the CV; only the message and notes matter.",
   "mode \"letter\" (APP-556): a full cover letter of 3 to 4 short paragraphs in messageLanguage, in `message`; the CV fields come back unchanged. Same facts-only rules as the message.",
   "gaps (APP-556): requirements of the ad the CV does not show, each with why it is missing and one short question to ask the person. Never add a gap to the CV.",
+  "confirmed (APP-557): facts the person confirmed for earlier gaps, each with where they used it. You may use them in the CV (bullets of that role, skills, summary) and in the message, worded only as the person said; never extend them.",
+  "Language (APP-557): docLanguage and messageLanguage are the language the person chose. When docLanguage differs from the CV's language, write headline, summary, skills and bullets in docLanguage, keeping the same skills and the same number of bullets per role; employers, titles, dates and schools stay as they are.",
 ];
+
+/** APP-557 (A3) · one answer to a gap: has it or not, and where it was used (only "yes" answers become facts). */
+export type GapAnswer = { requirement: string; has: boolean; where: string };
+export const GAP_WHERE_MAX = 300;
+export function cleanGapAnswers(raw: unknown, gaps: { requirement: string }[]): GapAnswer[] {
+  if (!Array.isArray(raw)) return [];
+  const known = new Set(gaps.map((g) => g.requirement));
+  const out = new Map<string, GapAnswer>();
+  for (const x of raw) {
+    if (!x || typeof x !== "object") continue;
+    const a = x as Partial<GapAnswer>;
+    if (typeof a.requirement !== "string" || !known.has(a.requirement)) continue;
+    const where = typeof a.where === "string" ? a.where.replace(/\s+/g, " ").trim().slice(0, GAP_WHERE_MAX) : "";
+    out.set(a.requirement, { requirement: a.requirement, has: a.has === true, where: a.has === true ? where : "" });
+  }
+  return [...out.values()];
+}
+/** The confirmed facts a new run may use: only "Sim" answers with where they used it. */
+export const confirmedFacts = (answers: GapAnswer[]) => answers.filter((a) => a.has && a.where).map((a) => ({ requirement: a.requirement, where: a.where }));

@@ -897,6 +897,10 @@ model CvVersion {
   aiRequestId  String?   @db.VarChar(30)
   /// Section order for PDF/Word/txt: ["summary","experience",...] (null = default)
   sectionOrder Json?
+  /// APP-557/558 · the AI's version as it arrived (the per-change accept/decline rebuilds `doc` from it and the parent)
+  aiDoc        Json?
+  /// APP-557/558 · ids of the AI changes the person declined
+  aiDeclined   Json?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -987,6 +991,12 @@ model JobPrep {
   /// { notes } shown to the person
   report          Json?
   error           String?   @db.VarChar(500)
+  /// APP-557 (A7) · language of the CV and the message (en | pt | es | fr | de | it); null = the CV's own language
+  language        String?   @db.VarChar(5)
+  /// APP-557 (A3) · the person's answers to this preparation's gaps: [{ requirement, has, where }]
+  gapAnswers      Json?
+  /// APP-557 (A3) · confirmed facts this preparation was asked with ("Gerar de novo com isto"): [{ requirement, where }]
+  confirmed       Json?
   model           String?   @db.VarChar(40)
   inputTokens     Int?
   outputTokens    Int?

@@ -23,10 +23,13 @@ import { sendOwnerAlert } from "@/lib/cv/emails";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
-import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
+import { JOB_PREP_COUNTED, JOB_PREP_RULES, LETTER_MAX_CHARS, MAX_ATTEMPTS, MESSAGE_MAX_CHARS, NOTE_MAX_CHARS, hasJobPrepConsent, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, jobPrepConfigured } from "./ai";
+import { cleanGapAnswers, confirmedFacts } from "./core";
+export { cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
 import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
 import { aiPaused, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
+import { changeReview } from "@/lib/app/ai/decisions";
 
 /**
  * "Prepare CV and message with AI" (audit 2026-11-25 step 4). The request is stored first (it holds the person's allowance), then
@@ -37,7 +40,15 @@ const asDate = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
 const LEASE_MS = 5 * 60_000;
 const JOB_TEXT_MAX = 12_000;
 
-export type JobPrepError = "disabled" | "paused" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "consent";
+export type JobPrepError = "disabled" | "paused" | "quota" | "not_found" | "not_eligible" | "contact_in_text" | "no_profile" | "invalid" | "consent" | "no_cv";
+
+const asConfirmed = (v: unknown): { requirement: string; where: string }[] =>
+  Array.isArray(v) ? v.filter((x): x is { requirement: string; where: string } => !!x && typeof x.requirement === "string" && typeof x.where === "string") : [];
+const factsText = (c: { requirement: string; where: string }[]) => c.map((x) => `${x.requirement}: ${x.where}`).join("\n");
+const gapsOf = (report: unknown): { requirement: string; why: string; question: string }[] => {
+  const g = (report as { gaps?: unknown } | null)?.gaps;
+  return Array.isArray(g) ? g.filter((x): x is { requirement: string; why: string; question: string } => !!x && typeof x.requirement === "string") : [];
+};
 
 /** Allowance for the panel: how many are left and the limit (trial: total of the free week; paid: this week). */
 export async function jobPrepUsage(accountId: string, ent: Entitlement, now: Date) {
@@ -124,15 +135,37 @@ async function lockAccount(tx: Prisma.TransactionClient, accountId: string) {
 export async function requestJobPrep(
   account: { id: string; locale: string },
   ent: Entitlement,
-  input: { jobRef: string; versionId?: string | null; note?: string | null; kind?: JobPrepKind },
+  input: {
+    jobRef: string;
+    versionId?: string | null;
+    note?: string | null;
+    kind?: JobPrepKind;
+    /** APP-557 (A7): the language of the CV and the message (en | pt | es | fr | de | it); default the CV's own. */
+    language?: string | null;
+    /** APP-557 (A3): "Gerar de novo com isto" — a new CV + message from this ready preparation with its confirmed answers. */
+    regenerateFrom?: string | null;
+  },
   now: Date,
 ): Promise<{ ok: true; id: string; existing: boolean } | { ok: false; error: JobPrepError }> {
-  const kind = prepKind(input.kind);
+  let kind = prepKind(input.kind);
   if (!(await getAppSettings()).jobPrepEnabled) return { ok: false, error: "disabled" };
   // APP-559: the monthly AI cap is reached → refuse before anything is stored, so no allowance is used.
   if (await aiPaused(now)) return { ok: false, error: "paused" };
   const l = appLocale(account.locale);
+  if (input.language != null && !isCvDocLocale(input.language)) return { ok: false, error: "invalid" };
+  // A3: a new run from a ready preparation keeps its CV, language and note, and adds the facts the person confirmed.
+  const from = input.regenerateFrom ? await appDb().jobPrep.findFirst({ where: { id: input.regenerateFrom, accountId: account.id, jobRef: input.jobRef, status: "READY", OR: [{ kind: null }, { kind: "MESSAGE" }] } }) : null;
+  if (input.regenerateFrom && !from) return { ok: false, error: "invalid" };
+  const confirmed = from ? confirmedFacts(cleanGapAnswers(from.gapAnswers, gapsOf(from.report))) : [];
+  if (from && !confirmed.length) return { ok: false, error: "invalid" };
+  if (from) input = { ...input, versionId: from.versionId, kind: prepKind(from.kind), note: input.note ?? from.note, language: input.language ?? from.language };
+  kind = prepKind(input.kind);
   const note = (input.note ?? "").trim().slice(0, NOTE_MAX_CHARS) || null;
+  // APP-558 (A5): no CV yet (no version, no uploaded file) → the preparation waits for one ("Carregar CV" / "Criar o meu CV").
+  if (!input.versionId) {
+    const [versions, file] = await Promise.all([appDb().cvVersion.count({ where: { accountId: account.id } }), appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { id: true } })]);
+    if (!versions && !file) return { ok: false, error: "no_cv" };
+  }
   const profile = await appDb().proProfile.findUnique({ where: { accountId: account.id }, select: { country: true, workAuth: true, languages: true } });
   const job = await jobSource(input.jobRef, l, ent.paid, profile);
   if (!job) return { ok: false, error: "not_found" };
@@ -162,7 +195,8 @@ export async function requestJobPrep(
     // A cover letter is its own request: it does not reuse (nor block) the CV + message of the same role.
     const sameFamily = kind === "LETTER" ? { kind: "LETTER" } : { OR: [{ kind: null }, { kind: "MESSAGE" }] };
     const existing = await tx.jobPrep.findFirst({ where: { accountId: account.id, jobRef: input.jobRef, status: { in: JOB_PREP_COUNTED }, ...sameFamily }, orderBy: { createdAt: "desc" } });
-    if (existing) return { ok: true as const, id: existing.id, existing: true };
+    // A3: "Gerar de novo com isto" is a new run on purpose (it spends 1, said before); a second click while one runs reuses it.
+    if (existing && (!from || existing.id !== from.id)) return { ok: true as const, id: existing.id, existing: true };
     const { week, trial: total } = await aiPoolCounts(account.id, weekOf, tx);
     const extra = await extraPrepCredits(account.id, tx);
     const plan = { paid: ent.paid, trial: ent.trialLimited };
@@ -178,7 +212,11 @@ export async function requestJobPrep(
       await tx.proApplicationEvent.create({ data: { applicationId: app.id, from: null, to: "SAVED" } });
     }
     const row = await tx.jobPrep.create({
-      data: { accountId: account.id, jobRef: input.jobRef, jobTitle: job.title.slice(0, 300), company: job.company.slice(0, 160), versionId: version!.id, note, status: "QUEUED", kind: kind === "FULL" ? null : kind, weekOf, applicationId: app.id },
+      data: {
+        accountId: account.id, jobRef: input.jobRef, jobTitle: job.title.slice(0, 300), company: job.company.slice(0, 160), versionId: version!.id, note, status: "QUEUED", kind: kind === "FULL" ? null : kind, weekOf, applicationId: app.id,
+        language: isCvDocLocale(input.language) ? input.language : null,
+        ...(confirmed.length ? { confirmed: confirmed as unknown as Prisma.InputJsonValue } : {}),
+      },
     });
     // APP-554 G7: past the weekly quota, the preparation spends one extra credit (logged as -1 with the preparation id).
     if (useCredit) await tx.proCredit.create({ data: { accountId: account.id, kind: "JOB_PREP", qty: -1, ref: row.id } });
@@ -196,6 +234,8 @@ export type JobPrepItem = {
   docLanguage: string;
   messageLanguage: string;
   note: string | null;
+  /** APP-557 (A3) · facts the person confirmed for earlier gaps; may be used, never extended (checked again on the server). */
+  confirmed?: { requirement: string; where: string }[];
   job: { title: string; company: string; text: string };
   cv: Pick<CvDoc, "headline" | "summary" | "skills" | "experience" | "education" | "languages" | "certifications">;
   instructions: { rules: string[]; output: string };
@@ -227,7 +267,9 @@ async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; so
     source,
     jobText: job.text,
     item: {
-      id: row.id, mode: MODE[prepKind(row.kind)], docLanguage: src.locale, messageLanguage: appLocale(acc.locale), note: row.note,
+      // APP-557 (A7): the language the person chose for this role, else the CV's own and the account's.
+      id: row.id, mode: MODE[prepKind(row.kind)], docLanguage: row.language ?? src.locale, messageLanguage: row.language ?? appLocale(acc.locale), note: row.note,
+      ...(asConfirmed(row.confirmed).length ? { confirmed: asConfirmed(row.confirmed) } : {}),
       job: { title: job.title, company: job.company, text: job.text },
       cv: { headline, summary, skills, experience, education, languages, certifications },
       instructions: { rules: JOB_PREP_RULES, output: OUTPUT_SHAPE },
@@ -298,7 +340,8 @@ export async function storeJobPrepResult(
   const source = parsed.data as CvDoc;
   const kind = prepKind(row.kind);
   const messageOnly = keepsCv(kind);
-  const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER" });
+  const docLocale = row.language ?? src.locale;
+  const v = validateJobPrep(raw, source, job.text, { messageOnly, letter: kind === "LETTER", translate: !messageOnly && docLocale !== src.locale, facts: factsText(asConfirmed(row.confirmed)) });
   if (!v.ok) {
     if (v.injection) {
       await sendOwnerAlert("[SOJI App] Job prep: possible instructions in a CV or ad", `Job prep ${id} (account ${row.accountId}, role ${row.jobRef}) was rejected: instructions inside the CV or the ad. Nothing was saved.`).catch(() => undefined);
@@ -310,15 +353,17 @@ export async function storeJobPrepResult(
   }
 
   const ctx = messageOnly ? null : await loadScoreCtx(row.accountId);
-  const score = !ctx ? null : safeScore(v.cv, { name: acc.name || undefined, email: acc.email }, src.locale, ctx);
+  const score = !ctx ? null : safeScore(v.cv, { name: acc.name || undefined, email: acc.email }, docLocale, ctx);
   await appDb().$transaction(async (tx) => {
     // APP-552 · message only: no new version; the result points at the person's own CV, untouched.
     const version = messageOnly
       ? { id: src.id }
       : await tx.cvVersion.create({
           data: {
-            accountId: row.accountId, label: `${row.jobTitle} · ${row.company}`.slice(0, 80), source: "AI_JOB", jobId: row.jobRef, locale: src.locale,
+            accountId: row.accountId, label: `${row.jobTitle} · ${row.company}`.slice(0, 80), source: "AI_JOB", jobId: row.jobRef, locale: docLocale,
             doc: v.cv as unknown as Prisma.InputJsonValue, template: src.template, score, scoreAt: score === null ? null : now, parentId: src.id,
+            // APP-557: the AI's version as it came, so declining a change can rebuild `doc` and accepting it again restores it.
+            aiDoc: v.cv as unknown as Prisma.InputJsonValue,
           },
         });
     await tx.jobPrep.update({
@@ -408,7 +453,40 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
     versionId: version?.id ?? null,
     cvText: doc && version ? docToText(doc, {}, undefined, CV_SECTION_LABELS[isCvDocLocale(version.locale) ? version.locale : "en"]) : null,
     createdAt: row.createdAt.toISOString(),
+    /** APP-557 (A7): the language chosen for this role (null = the CV's own). */
+    language: row.language,
+    /** APP-557 (A3): what the ad asks for and the CV does not show, with the person's answers so far. */
+    gaps: gapsOf(row.report),
+    gapAnswers: cleanGapAnswers(row.gapAnswers, gapsOf(row.report)),
+    /** Facts this run was asked with ("Gerar de novo com isto"). */
+    confirmed: asConfirmed(row.confirmed),
+    error: row.status === "FAILED" ? row.error : null,
+    /** APP-557 (A2): the CV changes, one per field, with the person's accept/decline (FULL only). */
+    review: row.status === "READY" && version && prepKind(row.kind) === "FULL" ? await changeReview(accountId, version.id) : null,
   };
+}
+
+/** APP-557 (A3) · stores the person's answers to a ready preparation's gaps (only known requirements, bounded text). */
+export async function saveGapAnswers(accountId: string, prepId: string, raw: unknown) {
+  const row = await appDb().jobPrep.findFirst({ where: { id: prepId, accountId, status: "READY" }, select: { id: true, report: true } });
+  if (!row) return null;
+  const answers = cleanGapAnswers(raw, gapsOf(row.report));
+  await appDb().jobPrep.update({ where: { id: row.id }, data: { gapAnswers: answers as unknown as Prisma.InputJsonValue } });
+  return answers;
+}
+
+/** APP-557 (A4) · the person edited the short message (or the letter): kept on the preparation and on the application. */
+export async function saveJobPrepMessage(accountId: string, prepId: string, text: string) {
+  const row = await appDb().jobPrep.findFirst({ where: { id: prepId, accountId, status: "READY" }, select: { id: true, kind: true, applicationId: true } });
+  if (!row) return false;
+  const max = prepKind(row.kind) === "LETTER" ? LETTER_MAX_CHARS : MESSAGE_MAX_CHARS;
+  const message = String(text ?? "").replace(/\r\n/g, "\n").trim().slice(0, max);
+  if (!message) return false;
+  await appDb().$transaction(async (tx) => {
+    await tx.jobPrep.update({ where: { id: row.id }, data: { message } });
+    if (row.applicationId && prepKind(row.kind) !== "LETTER") await tx.proApplication.updateMany({ where: { id: row.applicationId, accountId }, data: { preparedMessage: message } });
+  });
+  return true;
 }
 
 /** CV versions the person can start from (the newest first). */
@@ -425,7 +503,7 @@ export async function preparedRefs(accountId: string) {
 /** APP-556 (A4) · the person's newest cover letter for one role, for the panel (UI in APP-557). */
 export async function jobLetterFor(accountId: string, jobRef: string) {
   const row = await appDb().jobPrep.findFirst({ where: { accountId, jobRef, kind: "LETTER" }, orderBy: { createdAt: "desc" } });
-  return row ? { id: row.id, status: row.status as JobPrepStatus, letter: row.message, createdAt: row.createdAt.toISOString() } : null;
+  return row ? { id: row.id, status: row.status as JobPrepStatus, letter: row.message, language: row.language, error: row.status === "FAILED" ? row.error : null, createdAt: row.createdAt.toISOString() } : null;
 }
 
 /**

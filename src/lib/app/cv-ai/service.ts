@@ -50,7 +50,13 @@ export async function quotaUsed(accountId: string, now: Date) {
  */
 export async function createRequest(
   account: { id: string },
-  input: { versionId: string; kind: AiKind; targetLocale?: string | null },
+  input: {
+    versionId: string;
+    kind: AiKind;
+    targetLocale?: string | null;
+    /** APP-558 (A6): REVIEW again with the person's answers to the reinforcing questions (real numbers they know). */
+    answers?: { question: string; answer: string }[];
+  },
   now: Date,
 ): Promise<{ ok: true; id: string } | { ok: false; error: RequestError }> {
   if (!(await getAppSettings()).cvAiEnabled) return { ok: false, error: "disabled" };
@@ -70,6 +76,12 @@ export async function createRequest(
     targetLocale = input.targetLocale;
   }
   if (!docForAgent(parsed.data as CvDoc)) return { ok: false, error: "contact_in_text" };
+  // A6 · reinforcing answers: plain text, bounded, no contacts; stored as the request input (same shape as CREATE).
+  const answers = input.kind === "REVIEW" ? (input.answers ?? []).map((a) => ({ section: "other" as const, question: String(a.question ?? "").slice(0, 300), answer: String(a.answer ?? "").replace(/\s+/g, " ").trim().slice(0, 500) })).filter((a) => a.answer).slice(0, 5) : [];
+  if (answers.length) {
+    const probe = { ...(parsed.data as CvDoc), summary: answers.map((a) => a.answer).join("\n") };
+    if (!docForAgent(probe)) return { ok: false, error: "contact_in_text" };
+  }
 
   const weekOf = asDate(quotaWeek(now));
   const result = await appDb().$transaction(async (tx) => {
@@ -92,7 +104,9 @@ export async function createRequest(
     const versions = await tx.cvVersion.count({ where: { accountId: account.id } });
     const open = await tx.aiCvRequest.count({ where: { accountId: account.id, status: { in: ["QUEUED", "CLAIMED"] } } });
     if (versions + open >= MAX_VERSIONS) return { ok: false as const, error: "limit" as const };
-    const row = await tx.aiCvRequest.create({ data: { accountId: account.id, versionId: v.id, kind: input.kind, targetLocale, status: "QUEUED", weekOf } });
+    const row = await tx.aiCvRequest.create({
+      data: { accountId: account.id, versionId: v.id, kind: input.kind, targetLocale, status: "QUEUED", weekOf, ...(answers.length ? { input: { targetRole: "", answers } as unknown as Prisma.InputJsonValue } : {}) },
+    });
     if (overQuota) await tx.proCredit.create({ data: { accountId: account.id, kind: "CV_REVIEW", qty: -1, ref: row.id } });
     else if (useCredit) await tx.proCredit.create({ data: { accountId: account.id, kind: "JOB_PREP", qty: -1, ref: row.id } });
     return { ok: true as const, id: row.id };
@@ -122,7 +136,10 @@ export type CvAiItem = {
   profile: { targetRoles: string[]; languages: { code: string; level: string }[]; country: string | null };
   doc: CvDoc;
   engine: EngineBrief | null;
-  /** CREATE only (APP-556): the guided answers the CV is written from. `doc` is then the profile base (may be nearly empty). */
+  /**
+   * CREATE (APP-556): the guided answers the CV is written from (`doc` is then the profile base, may be nearly empty).
+   * REVIEW (APP-558, A6): the person's answers to the reinforcing questions; facts they may add, worded as they wrote them.
+   */
   input?: CreateAnswers;
   instructions: { rules: string[] };
 };
@@ -137,6 +154,7 @@ const RULES_COMMON = [
 ];
 const RULES_REVIEW = [
   "Improve the wording of headline, summary, skills and bullets for the target roles, in the same language as doc.",
+  "If `input.answers` is present, the person answered questions about real numbers and results: use those answers in the bullet they belong to, exactly as stated (numbers included), and nothing beyond them.",
   "Titles stay exactly as they are. Skills: reorder or reword only skills already stated in doc; put suggestions for new skills in notes.",
   "Do not turn assisting or supporting into leading or managing, and do not claim seniority the CV never states.",
 ];
@@ -201,7 +219,7 @@ export async function claim(limit: number, now: Date): Promise<CvAiItem[]> {
       profile: { targetRoles: arr<string>(p?.targetRoles), languages: arr<{ code: string; level: string }>(p?.languages), country: p?.country ?? null },
       doc,
       engine,
-      ...(r.kind === "CREATE" ? { input: createAnswersSchema.safeParse(r.input).data } : {}),
+      ...(r.kind === "CREATE" || (r.kind === "REVIEW" && r.input) ? { input: createAnswersSchema.safeParse(r.input).data } : {}),
       instructions: { rules: [...RULES_COMMON, ...(r.kind === "LANGUAGE" ? RULES_LANGUAGE : r.kind === "CREATE" ? RULES_CREATE : RULES_REVIEW)] },
     });
   }
@@ -239,7 +257,11 @@ export async function storeResult(id: string, raw: unknown, now: Date, calls: Wo
     await failNow("input_invalid");
     return { ok: false, status: 410 };
   }
-  const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!) : validateCvAiResult(raw, srcDoc.data as CvDoc, row.kind as AiKind);
+  // A6: a REVIEW asked with answers may use the facts in them (numbers included): they count as source text for the checks.
+  const extra = row.kind === "REVIEW" ? createAnswersSchema.safeParse(row.input) : null;
+  const facts = extra?.success ? extra.data.answers.map((a) => `${a.question} ${a.answer}`).join("\n") : "";
+  const checkDoc = facts ? { ...(srcDoc.data as CvDoc), summary: [(srcDoc.data as CvDoc).summary, facts].filter(Boolean).join("\n") } : (srcDoc.data as CvDoc);
+  const checked = row.kind === "CREATE" ? validateCvCreate(raw, srcDoc.data as CvDoc, input!.data!) : validateCvAiResult(raw, checkDoc, row.kind as AiKind);
   if (!checked.ok) {
     if (checked.injection) {
       // Same CV, same instructions: retrying would not help. The owner looks at it; the person's quota is not spent.
@@ -281,6 +303,8 @@ export async function storeResult(id: string, raw: unknown, now: Date, calls: Wo
         scoreAt: score === null ? null : now,
         parentId: src.id,
         aiRequestId: row.id,
+        // APP-558: the AI's version as it came (per-change accept/decline rebuilds `doc` from it and the parent).
+        ...(row.kind === "REVIEW" ? { aiDoc: v.cv as unknown as Prisma.InputJsonValue } : {}),
       },
     });
     await tx.aiCvRequest.update({

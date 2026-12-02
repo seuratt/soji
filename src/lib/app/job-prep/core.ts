@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { INJECTION_RE, numbersIn } from "@/lib/cv/validate";
 import type { CvDoc } from "@/lib/cv/render";
-import { validateCvAiResult, type CvAiIssue } from "@/lib/app/cv-ai/core";
+import { CHANGES_MAX, cvChangeSchema, validateCvAiResult, type CvAiIssue, type CvChange } from "@/lib/app/cv-ai/core";
 
 /**
  * "Prepare CV and message with AI" for one role (audit 2026-11-25, step 4). Pure: allowance, the answer contract and the blocking
@@ -85,6 +85,12 @@ export const jobPrepOutputSchema = z.object({
    * teu CV não mostra. Tens?"). Never added to the CV by the model: it enters only after the person confirms (APP-557).
    */
   gaps: z.array(z.object({ requirement: z.string().max(120), why: z.string().max(240), question: z.string().max(240) })).max(8).optional(),
+  /**
+   * 02/12 · every wording change of the tailored CV with its reason (same contract as REVIEW): `before` is text from the
+   * person's CV, `after` the new text, `why` the reason in messageLanguage, so the UI shows real reasons. Optional for
+   * older executors; ignored in "message" and "letter" modes (the CV is not touched).
+   */
+  changes: z.array(cvChangeSchema).max(CHANGES_MAX).optional(),
   injectionSuspected: z.boolean(),
 });
 export type JobPrepOutput = z.infer<typeof jobPrepOutputSchema>;
@@ -98,6 +104,7 @@ export const jobPrepApiSchema = z.object({
   message: z.string(),
   notes: z.array(z.string()),
   gaps: z.array(z.object({ requirement: z.string(), why: z.string(), question: z.string() })),
+  changes: z.array(z.object({ field: z.enum(["headline", "summary", "skills", "bullet"]), role: z.number().int(), bullet: z.number().int(), before: z.string(), after: z.string(), why: z.string() })),
   injectionSuspected: z.boolean(),
 });
 
@@ -114,7 +121,7 @@ export function mergeJobPrep(source: CvDoc, out: JobPrepOutput): CvDoc {
 
 export type JobPrepIssue = CvAiIssue | "bullets_shape" | "message_empty" | "message_link" | "message_number" | "message_long";
 export type JobPrepValidation =
-  | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[] }
+  | { ok: true; cv: CvDoc; message: string; notes: string[]; gaps: JobPrepGap[]; changes: CvChange[] }
   | { ok: false; issues: JobPrepIssue[]; injection: boolean };
 
 const URL_RE = /https?:\/\/\S+|www\.\S+/i;
@@ -145,14 +152,19 @@ export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, op
     const known = new Set([...numbersIn(JSON.stringify(source)), ...numbersIn(jobText)]);
     if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
     if (issues.size) return { ok: false, issues: [...issues], injection: false };
-    return { ok: true, cv: source, message, notes: out.notes, gaps };
+    return { ok: true, cv: source, message, notes: out.notes, gaps, changes: [] };
   }
   // A2 + Lead (fix round 1): bullets may be reworded, reordered or left out, never added; no role that had bullets ends with none.
   if (out.bullets.length !== source.experience.length || out.bullets.some((b, i) => (b.length === 0 && (source.experience[i]?.bullets.length ?? 0) > 0) || b.length > (source.experience[i]?.bullets.length ?? 0))) {
     issues.add("bullets_shape");
   }
   const cv = mergeJobPrep(source, out);
-  const review = validateCvAiResult({ cv: { ...cv, links: [] }, changes: [], notes: out.notes, injectionSuspected: out.injectionSuspected }, source, "REVIEW", { allowDrop: true });
+  // Changes: role/bullet only for bullet changes (the worker sends them on every change; they mean nothing elsewhere).
+  const changes: CvChange[] = (out.changes ?? []).map((c) => (c.field === "bullet" ? c : { field: c.field, before: c.before, after: c.after, why: c.why }));
+  // Same checks as REVIEW: every `before` is text from the person's CV; `after` and `why` carry no new number, link or
+  // placeholder. A bullet change points at a real role and bullet of the source.
+  if (changes.some((c) => c.field === "bullet" && (c.role === undefined || c.role >= source.experience.length || (c.bullet !== undefined && c.bullet >= (source.experience[c.role]?.bullets.length ?? 0))))) issues.add("change_not_in_source");
+  const review = validateCvAiResult({ cv: { ...cv, links: [] }, changes, notes: out.notes, injectionSuspected: out.injectionSuspected }, source, "REVIEW", { allowDrop: true });
   if (!review.ok) {
     if (review.injection) return { ok: false, issues: ["injection"], injection: true };
     review.issues.forEach((x) => issues.add(x));
@@ -165,7 +177,7 @@ export function validateJobPrep(raw: unknown, source: CvDoc, jobText: string, op
   const known = new Set([...numbersIn(JSON.stringify(source)), ...numbersIn(jobText)]);
   if (numbersIn(message).some((n) => !known.has(n))) issues.add("message_number");
   if (issues.size) return { ok: false, issues: [...issues], injection: false };
-  return { ok: true, cv: review.ok ? review.cv : cv, message, notes: out.notes, gaps };
+  return { ok: true, cv: review.ok ? review.cv : cv, message, notes: out.notes, gaps, changes };
 }
 
 /** Rules the executor (Claude routine today, API worker later) follows. The server checks the blocking ones again. */
@@ -181,4 +193,5 @@ export const JOB_PREP_RULES = [
   "mode \"message\" (APP-552): the person applies with their CV as it is. Return headline, summary, skills and bullets unchanged from the CV; only the message and notes matter.",
   "mode \"letter\" (APP-556): a full cover letter of 3 to 4 short paragraphs in messageLanguage, in `message`; the CV fields come back unchanged. Same facts-only rules as the message.",
   "gaps (APP-556): requirements of the ad the CV does not show, each with why it is missing and one short question to ask the person. Never add a gap to the CV.",
+  "changes (mode \"full\"): every wording change of the CV, at most 25, the most useful first: field (headline, summary, skills or bullet; for a bullet also role and bullet, the indexes in cv.experience), before = the exact original text from the CV, after = the new text, why = one short reason in messageLanguage tied to the ad. An empty list in the other modes.",
 ];

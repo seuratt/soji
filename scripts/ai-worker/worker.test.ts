@@ -33,7 +33,7 @@ const cvItem = (o: Partial<CvAiItem> = {}): CvAiItem => ({
   id: "cv1", kind: "REVIEW", locale: "pt", docLocale: "en", targetLocale: null, profile: { targetRoles: ["qa"], languages: [], country: "PT" },
   doc: { ...cv, links: [] }, engine: null, instructions: { rules: ["Keep roles."] }, ...o,
 });
-const answer = { headline: "QA analyst for spreadsheets", summary: "Five years testing spreadsheets.", skills: ["Excel", "SQL"], bullets: [["Tested 40 workbooks a month", "Wrote test plans"]], message: "Olá…", notes: [], gaps: [], injectionSuspected: false };
+const answer = { headline: "QA analyst for spreadsheets", summary: "Five years testing spreadsheets.", skills: ["Excel", "SQL"], bullets: [["Tested 40 workbooks a month", "Wrote test plans"]], message: "Olá…", notes: [], gaps: [], changes: [{ field: "headline", role: 0, bullet: 0, before: "QA analyst", after: "QA analyst for spreadsheets", why: "A vaga pede revisão de folhas de cálculo." }], injectionSuspected: false };
 
 type U = { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number; model?: string; type?: string };
 const U1: U = { input_tokens: 100, output_tokens: 2000, cache_read_input_tokens: 1500, cache_creation_input_tokens: 0 };
@@ -105,7 +105,8 @@ describe("AI worker (APP-556) with a fake client", () => {
     expect(requests).toHaveLength(1);
     expect(fails).toHaveLength(0);
     expect(log).toEqual(["extend", "usage", "submit"]);
-    expect(submits[0]!.result).toEqual(answer);
+    // JOB_PREP changes: role/bullet only on bullet changes (the server contract, like REVIEW).
+    expect(submits[0]!.result).toEqual({ ...answer, changes: [{ field: "headline", before: "QA analyst", after: "QA analyst for spreadsheets", why: "A vaga pede revisão de folhas de cálculo." }] });
     expect(usage).toEqual([[{ model: "claude-opus-5-5", attempt: 1, call: 0, outcome: "ok", inputTokens: 100, outputTokens: 2000, cacheReadTokens: 1500, cacheWriteTokens: 0 }]]);
   });
 
@@ -129,7 +130,7 @@ describe("AI worker (APP-556) with a fake client", () => {
     const { model } = fakeModel([split]);
     const { api, submits, fails } = fakeApi();
     expect(await processItem({ queue: "JOB_PREP", kind: "JOB_PREP", item: prep() }, { api, model, sleep: noSleep })).toEqual({ state: "done", attempts: 1 });
-    expect(submits[0]!.result).toEqual(answer);
+    expect(submits[0]!.result).toMatchObject({ headline: answer.headline, message: answer.message });
     expect(fails).toHaveLength(0);
     // A fallback before any usable output: the text after the boundary alone.
     const content = [
@@ -337,6 +338,13 @@ describe("AI worker (APP-556) with a fake client", () => {
     const normal = prep({ cv: { ...cv, summary: "Rater at Scale.ai and Booking.com support, 01.2019 - 03.2021, budget 120.000.000 MZN" } });
     expect(redactItem(normal)).toEqual(normal);
     expect(redactItem(cvItem({ doc: { ...cv, links: ["https://linkedin.com/in/x"] } })).doc.links).toEqual([]);
+  });
+
+  it("02/12: the job-prep schema asks for changes (before/after/why) like REVIEW; bullet changes keep role and bullet", () => {
+    expect(Object.keys(JOB_PREP_SCHEMA.properties as object)).toContain("changes");
+    const out = toContract("JOB_PREP", { ...answer, changes: [{ field: "bullet", role: 0, bullet: 1, before: "Wrote test plans", after: "Wrote test plans for AI workbooks", why: "x" }] }, prep());
+    expect(out.changes).toEqual([{ field: "bullet", role: 0, bullet: 1, before: "Wrote test plans", after: "Wrote test plans for AI workbooks", why: "x" }]);
+    expect(systemPrompt("JOB_PREP", [])).toMatch(/before = the exact original text copied from the CV/);
   });
 
   it("M2: MESSAGE/LETTER ask only for the text; the contract's CV fields come from the item, unchanged", () => {

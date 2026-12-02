@@ -66,21 +66,22 @@ export function docForAgent(doc: CvDoc, names: (string | null | undefined)[] = [
   return { ...redactPIIIn({ ...doc, links: [] }, { names }), links: [] };
 }
 
+/** One wording change with its reason (REVIEW, LANGUAGE and, since 02/12, the job-tailored CV). Bounded. */
+export const cvChangeSchema = z.object({
+  field: z.enum(["headline", "summary", "skills", "bullet"]),
+  role: z.number().int().min(0).max(11).optional(),
+  bullet: z.number().int().min(0).max(7).optional(),
+  before: z.string().max(300),
+  after: z.string().max(300),
+  why: z.string().max(240),
+});
+export type CvChange = z.infer<typeof cvChangeSchema>;
+export const CHANGES_MAX = 25;
+
 /** What the runner hands back (spec §7.3). Bounded so a bad answer cannot flood the database. */
 export const runnerCvAiResultSchema = z.object({
   cv: cvDocSchema,
-  changes: z
-    .array(
-      z.object({
-        field: z.enum(["headline", "summary", "skills", "bullet"]),
-        role: z.number().int().min(0).max(11).optional(),
-        bullet: z.number().int().min(0).max(7).optional(),
-        before: z.string().max(300),
-        after: z.string().max(300),
-        why: z.string().max(240),
-      }),
-    )
-    .max(25),
+  changes: z.array(cvChangeSchema).max(CHANGES_MAX),
   notes: z.array(z.string().max(240)).max(6),
   injectionSuspected: z.boolean(),
 });

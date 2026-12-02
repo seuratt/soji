@@ -118,3 +118,34 @@ describe("R2-M6 · message language", () => {
     for (const l of ["nl", "", null, undefined, "xx"]) expect(messageLocaleOf(l as string)).toBeNull();
   });
 });
+
+describe("02/12 · job-tailored CV changes (before / after / why)", () => {
+  const src = {
+    headline: "QA analyst", summary: "Five years testing spreadsheets.", links: [],
+    experience: [{ company: "Acme", title: "QA Analyst", start: "2020", end: "Present", bullets: ["Tested 40 workbooks a month", "Wrote test plans"] }],
+    education: [], skills: ["Excel"], languages: [], certifications: [],
+  } as unknown as CvDoc;
+  const base = { headline: "QA analyst for AI spreadsheets", summary: "Five years testing spreadsheets.", skills: ["Excel"], bullets: [["Tested 40 workbooks a month", "Wrote test plans"]], message: "Olá, candidato-me.", notes: [], gaps: [], injectionSuspected: false };
+  const ch = (o: Record<string, unknown>) => ({ field: "headline", before: "QA analyst", after: "QA analyst for AI spreadsheets", why: "A vaga é de folhas de cálculo com IA.", ...o });
+  it("accepted and returned when every before is text from the CV", () => {
+    const v = validateJobPrep({ ...base, changes: [ch({}), ch({ field: "bullet", role: 0, bullet: 1, before: "Wrote test plans", after: "Wrote test plans" })] }, src, "AI spreadsheets");
+    expect(v.ok).toBe(true);
+    if (v.ok) expect(v.changes).toHaveLength(2);
+  });
+  it("rejects a before that is not in the CV, a role or bullet that does not exist, a new number in after, and oversized lists", () => {
+    const issues = (changes: unknown[]) => {
+      const v = validateJobPrep({ ...base, changes }, src, "AI spreadsheets");
+      return v.ok ? [] : v.issues;
+    };
+    expect(issues([ch({ before: "Senior QA lead" })])).toContain("change_not_in_source");
+    expect(issues([ch({ field: "bullet", role: 3, bullet: 0, before: "Wrote test plans" })])).toContain("change_not_in_source");
+    expect(issues([ch({ field: "bullet", role: 0, bullet: 5, before: "Wrote test plans" })])).toContain("change_not_in_source");
+    expect(issues([ch({ after: "QA analyst, 99 workbooks" })])).toContain("new_number");
+    expect(issues([ch({ why: "x".repeat(241) })])).toEqual(["schema"]);
+    expect(issues(Array.from({ length: 26 }, () => ch({})))).toEqual(["schema"]);
+  });
+  it("older executors without changes still pass (empty list)", () => {
+    const v = validateJobPrep(base, src, "AI spreadsheets");
+    expect(v.ok && v.changes).toEqual([]);
+  });
+});

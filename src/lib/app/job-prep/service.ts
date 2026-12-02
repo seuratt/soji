@@ -6,7 +6,7 @@ import { appLocale, appPath } from "@/lib/app/copy";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import { cvDocSchema } from "@/lib/app/cv-doc";
 import { buildBaseDoc } from "@/lib/app/base-cv";
-import { docForAgent, quotaWeek, REVIEWABLE_SOURCES } from "@/lib/app/cv-ai/core";
+import { docForAgent, quotaWeek, REVIEWABLE_SOURCES, type CvChange } from "@/lib/app/cv-ai/core";
 import { canApply } from "@/lib/app/eligibility";
 import { notify } from "@/lib/app/notifications";
 import { safeScore } from "@/lib/app/cv-score";
@@ -335,7 +335,7 @@ export async function storeJobPrepResult(
         });
     await tx.jobPrep.update({
       where: { id },
-      data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes, gaps: v.gaps } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
+      data: { status: "READY", resultVersionId: version.id, message: v.message, report: { notes: v.notes, gaps: v.gaps, changes: v.changes } as unknown as Prisma.InputJsonValue, error: null, leaseUntil: null, finishedAt: new Date(), ...tokens },
     });
     // A cover letter stays on its own row: the application keeps the short message (APP-552) and its CV.
     if (row.applicationId && kind !== "LETTER") {
@@ -419,6 +419,8 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
   const version = row.resultVersionId ? await appDb().cvVersion.findFirst({ where: { id: row.resultVersionId, accountId }, select: { id: true, doc: true, locale: true } }) : null;
   const doc = version ? (cvDocSchema.safeParse(version.doc).data as CvDoc | undefined) : undefined;
   const notes = Array.isArray((row.report as { notes?: unknown } | null)?.notes) ? ((row.report as { notes: string[] }).notes) : [];
+  // 02/12 · the tailored CV's changes with their reasons (empty for older rows and for message/letter).
+  const changes = Array.isArray((row.report as { changes?: unknown } | null)?.changes) ? ((row.report as { changes: CvChange[] }).changes) : [];
   return {
     id: row.id,
     status: row.status as JobPrepStatus,
@@ -428,6 +430,7 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
     sourceVersionId: row.versionId,
     message: row.message,
     notes,
+    changes,
     versionId: version?.id ?? null,
     cvText: doc && version ? docToText(doc, {}, undefined, CV_SECTION_LABELS[isCvDocLocale(version.locale) ? version.locale : "en"]) : null,
     createdAt: row.createdAt.toISOString(),

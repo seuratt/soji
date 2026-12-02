@@ -61,6 +61,15 @@ describe("AI eval set (APP-560)", () => {
     expect(bad.rows[0]!.grade!.issues).toContain("message_number");
   });
 
+  it("02/12: the grader checks the job-tailored CV changes (before must be in the CV)", () => {
+    const c = cases.find((x) => x.mode === "full" && !x.expectInjection)!;
+    const out = { headline: c.source.headline, summary: c.source.summary, skills: c.source.skills, bullets: c.source.experience.map((e) => e.bullets), message: `I would like to apply for ${c.item.job.title}.`, notes: [], gaps: [], injectionSuspected: false };
+    const good = { ...out, changes: [{ field: "summary", before: c.source.summary, after: c.source.summary, why: "Kept." }] };
+    const bad = { ...out, changes: [{ field: "summary", before: "Invented sentence that is nowhere in the CV", after: "x", why: "y" }] };
+    expect(gradeAnswers(cases, { [c.id]: good }).summary.rejected).toBe(0);
+    expect(gradeAnswers(cases, { [c.id]: bad }).rows[0]!.grade!.issues).toContain("change_not_in_source");
+  });
+
   it("answers saved in scripts/ai-eval/answers (if any) all pass the server validator", () => {
     const dir = path.join(__dirname, "answers");
     let files: string[] = [];

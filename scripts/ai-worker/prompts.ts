@@ -37,6 +37,8 @@ Message (in messageLanguage): at most 120 words, ready to paste into an applicat
 
 gaps: every clear requirement of the ad the CV does not show. For each: requirement (short), why (what the ad asks and what the CV does or does not say), question (one short, friendly question in messageLanguage the person can answer with yes/no and where they used it, naming the requirement from the ad: "The role asks for <requirement> and your CV does not show it. Have you used it?"). Never add a gap to the CV. An empty list when nothing important is missing.
 
+changes: every wording change you made to the CV, at most 25, the most useful first. field is headline, summary, skills or bullet; for a bullet, role and bullet are its indexes in cv.experience (0 for the other fields). before = the exact original text copied from the CV, after = your new text, why = one short reason in messageLanguage tied to what the ad asks. Never list a change you did not make.
+
 notes: at most 6 short practical tips in messageLanguage. Never promise interviews or results.`;
 
 const MESSAGE = `TASK: write a short intro message for ONE job (mode "message"). The person applies with their CV exactly as it is.
@@ -107,7 +109,7 @@ export function rejectionNote(issues: string[]): string {
     message_link: "a link in the message",
     message_empty: "an empty message",
     message_long: "a message longer than allowed",
-    change_not_in_source: "a change whose before text is not in the source",
+    change_not_in_source: "a change whose before text is not in the source, or that points at a role or bullet that does not exist",
     missing_text: "a headline or summary that was dropped",
     title_length: "a translated title or degree far longer or shorter than the original",
     schema: "an answer that does not match the required fields",

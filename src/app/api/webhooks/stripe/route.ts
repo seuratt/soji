@@ -74,9 +74,9 @@ export async function POST(req: Request) {
             if (s0?.metadata?.kind === "academy" && s0.client_reference_id) await markAcademyRefunded(s0.client_reference_id);
             // APP-555 (D4): a refund inside the paid first month takes the founder free month back.
             else if (!s0) {
-              const { revokeFounderBonusOnRefund } = await import("@/lib/app/founder-bonus");
-              const changed = await revokeFounderBonusOnRefund(pi, stripe);
-              if (changed) await syncSubscription(changed);
+              const { appRefundWork } = await import("@/lib/app/founder-bonus");
+              const work = await appRefundWork(pi, stripe);
+              if (work) await work();
             }
           }
         }
@@ -142,6 +142,15 @@ export async function POST(req: Request) {
             const result = await recordPostgresStripeEvent(event, () => markAcademyRefunded(id));
             await finishAcademyRefunded(id);
             return NextResponse.json(result === "duplicate" ? { ok: true, duplicate: true } : { ok: true });
+          }
+          // APP-555 (D4, round 2): a refunded SOJI Pro subscription payment, same work as the MySQL path, in the App transaction.
+          if (!purchase) {
+            const { appRefundWork } = await import("@/lib/app/founder-bonus");
+            const work = await appRefundWork(pi, stripe);
+            if (work) {
+              const result = await recordPostgresStripeEvent(event, work);
+              return NextResponse.json(result === "duplicate" ? { ok: true, duplicate: true } : { ok: true });
+            }
           }
         }
       }

@@ -24,7 +24,7 @@ type Copy = {
   rate: string;
   error: string;
   /** APP-555 (D4/D5): the group-1 Black Friday free month, on the plan page and in Stripe Checkout. */
-  bonus: { plan: string; applied: string; checkoutMonth: string; checkoutYear: string; deadlineGeneric: string };
+  bonus: { plan: string; applied: string; removed: string; checkoutMonth: string; checkoutYear: string; deadlineGeneric: string };
   linkMail: { subject: string; body: string; ignore: string; button: string };
   linkPage: { title: string; pending: string; cta: string; linked: string; expired: string; invalid: string; back: string };
 };
@@ -51,6 +51,7 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     bonus: {
       plan: "Founder group 1: if you subscribe by {deadline}, you pay the 1st month and the 2nd is on us. On the yearly plan, your year lasts 13 months. Applied automatically, no codes. Cancelling or asking for a refund in the 1st month removes it.",
       applied: "Your founder free month is applied.",
+      removed: "Your founder free month was removed because the subscription was cancelled or refunded in the 1st month. Undoing the cancel does not bring it back.",
       checkoutMonth: "Founder group 1: because you subscribe by {deadline}, you pay the 1st month today and the 2nd is on us. It is applied automatically after this payment; cancelling or a refund in the 1st month removes it.",
       checkoutYear: "Founder group 1: because you subscribe by {deadline}, your year lasts 13 months. You pay the year today and the renewal moves one month later, automatically after this payment; cancelling or a refund in the 1st year removes it.",
       deadlineGeneric: "3 days after your 7-day trial ends",
@@ -92,6 +93,7 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     bonus: {
       plan: "Grupo 1 de fundadores: se subscreveres até {deadline}, pagas o 1.º mês e o 2.º é por nossa conta. No plano anual, o teu ano dura 13 meses. É aplicado automaticamente, sem códigos. Cancelar ou pedir reembolso no 1.º mês retira-o.",
       applied: "O teu mês grátis de fundador já está aplicado.",
+      removed: "O teu mês grátis de fundador foi retirado porque a subscrição foi cancelada ou reembolsada no 1.º mês. Anular o cancelamento não o devolve.",
       checkoutMonth: "Grupo 1 de fundadores: como subscreves até {deadline}, pagas hoje o 1.º mês e o 2.º é por nossa conta. É aplicado automaticamente depois deste pagamento; cancelar ou pedir reembolso no 1.º mês retira-o.",
       checkoutYear: "Grupo 1 de fundadores: como subscreves até {deadline}, o teu ano dura 13 meses. Pagas hoje o ano e a renovação passa um mês para a frente, automaticamente depois deste pagamento; cancelar ou pedir reembolso no 1.º ano retira-o.",
       deadlineGeneric: "3 dias depois do fim dos teus 7 dias de teste",
@@ -133,6 +135,7 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     bonus: {
       plan: "Grupo 1 de fundadores: si te suscribes hasta {deadline}, pagas el 1.er mes y el 2.º corre de nuestra cuenta. En el plan anual, tu año dura 13 meses. Se aplica automáticamente, sin códigos. Cancelar o pedir un reembolso en el 1.er mes lo retira.",
       applied: "Tu mes gratis de fundador ya está aplicado.",
+      removed: "Tu mes gratis de fundador se retiró porque la suscripción se canceló o se reembolsó en el 1.er mes. Anular la cancelación no lo devuelve.",
       checkoutMonth: "Grupo 1 de fundadores: como te suscribes hasta {deadline}, pagas hoy el 1.er mes y el 2.º corre de nuestra cuenta. Se aplica automáticamente después de este pago; cancelar o un reembolso en el 1.er mes lo retira.",
       checkoutYear: "Grupo 1 de fundadores: como te suscribes hasta {deadline}, tu año dura 13 meses. Pagas hoy el año y la renovación se mueve un mes, automáticamente después de este pago; cancelar o un reembolso en el 1.er año lo retira.",
       deadlineGeneric: "3 días después del fin de tus 7 días de prueba",

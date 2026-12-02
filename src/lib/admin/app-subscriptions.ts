@@ -80,7 +80,7 @@ export async function readAppSubscriptions(params: SubscriptionsParams) {
   const trialingAccounts = trialingIds.length ? await db.academyLearner.findMany({ where: { id: { in: trialingIds } }, select: { id: true, email: true } }) : [];
   const { bonusPaidUntilFor, bonusPhase } = await import("@/lib/app/founder-bonus");
   const paidUntil = await bonusPaidUntilFor(trialingAccounts);
-  const phaseOf = (r: { accountId: string; status: string | null }) => bonusPhase(r.status, paidUntil.get(r.accountId), now);
+  const phaseOf = (r: { accountId: string; status: string | null }) => bonusPhase(r.status, paidUntil.get(r.accountId)?.until, now, paidUntil.get(r.accountId)?.removed);
   const accounts = new Map((await db.academyLearner.findMany({
     where: { id: { in: page.map((r) => r.accountId) }, deletedAt: null },
     select: { id: true, name: true, email: true, plan: true, trialEndsAt: true, trialUsedAt: true, currentPeriodEnd: true, cvChecksMonth: true, cvChecksUsed: true, proGrantEndsAt: true, tier: true },

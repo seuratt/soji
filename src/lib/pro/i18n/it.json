@@ -440,7 +440,8 @@
   "invalidBody": "Potrebbe essere già stato usato o copiato in modo incompleto. Lascia di nuovo la tua email nella pagina di SOJI Pro.",
   "back": "Torna a SOJI Pro",
   "leave": "Rimuovi la mia email dalla lista",
-  "left": "Fatto. La tua email è stata rimossa dalla lista di SOJI Pro."
+  "left": "Fatto. La tua email è stata rimossa dalla lista di SOJI Pro.",
+  "kept": "Fatto. Non ti scriveremo più sulla lista; il tuo posto e il tuo prezzo restano."
  },
  "early": {
   "badge": "Accesso anticipato · SOJI Pro",

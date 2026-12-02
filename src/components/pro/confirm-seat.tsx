@@ -8,7 +8,7 @@ import { fill, type ProCopy } from "@/lib/pro/copy";
 import type { ConfirmView } from "@/lib/pro/waitlist";
 import { SampleJobs } from "@/components/pro/sample-jobs";
 
-type View = ConfirmView | { state: "rate" } | { state: "left" };
+type View = ConfirmView | { state: "rate" } | { state: "left" } | { state: "kept" };
 
 /**
  * The e-mail link opens this page; the seat is taken only when the person presses the button (link scanners do not click).
@@ -46,7 +46,10 @@ export function ConfirmSeat({
       disabled={pending}
       onClick={() =>
         start(async () => {
-          if (await leaveProWaitlist(token)) setView({ state: "left" });
+          const r = await leaveProWaitlist(token);
+          // A paying founder keeps the seat: only list e-mails stop (APP-555), so never say the e-mail was removed.
+          if (r === "kept") setView({ state: "kept" });
+          else if (r) setView({ state: "left" });
         })
       }
       className="mt-8 text-sm text-text-muted underline underline-offset-2 hover:text-text"
@@ -91,6 +94,9 @@ export function ConfirmSeat({
     body = <p className="mt-3 text-text-muted">{c.form.errors.rate}</p>;
   } else if (view.state === "left") {
     title = k.left;
+    body = null;
+  } else if (view.state === "kept") {
+    title = k.kept;
     body = null;
   }
 

@@ -448,7 +448,8 @@
   "invalidBody": "It may have been used already or copied incompletely. Leave your e-mail again on the SOJI Pro page.",
   "back": "Back to SOJI Pro",
   "leave": "Remove my e-mail from the list",
-  "left": "Done. Your e-mail was removed from the SOJI Pro list."
+  "left": "Done. Your e-mail was removed from the SOJI Pro list.",
+  "kept": "Done. We will not write to you about the list again; your seat and your price stay."
  },
  "trust": {
   "updated": "Updated {date}",

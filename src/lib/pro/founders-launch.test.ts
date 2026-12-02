@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
+
+const sync = vi.hoisted(() => ({ isApp: true, synced: [] as unknown[] }));
+vi.mock("@/lib/app/billing-sync", () => ({ isAppSubscription: () => sync.isApp, syncSubscription: async (s: unknown) => void sync.synced.push(s) }));
 import { canonicalEmail, checkMx, classifyPending, looksLikeTypo, type MxState } from "./merge-pending";
-import { addMonth, revokeFounderBonus, bonusDeadline, bonusDeadlineText, bonusDecision, bonusPhase, bonusPromised, type BonusInput } from "@/lib/app/founder-bonus";
+import { addMonth, appRefundWork, revokeFounderBonus, bonusDeadline, bonusDeadlineText, bonusDecision, bonusPhase, bonusPromised, type BonusInput } from "@/lib/app/founder-bonus";
 import { renderLaunchMail, LAUNCH_MAIL } from "./launch-mail";
 import { activeSince } from "./idle-seats";
 import { BF_END, group1Closed, honoursGroup1 } from "./black-friday";
@@ -225,6 +228,38 @@ describe("free month taken back on an early cancel or refund (I1, fake Stripe)",
     expect(update.mock.calls[0][1]).toMatchObject({ trial_end: paidUntil, metadata: { founderBonusRemoved: "refund" } });
     await revokeFounderBonus(sub({ status: "active", trial_end: null, cancel_at_period_end: false }), stripe, "refund", inMonth1);
     expect(update.mock.calls[1][1]).toMatchObject({ discounts: "" });
+  });
+});
+
+describe("refund work shared by both webhook paths (round 2)", () => {
+  const paidUntil = Math.floor(Date.now() / 1000) + 10 * 86_400;
+  const subscription = { id: "sub_r", status: "trialing", cancel_at_period_end: false, cancel_at: null, trial_end: paidUntil + 30 * 86_400, metadata: { founderBonus: "month", founderBonusPaidUntil: String(paidUntil) } };
+  const fakeStripe = (withInvoice = true) => {
+    const update = vi.fn(async (id: string, params: Record<string, unknown>) => ({ id, ...params }));
+    return {
+      update,
+      stripe: {
+        invoicePayments: { list: async () => ({ data: withInvoice ? [{ invoice: "in_1" }] : [] }) },
+        invoices: { retrieve: async () => ({ id: "in_1", parent: { subscription_details: { subscription: "sub_r" } } }) },
+        subscriptions: { retrieve: async () => subscription, update },
+      } as unknown as Parameters<typeof appRefundWork>[1],
+    };
+  };
+  it("a SOJI Pro subscription payment: removes the free month and resyncs", async () => {
+    sync.isApp = true;
+    sync.synced.length = 0;
+    const { stripe, update } = fakeStripe();
+    const work = await appRefundWork("pi_1", stripe);
+    expect(work).toBeTypeOf("function");
+    await work!();
+    expect(update.mock.calls[0][1]).toMatchObject({ trial_end: paidUntil, metadata: { founderBonusRemoved: "refund" } });
+    expect(sync.synced).toHaveLength(1);
+  });
+  it("another product, or a payment without an invoice: no work", async () => {
+    sync.isApp = false;
+    expect(await appRefundWork("pi_1", fakeStripe().stripe)).toBeNull();
+    sync.isApp = true;
+    expect(await appRefundWork("pi_1", fakeStripe(false).stripe)).toBeNull();
   });
 });
 

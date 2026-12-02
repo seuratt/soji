@@ -148,7 +148,7 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
     const url = await launch.prepareLeaveLink(row.id);
     const secret = url!.match(/confirm\/([a-f0-9]{64})$/)![1];
     const before = await w.seatsGiven();
-    expect(await w.leaveWaitlist(secret)).toBe(true);
+    expect(await w.leaveWaitlist(secret)).toBe("removed");
     const gone = await prisma.proWaitlist.findUniqueOrThrow({ where: { id: row.id } });
     expect(gone.email).toBe(`${w.REMOVED_PREFIX}${row.id}`);
     expect(gone.forfeitedAt).not.toBeNull();
@@ -160,7 +160,7 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
     const row = await seat("m-ok1");
     await prisma.proWaitlist.update({ where: { id: row.id }, data: { convertedAt: new Date() } });
     const url = await launch.prepareLeaveLink(row.id);
-    expect(await w.leaveWaitlist(url!.match(/confirm\/([a-f0-9]{64})$/)![1])).toBe(true);
+    expect(await w.leaveWaitlist(url!.match(/confirm\/([a-f0-9]{64})$/)![1])).toBe("kept");
     const kept = await seat("m-ok1");
     expect(kept).toMatchObject({ email: email("m-ok1"), forfeitedAt: null, seat: row.seat });
     expect(kept.listOptOutAt).not.toBeNull();
@@ -238,6 +238,19 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
       const out = await bonus.applyFounderBonus(inv(), sub(row.id, "year", Date.UTC(2027, 11, 10) / 1000), stripe, { id: acc.id, email: acc.email, founderWindowEndsAt: null });
       expect("applied" in out && out.applied).toBe("extend");
       expect(calls.at(-1)?.params).toMatchObject({ trial_end: Date.UTC(2028, 0, 10) / 1000, proration_behavior: "none" });
+    });
+
+    it("removing the bonus (early cancel) marks the row; it is never applied again (round 2)", async () => {
+      const row = await seat("f1");
+      expect(row.bonusAppliedAt).not.toBeNull();
+      const paidUntil = Math.floor(Date.now() / 1000) + 10 * 86_400;
+      const s = { id: `sub_${row.id}`, status: "trialing", cancel_at_period_end: true, cancel_at: null, trial_end: paidUntil + 30 * 86_400, metadata: { founderBonus: "month", founderBonusPaidUntil: String(paidUntil), founderSeatId: row.id } } as unknown as Stripe.Subscription;
+      expect(await bonus.revokeFounderBonus(s, stripe, "cancel")).not.toBeNull();
+      const after = await seat("f1");
+      expect(after.bonusRemovedAt).not.toBeNull();
+      expect(after.bonusAppliedAt?.toISOString()).toBe(row.bonusAppliedAt!.toISOString());
+      expect(bonus.bonusPromised(after)).toBe(false);
+      expect(await bonus.applyFounderBonus(inv(), sub(row.id, "month"), stripe, { id: "acc-f1", email: email("f1") })).toEqual({ skip: "already" });
     });
 
     it("no bonus: group 2, paid after the window, admin row released", async () => {

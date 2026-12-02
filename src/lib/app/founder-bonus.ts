@@ -217,44 +217,73 @@ export async function revokeFounderBonus(sub: Stripe.Subscription, stripe: Pick<
     ? { discounts: "", metadata }
     : { trial_end: paidUntil, proration_behavior: "none", metadata, ...(sub.cancel_at && sub.cancel_at > paidUntil ? { cancel_at: paidUntil } : {}) };
   const updated = await stripe.subscriptions.update(sub.id, params, { idempotencyKey: `soji555_revoke_${sub.id}_${paidUntil}` });
-  const accountId = sub.metadata?.accountId;
-  console.info("[app] founder free month removed", sub.id, reason, accountId ?? "");
+  // Round 2 (R2-I2): the list row says so too (bonusAppliedAt stays, so the bonus can never be applied again). Undoing the cancel
+  // later does not give it back (Lead decision 02/12, DECISIONS.md, for Pedro to confirm).
+  const seatId = sub.metadata?.founderSeatId;
+  if (seatId && seatId !== "none") {
+    await appDb().proWaitlist.updateMany({ where: { id: seatId, bonusAppliedAt: { not: null }, bonusRemovedAt: null }, data: { bonusRemovedAt: new Date() } });
+  }
+  console.info("[app] founder free month removed", sub.id, reason, sub.metadata?.accountId ?? "");
   return updated;
 }
 
-/** charge.refunded for a SOJI Pro subscription payment: finds the subscription and takes the bonus back if still early. */
-export async function revokeFounderBonusOnRefund(paymentIntent: string, stripe: Stripe, now = new Date()) {
+type RefundStripe = Pick<Stripe, "invoicePayments" | "invoices" | "subscriptions">;
+
+/** The subscription a refunded payment belonged to (through its invoice), or null for any other payment. */
+export async function refundedSubscription(paymentIntent: string, stripe: RefundStripe): Promise<Stripe.Subscription | null> {
   const payments = await stripe.invoicePayments.list({ payment: { type: "payment_intent", payment_intent: paymentIntent }, limit: 1 });
   const inv = payments.data[0]?.invoice;
   const invoice = typeof inv === "string" ? await stripe.invoices.retrieve(inv) : inv && !("deleted" in inv && inv.deleted) ? (inv as Stripe.Invoice) : null;
   const subRef = invoice?.parent?.subscription_details?.subscription;
   if (!subRef) return null;
-  const sub = typeof subRef === "string" ? await stripe.subscriptions.retrieve(subRef) : subRef;
-  return revokeFounderBonus(sub, stripe, "refund", now);
+  return typeof subRef === "string" ? await stripe.subscriptions.retrieve(subRef) : subRef;
 }
 
-export type BonusPhase = "paid" | "free" | null;
+/** charge.refunded for a SOJI Pro subscription payment: finds the subscription and takes the bonus back if still early. */
+export async function revokeFounderBonusOnRefund(paymentIntent: string, stripe: RefundStripe, now = new Date()) {
+  const sub = await refundedSubscription(paymentIntent, stripe);
+  return sub ? revokeFounderBonus(sub, stripe, "refund", now) : null;
+}
+
+/**
+ * The work for a refunded SOJI Pro subscription payment (remove the free month if still early, then resync the account), or
+ * null when the payment is not a SOJI Pro subscription's. Both webhook paths use it: MySQL runs it directly, PostgreSQL runs it
+ * inside recordPostgresStripeEvent (round 2, N-M4).
+ */
+export async function appRefundWork(paymentIntent: string, stripe: RefundStripe, now = new Date()): Promise<(() => Promise<void>) | null> {
+  const sub = await refundedSubscription(paymentIntent, stripe);
+  const { isAppSubscription, syncSubscription } = await import("./billing-sync");
+  if (!sub || !isAppSubscription(sub)) return null;
+  return async () => {
+    const changed = await revokeFounderBonus(sub, stripe, "refund", now);
+    if (changed) await syncSubscription(changed);
+  };
+}
+
+export type BonusPhase = "paid" | "free" | "removed" | null;
 
 /**
  * Where a founder subscription with the free month is (fix round 1 M5). Stripe shows the moved renewal as "trialing" for the
  * whole first period: before the paid date it is a normal paid period, after it the free month (0 € in the MRR).
  */
-export function bonusPhase(status: string | null | undefined, paidUntil: Date | null | undefined, now = new Date()): BonusPhase {
+export function bonusPhase(status: string | null | undefined, paidUntil: Date | null | undefined, now = new Date(), removed = false): BonusPhase {
   if (status !== "trialing" || !paidUntil) return null;
+  // Taken back (round 2): the rest of the paid period is a normal paid period, no free month follows.
+  if (removed) return "removed";
   return now.getTime() >= paidUntil.getTime() ? "free" : "paid";
 }
 
 /** End of the paid first period per account, for accounts whose founder row got the free month (linked row or same e-mail). */
-export async function bonusPaidUntilFor(accounts: { id: string; email: string }[]): Promise<Map<string, Date>> {
+export async function bonusPaidUntilFor(accounts: { id: string; email: string }[]): Promise<Map<string, { until: Date; removed: boolean }>> {
   if (!accounts.length) return new Map();
   const rows = await appDb().proWaitlist.findMany({
     where: { bonusPaidUntil: { not: null }, OR: [{ accountId: { in: accounts.map((a) => a.id) } }, { accountId: null, email: { in: accounts.map((a) => a.email.trim().toLowerCase()) } }] },
-    select: { accountId: true, email: true, bonusPaidUntil: true },
+    select: { accountId: true, email: true, bonusPaidUntil: true, bonusRemovedAt: true },
   });
-  const out = new Map<string, Date>();
+  const out = new Map<string, { until: Date; removed: boolean }>();
   for (const a of accounts) {
     const row = rows.find((r) => r.accountId === a.id) ?? rows.find((r) => !r.accountId && r.email === a.email.trim().toLowerCase());
-    if (row?.bonusPaidUntil) out.set(a.id, row.bonusPaidUntil);
+    if (row?.bonusPaidUntil) out.set(a.id, { until: row.bonusPaidUntil, removed: !!row.bonusRemovedAt });
   }
   return out;
 }

@@ -1412,6 +1412,8 @@ model ProWaitlist {
   bonusPaidUntil DateTime?
   /// APP-555 r1 · the person left the list but keeps the seat because they pay: no more list e-mails.
   listOptOutAt DateTime?
+  /// APP-555 r2 · the free month was taken back (cancel or refund in the paid first period). bonusAppliedAt stays, so it is never applied again.
+  bonusRemovedAt DateTime?
   createdAt   DateTime  @default(now())
 
   @@unique([wave, seat])

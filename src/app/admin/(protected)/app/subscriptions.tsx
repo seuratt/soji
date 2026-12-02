@@ -63,7 +63,7 @@ export async function AppSubscriptions({ params, canViewSupport, canViewAccounts
           { key: "status", header: "Stripe", cell: (r) => {
             // APP-555 (M5): Stripe's "trialing" here is the founder bonus, never a trial.
             const s = r.founderBonus === "free" ? { label: "Mês grátis", tone: "info" as Tone }
-              : r.founderBonus === "paid" ? statuses.active
+              : r.founderBonus === "paid" || r.founderBonus === "removed" ? statuses.active
               : statuses[r.status ?? ""] ?? { label: r.status ?? "—", tone: "neutral" as Tone };
             return <div className="grid gap-1">
               <StatusPill tone={s.tone} className={cn("w-fit", contrast[s.tone])}>{s.label}</StatusPill>

@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
  * Prices come from scripts/stripe-sandbox-setup.ts. The test creates its own 100 %-off "once" coupon in test mode and deletes
  * every Stripe object it made at the end.
  */
+let operator: { id: string; email: string } | null = null;
+vi.mock("@/auth", () => ({ auth: vi.fn(async () => (operator ? { user: operator } : null)) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: (f: unknown) => f }));
 vi.mock("@/lib/mail/transactional", () => ({
   providerFromEnv: () => "dev",
@@ -28,6 +30,7 @@ describe.skipIf(!runIt)("Founder free month in the Stripe sandbox (APP-555)", ()
   const cleanup: (() => Promise<unknown>)[] = [];
   let sync: typeof import("./billing-sync");
   let bonus: typeof import("./founder-bonus");
+  let chg: typeof import("./subscription-changes");
   const priceOf = async (k: string) => (await stripe.prices.list({ lookup_keys: [k] })).data[0]!;
 
   /** Account + confirmed group-1 list row saved before the deadline (optionally under another e-mail, linked). */
@@ -71,6 +74,13 @@ describe.skipIf(!runIt)("Founder free month in the Stripe sandbox (APP-555)", ()
     vi.stubEnv("FOUNDER_BF_COUPON_ID", coupon.id);
     sync = await import("./billing-sync");
     bonus = await import("./founder-bonus");
+    chg = await import("./subscription-changes");
+    const u = await prisma.user.create({ data: { email: `sbx555-billing-${run}@example.test`, password: "x", appAdminCapabilities: ["billing:write", "billing:read"] }, select: { id: true, email: true } });
+    operator = u;
+    cleanup.push(async () => {
+      await prisma.adminAccessLog.deleteMany({ where: { adminId: u.id } });
+      await prisma.user.delete({ where: { id: u.id } });
+    });
   }, 60_000);
 
   afterAll(async () => {
@@ -285,4 +295,46 @@ describe.skipIf(!runIt)("Founder free month in the Stripe sandbox (APP-555)", ()
     const charged = (await stripe.invoices.list({ subscription: sub.id, limit: 10 })).data.filter((i) => i.amount_paid > 0);
     expect(charged).toHaveLength(1); // only the 1st month
   }, 300_000);
+
+  it("R2-I1: after the bonus is removed (cancel kept as cancel_at), the App can undo the cancel; the free month stays removed", async () => {
+    await mode("extend");
+    const { acc, row } = await founder("undo-cancel-at");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    const paidUntil = sub.items.data[0]!.current_period_end;
+    await sync.handleAppInvoice(first, true, new Date());
+    await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
+    await sync.syncSubscription((await bonus.revokeFounderBonus(await stripe.subscriptions.retrieve(sub.id), stripe, "cancel"))!);
+    const cancelled = await stripe.subscriptions.retrieve(sub.id);
+    expect(cancelled.cancel_at).toBe(paidUntil);
+    expect((await prisma.proWaitlist.findUniqueOrThrow({ where: { id: row.id } })).bonusRemovedAt).not.toBeNull();
+    // A second cancel is refused as pending, a change of interval too.
+    expect(await chg.previewSubscriptionChange(acc.id, "CANCEL_AT_END")).toMatchObject({ ok: false, refusal: "cancel_pending" });
+    expect(await chg.previewSubscriptionChange(acc.id, "TO_YEARLY")).toMatchObject({ ok: false, refusal: "cancel_pending" });
+    const undo = await chg.previewSubscriptionChange(acc.id, "UNDO_CANCEL");
+    if (!undo.ok) throw new Error(undo.refusal);
+    expect(await chg.applySubscriptionChange({ accountId: acc.id, kind: "UNDO_CANCEL", reason: "Sandbox", fingerprint: undo.fingerprint, prorationDate: undo.prorationDate })).toBe("confirmed");
+    const back = await stripe.subscriptions.retrieve(sub.id);
+    expect([back.cancel_at, back.cancel_at_period_end]).toEqual([null, false]);
+    expect(back.trial_end).toBe(paidUntil); // the free month does not come back (Lead decision 02/12)
+    expect((await prisma.academyLearner.findUniqueOrThrow({ where: { id: acc.id } })).plan).toBe("ACTIVE");
+  }, 120_000);
+
+  it("R2-I1: the plain form (cancel_at_period_end) is still pending and undone the same way", async () => {
+    const { acc, row } = await founder("undo-cpe");
+    const { sub, first } = await subscribe(acc.id, row.id, "soji_pro_founder1_month");
+    await prisma.proWaitlist.update({ where: { id: row.id }, data: { wave: 2 } }); // no bonus here: plain subscription
+    await sync.handleAppInvoice(first, true, new Date());
+    const go = async (kind: "CANCEL_AT_END" | "UNDO_CANCEL") => {
+      const p = await chg.previewSubscriptionChange(acc.id, kind);
+      if (!p.ok) throw new Error(p.refusal);
+      return chg.applySubscriptionChange({ accountId: acc.id, kind, reason: "Sandbox", fingerprint: p.fingerprint, prorationDate: p.prorationDate });
+    };
+    expect(await go("CANCEL_AT_END")).toBe("confirmed");
+    const c = await stripe.subscriptions.retrieve(sub.id);
+    expect(c.cancel_at_period_end || !!c.cancel_at).toBe(true);
+    expect(await chg.previewSubscriptionChange(acc.id, "CANCEL_AT_END")).toMatchObject({ ok: false, refusal: "cancel_pending" });
+    expect(await go("UNDO_CANCEL")).toBe("confirmed");
+    const back = await stripe.subscriptions.retrieve(sub.id);
+    expect([back.cancel_at, back.cancel_at_period_end]).toEqual([null, false]);
+  }, 120_000);
 });

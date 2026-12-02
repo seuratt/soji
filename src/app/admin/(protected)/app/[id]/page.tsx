@@ -133,7 +133,7 @@ export default async function SubscriberPage({ params, searchParams }: { params:
   } = await readSubscriberFile(id, fromSupport ? origin.ticket : undefined);
   // APP-555 (M5): the founder free month shows as Stripe "trialing"; name it for what it is.
   const founderPhase = billing?.status === "trialing"
-    ? await import("@/lib/app/founder-bonus").then(async (m) => m.bonusPhase(billing.status, (await m.bonusPaidUntilFor([{ id, email: acc.email }])).get(id)))
+    ? await import("@/lib/app/founder-bonus").then(async (m) => { const b = (await m.bonusPaidUntilFor([{ id, email: acc.email }])).get(id); return m.bonusPhase(billing.status, b?.until, new Date(), b?.removed); })
     : null;
   const changeKind = typeof origin.change === "string" && (CHANGE_KINDS as readonly string[]).includes(origin.change) ? origin.change as ChangeKind : null;
   const changePreview = canChangeBilling && changeKind ? await previewSubscriptionChange(id, changeKind).catch(() => null) : null;
@@ -222,7 +222,7 @@ export default async function SubscriberPage({ params, searchParams }: { params:
         : "Ainda sem dados do Stripe para esta conta."} action={billing && !billing.confirmed
           ? <StatusPill tone="warning" className={contrast.warning}>Por confirmar</StatusPill> : undefined}>
         {billing?.subscriptionId ? <dl className="grid gap-2">
-          {fact("Estado no Stripe", founderPhase === "free" ? "Mês grátis de fundador (0 € este mês)" : founderPhase === "paid" ? "Ativa (mês grátis de fundador a seguir)" : billing.status ? stripeStatuses[billing.status] ?? billing.status : "—")}
+          {fact("Estado no Stripe", founderPhase === "free" ? "Mês grátis de fundador (0 € este mês)" : founderPhase === "paid" ? "Ativa (mês grátis de fundador a seguir)" : founderPhase === "removed" ? "Ativa (mês grátis de fundador retirado)" : billing.status ? stripeStatuses[billing.status] ?? billing.status : "—")}
           {fact("Periodicidade", billing.cadence ? cadences[billing.cadence] ?? billing.cadence : "—")}
           {fact("Valor", money(billing.amountCents, billing.currency))}
           {fact("Período", `${day(billing.periodStart)} → ${day(billing.periodEnd)}`)}

@@ -52,7 +52,7 @@ export async function founderState(account: { id: string; email: string; plan: s
   // I2 (fix round 1): the promise always carries its condition, with the person's own deadline.
   const bonus = holdsSeat(row) && bonusPromised(row, account, now)
     ? fillFounder(f.bonus.plan, { deadline: bonusDeadlineText(account, l, account.timezone, f.bonus.deadlineGeneric) })
-    : row?.bonusAppliedAt && paid ? f.bonus.applied : null;
+    : row?.bonusRemovedAt ? f.bonus.removed : row?.bonusAppliedAt && paid ? f.bonus.applied : null;
   if (ws.kind === "window") {
     const options: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZoneName: "short" };
     let deadline: string;

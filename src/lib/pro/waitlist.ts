@@ -83,7 +83,7 @@ export async function priceForEmail(email: string) {
  */
 export async function founderRowFor(acc: { id: string; email: string }, db: Db = appDb()) {
   const rows = await db.proWaitlist
-    .findMany({ where: { confirmedAt: { not: null }, OR: [{ accountId: acc.id }, { accountId: null, email: acc.email.trim().toLowerCase() }] }, select: { id: true, email: true, wave: true, seat: true, confirmedAt: true, forfeitedAt: true, accountId: true, convertedAt: true, consentAt: true, confirmedBy: true, bonusAppliedAt: true } });
+    .findMany({ where: { confirmedAt: { not: null }, OR: [{ accountId: acc.id }, { accountId: null, email: acc.email.trim().toLowerCase() }] }, select: { id: true, email: true, wave: true, seat: true, confirmedAt: true, forfeitedAt: true, accountId: true, convertedAt: true, consentAt: true, confirmedBy: true, bonusAppliedAt: true, bonusRemovedAt: true } });
   return rows.find((r) => r.accountId === acc.id) ?? rows.find((r) => !r.accountId) ?? null;
 }
 
@@ -223,28 +223,29 @@ export async function confirmToken(secret: string, now = new Date()): Promise<Co
 
 /**
  * "Remove me". An unconfirmed sign-up is deleted. A confirmed one has its e-mail erased but keeps the seat as taken, so a seat
- * number is never handed out twice and the public counter never goes down.
+ * number is never handed out twice and the public counter never goes down ("removed"). Someone who pays keeps seat and e-mail and
+ * only stops list e-mails ("kept", APP-555).
  */
-export async function leaveWaitlist(secret: string) {
+export async function leaveWaitlist(secret: string): Promise<false | "removed" | "kept"> {
   if (!/^[a-f0-9]{64}$/.test(secret)) return false;
   const row = await appDb().proWaitlist.findUnique({ where: { tokenHash: hashToken(secret) } });
   if (!row) return false;
   if (!row.confirmedAt) {
     await appDb().proWaitlist.delete({ where: { id: row.id } });
-    return true;
+    return "removed";
   }
   // APP-555 fix round 1 (M3): someone who pays is an active founder. "Leave" keeps the seat and the e-mail (the price follows the
   // row) and only stops list e-mails.
   if (row.convertedAt && !row.forfeitedAt) {
     await appDb().proWaitlist.update({ where: { id: row.id }, data: { listOptOutAt: row.listOptOutAt ?? new Date() } });
-    return true;
+    return "kept";
   }
   await appDb().proWaitlist.update({
     where: { id: row.id },
     // APP-555 (D2): a seat added by the admin merge that the person disowns ("não fui eu") is also released; its number stays taken.
     data: { email: `${REMOVED_PREFIX}${row.id}`, tokenHash: hashToken(newSecret()), mailError: null, ...(row.confirmedBy === "admin-bf" && !row.forfeitedAt ? { forfeitedAt: new Date() } : {}) },
   });
-  return true;
+  return "removed";
 }
 
 /** E-mail placeholder of someone who left the list after confirming (the seat stays counted). */

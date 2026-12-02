@@ -448,7 +448,8 @@
   "invalidBody": "Pode já ter sido usado ou estar incompleto. Deixa de novo o teu email na página do SOJI Pro.",
   "back": "Voltar ao SOJI Pro",
   "leave": "Remover o meu email da lista",
-  "left": "Feito. O teu email foi removido da lista do SOJI Pro."
+  "left": "Feito. O teu email foi removido da lista do SOJI Pro.",
+  "kept": "Feito. Não voltamos a escrever-te sobre a lista; o teu lugar e o teu preço continuam."
  },
  "trust": {
   "updated": "Atualizado em {date}",

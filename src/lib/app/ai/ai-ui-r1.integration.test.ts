@@ -30,10 +30,11 @@ vi.mock("@/lib/app/entitlements-server", async () => {
 
 import { prisma } from "@/lib/prisma";
 import { prepareForJob } from "@/app/actions/app-job-prep";
-import { requestJobPrep, saveGapAnswers, storeJobPrepResult } from "@/lib/app/job-prep/service";
+import { confirmPrepFlag, jobPrepFor, requestJobPrep, saveGapAnswers, storeJobPrepResult } from "@/lib/app/job-prep/service";
 import { createRequest, failRequest } from "@/lib/app/cv-ai/service";
 import { cleanupFailedCreateSources, createSourceIds, hasVisibleCv } from "./create-source";
-import { changeReview, setChangeDecision } from "./decisions";
+import { changeReview, confirmVersionFlag, setChangeDecision } from "./decisions";
+import { flagId } from "./flags";
 import type { Entitlement } from "@/lib/app/entitlements";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
@@ -164,5 +165,22 @@ describe.skipIf(!run)("APP-557/558 fix round 1 in local MySQL", () => {
     expect(saved?.errors).toEqual({ SQL: "injection", Jira: "contact_in_text" });
     expect(saved?.answers).toEqual([]);
     expect((await saveGapAnswers(a.id, r.id, [{ requirement: "SQL", has: true, where: "Relatórios semanais na Acme" }]))?.answers).toEqual([{ requirement: "SQL", has: true, where: "Relatórios semanais na Acme" }]);
+  });
+
+  it("names to confirm: confirmed one by one, kept after reload; a flag of another item is ignored", async () => {
+    const a = await mk();
+    const v = await prisma.cvVersion.create({ data: { accountId: a.id, label: "CV", source: "MANUAL", locale: "pt", doc } });
+    const flags = [{ text: "Deloitte", reason: "unknown_org" }, { text: "Joana Silva", reason: "unknown_name" }];
+    const prep = await prisma.jobPrep.create({ data: { accountId: a.id, jobRef: jobSlug || "x", jobTitle: "T", company: "C", versionId: v.id, status: "READY", weekOf: new Date("2026-11-30T00:00:00Z"), message: "Olá", report: { notes: [], gaps: [], changes: [], flags } } });
+    expect(await confirmPrepFlag(a.id, prep.id, flagId("prep", "Deloitte"))).toBe(true);
+    expect(await confirmPrepFlag(a.id, prep.id, flagId("letter", "Deloitte"))).toBe(false);
+    expect(await confirmPrepFlag(a.id, prep.id, flagId("prep", "Google"))).toBe(false);
+    if (jobSlug) expect((await jobPrepFor(a.id, jobSlug))?.flags.map((f) => [f.text, f.confirmed])).toEqual([["Deloitte", true], ["Joana Silva", false]]);
+    // An AI CV version (CREATE): the flags of the request that made it.
+    const req = await prisma.aiCvRequest.create({ data: { accountId: a.id, versionId: v.id, kind: "CREATE", status: "READY", weekOf: new Date("2026-11-30T00:00:00Z"), report: { changes: [], notes: [], questions: [], flags } } });
+    const made = await prisma.cvVersion.create({ data: { accountId: a.id, label: "CV IA", source: "MANUAL", locale: "pt", doc, aiRequestId: req.id, parentId: v.id } });
+    expect(await confirmVersionFlag(a.id, made.id, flagId("cv", "Joana Silva"))).toBe(true);
+    expect((await prisma.cvVersion.findUniqueOrThrow({ where: { id: made.id } })).confirmedFlags).toEqual([flagId("cv", "Joana Silva")]);
+    expect(await confirmVersionFlag(a.id, v.id, flagId("cv", "Joana Silva"))).toBe(false);
   });
 });

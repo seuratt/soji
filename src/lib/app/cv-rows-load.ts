@@ -11,6 +11,7 @@ import type { AiState, CvSource, VersionRow } from "@/lib/app/cv-rows";
 import { cleanDeclined, cvChanges, editedChanges, reinforceQuestions, whysFrom } from "@/lib/app/ai/changes";
 import { cleanupFailedCreateSources, createSourceIds } from "@/lib/app/ai/create-source";
 import { SCORED_LOCALES } from "@/lib/app/ai/decisions";
+import { flagViews } from "@/lib/app/ai/flags";
 import { aiPaused } from "@/lib/app/ai/cost";
 
 const SOURCES = ["BASE", "MANUAL", "MM_WEEKLY", "AI_REVIEW", "AI_LANG", "AI_JOB"] as const;
@@ -122,6 +123,7 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
         questions,
         created,
         createdFresh: created && v.updatedAt.getTime() - v.createdAt.getTime() < 60_000,
+        flags: flagViews("cv", rep?.flags, v.confirmedFlags),
       },
     ];
   });

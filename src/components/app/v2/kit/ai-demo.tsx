@@ -6,6 +6,7 @@ import { Button } from "../ui/button";
 import { AiChangeList, type AiChangeItem } from "../ui/ai-change-list";
 import { GapCard, type GapValue } from "../ui/gap-card";
 import { AiCostConfirm } from "../ui/ai-cost-confirm";
+import { FlagNote, FlagNotice, FlaggedText } from "../ui/flag-note";
 import { AI_UI_COPY } from "@/lib/app/copy-ai-ui";
 
 const ui = AI_UI_COPY.pt;
@@ -19,6 +20,10 @@ export function AiDemo() {
   const [items, setItems] = React.useState(ITEMS);
   const [gap, setGap] = React.useState<GapValue>({ has: null, where: "" });
   const [open, setOpen] = React.useState(true);
+  const [flags, setFlags] = React.useState([
+    { id: "a", text: "Deloitte", confirmed: false },
+    { id: "b", text: "Joana Silva", confirmed: false },
+  ]);
   return (
     <div className="v2-body" style={{ maxWidth: 760 }}>
       <Section title="O que a IA mudou" meta="AiChangeList · aceitar / recusar por campo">
@@ -26,6 +31,15 @@ export function AiDemo() {
       </Section>
       <Section title="Lacuna" meta="GapCard · Sim, onde usei / Não">
         <GapCard question="A vaga pede SQL e o teu CV não mostra. Tens?" why="O anúncio pede consultas SQL simples; o CV não fala de bases de dados." value={gap} labels={ui.gaps} onChange={setGap} onCommit={setGap} />
+      </Section>
+      <Section title="Nomes por confirmar" meta="FlagNote · FlaggedText · FlagNotice (nunca bloqueia)">
+        <div className="flex flex-col gap-3">
+          <p className="v2-body">
+            <FlaggedText parts={[{ text: "Trabalhei com a " }, { text: "Deloitte", flag: { id: "a" } }, { text: " em auditoria." }]} label={ui.flags.mark} />
+          </p>
+          <FlagNote flags={flags} labels={ui.flags} onConfirm={async (id) => (setFlags((fs) => fs.map((f) => (f.id === id ? { ...f, confirmed: true } : f))), true)} onEdit={() => undefined} />
+          <FlagNotice count={flags.filter((f) => !f.confirmed).length} labels={ui.flags} />
+        </div>
       </Section>
       <Section title="Custo antes de correr" meta="AiCostConfirm · inline, em Dialog ou Sheet">
         {open ? (

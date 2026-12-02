@@ -5,6 +5,7 @@ import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { safeScore } from "@/lib/app/cv-score";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
+import { confirmFlagIn } from "./flags";
 import { applyDecisions, cleanDeclined, cvChanges, editedChanges, whysFrom, type AiChange, type AiWhy } from "./changes";
 
 /**
@@ -128,4 +129,15 @@ export async function setChangeDecision(accountId: string, versionId: string, ch
     },
   });
   return view(x, declined, finalDoc, score);
+}
+
+/** APP-558 · "Está certo" on a name to confirm in an AI version (flags of the request that made it). Free, no AI. */
+export async function confirmVersionFlag(accountId: string, versionId: string, id: string): Promise<boolean> {
+  const v = await appDb().cvVersion.findFirst({ where: { id: versionId, accountId }, select: { id: true, aiRequestId: true, confirmedFlags: true } });
+  if (!v?.aiRequestId) return false;
+  const req = await appDb().aiCvRequest.findFirst({ where: { id: v.aiRequestId, accountId }, select: { report: true } });
+  const next = confirmFlagIn("cv", (req?.report as { flags?: unknown } | null)?.flags, v.confirmedFlags, id);
+  if (!next) return false;
+  await appDb().cvVersion.update({ where: { id: v.id }, data: { confirmedFlags: next as unknown as Prisma.InputJsonValue } });
+  return true;
 }

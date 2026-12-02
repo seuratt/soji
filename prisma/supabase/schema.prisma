@@ -494,6 +494,8 @@ model CvVersion {
   aiDoc        Json?
   /// APP-557/558 · ids of the AI changes the person declined
   aiDeclined   Json?
+  /// APP-557/558 · soft flags (names to confirm) the person confirmed on this version: [flag id]
+  confirmedFlags Json?
   createdAt    DateTime @db.Timestamptz(3)  @default(now())
   updatedAt    DateTime @db.Timestamptz(3)  @updatedAt
 
@@ -1443,6 +1445,8 @@ model JobPrep {
   gapAnswers      Json?
   /// APP-557 (A3) · confirmed facts this preparation was asked with ("Gerar de novo com isto"): [{ requirement, where }]
   confirmed       Json?
+  /// APP-557 · soft flags (names to confirm) the person confirmed: [flag id]
+  confirmedFlags  Json?
   model           String?   @db.VarChar(40)
   inputTokens     Int?
   outputTokens    Int?

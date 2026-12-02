@@ -30,18 +30,19 @@ export type AiChangeListLabels = {
   cancel: string;
 };
 
-function Lines({ items, list }: { items: string[]; list: boolean }) {
+function Lines({ items, list, render }: { items: string[]; list: boolean; render?: (t: string) => React.ReactNode }) {
+  const show = (t: string) => (render ? render(t) : t);
   if (!items.length) return <p className="v2-meta">—</p>;
   return list ? (
     <ul className="v2-ai-change-lines">
       {items.map((x, i) => (
         <li key={i} className="v2-body">
-          {x}
+          {show(x)}
         </li>
       ))}
     </ul>
   ) : (
-    <p className="v2-body">{items[0]}</p>
+    <p className="v2-body">{show(items[0]!)}</p>
   );
 }
 
@@ -52,6 +53,7 @@ export function AiChangeList({
   busy,
   status,
   readOnly,
+  renderText,
   className,
 }: {
   items: AiChangeItem[];
@@ -61,6 +63,8 @@ export function AiChangeList({
   /** Announced politely; set by the caller once the server answered (or failed). */
   status?: string;
   readOnly?: boolean;
+  /** APP-557 · renders the AI's text (after, why) with marks, e.g. names to confirm (FlaggedText). */
+  renderText?: (text: string) => React.ReactNode;
   className?: string;
 }) {
   const [asking, setAsking] = React.useState<{ id: string; accept: boolean } | null>(null);
@@ -117,11 +121,11 @@ export function AiChangeList({
                 </div>
                 <div>
                   <p className="v2-caption uppercase tracking-wide text-v2-fg-3">{labels.after}</p>
-                  <Lines items={c.after} list={list} />
+                  <Lines items={c.after} list={list} render={renderText} />
                 </div>
               </div>
               <p className="v2-meta">
-                <span className="text-v2-fg-2">{labels.why}:</span> {c.why}
+                <span className="text-v2-fg-2">{labels.why}:</span> {renderText ? renderText(c.why) : c.why}
               </p>
               {!c.accepted && <p className="v2-meta text-v2-fg-2">{labels.declined}</p>}
             </li>

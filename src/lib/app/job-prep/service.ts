@@ -33,6 +33,7 @@ import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
 import { redactPII } from "@/lib/cv/pii";
 import { aiPaused, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
 import { changeReview } from "@/lib/app/ai/decisions";
+import { confirmFlagIn, flagViews } from "@/lib/app/ai/flags";
 import { createSourceIds, hasVisibleCv } from "@/lib/app/ai/create-source";
 import { findPII } from "@/lib/cv/pii";
 
@@ -492,7 +493,8 @@ export async function jobPrepFor(accountId: string, jobRef: string) {
     notes,
     changes,
     /** Round 6 · SOFT facts to confirm: [{ text, reason: "unknown_name" | "unknown_org" }] (never a rejection). */
-    flags: Array.isArray((row.report as { flags?: unknown } | null)?.flags) ? ((row.report as { flags: FactFlag[] }).flags) : [],
+    /** APP-557 · names to confirm (worker soft flags) with the person's confirmations. */
+    flags: flagViews("prep", (row.report as { flags?: unknown } | null)?.flags, row.confirmedFlags),
     /** R3-M4 · contact details removed from the text sent to the AI ("Removemos N contactos do texto enviado à IA"). */
     redactions: row.redactions ?? 0,
     versionId: version?.id ?? null,
@@ -567,7 +569,9 @@ export async function preparedRefs(accountId: string) {
 /** APP-556 (A4) · the person's newest cover letter for one role, for the panel (UI in APP-557). */
 export async function jobLetterFor(accountId: string, jobRef: string) {
   const row = await appDb().jobPrep.findFirst({ where: { accountId, jobRef, kind: "LETTER" }, orderBy: { createdAt: "desc" } });
-  return row ? { id: row.id, status: row.status as JobPrepStatus, letter: row.message, language: row.language, error: row.status === "FAILED" ? row.error : null, redactions: row.redactions ?? 0, createdAt: row.createdAt.toISOString() } : null;
+  return row
+    ? { id: row.id, status: row.status as JobPrepStatus, letter: row.message, language: row.language, error: row.status === "FAILED" ? row.error : null, redactions: row.redactions ?? 0, flags: flagViews("letter", (row.report as { flags?: unknown } | null)?.flags, row.confirmedFlags), createdAt: row.createdAt.toISOString() }
+    : null;
 }
 
 /**
@@ -592,4 +596,14 @@ export async function failJobPrep(id: string, reason: string, mode: { retry: boo
     data: { status: failed ? "FAILED" : "QUEUED", attempts: { increment: 1 }, leaseUntil: null, error: reason.slice(0, 500), ...(failed ? { finishedAt: now } : {}) },
   });
   return { ok: true, status: 200, state: failed ? "FAILED" : "QUEUED", retry: false };
+}
+
+/** APP-557 · "Está certo" on a name to confirm (preparation or letter). Only the row's own flags; free, no AI. */
+export async function confirmPrepFlag(accountId: string, prepId: string, id: string): Promise<boolean> {
+  const row = await appDb().jobPrep.findFirst({ where: { id: prepId, accountId, status: "READY" }, select: { id: true, kind: true, report: true, confirmedFlags: true } });
+  if (!row) return false;
+  const next = confirmFlagIn(prepKind(row.kind) === "LETTER" ? "letter" : "prep", (row.report as { flags?: unknown } | null)?.flags, row.confirmedFlags, id);
+  if (!next) return false;
+  await appDb().jobPrep.update({ where: { id: row.id }, data: { confirmedFlags: next as unknown as Prisma.InputJsonValue } });
+  return true;
 }

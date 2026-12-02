@@ -9,7 +9,9 @@ import { AiChangeList, type AiChangeItem } from "@/components/app/v2/ui/ai-chang
 import { GapCard, type GapValue } from "@/components/app/v2/ui/gap-card";
 import { AiCostConfirm } from "@/components/app/v2/ui/ai-cost-confirm";
 import { toast } from "@/components/app/v2/ui/toast";
-import { decideCvChange, prepareForJob, saveJobPrepGaps, saveJobPrepText } from "@/app/actions/app-job-prep";
+import { confirmAiFlag, decideCvChange, prepareForJob, saveJobPrepGaps, saveJobPrepText } from "@/app/actions/app-job-prep";
+import { FlagNote, FlaggedText } from "@/components/app/v2/ui/flag-note";
+import { splitFlagged, type FlagView } from "@/lib/app/ai/flags";
 import { AI_UI_COPY, fillAi } from "@/lib/app/copy-ai-ui";
 import type { AiChange } from "@/lib/app/ai/changes";
 import type { ChangeReview } from "@/lib/app/ai/decisions";
@@ -18,7 +20,6 @@ import type { JobPrepState } from "./use-job-prep";
 
 type UI = (typeof AI_UI_COPY)["en"];
 type PrepCopy = (typeof JOBPREP_COPY)["en"];
-type Errors = PrepCopy["errors"];
 type PrepRow = NonNullable<JobPrepState["prep"]>;
 type Usage = JobPrepState["usage"];
 type Letter = JobPrepState["letter"];
@@ -84,7 +85,7 @@ export function useChangeReview<R extends ChangeReview>(initial: R | null, ui: U
 }
 
 /** The changes block (field-by-field, or whole for another language), with the score line. */
-export function ChangesBlock({ ui, state, context }: { ui: UI; state: ReturnType<typeof useChangeReview>; context: "job" | "cv" }) {
+export function ChangesBlock({ ui, state, context, flags = [] }: { ui: UI; state: ReturnType<typeof useChangeReview>; context: "job" | "cv"; flags?: FlagView[] }) {
   const { review, busy, status, decide } = state;
   if (!review) return null;
   const items = changeItems(review, ui, context);
@@ -105,7 +106,15 @@ export function ChangesBlock({ ui, state, context }: { ui: UI; state: ReturnType
           {review.useSource && <p className="v2-meta">{ui.changes.usingOriginal}</p>}
         </div>
       )}
-      <AiChangeList items={items} labels={changeLabels(ui)} onDecide={decide} busy={busy} status={status} readOnly={whole} />
+      <AiChangeList
+        items={items}
+        labels={changeLabels(ui)}
+        onDecide={decide}
+        busy={busy}
+        status={status}
+        readOnly={whole}
+        renderText={flags.length ? (t) => <FlaggedText parts={splitFlagged(t, flags)} label={ui.flags.mark} /> : undefined}
+      />
     </section>
   );
 }
@@ -134,6 +143,7 @@ export function PrepCvReview({
   prepCopy,
   onRegenerated,
   onReview,
+  flags,
 }: {
   prep: PrepRow;
   ui: UI;
@@ -146,6 +156,8 @@ export function PrepCvReview({
   onRegenerated: () => void;
   /** The current review (the dialog applies with the original CV after "Recusar tudo" in another language). */
   onReview?: (r: ChangeReview) => void;
+  /** APP-557 · names to confirm (marked in the reasons; confirmed in the Message tab). */
+  flags?: FlagView[];
 }) {
   const errors = prepCopy.errors;
   const state = useChangeReview(prep.review, ui, onReview);
@@ -180,7 +192,7 @@ export function PrepCvReview({
   return (
     <div className="v2-ai-block">
       {prep.confirmed.length > 0 && <p className="v2-meta">{fillAi(ui.gaps.used, { list: prep.confirmed.map((c) => c.requirement).join(", ") })}</p>}
-      <ChangesBlock ui={ui} state={state} context="job" />
+      <ChangesBlock ui={ui} state={state} context="job" flags={flags} />
       {prep.gaps.length > 0 && (
         <section className="v2-ai-block" aria-label={ui.gaps.title}>
           <h3 className="v2-heading">{ui.gaps.title}</h3>
@@ -233,10 +245,10 @@ export function PrepCvReview({
 }
 
 /** The short message (or the letter), editable; saved on blur, copied as edited. */
-export function MessageEditor({ prepId, value, onChange, ui, label, max }: { prepId: string; value: string; onChange: (v: string) => void; ui: UI; label: string; max: number }) {
+export function MessageEditor({ prepId, value, onChange, ui, label, max, id }: { prepId: string; value: string; onChange: (v: string) => void; ui: UI; label: string; max: number; id?: string }) {
   const saved = React.useRef(value);
   return (
-    <Field label={label} hint={ui.message.hint}>
+    <Field label={label} hint={ui.message.hint} id={id}>
       <Textarea
         rows={8}
         maxLength={max}
@@ -271,6 +283,7 @@ export function LetterBlock({
   prepCopy,
   letterBase,
   onRequested,
+  flagState,
 }: {
   jobRef: string;
   versionId: string | null;
@@ -284,6 +297,8 @@ export function LetterBlock({
   /** `/app/cv/letter` (downloads: `${letterBase}/${id}?format=pdf`). */
   letterBase: string;
   onRequested: () => void;
+  /** APP-557 · names to confirm in the letter (state lives in the dialog). */
+  flagState?: ReturnType<typeof useFlags>;
 }) {
   const [asking, setAsking] = React.useState(false);
   const [consent, setConsent] = React.useState(false);
@@ -311,7 +326,8 @@ export function LetterBlock({
     return (
       <div className="v2-ai-block">
         {redacted && <p className="v2-meta">{redacted}</p>}
-        <MessageEditor prepId={letter.id} value={value} onChange={setText} ui={ui} label={ui.letter.title} max={4000} />
+        {flagState && <FlagNote flags={flagState.flags} labels={ui.flags} onConfirm={flagState.confirm} busy={flagState.busy} onEdit={() => document.getElementById("prep-letter")?.focus()} />}
+        <MessageEditor prepId={letter.id} value={value} onChange={setText} ui={ui} label={ui.letter.title} max={4000} id="prep-letter" />
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => void navigator.clipboard.writeText(value).then(() => toast.success(ui.letter.copied)).catch(() => undefined)}>
             <Copy aria-hidden /> {ui.letter.copy}
@@ -364,4 +380,29 @@ export function LetterBlock({
       )}
     </div>
   );
+}
+
+/**
+ * APP-557/558 · names to confirm of one item (preparation, letter or AI version), confirmed one by one on the server; the
+ * card leaves (and the count drops) only after the server saved it.
+ */
+export function useFlags(kind: "prep" | "cv", itemId: string | null | undefined, initial: FlagView[] | undefined, errorText = "") {
+  const [flags, setFlags] = React.useState<FlagView[]>(initial ?? []);
+  const [busy, setBusy] = React.useState<string | null>(null);
+  // A new item (a letter that became ready while the dialog was open) brings its own flags.
+  const [forId, setForId] = React.useState(itemId);
+  if (itemId !== forId) {
+    setForId(itemId);
+    setFlags(initial ?? []);
+  }
+  const confirm = async (id: string) => {
+    if (!itemId) return false;
+    setBusy(id);
+    const r = await confirmAiFlag(kind, itemId, id).catch(() => null);
+    setBusy(null);
+    if (r?.ok) setFlags((fs) => fs.map((f) => (f.id === id ? { ...f, confirmed: true } : f)));
+    else toast.error(errorText);
+    return !!r?.ok;
+  };
+  return { flags, busy, confirm, open: flags.filter((f) => !f.confirmed).length };
 }

@@ -25,7 +25,8 @@ import { redactedLine } from "@/lib/app/copy-jobprep";
 import { appLocale } from "@/lib/app/copy";
 import { CV_DOC_LOCALES } from "@/lib/cv/cv-options";
 import { intlLocale } from "@/lib/app/money";
-import { LetterBlock, MessageEditor, PrepCvReview } from "./apply-review-ai";
+import { LetterBlock, MessageEditor, PrepCvReview, useFlags } from "./apply-review-ai";
+import { FlagNote, FlagNotice } from "@/components/app/v2/ui/flag-note";
 
 type T = (typeof APPLY_V2_COPY)["en"];
 type PrepC = (typeof JOBPREP_COPY)["en"];
@@ -543,6 +544,10 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
   // QA R2-M1: the preview follows accept/decline at once (the server returns the CV text after each decision).
   const text = tab === "cv" && showTabs ? (reviewNow?.cvText ?? prepRow?.cvText ?? "") : message;
   const copyMessage = () => void navigator.clipboard.writeText(message).then(() => toast.success(prepCopy.copied)).catch(() => undefined);
+  // APP-557 · names to confirm (worker soft flags): marked, confirmed one by one, never blocking.
+  const prepFlags = useFlags("prep", prepRow?.id, prepRow?.flags, ui.flags.error);
+  const letterRow = p.prep?.letter?.status === "READY" ? p.prep.letter : null;
+  const letterFlags = useFlags("prep", letterRow?.id, letterRow?.flags, ui.flags.error);
   // R3-M4 (worker 529447a): how many contact details were removed from what went to the AI.
   const redacted = prepRow ? redactedLine(appLocale(p.locale), prepRow.redactions) : null;
   return (
@@ -561,13 +566,16 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
         />
       )}
       {prepRow && message && tab === "message" ? (
-        <MessageEditor prepId={prepRow.id} value={message} onChange={setEdited} ui={ui} label={ui.message.title} max={1500} />
+        <div className="v2-ai-block">
+          <FlagNote flags={prepFlags.flags} labels={ui.flags} onConfirm={prepFlags.confirm} busy={prepFlags.busy} onEdit={() => document.getElementById("prep-message")?.focus()} />
+          <MessageEditor prepId={prepRow.id} value={message} onChange={setEdited} ui={ui} label={ui.message.title} max={1500} id="prep-message" />
+        </div>
       ) : message && (tab === "message" || showTabs) ? (
         <pre className="v2-prose max-h-64 overflow-y-auto rounded-v2-md bg-v2-surface-2 p-4 font-sans whitespace-pre-wrap text-v2-fg" tabIndex={0}>
           {text}
         </pre>
       ) : null}
-      {prepRow && showTabs && tab === "cv" && <PrepCvReview prep={prepRow} ui={ui} cost={cost} usage={p.prep?.usage ?? null} paused={!!p.prep?.paused} jobRef={p.job.slug} consented={!!p.prep?.consented} prepCopy={prepCopy} onRegenerated={p.onRegenerated} onReview={setReviewNow} />}
+      {prepRow && showTabs && tab === "cv" && <PrepCvReview prep={prepRow} ui={ui} cost={cost} usage={p.prep?.usage ?? null} paused={!!p.prep?.paused} jobRef={p.job.slug} consented={!!p.prep?.consented} prepCopy={prepCopy} onRegenerated={p.onRegenerated} onReview={setReviewNow} flags={prepFlags.flags} />}
       {(!showTabs || tab === "cv") && cvLabel && <p className="v2-body">{t.review.using.replace("{cv}", cvLabel)}</p>}
       <div className="flex flex-wrap gap-2">
         {message && tab === "message" && (
@@ -610,6 +618,7 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
           consented={!!p.prep?.consented}
           prepCopy={prepCopy}
           letterBase={`${p.cvBase}/letter`}
+          flagState={letterFlags}
           onRequested={p.onRequested}
         />
       )}
@@ -648,6 +657,8 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
         </p>
       )}
 
+      {/* Information only: "Abrir anúncio" and the downloads stay available. */}
+      <FlagNotice count={prepFlags.open + letterFlags.open} labels={ui.flags} />
       <DialogFooter>
         <Button variant="secondary" onClick={p.onBack}>
           {t.dialog.back}

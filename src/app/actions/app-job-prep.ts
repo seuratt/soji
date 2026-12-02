@@ -4,10 +4,10 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { getAppSettings } from "@/lib/app/settings";
-import { jobLetterFor, jobPrepFor, jobPrepUsage, prepSourceVersions, requestJobPrep, runJobPrep, saveGapAnswers, saveJobPrepMessage, type JobPrepError } from "@/lib/app/job-prep/service";
+import { jobLetterFor, jobPrepFor, jobPrepUsage, prepSourceVersions, requestJobPrep, runJobPrep, saveGapAnswers, saveJobPrepMessage, confirmPrepFlag, type JobPrepError } from "@/lib/app/job-prep/service";
 import { aiPaused } from "@/lib/app/ai/cost";
 import { cleanupFailedCreateSources, hasVisibleCv } from "@/lib/app/ai/create-source";
-import { setChangeDecision } from "@/lib/app/ai/decisions";
+import { confirmVersionFlag, setChangeDecision } from "@/lib/app/ai/decisions";
 import { appDb } from "@/lib/app/db";
 import { consentDecision, hasJobPrepConsent, JOB_PREP_CONSENT_VERSION } from "@/lib/app/job-prep/core";
 
@@ -127,4 +127,13 @@ export async function decideCvChange(versionId: string, changeId: string, accept
   const r = await setChangeDecision(account.id, versionId, changeId, accept === true);
   if (r) revalidatePath("/[locale]/app/profile", "page");
   return r;
+}
+
+/** APP-557/558 · "Está certo" on a name to confirm: a preparation or letter (`prep`) or an AI CV version (`cv`). Free. */
+export async function confirmAiFlag(kind: "prep" | "cv", itemId: string, flagId: string): Promise<{ ok: boolean }> {
+  const { account } = await currentAccess();
+  if (!account || typeof itemId !== "string" || typeof flagId !== "string" || flagId.length > 40) return { ok: false };
+  const ok = kind === "cv" ? await confirmVersionFlag(account.id, itemId, flagId) : await confirmPrepFlag(account.id, itemId, flagId);
+  if (ok && kind === "cv") revalidatePath("/[locale]/app/profile", "page");
+  return { ok };
 }

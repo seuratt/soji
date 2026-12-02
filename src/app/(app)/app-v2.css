@@ -3303,3 +3303,8 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-ai-choice:hover { background: var(--v2-layer-hover, var(--v2-surface-2)); }
 .soji-app[data-ui="v2"] .v2-ai-choice:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
 .soji-app[data-ui="v2"] .v2-ai-choice svg { width: 18px; height: 18px; color: var(--v2-brand-text); }
+/* APP-557/558 · names to confirm: marked with background + dashed underline + icon (never colour alone). */
+.soji-app[data-ui="v2"] .v2-flag-mark { display: inline; padding: 0 2px; color: inherit; background: var(--v2-warn-soft); border-radius: 3px; text-decoration: underline dashed var(--v2-warn); text-underline-offset: 3px; }
+.soji-app[data-ui="v2"] .v2-flag-icon { display: inline-block; width: 13px; height: 13px; margin-right: 2px; vertical-align: -2px; color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-flag-note { display: flex; flex-direction: column; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-flag-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px dashed var(--v2-warn); border-radius: var(--v2-r-md); background: var(--v2-surface); }

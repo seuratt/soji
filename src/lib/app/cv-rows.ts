@@ -1,3 +1,4 @@
+import type { FlagView } from "@/lib/app/ai/flags";
 import type { AiChange } from "@/lib/app/ai/changes";
 import type { CvDoc } from "@/lib/cv/render";
 import type { CvSectionKey, CvTemplate } from "@/lib/cv/cv-options";
@@ -38,6 +39,8 @@ export type VersionRow = {
   created?: boolean;
   /** …and not edited since it arrived (the "O teu CV está pronto · Abrir no editor" note shows until then). */
   createdFresh?: boolean;
+  /** APP-558 · names to confirm in the AI's text of this version (CREATE), with the person's confirmations. */
+  flags?: FlagView[];
 };
 export type AiState = {
   /** Paid or trial: the AI actions are shown (switched off in the trial). */

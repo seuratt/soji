@@ -62,6 +62,8 @@ type C = {
   message: { title: string; hint: string; save: string; saved: string; letterTitle: string };
   letter: { cta: string; body: string; ok: string; queued: string; running: string; failed: string; retry: string; copy: string; copied: string; title: string; pdf: string; word: string };
   confirm: { cancel: string; consentNeeded: string };
+  /** APP-557/558 · names to confirm (worker soft flags). Never a block. */
+  flags: { line: string; mark: string; card: string; ok: string; edit: string; noticeOne: string; noticeMany: string; confirmed: string; error: string };
   states: { queued: string; running: string; failed: string; retry: string };
   cv: {
     emptyTitle: string;
@@ -200,6 +202,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       word: "Word da carta",
     },
     confirm: { cancel: "Cancelar", consentNeeded: "Marca a caixa acima para continuar." },
+    flags: { line: "Nomes por confirmar:", mark: "nome por confirmar", card: "Confirma: «{x}» não aparece no teu CV. Mantém só se for verdade.", ok: "Está certo", edit: "Editar", noticeOne: "Tens 1 nome por confirmar.", noticeMany: "Tens {n} nomes por confirmar.", confirmed: "Confirmado: «{x}».", error: "Não conseguimos guardar. Tenta outra vez." },
     states: { queued: "Na fila", running: "A trabalhar", failed: "Não contou para o teu limite", retry: "Tentar outra vez" },
     cv: {
       emptyTitle: "Ainda não tens CV",
@@ -343,6 +346,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       title: "Cover letter",
     },
     confirm: { cancel: "Cancel", consentNeeded: "Tick the box above to continue." },
+    flags: { line: "Names to confirm:", mark: "name to confirm", card: "Check: «{x}» is not in your CV. Keep it only if it is true.", ok: "That is right", edit: "Edit", noticeOne: "You have 1 name to confirm.", noticeMany: "You have {n} names to confirm.", confirmed: "Confirmed: «{x}».", error: "We could not save that. Try again." },
     states: { queued: "In the queue", running: "Working", failed: "Did not count towards your limit", retry: "Try again" },
     cv: {
       emptyTitle: "You do not have a CV yet",
@@ -486,6 +490,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       word: "Word de la carta",
     },
     confirm: { cancel: "Cancelar", consentNeeded: "Marca la casilla de arriba para continuar." },
+    flags: { line: "Nombres por confirmar:", mark: "nombre por confirmar", card: "Confirma: «{x}» no aparece en tu CV. Mantenlo solo si es verdad.", ok: "Es correcto", edit: "Editar", noticeOne: "Tienes 1 nombre por confirmar.", noticeMany: "Tienes {n} nombres por confirmar.", confirmed: "Confirmado: «{x}».", error: "No pudimos guardarlo. Inténtalo de nuevo." },
     states: { queued: "En la cola", running: "Trabajando", failed: "No contó para tu límite", retry: "Intentar de nuevo" },
     cv: {
       emptyTitle: "Aún no tienes CV",

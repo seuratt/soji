@@ -283,7 +283,7 @@ export function CvList(props: CvListProps) {
       {!p.canEdit && <p className="v2-caption mb-2.5 text-v2-fg-2">{c.readOnly}</p>}
       {p.canEdit && p.ai.trialBlocked && p.rows.length > 0 && <p className="v2-caption mb-2.5 text-v2-fg-2">{c.ai.trialBanner}</p>}
       {p.ai.creating && <CreatingBanner ui={ui} state={p.ai.creating} paused={!!p.ai.paused} onRetry={() => setCreateOpen(true)} />}
-      {newestCreated && p.canEdit && <CreatedReady ui={ui} onOpen={() => openEditor(newestCreated)} />}
+      {newestCreated && p.canEdit && <CreatedReady ui={ui} onOpen={() => openEditor(newestCreated)} flagsOpen={(newestCreated.flags ?? []).filter((f) => !f.confirmed).length} />}
       {p.rows.length === 0 ? (
         p.canEdit && !p.ai.creating ? (
           <CvStartChoices ui={ui} canEdit={p.canEdit} onUpload={() => props.onUpload?.()} onCreate={() => setCreateOpen(true)} />
@@ -673,7 +673,7 @@ function CvRow({
                 </MenuItem>
               </>
             )}
-            {((isAiSource(v.source) && v.report) || v.review || (v.questions?.length ?? 0) > 0) && (
+            {((isAiSource(v.source) && v.report) || v.review || (v.questions?.length ?? 0) > 0 || (v.flags?.length ?? 0) > 0) && (
               <MenuItem icon={<ScrollText />} onSelect={onChanges}>
                 {t.menu.changes}
               </MenuItem>
@@ -1010,7 +1010,7 @@ function ChangesSheet({
         <SheetBody>
           <div className="flex flex-col gap-6">
             {/* APP-558 (A6): per-change accept/decline + questions for real numbers (AI review / created CV). */}
-            {v && (v.review || (v.questions?.length ?? 0) > 0) ? <CvAiReview key={v.id} v={v} ui={ui} c={c} cost={cost} usable={usable} paused={paused} canEdit={canEdit} consented={consented} /> : null}
+            {v && (v.review || (v.questions?.length ?? 0) > 0 || (v.flags?.length ?? 0) > 0) ? <CvAiReview key={v.id} v={v} ui={ui} c={c} cost={cost} usable={usable} paused={paused} canEdit={canEdit} consented={consented} onEdit={onEdit} /> : null}
             {v && !v.review && v.score !== null && v.parentScore !== null && (
               <p className="v2-label num">
                 {c.score.label}: {fill(c.score.delta, { from: v.parentScore, to: v.score })}
@@ -1018,7 +1018,7 @@ function ChangesSheet({
             )}
             <p className="v2-meta">{c.ai.notice}</p>
             {v && redactedLine(uiLocaleOf(ui), v.report?.redactions) ? <p className="v2-meta">{redactedLine(uiLocaleOf(ui), v.report?.redactions)}</p> : null}
-            {v?.review || (v?.questions?.length ?? 0) > 0 ? null : list.length === 0 ? (
+            {v?.review || (v?.questions?.length ?? 0) > 0 || (v?.flags?.length ?? 0) > 0 ? null : list.length === 0 ? (
               <p className="v2-body text-v2-fg-2">{c.ai.changes.empty}</p>
             ) : (
               <ul className="flex flex-col gap-5">

@@ -154,7 +154,7 @@ if (cmd === "up") {
     const prep = await db.jobPrep.create({
       data: {
         accountId: pro.id, jobRef: JOB, jobTitle: "Management Consulting Expert", company: "Mercor", versionId: base, status: "READY", weekOf: monday(), resultVersionId: ai.id, language: "pt", finishedAt: new Date(), redactions: 2,
-        message: "Olá, sou consultor de gestão na Acme Consulting, onde analiso processos de compras de clientes e preparo apresentações para a direção. Antes, na Loja Norte, organizava o inventário semanal e atendia clientes. Gostava de pôr esta experiência em processos e operações ao serviço da Mercor como Management Consulting Expert.",
+        message: "Olá, sou consultor de gestão na Acme Consulting, onde analiso processos de compras de clientes e preparo apresentações para a direção. Antes, na Loja Norte, organizava o inventário semanal e atendia clientes. Trabalhei num projeto com a Deloitte e a Joana Silva recomendou-me. Gostava de pôr esta experiência em processos e operações ao serviço da Mercor como Management Consulting Expert.",
         report: {
           notes: ["Se usaste modelos financeiros, junta-os às competências."],
           gaps: [
@@ -162,10 +162,14 @@ if (cmd === "up") {
             { requirement: "SQL", why: "O anúncio refere consultas a bases de dados; o CV não fala de SQL.", question: "A vaga pede SQL e o teu CV não mostra. Tens?" },
           ],
           changes: [
-            { field: "headline", before: "Consultor de gestão", after: tailored.headline, why: "A vaga pede consultoria de processos e operações." },
+            { field: "headline", before: "Consultor de gestão", after: tailored.headline, why: "A vaga pede consultoria de processos e operações, como no projeto com a Deloitte." },
             { field: "summary", before: src.summary, after: tailored.summary, why: "Mostra logo a análise de processos e as apresentações à direção, que o anúncio pede." },
             { field: "skills", before: "Excel", after: "Análise de processos", why: "Pus primeiro as competências que a vaga nomeia." },
             { field: "bullet", role: 0, bullet: 0, before: "Analisei processos de compras de clientes", after: "Analisei processos de compras de clientes e propus melhorias", why: "O anúncio fala de propor melhorias." },
+          ],
+          flags: [
+            { text: "Deloitte", reason: "unknown_org" },
+            { text: "Joana Silva", reason: "unknown_name" },
           ],
         },
         gapAnswers: [{ requirement: "Modelação financeira", has: true, where: "Na Acme, modelos de custos em Excel para dois clientes" }],
@@ -178,8 +182,9 @@ if (cmd === "up") {
     const l = await db.jobPrep.create({
       data: {
         accountId: pro.id, jobRef: JOB, jobTitle: "Management Consulting Expert", company: "Mercor", versionId: base, status: "READY", kind: "LETTER", weekOf: monday(), language: "pt", finishedAt: new Date(),
+        report: { notes: [], gaps: [], changes: [], flags: [{ text: "Joana Silva", reason: "unknown_name" }] },
         message:
-          "Escrevo para me candidatar à função de Management Consulting Expert na Mercor.\n\nNa Acme Consulting analiso processos de compras de clientes e preparo apresentações para a direção, o que me obriga a transformar dados dispersos em conclusões claras e acionáveis.\n\nNo dia a dia apoio a equipa de operações, e antes, na Loja Norte, organizava o inventário semanal e atendia clientes. Essa base prática ajuda-me a perceber como as decisões chegam ao terreno.\n\nTerei todo o gosto em conversar sobre como esta experiência pode ser útil à Mercor.",
+          "Escrevo para me candidatar à função de Management Consulting Expert na Mercor, por sugestão da Joana Silva.\n\nNa Acme Consulting analiso processos de compras de clientes e preparo apresentações para a direção, o que me obriga a transformar dados dispersos em conclusões claras e acionáveis.\n\nNo dia a dia apoio a equipa de operações, e antes, na Loja Norte, organizava o inventário semanal e atendia clientes. Essa base prática ajuda-me a perceber como as decisões chegam ao terreno.\n\nTerei todo o gosto em conversar sobre como esta experiência pode ser útil à Mercor.",
       },
     });
     add("letter", l.id);

@@ -12,7 +12,8 @@ import { AiCostConfirm } from "@/components/app/v2/ui/ai-cost-confirm";
 import { toast } from "@/components/app/v2/ui/toast";
 import { createCvWithAi, requestCvAi, type CvAiActionError } from "@/app/actions/app-cv-ai";
 import { AI_UI_COPY, fillAi } from "@/lib/app/copy-ai-ui";
-import { ChangesBlock, changeItems, changeLabels, useChangeReview } from "@/components/app/v2/screens/jobs/apply-review-ai";
+import { ChangesBlock, changeItems, changeLabels, useChangeReview, useFlags } from "@/components/app/v2/screens/jobs/apply-review-ai";
+import { FlagNote, FlagNotice } from "@/components/app/v2/ui/flag-note";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import type { CreateAnswers } from "@/lib/app/cv-ai/core";
 import { draftKey } from "@/components/app/v2/hooks/cv-drafts";
@@ -377,7 +378,9 @@ export function CreateCvSheet({
  * APP-558 (A6) · inside "O que a IA mudou": the change list with accept/decline per field (the original never changes),
  * then 3–5 questions for real numbers; the answers can make a new improved version (1 preparation, said first).
  */
-export function CvAiReview({ v, ui, c, cost, usable, paused, canEdit, consented }: { v: VersionRow; ui: UI; c: C; cost: string; usable: boolean; paused: boolean; canEdit: boolean; consented: boolean }) {
+export function CvAiReview({ v, ui, c, cost, usable, paused, canEdit, consented, onEdit }: { v: VersionRow; ui: UI; c: C; cost: string; usable: boolean; paused: boolean; canEdit: boolean; consented: boolean; onEdit?: () => void }) {
+  // APP-558 · names to confirm in what the AI wrote (CREATE): confirmed one by one, or fixed in the editor.
+  const flagState = useFlags("cv", v.id, v.flags, ui.flags.error);
   const router = useRouter();
   const initial = v.review ? { versionId: v.id, ...v.review, score: v.score, parentScore: v.parentScore } : null;
   const state = useChangeReview(initial, ui, () => router.refresh());
@@ -399,6 +402,8 @@ export function CvAiReview({ v, ui, c, cost, usable, paused, canEdit, consented 
     });
   return (
     <div className="v2-ai-block">
+      {canEdit && flagState.flags.length > 0 && <FlagNote flags={flagState.flags} labels={ui.flags} onConfirm={flagState.confirm} busy={flagState.busy} onEdit={onEdit} />}
+      <FlagNotice count={flagState.open} labels={ui.flags} />
       {canEdit ? (
         <ChangesBlock ui={ui} state={state} context={v.source === "AI_JOB" ? "job" : "cv"} />
       ) : state.review ? (
@@ -457,10 +462,11 @@ export function AiCostDialog({ open, onOpenChange, title, description, body, cos
 }
 
 /** The CV the AI just wrote from the answers: open it in the editor; its questions for real numbers sit in "O que a IA mudou". */
-export function CreatedReady({ ui, onOpen }: { ui: UI; onOpen: () => void }) {
+export function CreatedReady({ ui, onOpen, flagsOpen = 0 }: { ui: UI; onOpen: () => void; flagsOpen?: number }) {
   return (
     <div className="v2-ai-cost mb-3" role="status">
       <p className="v2-body">{ui.cv.create.ready}</p>
+      <FlagNotice count={flagsOpen} labels={ui.flags} />
       <Button size="sm" className="self-start" onClick={onOpen}>
         <Pencil aria-hidden /> {ui.cv.create.openEditor}
       </Button>

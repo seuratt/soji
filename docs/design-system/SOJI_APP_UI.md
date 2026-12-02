@@ -24,7 +24,7 @@
    - [Camadas: Sheet, Dialog, AlertDialog, Menu, CommandDialog, Toast](#camadas)
    - [Vazios e carregamento: EmptyState, Illustration, Skeleton, RowSkeleton, LoadingStatus](#vazios)
    - [Progresso (gamificação): Mascot, StreakFlame, MissionCard, JourneyPath, StreakCalendar, LevelMeter](#progresso)
-   - [IA no CV: AiChangeList, GapCard, AiCostConfirm](#ia-no-cv)
+   - [IA no CV: AiChangeList, GapCard, AiCostConfirm, FlagNote](#ia-no-cv)
    - [Internos](#internos)
 6. [Hooks](#hooks)
 7. [Padrões de ecrã](#padroes)
@@ -823,6 +823,13 @@ Peças da IA no CV e na candidatura (spec `ESPECIFICACAO_IA_CV_MENSAGEM_2026-12-
 #### AiCostConfirm · `v2/ui/ai-cost-confirm.tsx`
 `<AiCostConfirm title body cost confirmLabel cancelLabel onConfirm onCancel loading disabledReason />`
 - Confirmação **inline** (funciona dentro de Dialog/Sheet sem empilhar modais): o que vai acontecer, a linha do custo, Cancelar / ação. Recebe o foco ao abrir; quem a abre devolve o foco ao gatilho ao cancelar. Fundo `brand-soft`. Para uma ação lançada de um menu usa-se dentro de um `Dialog` (`AiCostDialog` em `screens/profile/cv-ai-parts.tsx`).
+
+#### FlagNote · `v2/ui/flag-note.tsx` · nomes por confirmar
+`<FlagNote flags={[{ id, text, confirmed }]} labels={ui.flags} onConfirm={async (id) => ok} onEdit={(id) => …} />` · `<FlaggedText parts={splitFlagged(texto, flags)} label="nome por confirmar" />` · `<FlagNotice count={n} labels={ui.flags} />` · `<FlagMark label="nome por confirmar">X</FlagMark>` (a marca usada pelos outros dois)
+- Nomes que a IA escreveu e o verificador não encontrou no CV (avisos suaves do trabalhador, `flags: [{ text, reason }]`): **nunca bloqueiam**. Cada nome aberto aparece marcado (`<mark>` com fundo, sublinhado tracejado e ícone, mais "nome por confirmar" para leitores de ecrã — nunca só cor) e tem um cartão "Confirma: «X» não aparece no teu CV. Mantém só se for verdade." com "Está certo" e "Editar".
+- Em caixas editáveis (mensagem, carta) o texto não pode ser marcado: a linha "Nomes por confirmar: «X», «Y»" fica por cima do campo; "Editar" leva o foco ao campo. Nas mudanças do CV, `AiChangeList renderText` marca os nomes no "Depois" e no "Porquê".
+- "Está certo" grava no servidor (`confirmAiFlag`, ids estáveis por item em `JobPrep.confirmedFlags` / `CvVersion.confirmedFlags`, `src/lib/app/ai/flags.ts`) e só então o cartão sai e o leitor de ecrã ouve "Confirmado: «X»." (erro → anunciado).
+- `FlagNotice`: só informação ("Tens 2 nomes por confirmar."); "Abrir anúncio", PDF/Word e Copiar continuam disponíveis.
 
 #### Onde se usam
 - **Diálogo Candidatar** (APP-557): seletor de língua (EN/PT/ES/FR/DE/IT, a língua do anúncio pré-escolhida por `detectLanguage` da descrição, com a dica "Língua do anúncio"); a linha do saldo único; no teste "1 preparação incluída no teste" e, depois de usada, o convite honesto ao Pro; **sem CV** a opção IA fica bloqueada com "Primeiro, o teu CV" e os dois caminhos ("Criar o meu CV" / "Carregar CV" → Perfil `?cv-start=create|upload#cvs`). Revisão: Mensagem (editável, `Textarea`, guardada ao sair) e CV (diff por campo com AiChangeList, pontuação antes → depois, lacunas com GapCard, "Gerar de novo com isto"); "Fazer carta de apresentação completa" (custo primeiro, estados da fila, falhou → "Não contou…" + tentar outra vez, pronta → editável + Copiar); PDF/Word/Copiar; "Abrir anúncio" como no APP-552.

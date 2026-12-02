@@ -22,4 +22,13 @@ describe("AI CV UI migration", () => {
     expect(sql).not.toMatch(/DROP|RENAME/i);
     for (const f of ["prisma/schema.prisma", "prisma/supabase/schema.prisma"]) for (const c of ["gapAnswers", "aiDeclined"]) expect(read(f)).toContain(c);
   });
+  it("names to confirm: 2 additive columns, in APP_STEPS and mirrored", () => {
+    const st = statements(read("prisma/migrations/20261202230000_ai_flags/migration.sql"));
+    expect(st).toHaveLength(2);
+    const steps = new Set(APP_STEPS.map((s) => s.sql.replace(/\s+/g, " ").trim()));
+    for (const x of st) expect(steps.has(x), x).toBe(true);
+    const sql = read("prisma/supabase/migrations/20261202230000_ai_flags/migration.sql");
+    expect(sql.match(/ADD COLUMN IF NOT EXISTS "confirmedFlags" JSONB/g)).toHaveLength(2);
+    expect(sql).not.toMatch(/DROP|RENAME/i);
+  });
 });

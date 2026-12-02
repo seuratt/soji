@@ -86,6 +86,8 @@ export type JobsScreenProps = {
   profileWhereHref?: string;
   worldBusy?: boolean;
   onRetryWorld?: () => void;
+  /** 02/12: more scored Worldwide rows on the server (fits first); `left` = how many are not loaded yet. */
+  fitMore?: { left: number; busy: boolean; failed: boolean; done: boolean; more: () => void };
 };
 
 /**
@@ -104,7 +106,7 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld }: JobsScreenProps) {
+export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore }: JobsScreenProps) {
   const params = useSearchParams();
   const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, forYou: hasForYou(jobs, scored, hasProfile) }), [jobs, scored, hasProfile]);
   const query = React.useMemo(() => parseJobsQuery(params, ctx), [params, ctx]);
@@ -416,6 +418,15 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           // N3-10: also while the first page of a new key is on its way (the key changes as the request starts).
           loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === pageKey && !world.done))}
         />
+        {/* 02/12 · the next compatible Worldwide roles (the server's 5-minute set), in Todas and Para ti's source list. */}
+        {fitMore && !fitMore.done && query.view === "all" && query.origin !== "soji" && query.origin !== "tech" && (
+          <div className="flex flex-col items-start gap-1">
+            {fitMore.failed && <p className="v2-caption" role="status">{v.worldBusyList}</p>}
+            <Button variant="secondary" loading={fitMore.busy} loadingLabel={t.worldMoreLoading} onClick={fitMore.more}>
+              {v.fitMore.replace("{n}", new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en").format(fitMore.left))}
+            </Button>
+          </div>
+        )}
         {/* APP-549 · with "Pelo mundo" chosen (APP-553: or with panel filters), the next Worldwide roles come from the
             database with the same search and filters. B3: the button stays while the keyset says there is more (next ≠ null),
             whatever the counts; a slow page says so (BUSY wording shared with /jobs/worldwide) and offers to keep going. */}

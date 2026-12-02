@@ -11,7 +11,7 @@ import { asCompanySizes, asSectors, asSeniority, asTitles, asWorkTypes, levelGap
 import { professionText, scoringProfile } from "./profession-text";
 import { jobWorkTypes, sectorHit, wizardScoringText, workTypeRank } from "./job-work-types";
 import { asMinPay, payBelow } from "./wizard-pay";
-import { fitOrder } from "./for-you-pick";
+import { fitOrder, forYouCandidates } from "./for-you-pick";
 import { readFacts, type EmploymentType, type JobFacts } from "@/lib/jobs/facts";
 import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibility";
 import { profilePrefs } from "./wizard-where";
@@ -169,12 +169,73 @@ const TECH_POOL = 1500;
 /** `early`: include SOJI Pro early-access jobs (defaults to `scored`; the wizard scores for the free plan without them, APP-544). */
 /** `world` (APP-549): add the Worldwide hybrid / on-site roles (the v2 App only; the v1 list and the e-mails stay as they were). */
 /** The list's Worldwide read was cut or queued out (round 3 N3-5): the screen shows a notice with "Tentar outra vez". */
-export type JobList = SojiJob[] & { worldBusy?: boolean };
-export async function allJobsForAccount(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean }): Promise<JobList> {
+export type JobList = SojiJob[] & {
+  worldBusy?: boolean;
+  /** 02/12 paging: the scored Worldwide rows beyond the first page stay on the server (cache below). */
+  worldScored?: { total: number; fits: number; next: WorldFitCursor | null };
+};
+/** Where the next page of scored Worldwide rows starts: the last row sent and its position (fallback when it left). */
+export type WorldFitCursor = { slug: string; offset: number };
+export const WORLD_FIT_PAGE = 30;
+
+/**
+ * 02/12 (Lead) · The scored Worldwide rows of a person (fits first, in the list's order), computed with the whole list and
+ * kept 5 minutes per account + answers (the profile's updatedAt and skills are in the key, so a changed answer recomputes).
+ * The list sends the first WORLD_FIT_PAGE; "Ver mais" reads the next pages from here (`moreWorldFits`); the wizard counts the
+ * same set (no truncation).
+ */
+const fitPages = new Map<string, { at: number; rows: SojiJob[] }>();
+/** Tests and profile changes: drop the kept sets (the next "Ver mais" recomputes and continues after its cursor). */
+export const clearWorldFitPages = () => fitPages.clear();
+const FIT_PAGE_TTL_MS = 300_000;
+async function fitPagesKey(accountId: string, locale: string, early: boolean): Promise<string> {
+  const [p, skills] = await Promise.all([
+    appDb().proProfile.findUnique({ where: { accountId }, select: { updatedAt: true } }),
+    appDb().proSkill.findMany({ where: { accountId }, select: { name: true }, orderBy: { name: "asc" } }),
+  ]);
+  return JSON.stringify([accountId, locale, early, p?.updatedAt?.toISOString() ?? null, skills.map((x) => x.name)]);
+}
+
+/**
+ * `worldPage`: send only the first page of scored Worldwide rows (the list); without it every row is returned (the wizard,
+ * the alerts). Unscored Worldwide rows (the newest, filling a short list) are always sent.
+ */
+export async function allJobsForAccount(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean; worldPage?: boolean }): Promise<JobList> {
   let worldBusy = false;
   const list = await allJobsInner(accountId, locale, opts, (v) => (worldBusy = v));
-  return Object.assign(list, { worldBusy });
+  if (!opts.world || !opts.scored) return Object.assign(list, { worldBusy });
+  const scoredWorld = list.filter((j) => j.source === "world" && j.score != null);
+  const key = await fitPagesKey(accountId, locale, opts.early ?? opts.scored);
+  if (fitPages.size > 500) fitPages.clear();
+  fitPages.set(key, { at: Date.now(), rows: scoredWorld });
+  const fits = forYouCandidates(scoredWorld).length;
+  if (!opts.worldPage || scoredWorld.length <= WORLD_FIT_PAGE) return Object.assign(list, { worldBusy, worldScored: { total: scoredWorld.length, fits, next: null } });
+  const keep = new Set(scoredWorld.slice(0, WORLD_FIT_PAGE).map((j) => j.slug));
+  const sent = list.filter((j) => !(j.source === "world" && j.score != null) || keep.has(j.slug));
+  const last = scoredWorld[WORLD_FIT_PAGE - 1];
+  return Object.assign(sent, { worldBusy, worldScored: { total: scoredWorld.length, fits, next: { slug: last.slug, offset: WORLD_FIT_PAGE } } });
 }
+
+/**
+ * The next page of scored Worldwide rows after `cursor`, from the 5-minute set; when it expired (or the answers changed) the
+ * set is computed again and the page continues after the cursor's row (or at its offset if that row left). Never repeats a
+ * row the cursor passed, never skips one that stayed.
+ */
+export async function moreWorldFits(accountId: string, locale: string, opts: { early: boolean; cursor: WorldFitCursor }): Promise<{ rows: SojiJob[]; next: WorldFitCursor | null; fits: number; total: number }> {
+  const key = await fitPagesKey(accountId, locale, opts.early);
+  let hit = fitPages.get(key);
+  if (!hit || Date.now() - hit.at > FIT_PAGE_TTL_MS) {
+    await allJobsForAccount(accountId, locale, { scored: true, early: opts.early, world: true });
+    hit = fitPages.get(key);
+  }
+  const rows = hit?.rows ?? [];
+  const at = rows.findIndex((j) => j.slug === opts.cursor.slug);
+  const from = at >= 0 ? at + 1 : Math.min(Math.max(0, opts.cursor.offset), rows.length);
+  const page = rows.slice(from, from + WORLD_FIT_PAGE);
+  const end = from + page.length;
+  return { rows: page, next: end < rows.length && page.length ? { slug: page[page.length - 1].slug, offset: end } : null, fits: forYouCandidates(rows).length, total: rows.length };
+}
+
 async function allJobsInner(accountId: string, locale: string, opts: { scored: boolean; early?: boolean; world?: boolean }, setBusy: (v: boolean) => void): Promise<SojiJob[]> {
   let worldBusy = false;
   const done = <T,>(v: T): T => (setBusy(worldBusy), v);

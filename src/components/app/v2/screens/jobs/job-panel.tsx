@@ -442,11 +442,11 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                   ))}
                 </div>
               </div>
-              {elig.excerpt && (
+              {(elig.excerpt ?? job.location) && (
                 <p className="v2-caption flex gap-1.5 pl-10">
                   <Quote className="mt-0.5 size-3 shrink-0" aria-hidden />
                   <span>
-                    {c.elig.excerpt}: “{elig.excerpt}”
+                    {c.elig.excerpt}: “{elig.excerpt ?? job.location?.trim().slice(0, 240)}”
                   </span>
                 </p>
               )}

@@ -5,8 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
-import { jobPanelData, moreWorldJobs, worldFilterCounts, worldJobsByRefs, worldJobsCount } from "@/app/actions/app-jobs";
-import type { FacetCounts } from "@/lib/app/job-filters";
+import { jobPanelData, moreWorldFits, moreWorldJobs, worldFilterCounts, worldJobsByRefs, worldJobsCount } from "@/app/actions/app-jobs";
+import type { WorldFitCursor } from "@/lib/app/jobs-feed";
+import { unpackFacets, type FacetCounts } from "@/lib/app/job-filters";
 import { parseCompare, writeCompare } from "@/lib/app/jobs-compare";
 import { parseJobRef } from "@/lib/app/job-ref";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
@@ -53,6 +54,8 @@ export type JobsClientProps = {
   residence?: string | null;
   /** Round 3 N3-5: the server's Worldwide read was cut or queued out; the list says so and offers a retry. */
   worldBusy?: boolean;
+  /** 02/12: the scored Worldwide rows (fits first): how many there are, and where the next page starts (null = all sent). */
+  worldScored?: { total: number; fits: number; next: WorldFitCursor | null };
 };
 
 /**
@@ -63,7 +66,24 @@ export type JobsClientProps = {
  * - Statuses changed in the panel (save, undo, applied) override the list's until the next server render.
  * - Alertas: the same action as v1, optimistic; only the latest request may put the old value back (APP-516 QA M3).
  */
-export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false }: JobsClientProps) {
+/** 02/12 · A row as the server sends it (defaults left out, job-list-texts.ts `lighten`) → the full row the screen reads. */
+function unpackRow(j: SojiJob): SojiJob {
+  return {
+    ...j,
+    salary: j.salary ?? { min: null, max: null, currency: "USD" },
+    status: j.status ?? null,
+    earlyUntil: j.earlyUntil ?? null,
+    score: j.score ?? null,
+    elig: j.elig ?? null,
+    ...(j.where ? { where: { label: j.where.label, full: j.where.full ?? null } } : {}),
+    ...(j.visa ? { visa: { ...j.visa, country: j.visa.country ?? null, sources: j.visa.sources ?? [] } } : {}),
+    ...(j.facets ? { facets: unpackFacets(j.facets) } : {}),
+  };
+}
+
+export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored }: JobsClientProps) {
+  // 02/12: facets come without their defaults; restored once here, so every filter reads full facets.
+  const jobs = React.useMemo(() => packedJobs.map(unpackRow), [packedJobs]);
   const router = useRouter();
   const nav = useNavigate();
   const panel = useUrlLayer("job", { shallow: true });
@@ -159,12 +179,41 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
       .catch(() => askedCounts.current.delete(key));
   }, []);
 
+  // 02/12 · "Ver mais vagas pelo mundo para o teu perfil": the next pages of scored Worldwide rows, from the server's
+  // 5-minute set, appended to the list. No duplicates: the server pages after a cursor, and rows already in the list are
+  // skipped here too.
+  // A new server list (another first page) starts the pages again: reset while rendering (React's "derived state" pattern).
+  const fitKey = `${worldScored?.total ?? 0}|${worldScored?.next?.slug ?? ""}`;
+  const [fitPages, setFitPages] = React.useState<{ key: string; rows: SojiJob[]; next: WorldFitCursor | null; busy: boolean; failed: boolean }>({ key: fitKey, rows: [], next: worldScored?.next ?? null, busy: false, failed: false });
+  if (fitPages.key !== fitKey) setFitPages({ key: fitKey, rows: [], next: worldScored?.next ?? null, busy: false, failed: false });
+  const loadMoreFits = React.useCallback(async () => {
+    if (!fitPages.next || fitPages.busy) return;
+    const cursor = fitPages.next;
+    setFitPages((f) => ({ ...f, busy: true, failed: false }));
+    const res = await moreWorldFits(locale, cursor).catch(() => null);
+    const rows = res ? res.rows.map(unpackRow) : [];
+    setFitPages((f) => (res ? { ...f, rows: [...f.rows, ...rows], next: res.next, busy: false, failed: false } : { ...f, busy: false, failed: true }));
+    // Focus the first new row once it has rendered (keyboard and screen-reader users land on what was added).
+    if (rows[0]) {
+      const slug = rows[0].slug;
+      let tries = 0;
+      const tick = () => {
+        const el = document.querySelector<HTMLElement>(`[data-job="${CSS.escape(slug)}"] .v2-row-hit`);
+        if (el) el.focus();
+        else if (++tries < 20) setTimeout(tick, 50);
+      };
+      setTimeout(tick, 50);
+    }
+  }, [fitPages.next, fitPages.busy, locale]);
+
   const merged = React.useMemo(() => {
-    if (!world.rows.length && !restored.length) return jobs;
+    if (!world.rows.length && !restored.length && !fitPages.rows.length) return jobs;
     const have = new Set(jobs.map((j) => j.slug));
+    const fits = fitPages.rows.filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
     const extra = [...world.rows, ...restored].filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
-    return [...jobs, ...extra];
-  }, [jobs, world.rows, restored]);
+    // Appended where the person is (after the rows already shown), in the server's order; focus moves to the first new one.
+    return [...jobs, ...fits, ...extra];
+  }, [jobs, world.rows, restored, fitPages.rows]);
   const [overrides, setOverrides] = React.useState<Record<string, string | null>>({});
   const list = React.useMemo(() => (Object.keys(overrides).length ? merged.map((j) => (j.slug in overrides ? { ...j, status: overrides[j.slug] } : j)) : merged), [merged, overrides]);
   const onStatus = React.useCallback(
@@ -300,6 +349,7 @@ export function JobsClient({ jobs, c, locale, now, scored, hasProfile, canEdit, 
         visaRights={visaRights}
         profileWhereHref={profileWhereHref}
         worldBusy={worldBusy}
+        fitMore={worldScored && (fitPages.next || fitPages.rows.length) ? { left: Math.max(0, worldScored.total - (jobs.filter((j) => j.source === "world" && j.score != null).length + fitPages.rows.length)), busy: fitPages.busy, failed: fitPages.failed, done: !fitPages.next, more: loadMoreFits } : undefined}
         onRetryWorld={() => router.refresh()}
       />
       <JobPanel

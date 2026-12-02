@@ -5,7 +5,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { allJobsForAccount } from "@/lib/app/jobs-feed";
+import { allJobsForAccount, clearWorldFitPages, moreWorldFits } from "@/lib/app/jobs-feed";
+import { withListTexts } from "@/lib/app/job-list-texts";
 import { forYouCandidates } from "@/lib/app/for-you-pick";
 
 const u = new URL(process.env.DATABASE_URL ?? "");
@@ -44,9 +45,22 @@ async function main() {
       const warm = Math.round(performance.now() - t1);
       const fits = forYouCandidates(rows);
       const world = fits.filter((j) => j.source === "world").length;
-      const bytes = JSON.stringify(rows).length;
-      // The wizard total is forYouCandidates of this same list (wizardResult), so it equals `fits.length` by construction.
-      console.log(`| ${name} | ${fits.length} | ${world} | ${rows.length} | ${cold} ms | ${warm} ms | ${Math.round(bytes / 1024)} KB |`);
+      // Payload as the page sends it (rows with their server texts): all rows (before) vs the first page (after).
+      const allKB = Math.round(JSON.stringify(withListTexts(rows, "pt", true)).length / 1024);
+      const first = await allJobsForAccount(acc.id, "pt", { scored: true, world: true, worldPage: true });
+      const firstKB = Math.round(JSON.stringify(withListTexts(first, "pt", true)).length / 1024);
+      let p2warm = "—", p2cold = "—";
+      if (first.worldScored?.next) {
+        const a = performance.now();
+        await moreWorldFits(acc.id, "pt", { early: true, cursor: first.worldScored.next });
+        p2warm = `${Math.round(performance.now() - a)} ms`;
+        clearWorldFitPages();
+        const b = performance.now();
+        await moreWorldFits(acc.id, "pt", { early: true, cursor: first.worldScored.next });
+        p2cold = `${Math.round(performance.now() - b)} ms`;
+      }
+      // The wizard total is forYouCandidates of the full list (wizardResult), so it equals `fits.length` by construction.
+      console.log(`| ${name} | ${fits.length} | ${world} | ${rows.length} → ${first.length} rows | ${allKB} → ${firstKB} KB | ${cold} / ${warm} ms | 2nd page ${p2warm} (expired: ${p2cold}) |`);
     } finally {
       await prisma.proSkill.deleteMany({ where: { accountId: acc.id } });
       await prisma.proProfile.deleteMany({ where: { accountId: acc.id } });

@@ -24,7 +24,7 @@ vi.mock("@/lib/app/entitlements-server", () => ({
 import { prisma } from "@/lib/prisma";
 import { saveWizardAnswers, setWizardProgress, wizardResult } from "./app-onboarding";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
-import { allJobsForAccount } from "@/lib/app/jobs-feed";
+import { allJobsForAccount, clearWorldFitPages, moreWorldFits, WORLD_FIT_PAGE } from "@/lib/app/jobs-feed";
 import { forYouCandidates, pickForYou } from "@/lib/app/for-you-pick";
 import { exportAccount } from "@/lib/app/account-data";
 
@@ -295,6 +295,22 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
     // Every fit is a row of the list (reachable with "Mostrar mais"), none dropped after a cut.
     const slugs = new Set(rows.map((j) => j.slug));
     expect(fits.every((j) => slugs.has(j.slug))).toBe(true);
+
+    // 02/12 paging: the list sends the first 30 scored Worldwide rows; pages 2 and 3 come from the server's set (page 3
+    // after the set expired: recomputed, continued after the cursor). 1 + 2 + 3 = the first 90 of the full set, no repeats.
+    const full = rows.filter((j) => j.source === "world" && j.score != null).map((j) => j.slug);
+    const first = await allJobsForAccount(id, "pt", { scored: true, world: true, worldPage: true });
+    const p1 = first.filter((j) => j.source === "world" && j.score != null).map((j) => j.slug);
+    expect(p1).toHaveLength(WORLD_FIT_PAGE);
+    expect(first.worldScored?.total).toBe(full.length);
+    const p2 = await moreWorldFits(id, "pt", { early: true, cursor: first.worldScored!.next! });
+    clearWorldFitPages();
+    const p3 = await moreWorldFits(id, "pt", { early: true, cursor: p2.next! });
+    const got = [...p1, ...p2.rows.map((j) => j.slug), ...p3.rows.map((j) => j.slug)];
+    expect(got).toEqual(full.slice(0, 90));
+    expect(new Set(got).size).toBe(90);
+    // The first load is light: every unscored row plus 30 scored Worldwide rows, not the whole set.
+    expect(first.length).toBe(rows.length - (full.length - WORLD_FIT_PAGE));
     await prisma.proProfile.update({ where: { accountId: id }, data: { profession: null, workplaces: [], workCountries: [], nationalities: [] } });
   });
 });

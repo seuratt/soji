@@ -4,7 +4,7 @@ import { sendMailStrict } from "@/lib/mailer";
 import { localizedUrl } from "@/lib/seo";
 import { fill, proCopy } from "./copy";
 import { openWave, placeFor, priceForWave, PRO_WAVES, tokenExpired } from "./waves";
-import { bfOn, nextPosition, shownGiven } from "./black-friday";
+import { honoursGroup1, nextPosition, shownGiven } from "./black-friday";
 import { prisma } from "@/lib/prisma";
 import { seatTransaction } from "@/lib/app/seats";
 import { founderWindowNotices, holdsSeat, keepsGroupPrice, windowState, type WindowAccount } from "./window";
@@ -20,13 +20,51 @@ type Db = Pick<ReturnType<typeof appDb>, "proWaitlist">;
 /**
  * Seats handed out so far, as a running position (group 1 seat 12 = 12, group 2 seat 3 = 53). Uses the highest seat given,
  * not a count, so someone leaving the list never frees a number that would then be given twice.
+ * APP-555 (D1): group 1 may hold more than 50 seats (every sign-up saved until 30/11 is honoured); those extra seats never push
+ * the running position into group 2, so the first group-2 seat is still 51.
  */
 export async function seatsGiven(db: Db = appDb()): Promise<number> {
   const overflow = await db.proWaitlist.count({ where: { confirmedAt: { not: null }, wave: null } });
   if (overflow > 0) return PRO_WAVES.reduce((s, w) => s + w.size, 0);
   const last = await db.proWaitlist.findFirst({ where: { wave: { not: null } }, orderBy: [{ wave: "desc" }, { seat: "desc" }], select: { wave: true, seat: true } });
   if (!last?.wave || !last.seat) return 0;
-  return PRO_WAVES.slice(0, last.wave - 1).reduce((s, w) => s + w.size, 0) + last.seat;
+  return PRO_WAVES.slice(0, last.wave - 1).reduce((s, w) => s + w.size, 0) + Math.min(last.seat, PRO_WAVES[last.wave - 1]?.size ?? last.seat);
+}
+
+type LockTx = Pick<import("@prisma/client").Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
+
+/**
+ * Runs `fn` inside the founder-list lock that every seat numbering takes (e-mail confirmation and the admin merge), so two seats
+ * are never numbered at once. Run it in a READ COMMITTED transaction (WAITLIST_TX) so the reads after the lock see every seat
+ * committed before it.
+ * PostgreSQL: transaction advisory lock. MySQL: an exclusive lock on the `pro_waitlist_lock` settings row.
+ * Both are held until commit or rollback. (APP-555: the MySQL path used GET_LOCK and released it before the commit, so a second
+ * confirmation could read the seats before the first one was committed and hit the unique (wave, seat); the race test in
+ * founders-launch.integration.test.ts showed it.)
+ */
+export async function withWaitlistLock<T>(tx: LockTx, fn: () => Promise<T>): Promise<T> {
+  if (usingAppPostgres()) {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('soji_pro_waitlist'))`;
+  } else {
+    await tx.$executeRaw`INSERT INTO AppSetting (\`key\`, value, updatedAt) VALUES ('pro_waitlist_lock', '', NOW(3)) ON DUPLICATE KEY UPDATE updatedAt = updatedAt`;
+  }
+  return fn();
+}
+
+/** Transaction options for seat numbering (see withWaitlistLock). */
+export const WAITLIST_TX = { timeout: 15_000, isolationLevel: "ReadCommitted" as const };
+
+/**
+ * The seat a newly confirmed row takes (call it under withWaitlistLock).
+ * APP-555 (D1): signed up until 30/11 (consentAt before BF_END) → always group 1, the next group-1 seat, even past 50.
+ * Signed up later (D3) → the next seat from group 2 on, or the launch list (null) once every founder group is full.
+ */
+export async function placeNext(db: Db, consentAt: Date): Promise<{ wave: number; seat: number } | null> {
+  if (honoursGroup1(consentAt)) {
+    const last = (await db.proWaitlist.findFirst({ where: { wave: 1 }, orderBy: { seat: "desc" }, select: { seat: true } }))?.seat ?? 0;
+    return { wave: 1, seat: last + 1 };
+  }
+  return placeFor(nextPosition(await seatsGiven(db), consentAt));
 }
 
 /**
@@ -45,7 +83,7 @@ export async function priceForEmail(email: string) {
  */
 export async function founderRowFor(acc: { id: string; email: string }, db: Db = appDb()) {
   const rows = await db.proWaitlist
-    .findMany({ where: { confirmedAt: { not: null }, OR: [{ accountId: acc.id }, { accountId: null, email: acc.email.trim().toLowerCase() }] }, select: { id: true, email: true, wave: true, seat: true, confirmedAt: true, forfeitedAt: true, accountId: true, convertedAt: true } });
+    .findMany({ where: { confirmedAt: { not: null }, OR: [{ accountId: acc.id }, { accountId: null, email: acc.email.trim().toLowerCase() }] }, select: { id: true, email: true, wave: true, seat: true, confirmedAt: true, forfeitedAt: true, accountId: true, convertedAt: true, consentAt: true, confirmedBy: true, bonusAppliedAt: true, bonusRemovedAt: true } });
   return rows.find((r) => r.accountId === acc.id) ?? rows.find((r) => !r.accountId) ?? null;
 }
 
@@ -107,7 +145,11 @@ async function sendConfirm(row: { id: string; email: string; locale: string }, s
 async function sendAlready(row: { id: string; email: string; locale: string; wave: number | null; seat: number | null }) {
   const m = proCopy(row.locale).mail;
   const price = priceForWave(row.wave);
-  const line = row.wave && row.seat ? fill(m.alreadySeat, { seat: row.seat, total: 50, price: eur(price.month, row.locale) }) : m.alreadyList;
+  const total = PRO_WAVES[(row.wave ?? 1) - 1]?.size ?? PRO_WAVES[0].size;
+  // D1: group 1 can pass 50 and is closed, so a group-1 seat never reads "of 50" ("Seat 12 · Group 1").
+  const line = row.wave && row.seat
+    ? fill(row.wave === 1 ? m.alreadySeatHonoured : m.alreadySeat, { seat: row.seat, total, price: eur(price.month, row.locale) })
+    : m.alreadyList;
   const paras = [m.hello, line, m.alreadyNext];
   try {
     await sendMailStrict({ to: row.email, subject: m.alreadySubject, html: mailHtml(paras), text: paras.join("\n\n") });
@@ -131,10 +173,12 @@ export async function joinWaitlist(input: { email: string; locale: string; sourc
     return { mailed: true };
   }
   const secret = newSecret();
-  const data = { tokenHash: hashToken(secret), tokenAt: now, consentAt: now, locale: input.locale, ...(jobRef ? { jobRef } : {}) };
+  const data = { tokenHash: hashToken(secret), tokenAt: now, locale: input.locale, ...(jobRef ? { jobRef } : {}) };
+  // APP-555 F1: signing up again only refreshes the link. The first consent date stays, so someone who saved a seat before the
+  // Black Friday deadline keeps group 1 and the free month when they finally confirm.
   const row = existing
     ? await appDb().proWaitlist.update({ where: { id: existing.id }, data })
-    : await appDb().proWaitlist.create({ data: { ...data, email: input.email, source: input.source } });
+    : await appDb().proWaitlist.create({ data: { ...data, consentAt: now, email: input.email, source: input.source } });
   return { mailed: await sendConfirm(row, secret) };
 }
 
@@ -162,53 +206,46 @@ export async function confirmToken(secret: string, now = new Date()): Promise<Co
   if (view.state !== "pending") return view;
   const tokenHash = hashToken(secret);
   return appDb().$transaction(
-    async (tx) => {
-      const postgres = usingAppPostgres();
-      if (postgres) {
-        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('soji_pro_waitlist'))`;
-      } else {
-        const [lock] = await tx.$queryRaw<{ got: bigint | number | null }[]>`SELECT GET_LOCK('soji_pro_waitlist', 10) AS got`;
-        if (!lock || Number(lock.got) !== 1) throw new Error("waitlist lock busy");
-      }
-      try {
+    (tx) =>
+      withWaitlistLock(tx, async () => {
         const row = await tx.proWaitlist.findUnique({ where: { tokenHash } });
         if (!row) return { state: "invalid" } as const;
         if (row.confirmedAt) return { state: "confirmed", wave: row.wave, seat: row.seat } as const;
-        // Black Friday (2026-11-26): signed up before the deadline → group 1 while it has room, even when the e-mail is
-        // confirmed after midnight; signed up after it → group 2 onwards (black-friday.ts).
-        const given = await seatsGiven(tx);
-        let place = placeFor(nextPosition(given, row.consentAt));
-        if (bfOn(row.consentAt) && place?.wave !== 1) {
-          const lastInGroup1 = (await tx.proWaitlist.findFirst({ where: { wave: 1 }, orderBy: { seat: "desc" }, select: { seat: true } }))?.seat ?? 0;
-          if (lastInGroup1 < PRO_WAVES[0].size) place = { wave: 1, seat: lastInGroup1 + 1 };
-        }
+        // Black Friday (2026-11-26) + D1 (APP-555): signed up before the deadline → group 1, even past 50 and even when the
+        // e-mail is confirmed after midnight; signed up after it → group 2 onwards (black-friday.ts).
+        const place = await placeNext(tx, row.consentAt);
         await tx.proWaitlist.update({ where: { id: row.id }, data: { confirmedAt: now, wave: place?.wave ?? null, seat: place?.seat ?? null } });
         return { state: "confirmed", wave: place?.wave ?? null, seat: place?.seat ?? null } as const;
-      } finally {
-        if (!postgres) await tx.$queryRaw`SELECT RELEASE_LOCK('soji_pro_waitlist')`;
-      }
-    },
-    { timeout: 15_000 },
+      }),
+    WAITLIST_TX,
   );
 }
 
 /**
  * "Remove me". An unconfirmed sign-up is deleted. A confirmed one has its e-mail erased but keeps the seat as taken, so a seat
- * number is never handed out twice and the public counter never goes down.
+ * number is never handed out twice and the public counter never goes down ("removed"). Someone who pays keeps seat and e-mail and
+ * only stops list e-mails ("kept", APP-555).
  */
-export async function leaveWaitlist(secret: string) {
+export async function leaveWaitlist(secret: string): Promise<false | "removed" | "kept"> {
   if (!/^[a-f0-9]{64}$/.test(secret)) return false;
   const row = await appDb().proWaitlist.findUnique({ where: { tokenHash: hashToken(secret) } });
   if (!row) return false;
   if (!row.confirmedAt) {
     await appDb().proWaitlist.delete({ where: { id: row.id } });
-    return true;
+    return "removed";
+  }
+  // APP-555 fix round 1 (M3): someone who pays is an active founder. "Leave" keeps the seat and the e-mail (the price follows the
+  // row) and only stops list e-mails.
+  if (row.convertedAt && !row.forfeitedAt) {
+    await appDb().proWaitlist.update({ where: { id: row.id }, data: { listOptOutAt: row.listOptOutAt ?? new Date() } });
+    return "kept";
   }
   await appDb().proWaitlist.update({
     where: { id: row.id },
-    data: { email: `${REMOVED_PREFIX}${row.id}`, tokenHash: hashToken(newSecret()), mailError: null },
+    // APP-555 (D2): a seat added by the admin merge that the person disowns ("não fui eu") is also released; its number stays taken.
+    data: { email: `${REMOVED_PREFIX}${row.id}`, tokenHash: hashToken(newSecret()), mailError: null, ...(row.confirmedBy === "admin-bf" && !row.forfeitedAt ? { forfeitedAt: new Date() } : {}) },
   });
-  return true;
+  return "removed";
 }
 
 /** E-mail placeholder of someone who left the list after confirming (the seat stays counted). */

@@ -44,7 +44,7 @@ export async function confirmProSeat(token: string): Promise<ConfirmView | { sta
   }
 }
 
-export async function leaveProWaitlist(token: string): Promise<boolean> {
+export async function leaveProWaitlist(token: string): Promise<false | "removed" | "kept"> {
   if (!confirmLimit.check(await senderIp()).ok) return false;
   return leaveWaitlist(token).catch(() => false);
 }

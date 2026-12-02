@@ -72,6 +72,12 @@ export async function POST(req: Request) {
             const sessions = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
             const s0 = sessions.data[0];
             if (s0?.metadata?.kind === "academy" && s0.client_reference_id) await markAcademyRefunded(s0.client_reference_id);
+            // APP-555 (D4): a refund inside the paid first month takes the founder free month back.
+            else if (!s0) {
+              const { appRefundWork } = await import("@/lib/app/founder-bonus");
+              const work = await appRefundWork(pi, stripe);
+              if (work) await work();
+            }
           }
         }
         break;
@@ -88,6 +94,15 @@ export async function POST(req: Request) {
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
+        // APP-555 (D4): cancelling inside the paid first month takes the founder free month back.
+        if (event.type === "customer.subscription.updated" && (sub.metadata?.founderBonus === "month" || sub.metadata?.founderBonus === "year")) {
+          const { revokeFounderBonus } = await import("@/lib/app/founder-bonus");
+          const changed = await revokeFounderBonus(await stripe.subscriptions.retrieve(sub.id), stripe, "cancel");
+          if (changed) {
+            await syncSubscription(changed);
+            break;
+          }
+        }
         // APP-138: a retrieved subscription is current; an event payload is as old as the event.
         if (sub.metadata?.checkoutRef) await syncSubscription(await stripe.subscriptions.retrieve(sub.id));
         else await syncSubscription(sub, undefined, new Date(event.created * 1000));
@@ -127,6 +142,15 @@ export async function POST(req: Request) {
             const result = await recordPostgresStripeEvent(event, () => markAcademyRefunded(id));
             await finishAcademyRefunded(id);
             return NextResponse.json(result === "duplicate" ? { ok: true, duplicate: true } : { ok: true });
+          }
+          // APP-555 (D4, round 2): a refunded SOJI Pro subscription payment, same work as the MySQL path, in the App transaction.
+          if (!purchase) {
+            const { appRefundWork } = await import("@/lib/app/founder-bonus");
+            const work = await appRefundWork(pi, stripe);
+            if (work) {
+              const result = await recordPostgresStripeEvent(event, work);
+              return NextResponse.json(result === "duplicate" ? { ok: true, duplicate: true } : { ok: true });
+            }
           }
         }
       }

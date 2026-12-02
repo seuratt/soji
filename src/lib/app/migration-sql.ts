@@ -289,6 +289,14 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "ProGameEvent", column: "src", sql: "ALTER TABLE `ProGameEvent` ADD COLUMN `src` VARCHAR(191) NULL" },
   { kind: "index", table: "ProGameEvent", index: "ProGameEvent_accountId_src_idx", sql: "CREATE INDEX `ProGameEvent_accountId_src_idx` ON `ProGameEvent`(`accountId`, `src`)" },
   { kind: "table", table: "ProGameDaily", sql: "CREATE TABLE `ProGameDaily` ( `id` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `day` VARCHAR(10) NOT NULL, `views` INTEGER NOT NULL DEFAULT 0, `saves` INTEGER NOT NULL DEFAULT 0, `cv` INTEGER NOT NULL DEFAULT 0, `statusLogs` INTEGER NOT NULL DEFAULT 0, `followups` INTEGER NOT NULL DEFAULT 0, `applyCv` INTEGER NOT NULL DEFAULT 0, `quality` INTEGER NOT NULL DEFAULT 0, `qualityXp` INTEGER NOT NULL DEFAULT 0, `lowXp` INTEGER NOT NULL DEFAULT 0, `bonusXp` INTEGER NOT NULL DEFAULT 0, `rejections` INTEGER NOT NULL DEFAULT 0, `updatedAt` DATETIME(3) NOT NULL, UNIQUE INDEX `ProGameDaily_accountId_day_key`(`accountId`, `day`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  // APP-555 founders launch (prisma/migrations/20261202150000_founder_launch).
+  { kind: "column", table: "ProWaitlist", column: "confirmedBy", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `confirmedBy` VARCHAR(16) NULL" },
+  { kind: "column", table: "ProWaitlist", column: "bonusAppliedAt", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `bonusAppliedAt` DATETIME(3) NULL" },
+  // APP-555 fix round 1 (prisma/migrations/20261202200000_founder_launch_r1).
+  { kind: "column", table: "ProWaitlist", column: "bonusPaidUntil", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `bonusPaidUntil` DATETIME(3) NULL" },
+  { kind: "column", table: "ProWaitlist", column: "listOptOutAt", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `listOptOutAt` DATETIME(3) NULL" },
+  // APP-555 fix round 2 (prisma/migrations/20261202230000_founder_launch_r2).
+  { kind: "column", table: "ProWaitlist", column: "bonusRemovedAt", sql: "ALTER TABLE `ProWaitlist` ADD COLUMN `bonusRemovedAt` DATETIME(3) NULL" },
 ];
 
 /** Stable name used in the migration report. */

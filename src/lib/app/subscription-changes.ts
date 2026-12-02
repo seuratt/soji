@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { endsAtPeriodEnd } from "./billing";
 import type Stripe from "stripe";
 import { z } from "zod";
 import { requireAppAdmin } from "@/lib/admin/app-access";
@@ -37,7 +38,7 @@ function current(sub: Stripe.Subscription) {
 /** What the operator saw; any portal or webhook change in between makes the request stale. */
 export const fingerprint = (sub: Stripe.Subscription) => {
   const c = current(sub);
-  return [sub.id, sub.status, c.priceId, sub.cancel_at_period_end ? "cancel" : "keep", c.schedule ?? "-"].join("|");
+  return [sub.id, sub.status, c.priceId, cancelPending(sub) ? "cancel" : "keep", c.schedule ?? "-"].join("|");
 };
 
 /** The other cadence of the same group: 19 ↔ 190, 9 ↔ 90 (regional), 29 ↔ 290, from the same product. */
@@ -49,13 +50,20 @@ async function samePairPrice(stripe: StripeLike, c: ReturnType<typeof current>, 
     .sort((a, b) => b.created - a.created)[0] ?? null;
 }
 
+/**
+ * A cancel is scheduled in either form Stripe uses: cancel_at_period_end, or cancel_at at the period end (what Stripe keeps after
+ * the founder free month is removed, APP-555 round 2).
+ */
+const cancelPending = (sub: Stripe.Subscription) =>
+  endsAtPeriodEnd({ cancel_at_period_end: sub.cancel_at_period_end, cancel_at: sub.cancel_at, current_period_end: sub.items.data[0]?.current_period_end ?? null });
+
 function refusal(kind: ChangeKind, sub: Stripe.Subscription): ChangeRefusal | null {
   const c = current(sub);
   if (!["active", "trialing", "past_due"].includes(sub.status)) return "unavailable";
-  if (kind === "UNDO_CANCEL") return sub.cancel_at_period_end ? null : "not_cancelling";
+  if (kind === "UNDO_CANCEL") return cancelPending(sub) ? null : "not_cancelling";
   if (c.schedule) return "pending_change";
-  if (kind === "CANCEL_AT_END") return sub.cancel_at_period_end ? "cancel_pending" : null;
-  if (sub.cancel_at_period_end) return "cancel_pending";
+  if (kind === "CANCEL_AT_END") return cancelPending(sub) ? "cancel_pending" : null;
+  if (cancelPending(sub)) return "cancel_pending";
   if (sub.status === "past_due") return "past_due";
   if (kind === "TO_YEARLY") return c.interval === "month" ? null : "not_monthly";
   return c.interval === "year" ? null : "not_yearly";
@@ -174,7 +182,18 @@ export async function applySubscriptionChange(raw: unknown, stripe: StripeLike |
       stripeRef = schedule.id;
       updated = await stripe.subscriptions.retrieve(sub.id);
     } else {
-      updated = await stripe.subscriptions.update(sub.id, { cancel_at_period_end: input.kind === "CANCEL_AT_END" }, { idempotencyKey: key });
+      // Undo clears both forms of a scheduled cancel (cancel_at_period_end, or a cancel_at left by the founder-bonus removal).
+      const params = input.kind === "CANCEL_AT_END" ? { cancel_at_period_end: true }
+        : sub.cancel_at_period_end ? { cancel_at_period_end: false } : { cancel_at: "" as const };
+      updated = await stripe.subscriptions.update(sub.id, params, { idempotencyKey: key });
+      // APP-555 (D4): cancelling inside the paid first month takes the founder free month back (the webhook does the same).
+      if (input.kind === "CANCEL_AT_END") {
+        const { revokeFounderBonus } = await import("./founder-bonus");
+        updated = (await revokeFounderBonus(updated, stripe, "cancel").catch((e) => {
+          console.error("[app] founder bonus removal after cancel", e instanceof Error ? e.message : e);
+          return null;
+        })) ?? updated;
+      }
     }
     await finish(row.id, "CONFIRMED", { stripeRef });
     // Same path as the webhook (idempotent): the App and the backoffice show the result now, the webhook confirms it.

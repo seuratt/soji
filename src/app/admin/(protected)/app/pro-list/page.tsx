@@ -9,8 +9,9 @@ import { StatusPill } from "@/components/admin/status-pill";
 import { ResponsiveTable } from "@/components/admin/responsive-table";
 import { REMOVED_PREFIX, seatsGiven } from "@/lib/pro/waitlist";
 import { openWave, PRO_WAVES } from "@/lib/pro/waves";
-import { bfBonusMonth, shownGiven } from "@/lib/pro/black-friday";
-import { restoreFounderSeat } from "@/app/admin/app-actions";
+import { bfBonusMonth, group1Closed, shownGiven } from "@/lib/pro/black-friday";
+import { applyFounderMerge, previewFounderMerge, restoreFounderSeat } from "@/app/admin/app-actions";
+import { ADMIN_BF, readPreview, type MergeFlag, type MxState } from "@/lib/pro/merge-pending";
 import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
@@ -25,11 +26,31 @@ const restoreMessages = {
   processing: "A payment or a notice is being processed. Try again once it has settled.",
 } as const;
 
-export default async function AdminProListPage({ searchParams }: { searchParams: Promise<{ restore?: string }> }) {
+const flagLabel: Record<MergeFlag, string> = {
+  link_valid: "E-mail link still valid (link ainda válido)",
+  format: "Invalid format",
+  typo: "Domain looks mistyped",
+  duplicate: "Likely duplicate",
+  no_mx: "Domain without MX",
+  mx_unknown: "MX did not answer",
+};
+const mxLabel: Record<MxState, string> = { ok: "MX ok", none: "No MX", unknown: "No answer", skipped: "Not checked" };
+
+const mergeMessages: Record<string, string> = {
+  stale: "That preview expired or was replaced. Run the preview again before confirming.",
+  confirm_required: "Tick the confirmation box to apply the preview.",
+};
+
+export default async function AdminProListPage({ searchParams }: { searchParams: Promise<{ restore?: string; merge?: string; g1?: string; g2?: string; list?: string; skip?: string }> }) {
   const { actor } = await requireAppAdmin("accounts:manage");
   const canExport = actor.capabilities.has("pilot:admin");
+  const canMerge = actor.capabilities.has("pilot:admin");
   const canWrite = !usingAppPostgres();
-  const result = (await searchParams).restore;
+  const sp = await searchParams;
+  const result = sp.restore;
+  const mergeFeedback = sp.merge === "applied"
+    ? `Merged: ${Number(sp.g1) || 0} into group 1, ${Number(sp.g2) || 0} into group 2, ${Number(sp.list) || 0} on the launch list; ${Number(sp.skip) || 0} left out. Nothing was e-mailed.`
+    : sp.merge ? (mergeMessages[sp.merge] ?? null) : null;
   const feedback = result && Object.hasOwn(restoreMessages, result) ? restoreMessages[result as keyof typeof restoreMessages] : null;
   const [rows, given, bySource, notices] = await Promise.all([
     appDb().proWaitlist.findMany({ orderBy: [{ confirmedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], take: 300 }),
@@ -44,6 +65,13 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
   for (const n of notices) sentBy.set(n.accountId, [...(sentBy.get(n.accountId) ?? []), n.kind.replace("window_", "").replace("trial_", "")]);
   const accountOf = (r: (typeof rows)[number]) => r.accountId ?? accByEmail.get(r.email.toLowerCase()) ?? null;
   const open = openWave(shownGiven(given));
+  // APP-555 "Juntar pendentes": the dry run, with the e-mails read here (the stored preview keeps only ids and flags).
+  const preview = await readPreview();
+  const previewEmails = preview?.rows.length
+    ? new Map((await appDb().proWaitlist.findMany({ where: { id: { in: preview.rows.map((r) => r.id) } }, select: { id: true, email: true, consentAt: true, confirmedAt: true } })).map((r) => [r.id, r]))
+    : new Map<string, { id: string; email: string; consentAt: Date; confirmedAt: Date | null }>();
+  const previewClean = preview?.rows.filter((r) => r.flags.length === 0) ?? [];
+  const g1Closed = group1Closed();
   const confirmed = rows.filter((r) => r.confirmedAt);
   const failed = rows.filter((r) => r.mailError && !r.confirmedAt);
   // Released seats still count: the number is never handed out again (DEC-10).
@@ -63,14 +91,71 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
       />
       {feedback && <p role="status" className="text-sm">{feedback}</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {PRO_WAVES.map((w, i) => (
-          <KpiCard key={i} label={`Group ${i + 1} · €${w.month / 100}/month`} value={`${inWave(i + 1)} / ${w.size}`} icon={<UserCheck />} progress={(inWave(i + 1) / w.size) * 100} />
-        ))}
+        {PRO_WAVES.map((w, i) =>
+          i === 0 && g1Closed ? (
+            // D1: group 1 is closed and may hold more than 50 (every seat saved until 30/11 is honoured).
+            <KpiCard key={i} label={`Group 1 · €${w.month / 100}/month`} value={`${inWave(1)} · closed`} icon={<UserCheck />} footer="Seats saved until 30/11 honoured (may pass 50)" />
+          ) : (
+            <KpiCard key={i} label={`Group ${i + 1} · €${w.month / 100}/month`} value={`${inWave(i + 1)} / ${w.size}`} icon={<UserCheck />} progress={Math.min(100, (inWave(i + 1) / w.size) * 100)} />
+          ),
+        )}
         <KpiCard label="Waiting for confirmation" value={rows.length - confirmed.length} icon={<Hourglass />} footer="Links expire after 72 h" />
         <KpiCard label="E-mail failed (unconfirmed)" value={failed.length} icon={<MailWarning />} footer="They can sign up again to get a new link" />
         <KpiCard label="Launch list (normal price)" value={confirmed.filter((r) => !r.wave).length} icon={<Users />} />
         <KpiCard label="Open now" value={open.wave ? `Group ${open.wave} · ${open.left} left` : "Founder groups full"} icon={<Users />} />
       </div>
+      <SectionCard
+        title="Merge pending sign-ups (Juntar pendentes)"
+        description="Owner decisions D1–D3 (01/12): unconfirmed sign-ups get a seat without the e-mail link. Saved until 30/11 → group 1 (may pass 50); later → group 2. Run the preview first; only clean rows are confirmed, marked admin-bf. Nothing is e-mailed."
+      >
+        <div id="merge" className="flex flex-col gap-4 scroll-mt-24">
+          {mergeFeedback && <p role="status" className="text-sm">{mergeFeedback}</p>}
+          <form action={previewFounderMerge}>
+            <Button type="submit" size="sm" variant="outline">{preview ? "Run the preview again" : "Preview (dry run)"}</Button>
+          </form>
+          {preview && (
+            <>
+              <p className="text-sm">
+                Preview of {preview.at.slice(0, 16).replace("T", " ")} UTC by {preview.by}: {preview.rows.length} pending · {preview.rows.filter((r) => r.group === 1 && !r.flags.length).length} to group 1 ·{" "}
+                {preview.rows.filter((r) => r.group === 2 && !r.flags.length).length} to group 2 · {preview.rows.length - previewClean.length} left out.{" "}
+                {preview.mxChecked ? "MX checked now." : "MX not checked (only a server with FOUNDER_MX_CHECK=1 looks domains up)."} Valid for 30 minutes.
+              </p>
+              {canMerge ? (
+                <form action={applyFounderMerge} className="flex flex-wrap items-center gap-3">
+                  <input type="hidden" name="previewAt" value={preview.at} />
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="confirm" required /> Pedro said yes to D2 (add without the e-mail confirmation)
+                  </label>
+                  <Button type="submit" size="sm" disabled={!previewClean.length}>Confirm {previewClean.length} clean rows</Button>
+                </form>
+              ) : (
+                <p className="text-sm text-muted-foreground">Confirming needs the pilot:admin capability.</p>
+              )}
+              <ResponsiveTable
+                // Rows with a problem first, so they are seen before confirming.
+                data={[...preview.rows].sort((a, b) => b.flags.length - a.flags.length)}
+                rowKey={(r) => r.id}
+                columns={[
+                  { key: "email", header: "E-mail", primary: true, cell: (r) => <span className="break-all">{previewEmails.get(r.id)?.email ?? "(gone)"}</span> },
+                  { key: "at", header: "Signed up", cell: (r) => <span className="text-xs">{day(previewEmails.get(r.id)?.consentAt ?? null)}</span> },
+                  { key: "group", header: "Goes to", cell: (r) => `Group ${r.group}` },
+                  { key: "mx", header: "MX", cell: (r) => <span className="text-xs">{mxLabel[r.mx]}</span> },
+                  {
+                    key: "flags",
+                    header: "Check",
+                    cell: (r) =>
+                      r.flags.length ? (
+                        <span className="flex flex-wrap gap-1">{r.flags.map((f) => <StatusPill key={f} tone={f === "link_valid" ? "neutral" : "danger"}>{flagLabel[f]}</StatusPill>)}</span>
+                      ) : (
+                        <StatusPill tone="success">Clean</StatusPill>
+                      ),
+                  },
+                ]}
+              />
+            </>
+          )}
+        </div>
+      </SectionCard>
       <SectionCard title="Confirmed by source" description="Which CTA brought each confirmed sign-up.">
         <p className="text-sm">{bySource.length ? bySource.map((b) => `${b.source ?? "unknown"}: ${b._count}`).join(" · ") : "None yet."}</p>
       </SectionCard>
@@ -82,7 +167,8 @@ export default async function AdminProListPage({ searchParams }: { searchParams:
             { key: "email", header: "E-mail", primary: true, cell: (r) => <span className="break-all">{r.email.startsWith(REMOVED_PREFIX) ? "(removed by the person)" : r.email}</span> },
             { key: "seat", header: "Seat", cell: (r) => (r.confirmedAt ? (r.wave ? `G${r.wave} · ${r.seat}` : "Launch list") : "—") },
             { key: "st", header: "Status", cell: (r) => <StatusPill tone={r.forfeitedAt ? "danger" : r.confirmedAt ? "success" : r.mailError ? "danger" : "neutral"}>{r.forfeitedAt ? "Released" : r.confirmedAt ? "Confirmed" : r.mailError ? "Mail failed" : "Unconfirmed"}</StatusPill> },
-            { key: "bf", header: "Black Friday +1 month", cell: (r) => (r.confirmedAt && bfBonusMonth(r) ? "Yes" : "—") },
+            { key: "bf", header: "Black Friday +1 month", cell: (r) => (r.confirmedAt && bfBonusMonth(r) ? (r.bonusAppliedAt ? `Applied ${day(r.bonusAppliedAt)}` : "Yes") : "—") },
+            { key: "by", header: "Confirmed by", cell: (r) => <span className="text-xs">{r.confirmedAt ? (r.confirmedBy === ADMIN_BF ? "Admin (D2)" : r.confirmedBy ?? "E-mail link") : "—"}</span> },
             { key: "src", header: "Source", cell: (r) => r.source ?? "—" },
             { key: "loc", header: "Lang", cell: (r) => r.locale },
             { key: "at", header: "Signed up / confirmed", cell: (r) => <span className="text-xs">{day(r.createdAt)} / {day(r.confirmedAt)}</span> },

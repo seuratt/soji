@@ -43,7 +43,7 @@ export type BillingScreenProps = {
   /** Monthly / yearly prices from Stripe when the subscribe section shows. */
   prices: { month: string | null; year: string | null } | null;
   invoice: { date: string; amount: string; kind: keyof BillingV2Copy["invoice"]["kinds"] } | null;
-  founder: { c: Founder; text: string | null; urgent: boolean; invite: boolean; link: boolean } | null;
+  founder: { c: Founder; text: string | null; urgent: boolean; invite: boolean; link: boolean; bonus?: string | null } | null;
   extras: {
     c: Plus;
     plus: boolean;
@@ -224,6 +224,7 @@ function FounderSection({ f, title }: { f: NonNullable<BillingScreenProps["found
     <Section title={title}>
       <Panel>
         {f.text && <p className={f.urgent ? "v2-label" : "v2-body"}>{f.text}</p>}
+        {f.bonus && <p className="v2-body mt-2">{f.bonus}</p>}
         {f.invite &&
           (sent ? (
             <p className="v2-body mt-2" role="status">

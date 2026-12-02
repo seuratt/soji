@@ -24,4 +24,17 @@ describe("Gamification phase 2 migration", () => {
       for (const f of ["prisma/schema.prisma", "prisma/supabase/schema.prisma"]) expect(read(f)).toMatch(new RegExp(`model ${t} \\{`));
     }
   });
+  it("fix round 1: 3 additive columns, in APP_STEPS and mirrored in Supabase", () => {
+    const st = statements(read("prisma/migrations/20261202180000_gamification_phase2_r1/migration.sql"));
+    expect(st).toHaveLength(3);
+    const steps = new Set(APP_STEPS.map((s) => s.sql.replace(/\s+/g, " ").trim()));
+    for (const x of st) {
+      expect(steps.has(x), x).toBe(true);
+      expect(x).toMatch(/^ALTER TABLE `\w+` ADD COLUMN/);
+    }
+    const sup = read("prisma/supabase/migrations/20261202180000_gamification_phase2_r1/migration.sql");
+    for (const c of ['"leagueXp"', '"leftAt"']) expect(sup).toContain(c);
+    expect(sup).toMatch(/ADD COLUMN IF NOT EXISTS/);
+    expect(sup).not.toMatch(/DROP|RENAME/i);
+  });
 });

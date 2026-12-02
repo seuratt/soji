@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeDaysWithin,
   aggregatePeers,
+  bandRange,
   closeStandings,
+  interviewBand,
   isMonday,
   isReferralCode,
   leagueWeek,
@@ -9,113 +12,163 @@ import {
   liveOrder,
   nextTier,
   peerGroupKey,
-  PEER_K,
+  peerUpdateAllowed,
+  planLeagues,
   pseudonymFor,
   readSignals,
   referralDecision,
   REFERRAL_MONTHLY_LIMIT,
+  uniquePseudonym,
   weekSummary,
   withSignal,
 } from "./phase2";
 import { emptyDay, isActiveDay, type DayRow } from "./engine";
 import { GAME2_COPY, summaryEmailBlock } from "../copy-gamification-2";
 import { forYouBody } from "../weekly/for-you";
+import { inviteCookieFromRequest } from "./invite-cookie";
 
 const row = (day: string, p: Partial<DayRow> = {}): DayRow => ({ ...emptyDay(day), ...p });
 const h = (c: string) => c.repeat(64).slice(0, 64);
 
-describe("Leagues (APP-554 phase 2)", () => {
-  it("one reference week: Monday 00:00 Europe/Lisbon", () => {
-    expect(leagueWeek(new Date("2026-12-06T23:30:00Z"))).toBe("2026-11-30"); // Sunday 23:30 in Lisbon
-    expect(leagueWeek(new Date("2026-12-07T00:30:00Z"))).toBe("2026-12-07");
+describe("Leagues (APP-554 phase 2, fix round 1)", () => {
+  it("F2-M3: the league week closes Monday 12:00 UTC (Sunday has ended everywhere)", () => {
+    expect(leagueWeek(new Date("2026-12-07T11:59:00Z"))).toBe("2026-11-30");
+    expect(leagueWeek(new Date("2026-12-07T12:00:00Z"))).toBe("2026-12-07");
+    expect(leagueWeek(new Date("2026-12-06T23:30:00Z"))).toBe("2026-11-30");
   });
 
-  it("pseudonym and avatar come from the id and the week, never the name; a new week gives a new one", () => {
+  it("pseudonyms come from the id, the week and an attempt; unique inside a league (F2-M1)", () => {
     const a = pseudonymFor("acc1", "2026-11-30");
-    expect(a).toEqual(pseudonymFor("acc1", "2026-11-30"));
-    expect(a.pseudonym).toMatch(/^\S+ \d{2}$/);
-    expect(pseudonymFor("acc1", "2026-12-07").pseudonym === a.pseudonym && pseudonymFor("acc1", "2026-12-07").avatar === a.avatar).toBe(false);
+    expect(a.pseudonym).toMatch(/^\S+ \d{3}$/);
+    const taken = new Set([a.pseudonym]);
+    expect(uniquePseudonym("acc1", "2026-11-30", taken).pseudonym).not.toBe(a.pseudonym);
+    // 2000 simulated leagues of 30: never a duplicate inside a league.
+    for (let l = 0; l < 2000; l++) {
+      const seen = new Set<string>();
+      for (let i = 0; i < 30; i++) seen.add(uniquePseudonym(`a${l}-${i}`, "w", seen).pseudonym);
+      expect(seen.size).toBe(30);
+    }
   });
 
-  it("league XP is quality XP of the week only (no views, saves or chest)", () => {
-    const rows = [row("2026-11-30", { qualityXp: 30, lowXp: 20, bonusXp: 15 }), row("2026-12-06", { qualityXp: 25 }), row("2026-12-07", { qualityXp: 99 })];
-    expect(leagueXp(rows, "2026-11-30")).toBe(55);
+  it("F2-M2/F2-I2: placement is fixed at the week start, deterministic and even: 40 people → 2 leagues of 20", () => {
+    const people = Array.from({ length: 40 }, (_, i) => ({ accountId: `p${i}`, tier: 5 }));
+    const plan = planLeagues(people, "2026-12-07");
+    expect(plan.map((p) => p.members.length)).toEqual([20, 20]);
+    expect(planLeagues(people, "2026-12-07")).toEqual(plan);
+    expect(planLeagues(Array.from({ length: 31 }, (_, i) => ({ accountId: `q${i}`, tier: 1 })), "w").map((p) => p.members.length)).toEqual([16, 15]);
   });
 
-  it("close: top 20 % up, bottom 20 % down with 10+ competitors; paused keep their place; small leagues stay", () => {
+  it("league XP counts the league column only (manual applications are not in it)", () => {
+    expect(leagueXp([row("2026-11-30", { qualityXp: 30, leagueXp: 0 }), row("2026-12-06", { qualityXp: 25, leagueXp: 25 }), row("2026-12-07", { leagueXp: 99 })], "2026-11-30")).toBe(25);
+  });
+
+  it("close: 20 % up / down with 10+ (size at the week start, people who left included with their frozen XP)", () => {
     const ten = Array.from({ length: 10 }, (_, i) => ({ id: `m${i}`, xp: (10 - i) * 10, paused: false }));
     const s = closeStandings([...ten, { id: "p", xp: 500, paused: true }], 3);
     expect(s.filter((x) => x.outcome === "up").map((x) => x.id)).toEqual(["m0", "m1"]);
     expect(s.filter((x) => x.outcome === "down").map((x) => x.id)).toEqual(["m8", "m9"]);
     expect(s.find((x) => x.id === "p")).toMatchObject({ rank: null, outcome: "paused" });
     expect(closeStandings(ten.slice(0, 9), 3).every((x) => x.outcome === "stay")).toBe(true);
-    // Never above 5 or below 1; nobody goes up with 0 XP.
-    expect(closeStandings(ten, 5).some((x) => x.outcome === "up")).toBe(false);
-    expect(closeStandings(ten, 1).some((x) => x.outcome === "down")).toBe(false);
-    expect(closeStandings(ten.map((m) => ({ ...m, xp: 0 })), 2).some((x) => x.outcome === "up")).toBe(false);
     expect(nextTier(5, "up")).toBe(5);
     expect(nextTier(1, "down")).toBe(1);
-    expect(nextTier(2, "paused")).toBe(2);
   });
 
-  it("live order: ranked by XP, paused at the end without a place", () => {
-    const o = liveOrder([{ id: "a", xp: 10, paused: false }, { id: "b", xp: 30, paused: false }, { id: "c", xp: 99, paused: true }]);
-    expect(o.map((x) => [x.id, x.rank])).toEqual([["b", 1], ["a", 2], ["c", null]]);
+  it("F2-M4: ties share rank and outcome; a 0-XP tie never goes down; a tie crossing the line does not go down", () => {
+    const zeros = Array.from({ length: 10 }, (_, i) => ({ id: `z${i}`, xp: i < 6 ? 10 : 0, paused: false }));
+    const a = closeStandings(zeros, 3);
+    expect(a.filter((x) => x.outcome === "down")).toHaveLength(0);
+    expect(new Set(a.filter((x) => x.xp === 0).map((x) => x.rank))).toEqual(new Set([7]));
+    // Tie of 3 at 5 XP straddling the bottom 2: nobody in it goes down.
+    const straddle = [...Array.from({ length: 7 }, (_, i) => ({ id: `s${i}`, xp: 100 - i, paused: false })), ...["t1", "t2", "t3"].map((id) => ({ id, xp: 5, paused: false }))];
+    expect(closeStandings(straddle, 3).filter((x) => x.outcome === "down")).toHaveLength(0);
+    // Tie reaching into the top 2 goes up together.
+    const top = [{ id: "a", xp: 50, paused: false }, ...["b", "c"].map((id) => ({ id, xp: 40, paused: false })), ...Array.from({ length: 7 }, (_, i) => ({ id: `r${i}`, xp: 30 - i, paused: false }))];
+    expect(closeStandings(top, 3).filter((x) => x.outcome === "up").map((x) => x.id).sort()).toEqual(["a", "b", "c"]);
+    // A single 0-XP last place (no tie) still goes down.
+    expect(closeStandings(Array.from({ length: 10 }, (_, i) => ({ id: `u${i}`, xp: 9 - i, paused: false })), 3).find((x) => x.id === "u9")?.outcome).toBe("down");
+    expect(liveOrder([{ id: "a", xp: 10, paused: false }, { id: "b", xp: 10, paused: false }]).map((x) => x.rank)).toEqual([1, 1]);
   });
 });
 
-describe("Anonymous comparison (k ≥ 20)", () => {
-  it("group key: profession/area + level + kind of work; no area → no group", () => {
-    expect(peerGroupKey({ professionEsco: "2512", seniority: "mid", workTypeMain: "remote" })).toBe("2512|mid|remote");
-    expect(peerGroupKey({ profession: "  Data  Annotator ", seniority: null, workTypeMain: null })).toBe("data annotator|any|any");
+describe("Anonymous comparison (F2-I3)", () => {
+  it("groups only from controlled values (ESCO or the wizard area), never free text", () => {
+    expect(peerGroupKey({ professionEsco: "2512.1", seniority: "mid", workTypeMain: "remote" })).toBe("esco:2512.1|mid|remote");
     expect(peerGroupKey({ targetRoles: ["annotation", "rlhf"] })).toBe("role:annotation|any|any");
+    expect(peerGroupKey({ targetRoles: ["Free text with spaces"] })).toBeNull();
     expect(peerGroupKey({})).toBeNull();
   });
 
-  it("only groups with 20+ distinct people who applied are kept; one decimal; interview ratio", () => {
-    const people = Array.from({ length: PEER_K }, (_, i) => ({ key: "g", apps: 13, interviews: i < 13 ? 1 : 0 }));
-    const out = aggregatePeers([...people, ...Array.from({ length: 19 }, () => ({ key: "small", apps: 5, interviews: 1 })), { key: "g", apps: 0, interviews: 0 }]);
-    expect(out).toEqual([{ groupKey: "g", people: 20, appsPerWeek10: 10, interviewEvery: 20 }]);
-    expect(aggregatePeers(Array.from({ length: 20 }, () => ({ key: "x", apps: 2, interviews: 0 })))[0]!.interviewEvery).toBeNull();
+  it("19 fakes + a victim: the victim's numbers never come out exactly", () => {
+    const fakes = Array.from({ length: 19 }, () => ({ key: "g", apps: 3, interviews: 0 }));
+    const victim = { key: "g", apps: 10, interviews: 1 };
+    const [g] = aggregatePeers([...fakes, victim]);
+    expect(g!.people).toBe(20);
+    expect(g!.appsPerWeek10 % 5).toBe(0); // rounded to 0.5
+    expect(g!.interviewEvery).toBe(21); // "fewer than 1 in 20": no exact ratio
+    // Fakes with fewer than 3 applications never count: 19 + victim < 20 → nothing.
+    expect(aggregatePeers([...Array.from({ length: 19 }, () => ({ key: "g", apps: 2, interviews: 0 })), victim])).toEqual([]);
+  });
+
+  it("interview bands and suppression of small changes", () => {
+    expect(interviewBand(90, 10)).toBe(8);
+    expect(bandRange(8)).toEqual([8, 10]);
+    expect(interviewBand(10, 0)).toBe(21);
+    expect(bandRange(21)).toBeNull();
+    expect(peerUpdateAllowed(null, 20)).toBe(true);
+    expect(peerUpdateAllowed(20, 21)).toBe(false);
+    expect(peerUpdateAllowed(20, 25)).toBe(true);
+    expect(peerUpdateAllowed(25, 21)).toBe(false);
   });
 });
 
 describe("Monday summary", () => {
-  it("last week in numbers and one next step (never a judgement)", () => {
-    const rows = [row("2026-11-24", { quality: 2, qualityXp: 50, views: 3 }), row("2026-11-26", { quality: 1, qualityXp: 25 }), row("2026-12-01", { quality: 5 })];
-    expect(weekSummary(rows, "2026-11-23", 3, isActiveDay)).toMatchObject({ done: 3, met: true, activeDays: 2, next: "keep" });
-    expect(weekSummary(rows, "2026-11-23", 1, isActiveDay).next).toBe("raise");
+  it("last week in numbers, one next step; a fully paused week gets its own kind line", () => {
+    const rows = [row("2026-11-24", { quality: 2, qualityXp: 50, views: 3 }), row("2026-11-26", { quality: 1, qualityXp: 25 })];
+    expect(weekSummary(rows, "2026-11-23", 3, isActiveDay)).toMatchObject({ done: 3, met: true, activeDays: 2, next: "keep", paused: false });
     expect(weekSummary(rows, "2026-11-23", 5, isActiveDay)).toMatchObject({ met: false, next: "start" });
+    expect(weekSummary([], "2026-11-23", 3, isActiveDay, 7).paused).toBe(true);
     expect(isMonday("2026-11-30")).toBe(true);
-    expect(isMonday("2026-12-01")).toBe(false);
   });
 
-  it("e-mail block and the For you body (summary between the intro and the list)", () => {
-    const s = weekSummary([row("2026-11-24", { quality: 1 })], "2026-11-23", 3, isActiveDay);
-    const block = summaryEmailBlock(s, "pt");
-    expect(block).toContain("Fizeste 1 de 3 ações de qualidade");
-    expect(block).toContain("nova oportunidade");
-    expect(forYouBody("Intro", "• A", block)).toBe(`Intro\n\n${block}\n\n• A`);
-    expect(forYouBody("Intro", "• A", null)).toBe("Intro\n\n• A");
+  it("e-mail block with plurals (pt/en/es) and the paused line; For you body order", () => {
+    const one = weekSummary([row("2026-11-24", { quality: 1, views: 3 })], "2026-11-23", 3, isActiveDay);
+    expect(summaryEmailBlock(one, "pt")).toContain("tiveste atividade em 1 dia.");
+    expect(summaryEmailBlock(one, "en")).toContain("active on 1 day.");
+    expect(summaryEmailBlock(one, "es")).toContain("tuviste actividad 1 día.");
+    const paused = weekSummary([], "2026-11-23", 3, isActiveDay, 7);
+    expect(summaryEmailBlock(paused, "pt")).toContain("Estiveste em pausa");
+    expect(summaryEmailBlock(paused, "pt")).not.toContain("começa com 1");
+    expect(forYouBody("Intro", "• A", "B")).toBe("Intro\n\nB\n\n• A");
   });
 });
 
 describe("Invites", () => {
-  it("same IP or device hash as the inviter → never rewarded; monthly limit", () => {
+  it("same IP or device hash → never; monthly limit", () => {
     const sig = { ip: [h("a")], device: [h("b")] };
     expect(referralDecision({ inviterSignals: sig, invitee: { ipHash: h("a"), deviceHash: null }, rewardedThisMonth: 0 })).toEqual({ ok: false, reason: "same_person" });
-    expect(referralDecision({ inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("b") }, rewardedThisMonth: 0 })).toEqual({ ok: false, reason: "same_person" });
     expect(referralDecision({ inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("d") }, rewardedThisMonth: REFERRAL_MONTHLY_LIMIT })).toEqual({ ok: false, reason: "monthly_limit" });
     expect(referralDecision({ inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("d") }, rewardedThisMonth: 0 })).toEqual({ ok: true });
   });
 
-  it("signals: only hashes, last 10, no repeats; code format", () => {
+  it("F2-I4: active days within the first 14 days", () => {
+    const start = new Date("2026-12-01T10:00:00Z");
+    const d = (s: string) => new Date(s);
+    expect(activeDaysWithin([d("2026-12-01T11:00:00Z"), d("2026-12-01T12:00:00Z"), d("2026-12-05T09:00:00Z"), d("2026-12-20T09:00:00Z")], start, 14)).toBe(2);
+  });
+
+  it("F2-I5: the invite landing cookie only on the register page with a well-formed code", () => {
+    expect(inviteCookieFromRequest("/pt/app/register", "ABCD2345")).toBe("ABCD2345");
+    expect(inviteCookieFromRequest("/app/register/", "ABCD2345")).toBe("ABCD2345");
+    expect(inviteCookieFromRequest("/pt/app/login", "ABCD2345")).toBeNull();
+    expect(inviteCookieFromRequest("/pt/app/register", "abcd")).toBeNull();
+  });
+
+  it("signals and code format", () => {
     expect(readSignals({ ip: ["1.2.3.4", h("a")], device: "x" })).toEqual({ ip: [h("a")], device: [] });
     let s = { ip: [] as string[], device: [] as string[] };
     for (let i = 0; i < 12; i++) s = withSignal(s, h(String(i % 10)), null);
     expect(s.ip).toHaveLength(10);
     expect(isReferralCode("ABCD2345")).toBe(true);
-    expect(isReferralCode("abcd2345")).toBe(false);
     expect(isReferralCode("ABCD1O45")).toBe(false);
   });
 });

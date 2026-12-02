@@ -3,6 +3,7 @@ import createMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
 import { BYPASS_COOKIE, maintenanceBypass, maintenancePage, maintenanceScope, readMaintenance, retryAfter } from "@/lib/app/maintenance";
 import { SLOW_COOKIE, slowDelay } from "@/lib/app/dev-slow";
+import { inviteCookieFromRequest, REFERRAL_COOKIE, REFERRAL_COOKIE_MAX_AGE } from "@/lib/app/gamification/invite-cookie";
 
 const intl = createMiddleware(routing);
 const HUB_CASE = /^(?:\/(?:pt|es|fr|de|it|hi))?\/(?:jobs\/worldwide\/visa-sponsorship|jobs\/tech-startups\/city|tools\/can-i-apply)\/[^/]+$/;
@@ -84,6 +85,9 @@ export default async function proxy(req: NextRequest) {
     if (slow.delay > 0) await new Promise((r) => setTimeout(r, slow.delay));
     if (slow.set) res.cookies.set(SLOW_COOKIE, slow.set, { path: "/", sameSite: "lax", httpOnly: true });
     if (slow.clear) res.cookies.delete(SLOW_COOKIE);
+    // APP-554 F2-I5: the invite code from the landing, kept for whichever sign-up creates the account.
+    const invite = inviteCookieFromRequest(p, req.nextUrl.searchParams.get("ref"));
+    if (invite) res.cookies.set(REFERRAL_COOKIE, invite, { path: "/", sameSite: "lax", httpOnly: true, maxAge: REFERRAL_COOKIE_MAX_AGE });
   }
   for (const cookie of refreshed.cookies.getAll()) res.cookies.set(cookie);
   for (const name of ["Cache-Control", "Expires", "Pragma"]) {

@@ -1,4 +1,4 @@
-import { addDays, dayIn, weekOf, type Day, type DayRow } from "./engine";
+import { addDays, weekOf, type Day, type DayRow } from "./engine";
 
 /**
  * APP-554 phase 2 (pure): anonymous leagues, anonymous comparison, the Monday summary and invite decisions.
@@ -14,12 +14,13 @@ export const LEAGUE_MIN_TO_MOVE = 10;
 /** Share of competitors that move up (top) and down (bottom) each week. */
 export const LEAGUE_MOVE_SHARE = 0.2;
 /**
- * One reference week for everybody in a league (they compete in the same week): Monday 00:00 Europe/Lisbon, SOJI's home
- * zone and where most accounts are. Each person's XP still comes from their own days (their time zone); the boundary
- * only decides which league week a day belongs to.
+ * League timing (F2-M3): each person's week is Monday–Sunday of their own days (their time zone). A league week closes on
+ * Monday at 12:00 UTC, when Sunday has ended in every time zone (UTC−12 … UTC+14), so no day is lost or counted twice.
+ * `leagueWeek(now)` is the Monday of the league week running at `now`.
  */
+export const LEAGUE_CLOSE_UTC_HOUR = 12;
 export const LEAGUE_ZONE = "Europe/Lisbon";
-export const leagueWeek = (now: Date): Day => weekOf(dayIn(LEAGUE_ZONE, now));
+export const leagueWeek = (now: Date): Day => weekOf(new Date(now.getTime() - LEAGUE_CLOSE_UTC_HOUR * 3_600_000).toISOString().slice(0, 10));
 
 const WORDS = ["Cometa", "Farol", "Bússola", "Nuvem", "Faísca", "Âncora", "Hélice", "Origami", "Papagaio", "Vela", "Aurora", "Pião", "Mapa", "Lanterna", "Ponte", "Brisa"];
 const AVATARS = ["celebrar", "pensar", "lembrar", "acenar", "chama"] as const;
@@ -30,44 +31,83 @@ const hash = (s: string) => {
 };
 
 /**
- * The generated pseudonym and mascot avatar of a member: from the account id and a salt (the week), never from the name
- * or e-mail, so nobody can be recognised; a new week gives a new pseudonym (no tracking across weeks).
+ * The generated pseudonym and mascot avatar of a member: from the account id, a salt (the week) and an attempt number,
+ * never from the name or e-mail; a new week gives a new one. 16 words × 900 numbers; `attempt` > 0 after a collision.
  */
-export function pseudonymFor(accountId: string, salt: string): { pseudonym: string; avatar: (typeof AVATARS)[number] } {
-  const h = hash(`${salt}:${accountId}`);
-  return { pseudonym: `${WORDS[h % WORDS.length]} ${String(10 + ((h >>> 8) % 90))}`, avatar: AVATARS[(h >>> 16) % AVATARS.length]! };
+export function pseudonymFor(accountId: string, salt: string, attempt = 0): { pseudonym: string; avatar: (typeof AVATARS)[number] } {
+  const h = hash(`${salt}:${attempt}:${accountId}`);
+  return { pseudonym: `${WORDS[h % WORDS.length]} ${String(100 + ((h >>> 8) % 900))}`, avatar: AVATARS[(h >>> 20) % AVATARS.length]! };
 }
 
-/** League XP = quality XP only (applications, follow-ups, interviews, rejections), never views, saves or the chest. */
-export function leagueXp(rows: readonly Pick<DayRow, "day" | "qualityXp">[], week: Day): number {
+/** A pseudonym unique inside one league (regenerated on collision). */
+export function uniquePseudonym(accountId: string, salt: string, taken: ReadonlySet<string>) {
+  for (let i = 0; i < 50; i++) {
+    const p = pseudonymFor(accountId, salt, i);
+    if (!taken.has(p.pseudonym)) return p;
+  }
+  return { pseudonym: `${WORDS[0]} ${hash(accountId).toString(36).slice(0, 5)}`, avatar: AVATARS[0] };
+}
+
+/**
+ * Weekly placement (F2-I2/M2): membership is fixed at the week start. Everyone opted in is split by tier into
+ * ceil(n / 30) leagues filled evenly (31 people → 16 + 15, 40 → 20 + 20), in a stable order (hash of id + week), with
+ * deterministic league ids, so two runs of the job give exactly the same leagues.
+ */
+export function planLeagues(people: { accountId: string; tier: number }[], week: Day): { leagueId: string; tier: number; members: string[] }[] {
+  const byTier = new Map<number, string[]>();
+  for (const p of people) byTier.set(p.tier, [...(byTier.get(p.tier) ?? []), p.accountId]);
+  const out: { leagueId: string; tier: number; members: string[] }[] = [];
+  for (const [tier, ids] of [...byTier].sort((a, b) => a[0] - b[0])) {
+    const sorted = [...ids].sort((a, b) => hash(`${week}:${a}`) - hash(`${week}:${b}`) || a.localeCompare(b));
+    const n = Math.ceil(sorted.length / LEAGUE_SIZE);
+    for (let i = 0; i < n; i++) out.push({ leagueId: `lg_${week}_${tier}_${i}`, tier, members: sorted.filter((_, k) => k % n === i) });
+  }
+  return out;
+}
+
+/**
+ * League XP = the day's league XP (F2-I1): applications opened from the listing or linked to a job, follow-ups, interviews
+ * and rejections under the phase-1 rules; never manual applications, views, saves or the chest. Each person's week is
+ * Monday–Sunday of their own days.
+ */
+export function leagueXp(rows: readonly Pick<DayRow, "day" | "leagueXp">[], week: Day): number {
   const end = addDays(week, 6);
-  return rows.filter((r) => r.day >= week && r.day <= end).reduce((s, r) => s + Math.max(0, r.qualityXp), 0);
+  return rows.filter((r) => r.day >= week && r.day <= end).reduce((s, r) => s + Math.max(0, r.leagueXp), 0);
 }
 
 export type Standing = { id: string; xp: number; paused: boolean; rank: number | null; outcome: "up" | "down" | "stay" | "paused" };
 
 /**
- * Standings at the close of a week: paused members keep their place (no rank, outcome "paused", same tier); the rest are
- * ranked by quality XP (ties by id, stable). With at least 10 competitors the top 20 % go up and the bottom 20 % go
- * down (never above tier 5 or below tier 1; nobody goes down with XP above 0 when the league has fewer than 10).
+ * Standings at the close of a week (size = members at the week start, including those who left mid-week with their XP
+ * frozen when they left). Paused members keep their place (no rank, outcome "paused"). With at least 10 competitors the
+ * top 20 % go up and the bottom 20 % go down. Ties share a rank and an outcome (F2-M4), the gentle way:
+ * - a tie that reaches into the top 20 % goes up together (never with 0 XP);
+ * - a tie goes down only when it lies wholly inside the bottom 20 %, and a tie at 0 XP never goes down.
  */
 export function closeStandings(members: { id: string; xp: number; paused: boolean }[], tier: number): Standing[] {
   const competing = members.filter((m) => !m.paused).sort((a, b) => b.xp - a.xp || a.id.localeCompare(b.id));
   const n = competing.length;
   const move = n >= LEAGUE_MIN_TO_MOVE ? Math.max(1, Math.floor(n * LEAGUE_MOVE_SHARE)) : 0;
-  const out: Standing[] = competing.map((m, i) => ({
-    ...m,
-    rank: i + 1,
-    outcome: move && i < move && tier < LEAGUE_TIERS && m.xp > 0 ? "up" : move && i >= n - move && tier > 1 ? "down" : "stay",
-  }));
+  const out: Standing[] = [];
+  for (let s = 0; s < n; ) {
+    let e = s;
+    while (e + 1 < n && competing[e + 1]!.xp === competing[s]!.xp) e++;
+    const xp = competing[s]!.xp;
+    const size = e - s + 1;
+    const up = move > 0 && s < move && tier < LEAGUE_TIERS && xp > 0;
+    const down = !up && move > 0 && s >= n - move && tier > 1 && !(xp === 0 && size > 1);
+    for (let i = s; i <= e; i++) out.push({ ...competing[i]!, rank: s + 1, outcome: up ? "up" : down ? "down" : "stay" });
+    s = e + 1;
+  }
   for (const m of members) if (m.paused) out.push({ ...m, rank: null, outcome: "paused" });
   return out;
 }
 export const nextTier = (tier: number, outcome: Standing["outcome"]) => Math.max(1, Math.min(LEAGUE_TIERS, tier + (outcome === "up" ? 1 : outcome === "down" ? -1 : 0)));
 
-/** Live order during the week (same rule, no outcome). */
+/** Live order during the week (same rule, ties share a place, paused at the end without one). */
 export function liveOrder<T extends { id: string; xp: number; paused: boolean }>(members: T[]): (T & { rank: number | null })[] {
-  const ranked = members.filter((m) => !m.paused).sort((a, b) => b.xp - a.xp || a.id.localeCompare(b.id)).map((m, i) => ({ ...m, rank: i + 1 }));
+  const sorted = members.filter((m) => !m.paused).sort((a, b) => b.xp - a.xp || a.id.localeCompare(b.id));
+  const ranked = sorted.map((m, i) => ({ ...m, rank: sorted.findIndex((x) => x.xp === m.xp) + 1 || i + 1 }));
   return [...ranked, ...members.filter((m) => m.paused).map((m) => ({ ...m, rank: null }))];
 }
 
@@ -76,26 +116,42 @@ export function liveOrder<T extends { id: string; xp: number; paused: boolean }>
 /** Distinct people needed in a group (last 90 days) before anything is shown. */
 export const PEER_K = 20;
 export const PEER_DAYS = 90;
+/** F2-I3: who counts — verified e-mail, account at least 14 days old, at least 3 applications in the 90 days. */
+export const PEER_MIN_AGE_DAYS = 14;
+export const PEER_MIN_APPS = 3;
+/** A group that changed by fewer than 5 people keeps its previous published values (no difference attack). */
+export const PEER_MIN_CHANGE = 5;
 
 /**
- * Group: profession/area + level + kind of work. The area is the ESCO profession, else the profession text, else the
- * first role area the person looks for (wizard `targetRoles`). Unknown level/kind become "any". No area → no group.
+ * Group (F2-I3): controlled values only — the ESCO profession, else the wizard area (`targetRoles[0]`), plus level and
+ * kind of work ("any" when unknown). Free-text profession is never a group (it would let anyone pick a victim's group).
  */
-export function peerGroupKey(p: { professionEsco?: string | null; profession?: string | null; seniority?: string | null; workTypeMain?: string | null; targetRoles?: unknown }): string | null {
-  const role = Array.isArray(p.targetRoles) && typeof p.targetRoles[0] === "string" ? `role:${p.targetRoles[0]}` : "";
-  const area = (p.professionEsco || p.profession || role).trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120);
+export function peerGroupKey(p: { professionEsco?: string | null; seniority?: string | null; workTypeMain?: string | null; targetRoles?: unknown }): string | null {
+  const esco = typeof p.professionEsco === "string" && /^[\w.-]{1,40}$/.test(p.professionEsco) ? `esco:${p.professionEsco}` : "";
+  const role = Array.isArray(p.targetRoles) && typeof p.targetRoles[0] === "string" && /^[a-z0-9_-]{1,40}$/.test(p.targetRoles[0]) ? `role:${p.targetRoles[0]}` : "";
+  const area = esco || role;
   if (!area) return null;
   return `${area}|${p.seniority || "any"}|${p.workTypeMain || "any"}`;
 }
 
+/** Interview rate as a band: lower bound of "1 in lo–hi applications"; 21 = "fewer than 1 in 20" (also with none). */
+export const INTERVIEW_BANDS: [number, number][] = [[1, 2], [3, 4], [5, 7], [8, 10], [11, 14], [15, 20]];
+export function interviewBand(apps: number, interviews: number): number {
+  if (interviews <= 0 || apps <= 0) return 21;
+  const ratio = apps / interviews;
+  for (const [lo, hi] of INTERVIEW_BANDS) if (ratio < hi + 0.5) return lo;
+  return 21;
+}
+export const bandRange = (lo: number): [number, number] | null => INTERVIEW_BANDS.find((b) => b[0] === lo) ?? null;
+
 /**
- * Snapshot rows from per-person counts (applications and interviews in the last 90 days). Only groups with at least 20
- * distinct people who applied at least once are returned; nothing per person leaves this function.
+ * Snapshot rows from per-person counts (already filtered: verified, 14+ days, 3+ applications). Only groups with at least
+ * 20 people; applications per week rounded to the nearest 0.5 (stored × 10) and the interview rate as a band.
  */
-export function aggregatePeers(people: { key: string; apps: number; interviews: number }[]): { groupKey: string; people: number; appsPerWeek10: number; interviewEvery: number | null }[] {
+export function aggregatePeers(people: { key: string; apps: number; interviews: number }[]): { groupKey: string; people: number; appsPerWeek10: number; interviewEvery: number }[] {
   const groups = new Map<string, { n: number; apps: number; interviews: number }>();
   for (const p of people) {
-    if (p.apps <= 0) continue;
+    if (p.apps < PEER_MIN_APPS) continue;
     const g = groups.get(p.key) ?? { n: 0, apps: 0, interviews: 0 };
     g.n++;
     g.apps += p.apps;
@@ -105,23 +161,28 @@ export function aggregatePeers(people: { key: string; apps: number; interviews: 
   const out = [];
   for (const [groupKey, g] of groups) {
     if (g.n < PEER_K) continue;
-    out.push({ groupKey, people: g.n, appsPerWeek10: Math.round((g.apps / g.n / (PEER_DAYS / 7)) * 10), interviewEvery: g.interviews > 0 ? Math.max(1, Math.round(g.apps / g.interviews)) : null });
+    const perWeek = g.apps / g.n / (PEER_DAYS / 7);
+    out.push({ groupKey, people: g.n, appsPerWeek10: Math.round(perWeek * 2) * 5, interviewEvery: interviewBand(g.apps, g.interviews) });
   }
   return out;
 }
 
+/** Whether a new snapshot of a group replaces the published one (F2-I3): only with a change of 5 or more people. */
+export const peerUpdateAllowed = (prevPeople: number | null, nextPeople: number) => prevPeople == null || Math.abs(nextPeople - prevPeople) >= PEER_MIN_CHANGE;
+
 // ── Monday summary ────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type WeekSummary = { week: Day; done: number; goal: number; met: boolean; activeDays: number; xp: number; next: "keep" | "raise" | "start" };
+export type WeekSummary = { week: Day; done: number; goal: number; met: boolean; activeDays: number; xp: number; next: "keep" | "raise" | "start"; paused: boolean };
 
 /** Last week in numbers (from the daily summary rows) and one next step. Never a judgement: "start" is "começa com 1". */
-export function weekSummary(rows: readonly DayRow[], lastWeek: Day, goal: number, isActive: (r: DayRow) => boolean): WeekSummary {
+export function weekSummary(rows: readonly DayRow[], lastWeek: Day, goal: number, isActive: (r: DayRow) => boolean, pausedDays = 0): WeekSummary {
   const end = addDays(lastWeek, 6);
   const inWeek = rows.filter((r) => r.day >= lastWeek && r.day <= end);
   const done = inWeek.reduce((s, r) => s + r.quality, 0);
   const xp = inWeek.reduce((s, r) => s + r.qualityXp + Math.min(20, Math.max(0, r.lowXp)) + r.bonusXp, 0);
   const met = done >= goal;
-  return { week: lastWeek, done, goal, met, activeDays: inWeek.filter(isActive).length, xp, next: met ? (done >= goal + 2 ? "raise" : "keep") : "start" };
+  // F2-M7: a fully paused week gets its own kind line (no "começa com 1 candidatura").
+  return { week: lastWeek, done, goal, met, activeDays: inWeek.filter(isActive).length, xp, next: met ? (done >= goal + 2 ? "raise" : "keep") : "start", paused: pausedDays >= 7 && !met };
 }
 /** The Monday card shows on the person's own Monday (their time zone). */
 export const isMonday = (day: Day) => new Date(`${day}T12:00:00Z`).getUTCDay() === 1;
@@ -130,6 +191,19 @@ export const isMonday = (day: Day) => new Date(`${day}T12:00:00Z`).getUTCDay() =
 
 export const REFERRAL_DAYS = 7;
 export const REFERRAL_MONTHLY_LIMIT = 3;
+/** F2-I4: the invited account needs 3 active days within its first 14 days; still short after 30 days → not counted. */
+export const REFERRAL_ACTIVE_DAYS = 3;
+export const REFERRAL_ACTIVE_WINDOW_DAYS = 14;
+export const REFERRAL_EXPIRE_DAYS = 30;
+
+/** Distinct UTC days with activity in [start, start + window days]. */
+export function activeDaysWithin(dates: Date[], start: Date, windowDays: number): number {
+  const end = start.getTime() + windowDays * 86_400_000;
+  return new Set(dates.filter((d) => d.getTime() >= start.getTime() && d.getTime() <= end).map((d) => d.toISOString().slice(0, 10))).size;
+}
+
+/** The invite code from the landing cookie or the form (format only; the server checks the rest). */
+export const referralCookieCode = (v: unknown): string | null => (isReferralCode(v) ? v : null);
 
 /**
  * Whether an invite earns Pro days when the new account completes its profile:

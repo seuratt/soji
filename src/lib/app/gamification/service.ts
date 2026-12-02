@@ -40,6 +40,7 @@ import {
   readQueue,
   rejectionTip,
   STAGE_EVENTS_PER_DAY,
+  MANUAL_APPLIES_PER_DAY,
   reminderDecision,
   reminderLine,
   replay,
@@ -137,6 +138,7 @@ const toRow = (r: { day: string } & Omit<DayRow, "day">): DayRow => ({
   lowXp: r.lowXp,
   bonusXp: r.bonusXp,
   rejections: r.rejections,
+  leagueXp: r.leagueXp,
 });
 
 /** Pure: the screen data from the state and the summary rows (exported for tests and the measurement script). */
@@ -178,7 +180,8 @@ export function computeView(input: { state: StateRow | null; rows: DayRow[]; tod
       // Phase 2 · Monday card: last week, only when the game existed for the whole of it (or forced in development).
       const last = addDays(week, -7);
       if (!(isMonday(today) || input.forceSummary) || !state || (state.startedDay ?? today) > addDays(last, 6)) return null;
-      return weekSummary(input.rows, last, goalOf(last), isActiveDay);
+      const pausedLast = [...paused].filter((d) => d >= last && d <= addDays(last, 6)).length;
+      return weekSummary(input.rows, last, goalOf(last), isActiveDay, pausedLast);
     })(),
   };
 }
@@ -278,7 +281,9 @@ export type RecordEntry = {
   src?: string | null;
   milestones?: MilestoneKey[];
   /** Atomic daily cap (checked inside the locked transaction): at most `max` rows of these kinds today (R2-I1/M1). */
-  cap?: { kinds: string[]; max: number };
+  cap?: { kinds: string[]; max: number; where?: { quality?: number; leagueXp?: number } };
+  /** Phase 2 F2-I1 · XP this row gives in the league (default: all of a stage/follow-up row, none of an application). */
+  leagueXp?: number;
 };
 type RecordCtx = { account: PayingAccount; settings?: AppSettings; exclude?: string[]; now?: Date; granted?: boolean };
 
@@ -300,11 +305,12 @@ export async function gameRecord(entry: RecordEntry, ctx: RecordCtx): Promise<fa
   const state = await ensureState(account.id, today, ctx.exclude ?? []);
   if (state.hidden) return false;
   const kind = logical(entry);
-  const delta = dayDelta(kind, entry.xp, entry.quality, kind === "apply_cv");
+  const league = entry.leagueXp ?? (XP_RULES[kind].tier === "quality" && entry.kind !== "apply" ? entry.xp : 0);
+  const delta = dayDelta(kind, entry.xp, entry.quality, kind === "apply_cv", league);
   const result = await accountTransaction(account.id, async (tx) => {
-    if (entry.cap && (await tx.proGameEvent.count({ where: { accountId: account.id, day: today, kind: { in: entry.cap.kinds } } })) >= entry.cap.max) return null;
+    if (entry.cap && (await tx.proGameEvent.count({ where: { accountId: account.id, day: today, kind: { in: entry.cap.kinds }, ...(entry.cap.where ?? {}) } })) >= entry.cap.max) return null;
     const added = await tx.proGameEvent.createMany({
-      data: [{ accountId: account.id, kind: entry.kind, ref: entry.ref.slice(0, 191), day: today, xp: entry.xp, quality: entry.quality, tier: tierOf(kind), src: entry.src ?? null }],
+      data: [{ accountId: account.id, kind: entry.kind, ref: entry.ref.slice(0, 191), day: today, xp: entry.xp, quality: entry.quality, tier: tierOf(kind), src: entry.src ?? null, leagueXp: league }],
       skipDuplicates: true,
     });
     if (!added.count) return null;
@@ -374,7 +380,7 @@ export async function gameMilestone(account: Account, keys: MilestoneKey[], sett
   await queueMilestones(account.id, keys, today);
 }
 
-type LedgerRow = { id: string; kind: string; ref: string; day: string; xp: number; quality: number; tier: string; src: string | null };
+type LedgerRow = { id: string; kind: string; ref: string; day: string; xp: number; quality: number; tier: string; src: string | null; leagueXp: number };
 /** A snapshot of removed ledger rows (kept in the delete undo token so "Desfazer" puts them back). */
 export type GameRows = Omit<LedgerRow, "id">[];
 
@@ -384,7 +390,7 @@ export type GameRows = Omit<LedgerRow, "id">[];
  */
 const valueOnly = (d: Partial<Omit<DayRow, "day">>): Partial<Omit<DayRow, "day">> => {
   const out: Partial<Omit<DayRow, "day">> = {};
-  for (const k of ["qualityXp", "quality", "lowXp", "bonusXp", "applyCv"] as const) if (d[k] != null) out[k] = d[k];
+  for (const k of ["qualityXp", "quality", "lowXp", "bonusXp", "applyCv", "leagueXp"] as const) if (d[k] != null) out[k] = d[k];
   return out;
 };
 
@@ -395,7 +401,7 @@ async function removeRows(tx: Tx, accountId: string, rows: LedgerRow[], mode: "a
     const k = logical(e);
     await tx.proGameEvent.delete({ where: { id: e.id } });
     if (k in XP_RULES) {
-      const d = dayDelta(k, e.xp, e.quality, k === "apply_cv");
+      const d = dayDelta(k, e.xp, e.quality, k === "apply_cv", e.leagueXp);
       await applyDelta(tx, accountId, e.day, mode === "value" ? valueOnly(d) : d, -1);
     }
     if (mode === "all") days.add(e.day);
@@ -434,7 +440,7 @@ export async function gameRevokeApp(accountId: string, appId: string, eventIds: 
       where: { accountId, OR: [{ ref: appId }, { ref: { startsWith: `${appId}:` } }, ...(eventIds.length ? [{ src: { in: eventIds } }] : [])], kind: { notIn: ["active_day", "freeze_used", "goal_met", "chest_reward", "missions"] } },
     });
     await removeRows(tx, accountId, rows, "value");
-    return rows.map(({ kind, ref, day, xp, quality, tier, src }) => ({ kind, ref, day, xp, quality, tier, src }));
+    return rows.map(({ kind, ref, day, xp, quality, tier, src, leagueXp }) => ({ kind, ref, day, xp, quality, tier, src, leagueXp }));
   });
 }
 
@@ -447,7 +453,7 @@ export async function gameRestoreRows(accountId: string, rows: GameRows, ctx?: R
       const added = await tx.proGameEvent.createMany({ data: [{ accountId, ...e }], skipDuplicates: true });
       const k = logical(e);
       if (added.count && k in XP_RULES) {
-        const row = toRow(await applyDelta(tx, accountId, e.day, valueOnly(dayDelta(k, e.xp, e.quality, k === "apply_cv")), 1));
+        const row = toRow(await applyDelta(tx, accountId, e.day, valueOnly(dayDelta(k, e.xp, e.quality, k === "apply_cv", e.leagueXp)), 1));
         if (e.quality > 0) last = { day: e.day, row, kind: k };
       }
     }
@@ -475,7 +481,16 @@ export async function gameOnMove(ctx: RecordCtx, app: { id: string; createdAt: D
         app.cvChoice === "file" ? appDb().proCvFile.findUnique({ where: { accountId }, select: { id: true } }) : null,
       ]);
       const cv = !!version || !!file;
-      await gameRecord({ kind: "apply", ref: app.id, xp: cv ? XP_RULES.apply_cv.xp : 0, quality: cv ? 1 : 0, src: eventId, milestones: ["first-application"] }, c);
+      // F2-I1: an application with a listing opened or a job link counts in the league; a "manual" one (neither) gives
+      // XP for at most 3 a day and never counts in the league.
+      const linked = !!app.listingOpenedAt || !!app.jobSlug;
+      const xp = cv ? XP_RULES.apply_cv.xp : 0;
+      const base = { kind: "apply" as const, ref: app.id, src: eventId, milestones: ["first-application" as MilestoneKey] };
+      if (!cv || linked) {
+        await gameRecord({ ...base, xp, quality: cv ? 1 : 0, leagueXp: cv && linked ? xp : 0 }, c);
+        return;
+      }
+      if (!(await gameRecord({ ...base, xp, quality: 1, leagueXp: 0, cap: { kinds: ["apply"], max: MANUAL_APPLIES_PER_DAY, where: { quality: 1, leagueXp: 0 } } }, c))) await gameRecord({ ...base, xp: 0, quality: 0, leagueXp: 0 }, c);
       return;
     }
   }
@@ -514,9 +529,12 @@ export async function gameConfirmApply(ctx: RecordCtx, appId: string, eventId: s
   const done = await accountTransaction(accountId, async (tx) => {
     const e = await tx.proGameEvent.findUnique({ where: { accountId_kind_ref: { accountId, kind: "apply", ref: appId } } });
     if (!e || e.src !== eventId || e.xp !== 0) return null;
+    // Confirmed in the "Candidatar" flow: the listing was opened, so it counts in the league (F2-I1).
+    const app = await tx.proApplication.findUnique({ where: { id: appId }, select: { listingOpenedAt: true, jobSlug: true } });
+    const league = app && (app.listingOpenedAt || app.jobSlug) ? XP_RULES.apply_confirmed.xp : 0;
     const before = dayDelta("apply_bulk", 0, 0);
-    const after = dayDelta("apply_confirmed", XP_RULES.apply_confirmed.xp, 1);
-    await tx.proGameEvent.update({ where: { id: e.id }, data: { xp: XP_RULES.apply_confirmed.xp, quality: 1, tier: "quality" } });
+    const after = dayDelta("apply_confirmed", XP_RULES.apply_confirmed.xp, 1, false, league);
+    await tx.proGameEvent.update({ where: { id: e.id }, data: { xp: XP_RULES.apply_confirmed.xp, quality: 1, tier: "quality", leagueXp: league } });
     await applyDelta(tx, accountId, e.day, before, -1);
     return { day: e.day, row: toRow(await applyDelta(tx, accountId, e.day, after, 1)) };
   });

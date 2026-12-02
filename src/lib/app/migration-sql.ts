@@ -297,6 +297,10 @@ export const APP_STEPS: AppStep[] = [
   { kind: "table", table: "ProPeerStat", sql: "CREATE TABLE `ProPeerStat` ( `id` VARCHAR(191) NOT NULL, `groupKey` VARCHAR(191) NOT NULL, `people` INTEGER NOT NULL, `appsPerWeek10` INTEGER NOT NULL, `interviewEvery` INTEGER NULL, `computedAt` DATETIME(3) NOT NULL, UNIQUE INDEX `ProPeerStat_groupKey_key`(`groupKey`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
   { kind: "table", table: "ProReferralCode", sql: "CREATE TABLE `ProReferralCode` ( `accountId` VARCHAR(191) NOT NULL, `code` VARCHAR(16) NOT NULL, `signals` JSON NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), UNIQUE INDEX `ProReferralCode_code_key`(`code`), PRIMARY KEY (`accountId`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
   { kind: "table", table: "ProReferral", sql: "CREATE TABLE `ProReferral` ( `id` VARCHAR(191) NOT NULL, `accountId` VARCHAR(191) NOT NULL, `inviteeId` VARCHAR(191) NOT NULL, `ipHash` VARCHAR(64) NULL, `deviceHash` VARCHAR(64) NULL, `status` VARCHAR(12) NOT NULL, `reason` VARCHAR(40) NULL, `days` INTEGER NULL, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), `rewardedAt` DATETIME(3) NULL, UNIQUE INDEX `ProReferral_inviteeId_key`(`inviteeId`), INDEX `ProReferral_accountId_createdAt_idx`(`accountId`, `createdAt`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  // APP-554 phase 2 fix round 1 (prisma/migrations/20261202180000_gamification_phase2_r1).
+  { kind: "column", table: "ProGameEvent", column: "leagueXp", sql: "ALTER TABLE `ProGameEvent` ADD COLUMN `leagueXp` INTEGER NOT NULL DEFAULT 0" },
+  { kind: "column", table: "ProGameDaily", column: "leagueXp", sql: "ALTER TABLE `ProGameDaily` ADD COLUMN `leagueXp` INTEGER NOT NULL DEFAULT 0" },
+  { kind: "column", table: "ProLeagueMember", column: "leftAt", sql: "ALTER TABLE `ProLeagueMember` ADD COLUMN `leftAt` DATETIME(3) NULL" },
 ];
 
 /** Stable name used in the migration report. */

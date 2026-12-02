@@ -1655,6 +1655,8 @@ model ProGameEvent {
   quality   Int      @default(0)
   /// ProApplicationEvent id that produced it (undo of that move removes the row)
   src       String?  @db.VarChar(191)
+  /// APP-554 phase 2 F2-I1 · XP this row gives in the league (applications only when opened from the listing or linked to a job)
+  leagueXp  Int      @default(0)
   createdAt DateTime @default(now())
 
   @@unique([accountId, kind, ref])
@@ -1685,6 +1687,8 @@ model ProGameDaily {
   lowXp     Int      @default(0)
   bonusXp   Int      @default(0)
   rejections Int     @default(0)
+  /// APP-554 phase 2 F2-I1 · league XP of the day (quality XP that counts in the league)
+  leagueXp  Int      @default(0)
   updatedAt DateTime @updatedAt
 
   @@unique([accountId, day])
@@ -1716,6 +1720,8 @@ model ProLeagueMember {
   /// up | down | stay | paused
   outcome   String?   @db.VarChar(8)
   joinedAt  DateTime  @default(now())
+  /// F2-I2 · left mid-week: still ranked at close with the XP frozen here (`xp`), out of the next week
+  leftAt    DateTime?
 
   @@unique([accountId, week])
   @@index([leagueId])

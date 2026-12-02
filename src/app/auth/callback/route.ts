@@ -1,5 +1,7 @@
 import { safeAuthNext } from "@/lib/app/auth-helpers";
 import { NextRequest, NextResponse } from "next/server";
+import { inviteCodeFromCookie, recordReferralSignup } from "@/lib/app/gamification/phase2-service";
+import { senderIp } from "@/lib/academy/session";
 import { acceptAuthSession, authAreaPath, authOrigin, usingSupabaseAuth } from "@/lib/app/supabase-auth";
 import { supabaseServer } from "@/lib/supabase/server";
 import { importSavedJobs } from "@/lib/app/saved-import";
@@ -41,6 +43,8 @@ export async function GET(req: NextRequest) {
   }
   if (recovery) return redirect(authAreaPath(locale, area, "/reset/auth"));
   if (area === "app") {
+    // APP-554 F2-I5: Supabase Auth and social sign-up keep the invite (cookie from the landing); only a just-created account.
+    if (Date.now() - account.createdAt.getTime() < 15 * 60_000) await recordReferralSignup(account.id, await inviteCodeFromCookie(), { ip: await senderIp().catch(() => null), device: null }).catch(() => undefined);
     await setAppHint();
     await importSavedJobs(account).catch(() => console.error("[app] saved import failed"));
   }

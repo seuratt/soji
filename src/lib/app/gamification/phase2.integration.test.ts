@@ -2,12 +2,18 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
- * APP-554 phase 2 against the local MySQL (never a remote database): leagues (join, anonymity, hidden, leave, weekly
- * close with frozen standings), the k ≥ 20 comparison snapshot, invites (same person, reward, conflict) and the e-mail
- * summary. Run with: SOJI_APPS_MYSQL_TEST=1 npx vitest run src/lib/app/gamification/phase2.integration.test.ts
+ * APP-554 phase 2 (fix round 1) against the local MySQL (never a remote database): leagues (opt-in, placement at the
+ * week start, anonymity, leave keeps the close honest, frozen standings), league XP vs manual applications, the k ≥ 20
+ * comparison with 19 fakes + a victim, invites (eligibility, same person, deferral and retry, renewal push with a fake
+ * Stripe, deleted invitees still counting, the landing cookie) and the e-mail summary.
+ * Run with: SOJI_APPS_MYSQL_TEST=1 npx vitest run src/lib/app/gamification/phase2.integration.test.ts
  */
+const jar = vi.hoisted(() => ({ ref: null as string | null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/headers", () => ({ headers: async () => new Map([["x-app-path", "/pt/app"]]) }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Map([["x-app-path", "/pt/app"]]),
+  cookies: async () => ({ get: (n: string) => (n === "soji_ref" && jar.ref ? { value: jar.ref } : undefined) }),
+}));
 vi.mock("@/lib/app/profile-load", () => ({ loadProfile: async () => ({ percent: 100, data: {} }) }));
 vi.mock("@/lib/app/settings", async (orig) => {
   const real = await orig<typeof import("@/lib/app/settings")>();
@@ -15,16 +21,17 @@ vi.mock("@/lib/app/settings", async (orig) => {
 });
 
 import { prisma } from "@/lib/prisma";
-import { computePeerStats, ensureInviteCode, joinLeague, leagueView, leaveLeague, peerView, recordReferralSignup, referralProfileComplete, runLeagueWeek, weeklySummaryForEmail } from "./phase2-service";
-import { addDays } from "./engine";
+import { computePeerStats, ensureInviteCode, inviteCodeFromCookie, joinLeague, leagueView, leaveLeague, peerView, processReferral, processReferrals, recordReferralSignup, runLeagueWeek, weeklySummaryForEmail, type StripeSubs } from "./phase2-service";
+import { gameOnMove } from "./service";
+import { addDays, dayIn, MANUAL_APPLIES_PER_DAY } from "./engine";
 import { leagueWeek, PEER_K } from "./phase2";
 import { parseAppSettings } from "@/lib/app/settings";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
 const DAY = 86_400_000;
-const TAG = `p2-${randomUUID().slice(0, 6)}`;
+const TAG = `p2${randomUUID().slice(0, 6)}`;
 
-describe.skipIf(!run)("APP-554 phase 2 in local MySQL", () => {
+describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
   const ids: string[] = [];
   const mk = async (name: string, extra: Record<string, unknown> = {}) => {
     const a = await prisma.academyLearner.create({ data: { email: `${TAG}-${name}-${randomUUID().slice(0, 4)}@example.test`, name: `Real Name ${name}`, timezone: "Europe/Lisbon", ...extra } });
@@ -42,123 +49,173 @@ describe.skipIf(!run)("APP-554 phase 2 in local MySQL", () => {
     await prisma.proLeague.deleteMany({ where: { id: { in: [...new Set(leagues.map((l) => l.leagueId))] } } });
     const apps = await prisma.proApplication.findMany({ where: { accountId: { in: ids } }, select: { id: true } });
     await prisma.proApplicationEvent.deleteMany({ where: { applicationId: { in: apps.map((a) => a.id) } } });
-    for (const t of ["proApplication", "proProfile", "proGameDaily", "proGameEvent", "proGameState", "proReferralCode", "proGrant"] as const) await (prisma[t] as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { accountId: { in: ids } } });
+    for (const t of ["proApplication", "proProfile", "proGameDaily", "proGameEvent", "proGameState", "proReferralCode", "proGrant", "cvVersion"] as const) await (prisma[t] as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { accountId: { in: ids } } });
     await prisma.proReferral.deleteMany({ where: { OR: [{ accountId: { in: ids } }, { inviteeId: { in: ids } }] } });
-    await prisma.proPeerStat.deleteMany({ where: { groupKey: { startsWith: TAG } } });
+    await prisma.proPeerStat.deleteMany({ where: { groupKey: { contains: TAG } } });
     await prisma.academyLearner.deleteMany({ where: { id: { in: ids } } });
     vi.unstubAllEnvs();
   });
 
-  it("leagues: opt-in places people together; others see only pseudonyms; hidden people leave the view; leave works", async () => {
+  it("F2-I1: 20 manual applications with a CV give XP for 3 only and nothing in the league; a linked one counts", async () => {
+    const a = await mk("manual");
+    const v = await prisma.cvVersion.create({ data: { accountId: a.id, label: "CV", source: "BASE", locale: "pt", doc: {} } });
+    for (let i = 0; i < 20; i++) {
+      const app = await prisma.proApplication.create({ data: { accountId: a.id, title: `M${i}`, status: "SAVED", source: "MANUAL", cvVersionId: v.id } });
+      const e = await prisma.proApplicationEvent.create({ data: { applicationId: app.id, from: "SAVED", to: "APPLIED" } });
+      await gameOnMove({ account: a }, app, "SAVED", "APPLIED", e.id);
+    }
+    let day = await prisma.proGameDaily.findFirstOrThrow({ where: { accountId: a.id } });
+    expect(day.qualityXp).toBe(MANUAL_APPLIES_PER_DAY * 30);
+    expect(day.quality).toBe(MANUAL_APPLIES_PER_DAY);
+    expect(day.leagueXp).toBe(0);
+    const linked = await prisma.proApplication.create({ data: { accountId: a.id, title: "Site", status: "SAVED", source: "SITE", jobSlug: "job-x", cvVersionId: v.id } });
+    const e2 = await prisma.proApplicationEvent.create({ data: { applicationId: linked.id, from: "SAVED", to: "APPLIED" } });
+    await gameOnMove({ account: a }, linked, "SAVED", "APPLIED", e2.id);
+    day = await prisma.proGameDaily.findFirstOrThrow({ where: { accountId: a.id } });
+    expect(day.leagueXp).toBe(30);
+  });
+
+  it("leagues: joining waits for the week-start placement; placed people see only pseudonyms; hidden and left are out of view", async () => {
+    const week = leagueWeek(new Date());
+    // Earlier placements in the shared local DB would make the placement skip: this test needs the week empty.
+    if (await prisma.proLeagueMember.findFirst({ where: { week } })) return;
     const people: Awaited<ReturnType<typeof mk>>[] = [];
     for (let i = 0; i < 12; i++) people.push(await mk(`l${i}`));
     for (const p of people) await joinLeague(p);
-    const members = await prisma.proLeagueMember.findMany({ where: { accountId: { in: people.map((p) => p.id) } } });
-    expect(new Set(members.map((m) => m.leagueId)).size).toBe(1);
-    await prisma.proGameDaily.create({ data: { accountId: people[1]!.id, day: leagueWeek(new Date()), qualityXp: 40, quality: 1 } });
-    const t0 = performance.now();
+    expect((await leagueView(people[0]!.id)).joined && (await leagueView(people[0]!.id) as { pending: boolean }).pending).toBe(true);
+    const r = await runLeagueWeek(new Date());
+    expect(r.placed).toBeGreaterThanOrEqual(12);
+    await prisma.proGameDaily.create({ data: { accountId: people[1]!.id, day: dayIn("Europe/Lisbon", new Date()) >= week ? dayIn("Europe/Lisbon", new Date()) : week, leagueXp: 40, qualityXp: 40, quality: 1 } });
     const view = await leagueView(people[0]!.id);
-    const t1 = performance.now();
-    await Promise.all([peerView(people[0]!.id), import("./phase2-service").then((m) => m.inviteView(people[0]!.id))]);
-    console.log(JSON.stringify({ leagueViewMs: Math.round(t1 - t0), progressPhase2Ms: Math.round(performance.now() - t0) }));
     expect(view.joined && !view.pending && view.members.length).toBe(12);
     const json = JSON.stringify(view);
-    for (const p of people) {
-      expect(json).not.toContain(p.email);
-      expect(json).not.toContain(p.name);
-      expect(json).not.toContain(p.id);
-    }
-    if (view.joined) expect(view.members[0]!.xp).toBe(40);
+    for (const p of people) for (const s of [p.email, p.name, p.id]) expect(json).not.toContain(s);
+    const pseudos = view.joined ? view.members.map((m) => m.pseudonym) : [];
+    expect(new Set(pseudos).size).toBe(pseudos.length);
     await prisma.proGameState.update({ where: { accountId: people[2]!.id }, data: { hidden: true } });
-    const v2 = await leagueView(people[0]!.id);
-    expect(v2.joined && v2.members.length).toBe(11);
     await leaveLeague(people[3]!);
-    expect(await prisma.proLeagueMember.count({ where: { accountId: people[3]!.id } })).toBe(0);
-    expect((await leagueView(people[3]!.id)).joined).toBe(false);
+    const v2 = await leagueView(people[0]!.id);
+    expect(v2.joined && v2.members.length).toBe(10);
+    const left = await prisma.proLeagueMember.findFirstOrThrow({ where: { accountId: people[3]!.id } });
+    expect(left.leftAt).not.toBeNull();
+    expect(left.xp).toBe(0);
   });
 
-  it("weekly close: standings frozen (later changes never move them), tiers move, everyone placed for the new week", async () => {
+  it("F2-I2/M4/M5: someone who leaves is still ranked (relegation applies), size counts the start; standings frozen", async () => {
     const last = addDays(leagueWeek(new Date()), -7);
     const league = await prisma.proLeague.create({ data: { week: last, tier: 2 } });
     const people: Awaited<ReturnType<typeof mk>>[] = [];
     for (let i = 0; i < 10; i++) {
       const a = await mk(`c${i}`);
       people.push(a);
-      await prisma.proGameState.create({ data: { accountId: a.id, startedDay: addDays(last, -7), leagueOn: true, leagueTier: 2, milestones: {}, celebrate: [] } });
-      await prisma.proLeagueMember.create({ data: { leagueId: league.id, accountId: a.id, week: last, pseudonym: `P ${i}`, avatar: "chama" } });
-      await prisma.proGameDaily.create({ data: { accountId: a.id, day: addDays(last, 2), qualityXp: (10 - i) * 10, quality: 1 } });
+      await prisma.proGameState.create({ data: { accountId: a.id, startedDay: addDays(last, -7), leagueOn: i !== 9, leagueTier: 2, milestones: {}, celebrate: [] } });
+      await prisma.proLeagueMember.create({ data: { leagueId: league.id, accountId: a.id, week: last, pseudonym: `P ${i}`, avatar: "chama", ...(i === 9 ? { leftAt: new Date(), xp: 1 } : {}) } });
+      if (i !== 9) await prisma.proGameDaily.create({ data: { accountId: a.id, day: addDays(last, 2), leagueXp: (10 - i) * 10, qualityXp: (10 - i) * 10, quality: 1 } });
     }
-    const r = await runLeagueWeek(new Date());
-    expect(r.closed).toBeGreaterThanOrEqual(1);
-    const top = await prisma.proLeagueMember.findUniqueOrThrow({ where: { accountId_week: { accountId: people[0]!.id, week: last } } });
-    expect(top).toMatchObject({ xp: 100, rank: 1, outcome: "up" });
-    expect((await prisma.proGameState.findUniqueOrThrow({ where: { accountId: people[0]!.id } })).leagueTier).toBe(3);
+    await runLeagueWeek(new Date());
+    const quitter = await prisma.proLeagueMember.findFirstOrThrow({ where: { accountId: people[9]!.id, week: last } });
+    expect(quitter).toMatchObject({ xp: 1, outcome: "down" });
     expect((await prisma.proGameState.findUniqueOrThrow({ where: { accountId: people[9]!.id } })).leagueTier).toBe(1);
-    // An undo after the close never changes the frozen standings.
-    await prisma.proGameDaily.updateMany({ where: { accountId: people[0]!.id }, data: { qualityXp: 0 } });
+    const top = await prisma.proLeagueMember.findFirstOrThrow({ where: { accountId: people[0]!.id, week: last } });
+    expect(top).toMatchObject({ xp: 100, rank: 1, outcome: "up" });
+    await prisma.proGameDaily.updateMany({ where: { accountId: people[0]!.id }, data: { leagueXp: 0 } });
     await runLeagueWeek(new Date());
     expect((await prisma.proLeagueMember.findUniqueOrThrow({ where: { id: top.id } })).xp).toBe(100);
-    expect(await prisma.proLeagueMember.count({ where: { accountId: { in: people.map((p) => p.id) }, week: leagueWeek(new Date()) } })).toBe(10);
+    expect((await prisma.proLeague.findUniqueOrThrow({ where: { id: league.id } })).closedAt).not.toBeNull();
   });
 
-  it("comparison: a group of 20+ people is shown with its base; under 20 nothing", async () => {
-    const make = async (n: number, area: string) => {
+  it("F2-I3: 19 fakes + a victim never reveal the victim; unverified or new accounts never count; small changes keep old values", async () => {
+    const role = `${TAG}role`;
+    const make = async (n: number, opts: { verified: boolean; old: boolean; apps: number; interviews: number }) => {
       const out = [];
       for (let i = 0; i < n; i++) {
-        const a = await mk(`${area}${i}`);
-        await prisma.proProfile.create({ data: { accountId: a.id, profession: `${TAG} ${area}`, seniority: "mid", workTypeMain: "remote" } });
-        for (let k = 0; k < 3; k++) {
+        const a = await mk(`peer${out.length}${opts.verified ? "v" : "u"}`, { ...(opts.verified ? { emailVerifiedAt: new Date() } : {}), createdAt: new Date(Date.now() - (opts.old ? 30 : 2) * DAY) });
+        await prisma.proProfile.create({ data: { accountId: a.id, targetRoles: [role], seniority: "mid", workTypeMain: "remote" } });
+        for (let k = 0; k < opts.apps; k++) {
           const app = await prisma.proApplication.create({ data: { accountId: a.id, title: "R", status: "APPLIED", source: "MANUAL" } });
           await prisma.proApplicationEvent.create({ data: { applicationId: app.id, from: "SAVED", to: "APPLIED", at: new Date(Date.now() - 10 * DAY) } });
-          if (k === 0) await prisma.proApplicationEvent.create({ data: { applicationId: app.id, from: "APPLIED", to: "INTERVIEW", at: new Date(Date.now() - 5 * DAY) } });
+          if (k < opts.interviews) await prisma.proApplicationEvent.create({ data: { applicationId: app.id, from: "APPLIED", to: "INTERVIEW", at: new Date(Date.now() - 5 * DAY) } });
         }
         out.push(a);
       }
       return out;
     };
-    const big = await make(PEER_K, "big");
-    const small = await make(PEER_K - 1, "small");
+    const [victim] = await make(1, { verified: true, old: true, apps: 10, interviews: 1 });
+    await make(19, { verified: false, old: true, apps: 3, interviews: 0 });
+    await make(5, { verified: true, old: false, apps: 3, interviews: 0 });
     await computePeerStats(new Date());
-    const v = await peerView(big[0]!.id);
-    expect(v).toMatchObject({ people: 20, interviewEvery: 3 });
-    expect(v!.appsPerWeek).toBeCloseTo(0.2, 1);
-    expect(await peerView(small[0]!.id)).toBeNull();
-    expect(await prisma.proPeerStat.count({ where: { groupKey: { contains: `${TAG} small` } } })).toBe(0);
+    expect(await peerView(victim!.id)).toBeNull();
+    await make(19, { verified: true, old: true, apps: 3, interviews: 0 });
+    await computePeerStats(new Date());
+    const v = await peerView(victim!.id);
+    expect(v).toMatchObject({ people: 20, interviewBand: 21 });
+    expect((v!.appsPerWeek * 10) % 5).toBe(0);
+    await make(1, { verified: true, old: true, apps: 3, interviews: 0 });
+    await computePeerStats(new Date());
+    expect((await peerView(victim!.id))?.people).toBe(20);
   });
 
-  it("invites: same device is never rewarded; another person completing the profile gives 7 Pro days once", async () => {
+  it("F2-I4/I5: invites need verified e-mail + profile + 3 active days; same device never; deferred retried; subscriber renewal; deleted still counts; cookie", async () => {
     const inviter = await mk("inv", { emailVerifiedAt: new Date() });
     const code = await ensureInviteCode(inviter.id, { ip: "10.0.0.1", device: "device-aaaa-1111" });
-    const sameDevice = await mk("same");
-    await recordReferralSignup(sameDevice.id, code, { ip: "10.9.9.9", device: "device-aaaa-1111" });
-    expect(await referralProfileComplete(sameDevice.id)).toBe("same_person");
-    const other = await mk("other");
-    await recordReferralSignup(other.id, code, { ip: "10.1.2.3", device: "device-bbbb-2222" });
-    const raw = await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: other.id } });
-    expect(raw.ipHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(JSON.stringify(raw)).not.toContain("10.1.2.3");
-    expect(await referralProfileComplete(other.id)).toBe("rewarded");
-    expect(await referralProfileComplete(other.id)).toBeNull();
-    expect(await prisma.proGrant.count({ where: { accountId: inviter.id } })).toBe(1);
-    // A running grant conflicts: the next reward waits (DEFERRED), nothing granted twice.
-    const third = await mk("third");
-    await recordReferralSignup(third.id, code, { ip: "10.4.4.4", device: "device-cccc-3333" });
-    expect(await referralProfileComplete(third.id)).toBe("deferred");
-    expect(await prisma.proGrant.count({ where: { accountId: inviter.id } })).toBe(1);
+    const activeFor = async (id: string, days: number) => {
+      for (let d = 0; d < days; d++) await prisma.proGameEvent.create({ data: { accountId: id, kind: "view", ref: `act${d}`, day: "x", createdAt: new Date(Date.now() + d * DAY - 2 * DAY) } });
+    };
+    // Not verified → waits; same device → rejected.
+    const unverified = await mk("unv", { createdAt: new Date(Date.now() - 3 * DAY) });
+    await recordReferralSignup(unverified.id, code, { ip: "10.2.2.2", device: "device-zzzz-9999" });
+    await activeFor(unverified.id, 3);
+    const r0 = await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: unverified.id } });
+    expect(await processReferral(r0.id)).toBe("waiting");
+    const same = await mk("same", { emailVerifiedAt: new Date(), createdAt: new Date(Date.now() - 3 * DAY) });
+    await recordReferralSignup(same.id, code, { ip: "10.9.9.9", device: "device-aaaa-1111" });
+    await activeFor(same.id, 3);
+    expect(await processReferral((await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: same.id } })).id)).toBe("same_person");
+    // Eligible (via the landing cookie, as Supabase/social sign-up does) → rewarded once.
+    jar.ref = code;
+    const ok = await mk("ok", { emailVerifiedAt: new Date(), createdAt: new Date(Date.now() - 3 * DAY) });
+    await recordReferralSignup(ok.id, await inviteCodeFromCookie(), { ip: "10.1.2.3", device: null });
+    jar.ref = null;
+    await activeFor(ok.id, 3);
+    expect(await processReferral((await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: ok.id } })).id)).toBe("rewarded");
+    // The grant is running → the next one is deferred, then rewarded by the job once the grant has ended.
+    const next = await mk("next", { emailVerifiedAt: new Date(), createdAt: new Date(Date.now() - 3 * DAY) });
+    await recordReferralSignup(next.id, code, { ip: "10.4.4.4", device: "device-cccc-3333" });
+    await activeFor(next.id, 3);
+    const rn = await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: next.id } });
+    expect(await processReferral(rn.id)).toBe("deferred");
+    await prisma.academyLearner.update({ where: { id: inviter.id }, data: { proGrantEndsAt: new Date(Date.now() - 1000) } });
+    await prisma.proGrant.updateMany({ where: { accountId: inviter.id }, data: { endsAt: new Date(Date.now() - 1000) } });
+    await processReferrals(new Date());
+    expect((await prisma.proReferral.findUniqueOrThrow({ where: { id: rn.id } })).status).toBe("REWARDED");
+    // Deleted invitee rows stay (anonymised) and count: the 3rd this month is the last one.
+    await prisma.proReferral.updateMany({ where: { inviteeId: ok.id }, data: { ipHash: null, deviceHash: null } });
+    await prisma.academyLearner.update({ where: { id: ok.id }, data: { deletedAt: new Date() } });
+    expect(await prisma.proReferral.count({ where: { accountId: inviter.id, status: "REWARDED" } })).toBe(2);
+    // A paying subscriber: the 7 days go to the next renewal (fake Stripe client; no network).
+    const payer = await mk("payer", { emailVerifiedAt: new Date(), plan: "ACTIVE", stripeSubId: `sub_${TAG}`, currentPeriodEnd: new Date(Date.now() + 10 * DAY) });
+    const payCode = await ensureInviteCode(payer.id, { ip: "10.7.7.7", device: "device-pppp-7777" });
+    const friend = await mk("friend", { emailVerifiedAt: new Date(), createdAt: new Date(Date.now() - 3 * DAY) });
+    await recordReferralSignup(friend.id, payCode, { ip: "10.8.8.8", device: "device-ffff-8888" });
+    await activeFor(friend.id, 3);
+    const calls: { id: string; trial_end: number }[] = [];
+    const end = Math.floor(Date.now() / 1000) + 10 * 86_400;
+    const stripe: StripeSubs = { subscriptions: { retrieve: async () => ({ current_period_end: end }), update: async (id, p) => void calls.push({ id, trial_end: p.trial_end }) } };
+    expect(await processReferral((await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: friend.id } })).id, new Date(), { stripe })).toBe("renewal");
+    expect(calls).toEqual([{ id: `sub_${TAG}`, trial_end: end + 7 * 86_400 }]);
   });
 
-  it("e-mail summary: last week for an account with the game on; nothing when hidden", async () => {
+  it("e-mail summary: last week with the game on; nothing when hidden or off", async () => {
     const a = await mk("mail");
-    const today = new Date().toISOString().slice(0, 10);
     const last = addDays(leagueWeek(new Date()), -7);
     await prisma.proGameState.create({ data: { accountId: a.id, startedDay: addDays(last, -14), weeklyGoal: 2, milestones: {}, celebrate: [] } });
     await prisma.proGameDaily.create({ data: { accountId: a.id, day: addDays(last, 1), quality: 2, qualityXp: 50, views: 3 } });
     const settings = { ...parseAppSettings(() => undefined), gamification: "on" as const };
-    const s = await weeklySummaryForEmail(a, settings, new Date());
-    expect(s).toMatchObject({ done: 2, goal: 2, met: true, activeDays: 1 });
+    expect(await weeklySummaryForEmail(a, settings, new Date())).toMatchObject({ done: 2, goal: 2, met: true, activeDays: 1, paused: false });
     await prisma.proGameState.update({ where: { accountId: a.id }, data: { hidden: true } });
     expect(await weeklySummaryForEmail(a, settings, new Date())).toBeNull();
     expect(await weeklySummaryForEmail(a, { ...settings, gamification: "off" }, new Date())).toBeNull();
-    void today;
   });
 });
+
+void PEER_K;

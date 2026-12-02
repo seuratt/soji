@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
 import { cronSecretOk } from "@/lib/cron-auth";
 import { getAppSettings } from "@/lib/app/settings";
-import { computePeerStats, runLeagueWeek } from "@/lib/app/gamification/phase2-service";
+import { computePeerStats, processReferrals, runLeagueWeek } from "@/lib/app/gamification/phase2-service";
+import { getAppStripe } from "@/lib/app/stripe-app";
 import { lisbonClock } from "@/lib/app/weekly/core";
 
 export const dynamic = "force-dynamic";
 
 /**
  * APP-554 phase 2 · weekly game clock. Call hourly with x-cron-secret.
- * - Leagues (only with the gamification switch not off): from Monday 00:00 Europe/Lisbon, close last week's leagues
- *   (frozen standings, tiers move) and place this week's members. Idempotent, so every call after that is a no-op.
+ * - Leagues (only with the gamification switch not off): from Monday 12:00 UTC (every time zone's Sunday has ended),
+ *   close earlier weeks' leagues (frozen standings, tiers move) and place this week's members. Idempotent and resumable.
  * - Anonymous comparison (only with `gamification_peers` on): Monday from 03:00 Lisbon, rebuild the k ≥ 20 snapshot.
- * ?task=league|peers forces one step (tests, manual runs). No-op while the app is off.
+ * - Invites (only with `gamification_invites` and billing on): daily at 04:00 Lisbon, decide pending and deferred invites.
+ * ?task=league|peers|invites forces one step (tests, manual runs). No-op while the app is off.
  */
 async function handle(req: Request) {
   if (!cronSecretOk(req.headers.get("x-cron-secret"), process.env.CRON_SECRET)) return new NextResponse(null, { status: 404 });
@@ -23,6 +25,8 @@ async function handle(req: Request) {
   const out: Record<string, unknown> = {};
   if (s.gamification !== "off" && (!task || task === "league")) out.league = await runLeagueWeek(now);
   if (s.gamificationPeers && (task === "peers" || (!task && weekday === 1 && hour >= 3))) out.peers = await computePeerStats(now);
+  // Invites (switch + billing): pending ones whose activity arrived, deferred ones whose running grant ended. Daily, 04:00.
+  if (s.gamificationInvites && s.billingEnabled && (task === "invites" || (!task && hour === 4))) out.invites = await processReferrals(now, { stripe: getAppStripe(), settings: s });
   return NextResponse.json({ ok: true, ...out });
 }
 

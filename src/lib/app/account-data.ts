@@ -293,7 +293,9 @@ export async function deleteAccountData(accountId: string): Promise<{ stripeSubI
     client.proGameDaily.deleteMany({ where: { accountId } }),
     client.proLeagueMember.deleteMany({ where: { accountId } }),
     client.proReferralCode.deleteMany({ where: { accountId } }),
-    client.proReferral.deleteMany({ where: { OR: [{ accountId }, { inviteeId: accountId }] } }),
+    client.proReferral.deleteMany({ where: { accountId } }),
+    // F2-I4: an invited account deleted later still counts toward its inviter's monthly limit: the row stays, anonymised.
+    client.proReferral.updateMany({ where: { inviteeId: accountId }, data: { ipHash: null, deviceHash: null } }),
     // The founder-list row is its own sign-up (by e-mail): only the link to this account goes.
     client.proWaitlist.updateMany({ where: { OR: [{ accountId }, { linkAccountId: accountId }] }, data: { accountId: null, linkAccountId: null, linkTokenHash: null, linkTokenAt: null } }),
     // Same anonymisation as the Academy's deleteAccount (certificates stay valid without a name).

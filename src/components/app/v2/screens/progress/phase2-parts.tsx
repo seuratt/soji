@@ -15,7 +15,7 @@ import { createInviteLink, joinGameLeague, leaveGameLeague } from "@/app/actions
 import { GAME2_COPY } from "@/lib/app/copy-gamification-2";
 import { pluralGame } from "@/lib/app/copy-gamification";
 import { appLocale } from "@/lib/app/copy";
-import type { WeekSummary } from "@/lib/app/gamification/phase2";
+import { bandRange, type WeekSummary } from "@/lib/app/gamification/phase2";
 import type { InviteView, LeagueView, PeerView } from "@/lib/app/gamification/phase2-service";
 
 /** APP-554 phase 2 · Progresso sections (league, comparison, invites) and the Monday summary card (Hoje). */
@@ -87,7 +87,10 @@ export function PeerCard({ peers, locale }: { peers: NonNullable<PeerView>; loca
     <Section title={c.title} id="comparacao">
       <Panel className="v2-peers">
         <p className="v2-label">{fill(c.line, { n: num(peers.appsPerWeek, l) })}</p>
-        <p className="v2-body">{peers.interviewEvery ? fill(c.interview, { m: peers.interviewEvery }) : c.noInterview}</p>
+        <p className="v2-body">{(() => {
+          const r = bandRange(peers.interviewBand);
+          return r ? fill(c.interview, { lo: r[0], hi: r[1] }) : c.rare;
+        })()}</p>
         <p className="v2-meta">
           {pluralGame(peers.people, c.base, l)} {c.note}
         </p>
@@ -134,6 +137,8 @@ export function InviteSection({ invite, locale, origin }: { invite: InviteView; 
             {c.create}
           </Button>
         )}
+        {/* F2-I5: say exactly what happens for subscribers and while payments are off (no false promise). */}
+        {!invite.billing ? <p className="v2-body">{c.billingOff}</p> : invite.subscriber ? <p className="v2-body">{c.subscriber}</p> : null}
         <p className="v2-meta">{fill(c.stats, { pending: invite.pending, rewarded: invite.rewarded })}</p>
         <p className="v2-meta">{c.rules}</p>
       </Panel>
@@ -154,8 +159,8 @@ export function SummaryCard({ summary, locale, progressHref }: { summary: WeekSu
             <CalendarCheck aria-hidden="true" className="v2-summary-icon" />
             {fill(c.done, { done: summary.done, goal: summary.goal })} · {pluralGame(summary.activeDays, c.days, l)}
           </p>
-          <p className="v2-body">{summary.met ? c.met : c.notMet}</p>
-          <p className="v2-body">{c.next[summary.next]}</p>
+          <p className="v2-body">{summary.paused ? c.paused : summary.met ? c.met : c.notMet}</p>
+          {!summary.paused && <p className="v2-body">{c.next[summary.next]}</p>}
           <Button variant="link" size="sm" asChild>
             <Link href={progressHref}>{c.cta}</Link>
           </Button>

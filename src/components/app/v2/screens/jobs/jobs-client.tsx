@@ -8,6 +8,7 @@ import { setAlertFrequency } from "@/app/actions/app-alerts";
 import { jobPanelData, moreWorldFits, moreWorldJobs, worldFilterCounts, worldJobsByRefs, worldJobsCount } from "@/app/actions/app-jobs";
 import type { WorldFitCursor } from "@/lib/app/jobs-feed";
 import { unpackFacets, type FacetCounts } from "@/lib/app/job-filters";
+import { forYouCandidates } from "@/lib/app/for-you-pick";
 import { parseCompare, writeCompare } from "@/lib/app/jobs-compare";
 import { parseJobRef } from "@/lib/app/job-ref";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
@@ -349,7 +350,8 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         visaRights={visaRights}
         profileWhereHref={profileWhereHref}
         worldBusy={worldBusy}
-        fitMore={worldScored && (fitPages.next || fitPages.rows.length) ? { left: Math.max(0, worldScored.total - (jobs.filter((j) => j.source === "world" && j.score != null).length + fitPages.rows.length)), busy: fitPages.busy, failed: fitPages.failed, done: !fitPages.next, more: loadMoreFits } : undefined}
+        // "por ver" = the real fits not loaded yet (level, language and eligibility passed): the wizard's set minus what the list has.
+        fitMore={worldScored && (fitPages.next || fitPages.rows.length) ? { left: Math.max(0, worldScored.fits - forYouCandidates([...jobs, ...fitPages.rows].filter((j) => j.source === "world")).length), busy: fitPages.busy, failed: fitPages.failed, done: !fitPages.next, more: loadMoreFits } : undefined}
         onRetryWorld={() => router.refresh()}
       />
       <JobPanel

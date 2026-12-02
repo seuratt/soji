@@ -63,6 +63,10 @@ function lighten(j: SojiJob): SojiJob {
   }
   // The eligibility quote is the role's location most of the time: the panel falls back to it (job-panel.tsx).
   const e = out.elig as { excerpt?: string | null } | undefined;
-  if (e && e.excerpt && e.excerpt === (j.location ?? "").trim().slice(0, 240)) out.elig = { ...e, excerpt: undefined };
+  if (e && (!e.excerpt || e.excerpt === (j.location ?? "").trim().slice(0, 240))) {
+    const { excerpt: _x, ...rest } = e as Record<string, unknown>;
+    void _x;
+    out.elig = rest;
+  }
   return out as SojiJob;
 }

@@ -418,33 +418,39 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           // N3-10: also while the first page of a new key is on its way (the key changes as the request starts).
           loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === pageKey && !world.done))}
         />
-        {/* 02/12 · the next compatible Worldwide roles (the server's 5-minute set), in Todas and Para ti's source list. */}
-        {fitMore && !fitMore.done && query.view === "all" && query.origin !== "soji" && query.origin !== "tech" && (
-          <div className="flex flex-col items-start gap-1">
-            {fitMore.failed && <p className="v2-caption" role="status">{v.worldBusyList}</p>}
-            <Button variant="secondary" loading={fitMore.busy} loadingLabel={t.worldMoreLoading} onClick={fitMore.more}>
-              {v.fitMore.replace("{n}", new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en").format(fitMore.left))}
-            </Button>
-          </div>
-        )}
-        {/* APP-549 · with "Pelo mundo" chosen (APP-553: or with panel filters), the next Worldwide roles come from the
-            database with the same search and filters. B3: the button stays while the keyset says there is more (next ≠ null),
-            whatever the counts; a slow page says so (BUSY wording shared with /jobs/worldwide) and offers to keep going. */}
-        {/* Round 2 R5: also without filters, so the list can page to the total the caption gives. */}
-        {world && worldViaDb && query.view === "all" && (world.key === pageKey ? true : originCounts.world > rows.filter((j) => j.source === "world").length) && (
-          <div className="flex flex-col items-start gap-1">
-            {world.key === pageKey && world.done ? (
-              <p className="v2-caption" role="status">{t.worldEnd}</p>
-            ) : (
-              <>
-                {world.key === pageKey && world.slow && !world.busy && <p className="v2-caption" role="status">{worldBusyText(locale)}</p>}
-                <Button variant="secondary" loading={world.busy} loadingLabel={t.worldMoreLoading} onClick={() => world.more(query.q, query.fresh, filtersQS)}>
-                  {world.key === pageKey && world.slow ? v.keepLooking : t.worldMore}
+        {/* 02/12 · ONE "Ver mais" at the end of the list (Lead): first the person's remaining Worldwide fits (the server's
+            5-minute set, the same fits the wizard counts), then the newest Worldwide roles from the database with the same
+            search and filters (APP-549/553: it stays while the keyset says there is more; a slow page says so with the
+            BUSY wording shared with /jobs/worldwide). Rows already in the list are never added twice (by slug). */}
+        {(() => {
+          const fitsMode = !!fitMore && !fitMore.done && fitMore.left > 0 && query.view === "all" && query.origin !== "soji" && query.origin !== "tech" && panelCount === 0 && !query.q && !query.fresh;
+          const dbMode = !!world && worldViaDb && query.view === "all" && (world.key === pageKey ? true : originCounts.world > rows.filter((j) => j.source === "world").length);
+          if (!fitsMode && !dbMode) return null;
+          const nf = new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en");
+          if (fitsMode)
+            return (
+              <div className="flex flex-col items-start gap-1">
+                {fitMore!.failed && <p className="v2-caption" role="status">{v.worldBusyList}</p>}
+                <Button variant="secondary" loading={fitMore!.busy} loadingLabel={t.worldMoreLoading} onClick={fitMore!.more}>
+                  {v.fitMore.replace("{n}", nf.format(fitMore!.left))}
                 </Button>
-              </>
-            )}
-          </div>
-        )}
+              </div>
+            );
+          return (
+            <div className="flex flex-col items-start gap-1">
+              {world!.key === pageKey && world!.done ? (
+                <p className="v2-caption" role="status">{t.worldEnd}</p>
+              ) : (
+                <>
+                  {world!.key === pageKey && world!.slow && !world!.busy && <p className="v2-caption" role="status">{worldBusyText(locale)}</p>}
+                  <Button variant="secondary" loading={world!.busy} loadingLabel={t.worldMoreLoading} onClick={() => world!.more(query.q, query.fresh, filtersQS)}>
+                    {world!.key === pageKey && world!.slow ? v.keepLooking : t.worldMore}
+                  </Button>
+                </>
+              )}
+            </div>
+          );
+        })()}
         {scored && (
           <CompareBar jobs={pickedJobs} c={c} onUntick={untick} onClear={clearSelection} onCompare={() => compareLayer.open("1")} compareRef={compareRef} />
         )}

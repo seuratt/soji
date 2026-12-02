@@ -15,7 +15,7 @@ import { fitOrder } from "./for-you-pick";
 import { readFacts, type EmploymentType, type JobFacts } from "@/lib/jobs/facts";
 import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibility";
 import { profilePrefs } from "./wizard-where";
-import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRows, loadWorldRowsBySlugs, loadWorldRowsState, parseWorldRowSlug, readWorldPage, worldCandidateScope, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_PAID_ROWS, WORLD_POOL, type WorldRow } from "./world-feed";
+import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRowsBySlugs, loadWorldRowsState, parseWorldRowSlug, readWorldPage, worldCandidateScope, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_PAID_ROWS, WORLD_POOL, type WorldRow } from "./world-feed";
 
 import { passesGuard, roleGuards, type ConceptId } from "./area-concepts";
 import { asAreas } from "./profile-profession";
@@ -26,7 +26,7 @@ import { appCities, appCube, cubeCounts, postingEstimates } from "./world-counts
 import { worldOnVps } from "@/lib/world/store";
 import type { WorldAppFilter, WorldMode } from "./world-feed";
 import type { VisaStatus } from "./visa-status";
-import { dedupeWorld, engineCompat, hasWorldTerms, pointsScore, scoreWorldRow, worldExplain, worldKey, worldTerms, type FitParts, type WorldTerms } from "./world-score";
+import { dedupeWorld, engineCompat, hasWorldTerms, pointsScore, worldExplain, worldKey, worldTerms, type FitParts, type WorldTerms } from "./world-score";
 
 /**
  * V9 QA I4 · Title guards: role types opened only by the profession / areas keep a job only when its title belongs to the

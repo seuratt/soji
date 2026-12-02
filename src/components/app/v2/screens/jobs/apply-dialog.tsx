@@ -540,7 +540,8 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
   void p.emailFirst;
 
   const showTabs = !!prepRow && !!message && prepRow.kind === "FULL";
-  const text = tab === "cv" && showTabs ? (prepRow?.cvText ?? "") : message;
+  // QA R2-M1: the preview follows accept/decline at once (the server returns the CV text after each decision).
+  const text = tab === "cv" && showTabs ? (reviewNow?.cvText ?? prepRow?.cvText ?? "") : message;
   const copyMessage = () => void navigator.clipboard.writeText(message).then(() => toast.success(prepCopy.copied)).catch(() => undefined);
   // R3-M4 (worker 529447a): how many contact details were removed from what went to the AI.
   const redacted = prepRow ? redactedLine(appLocale(p.locale), prepRow.redactions) : null;

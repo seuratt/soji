@@ -16,7 +16,7 @@ import { ChangesBlock, changeItems, changeLabels, useChangeReview } from "@/comp
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import type { CreateAnswers } from "@/lib/app/cv-ai/core";
 import { draftKey } from "@/components/app/v2/hooks/cv-drafts";
-import { draftAnswers, draftFromPrefill, draftSummary, emptyEdu, emptyExp, MONTH_RE, STEPS, toMonth, type CreateDraft, type CreatePrefill, type CreateStep, type Edu, type Exp, type Step } from "@/lib/app/ai/create-draft";
+import { draftAnswers, draftFromPrefill, draftSummary, formatMonthInput, emptyEdu, emptyExp, MONTH_RE, STEPS, toMonth, type CreateDraft, type CreatePrefill, type CreateStep, type Edu, type Exp, type Step } from "@/lib/app/ai/create-draft";
 export type { CreatePrefill, CreateStep } from "@/lib/app/ai/create-draft";
 export { draftAnswers } from "@/lib/app/ai/create-draft";
 export { clearCvDrafts, draftKey } from "@/components/app/v2/hooks/cv-drafts";
@@ -242,10 +242,10 @@ export function CreateCvSheet({
                     </Field>
                     <div className="grid gap-3 self-stretch sm:grid-cols-2">
                       <Field label={k.start} hint={k.startHint} required invalidMessage={k.dateInvalid}>
-                        <Input value={e.start} maxLength={7} inputMode="numeric" placeholder={k.startHint.split(",")[0]} pattern={MONTH_RE.source} onChange={(x) => setExp(i, { start: x.target.value })} />
+                        <Input value={e.start} maxLength={7} inputMode="numeric" autoComplete="off" placeholder={k.startHint.split(",")[0]} pattern={MONTH_RE.source} onChange={(x) => setExp(i, { start: formatMonthInput(x.target.value) })} onBlur={(x) => setExp(i, { start: formatMonthInput(x.target.value, true) })} />
                       </Field>
                       <Field label={k.end} hint={k.endHint} invalidMessage={k.dateInvalid}>
-                        <Input value={e.end} maxLength={7} inputMode="numeric" placeholder={k.startHint.split(",")[0]} pattern={MONTH_RE.source} onChange={(x) => setExp(i, { end: x.target.value })} />
+                        <Input value={e.end} maxLength={7} inputMode="numeric" autoComplete="off" placeholder={k.startHint.split(",")[0]} pattern={MONTH_RE.source} onChange={(x) => setExp(i, { end: formatMonthInput(x.target.value) })} onBlur={(x) => setExp(i, { end: formatMonthInput(x.target.value, true) })} />
                       </Field>
                     </div>
                     <Field label={k.did} hint={k.didHint} required invalidMessage={k.required}>

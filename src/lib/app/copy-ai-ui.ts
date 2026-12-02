@@ -51,6 +51,7 @@ type C = {
     whereNeeded: string;
     /** QA M2: the answer reads like instructions, not where the person used it. */
     injection: string;
+    answerName: string;
     saved: string;
     regen: string;
     regenNone: string;
@@ -175,6 +176,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       wherePlaceholder: "ex.: Na Acme, relatórios semanais",
       whereNeeded: "Escreve onde usaste.",
       injection: "Esta resposta parece uma instrução, não onde o usaste. Escreve só onde o usaste.",
+      answerName: "Tens esta experiência?",
       saved: "Resposta guardada",
       regen: "Gerar de novo com isto",
       regenNone: "Responde «Sim, onde usei» a pelo menos uma para gerar de novo.",
@@ -317,6 +319,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       wherePlaceholder: "e.g. At Acme, weekly reports",
       whereNeeded: "Write where you used it.",
       injection: "This answer reads like an instruction, not where you used it. Write only where you used it.",
+      answerName: "Do you have this experience?",
       saved: "Answer saved",
       regen: "Generate again with this",
       regenNone: "Answer “Yes, where I used it” to at least one to generate again.",
@@ -459,6 +462,7 @@ export const AI_UI_COPY: Record<AppLocale, C> = {
       wherePlaceholder: "p. ej.: En Acme, informes semanales",
       whereNeeded: "Escribe dónde lo usaste.",
       injection: "Esta respuesta parece una instrucción, no dónde lo usaste. Escribe solo dónde lo usaste.",
+      answerName: "¿Tienes esta experiencia?",
       saved: "Respuesta guardada",
       regen: "Generar de nuevo con esto",
       regenNone: "Responde «Sí, dónde lo usé» al menos a una para generar de nuevo.",

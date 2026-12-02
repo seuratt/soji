@@ -27,6 +27,30 @@ export function toMonth(v: string | null | undefined): string {
   if (iso) return `${iso[2]}/${iso[1]}`;
   return MONTH_RE.test(t) ? t : "";
 }
+/**
+ * QA R2-I1 · phones: the numeric keypad has no "/". While typing, digits get the "/" after the month ("032021" → "03/2021");
+ * "3/2021", "03-2021" and "03.2021" are accepted too. `final` (on leaving the field and before sending) also pads the month
+ * ("3/2021" → "03/2021"). The value sent is always the normalised MM/AAAA string.
+ */
+export function formatMonthInput(raw: string, final = false): string {
+  const t = raw.replace(/\s+/g, "").replace(/[-.]/g, "/");
+  let out: string;
+  if (t.includes("/")) {
+    const [m = "", y = ""] = t.split("/");
+    out = `${m.replace(/\D/g, "").slice(0, 2)}/${y.replace(/\D/g, "").slice(0, 4)}`;
+  } else {
+    // A month can only start with 0 or 1: "9" is September ("09"), so "92024" reads as 09/2024.
+    const raw = t.replace(/\D/g, "");
+    const d = (/^[2-9]/.test(raw) ? `0${raw}` : raw).slice(0, 6);
+    out = d.length <= 2 ? d : `${d.slice(0, 2)}/${d.slice(2)}`;
+  }
+  if (final) {
+    const m = /^(\d{1,2})\/(\d{4})$/.exec(out);
+    if (m) out = `${m[1]!.padStart(2, "0")}/${m[2]}`;
+  }
+  return out;
+}
+
 export const emptyExp = (): Exp => ({ company: "", title: "", start: "", end: "", did: "", results: "" });
 export const emptyEdu = (): Edu => ({ school: "", course: "", year: "" });
 
@@ -61,7 +85,7 @@ export function draftAnswers(d: CreateDraft, ui: UI): CreateAnswersStructured {
     experiences: d.exps
       .filter((e) => e.company.trim() || e.title.trim() || e.did.trim())
       .slice(0, 12)
-      .map((e) => ({ company: e.company.trim(), title: e.title.trim(), start: e.start.trim(), end: e.end.trim(), did: e.did.trim().slice(0, 2000), results: e.results.trim().slice(0, 1000) })),
+      .map((e) => ({ company: e.company.trim(), title: e.title.trim(), start: formatMonthInput(e.start, true), end: formatMonthInput(e.end, true), did: e.did.trim().slice(0, 2000), results: e.results.trim().slice(0, 1000) })),
     education: d.edus.filter((e) => e.school.trim() || e.course.trim()).slice(0, 8).map((e) => ({ school: e.school.trim(), degree: e.course.trim(), start: "", end: e.year.trim() })),
     skills: list(d.skills).slice(0, 40).map((x) => x.slice(0, 80)),
     languages: list(d.languages).slice(0, 10).map(language),

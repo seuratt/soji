@@ -91,6 +91,10 @@ describe.skipIf(!run)("APP-557/558 AI UI in local MySQL", () => {
     // Decline the headline: the new version gets the source's back; accept again: the AI's text returns.
     const d1 = await setChangeDecision(accountId, versionId, "headline", false);
     expect(d1?.declined).toEqual(["headline"]);
+    // QA R2-M1: the decision returns the CV text the preview shows right away.
+    expect(d1?.cvText?.split("\n")[0]).toBe("QA analyst");
+    expect((await setChangeDecision(accountId, versionId, "headline", true))?.cvText?.split("\n")[0]).toBe("QA analyst for spreadsheets");
+    await setChangeDecision(accountId, versionId, "headline", false);
     expect(((await prisma.cvVersion.findUniqueOrThrow({ where: { id: versionId } })).doc as { headline: string }).headline).toBe("QA analyst");
     await setChangeDecision(accountId, versionId, "headline", true);
     expect(((await prisma.cvVersion.findUniqueOrThrow({ where: { id: versionId } })).doc as { headline: string }).headline).toBe("QA analyst for spreadsheets");

@@ -3,7 +3,8 @@ import { appDb } from "@/lib/app/db";
 import { cvDocSchema } from "@/lib/app/cv-doc";
 import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { safeScore } from "@/lib/app/cv-score";
-import type { CvDoc } from "@/lib/cv/render";
+import { docToText, type CvDoc } from "@/lib/cv/render";
+import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
 import { applyDecisions, cleanDeclined, cvChanges, editedChanges, whysFrom, type AiChange, type AiWhy } from "./changes";
 
 /**
@@ -32,6 +33,8 @@ export type ChangeReview = {
   noScore: boolean;
   score: number | null;
   parentScore: number | null;
+  /** QA R2-M1: the CV as plain text after this decision (the review's preview), in the version's language. */
+  cvText?: string;
 };
 const DECIDABLE = ["AI_JOB", "AI_REVIEW"];
 /** Languages the rule engine scores (M4). */
@@ -74,8 +77,11 @@ function view(x: NonNullable<Awaited<ReturnType<typeof load>>>, declined: string
     noScore: !SCORED_LOCALES.includes(x.v.locale),
     score,
     parentScore: x.parent.score,
+    // "Recusar tudo" in another language: the person applies with the original, so the preview shows the original.
+    cvText: x.whole && x.changes.length > 0 && declined.length === x.changes.length ? docToText(x.source, {}, undefined, labelsFor(x.parent.locale)) : docToText(doc, {}, undefined, labelsFor(x.v.locale)),
   };
 }
+const labelsFor = (l: string) => CV_SECTION_LABELS[isCvDocLocale(l) ? l : "en"];
 
 export async function changeReview(accountId: string, versionId: string): Promise<ChangeReview | null> {
   const x = await load(accountId, versionId);

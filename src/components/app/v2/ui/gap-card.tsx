@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils";
  * stores the answer and offers "Gerar de novo com isto". The sentence is saved on blur.
  */
 export type GapValue = { has: boolean | null; where: string };
-export type GapCardLabels = { yes: string; no: string; where: string; wherePlaceholder: string; whereNeeded: string };
+/** `answerName`: the radio group's own short name (QA R2-M2: the question is the group's name, read once). */
+export type GapCardLabels = { yes: string; no: string; where: string; wherePlaceholder: string; whereNeeded: string; answerName: string };
 
 export function GapCard({
   question,
@@ -44,7 +45,7 @@ export function GapCard({
       {why && <p className="v2-meta">{why}</p>}
       <Segmented
         size="sm"
-        ariaLabel={question}
+        ariaLabel={labels.answerName}
         value={value.has === true ? "yes" : value.has === false ? "no" : ("" as "yes")}
         onChange={(v) => {
           const next = { has: v === "yes", where: v === "yes" ? value.where : "" };

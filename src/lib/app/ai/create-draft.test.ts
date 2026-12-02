@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AI_UI_COPY } from "@/lib/app/copy-ai-ui";
 import { validateCvCreate } from "@/lib/app/cv-ai/core";
 import type { CvDoc } from "@/lib/cv/render";
-import { draftAnswers, draftFromPrefill, MONTH_RE, toMonth, type CreateDraft } from "./create-draft";
+import { draftAnswers, draftFromPrefill, formatMonthInput, MONTH_RE, toMonth, type CreateDraft } from "./create-draft";
 
 const EMPTY = { headline: "", summary: "", experience: [], education: [], skills: [], languages: [], certifications: [], links: [] } as unknown as CvDoc;
 const draft: CreateDraft = {
@@ -49,5 +49,21 @@ describe("APP-558 · Criar o meu CV answers", () => {
     expect(a.experiences[0]).toMatchObject({ company: "Loja Azul", title: "Assistente de loja", start: "01/2022", end: "03/2024" });
     expect(a.languages).toEqual([{ name: "Português", level: "nativo" }]);
     expect(a.skills).toEqual(["Excel", "atendimento ao cliente"]);
+  });
+  it("QA R2-I1: digits typed on a phone keypad become MM/AAAA; 3/2021, 03-2021 and 032021 all end as 03/2021", () => {
+    const typed = (keys: string) => [...keys].reduce((v, k) => formatMonthInput(v + k), "");
+    expect(typed("032021")).toBe("03/2021");
+    expect(typed("03")).toBe("03");
+    expect(typed("032")).toBe("03/2");
+    expect(typed("92024")).toBe("09/2024");
+    expect(formatMonthInput("032021", true)).toBe("03/2021");
+    expect(formatMonthInput("3/2021", true)).toBe("03/2021");
+    expect(formatMonthInput("03-2021", true)).toBe("03/2021");
+    expect(formatMonthInput("03.2021", true)).toBe("03/2021");
+    expect(formatMonthInput(" 0 3 2 0 2 1 9 9", true)).toBe("03/2021");
+    expect(MONTH_RE.test(formatMonthInput("3/2021", true))).toBe(true);
+    // Sent normalised, whatever the person typed.
+    const d = { ...draft, exps: [{ ...draft.exps[0]!, start: "3/2022", end: "032024" }] };
+    expect(draftAnswers(d, AI_UI_COPY.pt).experiences[0]).toMatchObject({ start: "03/2022", end: "03/2024" });
   });
 });

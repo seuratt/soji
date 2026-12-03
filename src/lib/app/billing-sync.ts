@@ -68,7 +68,7 @@ export async function syncSubscription(sub: Stripe.Subscription, confirmedChecko
   if (!(await recordSubscriptionState(acc.id, sub as unknown as SubShape, sourceAt))) return true;
   const before = asPlan(acc.plan);
   const end = periodEnd(sub as unknown as Parameters<typeof periodEnd>[0]);
-  const after = planFromSubscription({ status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: end });
+  const after = planFromSubscription({ status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: end, cancel_at: sub.cancel_at });
   const until = end ? new Date(end * 1000) : null;
   // Pro+ (spec 2026-11-18 §10): the tier follows the subscription's price.
   const { plusPriceId } = await import("./plus");
@@ -190,6 +190,12 @@ export async function handleAppInvoice(inv: Stripe.Invoice, paid: boolean, sourc
       if (!paid && inv.attempt_count <= 1) await tell(acc, "failed", null);
     }
     await recordInvoiceState(acc.id, inv as unknown as InvoiceShape, paid, sourceAt);
+    // APP-555 (D4/D5): the group-1 free month, on the first paid invoice only.
+    if (paid && inv.billing_reason === "subscription_create") {
+      const { applyFounderBonus } = await import("./founder-bonus");
+      const bonus = await applyFounderBonus(inv, sub, stripe, acc, sourceAt);
+      if ("applied" in bonus) sub = bonus.sub;
+    }
   }
   // The subscription was just read from Stripe: it is the freshest state there is.
   await syncSubscription(sub, undefined, new Date());

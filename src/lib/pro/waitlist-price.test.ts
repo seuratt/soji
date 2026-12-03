@@ -64,6 +64,12 @@ describe("groupPriceFor", () => {
 });
 
 describe("seats stay counted", () => {
+  it("D1 (APP-555): group 1 past 50 never pushes the count into group 2", async () => {
+    for (let n = 1; n <= 63; n++) rows.push({ ...seat(1), id: `g1-${n}`, email: `g1-${n}@example.test`, wave: 1, seat: n });
+    expect(await seatsGiven()).toBe(50);
+    rows.push({ ...seat(51), id: "g2-1", wave: 2, seat: 1 });
+    expect(await seatsGiven()).toBe(51);
+  });
   it("a forfeited seat is still counted as given (nobody inherits it)", async () => {
     rows.push(seat(1), seat(2, { forfeitedAt: at(0) }));
     expect(await seatsGiven()).toBe(2);

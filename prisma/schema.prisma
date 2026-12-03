@@ -1455,6 +1455,16 @@ model ProWaitlist {
   linkTokenHash String? @unique @db.VarChar(64)
   linkTokenAt DateTime?
   linkAccountId String? @db.VarChar(191)
+  /// APP-555 · who confirmed the seat when it was not the person by e-mail: "admin-bf" = admin merge of pending sign-ups (D2).
+  confirmedBy String? @db.VarChar(16)
+  /// APP-555 · when the group-1 Black Friday free month was applied to the Stripe subscription (once per row).
+  bonusAppliedAt DateTime?
+  /// APP-555 r1 · end of the first paid period when the free month was applied (the free month runs from here); kept to remove the bonus on an early cancel or refund.
+  bonusPaidUntil DateTime?
+  /// APP-555 r1 · the person left the list but keeps the seat because they pay: no more list e-mails.
+  listOptOutAt DateTime?
+  /// APP-555 r2 · the free month was taken back (cancel or refund in the paid first period). bonusAppliedAt stays, so it is never applied again.
+  bonusRemovedAt DateTime?
   createdAt   DateTime  @default(now())
 
   @@unique([wave, seat])
@@ -1681,6 +1691,10 @@ model ProGameState {
   goalHistory    Json?
   /// Day of the last activity (cheap early exit for the bell reminder).
   lastActiveDay  String?  @db.VarChar(10)
+  /// APP-554 phase 2 · the person joined the anonymous leagues (opt-in; leaving sets it back to false).
+  leagueOn       Boolean  @default(false)
+  /// League tier 1..5 (weekly promotion and relegation).
+  leagueTier     Int      @default(1)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
@@ -1702,6 +1716,10 @@ model ProGameEvent {
   quality   Int      @default(0)
   /// ProApplicationEvent id that produced it (undo of that move removes the row)
   src       String?  @db.VarChar(191)
+  /// APP-554 phase 2 F2-I1 · XP this row gives in the league (applications only when opened from the listing or linked to a job)
+  leagueXp  Int      @default(0)
+  /// F2R2 · application opened through the App's apply flow (never uses the 3-a-day manual allowance).
+  viaFlow   Boolean  @default(false)
   createdAt DateTime @default(now())
 
   @@unique([accountId, kind, ref])
@@ -1732,9 +1750,86 @@ model ProGameDaily {
   lowXp     Int      @default(0)
   bonusXp   Int      @default(0)
   rejections Int     @default(0)
+  /// APP-554 phase 2 F2-I1 · league XP of the day (quality XP that counts in the league)
+  leagueXp  Int      @default(0)
   updatedAt DateTime @updatedAt
 
   @@unique([accountId, day])
+}
+
+/// APP-554 phase 2 · anonymous league of one week (Monday, Europe/Lisbon) and one tier: at most 30 members.
+model ProLeague {
+  id        String    @id @default(cuid())
+  /// Monday YYYY-MM-DD (Europe/Lisbon reference week)
+  week      String    @db.VarChar(10)
+  tier      Int
+  closedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([week, tier])
+}
+
+/// APP-554 phase 2 · one person in one weekly league. Only the generated pseudonym and mascot avatar are ever shown.
+/// `xp`, `rank` and `outcome` are frozen when the week closes (later undo or deletion never changes them).
+model ProLeagueMember {
+  id        String    @id @default(cuid())
+  leagueId  String
+  accountId String
+  week      String    @db.VarChar(10)
+  pseudonym String    @db.VarChar(40)
+  avatar    String    @db.VarChar(16)
+  xp        Int?
+  rank      Int?
+  /// up | down | stay | paused
+  outcome   String?   @db.VarChar(8)
+  joinedAt  DateTime  @default(now())
+  /// F2-I2 · left mid-week: still ranked at close with the XP frozen here (`xp`), out of the next week
+  leftAt    DateTime?
+
+  @@unique([accountId, week])
+  @@index([leagueId])
+}
+
+/// APP-554 phase 2 · anonymous comparison snapshot, computed by the weekly job (never in a request). One row per group
+/// (profession/area + level + kind of work); only groups with at least 20 distinct people over the last 90 days are kept.
+model ProPeerStat {
+  id             String   @id @default(cuid())
+  groupKey       String   @unique @db.VarChar(191)
+  people         Int
+  /// Applications per person per week × 10 (one decimal)
+  appsPerWeek10  Int
+  /// One interview in every N applications; null with no interviews in the group
+  interviewEvery Int?
+  computedAt     DateTime
+}
+
+/// APP-554 phase 2 · a person's invite code, plus hashed signals (never raw IP) seen when they used their invite panel.
+model ProReferralCode {
+  accountId String   @id
+  code      String   @unique @db.VarChar(16)
+  /// { ip: string[], device: string[] } HMAC hashes, last 10 each
+  signals   Json?
+  createdAt DateTime @default(now())
+}
+
+/// APP-554 phase 2 · an account created from someone's invite. `accountId` is the person who invited. Pro days are given
+/// when the new account completes its profile, within the monthly limit, never for the same person/IP/device.
+model ProReferral {
+  id         String    @id @default(cuid())
+  accountId  String
+  inviteeId  String    @unique
+  ipHash     String?   @db.VarChar(64)
+  deviceHash String?   @db.VarChar(64)
+  /// PENDING | REWARDED | REJECTED | DEFERRED
+  status     String    @db.VarChar(12)
+  reason     String?   @db.VarChar(40)
+  days       Int?
+  createdAt  DateTime  @default(now())
+  rewardedAt DateTime?
+  /// F2R2 · Stripe trial_end chosen on the first renewal push; every retry sends the same body and idempotency key.
+  renewalTargetAt DateTime?
+
+  @@index([accountId, createdAt])
 }
 
 /// Human review requests (§10 Pro+ monthly, §11 one-off). Done by the owner from the admin.
@@ -2063,3 +2158,33 @@ model TechCrawlState {
   lastRunAt  DateTime?
   lastPassAt DateTime?
 }
+
+/// APP-555 r3 · every change to a SOJI Pro subscription's renewal date (founder free month, invite days). Stripe's trial_end is
+/// always derived from here: end of the paid period + the active extensions of that period, so concurrent writers cannot erase
+/// each other and "already applied" is decided here, not in Stripe metadata.
+model SubscriptionExtension {
+  id             String    @id @default(cuid())
+  subscriptionId String    @db.VarChar(191)
+  accountId      String    @db.VarChar(191)
+  /// BONUS (founder free month, ref = list row id) | INVITE (invite days, ref = ProReferral id)
+  kind           String    @db.VarChar(8)
+  ref            String    @db.VarChar(191)
+  /// End of the paid period this extension follows (the cycle it belongs to).
+  paidEnd        DateTime
+  seconds        Int
+  /// APP-555 r3 round 2 · PENDING: recorded, Stripe call not confirmed yet (it already counts for the date; a retry reuses the
+  /// same idempotency key, derived from this row id). APPLIED: Stripe confirmed.
+  status         String    @default("APPLIED") @db.VarChar(8)
+  appliedAt      DateTime  @default(now())
+  removedAt      DateTime?
+
+  @@unique([kind, ref])
+  @@index([subscriptionId])
+}
+
+/// APP-555 r3 · one row per subscription, locked for the read-compute-write of its renewal date.
+model SubscriptionLock {
+  subscriptionId String   @id @db.VarChar(191)
+  updatedAt      DateTime @updatedAt
+}
+

@@ -1,5 +1,6 @@
 import { appDb } from "@/lib/app/db";
 import { addDays, weekOf } from "./engine";
+import { leagueWeek } from "./phase2";
 
 /**
  * APP-554 · measurement for the admin (App › Overview), counts only, no personal data. M5: a fixed number of queries
@@ -18,6 +19,13 @@ export async function gamificationAdminStats(now = new Date()) {
     appDb().proGameState.findMany({ where: { startedDay: { lte: addDays(today, -28) } }, select: { accountId: true, startedDay: true } }),
   ]);
   const count = (k: string) => byKind.find((x) => x.kind === k)?._count._all ?? 0;
+  // Phase 2: leagues this week, comparison groups shown (k ≥ 20) and invites by status. Fixed number of queries.
+  const [leagueMembers, leagues, peerGroups, referrals] = await Promise.all([
+    appDb().proLeagueMember.count({ where: { week: leagueWeek(now) } }),
+    appDb().proLeague.count({ where: { week: leagueWeek(now) } }),
+    appDb().proPeerStat.count(),
+    appDb().proReferral.groupBy({ by: ["status"], _count: { _all: true } }),
+  ]);
   const confirmedPerWeek = weeks.map((w) => ({ week: w, n: applies.filter((a) => a.kind === "apply" && a.quality === 1 && weekOf(a.day) === w).length }));
   // Active in week 4: one query for every cohort member's active days, then grouped here.
   const days = cohort.length
@@ -34,5 +42,8 @@ export async function gamificationAdminStats(now = new Date()) {
     goalsMet4w: applies.filter((a) => a.kind === "goal_met").length,
     confirmedPerWeek,
     week4: { cohort: cohort.length, active: active4 },
+    leagues: { members: leagueMembers, leagues },
+    peerGroups,
+    referrals: Object.fromEntries(referrals.map((r) => [r.status, r._count._all])) as Record<string, number>,
   };
 }

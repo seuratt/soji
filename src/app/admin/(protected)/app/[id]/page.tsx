@@ -131,6 +131,10 @@ export default async function SubscriberPage({ params, searchParams }: { params:
     account: acc, accessSummary, profile, events, apps, weekly, audit, conversations, conversationCount,
     sourceTicketId, invitation, canManage, canEdit, canCredit, canSupport, canReadBilling, canReadAudit, subscription, proGrant, billing, service, diagnostics, canRequeue, canChangeBilling, subscriptionChanges,
   } = await readSubscriberFile(id, fromSupport ? origin.ticket : undefined);
+  // APP-555 (M5): the founder free month shows as Stripe "trialing"; name it for what it is.
+  const ext = billing ? (await import("@/lib/app/founder-bonus").then((m) => m.extensionInfoFor([{ id, email: acc.email, subscriptionId: billing.subscriptionId, periodEnd: billing.periodEnd }]))).get(id) : undefined;
+  const founderPhase = billing && ext ? (await import("@/lib/app/founder-bonus")).billingPhase({ status: billing.status, ...ext }) : null;
+  const inviteDays = ext?.inviteDays ?? 0;
   const changeKind = typeof origin.change === "string" && (CHANGE_KINDS as readonly string[]).includes(origin.change) ? origin.change as ChangeKind : null;
   const changePreview = canChangeBilling && changeKind ? await previewSubscriptionChange(id, changeKind).catch(() => null) : null;
   const subOutcome = typeof origin.sub === "string" && Object.hasOwn(changeOutcomes, origin.sub) ? changeOutcomes[origin.sub] : undefined;
@@ -218,7 +222,8 @@ export default async function SubscriberPage({ params, searchParams }: { params:
         : "Ainda sem dados do Stripe para esta conta."} action={billing && !billing.confirmed
           ? <StatusPill tone="warning" className={contrast.warning}>Por confirmar</StatusPill> : undefined}>
         {billing?.subscriptionId ? <dl className="grid gap-2">
-          {fact("Estado no Stripe", billing.status ? stripeStatuses[billing.status] ?? billing.status : "—")}
+          {fact("Estado no Stripe", founderPhase === "free" ? "Mês grátis de fundador (0 € este mês)" : founderPhase === "paid" ? "Ativa (mês grátis de fundador a seguir)" : founderPhase === "removed" ? "Ativa (mês grátis de fundador retirado)" : founderPhase === "invite" ? `Dias de convite (+${inviteDays}, 0 € até à renovação)` : billing.status ? stripeStatuses[billing.status] ?? billing.status : "—")}
+          {inviteDays > 0 && fact("Dias de convite", `+${inviteDays} na renovação`)}
           {fact("Periodicidade", billing.cadence ? cadences[billing.cadence] ?? billing.cadence : "—")}
           {fact("Valor", money(billing.amountCents, billing.currency))}
           {fact("Período", `${day(billing.periodStart)} → ${day(billing.periodEnd)}`)}

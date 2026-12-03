@@ -4,13 +4,20 @@ import type { Plan } from "./account";
  * SOJI Pro subscription ↔ account plan (APP-041). Pure: no Stripe client, no database.
  * Stripe statuses: active, trialing, past_due, unpaid, canceled, incomplete, incomplete_expired, paused.
  */
-export type SubLike = { status: string; cancel_at_period_end: boolean; current_period_end: number | null };
+export type SubLike = { status: string; cancel_at_period_end: boolean; current_period_end: number | null; cancel_at?: number | null };
+
+/**
+ * The subscription ends at the end of the current period: either flag form. Stripe can express a scheduled cancel as
+ * `cancel_at` at the period end instead of `cancel_at_period_end` (seen in the sandbox after moving trial_end, APP-555).
+ */
+export const endsAtPeriodEnd = (s: Pick<SubLike, "cancel_at_period_end" | "current_period_end" | "cancel_at">) =>
+  s.cancel_at_period_end || (!!s.cancel_at && (!s.current_period_end || s.cancel_at <= s.current_period_end + 1));
 
 export function planFromSubscription(s: SubLike): Plan {
   switch (s.status) {
     case "active":
     case "trialing":
-      return s.cancel_at_period_end ? "CANCELED_UNTIL_END" : "ACTIVE";
+      return endsAtPeriodEnd(s) ? "CANCELED_UNTIL_END" : "ACTIVE";
     case "past_due":
     case "unpaid":
       return "PAST_DUE";

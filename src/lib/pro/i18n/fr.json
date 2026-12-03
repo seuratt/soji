@@ -22,6 +22,7 @@
   "signIn": "Vous avez déjà un compte ?",
   "signInLink": "Se connecter",
   "seatsFew": "{total} places fondateur à {price}/mois à vie",
+  "group1Closed": "Groupe 1 complet · les places réservées jusqu’au 30/11 sont honorées",
   "assure": "7 jours gratuits au lancement, sans carte · Résiliable à tout moment"
  },
  "why": {
@@ -266,7 +267,7 @@
   "eyebrow": "Prix",
   "title": "Commencez gratuitement.",
   "titleSerif": "Gardez le prix fondateur.",
-  "lead": "Les 50 premiers paient 19 € par mois à vie, tant qu’ils restent abonnés. Les 50 suivants paient 24 €. Ensuite, le prix est de 29 €.",
+  "lead": "Le groupe 1 (toutes les places réservées jusqu’au 30 novembre) paie 19 € par mois à vie, tant qu’il reste abonné. Le groupe 2, 50 places, paie 24 €. Ensuite, le prix est de 29 €.",
   "monthly": "Mensuel",
   "yearly": "Annuel",
   "yearlyNote": "2 mois offerts",
@@ -324,15 +325,15 @@
    },
    {
     "q": "Que veut dire « à vie » ?",
-    "a": "Les 50 premières personnes qui confirment leur e-mail paient 19 € par mois ou 190 € par an tant que leur abonnement reste actif. Si vous résiliez et revenez plus tard, vous payez le prix du moment."
+    "a": "Toute personne ayant réservé sa place jusqu’au 30 novembre est dans le groupe 1 et paie 19 € par mois ou 190 € par an tant que son abonnement reste actif. Si vous résiliez et revenez plus tard, vous payez le prix du moment."
    },
    {
     "q": "Dois-je payer pour rejoindre la liste ?",
     "a": "Non. Vous laissez votre e-mail et le confirmez. Au lancement, vous recevez un lien pour commencer les 7 jours gratuits, puis vous choisissez mensuel ou annuel."
    },
    {
-    "q": "Que se passe-t-il après les 50 places fondateur ?",
-    "a": "Un deuxième groupe de 50 paie 24 € par mois ou 240 € par an, avec la même règle. Ensuite, SOJI Pro coûte 29 € par mois ou 290 € par an."
+    "q": "Que se passe-t-il maintenant que le groupe 1 est complet ?",
+    "a": "Le groupe 2 compte 50 places à 24 € par mois ou 240 € par an, avec la même règle. Ensuite, SOJI Pro coûte 29 € par mois ou 290 € par an."
    },
    {
     "q": "Pourquoi certaines offres apparaissent-elles d’abord dans SOJI Pro ?",
@@ -419,6 +420,7 @@
   "ignore": "Le lien est valable 72 heures. Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail : rien ne se passera.",
   "alreadySubject": "Vous êtes déjà sur la liste SOJI Pro",
   "alreadySeat": "Vous avez déjà la place {seat} sur {total}, à {price} par mois tant que vous restez abonné.",
+  "alreadySeatHonoured": "Vous avez déjà la place {seat} · Groupe 1, à {price} par mois tant que vous restez abonné.",
   "alreadyList": "Vous êtes déjà sur la liste de lancement de SOJI Pro.",
   "alreadyNext": "Nous vous écrirons à l’ouverture de SOJI Pro, avec le lien pour commencer vos 7 jours gratuits."
  },
@@ -429,6 +431,7 @@
   "button": "Confirmer ma place",
   "confirmedTitle": "Votre place est réservée",
   "seat": "Place {seat} sur {total} · {price} par mois tant que vous restez abonné.",
+  "seatHonoured": "Place {seat} · Groupe 1 · {price} par mois tant que vous restez abonné.",
   "list": "Les groupes fondateurs sont complets. Vous êtes sur la liste de lancement au prix normal.",
   "next": "Nous vous écrirons à l’ouverture de SOJI Pro, avec le lien pour commencer vos 7 jours gratuits.",
   "expiredTitle": "Ce lien a expiré",
@@ -437,7 +440,8 @@
   "invalidBody": "Il a peut-être déjà été utilisé ou été copié incomplètement. Laissez à nouveau votre e-mail sur la page SOJI Pro.",
   "back": "Retour à SOJI Pro",
   "leave": "Retirer mon e-mail de la liste",
-  "left": "C’est fait. Votre e-mail a été retiré de la liste SOJI Pro."
+  "left": "C’est fait. Votre e-mail a été retiré de la liste SOJI Pro.",
+  "kept": "C’est fait. Nous ne vous écrirons plus au sujet de la liste ; votre place et votre prix restent."
  },
  "early": {
   "badge": "Accès anticipé · SOJI Pro",

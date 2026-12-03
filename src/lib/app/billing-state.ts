@@ -1,3 +1,4 @@
+import { endsAtPeriodEnd } from "./billing";
 import type { Prisma } from "@prisma/client";
 import { appDb, stripeTransaction, usingAppPostgres } from "./db";
 
@@ -14,7 +15,7 @@ const idOf = (x: Ref) => (typeof x === "string" ? x : (x?.id ?? null));
 const at = (seconds: number | null | undefined) => (seconds ? new Date(seconds * 1000) : null);
 
 export type SubShape = {
-  id: string; status: string; cancel_at_period_end: boolean; canceled_at?: number | null;
+  id: string; status: string; cancel_at_period_end: boolean; canceled_at?: number | null; cancel_at?: number | null;
   current_period_start?: number | null; current_period_end?: number | null;
   items: { data: { current_period_start?: number | null; current_period_end?: number | null;
     price: { id: string; unit_amount: number | null; currency: string; recurring?: { interval: string; interval_count?: number } | null } }[] };
@@ -34,7 +35,7 @@ export function projectSubscription(sub: SubShape) {
     currency: item?.price.currency?.toUpperCase() ?? null,
     periodStart: at(item?.current_period_start ?? sub.current_period_start),
     periodEnd: at(item?.current_period_end ?? sub.current_period_end),
-    cancelAtPeriodEnd: sub.cancel_at_period_end,
+    cancelAtPeriodEnd: endsAtPeriodEnd({ cancel_at_period_end: sub.cancel_at_period_end, cancel_at: sub.cancel_at, current_period_end: item?.current_period_end ?? sub.current_period_end ?? null }),
     canceledAt: at(sub.canceled_at),
   };
 }

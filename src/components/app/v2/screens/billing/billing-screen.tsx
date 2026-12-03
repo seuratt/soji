@@ -43,7 +43,9 @@ export type BillingScreenProps = {
   /** Monthly / yearly prices from Stripe when the subscribe section shows. */
   prices: { month: string | null; year: string | null } | null;
   invoice: { date: string; amount: string; kind: keyof BillingV2Copy["invoice"]["kinds"] } | null;
-  founder: { c: Founder; text: string | null; urgent: boolean; invite: boolean; link: boolean } | null;
+  founder: { c: Founder; text: string | null; urgent: boolean; invite: boolean; link: boolean; bonus?: string | null } | null;
+  /** APP-555 r3: invite days added to the next renewal. */
+  inviteNote?: { title: string; body: string } | null;
   extras: {
     c: Plus;
     plus: boolean;
@@ -181,6 +183,13 @@ export function BillingScreen(p: BillingScreenProps) {
       )}
 
       {p.founder && <FounderSection f={p.founder} title={c.founder.title} />}
+      {p.inviteNote && (
+        <Section title={p.inviteNote.title}>
+          <Panel>
+            <p className="v2-body">{p.inviteNote.body}</p>
+          </Panel>
+        </Section>
+      )}
 
       {p.invoice && (
         <Section title={c.invoice.title}>
@@ -224,6 +233,7 @@ function FounderSection({ f, title }: { f: NonNullable<BillingScreenProps["found
     <Section title={title}>
       <Panel>
         {f.text && <p className={f.urgent ? "v2-label" : "v2-body"}>{f.text}</p>}
+        {f.bonus && <p className="v2-body mt-2">{f.bonus}</p>}
         {f.invite &&
           (sent ? (
             <p className="v2-body mt-2" role="status">

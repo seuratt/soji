@@ -23,6 +23,8 @@ export async function saveAppSettings(fd: FormData) {
     app_trial_emails_enabled: "trialEmailsEnabled",
     job_prep_enabled: "jobPrepEnabled",
     gamification_chest_reward: "gamificationChestReward",
+    gamification_peers: "gamificationPeers",
+    gamification_invites: "gamificationInvites",
   } satisfies Partial<Record<AppSettingKey, string>>;
   await prisma.$transaction(async (tx) => {
     for (const [key, field] of Object.entries(switches)) {
@@ -118,6 +120,33 @@ export async function restoreFounderSeat(fd: FormData) {
   await afterAuditedWrite();
   revalidatePath("/admin/app/pro-list");
   redirect(`/admin/app/pro-list?restore=${result}`);
+}
+
+/**
+ * APP-555 "Juntar pendentes" (D1–D3), step 1: dry run. Lists the unconfirmed founder-list rows by group and flags the e-mails that
+ * look wrong. The MX lookup runs here, and only on a server with FOUNDER_MX_CHECK=1 (productionResolver); nothing on the list changes.
+ */
+export async function previewFounderMerge() {
+  const access = await requireAppAdmin("accounts:manage");
+  const { previewMerge, productionResolver } = await import("@/lib/pro/merge-pending");
+  await previewMerge(access.actor.email, productionResolver());
+  revalidatePath("/admin/app/pro-list");
+  redirect("/admin/app/pro-list?merge=preview#merge");
+}
+
+/** Step 2: applies the dry run the admin saw (clean rows only), audited. Nothing is e-mailed. */
+export async function applyFounderMerge(fd: FormData) {
+  const access = await requireAppAdmin("pilot:admin");
+  const at = fd.get("previewAt");
+  if (typeof at !== "string" || fd.get("confirm") !== "on") redirect("/admin/app/pro-list?merge=confirm_required#merge");
+  const { applyMerge } = await import("@/lib/pro/merge-pending");
+  const result = await applyMerge(at, (tx, summary) =>
+    recordAppAdminAudit(tx, access, { targetId: "pro-waitlist", targetType: "FOUNDER_LIST", action: "FOUNDER_MERGE", field: summary.slice(0, 80), reason: "D2 merge pending sign-ups (owner 01/12)" }),
+  );
+  await afterAuditedWrite();
+  revalidatePath("/admin/app/pro-list");
+  if (result.state === "stale") redirect("/admin/app/pro-list?merge=stale#merge");
+  redirect(`/admin/app/pro-list?merge=applied&g1=${result.group1}&g2=${result.group2}&list=${result.launchList}&skip=${result.skipped}#merge`);
 }
 
 /**

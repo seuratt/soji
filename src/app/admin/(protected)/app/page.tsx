@@ -274,6 +274,20 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
               </span>
               <Switch name="gamificationChestReward" defaultChecked={settings.gamificationChestReward} />
             </label>
+            <label className="flex items-center justify-between gap-4 text-sm">
+              <span>
+                <b>Anonymous comparison (k ≥ 20)</b>
+                <span className="block text-muted-foreground">&quot;People with a profile like yours…&quot; on Progresso. Review the privacy text (legal draft §B) before turning it on.</span>
+              </span>
+              <Switch name="gamificationPeers" defaultChecked={settings.gamificationPeers} />
+            </label>
+            <label className="flex items-center justify-between gap-4 text-sm">
+              <span>
+                <b>Invites with Pro days</b>
+                <span className="block text-muted-foreground">Pro days when an invited account completes its profile (monthly limit, same person/IP/device excluded). Only works with payments on.</span>
+              </span>
+              <Switch name="gamificationInvites" defaultChecked={settings.gamificationInvites} />
+            </label>
             <div className="grid gap-1.5">
               <Label htmlFor="plusCapacity">Pro+ human reviews you can do per month</Label>
               <Input id="plusCapacity" name="plusCapacity" type="number" min={0} max={1000} defaultValue={plusCap} className="max-w-32" />
@@ -373,6 +387,8 @@ async function GamificationStats() {
         <li>Missions completed, last 7 days: {g.missions7} · freezes used: {g.freezes7} · weekly goals met (4 weeks): {g.goalsMet4w}</li>
         <li>Active in week 4: {g.week4.active} of {g.week4.cohort} · active person-days, last 7 days: {g.activeDays7}</li>
         <li>Confirmed applications per week: {g.confirmedPerWeek.map((w) => `${w.week}: ${w.n}`).join(" · ")}</li>
+        <li>Leagues this week: {g.leagues.members} people in {g.leagues.leagues} leagues · comparison groups shown (k ≥ 20): {g.peerGroups}</li>
+        <li>Invites: {Object.entries(g.referrals).map(([k, n]) => `${k.toLowerCase()} ${n}`).join(" · ") || "none yet"}</li>
       </ul>
     </SectionCard>
   );

@@ -138,7 +138,9 @@ describe.skipIf(process.env.SOJI_APP136_TEST !== "1")(`APP-136 offered PRO (${po
     const end = saved.proGrantEndsAt!;
     expect(m.ent.getEntitlement(saved, new Date(end.getTime() - 1)).can("applications", "edit")).toBe(true);
     const after = m.ent.getEntitlement(saved, end);
-    expect([after.granted, after.paid, after.readOnly, after.can("applications", "view"), after.can("applications", "edit")]).toEqual([false, false, true, true, false]);
+    // Since 71d5b98 (Pedro, 25/11) every plan tracks applications (the free plan up to 15 active), so edit stays true after the
+    // offer ends; the cap is applicationRoom(), not this permission.
+    expect([after.granted, after.paid, after.readOnly, after.can("applications", "view"), after.can("applications", "edit")]).toEqual([false, false, true, true, true]);
     expect((await m.seats.occupiedSeats(db(), end, false)).has(a.id)).toBe(false);
   });
 

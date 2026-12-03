@@ -50,10 +50,12 @@ export function viewWhere(view: SubscriptionView, now: Date): Prisma.BillingStat
 }
 
 /** Monthly equivalent of live subscriptions per currency (yearly / 12). Definition shown next to the number. */
-function monthlyEquivalent(rows: { cadence: string | null; amountCents: number | null; currency: string | null; status: string | null }[]) {
+function monthlyEquivalent(rows: { cadence: string | null; amountCents: number | null; currency: string | null; status: string | null; freeMonth?: boolean }[]) {
   const sums = new Map<string, number>();
   for (const r of rows) {
     if (!r.currency || r.amountCents == null || !r.status || !["active", "trialing"].includes(r.status)) continue;
+    // APP-555 (M5): a founder in the free month pays 0 € this month.
+    if (r.freeMonth) continue;
     const monthly = r.cadence === "YEARLY" ? r.amountCents / 12 : r.cadence === "MONTHLY" ? r.amountCents : null;
     if (monthly != null) sums.set(r.currency, (sums.get(r.currency) ?? 0) + monthly);
   }
@@ -71,8 +73,20 @@ export async function readAppSubscriptions(params: SubscriptionsParams) {
     db.billingState.count({ where }),
     db.billingState.findMany({ where, orderBy: [{ syncedAt: "desc" }, { accountId: "asc" }], skip: (filters.page - 1) * PAGE, take: PAGE }),
     Promise.all((Object.keys(subscriptionViews) as SubscriptionView[]).map(async (v) => [v, await db.billingState.count({ where: viewWhere(v, now) })] as const)),
-    db.billingState.findMany({ where: { status: { in: LIVE } }, select: { cadence: true, amountCents: true, currency: true, status: true } }),
+    db.billingState.findMany({ where: { status: { in: LIVE } }, select: { accountId: true, cadence: true, amountCents: true, currency: true, status: true, periodEnd: true, subscriptionId: true } }),
   ]);
+  // APP-555 (M5 / r3): founder free month and invite days from the extension ledger and the founder row only (never from
+  // "trialing" alone), against each subscription's current end.
+  const states = new Map([...live, ...page].map((r) => [r.accountId, r]));
+  const ids = [...states.keys()];
+  const emails = new Map((ids.length ? await db.academyLearner.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } }) : []).map((a) => [a.id, a.email]));
+  const { extensionInfoFor, billingPhase } = await import("@/lib/app/founder-bonus");
+  const info = await extensionInfoFor(ids.filter((id) => emails.has(id)).map((id) => ({ id, email: emails.get(id)!, subscriptionId: states.get(id)?.subscriptionId ?? null, periodEnd: states.get(id)?.periodEnd ?? null })));
+  const phaseOf = (r: { accountId: string; status: string | null }) => {
+    const x = info.get(r.accountId);
+    return x ? billingPhase({ status: r.status, now, ...x }) : null;
+  };
+  const inviteDaysOf = (accountId: string) => info.get(accountId)?.inviteDays ?? 0;
   const accounts = new Map((await db.academyLearner.findMany({
     where: { id: { in: page.map((r) => r.accountId) }, deletedAt: null },
     select: { id: true, name: true, email: true, plan: true, trialEndsAt: true, trialUsedAt: true, currentPeriodEnd: true, cvChecksMonth: true, cvChecksUsed: true, proGrantEndsAt: true, tier: true },
@@ -82,13 +96,14 @@ export async function readAppSubscriptions(params: SubscriptionsParams) {
   return {
     filters, total, pages: Math.max(1, Math.ceil(total / PAGE)),
     counts: Object.fromEntries(counts) as Record<SubscriptionView, number>,
-    monthlyEquivalent: monthlyEquivalent(live),
+    // Free month and running invite days: 0 € this month (r3 decision, see billingPhase).
+    monthlyEquivalent: monthlyEquivalent(live.map((r) => ({ ...r, freeMonth: phaseOf(r) === "free" || phaseOf(r) === "invite" }))),
     canManage,
     rows: page.flatMap((r) => {
       const a = accounts.get(r.accountId);
       if (!a) return [];
       const ent = getEntitlement(a, now);
-      return [{ ...r, account: { id: a.id, name: a.name, email: a.email }, access: { plan: ent.plan, paid: ent.paid, granted: ent.granted, plus: ent.plus } }];
+      return [{ ...r, founderBonus: phaseOf(r), inviteDays: inviteDaysOf(r.accountId), account: { id: a.id, name: a.name, email: a.email }, access: { plan: ent.plan, paid: ent.paid, granted: ent.granted, plus: ent.plus } }];
     }),
   };
 }

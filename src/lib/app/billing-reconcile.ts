@@ -35,7 +35,7 @@ export async function reconcileAppSubscriptions(opts: { resync?: boolean; stripe
       continue;
     }
     if (acc.stripeSubId && acc.stripeSubId !== sub.id) continue; // an older subscription of the same customer
-    const expected = planFromSubscription({ status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: periodEnd(sub as never) });
+    const expected = planFromSubscription({ status: sub.status, cancel_at_period_end: sub.cancel_at_period_end, current_period_end: periodEnd(sub as never), cancel_at: sub.cancel_at });
     const stored = asPlan(acc.plan);
     if (acc.stripeSubId === sub.id && stored !== expected) {
       report.planMismatch.push({ accountId: acc.id, subscriptionId: sub.id, stored, stripe: expected });

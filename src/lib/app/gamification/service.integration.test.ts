@@ -19,7 +19,7 @@ vi.mock("@/lib/app/entitlements-server", () => ({
   currentAccess: async () => ({ account: sw.account, ent: { readOnly: false, granted: false, paid: true, can: () => true } }),
 }));
 
-import { prisma } from "@/lib/prisma";
+import { assertLocalTestBackends, prisma, testAppDb } from "@/test-support/dual-db";
 import { followupEligible, followupQuality, fullWeekRewardEligible, gameConfirmApply, gameOnMove, gameRecord, gameRestoreRows, gameRevoke, gameRevokeApp, gameRevokeBySrc, gameSetGoal, gameView, grantChestReward } from "./service";
 import { ackGameMilestone, claimGameMilestone } from "@/app/actions/app-gamification";
 import { extraPrepCredits } from "@/lib/app/job-prep/service";
@@ -46,7 +46,8 @@ describe.skipIf(!run)("APP-554 gamification (fix 1) in local MySQL", () => {
   beforeAll(() => {
     const u = new URL(process.env.DATABASE_URL ?? "");
     if (!["localhost", "127.0.0.1"].includes(u.hostname)) throw Error("Local MySQL only");
-    vi.stubEnv("APP_DB", "mysql");
+    vi.stubEnv("APP_DB", testAppDb());
+    assertLocalTestBackends();
   });
   afterAll(async () => {
     for (const id of ids) {

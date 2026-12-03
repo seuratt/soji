@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { prisma } from "@/lib/prisma";
+import { assertLocalTestBackends, prisma, testAppDb } from "@/test-support/dual-db";
 
 /**
  * APP-555 r3 · founder free month and invite days both move Stripe's trial_end, through the subscription extension ledger and
@@ -77,7 +77,8 @@ describe.skipIf(!enabled)("Founder free month × invite days (APP-555 r3)", () =
 
   beforeAll(async () => {
     const url = new URL(process.env.DATABASE_URL ?? "");
-    if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/soji_app555_test" || process.env.APP_DB !== "mysql") throw new Error("Use the throwaway local soji_app555_test database");
+    if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/soji_app555_test" || process.env.APP_DB !== testAppDb()) throw new Error("Use the throwaway local soji_app555_test database");
+    assertLocalTestBackends();
     bonus = await import("./founder-bonus");
     game = await import("./gamification/phase2-service");
     ext = await import("./subscription-extensions");
@@ -246,7 +247,8 @@ describe.skipIf(!enabled)("Founder free month × invite days (APP-555 r3)", () =
     await prisma.academyLearner.update({ where: { id: x.acc.id }, data: { stripeSubId: x.f.sub.id } });
     const exported = await exportAccount(x.acc.id);
     expect(exported?.renewalExtensions.map((r) => [r.kind, r.status])).toEqual([["founder_free_month", "APPLIED"], ["invite_days", "APPLIED"]]);
-    expect(await prisma.subscriptionLock.count({ where: { subscriptionId: x.f.sub.id } })).toBe(1);
+    // MySQL keeps a lock row per subscription; PostgreSQL uses a transaction advisory lock (no row).
+    expect(await prisma.subscriptionLock.count({ where: { subscriptionId: x.f.sub.id } })).toBe(testAppDb() === "supabase" ? 0 : 1);
     await deleteAccountData(x.acc.id);
     expect(await prisma.subscriptionExtension.count({ where: { accountId: x.acc.id } })).toBe(0);
     expect(await prisma.subscriptionLock.count({ where: { subscriptionId: x.f.sub.id } })).toBe(0);

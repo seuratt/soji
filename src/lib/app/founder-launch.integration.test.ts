@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import Stripe from "stripe";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { prisma } from "@/lib/prisma";
+import { assertLocalTestBackends, prisma, testAppDb } from "@/test-support/dual-db";
 import { POST as stripeWebhook } from "@/app/api/webhooks/stripe/route";
 import { startCheckout, startTrial } from "@/app/actions/app-billing";
 import { handleAppCheckout, syncSubscription } from "./billing-sync";
@@ -79,7 +79,8 @@ async function cleanFixtures() {
 describe.skipIf(!enabled)("founder launch against local MySQL", () => {
   let local = false;
   beforeAll(() => {
-    vi.stubEnv("APP_DB", "mysql");
+    vi.stubEnv("APP_DB", testAppDb());
+    assertLocalTestBackends();
     const url = new URL(process.env.DATABASE_URL ?? "");
     if (url.protocol !== "mysql:" || !["localhost", "127.0.0.1"].includes(url.hostname) || url.pathname !== "/soji_founder_047_test") {
       throw new Error("Use only the isolated local soji_founder_047_test database");

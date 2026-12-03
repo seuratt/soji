@@ -18,7 +18,7 @@ vi.mock("@/lib/app/entitlements-server", () => {
   return { AppAccessError, requireFeature: async () => ({ account: { id: user.id }, ent: { paid: user.paid } }) };
 });
 
-import { prisma } from "@/lib/prisma";
+import { ensureTestAccounts, prisma } from "@/test-support/dual-db";
 import { moveApplication, removeApplication, restoreApplication, setupHired, undoMove } from "./app-applications";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
@@ -26,6 +26,8 @@ const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
 describe.skipIf(!run)("APP-519 applications in local MySQL", () => {
   const account = `app519-${randomUUID().slice(0, 12)}`;
   const other = `app519-other-${randomUUID().slice(0, 8)}`;
+  // Supabase has foreign keys from App rows to the account (MySQL does not): the throwaway ids need a row there.
+  beforeAll(() => ensureTestAccounts(account, other));
 
   beforeAll(() => {
     const u = new URL(process.env.DATABASE_URL ?? "");

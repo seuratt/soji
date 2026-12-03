@@ -1,4 +1,4 @@
-import { appDb } from "@/lib/app/db";
+import { appDb, usingAppPostgres } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { ADMIN_BF } from "./merge-pending";
 
@@ -38,10 +38,17 @@ export async function releaseIdleAdminSeats(now = new Date(), config?: { on: boo
     take: 1000,
   });
   if (!rows.length) return { released: 0, checked: 0 };
-  const accounts = await appDb().academyLearner.findMany({
-    where: { OR: [{ id: { in: rows.flatMap((r) => (r.accountId ? [r.accountId] : [])) } }, { email: { in: rows.map((r) => r.email) } }] },
-    select: { id: true, email: true, createdAt: true, sessions: { select: { lastSeenAt: true }, orderBy: { lastSeenAt: "desc" }, take: 1 } },
-  });
+  const where = { OR: [{ id: { in: rows.flatMap((r) => (r.accountId ? [r.accountId] : [])) } }, { email: { in: rows.map((r) => r.email) } }] };
+  // APP-540 rehearsal: on Supabase (production since 25/11) sign-ins are AppAuthSession rows (createdAt = signed in); the
+  // MySQL AcademySession relation does not exist there. Same meaning: the account was used after the launch.
+  const accounts: { id: string; email: string; createdAt: Date; sessions: { lastSeenAt: Date }[] }[] = usingAppPostgres()
+    ? (
+        await (appDb() as unknown as { academyLearner: { findMany: (a: unknown) => Promise<{ id: string; email: string; createdAt: Date; appAuthSessions: { createdAt: Date }[] }[]> } }).academyLearner.findMany({
+          where,
+          select: { id: true, email: true, createdAt: true, appAuthSessions: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 } },
+        })
+      ).map((a) => ({ id: a.id, email: a.email, createdAt: a.createdAt, sessions: a.appAuthSessions.map((s) => ({ lastSeenAt: s.createdAt })) }))
+    : await appDb().academyLearner.findMany({ where, select: { id: true, email: true, createdAt: true, sessions: { select: { lastSeenAt: true }, orderBy: { lastSeenAt: "desc" }, take: 1 } } });
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const byEmail = new Map(accounts.map((a) => [a.email.toLowerCase(), a]));
   let released = 0;

@@ -19,7 +19,7 @@ vi.mock("@/lib/app/entitlements-server", () => {
   return { AppAccessError, requireFeature: async () => ({ account: { id: user.id, timezone: user.timezone, financeCurrency: user.financeCurrency } }) };
 });
 
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/test-support/dual-db";
 import { importEntries, markPaid, removeEntry, restoreEntry, undoMarkPaid } from "./app-finance";
 import { accountToday } from "@/lib/app/date-guards";
 import { addDays } from "@/lib/app/calendar";

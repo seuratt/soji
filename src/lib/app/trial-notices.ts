@@ -58,12 +58,10 @@ export function buildTrialEmail(n: DueNotice["kind"], ctx: { locale: string; tim
 
 async function claimNotice(accountId: string, n: DueNotice, now: Date, db: Pick<Prisma.TransactionClient, "trialNotice"> = appDb()) {
   const claimedUntil = new Date(now.getTime() + CLAIM_MS);
-  try {
-    await db.trialNotice.create({ data: { accountId, kind: n.kind, dueAt: n.dueAt, claimedUntil } });
-    return claimedUntil;
-  } catch (error) {
-    if ((error as { code?: string }).code !== "P2002") throw error;
-  }
+  // APP-540 rehearsal: skipDuplicates (ON CONFLICT DO NOTHING / INSERT IGNORE) instead of catching P2002. On PostgreSQL a failed
+  // INSERT aborts the surrounding transaction (25P02), so the catch-and-continue only ever worked on MySQL.
+  const created = await db.trialNotice.createMany({ data: [{ accountId, kind: n.kind, dueAt: n.dueAt, claimedUntil }], skipDuplicates: true });
+  if (created.count) return claimedUntil;
   const resumed = await db.trialNotice.updateMany({
     where: { accountId, kind: n.kind, sentAt: null, skippedAt: null, OR: [{ claimedUntil: null }, { claimedUntil: { lte: now } }] },
     data: { claimedUntil },

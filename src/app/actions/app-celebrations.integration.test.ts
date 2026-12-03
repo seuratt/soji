@@ -15,7 +15,7 @@ vi.mock("@/lib/app/entitlements-server", () => ({
   }),
 }));
 
-import { prisma } from "@/lib/prisma";
+import { assertLocalTestBackends, prisma, testAppDb } from "@/test-support/dual-db";
 import { claimCelebration } from "./app-celebrations";
 import { accountMonth } from "@/lib/app/periods";
 
@@ -27,7 +27,8 @@ describe.skipIf(!run)("APP-535 claimCelebration in local MySQL", () => {
   beforeAll(async () => {
     const u = new URL(process.env.DATABASE_URL ?? "");
     if (!["localhost", "127.0.0.1"].includes(u.hostname)) throw Error("Local MySQL only");
-    vi.stubEnv("APP_DB", "mysql");
+    vi.stubEnv("APP_DB", testAppDb());
+    assertLocalTestBackends();
     const tag = randomUUID().slice(0, 8);
     id = (await prisma.academyLearner.create({ data: { email: `app535-${tag}@example.test`, name: "Ana Teste", timezone: "Europe/Lisbon" } })).id;
     other = (await prisma.academyLearner.create({ data: { email: `app535o-${tag}@example.test`, name: "Other" } })).id;

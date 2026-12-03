@@ -13,7 +13,7 @@ vi.mock("@/lib/app/entitlements-server", () => ({
   currentAccess: async () => ({ account: user.id ? { id: user.id } : null, ent: { can: () => true } }),
 }));
 
-import { prisma } from "@/lib/prisma";
+import { prisma, testAppDb } from "@/test-support/dual-db";
 import { markTip } from "./app-tips";
 import { deleteAccountData, exportAccount } from "@/lib/app/account-data";
 
@@ -24,7 +24,7 @@ describe.skipIf(!run)("APP-536 markTip in local MySQL", () => {
   beforeAll(async () => {
     const u = new URL(process.env.DATABASE_URL ?? "");
     if (!["localhost", "127.0.0.1"].includes(u.hostname)) throw Error("Local MySQL only");
-    vi.stubEnv("APP_DB", "mysql");
+    vi.stubEnv("APP_DB", testAppDb());
     const acc = await prisma.academyLearner.create({ data: { email: `app536-${randomUUID().slice(0, 8)}@example.test`, name: "Tips" } });
     id = acc.id;
     user.id = id;

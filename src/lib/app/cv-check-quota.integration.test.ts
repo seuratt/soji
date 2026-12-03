@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/test-support/dual-db";
 import { monthKey } from "./entitlements";
 import { releaseCvCheck, reserveCvCheck } from "./cv-check-quota";
 

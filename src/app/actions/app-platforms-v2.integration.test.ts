@@ -17,7 +17,7 @@ vi.mock("@/lib/app/entitlements-server", () => {
   return { AppAccessError, requireFeature: async () => ({ account: { id: user.id, timezone: user.timezone, financeCurrency: user.financeCurrency } }) };
 });
 
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/test-support/dual-db";
 import { platformPanelData, removePlatform, removeSession, removeWork, restorePlatform, restoreSession, restoreWork, setPlatformStage } from "./app-platforms-v2";
 import { countExistingSessions, importSessions } from "./app-platforms";
 import { accountToday } from "@/lib/app/date-guards";

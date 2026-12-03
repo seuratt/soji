@@ -14,13 +14,15 @@ vi.mock("@/lib/app/entitlements-server", () => ({
   currentAccess: async () => ({ account: { id: user.id, onboardingStep: 2 }, ent: { can: () => user.paid } }),
 }));
 
-import { prisma } from "@/lib/prisma";
+import { ensureTestAccounts, prisma } from "@/test-support/dual-db";
 import { saveProfileSection } from "./app-profile";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
 
 describe.skipIf(!run)("APP-533 partial profile saves in local MySQL", () => {
   const account = `app533-${randomUUID().slice(0, 12)}`;
+  // Supabase has foreign keys from App rows to the account (MySQL does not): the throwaway ids need a row there.
+  beforeAll(() => ensureTestAccounts(account));
 
   beforeAll(() => {
     const u = new URL(process.env.DATABASE_URL ?? "");

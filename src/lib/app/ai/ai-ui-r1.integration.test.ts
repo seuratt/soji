@@ -19,7 +19,7 @@ vi.mock("@/lib/app/settings", async (orig) => {
   return { ...real, getAppSettings: async () => ({ ...real.parseAppSettings(() => undefined), jobPrepEnabled: true, cvAiEnabled: true, aiMonthlyCapEur: 0 }) };
 });
 vi.mock("@/lib/app/entitlements-server", async () => {
-  const { prisma } = await import("@/lib/prisma");
+  const { prisma } = await import("@/test-support/dual-db");
   return {
     currentAccess: async () => {
       const account = await prisma.academyLearner.findUnique({ where: { id: who.id } });
@@ -28,7 +28,7 @@ vi.mock("@/lib/app/entitlements-server", async () => {
   };
 });
 
-import { prisma } from "@/lib/prisma";
+import { assertLocalTestBackends, prisma, testAppDb } from "@/test-support/dual-db";
 import { prepareForJob } from "@/app/actions/app-job-prep";
 import { confirmPrepFlag, jobPrepFor, requestJobPrep, saveGapAnswers, storeJobPrepResult } from "@/lib/app/job-prep/service";
 import { createRequest, failRequest } from "@/lib/app/cv-ai/service";
@@ -63,7 +63,8 @@ describe.skipIf(!run)("APP-557/558 fix round 1 in local MySQL", () => {
   beforeAll(async () => {
     const u = new URL(process.env.DATABASE_URL ?? "");
     if (!["localhost", "127.0.0.1"].includes(u.hostname)) throw Error("Local MySQL only");
-    vi.stubEnv("APP_DB", "mysql");
+    vi.stubEnv("APP_DB", testAppDb());
+    assertLocalTestBackends();
     jobSlug = (await prisma.job.findFirst({ where: { active: true }, select: { slug: true } }))?.slug ?? "";
   });
   afterAll(async () => {

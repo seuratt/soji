@@ -20,7 +20,7 @@ vi.mock("@/lib/app/settings", async (orig) => {
   return { ...real, getAppSettings: async () => ({ ...real.parseAppSettings(() => undefined), gamification: "on", gamificationPeers: true, gamificationInvites: true, billingEnabled: true }) };
 });
 
-import { prisma } from "@/lib/prisma";
+import { assertLocalTestBackends, prisma, testAppDb } from "@/test-support/dual-db";
 import { clearInviteCookie, computePeerStats, ensureInviteCode, inviteCodeFromCookie, joinLeague, leagueView, leaveLeague, peerView, processReferral, processReferrals, recordReferralSignup, runLeagueWeek, weeklySummaryForEmail, type StripeSubs } from "./phase2-service";
 import { gameOnMove, gameSetPause } from "./service";
 import { addDays, dayIn, LEAGUE_APPLIES_PER_DAY, MANUAL_APPLIES_PER_DAY } from "./engine";
@@ -41,7 +41,8 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
   beforeAll(() => {
     const u = new URL(process.env.DATABASE_URL ?? "");
     if (!["localhost", "127.0.0.1"].includes(u.hostname)) throw Error("Local MySQL only");
-    vi.stubEnv("APP_DB", "mysql");
+    vi.stubEnv("APP_DB", testAppDb());
+    assertLocalTestBackends();
   });
   afterAll(async () => {
     const leagues = await prisma.proLeagueMember.findMany({ where: { accountId: { in: ids } }, select: { leagueId: true } });

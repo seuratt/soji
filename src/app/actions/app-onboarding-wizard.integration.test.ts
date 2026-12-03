@@ -15,13 +15,13 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/app/entitlements-server", () => ({
   currentAccess: async () => {
     if (!user.id) return { account: null, ent: { can: () => false } };
-    const { prisma } = await import("@/lib/prisma");
+    const { prisma } = await import("@/test-support/dual-db");
     const account = await prisma.academyLearner.findUnique({ where: { id: user.id } });
     return { account, ent: { can: () => user.paid, paid: user.paid } };
   },
 }));
 
-import { prisma } from "@/lib/prisma";
+import { prisma, testAppDb } from "@/test-support/dual-db";
 import { saveWizardAnswers, setWizardProgress, wizardResult } from "./app-onboarding";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
 import { allJobsForAccount, clearWorldFitPages, moreWorldFits, WORLD_FIT_PAGE } from "@/lib/app/jobs-feed";
@@ -35,7 +35,7 @@ describe.skipIf(!run)("APP-544 wizard in local MySQL", () => {
   beforeAll(async () => {
     const u = new URL(process.env.DATABASE_URL ?? "");
     if (!["localhost", "127.0.0.1"].includes(u.hostname)) throw Error("Local MySQL only");
-    vi.stubEnv("APP_DB", "mysql");
+    vi.stubEnv("APP_DB", testAppDb());
     const acc = await prisma.academyLearner.create({ data: { email: `app544-${randomUUID().slice(0, 8)}@example.test`, name: "Wizard" } });
     id = acc.id;
     user.id = id;

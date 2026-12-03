@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { prisma } from "@/lib/prisma";
+import { assertLocalTestBackends, prisma, testAppDb } from "@/test-support/dual-db";
 
 /**
  * APP-555 founders launch against a throwaway local MySQL (real named lock, real unique (wave, seat)):
@@ -41,9 +41,10 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
 
   beforeAll(async () => {
     const url = new URL(process.env.DATABASE_URL ?? "");
-    if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/soji_app555_test" || process.env.APP_DB !== "mysql") {
+    if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/soji_app555_test" || process.env.APP_DB !== testAppDb()) {
       throw new Error("Use the throwaway local soji_app555_test database");
     }
+    assertLocalTestBackends();
     w = await import("./waitlist");
     merge = await import("./merge-pending");
     idle = await import("./idle-seats");
@@ -136,6 +137,8 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
     expect(await seat("m-late")).toMatchObject({ wave: 2, seat: 2, confirmedBy: "admin-bf" });
     expect((await prisma.proWaitlist.findFirstOrThrow({ where: { email: { startsWith: `app555-typo-${run}` } } })).confirmedAt).toBeNull();
     expect((await prisma.proWaitlist.findFirstOrThrow({ where: { email: { startsWith: `app555-nomx-${run}` } } })).confirmedAt).toBeNull();
+    // On Supabase the audit row commits in AdminAuditOutbox with the write and is copied to MySQL by the flush (as in production).
+    await audit.flushAdminAuditOutbox();
     const log = await prisma.adminAccessLog.findFirstOrThrow({ where: { accountId: "pro-waitlist", action: "FOUNDER_MERGE" } });
     expect(log.field).toBe("admin-bf g1=2 g2=1 list=0 skip=4");
     // The preview is consumed: confirming it again changes nothing.
@@ -177,7 +180,8 @@ describe.skipIf(!enabled)("Founders launch (APP-555) · MySQL", () => {
     expect(await idle.releaseIdleAdminSeats(day31, { on: false, launchAt })).toBeNull();
     expect(await idle.releaseIdleAdminSeats(new Date(launchAt.getTime() + 29 * 86_400_000), { on: true, launchAt })).toBeNull();
     const acc = await prisma.academyLearner.create({ data: { email: email("m-ok1"), name: "x", src: "app", createdAt: new Date("2026-12-01") } });
-    await prisma.academySession.create({ data: { learnerId: acc.id, tokenHash: `s${run}`.padEnd(64, "e"), lastSeenAt: new Date("2026-12-20") } });
+    if (testAppDb() === "supabase") await (prisma as unknown as { appAuthSession: { create: (a: unknown) => Promise<unknown> } }).appAuthSession.create({ data: { id: randomUUID(), accountId: acc.id, createdAt: new Date("2026-12-20") } });
+    else await prisma.academySession.create({ data: { learnerId: acc.id, tokenHash: `s${run}`.padEnd(64, "e"), lastSeenAt: new Date("2026-12-20") } });
     const out = await idle.releaseIdleAdminSeats(day31, { on: true, launchAt });
     expect(out).toEqual({ released: 1, checked: 2 });
     expect((await seat("m-ok1")).forfeitedAt).toBeNull();

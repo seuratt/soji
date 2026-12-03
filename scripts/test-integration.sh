@@ -72,6 +72,30 @@ if [ "${SKIP_POSTGRES:-0}" != 1 ]; then
     src/lib/admin/module-diagnostics.integration.test.ts src/lib/admin/incidents.integration.test.ts \
     src/lib/app-segments.integration.test.ts src/lib/app/subscription-changes.integration.test.ts 2>&1) || fail=1
   printf '%s\n' "$out" | grep -E 'Tests |FAIL|×' || true
+  # APP-540: the App suites written for MySQL, run on the production backend (App models on local Supabase, site models on
+  # local MySQL) through src/test-support/dual-db.ts. Each group on a fresh local Supabase (some suites read shared queues).
+  pg_dual() { # mysql_db flag files...
+    db=$1; flag=$2; shift 2
+    supabase db reset >/dev/null 2>&1
+    ./node_modules/.bin/prisma migrate deploy --schema prisma/supabase/schema.prisma >/dev/null 2>&1
+    docker exec -i supabase_db_soji-local psql -U postgres -q < scripts/local-supabase-seed.sql
+    $MYSQL -e "DROP DATABASE IF EXISTS \`$db\`; CREATE DATABASE \`$db\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+    DATABASE_URL="mysql://root@127.0.0.1:$PORT/$db" ./node_modules/.bin/prisma db push --skip-generate >/dev/null 2>&1
+    echo "== PostgreSQL · $flag ($db)"
+    out=$(env APP_DB=supabase SOJI_TEST_APP_DB=supabase "$flag=1" DATABASE_URL="mysql://root@127.0.0.1:$PORT/$db" \
+      WORLD_DATABASE_URL="${SOJI_TEST_WORLD_URL:-mysql://root@127.0.0.1:$PORT/soji_world}" ./node_modules/.bin/vitest run --no-file-parallelism "$@" 2>&1) || fail=1
+    printf '%s\n' "$out" | grep -E 'Tests |FAIL|×' || true
+  }
+  pg_dual soji_founder_047_test SOJI_FOUNDER_MYSQL_TEST src/lib/app/founder-launch.integration.test.ts src/lib/app/account-export.integration.test.ts
+  pg_dual soji_app555_test SOJI_APP555_MYSQL_TEST src/lib/pro/founders-launch.integration.test.ts src/lib/app/founder-invite.integration.test.ts
+  pg_dual soji_pg_apps SOJI_APPS_MYSQL_TEST src/lib/app/gamification/service.integration.test.ts src/lib/app/gamification/phase2.integration.test.ts \
+    src/app/actions/app-celebrations.integration.test.ts src/lib/app/ai/ai-ui.integration.test.ts src/lib/app/ai/ai-ui-r1.integration.test.ts \
+    src/lib/app/ai/worker-routes.integration.test.ts src/app/actions/app-applications-panel.integration.test.ts \
+    src/app/actions/app-applications.integration.test.ts src/app/actions/app-cv.integration.test.ts src/app/actions/app-finance.integration.test.ts \
+    src/app/actions/app-platforms-v2.integration.test.ts src/app/actions/app-profile-onboarding.integration.test.ts \
+    src/app/actions/app-statements-vault.integration.test.ts src/app/actions/app-tips.integration.test.ts src/lib/app/cv-check-quota.integration.test.ts
+  # The wizard compares against the local world copy (soji_world, read only); SOJI_TEST_WORLD_URL points elsewhere if needed.
+  pg_dual soji_pg_wizard SOJI_APPS_MYSQL_TEST src/app/actions/app-onboarding-wizard.integration.test.ts
   # Cutover rehearsal (option B): empty Supabase, MySQL source with fixtures, copy, verify, first login.
   echo "== Cutover rehearsal (MySQL soji_migration_source -> fresh local Supabase)"
   supabase db reset >/dev/null 2>&1

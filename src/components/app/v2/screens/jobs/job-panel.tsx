@@ -663,6 +663,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
           sourceLabels={CV_V2_COPY[l].source}
           cvBase={cvBase}
           profileHref={appPath(l, "/profile")}
+          cvStartHref={{ upload: `${appPath(l, "/profile")}?cv-start=upload#cvs`, create: `${appPath(l, "/profile")}?cv-start=create#cvs` }}
           onUpgrade={() => {
             setApplyOpen(false);
             if (trialAvailable) setTrialOpen(true);

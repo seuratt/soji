@@ -10,8 +10,8 @@ export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
 /** New App identities: registration, social sign-up, trial, waitlist and invitations for people without App access. */
 export const APP_ADMISSIONS_KEY = "app_admissions_open";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "gamification_invites";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "gamification_invites"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "gamification_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "gamification_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -74,7 +74,44 @@ export type AppSettings = {
   gamificationPeers: boolean;
   /** APP-554 phase 2 · Pro days for invites. Off by default; only works while billing is on. */
   gamificationInvites: boolean;
+  /** APP-559 · e-mail the owner the first time the AI spend of one Lisbon day passes this many euros (0 = never). */
+  aiDailyAlertEur: number;
+  /**
+   * APP-559 · monthly AI spend cap in euros (Lisbon calendar month). Reached: the worker's claim returns nothing and new
+   * requests are refused with an honest message, without using anyone's allowance. 0 = no cap.
+   */
+  aiMonthlyCapEur: number;
+  /**
+   * APP-559 I3 · who runs job preparations. "worker" (default): only the agent API (the VPS worker, or the routine) claims
+   * them; the in-app executor never runs, even with a key on the host. "app": only the in-app executor (ANTHROPIC_API_KEY on
+   * the web host) runs them and the claim endpoint returns nothing for job preparations. Never both. CV AI requests have no
+   * in-app executor: they always go through the claim endpoint. The monthly cap and the cost record apply to both modes.
+   */
+  aiExecutor: AiExecutor;
+  /**
+   * APP-556 round 7 (R7-I4) · "soft" (default since APP-557 shows names to confirm): accepted and returned in `flags` for
+   * the person to confirm. "hard": an unknown organisation after a preposition
+   * is rejected like any invented employer.
+   */
+  aiSoftFlagsMode: SoftFlagsMode;
 };
+
+export type SoftFlagsMode = "hard" | "soft";
+/** APP-557/558 · the review shows names to confirm (FlagNote), so "soft" is the default now; "hard" only when set. */
+export const parseSoftFlagsMode = (raw: string | undefined): SoftFlagsMode => (raw?.trim() === "hard" ? "hard" : "soft");
+
+export type AiExecutor = "worker" | "app";
+export const parseAiExecutor = (raw: string | undefined): AiExecutor => (raw?.trim() === "app" ? "app" : "worker");
+
+export const DEFAULT_AI_DAILY_ALERT_EUR = 10;
+export const DEFAULT_AI_MONTHLY_CAP_EUR = 100;
+/** A euro amount from an AppSetting: 0–100 000, two decimals; anything else → the default. */
+export function parseEuros(raw: string | undefined, fallback: number): number {
+  const v = raw?.trim().replace(",", ".");
+  if (!v) return fallback;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 && n <= 100_000 ? Math.round(n * 100) / 100 : fallback;
+}
 
 export type UiV2Mode = "off" | "preview" | "on";
 
@@ -115,6 +152,10 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     gamificationChestReward: get("gamification_chest_reward") === "true",
     gamificationPeers: get("gamification_peers") === "true",
     gamificationInvites: get("gamification_invites") === "true",
+    aiDailyAlertEur: parseEuros(get("ai_daily_alert_eur"), DEFAULT_AI_DAILY_ALERT_EUR),
+    aiMonthlyCapEur: parseEuros(get("ai_monthly_cap_eur"), DEFAULT_AI_MONTHLY_CAP_EUR),
+    aiExecutor: parseAiExecutor(get("ai_executor")),
+    aiSoftFlagsMode: parseSoftFlagsMode(get("ai_soft_flags_mode")),
   };
 }
 

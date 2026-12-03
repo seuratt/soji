@@ -131,7 +131,7 @@
    "body": "Wähle eine Stelle, und SOJI bereitet Lebenslauf und Nachricht vor. Es darf umformulieren und umsortieren; es darf keine Arbeitgeber, Jobtitel oder Daten ändern und keine Fähigkeiten hinzufügen, die du nicht hast. Du prüfst alles, bevor du dich bewirbst.",
    "points": [
     "Lebenslauf und Nachricht für bis zu 10 Stellen pro Woche, nach deiner Wahl.",
-    "3 KI-Prüfungen pro Woche, Lebenslauf-Versionen in 6 Sprachen",
+    "KI-Prüfung des Lebenslaufs, Versionen in 6 Sprachen",
     "Gesperrte Fakten: Arbeitgeber, Titel, Daten, Ausbildung"
    ]
   },
@@ -200,7 +200,7 @@
    {
     "label": "KI-Prüfung des Lebenslaufs",
     "free": false,
-    "pro": "3 pro Woche"
+    "pro": "In den 10 KI-Nutzungen pro Woche"
    },
    {
     "label": "Vollständiges Berufsprofil",
@@ -293,8 +293,8 @@
   "proPoints": [
    "Alles aus Kostenlos",
    "Bewerbungs-Board mit Erinnerungen",
-   "Lebenslauf und Nachricht mit KI für die Stellen vorbereitet, die du wählst · 10 pro Woche",
-   "3 KI-Prüfungen des Lebenslaufs pro Woche",
+   "Lebenslauf und Nachricht mit KI für die Stellen vorbereitet, die du wählst · 10 KI-Nutzungen pro Woche, geteilt mit der Lebenslaufprüfung",
+   "KI-Prüfung des Lebenslaufs, aus denselben 10 pro Woche",
    "Finanz- und Projektverwaltung",
    "Erinnerungen und Kalender",
    "SOJI Academy mit Zertifikat"
@@ -379,7 +379,7 @@
   "eyebrow": "Neu · SOJI Pro",
   "title": "Ihre Jobsuche,",
   "titleSerif": "für Sie organisiert.",
-  "body": "Verfolge Bewerbungen, erhalte jede Woche die 10 Stellen, die am besten zu dir passen, bereite Lebenslauf und Nachricht für jede vor und vergleiche deine Einnahmen pro Projekt. Im bezahlten Plan sind drei KI-Lebenslaufprüfungen pro Woche enthalten.",
+  "body": "Verfolge Bewerbungen, erhalte jede Woche die 10 Stellen, die am besten zu dir passen, bereite Lebenslauf und Nachricht für jede vor und vergleiche deine Einnahmen pro Projekt. Im bezahlten Plan sind 10 KI-Nutzungen pro Woche enthalten, für Stellenvorbereitungen und Lebenslaufprüfungen.",
   "points": [
    "Bewerbungen mit Erinnerungen",
    "Eine vorbereitete Bewerbung für jede Stelle, die du wählst",

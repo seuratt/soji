@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { cvAiBlock, cvDisplayLabel, nextCopyLabel, type AiState } from "./cv-rows";
 import { CV_V2_COPY, removeConsequence } from "./copy-cv-v2";
 
-const ai = (o: Partial<AiState> = {}): AiState => ({ visible: true, enabled: true, can: true, trialBlocked: false, quotaLeft: 3, consented: true, ...o });
+const ai = (o: Partial<AiState> = {}): AiState => ({ visible: true, enabled: true, can: true, trialBlocked: false, quotaLeft: 3, quotaLimit: 10, consented: true, ...o });
 const v = (o: { reviewable?: boolean; ai?: { status: "QUEUED" | "CLAIMED" | "FAILED"; kind: "REVIEW" | "LANGUAGE" } | null } = {}) => ({ reviewable: true, ai: null, ...o });
 
 describe("cvAiBlock (APP-530: AI actions explain why instead of being greyed out)", () => {

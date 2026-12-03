@@ -107,8 +107,9 @@ export function getEntitlement(a: AccountLike | null, now: Date): Entitlement {
         // Reminders and calendar (spec 2026-11-12; owner 2026-11-12: open in the free week too). A downgraded account reads its list.
         return mode === "view" ? paid || readOnly : paid;
       case "cvAi":
-        // Fully paid only (spec CV IA §4.1): ACTIVE, PAST_DUE, CANCELED_UNTIL_END. TRIAL sees the buttons switched off; FREE does not get it.
-        return mode === "view" ? paid : paid && !trial;
+        // Lead decision 7 (APP-557/558, 02/12): the free week's one AI preparation may be spent on any AI kind, improve and
+        // translate included; the one pool (APP-559) is the limit. FREE does not get it.
+        return paid;
       case "applications":
         // Pedro 2026-11-25 (audit): every plan tracks applications; the free plan up to 15 active (applicationRoom).
         return true;
@@ -120,7 +121,7 @@ export function getEntitlement(a: AccountLike | null, now: Date): Entitlement {
   };
 
   return {
-    plan, paid, readOnly, trialLimited: trial, aiTrialBlocked: trial, cvChecksLeft,
+    plan, paid, readOnly, trialLimited: trial, aiTrialBlocked: false, cvChecksLeft,
     plus: STRIPE_PAID.has(plan) && a?.tier === "PRO_PLUS", granted, grantEndsAt: granted ? a!.proGrantEndsAt! : null, can,
   };
 }

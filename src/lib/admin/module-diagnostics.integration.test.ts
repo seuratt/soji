@@ -66,7 +66,7 @@ describe.skipIf(process.env.SOJI_APP143_TEST !== "1")(`APP-143 module diagnostic
     expect(byId.get(failed.id)).toMatchObject({ status: "FAILED", late: true, error: "runner crashed for [email]", noticeSent: false });
     expect(byId.get(stuck.id)).toMatchObject({ stuck: true, late: true });
     expect(byId.get(delivered.id)).toMatchObject({ late: false, items: 1, noticeSent: true });
-    expect(d.cvAi).toMatchObject({ quota: 3, usedThisWeek: 1 });
+    expect(d.cvAi).toMatchObject({ quota: 10, pool: true });
     expect(d.interviews.rows[0]).toMatchObject({ status: "FAILED", error: "model timeout" });
     const json = JSON.stringify(d);
     for (const secret of ["Private CV text", "Private answer", "Private title", "secret-job", "person@example.test"]) expect(json).not.toContain(secret);

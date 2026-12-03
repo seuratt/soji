@@ -3307,3 +3307,26 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-summary { display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-radius: var(--v2-r-lg); background: var(--v2-brand-soft); }
 .soji-app[data-ui="v2"] .v2-summary-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-summary-icon { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -2px; color: var(--v2-brand-text); }
+/* APP-557/558 · AI UI: change list (accept/decline), gap cards, cost confirmation, create-CV steps. */
+.soji-app[data-ui="v2"] .v2-ai-change { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--v2-border); border-radius: var(--v2-r-md); background: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-ai-change[data-declined] { background: var(--v2-surface-2); }
+.soji-app[data-ui="v2"] .v2-ai-change-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-ai-change-body { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 640px) { .soji-app[data-ui="v2"] .v2-ai-change-body { grid-template-columns: 1fr 1fr; } }
+.soji-app[data-ui="v2"] .v2-ai-change-body > div { min-width: 0; overflow-wrap: anywhere; }
+.soji-app[data-ui="v2"] .v2-ai-change-lines { display: flex; flex-direction: column; gap: 4px; padding-left: 18px; list-style: disc; }
+.soji-app[data-ui="v2"] .v2-gap-card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; border: 1px solid var(--v2-border); border-radius: var(--v2-r-md); background: var(--v2-surface); }
+.soji-app[data-ui="v2"] .v2-gap-card .v2-field { align-self: stretch; }
+.soji-app[data-ui="v2"] .v2-ai-cost { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--v2-border-strong, var(--v2-border)); border-radius: var(--v2-r-md); background: var(--v2-brand-soft); outline: none; }
+.soji-app[data-ui="v2"] .v2-ai-cost:focus-visible { box-shadow: 0 0 0 2px var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-ai-block { display: flex; flex-direction: column; gap: 12px; }
+.soji-app[data-ui="v2"] .v2-ai-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.soji-app[data-ui="v2"] .v2-ai-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 64px; padding: 14px 16px; text-align: left; color: var(--v2-fg); background: var(--v2-surface); border: 1px solid var(--v2-border-strong); border-radius: var(--v2-r-md); cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease; }
+.soji-app[data-ui="v2"] .v2-ai-choice:hover { background: var(--v2-layer-hover, var(--v2-surface-2)); }
+.soji-app[data-ui="v2"] .v2-ai-choice:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 2px; }
+.soji-app[data-ui="v2"] .v2-ai-choice svg { width: 18px; height: 18px; color: var(--v2-brand-text); }
+/* APP-557/558 · names to confirm: marked with background + dashed underline + icon (never colour alone). */
+.soji-app[data-ui="v2"] .v2-flag-mark { display: inline; padding: 0 2px; color: inherit; background: var(--v2-warn-soft); border-radius: 3px; text-decoration: underline dashed var(--v2-warn); text-underline-offset: 3px; }
+.soji-app[data-ui="v2"] .v2-flag-icon { display: inline-block; width: 13px; height: 13px; margin-right: 2px; vertical-align: -2px; color: var(--v2-warn); }
+.soji-app[data-ui="v2"] .v2-flag-note { display: flex; flex-direction: column; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-flag-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px dashed var(--v2-warn); border-radius: var(--v2-r-md); background: var(--v2-surface); }

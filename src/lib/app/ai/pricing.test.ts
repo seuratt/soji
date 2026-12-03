@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { costMicroUsd, eurPerUsd, microUsdToEur, priceFor } from "./pricing";
+
+describe("AI prices (APP-559)", () => {
+  it("Opus 5.5 and Sonnet 5.5 list prices, cache write at 1.25× input", () => {
+    expect(priceFor("claude-opus-5-5", {})).toEqual({ input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 });
+    expect(priceFor("claude-sonnet-5-5", {})).toEqual({ input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 });
+  });
+  it("one Opus call: 1 000 uncached in, 2 000 out, 3 000 cache read, 4 000 cache write", () => {
+    // 1000×4 + 2000×20 + 3000×0.2 + 4000×5 = 4000 + 40000 + 600 + 20000 µ$
+    expect(costMicroUsd({ model: "claude-opus-5-5", inputTokens: 1000, outputTokens: 2000, cacheReadTokens: 3000, cacheWriteTokens: 4000 }, {})).toBe(64_600);
+  });
+  it("unknown models are priced high (never under-counted); prices can be overridden by env", () => {
+    expect(priceFor("claude-x", {}).output).toBe(25);
+    expect(priceFor("claude-sonnet-5-5", { AI_PRICE_CLAUDE_SONNET_5_5_CACHE_WRITE: "4" }).cacheWrite).toBe(4);
+    expect(priceFor("claude-sonnet-5-5", { AI_PRICE_CLAUDE_SONNET_5_5_OUTPUT: "-1" }).output).toBe(10);
+  });
+  it("euros: default rate, env override, nonsense ignored", () => {
+    expect(eurPerUsd({})).toBe(0.92);
+    expect(eurPerUsd({ AI_EUR_PER_USD: "0.9" })).toBe(0.9);
+    expect(eurPerUsd({ AI_EUR_PER_USD: "abc" })).toBe(0.92);
+    expect(microUsdToEur(1_000_000, {})).toBeCloseTo(0.92);
+  });
+});

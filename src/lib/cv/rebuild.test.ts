@@ -267,7 +267,7 @@ describe("pricing", () => {
 describe("redaction for the runner", () => {
   it("keeps date ranges and removes contact details", async () => {
     const { redactForAgent } = await import("./redact");
-    const out = redactForAgent("Sam Lee\nsam@example.com | +1 555 010 9999\nMarketing Associate\n2019 - 2024\nRua das Flores 123, Lisboa");
+    const out = redactForAgent("Sam Lee\nsam@example.com | +1 555 010 9999\nMarketing Associate\n2019 - 2024\nRua das Flores 123, 1200-195 Lisboa");
     expect(out).toContain("2019 - 2024");
     expect(out).not.toContain("sam@example.com");
     expect(out).not.toContain("555");

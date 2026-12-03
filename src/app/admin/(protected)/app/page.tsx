@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { getAppSettings, readRetiredUiSwitch } from "@/lib/app/settings";
+import { aiSpend } from "@/lib/app/ai/cost";
+import { AI_PRICES, eurPerUsd } from "@/lib/app/ai/pricing";
 import { appAdminStats } from "@/lib/app/admin-stats";
 import { gamificationAdminStats } from "@/lib/app/gamification/admin-stats";
 import { saveAppSettings, setAppMaintenance } from "../../app-actions";
@@ -191,7 +193,7 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
             <label className="flex items-center justify-between gap-4 text-sm">
               <span>
                 <b>AI preparation per role (CV + message)</b>
-                <span className="block text-muted-foreground">Off: the job panel hides the button and no request runs. Needs ANTHROPIC_API_KEY on the host and the privacy text naming Anthropic. Pro 10/week, trial 2.</span>
+                <span className="block text-muted-foreground">Off: the job panel hides the button and no request runs. Needs the AI worker running (or, in Needs ANTHROPIC_API_KEY on the host and the privacy text naming Anthropic. Pro 10/week, trial 1, shared with CV AI.quot;appNeeds ANTHROPIC_API_KEY on the host and the privacy text naming Anthropic. Pro 10/week, trial 1, shared with CV AI.quot; mode below, ANTHROPIC_API_KEY on this host) and the privacy text naming Anthropic. Pro 10/week, trial 1, shared with CV AI.</span>
               </span>
               <Switch name="jobPrepEnabled" defaultChecked={settings.jobPrepEnabled} />
             </label>
@@ -290,12 +292,36 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
               <Label htmlFor="plusCapacity">Pro+ human reviews you can do per month</Label>
               <Input id="plusCapacity" name="plusCapacity" type="number" min={0} max={1000} defaultValue={plusCap} className="max-w-32" />
             </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="aiDailyAlertEur">AI spend: e-mail me when one day passes (€, 0 = never)</Label>
+              <Input id="aiDailyAlertEur" name="aiDailyAlertEur" inputMode="decimal" defaultValue={String(settings.aiDailyAlertEur)} className="max-w-32" />
+              <Label htmlFor="aiMonthlyCapEur" className="mt-2">AI spend: monthly cap (€, 0 = no cap)</Label>
+              <Input id="aiMonthlyCapEur" name="aiMonthlyCapEur" inputMode="decimal" defaultValue={String(settings.aiMonthlyCapEur)} className="max-w-32" />
+              <span className="text-sm text-muted-foreground">At the cap the worker gets no work and new requests say the AI is paused; nobody&apos;s allowance is used.</span>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="aiExecutor">Who runs AI job preparations</Label>
+              <select id="aiExecutor" name="aiExecutor" defaultValue={settings.aiExecutor} className="max-w-72 rounded-md border bg-background px-2 py-1.5 text-sm">
+                <option value="worker">Worker on the VPS (or the routine), via the agent API</option>
+                <option value="app">This web app (needs ANTHROPIC_API_KEY on the host)</option>
+              </select>
+              <span className="text-sm text-muted-foreground">Only one runs. CV AI always goes through the agent API. The cap and the spend record apply to both.</span>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="aiSoftFlagsMode">Unknown company names in AI text</Label>
+              <select id="aiSoftFlagsMode" name="aiSoftFlagsMode" defaultValue={settings.aiSoftFlagsMode} className="max-w-72 rounded-md border bg-background px-2 py-1.5 text-sm">
+                <option value="soft">Accept and ask the person to confirm (default)</option>
+                <option value="hard">Reject the answer (the worker tries again)</option>
+              </select>
+              <span className="text-sm text-muted-foreground">Soft: the review marks each name the checker could not find in the CV and asks the person (Está certo / Editar); nothing is blocked.</span>
+            </div>
             <Button type="submit" className="justify-self-start">
               Save
             </Button>
           </form>
         </SectionCard>}
 
+        <AiSpendCard capEur={settings.aiMonthlyCapEur} alertEur={settings.aiDailyAlertEur} />
         {settings.gamification !== "off" && <GamificationStats />}
         <SectionCard title="Why people cancel" description="From the 2-click cancel dialog (APP-043).">
           {s.reasons.length ? (
@@ -314,6 +340,39 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
       </div>
 
     </div>
+  );
+}
+
+/** APP-559 · AI spend from AiUsage (every provider call, failed attempts included), today and this Lisbon month, per kind. */
+async function AiSpendCard({ capEur, alertEur }: { capEur: number; alertEur: number }) {
+  const s = await aiSpend().catch(() => null);
+  if (!s) return null;
+  const eur = (n: number) => `${n.toFixed(2)} €`;
+  const k = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : String(n));
+  return (
+    <SectionCard title="AI spend (APP-559)" description={`Lisbon day and month. Prices in src/lib/app/ai/pricing.ts (${Object.keys(AI_PRICES).slice(0, 2).join(", ")}…), ${eurPerUsd()} € per $.`}>
+      <div className="grid gap-3 text-sm">
+        <p>
+          Today <b className="tabular-nums">{eur(s.todayEur)}</b> ({s.todayCalls} calls{alertEur > 0 ? `, alert at ${eur(alertEur)}` : ""}) · This month{" "}
+          <b className="tabular-nums">{eur(s.monthEur)}</b> ({s.monthCalls} calls{capEur > 0 ? `, cap ${eur(capEur)}` : ", no cap"})
+          {capEur > 0 && s.monthEur >= capEur && <b className="text-destructive"> · paused: cap reached</b>}
+        </p>
+        {s.byKind.length ? (
+          <table className="w-full text-left tabular-nums">
+            <thead className="text-muted-foreground">
+              <tr><th className="font-normal">Kind</th><th className="font-normal">Today</th><th className="font-normal">Month</th><th className="font-normal">Calls</th><th className="font-normal">Tokens in / out / cache read / write</th></tr>
+            </thead>
+            <tbody>
+              {s.byKind.map((r) => (
+                <tr key={r.kind}><td>{r.kind}</td><td>{eur(r.todayEur)}</td><td>{eur(r.monthEur)}</td><td>{r.calls}</td><td>{k(r.tokens.input)} / {k(r.tokens.output)} / {k(r.tokens.cacheRead)} / {k(r.tokens.cacheWrite)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-muted-foreground">No AI calls this month.</p>
+        )}
+      </div>
+    </SectionCard>
   );
 }
 

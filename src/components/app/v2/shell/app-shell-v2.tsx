@@ -1,5 +1,6 @@
 "use client";
 
+import { clearCvDrafts } from "@/components/app/v2/hooks/cv-drafts";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -486,7 +487,14 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
           <MenuRadioItem value="system">{c.me.system}</MenuRadioItem>
         </MenuRadioGroup>
         <MenuSeparator />
-        <MenuItem icon={<LogOut />} onSelect={() => void signOut()}>{c.me.signOut}</MenuItem>
+        <MenuItem
+          icon={<LogOut />}
+          onSelect={() => {
+            // QA I4: nothing typed for "Criar o meu CV" stays on this device after signing out.
+            clearCvDrafts();
+            void signOut();
+          }}
+        >{c.me.signOut}</MenuItem>
       </MenuContent>
     </Menu>
   );

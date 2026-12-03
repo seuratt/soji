@@ -1,3 +1,5 @@
+import type { FlagView } from "@/lib/app/ai/flags";
+import type { AiChange } from "@/lib/app/ai/changes";
 import type { CvDoc } from "@/lib/cv/render";
 import type { CvSectionKey, CvTemplate } from "@/lib/cv/cv-options";
 
@@ -24,11 +26,23 @@ export type VersionRow = {
   /** The AI review may start from this version (not versions prepared for one job). */
   reviewable: boolean;
   /** Latest AI request made from this version, while it is in progress or after it failed. */
-  ai: { status: "QUEUED" | "CLAIMED" | "FAILED"; kind: "REVIEW" | "LANGUAGE" } | null;
-  /** What the AI changed (AI versions only). */
-  report: { changes: CvChange[]; notes: string[] } | null;
+  ai: { status: "QUEUED" | "CLAIMED" | "FAILED"; kind: "REVIEW" | "LANGUAGE" | "CREATE" } | null;
+  /** What the AI changed (AI versions only). `redactions` (R3-M4): contact details removed from the text sent to the AI. */
+  report: { changes: CvChange[]; notes: string[]; redactions?: number; flags?: { text: string; reason: "unknown_name" | "unknown_org" }[] } | null;
   /** Saved section order (null = default). */
   sectionOrder: string[] | null;
+  /** APP-557/558: the AI changes of this version, one per field, with the person's accept/decline (AI_REVIEW, AI_JOB). */
+  review?: { changes: AiChange[]; declined: string[]; edited: string[]; mode: "field" | "whole"; useSource: boolean; sourceVersionId: string; noScore: boolean } | null;
+  /** APP-558 (A6): 3–5 questions for real numbers (rules on the improved CV, or the AI's own after "Criar o meu CV"). */
+  questions?: { id: string; question: string; bullet: string | null }[];
+  /** APP-558 (A5): written by the AI from the guided answers ("Criar o meu CV"). */
+  created?: boolean;
+  /** …and not edited since it arrived (the "O teu CV está pronto · Abrir no editor" note shows until then). */
+  createdFresh?: boolean;
+  /** APP-558 · names to confirm in the AI's text of this version (CREATE), with the person's confirmations. */
+  flags?: FlagView[];
+  /** The verifier could not check what the AI wrote: a gentle line. */
+  notVerified?: boolean;
 };
 export type AiState = {
   /** Paid or trial: the AI actions are shown (switched off in the trial). */
@@ -39,7 +53,17 @@ export type AiState = {
   can: boolean;
   trialBlocked: boolean;
   quotaLeft: number;
+  /** APP-559: size of the one AI pool (10 a week on Pro, 1 in the free week). */
+  quotaLimit: number;
   consented: boolean;
+  /** APP-558 (A5): "Criar o meu CV" in progress or failed (its own row only appears when it is ready). */
+  creating?: { status: "QUEUED" | "CLAIMED" | "FAILED"; error: string | null } | null;
+  /** APP-559: the monthly AI cap is reached (requests are refused; nothing is spent). */
+  paused?: boolean;
+  /** Lead 7: the free week (its one preparation pays for any AI kind). */
+  trial?: boolean;
+  /** An uploaded CV file exists (Perfil › CV importado). */
+  hasFile?: boolean;
 };
 
 /** What the CV editor saves (label, wording, template, section order). */

@@ -22,6 +22,8 @@ import { asCities, asCountries, asDistance, asRelocate, asRelocateWhen, asScope,
 import { regionName } from "@/lib/app/job-row";
 import { loadCvVersions } from "@/lib/app/cv-rows-load";
 import { toSearchParams, type SearchInput } from "@/lib/app/v2-redirects";
+import { buildBaseDoc } from "@/lib/app/base-cv";
+import type { CreatePrefill } from "@/components/app/v2/screens/profile/cv-ai-parts";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +64,19 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
     appDb().proSkill.findMany({ where: { accountId: account.id }, select: { name: true }, orderBy: { id: "asc" } }),
   ]);
   const skillNames = skillRows.map((x) => x.name);
+  // APP-558 (A5): "Criar o meu CV" starts from what the profile and the wizard already know (only when there is no CV yet).
+  let createPrefill: CreatePrefill | null = null;
+  if (cv && cv.rows.length === 0) {
+    const base = await buildBaseDoc(account.id, l).catch(() => null);
+    const role = data.preferences.targetRoles[0];
+    createPrefill = {
+      targetRole: base?.headline || (role ? (labels.roles[role] ?? role) : "") || (answers?.profession ?? ""),
+      experience: (base?.experience ?? []).slice(0, 8).map((e) => ({ company: e.company, title: e.title, start: e.start, end: e.end, did: e.bullets.join("\n") })),
+      education: (base?.education ?? []).slice(0, 4).map((e) => ({ school: e.institution, course: e.degree, year: e.year ?? "" })),
+      skills: (base?.skills ?? skillNames).join(", "),
+      languages: (base?.languages ?? []).map((x) => `${x.language} ${x.level}`.trim()).join(", "),
+    };
+  }
   // Same rule as the human review page: Pro+ with the feature on, or a one-off review credit.
   const review = ent.paid && ((ent.plus && settings.plusEnabled) || (credits?.HUMAN_REVIEW ?? 0) > 0);
   return (
@@ -82,12 +97,14 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
         viewable,
         canEdit: ent.can("cvVersions", "edit"),
         rows: cv?.rows ?? [],
-        ai: cv?.ai ?? { visible: false, enabled: false, can: false, trialBlocked: false, quotaLeft: 0, consented: false },
+        ai: cv?.ai ?? { visible: false, enabled: false, can: false, trialBlocked: false, quotaLeft: 0, quotaLimit: 0, consented: false },
         timeZone: account.timezone,
         exportBase: appPath(l, "/cv"),
         jobsHref: appPath(l, "/jobs"),
         billingHref: appPath(l, "/billing"),
         contact: { name: account.name || undefined, email: account.email },
+        createPrefill,
+        accountKey: account.id,
       }}
       openCheck={search.get("check") === "1"}
       wizard={wizardRows(l, answers ?? { goal: null, startWhen: null, experience: null, equipment: null }, skillNames, {

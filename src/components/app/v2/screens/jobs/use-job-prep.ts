@@ -21,7 +21,8 @@ export function useJobPrep(jobRef: string | null, opts: { manual?: boolean; seed
   }, [jobRef]);
   // A fetched or polled state wins; until there is one, the caller's `seed` (manual mode) stands in.
   const current = state?.ref === jobRef ? state.data : manual ? seed : undefined;
-  const running = current?.prep?.status === "QUEUED" || current?.prep?.status === "RUNNING";
+  // APP-557: the cover letter is polled the same way while it is being written.
+  const running = current?.prep?.status === "QUEUED" || current?.prep?.status === "RUNNING" || current?.letter?.status === "QUEUED" || current?.letter?.status === "RUNNING";
   useEffect(() => {
     if (!jobRef || manual) return;
     let alive = true;

@@ -1,0 +1,6 @@
+-- APP-557/558 (mirror of prisma/migrations/20261202210000_ai_cv_ui). Additive.
+ALTER TABLE "JobPrep" ADD COLUMN IF NOT EXISTS "language" VARCHAR(5);
+ALTER TABLE "JobPrep" ADD COLUMN IF NOT EXISTS "gapAnswers" JSONB;
+ALTER TABLE "JobPrep" ADD COLUMN IF NOT EXISTS "confirmed" JSONB;
+ALTER TABLE "CvVersion" ADD COLUMN IF NOT EXISTS "aiDoc" JSONB;
+ALTER TABLE "CvVersion" ADD COLUMN IF NOT EXISTS "aiDeclined" JSONB;

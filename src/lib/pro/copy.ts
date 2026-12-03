@@ -1,6 +1,6 @@
 /**
  * Copy for the public SOJI Pro page (/pro). Spec: docs/ESPECIFICACAO_SOJI_PRO_PROMO_2026-11-12.md.
- * Facts must match the app: entitlements.ts (free vs paid), cv-ai/core.ts (3 AI reviews a week), copy-weekly.ts (Monday 08:00,
+ * Facts must match the app: entitlements.ts (free vs paid), ai/quota.ts (one pool: 10 AI uses a week, every kind), copy-weekly.ts (Monday 08:00,
  * up to ten compatible jobs, with materials shown after validation), copy-billing.ts (7 free days).
  */
 

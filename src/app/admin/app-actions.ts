@@ -6,7 +6,7 @@ import { requireAppAdmin } from "@/lib/admin/app-access";
 import { founderRestoreReasons, afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
-import { setAppSetting, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
+import { setAppSetting, parseEuros, parseAiExecutor, parseSoftFlagsMode, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
 
 export async function saveAppSettings(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
@@ -35,6 +35,16 @@ export async function saveAppSettings(fd: FormData) {
     const cap = Number(fd.get("seatCap"));
     if (Number.isInteger(cap) && cap >= 0 && cap <= 100_000) await setAppSetting("app_seat_cap", String(cap), tx);
     await setAppSetting("pro_early_days", "0", tx);
+    // APP-559: AI daily alert and monthly cap, in euros (only valid amounts are stored).
+    for (const [field, key] of [["aiDailyAlertEur", "ai_daily_alert_eur"], ["aiMonthlyCapEur", "ai_monthly_cap_eur"]] as const) {
+      if (!fd.has(field)) continue;
+      const v = parseEuros(String(fd.get(field)), NaN);
+      if (Number.isFinite(v)) await setAppSetting(key, String(v), tx);
+    }
+    // APP-559 I3: one executor for job preparations.
+    if (fd.has("aiExecutor")) await setAppSetting("ai_executor", parseAiExecutor(String(fd.get("aiExecutor"))), tx);
+    // APP-556 R7-I4: unknown organisations in AI text are HARD until the UI shows soft flags.
+    if (fd.has("aiSoftFlagsMode")) await setAppSetting("ai_soft_flags_mode", parseSoftFlagsMode(String(fd.get("aiSoftFlagsMode"))), tx);
     // APP-500: redesign v2 switch and its preview list (only valid values are stored).
     // APP-554: gamification switch (off by default) and its preview list.
     if (fd.has("gamification")) await setAppSetting("gamification", parseUiV2Mode(String(fd.get("gamification"))), tx);

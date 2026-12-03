@@ -131,7 +131,7 @@
    "body": "Scegli un’offerta e SOJI prepara il CV e il messaggio. Può riformulare e riordinare; non può cambiare aziende, ruoli o date, né aggiungere competenze che non hai. Rivedi tutto prima di candidarti.",
    "points": [
     "CV e messaggio per fino a 10 offerte a settimana, a tua scelta.",
-    "3 revisioni IA del CV a settimana, versioni in 6 lingue",
+    "Revisione IA del CV, versioni in 6 lingue",
     "Dati bloccati: aziende, ruoli, date, formazione"
    ]
   },
@@ -200,7 +200,7 @@
    {
     "label": "Revisione IA del CV",
     "free": false,
-    "pro": "3 a settimana"
+    "pro": "Nei 10 utilizzi IA a settimana"
    },
    {
     "label": "Profilo professionale completo",
@@ -293,8 +293,8 @@
   "proPoints": [
    "Tutto ciò che c’è in Gratis",
    "Bacheca candidature con promemoria",
-   "CV e messaggio preparati con l’IA per le offerte che scegli · 10 a settimana",
-   "3 revisioni IA del CV a settimana",
+   "CV e messaggio preparati con l’IA per le offerte che scegli · 10 utilizzi IA a settimana, condivisi con la revisione del CV",
+   "Revisione IA del CV, dagli stessi 10 a settimana",
    "Gestione finanziaria e dei progetti",
    "Promemoria e calendario",
    "SOJI Academy con certificato"
@@ -379,7 +379,7 @@
   "eyebrow": "Novità · SOJI Pro",
   "title": "La tua ricerca di lavoro,",
   "titleSerif": "organizzata per te.",
-  "body": "Segui le candidature, ricevi ogni settimana le 10 offerte più adatte a te, prepara CV e messaggio per ciascuna e confronta i tuoi guadagni per progetto. Il piano a pagamento include tre revisioni del CV con IA a settimana.",
+  "body": "Segui le candidature, ricevi ogni settimana le 10 offerte più adatte a te, prepara CV e messaggio per ciascuna e confronta i tuoi guadagni per progetto. Il piano a pagamento include 10 utilizzi IA a settimana, per preparare le offerte e rivedere il CV.",
   "points": [
    "Candidature con promemoria",
    "Una candidatura preparata per ogni offerta che scegli",

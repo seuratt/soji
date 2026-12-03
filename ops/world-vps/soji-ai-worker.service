@@ -1,0 +1,51 @@
+# APP-556 · SOJI AI worker on the world VPS (NOT deployed yet: install only after Pedro's yes).
+#
+# One-time install, as root on the VPS (fix round 1, I8: code and env belong to root; the worker user can read, never write):
+#   useradd --system --home /nonexistent --shell /usr/sbin/nologin soji-ai
+#   mkdir -p /opt/soji-ai-worker && cd /opt/soji-ai-worker
+#   git clone <soji-studio repo> app   (or copy the repo without any .env*), then: cd app && npm ci --omit=optional
+#   chown -R root:root /opt/soji-ai-worker && chmod -R go-w /opt/soji-ai-worker      # readable by soji-ai, not writable
+#   install -o root -g root -m 600 /dev/null /opt/soji-ai-worker/worker.env
+#     fill it from ops/world-vps/ai-worker.env.example (the key goes ONLY here; systemd reads it as root)
+#   install -o root -g root -m 755 ops/world-vps/ai-worker-alert.sh /usr/local/bin/soji-ai-worker-alert
+#   cp ops/world-vps/soji-ai-worker.service ops/world-vps/soji-ai-worker-alert@.service /etc/systemd/system/
+#   systemctl daemon-reload
+# Smoke test (one claim round, then exit). The key never appears on a command line or in `ps`:
+#   systemd-run --wait --pipe --uid=soji-ai -p EnvironmentFile=/opt/soji-ai-worker/worker.env \
+#     -p WorkingDirectory=/opt/soji-ai-worker/app /opt/soji-ai-worker/app/node_modules/.bin/tsx scripts/ai-worker/main.ts --once
+#   systemctl enable --now soji-ai-worker && journalctl -u soji-ai-worker -f
+# Stop at any time: systemctl stop soji-ai-worker (queued requests wait; nobody is charged).
+[Unit]
+Description=SOJI AI worker (CV and message preparations via the Anthropic API)
+After=network-online.target
+Wants=network-online.target
+# A crash loop (5 failures in 10 min) or a stop on exit 2/3 puts the unit in "failed": the owner gets an e-mail.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+OnFailure=soji-ai-worker-alert@%n.service
+
+[Service]
+Type=simple
+User=soji-ai
+Group=soji-ai
+WorkingDirectory=/opt/soji-ai-worker/app
+# Read by systemd as root (root:root 600); the process gets the variables, the user cannot read or change the file.
+EnvironmentFile=/opt/soji-ai-worker/worker.env
+# tsx straight from the repo's node_modules: no npx, no npm cache, nothing to write.
+ExecStart=/opt/soji-ai-worker/app/node_modules/.bin/tsx scripts/ai-worker/main.ts
+Restart=on-failure
+RestartSec=30
+# Exit 2 = missing configuration, 3 = the provider rejected the key: do not loop on those (OnFailure still alerts).
+RestartPreventExitStatus=2 3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# No ReadWritePaths: the code and the env file are read-only for the worker.
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+MemoryMax=768M
+
+[Install]
+WantedBy=multi-user.target

@@ -166,7 +166,7 @@ export function ProfileScreen(p: ProfileScreenProps) {
         </List>
       )}
 
-      <CvList {...p.cvs} c={CV_COPY[l]} locale={l} />
+      <CvList {...p.cvs} c={CV_COPY[l]} locale={l} onUpload={() => setImportOpen(true)} />
 
       <Section title={c.wants.title} action={<Button variant="link" aria-label={`${c.wants.edit} · ${c.wants.title}`} onClick={() => openEditor("preferences", "pf-sec-preferences")}>{c.wants.edit}</Button>}>
         {p.wizard ? (

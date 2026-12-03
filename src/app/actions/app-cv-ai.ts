@@ -4,7 +4,7 @@ import { appDb } from "@/lib/app/db";
 import { revalidatePath } from "next/cache";
 import { currentAccess } from "@/lib/app/entitlements-server";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { createRequest, type RequestError } from "@/lib/app/cv-ai/service";
+import { createCvFromAnswers, createRequest, type RequestError } from "@/lib/app/cv-ai/service";
 import type { AiKind } from "@/lib/app/cv-ai/core";
 
 /**
@@ -17,10 +17,10 @@ export type CvAiActionResult = { ok: true; id: string } | { ok: false; error: Cv
 
 const limiter = createRateLimiter({ limit: 10, windowMs: 3_600_000, globalLimit: 2000 });
 
-export async function requestCvAi(versionId: string, kind: AiKind, targetLocale?: string | null, opts: { consent?: boolean } = {}): Promise<CvAiActionResult> {
+export async function requestCvAi(versionId: string, kind: AiKind, targetLocale?: string | null, opts: { consent?: boolean; answers?: { question: string; answer: string }[] } = {}): Promise<CvAiActionResult> {
   const { account, ent } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
-  if (!ent.can("cvAi", "edit")) return { ok: false, error: ent.aiTrialBlocked ? "forbidden_trial" : "forbidden" };
+  if (!ent.can("cvAi", "edit") || ent.readOnly) return { ok: false, error: "forbidden" };
   if (kind !== "REVIEW" && kind !== "LANGUAGE") return { ok: false, error: "not_found" };
   if (typeof versionId !== "string" || !versionId) return { ok: false, error: "not_found" };
   if (!account.cvAiConsentAt) {
@@ -28,7 +28,8 @@ export async function requestCvAi(versionId: string, kind: AiKind, targetLocale?
     await appDb().academyLearner.update({ where: { id: account.id }, data: { cvAiConsentAt: new Date() } });
   }
   if (!limiter.check(account.id).ok) return { ok: false, error: "rate_limited" };
-  const r = await createRequest(account, { versionId, kind, targetLocale: kind === "LANGUAGE" ? targetLocale ?? null : null }, new Date());
+  const answers = kind === "REVIEW" && Array.isArray(opts.answers) ? opts.answers.filter((a) => a && typeof a.question === "string" && typeof a.answer === "string").slice(0, 5) : undefined;
+  const r = await createRequest(account, { versionId, kind, targetLocale: kind === "LANGUAGE" ? targetLocale ?? null : null, answers }, new Date(), { paid: ent.paid, trial: ent.trialLimited });
   if (r.ok) revalidatePath("/[locale]/app/profile", "page");
   return r;
 }
@@ -46,4 +47,18 @@ export async function discardAiVersion(versionId: string): Promise<{ ok: boolean
   ]);
   revalidatePath("/[locale]/app/profile", "page");
   return { ok: true };
+}
+
+/**
+ * APP-558 (A5) · "Criar o meu CV": the guided answers go to the AI (CREATE, 1 of the weekly pool, failures never count).
+ * Rate limit here; plan, consent, PII (one function for every free-text field) and limits are checked by the service.
+ */
+export async function createCvWithAi(answers: unknown, opts: { consent?: boolean } = {}): Promise<CvAiActionResult | { ok: false; error: "invalid" }> {
+  const { account, ent } = await currentAccess();
+  if (!account) return { ok: false, error: "signed_out" };
+  if (!limiter.check(account.id).ok) return { ok: false, error: "rate_limited" };
+  // The server checks plan (Pro or the free week, from the one pool), the AI consent, PII and the version limit (APP-556).
+  const r = await createCvFromAnswers(account, ent, answers, new Date(), { consent: opts.consent === true });
+  if (r.ok) revalidatePath("/[locale]/app/profile", "page");
+  return r;
 }

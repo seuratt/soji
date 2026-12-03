@@ -3,5 +3,5 @@ import path from "node:path";
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
-  test: { include: ["src/**/*.test.ts"], testTimeout: 20000 },
+  test: { include: ["src/**/*.test.ts", "scripts/ai-worker/**/*.test.ts", "scripts/ai-eval/**/*.test.ts"], testTimeout: 20000 },
 });

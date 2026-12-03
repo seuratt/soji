@@ -317,6 +317,26 @@ export const APP_STEPS: AppStep[] = [
   { kind: "table", table: "SubscriptionLock", sql: "CREATE TABLE `SubscriptionLock` ( `subscriptionId` VARCHAR(191) NOT NULL, `updatedAt` DATETIME(3) NOT NULL, PRIMARY KEY (`subscriptionId`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
   // APP-555 r3 round 2 (prisma/migrations/20261203120000_founder_launch_r4).
   { kind: "column", table: "SubscriptionExtension", column: "status", sql: "ALTER TABLE `SubscriptionExtension` ADD COLUMN `status` VARCHAR(8) NOT NULL DEFAULT 'APPLIED'" },
+  // APP-556/559 · AI worker: CREATE answers, per-call usage and cost (prisma/migrations/20261202150000_ai_worker)
+  { kind: "column", table: "AiCvRequest", column: "input", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `input` JSON NULL" },
+  { kind: "table", table: "AiUsage", sql: "CREATE TABLE `AiUsage` ( `id` VARCHAR(191) NOT NULL, `kind` VARCHAR(12) NOT NULL, `queue` VARCHAR(8) NOT NULL, `itemId` VARCHAR(191) NOT NULL, `learnerId` VARCHAR(191) NULL, `model` VARCHAR(40) NOT NULL, `attempt` INTEGER NOT NULL DEFAULT 1, `outcome` VARCHAR(12) NOT NULL, `inputTokens` INTEGER NOT NULL DEFAULT 0, `outputTokens` INTEGER NOT NULL DEFAULT 0, `cacheReadTokens` INTEGER NOT NULL DEFAULT 0, `cacheWriteTokens` INTEGER NOT NULL DEFAULT 0, `costMicroUsd` INTEGER NOT NULL DEFAULT 0, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), INDEX `AiUsage_createdAt_idx`(`createdAt`), INDEX `AiUsage_queue_itemId_idx`(`queue`, `itemId`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
+  // APP-556 fix round 1 (M7) · message language picked in the dialog (prisma/migrations/20261202180000_ai_worker_r1)
+  { kind: "column", table: "JobPrep", column: "messageLocale", sql: "ALTER TABLE `JobPrep` ADD COLUMN `messageLocale` VARCHAR(5) NULL" },
+  // APP-556 fix round 2 · usage idempotency key (prisma/migrations/20261202190000_ai_worker_r2)
+  { kind: "column", table: "AiUsage", column: "callKey", sql: "ALTER TABLE `AiUsage` ADD COLUMN `callKey` VARCHAR(191) NULL" },
+  { kind: "index", table: "AiUsage", index: "AiUsage_callKey_key", sql: "CREATE UNIQUE INDEX `AiUsage_callKey_key` ON `AiUsage`(`callKey`)" },
+  // APP-557/558 · AI UI (prisma/migrations/20261202210000_ai_cv_ui)
+  { kind: "column", table: "JobPrep", column: "language", sql: "ALTER TABLE `JobPrep` ADD COLUMN `language` VARCHAR(5) NULL" },
+  { kind: "column", table: "JobPrep", column: "gapAnswers", sql: "ALTER TABLE `JobPrep` ADD COLUMN `gapAnswers` JSON NULL" },
+  { kind: "column", table: "JobPrep", column: "confirmed", sql: "ALTER TABLE `JobPrep` ADD COLUMN `confirmed` JSON NULL" },
+  { kind: "column", table: "CvVersion", column: "aiDoc", sql: "ALTER TABLE `CvVersion` ADD COLUMN `aiDoc` JSON NULL" },
+  { kind: "column", table: "CvVersion", column: "aiDeclined", sql: "ALTER TABLE `CvVersion` ADD COLUMN `aiDeclined` JSON NULL" },
+  // APP-557/558 · names to confirm (prisma/migrations/20261202230000_ai_flags)
+  { kind: "column", table: "JobPrep", column: "confirmedFlags", sql: "ALTER TABLE `JobPrep` ADD COLUMN `confirmedFlags` JSON NULL" },
+  { kind: "column", table: "CvVersion", column: "confirmedFlags", sql: "ALTER TABLE `CvVersion` ADD COLUMN `confirmedFlags` JSON NULL" },
+  // APP-556 fix round 3 · redaction counts (prisma/migrations/20261202200500_ai_worker_r3)
+  { kind: "column", table: "JobPrep", column: "redactions", sql: "ALTER TABLE `JobPrep` ADD COLUMN `redactions` INTEGER NULL" },
+  { kind: "column", table: "AiCvRequest", column: "redactions", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `redactions` INTEGER NULL" },
 ];
 
 /** Stable name used in the migration report. */

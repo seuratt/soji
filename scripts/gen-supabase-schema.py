@@ -19,7 +19,7 @@ JobAlertPref JobReport MatchFeedback WeeklyMatch WeeklyMatchItem ProWork ProPlat
 PlatformPulse ProReminderCategory ProReminder ProReminderOccurrence InterviewSim ProCredit AppNotification SubEvent
 CancelReason ProWaitlist TrialNotice SupportTicket SupportEvent SupportMessage SupportDelivery
 SupportExternalRequest AppInvitation ProGrant BillingState ServiceMessage
-SupportIncident SupportIncidentTicket SupportIncidentUpdate SupportIncidentNotice SubscriptionChange JobPrep ProGameState ProGameEvent ProGameDaily ProLeague ProLeagueMember ProPeerStat ProReferralCode ProReferral""".split()
+SupportIncident SupportIncidentTicket SupportIncidentUpdate SupportIncidentNotice SubscriptionChange JobPrep ProGameState ProGameEvent ProGameDaily ProLeague ProLeagueMember ProPeerStat ProReferralCode ProReferral SubscriptionExtension SubscriptionLock AiUsage""".split()
 
 # Fields of moved models that point at tables staying in MySQL (or replaced by Supabase Auth): dropped here.
 DROP_FIELDS = {"AcademyLearner": {"sessions", "authTokens", "vouchers", "passwordHash", "failedLogins", "lockedUntil"}}
@@ -59,7 +59,7 @@ if missing:
 ACCOUNT_RELATIONS = {
     name: ("SetNull" if name == "ProWaitlist" else "Cascade")
     for name in MOVE
-    if name not in {"SubEvent", "SupportTicket", "AppInvitation", "ProGrant"} and re.search(r"^\s+accountId\s+String\??\s", blocks[name], re.M)
+    if name not in {"SubEvent", "SupportTicket", "AppInvitation", "ProGrant", "SubscriptionExtension"} and re.search(r"^\s+accountId\s+String\??\s", blocks[name], re.M)
 }
 
 

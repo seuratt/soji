@@ -1,0 +1,37 @@
+import { NextResponse } from "next/server";
+import { isAuthorizedAppAgent } from "@/lib/cv/agent-auth";
+import { parseWorkerUsage } from "@/lib/app/ai/cost";
+import { recordWorkerUsage } from "@/lib/app/ai/worker-ops";
+import { failJobPrep } from "@/lib/app/job-prep/service";
+import { failRequest } from "@/lib/app/cv-ai/service";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * APP-556 · AI worker: an attempt that produced nothing to submit (refusal, output cut at max_tokens, provider error).
+ * POST { queue: "JOB_PREP" | "CV_AI", id, reason, retry, again?, usage? } with "Authorization: Bearer APP_AGENT_API_KEY".
+ * again → the server counts the attempt and answers `retry` (keep going now) or fails it at the limit; retry → back to the
+ * queue until the third attempt; neither → FAILED now. FAILED never uses the person's allowance.
+ */
+export async function POST(req: Request) {
+  if (!isAuthorizedAppAgent(req)) return new NextResponse(null, { status: 404 });
+  const text = await req.text();
+  if (text.length > 16_384) return NextResponse.json({ ok: false, error: "too large" }, { status: 413 });
+  let body: { queue?: string; id?: string; reason?: string; retry?: boolean; again?: boolean; usage?: unknown } | null = null;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = null;
+  }
+  if (!body?.id || typeof body.id !== "string" || (body.queue !== "JOB_PREP" && body.queue !== "CV_AI")) {
+    return NextResponse.json({ ok: false, error: "queue and id required" }, { status: 400 });
+  }
+  const reason = typeof body.reason === "string" ? body.reason.replace(/[^\w:.\- ]/g, "").slice(0, 120) : "worker_failure";
+  // Usage first: it is recorded whatever the item's state (fix round 1, I2).
+  await recordWorkerUsage(body.queue, body.id, parseWorkerUsage(body.usage));
+  const mode = { retry: body.retry === true, again: body.again === true };
+  const r = body.queue === "JOB_PREP" ? await failJobPrep(body.id, reason, mode) : await failRequest(body.id, reason, mode);
+  // Logs: ids, reasons and status codes only.
+  console.warn("[app] ai worker failure", body.queue, body.id, reason, r.status, r.state ?? "");
+  return NextResponse.json(r, { status: r.status });
+}

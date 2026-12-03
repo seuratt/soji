@@ -897,6 +897,12 @@ model CvVersion {
   aiRequestId  String?   @db.VarChar(30)
   /// Section order for PDF/Word/txt: ["summary","experience",...] (null = default)
   sectionOrder Json?
+  /// APP-557/558 · the AI's version as it arrived (the per-change accept/decline rebuilds `doc` from it and the parent)
+  aiDoc        Json?
+  /// APP-557/558 · ids of the AI changes the person declined
+  aiDeclined   Json?
+  /// APP-557/558 · soft flags (names to confirm) the person confirmed on this version: [flag id]
+  confirmedFlags Json?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -906,6 +912,8 @@ model CvVersion {
 
 /// CV AI request (spec CV IA §3): queue, weekly quota and audit in one table.
 model AiCvRequest {
+  /// APP-556 round 3 · contact details removed from the text sent to the AI
+  redactions   Int?
   id              String    @id @default(cuid())
   accountId       String
   /// Source CvVersion
@@ -925,11 +933,42 @@ model AiCvRequest {
   /// { changes, notes } shown to the person
   report          Json?
   error           String?   @db.VarChar(500)
+  /// APP-556 · CREATE only: the guided answers the new CV is written from (no contacts)
+  input           Json?
   createdAt       DateTime  @default(now())
   finishedAt      DateTime?
 
   @@index([accountId, weekOf])
   @@index([status, createdAt])
+}
+
+/// APP-556/559 · one row per call to the AI provider (every attempt, also failed ones): tokens, model and cost, for the
+/// admin spend panel, the daily alert and the monthly cap. Never holds CV or message text.
+model AiUsage {
+  id               String   @id @default(cuid())
+  /// JOB_PREP | MESSAGE | LETTER | REVIEW | LANGUAGE | CREATE
+  kind             String   @db.VarChar(12)
+  /// JOB_PREP or CV_AI (which queue the item came from)
+  queue            String   @db.VarChar(8)
+  itemId           String   @db.VarChar(191)
+  /// the person the item belongs to (no relation: a deleted account keeps its cost history)
+  learnerId        String?  @db.VarChar(191)
+  model            String   @db.VarChar(40)
+  attempt          Int      @default(1)
+  /// ok | rejected | refusal | max_tokens | error | injection
+  outcome          String   @db.VarChar(12)
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  /// cost in millionths of a US dollar, from src/lib/app/ai/pricing.ts at the time of the call
+  costMicroUsd     Int      @default(0)
+  /// APP-556 round 2 · idempotency key: queue:item:attempt:call (null for rows written before it)
+  callKey          String?  @unique @db.VarChar(191)
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([queue, itemId])
 }
 
 /// Audit 2026-11-25 step 4 · "Prepare CV and message with AI" for one role. Pro 10/week, trial 2, free none.
@@ -948,6 +987,10 @@ model JobPrep {
   status          String    @db.VarChar(10)
   /// APP-552 · null = CV and message; "MESSAGE" = only the message (the person keeps their CV)
   kind            String?   @db.VarChar(8)
+  /// APP-556 M7 · language picked for the message/letter (en|pt|es); null = the account language
+  messageLocale   String?   @db.VarChar(5)
+  /// APP-556 round 3 · contact details removed from the text sent to the AI
+  redactions      Int?
   /// Monday (Lisbon) of the week it was asked in (quota)
   weekOf          DateTime  @db.Date
   attempts        Int       @default(0)
@@ -958,6 +1001,14 @@ model JobPrep {
   /// { notes } shown to the person
   report          Json?
   error           String?   @db.VarChar(500)
+  /// APP-557 (A7) · language of the CV and the message (en | pt | es | fr | de | it); null = the CV's own language
+  language        String?   @db.VarChar(5)
+  /// APP-557 (A3) · the person's answers to this preparation's gaps: [{ requirement, has, where }]
+  gapAnswers      Json?
+  /// APP-557 (A3) · confirmed facts this preparation was asked with ("Gerar de novo com isto"): [{ requirement, where }]
+  confirmed       Json?
+  /// APP-557 · soft flags (names to confirm) the person confirmed: [flag id]
+  confirmedFlags  Json?
   model           String?   @db.VarChar(40)
   inputTokens     Int?
   outputTokens    Int?

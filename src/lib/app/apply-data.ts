@@ -1,4 +1,5 @@
 import { appDb } from "@/lib/app/db";
+import { createSourceIds } from "@/lib/app/ai/create-source";
 import type { Entitlement } from "@/lib/app/entitlements";
 import { cvDisplayLabel } from "@/lib/app/cv-rows";
 import { CV_V2_COPY } from "@/lib/app/copy-cv-v2";
@@ -20,7 +21,7 @@ export async function loadApplyData(account: { id: string; locale: string }, ent
   const versionsVisible = ent.can("cvVersions", "view");
   const [versions, file, app] = await Promise.all([
     versionsVisible
-      ? appDb().cvVersion.findMany({ where: { accountId: account.id }, orderBy: { updatedAt: "desc" }, take: 20, select: { id: true, label: true, source: true, jobId: true, score: true, updatedAt: true } })
+      ? createSourceIds(account.id).then((hidden) => appDb().cvVersion.findMany({ where: { accountId: account.id, id: { notIn: [...hidden] } }, orderBy: { updatedAt: "desc" }, take: 20, select: { id: true, label: true, source: true, jobId: true, score: true, updatedAt: true } }))
       : Promise.resolve([]),
     appDb().proCvFile.findUnique({ where: { accountId: account.id }, select: { fileName: true, fileType: true, createdAt: true } }),
     appDb().proApplication.findFirst({

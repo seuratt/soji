@@ -72,7 +72,8 @@ export function buildDocx(doc: CvDoc, contact: Contact, labels: Omit<CvSectionLa
     summary: () => {
       if (!doc.summary) return;
       if (labels.summary) parts.push(h(labels.summary));
-      parts.push(p(doc.summary, { space: 200 }));
+      // APP-557: blank lines split paragraphs (a cover letter); a CV summary is one paragraph as before.
+      for (const t of doc.summary.split(/\n\s*\n/)) parts.push(p(t.replace(/\s*\n\s*/g, " ").trim(), { space: 200 }));
     },
     experience: () => {
       if (!doc.experience.length) return;

@@ -174,8 +174,12 @@ export async function buildCvPdf(doc: CvDoc, contact: Contact, opts: PdfOptions)
   const drawers: Record<PdfSection, () => void> = {
     summary: () => {
       if (!doc.summary) return;
-      section(LB.summary);
-      paragraph(doc.summary, {});
+      // APP-557: an empty label (a cover letter) draws no heading; blank lines split paragraphs (CV summaries have none).
+      if (LB.summary) section(LB.summary);
+      doc.summary.split(/\n\s*\n/).forEach((t, i) => {
+        if (i) y -= 6;
+        paragraph(t.replace(/\s*\n\s*/g, " ").trim(), {});
+      });
     },
     experience: () => {
       if (!doc.experience.length) return;

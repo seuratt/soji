@@ -1,3 +1,4 @@
+import { detectLanguage } from "@/lib/cv/lang";
 import { getJobBySlug } from "@/lib/jobs";
 import { entrySlug } from "./preparation";
 import { getTechJob, countryList } from "@/lib/tech-jobs/queries";
@@ -36,7 +37,18 @@ export type JobDetail = {
   facts?: JobFacts;
   /** APP-549: Worldwide roles are hybrid or on-site (the panel says so next to the place). */
   workMode?: "hybrid" | "onsite";
+  /** APP-557 (A7): the language the ad is written in (en | pt | es | fr | de | it), guessed from its original text. */
+  adLanguage?: string | null;
 };
+
+const AD_LANGS = ["en", "pt", "es", "fr", "de", "it"];
+/** The original ad's language (stopword guess), only among the CV languages; null when unsure (short text). */
+export function adLanguageOf(text: string | null | undefined): string | null {
+  const t = (text ?? "").trim();
+  if (t.length < 80) return null;
+  const g = detectLanguage(t);
+  return AD_LANGS.includes(g) ? g : null;
+}
 
 /**
  * One open role for the panel. Closed roles and unknown slugs return null. Roles still in SOJI Pro early access are only
@@ -69,6 +81,7 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
       salary: { min: null, max: null, currency: "USD" },
       salaryText: w.salary,
       description: techTextToMarkdown(w.description),
+      adLanguage: adLanguageOf(w.description),
       verifiedAt: w.lastSeenAt.toISOString(),
       hoursPerWeek: null,
       createdAt: (w.postedAt ?? w.firstSeenAt).toISOString(),
@@ -93,6 +106,7 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
       salary: { min: null, max: null, currency: "USD" },
       salaryText: t.salary,
       description: techTextToMarkdown(t.description),
+      adLanguage: adLanguageOf(t.description),
       verifiedAt: t.lastSeenAt.toISOString(),
       hoursPerWeek: null,
       createdAt: (t.postedAt ?? t.firstSeenAt).toISOString(),
@@ -117,6 +131,8 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
     salary: { min: job.salaryMin, max: job.salaryMax, currency: job.salaryCurrency },
     salaryText: null,
     description: job.translation?.description ?? "",
+    // SOJI roles are written in English and translated: the original is the English text.
+    adLanguage: adLanguageOf(job.translations.find((t) => t.locale === "en")?.description ?? job.translation?.description),
     verifiedAt: job.verifiedAt?.toISOString() ?? null,
     hoursPerWeek: hoursFact(job.meta),
     createdAt: job.createdAt.toISOString(),

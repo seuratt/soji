@@ -848,7 +848,7 @@ body:has(.cv-review-landing) .particle-glow {
    fading out on both sides; the screenshot covers the middle */
 .pro-arc {
   position: absolute;
-  top: 34%;
+  top: -1%;
   left: 50%;
   width: min(1500px, 150vw);
   aspect-ratio: 2.3 / 1;
@@ -857,9 +857,9 @@ body:has(.cv-review-landing) .particle-glow {
   border-top: 1.5px solid rgba(186, 206, 255, 0.95);
   box-shadow: 0 -14px 46px -8px rgba(91, 140, 255, 0.6), inset 0 18px 50px -14px rgba(91, 140, 255, 0.5);
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 30%), linear-gradient(to right, transparent 4%, #000 26%, #000 74%, transparent 96%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 20%, transparent 58%), linear-gradient(to right, transparent 2%, #000 22%, #000 78%, transparent 98%);
   -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to bottom, #000 0%, transparent 30%), linear-gradient(to right, transparent 4%, #000 26%, #000 74%, transparent 96%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 20%, transparent 58%), linear-gradient(to right, transparent 2%, #000 22%, #000 78%, transparent 98%);
   mask-composite: intersect;
 }
 @media (prefers-reduced-transparency: reduce) {

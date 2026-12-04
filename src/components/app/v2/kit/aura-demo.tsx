@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Check, Loader2, Lock, Sparkles } from "lucide-react";
 import { Button } from "../ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Chip } from "../ui/chip";
 import { List } from "../ui/list";
 import { Panel } from "../ui/panel";
@@ -15,6 +16,7 @@ import { Section } from "../ui/section";
  * quota), the Pro badge on locked items, and AI at work. Everything else in the App stays plain.
  */
 export function AuraDemo() {
+  const [open, setOpen] = React.useState(false);
   return (
     <div className="v2-body flex flex-col gap-8" style={{ maxWidth: 760 }}>
       <Section title="Superfície com aura" meta=".v2-aura · --top --left --bottom · --soft · --breathe">
@@ -50,6 +52,33 @@ export function AuraDemo() {
             </Panel>
           </div>
         </div>
+      </Section>
+
+      <Section title="Diálogo com aura" meta="DialogContent .v2-aura --top · sem scroll extra">
+        <Button variant="secondary" onClick={() => setOpen(true)} data-kit-aura-dialog="">
+          Abrir diálogo do teste
+        </Button>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="v2-aura v2-aura--top" aria-describedby="kit-aura-body">
+            <DialogHeader hideClose>
+              <span className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-v2-brand-soft text-v2-brand-text" aria-hidden>
+                <Sparkles className="size-5" />
+              </span>
+              <DialogTitle className="text-center">7 dias de Pro, grátis</DialogTitle>
+              <DialogDescription id="kit-aura-body" className="text-center">
+                Vês porque cada vaga te serve e preparas CV e mensagem com IA. Sem cartão.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-2">
+              <Button variant="primary" className="v2-aura-cta" onClick={() => setOpen(false)}>
+                Começar 7 dias grátis
+              </Button>
+              <Button variant="ghost" onClick={() => setOpen(false)}>
+                Agora não
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </Section>
 
       <Section title="IA a trabalhar" meta=".v2-aura --soft --breathe (parado com 'reduzir movimento')">

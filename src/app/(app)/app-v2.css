@@ -3346,9 +3346,9 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] {
   --v2-aura-core: #2f5fe0;
   --v2-aura-glow: #5b8cff;
-  --v2-aura-light: #dce6ff;
-  --v2-aura-tint: #8b7bff;
-  --v2-aura-strength: 0.72;
+  --v2-aura-light: #9fb9ff;
+  --v2-aura-tint: #9d8cff;
+  --v2-aura-strength: 0.9;
   /* fine grain over the bloom: hides 8-bit banding and gives the soft "printed light" of the references */
   --aura-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 .09'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -3385,13 +3385,13 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
       color-mix(in srgb, var(--v2-aura-light) 6%, transparent) 80%,
       transparent 100%),
     radial-gradient(72% 88% at var(--aura-x) var(--aura-y),
-      color-mix(in srgb, var(--v2-aura-glow) 66%, transparent) 0%,
-      color-mix(in srgb, var(--v2-aura-glow) 44%, transparent) 20%,
-      color-mix(in srgb, var(--v2-aura-glow) 22%, transparent) 44%,
-      color-mix(in srgb, var(--v2-aura-glow) 8%, transparent) 68%,
+      color-mix(in srgb, var(--v2-aura-glow) 76%, transparent) 0%,
+      color-mix(in srgb, var(--v2-aura-glow) 54%, transparent) 20%,
+      color-mix(in srgb, var(--v2-aura-glow) 28%, transparent) 44%,
+      color-mix(in srgb, var(--v2-aura-glow) 10%, transparent) 68%,
       color-mix(in srgb, var(--v2-aura-glow) 2%, transparent) 86%,
       transparent 100%),
-    radial-gradient(58% 72% at calc(var(--aura-x) - 34%) calc(var(--aura-y) + 14%),
+    radial-gradient(62% 76% at calc(var(--aura-x) - 22%) calc(var(--aura-y) + 12%),
       color-mix(in srgb, var(--v2-aura-tint) 30%, transparent) 0%,
       color-mix(in srgb, var(--v2-aura-tint) 14%, transparent) 40%,
       color-mix(in srgb, var(--v2-aura-tint) 4%, transparent) 72%,
@@ -3424,7 +3424,7 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-aura--top { --aura-x: 50%; --aura-y: -8%; }
 .soji-app[data-ui="v2"] .v2-aura--left { --aura-x: 6%; --aura-y: 0%; }
 .soji-app[data-ui="v2"] .v2-aura--bottom { --aura-x: 50%; --aura-y: 108%; }
-.soji-app[data-ui="v2"] .v2-aura--soft { --v2-aura-strength: 0.45; }
+.soji-app[data-ui="v2"] .v2-aura--soft { --v2-aura-strength: 0.55; }
 .soji-app[data-ui="v2"] .v2-aura--soft::after { opacity: 0.55; }
 .dark .soji-app[data-ui="v2"] .v2-aura--soft { --v2-aura-strength: 0.6; }
 /* AI at work: the light drifts slowly (position + strength only, never size: nothing overflows) */

@@ -97,7 +97,7 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 | `--v2-toast-bg` / `--v2-toast-fg` | `#111114` / `#f7f7f8` | `#f4f4f6` / `#0b0b0f` | Aviso (superfície invertida) |
 | `--v2-toast-action` / `--v2-toast-action-hover` | `#9fb4ff` / `rgba(255,255,255,.1)` | `#2a55cc` / `rgba(0,0,0,.06)` | Ação do aviso ("Desfazer") |
 
-**Aura Pro** (04/12; só Pro e IA, ver kit `#aura`): `--v2-aura-core` `#2f5fe0` / `#3653e8`, `--v2-aura-glow` `#5b8cff` / `#6f86ff`, `--v2-aura-light` `#dce6ff` / `#a9bcff`, `--v2-aura-tint` `#8b7bff` / `#8a6cff` (segundo tom, violeta suave), `--v2-aura-strength` `.72` / `.85` (claro / escuro). A luz é feita com paragens "eased" (sem `blur` nem `transform`, para nunca criar scroll num diálogo), grão fino em SVG (`--aura-noise`) e uma linha de luz de 1 px na borda (`::after`). Só dentro das classes `.v2-aura*`, `.v2-glass`, `.v2-pro-chip`, `.v2-row--invite` e `.v2-aura-cta`.
+**Aura Pro** (04/12; só Pro e IA, ver kit `#aura`): `--v2-aura-core` `#2f5fe0` / `#3653e8`, `--v2-aura-glow` `#5b8cff` / `#6f86ff`, `--v2-aura-light` `#9fb9ff` / `#a9bcff`, `--v2-aura-tint` `#9d8cff` / `#8a6cff` (segundo tom, violeta suave), `--v2-aura-strength` `.9` / `.85` (claro / escuro). A luz é feita com paragens "eased" (sem `blur` nem `transform`, para nunca criar scroll num diálogo), grão fino em SVG (`--aura-noise`) e uma linha de luz de 1 px na borda (`::after`). Só dentro das classes `.v2-aura*`, `.v2-glass`, `.v2-pro-chip`, `.v2-row--invite` e `.v2-aura-cta`.
 
 **Estados de candidatura** (sempre com o nome do estado ao lado):
 - `--v2-st-guardada` `#a1a1aa`

@@ -9,6 +9,7 @@ import { jobPanelData, moreRemoteJobs, moreWorldFits, moreWorldJobs, remoteJobsT
 import type { WorldFitCursor } from "@/lib/app/jobs-feed";
 import { unpackFacets, type FacetCounts } from "@/lib/app/job-filters";
 import { forYouCandidates } from "@/lib/app/for-you-pick";
+import { REMOTE_AUTO_PAGES, type RemoteChain } from "@/lib/app/jobs-query";
 import { parseCompare, writeCompare } from "@/lib/app/jobs-compare";
 import { parseJobRef } from "@/lib/app/job-ref";
 import { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
@@ -82,6 +83,8 @@ function unpackRow(j: SojiJob): SojiJob {
   };
 }
 
+const NO_SLUGS: ReadonlySet<string> = new Set();
+
 export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored }: JobsClientProps) {
   // 02/12: facets come without their defaults; restored once here, so every filter reads full facets.
   const jobs = React.useMemo(() => packedJobs.map(unpackRow), [packedJobs]);
@@ -128,20 +131,25 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
   // 04/12 · Vagas › Remotas: "Ver mais vagas remotas" pages the world store's remote roles (Tech & Startups mirrors come
   // back as their Tech rows). Same pattern as the Worldwide pages: a key per search, "Novas" and filters (a new key starts
   // again), a cursor from the server, rows already in the list skipped by slug, a failed call = slow (try again).
-  type RemotePages = { key: string; rows: SojiJob[]; next: string | null; done: boolean; busy: boolean; slow?: boolean };
-  const [remote, setRemote] = React.useState<RemotePages>({ key: "", rows: [], next: null, done: false, busy: false });
+  // `chain`: the click the pages belong to (rows shown when it started, automatic pages left; "Só as que posso" loads up
+  // to REMOTE_AUTO_PAGES more by itself while few rows show, `remoteChainStep`). `auto` = one of those automatic pages.
+  type RemotePages = { key: string; rows: SojiJob[]; next: string | null; done: boolean; busy: boolean; slow?: boolean; chain: RemoteChain | null };
+  const [remote, setRemote] = React.useState<RemotePages>({ key: "", rows: [], next: null, done: false, busy: false, chain: null });
   const loadMoreRemote = React.useCallback(
-    async (q: string, fresh: boolean, filters = "") => {
+    async (q: string, fresh: boolean, filters = "", how: { base?: number; auto?: boolean } = {}) => {
       const key = `${q}|${fresh}|${filters}`;
       const restart = remote.key !== key;
       const after = restart ? null : remote.next;
-      setRemote((r) => ({ ...(restart ? { key, rows: [], next: null, done: false } : r), busy: true }));
+      setRemote((r) => {
+        const chain: RemoteChain | null = how.auto ? (r.chain && r.chain.key === key ? { ...r.chain, left: r.chain.left - 1 } : null) : { key, base: how.base ?? 0, left: REMOTE_AUTO_PAGES };
+        return { ...(restart ? { key, rows: [], next: null, done: false } : r), busy: true, chain };
+      });
       const res: { rows: SojiJob[]; next: string | null; slow?: boolean } = await moreRemoteJobs(locale, after, q, { fresh, filters }).catch(() => ({ rows: [] as SojiJob[], next: after, slow: true }));
       setRemote((r) => {
         if (r.key !== key) return r;
         const base = restart ? [] : r.rows;
         const have = new Set([...jobs.map((j) => j.slug), ...base.map((j) => j.slug)]);
-        return { key, rows: [...base, ...res.rows.filter((x) => !have.has(x.slug))], next: res.next, done: res.next === null && !res.slow, busy: false, slow: !!res.slow };
+        return { key, rows: [...base, ...res.rows.filter((x) => !have.has(x.slug))], next: res.next, done: res.next === null && !res.slow, busy: false, slow: !!res.slow, chain: r.chain };
       });
     },
     [remote.key, remote.next, locale, jobs],
@@ -239,13 +247,16 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
     }
   }, [fitPages.next, fitPages.busy, locale]);
 
-  const merged = React.useMemo(() => {
-    if (!world.rows.length && !restored.length && !fitPages.rows.length && !remote.rows.length) return jobs;
+  // 04/12: the rows only Remotas pages brought (`remoteOnly`) stay here, so the panel and compare find them, but the screen
+  // lists them in Remotas alone (`jobsForView`).
+  const { merged, remoteOnly } = React.useMemo(() => {
+    if (!world.rows.length && !restored.length && !fitPages.rows.length && !remote.rows.length) return { merged: jobs, remoteOnly: NO_SLUGS };
     const have = new Set(jobs.map((j) => j.slug));
     const fits = fitPages.rows.filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
-    const extra = [...world.rows, ...restored, ...remote.rows].filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
+    const extra = [...world.rows, ...restored].filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
+    const remoteExtra = remote.rows.filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
     // Appended where the person is (after the rows already shown), in the server's order; focus moves to the first new one.
-    return [...jobs, ...fits, ...extra];
+    return { merged: [...jobs, ...fits, ...extra, ...remoteExtra], remoteOnly: remoteExtra.length ? new Set(remoteExtra.map((j) => j.slug)) : NO_SLUGS };
   }, [jobs, world.rows, restored, fitPages.rows, remote.rows]);
   const [overrides, setOverrides] = React.useState<Record<string, string | null>>({});
   const list = React.useMemo(() => (Object.keys(overrides).length ? merged.map((j) => (j.slug in overrides ? { ...j, status: overrides[j.slug] } : j)) : merged), [merged, overrides]);
@@ -378,7 +389,7 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         onOpenFromCompare={openFromCompare}
         scamHref={scamHref}
         whereUnknown={!!wizardHref}
-        remote={{ total: remoteTotal, requestTotal: requestRemoteTotal, more: loadMoreRemote, busy: remote.busy, done: remote.done, slow: !!remote.slow, key: remote.key }}
+        remote={{ total: remoteTotal, requestTotal: requestRemoteTotal, more: loadMoreRemote, busy: remote.busy, done: remote.done, slow: !!remote.slow, key: remote.key, only: remoteOnly, chain: remote.chain }}
         world={{ total: worldTotal, counts: worldCounts, requestCount: requestWorldCount, more: loadMoreWorld, busy: world.busy, done: world.done, slow: !!world.slow, key: world.key, mixed: worldMixed, pending: pendingRefs, facets, requestFacets }}
         visaRights={visaRights}
         profileWhereHref={profileWhereHref}

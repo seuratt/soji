@@ -10,6 +10,7 @@ import { Row } from "@/components/app/v2/ui/row";
 import { Chip } from "@/components/app/v2/ui/chip";
 import { Button } from "@/components/app/v2/ui/button";
 import { Field, Input } from "@/components/app/v2/ui/field";
+import { InfoTip } from "@/components/app/v2/ui/info-tip";
 import { Select } from "@/components/app/v2/ui/select";
 import { Segmented } from "@/components/app/v2/ui/segmented";
 import { toast } from "@/components/app/v2/ui/toast";
@@ -146,8 +147,10 @@ export function CalculatorScreen({
     if (!lim || val(raw, id) != null) return undefined;
     return c.range.replace("{min}", nf(lim[0])).replace("{max}", nf(lim[1]));
   };
-  const numField = (id: string, label: string, raw: string, onChange: (x: string) => void, hint?: string) => (
-    <Field label={label} id={id} error={errorFor(id, raw)} hint={hint}>
+  /** The ⓘ after a label: what the field really asks for (InfoTip, 04/12). */
+  const info = (label: string, text: string) => <InfoTip label={fillCopy(c.help.label, { label })} text={text} />;
+  const numField = (id: string, label: string, raw: string, onChange: (x: string) => void, help?: string) => (
+    <Field label={label} id={id} error={errorFor(id, raw)} info={help ? info(label, help) : undefined}>
       <Input value={raw} inputMode="decimal" autoComplete="off" onChange={(e) => onChange(e.target.value)} />
     </Field>
   );
@@ -236,15 +239,15 @@ export function CalculatorScreen({
                 )}
               </div>
               <div className="v2-form-grid">
-                {numField("t-net", c.target.net, t.net, (x) => setT({ ...t, net: x }))}
-                <Field label={c.target.currency} id="t-cur">
+                {numField("t-net", c.target.net, t.net, (x) => setT({ ...t, net: x }), c.help.target.net)}
+                <Field label={c.target.currency} id="t-cur" info={info(c.target.currency, c.help.target.currency)}>
                   <Select options={curOptions} value={t.currency} onValueChange={(x) => setT({ ...t, currency: x })} />
                 </Field>
-                {numField("t-hours", c.target.hours, t.hours, (x) => setT({ ...t, hours: x }))}
-                {numField("t-vac", c.target.vacation, t.vacation, (x) => setT({ ...t, vacation: x }))}
-                {numField("t-exp", c.target.expenses, t.expenses, (x) => setT({ ...t, expenses: x }))}
-                {numField("t-fee", c.target.fee, t.fee, (x) => setT({ ...t, fee: x }))}
-                <Field label={c.target.country} id="t-country" className="v2-calc-span">
+                {numField("t-hours", c.target.hours, t.hours, (x) => setT({ ...t, hours: x }), c.help.target.hours)}
+                {numField("t-vac", c.target.vacation, t.vacation, (x) => setT({ ...t, vacation: x }), c.help.target.vacation)}
+                {numField("t-exp", c.target.expenses, t.expenses, (x) => setT({ ...t, expenses: x }), c.help.target.expenses)}
+                {numField("t-fee", c.target.fee, t.fee, (x) => setT({ ...t, fee: x }), c.help.target.fee)}
+                <Field label={c.target.country} id="t-country" className="v2-calc-span" info={info(c.target.country, c.help.target.country)}>
                   <Select
                     options={[{ value: NO_COUNTRY, label: c.target.noCountry }, ...taxCountries.map((x) => ({ value: x.code, label: x.name }))]}
                     value={t.country || NO_COUNTRY}
@@ -257,7 +260,7 @@ export function CalculatorScreen({
 
           {tab === "compare" && (
             <div className="v2-form-stack">
-              <Field label={c.compare.base} id="cmp-base" className="v2-calc-base">
+              <Field label={c.compare.base} id="cmp-base" className="v2-calc-base" info={info(c.compare.base, c.help.compare.base)}>
                 <Select options={curOptions} value={base} onValueChange={setBase} />
               </Field>
               <List>
@@ -284,12 +287,12 @@ export function CalculatorScreen({
                         <Field label={c.compare.label} id={`j-l-${i}`}>
                           <Input value={j.label} maxLength={60} placeholder={fillCopy(v.calc.job, { n })} onChange={(e) => setJobs(jobs.map((x) => (x.id === j.id ? { ...x, label: e.target.value } : x)))} />
                         </Field>
-                        {numField(`j-r-${i}`, c.compare.rate, j.rate, (x) => setJobs(jobs.map((y) => (y.id === j.id ? { ...y, rate: x } : y))))}
+                        {numField(`j-r-${i}`, c.compare.rate, j.rate, (x) => setJobs(jobs.map((y) => (y.id === j.id ? { ...y, rate: x } : y))), c.help.compare.rate)}
                         <Field label={c.compare.currency} id={`j-c-${i}`}>
                           <Select options={curOptions} value={j.currency} onValueChange={(x) => setJobs(jobs.map((y) => (y.id === j.id ? { ...y, currency: x } : y)))} />
                         </Field>
-                        {numField(`j-h-${i}`, c.compare.hours, j.hours, (x) => setJobs(jobs.map((y) => (y.id === j.id ? { ...y, hours: x } : y))))}
-                        {numField(`j-f-${i}`, c.compare.fee, j.fee, (x) => setJobs(jobs.map((y) => (y.id === j.id ? { ...y, fee: x } : y))))}
+                        {numField(`j-h-${i}`, c.compare.hours, j.hours, (x) => setJobs(jobs.map((y) => (y.id === j.id ? { ...y, hours: x } : y))), c.help.compare.hours)}
+                        {numField(`j-f-${i}`, c.compare.fee, j.fee, (x) => setJobs(jobs.map((y) => (y.id === j.id ? { ...y, fee: x } : y))), c.help.compare.fee)}
                       </div>
                       <p className="v2-meta v2-calc-job-out" aria-live="polite">
                         {r?.netHourly == null ? (
@@ -326,7 +329,7 @@ export function CalculatorScreen({
                 )}
               </div>
               <div className="v2-calc-fx">
-                {numField("fx-a", c.fx.amount, fx.amount, (x) => setFx({ ...fx, amount: x }))}
+                {numField("fx-a", c.fx.amount, fx.amount, (x) => setFx({ ...fx, amount: x }), c.help.fx.amount)}
                 <Field label={c.fx.from} id="fx-from">
                   <Select options={curOptions} value={fx.from} onValueChange={(x) => setFx({ ...fx, from: x })} />
                 </Field>
@@ -338,8 +341,8 @@ export function CalculatorScreen({
                 <Field label={c.fx.to} id="fx-to">
                   <Select options={curOptions} value={fx.to} onValueChange={(x) => setFx({ ...fx, to: x })} />
                 </Field>
-                {numField("fx-fee", c.fx.fee, fx.fee, (x) => setFx({ ...fx, fee: x }))}
-                {numField("fx-fixed", `${c.fx.fixed} (${fx.from})`, fx.fixed, (x) => setFx({ ...fx, fixed: x }))}
+                {numField("fx-fee", c.fx.fee, fx.fee, (x) => setFx({ ...fx, fee: x }), c.help.fx.fee)}
+                {numField("fx-fixed", `${c.fx.fixed} (${fx.from})`, fx.fixed, (x) => setFx({ ...fx, fixed: x }), c.help.fx.fixed)}
               </div>
               {series.length > 1 ? (
                 <div className="v2-calc-chart">

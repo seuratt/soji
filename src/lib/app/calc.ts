@@ -8,6 +8,9 @@ import type { Rates, Regime } from "@/lib/tax/types";
  */
 export const WEEKS_PER_YEAR = 52;
 
+/** Highest fee percentage the formulas count (platform, payment or transfer fee). The inputs refuse more (calc-input.ts). */
+export const FEE_MAX_PCT = 30;
+
 /** amount in `from` → `to`, through USD. Unknown currency → null (never a guess). */
 export function convert(amount: number, from: string, to: string, rates: Rates): number | null {
   if (from === to) return amount;
@@ -37,7 +40,7 @@ export type TargetInput = {
   vacationWeeks: number;
   /** Monthly costs (internet, equipment, software…), in `currency`. */
   expensesMonthly: number;
-  /** Payment platform fee, percent of what you are paid (0–30). */
+  /** Payment platform fee, percent of what you are paid (0–FEE_MAX_PCT). */
   feePct: number;
   /** ISO-2 country for the tax estimate; unmodelled countries get no tax line. */
   country: string;
@@ -65,7 +68,7 @@ export function targetRate(i: TargetInput, rates: Rates): TargetResult | null {
   const weeks = WEEKS_PER_YEAR - Math.min(Math.max(i.vacationWeeks, 0), 51);
   const hoursPerYear = Math.max(0, i.hoursPerWeek) * weeks;
   if (hoursPerYear <= 0 || i.netMonthly < 0) return null;
-  const fee = Math.min(Math.max(i.feePct, 0), 30) / 100;
+  const fee = Math.min(Math.max(i.feePct, 0), FEE_MAX_PCT) / 100;
   const regime = regimeFor(i.country, i.regimeId);
   const countryCur = COUNTRY_BY_CODE.get(i.country)?.currency ?? i.currency;
   // Tax is computed in the country's currency; everything else stays in the user's currency.
@@ -109,7 +112,7 @@ export const WEEKS_PER_MONTH = WEEKS_PER_YEAR / 12;
 /** Net hourly (after the platform fee) and net monthly at the stated hours, in `base`, best first. Unknown currencies sort last. */
 export function compareJobs(jobs: JobOffer[], base: string, rates: Rates): JobComparison[] {
   const rows = jobs.map((j) => {
-    const fee = Math.min(Math.max(j.feePct, 0), 30) / 100;
+    const fee = Math.min(Math.max(j.feePct, 0), FEE_MAX_PCT) / 100;
     const hourly = convert(j.rate * (1 - fee), j.currency, base, rates);
     const fixed = j.fixedFeeMonthly ? convert(j.fixedFeeMonthly, j.currency, base, rates) ?? 0 : 0;
     const monthly = hourly == null ? null : hourly * Math.max(0, j.hoursPerWeek) * WEEKS_PER_MONTH - fixed;
@@ -121,7 +124,7 @@ export function compareJobs(jobs: JobOffer[], base: string, rates: Rates): JobCo
 
 /** What arrives after a transfer: amount converted, minus a percent and a fixed fee (both in the source currency). */
 export function afterTransfer(amount: number, from: string, to: string, rates: Rates, feePct: number, fixedFee: number) {
-  const net = Math.max(0, amount * (1 - Math.min(Math.max(feePct, 0), 30) / 100) - Math.max(0, fixedFee));
+  const net = Math.max(0, amount * (1 - Math.min(Math.max(feePct, 0), FEE_MAX_PCT) / 100) - Math.max(0, fixedFee));
   const converted = convert(net, from, to, rates);
   return { netSource: net, received: converted };
 }

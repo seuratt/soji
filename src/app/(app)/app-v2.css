@@ -1471,6 +1471,51 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"][data-app-w="narrow"] .v2-tip-ok { min-height: 44px; }
 .soji-app[data-ui="v2"] .v2-tip-arrow { fill: var(--v2-toast-bg); }
 
+/* 04/12 · InfoTip: the ⓘ after a field label (Field `info`) and its bubble. The button is as tall as the label line
+   (18 px) so fields with and without it stay aligned; the hit area grows invisibly to 32 px (44 px on phones). */
+.soji-app[data-ui="v2"] .v2-field-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-field-head > .v2-field-label { min-width: 0; }
+.soji-app[data-ui="v2"] .v2-infotip-btn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--v2-fg-3);
+  cursor: help;
+  transition: color var(--v2-dur-quick) var(--v2-ease-out);
+}
+/* Hit area grows up, down and to the right only: never over the label text on its left (a tap there focuses the input). */
+.soji-app[data-ui="v2"] .v2-infotip-btn::before { content: ""; position: absolute; inset: -7px -10px -7px -4px; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-infotip-btn::before { inset: -13px -22px -13px -4px; }
+.soji-app[data-ui="v2"] .v2-infotip-btn svg { width: 16px; height: 16px; }
+.soji-app[data-ui="v2"] .v2-infotip-btn:hover,
+.soji-app[data-ui="v2"] .v2-infotip-btn[data-state="open"] { color: var(--v2-fg-2); }
+.soji-app[data-ui="v2"] .v2-infotip-btn:focus-visible { outline: 2px solid var(--v2-brand); outline-offset: 1px; }
+.soji-app[data-ui="v2"] .v2-infotip {
+  z-index: var(--v2-z-tip);
+  width: max-content;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 8px 12px;
+  border-radius: var(--v2-r-sm);
+  background: var(--v2-toast-bg);
+  color: var(--v2-toast-fg);
+  box-shadow: var(--v2-shadow-pop);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  overflow-wrap: break-word;
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+.soji-app[data-ui="v2"] .v2-infotip[data-state="open"] { animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-infotip-arrow { fill: var(--v2-toast-bg); }
+
 /* Menu */
 .soji-app[data-ui="v2"] .v2-menu {
   z-index: var(--v2-z-menu);

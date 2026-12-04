@@ -46,6 +46,11 @@ export const useField = () => React.useContext(FieldContext);
 
 export type FieldProps = {
   label: React.ReactNode;
+  /**
+   * An `<InfoTip>` after the label (04/12): "what does this field really ask for?". It sits beside the `<label>`, not
+   * inside it, so a click on it never focuses the control and its name is not read as part of the control's name.
+   */
+  info?: React.ReactNode;
   hint?: React.ReactNode;
   error?: React.ReactNode;
   /** Message shown when native validation fails (e.g. a required field left empty). */
@@ -58,7 +63,7 @@ export type FieldProps = {
   children: React.ReactNode;
 };
 
-export function Field({ label, hint, error, invalidMessage, required, disabled, id: idProp, className, children }: FieldProps) {
+export function Field({ label, info, hint, error, invalidMessage, required, disabled, id: idProp, className, children }: FieldProps) {
   const auto = React.useId();
   const id = idProp ?? `f${auto}`;
   const [nativeError, setNativeError] = React.useState<string | null>(null);
@@ -79,13 +84,23 @@ export function Field({ label, hint, error, invalidMessage, required, disabled, 
     reportInvalid,
     clearInvalid,
   };
+  const labelEl = (
+    <label className="v2-field-label" id={ctx.labelId} htmlFor={id}>
+      {label}
+      {required ? <span className="v2-field-req" aria-hidden="true"> *</span> : null}
+    </label>
+  );
   return (
     <FieldContext.Provider value={ctx}>
       <div className={cn("v2-field", className)} data-slot="v2-field" data-invalid={shown ? "" : undefined}>
-        <label className="v2-field-label" id={ctx.labelId} htmlFor={id}>
-          {label}
-          {required ? <span className="v2-field-req" aria-hidden="true"> *</span> : null}
-        </label>
+        {info ? (
+          <div className="v2-field-head">
+            {labelEl}
+            {info}
+          </div>
+        ) : (
+          labelEl
+        )}
         {children}
         {shown ? (
           <p className="v2-field-error" id={errorId}>

@@ -12,6 +12,7 @@ import {
   hasForYou,
   JOBS_Q_MAX,
   jobsFilterCount,
+  jobsOriginsFor,
   jobsViews,
   parseJobsQuery,
   writeJobsQuery,
@@ -188,6 +189,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   // since "Ver mais" reaches all of them; elsewhere it counts the loaded rows like the other origins.
   const worldKey = `${query.q}|${query.fresh}`;
   const requestCount = world?.requestCount;
+  // 04/12: Vagas IA and Remotas never read the world database: they filter the loaded rows (Worldwide rows in the App are
+  // hybrid / on-site, so Remotas has none; Vagas IA takes the loaded Worldwide AI-training rows only).
   const dbWorld = query.view === "all" && !query.can;
   React.useEffect(() => {
     if (dbWorld) requestCount?.(query.q, query.fresh);
@@ -255,33 +258,37 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
       worldOn: (world?.total ?? 0) > 0 || jobs.some((j) => j.source === "world"),
     };
   }, [jobs, query, now, prepared, dbWorld, world?.counts, world?.total, worldKey, panelCount, worldFacets, filters]);
-  // The Origem section shows when more than one origin has roles (or when Tech exists, as before APP-549).
-  const showOrigins = originCounts.worldOn || jobs.some((j) => j.source === "tech") || [originCounts.soji, originCounts.tech].filter((n) => n > 0).length > 1;
+  // The Origem section shows when more than one origin has roles (or when Tech exists, as before APP-549). 04/12: the
+  // view decides which origins make sense (`jobsOriginsFor`): none in Vagas IA, no "Pelo mundo" in Remotas.
+  const viewOrigins = jobsOriginsFor(query.view);
+  const showOrigins = viewOrigins.length > 1 && (originCounts.worldOn || jobs.some((j) => j.source === "tech") || [originCounts.soji, originCounts.tech].filter((n) => n > 0).length > 1);
   const narrowed = filterCount > 0 || query.q !== "";
 
-  // Empty: the view's own state (nothing saved / prepared yet) only when the view itself is empty; otherwise "no results".
-  const viewEmpty = inView.length === 0 && (query.view === "saved" || query.view === "prepared");
+  // Empty: the view's own state (nothing saved / prepared yet, no AI or remote role open) only when the view itself is
+  // empty; otherwise "no results".
+  const viewEmpty = inView.length === 0 && (query.view === "saved" || query.view === "prepared" || query.view === "ai" || query.view === "remote");
   // By cause (QA M1): search only → "Nenhuma vaga com «q»" + "Limpar pesquisa"; any filter → "… limpa os filtros" + "Limpar filtros".
   // QA I2: Para ti with one origin and no fit of that origin → its own state ("Ainda não há vagas pelo mundo para o teu
   // perfil · Ver todas pelo mundo"), never "no results for this search" when nothing was searched.
   const originEmpty = query.view === "foryou" && query.origin !== null && inView.length === 0 && !query.q;
   const empty: JobsEmptyKind = viewEmpty
-    ? (query.view as "saved" | "prepared")
+    ? (query.view as "saved" | "prepared" | "ai" | "remote")
     : originEmpty
       ? (`foryou-${query.origin}` as JobsEmptyKind)
       : filterCount === 0 && query.q
         ? "search"
         : "none";
   const firstView = views[0];
+  // Vagas IA and Remotas empty → Todas (the first view could be Para ti, which is narrower still).
   const emptyAction = viewEmpty
-    ? { onClick: () => clearAll(firstView) }
+    ? { onClick: () => clearAll(query.view === "ai" || query.view === "remote" ? "all" : firstView) }
     : originEmpty
       ? { onClick: () => commit({ ...current(), q: typed.current, view: "all" }, "push") }
       : narrowed
         ? { onClick: () => clearAll() }
         : undefined;
   // "Ver vagas para ti" only makes sense when Para ti exists; otherwise "Ver todas as vagas".
-  const emptyLabel = viewEmpty && firstView !== "foryou" ? t.allCta : undefined;
+  const emptyLabel = viewEmpty && (query.view === "saved" || query.view === "prepared") && firstView !== "foryou" ? t.allCta : undefined;
 
   // The selection to compare (APP-518) lives in the URL (`?cmp=a,b,c`): global across views and filters (APP-516 QA I3),
   // kept on reload and in shared links. Only roles of this list count; the free plan has no compare (no checkboxes).
@@ -384,7 +391,7 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
             });
           }}
         />
-        {worldBusy && query.origin !== "soji" && query.origin !== "tech" && (
+        {worldBusy && query.origin !== "soji" && query.origin !== "tech" && query.view !== "remote" && (
           // Round 3 N3-5: never omit Worldwide roles silently when the one App connection was busy.
           <p className="v2-caption flex flex-wrap items-baseline gap-x-2" role="status">
             <span>{v.worldBusyList}</span>
@@ -488,7 +495,7 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
             </FilterSection>
             {showOrigins && (
               <FilterSection title={t.origin} active={query.origin ? 1 : 0}>
-                {(["soji", "tech", "world"] as const)
+                {viewOrigins
                   .filter((o) => o === "soji" || (o === "tech" ? originCounts.tech > 0 || jobs.some((j) => j.source === "tech") : originCounts.worldOn))
                   .map((o) => (
                     <FilterOption

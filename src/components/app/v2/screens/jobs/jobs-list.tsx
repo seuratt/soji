@@ -15,7 +15,7 @@ import { useTipProps } from "@/components/app/v2/hooks/tips";
 type C = (typeof JOBS_COPY)["en"];
 
 /** Which empty state the list shows when it has no rows (APP-516 picks the view; "none" = search/filters). */
-export type JobsEmptyKind = "saved" | "prepared" | "search" | "none" | "foryou-soji" | "foryou-tech" | "foryou-world";
+export type JobsEmptyKind = "saved" | "prepared" | "ai" | "remote" | "search" | "none" | "foryou-soji" | "foryou-tech" | "foryou-world";
 
 export const JOBS_PAGE = 30;
 export { COMPARE_MAX };

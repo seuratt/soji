@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_START, compareNewest, decodeAllCursor, decodeRemoteCursor, encodeAllCursor, encodeRemoteCursor, mergeAllPages, type Keyed, type StreamPage } from "./world-cursor";
+import { ALL_START, compareNewest, skippedStream, skipRemoteRead, decodeAllCursor, decodeRemoteCursor, encodeAllCursor, encodeRemoteCursor, mergeAllPages, type Keyed, type StreamPage } from "./world-cursor";
 
 const W = "clxworld00000000001";
 const k = (id: string, posted: number | null, seen: number): Keyed => ({ id, postedAt: posted == null ? null : new Date(posted), firstSeenAt: new Date(seen) });
@@ -65,5 +65,32 @@ describe("04/12 · merge order and per-stream advance", () => {
     // A cut walk: every row it found used → its scanned position (moves forward).
     const cut = mergeAllPages(ALL_START, { world: page([k("w0000000001", 9, 9)], "wscan00000", true), remote: page([], null) }, 30, of);
     expect(cut.next).toEqual({ world: "wscan00000", remote: "end" });
+  });
+});
+
+describe("04/12 · a slow world read skips the remote read in the same click", () => {
+  const page = (keys: Keyed[], next: string | null, slow = false): StreamPage<string> => ({ items: keys.map((key) => ({ row: key.id, key })), next, slow });
+  const of = { world: (x: Keyed) => x.id, remote: encodeRemoteCursor };
+
+  it("skips after a busy/slow world read or one that used its budget; never when remote ended or world was not read", () => {
+    expect(skipRemoteRead(R, { slow: true }, 100, 4000)).toBe(true);
+    expect(skipRemoteRead(null, { slow: false }, 4000, 4000)).toBe(true);
+    expect(skipRemoteRead(R, { slow: false }, 900, 4000)).toBe(false);
+    expect(skipRemoteRead("end", { slow: true }, 9000, 4000)).toBe(false);
+    expect(skipRemoteRead(R, null, 9000, 4000)).toBe(false);
+  });
+
+  it("the skipped remote stream keeps its cursor (started or not) and the short page says 'keep looking'", () => {
+    const w = [k("w0000000002", 9, 9), k("w0000000001", 8, 8)];
+    const m = mergeAllPages({ world: null, remote: R }, { world: page(w, "wscan00000", true), remote: skippedStream<string>(R) }, 30, of);
+    expect(m.rows).toEqual(["w0000000002", "w0000000001"]);
+    expect(m.next).toEqual({ world: "wscan00000", remote: R });
+    expect(m.slow).toBe(true);
+    const fresh = mergeAllPages(ALL_START, { world: page([], null, true), remote: skippedStream<string>(null) }, 30, of);
+    expect(fresh).toEqual({ rows: [], next: ALL_START, slow: true });
+    // A full world page that used the budget: no "keep looking", remote still unchanged.
+    const full = mergeAllPages({ world: null, remote: R }, { world: page(w, "w0000000001"), remote: skippedStream<string>(R) }, 2, of);
+    expect(full.next).toEqual({ world: "w0000000001", remote: R });
+    expect(full.slow).toBe(false);
   });
 });

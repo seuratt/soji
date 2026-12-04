@@ -76,7 +76,7 @@ export type JobsScreenProps = {
     total: number;
     counts: Record<string, { n: number; atLeast: boolean }>;
     requestCount: (q: string, fresh: boolean) => void;
-    more: (q: string, fresh: boolean, filters?: string) => void;
+    more: (q: string, fresh: boolean, filters?: string, origin?: "world" | null) => void;
     busy: boolean;
     done: boolean;
     /** The last page was cut short by the time limit (or failed): the list says so and offers to keep going. */
@@ -221,11 +221,14 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, hasProfile, 
   }, [worldViaDb, filtersOpen, panelCount, requestFacets, filtersQS, query.q, query.fresh]);
   const worldFacets = worldViaDb ? world?.facets?.[facetKey] : undefined;
   const moreWorld = world?.more;
+  // 04/12: Todas's pages per origin ("Pelo mundo" skips the Tech mirrors on the server), so the origin is in their key.
+  const worldOrigin = query.origin === "world" ? "world" : null;
+  const worldPageKey = `${pageKey}|${worldOrigin ?? ""}`;
   React.useEffect(() => {
-    if (worldViaDb && panelCount > 0) void moreWorld?.(query.q, query.fresh, filtersQS);
-    // Only when the filters, search or "Novas" change (a new key restarts the pages).
+    if (worldViaDb && panelCount > 0) void moreWorld?.(query.q, query.fresh, filtersQS, worldOrigin);
+    // Only when the filters, search, "Novas" or origin change (a new key restarts the pages).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [worldViaDb, panelCount > 0, filtersQS, query.q, query.fresh]);
+  }, [worldViaDb, panelCount > 0, filtersQS, query.q, query.fresh, worldOrigin]);
   // 04/12 · Remotas pages the world store's remote roles (every origin but SOJI's own board; with one origin chosen the
   // list stays on the loaded rows, since most remote pages are Worldwide rows). With a search, "Novas" or panel filters the
   // first page loads by itself (the loaded rows alone would be a handful); otherwise "Ver mais vagas remotas" asks.
@@ -282,8 +285,8 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, hasProfile, 
   // so the caption says "N+" until the pages end.
   const allTotal = remoteInAll ? allCaptionTotal({ worldExact: worldExact ? counts.total : null, localTech: queried.filter((j) => j.source === "tech").length, remoteTotal: remote?.total ?? null, narrowed: panelCount > 0 || query.q !== "" || query.fresh, can: query.can, origin: query.origin }) : null;
   const listTotal = allTotal != null ? Math.max(allTotal, rows.length) : worldExact ? counts.total : remoteAll != null ? Math.max(remoteAll, rows.length) : rows.length;
-  const pageLoaded = !worldViaDb || world?.key === pageKey || panelCount === 0;
-  const totalAtLeast = worldViaDb && !(world?.done && world.key === pageKey) && (!worldExact || (remoteInAll && allTotal == null));
+  const pageLoaded = !worldViaDb || world?.key === worldPageKey || panelCount === 0;
+  const totalAtLeast = worldViaDb && !(world?.done && world.key === worldPageKey) && (!worldExact || (remoteInAll && allTotal == null));
   const narrow = useAppWidth() !== "wide";
   const intl = locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en";
   const regionNames = React.useMemo(() => new Intl.DisplayNames([intl], { type: "region" }), [intl]);
@@ -477,7 +480,7 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, hasProfile, 
           totalAtLeast={totalAtLeast}
           // I6: a shared or reloaded link shows the skeleton until the first filtered Worldwide page arrives (never "0 vagas").
           // N3-10: also while the first page of a new key is on its way (the key changes as the request starts).
-          loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === pageKey && !world.done) || (remotePending && (!remoteMine || !!remote!.busy || chainStep === "next")))}
+          loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === worldPageKey && !world.done) || (remotePending && (!remoteMine || !!remote!.busy || chainStep === "next")))}
           // Remotas with pages left: no empty state, the "Ver mais vagas remotas" / "Continuar a procurar" below says what to do.
           emptyPending={remotePending}
         />
@@ -506,7 +509,7 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, hasProfile, 
           }
           const fitsMode = !!fitMore && !fitMore.done && fitMore.left > 0 && query.view === "all" && query.origin !== "soji" && query.origin !== "tech" && panelCount === 0 && !query.q && !query.fresh;
           // 04/12: the pages also bring remote roles, so they stay while the remote store has any.
-          const dbMode = !!world && worldViaDb && query.view === "all" && (world.key === pageKey || originCounts.world > rows.filter((j) => j.source === "world").length || (remoteInAll && (remote?.total ?? 0) > 0));
+          const dbMode = !!world && worldViaDb && query.view === "all" && (world.key === worldPageKey || originCounts.world > rows.filter((j) => j.source === "world").length || (remoteInAll && (remote?.total ?? 0) > 0));
           if (!fitsMode && !dbMode) return null;
           const nf = new Intl.NumberFormat(locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : "en");
           if (fitsMode)
@@ -520,13 +523,13 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, hasProfile, 
             );
           return (
             <div className="flex flex-col items-start gap-1">
-              {world!.key === pageKey && world!.done ? (
+              {world!.key === worldPageKey && world!.done ? (
                 <p className="v2-caption" role="status">{t.worldEnd}</p>
               ) : (
                 <>
-                  {world!.key === pageKey && world!.slow && !world!.busy && <p className="v2-caption" role="status">{worldBusyText(locale)}</p>}
-                  <Button variant="secondary" loading={world!.busy} loadingLabel={t.worldMoreLoading} onClick={() => world!.more(query.q, query.fresh, filtersQS)}>
-                    {world!.key === pageKey && world!.slow ? v.keepLooking : t.worldMore}
+                  {world!.key === worldPageKey && world!.slow && !world!.busy && <p className="v2-caption" role="status">{worldBusyText(locale)}</p>}
+                  <Button variant="secondary" loading={world!.busy} loadingLabel={t.worldMoreLoading} onClick={() => world!.more(query.q, query.fresh, filtersQS, worldOrigin)}>
+                    {world!.key === worldPageKey && world!.slow ? v.keepLooking : t.worldMore}
                   </Button>
                 </>
               )}

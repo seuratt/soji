@@ -171,7 +171,7 @@ function worldForList(rows: SojiJob[], l: ReturnType<typeof appLocale>, scored: 
  * world ids). `fresh` = "Novas esta semana". 04/12: Worldwide hybrid / on-site and remote roles merged, newest first
  * (`moreAllForAccount`).
  */
-export async function moreWorldJobs(locale: string, after: string | null, q: string, opts: { fresh?: boolean; exclude?: string[]; filters?: string } = {}): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
+export async function moreWorldJobs(locale: string, after: string | null, q: string, opts: { fresh?: boolean; exclude?: string[]; filters?: string; origin?: string | null } = {}): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
   const { account, ent } = await currentAccess();
   if (!account) return { rows: [], next: null };
   // 04/12: Todas pages the Worldwide and the remote streams together; `after` is their compound cursor (a bare world id from
@@ -183,7 +183,9 @@ export async function moreWorldJobs(locale: string, after: string | null, q: str
   const scored = ent.can("alerts", "view");
   // APP-553: the App filters as the URL writes them (parsed and validated here, unknown values dropped).
   const filters = typeof opts?.filters === "string" ? parseJobFilters(new URLSearchParams(opts.filters.slice(0, 2000))) : undefined;
-  const { rows, next, slow } = await moreAllForAccount(account.id, { scored, after: null, cursor, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), exclude, filters });
+  // 04/12: origin "Pelo mundo" → the remote stream skips the Tech & Startups mirrors (that origin hides them).
+  const noMirrors = opts?.origin === "world";
+  const { rows, next, slow } = await moreAllForAccount(account.id, { scored, after: null, cursor, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), exclude, filters, noMirrors });
   return { next, slow, rows: worldForList(rows, l, scored) };
 }
 

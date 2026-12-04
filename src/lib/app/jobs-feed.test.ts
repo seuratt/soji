@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { remoteRowSlug, sortSojiJobs } from "./jobs-feed";
+import { remoteKeeps, remoteRowSlug, sortSojiJobs } from "./jobs-feed";
 
 const r = (slug: string, o: { score?: number | null; matched?: boolean; elig?: "ok" | "check" | "no" | null; at?: string }) => ({
   slug,
@@ -31,5 +31,16 @@ describe("04/12 · Remotas row refs (remoteRowSlug)", () => {
   it("a mirror with an invalid Tech slug is skipped, never turned into a world row the panel refuses", () => {
     for (const bad of ["Upper-Case", "-leading-dash", "has space", "../etc", "a".repeat(200)]) expect(remoteRowSlug({ slug: "ok-slug-1a2b", techSlug: bad })).toBeNull();
     expect(remoteRowSlug({ slug: "Bad Slug", techSlug: null })).toBeNull();
+  });
+});
+
+describe("04/12 · Todas with 'Pelo mundo': the remote stream skips Tech mirrors (remoteKeeps)", () => {
+  it("mirrors are kept normally and skipped with noMirrors; career-site roles always kept; bad refs never", () => {
+    const mirror = { slug: "ml-engineer-acme-1a2b", techSlug: "ml-engineer-acme" };
+    const career = { slug: "ml-engineer-acme-1a2b", techSlug: null };
+    expect(remoteKeeps(mirror, false)).toBe(true);
+    expect(remoteKeeps(mirror, true)).toBe(false);
+    expect(remoteKeeps(career, true)).toBe(true);
+    expect(remoteKeeps({ slug: "ok-slug-1a2b", techSlug: "Upper-Case" }, false)).toBe(false);
   });
 });

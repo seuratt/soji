@@ -108,13 +108,14 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
   const [world, setWorld] = React.useState<WorldPages>({ key: "", rows: [], next: null, done: false, busy: false });
   // APP-553: the App filters (as the URL writes them) are part of the key: new filters start the pages again.
   const loadMoreWorld = React.useCallback(
-    async (q: string, fresh: boolean, filters = "") => {
-      const key = `${q}|${fresh}|${filters}`;
+    async (q: string, fresh: boolean, filters = "", origin: "world" | null = null) => {
+      // 04/12: the origin is part of the key ("Pelo mundo" pages skip the Tech mirrors on the server).
+      const key = `${q}|${fresh}|${filters}|${origin ?? ""}`;
       const restart = world.key !== key;
       const after = restart ? null : world.next;
       setWorld((w) => ({ ...(restart ? { key, rows: [], next: null, done: false } : w), busy: true }));
       // A failed call is "slow" (try again), never the end of the list (QA I3).
-      const res: { rows: SojiJob[]; next: string | null; slow?: boolean } = await moreWorldJobs(locale, after, q, { fresh, exclude: shownWorld, filters }).catch(() => ({ rows: [] as SojiJob[], next: after, slow: true }));
+      const res: { rows: SojiJob[]; next: string | null; slow?: boolean } = await moreWorldJobs(locale, after, q, { fresh, exclude: shownWorld, filters, origin }).catch(() => ({ rows: [] as SojiJob[], next: after, slow: true }));
       setWorld((w) => {
         // A newer key started while this page was on its way: drop it.
         if (w.key !== key) return w;

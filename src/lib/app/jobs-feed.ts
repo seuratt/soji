@@ -15,7 +15,7 @@ import { fitOrder, forYouCandidates } from "./for-you-pick";
 import { readFacts, type EmploymentType, type JobFacts } from "@/lib/jobs/facts";
 import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibility";
 import { profilePrefs } from "./wizard-where";
-import { countryFromAccount, countWorldRows, decodeRemoteCursor, loadWorldCandidates, loadWorldRowsBySlugs, loadWorldRowsState, parseWorldRowSlug, readRemotePage, readWorldPage, remoteFacets, worldCandidateScope, worldPlace, worldRowSlug, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_POOL, type RemoteRaw, type WorldRow } from "./world-feed";
+import { countryFromAccount, countWorldRows, decodeRemoteCursor, loadWorldCandidates, loadWorldRowsBySlugs, loadWorldRowsState, parseWorldRowSlug, readRemotePage, readWorldPage, remoteFacets, PAGE_BUDGET_MS, worldCandidateScope, worldPlace, worldRowSlug, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_POOL, type RemoteRaw, type WorldRow } from "./world-feed";
 
 import { passesGuard, roleGuards, type ConceptId } from "./area-concepts";
 import { asAreas } from "./profile-profession";
@@ -23,7 +23,7 @@ import { finishVisa, rightsOf, sojiFacets, techFacets } from "./row-facets";
 import { sponsorRecords, type SponsorLookup } from "@/lib/visa-sponsors/lookup";
 import { EMPTY_FILTERS, jobFiltersCount, matchesFilters, type FacetCounts, type JobFacets, type JobFilters } from "./job-filters";
 import { foldSearch, remoteImpossible } from "./jobs-query";
-import { encodeAllCursor, encodeRemoteCursor, mergeAllPages, type AllCursor, type StreamPage } from "./world-cursor";
+import { encodeAllCursor, encodeRemoteCursor, mergeAllPages, skippedStream, skipRemoteRead, type AllCursor, type StreamPage } from "./world-cursor";
 import { worldFacetCounts } from "@/lib/world/queries";
 import { worldEnabled } from "@/lib/world/db";
 import { appCities, appCube, cubeCounts, postingEstimates } from "./world-counts";
@@ -657,12 +657,16 @@ async function worldStream(ctx: WorldCtx, opts: WorldStreamOpts): Promise<Stream
  */
 export async function moreAllForAccount(
   accountId: string,
-  opts: WorldStreamOpts & { cursor: AllCursor },
+  opts: WorldStreamOpts & { cursor: AllCursor; noMirrors?: boolean },
 ): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
   const ctx = await worldContext(accountId, opts.scored);
   const c = opts.cursor;
+  const t0 = Date.now();
   const world = c.world === "end" ? null : await worldStream(ctx, { ...opts, after: c.world });
-  const remote = c.remote === "end" ? null : await remoteStream(accountId, ctx, { ...opts, after: c.remote });
+  // 04/12 (product owner): a world read that was busy, slow or used its whole budget skips the remote read in this click
+  // (never ~8 s per click); the remote stream stays where it was and the list offers "Continuar a procurar".
+  const skipRemote = skipRemoteRead(c.remote, world, Date.now() - t0, PAGE_BUDGET_MS);
+  const remote = c.remote === "end" ? null : skipRemote ? skippedStream<SojiJob>(c.remote) : await remoteStream(accountId, ctx, { ...opts, after: c.remote });
   const merged = mergeAllPages(c, { world, remote }, WORLD_PAGE, { world: (k) => k.id, remote: encodeRemoteCursor });
   return { rows: merged.rows, next: merged.next ? encodeAllCursor(merged.next) : null, slow: merged.slow };
 }
@@ -737,6 +741,11 @@ export async function moreRemoteForAccount(
   return { rows: page.items.map((x) => x.row), next: page.next, slow: page.slow };
 }
 
+/** A remote row the stream may list: a valid ref, and not a Tech mirror when `noMirrors` (Todas with "Pelo mundo"). */
+export function remoteKeeps(r: Pick<RemoteRaw, "slug" | "techSlug">, noMirrors: boolean): boolean {
+  return remoteRowSlug(r) !== null && !(noMirrors && r.techSlug);
+}
+
 /**
  * One page of the remote stream (Remotas, and Todas's second stream), each row with its place in the order. null = no
  * remote role can match the filters (or the cursor is malformed).
@@ -744,7 +753,7 @@ export async function moreRemoteForAccount(
 async function remoteStream(
   accountId: string,
   ctx: WorldCtx,
-  opts: { scored: boolean; after: string | null; q?: string; since?: Date | null; filters?: JobFilters },
+  opts: { scored: boolean; after: string | null; q?: string; since?: Date | null; filters?: JobFilters; noMirrors?: boolean },
 ): Promise<StreamPage<SojiJob> | null> {
   if (remoteImpossible(opts.filters)) return null;
   const after = opts.after ? decodeRemoteCursor(opts.after) : null;
@@ -753,10 +762,12 @@ async function remoteStream(
   const none = new Map<string, string>();
   const needle = foldSearch((opts.q ?? "").replace(/\s+/g, " ").trim().slice(0, 80));
   const f = opts.filters && jobFiltersCount(opts.filters) > 0 ? opts.filters : null;
+  // 04/12: Todas with "Pelo mundo" skips the Tech & Startups mirrors (that origin hides them); read, so the cursor moves past.
+  const noMirrors = !!opts.noMirrors;
   const keep =
-    needle || f
+    needle || f || noMirrors
       ? async (raw: RemoteRaw[]) => {
-          const hits = (needle ? raw.filter((r) => foldSearch(`${r.title} ${r.company}`).includes(needle)) : raw).filter((r) => remoteRowSlug(r) !== null);
+          const hits = (needle ? raw.filter((r) => foldSearch(`${r.title} ${r.company}`).includes(needle)) : raw).filter((r) => remoteKeeps(r, noMirrors));
           // The visa state needs the registers only when a visa filter is on.
           const lookup = f?.visa.length ? await sponsorRecords(hits.map((r) => r.company)) : () => [];
           return new Set(hits.filter((r) => !f || matchesFilters(remoteListRow(r, ctx, false, none, rights, lookup), f)).map((r) => r.id));

@@ -77,6 +77,23 @@ export function compareNewest(a: Keyed, b: Keyed): number {
 export type StreamPage<T> = { items: { row: T; key: Keyed }[]; next: string | null; slow: boolean };
 
 /**
+ * A stream not read in this click (the other one used the time): no rows, slow, and its position unchanged, so the merge
+ * keeps its cursor and the list offers to keep going.
+ */
+export function skippedStream<T>(c: StreamCursor): StreamPage<T> {
+  return { items: [], next: c === "end" ? null : c, slow: true };
+}
+
+/**
+ * Whether Todas's click skips the remote read (product owner 04/12): the world read was busy, slow or used its whole
+ * budget, so a second read would make the click take twice as long. Never when the remote stream already ended or the
+ * world stream was not read.
+ */
+export function skipRemoteRead(remote: StreamCursor, world: { slow: boolean } | null, elapsedMs: number, budgetMs: number): boolean {
+  return remote !== "end" && !!world && (world.slow || elapsedMs >= budgetMs);
+}
+
+/**
  * Merges the two streams' pages into one page of at most `take` rows, newest first. `null` page = the stream was not read
  * (ended before, or no role can match the filters): it ends. Each stream's next position:
  * - every row of its page went into the merged page → its own `next` (null → ended, unless the read was slow: then it stays

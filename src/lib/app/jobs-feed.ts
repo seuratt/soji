@@ -656,11 +656,21 @@ export async function moreWorldForAccount(
  * is listed and opened as the Tech row ("tech:<slug>", the panel reads it from Tech & Startups); a remote role read from a
  * career site is a Worldwide row ("world:<slug>", remote). Eligibility notes only on paid plans, as for every row (R4).
  */
+/**
+ * The list ref of a Remotas row (pure, tested): a mirror opens as its Tech row ("tech:<slug>"), a career-site role as a
+ * Worldwide row ("world:<slug>"). A mirror whose Tech slug fails validation is null (skipped): it can open neither as a
+ * Tech row nor as a Worldwide row (the panel refuses Worldwide rows that have a techSlug).
+ */
+export function remoteRowSlug(r: Pick<RemoteRaw, "slug" | "techSlug">): string | null {
+  if (r.techSlug) return parseTechRowSlug(techRowSlug(r.techSlug)) ? techRowSlug(r.techSlug) : null;
+  return parseWorldRowSlug(worldRowSlug(r.slug)) ? worldRowSlug(r.slug) : null;
+}
+
 function remoteListRow(r: RemoteRaw, ctx: Pick<WorldCtx, "p" | "prefs">, scored: boolean, status: ReadonlyMap<string, string>, rights: Set<string> | null, lookup: SponsorLookup) {
   const facts = readFacts(r.facts);
   const employmentTypes = kindsOf(facts);
-  const tech = r.techSlug && parseTechRowSlug(techRowSlug(r.techSlug)) ? r.techSlug : null;
-  const slug = tech ? techRowSlug(tech) : worldRowSlug(r.slug);
+  const slug = remoteRowSlug(r) ?? worldRowSlug(r.slug);
+  const tech = r.techSlug ? r.techSlug : null;
   const list = Array.isArray(r.countries) ? r.countries.filter((c): c is string => typeof c === "string") : [];
   const mins = asMinPay(ctx.p?.minPay);
   const source: JobSource = tech ? "tech" : "world";
@@ -714,21 +724,23 @@ export async function moreRemoteForAccount(
   const keep =
     needle || f
       ? async (raw: RemoteRaw[]) => {
-          const hits = needle ? raw.filter((r) => foldSearch(`${r.title} ${r.company}`).includes(needle)) : raw;
+          const hits = (needle ? raw.filter((r) => foldSearch(`${r.title} ${r.company}`).includes(needle)) : raw).filter((r) => remoteRowSlug(r) !== null);
           // The visa state needs the registers only when a visa filter is on.
           const lookup = f?.visa.length ? await sponsorRecords(hits.map((r) => r.company)) : () => [];
           return new Set(hits.filter((r) => !f || matchesFilters(remoteListRow(r, ctx, false, none, rights, lookup), f)).map((r) => r.id));
         }
       : undefined;
   const page = await readRemotePage({ after, take: REMOTE_PAGE, since: opts.since, keep });
-  if (!page.rows.length) return { rows: [], next: page.next, slow: page.slow };
-  const slugs = page.rows.map((r) => (r.techSlug ? techRowSlug(r.techSlug) : worldRowSlug(r.slug)));
+  // The cursor stays the page's own (a skipped row was read, so paging moves past it).
+  const listed = page.rows.filter((r) => remoteRowSlug(r) !== null);
+  if (!listed.length) return { rows: [], next: page.next, slow: page.slow };
+  const slugs = listed.map((r) => remoteRowSlug(r)!);
   const [lookup, apps] = await Promise.all([
-    sponsorRecords(page.rows.map((r) => r.company)),
+    sponsorRecords(listed.map((r) => r.company)),
     appDb().proApplication.findMany({ where: { accountId, jobSlug: { in: slugs } }, select: { jobSlug: true, status: true } }),
   ]);
   const status = new Map(apps.map((a) => [a.jobSlug!, a.status]));
-  const rows = page.rows.map((r) => remoteListRow(r, ctx, opts.scored, status, rights, lookup));
+  const rows = listed.map((r) => remoteListRow(r, ctx, opts.scored, status, rights, lookup));
   return { rows: withWizard(rows, ctx, opts.scored) as SojiJob[], next: page.next, slow: page.slow };
 }
 

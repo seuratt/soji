@@ -96,6 +96,16 @@ export function remotePaging(query: Pick<JobsQuery, "view" | "origin" | "q" | "f
   return panelFilters > 0 || query.q.trim() !== "" || query.fresh ? "auto" : "button";
 }
 
+/**
+ * The Remotas caption total when no search or filter narrows the list (04/12): every remote role of the world store (the
+ * facets snapshot; the Tech rows are its mirrors) plus the SOJI board's remote roles shown, which live elsewhere. null =
+ * count the rows shown: while paging by itself (search, "Novas", panel filters), before the snapshot answers, and with
+ * "Só as que posso" (the snapshot knows nothing of the person's eligibility).
+ */
+export function remoteCaptionTotal(o: { paging: "off" | "auto" | "button"; can: boolean; total: number | null; sojiShown: number }): number | null {
+  return o.paging === "button" && !o.can && o.total != null ? o.total + o.sojiShown : null;
+}
+
 export function defaultJobsView(ctx: JobsQueryCtx): JobsView {
   return jobsViews(ctx)[0];
 }

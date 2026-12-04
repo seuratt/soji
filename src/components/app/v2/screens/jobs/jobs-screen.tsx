@@ -15,6 +15,7 @@ import {
   jobsOriginsFor,
   jobsViews,
   remotePaging,
+  remoteCaptionTotal,
   parseJobsQuery,
   writeJobsQuery,
   type JobsQuery,
@@ -251,9 +252,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   const rights = React.useMemo(() => (visaRights ? new Set(visaRights) : null), [visaRights]);
   // L1/L7: the real total with these filters: SOJI/Tech rows here + every Worldwide role (cube) when that count is exact.
   const worldExact = worldViaDb && !!worldFacets?.counts;
-  // Remotas without search or filters: every remote role of the world store (snapshot; the Tech rows are its mirrors) plus
-  // the SOJI board's remote roles, which live elsewhere.
-  const remoteAll = remoteView && !remoteAuto && remote?.total != null ? remote.total + rows.filter((j) => j.source === "soji").length : null;
+  // Remotas without search or filters: the snapshot's remote roles plus the SOJI board's (`remoteCaptionTotal`).
+  const remoteAll = remoteCaptionTotal({ paging, can: query.can, total: remote?.total ?? null, sojiShown: rows.filter((j) => j.source === "soji").length });
   const listTotal = worldExact ? counts.total : remoteAll != null ? Math.max(remoteAll, rows.length) : rows.length;
   const pageLoaded = !worldViaDb || world?.key === pageKey || panelCount === 0;
   const totalAtLeast = worldViaDb && !worldExact && !(world?.done && world.key === pageKey);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyJobsQuery, defaultJobsView, foldSearch, isAiJob, isRemoteJob, jobsFilterCount, jobsOriginFor, jobsOriginsFor, jobsViews, parseJobsQuery, remoteImpossible, remotePaging, writeJobsQuery, type JobsQuery, type JobsQueryRow } from "./jobs-query";
+import { applyJobsQuery, defaultJobsView, foldSearch, isAiJob, isRemoteJob, jobsFilterCount, jobsOriginFor, jobsOriginsFor, jobsViews, parseJobsQuery, remoteCaptionTotal, remoteImpossible, remotePaging, writeJobsQuery, type JobsQuery, type JobsQueryRow } from "./jobs-query";
 
 const PRO = { scored: true, forYou: true };
 const PRO_NO_PROFILE = { scored: true, forYou: false };
@@ -225,5 +225,14 @@ describe("Remotas › world store pages (04/12)", () => {
     expect(remoteImpossible({ city: null, modes: ["remote", "hybrid"] })).toBe(false);
     expect(remoteImpossible({ city: null, modes: ["hybrid", "onsite"] })).toBe(true);
     expect(remoteImpossible({ city: "Lisboa", modes: [] })).toBe(true);
+  });
+
+  it("caption total: the snapshot + SOJI's remote roles only for the unfiltered list; never with 'Só as que posso'", () => {
+    expect(remoteCaptionTotal({ paging: "button", can: false, total: 303_000, sojiShown: 12 })).toBe(303_012);
+    expect(remoteCaptionTotal({ paging: "button", can: false, total: null, sojiShown: 12 })).toBeNull();
+    // The snapshot knows nothing of eligibility: count the rows shown instead.
+    expect(remoteCaptionTotal({ paging: "button", can: true, total: 303_000, sojiShown: 12 })).toBeNull();
+    expect(remoteCaptionTotal({ paging: "auto", can: false, total: 303_000, sojiShown: 12 })).toBeNull();
+    expect(remoteCaptionTotal({ paging: "off", can: false, total: 303_000, sojiShown: 12 })).toBeNull();
   });
 });

@@ -3346,48 +3346,93 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] {
   --v2-aura-core: #2f5fe0;
   --v2-aura-glow: #5b8cff;
-  --v2-aura-light: #e3ebff;
-  --v2-aura-strength: 0.62;
+  --v2-aura-light: #dce6ff;
+  --v2-aura-tint: #8b7bff;
+  --v2-aura-strength: 0.72;
+  /* fine grain over the bloom: hides 8-bit banding and gives the soft "printed light" of the references */
+  --aura-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 .09'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .dark .soji-app[data-ui="v2"] {
   --v2-aura-core: #3653e8;
   --v2-aura-glow: #6f86ff;
-  --v2-aura-light: #b9c8ff;
-  --v2-aura-strength: 0.78;
+  --v2-aura-light: #a9bcff;
+  --v2-aura-tint: #8a6cff;
+  --v2-aura-strength: 0.85;
 }
-.soji-app[data-ui="v2"] .v2-aura { isolation: isolate; --aura-x: 86%; --aura-y: 0%; }
-/* layers (dialog, sheet) keep their own fixed position and scrolling */
+@property --aura-x { syntax: "<percentage>"; inherits: true; initial-value: 88%; }
+@property --aura-y { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+.soji-app[data-ui="v2"] .v2-aura { isolation: isolate; --aura-x: 88%; --aura-y: 0%; }
+/* layers (dialog, sheet) keep their own fixed position and scrolling; nothing below grows past the box (no transform,
+   no blur), so a dialog never gets scrollbars from the aura */
 .soji-app[data-ui="v2"] .v2-aura:not(.v2-dialog):not(.v2-sheet) { position: relative; overflow: hidden; }
-.soji-app[data-ui="v2"] .v2-aura::before {
+.soji-app[data-ui="v2"] .v2-aura::before,
+.soji-app[data-ui="v2"] .v2-aura::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
+  border-radius: inherit;
   pointer-events: none;
+}
+/* the bloom: eased stops (many, falling like ease-out) instead of blur, so the light melts into the surface */
+.soji-app[data-ui="v2"] .v2-aura::before {
   background:
-    radial-gradient(34% 46% at var(--aura-x) var(--aura-y), var(--v2-aura-light) 0%, transparent 72%),
-    radial-gradient(58% 70% at var(--aura-x) var(--aura-y), color-mix(in srgb, var(--v2-aura-glow) 80%, transparent) 0%, transparent 74%),
-    radial-gradient(90% 95% at calc(var(--aura-x) - 22%) calc(var(--aura-y) + 4%), color-mix(in srgb, var(--v2-aura-core) 62%, transparent) 0%, transparent 72%);
-  filter: blur(22px);
+    var(--aura-noise),
+    radial-gradient(36% 52% at var(--aura-x) var(--aura-y),
+      color-mix(in srgb, var(--v2-aura-light) 92%, transparent) 0%,
+      color-mix(in srgb, var(--v2-aura-light) 62%, transparent) 26%,
+      color-mix(in srgb, var(--v2-aura-light) 26%, transparent) 55%,
+      color-mix(in srgb, var(--v2-aura-light) 6%, transparent) 80%,
+      transparent 100%),
+    radial-gradient(72% 88% at var(--aura-x) var(--aura-y),
+      color-mix(in srgb, var(--v2-aura-glow) 66%, transparent) 0%,
+      color-mix(in srgb, var(--v2-aura-glow) 44%, transparent) 20%,
+      color-mix(in srgb, var(--v2-aura-glow) 22%, transparent) 44%,
+      color-mix(in srgb, var(--v2-aura-glow) 8%, transparent) 68%,
+      color-mix(in srgb, var(--v2-aura-glow) 2%, transparent) 86%,
+      transparent 100%),
+    radial-gradient(58% 72% at calc(var(--aura-x) - 34%) calc(var(--aura-y) + 14%),
+      color-mix(in srgb, var(--v2-aura-tint) 30%, transparent) 0%,
+      color-mix(in srgb, var(--v2-aura-tint) 14%, transparent) 40%,
+      color-mix(in srgb, var(--v2-aura-tint) 4%, transparent) 72%,
+      transparent 100%),
+    radial-gradient(125% 115% at var(--aura-x) var(--aura-y),
+      color-mix(in srgb, var(--v2-aura-core) 20%, transparent) 0%,
+      color-mix(in srgb, var(--v2-aura-core) 9%, transparent) 40%,
+      color-mix(in srgb, var(--v2-aura-core) 2%, transparent) 75%,
+      transparent 100%);
+  background-size: 180px 180px, auto, auto, auto, auto;
+  background-blend-mode: soft-light, normal, normal, normal, normal;
   opacity: var(--v2-aura-strength);
-  transform: scale(1.12);
-  /* the bloom lives in the top part: the content below sits on the plain surface */
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 30%, transparent 78%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 30%, transparent 78%);
+  /* the grain and the colour only live where the light is: the content below sits on the plain surface */
+  -webkit-mask-image: radial-gradient(135% 125% at var(--aura-x) var(--aura-y), #000 0%, rgba(0, 0, 0, 0.82) 28%, rgba(0, 0, 0, 0.42) 56%, rgba(0, 0, 0, 0.12) 78%, transparent 92%);
+  mask-image: radial-gradient(135% 125% at var(--aura-x) var(--aura-y), #000 0%, rgba(0, 0, 0, 0.82) 28%, rgba(0, 0, 0, 0.42) 56%, rgba(0, 0, 0, 0.12) 78%, transparent 92%);
 }
-.soji-app[data-ui="v2"] .v2-aura--top { --aura-x: 50%; --aura-y: -6%; }
-.soji-app[data-ui="v2"] .v2-aura--left { --aura-x: 8%; --aura-y: 0%; }
-.soji-app[data-ui="v2"] .v2-aura--bottom { --aura-x: 50%; --aura-y: 106%; }
-.soji-app[data-ui="v2"] .v2-aura--bottom::before {
-  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 30%, transparent 78%);
-  mask-image: linear-gradient(to top, #000 0%, #000 30%, transparent 78%);
+/* rim light: a 1 px line on the edge, bright where the light comes from and gone on the far side */
+.soji-app[data-ui="v2"] .v2-aura::after {
+  padding: 1px;
+  background: radial-gradient(70% 110% at var(--aura-x) var(--aura-y),
+    color-mix(in srgb, var(--v2-aura-glow) 78%, #fff) 0%,
+    color-mix(in srgb, var(--v2-aura-glow) 46%, transparent) 30%,
+    color-mix(in srgb, var(--v2-aura-glow) 12%, transparent) 60%,
+    transparent 85%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0.9;
 }
-.soji-app[data-ui="v2"] .v2-aura--soft { --v2-aura-strength: 0.38; }
-.dark .soji-app[data-ui="v2"] .v2-aura--soft { --v2-aura-strength: 0.5; }
-.soji-app[data-ui="v2"] .v2-aura--breathe::before { animation: v2-aura-breathe 5.5s ease-in-out infinite alternate; }
+.soji-app[data-ui="v2"] .v2-aura--top { --aura-x: 50%; --aura-y: -8%; }
+.soji-app[data-ui="v2"] .v2-aura--left { --aura-x: 6%; --aura-y: 0%; }
+.soji-app[data-ui="v2"] .v2-aura--bottom { --aura-x: 50%; --aura-y: 108%; }
+.soji-app[data-ui="v2"] .v2-aura--soft { --v2-aura-strength: 0.45; }
+.soji-app[data-ui="v2"] .v2-aura--soft::after { opacity: 0.55; }
+.dark .soji-app[data-ui="v2"] .v2-aura--soft { --v2-aura-strength: 0.6; }
+/* AI at work: the light drifts slowly (position + strength only, never size: nothing overflows) */
+.soji-app[data-ui="v2"] .v2-aura--breathe::before,
+.soji-app[data-ui="v2"] .v2-aura--breathe::after { animation: v2-aura-breathe 6s ease-in-out infinite alternate; }
 @keyframes v2-aura-breathe {
-  from { transform: scale(1.06) translate(0, 0); opacity: calc(var(--v2-aura-strength) * 0.75); }
-  to { transform: scale(1.2) translate(-3%, 2%); opacity: var(--v2-aura-strength); }
+  from { --aura-x: 80%; --aura-y: -6%; opacity: calc(var(--v2-aura-strength) * 0.7); }
+  to { --aura-x: 96%; --aura-y: 18%; opacity: var(--v2-aura-strength); }
 }
 
 /* main action: gradient + light spot below the label (the label stays on the solid part: white text ≥ 4.5:1) */
@@ -3407,6 +3452,8 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   isolation: isolate;
   overflow: hidden;
   background-color: color-mix(in srgb, var(--v2-surface) 92%, var(--v2-aura-glow));
+  background-image: var(--aura-noise);
+  background-size: 180px 180px;
   border: 1px solid color-mix(in srgb, var(--v2-aura-glow) 30%, var(--v2-border));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 30px -20px color-mix(in srgb, var(--v2-aura-core) 70%, transparent);
 }
@@ -3420,8 +3467,7 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   aspect-ratio: 1;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--v2-aura-glow) 60%, transparent) 0%, transparent 70%);
-  filter: blur(16px);
+  background: radial-gradient(circle, color-mix(in srgb, var(--v2-aura-glow) 60%, transparent) 0%, color-mix(in srgb, var(--v2-aura-glow) 34%, transparent) 25%, color-mix(in srgb, var(--v2-aura-glow) 12%, transparent) 50%, color-mix(in srgb, var(--v2-aura-glow) 3%, transparent) 72%, transparent 100%);
   opacity: var(--v2-aura-strength);
 }
 /* every Pro invite row (Hoje, Vagas, wizard…) is a glass row */
@@ -3456,14 +3502,16 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .soji-app[data-ui="v2"] .v2-aura--breathe::before { animation: none; }
+  .soji-app[data-ui="v2"] .v2-aura--breathe::before,
+  .soji-app[data-ui="v2"] .v2-aura--breathe::after { animation: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .soji-app[data-ui="v2"] .v2-aura::before,
+  .soji-app[data-ui="v2"] .v2-aura::before { background: color-mix(in srgb, var(--v2-aura-glow) 14%, transparent); -webkit-mask-image: none; mask-image: none; opacity: 1; }
   .soji-app[data-ui="v2"] .v2-glass::before { filter: none; opacity: 0.18; }
 }
 @media (forced-colors: active) {
   .soji-app[data-ui="v2"] .v2-aura::before,
+  .soji-app[data-ui="v2"] .v2-aura::after,
   .soji-app[data-ui="v2"] .v2-glass::before,
   .soji-app[data-ui="v2"] .v2-row--invite::before { display: none; }
   .soji-app[data-ui="v2"] .v2-aura-word { color: CanvasText; background: none; }

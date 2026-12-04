@@ -308,8 +308,9 @@ export default async function ProPage({ params, searchParams }: { params: Params
               </p>
             )}
           </div>
-          <div className="mx-auto mt-16 max-w-5xl">
-            <figure>
+          <div className="relative mx-auto mt-16 max-w-5xl">
+            <div aria-hidden className="pro-arc" />
+            <figure className="relative">
               <div className="pro-tilt"><Shot locale={locale} name="app_matches" alt={c.hero.shotAlt} priority /></div>
               <figcaption className="mt-3 text-center text-sm text-text-muted">{c.hero.shotAlt} {c.sample.note}</figcaption>
             </figure>

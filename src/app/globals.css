@@ -844,10 +844,29 @@ body:has(.cv-review-landing) .particle-glow {
   color: transparent;
   padding-right: 0.08em; /* italic overhang stays inside the clip */
 }
+/* luminous arc behind the hero screenshot (the "light line" of the references): a thin bright edge with a soft glow,
+   fading out on both sides; the screenshot covers the middle */
+.pro-arc {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  width: min(1500px, 150vw);
+  aspect-ratio: 2.3 / 1;
+  translate: -50% 0;
+  border-radius: 50%;
+  border-top: 1.5px solid rgba(186, 206, 255, 0.95);
+  box-shadow: 0 -14px 46px -8px rgba(91, 140, 255, 0.6), inset 0 18px 50px -14px rgba(91, 140, 255, 0.5);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 30%), linear-gradient(to right, transparent 4%, #000 26%, #000 74%, transparent 96%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 30%), linear-gradient(to right, transparent 4%, #000 26%, #000 74%, transparent 96%);
+  mask-composite: intersect;
+}
 @media (prefers-reduced-transparency: reduce) {
+  .pro-arc { box-shadow: none; }
   .pro-aura { filter: none; background: radial-gradient(closest-side, rgba(47, 95, 224, 0.28), transparent 70%); }
 }
 @media (forced-colors: active) {
-  .pro-aura { display: none; }
+  .pro-aura, .pro-arc { display: none; }
   .pro-aura-word { background: none; color: CanvasText; }
 }

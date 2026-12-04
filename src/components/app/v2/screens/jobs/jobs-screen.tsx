@@ -14,6 +14,7 @@ import {
   jobsFilterCount,
   jobsOriginsFor,
   jobsViews,
+  remotePaging,
   parseJobsQuery,
   writeJobsQuery,
   type JobsQuery,
@@ -87,6 +88,11 @@ export type JobsScreenProps = {
   profileWhereHref?: string;
   worldBusy?: boolean;
   onRetryWorld?: () => void;
+  /**
+   * 04/12 · Vagas › Remotas: the world store's remote roles, page by page ("Ver mais vagas remotas"; `key` = the
+   * "q|fresh|filters" the pages belong to) and their total from the facets snapshot (null until it arrives).
+   */
+  remote?: { total: number | null; requestTotal: () => void; more: (q: string, fresh: boolean, filters?: string) => void; busy: boolean; done: boolean; slow: boolean; key: string };
   /** 02/12: more scored Worldwide rows on the server (fits first); `left` = how many are not loaded yet. */
   fitMore?: { left: number; busy: boolean; failed: boolean; done: boolean; more: () => void };
 };
@@ -107,7 +113,7 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore }: JobsScreenProps) {
+export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore, remote }: JobsScreenProps) {
   const params = useSearchParams();
   const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, forYou: hasForYou(jobs, scored, hasProfile) }), [jobs, scored, hasProfile]);
   const query = React.useMemo(() => parseJobsQuery(params, ctx), [params, ctx]);
@@ -189,8 +195,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   // since "Ver mais" reaches all of them; elsewhere it counts the loaded rows like the other origins.
   const worldKey = `${query.q}|${query.fresh}`;
   const requestCount = world?.requestCount;
-  // 04/12: Vagas IA and Remotas never read the world database: they filter the loaded rows (Worldwide rows in the App are
-  // hybrid / on-site, so Remotas has none; Vagas IA takes the loaded Worldwide AI-training rows only).
+  // 04/12: the hybrid / on-site Worldwide pages and counts belong to Todas. Remotas pages the remote roles on its own
+  // (`remote`, below); Vagas IA filters the loaded rows.
   const dbWorld = query.view === "all" && !query.can;
   React.useEffect(() => {
     if (dbWorld) requestCount?.(query.q, query.fresh);
@@ -214,6 +220,22 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     // Only when the filters, search or "Novas" change (a new key restarts the pages).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [worldViaDb, panelCount > 0, filtersQS, query.q, query.fresh]);
+  // 04/12 · Remotas pages the world store's remote roles (every origin but SOJI's own board; with one origin chosen the
+  // list stays on the loaded rows, since most remote pages are Worldwide rows). With a search, "Novas" or panel filters the
+  // first page loads by itself (the loaded rows alone would be a handful); otherwise "Ver mais vagas remotas" asks.
+  const paging = remote ? remotePaging(query, panelCount) : "off";
+  const remoteView = paging !== "off";
+  const remoteAuto = paging === "auto";
+  const requestRemoteTotal = remote?.requestTotal;
+  React.useEffect(() => {
+    if (remoteView) requestRemoteTotal?.();
+  }, [remoteView, requestRemoteTotal]);
+  const moreRemote = remote?.more;
+  React.useEffect(() => {
+    if (remoteAuto && remote?.key !== pageKey) void moreRemote?.(query.q, query.fresh, filtersQS);
+    // Only when the key changes (a new search, "Novas" or filters restart the pages).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remoteAuto, pageKey]);
   const counts: FacetCounts = React.useMemo(() => {
     const exact = worldFacets?.counts ?? null;
     const local = exact ? queried.filter((j) => j.source !== "world") : queried;
@@ -229,7 +251,10 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   const rights = React.useMemo(() => (visaRights ? new Set(visaRights) : null), [visaRights]);
   // L1/L7: the real total with these filters: SOJI/Tech rows here + every Worldwide role (cube) when that count is exact.
   const worldExact = worldViaDb && !!worldFacets?.counts;
-  const listTotal = worldExact ? counts.total : rows.length;
+  // Remotas without search or filters: every remote role of the world store (snapshot; the Tech rows are its mirrors) plus
+  // the SOJI board's remote roles, which live elsewhere.
+  const remoteAll = remoteView && !remoteAuto && remote?.total != null ? remote.total + rows.filter((j) => j.source === "soji").length : null;
+  const listTotal = worldExact ? counts.total : remoteAll != null ? Math.max(remoteAll, rows.length) : rows.length;
   const pageLoaded = !worldViaDb || world?.key === pageKey || panelCount === 0;
   const totalAtLeast = worldViaDb && !worldExact && !(world?.done && world.key === pageKey);
   const narrow = useAppWidth() !== "wide";
@@ -423,13 +448,31 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           totalAtLeast={totalAtLeast}
           // I6: a shared or reloaded link shows the skeleton until the first filtered Worldwide page arrives (never "0 vagas").
           // N3-10: also while the first page of a new key is on its way (the key changes as the request starts).
-          loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === pageKey && !world.done))}
+          loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === pageKey && !world.done) || (remoteAuto && (remote!.key !== pageKey || (remote!.busy && !remote!.done))))}
         />
         {/* 02/12 · ONE "Ver mais" at the end of the list (Lead): first the person's remaining Worldwide fits (the server's
             5-minute set, the same fits the wizard counts), then the newest Worldwide roles from the database with the same
             search and filters (APP-549/553: it stays while the keyset says there is more; a slow page says so with the
             BUSY wording shared with /jobs/worldwide). Rows already in the list are never added twice (by slug). */}
         {(() => {
+          if (remoteView) {
+            const r = remote!;
+            const mine = r.key === pageKey;
+            return (
+              <div className="flex flex-col items-start gap-1">
+                {mine && r.done ? (
+                  <p className="v2-caption" role="status">{t.remoteEnd}</p>
+                ) : (
+                  <>
+                    {mine && r.slow && !r.busy && <p className="v2-caption" role="status">{worldBusyText(locale)}</p>}
+                    <Button variant="secondary" loading={r.busy} loadingLabel={t.worldMoreLoading} onClick={() => r.more(query.q, query.fresh, filtersQS)}>
+                      {mine && r.slow ? v.keepLooking : t.remoteMore}
+                    </Button>
+                  </>
+                )}
+              </div>
+            );
+          }
           const fitsMode = !!fitMore && !fitMore.done && fitMore.left > 0 && query.view === "all" && query.origin !== "soji" && query.origin !== "tech" && panelCount === 0 && !query.q && !query.fresh;
           const dbMode = !!world && worldViaDb && query.view === "all" && (world.key === pageKey ? true : originCounts.world > rows.filter((j) => j.source === "world").length);
           if (!fitsMode && !dbMode) return null;

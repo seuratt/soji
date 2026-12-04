@@ -81,6 +81,21 @@ export function isRemoteJob(j: JobsKindRow): boolean {
   return j.source !== "world" && j.remote === true;
 }
 
+/** Filters no remote role can match (a city, or work modes without "remote"): the server returns no page without reading. */
+export function remoteImpossible(f: { city: string | null; modes: readonly string[] } | undefined): boolean {
+  return !!f && (!!f.city || (f.modes.length > 0 && !f.modes.includes("remote")));
+}
+
+/**
+ * How Remotas reaches the world store's remote roles (04/12): `off` outside Remotas or with one origin chosen (most remote
+ * pages are Worldwide rows, so an origin keeps the loaded rows); `auto` = the first page loads by itself (a search, "Novas"
+ * or a panel filter: the loaded rows alone would be a handful); `button` = "Ver mais vagas remotas" asks.
+ */
+export function remotePaging(query: Pick<JobsQuery, "view" | "origin" | "q" | "fresh">, panelFilters: number): "off" | "auto" | "button" {
+  if (query.view !== "remote" || jobsOriginFor(query.view, query.origin) !== null) return "off";
+  return panelFilters > 0 || query.q.trim() !== "" || query.fresh ? "auto" : "button";
+}
+
 export function defaultJobsView(ctx: JobsQueryCtx): JobsView {
   return jobsViews(ctx)[0];
 }

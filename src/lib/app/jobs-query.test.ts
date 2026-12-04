@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyJobsQuery, defaultJobsView, foldSearch, isAiJob, isRemoteJob, jobsFilterCount, jobsOriginFor, jobsOriginsFor, jobsViews, parseJobsQuery, writeJobsQuery, type JobsQuery, type JobsQueryRow } from "./jobs-query";
+import { applyJobsQuery, defaultJobsView, foldSearch, isAiJob, isRemoteJob, jobsFilterCount, jobsOriginFor, jobsOriginsFor, jobsViews, parseJobsQuery, remoteImpossible, remotePaging, writeJobsQuery, type JobsQuery, type JobsQueryRow } from "./jobs-query";
 
 const PRO = { scored: true, forYou: true };
 const PRO_NO_PROFILE = { scored: true, forYou: false };
@@ -199,5 +199,31 @@ describe("Vagas IA and Remotas (04/12)", () => {
     expect(jobsFilterCount({ ...base, view: "ai", origin: "tech" }, PRO)).toBe(0);
     const q: JobsQuery = { view: "remote", q: "design", can: true, fresh: true, origin: "tech" };
     expect(parseJobsQuery(sp(writeJobsQuery("", q, PRO)), PRO)).toEqual(q);
+  });
+});
+
+describe("Remotas › world store pages (04/12)", () => {
+  const q = (over: Partial<JobsQuery> = {}): JobsQuery => ({ view: "remote", q: "", can: false, fresh: false, origin: null, ...over });
+
+  it("button in Remotas; loads by itself with a search, 'Novas' or a panel filter; off elsewhere or with one origin", () => {
+    expect(remotePaging(q(), 0)).toBe("button");
+    expect(remotePaging(q({ q: "designer" }), 0)).toBe("auto");
+    expect(remotePaging(q({ q: "   " }), 0)).toBe("button");
+    expect(remotePaging(q({ fresh: true }), 0)).toBe("auto");
+    expect(remotePaging(q(), 2)).toBe("auto");
+    expect(remotePaging(q({ origin: "tech" }), 0)).toBe("off");
+    expect(remotePaging(q({ origin: "soji" }), 1)).toBe("off");
+    // "Pelo mundo" is dropped in Remotas, so it pages like no origin.
+    expect(remotePaging(q({ origin: "world" }), 0)).toBe("button");
+    expect(remotePaging(q({ view: "all" }), 0)).toBe("off");
+    expect(remotePaging(q({ view: "ai" }), 3)).toBe("off");
+  });
+
+  it("filters no remote role can match end the pages without a read", () => {
+    expect(remoteImpossible(undefined)).toBe(false);
+    expect(remoteImpossible({ city: null, modes: [] })).toBe(false);
+    expect(remoteImpossible({ city: null, modes: ["remote", "hybrid"] })).toBe(false);
+    expect(remoteImpossible({ city: null, modes: ["hybrid", "onsite"] })).toBe(true);
+    expect(remoteImpossible({ city: "Lisboa", modes: [] })).toBe(true);
   });
 });

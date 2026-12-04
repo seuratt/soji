@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/components/app/v2/ui/toast";
 import { useUrlLayer } from "@/components/app/v2/hooks/use-url-layer";
 import { setAlertFrequency } from "@/app/actions/app-alerts";
-import { jobPanelData, moreWorldFits, moreWorldJobs, worldFilterCounts, worldJobsByRefs, worldJobsCount } from "@/app/actions/app-jobs";
+import { jobPanelData, moreRemoteJobs, moreWorldFits, moreWorldJobs, remoteJobsTotal, worldFilterCounts, worldJobsByRefs, worldJobsCount } from "@/app/actions/app-jobs";
 import type { WorldFitCursor } from "@/lib/app/jobs-feed";
 import { unpackFacets, type FacetCounts } from "@/lib/app/job-filters";
 import { forYouCandidates } from "@/lib/app/for-you-pick";
@@ -125,6 +125,38 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
     [world.key, world.next, locale, jobs, shownWorld],
   );
 
+  // 04/12 · Vagas › Remotas: "Ver mais vagas remotas" pages the world store's remote roles (Tech & Startups mirrors come
+  // back as their Tech rows). Same pattern as the Worldwide pages: a key per search, "Novas" and filters (a new key starts
+  // again), a cursor from the server, rows already in the list skipped by slug, a failed call = slow (try again).
+  type RemotePages = { key: string; rows: SojiJob[]; next: string | null; done: boolean; busy: boolean; slow?: boolean };
+  const [remote, setRemote] = React.useState<RemotePages>({ key: "", rows: [], next: null, done: false, busy: false });
+  const loadMoreRemote = React.useCallback(
+    async (q: string, fresh: boolean, filters = "") => {
+      const key = `${q}|${fresh}|${filters}`;
+      const restart = remote.key !== key;
+      const after = restart ? null : remote.next;
+      setRemote((r) => ({ ...(restart ? { key, rows: [], next: null, done: false } : r), busy: true }));
+      const res: { rows: SojiJob[]; next: string | null; slow?: boolean } = await moreRemoteJobs(locale, after, q, { fresh, filters }).catch(() => ({ rows: [] as SojiJob[], next: after, slow: true }));
+      setRemote((r) => {
+        if (r.key !== key) return r;
+        const base = restart ? [] : r.rows;
+        const have = new Set([...jobs.map((j) => j.slug), ...base.map((j) => j.slug)]);
+        return { key, rows: [...base, ...res.rows.filter((x) => !have.has(x.slug))], next: res.next, done: res.next === null && !res.slow, busy: false, slow: !!res.slow };
+      });
+    },
+    [remote.key, remote.next, locale, jobs],
+  );
+  // The caption's total (facets snapshot on the server), asked once when Remotas first shows.
+  const [remoteTotal, setRemoteTotal] = React.useState<number | null>(null);
+  const askedRemoteTotal = React.useRef(false);
+  const requestRemoteTotal = React.useCallback(() => {
+    if (askedRemoteTotal.current) return;
+    askedRemoteTotal.current = true;
+    void remoteJobsTotal()
+      .then(setRemoteTotal)
+      .catch(() => (askedRemoteTotal.current = false));
+  }, []);
+
   // APP-553 · Worldwide counts for the filters (snapshot cube on the server), per "filters|q|fresh".
   const [facets, setFacets] = React.useState<Record<string, { counts: FacetCounts | null; cities: { city: string; n: number }[] }>>({});
   const askedFacets = React.useRef(new Set<string>());
@@ -208,13 +240,13 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
   }, [fitPages.next, fitPages.busy, locale]);
 
   const merged = React.useMemo(() => {
-    if (!world.rows.length && !restored.length && !fitPages.rows.length) return jobs;
+    if (!world.rows.length && !restored.length && !fitPages.rows.length && !remote.rows.length) return jobs;
     const have = new Set(jobs.map((j) => j.slug));
     const fits = fitPages.rows.filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
-    const extra = [...world.rows, ...restored].filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
+    const extra = [...world.rows, ...restored, ...remote.rows].filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
     // Appended where the person is (after the rows already shown), in the server's order; focus moves to the first new one.
     return [...jobs, ...fits, ...extra];
-  }, [jobs, world.rows, restored, fitPages.rows]);
+  }, [jobs, world.rows, restored, fitPages.rows, remote.rows]);
   const [overrides, setOverrides] = React.useState<Record<string, string | null>>({});
   const list = React.useMemo(() => (Object.keys(overrides).length ? merged.map((j) => (j.slug in overrides ? { ...j, status: overrides[j.slug] } : j)) : merged), [merged, overrides]);
   const onStatus = React.useCallback(
@@ -346,6 +378,7 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         onOpenFromCompare={openFromCompare}
         scamHref={scamHref}
         whereUnknown={!!wizardHref}
+        remote={{ total: remoteTotal, requestTotal: requestRemoteTotal, more: loadMoreRemote, busy: remote.busy, done: remote.done, slow: !!remote.slow, key: remote.key }}
         world={{ total: worldTotal, counts: worldCounts, requestCount: requestWorldCount, more: loadMoreWorld, busy: world.busy, done: world.done, slow: !!world.slow, key: world.key, mixed: worldMixed, pending: pendingRefs, facets, requestFacets }}
         visaRights={visaRights}
         profileWhereHref={profileWhereHref}

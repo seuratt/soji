@@ -109,6 +109,9 @@ type C = {
       worldMore: string;
       worldMoreLoading: string;
       worldEnd: string;
+      /** 04/12 · Remotas: "Ver mais vagas remotas" (the world store's remote roles, page by page) and the end of the pages. */
+      remoteMore: string;
+      remoteEnd: string;
       /** QA M5: free plan without a known country. */
       worldMixed: string;
       /** APP-549: the row's work mode for Worldwide roles. */
@@ -299,6 +302,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         worldMore: "More jobs worldwide",
         worldMoreLoading: "Loading…",
         worldEnd: "That is every worldwide job for these filters.",
+        remoteMore: "More remote roles",
+        remoteEnd: "That is every remote role for these filters.",
         worldMixed: "from several countries",
         mode: { hybrid: "Hybrid", onsite: "On-site" },
         clear: "Clear filters",
@@ -479,6 +484,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         worldMore: "Ver mais vagas pelo mundo",
         worldMoreLoading: "A carregar…",
         worldEnd: "São todas as vagas pelo mundo com estes filtros.",
+        remoteMore: "Ver mais vagas remotas",
+        remoteEnd: "São todas as vagas remotas com estes filtros.",
         worldMixed: "de vários países",
         mode: { hybrid: "Híbrido", onsite: "Presencial" },
         clear: "Limpar filtros",
@@ -639,11 +646,11 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         "foryou-tech": { title: "Aún no hay empleos tech y startups para tu perfil", body: "Entran empleos nuevos cada semana. Mientras tanto, mira todos los empleos tech y startups.", cta: "Ver todos los tech y startups" },
         "foryou-world": { title: "Aún no hay empleos por el mundo para tu perfil", body: "Buscamos empleos híbridos y presenciales en los países que elegiste. Mientras tanto, mira todos los empleos por el mundo.", cta: "Ver todos por el mundo" },
         ai: { title: "Ahora no hay empleos IA abiertos", body: "Entran empleos nuevos de entrenamiento de IA y de IA cada semana. Mientras tanto, mira todas las ofertas abiertas.", cta: "Ver todas las ofertas" },
-        remote: { title: "Ahora no hay empleos remotos abiertos", body: "Entran empleos remotos nuevos cada semana. Mientras tanto, mira todas las ofertas abiertas, también híbridas y presenciales.", cta: "Ver todas las ofertas" },
+        remote: { title: "Ahora no hay ofertas remotas abiertas", body: "Entran ofertas remotas nuevas cada semana. Mientras tanto, mira todas las ofertas abiertas, también híbridas y presenciales.", cta: "Ver todas las ofertas" },
       },
       bar: {
         viewLabel: "Vista",
-        views: { foryou: "Para ti", all: "Todas", ai: "Empleos IA", remote: "Remotos", saved: "Guardadas", prepared: "Preparadas" },
+        views: { foryou: "Para ti", all: "Todas", ai: "Empleos IA", remote: "Remotas", saved: "Guardadas", prepared: "Preparadas" },
         search: "Título o empresa",
         searchLabel: "Buscar ofertas",
         clearSearch: "Borrar búsqueda",
@@ -659,6 +666,8 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         worldMore: "Ver más empleos por el mundo",
         worldMoreLoading: "Cargando…",
         worldEnd: "Son todos los empleos por el mundo con estos filtros.",
+        remoteMore: "Ver más ofertas remotas",
+        remoteEnd: "Son todas las ofertas remotas con estos filtros.",
         worldMixed: "de varios países",
         mode: { hybrid: "Híbrido", onsite: "Presencial" },
         clear: "Borrar filtros",

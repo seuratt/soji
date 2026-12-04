@@ -11,7 +11,7 @@ import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { asEducation, asExperience, asNotice, asSeniority, asStart, equipmentAnswer, profileHints, schedulesAnswer } from "@/lib/app/profile-wizard";
 import { asMinPay, payBelow } from "@/lib/app/wizard-pay";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
-import { kindsOf, moreWorldFits as moreWorldFitsFor, type WorldFitCursor, moreWorldForAccount, worldCountsForAccount, worldVisaForAccount, worldRowsByRefs, worldTotalForAccount, type SojiJob } from "@/lib/app/jobs-feed";
+import { kindsOf, moreRemoteForAccount, remoteWorldTotal, moreWorldFits as moreWorldFitsFor, type WorldFitCursor, moreWorldForAccount, worldCountsForAccount, worldVisaForAccount, worldRowsByRefs, worldTotalForAccount, type SojiJob } from "@/lib/app/jobs-feed";
 import { parseJobFilters, type FacetCounts } from "@/lib/app/job-filters";
 import { parseJobRef, isJobRef } from "@/lib/app/job-ref";
 import { WORLD_EXCLUDE_MAX } from "@/lib/app/world-feed";
@@ -180,6 +180,29 @@ export async function moreWorldJobs(locale: string, after: string | null, q: str
   const filters = typeof opts?.filters === "string" ? parseJobFilters(new URLSearchParams(opts.filters.slice(0, 2000))) : undefined;
   const { rows, next, slow } = await moreWorldForAccount(account.id, { scored, after, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), exclude, filters });
   return { next, slow, rows: worldForList(rows, l, scored) };
+}
+
+/**
+ * 04/12 · "Ver mais vagas remotas" (Vagas › Remotas): the next page of the world store's remote roles after `after` (the
+ * opaque cursor of the previous page; anything else starts nothing), with the list's search, "Novas" and App filters. Every
+ * plan, like "Ver mais vagas pelo mundo"; scores and eligibility notes only on paid plans.
+ */
+export async function moreRemoteJobs(locale: string, after: string | null, q: string, opts: { fresh?: boolean; filters?: string } = {}): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
+  const { account, ent } = await currentAccess();
+  if (!account) return { rows: [], next: null };
+  if (after !== null && (typeof after !== "string" || after.length > 80)) return { rows: [], next: null };
+  const l = appLocale(locale);
+  const scored = ent.can("alerts", "view");
+  const filters = typeof opts?.filters === "string" ? parseJobFilters(new URLSearchParams(opts.filters.slice(0, 2000))) : undefined;
+  const { rows, next, slow } = await moreRemoteForAccount(account.id, { scored, after, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), filters });
+  return { next, slow, rows: worldForList(rows, l, scored) };
+}
+
+/** 04/12 · Open remote roles in the world store (the Remotas caption), from the facets snapshot. Signed-in accounts only. */
+export async function remoteJobsTotal(): Promise<number> {
+  const { account } = await currentAccess();
+  if (!account) return 0;
+  return remoteWorldTotal();
 }
 
 /** APP-549 · Worldwide rows by reference (a compare link to roles loaded with "Ver mais", QA B1). Paid plans only (compare). */

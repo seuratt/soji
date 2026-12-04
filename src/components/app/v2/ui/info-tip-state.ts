@@ -6,7 +6,8 @@
  * open tip, Esc or a press outside). Leaving the button (mouse out, blur) clears `dismissed`, so the next hover or focus
  * opens it again.
  *
- * - Mouse: hover opens, leaving closes; a click while open closes it until the mouse leaves.
+ * - Mouse: hover opens, leaving closes; a click while hover-open pins it (it stays open after the mouse leaves); a second
+ *   click, Esc or a press outside closes it (a click on a pinned tip keeps it closed until the mouse leaves).
  * - Touch: a tap opens (and stays open), a second tap, a tap outside or Esc closes.
  * - Keyboard: Tab onto the button opens; Enter / Space toggles; Esc closes; Tab away closes.
  */
@@ -28,7 +29,11 @@ export function infoTipReducer(s: InfoTipState, e: InfoTipEvent): InfoTipState {
     case "focusOut":
       return { ...s, focus: false, pinned: false, dismissed: false };
     case "toggle":
-      return infoTipOpen(s) ? { ...s, pinned: false, dismissed: true } : { ...s, pinned: true, dismissed: false };
+      // Closed → pin open. Pinned → close. Open by hover only → pin (a mouse click "keeps" what hovering showed).
+      // Open by keyboard focus (Enter / Space) → close.
+      if (!infoTipOpen(s)) return { ...s, pinned: true, dismissed: false };
+      if (!s.pinned && s.hover) return { ...s, pinned: true };
+      return { ...s, pinned: false, dismissed: true };
     case "dismiss":
       return { ...s, pinned: false, dismissed: true };
   }

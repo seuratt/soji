@@ -12,8 +12,8 @@ import { INFO_TIP_CLOSED, infoTipOpen, infoTipReducer } from "./info-tip-state";
  *   `aria-expanded` / `aria-controls`. Its description (`aria-describedby`) is an always-present `sr-only` copy of the
  *   text, so a screen reader reads the help as soon as it reaches the button — open or not. The visible bubble is the
  *   same text, `role="tooltip"`, hidden from assistive tech to avoid reading it twice.
- * - Opens on mouse hover or keyboard focus; a click or tap toggles it (it stays open on touch); Esc or a press outside
- *   closes it (`infoTipReducer`). Never takes focus, never closes the dialog it sits in (Radix layers: Esc closes the
+ * - Opens on mouse hover or keyboard focus; a click or tap pins it open (also a click while hover-open: it stays open
+ *   after the mouse leaves); a second click / tap, Enter / Space while focus-open, Esc or a press outside closes it (`infoTipReducer`). Never takes focus, never closes the dialog it sits in (Radix layers: Esc closes the
  *   top layer only).
  * - Lives outside the `<label>` (Field's `info` slot), so a click on it never focuses the input and its name is not
  *   added to the input's name.

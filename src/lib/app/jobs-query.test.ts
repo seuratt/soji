@@ -283,6 +283,9 @@ describe("Todas › remote roles counted (04/12)", () => {
     expect(allCaptionTotal({ ...base, can: true })).toBeNull();
     expect(allCaptionTotal({ ...base, remoteTotal: null })).toBeNull();
     expect(allCaptionTotal({ ...base, worldExact: null })).toBeNull();
+    // "Pelo mundo" hides the Tech mirrors the snapshot's remote total includes: no exact total (QA 04/12).
+    expect(allCaptionTotal({ ...base, origin: "world" })).toBeNull();
+    expect(allCaptionTotal({ ...base, origin: null })).toBe(120_000 - 80 + 303_000);
     // Never below Todas's own count (an empty or stale snapshot).
     expect(allCaptionTotal({ ...base, remoteTotal: 0 })).toBe(120_000);
   });

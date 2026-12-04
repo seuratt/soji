@@ -113,8 +113,9 @@ export function remoteCaptionTotal(o: { paging: "off" | "auto" | "button"; can: 
  * total: no exact Worldwide count, no snapshot yet, a search, "Novas" or panel filters (the snapshot has no filters), or
  * "Só as que posso" (the snapshot knows nothing of the person's eligibility, as in Remotas).
  */
-export function allCaptionTotal(o: { worldExact: number | null; localTech: number; remoteTotal: number | null; narrowed: boolean; can: boolean }): number | null {
-  if (o.worldExact == null || o.remoteTotal == null || o.narrowed || o.can) return null;
+export function allCaptionTotal(o: { worldExact: number | null; localTech: number; remoteTotal: number | null; narrowed: boolean; can: boolean; origin?: string | null }): number | null {
+  // An origin chosen (Pelo mundo): the snapshot's remote total also counts the Tech mirrors, which that origin hides.
+  if (o.worldExact == null || o.remoteTotal == null || o.narrowed || o.can || o.origin) return null;
   return Math.max(o.worldExact, o.worldExact - o.localTech + o.remoteTotal);
 }
 

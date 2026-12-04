@@ -280,7 +280,7 @@ export function JobsScreen({ jobs: allJobs, c, locale, now, scored, hasProfile, 
   const remoteAll = remoteCaptionTotal({ paging, can: query.can, total: remote?.total ?? null, sojiShown: rows.filter((j) => j.source === "soji").length });
   // Todas: the exact total with every remote role (`allCaptionTotal`); with a search or filters the remote part is unknown,
   // so the caption says "N+" until the pages end.
-  const allTotal = remoteInAll ? allCaptionTotal({ worldExact: worldExact ? counts.total : null, localTech: queried.filter((j) => j.source === "tech").length, remoteTotal: remote?.total ?? null, narrowed: panelCount > 0 || query.q !== "" || query.fresh, can: query.can }) : null;
+  const allTotal = remoteInAll ? allCaptionTotal({ worldExact: worldExact ? counts.total : null, localTech: queried.filter((j) => j.source === "tech").length, remoteTotal: remote?.total ?? null, narrowed: panelCount > 0 || query.q !== "" || query.fresh, can: query.can, origin: query.origin }) : null;
   const listTotal = allTotal != null ? Math.max(allTotal, rows.length) : worldExact ? counts.total : remoteAll != null ? Math.max(remoteAll, rows.length) : rows.length;
   const pageLoaded = !worldViaDb || world?.key === pageKey || panelCount === 0;
   const totalAtLeast = worldViaDb && !(world?.done && world.key === pageKey) && (!worldExact || (remoteInAll && allTotal == null));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyJobsQuery, defaultJobsView, foldSearch, isAiJob, isRemoteJob, jobsFilterCount, jobsOriginFor, jobsOriginsFor, jobsViews, parseJobsQuery, remoteCaptionTotal, remoteImpossible, remotePaging, writeJobsQuery, type JobsQuery, type JobsQueryRow } from "./jobs-query";
+import { applyJobsQuery, defaultJobsView, foldSearch, isAiJob, isRemoteJob, jobsFilterCount, jobsOriginFor, jobsOriginsFor, jobsViews, parseJobsQuery, jobsForView, remoteAvailable, remoteChainStep, REMOTE_AUTO_MIN, REMOTE_AUTO_PAGES, type RemoteChain, remoteCaptionTotal, remoteImpossible, remotePaging, writeJobsQuery, type JobsQuery, type JobsQueryRow } from "./jobs-query";
 
 const PRO = { scored: true, forYou: true };
 const PRO_NO_PROFILE = { scored: true, forYou: false };
@@ -234,5 +234,49 @@ describe("Remotas › world store pages (04/12)", () => {
     expect(remoteCaptionTotal({ paging: "button", can: true, total: 303_000, sojiShown: 12 })).toBeNull();
     expect(remoteCaptionTotal({ paging: "auto", can: false, total: 303_000, sojiShown: 12 })).toBeNull();
     expect(remoteCaptionTotal({ paging: "off", can: false, total: 303_000, sojiShown: 12 })).toBeNull();
+  });
+});
+
+describe("Remotas › coordinator decisions (04/12)", () => {
+  it("rows only Remotas pages brought list in Remotas alone; the other views never see them", () => {
+    const rows = [{ slug: "tech:a" }, { slug: "world:r1" }, { slug: "soji:b" }, { slug: "tech:m" }];
+    const only = new Set(["world:r1", "tech:m"]);
+    expect(jobsForView(rows, "remote", only)).toBe(rows);
+    for (const v of ["all", "ai", "foryou", "saved", "prepared"] as const) expect(jobsForView(rows, v, only).map((r) => r.slug)).toEqual(["tech:a", "soji:b"]);
+    expect(jobsForView(rows, "all", new Set())).toBe(rows);
+  });
+
+  it("paging needs the world store: the snapshot's remote total decides, Todas's signal until it arrives", () => {
+    expect(remoteAvailable(null, true)).toBe(true);
+    expect(remoteAvailable(null, false)).toBe(false);
+    expect(remoteAvailable(0, true)).toBe(false); // off, unavailable or empty
+    expect(remoteAvailable(303_000, false)).toBe(true); // e.g. a remote-only profile with no Worldwide scope
+  });
+
+  it("'Só as que posso': automatic pages while fewer than ~10 new rows show, at most 3 per click, then 'Continuar a procurar'", () => {
+    const key = "|false|";
+    const base = { key, pagesKey: key, busy: false, done: false, slow: false, can: true };
+    // Simulate one click: each page shows `gains[i]` new rows after the eligibility filter.
+    const run = (gains: number[], over: Partial<typeof base> = {}) => {
+      let chain: RemoteChain = { key, base: 5, left: REMOTE_AUTO_PAGES };
+      let visible = 5 + gains[0];
+      let pages = 1;
+      for (;;) {
+        const step = remoteChainStep({ ...base, ...over, chain, visible });
+        if (step !== "next") return { step, pages };
+        chain = { ...chain, left: chain.left - 1 };
+        visible += gains[pages] ?? 0;
+        pages++;
+      }
+    };
+    expect(run([0, 0, 0, 0, 0])).toEqual({ step: "stalled", pages: 1 + REMOTE_AUTO_PAGES });
+    expect(run([2, 3, 6])).toEqual({ step: "idle", pages: 3 }); // 11 new rows after 3 pages
+    expect(run([REMOTE_AUTO_MIN])).toEqual({ step: "idle", pages: 1 });
+    expect(run([0], { can: false })).toEqual({ step: "idle", pages: 1 });
+    expect(run([0], { done: true })).toEqual({ step: "idle", pages: 1 });
+    expect(run([0], { slow: true })).toEqual({ step: "idle", pages: 1 }); // the busy note + "Continuar a procurar" take over
+    expect(run([0], { busy: true })).toEqual({ step: "idle", pages: 1 });
+    expect(run([0], { pagesKey: "q|false|" })).toEqual({ step: "idle", pages: 1 }); // another search's pages
+    expect(remoteChainStep({ ...base, chain: null, visible: 0 })).toBe("idle");
   });
 });

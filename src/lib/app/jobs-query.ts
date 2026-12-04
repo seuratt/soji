@@ -106,6 +106,41 @@ export function remoteCaptionTotal(o: { paging: "off" | "auto" | "button"; can: 
   return o.paging === "button" && !o.can && o.total != null ? o.total + o.sojiShown : null;
 }
 
+/**
+ * 04/12 · The rows a view lists: rows that only "Ver mais vagas remotas" brought (`remoteOnly`, by slug) show in Remotas
+ * alone, never in Todas, Vagas IA or the other views (they stay cached, so coming back to Remotas reloads nothing).
+ */
+export function jobsForView<T extends { slug: string }>(jobs: T[], view: JobsView, remoteOnly: ReadonlySet<string>): T[] {
+  if (view === "remote" || remoteOnly.size === 0) return jobs;
+  return jobs.filter((j) => !remoteOnly.has(j.slug));
+}
+
+/**
+ * Whether Remotas may page the world store (04/12): the remote total from the facets snapshot decides once it arrives
+ * (0 = section off, database unavailable or no remote role); until then, the signal Todas uses (Worldwide roles known).
+ */
+export function remoteAvailable(total: number | null, worldOn: boolean): boolean {
+  return total != null ? total > 0 : worldOn;
+}
+
+/** "Só as que posso" in Remotas: automatic pages per click, while fewer than this many new rows show. */
+export const REMOTE_AUTO_PAGES = 3;
+export const REMOTE_AUTO_MIN = 10;
+/** One click of "Ver mais vagas remotas": its pages' key, the rows shown when it started, automatic pages left. */
+export type RemoteChain = { key: string; base: number; left: number };
+
+/**
+ * After a Remotas page (04/12, pure): with "Só as que posso" the server does not filter eligibility, so a page may show few
+ * rows. While the click's pages show fewer than REMOTE_AUTO_MIN new rows, load the next one by itself ("next"), at most
+ * REMOTE_AUTO_PAGES times; then "stalled" (the button says "Continuar a procurar"). "idle" otherwise.
+ */
+export function remoteChainStep(s: { chain: RemoteChain | null; key: string; pagesKey: string; busy: boolean; done: boolean; slow: boolean; can: boolean; visible: number }): "next" | "stalled" | "idle" {
+  const c = s.chain;
+  if (!c || !s.can || c.key !== s.key || s.pagesKey !== s.key || s.busy || s.done || s.slow) return "idle";
+  if (s.visible - c.base >= REMOTE_AUTO_MIN) return "idle";
+  return c.left > 0 ? "next" : "stalled";
+}
+
 export function defaultJobsView(ctx: JobsQueryCtx): JobsView {
   return jobsViews(ctx)[0];
 }

@@ -83,8 +83,6 @@ function unpackRow(j: SojiJob): SojiJob {
   };
 }
 
-const NO_SLUGS: ReadonlySet<string> = new Set();
-
 export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfile, canEdit, trialAvailable, trialErrors, billingHref, cvBase, appsHref, scamHref, prepared, alert, worldTotal = 0, worldMixed = false, wizardHref, visaRights = null, profileWhereHref = "", residence = null, worldBusy = false, worldScored }: JobsClientProps) {
   // 02/12: facets come without their defaults; restored once here, so every filter reads full facets.
   const jobs = React.useMemo(() => packedJobs.map(unpackRow), [packedJobs]);
@@ -110,13 +108,14 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
   const [world, setWorld] = React.useState<WorldPages>({ key: "", rows: [], next: null, done: false, busy: false });
   // APP-553: the App filters (as the URL writes them) are part of the key: new filters start the pages again.
   const loadMoreWorld = React.useCallback(
-    async (q: string, fresh: boolean, filters = "") => {
-      const key = `${q}|${fresh}|${filters}`;
+    async (q: string, fresh: boolean, filters = "", origin: "world" | null = null) => {
+      // 04/12: the origin is part of the key ("Pelo mundo" pages skip the Tech mirrors on the server).
+      const key = `${q}|${fresh}|${filters}|${origin ?? ""}`;
       const restart = world.key !== key;
       const after = restart ? null : world.next;
       setWorld((w) => ({ ...(restart ? { key, rows: [], next: null, done: false } : w), busy: true }));
       // A failed call is "slow" (try again), never the end of the list (QA I3).
-      const res: { rows: SojiJob[]; next: string | null; slow?: boolean } = await moreWorldJobs(locale, after, q, { fresh, exclude: shownWorld, filters }).catch(() => ({ rows: [] as SojiJob[], next: after, slow: true }));
+      const res: { rows: SojiJob[]; next: string | null; slow?: boolean } = await moreWorldJobs(locale, after, q, { fresh, exclude: shownWorld, filters, origin }).catch(() => ({ rows: [] as SojiJob[], next: after, slow: true }));
       setWorld((w) => {
         // A newer key started while this page was on its way: drop it.
         if (w.key !== key) return w;
@@ -247,16 +246,15 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
     }
   }, [fitPages.next, fitPages.busy, locale]);
 
-  // 04/12: the rows only Remotas pages brought (`remoteOnly`) stay here, so the panel and compare find them, but the screen
-  // lists them in Remotas alone (`jobsForView`).
-  const { merged, remoteOnly } = React.useMemo(() => {
-    if (!world.rows.length && !restored.length && !fitPages.rows.length && !remote.rows.length) return { merged: jobs, remoteOnly: NO_SLUGS };
+  // 04/12 (product owner): remote roles are part of every role, so rows Remotas brought also show in Todas (by slug, once).
+  const merged = React.useMemo(() => {
+    if (!world.rows.length && !restored.length && !fitPages.rows.length && !remote.rows.length) return jobs;
     const have = new Set(jobs.map((j) => j.slug));
     const fits = fitPages.rows.filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
     const extra = [...world.rows, ...restored].filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
     const remoteExtra = remote.rows.filter((j) => !have.has(j.slug) && (have.add(j.slug), true));
     // Appended where the person is (after the rows already shown), in the server's order; focus moves to the first new one.
-    return { merged: [...jobs, ...fits, ...extra, ...remoteExtra], remoteOnly: remoteExtra.length ? new Set(remoteExtra.map((j) => j.slug)) : NO_SLUGS };
+    return [...jobs, ...fits, ...extra, ...remoteExtra];
   }, [jobs, world.rows, restored, fitPages.rows, remote.rows]);
   const [overrides, setOverrides] = React.useState<Record<string, string | null>>({});
   const list = React.useMemo(() => (Object.keys(overrides).length ? merged.map((j) => (j.slug in overrides ? { ...j, status: overrides[j.slug] } : j)) : merged), [merged, overrides]);
@@ -389,7 +387,7 @@ export function JobsClient({ jobs: packedJobs, c, locale, now, scored, hasProfil
         onOpenFromCompare={openFromCompare}
         scamHref={scamHref}
         whereUnknown={!!wizardHref}
-        remote={{ total: remoteTotal, requestTotal: requestRemoteTotal, more: loadMoreRemote, busy: remote.busy, done: remote.done, slow: !!remote.slow, key: remote.key, only: remoteOnly, chain: remote.chain }}
+        remote={{ total: remoteTotal, requestTotal: requestRemoteTotal, more: loadMoreRemote, busy: remote.busy, done: remote.done, slow: !!remote.slow, key: remote.key, chain: remote.chain }}
         world={{ total: worldTotal, counts: worldCounts, requestCount: requestWorldCount, more: loadMoreWorld, busy: world.busy, done: world.done, slow: !!world.slow, key: world.key, mixed: worldMixed, pending: pendingRefs, facets, requestFacets }}
         visaRights={visaRights}
         profileWhereHref={profileWhereHref}

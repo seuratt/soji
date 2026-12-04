@@ -205,6 +205,8 @@ function toRow(r: SelectedRow) {
     title: r.title,
     salaryText: r.salary,
     createdAt: (r.postedAt ?? r.firstSeenAt).toISOString(),
+    // 04/12 · the row's place in the database order, for Todas's merge with the remote stream (world-cursor.ts).
+    key: { id: r.id, postedAt: r.postedAt, firstSeenAt: r.firstSeenAt },
     location: worldPlace(r.location, r.country),
     remote: false,
     workMode: r.workMode as WorldMode,
@@ -401,23 +403,9 @@ export const REMOTE_INDEX = "WorldJob_closedAt_workMode_postedAt_firstSeenAt_idx
 export const REMOTE_STEP = 300;
 
 export type RemotePos = Pos;
-const REMOTE_CURSOR = /^r1\.(n|\d{1,15})\.(\d{1,15})\.([a-z0-9]{10,40})$/i;
-
-/** The position of the last row a Remotas page read, as an opaque string for the browser: `r1.<postedAt ms|n>.<firstSeenAt ms>.<id>`. */
-export function encodeRemoteCursor(p: RemotePos): string {
-  return `r1.${p.postedAt ? p.postedAt.getTime() : "n"}.${p.firstSeenAt.getTime()}.${p.id}`;
-}
-
-/** The cursor back into a position; anything malformed (or not a string) is null, never thrown. */
-export function decodeRemoteCursor(s: unknown): RemotePos | null {
-  if (typeof s !== "string" || s.length > 80) return null;
-  const m = REMOTE_CURSOR.exec(s);
-  if (!m) return null;
-  const firstSeenAt = new Date(Number(m[2]));
-  const postedAt = m[1] === "n" ? null : new Date(Number(m[1]));
-  if (Number.isNaN(firstSeenAt.getTime()) || (postedAt && Number.isNaN(postedAt.getTime()))) return null;
-  return { id: m[3], postedAt, firstSeenAt };
-}
+// The cursor codec lives in world-cursor.ts (pure, shared with Todas's compound cursor).
+export { decodeRemoteCursor, encodeRemoteCursor } from "./world-cursor";
+import { encodeRemoteCursor } from "./world-cursor";
 
 /**
  * One step of the Remotas walk (pure, tested): open remote roles in date order after `pos`, optionally posted since a date

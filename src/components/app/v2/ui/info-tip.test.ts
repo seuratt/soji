@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CALC_COPY } from "@/lib/app/copy-calc";
 import { TOOLS_V2_COPY, fillCopy } from "@/lib/app/copy-tools-v2";
+import { FEE_MAX_PCT, WEEKS_PER_MONTH, afterTransfer, compareJobs, targetRate } from "@/lib/app/calc";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const css = read("src/app/(app)/app-v2.css");
@@ -65,5 +66,35 @@ describe("InfoTip copy (04/12)", () => {
     for (const k of ["target.net", "target.currency", "target.hours", "target.vacation", "target.expenses", "target.fee", "target.country", "compare.base", "compare.rate", "compare.hours", "compare.fee", "fx.amount", "fx.fee", "fx.fixed"]) {
       expect(calc, k).toContain(`c.help.${k}`);
     }
+  });
+});
+
+describe("InfoTip copy matches the maths (04/12 QA)", () => {
+  const rates = { USD: 1, EUR: 0.9 };
+  it("the worked examples are what lib/app/calc computes", () => {
+    // "30 h a week with 4 weeks off = 1440 paid hours a year"
+    expect(targetRate({ netMonthly: 2000, hoursPerWeek: 30, vacationWeeks: 4, expensesMonthly: 0, feePct: 0, country: "", currency: "EUR" }, rates)!.hoursPerYear).toBe(1440);
+    // "20 h a week = about 87 h a month" (4.33 weeks per month)
+    expect(WEEKS_PER_MONTH).toBeCloseTo(4.33, 2);
+    expect(Math.round(20 * WEEKS_PER_MONTH)).toBe(87);
+    // "20 per hour and 10 % → 18 per hour"
+    expect(compareJobs([{ id: "a", label: "A", rate: 20, currency: "USD", hoursPerWeek: 20, feePct: 10 }], "USD", rates)[0]!.netHourly).toBeCloseTo(18, 6);
+    // "1 % takes 10 from 1000", then the fixed fee after the %
+    expect(afterTransfer(1000, "USD", "USD", rates, 1, 0).netSource).toBe(990);
+    expect(afterTransfer(1000, "USD", "USD", rates, 1, 5).netSource).toBe(985);
+  });
+  it("the fee tips state the same cap as the inputs and the formulas", () => {
+    expect(FEE_MAX_PCT).toBe(30);
+    const cap: Record<string, RegExp> = { en: /Up to 30%|up to 30%/, pt: /[Aa]té 30 %/, es: /[Hh]asta el 30 %/ };
+    for (const l of ["en", "pt", "es"] as const) {
+      const h = CALC_COPY[l].help;
+      for (const t of [h.target.fee, h.compare.fee, h.fx.fee]) expect(t).toMatch(cap[l]!);
+    }
+  });
+  it("PT has no Brazilian forms", () => {
+    const pt = [...leaves(CALC_COPY.pt.help), ...leaves(TOOLS_V2_COPY.pt.help)].map(([, t]) => t).join(" ").toLowerCase();
+    for (const br of ["celular", " time ", "equipe", "ônibus", "registro", "contato"]) expect(pt).not.toContain(br);
+    const gerunds = (pt.match(/\b[a-z]+(?:ando|endo|indo)\b/g) ?? []).filter((w) => !["quando", "fundo", "lindo", "bem-vindo"].includes(w));
+    expect(gerunds).toEqual([]); // no gerunds ("calculando")
   });
 });

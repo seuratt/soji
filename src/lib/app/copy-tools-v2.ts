@@ -111,7 +111,7 @@ const en: ToolsV2Copy = {
     label: "What it means: {label}",
     vaultYearly: "How much you expect to bill in a year, before tax, in that country's currency. It is only used to suggest the percentages, because tax grows with income. Example: 30000.",
     stExpected: "The total this platform should pay you for this work month, in this currency (for example, 40 hours × 12 = 480). We compare it with what you received to get the difference.",
-    stExplained: "The part of the difference you can already account for, like a rejected task or a payment that arrives next month. Example: expected 500, received 450, you can explain 30: type 30 and 20 stays open.",
+    stExplained: "The part of the difference you can already account for, like a rejected task or a payment that arrives next month. Example: expected 500, received 450, you can explain 30: type 30 and 20 stays open. Write the reason below.",
   },
 };
 
@@ -168,7 +168,7 @@ const pt: ToolsV2Copy = {
     label: "O que é: {label}",
     vaultYearly: "Quanto contas faturar num ano, antes de impostos, na moeda desse país. Serve só para sugerir as percentagens, porque os impostos sobem com o rendimento. Ex.: 30000.",
     stExpected: "O total que esta plataforma te devia pagar por este mês de trabalho, nesta moeda (por exemplo, 40 horas × 12 = 480). Comparamos com o que recebeste para dar a diferença.",
-    stExplained: "A parte da diferença que já sabes justificar, como uma tarefa recusada ou um pagamento que só chega no mês seguinte. Ex.: esperavas 500, recebeste 450 e sabes explicar 30: escreve 30 e ficam 20 em aberto.",
+    stExplained: "A parte da diferença que já sabes justificar, como uma tarefa recusada ou um pagamento que só chega no mês seguinte. Ex.: esperavas 500, recebeste 450 e sabes explicar 30: escreve 30 e ficam 20 em aberto. Escreve o motivo abaixo.",
   },
 };
 
@@ -225,7 +225,7 @@ const es: ToolsV2Copy = {
     label: "Qué es: {label}",
     vaultYearly: "Cuánto esperas facturar en un año, antes de impuestos, en la moneda de ese país. Solo sirve para sugerir los porcentajes, porque los impuestos suben con los ingresos. Ej.: 30000.",
     stExpected: "El total que esta plataforma debería pagarte por este mes de trabajo, en esta moneda (por ejemplo, 40 horas × 12 = 480). Lo comparamos con lo que recibiste para obtener la diferencia.",
-    stExplained: "La parte de la diferencia que ya sabes justificar, como una tarea rechazada o un pago que llega el mes siguiente. Ej.: esperabas 500, recibiste 450 y sabes explicar 30: escribe 30 y quedan 20 pendientes.",
+    stExplained: "La parte de la diferencia que ya sabes justificar, como una tarea rechazada o un pago que llega el mes siguiente. Ej.: esperabas 500, recibiste 450 y sabes explicar 30: escribe 30 y quedan 20 pendientes. Escribe el motivo abajo.",
   },
 };
 

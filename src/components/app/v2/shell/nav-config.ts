@@ -29,6 +29,17 @@ export function tabbarDestinations(base: string): Destination[] {
   return destinations(base).filter((d) => TABBAR_KEYS.includes(d.key));
 }
 
+/**
+ * Destinations the account menu lists: below 900 px (no sidebar) every destination the bottom bar leaves out
+ * (Calendar), so each one stays one tap away on phones and tablets; none on desktop, where the sidebar has all six.
+ * `wide` is the shell's device class (`useAppWidth`); its server snapshot is "narrow", but the menu content only
+ * renders when opened (after hydration), so there is no SSR mismatch.
+ */
+export function accountMenuDestinations(base: string, width: "narrow" | "compact" | "wide"): Destination[] {
+  if (width === "wide") return [];
+  return destinations(base).filter((d) => !TABBAR_KEYS.includes(d.key));
+}
+
 const strip = (s: string) => (s.length > 1 && s.endsWith("/") ? s.slice(0, -1) : s);
 
 /** `href` matches the path itself or any path below it; the home only matches itself. */

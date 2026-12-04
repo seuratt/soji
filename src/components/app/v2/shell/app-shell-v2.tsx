@@ -29,7 +29,7 @@ import { Button } from "../ui/button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { CaptureProvider, useCapture } from "../capture/capture-provider";
 import { appWidthFor, useAppWidth } from "../hooks/use-app-width";
-import { activeDestination, destinations, tabbarDestinations, type DestinationKey } from "./nav-config";
+import { accountMenuDestinations, activeDestination, destinations, tabbarDestinations, type DestinationKey } from "./nav-config";
 import { PageTitleProvider, shellTitle } from "../hooks/page-title";
 import { CommandPaletteV2 } from "./command-palette-v2";
 import { UpgradeProvider, type UpgradeConfig } from "../trial/trial-dialog";
@@ -445,7 +445,7 @@ type MeProps = {
 function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeProps) {
   const nav = useNavigate();
   // Calendar is not in the phone bottom bar (five items fit at 320 px, six do not): below 900 px it opens from here.
-  const phoneNav = useAppWidth() !== "wide";
+  const extraDestinations = accountMenuDestinations(base, useAppWidth());
   const { theme, setTheme } = useTheme();
   const ini = initials(user.name, user.email);
   const go = (p: string) => {
@@ -477,9 +477,12 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
           <span className="v2-me-menu-name">{user.name || user.email}</span>
           <span className="v2-me-menu-plan">{planLabel}</span>
         </MenuLabel>
-        {phoneNav && (
-          <MenuItem icon={<CalendarDays />} onSelect={() => go("calendar")}>{c.nav.calendar}</MenuItem>
-        )}
+        {extraDestinations.map((d) => {
+          const Icon = ICONS[d.key];
+          return (
+            <MenuItem key={d.key} icon={<Icon />} onSelect={() => nav.push(d.href)}>{c.nav[d.key]}</MenuItem>
+          );
+        })}
         {!hidden.includes("academy") && (
           <MenuItem icon={<GraduationCap />} onSelect={() => go("academy")}>{c.me.academy}</MenuItem>
         )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TABBAR_KEYS, activeDestination, destinations, pathMatches, tabbarDestinations } from "./nav-config";
+import { TABBAR_KEYS, accountMenuDestinations, activeDestination, destinations, pathMatches, tabbarDestinations } from "./nav-config";
 import { appWidthFor } from "../hooks/use-app-width";
 
 describe("v2 navigation (APP-511)", () => {
@@ -23,6 +23,33 @@ describe("v2 navigation (APP-511)", () => {
     expect(activeDestination("/app/calendar", "/app")).toBe("calendar");
     expect(activeDestination("/pt/app/calendarx", base)).toBeNull();
     expect(activeDestination("/pt/app/applications", base)).toBe("applications");
+  });
+
+  it("the account menu lists Calendar below 900 px only, so every destination is reachable on phones", () => {
+    expect(accountMenuDestinations(base, "wide")).toEqual([]);
+    for (const w of ["narrow", "compact"] as const) {
+      expect(accountMenuDestinations(base, w).map((d) => d.key)).toEqual(["calendar"]);
+      expect(accountMenuDestinations(base, w)[0]?.href).toBe("/pt/app/calendar");
+      const phone = [...tabbarDestinations(base), ...accountMenuDestinations(base, w)].map((d) => d.key).sort();
+      expect(phone).toEqual(destinations(base).map((d) => d.key).sort());
+    }
+  });
+
+  it("calendar move: every route outside /calendar keeps the destination it had before", () => {
+    // Snapshot of every page under app/(shell) (except /calendar, which moved from applications to calendar).
+    const before: Record<string, string | null> = {
+      "": "today", progress: "today",
+      jobs: "jobs", matches: "jobs", "matches/feedback": "jobs", prepare: "jobs", "scam-check": "jobs",
+      applications: "applications", interview: "applications", "interview/abc": "applications",
+      finance: "money", "finance/statement": "money", platforms: "money", work: "money", vault: "money", report: "money", year: "money", calculator: "money", payouts: "money",
+      profile: "profile", cv: "profile", "cv-check": "profile", "human-review": "profile",
+      academy: null, billing: null, settings: null, help: null, "help/new": null, "help/artigo/x": null, kit: null, preview: null,
+    };
+    for (const [route, key] of Object.entries(before)) {
+      const path = route ? `${base}/${route}` : base;
+      expect([path, activeDestination(path, base)]).toEqual([path, key]);
+    }
+    expect(activeDestination("/pt/app/calendar/2026-12", base)).toBe("calendar");
   });
 
   it("the home matches only itself", () => {

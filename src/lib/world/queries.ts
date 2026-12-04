@@ -107,13 +107,28 @@ async function countSlot(): Promise<() => void> {
   return () => { countsRunning--; countQueue.shift()?.(); };
 }
 
-async function computeCount(key: string, where: Prisma.WorldJobWhereInput): Promise<number> {
+/**
+ * Most rows a count reads for a filter mix the snapshot script does not warm (2+ filters, area, region, place or office days).
+ * A crawler walking those mixes made every visit a full count of millions of rows (2026-12-03/04, the site stopped answering);
+ * capped, a count stops after COUNT_CAP matches and the page says "10,000+". Those lists are blocked in robots.txt, so this
+ * never touches an indexable page.
+ */
+export const COUNT_CAP = 10_000;
+
+/** True when a list's count should be capped: a filter mix the snapshots do not warm, on the VPS store. */
+export function capsCount(f: WorldFilters): boolean {
+  if (!worldOnVps() || f.q.trim()) return false;
+  const dims = [f.mode, f.country, f.area, f.region, f.loc?.trim(), f.visa, f.salary, f.days].filter(Boolean).length;
+  return dims >= 2 || !!(f.area || f.region || f.loc?.trim() || f.days);
+}
+
+async function computeCount(key: string, where: Prisma.WorldJobWhereInput, cap?: number): Promise<number> {
   const running = refreshing.get(key);
   if (running) return running;
   const p = (async () => {
     const release = await countSlot();
     let n: number;
-    try { n = await wdb().worldJob.count({ where }); } finally { release(); }
+    try { n = cap ? await wdb().worldJob.count({ where, take: cap }) : await wdb().worldJob.count({ where }); } finally { release(); }
     const at = new Date();
     if (counts.size > 2000) counts.clear();
     counts.set(key, { at: at.getTime(), n });
@@ -124,29 +139,29 @@ async function computeCount(key: string, where: Prisma.WorldJobWhereInput): Prom
   return p;
 }
 
-export async function countCached(where: Prisma.WorldJobWhereInput): Promise<number> {
+export async function countCached(where: Prisma.WorldJobWhereInput, cap?: number): Promise<number> {
   const key = countKey(where);
   let hit = counts.get(key);
   if (!hit) {
     const row = await wdb().worldCrawlState.findUnique({ where: { source: key }, select: { cursor: true, lastRunAt: true } }).catch(() => null);
     if (row?.lastRunAt) { hit = { at: row.lastRunAt.getTime(), n: row.cursor }; counts.set(key, hit); }
   }
-  if (!hit) return computeCount(key, where);
+  if (!hit) return computeCount(key, where, cap);
   if (Date.now() - hit.at > COUNT_FRESH_MS) {
     // On the VPS store the snapshot script refreshes the common counts every 10 minutes (warmWorldCounts): read its row
     // back (one primary-key lookup) and recount here only a filter it does not warm, once its count is 2 hours old (a snapshot
     // run takes about 15 minutes at 4M rows while imports run).
-    if (worldOnVps()) void rereadCount(key, where, hit).catch(() => {});
-    else void computeCount(key, where).catch(() => {});
+    if (worldOnVps()) void rereadCount(key, where, hit, cap).catch(() => {});
+    else void computeCount(key, where, cap).catch(() => {});
   }
   return hit.n;
 }
 
-async function rereadCount(key: string, where: Prisma.WorldJobWhereInput, hit: { at: number; n: number }) {
+async function rereadCount(key: string, where: Prisma.WorldJobWhereInput, hit: { at: number; n: number }, cap?: number) {
   const row = await wdb().worldCrawlState.findUnique({ where: { source: key }, select: { cursor: true, lastRunAt: true } });
   const at = row?.lastRunAt?.getTime() ?? 0;
   if (row && at > hit.at) { counts.set(key, { at, n: row.cursor }); return; }
-  if (Date.now() - Math.max(at, hit.at) > VPS_RECOUNT_MS) await computeCount(key, where);
+  if (Date.now() - Math.max(at, hit.at) > VPS_RECOUNT_MS) await computeCount(key, where, cap);
   else counts.set(key, { at: Date.now() - COUNT_FRESH_MS / 2, n: hit.n }); // look again in 5 minutes, not on every request
 }
 
@@ -176,12 +191,13 @@ export async function listWorldJobs(f: WorldFilters, page: number) {
   const words = f.q.trim() && worldOnVps() ? ftWords(f.q.trim().slice(0, 80)) : null;
   const ids = words ? await searchIds(words) : undefined;
   const where = worldWhere(f, ids);
+  const cap = capsCount(f) ? COUNT_CAP : undefined;
   const [total, jobs] = await Promise.all([
-    countCached(where),
+    countCached(where, cap),
     wdb().worldJob.findMany({ where, select: cardSelect, orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }], skip: (page - 1) * WORLD_PAGE_SIZE, take: WORLD_PAGE_SIZE }),
   ]);
   // A search that filled the cap has more matches than it read: the page says "2000+" rather than a smaller exact number.
-  const capped = !!ids && ids.length >= SEARCH_CAP;
+  const capped = (!!ids && ids.length >= SEARCH_CAP) || (!!cap && total >= cap);
   return { total, capped, jobs, totalPages: Math.min(WORLD_MAX_PAGE, Math.max(1, Math.ceil(total / WORLD_PAGE_SIZE))) };
 }
 
@@ -323,10 +339,44 @@ export async function getWorldJob(slug: string) {
 }
 
 export const WORLD_SITEMAP_SIZE = 40_000;
+/** The last file also takes roles added since the starts were computed, up to the sitemap protocol's 50,000 URLs. */
+const WORLD_SITEMAP_LAST_MAX = 50_000;
+const sitemapWhere = { closedAt: null, techSlug: null } satisfies Prisma.WorldJobWhereInput;
+
+/**
+ * The first id of every sitemap file, computed on the VPS by scripts/world-snapshots.ts (snapshot `sitemapStarts`). With it a
+ * file is an id range (a primary-key range read) instead of OFFSET n×40,000, which read up to 7M+ rows for the last files and,
+ * with crawlers fetching them, held the site's connections (2026-12-03/04). Same files, same URLs, same order as the OFFSET
+ * read at the time the starts were computed; roles closed since simply drop out of their file.
+ */
+export type SitemapStarts = { at: string; size: number; starts: string[] };
+
+export async function computeSitemapStarts(): Promise<SitemapStarts> {
+  const rows = await wdb().$queryRawUnsafe<{ id: string }[]>(
+    `SELECT id FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM WorldJob WHERE closedAt IS NULL AND techSlug IS NULL) t WHERE MOD(rn - 1, ${WORLD_SITEMAP_SIZE}) = 0 ORDER BY id`,
+  );
+  return { at: new Date().toISOString(), size: WORLD_SITEMAP_SIZE, starts: rows.map((r) => r.id) };
+}
+
+async function sitemapStarts(): Promise<string[] | null> {
+  const snap = await readSnapshot<SitemapStarts | null>("sitemapStarts", null);
+  return snap && snap.size === WORLD_SITEMAP_SIZE && snap.starts.length ? snap.starts : null;
+}
 
 /** Open roles with their own page (not the mirrored remote ones), for sitemap file `n` (0-based), ordered by id. */
-export const worldSitemapPage = (n: number) =>
-  wdb().worldJob.findMany({ where: { closedAt: null, techSlug: null }, select: { slug: true, lastSeenAt: true }, orderBy: { id: "asc" }, skip: n * WORLD_SITEMAP_SIZE, take: WORLD_SITEMAP_SIZE });
+export async function worldSitemapPage(n: number) {
+  const select = { slug: true, lastSeenAt: true } as const;
+  const starts = await sitemapStarts();
+  if (!starts) return wdb().worldJob.findMany({ where: sitemapWhere, select, orderBy: { id: "asc" }, skip: n * WORLD_SITEMAP_SIZE, take: WORLD_SITEMAP_SIZE });
+  if (n < 0 || n >= starts.length) return [];
+  const last = n === starts.length - 1;
+  const id = last ? { gte: starts[n] } : { gte: starts[n], lt: starts[n + 1] };
+  return wdb().worldJob.findMany({ where: { ...sitemapWhere, id }, select, orderBy: { id: "asc" }, take: last ? WORLD_SITEMAP_LAST_MAX : WORLD_SITEMAP_SIZE });
+}
 
 /** How many sitemap files the roles need. */
-export const worldSitemapFiles = async () => Math.ceil((await countCached({ closedAt: null, techSlug: null })) / WORLD_SITEMAP_SIZE);
+export async function worldSitemapFiles() {
+  const starts = await sitemapStarts();
+  if (starts) return starts.length;
+  return Math.ceil((await countCached(sitemapWhere)) / WORLD_SITEMAP_SIZE);
+}

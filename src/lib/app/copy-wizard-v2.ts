@@ -98,7 +98,7 @@ type W = {
     pro: string;
     proMeta: string;
     /** End-of-wizard Pro area (free plan only). */
-    proCard: { eyebrow: string; title: string; titleTrial: string; bodyFound: string; body: string; cta: string; ctaTrial: string; noteTrial: string };
+    proCard: { eyebrow: string; title: string; titleTrial: string; bodyFound: string; body: string; cta: string; ctaTrial: string; noteTrial: string; later: string; badge: string };
     locked: string;
     kindsTitle: string;
     kindLine: string;
@@ -208,7 +208,7 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       trialMeta: "See why each job fits you and prepare CV and message with AI. No card. It ends by itself after 7 days.",
       pro: "See SOJI Pro",
       proMeta: "Why each job fits you and CV and message with AI.",
-      proCard: { eyebrow: "SOJI Pro", title: "Apply better with SOJI Pro", titleTrial: "Try SOJI Pro free for 7 days", bodyFound: "We found {n} jobs for you. With Pro you see why each one fits and prepare a CV and message for it with AI.", body: "With Pro you see why each job fits you and prepare a CV and message for it with AI.", cta: "See SOJI Pro", ctaTrial: "Start 7 days free", noteTrial: "No card. It ends by itself after 7 days, and your data stays." },
+      proCard: { eyebrow: "SOJI Pro", title: "Apply better with SOJI Pro", titleTrial: "Try SOJI Pro free for 7 days", bodyFound: "We found {n} jobs for you. With Pro you see why each one fits and prepare a CV and message for it with AI.", body: "With Pro you see why each job fits you and prepare a CV and message for it with AI.", cta: "See SOJI Pro", ctaTrial: "Start 7 days free", noteTrial: "No card. It ends by itself after 7 days, and your data stays.", later: "See the jobs first", badge: "Pro" },
       locked: "Fit and eligibility with Pro",
       kindsTitle: "By kind of work",
       kindLine: "{kind}: {n}",
@@ -312,7 +312,7 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       trialMeta: "Vê porque cada vaga te serve e prepara CV e mensagem com IA. Sem cartão. Acaba sozinho ao fim de 7 dias.",
       pro: "Ver o SOJI Pro",
       proMeta: "Porque cada vaga te serve e CV e mensagem com IA.",
-      proCard: { eyebrow: "SOJI Pro", title: "Candidata-te melhor com o SOJI Pro", titleTrial: "Experimenta o SOJI Pro 7 dias grátis", bodyFound: "Encontrámos {n} vagas para ti. Com o Pro vês porque cada uma te serve e preparas CV e mensagem para ela com IA.", body: "Com o Pro vês porque cada vaga te serve e preparas CV e mensagem para ela com IA.", cta: "Ver o SOJI Pro", ctaTrial: "Começar 7 dias grátis", noteTrial: "Sem cartão. Acaba sozinho ao fim de 7 dias e os teus dados ficam guardados." },
+      proCard: { eyebrow: "SOJI Pro", title: "Candidata-te melhor com o SOJI Pro", titleTrial: "Experimenta o SOJI Pro 7 dias grátis", bodyFound: "Encontrámos {n} vagas para ti. Com o Pro vês porque cada uma te serve e preparas CV e mensagem para ela com IA.", body: "Com o Pro vês porque cada vaga te serve e preparas CV e mensagem para ela com IA.", cta: "Ver o SOJI Pro", ctaTrial: "Começar 7 dias grátis", noteTrial: "Sem cartão. Acaba sozinho ao fim de 7 dias e os teus dados ficam guardados.", later: "Ver as vagas primeiro", badge: "Pro" },
       locked: "Compatibilidade e elegibilidade com o Pro",
       kindsTitle: "Por tipo de trabalho",
       kindLine: "{kind}: {n}",
@@ -416,7 +416,7 @@ export const WIZARD_V2_COPY: Record<AppLocale, W> = {
       trialMeta: "Mira por qué te sirve cada vacante y prepara CV y mensaje con IA. Sin tarjeta. Termina solo a los 7 días.",
       pro: "Ver SOJI Pro",
       proMeta: "Por qué te sirve cada vacante y CV y mensaje con IA.",
-      proCard: { eyebrow: "SOJI Pro", title: "Postúlate mejor con SOJI Pro", titleTrial: "Prueba SOJI Pro 7 días gratis", bodyFound: "Encontramos {n} vacantes para ti. Con Pro ves por qué te sirve cada una y preparas CV y mensaje para ella con IA.", body: "Con Pro ves por qué te sirve cada vacante y preparas CV y mensaje para ella con IA.", cta: "Ver SOJI Pro", ctaTrial: "Empezar 7 días gratis", noteTrial: "Sin tarjeta. Termina solo a los 7 días y tus datos se guardan." },
+      proCard: { eyebrow: "SOJI Pro", title: "Postúlate mejor con SOJI Pro", titleTrial: "Prueba SOJI Pro 7 días gratis", bodyFound: "Encontramos {n} vacantes para ti. Con Pro ves por qué te sirve cada una y preparas CV y mensaje para ella con IA.", body: "Con Pro ves por qué te sirve cada vacante y preparas CV y mensaje para ella con IA.", cta: "Ver SOJI Pro", ctaTrial: "Empezar 7 días gratis", noteTrial: "Sin tarjeta. Termina solo a los 7 días y tus datos se guardan.", later: "Ver las vacantes primero", badge: "Pro" },
       locked: "Compatibilidad y elegibilidad con Pro",
       kindsTitle: "Por tipo de trabajo",
       kindLine: "{kind}: {n}",

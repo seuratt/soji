@@ -9,6 +9,7 @@ import { Select } from "@/components/app/v2/ui/select";
 import { Combobox } from "@/components/app/v2/ui/combobox";
 import { FileDrop } from "@/components/app/v2/ui/file-drop";
 import { AlertDialog } from "@/components/app/v2/ui/alert-dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
 import { ChoiceList } from "@/components/app/v2/ui/choice-list";
 import { List } from "@/components/app/v2/ui/list";
 import { Panel } from "@/components/app/v2/ui/panel";
@@ -273,7 +274,6 @@ export function OnboardingScreen({
   const [tz, setTz] = React.useState<TzRange | null>(initial.tzRange);
   const [cities, setCities] = React.useState<WizardCity[]>(initial.cities);
   const [cityText, setCityText] = React.useState("");
-  const [cityCountry, setCityCountry] = React.useState<string>("");
   const [distance, setDistance] = React.useState<number | null>(initial.maxDistanceKm);
   const [nats, setNats] = React.useState<string[]>(initial.nationalities);
   const [workCountries, setWorkCountries] = React.useState<string[]>(initial.workCountries);
@@ -292,6 +292,14 @@ export function OnboardingScreen({
   const showResultSkel = useDelayedFlag(result === undefined && step === "result");
   const [exitOpen, setExitOpen] = React.useState(false);
   const [trialOpen, setTrialOpen] = React.useState(false);
+  // End of the wizard, free plan: the Pro pitch opens once over the jobs (blurred); closing shows them locked.
+  const [proOpen, setProOpen] = React.useState(false);
+  const proShown = React.useRef(false);
+  React.useEffect(() => {
+    if (paid || step !== "result" || result === undefined || proShown.current) return;
+    proShown.current = true;
+    setProOpen(true);
+  }, [paid, step, result]);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const langListRef = React.useRef<HTMLFieldSetElement>(null);
   const langFocus = React.useRef<number | null>(null);
@@ -742,7 +750,8 @@ export function OnboardingScreen({
     if (cities.length >= MAX_CITIES) return;
     const city = (o?.city ?? cityText).trim().slice(0, 80);
     if (!city) return;
-    const ctry = o?.country ?? (cityCountry || null);
+    // A suggested city brings its country; a typed one is matched by name (no country picker on this step).
+    const ctry = o?.country ?? null;
     if (cities.some((x) => x.city.toLocaleLowerCase() === city.toLocaleLowerCase() && x.country === ctry)) return setCityText("");
     setCities([...cities, { city, country: ctry }]);
     setCityText("");
@@ -1007,7 +1016,7 @@ export function OnboardingScreen({
                 <Plus aria-hidden="true" /> {w.roles.add}
               </Button>
             </div>
-            <p className="v2-caption v2-flow-note">{roleFull ? w.roles.max : w.roles.hint}</p>
+            {!roleFull ? <p className="v2-caption v2-flow-note">{w.roles.hint}</p> : null}
             {cvTitles.length > 0 ? <p className="v2-caption v2-flow-note">{w.fromCv}: {cvTitles.join(", ")}</p> : null}
             {skipNote && roleSel.length === 0 ? (
               <p className="v2-caption v2-flow-warn" role="status">
@@ -1180,14 +1189,11 @@ export function OnboardingScreen({
                   max={8}
                 />
               </Field>
-              <Field label={w.where.cities.countryLabel}>
-                <Select options={[{ value: "__none", label: "—" }, ...countries.map((x) => ({ value: x.code, label: x.name }))]} value={cityCountry || "__none"} onValueChange={(x) => setCityCountry(x === "__none" ? "" : x)} />
-              </Field>
               <Button variant="secondary" className="self-start" onClick={() => addCity()} disabledReason={cities.length >= MAX_CITIES ? w.where.cities.max : undefined}>
                 <Plus aria-hidden="true" /> {w.where.cities.add}
               </Button>
             </div>
-            <p className="v2-caption v2-flow-note">{cities.length >= MAX_CITIES ? w.where.cities.max : w.where.cities.byName}</p>
+            {cities.length < MAX_CITIES ? <p className="v2-caption v2-flow-note">{w.where.cities.byName}</p> : null}
             <p id="wiz-dist" className="v2-label">
               {w.where.cities.distanceLabel}
             </p>
@@ -1597,10 +1603,16 @@ export function OnboardingScreen({
                   {result.jobs.map((j) => (
                     <Row
                       key={j.slug}
-                      href={`${jobsHref}?job=${encodeURIComponent(j.slug)}`}
+                      {...(result.scored ? { href: `${jobsHref}?job=${encodeURIComponent(j.slug)}` } : { onClick: () => setProOpen(true) })}
                       title={j.title}
                       meta={result.scored ? [j.company] : [j.company, w.result.locked]}
-                      trailing={result.scored ? undefined : <Lock className="size-4 v2-flow-note" aria-hidden="true" />}
+                      trailing={
+                        result.scored ? undefined : (
+                          <Chip tone="brand" className="v2-pro-chip" icon={<Lock aria-hidden="true" />}>
+                            {w.result.proCard.badge}
+                          </Chip>
+                        )
+                      }
                     />
                   ))}
                 </List>
@@ -1645,40 +1657,6 @@ export function OnboardingScreen({
                 </p>
               </div>
             ) : null}
-            {result !== undefined && !paid ? (
-              <Panel aria-labelledby="wiz-pro-title" data-wiz-pro="">
-                <p className="v2-meta flex items-center gap-1.5">
-                  <Sparkles aria-hidden="true" className="size-4 text-v2-brand-text" />
-                  {w.result.proCard.eyebrow}
-                </p>
-                <h2 id="wiz-pro-title" className="v2-heading mt-2">
-                  {trialAvailable ? w.result.proCard.titleTrial : w.result.proCard.title}
-                </h2>
-                <p className="v2-body mt-1">
-                  {result && result.count > 0 ? w.result.proCard.bodyFound.replace("{n}", new Intl.NumberFormat(locale).format(result.count)) : w.result.proCard.body}
-                </p>
-                <ul className="mt-3 grid gap-1.5">
-                  {proFeatures.map((f) => (
-                    <li key={f} className="v2-body flex items-start gap-2">
-                      <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-v2-brand-text" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-4 flex flex-col items-start gap-1">
-                  {trialAvailable ? (
-                    <Button type="button" variant="primary" onClick={() => setTrialOpen(true)}>
-                      {w.result.proCard.ctaTrial}
-                    </Button>
-                  ) : (
-                    <Button variant="primary" asChild>
-                      <a href={billingHref}>{w.result.proCard.cta}</a>
-                    </Button>
-                  )}
-                  {trialAvailable ? <p className="v2-meta">{w.result.proCard.noteTrial}</p> : null}
-                </div>
-              </Panel>
-            ) : null}
             {result && result.scored && result.count > 3 ? (
               <Button variant="secondary" asChild className="v2-flow-alt">
                 <a href={jobsHref}>{w.result.seeAll}</a>
@@ -1696,6 +1674,53 @@ export function OnboardingScreen({
       </form>
 
       <AlertDialog open={exitOpen} onOpenChange={setExitOpen} title={v.exitTitle} description={v.exitBody} confirmLabel={v.exitConfirm} cancelLabel={v.exitCancel} onConfirm={() => router.push(homeHref)} />
+      {!paid ? (
+        <Dialog open={proOpen} onOpenChange={setProOpen}>
+          <DialogContent blurBackdrop className="v2-pro-surface" aria-describedby="wiz-pro-body" data-wiz-pro="">
+            <DialogHeader>
+              <p className="v2-meta flex items-center gap-1.5">
+                <Sparkles aria-hidden="true" className="size-4 text-v2-brand-text" />
+                {w.result.proCard.eyebrow}
+              </p>
+              <DialogTitle>{trialAvailable ? w.result.proCard.titleTrial : w.result.proCard.title}</DialogTitle>
+            </DialogHeader>
+            <p id="wiz-pro-body" className="v2-body">
+              {result && result.count > 0 ? w.result.proCard.bodyFound.replace("{n}", new Intl.NumberFormat(locale).format(result.count)) : w.result.proCard.body}
+            </p>
+            <ul className="mt-3 grid gap-1.5">
+              {proFeatures.map((f) => (
+                <li key={f} className="v2-body flex items-start gap-2">
+                  <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-v2-brand-text" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            {trialAvailable ? <p className="v2-meta mt-3">{w.result.proCard.noteTrial}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setProOpen(false)}>
+                {w.result.proCard.later}
+              </Button>
+              {trialAvailable ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  className="v2-pro-cta"
+                  onClick={() => {
+                    setProOpen(false);
+                    setTrialOpen(true);
+                  }}
+                >
+                  {w.result.proCard.ctaTrial}
+                </Button>
+              ) : (
+                <Button variant="primary" className="v2-pro-cta" asChild>
+                  <a href={billingHref}>{w.result.proCard.cta}</a>
+                </Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {trialAvailable ? <TrialDialog open={trialOpen} onOpenChange={setTrialOpen} t={trial} errors={trialErrors} /> : null}
     </FlowShell>
   );

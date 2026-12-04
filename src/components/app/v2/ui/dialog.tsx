@@ -39,13 +39,14 @@ export function DialogContent({
   onCloseAutoFocus,
   onInteractOutside,
   onFocusOutside,
+  blurBackdrop,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { wide?: boolean; initialFocus?: DialogInitialFocus }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { wide?: boolean; initialFocus?: DialogInitialFocus; /** Blurs the page behind the scrim (a pitch over content the person will see after closing). */ blurBackdrop?: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const returnTo = React.useRef<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="v2-scrim v2-scrim--dialog" />
+      <DialogPrimitive.Overlay className={cn("v2-scrim v2-scrim--dialog", blurBackdrop && "v2-scrim--blur")} />
       <DialogPrimitive.Content
         ref={ref}
         className={cn("v2-dialog", wide && "v2-dialog--wide", className)}

@@ -802,6 +802,10 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-chip--warn { background: var(--v2-warn-soft); color: var(--v2-warn); }
 .soji-app[data-ui="v2"] .v2-chip--no { background: var(--v2-danger-soft); color: var(--v2-danger); }
 .soji-app[data-ui="v2"] .v2-chip--brand { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
+/* Pro emphasis: a slight blue gradient on the Pro pitch, its badge and its main action (APP-540 feedback). */
+.soji-app[data-ui="v2"] .v2-pro-surface { background-image: linear-gradient(160deg, color-mix(in srgb, var(--v2-brand) 14%, transparent) 0%, transparent 55%); }
+.soji-app[data-ui="v2"] .v2-chip.v2-pro-chip { background-image: linear-gradient(135deg, var(--v2-brand-soft), color-mix(in srgb, var(--v2-brand) 24%, transparent)); font-weight: 600; }
+.soji-app[data-ui="v2"] .v2-btn--primary.v2-pro-cta { background-image: linear-gradient(135deg, var(--v2-brand-btn) 0%, var(--v2-brand-btn-press) 100%); }
 
 /* EligibilityIcon: 28 px circle with an icon; the text is in a tooltip and in sr-only. */
 .soji-app[data-ui="v2"] .v2-elig {
@@ -1397,6 +1401,8 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 }
 
 .soji-app[data-ui="v2"] .v2-scrim.v2-scrim--dialog { z-index: var(--v2-z-dialog-scrim); }
+.soji-app[data-ui="v2"] .v2-scrim.v2-scrim--blur { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+@media (prefers-reduced-transparency: reduce) { .soji-app[data-ui="v2"] .v2-scrim.v2-scrim--blur { -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .soji-app[data-ui="v2"] .v2-scrim.v2-scrim--alert { z-index: var(--v2-z-alert-scrim); }
 
 /* Dialog: desktop centred */

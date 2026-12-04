@@ -495,11 +495,24 @@ import { List } from "@/components/app/v2/ui/list";
   <Input inputMode="decimal" name="amount" />
 </Field>
 ```
-- **Field:** `label` (sempre visível), `hint?`, `error?`, `invalidMessage?`, `required?`, `disabled?`, `id?`. Passa ao controlo, por contexto, o id, o `aria-describedby`, o `required` e o estado de erro.
+- **Field:** `label` (sempre visível), `info?` (um `InfoTip` depois do label, ver abaixo), `hint?`, `error?`, `invalidMessage?`, `required?`, `disabled?`, `id?`. Passa ao controlo, por contexto, o id, o `aria-describedby`, o `required` e o estado de erro.
 - **Erro:** aparece por baixo do campo, com ícone e texto, e o controlo fica com `aria-invalid`. Quando a validação nativa falha, a mensagem aparece no Field em vez do balão do browser e o foco vai para o primeiro campo inválido.
 - **Input:** `icon?`, `end?`, `invalid?`, `onClear?` + `clearLabel?` e os atributos de `<input>`. Mede 40 px (44 no telemóvel). A borda usa `--v2-border-control` e o foco mostra a borda brand com um halo.
 - **Limpar (`onClear`, APP-516):** um × aparece só enquanto o campo tem valor (controlado, com `value`). Visual de 28 px, área de toque de 36 px (44 no telemóvel); `clearLabel` é obrigatório na prática ("Limpar pesquisa"). Depois de limpar, o foco fica no campo. Para pesquisa, usar `role="searchbox"` com `type="text"` (um `type="search"` desenha um segundo × do browser) e limpar também com Esc no ecrã.
 - **Helpers:** `useField()` e `focusFirstInvalid()`, para controlos novos que queiram integrar o Field.
+
+#### InfoTip · `v2/ui/info-tip.tsx` · 04/12
+```tsx
+<Field label="Custos mensais" info={<InfoTip label="O que é: Custos mensais" text="O que pagas todos os meses para poderes trabalhar… Ex.: 100." />}>
+  <Input inputMode="decimal" />
+</Field>
+```
+- **O que é:** o ⓘ depois do label que explica o que o campo pede **de facto** (Dinheiro › Calculadora, Cofre, Conferência mensal). Ícone `Info` de 16 px em `--v2-fg-3`, `--v2-fg-2` com hover ou aberto; o botão tem a altura da linha do label (18 px), por isso campos com e sem ⓘ ficam alinhados; a área de toque cresce sem mexer no layout (32 px, 44 px no telemóvel).
+- **Props:** `label` (nome acessível do botão: "O que é: {label}", vem da cópia), `text` (1 a 3 frases curtas, com um número de exemplo, fiel à fórmula: nunca prometer precisão que o código não tem), `side?` (`top` por omissão, ou `bottom`), `className?`.
+- **Comportamento** (regra pura `infoTipReducer` / `infoTipOpen` / `INFO_TIP_CLOSED` em `v2/ui/info-tip-state.ts`, testada; tipos `InfoTipState` e `InfoTipEvent`): rato → abre com hover e fecha ao sair; um clique com ele aberto fecha-o até o rato sair. Toque → um toque abre e fica aberto; segundo toque, toque fora ou Esc fecha. Teclado → Tab até ao botão abre (só foco de teclado, `:focus-visible`); Enter/Espaço alterna; Esc fecha; sair do botão fecha. Nunca tira o foco; dentro de um diálogo, Esc fecha só a dica (camadas Radix).
+- **Acessibilidade:** `<button>` com `aria-label`, `aria-expanded` e `aria-controls`; o texto está sempre no DOM numa cópia `sr-only` ligada por `aria-describedby`, por isso o leitor de ecrã lê a ajuda ao chegar ao botão, aberto ou não. A bolha visível (`role="tooltip"`) é `aria-hidden` para não ler duas vezes. Fica **fora** do `<label>` (slot `info` do `Field`, linha `.v2-field-head`): clicar no ⓘ não foca o campo e o nome do ⓘ não entra no nome do campo.
+- **Bolha:** par inverso do toast/Tip (`--v2-toast-bg` / `--v2-toast-fg`), 13/18 px, `--v2-r-sm`, `--v2-shadow-pop`, camada `--v2-z-tip`; até 280 px e nunca mais larga do que o ecrã menos 24 px; fica a 12 px das bordas (prefere cima, vira e desliza quando não cabe: serve num telemóvel de 320 px). Deixa passar cliques (não tem nada para carregar). Entra com `v2-pop`.
+- **Quando usar:** campos cujo nome não chega (taxas, custos, semanas de férias, "valor explicado"). **Quando não usar:** campos óbvios (Nome, Data, Moeda de uma lista curta), avisos (é o `error`), regras curtas que cabem por baixo (é o `hint`), dicas de primeira visita (é o `Tip`). Kit: `#controlos`, campo "Custos mensais".
 - **`Textarea`** (APP-519; tipo `TextareaProps`): texto de várias linhas com a mesma caixa, estados e ligação ao `Field` do `Input` (label, hint, erro, `required`, `disabled`). `rows` (5 por omissão), linhas de 22 px, só redimensiona na vertical, 16 px no telemóvel. Exemplo: `<Field label="Nota" hint="Só tu vês isto."><Textarea value={t} onChange={…} /></Field>`. Kit: `#controlos`, campo "Nota".
 
 #### Select · `v2/ui/select.tsx`

@@ -9,6 +9,7 @@ import { Row, RowIcon } from "@/components/app/v2/ui/row";
 import { Chip } from "@/components/app/v2/ui/chip";
 import { Button } from "@/components/app/v2/ui/button";
 import { Field, Input } from "@/components/app/v2/ui/field";
+import { InfoTip } from "@/components/app/v2/ui/info-tip";
 import { StatStrip } from "@/components/app/v2/ui/stat-strip";
 import { changeStatement } from "@/app/actions/app-statements";
 import type { STATEMENT_COPY } from "@/lib/app/copy-statement";
@@ -116,10 +117,10 @@ export function StatementScreen({ c, v, view, back, base, locked = false }: { c:
                 <form action={changeStatement} className="v2-form-stack">
                   {hidden}
                   <div className="v2-form-grid">
-                    <Field label={c.expected} id="st-expected" required>
+                    <Field label={c.expected} id="st-expected" required info={<InfoTip label={fillCopy(v.help.label, { label: c.expected })} text={v.help.stExpected} />}>
                       <Input name="expected" inputMode="decimal" className="num" defaultValue={d.form.expected} />
                     </Field>
-                    <Field label={c.confirmedExplained} id="st-explained">
+                    <Field label={c.confirmedExplained} id="st-explained" info={<InfoTip label={fillCopy(v.help.label, { label: c.confirmedExplained })} text={v.help.stExplained} />}>
                       <Input name="explained" inputMode="decimal" className="num" defaultValue={d.form.explained} />
                     </Field>
                   </div>

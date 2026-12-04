@@ -6,6 +6,7 @@ import { Columns3, List as ListIcon, Search } from "lucide-react";
 import { Checkbox } from "../ui/checkbox";
 import { FileDrop } from "../ui/file-drop";
 import { Field, Input, Textarea } from "../ui/field";
+import { InfoTip } from "../ui/info-tip";
 import { PageTabs } from "../ui/page-tabs";
 import { Section } from "../ui/section";
 import { Segmented } from "../ui/segmented";
@@ -16,7 +17,7 @@ import { ChoiceList } from "../ui/choice-list";
 
 /**
  * Controls for the v2 kit (/app/kit, APP-510) and the screenshot bank: Segmented (normal, sm, block, with icons),
- * PageTabs bound to `?tab=`, Field + Input (hint, error, icon, disabled, forced states), Select (Radix ≥ 560 px, native
+ * PageTabs bound to `?tab=`, Field + Input (hint, error, icon, disabled, forced states, InfoTip after the label), Select (Radix ≥ 560 px, native
  * below), Checkbox (states, label, indeterminate). Same look as the prototype's Vagas, Dinheiro and Registar.
  */
 export function ControlsDemo() {
@@ -114,6 +115,12 @@ export function ControlsDemo() {
           </Field>
           <Field label="Data" disabled hint="Definida pela plataforma.">
             <Input defaultValue="26 nov" />
+          </Field>
+          <Field
+            label="Custos mensais"
+            info={<InfoTip label="O que é: Custos mensais" text="O que pagas todos os meses para poderes trabalhar: internet, software, coworking, contabilista. Ex.: 100." />}
+          >
+            <Input inputMode="decimal" defaultValue="100" />
           </Field>
           <Field label="Hover (forçado)">
             <Input force="hover" defaultValue="Mercor" />

@@ -10,6 +10,7 @@ import { Row, RowIcon } from "@/components/app/v2/ui/row";
 import { Chip } from "@/components/app/v2/ui/chip";
 import { Button } from "@/components/app/v2/ui/button";
 import { Field, Input } from "@/components/app/v2/ui/field";
+import { InfoTip } from "@/components/app/v2/ui/info-tip";
 import { Select } from "@/components/app/v2/ui/select";
 import { EmptyState } from "@/components/app/v2/ui/empty-state";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/app/v2/ui/menu";
@@ -354,7 +355,7 @@ function SetDialog({
               <Field label={c.country}>
                 <Select options={countries.map((x) => ({ value: x.code, label: x.label }))} value={country} onValueChange={(x) => setCountry(x)} />
               </Field>
-              <Field label={c.yearly}>
+              <Field label={c.yearly} info={<InfoTip label={fillCopy(v.help.label, { label: c.yearly })} text={v.help.vaultYearly} />}>
                 <Input inputMode="decimal" value={yearly} onChange={(e) => setYearly(e.target.value)} />
               </Field>
             </div>

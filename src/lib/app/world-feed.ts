@@ -7,7 +7,7 @@ import { readFacts } from "@/lib/jobs/facts";
 import { worldOnVps } from "@/lib/world/store";
 import { ftWords } from "@/lib/world/queries";
 import { cityKey, unpack } from "@/lib/world/app-facets";
-import { FILTER_AREAS, JOB_LEVELS, jobAreas, jobLevel, jobSectors, payOf, type JobFacets, type JobFilters, type JobLevel } from "./job-filters";
+import { FILTER_AREAS, JOB_LEVELS, jobAreas, jobFacets, jobLevel, jobSectors, payOf, type JobFacets, type JobFilters, type JobLevel } from "./job-filters";
 import { SECTORS, WORK_TYPES } from "./profile-wizard";
 import { jobWorkTypes } from "./job-work-types";
 
@@ -383,6 +383,135 @@ export function scanStepSql(q: WorldQuery, pos: Pos | null, n: number): { sql: s
 async function scanStep(q: WorldQuery, pos: Pos | null, n: number): Promise<Cand[]> {
   const { sql, params } = scanStepSql(q, pos, n);
   return wdb().$queryRawUnsafe<Cand[]>(sql, ...params);
+}
+
+// ── 04/12 · Vagas › Remotas: remote roles of the world database ─────────────────────────────────────────────────────
+//
+// The App's Worldwide rows above are hybrid / on-site only. Remotas pages the world store's remote roles (303k on the VPS,
+// 04/12): the Tech & Startups mirrors (techSlug set; listed and opened as Tech rows, "tech:<slug>") and the remote roles
+// read from the career sites (techSlug null; "world:<slug>"). One read walks the index (closedAt, workMode, postedAt,
+// firstSeenAt) — InnoDB appends the primary key, so (postedAt, firstSeenAt, id) desc is the index order and no sort runs —
+// with a keyset cursor (never OFFSET). Same guards as the other App world reads: one connection per process
+// (`oneConnection`), each statement cut by the database at STATEMENT_LIMIT_S, a page budget of PAGE_BUDGET_MS, and a busy
+// or slow read returns `slow` (the list says so and offers to keep going), never an error.
+
+/** The index the Remotas walk reads (created on the VPS by migrate.ts; the Prisma schema has it for local databases). */
+export const REMOTE_INDEX = "WorldJob_closedAt_workMode_postedAt_firstSeenAt_idx";
+/** Candidates read per step when filters or a search check the rows (no filter: one read of a page + 1). */
+export const REMOTE_STEP = 300;
+
+export type RemotePos = Pos;
+const REMOTE_CURSOR = /^r1\.(n|\d{1,15})\.(\d{1,15})\.([a-z0-9]{10,40})$/i;
+
+/** The position of the last row a Remotas page read, as an opaque string for the browser: `r1.<postedAt ms|n>.<firstSeenAt ms>.<id>`. */
+export function encodeRemoteCursor(p: RemotePos): string {
+  return `r1.${p.postedAt ? p.postedAt.getTime() : "n"}.${p.firstSeenAt.getTime()}.${p.id}`;
+}
+
+/** The cursor back into a position; anything malformed (or not a string) is null, never thrown. */
+export function decodeRemoteCursor(s: unknown): RemotePos | null {
+  if (typeof s !== "string" || s.length > 80) return null;
+  const m = REMOTE_CURSOR.exec(s);
+  if (!m) return null;
+  const firstSeenAt = new Date(Number(m[2]));
+  const postedAt = m[1] === "n" ? null : new Date(Number(m[1]));
+  if (Number.isNaN(firstSeenAt.getTime()) || (postedAt && Number.isNaN(postedAt.getTime()))) return null;
+  return { id: m[3], postedAt, firstSeenAt };
+}
+
+/**
+ * One step of the Remotas walk (pure, tested): open remote roles in date order after `pos`, optionally posted since a date
+ * ("Novas esta semana", the row's date: postedAt, or firstSeenAt when the board gives none). `vps`: name the index (it exists
+ * only there by migrate.ts) and use MariaDB's statement limit; elsewhere the MySQL hint.
+ */
+export function remoteStepSql(pos: RemotePos | null, n: number, opts: { since?: Date | null; vps?: boolean } = {}): { sql: string; params: (string | Date)[] } {
+  const vps = opts.vps ?? worldOnVps();
+  const ks = keysetSql(pos, "id");
+  const since = opts.since ? " AND (`postedAt` >= ? OR (`postedAt` IS NULL AND `firstSeenAt` >= ?))" : "";
+  const select =
+    "SELECT `id` AS `jobId`, `postedAt`, `firstSeenAt` FROM `WorldJob`" + (vps ? " FORCE INDEX (`" + REMOTE_INDEX + "`)" : "") +
+    " WHERE `closedAt` IS NULL AND `workMode` = ?" + since + ks.sql + " ORDER BY `postedAt` DESC, `firstSeenAt` DESC, `id` DESC LIMIT " + Math.max(1, Math.min(Math.floor(n), 2000));
+  const limit = vps ? `SET STATEMENT max_statement_time=${STATEMENT_LIMIT_S} FOR ${select}` : select.replace(/^SELECT /, `SELECT /*+ MAX_EXECUTION_TIME(${STATEMENT_LIMIT_S * 1000}) */ `);
+  return { sql: limit, params: ["remote", ...(opts.since ? [opts.since, opts.since] : []), ...ks.params] };
+}
+
+const remoteSelect = { ...select, techSlug: true } as const;
+export type RemoteRaw = SelectedRow & { techSlug: string | null };
+export type RemotePage = { rows: RemoteRaw[]; next: string | null; slow: boolean };
+
+/**
+ * The filter facets of a remote row (pure, tested): the stored countries (ISO codes or "worldwide", like Tech & Startups),
+ * no city, mode remote, and the signals from the columns (the App facets backfill skips remote roles, so kinds, areas,
+ * sectors and level come from the title, as for a row the backfill has not reached).
+ */
+export function remoteFacets(r: Pick<RemoteRaw, "title" | "company" | "countries" | "country" | "techSlug" | "visa" | "salaryMin" | "salaryMax" | "salaryCurrency" | "salaryPeriod" | "appReg">): JobFacets {
+  const list = Array.isArray(r.countries) ? r.countries.filter((c): c is string => typeof c === "string") : [];
+  const countries = list.length ? list : r.country ? [r.country] : [];
+  const f = jobFacets({
+    title: r.title,
+    company: r.company,
+    countries,
+    city: null,
+    modes: ["remote"],
+    kinds: jobWorkTypes({ source: r.techSlug ? "tech" : "world", title: r.title }),
+    salary: r.salaryMin != null || r.salaryMax != null ? { min: r.salaryMin, max: r.salaryMax, period: r.salaryPeriod, currency: r.salaryCurrency } : null,
+    ad: r.visa === "yes" ? "yes" : r.visa === "no" ? "no" : null,
+  });
+  return { ...f, reg: r.appReg === 1, support: r.visa === "yes" || (r.visa == null && r.appReg === 1) };
+}
+
+/**
+ * One Remotas page: up to `take` rows after `after`, newest first. `keep` (filters, search) picks the rows of each step it
+ * accepts (by world id); without it one read of `take + 1` rows decides the page. `next`: the cursor of the last row shown
+ * (a full page) or of the last row READ (a page the budget cut, so "Continuar a procurar" always moves forward); null at the
+ * true end.
+ */
+export async function readRemotePage(opts: { after: RemotePos | null; take: number; since?: Date | null; keep?: (rows: RemoteRaw[]) => Promise<ReadonlySet<string>> }): Promise<RemotePage> {
+  if (!worldEnabled()) return { rows: [], next: null, slow: false };
+  const r = await oneConnection(() => readRemotePageNow(opts), PAGE_BUDGET_MS);
+  return r === "busy" ? { rows: [], next: opts.after ? encodeRemoteCursor(opts.after) : null, slow: true } : r;
+}
+
+async function readRemotePageNow(opts: { after: RemotePos | null; take: number; since?: Date | null; keep?: (rows: RemoteRaw[]) => Promise<ReadonlySet<string>> }): Promise<RemotePage> {
+  const t0 = Date.now();
+  const out: RemoteRaw[] = [];
+  let pos: RemotePos | null = opts.after;
+  const n = opts.keep ? REMOTE_STEP : opts.take + 1;
+  try {
+    for (;;) {
+      const { sql, params } = remoteStepSql(pos, n, { since: opts.since });
+      const step = await wdb().$queryRawUnsafe<Cand[]>(sql, ...params);
+      if (!step.length) return remoteFinish(out, opts.take, null);
+      const found = (await wdb().worldJob.findMany({ where: { id: { in: step.map((x) => x.jobId) }, closedAt: null, workMode: "remote" }, select: remoteSelect })) as RemoteRaw[];
+      const byId = new Map(found.map((x) => [x.id, x]));
+      const ordered = step.map((x) => byId.get(x.jobId)).filter((x): x is RemoteRaw => !!x);
+      const kept = opts.keep ? await opts.keep(ordered) : null;
+      for (const x of ordered) {
+        if (kept && !kept.has(x.id)) continue;
+        out.push(x);
+        if (out.length > opts.take) return remoteFinish(out, opts.take, null);
+      }
+      const last = step[step.length - 1];
+      pos = { id: last.jobId, postedAt: last.postedAt, firstSeenAt: last.firstSeenAt };
+      if (step.length < n) return remoteFinish(out, opts.take, null);
+      if (Date.now() - t0 > PAGE_BUDGET_MS) return remoteFinish(out, opts.take, pos);
+    }
+  } catch (e) {
+    if (markWorldDown(e)) console.error("[world-feed] unreachable", e instanceof Error ? e.message.slice(0, 160) : e);
+    else console.error("[world-feed] slow or failed remote read", e instanceof Error ? e.message.slice(0, 160) : e);
+    const at = pos ?? opts.after;
+    return { rows: out.slice(0, opts.take), next: at ? encodeRemoteCursor(at) : null, slow: true };
+  }
+}
+
+/** A full page → the cursor of its last row; fewer rows → the end, unless the budget cut the walk at `scanned`. */
+export function remoteFinish<R extends { id: string; postedAt: Date | null; firstSeenAt: Date }>(found: R[], take: number, scanned: RemotePos | null): { rows: R[]; next: string | null; slow: boolean } {
+  const rows = found.slice(0, take);
+  if (found.length > take) {
+    const l = rows[rows.length - 1];
+    return { rows, next: encodeRemoteCursor({ id: l.id, postedAt: l.postedAt, firstSeenAt: l.firstSeenAt }), slow: false };
+  }
+  return { rows, next: scanned ? encodeRemoteCursor(scanned) : null, slow: !!scanned };
 }
 
 async function searchIdsFor(term: string): Promise<string[]> {

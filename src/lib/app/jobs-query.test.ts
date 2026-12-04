@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyJobsQuery, defaultJobsView, foldSearch, jobsFilterCount, jobsViews, parseJobsQuery, writeJobsQuery, type JobsQuery, type JobsQueryRow } from "./jobs-query";
+import { applyJobsQuery, defaultJobsView, foldSearch, isAiJob, isRemoteJob, jobsFilterCount, jobsOriginFor, jobsOriginsFor, jobsViews, parseJobsQuery, jobsForView, remoteAvailable, remoteChainStep, REMOTE_AUTO_MIN, REMOTE_AUTO_PAGES, type RemoteChain, remoteCaptionTotal, remoteImpossible, remotePaging, writeJobsQuery, type JobsQuery, type JobsQueryRow } from "./jobs-query";
 
 const PRO = { scored: true, forYou: true };
 const PRO_NO_PROFILE = { scored: true, forYou: false };
@@ -7,10 +7,10 @@ const FREE = { scored: false, forYou: false };
 const sp = (s: string) => new URLSearchParams(s);
 
 describe("jobsViews (APP-516)", () => {
-  it("paid with picks: Para ti first; without profile: Todas first; free: Todas · Guardadas", () => {
-    expect(jobsViews(PRO)).toEqual(["foryou", "all", "saved", "prepared"]);
-    expect(jobsViews(PRO_NO_PROFILE)).toEqual(["all", "saved", "prepared"]);
-    expect(jobsViews(FREE)).toEqual(["all", "saved"]);
+  it("paid with picks: Para ti first; without profile: Todas first; free: Todas · IA · Remotas · Guardadas", () => {
+    expect(jobsViews(PRO)).toEqual(["foryou", "all", "ai", "remote", "saved", "prepared"]);
+    expect(jobsViews(PRO_NO_PROFILE)).toEqual(["all", "ai", "remote", "saved", "prepared"]);
+    expect(jobsViews(FREE)).toEqual(["all", "ai", "remote", "saved"]);
     expect(defaultJobsView(PRO)).toBe("foryou");
     expect(defaultJobsView(FREE)).toBe("all");
   });
@@ -128,5 +128,155 @@ describe("applyJobsQuery · wizard eligibility (APP-546 B)", () => {
   it("keeps ruled-out roles in Todas and hides them with 'Só as que posso' (notes stay)", () => {
     expect(applyJobsQuery(jobs, q, { now: new Date("2026-11-26T12:00:00Z"), prepared: {} }).rows.map((r) => r.slug)).toContain("out");
     expect(applyJobsQuery(jobs, { ...q, can: true }, { now: new Date("2026-11-26T12:00:00Z"), prepared: {} }).rows.map((r) => r.slug)).toEqual(["ok", "note"]);
+  });
+});
+
+describe("Vagas IA and Remotas (04/12)", () => {
+  const now = new Date("2026-12-04T12:00:00Z");
+  const opts = { now, prepared: {} };
+  const facets = (modes: string[], areas: string[] = []) => ({ modes, areas });
+  const row = (slug: string, over: Partial<JobsQueryRow> = {}): JobsQueryRow => ({
+    slug, title: `Role ${slug}`, company: "Acme", createdAt: "2026-12-03T12:00:00Z", source: "soji", status: null, matched: false, score: null, elig: null, ...over,
+  });
+  const jobs = [
+    row("soji-remote", { facets: facets(["remote"], ["ai_training"]) }),
+    row("soji-onsite", { facets: facets(["onsite"]) }),
+    row("tech-ml", { source: "tech", facets: facets(["remote"], ["ml_ai"]) }),
+    row("tech-rater", { source: "tech", facets: facets(["remote"], ["ai_training"]) }),
+    row("world-hybrid", { source: "world", facets: facets(["hybrid"]) }),
+    row("world-rater", { source: "world", facets: facets(["onsite"], ["ai_training"]) }),
+    row("no-facets", { source: "tech", remote: true }),
+  ];
+  const base: JobsQuery = { view: "all", q: "", can: false, fresh: false, origin: null };
+  const slugs = (q: JobsQuery) => applyJobsQuery(jobs, q, opts).rows.map((j) => j.slug);
+
+  it("IA = every SOJI board role + AI-training roles of the other origins (never AI engineering)", () => {
+    expect(slugs({ ...base, view: "ai" })).toEqual(["soji-remote", "soji-onsite", "tech-rater", "world-rater"]);
+    expect(isAiJob({ source: "tech", facets: facets(["remote"], ["ml_ai"]) })).toBe(false);
+    expect(isAiJob({ source: "soji" })).toBe(true);
+  });
+
+  it("Remotas = the remote work mode facet, across origins; no facets → the row's remote flag (never Worldwide)", () => {
+    expect(slugs({ ...base, view: "remote" })).toEqual(["soji-remote", "tech-ml", "tech-rater", "no-facets"]);
+    expect(isRemoteJob({ source: "world", remote: true })).toBe(false);
+    expect(isRemoteJob({ source: "soji", remote: false })).toBe(false);
+  });
+
+  it("search and filters apply inside the new views; the origin narrows Remotas", () => {
+    expect(slugs({ ...base, view: "remote", origin: "tech" })).toEqual(["tech-ml", "tech-rater", "no-facets"]);
+    expect(slugs({ ...base, view: "ai", q: "rater" })).toEqual(["tech-rater", "world-rater"]);
+  });
+
+  it("view and origin never contradict: IA drops any origin, Remotas drops Pelo mundo", () => {
+    expect(jobsOriginFor("ai", "tech")).toBeNull();
+    expect(jobsOriginFor("remote", "world")).toBeNull();
+    expect(jobsOriginFor("remote", "soji")).toBe("soji");
+    expect(jobsOriginFor("all", "world")).toBe("world");
+    expect(jobsOriginsFor("ai")).toEqual([]);
+    expect(jobsOriginsFor("remote")).toEqual(["soji", "tech"]);
+    expect(jobsOriginsFor("all")).toEqual(["soji", "tech", "world"]);
+    // A contradictory state that reaches applyJobsQuery (not from parse) is read as the view allows.
+    expect(slugs({ ...base, view: "ai", origin: "tech" })).toEqual(slugs({ ...base, view: "ai" }));
+  });
+
+  it("parse: view=ai and view=remote on every plan; the contradictory origin is dropped", () => {
+    expect(parseJobsQuery(sp("view=ai"), FREE).view).toBe("ai");
+    expect(parseJobsQuery(sp("view=remote"), PRO).view).toBe("remote");
+    expect(parseJobsQuery(sp("view=ai&f=tech,new"), PRO)).toEqual({ view: "ai", q: "", can: false, fresh: true, origin: null });
+    expect(parseJobsQuery(sp("view=remote&f=world"), PRO).origin).toBeNull();
+    expect(parseJobsQuery(sp("view=remote&f=soji"), PRO).origin).toBe("soji");
+    // Old links keep working; unknown views fall back to the default.
+    expect(parseJobsQuery(sp("view=AI"), PRO).view).toBe("foryou");
+    expect(parseJobsQuery(sp("view=remotes"), FREE).view).toBe("all");
+  });
+
+  it("write: the new views are written and round-trip; a dropped origin is never written back", () => {
+    expect(writeJobsQuery("", { ...base, view: "ai" }, PRO)).toBe("view=ai");
+    expect(writeJobsQuery("job=x", { ...base, view: "remote", origin: "soji" }, FREE)).toBe("job=x&view=remote&f=soji");
+    // Switching from Todas + Tech & Startups to IA: the origin leaves the URL.
+    expect(writeJobsQuery("view=all&f=tech", { ...base, view: "ai", origin: "tech" }, PRO)).toBe("view=ai");
+    expect(writeJobsQuery("", { ...base, view: "remote", origin: "world", fresh: true }, PRO)).toBe("view=remote&f=new");
+    expect(jobsFilterCount({ ...base, view: "ai", origin: "tech" }, PRO)).toBe(0);
+    const q: JobsQuery = { view: "remote", q: "design", can: true, fresh: true, origin: "tech" };
+    expect(parseJobsQuery(sp(writeJobsQuery("", q, PRO)), PRO)).toEqual(q);
+  });
+});
+
+describe("Remotas › world store pages (04/12)", () => {
+  const q = (over: Partial<JobsQuery> = {}): JobsQuery => ({ view: "remote", q: "", can: false, fresh: false, origin: null, ...over });
+
+  it("button in Remotas; loads by itself with a search, 'Novas' or a panel filter; off elsewhere or with one origin", () => {
+    expect(remotePaging(q(), 0)).toBe("button");
+    expect(remotePaging(q({ q: "designer" }), 0)).toBe("auto");
+    expect(remotePaging(q({ q: "   " }), 0)).toBe("button");
+    expect(remotePaging(q({ fresh: true }), 0)).toBe("auto");
+    expect(remotePaging(q(), 2)).toBe("auto");
+    expect(remotePaging(q({ origin: "tech" }), 0)).toBe("off");
+    expect(remotePaging(q({ origin: "soji" }), 1)).toBe("off");
+    // "Pelo mundo" is dropped in Remotas, so it pages like no origin.
+    expect(remotePaging(q({ origin: "world" }), 0)).toBe("button");
+    expect(remotePaging(q({ view: "all" }), 0)).toBe("off");
+    expect(remotePaging(q({ view: "ai" }), 3)).toBe("off");
+  });
+
+  it("filters no remote role can match end the pages without a read", () => {
+    expect(remoteImpossible(undefined)).toBe(false);
+    expect(remoteImpossible({ city: null, modes: [] })).toBe(false);
+    expect(remoteImpossible({ city: null, modes: ["remote", "hybrid"] })).toBe(false);
+    expect(remoteImpossible({ city: null, modes: ["hybrid", "onsite"] })).toBe(true);
+    expect(remoteImpossible({ city: "Lisboa", modes: [] })).toBe(true);
+  });
+
+  it("caption total: the snapshot + SOJI's remote roles only for the unfiltered list; never with 'Só as que posso'", () => {
+    expect(remoteCaptionTotal({ paging: "button", can: false, total: 303_000, sojiShown: 12 })).toBe(303_012);
+    expect(remoteCaptionTotal({ paging: "button", can: false, total: null, sojiShown: 12 })).toBeNull();
+    // The snapshot knows nothing of eligibility: count the rows shown instead.
+    expect(remoteCaptionTotal({ paging: "button", can: true, total: 303_000, sojiShown: 12 })).toBeNull();
+    expect(remoteCaptionTotal({ paging: "auto", can: false, total: 303_000, sojiShown: 12 })).toBeNull();
+    expect(remoteCaptionTotal({ paging: "off", can: false, total: 303_000, sojiShown: 12 })).toBeNull();
+  });
+});
+
+describe("Remotas › coordinator decisions (04/12)", () => {
+  it("rows only Remotas pages brought list in Remotas alone; the other views never see them", () => {
+    const rows = [{ slug: "tech:a" }, { slug: "world:r1" }, { slug: "soji:b" }, { slug: "tech:m" }];
+    const only = new Set(["world:r1", "tech:m"]);
+    expect(jobsForView(rows, "remote", only)).toBe(rows);
+    for (const v of ["all", "ai", "foryou", "saved", "prepared"] as const) expect(jobsForView(rows, v, only).map((r) => r.slug)).toEqual(["tech:a", "soji:b"]);
+    expect(jobsForView(rows, "all", new Set())).toBe(rows);
+  });
+
+  it("paging needs the world store: the snapshot's remote total decides, Todas's signal until it arrives", () => {
+    expect(remoteAvailable(null, true)).toBe(true);
+    expect(remoteAvailable(null, false)).toBe(false);
+    expect(remoteAvailable(0, true)).toBe(false); // off, unavailable or empty
+    expect(remoteAvailable(303_000, false)).toBe(true); // e.g. a remote-only profile with no Worldwide scope
+  });
+
+  it("'Só as que posso': automatic pages while fewer than ~10 new rows show, at most 3 per click, then 'Continuar a procurar'", () => {
+    const key = "|false|";
+    const base = { key, pagesKey: key, busy: false, done: false, slow: false, can: true };
+    // Simulate one click: each page shows `gains[i]` new rows after the eligibility filter.
+    const run = (gains: number[], over: Partial<typeof base> = {}) => {
+      let chain: RemoteChain = { key, base: 5, left: REMOTE_AUTO_PAGES };
+      let visible = 5 + gains[0];
+      let pages = 1;
+      for (;;) {
+        const step = remoteChainStep({ ...base, ...over, chain, visible });
+        if (step !== "next") return { step, pages };
+        chain = { ...chain, left: chain.left - 1 };
+        visible += gains[pages] ?? 0;
+        pages++;
+      }
+    };
+    expect(run([0, 0, 0, 0, 0])).toEqual({ step: "stalled", pages: 1 + REMOTE_AUTO_PAGES });
+    expect(run([2, 3, 6])).toEqual({ step: "idle", pages: 3 }); // 11 new rows after 3 pages
+    expect(run([REMOTE_AUTO_MIN])).toEqual({ step: "idle", pages: 1 });
+    expect(run([0], { can: false })).toEqual({ step: "idle", pages: 1 });
+    expect(run([0], { done: true })).toEqual({ step: "idle", pages: 1 });
+    expect(run([0], { slow: true })).toEqual({ step: "idle", pages: 1 }); // the busy note + "Continuar a procurar" take over
+    expect(run([0], { busy: true })).toEqual({ step: "idle", pages: 1 });
+    expect(run([0], { pagesKey: "q|false|" })).toEqual({ step: "idle", pages: 1 }); // another search's pages
+    expect(remoteChainStep({ ...base, chain: null, visible: 0 })).toBe("idle");
   });
 });

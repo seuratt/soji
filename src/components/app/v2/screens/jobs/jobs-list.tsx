@@ -15,7 +15,7 @@ import { useTipProps } from "@/components/app/v2/hooks/tips";
 type C = (typeof JOBS_COPY)["en"];
 
 /** Which empty state the list shows when it has no rows (APP-516 picks the view; "none" = search/filters). */
-export type JobsEmptyKind = "saved" | "prepared" | "search" | "none" | "foryou-soji" | "foryou-tech" | "foryou-world";
+export type JobsEmptyKind = "saved" | "prepared" | "ai" | "remote" | "search" | "none" | "foryou-soji" | "foryou-tech" | "foryou-world";
 
 export const JOBS_PAGE = 30;
 export { COMPARE_MAX };
@@ -65,6 +65,8 @@ export type JobsListProps = {
   emptyLabel?: string;
   /** The search, for the "search" empty state title ("Nenhuma vaga com «q»"). */
   emptyQuery?: string;
+  /** 04/12: no empty state although there are no rows (more pages remain; the control below the list says so). */
+  emptyPending?: boolean;
   /** "Limpar seleção" next to the caption while roles are ticked (in every view). */
   onClearSelection?: () => void;
   /** APP-549 QA M5: added to the caption ("de vários países"). */
@@ -78,7 +80,7 @@ export type JobsListProps = {
  * Jobs list v2 (APP-515): caption, one `List` of `JobRow` entering with `.v2-stagger`, "Mostrar mais" by pages of 30,
  * empty state per view (illustration `jobs-saved`) and loading skeleton (6 rows, only after 300 ms).
  */
-export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", onClearSelection, captionNote, total, totalAtLeast }: JobsListProps) {
+export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", emptyPending = false, onClearSelection, captionNote, total, totalAtLeast }: JobsListProps) {
   const [limit, setLimit] = React.useState(JOBS_PAGE);
   const showSkeleton = useDelayedFlag(loading);
   // APP-536: first visit to Vagas with ≥ 3 jobs that can be ticked → "compare up to 3" on the first row's checkbox.
@@ -107,7 +109,7 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
   const left = jobs.length - page.length;
 
   const canTick = selectable && !locked;
-  const e = jobs.length === 0 && !loading ? c.v2.empty[empty] : null;
+  const e = jobs.length === 0 && !loading && !emptyPending ? c.v2.empty[empty] : null;
   const emptyTitle = e ? e.title.replace("{q}", emptyQuery) : "";
   // One live region, always mounted (QA I2): "N vagas · …" over the list; with no rows it says "0 vagas · <empty title>"
   // for screen readers only (the EmptyState below is not live, so nothing is announced twice). Empty while loading.

@@ -4,7 +4,7 @@ import { matchJobs, sojiMatches, type MatchReason } from "@/lib/cv/match";
 import { profileToPrefs } from "./match-adapter";
 import { checkPreparation } from "./preparation";
 import { canApply, type CanApply } from "./eligibility";
-import { loadTechRows, type TechRow } from "./tech-feed";
+import { loadTechRows, parseTechRowSlug, techLocation, techRowSlug, type TechRow } from "./tech-feed";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { regionsOf } from "@/lib/tech-jobs/classify";
 import { asCompanySizes, asSectors, asSeniority, asTitles, asWorkTypes, levelGap, mainWorkType, titleLevel, type CompanySize, type Sector, type WorkType } from "./profile-wizard";
@@ -15,13 +15,16 @@ import { fitOrder, forYouCandidates } from "./for-you-pick";
 import { readFacts, type EmploymentType, type JobFacts } from "@/lib/jobs/facts";
 import { jobEligibility, type EligibilityReason } from "@/lib/jobs/job-eligibility";
 import { profilePrefs } from "./wizard-where";
-import { countryFromAccount, countWorldRows, loadWorldCandidates, loadWorldRowsBySlugs, loadWorldRowsState, parseWorldRowSlug, readWorldPage, worldCandidateScope, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_POOL, type WorldRow } from "./world-feed";
+import { countryFromAccount, countWorldRows, decodeRemoteCursor, loadWorldCandidates, loadWorldRowsBySlugs, loadWorldRowsState, parseWorldRowSlug, readRemotePage, readWorldPage, remoteFacets, worldCandidateScope, worldPlace, worldRowSlug, WORLD_EXCLUDE_MAX, WORLD_FREE_ROWS, WORLD_PAGE, WORLD_POOL, type RemoteRaw, type WorldRow } from "./world-feed";
 
 import { passesGuard, roleGuards, type ConceptId } from "./area-concepts";
 import { asAreas } from "./profile-profession";
 import { finishVisa, rightsOf, sojiFacets, techFacets } from "./row-facets";
 import { sponsorRecords, type SponsorLookup } from "@/lib/visa-sponsors/lookup";
-import { EMPTY_FILTERS, type FacetCounts, type JobFacets, type JobFilters } from "./job-filters";
+import { EMPTY_FILTERS, jobFiltersCount, matchesFilters, type FacetCounts, type JobFacets, type JobFilters } from "./job-filters";
+import { foldSearch, remoteImpossible } from "./jobs-query";
+import { worldFacetCounts } from "@/lib/world/queries";
+import { worldEnabled } from "@/lib/world/db";
 import { appCities, appCube, cubeCounts, postingEstimates } from "./world-counts";
 import { worldOnVps } from "@/lib/world/store";
 import type { WorldAppFilter, WorldMode } from "./world-feed";
@@ -646,6 +649,113 @@ export async function moreWorldForAccount(
   const lookup = await sponsorRecords(page.rows.map((w) => w.company));
   const rows = page.rows.map((w) => worldListRow(w, ctx, opts.scored, lookup));
   return { rows: withWizard(rows, ctx, opts.scored), next: page.next, slow: page.slow };
+}
+
+/**
+ * 04/12 · Vagas › Remotas: one row of the world store's remote roles for this account. A Tech & Startups mirror (techSlug)
+ * is listed and opened as the Tech row ("tech:<slug>", the panel reads it from Tech & Startups); a remote role read from a
+ * career site is a Worldwide row ("world:<slug>", remote). Eligibility notes only on paid plans, as for every row (R4).
+ */
+/**
+ * The list ref of a Remotas row (pure, tested): a mirror opens as its Tech row ("tech:<slug>"), a career-site role as a
+ * Worldwide row ("world:<slug>"). A mirror whose Tech slug fails validation is null (skipped): it can open neither as a
+ * Tech row nor as a Worldwide row (the panel refuses Worldwide rows that have a techSlug).
+ */
+export function remoteRowSlug(r: Pick<RemoteRaw, "slug" | "techSlug">): string | null {
+  if (r.techSlug) return parseTechRowSlug(techRowSlug(r.techSlug)) ? techRowSlug(r.techSlug) : null;
+  return parseWorldRowSlug(worldRowSlug(r.slug)) ? worldRowSlug(r.slug) : null;
+}
+
+function remoteListRow(r: RemoteRaw, ctx: Pick<WorldCtx, "p" | "prefs">, scored: boolean, status: ReadonlyMap<string, string>, rights: Set<string> | null, lookup: SponsorLookup) {
+  const facts = readFacts(r.facts);
+  const employmentTypes = kindsOf(facts);
+  const slug = remoteRowSlug(r) ?? worldRowSlug(r.slug);
+  const tech = r.techSlug ? r.techSlug : null;
+  const list = Array.isArray(r.countries) ? r.countries.filter((c): c is string => typeof c === "string") : [];
+  const mins = asMinPay(ctx.p?.minPay);
+  const source: JobSource = tech ? "tech" : "world";
+  return finishVisa({
+    slug,
+    title: r.title,
+    company: r.company,
+    createdAt: (r.postedAt ?? r.firstSeenAt).toISOString(),
+    salary: { min: null, max: null, currency: "USD" },
+    status: status.get(slug) ?? null,
+    earlyUntil: null,
+    source,
+    ...(tech ? {} : { worldId: r.id }),
+    salaryText: r.salary,
+    location: techLocation(list) || worldPlace(r.location, r.country),
+    remote: true,
+    score: null,
+    reason: null,
+    matched: false,
+    elig: null,
+    employmentTypes,
+    fit: scored && ctx.prefs ? jobEligibility(facts, ctx.prefs) : null,
+    payLow: scored ? !!payBelow(facts.salary, employmentTypes ?? jobWorkTypes({ source, title: r.title, employmentTypes }), mins) : false,
+    levelGap: scored ? levelGap(r.title, asSeniority(ctx.p?.seniority)) : false,
+    sizeFit: null,
+    facets: remoteFacets(r),
+  }, rights, lookup);
+}
+
+/** One Remotas page holds this many rows (the same page as "Ver mais vagas pelo mundo"). */
+export const REMOTE_PAGE = WORLD_PAGE;
+
+/**
+ * 04/12 · "Ver mais vagas remotas": the next page of the world store's remote roles after `after` (an opaque cursor from
+ * the previous page), newest first. Search and the App filters are checked on each step's rows with the browser's own
+ * rules (`foldSearch`, `matchesFilters`), so the results equal what the list would show; "Novas" goes to the database.
+ * Every plan, like "Ver mais vagas pelo mundo" in Todas: the free plan gets the rows without scores or eligibility notes.
+ */
+export async function moreRemoteForAccount(
+  accountId: string,
+  opts: { scored: boolean; after: string | null; q?: string; since?: Date | null; filters?: JobFilters },
+): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
+  if (remoteImpossible(opts.filters)) return { rows: [], next: null };
+  const after = opts.after ? decodeRemoteCursor(opts.after) : null;
+  if (opts.after && !after) return { rows: [], next: null };
+  const ctx = await worldContext(accountId, opts.scored);
+  const rights = rightsOf(ctx.p);
+  const none = new Map<string, string>();
+  const needle = foldSearch((opts.q ?? "").replace(/\s+/g, " ").trim().slice(0, 80));
+  const f = opts.filters && jobFiltersCount(opts.filters) > 0 ? opts.filters : null;
+  const keep =
+    needle || f
+      ? async (raw: RemoteRaw[]) => {
+          const hits = (needle ? raw.filter((r) => foldSearch(`${r.title} ${r.company}`).includes(needle)) : raw).filter((r) => remoteRowSlug(r) !== null);
+          // The visa state needs the registers only when a visa filter is on.
+          const lookup = f?.visa.length ? await sponsorRecords(hits.map((r) => r.company)) : () => [];
+          return new Set(hits.filter((r) => !f || matchesFilters(remoteListRow(r, ctx, false, none, rights, lookup), f)).map((r) => r.id));
+        }
+      : undefined;
+  const page = await readRemotePage({ after, take: REMOTE_PAGE, since: opts.since, keep });
+  // The cursor stays the page's own (a skipped row was read, so paging moves past it).
+  const listed = page.rows.filter((r) => remoteRowSlug(r) !== null);
+  if (!listed.length) return { rows: [], next: page.next, slow: page.slow };
+  const slugs = listed.map((r) => remoteRowSlug(r)!);
+  const [lookup, apps] = await Promise.all([
+    sponsorRecords(listed.map((r) => r.company)),
+    appDb().proApplication.findMany({ where: { accountId, jobSlug: { in: slugs } }, select: { jobSlug: true, status: true } }),
+  ]);
+  const status = new Map(apps.map((a) => [a.jobSlug!, a.status]));
+  const rows = listed.map((r) => remoteListRow(r, ctx, opts.scored, status, rights, lookup));
+  return { rows: withWizard(rows, ctx, opts.scored) as SojiJob[], next: page.next, slow: page.slow };
+}
+
+/**
+ * 04/12 · How many open remote roles the world store holds (the Remotas caption), from the facets snapshot (`snap:facets`,
+ * `mode.remote`; never a COUNT in a request on the VPS). Mirrors of Tech & Startups roles are included (they are the Tech rows
+ * of the list). 0 when the section is off or no snapshot exists.
+ */
+export async function remoteWorldTotal(): Promise<number> {
+  if (!worldEnabled()) return 0;
+  try {
+    return (await worldFacetCounts()).mode.remote ?? 0;
+  } catch {
+    return 0;
+  }
 }
 
 /**

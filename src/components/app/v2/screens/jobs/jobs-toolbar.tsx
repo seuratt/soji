@@ -33,14 +33,16 @@ export type JobsToolbarProps = {
 /**
  * Vagas bar (APP-516, PLANO §6 Vagas): what I see (Segmented view) is separate from how I narrow it (search + Filtros).
  * Wide: one line, view · search (max 360 px) · Filtros. Narrow (< 560 px of App width): the view takes the whole first
- * line (scrolls inside itself if it must), search and Filtros share the second. APP-553: Filtros opens the filter panel
+ * line (scrolls inside itself if it must), search and Filtros share the second. 04/12: up to 6 views (Para ti · Todas ·
+ * Vagas IA · Remotas · Guardadas · Preparadas); when they and the search do not fit on one line the view wraps to its own
+ * line, and below its own width it scrolls inside the track (the Segmented keeps the checked view in view). APP-553: Filtros opens the filter panel
  * (`JobsFilters`, a Sheet) instead of a menu.
  */
 export function JobsToolbar({ c, views, query, search, onSearch, onView, filterCount, onOpenFilters }: JobsToolbarProps) {
   const t = c.v2.bar;
   return (
     <div className="flex flex-wrap items-center gap-2" data-slot="jobs-toolbar">
-      <div className="min-w-0 @max-[560px]/app:basis-full">
+      <div className="min-w-0 max-w-full @max-[560px]/app:basis-full">
         <Segmented<JobsView>
           block
           options={views.map((v) => ({ value: v, label: t.views[v] }))}

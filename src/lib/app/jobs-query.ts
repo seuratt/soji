@@ -2,8 +2,12 @@
  * Vagas v2 bar state (APP-516, PLANO_REDESIGN_UX_UI.md §6 Vagas): view, search and filters, all in the URL so a link
  * opens the same list and "back" undoes a change.
  *
- * - `view` (`?view=`): `foryou` (Para ti) · `all` (Todas) · `saved` (Guardadas) · `prepared` (Preparadas). Which views
- *   exist depends on the plan (`jobsViews`); the default is the first one, and the default is never written in the URL.
+ * - `view` (`?view=`): `foryou` (Para ti) · `all` (Todas) · `ai` (Vagas IA) · `remote` (Remotas) · `saved` (Guardadas) ·
+ *   `prepared` (Preparadas). Which views exist depends on the plan (`jobsViews`); the default is the first one, and the
+ *   default is never written in the URL. 04/12: `ai` and `remote` exist on every plan (`isAiJob`, `isRemoteJob`).
+ * - View and origin never contradict each other (`jobsOriginFor`): Vagas IA has no origin (it is its own set: the SOJI
+ *   board plus AI-training roles of the other origins), and Remotas has no "Pelo mundo" (the App's Worldwide rows are
+ *   hybrid / on-site; remote Worldwide roles are the Tech & Startups ones). A dropped origin is never written back.
  * - `q` (`?q=`): title or company, accent and case insensitive, trimmed, at most 80 characters.
  * - `f` (`?f=can,new,tech`): `can` (Só as que posso, paid plans only), `new` (Novas esta semana) and one origin,
  *   `soji` (IA), `tech` (Tech & Startups) or `world` (Pelo mundo, APP-549). The origin is a single choice; more than one
@@ -13,7 +17,7 @@
  */
 import { pickForYou } from "./for-you-pick";
 
-export type JobsView = "foryou" | "all" | "saved" | "prepared";
+export type JobsView = "foryou" | "all" | "ai" | "remote" | "saved" | "prepared";
 export type JobsFilter = "can" | "new" | "soji" | "tech" | "world";
 export const JOBS_ORIGINS = ["soji", "tech", "world"] as const;
 export type JobsOrigin = (typeof JOBS_ORIGINS)[number] | null;
@@ -31,10 +35,110 @@ export type JobsQueryCtx = {
 export const JOBS_NEW_DAYS = 7;
 export const JOBS_Q_MAX = 80;
 
-/** The views of the segmented control, in order. Free: Todas · Guardadas (no score, no AI preparation). */
+/** The views of the segmented control, in order. Free: Todas · IA · Remotas · Guardadas (no score, no AI preparation). */
 export function jobsViews(ctx: JobsQueryCtx): JobsView[] {
-  if (!ctx.scored) return ["all", "saved"];
-  return ctx.forYou ? ["foryou", "all", "saved", "prepared"] : ["all", "saved", "prepared"];
+  if (!ctx.scored) return ["all", "ai", "remote", "saved"];
+  return ctx.forYou ? ["foryou", "all", "ai", "remote", "saved", "prepared"] : ["all", "ai", "remote", "saved", "prepared"];
+}
+
+/**
+ * The origin a view allows (04/12): Vagas IA → none (the view is its own set of origins); Remotas → SOJI or Tech &
+ * Startups only (no Worldwide row in the App is remote); every other view keeps the chosen origin.
+ */
+export function jobsOriginFor(view: JobsView, origin: JobsOrigin): JobsOrigin {
+  if (view === "ai") return null;
+  if (view === "remote" && origin === "world") return null;
+  return origin;
+}
+
+/** The origins the Origem section offers in a view (Vagas IA: none, so the section hides). */
+export function jobsOriginsFor(view: JobsView): readonly NonNullable<JobsOrigin>[] {
+  return JOBS_ORIGINS.filter((o) => jobsOriginFor(view, o) === o);
+}
+
+/** The row fields the IA and Remotas views read (the APP-553 facets, computed on the server per source). */
+export type JobsKindRow = {
+  source: "soji" | "tech" | "world";
+  remote?: boolean | null;
+  facets?: { modes: readonly string[]; areas: readonly string[] } | null;
+};
+
+/**
+ * Vagas IA (04/12): every role of the SOJI board (`source` "soji", the AI-training and AI jobs board), plus Tech &
+ * Startups and Worldwide roles whose title is AI-training work (facet area `ai_training`, area-concepts.ts: trainer,
+ * annotator, rater, evaluator next to an AI word; never AI engineering).
+ */
+export function isAiJob(j: JobsKindRow): boolean {
+  return j.source === "soji" || !!j.facets?.areas.includes("ai_training");
+}
+
+/**
+ * Remotas (04/12): the work mode facet says remote (the same rule as the panel's "Remoto" filter, `matchesGroup`). Rows
+ * without facets: the row's `remote` flag (Worldwide rows in the App are never remote).
+ */
+export function isRemoteJob(j: JobsKindRow): boolean {
+  if (j.facets) return j.facets.modes.includes("remote");
+  return j.source !== "world" && j.remote === true;
+}
+
+/** Filters no remote role can match (a city, or work modes without "remote"): the server returns no page without reading. */
+export function remoteImpossible(f: { city: string | null; modes: readonly string[] } | undefined): boolean {
+  return !!f && (!!f.city || (f.modes.length > 0 && !f.modes.includes("remote")));
+}
+
+/**
+ * How Remotas reaches the world store's remote roles (04/12): `off` outside Remotas or with one origin chosen (most remote
+ * pages are Worldwide rows, so an origin keeps the loaded rows); `auto` = the first page loads by itself (a search, "Novas"
+ * or a panel filter: the loaded rows alone would be a handful); `button` = "Ver mais vagas remotas" asks.
+ */
+export function remotePaging(query: Pick<JobsQuery, "view" | "origin" | "q" | "fresh">, panelFilters: number): "off" | "auto" | "button" {
+  if (query.view !== "remote" || jobsOriginFor(query.view, query.origin) !== null) return "off";
+  return panelFilters > 0 || query.q.trim() !== "" || query.fresh ? "auto" : "button";
+}
+
+/**
+ * The Remotas caption total when no search or filter narrows the list (04/12): every remote role of the world store (the
+ * facets snapshot; the Tech rows are its mirrors) plus the SOJI board's remote roles shown, which live elsewhere. null =
+ * count the rows shown: while paging by itself (search, "Novas", panel filters), before the snapshot answers, and with
+ * "Só as que posso" (the snapshot knows nothing of the person's eligibility).
+ */
+export function remoteCaptionTotal(o: { paging: "off" | "auto" | "button"; can: boolean; total: number | null; sojiShown: number }): number | null {
+  return o.paging === "button" && !o.can && o.total != null ? o.total + o.sojiShown : null;
+}
+
+/**
+ * 04/12 · The rows a view lists: rows that only "Ver mais vagas remotas" brought (`remoteOnly`, by slug) show in Remotas
+ * alone, never in Todas, Vagas IA or the other views (they stay cached, so coming back to Remotas reloads nothing).
+ */
+export function jobsForView<T extends { slug: string }>(jobs: T[], view: JobsView, remoteOnly: ReadonlySet<string>): T[] {
+  if (view === "remote" || remoteOnly.size === 0) return jobs;
+  return jobs.filter((j) => !remoteOnly.has(j.slug));
+}
+
+/**
+ * Whether Remotas may page the world store (04/12): the remote total from the facets snapshot decides once it arrives
+ * (0 = section off, database unavailable or no remote role); until then, the signal Todas uses (Worldwide roles known).
+ */
+export function remoteAvailable(total: number | null, worldOn: boolean): boolean {
+  return total != null ? total > 0 : worldOn;
+}
+
+/** "Só as que posso" in Remotas: automatic pages per click, while fewer than this many new rows show. */
+export const REMOTE_AUTO_PAGES = 3;
+export const REMOTE_AUTO_MIN = 10;
+/** One click of "Ver mais vagas remotas": its pages' key, the rows shown when it started, automatic pages left. */
+export type RemoteChain = { key: string; base: number; left: number };
+
+/**
+ * After a Remotas page (04/12, pure): with "Só as que posso" the server does not filter eligibility, so a page may show few
+ * rows. While the click's pages show fewer than REMOTE_AUTO_MIN new rows, load the next one by itself ("next"), at most
+ * REMOTE_AUTO_PAGES times; then "stalled" (the button says "Continuar a procurar"). "idle" otherwise.
+ */
+export function remoteChainStep(s: { chain: RemoteChain | null; key: string; pagesKey: string; busy: boolean; done: boolean; slow: boolean; can: boolean; visible: number }): "next" | "stalled" | "idle" {
+  const c = s.chain;
+  if (!c || !s.can || c.key !== s.key || s.pagesKey !== s.key || s.busy || s.done || s.slow) return "idle";
+  if (s.visible - c.base >= REMOTE_AUTO_MIN) return "idle";
+  return c.left > 0 ? "next" : "stalled";
 }
 
 export function defaultJobsView(ctx: JobsQueryCtx): JobsView {
@@ -51,7 +155,7 @@ export function parseJobsQuery(params: ParamsLike, ctx: JobsQueryCtx): JobsQuery
   const q = (params.get("q") ?? "").replace(/\s+/g, " ").trim().slice(0, JOBS_Q_MAX);
   const f = new Set((params.get("f") ?? "").split(",").map((s) => s.trim()));
   const origins = JOBS_ORIGINS.filter((o) => f.has(o));
-  return { view, q, can: ctx.scored && f.has("can"), fresh: f.has("new"), origin: origins.length === 1 ? origins[0] : null };
+  return { view, q, can: ctx.scored && f.has("can"), fresh: f.has("new"), origin: jobsOriginFor(view, origins.length === 1 ? origins[0] : null) };
 }
 
 /**
@@ -71,12 +175,13 @@ export function writeJobsQuery(base: string | URLSearchParams, query: JobsQuery,
   return p.toString().replace(/%2C/gi, ",");
 }
 
-/** Active filters in URL order (`can`, `new`, origin). */
+/** Active filters in URL order (`can`, `new`, origin). An origin the view does not allow is left out (`jobsOriginFor`). */
 export function jobsFilterList(query: JobsQuery, ctx: Pick<JobsQueryCtx, "scored">): JobsFilter[] {
   const out: JobsFilter[] = [];
   if (query.can && ctx.scored) out.push("can");
   if (query.fresh) out.push("new");
-  if (query.origin) out.push(query.origin);
+  const origin = jobsOriginFor(query.view, query.origin);
+  if (origin) out.push(origin);
   return out;
 }
 
@@ -90,12 +195,11 @@ export function foldSearch(s: string): string {
   return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
 
-export type JobsQueryRow = {
+export type JobsQueryRow = JobsKindRow & {
   slug: string;
   title: string;
   company: string;
   createdAt: string;
-  source: "soji" | "tech" | "world";
   status: string | null;
   matched: boolean;
   score: number | null;
@@ -112,10 +216,12 @@ export type JobsQueryResult<T> = {
 
 /**
  * The rows to show: the view first (Para ti = the week's 10 best fits, `pickForYou`, of the chosen origin when there is one; Guardadas = on the board as
- * SAVED; Preparadas = an AI preparation exists), then search and filters. Order is kept as the server sorted it.
+ * SAVED; Preparadas = an AI preparation exists; Vagas IA = `isAiJob`; Remotas = `isRemoteJob`), then search and filters.
+ * Order is kept as the server sorted it.
  */
 export function applyJobsQuery<T extends JobsQueryRow>(jobs: T[], query: JobsQuery, opts: { now: Date; prepared: Record<string, string> }): JobsQueryResult<T> {
   let inView: T[];
+  const origin = jobsOriginFor(query.view, query.origin);
   if (query.view === "foryou") {
     // APP-549 QA I2: with one origin chosen, Para ti is that origin's best fits (the week's 10 best of all origins
     // rarely include a Worldwide role, which left "Pelo mundo" empty).
@@ -124,6 +230,8 @@ export function applyJobsQuery<T extends JobsQueryRow>(jobs: T[], query: JobsQue
     inView = jobs.filter((j) => top.has(j.slug));
   } else if (query.view === "saved") inView = jobs.filter((j) => j.status === "SAVED");
   else if (query.view === "prepared") inView = jobs.filter((j) => Boolean(opts.prepared[j.slug]));
+  else if (query.view === "ai") inView = jobs.filter(isAiJob);
+  else if (query.view === "remote") inView = jobs.filter(isRemoteJob);
   else inView = jobs;
 
   const needle = foldSearch(query.q.trim());
@@ -134,7 +242,7 @@ export function applyJobsQuery<T extends JobsQueryRow>(jobs: T[], query: JobsQue
       // APP-546 B: "Só as que posso" also hides roles the wizard answers rule out (workplace, country, visa).
       (!query.can || (j.elig?.status !== "no" && j.fit?.eligible !== false)) &&
       (!query.fresh || new Date(j.createdAt).getTime() >= since) &&
-      (!query.origin || j.source === query.origin),
+      (!origin || j.source === origin),
   );
   return { inView, rows };
 }

@@ -12,7 +12,14 @@ import {
   hasForYou,
   JOBS_Q_MAX,
   jobsFilterCount,
+  jobsOriginsFor,
   jobsViews,
+  remotePaging,
+  remoteCaptionTotal,
+  remoteAvailable,
+  remoteChainStep,
+  jobsForView,
+  type RemoteChain,
   parseJobsQuery,
   writeJobsQuery,
   type JobsQuery,
@@ -86,6 +93,11 @@ export type JobsScreenProps = {
   profileWhereHref?: string;
   worldBusy?: boolean;
   onRetryWorld?: () => void;
+  /**
+   * 04/12 · Vagas › Remotas: the world store's remote roles, page by page ("Ver mais vagas remotas"; `key` = the
+   * "q|fresh|filters" the pages belong to) and their total from the facets snapshot (null until it arrives).
+   */
+  remote?: { total: number | null; requestTotal: () => void; more: (q: string, fresh: boolean, filters?: string, how?: { base?: number; auto?: boolean }) => void; busy: boolean; done: boolean; slow: boolean; key: string; only?: ReadonlySet<string>; chain?: RemoteChain | null };
   /** 02/12: more scored Worldwide rows on the server (fits first); `left` = how many are not loaded yet. */
   fitMore?: { left: number; busy: boolean; failed: boolean; done: boolean; more: () => void };
 };
@@ -106,10 +118,14 @@ function setUrl(search: string, mode: "push" | "replace") {
  * list (APP-515). The panel (APP-517) and the compare bar (APP-518) plug in here. The selection to compare (max 3)
  * lives here so the compare bar can read it.
  */
-export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore }: JobsScreenProps) {
+export function JobsScreen({ jobs: allJobs, c, locale, now, scored, hasProfile, prepared = {}, alerts, onLocked, onOpen, scamHref, onOpenFromCompare, world, whereUnknown = false, visaRights = null, profileWhereHref = "", worldBusy = false, onRetryWorld, fitMore, remote }: JobsScreenProps) {
   const params = useSearchParams();
-  const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, forYou: hasForYou(jobs, scored, hasProfile) }), [jobs, scored, hasProfile]);
+  // 04/12: rows only Remotas pages brought are listed in Remotas alone (`jobsForView`); compare still finds them (`allJobs`).
+  const remoteOnly = remote?.only;
+  const baseJobs = React.useMemo(() => jobsForView(allJobs, "all", remoteOnly ?? new Set<string>()), [allJobs, remoteOnly]);
+  const ctx: JobsQueryCtx = React.useMemo(() => ({ scored, forYou: hasForYou(baseJobs, scored, hasProfile) }), [baseJobs, scored, hasProfile]);
   const query = React.useMemo(() => parseJobsQuery(params, ctx), [params, ctx]);
+  const jobs = query.view === "remote" ? allJobs : baseJobs;
   // APP-553: the filters of the panel (country, city, mode, kind, area, sector, level, salary, visa), also in the URL.
   const filters = React.useMemo(() => parseJobFilters(params), [params]);
   const filtersQS = React.useMemo(() => writeJobFilters("", filters), [filters]);
@@ -188,6 +204,8 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   // since "Ver mais" reaches all of them; elsewhere it counts the loaded rows like the other origins.
   const worldKey = `${query.q}|${query.fresh}`;
   const requestCount = world?.requestCount;
+  // 04/12: the hybrid / on-site Worldwide pages and counts belong to Todas. Remotas pages the remote roles on its own
+  // (`remote`, below); Vagas IA filters the loaded rows.
   const dbWorld = query.view === "all" && !query.can;
   React.useEffect(() => {
     if (dbWorld) requestCount?.(query.q, query.fresh);
@@ -211,6 +229,38 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
     // Only when the filters, search or "Novas" change (a new key restarts the pages).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [worldViaDb, panelCount > 0, filtersQS, query.q, query.fresh]);
+  // 04/12 · Remotas pages the world store's remote roles (every origin but SOJI's own board; with one origin chosen the
+  // list stays on the loaded rows, since most remote pages are Worldwide rows). With a search, "Novas" or panel filters the
+  // first page loads by itself (the loaded rows alone would be a handful); otherwise "Ver mais vagas remotas" asks.
+  // Hidden when the world store is off or unavailable (`remoteAvailable`: the snapshot's remote total, or Todas's signal).
+  const remoteOn = !!remote && remoteAvailable(remote.total, (world?.total ?? 0) > 0 || allJobs.some((j) => j.source === "world"));
+  const paging = remoteOn ? remotePaging(query, panelCount) : "off";
+  const remoteView = paging !== "off";
+  const remoteAuto = paging === "auto";
+  const requestRemoteTotal = remote?.requestTotal;
+  const inRemotas = query.view === "remote";
+  React.useEffect(() => {
+    if (inRemotas) requestRemoteTotal?.();
+  }, [inRemotas, requestRemoteTotal]);
+  const moreRemote = remote?.more;
+  const remoteMine = remote?.key === pageKey;
+  const remoteDone = remoteMine && !!remote?.done;
+  // One click (or the first page that loads by itself) = one chain: with "Só as que posso" up to REMOTE_AUTO_PAGES more
+  // pages load by themselves while it shows fewer than REMOTE_AUTO_MIN new rows (`remoteChainStep`, state in JobsClient).
+  const startRemote = () => void moreRemote?.(query.q, query.fresh, filtersQS, { base: rows.length });
+  // The first page loads by itself with a search, "Novas" or panel filters, and whenever Remotas shows no row yet (never
+  // the "no remote role" state while pages remain). Cached pages of the same key are kept (switching views reloads nothing).
+  const remoteKick = remoteView && (remoteAuto || rows.length === 0) && !remoteMine;
+  React.useEffect(() => {
+    if (remoteKick) void moreRemote?.(query.q, query.fresh, filtersQS, { base: rows.length });
+    // Only when the key changes (a new search, "Novas" or filters restart the pages).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remoteKick, pageKey]);
+  const chainStep = remoteView ? remoteChainStep({ chain: remote?.chain ?? null, key: pageKey, pagesKey: remote?.key ?? "", busy: !!remote?.busy, done: !!remote?.done, slow: !!remote?.slow, can: query.can, visible: rows.length }) : "idle";
+  React.useEffect(() => {
+    if (chainStep === "next") void moreRemote?.(query.q, query.fresh, filtersQS, { auto: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chainStep]);
   const counts: FacetCounts = React.useMemo(() => {
     const exact = worldFacets?.counts ?? null;
     const local = exact ? queried.filter((j) => j.source !== "world") : queried;
@@ -226,7 +276,9 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
   const rights = React.useMemo(() => (visaRights ? new Set(visaRights) : null), [visaRights]);
   // L1/L7: the real total with these filters: SOJI/Tech rows here + every Worldwide role (cube) when that count is exact.
   const worldExact = worldViaDb && !!worldFacets?.counts;
-  const listTotal = worldExact ? counts.total : rows.length;
+  // Remotas without search or filters: the snapshot's remote roles plus the SOJI board's (`remoteCaptionTotal`).
+  const remoteAll = remoteCaptionTotal({ paging, can: query.can, total: remote?.total ?? null, sojiShown: rows.filter((j) => j.source === "soji").length });
+  const listTotal = worldExact ? counts.total : remoteAll != null ? Math.max(remoteAll, rows.length) : rows.length;
   const pageLoaded = !worldViaDb || world?.key === pageKey || panelCount === 0;
   const totalAtLeast = worldViaDb && !worldExact && !(world?.done && world.key === pageKey);
   const narrow = useAppWidth() !== "wide";
@@ -255,43 +307,49 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
       worldOn: (world?.total ?? 0) > 0 || jobs.some((j) => j.source === "world"),
     };
   }, [jobs, query, now, prepared, dbWorld, world?.counts, world?.total, worldKey, panelCount, worldFacets, filters]);
-  // The Origem section shows when more than one origin has roles (or when Tech exists, as before APP-549).
-  const showOrigins = originCounts.worldOn || jobs.some((j) => j.source === "tech") || [originCounts.soji, originCounts.tech].filter((n) => n > 0).length > 1;
+  // The Origem section shows when more than one origin has roles (or when Tech exists, as before APP-549). 04/12: the
+  // view decides which origins make sense (`jobsOriginsFor`): none in Vagas IA, no "Pelo mundo" in Remotas.
+  const viewOrigins = jobsOriginsFor(query.view);
+  const showOrigins = viewOrigins.length > 1 && (originCounts.worldOn || jobs.some((j) => j.source === "tech") || [originCounts.soji, originCounts.tech].filter((n) => n > 0).length > 1);
   const narrowed = filterCount > 0 || query.q !== "";
 
-  // Empty: the view's own state (nothing saved / prepared yet) only when the view itself is empty; otherwise "no results".
-  const viewEmpty = inView.length === 0 && (query.view === "saved" || query.view === "prepared");
+  // Empty: the view's own state (nothing saved / prepared yet, no AI or remote role open) only when the view itself is
+  // empty; otherwise "no results".
+  // 04/12: Remotas says "no remote role" only once the server has no more pages (or cannot page at all).
+  const remotePending = remoteView && !remoteDone;
+  const viewEmpty = inView.length === 0 && (query.view === "saved" || query.view === "prepared" || query.view === "ai" || (query.view === "remote" && !remotePending));
   // By cause (QA M1): search only → "Nenhuma vaga com «q»" + "Limpar pesquisa"; any filter → "… limpa os filtros" + "Limpar filtros".
   // QA I2: Para ti with one origin and no fit of that origin → its own state ("Ainda não há vagas pelo mundo para o teu
   // perfil · Ver todas pelo mundo"), never "no results for this search" when nothing was searched.
   const originEmpty = query.view === "foryou" && query.origin !== null && inView.length === 0 && !query.q;
   const empty: JobsEmptyKind = viewEmpty
-    ? (query.view as "saved" | "prepared")
+    ? (query.view as "saved" | "prepared" | "ai" | "remote")
     : originEmpty
       ? (`foryou-${query.origin}` as JobsEmptyKind)
       : filterCount === 0 && query.q
         ? "search"
         : "none";
   const firstView = views[0];
+  // Vagas IA and Remotas empty → Todas (the first view could be Para ti, which is narrower still).
   const emptyAction = viewEmpty
-    ? { onClick: () => clearAll(firstView) }
+    ? { onClick: () => clearAll(query.view === "ai" || query.view === "remote" ? "all" : firstView) }
     : originEmpty
       ? { onClick: () => commit({ ...current(), q: typed.current, view: "all" }, "push") }
       : narrowed
         ? { onClick: () => clearAll() }
         : undefined;
   // "Ver vagas para ti" only makes sense when Para ti exists; otherwise "Ver todas as vagas".
-  const emptyLabel = viewEmpty && firstView !== "foryou" ? t.allCta : undefined;
+  const emptyLabel = viewEmpty && (query.view === "saved" || query.view === "prepared") && firstView !== "foryou" ? t.allCta : undefined;
 
   // The selection to compare (APP-518) lives in the URL (`?cmp=a,b,c`): global across views and filters (APP-516 QA I3),
   // kept on reload and in shared links. Only roles of this list count; the free plan has no compare (no checkboxes).
-  const known = React.useMemo(() => new Set(jobs.map((j) => j.slug)), [jobs]);
+  const known = React.useMemo(() => new Set(allJobs.map((j) => j.slug)), [allJobs]);
   // QA B1: Worldwide refs still being fetched (a compare link to roles that came with "Ver mais") stay in the URL.
   const pending = world?.pending;
   const allowed = React.useCallback((s: string) => known.has(s) || !!pending?.has(s), [known, pending]);
   const picked = React.useMemo(() => (scored ? parseCompare(params, allowed) : []), [params, allowed, scored]);
   const selected: ReadonlySet<string> = React.useMemo(() => new Set(picked), [picked]);
-  const pickedJobs = React.useMemo(() => picked.map((s) => jobs.find((j) => j.slug === s)).filter((j): j is SojiJob => Boolean(j)), [picked, jobs]);
+  const pickedJobs = React.useMemo(() => picked.map((s) => allJobs.find((j) => j.slug === s)).filter((j): j is SojiJob => Boolean(j)), [picked, allJobs]);
   // Ticking replaces the URL (no history entry per tick); read the live URL, not the last render.
   const livePicked = React.useCallback(() => parseCompare(new URLSearchParams(window.location.search), allowed), [allowed]);
   const writePicked = React.useCallback((next: string[]) => setUrl(writeCompare(window.location.search, next), "replace"), []);
@@ -384,7 +442,7 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
             });
           }}
         />
-        {worldBusy && query.origin !== "soji" && query.origin !== "tech" && (
+        {worldBusy && query.origin !== "soji" && query.origin !== "tech" && query.view !== "remote" && (
           // Round 3 N3-5: never omit Worldwide roles silently when the one App connection was busy.
           <p className="v2-caption flex flex-wrap items-baseline gap-x-2" role="status">
             <span>{v.worldBusyList}</span>
@@ -416,13 +474,33 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
           totalAtLeast={totalAtLeast}
           // I6: a shared or reloaded link shows the skeleton until the first filtered Worldwide page arrives (never "0 vagas").
           // N3-10: also while the first page of a new key is on its way (the key changes as the request starts).
-          loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === pageKey && !world.done))}
+          loading={rows.length === 0 && (!pageLoaded || (worldViaDb && panelCount > 0 && !!world?.busy && world.key === pageKey && !world.done) || (remotePending && (!remoteMine || !!remote!.busy || chainStep === "next")))}
+          // Remotas with pages left: no empty state, the "Ver mais vagas remotas" / "Continuar a procurar" below says what to do.
+          emptyPending={remotePending}
         />
         {/* 02/12 · ONE "Ver mais" at the end of the list (Lead): first the person's remaining Worldwide fits (the server's
             5-minute set, the same fits the wizard counts), then the newest Worldwide roles from the database with the same
             search and filters (APP-549/553: it stays while the keyset says there is more; a slow page says so with the
             BUSY wording shared with /jobs/worldwide). Rows already in the list are never added twice (by slug). */}
         {(() => {
+          if (remoteView) {
+            const r = remote!;
+            const mine = r.key === pageKey;
+            return (
+              <div className="flex flex-col items-start gap-1">
+                {mine && r.done ? (
+                  <p className="v2-caption" role="status">{t.remoteEnd}</p>
+                ) : (
+                  <>
+                    {mine && r.slow && !r.busy && <p className="v2-caption" role="status">{worldBusyText(locale)}</p>}
+                    <Button variant="secondary" loading={r.busy || chainStep === "next"} loadingLabel={t.worldMoreLoading} onClick={startRemote}>
+                      {(mine && r.slow) || chainStep === "stalled" ? v.keepLooking : t.remoteMore}
+                    </Button>
+                  </>
+                )}
+              </div>
+            );
+          }
           const fitsMode = !!fitMore && !fitMore.done && fitMore.left > 0 && query.view === "all" && query.origin !== "soji" && query.origin !== "tech" && panelCount === 0 && !query.q && !query.fresh;
           const dbMode = !!world && worldViaDb && query.view === "all" && (world.key === pageKey ? true : originCounts.world > rows.filter((j) => j.source === "world").length);
           if (!fitsMode && !dbMode) return null;
@@ -488,7 +566,7 @@ export function JobsScreen({ jobs, c, locale, now, scored, hasProfile, prepared 
             </FilterSection>
             {showOrigins && (
               <FilterSection title={t.origin} active={query.origin ? 1 : 0}>
-                {(["soji", "tech", "world"] as const)
+                {viewOrigins
                   .filter((o) => o === "soji" || (o === "tech" ? originCounts.tech > 0 || jobs.some((j) => j.source === "tech") : originCounts.worldOn))
                   .map((o) => (
                     <FilterOption

@@ -77,7 +77,8 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
       title: w.title,
       company: w.company,
       location: worldPlace(w.location, w.country),
-      remote: false,
+      // 04/12 · Remotas lists the remote roles read from career sites too (techSlug null).
+      remote: w.workMode === "remote",
       salary: { min: null, max: null, currency: "USD" },
       salaryText: w.salary,
       description: techTextToMarkdown(w.description),
@@ -90,7 +91,7 @@ export async function loadJobDetail(slug: string, locale: string, opts: { early:
       applyEmail: extractApplyEmail(w.description, w.applyUrl || w.url),
       source: "world",
       facts: readFacts((w as { facts?: unknown }).facts),
-      workMode: w.workMode === "hybrid" ? "hybrid" : "onsite",
+      workMode: w.workMode === "remote" ? undefined : w.workMode === "hybrid" ? "hybrid" : "onsite",
     };
   }
   const tech = parseTechRowSlug(slug);

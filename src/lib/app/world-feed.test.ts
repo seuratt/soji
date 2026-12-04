@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWorldRowSlug, worldPlace, worldCandidateScope, worldKeyset, worldQueryWhere, worldRowSlug, WORLD_FREE_ROWS, WORLD_PAID_ROWS, WORLD_POOL } from "./world-feed";
+import { decodeRemoteCursor, encodeRemoteCursor, remoteFacets, remoteFinish, remoteStepSql, REMOTE_INDEX, parseWorldRowSlug, worldPlace, worldCandidateScope, worldKeyset, worldQueryWhere, worldRowSlug, WORLD_FREE_ROWS, WORLD_PAID_ROWS, WORLD_POOL } from "./world-feed";
 import { factsForWorldJob } from "@/lib/world/facts";
 import { jobEligibility } from "@/lib/jobs/job-eligibility";
 import { parseJobsQuery, writeJobsQuery, applyJobsQuery, type JobsQueryRow } from "./jobs-query";
@@ -157,5 +157,66 @@ describe("APP-549 · world database steps (additive, MariaDB-safe)", () => {
       "WorldJob.appKinds", "WorldJob.appAreas", "WorldJob.appSectors", "WorldJob.appLevel", "WorldJob.appCity", "WorldJob.appV", "WorldJob_appV_idx",
       "WorldJob.appReg", "CompanyVisaSponsor.active", "CompanyVisaSponsor_country_active_idx",
     ]);
+  });
+});
+
+describe("04/12 · Remotas: remote roles of the world store", () => {
+  const pos = { id: "clx0remote00000000001", postedAt: new Date("2026-12-01T10:00:00.000Z"), firstSeenAt: new Date("2026-12-01T11:30:00.123Z") };
+
+  it("cursor round-trips (with and without postedAt) and rejects anything malformed", () => {
+    expect(decodeRemoteCursor(encodeRemoteCursor(pos))).toEqual(pos);
+    const undated = { ...pos, postedAt: null };
+    expect(encodeRemoteCursor(undated)).toMatch(/^r1\.n\./);
+    expect(decodeRemoteCursor(encodeRemoteCursor(undated))).toEqual(undated);
+    for (const bad of [null, 42, "", "r1", "r2.1.2.clx0remote00000000001", "r1.x.2.clx0remote00000000001", "r1.1.2.short", "r1.1.2.clx0remote0000000000'; DROP", `r1.1.2.${"a".repeat(80)}`]) expect(decodeRemoteCursor(bad)).toBeNull();
+  });
+
+  it("first step: open remote roles in index order, no OFFSET; VPS names the index and uses the statement limit", () => {
+    const vps = remoteStepSql(null, 31, { vps: true });
+    expect(vps.sql).toBe(
+      "SET STATEMENT max_statement_time=4 FOR SELECT `id` AS `jobId`, `postedAt`, `firstSeenAt` FROM `WorldJob` FORCE INDEX (`" + REMOTE_INDEX + "`) WHERE `closedAt` IS NULL AND `workMode` = ? ORDER BY `postedAt` DESC, `firstSeenAt` DESC, `id` DESC LIMIT 31",
+    );
+    expect(vps.params).toEqual(["remote"]);
+    expect(REMOTE_INDEX).toBe("WorldJob_closedAt_workMode_postedAt_firstSeenAt_idx");
+    const local = remoteStepSql(null, 31, { vps: false });
+    expect(local.sql).toMatch(/^SELECT \/\*\+ MAX_EXECUTION_TIME\(4000\) \*\/ `id`/);
+    expect(local.sql).not.toContain("FORCE INDEX");
+    expect(local.sql).not.toMatch(/OFFSET/i);
+  });
+
+  it("next steps: keyset after (postedAt, firstSeenAt, id); undated rows come last; 'Novas' by the row's date", () => {
+    const next = remoteStepSql(pos, 300, { vps: true });
+    expect(next.sql).toContain("AND (`postedAt` < ? OR (`postedAt` = ? AND (`firstSeenAt` < ? OR (`firstSeenAt` = ? AND `id` < ?))) OR `postedAt` IS NULL)");
+    expect(next.params).toEqual(["remote", pos.postedAt, pos.postedAt, pos.firstSeenAt, pos.firstSeenAt, pos.id]);
+    const undated = remoteStepSql({ ...pos, postedAt: null }, 300, { vps: true });
+    expect(undated.sql).toContain("AND `postedAt` IS NULL AND (`firstSeenAt` < ? OR (`firstSeenAt` = ? AND `id` < ?))");
+    const since = new Date("2026-11-27T00:00:00Z");
+    const fresh = remoteStepSql(pos, 300, { vps: true, since });
+    expect(fresh.sql).toContain("`workMode` = ? AND (`postedAt` >= ? OR (`postedAt` IS NULL AND `firstSeenAt` >= ?)) AND (`postedAt` < ?");
+    expect(fresh.params.slice(0, 3)).toEqual(["remote", since, since]);
+    // Bounded whatever the caller asks.
+    expect(remoteStepSql(null, 1e9, { vps: true }).sql).toMatch(/LIMIT 2000$/);
+  });
+
+  it("finish: a full page points at its last row; a cut walk at the last row read (slow); fewer rows = the end", () => {
+    const row = (i: number) => ({ id: `clx0remote0000000000${i}`, postedAt: new Date(Date.UTC(2026, 11, 3, 12 - i)), firstSeenAt: new Date(Date.UTC(2026, 11, 3, 12 - i)) });
+    const full = remoteFinish([row(1), row(2), row(3)], 2, null);
+    expect(full.rows.map((r) => r.id)).toEqual([row(1).id, row(2).id]);
+    expect(decodeRemoteCursor(full.next)).toEqual(row(2));
+    expect(full.slow).toBe(false);
+    expect(remoteFinish([row(1)], 2, null)).toEqual({ rows: [row(1)], next: null, slow: false });
+    const cut = remoteFinish([row(1)], 2, row(7));
+    expect(decodeRemoteCursor(cut.next)).toEqual(row(7));
+    expect(cut.slow).toBe(true);
+  });
+
+  it("facets: stored countries (worldwide too), remote mode, no city, signals from the columns", () => {
+    const base = { title: "Senior AI Trainer", company: "Acme", country: "", techSlug: "acme-ai-trainer", visa: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null, appReg: null };
+    const ww = remoteFacets({ ...base, countries: ["worldwide"] });
+    expect(ww).toMatchObject({ worldwide: true, countries: [], city: null, modes: ["remote"], level: "senior", support: false });
+    expect(ww.areas).toContain("ai_training");
+    const us = remoteFacets({ ...base, techSlug: null, countries: [], country: "US", visa: "yes", salaryMin: 100000, salaryMax: 120000, salaryCurrency: "USD", salaryPeriod: "year" });
+    expect(us).toMatchObject({ countries: ["US"], worldwide: false, ad: "yes", support: true });
+    expect(us.pay).not.toBeNull();
   });
 });

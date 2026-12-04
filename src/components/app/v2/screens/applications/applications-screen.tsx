@@ -102,7 +102,7 @@ function setUrl(search: string, mode: "push" | "replace") {
 
 /**
  * Candidaturas v2 (APP-519, decision R3.2): the grouped list is the default view at every width.
- * Header (+ Candidatura, ⋯ Agenda · Treino de entrevista · Exportar CSV) → funnel filters (`?st=`) → search (`?q=`) →
+ * Header (+ Candidatura, ⋯ Ver no calendário · Treino de entrevista · Exportar CSV; Calendar is its own destination) → funnel filters (`?st=`) → search (`?q=`) →
  * groups by urgency, collapsible and remembered per account. Moving and deleting happen at once with "Desfazer"
  * (signed undo tokens: the exact previous state comes back). The board and the application panel are APP-520.
  */

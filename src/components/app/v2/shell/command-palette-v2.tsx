@@ -45,7 +45,7 @@ import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 
 /**
  * ⌘K of the v2 shell (APP-514). Opens with ⌘K / Ctrl+K and the "soji:palette" event (top-bar search and the mobile
- * magnifier). Groups: Go to (the 5 destinations), Actions (quick capture → openCapture), Tools, Jobs (SOJI jobs read once
+ * magnifier). Groups: Go to (the 6 destinations), Actions (quick capture → openCapture), Tools, Jobs (SOJI jobs read once
  * per opening and filtered here) and Applications (server search, 200 ms after typing, from 2 characters).
  */
 const ICON: Record<string, LucideIcon> = {

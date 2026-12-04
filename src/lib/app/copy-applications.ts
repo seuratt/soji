@@ -32,6 +32,7 @@ type C = {
     freeIntro: string;
     freeFull: string;
     add: string;
+    /** ⋯ menu link to the Calendar page (its own destination since the calendar move). */
     agenda: string;
     interview: string;
     import: string;
@@ -157,7 +158,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       freeIntro: "{n} of {max} active applications on the free plan.",
       freeFull: "You've reached the free plan's {max} active applications. Close one (rejected, no reply) to add another, or try SOJI Pro.",
       add: "Application",
-      agenda: "Calendar",
+      agenda: "View in calendar",
       interview: "Interview practice",
       import: "Import applications",
       exportCsv: "Export CSV",
@@ -294,7 +295,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       freeIntro: "{n} de {max} candidaturas ativas no plano Grátis.",
       freeFull: "Chegaste às {max} candidaturas ativas do plano Grátis. Fecha uma (rejeitada, sem resposta) para juntar outra, ou experimenta o SOJI Pro.",
       add: "Candidatura",
-      agenda: "Agenda",
+      agenda: "Ver no calendário",
       interview: "Treino de entrevista",
       import: "Importar candidaturas",
       exportCsv: "Exportar CSV",
@@ -431,7 +432,7 @@ export const APPLICATIONS_COPY: Record<AppLocale, C> = {
       freeIntro: "{n} de {max} candidaturas activas en el plan gratis.",
       freeFull: "Has llegado a las {max} candidaturas activas del plan gratis. Cierra una (rechazada, sin respuesta) para añadir otra, o prueba SOJI Pro.",
       add: "Candidatura",
-      agenda: "Agenda",
+      agenda: "Ver en el calendario",
       interview: "Práctica de entrevista",
       import: "Importar candidaturas",
       exportCsv: "Exportar CSV",

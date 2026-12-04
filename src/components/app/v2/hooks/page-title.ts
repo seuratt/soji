@@ -3,8 +3,8 @@
 import * as React from "react";
 
 /**
- * Page title for the shell's phone top bar (APP-532 A Lead review): the shell names the five destinations itself, but a
- * secondary page (Agenda under Candidaturas, Definições, Ajuda, Dinheiro's tools) shows its own name. `PageHeader`
+ * Page title for the shell's phone top bar (APP-532 A Lead review): the shell names the destinations itself, but a
+ * secondary page (Definições, Ajuda, Dinheiro's tools) shows its own name. `PageHeader`
  * reports its text title here; the shell decides which one to show (`shellTitle`).
  */
 type Ctx = { set: (title: string | null) => void };

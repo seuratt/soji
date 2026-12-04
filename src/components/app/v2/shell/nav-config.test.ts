@@ -1,12 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { activeDestination, destinations, pathMatches } from "./nav-config";
+import { TABBAR_KEYS, activeDestination, destinations, pathMatches, tabbarDestinations } from "./nav-config";
 import { appWidthFor } from "../hooks/use-app-width";
 
 describe("v2 navigation (APP-511)", () => {
   const base = "/pt/app";
 
-  it("has the five destinations in order", () => {
-    expect(destinations(base).map((d) => d.key)).toEqual(["today", "jobs", "applications", "money", "profile"]);
+  it("has the six destinations in order, Calendar between Candidaturas and Dinheiro", () => {
+    expect(destinations(base).map((d) => d.key)).toEqual(["today", "jobs", "applications", "calendar", "money", "profile"]);
+    expect(destinations(base).find((d) => d.key === "calendar")?.href).toBe("/pt/app/calendar");
+  });
+
+  it("the phone bottom bar keeps five destinations, without Calendar", () => {
+    expect(tabbarDestinations(base).map((d) => d.key)).toEqual(["today", "jobs", "applications", "money", "profile"]);
+    expect(TABBAR_KEYS).not.toContain("calendar");
+    expect(tabbarDestinations(base).every((d) => destinations(base).some((x) => x.key === d.key && x.href === d.href))).toBe(true);
+  });
+
+  it("Calendar is its own destination, no longer a sub-route of Candidaturas", () => {
+    expect(destinations(base).find((d) => d.key === "applications")?.match).not.toContain("/pt/app/calendar");
+    expect(activeDestination("/pt/app/calendar", base)).toBe("calendar");
+    expect(activeDestination("/pt/app/calendar/", base)).toBe("calendar");
+    expect(activeDestination("/app/calendar", "/app")).toBe("calendar");
+    expect(activeDestination("/pt/app/calendarx", base)).toBeNull();
+    expect(activeDestination("/pt/app/applications", base)).toBe("applications");
   });
 
   it("the home matches only itself", () => {
@@ -22,7 +38,7 @@ describe("v2 navigation (APP-511)", () => {
     ["/pt/app/matches", "jobs"],
     ["/pt/app/scam-check", "jobs"],
     ["/pt/app/applications", "applications"],
-    ["/pt/app/calendar", "applications"],
+    ["/pt/app/calendar", "calendar"],
     ["/pt/app/interview/abc", "applications"],
     ["/pt/app/finance", "money"],
     ["/pt/app/finance/statement", "money"],

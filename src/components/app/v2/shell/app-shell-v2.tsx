@@ -8,6 +8,7 @@ import { NavPendingOverlay, useNavPending } from "./nav-pending";
 import { useTheme } from "next-themes";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import {
+  CalendarDays,
   ChevronsUpDown,
   CreditCard,
   GraduationCap,
@@ -27,8 +28,8 @@ import {
 import { Button } from "../ui/button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { CaptureProvider, useCapture } from "../capture/capture-provider";
-import { appWidthFor } from "../hooks/use-app-width";
-import { activeDestination, destinations, type DestinationKey } from "./nav-config";
+import { appWidthFor, useAppWidth } from "../hooks/use-app-width";
+import { activeDestination, destinations, tabbarDestinations, type DestinationKey } from "./nav-config";
 import { PageTitleProvider, shellTitle } from "../hooks/page-title";
 import { CommandPaletteV2 } from "./command-palette-v2";
 import { UpgradeProvider, type UpgradeConfig } from "../trial/trial-dialog";
@@ -55,8 +56,9 @@ import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
  * - Portalled layers (sheets, dialogs, menus, toasts) live outside both containers, so the shell also writes the device
  *   class on `<body data-app-w="narrow|compact|wide">` (+ `data-app-fab="1"` while the + is visible) from a
  *   ResizeObserver; layer CSS and `useAppWidth()` read it.
- * - ≥ 900 px: sidebar 232 px (collapsible to 72 px icons, remembered per browser). < 900 px: top bar 56 px, bottom bar with
- *   the five destinations and the floating + (Registar).
+ * - ≥ 900 px: sidebar 232 px (collapsible to 72 px icons, remembered per browser) with the six destinations. < 900 px:
+ *   top bar 56 px, bottom bar with five of them (`tabbarDestinations`: six labels do not fit at 320 px) and the floating
+ *   + (Registar); Calendar opens from the account menu (phones and tablets only), Hoje and ⌘K.
  */
 export type ShellNote =
   | { kind: "free"; href: string; hidden: boolean }
@@ -90,7 +92,7 @@ export type AppShellV2Props = {
   children: React.ReactNode;
 };
 
-const ICONS: Record<DestinationKey, LucideIcon> = { today: Sun, jobs: Search, applications: Layers, money: Wallet, profile: UserRound };
+const ICONS: Record<DestinationKey, LucideIcon> = { today: Sun, jobs: Search, applications: Layers, calendar: CalendarDays, money: Wallet, profile: UserRound };
 const SIDE_KEY = "soji.v2.sidebar";
 
 /** First grapheme of a word: an emoji or a letter with an accent stays whole (APP-521 QA M4: "M\uFFFD" before). */
@@ -348,7 +350,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
       </div>
 
       <nav className="v2-tabbar" aria-label={c.nav.label}>
-        {destinations(base).map((d) => {
+        {tabbarDestinations(base).map((d) => {
           const Icon = ICONS[d.key];
           return (
             <Link key={d.key} href={d.href} className="v2-tab" aria-current={active === d.key ? "page" : undefined}>
@@ -442,6 +444,8 @@ type MeProps = {
 
 function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeProps) {
   const nav = useNavigate();
+  // Calendar is not in the phone bottom bar (five items fit at 320 px, six do not): below 900 px it opens from here.
+  const phoneNav = useAppWidth() !== "wide";
   const { theme, setTheme } = useTheme();
   const ini = initials(user.name, user.email);
   const go = (p: string) => {
@@ -473,6 +477,9 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
           <span className="v2-me-menu-name">{user.name || user.email}</span>
           <span className="v2-me-menu-plan">{planLabel}</span>
         </MenuLabel>
+        {phoneNav && (
+          <MenuItem icon={<CalendarDays />} onSelect={() => go("calendar")}>{c.nav.calendar}</MenuItem>
+        )}
         {!hidden.includes("academy") && (
           <MenuItem icon={<GraduationCap />} onSelect={() => go("academy")}>{c.me.academy}</MenuItem>
         )}

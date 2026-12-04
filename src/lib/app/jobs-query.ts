@@ -107,12 +107,15 @@ export function remoteCaptionTotal(o: { paging: "off" | "auto" | "button"; can: 
 }
 
 /**
- * 04/12 · The rows a view lists: rows that only "Ver mais vagas remotas" brought (`remoteOnly`, by slug) show in Remotas
- * alone, never in Todas, Vagas IA or the other views (they stay cached, so coming back to Remotas reloads nothing).
+ * Todas's caption total (04/12, product owner: remote roles are part of every role): the exact count Todas already had (SOJI
+ * and Tech rows here + every Worldwide hybrid / on-site role from the cube) with the loaded Tech rows swapped for every remote
+ * role of the world store (facets snapshot; the Tech rows are its mirrors, so they are not counted twice). null = no exact
+ * total: no exact Worldwide count, no snapshot yet, a search, "Novas" or panel filters (the snapshot has no filters), or
+ * "Só as que posso" (the snapshot knows nothing of the person's eligibility, as in Remotas).
  */
-export function jobsForView<T extends { slug: string }>(jobs: T[], view: JobsView, remoteOnly: ReadonlySet<string>): T[] {
-  if (view === "remote" || remoteOnly.size === 0) return jobs;
-  return jobs.filter((j) => !remoteOnly.has(j.slug));
+export function allCaptionTotal(o: { worldExact: number | null; localTech: number; remoteTotal: number | null; narrowed: boolean; can: boolean }): number | null {
+  if (o.worldExact == null || o.remoteTotal == null || o.narrowed || o.can) return null;
+  return Math.max(o.worldExact, o.worldExact - o.localTech + o.remoteTotal);
 }
 
 /**

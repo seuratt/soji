@@ -11,10 +11,11 @@ import { WIZARD_V2_COPY } from "@/lib/app/copy-wizard-v2";
 import { asEducation, asExperience, asNotice, asSeniority, asStart, equipmentAnswer, profileHints, schedulesAnswer } from "@/lib/app/profile-wizard";
 import { asMinPay, payBelow } from "@/lib/app/wizard-pay";
 import { jobWorkTypes } from "@/lib/app/job-work-types";
-import { kindsOf, moreRemoteForAccount, remoteWorldTotal, moreWorldFits as moreWorldFitsFor, type WorldFitCursor, moreWorldForAccount, worldCountsForAccount, worldVisaForAccount, worldRowsByRefs, worldTotalForAccount, type SojiJob } from "@/lib/app/jobs-feed";
+import { kindsOf, moreRemoteForAccount, remoteWorldTotal, moreWorldFits as moreWorldFitsFor, type WorldFitCursor, moreAllForAccount, worldCountsForAccount, worldVisaForAccount, worldRowsByRefs, worldTotalForAccount, type SojiJob } from "@/lib/app/jobs-feed";
 import { parseJobFilters, type FacetCounts } from "@/lib/app/job-filters";
 import { parseJobRef, isJobRef } from "@/lib/app/job-ref";
 import { WORLD_EXCLUDE_MAX } from "@/lib/app/world-feed";
+import { ALL_START, decodeAllCursor } from "@/lib/app/world-cursor";
 import { JOBS_NEW_DAYS } from "@/lib/app/jobs-query";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { jobWhere } from "@/lib/app/job-row";
@@ -166,19 +167,23 @@ function worldForList(rows: SojiJob[], l: ReturnType<typeof appLocale>, scored: 
 }
 
 /**
- * APP-549 · "Ver mais vagas pelo mundo" (QA I1): the next page after `after`, without the roles already shown (`exclude`,
- * world ids). `fresh` = "Novas esta semana".
+ * APP-549 · Todas's "Ver mais" (QA I1): the next page after `after`, without the Worldwide roles already shown (`exclude`,
+ * world ids). `fresh` = "Novas esta semana". 04/12: Worldwide hybrid / on-site and remote roles merged, newest first
+ * (`moreAllForAccount`).
  */
 export async function moreWorldJobs(locale: string, after: string | null, q: string, opts: { fresh?: boolean; exclude?: string[]; filters?: string } = {}): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
   const { account, ent } = await currentAccess();
   if (!account) return { rows: [], next: null };
-  if (after !== null && (typeof after !== "string" || !WORLD_ID.test(after))) return { rows: [], next: null };
+  // 04/12: Todas pages the Worldwide and the remote streams together; `after` is their compound cursor (a bare world id from
+  // an older page reads as that world position). Anything else starts nothing.
+  const cursor = after === null ? ALL_START : decodeAllCursor(after);
+  if (!cursor) return { rows: [], next: null };
   const exclude = Array.isArray(opts?.exclude) ? opts.exclude.filter((x): x is string => typeof x === "string" && WORLD_ID.test(x)).slice(0, WORLD_EXCLUDE_MAX) : [];
   const l = appLocale(locale);
   const scored = ent.can("alerts", "view");
   // APP-553: the App filters as the URL writes them (parsed and validated here, unknown values dropped).
   const filters = typeof opts?.filters === "string" ? parseJobFilters(new URLSearchParams(opts.filters.slice(0, 2000))) : undefined;
-  const { rows, next, slow } = await moreWorldForAccount(account.id, { scored, after, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), exclude, filters });
+  const { rows, next, slow } = await moreAllForAccount(account.id, { scored, after: null, cursor, q: typeof q === "string" ? q.slice(0, 80) : "", since: since(opts?.fresh), exclude, filters });
   return { next, slow, rows: worldForList(rows, l, scored) };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyJobsQuery, defaultJobsView, foldSearch, isAiJob, isRemoteJob, jobsFilterCount, jobsOriginFor, jobsOriginsFor, jobsViews, parseJobsQuery, jobsForView, remoteAvailable, remoteChainStep, REMOTE_AUTO_MIN, REMOTE_AUTO_PAGES, type RemoteChain, remoteCaptionTotal, remoteImpossible, remotePaging, writeJobsQuery, type JobsQuery, type JobsQueryRow } from "./jobs-query";
+import { allCaptionTotal, applyJobsQuery, defaultJobsView, foldSearch, isAiJob, isRemoteJob, jobsFilterCount, jobsOriginFor, jobsOriginsFor, jobsViews, parseJobsQuery, remoteAvailable, remoteChainStep, REMOTE_AUTO_MIN, REMOTE_AUTO_PAGES, type RemoteChain, remoteCaptionTotal, remoteImpossible, remotePaging, writeJobsQuery, type JobsQuery, type JobsQueryRow } from "./jobs-query";
 
 const PRO = { scored: true, forYou: true };
 const PRO_NO_PROFILE = { scored: true, forYou: false };
@@ -238,14 +238,6 @@ describe("Remotas › world store pages (04/12)", () => {
 });
 
 describe("Remotas › coordinator decisions (04/12)", () => {
-  it("rows only Remotas pages brought list in Remotas alone; the other views never see them", () => {
-    const rows = [{ slug: "tech:a" }, { slug: "world:r1" }, { slug: "soji:b" }, { slug: "tech:m" }];
-    const only = new Set(["world:r1", "tech:m"]);
-    expect(jobsForView(rows, "remote", only)).toBe(rows);
-    for (const v of ["all", "ai", "foryou", "saved", "prepared"] as const) expect(jobsForView(rows, v, only).map((r) => r.slug)).toEqual(["tech:a", "soji:b"]);
-    expect(jobsForView(rows, "all", new Set())).toBe(rows);
-  });
-
   it("paging needs the world store: the snapshot's remote total decides, Todas's signal until it arrives", () => {
     expect(remoteAvailable(null, true)).toBe(true);
     expect(remoteAvailable(null, false)).toBe(false);
@@ -278,5 +270,20 @@ describe("Remotas › coordinator decisions (04/12)", () => {
     expect(run([0], { busy: true })).toEqual({ step: "idle", pages: 1 });
     expect(run([0], { pagesKey: "q|false|" })).toEqual({ step: "idle", pages: 1 }); // another search's pages
     expect(remoteChainStep({ ...base, chain: null, visible: 0 })).toBe("idle");
+  });
+});
+
+describe("Todas › remote roles counted (04/12)", () => {
+  const base = { worldExact: 120_000, localTech: 80, remoteTotal: 303_000, narrowed: false, can: false };
+  it("exact total = Todas's count with the loaded Tech rows swapped for every remote role (mirrors not twice)", () => {
+    expect(allCaptionTotal(base)).toBe(120_000 - 80 + 303_000);
+  });
+  it("no exact total with a search/filters, 'Só as que posso', no snapshot or no exact Worldwide count", () => {
+    expect(allCaptionTotal({ ...base, narrowed: true })).toBeNull();
+    expect(allCaptionTotal({ ...base, can: true })).toBeNull();
+    expect(allCaptionTotal({ ...base, remoteTotal: null })).toBeNull();
+    expect(allCaptionTotal({ ...base, worldExact: null })).toBeNull();
+    // Never below Todas's own count (an empty or stale snapshot).
+    expect(allCaptionTotal({ ...base, remoteTotal: 0 })).toBe(120_000);
   });
 });

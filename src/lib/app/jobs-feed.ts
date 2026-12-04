@@ -23,6 +23,7 @@ import { finishVisa, rightsOf, sojiFacets, techFacets } from "./row-facets";
 import { sponsorRecords, type SponsorLookup } from "@/lib/visa-sponsors/lookup";
 import { EMPTY_FILTERS, jobFiltersCount, matchesFilters, type FacetCounts, type JobFacets, type JobFilters } from "./job-filters";
 import { foldSearch, remoteImpossible } from "./jobs-query";
+import { encodeAllCursor, encodeRemoteCursor, mergeAllPages, type AllCursor, type StreamPage } from "./world-cursor";
 import { worldFacetCounts } from "@/lib/world/queries";
 import { worldEnabled } from "@/lib/world/db";
 import { appCities, appCube, cubeCounts, postingEstimates } from "./world-counts";
@@ -630,25 +631,40 @@ function worldListRow(w: WorldRow, ctx: WorldCtx, scored: boolean, lookup?: Spon
 const withWizard = <T extends { source: JobSource; title: string; company: string; matched: boolean; employmentTypes?: WorkType[] | null }>(rows: T[], ctx: WorldCtx, scored: boolean) =>
   scored ? applyWizardPrefs(rows, asWorkTypes(ctx.p?.workTypes), mainWorkType(ctx.p), asSectors(ctx.p?.sectorsAvoid)) : rows;
 
-/**
- * APP-549 · "Ver mais vagas pelo mundo": the next page of Worldwide roles for this account, in the database order (newest
- * first), after `after` and without the roles the list already shows (`exclude`, world ids; QA I1). Same scope as the list.
- * `since`: "Novas esta semana". Nothing is scored here (the list already holds the fits).
- */
-export async function moreWorldForAccount(
-  accountId: string,
-  opts: { scored: boolean; after: string | null; q?: string; since?: Date | null; exclude?: string[]; filters?: JobFilters },
-): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
-  const ctx = await worldContext(accountId, opts.scored);
+type WorldStreamOpts = { scored: boolean; after: string | null; q?: string; since?: Date | null; exclude?: string[]; filters?: JobFilters };
+
+/** One page of the Worldwide hybrid / on-site stream (scope and filters as before), each row with its place in the order. null = no Worldwide role can match. */
+async function worldStream(ctx: WorldCtx, opts: WorldStreamOpts): Promise<StreamPage<SojiJob> | null> {
   const scope = filteredScope(ctx, opts.filters);
-  if (!scope) return { rows: [], next: null };
+  if (!scope) return null;
   const exclude = new Set((opts.exclude ?? []).slice(0, WORLD_EXCLUDE_MAX));
   // B1: the posting driver's estimates come from the same snapshot cube as the counts.
   const estimates = scope.app ? postingEstimates(await appCube(), { filters: opts.filters ?? EMPTY_FILTERS, scope: scope.countries, scopeModes: scope.modes, fresh: !!opts.since, rights: rightsOf(ctx.p) }, scope.app.city ? (await appCities())[scope.countries?.[0] ?? ""] ?? [] : []) : undefined;
   const page = await readWorldPage({ countries: scope.countries, modes: scope.modes, q: opts.q, since: opts.since, take: WORLD_PAGE, after: opts.after, app: scope.app }, { take: WORLD_PAGE, after: opts.after, exclude, estimates });
   const lookup = await sponsorRecords(page.rows.map((w) => w.company));
-  const rows = page.rows.map((w) => worldListRow(w, ctx, opts.scored, lookup));
-  return { rows: withWizard(rows, ctx, opts.scored), next: page.next, slow: page.slow };
+  // withWizard keeps the order (a map), so the rows and their keys stay paired.
+  const rows = withWizard(page.rows.map((w) => worldListRow(w, ctx, opts.scored, lookup)), ctx, opts.scored) as SojiJob[];
+  return { items: rows.map((row, i) => ({ row, key: page.rows[i].key })), next: page.next, slow: page.slow };
+}
+
+/**
+ * 04/12 · Todas's "Ver mais" (product owner: remote roles are part of every role): the Worldwide hybrid / on-site stream
+ * (`worldStream`, unchanged rules) and the remote stream (`remoteStream`, the same reads as Remotas) after their positions in
+ * the compound cursor, merged newest first, WORLD_PAGE rows (`mergeAllPages`). The two reads run one after the other (they
+ * share the App's one world connection; in parallel the second would wait out its budget). A busy, slow or ended stream does
+ * not stop the other. Free vs Pro: each stream's own rules (Worldwide scope by plan; remote rows on every plan, scores and
+ * notes only on paid plans).
+ */
+export async function moreAllForAccount(
+  accountId: string,
+  opts: WorldStreamOpts & { cursor: AllCursor },
+): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
+  const ctx = await worldContext(accountId, opts.scored);
+  const c = opts.cursor;
+  const world = c.world === "end" ? null : await worldStream(ctx, { ...opts, after: c.world });
+  const remote = c.remote === "end" ? null : await remoteStream(accountId, ctx, { ...opts, after: c.remote });
+  const merged = mergeAllPages(c, { world, remote }, WORLD_PAGE, { world: (k) => k.id, remote: encodeRemoteCursor });
+  return { rows: merged.rows, next: merged.next ? encodeAllCursor(merged.next) : null, slow: merged.slow };
 }
 
 /**
@@ -714,9 +730,25 @@ export async function moreRemoteForAccount(
   opts: { scored: boolean; after: string | null; q?: string; since?: Date | null; filters?: JobFilters },
 ): Promise<{ rows: SojiJob[]; next: string | null; slow?: boolean }> {
   if (remoteImpossible(opts.filters)) return { rows: [], next: null };
-  const after = opts.after ? decodeRemoteCursor(opts.after) : null;
-  if (opts.after && !after) return { rows: [], next: null };
+  if (opts.after && !decodeRemoteCursor(opts.after)) return { rows: [], next: null };
   const ctx = await worldContext(accountId, opts.scored);
+  const page = await remoteStream(accountId, ctx, opts);
+  if (!page) return { rows: [], next: null };
+  return { rows: page.items.map((x) => x.row), next: page.next, slow: page.slow };
+}
+
+/**
+ * One page of the remote stream (Remotas, and Todas's second stream), each row with its place in the order. null = no
+ * remote role can match the filters (or the cursor is malformed).
+ */
+async function remoteStream(
+  accountId: string,
+  ctx: WorldCtx,
+  opts: { scored: boolean; after: string | null; q?: string; since?: Date | null; filters?: JobFilters },
+): Promise<StreamPage<SojiJob> | null> {
+  if (remoteImpossible(opts.filters)) return null;
+  const after = opts.after ? decodeRemoteCursor(opts.after) : null;
+  if (opts.after && !after) return null;
   const rights = rightsOf(ctx.p);
   const none = new Map<string, string>();
   const needle = foldSearch((opts.q ?? "").replace(/\s+/g, " ").trim().slice(0, 80));
@@ -733,15 +765,15 @@ export async function moreRemoteForAccount(
   const page = await readRemotePage({ after, take: REMOTE_PAGE, since: opts.since, keep });
   // The cursor stays the page's own (a skipped row was read, so paging moves past it).
   const listed = page.rows.filter((r) => remoteRowSlug(r) !== null);
-  if (!listed.length) return { rows: [], next: page.next, slow: page.slow };
+  if (!listed.length) return { items: [], next: page.next, slow: page.slow };
   const slugs = listed.map((r) => remoteRowSlug(r)!);
   const [lookup, apps] = await Promise.all([
     sponsorRecords(listed.map((r) => r.company)),
     appDb().proApplication.findMany({ where: { accountId, jobSlug: { in: slugs } }, select: { jobSlug: true, status: true } }),
   ]);
   const status = new Map(apps.map((a) => [a.jobSlug!, a.status]));
-  const rows = listed.map((r) => remoteListRow(r, ctx, opts.scored, status, rights, lookup));
-  return { rows: withWizard(rows, ctx, opts.scored) as SojiJob[], next: page.next, slow: page.slow };
+  const rows = withWizard(listed.map((r) => remoteListRow(r, ctx, opts.scored, status, rights, lookup)), ctx, opts.scored) as SojiJob[];
+  return { items: rows.map((row, i) => ({ row, key: { id: listed[i].id, postedAt: listed[i].postedAt, firstSeenAt: listed[i].firstSeenAt } })), next: page.next, slow: page.slow };
 }
 
 /**

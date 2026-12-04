@@ -13,7 +13,7 @@ const DOT: Record<WeekKind, StatusDotTone> = { interview: "entrevista", test: "t
 /**
  * Esta semana (APP-522, decision R2.4): a list, not a calendar. One row per day (today always; then the days with
  * something, up to 5): a 44 px column with the weekday (caption, upper case) and the day number (today in brand text),
- * then the events, each a dot and a line of text (a link when it has a place to go). The full month lives in Agenda.
+ * then the events, each a dot and a line of text (a link when it has a place to go). The full month lives in Calendar (its own destination).
  */
 export function WeekAgenda({ week }: { week: NonNullable<TodayData["week"]> }) {
   return (

@@ -47,9 +47,9 @@ describe("commandStep", () => {
 
 describe("paletteEntries", () => {
   const c = SHELL_COPY.pt;
-  it("lists the 5 destinations, the 4 capture actions and the tools", () => {
+  it("lists the 6 destinations, the 4 capture actions and the tools", () => {
     const e = paletteEntries(c, "/pt/app");
-    expect(e.filter((x) => x.group === "destinations").map((x) => ("href" in x ? x.href : ""))).toEqual(["/pt/app", "/pt/app/jobs", "/pt/app/applications", "/pt/app/finance", "/pt/app/profile"]);
+    expect(e.filter((x) => x.group === "destinations").map((x) => ("href" in x ? x.href : ""))).toEqual(["/pt/app", "/pt/app/jobs", "/pt/app/applications", "/pt/app/calendar", "/pt/app/finance", "/pt/app/profile"]);
     expect(e.filter((x) => x.group === "actions").map((x) => ("capture" in x ? x.capture : ""))).toEqual(["ganho", "horas", "candidatura", "lembrete"]);
     const compare = e.find((x) => x.id === "t-compare");
     expect(compare && "href" in compare ? compare.href : "").toBe("/pt/app/calculator?tab=compare");
@@ -67,6 +67,15 @@ describe("paletteEntries", () => {
     expect(ids).not.toContain("t-interview");
     expect(ids).not.toContain("t-humanReview");
     expect(ids).toContain("t-settings");
+  });
+  it("opens Calendar as a destination (Ir para), not as a tool, and still finds it by 'agenda'", () => {
+    const e = paletteEntries(c, "/pt/app");
+    const cal = e.find((x) => x.id === "d-calendar");
+    expect(cal).toMatchObject({ group: "destinations", label: "Calendário", href: "/pt/app/calendar", icon: "calendar" });
+    expect(cal?.keywords).toMatch(/agenda/);
+    expect(e.find((x) => x.id === "t-calendar")).toBeUndefined();
+    expect(e.filter((x) => "href" in x && x.href === "/pt/app/calendar")).toHaveLength(1);
+    for (const l of ["en", "pt", "es"] as const) expect(SHELL_COPY[l].nav.calendar).toBe({ en: "Calendar", pt: "Calendário", es: "Calendario" }[l]);
   });
   it("has unique ids", () => {
     const ids = paletteEntries(c, "/app").map((x) => x.id);
@@ -123,7 +132,13 @@ describe("paletteEntries · free plan locks (APP-523)", () => {
     expect(byId["t-interview"]).toMatchObject({ locked: true });
     expect(byId["t-compareJobs"]).toMatchObject({ locked: true });
     expect(byId["t-calculator"]).not.toHaveProperty("locked");
+    expect(byId["d-calendar"]).not.toHaveProperty("locked");
     expect(byId["t-cvCheck"]).not.toHaveProperty("locked");
+  });
+  it("locks the Calendar destination when the plan cannot open reminders (same lock as before)", () => {
+    const locked = paletteEntries(c, "/pt/app", [], ["calendar"]);
+    expect(locked.find((x) => x.id === "d-calendar")).toMatchObject({ group: "destinations", locked: true });
+    expect(locked.find((x) => x.id === "d-jobs")).not.toHaveProperty("locked");
   });
   it("maps every paid tool to a plan feature and has the lock copy in every language", async () => {
     const { TOOL_FEATURE } = await import("./palette-items");

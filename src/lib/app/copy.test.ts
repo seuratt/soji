@@ -60,3 +60,17 @@ describe("app copy rules", () => {
     expect(appPath("pt", "/jobs")).toBe("/pt/app/jobs");
   });
 });
+
+describe("calendar move: the destination is called Calendário/Calendar/Calendario, never Agenda", () => {
+  const name = { en: "Calendar", pt: "Calendário", es: "Calendario" } as const;
+  it.each(["en", "pt", "es"] as const)("%s", (l) => {
+    expect(SHELL_COPY[l].nav.calendar).toBe(name[l]);
+    expect(SHELL_COPY[l].palette.tools.calendar).toBe(name[l]);
+    expect(CALENDAR_COPY[l].title).toBe(name[l]);
+    expect(HOME_COPY[l].v2.week.agenda).toBe(name[l]);
+    for (const label of [APPLICATIONS_COPY[l].v2.agenda, SECONDARY_V2_COPY[l].calendar.more]) {
+      expect(label).not.toMatch(/agenda/i);
+      expect(label.toLowerCase()).toContain(name[l].toLowerCase());
+    }
+  });
+});

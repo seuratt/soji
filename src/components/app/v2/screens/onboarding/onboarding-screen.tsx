@@ -1676,7 +1676,7 @@ export function OnboardingScreen({
       <AlertDialog open={exitOpen} onOpenChange={setExitOpen} title={v.exitTitle} description={v.exitBody} confirmLabel={v.exitConfirm} cancelLabel={v.exitCancel} onConfirm={() => router.push(homeHref)} />
       {!paid ? (
         <Dialog open={proOpen} onOpenChange={setProOpen}>
-          <DialogContent blurBackdrop className="v2-pro-surface" aria-describedby="wiz-pro-body" data-wiz-pro="">
+          <DialogContent blurBackdrop className="v2-aura" aria-describedby="wiz-pro-body" data-wiz-pro="">
             <DialogHeader>
               <p className="v2-meta flex items-center gap-1.5">
                 <Sparkles aria-hidden="true" className="size-4 text-v2-brand-text" />
@@ -1704,7 +1704,7 @@ export function OnboardingScreen({
                 <Button
                   type="button"
                   variant="primary"
-                  className="v2-pro-cta"
+                  className="v2-aura-cta"
                   onClick={() => {
                     setProOpen(false);
                     setTrialOpen(true);
@@ -1713,7 +1713,7 @@ export function OnboardingScreen({
                   {w.result.proCard.ctaTrial}
                 </Button>
               ) : (
-                <Button variant="primary" className="v2-pro-cta" asChild>
+                <Button variant="primary" className="v2-aura-cta" asChild>
                   <a href={billingHref}>{w.result.proCard.cta}</a>
                 </Button>
               )}

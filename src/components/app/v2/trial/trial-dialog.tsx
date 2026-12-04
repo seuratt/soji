@@ -37,6 +37,7 @@ export function TrialDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        className="v2-aura v2-aura--top"
         onCloseAutoFocus={(e) => {
           const el = returnFocus?.();
           if (el && el.isConnected) {
@@ -56,6 +57,7 @@ export function TrialDialog({
           <Button
             size="lg"
             block
+            className="v2-aura-cta"
             data-v2-autofocus
             loading={pending}
             onClick={() =>

@@ -316,7 +316,7 @@ export function LetterBlock({
   const status = letter?.status;
   if (status === "QUEUED" || status === "RUNNING")
     return (
-      <p className="v2-body inline-flex items-center gap-2" role="status">
+      <p className="v2-body v2-aura v2-aura--soft v2-aura--breathe flex items-center gap-2 rounded-[var(--v2-r-md)] p-3" role="status">
         <Loader2 className="v2-spin size-4 text-v2-brand" aria-hidden /> {status === "QUEUED" ? ui.letter.queued : ui.letter.running}
       </p>
     );

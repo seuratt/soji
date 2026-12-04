@@ -266,7 +266,7 @@ export function CvList(props: CvListProps) {
     return (
       <Section id="cvs" title={t.title}>
         <List>
-          <Row leading={<RowIcon icon={<FileText />} />} title={t.locked.title} meta={t.locked.meta} trailing={<Lock className="size-4 text-v2-fg-3" aria-hidden />} />
+          <Row leading={<RowIcon icon={<FileText />} />} title={t.locked.title} meta={t.locked.meta} trailing={<Chip tone="brand" className="v2-pro-chip" icon={<Lock aria-hidden="true" />}>Pro</Chip>} />
         </List>
       </Section>
     );

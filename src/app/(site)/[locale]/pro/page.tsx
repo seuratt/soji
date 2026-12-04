@@ -66,8 +66,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
-function Serif({ children }: { children: React.ReactNode }) {
-  return <span className="font-[family-name:var(--font-pro-serif)] text-[1.06em] font-normal tracking-[-0.01em] italic">{children}</span>;
+function Serif({ children, aura }: { children: React.ReactNode; aura?: boolean }) {
+  return <span className={cn("font-[family-name:var(--font-pro-serif)] text-[1.06em] font-normal tracking-[-0.01em] italic", aura && "pro-aura-word")}>{children}</span>;
 }
 
 function Eyebrow({ children, center }: { children: React.ReactNode; center?: boolean }) {
@@ -272,7 +272,7 @@ export default async function ProPage({ params, searchParams }: { params: Params
 
       {/* Hero */}
       <section className="relative pt-16 text-center sm:pt-24" id="join">
-        <div aria-hidden className="pointer-events-none absolute top-[380px] left-1/2 h-[700px] w-[1100px] max-w-[200vw] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(99,102,241,0.38),rgba(99,102,241,0.08)_55%,transparent_75%)] blur-[10px]" />
+        <div aria-hidden className="pro-aura pointer-events-none absolute top-[300px] left-1/2 h-[760px] w-[1200px] max-w-[200vw] -translate-x-1/2" />
         <Container className="relative">
           {bf && (
             <aside aria-label={bf.kicker} className="mx-auto mb-10 max-w-3xl rounded-2xl border border-amber-300/40 bg-amber-300/[0.08] px-5 py-5 text-left sm:px-7">
@@ -284,7 +284,7 @@ export default async function ProPage({ params, searchParams }: { params: Params
           )}
           <Eyebrow center>{pill}</Eyebrow>
           <h1 className="mx-auto mt-6 max-w-4xl text-[clamp(38px,6.4vw,76px)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance">
-            {c.hero.title} <Serif>{c.hero.titleSerif}</Serif>
+            {c.hero.title} <Serif aura>{c.hero.titleSerif}</Serif>
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-[clamp(16px,1.6vw,18px)] leading-relaxed text-text-muted">{c.hero.sub}</p>
           <div id="join-form" className="mx-auto mt-9 max-w-[480px] scroll-mt-24">
@@ -492,7 +492,7 @@ export default async function ProPage({ params, searchParams }: { params: Params
 
       {/* Pricing */}
       <section className="relative pb-24 sm:pb-32" id="price">
-        <div aria-hidden className="pointer-events-none absolute top-1/3 left-1/2 h-[600px] w-[900px] max-w-[200vw] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(99,102,241,0.22),transparent_70%)]" />
+        <div aria-hidden className="pointer-events-none absolute top-1/3 left-1/2 h-[600px] w-[900px] max-w-[200vw] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(64,110,240,0.24),transparent_70%)]" />
         <Container className="relative">
           <Eyebrow center>{c.pricing.eyebrow}</Eyebrow>
           <H2 center title={c.pricing.title} serif={c.pricing.titleSerif} />

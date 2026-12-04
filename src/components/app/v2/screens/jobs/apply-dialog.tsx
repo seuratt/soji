@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { Copy, Download, ExternalLink, Loader2, Mail, Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
@@ -479,7 +480,7 @@ function ProgressStep({ t, status, messageOnly, paused, pausedText, onClose }: {
   const now = rows.find(([k]) => s[k] === "active");
   return (
     <div className="flex flex-col gap-4">
-      <ol className="flex flex-col gap-3">
+      <ol className={cn("flex flex-col gap-3 rounded-[var(--v2-r-md)] p-4", status !== "READY" && "v2-aura v2-aura--soft v2-aura--breathe")}>
         {rows.map(([k, label]) => (
           <li key={k} className="flex items-center gap-3" aria-current={s[k] === "active" ? "step" : undefined}>
             <span className="grid size-5 place-items-center" aria-hidden>

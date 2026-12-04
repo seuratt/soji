@@ -825,3 +825,29 @@ body:has(.cv-review-landing) .particle-glow {
 @media (prefers-reduced-motion: reduce) {
   .pro-tilt { animation: none; transform: none; }
 }
+
+/* SOJI Pro page (/pro): the same "Pro aura" as the App (royal blue light behind the hero, one highlighted word).
+   CSS only; solid fallback with reduced transparency, none in forced colors. */
+.pro-aura {
+  background:
+    radial-gradient(closest-side at 50% 42%, rgba(91, 140, 255, 0.42), transparent 70%),
+    radial-gradient(closest-side at 30% 60%, rgba(47, 95, 224, 0.30), transparent 72%),
+    radial-gradient(closest-side at 72% 55%, rgba(120, 150, 255, 0.22), transparent 70%);
+  filter: blur(28px);
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+}
+.pro-aura-word {
+  background: linear-gradient(100deg, #c9d6ff 0%, #7fa2ff 45%, #4f7dff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-right: 0.08em; /* italic overhang stays inside the clip */
+}
+@media (prefers-reduced-transparency: reduce) {
+  .pro-aura { filter: none; background: radial-gradient(closest-side, rgba(47, 95, 224, 0.28), transparent 70%); }
+}
+@media (forced-colors: active) {
+  .pro-aura { display: none; }
+  .pro-aura-word { background: none; color: CanvasText; }
+}

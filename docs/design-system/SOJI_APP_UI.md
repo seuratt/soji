@@ -97,6 +97,8 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 | `--v2-toast-bg` / `--v2-toast-fg` | `#111114` / `#f7f7f8` | `#f4f4f6` / `#0b0b0f` | Aviso (superfície invertida) |
 | `--v2-toast-action` / `--v2-toast-action-hover` | `#9fb4ff` / `rgba(255,255,255,.1)` | `#2a55cc` / `rgba(0,0,0,.06)` | Ação do aviso ("Desfazer") |
 
+**Aura Pro** (04/12; só Pro e IA, ver kit `#aura`): `--v2-aura-core` `#2f5fe0` / `#3653e8`, `--v2-aura-glow` `#5b8cff` / `#6f86ff`, `--v2-aura-light` `#e3ebff` / `#b9c8ff`, `--v2-aura-strength` `.62` / `.78` (claro / escuro). Só dentro das classes `.v2-aura*`, `.v2-glass`, `.v2-pro-chip`, `.v2-row--invite` e `.v2-aura-cta`.
+
 **Estados de candidatura** (sempre com o nome do estado ao lado):
 - `--v2-st-guardada` `#a1a1aa`
 - `--v2-st-candidatada` `#60a5fa`
@@ -856,6 +858,12 @@ Peças da IA no CV e na candidatura (spec `ESPECIFICACAO_IA_CV_MENSAGEM_2026-12-
 - **Carta:** Copiar, "PDF da carta" e "Word da carta" (`/app/cv/letter/<id>?format=pdf|docx`, os mesmos renderizadores do CV: nome e email no topo, parágrafos, sem título de secção).
 - **Contactos retirados:** com um resultado de IA, `redactedLine` ("Removemos N contactos do texto enviado à IA.").
 - **Perfil › Os teus CVs** (APP-558): sem CV, duas escolhas claras ("Carregar CV" PDF/Word, "Criar o meu CV"); "Criar o meu CV" é uma `Sheet` com passos (função e anos, experiências com empresa/cargo/datas/o que fazias/resultados com números que saibas, formação, competências, línguas, rever), preenchida a partir do perfil, rascunho local por conta (`soji-cv-create-draft:<conta>`, só depois de a pessoa editar, "Apagar rascunho", apagado ao sair da conta e quando outra conta abre o Perfil; `v2/hooks/cv-drafts.ts`), datas MM/AAAA com teclado numérico (a "/" entra sozinha depois do mês; "032021", "3/2021" e "03-2021" ficam "03/2021" — `formatMonthInput`; o valor enviado é sempre o normalizado), respostas estruturadas (`CreateAnswersStructured`, um campo por facto), cada passo é um `form` com validação nativa do `Field` (foco no primeiro inválido) e foco no título a cada passo; no fim o custo e CREATE (o servidor do APP-556 envia só as respostas, verifica-as com a lista de factos permitidos e com o `findPII` único, e pede o consentimento da IA, o plano — Pro ou a semana grátis, pelo saldo — e o limite de versões). As duas escolhas sem CV são `button.v2-ai-choice` (cartão de duas linhas). As respostas "onde usei" das lacunas, os factos confirmados e as respostas às perguntas de reforço passam pelo mesmo `findPII` antes de qualquer pedido. "Melhorar o meu CV" pede confirmação com o custo; em "O que a IA mudou": AiChangeList, pontuação antes → depois e 3–5 perguntas para números reais (`reinforceQuestions`, regras sobre os pontos sem números; num CV criado, as perguntas da própria IA) com "Melhorar de novo com as respostas" (REVIEW com `input.answers`, 1 preparação). "Traduzir com IA" mostra o custo no diálogo.
+
+### Aura Pro · kit `#aura` · 04/12
+- **O que é:** luz azul suave (CSS, sem imagens) que marca o que é Pro e a IA a trabalhar. Tudo o resto da App fica liso.
+- **Classes:** `.v2-aura` (canto superior direito; `--top`, `--left`, `--bottom` mudam a origem; `--soft` mais fraca; `--breathe` respira devagar, parada com "reduzir movimento"); `.v2-aura-cta` no `Button variant="primary"` (gradiente + ponto de luz, repetido em hover/pressionado); `.v2-glass` (nota lateral do plano grátis e da quota de IA); `.v2-row--invite` (brilho nas linhas de convite Pro); `.v2-pro-chip` no `Chip tone="brand"` com cadeado (itens bloqueados); `.v2-aura-word` (uma palavra de um título).
+- **Onde:** modal Pro do fim do assistente (`DialogContent blurBackdrop`, fundo desfocado), diálogo do teste grátis, painel do plano (oferta/teste), linhas de convite, nota lateral, selo Pro em vagas e CVs bloqueados, progresso da IA no Candidatar e carta em preparação. No site, `/pro` usa `.pro-aura` e `.pro-aura-word` (globals.css).
+- **Regras:** uma aura por ecrã; o texto nunca fica no ponto mais claro; em `Dialog`/`Sheet` a aura não muda posição nem overflow (o seletor exclui `.v2-dialog`/`.v2-sheet`); "reduzir transparência" troca por cor sólida suave; alto contraste desliga tudo.
 
 ### Vazios e carregamento · kit `#vazios`
 

@@ -391,7 +391,7 @@ function SideNote({ note, c }: { note: ShellNote; c: (typeof SHELL_COPY)["en"] }
   if (note.kind === "quota") {
     const pct = note.limit ? Math.round(((note.limit - note.left) / note.limit) * 100) : 0;
     return (
-      <div className="v2-side-note">
+      <div className="v2-side-note v2-glass">
         <span className="v2-side-note-k">{note.trial ? c.side.quotaTrial : c.side.quotaWeek}</span>
         <span className="v2-side-note-v num">{c.side.quotaValue.replace("{left}", String(note.left)).replace("{limit}", String(note.limit))}</span>
         <span className="v2-side-note-bar" aria-hidden="true">
@@ -402,7 +402,7 @@ function SideNote({ note, c }: { note: ShellNote; c: (typeof SHELL_COPY)["en"] }
   }
   const [title, link] = note.kind === "free" ? [c.side.freeTitle, c.side.freeLink] : [c.side.readOnlyTitle, c.side.readOnlyLink];
   return (
-    <div className="v2-side-note">
+    <div className={note.kind === "free" ? "v2-side-note v2-glass" : "v2-side-note"}>
       <span className="v2-side-note-v">{title}</span>
       <Link href={note.href} className="v2-side-note-link">{link}</Link>
     </div>

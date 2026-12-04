@@ -108,7 +108,7 @@ export function BillingScreen(p: BillingScreenProps) {
 
       {p.justPaid && <PaidRefresher text={v1.pay.thanks} />}
 
-      <Panel aria-labelledby="bl-plan-title" data-bl-plan="">
+      <Panel aria-labelledby="bl-plan-title" data-bl-plan="" className={view.kind === "offer" || view.kind === "trial" ? "v2-aura" : undefined}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="v2-meta">{c.planLabel}</span>
           <Chip tone={view.chip.tone}>{view.chip.label}</Chip>
@@ -135,7 +135,7 @@ export function BillingScreen(p: BillingScreenProps) {
         {view.action && (
           <div className="mt-4">
             {view.action === "trial" && (
-              <Button variant="primary" size="lg" loading={pending} onClick={onTrial}>
+              <Button variant="primary" size="lg" className="v2-aura-cta" loading={pending} onClick={onTrial}>
                 {c.offer.cta}
               </Button>
             )}

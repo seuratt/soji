@@ -802,10 +802,6 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-chip--warn { background: var(--v2-warn-soft); color: var(--v2-warn); }
 .soji-app[data-ui="v2"] .v2-chip--no { background: var(--v2-danger-soft); color: var(--v2-danger); }
 .soji-app[data-ui="v2"] .v2-chip--brand { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
-/* Pro emphasis: a slight blue gradient on the Pro pitch, its badge and its main action (APP-540 feedback). */
-.soji-app[data-ui="v2"] .v2-pro-surface { background-image: linear-gradient(160deg, color-mix(in srgb, var(--v2-brand) 14%, transparent) 0%, transparent 55%); }
-.soji-app[data-ui="v2"] .v2-chip.v2-pro-chip { background-image: linear-gradient(135deg, var(--v2-brand-soft), color-mix(in srgb, var(--v2-brand) 24%, transparent)); font-weight: 600; }
-.soji-app[data-ui="v2"] .v2-btn--primary.v2-pro-cta { background-image: linear-gradient(135deg, var(--v2-brand-btn) 0%, var(--v2-brand-btn-press) 100%); }
 
 /* EligibilityIcon: 28 px circle with an icon; the text is in a tooltip and in sr-only. */
 .soji-app[data-ui="v2"] .v2-elig {
@@ -3336,3 +3332,139 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-flag-icon { display: inline-block; width: 13px; height: 13px; margin-right: 2px; vertical-align: -2px; color: var(--v2-warn); }
 .soji-app[data-ui="v2"] .v2-flag-note { display: flex; flex-direction: column; gap: 8px; }
 .soji-app[data-ui="v2"] .v2-flag-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px dashed var(--v2-warn); border-radius: var(--v2-r-md); background: var(--v2-surface); }
+
+/* ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ * Pro aura (Lead, 04/12, Pedro's references): a soft blue bloom from one side that fades into the surface, text always on
+ * the calm part, the main action with its own light spot. ONLY for Pro and AI moments (pitch, plan, invites, quota, AI
+ * at work), one aura per screen. Pure CSS (no images); solid fallback with reduced transparency; still with reduced motion.
+ *   .v2-aura            surface with a bloom (default: top-right). Modifiers --top --bottom --left, --soft, --breathe.
+ *   .v2-aura-cta        primary button with a gradient and a light spot (keeps it on hover / press).
+ *   .v2-glass           translucent card with a glow in the corner (invites, side note).
+ *   .v2-pro-chip        the "Pro" badge with an inner glow.
+ *   .v2-aura-word       one highlighted word in a heading.
+ * ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.soji-app[data-ui="v2"] {
+  --v2-aura-core: #2f5fe0;
+  --v2-aura-glow: #5b8cff;
+  --v2-aura-light: #e3ebff;
+  --v2-aura-strength: 0.62;
+}
+.dark .soji-app[data-ui="v2"] {
+  --v2-aura-core: #3653e8;
+  --v2-aura-glow: #6f86ff;
+  --v2-aura-light: #b9c8ff;
+  --v2-aura-strength: 0.78;
+}
+.soji-app[data-ui="v2"] .v2-aura { isolation: isolate; --aura-x: 86%; --aura-y: 0%; }
+/* layers (dialog, sheet) keep their own fixed position and scrolling */
+.soji-app[data-ui="v2"] .v2-aura:not(.v2-dialog):not(.v2-sheet) { position: relative; overflow: hidden; }
+.soji-app[data-ui="v2"] .v2-aura::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(34% 46% at var(--aura-x) var(--aura-y), var(--v2-aura-light) 0%, transparent 72%),
+    radial-gradient(58% 70% at var(--aura-x) var(--aura-y), color-mix(in srgb, var(--v2-aura-glow) 80%, transparent) 0%, transparent 74%),
+    radial-gradient(90% 95% at calc(var(--aura-x) - 22%) calc(var(--aura-y) + 4%), color-mix(in srgb, var(--v2-aura-core) 62%, transparent) 0%, transparent 72%);
+  filter: blur(22px);
+  opacity: var(--v2-aura-strength);
+  transform: scale(1.12);
+  /* the bloom lives in the top part: the content below sits on the plain surface */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 30%, transparent 78%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 30%, transparent 78%);
+}
+.soji-app[data-ui="v2"] .v2-aura--top { --aura-x: 50%; --aura-y: -6%; }
+.soji-app[data-ui="v2"] .v2-aura--left { --aura-x: 8%; --aura-y: 0%; }
+.soji-app[data-ui="v2"] .v2-aura--bottom { --aura-x: 50%; --aura-y: 106%; }
+.soji-app[data-ui="v2"] .v2-aura--bottom::before {
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 30%, transparent 78%);
+  mask-image: linear-gradient(to top, #000 0%, #000 30%, transparent 78%);
+}
+.soji-app[data-ui="v2"] .v2-aura--soft { --v2-aura-strength: 0.38; }
+.dark .soji-app[data-ui="v2"] .v2-aura--soft { --v2-aura-strength: 0.5; }
+.soji-app[data-ui="v2"] .v2-aura--breathe::before { animation: v2-aura-breathe 5.5s ease-in-out infinite alternate; }
+@keyframes v2-aura-breathe {
+  from { transform: scale(1.06) translate(0, 0); opacity: calc(var(--v2-aura-strength) * 0.75); }
+  to { transform: scale(1.2) translate(-3%, 2%); opacity: var(--v2-aura-strength); }
+}
+
+/* main action: gradient + light spot below the label (the label stays on the solid part: white text ≥ 4.5:1) */
+.soji-app[data-ui="v2"] .v2-btn--primary.v2-aura-cta,
+.soji-app[data-ui="v2"] .v2-btn--primary.v2-aura-cta:hover,
+.soji-app[data-ui="v2"] .v2-btn--primary.v2-aura-cta:active {
+  background-image:
+    radial-gradient(46% 120% at 50% 135%, rgba(186, 206, 255, 0.55) 0%, transparent 70%),
+    linear-gradient(135deg, var(--v2-brand-btn) 0%, color-mix(in srgb, var(--v2-brand-btn) 72%, #172a9c) 100%);
+  box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--v2-aura-core) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.soji-app[data-ui="v2"] .v2-btn--primary.v2-aura-cta:hover { filter: brightness(1.06); }
+
+/* glass card with a glow in the corner */
+.soji-app[data-ui="v2"] .v2-glass {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--v2-surface) 92%, var(--v2-aura-glow));
+  border: 1px solid color-mix(in srgb, var(--v2-aura-glow) 30%, var(--v2-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 30px -20px color-mix(in srgb, var(--v2-aura-core) 70%, transparent);
+}
+.soji-app[data-ui="v2"] .v2-glass::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -60%;
+  right: -12%;
+  width: 55%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--v2-aura-glow) 60%, transparent) 0%, transparent 70%);
+  filter: blur(16px);
+  opacity: var(--v2-aura-strength);
+}
+/* every Pro invite row (Hoje, Vagas, wizard…) is a glass row */
+.soji-app[data-ui="v2"] .v2-row--invite { position: relative; isolation: isolate; overflow: hidden; }
+.soji-app[data-ui="v2"] .v2-row--invite::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 160% at 100% 0%, color-mix(in srgb, var(--v2-aura-glow) 34%, transparent) 0%, transparent 70%),
+    radial-gradient(30% 120% at 0% 100%, color-mix(in srgb, var(--v2-aura-core) 14%, transparent) 0%, transparent 70%);
+}
+
+/* the Pro badge */
+.soji-app[data-ui="v2"] .v2-chip.v2-pro-chip {
+  background:
+    radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--v2-aura-glow) 40%, transparent) 0%, transparent 70%),
+    var(--v2-brand-soft);
+  color: var(--v2-brand-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v2-aura-glow) 38%, transparent), 0 0 14px -5px color-mix(in srgb, var(--v2-aura-core) 70%, transparent);
+  font-weight: 600;
+}
+
+/* one highlighted word in a heading */
+.soji-app[data-ui="v2"] .v2-aura-word {
+  background: linear-gradient(100deg, var(--v2-brand-text) 10%, color-mix(in srgb, var(--v2-aura-glow) 85%, var(--v2-brand-text)) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-aura--breathe::before { animation: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .soji-app[data-ui="v2"] .v2-aura::before,
+  .soji-app[data-ui="v2"] .v2-glass::before { filter: none; opacity: 0.18; }
+}
+@media (forced-colors: active) {
+  .soji-app[data-ui="v2"] .v2-aura::before,
+  .soji-app[data-ui="v2"] .v2-glass::before,
+  .soji-app[data-ui="v2"] .v2-row--invite::before { display: none; }
+  .soji-app[data-ui="v2"] .v2-aura-word { color: CanvasText; background: none; }
+}

@@ -18,8 +18,12 @@ import { INFO_TIP_CLOSED, infoTipOpen, infoTipReducer } from "./info-tip-state";
  * - Lives outside the `<label>` (Field's `info` slot), so a click on it never focuses the input and its name is not
  *   added to the input's name.
  * - Bubble: inverse pair of the toast/Tip, ≤ 280 px and never wider than the screen minus 24 px, kept 12 px inside the
- *   viewport (prefers above, flips/slides as needed: fits a 320 px phone). Lets clicks through (nothing to press in it).
+ *   viewport (prefers above, flips/slides as needed: fits a 320 px phone).
+ * - Hoverable (WCAG 1.4.13): the mouse can move from the button onto the bubble (e.g. with a screen magnifier) without it
+ *   closing; leaving either waits `HOVER_CLOSE_MS` so the 6 px gap between them can be crossed.
  */
+const HOVER_CLOSE_MS = 120;
+
 export type InfoTipProps = {
   /** Accessible name of the button, e.g. "O que é: Custos mensais". */
   label: string;
@@ -37,6 +41,18 @@ export function InfoTip({ label, text, side = "top", className }: InfoTipProps) 
   const open = infoTipOpen(state);
   const btnRef = React.useRef<HTMLButtonElement | null>(null);
   const fromButton = (t: EventTarget | null) => t instanceof Node && !!btnRef.current?.contains(t);
+  const hoverTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  React.useEffect(() => () => clearTimeout(hoverTimer.current), []);
+  const hoverIn = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(hoverTimer.current);
+    send("hoverIn");
+  };
+  const hoverOut = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => send("hoverOut"), HOVER_CLOSE_MS);
+  };
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={(o) => !o && send("dismiss")} modal={false}>
       <PopoverPrimitive.Anchor asChild>
@@ -49,8 +65,8 @@ export function InfoTip({ label, text, side = "top", className }: InfoTipProps) 
           aria-expanded={open}
           aria-controls={open ? bubbleId : undefined}
           data-state={open ? "open" : "closed"}
-          onPointerEnter={(e) => e.pointerType === "mouse" && send("hoverIn")}
-          onPointerLeave={(e) => e.pointerType === "mouse" && send("hoverOut")}
+          onPointerEnter={hoverIn}
+          onPointerLeave={hoverOut}
           onFocus={(e) => {
             // Only keyboard focus opens it; a tap or click focuses the button too, and the click toggles.
             let keyboard = true;
@@ -88,6 +104,8 @@ export function InfoTip({ label, text, side = "top", className }: InfoTipProps) 
           // The button is the anchor, not a Radix trigger: a press on it is not "outside" (its click toggles).
           onPointerDownOutside={(e) => fromButton(e.target) && e.preventDefault()}
           onFocusOutside={(e) => fromButton(e.target) && e.preventDefault()}
+          onPointerEnter={hoverIn}
+          onPointerLeave={hoverOut}
           className="v2-infotip"
           data-infotip=""
         >

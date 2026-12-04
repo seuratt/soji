@@ -1491,8 +1491,9 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   cursor: help;
   transition: color var(--v2-dur-quick) var(--v2-ease-out);
 }
-.soji-app[data-ui="v2"] .v2-infotip-btn::before { content: ""; position: absolute; inset: -7px; }
-.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-infotip-btn::before { inset: -13px; }
+/* Hit area grows up, down and to the right only: never over the label text on its left (a tap there focuses the input). */
+.soji-app[data-ui="v2"] .v2-infotip-btn::before { content: ""; position: absolute; inset: -7px -10px -7px -4px; }
+.soji-app[data-ui="v2"][data-app-w="narrow"] .v2-infotip-btn::before { inset: -13px -22px -13px -4px; }
 .soji-app[data-ui="v2"] .v2-infotip-btn svg { width: 16px; height: 16px; }
 .soji-app[data-ui="v2"] .v2-infotip-btn:hover,
 .soji-app[data-ui="v2"] .v2-infotip-btn[data-state="open"] { color: var(--v2-fg-2); }
@@ -1510,11 +1511,9 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   line-height: 18px;
   font-weight: 400;
   overflow-wrap: break-word;
-  pointer-events: none;
   transform-origin: var(--radix-popover-content-transform-origin);
 }
 .soji-app[data-ui="v2"] .v2-infotip[data-state="open"] { animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out); }
-.soji-app[data-ui="v2"] [data-radix-popper-content-wrapper]:has(> .v2-infotip) { pointer-events: none; }
 .soji-app[data-ui="v2"] .v2-infotip-arrow { fill: var(--v2-toast-bg); }
 
 /* Menu */

@@ -24,7 +24,7 @@ describe("InfoTip (04/12)", () => {
     expect(src).toContain("modal={false}");
     expect(src).toMatch(/onOpenAutoFocus=\{\(e\) => e\.preventDefault\(\)\}/);
     expect(src).toMatch(/onPointerDownOutside=\{\(e\) => fromButton\(e\.target\) && e\.preventDefault\(\)\}/);
-    expect(src).toContain('e.pointerType === "mouse"');
+    expect(src).toContain(`e.pointerType !== "mouse"`);
     expect(src).toContain(":focus-visible");
   });
   it("stays inside a 320 px screen and uses library tokens only", () => {
@@ -33,7 +33,16 @@ describe("InfoTip (04/12)", () => {
     expect(css).toMatch(/\.v2-infotip \{[^}]*background: var\(--v2-toast-bg\);[^}]*color: var\(--v2-toast-fg\);/);
     expect(css).toMatch(/\.v2-infotip-btn \{[^}]*color: var\(--v2-fg-3\);/);
     expect(css).toMatch(/\.v2-infotip-btn:hover,[^{]*\{ color: var\(--v2-fg-2\); \}/);
-    expect(css).toMatch(/\[data-app-w="narrow"\] \.v2-infotip-btn::before \{ inset: -13px; \}/);
+    // 44 x 44 on phones (18 + 13 + 13; 18 + 4 + 22), 32 x 32 elsewhere; never over the label on the left.
+    expect(css).toMatch(/\[data-app-w="narrow"\] \.v2-infotip-btn::before \{ inset: -13px -22px -13px -4px; \}/);
+    expect(css).toMatch(/\.v2-infotip-btn::before \{ content: ""; position: absolute; inset: -7px -10px -7px -4px; \}/);
+  });
+  it("is hoverable (WCAG 1.4.13): the bubble takes the pointer and closing waits so the gap can be crossed", () => {
+    expect(src).toMatch(/<PopoverPrimitive\.Content[\s\S]*onPointerEnter=\{hoverIn\}[\s\S]*onPointerLeave=\{hoverOut\}/);
+    expect(src).toMatch(/setTimeout\(\(\) => send\("hoverOut"\), HOVER_CLOSE_MS\)/);
+    expect(src).toMatch(/clearTimeout\(hoverTimer\.current\);\s*send\("hoverIn"\)/);
+    expect(css).not.toMatch(/\.v2-infotip \{[^}]*pointer-events: none/);
+    expect(css).not.toContain(":has(> .v2-infotip) { pointer-events: none; }");
   });
   it("sits beside the <label>, never inside it", () => {
     expect(field).toMatch(/<div className="v2-field-head">\s*\{labelEl\}\s*\{info\}/);

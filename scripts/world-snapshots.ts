@@ -3,7 +3,7 @@
  * Runs on the world VPS every 10 minutes (cron); pages on the VPS store only read the rows (queries.ts readSnapshot).
  *   WORLD_DATABASE_URL=... WORLD_DB_LIMIT_GB=150 APP_DB=mysql npx tsx scripts/world-snapshots.ts
  */
-import { computeFacets, computeLastChecked, computeVisaCountries, warmWorldCounts, writeSnapshot } from "@/lib/world/queries";
+import { computeFacets, computeLastChecked, computeSitemapStarts, computeVisaCountries, readSnapshot, warmWorldCounts, writeSnapshot, type SitemapStarts } from "@/lib/world/queries";
 import { computeWorldPayMarkets, marketsSnapshot } from "@/lib/world/pay-market";
 import { computeCitySummaries } from "@/lib/tech-jobs/cities";
 import { backfillCountryCodes } from "@/lib/country-backfill";
@@ -30,6 +30,13 @@ async function main() {
   console.log(`[snap] app reconcile: ${JSON.stringify(await reconcileApp())}`);
   const counts = await warmWorldCounts(facets.country.slice(0, 20).map((c) => c.code));
   console.log(`[snap] counts refreshed: ${counts}`);
+  // Sitemap file starts (queries.ts worldSitemapPage): one ordered pass over the open roles, so every 6 hours, not every run.
+  const starts = await readSnapshot<SitemapStarts | null>("sitemapStarts", null);
+  if (!starts || Date.now() - Date.parse(starts.at) > 6 * 3_600_000) {
+    const next = await computeSitemapStarts();
+    await writeSnapshot("sitemapStarts", next);
+    console.log(`[snap] sitemap starts: ${next.starts.length} files`);
+  }
   // Old ISO codes (FX for France…) from loaded rows; moved here from the site's start (world/migrate.ts). A full LIKE scan,
   // so once a day (the first run after 03:00 UTC).
   if (new Date().getUTCHours() === 3) console.log(`[snap] country codes repaired: ${await backfillCountryCodes(wdb(), "WorldJob", afterWorldWrite)}`);

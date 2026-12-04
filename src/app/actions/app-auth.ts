@@ -14,6 +14,7 @@ import { endSession, getLearner, resolveSessionLearner, revokeAllSessions, sende
 import { appVisible } from "@/lib/app/gate";
 import { appLocale, appPath } from "@/lib/app/copy";
 import { safeNext } from "@/lib/app/auth-helpers";
+import { setupDone } from "@/lib/app/profile-wizard";
 import { clearAppHint, setAppHint } from "@/lib/app/hint-cookie";
 import { importSavedJobs } from "@/lib/app/saved-import";
 import { sendAppReset, sendAppVerification } from "@/lib/app/auth-mail";
@@ -90,7 +91,7 @@ export async function appLogin(_prev: AppAuthState, fd: FormData): Promise<AppAu
     if (!account) return { error: "bad_login", values: { email } };
     await setAppHint();
     await importSavedJobs(account).catch(() => console.error("[app] saved import failed"));
-    redirect(safeNext(clean(fd.get("next"), 300)) ?? appPath(appLocale(account.locale)));
+    redirect(safeNext(clean(fd.get("next"), 300)) ?? afterLogin(account, locale));
   }
   const learner = EMAIL_RE.test(email) ? await prisma.academyLearner.findUnique({ where: { email } }) : null;
   if (learner?.lockedUntil && learner.lockedUntil.getTime() > Date.now()) return { error: "locked", values: { email } };
@@ -110,7 +111,13 @@ export async function appLogin(_prev: AppAuthState, fd: FormData): Promise<AppAu
   await setAppHint();
   // Jobs bookmarked on the site before having an account become "Saved" applications (paid plans only; idempotent).
   await importSavedJobs(account).catch((e) => console.error("[app] saved import failed", e instanceof Error ? e.message : e));
-  redirect(safeNext(clean(fd.get("next"), 300)) ?? appPath(appLocale(account.locale ?? locale)));
+  redirect(safeNext(clean(fd.get("next"), 300)) ?? afterLogin(account, locale));
+}
+
+/** Where a sign-in lands without `next`: the setup wizard until it is finished (or the job being prepared), then Today. */
+function afterLogin(a: { locale?: string | null; entryJobSlug?: string | null; onboardingStep: number; wizardStep?: number | null; wizardAt?: string | null }, fallback: string) {
+  const l = appLocale(a.locale ?? fallback);
+  return setupDone(a) ? appPath(l) : appPath(l, a.entryJobSlug ? "/prepare" : "/onboarding");
 }
 
 export async function appLogout() {

@@ -93,6 +93,7 @@ export default async function OnboardingPage({ params, searchParams }: { params:
       homeHref={appPath(l)}
       jobsHref={appPath(l, "/jobs")}
       billingHref={appPath(l, "/billing")}
+      proFeatures={[BILLING_COPY[l].start.features.a, BILLING_COPY[l].start.features.b, BILLING_COPY[l].start.features.c, BILLING_COPY[l].start.features.d]}
       roles={roleOpts}
       fields={fieldOpts}
       countries={countryOpts}

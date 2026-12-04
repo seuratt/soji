@@ -12,7 +12,7 @@ import { AlertDialog } from "@/components/app/v2/ui/alert-dialog";
 import { ChoiceList } from "@/components/app/v2/ui/choice-list";
 import { List } from "@/components/app/v2/ui/list";
 import { Panel } from "@/components/app/v2/ui/panel";
-import { Row, RowIcon } from "@/components/app/v2/ui/row";
+import { Row } from "@/components/app/v2/ui/row";
 import { FlowShell } from "@/components/app/v2/shell/flow-shell";
 import { CV_EXTENSIONS } from "@/components/app/v2/screens/profile/cv-check-dialog";
 import { callUpload, MAX_UPLOAD_BYTES } from "@/lib/app/upload-guard";
@@ -172,6 +172,7 @@ export function OnboardingScreen({
   homeHref,
   jobsHref,
   billingHref,
+  proFeatures,
   roles,
   fields,
   countries,
@@ -195,6 +196,8 @@ export function OnboardingScreen({
   homeHref: string;
   jobsHref: string;
   billingHref: string;
+  /** Plan facts shown in the end-of-wizard Pro area (free plan only). */
+  proFeatures: string[];
   roles: { slug: string; label: string }[];
   fields: { slug: string; label: string }[];
   countries: { code: string; name: string }[];
@@ -1642,20 +1645,39 @@ export function OnboardingScreen({
                 </p>
               </div>
             ) : null}
-            {result && !result.scored ? (
-              <List>
-                {trialAvailable ? (
-                  <Row
-                    className="v2-row--invite"
-                    onClick={() => setTrialOpen(true)}
-                    leading={<RowIcon icon={<Sparkles aria-hidden="true" />} tone="brand" />}
-                    title={w.result.trial}
-                    meta={w.result.trialMeta}
-                  />
-                ) : (
-                  <Row className="v2-row--invite" href={billingHref} leading={<RowIcon icon={<Sparkles aria-hidden="true" />} tone="brand" />} title={w.result.pro} meta={w.result.proMeta} />
-                )}
-              </List>
+            {result !== undefined && !paid ? (
+              <Panel aria-labelledby="wiz-pro-title" data-wiz-pro="">
+                <p className="v2-meta flex items-center gap-1.5">
+                  <Sparkles aria-hidden="true" className="size-4 text-v2-brand-text" />
+                  {w.result.proCard.eyebrow}
+                </p>
+                <h2 id="wiz-pro-title" className="v2-heading mt-2">
+                  {trialAvailable ? w.result.proCard.titleTrial : w.result.proCard.title}
+                </h2>
+                <p className="v2-body mt-1">
+                  {result && result.count > 0 ? w.result.proCard.bodyFound.replace("{n}", new Intl.NumberFormat(locale).format(result.count)) : w.result.proCard.body}
+                </p>
+                <ul className="mt-3 grid gap-1.5">
+                  {proFeatures.map((f) => (
+                    <li key={f} className="v2-body flex items-start gap-2">
+                      <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-v2-brand-text" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex flex-col items-start gap-1">
+                  {trialAvailable ? (
+                    <Button type="button" variant="primary" onClick={() => setTrialOpen(true)}>
+                      {w.result.proCard.ctaTrial}
+                    </Button>
+                  ) : (
+                    <Button variant="primary" asChild>
+                      <a href={billingHref}>{w.result.proCard.cta}</a>
+                    </Button>
+                  )}
+                  {trialAvailable ? <p className="v2-meta">{w.result.proCard.noteTrial}</p> : null}
+                </div>
+              </Panel>
             ) : null}
             {result && result.scored && result.count > 3 ? (
               <Button variant="secondary" asChild className="v2-flow-alt">

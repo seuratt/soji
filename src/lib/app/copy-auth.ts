@@ -7,7 +7,7 @@ import type { AppLocale } from "./copy";
  */
 const base = {
   en: {
-    login: { title: "Sign in to SOJI", intro: "Your remote job search in one place: jobs that fit you, your applications and your CVs.", submit: "Sign in", forgot: "Forgot your password?", none: "No account yet?", signup: "Create one", resetDone: "Password changed. Sign in with the new one." },
+    login: { title: "Sign in to SOJI", intro: "Your remote job search in one place: jobs that fit you, your applications and your CVs.", submit: "Sign in", forgot: "Forgot your password?", none: "No account yet?", signup: "Create one", resetDone: "Password changed. Sign in with the new one.", confirmed: "Your email is confirmed. Sign in with your password to continue." },
     register: { title: "Create your SOJI account", intro: "Free: check your CV and work out the right rate. SOJI Pro · Up to 10 jobs a week, depending on the matching opportunities available. 7 days free, no card.", name: "Your name", email: "E-mail", password: "Password", passwordHint: "At least 10 characters.", terms: "I accept the terms and the privacy policy.", legal: "Read the terms and privacy", submit: "Create account", have: "Already have an account?", login: "Sign in" },
     forgot: { title: "Reset your password", intro: "Enter your e-mail. If an account exists, we send a link that works for one hour.", submit: "Send the link", back: "Back to sign in" },
     reset: { title: "Choose a new password", password: "New password", submit: "Save password", invalid: "This link has expired or was already used. Ask for a new one." },
@@ -25,7 +25,7 @@ const base = {
     },
   },
   pt: {
-    login: { title: "Entrar na SOJI", intro: "A tua procura de trabalho remoto num só sítio: vagas que servem ao teu perfil, candidaturas e CVs.", submit: "Entrar", forgot: "Esqueceste a password?", none: "Ainda não tens conta?", signup: "Cria uma", resetDone: "Password alterada. Entra com a nova." },
+    login: { title: "Entrar na SOJI", intro: "A tua procura de trabalho remoto num só sítio: vagas que servem ao teu perfil, candidaturas e CVs.", submit: "Entrar", forgot: "Esqueceste a password?", none: "Ainda não tens conta?", signup: "Cria uma", resetDone: "Password alterada. Entra com a nova.", confirmed: "O teu email está confirmado. Entra com a tua password para continuares." },
     register: { title: "Cria a tua conta SOJI", intro: "Grátis: verificar o teu CV e calcular a tarifa certa. SOJI Pro · Até 10 vagas por semana, conforme as oportunidades compatíveis disponíveis. 7 dias grátis, sem cartão.", name: "O teu nome", email: "E-mail", password: "Password", passwordHint: "Pelo menos 10 caracteres.", terms: "Aceito os termos e a política de privacidade.", legal: "Ler os termos e a privacidade", submit: "Criar conta", have: "Já tens conta?", login: "Entrar" },
     forgot: { title: "Repor a password", intro: "Indica o teu e-mail. Se existir uma conta, enviamos um link válido durante uma hora.", submit: "Enviar o link", back: "Voltar a entrar" },
     reset: { title: "Escolhe uma nova password", password: "Nova password", submit: "Guardar password", invalid: "Este link expirou ou já foi usado. Pede um novo." },
@@ -43,7 +43,7 @@ const base = {
     },
   },
   es: {
-    login: { title: "Entrar en SOJI", intro: "Tu búsqueda de trabajo remoto en un solo lugar: ofertas que encajan contigo, candidaturas y CVs.", submit: "Entrar", forgot: "¿Olvidaste la contraseña?", none: "¿Aún no tienes cuenta?", signup: "Crea una", resetDone: "Contraseña cambiada. Entra con la nueva." },
+    login: { title: "Entrar en SOJI", intro: "Tu búsqueda de trabajo remoto en un solo lugar: ofertas que encajan contigo, candidaturas y CVs.", submit: "Entrar", forgot: "¿Olvidaste la contraseña?", none: "¿Aún no tienes cuenta?", signup: "Crea una", resetDone: "Contraseña cambiada. Entra con la nueva.", confirmed: "Tu email está confirmado. Entra con tu contraseña para continuar." },
     register: { title: "Crea tu cuenta SOJI", intro: "Gratis: revisar tu CV y calcular la tarifa adecuada. SOJI Pro · Hasta 10 ofertas semanales, según las oportunidades compatibles disponibles. 7 días gratis, sin tarjeta.", name: "Tu nombre", email: "Correo", password: "Contraseña", passwordHint: "Al menos 10 caracteres.", terms: "Acepto los términos y la política de privacidad.", legal: "Leer los términos y la privacidad", submit: "Crear cuenta", have: "¿Ya tienes cuenta?", login: "Entrar" },
     forgot: { title: "Restablecer la contraseña", intro: "Escribe tu correo. Si existe una cuenta, enviamos un enlace válido durante una hora.", submit: "Enviar el enlace", back: "Volver a entrar" },
     reset: { title: "Elige una nueva contraseña", password: "Nueva contraseña", submit: "Guardar contraseña", invalid: "Este enlace caducó o ya se usó. Pide uno nuevo." },

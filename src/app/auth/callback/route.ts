@@ -30,7 +30,9 @@ export async function GET(req: NextRequest) {
   const result = code
     ? await client.auth.exchangeCodeForSession(code)
     : await client.auth.verifyOtp({ token_hash: token!, type: flow === "recovery" ? "recovery" : "signup" });
-  if (result.error || !result.data.session) return invalid();
+  // A confirmation link opened in another browser (or after the code was used) fails the exchange, but Supabase has already confirmed
+  // the e-mail before redirecting here: say so and ask for the password, instead of a generic error.
+  if (result.error || !result.data.session) return flow === "signup" ? redirect(authAreaPath(locale, area, "/login?auth=confirmed")) : invalid();
   const recovery = "redirectType" in result.data ? result.data.redirectType === "recovery" : flow === "recovery";
   if (recovery !== (flow === "recovery")) {
     await client.auth.signOut({ scope: "local" });

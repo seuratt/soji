@@ -31,7 +31,7 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
   return (
     <>
       <AuthHeading title={c.login.title} intro={c.login.intro} />
-      <LoginFormV2 c={c} v={v} locale={l} next={nextSafe} notice={reset ? c.login.resetDone : undefined} pageError={auth === "error" ? "generic" : undefined} />
+      <LoginFormV2 c={c} v={v} locale={l} next={nextSafe} notice={reset ? c.login.resetDone : auth === "confirmed" ? c.login.confirmed : undefined} pageError={auth === "error" ? "generic" : undefined} />
       <SocialLoginV2 providers={availableSocialProviders()} locale={l} next={nextSafe} v={v} />
       <nav className="v2-auth-foot" aria-label={v.help}>
         <Link className="v2-btn v2-btn--link" href={appPath(l, "/forgot")}>

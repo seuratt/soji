@@ -105,7 +105,7 @@ type C = {
       originSoji: string;
       /** APP-549: how many roles of an origin (the menu item's count). */
       originCount: string;
-      /** APP-549: "Ver mais pelo mundo" (next page of Worldwide roles, read from the database). */
+      /** APP-549: Todas's "Ver mais vagas" (next page read from the database; 04/12: Worldwide hybrid / on-site and remote roles merged). */
       worldMore: string;
       worldMoreLoading: string;
       worldEnd: string;
@@ -299,7 +299,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         originAny: "All sources",
         originSoji: "AI jobs",
         originCount: "{n}",
-        worldMore: "More jobs worldwide",
+        worldMore: "Show more jobs",
         worldMoreLoading: "Loading…",
         worldEnd: "That is every worldwide job for these filters.",
         remoteMore: "More remote roles",
@@ -481,7 +481,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         originAny: "Todas as origens",
         originSoji: "Vagas IA",
         originCount: "{n}",
-        worldMore: "Ver mais vagas pelo mundo",
+        worldMore: "Ver mais vagas",
         worldMoreLoading: "A carregar…",
         worldEnd: "São todas as vagas pelo mundo com estes filtros.",
         remoteMore: "Ver mais vagas remotas",
@@ -663,7 +663,7 @@ export const JOBS_COPY: Record<AppLocale, C> = {
         originAny: "Todos los orígenes",
         originSoji: "Empleos IA",
         originCount: "{n}",
-        worldMore: "Ver más empleos por el mundo",
+        worldMore: "Ver más ofertas",
         worldMoreLoading: "Cargando…",
         worldEnd: "Son todos los empleos por el mundo con estos filtros.",
         remoteMore: "Ver más ofertas remotas",

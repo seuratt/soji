@@ -13,6 +13,8 @@ import { GEO_HUB_INDEXED, azGroups, COUNTRIES_INDEX, CITIES_INDEX, countryHubPat
 
 export const revalidate = 600;
 
+const fmt = (n: number, locale: string) => n.toLocaleString(locale === "pt" ? "pt-PT" : locale);
+
 type Params = Promise<{ locale: string }>;
 
 /** A–Z of the Worldwide country hubs. Counts from the facets snapshot only. */
@@ -59,15 +61,30 @@ export default async function CountriesIndexPage({ params }: { params: Params })
       </nav>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{g.countriesTitle}</h1>
       <p className="mt-4 max-w-2xl text-text-muted">{g.countriesIntro} <Link href={CITIES_INDEX} className="text-accent-strong hover:underline">{g.citiesTitle} →</Link></p>
-      <nav aria-label="A–Z" className="mt-8 flex flex-wrap gap-2 text-sm">
-        {groups.map(([letter]) => <a key={letter} href={`#az-${letter}`} className="rounded-md border border-line px-2 py-1 text-text-muted hover:text-text">{letter}</a>)}
+      {/* The biggest hubs first, with their snapshot counts; hidden codes are not in the list at all (guard). */}
+      <section aria-labelledby="az-top" className="mt-8">
+        <h2 id="az-top" className="text-sm font-semibold uppercase tracking-wide text-text-muted">{g.topRow}</h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {[...counts].sort((a, b) => b.n - a.n).slice(0, 10).map((c) => (
+            <li key={c.code}><Link href={countryHubPath(c.code)} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm text-text-muted hover:text-text">{countryName(c.code, locale)} <span className="ml-1.5 text-xs">{fmt(c.n, locale)}</span></Link></li>
+          ))}
+        </ul>
+      </section>
+      <nav aria-label="A–Z" className="mt-8 flex flex-wrap gap-1 text-sm">
+        {groups.map(([letter]) => <a key={letter} href={`#az-${letter}`} className="inline-flex size-11 items-center justify-center rounded-md border border-line text-text-muted hover:text-text">{letter}</a>)}
       </nav>
-      <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3">
         {groups.map(([letter, list]) => (
           <section key={letter} id={`az-${letter}`}>
             <h2 className="text-lg font-semibold text-text">{letter}</h2>
-            <ul className="mt-2 space-y-1.5">
-              {list.map((c) => <li key={c.code}><Link href={countryHubPath(c.code)} className="text-accent-strong hover:underline">{countryName(c.code, locale)}</Link></li>)}
+            <ul className="mt-1">
+              {list.map((c) => (
+                <li key={c.code}>
+                  <Link href={countryHubPath(c.code)} className="flex min-h-11 items-center justify-between gap-2 py-1 text-accent-strong hover:underline">
+                    {countryName(c.code, locale)} <span className="text-xs text-text-muted">{fmt(c.n, locale)}</span>
+                  </Link>
+                </li>
+              ))}
             </ul>
           </section>
         ))}

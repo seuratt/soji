@@ -10,9 +10,11 @@ import { WORLD_LIST } from "@/lib/world/copy";
 import { countryName } from "@/lib/world/visa-copy";
 import { geoHubCopy } from "@/lib/world/geo-hub-copy";
 import { getWorldGeoHubsOn, snapshotCityCounts } from "@/lib/world/geo-hubs";
-import { GEO_HUB_INDEXED, azGroups, CITIES_INDEX, COUNTRIES_INDEX, hubCities, worldCityHubPath } from "@/lib/world/geo-hub-paths";
+import { GEO_HUB_INDEXED, azGroups, sameName, CITIES_INDEX, COUNTRIES_INDEX, hubCities, worldCityHubPath } from "@/lib/world/geo-hub-paths";
 
 export const revalidate = 600;
+
+const fmt = (n: number, locale: string) => n.toLocaleString(locale === "pt" ? "pt-PT" : locale);
 
 type Params = Promise<{ locale: string }>;
 
@@ -60,17 +62,36 @@ export default async function CitiesIndexPage({ params }: { params: Params }) {
       </nav>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{g.citiesTitle}</h1>
       <p className="mt-4 max-w-2xl text-text-muted">{g.citiesIntro} <Link href={COUNTRIES_INDEX} className="text-accent-strong hover:underline">{g.countriesTitle} →</Link></p>
-      <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      {/* The biggest hubs first, with their snapshot counts (UX QA 2026-12-05). */}
+      <section aria-labelledby="az-top" className="mt-8">
+        <h2 id="az-top" className="text-sm font-semibold uppercase tracking-wide text-text-muted">{g.topRow}</h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {cities.slice(0, 8).map((x) => (
+            <li key={x.city.slug}><Link href={worldCityHubPath(x.city.slug)} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm text-text-muted hover:text-text">{cityName(x.city, locale)} <span className="ml-1.5 text-xs">{fmt(x.n, locale)}</span></Link></li>
+          ))}
+        </ul>
+      </section>
+      <nav aria-label="A–Z" className="mt-8 flex flex-wrap gap-1 text-sm">
+        {groups.map(([letter]) => <a key={letter} href={`#az-${letter}`} className="inline-flex size-11 items-center justify-center rounded-md border border-line text-text-muted hover:text-text">{letter}</a>)}
+      </nav>
+      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3">
         {groups.map(([letter, list]) => (
           <section key={letter} id={`az-${letter}`}>
             <h2 className="text-lg font-semibold text-text">{letter}</h2>
-            <ul className="mt-2 space-y-1.5">
-              {list.map((x) => (
-                <li key={x.city.slug}>
-                  <Link href={worldCityHubPath(x.city.slug)} className="text-accent-strong hover:underline">{cityName(x.city, locale)}</Link>
-                  <span className="text-text-muted"> · {countryName(x.city.country, locale)}</span>
-                </li>
-              ))}
+            <ul className="mt-1">
+              {list.map((x) => {
+                const name = cityName(x.city, locale);
+                const country = countryName(x.city.country, locale);
+                return (
+                  <li key={x.city.slug}>
+                    <Link href={worldCityHubPath(x.city.slug)} className="flex min-h-11 flex-wrap items-center gap-x-1 py-1 text-accent-strong hover:underline">
+                      {name}
+                      {/* City-states (Singapore, Monaco, Luxembourg) do not repeat the country. */}
+                      {!sameName(name, country) && <span className="text-sm text-text-muted no-underline">· {country}</span>}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))}

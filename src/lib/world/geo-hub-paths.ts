@@ -112,6 +112,12 @@ export function buildWorldNav(input: {
   };
 }
 
+/** Same place name in two spellings ("Singapura" and "Singapura", "Luxembourg"/"Luxembourg"): a city-state. */
+export const sameName = (a: string, b: string) => {
+  const f = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return f(a) === f(b);
+};
+
 /** Groups A–Z by the first letter of the localised name (accents folded). */
 export function azGroups<T>(items: T[], name: (x: T) => string, locale: string): [string, T[]][] {
   const collator = new Intl.Collator(locale === "pt" ? "pt-PT" : locale);

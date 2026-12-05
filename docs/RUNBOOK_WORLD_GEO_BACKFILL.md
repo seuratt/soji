@@ -68,6 +68,9 @@ Nothing to run by hand. From the next nightly load, `world-stapply-load.ts` clos
 (`closeUnseen`). The first EURES, Oracle and Built In loads after deploy will close many old rows at once (their close never
 ran before), so the public total drops on that morning.
 
+Index proposal for that close step (not applied, Pedro decides): `prisma/world/proposals/2026-12-05_worldjob_board_source_index.sql`.
+Without it each close batch walks the `board` index past other sources' rows; it works, but slowly for small sources.
+
 ## Stop
 `Ctrl-C` is safe at any point: each batch is its own short statement and the cursor is saved after it.
 

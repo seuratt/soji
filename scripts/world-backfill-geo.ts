@@ -8,7 +8,7 @@
  * Safe by default:
  *  - dry run unless --apply: prints what would change, writes nothing;
  *  - only rows whose stored country is in the suspicious list (geo) or DE (eures-de), read through the (closedAt, country)
- *    index with an id cursor, `batch` rows at a time, a pause between batches, one connection, max_statement_time=5;
+ *    index with an id cursor, `batch` rows at a time, a pause between batches, every statement capped at 5 s (SET STATEMENT);
  *  - refuses to start outside 02:00–05:00 UTC (and never 21:45–23:30, the nightly load) unless --any-time; stops by itself at
  *    05:00 UTC or when the load average passes 4;
  *  - resumable: progress in logs/world-backfill-<mode>.state.json; every change is appended (old and new values) to
@@ -18,6 +18,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { loadavg } from "node:os";
 import { parseLocation } from "@/lib/geo/parse-location";
 import { regionsOf } from "@/lib/tech-jobs/classify";
+import { SUSPICIOUS_COUNTRIES } from "@/lib/geo/guard";
+import { subdivisionCountries } from "@/lib/geo/subdivisions";
 
 /** Stored codes to re-read (audit P1.2 list). CA and IN are big (mostly right) and come last. */
 export const BACKFILL_CODES = "VA NC AZ MO KY MS VU PA LB GA MA TN AL CO AR AT IE GR BW SN TH SH SL ST GE LI CW VC CL MC CM HR MH MP CG TG MG BA PR RS PE YT NL CA IN".split(" ");
@@ -31,25 +33,44 @@ const asList = (raw: unknown): string[] => {
 };
 
 /**
- * The repaired values of one row, or null when nothing changes. The text decides when it names a country, a state or an
- * unshared city; the stored code only confirms. A row the new reading cannot place keeps its country unless that country is
- * one the text contradicts (a bare "AZ" stored as Azerbaijan becomes unknown, as the parser would store it today).
+ * The repaired values of one row, or null when nothing changes (QA B 2026-12-05: precision first). A row changes only when
+ *  - the new reading names a country or a state (confidence "explicit" or "subdivision"), or an unshared town when the stored
+ *    code is a misreading of a code in the text; a guess or nothing never rewrites a row, and
+ *  - the stored main country is not among the countries the text supports (so a right row, single or multi-location, is
+ *    never touched: "Owendo, GA" stays Gabon, "Oceania Cruises" stays as stored).
+ * The new list is the reading plus the stored codes it did not contradict (offices a line abbreviates).
  */
 export function planGeoFix(row: GeoRow): GeoFix | null {
   const stored = asList(row.countries);
   if (stored.includes("worldwide")) return null;
   const p = parseLocation(row.location ?? "", { hint: row.country, hintTrust: "confirm" });
-  if (p.countries === "worldwide") return null;
-  const countries = p.countries;
-  if (!countries.length && !p.ambiguous) return null; // nothing read: leave the row as it is
-  const country = p.primary || countries[0] || "";
-  if (country === row.country && JSON.stringify(countries) === JSON.stringify(stored)) return null;
+  if (p.countries === "worldwide" || !p.countries.length || !p.primary) return null;
+  const read = p.countries;
+  if (read.includes(row.country)) return null;
+  // A town-only reading may still fix a row whose stored code came from misreading a code in the text ("Zwolle, NL" stored as
+  // Canada through Newfoundland "NL"; "Phoenix, AZ" stored as Azerbaijan). Otherwise only a named country or state rewrites.
+  const misreadCode = [...(row.location ?? "").matchAll(/\b[A-Z]{2}\b/g)].some(([t]) => t === row.country || subdivisionCountries(t).includes(row.country));
+  if (p.confidence !== "explicit" && p.confidence !== "subdivision" && !(p.confidence === "city" && misreadCode)) return null;
+  const keep = stored.filter((c) => c !== row.country && !SUSPICIOUS_COUNTRIES.has(c) && !read.includes(c));
+  const countries = [...read, ...keep];
   return {
     id: row.id,
     from: { country: row.country, countries: stored, regions: row.regions },
-    to: { country, countries, regions: country || countries.length ? regionsOf(countries) : "" },
+    to: { country: p.primary, countries, regions: regionsOf(countries) },
   };
 }
+
+/** Dry-run report: changes grouped by "old → new" main country, with a few sample lines each, for a person to review. */
+export type GeoReport = Record<string, { n: number; samples: string[] }>;
+export function addToReport(report: GeoReport, fix: GeoFix, location: string) {
+  const k = `${fix.from.country || "∅"}→${fix.to.country || "∅"}`;
+  const e = (report[k] ??= { n: 0, samples: [] });
+  e.n++;
+  if (e.samples.length < 5) e.samples.push(location.slice(0, 160));
+}
+
+/** Every statement carries its own time cap (MariaDB), whatever pool connection runs it. */
+export const capped = (sql: string) => `SET STATEMENT max_statement_time=5 FOR ${sql}`;
 
 /** Allowed window: 02:00–05:00 UTC, never 21:45–23:30 (nightly load + snapshot). */
 export function inWindow(d: Date, anyTime = false): boolean {
@@ -87,7 +108,7 @@ async function main() {
   const state: { code: string; lastId: string } = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : { code: codes[0], lastId: "" };
   const { wdb } = await import("@/lib/world/db");
   const db = wdb() as unknown as Db;
-  await db.$executeRawUnsafe("SET SESSION max_statement_time=5");
+  const report: GeoReport = {};
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const totals = { read: 0, change: 0, written: 0, batches: 0 };
   const startAt = Math.max(0, codes.indexOf(state.code));
@@ -99,7 +120,7 @@ async function main() {
       if (!inWindow(new Date(), anyTime)) { console.log("[backfill] window closed, stopping (resume later)"); break outer; }
       if (loadavg()[0] > 4) { console.log(`[backfill] load ${loadavg()[0].toFixed(1)} > 4, stopping (resume later)`); break outer; }
       const rows = await db.$queryRawUnsafe<(GeoRow & { source: string })[]>(
-        "SELECT `id`, `location`, `country`, `countries`, `regions`, `source` FROM `WorldJob` FORCE INDEX (`WorldJob_closedAt_country_idx`) WHERE `closedAt` IS NULL AND `country` = ? AND `id` > ? ORDER BY `id` LIMIT ?",
+        capped("SELECT `id`, `location`, `country`, `countries`, `regions`, `source` FROM `WorldJob` FORCE INDEX (`WorldJob_closedAt_country_idx`) WHERE `closedAt` IS NULL AND `country` = ? AND `id` > ? ORDER BY `id` LIMIT ?"),
         code, lastId, batch,
       );
       if (!rows.length) break;
@@ -109,7 +130,7 @@ async function main() {
       if (mode === "geo") {
         const fixes = rows.map(planGeoFix).filter((f): f is GeoFix => !!f);
         totals.change += fixes.length;
-        if (!apply) for (const f of fixes.slice(0, 5)) console.log(`[dry-run] ${code} ${f.id}: ${f.from.country} ${JSON.stringify(f.from.countries)} → ${f.to.country || "∅"} ${JSON.stringify(f.to.countries)} | ${rows.find((r) => r.id === f.id)?.location}`);
+        for (const f of fixes) addToReport(report, f, rows.find((r) => r.id === f.id)?.location ?? "");
         if (apply && fixes.length) {
           for (const f of fixes) appendFileSync(undoFile, JSON.stringify(f) + "\n");
           // Rows with the same new values go in one UPDATE.
@@ -118,7 +139,7 @@ async function main() {
           for (const [to, list] of groups) {
             const v = JSON.parse(to) as GeoFix["to"];
             totals.written += await db.$executeRawUnsafe(
-              `UPDATE \`WorldJob\` SET \`country\` = ?, \`countries\` = ?, \`regions\` = ? WHERE \`closedAt\` IS NULL AND \`id\` IN (${list.map(() => "?").join(",")})`,
+              capped(`UPDATE \`WorldJob\` SET \`country\` = ?, \`countries\` = ?, \`regions\` = ? WHERE \`closedAt\` IS NULL AND \`id\` IN (${list.map(() => "?").join(",")})`),
               v.country, JSON.stringify(v.countries), v.regions, ...list.map((f) => f.id),
             );
           }
@@ -129,7 +150,7 @@ async function main() {
         if (apply && eures.length) {
           for (const r of eures) appendFileSync(undoFile, JSON.stringify({ id: r.id, closed: new Date().toISOString() }) + "\n");
           totals.written += await db.$executeRawUnsafe(
-            `UPDATE \`WorldJob\` SET \`closedAt\` = NOW(3), \`missCount\` = 9 WHERE \`closedAt\` IS NULL AND \`source\` = 'eures' AND \`id\` IN (${eures.map(() => "?").join(",")})`,
+            capped(`UPDATE \`WorldJob\` SET \`closedAt\` = NOW(3), \`missCount\` = 9 WHERE \`closedAt\` IS NULL AND \`source\` = 'eures' AND \`id\` IN (${eures.map(() => "?").join(",")})`),
             ...eures.map((r) => r.id),
           );
         }
@@ -141,6 +162,12 @@ async function main() {
     }
   }
   console.log(`[backfill] ${apply ? "APPLIED" : "DRY RUN (nothing written)"} ${mode} ${JSON.stringify(totals)}`);
+  if (mode === "geo") {
+    // Grouped "old → new" with samples, on screen and in logs/, for review before any --apply.
+    const sorted = Object.entries(report).sort((a, b) => b[1].n - a[1].n);
+    for (const [k, v] of sorted) console.log(`  ${k}  ${v.n}\n    ${v.samples.join("\n    ")}`);
+    writeFileSync(`logs/world-backfill-geo${apply ? "" : ".dry"}.report.json`, JSON.stringify(Object.fromEntries(sorted), null, 1));
+  }
   await db.$disconnect();
 }
 

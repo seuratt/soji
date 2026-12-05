@@ -1,14 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { inWindow, planGeoFix } from "../../../scripts/world-backfill-geo";
+import { addToReport, capped, inWindow, planGeoFix, type GeoReport } from "../../../scripts/world-backfill-geo";
+import { undoStatements } from "../../../scripts/world-backfill-undo";
+
+const row = (id: string, location: string, country: string, countries: unknown, regions = "") => ({ id, location, country, countries, regions });
 
 describe("world-backfill-geo (plan only, never run against a server in tests)", () => {
-  it("repairs state codes and leaves right rows alone", () => {
-    expect(planGeoFix({ id: "1", location: "Charlotte, NC, United States", country: "NC", countries: '["NC","US"]', regions: "" })?.to).toMatchObject({ country: "US", countries: ["US"] });
-    expect(planGeoFix({ id: "2", location: "Nouméa, NC", country: "NC", countries: ["NC"], regions: "" })).toBeNull();
-    expect(planGeoFix({ id: "3", location: "AZ", country: "AZ", countries: ["AZ"], regions: "" })?.to).toEqual({ country: "", countries: [], regions: "" });
-    expect(planGeoFix({ id: "4", location: "Kota Medan", country: "ID", countries: ["ID"], regions: ",AS," })).toBeNull();
-    expect(planGeoFix({ id: "5", location: "Zwolle, NL, 8041AH", country: "CA", countries: ["CA"], regions: "" })?.to.country).toBe("NL");
-    expect(planGeoFix({ id: "6", location: "Worldwide", country: "", countries: ["worldwide"], regions: ",WW," })).toBeNull();
+  it("repairs state codes the text contradicts", () => {
+    expect(planGeoFix(row("1", "Charlotte, NC, United States", "NC", '["NC","US"]'))?.to).toMatchObject({ country: "US", countries: ["US"] });
+    expect(planGeoFix(row("5", "Zwolle, NL, 8041AH", "CA", ["CA"]))?.to.country).toBe("NL");
+    expect(planGeoFix(row("7", "VA; MD; Bowie, MD, USA; Fairfax, VA, USA", "VA", ["VA"]))?.to.country).toBe("US");
+  });
+  it("never touches a row the text supports or cannot place (QA B 2026-12-05)", () => {
+    expect(planGeoFix(row("2", "Nouméa, NC", "NC", ["NC"]))).toBeNull();
+    expect(planGeoFix(row("3", "AZ", "AZ", ["AZ"]))).toBeNull(); // bare code: left for the guard, not rewritten
+    expect(planGeoFix(row("4", "Kota Medan", "ID", ["ID"], ",AS,"))).toBeNull();
+    expect(planGeoFix(row("6", "Worldwide", "", ["worldwide"], ",WW,"))).toBeNull();
+    expect(planGeoFix(row("8", "Owendo, GA", "GA", ["GA"]))).toBeNull();
+    expect(planGeoFix(row("9", "GA-PORT GENTIL", "GA", ["GA"]))).toBeNull();
+    expect(planGeoFix(row("10", "Oceania Cruises", "US", ["US"]))).toBeNull();
+    expect(planGeoFix(row("11", "Berlin, Germany; Vienna, Austria", "DE", ["DE", "AT"]))).toBeNull();
+    expect(planGeoFix(row("12", "Panama City, Panama", "PA", ["PA"]))).toBeNull();
+    expect(planGeoFix(row("13", "Bogotá, Colombia", "CO", ["CO"]))).toBeNull();
+  });
+  it("groups the dry-run report by old → new with samples", () => {
+    const r: GeoReport = {};
+    for (const [loc, c] of [["Charlotte, NC, USA", "NC"], ["Raleigh, NC", "NC"], ["Phoenix, AZ", "AZ"]] as const) addToReport(r, planGeoFix(row(loc, loc, c, [c]))!, loc);
+    expect(r["NC→US"]).toEqual({ n: 2, samples: ["Charlotte, NC, USA", "Raleigh, NC"] });
+    expect(r["AZ→US"].n).toBe(1);
+  });
+  it("caps every statement at 5 s", () => {
+    expect(capped("SELECT 1")).toBe("SET STATEMENT max_statement_time=5 FOR SELECT 1");
   });
   it("runs only 02:00–05:00 UTC and never during the nightly load", () => {
     expect(inWindow(new Date("2026-12-06T02:30:00Z"))).toBe(true);
@@ -16,5 +37,21 @@ describe("world-backfill-geo (plan only, never run against a server in tests)", 
     expect(inWindow(new Date("2026-12-06T14:00:00Z"))).toBe(false);
     expect(inWindow(new Date("2026-12-06T14:00:00Z"), true)).toBe(true);
     expect(inWindow(new Date("2026-12-06T22:00:00Z"), true)).toBe(false);
+  });
+});
+
+describe("world-backfill-undo", () => {
+  const fix = (id: string, from: string, to: string) => JSON.stringify({ id, from: { country: from, countries: [from], regions: "" }, to: { country: to, countries: [to], regions: ",NA," } });
+  it("puts old values back only where the row still holds the backfill's value, first logged value wins", () => {
+    const s = undoStatements("geo", [fix("a", "NC", "US"), fix("b", "NC", "US"), fix("a", "XX", "US"), ""]);
+    expect(s).toHaveLength(1);
+    expect(s[0].sql).toMatch(/^SET STATEMENT max_statement_time=5 FOR UPDATE `WorldJob` SET `country` = \?, `countries` = \?, `regions` = \? WHERE `country` = \? AND `id` IN \(\?,\?\)$/);
+    expect(s[0].args).toEqual(["NC", '["NC"]', "", "US", "a", "b"]);
+  });
+  it("reopens EURES rows in batches", () => {
+    const lines = Array.from({ length: 1200 }, (_, i) => JSON.stringify({ id: `e${i}`, closed: "2026-12-06T03:00:00Z" }));
+    const s = undoStatements("eures-de", lines, 500);
+    expect(s.map((x) => x.args.length)).toEqual([500, 500, 200]);
+    expect(s[0].sql).toContain("SET `closedAt` = NULL, `missCount` = 0 WHERE `source` = 'eures'");
   });
 });

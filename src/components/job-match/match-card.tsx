@@ -1,0 +1,216 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Check, Minus, Sparkles } from "lucide-react";
+import { WaitlistForm } from "@/components/pro/pro-parts";
+import type { ProApplyGate } from "@/components/pro/pro-apply-gate";
+import { applyRegisterHref } from "@/lib/pro/gate-storage";
+import { COUNTRY_CODES } from "@/lib/cv/countries";
+import { fillMatch, moreLine } from "@/lib/job-match/fill";
+import type { MatchCopy } from "@/lib/job-match/copy";
+import type { MatchCardProps } from "@/lib/job-match/props";
+import type { MatchResponse } from "@/lib/job-match/run";
+import type { Gap, Reason } from "@/lib/job-match/score";
+import { MATCH_CARD_ID, OPEN_CARD_EVENT, sendMatchEvent, setMatchResult } from "@/lib/job-match/client-store";
+
+type Ok = Extract<MatchResponse, { ok: true }>;
+type State = { step: "closed" | "form" | "loading" } | { step: "error"; error: keyof MatchCopy["errors"] } | { step: "done"; r: Ok };
+
+const intlLocale = (l: string) => (l === "pt" ? "pt-PT" : l);
+function names(type: "region" | "language", codes: string[], locale: string) {
+  try {
+    const dn = new Intl.DisplayNames([intlLocale(locale)], { type });
+    return codes.map((c) => dn.of(c) ?? c).join(", ");
+  } catch {
+    return codes.join(", ");
+  }
+}
+
+/** The text of one reason or gap, filled with country names, language names or the posting's words. */
+export function lineText(c: MatchCopy, item: Reason | Gap, locale: string): string {
+  const template = (c.reasons as Record<string, string>)[item.k] ?? (c.gaps as Record<string, string>)[item.k] ?? "";
+  const v: Record<string, string> = {};
+  if ("c" in item) v.country = names("region", [item.c], locale);
+  if ("codes" in item) {
+    if (item.k.startsWith("office")) v.countries = names("region", item.codes, locale);
+    else v.languages = names("language", item.codes, locale);
+  }
+  if ("words" in item) v.words = item.words.join(", ");
+  return fillMatch(template, v);
+}
+
+/**
+ * "Your match with this job" (switch job_match_card): paste or upload a CV, pick a country, get the CV Review's rule-based
+ * reading of this role (%, up to 3 reasons, up to 3 gaps) and the SOJI Pro line. A client island: the job page around it is
+ * the same for everyone and keeps its cache; nothing runs until the visitor opens the card.
+ */
+export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: MatchCardProps & { gate: ProApplyGate | null }) {
+  const [state, setState] = useState<State>({ step: "closed" });
+  const [country, setCountry] = useState("");
+  const [seat, setSeat] = useState(false);
+  const root = useRef<HTMLElement>(null);
+  const geoAsked = useRef(false);
+
+  const open = useCallback((via: "card" | "popup") => {
+    setState((s) => (s.step === "closed" ? { step: "form" } : s));
+    if (via === "card") sendMatchEvent("match_card_click", locale, { job: jobRef.slice(0, 80) });
+    requestAnimationFrame(() => {
+      root.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      root.current?.querySelector<HTMLElement>("textarea")?.focus({ preventScroll: true });
+    });
+  }, [locale, jobRef]);
+
+  // The apply popup's "see your match first" opens this card.
+  useEffect(() => {
+    const onOpen = () => open("popup");
+    window.addEventListener(OPEN_CARD_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CARD_EVENT, onOpen);
+  }, [open]);
+
+  // Pre-select the visitor's country once the form is shown (geo header, read for that answer only); they can change it.
+  useEffect(() => {
+    if (state.step !== "form" || geoAsked.current) return;
+    geoAsked.current = true;
+    fetch("/api/geo-country")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { country?: string | null } | null) => {
+        if (d?.country) setCountry((cur) => cur || d.country!);
+      })
+      .catch(() => {});
+  }, [state.step]);
+
+  const countries = useMemo(() => {
+    let dn: Intl.DisplayNames | null = null;
+    try {
+      dn = new Intl.DisplayNames([intlLocale(locale)], { type: "region" });
+    } catch {
+      /* names fall back to codes */
+    }
+    return COUNTRY_CODES.map((code) => ({ code, name: dn?.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, intlLocale(locale)));
+  }, [locale]);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    fd.set("section", section);
+    fd.set("slug", slug);
+    fd.set("locale", locale);
+    const file = fd.get("file");
+    if (file && typeof file === "object" && file.size === 0) fd.delete("file");
+    setState({ step: "loading" });
+    try {
+      const res = await fetch("/api/jobs/match", { method: "POST", body: fd });
+      const data = (await res.json().catch(() => null)) as MatchResponse | null;
+      if (data?.ok) {
+        setState({ step: "done", r: data });
+        setMatchResult(jobRef, { percent: data.percent, more: data.more });
+      } else setState({ step: "error", error: data && !data.ok && data.error in c.errors ? data.error : "unavailable" });
+    } catch {
+      setState({ step: "error", error: "unavailable" });
+    }
+  }
+
+  const proCta = () => sendMatchEvent("pro_cta_click", locale, { job: jobRef.slice(0, 80), mode: gate?.mode ?? "none" });
+
+  return (
+    <section id={MATCH_CARD_ID} ref={root} aria-labelledby="job-match-title" className="mt-6 scroll-mt-24 rounded-2xl border border-accent/40 bg-accent-soft/40 p-5">
+      <h2 id="job-match-title" className="flex items-center gap-2 text-base font-semibold text-text">
+        <Sparkles className="size-4 text-accent-strong" aria-hidden />
+        {c.title}
+      </h2>
+      <p className="mt-1 text-sm text-text-muted">{c.intro}</p>
+
+      {state.step === "closed" && (
+        <button type="button" onClick={() => open("card")} className="mt-4 rounded-full bg-accent-button px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:opacity-90">
+          {c.open}
+        </button>
+      )}
+
+      {(state.step === "form" || state.step === "loading" || state.step === "error") && (
+        <form onSubmit={submit} className="mt-4 grid gap-3" aria-busy={state.step === "loading"}>
+          <label className="grid gap-1 text-sm font-medium text-text">
+            {c.pasteLabel}
+            <textarea name="text" rows={5} maxLength={40_000} placeholder={c.pastePlaceholder} className="rounded-xl border border-line bg-surface p-3 text-sm font-normal text-text placeholder:text-text-muted" />
+          </label>
+          <p className="text-xs text-text-muted">{c.or}</p>
+          <label className="grid gap-1 text-sm font-medium text-text">
+            {c.uploadLabel}
+            <input name="file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="text-sm font-normal text-text-muted file:mr-3 file:rounded-full file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-sm file:text-text" />
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-text">
+            {c.countryLabel}
+            <select name="country" value={country} onChange={(e) => setCountry(e.target.value)} className="h-10 rounded-xl border border-line bg-surface px-3 text-sm font-normal text-text">
+              <option value="">—</option>
+              <option value="WW">{c.anywhere}</option>
+              {countries.map((x) => (
+                <option key={x.code} value={x.code}>{x.name}</option>
+              ))}
+            </select>
+          </label>
+          {state.step === "error" && <p role="alert" className="text-sm text-danger">{c.errors[state.error]}</p>}
+          <button type="submit" disabled={state.step === "loading"} className="rounded-full bg-accent-button px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:opacity-90 disabled:opacity-70">
+            {state.step === "loading" ? c.checking : c.submit}
+          </button>
+          <p className="text-xs text-text-muted">{c.privacy}</p>
+        </form>
+      )}
+
+      {state.step === "done" && (
+        <div className="mt-4" aria-live="polite">
+          <p className="text-2xl font-semibold text-text tabular-nums">{fillMatch(c.result, { percent: state.r.percent })}</p>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden>
+            <div className="h-full rounded-full bg-accent-strong" style={{ width: `${state.r.percent}%` }} />
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <h3 className="text-sm font-semibold text-text">{c.reasonsTitle}</h3>
+              <ul className="mt-2 grid gap-1.5 text-sm text-text/85">
+                {state.r.reasons.length ? state.r.reasons.map((r) => (
+                  <li key={r.k} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-accent-strong" aria-hidden />{lineText(c, r, locale)}</li>
+                )) : <li className="text-text-muted">{c.noReasons}</li>}
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-text">{c.gapsTitle}</h3>
+              <ul className="mt-2 grid gap-1.5 text-sm text-text/85">
+                {state.r.gaps.length ? state.r.gaps.map((g) => (
+                  <li key={g.k} className="flex items-start gap-2"><Minus className="mt-0.5 size-4 shrink-0 text-text-muted" aria-hidden />{lineText(c, g, locale)}</li>
+                )) : <li className="text-text-muted">{c.noGaps}</li>}
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-5 rounded-xl border border-accent/40 bg-surface/60 p-4">
+            <p className="text-sm font-medium leading-relaxed text-text">{moreLine(c, state.r.more)}</p>
+            {gate?.mode === "open" ? (
+              <>
+                <a href={applyRegisterHref(locale, jobRef)} onClick={proCta} className="mt-3 block w-full rounded-full bg-accent-button px-5 py-3 text-center text-sm font-semibold text-white transition-colors hover:opacity-90">
+                  {c.ctaOpen}
+                </a>
+                <p className="mt-2 text-xs text-text-muted">{c.trialNote}</p>
+              </>
+            ) : gate ? (
+              seat ? (
+                <div className="mt-3">
+                  <p className="text-sm text-text/85">{gate.copy.popup.seatNote}</p>
+                  <WaitlistForm c={gate.copy.waitlist} locale={locale} source="match" job={jobRef} id="job-match-email" className="mt-3" />
+                </div>
+              ) : (
+                <button type="button" onClick={() => { proCta(); setSeat(true); }} className="mt-3 w-full rounded-full bg-accent-button px-5 py-3 text-sm font-semibold text-white transition-colors hover:opacity-90">
+                  {c.ctaSeat}
+                </button>
+              )
+            ) : (
+              <a href={`${locale === "en" ? "" : `/${locale}`}/pro?src=job-match`} onClick={proCta} className="mt-3 inline-flex text-sm font-semibold text-accent-strong hover:underline">
+                SOJI Pro →
+              </a>
+            )}
+          </div>
+          <button type="button" onClick={() => { setMatchResult(jobRef, null); setState({ step: "form" }); }} className="mt-3 text-xs text-text-muted underline underline-offset-2 hover:text-text">
+            {c.again}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

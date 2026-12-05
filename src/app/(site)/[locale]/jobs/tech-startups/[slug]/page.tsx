@@ -19,6 +19,7 @@ import { TECH_LIST, techListPath } from "@/lib/tech-jobs/paths";
 import { ATS_NAME, techCopy } from "@/lib/tech-jobs/copy";
 import { careersJobExtras } from "@/lib/job-extras/extras";
 import { CanApplyLive } from "@/components/job-extras/can-apply";
+import { JobMatchSlot } from "@/components/job-match/match-slot";
 import { TrustBlock } from "@/components/job-extras/trust-block";
 import { JobFaq } from "@/components/job-extras/job-faq";
 
@@ -141,6 +142,8 @@ export default async function TechJobPage({ params, searchParams }: Props) {
             <div><dt className="inline">{c.posted}: </dt><dd className="inline text-text">{formatDate(job.postedAt ?? job.firstSeenAt, locale)}</dd></div>
             <div><dt className="inline">{c.checked}: </dt><dd className="inline text-text">{formatDate(job.lastSeenAt, locale)}</dd></div>
           </dl>
+          {/* "Your match with this job" (switch job_match_card, off by default: renders nothing). */}
+          <JobMatchSlot section="tech" slug={job.slug} locale={locale} jobRef={apply.job.ref} gate={apply.gate} />
           <div className="mt-6 lg:hidden"><ProCard c={c} href={prefixed(locale, "/pro?src=tech-job")} /></div>
           <section className="mt-8 rounded-2xl border border-line p-5">
             <h2 className="text-sm font-semibold text-text">{c.where}</h2>

@@ -23,6 +23,7 @@ import { careersJobExtras } from "@/lib/job-extras/extras";
 import { formatWorldSalary } from "@/lib/world/filter-copy";
 import { visaHubPath } from "@/lib/world/visa-copy";
 import { CanApplyLive } from "@/components/job-extras/can-apply";
+import { JobMatchSlot } from "@/components/job-match/match-slot";
 import { TrustBlock } from "@/components/job-extras/trust-block";
 import { JobFaq } from "@/components/job-extras/job-faq";
 import { PayVsMarket } from "@/components/job-extras/pay-vs-market";
@@ -158,6 +159,8 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
             <div><dt className="inline">{c.posted}: </dt><dd className="inline text-text">{formatDate(job.postedAt ?? job.firstSeenAt, locale)}</dd></div>
             <div><dt className="inline">{c.checked}: </dt><dd className="inline text-text">{formatDate(job.lastSeenAt, locale)}</dd></div>
           </dl>
+          {/* "Your match with this job" (switch job_match_card, off by default: renders nothing). */}
+          <JobMatchSlot section="world" slug={job.slug} locale={locale} jobRef={apply.job.ref} gate={apply.gate} />
           <div className="mt-6 lg:hidden"><ProCard c={c} href={prefixed(locale, "/pro?src=world-job")} /></div>
           <section className="mt-8 rounded-2xl border border-line p-5">
             <h2 className="text-sm font-semibold text-text">{job.workMode === "remote" ? c.where : c.placeTitle}</h2>

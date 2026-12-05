@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, Sparkles } from "lucide-react";
 import { PopupShell } from "@/components/popup-shell";
@@ -8,6 +8,9 @@ import { WaitlistForm, type WaitlistCopy } from "@/components/pro/pro-parts";
 import { fill, type ProCopy } from "@/lib/pro/copy";
 import { track } from "@/lib/track";
 import { applyRegisterHref, dailyCents, eurFromCents, hideProGateToday, skipProGate } from "@/lib/pro/gate-storage";
+import type { MatchPopupProps } from "@/lib/job-match/props";
+import { fillMatch, moreLine } from "@/lib/job-match/fill";
+import { MATCH_CARD_ID, getMatchResult, openMatchCard, sendMatchEvent, subscribeMatch } from "@/lib/job-match/client-store";
 
 /**
  * SOJI Pro popup on every "Apply" click (spec POPUP_PRO_CANDIDATAR_2026-11-26; Pedro: everyone, no A/B test). It never blocks the
@@ -17,7 +20,8 @@ import { applyRegisterHref, dailyCents, eurFromCents, hideProGateToday, skipProG
  * App, billing and sign-ups are on (mode "open") it goes straight to the free week, with no code change.
  */
 
-export type ProApplyGate = { copy: { popup: ProCopy["applyPopup"]; waitlist: WaitlistCopy }; locale: string; mode: "open" | "seat"; monthCents: number };
+/** `match`: the "your match with this job" line (switch job_match_card); null/absent while the switch is off. */
+export type ProApplyGate = { copy: { popup: ProCopy["applyPopup"]; waitlist: WaitlistCopy }; locale: string; mode: "open" | "seat"; monthCents: number; match?: MatchPopupProps | null };
 export type ApplyJob = { ref: string; title: string };
 
 /** The newsletter / CV popup's once-per-session flag: after this popup, no second popup in the same visit. */
@@ -58,6 +62,12 @@ export function useProApplyGate(gate: ProApplyGate | null) {
           setOpen(null);
           go();
         }}
+        onMatch={() => {
+          // "See your match first": close without going on to the application, and open the card on this page.
+          track("pro_popup_match", { job: open.job.ref.slice(0, 80) });
+          setOpen(null);
+          openMatchCard();
+        }}
       />,
       document.body,
     ) : null;
@@ -65,7 +75,7 @@ export function useProApplyGate(gate: ProApplyGate | null) {
   return { intercept, dialog };
 }
 
-function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: ApplyJob; onContinue: (via: "button" | "close" | "hide") => void }) {
+function ProApplyDialog({ gate, job, onContinue, onMatch }: { gate: ProApplyGate; job: ApplyJob; onContinue: (via: "button" | "close" | "hide") => void; onMatch: () => void }) {
   const c = gate.copy.popup;
   const [step, setStep] = useState<"offer" | "seat" | "saved">("offer");
   const close = useCallback(() => onContinue("close"), [onContinue]);
@@ -80,6 +90,7 @@ function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: Ap
         {c.title}
       </h2>
       <p className="mt-2 text-sm leading-relaxed text-text-muted">{fill(c.body, { job: job.title })}</p>
+      {gate.match && step === "offer" && <PopupMatch match={gate.match} jobRef={job.ref} locale={gate.locale} onOpen={onMatch} />}
 
       {step === "offer" ? (
         <>
@@ -160,5 +171,35 @@ function ProApplyDialog({ gate, job, onContinue }: { gate: ProApplyGate; job: Ap
         </button>
       </div>
     </PopupShell>
+  );
+}
+
+/**
+ * The match card's line inside the popup (switch job_match_card). After a check on this page: the % and the SOJI Pro sentence.
+ * Before: an entry to the free check, shown only when the page has the card. Popup behaviour otherwise unchanged.
+ */
+function PopupMatch({ match, jobRef, locale, onOpen }: { match: MatchPopupProps; jobRef: string; locale: string; onOpen: () => void }) {
+  const result = useSyncExternalStore(subscribeMatch, () => getMatchResult(jobRef), () => null);
+  const [hasCard] = useState(() => typeof document !== "undefined" && !!document.getElementById(MATCH_CARD_ID));
+  if (result) {
+    return (
+      <div className="mt-4 rounded-xl border border-accent/40 bg-accent-soft/40 p-3">
+        <p className="text-sm font-semibold text-text tabular-nums">{fillMatch(match.copy.popup.result, { percent: result.percent })}</p>
+        <p className="mt-1 text-sm leading-relaxed text-text/85">{moreLine(match.copy, result.more)}</p>
+      </div>
+    );
+  }
+  if (!hasCard) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        sendMatchEvent("match_popup_click", locale, { job: jobRef.slice(0, 80) });
+        onOpen();
+      }}
+      className="mt-4 w-full rounded-xl border border-accent/50 bg-accent-soft/40 px-4 py-2.5 text-left text-sm font-medium text-text transition-colors hover:bg-accent-soft"
+    >
+      {match.copy.popup.entry} →
+    </button>
   );
 }

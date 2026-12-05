@@ -42,6 +42,7 @@ import { singleCountrySlug } from "@/lib/alerts";
 import { aiJobExtras } from "@/lib/job-extras/extras";
 import { PayVsMarket } from "@/components/job-extras/pay-vs-market";
 import { CanApply } from "@/components/job-extras/can-apply";
+import { JobMatchSlot } from "@/components/job-match/match-slot";
 import { TrustBlock } from "@/components/job-extras/trust-block";
 import { JobFaq } from "@/components/job-extras/job-faq";
 
@@ -372,6 +373,8 @@ export default async function JobDetailPage({
             {t("apply")} →
           </ProApplyLink>
           {cvEnabled && <div className="lg:hidden"><CvCta variant="inline" src={`job:${job.slug}`.slice(0, 80)} job={job.slug} field={fieldForCategories(job.categories)} /></div>}
+          {/* "Your match with this job" (switch job_match_card, off by default: renders nothing). */}
+          <JobMatchSlot section="ai" slug={job.slug} locale={locale} jobRef={applyJob.ref} gate={applyGate} />
 
           <div className="mt-6 grid gap-4 rounded-2xl border border-surface-border bg-surface p-5 sm:grid-cols-2">
             {salary && (

@@ -160,3 +160,25 @@ describe("QA B round 3 (listed misses only)", () => {
     expect(parseLocation("CO-Villavicencio-Vereda, EC-Pichincha-Quito-Av. Eloy Alfaro").countries).toEqual(["CO", "EC"]);
   });
 });
+
+describe("QA B round 4 (listed misses only)", () => {
+  it.each([
+    ["CA - CALEDON HUB (ONCND)", ["CA"]],
+    ["CA - BLAINVILLE (PQBLA)", ["CA"]],
+    ["CA - MARCEL - LAURIN (QCSLR) +3", ["CA"]],
+    ["Etobicoke-ON-CA", ["CA"]],
+    ["CO-VILLAVICENCIO-CARRERA 1C # 30-32 LOTE # 3", ["CO"]],
+    ["CO-Villavicencio-Vereda San Luis de Ocoa. Kilometro 5.7 via Acacias margen izquierda, MX-CMP-CIUDAD DEL CARMEN", ["CO", "MX"]],
+    ["Dublin, IE, London, UK", ["IE", "GB"]],
+    ["Remote · Ireland (Remote, New York, NY (Remote, United Kingdom (Remote", ["IE", "US", "GB"]],
+    ["Georgia, Philippines, Ukraine", ["GE", "PH", "UA"]],
+  ])("%s → %j", (raw, codes) => expect(parseLocation(raw).countries).toEqual(codes));
+  it("role pages keep a stored genuine country the text supports", () => {
+    const geo = (location: string, country: string, countries: string[]) => worldJobGeo({ location, country, countries: JSON.stringify(countries), workMode: "onsite" });
+    expect(geo("CO - Madrid", "CO", ["CO", "ES"]).codes).toEqual(["CO", "ES"]);
+    expect(geo("Toronto, New York, NY", "CA", ["CA", "US"]).codes).toEqual(["CA", "US"]);
+    expect(geo("Athens, United Kingdom", "GR", ["GR", "GB"]).country).toBe("GR");
+    expect(geo("Remote · Bogota, Field-FL", "CO", ["CO"]).country).toBe("CO");
+    expect(geo("Athens, OH", "GR", ["GR"]).codes).toEqual(["US"]);
+  });
+});

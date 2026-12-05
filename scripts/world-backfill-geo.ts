@@ -19,7 +19,7 @@ import { loadavg } from "node:os";
 import { parseLocation } from "@/lib/geo/parse-location";
 import { regionsOf } from "@/lib/tech-jobs/classify";
 import { SUSPICIOUS_COUNTRIES } from "@/lib/geo/guard";
-import { MISREAD_PRONE, storedLooksMisread } from "@/lib/geo/job-geo";
+import { MISREAD_PRONE, storedLooksMisread, textBacksCode } from "@/lib/geo/job-geo";
 
 /** Stored codes to re-read (audit P1.2 list). CA and IN are big (mostly right) and come last. */
 export const BACKFILL_CODES = MISREAD_PRONE;
@@ -49,7 +49,8 @@ export function planGeoFix(row: GeoRow): GeoFix | null {
   const read = p.countries;
   // Same rule as the role pages (job-geo storedLooksMisread): the stored code is trusted unless this row's code looks misread.
   if (!storedLooksMisread(row.location ?? "", row.country, p)) return null;
-  const keep = stored.filter((c) => c !== row.country && !SUSPICIOUS_COUNTRIES.has(c) && !read.includes(c));
+  // Other stored codes stay unless they are guarded codes the text does not back (QA B round 4: never drop a genuine country).
+  const keep = stored.filter((c) => c !== row.country && !read.includes(c) && (!SUSPICIOUS_COUNTRIES.has(c) || textBacksCode(row.location ?? "", c, p.primary)));
   const countries = [...read, ...keep];
   return {
     id: row.id,

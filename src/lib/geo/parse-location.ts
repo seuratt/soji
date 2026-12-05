@@ -370,6 +370,14 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
       const demote = m.one && (stateLater || ((f.part < lastPart || f.word + f.words.length < parts[f.part].words.length) && laterOtherCountry(f, m.countries)));
       for (const c of m.countries) ev.push({ country: c, w: demote ? 20 : 100, kind: "explicit", at });
     } else if (m.type === "subname") {
+      // "Georgia, Philippines, Ukraine": Georgia followed by another country's name, with nothing of the US around, is the
+      // country (QA B round 4).
+      const nextHit = found.find((g) => g.part === f.part + 1);
+      const usAround = found.some((g) => g !== f && ((g.m.type === "code" && subdivisionCountries(g.m.code).includes("US")) || ((g.m.type === "subname" || g.m.type === "region" || g.m.type === "city") && g.m !== m && g.m.countries.includes("US"))));
+      if (m.shared && m.countries.includes("GE") && nextHit?.m.type === "region" && nextHit.m.one && nextHit.m.countries[0] !== "US" && !usAround) {
+        ev.push({ country: "GE", w: 100, kind: "explicit", at });
+        continue;
+      }
       // "Ontario, CA 91761" is a town in California: a state name followed by another country's state is a town too.
       const demote = !m.shared && f.part < lastPart && laterOtherCountry(f, m.countries);
       for (const c of m.countries) ev.push({ country: c, w: demote ? 20 : m.shared ? 30 : 60, kind: "subdivision", at });
@@ -567,7 +575,10 @@ function placesOf(seg: string): string[] {
     // "San Salvador, Panama, Panama": the same country again after it is still one address, not a list going on.
     const listGoesOn = found.some((g) => g.part > pi && !(g.m.type === "region" && g.m.one && regions.includes(g.m.countries[0])));
     const foreignCountry = first?.type === "region" && first.one && townCountries.length > 0 && !regions.some((c) => townCountries.includes(c)) && (listGoesOn || regions.length > 1);
-    if (cur.length && first && ((startsTown && (hasTown || country)) || otherState || townState || awayFromShared || foreignCountry)) close();
+    // "Dublin, IE, London, UK": a shared town name after a place that already has its country, and that cannot be in that
+    // country, starts the next place (QA B round 4).
+    const homonymAfterCountry = first?.type === "city" && first.homonym && !repeat && !!country && !first.countries.includes(country);
+    if (cur.length && first && ((startsTown && (hasTown || country)) || otherState || townState || awayFromShared || foreignCountry || homonymAfterCountry)) close();
     cur.push(p);
     for (const f of inPart) {
       if (f.m.type === "city") {
@@ -577,6 +588,8 @@ function placesOf(seg: string): string[] {
         townCountries.push(...f.m.countries);
       }
       if (f.m.type === "region" && f.m.one) country = f.m.countries[0];
+      // A country code its town backs ("Dublin, IE") gives the place its country too.
+      if (f.m.type === "code" && isoCodes().has(f.m.code) && townCountries.includes(f.m.code)) country = f.m.code;
     }
   });
   groups.push(cur);
@@ -586,7 +599,7 @@ function placesOf(seg: string): string[] {
 /** One spelling for the Democratic Republic of the Congo ("Congo (Democratic Republic of the)", "Rép démocratique du Congo"). */
 const DRC_RE = /\bCongo\s*(?:\(\s*(?:the\s+)?Democratic\s+Republic\s+of(?:\s+the)?\s*\)|,\s*(?:the\s+)?Democratic\s+Republic\s+of(?:\s+the)?(?=\s*(?:$|[;|,])))|\bR[ée]p(?:ublique|\.)?\s+d[ée]mocratique\s+du\s+Congo\b|\bDemocratic\s+Republic\s+of\s+(?:the\s+)?Congo\b/gi;
 
-const PREFIX_RE = /^\s*([A-Z]{2})-(?=[A-Za-z\p{L}])/u;
+const PREFIX_RE = /^\s*([A-Z]{2}) ?- ?(?=\p{L})/u;
 const regionNames = () => new Intl.DisplayNames(["en"], { type: "region" });
 /** A "XX-…" piece whose prefix is that country by itself: a state code of XX next ("CA-ON-WATERLOO") or a town of XX in it. */
 function prefixBacked(piece: string, code: string): boolean {
@@ -617,25 +630,110 @@ const prefixOf = (piece: string) => {
 /** The country prefixes of a line that count (see expandCountryPrefixes); empty when none does. */
 export function countryPrefixes(text: string): string[] {
   const prefixed = text.split(/\s*[,;|]\s*/).filter((x) => prefixOf(x));
-  if (!prefixed.some((x) => prefixBacked(x, prefixOf(x)!))) return [];
-  return [...new Set(prefixed.map((x) => prefixOf(x)!))];
+  const backed = prefixed.filter((x) => prefixBacked(x, prefixOf(x)!));
+  if (!backed.length) return [];
+  // An unbacked prefix joins only when it cannot be a US, Canadian or Australian state ("CO - Madrid" stays as written;
+  // "MX-CMP-CIUDAD DEL CARMEN" next to a backed "CO-Villavicencio" is Mexico).
+  const ok = (x: string) => backed.includes(x) || !subdivisionCountries(prefixOf(x)!).some((c) => c === "US" || c === "CA" || c === "AU");
+  return [...new Set(prefixed.filter(ok).map((x) => prefixOf(x)!))];
 }
 export function expandCountryPrefixes(text: string): string {
-  if (!countryPrefixes(text).length) return text;
+  const accepted = countryPrefixes(text);
+  if (!accepted.length) return text;
   const pieces = text.split(/\s*[,;|]\s*/).filter(Boolean);
   const dn = regionNames();
   const groups: { code: string | null; pieces: string[] }[] = [];
   for (const piece of pieces) {
-    const code = prefixOf(piece);
+    const raw = prefixOf(piece);
+    const code = raw && accepted.includes(raw) ? raw : null;
     if (code || !groups.length) groups.push({ code, pieces: [code ? piece.replace(PREFIX_RE, "") : piece] });
     else groups[groups.length - 1].pieces.push(piece);
   }
   return groups.map((g) => [...g.pieces, ...(g.code ? [dn.of(g.code) ?? g.code] : [])].join(", ")).join("; ");
 }
 
+const CA_SITE_RE = /^\s*CA\s*-\s*(.+?)\s*\((ON|BC|PQ|QC|AB|MB|NS|NB|SK|NL|PE|NT|YT|NU)[A-Z0-9]{2,4}\)(.*)$/;
+const TOWN_SUB_ISO_RE = /^([^,;|()]+?)-([A-Z]{2,3})-([A-Z]{2})$/;
+/**
+ * Line forms some ATS write, put in the usual "Town, State, Country" order before reading (QA B round 4):
+ *  - Canadian site codes: "CA - CALEDON HUB (ONCND)", "CA - BLAINVILLE (PQBLA)" (province + site letters) → Canada;
+ *  - "Etobicoke-ON-CA": town, a state code of the country, the country code;
+ *  - unbalanced parentheses separate places ("Ireland (Remote, New York, NY (Remote, United Kingdom"); empty "( )" goes.
+ */
+export function normalizeLine(text: string): string {
+  let t = text.replace(/\(\s*\)/g, " ");
+  if ((t.match(/\(/g)?.length ?? 0) !== (t.match(/\)/g)?.length ?? 0)) t = t.replace(/\s*[()]\s*/g, "; ");
+  const dn = regionNames();
+  return t
+    .split(/(\s*[;|]\s*)/)
+    .map((piece) => {
+      const site = CA_SITE_RE.exec(piece);
+      if (site) return `${site[1]}, ${site[2] === "PQ" ? "QC" : site[2]}, Canada${site[3]}`;
+      const tsi = TOWN_SUB_ISO_RE.exec(piece.trim());
+      if (tsi && SUBDIVISION_CODES[tsi[3]]?.includes(tsi[2])) return `${tsi[1]}, ${tsi[2]}, ${dn.of(tsi[3]) ?? tsi[3]}`;
+      return piece;
+    })
+    .join("");
+}
+
+/** One place in the text that can mean a stored code, and whether the reading explains it as something else. */
+export type CodeSupport = { kind: "name" | "town" | "token" | "subtoken"; explained: boolean };
+
+/**
+ * Where the text could back a stored country code, and for each, whether the reading of the text proves it means something
+ * else (QA B round 4: the backfill and the role pages may drop a stored country only when the text explains it away):
+ *  - "name": the country named ("Lebanon", "Georgia"), explained when a state of `primary` follows it ("Lebanon, IN");
+ *  - "town": a town of that country ("Athens", "Dublin", "Toronto"), explained when the town also exists in `primary` and a
+ *    state of `primary` follows it ("Athens, GA", "Dublin, CA"); "Athens, United Kingdom" and "Toronto, New York" stay;
+ *  - "token": the code itself ("NC", "CO", "CA"), explained when it is a state of `primary` after a town ("Charlotte, NC",
+ *    "Hallam, NE") or when the text without it still reads `primary`; "CO - Madrid" and "CA - CALEDON HUB" stay;
+ *  - "subtoken": a state code of that country ("NL" for Canada, Stapply's Newfoundland), explained when the text without it
+ *    still reads `primary` ("Zwolle, NL, 8041AH").
+ */
+export function storedCodeSupport(raw: string, code: string, primary: string): CodeSupport[] {
+  // Prefixes are not expanded here: "MA-Casablanca" must still show the "MA" token a loader may have read as Massachusetts.
+  const text = normalizeLine((raw ?? "").trim().replace(DRC_RE, "DR Congo"));
+  const out: CodeSupport[] = [];
+  const nameOf = (f: Found) => f.words.map((w) => w.low).join(" ");
+  const stateOf = (g: Found, c: string) =>
+    (g.m.type === "code" && subdivisionCountries(g.m.code).some((x) => x === c && subWeight(x, (g.m as { code: string }).code) >= 40)) ||
+    (g.m.type === "subname" && g.m.countries.includes(c));
+  const without = (token: string) => {
+    const p = parseLocation((raw ?? "").replace(new RegExp(`\\b${token}\\b`, "g"), " "));
+    return Array.isArray(p.countries) && p.countries.includes(primary);
+  };
+  for (const seg of segmentsOf(text)) {
+    const { parts, found } = scanSegment(seg);
+    // The next place after f in a later part, skipping the same name again ("Athens, Athens, GA").
+    const nextPlace = (f: Found) => {
+      for (let pi = f.part + 1; pi < parts.length; pi++) {
+        const g = found.find((x) => x.part === pi);
+        if (g && nameOf(g) !== nameOf(f)) return g;
+      }
+      return undefined;
+    };
+    for (const f of found) {
+      const m = f.m;
+      if ((m.type === "region" && m.one && m.countries[0] === code) || (m.type === "subname" && m.shared && m.countries.includes(code))) {
+        const nx = nextPlace(f);
+        out.push({ kind: "name", explained: !!primary && primary !== code && !!nx && stateOf(nx, primary) });
+      } else if (m.type === "city" && m.countries.includes(code)) {
+        const nx = nextPlace(f);
+        out.push({ kind: "town", explained: !!primary && m.countries.includes(primary) && !!nx && stateOf(nx, primary) });
+      } else if (m.type === "code" && m.code === code) {
+        const afterTown = f.part > 0 && parts.slice(0, f.part).some((pp) => pp.words.some((w) => !isFiller(w))) && subdivisionCountries(code).some((c) => c === primary && subWeight(c, code) >= 40);
+        out.push({ kind: "token", explained: !!primary && (afterTown || without(code)) });
+      } else if (m.type === "code" && subdivisionCountries(m.code).includes(code)) {
+        out.push({ kind: "subtoken", explained: !!primary && without(m.code) });
+      }
+    }
+  }
+  return out;
+}
+
 /** The full reading of a location string. */
 export function parseLocation(raw: string, opts: ParseOptions = {}): ParsedLocation {
-  const text = typeof raw === "string" ? expandCountryPrefixes(raw.trim().replace(DRC_RE, "DR Congo")) : "";
+  const text = typeof raw === "string" ? expandCountryPrefixes(normalizeLine(raw.trim().replace(DRC_RE, "DR Congo"))) : "";
   const hintCode = (opts.hint ?? "").trim().toUpperCase();
   const hintOk = /^[A-Z]{2}$/.test(hintCode) && hintCode !== "XX" ? (hintCode === "UK" ? "GB" : CANONICAL_CODE[hintCode] && hintCode !== "UK" ? "" : hintCode) : "";
   const hintW = opts.hintTrust === "ats" ? 90 : 8;

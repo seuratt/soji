@@ -71,3 +71,31 @@ describe("world-backfill-geo: QA B round 3 dry-run misses", () => {
     expect(planGeoFix(row("r3", "Groningen, GR, Netherlands", "GR", ["GR"]))?.to.country).toBe("NL");
   });
 });
+
+describe("world-backfill-geo: QA B round 4 (structural safety, listed misses only)", () => {
+  it.each([
+    ["CA - CALEDON HUB (ONCND)", "CA", ["CA"]],
+    ["CA - SURREY HUB (BC38A)", "CA", ["CA"]],
+    ["CA - BLAINVILLE (PQBLA)", "CA", ["CA"]],
+    ["Etobicoke-ON-CA", "CA", ["CA"]],
+    ["CO-VILLAVICENCIO-CARRERA 1C # 30-32 LOTE # 3", "CO", ["CO"]],
+    ["CO - Madrid", "CO", ["CO", "ES"]],
+    ["CO-Villavicencio-Vereda San Luis de Ocoa. Kilometro 5.7 via Acacias margen izquierda, MX-CMP-CIUDAD DEL CARMEN", "CO", ["CO", "MX"]],
+    ["Colombia ( ), Medina, Minnesota, Mexico City", "CO", ["CO", "US", "MX"]],
+    ["Dublin, IE, London, UK", "IE", ["IE", "GB"]],
+    ["Remote · Ireland (Remote, New York, NY (Remote, United Kingdom (Remote", "IE", ["IE", "US", "GB"]],
+    ["Georgia, Philippines, Ukraine", "GE", ["GE", "PH", "UA"]],
+    ["Toronto, New York, NY", "CA", ["CA", "US"]],
+    ["Remote · Bogota, Field-FL", "CO", ["CO"]],
+    ["Athens, United Kingdom", "GR", ["GR", "GB"]],
+  ])("never drops the genuine stored country of %s", (location, country, countries) => expect(planGeoFix(row("r4", location, country, countries))).toBeNull());
+  it("still drops codes the text explains as something else", () => {
+    expect(planGeoFix(row("r4", "Athens, OH", "GR", ["GR"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r4", "Athens, Athens, GA", "GR", ["GR"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r4", "Lebanon, NH", "LB", ["LB", "VU"]))?.to.countries).toEqual(["US"]);
+    expect(planGeoFix(row("r4", "Hallam, NE & Ash Grove, NE", "NE", ["NE"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r4", "Remote - IA; Remote - NE", "NE", ["NE"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r4", "Dublin, CA; San Francisco, CA", "IE", ["IE", "US"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r4", "San Isidro, Lima, Peru", "CL", ["CL", "PE"]))?.to.country).toBe("PE");
+  });
+});

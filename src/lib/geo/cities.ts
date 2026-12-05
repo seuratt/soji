@@ -163,7 +163,7 @@ const BY_COUNTRY: Record<string, string> = {
     naucalpan, ecatepec`,
   AR: "capital federal, monte grande, buenos aires, cordoba, rosario, mendoza, la plata, mar del plata, tucuman, san miguel de tucuman, salta, santa fe, neuquen, bahia blanca",
   CL: "santiago de chile, valparaiso, vina del mar, concepcion cl, antofagasta, temuco, la serena, rancagua, puerto montt",
-  CO: "bogota, medellin, cali, barranquilla, cartagena, bucaramanga, pereira, manizales, cucuta, santa marta, ibague",
+  CO: "bogota, medellin, cali, barranquilla, cartagena, bucaramanga, pereira, manizales, cucuta, santa marta, ibague, villavicencio",
   PE: "lima, arequipa, trujillo, chiclayo, cusco, piura, callao",
   EC: "quito, guayaquil, cuenca ec",
   VE: "caracas, maracaibo, valencia ve, barquisimeto",

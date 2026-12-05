@@ -29,4 +29,11 @@ Cartão "A tua compatibilidade com esta vaga" nas fichas de vaga (SOJI, Tech & S
 ## Custo no servidor
 - O papel da vaga: 1 leitura por chave única (slug), guardada 10 min, limite de 2,5 s.
 - "X vagas": só o que o SOJI Pro lista (vagas SOJI + Tech & Startups), nunca a base Worldwide; 1 leitura indexada de até 1.500 linhas de Tech por região, guardada 10 min; contagem em memória até 51 ("50+").
-- O CV é lido só em memória para essa resposta: não é guardado, nem registado.
+- O CV é lido só em memória para essa resposta: não é guardado no servidor, nem registado.
+
+## CV guardado no separador (decisão do Pedro, 05/12)
+- Depois de uma verificação com resultado, o texto do CV fica em `sessionStorage` (`soji-match-cv`) só neste separador; desaparece quando o separador fecha. Noutras fichas de vaga o cartão vem preenchido, com a nota "Preenchido com o CV que usaste antes…" e a ligação "Esquecer o meu CV", que o apaga.
+- Com ficheiro, a API devolve o texto lido (`cv`) só ao próprio visitante (resposta `private, no-store`), para o separador o poder guardar. Nada em URLs nem cookies; nada no servidor.
+- Com o interruptor desligado o cartão não existe, por isso nada é lido nem gravado.
+- Pedro manteve: pesos da % como estão; o popup "Preparar esta candidatura" igual, também em vagas ≤35%.
+- Textos novos (7 línguas, a rever fr/de/it/hi): `privacy` (reescrito), `saved`, `forget` em `src/lib/job-match/copy.ts`.

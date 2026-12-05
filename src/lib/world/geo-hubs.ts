@@ -5,6 +5,7 @@ import { countryName } from "./visa-copy";
 import { wdb, worldEnabled } from "./db";
 import { readSnapshot, type WorldFacets } from "./queries";
 import { worldJobGeo } from "@/lib/geo/job-geo";
+import { NAV_SEARCHED_KEY } from "./nav-searched";
 import { buildWorldNav, GEO_HUB_LIMIT, hubCountries, searchedCountries, type CountryCount, type WorldCitySummary, type WorldNavData } from "./geo-hub-paths";
 
 /**
@@ -75,9 +76,16 @@ export async function worldCityHub(slug: string) {
 let navMem: Map<string, { at: number; v: WorldNavData }> = new Map();
 let navInflight: Map<string, Promise<WorldNavData>> = new Map();
 
+/** Weekly list from scripts/world-nav-searched.ts (AppSetting), else env WORLD_NAV_SEARCHED, else the default. */
+async function navSearched(): Promise<string[]> {
+  if (process.env.WORLD_NAV_SEARCHED) return searchedCountries();
+  const row = await prisma.appSetting.findUnique({ where: { key: NAV_SEARCHED_KEY } }).catch(() => null);
+  return searchedCountries({ WORLD_NAV_SEARCHED: row?.value ?? "" } as unknown as NodeJS.ProcessEnv);
+}
+
 async function buildNav(locale: string, labels: WorldNavData["labels"], allJobs: string): Promise<WorldNavData> {
-  const [counts, cities] = await Promise.all([snapshotCountryCounts(), snapshotCityCounts()]);
-  return buildWorldNav({ counts, cities, searched: searchedCountries(), countryName: (code) => countryName(code, locale), cityName: (c) => cityName(c, locale), labels, allJobs });
+  const [counts, cities, searched] = await Promise.all([snapshotCountryCounts(), snapshotCityCounts(), navSearched()]);
+  return buildWorldNav({ counts, cities, searched, countryName: (code) => countryName(code, locale), cityName: (c) => cityName(c, locale), labels, allJobs });
 }
 
 /**

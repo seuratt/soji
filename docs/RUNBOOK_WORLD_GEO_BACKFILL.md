@@ -80,5 +80,18 @@ Not part of the backfill; listed here so the order is clear. Pedro decides when.
 2. Better after step 1 of the backfill, so country counts are not split between `VA` and `US`.
 3. Turn it on: AppSetting `world_geo_hubs` = `true` (same as the other site switches). Off again: set it to anything else, or
    `WORLD_GEO_HUBS=off` in the app environment (kill switch; `WORLD_GEO_HUBS=on` works only outside production).
-4. Optional env: `WORLD_HUB_SITEMAP_COUNTRIES` (60), `WORLD_HUB_SITEMAP_CITIES` (40), `WORLD_NAV_SEARCHED` (curated list,
-   default `PT,BR,US,GB,ES,DE,CA,IN,FR,NL`).
+4. Optional env: `WORLD_HUB_SITEMAP_COUNTRIES` (60), `WORLD_HUB_SITEMAP_CITIES` (40), `WORLD_NAV_SEARCHED` (overrides the
+   menu's "most searched" list; default `PT,BR,US,GB,ES,DE,CA,IN,FR,NL`).
+5. Hubs and A–Z pages are indexed in EN/PT/ES only (Pedro 2026-12-05); FR/DE/IT/HI are noindex, without hreflang or sitemap.
+
+## Weekly "most searched" list (not scheduled)
+Once a week (Pedro decides who runs it), on the server with the site database env:
+```bash
+npx tsx scripts/world-nav-searched.ts                                   # dry run: prints the ranking
+npx tsx scripts/world-nav-searched.ts --gsc ~/Downloads/Queries.csv --gsc ~/Downloads/Pages.csv   # optional GSC exports
+npx tsx scripts/world-nav-searched.ts --apply                           # stores AppSetting world_nav_searched
+```
+Sources: our anonymous page counter (`PageHit`, last 7 days: Worldwide country hubs, visa hubs, AI-jobs country pages) and,
+if given, Search Console CSV exports saved locally (the script makes no external calls). Score = visits + 3 × clicks +
+impressions / 50. Fewer than 5 countries with data keeps the current list. The `?country=` list filter is not counted (the
+counter stores paths only); with the hubs on, most country interest lands on hub paths.

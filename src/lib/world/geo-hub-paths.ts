@@ -71,10 +71,9 @@ export function sitemapHubs(counts: CountryCount[], sums: Record<string, WorldCi
 }
 
 /**
- * "Most searched" countries for the header menu. There is no stored weekly search list yet (searches are not logged by
- * country), so this is a curated default from the audit's GSC/GA4 reading (PT, BR, US, GB, ES, DE, CA, IN, FR, NL).
- * TODO(world-nav): replace with a weekly list written by a script (scripts/world-nav-searched.ts, not built) once country
- * searches are recorded; until then env WORLD_NAV_SEARCHED=PT,BR,… overrides it (read at start-up).
+ * "Most searched" countries for the header menu: this default (Pedro 2026-12-05) until scripts/world-nav-searched.ts has
+ * stored a weekly list (AppSetting world_nav_searched, from our page counter and optional GSC exports); env
+ * WORLD_NAV_SEARCHED=PT,BR,… overrides both.
  */
 export const DEFAULT_SEARCHED = ["PT", "BR", "US", "GB", "ES", "DE", "CA", "IN", "FR", "NL"];
 export function searchedCountries(env: NodeJS.ProcessEnv = process.env): string[] {

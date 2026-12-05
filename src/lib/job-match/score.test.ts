@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CV } from "./fixtures";
-import { BLOCKED_MAX, MORE_CAP, capMore, cardFit, cardPrefs, countMore, explain, inferField, matchPercent, moreKind, type CardJob, type PoolJob } from "./score";
+import { BLOCKED_MAX, DIFFERENT_MAX, MORE_CAP, capMore, cardFit, cardPrefs, countMore, explain, inferField, matchPercent, moreKind, type CardJob, type PoolJob } from "./score";
 
 
 
@@ -66,6 +66,46 @@ describe("matchPercent / explain", () => {
     const { reasons } = explain(fit, "PT");
     expect(reasons.find((r) => r.k === "field" || r.k === "role")).toBeUndefined();
     expect(matchPercent(fit)).toBeLessThanOrEqual(BLOCKED_MAX);
+  });
+});
+
+describe("QA fixes", () => {
+  const designer = "Ana Costa — Product Designer\nUX/UI designer for 6 years: Figma, design systems, prototypes, user research, wireframes.\n" +
+    "Led the redesign of a banking app; ran usability tests; built a design system used by 4 product teams.\nLanguages: Portuguese, English.";
+  const uk: CardJob = { title: "UX/UI Product Designer", description: "Product design for UK fintech. Figma, design systems, user research. Product design reviews, prototypes.", location: "United Kingdom", remote: true, categories: ["design-creative"], languages: [], officeCodes: [] };
+
+  it("no country given and a role limited to some countries: names them, never 'does not say'", () => {
+    for (const c of ["WW", ""]) {
+      const fit = cardFit(uk, designer, c, cardPrefs(designer, c), inferField(designer));
+      const gaps = explain(fit, c).gaps;
+      expect(gaps).toContainEqual({ k: "country_list", codes: ["GB"] });
+      expect(gaps.find((g) => g.k === "country_unknown")).toBeUndefined();
+    }
+    const none = cardFit({ ...uk, location: "" }, designer, "WW", cardPrefs(designer, "WW"), "");
+    expect(explain(none, "WW").gaps.map((g) => g.k)).not.toContain("country_list");
+  });
+
+  it("another kind of work caps the % at 50", () => {
+    const cv = "Line cook at a busy restaurant in Lisbon. Prepared meals, managed stock, cleaned the kitchen, trained new cooks, worked weekend shifts. ".repeat(3);
+    const fit = cardFit({ ...uk, location: "Worldwide" }, cv, "PT", cardPrefs(cv, "PT"), "");
+    if (fit.role.state === "different") expect(matchPercent(fit)).toBeLessThanOrEqual(DIFFERENT_MAX);
+    expect(matchPercent({ ...fit, role: { state: "different" }, field: { state: "none" }, country: { state: "open" }, language: { state: "none", codes: [] }, terms: null })).toBe(DIFFERENT_MAX);
+  });
+
+  it("a CV not in English makes no claim about the kind of work", () => {
+    const pt = "Tradutora freelance de inglês para português com 8 anos de experiência. Tradução de documentos técnicos e jurídicos para clientes em Portugal e no Brasil. " +
+      "Revisão de textos, legendagem e localização de software. Formação em Línguas e Literaturas Modernas na Universidade de Lisboa. Línguas: português, inglês, espanhol.";
+    const fit = cardFit({ ...uk, title: "Portuguese Translator", location: "Worldwide", categories: ["languages-translation"] }, pt, "PT", cardPrefs(pt, "PT"), inferField(pt));
+    expect(fit.role.state).toBe("unclear");
+    const { reasons, gaps } = explain(fit, "PT");
+    expect([...reasons, ...gaps].map((x) => x.k)).not.toContain("role");
+    expect([...reasons, ...gaps].map((x) => x.k)).not.toContain("role_different");
+  });
+
+  it("leaves the company's name out of the missing words", () => {
+    const job = { ...uk, company: "Mercor", description: `${uk.description} Mercor connects experts. Mercor pays weekly. Join Mercor.` };
+    const fit = cardFit(job, designer, "GB", cardPrefs(designer, "GB"), inferField(designer));
+    expect(JSON.stringify(explain(fit, "GB"))).not.toMatch(/mercor/i);
   });
 });
 

@@ -17,6 +17,12 @@ describe("runMatch", () => {
     expect(r.percent).toBeGreaterThan(0);
     expect(r.more).toEqual({ n: 2, capped: false });
     expect(r.reasons.length).toBeGreaterThan(0);
+    expect(r.blocked).toBe(false);
+  });
+
+  it("marks a role the visitor cannot apply to as blocked", async () => {
+    const r = await runMatch(input, { loadJob: async () => ({ ...job, location: "United States" }), pool: async () => [] });
+    expect(r).toMatchObject({ ok: true, blocked: true });
   });
 
   it("degrades to no number when the pool is unavailable or times out", async () => {

@@ -20,13 +20,36 @@ describe("match copy", () => {
     }
   });
 
-  it("uses Pedro's sentence with the number, 50+, without a number, and a variant for zero", () => {
+  it("uses Pedro's sentence only with a real count; 0 or no count makes no claim that matching jobs exist", () => {
     expect(moreLine(matchCopy("pt"), { n: 12, capped: false })).toBe("Existem mais 12 vagas compatíveis contigo. Vê-as no SOJI Pro e candidata-te a esta vaga com um CV adaptado a ela.");
     expect(moreLine(matchCopy("en"), { n: 50, capped: true })).toBe("There are 50+ more jobs that match you. See them in SOJI Pro and apply to this job with a CV tailored to it.");
-    expect(moreLine(matchCopy("en"), null)).toBe("There are more jobs that match you. See them in SOJI Pro and apply to this job with a CV tailored to it.");
-    const zero = moreLine(matchCopy("en"), { n: 0, capped: false });
-    expect(zero).not.toMatch(/more jobs/);
-    expect(zero).not.toMatch(/\d/);
+    for (const l of MATCH_LOCALES) {
+      const c = matchCopy(l);
+      for (const blocked of [false, true]) {
+        expect(moreLine(c, null, blocked), l).toBe(moreLine(c, { n: 0, capped: false }, blocked));
+        expect(moreLine(c, null, blocked), l).not.toMatch(/\d/);
+      }
+    }
+    expect(moreLine(matchCopy("en"), null)).toBe("See which jobs fit you in SOJI Pro and apply to this job with a CV tailored to it.");
+    expect(moreLine(matchCopy("en"), null)).not.toMatch(/there are|match you/i);
+  });
+
+  it("a blocked role (cannot apply, or 35% or less) gets no invitation to apply to it", () => {
+    expect(moreLine(matchCopy("pt"), { n: 7, capped: false }, true)).toBe("Existem mais 7 vagas compatíveis contigo. Vê-as no SOJI Pro.");
+    expect(moreLine(matchCopy("en"), { n: 7, capped: false }, true)).toBe("There are 7 more jobs that match you. See them in SOJI Pro.");
+    expect(moreLine(matchCopy("en"), null, true)).toBe("See which jobs fit you in SOJI Pro.");
+    for (const l of MATCH_LOCALES) {
+      const c = matchCopy(l);
+      expect(c.more.countShort.length, l).toBeLessThan(c.more.count.length);
+      expect(c.more.openShort.length, l).toBeLessThan(c.more.open.length);
+    }
+  });
+
+  it("puts country names in brackets, never after a preposition that needs an article", () => {
+    for (const l of MATCH_LOCALES) {
+      const c = matchCopy(l);
+      for (const t of [c.reasons.country, c.reasons.office_here, c.gaps.country_closed, c.gaps.office_abroad, c.gaps.country_list]) expect(t, l).toMatch(/\(\{countr(y|ies)\}\)/);
+    }
   });
 
   it("falls back to English for an unknown language", () => {

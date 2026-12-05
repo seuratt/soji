@@ -70,6 +70,8 @@ export function cardPrefs(text: string, country: string): CvPrefs {
 /** The role, as the card reads it. `officeCodes`: where a hybrid/on-site role's office is (empty for remote roles). */
 export type CardJob = {
   title: string;
+  /** Left out of the posting's repeated words. */
+  company?: string;
   description: string;
   location: string;
   remote: boolean;
@@ -81,29 +83,39 @@ export type CardJob = {
 export type CardFit = JobFit & {
   /** A remote role open to every country (jobFit says "open" for it and for one that lists the country). */
   worldwide: boolean;
+  /** Countries a remote role is limited to (empty when worldwide or when the posting names none). */
+  listed: string[];
   office: { state: "here" | "abroad" | "unknown"; codes: string[] } | null;
 };
 
-/** The CV Review's one-role check, plus the office country for a hybrid/on-site role (there it is where you work, not a list). */
+/**
+ * The CV Review's one-role check, plus the office country for a hybrid/on-site role (there it is where you work, not a list).
+ * The "kind of work" reading compares English words of the CV with the English title: for a CV in another language it makes no
+ * claim either way ("unclear").
+ */
 export function cardFit(job: CardJob, cvText: string, country: string, prefs: CvPrefs, targetField: string): CardFit {
-  const fit = jobFit({ job, cvText, cvLanguage: detectLanguage(cvText), country: isCountry(country) ? country : "", targetField, prefs });
+  const cvLanguage = detectLanguage(cvText);
+  const raw = jobFit({ job, cvText, cvLanguage, country: isCountry(country) ? country : "", targetField, prefs });
+  const fit: JobFit = cvLanguage === "en" ? raw : { ...raw, role: { state: "unclear" } };
   if (job.remote) {
-    const worldwide = eligibleCodes({ ...job, id: "", company: "", contractType: "", salaryMax: null, salaryMin: null }) === null;
-    return { ...fit, worldwide, office: null };
+    const codes = eligibleCodes({ ...job, id: "", company: "", contractType: "", salaryMax: null, salaryMin: null });
+    return { ...fit, worldwide: codes === null, listed: codes ? [...codes] : [], office: null };
   }
   const codes = job.officeCodes;
   const state = !codes.length || !isCountry(country) ? "unknown" : codes.includes(country) ? "here" : "abroad";
-  return { ...fit, worldwide: false, country: { state: state === "here" ? "open" : state === "abroad" ? "closed" : "unknown" }, office: { state, codes } };
+  return { ...fit, worldwide: false, listed: [], country: { state: state === "here" ? "open" : state === "abroad" ? "closed" : "unknown" }, office: { state, codes } };
 }
 
 /** A blocker the CV Review treats as a hard filter: the role is not open to the person whatever the rest says. */
-const blocked = (f: CardFit) => f.country.state === "closed" || f.language.state === "missing" || f.field.state === "other";
+export const isBlocked = (f: CardFit) => f.country.state === "closed" || f.language.state === "missing" || f.field.state === "other";
 export const BLOCKED_MAX = 35;
+/** The CV describes another kind of work: never more than an average fit. */
+export const DIFFERENT_MAX = 50;
 
 /**
  * Match % for one role: country 25 · language 15 · profession 15 · kind of work 20 · the posting's repeated words the CV uses 25.
- * "Not stated" parts score half-ish (no claim either way). A hard blocker caps the result at 35, so a closed role never reads
- * as a good fit.
+ * "Not stated" parts score half-ish (no claim either way). A hard blocker caps the result at 35, another kind of work at 50, so a
+ * closed or unrelated role never reads as a good fit.
  */
 export function matchPercent(f: CardFit): number {
   const country = f.country.state === "open" ? 25 : f.country.state === "unknown" ? 15 : 0;
@@ -113,8 +125,9 @@ export function matchPercent(f: CardFit): number {
   const t = f.terms;
   const total = t ? t.present.length + t.missing.length : 0;
   const words = !t || total === 0 ? 12 : Math.round((25 * t.present.length) / total);
-  const sum = Math.max(0, Math.min(100, country + language + field + role + words));
-  return blocked(f) ? Math.min(sum, BLOCKED_MAX) : sum;
+  let sum = Math.max(0, Math.min(100, country + language + field + role + words));
+  if (f.role.state === "different") sum = Math.min(sum, DIFFERENT_MAX);
+  return isBlocked(f) ? Math.min(sum, BLOCKED_MAX) : sum;
 }
 
 export type Reason =
@@ -134,10 +147,12 @@ export type Gap =
   | { k: "role_different" }
   | { k: "words_missing"; words: string[] }
   | { k: "language_check"; codes: string[] }
+  | { k: "country_list"; codes: string[] }
   | { k: "country_unknown" };
 
 export const REASONS_MAX = 3;
 const WORDS_SHOWN = 5;
+const LISTED_SHOWN = 6;
 
 /**
  * Up to 3 reasons it fits and up to 3 things missing, only from what the check found (never filled up to three). Like the CV
@@ -161,7 +176,8 @@ export function explain(f: CardFit, country: string): { reasons: Reason[]; gaps:
   if (f.terms?.present.length) reasons.push({ k: "words", words: f.terms.present.slice(0, WORDS_SHOWN) });
   if (f.terms?.missing.length) gaps.push({ k: "words_missing", words: f.terms.missing.slice(0, WORDS_SHOWN) });
   if (f.language.state === "check") gaps.push({ k: "language_check", codes: f.language.codes });
-  if (!f.office && f.country.state === "unknown") gaps.push({ k: "country_unknown" });
+  // The visitor gave no country: say which countries the role is limited to, never that the posting does not say.
+  if (!f.office && f.country.state === "unknown") gaps.push(f.listed.length ? { k: "country_list", codes: f.listed.slice(0, LISTED_SHOWN) } : { k: "country_unknown" });
   return { reasons: reasons.slice(0, REASONS_MAX), gaps: gaps.slice(0, REASONS_MAX) };
 }
 

@@ -6,6 +6,7 @@ import { WaitlistForm } from "@/components/pro/pro-parts";
 import type { ProApplyGate } from "@/components/pro/pro-apply-gate";
 import { applyRegisterHref } from "@/lib/pro/gate-storage";
 import { COUNTRY_CODES } from "@/lib/cv/countries";
+import { MAX_RESUME_BYTES, MIN_TEXT_CHARS } from "@/lib/cv/constants";
 import { fillMatch, moreLine } from "@/lib/job-match/fill";
 import type { MatchCopy } from "@/lib/job-match/copy";
 import type { MatchCardProps } from "@/lib/job-match/props";
@@ -15,6 +16,9 @@ import { MATCH_CARD_ID, OPEN_CARD_EVENT, sendMatchEvent, setMatchResult } from "
 
 type Ok = Extract<MatchResponse, { ok: true }>;
 type State = { step: "closed" | "form" | "loading" } | { step: "error"; error: keyof MatchCopy["errors"] } | { step: "done"; r: Ok };
+
+/** newsletter-popup.tsx's once-per-visit flag. */
+const CV_POPUP_SESSION_KEY = "soji-newsletter-popup-seen";
 
 const intlLocale = (l: string) => (l === "pt" ? "pt-PT" : l);
 function names(type: "region" | "language", codes: string[], locale: string) {
@@ -49,10 +53,17 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
   const [country, setCountry] = useState("");
   const [seat, setSeat] = useState(false);
   const root = useRef<HTMLElement>(null);
+  const resultHeading = useRef<HTMLParagraphElement>(null);
   const geoAsked = useRef(false);
 
   const open = useCallback((via: "card" | "popup") => {
     setState((s) => (s.step === "closed" ? { step: "form" } : s));
+    // One offer at a time: once the card is open, the CV check / newsletter popup does not come up in this visit.
+    try {
+      window.sessionStorage.setItem(CV_POPUP_SESSION_KEY, "1");
+    } catch {
+      /* storage blocked: the popup may still show */
+    }
     if (via === "card") sendMatchEvent("match_card_click", locale, { job: jobRef.slice(0, 80) });
     requestAnimationFrame(() => {
       root.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -79,6 +90,11 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
       .catch(() => {});
   }, [state.step]);
 
+  // After a check: move focus to the result so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    if (state.step === "done") resultHeading.current?.focus();
+  }, [state.step]);
+
   const countries = useMemo(() => {
     let dn: Intl.DisplayNames | null = null;
     try {
@@ -97,13 +113,18 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
     fd.set("locale", locale);
     const file = fd.get("file");
     if (file && typeof file === "object" && file.size === 0) fd.delete("file");
+    // Too big to upload: say so now, unless there is pasted text to use instead.
+    else if (file && typeof file === "object" && file.size > MAX_RESUME_BYTES) {
+      if (String(fd.get("text") ?? "").trim().length < MIN_TEXT_CHARS) return setState({ step: "error", error: "size" });
+      fd.delete("file");
+    }
     setState({ step: "loading" });
     try {
       const res = await fetch("/api/jobs/match", { method: "POST", body: fd });
       const data = (await res.json().catch(() => null)) as MatchResponse | null;
       if (data?.ok) {
         setState({ step: "done", r: data });
-        setMatchResult(jobRef, { percent: data.percent, more: data.more });
+        setMatchResult(jobRef, { percent: data.percent, blocked: data.blocked, more: data.more });
       } else setState({ step: "error", error: data && !data.ok && data.error in c.errors ? data.error : "unavailable" });
     } catch {
       setState({ step: "error", error: "unavailable" });
@@ -155,9 +176,12 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
         </form>
       )}
 
+      {/* Present from the first render, so the announcement is read when the result arrives. */}
+      <p aria-live="polite" className="sr-only">{state.step === "done" ? `${c.resultReady}: ${fillMatch(c.result, { percent: state.r.percent })}` : ""}</p>
+
       {state.step === "done" && (
-        <div className="mt-4" aria-live="polite">
-          <p className="text-2xl font-semibold text-text tabular-nums">{fillMatch(c.result, { percent: state.r.percent })}</p>
+        <div className="mt-4">
+          <p ref={resultHeading} tabIndex={-1} className="text-2xl font-semibold text-text tabular-nums outline-none">{fillMatch(c.result, { percent: state.r.percent })}</p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden>
             <div className="h-full rounded-full bg-accent-strong" style={{ width: `${state.r.percent}%` }} />
           </div>
@@ -181,9 +205,9 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
           </div>
 
           <div className="mt-5 rounded-xl border border-accent/40 bg-surface/60 p-4">
-            <p className="text-sm font-medium leading-relaxed text-text">{moreLine(c, state.r.more)}</p>
+            <p className="text-sm font-medium leading-relaxed text-text">{moreLine(c, state.r.more, state.r.blocked)}</p>
             {gate?.mode === "open" ? (
-              <>
+              <>{/* The free week with 1 tailored CV: Pedro's rule, never more. */}
                 <a href={applyRegisterHref(locale, jobRef)} onClick={proCta} className="mt-3 block w-full rounded-full bg-accent-button px-5 py-3 text-center text-sm font-semibold text-white transition-colors hover:opacity-90">
                   {c.ctaOpen}
                 </a>

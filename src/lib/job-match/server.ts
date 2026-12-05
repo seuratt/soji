@@ -62,12 +62,12 @@ async function readJob(section: JobSection, slug: string): Promise<CardJob | nul
     const job = await getJobBySlug(slug, "en");
     if (!job || job.earlyUntil || !isJobOpen(job)) return null;
     const en = job.translations.find((t) => t.locale === "en") ?? job.translation;
-    return { title: job.enTitle || en?.title || slug, description: en?.description ?? "", location: job.location, remote: job.remote, categories: job.categories, languages: job.languages, officeCodes: [] };
+    return { title: job.enTitle || en?.title || slug, company: job.company, description: en?.description ?? "", location: job.location, remote: job.remote, categories: job.categories, languages: job.languages, officeCodes: [] };
   }
   if (section === "tech") {
     const row = await getTechJob(slug);
     if (!row || row.closedAt) return null;
-    return { title: row.title, description: row.description, location: techLocation(countryList(row.countries)), remote: true, categories: classifyTitle(row.title).map((c) => c.slug), languages: detectLanguages(row.title), officeCodes: [] };
+    return { title: row.title, company: row.company, description: row.description, location: techLocation(countryList(row.countries)), remote: true, categories: classifyTitle(row.title).map((c) => c.slug), languages: detectLanguages(row.title), officeCodes: [] };
   }
   if (!worldEnabled()) return null;
   const row = await getWorldJob(slug).catch((e) => {
@@ -81,6 +81,7 @@ async function readJob(section: JobSection, slug: string): Promise<CardJob | nul
   const officeCodes = remote ? [] : [...new Set(codes.filter((c) => /^[A-Z]{2}$/.test(c)).concat(main && !codes.length ? [main] : []))];
   return {
     title: row.title,
+    company: row.company,
     description: row.description,
     location: remote ? techLocation(codes) : row.location,
     remote,

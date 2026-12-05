@@ -5,7 +5,7 @@ import { track } from "@/lib/track";
  * (only the % and the count, never the CV), the popup reads it; the popup asks the card to open. Memory only: nothing is
  * written to storage, so the result is gone when the page is left.
  */
-export type StoredMatch = { percent: number; more: { n: number; capped: boolean } | null };
+export type StoredMatch = { percent: number; blocked: boolean; more: { n: number; capped: boolean } | null };
 
 const results = new Map<string, StoredMatch>();
 const listeners = new Set<() => void>();

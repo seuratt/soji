@@ -1,9 +1,10 @@
 import { MIN_TEXT_CHARS } from "@/lib/cv/constants";
 import type { JobSection } from "@/lib/job-extras/similar";
-import { capMore, cardFit, cardPrefs, countMore, explain, inferField, matchPercent, type CardJob, type Gap, type More, type PoolJob, type Reason } from "./score";
+import { BLOCKED_MAX, capMore, cardFit, isBlocked, cardPrefs, countMore, explain, inferField, matchPercent, type CardJob, type Gap, type More, type PoolJob, type Reason } from "./score";
 
-export type MatchError = "short" | "file" | "busy" | "unavailable";
-export type MatchResponse = { ok: true; percent: number; reasons: Reason[]; gaps: Gap[]; more: More } | { ok: false; error: MatchError };
+export type MatchError = "short" | "file" | "size" | "scanned" | "busy" | "unavailable";
+/** `blocked`: the visitor cannot apply to this role (hard filter) or it scores 35% or less: no "apply with a tailored CV" line. */
+export type MatchResponse = { ok: true; percent: number; blocked: boolean; reasons: Reason[]; gaps: Gap[]; more: More } | { ok: false; error: MatchError };
 
 export type MatchDeps = {
   loadJob: (section: JobSection, slug: string) => Promise<CardJob | null>;
@@ -28,5 +29,6 @@ export async function runMatch(input: { text: string; country: string; section: 
 
   const pool = await deps.pool(input.country).catch(() => null);
   const more = pool ? capMore(countMore(pool, prefs, field, text, `${input.section}:${input.slug}`)) : null;
-  return { ok: true, percent: matchPercent(fit), reasons, gaps, more };
+  const percent = matchPercent(fit);
+  return { ok: true, percent, blocked: isBlocked(fit) || percent <= BLOCKED_MAX, reasons, gaps, more };
 }

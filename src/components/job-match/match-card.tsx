@@ -36,7 +36,7 @@ export function lineText(c: MatchCopy, item: Reason | Gap, locale: string): stri
   const v: Record<string, string> = {};
   if ("c" in item) v.country = names("region", [item.c], locale);
   if ("codes" in item) {
-    if (item.k.startsWith("office")) v.countries = names("region", item.codes, locale);
+    if (item.k.startsWith("office") || item.k === "country_list") v.countries = names("region", item.codes, locale);
     else v.languages = names("language", item.codes, locale);
   }
   if ("words" in item) v.words = item.words.join(", ");

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { matchCardProps, matchPopupProps } from "./props";
 import { isMatchOn } from "./settings";
+import type { Gap, Reason } from "./score";
 import { JobMatchCard } from "@/components/job-match/match-card";
 
 // The founder-seat form needs the next-intl client router; the closed card never shows it.
@@ -29,5 +30,18 @@ describe("switch job_match_card", () => {
     expect(html).toContain("A tua compatibilidade com esta vaga");
     expect(html).not.toContain("<form");
     expect(Object.keys(matchPopupProps(true, "pt")!.copy).sort()).toEqual(["more", "popup"]);
+  });
+});
+
+describe("lineText", () => {
+  it("fills every placeholder of every reason and gap", async () => {
+    const { lineText } = await import("@/components/job-match/match-card");
+    const { matchCopy } = await import("./copy");
+    const items: (Reason | Gap)[] = [
+      { k: "worldwide" }, { k: "country", c: "PT" }, { k: "office_here", codes: ["PT"] }, { k: "field" }, { k: "role" }, { k: "language", codes: ["de"] }, { k: "words", words: ["figma"] },
+      { k: "country_closed", c: "PT" }, { k: "office_abroad", codes: ["GB"] }, { k: "language_missing", codes: ["de"] }, { k: "field_other" }, { k: "role_different" },
+      { k: "words_missing", words: ["sql"] }, { k: "language_check", codes: ["de"] }, { k: "country_list", codes: ["GB", "US"] }, { k: "country_unknown" },
+    ];
+    for (const l of ["en", "pt", "es", "fr", "de", "it", "hi"]) for (const it of items) expect(lineText(matchCopy(l), it, l), `${l}:${it.k}`).not.toMatch(/\{\w+\}/);
   });
 });

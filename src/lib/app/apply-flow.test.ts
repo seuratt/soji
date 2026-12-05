@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiOption, aiUsable, applyReminderDue, applyStage, cutGraphemes, extractApplyEmail, mailtoHref, MAILTO_MAX, prepSteps, rankCvChoices, shouldAskApplied } from "./apply-flow";
+import { aiOption, aiUsable, applyReminderDue, applyShownStep, applyStage, cutGraphemes, extractApplyEmail, mailtoHref, MAILTO_MAX, prepSteps, rankCvChoices, shouldAskApplied } from "./apply-flow";
 
 const prep = (o: Partial<{ enabled: boolean; paid: boolean; status: "QUEUED" | "RUNNING" | "READY" | "FAILED" | null; left: number }> = {}) => ({ enabled: true, paid: true, status: null, left: 5, ...o });
 
@@ -189,5 +189,16 @@ describe("mailtoHref", () => {
   it("encodes subject and body; no body when empty", () => {
     expect(mailtoHref("jobs@acme.io", "Candidatura: QA", "Olá & obrigado")).toEqual({ href: "mailto:jobs@acme.io?subject=Candidatura%3A%20QA&body=Ol%C3%A1%20%26%20obrigado", withBody: true });
     expect(mailtoHref("jobs@acme.io", "S", "  ")).toEqual({ href: "mailto:jobs@acme.io?subject=S", withBody: false });
+  });
+});
+
+describe("applyShownStep (motion M10)", () => {
+  it("holds the progress step while the last checks draw, then reveals the review", () => {
+    expect(applyShownStep("progress", "RUNNING", false)).toBe("progress");
+    expect(applyShownStep("progress", "READY", true)).toBe("progress");
+    expect(applyShownStep("progress", "READY", false)).toBe("review");
+    expect(applyShownStep("progress", "FAILED", true)).toBe("choose");
+    expect(applyShownStep("choose", "READY", true)).toBe("choose");
+    expect(applyShownStep("review", "READY", true)).toBe("review");
   });
 });

@@ -77,6 +77,18 @@ export function prepSteps(status: string | null | undefined): Record<PrepStep, S
   return { queued: "active", running: "todo", ready: "todo" };
 }
 
+/**
+ * Motion M10: which step the Candidatar dialog shows. While the dialog shows the queue and the preparation turns READY,
+ * the progress step stays for a short hold (`holding`: the last checks draw) before the review is revealed; FAILED
+ * goes back to the choice.
+ */
+export function applyShownStep<S extends "choose" | "progress" | "review">(step: S, status: string | null | undefined, holding: boolean): S | "choose" | "progress" | "review" {
+  if (step !== "progress") return step;
+  if (status === "READY") return holding ? "progress" : "review";
+  if (status === "FAILED") return "choose";
+  return step;
+}
+
 type AskRow = { status: string; listingOpenedAt: Date | string | null; applyAskedAt: Date | string | null };
 const ms = (d: Date | string | null) => (d == null ? null : typeof d === "string" ? Date.parse(d) : d.getTime());
 

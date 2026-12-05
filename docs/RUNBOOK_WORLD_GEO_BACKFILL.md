@@ -131,14 +131,22 @@ services) their own key, so after deploy ~94% of the stored public-service rows 
 rewritten ("same" only touches `lastSeenAt`) and twins are looked up for new ids only, so **during the transition the twin
 lookup checks both keys**: `dedupKey IN (public key, general key)` (one read on the `dedupKey` index). Without it, copies from
 another source that were suppressed would come back as their own roles until the old row closes.
-- `WORLD_DEDUP_TRANSITION_END` = ISO date the transition ends (default `2027-02-01`), or `off` to end it now.
-- End it when the old keys are gone: rows are rewritten on any change, and the optional re-key below rewrites the rest.
+- Every other source (aggregators such as Stapply included) keeps the general key and, during the transition, also looks up
+  the public key its location gives (`dedupKey IN (general key, public key)`, the same single index read), so an aggregator
+  copy of a public-service ad stored under the new public key is still a twin (Pedro 2026-12-05).
+- `WORLD_DEDUP_TRANSITION_END` = ISO date the transition ends (default `2027-02-01`, confirmed by Pedro), or `off` to end it
+  now. After that date every source looks up its own key only.
+- Plan (Pedro 2026-12-05): let the transition run until 2027-02-01. Rows are rewritten with the new key on any change; the
+  re-key below is **not** run.
 
-### Optional re-key (not run; Pedro decides)
-Rewrites `dedupKey` of open public-service rows to the key the loader writes now. Primary-key batches, 5 s cap per statement,
-02:00–05:00 UTC only, stops at 05:00 or load > 4, resumable, old keys in `logs/world-rekey-public.undo.jsonl`.
+### Optional re-key: NOT PLANNED (kept only in case Pedro changes his mind)
+Rewrites `dedupKey` of **open** public-service rows to the key the loader writes now (closed rows are skipped). Primary-key
+batches, 5 s cap per statement, 02:00–05:00 UTC only, stops at 05:00 or load > 4, resumable, old keys in
+`logs/world-rekey-public.undo.jsonl`. Do not run without Pedro's explicit approval.
 ```bash
 npx tsx scripts/world-rekey-public.ts --max-batches 20     # dry run: counts rows whose key would change
 npx tsx scripts/world-rekey-public.ts --apply              # ~8 000 batches of 1 000 rows, 1 s pause → several nights
+npx tsx scripts/world-backfill-undo.ts rekey-public        # undo, dry run: rows it would restore
+npx tsx scripts/world-backfill-undo.ts rekey-public --apply  # undo: old key back where the row still holds the new one
 ```
-After it has gone through all rows, set `WORLD_DEDUP_TRANSITION_END=off`.
+If it were run over all rows, `WORLD_DEDUP_TRANSITION_END=off` could be set early.

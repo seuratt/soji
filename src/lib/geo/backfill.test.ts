@@ -59,6 +59,16 @@ describe("world-backfill-undo", () => {
   });
 });
 
+describe("world-backfill-undo rekey-public (optional re-key, not planned)", () => {
+  it("puts each row's original key back only where it still holds the key the re-key wrote", () => {
+    const s = undoStatements("rekey-public", [JSON.stringify({ id: "a", from: "k0", to: "k1" }), JSON.stringify({ id: "b", from: "g", to: "p" }), JSON.stringify({ id: "a", from: "k1", to: "k2" }), ""]);
+    expect(s).toHaveLength(2);
+    expect(s[0].sql).toBe("SET STATEMENT max_statement_time=5 FOR UPDATE `WorldJob` SET `dedupKey` = ? WHERE `id` = ? AND `dedupKey` = ?");
+    expect(s[0].args).toEqual(["k0", "a", "k2"]);
+    expect(s[1].args).toEqual(["g", "b", "p"]);
+  });
+});
+
 describe("world-backfill-geo: QA B round 3 dry-run misses", () => {
   it.each([
     ["Talca, ML, CL", "CL"],

@@ -1,25 +1,27 @@
 /**
- * Optional: rewrites the dedupe key of open public-service rows to the public key (QA B round 4). Not needed for correctness
- * while the key transition is on (store.ts dedupTwinKeys checks both keys); running it lets the transition end sooner.
- * DO NOT RUN without Pedro's approval: see docs/RUNBOOK_WORLD_GEO_BACKFILL.md.
+ * Optional and NOT PLANNED (Pedro 2026-12-05: the transition simply runs until WORLD_DEDUP_TRANSITION_END, 2027-02-01):
+ * rewrites the dedupe key of open public-service rows to the public key (QA B round 4). Not needed for correctness while the
+ * key transition is on (store.ts dedupTwinKeys checks both keys); running it would only let the transition end sooner.
+ * DO NOT RUN without Pedro's approval: see docs/RUNBOOK_WORLD_GEO_BACKFILL.md. Undo: world-backfill-undo.ts rekey-public.
  *
  *   npx tsx scripts/world-rekey-public.ts [--apply] [--batch 1000] [--sleep 1000] [--max-batches N] [--any-time]
  *
  * Safe by default: dry run unless --apply; primary-key batches (`id > cursor ORDER BY id LIMIT n`), a pause between batches,
  * every statement capped at 5 s; only 02:00–05:00 UTC (never 21:45–23:30) unless --any-time; stops at 05:00 UTC or when the
  * load average passes 4; resumable (logs/world-rekey-public[.dry].state.json); old keys appended to
- * logs/world-rekey-public.undo.jsonl. Only `dedupKey` changes; nothing is closed or deleted.
+ * logs/world-rekey-public.undo.jsonl. Only `dedupKey` of open rows changes (closed rows are skipped, QA B round 5);
+ * nothing is closed or deleted.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { PUBLIC_SOURCES, dedupKeyOf, publicDedupKeyOf, publicRegionOf, publicTownOf } from "@/lib/world/store";
 import { capped, inWindow } from "./world-backfill-geo";
 
-export type RekeyRow = { id: string; source: string; company: string; title: string; location: string; workMode: string; dedupKey: string };
+export type RekeyRow = { id: string; source: string; company: string; title: string; location: string; workMode: string; dedupKey: string; closedAt?: Date | string | null };
 
-/** The key the loader would write for this row now, or null when the stored key is already that (or not a public source). */
+/** The key the loader would write for this row now, or null when the stored key is already that, the row is closed, or it is not a public source. */
 export function planRekey(r: RekeyRow): string | null {
-  if (!PUBLIC_SOURCES.has(r.source.toLowerCase())) return null;
+  if (r.closedAt || !PUBLIC_SOURCES.has(r.source.toLowerCase())) return null;
   const pub = publicRegionOf(r.location);
   const town = publicTownOf(r.location);
   const wm = r.workMode as Parameters<typeof dedupKeyOf>[3];
@@ -58,7 +60,7 @@ async function main() {
     if (!inWindow(new Date(), anyTime)) { console.log("[rekey] window closed, stopping (resume later)"); break; }
     if (loadavg()[0] > 4) { console.log(`[rekey] load ${loadavg()[0].toFixed(1)} > 4, stopping (resume later)`); break; }
     const rows = await db.$queryRawUnsafe<RekeyRow[]>(
-      capped(`SELECT \`id\`, \`source\`, \`company\`, \`title\`, \`location\`, \`workMode\`, \`dedupKey\` FROM \`WorldJob\` WHERE \`id\` > ? ORDER BY \`id\` LIMIT ?`),
+      capped(`SELECT \`id\`, \`source\`, \`company\`, \`title\`, \`location\`, \`workMode\`, \`dedupKey\`, \`closedAt\` FROM \`WorldJob\` WHERE \`id\` > ? ORDER BY \`id\` LIMIT ?`),
       lastId, batch,
     );
     if (!rows.length) break;
@@ -70,7 +72,7 @@ async function main() {
     if (apply) {
       for (const { r, key } of plan) {
         appendFileSync(undoFile, JSON.stringify({ id: r.id, from: r.dedupKey, to: key }) + "\n");
-        totals.written += await db.$executeRawUnsafe(capped("UPDATE `WorldJob` SET `dedupKey` = ? WHERE `id` = ? AND `dedupKey` = ?"), key, r.id, r.dedupKey);
+        totals.written += await db.$executeRawUnsafe(capped("UPDATE `WorldJob` SET `dedupKey` = ? WHERE `id` = ? AND `dedupKey` = ? AND `closedAt` IS NULL"), key, r.id, r.dedupKey);
       }
     }
     writeFileSync(stateFile, JSON.stringify({ lastId }));

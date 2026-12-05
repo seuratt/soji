@@ -76,5 +76,7 @@ describe("optional re-key script (plan only, never run against a server in tests
     expect(next).not.toBe(general);
     expect(planRekey({ ...row, dedupKey: next! })).toBeNull();
     expect(planRekey({ ...row, source: "greenhouse" })).toBeNull();
+    // Closed rows are skipped (QA B round 5).
+    expect(planRekey({ ...row, closedAt: new Date("2026-12-01") })).toBeNull();
   });
 });

@@ -34,7 +34,10 @@ export function worldJobGeo(job: StoredWorldGeo): WorldGeo {
   const p = parseLocation(job.location ?? "");
   const confident = p.confidence === "explicit" || p.confidence === "subdivision" || p.confidence === "city";
   if (p.countries === "worldwide") return { codes: stored.includes("worldwide") || !stored.length ? ["worldwide"] : stored, country: "", region: null, locality: null, fixed: false };
-  if (confident && p.countries.length && (p.primary !== storedCountry || stored.some((c) => ISO.test(c) && !(p.countries as string[]).includes(c)))) {
+  // The text wins when it disagrees with the stored codes or names more countries than were stored ("Remote · Cayman
+  // Islands, Canada, Singapore" stored as [KY]: a Canadian can apply, QA B 2026-12-05).
+  const parsed = p.countries as string[];
+  if (confident && parsed.length && (p.primary !== storedCountry || stored.some((c) => ISO.test(c) && !parsed.includes(c)) || parsed.some((c) => !stored.includes(c)))) {
     // Keep stored codes the text also names, plus the text's own (a stored list may carry offices the text line abbreviates "+3").
     const extra = stored.filter((c) => ISO.test(c) && !SUSPICIOUS_COUNTRIES.has(c) && !(p.countries as string[]).includes(c) && c !== storedCountry);
     return { codes: [...p.countries, ...extra], country: p.primary || p.countries[0], region: p.region, locality: p.locality, fixed: true };
@@ -56,7 +59,9 @@ export function worldJobPostingPlace(job: Pick<StoredWorldGeo, "workMode">, geo:
     const worldwide = geo.codes.includes("worldwide");
     const list = geo.codes.filter((c) => ISO.test(c));
     // Google needs a country for TELECOMMUTE eligibility; with none known the property is left out rather than invented.
-    if (worldwide) return { jobLocationType: "TELECOMMUTE", applicantLocationRequirements: [{ "@type": "Country", name: "Worldwide" }] };
+    // "Worldwide" is not a country for Google: a role open everywhere states TELECOMMUTE only (no made-up Country). Google may
+    // then leave it out of country-filtered remote results; listing every country would be noise (QA B 2026-12-05).
+    if (worldwide) return { jobLocationType: "TELECOMMUTE" };
     if (!list.length) return { jobLocationType: "TELECOMMUTE" };
     return { jobLocationType: "TELECOMMUTE", applicantLocationRequirements: names(list).map((name) => ({ "@type": "Country", name })) };
   }

@@ -33,7 +33,8 @@ describe("JobPosting location (AUDITORIA_LOCALIZACAO P0.7)", () => {
   it("remote with unknown country is not declared Worldwide", () => {
     expect(place("Remote", "", [], "remote")).toEqual({ jobLocationType: "TELECOMMUTE" });
     expect(place("Remote - US", "US", ["US"], "remote")).toEqual({ jobLocationType: "TELECOMMUTE", applicantLocationRequirements: [{ "@type": "Country", name: "name:US" }] });
-    expect(place("Worldwide", "", ["worldwide"], "remote")).toMatchObject({ applicantLocationRequirements: [{ name: "Worldwide" }] });
+    // "Worldwide" is not a Country for Google: TELECOMMUTE only.
+    expect(place("Worldwide", "", ["worldwide"], "remote")).toEqual({ jobLocationType: "TELECOMMUTE" });
   });
 });
 
@@ -42,6 +43,11 @@ describe("Can you apply from your country? (P0.5)", () => {
     const geo = worldJobGeo({ location: "VA; MD; Bowie, MD, USA; Fairfax, VA, USA", country: "VA", countries: ["VA"], workMode: "remote" });
     expect(visitorVerdict(codesScope(geo.codes), "US")).toBe("yes");
     expect(visitorVerdict(codesScope(geo.codes), "VA")).toBe("no");
+  });
+  it("a Canadian can apply when the text names more countries than were stored (QA B)", () => {
+    const geo = worldJobGeo({ location: "Remote · Cayman Islands, Canada, Singapore", country: "KY", countries: ["KY"], workMode: "remote" });
+    expect(geo.codes).toEqual(["KY", "CA", "SG"]);
+    expect(visitorVerdict(codesScope(geo.codes), "CA")).toBe("yes");
   });
 });
 

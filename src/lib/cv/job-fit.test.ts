@@ -36,3 +36,11 @@ describe("jobFit", () => {
     expect(jobFit(base).field.state).toBe("ok");
   });
 });
+
+describe("jobFit company words", () => {
+  it("leaves the company's own name out of the posting's repeated words", () => {
+    const job = { ...base.job, company: "Palantir Technologies", description: `${base.job.description} Palantir builds software. At Palantir you will work with Palantir teams.` };
+    const t = jobFit({ ...base, job }).terms;
+    expect([...(t?.present ?? []), ...(t?.missing ?? [])].join(" ")).not.toMatch(/palantir/);
+  });
+});

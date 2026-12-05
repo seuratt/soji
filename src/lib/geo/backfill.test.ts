@@ -93,9 +93,43 @@ describe("world-backfill-geo: QA B round 4 (structural safety, listed misses onl
     expect(planGeoFix(row("r4", "Athens, OH", "GR", ["GR"]))?.to.country).toBe("US");
     expect(planGeoFix(row("r4", "Athens, Athens, GA", "GR", ["GR"]))?.to.country).toBe("US");
     expect(planGeoFix(row("r4", "Lebanon, NH", "LB", ["LB", "VU"]))?.to.countries).toEqual(["US"]);
-    expect(planGeoFix(row("r4", "Hallam, NE & Ash Grove, NE", "NE", ["NE"]))?.to.country).toBe("US");
+    // QA B round 5: "NE" is Niger as well as Nebraska; unknown towns and nothing else saying US leave Niger as stored.
+    expect(planGeoFix(row("r4", "Hallam, NE & Ash Grove, NE", "NE", ["NE"]))).toBeNull();
     expect(planGeoFix(row("r4", "Remote - IA; Remote - NE", "NE", ["NE"]))?.to.country).toBe("US");
     expect(planGeoFix(row("r4", "Dublin, CA; San Francisco, CA", "IE", ["IE", "US"]))?.to.country).toBe("US");
     expect(planGeoFix(row("r4", "San Isidro, Lima, Peru", "CL", ["CL", "PE"]))?.to.country).toBe("PE");
+  });
+});
+
+describe("world-backfill-geo: QA B round 5 (listed misses only)", () => {
+  it.each([
+    // A code that is both a country and a US state is the state only when confirmed.
+    ["Kenitra, MA, 14000", "MA", ["MA"]],
+    ["Meknes, MA", "MA", ["MA"]],
+    ["SOACHA, CO", "CO", ["CO"]],
+    ["Neiva, CO", "CO", ["CO"]],
+    ["Popayán, CO", "CO", ["CO"]],
+    ["Honda, CO", "CO", ["CO"]],
+    ["Chía, CO", "CO", ["CO"]],
+    ["Siliana, TN, 6100", "TN", ["TN"]],
+    ["El Jem, TN, 5160", "TN", ["TN"]],
+    ["Panama City, PA", "PA", ["PA"]],
+    ["Los Angeles, Bio Bio, CL", "CL", ["CL"]],
+    ["QC, PH", "PH", ["PH"]],
+    // A country the text names is never dropped.
+    ["Canada, Washington", "CA", ["CA", "US"]],
+    ["Remote · (Canada), US", "CA", ["CA", "US"]],
+    ["Remote · Ontario, United States", "CA", ["CA", "US"]],
+    ["Peru, Amazonas, Yauli", "PE", ["PE"]],
+    ["Moerdijk | Saint Michel Sur Orge, France | Dorsten", "NL", ["NL"]],
+    // The backfill reads like the role page: a bare shared name keeps the stored country.
+    ["Victoria Office", "CA", ["CA"]],
+    ["Store 381 - Rome - Rome, GA", "US", ["US"]],
+  ])("keeps %s as stored (%s)", (location, country, countries) => expect(planGeoFix(row("r5", location, country, countries))).toBeNull());
+  it("still repairs confirmed state readings", () => {
+    expect(planGeoFix(row("r5", "Philadelphia North, PA, PA", "PA", ["PA"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r5", "Gulfport, MS", "MS", ["MS"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r5", "Sharjah, SH", "SH", ["SH"]))?.to.country).toBe("AE");
+    expect(planGeoFix(row("r5", "Vienna, VA, United States", "AT", ["AT", "VA", "US"]))?.to.countries).toEqual(["US"]);
   });
 });

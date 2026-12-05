@@ -57,7 +57,9 @@ export function storedLooksMisread(location: string, storedCountry: string, p: P
     // when the text names a country or a state.
     const support = storedCodeSupport(location ?? "", storedCountry, p.primary);
     if (support.some((x) => !x.explained)) return false;
-    if (!support.length && !(PRONE.has(storedCountry) && (p.confidence === "explicit" || p.confidence === "subdivision"))) return false;
+    // With no support at all, the text must place every one of its places ("Moerdijk | Saint Michel Sur Orge, France |
+    // Dorsten" keeps the Netherlands: two places are not read; QA B round 5).
+    if (!support.length && !(PRONE.has(storedCountry) && (p.confidence === "explicit" || p.confidence === "subdivision") && !p.unread)) return false;
   }
   if (p.confidence === "explicit" || p.confidence === "subdivision") return true;
   return p.confidence === "city" && (misreadCode || !storedCountry);
@@ -78,9 +80,11 @@ export function storedInCountryPosition(location: string, stored: string): boole
   if (countryPrefixes(location).includes(stored)) return true;
   return location.split(/[;|·]/).some((seg) => {
     const parts = seg.split(",").map((x) => x.trim()).filter(Boolean);
-    if (parts.length < 3) return false;
+    if (parts.length < 2) return false;
     const [prev, last] = parts.slice(-2);
-    return last === stored && /^[A-Z]{2,3}$/.test(prev) && prev !== stored && !(SUBDIVISION_CODES[prev === "USA" ? "US" : prev]?.includes(stored));
+    if (last !== stored || !/^[A-Z]{2,3}$/.test(prev) || prev === stored || SUBDIVISION_CODES[prev === "USA" ? "US" : prev]?.includes(stored)) return false;
+    // Two codes alone ("QC, PH": Quezon City, Philippines) only when they are not two states of one country ("VA, MD").
+    return parts.length >= 3 || !Object.values(SUBDIVISION_CODES).some((list) => list.includes(prev) && list.includes(stored));
   });
 }
 

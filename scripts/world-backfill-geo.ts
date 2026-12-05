@@ -18,8 +18,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { loadavg } from "node:os";
 import { parseLocation } from "@/lib/geo/parse-location";
 import { regionsOf } from "@/lib/tech-jobs/classify";
-import { SUSPICIOUS_COUNTRIES } from "@/lib/geo/guard";
-import { MISREAD_PRONE, storedLooksMisread, textBacksCode } from "@/lib/geo/job-geo";
+import { canonicalCode } from "@/lib/location";
+import { MISREAD_PRONE, storedLooksMisread, worldJobGeo } from "@/lib/geo/job-geo";
 
 /** Stored codes to re-read (audit P1.2 list). CA and IN are big (mostly right) and come last. */
 export const BACKFILL_CODES = MISREAD_PRONE;
@@ -39,23 +39,23 @@ const asList = (raw: unknown): string[] => {
  *  - the stored main country is not among the countries the text supports (so a right row, single or multi-location, is
  *    never touched: "Owendo, GA" stays Gabon, "Oceania Cruises" stays as stored).
  *  - the stored code is one loaders misread (MISREAD_PRONE) or a token of the text (QA B round 2: shared with the role pages).
- * The new list is the reading plus the stored codes it did not contradict (offices a line abbreviates).
+ * The new values are the role page's own (worldJobGeo): the reading plus the stored codes it did not contradict (offices a
+ * line abbreviates), so the backfill writes exactly what the page already shows (QA B round 5).
  */
 export function planGeoFix(row: GeoRow): GeoFix | null {
   const stored = asList(row.countries);
   if (stored.includes("worldwide")) return null;
-  const p = parseLocation(row.location ?? "", { hint: row.country, hintTrust: "confirm" });
+  // The same reading as the role page (QA B round 5: "Victoria Office" must not become Australia here while the page keeps
+  // Canada): no source hint, the same misread rule, and the page's own result.
+  const p = parseLocation(row.location ?? "");
   if (p.countries === "worldwide" || !p.countries.length || !p.primary) return null;
-  const read = p.countries;
-  // Same rule as the role pages (job-geo storedLooksMisread): the stored code is trusted unless this row's code looks misread.
-  if (!storedLooksMisread(row.location ?? "", row.country, p)) return null;
-  // Other stored codes stay unless they are guarded codes the text does not back (QA B round 4: never drop a genuine country).
-  const keep = stored.filter((c) => c !== row.country && !read.includes(c) && (!SUSPICIOUS_COUNTRIES.has(c) || textBacksCode(row.location ?? "", c, p.primary)));
-  const countries = [...read, ...keep];
+  if (!storedLooksMisread(row.location ?? "", row.country ? canonicalCode(row.country) : "", p)) return null;
+  const g = worldJobGeo({ location: row.location ?? "", country: row.country, countries: row.countries, workMode: "" });
+  if (!g.fixed || !g.country) return null;
   return {
     id: row.id,
     from: { country: row.country, countries: stored, regions: row.regions },
-    to: { country: p.primary, countries, regions: regionsOf(countries) },
+    to: { country: g.country, countries: g.codes, regions: regionsOf(g.codes) },
   };
 }
 

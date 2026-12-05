@@ -182,3 +182,22 @@ describe("QA B round 4 (listed misses only)", () => {
     expect(geo("Athens, OH", "GR", ["GR"]).codes).toEqual(["US"]);
   });
 });
+
+describe("QA B round 5 (listed misses only)", () => {
+  const geo = (location: string, country: string, countries: string[], workMode = "onsite") => worldJobGeo({ location, country, countries: JSON.stringify(countries), workMode });
+  it("never reads worse than stored", () => {
+    expect(geo("Store 381 - Rome - Rome, GA", "US", ["US"]).country).toBe("US");
+    expect(geo("Kenitra, MA, 14000", "MA", ["MA"]).country).toBe("MA");
+    expect(geo("Neiva, CO", "CO", ["CO"]).country).toBe("CO");
+    expect(geo("Los Angeles, Bio Bio, CL", "CL", ["CL"]).country).toBe("CL");
+    expect(geo("QC, PH", "PH", ["PH"]).country).toBe("PH");
+    expect(geo("Victoria Office", "CA", ["CA"]).country).toBe("CA");
+  });
+  it("keeps every country the text names", () => {
+    expect(geo("Canada, Washington", "CA", ["CA", "US"], "remote").codes).toEqual(["CA", "US"]);
+    expect(geo("Remote · (Canada), US", "CA", ["CA", "US"], "remote").codes).toEqual(["CA", "US"]);
+    expect(geo("Remote · Ontario, United States", "CA", ["CA", "US"], "remote").codes).toEqual(["CA", "US"]);
+    expect(geo("Peru, Amazonas, Cerro Lindo", "PE", ["PE"]).codes).toEqual(["PE"]);
+    expect(geo("Moerdijk | Saint Michel Sur Orge, France | Dorsten", "NL", ["NL"]).codes).toEqual(["NL", "FR"]);
+  });
+});

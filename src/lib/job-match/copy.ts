@@ -261,7 +261,7 @@ const es: MatchCopy = {
 
 const fr: MatchCopy = {
   title: "Votre compatibilité avec cette offre",
-  intro: "Voyez en 10 secondes si votre CV correspond à cette offre. Gratuit, sans inscription.",
+  intro: "Découvrez en 10 secondes à quel point votre CV correspond à cette offre. Gratuit, sans inscription.",
   open: "Voir ma compatibilité",
   pasteLabel: "Collez votre CV",
   pastePlaceholder: "Collez ici le texte de votre CV…",
@@ -310,7 +310,7 @@ const fr: MatchCopy = {
     openShort: "Découvrez dans SOJI Pro quelles offres vous correspondent.",
   },
   verdict: { strong: "Forte", partial: "Partielle", low: "Faible" },
-  countryBlocked: "Cette offre ne recrute pas dans votre pays ({country}).",
+  countryBlocked: "Cette offre n’accepte pas les candidats de votre pays ({country}).",
   applyHere: "Postuler à cette offre",
   ctaOpen: "Essayer SOJI Pro gratuitement pendant 7 jours",
   ctaSeat: "Obtenir un accès anticipé à SOJI Pro",
@@ -378,8 +378,8 @@ const de: MatchCopy = {
     open: "Sehen Sie in SOJI Pro, welche Stellen zu Ihnen passen, und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
     openShort: "Sehen Sie in SOJI Pro, welche Stellen zu Ihnen passen.",
   },
-  verdict: { strong: "Stark", partial: "Teilweise", low: "Gering" },
-  countryBlocked: "Diese Stelle stellt nicht aus Ihrem Land ({country}) ein.",
+  verdict: { strong: "Hoch", partial: "Mittel", low: "Gering" },
+  countryBlocked: "Für diese Stelle werden keine Bewerbungen aus Ihrem Land ({country}) angenommen.",
   applyHere: "Auf diese Stelle bewerben",
   ctaOpen: "SOJI Pro 7 Tage kostenlos testen",
   ctaSeat: "Frühen Zugang zu SOJI Pro sichern",

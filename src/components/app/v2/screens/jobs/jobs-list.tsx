@@ -10,6 +10,7 @@ import type { JOBS_COPY } from "@/lib/app/copy-jobs";
 import type { SojiJob } from "@/lib/app/jobs-feed";
 import { COMPARE_MAX } from "@/lib/app/jobs-compare";
 import { JobRow } from "./job-row";
+import { useFlip } from "@/components/app/v2/hooks/use-flip";
 import { useTipProps } from "@/components/app/v2/hooks/tips";
 
 type C = (typeof JOBS_COPY)["en"];
@@ -97,6 +98,7 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
   const full = selected.size >= COMPARE_MAX;
   const captionId = React.useId();
   const listRef = React.useRef<HTMLDivElement>(null);
+  useFlip(listRef, "data-job"); // motion M5: rows that stay slide to their new place when filters or order change
   // "Mostrar mais": focus moves to the first new row's title, so keyboard users continue where the list grew (QA I4).
   const focusFrom = React.useRef<number | null>(null);
   React.useEffect(() => {

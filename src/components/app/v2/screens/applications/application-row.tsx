@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { openWithSharedTitle } from "@/components/app/v2/ui/shared-title";
 import { BellPlus, ChevronDown, Ellipsis, ExternalLink, NotebookPen, Trash2 } from "lucide-react";
 import { Row } from "@/components/app/v2/ui/row";
 import { Button } from "@/components/app/v2/ui/button";
@@ -93,7 +94,7 @@ export function ApplicationRow({
       className={leaving ? "v2-removing" : undefined}
       title={row.title}
       meta={meta}
-      onClick={() => onOpen(row)}
+      onClick={(e: React.MouseEvent<HTMLElement>) => openWithSharedTitle(e.currentTarget, () => onOpen(row))}
       trailing={
         <Menu>
           {statusTip ? <Tip {...statusTip} side="bottom" align="end">{statusTrigger}</Tip> : statusTrigger}

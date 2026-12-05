@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { SHARED_TITLE_CLASS } from "@/components/app/v2/ui/shared-title";
 import {
   BellPlus,
   Check,
@@ -198,7 +199,7 @@ function PanelBody({
   return (
     <>
       <SheetHeader closeLabel={t.close}>
-        <SheetTitle ref={titleRef}>{row.title}</SheetTitle>
+        <SheetTitle ref={titleRef} className={SHARED_TITLE_CLASS}>{row.title}</SheetTitle>
         <SheetDescription>
           {[
             row.company,

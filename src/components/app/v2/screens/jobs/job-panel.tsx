@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { SHARED_TITLE_CLASS } from "@/components/app/v2/ui/shared-title";
 import Link from "next/link";
 
 import ReactMarkdown from "react-markdown";
@@ -384,7 +385,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
     return (
       <>
         <SheetHeader closeLabel={c.panel.close}>
-          <SheetTitle ref={titleRef}>{cl?.title ?? job.title}</SheetTitle>
+          <SheetTitle ref={titleRef} className={SHARED_TITLE_CLASS}>{cl?.title ?? job.title}</SheetTitle>
           <SheetDescription>
             <span className="font-[550] text-v2-fg-2">{cl?.company ?? job.company}</span>
           </SheetDescription>
@@ -406,7 +407,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   return (
     <>
       <SheetHeader closeLabel={c.panel.close}>
-        <SheetTitle ref={titleRef}>{job.title}</SheetTitle>
+        <SheetTitle ref={titleRef} className={SHARED_TITLE_CLASS}>{job.title}</SheetTitle>
         <SheetDescription asChild>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-[550] text-v2-fg-2">{job.company}</span>

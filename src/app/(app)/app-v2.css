@@ -313,6 +313,15 @@
 
 /* Page content on route change (applied per route by the v2 shell, APP-511). */
 .soji-app[data-ui="v2"] .v2-view-in { animation: v2-fade var(--v2-dur-base) var(--v2-ease-out); }
+/* Motion M1: direction of the screen change (data-dir from the shell); the shell itself never moves. */
+@keyframes v2-view-fwd { from { opacity: 0; transform: translateX(8px); } }
+@keyframes v2-view-back { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes v2-view-still { from { opacity: 0; } }
+.soji-app[data-ui="v2"] .v2-view-in[data-dir="fwd"] { animation: v2-view-fwd var(--v2-dur-view) var(--v2-ease-spring); }
+.soji-app[data-ui="v2"] .v2-view-in[data-dir="back"] { animation: v2-view-back var(--v2-dur-view) var(--v2-ease-spring); }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-view-in { animation: v2-view-still var(--v2-dur-quick) var(--v2-ease-out) !important; }
+}
 
 /* Utility animations for the v2 components (menus, toasts, removal, skeleton, spinner). */
 .soji-app[data-ui="v2"] .v2-pop { animation: v2-pop var(--v2-dur-quick) var(--v2-ease-out); }
@@ -555,6 +564,23 @@
   .soji-app[data-ui="v2"] [data-v2-reveal] :is(.v2-ai-block > *, .v2-ai-change) { animation: none !important; }
   .soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change-after { animation: v2-highlight var(--v2-dur-highlight) linear both !important; }
 }
+
+/* M5/M6 · FLIP (useFlip): the slide is a Web Animation; a far move (another group or column) also gets this highlight,
+ * kept with reduced motion because it says where the item went. */
+@keyframes v2-flip-far { 0%, 60% { box-shadow: inset 0 0 0 999px var(--v2-brand-soft); } 100% { box-shadow: inset 0 0 0 999px transparent; } }
+.soji-app[data-ui="v2"] [data-flip-far] { animation: v2-flip-far var(--v2-dur-highlight) var(--v2-ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] [data-flip-far] { animation: v2-flip-far var(--v2-dur-highlight) linear !important; }
+}
+
+/* M2 · shared title (openWithSharedTitle): the row title flies into the panel heading. While the View Transition runs the
+ * sheet skips its own slide (data-v2-vt on <html>), so the heading's end box is where it really lands. */
+.soji-app[data-ui="v2"] .v2-shared-title { view-transition-name: v2-shared-title; width: fit-content; }
+/* View-transition pseudo-elements hang off <html>, outside .soji-app, so the tokens are written out: --v2-dur-view, --v2-ease-spring, --v2-dur-quick. */
+::view-transition-group(v2-shared-title) { animation-duration: 280ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+::view-transition-old(v2-shared-title), ::view-transition-new(v2-shared-title) { height: 100%; object-fit: none; object-position: left center; }
+::view-transition-group(root) { animation-duration: 150ms; }
+html[data-v2-vt] .soji-app[data-ui="v2"] .v2-sheet[data-state="open"] { animation: none; }
 
 /* M12 feedback: success = check drawn over the hidden label, held, faded (one --v2-dur-success);
  * error = 4 px shake with a danger ring. The component clears data-feedback on animationend. */

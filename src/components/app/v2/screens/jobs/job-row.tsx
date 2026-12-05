@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { openWithSharedTitle } from "@/components/app/v2/ui/shared-title";
 import { cutTitle } from "../../ui/cut-title";
 import { Row } from "@/components/app/v2/ui/row";
 import { Chip } from "@/components/app/v2/ui/chip";
@@ -176,7 +177,7 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
       leading={leading}
       trailing={trailing}
       chevron
-      {...(href ? { href } : { onClick: () => onOpen?.(job.slug) })}
+      {...(href ? { href } : { onClick: (e: React.MouseEvent<HTMLElement>) => openWithSharedTitle(e.currentTarget, () => onOpen?.(job.slug)) })}
       data-job={job.slug}
     />
   );

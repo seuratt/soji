@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useFlip } from "@/components/app/v2/hooks/use-flip";
 import { ArrowRightLeft, MoveHorizontal } from "lucide-react";
 import { Button } from "@/components/app/v2/ui/button";
 import { Menu, MenuTrigger } from "@/components/app/v2/ui/menu";
@@ -57,6 +58,7 @@ export function ApplicationsBoard({
 }) {
   const t = c.v2.board;
   const ref = React.useRef<HTMLDivElement>(null);
+  useFlip(ref, "data-bcard"); // motion M6: a card that changes column travels there
   const columns = boardColumns(rows, stage);
   const fade = useEdgeFade(ref, columns.map((col) => `${col.status}:${col.rows.length}`).join(","));
   const [dragging, setDragging] = React.useState<string | null>(null);

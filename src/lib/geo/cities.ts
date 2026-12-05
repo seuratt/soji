@@ -223,6 +223,7 @@ const BY_COUNTRY: Record<string, string> = {
   LI: "vaduz, schaan, triesen, balzers",
   VC: "kingstown",
   LA: "vientiane",
+  MP: "garapan",
 };
 
 /** Names shared by real cities in several countries: each reading counts only a little. */

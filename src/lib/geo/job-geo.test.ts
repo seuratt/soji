@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { namedCountries, needsCompanyCountry, worldJobGeo, worldJobPostingPlace } from "./job-geo";
+import { namedCountries, needsCompanyCountry, storedInCountryPosition, storedLooksMisread, worldJobGeo, worldJobPostingPlace } from "./job-geo";
 import { capOverrides, guardCap, hiddenCountry, visibleCountries } from "./guard";
+import { parseLocation } from "./parse-location";
 import { codesScope, visitorVerdict } from "@/lib/job-extras/apply-scope";
 
 const names = (codes: string[]) => codes.map((c) => `name:${c}`);
@@ -111,5 +112,51 @@ describe("guard (P0.8)", () => {
     const warnings: string[] = [];
     expect(capOverrides("AZ:2000,NC=0,QQQ:1,MO:x,LI:-", (m) => warnings.push(m))).toEqual({ AZ: 2000, LI: null });
     expect(warnings).toHaveLength(3);
+  });
+});
+
+describe("QA B round 3 (listed misses only)", () => {
+  const geo = (location: string, country: string, countries: string[], workMode = "onsite") => worldJobGeo({ location, country, countries: JSON.stringify(countries), workMode });
+  it("a code equal to the stored code in the country position backs it", () => {
+    expect(storedLooksMisread("Talca, ML, CL", "CL")).toBe(false);
+    expect(storedLooksMisread("Chillán, ML, CL", "CL")).toBe(false);
+    expect(storedLooksMisread("Andacollo, CO, CL", "CL")).toBe(false);
+    expect(storedLooksMisread("CA-ON-WATERLOO-440 ~ 440 Phillip St ~ PHILLIP, Unit D", "CA")).toBe(false);
+    expect(geo("CO-Villavicencio-Vereda San Luis de Ocoa. Kilometro 5.7 via Acacias margen izquierda, EC-Pichincha-Quito-Av. Eloy Alfaro N34-194 y Catalina Aldaz, EC-Puerto Francisco de Orellana-Coca-KM 12 via Lago Agrio", "CO", ["CO", "EC"]).country).toBe("CO");
+    expect(geo("RM- Region Metropolitana de Santiago", "CL", ["CL"]).country).toBe("CL");
+    // Still caught: a state of the country before it, and a code in the middle.
+    expect(storedInCountryPosition("Raleigh, US, NC", "NC")).toBe(false);
+    expect(storedLooksMisread("Charlotte, NC, United States", "NC")).toBe(true);
+    expect(storedLooksMisread("Groningen, GR, Netherlands", "GR")).toBe(true);
+    expect(geo("Dublin, Zurich", "IE", ["IE"]).country).toBe("IE");
+  });
+  it("a country name that is a town or state of the country the line shows adds no country", () => {
+    expect(geo("Lebanon, TN | Lebanon - West Main St", "US", ["US"], "remote").codes).toEqual(["US"]);
+    expect(geo("Lebanon - West Main St", "US", ["US"], "remote").codes).toEqual(["US"]);
+    expect(geo("USA - IN - Lebanon - Caterpillar", "US", ["US"], "remote").codes).toEqual(["US"]);
+    expect(geo("Niger, Nigeria", "NG", ["NG"], "remote").codes).toEqual(["NG"]);
+    expect(geo("Minna, Niger, Nigeria", "NG", ["NG"], "remote").codes).toEqual(["NG"]);
+    expect(namedCountries("Beirut, Lebanon", ["US"])).toEqual(["LB"]);
+  });
+  it("places named outright keep their country through the guard", () => {
+    expect(geo("OCONUS-Accension Island", "SH", ["SH"]).codes).toEqual(["SH"]);
+    expect(geo("OCONUS-Saipan-Garapan", "MP", ["MP"]).codes).toEqual(["MP"]);
+  });
+  it.each([
+    ["Talca, ML, CL", "CL"],
+    ["Andacollo, CO, CL", "CL"],
+    ["RM- Region Metropolitana de Santiago", "CL"],
+    ["CA-ON-WATERLOO-440 ~ 440 Phillip St ~ PHILLIP, Unit D", "CA"],
+    ["Dublin, Zurich", "IE"],
+    ["San Salvador, Panama, Panama", "PA"],
+    ["FLORENCE | US-SC-FLORENCE | US-SC-FLORENCE | US-SC-FLORENCE, SC, US", "US"],
+    ["Kinshasa, Gauteng, South Africa, Luanda, Luanda, Angola", "ZA"],
+    ["OCONUS-Accension Island", "SH"],
+    ["OCONUS-Saipan-Garapan", "MP"],
+  ])("%s → %s", (raw, code) => expect(parseLocation(raw).primary).toBe(code));
+  it("a town plus a country it is not in, on a remote line, reads both (named country first)", () => {
+    expect(parseLocation("Remote · Stockholm, United Kingdom").countries).toEqual(["GB", "SE"]);
+    expect(parseLocation("Dublin, Zurich").countries).toEqual(["IE", "CH"]);
+    expect(parseLocation("CO-Villavicencio-Vereda, EC-Pichincha-Quito-Av. Eloy Alfaro").countries).toEqual(["CO", "EC"]);
   });
 });

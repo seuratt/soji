@@ -58,3 +58,16 @@ describe("world-backfill-undo", () => {
     expect(s[0].sql).toContain("SET `closedAt` = NULL, `missCount` = 0 WHERE `source` = 'eures'");
   });
 });
+
+describe("world-backfill-geo: QA B round 3 dry-run misses", () => {
+  it.each([
+    ["Talca, ML, CL", "CL"],
+    ["Chillán, ML, CL", "CL"],
+    ["Andacollo, CO, CL", "CL"],
+    ["RM- Region Metropolitana de Santiago", "CL"],
+    ["CA-ON-WATERLOO-440 ~ 440 Phillip St ~ PHILLIP, Unit D", "CA"],
+  ])("leaves %s as %s", (location, country) => expect(planGeoFix(row("r3", location, country, [country]))).toBeNull());
+  it("still repairs the right one", () => {
+    expect(planGeoFix(row("r3", "Groningen, GR, Netherlands", "GR", ["GR"]))?.to.country).toBe("NL");
+  });
+});

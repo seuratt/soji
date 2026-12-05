@@ -1,6 +1,6 @@
 import { canonicalCode } from "@/lib/location";
-import { parseLocation, type ParsedLocation } from "./parse-location";
-import { subdivisionCountries } from "./subdivisions";
+import { countryPrefixes, parseLocation, type ParsedLocation } from "./parse-location";
+import { SUBDIVISION_CODES, subdivisionCountries } from "./subdivisions";
 import { SUSPICIOUS_COUNTRIES } from "./guard";
 
 /**
@@ -47,6 +47,7 @@ const PRONE = new Set([...MISREAD_PRONE, ...SUSPICIOUS_COUNTRIES]);
  */
 export function storedLooksMisread(location: string, storedCountry: string, p: ParsedLocation = parseLocation(location ?? "")): boolean {
   if (p.countries === "worldwide" || !p.countries.length || !p.primary) return false;
+  if (storedCountry && storedInCountryPosition(location ?? "", storedCountry)) return false;
   if (storedCountry && p.countries.includes(storedCountry)) return false;
   const misreadCode = !!storedCountry && [...(location ?? "").matchAll(/\b[A-Z]{2}\b/g)].some(([t]) => t === storedCountry || subdivisionCountries(t).includes(storedCountry));
   if (storedCountry && !PRONE.has(storedCountry) && !misreadCode) return false;
@@ -55,10 +56,38 @@ export function storedLooksMisread(location: string, storedCountry: string, p: P
 }
 
 /**
+ * True when the stored code is written where a country goes, which backs it (QA B round 3): the last code of a place after
+ * a region code ("Talca, ML, CL", "Andacollo, CO, CL": Maule and Coquimbo are not Melilla and Colorado), or a "CA-"/"CO-"
+ * prefix the line uses for its places ("CA-ON-WATERLOO-440", "CO-Villavicencio-…, EC-Pichincha-Quito-…"). Not "US, VA" or
+ * "DE, BW": a code that is a state of the country before it is that state, the misreading this rule must keep catching.
+ */
+export function storedInCountryPosition(location: string, stored: string): boolean {
+  if (countryPrefixes(location).includes(stored)) return true;
+  return location.split(/[;|·]/).some((seg) => {
+    const parts = seg.split(",").map((x) => x.trim()).filter(Boolean);
+    if (parts.length < 3) return false;
+    const [prev, last] = parts.slice(-2);
+    return last === stored && /^[A-Z]{2,3}$/.test(prev) && prev !== stored && !(SUBDIVISION_CODES[prev === "USA" ? "US" : prev]?.includes(stored));
+  });
+}
+
+/**
+ * Country names that, next to that other country, are nearly always its town or state: Lebanon (IN, TN, OH, PA, NH… a US
+ * town name far more often than the country in US job lines) and Niger (a state of Nigeria). Names like Mexico, Poland or
+ * Peru are left out on purpose: "Remote · Mexico, United States" lists two countries far more often than a US town.
+ */
+const COUNTRY_NAMED_PLACES: Record<string, string[]> = { LB: ["US"], NE: ["NG"] };
+
+/**
  * Countries the text names outright by a full country name in their own segment ("Cayman Islands, Canada, Singapore"),
  * not a town, an abbreviation or a two-letter token, and not a name followed by another country's state ("Lebanon, TN").
+ * A name that is also a town or state of a country the same location already shows (anywhere in the line, or in the stored
+ * codes `context`) is that town, not a second country: "Lebanon, TN | Lebanon - West Main St", "USA - IN - Lebanon",
+ * "Minna, Niger, Nigeria" (QA B round 3), unless a town of that country right before it places it there ("Beirut, Lebanon").
  */
-export function namedCountries(location: string): string[] {
+export function namedCountries(location: string, context: string[] = []): string[] {
+  const read = parseLocation(location ?? "").countries;
+  const shown = new Set([...context, ...(Array.isArray(read) ? read : [])]);
   const segs = (location ?? "").split(/[,;|·]|\s+-\s+|\s+\/\s+/).map((x) => x.replace(/^\s*remote\b\s*/i, "").trim()).filter(Boolean);
   const out: string[] = [];
   segs.forEach((seg, i) => {
@@ -66,6 +95,9 @@ export function namedCountries(location: string): string[] {
     const p = parseLocation(seg);
     if (p.confidence !== "explicit" || p.countries === "worldwide" || p.countries.length !== 1 || p.locality) return;
     const code = p.countries[0];
+    const prev = i > 0 ? parseLocation(segs[i - 1]) : null;
+    const placedThere = !!prev && prev.confidence === "city" && prev.countries !== "worldwide" && prev.countries.includes(code);
+    if (!placedThere && (COUNTRY_NAMED_PLACES[code] ?? []).some((c) => c !== code && (shown.has(c) || segs.some((x, k) => k !== i && parseLocation(x).countries.includes(c))))) return;
     const nextRaw = segs[i + 1] ?? "";
     // "Lebanon, TN": a state code after the name makes it a town of that state's country.
     if (/^[A-Z]{2,3}$/.test(nextRaw) && subdivisionCountries(nextRaw).some((c) => c !== code)) return;
@@ -90,7 +122,7 @@ export function worldJobGeo(job: StoredWorldGeo): WorldGeo {
   // Stored codes stand; a suspicious code the text does not back is not stated as a fact.
   const textCodes = p.countries as string[];
   const keep = stored.filter((c) => c === "worldwide" || !SUSPICIOUS_COUNTRIES.has(c) || textCodes.includes(c));
-  const named = stored.includes("worldwide") ? [] : namedCountries(job.location ?? "").filter((c) => !keep.includes(c));
+  const named = stored.includes("worldwide") ? [] : namedCountries(job.location ?? "", keep).filter((c) => !keep.includes(c));
   const codes = [...keep, ...named];
   const country = storedCountry && (!SUSPICIOUS_COUNTRIES.has(storedCountry) || textCodes.includes(storedCountry)) ? storedCountry : codes.find((c) => ISO.test(c)) ?? "";
   const same = country && p.primary === country;

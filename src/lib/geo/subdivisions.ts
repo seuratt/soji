@@ -104,6 +104,7 @@ export const SUBDIVISION_NAMES: Record<string, string[]> = {
   PT: ["distrito de lisboa", "distrito do porto", "area metropolitana de lisboa"],
   RO: ["ilfov", "judetul cluj"],
   GR: ["αττικη", "attica", "attiki", "central macedonia", "crete"],
+  CL: ["region metropolitana de santiago", "region metropolitana", "santiago metropolitan region", "metropolitan region of santiago"],
 };
 
 /** Names that belong to more than one country: they only count half. */

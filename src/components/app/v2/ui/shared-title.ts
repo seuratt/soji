@@ -37,11 +37,26 @@ export function waitForElement(root: ParentNode & Node, selector: string, maxMs:
 }
 
 /**
+ * Marks a sheet as already entered (its own slide is skipped) until it starts closing: the mark is removed as soon as
+ * `data-state` leaves "open", so a panel reopened during its exit animation (same element, kept by Radix) slides in.
+ */
+export function markEntered(sheet: HTMLElement) {
+  sheet.setAttribute("data-v2-entered", "");
+  const obs = new MutationObserver(() => {
+    if (sheet.getAttribute("data-state") === "open" && sheet.isConnected) return;
+    sheet.removeAttribute("data-v2-entered");
+    obs.disconnect();
+  });
+  obs.observe(sheet, { attributes: true, attributeFilter: ["data-state"] });
+}
+
+/**
  * Opens a side panel so the row's title flies into the panel's heading (View Transitions). `from` is the clicked row
  * hit area (or any element inside the row); `open` renders the panel. Panels opened through the URL render inside a
  * React transition, after `open()` returns, so the View Transition callback waits (at most `--v2-dur-slow`) until the
  * panel's title exists; it resolves anyway when it does not appear. The sheet is marked as already entered
- * (`data-v2-entered`) so its own slide neither shows in the snapshot nor restarts afterwards.
+ * (`data-v2-entered`, `markEntered`) so its own slide neither shows in the snapshot nor restarts afterwards; the mark
+ * goes when the sheet starts closing.
  * Falls back to a plain `open()` without View Transitions support, with reduced motion, without a title, or when a
  * panel is already open (two elements with one name would cancel the transition).
  * Closing has no reverse flight: panels close from several paths (X, Esc, scrim, swipe, browser back) and keep their
@@ -59,7 +74,8 @@ export function openWithSharedTitle(from: Element | null | undefined, open: () =
       title.style.removeProperty("view-transition-name");
       flushSync(open);
       const heading = await waitForElement(doc.body, `.${SHARED_TITLE_CLASS}`, maxMs);
-      heading?.closest(".v2-sheet")?.setAttribute("data-v2-entered", "");
+      const sheet = heading?.closest<HTMLElement>(".v2-sheet");
+      if (sheet) markEntered(sheet);
     });
   } catch {
     title.style.removeProperty("view-transition-name");

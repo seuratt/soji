@@ -576,7 +576,8 @@
 
 /* M2 · shared title (openWithSharedTitle): the row title flies into the panel heading. A sheet opened that way is marked
  * data-v2-entered inside the View Transition callback and skips its own slide (the snapshot shows where the heading really
- * lands, and nothing restarts the slide when the transition ends). The mark dies with the sheet when it closes. */
+ * lands, and nothing restarts the slide when the transition ends). markEntered removes the mark as soon as the sheet
+ * starts closing, so a panel reopened during its exit slides in again. */
 .soji-app[data-ui="v2"] .v2-shared-title { view-transition-name: v2-shared-title; width: fit-content; }
 /* View-transition pseudo-elements hang off <html>, outside .soji-app, so the tokens are written out: --v2-dur-view, --v2-ease-spring, --v2-dur-quick. */
 ::view-transition-group(v2-shared-title) { animation-duration: 280ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }

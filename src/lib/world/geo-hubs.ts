@@ -4,6 +4,7 @@ import { cityBySlug, cityName } from "@/lib/tech-jobs/cities";
 import { countryName } from "./visa-copy";
 import { wdb, worldEnabled } from "./db";
 import { readSnapshot, type WorldFacets } from "./queries";
+import { worldJobGeo } from "@/lib/geo/job-geo";
 import { buildWorldNav, GEO_HUB_LIMIT, hubCountries, searchedCountries, type CountryCount, type WorldCitySummary, type WorldNavData } from "./geo-hub-paths";
 
 /**
@@ -46,12 +47,14 @@ const card = { id: true, slug: true, techSlug: true, title: true, company: true,
 export async function countryHub(code: string) {
   const n = (await snapshotCountryCounts()).find((c) => c.code === code)?.n ?? 0;
   if (!n) return null;
-  const jobs = await wdb().worldJob.findMany({
+  const rows = await wdb().worldJob.findMany({
     where: { closedAt: null, country: code },
-    select: card,
+    select: { ...card, country: true, countries: true },
     orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }],
-    take: GEO_HUB_LIMIT,
+    take: GEO_HUB_LIMIT * 2,
   });
+  // Per role, the location text decides (guard.ts): a "Phoenix, AZ" row stored as Azerbaijan is not listed on its hub.
+  const jobs = rows.filter((r) => { const g = worldJobGeo(r); return !g.fixed || g.codes.includes(code); }).slice(0, GEO_HUB_LIMIT);
   const lastSeen = jobs.reduce((m, j) => Math.max(m, j.lastSeenAt.getTime()), 0);
   return { n, jobs, checked: lastSeen ? new Date(lastSeen) : null };
 }

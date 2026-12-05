@@ -53,7 +53,8 @@ describe("Can you apply from your country? (P0.5)", () => {
 
 describe("guard (P0.8)", () => {
   it("hides impossible codes and implausible small-country counts", () => {
-    expect(hiddenCountry("VA")).toBe(true);
+    expect(hiddenCountry("VA", 7675)).toBe(true);
+    expect(hiddenCountry("VA")).toBe(false); // count unknown: only a 0 cap hides
     expect(hiddenCountry("NC", 7010)).toBe(true);
     expect(hiddenCountry("DE", 1_000_000)).toBe(false);
     expect(hiddenCountry("LI", 50)).toBe(false);
@@ -61,5 +62,14 @@ describe("guard (P0.8)", () => {
     expect(hiddenCountry("FM", 30, { visa: true })).toBe(true);
     expect(hiddenCountry("VA", 1, { env: "off" })).toBe(false);
     expect(visibleCountries([{ code: "US", n: 9 }, { code: "VA", n: 7675 }, { code: "MT", n: 7342 }]).map((x) => x.code)).toEqual(["US", "MT"]);
+  });
+  it("real countries stay visible at a plausible count (QA B 2026-12-05), caps set by env", () => {
+    expect(hiddenCountry("AZ", 400)).toBe(false);
+    expect(hiddenCountry("AZ", 60_000)).toBe(true);
+    for (const c of ["SN", "TG", "SL", "CG", "MO", "KY", "YT", "SH", "MP"]) expect(hiddenCountry(c, 10), c).toBe(false);
+    expect(hiddenCountry("AZ", 60_000, { caps: "AZ:-" })).toBe(false);
+    expect(hiddenCountry("NC", 1, { caps: "nc:0" })).toBe(true);
+    expect(hiddenCountry("NC", undefined, { caps: "NC:0" })).toBe(true);
+    expect(hiddenCountry("DE", 5, { caps: "DE:2" })).toBe(true);
   });
 });

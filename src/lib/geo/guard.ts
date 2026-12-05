@@ -1,13 +1,26 @@
 /**
- * Country codes hidden from menus, FAQ, visa hubs, country hubs and sitemaps until the stored rows are repaired
- * (AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05 §6 P0.8). The stored `country` of these codes is mostly a US state, a German
- * Land, a Swiss canton or an Indian state read as a country (VA → Vatican City, NC → New Caledonia, BW → Botswana…), so a
- * link to them would publish the error. Remove a code from the list once the backfill (scripts/world-backfill-geo.ts) has
- * run and the snapshot shows a plausible count; WORLD_GEO_GUARD=off lifts the whole guard.
+ * Guard for country codes the stored rows got wrong until the backfill runs (AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05 §6
+ * P0.8). The stored `country` of these codes is mostly a US state, a German Land, a Swiss canton or an Indian state read as a
+ * country (VA → Vatican City, NC → New Caledonia, BW → Botswana, AZ → Azerbaijan…).
+ *
+ * Conditional, not a blanket ban (QA B 2026-12-05): these are real places with real roles, so
+ *  - in lists, menus, FAQ, sitemaps and hubs a code is shown while its count is plausible for the country (cap below) and
+ *    hidden above it, where the count is mostly misread rows;
+ *  - per role, the reading of the location text decides (job-geo.ts; the country hub drops rows whose text says another country).
+ *
+ * Configurable without a code change (environment, read at start-up):
+ *  - WORLD_GEO_GUARD=off            lifts the whole guard;
+ *  - WORLD_GEO_CAPS="AZ:2000,NC:0"  sets or overrides a cap per code (0 = always hidden; "-" = never hidden: "AZ:-").
+ * After the backfill, raise or drop the caps of the repaired codes.
  */
-export const SUSPICIOUS_COUNTRIES: ReadonlySet<string> = new Set(
-  "VA VU CW NC AZ KY MS MO MP BW SN SL ST SH TG MH YT CG".split(" "),
-);
+const DEFAULT_SUSPICIOUS_CAP: Readonly<Record<string, number>> = {
+  // Codes that are also common US-state / Land / canton / Indian-state abbreviations, with a generous cap of real roles.
+  VA: 20, VU: 100, CW: 500, NC: 500, AZ: 1500, KY: 1500, MS: 50, MO: 2000, MP: 200, BW: 800, SN: 800, SL: 300, ST: 50, SH: 50,
+  TG: 300, MH: 100, YT: 200, CG: 500,
+};
+
+/** Codes the guard watches by default (also the stored codes the role page re-reads first). */
+export const SUSPICIOUS_COUNTRIES: ReadonlySet<string> = new Set(Object.keys(DEFAULT_SUSPICIOUS_CAP));
 
 /**
  * Small countries and territories: a count above the cap is a parsing or feed error (the ~30 microstates with 25–35 visa
@@ -23,17 +36,43 @@ const VISA_SMALL_CAP = 20;
 
 export const geoGuardOn = (env = process.env.WORLD_GEO_GUARD) => (env ?? "").toLowerCase() !== "off";
 
-/** True when a country (with its count, when known) must stay out of public lists and hubs. */
-export function hiddenCountry(code: string, n?: number, { visa = false, env }: { visa?: boolean; env?: string } = {}): boolean {
-  if (!geoGuardOn(env)) return false;
+/** Caps from WORLD_GEO_CAPS ("AZ:2000,NC:0,MO:-"): number = cap, "-" = never hidden. */
+export function capOverrides(raw = process.env.WORLD_GEO_CAPS): Record<string, number | null> {
+  const out: Record<string, number | null> = {};
+  for (const item of (raw ?? "").split(",")) {
+    const [code, v] = item.split(":").map((x) => x?.trim());
+    if (!code || !/^[A-Za-z]{2}$/.test(code) || v === undefined) continue;
+    if (v === "-") out[code.toUpperCase()] = null;
+    else if (/^\d+$/.test(v)) out[code.toUpperCase()] = Number(v);
+  }
+  return out;
+}
+
+/** The cap for a code (null = none). */
+export function guardCap(code: string, { visa = false, caps }: { visa?: boolean; caps?: string } = {}): number | null {
   const c = code.toUpperCase();
-  if (SUSPICIOUS_COUNTRIES.has(c)) return true;
-  const cap = SMALL_COUNTRY_CAP[c];
-  if (cap !== undefined && n !== undefined) return n > (visa ? VISA_SMALL_CAP : cap);
-  return false;
+  const over = capOverrides(caps);
+  if (c in over) return over[c];
+  const small = SMALL_COUNTRY_CAP[c];
+  const suspicious = DEFAULT_SUSPICIOUS_CAP[c];
+  if (visa && (small !== undefined || suspicious !== undefined)) return Math.min(VISA_SMALL_CAP, suspicious ?? VISA_SMALL_CAP);
+  if (suspicious !== undefined) return small !== undefined ? Math.min(small, suspicious) : suspicious;
+  return small ?? null;
+}
+
+/**
+ * True when a country must stay out of public lists and hubs. With a count: hidden above the code's cap. Without one (a page
+ * that does not know the count yet): only a code capped at 0 is hidden.
+ */
+export function hiddenCountry(code: string, n?: number, { visa = false, env, caps }: { visa?: boolean; env?: string; caps?: string } = {}): boolean {
+  if (!geoGuardOn(env)) return false;
+  const cap = guardCap(code, { visa, caps });
+  if (cap === null) return false;
+  if (n === undefined) return cap === 0;
+  return n > cap;
 }
 
 /** A {code, n} list without the hidden countries. */
-export function visibleCountries<T extends { code: string; n: number }>(list: T[], opts: { visa?: boolean; env?: string } = {}): T[] {
+export function visibleCountries<T extends { code: string; n: number }>(list: T[], opts: { visa?: boolean; env?: string; caps?: string } = {}): T[] {
   return list.filter((x) => !hiddenCountry(x.code, x.n, opts));
 }

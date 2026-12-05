@@ -47,8 +47,9 @@ npx tsx scripts/world-backfill-geo.ts geo --apply --codes CA,IN,NL
   Reverse with `npx tsx scripts/world-backfill-undo.ts geo` (dry run, prints counts) then `… geo --apply`. It restores a row
   only while it still holds the value the backfill wrote; same window and 5 s cap.
 - After each run, wait for one snapshot cycle (`snapshots.sh`, every 10 min) and compare `snap:facets` country counts.
-- Then remove the repaired codes from `SUSPICIOUS_COUNTRIES` in `src/lib/geo/guard.ts` (real countries such as Azerbaijan,
-  Macau and New Caledonia come back with their true counts) and deploy.
+- Then lift the caps of the repaired codes without a code change: `WORLD_GEO_CAPS="AZ:-,MO:-,NC:-"` in the app environment
+  (restart), or edit the defaults in `src/lib/geo/guard.ts` with the next deploy. Until then a code is shown only while its
+  count is plausible (Azerbaijan up to 1,500 roles…) and hidden above it.
 
 ## Step 2: close German EURES duplicates (after step 1, separate night)
 The new loader no longer stores EURES rows for Germany (`WORLD_EURES_SKIP`, default `DE`). The rows already stored are closed

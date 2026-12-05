@@ -77,10 +77,20 @@ const PUBLIC_COMPANY_SUFFIX = /\b(se|kg|kgaa|ohg|gbr|mbh|ug|e k|ek|ev|e v|gmbh c
 /** "Kunsthandwerker (m/w/d) (Kunsthandwerker/in)" → "kunsthandwerker". */
 export const publicTitle = (title: string) =>
   squash(title.replace(/\((?:[mwdfhx]\s*[/|,]\s*){1,3}[mwdfhx]\*?\)|\b[mwd]\s*\/\s*[mwd]\s*\/\s*[mwd]\b/gi, " ").replace(/\([^)]*\)/g, " "));
-/** Town of a public-service location for the key: first word of the first place without postcode ("88400 Biberach an der Riß" → "biberach"). */
+/** Accent-free lower case that keeps every letter: "München" → "munchen", "Pleß" → "pless" (squash would cut "mu nchen"). */
+export const foldTown = (x: string) =>
+  x.normalize("NFKD").replace(/\p{M}+/gu, "").replace(/ß/g, "ss").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/**
+ * Town of a public-service location for the key: the whole first place without postcode, accents folded
+ * ("87773 Pleß, Bayern" → "pless", "Mülheim an der Ruhr" → "mulheim an der ruhr"). Empty when the first place is not a town
+ * (a state, region or country only: "Schleswig-Holstein", "Västra Götalands län", "DE (DEA2D)"), so such rows keep the
+ * general key instead of a fake town. Limitation: a district written like a town ("Calvados", "Unterallgäu") still reads as
+ * one, so EURES rows that give only the district do not meet the national ad (docs/RUNBOOK_WORLD_GEO_BACKFILL.md).
+ */
 export function publicTownOf(location: string): string {
-  const first = (location.split(/[,;|·]/)[0] ?? "").replace(/\b[A-Z]{0,2}-?\d{3,6}\b/g, " ");
-  return squash(first).split(" ").find((w) => w.length >= 2) ?? "";
+  const first = (location.split(/[,;|·]/)[0] ?? "").replace(/\b[A-Z]{0,2}-?\d{3,6}\b/g, " ").trim();
+  if (!first || !parseLocation(first).locality) return "";
+  return foldTown(first);
 }
 /** Key for public-service roles: employer, title without gender markers or the official occupation, country, state. */
 export function publicDedupKeyOf(company: string, title: string, country: string, region: string | null, workMode: WorkMode, town: string): string {

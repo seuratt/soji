@@ -9,8 +9,9 @@ const key = (company: string, title: string, location: string) => {
 
 describe("public-service duplicates (AUDITORIA_LOCALIZACAO E)", () => {
   it("BA and EURES copies of one ad share a key", () => {
-    expect(key("Lampart Holz GmbH", "Kunsthandwerker (m/w/d)", "88400 Biberach an der Riß, Baden Wuerttemberg, Deutschland"))
-      .toBe(key("Lampart Holz", "Kunsthandwerker (m/w/d) (Kunsthandwerker/in)", "Biberach, Baden-Württemberg, Germany"));
+    // The real ad (QA B round 2): BA writes "87773 Pleß", the national copy "Pleß, Bayern, Germany".
+    expect(key("Lampart Holz GmbH", "Kunsthandwerker (m/w/d)", "87773 Pleß, Bayern, Deutschland"))
+      .toBe(key("Lampart Holz", "Kunsthandwerker (m/w/d) (Kunsthandwerker/in)", "Pleß, Bayern, Germany"));
     expect(key("Rentschler Biopharma SE", "Pharmazeutischer Operator (m/w/d)", "Laupheim, BW, Germany"))
       .toBe(key("Rentschler Biopharma", "Pharmazeutischer Operator", "Laupheim, Baden-Württemberg, Germany"));
   });
@@ -22,7 +23,23 @@ describe("public-service duplicates (AUDITORIA_LOCALIZACAO E)", () => {
     expect(key("Klinikum", "Pflegefachkraft (m/w/d) - Augsburg", "Augsburg, Bayern, Germany")).not.toBe(key("Klinikum", "Pflegefachkraft (m/w/d) - Passau", "Passau, Bayern, Germany"));
     expect(key("Klinikum", "Pflegefachkraft (m/w/d) - Augsburg", "86150 Augsburg, Bayern")).not.toBe(key("Klinikum", "Pflegefachkraft (m/w/d) - Passau", "86150 Augsburg, Bayern"));
     expect(key("Brasserie", "Serveur (H/F)", "Lyon, France")).not.toBe(key("Brasserie", "Serveur (H/F)", "Marseille, France"));
-    expect(publicTownOf("88400 Biberach an der Riß, Baden Wuerttemberg")).toBe("biberach");
+    expect(publicTownOf("88400 Biberach an der Riß, Baden Wuerttemberg")).toBe("biberach an der riss");
+  });
+  it("keeps the whole town with accents folded (QA B round 2)", () => {
+    expect(publicTownOf("München, Bayern, Germany")).toBe("munchen");
+    expect(publicTownOf("40210 Düsseldorf, Nordrhein-Westfalen")).toBe("dusseldorf");
+    expect(publicTownOf("87773 Pleß")).toBe("pless");
+    const k = (town: string) => key("Manpower GmbH & Co. KG", "Staplerfahrer (m/w/d)", town);
+    expect(k("München, Bayern, Germany")).not.toBe(k("Mühldorf am Inn, Bayern, Germany"));
+    expect(k("Mülheim an der Ruhr, Nordrhein-Westfalen, Germany")).not.toBe(k("Münster, Nordrhein-Westfalen, Germany"));
+    expect(k("München, Bayern, Germany")).toBe(k("Munchen, Bayern, Germany"));
+  });
+  it("a state, region or country line is not a town", () => {
+    expect(publicTownOf("Schleswig-Holstein")).toBe("");
+    expect(publicTownOf("Schleswig-Holstein, Germany")).toBe("");
+    expect(publicTownOf("Västra Götalands län, Sverige")).toBe("");
+    expect(publicTownOf("DE (DEA2D)")).toBe("");
+    expect(publicTownOf("Germany")).toBe("");
   });
   it("cleans gender markers and the official occupation", () => {
     expect(publicTitle("Kunsthandwerker (m/w/d) (Kunsthandwerker/in)")).toBe("kunsthandwerker");

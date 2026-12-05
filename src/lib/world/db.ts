@@ -53,9 +53,21 @@ export const markWorldDown = (e?: unknown) => {
 export const worldEnabled = (env: NodeJS.ProcessEnv = process.env) =>
   Boolean(resolveWorldUrl(env)) && !(g0.worldDownUntil && Date.now() < g0.worldDownUntil);
 
-function worldUrl(raw = resolveWorldUrl()) {
-  if (!raw || /[?&]connection_limit=/.test(raw)) return raw;
-  return `${raw}${raw.includes("?") ? "&" : "?"}connection_limit=4&pool_timeout=20`;
+/**
+ * Pool settings for the site's world client. A page that waits for the world store must give up fast: waiting 20 s for one of
+ * 4 pool connections let slow filter pages pile up until the app held every connection Hostinger gives it and even static
+ * files stopped answering (2026-12-05). pool_timeout and connect_timeout are always forced; connection_limit keeps the value in
+ * WORLD_DATABASE_URL when there is one.
+ */
+export const WORLD_POOL = { connection_limit: "4", pool_timeout: "2", connect_timeout: "3" } as const;
+export function worldUrl(raw = resolveWorldUrl()) {
+  if (!raw) return raw;
+  const [base, query = ""] = raw.split("?", 2);
+  const params = new URLSearchParams(query);
+  if (!params.has("connection_limit")) params.set("connection_limit", WORLD_POOL.connection_limit);
+  params.set("pool_timeout", WORLD_POOL.pool_timeout);
+  params.set("connect_timeout", WORLD_POOL.connect_timeout);
+  return `${base}?${params.toString()}`;
 }
 
 const g = globalThis as unknown as { worldDb?: WorldClient };

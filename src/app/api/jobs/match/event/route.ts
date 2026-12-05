@@ -3,6 +3,7 @@ import { isBot } from "@/lib/page-hit";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { countMatchEvent, isMatchEvent } from "@/lib/job-match/events";
 import { jobMatchEnabled } from "@/lib/job-match/settings";
+import { sameSite } from "@/lib/job-match/request";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ const limiter = createRateLimiter({ limit: 30, windowMs: 60_000, globalLimit: 20
 export async function POST(req: Request) {
   const done = new Response(null, { status: 204 });
   try {
-    if (isBot(req.headers.get("user-agent")) || !(await jobMatchEnabled())) return done;
+    if (isBot(req.headers.get("user-agent")) || !sameSite(req.headers) || !(await jobMatchEnabled())) return done;
     const text = await req.text();
     if (text.length > 200) return done;
     const body = JSON.parse(text) as { ev?: unknown; l?: unknown };

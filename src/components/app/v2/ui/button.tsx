@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Slot, Tooltip as TooltipPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
+import { tokenMs } from "../hooks/flip";
 
 /**
  * Button v2 (PLANO_REDESIGN_UX_UI.md §4.5, APP-504). Styles live in app-v2.css (`.v2-btn*`): hover, pressed, focus,
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
  * - `variant="icon"` requires `aria-label` (enforced by the types).
  * - `feedback` (motion spec M12): "success" draws a check over the label, "error" shakes the button with a danger ring.
  *   Visual only — say the outcome in words too (toast, inline message). `onFeedbackEnd` fires when it finishes; use
- *   `useButtonFeedback()` to get a value that clears itself.
+ *   `useButtonFeedback()` to get a value that clears itself. With `asChild` success is ignored (clears at once); the error shake still plays.
  */
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "link" | "danger" | "icon";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -28,13 +29,38 @@ const FEEDBACK_END = new Set(["v2-btn-hold", "v2-btn-ring"]);
 /**
  * Feedback state for one button: `success()` / `error()` start it, the button clears it on its own when the
  * animation ends. Spread `bind` on the Button.
+ * `success(then)`: runs `then` once the check has been seen (when the feedback ends, or after `--v2-dur-success` and a
+ * margin if the animation never reports its end), e.g. closing the dialog the button lives in.
  */
 export function useButtonFeedback() {
   const [feedback, setFeedback] = React.useState<ButtonFeedback | null>(null);
-  const clear = React.useCallback(() => setFeedback(null), []);
+  const after = React.useRef<(() => void) | null>(null);
+  const timer = React.useRef(0);
+  const runAfter = React.useCallback(() => {
+    window.clearTimeout(timer.current);
+    const fn = after.current;
+    after.current = null;
+    fn?.();
+  }, []);
+  const clear = React.useCallback(() => {
+    setFeedback(null);
+    runAfter();
+  }, [runAfter]);
+  const success = React.useCallback(
+    (then?: () => void) => {
+      runAfter(); // a pending "then" from an earlier success runs now
+      setFeedback("success");
+      if (!then) return;
+      after.current = then;
+      const root = document.querySelector(".soji-app") ?? document.documentElement;
+      timer.current = window.setTimeout(clear, tokenMs(getComputedStyle(root).getPropertyValue("--v2-dur-success"), 900) * 1.5);
+    },
+    [clear, runAfter],
+  );
+  React.useEffect(() => () => window.clearTimeout(timer.current), []);
   return {
     feedback,
-    success: React.useCallback(() => setFeedback("success"), []),
+    success,
     error: React.useCallback(() => setFeedback("error"), []),
     clear,
     bind: { feedback, onFeedbackEnd: clear },
@@ -90,6 +116,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
     if (feedback && FEEDBACK_END.has(e.animationName)) onFeedbackEnd?.();
   };
   const showCheck = feedback === "success" && !loading && !asChild;
+  // With `asChild` the child owns its content, so there is no check to draw over a hidden label: success is a no-op
+  // (never `data-feedback="success"`, which would leave the label transparent for good) and clears at once. The error
+  // shake needs no label change, so it still plays.
+  const asChildSuccess = asChild && feedback === "success";
+  React.useEffect(() => {
+    if (asChildSuccess) onFeedbackEnd?.();
+  }, [asChildSuccess, onFeedbackEnd]);
 
   const describedBy = [rest["aria-describedby"], soft ? reasonId : null].filter(Boolean).join(" ") || undefined;
 
@@ -101,7 +134,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       data-slot="v2-button"
       data-variant={variant}
       data-force={force}
-      data-feedback={feedback && !loading ? feedback : undefined}
+      data-feedback={feedback && !loading && !asChildSuccess ? feedback : undefined}
       data-loading={loading ? "" : undefined}
       data-loading-label={labelled ? "" : undefined}
       aria-busy={loading || undefined}

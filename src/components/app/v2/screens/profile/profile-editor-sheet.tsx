@@ -5,7 +5,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Plus, Trash2 } from "lucide-react";
 import { AlertDialog } from "@/components/app/v2/ui/alert-dialog";
-import { Button } from "@/components/app/v2/ui/button";
+import { Button, useButtonFeedback } from "@/components/app/v2/ui/button";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import { Field, Input, Textarea } from "@/components/app/v2/ui/field";
 import { Section } from "@/components/app/v2/ui/section";
@@ -192,6 +192,7 @@ export function ProfileEditorSheet({
   const [d, setD] = React.useState(() => draftFrom(data));
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [pending, setPending] = React.useState(false);
+  const fb = useButtonFeedback();
   const [formError, setFormError] = React.useState<string | null>(null);
   const [asking, setAsking] = React.useState(false);
   const opener = React.useRef<HTMLElement | null>(null);
@@ -250,7 +251,10 @@ export function ProfileEditorSheet({
     if (pending || dirty.length === 0) return;
     const found: FieldErrors = Object.assign({}, ...dirty.map((s) => validateDraft(s, d, currentMonth)));
     setErrors(found);
-    if (focusFirst(found)) return;
+    if (focusFirst(found)) {
+      fb.error();
+      return;
+    }
     setPending(true);
     setFormError(null);
     const failed: EditorSection[] = [];
@@ -278,13 +282,14 @@ export function ProfileEditorSheet({
         failed.length ? e.saveFailed.replace("{sections}", failed.map((s) => pc.tabs[s]).join(", ")) : "",
       ].filter(Boolean);
       setFormError(parts.join(" "));
+      fb.error();
       focusFirst(serverErrors);
       router.refresh();
       return;
     }
     toast.success(e.saved);
-    onClose();
     router.refresh();
+    fb.success(onClose); // M12: the check draws on Guardar, then the sheet closes
   }
 
   function focusFirst(found: FieldErrors): boolean {
@@ -641,7 +646,7 @@ export function ProfileEditorSheet({
                 {formError}
               </p>
               {dirty.length > 0 && !formError && <p className="v2-meta">{e.kept}</p>}
-              <Button type="submit" form="pf-editor" size="lg" block loading={pending} disabledReason={dirty.length === 0 ? e.noChanges : undefined} reasonPlacement="tooltip">
+              <Button type="submit" form="pf-editor" size="lg" block loading={pending} disabledReason={dirty.length === 0 && !fb.feedback ? e.noChanges : undefined} reasonPlacement="tooltip" {...fb.bind}>
                 {e.save}
               </Button>
             </div>

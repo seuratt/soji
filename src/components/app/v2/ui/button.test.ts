@@ -105,6 +105,12 @@ describe("link button target size (APP-521 QA I2)", () => {
     expect(bad).not.toContain("v2-btn-check");
     const busy = html({ feedback: "success", loading: true });
     expect(busy).not.toContain("data-feedback");
+    // asChild: the child owns its content, so no data-feedback (the label would stay transparent for good).
+    const link = renderToStaticMarkup(h(Button as never, { asChild: true, feedback: "success" }, h("a", { href: "/x" }, "Abrir")));
+    expect(link).not.toContain("data-feedback");
+    expect(link).toContain(">Abrir</a>");
+    const linkErr = renderToStaticMarkup(h(Button as never, { asChild: true, feedback: "error" }, h("a", { href: "/x" }, "Abrir")));
+    expect(linkErr).toContain('data-feedback="error"');
     expect(busy).not.toContain("v2-btn-check");
   });
 

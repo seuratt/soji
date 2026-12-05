@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Field, Input, Textarea } from "@/components/app/v2/ui/field";
 import { Select } from "@/components/app/v2/ui/select";
 import { Segmented } from "@/components/app/v2/ui/segmented";
-import { Button } from "@/components/app/v2/ui/button";
+import { Button, useButtonFeedback } from "@/components/app/v2/ui/button";
 import { toast } from "@/components/app/v2/ui/toast";
 import { focusFirstInvalid } from "@/components/app/v2/ui/field";
 import { addEntry, entryNote, updateEntry, type EntryInput } from "@/app/actions/app-finance";
@@ -100,8 +100,12 @@ export function EntryDialog({
   const title = state.mode === "edit" ? f.titleEdit : state.mode === "copy" ? f.titleCopy : f.titleNew;
   const errorText = (code: string) => (c.errors as Record<string, string>)[code] ?? c.errors.generic;
 
+  // M12: the save button draws a check before the dialog closes, and shakes on an error.
+  const fb = useButtonFeedback();
+  const saved = React.useRef(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saved.current) return; // saved: the check is playing, the dialog is about to close
     const next: typeof errors = {};
     const value = parseMoneyInput(amount, locale);
     if (value == null || value <= 0) next.amount = f.amountInvalid;
@@ -114,6 +118,7 @@ export function EntryDialog({
     if (dateErr) next.date = errorText(dateErr);
     setErrors(next);
     if (Object.keys(next).length) {
+      fb.error();
       requestAnimationFrame(() => focusFirstInvalid(formRef.current));
       return;
     }
@@ -136,15 +141,18 @@ export function EntryDialog({
       const r = state.mode === "edit" ? await updateEntry(row!.id, input) : await addEntry(input);
       if (!r.ok) {
         setErrors(r.error.startsWith("date_") ? { date: errorText(r.error) } : { form: errorText(r.error) });
+        fb.error();
         return;
       }
+      saved.current = true;
       toast.success(state.mode === "edit" ? f.saved : f.created);
       // APP-535: a paid earning may reach the month's goal (the server decides and dedupes).
       if (input.kind === "INCOME" && input.status === "PAID") notifyMoneySaved();
       onSaved(date);
-      onClose();
+      fb.success(onClose);
     } catch {
       setErrors({ form: c.undoNetwork });
+      fb.error();
     } finally {
       setPending(false);
     }
@@ -235,7 +243,7 @@ export function EntryDialog({
             </p>
           )}
           <DialogFooter>
-            <Button type="submit" size="lg" block loading={pending}>
+            <Button type="submit" size="lg" block loading={pending} {...fb.bind}>
               {f.save}
             </Button>
             <Button type="button" variant="ghost" block disabled={pending} onClick={onClose}>

@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { worldJobGeo, worldJobPostingPlace } from "./job-geo";
+import { hiddenCountry, visibleCountries } from "./guard";
+import { codesScope, visitorVerdict } from "@/lib/job-extras/apply-scope";
+
+const names = (codes: string[]) => codes.map((c) => `name:${c}`);
+const place = (location: string, country: string, countries: string[], workMode = "onsite") => {
+  const job = { location, country, countries, workMode };
+  return worldJobPostingPlace(job, worldJobGeo(job), names);
+};
+
+describe("JobPosting location (AUDITORIA_LOCALIZACAO P0.7)", () => {
+  it("Phoenix stored as AZ goes to Google as the US, with state and town", () => {
+    expect(place("Phoenix, AZ", "AZ", ["AZ"])).toEqual({ jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Phoenix", addressRegion: "AZ", addressCountry: "US" } } });
+  });
+  it("Málaga stored as Curaçao goes as Spain", () => {
+    expect(place("Málaga, AN, Spain", "CW", ["CW", "ES"])).toMatchObject({ jobLocation: { address: { addressCountry: "ES", addressLocality: "Málaga" } } });
+  });
+  it("never dumps a multi-location line into the town", () => {
+    const p = place("VA; MD; Bowie, MD, USA; Fairfax, VA, USA", "VA", ["VA"]) as { jobLocation: { address: Record<string, string> } };
+    expect(p.jobLocation.address.addressLocality).toBe("Bowie");
+    expect(p.jobLocation.address.addressCountry).toBe("US");
+    const s = place("Store 02586 Sebastopol CA", "CA", ["CA"]) as { jobLocation: { address: Record<string, string> } };
+    expect(s.jobLocation.address).toMatchObject({ addressLocality: "Sebastopol", addressCountry: "US" });
+  });
+  it("a suspicious stored code the text does not back is left out", () => {
+    const p = place("Remote job", "VA", ["VA"]) as { jobLocation: { address: Record<string, string> } };
+    expect(p.jobLocation.address.addressCountry).toBeUndefined();
+  });
+  it("keeps good stored codes", () => {
+    expect(place("Berlin", "DE", ["DE"])).toMatchObject({ jobLocation: { address: { addressCountry: "DE", addressLocality: "Berlin" } } });
+  });
+  it("remote with unknown country is not declared Worldwide", () => {
+    expect(place("Remote", "", [], "remote")).toEqual({ jobLocationType: "TELECOMMUTE" });
+    expect(place("Remote - US", "US", ["US"], "remote")).toEqual({ jobLocationType: "TELECOMMUTE", applicantLocationRequirements: [{ "@type": "Country", name: "name:US" }] });
+    expect(place("Worldwide", "", ["worldwide"], "remote")).toMatchObject({ applicantLocationRequirements: [{ name: "Worldwide" }] });
+  });
+});
+
+describe("Can you apply from your country? (P0.5)", () => {
+  it("a US visitor gets yes on a remote Built In role stored as VA", () => {
+    const geo = worldJobGeo({ location: "VA; MD; Bowie, MD, USA; Fairfax, VA, USA", country: "VA", countries: ["VA"], workMode: "remote" });
+    expect(visitorVerdict(codesScope(geo.codes), "US")).toBe("yes");
+    expect(visitorVerdict(codesScope(geo.codes), "VA")).toBe("no");
+  });
+});
+
+describe("guard (P0.8)", () => {
+  it("hides impossible codes and implausible small-country counts", () => {
+    expect(hiddenCountry("VA")).toBe(true);
+    expect(hiddenCountry("NC", 7010)).toBe(true);
+    expect(hiddenCountry("DE", 1_000_000)).toBe(false);
+    expect(hiddenCountry("LI", 50)).toBe(false);
+    expect(hiddenCountry("LI", 5000)).toBe(true);
+    expect(hiddenCountry("FM", 30, { visa: true })).toBe(true);
+    expect(hiddenCountry("VA", 1, { env: "off" })).toBe(false);
+    expect(visibleCountries([{ code: "US", n: 9 }, { code: "VA", n: 7675 }, { code: "MT", n: 7342 }]).map((x) => x.code)).toEqual(["US", "MT"]);
+  });
+});

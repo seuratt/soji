@@ -1,4 +1,5 @@
 import { storedCodesOf } from "@/lib/location";
+import { worldJobGeo } from "@/lib/geo/job-geo";
 import { prisma } from "@/lib/prisma";
 import { publicJobWhere } from "@/lib/jobs";
 import { classifyTitle } from "@/lib/job-taxonomy";
@@ -102,10 +103,11 @@ export async function jobFit(section: JobSection, slug: string, locale: string, 
     aiFields = AREA_TO_FIELDS[row.area as TechArea] ?? [];
   } else {
     if (!worldEnabled()) return null;
-    const row = await wdb().worldJob.findUnique({ where: { slug }, select: { countries: true, area: true, closedAt: true, workMode: true } });
+    const row = await wdb().worldJob.findUnique({ where: { slug }, select: { countries: true, country: true, location: true, area: true, closedAt: true, workMode: true } });
     if (!row || row.closedAt) return null;
     // Hybrid/on-site: the country is where the office is, not an eligibility list, so no yes/no (similar roles there still help).
-    scope = row.workMode === "remote" ? codesScope(row.countries) : ({ kind: "unknown" } as const);
+    // Remote: countries read again from the location text until the stored codes are repaired ("VA; MD; Bowie" is the US).
+    scope = row.workMode === "remote" ? codesScope(worldJobGeo(row).codes) : ({ kind: "unknown" } as const);
     areas = [row.area];
     aiFields = AREA_TO_FIELDS[row.area as TechArea] ?? [];
   }

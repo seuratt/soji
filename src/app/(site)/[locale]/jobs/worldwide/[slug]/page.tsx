@@ -13,7 +13,7 @@ import { getWorldJob } from "@/lib/world/queries";
 import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
 import { countryList, countryNames, descriptionHtml, MIN_INDEX_WORDS } from "@/lib/tech-jobs/queries";
 import { inCountries } from "@/lib/country-phrases";
-import { canonicalCode } from "@/lib/location";
+import { worldJobGeo, worldJobPostingPlace } from "@/lib/geo/job-geo";
 import { toBlocks } from "@/lib/tech-jobs/text";
 import { roleMetaDescription } from "@/lib/job-meta";
 import { variantList } from "@/lib/tech-jobs/clones";
@@ -85,7 +85,9 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
     );
   }
 
-  const codes = countryList(job.countries);
+  // Countries read again from the location text until the stored codes are repaired ("Phoenix, AZ" is the US, not Azerbaijan).
+  const geo = worldJobGeo(job);
+  const codes = countryList(geo.codes);
   const worldwide = codes.includes("worldwide");
   const names = countryNames(codes, locale);
   const shown = names.length > 8 ? `${names.slice(0, 8).join(", ")} ${c.andMore(names.length - 8)}` : names.join(", ");
@@ -110,7 +112,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
   // Where an on-site/hybrid job is: every country it names (London + New York → UK and US), in each language's own "in X"
   // wording when it has one ("in the US", "nos Estados Unidos", "aux États-Unis"), otherwise as a plain list (QA D2 F-2).
   // The stored first country may still be an old code ("FX"); read it as the current one (QA FINAL_2 F-1).
-  const mainCountry = job.country ? canonicalCode(job.country) : "";
+  const mainCountry = geo.country;
   const officeCodes = job.workMode === "remote" ? [] : [...new Set(codes.filter((x) => /^[A-Z]{2}$/.test(x)).concat(mainCountry && codes.length === 0 ? [mainCountry] : []))];
   const officeIn = officeCodes.length ? inCountries(officeCodes, locale) : null;
   const officeLine = officeCodes.length ? (officeIn ? tx("jobIn", { where: officeIn }) : tx("jobInList", { countries: countryNames(officeCodes, locale).join(", ") })) : null;
@@ -126,10 +128,8 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
     datePosted: (job.postedAt ?? job.firstSeenAt).toISOString(),
     validThrough: jobValidThrough(null),
     hiringOrganization: { "@type": "Organization", name: job.company },
-    // Hybrid and on-site roles: the workplace address (city and country) is what Google needs.
-    ...(job.workMode === "remote"
-      ? { jobLocationType: "TELECOMMUTE", applicantLocationRequirements: (worldwide || names.length === 0 ? ["Worldwide"] : names).map((name) => ({ "@type": "Country", name })) }
-      : { jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location.split(/[,·+]/)[0].trim(), ...(mainCountry && { addressCountry: mainCountry }) } } }),
+    // Remote: the accepted countries, none when unknown; hybrid/on-site: clean town, state and country (lib/geo/job-geo.ts).
+    ...worldJobPostingPlace(job, geo, (list) => countryNames(list, locale)),
   };
 
   return (

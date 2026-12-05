@@ -31,10 +31,10 @@ export type MatchCopy = {
   reasons: Record<Reason["k"], string>;
   gaps: Record<Gap["k"], string>;
   /**
-   * The SOJI Pro line. `count` only with a real count above 0; `open` (no claim that matching jobs exist) when the count is 0 or
+   * The SOJI Pro line. `count` only with a real count above 0 (`countOne`: the singular, picked with Intl.PluralRules); `open` (no claim that matching jobs exist) when the count is 0 or
    * unavailable. `…Short`: for a role the visitor cannot apply to (blocked / 35% or less): no "apply to this job" invitation.
    */
-  more: { count: string; countShort: string; open: string; openShort: string };
+  more: { count: string; countShort: string; countOne: string; countOneShort: string; open: string; openShort: string };
   ctaOpen: string;
   ctaSeat: string;
   trialNote: string;
@@ -88,6 +88,8 @@ const en: MatchCopy = {
   more: {
     count: "There are {n} more jobs that match you. See them in SOJI Pro and apply to this job with a CV tailored to it.",
     countShort: "There are {n} more jobs that match you. See them in SOJI Pro.",
+    countOne: "There is {n} more job that matches you. See it in SOJI Pro and apply to this job with a CV tailored to it.",
+    countOneShort: "There is {n} more job that matches you. See it in SOJI Pro.",
     open: "See which jobs fit you in SOJI Pro and apply to this job with a CV tailored to it.",
     openShort: "See which jobs fit you in SOJI Pro.",
   },
@@ -150,6 +152,8 @@ const pt: MatchCopy = {
   more: {
     count: "Existem mais {n} vagas compatíveis contigo. Vê-as no SOJI Pro e candidata-te a esta vaga com um CV adaptado a ela.",
     countShort: "Existem mais {n} vagas compatíveis contigo. Vê-as no SOJI Pro.",
+    countOne: "Existe mais {n} vaga compatível contigo. Vê-a no SOJI Pro e candidata-te a esta vaga com um CV adaptado a ela.",
+    countOneShort: "Existe mais {n} vaga compatível contigo. Vê-a no SOJI Pro.",
     open: "Vê no SOJI Pro que vagas encaixam contigo e candidata-te a esta vaga com um CV adaptado a ela.",
     openShort: "Vê no SOJI Pro que vagas encaixam contigo.",
   },
@@ -212,6 +216,8 @@ const es: MatchCopy = {
   more: {
     count: "Hay {n} ofertas más compatibles contigo. Míralas en SOJI Pro y postúlate a esta oferta con un CV adaptado a ella.",
     countShort: "Hay {n} ofertas más compatibles contigo. Míralas en SOJI Pro.",
+    countOne: "Hay {n} oferta más compatible contigo. Mírala en SOJI Pro y postúlate a esta oferta con un CV adaptado a ella.",
+    countOneShort: "Hay {n} oferta más compatible contigo. Mírala en SOJI Pro.",
     open: "Mira en SOJI Pro qué ofertas encajan contigo y postúlate a esta oferta con un CV adaptado a ella.",
     openShort: "Mira en SOJI Pro qué ofertas encajan contigo.",
   },
@@ -274,6 +280,8 @@ const fr: MatchCopy = {
   more: {
     count: "Il y a {n} autres offres qui vous correspondent. Consultez-les dans SOJI Pro et postulez à cette offre avec un CV adapté à celle-ci.",
     countShort: "Il y a {n} autres offres qui vous correspondent. Consultez-les dans SOJI Pro.",
+    countOne: "Il y a {n} autre offre qui vous correspond. Consultez-la dans SOJI Pro et postulez à cette offre avec un CV adapté à celle-ci.",
+    countOneShort: "Il y a {n} autre offre qui vous correspond. Consultez-la dans SOJI Pro.",
     open: "Découvrez dans SOJI Pro quelles offres vous correspondent, et postulez à cette offre avec un CV adapté à celle-ci.",
     openShort: "Découvrez dans SOJI Pro quelles offres vous correspondent.",
   },
@@ -336,6 +344,8 @@ const de: MatchCopy = {
   more: {
     count: "Es gibt {n} weitere Stellen, die zu Ihnen passen. Sehen Sie sie sich in SOJI Pro an und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
     countShort: "Es gibt {n} weitere Stellen, die zu Ihnen passen. Sehen Sie sie sich in SOJI Pro an.",
+    countOne: "Es gibt {n} weitere Stelle, die zu Ihnen passt. Sehen Sie sie sich in SOJI Pro an und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
+    countOneShort: "Es gibt {n} weitere Stelle, die zu Ihnen passt. Sehen Sie sie sich in SOJI Pro an.",
     open: "Sehen Sie in SOJI Pro, welche Stellen zu Ihnen passen, und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
     openShort: "Sehen Sie in SOJI Pro, welche Stellen zu Ihnen passen.",
   },
@@ -398,6 +408,8 @@ const it: MatchCopy = {
   more: {
     count: "Ci sono altre {n} offerte compatibili con te. Vedile in SOJI Pro e candidati a questa offerta con un CV adattato apposta.",
     countShort: "Ci sono altre {n} offerte compatibili con te. Vedile in SOJI Pro.",
+    countOne: "C’è un’altra offerta compatibile con te. Vedila in SOJI Pro e candidati a questa offerta con un CV adattato apposta.",
+    countOneShort: "C’è un’altra offerta compatibile con te. Vedila in SOJI Pro.",
     open: "Scopri in SOJI Pro quali offerte sono adatte a te e candidati a questa offerta con un CV adattato apposta.",
     openShort: "Scopri in SOJI Pro quali offerte sono adatte a te.",
   },
@@ -460,6 +472,8 @@ const hi: MatchCopy = {
   more: {
     count: "आपसे मेल खाने वाली {n} और नौकरियाँ हैं। उन्हें SOJI Pro में देखें और इस नौकरी के लिए खास तौर पर तैयार किए गए CV के साथ आवेदन करें।",
     countShort: "आपसे मेल खाने वाली {n} और नौकरियाँ हैं। उन्हें SOJI Pro में देखें।",
+    countOne: "आपसे मेल खाने वाली {n} और नौकरी है। उसे SOJI Pro में देखें और इस नौकरी के लिए खास तौर पर तैयार किए गए CV के साथ आवेदन करें।",
+    countOneShort: "आपसे मेल खाने वाली {n} और नौकरी है। उसे SOJI Pro में देखें।",
     open: "SOJI Pro में देखें कि कौन-सी नौकरियाँ आपके लिए सही हैं और इस नौकरी के लिए खास तौर पर तैयार किए गए CV के साथ आवेदन करें।",
     openShort: "SOJI Pro में देखें कि कौन-सी नौकरियाँ आपके लिए सही हैं।",
   },

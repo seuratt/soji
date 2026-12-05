@@ -8,7 +8,18 @@ export const fillMatch = (s: string, v: Record<string, string | number>) => s.re
  * no count (timeout): a line that does not say matching jobs exist. `blocked` (a role the visitor cannot apply to, or 35% or
  * less): the short form, without the invitation to apply to this job.
  */
-export function moreLine(c: Pick<MatchCopy, "more">, more: { n: number; capped: boolean } | null, blocked = false): string {
+export function moreLine(c: Pick<MatchCopy, "more">, more: { n: number; capped: boolean } | null, blocked = false, locale = "en"): string {
   if (!more || more.n <= 0) return blocked ? c.more.openShort : c.more.open;
-  return fillMatch(blocked ? c.more.countShort : c.more.count, { n: more.capped ? `${more.n}+` : more.n });
+  const one = !more.capped && pluralOne(more.n, locale);
+  const template = one ? (blocked ? c.more.countOneShort : c.more.countOne) : blocked ? c.more.countShort : c.more.count;
+  return fillMatch(template, { n: more.capped ? `${more.n}+` : more.n });
+}
+
+/** Singular or plural for a count, by the language's own rule ("50+" is always plural). */
+function pluralOne(n: number, locale: string): boolean {
+  try {
+    return new Intl.PluralRules(locale === "pt" ? "pt-PT" : locale).select(n) === "one";
+  } catch {
+    return n === 1;
+  }
 }

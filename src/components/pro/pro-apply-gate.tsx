@@ -185,7 +185,7 @@ function PopupMatch({ match, jobRef, locale, onOpen }: { match: MatchPopupProps;
     return (
       <div className="mt-4 rounded-xl border border-accent/40 bg-accent-soft/40 p-3">
         <p className="text-sm font-semibold text-text tabular-nums">{fillMatch(match.copy.popup.result, { percent: result.percent })}</p>
-        <p className="mt-1 text-sm leading-relaxed text-text/85">{moreLine(match.copy, result.more, result.blocked)}</p>
+        <p className="mt-1 text-sm leading-relaxed text-text/85">{moreLine(match.copy, result.more, result.blocked, locale)}</p>
       </div>
     );
   }

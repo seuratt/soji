@@ -236,7 +236,7 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
           </div>
 
           <div className="mt-5 rounded-xl border border-accent/40 bg-surface/60 p-4">
-            <p className="text-sm font-medium leading-relaxed text-text">{moreLine(c, state.r.more, state.r.blocked)}</p>
+            <p className="text-sm font-medium leading-relaxed text-text">{moreLine(c, state.r.more, state.r.blocked, locale)}</p>
             {gate?.mode === "open" ? (
               <>{/* The free week with 1 tailored CV: Pedro's rule, never more. */}
                 <a href={applyRegisterHref(locale, jobRef)} onClick={proCta} className="mt-3 block w-full rounded-full bg-accent-button px-5 py-3 text-center text-sm font-semibold text-white transition-colors hover:opacity-90">

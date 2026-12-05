@@ -15,7 +15,11 @@ describe("match copy", () => {
       expect(keysOf(c).sort()).toEqual(keysOf(en).sort());
       for (const k of keysOf(en)) {
         const get = (o: unknown) => k.split(".").reduce((x: unknown, p) => (x as Record<string, unknown>)[p], o) as string;
-        expect((get(c).match(/\{\w+\}/g) ?? []).sort(), `${l}:${k}`).toEqual((get(en).match(/\{\w+\}/g) ?? []).sort());
+        const found: string[] = (get(c).match(/\{\w+\}/g) ?? []).sort();
+        const expected: string[] = (get(en).match(/\{\w+\}/g) ?? []).sort();
+        // The singular may spell the number out ("un’altra offerta"), so {n} is optional there; nothing else may be added.
+        if (k.startsWith("more.countOne")) expect(found.every((x) => expected.includes(x)), `${l}:${k}`).toBe(true);
+        else expect(found, `${l}:${k}`).toEqual(expected);
       }
     }
   });
@@ -67,5 +71,41 @@ describe("match copy", () => {
 
   it("fills placeholders and leaves unknown ones", () => {
     expect(fillMatch("{percent}% · {x}", { percent: 72 })).toBe("72% · {x}");
+  });
+});
+
+describe("moreLine plurals", () => {
+  const LOCALES = ["en", "pt", "es", "fr", "de", "it", "hi"];
+  it("1: the singular in every language", () => {
+    expect(moreLine(matchCopy("en"), { n: 1, capped: false }, false, "en")).toBe("There is 1 more job that matches you. See it in SOJI Pro and apply to this job with a CV tailored to it.");
+    expect(moreLine(matchCopy("en"), { n: 1, capped: false }, true, "en")).toBe("There is 1 more job that matches you. See it in SOJI Pro.");
+    expect(moreLine(matchCopy("pt"), { n: 1, capped: false }, false, "pt")).toBe("Existe mais 1 vaga compatível contigo. Vê-a no SOJI Pro e candidata-te a esta vaga com um CV adaptado a ela.");
+    for (const l of LOCALES) {
+      const c = matchCopy(l);
+      for (const blocked of [false, true]) {
+        expect(moreLine(c, { n: 1, capped: false }, blocked, l), l).toBe(fillMatch(blocked ? c.more.countOneShort : c.more.countOne, { n: 1 }));
+        expect(c.more.countOne, l).not.toBe(c.more.count);
+      }
+    }
+  });
+  it("2 and 50+: the plural in every language", () => {
+    for (const l of LOCALES) {
+      const c = matchCopy(l);
+      for (const blocked of [false, true]) {
+        const plural = blocked ? c.more.countShort : c.more.count;
+        expect(moreLine(c, { n: 2, capped: false }, blocked, l), l).toBe(fillMatch(plural, { n: 2 }));
+        expect(moreLine(c, { n: 50, capped: true }, blocked, l), l).toBe(fillMatch(plural, { n: "50+" }));
+      }
+    }
+    expect(moreLine(matchCopy("en"), { n: 2, capped: false }, false, "en")).toMatch(/^There are 2 more jobs/);
+    expect(moreLine(matchCopy("de"), { n: 50, capped: true }, true, "de")).toMatch(/^Es gibt 50\+ weitere Stellen/);
+  });
+  it("singular forms keep the same register and shape as the reviewed plurals", () => {
+    for (const l of LOCALES) {
+      const c = matchCopy(l);
+      expect(c.more.countOne.includes("SOJI Pro"), l).toBe(true);
+      expect(c.more.countOneShort.length, l).toBeLessThan(c.more.countOne.length);
+    }
+    expect(matchCopy("de").more.countOne).toMatch(/Ihnen/);
   });
 });

@@ -7,9 +7,21 @@ Cartão "A tua compatibilidade com esta vaga" nas fichas de vaga (SOJI, Tech & S
 - Liga/desliga em `/admin/app#job-match` (auditado). As páginas leem o interruptor no máximo 1× por minuto por processo.
 - Desligado: as páginas ficam exatamente como antes, `/api/jobs/match` responde 404.
 
-## Antes de ligar em produção
-- **Chave por visitante do limite de pedidos.** `/api/jobs/match` limita 10 verificações/min por visitante (4/min com ficheiro) e tem tetos globais (60/min; 20/min com ficheiro). A chave por visitante vem de `trustedClientIp` (`src/lib/client-ip.ts`): sem `CLIENT_IP_HEADER` nem `TRUSTED_PROXY_HOPS`, usa o primeiro valor de `X-Forwarded-For`, que o cliente pode inventar. Os tetos globais protegem o servidor na mesma, mas um abusador pode gastá-los e bloquear os outros. Confirmar a cadeia real com `/api/admin/ip-check` e definir uma das duas variáveis no hPanel. **Não alterado neste branch.**
-- Pedidos de outro site (Origin / Sec-Fetch-Site) são recusados (403).
+## Antes de ligar em produção (obrigatório)
+1. **Definir o IP real do visitante.** Os limites por visitante de `/api/jobs/match` (30 pedidos/min de qualquer tipo, 10 verificações/min, 4/min com ficheiro) usam `trustedClientIp` (`src/lib/client-ip.ts`). Sem `CLIENT_IP_HEADER` nem `TRUSTED_PROXY_HOPS`, a chave é o primeiro valor de `X-Forwarded-For`, que o cliente pode inventar, e um abusador pode gastar os tetos globais (60 verificações/min; 20/min com ficheiro). Confirmar a cadeia real com `/api/admin/ip-check` e definir **uma** das duas variáveis no hPanel. **Não ligar o interruptor antes disto. Não alterado neste branch.**
+2. Fazer o deploy com o interruptor desligado.
+
+## Depois do deploy (verificação)
+1. Ligar `job_match_card` em `/admin/app#job-match`.
+2. Fazer **uma verificação real** numa ficha de vaga em produção (browser normal, CV colado): tem de aparecer a percentagem. Um 403 em todas as verificações indica que o guarda de mesmo site não reconhece o domínio (ver abaixo); um 429 imediato indica a chave de IP mal definida.
+3. Em `/api/admin/ip-check`, confirmar que o IP mostrado é o do próprio visitante e muda entre redes.
+4. Se algo falhar: desligar o interruptor (as páginas voltam a ficar como antes).
+
+## Proteções do pedido (ordem, das mais baratas às mais caras)
+- Só páginas deste site num browser são servidas: `Sec-Fetch-Site: same-origin`, ou (browsers antigos) `Origin` igual a um domínio do site. A lista inclui sempre o URL canónico (`SITE_URL` em `src/lib/site.ts`), mais `NEXT_PUBLIC_SITE_URL`/`NEXTAUTH_URL` e `Host`/`X-Forwarded-Host`, por isso um proxy que reescreva o `Host` para um nome interno não bloqueia visitantes reais. Pedidos sem nenhum destes cabeçalhos (scripts) e de outros sites: 403.
+- Limite só por visitante (30/min, sem teto global) para todos os pedidos servidos, válidos ou não.
+- Texto curto e vaga inexistente respondem antes de gastar os tetos partilhados. Os tetos globais só contam verificações reais (vaga existe e texto do CV com tamanho mínimo); a leitura de ficheiro só conta para uma vaga que existe.
+- Código em `src/lib/job-match/handle.ts`, testes em `handle.test.ts` e `request.test.ts`.
 
 ## Aviso do build (unpdf)
 - `next build` avisa sobre `import.meta` vindo do `unpdf` em `api/jobs/match`. É o mesmo código que o CV Review já usa em produção (`src/lib/cv/extract.ts`, ações do CV Review). No `unpdf` o `import.meta.resolve(...)` está dentro de `try/catch` e só serve para apontar fontes e CMaps do `pdfjs-dist`; se falhar, a extração de texto continua (fontes não são precisas para ler texto). O arranque local do build standalone funcionou (QA).

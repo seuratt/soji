@@ -164,3 +164,27 @@ describe("switch", () => {
     expect(await getWorldGeoHubsOn({ NODE_ENV: "development", WORLD_GEO_HUBS: "on" } as unknown as NodeJS.ProcessEnv)).toBe(true);
   });
 });
+
+describe("hub page helpers (UX QA 2026-12-05)", () => {
+  it("merges copies of one role into one card with the number of other places", async () => {
+    const { mergeCopies } = await import("./geo-hubs");
+    const out = mergeCopies([
+      { id: "1", title: "Nurse", company: "Acme" }, { id: "2", title: "nurse ", company: "ACME" },
+      { id: "3", title: "Driver", company: "Acme" }, { id: "4", title: "Nurse", company: "Acme" },
+    ]);
+    expect(out.map((r) => [r.id, r.copies])).toEqual([["1", 2], ["3", 0]]);
+  });
+  it("related countries come from the same region, biggest first, only with a hub", async () => {
+    const { relatedCountryCodes } = await import("./geo-hubs");
+    const counts = [{ code: "ES", n: 900 }, { code: "PT", n: 5 }, { code: "SE", n: 50 }, { code: "NO", n: 70 }, { code: "DK", n: 0 }];
+    expect(relatedCountryCodes("PT", counts)).toEqual(["ES"]);
+    expect(relatedCountryCodes("FI", counts)).toEqual(["NO", "SE"]);
+    expect(relatedCountryCodes("XX", counts)).toEqual([]);
+  });
+  it("a city-state names itself once", async () => {
+    const { sameName } = await import("./geo-hub-paths");
+    expect(sameName("Singapura", "Singapura")).toBe(true);
+    expect(sameName("Luxemburgo", "Luxemburgo")).toBe(true);
+    expect(sameName("Lisboa", "Portugal")).toBe(false);
+  });
+});

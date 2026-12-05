@@ -5,6 +5,7 @@ import { countryName } from "./visa-copy";
 import { wdb, worldEnabled } from "./db";
 import { readSnapshot, type WorldFacets } from "./queries";
 import { worldJobGeo } from "@/lib/geo/job-geo";
+import { REGIONS } from "@/lib/geo/parse-location";
 import { NAV_SEARCHED_KEY } from "./nav-searched";
 import { buildWorldNav, countryHubPath, GEO_HUB_LIMIT, hubCountries, searchedCountries, type CountryCount, type WorldCitySummary, type WorldNavData, worldCityHubPath } from "./geo-hub-paths";
 
@@ -44,6 +45,37 @@ export const snapshotCityCounts = () => readSnapshot<Record<string, WorldCitySum
 
 const card = { id: true, slug: true, techSlug: true, title: true, company: true, location: true, workMode: true, summary: true, lastSeenAt: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, visa: true } as const;
 
+/**
+ * Copies of one role (same title and employer, other places) shown as one card: the newest stays, `copies` counts the others
+ * ("+3 locations"). UX QA 2026-12-05.
+ */
+export function mergeCopies<T extends { title: string; company: string }>(rows: T[]): (T & { copies: number })[] {
+  const key = (r: T) => `${r.company.trim().toLowerCase()}|${r.title.trim().toLowerCase()}`;
+  const out = new Map<string, T & { copies: number }>();
+  for (const r of rows) {
+    const k = key(r);
+    const seen = out.get(k);
+    if (seen) seen.copies++;
+    else out.set(k, { ...r, copies: 0 });
+  }
+  return [...out.values()];
+}
+
+/** Regions used to suggest related countries on a thin hub, most specific first. */
+const RELATED_REGIONS = ["nordics", "dach", "benelux", "iberia", "british isles", "western europe", "eastern europe", "southern europe", "central america", "south america", "latin america", "north america", "middle east", "africa", "asia", "oceania"];
+
+/** Up to `n` other countries of the same region that have a hub (biggest first): links for a thin hub. */
+export function relatedCountryCodes(code: string, counts: CountryCount[], n = 4): string[] {
+  const has = new Map(counts.map((c) => [c.code, c.n]));
+  for (const r of RELATED_REGIONS) {
+    const list = REGIONS[r];
+    if (!list?.includes(code)) continue;
+    const others = list.filter((c) => c !== code && (has.get(c) ?? 0) > 0).sort((a, b) => (has.get(b) ?? 0) - (has.get(a) ?? 0));
+    if (others.length) return others.slice(0, n);
+  }
+  return [];
+}
+
 /** One country hub: total from the snapshot, newest roles by the (closedAt, country, postedAt, firstSeenAt) index. */
 export async function countryHub(code: string) {
   const n = (await snapshotCountryCounts()).find((c) => c.code === code)?.n ?? 0;
@@ -55,7 +87,7 @@ export async function countryHub(code: string) {
     take: GEO_HUB_LIMIT * 2,
   });
   // Per role, the location text decides (guard.ts): a "Phoenix, AZ" row stored as Azerbaijan is not listed on its hub.
-  const jobs = rows.filter((r) => { const g = worldJobGeo(r); return !g.fixed || g.codes.includes(code); }).slice(0, GEO_HUB_LIMIT);
+  const jobs = mergeCopies(rows.filter((r) => { const g = worldJobGeo(r); return !g.fixed || g.codes.includes(code); })).slice(0, GEO_HUB_LIMIT);
   const lastSeen = jobs.reduce((m, j) => Math.max(m, j.lastSeenAt.getTime()), 0);
   return { n, jobs, checked: lastSeen ? new Date(lastSeen) : null };
 }
@@ -65,10 +97,11 @@ export async function worldCityHub(slug: string) {
   const city = cityBySlug(slug);
   const sum = city ? (await snapshotCityCounts())[city.slug] : undefined;
   if (!city || !sum?.n) return null;
-  const ids = sum.ids.slice(0, GEO_HUB_LIMIT);
-  const rows = ids.length ? await wdb().worldJob.findMany({ where: { id: { in: ids }, closedAt: null }, select: card }) : [];
+  const ids = sum.ids.slice(0, GEO_HUB_LIMIT * 2);
+  const found = ids.length ? await wdb().worldJob.findMany({ where: { id: { in: ids }, closedAt: null }, select: card }) : [];
   const order = new Map(ids.map((id, i) => [id, i]));
-  rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  found.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  const rows = mergeCopies(found).slice(0, GEO_HUB_LIMIT);
   const lastSeen = rows.reduce((m, j) => Math.max(m, j.lastSeenAt.getTime()), 0);
   return { city, n: sum.n, jobs: rows, checked: lastSeen ? new Date(lastSeen) : null };
 }

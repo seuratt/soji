@@ -6,15 +6,17 @@ import { JobCard } from "@/components/job-card";
 import { Link } from "@/i18n/navigation";
 import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
-import { cityHubPath, cityName } from "@/lib/tech-jobs/cities";
+import { CITIES, cityHubPath, cityName } from "@/lib/tech-jobs/cities";
+import { COUNTRY_FACETS } from "@/lib/job-facets";
+import { getCountryCollection } from "@/lib/facet-collections";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { WORLD_LIST, worldListPath } from "@/lib/world/copy";
 import { formatWorldSalary } from "@/lib/world/filter-copy";
 import { countryName } from "@/lib/world/visa-copy";
 import { geoHubCopy } from "@/lib/world/geo-hub-copy";
-import { getWorldGeoHubsOn, snapshotCountryCounts, worldCityHub } from "@/lib/world/geo-hubs";
-import { CITIES_INDEX, countryHubPath, geoHubIndexable, GEO_HUB_INDEXED, worldCityHubPath } from "@/lib/world/geo-hub-paths";
+import { getWorldGeoHubsOn, snapshotCityCounts, snapshotCountryCounts, worldCityHub } from "@/lib/world/geo-hubs";
+import { CITIES_INDEX, countryHubPath, geoHubIndexable, GEO_HUB_INDEXED, sameName, worldCityHubPath } from "@/lib/world/geo-hub-paths";
 
 // Built on first request, then kept 10 minutes (ISR).
 export const revalidate = 600;
@@ -35,6 +37,10 @@ async function load(slug: string) {
     throw e;
   }
 }
+
+/** "Singapura, Singapura" / "Singapour (Singapour)": a city-state names itself once. */
+const cityStateOnce = (text: string, name: string, country: string) =>
+  sameName(name, country) ? text.replace(`${name}, ${country}`, name).replace(`${name} (${country})`, name) : text;
 
 const fmt = (n: number, locale: string) => n.toLocaleString(locale === "pt" ? "pt-PT" : locale);
 
@@ -81,7 +87,15 @@ export default async function WorldCityHubPage({ params }: { params: Params }) {
     company: j.company, location: j.location, remote: j.workMode === "remote",
     salaryMin: null, salaryMax: null, salaryCurrency: "USD", salaryText: formatWorldSalary(j.salaryMin, j.salaryMax, j.salaryCurrency, j.salaryPeriod, locale),
     title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
+    badge: j.copies ? g.moreLocations(j.copies) : undefined,
   });
+  const listHref = `${worldListPath(locale)}?loc=${encodeURIComponent(city.match[0])}`;
+  // A thin hub points to other cities of the country and the AI projects page of the country (when it has roles).
+  const thin = !geoHubIndexable(hub.n) || hub.jobs.length < 6;
+  const sums = thin ? await snapshotCityCounts() : {};
+  const otherCities = thin ? CITIES.filter((c) => c.country === city.country && c.slug !== city.slug && (sums[c.slug]?.n ?? 0) > 0).slice(0, 4) : [];
+  const aiFacet = thin ? COUNTRY_FACETS.find((f) => f.iso === city.country) : undefined;
+  const ai = aiFacet && (await getCountryCollection(aiFacet.slug, locale).catch(() => null)) ? aiFacet : undefined;
   const crumbs = breadcrumbJsonLd([
     { name: g.section, url: localizedUrl(locale, WORLD_LIST.slice(1)) },
     { name: g.cities, url: localizedUrl(locale, CITIES_INDEX.slice(1)) },
@@ -97,20 +111,32 @@ export default async function WorldCityHubPage({ params }: { params: Params }) {
         <span aria-hidden className="mx-2 opacity-50">/</span>
         <span>{name}</span>
       </nav>
-      <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{title}</h1>
-      <p className="mt-4 max-w-2xl rounded-2xl border border-surface-border bg-surface p-5 text-text">
-        {g.cityAnswer(fmt(hub.n, locale), name, country, hub.checked ? formatDate(hub.checked, locale) : null)}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold text-text sm:text-4xl">{title}</h1>
+        <a href={listHref} className="inline-flex min-h-11 items-center rounded-full bg-accent-button px-5 text-sm font-semibold text-white hover:opacity-90">{g.seeAll(fmt(hub.n, locale))} →</a>
+      </div>
+      <p className="mt-4 line-clamp-3 max-w-2xl rounded-2xl border border-surface-border bg-surface p-4 text-text sm:line-clamp-none sm:p-5">
+        {cityStateOnce(g.cityAnswer(fmt(hub.n, locale), name, country, hub.checked ? formatDate(hub.checked, locale) : null), name, country)}
       </p>
       <ul className="mt-6 flex flex-wrap gap-2 text-sm">
-        {countryHub && <li><Link href={countryHubPath(city.country)} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{g.countryTitle(city.country, country)}</Link></li>}
-        {techOpen && <li><Link href={cityHubPath(city.slug)} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{g.tech(name)}</Link></li>}
+        {countryHub && <li><Link href={countryHubPath(city.country)} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-text-muted hover:text-text">{g.countryTitle(city.country, country)}</Link></li>}
+        {techOpen && <li><Link href={cityHubPath(city.slug)} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-text-muted hover:text-text">{g.tech(name)}</Link></li>}
       </ul>
       <h2 className="mt-12 text-xl font-semibold text-text">{g.newest}</h2>
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {hub.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}
       </div>
       {hub.n > hub.jobs.length && (
-        <p className="mt-8"><a href={`${worldListPath(locale)}?loc=${encodeURIComponent(city.match[0])}`} className="font-semibold text-accent-strong hover:underline">{g.seeAll(fmt(hub.n, locale))} →</a></p>
+        <p className="mt-8"><a href={listHref} className="font-semibold text-accent-strong hover:underline">{g.seeAll(fmt(hub.n, locale))} →</a></p>
+      )}
+      {thin && (ai || otherCities.length > 0) && (
+        <section className="mt-12">
+          <h2 className="text-lg font-semibold text-text">{g.moreWays}</h2>
+          <ul className="mt-3 flex flex-wrap gap-2 text-sm">
+            {otherCities.map((c) => <li key={c.slug}><Link href={worldCityHubPath(c.slug)} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-text-muted hover:text-text">{g.cityTitle(cityName(c, locale))}</Link></li>)}
+            {ai && <li><Link href={`/jobs/country/${ai.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-text-muted hover:text-text">{g.ai(city.country)}</Link></li>}
+          </ul>
+        </section>
       )}
     </Container>
   );

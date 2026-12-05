@@ -16,7 +16,7 @@ import { worldVisaCountries } from "@/lib/world/queries";
 import { COUNTRY_FACETS } from "@/lib/job-facets";
 import { getCountryCollection } from "@/lib/facet-collections";
 import { geoHubCopy } from "@/lib/world/geo-hub-copy";
-import { countryHub, getWorldGeoHubsOn, snapshotCityCounts } from "@/lib/world/geo-hubs";
+import { countryHub, getWorldGeoHubsOn, relatedCountryCodes, snapshotCityCounts, snapshotCountryCounts } from "@/lib/world/geo-hubs";
 import { COUNTRIES_INDEX, countryFromHubSlug, countryHubPath, geoHubIndexable, GEO_HUB_INDEXED, worldCityHubPath } from "@/lib/world/geo-hub-paths";
 
 // Built on first request, then kept 10 minutes (ISR).
@@ -91,7 +91,12 @@ export default async function CountryHubPage({ params }: { params: Params }) {
     company: j.company, location: j.location, remote: j.workMode === "remote",
     salaryMin: null, salaryMax: null, salaryCurrency: "USD", salaryText: formatWorldSalary(j.salaryMin, j.salaryMax, j.salaryCurrency, j.salaryPeriod, locale),
     title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
+    badge: j.copies ? g.moreLocations(j.copies) : undefined,
   });
+  const listHref = `${worldListPath(locale)}?country=${code}`;
+  // A thin hub (few roles) points to the next places to look: the AI projects page, the visa hub, related countries.
+  const thin = !geoHubIndexable(hub.n) || hub.jobs.length < 6;
+  const related = thin ? relatedCountryCodes(code, await snapshotCountryCounts()) : [];
   const crumbs = breadcrumbJsonLd([
     { name: g.section, url: localizedUrl(locale, WORLD_LIST.slice(1)) },
     { name: g.countries, url: localizedUrl(locale, COUNTRIES_INDEX.slice(1)) },
@@ -107,16 +112,20 @@ export default async function CountryHubPage({ params }: { params: Params }) {
         <span aria-hidden className="mx-2 opacity-50">/</span>
         <span>{name}</span>
       </nav>
-      <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{title}</h1>
-      <p className="mt-4 max-w-2xl rounded-2xl border border-surface-border bg-surface p-5 text-text">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold text-text sm:text-4xl">{title}</h1>
+        <a href={listHref} className="inline-flex min-h-11 items-center rounded-full bg-accent-button px-5 text-sm font-semibold text-white hover:opacity-90">{g.seeAll(fmt(hub.n, locale))} →</a>
+      </div>
+      {/* Three lines on phones so the roles start near the top; the whole answer from the small breakpoint up. */}
+      <p className="mt-4 line-clamp-3 max-w-2xl rounded-2xl border border-surface-border bg-surface p-4 text-text sm:line-clamp-none sm:p-5">
         {g.countryAnswer(fmt(hub.n, locale), code, hub.checked ? formatDate(hub.checked, locale) : null)}
       </p>
       {(visa || ai || cities.length > 0) && (
         <ul className="mt-6 flex flex-wrap gap-2 text-sm">
-          {visa && <li><Link href={visaHubPath(code)} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{g.visa(code)}</Link></li>}
-          {ai && <li><Link href={`/jobs/country/${ai.slug}`} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{g.ai(code)}</Link></li>}
+          {visa && <li><Link href={visaHubPath(code)} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-text-muted hover:text-text">{g.visa(code)}</Link></li>}
+          {ai && <li><Link href={`/jobs/country/${ai.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-text-muted hover:text-text">{g.ai(code)}</Link></li>}
           {cities.map((c) => (
-            <li key={c.slug}><Link href={worldCityHubPath(c.slug)} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{cityName(c, locale)}</Link></li>
+            <li key={c.slug}><Link href={worldCityHubPath(c.slug)} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-text-muted hover:text-text">{cityName(c, locale)}</Link></li>
           ))}
         </ul>
       )}
@@ -125,7 +134,17 @@ export default async function CountryHubPage({ params }: { params: Params }) {
         {hub.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}
       </div>
       {hub.n > hub.jobs.length && (
-        <p className="mt-8"><a href={`${worldListPath(locale)}?country=${code}`} className="font-semibold text-accent-strong hover:underline">{g.seeAll(fmt(hub.n, locale))} →</a></p>
+        <p className="mt-8"><a href={listHref} className="font-semibold text-accent-strong hover:underline">{g.seeAll(fmt(hub.n, locale))} →</a></p>
+      )}
+      {thin && (ai || visa || related.length > 0) && (
+        <section className="mt-12">
+          <h2 className="text-lg font-semibold text-text">{g.moreWays}</h2>
+          <ul className="mt-3 flex flex-wrap gap-2 text-sm">
+            {ai && <li><Link href={`/jobs/country/${ai.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-text-muted hover:text-text">{g.ai(code)}</Link></li>}
+            {visa && <li><Link href={visaHubPath(code)} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-text-muted hover:text-text">{g.visa(code)}</Link></li>}
+            {related.map((c) => <li key={c}><Link href={countryHubPath(c)} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-text-muted hover:text-text">{g.countryTitle(c, countryName(c, locale))}</Link></li>)}
+          </ul>
+        </section>
       )}
     </Container>
   );

@@ -148,7 +148,7 @@ const BY_COUNTRY: Record<string, string> = {
   CN: "beijing, shanghai, shenzhen, guangzhou, chengdu, hangzhou, wuhan, nanjing, xian, xi an, suzhou, tianjin, chongqing, dalian, qingdao, xiamen, ningbo, dongguan, shenyang, changsha, zhengzhou, hefei, kunming, harbin, jinan, foshan, wuxi, zhuhai",
   JP: "tokyo, osaka, yokohama, nagoya, kyoto, kobe, fukuoka, sapporo, kawasaki, saitama, sendai, hiroshima, chiba",
   KR: "seoul, busan, incheon, daegu, daejeon, gwangju, suwon, seongnam, pangyo, ulsan",
-  AU: `sydney, melbourne, brisbane, perth, adelaide, canberra, gold coast, newcastle nsw, hobart, darwin, geelong, townsville, cairns, wollongong,
+  AU: `sydney, melbourne, brisbane, perth, adelaide, south perth, canberra, gold coast, newcastle nsw, hobart, darwin, geelong, townsville, cairns, wollongong,
     sunshine coast, toowoomba, ballarat, bendigo, launceston, parramatta, north sydney, macquarie park, chatswood, mackay, rockhampton,
     bunbury, mandurah, albury, wagga wagga, penrith, liverpool nsw, blacktown, ipswich qld, logan, frankston, dandenong`,
   NZ: "auckland, wellington, christchurch, hamilton nz, tauranga, dunedin, palmerston north, napier, nelson nz, rotorua, new plymouth, invercargill, queenstown",
@@ -218,6 +218,7 @@ const BY_COUNTRY: Record<string, string> = {
   GA: "libreville, port gentil, owendo, franceville",
   CG: "brazzaville, pointe noire",
   CD: "kinshasa, lubumbashi",
+  SV: "san salvador, soyapango, mejicanos, santa tecla",
   MN: "ulaanbaatar, ulan bator",
   LI: "vaduz, schaan, triesen, balzers",
   VC: "kingstown",
@@ -288,6 +289,13 @@ export const HOMONYMS: Record<string, string[]> = {
   wilmington: ["US"],
   charleston: ["US"],
   hollywood: ["US"],
+  // QA B round 2: "Salvador" alone is Bahia, but "San Salvador" is El Salvador; Hanover/Bradford/Portsmouth/Carlisle are also
+  // New England, Pennsylvania or Western Australia towns.
+  salvador: ["BR", "SV"],
+  hanover: ["DE", "US"],
+  bradford: ["GB", "US"],
+  portsmouth: ["GB", "US"],
+  carlisle: ["GB", "US", "AU"],
 };
 
 let index: Map<string, { countries: string[]; homonym: boolean }> | null = null;

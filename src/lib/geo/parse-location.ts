@@ -56,7 +56,8 @@ const COUNTRY_ALIASES: Record<string, string> = {
   congo: "CG", "republic of congo": "CG", "republic of the congo": "CG", "congo brazzaville": "CG", "dr congo": "CD", drc: "CD",
   "democratic republic of the congo": "CD", "democratic republic of congo": "CD", "congo kinshasa": "CD", "lao peoples democratic republic": "LA",
   "lao pdr": "LA", "st vincent grenadines": "VC", "st vincent and the grenadines": "VC", "st vincent and grenadines": "VC",
-  "saint vincent grenadines": "VC", "saint vincent and grenadines": "VC",
+  "saint vincent grenadines": "VC", "saint vincent and grenadines": "VC", "saint vincent and the grenadines": "VC",
+  "diego garcia": "IO", "british indian ocean territory": "IO", "rd congo": "CD", rdc: "CD",
   "nouvelle caledonie": "NC", ελλαδα: "GR", ελλάδα: "GR", "россия": "RU", "polska rzeczpospolita": "PL", "澳門": "MO", "polynesie francaise": "PF",
 };
 
@@ -68,6 +69,13 @@ const ISO3: Record<string, string> = {
   IDN: "ID", THA: "TH", VNM: "VN", ZAF: "ZA", NGA: "NG", KEN: "KE", EGY: "EG", ISR: "IL", TUR: "TR", SAU: "SA", ARE: "AE", CAN: "CA",
   LUX: "LU", SVK: "SK", SVN: "SI", HRV: "HR", SRB: "RS", UKR: "UA", EST: "EE", LVA: "LV", LTU: "LT", CRI: "CR", PER: "PE", URY: "UY",
   HKG: "HK", TWN: "TW", PAK: "PK", MAR: "MA", QAT: "QA", MLT: "MT", CYP: "CY", ISL: "IS",
+  // More ATS forms (QA B round 2: "Waké, Maradi, NER"); still read only as a whole upper-case part.
+  NER: "NE", COD: "CD", COG: "CG", CMR: "CM", SEN: "SN", CIV: "CI", GHA: "GH", ETH: "ET", TZA: "TZ", UGA: "UG", RWA: "RW", MLI: "ML",
+  BFA: "BF", TCD: "TD", GAB: "GA", AGO: "AO", MOZ: "MZ", ZMB: "ZM", ZWE: "ZW", MWI: "MW", MDG: "MG", SLE: "SL", LBR: "LR", GIN: "GN",
+  BEN: "BJ", TGO: "TG", SDN: "SD", SOM: "SO", LBN: "LB", JOR: "JO", IRQ: "IQ", BGD: "BD", LKA: "LK", NPL: "NP", MMR: "MM", KHM: "KH",
+  LAO: "LA", HTI: "HT", DOM: "DO", GTM: "GT", HND: "HN", SLV: "SV", NIC: "NI", PAN: "PA", ECU: "EC", BOL: "BO", PRY: "PY", VEN: "VE",
+  JAM: "JM", TTO: "TT", OMN: "OM", KWT: "KW", BHR: "BH", DZA: "DZ", TUN: "TN", KAZ: "KZ", GEO: "GE", ARM: "AM", AZE: "AZ", MDA: "MD",
+  ALB: "AL", MKD: "MK", BIH: "BA", MNE: "ME",
 };
 
 /** Upper-case 2-letter tokens that are also English words or abbreviations: never a country when they stand alone. */
@@ -89,6 +97,8 @@ const FILLER = new Set(
   candidates applicants residents citizens must be located preferred required eligible store branch hub campus anywhere worldwide global
   globally everywhere world a an all across city state province first job jobs`.split(/\s+/),
 );
+/** Country names that are also a state of another country, read as the state when that country is named after them. */
+const COUNTRY_NAMED_STATES: Record<string, string> = { niger: "NG" };
 const EXCLUDE_RE = /\b(?:except(?:\s+for)?|excluding|excl|outside(?:\s+of)?|other\s+than|not\s+in|but\s+not|without)\b/i;
 
 /**
@@ -120,7 +130,7 @@ export function isoCodes(): Set<string> {
 export const norm = (s: string) =>
   s.normalize("NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/['‘’`]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-type Ev = { country: string; w: number; kind: "explicit" | "subdivision" | "city" | "code" | "postal" | "hint"; at: number };
+type Ev = { country: string; w: number; kind: "explicit" | "subdivision" | "city" | "code" | "postal" | "hint"; at: number; fromCode?: boolean };
 type Word = { raw: string; low: string };
 type Part = { words: Word[]; text: string };
 
@@ -165,7 +175,7 @@ function segmentsOf(text: string): string[] {
 function partsOf(seg: string): Part[] {
   const inside = [...seg.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]);
   const outside = seg.replace(/\([^)]*\)/g, ", ");
-  const pieces = [...outside.split(/,|\s[-–—]\s|\/|\s[-–—]$|^[-–—]\s/), ...inside.flatMap((x) => x.split(/,|\/|\s[-–—]\s/))];
+  const pieces = [...outside.split(/,|>|\s[-–—]\s|\/|\s[-–—]$|^[-–—]\s/), ...inside.flatMap((x) => x.split(/,|\/|\s[-–—]\s/))];
   const parts: Part[] = [];
   for (const piece of pieces) {
     const cleaned = piece.replace(/\b[1-9]\d{3} ?[A-Z]{2}\b(?! ?\d)/g, (x) => (/^\d{4} ?(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)$/.test(x) ? x : " 0000 ")).replace(/\bu\.\s?s\.(?:\s?a\.)?/gi, " US ").replace(/\./g, "").replace(/['‘’`]/g, "");
@@ -197,7 +207,16 @@ function matchAt(words: Word[], i: number, totalWords: number, lowerText: boolea
     const phrase = slice.map((w) => w.low).join(" ");
     if (n === 1) {
       const raw = slice[0].raw;
-      if (/^[A-Z]{2}$/.test(raw) && raw !== "US" && raw !== "UK" && raw !== "EU") return { n, m: { type: "code", code: raw } };
+      if (/^[A-Z]{2}$/.test(raw) && raw !== "US" && raw !== "UK" && raw !== "EU") {
+        // "Poland OR Romania": an upper-case word between two names is a word; so is a token inside an upper-case phrase
+        // ("VILLARES DE LA REINA"), unlike a state after a town ("NEW YORK NY", "US-MA-TEWKSBURY").
+        const prev = words[i - 1]?.raw ?? "";
+        const next = words[i + 1]?.raw ?? "";
+        const between = !!prev && !!next && /^\p{Lu}\p{L}+$/u.test(prev) && /^\p{Lu}\p{L}+$/u.test(next);
+        const caps = (w: string) => /^\p{Lu}{2,}$/u.test(w);
+        if (between && (WORD_CODES.has(raw) || (caps(prev) && caps(next) && Math.max(prev.length, next.length) >= 3))) return null;
+        return { n, m: { type: "code", code: raw } };
+      }
       if (/^[A-Z]{3,5}$/.test(raw) && words.length === 1 && ISO3[raw]) return { n, m: { type: "region", countries: [ISO3[raw]], one: true } };
       if (/^[A-Z]{3,5}$/.test(raw) && subdivisionCountries(raw).length && raw !== "USA") return { n, m: { type: "code", code: raw } };
       if (phrase === "us" && raw !== "US" && totalWords > 3) return null;
@@ -235,7 +254,7 @@ type Found = { part: number; word: number; m: Match; words: Word[] };
 const NAME_NOUNS = new Set(
   `st street ave avenue rd road square sq blvd boulevard branch drive dr lane ln way pkwy parkway plaza mall center centre college
   university hall valley cruises cruise airlines airways bank group inc ltd llc corp corporation company co pvt hospital school campus
-  heights park hills township twp county city state province district parish municipality`.split(/\s+/),
+  heights park hills township twp county city state province district parish municipality pi poligono calle avenida rua financial`.split(/\s+/),
 );
 const NAME_PREFIX = new Set("west east north south new upper lower port fort mount mt saint st san santa little".split(" "));
 function isNameNotPlace(words: Word[], i: number, n: number): boolean {
@@ -286,6 +305,8 @@ type SegResult = {
   multi: boolean;
   /** The country this location is in when it names one country among regions ("Paris, Europe, France" → FR). */
   lead?: string;
+  /** The country rests on a state code several countries share ("Carlisle, WA"): its readings, for the other locations to decide. */
+  codeAlts?: string[];
 };
 
 /** Weight of a state reading of a code after a city (US, Canadian and Australian codes are the usual form). */
@@ -311,10 +332,13 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null): 
 
   // A country name is a town when a later part is a state of another country ("Lebanon, OH", "Panama City, FL"), unless
   // an earlier part already placed it in that country ("Karlsruhe, BW, Germany, Wien, Austria").
+  const pos = (g: Found) => g.part * 100 + g.word;
   const laterOtherCountry = (f: Found, own: string[]) => {
     const before = found.some((g) => g.part < f.part && (g.m.type === "city" || g.m.type === "subname" || g.m.type === "code") && (g.m.type === "code" ? subdivisionCountries(g.m.code).some((c) => own.includes(c)) || own.includes(g.m.code) : g.m.countries.some((c) => own.includes(c))));
     if (before) return false;
-    return found.some((g) => (g.part > f.part || (g.part === f.part && g.word > f.word)) && (g.m.type === "code" ? subdivisionCountries(g.m.code).some((c) => !own.includes(c) && subWeight(c, (g.m as { code: string }).code) >= 40) : g.m.type === "subname" ? g.m.countries.some((c) => !own.includes(c)) && !g.m.shared : false));
+    // "Netherlands, United States - CA": a state after another named country belongs to that country, not to this name.
+    const namedBetween = (g: Found, c: string) => found.some((h) => h !== f && h.m.type === "region" && h.m.one && h.m.countries[0] === c && pos(h) > pos(f) && pos(h) < pos(g));
+    return found.some((g) => (g.part > f.part || (g.part === f.part && g.word > f.word)) && (g.m.type === "code" ? subdivisionCountries(g.m.code).some((c) => !own.includes(c) && !namedBetween(g, c) && subWeight(c, (g.m as { code: string }).code) >= 40) : g.m.type === "subname" ? g.m.countries.some((c) => !own.includes(c)) && !g.m.shared : false));
   };
 
   for (const f of found) {
@@ -322,7 +346,10 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null): 
     const m = f.m;
     if (m.type === "region") {
       if (!m.one) multi = true;
-      const demote = m.one && (f.part < lastPart || f.word + f.words.length < parts[f.part].words.length) && laterOtherCountry(f, m.countries);
+      // "Niger, Nigeria": a country name that is also a state of a country named later is that state.
+      const stateOf = COUNTRY_NAMED_STATES[f.words.map((w) => w.low).join(" ")];
+      const stateLater = !!stateOf && found.some((g) => pos(g) > pos(f) && g.m.type === "region" && g.m.one && g.m.countries[0] === stateOf);
+      const demote = m.one && (stateLater || ((f.part < lastPart || f.word + f.words.length < parts[f.part].words.length) && laterOtherCountry(f, m.countries)));
       for (const c of m.countries) ev.push({ country: c, w: demote ? 20 : 100, kind: "explicit", at });
     } else if (m.type === "subname") {
       // "Ontario, CA 91761" is a town in California: a state name followed by another country's state is a town too.
@@ -338,8 +365,15 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null): 
       // A town of the same country just before the code backs that reading ("Salvador, BA" Bahia, "Owendo, GA" Gabon,
       // "Vienna, VA" Virginia, "London, ON" Ontario).
       const town = found.filter((g) => g.m.type === "city" && (g.part < f.part || (g.part === f.part && g.word < f.word))).pop();
-      const backs = (c: string) => (town && town.m.type === "city" && town.m.countries.includes(c) ? 30 : 0);
-      for (const c of subdivisionCountries(code)) ev.push({ country: c, w: subWeight(c, code) + backs(c), kind: "subdivision", at });
+      // A town right after the code backs it too ("GA-PORT GENTIL": Gabon, Port-Gentil).
+      const after = found.find((g) => g.m.type === "city" && g.part === f.part && g.word === f.word + 1);
+      const backs = (c: string) => ((town && town.m.type === "city" && town.m.countries.includes(c)) || (after && after.m.type === "city" && after.m.countries.includes(c)) ? 30 : 0);
+      // A country code the town backs outranks a weak foreign state reading ("Santiago, CL" is Chile, not Castilla y León).
+      const isoBacked = iso.has(code) && backs(code) > 0;
+      for (const c of subdivisionCountries(code)) {
+        if (isoBacked && subWeight(c, code) < 40) continue;
+        ev.push({ country: c, w: subWeight(c, code) + backs(c), kind: "subdivision", at, fromCode: true });
+      }
       if (iso.has(code)) ev.push({ country: code, w: (TINY.has(code) ? 20 : 40) + backs(code), kind: "code", at });
     }
   }
@@ -369,6 +403,15 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null): 
     s.kinds.add(e.kind);
     score.set(e.country, s);
   }
+  // The winner rests on a state code shared by several countries (little else for it): keep the code's readings.
+  const altsOf = (country: string): string[] | undefined => {
+    if (found.some((f) => f.m.type === "region" || f.m.type === "subname")) return undefined;
+    const own = ev.filter((e) => e.country === country);
+    const codeW = own.filter((e) => e.fromCode).reduce((a, e) => a + e.w, 0);
+    if (!codeW || (score.get(country)?.w ?? 0) - codeW >= 25) return undefined;
+    const alts = [...new Set(found.flatMap((f) => (f.m.type === "code" ? subdivisionCountries(f.m.code).filter((c) => subWeight(c, (f.m as { code: string }).code) >= 40) : [])))];
+    return alts.length > 1 && alts.includes(country) ? alts : undefined;
+  };
   const explicit = [...score.entries()].filter(([, s]) => s.w >= 100).sort((a, b) => a[1].at - b[1].at || b[1].w - a[1].w);
   const pickRegion = (country: string) => {
     for (const f of found) {
@@ -394,7 +437,7 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null): 
     const allSingles = found.filter((f) => f.m.type === "region" && f.m.one).map((f) => (f.m as { countries: string[] }).countries[0]).filter((c) => countries.includes(c));
     const lead = multi ? (singles[0] ?? (new Set(allSingles).size === 1 ? allSingles[0] : undefined)) : countries[0];
     if (multi && lead && countries.length > 1) region = pickRegion(lead);
-    return { countries, confidence, region, locality, worldwide, bare: null, multi: multi && countries.length > 1 && !lead, lead };
+    return { countries, confidence, region, locality, worldwide, bare: null, multi: multi && countries.length > 1 && !lead, lead, codeAlts: countries.length === 1 ? altsOf(countries[0]) : undefined };
   }
   const ranked = [...score.entries()].sort((a, b) => b[1].w - a[1].w || a[1].at - b[1].at);
   if (onlyCode && !hint) {
@@ -415,7 +458,7 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null): 
   if (ranked.length > 1 && ranked[1][1].w === ranked[0][1].w && ranked[1][1].at === ranked[0][1].at) return { countries: [], confidence: "none", region: null, locality, worldwide, bare: null, multi: false };
   const [best, s] = ranked[0];
   const confidence = s.kinds.has("subdivision") ? "subdivision" : s.kinds.has("explicit") ? "explicit" : s.kinds.has("postal") ? "subdivision" : s.kinds.has("city") ? "city" : s.kinds.has("hint") ? "hint" : "code";
-  return { countries: [best], confidence, region: pickRegion(best), locality, worldwide, bare: null, multi: false };
+  return { countries: [best], confidence, region: pickRegion(best), locality, worldwide, bare: null, multi: false, codeAlts: altsOf(best) };
 }
 
 /** Town of a location: the first part that is not a country, region, state, postal code or filler. */
@@ -453,21 +496,44 @@ function placesOf(seg: string): string[] {
   let cur: Part[] = [];
   let hasTown = false;
   let country: string | null = null;
+  let towns: string[] = [];
+  // A list of towns in different countries ("London, Stockholm, New York, NY"), not one address ("Toledo, Ohio, United States").
+  const cityHits = found.filter((f) => f.m.type === "city").map((f) => (f.m as { countries: string[] }).countries);
+  const listLike = cityHits.some((a, i) => cityHits.some((b, j) => j > i && !a.some((c) => b.includes(c))));
+  /** Countries the towns of the current place can be in (shared names included). */
+  let townCountries: string[] = [];
+  const close = () => {
+    groups.push(cur);
+    cur = [];
+    hasTown = false;
+    country = null;
+    towns = [];
+    townCountries = [];
+  };
   parts.forEach((p, pi) => {
-    const first = found.find((f) => f.part === pi)?.m;
-    const startsTown = first?.type === "city" && !first.homonym;
+    const inPart = found.filter((f) => f.part === pi);
+    const first = inPart[0]?.m;
+    const name = inPart[0]?.words.map((w) => w.low).join(" ") ?? "";
+    // "Hanover Financial Center, Hanover, NH": the same town again is the same place.
+    const repeat = !!name && towns.includes(name);
+    const startsTown = first?.type === "city" && !first.homonym && !repeat;
     // "Lebanon, Indiana": a country word with no town before it and a state after it is itself the town.
-    const otherState = first?.type === "subname" && !first.shared && hasTown && !!country && !first.countries.includes(country);
-    if (cur.length && first && ((startsTown && (hasTown || country)) || otherState)) {
-      groups.push(cur);
-      cur = [];
-      hasTown = false;
-      country = null;
-    }
+    const otherState = first?.type === "subname" && !first.shared && hasTown && (!!country ? !first.countries.includes(country) : listLike && !first.countries.some((c) => townCountries.includes(c)));
+    // "London, Stockholm": a town that cannot be in any country the shared town before it names starts a new place.
+    const awayFromShared = startsTown && first?.type === "city" && townCountries.length > 0 && !first.countries.some((c) => townCountries.includes(c));
+    // "Cape Town, in Singapore, Wellington", "Dublin, Poland OR Romania": a country none of the towns is in, in a list that
+    // goes on (another part after it, or several countries in the part), starts a new place; "Salamanca, Mexico" stays one.
+    const regions = inPart.filter((f) => f.m.type === "region" && f.m.one).map((f) => (f.m as { countries: string[] }).countries[0]);
+    const foreignCountry = first?.type === "region" && first.one && townCountries.length > 0 && !regions.some((c) => townCountries.includes(c)) && (pi < parts.length - 1 || regions.length > 1);
+    if (cur.length && first && ((startsTown && (hasTown || country)) || otherState || awayFromShared || foreignCountry)) close();
     cur.push(p);
-    for (const f of found.filter((x) => x.part === pi)) {
-      // A shared town name ("Cambridge, Boston, MA") does not open a place of its own: the next town reads with it.
-      if (f.m.type === "city" && !f.m.homonym) hasTown = true;
+    for (const f of inPart) {
+      if (f.m.type === "city") {
+        // A shared town name ("Cambridge, Boston, MA") does not open a place of its own: the next town reads with it.
+        if (!f.m.homonym) hasTown = true;
+        towns.push(f.words.map((w) => w.low).join(" "));
+        townCountries.push(...f.m.countries);
+      }
       if (f.m.type === "region" && f.m.one) country = f.m.countries[0];
     }
   });
@@ -475,9 +541,12 @@ function placesOf(seg: string): string[] {
   return groups.length < 2 ? [seg] : groups.map((g) => g.map((p) => p.text).join(", "));
 }
 
+/** One spelling for the Democratic Republic of the Congo ("Congo (Democratic Republic of the)", "Rép démocratique du Congo"). */
+const DRC_RE = /\bCongo\s*(?:\(\s*(?:the\s+)?Democratic\s+Republic\s+of(?:\s+the)?\s*\)|,\s*(?:the\s+)?Democratic\s+Republic\s+of(?:\s+the)?(?=\s*(?:$|[;|,])))|\bR[ée]p(?:ublique|\.)?\s+d[ée]mocratique\s+du\s+Congo\b|\bDemocratic\s+Republic\s+of\s+(?:the\s+)?Congo\b/gi;
+
 /** The full reading of a location string. */
 export function parseLocation(raw: string, opts: ParseOptions = {}): ParsedLocation {
-  const text = typeof raw === "string" ? raw.trim() : "";
+  const text = typeof raw === "string" ? raw.trim().replace(DRC_RE, "DR Congo") : "";
   const hintCode = (opts.hint ?? "").trim().toUpperCase();
   const hintOk = /^[A-Z]{2}$/.test(hintCode) && hintCode !== "XX" ? (hintCode === "UK" ? "GB" : CANONICAL_CODE[hintCode] && hintCode !== "UK" ? "" : hintCode) : "";
   const hintW = opts.hintTrust === "ats" ? 90 : 8;
@@ -520,6 +589,21 @@ export function parseLocation(raw: string, opts: ParseOptions = {}): ParsedLocat
       r.countries = [code];
       r.confidence = "code";
     } else if (subs.length || isIso) ambiguous = true;
+  }
+  // "Lebanon, TN | Lebanon - West Main St": a later location that starts with the same name as an earlier one is that place
+  // again (a store of the same town), not the country the bare name would be.
+  const lead = (x: string) => norm(x.split(/,|\s[-–—]\s/)[0] ?? "");
+  results.forEach((r, i) => {
+    if (i === 0 || r.countries.length !== 1 || r.confidence !== "explicit" || !lead(segs[i]) || lead(segs[i]).split(" ").every((w) => FILLER.has(w))) return;
+    const j = results.findIndex((e, k) => k < i && lead(segs[k]) === lead(segs[i]) && e.countries.length > 0 && !e.countries.includes(r.countries[0]) && e.confidence !== "none");
+    if (j >= 0) Object.assign(r, { countries: [...results[j].countries], confidence: results[j].confidence, region: results[j].region });
+  });
+  // "Carlisle, WA | … South Perth, WA": a shared state code takes the country the other locations show without it.
+  const solid = new Set(results.filter((r) => !r.codeAlts && r.confidence !== "none" && !r.multi).flatMap((r) => r.countries));
+  for (const r of results) {
+    if (!r.codeAlts || solid.has(r.countries[0])) continue;
+    const alt = r.codeAlts.find((c) => solid.has(c));
+    if (alt) r.countries = [alt];
   }
   const countries: string[] = [];
   for (const r of results) for (const c of r.countries) if (!countries.includes(c) && !excluded.includes(c)) countries.push(c);

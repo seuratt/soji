@@ -78,3 +78,23 @@ describe("agrees with a correct stored code (QA B 2026-12-05: never worse than t
     for (const c of ["AC", "TA", "IC", "EA", "CP", "DG", "ZZ", "AQ", "BV", "HM", "UM"]) expect(isoCodes().has(c), c).toBe(false);
   });
 });
+
+describe("QA B round 2 rules", () => {
+  it.each([
+    ["Salvador", "BR"],
+    ["San Salvador", "SV"],
+    ["Toledo, Ohio, United States", "US"],
+    ["SAN JOSE CA 95134", "US"],
+    ["Kingston (Downtown), ON, CA", "CA"],
+    ["Congo, The Democratic Republic of the", "CD"],
+    ["Congo, Republic of the Congo", "CG"],
+    ["Remote, Canada; Remote, United States", "CA"],
+  ])("%s → %s", (raw, code) => expect(parseLocation(raw).primary).toBe(code));
+  it("an upper-case OR between names is a word, not Oregon", () => {
+    expect(parseLocation("Poland OR Romania").countries).toEqual(["PL", "RO"]);
+  });
+  it("a shared state code takes the country the other locations show", () => {
+    expect(parseLocation("Carlisle, WA | South Perth, WA").primary).toBe("AU");
+    expect(parseLocation("Carlisle, WA").primary).toBe("US");
+  });
+});

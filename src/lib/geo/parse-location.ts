@@ -757,7 +757,7 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
   });
   // A state code confirmed by its town once is confirmed everywhere in the line ("Crete, NE & Lincoln, NE").
   const confirmedCodes = new Set(geo.flatMap(({ found, placeBeforeSays }) => found.filter((f) => f.m.type === "code" && placeBeforeSays(f, (f.m as { code: string }).code)).map((f) => (f.m as { code: string }).code)));
-  for (const { parts, found, before, placeBeforeSays } of geo) {
+  for (const { parts, found, placeBeforeSays } of geo) {
     // The next place after f in a later part, skipping the same name again ("Athens, Athens, GA").
     const nextPlace = (f: Found) => {
       for (let pi = f.part + 1; pi < parts.length; pi++) {

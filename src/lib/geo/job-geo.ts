@@ -1,5 +1,5 @@
 import { canonicalCode } from "@/lib/location";
-import { countryCodeEvidence, countryPrefixes, isoCodes, parseLocation, storedCodeSupport, type ParsedLocation } from "./parse-location";
+import { countryCodeEvidence, countryPrefixes, isoCodes, parseLocation, storedCodeSupport, underscoreForm, type ParsedLocation } from "./parse-location";
 import { SUBDIVISION_CODES, subdivisionCountries } from "./subdivisions";
 import { SUSPICIOUS_COUNTRIES } from "./guard";
 
@@ -45,7 +45,8 @@ const PRONE = new Set([...MISREAD_PRONE, ...SUSPICIOUS_COUNTRIES]);
  *  - the stored country is not among the countries the text supports, and
  *  - the stored code is one loaders misread (MISREAD_PRONE / suspicious) or appears as a token in the text, or nothing was stored.
  */
-export function storedLooksMisread(location: string, storedCountry: string, p: ParsedLocation = parseLocation(location ?? ""), probe = false): boolean {
+export function storedLooksMisread(rawLocation: string, storedCountry: string, p: ParsedLocation = parseLocation(rawLocation ?? ""), probe = false): boolean {
+  const location = underscoreForm(rawLocation ?? "");
   if (p.countries === "worldwide" || !p.countries.length || !p.primary) return false;
   // Nothing stored: the reading fills it only when it does not rest on an unconfirmed country-or-state code.
   if (!storedCountry && !probe && unconfirmedStateCode(location ?? "", p)) return false;
@@ -78,7 +79,7 @@ export function storedLooksMisread(location: string, storedCountry: string, p: P
 export function unconfirmedStateCode(location: string, p: ParsedLocation = parseLocation(location ?? "")): string | null {
   // A reading that names its country outright ("Americas, US-PA, King of Prussia") does not rest on a code.
   if (p.countries === "worldwide" || !p.primary || p.confidence === "explicit") return null;
-  const loc = location ?? "";
+  const loc = underscoreForm(location ?? "");
   // Two-letter codes: upper case anywhere, or a mixed-case part of its own after a comma ("Atlanta, Ga").
   const tokens = new Set([...[...loc.matchAll(/\b[A-Z]{2}\b/g)].map(([t]) => t), ...[...loc.matchAll(/,\s*([A-Za-z]{2})\.?\s*(?=$|[,;|·]|\s\d)/g)].map((m) => m[1].toUpperCase())]);
   // The main country written as its own code or name elsewhere ("CA / US / GB / …") is not a guess either.

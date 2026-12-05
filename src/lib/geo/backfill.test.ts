@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addToReport, capped, inWindow, planGeoFix, type GeoReport } from "../../../scripts/world-backfill-geo";
 import { undoRowCount, undoStatements } from "../../../scripts/world-backfill-undo";
+import { parseLocation } from "./parse-location";
 
 const row = (id: string, location: string, country: string, countries: unknown, regions = "") => ({ id, location, country, countries, regions });
 
@@ -167,5 +168,34 @@ describe("world-backfill-geo: QA B round 6 (listed misses only)", () => {
   });
   it("a country written only as a code with no state reading is never explained away", () => {
     expect(planGeoFix(row("r6", "AKL, WLG, CHCH, BOP, NZ, Flexible, New South Wales", "NZ", ["NZ", "GB"]))).toBeNull();
+  });
+});
+
+describe("world-backfill-geo: QA B round 8 (listed misses only)", () => {
+  it("keeps a Moroccan site code written with underscores and a Cayman George Town", () => {
+    expect(planGeoFix(row("r8", "MA_REN_RTE MELLOUSSA", "MA", ["MA"]))).toBeNull();
+    expect(parseLocation("MA_REN_RTE MELLOUSSA").countries).toEqual(["MA"]);
+    expect(planGeoFix(row("r8", "George Town, George Town, KY", "KY", ["KY"]))).toBeNull();
+    expect(parseLocation("George Town, George Town, KY").countries).toEqual(["KY"]);
+  });
+  it("reads small-country ISO3 codes only as the last part, and never BLR (Bangalore) and the other listed codes", () => {
+    expect(parseLocation("Client Site - IND - Lam Research - BLR").countries).toEqual(["IN"]);
+    expect(parseLocation("George, Caue, São Tomé, STP").countries).toEqual(["ST"]);
+    for (const code of ["BLR", "TLS", "ASM", "BRN", "NCL", "MCO", "SYR", "SLB", "TUV", "VAT", "GUM", "PNG", "SSD", "DJI", "MNG"]) {
+      expect(parseLocation(`Austin, TX, ${code}`).countries, code).toEqual(["US"]);
+    }
+    expect(parseLocation("STP, Lisbon, Portugal").countries).toEqual(["PT"]);
+  });
+  it("a state list is not a trailing country", () => {
+    expect(parseLocation("Washington, DC/MD 20850").countries).toEqual(["US"]);
+    expect(parseLocation("Talca, ML, CL").countries).toEqual(["CL"]);
+  });
+  it("reads the towns the line names (nice-to-haves)", () => {
+    expect(parseLocation("Savannakhet, LA").countries).toEqual(["LA"]);
+    expect(parseLocation("Herceg Novi, ME").countries).toEqual(["ME"]);
+    expect(parseLocation("Khartoum, SD").countries).toEqual(["SD"]);
+    expect(parseLocation("Darfur, SD").countries).toEqual(["SD"]);
+    expect(parseLocation("IL-TiratCarmel").countries).toEqual(["IL"]);
+    expect(parseLocation("IL-Naperville").countries).toEqual(["US"]);
   });
 });

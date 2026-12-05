@@ -81,15 +81,20 @@ const ISO3: Record<string, string> = {
   LAO: "LA", HTI: "HT", DOM: "DO", GTM: "GT", HND: "HN", SLV: "SV", NIC: "NI", PAN: "PA", ECU: "EC", BOL: "BO", PRY: "PY", VEN: "VE",
   JAM: "JM", TTO: "TT", OMN: "OM", KWT: "KW", BHR: "BH", DZA: "DZ", TUN: "TN", KAZ: "KZ", GEO: "GE", ARM: "AM", AZE: "AZ", MDA: "MD",
   ALB: "AL", MKD: "MK", BIH: "BA", MNE: "ME",
-  // Small countries whose two-letter codes the guard watches (QA B round 7: "George, Caue, São Tomé, STP"). Codes that are
-  // also words in capitals (AND, COM, TON, CAF, SUR, NAM, MUS, DMA) and SHN (a British
-  // area code: "Handforth, SHN, SK9 3RN") are left out.
+};
+/**
+ * Small countries whose two-letter codes the guard watches (QA B round 7: "George, Caue, São Tomé, STP"). Read only as the
+ * whole last part of a line (QA B round 8). Left out: codes that are also words or common abbreviations in capitals (AND,
+ * COM, TON, CAF, SUR, NAM, MUS, DMA, BLR for Bangalore, TLS, ASM, BRN, NCL, MCO, SYR, SLB, TUV, VAT, GUM, PNG, SSD, DJI,
+ * MNG) and SHN (a British area code: "Handforth, SHN, SK9 3RN").
+ */
+const ISO3_LAST: Record<string, string> = {
   STP: "ST", BWA: "BW", SWZ: "SZ", LSO: "LS", CPV: "CV", GNB: "GW", GMB: "GM", MRT: "MR", SYC: "SC",
-  DJI: "DJ", ERI: "ER", BDI: "BI", GNQ: "GQ", SSD: "SS", LBY: "LY", VUT: "VU", MHL: "MH", FJI: "FJ", PNG: "PG", SLB: "SB",
-  WSM: "WS", KIR: "KI", FSM: "FM", PLW: "PW", NRU: "NR", TUV: "TV", LIE: "LI", MCO: "MC", SMR: "SM", VAT: "VA",
+  ERI: "ER", BDI: "BI", GNQ: "GQ", LBY: "LY", VUT: "VU", MHL: "MH", FJI: "FJ",
+  WSM: "WS", KIR: "KI", FSM: "FM", PLW: "PW", NRU: "NR", LIE: "LI", SMR: "SM",
   CUW: "CW", VCT: "VC", LCA: "LC", KNA: "KN", ATG: "AG", GRD: "GD", BRB: "BB", BHS: "BS", BLZ: "BZ", GUY: "GY",
-  MNG: "MN", BTN: "BT", MDV: "MV", BRN: "BN", TLS: "TL", AFG: "AF", TJK: "TJ", KGZ: "KG", TKM: "TM", UZB: "UZ", BLR: "BY", RUS: "RU",
-  SYR: "SY", YEM: "YE", IRN: "IR", PRI: "PR", GUM: "GU", ASM: "AS", MNP: "MP", MYT: "YT", NCL: "NC", PYF: "PF", GRL: "GL",
+  BTN: "BT", MDV: "MV", AFG: "AF", TJK: "TJ", KGZ: "KG", TKM: "TM", UZB: "UZ", RUS: "RU",
+  YEM: "YE", IRN: "IR", PRI: "PR", MNP: "MP", MYT: "YT", PYF: "PF", GRL: "GL",
 };
 
 /** Upper-case 2-letter tokens that are also English words or abbreviations: never a country when they stand alone. */
@@ -248,7 +253,7 @@ type Match =
   | { type: "world" };
 
 /** The longest place phrase starting at word i of a part. */
-function matchAt(words: Word[], i: number, totalWords: number, lowerText: boolean): { n: number; m: Match } | null {
+function matchAt(words: Word[], i: number, totalWords: number, lowerText: boolean, lastPart = false): { n: number; m: Match } | null {
   const max = Math.min(Math.max(6, MAX_CITY_WORDS), words.length - i);
   for (let n = max; n >= 1; n--) {
     const slice = words.slice(i, i + n);
@@ -266,6 +271,7 @@ function matchAt(words: Word[], i: number, totalWords: number, lowerText: boolea
         return { n, m: { type: "code", code: raw } };
       }
       if (/^[A-Z]{3,5}$/.test(raw) && words.length === 1 && ISO3[raw]) return { n, m: { type: "region", countries: [ISO3[raw]], one: true } };
+      if (/^[A-Z]{3}$/.test(raw) && words.length === 1 && lastPart && ISO3_LAST[raw]) return { n, m: { type: "region", countries: [ISO3_LAST[raw]], one: true } };
       if (/^[A-Z]{3,5}$/.test(raw) && subdivisionCountries(raw).length && raw !== "USA") return { n, m: { type: "code", code: raw } };
       if (phrase === "us" && raw !== "US" && totalWords > 3) return null;
       if (phrase === "can" && raw !== "CAN") return null;
@@ -327,7 +333,7 @@ function scanParts(parts: Part[], seg: string): { parts: Part[]; found: Found[];
   let worldwide = false;
   parts.forEach((p, pi) => {
     for (let i = 0; i < p.words.length; ) {
-      const hit = matchAt(p.words, i, total, lowerText);
+      const hit = matchAt(p.words, i, total, lowerText, pi === parts.length - 1);
       if (hit && hit.m.type === "region" && isNameNotPlace(p.words, i, hit.n)) {
         i += hit.n;
         continue;
@@ -382,8 +388,12 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
     return ws.length === 1 && /^[A-Z]{2,3}$/.test(ws[0].raw) ? ws[0].raw : null;
   };
   // Not after the code of a country that has it as a state ("Remote (US), Statewide (GA)", "US, VA": Georgia, Virginia).
+  // Nor after another state code of one country ("Washington, DC/MD", "Arlington, VA, MD": US, Canadian or Australian state lists; QA B round 8).
   const prevCode = soloCode(lastPart - 1);
-  const trailingCountry = lastPart >= 2 && soloCode(lastPart) && prevCode && soloCode(lastPart) !== prevCode && iso.has(soloCode(lastPart)!) && !WORD_CODES.has(soloCode(lastPart)!) && !SUBDIVISION_CODES[prevCode === "USA" ? "US" : prevCode]?.includes(soloCode(lastPart)!) ? soloCode(lastPart) : null;
+  const lastCode = soloCode(lastPart);
+  const stateList = !!prevCode && !!lastCode && ["US", "CA", "AU"].some((c) => SUBDIVISION_CODES[c].includes(prevCode) && SUBDIVISION_CODES[c].includes(lastCode)) &&
+    !found.some((f) => f.m.type === "city" && f.m.countries.includes(lastCode)); // "Bogotá, DC, CO" is Colombia
+  const trailingCountry = lastPart >= 2 && lastCode && prevCode && lastCode !== prevCode && iso.has(lastCode) && !WORD_CODES.has(lastCode) && !stateList && !SUBDIVISION_CODES[prevCode === "USA" ? "US" : prevCode]?.includes(lastCode) ? lastCode : null;
   const placeWords = found.reduce((a, f) => a + f.words.length, 0);
   let region: string | null = null;
   let multi = false;
@@ -651,7 +661,8 @@ const PREFIX_RE = /^\s*([A-Z]{2}) ?- ?(?=\p{L})/u;
 const regionNames = () => new Intl.DisplayNames(["en"], { type: "region" });
 /** A "XX-…" piece whose prefix is that country by itself: a state code of XX next ("CA-ON-WATERLOO") or a town of XX in it. */
 function prefixBacked(piece: string, code: string): boolean {
-  const rest = piece.replace(PREFIX_RE, "");
+  // Words run together are read apart ("IL-TiratCarmel"). QA B round 8.
+  const rest = piece.replace(PREFIX_RE, "").replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2");
   const next = /^([A-Z]{2,3})(?:-|\s|$)/.exec(rest)?.[1];
   if (next && subdivisionCountries(next).includes(code)) return true;
   const words = norm(rest).split(" ").filter(Boolean);
@@ -708,8 +719,13 @@ const TOWN_SUB_ISO_RE = /^([^,;|()]+?)-([A-Z]{2,3})-([A-Z]{2})$/;
  *  - "Etobicoke-ON-CA": town, a state code of the country, the country code;
  *  - unbalanced parentheses separate places ("Ireland (Remote, New York, NY (Remote, United Kingdom"); empty "( )" goes.
  */
+/** Site codes written with underscores ("MA_REN_RTE MELLOUSSA") read as the dash form ("MA - REN RTE MELLOUSSA"). QA B round 8. */
+export function underscoreForm(text: string): string {
+  if (!text.includes("_")) return text;
+  return text.replace(/(^|[;|]\s*)([A-Z]{2})_(?=[A-Z0-9])/g, "$1$2 - ").replace(/(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}])/gu, " ");
+}
 export function normalizeLine(text: string): string {
-  let t = text.replace(/\(\s*\)/g, " ");
+  let t = underscoreForm(text).replace(/\(\s*\)/g, " ");
   if ((t.match(/\(/g)?.length ?? 0) !== (t.match(/\)/g)?.length ?? 0)) t = t.replace(/\s*[()]\s*/g, "; ");
   const dn = regionNames();
   return t
@@ -851,18 +867,20 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
 }
 
 /**
- * Postcode shapes of countries whose code is also a US, Canadian or Australian state code. A number of that shape after the
- * code, which is not one of the state's own ZIPs, is evidence for the country (QA B round 7, Pedro: "Kenitra, MA, 14000",
- * "Siliana, TN, 6100", "Eiche, DE, 16356").
+ * Postcode shapes of countries whose code is also a US, Canadian or Australian state code, only where the shape can never
+ * be a US ZIP (QA B round 8, Pedro): four digits, six or seven digits, "017 01", "B1617AAA". Countries with five-digit
+ * postcodes (MA, DE, LA, ID, ME, SD, PE, SA, MN…) need a known town; a ZIP out of the state's range is never evidence for
+ * them ("Chelsea, MA 12150", "Newark, DE 07102", "Remote - LA 90001" stay US).
  */
 const POSTCODE_SHAPE: Record<string, RegExp> = {
-  AL: /^\d{4}$/, AR: /^(?:\d{4}|[A-Z]\d{4}[A-Z]{3})$/, AZ: /^(?:AZ ?)?\d{4}$/, CO: /^\d{6}$/, DE: /^\d{5}$/, ID: /^\d{5}$/, IL: /^\d{7}$/,
-  IN: /^\d{6}$|^\d{3} \d{3}$/, LA: /^\d{5}$/, MA: /^\d{5}$/, MD: /^(?:MD-?)?\d{4}$/, ME: /^\d{5}$/, MN: /^\d{6}$/, NE: /^\d{4}$/, PA: /^\d{4}$/,
-  PE: /^\d{5}$/, SA: /^\d{5}$/, SD: /^\d{5}$/, SK: /^\d{3} ?\d{2}$/, TN: /^\d{4}$/, VA: /^00120$/,
+  AL: /^\d{4}$/, AR: /^(?:\d{4}|[A-Z]\d{4}[A-Z]{3})$/, AZ: /^(?:AZ ?)?\d{4}$/, CO: /^\d{6}$/, IL: /^\d{7}$/, IN: /^\d{6}$|^\d{3} \d{3}$/,
+  MD: /^(?:MD-?)?\d{4}$/, NE: /^\d{4}$/, PA: /^\d{4}$/, SK: /^\d{3} \d{2}$/, TN: /^\d{4}$/,
 };
 /**
  * Positive evidence that `code` in this line is the country, not a state of `primary`: a known town of that country, or a
- * postcode of its shape after the code that is not a ZIP of the state. Never when a known town of `primary` is in the line.
+ * postcode of its shape written right after the code ("Siliana, TN, 6100"), never a store, suite or unit number
+ * ("York, PA #0063", "Malvern, PA, Suite 1200") or a number further on ("CO Falcon - 120030"). Never when a known town of
+ * `primary` is in the line.
  */
 export function countryCodeEvidence(raw: string, code: string, primary: string): boolean {
   const text = normalizeLine((raw ?? "").trim());
@@ -875,13 +893,10 @@ export function countryCodeEvidence(raw: string, code: string, primary: string):
       if (f.m.countries.includes(code)) evidence = true;
     }
     const shape = POSTCODE_SHAPE[code];
-    const at = seg.search(new RegExp(`\\b${code}\\b`));
-    if (shape && at >= 0) {
-      for (const [n] of seg.slice(at + code.length).matchAll(/(?:[A-Z]{2,3}-? ?)?\d[\d ]{2,7}\d(?=\s*(?:,|$))|[A-Z]\d{4}[A-Z]{3}(?=\s*(?:,|$))/g)) {
-        // A postcode closes its part; "2570 Haymaker Road" is a street number.
-        const v = n.trim();
-        if (shape.test(v) && !(primary === "US" && /^\d{5}$/.test(v) && zipFitsState(code, v))) evidence = true;
-      }
+    if (!shape) continue;
+    // The code, an optional comma, then the postcode closing its part.
+    for (const m of seg.matchAll(new RegExp(`\\b${code}\\b,?\\s*((?:[A-Z]{2}-? ?)?\\d[\\d ]{2,7}\\d|[A-Z]\\d{4}[A-Z]{3})(?=\\s*(?:[,;]|$))`, "g"))) {
+      if (shape.test(m[1].trim())) evidence = true;
     }
   }
   return evidence;

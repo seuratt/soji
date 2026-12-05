@@ -93,7 +93,9 @@ describe("store-time geo rule (QA B round 6/7, Pedro: narrow, same rule as the r
   it("gives way to another country only with positive evidence for it and no known town of the reader's country", async () => {
     const { storeCountries } = await import("./store");
     expect(storeCountries("Siliana, TN, 6100", ["US"])).toEqual(["TN"]);
-    expect(storeCountries("Eiche, DE, 16356", ["US"])).toEqual(["DE"]);
+    // Five-digit postcodes look like ZIPs: Germany needs a known town (QA B round 8, Pedro), which the reader already reads.
+    expect(storeCountries("Eiche, DE, 16356", ["US"])).toEqual(["US"]);
+    expect(parseLocation("Leipzig, DE, 04109").countries).toEqual(["DE"]);
     expect(storeCountries("Považská Bystrica, SK, 017 01", ["CA"])).toEqual(["SK"]);
     // Kenitra and Neiva are known towns, so the reader's own reading already gives Morocco and Colombia.
     expect(parseLocation("Kenitra, MA, 14000").countries).toEqual(["MA"]);
@@ -110,6 +112,23 @@ describe("store-time geo rule (QA B round 6/7, Pedro: narrow, same rule as the r
     expect(storeCountries("Bardstown, KY, New Albany, IN", ["US", "KY"])).toEqual(["US", "KY"]);
     expect(storeCountries("AZ-Show Low", ["US", "AZ"])).toEqual(["US", "AZ"]);
     expect(storeCountries("Worldwide", ["worldwide"])).toEqual(["worldwide"]);
+  });
+  it("never reads a store, suite or unit number, a far number or a ZIP-like postcode as a country (QA B round 8)", async () => {
+    const { storeCountries } = await import("./store");
+    const us = [
+      "York/Mechanicsburg/Chambersburg, PA #0063", "Foley, AL #0277", "Hixson/Goodlettsville/Sevierville, TN #1234",
+      "Waldorf/Lexington Park, MD #5512", "CO Falcon - 120030", "Malvern, PA, Suite 1200", "Mobile, AL, Ste 2100",
+      "Chelsea, MA 12150", "Remote, MA, 10001", "Andover, MA, 18100", "Newark, DE 07102", "Lewes, DE, 99999",
+      "Remote, ME 03801", "Remote, SD 68102", "Remote - LA 90001", "Los Angeles, LA 90012", "Boise, ID 99999",
+    ];
+    for (const line of us) {
+      expect(storeCountries(line, ["US"]), line).toEqual(["US"]);
+      expect(parseLocation(line).countries, line).toEqual(["US"]);
+    }
+    for (const line of ["Washington, DC/MD 20850", "Washington, DC, VA", "Arlington, VA, MD"]) expect(parseLocation(line).countries, line).toEqual(["US"]);
+    // A postcode written right after the code still counts where the shape cannot be a ZIP.
+    expect(storeCountries("Lushnje, AL, 9001", ["US"])).toEqual(["AL"]);
+    expect(storeCountries("Lushnje, AL #9001", ["US"])).toEqual(["US"]);
   });
   it("the role page and the backfill agree on such a row stored with no country", async () => {
     const { worldJobGeo } = await import("@/lib/geo/job-geo");

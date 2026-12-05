@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { claimCelebration } from "@/app/actions/app-celebrations";
-import { celebrationMessage, type CelebrationKind } from "@/lib/app/celebrations";
+import { CELEBRATION_STYLE, celebrationMessage, type CelebrationKind } from "@/lib/app/celebrations";
 import { appLocale } from "@/lib/app/copy";
 import { APPLICATION_OFFER_EVENT, type ApplicationOfferDetail } from "@/lib/app/applications-view";
 import { CelebrationLayer, playCelebration } from "@/components/app/v2/ui/celebrate";
@@ -23,14 +23,15 @@ const asked = new Set<string>();
 
 export async function celebrate(kind: CelebrationKind, ref: string | null, locale: string): Promise<void> {
   const memo = `${kind}:${ref ?? ""}`;
-  // "goal" may become true later in the same session (another earning), so only remember it once celebrated.
-  if (kind !== "goal" && asked.has(memo)) return;
-  if (kind !== "goal") asked.add(memo);
+  // "goal" / "week-goal" may become true later in the same session, so only remember them once celebrated.
+  const later = kind === "goal" || kind === "week-goal";
+  if (!later && asked.has(memo)) return;
+  if (!later) asked.add(memo);
   try {
     const r = await claimCelebration(kind, ref);
     if (r.ok && r.celebrate) {
-      if (kind === "goal") asked.add(memo);
-      playCelebration(celebrationMessage(r.facts, appLocale(locale)));
+      if (later) asked.add(memo);
+      playCelebration(celebrationMessage(r.facts, appLocale(locale)), CELEBRATION_STYLE[kind]);
     }
   } catch {
     /* a celebration is never worth an error message */

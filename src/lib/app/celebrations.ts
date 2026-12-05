@@ -3,12 +3,15 @@
  * each one is shown once, remembered in `AcademyLearner.uiTips.celebrated` (APP-536):
  * - `offer:<applicationId>` — an application reaches Oferta (once per application, not per period);
  * - `goal:<YYYY-MM>` — the month's goal is reached for the first time that month (account time zone);
- * - `first-application` — the account's first application ever.
+ * - `first-application` — the account's first application ever;
+ * - `week:<YYYY-MM-DD>` — the weekly applications goal (gamification) met, keyed by the week's Monday (motion spec M15).
+ * How each one plays (`CELEBRATION_STYLE`, Pedro 05/12): offer and month goal full confetti, first application a small
+ * burst, weekly goal a badge + toast without confetti.
  * Pure helpers only (keys, validation, messages); the server action decides whether the moment is real.
  */
 import type { AppLocale } from "./copy";
 
-export const CELEBRATION_KINDS = ["offer", "goal", "first-application"] as const;
+export const CELEBRATION_KINDS = ["offer", "goal", "first-application", "week-goal"] as const;
 export type CelebrationKind = (typeof CELEBRATION_KINDS)[number];
 
 export const isCelebrationKind = (v: unknown): v is CelebrationKind => typeof v === "string" && (CELEBRATION_KINDS as readonly string[]).includes(v);
@@ -16,6 +19,13 @@ export const isCelebrationKind = (v: unknown): v is CelebrationKind => typeof v 
 /** Application ids are cuids (letters and digits); anything else is refused. */
 const APP_ID = /^[a-z0-9]{8,40}$/i;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+/** How a celebration plays: confetti size, or a badge with no confetti at all. */
+export type CelebrationStyle = "confetti" | "small" | "badge";
+export const CELEBRATION_STYLE: Record<CelebrationKind, CelebrationStyle> = { offer: "confetti", goal: "confetti", "first-application": "small", "week-goal": "badge" };
+/** Pieces of the small burst (first application). */
+export const CONFETTI_SMALL_PIECES = 14;
 
 /**
  * The stored key of one celebration, or null when the reference is not valid for the kind.
@@ -29,6 +39,8 @@ export function celebrationKey(kind: CelebrationKind, ref?: string | null): stri
       return ref && MONTH.test(ref) ? `goal:${ref}` : null;
     case "first-application":
       return "first-application";
+    case "week-goal":
+      return ref && DAY.test(ref) ? `week:${ref}` : null;
   }
 }
 
@@ -39,12 +51,13 @@ export const alreadyCelebrated = (celebrated: readonly string[], key: string) =>
 export type CelebrationFacts = { kind: CelebrationKind; name: string | null; company: string | null; month: string | null };
 
 type OfferCopy = { withName: string; noName: string };
-const COPY: Record<AppLocale, { offer: OfferCopy; offerNoCompany: OfferCopy; goal: string; first: string; anon: string }> = {
+const COPY: Record<AppLocale, { offer: OfferCopy; offerNoCompany: OfferCopy; goal: string; first: string; week: string; anon: string }> = {
   pt: {
     offer: { withName: "Oferta da {company}! Parabéns, {name}.", noName: "Oferta da {company}! Parabéns." },
     offerNoCompany: { withName: "Uma oferta! Parabéns, {name}.", noName: "Uma oferta! Parabéns." },
     goal: "Meta de {month} atingida!",
     first: "Primeira candidatura registada. Bom começo.",
+    week: "Objetivo da semana cumprido. Bom trabalho.",
     anon: "Parabéns!",
   },
   en: {
@@ -52,6 +65,7 @@ const COPY: Record<AppLocale, { offer: OfferCopy; offerNoCompany: OfferCopy; goa
     offerNoCompany: { withName: "An offer! Congratulations, {name}.", noName: "An offer! Congratulations." },
     goal: "{month} goal reached!",
     first: "First application logged. Good start.",
+    week: "Weekly goal reached. Nice work.",
     anon: "Congratulations!",
   },
   es: {
@@ -59,6 +73,7 @@ const COPY: Record<AppLocale, { offer: OfferCopy; offerNoCompany: OfferCopy; goa
     offerNoCompany: { withName: "¡Una oferta! Enhorabuena, {name}.", noName: "¡Una oferta! Enhorabuena." },
     goal: "¡Meta de {month} alcanzada!",
     first: "Primera candidatura registrada. Buen comienzo.",
+    week: "Objetivo semanal cumplido. Buen trabajo.",
     anon: "¡Enhorabuena!",
   },
 };
@@ -86,6 +101,8 @@ export function celebrationMessage(f: CelebrationFacts, locale: AppLocale): stri
       return f.month ? fill(c.goal, { month: monthName(f.month, locale) }) : c.anon;
     case "first-application":
       return c.first;
+    case "week-goal":
+      return c.week;
   }
 }
 

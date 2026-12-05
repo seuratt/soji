@@ -7,6 +7,8 @@ import { updateUiTips } from "@/lib/app/ui-tips-store";
 import { alreadyCelebrated, celebrationKey, isCelebrationKind, type CelebrationFacts } from "@/lib/app/celebrations";
 import { accountMonth } from "@/lib/app/periods";
 import { loadMoneySummary } from "@/lib/app/money-summary-load";
+import { gameView } from "@/lib/app/gamification/service";
+import { weekOf } from "@/lib/app/gamification/engine";
 
 /** How recent the only application must be to count as the account's first (APP-535). */
 const FIRST_WINDOW_MS = 10 * 60 * 1000;
@@ -49,6 +51,13 @@ export async function claimCelebration(kind: unknown, ref?: unknown): Promise<Cl
       const { summary } = await loadMoneySummary(account);
       if (summary.goal?.state !== "done") return { ok: true, celebrate: false };
       facts.month = month;
+    } else if (kind === "week-goal") {
+      // Motion M15: the weekly goal of the game, from the same view Hoje and Progresso show (the browser's ref is ignored).
+      const game = await gameView(account.id, account.email, account.timezone, "");
+      if (!game?.week.met) return { ok: true, celebrate: false };
+      key = celebrationKey("week-goal", weekOf(game.today));
+      if (!key) return { ok: false, error: "invalid" };
+      if (alreadyCelebrated(stored.celebrated, key)) return { ok: true, celebrate: false };
     } else {
       key = celebrationKey("first-application")!;
       if (alreadyCelebrated(stored.celebrated, key)) return { ok: true, celebrate: false };

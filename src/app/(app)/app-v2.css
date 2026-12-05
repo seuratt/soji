@@ -3313,6 +3313,19 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-game-week-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-game-week-text .v2-body { color: var(--v2-fg-2); }
 .soji-app[data-ui="v2"] .v2-game-week-btn { margin-top: 4px; }
+/* Motion M15 · weekly goal badge (no confetti): a success seal on the ring that stamps in once per mount. */
+@keyframes v2-stamp { from { opacity: 0; transform: scale(1.6) rotate(-12deg); } }
+@keyframes v2-stamp-still { from { opacity: 0; } }
+.soji-app[data-ui="v2"] .v2-game-week-ring { position: relative; display: inline-grid; flex: none; }
+.soji-app[data-ui="v2"] .v2-game-week-badge {
+  position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--v2-success); color: #fff; box-shadow: 0 0 0 2px var(--v2-surface);
+  animation: v2-stamp var(--v2-dur-slow) var(--v2-ease-spring) both;
+}
+.soji-app[data-ui="v2"] .v2-game-week-badge svg { width: 14px; height: 14px; stroke-width: 3; }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-game-week-badge { animation: v2-stamp-still var(--v2-dur-quick) var(--v2-ease-out) both !important; }
+}
 .soji-app[data-ui="v2"] .v2-game-week-btn svg { width: 16px; height: 16px; }
 .soji-app[data-ui="v2"] .v2-game-week[data-met] .v2-ring { background: conic-gradient(var(--v2-st-oferta) calc(var(--v2-ring-p) * 1%), var(--v2-surface-3) 0); }
 

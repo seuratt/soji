@@ -15,7 +15,9 @@
  */
 const DEFAULT_SUSPICIOUS_CAP: Readonly<Record<string, number>> = {
   // Codes that are also common US-state / Land / canton / Indian-state abbreviations, with a generous cap of real roles.
-  VA: 20, VU: 100, CW: 500, NC: 500, AZ: 1500, KY: 1500, MS: 50, MO: 2000, MP: 200, BW: 800, SN: 800, SL: 300, ST: 50, SH: 50,
+  // One value per code: where a code is also in SMALL_COUNTRY_CAP this value is the one used (QA B round 2: NC said 500
+  // here while the small-country cap of 200 won; now both say what applies).
+  VA: 20, VU: 100, CW: 500, NC: 200, AZ: 1500, KY: 200, MS: 50, MO: 2000, MP: 200, BW: 800, SN: 800, SL: 300, ST: 50, SH: 50,
   TG: 300, MH: 100, YT: 200, CG: 500,
 };
 
@@ -37,13 +39,22 @@ const VISA_SMALL_CAP = 20;
 export const geoGuardOn = (env = process.env.WORLD_GEO_GUARD) => (env ?? "").toLowerCase() !== "off";
 
 /** Caps from WORLD_GEO_CAPS ("AZ:2000,NC:0,MO:-"): number = cap, "-" = never hidden. */
-export function capOverrides(raw = process.env.WORLD_GEO_CAPS): Record<string, number | null> {
+const warned = new Set<string>();
+export function capOverrides(raw = process.env.WORLD_GEO_CAPS, warn: (msg: string) => void = (m) => console.warn(m)): Record<string, number | null> {
   const out: Record<string, number | null> = {};
   for (const item of (raw ?? "").split(",")) {
+    if (!item.trim()) continue;
     const [code, v] = item.split(":").map((x) => x?.trim());
-    if (!code || !/^[A-Za-z]{2}$/.test(code) || v === undefined) continue;
-    if (v === "-") out[code.toUpperCase()] = null;
-    else if (/^\d+$/.test(v)) out[code.toUpperCase()] = Number(v);
+    const ok = !!code && /^[A-Za-z]{2}$/.test(code) && v !== undefined && (v === "-" || /^\d+$/.test(v));
+    if (!ok) {
+      // Told once per entry: a typo must not silently leave a country hidden or shown.
+      if (!warned.has(item)) {
+        warned.add(item);
+        warn(`[geo guard] WORLD_GEO_CAPS entry ignored: "${item.trim()}" (expected CODE:number or CODE:-)`);
+      }
+      continue;
+    }
+    out[code.toUpperCase()] = v === "-" ? null : Number(v);
   }
   return out;
 }
@@ -56,7 +67,7 @@ export function guardCap(code: string, { visa = false, caps }: { visa?: boolean;
   const small = SMALL_COUNTRY_CAP[c];
   const suspicious = DEFAULT_SUSPICIOUS_CAP[c];
   if (visa && (small !== undefined || suspicious !== undefined)) return Math.min(VISA_SMALL_CAP, suspicious ?? VISA_SMALL_CAP);
-  if (suspicious !== undefined) return small !== undefined ? Math.min(small, suspicious) : suspicious;
+  if (suspicious !== undefined) return suspicious;
   return small ?? null;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { namedCountries, worldJobGeo, worldJobPostingPlace } from "./job-geo";
-import { hiddenCountry, visibleCountries } from "./guard";
+import { capOverrides, guardCap, hiddenCountry, visibleCountries } from "./guard";
 import { codesScope, visitorVerdict } from "@/lib/job-extras/apply-scope";
 
 const names = (codes: string[]) => codes.map((c) => `name:${c}`);
@@ -97,5 +97,12 @@ describe("guard (P0.8)", () => {
     expect(hiddenCountry("NC", 1, { caps: "nc:0" })).toBe(true);
     expect(hiddenCountry("NC", undefined, { caps: "NC:0" })).toBe(true);
     expect(hiddenCountry("DE", 5, { caps: "DE:2" })).toBe(true);
+  });
+  it("one cap per code, and a bad WORLD_GEO_CAPS entry is reported (QA B round 2)", () => {
+    expect(guardCap("NC")).toBe(200);
+    expect(hiddenCountry("NC", 300)).toBe(true);
+    const warnings: string[] = [];
+    expect(capOverrides("AZ:2000,NC=0,QQQ:1,MO:x,LI:-", (m) => warnings.push(m))).toEqual({ AZ: 2000, LI: null });
+    expect(warnings).toHaveLength(3);
   });
 });

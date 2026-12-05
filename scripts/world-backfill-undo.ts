@@ -47,6 +47,11 @@ export function undoStatements(mode: "geo" | "eures-de", lines: string[], batch 
   return out;
 }
 
+/** Distinct rows a log would restore (a row logged twice by a rerun counts once). */
+export function undoRowCount(lines: string[]): number {
+  return new Set(lines.map((l) => l.trim()).filter(Boolean).map((l) => (JSON.parse(l) as { id: string }).id)).size;
+}
+
 function arg(name: string, def: string): string {
   const i = process.argv.indexOf(name);
   return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
@@ -61,7 +66,7 @@ async function main() {
   if (!existsSync(file)) throw new Error(`no undo log at ${file}`);
   const stmts = undoStatements(mode, readFileSync(file, "utf8").split("\n"), Math.min(Number(arg("--batch", "500")) || 500, 1000));
   const pause = Math.max(Number(arg("--sleep", "1000")) || 1000, 200);
-  console.log(`[undo] ${mode}: ${stmts.length} statements, ${stmts.reduce((n, s) => n + s.args.length, 0)} values`);
+  console.log(`[undo] ${mode}: ${undoRowCount(readFileSync(file, "utf8").split("\n"))} rows to restore in ${stmts.length} statements`);
   if (!apply) return console.log("[undo] DRY RUN (nothing written); pass --apply");
   const { wdb } = await import("@/lib/world/db");
   const db = wdb() as unknown as { $executeRawUnsafe(q: string, ...v: unknown[]): Promise<number>; $disconnect(): Promise<void> };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addToReport, capped, inWindow, planGeoFix, type GeoReport } from "../../../scripts/world-backfill-geo";
-import { undoStatements } from "../../../scripts/world-backfill-undo";
+import { undoRowCount, undoStatements } from "../../../scripts/world-backfill-undo";
 
 const row = (id: string, location: string, country: string, countries: unknown, regions = "") => ({ id, location, country, countries, regions });
 
@@ -41,6 +41,9 @@ describe("world-backfill-geo (plan only, never run against a server in tests)", 
 });
 
 describe("world-backfill-undo", () => {
+  it("dry run reports distinct rows", () => {
+    expect(undoRowCount(['{"id":"a"}', '{"id":"b"}', '{"id":"a"}', ""])).toBe(2);
+  });
   const fix = (id: string, from: string, to: string) => JSON.stringify({ id, from: { country: from, countries: [from], regions: "" }, to: { country: to, countries: [to], regions: ",NA," } });
   it("puts old values back only where the row still holds the backfill's value, first logged value wins", () => {
     const s = undoStatements("geo", [fix("a", "NC", "US"), fix("b", "NC", "US"), fix("a", "XX", "US"), ""]);

@@ -44,7 +44,7 @@ export function PopupShell({
           type="button"
           onClick={onClose}
           aria-label={closeLabel}
-          className="absolute right-4 top-4 flex size-9 items-center justify-center rounded-full border border-line text-text-muted transition-colors hover:text-text"
+          className="absolute right-3 top-3 flex size-11 items-center justify-center rounded-full border border-line text-text-muted transition-colors hover:text-text"
         >
           ✕
         </button>

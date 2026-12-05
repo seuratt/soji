@@ -89,7 +89,7 @@ function ProApplyDialog({ gate, job, onContinue, onMatch }: { gate: ProApplyGate
         <Sparkles className="size-3.5" aria-hidden />
         {c.eyebrow}
       </p>
-      <h2 id="pro-apply-title" className="mt-2 pr-10 font-display text-xl leading-tight font-semibold text-balance text-text sm:text-2xl">
+      <h2 id="pro-apply-title" className="mt-2 pr-12 font-display text-xl leading-tight font-semibold text-balance text-text sm:text-2xl">
         {c.title}
       </h2>
       <p className="mt-2 text-sm leading-relaxed text-text-muted">{fill(c.body, { job: job.title })}</p>
@@ -154,13 +154,13 @@ function ProApplyDialog({ gate, job, onContinue, onMatch }: { gate: ProApplyGate
         onClick={() => onContinue("button")}
         className={
           step === "saved"
-            ? "mt-3 min-h-12 w-full rounded-full bg-accent-button px-5 text-base font-semibold text-white transition-colors hover:opacity-90"
-            : "mt-3 min-h-11 w-full rounded-full border border-line px-5 text-sm font-medium text-text-muted transition-colors hover:text-text"
+            ? `${gate.match ? "mt-2" : "mt-3"} min-h-12 w-full rounded-full bg-accent-button px-5 text-base font-semibold text-white transition-colors hover:opacity-90`
+            : `${gate.match ? "mt-2" : "mt-3"} min-h-11 w-full rounded-full border border-line px-5 text-sm font-medium text-text-muted transition-colors hover:text-text`
         }
       >
         {c.continue}
       </button>
-      <div className="mt-2 text-center">
+      <div className={`${gate.match ? "mt-0" : "mt-2"} text-center`}>
         <button
           type="button"
           onClick={() => {
@@ -168,7 +168,7 @@ function ProApplyDialog({ gate, job, onContinue, onMatch }: { gate: ProApplyGate
             track("pro_popup_hide_today", { job: ref });
             onContinue("hide");
           }}
-          className="min-h-9 px-2 text-xs text-text-muted underline underline-offset-2 hover:text-text"
+          className="min-h-11 px-3 text-xs text-text-muted underline underline-offset-2 hover:text-text"
         >
           {c.hideToday}
         </button>
@@ -204,7 +204,7 @@ function PopupMatch({ match, jobRef, locale, onOpen }: { match: MatchPopupProps;
         onOpen();
       }}
       // A compact link, not a box: with it the popup must still fit on a 667px-tall phone.
-      className="mt-2 flex min-h-9 w-full items-center text-left text-[13px] leading-snug font-medium text-accent-strong underline underline-offset-2 hover:text-text"
+      className="mt-0.5 flex min-h-11 w-full items-center text-left text-[13px] leading-snug font-medium text-accent-strong underline underline-offset-2 hover:text-text"
     >
       {match.copy.popup.entry} →
     </button>

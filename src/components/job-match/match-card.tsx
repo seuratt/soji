@@ -49,7 +49,8 @@ export function lineText(c: MatchCopy, item: Reason | Gap, locale: string): stri
 const isTouch = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 
 const TAP = "inline-flex min-h-11 items-center";
-const FIELD = "rounded-xl border border-line bg-surface text-base font-normal text-text";
+// w-full min-w-0: a long country name or file name must never widen the page on a 320px phone.
+const FIELD = "w-full min-w-0 rounded-xl border border-line bg-surface text-base font-normal text-text";
 
 /** "Apply to this job" under the result: the same address and click counting as the page's own Apply button, without the popup. */
 function ApplyHere({ apply, label }: { apply: MatchApply; label: string }) {
@@ -148,6 +149,13 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate, app
       if (!kept && !isTouch()) root.current?.querySelector<HTMLElement>("textarea")?.focus({ preventScroll: true });
     });
   }, [locale, jobRef, run]);
+
+  // The picked country belongs to this job's card: a new job page starts from the geo guess again, and the "Can I apply?"
+  // block comes back (QA round 3: reset, not carried over).
+  useEffect(() => {
+    setPickedCountry("");
+    return () => setPickedCountry("");
+  }, [jobRef]);
 
   // The apply popup's "see your match first" opens this card.
   useEffect(() => {
@@ -248,7 +256,7 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate, app
           <p className="order-2 text-xs text-text-muted">{c.or}</p>
           <label className="order-1 grid gap-1 text-sm font-medium text-text sm:order-3">
             {c.uploadLabel}
-            <input name="file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="min-h-11 text-base font-normal text-text-muted file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-full file:border file:border-accent/60 file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-accent-strong hover:file:bg-accent-soft" />
+            <input name="file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="w-full min-w-0 min-h-11 text-base font-normal text-text-muted file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-full file:border file:border-accent/60 file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-accent-strong hover:file:bg-accent-soft" />
           </label>
           <label className="order-4 grid gap-1 text-sm font-medium text-text">
             {c.countryLabel}

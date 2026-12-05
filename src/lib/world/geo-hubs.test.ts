@@ -78,6 +78,7 @@ describe("header menu lists", () => {
     expect(keys).not.toContain("VA");
     expect(n.countries.every((l) => !/\d/.test(l.label))).toBe(true);
     expect(n.cities).toHaveLength(8);
+    expect(n.cities.map((l) => l.key)).not.toContain(CITIES[3].slug); // 4 roles: noindex hub, not in the menu
     expect(n.cities[0].href).toBe(worldCityHubPath(CITIES[0].slug));
   });
   it("searched list can be overridden by env", () => {

@@ -93,18 +93,19 @@ export function buildWorldNav(input: {
   allJobs: string;
   env?: NodeJS.ProcessEnv;
 }): WorldNavData {
-  const available = hubCountries(input.counts, input.env).sort((a, b) => b.n - a.n);
+  // Only indexable hubs (10+ roles): the menu never sends people or crawlers to a thin noindex page.
+  const available = hubCountries(input.counts, input.env).filter((c) => geoHubIndexable(c.n)).sort((a, b) => b.n - a.n);
   const has = new Set(available.map((c) => c.code));
   const top = available.slice(0, 5).map((c) => c.code);
   const searched = input.searched.filter((c) => has.has(c) && !top.includes(c)).slice(0, 5);
   const link = (code: string): NavLink => ({ key: code, href: countryHubPath(code), label: input.countryName(code) });
-  const cities = hubCities(input.cities).slice(0, 8).map((x) => ({ key: x.city.slug, href: worldCityHubPath(x.city.slug), label: input.cityName(x.city) }));
+  const cities = hubCities(input.cities).filter((x) => geoHubIndexable(x.n)).slice(0, 8).map((x) => ({ key: x.city.slug, href: worldCityHubPath(x.city.slug), label: input.cityName(x.city) }));
   return {
     allJobs: input.allJobs,
     countries: [...top, ...searched].map(link),
     cities,
     // Visitor's own country: any country with an indexable hub (the top 60 at most keeps the page payload small).
-    visitor: available.filter((c) => geoHubIndexable(c.n)).slice(0, 60).map((c) => link(c.code)),
+    visitor: available.slice(0, 60).map((c) => link(c.code)),
     labels: input.labels,
   };
 }

@@ -98,7 +98,7 @@ export function WorldNavMenu({ label, nav }: { label: string; nav: WorldNavData 
         {label}<ChevronDown aria-hidden className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="absolute left-1/2 top-full z-50 mt-3 w-[26rem] -translate-x-1/2 rounded-xl border border-line bg-paper p-2 shadow-lg">
+        <div className="absolute left-0 top-full z-50 mt-3 w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-paper p-2 shadow-lg">
           <WorldNavPanel nav={nav} visitor={visitor} variant="desktop" onPick={() => setOpen(false)} />
         </div>
       )}

@@ -103,7 +103,7 @@ export default async function LocaleLayout({
   // Header "Worldwide" dropdown (switch world_geo_hubs): lists from the snapshots, cached in memory, never a query per request.
   const tn = await getTranslations({ locale, namespace: "nav" });
   const worldMenu = worldEnabled()
-    ? await worldNavData(locale, { countries: tn("worldCountries"), cities: tn("worldCities"), allCountries: tn("worldAllCountries"), allCities: tn("worldAllCities"), yourCountry: tn("worldYourCountry") }, tn("worldAllJobs")).catch(() => undefined)
+    ? await worldNavData(locale, { countries: tn("worldCountries"), cities: tn("worldCities"), allCountries: tn("worldAllCountries"), allCities: tn("worldAllCities"), yourCountry: tn("worldYourCountry"), toggle: tn("worldMenuToggle") }, tn("worldAllJobs")).catch(() => undefined)
     : undefined;
 
   return (

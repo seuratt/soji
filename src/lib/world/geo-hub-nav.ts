@@ -16,7 +16,7 @@ export type WorldNavData = {
   cities: NavLink[];
   /** Countries the visitor's own country can be picked from (code → link), for the first row once /api/geo-country answers. */
   visitor: NavLink[];
-  labels: { countries: string; cities: string; allCountries: string; allCities: string; yourCountry: string };
+  labels: { countries: string; cities: string; allCountries: string; allCities: string; yourCountry: string; toggle: string };
 };
 
 /** Desktop order once the visitor's country is known: it goes first and is not repeated. */

@@ -17,7 +17,8 @@
     "worldCities": "Cities",
     "worldAllCountries": "See all countries",
     "worldAllCities": "See all cities",
-    "worldYourCountry": "Your country"
+    "worldYourCountry": "Your country",
+    "worldMenuToggle": "Countries and cities"
   },
   "footer": {
     "tagline": "Curated remote jobs and freelance expert work, in one place.",

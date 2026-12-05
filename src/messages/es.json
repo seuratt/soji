@@ -17,7 +17,8 @@
     "worldCities": "Ciudades",
     "worldAllCountries": "Ver todos los países",
     "worldAllCities": "Ver todas las ciudades",
-    "worldYourCountry": "Tu país"
+    "worldYourCountry": "Tu país",
+    "worldMenuToggle": "Países y ciudades"
   },
   "footer": {
     "tagline": "Empleos remotos y trabajo freelance de especialista, en un solo lugar.",

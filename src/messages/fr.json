@@ -17,7 +17,8 @@
     "worldCities": "Villes",
     "worldAllCountries": "Voir tous les pays",
     "worldAllCities": "Voir toutes les villes",
-    "worldYourCountry": "Votre pays"
+    "worldYourCountry": "Votre pays",
+    "worldMenuToggle": "Pays et villes"
   },
   "footer": {
     "tagline": "Offres à distance et missions freelance d'expert, au même endroit.",

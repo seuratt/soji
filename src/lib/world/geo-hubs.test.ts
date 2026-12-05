@@ -27,7 +27,7 @@ const counts = [
 ];
 const cities = Object.fromEntries(CITIES.slice(0, 12).map((c, i) => [c.slug, { n: (12 - i) * 100, ids: [`id-${i}`] }]));
 cities[CITIES[3].slug] = { n: 4, ids: ["small"] }; // below the index bar
-const labels = { countries: "Countries", cities: "Cities", allCountries: "See all countries", allCities: "See all cities", yourCountry: "Your country" };
+const labels = { countries: "Countries", cities: "Cities", allCountries: "See all countries", allCities: "See all cities", yourCountry: "Your country", toggle: "Countries and cities" };
 const nav = (): WorldNavData => buildWorldNav({ counts, cities, searched: DEFAULT_SEARCHED, countryName: (c) => `name-${c}`, cityName: (c) => c.name, labels, allJobs: "All jobs" });
 
 describe("hub paths", () => {
@@ -112,13 +112,19 @@ describe("dropdown rendering", () => {
     const mobile = renderToStaticMarkup(createElement(WorldNavPanel, { nav: nav(), visitor: null, variant: "mobile" }));
     expect((mobile.match(/<a /g) ?? []).length).toBeLessThanOrEqual(12);
   });
-  it("header: plain link when the switch is off, dropdown button when on", async () => {
+  it("header: plain link when the switch is off; on, the label still links and a separate chevron discloses the panel", async () => {
     const { SiteHeader } = await import("@/components/site-header");
     const off = renderToStaticMarkup(createElement(SiteHeader, { worldLabel: "Worldwide jobs" }));
     expect(off).toContain('href="/jobs/worldwide"');
-    expect(off).not.toContain('aria-haspopup="true">Worldwide jobs');
+    expect(off).not.toContain('aria-label="Countries and cities"');
     const on = renderToStaticMarkup(createElement(SiteHeader, { worldLabel: "Worldwide jobs", worldMenu: nav() }));
-    expect(on).toMatch(/aria-haspopup="true"[^>]*>Worldwide jobs/);
+    expect(on).toMatch(/<a href="\/jobs\/worldwide"[^>]*>Worldwide jobs<\/a>/);
+    const btn = /<button[^>]*aria-label="Countries and cities"[^>]*>/.exec(on)?.[0] ?? "";
+    expect(btn).toContain('aria-expanded="false"');
+    expect(btn).toMatch(/aria-controls="[^"]+"/);
+    expect(btn).not.toContain("aria-haspopup");
+    const id = /aria-controls="([^"]+)"/.exec(btn)![1];
+    expect(on).toContain(`id="${id}" hidden=""`);
   });
 });
 

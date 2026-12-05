@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { track } from "@/lib/track";
@@ -78,45 +78,59 @@ export function WorldNavPanel({ nav, visitor, variant, onPick }: PanelProps) {
   );
 }
 
-/** Desktop "Worldwide" dropdown, same behaviour as the Free tools menu: opens on click; Escape or a click outside closes it. */
+/**
+ * Desktop "Worldwide" entry (disclosure pattern, QA B 2026-12-05): the label is a link to /jobs/worldwide; the chevron is a
+ * separate button that shows the panel (aria-expanded + aria-controls, no menu roles). Escape closes it and returns focus to
+ * the button; a click outside or focus leaving the entry (Tab) closes it.
+ */
 export function WorldNavMenu({ label, nav }: { label: string; nav: WorldNavData }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
   const visitor = useVisitor(open);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
     };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
   return (
-    <div ref={ref} className="relative">
-      <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)} className={`inline-flex items-center gap-1 ${linkCls}`}>
-        {label}<ChevronDown aria-hidden className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+    <div ref={ref} className="relative inline-flex items-center gap-0.5"
+      onBlur={(e) => { if (open && !ref.current?.contains(e.relatedTarget as Node | null)) setOpen(false); }}>
+      <Link href={WORLD_LIST} className={linkCls}>{label}</Link>
+      <button ref={button} type="button" aria-expanded={open} aria-controls={panelId} aria-label={nav.labels.toggle} title={nav.labels.toggle}
+        onClick={() => setOpen((v) => !v)} className="inline-flex size-6 items-center justify-center rounded text-text-muted hover:text-text">
+        <ChevronDown aria-hidden className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && (
-        <div className="absolute left-0 top-full z-50 mt-3 w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-paper p-2 shadow-lg">
-          <WorldNavPanel nav={nav} visitor={visitor} variant="desktop" onPick={() => setOpen(false)} />
-        </div>
-      )}
+      <div id={panelId} hidden={!open} className="absolute left-0 top-full z-50 mt-3 w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-paper p-2 shadow-lg">
+        {open && <WorldNavPanel nav={nav} visitor={visitor} variant="desktop" onPick={() => setOpen(false)} />}
+      </div>
     </div>
   );
 }
 
-/** Mobile accordion inside the burger menu. */
+/** Mobile entry inside the burger menu: the label goes to /jobs/worldwide, the chevron opens the accordion. */
 export function WorldNavAccordion({ label, nav, onPick }: { label: string; nav: WorldNavData; onPick: () => void }) {
   const [open, setOpen] = useState(false);
+  const panelId = useId();
   const visitor = useVisitor(open);
   return (
     <div>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft">
-        {label}<ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && <WorldNavPanel nav={nav} visitor={visitor} variant="mobile" onPick={onPick} />}
+      <div className="flex items-center justify-between">
+        <Link href={WORLD_LIST} onClick={onPick} className="flex-1 rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft">{label}</Link>
+        <button type="button" aria-expanded={open} aria-controls={panelId} aria-label={nav.labels.toggle} onClick={() => setOpen((v) => !v)}
+          className="flex size-11 items-center justify-center rounded-lg text-text hover:bg-paper-soft">
+          <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        </button>
+      </div>
+      <div id={panelId} hidden={!open}>{open && <WorldNavPanel nav={nav} visitor={visitor} variant="mobile" onPick={onPick} />}</div>
     </div>
   );
 }

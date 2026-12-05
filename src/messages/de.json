@@ -17,7 +17,8 @@
     "worldCities": "Städte",
     "worldAllCountries": "Alle Länder ansehen",
     "worldAllCities": "Alle Städte ansehen",
-    "worldYourCountry": "Ihr Land"
+    "worldYourCountry": "Ihr Land",
+    "worldMenuToggle": "Länder und Städte"
   },
   "footer": {
     "tagline": "Remote-Jobs und freiberufliche Expertenarbeit an einem Ort.",

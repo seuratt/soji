@@ -7,6 +7,7 @@ import { areaOf, regionsOf } from "@/lib/tech-jobs/classify";
 import { wordCount } from "@/lib/tech-jobs/text";
 import { summaryOf } from "@/lib/tech-jobs/queries";
 import { roleSignals } from "./signals";
+import { norm, parseLocation } from "@/lib/geo/parse-location";
 import { baseTitle, groupClones, mergeGroup, type CloneInput, type Variant } from "@/lib/tech-jobs/clones";
 
 /**
@@ -64,6 +65,37 @@ export function dedupKeyOf(company: string, title: string, location: string, wor
   return createHash("sha1").update([who, squash(baseTitle(title, location)), workMode, place].join("|")).digest("hex");
 }
 
+/**
+ * Public employment services and the portals that republish them (AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05 E): EURES
+ * republishes the Bundesagentur's ads with a district instead of the town, the official occupation added to the title and
+ * the employer without "SE"/"KG", so the general key never matches. Their key drops the town and keeps the state.
+ */
+export const PUBLIC_SOURCES = new Set(["eures", "bundesagentur", "arbetsformedlin", "arbetsformedling", "jobsch", "jobbankca", "jobbank", "francetravail", "poleemploi", "vdab", "forem", "actiris"]);
+const PUBLIC_COMPANY_SUFFIX = /\b(se|kg|kgaa|ohg|gbr|mbh|ug|e k|ek|ev|e v|gmbh co kg|ag co kg|inc|llc|ltd|limited|corp|corporation|gmbh|ag|sa|s a|bv|plc|co|group|holdings?|ab|as|oy|sarl|sas|srl|spa|nv)\b/g;
+/** "Kunsthandwerker (m/w/d) (Kunsthandwerker/in)" → "kunsthandwerker". */
+export const publicTitle = (title: string) =>
+  squash(title.replace(/\((?:[mwdfhx]\s*[/|,]\s*){1,3}[mwdfhx]\*?\)|\b[mwd]\s*\/\s*[mwd]\s*\/\s*[mwd]\b/gi, " ").replace(/\([^)]*\)/g, " ").replace(/\s[-–|]\s.*$/, " "));
+/** Key for public-service roles: employer, title without gender markers or the official occupation, country, state. */
+export function publicDedupKeyOf(company: string, title: string, country: string, region: string | null, workMode: WorkMode): string {
+  const who = squash(company.replace(/&/g, " ")).replace(PUBLIC_COMPANY_SUFFIX, " ").replace(/\s+/g, " ").trim();
+  return createHash("sha1").update(["pub", who, publicTitle(title), workMode, country.toUpperCase(), squash(region ?? "")].join("|")).digest("hex");
+}
+
+/** German states as EURES and the Bundesagentur write them, one key each ("Baden Wuerttemberg", "Baden-Württemberg" → bw). */
+const DE_STATE: Record<string, string> = {
+  "baden wurttemberg": "bw", "baden wuerttemberg": "bw", bw: "bw", bayern: "by", bavaria: "by", by: "by", berlin: "be", be: "be", brandenburg: "bb", bb: "bb",
+  bremen: "hb", hb: "hb", hamburg: "hh", hh: "hh", hessen: "he", hesse: "he", he: "he", "mecklenburg vorpommern": "mv", mv: "mv", niedersachsen: "ni",
+  "lower saxony": "ni", ni: "ni", nds: "ni", "nordrhein westfalen": "nw", "north rhine westphalia": "nw", nw: "nw", nrw: "nw", "rheinland pfalz": "rp",
+  "rhineland palatinate": "rp", rp: "rp", saarland: "sl", sl: "sl", sachsen: "sn", saxony: "sn", sn: "sn", "sachsen anhalt": "st", "saxony anhalt": "st",
+  st: "st", "schleswig holstein": "sh", sh: "sh", thuringen: "th", thueringen: "th", thuringia: "th", th: "th",
+};
+/** The state of a public-service location, comparable across sources (German states mapped to one code). */
+export function publicRegionOf(location: string): { country: string; region: string | null } {
+  const p = parseLocation(location);
+  const region = p.region ? norm(p.region) : null;
+  return { country: p.primary, region: region && p.primary === "DE" ? (DE_STATE[region] ?? region) : region };
+}
+
 /** The first country of the role, for the country filter ("" for worldwide or unknown). */
 export const primaryCountry = (countries: string[]) => (countries.includes("worldwide") ? "" : (countries.find((c) => /^[A-Z]{2}$/i.test(c)) ?? "").toUpperCase());
 
@@ -84,7 +116,8 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
   const p = g.primary;
   const countries = g.countries === "worldwide" ? ["worldwide"] : g.countries;
   const location = (g.variants ? placesLine(g.location, p.location) : p.location || g.location).slice(0, 300);
-  const dedupKey = dedupKeyOf(p.company, g.title, location, p.workMode);
+  const pub = PUBLIC_SOURCES.has(p.source.toLowerCase()) ? publicRegionOf(location) : null;
+  const dedupKey = pub && pub.country ? publicDedupKeyOf(p.company, g.title, pub.country, pub.region, p.workMode) : dedupKeyOf(p.company, g.title, location, p.workMode);
   const existing = await db.worldJob.findUnique({ where: { externalId: p.id }, select: { id: true, title: true, location: true, words: true, closedAt: true, workMode: true } });
   const words = wordCount(p.description);
   if (existing && !existing.closedAt && existing.title === g.title.slice(0, 300) && existing.location === location && existing.words === words && existing.workMode === p.workMode) {

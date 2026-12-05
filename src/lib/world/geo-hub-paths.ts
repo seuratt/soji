@@ -101,7 +101,7 @@ export function buildWorldNav(input: {
   const top = available.slice(0, 5).map((c) => c.code);
   const searched = input.searched.filter((c) => has.has(c) && !top.includes(c)).slice(0, 5);
   const link = (code: string): NavLink => ({ key: code, href: countryHubPath(code), label: input.countryName(code) });
-  const cities = hubCities(input.cities).filter((x) => geoHubIndexable(x.n)).slice(0, 8).map((x) => ({ key: x.city.slug, href: worldCityHubPath(x.city.slug), label: input.cityName(x.city) }));
+  const cities = hubCities(input.cities).filter((x) => geoHubIndexable(x.n)).slice(0, 8).map((x) => ({ key: x.city.slug, href: worldCityHubPath(x.city.slug), label: input.cityName(x.city), country: x.city.country }));
   return {
     allJobs: input.allJobs,
     countries: [...top, ...searched].map(link),

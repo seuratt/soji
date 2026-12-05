@@ -125,6 +125,21 @@ describe("dropdown rendering", () => {
     expect(btn).not.toContain("aria-haspopup");
     const id = /aria-controls="([^"]+)"/.exec(btn)![1];
     expect(on).toContain(`id="${id}" hidden=""`);
+    // 44 px target for keyboard and touch (Pedro 2026-12-05).
+    expect(btn).toContain("size-11");
+  });
+  it("cities of the visitor's country come first, once (Pedro 2026-12-05)", async () => {
+    const { citiesWithVisitor } = await import("./geo-hub-nav");
+    const list = [
+      { key: "london", href: "/l", label: "London", country: "GB" },
+      { key: "lisbon", href: "/li", label: "Lisboa", country: "PT" },
+      { key: "paris", href: "/p", label: "Paris", country: "FR" },
+      { key: "porto", href: "/po", label: "Porto", country: "PT" },
+    ];
+    expect(citiesWithVisitor(list, "PT").map((c) => c.key)).toEqual(["lisbon", "porto", "london", "paris"]);
+    expect(citiesWithVisitor(list, "DE").map((c) => c.key)).toEqual(["london", "lisbon", "paris", "porto"]);
+    expect(citiesWithVisitor(list, null)).toBe(list);
+    expect(nav().cities.every((c) => /^[A-Z]{2}$/.test(c.country ?? ""))).toBe(true);
   });
 });
 

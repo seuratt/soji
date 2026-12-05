@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { track } from "@/lib/track";
-import { CITIES_INDEX, COUNTRIES_INDEX, GEO_HUB_BASE as WORLD_LIST, mobileNav, withVisitor, type NavLink, type WorldNavData } from "@/lib/world/geo-hub-nav";
+import { CITIES_INDEX, citiesWithVisitor, COUNTRIES_INDEX, GEO_HUB_BASE as WORLD_LIST, mobileNav, withVisitor, type NavLink, type WorldNavData } from "@/lib/world/geo-hub-nav";
 
 const linkCls = "whitespace-nowrap text-sm font-medium text-text-muted hover:text-text";
 const itemCls = "block rounded-lg px-3 py-1.5 text-sm text-text-muted hover:bg-paper-soft hover:text-text";
@@ -38,7 +38,7 @@ type PanelProps = { nav: WorldNavData; visitor: string | null; variant: "desktop
  */
 export function WorldNavPanel({ nav, visitor, variant, onPick }: PanelProps) {
   const mobile = variant === "mobile";
-  const lists = mobile ? mobileNav(nav, visitor) : { countries: withVisitor(nav, visitor), cities: nav.cities };
+  const lists = mobile ? mobileNav(nav, visitor) : { countries: withVisitor(nav, visitor), cities: citiesWithVisitor(nav.cities, visitor) };
   const pick = (event: string, params: Record<string, string>) => () => { track(event, params); onPick?.(); };
   const cls = mobile ? "block rounded-lg px-3 py-2 pl-6 text-base font-medium text-text hover:bg-paper-soft" : itemCls;
   const own = visitor && lists.countries[0]?.key === visitor ? visitor : null;
@@ -79,16 +79,27 @@ export function WorldNavPanel({ nav, visitor, variant, onPick }: PanelProps) {
 }
 
 /**
- * Desktop "Worldwide" entry (disclosure pattern, QA B 2026-12-05): the label is a link to /jobs/worldwide; the chevron is a
- * separate button that shows the panel (aria-expanded + aria-controls, no menu roles). Escape closes it and returns focus to
- * the button; a click outside or focus leaving the entry (Tab) closes it.
+ * Desktop "Worldwide" entry (disclosure pattern, QA B 2026-12-05; hover, Pedro 2026-12-05): the label is a link to
+ * /jobs/worldwide; a mouse resting on the entry opens the panel after a short delay and leaving it closes it after another
+ * (no flicker when the pointer crosses the gap); the 44 px chevron button opens it for keyboard and touch (aria-expanded +
+ * aria-controls, no menu roles). Escape closes it and returns focus to the button; a click outside or focus leaving the entry
+ * (Tab) closes it. A click on the chevron while the panel is open from hover keeps it open.
  */
+export const HOVER_OPEN_MS = 120;
+export const HOVER_CLOSE_MS = 250;
 export function WorldNavMenu({ label, nav }: { label: string; nav: WorldNavData }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const byHover = useRef(false);
   const panelId = useId();
   const visitor = useVisitor(open);
+  const later = (fn: () => void, ms: number) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(fn, ms);
+  };
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -102,15 +113,25 @@ export function WorldNavMenu({ label, nav }: { label: string; nav: WorldNavData 
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
   return (
-    <div ref={ref} className="relative inline-flex items-center gap-0.5"
+    <div ref={ref} className="relative inline-flex items-center"
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") later(() => { if (!open) byHover.current = true; setOpen(true); }, HOVER_OPEN_MS); }}
+      onPointerLeave={(e) => { if (e.pointerType === "mouse") later(() => { if (byHover.current) setOpen(false); }, HOVER_CLOSE_MS); }}
       onBlur={(e) => { if (open && !ref.current?.contains(e.relatedTarget as Node | null)) setOpen(false); }}>
       <Link href={WORLD_LIST} className={linkCls}>{label}</Link>
       <button ref={button} type="button" aria-expanded={open} aria-controls={panelId} aria-label={nav.labels.toggle} title={nav.labels.toggle}
-        onClick={() => setOpen((v) => !v)} className="inline-flex size-6 items-center justify-center rounded text-text-muted hover:text-text">
-        <ChevronDown aria-hidden className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+        onClick={() => {
+          if (timer.current) clearTimeout(timer.current);
+          if (open && byHover.current) byHover.current = false;
+          else { byHover.current = false; setOpen((v) => !v); }
+        }}
+        className="-my-3 -mr-3 inline-flex size-11 items-center justify-center rounded-lg text-text-muted hover:text-text">
+        <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      <div id={panelId} hidden={!open} className="absolute left-0 top-full z-50 mt-3 w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-paper p-2 shadow-lg">
-        {open && <WorldNavPanel nav={nav} visitor={visitor} variant="desktop" onPick={() => setOpen(false)} />}
+      {/* Padding, not margin, above the panel: the pointer crossing it stays inside the entry. */}
+      <div id={panelId} hidden={!open} className="absolute left-0 top-full z-50 w-[26rem] max-w-[calc(100vw-2rem)] pt-2">
+        <div className="rounded-xl border border-line bg-paper p-2 shadow-lg">
+          {open && <WorldNavPanel nav={nav} visitor={visitor} variant="desktop" onPick={() => setOpen(false)} />}
+        </div>
       </div>
     </div>
   );

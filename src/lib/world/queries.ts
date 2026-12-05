@@ -88,10 +88,12 @@ const countKey = (where: Prisma.WorldJobWhereInput) => `count:${createHash("sha1
 
 /**
  * At most 3 counts at once on the VPS store (each can scan millions of rows): crawlers walking filter combinations used to
- * take every pool connection with counts and the whole section failed (2026-12-01). A count that waits 20 s for a slot fails
- * its own request only. Waiting holds no connection.
+ * take every pool connection with counts and the whole section failed (2026-12-01). A count that waits COUNT_WAIT_MS for a slot
+ * fails its own request only. Waiting holds no connection.
  */
 const COUNT_SLOTS = 3;
+/** How long a count waits for a slot before its request fails (was 20 s; waiting requests piled up on 2026-12-05). */
+const COUNT_WAIT_MS = 2_000;
 let countsRunning = 0;
 const countQueue: (() => void)[] = [];
 async function countSlot(): Promise<() => void> {
@@ -99,7 +101,7 @@ async function countSlot(): Promise<() => void> {
   if (countsRunning >= COUNT_SLOTS) {
     await new Promise<void>((resolve, reject) => {
       const go = () => { clearTimeout(timer); resolve(); };
-      const timer = setTimeout(() => { const i = countQueue.indexOf(go); if (i >= 0) countQueue.splice(i, 1); reject(new Error("world count queue full")); }, 20_000);
+      const timer = setTimeout(() => { const i = countQueue.indexOf(go); if (i >= 0) countQueue.splice(i, 1); reject(new Error("world count queue full")); }, COUNT_WAIT_MS);
       countQueue.push(go);
     });
   }

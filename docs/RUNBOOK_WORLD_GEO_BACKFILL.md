@@ -124,3 +124,21 @@ as Vatican City counts as the US) and codes the guard watches never count or com
 City". Load: each board is read at most once per 24 h per process, at most 3 boards at a time; a busy pool or a down store
 gives no JobPosting for that request instead of a queued query. Not precomputed in the snapshot job on purpose: it would need
 a GROUP BY board over all open roles (a whole-table aggregate on the VPS) inside a job whose lock already ran long.
+
+## Public-service dedupe key transition (QA B round 4)
+Production stored every row with the general dedupe key. This branch gives public-service rows (BA, EURES, national
+services) their own key, so after deploy ~94% of the stored public-service rows have the old key. Unchanged rows are not
+rewritten ("same" only touches `lastSeenAt`) and twins are looked up for new ids only, so **during the transition the twin
+lookup checks both keys**: `dedupKey IN (public key, general key)` (one read on the `dedupKey` index). Without it, copies from
+another source that were suppressed would come back as their own roles until the old row closes.
+- `WORLD_DEDUP_TRANSITION_END` = ISO date the transition ends (default `2027-02-01`), or `off` to end it now.
+- End it when the old keys are gone: rows are rewritten on any change, and the optional re-key below rewrites the rest.
+
+### Optional re-key (not run; Pedro decides)
+Rewrites `dedupKey` of open public-service rows to the key the loader writes now. Primary-key batches, 5 s cap per statement,
+02:00–05:00 UTC only, stops at 05:00 or load > 4, resumable, old keys in `logs/world-rekey-public.undo.jsonl`.
+```bash
+npx tsx scripts/world-rekey-public.ts --max-batches 20     # dry run: counts rows whose key would change
+npx tsx scripts/world-rekey-public.ts --apply              # ~8 000 batches of 1 000 rows, 1 s pause → several nights
+```
+After it has gone through all rows, set `WORLD_DEDUP_TRANSITION_END=off`.

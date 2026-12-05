@@ -121,6 +121,26 @@ const placesLine = (line: string, fallback: string) => {
   return !s || /^remote$/i.test(s) ? fallback : s;
 };
 
+/**
+ * Key transition for public-service roles (QA B round 4). Production stored every row with the general key (dedupKeyOf);
+ * this branch gives public-service rows their own key (publicDedupKeyOf). An unchanged row keeps its stored key ("same" does
+ * not rewrite it), and twins are looked up only for new ids, so without a transition a copy from another source would no
+ * longer find the row stored under the old key and would come back as its own role. Until the transition ends, the twin
+ * lookup of a public-service role checks both keys (`dedupKey IN (public, general)`, one index read).
+ *
+ * WORLD_DEDUP_TRANSITION_END: ISO date the transition ends (default below), or "off" to end it now. End it once every open
+ * public-service row has been rewritten or re-keyed (docs/RUNBOOK_WORLD_GEO_BACKFILL.md, optional re-key script).
+ */
+export const DEDUP_TRANSITION_END_DEFAULT = "2027-02-01";
+export function dedupTwinKeys(key: string, generalKey: string, now = new Date(), env = process.env.WORLD_DEDUP_TRANSITION_END): string[] {
+  if (key === generalKey) return [key];
+  const raw = (env ?? "").trim();
+  if (raw.toLowerCase() === "off") return [key];
+  const end = Date.parse(raw || DEDUP_TRANSITION_END_DEFAULT);
+  const until = Number.isNaN(end) ? Date.parse(DEDUP_TRANSITION_END_DEFAULT) : end;
+  return now.getTime() < until ? [key, generalKey] : [key];
+}
+
 export type WorldInput = CloneInput & { source: string; board: string; workMode: WorkMode; salary?: string | null };
 export type StoreOutcome = "added" | "updated" | "same" | "duplicate" | "taken" | "full";
 
@@ -135,7 +155,8 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
   const pub = PUBLIC_SOURCES.has(p.source.toLowerCase()) ? publicRegionOf(location) : null;
   const town = pub ? publicTownOf(location) : "";
   // No town read (a bare state or country line): the general key, which keeps the whole first place.
-  const dedupKey = pub && pub.country && town ? publicDedupKeyOf(p.company, g.title, pub.country, pub.region, p.workMode, town) : dedupKeyOf(p.company, g.title, location, p.workMode);
+  const generalKey = dedupKeyOf(p.company, g.title, location, p.workMode);
+  const dedupKey = pub && pub.country && town ? publicDedupKeyOf(p.company, g.title, pub.country, pub.region, p.workMode, town) : generalKey;
   const existing = await db.worldJob.findUnique({ where: { externalId: p.id }, select: { id: true, title: true, location: true, words: true, closedAt: true, workMode: true } });
   const words = wordCount(p.description);
   if (existing && !existing.closedAt && existing.title === g.title.slice(0, 300) && existing.location === location && existing.words === words && existing.workMode === p.workMode) {
@@ -144,7 +165,8 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
   }
   let takeover: string | null = null;
   if (!existing) {
-    const twin = await db.worldJob.findFirst({ where: { dedupKey, closedAt: null, externalId: { not: p.id } }, select: { id: true, board: true } });
+    const keys = dedupTwinKeys(dedupKey, generalKey, now);
+    const twin = await db.worldJob.findFirst({ where: { dedupKey: keys.length > 1 ? { in: keys } : dedupKey, closedAt: null, externalId: { not: p.id } }, select: { id: true, board: true } });
     // A role first stored from the Stapply snapshot is taken over by our own reader of the same board: the row (and its page
     // address) stays, but from now on our fresher read updates and closes it.
     if (twin && twin.board === "stapply" && p.board !== "stapply") takeover = twin.id;

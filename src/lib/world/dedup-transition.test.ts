@@ -1,0 +1,49 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const findFirst = vi.hoisted(() => vi.fn());
+const update = vi.hoisted(() => vi.fn(async () => ({})));
+vi.mock("./db", () => ({ wdb: () => ({ worldJob: { findUnique: vi.fn(async () => null), findFirst, update } }), worldEnabled: () => true }));
+
+import { dedupKeyOf, dedupTwinKeys, publicDedupKeyOf, publicRegionOf, publicTownOf, storeWorldRole } from "./store";
+
+const role = { id: "ba:1", source: "bundesagentur", board: "bundesagentur", company: "Manpower GmbH", title: "Staplerfahrer (m/w/d)", location: "München, Bayern, Germany", url: "https://example.com/1", applyUrl: null, description: "Text", workMode: "onsite" as const };
+const group = { primary: role, title: role.title, countries: ["DE"], location: role.location, postedAt: null, variants: null };
+
+describe("public-service dedupe key transition (QA B round 4)", () => {
+  beforeEach(() => {
+    findFirst.mockReset();
+    update.mockClear();
+  });
+  it("checks both keys until the transition ends", () => {
+    const now = new Date("2026-12-06T03:00:00Z");
+    expect(dedupTwinKeys("pub", "gen", now, "")).toEqual(["pub", "gen"]);
+    expect(dedupTwinKeys("pub", "gen", now, "2026-12-01")).toEqual(["pub"]);
+    expect(dedupTwinKeys("pub", "gen", now, "off")).toEqual(["pub"]);
+    expect(dedupTwinKeys("pub", "gen", new Date("2027-03-01"), "")).toEqual(["pub"]);
+    expect(dedupTwinKeys("gen", "gen", now, "")).toEqual(["gen"]);
+    expect(dedupTwinKeys("pub", "gen", now, "not a date")).toEqual(["pub", "gen"]);
+  });
+  it("a new public-service id finds a twin stored under the old general key (one IN lookup)", async () => {
+    findFirst.mockResolvedValueOnce({ id: "old", board: "eures" });
+    const out = await storeWorldRole(group, new Date("2026-12-06T03:00:00Z"));
+    expect(out).toBe("duplicate");
+    const where = findFirst.mock.calls[0][0].where;
+    const r = publicRegionOf(role.location);
+    const pub = publicDedupKeyOf(role.company, role.title, r.country, r.region, "onsite", publicTownOf(role.location));
+    expect(where.dedupKey).toEqual({ in: [pub, dedupKeyOf(role.company, role.title, role.location, "onsite")] });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "old" } }));
+  });
+});
+
+describe("optional re-key script (plan only, never run against a server in tests)", () => {
+  it("plans the public key for public-service rows whose stored key differs", async () => {
+    const { planRekey } = await import("../../../scripts/world-rekey-public");
+    const general = dedupKeyOf(role.company, role.title, role.location, "onsite");
+    const row = { id: "1", source: "bundesagentur", company: role.company, title: role.title, location: role.location, workMode: "onsite", dedupKey: general };
+    const next = planRekey(row);
+    expect(next).toBeTruthy();
+    expect(next).not.toBe(general);
+    expect(planRekey({ ...row, dedupKey: next! })).toBeNull();
+    expect(planRekey({ ...row, source: "greenhouse" })).toBeNull();
+  });
+});

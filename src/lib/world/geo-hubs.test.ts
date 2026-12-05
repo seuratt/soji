@@ -169,10 +169,18 @@ describe("hub page helpers (UX QA 2026-12-05)", () => {
   it("merges copies of one role into one card with the number of other places", async () => {
     const { mergeCopies } = await import("./geo-hubs");
     const out = mergeCopies([
-      { id: "1", title: "Nurse", company: "Acme" }, { id: "2", title: "nurse ", company: "ACME" },
-      { id: "3", title: "Driver", company: "Acme" }, { id: "4", title: "Nurse", company: "Acme" },
+      { id: "1", title: "Nurse", company: "Acme", location: "Porto" }, { id: "2", title: "nurse ", company: "ACME", location: "Braga" },
+      { id: "3", title: "Driver", company: "Acme", location: "Porto" }, { id: "4", title: "Nurse", company: "Acme", location: "Faro" },
     ]);
     expect(out.map((r) => [r.id, r.copies])).toEqual([["1", 2], ["3", 0]]);
+  });
+  it("copies in the same place merge without a badge; a city hub treats every spelling of its city as one place (QA B round 3)", async () => {
+    const { mergeCopies, cityPlace } = await import("./geo-hubs");
+    const same = [{ id: "1", title: "Cook", company: "Dup", location: "Lisbon, Portugal" }, { id: "2", title: "Cook", company: "Dup", location: "lisbon, portugal" }, { id: "3", title: "Cook", company: "Dup", location: "Muenchen" }, { id: "4", title: "Cook", company: "Dup", location: "München" }];
+    expect(mergeCopies(same).map((r) => r.copies)).toEqual([1]);
+    const city = [{ id: "1", title: "Cook", company: "Dup", location: "Lisbon, Portugal" }, { id: "2", title: "Cook", company: "Dup", location: "Lisboa" }, { id: "3", title: "Cook", company: "Dup", location: "Lisbon - Store 12" }];
+    expect(mergeCopies(city, cityPlace("lisbon")).map((r) => r.copies)).toEqual([0]);
+    expect(mergeCopies([...city, { id: "4", title: "Cook", company: "Dup", location: "Lisbon; Porto" }], cityPlace("lisbon")).map((r) => r.copies)).toEqual([1]);
   });
   it("related countries come from the same region, biggest first, only with a hub", async () => {
     const { relatedCountryCodes } = await import("./geo-hubs");
@@ -180,6 +188,12 @@ describe("hub page helpers (UX QA 2026-12-05)", () => {
     expect(relatedCountryCodes("PT", counts)).toEqual(["ES"]);
     expect(relatedCountryCodes("FI", counts)).toEqual(["NO", "SE"]);
     expect(relatedCountryCodes("XX", counts)).toEqual([]);
+    // QA B round 3: sub-regions.
+    const more = [{ code: "BW", n: 900 }, { code: "GH", n: 40 }, { code: "NG", n: 300 }, { code: "AM", n: 12 }, { code: "GE", n: 9 }, { code: "AT", n: 500 }, { code: "CH", n: 800 }, { code: "DE", n: 9000 }];
+    expect(relatedCountryCodes("SN", more)).toEqual(["NG", "GH"]);
+    expect(relatedCountryCodes("AZ", more)).toEqual(["AM", "GE"]);
+    expect(relatedCountryCodes("LI", more)).toEqual(["DE", "CH", "AT"]);
+    expect(relatedCountryCodes("GE", more)).toEqual(["AM"]);
   });
   it("a city-state names itself once", async () => {
     const { sameName } = await import("./geo-hub-paths");

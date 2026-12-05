@@ -1,11 +1,11 @@
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
-import { cityBySlug, cityName } from "@/lib/tech-jobs/cities";
+import { cityBySlug, cityName, citiesOf } from "@/lib/tech-jobs/cities";
 import { countryName } from "./visa-copy";
 import { wdb, worldEnabled } from "./db";
 import { readSnapshot, type WorldFacets } from "./queries";
 import { worldJobGeo } from "@/lib/geo/job-geo";
-import { REGIONS } from "@/lib/geo/parse-location";
+import { foldTown } from "@/lib/geo/parse-location";
 import { NAV_SEARCHED_KEY } from "./nav-searched";
 import { buildWorldNav, countryHubPath, GEO_HUB_LIMIT, hubCountries, searchedCountries, type CountryCount, type WorldCitySummary, type WorldNavData, worldCityHubPath } from "./geo-hub-paths";
 
@@ -46,30 +46,54 @@ export const snapshotCityCounts = () => readSnapshot<Record<string, WorldCitySum
 const card = { id: true, slug: true, techSlug: true, title: true, company: true, location: true, workMode: true, summary: true, lastSeenAt: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, visa: true } as const;
 
 /**
- * Copies of one role (same title and employer, other places) shown as one card: the newest stays, `copies` counts the others
- * ("+3 locations"). UX QA 2026-12-05.
+ * Copies of one role (same title and employer) shown as one card: the newest stays, `copies` counts the other distinct
+ * locations ("+3 locations"; UX QA 2026-12-05). Copies in the same place merge without a badge (QA B round 3): `placeOf`
+ * gives the place key, by default the folded location text.
  */
-export function mergeCopies<T extends { title: string; company: string }>(rows: T[]): (T & { copies: number })[] {
+export function mergeCopies<T extends { title: string; company: string; location?: string }>(rows: T[], placeOf: (r: T) => string = (r) => foldTown(r.location ?? "")): (T & { copies: number })[] {
   const key = (r: T) => `${r.company.trim().toLowerCase()}|${r.title.trim().toLowerCase()}`;
-  const out = new Map<string, T & { copies: number }>();
+  const out = new Map<string, { row: T & { copies: number }; places: Set<string> }>();
   for (const r of rows) {
     const k = key(r);
     const seen = out.get(k);
-    if (seen) seen.copies++;
-    else out.set(k, { ...r, copies: 0 });
+    if (seen) {
+      seen.places.add(placeOf(r));
+      seen.row.copies = seen.places.size - 1;
+    } else out.set(k, { row: { ...r, copies: 0 }, places: new Set([placeOf(r)]) });
   }
-  return [...out.values()];
+  return [...out.values()].map((x) => x.row);
 }
 
-/** Regions used to suggest related countries on a thin hub, most specific first. */
-const RELATED_REGIONS = ["nordics", "dach", "benelux", "iberia", "british isles", "western europe", "eastern europe", "southern europe", "central america", "south america", "latin america", "north america", "middle east", "africa", "asia", "oceania"];
+/** Place key on a city hub: every spelling of the hub city ("Lisbon", "Lisboa, Portugal") is the same place. */
+export const cityPlace = (slug: string) => (r: { location?: string }) => {
+  const at = citiesOf(r.location ?? "", []);
+  return at.length === 1 && at[0] === slug ? slug : foldTown(r.location ?? "");
+};
 
-/** Up to `n` other countries of the same region that have a hub (biggest first): links for a thin hub. */
+const cc = (s: string) => s.split(" ");
+/**
+ * Neighbour groups for the related-country links of a thin hub, most specific first (QA B round 3: sub-regions, so Senegal
+ * points to West Africa, not Botswana, and Georgia, Azerbaijan and Liechtenstein have neighbours). Navigation only; the
+ * parser's region words are separate (parse-location REGIONS).
+ */
+const RELATED_REGIONS: string[][] = [
+  cc("DK FI IS NO SE"), cc("EE LV LT"), cc("BE NL LU"), cc("DE AT CH LI"), cc("PT ES AD"), cc("GB IE"), cc("FR MC BE LU CH"),
+  cc("IT SM MT VA"), cc("GR CY"), cc("PL CZ SK HU"), cc("RO BG MD"), cc("SI HR BA RS ME MK AL XK"), cc("UA BY MD PL"),
+  cc("GE AM AZ"), cc("KZ UZ KG TJ TM"), cc("TR GR CY GE"),
+  cc("AE SA QA KW BH OM"), cc("IL JO LB PS SY IQ"), cc("EG LY SD"), cc("MA DZ TN LY MR"),
+  cc("SN GM GW GN SL LR CI ML BF GH TG BJ NE NG CV MR"), cc("CM CF TD CG CD GA GQ ST"), cc("KE UG TZ RW BI ET SO DJ ER SS"),
+  cc("ZA BW NA ZW ZM MZ MW LS SZ AO MG MU SC KM"),
+  cc("IN PK BD LK NP BT MV"), cc("CN HK TW MO MN"), cc("JP KR"), cc("SG MY ID TH VN PH KH LA MM BN TL"),
+  cc("AU NZ"), cc("FJ PG SB VU WS TO"),
+  cc("US CA"), cc("MX GT BZ HN SV NI CR PA"), cc("CU DO HT JM PR TT BS BB"), cc("CO VE EC PE BO"), cc("BR AR UY PY CL"),
+  cc("AT BE FR DE IE LU NL CH GB PT ES IT"),
+];
+
+/** Up to `n` other countries of the same neighbour group that have a hub (biggest first): links for a thin hub. */
 export function relatedCountryCodes(code: string, counts: CountryCount[], n = 4): string[] {
   const has = new Map(counts.map((c) => [c.code, c.n]));
-  for (const r of RELATED_REGIONS) {
-    const list = REGIONS[r];
-    if (!list?.includes(code)) continue;
+  for (const list of RELATED_REGIONS) {
+    if (!list.includes(code)) continue;
     const others = list.filter((c) => c !== code && (has.get(c) ?? 0) > 0).sort((a, b) => (has.get(b) ?? 0) - (has.get(a) ?? 0));
     if (others.length) return others.slice(0, n);
   }
@@ -101,7 +125,7 @@ export async function worldCityHub(slug: string) {
   const found = ids.length ? await wdb().worldJob.findMany({ where: { id: { in: ids }, closedAt: null }, select: card }) : [];
   const order = new Map(ids.map((id, i) => [id, i]));
   found.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
-  const rows = mergeCopies(found).slice(0, GEO_HUB_LIMIT);
+  const rows = mergeCopies(found, cityPlace(city.slug)).slice(0, GEO_HUB_LIMIT);
   const lastSeen = rows.reduce((m, j) => Math.max(m, j.lastSeenAt.getTime()), 0);
   return { city, n: sum.n, jobs: rows, checked: lastSeen ? new Date(lastSeen) : null };
 }

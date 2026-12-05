@@ -6,7 +6,7 @@ vi.mock("./db", () => ({ wdb: () => ({ worldJob: { findUnique: vi.fn(async () =>
 
 import { dedupKeyOf, dedupTwinKeys, publicDedupKeyOf, publicRegionOf, publicTownOf, storeWorldRole } from "./store";
 
-const role = { id: "ba:1", source: "bundesagentur", board: "bundesagentur", company: "Manpower GmbH", title: "Staplerfahrer (m/w/d)", location: "München, Bayern, Germany", url: "https://example.com/1", applyUrl: null, description: "Text", workMode: "onsite" as const };
+const role = { id: "ba:1", source: "bundesagentur", board: "bundesagentur", company: "Manpower GmbH", title: "Staplerfahrer (m/w/d)", location: "München, Bayern, Germany", url: "https://example.com/1", applyUrl: null, description: "Text", countries: ["DE"], workMode: "onsite" as const };
 const group = { primary: role, title: role.title, countries: ["DE"], location: role.location, postedAt: null, variants: null };
 
 describe("public-service dedupe key transition (QA B round 4)", () => {

@@ -1,21 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { FLIP_MAX_ITEMS, flipMoves, tokenMs, type Box } from "./flip";
+import { FLIP_MAX_ITEMS, flipMoves, slideOffset, tokenMs, type FlipItem } from "./flip";
 
-const box = (x: number, y: number, h = 56, w = 600): Box => ({ x, y, w, h });
-const map = (o: Record<string, Box>) => new Map(Object.entries(o));
+const box = (x: number, y: number, h = 56, w = 600, group?: string): FlipItem => ({ x, y, w, h, group });
+const map = (o: Record<string, FlipItem>) => new Map(Object.entries(o));
 
 describe("FLIP maths (motion M5/M6)", () => {
-  it("animates only what moved, from where it was", () => {
+  it("animates only what moved, from where it was, without highlighting a plain re-sort (M5)", () => {
     const moves = flipMoves(map({ a: box(0, 0), b: box(0, 56), c: box(0, 112) }), map({ b: box(0, 0), c: box(0, 56), d: box(0, 112) }));
     expect(moves).toEqual([
-      { id: "b", dx: 0, dy: 56, far: false },
-      { id: "c", dx: 0, dy: 56, far: false },
+      { id: "b", dx: 0, dy: 56, animate: true, highlight: false },
+      { id: "c", dx: 0, dy: 56, animate: true, highlight: false },
     ]);
   });
 
-  it("marks a move to another group or column as far (M6 highlight)", () => {
-    expect(flipMoves(map({ a: box(0, 0) }), map({ a: box(0, 300) }))[0]!.far).toBe(true);
-    expect(flipMoves(map({ a: box(0, 0, 80, 240) }), map({ a: box(260, 0, 80, 240) }))[0]!.far).toBe(true);
+  it("a far filter jump is still slide only: the highlight needs a group change", () => {
+    expect(flipMoves(map({ a: box(0, 0) }), map({ a: box(0, 900) }))[0]!.highlight).toBe(false);
+    expect(flipMoves(map({ a: box(0, 0, 56, 600, "SAVED") }), map({ a: box(0, 900, 56, 600, "SAVED") }))[0]!.highlight).toBe(false);
+  });
+
+  it("highlights only when the opted-in group or column key changed (M6)", () => {
+    expect(flipMoves(map({ a: box(0, 0, 56, 600, "SAVED") }), map({ a: box(0, 300, 56, 600, "APPLIED") }))[0]!.highlight).toBe(true);
+    expect(flipMoves(map({ a: box(0, 0, 80, 240, "SAVED") }), map({ a: box(260, 0, 80, 240, "APPLIED") }))[0]!.highlight).toBe(true);
+    // no key on one side: no highlight
+    expect(flipMoves(map({ a: box(0, 0) }), map({ a: box(0, 300, 56, 600, "APPLIED") }))[0]!.highlight).toBe(false);
+  });
+
+  it("one slide per real layout change: an unchanged layout with a slide in flight does nothing", () => {
+    const inFlight = new Map([["a", { dx: 0, dy: -120 }]]);
+    expect(flipMoves(map({ a: box(0, 200) }), map({ a: box(0, 200) }), { inFlight })).toEqual([]);
+    expect(flipMoves(map({ a: box(0, 200) }), map({ a: box(0, 201) }), { inFlight })).toEqual([]);
+  });
+
+  it("a new change during a slide starts from where the row is drawn now", () => {
+    // was at 0 (layout), drawn 60 px lower by a running slide; now laid out at 300
+    const [m] = flipMoves(map({ a: box(0, 0) }), map({ a: box(0, 300) }), { inFlight: new Map([["a", { dx: 0, dy: 60 }]]) });
+    expect(m).toMatchObject({ dx: 0, dy: -240, animate: true });
+    // moving back to exactly where it is drawn: layout changed, nothing to slide
+    const [back] = flipMoves(map({ a: box(0, 0) }), map({ a: box(0, 60) }), { inFlight: new Map([["a", { dx: 0, dy: 60 }]]) });
+    expect(back).toMatchObject({ dy: 0, animate: false });
+  });
+
+  it("rows outside the viewport snap (animate false) but still report a group change", () => {
+    const viewport = { top: 0, bottom: 800 };
+    expect(flipMoves(map({ a: box(0, 2000) }), map({ a: box(0, 2100) }), { viewport })[0]!.animate).toBe(false);
+    expect(flipMoves(map({ a: box(0, 2000) }), map({ a: box(0, 400) }), { viewport })[0]!.animate).toBe(true); // lands in view
+    expect(flipMoves(map({ a: box(0, 400) }), map({ a: box(0, 2000) }), { viewport })[0]!.animate).toBe(true); // leaves from view
+    const off = flipMoves(map({ a: box(0, 2000, 56, 600, "SAVED") }), map({ a: box(0, 2400, 56, 600, "APPLIED") }), { viewport })[0]!;
+    expect(off).toMatchObject({ animate: false, highlight: true });
   });
 
   it("ignores noise, first paint, hidden rows, resizes and very long lists", () => {
@@ -25,6 +56,13 @@ describe("FLIP maths (motion M5/M6)", () => {
     expect(flipMoves(map({ a: box(0, 0) }), map({ a: box(0, 90) }), { widthChanged: true })).toEqual([]);
     const many = new Map(Array.from({ length: FLIP_MAX_ITEMS + 1 }, (_, i) => [String(i), box(0, i * 56)] as const));
     expect(flipMoves(map({ "0": box(0, 50) }), many)).toEqual([]);
+  });
+
+  it("slideOffset: what a running slide still draws", () => {
+    expect(slideOffset({ dx: 0, dy: -200 }, 0)).toEqual({ dx: 0, dy: -200 });
+    expect(slideOffset({ dx: 40, dy: -200 }, 0.75)).toEqual({ dx: 10, dy: -50 });
+    expect(slideOffset({ dx: 0, dy: -200 }, 1).dy).toBeCloseTo(0);
+    expect(slideOffset({ dx: 0, dy: -200 }, null).dy).toBeCloseTo(0);
   });
 
   it("reads motion tokens", () => {

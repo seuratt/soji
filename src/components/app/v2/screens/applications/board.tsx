@@ -121,6 +121,7 @@ export function ApplicationsBoard({
                     key={r.id}
                     className="v2-bcard"
                     data-bcard={r.id}
+                    data-flip-group={r.status}
                     draggable
                     data-dragging={dragging === r.id ? "" : undefined}
                     data-leaving={leaving === r.id ? "" : undefined}

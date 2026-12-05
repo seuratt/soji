@@ -91,6 +91,7 @@ export function ApplicationRow({
   return (
     <Row
       data-app-id={row.id}
+      data-flip-group={row.status}
       className={leaving ? "v2-removing" : undefined}
       title={row.title}
       meta={meta}

@@ -81,6 +81,7 @@ export async function handleMatch(headers: Headers, readForm: () => Promise<Form
   const geo = deps.geo(headers);
   const country = picked === WORLDWIDE ? WORLDWIDE : isCountry(picked) ? picked : isCountry(geo) ? geo : WORLDWIDE;
   const res = await runMatch({ text: cv.text.slice(0, MAX_TEXT_CHARS), country, section, slug }, { loadJob: async () => job, pool: deps.pool });
-  if (res.ok) await deps.done(String(fd.get("locale") ?? ""));
-  return { status: 200, body: res };
+  if (!res.ok) return { status: 200, body: res };
+  await deps.done(String(fd.get("locale") ?? ""));
+  return { status: 200, body: cv.from === "file" ? { ...res, cv: cv.text.slice(0, MAX_TEXT_CHARS) } : res };
 }

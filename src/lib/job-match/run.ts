@@ -4,7 +4,11 @@ import { BLOCKED_MAX, capMore, cardFit, isBlocked, cardPrefs, countMore, explain
 
 export type MatchError = "short" | "file" | "size" | "scanned" | "busy" | "unavailable";
 /** `blocked`: the visitor cannot apply to this role (hard filter) or it scores 35% or less: no "apply with a tailored CV" line. */
-export type MatchResponse = { ok: true; percent: number; blocked: boolean; reasons: Reason[]; gaps: Gap[]; more: More } | { ok: false; error: MatchError };
+/**
+ * `cv`: the text read from an uploaded file, sent back only to the visitor who sent it (private, no-store), so the card can keep it
+ * in this browser tab (sessionStorage) for other job pages. Never stored on the server.
+ */
+export type MatchResponse = { ok: true; percent: number; blocked: boolean; reasons: Reason[]; gaps: Gap[]; more: More; cv?: string } | { ok: false; error: MatchError };
 
 export type MatchDeps = {
   loadJob: (section: JobSection, slug: string) => Promise<CardJob | null>;

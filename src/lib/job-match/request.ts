@@ -41,7 +41,7 @@ export function requestSite(headers: Headers, env: NodeJS.ProcessEnv = process.e
 /** Same-site guard for the match routes: only pages of this site, in a browser, are served (and can use the shared limits). */
 export const sameSite = (headers: Headers, env: NodeJS.ProcessEnv = process.env) => requestSite(headers, env) === "same";
 
-export type CvSource = { text: string } | { error: "short" | "file" | "size" | "scanned" };
+export type CvSource = { text: string; from: "file" | "paste" } | { error: "short" | "file" | "size" | "scanned" };
 
 /**
  * Which text to check: the uploaded file when it can be read, else the pasted text when there is enough of it. A file problem
@@ -60,7 +60,7 @@ export async function pickCvText(
       try {
         const r = await extract(await file.read());
         if (r.flags.includes("scanned_pdf") && r.text.trim().length < MIN_TEXT_CHARS) fileError = "scanned";
-        else if (r.text.trim().length >= MIN_TEXT_CHARS) return { text: r.text };
+        else if (r.text.trim().length >= MIN_TEXT_CHARS) return { text: r.text, from: "file" };
         else fileError = "file";
       } catch {
         fileError = "file";
@@ -68,6 +68,6 @@ export async function pickCvText(
     }
   }
   const text = pasted.trim() ? paste(pasted).text : "";
-  if (text.trim().length >= MIN_TEXT_CHARS) return { text };
+  if (text.trim().length >= MIN_TEXT_CHARS) return { text, from: "paste" };
   return { error: fileError ?? "short" };
 }

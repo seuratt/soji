@@ -39,14 +39,14 @@ const file = (size: number) => ({ size, read: async () => new Uint8Array(4) });
 
 describe("pickCvText", () => {
   it("reads the file when it has text", async () => {
-    expect(await pickCvText("", file(1000), async () => result(CV), paste)).toEqual({ text: CV });
+    expect(await pickCvText("", file(1000), async () => result(CV), paste)).toEqual({ text: CV, from: "file" });
   });
   it("too big, unreadable or scanned file: says which, unless pasted text can be used", async () => {
     expect(await pickCvText("", file(6 * 1024 * 1024), async () => result(CV), paste)).toEqual({ error: "size" });
     expect(await pickCvText("", file(1000), async () => { throw new Error("bad"); }, paste)).toEqual({ error: "file" });
     expect(await pickCvText("", file(1000), async () => result("", ["scanned_pdf"]), paste)).toEqual({ error: "scanned" });
-    expect(await pickCvText(CV, file(1000), async () => { throw new Error("bad"); }, paste)).toEqual({ text: CV });
-    expect(await pickCvText(CV, file(6 * 1024 * 1024), async () => result(""), paste)).toEqual({ text: CV });
+    expect(await pickCvText(CV, file(1000), async () => { throw new Error("bad"); }, paste)).toEqual({ text: CV, from: "paste" });
+    expect(await pickCvText(CV, file(6 * 1024 * 1024), async () => result(""), paste)).toEqual({ text: CV, from: "paste" });
   });
   it("too little text anywhere is 'short'", async () => {
     expect(await pickCvText("hello", null, async () => result(""), paste)).toEqual({ error: "short" });

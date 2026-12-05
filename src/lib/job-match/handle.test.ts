@@ -89,3 +89,20 @@ describe("handleMatch", () => {
     expect((await call(setup({ techOn: async () => false }).deps, { section: "tech", slug: "real-job", text: CV })).status).toBe(404);
   });
 });
+
+describe("handleMatch: CV text back for the tab", () => {
+  it("returns the text read from a file, never pasted text it already has", async () => {
+    const { deps } = setup();
+    const pasted = await call(deps, { section: "ai", slug: "real-job", text: CV }, { ...SAME, "x-forwarded-for": "2.2.2.2" });
+    expect(pasted.body.ok && pasted.body.cv).toBeFalsy();
+    const fileForm = async () => {
+      const fd = new FormData();
+      fd.set("section", "ai");
+      fd.set("slug", "real-job");
+      fd.set("file", new File([new Uint8Array(1000)], "cv.pdf", { type: "application/pdf" }));
+      return fd;
+    };
+    const fromFile = await handleMatch(new Headers({ ...SAME, "x-forwarded-for": "2.2.2.3" }), fileForm, deps);
+    expect(fromFile.body.ok && fromFile.body.cv).toBe(CV);
+  });
+});

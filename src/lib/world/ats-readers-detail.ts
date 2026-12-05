@@ -1,4 +1,4 @@
-import { countriesFromLocation } from "@/lib/cv/market/eligibility";
+import { parseLocation } from "@/lib/geo/parse-location";
 import { asArray, decodeEntities, isRecord, str, toIso } from "@/lib/cv/market/text";
 import type { MarketJob, Workplace } from "@/lib/cv/market/types";
 import { makeJob } from "@/lib/cv/market/sources/build";
@@ -16,10 +16,11 @@ type Base = { id: string; title: string; url: string; location: string; workplac
 
 const COUNTRY3: Record<string, string> = { USA: "US", GBR: "GB", CAN: "CA", AUS: "AU", DEU: "DE", FRA: "FR", IRL: "IE", NLD: "NL", MEX: "MX", IND: "IN" };
 const cc = (raw: unknown) => { const s = str(raw).trim().toUpperCase(); return /^[A-Z]{2}$/.test(s) ? s : COUNTRY3[s] ?? ""; };
-const placeCountries = (location: string, code: string): string[] | "worldwide" => {
-  const t = countriesFromLocation(location);
-  return Array.isArray(t) && t.length ? t : t === "worldwide" ? "worldwide" : code ? [code] : [];
-};
+/**
+ * Countries of a role: the board's own country code first (SmartRecruiters loc.country, Paylocity Country, Breezy country.id),
+ * the text only when it names another country or the board gives none (AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05 P0.1).
+ */
+const placeCountries = (location: string, code: string): string[] | "worldwide" => parseLocation(location, { hint: code, hintTrust: "ats" }).countries;
 
 /** The JobPosting JSON-LD of an ad page (description HTML and employer), or null. */
 export function jobPostingOf(html: string): { description: string; company: string; datePosted: string | null } | null {

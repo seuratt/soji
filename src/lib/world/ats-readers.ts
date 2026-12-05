@@ -1,4 +1,5 @@
 import { countriesFromLocation } from "@/lib/cv/market/eligibility";
+import { parseLocation } from "@/lib/geo/parse-location";
 import { asArray, decodeEntities, isRecord, str, toIso } from "@/lib/cv/market/text";
 import type { MarketJob, Workplace } from "@/lib/cv/market/types";
 import { makeJob } from "@/lib/cv/market/sources/build";
@@ -55,8 +56,8 @@ export function parseRecruiteeAll(board: string, data: unknown): Read {
     const id = str(o.id);
     const body = `${str(o.description)}\n${str(o.requirements) ? `<h3>Requirements</h3>${str(o.requirements)}` : ""}`;
     const cc = str(o.country_code).toUpperCase();
-    const fromText = countriesFromLocation(location);
-    const countries = Array.isArray(fromText) && fromText.length ? fromText : fromText === "worldwide" ? "worldwide" : /^[A-Z]{2}$/.test(cc) ? [cc] : [];
+    // Recruitee's own country_code first; the text only when it names another country (AUDITORIA_LOCALIZACAO P0.1).
+    const countries = parseLocation(location, { hint: /^[A-Z]{2}$/.test(cc) ? cc : "", hintTrust: "ats" }).countries;
     const company = str(o.company_name) || companyFrom(board);
     const url = str(o.careers_url);
     const job = makeJob({ source: "recruitee", externalId: `${board}:${id}`, title, company, url, applyUrl: str(o.careers_apply_url) || undefined,

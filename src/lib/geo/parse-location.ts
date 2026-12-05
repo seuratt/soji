@@ -1,0 +1,460 @@
+import { CANONICAL_CODE, countryCode } from "@/lib/location";
+import { cityCountries, MAX_CITY_WORDS } from "./cities";
+import { SHARED_SUBDIVISION_NAMES, SUBDIVISION_CODES, subdivisionByName, subdivisionCountries } from "./subdivisions";
+
+/**
+ * Location parser for job ads (AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05 §6 P0.1-6). Replaces the token scan that read
+ * "Charlotte, NC, United States" as New Caledonia and "Málaga, AN" as Curaçao.
+ *
+ * Order of trust, per location (a location is one piece of a list split on ";", "|", " / "…):
+ *  1. the source's own structured country code, when the caller passes one as an "ats" hint;
+ *  2. a country (name, ISO-3, "US"/"UK") or a region ("Europe", "EMEA") named in the location;
+ *  3. a state/province (code after a city, or full name) → its country;
+ *  4. a city, when its name is not shared between countries (cities.ts);
+ *  5. otherwise nothing: an unknown location is [], never a guess.
+ * A 2-letter code is never a country only because Intl knows it: after a city it is first a state ("Phoenix, AZ"), and a
+ * bare code that is also a US state ("VA" alone) gives nothing unless the rest of the text says which. Old ISO codes
+ * (NH, AN, VD…) are never read from free text. The primary country is the country of the first location.
+ */
+
+const codes = (s: string) => s.split(" ");
+
+const EU27 = codes("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE");
+const EUROPE = [...EU27, ...codes("GB CH NO IS LI AL AD BA ME MK RS UA MD MC SM")];
+const EEA = [...EU27, ...codes("IS LI NO")];
+const MIDDLE_EAST = codes("AE BH EG IL IQ IR JO KW LB OM PS QA SA SY TR YE");
+const AFRICA = codes("DZ AO BJ BW BF BI CM CV CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU MA MZ NA NE NG RW ST SN SC SL SO ZA SS SD TZ TG TN UG ZM ZW");
+const LATAM = codes("MX GT BZ HN SV NI CR PA CU DO PR CO VE EC PE BO BR PY UY AR CL HT JM TT");
+const SOUTH_AMERICA = codes("CO VE EC PE BO BR PY UY AR CL GY SR");
+const ASIA = codes("JP KR CN HK TW SG MY TH VN PH ID IN PK BD LK NP KH MM LA MN");
+const OCEANIA = codes("AU NZ FJ PG");
+
+/** Region words as people write them in job posts (lower case). One-country entries are countries. */
+export const REGIONS: Record<string, string[]> = {
+  europe: EUROPE, "european union": EU27, eu: EU27, eea: EEA, emea: [...EUROPE, ...MIDDLE_EAST, ...AFRICA],
+  "north america": ["US", "CA"], "latin america": LATAM, latam: LATAM, "latin america and the caribbean": LATAM, "south america": SOUTH_AMERICA,
+  americas: ["US", "CA", ...LATAM], "the americas": ["US", "CA", ...LATAM], apac: [...ASIA, ...OCEANIA], "asia pacific": [...ASIA, ...OCEANIA],
+  asia: ASIA, oceania: OCEANIA, africa: AFRICA, "middle east": MIDDLE_EAST, mena: [...MIDDLE_EAST, ...codes("DZ LY MA MR TN SD")],
+  nordics: codes("DK FI IS NO SE"), nordic: codes("DK FI IS NO SE"), dach: codes("DE AT CH"), benelux: codes("BE NL LU"),
+  "western europe": codes("AT BE FR DE IE LU NL CH GB PT ES IT"), "eastern europe": codes("BG CZ HU PL RO SK UA BY MD RS HR SI EE LV LT"),
+  iberia: ["PT", "ES"], "southern europe": codes("PT ES IT GR MT CY HR SI"), "central europe": codes("AT CZ DE HU LI PL SK SI CH"),
+  "central and eastern europe": codes("BG CZ HU PL RO SK UA BY MD RS HR SI EE LV LT AT"), cee: codes("BG CZ HU PL RO SK UA BY MD RS HR SI EE LV LT AT"),
+  "european economic area": EEA, "british isles": codes("GB IE"),
+  uk: ["GB"], "united kingdom": ["GB"], "great britain": ["GB"], britain: ["GB"], england: ["GB"], scotland: ["GB"], wales: ["GB"],
+  "northern ireland": ["GB"], us: ["US"], usa: ["US"], "united states": ["US"], "united states of america": ["US"],
+};
+
+const COUNTRY_ALIASES: Record<string, string> = {
+  turkey: "TR", turkiye: "TR", russia: "RU", "south korea": "KR", korea: "KR", vietnam: "VN", "czech republic": "CZ", czechia: "CZ",
+  "ivory coast": "CI", macedonia: "MK", "north macedonia": "MK", holland: "NL", brasil: "BR", deutschland: "DE", uae: "AE",
+  "hong kong": "HK", taiwan: "TW", "cabo verde": "CV", "cape verde": "CV", swaziland: "SZ", burma: "MM", espana: "ES", "españa": "ES",
+  italia: "IT", nederland: "NL", "the netherlands": "NL", belgique: "BE", belgie: "BE", schweiz: "CH", suisse: "CH", svizzera: "CH",
+  osterreich: "AT", oesterreich: "AT", polska: "PL", sverige: "SE", danmark: "DK", norge: "NO", suomi: "FI", magyarorszag: "HU",
+  "ceska republika": "CZ", mexique: "MX", "estados unidos": "US", "reino unido": "GB", "royaume uni": "GB",
+  allemagne: "DE", alemania: "DE", alemanha: "DE", frankreich: "FR", francia: "FR", espagne: "ES", spanien: "ES", "irlanda": "IE",
+  "republic of ireland": "IE", eire: "IE", ksa: "SA", "kingdom of saudi arabia": "SA", "mainland china": "CN", prc: "CN",
+  "nouvelle caledonie": "NC", ελλαδα: "GR", ελλάδα: "GR", "россия": "RU", "polska rzeczpospolita": "PL", "澳門": "MO", "polynesie francaise": "PF",
+};
+
+/** ISO-3 codes some ATS write ("DEU - Bavaria - Munich", "Toronto, ON, CAN"); only read as a whole upper-case part. */
+const ISO3: Record<string, string> = {
+  USA: "US", GBR: "GB", DEU: "DE", FRA: "FR", ESP: "ES", ITA: "IT", NLD: "NL", BEL: "BE", CHE: "CH", AUT: "AT", IRL: "IE", PRT: "PT",
+  POL: "PL", SWE: "SE", NOR: "NO", DNK: "DK", FIN: "FI", CZE: "CZ", HUN: "HU", ROU: "RO", BGR: "BG", GRC: "GR", IND: "IN", AUS: "AU",
+  NZL: "NZ", BRA: "BR", MEX: "MX", ARG: "AR", CHL: "CL", COL: "CO", JPN: "JP", CHN: "CN", KOR: "KR", SGP: "SG", MYS: "MY", PHL: "PH",
+  IDN: "ID", THA: "TH", VNM: "VN", ZAF: "ZA", NGA: "NG", KEN: "KE", EGY: "EG", ISR: "IL", TUR: "TR", SAU: "SA", ARE: "AE", CAN: "CA",
+  LUX: "LU", SVK: "SK", SVN: "SI", HRV: "HR", SRB: "RS", UKR: "UA", EST: "EE", LVA: "LV", LTU: "LT", CRI: "CR", PER: "PE", URY: "UY",
+  HKG: "HK", TWN: "TW", PAK: "PK", MAR: "MA", QAT: "QA", MLT: "MT", CYP: "CY", ISL: "IS",
+};
+
+/** Upper-case 2-letter tokens that are also English words or abbreviations: never a country when they stand alone. */
+const WORD_CODES = new Set(codes("IS NO ME OR AS TO SO BE AM AT BY DO IF ON UP OK HE WE MY US NA SA IT IN ID AN HI OH"));
+/**
+ * ISO codes of small countries that job feeds almost never write as "City, XX". After a city, the state reading wins
+ * over them even when it is a weak one ("Böblingen, BW" is Baden-Württemberg, not Botswana).
+ */
+const TINY = new Set(codes("VA VU CW NC KY MS MO BW SN SL ST SH TG MH CG MG YT NU LI SC GL AI AG SZ VC KN LC PW FM TV KI WS NR AD SM MC BQ SX"));
+/** Codes that, standing alone next to "Remote", are more often a country than a US state. */
+const REMOTE_COUNTRY_FIRST = new Set(codes("CA DE IN IL CO AR ID"));
+const WORLD_WORDS = new Set(["worldwide", "anywhere", "global", "globally", "everywhere", "world"]);
+const AMBIGUOUS_WORDS = new Set(["jersey", "chad", "guinea"]);
+/** Words that carry no place: they never make a code "follow a city". */
+const FILLER = new Set(
+  `remote remotely hybrid onsite on site office offices home homeoffice homebased based from work working wfh virtual telecommute telework
+  telecommuting flexible fully full time part only in the of or and any location locations multiple various several other country countries
+  region regions area areas metro metropolitan greater hq headquarters field nationwide national statewide within timezone tz open to
+  candidates applicants residents citizens must be located preferred required eligible store branch hub campus anywhere worldwide global
+  globally everywhere world a an all across city state province first job jobs`.split(/\s+/),
+);
+const EXCLUDE_RE = /\b(?:except(?:\s+for)?|excluding|excl|outside(?:\s+of)?|other\s+than|not\s+in|but\s+not|without)\b/i;
+
+let allCodesCache: Set<string> | null = null;
+/** Current ISO 3166 codes (old ones like NH, AN, VD, FX excluded). */
+export function isoCodes(): Set<string> {
+  if (allCodesCache) return allCodesCache;
+  const dn = new Intl.DisplayNames(["en"], { type: "region" });
+  const out = new Set<string>();
+  for (const a of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+    for (const b of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+      try {
+        const n = dn.of(a + b);
+        if (n && n !== a + b && !CANONICAL_CODE[a + b] && a + b !== "XK" && a + b !== "EU" && a + b !== "UN" && a + b !== "EZ" && a + b !== "QO") out.add(a + b);
+      } catch {
+        /* not a region code */
+      }
+    }
+  }
+  allCodesCache = out;
+  return out;
+}
+
+export const norm = (s: string) =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/['‘’`]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+type Ev = { country: string; w: number; kind: "explicit" | "subdivision" | "city" | "code" | "postal" | "hint"; at: number };
+type Word = { raw: string; low: string };
+type Part = { words: Word[]; text: string };
+
+/** What a location string says about where the job is. */
+export type ParsedLocation = {
+  /** Countries in the order of the locations; "worldwide" only when the text says so. */
+  countries: string[] | "worldwide";
+  /** Country of the first location ("" when unknown, worldwide or a multi-country region). */
+  primary: string;
+  /** State/province of the first location as written ("NC", "Bavaria"), or null. */
+  region: string | null;
+  /** Town or city of the first location, without postal codes, store numbers or country words; null when none. */
+  locality: string | null;
+  /** How the primary country was found. */
+  confidence: "explicit" | "subdivision" | "city" | "code" | "hint" | "none";
+  /** True when a bare code could be a state or a country and nothing decided it ("VA" alone). */
+  ambiguous: boolean;
+};
+
+export type ParseOptions = {
+  /** A country code the source gives for this role. */
+  hint?: string;
+  /** "ats": the board's own structured field (trusted unless the text names another country); "confirm": a third-party guess (Stapply), used only to break ties or fill a blank. */
+  hintTrust?: "ats" | "confirm";
+};
+
+const POSTAL: { re: RegExp; country: string }[] = [
+  { re: /\b[A-Z]\d[A-Z][ -]?\d[A-Z]\d\b/, country: "CA" },
+  { re: /\b[1-9]\d{3}(?:[A-Z]{2}| (?!(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b)[A-Z]{2})\b/, country: "NL" },
+  { re: /\b(?:[A-Z]{1,2}\d{1,2}[A-Z]?) \d[A-Z]{2}\b/, country: "GB" },
+];
+
+/** Splits a location string into locations ("London; New York", "VA; MD; Bowie, MD, USA", "US/Canada"). */
+function segmentsOf(text: string): string[] {
+  return text
+    .split(/\s*(?:;|\||\n|·|•| \/ | \+ )\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** Parts of one location: "Charlotte, NC, United States" → 3 parts; parentheses become parts at the end. */
+function partsOf(seg: string): Part[] {
+  const inside = [...seg.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]);
+  const outside = seg.replace(/\([^)]*\)/g, ", ");
+  const pieces = [...outside.split(/,|\s[-–—]\s|\/|\s[-–—]$|^[-–—]\s/), ...inside.flatMap((x) => x.split(/,|\/|\s[-–—]\s/))];
+  const parts: Part[] = [];
+  for (const piece of pieces) {
+    const cleaned = piece.replace(/\b[1-9]\d{3} ?[A-Z]{2}\b(?! ?\d)/g, (x) => (/^\d{4} ?(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)$/.test(x) ? x : " 0000 ")).replace(/\bu\.\s?s\.(?:\s?a\.)?/gi, " US ").replace(/\./g, "").replace(/['‘’`]/g, "");
+    const words = cleaned
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean)
+      .map((raw) => ({ raw, low: norm(raw) }));
+    if (words.length) parts.push({ words, text: piece.trim() });
+  }
+  return parts;
+}
+
+const isPostal = (w: string) => /^\d{3,6}$/.test(w) || /^\d{4}[A-Z]{2}$/.test(w) || /^[A-Z]\d[A-Z]\d?[A-Z]?\d?$/.test(w);
+/** Filler: no place in it. An upper-case code ("IN", "OR") is never filler, even when the lower-case word is. */
+const isFiller = (w: Word) => (FILLER.has(w.low) && !/^[A-Z]{2,4}$/.test(w.raw)) || isPostal(w.raw) || /^\d+$/.test(w.raw);
+
+type Match =
+  | { type: "region"; countries: string[]; one: boolean }
+  | { type: "subname"; countries: string[]; shared: boolean; name: string }
+  | { type: "code"; code: string }
+  | { type: "city"; countries: string[]; homonym: boolean }
+  | { type: "world" };
+
+/** The longest place phrase starting at word i of a part. */
+function matchAt(words: Word[], i: number, totalWords: number, lowerText: boolean): { n: number; m: Match } | null {
+  const max = Math.min(Math.max(6, MAX_CITY_WORDS), words.length - i);
+  for (let n = max; n >= 1; n--) {
+    const slice = words.slice(i, i + n);
+    const phrase = slice.map((w) => w.low).join(" ");
+    if (n === 1) {
+      const raw = slice[0].raw;
+      if (/^[A-Z]{2}$/.test(raw) && raw !== "US" && raw !== "UK" && raw !== "EU") return { n, m: { type: "code", code: raw } };
+      if (/^[A-Z]{3,5}$/.test(raw) && words.length === 1 && ISO3[raw]) return { n, m: { type: "region", countries: [ISO3[raw]], one: true } };
+      if (/^[A-Z]{3,5}$/.test(raw) && subdivisionCountries(raw).length && raw !== "USA") return { n, m: { type: "code", code: raw } };
+      if (phrase === "us" && raw !== "US" && totalWords > 3) return null;
+      if (phrase === "can" && raw !== "CAN") return null;
+      if (AMBIGUOUS_WORDS.has(phrase)) return null;
+    }
+    // Lower-case city and state names inside a capitalised text are ordinary words ("Somewhere nice", "para").
+    const capital = !/^\p{Ll}/u.test(slice[0].raw) || lowerText;
+    if (phrase === "georgia" && capital) return { n, m: { type: "subname", countries: ["US", "GE"], shared: true, name: slice.map((w) => w.raw).join(" ") } };
+    const region = REGIONS[phrase];
+    if (region) return { n, m: { type: "region", countries: region, one: region.length === 1 } };
+    const subs = capital ? subdivisionByName(phrase) : [];
+    const shared = capital ? SHARED_SUBDIVISION_NAMES[phrase] : undefined;
+    const city = capital ? cityCountries(phrase) : undefined;
+    const country = n <= 4 ? (COUNTRY_ALIASES[phrase] ?? countryCode(phrase)) : undefined;
+    // A city that is also a state (New York, Berlin) or a country (Singapore, Luxembourg): the state/country reading.
+    if (country && !CANONICAL_CODE[country]) return { n, m: { type: "region", countries: [country], one: true } };
+    if (shared) return { n, m: { type: "subname", countries: [...new Set([...shared, ...subs.map((s) => s.country)])], shared: true, name: slice.map((w) => w.raw).join(" ") } };
+    if (subs.length && !(city && !city.homonym && subs.length === 1 && city.countries[0] !== subs[0].country)) {
+      return { n, m: { type: "subname", countries: [...new Set(subs.map((s) => s.country))], shared: subs.length > 1, name: slice.map((w) => w.raw).join(" ") } };
+    }
+    if (city) return { n, m: { type: "city", countries: city.countries, homonym: city.homonym } };
+    if (n === 1 && WORLD_WORDS.has(phrase)) return { n, m: { type: "world" } };
+  }
+  return null;
+}
+
+type Found = { part: number; word: number; m: Match; words: Word[] };
+
+function scanSegment(seg: string): { parts: Part[]; found: Found[]; worldwide: boolean } {
+  // Words in parentheses only count when the rest names no place ("Remote (Portugal)", but "Worldwide (US-based preferred)").
+  if (/\([^)]*\)/.test(seg)) {
+    const out = scanParts(partsOf(seg.replace(/\([^)]*\)/g, " ")), seg);
+    if (out.found.length || out.worldwide) return out;
+  }
+  return scanParts(partsOf(seg), seg);
+}
+
+function scanParts(parts: Part[], seg: string): { parts: Part[]; found: Found[]; worldwide: boolean } {
+  const lowerText = !/\p{Lu}/u.test(seg);
+  const total = parts.reduce((a, p) => a + p.words.length, 0);
+  const found: Found[] = [];
+  let worldwide = false;
+  parts.forEach((p, pi) => {
+    for (let i = 0; i < p.words.length; ) {
+      const hit = matchAt(p.words, i, total, lowerText);
+      if (hit) {
+        if (hit.m.type === "world") worldwide = true;
+        else found.push({ part: pi, word: i, m: hit.m, words: p.words.slice(i, i + hit.n) });
+        i += hit.n;
+      } else i++;
+    }
+  });
+  return { parts, found, worldwide };
+}
+
+type SegResult = {
+  countries: string[];
+  confidence: ParsedLocation["confidence"];
+  region: string | null;
+  locality: string | null;
+  worldwide: boolean;
+  /** Only a bare code was found; resolved later with the other locations. */
+  bare: { code: string; nearRemote: boolean } | null;
+  multi: boolean;
+  /** The country this location is in when it names one country among regions ("Paris, Europe, France" → FR). */
+  lead?: string;
+};
+
+/** Weight of a state reading of a code after a city (US, Canadian and Australian codes are the usual form). */
+function subWeight(country: string, code: string): number {
+  if (country === "US") return 50;
+  if (country === "CA") return code === "NL" ? 15 : code === "PE" || code === "NU" ? 30 : 50;
+  if (country === "AU") return code === "WA" || code === "SA" ? 40 : 45;
+  return 25;
+}
+
+function resolveSegment(seg: string, hint: { code: string; w: number } | null): SegResult {
+  const { parts, found, worldwide } = scanSegment(seg);
+  const iso = isoCodes();
+  const ev: Ev[] = [];
+  const lastPart = (() => {
+    for (let i = parts.length - 1; i >= 0; i--) if (parts[i].words.some((w) => !isFiller(w))) return i;
+    return -1;
+  })();
+  const nonFillerWords = parts.reduce((a, p) => a + p.words.filter((w) => !isFiller(w)).length, 0);
+  const placeWords = found.reduce((a, f) => a + f.words.length, 0);
+  let region: string | null = null;
+  let multi = false;
+
+  // A country name is a town when the next part is a state of another country ("Lebanon, OH", "Panama City, FL"), unless
+  // an earlier part already placed it in that country ("Karlsruhe, BW, Germany, Wien, Austria").
+  const laterOtherCountry = (f: Found, own: string[]) => {
+    const before = found.some((g) => g.part < f.part && (g.m.type === "city" || g.m.type === "subname" || g.m.type === "code") && (g.m.type === "code" ? subdivisionCountries(g.m.code).some((c) => own.includes(c)) || own.includes(g.m.code) : g.m.countries.some((c) => own.includes(c))));
+    if (before) return false;
+    return found.some((g) => (g.part === f.part + 1 || (g.part === f.part && g.word > f.word)) && (g.m.type === "code" ? subdivisionCountries(g.m.code).some((c) => !own.includes(c) && subWeight(c, (g.m as { code: string }).code) >= 40) : g.m.type === "subname" ? g.m.countries.some((c) => !own.includes(c)) && !g.m.shared : false));
+  };
+
+  for (const f of found) {
+    const at = f.part * 100 + f.word;
+    const m = f.m;
+    if (m.type === "region") {
+      if (!m.one) multi = true;
+      const demote = m.one && (f.part < lastPart || f.word + f.words.length < parts[f.part].words.length) && laterOtherCountry(f, m.countries);
+      for (const c of m.countries) ev.push({ country: c, w: demote ? 20 : 100, kind: "explicit", at });
+    } else if (m.type === "subname") {
+      // "Ontario, CA 91761" is a town in California: a state name followed by another country's state is a town too.
+      const demote = !m.shared && f.part < lastPart && laterOtherCountry(f, m.countries);
+      for (const c of m.countries) ev.push({ country: c, w: demote ? 20 : m.shared ? 30 : 60, kind: "subdivision", at });
+    } else if (m.type === "city") {
+      // A shared name counts a little; its first reading (London → GB) a hair more, so the name alone still decides.
+      m.countries.forEach((c, k) => ev.push({ country: c, w: m.homonym ? (k === 0 ? 16 : 15) : 40, kind: "city", at }));
+    } else if (m.type === "code") {
+      const code = m.code;
+      const bare = nonFillerWords === placeWords && found.length === 1;
+      if (bare) continue;
+      for (const c of subdivisionCountries(code)) ev.push({ country: c, w: subWeight(c, code), kind: "subdivision", at });
+      if (iso.has(code)) ev.push({ country: code, w: TINY.has(code) ? 20 : 40, kind: "code", at });
+    }
+  }
+  for (const { re, country } of POSTAL) if (re.test(seg)) ev.push({ country, w: 40, kind: "postal", at: 9999 });
+  // A US ZIP after a state code ("CA 91011").
+  if (/\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/.test(seg) && /\b([A-Z]{2})\s+\d{5}/.exec(seg)?.[1] && SUBDIVISION_CODES.US.includes(/\b([A-Z]{2})\s+\d{5}/.exec(seg)![1])) ev.push({ country: "US", w: 40, kind: "postal", at: 9999 });
+  if (hint) ev.push({ country: hint.code, w: hint.w, kind: "hint", at: 99999 });
+
+  // Bare code: "VA", "Remote-MO", "AZ".
+  const onlyCode = found.length === 1 && found[0].m.type === "code" && nonFillerWords === placeWords ? (found[0].m as { code: string }).code : null;
+  const locality = localityOf(parts, found);
+
+  const score = new Map<string, { w: number; at: number; kinds: Set<Ev["kind"]> }>();
+  for (const e of ev) {
+    const s = score.get(e.country) ?? { w: 0, at: e.w >= 25 ? e.at : 1e9, kinds: new Set() };
+    s.w += e.w;
+    if (e.w >= 25) s.at = Math.min(s.at, e.at);
+    s.kinds.add(e.kind);
+    score.set(e.country, s);
+  }
+  const explicit = [...score.entries()].filter(([, s]) => s.w >= 100).sort((a, b) => a[1].at - b[1].at || b[1].w - a[1].w);
+  const pickRegion = (country: string) => {
+    for (const f of found) {
+      if (f.m.type === "subname" && f.m.countries.includes(country) && !f.m.shared) return f.m.name;
+      if (f.m.type === "code" && subdivisionCountries(f.m.code).includes(country)) return f.m.code;
+    }
+    return null;
+  };
+  if (explicit.length) {
+    const countries = explicit.map(([c]) => c);
+    const top = explicit[0][1];
+    region = countries.length === 1 ? pickRegion(countries[0]) : null;
+    const confidence = top.kinds.has("explicit") ? "explicit" : top.kinds.has("subdivision") ? "subdivision" : top.kinds.has("hint") ? "hint" : "city";
+    // With a region and one named country ("Nantes, Europe, France"), the named country is where the job is.
+    const singles = found.filter((f) => f.m.type === "region" && f.m.one).map((f) => (f.m as { countries: string[] }).countries[0]).filter((c) => countries.includes(c));
+    const lead = multi ? singles[0] : countries[0];
+    if (multi && lead && countries.length > 1) region = pickRegion(lead);
+    return { countries, confidence, region, locality, worldwide, bare: null, multi: multi && countries.length > 1 && !lead, lead };
+  }
+  const ranked = [...score.entries()].sort((a, b) => b[1].w - a[1].w || a[1].at - b[1].at);
+  if (onlyCode && !hint) {
+    return { countries: [], confidence: "none", region: null, locality, worldwide, bare: { code: onlyCode, nearRemote: parts.some((p) => p.words.some((w) => /^remote$/i.test(w.raw))) }, multi: false };
+  }
+  if (onlyCode && hint) {
+    // A bare code with a source country: the source decides when it is one of the code's readings (or an ATS field).
+    const readings = [...subdivisionCountries(onlyCode), ...(iso.has(onlyCode) ? [onlyCode] : [])];
+    const ok = hint.w >= 90 || (readings.includes(hint.code) && !(iso.has(onlyCode) && hint.code === onlyCode && subdivisionCountries(onlyCode).some((c) => subWeight(c, onlyCode) >= 40)));
+    if (ok) return { countries: [hint.code], confidence: "hint", region: subdivisionCountries(onlyCode).includes(hint.code) ? onlyCode : null, locality, worldwide, bare: null, multi: false };
+    return { countries: [], confidence: "none", region: null, locality, worldwide, bare: { code: onlyCode, nearRemote: parts.some((p) => p.words.some((w) => /^remote$/i.test(w.raw))) }, multi: false };
+  }
+  if (!ranked.length || ranked[0][1].w < 15) return { countries: [], confidence: "none", region: null, locality, worldwide, bare: null, multi: false };
+  // Equal readings from the same words (a shared name) decide nothing; from different places the first location wins.
+  if (ranked.length > 1 && ranked[1][1].w === ranked[0][1].w && ranked[1][1].at === ranked[0][1].at) return { countries: [], confidence: "none", region: null, locality, worldwide, bare: null, multi: false };
+  const [best, s] = ranked[0];
+  const confidence = s.kinds.has("subdivision") ? "subdivision" : s.kinds.has("explicit") ? "explicit" : s.kinds.has("postal") ? "subdivision" : s.kinds.has("city") ? "city" : s.kinds.has("hint") ? "hint" : "code";
+  return { countries: [best], confidence, region: pickRegion(best), locality, worldwide, bare: null, multi: false };
+}
+
+/** Town of a location: the first part that is not a country, region, state, postal code or filler. */
+function localityOf(parts: Part[], found: Found[]): string | null {
+  for (let pi = 0; pi < parts.length; pi++) {
+    const p = parts[pi];
+    const inPart = found.filter((f) => f.part === pi);
+    const covered = new Set(inPart.filter((f) => f.m.type !== "city").flatMap((f) => f.words.map((_, k) => f.word + k)));
+    const kept = p.words.filter((w, i) => !covered.has(i) && !isPostal(w.raw) && !/^\d+$/.test(w.raw) && !FILLER.has(w.low) && w.low !== "store");
+    if (!kept.length) continue;
+    // Keep the written form of the remaining words, in order, from the original part text when possible.
+    const text = p.text.replace(/\b\d{3,6}(?:-\d{4})?\b/g, " ").replace(/\b\d{4}\s?[A-Z]{2}\b/g, " ").replace(/^\s*store\s*/i, " ");
+    const words = kept.map((w) => w.raw);
+    const firstIdx = text.indexOf(words[0]);
+    const lastWord = words[words.length - 1];
+    const lastIdx = text.lastIndexOf(lastWord);
+    const out = firstIdx >= 0 && lastIdx >= firstIdx ? text.slice(firstIdx, lastIdx + lastWord.length) : words.join(" ");
+    const clean = out.replace(/\s+/g, " ").replace(/[\s,-]+$/, "").trim();
+    if (clean && clean.length <= 80) return clean;
+  }
+  return null;
+}
+
+/** The full reading of a location string. */
+export function parseLocation(raw: string, opts: ParseOptions = {}): ParsedLocation {
+  const text = typeof raw === "string" ? raw.trim() : "";
+  const hintCode = (opts.hint ?? "").trim().toUpperCase();
+  const hintOk = /^[A-Z]{2}$/.test(hintCode) && hintCode !== "XX" ? (hintCode === "UK" ? "GB" : CANONICAL_CODE[hintCode] && hintCode !== "UK" ? "" : hintCode) : "";
+  const hintW = opts.hintTrust === "ats" ? 90 : 8;
+  const none: ParsedLocation = { countries: [], primary: "", region: null, locality: null, confidence: "none", ambiguous: false };
+  if (!text) return hintOk ? { ...none, countries: [hintOk], primary: hintOk, confidence: "hint" } : none;
+
+  const m = EXCLUDE_RE.exec(text);
+  const head = m ? text.slice(0, m.index) : text;
+  const excluded = m ? segmentsOf(text.slice(m.index + m[0].length)).flatMap((s) => resolveSegment(s, null).countries) : [];
+
+  const segs = segmentsOf(head);
+  const results = segs.map((s, i) => resolveSegment(s, i === 0 && hintOk ? { code: hintOk, w: hintW } : null));
+  // Bare codes take the country of the other locations when it has that state ("VA; MD; Bowie, MD, USA").
+  const context = new Set(results.filter((r) => r.confidence !== "none" && !r.multi && r.countries.length <= 3).flatMap((r) => r.countries));
+  let ambiguous = false;
+  for (const r of results) {
+    if (!r.bare) continue;
+    const { code, nearRemote } = r.bare;
+    const subs = subdivisionCountries(code);
+    const fromContext = subs.find((c) => context.has(c));
+    const isIso = isoCodes().has(code);
+    if (fromContext) {
+      r.countries = [fromContext];
+      r.confidence = "subdivision";
+      r.region = code;
+    } else if (!isIso && subs.length && (subs.includes("US") || subs.includes("CA") || subs.includes("AU"))) {
+      // TX, NY, ON, NSW: only a state reading among the usual forms.
+      const c = subs.includes("US") ? "US" : subs.includes("CA") ? "CA" : "AU";
+      if (!(c === "US" && WORD_CODES.has(code) && !nearRemote && code !== "OH" && code !== "HI")) {
+        r.countries = [c];
+        r.confidence = "subdivision";
+        r.region = code;
+      } else ambiguous = true;
+    } else if (isIso && subs.includes("US") && nearRemote && !REMOTE_COUNTRY_FIRST.has(code)) {
+      // "Remote-MO", "Remote, PA": a US state (Workday rule, now in the common parser).
+      r.countries = ["US"];
+      r.confidence = "subdivision";
+      r.region = code;
+    } else if (isIso && !WORD_CODES.has(code) && !subs.some((c) => c === "US" || c === "CA" || c === "AU")) {
+      r.countries = [code];
+      r.confidence = "code";
+    } else if (subs.length || isIso) ambiguous = true;
+  }
+  const countries: string[] = [];
+  for (const r of results) for (const c of r.countries) if (!countries.includes(c) && !excluded.includes(c)) countries.push(c);
+  const worldwide = results.some((r) => r.worldwide);
+  if (!countries.length) {
+    if (worldwide) {
+      return { ...none, countries: excluded.length ? [...isoCodes()].filter((c) => !excluded.includes(c)) : "worldwide", locality: null };
+    }
+    // Nothing in the text: a source country fills the blank unless the text was an undecided state code.
+    if (hintOk && !ambiguous) return { ...none, countries: [hintOk], primary: hintOk, confidence: "hint", locality: results[0]?.locality ?? null };
+    return { ...none, ambiguous, locality: results[0]?.locality ?? null };
+  }
+  const first = results.find((r) => r.countries.length > 0)!;
+  const primary = first.multi ? "" : (first.lead ?? first.countries[0]);
+  // The primary country leads the list: stores keep "the first country" as the role's country.
+  if (primary && countries[0] !== primary && countries.includes(primary)) {
+    countries.splice(countries.indexOf(primary), 1);
+    countries.unshift(primary);
+  }
+  const firstWithLocality = results.find((r) => r.locality && r.countries.includes(primary)) ?? first;
+  return {
+    countries,
+    primary: excluded.includes(primary) ? "" : primary,
+    region: first.locality || firstWithLocality === first ? first.region : (firstWithLocality.region ?? first.region),
+    locality: firstWithLocality.locality,
+    confidence: first.confidence,
+    ambiguous,
+  };
+}

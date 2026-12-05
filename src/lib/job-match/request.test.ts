@@ -1,22 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { pickCvText, sameSite } from "./request";
+import { ownHosts, pickCvText, requestSite, sameSite } from "./request";
 import { CV } from "./fixtures";
 import type { ExtractResult } from "@/lib/cv/extract";
 
 const h = (o: Record<string, string>) => new Headers(o);
 const env = { NEXTAUTH_URL: "https://hiring.sojistudio.com" } as unknown as NodeJS.ProcessEnv;
 
-describe("sameSite", () => {
-  it("accepts same-origin browser requests and scripts without browser headers", () => {
-    expect(sameSite(h({ "sec-fetch-site": "same-origin", origin: "https://hiring.sojistudio.com", host: "127.0.0.1:3000" }), env)).toBe(true);
+describe("requestSite / sameSite", () => {
+  it("same-origin browser requests pass, whatever Host the proxy passes on", () => {
+    expect(requestSite(h({ "sec-fetch-site": "same-origin", origin: "https://hiring.sojistudio.com", host: "127.0.0.1:3000" }), env)).toBe("same");
+    expect(requestSite(h({ "sec-fetch-site": "same-origin" }), env)).toBe("same");
     expect(sameSite(h({ origin: "http://localhost:3047", host: "localhost:3047" }), env)).toBe(true);
-    expect(sameSite(h({}), env)).toBe(true);
+  });
+  it("older browsers without Sec-Fetch-Site: Origin is checked against the canonical site URL, not only Host or NEXTAUTH_URL", () => {
+    const noAuth = {} as unknown as NodeJS.ProcessEnv;
+    expect(requestSite(h({ origin: "https://hiring.sojistudio.com", host: "internal-app:3000", "x-forwarded-host": "10.0.0.5" }), noAuth)).toBe("same");
+    expect(requestSite(h({ origin: "https://www.example.org", host: "internal-app:3000" }), { NEXT_PUBLIC_SITE_URL: "https://www.example.org" } as unknown as NodeJS.ProcessEnv)).toBe("same");
+    expect(requestSite(h({ origin: "https://preview.test", host: "x", "x-forwarded-host": "preview.test, x" }), noAuth)).toBe("same");
   });
   it("refuses cross-site requests", () => {
-    expect(sameSite(h({ origin: "https://evil.example", host: "hiring.sojistudio.com" }), env)).toBe(false);
-    expect(sameSite(h({ "sec-fetch-site": "cross-site" }), env)).toBe(false);
-    expect(sameSite(h({ "sec-fetch-site": "same-site", origin: "https://hiring.sojistudio.com" }), env)).toBe(false);
-    expect(sameSite(h({ origin: "null", host: "hiring.sojistudio.com" }), env)).toBe(false);
+    expect(requestSite(h({ origin: "https://evil.example", host: "hiring.sojistudio.com" }), env)).toBe("cross");
+    expect(requestSite(h({ "sec-fetch-site": "cross-site", origin: "https://hiring.sojistudio.com" }), env)).toBe("cross");
+    expect(requestSite(h({ "sec-fetch-site": "same-site", origin: "https://hiring.sojistudio.com" }), env)).toBe("cross");
+    expect(requestSite(h({ origin: "null", host: "hiring.sojistudio.com" }), env)).toBe("cross");
+  });
+  it("requests with neither header (scripts) are not served", () => {
+    expect(requestSite(h({ host: "hiring.sojistudio.com" }), env)).toBe("none");
+    expect(sameSite(h({}), env)).toBe(false);
+  });
+  it("ownHosts lists the canonical site host", () => {
+    expect(ownHosts(h({}), {} as unknown as NodeJS.ProcessEnv).has("hiring.sojistudio.com")).toBe(true);
   });
 });
 

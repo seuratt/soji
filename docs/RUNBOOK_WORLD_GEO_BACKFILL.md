@@ -72,8 +72,10 @@ ran before), so the public total drops on that morning.
 
 ## Country/city hubs and the Worldwide menu (switch `world_geo_hubs`, OFF)
 Not part of the backfill; listed here so the order is clear. Pedro decides when.
-1. Deploy the branch to the VPS app folder so `scripts/world-snapshots.ts` writes `countryAll` (in `snap:facets`) and
-   `snap:worldCities` (40 full-text counts, every 6 hours, 20 s cap per statement). Wait for one run and check the row exists.
+1. Deploy the branch to the VPS app folder so `scripts/world-snapshots.ts` writes `countryAll` (in `snap:facets`).
+   City numbers have their own job and lock: `scripts/world-city-snapshots.ts` (40 cities, refreshed when older than 6 h,
+   failed ones retried first, 240 s budget per run, 20 s cap per statement, skipped 21:45–23:30 UTC). Pedro adds the cron line
+   (proposal: `17,47 * * * *`, same env as the snapshots). Check `snap:worldCitiesRun` says `complete: true` after a few runs.
 2. Better after step 1 of the backfill, so country counts are not split between `VA` and `US`.
 3. Turn it on: AppSetting `world_geo_hubs` = `true` (same as the other site switches). Off again: set it to anything else, or
    `WORLD_GEO_HUBS=off` in the app environment (kill switch; `WORLD_GEO_HUBS=on` works only outside production).

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { visibleCountries } from "@/lib/geo/guard";
 import { canonicalCode, storedCodesOf } from "@/lib/location";
 import type { Prisma } from "@/generated/prisma-world";
 import { wdb } from "./db";
@@ -243,8 +244,14 @@ export async function writeSnapshot(name: string, v: unknown) {
 export const EMPTY_FACETS: WorldFacets = { mode: { remote: 0, hybrid: 0, onsite: 0 }, country: [], area: {}, region: {}, visa: 0, salary: 0, days: { "1-2": 0, "3": 0, "4+": 0 } };
 
 let facetRefresh: Promise<WorldFacets> | null = null;
-/** Facet counts, served from the last value and refreshed in the background when older than 10 minutes. */
+/** Facet counts with the suspicious country codes left out (geo/guard.ts: VA, NC, BW… until the backfill). */
 export async function worldFacetCounts(): Promise<WorldFacets> {
+  const f = await rawFacetCounts();
+  return { ...f, country: visibleCountries(f.country) };
+}
+
+/** Facet counts, served from the last value and refreshed in the background when older than 10 minutes. */
+async function rawFacetCounts(): Promise<WorldFacets> {
   if (worldOnVps()) return readSnapshot("facets", EMPTY_FACETS);
   if (facetCache) {
     if (Date.now() - facetCache.at > 600_000 && !facetRefresh) facetRefresh = computeFacets().finally(() => { facetRefresh = null; });
@@ -309,6 +316,9 @@ let visaCountryCache: { at: number; v: { code: string; n: number }[] } | null = 
 
 /** Open roles whose posting offers visa sponsorship, per country (most first), for the hubs, their links and the sitemap. Kept 10 minutes. */
 export async function worldVisaCountries(): Promise<{ code: string; n: number }[]> {
+  return visibleCountries(await rawVisaCountries(), { visa: true });
+}
+async function rawVisaCountries(): Promise<{ code: string; n: number }[]> {
   if (worldOnVps()) return readSnapshot<{ code: string; n: number }[]>("visaCountries", []);
   if (visaCountryCache && Date.now() - visaCountryCache.at < 600_000) return visaCountryCache.v;
   const v = await computeVisaCountries();

@@ -6,6 +6,7 @@ import { JobCard } from "@/components/job-card";
 import { Link } from "@/i18n/navigation";
 import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { hubIndexable } from "@/lib/hub-intro";
+import { hiddenCountry } from "@/lib/geo/guard";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { worldVisaHub } from "@/lib/world/queries";
 import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
@@ -26,10 +27,11 @@ type Params = Promise<{ locale: string; country: string }>;
 async function load(slug: string) {
   if (!worldEnabled()) return null;
   const code = visaCountryFromSlug(slug);
-  if (!code) return null;
+  // Codes that are mostly US states or regions read as countries (VA → "vatican-city") have no hub until the backfill.
+  if (!code || hiddenCountry(code)) return null;
   try {
     const hub = await worldVisaHub(code);
-    return hub.total ? { code, hub } : null;
+    return hub.total && !hiddenCountry(code, hub.total, { visa: true }) ? { code, hub } : null;
   } catch (e) {
     console.error("[world] visa hub failed", e instanceof Error ? e.message.slice(0, 160) : "error");
     markWorldDown(e);

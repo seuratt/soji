@@ -160,7 +160,7 @@ export default async function WorldJobPage({ params, searchParams }: Props) {
             <div><dt className="inline">{c.checked}: </dt><dd className="inline text-text">{formatDate(job.lastSeenAt, locale)}</dd></div>
           </dl>
           {/* "Your match with this job" (switch job_match_card, off by default: renders nothing). */}
-          <JobMatchSlot section="world" slug={job.slug} locale={locale} jobRef={apply.job.ref} gate={apply.gate} />
+          <JobMatchSlot section="world" slug={job.slug} locale={locale} jobRef={apply.job.ref} gate={apply.gate} apply={{ kind: "external", href: apply.href }} />
           <div className="mt-6 lg:hidden"><ProCard c={c} href={prefixed(locale, "/pro?src=world-job")} /></div>
           <section className="mt-8 rounded-2xl border border-line p-5">
             <h2 className="text-sm font-semibold text-text">{job.workMode === "remote" ? c.where : c.placeTitle}</h2>

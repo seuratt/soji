@@ -379,7 +379,7 @@ export default async function JobDetailPage({
           </ProApplyLink>
           {cvEnabled && !matchOn && <div className="lg:hidden"><CvCta variant="inline" src={`job:${job.slug}`.slice(0, 80)} job={job.slug} field={fieldForCategories(job.categories)} /></div>}
           {/* "Your match with this job" (switch job_match_card, off by default: renders nothing). */}
-          <JobMatchSlot section="ai" slug={job.slug} locale={locale} jobRef={applyJob.ref} gate={applyGate} />
+          <JobMatchSlot section="ai" slug={job.slug} locale={locale} jobRef={applyJob.ref} gate={applyGate} apply={{ kind: "internal", href: `/jobs/${job.slug}/apply`, params: { job_slug: job.slug, title: job.translation?.title ?? job.slug, company: job.company, locale } }} />
 
           <div className="mt-6 grid gap-4 rounded-2xl border border-surface-border bg-surface p-5 sm:grid-cols-2">
             {salary && (

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { getPickedCountry, subscribePickedCountry } from "@/lib/job-match/client-store";
 import type { JobSection } from "@/lib/job-extras/similar";
 
 type Fit = { country: string | null; verdict: "yes" | "no" | null; similar: { section: JobSection; path: string; title: string; company: string }[] };
@@ -30,7 +31,10 @@ export function VisitorFit({ section, slug, locale, copy, countryPages, countryB
     return () => ctrl.abort();
   }, [section, slug, locale]);
 
-  if (!fit?.country) return null;
+  // The match card on this page answers for the country the visitor picked there: once it differs from the geo guess, this
+  // block steps aside, so the page never shows two different countries.
+  const picked = useSyncExternalStore(subscribePickedCountry, getPickedCountry, () => "");
+  if (!fit?.country || (picked && picked !== fit.country)) return null;
   const name = countryLabel(fit.country, locale);
   const prefix = locale === "en" ? "" : `/${locale}`;
   return (

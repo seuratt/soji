@@ -280,8 +280,8 @@ const fr: MatchCopy = {
   more: {
     count: "Il y a {n} autres offres qui vous correspondent. Consultez-les dans SOJI Pro et postulez à cette offre avec un CV adapté à celle-ci.",
     countShort: "Il y a {n} autres offres qui vous correspondent. Consultez-les dans SOJI Pro.",
-    countOne: "Il y a {n} autre offre qui vous correspond. Consultez-la dans SOJI Pro et postulez à cette offre avec un CV adapté à celle-ci.",
-    countOneShort: "Il y a {n} autre offre qui vous correspond. Consultez-la dans SOJI Pro.",
+    countOne: "Il y a une autre offre qui vous correspond. Consultez-la dans SOJI Pro et postulez à cette offre avec un CV adapté à celle-ci.",
+    countOneShort: "Il y a une autre offre qui vous correspond. Consultez-la dans SOJI Pro.",
     open: "Découvrez dans SOJI Pro quelles offres vous correspondent, et postulez à cette offre avec un CV adapté à celle-ci.",
     openShort: "Découvrez dans SOJI Pro quelles offres vous correspondent.",
   },
@@ -344,8 +344,8 @@ const de: MatchCopy = {
   more: {
     count: "Es gibt {n} weitere Stellen, die zu Ihnen passen. Sehen Sie sie sich in SOJI Pro an und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
     countShort: "Es gibt {n} weitere Stellen, die zu Ihnen passen. Sehen Sie sie sich in SOJI Pro an.",
-    countOne: "Es gibt {n} weitere Stelle, die zu Ihnen passt. Sehen Sie sie sich in SOJI Pro an und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
-    countOneShort: "Es gibt {n} weitere Stelle, die zu Ihnen passt. Sehen Sie sie sich in SOJI Pro an.",
+    countOne: "Es gibt eine weitere Stelle, die zu Ihnen passt. Sehen Sie sie sich in SOJI Pro an und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
+    countOneShort: "Es gibt eine weitere Stelle, die zu Ihnen passt. Sehen Sie sie sich in SOJI Pro an.",
     open: "Sehen Sie in SOJI Pro, welche Stellen zu Ihnen passen, und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
     openShort: "Sehen Sie in SOJI Pro, welche Stellen zu Ihnen passen.",
   },

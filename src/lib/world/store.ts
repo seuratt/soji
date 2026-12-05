@@ -7,7 +7,7 @@ import { areaOf, regionsOf } from "@/lib/tech-jobs/classify";
 import { wordCount } from "@/lib/tech-jobs/text";
 import { summaryOf } from "@/lib/tech-jobs/queries";
 import { roleSignals } from "./signals";
-import { norm, parseLocation } from "@/lib/geo/parse-location";
+import { foldTown, norm, parseLocation } from "@/lib/geo/parse-location";
 import { baseTitle, groupClones, mergeGroup, type CloneInput, type Variant } from "@/lib/tech-jobs/clones";
 
 /**
@@ -78,8 +78,7 @@ const PUBLIC_COMPANY_SUFFIX = /\b(se|kg|kgaa|ohg|gbr|mbh|ug|e k|ek|ev|e v|gmbh c
 export const publicTitle = (title: string) =>
   squash(title.replace(/\((?:[mwdfhx]\s*[/|,]\s*){1,3}[mwdfhx]\*?\)|\b[mwd]\s*\/\s*[mwd]\s*\/\s*[mwd]\b/gi, " ").replace(/\([^)]*\)/g, " "));
 /** Accent-free lower case that keeps every letter: "München" → "munchen", "Pleß" → "pless" (squash would cut "mu nchen"). */
-export const foldTown = (x: string) =>
-  x.normalize("NFKD").replace(/\p{M}+/gu, "").replace(/ß/g, "ss").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export { foldTown };
 /**
  * Town of a public-service location for the key: the whole first place without postcode, accents folded
  * ("87773 Pleß, Bayern" → "pless", "Mülheim an der Ruhr" → "mulheim an der ruhr"). Empty when the first place is not a town

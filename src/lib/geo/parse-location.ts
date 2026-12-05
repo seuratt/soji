@@ -132,6 +132,14 @@ export function isoCodes(): Set<string> {
 export const norm = (s: string) =>
   s.normalize("NFD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/['‘’`]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+/**
+ * Key form of a town name (dedupe keys, "+N locations"): accents folded, ß → ss, and the German ue/oe/ae spelling folded the
+ * same way as the umlaut, so München, Muenchen and Munchen are one town (QA B round 3). Only after a consonant or at the start
+ * of a word ("Quedlinburg" keeps its "ue"); a key, never shown.
+ */
+export const foldTown = (x: string) =>
+  x.normalize("NFKD").replace(/\p{M}+/gu, "").replace(/ß/g, "ss").toLowerCase().replace(/(^|[^a-z]|[bcdfghjklmnprstvwxz])([aou])e/g, "$1$2").replace(/[^a-z0-9]+/g, " ").trim();
+
 type Ev = { country: string; w: number; kind: "explicit" | "subdivision" | "city" | "code" | "postal" | "hint"; at: number; fromCode?: boolean };
 type Word = { raw: string; low: string };
 type Part = { words: Word[]; text: string };

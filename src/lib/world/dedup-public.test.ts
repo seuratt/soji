@@ -33,6 +33,11 @@ describe("public-service duplicates (AUDITORIA_LOCALIZACAO E)", () => {
     expect(k("München, Bayern, Germany")).not.toBe(k("Mühldorf am Inn, Bayern, Germany"));
     expect(k("Mülheim an der Ruhr, Nordrhein-Westfalen, Germany")).not.toBe(k("Münster, Nordrhein-Westfalen, Germany"));
     expect(k("München, Bayern, Germany")).toBe(k("Munchen, Bayern, Germany"));
+    // QA B round 3: the German ue/oe/ae spelling is the same town.
+    expect(k("Muenchen, Bayern, Germany")).toBe(k("München, Bayern, Germany"));
+    expect(publicTownOf("Duesseldorf, Nordrhein-Westfalen")).toBe(publicTownOf("Düsseldorf, Nordrhein-Westfalen"));
+    expect(publicTownOf("Oehringen, Baden-Württemberg")).toBe(publicTownOf("Öhringen, Baden-Württemberg"));
+    expect(publicTownOf("Quedlinburg, Sachsen-Anhalt")).toBe("quedlinburg");
   });
   it("a state, region or country line is not a town", () => {
     expect(publicTownOf("Schleswig-Holstein")).toBe("");

@@ -60,6 +60,8 @@ const COUNTRY_ALIASES: Record<string, string> = {
   "diego garcia": "IO", "british indian ocean territory": "IO", "rd congo": "CD", rdc: "CD",
   // Places named outright (QA B round 3: "OCONUS-Accension Island", "OCONUS-Saipan-Garapan" are St Helena and the N. Marianas).
   "ascension island": "SH", "accension island": "SH", "ascension islands": "SH", saipan: "MP", tinian: "MP",
+  // "Herzegowina" (German/older spelling; QA B round 6: "Bosanski brod, Bosnia and Herzegowina, Smederevo, Serbia").
+  "bosnia and herzegowina": "BA", "bosnia herzegowina": "BA", "bosnien und herzegowina": "BA", "bosnien herzegowina": "BA", "bosnien herzegovina": "BA",
   "nouvelle caledonie": "NC", ελλαδα: "GR", ελλάδα: "GR", "россия": "RU", "polska rzeczpospolita": "PL", "澳門": "MO", "polynesie francaise": "PF",
 };
 
@@ -345,7 +347,9 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
     const ws = parts[pi]?.words.filter((w) => !isFiller(w)) ?? [];
     return ws.length === 1 && /^[A-Z]{2,3}$/.test(ws[0].raw) ? ws[0].raw : null;
   };
-  const trailingCountry = lastPart >= 2 && soloCode(lastPart) && soloCode(lastPart - 1) && soloCode(lastPart) !== soloCode(lastPart - 1) && iso.has(soloCode(lastPart)!) && !WORD_CODES.has(soloCode(lastPart)!) ? soloCode(lastPart) : null;
+  // Not after the code of a country that has it as a state ("Remote (US), Statewide (GA)", "US, VA": Georgia, Virginia).
+  const prevCode = soloCode(lastPart - 1);
+  const trailingCountry = lastPart >= 2 && soloCode(lastPart) && prevCode && soloCode(lastPart) !== prevCode && iso.has(soloCode(lastPart)!) && !WORD_CODES.has(soloCode(lastPart)!) && !SUBDIVISION_CODES[prevCode === "USA" ? "US" : prevCode]?.includes(soloCode(lastPart)!) ? soloCode(lastPart) : null;
   const placeWords = found.reduce((a, f) => a + f.words.length, 0);
   let region: string | null = null;
   let multi = false;
@@ -361,6 +365,7 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
     return found.some((g) => (g.part > f.part || (g.part === f.part && g.word > f.word)) && (g.m.type === "code" ? subdivisionCountries(g.m.code).some((c) => !own.includes(c) && !namedBetween(g, c) && subWeight(c, (g.m as { code: string }).code) >= 40) : g.m.type === "subname" ? g.m.countries.some((c) => !own.includes(c)) && !g.m.shared : false));
   };
 
+  const seenCodes = new Set<string>();
   for (const f of found) {
     const at = f.part * 100 + f.word;
     const m = f.m;
@@ -398,6 +403,13 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
         for (const c of subdivisionCountries(code)) ev.push({ country: c, w: c === trailingCountry ? subWeight(c, code) : 5, kind: "subdivision", at, fromCode: true });
         continue;
       }
+      // The same code written again backs only its main state readings ("Birmingham, AL, Montgomery, AL, Mobile, AL" is
+      // Alabama, not minor readings that add up to Brazil, Italy and Albania; QA B round 6).
+      if (seenCodes.has(code)) {
+        for (const c of subdivisionCountries(code)) if (subWeight(c, code) >= 40) ev.push({ country: c, w: subWeight(c, code), kind: "subdivision", at, fromCode: true });
+        continue;
+      }
+      seenCodes.add(code);
       // A town of the same country just before the code backs that reading ("Salvador, BA" Bahia, "Owendo, GA" Gabon,
       // "Vienna, VA" Virginia, "London, ON" Ontario).
       const town = found.filter((g) => g.m.type === "city" && (g.part < f.part || (g.part === f.part && g.word < f.word))).pop();
@@ -726,12 +738,26 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
       found.some(
         (g) =>
           (g.m.type === "region" && g.m.one && g.m.countries[0] === primary) ||
-          (g.m.type === "subname" && !g.m.shared && g.m.countries.includes(primary) && !g.m.countries.includes(code)) ||
+          // A state name of `primary`, shared or not, that is not one of the code's own country ("North Georgia … , GA").
+          (g.m.type === "subname" && g.m.countries.includes(primary) && !g.m.countries.includes(code)) ||
           (g.m.type === "code" && g.m.code !== code && !iso.has(g.m.code) && subdivisionCountries(g.m.code).some((c) => c === primary && subWeight(c, (g.m as { code: string }).code) >= 40)),
       ),
     ) ||
-      (primary === "US" && /\b([A-Z]{2})\s+\d{5}(?:-\d{4})?\b/.test(text) && [...text.matchAll(/\b([A-Z]{2})\s+\d{5}/g)].some(([, t]) => SUBDIVISION_CODES.US.includes(t))));
-  for (const { parts, found } of scans) {
+      (primary === "US" && /\b([A-Z]{2})\s+\d{5}(?:-\d{4})?\b/.test(text) && [...text.matchAll(/\b([A-Z]{2})\s+\d{5}/g)].some(([, t]) => SUBDIVISION_CODES.US.includes(t))) ||
+      // US place patterns next to a US state code (Pedro 2026-12-05): "Brunswick - Glynn County, GA", "Fort Gordan - Augusta, GA".
+      (primary === "US" && /\b\p{Lu}[\p{L}.'-]*\s+County\b|\bFort\s+\p{Lu}/u.test(text)));
+  const geo = scans.map(({ parts, found }) => {
+    const before = (f: Found) => found.filter((g) => g.part < f.part || (g.part === f.part && g.word < f.word));
+    /** The place before f (a town, or a state by name) is a place of `primary` and not of the code's own country `c`. */
+    const placeBeforeSays = (f: Found, c: string) => {
+      const town = before(f).filter((g) => g.m.type === "city" || (g.m.type === "subname" && !g.m.shared)).pop();
+      return !!town && (town.m.type === "city" || town.m.type === "subname") && town.m.countries.includes(primary) && !town.m.countries.includes(c);
+    };
+    return { parts, found, before, placeBeforeSays };
+  });
+  // A state code confirmed by its town once is confirmed everywhere in the line ("Crete, NE & Lincoln, NE").
+  const confirmedCodes = new Set(geo.flatMap(({ found, placeBeforeSays }) => found.filter((f) => f.m.type === "code" && placeBeforeSays(f, (f.m as { code: string }).code)).map((f) => (f.m as { code: string }).code)));
+  for (const { parts, found, before, placeBeforeSays } of geo) {
     // The next place after f in a later part, skipping the same name again ("Athens, Athens, GA").
     const nextPlace = (f: Found) => {
       for (let pi = f.part + 1; pi < parts.length; pi++) {
@@ -740,20 +766,17 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
       }
       return undefined;
     };
-    const before = (f: Found) => found.filter((g) => g.part < f.part || (g.part === f.part && g.word < f.word));
     const hasWordsBefore = (f: Found) => parts.slice(0, f.part).some((pp) => pp.words.some((w) => !isFiller(w))) || parts[f.part].words.slice(0, f.word).some((w) => !isFiller(w));
     // Last place of its location: nothing found after it (postcodes and numbers do not count).
     const trailing = (f: Found) => hasWordsBefore(f) && !found.some((g) => g.part > f.part || (g.part === f.part && g.word > f.word));
-    /** The place before f (a town, or a state by name) is a place of `primary` and not of the code's own country `c`. */
-    const placeBeforeSays = (f: Found, c: string) => {
-      const town = before(f).filter((g) => g.m.type === "city" || (g.m.type === "subname" && !g.m.shared)).pop();
-      return !!town && (town.m.type === "city" || town.m.type === "subname") && town.m.countries.includes(primary) && !town.m.countries.includes(c);
-    };
+    // A country this location names outright that has the code as a state ("Lübeck, SH, Germany, Schenkenberg, BB, Germany":
+    // Brandenburg, not Barbados; QA B round 6).
+    const namedHere = (c: string) => found.some((g) => g.m.type === "region" && g.m.one && g.m.countries[0] !== c && subdivisionCountries(c).includes(g.m.countries[0]) && !(g.words.length === 1 && g.words[0].raw === c));
     /** `c` read as a state of `primary` is confirmed (see above). */
     const confirmedState = (f: Found, c: string) => {
       if (!primary || !subdivisionCountries(c).includes(primary)) return false;
       if (TINY.has(c) && subWeight(primary, c) >= 40) return true;
-      return placeBeforeSays(f, c) || lineSays;
+      return placeBeforeSays(f, c) || confirmedCodes.has(c) || lineSays;
     };
     for (const f of found) {
       const m = f.m;
@@ -771,10 +794,21 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
       } else if (m.type === "code" && m.code === code) {
         // A tiny territory's code after a town of `primary` is that town's abbreviation, not the territory ("Sharjah, SH").
         const tinyAfterTown = TINY.has(code) && placeBeforeSays(f, code);
-        out.push({ kind: "token", explained: !!primary && primary !== code && (confirmedState(f, code) || tinyAfterTown || (!trailing(f) && without(code))) });
+        out.push({ kind: "token", explained: !!primary && primary !== code && (confirmedState(f, code) || tinyAfterTown || namedHere(code) || (!trailing(f) && subdivisionCountries(code).length > 0 && without(code))) });
       } else if (m.type === "code" && subdivisionCountries(m.code).includes(code)) {
         out.push({ kind: "subtoken", explained: !!primary && (primary === m.code || confirmedState(f, m.code) || (!trailing(f) && without(m.code))) });
       }
+    }
+  }
+  // "Atlanta, Ga": a code written in mixed case after a known town of `primary` (not of the code's own country) that has it as
+  // a main state (Pedro 2026-12-05). The scan does not see mixed-case codes, so they are read here.
+  if (primary && primary !== code) {
+    for (const m of text.matchAll(/(?:^|[;|·,]|\s[-–]\s)\s*([^,;|·]+?)\s*,\s*([A-Z][a-z]|[a-z][A-Z]|[a-z]{2})\.?\s*(?=$|[,;|·]|\s\d)/g)) {
+      const t = m[2].toUpperCase();
+      if (t !== code && !subdivisionCountries(t).includes(code)) continue;
+      const town = cityCountries(norm(m[1]));
+      const main = subdivisionCountries(t).some((c) => c === primary && subWeight(c, t) >= 40);
+      out.push({ kind: t === code ? "token" : "subtoken", explained: main && ((!!town?.countries.includes(primary) && !town.countries.includes(t)) || lineSays) });
     }
   }
   return out;
@@ -799,6 +833,11 @@ export function parseLocation(raw: string, opts: ParseOptions = {}): ParsedLocat
   // Bare codes take the country of the other locations when it has that state ("VA; MD; Bowie, MD, USA").
   const context = new Set(results.filter((r) => r.confidence !== "none" && !r.multi && r.countries.length <= 3).flatMap((r) => r.countries));
   let ambiguous = false;
+  // A location that writes its country outright: by name, or as the code in the last place ("Santiago, …, CL").
+  const lastToken = (seg: string) => (seg.replace(/[\s,.;]+$/, "").split(/[\s,]+/).pop() ?? "").toUpperCase();
+  // Not in a list of states ("Remote · CT; Remote - MA; Remote - PA"): a bare code that is only a state rules it out.
+  const stateList = results.some((r) => r.bare && !isoCodes().has(r.bare.code) && subdivisionCountries(r.bare.code).length > 0);
+  const countryWritten = !stateList && results.some((r, i) => !r.bare && r.countries.length === 1 && (r.confidence === "explicit" || lastToken(segs[i]) === r.countries[0]));
   for (const r of results) {
     if (!r.bare) continue;
     const { code, nearRemote } = r.bare;
@@ -809,6 +848,11 @@ export function parseLocation(raw: string, opts: ParseOptions = {}): ParsedLocat
       r.countries = [fromContext];
       r.confidence = "subdivision";
       r.region = code;
+    } else if (isIso && countryWritten && context.size > 0) {
+      // "Santiago, …, CL; PE; CO; AR", "München, BY, DE; DE; AT": a bare country code listed after locations that write their
+      // country outright is a country too, when it is not a state of any country the line shows (QA B round 6).
+      r.countries = [code];
+      r.confidence = "code";
     } else if (!isIso && subs.length && (subs.includes("US") || subs.includes("CA") || subs.includes("AU"))) {
       // TX, NY, ON, NSW: only a state reading among the usual forms.
       const c = subs.includes("US") ? "US" : subs.includes("CA") ? "CA" : "AU";
@@ -851,6 +895,29 @@ export function parseLocation(raw: string, opts: ParseOptions = {}): ParsedLocat
     if (!r.codeAlts || solid.has(r.countries[0])) continue;
     const alt = r.codeAlts.find((c) => solid.has(c));
     if (alt) r.countries = [alt];
+  }
+  // "Brazil; Canaã dos Carajás, PA": a state code after an unknown town, in a line that names outright a country having that
+  // code as a state, is that country's state (Pará), not a state of another country (QA B round 6).
+  const named = new Set(results.filter((r) => r.confidence === "explicit" && r.countries.length === 1 && !r.multi).map((r) => r.countries[0]));
+  for (const r of results) {
+    const code = r.region;
+    if (r.confidence !== "subdivision" || r.countries.length !== 1 || !code || !/^[A-Z]{2,3}$/.test(code) || named.has(r.countries[0])) continue;
+    const town = r.locality ? cityCountries(norm(r.locality)) : undefined;
+    if (town?.countries.includes(r.countries[0])) continue;
+    const to = subdivisionCountries(code).filter((c) => named.has(c));
+    if (to.length === 1) r.countries = [to[0]];
+  }
+  // "Birmingham, AL, Montgomery, AL, Mobile, AL": one state code in one line is one state; places that read it as another
+  // country's state take the country most of its places give (the first on a tie).
+  const byCode = new Map<string, SegResult[]>();
+  for (const r of results) if (r.region && /^[A-Z]{2,3}$/.test(r.region) && r.countries.length === 1 && !r.multi && (r.confidence === "subdivision" || r.confidence === "code")) byCode.set(r.region, [...(byCode.get(r.region) ?? []), r]);
+  for (const [code, list] of byCode) {
+    const tally = new Map<string, number>();
+    for (const r of list) tally.set(r.countries[0], (tally.get(r.countries[0]) ?? 0) + 1);
+    if (tally.size < 2) continue;
+    const best = [...tally.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    if (!subdivisionCountries(code).includes(best)) continue;
+    for (const r of list) r.countries = [best];
   }
   const countries: string[] = [];
   for (const r of results) for (const c of r.countries) if (!countries.includes(c) && !excluded.includes(c)) countries.push(c);

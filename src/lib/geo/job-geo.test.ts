@@ -201,3 +201,16 @@ describe("QA B round 5 (listed misses only)", () => {
     expect(geo("Moerdijk | Saint Michel Sur Orge, France | Dorsten", "NL", ["NL"]).codes).toEqual(["NL", "FR"]);
   });
 });
+
+describe("QA B round 6 (listed misses only)", () => {
+  it("job markup never lists a country that comes only from a misread state code", () => {
+    const loc = "Birmingham, AL, Montgomery, AL, Mobile, AL, Biloxi, MS, Gulfport, MS, D'Iberville, MS";
+    const g = worldJobGeo({ location: loc, country: "MS", countries: JSON.stringify(["MS"]), workMode: "remote" });
+    expect(g.codes).toEqual(["US"]);
+    const jp = worldJobPostingPlace({ workMode: "remote" }, g, (c) => c) as { applicantLocationRequirements: { name: string }[] };
+    expect(jp.applicantLocationRequirements.map((x) => x.name)).toEqual(["US"]);
+  });
+  it("reads a repeated state code as one state", () => {
+    expect(parseLocation("Birmingham, AL, Montgomery, AL, Mobile, AL, Biloxi, MS, Gulfport, MS, D'Iberville, MS").countries).toEqual(["US"]);
+  });
+});

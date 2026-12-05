@@ -143,3 +143,29 @@ describe("world-backfill-geo: QA B round 5 (listed misses only)", () => {
     expect(planGeoFix(row("r5", "Vienna, VA, United States", "AT", ["AT", "VA", "US"]))?.to.countries).toEqual(["US"]);
   });
 });
+
+describe("world-backfill-geo: QA B round 6 (listed misses only)", () => {
+  it("bare country codes listed after a country are countries", () => {
+    expect(planGeoFix(row("r6", "Santiago, Santiago Metropolitan Region, CL; PE; CO; AR", "AR", ["AR"]))).toBeNull();
+    expect(planGeoFix(row("r6", "Santiago, Santiago Metropolitan Region, CL; Lima, Callao Region, PE; CO; AR", "AR", ["AR"]))).toBeNull();
+    expect(planGeoFix(row("r6", "München, BY, DE; Munich, BY, DE; DE; AT", "AT", ["AT"]))).toBeNull();
+  });
+  it("a code after a town in a named country is that country's state", () => {
+    expect(planGeoFix(row("r6", "Brazil; Canaã dos Carajás, PA,", "PA", ["PA"]))?.to.countries).toEqual(["BR"]);
+    expect(planGeoFix(row("r6", "Lübeck, SH, Germany, Schenkenberg, BB, Germany", "SH", ["SH", "DE", "BB"]))?.to.countries).toEqual(["DE"]);
+  });
+  it("reads Herzegowina", () => {
+    expect(planGeoFix(row("r6", "Bosanski brod, Bosnia and Herzegowina, Smederevo, Serbia", "BA", ["BA", "RS"]))).toBeNull();
+  });
+  it("confirms a US state from wider signals (Pedro 2026-12-05), never a bare code", () => {
+    expect(planGeoFix(row("r6", "Atlanta, Ga", "GA", ["GA"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r6", "Remote (US), Statewide (GA)", "GA", ["GA"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r6", "Brunswick - Glynn County, GA", "GA", ["GA"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r6", "Fort Gordan - Augusta, GA", "GA", ["GA"]))?.to.country).toBe("US");
+    expect(planGeoFix(row("r6", "GA", "GA", ["GA"]))).toBeNull();
+    expect(planGeoFix(row("r6", "Owendo, GA", "GA", ["GA"]))).toBeNull();
+  });
+  it("a country written only as a code with no state reading is never explained away", () => {
+    expect(planGeoFix(row("r6", "AKL, WLG, CHCH, BOP, NZ, Flexible, New South Wales", "NZ", ["NZ", "GB"]))).toBeNull();
+  });
+});

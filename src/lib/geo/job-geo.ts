@@ -49,13 +49,14 @@ export function storedLooksMisread(location: string, storedCountry: string, p: P
   if (p.countries === "worldwide" || !p.countries.length || !p.primary) return false;
   if (storedCountry && storedInCountryPosition(location ?? "", storedCountry)) return false;
   if (storedCountry && p.countries.includes(storedCountry)) return false;
-  const misreadCode = !!storedCountry && [...(location ?? "").matchAll(/\b[A-Z]{2}\b/g)].some(([t]) => t === storedCountry || subdivisionCountries(t).includes(storedCountry));
+  const support = storedCountry ? storedCodeSupport(location ?? "", storedCountry, p.primary) : [];
+  // The stored code is a token of the text ("NC", or "Ga" after a known town: Pedro 2026-12-05).
+  const misreadCode = !!storedCountry && ([...(location ?? "").matchAll(/\b[A-Z]{2}\b/g)].some(([t]) => t === storedCountry || subdivisionCountries(t).includes(storedCountry)) || support.some((x) => x.kind === "token" || x.kind === "subtoken"));
   if (storedCountry && !PRONE.has(storedCountry) && !misreadCode) return false;
   if (storedCountry) {
     // Structural safety (QA B round 4): a stored country the text backs anywhere is dropped only when the reading explains
     // every such place as something else; a stored code the text never mentions is dropped only for the misread-prone codes
     // when the text names a country or a state.
-    const support = storedCodeSupport(location ?? "", storedCountry, p.primary);
     if (support.some((x) => !x.explained)) return false;
     // With no support at all, the text must place every one of its places ("Moerdijk | Saint Michel Sur Orge, France |
     // Dorsten" keeps the Netherlands: two places are not read; QA B round 5).
@@ -132,9 +133,21 @@ export function worldJobGeo(job: StoredWorldGeo): WorldGeo {
   if (p.countries === "worldwide") return { codes: stored.includes("worldwide") || !stored.length ? ["worldwide"] : stored, country: "", region: null, locality: null, fixed: false };
   if (storedLooksMisread(job.location ?? "", storedCountry, p)) {
     // Keep stored codes the reading did not contradict (a stored list may carry offices the text line abbreviates "+3").
-    const parsed = p.countries as string[];
+    // A further country the text gives only through a state code it explains as a state of the main country is not listed
+    // (QA B round 6: "Birmingham, AL, … Biloxi, MS" must not put Brazil, Italy or Albania in the job markup).
+    const parsed = (p.countries as string[]).filter((c, i) => {
+      if (i === 0 || c === p.primary || stored.includes(c)) return true;
+      const support = storedCodeSupport(job.location ?? "", c, p.primary);
+      return !support.length || support.some((x) => !x.explained);
+    });
     // A misread-prone extra code stays when the text backs it (QA B round 4: never drop a genuine country the text supports).
-    const extra = stored.filter((c) => ISO.test(c) && !parsed.includes(c) && c !== storedCountry && (!PRONE.has(c) || textBacksCode(job.location ?? "", c, p.primary)));
+    // Any extra code the text explains as something else goes ("Lübeck, SH, Germany, Schenkenberg, BB, Germany": Brandenburg,
+    // not Barbados; QA B round 6).
+    const extra = stored.filter((c) => {
+      if (!ISO.test(c) || parsed.includes(c) || c === storedCountry) return false;
+      const support = storedCodeSupport(job.location ?? "", c, p.primary);
+      return support.length ? support.some((x) => !x.explained) : !PRONE.has(c);
+    });
     return { codes: [...parsed, ...extra], country: p.primary, region: p.region, locality: p.locality, fixed: true };
   }
   // Stored codes stand; a suspicious code the text does not back is not stated as a fact.

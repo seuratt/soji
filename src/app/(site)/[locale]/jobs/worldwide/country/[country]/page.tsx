@@ -14,6 +14,7 @@ import { formatWorldSalary } from "@/lib/world/filter-copy";
 import { countryName, visaHubPath } from "@/lib/world/visa-copy";
 import { worldVisaCountries } from "@/lib/world/queries";
 import { COUNTRY_FACETS } from "@/lib/job-facets";
+import { getCountryCollection } from "@/lib/facet-collections";
 import { geoHubCopy } from "@/lib/world/geo-hub-copy";
 import { countryHub, getWorldGeoHubsOn, snapshotCityCounts } from "@/lib/world/geo-hubs";
 import { COUNTRIES_INDEX, countryFromHubSlug, countryHubPath, geoHubIndexable, GEO_HUB_INDEXED, worldCityHubPath } from "@/lib/world/geo-hub-paths";
@@ -80,7 +81,9 @@ export default async function CountryHubPage({ params }: { params: Params }) {
   const visa = (await worldVisaCountries().catch(() => [])).some((v) => v.code === code);
   const citySums = await snapshotCityCounts();
   // Cross-link to the AI-training projects page of the same country (another intent, its own canonical).
-  const ai = COUNTRY_FACETS.find((f) => f.iso === code);
+  // Only when that page exists (it 404s without country-specific roles: QA B round 2 saw /jobs/country/kenya).
+  const aiFacet = COUNTRY_FACETS.find((f) => f.iso === code);
+  const ai = aiFacet && (await getCountryCollection(aiFacet.slug, locale).catch(() => null)) ? aiFacet : undefined;
   const cities = CITIES.filter((c) => c.country === code && (citySums[c.slug]?.n ?? 0) > 0);
   const card = (j: (typeof hub.jobs)[number]) => ({
     slug: j.slug,

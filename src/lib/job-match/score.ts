@@ -153,6 +153,25 @@ export type Gap =
 export const REASONS_MAX = 3;
 const WORDS_SHOWN = 5;
 const LISTED_SHOWN = 6;
+/** The missing-words line needs at least this many meaningful words, else it says nothing useful. */
+export const MISSING_MIN = 2;
+
+/**
+ * Words a posting repeats that say nothing about the role (UX QA 2026-12-05). Display only: the % still counts every word, so
+ * the weights are unchanged.
+ */
+export const SHOWN_STOP_WORDS = new Set([
+  "through", "problems", "problem", "solving", "solve", "process", "processes", "companies", "company", "open", "keeps", "keep", "care",
+  "work", "working", "works", "team", "teams", "role", "roles", "job", "jobs", "people", "help", "helps", "make", "makes", "making", "well",
+  "within", "across", "including", "based", "using", "ability", "able", "strong", "great", "good", "best", "new", "high", "like", "also",
+  "join", "joining", "looking", "want", "need", "needs", "years", "year", "time", "day", "days", "way", "ways", "things", "thing", "part",
+  "world", "every", "each", "other", "others", "more", "most", "many", "much", "very", "really", "about", "into", "over", "under", "while",
+  "where", "when", "what", "which", "who", "whom", "whose", "will", "would", "could", "should", "must", "can", "may", "our", "your", "their",
+  "they", "them", "this", "that", "these", "those", "with", "from", "have", "has", "had", "been", "being", "are", "were", "was", "is",
+  "experience", "opportunity", "opportunities", "environment", "culture", "mission", "impact", "passion", "passionate", "excited",
+  "love", "fast", "paced", "dynamic", "ideal", "candidate", "candidates", "apply", "application", "benefits", "offer", "offers", "plus",
+]);
+const meaningful = (words: string[]) => words.filter((w) => w.length > 2 && !SHOWN_STOP_WORDS.has(w.toLowerCase()));
 
 /**
  * Up to 3 reasons it fits and up to 3 things missing, only from what the check found (never filled up to three). Like the CV
@@ -169,12 +188,16 @@ export function explain(f: CardFit, country: string): { reasons: Reason[]; gaps:
 
   if (f.language.state === "missing") gaps.push({ k: "language_missing", codes: f.language.codes });
   if (f.field.state === "other") gaps.push({ k: "field_other" });
-  if (f.field.state === "ok") reasons.push({ k: "field" });
-  if (f.role.state === "close") reasons.push({ k: "role" });
+  // A contradicting pair shows only its stronger line (display only): "in your field" vs "a different kind of work" keeps the
+  // more specific kind-of-work gap; "similar work" vs "a profession your CV is not in" keeps the profession gap.
+  if (f.field.state === "ok" && f.role.state !== "different") reasons.push({ k: "field" });
+  if (f.role.state === "close" && f.field.state !== "other") reasons.push({ k: "role" });
   if (f.role.state === "different") gaps.push({ k: "role_different" });
   if (f.language.state === "ok") reasons.push({ k: "language", codes: f.language.codes });
-  if (f.terms?.present.length) reasons.push({ k: "words", words: f.terms.present.slice(0, WORDS_SHOWN) });
-  if (f.terms?.missing.length) gaps.push({ k: "words_missing", words: f.terms.missing.slice(0, WORDS_SHOWN) });
+  const present = meaningful(f.terms?.present ?? []);
+  const missing = meaningful(f.terms?.missing ?? []);
+  if (present.length) reasons.push({ k: "words", words: present.slice(0, WORDS_SHOWN) });
+  if (missing.length >= MISSING_MIN) gaps.push({ k: "words_missing", words: missing.slice(0, WORDS_SHOWN) });
   if (f.language.state === "check") gaps.push({ k: "language_check", codes: f.language.codes });
   // The visitor gave no country: say which countries the role is limited to, never that the posting does not say.
   if (!f.office && f.country.state === "unknown") gaps.push(f.listed.length ? { k: "country_list", codes: f.listed.slice(0, LISTED_SHOWN) } : { k: "country_unknown" });

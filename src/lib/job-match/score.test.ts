@@ -6,7 +6,7 @@ import { BLOCKED_MAX, DIFFERENT_MAX, MORE_CAP, capMore, cardFit, cardPrefs, coun
 
 const job: CardJob = {
   title: "Accounting Expert",
-  description: "Design grading criteria for accounting deliverables. Review reconciliations and accounting audit work. Accounting judgement, reconciliations, forecasting, forecasting models.",
+  description: "Design grading criteria for accounting deliverables. Review reconciliations and accounting audit work. Accounting judgement, reconciliations, forecasting, forecasting models. Variance analysis, variance reports. Solving problems through process: problems, process, through, solving.",
   location: "Worldwide",
   remote: true,
   categories: ["finance-accounting"],
@@ -42,7 +42,7 @@ describe("matchPercent / explain", () => {
     expect(reasons.length).toBeLessThanOrEqual(3);
     expect(reasons[0]).toEqual({ k: "worldwide" });
     expect(reasons.map((r) => r.k)).toContain("field");
-    expect(gaps.find((g) => g.k === "words_missing")).toMatchObject({ words: expect.arrayContaining(["forecasting"]) });
+    expect(gaps.find((g) => g.k === "words_missing")).toMatchObject({ words: expect.arrayContaining(["forecasting", "variance"]) });
   });
   it("a role that lists other countries is capped and says why", () => {
     const fit = cardFit({ ...job, location: "United States" }, CV, "PT", prefs, "finance_accounting");
@@ -145,5 +145,33 @@ describe("X more jobs", () => {
     expect(countMore(pool, prefs, "finance_accounting", CV, "ai:acc-0")).toBe(2);
     const big = Array.from({ length: 500 }, (_, i) => poolJob(i));
     expect(countMore(big, prefs, "finance_accounting", CV, "none")).toBe(MORE_CAP + 1);
+  });
+});
+
+describe("UX QA: display-only clean-up of reasons", () => {
+  const prefs = cardPrefs(CV, "PT");
+  const base = cardFit(job, CV, "PT", prefs, "finance_accounting");
+  it("filler words never show in the missing or matching words", () => {
+    const { reasons, gaps } = explain(base, "PT");
+    const shown = [...reasons, ...gaps].flatMap((x) => ("words" in x ? x.words : []));
+    for (const w of ["through", "problems", "solving", "process"]) expect(shown).not.toContain(w);
+  });
+  it("the missing-words line needs at least 2 meaningful words", () => {
+    const one = { ...base, terms: { present: ["accounting"], missing: ["forecasting", "through", "process"] } };
+    expect(explain(one, "PT").gaps.find((g) => g.k === "words_missing")).toBeUndefined();
+    const two = { ...base, terms: { present: ["accounting"], missing: ["forecasting", "variance", "process"] } };
+    expect(explain(two, "PT").gaps.find((g) => g.k === "words_missing")).toEqual({ k: "words_missing", words: ["forecasting", "variance"] });
+  });
+  it("a contradicting pair shows only its stronger line; the % is unchanged", () => {
+    const diff = { ...base, field: { state: "ok" as const }, role: { state: "different" as const } };
+    const e1 = explain(diff, "PT");
+    expect(e1.reasons.map((r) => r.k)).not.toContain("field");
+    expect(e1.gaps.map((g) => g.k)).toContain("role_different");
+    const other = { ...base, field: { state: "other" as const }, role: { state: "close" as const } };
+    const e2 = explain(other, "PT");
+    expect(e2.reasons.map((r) => r.k)).not.toContain("role");
+    expect(e2.gaps.map((g) => g.k)).toContain("field_other");
+    const withField = { ...diff, field: { state: "ok" as const } };
+    expect(matchPercent(withField)).toBe(matchPercent(diff));
   });
 });

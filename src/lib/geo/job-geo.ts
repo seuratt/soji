@@ -98,20 +98,23 @@ export function worldJobGeo(job: StoredWorldGeo): WorldGeo {
 }
 
 /**
- * The location part of a Worldwide role's JobPosting (Google Jobs): remote roles name the countries they accept and
- * nothing when unknown (never a guessed "Worldwide"); on-site/hybrid roles get a clean town, the state and the country.
- * `names` gives country names for codes (the page language).
+ * The location part of a Worldwide role's JobPosting (Google Jobs), or null when the page must leave the JobPosting out.
+ * On-site/hybrid roles get a clean town, the state and the country. Remote roles name the countries they accept; when the
+ * location names none (unknown, or "Worldwide", which is not a country for Google) Google still needs one for TELECOMMUTE, so
+ * the employer's own country is used when our data has it (company-country.ts; Pedro 2026-12-05), and otherwise there is no
+ * JobPosting at all rather than an invented place. `names` gives country names for codes (the page language).
  */
-export function worldJobPostingPlace(job: Pick<StoredWorldGeo, "workMode">, geo: WorldGeo, names: (codes: string[]) => string[]): Record<string, unknown> {
+export function worldJobPostingPlace(
+  job: Pick<StoredWorldGeo, "workMode">,
+  geo: WorldGeo,
+  names: (codes: string[]) => string[],
+  companyCountry: string | null = null,
+): Record<string, unknown> | null {
   if (job.workMode === "remote") {
-    const worldwide = geo.codes.includes("worldwide");
     const list = geo.codes.filter((c) => ISO.test(c));
-    // Google needs a country for TELECOMMUTE eligibility; with none known the property is left out rather than invented.
-    // "Worldwide" is not a country for Google: a role open everywhere states TELECOMMUTE only (no made-up Country). Google may
-    // then leave it out of country-filtered remote results; listing every country would be noise (QA B 2026-12-05).
-    if (worldwide) return { jobLocationType: "TELECOMMUTE" };
-    if (!list.length) return { jobLocationType: "TELECOMMUTE" };
-    return { jobLocationType: "TELECOMMUTE", applicantLocationRequirements: names(list).map((name) => ({ "@type": "Country", name })) };
+    const accept = list.length ? list : companyCountry && ISO.test(companyCountry) ? [companyCountry] : [];
+    if (!accept.length) return null;
+    return { jobLocationType: "TELECOMMUTE", applicantLocationRequirements: names(accept).map((name) => ({ "@type": "Country", name })) };
   }
   const address: Record<string, string> = { "@type": "PostalAddress" };
   if (geo.locality) address.addressLocality = geo.locality;
@@ -119,3 +122,6 @@ export function worldJobPostingPlace(job: Pick<StoredWorldGeo, "workMode">, geo:
   if (geo.country) address.addressCountry = geo.country;
   return { jobLocation: { "@type": "Place", address } };
 }
+
+/** True when a remote role's JobPosting needs the employer's country (no country in its location). */
+export const needsCompanyCountry = (job: Pick<StoredWorldGeo, "workMode">, geo: WorldGeo) => job.workMode === "remote" && !geo.codes.some((c) => ISO.test(c));

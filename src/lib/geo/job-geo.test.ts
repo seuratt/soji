@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { namedCountries, worldJobGeo, worldJobPostingPlace } from "./job-geo";
+import { namedCountries, needsCompanyCountry, worldJobGeo, worldJobPostingPlace } from "./job-geo";
 import { capOverrides, guardCap, hiddenCountry, visibleCountries } from "./guard";
 import { codesScope, visitorVerdict } from "@/lib/job-extras/apply-scope";
 
@@ -30,11 +30,18 @@ describe("JobPosting location (AUDITORIA_LOCALIZACAO P0.7)", () => {
   it("keeps good stored codes", () => {
     expect(place("Berlin", "DE", ["DE"])).toMatchObject({ jobLocation: { address: { addressCountry: "DE", addressLocality: "Berlin" } } });
   });
-  it("remote with unknown country is not declared Worldwide", () => {
-    expect(place("Remote", "", [], "remote")).toEqual({ jobLocationType: "TELECOMMUTE" });
+  it("remote with no country: the employer's country, else no JobPosting (Pedro 2026-12-05)", () => {
     expect(place("Remote - US", "US", ["US"], "remote")).toEqual({ jobLocationType: "TELECOMMUTE", applicantLocationRequirements: [{ "@type": "Country", name: "name:US" }] });
-    // "Worldwide" is not a Country for Google: TELECOMMUTE only.
-    expect(place("Worldwide", "", ["worldwide"], "remote")).toEqual({ jobLocationType: "TELECOMMUTE" });
+    expect(place("Remote", "", [], "remote")).toBeNull();
+    expect(place("Worldwide", "", ["worldwide"], "remote")).toBeNull();
+    const ww = { location: "Worldwide", country: "", countries: ["worldwide"], workMode: "remote" };
+    expect(needsCompanyCountry(ww, worldJobGeo(ww))).toBe(true);
+    expect(worldJobPostingPlace(ww, worldJobGeo(ww), names, "DE")).toEqual({ jobLocationType: "TELECOMMUTE", applicantLocationRequirements: [{ "@type": "Country", name: "name:DE" }] });
+    // The apply answer does not use it: a worldwide role stays open to everyone, an unknown one stays unknown.
+    expect(worldJobGeo(ww).codes).toEqual(["worldwide"]);
+    const unknown = { location: "Remote", country: "", countries: [], workMode: "remote" };
+    expect(worldJobGeo(unknown).codes).toEqual([]);
+    expect(needsCompanyCountry({ workMode: "remote" }, worldJobGeo({ location: "Remote - US", country: "US", countries: ["US"], workMode: "remote" }))).toBe(false);
   });
 });
 

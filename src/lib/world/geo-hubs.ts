@@ -111,9 +111,12 @@ export async function countryHub(code: string) {
     take: GEO_HUB_LIMIT * 2,
   });
   // Per role, the location text decides (guard.ts): a "Phoenix, AZ" row stored as Azerbaijan is not listed on its hub.
-  const jobs = mergeCopies(rows.filter((r) => { const g = worldJobGeo(r); return !g.fixed || g.codes.includes(code); })).slice(0, GEO_HUB_LIMIT);
+  const kept = rows.filter((r) => { const g = worldJobGeo(r); return !g.fixed || g.codes.includes(code); });
+  const jobs = mergeCopies(kept).slice(0, GEO_HUB_LIMIT);
   const lastSeen = jobs.reduce((m, j) => Math.max(m, j.lastSeenAt.getTime()), 0);
-  return { n, jobs, checked: lastSeen ? new Date(lastSeen) : null };
+  // Work modes among the roles read, for the intro (QA B round 3: name only the modes present).
+  const modes = [...new Set(kept.map((r) => r.workMode))];
+  return { n, jobs, modes, checked: lastSeen ? new Date(lastSeen) : null };
 }
 
 /** One city hub: total and ids from the snapshot, cards by primary key. */

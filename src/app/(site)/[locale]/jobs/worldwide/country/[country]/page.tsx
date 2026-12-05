@@ -15,7 +15,7 @@ import { countryName, visaHubPath } from "@/lib/world/visa-copy";
 import { worldVisaCountries } from "@/lib/world/queries";
 import { COUNTRY_FACETS } from "@/lib/job-facets";
 import { getCountryCollection } from "@/lib/facet-collections";
-import { geoHubCopy } from "@/lib/world/geo-hub-copy";
+import { geoHubCopy, modeList } from "@/lib/world/geo-hub-copy";
 import { countryHub, getWorldGeoHubsOn, relatedCountryCodes, snapshotCityCounts, snapshotCountryCounts } from "@/lib/world/geo-hubs";
 import { COUNTRIES_INDEX, countryFromHubSlug, countryHubPath, geoHubIndexable, GEO_HUB_INDEXED, worldCityHubPath } from "@/lib/world/geo-hub-paths";
 
@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!data) return { robots: { index: false } };
   const g = geoHubCopy(locale);
   const title = g.countryTitle(data.code, countryName(data.code, locale));
-  const meta = g.countryMeta(fmt(data.hub.n, locale), data.code);
+  const meta = g.countryMeta(fmt(data.hub.n, locale), data.code, modeList(locale, data.hub.modes));
   const path = countryHubPath(data.code).slice(1);
   // Indexed in EN/PT/ES only, like the Worldwide list (Pedro 2026-12-05), once it has GEO_HUB_MIN_ROLES roles.
   const index = GEO_HUB_INDEXED.includes(locale) && geoHubIndexable(data.hub.n);
@@ -118,7 +118,7 @@ export default async function CountryHubPage({ params }: { params: Params }) {
       </div>
       {/* Three lines on phones so the roles start near the top; the whole answer from the small breakpoint up. */}
       <p className="mt-4 line-clamp-3 max-w-2xl rounded-2xl border border-surface-border bg-surface p-4 text-text sm:line-clamp-none sm:p-5">
-        {g.countryAnswer(fmt(hub.n, locale), code, hub.checked ? formatDate(hub.checked, locale) : null)}
+        {g.countryAnswer(fmt(hub.n, locale), code, hub.checked ? formatDate(hub.checked, locale) : null, modeList(locale, hub.modes))}
       </p>
       {(visa || ai || cities.length > 0) && (
         <ul className="mt-6 flex flex-wrap gap-2 text-sm">

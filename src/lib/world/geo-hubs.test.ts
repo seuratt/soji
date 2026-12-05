@@ -195,6 +195,17 @@ describe("hub page helpers (UX QA 2026-12-05)", () => {
     expect(relatedCountryCodes("LI", more)).toEqual(["DE", "CH", "AT"]);
     expect(relatedCountryCodes("GE", more)).toEqual(["AM"]);
   });
+  it("the country intro names only the work modes present (QA B round 3)", async () => {
+    const { geoHubCopy, modeList } = await import("./geo-hub-copy");
+    expect(modeList("en", ["remote", "hybrid", "onsite"])).toBe("remote, hybrid and on-site");
+    expect(modeList("pt", ["onsite", "remote"])).toBe("remoto e presencial");
+    expect(modeList("fr", ["remote", "hybrid", "onsite"])).toBe("à distance, en hybride ou sur site");
+    expect(modeList("de", [])).toBe("");
+    expect(geoHubCopy("pt").countryAnswer("12", "PT", null, modeList("pt", ["onsite"]))).toContain("Presencial; cada vaga leva");
+    expect(geoHubCopy("pt").countryAnswer("12", "PT", null, modeList("pt", ["onsite"]))).not.toContain("híbrido");
+    expect(geoHubCopy("en").countryAnswer("12", "PT", null, "")).toContain(". Each role links");
+    expect(geoHubCopy("en").countryMeta("12", "PT", modeList("en", ["remote", "hybrid", "onsite"]))).toContain(": remote, hybrid and on-site roles from");
+  });
   it("a city-state names itself once", async () => {
     const { sameName } = await import("./geo-hub-paths");
     expect(sameName("Singapura", "Singapura")).toBe(true);

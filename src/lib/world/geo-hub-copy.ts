@@ -1,5 +1,7 @@
 import { countryName, inCountry } from "./visa-copy";
 
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /**
  * Copy of the Worldwide country and city hubs (geo-hub-paths.ts) in every live locale. EN/PT/ES written first, FR/DE/IT/HI
  * with the same structure. `n` is a whole number already formatted for the locale.
@@ -10,9 +12,10 @@ type GeoCopy = {
   cities: string;
   countryTitle: (code: string, name: string) => string;
   cityTitle: (city: string) => string;
-  countryAnswer: (n: string, code: string, date: string | null) => string;
+  /** `modes`: the work modes the hub lists, already written as a list (modeList); "" leaves the phrase out. */
+  countryAnswer: (n: string, code: string, date: string | null, modes: string) => string;
   cityAnswer: (n: string, city: string, country: string, date: string | null) => string;
-  countryMeta: (n: string, code: string) => string;
+  countryMeta: (n: string, code: string, modes: string) => string;
   cityMeta: (n: string, city: string) => string;
   newest: string;
   seeAll: (n: string) => string;
@@ -39,9 +42,9 @@ const en: GeoCopy = {
   cities: "Cities",
   countryTitle: (code) => `Jobs ${inCountry(code, "en")}`,
   cityTitle: (city) => `Jobs in ${city}`,
-  countryAnswer: (n, code, date) => `${n} open roles ${inCountry(code, "en")} from company career sites and public job boards${date ? `, checked ${date}` : ""}. Remote, hybrid and on-site; each role links to the employer's own page.`,
+  countryAnswer: (n, code, date, modes) => `${n} open roles ${inCountry(code, "en")} from company career sites and public job boards${date ? `, checked ${date}` : ""}. ${modes ? `${cap(modes)}; each` : "Each"} role links to the employer's own page.`,
   cityAnswer: (n, city, country, date) => `${n} open roles in ${city}, ${country}, from company career sites and public job boards${date ? `, checked ${date}` : ""}. Each role links to the employer's own page.`,
-  countryMeta: (n, code) => `${n} open jobs ${inCountry(code, "en")}: remote, hybrid and on-site roles from company career sites, updated every day.`,
+  countryMeta: (n, code, modes) => `${n} open jobs ${inCountry(code, "en")}: ${modes ? `${modes} roles` : "roles"} from company career sites, updated every day.`,
   cityMeta: (n, city) => `${n} open jobs in ${city}: roles from company career sites and job boards, updated every day.`,
   newest: "Newest roles",
   seeAll: (n) => `See all ${n} roles`,
@@ -64,9 +67,9 @@ const pt: GeoCopy = {
   cities: "Cidades",
   countryTitle: (code) => `Vagas ${inCountry(code, "pt")}`,
   cityTitle: (city) => `Vagas em ${city}`,
-  countryAnswer: (n, code, date) => `${n} vagas abertas ${inCountry(code, "pt")} de sites de carreira das empresas e portais públicos de emprego${date ? `, verificadas a ${date}` : ""}. Remoto, híbrido e presencial; cada vaga leva à página do próprio empregador.`,
+  countryAnswer: (n, code, date, modes) => `${n} vagas abertas ${inCountry(code, "pt")} de sites de carreira das empresas e portais públicos de emprego${date ? `, verificadas a ${date}` : ""}. ${modes ? `${cap(modes)}; cada` : "Cada"} vaga leva à página do próprio empregador.`,
   cityAnswer: (n, city, country, date) => `${n} vagas abertas em ${city}, ${country}, de sites de carreira das empresas e portais públicos de emprego${date ? `, verificadas a ${date}` : ""}. Cada vaga leva à página do próprio empregador.`,
-  countryMeta: (n, code) => `${n} vagas abertas ${inCountry(code, "pt")}: remoto, híbrido e presencial, dos sites de carreira das empresas, atualizadas todos os dias.`,
+  countryMeta: (n, code, modes) => `${n} vagas abertas ${inCountry(code, "pt")}: ${modes ? `${modes}, dos` : "vagas dos"} sites de carreira das empresas, atualizadas todos os dias.`,
   cityMeta: (n, city) => `${n} vagas abertas em ${city}: ofertas dos sites de carreira das empresas e portais de emprego, atualizadas todos os dias.`,
   newest: "Vagas mais recentes",
   seeAll: (n) => `Ver as ${n} vagas`,
@@ -89,9 +92,9 @@ const es: GeoCopy = {
   cities: "Ciudades",
   countryTitle: (code) => `Empleos ${inCountry(code, "es")}`,
   cityTitle: (city) => `Empleos en ${city}`,
-  countryAnswer: (n, code, date) => `${n} ofertas abiertas ${inCountry(code, "es")} de webs de empleo de las empresas y portales públicos${date ? `, revisadas el ${date}` : ""}. Remoto, híbrido y presencial; cada oferta enlaza a la página del propio empleador.`,
+  countryAnswer: (n, code, date, modes) => `${n} ofertas abiertas ${inCountry(code, "es")} de webs de empleo de las empresas y portales públicos${date ? `, revisadas el ${date}` : ""}. ${modes ? `${cap(modes)}; cada` : "Cada"} oferta enlaza a la página del propio empleador.`,
   cityAnswer: (n, city, country, date) => `${n} ofertas abiertas en ${city}, ${country}, de webs de empleo de las empresas y portales públicos${date ? `, revisadas el ${date}` : ""}. Cada oferta enlaza a la página del propio empleador.`,
-  countryMeta: (n, code) => `${n} ofertas de empleo ${inCountry(code, "es")}: remoto, híbrido y presencial, de las webs de empleo de las empresas, actualizadas cada día.`,
+  countryMeta: (n, code, modes) => `${n} ofertas de empleo ${inCountry(code, "es")}: ${modes ? `${modes}, de` : "puestos de"} las webs de empleo de las empresas, actualizadas cada día.`,
   cityMeta: (n, city) => `${n} ofertas de empleo en ${city}: puestos de las webs de empleo de las empresas y portales, actualizados cada día.`,
   newest: "Ofertas más recientes",
   seeAll: (n) => `Ver las ${n} ofertas`,
@@ -114,9 +117,9 @@ const fr: GeoCopy = {
   cities: "Villes",
   countryTitle: (code) => `Emplois ${inCountry(code, "fr")}`,
   cityTitle: (city) => `Emplois à ${city}`,
-  countryAnswer: (n, code, date) => `${n} offres d'emploi ouvertes ${inCountry(code, "fr")}, issues des sites carrière des entreprises et des portails publics d'emploi${date ? `, vérifiées le ${date}` : ""}. À distance, en hybride ou sur site ; chaque offre renvoie à la page de l'employeur.`,
+  countryAnswer: (n, code, date, modes) => `${n} offres d'emploi ouvertes ${inCountry(code, "fr")}, issues des sites carrière des entreprises et des portails publics d'emploi${date ? `, vérifiées le ${date}` : ""}. ${modes ? `${cap(modes)} ; chaque` : "Chaque"} offre renvoie à la page de l'employeur.`,
   cityAnswer: (n, city, country, date) => `${n} offres d'emploi ouvertes à ${city} (${country}), issues des sites carrière des entreprises et des portails publics d'emploi${date ? `, vérifiées le ${date}` : ""}. Chaque offre renvoie à la page de l'employeur.`,
-  countryMeta: (n, code) => `${n} offres d'emploi ${inCountry(code, "fr")} : à distance, en hybride ou sur site, issues des sites carrière des entreprises et mises à jour chaque jour.`,
+  countryMeta: (n, code, modes) => `${n} offres d'emploi ${inCountry(code, "fr")} : ${modes ? `${modes}, issues` : "postes issus"} des sites carrière des entreprises et mises à jour chaque jour.`,
   cityMeta: (n, city) => `${n} offres d'emploi à ${city} : postes issus des sites carrière et des portails d'emploi, mis à jour chaque jour.`,
   newest: "Offres les plus récentes",
   seeAll: (n) => `Voir les ${n} offres`,
@@ -139,9 +142,9 @@ const de: GeoCopy = {
   cities: "Städte",
   countryTitle: (code) => `Jobs ${inCountry(code, "de")}`,
   cityTitle: (city) => `Jobs in ${city}`,
-  countryAnswer: (n, code, date) => `${n} offene Stellen ${inCountry(code, "de")} von den Karriereseiten der Unternehmen und aus öffentlichen Jobbörsen${date ? `, geprüft am ${date}` : ""}. Remote, hybrid und vor Ort; jede Stelle verlinkt auf die Seite des Arbeitgebers.`,
+  countryAnswer: (n, code, date, modes) => `${n} offene Stellen ${inCountry(code, "de")} von den Karriereseiten der Unternehmen und aus öffentlichen Jobbörsen${date ? `, geprüft am ${date}` : ""}. ${modes ? `${cap(modes)}; jede` : "Jede"} Stelle verlinkt auf die Seite des Arbeitgebers.`,
   cityAnswer: (n, city, country, date) => `${n} offene Stellen in ${city} (${country}) von den Karriereseiten der Unternehmen und aus öffentlichen Jobbörsen${date ? `, geprüft am ${date}` : ""}. Jede Stelle verlinkt auf die Seite des Arbeitgebers.`,
-  countryMeta: (n, code) => `${n} offene Jobs ${inCountry(code, "de")}: remote, hybrid und vor Ort, von den Karriereseiten der Unternehmen, täglich aktualisiert.`,
+  countryMeta: (n, code, modes) => `${n} offene Jobs ${inCountry(code, "de")}: ${modes ? `${modes}, von` : "Stellen von"} den Karriereseiten der Unternehmen, täglich aktualisiert.`,
   cityMeta: (n, city) => `${n} offene Jobs in ${city}: Stellen von Karriereseiten und Jobbörsen, täglich aktualisiert.`,
   newest: "Neueste Stellen",
   seeAll: (n) => `Alle ${n} Stellen ansehen`,
@@ -164,9 +167,9 @@ const it: GeoCopy = {
   cities: "Città",
   countryTitle: (code) => `Lavoro ${inCountry(code, "it")}`,
   cityTitle: (city) => `Lavoro a ${city}`,
-  countryAnswer: (n, code, date) => `${n} offerte di lavoro aperte ${inCountry(code, "it")}, dai siti carriere delle aziende e dai portali pubblici per l'impiego${date ? `, verificate il ${date}` : ""}. Da remoto, in modalità ibrida e in sede; ogni offerta rimanda alla pagina del datore di lavoro.`,
+  countryAnswer: (n, code, date, modes) => `${n} offerte di lavoro aperte ${inCountry(code, "it")}, dai siti carriere delle aziende e dai portali pubblici per l'impiego${date ? `, verificate il ${date}` : ""}. ${modes ? `${cap(modes)}; ogni` : "Ogni"} offerta rimanda alla pagina del datore di lavoro.`,
   cityAnswer: (n, city, country, date) => `${n} offerte di lavoro aperte a ${city} (${country}), dai siti carriere delle aziende e dai portali pubblici per l'impiego${date ? `, verificate il ${date}` : ""}. Ogni offerta rimanda alla pagina del datore di lavoro.`,
-  countryMeta: (n, code) => `${n} offerte di lavoro ${inCountry(code, "it")}: da remoto, in modalità ibrida e in sede, dai siti carriere delle aziende, aggiornate ogni giorno.`,
+  countryMeta: (n, code, modes) => `${n} offerte di lavoro ${inCountry(code, "it")}: ${modes ? `${modes}, dai` : "posizioni dai"} siti carriere delle aziende, aggiornate ogni giorno.`,
   cityMeta: (n, city) => `${n} offerte di lavoro a ${city}: posizioni dai siti carriere e dai portali di lavoro, aggiornate ogni giorno.`,
   newest: "Offerte più recenti",
   seeAll: (n) => `Vedi tutte le ${n} offerte`,
@@ -189,9 +192,9 @@ const hi: GeoCopy = {
   cities: "शहर",
   countryTitle: (code) => `${inCountry(code, "hi")} नौकरियाँ`,
   cityTitle: (city) => `${city} में नौकरियाँ`,
-  countryAnswer: (n, code, date) => `${inCountry(code, "hi")} ${n} खुली नौकरियाँ, कंपनियों की करियर साइटों और सार्वजनिक जॉब बोर्ड से${date ? `, ${date} को जाँची गईं` : ""}। रिमोट, हाइब्रिड और ऑन-साइट; हर नौकरी नियोक्ता के अपने पेज पर ले जाती है।`,
+  countryAnswer: (n, code, date, modes) => `${inCountry(code, "hi")} ${n} खुली नौकरियाँ, कंपनियों की करियर साइटों और सार्वजनिक जॉब बोर्ड से${date ? `, ${date} को जाँची गईं` : ""}। ${modes ? `${modes}; ` : ""}हर नौकरी नियोक्ता के अपने पेज पर ले जाती है।`,
   cityAnswer: (n, city, country, date) => `${city} (${country}) में ${n} खुली नौकरियाँ, कंपनियों की करियर साइटों और सार्वजनिक जॉब बोर्ड से${date ? `, ${date} को जाँची गईं` : ""}। हर नौकरी नियोक्ता के अपने पेज पर ले जाती है।`,
-  countryMeta: (n, code) => `${inCountry(code, "hi")} ${n} खुली नौकरियाँ: रिमोट, हाइब्रिड और ऑन-साइट, कंपनियों की करियर साइटों से, हर दिन अपडेट।`,
+  countryMeta: (n, code, modes) => `${inCountry(code, "hi")} ${n} खुली नौकरियाँ: ${modes ? `${modes}, ` : ""}कंपनियों की करियर साइटों से, हर दिन अपडेट।`,
   cityMeta: (n, city) => `${city} में ${n} खुली नौकरियाँ: करियर साइटों और जॉब बोर्ड से, हर दिन अपडेट।`,
   newest: "सबसे नई नौकरियाँ",
   seeAll: (n) => `सभी ${n} नौकरियाँ देखें`,
@@ -209,5 +212,27 @@ const hi: GeoCopy = {
 };
 
 const COPY: Record<string, GeoCopy> = { en, pt, es, fr, de, it, hi };
+
+/** Work-mode words per locale, as the hub copy wrote them before (QA B round 3: name only the modes the hub lists). */
+const MODE_WORDS: Record<string, Record<"remote" | "hybrid" | "onsite", string>> = {
+  en: { remote: "remote", hybrid: "hybrid", onsite: "on-site" },
+  pt: { remote: "remoto", hybrid: "híbrido", onsite: "presencial" },
+  es: { remote: "remoto", hybrid: "híbrido", onsite: "presencial" },
+  fr: { remote: "à distance", hybrid: "en hybride", onsite: "sur site" },
+  de: { remote: "remote", hybrid: "hybrid", onsite: "vor Ort" },
+  it: { remote: "da remoto", hybrid: "in modalità ibrida", onsite: "in sede" },
+  hi: { remote: "रिमोट", hybrid: "हाइब्रिड", onsite: "ऑन-साइट" },
+};
+/**
+ * The work modes present among a hub's roles, as a list in the page language ("remote and on-site"); "" when none is known.
+ * Always in the order remote, hybrid, on-site. French keeps "ou" as before.
+ */
+export function modeList(locale: string, workModes: string[]): string {
+  const words = MODE_WORDS[locale] ?? MODE_WORDS.en;
+  const present = (["remote", "hybrid", "onsite"] as const).filter((m) => workModes.includes(m)).map((m) => words[m]);
+  if (!present.length) return "";
+  const lf = new Intl.ListFormat(locale === "en" ? "en-GB" : locale, { type: locale === "fr" ? "disjunction" : "conjunction" });
+  return lf.format(present);
+}
 export const geoHubCopy = (locale: string): GeoCopy => COPY[locale] ?? en;
 export const GEO_HUB_COPY_LOCALES = Object.keys(COPY);

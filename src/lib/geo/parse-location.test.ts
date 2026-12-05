@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseLocation } from "./parse-location";
+import { isoCodes, parseLocation } from "./parse-location";
 import { LOCATION_FIXTURE } from "./locations.fixture";
 
 /** Countries that no "City, XX" job string should ever produce from a US state, a Land or a canton. */
@@ -55,5 +55,26 @@ describe("parseLocation details", () => {
     expect(parseLocation("AZ", { hint: "AZ", hintTrust: "confirm" }).countries).toEqual([]);
     expect(parseLocation("Zeist, NL", { hint: "CA", hintTrust: "confirm" }).primary).toBe("NL");
     expect(parseLocation("Kota Medan", { hint: "ID", hintTrust: "confirm" }).primary).toBe("ID");
+  });
+});
+
+describe("agrees with a correct stored code (QA B 2026-12-05: never worse than today on rows stored right)", () => {
+  it.each([
+    ["1620 N Lebanon St, Lebanon, IN 46052", "US", "ats"],
+    ["Lebanon, VA", "US", "confirm"],
+    ["Owendo, GA", "GA", "confirm"],
+    ["GA-PORT GENTIL", "GA", "confirm"],
+    ["Salvador, BA", "BR", "confirm"],
+    ["ULAANBAATAR, MN, 13381", "MN", "confirm"],
+    ["Oceania Cruises", "US", "confirm"],
+    ["Pica, TA, CL", "CL", "confirm"],
+    ["Minna, Niger State, Nigeria", "NG", "confirm"],
+    ["Charlotte, NC, United States", "US", "confirm"],
+    ["Nouméa, NC", "NC", "confirm"],
+  ] as const)("%s stored %s", (raw, code, trust) => {
+    expect(parseLocation(raw, { hint: code, hintTrust: trust }).primary).toBe(code);
+  });
+  it("leaves reserved and uninhabited codes out", () => {
+    for (const c of ["AC", "TA", "IC", "EA", "CP", "DG", "ZZ", "AQ", "BV", "HM", "UM"]) expect(isoCodes().has(c), c).toBe(false);
   });
 });

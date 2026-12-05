@@ -159,6 +159,7 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 | `--v2-dur-success` | 900ms | Sucesso de um botão: visto desenhado, mantido e apagado; anel de erro |
 | `--v2-dur-shake` | 320ms | Abanão de 4 px num botão com erro |
 | `--v2-dur-highlight` | 2s | O que a IA mudou fica realçado depois de o resultado chegar (M10) |
+| `--v2-dur-hello` | 2s | Gesto único da ilustração de um estado vazio (M16) |
 
 **Classes de motion:**
 - `.v2-stagger`: os filhos entram em sequência.
@@ -175,6 +176,14 @@ Os keyframes têm prefixo `v2-` (`v2-rise`, `v2-fade`, `v2-pop`, `v2-collapse`�
 - **M1 · Transições entre ecrãs:** o shell dá `data-dir` ao conteúdo (`viewDirection` em `v2/hooks/view-direction.ts`): ir mais fundo entra pela direita, voltar acima entra pela esquerda, entre irmãos só fade. O shell (sidebar, topo) nunca se mexe. (A flag `experimental.viewTransition` saiu no Next 16.3; usamos CSS por ecrã, sem `<ViewTransition>`.)
 - **M2 · Título partilhado:** ao abrir o painel a partir de uma linha (Vagas, Candidaturas), `openWithSharedTitle(el, open)` (`v2/ui/shared-title.ts`) faz o título da linha voar para o título do painel (View Transitions, nome `SHARED_TITLE`; o `SheetTitle` leva `SHARED_TITLE_CLASS`). Sem suporte, com reduzir movimento ou com um painel já aberto, abre como antes.
 - **M5/M6 · FLIP:** `useFlip(ref, attr)` (`v2/hooks/use-flip.ts`, maths em `flip.ts`: `flipMoves`, `tokenMs`) faz deslizar as linhas que mudaram de lugar depois de cada render (Vagas `data-job`, Candidaturas `data-app-id`, quadro `data-bcard`). Uma linha que muda de grupo ou coluna viaja até lá e fica realçada `--v2-dur-highlight` (`data-flip-far`); com Desfazer faz o caminho inverso. Mais de 240 elementos: não anima.
+- **M4 · Topo vidro:** a barra de topo passa a vidro com sombra nos primeiros 80 px de scroll (`animation-timeline: scroll(root)`, sem JS). Sem suporte ou com reduzir movimento, fica sólida.
+- **M7 · Gráficos:** a linha da calculadora desenha-se da esquerda para a direita (clip) e a barra de uma estatística cresce de 0 até ao valor ao aparecer (`--v2-dur-signature`). As barras do `BarChart` já cresciam.
+- **M8 · Skeleton → conteúdo:** `useSkeletonSwap(showSkeleton)` (`v2/hooks/use-skeleton-swap.ts`) diz quando um skeleton acabou de dar lugar ao conteúdo; o conteúdo leva `data-v2-loaded` e entra em fade onde estava o skeleton. Cargas rápidas (sem skeleton) não animam. Em uso: lista de Vagas, descrição no painel da vaga.
+- **M11 · Aura Pro:** `useAuraFollow()` (montado pelo shell; `auraX` testada) inclina a luz de todos os `.v2-aura-cta` na direção do rato, só na horizontal (a luz fica sob o rótulo, o contraste não muda). Toque, teclado e reduzir movimento: centrada.
+- **M13 · Controlos:** o visto do `Checkbox` desenha-se ao marcar; o polegar do `Switch` desliza com `--v2-ease-spring` em `--v2-dur-base`; um chip de filtro ativo (`.v2-fchips-list`) entra com `v2-pop`.
+- **M14 · Folhas com gesto:** em telemóvel e tablet (folha em ecrã inteiro), o cabeçalho da folha arrasta-a para baixo com o dedo; ao soltar fecha (um terço da altura ou um gesto rápido, `sheetDragDecision` em `v2/ui/sheet-drag.ts`, com `SHEET_CLOSE_FRACTION`, `SHEET_FLICK_SPEED`, `SHEET_DRAG_SLOP`) ou volta com mola. Fecha pelo próprio X, por isso o foco e o URL comportam-se como sempre. Com reduzir movimento o arrasto funciona, sem a mola.
+- **M15 · Celebrações:** `CELEBRATION_STYLE` (`src/lib/app/celebrations.ts`): Oferta e meta do mês com confetti; primeira candidatura com confetti pequeno (`CONFETTI_SMALL_PIECES`); objetivo semanal (`week-goal`, chave `week:<segunda>`, o servidor confirma pelo `gameView`) com selo no anel e aviso com medalha, sem confetti. `playCelebration(message, style)`.
+- **M16 · Estados vazios:** a ilustração do `EmptyState` entra com um gesto curto (sobe, balança, assenta) uma vez por montagem, `--v2-dur-hello`. Sem loop; com reduzir movimento, parada.
 - **Reduzir movimento** (política nova, Q2): tira deslocações e escalas, mantém opacidade e cor que dizem algo. O visto aparece inteiro e mantém-se (botões e passos); o erro fica só com o anel; o resultado da IA aparece de uma vez, com o realce; o separador só faz fade; a compatibilidade mostra logo o valor final, sem brilho. A regra global de 1 ms continua para o resto até cada ponto ter o seu caminho próprio.
 
 ### 3.4 Variáveis internas de componentes
@@ -186,6 +195,7 @@ Não se usam diretamente nos ecrãs. Estão aqui para estarem documentadas:
 - `--v2-tl-c`: cor do estado de um passo da linha do tempo do painel da candidatura (APP-520), igual à do `StatusDot`.
 - `--v2-ring-p`: percentagem (0–100) do `ProgressRing` (APP-529), posta pelo componente em `style`.
 - `--v2-btn-check`: cor do visto de sucesso do botão (motion M12), por variante.
+- `--v2-ax`: posição horizontal (15–85 %) da luz do CTA Pro, posta por `useAuraFollow` (motion M11); 50 % por omissão.
 - `--v2-fit-n` e `--v2-fit-to`: contador inteiro registado com `@property` e valor final do `FitScore` a encaixar (motion M9).
 - Shell (APP-511): `--v2-side-w` (232 px) e `--v2-side-w-collapsed` (72 px) para a sidebar, `--v2-top-h` (56 px) para a barra de topo em telemóvel, `--v2-tabbar-h` (62 px) para a barra inferior, `--v2-z-shell` (20) e `--v2-z-fab` (21) para as camadas fixas do shell.
 

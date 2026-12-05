@@ -286,6 +286,7 @@
   --v2-dur-success: 900ms;   /* button success: check drawn, held, faded */
   --v2-dur-shake: 320ms;     /* button error shake */
   --v2-dur-highlight: 2s;    /* what the AI changed stays marked after the result arrives */
+  --v2-dur-hello: 2s;        /* empty-state illustration gesture, once */
 }
 
 @keyframes v2-rise { from { opacity: 0; transform: translateY(6px); } }
@@ -581,6 +582,22 @@
 ::view-transition-old(v2-shared-title), ::view-transition-new(v2-shared-title) { height: 100%; object-fit: none; object-position: left center; }
 ::view-transition-group(root) { animation-duration: 150ms; }
 html[data-v2-vt] .soji-app[data-ui="v2"] .v2-sheet[data-state="open"] { animation: none; }
+
+/* M8 · skeleton → content: the content fades in where the skeleton was (useSkeletonSwap). Opacity only, so it stays with
+ * reduced motion as a short fade. */
+@keyframes v2-loaded { from { opacity: 0; } }
+.soji-app[data-ui="v2"] [data-v2-loaded] { animation: v2-loaded var(--v2-dur-base) var(--v2-ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] [data-v2-loaded] { animation-duration: var(--v2-dur-quick) !important; }
+}
+
+/* M7 · numbers and charts born of an action: the calculator line draws left to right (clip, so the non-scaling stroke
+ * keeps its width) and a stat bar grows from 0 to its value when it appears (the inline scaleX is the end state).
+ * Reduced motion: final state at once (global rule). */
+@keyframes v2-draw-x { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes v2-grow-x { from { transform: scaleX(0); } }
+.soji-app[data-ui="v2"] .v2-calc-line { animation: v2-draw-x var(--v2-dur-signature) var(--v2-ease-out) both; }
+.soji-app[data-ui="v2"] .v2-stat-bar > i { animation: v2-grow-x var(--v2-dur-signature) var(--v2-ease-spring) both; }
 
 /* M12 feedback: success = check drawn over the hidden label, held, faded (one --v2-dur-success);
  * error = 4 px shake with a danger ring. The component clears data-feedback on animationend. */
@@ -1415,6 +1432,12 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-check-ind { display: inline-flex; }
 .soji-app[data-ui="v2"] .v2-check-ind svg { width: 14px; height: 14px; stroke-width: 3; }
 .soji-app[data-ui="v2"] .v2-check[data-state="unchecked"] .v2-check-ind { visibility: hidden; }
+/* Motion M13: the check draws itself when ticked (Radix sets data-state; a box already ticked draws once on mount, 220 ms). */
+@keyframes v2-check-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+.soji-app[data-ui="v2"] .v2-check[data-state="checked"] .v2-check-ind svg { stroke-dasharray: 24; animation: v2-check-draw var(--v2-dur-base) var(--v2-ease-spring) both; }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-check[data-state="checked"] .v2-check-ind svg { animation: none !important; stroke-dashoffset: 0; }
+}
 .soji-app[data-ui="v2"] .v2-check-row { display: inline-flex; align-items: center; gap: 10px; min-height: 24px; }
 .soji-app[data-ui="v2"] .v2-check-label { font-size: 14px; line-height: 20px; color: var(--v2-fg); cursor: pointer; }
 .soji-app[data-ui="v2"] .v2-check-row[data-disabled] .v2-check-label { color: var(--v2-fg-3); cursor: not-allowed; }
@@ -1528,6 +1551,8 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 }
 .soji-app[data-ui="v2"] .v2-sheet-h-main { flex: 1; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-sheet-h > .v2-btn { margin: -6px -8px 0 0; }
+/* Motion M14: the header is the drag handle of a full-screen sheet (touch); vertical pans go to the gesture. */
+.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="compact"]) .v2-sheet-h { touch-action: pan-x; }
 .soji-app[data-ui="v2"] .v2-sheet-title { font-size: 19px; line-height: 25px; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
 .soji-app[data-ui="v2"] .v2-sheet-desc { margin: 6px 0 0; }
 .soji-app[data-ui="v2"] .v2-sheet-b { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px 24px; outline: none; }
@@ -1801,6 +1826,16 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   text-align: center;
 }
 .soji-app[data-ui="v2"] .v2-empty-ill { margin-bottom: 6px; }
+/* Motion M16 · empty states: the illustration arrives with one short gesture (rise, small sway, settle), once per mount,
+ * never a loop (2 s in all, mostly the settle). Reduced motion: static. */
+@keyframes v2-ill-hello {
+  0% { opacity: 0; transform: translateY(10px) rotate(0); }
+  25% { opacity: 1; transform: translateY(-3px) rotate(-2.5deg); }
+  50% { transform: translateY(0) rotate(1.5deg); }
+  75% { transform: rotate(-.5deg); }
+  100% { transform: none; }
+}
+.soji-app[data-ui="v2"] .v2-ill.v2-empty-ill { transform-origin: 50% 90%; animation: v2-ill-hello var(--v2-dur-hello) var(--v2-ease-out) both; }
 .soji-app[data-ui="v2"] .v2-empty-title { margin: 4px 0 0; text-wrap: balance; }
 .soji-app[data-ui="v2"] .v2-empty-body { margin: 0; max-width: 340px; font-size: 14px; line-height: 20px; color: var(--v2-fg-2); text-wrap: pretty; }
 .soji-app[data-ui="v2"] .v2-empty-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
@@ -2029,6 +2064,22 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   background: var(--v2-surface); border-bottom: 1px solid var(--v2-border);
 }
 .soji-app[data-ui="v2"] .v2-top-collapse { display: none; }
+/* Motion M4 · the top bar turns to frosted glass with a soft shadow over the first 80 px of scroll (CSS scroll timeline,
+ * no JS). Browsers without scroll timelines keep the solid bar; with reduced motion it stays solid too. */
+@keyframes v2-top-glass {
+  to { background: color-mix(in srgb, var(--v2-surface) 78%, transparent); box-shadow: 0 6px 20px -12px rgba(15, 15, 30, .28); border-bottom-color: transparent; }
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .soji-app[data-ui="v2"] .v2-top {
+      -webkit-backdrop-filter: saturate(1.4) blur(12px);
+      backdrop-filter: saturate(1.4) blur(12px);
+      animation: v2-top-glass linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 80px;
+    }
+  }
+}
 .soji-app[data-ui="v2"] .v2-top-title { flex: 1; min-width: 0; font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .soji-app[data-ui="v2"] .v2-top-sp { display: none; }
 .soji-app[data-ui="v2"] .v2-search {
@@ -2700,7 +2751,8 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   background: var(--v2-surface);
   box-shadow: 0 1px 2px rgba(15, 15, 30, 0.25);
   transform: translateX(0);
-  transition: transform var(--v2-dur-quick) var(--v2-ease-out);
+  /* Motion M13: a more physical slide (spring curve, a touch longer) and the press stretch follows it. */
+  transition: transform var(--v2-dur-base) var(--v2-ease-spring), width var(--v2-dur-instant) var(--v2-ease-out);
 }
 .soji-app[data-ui="v2"] .v2-switch[data-state="checked"] { background: var(--v2-brand-btn); }
 .soji-app[data-ui="v2"] .v2-switch[data-state="checked"] .v2-switch-thumb { transform: translateX(16px); }
@@ -3482,6 +3534,8 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   transition: background-color var(--v2-dur-quick) var(--v2-ease-out);
 }
 .soji-app[data-ui="v2"] .v2-fchip::after { content: ""; position: absolute; inset: -6px 0; }
+/* Motion M13: an active-filter chip pops in when it is added (removal is instant: the list reflows with no ghost). */
+.soji-app[data-ui="v2"] .v2-fchips-list > * { animation: v2-pop var(--v2-dur-base) var(--v2-ease-spring) both; }
 .soji-app[data-ui="v2"] .v2-fchip:hover { background: var(--v2-surface-2); }
 .soji-app[data-ui="v2"] .v2-fchip:focus-visible { box-shadow: 0 0 0 2px var(--v2-brand); }
 .soji-app[data-ui="v2"] .v2-fchip-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3638,12 +3692,14 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   to { --aura-x: 96%; --aura-y: 18%; opacity: var(--v2-aura-strength); }
 }
 
-/* main action: gradient + light spot below the label (the label stays on the solid part: white text ≥ 4.5:1) */
+/* main action: gradient + light spot below the label (the label stays on the solid part: white text ≥ 4.5:1).
+ * Motion M11: --v2-ax (useAuraFollow, set inline) moves the spot sideways towards the pointer. */
+.soji-app[data-ui="v2"] .v2-aura-cta { --v2-ax: 50%; }
 .soji-app[data-ui="v2"] .v2-btn--primary.v2-aura-cta,
 .soji-app[data-ui="v2"] .v2-btn--primary.v2-aura-cta:hover,
 .soji-app[data-ui="v2"] .v2-btn--primary.v2-aura-cta:active {
   background-image:
-    radial-gradient(46% 120% at 50% 135%, rgba(186, 206, 255, 0.55) 0%, transparent 70%),
+    radial-gradient(46% 120% at var(--v2-ax, 50%) 135%, rgba(186, 206, 255, 0.55) 0%, transparent 70%),
     linear-gradient(135deg, var(--v2-brand-btn) 0%, color-mix(in srgb, var(--v2-brand-btn) 72%, #172a9c) 100%);
   box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--v2-aura-core) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }

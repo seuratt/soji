@@ -11,6 +11,7 @@ import type { SojiJob } from "@/lib/app/jobs-feed";
 import { COMPARE_MAX } from "@/lib/app/jobs-compare";
 import { JobRow } from "./job-row";
 import { useFlip } from "@/components/app/v2/hooks/use-flip";
+import { useSkeletonSwap } from "@/components/app/v2/hooks/use-skeleton-swap";
 import { useTipProps } from "@/components/app/v2/hooks/tips";
 
 type C = (typeof JOBS_COPY)["en"];
@@ -84,6 +85,7 @@ export type JobsListProps = {
 export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, selected, onSelectedChange, onOpen, loading = false, empty = "none", emptyAction, emptyLabel, emptyQuery = "", emptyPending = false, onClearSelection, captionNote, total, totalAtLeast }: JobsListProps) {
   const [limit, setLimit] = React.useState(JOBS_PAGE);
   const showSkeleton = useDelayedFlag(loading);
+  const fromSkeleton = useSkeletonSwap(showSkeleton); // motion M8
   // APP-536: first visit to Vagas with ≥ 3 jobs that can be ticked → "compare up to 3" on the first row's checkbox.
   const compareTip = useTipProps("compare-jobs", locale, { jobsVisible: loading ? 0 : jobs.length, jobsSelectable: !!selectable && !locked });
   // A new list (filters, search) starts at the first page again. APP-549 QA I1: the same list growing at the end (more
@@ -152,7 +154,7 @@ export function JobsList({ jobs, c, locale, now, byFit, locked, selectable, sele
         </List>
       ) : (
         <>
-      <div ref={listRef}>
+      <div ref={listRef} data-v2-loaded={fromSkeleton ? "" : undefined}>
       <List className="v2-stagger">
         {page.map((j, i) => (
           <JobRow

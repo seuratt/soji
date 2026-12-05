@@ -4,7 +4,7 @@ const findFirst = vi.hoisted(() => vi.fn());
 const update = vi.hoisted(() => vi.fn(async () => ({})));
 vi.mock("./db", () => ({ wdb: () => ({ worldJob: { findUnique: vi.fn(async () => null), findFirst, update } }), worldEnabled: () => true }));
 
-import { dedupKeyOf, dedupTwinKeys, publicDedupKeyOf, publicRegionOf, publicTownOf, storeWorldRole } from "./store";
+import { dedupKeyOf, dedupTransitionOn, dedupTwinKeys, publicDedupKeyOf, publicKeyFor, publicRegionOf, publicTownOf, storeWorldRole } from "./store";
 
 const role = { id: "ba:1", source: "bundesagentur", board: "bundesagentur", company: "Manpower GmbH", title: "Staplerfahrer (m/w/d)", location: "München, Bayern, Germany", url: "https://example.com/1", applyUrl: null, description: "Text", countries: ["DE"], workMode: "onsite" as const };
 const group = { primary: role, title: role.title, countries: ["DE"], location: role.location, postedAt: null, variants: null };
@@ -32,6 +32,37 @@ describe("public-service dedupe key transition (QA B round 4)", () => {
     const pub = publicDedupKeyOf(role.company, role.title, r.country, r.region, "onsite", publicTownOf(role.location));
     expect(where.dedupKey).toEqual({ in: [pub, dedupKeyOf(role.company, role.title, role.location, "onsite")] });
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "old" } }));
+  });
+});
+
+describe("every source looks up both keys during the transition (Pedro 2026-12-05)", () => {
+  beforeEach(() => {
+    findFirst.mockReset();
+    update.mockClear();
+  });
+  const copy = { ...role, id: "stapply:9", source: "stapply", board: "stapply" };
+  const copyGroup = { ...group, primary: copy };
+  it("an aggregator copy is caught as a twin of a public-service row stored under the new public key (one IN lookup)", async () => {
+    const pub = publicKeyFor(role.company, role.title, role.location, "onsite")!;
+    // The public-service row is stored under the public key; the mock answers only a lookup that includes it.
+    findFirst.mockImplementation(async ({ where }) => (where.dedupKey?.in?.includes(pub) ? { id: "ba-row", board: "bundesagentur" } : null));
+    const out = await storeWorldRole(copyGroup, new Date("2026-12-06T03:00:00Z"));
+    expect(out).toBe("duplicate");
+    expect(findFirst).toHaveBeenCalledTimes(1);
+    expect(findFirst.mock.calls[0][0].where.dedupKey).toEqual({ in: [dedupKeyOf(role.company, role.title, role.location, "onsite"), pub] });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "ba-row" } }));
+  });
+  it("after the transition the aggregator looks up its own key only", async () => {
+    findFirst.mockResolvedValueOnce(null);
+    vi.stubEnv("WORLD_DEDUP_TRANSITION_END", "off");
+    try {
+      await storeWorldRole(copyGroup, new Date("2026-12-06T03:00:00Z")).catch(() => "");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(findFirst.mock.calls[0][0].where.dedupKey).toBe(dedupKeyOf(role.company, role.title, role.location, "onsite"));
+    expect(dedupTransitionOn(new Date("2027-02-01T00:00:00Z"), "")).toBe(false);
+    expect(dedupTransitionOn(new Date("2027-01-31T23:59:00Z"), "")).toBe(true);
   });
 });
 

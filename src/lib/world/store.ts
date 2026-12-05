@@ -127,18 +127,34 @@ const placesLine = (line: string, fallback: string) => {
  * not rewrite it), and twins are looked up only for new ids, so without a transition a copy from another source would no
  * longer find the row stored under the old key and would come back as its own role. Until the transition ends, the twin
  * lookup of a public-service role checks both keys (`dedupKey IN (public, general)`, one index read).
+ * Every other source (aggregators such as Stapply included) does the same the other way round (Pedro 2026-12-05): its key
+ * stays the general one, and while the transition lasts its lookup also checks the public key its location gives, so an
+ * aggregator copy of a public-service ad stored under the new public key is still caught as a twin.
  *
  * WORLD_DEDUP_TRANSITION_END: ISO date the transition ends (default below), or "off" to end it now. End it once every open
  * public-service row has been rewritten or re-keyed (docs/RUNBOOK_WORLD_GEO_BACKFILL.md, optional re-key script).
  */
 export const DEDUP_TRANSITION_END_DEFAULT = "2027-02-01";
-export function dedupTwinKeys(key: string, generalKey: string, now = new Date(), env = process.env.WORLD_DEDUP_TRANSITION_END): string[] {
-  if (key === generalKey) return [key];
+/** True while the key transition lasts (WORLD_DEDUP_TRANSITION_END). */
+export function dedupTransitionOn(now = new Date(), env = process.env.WORLD_DEDUP_TRANSITION_END): boolean {
   const raw = (env ?? "").trim();
-  if (raw.toLowerCase() === "off") return [key];
+  if (raw.toLowerCase() === "off") return false;
   const end = Date.parse(raw || DEDUP_TRANSITION_END_DEFAULT);
   const until = Number.isNaN(end) ? Date.parse(DEDUP_TRANSITION_END_DEFAULT) : end;
-  return now.getTime() < until ? [key, generalKey] : [key];
+  return now.getTime() < until;
+}
+/** Keys the twin lookup checks: the role's own key, plus the other keys while the transition lasts. */
+export function dedupTwinKeys(key: string, otherKeys: string | (string | null)[], now = new Date(), env = process.env.WORLD_DEDUP_TRANSITION_END): string[] {
+  const others = (Array.isArray(otherKeys) ? otherKeys : [otherKeys]).filter((k): k is string => !!k && k !== key);
+  return others.length && dedupTransitionOn(now, env) ? [key, ...new Set(others)] : [key];
+}
+
+/** The public-service key a location gives (any source), or null when its first place is not a town or no country is read. */
+export function publicKeyFor(company: string, title: string, location: string, workMode: WorkMode): string | null {
+  const town = publicTownOf(location);
+  if (!town) return null;
+  const r = publicRegionOf(location);
+  return r.country ? publicDedupKeyOf(company, title, r.country, r.region, workMode, town) : null;
 }
 
 export type WorldInput = CloneInput & { source: string; board: string; workMode: WorkMode; salary?: string | null };
@@ -152,11 +168,11 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
   const p = g.primary;
   const countries = g.countries === "worldwide" ? ["worldwide"] : g.countries;
   const location = (g.variants ? placesLine(g.location, p.location) : p.location || g.location).slice(0, 300);
-  const pub = PUBLIC_SOURCES.has(p.source.toLowerCase()) ? publicRegionOf(location) : null;
-  const town = pub ? publicTownOf(location) : "";
+  const isPublic = PUBLIC_SOURCES.has(p.source.toLowerCase());
   // No town read (a bare state or country line): the general key, which keeps the whole first place.
   const generalKey = dedupKeyOf(p.company, g.title, location, p.workMode);
-  const dedupKey = pub && pub.country && town ? publicDedupKeyOf(p.company, g.title, pub.country, pub.region, p.workMode, town) : generalKey;
+  const publicKey = isPublic ? publicKeyFor(p.company, g.title, location, p.workMode) : null;
+  const dedupKey = publicKey ?? generalKey;
   const existing = await db.worldJob.findUnique({ where: { externalId: p.id }, select: { id: true, title: true, location: true, words: true, closedAt: true, workMode: true } });
   const words = wordCount(p.description);
   if (existing && !existing.closedAt && existing.title === g.title.slice(0, 300) && existing.location === location && existing.words === words && existing.workMode === p.workMode) {
@@ -165,7 +181,8 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
   }
   let takeover: string | null = null;
   if (!existing) {
-    const keys = dedupTwinKeys(dedupKey, generalKey, now);
+    // Public-service roles also look under the general key; every other source also under the public key (transition only).
+    const keys = dedupTwinKeys(dedupKey, isPublic ? [generalKey] : dedupTransitionOn(now) ? [publicKeyFor(p.company, g.title, location, p.workMode)] : [], now);
     const twin = await db.worldJob.findFirst({ where: { dedupKey: keys.length > 1 ? { in: keys } : dedupKey, closedAt: null, externalId: { not: p.id } }, select: { id: true, board: true } });
     // A role first stored from the Stapply snapshot is taken over by our own reader of the same board: the row (and its page
     // address) stays, but from now on our fresher read updates and closes it.

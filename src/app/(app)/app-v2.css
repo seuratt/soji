@@ -529,9 +529,9 @@
 /* M3 tab content: new section fades in with a 4 px rise; never on first paint. */
 @keyframes v2-tab-in { from { opacity: 0; transform: translateY(4px); } }
 @keyframes v2-tab-in-still { from { opacity: 0; } }
-.soji-app[data-ui="v2"] .v2-tab-content[data-enter] { animation: v2-tab-in var(--v2-dur-view) var(--v2-ease-spring) both; }
+.soji-app[data-ui="v2"] .v2-tab-content[data-enter] { animation: v2-tab-in var(--v2-dur-view) var(--v2-ease-spring) backwards; }
 @media (prefers-reduced-motion: reduce) {
-  .soji-app[data-ui="v2"] .v2-tab-content[data-enter] { animation: v2-tab-in-still var(--v2-dur-quick) var(--v2-ease-out) both !important; }
+  .soji-app[data-ui="v2"] .v2-tab-content[data-enter] { animation: v2-tab-in-still var(--v2-dur-quick) var(--v2-ease-out) backwards !important; }
 }
 
 /* M10 · StepProgress: honest steps of a wait. The check draws itself only when a step finishes in front of the person. */
@@ -541,7 +541,7 @@
 .soji-app[data-ui="v2"] .v2-step-spin { --v2-btn-spin: var(--v2-brand); }
 .soji-app[data-ui="v2"] .v2-step-check { width: 18px; height: 18px; color: var(--v2-success); }
 .soji-app[data-ui="v2"] .v2-step-check path { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; }
-.soji-app[data-ui="v2"] .v2-step-check[data-draw] path { animation: v2-btn-draw var(--v2-dur-success) var(--v2-ease-spring) both; }
+.soji-app[data-ui="v2"] .v2-step-check[data-draw] path { animation: v2-btn-draw var(--v2-dur-success) var(--v2-ease-spring) backwards; }
 .soji-app[data-ui="v2"] .v2-step-label { font-size: 14px; line-height: 20px; color: var(--v2-fg); transition: color var(--v2-dur-quick) var(--v2-ease-out); }
 .soji-app[data-ui="v2"] .v2-step[data-state="todo"] .v2-step-label { color: var(--v2-fg-3); }
 @media (prefers-reduced-motion: reduce) {
@@ -552,7 +552,7 @@
  * and what the AI wrote ("depois") stays highlighted for 2 s. Reduced motion: everything at once, highlight kept. */
 @keyframes v2-reveal { from { clip-path: inset(0 0 100% 0); opacity: .4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
 @keyframes v2-highlight { 0%, 70% { background-color: var(--v2-brand-soft); } 100% { background-color: transparent; } }
-.soji-app[data-ui="v2"] [data-v2-reveal] :is(.v2-ai-block > *, .v2-ai-change) { animation: v2-reveal var(--v2-dur-slow) var(--v2-ease-spring) both; }
+.soji-app[data-ui="v2"] [data-v2-reveal] :is(.v2-ai-block > *, .v2-ai-change) { animation: v2-reveal var(--v2-dur-slow) var(--v2-ease-spring) backwards; }
 .soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(2) { animation-delay: calc(var(--v2-stagger-step) * 3); }
 .soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(3) { animation-delay: calc(var(--v2-stagger-step) * 6); }
 .soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(4) { animation-delay: calc(var(--v2-stagger-step) * 9); }
@@ -560,10 +560,10 @@
 .soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(6) { animation-delay: calc(var(--v2-stagger-step) * 15); }
 .soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(7) { animation-delay: calc(var(--v2-stagger-step) * 18); }
 .soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(n+8) { animation-delay: calc(var(--v2-stagger-step) * 21); }
-.soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change-after { border-radius: var(--v2-r-sm); animation: v2-highlight var(--v2-dur-highlight) var(--v2-ease-out) both; }
+.soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change-after { border-radius: var(--v2-r-sm); animation: v2-highlight var(--v2-dur-highlight) var(--v2-ease-out) backwards; }
 @media (prefers-reduced-motion: reduce) {
   .soji-app[data-ui="v2"] [data-v2-reveal] :is(.v2-ai-block > *, .v2-ai-change) { animation: none !important; }
-  .soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change-after { animation: v2-highlight var(--v2-dur-highlight) linear both !important; }
+  .soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change-after { animation: v2-highlight var(--v2-dur-highlight) linear backwards !important; }
 }
 
 /* M5/M6 · FLIP (useFlip): the slide is a Web Animation; a far move (another group or column) also gets this highlight,
@@ -574,14 +574,15 @@
   .soji-app[data-ui="v2"] [data-flip-far] { animation: v2-flip-far var(--v2-dur-highlight) linear !important; }
 }
 
-/* M2 · shared title (openWithSharedTitle): the row title flies into the panel heading. While the View Transition runs the
- * sheet skips its own slide (data-v2-vt on <html>), so the heading's end box is where it really lands. */
+/* M2 · shared title (openWithSharedTitle): the row title flies into the panel heading. A sheet opened that way is marked
+ * data-v2-entered inside the View Transition callback and skips its own slide (the snapshot shows where the heading really
+ * lands, and nothing restarts the slide when the transition ends). The mark dies with the sheet when it closes. */
 .soji-app[data-ui="v2"] .v2-shared-title { view-transition-name: v2-shared-title; width: fit-content; }
 /* View-transition pseudo-elements hang off <html>, outside .soji-app, so the tokens are written out: --v2-dur-view, --v2-ease-spring, --v2-dur-quick. */
 ::view-transition-group(v2-shared-title) { animation-duration: 280ms; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
 ::view-transition-old(v2-shared-title), ::view-transition-new(v2-shared-title) { height: 100%; object-fit: none; object-position: left center; }
 ::view-transition-group(root) { animation-duration: 150ms; }
-html[data-v2-vt] .soji-app[data-ui="v2"] .v2-sheet[data-state="open"] { animation: none; }
+.soji-app[data-ui="v2"] .v2-sheet[data-v2-entered][data-state="open"] { animation: none !important; }
 
 /* M8 · skeleton → content: the content fades in where the skeleton was (useSkeletonSwap). Opacity only, so it stays with
  * reduced motion as a short fade. */
@@ -596,8 +597,8 @@ html[data-v2-vt] .soji-app[data-ui="v2"] .v2-sheet[data-state="open"] { animatio
  * Reduced motion: final state at once (global rule). */
 @keyframes v2-draw-x { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes v2-grow-x { from { transform: scaleX(0); } }
-.soji-app[data-ui="v2"] .v2-calc-line { animation: v2-draw-x var(--v2-dur-signature) var(--v2-ease-out) both; }
-.soji-app[data-ui="v2"] .v2-stat-bar > i { animation: v2-grow-x var(--v2-dur-signature) var(--v2-ease-spring) both; }
+.soji-app[data-ui="v2"] .v2-calc-line { animation: v2-draw-x var(--v2-dur-signature) var(--v2-ease-out) backwards; }
+.soji-app[data-ui="v2"] .v2-stat-bar > i { animation: v2-grow-x var(--v2-dur-signature) var(--v2-ease-spring) backwards; }
 
 /* M12 feedback: success = check drawn over the hidden label, held, faded (one --v2-dur-success);
  * error = 4 px shake with a danger ring. The component clears data-feedback on animationend. */
@@ -627,7 +628,7 @@ html[data-v2-vt] .soji-app[data-ui="v2"] .v2-sheet[data-state="open"] { animatio
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 24;
-  animation: v2-btn-draw var(--v2-dur-success) var(--v2-ease-spring) both;
+  animation: v2-btn-draw var(--v2-dur-success) var(--v2-ease-spring) backwards;
 }
 .soji-app[data-ui="v2"] .v2-btn[data-feedback="error"] {
   animation: v2-btn-shake var(--v2-dur-shake) var(--v2-ease-out), v2-btn-ring var(--v2-dur-success) var(--v2-ease-out);
@@ -977,7 +978,7 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 @keyframes v2-fit-count { from { --v2-fit-n: 0; } to { --v2-fit-n: var(--v2-fit-to); } }
 @keyframes v2-fit-sweep { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
 .soji-app[data-ui="v2"] .v2-fit[data-enter] { --v2-fit-to: 0; position: relative; overflow: hidden; isolation: isolate; } /* --v2-fit-to set inline by FitScore */
-.soji-app[data-ui="v2"] .v2-fit[data-enter="full"] { animation: v2-fit-settle var(--v2-dur-base) var(--v2-ease-spring) both; }
+.soji-app[data-ui="v2"] .v2-fit[data-enter="full"] { animation: v2-fit-settle var(--v2-dur-base) var(--v2-ease-spring) backwards; }
 .soji-app[data-ui="v2"] .v2-fit[data-count] > .v2-fit-text { visibility: hidden; }
 .soji-app[data-ui="v2"] .v2-fit[data-count]::before {
   counter-reset: v2fit var(--v2-fit-n);
@@ -1434,7 +1435,7 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-check[data-state="unchecked"] .v2-check-ind { visibility: hidden; }
 /* Motion M13: the check draws itself when ticked (Radix sets data-state; a box already ticked draws once on mount, 220 ms). */
 @keyframes v2-check-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
-.soji-app[data-ui="v2"] .v2-check[data-state="checked"] .v2-check-ind svg { stroke-dasharray: 24; animation: v2-check-draw var(--v2-dur-base) var(--v2-ease-spring) both; }
+.soji-app[data-ui="v2"] .v2-check[data-state="checked"] .v2-check-ind svg { stroke-dasharray: 24; animation: v2-check-draw var(--v2-dur-base) var(--v2-ease-spring) backwards; }
 @media (prefers-reduced-motion: reduce) {
   .soji-app[data-ui="v2"] .v2-check[data-state="checked"] .v2-check-ind svg { animation: none !important; stroke-dashoffset: 0; }
 }
@@ -1835,7 +1836,7 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
   75% { transform: rotate(-.5deg); }
   100% { transform: none; }
 }
-.soji-app[data-ui="v2"] .v2-ill.v2-empty-ill { transform-origin: 50% 90%; animation: v2-ill-hello var(--v2-dur-hello) var(--v2-ease-out) both; }
+.soji-app[data-ui="v2"] .v2-ill.v2-empty-ill { transform-origin: 50% 90%; animation: v2-ill-hello var(--v2-dur-hello) var(--v2-ease-out) backwards; }
 .soji-app[data-ui="v2"] .v2-empty-title { margin: 4px 0 0; text-wrap: balance; }
 .soji-app[data-ui="v2"] .v2-empty-body { margin: 0; max-width: 340px; font-size: 14px; line-height: 20px; color: var(--v2-fg-2); text-wrap: pretty; }
 .soji-app[data-ui="v2"] .v2-empty-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
@@ -3398,11 +3399,11 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-game-week-badge {
   position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
   background: var(--v2-success); color: #fff; box-shadow: 0 0 0 2px var(--v2-surface);
-  animation: v2-stamp var(--v2-dur-slow) var(--v2-ease-spring) both;
+  animation: v2-stamp var(--v2-dur-slow) var(--v2-ease-spring) backwards;
 }
 .soji-app[data-ui="v2"] .v2-game-week-badge svg { width: 14px; height: 14px; stroke-width: 3; }
 @media (prefers-reduced-motion: reduce) {
-  .soji-app[data-ui="v2"] .v2-game-week-badge { animation: v2-stamp-still var(--v2-dur-quick) var(--v2-ease-out) both !important; }
+  .soji-app[data-ui="v2"] .v2-game-week-badge { animation: v2-stamp-still var(--v2-dur-quick) var(--v2-ease-out) backwards !important; }
 }
 .soji-app[data-ui="v2"] .v2-game-week-btn svg { width: 16px; height: 16px; }
 .soji-app[data-ui="v2"] .v2-game-week[data-met] .v2-ring { background: conic-gradient(var(--v2-st-oferta) calc(var(--v2-ring-p) * 1%), var(--v2-surface-3) 0); }
@@ -3535,7 +3536,7 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 }
 .soji-app[data-ui="v2"] .v2-fchip::after { content: ""; position: absolute; inset: -6px 0; }
 /* Motion M13: an active-filter chip pops in when it is added (removal is instant: the list reflows with no ghost). */
-.soji-app[data-ui="v2"] .v2-fchips-list > * { animation: v2-pop var(--v2-dur-base) var(--v2-ease-spring) both; }
+.soji-app[data-ui="v2"] .v2-fchips-list > * { animation: v2-pop var(--v2-dur-base) var(--v2-ease-spring) backwards; }
 .soji-app[data-ui="v2"] .v2-fchip:hover { background: var(--v2-surface-2); }
 .soji-app[data-ui="v2"] .v2-fchip:focus-visible { box-shadow: 0 0 0 2px var(--v2-brand); }
 .soji-app[data-ui="v2"] .v2-fchip-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

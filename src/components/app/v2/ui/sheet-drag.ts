@@ -13,3 +13,9 @@ export function sheetDragDecision(dy: number, ms: number, height: number): "clos
   const speed = ms > 0 ? dy / ms : 0;
   return dy >= height * SHEET_CLOSE_FRACTION || speed >= SHEET_FLICK_SPEED ? "close" : "back";
 }
+
+/** Scrim opacity while the sheet follows the finger: 1 at rest, fading to 0 as the sheet travels its full height. */
+export function sheetScrimOpacity(dy: number, height: number): number {
+  if (!(height > 0)) return 1;
+  return Math.min(1, Math.max(0, 1 - dy / height));
+}

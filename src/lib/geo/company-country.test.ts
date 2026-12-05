@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { boardCountry, boardMajority, companyCountryOf, countryOfDomain } from "./company-country";
+import { boardCountry, boardCountryCache, boardMajority, companyCountryOf, countryOfDomain } from "./company-country";
 
 describe("employer country for remote JobPosting (Pedro 2026-12-05)", () => {
   it("reads the source", () => {
@@ -28,5 +28,43 @@ describe("employer country for remote JobPosting (Pedro 2026-12-05)", () => {
     expect((q.mock.calls[0] as unknown as string[])[0]).toMatch(/^SET STATEMENT max_statement_time=2 FOR SELECT .* LIMIT 200$/);
     expect(await boardCountry({ $queryRawUnsafe: q } as never, "stapply")).toBeNull();
     expect(q).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("board country cache (load review)", () => {
+  it("reads a board once per 24 h, found or not, and keeps at most `max` boards", async () => {
+    let t = 0;
+    const read = vi.fn(async (b: string) => (b === "acme" ? "FR" : null));
+    const c = boardCountryCache({ read, now: () => t, max: 2 });
+    expect(await c.get("acme")).toBe("FR");
+    expect(await c.get("acme")).toBe("FR");
+    expect(await c.get("none")).toBeNull();
+    expect(await c.get("none")).toBeNull();
+    expect(read).toHaveBeenCalledTimes(2);
+    t = 86_400_001;
+    await c.get("acme");
+    expect(read).toHaveBeenCalledTimes(3);
+    await c.get("third");
+    expect(c.size()).toBe(2);
+  });
+  it("one read at a time: a second board while busy gets null and is not remembered; same board shares the read", async () => {
+    let release!: (v: string) => void;
+    const read = vi.fn((b: string) => (b === "slow" ? new Promise<string>((r) => { release = r; }) : Promise.resolve("DE")));
+    const c = boardCountryCache({ read });
+    const a = c.get("slow");
+    const b = c.get("slow");
+    expect(await c.get("other")).toBeNull();
+    release("US");
+    expect(await a).toBe("US");
+    expect(await b).toBe("US");
+    expect(await c.get("other")).toBe("DE");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+  it("no read while the store is down, on a timeout or for multi-employer boards", async () => {
+    const read = vi.fn(() => new Promise<string>(() => {}));
+    expect(await boardCountryCache({ read, available: () => false }).get("acme")).toBeNull();
+    expect(await boardCountryCache({ read, timeoutMs: 5 }).get("acme")).toBeNull();
+    expect(await boardCountryCache({ read }).get("stapply")).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { boardCountry, companyCountryOf } from "@/lib/geo/company-country";
+import { boardCountry, boardCountryCache, companyCountryOf } from "@/lib/geo/company-country";
 import { visibleCountries } from "@/lib/geo/guard";
 import { canonicalCode, storedCodesOf } from "@/lib/location";
 import type { Prisma } from "@/generated/prisma-world";
-import { wdb } from "./db";
+import { wdb, worldEnabled } from "./db";
 import { gunz, WORK_MODES, worldOnVps, type WorkMode } from "./store";
 import type { OfficeDayBucket } from "./filter-copy";
 
@@ -347,12 +347,20 @@ export async function worldVisaHub(country: string) {
 }
 
 /** One role with its description unpacked; null when unknown. */
+/** Board reads for worldEmployerCountry: in memory per board for 24 h, one at a time, skipped while the store is down or busy. */
+const boardCountries = boardCountryCache({
+  read: (board) => boardCountry(wdb() as unknown as Parameters<typeof boardCountry>[0], board, { mariadb: worldOnVps() }),
+  available: () => worldEnabled(),
+});
+
 /**
  * The employer's country for a remote role's JobPosting only (company-country.ts): from the role's source or career-site
- * domain, else the main country of its board's other on-site roles. Null when unknown (or the database is slow).
+ * domain (no database), else the main country of its board's other on-site roles (cached per board). Null when unknown.
  */
 export async function worldEmployerCountry(job: { source: string; board: string; url: string; applyUrl: string | null }): Promise<string | null> {
-  return companyCountryOf(job) ?? (await boardCountry(wdb() as unknown as Parameters<typeof boardCountry>[0], job.board, { mariadb: worldOnVps() }).catch(() => null));
+  const direct = companyCountryOf(job);
+  if (direct) return direct;
+  return boardCountries.get(job.board);
 }
 
 export async function getWorldJob(slug: string) {

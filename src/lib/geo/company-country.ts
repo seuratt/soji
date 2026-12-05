@@ -67,3 +67,57 @@ export async function boardCountry(db: RawDb, board: string, { mariadb = true } 
   const rows = await db.$queryRawUnsafe<{ country: string }[]>(mariadb ? `SET STATEMENT max_statement_time=2 FOR ${sql}` : sql, board);
   return boardMajority(rows.map((r) => r.country));
 }
+
+/**
+ * Per-board memory for boardCountry (QA load review 2026-12-05: role pages are force-dynamic, and the world server fell over
+ * twice that week). A board is read at most once per `ttlMs` (24 h, found or not), at most `max` boards are kept (least
+ * recently used dropped), the same board is never read twice at once, and only `concurrent` board reads run in the whole
+ * process: when that slot is taken, when the world store is marked down or when a read takes longer than `timeoutMs`, the
+ * page gets null (no JobPosting this time) and nothing is remembered, so a busy pool is never queued on.
+ */
+export function boardCountryCache(opts: {
+  read: (board: string) => Promise<string | null>;
+  available?: () => boolean;
+  ttlMs?: number;
+  max?: number;
+  concurrent?: number;
+  timeoutMs?: number;
+  now?: () => number;
+}) {
+  const { read, available = () => true, ttlMs = 86_400_000, max = 5000, concurrent = 1, timeoutMs = 2500, now = Date.now } = opts;
+  const mem = new Map<string, { at: number; v: string | null }>();
+  const inflight = new Map<string, Promise<string | null>>();
+  let running = 0;
+  const get = async (board: string): Promise<string | null> => {
+    if (!board || MULTI_EMPLOYER_BOARDS.has(board.toLowerCase())) return null;
+    const hit = mem.get(board);
+    if (hit && now() - hit.at < ttlMs) {
+      mem.delete(board);
+      mem.set(board, hit);
+      return hit.v;
+    }
+    const same = inflight.get(board);
+    if (same) return same;
+    if (running >= concurrent || !available()) return null;
+    running++;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const p = Promise.race([
+      read(board).then((v) => {
+        mem.delete(board);
+        mem.set(board, { at: now(), v });
+        while (mem.size > max) mem.delete(mem.keys().next().value as string);
+        return v;
+      }),
+      new Promise<null>((r) => { timer = setTimeout(() => r(null), timeoutMs); }),
+    ])
+      .catch(() => null)
+      .finally(() => {
+        clearTimeout(timer);
+        running--;
+        inflight.delete(board);
+      });
+    inflight.set(board, p);
+    return p;
+  };
+  return { get, size: () => mem.size };
+}

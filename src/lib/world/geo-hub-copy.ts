@@ -119,7 +119,7 @@ const fr: GeoCopy = {
   cityTitle: (city) => `Emplois à ${city}`,
   countryAnswer: (n, code, date, modes) => `${n} offres d'emploi ouvertes ${inCountry(code, "fr")}, issues des sites carrière des entreprises et des portails publics d'emploi${date ? `, vérifiées le ${date}` : ""}. ${modes ? `${cap(modes)} ; chaque` : "Chaque"} offre renvoie à la page de l'employeur.`,
   cityAnswer: (n, city, country, date) => `${n} offres d'emploi ouvertes à ${city} (${country}), issues des sites carrière des entreprises et des portails publics d'emploi${date ? `, vérifiées le ${date}` : ""}. Chaque offre renvoie à la page de l'employeur.`,
-  countryMeta: (n, code, modes) => `${n} offres d'emploi ${inCountry(code, "fr")} : ${modes ? `${modes}, issues` : "postes issus"} des sites carrière des entreprises et mises à jour chaque jour.`,
+  countryMeta: (n, code, modes) => `${n} offres d'emploi ${inCountry(code, "fr")}${modes ? `, ${modes},` : ""} issues des sites carrière des entreprises et mises à jour chaque jour.`,
   cityMeta: (n, city) => `${n} offres d'emploi à ${city} : postes issus des sites carrière et des portails d'emploi, mis à jour chaque jour.`,
   newest: "Offres les plus récentes",
   seeAll: (n) => `Voir les ${n} offres`,
@@ -232,7 +232,8 @@ export function modeList(locale: string, workModes: string[]): string {
   const present = (["remote", "hybrid", "onsite"] as const).filter((m) => workModes.includes(m)).map((m) => words[m]);
   if (!present.length) return "";
   const lf = new Intl.ListFormat(locale === "en" ? "en-GB" : locale, { type: locale === "fr" ? "disjunction" : "conjunction" });
-  return lf.format(present);
+  // Hindi lists take no comma before और ("रिमोट, हाइब्रिड और ऑन-साइट"); Intl adds one.
+  return locale === "hi" ? lf.format(present).replace(", और ", " और ") : lf.format(present);
 }
 export const geoHubCopy = (locale: string): GeoCopy => COPY[locale] ?? en;
 export const GEO_HUB_COPY_LOCALES = Object.keys(COPY);

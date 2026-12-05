@@ -55,7 +55,7 @@ const en: GeoCopy = {
   citiesIntro: "The cities with the most open roles in Worldwide jobs, from A to Z.",
   topRow: "Most roles",
   moreWays: "More places to look",
-  moreLocations: (n) => `+${n} locations`,
+  moreLocations: (n) => (n === 1 ? "+1 location" : `+${n} locations`),
 };
 
 const pt: GeoCopy = {

@@ -8,7 +8,7 @@ import { alreadyCelebrated, celebrationKey, isCelebrationKind, type CelebrationF
 import { accountMonth } from "@/lib/app/periods";
 import { loadMoneySummary } from "@/lib/app/money-summary-load";
 import { gameView } from "@/lib/app/gamification/service";
-import { weekOf } from "@/lib/app/gamification/engine";
+import { addDays, dayIn, weekOf } from "@/lib/app/gamification/engine";
 
 /** How recent the only application must be to count as the account's first (APP-535). */
 const FIRST_WINDOW_MS = 10 * 60 * 1000;
@@ -18,7 +18,8 @@ type ClaimResult = { ok: true; celebrate: false } | { ok: true; celebrate: true;
 /**
  * APP-535 · claims a celebration for the signed-in account. The server decides whether the moment is real (never the
  * browser): the application is the account's and is in Oferta; the month's goal is reached (account time zone, same
- * numbers as Dinheiro › Resumo); the account has exactly one application. The first claim of a key returns
+ * numbers as Dinheiro › Resumo); the account has exactly one application; the weekly game goal is met; the account has
+ * exactly one paid earning, registered just now. The first claim of a key returns
  * `celebrate: true` with the facts for the message and stores the key in `uiTips.celebrated`; later claims return
  * `celebrate: false` (the caller already showed its normal toast). Kinds and references are allowlisted.
  */
@@ -53,11 +54,25 @@ export async function claimCelebration(kind: unknown, ref?: unknown): Promise<Cl
       facts.month = month;
     } else if (kind === "week-goal") {
       // Motion M15: the weekly goal of the game, from the same view Hoje and Progresso show (the browser's ref is ignored).
+      // Cheap check first: this week (account time zone) already celebrated → no game view at all.
+      if (alreadyCelebrated(stored.celebrated, celebrationKey("week-goal", weekOf(dayIn(account.timezone, new Date())))!)) return { ok: true, celebrate: false };
       const game = await gameView(account.id, account.email, account.timezone, "");
       if (!game?.week.met) return { ok: true, celebrate: false };
-      key = celebrationKey("week-goal", weekOf(game.today));
+      key = celebrationKey("week-goal", weekOf(game.today)); // the game's own day (a claim across midnight keeps its week)
       if (!key) return { ok: false, error: "invalid" };
       if (alreadyCelebrated(stored.celebrated, key)) return { ok: true, celebrate: false };
+    } else if (kind === "first-payment") {
+      // Motion M15 (Pedro 05/12): exactly one paid earning on the account, registered just now (created in the last few
+      // minutes, or dated today/yesterday in the account zone when a pending payment was marked as paid).
+      key = celebrationKey("first-payment")!;
+      if (alreadyCelebrated(stored.celebrated, key)) return { ok: true, celebrate: false };
+      const rows = await appDb().finEntry.findMany({ where: { accountId: account.id, kind: "INCOME", status: "PAID" }, select: { createdAt: true, date: true }, take: 2 });
+      if (rows.length !== 1) return { ok: true, celebrate: false };
+      const row = rows[0]!;
+      const today = dayIn(account.timezone, new Date());
+      const day = row.date.toISOString().slice(0, 10);
+      const fresh = Date.now() - row.createdAt.getTime() <= FIRST_WINDOW_MS || day >= addDays(today, -1);
+      if (!fresh) return { ok: true, celebrate: false };
     } else {
       key = celebrationKey("first-application")!;
       if (alreadyCelebrated(stored.celebrated, key)) return { ok: true, celebrate: false };

@@ -12,7 +12,7 @@ import { readUiTips, withCelebrated } from "./ui-tips";
 
 describe("APP-535 celebrations", () => {
   it("allowlists the kinds", () => {
-    expect(CELEBRATION_KINDS).toEqual(["offer", "goal", "first-application", "week-goal"]);
+    expect(CELEBRATION_KINDS).toEqual(["offer", "goal", "first-application", "week-goal", "first-payment"]);
     expect(isCelebrationKind("offer")).toBe(true);
     expect(isCelebrationKind("party")).toBe(false);
     expect(isCelebrationKind({ toString: () => "offer" })).toBe(false);
@@ -29,6 +29,8 @@ describe("APP-535 celebrations", () => {
     expect(celebrationKey("week-goal", "2026-11-30")).toBe("week:2026-11-30");
     expect(celebrationKey("week-goal", "2026-11")).toBeNull();
     expect(celebrationKey("week-goal", null)).toBeNull();
+    expect(celebrationKey("first-payment")).toBe("first-payment");
+    expect(celebrationKey("first-payment", "ignored")).toBe("first-payment");
     expect(celebrationKey("first-application", "anything")).toBe("first-application");
   });
 
@@ -56,6 +58,8 @@ describe("APP-535 celebrations", () => {
     expect(celebrationMessage({ kind: "first-application", name: null, company: null, month: null }, "pt")).toBe("Primeira candidatura registada. Bom começo.");
     expect(celebrationMessage({ kind: "week-goal", name: null, company: null, month: null }, "pt")).toBe("Objetivo da semana cumprido. Bom trabalho.");
     expect(celebrationMessage({ kind: "week-goal", name: null, company: null, month: null }, "en")).toBe("Weekly goal reached. Nice work.");
+    expect(celebrationMessage({ kind: "first-payment", name: null, company: null, month: null }, "pt")).toBe("Primeiro pagamento registado. Parabéns!");
+    expect(celebrationMessage({ kind: "first-payment", name: null, company: null, month: null }, "es")).toBe("Primer pago registrado. ¡Enhorabuena!");
     expect(celebrationMessage({ kind: "offer", name: "Ana", company: "Outlier", month: null }, "en")).toBe("An offer from Outlier! Congratulations, Ana.");
   });
 
@@ -89,7 +93,7 @@ describe("APP-535 QA M4 · uiTips cap", () => {
 
   it("plays each kind as Pedro decided (05/12): small burst, badge without confetti", async () => {
     const { CELEBRATION_STYLE, CONFETTI_SMALL_PIECES, CONFETTI_PIECES } = await import("./celebrations");
-    expect(CELEBRATION_STYLE).toEqual({ offer: "confetti", goal: "confetti", "first-application": "small", "week-goal": "badge" });
+    expect(CELEBRATION_STYLE).toEqual({ offer: "confetti", goal: "confetti", "first-application": "small", "week-goal": "badge", "first-payment": "confetti" });
     expect(CONFETTI_SMALL_PIECES).toBeLessThan(CONFETTI_PIECES);
   });
 });

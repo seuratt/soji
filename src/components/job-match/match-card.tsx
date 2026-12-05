@@ -13,6 +13,7 @@ import type { MatchCardProps } from "@/lib/job-match/props";
 import type { MatchResponse } from "@/lib/job-match/run";
 import type { Gap, Reason } from "@/lib/job-match/score";
 import { MATCH_CARD_ID, OPEN_CARD_EVENT, sendMatchEvent, setMatchResult } from "@/lib/job-match/client-store";
+import { forgetSessionCv, loadSessionCv, saveSessionCv } from "@/lib/job-match/cv-session";
 
 type Ok = Extract<MatchResponse, { ok: true }>;
 type State = { step: "closed" | "form" | "loading" } | { step: "error"; error: keyof MatchCopy["errors"] } | { step: "done"; r: Ok };
@@ -52,12 +53,22 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
   const [state, setState] = useState<State>({ step: "closed" });
   const [country, setCountry] = useState("");
   const [seat, setSeat] = useState(false);
+  // The CV kept in this tab (sessionStorage only), so other job pages fill the card in.
+  const [text, setText] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [prefilled, setPrefilled] = useState(false);
   const root = useRef<HTMLElement>(null);
   const resultHeading = useRef<HTMLParagraphElement>(null);
   const geoAsked = useRef(false);
 
   const open = useCallback((via: "card" | "popup") => {
     setState((s) => (s.step === "closed" ? { step: "form" } : s));
+    const kept = loadSessionCv();
+    if (kept) {
+      setText((cur) => cur || kept);
+      setPrefilled(true);
+      setSaved(true);
+    }
     // One offer at a time: once the card is open, the CV check / newsletter popup does not come up in this visit.
     try {
       window.sessionStorage.setItem(CV_POPUP_SESSION_KEY, "1");
@@ -123,6 +134,12 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
       const res = await fetch("/api/jobs/match", { method: "POST", body: fd });
       const data = (await res.json().catch(() => null)) as MatchResponse | null;
       if (data?.ok) {
+        const used = data.cv ?? String(fd.get("text") ?? "");
+        saveSessionCv(used);
+        if (used.trim().length >= MIN_TEXT_CHARS) {
+          setText(used.trim());
+          setSaved(true);
+        }
         setState({ step: "done", r: data });
         setMatchResult(jobRef, { percent: data.percent, blocked: data.blocked, more: data.more });
       } else setState({ step: "error", error: data && !data.ok && data.error in c.errors ? data.error : "unavailable" });
@@ -130,6 +147,18 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
       setState({ step: "error", error: "unavailable" });
     }
   }
+
+  const forget = () => {
+    forgetSessionCv();
+    setText("");
+    setSaved(false);
+    setPrefilled(false);
+  };
+  const forgetLink = saved ? (
+    <button type="button" onClick={forget} className="justify-self-start text-xs text-text-muted underline underline-offset-2 hover:text-text">
+      {c.forget}
+    </button>
+  ) : null;
 
   const proCta = () => sendMatchEvent("pro_cta_click", locale, { job: jobRef.slice(0, 80), mode: gate?.mode ?? "none" });
 
@@ -151,8 +180,10 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
         <form onSubmit={submit} className="mt-4 grid gap-3" aria-busy={state.step === "loading"}>
           <label className="grid gap-1 text-sm font-medium text-text">
             {c.pasteLabel}
-            <textarea name="text" rows={5} maxLength={40_000} placeholder={c.pastePlaceholder} className="rounded-xl border border-line bg-surface p-3 text-sm font-normal text-text placeholder:text-text-muted" />
+            <textarea name="text" rows={5} maxLength={40_000} value={text} onChange={(e) => { setText(e.target.value); setPrefilled(false); }} placeholder={c.pastePlaceholder} className="rounded-xl border border-line bg-surface p-3 text-sm font-normal text-text placeholder:text-text-muted" />
           </label>
+          {prefilled && text && <p className="text-xs text-text-muted">{c.saved}</p>}
+          {forgetLink}
           <p className="text-xs text-text-muted">{c.or}</p>
           <label className="grid gap-1 text-sm font-medium text-text">
             {c.uploadLabel}
@@ -230,9 +261,10 @@ export function JobMatchCard({ section, slug, locale, jobRef, copy: c, gate }: M
               </a>
             )}
           </div>
-          <button type="button" onClick={() => { setMatchResult(jobRef, null); setState({ step: "form" }); }} className="mt-3 text-xs text-text-muted underline underline-offset-2 hover:text-text">
+          <button type="button" onClick={() => { setMatchResult(jobRef, null); setText(""); setPrefilled(false); setState({ step: "form" }); }} className="mt-3 text-xs text-text-muted underline underline-offset-2 hover:text-text">
             {c.again}
           </button>
+          {forgetLink && <div className="mt-2 grid">{forgetLink}</div>}
         </div>
       )}
     </section>

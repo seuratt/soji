@@ -19,6 +19,10 @@ export type MatchCopy = {
   submit: string;
   checking: string;
   privacy: string;
+  /** Shown when the textarea is filled from this tab's session copy of the CV. */
+  saved: string;
+  /** Removes the session copy of the CV from this tab. */
+  forget: string;
   result: string;
   reasonsTitle: string;
   gapsTitle: string;
@@ -53,7 +57,9 @@ const en: MatchCopy = {
   anywhere: "Not saying",
   submit: "See my match",
   checking: "Checking…",
-  privacy: "We read your CV for this check only. It is not saved.",
+  privacy: "We read your CV for this check only and never save it on our servers. This tab keeps it until you close it, so other job pages can use it.",
+  saved: "Filled in with the CV you used earlier in this tab.",
+  forget: "Forget my CV",
   result: "{percent}% match",
   reasonsTitle: "Why it fits",
   gapsTitle: "What’s missing",
@@ -113,7 +119,9 @@ const pt: MatchCopy = {
   anywhere: "Prefiro não dizer",
   submit: "Ver a minha compatibilidade",
   checking: "A verificar…",
-  privacy: "Lemos o teu CV só para esta verificação. Não fica guardado.",
+  privacy: "Lemos o teu CV só para esta verificação e nunca o guardamos nos nossos servidores. Este separador guarda-o até o fechares, para o usares noutras vagas.",
+  saved: "Preenchido com o CV que usaste antes neste separador.",
+  forget: "Esquecer o meu CV",
   result: "{percent}% compatível",
   reasonsTitle: "Porque encaixa",
   gapsTitle: "O que falta",
@@ -173,7 +181,9 @@ const es: MatchCopy = {
   anywhere: "Prefiero no decirlo",
   submit: "Ver mi compatibilidad",
   checking: "Comprobando…",
-  privacy: "Leemos tu CV solo para esta comprobación. No se guarda.",
+  privacy: "Leemos tu CV solo para esta comprobación y nunca lo guardamos en nuestros servidores. Esta pestaña lo conserva hasta que la cierres, para usarlo en otras ofertas.",
+  saved: "Rellenado con el CV que usaste antes en esta pestaña.",
+  forget: "Olvidar mi CV",
   result: "{percent}% compatible",
   reasonsTitle: "Por qué encaja",
   gapsTitle: "Qué falta",
@@ -233,7 +243,9 @@ const fr: MatchCopy = {
   anywhere: "Je préfère ne pas le dire",
   submit: "Voir ma compatibilité",
   checking: "Vérification…",
-  privacy: "Nous lisons votre CV uniquement pour cette vérification. Il n’est pas conservé.",
+  privacy: "Nous lisons votre CV uniquement pour cette vérification et ne le conservons jamais sur nos serveurs. Cet onglet le garde jusqu’à sa fermeture, pour les autres offres.",
+  saved: "Rempli avec le CV utilisé plus tôt dans cet onglet.",
+  forget: "Oublier mon CV",
   result: "{percent} % compatible",
   reasonsTitle: "Pourquoi ça correspond",
   gapsTitle: "Ce qui manque",
@@ -293,7 +305,9 @@ const de: MatchCopy = {
   anywhere: "Keine Angabe",
   submit: "Passung anzeigen",
   checking: "Wird geprüft…",
-  privacy: "Wir lesen deinen Lebenslauf nur für diese Prüfung. Er wird nicht gespeichert.",
+  privacy: "Wir lesen deinen Lebenslauf nur für diese Prüfung und speichern ihn nie auf unseren Servern. Dieser Tab behält ihn, bis du ihn schließt, für andere Stellen.",
+  saved: "Mit dem Lebenslauf ausgefüllt, den du vorhin in diesem Tab genutzt hast.",
+  forget: "Meinen Lebenslauf vergessen",
   result: "{percent} % Passung",
   reasonsTitle: "Was passt",
   gapsTitle: "Was fehlt",
@@ -353,7 +367,9 @@ const it: MatchCopy = {
   anywhere: "Preferisco non dirlo",
   submit: "Vedi la mia compatibilità",
   checking: "Verifica in corso…",
-  privacy: "Leggiamo il tuo CV solo per questa verifica. Non viene salvato.",
+  privacy: "Leggiamo il tuo CV solo per questa verifica e non lo salviamo mai sui nostri server. Questa scheda lo conserva finché non la chiudi, per le altre offerte.",
+  saved: "Compilato con il CV che hai usato prima in questa scheda.",
+  forget: "Dimentica il mio CV",
   result: "{percent}% compatibile",
   reasonsTitle: "Perché è adatta",
   gapsTitle: "Cosa manca",
@@ -413,7 +429,9 @@ const hi: MatchCopy = {
   anywhere: "नहीं बताना चाहता/चाहती",
   submit: "मेरा मेल देखें",
   checking: "जाँच हो रही है…",
-  privacy: "हम आपका CV सिर्फ़ इस जाँच के लिए पढ़ते हैं। यह सेव नहीं होता।",
+  privacy: "हम आपका CV सिर्फ़ इस जाँच के लिए पढ़ते हैं और इसे अपने सर्वर पर कभी सेव नहीं करते। यह टैब इसे बंद होने तक रखता है, ताकि दूसरी नौकरियों पर काम आए।",
+  saved: "इस टैब में पहले इस्तेमाल किए गए CV से भरा गया।",
+  forget: "मेरा CV भूल जाएँ",
   result: "{percent}% मेल",
   reasonsTitle: "क्यों मेल खाता है",
   gapsTitle: "क्या कमी है",

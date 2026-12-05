@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { worldJobGeo, worldJobPostingPlace } from "./job-geo";
+import { namedCountries, worldJobGeo, worldJobPostingPlace } from "./job-geo";
 import { hiddenCountry, visibleCountries } from "./guard";
 import { codesScope, visitorVerdict } from "@/lib/job-extras/apply-scope";
 
@@ -48,6 +48,32 @@ describe("Can you apply from your country? (P0.5)", () => {
     const geo = worldJobGeo({ location: "Remote · Cayman Islands, Canada, Singapore", country: "KY", countries: ["KY"], workMode: "remote" });
     expect(geo.codes).toEqual(["KY", "CA", "SG"]);
     expect(visitorVerdict(codesScope(geo.codes), "CA")).toBe("yes");
+  });
+});
+
+describe("the stored code is trusted (QA B round 2)", () => {
+  const geo = (location: string, country: string, countries: string[] = [country], workMode = "onsite") => worldJobGeo({ location, country, countries, workMode });
+  it.each([
+    ["San Salvador, San Salvador, El Salvador", "SV", ["SV"]],
+    ["Kinshasa, Democratic Republic of the Congo", "CD", ["CD"]],
+    ["Kingston, ON, Canada", "CA", ["CA"]],
+    ["US-MA-Boston", "US", ["US"]],
+    ["Burlingame, CA", "US", ["US"]],
+    ["Lebanon, TN | Nashville, TN | Remote", "US", ["US"]],
+  ])("%s stays %s with no extra countries", (location, country, codes) => {
+    const g = geo(location, country, codes, "remote");
+    expect(g.country).toBe(country);
+    expect(g.codes).toEqual(codes);
+  });
+  it("the text still wins over a misread code", () => {
+    expect(geo("Phoenix, AZ", "AZ").country).toBe("US");
+    expect(geo("Zwolle, NL, 8041AH", "CA").country).toBe("NL");
+  });
+  it("adds only countries named in full", () => {
+    expect(geo("Remote · Cayman Islands, Canada, Singapore", "KY", ["KY"], "remote").codes).toEqual(["KY", "CA", "SG"]);
+    expect(namedCountries("Lebanon, TN")).toEqual([]);
+    expect(namedCountries("Kingston, ON")).toEqual([]);
+    expect(namedCountries("Poland, Romania")).toEqual(["PL", "RO"]);
   });
 });
 

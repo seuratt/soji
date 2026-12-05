@@ -19,10 +19,10 @@ import { loadavg } from "node:os";
 import { parseLocation } from "@/lib/geo/parse-location";
 import { regionsOf } from "@/lib/tech-jobs/classify";
 import { SUSPICIOUS_COUNTRIES } from "@/lib/geo/guard";
-import { subdivisionCountries } from "@/lib/geo/subdivisions";
+import { MISREAD_PRONE, storedLooksMisread } from "@/lib/geo/job-geo";
 
 /** Stored codes to re-read (audit P1.2 list). CA and IN are big (mostly right) and come last. */
-export const BACKFILL_CODES = "VA NC AZ MO KY MS VU PA LB GA MA TN AL CO AR AT IE GR BW SN TH SH SL ST GE LI CW VC CL MC CM HR MH MP CG TG MG BA PR RS PE YT NL CA IN".split(" ");
+export const BACKFILL_CODES = MISREAD_PRONE;
 
 export type GeoRow = { id: string; location: string; country: string; countries: unknown; regions: string };
 export type GeoFix = { id: string; from: { country: string; countries: string[]; regions: string }; to: { country: string; countries: string[]; regions: string } };
@@ -38,6 +38,7 @@ const asList = (raw: unknown): string[] => {
  *    code is a misreading of a code in the text; a guess or nothing never rewrites a row, and
  *  - the stored main country is not among the countries the text supports (so a right row, single or multi-location, is
  *    never touched: "Owendo, GA" stays Gabon, "Oceania Cruises" stays as stored).
+ *  - the stored code is one loaders misread (MISREAD_PRONE) or a token of the text (QA B round 2: shared with the role pages).
  * The new list is the reading plus the stored codes it did not contradict (offices a line abbreviates).
  */
 export function planGeoFix(row: GeoRow): GeoFix | null {
@@ -46,11 +47,8 @@ export function planGeoFix(row: GeoRow): GeoFix | null {
   const p = parseLocation(row.location ?? "", { hint: row.country, hintTrust: "confirm" });
   if (p.countries === "worldwide" || !p.countries.length || !p.primary) return null;
   const read = p.countries;
-  if (read.includes(row.country)) return null;
-  // A town-only reading may still fix a row whose stored code came from misreading a code in the text ("Zwolle, NL" stored as
-  // Canada through Newfoundland "NL"; "Phoenix, AZ" stored as Azerbaijan). Otherwise only a named country or state rewrites.
-  const misreadCode = [...(row.location ?? "").matchAll(/\b[A-Z]{2}\b/g)].some(([t]) => t === row.country || subdivisionCountries(t).includes(row.country));
-  if (p.confidence !== "explicit" && p.confidence !== "subdivision" && !(p.confidence === "city" && misreadCode)) return null;
+  // Same rule as the role pages (job-geo storedLooksMisread): the stored code is trusted unless this row's code looks misread.
+  if (!storedLooksMisread(row.location ?? "", row.country, p)) return null;
   const keep = stored.filter((c) => c !== row.country && !SUSPICIOUS_COUNTRIES.has(c) && !read.includes(c));
   const countries = [...read, ...keep];
   return {

@@ -1,4 +1,4 @@
-import { inCountry } from "./visa-copy";
+import { countryName, inCountry } from "./visa-copy";
 
 /**
  * Copy of the Worldwide country and city hubs (geo-hub-paths.ts) in every live locale. EN/PT/ES written first, FR/DE/IT/HI
@@ -99,10 +99,10 @@ const fr: GeoCopy = {
   cities: "Villes",
   countryTitle: (code) => `Emplois ${inCountry(code, "fr")}`,
   cityTitle: (city) => `Emplois à ${city}`,
-  countryAnswer: (n, code, date) => `${n} offres ouvertes ${inCountry(code, "fr")} issues des sites carrière des entreprises et des portails publics${date ? `, vérifiées le ${date}` : ""}. Télétravail, hybride et sur site ; chaque offre renvoie à la page de l'employeur.`,
-  cityAnswer: (n, city, country, date) => `${n} offres ouvertes à ${city} (${country}) issues des sites carrière des entreprises et des portails publics${date ? `, vérifiées le ${date}` : ""}. Chaque offre renvoie à la page de l'employeur.`,
-  countryMeta: (n, code) => `${n} offres d'emploi ${inCountry(code, "fr")} : télétravail, hybride et sur site, depuis les sites carrière des entreprises, mises à jour chaque jour.`,
-  cityMeta: (n, city) => `${n} offres d'emploi à ${city} : postes des sites carrière et des portails d'emploi, mis à jour chaque jour.`,
+  countryAnswer: (n, code, date) => `${n} offres d'emploi ouvertes ${inCountry(code, "fr")}, issues des sites carrière des entreprises et des portails publics d'emploi${date ? `, vérifiées le ${date}` : ""}. À distance, en hybride ou sur site ; chaque offre renvoie à la page de l'employeur.`,
+  cityAnswer: (n, city, country, date) => `${n} offres d'emploi ouvertes à ${city} (${country}), issues des sites carrière des entreprises et des portails publics d'emploi${date ? `, vérifiées le ${date}` : ""}. Chaque offre renvoie à la page de l'employeur.`,
+  countryMeta: (n, code) => `${n} offres d'emploi ${inCountry(code, "fr")} : à distance, en hybride ou sur site, issues des sites carrière des entreprises et mises à jour chaque jour.`,
+  cityMeta: (n, city) => `${n} offres d'emploi à ${city} : postes issus des sites carrière et des portails d'emploi, mis à jour chaque jour.`,
   newest: "Offres les plus récentes",
   seeAll: (n) => `Voir les ${n} offres`,
   visa: (code) => `Emplois avec parrainage de visa ${inCountry(code, "fr")}`,
@@ -110,9 +110,9 @@ const fr: GeoCopy = {
   ai: (code) => `Projets d'entraînement d'IA ${inCountry(code, "fr")}`,
   citiesIn: (code) => `Villes ${inCountry(code, "fr")}`,
   countriesTitle: "Emplois par pays",
-  countriesIntro: "Tous les pays avec des offres ouvertes dans Emplois dans le monde, de A à Z.",
+  countriesIntro: "Tous les pays qui ont des offres ouvertes dans la rubrique Emplois dans le monde, de A à Z.",
   citiesTitle: "Emplois par ville",
-  citiesIntro: "Les villes avec le plus d'offres ouvertes dans Emplois dans le monde, de A à Z.",
+  citiesIntro: "Les villes qui comptent le plus d'offres ouvertes dans la rubrique Emplois dans le monde, de A à Z.",
 };
 
 const de: GeoCopy = {
@@ -121,9 +121,9 @@ const de: GeoCopy = {
   cities: "Städte",
   countryTitle: (code) => `Jobs ${inCountry(code, "de")}`,
   cityTitle: (city) => `Jobs in ${city}`,
-  countryAnswer: (n, code, date) => `${n} offene Stellen ${inCountry(code, "de")} von Karriereseiten der Unternehmen und öffentlichen Jobbörsen${date ? `, geprüft am ${date}` : ""}. Remote, hybrid und vor Ort; jede Stelle führt zur Seite des Arbeitgebers.`,
-  cityAnswer: (n, city, country, date) => `${n} offene Stellen in ${city} (${country}) von Karriereseiten der Unternehmen und öffentlichen Jobbörsen${date ? `, geprüft am ${date}` : ""}. Jede Stelle führt zur Seite des Arbeitgebers.`,
-  countryMeta: (n, code) => `${n} offene Jobs ${inCountry(code, "de")}: remote, hybrid und vor Ort, von Karriereseiten der Unternehmen, täglich aktualisiert.`,
+  countryAnswer: (n, code, date) => `${n} offene Stellen ${inCountry(code, "de")} von den Karriereseiten der Unternehmen und aus öffentlichen Jobbörsen${date ? `, geprüft am ${date}` : ""}. Remote, hybrid und vor Ort; jede Stelle verlinkt auf die Seite des Arbeitgebers.`,
+  cityAnswer: (n, city, country, date) => `${n} offene Stellen in ${city} (${country}) von den Karriereseiten der Unternehmen und aus öffentlichen Jobbörsen${date ? `, geprüft am ${date}` : ""}. Jede Stelle verlinkt auf die Seite des Arbeitgebers.`,
+  countryMeta: (n, code) => `${n} offene Jobs ${inCountry(code, "de")}: remote, hybrid und vor Ort, von den Karriereseiten der Unternehmen, täglich aktualisiert.`,
   cityMeta: (n, city) => `${n} offene Jobs in ${city}: Stellen von Karriereseiten und Jobbörsen, täglich aktualisiert.`,
   newest: "Neueste Stellen",
   seeAll: (n) => `Alle ${n} Stellen ansehen`,
@@ -132,9 +132,9 @@ const de: GeoCopy = {
   ai: (code) => `KI-Trainingsprojekte ${inCountry(code, "de")}`,
   citiesIn: (code) => `Städte ${inCountry(code, "de")}`,
   countriesTitle: "Jobs nach Land",
-  countriesIntro: "Alle Länder mit offenen Stellen in Jobs weltweit, von A bis Z.",
+  countriesIntro: "Alle Länder mit offenen Stellen im Bereich „Jobs weltweit“, von A bis Z.",
   citiesTitle: "Jobs nach Stadt",
-  citiesIntro: "Die Städte mit den meisten offenen Stellen in Jobs weltweit, von A bis Z.",
+  citiesIntro: "Die Städte mit den meisten offenen Stellen im Bereich „Jobs weltweit“, von A bis Z.",
 };
 
 const it: GeoCopy = {
@@ -143,10 +143,10 @@ const it: GeoCopy = {
   cities: "Città",
   countryTitle: (code) => `Lavoro ${inCountry(code, "it")}`,
   cityTitle: (city) => `Lavoro a ${city}`,
-  countryAnswer: (n, code, date) => `${n} offerte aperte ${inCountry(code, "it")} dai siti carriere delle aziende e dai portali pubblici${date ? `, verificate il ${date}` : ""}. Da remoto, ibrido e in sede; ogni offerta porta alla pagina del datore di lavoro.`,
-  cityAnswer: (n, city, country, date) => `${n} offerte aperte a ${city} (${country}) dai siti carriere delle aziende e dai portali pubblici${date ? `, verificate il ${date}` : ""}. Ogni offerta porta alla pagina del datore di lavoro.`,
-  countryMeta: (n, code) => `${n} offerte di lavoro ${inCountry(code, "it")}: da remoto, ibrido e in sede, dai siti carriere delle aziende, aggiornate ogni giorno.`,
-  cityMeta: (n, city) => `${n} offerte di lavoro a ${city}: posizioni dai siti carriere e dai portali, aggiornate ogni giorno.`,
+  countryAnswer: (n, code, date) => `${n} offerte di lavoro aperte ${inCountry(code, "it")}, dai siti carriere delle aziende e dai portali pubblici per l'impiego${date ? `, verificate il ${date}` : ""}. Da remoto, in modalità ibrida e in sede; ogni offerta rimanda alla pagina del datore di lavoro.`,
+  cityAnswer: (n, city, country, date) => `${n} offerte di lavoro aperte a ${city} (${country}), dai siti carriere delle aziende e dai portali pubblici per l'impiego${date ? `, verificate il ${date}` : ""}. Ogni offerta rimanda alla pagina del datore di lavoro.`,
+  countryMeta: (n, code) => `${n} offerte di lavoro ${inCountry(code, "it")}: da remoto, in modalità ibrida e in sede, dai siti carriere delle aziende, aggiornate ogni giorno.`,
+  cityMeta: (n, city) => `${n} offerte di lavoro a ${city}: posizioni dai siti carriere e dai portali di lavoro, aggiornate ogni giorno.`,
   newest: "Offerte più recenti",
   seeAll: (n) => `Vedi tutte le ${n} offerte`,
   visa: (code) => `Lavoro con sponsorizzazione del visto ${inCountry(code, "it")}`,
@@ -154,31 +154,31 @@ const it: GeoCopy = {
   ai: (code) => `Progetti di addestramento IA ${inCountry(code, "it")}`,
   citiesIn: (code) => `Città ${inCountry(code, "it")}`,
   countriesTitle: "Lavoro per paese",
-  countriesIntro: "Tutti i paesi con offerte aperte in Lavoro nel mondo, dalla A alla Z.",
+  countriesIntro: "Tutti i paesi con offerte aperte nella sezione Lavoro nel mondo, dalla A alla Z.",
   citiesTitle: "Lavoro per città",
-  citiesIntro: "Le città con più offerte aperte in Lavoro nel mondo, dalla A alla Z.",
+  citiesIntro: "Le città con più offerte aperte nella sezione Lavoro nel mondo, dalla A alla Z.",
 };
 
 const hi: GeoCopy = {
-  section: "दुनिया भर की नौकरियां",
+  section: "दुनिया भर की नौकरियाँ",
   countries: "देश",
   cities: "शहर",
-  countryTitle: (code) => `${inCountry(code, "hi")} नौकरियां`,
-  cityTitle: (city) => `${city} में नौकरियां`,
-  countryAnswer: (n, code, date) => `${inCountry(code, "hi")} ${n} खुली नौकरियां, कंपनियों की करियर साइटों और सार्वजनिक जॉब बोर्ड से${date ? `, ${date} को जांची गईं` : ""}। रिमोट, हाइब्रिड और ऑन-साइट; हर नौकरी नियोक्ता के अपने पेज पर ले जाती है।`,
-  cityAnswer: (n, city, country, date) => `${city} (${country}) में ${n} खुली नौकरियां, कंपनियों की करियर साइटों और सार्वजनिक जॉब बोर्ड से${date ? `, ${date} को जांची गईं` : ""}। हर नौकरी नियोक्ता के अपने पेज पर ले जाती है।`,
-  countryMeta: (n, code) => `${inCountry(code, "hi")} ${n} खुली नौकरियां: रिमोट, हाइब्रिड और ऑन-साइट, कंपनियों की करियर साइटों से, हर दिन अपडेट।`,
-  cityMeta: (n, city) => `${city} में ${n} खुली नौकरियां: करियर साइटों और जॉब बोर्ड से, हर दिन अपडेट।`,
-  newest: "नई नौकरियां",
-  seeAll: (n) => `सभी ${n} नौकरियां देखें`,
-  visa: (code) => `${inCountry(code, "hi")} वीज़ा स्पॉन्सरशिप वाली नौकरियां`,
-  tech: (city) => `${city} में टेक और स्टार्टअप नौकरियां`,
+  countryTitle: (code) => `${inCountry(code, "hi")} नौकरियाँ`,
+  cityTitle: (city) => `${city} में नौकरियाँ`,
+  countryAnswer: (n, code, date) => `${inCountry(code, "hi")} ${n} खुली नौकरियाँ, कंपनियों की करियर साइटों और सार्वजनिक जॉब बोर्ड से${date ? `, ${date} को जाँची गईं` : ""}। रिमोट, हाइब्रिड और ऑन-साइट; हर नौकरी नियोक्ता के अपने पेज पर ले जाती है।`,
+  cityAnswer: (n, city, country, date) => `${city} (${country}) में ${n} खुली नौकरियाँ, कंपनियों की करियर साइटों और सार्वजनिक जॉब बोर्ड से${date ? `, ${date} को जाँची गईं` : ""}। हर नौकरी नियोक्ता के अपने पेज पर ले जाती है।`,
+  countryMeta: (n, code) => `${inCountry(code, "hi")} ${n} खुली नौकरियाँ: रिमोट, हाइब्रिड और ऑन-साइट, कंपनियों की करियर साइटों से, हर दिन अपडेट।`,
+  cityMeta: (n, city) => `${city} में ${n} खुली नौकरियाँ: करियर साइटों और जॉब बोर्ड से, हर दिन अपडेट।`,
+  newest: "सबसे नई नौकरियाँ",
+  seeAll: (n) => `सभी ${n} नौकरियाँ देखें`,
+  visa: (code) => `${inCountry(code, "hi")} वीज़ा स्पॉन्सरशिप वाली नौकरियाँ`,
+  tech: (city) => `${city} में टेक और स्टार्टअप नौकरियाँ`,
   ai: (code) => `${inCountry(code, "hi")} AI ट्रेनिंग प्रोजेक्ट`,
-  citiesIn: (code) => `${inCountry(code, "hi")} शहर`,
-  countriesTitle: "देश के अनुसार नौकरियां",
-  countriesIntro: "दुनिया भर की नौकरियों में खुली नौकरियों वाले सभी देश, A से Z तक।",
-  citiesTitle: "शहर के अनुसार नौकरियां",
-  citiesIntro: "दुनिया भर की नौकरियों में सबसे ज़्यादा खुली नौकरियों वाले शहर, A से Z तक।",
+  citiesIn: (code) => `${countryName(code, "hi")} के शहर`,
+  countriesTitle: "देश के अनुसार नौकरियाँ",
+  countriesIntro: "‘दुनिया भर की नौकरियाँ’ सेक्शन में खुली नौकरियों वाले सभी देश, A से Z तक।",
+  citiesTitle: "शहर के अनुसार नौकरियाँ",
+  citiesIntro: "‘दुनिया भर की नौकरियाँ’ सेक्शन में सबसे ज़्यादा खुली नौकरियों वाले शहर, A से Z तक।",
 };
 
 const COPY: Record<string, GeoCopy> = { en, pt, es, fr, de, it, hi };

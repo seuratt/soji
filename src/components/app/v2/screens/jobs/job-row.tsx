@@ -149,7 +149,7 @@ export function JobRow({ job, c, locale, now, locked, selectable, selectTip, sel
   ) : fitPct !== null ? (
     <span className="flex items-center gap-1.5">
       {warn && <EligibilityIcon status="warn" label={fitNote && fitLabel ? fitLabel : c.elig.check} />}
-      <FitScore score={fitPct} text={fitFill(c.v2.panel.score)} label={fitFill(c.v2.panel.fit)} tip={fitFill(c.v2.panel.fitTip)} />
+      <FitScore motionKey={`fit:${job.slug}`} score={fitPct} text={fitFill(c.v2.panel.score)} label={fitFill(c.v2.panel.fit)} tip={fitFill(c.v2.panel.fitTip)} />
     </span>
   ) : job.elig && (job.elig.status !== "ok" || fitNote) ? (
     // QA I9: on paid plans green is only the %: a role that is not a fit shows no tick (eligibility stays in the panel);

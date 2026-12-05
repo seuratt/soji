@@ -153,6 +153,11 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 | `--v2-ease-out` | `cubic-bezier(.2,.8,.2,1)` | Entradas |
 | `--v2-ease-in` | `cubic-bezier(.4,0,1,1)` | Saídas |
 | `--v2-stagger-step` | 30ms | Atraso entre itens de uma lista que entra (máx. 8) |
+| `--v2-ease-spring` | `cubic-bezier(.16,1,.3,1)` | Chegada confiante, sem ressalto (separadores, encaixe, visto) |
+| `--v2-dur-view` | 280ms | Troca do conteúdo de um separador (`TabContent`) |
+| `--v2-dur-signature` | 700ms | O único momento de autor de uma superfície (brilho da compatibilidade) |
+| `--v2-dur-success` | 900ms | Sucesso de um botão: visto desenhado, mantido e apagado; anel de erro |
+| `--v2-dur-shake` | 320ms | Abanão de 4 px num botão com erro |
 
 **Classes de motion:**
 - `.v2-stagger`: os filhos entram em sequência.
@@ -160,6 +165,12 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 - `.v2-pop`, `.v2-toast-in`, `.v2-toast-out`, `.v2-removing`, `.v2-shim`, `.v2-spin`.
 
 Os keyframes têm prefixo `v2-` (`v2-rise`, `v2-fade`, `v2-pop`, `v2-collapse`…).
+
+**Motion da especificação de 05/12** (`ESPECIFICACAO_MOTION_2026-12-05.md`, demo em `/app/kit#motion`):
+- **M12 · Botões:** `Button feedback="success" | "error"` + `onFeedbackEnd`, ou `useButtonFeedback()` (`success()`, `error()`, `bind`). Sucesso desenha um visto sobre o rótulo (que fica, transparente, para largura e leitores de ecrã); erro abana 4 px com anel `--v2-danger`. É só visual: o resultado diz-se também em palavras (aviso, mensagem). `loading` ganha sempre ao `feedback`.
+- **M3 · Separadores:** o conteúdo sob `PageTabs` / `Segmented` vai num `<TabContent tabKey>` (`v2/ui/tab-content.tsx`); quando a chave muda o conteúdo novo entra (opacidade + 4 px) em `--v2-dur-view`. Nunca na primeira pintura. Remonta o conteúdo (estado local dos filhos recomeça). Em uso: Dinheiro e Relatório anual.
+- **M9 · Compatibilidade encaixa:** `FitScore motionKey="fit:<slug>"`. `fitCountParts(text, value)` separa "92 %" em número e sufixo para o contador. Uma vez por vaga e por sessão (`useOncePerSession`): se a pílula ainda não estava pintada conta de 0 (contador CSS com `@property`) e encaixa; se já veio pintada do servidor só passa o brilho; ≥ 80 % passa um brilho `--v2-aura-light`. Linhas abaixo da dobra guardam o momento até ficarem meio visíveis.
+- **Reduzir movimento** (política nova, Q2): tira deslocações e escalas, mantém opacidade e cor que dizem algo. O visto aparece inteiro e mantém-se; o erro fica só com o anel; o separador só faz fade; a compatibilidade mostra logo o valor final, sem brilho. A regra global de 1 ms continua para o resto até cada ponto ter o seu caminho próprio.
 
 ### 3.4 Variáveis internas de componentes
 
@@ -169,6 +180,8 @@ Não se usam diretamente nos ecrãs. Estão aqui para estarem documentadas:
 - `--v2-row-hover-w`: coluna reservada às ações da linha (40, ou 44 em ecrã estreito).
 - `--v2-tl-c`: cor do estado de um passo da linha do tempo do painel da candidatura (APP-520), igual à do `StatusDot`.
 - `--v2-ring-p`: percentagem (0–100) do `ProgressRing` (APP-529), posta pelo componente em `style`.
+- `--v2-btn-check`: cor do visto de sucesso do botão (motion M12), por variante.
+- `--v2-fit-n` e `--v2-fit-to`: contador inteiro registado com `@property` e valor final do `FitScore` a encaixar (motion M9).
 - Shell (APP-511): `--v2-side-w` (232 px) e `--v2-side-w-collapsed` (72 px) para a sidebar, `--v2-top-h` (56 px) para a barra de topo em telemóvel, `--v2-tabbar-h` (62 px) para a barra inferior, `--v2-z-shell` (20) e `--v2-z-fab` (21) para as camadas fixas do shell.
 
 ---
@@ -1021,6 +1034,7 @@ Moldura das páginas de autenticação (entrar, criar conta, repor password, nov
 | `useTip(id, ctx?, { enabled? })` / `useTipProps(id, locale, ctx?, opts?)` · `v2/hooks/tips.tsx` (APP-536) | Pede uma dica de primeira visita. `ctx` diz o que a página sabe (`jobsVisible`, `jobsSelectable`, `applications`); a regra pura `tipEligible` (em `src/lib/app/ui-tips.ts`, testada) decide se pode aparecer, e o `TipsProvider` (montado pelo shell com o que a conta já viu, `AcademyLearner.uiTips.seen`) garante **uma vez por conta** e **no máximo uma por visita** (a dica da página ganha à do shell, `TIP_PRIORITY`). Dicas de atalhos de teclado (N, ⌘K) só num computador com rato (`useKeyboardDevice`). Fechar chama a action `markTip(id)` (só ids de `TIP_IDS`). Toda a escrita em `uiTips` passa por `updateUiTips(accountId, fn)` (`src/lib/app/ui-tips-store.ts`): uma transação que tranca a linha da conta (`SELECT … FOR UPDATE`, MySQL/MariaDB e Postgres), por isso pedidos em paralelo nunca perdem escritas e uma celebração só é verdadeira para quem acrescentou a chave. No máximo 200 entradas no total: as dicas vistas nunca saem; saem primeiro as celebrações mais antigas. Os contadores de visitas a Hoje e de sessões ficam no `localStorage` (`soji.v2.tips.<conta>`), por isso nunca há uma escrita por página vista. `useTipProps` devolve as props de `<Tip>` com o texto de `TIPS_COPY` (`src/lib/app/copy-tips-v2.ts`). As 5 dicas: "N para registar" (2.ª visita a Hoje, no Registar da sidebar), "Compara até 3 vagas" (1.ª vez em Vagas com ≥ 3 vagas, na checkbox da 1.ª linha), "Muda o estado aqui" (1.ª candidatura, no botão de estado da 1.ª linha), "Cola da tua folha" (1.ª vez em Movimentos, no ⋯ da barra) e "⌘K" (3.ª sessão, na pesquisa do topo). |
 | `useUrlLayer(param, { shallow? })` | Guarda no URL se uma camada está aberta (`?job=`, `?app=`). Devolve `{ value, isOpen, open, close, onOpenChange }`. O botão voltar fecha a camada, e uma ligação direta abre-a. Com o painel já aberto noutro id, `open` substitui a entrada (voltar continua a fechar o painel); `remove()` tira o parâmetro sem entrada no histórico (ligação para um objeto que não existe). Com `shallow: true` (APP-517) abre e fecha com `history.pushState` / `back` / `replaceState`, sem ida ao servidor: usar quando a página já tem os dados para começar a camada (o painel da vaga abre com os dados da linha e carrega o resto). Sem `shallow`, o router volta a pedir a página ao servidor em cada abrir e fechar. |
 | `useCountUp(value, { format? })` | Número que anima do valor anterior para o novo. Na primeira pintura já está no valor final. |
+| `useOncePerSession(ref, key)` (motion M9/M15) | Devolve `"full"`, `"glow"` ou `null`: a primeira vez que `key` fica visível na sessão (`sessionStorage`, máx. 500 chaves). `"full"` quando o elemento ainda não tinha sido pintado (montado no cliente ou entrou por scroll), `"glow"` quando veio pintado do servidor. `null` com reduzir movimento ou sem storage. Lógica pura em `once-per-session.ts` (`claimOnce`, testada). |
 | `useDelayedFlag(isLoading, 300)` | Fica `true` só se a carga passar o tempo indicado. Serve para não piscar skeletons. |
 | `useLayersCopy()` | Textos das camadas na língua da App. |
 | `useAppWidth()` / `useAppFab()` | Classe de dispositivo (`narrow`, `compact`, `wide`) escrita pelo shell no `<body>`, e se o botão + está visível. `appWidthFor(px)` converte uma largura. Ver "Shell" no §5. |

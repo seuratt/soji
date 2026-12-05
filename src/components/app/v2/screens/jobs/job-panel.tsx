@@ -511,6 +511,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                 {score !== null && (
                   <FitScore
                     inline
+                    motionKey={`fit:${job.slug}`}
                     score={score}
                     text={t.score.replace("{n}", String(score))}
                     label={t.fit.replace("{n}", String(score))}

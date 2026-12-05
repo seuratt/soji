@@ -279,6 +279,12 @@
   --v2-ease-out: cubic-bezier(.2, .8, .2, 1);  /* entering */
   --v2-ease-in: cubic-bezier(.4, 0, 1, 1);     /* leaving */
   --v2-stagger-step: 30ms;
+  /* Motion spec 2026-12-05 (ESPECIFICACAO_MOTION_2026-12-05.md) */
+  --v2-ease-spring: cubic-bezier(.16, 1, .3, 1); /* confident arrival, no bounce */
+  --v2-dur-view: 280ms;      /* view / tab content change */
+  --v2-dur-signature: 700ms; /* the one authored moment of a surface (ring fill) */
+  --v2-dur-success: 900ms;   /* button success: check drawn, held, faded */
+  --v2-dur-shake: 320ms;     /* button error shake */
 }
 
 @keyframes v2-rise { from { opacity: 0; transform: translateY(6px); } }
@@ -506,6 +512,58 @@
   .soji-app[data-ui="v2"] .v2-btn[data-loading]::after {
     animation-duration: .7s !important;
     animation-iteration-count: infinite !important;
+  }
+}
+
+/* M3 tab content: new section fades in with a 4 px rise; never on first paint. */
+@keyframes v2-tab-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes v2-tab-in-still { from { opacity: 0; } }
+.soji-app[data-ui="v2"] .v2-tab-content[data-enter] { animation: v2-tab-in var(--v2-dur-view) var(--v2-ease-spring) both; }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-tab-content[data-enter] { animation: v2-tab-in-still var(--v2-dur-quick) var(--v2-ease-out) both !important; }
+}
+
+/* M12 feedback: success = check drawn over the hidden label, held, faded (one --v2-dur-success);
+ * error = 4 px shake with a danger ring. The component clears data-feedback on animationend. */
+@keyframes v2-btn-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+@keyframes v2-btn-ring { 0%, 70% { box-shadow: 0 0 0 2px var(--v2-danger); } 100% { box-shadow: 0 0 0 2px transparent; } }
+@keyframes v2-btn-draw { 0% { stroke-dashoffset: 24; } 35%, 100% { stroke-dashoffset: 0; } }
+@keyframes v2-btn-hold { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+/* Label kept for width (and read by screen readers) but not painted; the check takes the variant's text colour. */
+.soji-app[data-ui="v2"] .v2-btn[data-feedback="success"] { --v2-btn-check: var(--v2-fg-2); color: transparent !important; }
+.soji-app[data-ui="v2"] .v2-btn[data-feedback="success"] > :not(.v2-btn-check) { visibility: hidden; }
+.soji-app[data-ui="v2"] :is(.v2-btn--primary, .v2-btn--danger)[data-feedback="success"] { --v2-btn-check: #fff; }
+.soji-app[data-ui="v2"] .v2-btn--secondary[data-feedback="success"] { --v2-btn-check: var(--v2-fg); }
+.soji-app[data-ui="v2"] .v2-btn-check {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--v2-btn-check);
+  animation: v2-btn-hold var(--v2-dur-success) var(--v2-ease-out) both;
+}
+.soji-app[data-ui="v2"] .v2-btn-check svg { width: 18px; height: 18px; }
+.soji-app[data-ui="v2"] .v2-btn-check path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24;
+  animation: v2-btn-draw var(--v2-dur-success) var(--v2-ease-spring) both;
+}
+.soji-app[data-ui="v2"] .v2-btn[data-feedback="error"] {
+  animation: v2-btn-shake var(--v2-dur-shake) var(--v2-ease-out), v2-btn-ring var(--v2-dur-success) var(--v2-ease-out);
+}
+/* Reduced motion keeps the feedback, drops the movement: the check appears whole and is held; no shake, ring only. */
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-btn-check {
+    animation-duration: var(--v2-dur-success) !important;
+  }
+  .soji-app[data-ui="v2"] .v2-btn-check path { animation: none !important; stroke-dashoffset: 0; }
+  .soji-app[data-ui="v2"] .v2-btn[data-feedback="error"] {
+    animation: v2-btn-ring var(--v2-dur-success) var(--v2-ease-out) !important;
   }
 }
 
@@ -836,6 +894,34 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-fit--top { background: var(--v2-success-soft); color: var(--v2-success); }
 .soji-app[data-ui="v2"] .v2-fit--high { background: var(--v2-brand-soft); color: var(--v2-brand-text); }
 .soji-app[data-ui="v2"] .v2-fit--mid { background: var(--v2-surface-2); color: var(--v2-fg-2); }
+/* Motion M9 · "encaixa": once per session (FitScore motionKey). "full" counts 0 → value with a registered integer and
+ * settles the pill; "glow" (already painted) only sweeps the light. Reduced motion: the hook never sets data-enter. */
+@property --v2-fit-n { syntax: "<integer>"; inherits: false; initial-value: 0; }
+@keyframes v2-fit-settle { from { transform: scale(.88); } }
+@keyframes v2-fit-count { from { --v2-fit-n: 0; } to { --v2-fit-n: var(--v2-fit-to); } }
+@keyframes v2-fit-sweep { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+.soji-app[data-ui="v2"] .v2-fit[data-enter] { position: relative; overflow: hidden; isolation: isolate; }
+.soji-app[data-ui="v2"] .v2-fit[data-enter="full"] { animation: v2-fit-settle var(--v2-dur-base) var(--v2-ease-spring) both; }
+.soji-app[data-ui="v2"] .v2-fit[data-count] > .v2-fit-text { visibility: hidden; }
+.soji-app[data-ui="v2"] .v2-fit[data-count]::before {
+  counter-reset: v2fit var(--v2-fit-n);
+  content: counter(v2fit) attr(data-suffix);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: v2-fit-count var(--v2-dur-count) var(--v2-ease-out) both;
+}
+.soji-app[data-ui="v2"] .v2-fit[data-glow]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--v2-aura-light) 55%, transparent) 50%, transparent 75%);
+  transform: translateX(-120%);
+  animation: v2-fit-sweep var(--v2-dur-signature) var(--v2-ease-out) both;
+}
+.soji-app[data-ui="v2"] .v2-fit[data-enter="full"][data-glow]::after { animation-delay: var(--v2-dur-count); }
 
 /* Narrow-screen utility (< 560 px of App width): hides secondary text such as row action labels and section meta. */
 .soji-app[data-ui="v2"] .v2-only-narrow { display: none; }

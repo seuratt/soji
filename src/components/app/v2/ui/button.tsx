@@ -12,11 +12,34 @@ import { cn } from "@/lib/utils";
  *   (`aria-describedby`) and can show as a tooltip; clicks are blocked in JS. Without a reason it is natively `disabled`.
  * - `loading` keeps the width, hides the label, shows a spinner, sets `aria-busy` and blocks clicks (no double submit).
  * - `variant="icon"` requires `aria-label` (enforced by the types).
+ * - `feedback` (motion spec M12): "success" draws a check over the label, "error" shakes the button with a danger ring.
+ *   Visual only — say the outcome in words too (toast, inline message). `onFeedbackEnd` fires when it finishes; use
+ *   `useButtonFeedback()` to get a value that clears itself.
  */
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "link" | "danger" | "icon";
 export type ButtonSize = "sm" | "md" | "lg";
 /** Forces one state for the kit and the screenshot bank. Never use in screens. */
 export type ForcedState = "hover" | "press" | "focus";
+export type ButtonFeedback = "success" | "error";
+
+/** Animation names that end a feedback run (normal and reduced-motion paths). */
+const FEEDBACK_END = new Set(["v2-btn-hold", "v2-btn-ring"]);
+
+/**
+ * Feedback state for one button: `success()` / `error()` start it, the button clears it on its own when the
+ * animation ends. Spread `bind` on the Button.
+ */
+export function useButtonFeedback() {
+  const [feedback, setFeedback] = React.useState<ButtonFeedback | null>(null);
+  const clear = React.useCallback(() => setFeedback(null), []);
+  return {
+    feedback,
+    success: React.useCallback(() => setFeedback("success"), []),
+    error: React.useCallback(() => setFeedback("error"), []),
+    clear,
+    bind: { feedback, onFeedbackEnd: clear },
+  };
+}
 
 type Base = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> & {
   size?: ButtonSize;
@@ -33,6 +56,8 @@ type Base = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> & 
   reasonPlacement?: "below" | "tooltip";
   asChild?: boolean;
   force?: ForcedState;
+  feedback?: ButtonFeedback | null;
+  onFeedbackEnd?: () => void;
 };
 type TextButtonProps = Base & { variant?: Exclude<ButtonVariant, "icon">; "aria-label"?: string };
 type IconButtonProps = Base & { variant: "icon"; "aria-label": string };
@@ -43,7 +68,7 @@ export function buttonClasses({ variant = "primary", size = "md", block = false 
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = "primary", size = "md", block, loading, loadingLabel, disabled, disabledReason, reasonPlacement = "below", asChild, force, className, onClick, children, type, ...rest },
+  { variant = "primary", size = "md", block, loading, loadingLabel, disabled, disabledReason, reasonPlacement = "below", asChild, force, feedback, onFeedbackEnd, className, onClick, onAnimationEnd, children, type, ...rest },
   ref,
 ) {
   const reasonId = React.useId();
@@ -60,6 +85,12 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
     }
   };
 
+  const handleAnimationEnd = (e: React.AnimationEvent<HTMLButtonElement>) => {
+    onAnimationEnd?.(e);
+    if (feedback && FEEDBACK_END.has(e.animationName)) onFeedbackEnd?.();
+  };
+  const showCheck = feedback === "success" && !loading && !asChild;
+
   const describedBy = [rest["aria-describedby"], soft ? reasonId : null].filter(Boolean).join(" ") || undefined;
 
   const button = (
@@ -70,6 +101,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       data-slot="v2-button"
       data-variant={variant}
       data-force={force}
+      data-feedback={feedback && !loading ? feedback : undefined}
       data-loading={loading ? "" : undefined}
       data-loading-label={labelled ? "" : undefined}
       aria-busy={loading || undefined}
@@ -80,14 +112,28 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       aria-describedby={describedBy}
       onClickCapture={blockWhenOff}
       onClick={onClick}
+      onAnimationEnd={handleAnimationEnd}
     >
-      {labelled ? (
-        <>
-          <span className="v2-btn-spinner" aria-hidden="true" />
-          <span>{loadingLabel}</span>
-        </>
-      ) : (
+      {asChild ? (
         children
+      ) : (
+        <>
+          {labelled ? (
+            <>
+              <span className="v2-btn-spinner" aria-hidden="true" />
+              <span>{loadingLabel}</span>
+            </>
+          ) : (
+            children
+          )}
+          {showCheck ? (
+            <span className="v2-btn-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </span>
+          ) : null}
+        </>
       )}
     </Comp>
   );

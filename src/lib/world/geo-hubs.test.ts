@@ -201,7 +201,7 @@ describe("hub page helpers (UX QA 2026-12-05)", () => {
     expect(modeList("pt", ["onsite", "remote"])).toBe("remoto e presencial");
     expect(modeList("fr", ["remote", "hybrid", "onsite"])).toBe("à distance, en hybride ou sur site");
     expect(modeList("de", [])).toBe("");
-    expect(geoHubCopy("pt").countryAnswer("12", "PT", null, modeList("pt", ["onsite"]))).toContain("Presencial; cada vaga leva");
+    expect(geoHubCopy("pt").countryAnswer("12", "PT", null, modeList("pt", ["onsite"]))).toContain("Em regime presencial; cada vaga leva");
     expect(geoHubCopy("pt").countryAnswer("12", "PT", null, modeList("pt", ["onsite"]))).not.toContain("híbrido");
     expect(geoHubCopy("en").countryAnswer("12", "PT", null, "")).toContain(". Each role links");
     expect(geoHubCopy("en").countryMeta("12", "PT", modeList("en", ["remote", "hybrid", "onsite"]))).toContain(": remote, hybrid and on-site roles from");

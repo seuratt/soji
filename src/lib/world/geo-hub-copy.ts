@@ -67,9 +67,9 @@ const pt: GeoCopy = {
   cities: "Cidades",
   countryTitle: (code) => `Vagas ${inCountry(code, "pt")}`,
   cityTitle: (city) => `Vagas em ${city}`,
-  countryAnswer: (n, code, date, modes) => `${n} vagas abertas ${inCountry(code, "pt")} de sites de carreira das empresas e portais públicos de emprego${date ? `, verificadas a ${date}` : ""}. ${modes ? `${cap(modes)}; cada` : "Cada"} vaga leva à página do próprio empregador.`,
+  countryAnswer: (n, code, date, modes) => `${n} vagas abertas ${inCountry(code, "pt")} de sites de carreira das empresas e portais públicos de emprego${date ? `, verificadas a ${date}` : ""}. ${modes ? `Em regime ${modes}; cada` : "Cada"} vaga leva à página do próprio empregador.`,
   cityAnswer: (n, city, country, date) => `${n} vagas abertas em ${city}, ${country}, de sites de carreira das empresas e portais públicos de emprego${date ? `, verificadas a ${date}` : ""}. Cada vaga leva à página do próprio empregador.`,
-  countryMeta: (n, code, modes) => `${n} vagas abertas ${inCountry(code, "pt")}: ${modes ? `${modes}, dos` : "vagas dos"} sites de carreira das empresas, atualizadas todos os dias.`,
+  countryMeta: (n, code, modes) => `${n} vagas abertas ${inCountry(code, "pt")}: ${modes ? `em regime ${modes}, dos` : "vagas dos"} sites de carreira das empresas, atualizadas todos os dias.`,
   cityMeta: (n, city) => `${n} vagas abertas em ${city}: ofertas dos sites de carreira das empresas e portais de emprego, atualizadas todos os dias.`,
   newest: "Vagas mais recentes",
   seeAll: (n) => `Ver as ${n} vagas`,
@@ -92,9 +92,9 @@ const es: GeoCopy = {
   cities: "Ciudades",
   countryTitle: (code) => `Empleos ${inCountry(code, "es")}`,
   cityTitle: (city) => `Empleos en ${city}`,
-  countryAnswer: (n, code, date, modes) => `${n} ofertas abiertas ${inCountry(code, "es")} de webs de empleo de las empresas y portales públicos${date ? `, revisadas el ${date}` : ""}. ${modes ? `${cap(modes)}; cada` : "Cada"} oferta enlaza a la página del propio empleador.`,
+  countryAnswer: (n, code, date, modes) => `${n} ofertas abiertas ${inCountry(code, "es")} de webs de empleo de las empresas y portales públicos${date ? `, revisadas el ${date}` : ""}. ${modes ? `En modalidad ${modes}; cada` : "Cada"} oferta enlaza a la página del propio empleador.`,
   cityAnswer: (n, city, country, date) => `${n} ofertas abiertas en ${city}, ${country}, de webs de empleo de las empresas y portales públicos${date ? `, revisadas el ${date}` : ""}. Cada oferta enlaza a la página del propio empleador.`,
-  countryMeta: (n, code, modes) => `${n} ofertas de empleo ${inCountry(code, "es")}: ${modes ? `${modes}, de` : "puestos de"} las webs de empleo de las empresas, actualizadas cada día.`,
+  countryMeta: (n, code, modes) => `${n} ofertas de empleo ${inCountry(code, "es")}: ${modes ? `en modalidad ${modes}, de` : "puestos de"} las webs de empleo de las empresas, actualizadas cada día.`,
   cityMeta: (n, city) => `${n} ofertas de empleo en ${city}: puestos de las webs de empleo de las empresas y portales, actualizados cada día.`,
   newest: "Ofertas más recientes",
   seeAll: (n) => `Ver las ${n} ofertas`,
@@ -213,11 +213,14 @@ const hi: GeoCopy = {
 
 const COPY: Record<string, GeoCopy> = { en, pt, es, fr, de, it, hi };
 
-/** Work-mode words per locale, as the hub copy wrote them before (QA B round 3: name only the modes the hub lists). */
+/**
+ * Work-mode words per locale, as the hub copy wrote them before (QA B round 3: name only the modes the hub lists). pt/es
+ * follow "em regime" / "en modalidad" in the copy, so they agree whatever the count (es feminine for "modalidad").
+ */
 const MODE_WORDS: Record<string, Record<"remote" | "hybrid" | "onsite", string>> = {
   en: { remote: "remote", hybrid: "hybrid", onsite: "on-site" },
   pt: { remote: "remoto", hybrid: "híbrido", onsite: "presencial" },
-  es: { remote: "remoto", hybrid: "híbrido", onsite: "presencial" },
+  es: { remote: "remota", hybrid: "híbrida", onsite: "presencial" },
   fr: { remote: "à distance", hybrid: "en hybride", onsite: "sur site" },
   de: { remote: "remote", hybrid: "hybrid", onsite: "vor Ort" },
   it: { remote: "da remoto", hybrid: "in modalità ibrida", onsite: "in sede" },

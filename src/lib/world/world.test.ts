@@ -105,7 +105,12 @@ describe("Worldwide names (plan §2.1, SEO-04)", () => {
     expect(worldNavLabel("pt")).toBe("Vagas internacionais");
     expect(worldNavLabel("es")).toBe("Trabajos en el extranjero");
     expect(worldNavLabel("en")).toBe("Worldwide jobs");
-    expect(worldNavLabel("fr")).toBe("Worldwide jobs");
+    // Pedro 2026-12-05: fr/de/it/hi name the section in their own language, like the hubs' breadcrumbs.
+    expect(worldNavLabel("fr")).toBe("Emplois dans le monde");
+    expect(worldNavLabel("de")).toBe("Jobs weltweit");
+    expect(worldNavLabel("it")).toBe("Lavoro nel mondo");
+    expect(worldNavLabel("hi")).toBe("दुनिया भर की नौकरियाँ");
+    for (const l of ["fr", "de", "it", "hi"]) expect(worldCopy(l).badge).toBe(worldNavLabel(l));
     for (const l of ["en", "pt", "es"]) expect(JSON.stringify(worldCopy(l))).not.toMatch(/pelo mundo/i);
   });
   it("the visible intro and meta name visa sponsorship now that the visa filter exists (SEO-22)", () => {

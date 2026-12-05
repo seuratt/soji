@@ -63,8 +63,8 @@ export function useProApplyGate(gate: ProApplyGate | null) {
           go();
         }}
         onMatch={() => {
-          // "See your match first": close without going on to the application, and open the card on this page.
-          track("pro_popup_match", { job: open.job.ref.slice(0, 80) });
+          // "See your match first": close without going on to the application, and open the card on this page
+          // (counted as match_popup_click by PopupMatch).
           setOpen(null);
           openMatchCard();
         }}

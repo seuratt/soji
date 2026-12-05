@@ -1,6 +1,7 @@
 import { CITIES, type City } from "@/lib/tech-jobs/cities";
 import { hiddenCountry } from "@/lib/geo/guard";
 import { visaCountryFromSlug, visaCountrySlug } from "./visa-copy";
+import { WORLD_LIST_INDEXED } from "./copy";
 
 /**
  * Worldwide country and city hubs (AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05 §6, ANALISE_SEO_MENUS_PAIS_CIDADE_2026-12-05).
@@ -34,6 +35,8 @@ export type CountryCount = { code: string; n: number };
 export type WorldCitySummary = { n: number; ids: string[] };
 
 export const geoHubIndexable = (n: number) => n >= GEO_HUB_MIN_ROLES;
+/** Languages the hubs and A–Z pages are indexed in (Pedro 2026-12-05: like the Worldwide list); the others are noindex, out of hreflang and sitemaps. */
+export const GEO_HUB_INDEXED: string[] = [...WORLD_LIST_INDEXED];
 
 /** Country hubs that exist: a real code with roles, not hidden by the guard (VA, NC… until the backfill). */
 export function hubCountries(counts: CountryCount[], env: NodeJS.ProcessEnv = process.env): CountryCount[] {

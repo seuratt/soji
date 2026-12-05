@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
-import { LIVE_LOCALES } from "@/i18n/config";
 import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { cityName } from "@/lib/tech-jobs/cities";
 import { worldEnabled } from "@/lib/world/db";
@@ -11,7 +10,7 @@ import { WORLD_LIST } from "@/lib/world/copy";
 import { countryName } from "@/lib/world/visa-copy";
 import { geoHubCopy } from "@/lib/world/geo-hub-copy";
 import { getWorldGeoHubsOn, snapshotCityCounts } from "@/lib/world/geo-hubs";
-import { azGroups, CITIES_INDEX, COUNTRIES_INDEX, hubCities, worldCityHubPath } from "@/lib/world/geo-hub-paths";
+import { GEO_HUB_INDEXED, azGroups, CITIES_INDEX, COUNTRIES_INDEX, hubCities, worldCityHubPath } from "@/lib/world/geo-hub-paths";
 
 export const revalidate = 600;
 
@@ -33,7 +32,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return {
     title: g.citiesTitle,
     description: g.citiesIntro,
-    alternates: { canonical: localizedPath(locale, path), languages: Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]) },
+    // Indexed in EN/PT/ES only, like the Worldwide list (Pedro 2026-12-05).
+    robots: GEO_HUB_INDEXED.includes(locale) ? undefined : { index: false, follow: true },
+    alternates: { canonical: localizedPath(locale, path), languages: !GEO_HUB_INDEXED.includes(locale) ? undefined : Object.fromEntries([...GEO_HUB_INDEXED.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]) },
     openGraph: { title: g.citiesTitle, description: g.citiesIntro, url: localizedUrl(locale, path) },
   };
 }

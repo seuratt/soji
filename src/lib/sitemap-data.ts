@@ -27,7 +27,7 @@ import { hubIndexable } from "@/lib/hub-intro";
 import { worldLastChecked, worldVisaCountries } from "@/lib/world/queries";
 import { visaHubPath } from "@/lib/world/visa-copy";
 import { getWorldGeoHubsOn, snapshotCityCounts, snapshotCountryCounts } from "@/lib/world/geo-hubs";
-import { CITIES_INDEX, COUNTRIES_INDEX, sitemapHubs } from "@/lib/world/geo-hub-paths";
+import { CITIES_INDEX, COUNTRIES_INDEX, GEO_HUB_INDEXED, sitemapHubs } from "@/lib/world/geo-hub-paths";
 import { CITY_MIN_ROLES, cityCounts, cityHubPath } from "@/lib/tech-jobs/cities";
 import { PAY_COUNTRIES, payByCountry } from "@/lib/pay-index";
 import { APPLY_COUNTRIES, canApplyData, canApplyPath } from "@/lib/can-i-apply";
@@ -234,7 +234,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
 }
 
 
-/** Sitemap entries of the Worldwide country/city hubs in every live locale (geo-hub-paths.ts sitemapHubs). */
+/** Sitemap entries of the Worldwide country/city hubs in EN/PT/ES (GEO_HUB_INDEXED; geo-hub-paths.ts sitemapHubs). */
 export function geoHubEntries(counts: Parameters<typeof sitemapHubs>[0], cities: Parameters<typeof sitemapHubs>[1], env: NodeJS.ProcessEnv = process.env): MetadataRoute.Sitemap {
   const hubs = sitemapHubs(counts, cities, env);
   const paths = [...hubs.countries, ...hubs.cities];
@@ -243,8 +243,8 @@ export function geoHubEntries(counts: Parameters<typeof sitemapHubs>[0], cities:
   const out: MetadataRoute.Sitemap = [];
   for (const p of paths) {
     const path = p.slice(1);
-    const langs = Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
-    for (const l of LIVE_LOCALES) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
+    const langs = Object.fromEntries([...GEO_HUB_INDEXED.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
+    for (const l of GEO_HUB_INDEXED) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
   }
   return out;
 }

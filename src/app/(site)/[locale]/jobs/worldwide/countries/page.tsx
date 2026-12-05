@@ -3,14 +3,13 @@ import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
-import { LIVE_LOCALES } from "@/i18n/config";
 import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { worldEnabled } from "@/lib/world/db";
 import { WORLD_LIST } from "@/lib/world/copy";
 import { countryName } from "@/lib/world/visa-copy";
 import { geoHubCopy } from "@/lib/world/geo-hub-copy";
 import { getWorldGeoHubsOn, snapshotCountryCounts } from "@/lib/world/geo-hubs";
-import { azGroups, COUNTRIES_INDEX, CITIES_INDEX, countryHubPath } from "@/lib/world/geo-hub-paths";
+import { GEO_HUB_INDEXED, azGroups, COUNTRIES_INDEX, CITIES_INDEX, countryHubPath } from "@/lib/world/geo-hub-paths";
 
 export const revalidate = 600;
 
@@ -32,7 +31,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return {
     title: g.countriesTitle,
     description: g.countriesIntro,
-    alternates: { canonical: localizedPath(locale, path), languages: Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]) },
+    // Indexed in EN/PT/ES only, like the Worldwide list (Pedro 2026-12-05).
+    robots: GEO_HUB_INDEXED.includes(locale) ? undefined : { index: false, follow: true },
+    alternates: { canonical: localizedPath(locale, path), languages: !GEO_HUB_INDEXED.includes(locale) ? undefined : Object.fromEntries([...GEO_HUB_INDEXED.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]) },
     openGraph: { title: g.countriesTitle, description: g.countriesIntro, url: localizedUrl(locale, path) },
   };
 }

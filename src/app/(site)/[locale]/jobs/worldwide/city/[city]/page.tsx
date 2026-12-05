@@ -4,7 +4,6 @@ import { setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { JobCard } from "@/components/job-card";
 import { Link } from "@/i18n/navigation";
-import { LIVE_LOCALES } from "@/i18n/config";
 import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
 import { cityHubPath, cityName } from "@/lib/tech-jobs/cities";
@@ -15,7 +14,7 @@ import { formatWorldSalary } from "@/lib/world/filter-copy";
 import { countryName } from "@/lib/world/visa-copy";
 import { geoHubCopy } from "@/lib/world/geo-hub-copy";
 import { getWorldGeoHubsOn, snapshotCountryCounts, worldCityHub } from "@/lib/world/geo-hubs";
-import { CITIES_INDEX, countryHubPath, geoHubIndexable, worldCityHubPath } from "@/lib/world/geo-hub-paths";
+import { CITIES_INDEX, countryHubPath, geoHubIndexable, GEO_HUB_INDEXED, worldCityHubPath } from "@/lib/world/geo-hub-paths";
 
 // Built on first request, then kept 10 minutes (ISR).
 export const revalidate = 600;
@@ -48,7 +47,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const title = g.cityTitle(name);
   const meta = g.cityMeta(fmt(hub.n, locale), name);
   const path = worldCityHubPath(hub.city.slug).slice(1);
-  const index = (LIVE_LOCALES as readonly string[]).includes(locale) && geoHubIndexable(hub.n);
+  const index = GEO_HUB_INDEXED.includes(locale) && geoHubIndexable(hub.n);
   return {
     title,
     description: meta,
@@ -56,7 +55,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     alternates: {
       // Self-canonical; the Tech & Startups city hub (startup boards only) is a different page and links here.
       canonical: localizedPath(locale, path),
-      languages: !index ? undefined : Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
+      languages: !index ? undefined : Object.fromEntries([...GEO_HUB_INDEXED.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
     },
     openGraph: { title, description: meta, url: localizedUrl(locale, path) },
   };

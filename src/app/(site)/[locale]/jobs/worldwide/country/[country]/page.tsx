@@ -4,7 +4,6 @@ import { setRequestLocale } from "next-intl/server";
 import { Container } from "@/components/container";
 import { JobCard } from "@/components/job-card";
 import { Link } from "@/i18n/navigation";
-import { LIVE_LOCALES } from "@/i18n/config";
 import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { formatDate } from "@/lib/utils";
 import { CITIES, cityName } from "@/lib/tech-jobs/cities";
@@ -16,7 +15,7 @@ import { countryName, visaHubPath } from "@/lib/world/visa-copy";
 import { worldVisaCountries } from "@/lib/world/queries";
 import { geoHubCopy } from "@/lib/world/geo-hub-copy";
 import { countryHub, getWorldGeoHubsOn, snapshotCityCounts } from "@/lib/world/geo-hubs";
-import { COUNTRIES_INDEX, countryFromHubSlug, countryHubPath, geoHubIndexable, worldCityHubPath } from "@/lib/world/geo-hub-paths";
+import { COUNTRIES_INDEX, countryFromHubSlug, countryHubPath, geoHubIndexable, GEO_HUB_INDEXED, worldCityHubPath } from "@/lib/world/geo-hub-paths";
 
 // Built on first request, then kept 10 minutes (ISR).
 export const revalidate = 600;
@@ -50,8 +49,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const title = g.countryTitle(data.code, countryName(data.code, locale));
   const meta = g.countryMeta(fmt(data.hub.n, locale), data.code);
   const path = countryHubPath(data.code).slice(1);
-  // Indexed in every live locale (fully translated, like the visa and city hubs) once it has GEO_HUB_MIN_ROLES roles.
-  const index = (LIVE_LOCALES as readonly string[]).includes(locale) && geoHubIndexable(data.hub.n);
+  // Indexed in EN/PT/ES only, like the Worldwide list (Pedro 2026-12-05), once it has GEO_HUB_MIN_ROLES roles.
+  const index = GEO_HUB_INDEXED.includes(locale) && geoHubIndexable(data.hub.n);
   return {
     title,
     description: meta,
@@ -59,7 +58,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     alternates: {
       // Self-canonical: not the ?country= list filter, not /jobs/country/{country} (AI-training projects, another intent).
       canonical: localizedPath(locale, path),
-      languages: !index ? undefined : Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
+      languages: !index ? undefined : Object.fromEntries([...GEO_HUB_INDEXED.map((l) => [l, localizedPath(l, path)]), ["x-default", localizedPath("en", path)]]),
     },
     openGraph: { title, description: meta, url: localizedUrl(locale, path) },
   };

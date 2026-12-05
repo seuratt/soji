@@ -522,12 +522,12 @@
   "title": "Voulez-vous que SOJI prépare cette candidature ?",
   "body": "Pour « {job} », SOJI adapte votre CV et rédige le message de présentation, uniquement avec ce que dit votre CV. Vous relisez et vous envoyez.",
   "points": [
-   "CV et message préparés pour chaque offre choisie · 10 par semaine",
+   "Pro : CV et message pour jusqu’à 10 offres par semaine",
    "Les 10 offres qui vous correspondent le mieux, chaque lundi",
    "Candidatures, rappels et revenus au même endroit"
   ],
   "perDay": "≈ {price} par jour",
-  "terms": "7 jours gratuits, puis {month}/mois. Résiliable à tout moment.",
+  "terms": "Semaine gratuite : 1 CV adapté inclus. Puis {month}/mois. Résiliable à tout moment.",
   "primary": "Préparer cette candidature",
   "seatNote": "L’abonnement ouvre bientôt. Réservez dès maintenant votre place de fondateur et cette offre : nous vous écrirons quand vous pourrez commencer.",
   "continue": "Continuer vers la candidature",

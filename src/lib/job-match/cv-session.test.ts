@@ -36,3 +36,26 @@ describe("session CV", () => {
     expect(loadSessionCv(null)).toBe("");
   });
 });
+
+describe("jobs checked in this tab", () => {
+  it("remembers job references only, and answers per job", async () => {
+    const { markJobMatched, wasJobMatched, MATCHED_JOBS_KEY } = await import("./client-store");
+    const s = mem();
+    expect(wasJobMatched("ai:a", s)).toBe(false);
+    markJobMatched("ai:a", s);
+    markJobMatched("ai:a", s);
+    expect(wasJobMatched("ai:a", s)).toBe(true);
+    expect(wasJobMatched("ai:b", s)).toBe(false);
+    expect(JSON.parse(s.m.get(MATCHED_JOBS_KEY)!)).toEqual(["ai:a"]);
+    expect(wasJobMatched("ai:a", null)).toBe(false);
+  });
+  it("picked country: only real country codes", async () => {
+    const { setPickedCountry, getPickedCountry } = await import("./client-store");
+    setPickedCountry("PT");
+    expect(getPickedCountry()).toBe("PT");
+    setPickedCountry("WW");
+    expect(getPickedCountry()).toBe("");
+    setPickedCountry("");
+    expect(getPickedCountry()).toBe("");
+  });
+});

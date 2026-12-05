@@ -9,8 +9,8 @@ import { fill, type ProCopy } from "@/lib/pro/copy";
 import { track } from "@/lib/track";
 import { applyRegisterHref, dailyCents, eurFromCents, hideProGateToday, skipProGate } from "@/lib/pro/gate-storage";
 import type { MatchPopupProps } from "@/lib/job-match/props";
-import { fillMatch, moreLine } from "@/lib/job-match/fill";
-import { MATCH_CARD_ID, getMatchResult, openMatchCard, sendMatchEvent, subscribeMatch } from "@/lib/job-match/client-store";
+import { fillMatch, isLowMatch, moreLine, verdictOf } from "@/lib/job-match/fill";
+import { MATCH_CARD_ID, getMatchResult, openMatchCard, sendMatchEvent, subscribeMatch, wasJobMatched } from "@/lib/job-match/client-store";
 
 /**
  * SOJI Pro popup on every "Apply" click (spec POPUP_PRO_CANDIDATAR_2026-11-26; Pedro: everyone, no A/B test). It never blocks the
@@ -37,6 +37,9 @@ export function useProApplyGate(gate: ProApplyGate | null) {
   const intercept = useCallback(
     (e: MouseEvent, job: ApplyJob, go: () => void) => {
       if (!gate || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || skipProGate(gate.mode)) return false;
+      // Checked with the match card in this visit (switch job_match_card): the visitor has seen the Pro line already, so
+      // Apply goes straight to the listing (Pedro, 2026-12-05). The click is still counted as before.
+      if (gate.match && wasJobMatched(job.ref)) return false;
       e.preventDefault();
       try {
         window.sessionStorage.setItem(POPUP_SESSION_KEY, "1");
@@ -94,7 +97,7 @@ function ProApplyDialog({ gate, job, onContinue, onMatch }: { gate: ProApplyGate
 
       {step === "offer" ? (
         <>
-          <ul className="mt-4 grid gap-1.5 text-sm text-text/85">
+          <ul className={`${gate.match ? "mt-3" : "mt-4"} grid gap-1.5 text-sm text-text/85`}>
             {c.points.map((p) => (
               <li key={p} className="flex items-start gap-2">
                 <Check className="mt-0.5 size-4 shrink-0 text-accent-strong" aria-hidden />
@@ -102,7 +105,7 @@ function ProApplyDialog({ gate, job, onContinue, onMatch }: { gate: ProApplyGate
               </li>
             ))}
           </ul>
-          <div className="mt-5">
+          <div className={gate.match ? "mt-3" : "mt-5"}>
             <p className="text-lg font-semibold text-text tabular-nums">{fill(c.perDay, { price: eurFromCents(dailyCents(gate.monthCents), gate.locale, 2) })}</p>
             <p className="mt-0.5 text-sm text-text/80">{fill(c.terms, { month: eurFromCents(gate.monthCents, gate.locale, 0) })}</p>
           </div>
@@ -112,7 +115,7 @@ function ProApplyDialog({ gate, job, onContinue, onMatch }: { gate: ProApplyGate
               href={applyRegisterHref(gate.locale, job.ref)}
               data-primary
               onClick={() => track("pro_popup_primary", { job: ref, mode: "open" })}
-              className="mt-5 block w-full rounded-full bg-accent-button px-5 py-3.5 text-center text-base font-semibold text-white transition-colors hover:opacity-90"
+              className={`${gate.match ? "mt-4" : "mt-5"} block w-full rounded-full bg-accent-button px-5 py-3.5 text-center text-base font-semibold text-white transition-colors hover:opacity-90`}
             >
               {c.primary}
             </a>
@@ -124,7 +127,7 @@ function ProApplyDialog({ gate, job, onContinue, onMatch }: { gate: ProApplyGate
                 track("pro_popup_primary", { job: ref, mode: "seat" });
                 setStep("seat");
               }}
-              className="mt-5 w-full rounded-full bg-accent-button px-5 py-3.5 text-base font-semibold text-white transition-colors hover:opacity-90"
+              className={`${gate.match ? "mt-4" : "mt-5"} w-full rounded-full bg-accent-button px-5 py-3.5 text-base font-semibold text-white transition-colors hover:opacity-90`}
             >
               {c.primary}
             </button>
@@ -183,9 +186,12 @@ function PopupMatch({ match, jobRef, locale, onOpen }: { match: MatchPopupProps;
   const [hasCard] = useState(() => typeof document !== "undefined" && !!document.getElementById(MATCH_CARD_ID));
   if (result) {
     return (
-      <div className="mt-4 rounded-xl border border-accent/40 bg-accent-soft/40 p-3">
-        <p className="text-sm font-semibold text-text tabular-nums">{fillMatch(match.copy.popup.result, { percent: result.percent })}</p>
-        <p className="mt-1 text-sm leading-relaxed text-text/85">{moreLine(match.copy, result.more, result.blocked, locale)}</p>
+      // Compact, so the popup's buttons stay above the fold on a 667px-tall phone.
+      <div className="mt-3 rounded-xl border border-accent/40 bg-accent-soft/40 px-3 py-2">
+        <p className="text-sm font-semibold text-text tabular-nums">
+          {fillMatch(match.copy.popup.result, { percent: result.percent })} · {match.copy.verdict[verdictOf(result.percent)]}
+        </p>
+        <p className="mt-0.5 text-xs leading-snug text-text/85">{moreLine(match.copy, result.more, isLowMatch(result.percent), locale)}</p>
       </div>
     );
   }
@@ -197,7 +203,8 @@ function PopupMatch({ match, jobRef, locale, onOpen }: { match: MatchPopupProps;
         sendMatchEvent("match_popup_click", locale, { job: jobRef.slice(0, 80) });
         onOpen();
       }}
-      className="mt-4 w-full rounded-xl border border-accent/50 bg-accent-soft/40 px-4 py-2.5 text-left text-sm font-medium text-text transition-colors hover:bg-accent-soft"
+      // A compact link, not a box: with it the popup must still fit on a 667px-tall phone.
+      className="mt-2 flex min-h-9 w-full items-center text-left text-[13px] leading-snug font-medium text-accent-strong underline underline-offset-2 hover:text-text"
     >
       {match.copy.popup.entry} →
     </button>

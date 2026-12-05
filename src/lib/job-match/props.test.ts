@@ -8,6 +8,7 @@ import { JobMatchCard } from "@/components/job-match/match-card";
 
 // The founder-seat form needs the next-intl client router; the closed card never shows it.
 vi.mock("@/components/pro/pro-parts", () => ({ WaitlistForm: () => null }));
+vi.mock("@/components/track-link", () => ({ TrackLink: () => null }));
 
 const where = { section: "world" as const, slug: "acme-analyst-lisbon", locale: "pt", jobRef: "world-acme-analyst-lisbon" };
 
@@ -29,7 +30,10 @@ describe("switch job_match_card", () => {
     expect(html).toContain('id="job-match"');
     expect(html).toContain("A tua compatibilidade com esta vaga");
     expect(html).not.toContain("<form");
-    expect(Object.keys(matchPopupProps(true, "pt")!.copy).sort()).toEqual(["more", "popup"]);
+    // Outline open button: the page's Apply stays the only solid button.
+    expect(html).toMatch(/<button[^>]*border-2[^>]*>Ver a minha compatibilidade</);
+    expect(html).not.toMatch(/<button[^>]*bg-accent-button[^>]*>Ver a minha compatibilidade</);
+    expect(Object.keys(matchPopupProps(true, "pt")!.copy).sort()).toEqual(["more", "popup", "verdict"]);
   });
 });
 

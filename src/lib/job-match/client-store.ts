@@ -25,6 +25,57 @@ export function subscribeMatch(cb: () => void) {
   };
 }
 
+/**
+ * Jobs checked in this visit (sessionStorage, job references only, never the CV): the next Apply click for such a job goes
+ * straight to the listing without the SOJI Pro popup (Pedro, 2026-12-05). Gone when the tab closes.
+ */
+export const MATCHED_JOBS_KEY = "soji-match-jobs";
+type Store = Pick<Storage, "getItem" | "setItem">;
+const tabStore = (): Store | null => {
+  try {
+    return typeof window === "undefined" ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
+function matchedJobs(store: Store | null): string[] {
+  try {
+    const v = JSON.parse(store?.getItem(MATCHED_JOBS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+export function markJobMatched(jobRef: string, store: Store | null = tabStore()) {
+  if (!store || !jobRef) return;
+  const list = matchedJobs(store).filter((x) => x !== jobRef);
+  list.push(jobRef);
+  try {
+    store.setItem(MATCHED_JOBS_KEY, JSON.stringify(list.slice(-50)));
+  } catch {
+    /* storage blocked: the popup shows as before */
+  }
+}
+export const wasJobMatched = (jobRef: string, store: Store | null = tabStore()) => !!jobRef && matchedJobs(store).includes(jobRef);
+
+/**
+ * The country the visitor picked in the card on this page (memory only). The "Can I apply?" block answers for the host's geo
+ * country; once the visitor picks another one in the card, that block steps aside so the page never shows two countries.
+ */
+let picked = "";
+const pickListeners = new Set<() => void>();
+export function setPickedCountry(code: string) {
+  picked = /^[A-Z]{2}$/.test(code) && code !== "WW" ? code : "";
+  for (const l of pickListeners) l();
+}
+export const getPickedCountry = () => picked;
+export function subscribePickedCountry(cb: () => void) {
+  pickListeners.add(cb);
+  return () => {
+    pickListeners.delete(cb);
+  };
+}
+
 export const OPEN_CARD_EVENT = "soji:job-match-open";
 export const MATCH_CARD_ID = "job-match";
 

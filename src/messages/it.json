@@ -11,7 +11,13 @@
     "calcShort": "Calcolatore",
     "cvReview": "CV Review",
     "proButton": "SOJI Pro · Fondatori",
-    "allTools": "Tutti gli strumenti"
+    "allTools": "Tutti gli strumenti",
+    "worldAllJobs": "Tutte le offerte",
+    "worldCountries": "Paesi",
+    "worldCities": "Città",
+    "worldAllCountries": "Vedi tutti i paesi",
+    "worldAllCities": "Vedi tutte le città",
+    "worldYourCountry": "Il tuo paese"
   },
   "footer": {
     "tagline": "Lavori da remoto e incarichi freelance per esperti, in un unico posto.",

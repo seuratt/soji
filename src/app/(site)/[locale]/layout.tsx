@@ -21,6 +21,7 @@ import { getAcademySettings } from "@/lib/academy/settings";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { worldEnabled } from "@/lib/world/db";
 import { worldNavLabel } from "@/lib/world/copy";
+import { worldNavData } from "@/lib/world/geo-hubs";
 import { socialImages } from "@/lib/seo";
 import "../../globals.css";
 
@@ -99,6 +100,11 @@ export default async function LocaleLayout({
   // The Academy gets a menu link only once it is open to the public (an admin reaches it by URL while it is off).
   const academyOpen = (await getAcademySettings()).enabled;
   const techOpen = (await getTechSettings()).publicOn;
+  // Header "Worldwide" dropdown (switch world_geo_hubs): lists from the snapshots, cached in memory, never a query per request.
+  const tn = await getTranslations({ locale, namespace: "nav" });
+  const worldMenu = worldEnabled()
+    ? await worldNavData(locale, { countries: tn("worldCountries"), cities: tn("worldCities"), allCountries: tn("worldAllCountries"), allCities: tn("worldAllCities"), yourCountry: tn("worldYourCountry") }, tn("worldAllJobs")).catch(() => undefined)
+    : undefined;
 
   return (
     <html
@@ -127,7 +133,7 @@ export default async function LocaleLayout({
           <div className="relative z-10 flex min-h-full flex-1 flex-col">
             <SiteChrome>
               <Announcements locale={locale} />
-              <SiteHeader techLabel={techOpen ? "Tech & Startups" : undefined} worldLabel={worldEnabled() ? worldNavLabel(locale) : undefined} />
+              <SiteHeader techLabel={techOpen ? "Tech & Startups" : undefined} worldLabel={worldEnabled() ? worldNavLabel(locale) : undefined} worldMenu={worldMenu} />
             </SiteChrome>
             <main className="flex-1">{children}</main>
             <SiteChrome>

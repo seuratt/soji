@@ -8,6 +8,8 @@ import { Link } from "@/i18n/navigation";
 import { Container } from "./container";
 import { LanguageSwitcher } from "./language-switcher";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
+import { WorldNavAccordion, WorldNavMenu } from "./world-nav-menu";
+import type { WorldNavData } from "@/lib/world/geo-hub-nav";
 
 const linkCls = "whitespace-nowrap text-sm font-medium text-text-muted hover:text-text";
 
@@ -47,7 +49,7 @@ function ToolsMenu({ label, items }: { label: string; items: { href: string; lab
  * the App); CV Review sits in the Free tools dropdown.
  * Saved roles are a heart with a counter next to the language switcher (an account will be required at the App launch).
  */
-export function SiteHeader({ techLabel, worldLabel }: { techLabel?: string; worldLabel?: string }) {
+export function SiteHeader({ techLabel, worldLabel, worldMenu }: { techLabel?: string; worldLabel?: string; worldMenu?: WorldNavData }) {
   const t = useTranslations("nav");
   const ts = useTranslations("saved");
   const { saved } = useSavedJobs();
@@ -86,7 +88,8 @@ export function SiteHeader({ techLabel, worldLabel }: { techLabel?: string; worl
             <span aria-hidden className="size-1.5 rounded-full bg-accent-strong" />
             {t("aiJobs")}
           </Link>
-          {worldLabel && <Link href="/jobs/worldwide" className={linkCls}>{worldLabel}</Link>}
+          {/* `worldMenu` only while the world_geo_hubs switch is on (lists built from snapshots in the layout); else the plain link. */}
+          {worldLabel && (worldMenu ? <WorldNavMenu label={worldLabel} nav={worldMenu} /> : <Link href="/jobs/worldwide" className={linkCls}>{worldLabel}</Link>)}
           {techLabel && <Link href="/jobs/tech-startups" className={linkCls}>{techLabel}</Link>}
           <ToolsMenu label={t("tools")} items={tools} />
           <Link href="/blog" className={linkCls}>{t("guides")}</Link>
@@ -128,7 +131,8 @@ export function SiteHeader({ techLabel, worldLabel }: { techLabel?: string; worl
               <span aria-hidden className="size-1.5 rounded-full bg-accent-strong" />
               {t("aiJobs")}
             </Link>
-            {worldLabel && (
+            {worldLabel && worldMenu && <WorldNavAccordion label={worldLabel} nav={worldMenu} onPick={() => setOpen(false)} />}
+            {worldLabel && !worldMenu && (
               <Link href="/jobs/worldwide" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft">
                 {worldLabel}
               </Link>

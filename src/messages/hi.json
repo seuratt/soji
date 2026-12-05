@@ -11,7 +11,13 @@
     "calcShort": "कैलकुलेटर",
     "cvReview": "CV Review",
     "proButton": "SOJI Pro · संस्थापक",
-    "allTools": "सभी टूल"
+    "allTools": "सभी टूल",
+    "worldAllJobs": "सभी नौकरियां",
+    "worldCountries": "देश",
+    "worldCities": "शहर",
+    "worldAllCountries": "सभी देश देखें",
+    "worldAllCities": "सभी शहर देखें",
+    "worldYourCountry": "आपका देश"
   },
   "footer": {
     "tagline": "रिमोट जॉब और फ़्रीलांस विशेषज्ञ काम, एक ही जगह।",

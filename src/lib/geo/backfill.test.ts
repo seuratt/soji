@@ -199,3 +199,23 @@ describe("world-backfill-geo: QA B round 8 (listed misses only)", () => {
     expect(parseLocation("IL-Naperville").countries).toEqual(["US"]);
   });
 });
+
+describe("world parser: QA B round 9 (listed misses only)", () => {
+  it("a shared name written twice counts once, so a confirmed province wins", async () => {
+    const { storeCountries } = await import("@/lib/world/store");
+    expect(parseLocation("Victoria, BC - Sunrise of Victoria").countries).toEqual(["CA"]);
+    expect(storeCountries("Victoria, BC - Sunrise of Victoria", ["CA"])).toEqual(["CA"]);
+    expect(parseLocation("Melbourne, Victoria").countries).toEqual(["AU"]);
+  });
+  it("Freetown is Sierra Leone; SL as Saarland needs a German town", () => {
+    expect(parseLocation("Freetown, SL").countries).toEqual(["SL"]);
+    expect(parseLocation("Freetown, MA").countries).toEqual(["US"]);
+    expect(parseLocation("Saarbrücken, SL").countries).toEqual(["DE"]);
+    // The same code in the other locations of the line is the same country; never for a US, CA or AU state code.
+    expect(parseLocation("Freetown, Western Area, SL | Bonthe, Southern Province, SL | Moyamba, Southern Province, SL").countries).toEqual(["SL"]);
+    expect(parseLocation("Foo, CA | Toronto, ON").countries).toEqual(["US", "CA"]);
+  });
+  it("Dili is Timor-Leste", () => {
+    expect(parseLocation("Dili, TLS").countries).toEqual(["TL"]);
+  });
+});

@@ -410,6 +410,7 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
   };
 
   const seenCodes = new Set<string>();
+  const seenShared = new Set<string>();
   for (const f of found) {
     const at = f.part * 100 + f.word;
     const m = f.m;
@@ -428,6 +429,14 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
       if (m.shared && m.countries.includes("GE") && nextHit?.m.type === "region" && nextHit.m.one && nextHit.m.countries[0] !== "US" && !usAround) {
         ev.push({ country: "GE", w: 100, kind: "explicit", at });
         continue;
+      }
+      // A shared name written again ("Victoria, BC - Sunrise of Victoria") is the same place: it counts once (QA B round 9).
+      // Only when the first one is a town confirmed by the next part's state code of another country.
+      if (m.shared && seenShared.has(m.name.toLowerCase())) continue;
+      if (m.shared) {
+        const next = found.find((g) => g.part === f.part + 1 && g.word === 0);
+        const towns = cityCountries(f.words.map((w) => w.low).join(" "))?.countries ?? [];
+        if (next?.m.type === "code" && subdivisionCountries(next.m.code).some((c) => towns.includes(c) && !m.countries.includes(c))) seenShared.add(m.name.toLowerCase());
       }
       // "Ontario, CA 91761" is a town in California: a state name followed by another country's state is a town too.
       const demote = !m.shared && f.part < lastPart && laterOtherCountry(f, m.countries);
@@ -501,7 +510,9 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
     const own = ev.filter((e) => e.country === country);
     const codeW = own.filter((e) => e.fromCode).reduce((a, e) => a + e.w, 0);
     if (!codeW || (score.get(country)?.w ?? 0) - codeW >= 25) return undefined;
-    const alts = [...new Set(found.flatMap((f) => (f.m.type === "code" ? subdivisionCountries(f.m.code).filter((c) => subWeight(c, (f.m as { code: string }).code) >= 40) : [])))];
+    // The code as a country is an alternative too when it is no US, Canadian or Australian state ("Bonthe, SL" next to
+    // "Freetown, SL" is Sierra Leone, not Saarland; QA B round 9), and so is the weak state reading the segment chose.
+    const alts = [...new Set(found.flatMap((f) => (f.m.type === "code" ? [...subdivisionCountries(f.m.code).filter((c) => c === country || subWeight(c, (f.m as { code: string }).code) >= 40), ...(iso.has(f.m.code) && !subdivisionCountries(f.m.code).some((c) => c === "US" || c === "CA" || c === "AU") ? [f.m.code] : [])] : [])))];
     return alts.length > 1 && alts.includes(country) ? alts : undefined;
   };
   const explicit = [...score.entries()].filter(([, s]) => s.w >= 100).sort((a, b) => a[1].at - b[1].at || b[1].w - a[1].w);

@@ -220,7 +220,9 @@ describe("QA B round 7 (listed misses only)", () => {
   it("a written country name or ISO3 code shows a guarded small country; a bare guarded code does not", () => {
     expect(geo("George, Caue, São Tomé, STP", "ST").codes).toEqual(["ST"]);
     expect(geo("Freetown, SL, Sierra Leone", "SL").codes).toEqual(["SL"]);
-    expect(geo("Freetown, SL", "SL").codes).toEqual([]);
+    // Freetown is a known Sierra Leone town (QA B round 9, Pedro); a bare SL with no town still shows nothing.
+    expect(geo("Freetown, SL", "SL").codes).toEqual(["SL"]);
+    expect(geo("Remote, SL", "SL").codes).toEqual([]);
     expect(geo("Absa Prime Plaza (BW)", "BW").codes).toEqual([]);
   });
   it("a province code confirmed by its town keeps the stored country", () => {

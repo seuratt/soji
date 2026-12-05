@@ -176,6 +176,8 @@ const BY_COUNTRY: Record<string, string> = {
   DO: "santo domingo, santiago de los caballeros, punta cana",
   PR: "san juan pr, bayamon, carolina pr, ponce, mayaguez, guaynabo",
   MC: "monte carlo",
+  SL: "freetown, kenema, makeni",
+  TL: "dili, baucau",
   PG: "port moresby, lae",
   JM: "kingston jm, montego bay",
   TT: "port of spain",

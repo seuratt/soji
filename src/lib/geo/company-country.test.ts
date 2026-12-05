@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { boardCountry, boardCountryCache, boardMajority, companyCountryOf, countryOfDomain } from "./company-country";
+import { boardCountry, boardCountryCache, boardMajority, boardRowCountry, companyCountryOf, countryOfDomain } from "./company-country";
 
 describe("employer country for remote JobPosting (Pedro 2026-12-05)", () => {
   it("reads the source", () => {
@@ -29,6 +29,15 @@ describe("employer country for remote JobPosting (Pedro 2026-12-05)", () => {
     expect(await boardCountry({ $queryRawUnsafe: q } as never, "stapply")).toBeNull();
     expect(q).toHaveBeenCalledTimes(1);
   });
+  it("counts each row as the role page reads it and never returns a guarded code (QA B round 3: VA 9 / US 1)", async () => {
+    const va = Array.from({ length: 9 }, () => ({ country: "VA", location: "Reston, VA", workMode: "onsite" }));
+    const q = vi.fn(async () => [...va, { country: "US", location: "Austin, TX", workMode: "onsite" }]);
+    expect(await boardCountry({ $queryRawUnsafe: q } as never, "guidepoint")).toBe("US");
+    const vatican = vi.fn(async () => Array.from({ length: 6 }, () => ({ country: "VA", location: "", workMode: "onsite" })));
+    expect(await boardCountry({ $queryRawUnsafe: vatican } as never, "x")).toBeNull();
+    expect(boardRowCountry({ country: "NC", location: "Charlotte, NC", workMode: "onsite" })).toBe("US");
+    expect(boardRowCountry({ country: "AZ", location: "", workMode: "onsite" })).toBeNull();
+  });
 });
 
 describe("board country cache (load review)", () => {
@@ -47,10 +56,10 @@ describe("board country cache (load review)", () => {
     await c.get("third");
     expect(c.size()).toBe(2);
   });
-  it("one read at a time: a second board while busy gets null and is not remembered; same board shares the read", async () => {
+  it("`concurrent` reads at a time: another board while all slots are busy gets null and is not remembered; same board shares the read", async () => {
     let release!: (v: string) => void;
     const read = vi.fn((b: string) => (b === "slow" ? new Promise<string>((r) => { release = r; }) : Promise.resolve("DE")));
-    const c = boardCountryCache({ read });
+    const c = boardCountryCache({ read, concurrent: 1 });
     const a = c.get("slow");
     const b = c.get("slow");
     expect(await c.get("other")).toBeNull();
@@ -59,6 +68,15 @@ describe("board country cache (load review)", () => {
     expect(await b).toBe("US");
     expect(await c.get("other")).toBe("DE");
     expect(read).toHaveBeenCalledTimes(2);
+  });
+  it("three boards can be read at once by default (QA B round 3: fewer pages without JobPosting under crawlers)", async () => {
+    const hold: ((v: string) => void)[] = [];
+    const read = vi.fn(() => new Promise<string>((r) => hold.push(r)));
+    const c = boardCountryCache({ read });
+    const reads = [c.get("a"), c.get("b"), c.get("c")];
+    expect(await c.get("d")).toBeNull();
+    hold.forEach((r) => r("FR"));
+    expect(await Promise.all(reads)).toEqual(["FR", "FR", "FR"]);
   });
   it("no read while the store is down, on a timeout or for multi-employer boards", async () => {
     const read = vi.fn(() => new Promise<string>(() => {}));

@@ -1,4 +1,6 @@
 import { isoCodes } from "./parse-location";
+import { worldJobGeo } from "./job-geo";
+import { SUSPICIOUS_COUNTRIES } from "./guard";
 
 /**
  * The employer's own country, for one use only: the JobPosting `applicantLocationRequirements` of a remote Worldwide role whose
@@ -60,19 +62,31 @@ export function boardMajority(countries: string[], { min = 5, share = 0.6 } = {}
 }
 
 type RawDb = { $queryRawUnsafe<T = unknown>(q: string, ...v: unknown[]): Promise<T> };
+/**
+ * The country of one of the board's rows as the role page reads it (job-geo: the stored code unless its text shows it was
+ * misread), and never a guarded code: "Vienna, VA" stored as Vatican City counts as the US, and a code the guard watches
+ * (VA, NC, AZ…) does not count at all, so it can never become the employer's country (QA B round 3: greenhouse board
+ * stored VA 9 / US 1 gave remote roles "Vatican City").
+ */
+export function boardRowCountry(r: { country: string; location: string; workMode: string }): string | null {
+  const c = worldJobGeo({ location: r.location ?? "", country: r.country, countries: JSON.stringify([r.country]), workMode: r.workMode }).country;
+  return c && !SUSPICIOUS_COUNTRIES.has(c) ? c : null;
+}
+
 /** Main country of a board's other open on-site/hybrid roles (board index, 200 rows, 2 s cap on MariaDB). */
 export async function boardCountry(db: RawDb, board: string, { mariadb = true } = {}): Promise<string | null> {
   if (!board || MULTI_EMPLOYER_BOARDS.has(board.toLowerCase())) return null;
-  const sql = "SELECT `country` FROM `WorldJob` WHERE `board` = ? AND `closedAt` IS NULL AND `workMode` <> 'remote' AND `country` <> '' LIMIT 200";
-  const rows = await db.$queryRawUnsafe<{ country: string }[]>(mariadb ? `SET STATEMENT max_statement_time=2 FOR ${sql}` : sql, board);
-  return boardMajority(rows.map((r) => r.country));
+  const sql = "SELECT `country`, `location`, `workMode` FROM `WorldJob` WHERE `board` = ? AND `closedAt` IS NULL AND `workMode` <> 'remote' AND `country` <> '' LIMIT 200";
+  const rows = await db.$queryRawUnsafe<{ country: string; location: string; workMode: string }[]>(mariadb ? `SET STATEMENT max_statement_time=2 FOR ${sql}` : sql, board);
+  const best = boardMajority(rows.map(boardRowCountry).filter((c): c is string => !!c));
+  return best && !SUSPICIOUS_COUNTRIES.has(best) ? best : null;
 }
 
 /**
  * Per-board memory for boardCountry (QA load review 2026-12-05: role pages are force-dynamic, and the world server fell over
  * twice that week). A board is read at most once per `ttlMs` (24 h, found or not), at most `max` boards are kept (least
- * recently used dropped), the same board is never read twice at once, and only `concurrent` board reads run in the whole
- * process: when that slot is taken, when the world store is marked down or when a read takes longer than `timeoutMs`, the
+ * recently used dropped), the same board is never read twice at once, and only `concurrent` board reads (3: QA B round 3,
+ * one slot made pages of uncached boards flap between crawls) run in the whole process: when that slot is taken, when the world store is marked down or when a read takes longer than `timeoutMs`, the
  * page gets null (no JobPosting this time) and nothing is remembered, so a busy pool is never queued on.
  */
 export function boardCountryCache(opts: {
@@ -84,7 +98,7 @@ export function boardCountryCache(opts: {
   timeoutMs?: number;
   now?: () => number;
 }) {
-  const { read, available = () => true, ttlMs = 86_400_000, max = 5000, concurrent = 1, timeoutMs = 2500, now = Date.now } = opts;
+  const { read, available = () => true, ttlMs = 86_400_000, max = 5000, concurrent = 3, timeoutMs = 2500, now = Date.now } = opts;
   const mem = new Map<string, { at: number; v: string | null }>();
   const inflight = new Map<string, Promise<string | null>>();
   let running = 0;

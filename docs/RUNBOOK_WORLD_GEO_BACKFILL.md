@@ -118,3 +118,9 @@ Google needs a country for a TELECOMMUTE JobPosting. For a remote role whose loc
 role page uses the employer's country (`src/lib/geo/company-country.ts`: source, career-site country TLD, else the clear
 majority country of the board's other on-site roles, one capped LIMIT 200 query) for `applicantLocationRequirements` only; the
 "Can you apply from your country?" answer is not changed. With no employer country the page has no JobPosting (still indexed).
+
+Board majority (QA B round 3): each row counts as the role page reads it (a misread stored code such as "Reston, VA" stored
+as Vatican City counts as the US) and codes the guard watches never count or come out, so a board can never give "Vatican
+City". Load: each board is read at most once per 24 h per process, at most 3 boards at a time; a busy pool or a down store
+gives no JobPosting for that request instead of a queued query. Not precomputed in the snapshot job on purpose: it would need
+a GROUP BY board over all open roles (a whole-table aggregate on the VPS) inside a job whose lock already ran long.

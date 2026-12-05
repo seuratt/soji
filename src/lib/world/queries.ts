@@ -347,7 +347,7 @@ export async function worldVisaHub(country: string) {
 }
 
 /** One role with its description unpacked; null when unknown. */
-/** Board reads for worldEmployerCountry: in memory per board for 24 h, one at a time, skipped while the store is down or busy. */
+/** Board reads for worldEmployerCountry: in memory per board for 24 h, at most 3 at a time, skipped while the store is down or busy. */
 const boardCountries = boardCountryCache({
   read: (board) => boardCountry(wdb() as unknown as Parameters<typeof boardCountry>[0], board, { mariadb: worldOnVps() }),
   available: () => worldEnabled(),

@@ -58,23 +58,33 @@ export function mergeCopies<T extends { title: string; company: string; location
     const seen = out.get(k);
     if (seen) {
       seen.places.add(placeOf(r));
-      seen.row.copies = seen.places.size - 1;
+      seen.row.copies = distinctPlaces(seen.places) - 1;
     } else out.set(k, { row: { ...r, copies: 0 }, places: new Set([placeOf(r)]) });
   }
   return [...out.values()].map((x) => x.row);
 }
 
+/** Distinct places among keys: a town without its state ("austin") is the same place as that town with one ("austin|tx"). */
+function distinctPlaces(keys: Set<string>): number {
+  let n = 0;
+  for (const k of keys) if (k.includes("|") || ![...keys].some((x) => x.startsWith(`${k}|`))) n++;
+  return n;
+}
+
 /**
  * Place key of a role for "+N locations", the same on country and city hubs (QA B round 4): a hub city in any spelling is that
  * city ("Lisbon", "Lisboa, Portugal", "Lisbon - Store 12"; "Munich", "München", "Muenchen"); otherwise the town the location
- * names, folded (foldTown), else the whole folded line.
+ * names, folded (foldTown), else the whole folded line. In the US, Canada and Australia the state is part of the key (QA B
+ * round 5: "Portland, OR" and "Portland, ME" are two places); a state written once as a code and once by name counts twice.
  */
 export function placeKey(r: { location?: string }): string {
   const loc = r.location ?? "";
+  const p = parseLocation(loc);
+  const state = (p.primary === "US" || p.primary === "CA" || p.primary === "AU") && p.region ? `|${foldTown(p.region)}` : "";
   const at = citiesOf(loc, []);
-  if (at.length === 1) return `city:${at[0]}`;
-  const town = at.length ? null : parseLocation(loc).locality;
-  return foldTown(town || loc);
+  if (at.length === 1) return `city:${at[0]}${state}`;
+  const town = at.length ? null : p.locality;
+  return `${foldTown(town || loc)}${state}`;
 }
 
 const cc = (s: string) => s.split(" ");

@@ -182,6 +182,9 @@ describe("hub page helpers (UX QA 2026-12-05)", () => {
     expect(mergeCopies(city).map((r) => r.copies)).toEqual([0]);
     expect(mergeCopies([...city, { id: "4", title: "Cook", company: "Dup", location: "Lisbon; Porto" }]).map((r) => r.copies)).toEqual([1]);
     // QA B round 4: the country hub uses the same key ("Munich" = "München"; "Lisbon, Portugal" = "Lisbon").
+    // QA B round 5: the state is part of a US/CA/AU place; a town written without it is the same place.
+    expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Portland, OR" }, { id: "2", title: "Cook", company: "Dup", location: "Portland, ME" }]).map((r) => r.copies)).toEqual([1]);
+    expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Portland, OR" }, { id: "2", title: "Cook", company: "Dup", location: "Portland, OR, United States" }, { id: "3", title: "Cook", company: "Dup", location: "Portland" }]).map((r) => r.copies)).toEqual([0]);
     expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Munich, Germany" }, { id: "2", title: "Cook", company: "Dup", location: "München" }]).map((r) => r.copies)).toEqual([0]);
     expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Lisbon, Portugal" }, { id: "2", title: "Cook", company: "Dup", location: "Lisbon" }, { id: "3", title: "Cook", company: "Dup", location: "Braga, Portugal" }, { id: "4", title: "Cook", company: "Dup", location: "Braga" }]).map((r) => r.copies)).toEqual([1]);
   });

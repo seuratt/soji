@@ -13,9 +13,10 @@ export type Offset = { dx: number; dy: number };
 /**
  * One real layout change. `dx/dy`: where the element is drawn now relative to its new layout position (the slide starts
  * there and ends at 0). `animate`: false when neither end is in the viewport (off-screen rows snap). `highlight`: the
- * item changed group or column (M6); a plain re-sort or filter never highlights (M5 is slide only).
+ * item changed group or column (M6); a plain re-sort or filter never highlights (M5 is slide only). `moved`: the layout
+ * position changed (false for a group change in the same slot: highlight only, a running slide carries on).
  */
-export type FlipMove = { id: string; dx: number; dy: number; animate: boolean; highlight: boolean };
+export type FlipMove = { id: string; dx: number; dy: number; animate: boolean; highlight: boolean; moved: boolean };
 
 /** Smaller moves than this are layout noise (sub-pixel, font load) and are not animated. */
 export const FLIP_MIN_PX = 2;
@@ -34,9 +35,10 @@ export type FlipOpts = {
 const overlaps = (y: number, h: number, v: { top: number; bottom: number }) => y < v.bottom && y + h > v.top;
 
 /**
- * Elements present before and after whose LAYOUT position changed. An element whose layout is unchanged is left alone
- * even if a slide is still running on it (that slide carries on). A width change of the container means a resize:
- * nothing moves.
+ * Elements present before and after whose LAYOUT position changed, or whose group key changed. An element whose layout
+ * is unchanged is not slid (a slide still running on it carries on); if its group changed it still gets the highlight
+ * (a row that lands in the same slot of its new group, M6). A width change of the container means a resize: nothing
+ * moves.
  */
 export function flipMoves(prev: Map<string, FlipItem>, next: Map<string, FlipItem>, opts: FlipOpts = {}): FlipMove[] {
   if (opts.widthChanged || prev.size === 0 || next.size > FLIP_MAX_ITEMS) return [];
@@ -44,7 +46,12 @@ export function flipMoves(prev: Map<string, FlipItem>, next: Map<string, FlipIte
   for (const [id, b] of next) {
     const a = prev.get(id);
     if (!a || !b.h || !a.h) continue;
-    if (Math.abs(a.x - b.x) < FLIP_MIN_PX && Math.abs(a.y - b.y) < FLIP_MIN_PX) continue; // layout did not change
+    const highlight = a.group != null && b.group != null && a.group !== b.group;
+    if (Math.abs(a.x - b.x) < FLIP_MIN_PX && Math.abs(a.y - b.y) < FLIP_MIN_PX) {
+      // Layout did not change: nothing slides; a group change still says where the item went.
+      if (highlight) out.push({ id, dx: 0, dy: 0, animate: false, highlight, moved: false });
+      continue;
+    }
     const off = opts.inFlight?.get(id);
     const fromX = a.x + (off?.dx ?? 0); // where it is drawn right now
     const fromY = a.y + (off?.dy ?? 0);
@@ -52,8 +59,7 @@ export function flipMoves(prev: Map<string, FlipItem>, next: Map<string, FlipIte
     const dy = fromY - b.y;
     const v = opts.viewport;
     const animate = (Math.abs(dx) >= FLIP_MIN_PX || Math.abs(dy) >= FLIP_MIN_PX) && (!v || overlaps(fromY, a.h, v) || overlaps(b.y, b.h, v));
-    const highlight = a.group != null && b.group != null && a.group !== b.group;
-    out.push({ id, dx, dy, animate, highlight });
+    out.push({ id, dx, dy, animate, highlight, moved: true });
   }
   return out;
 }

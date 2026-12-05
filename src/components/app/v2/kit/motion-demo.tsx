@@ -28,6 +28,8 @@ export function MotionDemo() {
   const [tab, setTab] = React.useState<Tab>("resumo");
   const [round, setRound] = React.useState(0);
   const [order, setOrder] = React.useState(["Decagon", "Mercor", "Micro1", "Outlier", "Toloka"]);
+  // The kit's stand-in for a status change: "Primeiro para o fim" moves a row to another group (M6 highlight).
+  const [kitGroup, setKitGroup] = React.useState<Record<string, number>>({});
   const flipRef = React.useRef<HTMLUListElement>(null);
   useFlip(flipRef, "data-kit-flip");
   const [emptyKey, setEmptyKey] = React.useState(0);
@@ -98,7 +100,7 @@ export function MotionDemo() {
       <Section title="M5/M6 · Listas que deslizam" meta="useFlip">
         <ul ref={flipRef} className="flex flex-col gap-2" style={{ listStyle: "none", padding: 0, margin: 0 }}>
           {order.map((n) => (
-            <li key={n} data-kit-flip={n} className="v2-card v2-body" style={{ padding: "10px 14px" }}>
+            <li key={n} data-kit-flip={n} data-flip-group={`g${kitGroup[n] ?? 0}`} className="v2-card v2-body" style={{ padding: "10px 14px" }}>
               {n}
             </li>
           ))}
@@ -107,7 +109,11 @@ export function MotionDemo() {
           <Button variant="secondary" size="sm" onClick={() => setOrder((o) => [...o].reverse())}>
             Inverter ordem
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => setOrder((o) => [...o.slice(1), o[0]!])}>
+          <Button variant="secondary" size="sm" onClick={() => {
+              const first = order[0]!;
+              setKitGroup((g) => ({ ...g, [first]: (g[first] ?? 0) + 1 }));
+              setOrder((o) => [...o.slice(1), o[0]!]);
+            }}>
             Primeiro para o fim (realce)
           </Button>
         </div>

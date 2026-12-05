@@ -16,7 +16,7 @@ type Slide = { anim: Animation; from: Offset; el: HTMLElement };
  *
  * M6 highlight is opt-in: an element that also carries `data-flip-group` (its group or column key, e.g. the status) and
  * whose key changed gets the `--v2-dur-highlight` highlight (`data-flip-far`), even if it was remounted in another
- * group. A plain filter or sort never highlights. New elements keep their own entrance (`.v2-stagger`). Reduced motion:
+ * group or landed in the same slot (no slide then). A plain filter or sort never highlights. New elements keep their own entrance (`.v2-stagger`). Reduced motion:
  * no sliding, the highlight stays (it says where the item went).
  */
 export function useFlip(ref: React.RefObject<HTMLElement | null>, attr: string) {
@@ -71,9 +71,11 @@ export function useFlip(ref: React.RefObject<HTMLElement | null>, attr: string) 
     for (const m of moves) {
       const el = els.get(m.id);
       if (!el) continue;
-      slides.current.get(m.id)?.anim.cancel(); // the new slide starts from where the old one was drawn
-      slides.current.delete(m.id);
-      if (m.animate && !reduce && typeof el.animate === "function") {
+      if (m.moved) {
+        slides.current.get(m.id)?.anim.cancel(); // the new slide starts from where the old one was drawn
+        slides.current.delete(m.id);
+      }
+      if (m.moved && m.animate && !reduce && typeof el.animate === "function") {
         const anim = el.animate([{ transform: `translate(${m.dx}px, ${m.dy}px)` }, { transform: "translate(0, 0)" }], { duration, easing });
         slides.current.set(m.id, { anim, from: { dx: m.dx, dy: m.dy }, el });
       }

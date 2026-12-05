@@ -8,8 +8,8 @@ describe("FLIP maths (motion M5/M6)", () => {
   it("animates only what moved, from where it was, without highlighting a plain re-sort (M5)", () => {
     const moves = flipMoves(map({ a: box(0, 0), b: box(0, 56), c: box(0, 112) }), map({ b: box(0, 0), c: box(0, 56), d: box(0, 112) }));
     expect(moves).toEqual([
-      { id: "b", dx: 0, dy: 56, animate: true, highlight: false },
-      { id: "c", dx: 0, dy: 56, animate: true, highlight: false },
+      { id: "b", dx: 0, dy: 56, animate: true, highlight: false, moved: true },
+      { id: "c", dx: 0, dy: 56, animate: true, highlight: false, moved: true },
     ]);
   });
 
@@ -23,6 +23,17 @@ describe("FLIP maths (motion M5/M6)", () => {
     expect(flipMoves(map({ a: box(0, 0, 80, 240, "SAVED") }), map({ a: box(260, 0, 80, 240, "APPLIED") }))[0]!.highlight).toBe(true);
     // no key on one side: no highlight
     expect(flipMoves(map({ a: box(0, 0) }), map({ a: box(0, 300, 56, 600, "APPLIED") }))[0]!.highlight).toBe(false);
+  });
+
+  it("a group change in the same slot: highlight without a slide (M6, also the reduced-motion signal)", () => {
+    expect(flipMoves(map({ a: box(0, 120, 56, 600, "APPLIED") }), map({ a: box(0, 120, 56, 600, "TEST") }))).toEqual([
+      { id: "a", dx: 0, dy: 0, animate: false, highlight: true, moved: false },
+    ]);
+    // a running slide is not disturbed by it
+    const inFlight = new Map([["a", { dx: 0, dy: -40 }]]);
+    expect(flipMoves(map({ a: box(0, 120, 56, 600, "APPLIED") }), map({ a: box(0, 121, 56, 600, "TEST") }), { inFlight })[0]).toMatchObject({ moved: false, highlight: true });
+    // same group, same slot: nothing
+    expect(flipMoves(map({ a: box(0, 120, 56, 600, "TEST") }), map({ a: box(0, 120, 56, 600, "TEST") }))).toEqual([]);
   });
 
   it("one slide per real layout change: an unchanged layout with a slide in flight does nothing", () => {

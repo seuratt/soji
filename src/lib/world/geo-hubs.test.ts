@@ -185,6 +185,9 @@ describe("hub page helpers (UX QA 2026-12-05)", () => {
     // QA B round 5: the state is part of a US/CA/AU place; a town written without it is the same place.
     expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Portland, OR" }, { id: "2", title: "Cook", company: "Dup", location: "Portland, ME" }]).map((r) => r.copies)).toEqual([1]);
     expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Portland, OR" }, { id: "2", title: "Cook", company: "Dup", location: "Portland, OR, United States" }, { id: "3", title: "Cook", company: "Dup", location: "Portland" }]).map((r) => r.copies)).toEqual([0]);
+    // QA B round 6: a state by code or by name is one state.
+    expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Portland, OR" }, { id: "2", title: "Cook", company: "Dup", location: "Portland, Oregon" }]).map((r) => r.copies)).toEqual([0]);
+    expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Toronto, ON" }, { id: "2", title: "Cook", company: "Dup", location: "Toronto, Ontario, Canada" }]).map((r) => r.copies)).toEqual([0]);
     expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Munich, Germany" }, { id: "2", title: "Cook", company: "Dup", location: "München" }]).map((r) => r.copies)).toEqual([0]);
     expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Lisbon, Portugal" }, { id: "2", title: "Cook", company: "Dup", location: "Lisbon" }, { id: "3", title: "Cook", company: "Dup", location: "Braga, Portugal" }, { id: "4", title: "Cook", company: "Dup", location: "Braga" }]).map((r) => r.copies)).toEqual([1]);
   });

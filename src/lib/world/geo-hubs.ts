@@ -64,6 +64,33 @@ export function mergeCopies<T extends { title: string; company: string; location
   return [...out.values()].map((x) => x.row);
 }
 
+const STATE_NAME_CODE: Record<string, string> = Object.fromEntries(
+  [
+    // US
+    "alabama AL|alaska AK|arizona AZ|arkansas AR|california CA|colorado CO|connecticut CT|delaware DE|florida FL|georgia GA|hawaii HI|idaho ID",
+    "illinois IL|indiana IN|iowa IA|kansas KS|kentucky KY|louisiana LA|maine ME|maryland MD|massachusetts MA|michigan MI|minnesota MN",
+    "mississippi MS|missouri MO|montana MT|nebraska NE|nevada NV|new hampshire NH|new jersey NJ|new mexico NM|new york NY|north carolina NC",
+    "north dakota ND|ohio OH|oklahoma OK|oregon OR|pennsylvania PA|rhode island RI|south carolina SC|south dakota SD|tennessee TN|texas TX",
+    "utah UT|vermont VT|virginia VA|washington WA|west virginia WV|wisconsin WI|wyoming WY|district of columbia DC",
+    // Canada
+    "alberta AB|british columbia BC|manitoba MB|new brunswick NB|newfoundland NL|newfoundland and labrador NL|nova scotia NS",
+    "northwest territories NT|nunavut NU|ontario ON|prince edward island PE|quebec QC|saskatchewan SK|yukon YT",
+    // Australia
+    "new south wales NSW|victoria VIC|queensland QLD|western australia WA|south australia SA|tasmania TAS|northern territory NT|australian capital territory ACT",
+  ]
+    .join("|")
+    .split("|")
+    .map((x) => {
+      const i = x.lastIndexOf(" ");
+      return [x.slice(0, i), x.slice(i + 1).toLowerCase()];
+    }),
+);
+/** A US/CA/AU state as its code, whether written as a code or by name ("Oregon", "OR" → "or"). */
+const stateKey = (region: string) => {
+  const k = foldTown(region);
+  return STATE_NAME_CODE[k] ?? k;
+};
+
 /** Distinct places among keys: a town without its state ("austin") is the same place as that town with one ("austin|tx"). */
 function distinctPlaces(keys: Set<string>): number {
   let n = 0;
@@ -75,12 +102,13 @@ function distinctPlaces(keys: Set<string>): number {
  * Place key of a role for "+N locations", the same on country and city hubs (QA B round 4): a hub city in any spelling is that
  * city ("Lisbon", "Lisboa, Portugal", "Lisbon - Store 12"; "Munich", "München", "Muenchen"); otherwise the town the location
  * names, folded (foldTown), else the whole folded line. In the US, Canada and Australia the state is part of the key (QA B
- * round 5: "Portland, OR" and "Portland, ME" are two places); a state written once as a code and once by name counts twice.
+ * round 5: "Portland, OR" and "Portland, ME" are two places), as its code whether written as a code or by name (round 6:
+ * "Oregon" is "OR").
  */
 export function placeKey(r: { location?: string }): string {
   const loc = r.location ?? "";
   const p = parseLocation(loc);
-  const state = (p.primary === "US" || p.primary === "CA" || p.primary === "AU") && p.region ? `|${foldTown(p.region)}` : "";
+  const state = (p.primary === "US" || p.primary === "CA" || p.primary === "AU") && p.region ? `|${stateKey(p.region)}` : "";
   const at = citiesOf(loc, []);
   if (at.length === 1) return `city:${at[0]}${state}`;
   const town = at.length ? null : p.locality;

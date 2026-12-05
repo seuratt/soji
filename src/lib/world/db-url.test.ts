@@ -19,7 +19,8 @@ describe("worldUrl", () => {
     expect(u.searchParams.get("pool_timeout")).toBe("2");
   });
 
-  it("leaves a missing URL missing", () => {
-    expect(worldUrl(undefined)).toBeUndefined();
+  it("leaves an empty URL empty", () => {
+    // undefined would fall back to the environment's URL (the default argument), so test the empty value directly.
+    expect(worldUrl("")).toBe("");
   });
 });

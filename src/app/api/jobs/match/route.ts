@@ -17,7 +17,7 @@ const SECTIONS: JobSection[] = ["ai", "tech", "world"];
 // Personal answer: never kept by a shared cache.
 const PRIVATE = { "cache-control": "private, no-store" };
 // Per sender, in memory only (lib/rate-limit.ts); a global ceiling so a flood cannot take the server's CPU (PDF reading).
-const limiter = createRateLimiter({ limit: 10, windowMs: 60_000, globalLimit: 240 });
+const limiter = createRateLimiter({ limit: 10, windowMs: 60_000, globalLimit: 60 });
 
 const answer = (body: MatchResponse, status = 200) => NextResponse.json(body, { status, headers: PRIVATE });
 

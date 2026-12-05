@@ -31,10 +31,17 @@ export type MatchCopy = {
   reasons: Record<Reason["k"], string>;
   gaps: Record<Gap["k"], string>;
   /**
-   * The SOJI Pro line. `count` only with a real count above 0 (`countOne`: the singular, picked with Intl.PluralRules); `open` (no claim that matching jobs exist) when the count is 0 or
-   * unavailable. `…Short`: for a role the visitor cannot apply to (blocked / 35% or less): no "apply to this job" invitation.
+   * The SOJI Pro line. With a real count above 0: `count` (`countOne`: the singular, picked with Intl.PluralRules; `countCapped`:
+   * above the cap, {n} = 50). With 0 or no count: `open` (no claim that matching jobs exist). Below 40% for this job: the `better…`
+   * forms ("other jobs that may fit your CV better") and `openShort`, without the invitation to apply to this job.
    */
-  more: { count: string; countShort: string; countOne: string; countOneShort: string; open: string; openShort: string };
+  more: { count: string; countOne: string; countCapped: string; better: string; betterOne: string; betterCapped: string; open: string; openShort: string };
+  /** One-word verdict next to the %: strong (70+), partial (40–69), low (under 40). */
+  verdict: { strong: string; partial: string; low: string };
+  /** Warning above the % when the role does not hire from the visitor's country. */
+  countryBlocked: string;
+  /** Secondary link under the result: apply straight away. */
+  applyHere: string;
   ctaOpen: string;
   ctaSeat: string;
   trialNote: string;
@@ -47,7 +54,7 @@ export type MatchCopy = {
 
 const en: MatchCopy = {
   title: "Your match with this job",
-  intro: "Compare your CV with this posting. Fixed rules, no AI, free.",
+  intro: "See how your CV fits this role in 10 seconds. Free, no sign-up.",
   open: "Check my match",
   pasteLabel: "Paste your CV",
   pastePlaceholder: "Paste the text of your CV here…",
@@ -57,7 +64,7 @@ const en: MatchCopy = {
   anywhere: "Not saying",
   submit: "See my match",
   checking: "Checking…",
-  privacy: "We read your CV for this check only and never save it on our servers. This tab keeps it until you close it, so other job pages can use it.",
+  privacy: "Your CV isn’t stored on our servers. Only this tab keeps it.",
   saved: "Filled in with the CV you used earlier in this tab.",
   forget: "Forget my CV",
   result: "{percent}% match",
@@ -76,7 +83,7 @@ const en: MatchCopy = {
   },
   gaps: {
     country_closed: "Your country ({country}) is not among the countries it hires from",
-    office_abroad: "The office is outside your country ({countries}): you would need to work from there",
+    office_abroad: "Office location: {countries}, outside your country. You’d need to work from there",
     language_missing: "It asks for {languages}, which your CV does not show",
     field_other: "It asks for a profession your CV is not in",
     role_different: "Your CV describes a different kind of work",
@@ -87,14 +94,19 @@ const en: MatchCopy = {
   },
   more: {
     count: "There are {n} more jobs that match you. See them in SOJI Pro and apply to this job with a CV tailored to it.",
-    countShort: "There are {n} more jobs that match you. See them in SOJI Pro.",
     countOne: "There is {n} more job that matches you. See it in SOJI Pro and apply to this job with a CV tailored to it.",
-    countOneShort: "There is {n} more job that matches you. See it in SOJI Pro.",
+    countCapped: "{n}+ other jobs match you. See them in SOJI Pro and apply to this job with a CV tailored to it.",
+    better: "There are {n} other jobs that may fit your CV better. See them in SOJI Pro.",
+    betterOne: "There is {n} other job that may fit your CV better. See it in SOJI Pro.",
+    betterCapped: "{n}+ other jobs may fit your CV better. See them in SOJI Pro.",
     open: "See which jobs fit you in SOJI Pro and apply to this job with a CV tailored to it.",
     openShort: "See which jobs fit you in SOJI Pro.",
   },
+  verdict: { strong: "Strong", partial: "Partial", low: "Low" },
+  countryBlocked: "This role doesn’t hire from your country ({country}).",
+  applyHere: "Apply to this job",
   ctaOpen: "Try SOJI Pro free for 7 days",
-  ctaSeat: "Save my founder seat",
+  ctaSeat: "Get early access to SOJI Pro",
   trialNote: "7 days free, with 1 tailored CV included. Cancel any time.",
   again: "Check another CV",
   resultReady: "Result ready",
@@ -111,7 +123,7 @@ const en: MatchCopy = {
 
 const pt: MatchCopy = {
   title: "A tua compatibilidade com esta vaga",
-  intro: "Compara o teu CV com este anúncio. Regras fixas, sem IA, grátis.",
+  intro: "Vê em 10 segundos como o teu CV encaixa nesta vaga. Grátis, sem registo.",
   open: "Ver a minha compatibilidade",
   pasteLabel: "Cola o teu CV",
   pastePlaceholder: "Cola aqui o texto do teu CV…",
@@ -121,7 +133,7 @@ const pt: MatchCopy = {
   anywhere: "Prefiro não dizer",
   submit: "Ver a minha compatibilidade",
   checking: "A verificar…",
-  privacy: "Lemos o teu CV só para esta verificação e nunca o guardamos nos nossos servidores. Este separador guarda-o até o fechares, para o usares noutras vagas.",
+  privacy: "O teu CV não fica nos nossos servidores. Só este separador o guarda.",
   saved: "Preenchido com o CV que usaste antes neste separador.",
   forget: "Esquecer o meu CV",
   result: "{percent}% compatível",
@@ -140,7 +152,7 @@ const pt: MatchCopy = {
   },
   gaps: {
     country_closed: "O teu país ({country}) não está entre os países onde contrata",
-    office_abroad: "O escritório fica fora do teu país ({countries}): terias de trabalhar a partir daí",
+    office_abroad: "Local do escritório: {countries}, fora do teu país. Terias de trabalhar a partir daí",
     language_missing: "Pede {languages}, que o teu CV não mostra",
     field_other: "Pede uma profissão que não é a do teu CV",
     role_different: "O teu CV descreve outro tipo de trabalho",
@@ -151,14 +163,19 @@ const pt: MatchCopy = {
   },
   more: {
     count: "Existem mais {n} vagas compatíveis contigo. Vê-as no SOJI Pro e candidata-te a esta vaga com um CV adaptado a ela.",
-    countShort: "Existem mais {n} vagas compatíveis contigo. Vê-as no SOJI Pro.",
     countOne: "Existe mais {n} vaga compatível contigo. Vê-a no SOJI Pro e candidata-te a esta vaga com um CV adaptado a ela.",
-    countOneShort: "Existe mais {n} vaga compatível contigo. Vê-a no SOJI Pro.",
+    countCapped: "Há mais de {n} outras vagas compatíveis contigo. Vê-as no SOJI Pro e candidata-te a esta vaga com um CV adaptado a ela.",
+    better: "Há {n} outras vagas que podem encaixar melhor no teu CV. Vê-as no SOJI Pro.",
+    betterOne: "Há outra vaga que pode encaixar melhor no teu CV. Vê-a no SOJI Pro.",
+    betterCapped: "Há mais de {n} outras vagas que podem encaixar melhor no teu CV. Vê-as no SOJI Pro.",
     open: "Vê no SOJI Pro que vagas encaixam contigo e candidata-te a esta vaga com um CV adaptado a ela.",
     openShort: "Vê no SOJI Pro que vagas encaixam contigo.",
   },
+  verdict: { strong: "Forte", partial: "Parcial", low: "Baixa" },
+  countryBlocked: "Esta vaga não aceita candidatos do teu país ({country}).",
+  applyHere: "Candidatar-me a esta vaga",
   ctaOpen: "Experimentar o SOJI Pro 7 dias grátis",
-  ctaSeat: "Guardar o meu lugar de fundador",
+  ctaSeat: "Garantir acesso antecipado ao SOJI Pro",
   trialNote: "7 dias grátis, com 1 CV adaptado incluído. Cancelas quando quiseres.",
   again: "Verificar outro CV",
   resultReady: "Resultado pronto",
@@ -175,7 +192,7 @@ const pt: MatchCopy = {
 
 const es: MatchCopy = {
   title: "Tu compatibilidad con esta oferta",
-  intro: "Compara tu CV con esta oferta. Reglas fijas, sin IA, gratis.",
+  intro: "Descubre en 10 segundos cómo encaja tu CV en esta oferta. Gratis, sin registro.",
   open: "Ver mi compatibilidad",
   pasteLabel: "Pega tu CV",
   pastePlaceholder: "Pega aquí el texto de tu CV…",
@@ -185,7 +202,7 @@ const es: MatchCopy = {
   anywhere: "Prefiero no decirlo",
   submit: "Ver mi compatibilidad",
   checking: "Comprobando…",
-  privacy: "Leemos tu CV solo para esta comprobación y nunca lo guardamos en nuestros servidores. Esta pestaña lo conserva hasta que la cierres, para usarlo en otras ofertas.",
+  privacy: "Tu CV no se guarda en nuestros servidores. Solo esta pestaña lo conserva.",
   saved: "Rellenado con el CV que usaste antes en esta pestaña.",
   forget: "Olvidar mi CV",
   result: "{percent}% compatible",
@@ -204,7 +221,7 @@ const es: MatchCopy = {
   },
   gaps: {
     country_closed: "Tu país ({country}) no está entre los países donde contrata",
-    office_abroad: "La oficina está fuera de tu país ({countries}): tendrías que trabajar desde allí",
+    office_abroad: "Ubicación de la oficina: {countries}, fuera de tu país. Tendrías que trabajar desde allí",
     language_missing: "Pide {languages}, que tu CV no muestra",
     field_other: "Pide una profesión que no es la de tu CV",
     role_different: "Tu CV describe otro tipo de trabajo",
@@ -214,15 +231,20 @@ const es: MatchCopy = {
     country_unknown: "La oferta no dice de qué países acepta candidatos",
   },
   more: {
-    count: "Hay {n} ofertas más compatibles contigo. Míralas en SOJI Pro y postúlate a esta oferta con un CV adaptado a ella.",
-    countShort: "Hay {n} ofertas más compatibles contigo. Míralas en SOJI Pro.",
-    countOne: "Hay {n} oferta más compatible contigo. Mírala en SOJI Pro y postúlate a esta oferta con un CV adaptado a ella.",
-    countOneShort: "Hay {n} oferta más compatible contigo. Mírala en SOJI Pro.",
+    count: "Hay otras {n} ofertas compatibles contigo. Míralas en SOJI Pro y postúlate a esta oferta con un CV adaptado a ella.",
+    countOne: "Hay otra oferta compatible contigo. Mírala en SOJI Pro y postúlate a esta oferta con un CV adaptado a ella.",
+    countCapped: "Hay más de {n} ofertas compatibles contigo. Míralas en SOJI Pro y postúlate a esta oferta con un CV adaptado a ella.",
+    better: "Hay otras {n} ofertas que pueden encajar mejor con tu CV. Míralas en SOJI Pro.",
+    betterOne: "Hay otra oferta que puede encajar mejor con tu CV. Mírala en SOJI Pro.",
+    betterCapped: "Hay más de {n} ofertas que pueden encajar mejor con tu CV. Míralas en SOJI Pro.",
     open: "Mira en SOJI Pro qué ofertas encajan contigo y postúlate a esta oferta con un CV adaptado a ella.",
     openShort: "Mira en SOJI Pro qué ofertas encajan contigo.",
   },
+  verdict: { strong: "Alta", partial: "Parcial", low: "Baja" },
+  countryBlocked: "Esta oferta no acepta candidatos de tu país ({country}).",
+  applyHere: "Postularme a esta oferta",
   ctaOpen: "Prueba SOJI Pro gratis 7 días",
-  ctaSeat: "Guardar mi plaza de fundador",
+  ctaSeat: "Conseguir acceso anticipado a SOJI Pro",
   trialNote: "7 días gratis, con 1 CV adaptado incluido. Cancela cuando quieras.",
   again: "Comprobar otro CV",
   resultReady: "Resultado listo",
@@ -239,7 +261,7 @@ const es: MatchCopy = {
 
 const fr: MatchCopy = {
   title: "Votre compatibilité avec cette offre",
-  intro: "Comparez votre CV à cette annonce. Règles fixes, sans IA, gratuit.",
+  intro: "Voyez en 10 secondes si votre CV correspond à cette offre. Gratuit, sans inscription.",
   open: "Voir ma compatibilité",
   pasteLabel: "Collez votre CV",
   pastePlaceholder: "Collez ici le texte de votre CV…",
@@ -249,7 +271,7 @@ const fr: MatchCopy = {
   anywhere: "Je préfère ne pas le dire",
   submit: "Voir ma compatibilité",
   checking: "Vérification…",
-  privacy: "Nous lisons votre CV uniquement pour cette vérification et ne le conservons jamais sur nos serveurs. Cet onglet le conserve jusqu’à ce que vous le fermiez, pour que vous puissiez l’utiliser sur d’autres offres.",
+  privacy: "Votre CV n’est pas conservé sur nos serveurs. Seul cet onglet le garde.",
   saved: "Rempli avec le CV que vous avez utilisé plus tôt dans cet onglet.",
   forget: "Oublier mon CV",
   result: "{percent} % compatible",
@@ -268,7 +290,7 @@ const fr: MatchCopy = {
   },
   gaps: {
     country_closed: "Votre pays ({country}) ne fait pas partie des pays où elle recrute",
-    office_abroad: "Le bureau est hors de votre pays ({countries}) : il vous faudrait travailler sur place",
+    office_abroad: "Lieu du bureau : {countries}, hors de votre pays. Il vous faudrait travailler sur place",
     language_missing: "Elle demande {languages}, ce que votre CV ne mentionne pas",
     field_other: "Elle demande une profession qui n’est pas celle de votre CV",
     role_different: "Votre CV décrit un autre type de travail",
@@ -279,14 +301,19 @@ const fr: MatchCopy = {
   },
   more: {
     count: "Il y a {n} autres offres qui vous correspondent. Consultez-les dans SOJI Pro et postulez à cette offre avec un CV adapté à celle-ci.",
-    countShort: "Il y a {n} autres offres qui vous correspondent. Consultez-les dans SOJI Pro.",
     countOne: "Il y a une autre offre qui vous correspond. Consultez-la dans SOJI Pro et postulez à cette offre avec un CV adapté à celle-ci.",
-    countOneShort: "Il y a une autre offre qui vous correspond. Consultez-la dans SOJI Pro.",
+    countCapped: "Plus de {n} autres offres vous correspondent. Consultez-les dans SOJI Pro et postulez à cette offre avec un CV adapté à celle-ci.",
+    better: "Il y a {n} autres offres qui pourraient mieux correspondre à votre CV. Consultez-les dans SOJI Pro.",
+    betterOne: "Il y a une autre offre qui pourrait mieux correspondre à votre CV. Consultez-la dans SOJI Pro.",
+    betterCapped: "Plus de {n} autres offres pourraient mieux correspondre à votre CV. Consultez-les dans SOJI Pro.",
     open: "Découvrez dans SOJI Pro quelles offres vous correspondent, et postulez à cette offre avec un CV adapté à celle-ci.",
     openShort: "Découvrez dans SOJI Pro quelles offres vous correspondent.",
   },
+  verdict: { strong: "Forte", partial: "Partielle", low: "Faible" },
+  countryBlocked: "Cette offre ne recrute pas dans votre pays ({country}).",
+  applyHere: "Postuler à cette offre",
   ctaOpen: "Essayer SOJI Pro gratuitement pendant 7 jours",
-  ctaSeat: "Réserver ma place de fondateur",
+  ctaSeat: "Obtenir un accès anticipé à SOJI Pro",
   trialNote: "7 jours gratuits, avec 1 CV adapté inclus. Résiliable à tout moment.",
   again: "Vérifier un autre CV",
   resultReady: "Résultat prêt",
@@ -303,7 +330,7 @@ const fr: MatchCopy = {
 
 const de: MatchCopy = {
   title: "Wie gut Sie zu dieser Stelle passen",
-  intro: "Vergleichen Sie Ihren Lebenslauf mit dieser Anzeige. Feste Regeln, keine KI, kostenlos.",
+  intro: "Sehen Sie in 10 Sekunden, wie gut Ihr Lebenslauf zu dieser Stelle passt. Kostenlos, ohne Anmeldung.",
   open: "Passt die Stelle zu mir?",
   pasteLabel: "Lebenslauf einfügen",
   pastePlaceholder: "Fügen Sie hier den Text Ihres Lebenslaufs ein…",
@@ -313,7 +340,7 @@ const de: MatchCopy = {
   anywhere: "Keine Angabe",
   submit: "Ergebnis anzeigen",
   checking: "Wird geprüft…",
-  privacy: "Wir lesen Ihren Lebenslauf nur für diese Prüfung und speichern ihn nie auf unseren Servern. Dieser Tab behält ihn, bis Sie ihn schließen, damit Sie ihn auf anderen Stellenseiten nutzen können.",
+  privacy: "Ihr Lebenslauf wird nicht auf unseren Servern gespeichert. Nur dieser Tab behält ihn.",
   saved: "Ausgefüllt mit dem Lebenslauf, den Sie vorhin in diesem Tab genutzt haben.",
   forget: "Meinen Lebenslauf vergessen",
   result: "{percent} % Übereinstimmung",
@@ -332,7 +359,7 @@ const de: MatchCopy = {
   },
   gaps: {
     country_closed: "Ihr Land ({country}) gehört nicht zu den Ländern, aus denen eingestellt wird",
-    office_abroad: "Das Büro ist außerhalb Ihres Landes ({countries}): Sie müssten von dort aus arbeiten",
+    office_abroad: "Standort des Büros: {countries}, außerhalb Ihres Landes. Sie müssten von dort aus arbeiten",
     language_missing: "Verlangt {languages}, was Ihr Lebenslauf nicht zeigt",
     field_other: "Verlangt einen anderen Beruf als den in Ihrem Lebenslauf",
     role_different: "Ihr Lebenslauf beschreibt eine andere Art von Tätigkeit",
@@ -343,14 +370,19 @@ const de: MatchCopy = {
   },
   more: {
     count: "Es gibt {n} weitere Stellen, die zu Ihnen passen. Sehen Sie sie sich in SOJI Pro an und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
-    countShort: "Es gibt {n} weitere Stellen, die zu Ihnen passen. Sehen Sie sie sich in SOJI Pro an.",
     countOne: "Es gibt eine weitere Stelle, die zu Ihnen passt. Sehen Sie sie sich in SOJI Pro an und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
-    countOneShort: "Es gibt eine weitere Stelle, die zu Ihnen passt. Sehen Sie sie sich in SOJI Pro an.",
+    countCapped: "Über {n} weitere Stellen passen zu Ihnen. Sehen Sie sie sich in SOJI Pro an und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
+    better: "Es gibt {n} weitere Stellen, die besser zu Ihrem Lebenslauf passen könnten. Sehen Sie sie sich in SOJI Pro an.",
+    betterOne: "Es gibt eine weitere Stelle, die besser zu Ihrem Lebenslauf passen könnte. Sehen Sie sie sich in SOJI Pro an.",
+    betterCapped: "Über {n} weitere Stellen könnten besser zu Ihrem Lebenslauf passen. Sehen Sie sie sich in SOJI Pro an.",
     open: "Sehen Sie in SOJI Pro, welche Stellen zu Ihnen passen, und bewerben Sie sich auf diese Stelle mit einem eigens dafür angepassten Lebenslauf.",
     openShort: "Sehen Sie in SOJI Pro, welche Stellen zu Ihnen passen.",
   },
+  verdict: { strong: "Stark", partial: "Teilweise", low: "Gering" },
+  countryBlocked: "Diese Stelle stellt nicht aus Ihrem Land ({country}) ein.",
+  applyHere: "Auf diese Stelle bewerben",
   ctaOpen: "SOJI Pro 7 Tage kostenlos testen",
-  ctaSeat: "Meinen Gründerplatz sichern",
+  ctaSeat: "Frühen Zugang zu SOJI Pro sichern",
   trialNote: "7 Tage kostenlos, 1 angepasster Lebenslauf inklusive. Jederzeit kündbar.",
   again: "Anderen Lebenslauf prüfen",
   resultReady: "Ergebnis bereit",
@@ -367,7 +399,7 @@ const de: MatchCopy = {
 
 const it: MatchCopy = {
   title: "La tua compatibilità con questa offerta",
-  intro: "Confronta il tuo CV con questo annuncio. Regole fisse, senza IA, gratis.",
+  intro: "Scopri in 10 secondi quanto il tuo CV è adatto a questa offerta. Gratis, senza registrazione.",
   open: "Vedi la mia compatibilità",
   pasteLabel: "Incolla il tuo CV",
   pastePlaceholder: "Incolla qui il testo del tuo CV…",
@@ -377,7 +409,7 @@ const it: MatchCopy = {
   anywhere: "Preferisco non dirlo",
   submit: "Vedi la mia compatibilità",
   checking: "Verifica in corso…",
-  privacy: "Leggiamo il tuo CV solo per questa verifica e non lo salviamo mai sui nostri server. Questa scheda lo conserva finché non la chiudi, così puoi usarlo per altre offerte.",
+  privacy: "Il tuo CV non viene salvato sui nostri server. Solo questa scheda lo conserva.",
   saved: "Compilato con il CV che hai usato prima in questa scheda.",
   forget: "Dimentica il mio CV",
   result: "{percent}% compatibile",
@@ -396,7 +428,7 @@ const it: MatchCopy = {
   },
   gaps: {
     country_closed: "Il tuo paese ({country}) non è tra i paesi da cui assume",
-    office_abroad: "L’ufficio è fuori dal tuo paese ({countries}): dovresti lavorare da lì",
+    office_abroad: "Sede dell’ufficio: {countries}, fuori dal tuo paese. Dovresti lavorare da lì",
     language_missing: "Richiede {languages}, che il tuo CV non indica",
     field_other: "Richiede una professione che non è quella del tuo CV",
     role_different: "Il tuo CV descrive un altro tipo di lavoro",
@@ -407,14 +439,19 @@ const it: MatchCopy = {
   },
   more: {
     count: "Ci sono altre {n} offerte compatibili con te. Vedile in SOJI Pro e candidati a questa offerta con un CV adattato apposta.",
-    countShort: "Ci sono altre {n} offerte compatibili con te. Vedile in SOJI Pro.",
     countOne: "C’è un’altra offerta compatibile con te. Vedila in SOJI Pro e candidati a questa offerta con un CV adattato apposta.",
-    countOneShort: "C’è un’altra offerta compatibile con te. Vedila in SOJI Pro.",
+    countCapped: "Più di {n} altre offerte sono compatibili con te. Vedile in SOJI Pro e candidati a questa offerta con un CV adattato apposta.",
+    better: "Ci sono altre {n} offerte che potrebbero essere più adatte al tuo CV. Vedile in SOJI Pro.",
+    betterOne: "C’è un’altra offerta che potrebbe essere più adatta al tuo CV. Vedila in SOJI Pro.",
+    betterCapped: "Più di {n} altre offerte potrebbero essere più adatte al tuo CV. Vedile in SOJI Pro.",
     open: "Scopri in SOJI Pro quali offerte sono adatte a te e candidati a questa offerta con un CV adattato apposta.",
     openShort: "Scopri in SOJI Pro quali offerte sono adatte a te.",
   },
+  verdict: { strong: "Alta", partial: "Parziale", low: "Bassa" },
+  countryBlocked: "Questa offerta non accetta candidati dal tuo paese ({country}).",
+  applyHere: "Candidati a questa offerta",
   ctaOpen: "Prova SOJI Pro gratis per 7 giorni",
-  ctaSeat: "Prenota il mio posto da fondatore",
+  ctaSeat: "Ottieni l’accesso anticipato a SOJI Pro",
   trialNote: "7 giorni gratis, con 1 CV adattato incluso. Disdici quando vuoi.",
   again: "Verifica un altro CV",
   resultReady: "Risultato pronto",
@@ -431,7 +468,7 @@ const it: MatchCopy = {
 
 const hi: MatchCopy = {
   title: "इस नौकरी से आपका मेल",
-  intro: "अपने CV की तुलना इस विज्ञापन से करें। तय नियम, कोई AI नहीं, मुफ़्त।",
+  intro: "10 सेकंड में देखें कि आपका CV इस नौकरी से कितना मेल खाता है। मुफ़्त, बिना साइन-अप।",
   open: "मेरा मेल देखें",
   pasteLabel: "अपना CV पेस्ट करें",
   pastePlaceholder: "अपने CV का टेक्स्ट यहाँ पेस्ट करें…",
@@ -441,7 +478,7 @@ const hi: MatchCopy = {
   anywhere: "नहीं बताना चाहता/चाहती",
   submit: "मेरा मेल देखें",
   checking: "जाँच हो रही है…",
-  privacy: "हम आपका CV सिर्फ़ इस जाँच के लिए पढ़ते हैं और इसे अपने सर्वर पर कभी सेव नहीं करते। यह टैब इसे तब तक रखता है जब तक आप इसे बंद नहीं करते, ताकि दूसरी नौकरियों के पेज पर भी यह काम आए।",
+  privacy: "आपका CV हमारे सर्वर पर सेव नहीं होता। सिर्फ़ यह टैब इसे रखता है।",
   saved: "इस टैब में पहले इस्तेमाल किए गए CV से भरा गया।",
   forget: "मेरा CV भूल जाएँ",
   result: "{percent}% मेल",
@@ -460,7 +497,7 @@ const hi: MatchCopy = {
   },
   gaps: {
     country_closed: "आपका देश ({country}) उन देशों में नहीं है जहाँ से भर्ती होती है",
-    office_abroad: "ऑफ़िस आपके देश से बाहर ({countries}) है: आपको वहीं से काम करना होगा",
+    office_abroad: "ऑफ़िस की जगह: {countries}, आपके देश से बाहर। आपको वहीं से काम करना होगा",
     language_missing: "इसमें {languages} माँगी गई है, जो आपके CV में नहीं दिखती",
     field_other: "इसमें ऐसा पेशा माँगा गया है जो आपके CV का नहीं है",
     role_different: "आपका CV अलग तरह के काम के बारे में है",
@@ -471,14 +508,19 @@ const hi: MatchCopy = {
   },
   more: {
     count: "आपसे मेल खाने वाली {n} और नौकरियाँ हैं। उन्हें SOJI Pro में देखें और इस नौकरी के लिए खास तौर पर तैयार किए गए CV के साथ आवेदन करें।",
-    countShort: "आपसे मेल खाने वाली {n} और नौकरियाँ हैं। उन्हें SOJI Pro में देखें।",
     countOne: "आपसे मेल खाने वाली {n} और नौकरी है। उसे SOJI Pro में देखें और इस नौकरी के लिए खास तौर पर तैयार किए गए CV के साथ आवेदन करें।",
-    countOneShort: "आपसे मेल खाने वाली {n} और नौकरी है। उसे SOJI Pro में देखें।",
+    countCapped: "आपसे मेल खाने वाली {n} से ज़्यादा और नौकरियाँ हैं। उन्हें SOJI Pro में देखें और इस नौकरी के लिए खास तौर पर तैयार किए गए CV के साथ आवेदन करें।",
+    better: "{n} और नौकरियाँ हैं जो आपके CV से बेहतर मेल खा सकती हैं। उन्हें SOJI Pro में देखें।",
+    betterOne: "एक और नौकरी है जो आपके CV से बेहतर मेल खा सकती है। उसे SOJI Pro में देखें।",
+    betterCapped: "{n} से ज़्यादा और नौकरियाँ हैं जो आपके CV से बेहतर मेल खा सकती हैं। उन्हें SOJI Pro में देखें।",
     open: "SOJI Pro में देखें कि कौन-सी नौकरियाँ आपके लिए सही हैं और इस नौकरी के लिए खास तौर पर तैयार किए गए CV के साथ आवेदन करें।",
     openShort: "SOJI Pro में देखें कि कौन-सी नौकरियाँ आपके लिए सही हैं।",
   },
+  verdict: { strong: "मज़बूत", partial: "आंशिक", low: "कम" },
+  countryBlocked: "यह नौकरी आपके देश ({country}) से भर्ती नहीं करती।",
+  applyHere: "इस नौकरी के लिए आवेदन करें",
   ctaOpen: "SOJI Pro 7 दिन मुफ़्त आज़माएँ",
-  ctaSeat: "मेरी फ़ाउंडर सीट सुरक्षित करें",
+  ctaSeat: "SOJI Pro का अर्ली ऐक्सेस पाएँ",
   trialNote: "7 दिन मुफ़्त, नौकरी के अनुसार तैयार 1 CV शामिल। कभी भी रद्द करें।",
   again: "दूसरा CV जाँचें",
   resultReady: "नतीजा तैयार",

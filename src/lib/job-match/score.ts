@@ -170,14 +170,55 @@ export const SHOWN_STOP_WORDS = new Set([
   "they", "them", "this", "that", "these", "those", "with", "from", "have", "has", "had", "been", "being", "are", "were", "was", "is",
   "experience", "opportunity", "opportunities", "environment", "culture", "mission", "impact", "passion", "passionate", "excited",
   "love", "fast", "paced", "dynamic", "ideal", "candidate", "candidates", "apply", "application", "benefits", "offer", "offers", "plus",
+  // Seniority words: they say how senior the role is, not what it is about.
+  "staff", "senior", "junior", "lead", "principal", "head", "intern", "interns", "internship", "entry", "mid",
 ]);
 const meaningful = (words: string[]) => words.filter((w) => w.length > 2 && !SHOWN_STOP_WORDS.has(w.toLowerCase()));
+
+/** A looser root than the ranking's stem, so "engineering"/"Engineer" and "designer"/"designed" meet. Display only. */
+export function wordRoot(word: string): string {
+  let w = word.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  for (let i = 0; i < 2; i++) {
+    const next = w.replace(/(ings|ing|ions|ion|ments|ment|ers|er|ed|es|s)$/, "");
+    if (next.length < 4 || next === w) break;
+    w = next;
+  }
+  return w;
+}
+
+/** Each root of the CV with the first form the CV writes it in. */
+export function cvForms(cvText: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const raw of cvText.normalize("NFC").match(/\p{L}{3,}/gu) ?? []) {
+    const root = wordRoot(raw);
+    if (!out.has(root)) out.set(root, raw.toLowerCase());
+  }
+  return out;
+}
+
+/**
+ * The posting's repeated words as the card shows them: a word whose root is in the CV is shown as the CV writes it (never as a
+ * missing word); the rest stay missing. Display only: the % keeps counting the ranking's own split.
+ */
+export function shownTerms(terms: { present: string[]; missing: string[] } | null, cvText: string): { present: string[]; missing: string[] } {
+  if (!terms) return { present: [], missing: [] };
+  const forms = cvForms(cvText);
+  const present: string[] = [];
+  const missing: string[] = [];
+  for (const w of meaningful([...terms.present, ...terms.missing])) {
+    const form = forms.get(wordRoot(w));
+    if (form) {
+      if (!present.includes(form) && !SHOWN_STOP_WORDS.has(form)) present.push(form);
+    } else if (!terms.present.includes(w) && !missing.includes(w)) missing.push(w);
+  }
+  return { present, missing };
+}
 
 /**
  * Up to 3 reasons it fits and up to 3 things missing, only from what the check found (never filled up to three). Like the CV
  * Review, it states what the posting lists and which of its words the CV uses; it never says a skill is or is not there.
  */
-export function explain(f: CardFit, country: string): { reasons: Reason[]; gaps: Gap[] } {
+export function explain(f: CardFit, country: string, cvText = ""): { reasons: Reason[]; gaps: Gap[] } {
   const reasons: Reason[] = [];
   const gaps: Gap[] = [];
   if (f.office) {
@@ -192,10 +233,10 @@ export function explain(f: CardFit, country: string): { reasons: Reason[]; gaps:
   // more specific kind-of-work gap; "similar work" vs "a profession your CV is not in" keeps the profession gap.
   if (f.field.state === "ok" && f.role.state !== "different") reasons.push({ k: "field" });
   if (f.role.state === "close" && f.field.state !== "other") reasons.push({ k: "role" });
-  if (f.role.state === "different") gaps.push({ k: "role_different" });
+  // "Another profession" already says it: "another kind of work" next to it is the same point twice.
+  if (f.role.state === "different" && f.field.state !== "other") gaps.push({ k: "role_different" });
   if (f.language.state === "ok") reasons.push({ k: "language", codes: f.language.codes });
-  const present = meaningful(f.terms?.present ?? []);
-  const missing = meaningful(f.terms?.missing ?? []);
+  const { present, missing } = cvText ? shownTerms(f.terms, cvText) : { present: meaningful(f.terms?.present ?? []), missing: meaningful(f.terms?.missing ?? []) };
   if (present.length) reasons.push({ k: "words", words: present.slice(0, WORDS_SHOWN) });
   if (missing.length >= MISSING_MIN) gaps.push({ k: "words_missing", words: missing.slice(0, WORDS_SHOWN) });
   if (f.language.state === "check") gaps.push({ k: "language_check", codes: f.language.codes });

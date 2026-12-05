@@ -29,7 +29,7 @@ export async function runMatch(input: { text: string; country: string; section: 
   const prefs = cardPrefs(text, input.country);
   const field = inferField(text);
   const fit = cardFit(job, text, input.country, prefs, field);
-  const { reasons, gaps } = explain(fit, input.country);
+  const { reasons, gaps } = explain(fit, input.country, text);
 
   const pool = await deps.pool(input.country).catch(() => null);
   const more = pool ? capMore(countMore(pool, prefs, field, text, `${input.section}:${input.slug}`)) : null;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CV } from "./fixtures";
-import { BLOCKED_MAX, DIFFERENT_MAX, MORE_CAP, capMore, cardFit, cardPrefs, countMore, explain, inferField, matchPercent, moreKind, type CardJob, type PoolJob } from "./score";
+import { shownTerms, wordRoot, BLOCKED_MAX, DIFFERENT_MAX, MORE_CAP, capMore, cardFit, cardPrefs, countMore, explain, inferField, matchPercent, moreKind, type CardJob, type PoolJob } from "./score";
 
 
 
@@ -173,5 +173,31 @@ describe("UX QA: display-only clean-up of reasons", () => {
     expect(e2.gaps.map((g) => g.k)).toContain("field_other");
     const withField = { ...diff, field: { state: "ok" as const } };
     expect(matchPercent(withField)).toBe(matchPercent(diff));
+  });
+});
+
+describe("QA round 3: words as the CV writes them", () => {
+  it("roots meet across word forms", () => {
+    expect(wordRoot("engineering")).toBe(wordRoot("Engineer"));
+    expect(wordRoot("designer")).toBe(wordRoot("designed"));
+    expect(wordRoot("controls")).toBe(wordRoot("control"));
+  });
+  it("shows the CV's own form, and never lists as missing a word whose root is in the CV", () => {
+    const cv = "Senior Engineer. I designed infection control processes for hospital wards and audited sterilisation.";
+    const t = shownTerms({ present: ["designer", "controls"], missing: ["engineering", "sterilisation", "pharmacy", "radiology"] }, cv);
+    expect(t.present).toEqual(["designed", "control", "engineer", "sterilisation"]);
+    expect(t.missing).toEqual(["pharmacy", "radiology"]);
+  });
+  it("seniority words are never shown", () => {
+    const t = shownTerms({ present: [], missing: ["senior", "staff", "principal", "lead", "kubernetes", "terraform"] }, "Gardener.");
+    expect(t.missing).toEqual(["kubernetes", "terraform"]);
+  });
+  it("another profession and another kind of work: only the first", () => {
+    const prefs = cardPrefs(CV, "PT");
+    const base = cardFit(job, CV, "PT", prefs, "finance_accounting");
+    const both = { ...base, field: { state: "other" as const }, role: { state: "different" as const } };
+    const keys = explain(both, "PT", CV).gaps.map((g) => g.k);
+    expect(keys).toContain("field_other");
+    expect(keys).not.toContain("role_different");
   });
 });

@@ -6,7 +6,7 @@ import { wdb, worldEnabled } from "./db";
 import { readSnapshot, type WorldFacets } from "./queries";
 import { worldJobGeo } from "@/lib/geo/job-geo";
 import { NAV_SEARCHED_KEY } from "./nav-searched";
-import { buildWorldNav, GEO_HUB_LIMIT, hubCountries, searchedCountries, type CountryCount, type WorldCitySummary, type WorldNavData } from "./geo-hub-paths";
+import { buildWorldNav, countryHubPath, GEO_HUB_LIMIT, hubCountries, searchedCountries, type CountryCount, type WorldCitySummary, type WorldNavData, worldCityHubPath } from "./geo-hub-paths";
 
 /**
  * Worldwide country and city hubs + the header "Worldwide" menu, behind the switch `world_geo_hubs` (AppSetting, OFF by
@@ -71,6 +71,29 @@ export async function worldCityHub(slug: string) {
   rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
   const lastSeen = rows.reduce((m, j) => Math.max(m, j.lastSeenAt.getTime()), 0);
   return { city, n: sum.n, jobs: rows, checked: lastSeen ? new Date(lastSeen) : null };
+}
+
+/**
+ * Cross-links into the hubs from other pages (QA B 2026-12-05: AI country page and visa hub → country hub, Tech city hub →
+ * Worldwide city hub): the hub path only while the switch is on and the hub has roles in the snapshot (it would 404 otherwise).
+ * Never throws: a page without the world database simply shows no link.
+ */
+export async function countryHubLink(code: string): Promise<string | null> {
+  try {
+    if (!worldEnabled() || !(await getWorldGeoHubsOn())) return null;
+    return (await snapshotCountryCounts()).some((c) => c.code === code && c.n > 0) ? countryHubPath(code) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function cityHubLink(slug: string): Promise<string | null> {
+  try {
+    if (!worldEnabled() || !(await getWorldGeoHubsOn())) return null;
+    return ((await snapshotCityCounts())[slug]?.n ?? 0) > 0 ? worldCityHubPath(slug) : null;
+  } catch {
+    return null;
+  }
 }
 
 let navMem: Map<string, { at: number; v: WorldNavData }> = new Map();

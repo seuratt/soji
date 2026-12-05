@@ -10,7 +10,9 @@ import { hiddenCountry } from "@/lib/geo/guard";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { worldVisaHub } from "@/lib/world/queries";
 import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
-import { VISA_HUB_BASE, VISA_HUB_LOCALES, visaCopy, visaCountryFromSlug, visaCountrySlug, visaHubContent } from "@/lib/world/visa-copy";
+import { countryHubLink } from "@/lib/world/geo-hubs";
+import { geoHubCopy } from "@/lib/world/geo-hub-copy";
+import { countryName, VISA_HUB_BASE, VISA_HUB_LOCALES, visaCopy, visaCountryFromSlug, visaCountrySlug, visaHubContent } from "@/lib/world/visa-copy";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
 import { formatWorldSalary } from "@/lib/world/filter-copy";
 import { cityCopy } from "@/lib/tech-jobs/city-copy";
@@ -93,6 +95,8 @@ export default async function VisaHubPage({ params }: { params: Params }) {
     { name: content.title, url: localizedUrl(locale, path) },
   ]);
   const all = `${worldListPath(locale)}?visa=yes&country=${code}`;
+  // All roles of the country (Worldwide country hub), only while the hubs are on.
+  const countryHub = await countryHubLink(code);
   return (
     <Container className="py-14 sm:py-20">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(faqJsonLd) }} />
@@ -104,6 +108,9 @@ export default async function VisaHubPage({ params }: { params: Params }) {
       </nav>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{content.title}</h1>
       <p className="mt-4 max-w-2xl rounded-2xl border border-surface-border bg-surface p-5 text-text">{content.answer}</p>
+      {countryHub && (
+        <p className="mt-6 text-sm"><Link href={countryHub} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{geoHubCopy(locale).countryTitle(code, countryName(code, locale))}</Link></p>
+      )}
       <h2 className="mt-12 text-xl font-semibold text-text">{v.listHeading} <span className="text-text-muted">({hub.total})</span></h2>
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {hub.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}

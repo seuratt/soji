@@ -18,6 +18,8 @@ type GeoCopy = {
   seeAll: (n: string) => string;
   visa: (code: string) => string;
   tech: (city: string) => string;
+  /** Link to the AI-training projects page of the country (/jobs/country/{slug}). */
+  ai: (code: string) => string;
   citiesIn: (code: string) => string;
   countriesTitle: string;
   countriesIntro: string;
@@ -39,6 +41,7 @@ const en: GeoCopy = {
   seeAll: (n) => `See all ${n} roles`,
   visa: (code) => `Visa sponsorship jobs ${inCountry(code, "en")}`,
   tech: (city) => `Tech & startup roles in ${city}`,
+  ai: (code) => `AI training projects ${inCountry(code, "en")}`,
   citiesIn: (code) => `Cities ${inCountry(code, "en")}`,
   countriesTitle: "Jobs by country",
   countriesIntro: "Every country with open roles in Worldwide jobs, from A to Z.",
@@ -60,6 +63,7 @@ const pt: GeoCopy = {
   seeAll: (n) => `Ver as ${n} vagas`,
   visa: (code) => `Vagas com patrocínio de visto ${inCountry(code, "pt")}`,
   tech: (city) => `Vagas em tecnologia e startups em ${city}`,
+  ai: (code) => `Projetos de treino de IA ${inCountry(code, "pt")}`,
   citiesIn: (code) => `Cidades ${inCountry(code, "pt")}`,
   countriesTitle: "Vagas por país",
   countriesIntro: "Todos os países com vagas abertas nas Vagas internacionais, de A a Z.",
@@ -81,6 +85,7 @@ const es: GeoCopy = {
   seeAll: (n) => `Ver las ${n} ofertas`,
   visa: (code) => `Empleos con patrocinio de visado ${inCountry(code, "es")}`,
   tech: (city) => `Empleos en tecnología y startups en ${city}`,
+  ai: (code) => `Proyectos de entrenamiento de IA ${inCountry(code, "es")}`,
   citiesIn: (code) => `Ciudades ${inCountry(code, "es")}`,
   countriesTitle: "Empleos por país",
   countriesIntro: "Todos los países con ofertas abiertas en Trabajos en el extranjero, de la A a la Z.",
@@ -102,6 +107,7 @@ const fr: GeoCopy = {
   seeAll: (n) => `Voir les ${n} offres`,
   visa: (code) => `Emplois avec parrainage de visa ${inCountry(code, "fr")}`,
   tech: (city) => `Emplois tech et startups à ${city}`,
+  ai: (code) => `Projets d'entraînement d'IA ${inCountry(code, "fr")}`,
   citiesIn: (code) => `Villes ${inCountry(code, "fr")}`,
   countriesTitle: "Emplois par pays",
   countriesIntro: "Tous les pays avec des offres ouvertes dans Emplois dans le monde, de A à Z.",
@@ -123,6 +129,7 @@ const de: GeoCopy = {
   seeAll: (n) => `Alle ${n} Stellen ansehen`,
   visa: (code) => `Jobs mit Visa-Sponsoring ${inCountry(code, "de")}`,
   tech: (city) => `Tech- und Startup-Jobs in ${city}`,
+  ai: (code) => `KI-Trainingsprojekte ${inCountry(code, "de")}`,
   citiesIn: (code) => `Städte ${inCountry(code, "de")}`,
   countriesTitle: "Jobs nach Land",
   countriesIntro: "Alle Länder mit offenen Stellen in Jobs weltweit, von A bis Z.",
@@ -144,6 +151,7 @@ const it: GeoCopy = {
   seeAll: (n) => `Vedi tutte le ${n} offerte`,
   visa: (code) => `Lavoro con sponsorizzazione del visto ${inCountry(code, "it")}`,
   tech: (city) => `Lavoro tech e startup a ${city}`,
+  ai: (code) => `Progetti di addestramento IA ${inCountry(code, "it")}`,
   citiesIn: (code) => `Città ${inCountry(code, "it")}`,
   countriesTitle: "Lavoro per paese",
   countriesIntro: "Tutti i paesi con offerte aperte in Lavoro nel mondo, dalla A alla Z.",
@@ -165,6 +173,7 @@ const hi: GeoCopy = {
   seeAll: (n) => `सभी ${n} नौकरियां देखें`,
   visa: (code) => `${inCountry(code, "hi")} वीज़ा स्पॉन्सरशिप वाली नौकरियां`,
   tech: (city) => `${city} में टेक और स्टार्टअप नौकरियां`,
+  ai: (code) => `${inCountry(code, "hi")} AI ट्रेनिंग प्रोजेक्ट`,
   citiesIn: (code) => `${inCountry(code, "hi")} शहर`,
   countriesTitle: "देश के अनुसार नौकरियां",
   countriesIntro: "दुनिया भर की नौकरियों में खुली नौकरियों वाले सभी देश, A से Z तक।",

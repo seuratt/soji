@@ -13,6 +13,7 @@ import { WORLD_LIST, worldListPath } from "@/lib/world/copy";
 import { formatWorldSalary } from "@/lib/world/filter-copy";
 import { countryName, visaHubPath } from "@/lib/world/visa-copy";
 import { worldVisaCountries } from "@/lib/world/queries";
+import { COUNTRY_FACETS } from "@/lib/job-facets";
 import { geoHubCopy } from "@/lib/world/geo-hub-copy";
 import { countryHub, getWorldGeoHubsOn, snapshotCityCounts } from "@/lib/world/geo-hubs";
 import { COUNTRIES_INDEX, countryFromHubSlug, countryHubPath, geoHubIndexable, GEO_HUB_INDEXED, worldCityHubPath } from "@/lib/world/geo-hub-paths";
@@ -78,6 +79,8 @@ export default async function CountryHubPage({ params }: { params: Params }) {
   const path = countryHubPath(code).slice(1);
   const visa = (await worldVisaCountries().catch(() => [])).some((v) => v.code === code);
   const citySums = await snapshotCityCounts();
+  // Cross-link to the AI-training projects page of the same country (another intent, its own canonical).
+  const ai = COUNTRY_FACETS.find((f) => f.iso === code);
   const cities = CITIES.filter((c) => c.country === code && (citySums[c.slug]?.n ?? 0) > 0);
   const card = (j: (typeof hub.jobs)[number]) => ({
     slug: j.slug,
@@ -105,9 +108,10 @@ export default async function CountryHubPage({ params }: { params: Params }) {
       <p className="mt-4 max-w-2xl rounded-2xl border border-surface-border bg-surface p-5 text-text">
         {g.countryAnswer(fmt(hub.n, locale), code, hub.checked ? formatDate(hub.checked, locale) : null)}
       </p>
-      {(visa || cities.length > 0) && (
+      {(visa || ai || cities.length > 0) && (
         <ul className="mt-6 flex flex-wrap gap-2 text-sm">
           {visa && <li><Link href={visaHubPath(code)} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{g.visa(code)}</Link></li>}
+          {ai && <li><Link href={`/jobs/country/${ai.slug}`} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{g.ai(code)}</Link></li>}
           {cities.map((c) => (
             <li key={c.slug}><Link href={worldCityHubPath(c.slug)} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{cityName(c, locale)}</Link></li>
           ))}

@@ -30,8 +30,10 @@ Every statement carries its own cap in code (`SET STATEMENT max_statement_time=5
 # up to 5 sample lines each, and saves the same in logs/world-backfill-geo.dry.report.json.
 npx tsx scripts/world-backfill-geo.ts geo --codes VA,NC,AZ,MO,KY,MS,VU --max-batches 40
 ```
-Review every group in the report. Rule (QA B 2026-12-05): a row changes only when the text names a country or a state (or an
-unshared town and the stored code is a misreading of a code in the text) and the stored country is not one the text supports.
+Review every group in the report. Rule (QA B 2026-12-05, tightened in round 2 and shared with the role pages through
+`storedLooksMisread` in `src/lib/geo/job-geo.ts`): the stored code is trusted; a row changes only when the text names a country
+or a state (or an unshared town and the stored code is a misreading of a code in the text), the stored country is not one the
+text supports, and the stored code is one loaders misread (`MISREAD_PRONE`, the `--codes` list) or a token of the text.
 Expected: `Charlotte, NC, United States` NC → US; `Nouméa, NC`, `Owendo, GA`, bare `AZ` and right multi-location rows unchanged.
 Send the report to Pedro; a group that looks wrong means stop and fix the parser first.
 If they look right and Pedro approves:
@@ -44,12 +46,15 @@ npx tsx scripts/world-backfill-geo.ts geo --apply --codes CA,IN,NL
 - Resumable: run the same command again; it continues from `logs/world-backfill-geo.state.json`. Delete that file only to
   start over.
 - Undo: every change is in `logs/world-backfill-geo.undo.jsonl` (`id`, old `country`/`countries`/`regions`, new values).
-  Reverse with `npx tsx scripts/world-backfill-undo.ts geo` (dry run, prints counts) then `… geo --apply`. It restores a row
+  Reverse with `npx tsx scripts/world-backfill-undo.ts geo` (dry run, prints the number of rows it would restore and the
+  statements) then `… geo --apply`. It restores a row
   only while it still holds the value the backfill wrote; same window and 5 s cap.
 - After each run, wait for one snapshot cycle (`snapshots.sh`, every 10 min) and compare `snap:facets` country counts.
 - Then lift the caps of the repaired codes without a code change: `WORLD_GEO_CAPS="AZ:-,MO:-,NC:-"` in the app environment
   (restart), or edit the defaults in `src/lib/geo/guard.ts` with the next deploy. Until then a code is shown only while its
-  count is plausible (Azerbaijan up to 1,500 roles…) and hidden above it.
+  count is plausible (Azerbaijan up to 1,500 roles…) and hidden above it. One cap per code (New Caledonia and the Cayman
+  Islands 200). An entry of `WORLD_GEO_CAPS` that is not `CODE:number` or `CODE:-` is ignored with a `[geo guard]` warning in
+  the app log: check the log after a restart.
 
 ## Step 2: close German EURES duplicates (after step 1, separate night)
 The new loader no longer stores EURES rows for Germany (`WORLD_EURES_SKIP`, default `DE`). The rows already stored are closed
@@ -62,6 +67,15 @@ npx tsx scripts/world-backfill-geo.ts eures-de --apply                    # ~1 7
 - Undo: `logs/world-backfill-eures-de.undo.jsonl` has every id; `npx tsx scripts/world-backfill-undo.ts eures-de [--apply]`
   reopens them (closedAt NULL, missCount 0) in batches of 500.
 - The public total drops by about 0.6 M. Tell Pedro before, and do not publish a new "8M" number until the snapshot confirms.
+
+### Public-service duplicates (BA, EURES and national services): what the dedupe key can and cannot match
+The key of a public-service role is employer + title without gender markers + country + state + **town** (the whole first place,
+accents folded: "München" → "munchen", "Pleß" → "pless"; QA B round 2). A first place that is only a state, region or country
+("Schleswig-Holstein", "Västra Götalands län", "DE (DEA2D)") gives no town, and the role keeps the general key.
+Known limitation: outside Germany, EURES often writes a district or region where the national service writes the town
+("Calvados, Normandie, France", "DE (DEA2D)", "Västra Götalands län…"), and a district written like a town ("Calvados",
+"Unterallgäu") reads as one. Such EURES copies do not meet the national ad and both stay listed. That is why only Germany's
+EURES rows are skipped at load (`WORLD_EURES_SKIP=DE`, Pedro 2026-12-05); widening it needs a sample check per country first.
 
 ## Step 3: close step of the Stapply loads
 Nothing to run by hand. From the next nightly load, `world-stapply-load.ts` closes unseen rows in batches of 1 000 ids
@@ -98,3 +112,9 @@ Sources: our anonymous page counter (`PageHit`, last 7 days: Worldwide country h
 if given, Search Console CSV exports saved locally (the script makes no external calls). Score = visits + 3 × clicks +
 impressions / 50. Fewer than 5 countries with data keeps the current list. The `?country=` list filter is not counted (the
 counter stores paths only); with the hubs on, most country interest lands on hub paths.
+
+## Remote roles with no country in JobPosting (Pedro 2026-12-05)
+Google needs a country for a TELECOMMUTE JobPosting. For a remote role whose location names none (unknown or "Worldwide"), the
+role page uses the employer's country (`src/lib/geo/company-country.ts`: source, career-site country TLD, else the clear
+majority country of the board's other on-site roles, one capped LIMIT 200 query) for `applicantLocationRequirements` only; the
+"Can you apply from your country?" answer is not changed. With no employer country the page has no JobPosting (still indexed).

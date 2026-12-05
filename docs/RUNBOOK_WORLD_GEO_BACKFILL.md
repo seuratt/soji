@@ -131,11 +131,11 @@ services) their own key, so after deploy ~94% of the stored public-service rows 
 rewritten ("same" only touches `lastSeenAt`) and twins are looked up for new ids only, so **during the transition the twin
 lookup checks both keys**: `dedupKey IN (public key, general key)` (one read on the `dedupKey` index). Without it, copies from
 another source that were suppressed would come back as their own roles until the old row closes.
-- Every other source (aggregators such as Stapply included) keeps the general key and, during the transition, also looks up
-  the public key its location gives (`dedupKey IN (general key, public key)`, the same single index read), so an aggregator
-  copy of a public-service ad stored under the new public key is still a twin (Pedro 2026-12-05).
+- Every other source (aggregators such as Stapply included) keeps the general key and **always** also looks up the public
+  key its location gives (`dedupKey IN (general key, public key)`, the same single index read), so an aggregator copy of a
+  public-service ad stored under the public key is a twin. This direction is permanent, with no end date (Pedro 2026-12-05).
 - `WORLD_DEDUP_TRANSITION_END` = ISO date the transition ends (default `2027-02-01`, confirmed by Pedro), or `off` to end it
-  now. After that date every source looks up its own key only.
+  now. It applies only to public-service ids looking up the old general key; after it they look up their public key only.
 - Plan (Pedro 2026-12-05): let the transition run until 2027-02-01. Rows are rewritten with the new key on any change; the
   re-key below is **not** run.
 

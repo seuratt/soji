@@ -35,32 +35,39 @@ describe("public-service dedupe key transition (QA B round 4)", () => {
   });
 });
 
-describe("every source looks up both keys during the transition (Pedro 2026-12-05)", () => {
+describe("aggregators always look up the public key too (Pedro 2026-12-05, permanent)", () => {
   beforeEach(() => {
     findFirst.mockReset();
     update.mockClear();
   });
   const copy = { ...role, id: "stapply:9", source: "stapply", board: "stapply" };
   const copyGroup = { ...group, primary: copy };
+  const pub = () => publicKeyFor(role.company, role.title, role.location, "onsite")!;
+  const general = dedupKeyOf(role.company, role.title, role.location, "onsite");
   it("an aggregator copy is caught as a twin of a public-service row stored under the new public key (one IN lookup)", async () => {
-    const pub = publicKeyFor(role.company, role.title, role.location, "onsite")!;
     // The public-service row is stored under the public key; the mock answers only a lookup that includes it.
-    findFirst.mockImplementation(async ({ where }) => (where.dedupKey?.in?.includes(pub) ? { id: "ba-row", board: "bundesagentur" } : null));
+    findFirst.mockImplementation(async ({ where }) => (where.dedupKey?.in?.includes(pub()) ? { id: "ba-row", board: "bundesagentur" } : null));
     const out = await storeWorldRole(copyGroup, new Date("2026-12-06T03:00:00Z"));
     expect(out).toBe("duplicate");
     expect(findFirst).toHaveBeenCalledTimes(1);
-    expect(findFirst.mock.calls[0][0].where.dedupKey).toEqual({ in: [dedupKeyOf(role.company, role.title, role.location, "onsite"), pub] });
+    expect(findFirst.mock.calls[0][0].where.dedupKey).toEqual({ in: [general, pub()] });
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "ba-row" } }));
   });
-  it("after the transition the aggregator looks up its own key only", async () => {
-    findFirst.mockResolvedValueOnce(null);
+  it("keeps both keys after the transition end date and with the transition off", async () => {
+    findFirst.mockResolvedValue({ id: "ba-row", board: "bundesagentur" });
+    expect(await storeWorldRole(copyGroup, new Date("2027-06-01T03:00:00Z"))).toBe("duplicate");
     vi.stubEnv("WORLD_DEDUP_TRANSITION_END", "off");
     try {
-      await storeWorldRole(copyGroup, new Date("2026-12-06T03:00:00Z")).catch(() => "");
+      expect(await storeWorldRole(copyGroup, new Date("2026-12-06T03:00:00Z"))).toBe("duplicate");
     } finally {
       vi.unstubAllEnvs();
     }
-    expect(findFirst.mock.calls[0][0].where.dedupKey).toBe(dedupKeyOf(role.company, role.title, role.location, "onsite"));
+    for (const call of findFirst.mock.calls) expect(call[0].where.dedupKey).toEqual({ in: [general, pub()] });
+  });
+  it("a public-service id stops looking up the old general key after the end date", async () => {
+    findFirst.mockResolvedValue(null);
+    await storeWorldRole(group, new Date("2027-06-01T03:00:00Z")).catch(() => "");
+    expect(findFirst.mock.calls[0][0].where.dedupKey).toBe(pub());
     expect(dedupTransitionOn(new Date("2027-02-01T00:00:00Z"), "")).toBe(false);
     expect(dedupTransitionOn(new Date("2027-01-31T23:59:00Z"), "")).toBe(true);
   });

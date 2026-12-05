@@ -127,9 +127,10 @@ const placesLine = (line: string, fallback: string) => {
  * not rewrite it), and twins are looked up only for new ids, so without a transition a copy from another source would no
  * longer find the row stored under the old key and would come back as its own role. Until the transition ends, the twin
  * lookup of a public-service role checks both keys (`dedupKey IN (public, general)`, one index read).
- * Every other source (aggregators such as Stapply included) does the same the other way round (Pedro 2026-12-05): its key
- * stays the general one, and while the transition lasts its lookup also checks the public key its location gives, so an
- * aggregator copy of a public-service ad stored under the new public key is still caught as a twin.
+ * Every other source (aggregators such as Stapply included) does the same the other way round, permanently (Pedro
+ * 2026-12-05): its key stays the general one and its lookup always also checks the public key its location gives, so an
+ * aggregator copy of a public-service ad stored under the public key is caught as a twin. WORLD_DEDUP_TRANSITION_END applies
+ * only to public-service ids looking up the old general key.
  *
  * WORLD_DEDUP_TRANSITION_END: ISO date the transition ends (default below), or "off" to end it now. End it once every open
  * public-service row has been rewritten or re-keyed (docs/RUNBOOK_WORLD_GEO_BACKFILL.md, optional re-key script).
@@ -181,8 +182,9 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
   }
   let takeover: string | null = null;
   if (!existing) {
-    // Public-service roles also look under the general key; every other source also under the public key (transition only).
-    const keys = dedupTwinKeys(dedupKey, isPublic ? [generalKey] : dedupTransitionOn(now) ? [publicKeyFor(p.company, g.title, location, p.workMode)] : [], now);
+    // Public-service roles also look under the old general key until the transition ends; every other source always also
+    // under the public key. One indexed read either way.
+    const keys = isPublic ? dedupTwinKeys(dedupKey, [generalKey], now) : [...new Set([dedupKey, publicKeyFor(p.company, g.title, location, p.workMode)].filter((k): k is string => !!k))];
     const twin = await db.worldJob.findFirst({ where: { dedupKey: keys.length > 1 ? { in: keys } : dedupKey, closedAt: null, externalId: { not: p.id } }, select: { id: true, board: true } });
     // A role first stored from the Stapply snapshot is taken over by our own reader of the same board: the row (and its page
     // address) stays, but from now on our fresher read updates and closes it.

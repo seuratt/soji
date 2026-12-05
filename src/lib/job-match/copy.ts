@@ -1,0 +1,426 @@
+import type { Gap, Reason } from "./score";
+
+/**
+ * Copy of the "Your match with this job" card and its line in the apply popup, in every live site language. The Pro line is
+ * Pedro's wording (2026-12-05). Rules: the free week promises at most 1 tailored CV; never replies, interviews or income.
+ * Placeholders: {n} {percent} {country} {countries} {languages} {words}.
+ */
+export type MatchCopy = {
+  title: string;
+  intro: string;
+  open: string;
+  pasteLabel: string;
+  pastePlaceholder: string;
+  or: string;
+  uploadLabel: string;
+  countryLabel: string;
+  anywhere: string;
+  submit: string;
+  checking: string;
+  privacy: string;
+  result: string;
+  reasonsTitle: string;
+  gapsTitle: string;
+  noReasons: string;
+  noGaps: string;
+  reasons: Record<Reason["k"], string>;
+  gaps: Record<Gap["k"], string>;
+  more: { count: string; unknown: string; none: string };
+  ctaOpen: string;
+  ctaSeat: string;
+  trialNote: string;
+  again: string;
+  errors: { short: string; file: string; busy: string; unavailable: string };
+  popup: { entry: string; result: string };
+};
+
+const en: MatchCopy = {
+  title: "Your match with this job",
+  intro: "Compare your CV with this posting. Fixed rules, no AI, free.",
+  open: "Check my match",
+  pasteLabel: "Paste your CV",
+  pastePlaceholder: "Paste the text of your CV here…",
+  or: "or",
+  uploadLabel: "Upload it (PDF or Word, up to 5 MB)",
+  countryLabel: "Where you live",
+  anywhere: "Not saying",
+  submit: "See my match",
+  checking: "Checking…",
+  privacy: "We read your CV for this check only. It is not saved.",
+  result: "{percent}% match",
+  reasonsTitle: "Why it fits",
+  gapsTitle: "What’s missing",
+  noReasons: "Nothing in your CV clearly lines up with this posting yet.",
+  noGaps: "Nothing obvious is missing.",
+  reasons: {
+    worldwide: "Open to applicants in any country",
+    country: "Open to applicants in {country}",
+    office_here: "The office is in {countries}, where you live",
+    field: "It is in your field",
+    role: "Your CV describes similar work",
+    language: "You have the language it asks for ({languages})",
+    words: "Your CV uses words the posting repeats: {words}",
+  },
+  gaps: {
+    country_closed: "It does not list {country} among the countries it hires from",
+    office_abroad: "The office is in {countries}: you would need to work from there",
+    language_missing: "It asks for {languages}, which your CV does not show",
+    field_other: "It asks for a profession your CV is not in",
+    role_different: "Your CV describes a different kind of work",
+    words_missing: "Words the posting repeats that your CV does not use: {words}",
+    language_check: "It asks for {languages}: check that you have it",
+    country_unknown: "The posting does not say which countries it hires from",
+  },
+  more: {
+    count: "There are {n} more jobs that match you. See them in SOJI Pro and apply to this job with a CV tailored to it.",
+    unknown: "There are more jobs that match you. See them in SOJI Pro and apply to this job with a CV tailored to it.",
+    none: "See the jobs that fit you in SOJI Pro and apply to this job with a CV tailored to it.",
+  },
+  ctaOpen: "Try SOJI Pro free for 7 days",
+  ctaSeat: "Save my founder seat",
+  trialNote: "7 days free, with 1 tailored CV included. Cancel any time.",
+  again: "Check another CV",
+  errors: {
+    short: "Paste a bit more of your CV (at least 200 characters) or upload the file.",
+    file: "We couldn’t read that file. Try a PDF or Word file, or paste the text.",
+    busy: "Too many checks right now. Try again in a minute.",
+    unavailable: "The check isn’t available right now. Please try again later.",
+  },
+  popup: { entry: "See your match with this job first (free)", result: "Your match with this job: {percent}%" },
+};
+
+const pt: MatchCopy = {
+  title: "A tua compatibilidade com esta vaga",
+  intro: "Compara o teu CV com este anúncio. Regras fixas, sem IA, grátis.",
+  open: "Ver a minha compatibilidade",
+  pasteLabel: "Cola o teu CV",
+  pastePlaceholder: "Cola aqui o texto do teu CV…",
+  or: "ou",
+  uploadLabel: "Carrega o ficheiro (PDF ou Word, até 5 MB)",
+  countryLabel: "Onde vives",
+  anywhere: "Prefiro não dizer",
+  submit: "Ver a minha compatibilidade",
+  checking: "A verificar…",
+  privacy: "Lemos o teu CV só para esta verificação. Não fica guardado.",
+  result: "{percent}% compatível",
+  reasonsTitle: "Porque encaixa",
+  gapsTitle: "O que falta",
+  noReasons: "Ainda nada no teu CV corresponde claramente a este anúncio.",
+  noGaps: "Não falta nada evidente.",
+  reasons: {
+    worldwide: "Aberta a candidatos de qualquer país",
+    country: "Aberta a candidatos em {country}",
+    office_here: "O escritório fica em {countries}, onde vives",
+    field: "É da tua área",
+    role: "O teu CV descreve trabalho semelhante",
+    language: "Tens a língua pedida ({languages})",
+    words: "O teu CV usa palavras que o anúncio repete: {words}",
+  },
+  gaps: {
+    country_closed: "Não inclui {country} nos países onde contrata",
+    office_abroad: "O escritório fica em {countries}: terias de trabalhar a partir daí",
+    language_missing: "Pede {languages}, que o teu CV não mostra",
+    field_other: "Pede uma profissão que não é a do teu CV",
+    role_different: "O teu CV descreve outro tipo de trabalho",
+    words_missing: "Palavras que o anúncio repete e o teu CV não usa: {words}",
+    language_check: "Pede {languages}: confirma que a tens",
+    country_unknown: "O anúncio não diz de que países aceita candidatos",
+  },
+  more: {
+    count: "Existem mais {n} vagas compatíveis contigo. Vê-as no SOJI Pro e candidata-te a esta vaga com um CV adaptado a ela.",
+    unknown: "Existem mais vagas compatíveis contigo. Vê-as no SOJI Pro e candidata-te a esta vaga com um CV adaptado a ela.",
+    none: "Vê no SOJI Pro as vagas que encaixam contigo e candidata-te a esta vaga com um CV adaptado a ela.",
+  },
+  ctaOpen: "Experimentar o SOJI Pro 7 dias grátis",
+  ctaSeat: "Guardar o meu lugar de fundador",
+  trialNote: "7 dias grátis, com 1 CV adaptado incluído. Cancelas quando quiseres.",
+  again: "Verificar outro CV",
+  errors: {
+    short: "Cola um pouco mais do teu CV (pelo menos 200 caracteres) ou carrega o ficheiro.",
+    file: "Não conseguimos ler esse ficheiro. Tenta um PDF ou Word, ou cola o texto.",
+    busy: "Demasiadas verificações neste momento. Tenta daqui a um minuto.",
+    unavailable: "A verificação não está disponível agora. Tenta mais tarde.",
+  },
+  popup: { entry: "Vê primeiro a tua compatibilidade com esta vaga (grátis)", result: "A tua compatibilidade com esta vaga: {percent}%" },
+};
+
+const es: MatchCopy = {
+  title: "Tu compatibilidad con esta oferta",
+  intro: "Compara tu CV con esta oferta. Reglas fijas, sin IA, gratis.",
+  open: "Ver mi compatibilidad",
+  pasteLabel: "Pega tu CV",
+  pastePlaceholder: "Pega aquí el texto de tu CV…",
+  or: "o",
+  uploadLabel: "Súbelo (PDF o Word, hasta 5 MB)",
+  countryLabel: "Dónde vives",
+  anywhere: "Prefiero no decirlo",
+  submit: "Ver mi compatibilidad",
+  checking: "Comprobando…",
+  privacy: "Leemos tu CV solo para esta comprobación. No se guarda.",
+  result: "{percent}% compatible",
+  reasonsTitle: "Por qué encaja",
+  gapsTitle: "Qué falta",
+  noReasons: "Todavía nada en tu CV coincide claramente con esta oferta.",
+  noGaps: "No falta nada evidente.",
+  reasons: {
+    worldwide: "Abierta a candidatos de cualquier país",
+    country: "Abierta a candidatos en {country}",
+    office_here: "La oficina está en {countries}, donde vives",
+    field: "Es de tu campo",
+    role: "Tu CV describe un trabajo parecido",
+    language: "Tienes el idioma que pide ({languages})",
+    words: "Tu CV usa palabras que la oferta repite: {words}",
+  },
+  gaps: {
+    country_closed: "No incluye {country} entre los países donde contrata",
+    office_abroad: "La oficina está en {countries}: tendrías que trabajar desde allí",
+    language_missing: "Pide {languages}, que tu CV no muestra",
+    field_other: "Pide una profesión que no es la de tu CV",
+    role_different: "Tu CV describe otro tipo de trabajo",
+    words_missing: "Palabras que la oferta repite y tu CV no usa: {words}",
+    language_check: "Pide {languages}: comprueba que lo tienes",
+    country_unknown: "La oferta no dice de qué países acepta candidatos",
+  },
+  more: {
+    count: "Hay {n} ofertas más compatibles contigo. Míralas en SOJI Pro y postúlate a esta oferta con un CV adaptado a ella.",
+    unknown: "Hay más ofertas compatibles contigo. Míralas en SOJI Pro y postúlate a esta oferta con un CV adaptado a ella.",
+    none: "Mira en SOJI Pro las ofertas que encajan contigo y postúlate a esta oferta con un CV adaptado a ella.",
+  },
+  ctaOpen: "Prueba SOJI Pro gratis 7 días",
+  ctaSeat: "Guardar mi plaza de fundador",
+  trialNote: "7 días gratis, con 1 CV adaptado incluido. Cancela cuando quieras.",
+  again: "Comprobar otro CV",
+  errors: {
+    short: "Pega un poco más de tu CV (al menos 200 caracteres) o sube el archivo.",
+    file: "No hemos podido leer ese archivo. Prueba con un PDF o Word, o pega el texto.",
+    busy: "Demasiadas comprobaciones ahora mismo. Inténtalo en un minuto.",
+    unavailable: "La comprobación no está disponible ahora. Inténtalo más tarde.",
+  },
+  popup: { entry: "Mira primero tu compatibilidad con esta oferta (gratis)", result: "Tu compatibilidad con esta oferta: {percent}%" },
+};
+
+const fr: MatchCopy = {
+  title: "Votre compatibilité avec cette offre",
+  intro: "Comparez votre CV à cette annonce. Règles fixes, sans IA, gratuit.",
+  open: "Voir ma compatibilité",
+  pasteLabel: "Collez votre CV",
+  pastePlaceholder: "Collez ici le texte de votre CV…",
+  or: "ou",
+  uploadLabel: "Importez-le (PDF ou Word, 5 Mo max.)",
+  countryLabel: "Où vous vivez",
+  anywhere: "Je préfère ne pas le dire",
+  submit: "Voir ma compatibilité",
+  checking: "Vérification…",
+  privacy: "Nous lisons votre CV uniquement pour cette vérification. Il n’est pas conservé.",
+  result: "{percent} % compatible",
+  reasonsTitle: "Pourquoi ça correspond",
+  gapsTitle: "Ce qui manque",
+  noReasons: "Rien dans votre CV ne correspond encore clairement à cette annonce.",
+  noGaps: "Rien d’évident ne manque.",
+  reasons: {
+    worldwide: "Ouverte aux candidats de tous les pays",
+    country: "Ouverte aux candidats en {country}",
+    office_here: "Le bureau est en {countries}, où vous vivez",
+    field: "C’est votre domaine",
+    role: "Votre CV décrit un travail similaire",
+    language: "Vous avez la langue demandée ({languages})",
+    words: "Votre CV utilise des mots que l’annonce répète : {words}",
+  },
+  gaps: {
+    country_closed: "Elle ne cite pas {country} parmi les pays où elle recrute",
+    office_abroad: "Le bureau est en {countries} : il faudrait travailler depuis là-bas",
+    language_missing: "Elle demande {languages}, que votre CV ne montre pas",
+    field_other: "Elle demande une profession qui n’est pas celle de votre CV",
+    role_different: "Votre CV décrit un autre type de travail",
+    words_missing: "Mots que l’annonce répète et que votre CV n’utilise pas : {words}",
+    language_check: "Elle demande {languages} : vérifiez que vous l’avez",
+    country_unknown: "L’annonce ne dit pas de quels pays elle accepte des candidats",
+  },
+  more: {
+    count: "Il y a {n} autres offres compatibles avec vous. Voyez-les dans SOJI Pro et postulez à cette offre avec un CV adapté.",
+    unknown: "Il y a d’autres offres compatibles avec vous. Voyez-les dans SOJI Pro et postulez à cette offre avec un CV adapté.",
+    none: "Voyez dans SOJI Pro les offres qui vous correspondent et postulez à cette offre avec un CV adapté.",
+  },
+  ctaOpen: "Essayer SOJI Pro gratuitement 7 jours",
+  ctaSeat: "Réserver ma place de fondateur",
+  trialNote: "7 jours gratuits, avec 1 CV adapté inclus. Résiliable à tout moment.",
+  again: "Vérifier un autre CV",
+  errors: {
+    short: "Collez un peu plus de votre CV (au moins 200 caractères) ou importez le fichier.",
+    file: "Impossible de lire ce fichier. Essayez un PDF ou un Word, ou collez le texte.",
+    busy: "Trop de vérifications en ce moment. Réessayez dans une minute.",
+    unavailable: "La vérification n’est pas disponible pour le moment. Réessayez plus tard.",
+  },
+  popup: { entry: "Voyez d’abord votre compatibilité avec cette offre (gratuit)", result: "Votre compatibilité avec cette offre : {percent} %" },
+};
+
+const de: MatchCopy = {
+  title: "Wie gut du zu dieser Stelle passt",
+  intro: "Vergleiche deinen Lebenslauf mit dieser Anzeige. Feste Regeln, keine KI, kostenlos.",
+  open: "Meine Passung prüfen",
+  pasteLabel: "Lebenslauf einfügen",
+  pastePlaceholder: "Füge hier den Text deines Lebenslaufs ein…",
+  or: "oder",
+  uploadLabel: "Hochladen (PDF oder Word, bis 5 MB)",
+  countryLabel: "Wo du lebst",
+  anywhere: "Keine Angabe",
+  submit: "Passung anzeigen",
+  checking: "Wird geprüft…",
+  privacy: "Wir lesen deinen Lebenslauf nur für diese Prüfung. Er wird nicht gespeichert.",
+  result: "{percent} % Passung",
+  reasonsTitle: "Was passt",
+  gapsTitle: "Was fehlt",
+  noReasons: "In deinem Lebenslauf passt noch nichts eindeutig zu dieser Anzeige.",
+  noGaps: "Nichts Offensichtliches fehlt.",
+  reasons: {
+    worldwide: "Offen für Bewerbungen aus allen Ländern",
+    country: "Offen für Bewerbungen aus {country}",
+    office_here: "Das Büro ist in {countries}, wo du lebst",
+    field: "Sie liegt in deinem Fachgebiet",
+    role: "Dein Lebenslauf beschreibt ähnliche Arbeit",
+    language: "Du hast die verlangte Sprache ({languages})",
+    words: "Dein Lebenslauf nutzt Wörter, die die Anzeige wiederholt: {words}",
+  },
+  gaps: {
+    country_closed: "{country} steht nicht unter den Ländern, aus denen eingestellt wird",
+    office_abroad: "Das Büro ist in {countries}: du müsstest von dort arbeiten",
+    language_missing: "Verlangt {languages}, was dein Lebenslauf nicht zeigt",
+    field_other: "Verlangt einen Beruf, der nicht deiner ist",
+    role_different: "Dein Lebenslauf beschreibt eine andere Art von Arbeit",
+    words_missing: "Wörter, die die Anzeige wiederholt und dein Lebenslauf nicht nutzt: {words}",
+    language_check: "Verlangt {languages}: prüfe, ob du das kannst",
+    country_unknown: "Die Anzeige sagt nicht, aus welchen Ländern eingestellt wird",
+  },
+  more: {
+    count: "Es gibt {n} weitere Stellen, die zu dir passen. Sieh sie dir in SOJI Pro an und bewirb dich auf diese Stelle mit einem passend angepassten Lebenslauf.",
+    unknown: "Es gibt weitere Stellen, die zu dir passen. Sieh sie dir in SOJI Pro an und bewirb dich auf diese Stelle mit einem passend angepassten Lebenslauf.",
+    none: "Sieh dir in SOJI Pro die Stellen an, die zu dir passen, und bewirb dich auf diese Stelle mit einem passend angepassten Lebenslauf.",
+  },
+  ctaOpen: "SOJI Pro 7 Tage kostenlos testen",
+  ctaSeat: "Meinen Gründerplatz sichern",
+  trialNote: "7 Tage kostenlos, inklusive 1 angepasstem Lebenslauf. Jederzeit kündbar.",
+  again: "Anderen Lebenslauf prüfen",
+  errors: {
+    short: "Füge etwas mehr von deinem Lebenslauf ein (mindestens 200 Zeichen) oder lade die Datei hoch.",
+    file: "Diese Datei konnten wir nicht lesen. Versuche PDF oder Word oder füge den Text ein.",
+    busy: "Gerade zu viele Prüfungen. Versuche es in einer Minute erneut.",
+    unavailable: "Die Prüfung ist gerade nicht verfügbar. Bitte versuche es später.",
+  },
+  popup: { entry: "Erst prüfen, wie gut du passt (kostenlos)", result: "Deine Passung für diese Stelle: {percent} %" },
+};
+
+const it: MatchCopy = {
+  title: "La tua compatibilità con questa offerta",
+  intro: "Confronta il tuo CV con questo annuncio. Regole fisse, senza IA, gratis.",
+  open: "Vedi la mia compatibilità",
+  pasteLabel: "Incolla il tuo CV",
+  pastePlaceholder: "Incolla qui il testo del tuo CV…",
+  or: "oppure",
+  uploadLabel: "Caricalo (PDF o Word, fino a 5 MB)",
+  countryLabel: "Dove vivi",
+  anywhere: "Preferisco non dirlo",
+  submit: "Vedi la mia compatibilità",
+  checking: "Verifica in corso…",
+  privacy: "Leggiamo il tuo CV solo per questa verifica. Non viene salvato.",
+  result: "{percent}% compatibile",
+  reasonsTitle: "Perché è adatta",
+  gapsTitle: "Cosa manca",
+  noReasons: "Ancora niente nel tuo CV corrisponde chiaramente a questo annuncio.",
+  noGaps: "Non manca niente di evidente.",
+  reasons: {
+    worldwide: "Aperta a candidati di qualsiasi paese",
+    country: "Aperta a candidati in {country}",
+    office_here: "L’ufficio è in {countries}, dove vivi",
+    field: "È nel tuo campo",
+    role: "Il tuo CV descrive un lavoro simile",
+    language: "Hai la lingua richiesta ({languages})",
+    words: "Il tuo CV usa parole che l’annuncio ripete: {words}",
+  },
+  gaps: {
+    country_closed: "Non include {country} tra i paesi in cui assume",
+    office_abroad: "L’ufficio è in {countries}: dovresti lavorare da lì",
+    language_missing: "Richiede {languages}, che il tuo CV non mostra",
+    field_other: "Richiede una professione che non è quella del tuo CV",
+    role_different: "Il tuo CV descrive un altro tipo di lavoro",
+    words_missing: "Parole che l’annuncio ripete e il tuo CV non usa: {words}",
+    language_check: "Richiede {languages}: verifica di averla",
+    country_unknown: "L’annuncio non dice da quali paesi accetta candidati",
+  },
+  more: {
+    count: "Ci sono altre {n} offerte compatibili con te. Vedile in SOJI Pro e candidati a questa offerta con un CV adattato.",
+    unknown: "Ci sono altre offerte compatibili con te. Vedile in SOJI Pro e candidati a questa offerta con un CV adattato.",
+    none: "Vedi in SOJI Pro le offerte adatte a te e candidati a questa offerta con un CV adattato.",
+  },
+  ctaOpen: "Prova SOJI Pro gratis per 7 giorni",
+  ctaSeat: "Riserva il mio posto da fondatore",
+  trialNote: "7 giorni gratis, con 1 CV adattato incluso. Disdici quando vuoi.",
+  again: "Verifica un altro CV",
+  errors: {
+    short: "Incolla un po’ di più del tuo CV (almeno 200 caratteri) o carica il file.",
+    file: "Non riusciamo a leggere questo file. Prova un PDF o Word, oppure incolla il testo.",
+    busy: "Troppe verifiche in questo momento. Riprova tra un minuto.",
+    unavailable: "La verifica non è disponibile ora. Riprova più tardi.",
+  },
+  popup: { entry: "Vedi prima la tua compatibilità con questa offerta (gratis)", result: "La tua compatibilità con questa offerta: {percent}%" },
+};
+
+const hi: MatchCopy = {
+  title: "इस नौकरी से आपका मेल",
+  intro: "अपने CV की तुलना इस विज्ञापन से करें। तय नियम, कोई AI नहीं, मुफ़्त।",
+  open: "मेरा मेल देखें",
+  pasteLabel: "अपना CV पेस्ट करें",
+  pastePlaceholder: "अपने CV का टेक्स्ट यहाँ पेस्ट करें…",
+  or: "या",
+  uploadLabel: "फ़ाइल अपलोड करें (PDF या Word, 5 MB तक)",
+  countryLabel: "आप कहाँ रहते हैं",
+  anywhere: "नहीं बताना चाहता/चाहती",
+  submit: "मेरा मेल देखें",
+  checking: "जाँच हो रही है…",
+  privacy: "हम आपका CV सिर्फ़ इस जाँच के लिए पढ़ते हैं। यह सेव नहीं होता।",
+  result: "{percent}% मेल",
+  reasonsTitle: "क्यों मेल खाता है",
+  gapsTitle: "क्या कमी है",
+  noReasons: "आपके CV में अभी कुछ भी इस विज्ञापन से साफ़ तौर पर मेल नहीं खाता।",
+  noGaps: "कोई साफ़ कमी नहीं दिखती।",
+  reasons: {
+    worldwide: "किसी भी देश के उम्मीदवारों के लिए खुली",
+    country: "{country} के उम्मीदवारों के लिए खुली",
+    office_here: "ऑफ़िस {countries} में है, जहाँ आप रहते हैं",
+    field: "यह आपके क्षेत्र की है",
+    role: "आपका CV मिलते-जुलते काम के बारे में है",
+    language: "आपके पास माँगी गई भाषा है ({languages})",
+    words: "आपका CV वे शब्द इस्तेमाल करता है जो विज्ञापन दोहराता है: {words}",
+  },
+  gaps: {
+    country_closed: "यह {country} को उन देशों में नहीं गिनाती जहाँ से भर्ती होती है",
+    office_abroad: "ऑफ़िस {countries} में है: आपको वहीं से काम करना होगा",
+    language_missing: "इसमें {languages} माँगी गई है, जो आपके CV में नहीं दिखती",
+    field_other: "इसमें ऐसा पेशा माँगा गया है जो आपके CV का नहीं है",
+    role_different: "आपका CV अलग तरह के काम के बारे में है",
+    words_missing: "विज्ञापन के दोहराए शब्द जो आपका CV इस्तेमाल नहीं करता: {words}",
+    language_check: "इसमें {languages} माँगी गई है: जाँच लें कि आपको आती है",
+    country_unknown: "विज्ञापन नहीं बताता कि किन देशों से उम्मीदवार लिए जाते हैं",
+  },
+  more: {
+    count: "आपसे मेल खाती {n} और नौकरियाँ हैं। उन्हें SOJI Pro में देखें और इस नौकरी के लिए उसी के हिसाब से बने CV के साथ आवेदन करें।",
+    unknown: "आपसे मेल खाती और नौकरियाँ हैं। उन्हें SOJI Pro में देखें और इस नौकरी के लिए उसी के हिसाब से बने CV के साथ आवेदन करें।",
+    none: "SOJI Pro में अपने लिए सही नौकरियाँ देखें और इस नौकरी के लिए उसी के हिसाब से बने CV के साथ आवेदन करें।",
+  },
+  ctaOpen: "SOJI Pro 7 दिन मुफ़्त आज़माएँ",
+  ctaSeat: "मेरी फ़ाउंडर सीट सेव करें",
+  trialNote: "7 दिन मुफ़्त, 1 तैयार किया गया CV शामिल। कभी भी रद्द करें।",
+  again: "दूसरा CV जाँचें",
+  errors: {
+    short: "अपने CV का थोड़ा और हिस्सा पेस्ट करें (कम से कम 200 अक्षर) या फ़ाइल अपलोड करें।",
+    file: "हम यह फ़ाइल नहीं पढ़ पाए। PDF या Word आज़माएँ, या टेक्स्ट पेस्ट करें।",
+    busy: "अभी बहुत सारी जाँचें चल रही हैं। एक मिनट बाद फिर कोशिश करें।",
+    unavailable: "जाँच अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।",
+  },
+  popup: { entry: "पहले इस नौकरी से अपना मेल देखें (मुफ़्त)", result: "इस नौकरी से आपका मेल: {percent}%" },
+};
+
+const ALL: Record<string, MatchCopy> = { en, pt, es, fr, de, it, hi };
+export const MATCH_LOCALES = Object.keys(ALL);
+export const matchCopy = (locale: string): MatchCopy => ALL[locale] ?? en;
+
+export { fillMatch, moreLine } from "./fill";

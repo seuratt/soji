@@ -87,3 +87,29 @@ describe("optional re-key script (plan only, never run against a server in tests
     expect(planRekey({ ...row, closedAt: new Date("2026-12-01") })).toBeNull();
   });
 });
+
+describe("store-time geo rule (QA B round 6, Pedro D: same rule as the role page and the backfill)", () => {
+  it("never stores a country that rests on an unconfirmed country-or-state code", async () => {
+    const { storeCountries } = await import("./store");
+    expect(storeCountries("Kenitra, MA, 14000", ["US"])).toEqual([]);
+    expect(storeCountries("Neiva, CO", ["US"])).toEqual([]);
+    expect(storeCountries("Philadelphia, PA", ["US"])).toEqual(["US"]);
+    expect(storeCountries("Atlanta, Ga", ["US"])).toEqual(["US"]);
+    expect(storeCountries("Austin, TX", ["US"])).toEqual(["US"]);
+    expect(storeCountries("Lisbon, Portugal", ["PT"])).toEqual(["PT"]);
+    expect(storeCountries("Worldwide", ["worldwide"])).toEqual(["worldwide"]);
+  });
+  it("the role page and the backfill agree on such a row stored with no country", async () => {
+    const { worldJobGeo } = await import("@/lib/geo/job-geo");
+    const { planGeoFix } = await import("../../../scripts/world-backfill-geo");
+    expect(worldJobGeo({ location: "Kenitra, MA, 14000", country: "", countries: "[]", workMode: "onsite" }).codes).toEqual([]);
+    expect(planGeoFix({ id: "1", location: "Kenitra, MA, 14000", country: "", countries: "[]", regions: "" })).toBeNull();
+  });
+  it("is fast enough for ingest", async () => {
+    const { storeCountries } = await import("./store");
+    const lines = ["Austin, TX", "Kenitra, MA, 14000", "Lisbon, Portugal", "Remote - US", "München, BY, DE"];
+    const t0 = performance.now();
+    for (let i = 0; i < 2000; i++) storeCountries(lines[i % lines.length], ["US"]);
+    expect((performance.now() - t0) / 2000).toBeLessThan(2);
+  });
+});

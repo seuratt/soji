@@ -8,6 +8,7 @@ import { wordCount } from "@/lib/tech-jobs/text";
 import { summaryOf } from "@/lib/tech-jobs/queries";
 import { roleSignals } from "./signals";
 import { foldTown, norm, parseLocation } from "@/lib/geo/parse-location";
+import { unconfirmedStateCode } from "@/lib/geo/job-geo";
 import { baseTitle, groupClones, mergeGroup, type CloneInput, type Variant } from "@/lib/tech-jobs/clones";
 
 /**
@@ -158,6 +159,19 @@ export function publicKeyFor(company: string, title: string, location: string, w
   return r.country ? publicDedupKeyOf(company, title, r.country, r.region, workMode, town) : null;
 }
 
+/**
+ * Countries a new or changed row is stored with (QA B round 6, Pedro D): the reader's list, minus a main country that rests
+ * only on a code that is also a country with nothing confirming the state ("Kenitra, MA" is not stored as the US). The same
+ * rule the role page and the backfill use (job-geo unconfirmedStateCode / storedLooksMisread). Only lines with a two-letter
+ * token are parsed again, so ingest stays fast.
+ */
+export function storeCountries(location: string, countries: string[]): string[] {
+  if (!countries.length || countries[0] === "worldwide" || !/\b[A-Za-z]{2}\b/.test(location)) return countries;
+  const p = parseLocation(location);
+  if (p.primary !== countries[0] || !unconfirmedStateCode(location, p)) return countries;
+  return countries.filter((c) => c !== p.primary);
+}
+
 export type WorldInput = CloneInput & { source: string; board: string; workMode: WorkMode; salary?: string | null };
 export type StoreOutcome = "added" | "updated" | "same" | "duplicate" | "taken" | "full";
 
@@ -167,7 +181,6 @@ type Group = { primary: WorldInput; title: string; countries: string[] | "worldw
 export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreOutcome> {
   const db = wdb();
   const p = g.primary;
-  const countries = g.countries === "worldwide" ? ["worldwide"] : g.countries;
   const location = (g.variants ? placesLine(g.location, p.location) : p.location || g.location).slice(0, 300);
   const isPublic = PUBLIC_SOURCES.has(p.source.toLowerCase());
   // No town read (a bare state or country line): the general key, which keeps the whole first place.
@@ -180,6 +193,8 @@ export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreO
     await db.worldJob.update({ where: { id: existing.id }, data: { lastSeenAt: now, missCount: 0 } });
     return "same";
   }
+  // Only new or changed rows are read again ("same" rows above never pay for it).
+  const countries = storeCountries(location, g.countries === "worldwide" ? ["worldwide"] : g.countries);
   let takeover: string | null = null;
   if (!existing) {
     // Public-service roles also look under the old general key until the transition ends; every other source always also

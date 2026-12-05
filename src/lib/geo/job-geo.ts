@@ -1,5 +1,5 @@
 import { canonicalCode } from "@/lib/location";
-import { countryPrefixes, parseLocation, storedCodeSupport, type ParsedLocation } from "./parse-location";
+import { countryPrefixes, isoCodes, parseLocation, storedCodeSupport, type ParsedLocation } from "./parse-location";
 import { SUBDIVISION_CODES, subdivisionCountries } from "./subdivisions";
 import { SUSPICIOUS_COUNTRIES } from "./guard";
 
@@ -45,8 +45,10 @@ const PRONE = new Set([...MISREAD_PRONE, ...SUSPICIOUS_COUNTRIES]);
  *  - the stored country is not among the countries the text supports, and
  *  - the stored code is one loaders misread (MISREAD_PRONE / suspicious) or appears as a token in the text, or nothing was stored.
  */
-export function storedLooksMisread(location: string, storedCountry: string, p: ParsedLocation = parseLocation(location ?? "")): boolean {
+export function storedLooksMisread(location: string, storedCountry: string, p: ParsedLocation = parseLocation(location ?? ""), probe = false): boolean {
   if (p.countries === "worldwide" || !p.countries.length || !p.primary) return false;
+  // Nothing stored: the reading fills it only when it does not rest on an unconfirmed country-or-state code.
+  if (!storedCountry && !probe && unconfirmedStateCode(location ?? "", p)) return false;
   if (storedCountry && storedInCountryPosition(location ?? "", storedCountry)) return false;
   if (storedCountry && p.countries.includes(storedCountry)) return false;
   const support = storedCountry ? storedCodeSupport(location ?? "", storedCountry, p.primary) : [];
@@ -64,6 +66,27 @@ export function storedLooksMisread(location: string, storedCountry: string, p: P
   }
   if (p.confidence === "explicit" || p.confidence === "subdivision") return true;
   return p.confidence === "city" && (misreadCode || !storedCountry);
+}
+
+/**
+ * The country code a reading's main country may really be (QA B round 6, Pedro D): the reading rests on a code that is
+ * also a country ("Kenitra, MA" read as Massachusetts) and nothing confirms the state, so the role page and the backfill
+ * would keep that code if it were stored (storedLooksMisread). Null when the reading is confirmed. Used at store time and
+ * for rows stored with no country, so a new row never gets a country the page and the backfill would not give it.
+ */
+export function unconfirmedStateCode(location: string, p: ParsedLocation = parseLocation(location ?? "")): string | null {
+  // A reading that names its country outright ("Americas, US-PA, King of Prussia") does not rest on a code.
+  if (p.countries === "worldwide" || !p.primary || p.confidence === "explicit") return null;
+  const loc = location ?? "";
+  // Two-letter codes: upper case anywhere, or a mixed-case part of its own after a comma ("Atlanta, Ga").
+  const tokens = new Set([...[...loc.matchAll(/\b[A-Z]{2}\b/g)].map(([t]) => t), ...[...loc.matchAll(/,\s*([A-Za-z]{2})\.?\s*(?=$|[,;|·]|\s\d)/g)].map((m) => m[1].toUpperCase())]);
+  // The main country written as its own code or name elsewhere ("CA / US / GB / …") is not a guess either.
+  if (tokens.has(p.primary)) return null;
+  for (const t of tokens) {
+    if (t === p.primary || !isoCodes().has(t) || !subdivisionCountries(t).includes(p.primary)) continue;
+    if (!storedLooksMisread(loc, t, p, true)) return namedCountries(loc).includes(p.primary) ? null : t;
+  }
+  return null;
 }
 
 /** True when the text backs a stored code in a place the reading does not explain away (storedCodeSupport). */

@@ -900,7 +900,7 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 @keyframes v2-fit-settle { from { transform: scale(.88); } }
 @keyframes v2-fit-count { from { --v2-fit-n: 0; } to { --v2-fit-n: var(--v2-fit-to); } }
 @keyframes v2-fit-sweep { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
-.soji-app[data-ui="v2"] .v2-fit[data-enter] { position: relative; overflow: hidden; isolation: isolate; }
+.soji-app[data-ui="v2"] .v2-fit[data-enter] { --v2-fit-to: 0; position: relative; overflow: hidden; isolation: isolate; } /* --v2-fit-to set inline by FitScore */
 .soji-app[data-ui="v2"] .v2-fit[data-enter="full"] { animation: v2-fit-settle var(--v2-dur-base) var(--v2-ease-spring) both; }
 .soji-app[data-ui="v2"] .v2-fit[data-count] > .v2-fit-text { visibility: hidden; }
 .soji-app[data-ui="v2"] .v2-fit[data-count]::before {

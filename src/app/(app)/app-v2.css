@@ -285,6 +285,7 @@
   --v2-dur-signature: 700ms; /* the one authored moment of a surface (ring fill) */
   --v2-dur-success: 900ms;   /* button success: check drawn, held, faded */
   --v2-dur-shake: 320ms;     /* button error shake */
+  --v2-dur-highlight: 2s;    /* what the AI changed stays marked after the result arrives */
 }
 
 @keyframes v2-rise { from { opacity: 0; transform: translateY(6px); } }
@@ -521,6 +522,38 @@
 .soji-app[data-ui="v2"] .v2-tab-content[data-enter] { animation: v2-tab-in var(--v2-dur-view) var(--v2-ease-spring) both; }
 @media (prefers-reduced-motion: reduce) {
   .soji-app[data-ui="v2"] .v2-tab-content[data-enter] { animation: v2-tab-in-still var(--v2-dur-quick) var(--v2-ease-out) both !important; }
+}
+
+/* M10 · StepProgress: honest steps of a wait. The check draws itself only when a step finishes in front of the person. */
+.soji-app[data-ui="v2"] .v2-steps { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 16px; list-style: none; border-radius: var(--v2-r-md); }
+.soji-app[data-ui="v2"] .v2-step { display: flex; align-items: center; gap: 12px; }
+.soji-app[data-ui="v2"] .v2-step-mark { display: grid; place-items: center; flex: none; width: 20px; height: 20px; }
+.soji-app[data-ui="v2"] .v2-step-spin { --v2-btn-spin: var(--v2-brand); }
+.soji-app[data-ui="v2"] .v2-step-check { width: 18px; height: 18px; color: var(--v2-success); }
+.soji-app[data-ui="v2"] .v2-step-check path { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; }
+.soji-app[data-ui="v2"] .v2-step-check[data-draw] path { animation: v2-btn-draw var(--v2-dur-success) var(--v2-ease-spring) both; }
+.soji-app[data-ui="v2"] .v2-step-label { font-size: 14px; line-height: 20px; color: var(--v2-fg); transition: color var(--v2-dur-quick) var(--v2-ease-out); }
+.soji-app[data-ui="v2"] .v2-step[data-state="todo"] .v2-step-label { color: var(--v2-fg-3); }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] .v2-step-check[data-draw] path { animation: none !important; stroke-dashoffset: 0; }
+}
+
+/* M10 · result arrives with the dialog open ([data-v2-reveal]): sections uncover top to bottom, in order (cap 8),
+ * and what the AI wrote ("depois") stays highlighted for 2 s. Reduced motion: everything at once, highlight kept. */
+@keyframes v2-reveal { from { clip-path: inset(0 0 100% 0); opacity: .4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+@keyframes v2-highlight { 0%, 70% { background-color: var(--v2-brand-soft); } 100% { background-color: transparent; } }
+.soji-app[data-ui="v2"] [data-v2-reveal] :is(.v2-ai-block > *, .v2-ai-change) { animation: v2-reveal var(--v2-dur-slow) var(--v2-ease-spring) both; }
+.soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(2) { animation-delay: calc(var(--v2-stagger-step) * 3); }
+.soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(3) { animation-delay: calc(var(--v2-stagger-step) * 6); }
+.soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(4) { animation-delay: calc(var(--v2-stagger-step) * 9); }
+.soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(5) { animation-delay: calc(var(--v2-stagger-step) * 12); }
+.soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(6) { animation-delay: calc(var(--v2-stagger-step) * 15); }
+.soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(7) { animation-delay: calc(var(--v2-stagger-step) * 18); }
+.soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change:nth-child(n+8) { animation-delay: calc(var(--v2-stagger-step) * 21); }
+.soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change-after { border-radius: var(--v2-r-sm); animation: v2-highlight var(--v2-dur-highlight) var(--v2-ease-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  .soji-app[data-ui="v2"] [data-v2-reveal] :is(.v2-ai-block > *, .v2-ai-change) { animation: none !important; }
+  .soji-app[data-ui="v2"] [data-v2-reveal] .v2-ai-change-after { animation: v2-highlight var(--v2-dur-highlight) linear both !important; }
 }
 
 /* M12 feedback: success = check drawn over the hidden label, held, faded (one --v2-dur-success);

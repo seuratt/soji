@@ -158,6 +158,7 @@ Definidos em `src/app/(app)/app-v2.css`. Em claro ficam sob `.soji-app[data-ui="
 | `--v2-dur-signature` | 700ms | O único momento de autor de uma superfície (brilho da compatibilidade) |
 | `--v2-dur-success` | 900ms | Sucesso de um botão: visto desenhado, mantido e apagado; anel de erro |
 | `--v2-dur-shake` | 320ms | Abanão de 4 px num botão com erro |
+| `--v2-dur-highlight` | 2s | O que a IA mudou fica realçado depois de o resultado chegar (M10) |
 
 **Classes de motion:**
 - `.v2-stagger`: os filhos entram em sequência.
@@ -170,7 +171,8 @@ Os keyframes têm prefixo `v2-` (`v2-rise`, `v2-fade`, `v2-pop`, `v2-collapse`�
 - **M12 · Botões:** `Button feedback="success" | "error"` + `onFeedbackEnd`, ou `useButtonFeedback()` (`success()`, `error()`, `bind`). Sucesso desenha um visto sobre o rótulo (que fica, transparente, para largura e leitores de ecrã); erro abana 4 px com anel `--v2-danger`. É só visual: o resultado diz-se também em palavras (aviso, mensagem). `loading` ganha sempre ao `feedback`.
 - **M3 · Separadores:** o conteúdo sob `PageTabs` / `Segmented` vai num `<TabContent tabKey>` (`v2/ui/tab-content.tsx`); quando a chave muda o conteúdo novo entra (opacidade + 4 px) em `--v2-dur-view`. Nunca na primeira pintura. Remonta o conteúdo (estado local dos filhos recomeça). Em uso: Dinheiro e Relatório anual.
 - **M9 · Compatibilidade encaixa:** `FitScore motionKey="fit:<slug>"`. `fitCountParts(text, value)` separa "92 %" em número e sufixo para o contador. Uma vez por vaga e por sessão (`useOncePerSession`): se a pílula ainda não estava pintada conta de 0 (contador CSS com `@property`) e encaixa; se já veio pintada do servidor só passa o brilho; ≥ 80 % passa um brilho `--v2-aura-light`. Linhas abaixo da dobra guardam o momento até ficarem meio visíveis.
-- **Reduzir movimento** (política nova, Q2): tira deslocações e escalas, mantém opacidade e cor que dizem algo. O visto aparece inteiro e mantém-se; o erro fica só com o anel; o separador só faz fade; a compatibilidade mostra logo o valor final, sem brilho. A regra global de 1 ms continua para o resto até cada ponto ter o seu caminho próprio.
+- **M10 · IA a preparar:** `<StepProgress items words readyText>` (`v2/ui/step-progress.tsx`) mostra os passos reais de uma espera (no Candidatar: fila → a preparar → pronto, do estado `QUEUED/RUNNING/READY` da preparação; nada avança por tempo). Um passo que termina à frente da pessoa desenha o visto (`newlyDone` decide quais, testada); na primeira pintura os vistos já vêm inteiros. Quando o resultado chega com o diálogo aberto, o `ReviewStep` vai dentro de `[data-v2-reveal]`: as secções (`.v2-ai-block > *`, `.v2-ai-change`) descobrem-se de cima para baixo por ordem (máx. 8) e a coluna "depois" (`.v2-ai-change-after`) fica realçada `--v2-dur-highlight`.
+- **Reduzir movimento** (política nova, Q2): tira deslocações e escalas, mantém opacidade e cor que dizem algo. O visto aparece inteiro e mantém-se (botões e passos); o erro fica só com o anel; o resultado da IA aparece de uma vez, com o realce; o separador só faz fade; a compatibilidade mostra logo o valor final, sem brilho. A regra global de 1 ms continua para o resto até cada ponto ter o seu caminho próprio.
 
 ### 3.4 Variáveis internas de componentes
 

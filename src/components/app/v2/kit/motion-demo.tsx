@@ -7,6 +7,7 @@ import { Segmented } from "../ui/segmented";
 import { TabContent } from "../ui/tab-content";
 import { FitScore } from "../ui/fit-score";
 import { ONCE_STORE_KEY } from "../hooks/once-per-session";
+import { StepProgress, type StepProgressState } from "../ui/step-progress";
 
 type Tab = "resumo" | "movimentos" | "plataformas";
 const TABS: { value: Tab; label: string }[] = [
@@ -23,6 +24,8 @@ export function MotionDemo() {
   const [busy, setBusy] = React.useState(false);
   const [tab, setTab] = React.useState<Tab>("resumo");
   const [round, setRound] = React.useState(0);
+  const [queue, setQueue] = React.useState(0); // 0 QUEUED · 1 RUNNING · 2 READY (advanced by hand: the kit fakes no server)
+  const st = (i: number): StepProgressState => (queue > i ? "done" : queue === i ? "active" : "todo");
 
   const saveNow = () => {
     setBusy(true);
@@ -61,6 +64,28 @@ export function MotionDemo() {
           <p className="v2-label">{TABS.find((t) => t.value === tab)?.label}</p>
           <p className="v2-meta">O conteúdo novo entra com 4 px de subida em --v2-dur-view. Na primeira pintura não anima.</p>
         </TabContent>
+      </Section>
+
+      <Section title="M10 · IA a preparar" meta="StepProgress">
+        <StepProgress
+          items={[
+            { key: "q", label: "Na fila", state: queue >= 1 ? "done" : "active" },
+            { key: "r", label: "A preparar o CV e a mensagem", state: st(1) },
+            { key: "d", label: "Pronto para rever", state: queue >= 2 ? "done" : "todo" },
+          ]}
+          words={{ done: "feito", active: "a decorrer", todo: "por fazer" }}
+          readyText="Pronto para rever"
+          className="v2-aura v2-aura--soft"
+        />
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setQueue((q) => Math.min(2, q + 1))} disabled={queue >= 2}>
+            Estado seguinte
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setQueue(0)}>
+            Recomeçar
+          </Button>
+        </div>
+        <p className="v2-caption">Cada passo segue o estado real do pedido. O visto desenha-se só quando o passo acaba à frente da pessoa.</p>
       </Section>
 
       <Section title="M9 · Compatibilidade encaixa" meta="FitScore motionKey · useOncePerSession">

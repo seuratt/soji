@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { cn } from "@/lib/utils";
 import Link from "next/link";
-import { Copy, Download, ExternalLink, Loader2, Mail, Sparkles } from "lucide-react";
+import { Copy, Download, ExternalLink, Mail, Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
 import { Button } from "@/components/app/v2/ui/button";
 import { ChoiceList } from "@/components/app/v2/ui/choice-list";
@@ -11,11 +10,11 @@ import { Checkbox } from "@/components/app/v2/ui/checkbox";
 import { Field, Input } from "@/components/app/v2/ui/field";
 import { Select } from "@/components/app/v2/ui/select";
 import { Segmented } from "@/components/app/v2/ui/segmented";
-import { StatusDot } from "@/components/app/v2/ui/count-filters";
 import { toast } from "@/components/app/v2/ui/toast";
 import { prepareForJob } from "@/app/actions/app-job-prep";
 import { startApply, type CvChoiceKind } from "@/app/actions/app-apply";
-import { aiUsable, mailtoHref, prepSteps, type AiOptionKind, type CvChoice, type StepState } from "@/lib/app/apply-flow";
+import { aiUsable, mailtoHref, prepSteps, type AiOptionKind, type CvChoice } from "@/lib/app/apply-flow";
+import { StepProgress, type StepProgressItem } from "@/components/app/v2/ui/step-progress";
 import { fmtDate } from "@/lib/app/format";
 import type { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
@@ -144,6 +143,8 @@ export function ApplyDialog(props: ApplyDialogProps) {
         )}
         {shown === "progress" && <ProgressStep t={t} status={status} messageOnly={prepRow?.kind === "MESSAGE"} paused={!!prep?.paused} pausedText={AI_UI_COPY[appLocale(props.locale)].cost.paused} onClose={() => onOpenChange(false)} />}
         {shown === "review" && (
+          // M10: the result arrived while the dialog showed the queue → its sections uncover in order (CSS, once on mount).
+          <div className="contents" data-v2-reveal={step === "progress" ? "" : undefined}>
           <ReviewStep
             {...props}
             prepRow={usingPrep ? prepRow : null}
@@ -160,6 +161,7 @@ export function ApplyDialog(props: ApplyDialogProps) {
               setStep("choose");
             }}
           />
+          </div>
         )}
       </DialogContent>
     </Dialog>
@@ -471,31 +473,20 @@ function ExistingList(p: ApplyDialogProps & { cvKey: string; setCvKey: (k: strin
 /** The queue's real states, as steps (role=status announces each change). No fake bar. */
 function ProgressStep({ t, status, messageOnly, paused, pausedText, onClose }: { t: T; status: string | null | undefined; messageOnly: boolean; paused: boolean; pausedText: string; onClose: () => void }) {
   const s = prepSteps(status);
-  const word: Record<StepState, string> = { done: t.progress.done, active: t.progress.active, todo: t.progress.todo };
-  const rows: [keyof typeof s, string][] = [
-    ["queued", t.progress.queued],
-    ["running", messageOnly ? t.progress.runningMessage : t.progress.running],
-    ["ready", t.progress.ready],
+  const items: StepProgressItem[] = [
+    { key: "queued", label: t.progress.queued, state: s.queued },
+    { key: "running", label: messageOnly ? t.progress.runningMessage : t.progress.running, state: s.running },
+    { key: "ready", label: t.progress.ready, state: s.ready },
   ];
-  const now = rows.find(([k]) => s[k] === "active");
   return (
     <div className="flex flex-col gap-4">
-      <ol className={cn("flex flex-col gap-3 rounded-[var(--v2-r-md)] p-4", status !== "READY" && "v2-aura v2-aura--soft v2-aura--breathe")}>
-        {rows.map(([k, label]) => (
-          <li key={k} className="flex items-center gap-3" aria-current={s[k] === "active" ? "step" : undefined}>
-            <span className="grid size-5 place-items-center" aria-hidden>
-              {s[k] === "active" ? <Loader2 className="v2-spin size-4 text-v2-brand" /> : <StatusDot tone={s[k] === "done" ? "success" : "closed"} size="md" />}
-            </span>
-            <span className={s[k] === "todo" ? "v2-body text-v2-fg-3" : "v2-body"}>
-              {label}
-              <span className="sr-only"> · {word[s[k]]}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p className="sr-only" role="status">
-        {now ? `${now[1]} · ${word.active}` : t.progress.ready}
-      </p>
+      {/* M10: the real queue state drives every step (QUEUED → RUNNING → READY); nothing advances on a timer. */}
+      <StepProgress
+        items={items}
+        words={{ done: t.progress.done, active: t.progress.active, todo: t.progress.todo }}
+        readyText={t.progress.ready}
+        className={status !== "READY" ? "v2-aura v2-aura--soft v2-aura--breathe" : undefined}
+      />
       {/* APP-559: the monthly cap holds the queue; the server's own words, nothing is spent. */}
       {paused && status === "QUEUED" ? (
         <p className="v2-meta" role="status">

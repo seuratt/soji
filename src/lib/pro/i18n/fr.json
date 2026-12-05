@@ -522,7 +522,7 @@
   "title": "Voulez-vous que SOJI prépare cette candidature ?",
   "body": "Pour « {job} », SOJI adapte votre CV et rédige le message de présentation, uniquement avec ce que dit votre CV. Vous relisez et vous envoyez.",
   "points": [
-   "Pro : CV et message pour jusqu’à 10 offres par semaine",
+   "Pro : CV et message pour 10 offres maximum par semaine",
    "Les 10 offres qui vous correspondent le mieux, chaque lundi",
    "Candidatures, rappels et revenus au même endroit"
   ],

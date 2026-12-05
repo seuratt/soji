@@ -1,0 +1,65 @@
+# Runbook: Worldwide location backfill and German EURES duplicates
+
+Status: **not run. Pedro must approve before anyone runs these commands.** Branch `feat/world-location-fix`.
+Background: `AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05.md` (P1 and P2.3).
+
+The parser fix only reaches rows that are written again. Stored rows keep `VA`, `NC`, `BW`… until this backfill runs. Until then
+the site hides those codes (`src/lib/geo/guard.ts`) and the role page reads the location text again (`src/lib/geo/job-geo.ts`).
+
+## Before
+1. The branch is deployed to the VPS app folder (`/opt/soji-world/app`) and `npx vitest run src/lib/geo` passes there.
+2. Window: **02:00–05:00 UTC**. Never 21:45–23:30 UTC (nightly Stapply load and snapshots). The script refuses to start
+   outside the window and stops by itself at 05:00 UTC or when the 1-minute load average goes above 4.
+3. Check nothing heavy is running: `uptime` (load < 2), `pgrep -af world-stapply-load` (empty).
+4. Do not touch cron, the snapshot lock or `docker compose`.
+
+## Environment (on the VPS, in `/opt/soji-world/app`)
+Same user and URL as the Stapply loads, one connection:
+```bash
+cd /opt/soji-world && set -a && . ./.env && set +a
+export WORLD_DB_LIMIT_GB=150 APP_DB=mysql
+export WORLD_DATABASE_URL="mysql://soji_load:${MARIADB_LOAD_PASSWORD}@127.0.0.1:3306/soji_world?sslaccept=accept_invalid_certs&connection_limit=1"
+cd app
+```
+Every statement runs with `SET SESSION max_statement_time=5`. Reads use `FORCE INDEX (WorldJob_closedAt_country_idx)` and an
+`id` cursor: `SELECT … WHERE closedAt IS NULL AND country=? AND id>? ORDER BY id LIMIT 500`.
+
+## Step 1: countries (dry run first)
+```bash
+# Dry run: prints up to 5 example changes per batch and the totals. Writes nothing (own cursor in logs/*.dry.state.json).
+npx tsx scripts/world-backfill-geo.ts geo --codes VA,NC,AZ,MO,KY,MS,VU --max-batches 40
+```
+Read the examples. Expected: `Charlotte, NC, United States` NC → US; `Nouméa, NC` unchanged; bare `AZ` → unknown (`""`).
+If they look right and Pedro approves:
+```bash
+# First night: the small codes (~60 k rows, ~120 batches of 500, 1 s pause → ~5 min).
+npx tsx scripts/world-backfill-geo.ts geo --apply --codes VA,NC,AZ,MO,KY,MS,VU,PA,LB,GA,MA,TN,AL,CO,AR,AT,IE,GR,BW,SN,TH,SH,SL,ST,GE,LI,CW,VC,CL,MC,CM,HR,MH,MP,CG,TG,MG,BA,PR,RS,PE,YT
+# Second night: Canada (~230 k rows, ~460 batches → ~15 min), then India and the Netherlands.
+npx tsx scripts/world-backfill-geo.ts geo --apply --codes CA,IN,NL
+```
+- Resumable: run the same command again; it continues from `logs/world-backfill-geo.state.json`. Delete that file only to
+  start over.
+- Undo: every change is in `logs/world-backfill-geo.undo.jsonl` (`id`, old `country`/`countries`/`regions`, new values).
+- After each run, wait for one snapshot cycle (`snapshots.sh`, every 10 min) and compare `snap:facets` country counts.
+- Then remove the repaired codes from `SUSPICIOUS_COUNTRIES` in `src/lib/geo/guard.ts` (real countries such as Azerbaijan,
+  Macau and New Caledonia come back with their true counts) and deploy.
+
+## Step 2: close German EURES duplicates (after step 1, separate night)
+The new loader no longer stores EURES rows for Germany (`WORLD_EURES_SKIP`, default `DE`). The rows already stored are closed
+(never deleted):
+```bash
+npx tsx scripts/world-backfill-geo.ts eures-de --max-batches 20          # dry run: counts EURES rows among the first 20 000 DE rows
+npx tsx scripts/world-backfill-geo.ts eures-de --apply                    # ~1 700 batches of 1 000 DE rows, 1 s pause → ~30–45 min
+```
+- Reads only `country='DE'` open rows through the index; closes those with `source='eures'` (`closedAt=NOW(3)`, `missCount=9`).
+- Undo: `logs/world-backfill-eures-de.undo.jsonl` has every id; reopening is `UPDATE WorldJob SET closedAt=NULL, missCount=0
+  WHERE id IN (…)` in batches of 500.
+- The public total drops by about 0.6 M. Tell Pedro before, and do not publish a new "8M" number until the snapshot confirms.
+
+## Step 3: close step of the Stapply loads
+Nothing to run by hand. From the next nightly load, `world-stapply-load.ts` closes unseen rows in batches of 1 000 ids
+(`closeUnseen`). The first EURES, Oracle and Built In loads after deploy will close many old rows at once (their close never
+ran before), so the public total drops on that morning.
+
+## Stop
+`Ctrl-C` is safe at any point: each batch is its own short statement and the cursor is saved after it.

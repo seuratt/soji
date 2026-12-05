@@ -78,9 +78,9 @@ const pt: GeoCopy = {
   countriesIntro: "Todos os países com vagas internacionais abertas, de A a Z.",
   citiesTitle: "Vagas por cidade",
   citiesIntro: "As cidades com mais vagas internacionais abertas, de A a Z.",
-  topRow: "Mais vagas",
+  topRow: "Com mais vagas",
   moreWays: "Mais sítios onde procurar",
-  moreLocations: (n) => `+${n} locais`,
+  moreLocations: (n) => (n === 1 ? "+1 local" : `+${n} locais`),
 };
 
 const es: GeoCopy = {
@@ -103,9 +103,9 @@ const es: GeoCopy = {
   countriesIntro: "Todos los países con ofertas abiertas en Trabajos en el extranjero, de la A a la Z.",
   citiesTitle: "Empleos por ciudad",
   citiesIntro: "Las ciudades con más ofertas abiertas en Trabajos en el extranjero, de la A a la Z.",
-  topRow: "Más empleos",
+  topRow: "Con más empleos",
   moreWays: "Más lugares donde buscar",
-  moreLocations: (n) => `+${n} ubicaciones`,
+  moreLocations: (n) => (n === 1 ? "+1 ubicación" : `+${n} ubicaciones`),
 };
 
 const fr: GeoCopy = {
@@ -130,7 +130,7 @@ const fr: GeoCopy = {
   citiesIntro: "Les villes qui comptent le plus d'offres ouvertes dans la rubrique Emplois dans le monde, de A à Z.",
   topRow: "Le plus d'offres",
   moreWays: "Où chercher aussi",
-  moreLocations: (n) => `+${n} lieux`,
+  moreLocations: (n) => (n === 1 ? "+1 lieu" : `+${n} lieux`),
 };
 
 const de: GeoCopy = {
@@ -154,8 +154,8 @@ const de: GeoCopy = {
   citiesTitle: "Jobs nach Stadt",
   citiesIntro: "Die Städte mit den meisten offenen Stellen im Bereich „Jobs weltweit“, von A bis Z.",
   topRow: "Die meisten Jobs",
-  moreWays: "Weitere Orte zum Suchen",
-  moreLocations: (n) => `+${n} Standorte`,
+  moreWays: "Weitere Suchmöglichkeiten",
+  moreLocations: (n) => (n === 1 ? "+1 Standort" : `+${n} Standorte`),
 };
 
 const it: GeoCopy = {
@@ -178,9 +178,9 @@ const it: GeoCopy = {
   countriesIntro: "Tutti i paesi con offerte aperte nella sezione Lavoro nel mondo, dalla A alla Z.",
   citiesTitle: "Lavoro per città",
   citiesIntro: "Le città con più offerte aperte nella sezione Lavoro nel mondo, dalla A alla Z.",
-  topRow: "Più offerte",
+  topRow: "Con più offerte",
   moreWays: "Altri posti dove cercare",
-  moreLocations: (n) => `+${n} sedi`,
+  moreLocations: (n) => (n === 1 ? "+1 sede" : `+${n} sedi`),
 };
 
 const hi: GeoCopy = {
@@ -203,8 +203,8 @@ const hi: GeoCopy = {
   countriesIntro: "‘दुनिया भर की नौकरियाँ’ सेक्शन में खुली नौकरियों वाले सभी देश, A से Z तक।",
   citiesTitle: "शहर के अनुसार नौकरियाँ",
   citiesIntro: "‘दुनिया भर की नौकरियाँ’ सेक्शन में सबसे ज़्यादा खुली नौकरियों वाले शहर, A से Z तक।",
-  topRow: "सबसे ज़्यादा नौकरियां",
-  moreWays: "और कहां खोजें",
+  topRow: "सबसे ज़्यादा नौकरियाँ",
+  moreWays: "और कहाँ खोजें",
   moreLocations: (n) => `+${n} स्थान`,
 };
 

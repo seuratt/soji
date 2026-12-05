@@ -30,7 +30,9 @@ const FEEDBACK_END = new Set(["v2-btn-hold", "v2-btn-ring"]);
  * Feedback state for one button: `success()` / `error()` start it, the button clears it on its own when the
  * animation ends. Spread `bind` on the Button.
  * `success(then)`: runs `then` once the check has been seen (when the feedback ends, or after `--v2-dur-success` and a
- * margin if the animation never reports its end), e.g. closing the dialog the button lives in.
+ * margin if the animation never reports its end), e.g. closing the dialog the button lives in. `cancel()` drops a
+ * pending `then` and the feedback: call it when the person closes that dialog by hand during the check, so a later
+ * reopening is never closed by the old schedule.
  */
 export function useButtonFeedback() {
   const [feedback, setFeedback] = React.useState<ButtonFeedback | null>(null);
@@ -57,10 +59,16 @@ export function useButtonFeedback() {
     },
     [clear, runAfter],
   );
+  const cancel = React.useCallback(() => {
+    window.clearTimeout(timer.current);
+    after.current = null;
+    setFeedback(null);
+  }, []);
   React.useEffect(() => () => window.clearTimeout(timer.current), []);
   return {
     feedback,
     success,
+    cancel,
     error: React.useCallback(() => setFeedback("error"), []),
     clear,
     bind: { feedback, onFeedbackEnd: clear },

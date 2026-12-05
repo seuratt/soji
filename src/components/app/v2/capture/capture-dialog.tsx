@@ -157,7 +157,23 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
     setServerError(null);
   };
   // Closing forgets the context, so the next open shows the skeleton and re-reads plan and limits.
+  // M12: after a save the button draws its check, then `done` closes the dialog (pendingDone; a second submit meanwhile
+  // is ignored).
+  const fb = useButtonFeedback();
+  const pendingDone = React.useRef<(() => void) | null>(null);
+  const flushDone = () => {
+    const f = pendingDone.current;
+    pendingDone.current = null;
+    f?.();
+  };
   const changeOpen = (o: boolean) => {
+    // Closed by hand while the save check plays: drop the scheduled close (it would shut a dialog reopened meanwhile)
+    // and finish the saved entry's work now.
+    if (!o && pendingDone.current) {
+      fb.cancel();
+      flushDone();
+      return;
+    }
     if (!o) setCtx(null);
     onOpenChange(o);
   };
@@ -209,8 +225,6 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
     return e;
   }
 
-  const fb = useButtonFeedback();
-  const closing = React.useRef(false);
   const done = (t: CaptureType, gotGoal: boolean) => {
     changeOpen(false);
     setForm((f) => ({ ...emptyForm(today), currency: f.currency }));
@@ -224,7 +238,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
    * after it succeeds does `useUndoable` show the toast whose "Desfazer" calls the delete action.
    */
   async function save() {
-    if (lock || saving || closing.current) return;
+    if (lock || saving || pendingDone.current) return;
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length) {
@@ -270,11 +284,8 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
       const savedType = type;
       const after = goalBefore ? await captureGoal(goalBefore.month) : null;
       // M12: the save button draws its check, then the dialog closes (a second submit meanwhile is ignored).
-      closing.current = true;
-      fb.success(() => {
-        closing.current = false;
-        done(savedType, crossedGoal(goalBefore, after));
-      });
+      pendingDone.current = () => done(savedType, crossedGoal(goalBefore, after));
+      fb.success(flushDone);
       await run({
         do: () => undefined,
         undo: async () => {

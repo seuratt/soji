@@ -228,6 +228,7 @@ export function ProfileEditorSheet({
   const linkOpts: Opt[] = LINK_TYPES.map((t) => ({ value: t, label: pc.links.types[t] }));
 
   const discard = () => {
+    fb.cancel();
     setD(base);
     setErrors({});
     setFormError(null);
@@ -242,6 +243,7 @@ export function ProfileEditorSheet({
   };
   const requestClose = (o: boolean) => {
     if (o) return;
+    fb.cancel(); // closed by hand during the save check: the scheduled close must not shut a reopened editor
     if (dirty.length && !pending) setAsking(true);
     else onClose();
   };

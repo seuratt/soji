@@ -5,7 +5,7 @@ import { countryName } from "./visa-copy";
 import { wdb, worldEnabled } from "./db";
 import { readSnapshot, type WorldFacets } from "./queries";
 import { worldJobGeo } from "@/lib/geo/job-geo";
-import { foldTown } from "@/lib/geo/parse-location";
+import { foldTown, parseLocation } from "@/lib/geo/parse-location";
 import { NAV_SEARCHED_KEY } from "./nav-searched";
 import { buildWorldNav, countryHubPath, GEO_HUB_LIMIT, hubCountries, searchedCountries, type CountryCount, type WorldCitySummary, type WorldNavData, worldCityHubPath } from "./geo-hub-paths";
 
@@ -50,7 +50,7 @@ const card = { id: true, slug: true, techSlug: true, title: true, company: true,
  * locations ("+3 locations"; UX QA 2026-12-05). Copies in the same place merge without a badge (QA B round 3): `placeOf`
  * gives the place key, by default the folded location text.
  */
-export function mergeCopies<T extends { title: string; company: string; location?: string }>(rows: T[], placeOf: (r: T) => string = (r) => foldTown(r.location ?? "")): (T & { copies: number })[] {
+export function mergeCopies<T extends { title: string; company: string; location?: string }>(rows: T[], placeOf: (r: T) => string = placeKey): (T & { copies: number })[] {
   const key = (r: T) => `${r.company.trim().toLowerCase()}|${r.title.trim().toLowerCase()}`;
   const out = new Map<string, { row: T & { copies: number }; places: Set<string> }>();
   for (const r of rows) {
@@ -64,11 +64,18 @@ export function mergeCopies<T extends { title: string; company: string; location
   return [...out.values()].map((x) => x.row);
 }
 
-/** Place key on a city hub: every spelling of the hub city ("Lisbon", "Lisboa, Portugal") is the same place. */
-export const cityPlace = (slug: string) => (r: { location?: string }) => {
-  const at = citiesOf(r.location ?? "", []);
-  return at.length === 1 && at[0] === slug ? slug : foldTown(r.location ?? "");
-};
+/**
+ * Place key of a role for "+N locations", the same on country and city hubs (QA B round 4): a hub city in any spelling is that
+ * city ("Lisbon", "Lisboa, Portugal", "Lisbon - Store 12"; "Munich", "München", "Muenchen"); otherwise the town the location
+ * names, folded (foldTown), else the whole folded line.
+ */
+export function placeKey(r: { location?: string }): string {
+  const loc = r.location ?? "";
+  const at = citiesOf(loc, []);
+  if (at.length === 1) return `city:${at[0]}`;
+  const town = at.length ? null : parseLocation(loc).locality;
+  return foldTown(town || loc);
+}
 
 const cc = (s: string) => s.split(" ");
 /**
@@ -79,13 +86,13 @@ const cc = (s: string) => s.split(" ");
 const RELATED_REGIONS: string[][] = [
   cc("DK FI IS NO SE"), cc("EE LV LT"), cc("BE NL LU"), cc("DE AT CH LI"), cc("PT ES AD"), cc("GB IE"), cc("FR MC BE LU CH"),
   cc("IT SM MT VA"), cc("GR CY"), cc("PL CZ SK HU"), cc("RO BG MD"), cc("SI HR BA RS ME MK AL XK"), cc("UA BY MD PL"),
-  cc("GE AM AZ"), cc("KZ UZ KG TJ TM"), cc("TR GR CY GE"),
-  cc("AE SA QA KW BH OM"), cc("IL JO LB PS SY IQ"), cc("EG LY SD"), cc("MA DZ TN LY MR"),
+  cc("GE AM AZ"), cc("RU BY UA KZ"), cc("KZ UZ KG TJ TM"), cc("TR GR CY GE"), cc("IR AF PK TM TJ"),
+  cc("AE SA QA KW BH OM YE"), cc("IL JO LB PS SY IQ"), cc("EG LY SD"), cc("MA DZ TN LY MR"),
   cc("SN GM GW GN SL LR CI ML BF GH TG BJ NE NG CV MR"), cc("CM CF TD CG CD GA GQ ST"), cc("KE UG TZ RW BI ET SO DJ ER SS"),
   cc("ZA BW NA ZW ZM MZ MW LS SZ AO MG MU SC KM"),
   cc("IN PK BD LK NP BT MV"), cc("CN HK TW MO MN"), cc("JP KR"), cc("SG MY ID TH VN PH KH LA MM BN TL"),
   cc("AU NZ"), cc("FJ PG SB VU WS TO"),
-  cc("US CA"), cc("MX GT BZ HN SV NI CR PA"), cc("CU DO HT JM PR TT BS BB"), cc("CO VE EC PE BO"), cc("BR AR UY PY CL"),
+  cc("US CA"), cc("MX GT BZ HN SV NI CR PA"), cc("CU DO HT JM PR TT BS BB"), cc("CO VE EC PE BO"), cc("GY SR BR VE TT"), cc("BR AR UY PY CL"),
   cc("AT BE FR DE IE LU NL CH GB PT ES IT"),
 ];
 
@@ -114,7 +121,8 @@ export async function countryHub(code: string) {
   const kept = rows.filter((r) => { const g = worldJobGeo(r); return !g.fixed || g.codes.includes(code); });
   const jobs = mergeCopies(kept).slice(0, GEO_HUB_LIMIT);
   const lastSeen = jobs.reduce((m, j) => Math.max(m, j.lastSeenAt.getTime()), 0);
-  // Work modes among the roles read, for the intro (QA B round 3: name only the modes present).
+  // Work modes among the roles read (the newest GEO_HUB_LIMIT × 2, not the whole country: accepted by QA B round 4), for the
+  // intro (QA B round 3: name only the modes present).
   const modes = [...new Set(kept.map((r) => r.workMode))];
   return { n, jobs, modes, checked: lastSeen ? new Date(lastSeen) : null };
 }
@@ -128,7 +136,7 @@ export async function worldCityHub(slug: string) {
   const found = ids.length ? await wdb().worldJob.findMany({ where: { id: { in: ids }, closedAt: null }, select: card }) : [];
   const order = new Map(ids.map((id, i) => [id, i]));
   found.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
-  const rows = mergeCopies(found, cityPlace(city.slug)).slice(0, GEO_HUB_LIMIT);
+  const rows = mergeCopies(found).slice(0, GEO_HUB_LIMIT);
   const lastSeen = rows.reduce((m, j) => Math.max(m, j.lastSeenAt.getTime()), 0);
   return { city, n: sum.n, jobs: rows, checked: lastSeen ? new Date(lastSeen) : null };
 }

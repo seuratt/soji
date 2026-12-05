@@ -175,12 +175,15 @@ describe("hub page helpers (UX QA 2026-12-05)", () => {
     expect(out.map((r) => [r.id, r.copies])).toEqual([["1", 2], ["3", 0]]);
   });
   it("copies in the same place merge without a badge; a city hub treats every spelling of its city as one place (QA B round 3)", async () => {
-    const { mergeCopies, cityPlace } = await import("./geo-hubs");
+    const { mergeCopies } = await import("./geo-hubs");
     const same = [{ id: "1", title: "Cook", company: "Dup", location: "Lisbon, Portugal" }, { id: "2", title: "Cook", company: "Dup", location: "lisbon, portugal" }, { id: "3", title: "Cook", company: "Dup", location: "Muenchen" }, { id: "4", title: "Cook", company: "Dup", location: "München" }];
     expect(mergeCopies(same).map((r) => r.copies)).toEqual([1]);
     const city = [{ id: "1", title: "Cook", company: "Dup", location: "Lisbon, Portugal" }, { id: "2", title: "Cook", company: "Dup", location: "Lisboa" }, { id: "3", title: "Cook", company: "Dup", location: "Lisbon - Store 12" }];
-    expect(mergeCopies(city, cityPlace("lisbon")).map((r) => r.copies)).toEqual([0]);
-    expect(mergeCopies([...city, { id: "4", title: "Cook", company: "Dup", location: "Lisbon; Porto" }], cityPlace("lisbon")).map((r) => r.copies)).toEqual([1]);
+    expect(mergeCopies(city).map((r) => r.copies)).toEqual([0]);
+    expect(mergeCopies([...city, { id: "4", title: "Cook", company: "Dup", location: "Lisbon; Porto" }]).map((r) => r.copies)).toEqual([1]);
+    // QA B round 4: the country hub uses the same key ("Munich" = "München"; "Lisbon, Portugal" = "Lisbon").
+    expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Munich, Germany" }, { id: "2", title: "Cook", company: "Dup", location: "München" }]).map((r) => r.copies)).toEqual([0]);
+    expect(mergeCopies([{ id: "1", title: "Cook", company: "Dup", location: "Lisbon, Portugal" }, { id: "2", title: "Cook", company: "Dup", location: "Lisbon" }, { id: "3", title: "Cook", company: "Dup", location: "Braga, Portugal" }, { id: "4", title: "Cook", company: "Dup", location: "Braga" }]).map((r) => r.copies)).toEqual([1]);
   });
   it("related countries come from the same region, biggest first, only with a hub", async () => {
     const { relatedCountryCodes } = await import("./geo-hubs");
@@ -194,6 +197,8 @@ describe("hub page helpers (UX QA 2026-12-05)", () => {
     expect(relatedCountryCodes("AZ", more)).toEqual(["AM", "GE"]);
     expect(relatedCountryCodes("LI", more)).toEqual(["DE", "CH", "AT"]);
     expect(relatedCountryCodes("GE", more)).toEqual(["AM"]);
+    const far = ["RU", "IR", "AF", "YE", "GY", "SR", "UA", "PK", "SA", "BR"].map((code, i) => ({ code, n: 100 - i }));
+    for (const c of ["RU", "IR", "AF", "YE", "GY", "SR"]) expect(relatedCountryCodes(c, far).length, c).toBeGreaterThan(0);
   });
   it("the country intro names only the work modes present (QA B round 3)", async () => {
     const { geoHubCopy, modeList } = await import("./geo-hub-copy");

@@ -1,5 +1,5 @@
 import { canonicalCode } from "@/lib/location";
-import { countryPrefixes, isoCodes, parseLocation, storedCodeSupport, type ParsedLocation } from "./parse-location";
+import { countryCodeEvidence, countryPrefixes, isoCodes, parseLocation, storedCodeSupport, type ParsedLocation } from "./parse-location";
 import { SUBDIVISION_CODES, subdivisionCountries } from "./subdivisions";
 import { SUSPICIOUS_COUNTRIES } from "./guard";
 
@@ -69,9 +69,10 @@ export function storedLooksMisread(location: string, storedCountry: string, p: P
 }
 
 /**
- * The country code a reading's main country may really be (QA B round 6, Pedro D): the reading rests on a code that is
- * also a country ("Kenitra, MA" read as Massachusetts) and nothing confirms the state, so the role page and the backfill
- * would keep that code if it were stored (storedLooksMisread). Null when the reading is confirmed. Used at store time and
+ * The country code a reading's main country really is (QA B round 6/7, Pedro): the reading rests on a code that is also a
+ * country ("Kenitra, MA, 14000" read as Massachusetts), nothing confirms the state, so the role page and the backfill would
+ * keep that code if it were stored (storedLooksMisread), and there is positive evidence for the country (its postcode shape
+ * or one of its towns) with no known town of the reading's country. Null otherwise. Used at store time and
  * for rows stored with no country, so a new row never gets a country the page and the backfill would not give it.
  */
 export function unconfirmedStateCode(location: string, p: ParsedLocation = parseLocation(location ?? "")): string | null {
@@ -84,7 +85,9 @@ export function unconfirmedStateCode(location: string, p: ParsedLocation = parse
   if (tokens.has(p.primary)) return null;
   for (const t of tokens) {
     if (t === p.primary || !isoCodes().has(t) || !subdivisionCountries(t).includes(p.primary)) continue;
-    if (!storedLooksMisread(loc, t, p, true)) return namedCountries(loc).includes(p.primary) ? null : t;
+    // Narrow (QA B round 7, Pedro): only with positive evidence for the country (a town of it, or its postcode shape) and
+    // no known town of the reading's country; otherwise the reading stands ("Erie PA, 16502", "Pueblo, CO", "AF Mankato MN").
+    if (!storedLooksMisread(loc, t, p, true) && countryCodeEvidence(loc, t, p.primary)) return namedCountries(loc).includes(p.primary) ? null : t;
   }
   return null;
 }

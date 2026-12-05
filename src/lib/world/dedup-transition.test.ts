@@ -4,6 +4,7 @@ const findFirst = vi.hoisted(() => vi.fn());
 const update = vi.hoisted(() => vi.fn(async () => ({})));
 vi.mock("./db", () => ({ wdb: () => ({ worldJob: { findUnique: vi.fn(async () => null), findFirst, update } }), worldEnabled: () => true }));
 
+import { parseLocation } from "@/lib/geo/parse-location";
 import { dedupKeyOf, dedupTransitionOn, dedupTwinKeys, publicDedupKeyOf, publicKeyFor, publicRegionOf, publicTownOf, storeWorldRole } from "./store";
 
 const role = { id: "ba:1", source: "bundesagentur", board: "bundesagentur", company: "Manpower GmbH", title: "Staplerfahrer (m/w/d)", location: "München, Bayern, Germany", url: "https://example.com/1", applyUrl: null, description: "Text", countries: ["DE"], workMode: "onsite" as const };
@@ -88,22 +89,33 @@ describe("optional re-key script (plan only, never run against a server in tests
   });
 });
 
-describe("store-time geo rule (QA B round 6, Pedro D: same rule as the role page and the backfill)", () => {
-  it("never stores a country that rests on an unconfirmed country-or-state code", async () => {
+describe("store-time geo rule (QA B round 6/7, Pedro: narrow, same rule as the role page and the backfill)", () => {
+  it("gives way to another country only with positive evidence for it and no known town of the reader's country", async () => {
     const { storeCountries } = await import("./store");
-    expect(storeCountries("Kenitra, MA, 14000", ["US"])).toEqual([]);
-    expect(storeCountries("Neiva, CO", ["US"])).toEqual([]);
-    expect(storeCountries("Philadelphia, PA", ["US"])).toEqual(["US"]);
-    expect(storeCountries("Atlanta, Ga", ["US"])).toEqual(["US"]);
-    expect(storeCountries("Austin, TX", ["US"])).toEqual(["US"]);
-    expect(storeCountries("Lisbon, Portugal", ["PT"])).toEqual(["PT"]);
+    expect(storeCountries("Siliana, TN, 6100", ["US"])).toEqual(["TN"]);
+    expect(storeCountries("Eiche, DE, 16356", ["US"])).toEqual(["DE"]);
+    expect(storeCountries("Považská Bystrica, SK, 017 01", ["CA"])).toEqual(["SK"]);
+    // Kenitra and Neiva are known towns, so the reader's own reading already gives Morocco and Colombia.
+    expect(parseLocation("Kenitra, MA, 14000").countries).toEqual(["MA"]);
+    expect(parseLocation("Neiva, CO").countries).toEqual(["CO"]);
+  });
+  it("keeps the reader's US otherwise and never promotes a leftover list code", async () => {
+    const { storeCountries } = await import("./store");
+    expect(storeCountries("Erie PA, 16502, 232 West 25th St", ["US"])).toEqual(["US"]);
+    expect(storeCountries("Monroeville PA, 2570 Haymaker Road", ["US"])).toEqual(["US"]);
+    expect(storeCountries("Pueblo, CO", ["US"])).toEqual(["US"]);
+    expect(storeCountries("Chelsea, MA", ["US"])).toEqual(["US"]);
+    expect(storeCountries("AF Mankato MN", ["US", "AF"])).toEqual(["US", "AF"]);
+    expect(storeCountries("Lexington, MA +3", ["US", "VA"])).toEqual(["US", "VA"]);
+    expect(storeCountries("Bardstown, KY, New Albany, IN", ["US", "KY"])).toEqual(["US", "KY"]);
+    expect(storeCountries("AZ-Show Low", ["US", "AZ"])).toEqual(["US", "AZ"]);
     expect(storeCountries("Worldwide", ["worldwide"])).toEqual(["worldwide"]);
   });
   it("the role page and the backfill agree on such a row stored with no country", async () => {
     const { worldJobGeo } = await import("@/lib/geo/job-geo");
     const { planGeoFix } = await import("../../../scripts/world-backfill-geo");
-    expect(worldJobGeo({ location: "Kenitra, MA, 14000", country: "", countries: "[]", workMode: "onsite" }).codes).toEqual([]);
-    expect(planGeoFix({ id: "1", location: "Kenitra, MA, 14000", country: "", countries: "[]", regions: "" })).toBeNull();
+    expect(worldJobGeo({ location: "Siliana, TN, 6100", country: "", countries: "[]", workMode: "onsite" }).codes).toEqual([]);
+    expect(planGeoFix({ id: "1", location: "Siliana, TN, 6100", country: "", countries: "[]", regions: "" })).toBeNull();
   });
   it("is fast enough for ingest", async () => {
     const { storeCountries } = await import("./store");

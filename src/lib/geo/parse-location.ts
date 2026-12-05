@@ -61,6 +61,7 @@ const COUNTRY_ALIASES: Record<string, string> = {
   // Places named outright (QA B round 3: "OCONUS-Accension Island", "OCONUS-Saipan-Garapan" are St Helena and the N. Marianas).
   "ascension island": "SH", "accension island": "SH", "ascension islands": "SH", saipan: "MP", tinian: "MP",
   // "Herzegowina" (German/older spelling; QA B round 6: "Bosanski brod, Bosnia and Herzegowina, Smederevo, Serbia").
+  "sao tome": "ST", "sao tome and principe": "ST", "sao tome e principe": "ST",
   "bosnia and herzegowina": "BA", "bosnia herzegowina": "BA", "bosnien und herzegowina": "BA", "bosnien herzegowina": "BA", "bosnien herzegovina": "BA",
   "nouvelle caledonie": "NC", ελλαδα: "GR", ελλάδα: "GR", "россия": "RU", "polska rzeczpospolita": "PL", "澳門": "MO", "polynesie francaise": "PF",
 };
@@ -80,6 +81,15 @@ const ISO3: Record<string, string> = {
   LAO: "LA", HTI: "HT", DOM: "DO", GTM: "GT", HND: "HN", SLV: "SV", NIC: "NI", PAN: "PA", ECU: "EC", BOL: "BO", PRY: "PY", VEN: "VE",
   JAM: "JM", TTO: "TT", OMN: "OM", KWT: "KW", BHR: "BH", DZA: "DZ", TUN: "TN", KAZ: "KZ", GEO: "GE", ARM: "AM", AZE: "AZ", MDA: "MD",
   ALB: "AL", MKD: "MK", BIH: "BA", MNE: "ME",
+  // Small countries whose two-letter codes the guard watches (QA B round 7: "George, Caue, São Tomé, STP"). Codes that are
+  // also words in capitals (AND, COM, TON, CAF, SUR, NAM, MUS, DMA) and SHN (a British
+  // area code: "Handforth, SHN, SK9 3RN") are left out.
+  STP: "ST", BWA: "BW", SWZ: "SZ", LSO: "LS", CPV: "CV", GNB: "GW", GMB: "GM", MRT: "MR", SYC: "SC",
+  DJI: "DJ", ERI: "ER", BDI: "BI", GNQ: "GQ", SSD: "SS", LBY: "LY", VUT: "VU", MHL: "MH", FJI: "FJ", PNG: "PG", SLB: "SB",
+  WSM: "WS", KIR: "KI", FSM: "FM", PLW: "PW", NRU: "NR", TUV: "TV", LIE: "LI", MCO: "MC", SMR: "SM", VAT: "VA",
+  CUW: "CW", VCT: "VC", LCA: "LC", KNA: "KN", ATG: "AG", GRD: "GD", BRB: "BB", BHS: "BS", BLZ: "BZ", GUY: "GY",
+  MNG: "MN", BTN: "BT", MDV: "MV", BRN: "BN", TLS: "TL", AFG: "AF", TJK: "TJ", KGZ: "KG", TKM: "TM", UZB: "UZ", BLR: "BY", RUS: "RU",
+  SYR: "SY", YEM: "YE", IRN: "IR", PRI: "PR", GUM: "GU", ASM: "AS", MNP: "MP", MYT: "YT", NCL: "NC", PYF: "PF", GRL: "GL",
 };
 
 /** Upper-case 2-letter tokens that are also English words or abbreviations: never a country when they stand alone. */
@@ -176,6 +186,30 @@ const POSTAL: { re: RegExp; country: string }[] = [
   { re: /\b[1-9]\d{3}(?:[A-Z]{2}| (?!(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b)[A-Z]{2})\b/, country: "NL" },
   { re: /\b(?:[A-Z]{1,2}\d{1,2}[A-Z]?) \d[A-Z]{2}\b/, country: "GB" },
 ];
+
+/**
+ * US ZIP code prefixes (first three digits) per state, USPS ranges. A ZIP after a state code confirms that state only when it
+ * is one of that state's ("Erie PA, 16502" yes; "Kenitra, MA, 14000" no: 140 is New York; QA B round 7).
+ */
+const ZIP3: Record<string, [number, number][]> = {
+  AL: [[350, 369]], AK: [[995, 999]], AZ: [[850, 865]], AR: [[716, 729], [755, 755]], CA: [[900, 961]], CO: [[800, 816]], CT: [[60, 69]],
+  DE: [[197, 199]], DC: [[200, 205], [569, 569]], FL: [[320, 349]], GA: [[300, 319], [398, 399]], HI: [[967, 968]], ID: [[832, 838]],
+  IL: [[600, 629]], IN: [[460, 479]], IA: [[500, 528]], KS: [[660, 679]], KY: [[400, 427]], LA: [[700, 714]], ME: [[39, 49]],
+  MD: [[206, 219]], MA: [[10, 27], [55, 55]], MI: [[480, 499]], MN: [[550, 567]], MS: [[386, 397]], MO: [[630, 658]], MT: [[590, 599]],
+  NE: [[680, 693]], NV: [[889, 898]], NH: [[30, 38]], NJ: [[70, 89]], NM: [[870, 884]], NY: [[100, 149], [5, 5], [63, 63]],
+  NC: [[270, 289]], ND: [[580, 588]], OH: [[430, 459]], OK: [[730, 749]], OR: [[970, 979]], PA: [[150, 196]], RI: [[28, 29]],
+  SC: [[290, 299]], SD: [[570, 577]], TN: [[370, 385]], TX: [[750, 799], [885, 885]], UT: [[840, 847]], VT: [[50, 59]],
+  VA: [[201, 201], [220, 246]], WA: [[980, 994]], WV: [[247, 268]], WI: [[530, 549]], WY: [[820, 831]],
+};
+/** True when a five-digit ZIP belongs to that US state. */
+export function zipFitsState(state: string, zip: string): boolean {
+  const n = Number(zip.slice(0, 3));
+  return (ZIP3[state] ?? []).some(([a, b]) => n >= a && n <= b);
+}
+/** A US state code followed by one of its own ZIPs, with or without a comma ("MA 02108", "PA, 16502"). */
+export function hasStateZip(text: string, state?: string): boolean {
+  return [...text.matchAll(/\b([A-Z]{2}),?\s+(\d{5})(?:-\d{4})?\b/g)].some(([, t, zip]) => (!state || t === state) && zipFitsState(t, zip));
+}
 
 /** Splits a location string into locations ("London; New York", "VA; MD; Bowie, MD, USA", "US/Canada"). */
 function segmentsOf(text: string): string[] {
@@ -743,7 +777,7 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
           (g.m.type === "code" && g.m.code !== code && !iso.has(g.m.code) && subdivisionCountries(g.m.code).some((c) => c === primary && subWeight(c, (g.m as { code: string }).code) >= 40)),
       ),
     ) ||
-      (primary === "US" && /\b([A-Z]{2})\s+\d{5}(?:-\d{4})?\b/.test(text) && [...text.matchAll(/\b([A-Z]{2})\s+\d{5}/g)].some(([, t]) => SUBDIVISION_CODES.US.includes(t))) ||
+      (primary === "US" && hasStateZip(text)) ||
       // US place patterns next to a US state code (Pedro 2026-12-05): "Brunswick - Glynn County, GA", "Fort Gordan - Augusta, GA".
       (primary === "US" && /\b\p{Lu}[\p{L}.'-]*\s+County\b|\bFort\s+\p{Lu}/u.test(text)));
   const geo = scans.map(({ parts, found }) => {
@@ -796,7 +830,9 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
         const tinyAfterTown = TINY.has(code) && placeBeforeSays(f, code);
         out.push({ kind: "token", explained: !!primary && primary !== code && (confirmedState(f, code) || tinyAfterTown || namedHere(code) || (!trailing(f) && subdivisionCountries(code).length > 0 && without(code))) });
       } else if (m.type === "code" && subdivisionCountries(m.code).includes(code)) {
-        out.push({ kind: "subtoken", explained: !!primary && (primary === m.code || confirmedState(f, m.code) || (!trailing(f) && without(m.code))) });
+        // Removing a state code proves nothing when it can only be that state ("Victoria, BC - Sunrise of Victoria": British
+        // Columbia is Canada); only a code that is also a country may be a misread token (QA B round 7).
+        out.push({ kind: "subtoken", explained: !!primary && (primary === m.code || confirmedState(f, m.code) || (!trailing(f) && iso.has(m.code) && without(m.code))) });
       }
     }
   }
@@ -812,6 +848,43 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
     }
   }
   return out;
+}
+
+/**
+ * Postcode shapes of countries whose code is also a US, Canadian or Australian state code. A number of that shape after the
+ * code, which is not one of the state's own ZIPs, is evidence for the country (QA B round 7, Pedro: "Kenitra, MA, 14000",
+ * "Siliana, TN, 6100", "Eiche, DE, 16356").
+ */
+const POSTCODE_SHAPE: Record<string, RegExp> = {
+  AL: /^\d{4}$/, AR: /^(?:\d{4}|[A-Z]\d{4}[A-Z]{3})$/, AZ: /^(?:AZ ?)?\d{4}$/, CO: /^\d{6}$/, DE: /^\d{5}$/, ID: /^\d{5}$/, IL: /^\d{7}$/,
+  IN: /^\d{6}$|^\d{3} \d{3}$/, LA: /^\d{5}$/, MA: /^\d{5}$/, MD: /^(?:MD-?)?\d{4}$/, ME: /^\d{5}$/, MN: /^\d{6}$/, NE: /^\d{4}$/, PA: /^\d{4}$/,
+  PE: /^\d{5}$/, SA: /^\d{5}$/, SD: /^\d{5}$/, SK: /^\d{3} ?\d{2}$/, TN: /^\d{4}$/, VA: /^00120$/,
+};
+/**
+ * Positive evidence that `code` in this line is the country, not a state of `primary`: a known town of that country, or a
+ * postcode of its shape after the code that is not a ZIP of the state. Never when a known town of `primary` is in the line.
+ */
+export function countryCodeEvidence(raw: string, code: string, primary: string): boolean {
+  const text = normalizeLine((raw ?? "").trim());
+  let evidence = false;
+  for (const seg of segmentsOf(text)) {
+    const { found } = scanSegment(seg);
+    for (const f of found) {
+      if (f.m.type !== "city") continue;
+      if (f.m.countries.includes(primary)) return false;
+      if (f.m.countries.includes(code)) evidence = true;
+    }
+    const shape = POSTCODE_SHAPE[code];
+    const at = seg.search(new RegExp(`\\b${code}\\b`));
+    if (shape && at >= 0) {
+      for (const [n] of seg.slice(at + code.length).matchAll(/(?:[A-Z]{2,3}-? ?)?\d[\d ]{2,7}\d(?=\s*(?:,|$))|[A-Z]\d{4}[A-Z]{3}(?=\s*(?:,|$))/g)) {
+        // A postcode closes its part; "2570 Haymaker Road" is a street number.
+        const v = n.trim();
+        if (shape.test(v) && !(primary === "US" && /^\d{5}$/.test(v) && zipFitsState(code, v))) evidence = true;
+      }
+    }
+  }
+  return evidence;
 }
 
 /** The full reading of a location string. */

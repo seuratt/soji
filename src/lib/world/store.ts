@@ -160,16 +160,18 @@ export function publicKeyFor(company: string, title: string, location: string, w
 }
 
 /**
- * Countries a new or changed row is stored with (QA B round 6, Pedro D): the reader's list, minus a main country that rests
- * only on a code that is also a country with nothing confirming the state ("Kenitra, MA" is not stored as the US). The same
+ * Countries a new or changed row is stored with (QA B round 6/7, Pedro): the reader's list, except that a main country that
+ * rests only on an unconfirmed code that is also a country, with positive evidence for that country, gives way to it
+ * ("Kenitra, MA, 14000" is stored as Morocco, not the US; "Erie PA, 16502", "Pueblo, CO" stay US). The same
  * rule the role page and the backfill use (job-geo unconfirmedStateCode / storedLooksMisread). Only lines with a two-letter
  * token are parsed again, so ingest stays fast.
  */
 export function storeCountries(location: string, countries: string[]): string[] {
   if (!countries.length || countries[0] === "worldwide" || !/\b[A-Za-z]{2}\b/.test(location)) return countries;
   const p = parseLocation(location);
-  if (p.primary !== countries[0] || !unconfirmedStateCode(location, p)) return countries;
-  return countries.filter((c) => c !== p.primary);
+  const code = p.primary === countries[0] ? unconfirmedStateCode(location, p) : null;
+  // The country the evidence shows leads; no other code of the reader's list is promoted to main country (QA B round 7).
+  return code ? [code, ...countries.filter((c) => c !== p.primary && c !== code)] : countries;
 }
 
 export type WorldInput = CloneInput & { source: string; board: string; workMode: WorkMode; salary?: string | null };

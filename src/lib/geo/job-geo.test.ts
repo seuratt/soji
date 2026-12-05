@@ -214,3 +214,22 @@ describe("QA B round 6 (listed misses only)", () => {
     expect(parseLocation("Birmingham, AL, Montgomery, AL, Mobile, AL, Biloxi, MS, Gulfport, MS, D'Iberville, MS").countries).toEqual(["US"]);
   });
 });
+
+describe("QA B round 7 (listed misses only)", () => {
+  const geo = (location: string, country: string) => worldJobGeo({ location, country, countries: JSON.stringify([country]), workMode: "onsite" });
+  it("a written country name or ISO3 code shows a guarded small country; a bare guarded code does not", () => {
+    expect(geo("George, Caue, São Tomé, STP", "ST").codes).toEqual(["ST"]);
+    expect(geo("Freetown, SL, Sierra Leone", "SL").codes).toEqual(["SL"]);
+    expect(geo("Freetown, SL", "SL").codes).toEqual([]);
+    expect(geo("Absa Prime Plaza (BW)", "BW").codes).toEqual([]);
+  });
+  it("a province code confirmed by its town keeps the stored country", () => {
+    expect(geo("Victoria, BC - Sunrise of Victoria", "CA").country).toBe("CA");
+  });
+  it("a ZIP of the state confirms it, with or without a comma; another state's ZIP does not", async () => {
+    const { hasStateZip } = await import("./parse-location");
+    expect(hasStateZip("Erie PA, 16502")).toBe(true);
+    expect(hasStateZip("Boston, MA 02108")).toBe(true);
+    expect(hasStateZip("Kenitra, MA, 14000")).toBe(false);
+  });
+});

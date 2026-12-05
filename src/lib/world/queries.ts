@@ -211,7 +211,7 @@ function mergeCodes(rows: { code: string; n: number }[]) {
   return [...m.entries()].map(([code, n]) => ({ code, n })).sort((a, b) => b.n - a.n);
 }
 
-export type WorldFacets = { mode: Record<string, number>; country: { code: string; n: number }[]; area: Record<string, number>; region: Record<string, number>; visa: number; salary: number; days: Record<OfficeDayBucket, number> };
+export type WorldFacets = { mode: Record<string, number>; country: { code: string; n: number }[]; countryAll?: { code: string; n: number }[]; area: Record<string, number>; region: Record<string, number>; visa: number; salary: number; days: Record<OfficeDayBucket, number> };
 let facetCache: { at: number; v: WorldFacets } | null = null;
 
 /**
@@ -267,13 +267,15 @@ export async function computeFacets(): Promise<WorldFacets> {
   const where = { closedAt: null };
   const [modes, countries, areas, regionRows, visa, salary, dayRows] = await Promise.all([
     db.worldJob.groupBy({ by: ["workMode"], where, _count: true }),
-    db.worldJob.groupBy({ by: ["country"], where: { ...where, country: { not: "" } }, _count: true, orderBy: { _count: { country: "desc" } }, take: 60 }),
+    // Every country (the same grouping the top 60 needed): the Worldwide country hubs and their A–Z read `countryAll`.
+    db.worldJob.groupBy({ by: ["country"], where: { ...where, country: { not: "" } }, _count: true, orderBy: { _count: { country: "desc" } } }),
     db.worldJob.groupBy({ by: ["area"], where, _count: true }),
     db.worldJob.groupBy({ by: ["regions"], where, _count: true }),
     db.worldJob.count({ where: { ...where, visa: "yes" } }),
     db.worldJob.count({ where: { ...where, salaryMin: { not: null } } }),
     db.worldJob.groupBy({ by: ["officeDays"], where: { ...where, officeDays: { not: null } }, _count: true }),
   ]);
+  const allCountries = mergeCodes(countries.map((c) => ({ code: c.country, n: c._count })));
   const dayCount = (ok: (n: number) => boolean) => dayRows.filter((r) => r.officeDays !== null && ok(r.officeDays)).reduce((n, r) => n + r._count, 0);
   const region: Record<string, number> = {};
   const ww = regionRows.filter((r) => r.regions.includes(",WW,")).reduce((n, r) => n + r._count, 0);
@@ -282,7 +284,8 @@ export async function computeFacets(): Promise<WorldFacets> {
   region.WW = ww;
   const v: WorldFacets = {
     mode: Object.fromEntries(WORK_MODES.map((m) => [m, modes.find((x) => x.workMode === m)?._count ?? 0])),
-    country: mergeCodes(countries.map((c) => ({ code: c.country, n: c._count }))),
+    country: allCountries.slice(0, 60),
+    countryAll: allCountries,
     area: Object.fromEntries(areas.map((a) => [a.area, a._count])),
     region,
     visa,

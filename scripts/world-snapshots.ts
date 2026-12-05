@@ -6,6 +6,8 @@
 import { computeFacets, computeLastChecked, computeSitemapStarts, computeVisaCountries, readSnapshot, warmWorldCounts, writeSnapshot, type SitemapStarts } from "@/lib/world/queries";
 import { computeWorldPayMarkets, marketsSnapshot } from "@/lib/world/pay-market";
 import { computeCitySummaries } from "@/lib/tech-jobs/cities";
+import { computeWorldCities } from "@/lib/world/geo-hubs-snapshot";
+import type { WorldCitySummary } from "@/lib/world/geo-hub-paths";
 import { backfillCountryCodes } from "@/lib/country-backfill";
 import { wdb } from "@/lib/world/db";
 
@@ -26,6 +28,16 @@ async function main() {
     const next = await computeSitemapStarts();
     await writeSnapshot("sitemapStarts", next);
     console.log(`[snap] sitemap starts: ${next.starts.length} files`);
+  }
+  // Worldwide city hubs (geo-hubs.ts): 40 full-text counts, so every 6 hours like the sitemap starts. Written whether or not
+  // the world_geo_hubs switch is on, so the pages have numbers the moment it is turned on.
+  const cityState = await readSnapshot<{ at: string } | null>("worldCitiesAt", null);
+  if (!cityState || Date.now() - Date.parse(cityState.at) > 6 * 3_600_000) {
+    const prev = await readSnapshot<Record<string, WorldCitySummary>>("worldCities", {});
+    const next = await computeWorldCities(prev);
+    await writeSnapshot("worldCities", next);
+    await writeSnapshot("worldCitiesAt", { at: new Date().toISOString() });
+    console.log(`[snap] world cities: ${Object.keys(next).length}`);
   }
   // Old ISO codes (FX for France…) from loaded rows; moved here from the site's start (world/migrate.ts). A full LIKE scan,
   // so once a day (the first run after 03:00 UTC).

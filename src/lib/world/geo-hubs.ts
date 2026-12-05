@@ -1,0 +1,110 @@
+import { cache } from "react";
+import { prisma } from "@/lib/prisma";
+import { cityBySlug, cityName } from "@/lib/tech-jobs/cities";
+import { countryName } from "./visa-copy";
+import { wdb, worldEnabled } from "./db";
+import { readSnapshot, type WorldFacets } from "./queries";
+import { buildWorldNav, GEO_HUB_LIMIT, hubCountries, searchedCountries, type CountryCount, type WorldCitySummary, type WorldNavData } from "./geo-hub-paths";
+
+/**
+ * Worldwide country and city hubs + the header "Worldwide" menu, behind the switch `world_geo_hubs` (AppSetting, OFF by
+ * default; value "true" turns it on, like the other site switches). Off: the pages 404, the sitemap leaves them out, the
+ * menu is the plain link and the list keeps its ?country= filter links.
+ *
+ * Counts come only from the snapshots scripts/world-snapshots.ts writes on the VPS (`snap:facets` countryAll/country and
+ * `snap:worldCities`); a page never counts the table (7.9 M rows). The country hub reads its newest roles with one indexed
+ * LIMIT query (closedAt, country, postedAt, firstSeenAt); the city hub reads the ids its snapshot lists.
+ */
+export const WORLD_GEO_HUBS_KEY = "world_geo_hubs";
+
+let flagMem: { at: number; v: boolean } | null = null;
+/**
+ * The switch, kept 60 s in memory. Outside production WORLD_GEO_HUBS=on|off overrides it (local smoke tests without the
+ * site database); in production only WORLD_GEO_HUBS=off is honoured (a kill switch), never an "on".
+ */
+export const getWorldGeoHubsOn = cache(async (env: NodeJS.ProcessEnv = process.env): Promise<boolean> => {
+  const override = (env.WORLD_GEO_HUBS ?? "").toLowerCase();
+  if (override === "off") return false;
+  if (override === "on" && env.NODE_ENV !== "production") return true;
+  if (flagMem && Date.now() - flagMem.at < 60_000) return flagMem.v;
+  const row = await prisma.appSetting.findUnique({ where: { key: WORLD_GEO_HUBS_KEY } }).catch(() => null);
+  flagMem = { at: Date.now(), v: row?.value === "true" };
+  return flagMem.v;
+});
+
+/** Open roles per country from the snapshot: every country once the snapshot has `countryAll`, else the top 60. */
+export async function snapshotCountryCounts(): Promise<CountryCount[]> {
+  const f = await readSnapshot<(WorldFacets & { countryAll?: CountryCount[] }) | null>("facets", null);
+  return hubCountries(f?.countryAll ?? f?.country ?? []);
+}
+
+export const snapshotCityCounts = () => readSnapshot<Record<string, WorldCitySummary>>("worldCities", {});
+
+const card = { id: true, slug: true, techSlug: true, title: true, company: true, location: true, workMode: true, summary: true, lastSeenAt: true, salaryMin: true, salaryMax: true, salaryCurrency: true, salaryPeriod: true, visa: true } as const;
+
+/** One country hub: total from the snapshot, newest roles by the (closedAt, country, postedAt, firstSeenAt) index. */
+export async function countryHub(code: string) {
+  const n = (await snapshotCountryCounts()).find((c) => c.code === code)?.n ?? 0;
+  if (!n) return null;
+  const jobs = await wdb().worldJob.findMany({
+    where: { closedAt: null, country: code },
+    select: card,
+    orderBy: [{ postedAt: "desc" }, { firstSeenAt: "desc" }],
+    take: GEO_HUB_LIMIT,
+  });
+  const lastSeen = jobs.reduce((m, j) => Math.max(m, j.lastSeenAt.getTime()), 0);
+  return { n, jobs, checked: lastSeen ? new Date(lastSeen) : null };
+}
+
+/** One city hub: total and ids from the snapshot, cards by primary key. */
+export async function worldCityHub(slug: string) {
+  const city = cityBySlug(slug);
+  const sum = city ? (await snapshotCityCounts())[city.slug] : undefined;
+  if (!city || !sum?.n) return null;
+  const ids = sum.ids.slice(0, GEO_HUB_LIMIT);
+  const rows = ids.length ? await wdb().worldJob.findMany({ where: { id: { in: ids }, closedAt: null }, select: card }) : [];
+  const order = new Map(ids.map((id, i) => [id, i]));
+  rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  const lastSeen = rows.reduce((m, j) => Math.max(m, j.lastSeenAt.getTime()), 0);
+  return { city, n: sum.n, jobs: rows, checked: lastSeen ? new Date(lastSeen) : null };
+}
+
+let navMem: Map<string, { at: number; v: WorldNavData }> = new Map();
+let navInflight: Map<string, Promise<WorldNavData>> = new Map();
+
+async function buildNav(locale: string, labels: WorldNavData["labels"], allJobs: string): Promise<WorldNavData> {
+  const [counts, cities] = await Promise.all([snapshotCountryCounts(), snapshotCityCounts()]);
+  return buildWorldNav({ counts, cities, searched: searchedCountries(), countryName: (code) => countryName(code, locale), cityName: (c) => cityName(c, locale), labels, allJobs });
+}
+
+/**
+ * The header menu for one locale: built from the snapshots, kept 10 minutes in memory and refreshed in the background, so
+ * a page never waits on the world database for its header (a first build waits at most 800 ms, then the plain link).
+ */
+export async function worldNavData(locale: string, labels: WorldNavData["labels"], allJobs: string): Promise<WorldNavData | undefined> {
+  if (!worldEnabled() || !(await getWorldGeoHubsOn())) return undefined;
+  const mem = navMem.get(locale);
+  const refresh = () => {
+    let p = navInflight.get(locale);
+    if (!p) {
+      p = buildNav(locale, labels, allJobs).then((v) => { navMem.set(locale, { at: Date.now(), v }); return v; }).finally(() => navInflight.delete(locale));
+      navInflight.set(locale, p);
+    }
+    return p;
+  };
+  // No snapshot numbers yet (or none readable): the plain link, not an empty menu.
+  const usable = (v: WorldNavData | undefined) => (v && (v.countries.length || v.cities.length) ? v : undefined);
+  if (mem) {
+    if (Date.now() - mem.at > 600_000) refresh().catch(() => undefined);
+    return usable(mem.v);
+  }
+  const timeout = new Promise<undefined>((r) => setTimeout(() => r(undefined), 800));
+  return usable(await Promise.race([refresh().catch(() => undefined), timeout]));
+}
+
+/** Test hook. */
+export function resetWorldNavCache() {
+  navMem = new Map();
+  navInflight = new Map();
+  flagMem = null;
+}

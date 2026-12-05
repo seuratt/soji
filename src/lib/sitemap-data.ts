@@ -26,6 +26,8 @@ import { LIVE_LOCALES } from "@/i18n/config";
 import { hubIndexable } from "@/lib/hub-intro";
 import { worldLastChecked, worldVisaCountries } from "@/lib/world/queries";
 import { visaHubPath } from "@/lib/world/visa-copy";
+import { getWorldGeoHubsOn, snapshotCityCounts, snapshotCountryCounts } from "@/lib/world/geo-hubs";
+import { CITIES_INDEX, COUNTRIES_INDEX, sitemapHubs } from "@/lib/world/geo-hub-paths";
 import { CITY_MIN_ROLES, cityCounts, cityHubPath } from "@/lib/tech-jobs/cities";
 import { PAY_COUNTRIES, payByCountry } from "@/lib/pay-index";
 import { APPLY_COUNTRIES, canApplyData, canApplyPath } from "@/lib/can-i-apply";
@@ -224,11 +226,28 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       const langs = Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
       for (const l of LIVE_LOCALES) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
     }
+    // Country and city hubs (switch world_geo_hubs): indexable ones only, capped, plus their A–Z pages. Snapshot counts only.
+    if (await getWorldGeoHubsOn()) out.push(...geoHubEntries(await snapshotCountryCounts().catch(() => []), await snapshotCityCounts().catch(() => ({}))));
   }
 
   return out;
 }
 
+
+/** Sitemap entries of the Worldwide country/city hubs in every live locale (geo-hub-paths.ts sitemapHubs). */
+export function geoHubEntries(counts: Parameters<typeof sitemapHubs>[0], cities: Parameters<typeof sitemapHubs>[1], env: NodeJS.ProcessEnv = process.env): MetadataRoute.Sitemap {
+  const hubs = sitemapHubs(counts, cities, env);
+  const paths = [...hubs.countries, ...hubs.cities];
+  if (hubs.countries.length) paths.push(COUNTRIES_INDEX);
+  if (hubs.cities.length) paths.push(CITIES_INDEX);
+  const out: MetadataRoute.Sitemap = [];
+  for (const p of paths) {
+    const path = p.slice(1);
+    const langs = Object.fromEntries([...LIVE_LOCALES.map((l) => [l, localizedUrl(l, path)]), ["x-default", localizedUrl("en", path)]]);
+    for (const l of LIVE_LOCALES) out.push({ url: localizedUrl(l, path), alternates: { languages: langs }, lastModified: new Date(), changeFrequency: "daily", priority: 0.6 });
+  }
+  return out;
+}
 
 /**
  * The same entries for every sitemap request for ten minutes. A crawler that reads the index and then its 28 children would otherwise

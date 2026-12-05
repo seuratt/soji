@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { dedupKeyOf, publicDedupKeyOf, publicRegionOf, publicTitle, primaryCountry } from "./store";
+import { dedupKeyOf, publicDedupKeyOf, publicRegionOf, publicTitle, publicTownOf, primaryCountry } from "./store";
 import { closeUnseen, euresDuplicate, euresSkipCountries, stapplyCountries, stapplyRole } from "../../../scripts/world-stapply-load";
 
 const key = (company: string, title: string, location: string) => {
   const r = publicRegionOf(location);
-  return publicDedupKeyOf(company, title, r.country, r.region, "onsite");
+  return publicDedupKeyOf(company, title, r.country, r.region, "onsite", publicTownOf(location));
 };
 
 describe("public-service duplicates (AUDITORIA_LOCALIZACAO E)", () => {
@@ -16,6 +16,13 @@ describe("public-service duplicates (AUDITORIA_LOCALIZACAO E)", () => {
   });
   it("keeps roles in different states apart", () => {
     expect(key("Manpower GmbH & Co. KG", "Staplerfahrer (m/w/d)", "Hamburg, Hamburg, Germany")).not.toBe(key("Manpower", "Staplerfahrer (m/w/d)", "München, Bayern, Germany"));
+  });
+  it("same employer and title in different towns stay apart (QA B 2026-12-05)", () => {
+    expect(key("Manpower GmbH & Co. KG", "Staplerfahrer (m/w/d)", "Nürnberg, Bayern, Germany")).not.toBe(key("Manpower GmbH & Co. KG", "Staplerfahrer (m/w/d)", "München, Bayern, Germany"));
+    expect(key("Klinikum", "Pflegefachkraft (m/w/d) - Augsburg", "Augsburg, Bayern, Germany")).not.toBe(key("Klinikum", "Pflegefachkraft (m/w/d) - Passau", "Passau, Bayern, Germany"));
+    expect(key("Klinikum", "Pflegefachkraft (m/w/d) - Augsburg", "86150 Augsburg, Bayern")).not.toBe(key("Klinikum", "Pflegefachkraft (m/w/d) - Passau", "86150 Augsburg, Bayern"));
+    expect(key("Brasserie", "Serveur (H/F)", "Lyon, France")).not.toBe(key("Brasserie", "Serveur (H/F)", "Marseille, France"));
+    expect(publicTownOf("88400 Biberach an der Riß, Baden Wuerttemberg")).toBe("biberach");
   });
   it("cleans gender markers and the official occupation", () => {
     expect(publicTitle("Kunsthandwerker (m/w/d) (Kunsthandwerker/in)")).toBe("kunsthandwerker");

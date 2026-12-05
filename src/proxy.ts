@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
+import { filterLimiter, tooManyFiltersPage } from "@/lib/crawl-limit";
 import { BYPASS_COOKIE, maintenanceBypass, maintenancePage, maintenanceScope, readMaintenance, retryAfter } from "@/lib/app/maintenance";
 
 const intl = createMiddleware(routing);
@@ -27,6 +28,16 @@ export default async function proxy(req: NextRequest) {
     const lower = req.nextUrl.clone();
     lower.pathname = p.slice(0, p.lastIndexOf("/")) + p.slice(p.lastIndexOf("/")).toLowerCase();
     return NextResponse.redirect(lower, 308);
+  }
+  // Filtered Worldwide/Tech lists: speed limit per address (2026-12-05, scrapers ignoring robots.txt took the site down).
+  if (req.method === "GET") {
+    const wait = filterLimiter.check(p, req.nextUrl.searchParams, req.headers);
+    if (wait !== null) {
+      return new NextResponse(tooManyFiltersPage(wait), {
+        status: 429,
+        headers: { "Retry-After": String(wait), "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
   }
   // App + Academy maintenance (cutover/rollback): their pages, server actions and APIs answer 503; the site is untouched.
   const scope = maintenanceScope(p);

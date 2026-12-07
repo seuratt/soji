@@ -20,13 +20,17 @@ export const SUBDIVISION_CODES: Record<string, string[]> = {
   DE: split("BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH NDS NRW"),
   CH: split("ZH BE LU UR SZ OW NW GL ZG FR SO BS BL SH AR AI SG GR AG TG TI VD VS NE GE JU"),
   NL: split("DR FL FR GE GR LI NB NH OV UT ZE ZH"),
-  ES: split("AN AR AS IB CN CB CL CM CT EX GA MD MC NC PV RI VC CE ML"),
+  // Communities, plus the Málaga province code job boards write after the town ("Málaga, MA"; QA B round 12).
+  ES: split("AN AR AS IB CN CB CL CM CT EX GA MD MC NC PV RI VC CE ML MA"),
   IN: split("AP AR AS BR CG CT GA GJ HR HP JH JK KA KL MP MH MN ML MZ NL OD OR PB RJ SK TN TG TS TR UP UK UT WB DL PY CH"),
   BR: split("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO"),
   MX: split("AGS BC BCS CAM CHIS CHIH CDMX COAH COL DGO GTO GRO HGO JAL MEX MICH MOR NAY NL OAX PUE QRO QROO SLP SIN SON TAB TAMPS TLAX VER YUC ZAC"),
+  // Province codes. Left out: those that are also country codes and rarely written for the province (AG BR BT CL CZ IS KR
+  // RO SA SR TR VC), so "KR - SP OFFICE" or a list of country codes never reads as Italy. MT and MN stay (Matera, Mantova;
+  // QA B round 12): a known town must back them against Malta, Mongolia, Montana and Minnesota.
   IT: split(`MI RM TO NA FI BO GE VE PD BG BS VR VI TV MO PR RE PI LU LI SI AR PG AN PE BA LE TA FG CA SS PA CT ME RC CS
     UD TS PN GO TN BZ AO NO VA CO LC SO MB PV CR LO AL AT CN BI VB SV IM SP FE RA FC RN PU MC FM AP TE CH AQ RI LT FR VT
-    GR MS PT PO`),
+    GR MS PT PO AV BL BN CB CE EN MN MT NU OR PC PZ RG SU TP VV`),
   AR: split("CABA BSAS"),
 };
 

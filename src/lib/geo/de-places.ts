@@ -10,6 +10,8 @@
  * only make a German state code, a German postcode or "Germany" next to them read as Germany ("Oberwiesenthal, SN",
  * "Wustenrot, BW", "Gersheim, SL"). Server-only: imported by cities.ts, never by a client component.
  */
+// Server-only (QA B round 12, Pedro): a client component importing this list fails the Next build.
+import "server-only";
 export const DE_PLACES = `aabauerschaft, aach linz, aachen, aalbude, aalderink, aalkorb, aasbuttel, aasen, abbecke, abbehausen,
 abbehausergroden, abbehauserwisch, abbeile, abbendorf, abbenfleth, abbenhausen, abbenrode, abbensen, abbenseth,
 abbensether schiffsstelle, abbentheren, abberg, abberode, abbesbuettel, abbesbuttel, abbickenhausen, abbingwehr,

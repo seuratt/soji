@@ -9,6 +9,8 @@
  * They are weak readings (like homonyms): a US state code after one of them still wins ("Hamburg, NY" style lines stay US),
  * so a German postcode after DE, "Germany" or a German state is what makes such a line Germany.
  */
+// Server-only (QA B round 12, Pedro): a client component importing this list fails the Next build.
+import "server-only";
 export const DE_TOWNS = `aalen, abensberg, achern, achim, aerzen, ahaus, ahlem, ahlen, ahrensburg, ahrensfelde, aichach, ainring, albstadt,
 alfeld, alfter, alpen, alsdorf, alsfeld, altdorf, altdorf bei nuernberg, altdorf bei nurnberg, altena, altenburg,
 altenstadt, altensteig, altes lager, altoetting, altotting, alzenau, alzenau in unterfranken, alzey, amberg,

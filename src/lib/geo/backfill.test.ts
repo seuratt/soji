@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addToReport, capped, inWindow, planGeoFix, type GeoReport } from "../../../scripts/world-backfill-geo";
 import { undoRowCount, undoStatements } from "../../../scripts/world-backfill-undo";
 import { parseLocation } from "./parse-location";
-import { usWrittenOut, worldJobGeo } from "./job-geo";
+import { namedCountries, usWrittenOut, worldJobGeo } from "./job-geo";
 
 const row = (id: string, location: string, country: string, countries: unknown, regions = "") => ({ id, location, country, countries, regions });
 
@@ -329,5 +329,76 @@ describe("QA B round 11", () => {
   it("the town after New is explained as another place for an extra stored code", () => {
     const loc = "Concord, NH 03301 | 43.212389922 | -71.532271745, New London, NH 03257 | 43.418841054 | -71.998143312";
     expect(planGeoFix(row("r8", loc, "VU", ["VU", "GB"]))?.to.countries).toEqual(["US"]);
+  });
+});
+
+describe("QA B round 12", () => {
+  const geo = (location: string, country: string, countries: string[] = [country]) =>
+    worldJobGeo({ location, country, countries: JSON.stringify(countries), workMode: "onsite" });
+  it("the role page and the backfill keep a stored country whose state code nothing places elsewhere", () => {
+    for (const l of ["São José, SC", "Garuva, SC", "Itajaí, SC", "Navegantes, SC", "Itapema, SC", "Porto Belo, SC", "Vitória, ES"]) {
+      expect(geo(l, "BR").country, l).toBe("BR");
+      expect(planGeoFix(row("r12", l, "BR", ["BR"])), l).toBeNull();
+    }
+    expect(geo("Greenbushes, WA", "AU").country).toBe("AU");
+    expect(planGeoFix(row("r12", "Greenbushes, WA", "AU", ["AU"]))).toBeNull();
+    expect(geo("ALM-Florence Al Corps - Florence, AL 35630", "US").codes).toEqual(["US"]);
+    expect(geo("IN - Lebanon +2", "US", ["US", "LB"]).country).toBe("US");
+    expect(geo("West Mifflin PA, Century III Bldg 2027 Lebanon Church Rd", "US", ["US", "LB"]).country).toBe("US");
+    expect(geo("Wexford PA, 12311 Perry Highway, Wexford Health & Wellness Pavilion", "US").codes).toEqual(["US"]);
+    expect(geo("IN Angola - 127206", "US").codes).toEqual(["US"]);
+    expect(geo("Broomfield, CO, Galway, Spiddal, Ireland, Santo Domingo, DR", "US", ["US", "IE", "DO"]).codes).toEqual(["US", "IE", "DO"]);
+    expect(planGeoFix(row("r12", "IN Angola - 127206", "US", ["US"]))).toBeNull();
+  });
+  it("strong evidence still replaces the stored country", () => {
+    expect(planGeoFix(row("r12", "Eiche, DE, 16356", "US", ["US"]))?.to.countries).toEqual(["DE"]);
+    expect(planGeoFix(row("r12", "Perth, WA, United States", "AU", ["AU"]))?.to.countries).toEqual(["US"]);
+    expect(planGeoFix(row("r12", "Zwolle, NL", "CA", ["CA"]))?.to.countries).toEqual(["NL"]);
+    expect(planGeoFix(row("r12", "Via A. Olivetti, 70056 Molfetta BA", "BA", ["BA"]))?.to.countries).toEqual(["IT"]);
+    expect(planGeoFix(row("r12", "VA, MD", "VA", ["VA"]))?.to.countries).toEqual(["US"]);
+  });
+  it("Brazilian and Australian towns read their state code at store time", () => {
+    expect(parseLocation("Itajaí, SC").countries).toEqual(["BR"]);
+    expect(parseLocation("Florianópolis, SC").countries).toEqual(["BR"]);
+    expect(parseLocation("Vila Velha, ES").countries).toEqual(["BR"]);
+    expect(parseLocation("Várzea Grande, MT").countries).toEqual(["BR"]);
+    expect(parseLocation("Greenbushes, WA").countries).toEqual(["AU"]);
+    expect(parseLocation("Spokane, WA").countries).toEqual(["US"]);
+  });
+  it("Puerto Rico stays PR at store time, in the backfill and on the role page", () => {
+    for (const l of ["Isabela, PR, US", "Carolina, PR, USA", "San Juan, PR, United States", "Utuado, PR, United States", "Aguadilla, PR 00603, USA"]) {
+      expect(parseLocation(l).countries, l).toEqual(["PR"]);
+      expect(parseLocation(l).primary, l).toBe("PR");
+      expect(planGeoFix(row("r12", l, "PR", ["PR"])), l).toBeNull();
+      expect(geo(l, "PR").country, l).toBe("PR");
+    }
+    // Puerto Rico as a further place of a US line, and Paraná in Brazil, are not this rule.
+    expect(parseLocation("Remote · Miramar, Florida, United States, Puerto Rico").countries).toEqual(["US", "PR"]);
+    expect(parseLocation("Curitiba, PR, Brazil").countries).toEqual(["BR"]);
+  });
+  it("province capitals confirm their province code; US homonyms stay US", () => {
+    for (const [l, c] of [
+      ["Viterbo, VT", "IT"], ["Rieti, RI", "IT"], ["Matera, MT", "IT"], ["Mantova, MN", "IT"], ["Oristano, OR", "IT"], ["Asti, AT", "IT"],
+      ["Cuneo, CN", "IT"], ["Chieti, CH", "IT"], ["Zaandam, NH", "NL"], ["Málaga, MA", "ES"], ["Toledo, CM", "ES"], ["Cuenca, CM", "ES"],
+      ["Toledo, OH", "US"], ["Valencia, CA", "US"], ["Toledo", "US"], ["Helena, MT", "US"], ["Portland, OR", "US"], ["Boston, MA", "US"],
+      ["Kenitra, MA, 14000", "MA"], ["Seoul, KR", "KR"], ["Santiago, CL", "CL"],
+    ]) expect(parseLocation(l).countries, l).toEqual([c]);
+  });
+  it("parser misreads from new rows", () => {
+    expect(parseLocation("OH-Holland-Nucl Pharm #01").countries).toEqual(["US"]);
+    expect(parseLocation("Jordan YMCA - Indianapolis, IN 46240").countries).toEqual(["US"]);
+    expect(parseLocation("Lebanon Pike, Nashville, TN, US").countries).toEqual(["US"]);
+    expect(parseLocation("Malta Mdina Road - Cross Border").countries).toEqual(["MT"]);
+    expect(parseLocation("Luxembourg 2 Blvd K. Adenauer").countries).toEqual(["LU"]);
+    expect(parseLocation("11001, Bogotá. D.C., Distrito Capital de Bogotá").countries).toEqual(["CO"]);
+    expect(parseLocation("Remote - CO, FL, GA, MA, MD, MN, NJ, NY, NC, NE, OR, PA, SC, TN, TX, WA").countries).toEqual(["US"]);
+    expect(parseLocation("NL - Panningen | BE - Tongeren").countries).toEqual(["NL", "BE"]);
+    expect(parseLocation("Cañada, Ciudad Real, Castilla-La Mancha, ESP").countries).toEqual(["ES"]);
+    expect(parseLocation("Agadir, Souss-Massa, MA").countries).toEqual(["MA"]);
+  });
+  it("a stored country listed in a line of country codes stays", () => {
+    expect(geo('["BO","HT","CL","PE","DO","NI","JM","AR","PA","ZA","MX"]', "BO").country).toBe("BO");
+    expect(geo('["CG","GA","TD","CM"]', "CG", ["CG", "GA", "TD", "CM"]).codes).toEqual(["CG", "GA", "TD", "CM"]);
+    expect(namedCountries("Netherlands, Rotterdam | United Kingdom, EN, London | Hungary, Szekesfehervar")).toEqual(["NL", "GB", "HU"]);
   });
 });

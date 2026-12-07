@@ -1,5 +1,5 @@
 import { canonicalCode } from "@/lib/location";
-import { countryCodeEvidence, countryPrefixes, isoCodes, parseLocation, storedCodeSupport, underscoreForm, type ParsedLocation } from "./parse-location";
+import { countryCodeEvidence, countryPrefixes, isoCodes, parseLocation, storedCodeSupport, storedStateStands, underscoreForm, type ParsedLocation } from "./parse-location";
 import { SUBDIVISION_CODES, subdivisionByName, subdivisionCountries } from "./subdivisions";
 import { SUSPICIOUS_COUNTRIES } from "./guard";
 
@@ -63,13 +63,26 @@ export function usWrittenOut(location: string, stored: string): boolean {
   });
 }
 
+function codeListNames(location: string, code: string): boolean {
+  const items = location.replace(/[[\]"']/g, " ").split(/[,;|/\s]+/).filter(Boolean);
+  // Not a list of states ("VA, MD"): the stored code must be no US, Canadian or Australian state.
+  if (subdivisionCountries(code).some((c) => c === "US" || c === "CA" || c === "AU")) return false;
+  return items.length >= 2 && items.every((x) => /^[A-Z]{2}$/.test(x)) && items.includes(code);
+}
+
 export function storedLooksMisread(rawLocation: string, storedCountry: string, p: ParsedLocation = parseLocation(rawLocation ?? ""), probe = false): boolean {
   const location = underscoreForm(rawLocation ?? "");
   if (p.countries === "worldwide" || !p.countries.length || !p.primary) return false;
   // Nothing stored: the reading fills it only when it does not rest on an unconfirmed country-or-state code.
   if (!storedCountry && !probe && unconfirmedStateCode(location ?? "", p)) return false;
   if (storedCountry && storedInCountryPosition(location ?? "", storedCountry)) return false;
+  // A line that is only a list of two-letter codes naming the stored country ('["BO","HT","CL","PE","PA","MX"]') keeps it:
+  // nothing says its codes are states (QA B round 12).
+  if (storedCountry && codeListNames(location ?? "", storedCountry)) return false;
   if (storedCountry && p.countries.includes(storedCountry)) return false;
+  // A state code of the stored country that nothing places in the reading's country keeps the stored country ("Itajaí, SC"
+  // stored BR, "Greenbushes, WA" stored AU, "IN - Lebanon +2" stored US; QA B round 12, Pedro).
+  if (storedCountry && storedStateStands(location, storedCountry, p.primary)) return false;
   // The line says the United States outright, with a US state or town, and never writes the stored country: the stored
   // country came from a town name ("Geneva, IL, United States" stored CH; QA B round 11, Pedro).
   if (storedCountry && storedCountry !== "US" && p.primary === "US" && p.countries.length === 1 && usWrittenOut(location, storedCountry)) return true;
@@ -172,7 +185,8 @@ export function namedCountries(location: string, context: string[] = []): string
     if (prev && pieces[i - 1].gi === pieces[i].gi && prev.confidence === "subdivision" && prev.countries !== "worldwide" && prev.primary && prev.primary !== code) return;
     const nextRaw = pieces[i + 1]?.gi === pieces[i].gi ? segs[i + 1] : "";
     // "Lebanon, TN": a state code after the name makes it a town of that state's country.
-    if (/^[A-Z]{2,3}$/.test(nextRaw) && subdivisionCountries(nextRaw).some((c) => c !== code)) return;
+    // Only a main state reading counts (US, Canada, Australia): "United Kingdom, EN, London" is England, not Enna (QA B round 12).
+    if (/^[A-Z]{2,3}$/.test(nextRaw) && subdivisionCountries(nextRaw).some((c) => c !== code && (c === "US" || c === "CA" || c === "AU"))) return;
     const next = nextRaw ? parseLocation(nextRaw) : null;
     if (next && next.countries !== "worldwide" && (next.confidence === "subdivision" || next.confidence === "city") && next.primary && next.primary !== code) return;
     if (!out.includes(code)) out.push(code);
@@ -206,10 +220,11 @@ export function worldJobGeo(job: StoredWorldGeo): WorldGeo {
   }
   // Stored codes stand; a suspicious code the text does not back is not stated as a fact.
   const textCodes = p.countries as string[];
-  const keep = stored.filter((c) => c === "worldwide" || !SUSPICIOUS_COUNTRIES.has(c) || textCodes.includes(c));
+  const listed = (c: string) => textCodes.includes(c) || codeListNames(job.location ?? "", c);
+  const keep = stored.filter((c) => c === "worldwide" || !SUSPICIOUS_COUNTRIES.has(c) || listed(c));
   const named = stored.includes("worldwide") ? [] : namedCountries(job.location ?? "", keep).filter((c) => !keep.includes(c));
   const codes = [...keep, ...named];
-  const country = storedCountry && (!SUSPICIOUS_COUNTRIES.has(storedCountry) || textCodes.includes(storedCountry)) ? storedCountry : codes.find((c) => ISO.test(c)) ?? "";
+  const country = storedCountry && (!SUSPICIOUS_COUNTRIES.has(storedCountry) || listed(storedCountry)) ? storedCountry : codes.find((c) => ISO.test(c)) ?? "";
   const same = country && p.primary === country;
   return { codes, country, region: same ? p.region : null, locality: same || !p.primary ? p.locality : null, fixed: codes.length !== stored.length || country !== storedCountry };
 }

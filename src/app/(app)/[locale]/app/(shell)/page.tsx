@@ -4,6 +4,8 @@ import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { TodayScreen } from "@/components/app/v2/screens/today/today-screen";
 import { loadTodayV2 } from "@/lib/app/today-v2";
 import { gameView } from "@/lib/app/gamification/service";
+import { invitesModeNow } from "@/lib/app/invites/service";
+import { inviteCardVisible } from "@/lib/app/invites/card";
 
 export const dynamic = "force-dynamic";
 
@@ -30,5 +32,8 @@ export default async function AppHome({
   // APP-554: missions + weekly ring, from the same cached result as the shell's top bar (once per request, no writes).
   const game = await gameView(account.id, account.email, account.timezone, appPath(l)).catch(() => null);
   const data = await loadTodayV2(account, ent, l, undefined, { game });
-  return <TodayScreen data={game ? { ...data, gameLinks: { progress: appPath(l, "/progress"), applications: appPath(l, "/applications"), base: appPath(l) } } : data} jobsCopy={JOBS_COPY[l]} />;
+  // Invites (spec 2026-12-07): the closable card while invites are live; nothing at all with the switch off.
+  const invite = inviteCardVisible(await invitesModeNow().catch(() => "off" as const), account.uiTips) ? { href: appPath(l, "/referrals") } : null;
+  const withGame = game ? { ...data, gameLinks: { progress: appPath(l, "/progress"), applications: appPath(l, "/applications"), base: appPath(l) } } : data;
+  return <TodayScreen data={invite ? { ...withGame, invite } : withGame} jobsCopy={JOBS_COPY[l]} />;
 }

@@ -317,6 +317,16 @@ export const APP_STEPS: AppStep[] = [
   { kind: "table", table: "SubscriptionLock", sql: "CREATE TABLE `SubscriptionLock` ( `subscriptionId` VARCHAR(191) NOT NULL, `updatedAt` DATETIME(3) NOT NULL, PRIMARY KEY (`subscriptionId`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },
   // APP-555 r3 round 2 (prisma/migrations/20261203120000_founder_launch_r4).
   { kind: "column", table: "SubscriptionExtension", column: "status", sql: "ALTER TABLE `SubscriptionExtension` ADD COLUMN `status` VARCHAR(8) NOT NULL DEFAULT 'APPLIED'" },
+  // Invites spec 2026-12-07 (prisma/migrations/20261207120000_app_invites).
+  { kind: "column", table: "ProReferral", column: "months", sql: "ALTER TABLE `ProReferral` ADD COLUMN `months` INTEGER NULL" },
+  { kind: "column", table: "ProReferral", column: "paidAt", sql: "ALTER TABLE `ProReferral` ADD COLUMN `paidAt` DATETIME(3) NULL" },
+  { kind: "column", table: "ProReferral", column: "invoiceRef", sql: "ALTER TABLE `ProReferral` ADD COLUMN `invoiceRef` VARCHAR(191) NULL" },
+  { kind: "column", table: "ProReferral", column: "appliedAt", sql: "ALTER TABLE `ProReferral` ADD COLUMN `appliedAt` DATETIME(3) NULL" },
+  { kind: "column", table: "ProReferral", column: "voidedAt", sql: "ALTER TABLE `ProReferral` ADD COLUMN `voidedAt` DATETIME(3) NULL" },
+  { kind: "index", table: "ProReferral", index: "ProReferral_invoiceRef_idx", sql: "CREATE INDEX `ProReferral_invoiceRef_idx` ON `ProReferral`(`invoiceRef`)" },
+  // Invites round 2 (prisma/migrations/20261207180000_invites_payment_signals).
+  { kind: "column", table: "ProReferral", column: "cardHash", sql: "ALTER TABLE `ProReferral` ADD COLUMN `cardHash` VARCHAR(64) NULL" },
+  { kind: "column", table: "ProReferral", column: "customerHash", sql: "ALTER TABLE `ProReferral` ADD COLUMN `customerHash` VARCHAR(64) NULL" },
   // APP-556/559 · AI worker: CREATE answers, per-call usage and cost (prisma/migrations/20261202150000_ai_worker)
   { kind: "column", table: "AiCvRequest", column: "input", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `input` JSON NULL" },
   { kind: "table", table: "AiUsage", sql: "CREATE TABLE `AiUsage` ( `id` VARCHAR(191) NOT NULL, `kind` VARCHAR(12) NOT NULL, `queue` VARCHAR(8) NOT NULL, `itemId` VARCHAR(191) NOT NULL, `learnerId` VARCHAR(191) NULL, `model` VARCHAR(40) NOT NULL, `attempt` INTEGER NOT NULL DEFAULT 1, `outcome` VARCHAR(12) NOT NULL, `inputTokens` INTEGER NOT NULL DEFAULT 0, `outputTokens` INTEGER NOT NULL DEFAULT 0, `cacheReadTokens` INTEGER NOT NULL DEFAULT 0, `cacheWriteTokens` INTEGER NOT NULL DEFAULT 0, `costMicroUsd` INTEGER NOT NULL DEFAULT 0, `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), INDEX `AiUsage_createdAt_idx`(`createdAt`), INDEX `AiUsage_queue_itemId_idx`(`queue`, `itemId`), PRIMARY KEY (`id`) ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" },

@@ -6,7 +6,7 @@ import { addExtension, settleCycle, stalePending, voidExtension, type ExtStripe 
  * out, an invite whose retry never came). Each one is re-driven through the same two-phase path (same row, same key, re-attached
  * to the current cycle when a renewal happened meanwhile), or made VOID when it cannot be resolved:
  *   - the subscription is gone or canceled;
- *   - INVITE: the invite was finally rejected (its days were not earned);
+ *   - INVITE: the invite was finally rejected or voided (its days or month were not earned);
  *   - BONUS: the founder row no longer qualifies (released seat).
  * VOID rows never count for the renewal date, the labels or the MRR.
  */
@@ -22,8 +22,9 @@ export async function reconcilePendingExtensions(stripe: ExtStripe | null, now =
     if (row.kind === "INVITE") {
       // R4-M2: only invites given as renewal days, or held back after a Stripe error, are re-driven. Anything else (rejected,
       // held by the monthly limit, still pending) is not earned now: VOID (it counts again if the invite is rewarded later).
-      const ref = await appDb().proReferral.findUnique({ where: { id: row.ref }, select: { status: true, reason: true } });
-      if (ref && ((ref.status === "REWARDED" && ref.reason === "renewal") || (ref.status === "DEFERRED" && ref.reason === "stripe_error"))) continue;
+      // Invites 2026-12-07: a month earned under the new rule (REWARDED with `months`, not voided) is re-driven too.
+      const ref = await appDb().proReferral.findUnique({ where: { id: row.ref }, select: { status: true, reason: true, months: true, voidedAt: true } });
+      if (ref && ((ref.status === "REWARDED" && (ref.reason === "renewal" || (!!ref.months && !ref.voidedAt))) || (ref.status === "DEFERRED" && ref.reason === "stripe_error"))) continue;
     } else {
       const seat = await appDb().proWaitlist.findUnique({ where: { id: row.ref }, select: { forfeitedAt: true } });
       if (seat && !seat.forfeitedAt) continue;
@@ -52,6 +53,8 @@ export async function reconcilePendingExtensions(stripe: ExtStripe | null, now =
         const days = Math.round(row.seconds / 86_400);
         // Already rewarded: keep its original rewardedAt. Held back after a Stripe error: rewarded now.
         await appDb().proReferral.updateMany({ where: { id: row.ref, status: "REWARDED", reason: "renewal" }, data: { days, renewalTargetAt: new Date(done.target * 1000) } });
+        // Invites 2026-12-07: a month whose Stripe answer was lost is applied now (the kept month leaves the "kept" count).
+        await appDb().proReferral.updateMany({ where: { id: row.ref, status: "REWARDED", months: { gt: 0 }, appliedAt: null }, data: { appliedAt: now, renewalTargetAt: new Date(done.target * 1000) } });
         await appDb().proReferral.updateMany({
           where: { id: row.ref, status: "DEFERRED", reason: "stripe_error" },
           data: { status: "REWARDED", reason: "renewal", rewardedAt: now, days, renewalTargetAt: new Date(done.target * 1000) },

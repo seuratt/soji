@@ -9,14 +9,15 @@ import { Panel } from "@/components/app/v2/ui/panel";
 import { Button } from "@/components/app/v2/ui/button";
 import { Mascot, type MascotPose } from "@/components/app/v2/ui/mascot";
 import { LeagueTable } from "@/components/app/v2/ui/league-table";
-import { InviteLink } from "@/components/app/v2/ui/invite-link";
 import { toast } from "@/components/app/v2/ui/toast";
-import { createInviteLink, joinGameLeague, leaveGameLeague } from "@/app/actions/app-gamification";
+import { joinGameLeague, leaveGameLeague } from "@/app/actions/app-gamification";
+import { INVITES_COPY } from "@/lib/app/copy-invites";
 import { GAME2_COPY } from "@/lib/app/copy-gamification-2";
 import { pluralGame } from "@/lib/app/copy-gamification";
 import { appLocale } from "@/lib/app/copy";
 import { bandRange, type WeekSummary } from "@/lib/app/gamification/phase2";
-import type { InviteView, LeagueView, PeerView } from "@/lib/app/gamification/phase2-service";
+import type { LeagueView, PeerView } from "@/lib/app/gamification/phase2-service";
+import type { InvitePageData } from "@/lib/app/invites/service";
 
 /** APP-554 phase 2 · Progresso sections (league, comparison, invites) and the Monday summary card (Hoje). */
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
@@ -104,48 +105,20 @@ export function PeerCard({ peers, locale }: { peers: NonNullable<PeerView>; loca
   );
 }
 
-export function InviteSection({ invite, locale, origin }: { invite: InviteView; locale: string; origin: string }) {
-  const l = appLocale(locale);
-  const c = GAME2_COPY[l].invite;
-  const router = useRouter();
-  const [code, setCode] = React.useState(invite.code);
-  const [pending, setPending] = React.useState(false);
-  const device = () => {
-    try {
-      let d = window.localStorage.getItem("soji.dev");
-      if (!d) {
-        d = crypto.randomUUID();
-        window.localStorage.setItem("soji.dev", d);
-      }
-      return d;
-    } catch {
-      return null;
-    }
-  };
-  const create = async () => {
-    setPending(true);
-    const r = await createInviteLink(device()).catch(() => null);
-    setPending(false);
-    if (!r || !r.ok) return void toast.error(c.error);
-    setCode(r.code);
-    router.refresh();
-  };
-  const url = code ? `${origin}/${l === "en" ? "" : `${l}/`}app/register?ref=${code}` : null;
+/**
+ * Progresso › Convidar amigos (spec ESPECIFICACAO_CONVITES_2026-12-07: "a secção da página Progresso pode ficar"): the
+ * reward in one line and a link to the invites page, where the link, sharing and each invite's state live.
+ */
+export function InviteSection({ invite, locale, href }: { invite: InvitePageData; locale: string; href: string }) {
+  const c = INVITES_COPY[appLocale(locale)].progress;
   return (
     <Section title={c.title} id="convidar">
       <Panel className="v2-invite-panel">
         <p className="v2-body">{c.intro}</p>
-        {url ? (
-          <InviteLink url={url} label={c.label} copyLabel={c.copy} onCopy={() => { void createInviteLink(device()); toast.success(c.copied); }} />
-        ) : (
-          <Button loading={pending} onClick={() => void create()}>
-            {c.create}
-          </Button>
-        )}
-        {/* F2-I5: say exactly what happens for subscribers and while payments are off (no false promise). */}
-        {!invite.billing ? <p className="v2-body">{c.billingOff}</p> : invite.subscriber ? <p className="v2-body">{c.subscriber}</p> : null}
-        <p className="v2-meta">{fill(c.stats, { pending: invite.pending, rewarded: invite.rewarded })}</p>
-        <p className="v2-meta">{c.rules}</p>
+        {invite.months.earned > 0 && <p className="v2-meta">{`${INVITES_COPY[appLocale(locale)].page.earned}: ${invite.months.earned}`}</p>}
+        <Button variant="link" size="sm" asChild>
+          <Link href={href}>{c.open}</Link>
+        </Button>
       </Panel>
     </Section>
   );

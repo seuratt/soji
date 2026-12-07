@@ -3,6 +3,8 @@ import type Stripe from "stripe";
 
 const sync = vi.hoisted(() => ({ isApp: true, synced: [] as unknown[] }));
 vi.mock("@/lib/app/billing-sync", () => ({ isAppSubscription: () => sync.isApp, syncSubscription: async (s: unknown) => void sync.synced.push(s) }));
+const reversed = vi.hoisted(() => [] as unknown[][]);
+vi.mock("@/lib/app/invites/service", () => ({ inviteInvoiceReversed: async (...a: unknown[]) => { reversed.push(a); return "none"; } }));
 import { canonicalEmail, checkMx, classifyPending, looksLikeTypo, type MxState } from "./merge-pending";
 import { cycleOf, segmentsOf, targetOf } from "@/lib/app/subscription-extensions";
 import { addMonth, appRefundWork, revokeFounderBonus, bonusDeadline, bonusDeadlineText, bonusDecision, billingPhase, bonusPromised, type BonusInput } from "@/lib/app/founder-bonus";
@@ -248,6 +250,18 @@ describe("refund work shared by both webhook paths (round 2)", () => {
     await work!();
     expect(update.mock.calls[0][1]).toMatchObject({ trial_end: paidUntil, metadata: { founderBonusRemoved: "refund" } });
     expect(sync.synced).toHaveLength(1);
+    // Invites (07/12): the same refund is passed to the invite void check, with the invoice id.
+    expect(reversed.at(-1)?.slice(0, 2)).toEqual([expect.any(String), "refunded"]);
+  });
+  it("round 2: a partial refund keeps the founder free month and only reaches the invite check", async () => {
+    sync.isApp = true;
+    sync.synced.length = 0;
+    const { stripe, update } = fakeStripe();
+    const work = await appRefundWork("pi_1", stripe, new Date(), false);
+    await work!();
+    expect(update).not.toHaveBeenCalled();
+    expect(sync.synced).toHaveLength(0);
+    expect(reversed.at(-1)?.slice(0, 2)).toEqual([expect.any(String), "refunded"]);
   });
   it("another product, or a payment without an invoice: no work", async () => {
     sync.isApp = false;

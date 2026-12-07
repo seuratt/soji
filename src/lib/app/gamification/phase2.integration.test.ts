@@ -4,8 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 /**
  * APP-554 phase 2 (fix round 1) against the local MySQL (never a remote database): leagues (opt-in, placement at the
  * week start, anonymity, leave keeps the close honest, frozen standings), league XP vs manual applications, the k ≥ 20
- * comparison with 19 fakes + a victim, invites (eligibility, same person, deferral and retry, renewal push with a fake
- * Stripe, deleted invitees still counting, the landing cookie) and the e-mail summary.
+ * comparison with 19 fakes + a victim and the e-mail summary (invites moved to src/lib/app/invites, spec 2026-12-07).
  * Run with: SOJI_APPS_MYSQL_TEST=1 npx vitest run src/lib/app/gamification/phase2.integration.test.ts
  */
 const jar = vi.hoisted(() => ({ ref: null as string | null, deleted: [] as string[] }));
@@ -17,11 +16,11 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/app/profile-load", () => ({ loadProfile: async () => ({ percent: 100, data: {} }) }));
 vi.mock("@/lib/app/settings", async (orig) => {
   const real = await orig<typeof import("@/lib/app/settings")>();
-  return { ...real, getAppSettings: async () => ({ ...real.parseAppSettings(() => undefined), gamification: "on", gamificationPeers: true, gamificationInvites: true, billingEnabled: true }) };
+  return { ...real, getAppSettings: async () => ({ ...real.parseAppSettings(() => undefined), gamification: "on", gamificationPeers: true, billingEnabled: true }) };
 });
 
 import { assertLocalTestBackends, prisma, testAppDb } from "@/test-support/dual-db";
-import { clearInviteCookie, computePeerStats, ensureInviteCode, inviteCodeFromCookie, joinLeague, leagueView, leaveLeague, peerView, processReferral, processReferrals, recordReferralSignup, runLeagueWeek, weeklySummaryForEmail, type StripeSubs } from "./phase2-service";
+import { computePeerStats, joinLeague, leagueView, leaveLeague, peerView, runLeagueWeek, weeklySummaryForEmail } from "./phase2-service";
 import { gameOnMove, gameSetPause } from "./service";
 import { addDays, dayIn, LEAGUE_APPLIES_PER_DAY, MANUAL_APPLIES_PER_DAY } from "./engine";
 import { leagueWeek, PEER_K } from "./phase2";
@@ -164,87 +163,6 @@ describe.skipIf(!run)("APP-554 phase 2 (fix 1) in local MySQL", () => {
     await make(1, { verified: true, old: true, apps: 3, interviews: 0 });
     await computePeerStats(new Date());
     expect((await peerView(victim!.id))?.people).toBe(20);
-  });
-
-  it("F2-I4/I5: invites need verified e-mail + profile + 3 active days; same device never; deferred retried; subscriber renewal; deleted still counts; cookie", async () => {
-    const inviter = await mk("inv", { emailVerifiedAt: new Date() });
-    const code = await ensureInviteCode(inviter.id, { ip: "10.0.0.1", device: "device-aaaa-1111" });
-    const activeFor = async (id: string, days: number) => {
-      for (let d = 0; d < days; d++) await prisma.proGameEvent.create({ data: { accountId: id, kind: "view", ref: `act${d}`, day: "x", createdAt: new Date(Date.now() + d * DAY - 2 * DAY) } });
-    };
-    // Not verified → waits; same device → rejected.
-    const unverified = await mk("unv", { createdAt: new Date(Date.now() - 3 * DAY) });
-    await recordReferralSignup(unverified.id, code, { ip: "10.2.2.2", device: "device-zzzz-9999" });
-    await activeFor(unverified.id, 3);
-    const r0 = await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: unverified.id } });
-    expect(await processReferral(r0.id)).toBe("waiting");
-    const same = await mk("same", { emailVerifiedAt: new Date(), createdAt: new Date(Date.now() - 3 * DAY) });
-    await recordReferralSignup(same.id, code, { ip: "10.9.9.9", device: "device-aaaa-1111" });
-    await activeFor(same.id, 3);
-    expect(await processReferral((await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: same.id } })).id)).toBe("same_person");
-    // Eligible (via the landing cookie, as Supabase/social sign-up does) → rewarded once.
-    jar.ref = code;
-    const ok = await mk("ok", { emailVerifiedAt: new Date(), createdAt: new Date(Date.now() - 3 * DAY) });
-    await recordReferralSignup(ok.id, await inviteCodeFromCookie(), { ip: "10.1.2.3", device: null });
-    jar.ref = null;
-    await activeFor(ok.id, 3);
-    expect(await processReferral((await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: ok.id } })).id)).toBe("rewarded");
-    // The grant is running → the next one is deferred, then rewarded by the job once the grant has ended.
-    const next = await mk("next", { emailVerifiedAt: new Date(), createdAt: new Date(Date.now() - 3 * DAY) });
-    await recordReferralSignup(next.id, code, { ip: "10.4.4.4", device: "device-cccc-3333" });
-    await activeFor(next.id, 3);
-    const rn = await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: next.id } });
-    expect(await processReferral(rn.id)).toBe("deferred");
-    await prisma.academyLearner.update({ where: { id: inviter.id }, data: { proGrantEndsAt: new Date(Date.now() - 1000) } });
-    await prisma.proGrant.updateMany({ where: { accountId: inviter.id }, data: { endsAt: new Date(Date.now() - 1000) } });
-    await processReferrals(new Date());
-    expect((await prisma.proReferral.findUniqueOrThrow({ where: { id: rn.id } })).status).toBe("REWARDED");
-    // Deleted invitee rows stay (anonymised) and count: the 3rd this month is the last one.
-    await prisma.proReferral.updateMany({ where: { inviteeId: ok.id }, data: { ipHash: null, deviceHash: null } });
-    await prisma.academyLearner.update({ where: { id: ok.id }, data: { deletedAt: new Date() } });
-    expect(await prisma.proReferral.count({ where: { accountId: inviter.id, status: "REWARDED" } })).toBe(2);
-    // A paying subscriber: the 7 days go to the next renewal (fake Stripe client; no network).
-    const payer = await mk("payer", { emailVerifiedAt: new Date(), plan: "ACTIVE", stripeSubId: `sub_${TAG}`, currentPeriodEnd: new Date(Date.now() + 10 * DAY) });
-    const payCode = await ensureInviteCode(payer.id, { ip: "10.7.7.7", device: "device-pppp-7777" });
-    const friend = await mk("friend", { emailVerifiedAt: new Date(), createdAt: new Date(Date.now() - 3 * DAY) });
-    await recordReferralSignup(friend.id, payCode, { ip: "10.8.8.8", device: "device-ffff-8888" });
-    await activeFor(friend.id, 3);
-    // Fake Stripe with idempotency: same key + same body → replay (no-op); same key + other body → error.
-    const end = Math.floor(Date.now() / 1000) + 10 * 86_400;
-    const sub = { trial_end: null as number | null, current_period_end: end };
-    const seen = new Map<string, string>();
-    const calls: { id: string; trial_end: number; key?: string; replay: boolean }[] = [];
-    const stripe: StripeSubs = {
-      subscriptions: {
-        retrieve: async () => ({ id: `sub_${TAG}`, ...sub }),
-        update: async (id, p, o) => {
-          const body = JSON.stringify(p);
-          const prev = o?.idempotencyKey ? seen.get(o.idempotencyKey) : undefined;
-          if (prev && prev !== body) throw new Error("idempotency_error");
-          calls.push({ id, trial_end: p.trial_end, key: o?.idempotencyKey, replay: !!prev });
-          if (!prev) {
-            if (o?.idempotencyKey) seen.set(o.idempotencyKey, body);
-            sub.trial_end = p.trial_end;
-          }
-        },
-      },
-    };
-    const fr = await prisma.proReferral.findUniqueOrThrow({ where: { inviteeId: friend.id } });
-    expect(await processReferral(fr.id, new Date(), { stripe })).toBe("renewal");
-    // APP-555 r3: written through the subscription extension ledger; the key carries the target.
-    // APP-555 r3 round 2: two phases, the key is derived from the ledger row (`soji-ext-<row id>`).
-    expect(calls).toEqual([{ id: `sub_${TAG}`, trial_end: end + 7 * 86_400, key: expect.stringMatching(/^soji-ext-/), replay: false }]);
-    expect((await prisma.proReferral.findUniqueOrThrow({ where: { id: fr.id } })).renewalTargetAt?.getTime()).toBe((end + 7 * 86_400) * 1000);
-    // Retry after a success (as if our status write had failed): the ledger already has this invite and Stripe already shows
-    // the date, so nothing is sent again and the invite ends rewarded (granted), not deferred (APP-555 r3).
-    await prisma.proReferral.update({ where: { id: fr.id }, data: { status: "DEFERRED", reason: "stripe_error", rewardedAt: null, days: null } });
-    await processReferrals(new Date(), { stripe });
-    expect(calls).toHaveLength(1);
-    expect(sub.trial_end).toBe(end + 7 * 86_400);
-    expect(await prisma.proReferral.findUniqueOrThrow({ where: { id: fr.id } })).toMatchObject({ status: "REWARDED", reason: "renewal", days: 7 });
-    // F2R2-M2: the cookie is cleared after an attribution.
-    await clearInviteCookie();
-    expect(jar.deleted).toContain("soji_ref");
   });
 
   it("e-mail summary: last week with the game on; nothing when hidden or off", async () => {

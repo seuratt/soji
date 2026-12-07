@@ -6,7 +6,7 @@ type C = {
   counts: { applications: string; jobsNew: [string, string] };
   plan: { free: string; trial: string; trialOne: string; pro: string; proNoDate: string; granted: string; readOnly: string };
   side: { freeTitle: string; freeLink: string; quotaWeek: string; quotaTrial: string; quotaValue: string; readOnlyTitle: string; readOnlyLink: string };
-  me: { open: string; sub: string; academy: string; billing: string; settings: string; help: string; theme: string; light: string; dark: string; system: string; signOut: string };
+  me: { open: string; sub: string; academy: string; invites: string; billing: string; settings: string; help: string; theme: string; light: string; dark: string; system: string; signOut: string };
   top: { skip: string; loading: string; loadingTo: string; search: string; searchShort: string; notifications: string; collapse: string; expand: string };
   capture: { register: string; registerShort: string; title: string };
   /** ⌘K (APP-514). */
@@ -41,7 +41,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
       readOnlyTitle: "Your data is kept",
       readOnlyLink: "Renew to edit again →",
     },
-    me: { open: "Account menu", sub: "Academy · Plan · Help", academy: "Academy", billing: "Plan", settings: "Settings", help: "Help", theme: "Theme", light: "Light", dark: "Dark", system: "System", signOut: "Sign out" },
+    me: { open: "Account menu", sub: "Academy · Plan · Help", academy: "Academy", invites: "Invite friends", billing: "Plan", settings: "Settings", help: "Help", theme: "Theme", light: "Light", dark: "Dark", system: "System", signOut: "Sign out" },
     top: { skip: "Skip to content", loading: "Loading…", loadingTo: "Loading {d}…", search: "Search jobs, applications…", searchShort: "Search", notifications: "Notifications", collapse: "Collapse menu", expand: "Expand menu" },
     capture: { register: "Log", registerShort: "Log (N)", title: "Log" },
     palette: {
@@ -70,7 +70,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
       readOnlyTitle: "Os teus dados estão guardados",
       readOnlyLink: "Renova para voltar a editar →",
     },
-    me: { open: "Menu da conta", sub: "Academy · Plano · Ajuda", academy: "Academy", billing: "Plano", settings: "Definições", help: "Ajuda", theme: "Tema", light: "Claro", dark: "Escuro", system: "Sistema", signOut: "Sair" },
+    me: { open: "Menu da conta", sub: "Academy · Plano · Ajuda", academy: "Academy", invites: "Convidar amigos", billing: "Plano", settings: "Definições", help: "Ajuda", theme: "Tema", light: "Claro", dark: "Escuro", system: "Sistema", signOut: "Sair" },
     top: { skip: "Saltar para o conteúdo", loading: "A carregar…", loadingTo: "A carregar {d}…", search: "Procurar vagas, candidaturas…", searchShort: "Procurar", notifications: "Notificações", collapse: "Recolher menu", expand: "Expandir menu" },
     capture: { register: "Registar", registerShort: "Registar (N)", title: "Registar" },
     palette: {
@@ -99,7 +99,7 @@ export const SHELL_COPY: Record<AppLocale, C> = {
       readOnlyTitle: "Tus datos están guardados",
       readOnlyLink: "Renueva para volver a editar →",
     },
-    me: { open: "Menú de la cuenta", sub: "Academy · Plan · Ayuda", academy: "Academy", billing: "Plan", settings: "Ajustes", help: "Ayuda", theme: "Tema", light: "Claro", dark: "Oscuro", system: "Sistema", signOut: "Salir" },
+    me: { open: "Menú de la cuenta", sub: "Academy · Plan · Ayuda", academy: "Academy", invites: "Invitar amigos", billing: "Plan", settings: "Ajustes", help: "Ayuda", theme: "Tema", light: "Claro", dark: "Oscuro", system: "Sistema", signOut: "Salir" },
     top: { skip: "Saltar al contenido", loading: "Cargando…", loadingTo: "Cargando {d}…", search: "Buscar ofertas, candidaturas…", searchShort: "Buscar", notifications: "Notificaciones", collapse: "Contraer menú", expand: "Expandir menú" },
     capture: { register: "Registrar", registerShort: "Registrar (N)", title: "Registrar" },
     palette: {

@@ -1,6 +1,6 @@
 import { safeAuthNext } from "@/lib/app/auth-helpers";
 import { NextRequest, NextResponse } from "next/server";
-import { inviteCodeFromCookie, recordReferralSignup } from "@/lib/app/gamification/phase2-service";
+import { inviteCodeFromCookie, recordReferralSignup } from "@/lib/app/invites/service";
 import { inviteCodeFromMetadata, REFERRAL_COOKIE } from "@/lib/app/gamification/invite-cookie";
 import { senderIp } from "@/lib/academy/session";
 import { acceptAuthSession, authAreaPath, authOrigin, usingSupabaseAuth } from "@/lib/app/supabase-auth";

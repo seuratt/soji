@@ -25,7 +25,7 @@ export async function saveAppSettings(fd: FormData) {
     job_prep_enabled: "jobPrepEnabled",
     gamification_chest_reward: "gamificationChestReward",
     gamification_peers: "gamificationPeers",
-    gamification_invites: "gamificationInvites",
+    app_invites: "appInvites",
     [APP_PUBLIC_LAUNCH_KEY]: "publicLaunch",
   } satisfies Partial<Record<AppSettingKey, string>>;
   // The public site is cached (ISR): when a switch that changes public pages moves, refresh them now instead of in 5 minutes.

@@ -97,6 +97,8 @@ const subEventLabels: Record<string, string> = {
   TRIAL_START: "Início do trial", SUBSCRIBED: "Subscrição iniciada", PAID: "Fatura paga", PAYMENT_FAILED: "Pagamento falhou",
   PAST_DUE: "Pagamento em atraso", CANCELED: "Cancelamento agendado", ENDED: "Subscrição terminada", REACTIVATED: "Reativada",
   REFUND: "Reembolso", CREDIT: "Crédito", DATA_EXPORT: "Exportou os dados", ACCOUNT_DELETED: "Conta apagada a pedido",
+  INVITE_EARNED: "Convite: mês ganho", INVITE_APPLIED: "Convite: mês aplicado na fatura", INVITE_VOIDED: "Convite: mês anulado",
+  INVITE_KEPT: "Convite: mês mantido (já usado ou fora do prazo)",
 };
 const cadences: Record<string, string> = { MONTHLY: "Mensal", YEARLY: "Anual", OTHER: "Outra periodicidade" };
 const stripeStatuses: Record<string, string> = {

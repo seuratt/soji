@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  activeDaysWithin,
   aggregatePeers,
   bandRange,
   closeStandings,
   interviewBand,
   isMonday,
-  isReferralCode,
   leagueWeek,
   leagueXp,
   liveOrder,
@@ -15,20 +13,14 @@ import {
   peerUpdateAllowed,
   planLeagues,
   pseudonymFor,
-  readSignals,
-  referralDecision,
-  REFERRAL_MONTHLY_LIMIT,
   uniquePseudonym,
   weekSummary,
-  withSignal,
 } from "./phase2";
 import { emptyDay, isActiveDay, type DayRow } from "./engine";
 import { GAME2_COPY, summaryEmailBlock } from "../copy-gamification-2";
 import { forYouBody } from "../weekly/for-you";
-import { inviteCodeFromMetadata, inviteCookieFromRequest } from "./invite-cookie";
 
 const row = (day: string, p: Partial<DayRow> = {}): DayRow => ({ ...emptyDay(day), ...p });
-const h = (c: string) => c.repeat(64).slice(0, 64);
 
 describe("Leagues (APP-554 phase 2, fix round 1)", () => {
   it("F2-M3: the league week closes Monday 12:00 UTC (Sunday has ended everywhere)", () => {
@@ -146,41 +138,6 @@ describe("Monday summary", () => {
     expect(summaryEmailBlock(paused, "pt")).toContain("Estiveste em pausa");
     expect(summaryEmailBlock(paused, "pt")).not.toContain("começa com 1");
     expect(forYouBody("Intro", "• A", "B")).toBe("Intro\n\nB\n\n• A");
-  });
-});
-
-describe("Invites", () => {
-  it("same IP or device hash → never; monthly limit", () => {
-    const sig = { ip: [h("a")], device: [h("b")] };
-    expect(referralDecision({ inviterSignals: sig, invitee: { ipHash: h("a"), deviceHash: null }, rewardedThisMonth: 0 })).toEqual({ ok: false, reason: "same_person" });
-    expect(referralDecision({ inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("d") }, rewardedThisMonth: REFERRAL_MONTHLY_LIMIT })).toEqual({ ok: false, reason: "monthly_limit" });
-    expect(referralDecision({ inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("d") }, rewardedThisMonth: 0 })).toEqual({ ok: true });
-  });
-
-  it("F2-I4: active days within the first 14 days", () => {
-    const start = new Date("2026-12-01T10:00:00Z");
-    const d = (s: string) => new Date(s);
-    expect(activeDaysWithin([d("2026-12-01T11:00:00Z"), d("2026-12-01T12:00:00Z"), d("2026-12-05T09:00:00Z"), d("2026-12-20T09:00:00Z")], start, 14)).toBe(2);
-  });
-
-  it("F2-I5: the invite landing cookie only on the register page with a well-formed code", () => {
-    expect(inviteCookieFromRequest("/pt/app/register", "ABCD2345")).toBe("ABCD2345");
-    // F2R2-M2: the code kept on the pending Supabase account (confirmed on another device); anything else is ignored.
-    expect(inviteCodeFromMetadata({ ref: "ABCD2345", name: "x" })).toBe("ABCD2345");
-    expect(inviteCodeFromMetadata({ ref: "abcd2345" })).toBeNull();
-    expect(inviteCodeFromMetadata(null)).toBeNull();
-    expect(inviteCookieFromRequest("/app/register/", "ABCD2345")).toBe("ABCD2345");
-    expect(inviteCookieFromRequest("/pt/app/login", "ABCD2345")).toBeNull();
-    expect(inviteCookieFromRequest("/pt/app/register", "abcd")).toBeNull();
-  });
-
-  it("signals and code format", () => {
-    expect(readSignals({ ip: ["1.2.3.4", h("a")], device: "x" })).toEqual({ ip: [h("a")], device: [] });
-    let s = { ip: [] as string[], device: [] as string[] };
-    for (let i = 0; i < 12; i++) s = withSignal(s, h(String(i % 10)), null);
-    expect(s.ip).toHaveLength(10);
-    expect(isReferralCode("ABCD2345")).toBe(true);
-    expect(isReferralCode("ABCD1O45")).toBe(false);
   });
 });
 

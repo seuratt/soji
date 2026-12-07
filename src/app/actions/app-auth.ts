@@ -1,6 +1,6 @@
 "use server";
 
-import { clearInviteCookie, inviteCodeFromCookie, recordReferralSignup } from "@/lib/app/gamification/phase2-service";
+import { clearInviteCookie, inviteCodeFromCookie, recordReferralSignup } from "@/lib/app/invites/service";
 
 import { isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/app/settings";
 import { entrySlug } from "@/lib/app/preparation";
@@ -71,7 +71,7 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   });
   if (learner === false) return { error: "pilot_intake_paused", values };
   if (!learner) return { error: "exists", values };
-  // APP-554 phase 2 · account created from an invite (`?ref=`): linked to the inviter with hashed signals only.
+  // Invites (APP-554 phase 2 backend, spec 2026-12-07) · account created from an invite (`?ref=`): linked to the inviter with hashed signals only.
   if (await recordReferralSignup(learner.id, clean(fd.get("ref"), 16) || (await inviteCodeFromCookie()), { ip: await senderIp(), device: clean(fd.get("dev"), 64) || null }).catch(() => false)) await clearInviteCookie();
   await sendAppVerification(learner);
   await countLandingConversionFromRequest("app_signup");

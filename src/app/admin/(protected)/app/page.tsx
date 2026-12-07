@@ -297,10 +297,10 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
             </label>
             <label className="flex items-center justify-between gap-4 text-sm">
               <span>
-                <b>Invites with Pro days</b>
-                <span className="block text-muted-foreground">Pro days when an invited account completes its profile (monthly limit, same person/IP/device excluded). Only works with payments on.</span>
+                <b>Invites: 1 free month per paying friend (app_invites)</b>
+                <span className="block text-muted-foreground">Own switch, independent of the gamification. On: &quot;Convidar amigos&quot; in the account menu, a closable card on Hoje and the page /app/referrals. The inviter gets 1 free month when the friend&apos;s first invoice is paid (max 3 a month, same IP/device never, refund or dispute within 14 days voids an unused month). With payments off the page only says invites start at launch. Off: nothing shows and nothing is recorded.</span>
               </span>
-              <Switch name="gamificationInvites" defaultChecked={settings.gamificationInvites} />
+              <Switch name="appInvites" defaultChecked={settings.appInvites} />
             </label>
             <div className="grid gap-1.5">
               <Label htmlFor="plusCapacity">Pro+ human reviews you can do per month</Label>

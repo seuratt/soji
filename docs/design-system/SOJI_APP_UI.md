@@ -1550,6 +1550,16 @@ O wizard do APP-544 passa a ser um **grafo declarativo**: secções → passos, 
 - **Nova password:** o link é verificado ao abrir (só leitura, `src/lib/app/reset-token.ts`, as mesmas condições de `appReset`); expirado ou usado mostra logo "Este link já não funciona" com "Pedir novo link".
 - **Confirmar e-mail:** ícone + título + frase (o ícone nunca é o único sinal) e um primário; a aba diz "Confirmar e-mail".
 
+#### Convidar amigos · `v2/screens/invites/` · 07/12 (ESPECIFICACAO_CONVITES_2026-12-07)
+- **Rota** `/app/referrals` (`/app/invite` é o registo por convite do admin). Switch próprio `app_invites` (desligado por omissão); desligado: 404, sem entrada no menu, sem cartão no Hoje, sem secção em Progresso. Com o switch ligado e a faturação desligada (modo "launch"): `Panel` + `EmptyState` "Os convites começam no lançamento" e as regras, sem link.
+- **Ecrã** (`InvitesScreen`): `PageHeader`; `Section` com o link (`InviteShare`): `InviteLink` com copiar + toast, partilha nativa quando existe `navigator.share`, e botões `ghost` WhatsApp / LinkedIn / e-mail (links `wa.me`, `share-offsite`, `mailto:`; a SOJI não envia nada). Esqueleto enquanto o código é criado; erro com "Tentar outra vez".
+- `StatStrip`: meses ganhos (aplicados / guardados) e "este mês N de 3". Uma frase diz onde vai o mês: na próxima fatura (quem paga) ou guardado até começar a pagar.
+- **Lista** (`List` + `Row`): "Convite N · estado" (inscrito, Pro ativado, mês ganho, não contou) com o motivo e a data. **Nunca** nome, e-mail ou id do amigo (privacidade; teste de integração garante). Vazio: `EmptyState`.
+- **Regras** (lista com ícone): 1 mês grátis quando o amigo paga a 1.ª fatura; máx. 3 por mês; mesmo dispositivo/rede não conta; reembolso ou disputa em 14 dias anula o mês não usado. O texto de partilha não promete nada ao amigo.
+- **Cartão no Hoje** (`today/invite-card.tsx`, `InviteCard`): faixa discreta na coluna lateral com `Gift`, ligação e botão-ícone × que fecha para sempre (`uiTips` `card:invites`, toast). Só no modo "live".
+- **Menu da conta**: entrada "Convidar amigos" (`Gift`). **Progresso**: `InviteSection` resume os meses e liga ao ecrã.
+- Estilos: `.v2-invite-share`, `.v2-share-row`, `.v2-invite-rules`, `.v2-invite-card*` em `app-v2.css`, só tokens. Textos em `src/lib/app/copy-invites.ts` (pt/en/es).
+
 ## 8. Acrescentar um componente
 
 1. **Primeiro confirma que nenhum existente serve.** Muitas vezes a resposta é compor (`Row` + `Menu`) ou acrescentar uma prop a um componente que já existe.

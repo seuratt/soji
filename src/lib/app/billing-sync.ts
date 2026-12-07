@@ -180,13 +180,20 @@ export async function handleAppInvoice(inv: Stripe.Invoice, paid: boolean, sourc
   }
   if (!isAppSubscription(sub)) return;
   const acc = await findAccount(sub);
+  let payment: import("./invites/service").PaymentSignals | null = null;
   if (acc && (!sub.metadata?.checkoutRef || acc.stripeSubId === sub.id || (paid && acc.checkoutRef === sub.metadata.checkoutRef))) {
     // One history row per invoice outcome and attempt, even if Stripe sends the same fact in another event.
     const type = paid ? "PAID" : "PAYMENT_FAILED";
     const seen = inv.id ? await appDb().subEvent.findMany({ where: { accountId: acc.id, type, stripeRef: inv.id }, select: { meta: true } }) : [];
     const repeated = seen.some((row) => paid || (row.meta as { attempt?: number } | null)?.attempt === inv.attempt_count);
+    // Invites round 2 (Pedro 07/12): the hashed card fingerprint and customer of a paid invoice, kept on the PAID row (inviter
+    // side) and on the friend's invite (friend side), so a friend paying like the inviter or another friend does not count.
+    if (paid && !payment) {
+      const { invitesOn, invoicePaymentSignals } = await import("./invites/service");
+      if (await invitesOn()) payment = await invoicePaymentSignals(inv, stripe);
+    }
     if (!repeated) {
-      await appDb().subEvent.create({ data: { accountId: acc.id, type, amountCents: paid ? inv.amount_paid : inv.amount_due, stripeRef: inv.id ?? null, meta: { invoice: true, attempt: inv.attempt_count } } });
+      await appDb().subEvent.create({ data: { accountId: acc.id, type, amountCents: paid ? inv.amount_paid : inv.amount_due, stripeRef: inv.id ?? null, meta: { invoice: true, attempt: inv.attempt_count, ...(payment ? { card: payment.card, customer: payment.customer } : {}) } } });
       if (!paid && inv.attempt_count <= 1) await tell(acc, "failed", null);
     }
     await recordInvoiceState(acc.id, inv as unknown as InvoiceShape, paid, sourceAt);
@@ -199,6 +206,13 @@ export async function handleAppInvoice(inv: Stripe.Invoice, paid: boolean, sourc
   }
   // The subscription was just read from Stripe: it is the freshest state there is.
   await syncSubscription(sub, undefined, new Date());
+  // Invites (spec 2026-12-07), after the plan is synced: an invited friend's first paid invoice earns their inviter 1 month
+  // (decided in this transaction); kept months go onto paying subscriptions after the commit. Live only (app_invites + billing).
+  if (paid && acc && (!sub.metadata?.checkoutRef || acc.stripeSubId === sub.id || acc.checkoutRef === sub.metadata.checkoutRef)) {
+    const { inviteInvoicePaid } = await import("./invites/service");
+    const paidAt = inv.status_transitions?.paid_at ? new Date(inv.status_transitions.paid_at * 1000) : sourceAt;
+    await inviteInvoicePaid(acc.id, { id: inv.id, amountPaid: inv.amount_paid, paidAt, payment }, stripe as unknown as import("./subscription-extensions").ExtStripe);
+  }
 }
 
 const invoiceEvent = (paid: boolean) => (paid ? "invoice.paid" : "invoice.payment_failed");

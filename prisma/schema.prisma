@@ -1812,8 +1812,10 @@ model ProReferralCode {
   createdAt DateTime @default(now())
 }
 
-/// APP-554 phase 2 · an account created from someone's invite. `accountId` is the person who invited. Pro days are given
-/// when the new account completes its profile, within the monthly limit, never for the same person/IP/device.
+/// APP-554 phase 2 · an account created from someone's invite. `accountId` is the person who invited.
+/// Invites spec 2026-12-07: the inviter earns 1 free month when the invited account's first invoice is paid (invoice.paid),
+/// within the monthly limit, never for the same person/IP/device; a refund or dispute of that invoice within 14 days voids an
+/// unused month. Rows from before (7 Pro days on a complete profile) keep `days`.
 model ProReferral {
   id         String    @id @default(cuid())
   accountId  String
@@ -1828,8 +1830,22 @@ model ProReferral {
   rewardedAt DateTime?
   /// F2R2 · Stripe trial_end chosen on the first renewal push; every retry sends the same body and idempotency key.
   renewalTargetAt DateTime?
+  /// Invites 2026-12-07 · free months earned (1 per paying friend).
+  months          Int?
+  /// When the invited account's first paid invoice was paid, and that invoice's id (for refunds and disputes).
+  paidAt          DateTime?
+  invoiceRef      String?   @db.VarChar(191)
+  /// When the month went onto the inviter's subscription (extension ledger). Null on a rewarded row = kept for later.
+  appliedAt       DateTime?
+  /// When a refund or dispute of the friend's first invoice voided the month.
+  voidedAt        DateTime?
+  /// Round 2 · HMAC of the card fingerprint and of the Stripe customer of the friend's first paid invoice (never card data):
+  /// a friend paying like the inviter, or like another friend of theirs who paid, does not count.
+  cardHash        String?   @db.VarChar(64)
+  customerHash    String?   @db.VarChar(64)
 
   @@index([accountId, createdAt])
+  @@index([invoiceRef])
 }
 
 /// Human review requests (§10 Pro+ monthly, §11 one-off). Done by the owner from the admin.

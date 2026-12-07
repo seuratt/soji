@@ -1,11 +1,7 @@
-import { createHmac, randomInt } from "node:crypto";
 import { headers } from "next/headers";
 import { appDb } from "@/lib/app/db";
 import type { AppSettings } from "@/lib/app/settings";
-import { loadProfile } from "@/lib/app/profile-load";
-import { grantConflict, grantTransaction, lockGrantAccount, writeGrant } from "@/lib/app/pro-grant";
 import { gamificationOn } from "./gate";
-import { REFERRAL_COOKIE } from "./invite-cookie";
 import { addDays, dayIn, emptyDay, isActiveDay, pausedDays, pausedNow, readPauses, weekOf, type Day, type DayRow } from "./engine";
 import { appSettingsCached, ensureState, freezeLeagueMember, goalFn } from "./service";
 import {
@@ -13,7 +9,6 @@ import {
   closeStandings,
   planLeagues,
   uniquePseudonym,
-  isReferralCode,
   LEAGUE_SIZE,
   LEAGUE_ZONE,
   leagueWeek,
@@ -26,22 +21,14 @@ import {
   PEER_MIN_APPS,
   peerGroupKey,
   peerUpdateAllowed,
-  readSignals,
-  REFERRAL_DAYS,
-  REFERRAL_ACTIVE_DAYS,
-  REFERRAL_ACTIVE_WINDOW_DAYS,
-  REFERRAL_EXPIRE_DAYS,
-  activeDaysWithin,
-  referralDecision,
   weekSummary,
-  withSignal,
   type WeekSummary,
 } from "./phase2";
 
 /**
- * APP-554 phase 2 · server side of leagues, the anonymous comparison, the e-mail summary and invites.
+ * APP-554 phase 2 · server side of leagues, the anonymous comparison and the e-mail summary (invites: src/lib/app/invites).
  * - Reads are bounded (one league of ≤ 30 people; one snapshot row); nothing is aggregated across accounts in a request.
- * - Writes happen only in actions (join, leave, copy the invite link, sign up, profile complete) and in the weekly job.
+ * - Writes happen only in actions (join, leave) and in the weekly job.
  */
 type Account = { id: string; email?: string | null; timezone?: string | null };
 const tzOf = (a: Account) => a.timezone || "Europe/Lisbon";
@@ -281,106 +268,9 @@ export async function weeklySummaryForEmail(account: Account & { email: string }
   return weekSummary(rows.map((r) => ({ ...emptyDay(r.day), ...r })) as DayRow[], last, goal, isActiveDay, pausedLast);
 }
 
-// ── Invites ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Invite renewal push (kept for the APP-555 ledger sandbox suite) ─────────────────────────────────────────────────
 
-/** Invites switch: `gamification_invites` AND billing on (Pro days only make sense with billing). Development: `?invites=on`. */
-export async function invitesOn(settings?: AppSettings) {
-  const q = await devQuery("invites");
-  if (q === "on" || q === "off") return q === "on";
-  const s = settings ?? (await appSettingsCached());
-  return s.gamificationInvites && s.billingEnabled;
-}
-
-function secret() {
-  const s = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? process.env.CRON_SECRET;
-  if (!s) throw new Error("No signing secret configured");
-  return s;
-}
-/** Stable HMAC of a signal (IP or device id): comparable, not reversible; the raw value is never stored. */
-export const signalHash = (kind: "ip" | "device", value: string | null | undefined) => (value ? createHmac("sha256", `${secret()}:ref-${kind}`).update(value).digest("hex") : null);
-const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
-
-export type InviteView = { code: string | null; pending: number; rewarded: number; rewardedThisMonth: number; subscriber: boolean; billing: boolean };
-
-export async function inviteView(accountId: string, now = new Date()): Promise<InviteView | null> {
-  if (!(await invitesOn())) return null;
-  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const [code, pending, rewarded, thisMonth, acc, settings] = await Promise.all([
-    appDb().proReferralCode.findUnique({ where: { accountId }, select: { code: true } }),
-    appDb().proReferral.count({ where: { accountId, status: { in: ["PENDING", "DEFERRED"] } } }),
-    appDb().proReferral.count({ where: { accountId, status: "REWARDED" } }),
-    appDb().proReferral.count({ where: { accountId, status: "REWARDED", rewardedAt: { gte: month } } }),
-    appDb().academyLearner.findUnique({ where: { id: accountId }, select: { plan: true, stripeSubId: true } }),
-    appSettingsCached(),
-  ]);
-  return { code: code?.code ?? null, pending, rewarded, rewardedThisMonth: thisMonth, subscriber: !!acc?.stripeSubId && ["ACTIVE", "PAST_DUE"].includes(acc.plan), billing: settings.billingEnabled };
-}
-
-/** "Criar o meu link" / "Copiar": the code (created once) and the inviter's hashed signals for the same-person check. */
-export async function ensureInviteCode(accountId: string, signals: { ip: string | null; device: string | null }): Promise<string> {
-  const ip = signalHash("ip", signals.ip);
-  const device = signalHash("device", signals.device);
-  const found = await appDb().proReferralCode.findUnique({ where: { accountId } });
-  if (found) {
-    await appDb().proReferralCode.update({ where: { accountId }, data: { signals: withSignal(readSignals(found.signals), ip, device) } });
-    return found.code;
-  }
-  for (let i = 0; i < 5; i++) {
-    const code = newCode();
-    const r = await appDb().proReferralCode.createMany({ data: [{ accountId, code, signals: withSignal({ ip: [], device: [] }, ip, device) }], skipDuplicates: true });
-    if (r.count) return code;
-    const again = await appDb().proReferralCode.findUnique({ where: { accountId } });
-    if (again) return again.code;
-  }
-  throw new Error("could not create an invite code");
-}
-
-/** The invite cookie of this request (set by the proxy on the invite landing), for any sign-up path (F2-I5). */
-export async function inviteCodeFromCookie(): Promise<string | null> {
-  try {
-    const { cookies } = await import("next/headers");
-    const v = (await cookies()).get(REFERRAL_COOKIE)?.value ?? null;
-    return isReferralCode(v) ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Sign-up with an invite code (form field, or the landing cookie for Supabase Auth and social sign-up): PENDING, hashed signals. */
-/** Links the new account to the inviter. Returns whether the account is now attributed (so the cookie can be cleared). */
-export async function recordReferralSignup(inviteeId: string, ref: unknown, signals: { ip: string | null; device: string | null }): Promise<boolean> {
-  if (!isReferralCode(ref) || !(await invitesOn())) return false;
-  const code = await appDb().proReferralCode.findUnique({ where: { code: ref } });
-  if (!code || code.accountId === inviteeId) return false;
-  await appDb().proReferral.createMany({ data: [{ accountId: code.accountId, inviteeId, ipHash: signalHash("ip", signals.ip), deviceHash: signalHash("device", signals.device), status: "PENDING" }], skipDuplicates: true });
-  return true;
-}
-
-/** F2R2-M2 · forgets the invite cookie after a successful attribution (server actions and route handlers). */
-export async function clearInviteCookie() {
-  try {
-    const { cookies } = await import("next/headers");
-    (await cookies()).delete(REFERRAL_COOKIE);
-  } catch {
-    /* read-only context: the cookie simply expires */
-  }
-}
-
-/** Days with something done by the invited account in its first 14 days (applications, CV edits, game actions, money). */
-async function inviteeActiveDays(inviteeId: string, from: Date): Promise<number> {
-  const to = new Date(from.getTime() + REFERRAL_ACTIVE_WINDOW_DAYS * 86_400_000);
-  const apps = await appDb().proApplication.findMany({ where: { accountId: inviteeId }, select: { id: true }, take: 500 });
-  const [events, cvs, ledger, money] = await Promise.all([
-    apps.length ? appDb().proApplicationEvent.findMany({ where: { applicationId: { in: apps.map((a) => a.id) }, at: { gte: from, lte: to } }, select: { at: true } }) : [],
-    appDb().cvVersion.findMany({ where: { accountId: inviteeId, updatedAt: { gte: from, lte: to } }, select: { updatedAt: true } }),
-    appDb().proGameEvent.findMany({ where: { accountId: inviteeId, createdAt: { gte: from, lte: to } }, select: { createdAt: true } }),
-    appDb().finEntry.findMany({ where: { accountId: inviteeId, createdAt: { gte: from, lte: to } }, select: { createdAt: true } }),
-  ]);
-  return activeDaysWithin([...events.map((e) => e.at), ...cvs.map((c) => c.updatedAt), ...ledger.map((l) => l.createdAt), ...money.map((m) => m.createdAt)], from, REFERRAL_ACTIVE_WINDOW_DAYS);
-}
-
-/** Pushes the next renewal of a Stripe subscription by `days` (trial_end, no proration). Injected client: sandbox tests only. */
+/** Pushes the next renewal of a Stripe subscription (trial_end, no proration). Injected client: sandbox tests only. */
 export type StripeSubs = {
   subscriptions: {
     retrieve: (id: string) => Promise<{ id: string; trial_end?: number | null; current_period_end?: number | null; cancel_at?: number | null; metadata?: Record<string, string> | null; items?: { data?: { current_period_end?: number | null }[] } }>;
@@ -389,12 +279,9 @@ export type StripeSubs = {
 };
 
 /**
- * F2R2-M2 / round 3 + APP-555 r3 · the invite days are an entry of the subscription's extension ledger
- * (subscription-extensions.ts): recorded and written under the per-subscription lock, next to the founder free month, so neither
- * can erase the other. The ledger (by invite id) is the source of truth for "already applied": a retry only checks and repairs
- * the date. Two phases (round 2): the row is recorded PENDING first, then Stripe is called with the key `soji-ext-<row id>`, so a
- * retry after Stripe accepted the write replays the same request instead of adding the days twice.
- * `renewalTargetAt` keeps the date written, for reference only (labels read the ledger).
+ * `days` of an invite on the subscription's extension ledger (subscription-extensions.ts), by invite id. The invites feature
+ * (src/lib/app/invites/service.ts) adds whole months through the same ledger; this days variant stays for the APP-555
+ * sandbox suite that exercises the ledger with invite rows.
  */
 export async function extendRenewal(stripe: StripeSubs, subId: string, days: number, refId: string, now = new Date()) {
   const ref = await appDb().proReferral.findUnique({ where: { id: refId }, select: { accountId: true } });
@@ -404,88 +291,4 @@ export async function extendRenewal(stripe: StripeSubs, subId: string, days: num
     kind: "INVITE", ref: refId, seconds: () => days * 86_400,
   }, now);
   await appDb().proReferral.update({ where: { id: refId }, data: { renewalTargetAt: new Date(out.target * 1000) } });
-}
-
-/**
- * Decides one invite (F2-I4/I5), from the profile-complete hook or the daily job:
- * - the invited account must have a verified e-mail, a complete profile and 3+ active days in its first 14 days; still
- *   short after 30 days → REJECTED "inactive"; a deleted invited account → REJECTED "deleted" (the row stays for the limit);
- * - inside one locked transaction: the monthly limit (rows of deleted invitees still count), the same-person check, then
- *   the grant (7 Pro days). A running grant, trial or checkout → DEFERRED and retried by the job when it ends. A paying
- *   subscriber (billing on) → the 7 days are added to the next renewal (Stripe trial_end push).
- */
-export async function processReferral(refId: string, now = new Date(), deps: { stripe?: StripeSubs | null; settings?: AppSettings } = {}): Promise<string | null> {
-  const s = deps.settings ?? (await appSettingsCached());
-  const ref = await appDb().proReferral.findUnique({ where: { id: refId } });
-  if (!ref || (ref.status !== "PENDING" && ref.status !== "DEFERRED")) return null;
-  const invitee = await appDb().academyLearner.findUnique({ where: { id: ref.inviteeId }, select: { deletedAt: true, emailVerifiedAt: true, createdAt: true } });
-  if (!invitee || invitee.deletedAt) {
-    await appDb().proReferral.updateMany({ where: { id: ref.id, status: ref.status }, data: { status: "REJECTED", reason: "deleted" } });
-    return "deleted";
-  }
-  if (ref.status === "PENDING") {
-    const ok = !!invitee.emailVerifiedAt && (await loadProfile(ref.inviteeId)).percent >= 100 && (await inviteeActiveDays(ref.inviteeId, invitee.createdAt)) >= REFERRAL_ACTIVE_DAYS;
-    if (!ok) {
-      if (now.getTime() - invitee.createdAt.getTime() > REFERRAL_EXPIRE_DAYS * 86_400_000) {
-        await appDb().proReferral.updateMany({ where: { id: ref.id, status: "PENDING" }, data: { status: "REJECTED", reason: "inactive" } });
-        return "inactive";
-      }
-      return "waiting";
-    }
-  }
-  const code = await appDb().proReferralCode.findUnique({ where: { accountId: ref.accountId } });
-  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const out = await grantTransaction(async (tx, at) => {
-    const acc = await lockGrantAccount(tx, ref.accountId);
-    const cur = await tx.proReferral.findUnique({ where: { id: ref.id } });
-    if (!cur || (cur.status !== "PENDING" && cur.status !== "DEFERRED")) return null;
-    const rewardedThisMonth = await tx.proReferral.count({ where: { accountId: ref.accountId, status: "REWARDED", rewardedAt: { gte: month } } });
-    const d = referralDecision({ inviterSignals: readSignals(code?.signals), invitee: { ipHash: cur.ipHash, deviceHash: cur.deviceHash }, rewardedThisMonth });
-    if (!d.ok) {
-      await tx.proReferral.update({ where: { id: ref.id }, data: { status: d.reason === "monthly_limit" ? "DEFERRED" : "REJECTED", reason: d.reason } });
-      return d.reason;
-    }
-    const conflict = grantConflict(acc, at);
-    if (conflict === "subscription" && s.billingEnabled && acc?.stripeSubId) {
-      await tx.proReferral.update({ where: { id: ref.id }, data: { status: "REWARDED", reason: "renewal", rewardedAt: at, days: REFERRAL_DAYS } });
-      return "renewal";
-    }
-    if (conflict) {
-      await tx.proReferral.update({ where: { id: ref.id }, data: { status: "DEFERRED", reason: conflict } });
-      return "deferred";
-    }
-    await writeGrant(tx, { accountId: ref.accountId, origin: "INVITE", reason: "referral", grantedBy: "app:referral", invitationId: null, now: at, days: REFERRAL_DAYS });
-    await tx.proReferral.update({ where: { id: ref.id }, data: { status: "REWARDED", reason: null, rewardedAt: at, days: REFERRAL_DAYS } });
-    return "rewarded";
-  });
-  if (out === "renewal") {
-    try {
-      const acc = await appDb().academyLearner.findUnique({ where: { id: ref.accountId }, select: { stripeSubId: true } });
-      const stripe = deps.stripe ?? null;
-      if (!stripe || !acc?.stripeSubId) throw new Error("no stripe");
-      await extendRenewal(stripe, acc.stripeSubId, REFERRAL_DAYS, refId);
-    } catch {
-      await appDb().proReferral.updateMany({ where: { id: ref.id, reason: "renewal" }, data: { status: "DEFERRED", reason: "stripe_error", rewardedAt: null, days: null } });
-      return "deferred";
-    }
-  }
-  return out;
-}
-
-/** The invited account completed its profile: decide its invite now (switch and billing on). */
-export async function referralProfileComplete(inviteeId: string, now = new Date(), deps: { stripe?: StripeSubs | null } = {}) {
-  if (!(await invitesOn())) return null;
-  const ref = await appDb().proReferral.findUnique({ where: { inviteeId }, select: { id: true } });
-  return ref ? processReferral(ref.id, now, deps) : null;
-}
-
-/** Daily job: pending invites (activity may arrive later) and deferred ones (a running grant may have ended). */
-export async function processReferrals(now = new Date(), deps: { stripe?: StripeSubs | null; settings?: AppSettings } = {}) {
-  const rows = await appDb().proReferral.findMany({ where: { status: { in: ["PENDING", "DEFERRED"] } }, orderBy: { createdAt: "asc" }, take: 500, select: { id: true } });
-  const out: Record<string, number> = {};
-  for (const r of rows) {
-    const k = (await processReferral(r.id, now, deps).catch(() => "error")) ?? "skipped";
-    out[k] = (out[k] ?? 0) + 1;
-  }
-  return out;
 }

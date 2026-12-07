@@ -11,6 +11,7 @@
 #   install -m 644 ops/world-vps/apparmor-soji-bwrap /etc/apparmor.d/soji-bwrap && apparmor_parser -r /etc/apparmor.d/soji-bwrap
 #     (Ubuntu 24.04 restricts unprivileged user namespaces; this lets /usr/bin/bwrap alone create them. Revert: README.)
 #   useradd --system --home-dir /var/lib/soji-codex/home --shell /usr/sbin/nologin soji-codex
+#   dpkg-statoverride --update --add root soji-codex 0750 /usr/bin/bwrap   # only soji-codex may run bwrap (revert: --remove + chmod 755)
 #   install -d -o soji-codex -g soji-codex -m 700 /var/lib/soji-codex /var/lib/soji-codex/home
 #   npm i -g @openai/codex@0.172.0    # S4 · the version the offline checks ran on; node must be in /usr/local/bin:/usr/bin:/bin (not nvm under /root)
 #   cp ops/world-vps/soji-codex.socket ops/world-vps/soji-codex@.service ops/world-vps/soji-codex.slice /etc/systemd/system/
@@ -88,7 +89,7 @@ SystemCallErrorNumber=EPERM
 # the worker keeps serving Claude-only items: remove the SystemCallFilter lines first, run systemctl daemon-reload, and
 # retry with: systemctl restart soji-ai-worker.
 # S2 · extra hardening (NOT verified on the VPS yet). Files the runner creates are private to soji-codex; no clock, kernel
-# log or hostname changes; no personality switch, realtime or SysV IPC; at most 64 tasks; no core dumps (a core of a run
+# log or hostname changes; no personality switch, realtime or SysV IPC; at most 256 tasks; no core dumps (a core of a run
 # would hold the prompt, i.e. the CV). TasksMax counts THREADS: one run (tsx + node + esbuild + the npm launcher + Codex's
 # thread pool) is about 45-65, so 256 leaves room; too low a cap fails the start-up check with no clear error.
 UMask=0077

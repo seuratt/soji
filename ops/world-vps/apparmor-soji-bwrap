@@ -1,6 +1,10 @@
 # Codex provider · AppArmor profile for bubblewrap (Codex's Linux sandbox) on Ubuntu 24.04.
 # Ubuntu sets kernel.apparmor_restrict_unprivileged_userns=1, so an unconfined program may not create user namespaces.
 # This profile allows ONLY /usr/bin/bwrap to do so (Pedro approved this narrow profile, not turning the sysctl off).
+# The profile alone lets ANY local user create user namespaces through bwrap. Restrict who may run it (M1):
+#   dpkg-statoverride --update --add root soji-codex 0750 /usr/bin/bwrap      (bwrap becomes 750 root:soji-codex)
+#   revert: dpkg-statoverride --remove /usr/bin/bwrap && chmod 755 /usr/bin/bwrap
+# Only /usr/bin/bwrap is covered: the copy bundled in the Codex npm package (codex-resources/bwrap) is not (see README).
 # Install:  install -m 644 ops/world-vps/apparmor-soji-bwrap /etc/apparmor.d/soji-bwrap && apparmor_parser -r /etc/apparmor.d/soji-bwrap
 # Revert:   apparmor_parser -R /etc/apparmor.d/soji-bwrap && rm /etc/apparmor.d/soji-bwrap
 abi <abi/4.0>,

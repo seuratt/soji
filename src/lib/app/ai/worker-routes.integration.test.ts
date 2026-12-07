@@ -361,6 +361,22 @@ describe.skipIf(!run)("AI worker routes (APP-556/559/560) · backend " + (proces
     await drain(r.id);
   });
 
+  it("R6-I1: free:true is ignored when the fail report itself carries a paid (non-Codex) call", async () => {
+    const acc = await newAccount("i1", JOB_PREP_CONSENT_VERSION);
+    const r = await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "REVIEW" }, new Date());
+    if (!r.ok) return expect.fail("request not created");
+    expect((await claimIds({ providers: ["codex", "anthropic"], holdCodex: false })).some((i) => i.id === r.id)).toBe(true);
+    // A Codex call plus a Claude call in the same report, retry not set: counted like a retry, never free.
+    const f = await call(fail, { queue: "CV_AI", id: r.id, reason: "claude_auth", free: true, usage: [{ ...usageRow, model: "codex-gpt-5.5-codex" }, usageRow] });
+    const body = (await f.json()) as { free?: boolean; state?: string };
+    expect(body.free).toBeUndefined();
+    expect(body.state).toBe("QUEUED");
+    const row = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect([row.status, row.attempts, row.freeRetries]).toEqual(["QUEUED", 1, 0]);
+    expect(await prisma.aiUsage.count({ where: { itemId: r.id } })).toBe(2);
+    await drain(r.id);
+  });
+
   it("R4-L1: Codex usage for an item without Codex consent → 403, never requeued or READY; the paid calls are stored", async () => {
     const acc = await newAccount("l1", "2026-11-30");
     const r = await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "REVIEW" }, new Date());

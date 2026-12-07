@@ -68,7 +68,7 @@ export function InvitesScreen({ data, locale, origin, timeZone }: { data: Invite
           { label: c.thisMonth, value: fill(c.thisMonthValue, { n: data.rewardedThisMonth, limit: data.limit }) },
         ]}
       />
-      <p className="v2-body text-v2-fg-2">{data.paying ? c.paying : c.notPaying}</p>
+      <p className="v2-body text-v2-fg-2">{data.cancelling ? c.cancelling : data.paying ? c.paying : c.notPaying}</p>
       <Section title={c.listTitle} meta={total ? c.listMeta : undefined} id="convites">
         {total ? (
           <List>

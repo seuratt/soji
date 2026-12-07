@@ -24,25 +24,47 @@ export const isReferralCode = (v: unknown): v is string => typeof v === "string"
 export const monthStart = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
 /**
+ * One e-mail per mailbox, for comparing accounts (QA M1, round 3): lowercase, without a "+tag", and for Gmail without the dots
+ * (googlemail.com counts as gmail.com). "Ana.Silva+soji@GMail.com" and "anasilva@googlemail.com" are the same person.
+ */
+export function normalizeEmail(email: string | null | undefined): string | null {
+  const e = (email ?? "").trim().toLowerCase();
+  const at = e.lastIndexOf("@");
+  if (at < 1 || at === e.length - 1) return null;
+  let local = e.slice(0, at);
+  let domain = e.slice(at + 1);
+  const plus = local.indexOf("+");
+  if (plus >= 0) local = local.slice(0, plus);
+  if (domain === "googlemail.com") domain = "gmail.com";
+  if (domain === "gmail.com") local = local.replace(/\./g, "");
+  return local ? `${local}@${domain}` : null;
+}
+
+/**
  * Whether a friend's first payment earns the inviter a month:
- * - never the same person: the friend's sign-up IP or device hash is one the inviter used (checked first, so a same-person
- *   row never waits for a free slot);
+ * - never the same person (checked first, so a same-person row never waits for a free slot):
+ *   · the friend signed up from the same network AND the same device as the inviter (round 3, Pedro: the same IP alone is
+ *     not enough, colleagues and family count), or
+ *   · the friend's e-mail is the inviter's, or another paying friend's, once normalised (`normalizeEmail`, hashed);
+ * - never the same payment: the card fingerprint or Stripe customer of the inviter or of another paying friend (round 2);
  * - at most 3 rewarded invites per calendar month; over it → wait (DEFERRED) and count in a month with room.
  * The caller checks the switch (`app_invites` and billing on).
  */
 export function paymentDecision(input: {
   inviterSignals: { ip: string[]; device: string[] };
-  invitee: { ipHash: string | null; deviceHash: string | null };
+  invitee: { ipHash: string | null; deviceHash: string | null; emailHash?: string | null };
   rewardedThisMonth: number;
-  /** Round 2 (Pedro 07/12): the friend's payment (hashed card fingerprint and Stripe customer) and the ones it must not match:
-   *  the inviter's own, and those of the inviter's other friends who already paid. */
+  /** Round 2 (Pedro 07/12): the friend's payment (hashed card fingerprint and Stripe customer). */
   payment?: { card: string | null; customer: string | null };
-  taken?: { cards: string[]; customers: string[] };
+  /** What the friend must not match: the inviter's own and those of the inviter's other friends who already paid. */
+  taken?: { cards: string[]; customers: string[]; emails?: string[] };
 }): { ok: true } | { ok: false; reason: "same_person" | "same_payment" | "monthly_limit" } {
   const { ip, device } = input.inviterSignals;
-  if ((input.invitee.ipHash && ip.includes(input.invitee.ipHash)) || (input.invitee.deviceHash && device.includes(input.invitee.deviceHash))) return { ok: false, reason: "same_person" };
-  const pay = input.payment;
   const taken = input.taken ?? { cards: [], customers: [] };
+  const sameSpot = !!input.invitee.ipHash && ip.includes(input.invitee.ipHash) && !!input.invitee.deviceHash && device.includes(input.invitee.deviceHash);
+  const sameMail = !!input.invitee.emailHash && (taken.emails ?? []).includes(input.invitee.emailHash);
+  if (sameSpot || sameMail) return { ok: false, reason: "same_person" };
+  const pay = input.payment;
   if (pay && ((pay.card && taken.cards.includes(pay.card)) || (pay.customer && taken.customers.includes(pay.customer)))) return { ok: false, reason: "same_payment" };
   if (input.rewardedThisMonth >= REFERRAL_MONTHLY_LIMIT) return { ok: false, reason: "monthly_limit" };
   return { ok: true };

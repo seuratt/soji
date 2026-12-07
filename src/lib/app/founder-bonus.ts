@@ -303,9 +303,19 @@ export async function appRefundWork(paymentIntent: string, stripe: RefundStripe,
  * friend's unused month when the disputed payment is their first invoice and within 14 days, or null for any other payment.
  */
 export async function appDisputeWork(paymentIntent: string, stripe: RefundStripe, now = new Date()): Promise<(() => Promise<void>) | null> {
+  // QA L5: a dispute only matters here when an invited friend's first invoice could still be voided (paid in the last 14 days,
+  // not voided). Without such a row nothing is asked of Stripe, so a Stripe error can never turn an irrelevant dispute into a
+  // 500 and a retry storm. With one, a Stripe error stays a 500 (Stripe retries; the row is relevant).
+  const { INVITE_VOID_DAYS } = await import("./invites/rules");
+  const open = await appDb().proReferral.findMany({
+    where: { invoiceRef: { not: null }, voidedAt: null, status: { in: ["REWARDED", "DEFERRED"] }, paidAt: { gte: new Date(now.getTime() - INVITE_VOID_DAYS * DAY_MS) } },
+    select: { invoiceRef: true },
+  });
+  const candidates = new Set(open.map((r) => r.invoiceRef!));
+  if (!candidates.size) return null;
   const { invoiceId, sub } = await paymentSubscription(paymentIntent, stripe);
   const { isAppSubscription } = await import("./billing-sync");
-  if (!sub || !isAppSubscription(sub)) return null;
+  if (!sub || !isAppSubscription(sub) || !invoiceId || !candidates.has(invoiceId)) return null;
   return async () => {
     const { inviteInvoiceReversed } = await import("./invites/service");
     await inviteInvoiceReversed(invoiceId, "disputed", stripe as unknown as import("./subscription-extensions").ExtStripe, now);

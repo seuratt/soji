@@ -35,5 +35,12 @@
     "badge": "Neu",
     "text": "SOJI Pro ist jetzt verfügbar: 7 Tage kostenlos, ohne Karte",
     "cta": "Konto anlegen"
+  },
+  "closed": "SOJI Pro ist jetzt verfügbar: Legen Sie Ihr Konto an. Schon auf der Gründerliste? Sehen Sie in Ihr Postfach, wir haben Ihnen geschrieben.",
+  "resend": {
+    "body": "Links gelten 72 Stunden. Drücken Sie den Button, dann schicken wir einen neuen an dieselbe E-Mail-Adresse.",
+    "button": "Neuen Link senden",
+    "sent": "Gesendet. Den neuen Link finden Sie in Ihrem Postfach.",
+    "error": "Das Senden hat gerade nicht geklappt. Versuchen Sie es in ein paar Minuten noch einmal."
   }
 }

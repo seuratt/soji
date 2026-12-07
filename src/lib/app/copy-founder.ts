@@ -23,6 +23,8 @@ type Copy = {
   linkSent: string;
   rate: string;
   error: string;
+  /** Public launch (QA 2026-12-07): a stale "Reserve a founder seat" button for an account not on the list. */
+  launched: string;
   /** APP-555 (D4/D5): the group-1 Black Friday free month, on the plan page and in Stripe Checkout. */
   bonus: { plan: string; applied: string; removed: string; checkoutMonth: string; checkoutYear: string; deadlineGeneric: string };
   linkMail: { subject: string; body: string; ignore: string; button: string };
@@ -48,6 +50,7 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     linkSent: "If that e-mail holds a seat, it got a link. Open it to move the seat to this account.",
     rate: "Too many tries. Try again in an hour.",
     error: "Something went wrong. Try again.",
+    launched: "SOJI Pro is open: founder seats are closed. Choose your plan on this page.",
     bonus: {
       plan: "Founder group 1: if you subscribe by {deadline}, you pay the 1st month and the 2nd is on us. On the yearly plan, your year lasts 13 months. Applied automatically, no codes. Cancelling or asking for a refund in the 1st month removes it.",
       applied: "Your founder free month is applied.",
@@ -90,6 +93,7 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     linkSent: "Se esse e-mail tiver um lugar, recebeu um link. Abre-o para passares o lugar para esta conta.",
     rate: "Demasiadas tentativas. Tenta daqui a uma hora.",
     error: "Algo correu mal. Tenta outra vez.",
+    launched: "O SOJI Pro já abriu: os lugares de fundador fecharam. Escolhe o teu plano nesta página.",
     bonus: {
       plan: "Grupo 1 de fundadores: se subscreveres até {deadline}, pagas o 1.º mês e o 2.º é por nossa conta. No plano anual, o teu ano dura 13 meses. É aplicado automaticamente, sem códigos. Cancelar ou pedir reembolso no 1.º mês retira-o.",
       applied: "O teu mês grátis de fundador já está aplicado.",
@@ -132,6 +136,7 @@ export const FOUNDER_COPY: Record<AppLocale, Copy> = {
     linkSent: "Si ese correo tiene plaza, ha recibido un enlace. Ábrelo para pasar la plaza a esta cuenta.",
     rate: "Demasiados intentos. Prueba dentro de una hora.",
     error: "Algo ha fallado. Inténtalo de nuevo.",
+    launched: "SOJI Pro ya está abierto: las plazas de fundador están cerradas. Elige tu plan en esta página.",
     bonus: {
       plan: "Grupo 1 de fundadores: si te suscribes hasta {deadline}, pagas el 1.er mes y el 2.º corre de nuestra cuenta. En el plan anual, tu año dura 13 meses. Se aplica automáticamente, sin códigos. Cancelar o pedir un reembolso en el 1.er mes lo retira.",
       applied: "Tu mes gratis de fundador ya está aplicado.",

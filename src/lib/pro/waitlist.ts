@@ -162,7 +162,7 @@ async function sendAlready(row: { id: string; email: string; locale: string; wav
  * Sign-up. Always answers the same way to the caller (no account enumeration): a new or unconfirmed e-mail gets a fresh
  * confirmation link; an already confirmed one gets a reminder of its seat.
  */
-export async function joinWaitlist(input: { email: string; locale: string; source: string | null; jobRef?: string | null; now?: Date }) {
+export async function joinWaitlist(input: { email: string; locale: string; source: string | null; jobRef?: string | null; now?: Date; existingOnly?: boolean }) {
   const now = input.now ?? new Date();
   const jobRef = input.jobRef ?? null;
   const existing = await appDb().proWaitlist.findUnique({ where: { email: input.email } });
@@ -170,8 +170,10 @@ export async function joinWaitlist(input: { email: string; locale: string; sourc
     // The apply popup: keep the latest job the person wanted prepared, so the launch invite can start from it.
     if (jobRef) await appDb().proWaitlist.update({ where: { id: existing.id }, data: { jobRef } }).catch(() => {});
     await sendAlready(existing);
-    return { mailed: true };
+    return { mailed: true, found: true };
   }
+  // Public launch (QA 2026-12-07): no new rows; someone already on the list still gets a fresh confirmation link.
+  if (!existing && input.existingOnly) return { mailed: false, found: false };
   const secret = newSecret();
   const data = { tokenHash: hashToken(secret), tokenAt: now, locale: input.locale, ...(jobRef ? { jobRef } : {}) };
   // APP-555 F1: signing up again only refreshes the link. The first consent date stays, so someone who saved a seat before the
@@ -179,7 +181,22 @@ export async function joinWaitlist(input: { email: string; locale: string; sourc
   const row = existing
     ? await appDb().proWaitlist.update({ where: { id: existing.id }, data })
     : await appDb().proWaitlist.create({ data: { ...data, consentAt: now, email: input.email, source: input.source } });
-  return { mailed: await sendConfirm(row, secret) };
+  return { mailed: await sendConfirm(row, secret), found: Boolean(existing) };
+}
+
+/**
+ * "Send me a new link" on an expired confirmation page (public launch, QA 2026-12-07): the old link identifies the unconfirmed row,
+ * which gets a fresh 72 h link to the same e-mail. The consent date is untouched, so the group the person signed up for stays theirs
+ * (Pedro 2026-12-07: confirming after the launch keeps the group 2 seat).
+ */
+export async function resendConfirmation(secret: string, now = new Date()): Promise<"sent" | "mail" | "confirmed" | "invalid"> {
+  if (!/^[a-f0-9]{64}$/.test(secret)) return "invalid";
+  const row = await appDb().proWaitlist.findUnique({ where: { tokenHash: hashToken(secret) } });
+  if (!row) return "invalid";
+  if (row.confirmedAt) return "confirmed";
+  const fresh = newSecret();
+  const updated = await appDb().proWaitlist.update({ where: { id: row.id }, data: { tokenHash: hashToken(fresh), tokenAt: now } });
+  return (await sendConfirm(updated, fresh)) ? "sent" : "mail";
 }
 
 export type ConfirmView =

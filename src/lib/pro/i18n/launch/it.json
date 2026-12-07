@@ -35,5 +35,12 @@
     "badge": "Nuovo",
     "text": "SOJI Pro è aperto: 7 giorni gratis, senza carta",
     "cta": "Crea account"
+  },
+  "closed": "SOJI Pro è aperto: crea il tuo account. Eri già nella lista dei fondatori? Controlla la tua email, ti abbiamo scritto.",
+  "resend": {
+    "body": "I link durano 72 ore. Premi il pulsante e te ne inviamo uno nuovo alla stessa email.",
+    "button": "Inviami un nuovo link",
+    "sent": "Inviato. Controlla la tua email per aprire il nuovo link.",
+    "error": "Non siamo riusciti a inviarlo ora. Riprova tra qualche minuto."
   }
 }

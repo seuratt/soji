@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { forgetProSeat, rememberProSeat } from "@/lib/pro/gate-storage";
 import { Link } from "@/i18n/navigation";
-import { confirmProSeat, leaveProWaitlist } from "@/app/actions/pro-waitlist";
+import { confirmProSeat, leaveProWaitlist, resendProSeatLink } from "@/app/actions/pro-waitlist";
 import { fill, type ProCopy } from "@/lib/pro/copy";
 import type { ConfirmView } from "@/lib/pro/waitlist";
 import { SampleJobs } from "@/components/pro/sample-jobs";
@@ -23,6 +23,7 @@ export function ConfirmSeat({
   prices,
   total,
   sample,
+  resend,
 }: {
   c: ProCopy;
   token: string;
@@ -30,6 +31,8 @@ export function ConfirmSeat({
   prices: Record<number, string>;
   total: number;
   sample: { locale: string; countries: Option[]; fields: Option[]; defaultCountry: string };
+  /** Public launch only (QA 2026-12-07): an expired link can ask for a new one, since the /pro page has no form any more. */
+  resend?: { body: string; button: string; sent: string; error: string };
 }) {
   const [view, setView] = useState<View>(initial);
   // The apply popup stops asking for a seat in any browser where the seat is confirmed (often the phone that opened the e-mail).
@@ -38,6 +41,7 @@ export function ConfirmSeat({
     else if (view.state === "left") forgetProSeat();
   }, [view.state]);
   const [pending, start] = useTransition();
+  const [resent, setResent] = useState<"sent" | "error" | null>(null);
   const k = c.confirm;
 
   const leave = (
@@ -88,7 +92,35 @@ export function ConfirmSeat({
     );
   } else if (view.state === "expired") {
     title = k.expiredTitle;
-    body = <p className="mt-3 text-text-muted">{k.expiredBody}</p>;
+    body = resend ? (
+      <>
+        <p className="mt-3 text-text-muted">{resend.body}</p>
+        {resent === "sent" ? (
+          <p className="mt-8 text-success" role="status">{resend.sent}</p>
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const r = await resendProSeatLink(token);
+                  if (r === "sent") setResent("sent");
+                  else if (r === "confirmed") setView(await confirmProSeat(token));
+                  else setResent("error");
+                })
+              }
+              className="mt-8 inline-flex h-11 items-center justify-center rounded-xl bg-white px-6 text-sm font-semibold text-[#09090b] hover:bg-white/90 disabled:opacity-70"
+            >
+              {pending ? c.form.sending : resend.button}
+            </button>
+            {resent === "error" && <p className="mt-3 text-sm text-danger" role="status">{resend.error}</p>}
+          </>
+        )}
+      </>
+    ) : (
+      <p className="mt-3 text-text-muted">{k.expiredBody}</p>
+    );
   } else if (view.state === "rate") {
     title = k.invalidTitle;
     body = <p className="mt-3 text-text-muted">{c.form.errors.rate}</p>;

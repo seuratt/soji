@@ -706,7 +706,8 @@ function placesOf(seg: string): string[] {
   let country: string | null = null;
   let towns: string[] = [];
   // A list of towns in different countries ("London, Stockholm, New York, NY"), not one address ("Toledo, Ohio, United States").
-  const cityHits = found.filter((f) => f.m.type === "city").map((f) => (f.m as { countries: string[] }).countries);
+  // A street named after a town ("1715 Montreal Road") is not one of the towns (QA B round 13b).
+  const cityHits = found.filter((f) => f.m.type === "city" && !f.m.street).map((f) => (f.m as { countries: string[] }).countries);
   const listLike = cityHits.some((a, i) => cityHits.some((b, j) => j > i && !a.some((c) => b.includes(c))));
   /** Countries the towns of the current place can be in (shared names included). */
   let townCountries: string[] = [];
@@ -732,7 +733,14 @@ function placesOf(seg: string): string[] {
     const otherState = first?.type === "subname" && !first.shared && hasTown && !stateWithCountry && (!!country ? !first.countries.includes(country) : listLike && !first.countries.some((c) => townCountries.includes(c)));
     // "Dublin, Zurich": a state name that is also a town, in none of the countries the shared town before it can be in, is
     // the next place ("London, Ontario" stays one: London can be in Canada).
-    const townState = first?.type === "subname" && !first.shared && townCountries.length > 0 && !first.countries.some((c) => townCountries.includes(c)) && !!cityCountries(name)?.countries.some((c) => first.countries.includes(c));
+    // A written-out US state or Canadian province after a town of another country is that town's state, not a new place
+    // ("Gloucester, Ontario": the named province beats the English town name; QA B round 13b).
+    // When its own country follows ("Concord, Ontario, Canada"), or when it ends the place after towns outside the US and
+    // Canada; "Los Angeles - Ontario" is still the Californian town and "Bradford, Ontario, CA" keeps the older reading.
+    const usCaState = first?.type === "subname" && !first.countries.some((c) => c !== "US" && c !== "CA") && townCountries.length > 0 &&
+      ((nextFirst?.type === "region" && nextFirst.one && first.countries.includes(nextFirst.countries[0])) ||
+        (!nextFirst && !townCountries.some((c) => c === "US" || c === "CA")));
+    const townState = first?.type === "subname" && !first.shared && !usCaState && townCountries.length > 0 && !first.countries.some((c) => townCountries.includes(c)) && !!cityCountries(name)?.countries.some((c) => first.countries.includes(c));
     // "London, Stockholm": a town that cannot be in any country the shared town before it names starts a new place.
     const awayFromShared = startsTown && first?.type === "city" && townCountries.length > 0 && !first.countries.some((c) => townCountries.includes(c));
     // "Cape Town, in Singapore, Wellington", "Dublin, Poland OR Romania": a country none of the towns is in, in a list that

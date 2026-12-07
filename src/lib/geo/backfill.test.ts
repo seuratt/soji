@@ -421,13 +421,13 @@ describe("QA B round 13", () => {
     expect(parseLocation('["KR","JP","XX","US"]').countries).toEqual(["KR", "JP", "US"]);
     expect(parseLocation('["XX"]').countries).toEqual([]);
     // Stored country not in the array: the array wins, page and backfill.
-    expect(geo('["MD"]', "US")).toMatchObject({ country: "MD", codes: ["MD"] });
-    expect(planGeoFix(row("r13", '["MD"]', "US", ["US"]))?.to.countries).toEqual(["MD"]);
+    expect(geo('["NZ"]', "US")).toMatchObject({ country: "NZ", codes: ["NZ"] });
+    expect(planGeoFix(row("r13", '["NZ"]', "US", ["US"]))?.to.countries).toEqual(["NZ"]);
     expect(geo('["IT"]', "BE").country).toBe("IT");
     expect(planGeoFix(row("r13", '["HR","HU","CH","PL","GB"]', "US", ["US"]))?.to.countries).toEqual(["HR", "HU", "CH", "PL", "GB"]);
     // Stored country listed in the array: it stays primary and the row is not changed.
-    expect(geo('["MO","US"]', "US")).toMatchObject({ country: "US", codes: ["US", "MO"] });
-    expect(planGeoFix(row("r13", '["MO","US"]', "US", ["US", "MO"]))).toBeNull();
+    expect(geo('["VU","US"]', "US")).toMatchObject({ country: "US", codes: ["US", "VU"] });
+    expect(planGeoFix(row("r13", '["VU","US"]', "US", ["US", "VU"]))).toBeNull();
   });
   it("<Argentine province>, AR is Argentina even over stored US; plain , AR stays Arkansas", () => {
     for (const l of ["La Rioja, AR", "Santa Fe, AR", "Mendoza, AR"]) {
@@ -453,5 +453,32 @@ describe("QA B round 13", () => {
     expect(parseLocation("CA | ON | Toronto - 380 Wellington Street West").countries).toEqual(["CA"]);
     expect(parseLocation("Bruxelles Avenue Marnix (ING)").countries).toEqual(["BE"]);
     expect(parseLocation("HKGN 348 Kwun Tong Road").countries).toEqual(["HK"]);
+  });
+});
+
+describe("QA B round 13b", () => {
+  const geo = (location: string, country: string, countries: string[] = [country]) =>
+    worldJobGeo({ location, country, countries: JSON.stringify(countries), workMode: "onsite" });
+  it("with stored US, an array code that is also a US state stays US", () => {
+    for (const l of ['["MD"]', '["MN"]', '["MS"]', '["NC"]', '["PA"]', '["MO","US"]', '["VA","US"]']) {
+      expect(geo(l, "US").country, l).toBe("US");
+      expect(planGeoFix(row("r13b", l, "US", ["US"])), l).toBeNull();
+    }
+    // A foreign code next to the state keeps its country; US leads.
+    expect(geo('["AM","CO"]', "US").codes).toEqual(["US", "AM"]);
+    // Not stored US: the literal rule.
+    expect(geo('["MD"]', "BE").country).toBe("MD");
+    expect(planGeoFix(row("r13b", '["MD"]', "", []))?.to.countries).toEqual(["MD"]);
+  });
+  it("a named Canadian province or US state beats an English homonym town", () => {
+    for (const l of ["LTC - Laurier - 1715 Montreal Road, Gloucester, Ontario", "Gloucester, Ontario", "North York, Ontario",
+      "Concord, Ontario, Canada", "Bristol, Ontario, Canada"]) {
+      expect(parseLocation(l).countries, l).toEqual(["CA"]);
+      expect(geo(l, "CA").country, l).toBe("CA");
+    }
+    expect(parseLocation("Paris, Texas").countries).toEqual(["US"]);
+    // Ontario after a US town is still the Californian town; another state's town stays a list.
+    expect(parseLocation("CA - Los Angeles - Ontario").primary).toBe("US");
+    expect(parseLocation("Dublin, Zurich").countries).toEqual(["IE", "CH"]);
   });
 });

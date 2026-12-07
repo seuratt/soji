@@ -41,6 +41,8 @@ export const REGIONS: Record<string, string[]> = {
   "central and eastern europe": codes("BG CZ HU PL RO SK UA BY MD RS HR SI EE LV LT AT"), cee: codes("BG CZ HU PL RO SK UA BY MD RS HR SI EE LV LT AT"),
   "european economic area": EEA, "british isles": codes("GB IE"), "central america": codes("BZ CR SV GT HN NI PA"),
   uk: ["GB"], "united kingdom": ["GB"], "great britain": ["GB"], britain: ["GB"], england: ["GB"], scotland: ["GB"], wales: ["GB"],
+  // The former Netherlands Antilles are Curaçao, Sint Maarten and the Caribbean Netherlands, not the Netherlands (QA B round 13c).
+  "netherlands antilles": codes("CW SX BQ"), "dutch antilles": codes("CW SX BQ"), "antillas neerlandesas": codes("CW SX BQ"),
   "northern ireland": ["GB"], us: ["US"], usa: ["US"], "united states": ["US"], "united states of america": ["US"],
 };
 
@@ -63,6 +65,9 @@ const COUNTRY_ALIASES: Record<string, string> = {
   // "Herzegowina" (German/older spelling; QA B round 6: "Bosanski brod, Bosnia and Herzegowina, Smederevo, Serbia").
   "sao tome": "ST", "sao tome and principe": "ST", "sao tome e principe": "ST",
   "bosnia and herzegowina": "BA", "bosnia herzegowina": "BA", "bosnien und herzegowina": "BA", "bosnien herzegowina": "BA", "bosnien herzegovina": "BA",
+  // Bonaire, Sint Eustatius and Saba are the Caribbean Netherlands (BQ), not the Netherlands (QA B round 13c).
+  bonaire: "BQ", kralendijk: "BQ", "sint eustatius": "BQ", "st eustatius": "BQ", "saint eustatius": "BQ", saba: "BQ",
+  "bonaire sint eustatius and saba": "BQ", "bonaire sint eustatius saba": "BQ", "bonaire saint eustatius and saba": "BQ",
   "nouvelle caledonie": "NC", ελλαδα: "GR", ελλάδα: "GR", "россия": "RU", "polska rzeczpospolita": "PL", "澳門": "MO", "polynesie francaise": "PF",
 };
 
@@ -874,6 +879,9 @@ export function underscoreForm(text: string): string {
   if (!text.includes("_")) return text;
   return text.replace(/(^|[;|]\s*)([A-Z]{2})_(?=[A-Z0-9])/g, "$1$2 - ").replace(/(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}])/gu, " ");
 }
+const ANTILLES_RE = /\b(?:netherlands|dutch)\s+antilles\b|\bantillas\s+neerlandesas\b/gi;
+const ANTILLES_PLACE_RE = /\b(?:bonaire|kralendijk|sint\s+eustatius|st\.?\s+eustatius|saint\s+eustatius|saba|cura[cç]ao|willemstad|sint\s+maarten|st\.?\s+maarten|philipsburg|BQ|CW|SX)\b/i;
+
 export function normalizeLine(text: string): string {
   let t = underscoreForm(text).replace(/\(\s*\)/g, " ");
   if ((t.match(/\(/g)?.length ?? 0) !== (t.match(/\)/g)?.length ?? 0)) t = t.replace(/\s*[()]\s*/g, "; ");
@@ -883,6 +891,8 @@ export function normalizeLine(text: string): string {
     .map((piece) => {
       const site = CA_SITE_RE.exec(piece);
       if (site) return `${site[1]}, ${site[2] === "PQ" ? "QC" : site[2]}, Canada${site[3]}`;
+      // "Kralendijk, Bonaire, Netherlands Antilles": the island names the country; the old federation adds none (QA B round 13c).
+      if (ANTILLES_RE.test(piece) && ANTILLES_PLACE_RE.test(piece)) piece = piece.replace(ANTILLES_RE, " ").replace(/\s*,\s*(?=,|$)/g, "");
       const tsi = TOWN_SUB_ISO_RE.exec(piece.trim());
       if (tsi && SUBDIVISION_CODES[tsi[3]]?.includes(tsi[2])) return `${tsi[1]}, ${tsi[2]}, ${dn.of(tsi[3]) ?? tsi[3]}`;
       return piece;

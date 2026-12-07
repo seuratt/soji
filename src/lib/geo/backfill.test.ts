@@ -482,3 +482,24 @@ describe("QA B round 13b", () => {
     expect(parseLocation("Dublin, Zurich").countries).toEqual(["IE", "CH"]);
   });
 });
+
+describe("QA B round 13c", () => {
+  const geo = (location: string, country: string, countries: string[] = [country]) =>
+    worldJobGeo({ location, country, countries: JSON.stringify(countries), workMode: "onsite" });
+  it("Bonaire, Sint Eustatius and Saba are BQ, not NL", () => {
+    for (const l of ["Kralendijk, Bonaire, Netherlands Antilles", "Kralendijk, Bonaire", "Bonaire", "Oranjestad, Sint Eustatius", "St. Eustatius",
+      "The Bottom, Saba", "Bonaire, Sint Eustatius and Saba", "Caribbean Netherlands"]) expect(parseLocation(l).countries, l).toEqual(["BQ"]);
+    expect(geo("Kralendijk, Bonaire, Netherlands Antilles", "NL").country).toBe("BQ");
+    expect(planGeoFix(row("r13c", "Kralendijk, Bonaire, Netherlands Antilles", "NL", ["NL"]))?.to.countries).toEqual(["BQ"]);
+    expect(planGeoFix(row("r13c", "Kralendijk, Bonaire, Netherlands Antilles", "BQ", ["BQ"]))).toBeNull();
+  });
+  it("Curaçao stays CW and Sint Maarten SX, also with Netherlands Antilles; the Netherlands stay NL", () => {
+    expect(parseLocation("Willemstad, Curaçao").countries).toEqual(["CW"]);
+    expect(parseLocation("Willemstad, Curaçao, Netherlands Antilles").countries).toEqual(["CW"]);
+    expect(parseLocation("Philipsburg, Sint Maarten").countries).toEqual(["SX"]);
+    expect(parseLocation("Philipsburg, Sint Maarten, Netherlands Antilles").countries).toEqual(["SX"]);
+    expect(parseLocation("Amsterdam, Netherlands").countries).toEqual(["NL"]);
+    expect(parseLocation("Netherlands Antilles").countries).not.toContain("NL");
+    expect(parseLocation('["BQ","CW"]').countries).toEqual(["BQ", "CW"]);
+  });
+});

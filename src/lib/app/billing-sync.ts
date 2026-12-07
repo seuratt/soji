@@ -199,6 +199,13 @@ export async function handleAppInvoice(inv: Stripe.Invoice, paid: boolean, sourc
   }
   // The subscription was just read from Stripe: it is the freshest state there is.
   await syncSubscription(sub, undefined, new Date());
+  // Invites (spec 2026-12-07), after the plan is synced: an invited friend's first paid invoice earns their inviter 1 month
+  // (decided in this transaction); kept months go onto paying subscriptions after the commit. Live only (app_invites + billing).
+  if (paid && acc && (!sub.metadata?.checkoutRef || acc.stripeSubId === sub.id || acc.checkoutRef === sub.metadata.checkoutRef)) {
+    const { inviteInvoicePaid } = await import("./invites/service");
+    const paidAt = inv.status_transitions?.paid_at ? new Date(inv.status_transitions.paid_at * 1000) : sourceAt;
+    await inviteInvoicePaid(acc.id, { id: inv.id, amountPaid: inv.amount_paid, paidAt }, stripe as unknown as import("./subscription-extensions").ExtStripe);
+  }
 }
 
 const invoiceEvent = (paid: boolean) => (paid ? "invoice.paid" : "invoice.payment_failed");

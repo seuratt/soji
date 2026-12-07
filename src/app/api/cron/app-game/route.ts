@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { cronSecretOk } from "@/lib/cron-auth";
 import { getAppSettings } from "@/lib/app/settings";
-import { computePeerStats, processReferrals, runLeagueWeek } from "@/lib/app/gamification/phase2-service";
+import { computePeerStats, runLeagueWeek } from "@/lib/app/gamification/phase2-service";
+import { processInvites } from "@/lib/app/invites/service";
 import { getAppStripe } from "@/lib/app/stripe-app";
 import { lisbonClock } from "@/lib/app/weekly/core";
 
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
  * - Leagues (only with the gamification switch not off): from Monday 12:00 UTC (every time zone's Sunday has ended),
  *   close earlier weeks' leagues (frozen standings, tiers move) and place this week's members. Idempotent and resumable.
  * - Anonymous comparison (only with `gamification_peers` on): Monday from 03:00 Lisbon, rebuild the k ≥ 20 snapshot.
- * - Invites (only with `gamification_invites` and billing on): daily at 04:00 Lisbon, decide pending and deferred invites.
+ * - Invites (only with `app_invites` and billing on): daily at 04:00 Lisbon, deferred invites decided again, kept months
+ *   applied for inviters who now pay, voided months removed from renewals (spec ESPECIFICACAO_CONVITES_2026-12-07).
  * - Renewal-date extensions left PENDING > 1 h (billing on): daily at 04:00, re-driven or made VOID (APP-555).
  * ?task=league|peers|invites|extensions forces one step (tests, manual runs). No-op while the app is off.
  */
@@ -35,8 +37,10 @@ async function handle(req: Request) {
   };
   if (s.gamification !== "off" && (!task || task === "league")) await step("league", () => runLeagueWeek(now));
   if (s.gamificationPeers && (task === "peers" || (!task && weekday === 1 && hour >= 3))) await step("peers", () => computePeerStats(now));
-  // Invites (switch + billing): pending ones whose activity arrived, deferred ones whose running grant ended. Daily, 04:00.
-  if (s.gamificationInvites && s.billingEnabled && (task === "invites" || (!task && hour === 4))) await step("invites", () => processReferrals(now, { stripe: getAppStripe(), settings: s }));
+  // Invites (own switch + billing, independent of the game). Daily, 04:00.
+  if (s.appInvites && s.billingEnabled && (task === "invites" || (!task && hour === 4))) {
+    await step("invites", () => processInvites(now, { stripe: getAppStripe() as unknown as import("@/lib/app/subscription-extensions").ExtStripe | null, settings: s }));
+  }
   // APP-555 r3 · renewal-date extensions left PENDING > 1 h: re-driven or made VOID. Daily, 04:00 (billing on).
   if (s.billingEnabled && (task === "extensions" || (!task && hour === 4))) {
     await step("extensions", async () => {

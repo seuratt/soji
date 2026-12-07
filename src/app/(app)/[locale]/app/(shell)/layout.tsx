@@ -21,6 +21,7 @@ import { appSettingsCached, gameBar, gameView } from "@/lib/app/gamification/ser
 import { TOOL_FEATURE } from "@/components/app/v2/shell/palette-items";
 import { JOBS_COPY } from "@/lib/app/copy-jobs";
 import { BILLING_COPY } from "@/lib/app/copy-billing";
+import { invitesModeNow } from "@/lib/app/invites/service";
 
 /** Whole days left until `end` (request time; a server component renders once per request). */
 const daysUntil = (end: Date | null) => (end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86_400_000)) : null);
@@ -43,7 +44,7 @@ export default async function ShellLayout({ children, params }: { children: Reac
   const dismiss = { pt: "Fechar aviso", es: "Cerrar aviso", en: "Dismiss notice" }[appLocale(locale)];
   // One AppSetting read per request, shared with the game (APP-554).
   const settings = await appSettingsCached();
-  const hidden = [...((await academyVisible()) ? [] : ["academy"]), ...(settings.interviewEnabled ? [] : ["interview"]), ...(settings.plusEnabled || settings.packsEnabled ? [] : ["human-review"])];
+  const hidden = [...((await academyVisible()) ? [] : ["academy"]), ...(settings.interviewEnabled ? [] : ["interview"]), ...(settings.plusEnabled || settings.packsEnabled ? [] : ["human-review"]), ...((await invitesModeNow(settings)) === "off" ? ["invites"] : [])];
   const banner = incident && <IncidentBanner tone="info" dismissKey={incident.key} dismissLabel={dismiss}>{incident.message}</IncidentBanner>;
 
   // APP-511: the v2 shell (since APP-539 the only App UI).

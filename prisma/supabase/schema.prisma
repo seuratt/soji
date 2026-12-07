@@ -1643,8 +1643,10 @@ model ProReferralCode {
   account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }
 
-/// APP-554 phase 2 · an account created from someone's invite. `accountId` is the person who invited. Pro days are given
-/// when the new account completes its profile, within the monthly limit, never for the same person/IP/device.
+/// APP-554 phase 2 · an account created from someone's invite. `accountId` is the person who invited.
+/// Invites spec 2026-12-07: the inviter earns 1 free month when the invited account's first invoice is paid (invoice.paid),
+/// within the monthly limit, never for the same person/IP/device; a refund or dispute of that invoice within 14 days voids an
+/// unused month. Rows from before (7 Pro days on a complete profile) keep `days`.
 model ProReferral {
   id         String    @id @default(cuid())
   accountId  String
@@ -1659,8 +1661,18 @@ model ProReferral {
   rewardedAt DateTime? @db.Timestamptz(3)
   /// F2R2 · Stripe trial_end chosen on the first renewal push; every retry sends the same body and idempotency key.
   renewalTargetAt DateTime? @db.Timestamptz(3)
+  /// Invites 2026-12-07 · free months earned (1 per paying friend).
+  months          Int?
+  /// When the invited account's first paid invoice was paid, and that invoice's id (for refunds and disputes).
+  paidAt          DateTime? @db.Timestamptz(3)
+  invoiceRef      String?   @db.VarChar(191)
+  /// When the month went onto the inviter's subscription (extension ledger). Null on a rewarded row = kept for later.
+  appliedAt       DateTime? @db.Timestamptz(3)
+  /// When a refund or dispute of the friend's first invoice voided the month.
+  voidedAt        DateTime? @db.Timestamptz(3)
 
   @@index([accountId, createdAt])
+  @@index([invoiceRef])
 
   account AcademyLearner @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }

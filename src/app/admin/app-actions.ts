@@ -24,7 +24,7 @@ export async function saveAppSettings(fd: FormData) {
     job_prep_enabled: "jobPrepEnabled",
     gamification_chest_reward: "gamificationChestReward",
     gamification_peers: "gamificationPeers",
-    gamification_invites: "gamificationInvites",
+    app_invites: "appInvites",
   } satisfies Partial<Record<AppSettingKey, string>>;
   await prisma.$transaction(async (tx) => {
     for (const [key, field] of Object.entries(switches)) {

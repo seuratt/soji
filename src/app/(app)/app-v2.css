@@ -3568,6 +3568,18 @@ html:has(> body.soji-app[data-ui="v2"]:is([data-app-w="narrow"], [data-app-w="co
 .soji-app[data-ui="v2"] .v2-summary { display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-radius: var(--v2-r-lg); background: var(--v2-brand-soft); }
 .soji-app[data-ui="v2"] .v2-summary-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .soji-app[data-ui="v2"] .v2-summary-icon { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -2px; color: var(--v2-brand-text); }
+/* Invites (spec 2026-12-07): share row, rules list, Hoje card. */
+.soji-app[data-ui="v2"] .v2-invite-share { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; }
+.soji-app[data-ui="v2"] .v2-share-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.soji-app[data-ui="v2"] .v2-share-row .v2-btn svg { width: 16px; height: 16px; }
+.soji-app[data-ui="v2"] .v2-invite-rules { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.soji-app[data-ui="v2"] .v2-invite-rules li { display: flex; align-items: flex-start; gap: 10px; }
+.soji-app[data-ui="v2"] .v2-invite-rules svg { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-invite-card { display: flex; align-items: flex-start; gap: 14px; margin-top: 28px; padding: 14px 4px 14px 16px; border-radius: var(--v2-r-lg); background: var(--v2-brand-soft); }
+.soji-app[data-ui="v2"] .v2-invite-card-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--v2-r-md); background: var(--v2-surface); color: var(--v2-brand-text); }
+.soji-app[data-ui="v2"] .v2-invite-card-icon svg { width: 18px; height: 18px; }
+.soji-app[data-ui="v2"] .v2-invite-card-text { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.soji-app[data-ui="v2"] .v2-invite-card-close { flex: none; min-width: 44px; min-height: 44px; }
 /* APP-557/558 · AI UI: change list (accept/decline), gap cards, cost confirmation, create-CV steps. */
 .soji-app[data-ui="v2"] .v2-ai-change { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--v2-border); border-radius: var(--v2-r-md); background: var(--v2-surface); }
 .soji-app[data-ui="v2"] .v2-ai-change[data-declined] { background: var(--v2-surface-2); }

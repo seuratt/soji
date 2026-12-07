@@ -16,7 +16,6 @@ export type Game2Copy = {
   peers: { title: string; line: string; interview: string; rare: string; base: Pair; note: string };
   summary: { title: string; done: string; met: string; notMet: string; paused: string; days: Pair; next: Record<WeekSummary["next"], string>; cta: string };
   email: { title: string; done: string; days: Pair; met: string; notMet: string; paused: string; next: Record<WeekSummary["next"], string> };
-  invite: { title: string; intro: string; create: string; copy: string; copied: string; label: string; stats: string; rules: string; off: string; error: string; subscriber: string; billingOff: string };
 };
 
 const PT: Game2Copy = {
@@ -69,20 +68,6 @@ const PT: Game2Copy = {
     notMet: "Esta semana é uma nova oportunidade, sem pressão.",
     paused: "Estiveste em pausa na semana passada. Que bom ver-te de volta!",
     next: { keep: "Próximo passo: mantém a meta desta semana.", raise: "Próximo passo: que tal subir a meta em 1?", start: "Próximo passo: começa com 1 candidatura com CV." },
-  },
-  invite: {
-    title: "Convidar",
-    intro: "Por cada pessoa que crie conta com o teu link e comece a usar a App, ganhas 7 dias de Pro.",
-    create: "Criar o meu link",
-    copy: "Copiar link",
-    copied: "Link copiado.",
-    label: "O teu link de convite",
-    stats: "{pending} ainda a começar · {rewarded} com dias de Pro",
-    rules: "Conta quando a pessoa confirma o email, completa o perfil e usa a App em 3 dias nas primeiras 2 semanas. Até 3 convites com dias de Pro por mês; contas da mesma pessoa, rede ou dispositivo não contam.",
-    off: "Os convites ainda não estão disponíveis.",
-    error: "Não foi possível. Tenta outra vez.",
-    subscriber: "Tens uma subscrição ativa: os 7 dias são somados à tua próxima renovação.",
-    billingOff: "Os dias de Pro só são dados quando os pagamentos estiverem ligados.",
   },
 };
 
@@ -137,20 +122,6 @@ const EN: Game2Copy = {
     paused: "You were on a break last week. Good to see you back!",
     next: { keep: "Next step: keep this week's goal.", raise: "Next step: raise the goal by 1?", start: "Next step: start with 1 application with a CV." },
   },
-  invite: {
-    title: "Invite",
-    intro: "For each person who signs up with your link and starts using the App, you get 7 days of Pro.",
-    create: "Create my link",
-    copy: "Copy link",
-    copied: "Link copied.",
-    label: "Your invite link",
-    stats: "{pending} still getting started · {rewarded} with Pro days",
-    rules: "It counts when the person confirms their e-mail, completes their profile and uses the App on 3 days in their first 2 weeks. Up to 3 invites with Pro days per month; accounts from the same person, network or device don't count.",
-    off: "Invites aren't available yet.",
-    error: "Couldn't do that. Please try again.",
-    subscriber: "You have an active subscription: the 7 days are added to your next renewal.",
-    billingOff: "Pro days are only given once payments are on.",
-  },
 };
 
 const ES: Game2Copy = {
@@ -203,20 +174,6 @@ const ES: Game2Copy = {
     notMet: "Esta semana es una nueva oportunidad, sin presión.",
     paused: "Estuviste en pausa la semana pasada. ¡Qué bien verte de vuelta!",
     next: { keep: "Siguiente paso: mantén la meta de esta semana.", raise: "Siguiente paso: ¿subes la meta en 1?", start: "Siguiente paso: empieza con 1 candidatura con CV." },
-  },
-  invite: {
-    title: "Invitar",
-    intro: "Por cada persona que cree una cuenta con tu enlace y empiece a usar la App, ganas 7 días de Pro.",
-    create: "Crear mi enlace",
-    copy: "Copiar enlace",
-    copied: "Enlace copiado.",
-    label: "Tu enlace de invitación",
-    stats: "{pending} aún empezando · {rewarded} con días de Pro",
-    rules: "Cuenta cuando la persona confirma su e-mail, completa su perfil y usa la App 3 días en sus 2 primeras semanas. Hasta 3 invitaciones con días de Pro al mes; las cuentas de la misma persona, red o dispositivo no cuentan.",
-    off: "Las invitaciones todavía no están disponibles.",
-    error: "No se ha podido. Inténtalo de nuevo.",
-    subscriber: "Tienes una suscripción activa: los 7 días se suman a tu próxima renovación.",
-    billingOff: "Los días de Pro solo se dan cuando los pagos estén activados.",
   },
 };
 

@@ -1,0 +1,119 @@
+/**
+ * SOJI App invites (spec ESPECIFICACAO_CONVITES_2026-12-07, Pedro's poll 07/12). Pure rules, no database:
+ * - the inviter earns 1 free month when the invited friend's first invoice is paid (`invoice.paid`, amount > 0);
+ * - the friend gets nothing extra (no copy may promise anything to them);
+ * - at most 3 rewarded invites per calendar month (UTC) for one inviter; the same IP or device (hashes only) never counts;
+ * - a refund or a dispute of that first invoice within 14 days voids the month if it has not been used yet.
+ * Built on the APP-554 phase-2 backend (code, `soji_ref` cookie, ProReferralCode / ProReferral), which gave 7 Pro days
+ * on a complete profile; that path is gone.
+ */
+
+export const INVITE_MONTHS = 1;
+export const REFERRAL_MONTHLY_LIMIT = 3;
+/** A refund or dispute of the friend's first paid invoice up to this many days after it was paid voids an unused month. */
+export const INVITE_VOID_DAYS = 14;
+const DAY_MS = 86_400_000;
+
+/** PENDING (signed up, not paid) | DEFERRED (paid, over the monthly limit: decided again next month) | REWARDED | REJECTED. */
+export type ReferralStatus = "PENDING" | "DEFERRED" | "REWARDED" | "REJECTED";
+export type RejectReason = "same_person" | "refunded" | "disputed" | "deleted";
+
+export const isReferralCode = (v: unknown): v is string => typeof v === "string" && /^[A-Z2-9]{8}$/.test(v);
+
+/** First day (UTC) of the calendar month of `now`: the monthly limit counts rewards from here. */
+export const monthStart = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+
+/**
+ * Whether a friend's first payment earns the inviter a month:
+ * - never the same person: the friend's sign-up IP or device hash is one the inviter used (checked first, so a same-person
+ *   row never waits for a free slot);
+ * - at most 3 rewarded invites per calendar month; over it → wait (DEFERRED) and count in a month with room.
+ * The caller checks the switch (`app_invites` and billing on).
+ */
+export function paymentDecision(input: {
+  inviterSignals: { ip: string[]; device: string[] };
+  invitee: { ipHash: string | null; deviceHash: string | null };
+  rewardedThisMonth: number;
+}): { ok: true } | { ok: false; reason: "same_person" | "monthly_limit" } {
+  const { ip, device } = input.inviterSignals;
+  if ((input.invitee.ipHash && ip.includes(input.invitee.ipHash)) || (input.invitee.deviceHash && device.includes(input.invitee.deviceHash))) return { ok: false, reason: "same_person" };
+  if (input.rewardedThisMonth >= REFERRAL_MONTHLY_LIMIT) return { ok: false, reason: "monthly_limit" };
+  return { ok: true };
+}
+
+/** A paid invoice that qualifies a friend: really paid money (a 0 € invoice is not "paying"). */
+export const qualifyingInvoice = (inv: { amountPaid: number | null | undefined }) => (inv.amountPaid ?? 0) > 0;
+
+/**
+ * What a refund or dispute of a payment does to an invite (spec §1):
+ * - "none": not the friend's qualifying invoice, or the row is no longer counting (already rejected);
+ * - "late": more than 14 days after the qualifying payment → the month stays;
+ * - "used": the month is already running or over on the inviter's subscription → it stays (it cannot be taken back);
+ * - "void": the row stops counting; when the month was already put on the inviter's renewal (`appliedUnstarted`) the
+ *   ledger entry is removed too.
+ */
+export function voidDecision(i: {
+  status: string;
+  invoiceRef: string | null;
+  refundedInvoice: string | null;
+  paidAt: Date | null;
+  at: Date;
+  applied: boolean;
+  /** Only when applied: the month's segment on the inviter's subscription has started (or the period it follows has ended). */
+  started: boolean;
+}): "none" | "late" | "used" | "void" {
+  if (!i.invoiceRef || !i.refundedInvoice || i.invoiceRef !== i.refundedInvoice) return "none";
+  if (i.status !== "REWARDED" && i.status !== "DEFERRED") return "none";
+  if (!i.paidAt || i.at.getTime() - i.paidAt.getTime() > INVITE_VOID_DAYS * DAY_MS) return "late";
+  if (i.status === "REWARDED" && i.applied && i.started) return "used";
+  return "void";
+}
+
+/** What the inviter sees per invite (no name, no e-mail: only the state, the sign-up day and why it did not count). */
+export type InviteRowState =
+  | { state: "signed_up" }
+  | { state: "paid"; waiting: "monthly_limit" }
+  | { state: "rewarded"; applied: boolean; days: number | null }
+  | { state: "not_counted"; reason: RejectReason | "inactive" | "other" };
+
+export function inviteRowState(r: { status: string; reason: string | null; appliedAt: Date | null; paidAt: Date | null; months: number | null; days: number | null }): InviteRowState {
+  if (r.status === "REWARDED") return { state: "rewarded", applied: !!r.appliedAt || (r.months == null && r.days != null), days: r.months == null ? r.days : null };
+  if (r.status === "REJECTED") {
+    const reason = r.reason === "same_person" || r.reason === "refunded" || r.reason === "disputed" || r.reason === "deleted" || r.reason === "inactive" ? r.reason : "other";
+    return { state: "not_counted", reason };
+  }
+  // A DEFERRED row only means "paid, waiting for a month with room" when the payment is recorded (older rows: still waiting to pay).
+  if (r.status === "DEFERRED" && r.paidAt) return { state: "paid", waiting: "monthly_limit" };
+  return { state: "signed_up" };
+}
+
+/** Months earned by an inviter: rewarded rows of the new rule (1 month each); old 7-day rows are not months. */
+export function monthsSummary(rows: { status: string; months: number | null; appliedAt: Date | null }[]) {
+  const won = rows.filter((r) => r.status === "REWARDED" && r.months);
+  const earned = won.reduce((n, r) => n + (r.months ?? 0), 0);
+  const applied = won.filter((r) => r.appliedAt).reduce((n, r) => n + (r.months ?? 0), 0);
+  return { earned, applied, kept: earned - applied };
+}
+
+export function readSignals(v: unknown): { ip: string[]; device: string[] } {
+  const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const list = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string" && /^[a-f0-9]{64}$/.test(s)).slice(-10) : []);
+  return { ip: list(o.ip), device: list(o.device) };
+}
+export function withSignal(sig: { ip: string[]; device: string[] }, ip: string | null, device: string | null) {
+  const add = (l: string[], v: string | null) => (v && !l.includes(v) ? [...l, v].slice(-10) : l);
+  return { ip: add(sig.ip, ip), device: add(sig.device, device) };
+}
+
+/** The invite link (`/app/register?ref=CODE`; English has no locale prefix). */
+export const inviteUrl = (origin: string, locale: string, code: string) => `${origin}/${locale === "en" ? "" : `${locale}/`}app/register?ref=${code}`;
+
+/** Share links (only links: SOJI sends nothing). The text never promises anything to the friend. */
+export function shareLinks(url: string, text: string, subject: string) {
+  const e = encodeURIComponent;
+  return {
+    whatsapp: `https://wa.me/?text=${e(`${text} ${url}`)}`,
+    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${e(url)}`,
+    email: `mailto:?subject=${e(subject)}&body=${e(`${text}\n\n${url}`)}`,
+  };
+}

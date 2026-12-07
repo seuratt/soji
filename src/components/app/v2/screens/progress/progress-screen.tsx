@@ -20,14 +20,15 @@ import type { GameData } from "@/lib/app/gamification/service";
 import { coachLine, gameCopy, Missions, PauseControl, RejectionCard, WeekGoal } from "./game-parts";
 import { GameMilestone } from "./game-milestones";
 import { InviteSection, LeagueSection, PeerCard } from "./phase2-parts";
-import type { InviteView, LeagueView, PeerView } from "@/lib/app/gamification/phase2-service";
+import type { LeagueView, PeerView } from "@/lib/app/gamification/phase2-service";
+import type { InvitePageData } from "@/lib/app/invites/service";
 
 /**
  * Progresso (APP-554): the journey path (perfil → primeiras candidaturas → entrevista → oferta → primeiro pagamento),
  * the daily streak with freezes and its calendar, the weekly goal, today's missions, the level and the milestones, each
  * with a useful tip. A milestone reached now plays the existing Celebrate (decided by the server) and its path node pops.
  */
-export type ProgressPhase2 = { league: LeagueView; peers: PeerView; invite: InviteView | null; origin: string };
+export type ProgressPhase2 = { league: LeagueView; peers: PeerView; invite: InvitePageData | null; origin: string };
 
 export function ProgressScreen({ game, locale, links, phase2 }: { game: GameData; locale: string; links: { settings: string; applications: string; base: string }; phase2?: ProgressPhase2 }) {
   const c = gameCopy(locale);
@@ -148,7 +149,7 @@ export function ProgressScreen({ game, locale, links, phase2 }: { game: GameData
               ))}
             </List>
           </Section>
-          {phase2?.invite && <InviteSection invite={phase2.invite} locale={locale} origin={phase2.origin} />}
+          {phase2?.invite && <InviteSection invite={phase2.invite} locale={locale} href={`${links.base}/referrals`} />}
         </div>
       </div>
     </>

@@ -24,6 +24,7 @@ import { WeekAgenda } from "./week-agenda";
 import { ForYou } from "./for-you";
 import { AcademyRow } from "./academy-row";
 import { GameToday } from "./game-today";
+import { InviteCard } from "./invite-card";
 import { logFollowup, undoFollowup } from "@/app/actions/app-gamification";
 import type { GameData } from "@/lib/app/gamification/service";
 
@@ -73,6 +74,8 @@ export type TodayData = {
   game?: GameData | null;
   /** Links used by the game section. */
   gameLinks?: { progress: string; applications: string; base: string };
+  /** Invites (spec 2026-12-07): the closable card, only while invites are live and the person has not closed it. */
+  invite?: { href: string } | null;
 };
 
 const ICON: Record<TodayTaskKind, { icon: React.ReactNode; tone: "neutral" | "brand" | "warn" | "ok" }> = {
@@ -241,10 +244,11 @@ export function TodayScreen({ data, jobsCopy }: { data: TodayData; jobsCopy: (ty
       {data.forYou && <ForYou data={data.forYou} c={jobsCopy} locale={locale} />}
     </div>
   );
-  const aside = data.week || data.academy ? (
+  const aside = data.week || data.academy || data.invite ? (
     <>
       {data.week && <WeekAgenda week={data.week} />}
       {data.academy && <AcademyRow academy={data.academy} />}
+      {data.invite && <InviteCard locale={locale} href={data.invite.href} />}
     </>
   ) : null;
 

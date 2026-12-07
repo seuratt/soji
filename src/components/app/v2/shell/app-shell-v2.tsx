@@ -13,6 +13,7 @@ import {
   CalendarDays,
   ChevronsUpDown,
   CreditCard,
+  Gift,
   GraduationCap,
   Layers,
   LifeBuoy,
@@ -492,6 +493,10 @@ function AccountMenu({ c, base, user, hidden, signOut, planLabel, variant }: MeP
         })}
         {!hidden.includes("academy") && (
           <MenuItem icon={<GraduationCap />} onSelect={() => go("academy")}>{c.me.academy}</MenuItem>
+        )}
+        {/* Invites (spec 2026-12-07): only while `app_invites` is on (the layout hides it otherwise). */}
+        {!hidden.includes("invites") && (
+          <MenuItem icon={<Gift />} onSelect={() => go("referrals")}>{c.me.invites}</MenuItem>
         )}
         <MenuItem icon={<CreditCard />} onSelect={() => go("billing")}>{c.me.billing}</MenuItem>
         <MenuItem icon={<Settings />} onSelect={() => go("settings")}>{c.me.settings}</MenuItem>

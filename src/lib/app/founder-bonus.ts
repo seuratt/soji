@@ -255,14 +255,19 @@ export async function revokeFounderBonus(sub: Stripe.Subscription, stripe: Pick<
 
 type RefundStripe = Pick<Stripe, "invoicePayments" | "invoices" | "subscriptions">;
 
-/** The subscription a refunded payment belonged to (through its invoice), or null for any other payment. */
-export async function refundedSubscription(paymentIntent: string, stripe: RefundStripe): Promise<Stripe.Subscription | null> {
+/** The invoice and subscription a payment belonged to (both null for any other payment). */
+export async function paymentSubscription(paymentIntent: string, stripe: RefundStripe): Promise<{ invoiceId: string | null; sub: Stripe.Subscription | null }> {
   const payments = await stripe.invoicePayments.list({ payment: { type: "payment_intent", payment_intent: paymentIntent }, limit: 1 });
   const inv = payments.data[0]?.invoice;
   const invoice = typeof inv === "string" ? await stripe.invoices.retrieve(inv) : inv && !("deleted" in inv && inv.deleted) ? (inv as Stripe.Invoice) : null;
   const subRef = invoice?.parent?.subscription_details?.subscription;
-  if (!subRef) return null;
-  return typeof subRef === "string" ? await stripe.subscriptions.retrieve(subRef) : subRef;
+  if (!subRef) return { invoiceId: invoice?.id ?? null, sub: null };
+  return { invoiceId: invoice?.id ?? null, sub: typeof subRef === "string" ? await stripe.subscriptions.retrieve(subRef) : subRef };
+}
+
+/** The subscription a refunded payment belonged to (through its invoice), or null for any other payment. */
+export async function refundedSubscription(paymentIntent: string, stripe: RefundStripe): Promise<Stripe.Subscription | null> {
+  return (await paymentSubscription(paymentIntent, stripe)).sub;
 }
 
 /** charge.refunded for a SOJI Pro subscription payment: finds the subscription and takes the bonus back if still early. */
@@ -277,12 +282,29 @@ export async function revokeFounderBonusOnRefund(paymentIntent: string, stripe: 
  * inside recordPostgresStripeEvent (round 2, N-M4).
  */
 export async function appRefundWork(paymentIntent: string, stripe: RefundStripe, now = new Date()): Promise<(() => Promise<void>) | null> {
-  const sub = await refundedSubscription(paymentIntent, stripe);
+  const { invoiceId, sub } = await paymentSubscription(paymentIntent, stripe);
   const { isAppSubscription, syncSubscription } = await import("./billing-sync");
   if (!sub || !isAppSubscription(sub)) return null;
   return async () => {
     const changed = await revokeFounderBonus(sub, stripe, "refund", now);
     if (changed) await syncSubscription(changed);
+    // Invites (spec 2026-12-07): a refunded first invoice of an invited friend, within 14 days, voids an unused month.
+    const { inviteInvoiceReversed } = await import("./invites/service");
+    await inviteInvoiceReversed(invoiceId, "refunded", stripe as unknown as import("./subscription-extensions").ExtStripe, now);
+  };
+}
+
+/**
+ * `charge.dispute.created` for a SOJI Pro subscription payment (invites spec 2026-12-07): the work that voids an invited
+ * friend's unused month when the disputed payment is their first invoice and within 14 days, or null for any other payment.
+ */
+export async function appDisputeWork(paymentIntent: string, stripe: RefundStripe, now = new Date()): Promise<(() => Promise<void>) | null> {
+  const { invoiceId, sub } = await paymentSubscription(paymentIntent, stripe);
+  const { isAppSubscription } = await import("./billing-sync");
+  if (!sub || !isAppSubscription(sub)) return null;
+  return async () => {
+    const { inviteInvoiceReversed } = await import("./invites/service");
+    await inviteInvoiceReversed(invoiceId, "disputed", stripe as unknown as import("./subscription-extensions").ExtStripe, now);
   };
 }
 

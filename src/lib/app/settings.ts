@@ -10,8 +10,8 @@ export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
 /** New App identities: registration, social sign-up, trial, waitlist and invitations for people without App access. */
 export const APP_ADMISSIONS_KEY = "app_admissions_open";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "gamification_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "gamification_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "app_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "app_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -72,8 +72,11 @@ export type AppSettings = {
   gamificationChestReward: boolean;
   /** APP-554 phase 2 · anonymous comparison (k ≥ 20). Off by default: Pedro reviews the privacy text first. */
   gamificationPeers: boolean;
-  /** APP-554 phase 2 · Pro days for invites. Off by default; only works while billing is on. */
-  gamificationInvites: boolean;
+  /**
+   * Invites spec 2026-12-07 · `app_invites`: the inviter gets 1 free month when an invited friend pays. Off by default and
+   * independent of the gamification. The page shows with this on; links, attribution and rewards also need billing on.
+   */
+  appInvites: boolean;
   /** APP-559 · e-mail the owner the first time the AI spend of one Lisbon day passes this many euros (0 = never). */
   aiDailyAlertEur: number;
   /**
@@ -151,7 +154,7 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     gamificationPreview: parseUiV2Preview(get("gamification_preview")),
     gamificationChestReward: get("gamification_chest_reward") === "true",
     gamificationPeers: get("gamification_peers") === "true",
-    gamificationInvites: get("gamification_invites") === "true",
+    appInvites: get("app_invites") === "true",
     aiDailyAlertEur: parseEuros(get("ai_daily_alert_eur"), DEFAULT_AI_DAILY_ALERT_EUR),
     aiMonthlyCapEur: parseEuros(get("ai_monthly_cap_eur"), DEFAULT_AI_MONTHLY_CAP_EUR),
     aiExecutor: parseAiExecutor(get("ai_executor")),

@@ -75,7 +75,7 @@ export async function POST(req: Request) {
             // APP-555 (D4): a refund inside the paid first month takes the founder free month back.
             else if (!s0) {
               const { appRefundWork } = await import("@/lib/app/founder-bonus");
-              const work = await appRefundWork(pi, stripe);
+              const work = await appRefundWork(pi, stripe, new Date(event.created * 1000));
               if (work) await work();
             }
           }
@@ -87,6 +87,12 @@ export async function POST(req: Request) {
         const pi = typeof d.payment_intent === "string" ? d.payment_intent : d.payment_intent?.id;
         const row = pi ? await prisma.cvReview.findFirst({ where: { stripePaymentIntent: pi }, select: { id: true } }) : null;
         if (row) await prisma.cvEvent.create({ data: { cvId: row.id, to: "DISPUTE", note: "dispute opened in Stripe" } });
+        // Invites (spec 2026-12-07): a disputed SOJI Pro first invoice of an invited friend voids an unused month.
+        else if (pi) {
+          const { appDisputeWork } = await import("@/lib/app/founder-bonus");
+          const work = await appDisputeWork(pi, stripe, new Date(event.created * 1000));
+          if (work) await work();
+        }
         break;
       }
       // SOJI Pro subscription (APP-041): the subscription itself is the source of truth for the plan.
@@ -146,11 +152,24 @@ export async function POST(req: Request) {
           // APP-555 (D4, round 2): a refunded SOJI Pro subscription payment, same work as the MySQL path, in the App transaction.
           if (!purchase) {
             const { appRefundWork } = await import("@/lib/app/founder-bonus");
-            const work = await appRefundWork(pi, stripe);
+            const work = await appRefundWork(pi, stripe, new Date(event.created * 1000));
             if (work) {
               const result = await recordPostgresStripeEvent(event, work);
               return NextResponse.json(result === "duplicate" ? { ok: true, duplicate: true } : { ok: true });
             }
+          }
+        }
+      }
+      // Invites (spec 2026-12-07): a dispute of a SOJI Pro subscription payment, in the App transaction (same work as MySQL).
+      if (event.type === "charge.dispute.created") {
+        const dispute = object as Stripe.Dispute;
+        const pi = typeof dispute.payment_intent === "string" ? dispute.payment_intent : dispute.payment_intent?.id;
+        if (pi && !(await prisma.cvReview.findFirst({ where: { stripePaymentIntent: pi }, select: { id: true } }))) {
+          const { appDisputeWork } = await import("@/lib/app/founder-bonus");
+          const work = await appDisputeWork(pi, stripe, new Date(event.created * 1000));
+          if (work) {
+            const result = await recordPostgresStripeEvent(event, work);
+            return NextResponse.json(result === "duplicate" ? { ok: true, duplicate: true } : { ok: true });
           }
         }
       }

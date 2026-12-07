@@ -39,7 +39,7 @@ describe("charge.refunded for a SOJI Pro subscription", () => {
   it("PostgreSQL: the founder-bonus work runs inside recordPostgresStripeEvent", async () => {
     h.postgres = true;
     expect((await call()).status).toBe(200);
-    expect(h.appRefundWork).toHaveBeenCalledWith("pi_1", expect.anything());
+    expect(h.appRefundWork).toHaveBeenCalledWith("pi_1", expect.anything(), new Date(1000));
     expect(h.record).toHaveBeenCalledWith(event, h.work);
     expect(h.work).toHaveBeenCalledTimes(1);
     expect(h.stripeEvent).not.toHaveBeenCalled();

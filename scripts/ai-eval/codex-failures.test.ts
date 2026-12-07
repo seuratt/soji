@@ -132,3 +132,49 @@ describe("AI ↔ artificial intelligence (owner decision 07/12): one term, nothi
     expect(unknownNames("I have artificial intelligence experience.", "Translator. Trados and memoQ.")).toEqual(["artificial intelligence"]);
   });
 });
+
+describe("QA 530554e · repros that must stay rejected", () => {
+  const flaggedIn = (answer: string, source: string) => unknownNames(answer, source).map((x) => x.toLowerCase());
+  describe("1 · singular/plural only for an all-caps acronym with the same acronym + s in the source", () => {
+    const source = "Join our team in a dynamic environment. Our product reacts fast…\nCustomer care at Loja Azul.";
+    for (const tool of ["Teams", "Dynamics", "React"]) {
+      it(`${tool} (source: team / dynamic / reacts)`, () => expect(flaggedIn(`In my work I used ${tool} every day.`, source)).toContain(tool.toLowerCase()));
+    }
+    const pairs: [string, string][] = [
+      ["Word", "I count words for clients."], ["Segment", "I sorted customer segments."], ["Node", "I mapped network nodes."],
+      ["Docker", "I managed the dockers at the port."], ["Spring", "I installed springs in mattresses."], ["Excel", "Excels at customer care."],
+      ["Greenhouse", "I worked in greenhouses."], ["Office", "I cleaned offices."], ["Airflow", "I checked airflows in buildings."],
+      ["Flask", "I washed lab flasks."], ["Pandas", "I fed the panda at the zoo."], ["Jenkins", "Reports for Mr Jenkin."], ["SASS", "I used SAS for reports."],
+    ];
+    for (const [tool, cv] of pairs) {
+      it(`${tool} (CV: "${cv}")`, () => expect(flaggedIn(`In my work I used ${tool} every day.`, cv)).toContain(tool.toLowerCase()));
+    }
+    it("still accepts API ↔ APIs and LLM ↔ LLMs", () => {
+      expect(unknownNames("I used an API and an LLM.", "Built REST APIs and evaluated LLMs.")).toEqual([]);
+    });
+  });
+  describe("2 · a possessive after a PT/ES skill noun: the next word is checked", () => {
+    const cv = "Assistente comercial. Atendimento a clientes e faturação.";
+    it.each([
+      ["No meu trabalho fiz a gestão das minhas campanhas de marketing.", "gestao campanhas"],
+      ["En mi trabajo hice el desarrollo de mis aplicaciones móviles.", "desarrollo aplicaciones"],
+      ["No trabalho fiz análise das minhas métricas de vendas.", "analise metricas"],
+      ["No trabalho fiz análise dos seus dados financeiros.", "analise dados"],
+    ])("%s", (answer, phrase) => expect(unknownNames(answer, cv)).toContain(phrase));
+    it("'vosso design' still passes", () => {
+      expect(unknownNames("Gostava de ajudar no vosso design.", "Designer de produto. Design de interfaces.")).toEqual([]);
+    });
+  });
+  describe("3 · 'IA' counts as AI only in a Portuguese/Spanish/French line", () => {
+    it.each(["Office · Des Moines, IA · Remote", "Member of the Internal Audit (IA) team."])("%s", (source) => {
+      expect(unknownNames("I have artificial intelligence experience.", source)).toEqual(["artificial intelligence"]);
+    });
+    it("'Edición de textos con IA' still supports it", () => {
+      expect(unknownNames("I have artificial intelligence experience.", "Edición de textos con IA.")).toEqual([]);
+    });
+  });
+  describe("4 · reset/reread are not past verbs", () => {
+    it("built reset automation", () => expect(unknownNames("I built reset automation for the team.", "Support agent. Password tickets.")).toContain("reset automation"));
+    it("rewrote queries still passes", () => expect(unknownNames("I rewrote queries.", "Rewriting slow queries.")).toEqual([]));
+  });
+});

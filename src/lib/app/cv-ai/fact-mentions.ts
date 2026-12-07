@@ -232,14 +232,23 @@ export function toolMentions(text: string): { token: string[]; phrase: string[] 
 
 /** True when the folded `phrase` is supported by the folded source text. */
 /**
- * Codex tuning (07/12, owner decision) · one exact term in four spellings: "AI" / "IA" (as a capitalised acronym only:
- * Portuguese "ia" is also a verb) and "artificial intelligence" / "inteligência artificial" / "inteligencia artificial".
+ * Codex tuning (07/12, owner decision; QA 530554e) · one exact term: "AI" (capitalised acronym), "artificial intelligence",
+ * "inteligência artificial" / "inteligencia artificial", and "IA" ONLY in a Portuguese/Spanish/French line (lowercase "ia"
+ * is a Portuguese verb; "Des Moines, IA" and "Internal Audit (IA)" are not AI).
  */
 const AI_PHRASES = new Set(["artificial intelligence", "inteligencia artificial"]);
-const AI_ACRONYM = /(?<![\p{L}\d])(?:AI|IA)(?![\p{L}\d])/u;
+const AI_ACRONYM = /(?<![\p{L}\d])AI(?![\p{L}\d])/u;
+const IA_ACRONYM = /(?<![\p{L}\d])IA(?![\p{L}\d])/u;
+/** Function words that only Portuguese, Spanish or French use (no "des", "la", "e", "y", "en": names and English carry them). */
+const ROMANCE_WORDS = new Set("de|da|do|das|dos|em|com|para|que|uma|por|con|del|los|las|el|una|les|une|avec|pour|et".split("|"));
+const romanceLine = (line: string) => new Set((foldText(line).match(/\p{L}+/gu) ?? []).filter((w) => ROMANCE_WORDS.has(w))).size >= 2;
+function aiInSource(idx: SourceIndex): boolean {
+  if (AI_ACRONYM.test(idx.raw) || [...AI_PHRASES].some((x) => idx.fsrc.includes(` ${x} `))) return true;
+  return idx.raw.split(/\n|(?<=[.!?;])\s+/).some((line) => IA_ACRONYM.test(line) && romanceLine(line));
+}
 function phraseSupported(phrase: string, idx: SourceIndex): boolean {
   if (idx.fsrc.includes(` ${phrase} `)) return true;
-  if (AI_PHRASES.has(phrase) && (AI_ACRONYM.test(idx.raw) || [...AI_PHRASES].some((x) => idx.fsrc.includes(` ${x} `)))) return true;
+  if (AI_PHRASES.has(phrase) && aiInSource(idx)) return true;
   if (escoSiblings(phrase).some((x) => idx.fsrc.includes(` ${x} `))) return true;
   // Every content word present (light stemming, or a shared beginning: "poda" ↔ "podo", "customer service" ↔ "served customers").
   const words = phrase.split(" ").filter((w) => w.length >= 3 && !FUNCTION_WORDS.has(w));
@@ -376,9 +385,10 @@ export function unsupportedTools(text: string, source: string, allow: string[] =
   const { token, phrase } = toolMentions(text);
   return [...token.filter((tk) => {
     const f = foldText(tk).trim();
-    // Codex tuning (07/12) · the same token in the plural or singular is the same tool ("API" ↔ "REST APIs"): only a
-    // trailing "s", and only for tokens of 3+ letters, so no other name can match.
-    const plural = f.length >= 3 && (idx.fsrc.includes(` ${f}s `) || (f.length >= 4 && f.endsWith("s") && idx.fsrc.includes(` ${f.slice(0, -1)} `)));
+    // Codex tuning (07/12; QA 530554e) · an all-caps acronym as written is supported by the same acronym + "s" in the same
+    // capitals in the source ("API" ↔ "REST APIs", "LLM" ↔ "LLMs"). Never ambiguous or dictionary tool words ("Teams",
+    // "Word", "Node", "SASS" ↔ "SAS"): those need the exact word.
+    const plural = /^[A-Z]{2,}$/.test(tk) && !AMBIGUOUS_TOOLS.has(f) && !new RegExp(KNOWN_TOOLS.source, "i").test(` ${f} `) && new RegExp(`(?<![\\p{L}\\d])${tk}s(?![\\p{L}\\d])`, "u").test(idx.raw);
     return !!f && !idx.fsrc.includes(` ${f} `) && !plural;
   }), ...phrase.filter((p) => !phraseSupported(p, idx))];
 }
@@ -581,6 +591,7 @@ export function capitalCandidates(text: string): string[] {
  */
 const SKILL_HEAD_EN = "management|analysis|analytics|pipeline|pipelines|testing|tests|engineering|development|design|onboarding|modelling|modeling|automation|reporting|forecasting|auditing|optimization|optimisation|strategy|operations|queries";
 const SKILL_HEAD_PT_ES = "gestao|analise|analises|analisis|desenvolvimento|desarrollo|testes|pruebas|automacao|automatizacion|concecao|otimizacao|optimizacion|estrategia|operacoes|operaciones";
+const PT_ES_POSSESSIVES = "meu|minha|meus|minhas|teu|tua|teus|tuas|seu|sua|seus|suas|nosso|nossa|nossos|nossas|vosso|vossa|vossos|vossas|mi|mis|tu|tus|su|sus|nuestro|nuestra|nuestros|nuestras|vuestro|vuestra|vuestros|vuestras";
 // Codex tuning (07/12) · PT/ES possessives describe nothing ("vosso design", "nuestro equipo"): never a skill's describing word.
 const DETERMINERS = new Set(
   ("the|a|an|my|our|their|your|his|her|its|o|a|os|as|um|uma|el|la|los|las|un|una|de|da|do|dos|das|del|and|e|y|of|for|in|with|this|that|" +
@@ -592,15 +603,19 @@ export function skillPhraseMentions(text: string): { phrase: string; modifiers: 
   const out: { phrase: string; modifiers: string[] }[] = [];
   // A describing word is a noun or adjective, never a verb in the past ("ran tests", "wrote reports", "built pipelines" → the
   // verb is not the skill; "built data pipelines" still has "data").
-  // Codex tuning (07/12) · with a "re" prefix too (rewrote, rebuilt, redid): still a verb, never the skill.
-  const PAST = /^(?:re)?(?:ran|led|wrote|built|did|made|ran|took|gave|got|saw|set|put|kept|held|brought|bought|taught|thought|found|sent|spent|left|met|won|read|began|drew|grew|knew|rode|drove|chose|spoke|broke|wore|ate|fed|fell|felt|fought|hid|hung|lost|meant|paid|said|sold|shot|shut|sat|slept|stood|struck|swam|swore|told|understood|woke)$/;
-  const contentWord = (w: string | undefined) => !!w && w.length >= 3 && !DETERMINERS.has(w) && !FUNCTION_WORDS.has(w) && !NEUTRAL_WORDS.has(w) && !PAST.test(w) && !/[a-z]{3,}ed$/.test(w);
+  const PAST = /^(?:ran|led|wrote|built|did|made|ran|took|gave|got|saw|set|put|kept|held|brought|bought|taught|thought|found|sent|spent|left|met|won|read|began|drew|grew|knew|rode|drove|chose|spoke|broke|wore|ate|fed|fell|felt|fought|hid|hung|lost|meant|paid|said|sold|shot|shut|sat|slept|stood|struck|swam|swore|told|understood|woke)$/;
+  // Codex tuning (07/12) · with a "re" prefix too (rewrote, rebuilt, redid): still a verb. Not "reset"/"reread" (QA 530554e):
+  // those are nouns and adjectives too ("reset automation").
+  const past = (w: string) => PAST.test(w) || (w.startsWith("re") && !/^re(?:set|read)$/.test(w) && PAST.test(w.slice(2)));
+  const contentWord = (w: string | undefined) => !!w && w.length >= 3 && !DETERMINERS.has(w) && !FUNCTION_WORDS.has(w) && !NEUTRAL_WORDS.has(w) && !past(w) && !/[a-z]{3,}ed$/.test(w);
   for (const m of f.matchAll(new RegExp(` ([a-z][a-z0-9+#-]*) (${SKILL_HEAD_EN})(?= ([a-z0-9]+)|\\s*$| )`, "g"))) {
     const [, mod, head, next] = m;
     if (/ing$/.test(head!) && next && !DETERMINERS.has(next) && !FUNCTION_WORDS.has(next)) continue;
     if (contentWord(mod)) out.push({ phrase: `${mod} ${head}`, modifiers: [mod!] });
   }
-  for (const m of f.matchAll(new RegExp(` (${SKILL_HEAD_PT_ES}) (?:(?:de|da|do|dos|das|del|de la|de los|de las) )?([a-z][a-z0-9+#-]*)`, "g"))) {
+  // QA 530554e · a possessive after the skill noun describes nothing: the word after it is the one to check ("gestão das
+  // minhas campanhas" → "gestao campanhas", "análise dos seus dados" → "analise dados").
+  for (const m of f.matchAll(new RegExp(` (${SKILL_HEAD_PT_ES}) (?:(?:de|da|do|dos|das|del|de la|de los|de las) )?(?:(?:${PT_ES_POSSESSIVES}) )?([a-z][a-z0-9+#-]*)`, "g"))) {
     if (contentWord(m[2])) out.push({ phrase: `${m[1]} ${m[2]}`, modifiers: [m[2]!] });
   }
   return out;

@@ -191,6 +191,20 @@ export async function warmWorldCounts(topCountries: string[]): Promise<number> {
 /** Open roles in the whole section, from the same 5-minute cache as the unfiltered list (so both show one number). */
 export const openWorldCount = () => countCached(worldWhere({ q: "" }));
 
+/**
+ * Open roles in the whole section, read only from the cached count (memory or its WorldCrawlState row, one primary-key lookup).
+ * Never counts: for pages outside the section (the /pro figures), where a cold cache must give null, not a table scan.
+ */
+export async function openWorldCountCached(): Promise<number | null> {
+  const key = countKey(worldWhere({ q: "" }));
+  const hit = counts.get(key);
+  if (hit) return hit.n;
+  const row = await wdb().worldCrawlState.findUnique({ where: { source: key }, select: { cursor: true, lastRunAt: true } }).catch(() => null);
+  if (!row?.lastRunAt) return null;
+  counts.set(key, { at: row.lastRunAt.getTime(), n: row.cursor });
+  return row.cursor;
+}
+
 export async function listWorldJobs(f: WorldFilters, page: number) {
   const words = f.q.trim() && worldOnVps() ? ftWords(f.q.trim().slice(0, 80)) : null;
   const ids = words ? await searchIds(words) : undefined;

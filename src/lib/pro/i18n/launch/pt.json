@@ -2,10 +2,10 @@
   "pill": "O SOJI Pro já abriu · 7 dias grátis, sem cartão",
   "signup": "Criar conta",
   "login": "Entrar",
-  "assure": "7 dias grátis, sem cartão · Cancelas quando quiseres",
+  "assure": "Semana grátis: 1 CV adaptado incluído, sem cartão · Cancelas quando quiseres",
   "founders": "Guardaste um lugar de fundador? Cria a conta com o mesmo email e subscreve até 3 dias depois de acabar a semana grátis para manteres o preço do teu grupo.",
   "pricingTitleSerif": "Subscreve quando te fizer falta.",
-  "pricingLead": "Cria uma conta grátis e experimenta tudo o que o Pro tem durante 7 dias, sem cartão. Depois, o SOJI Pro custa {month} por mês ou {year} por ano. Quem guardou um lugar de fundador mantém o preço do grupo se criar a conta com o mesmo email e subscrever até 3 dias depois do fim da semana grátis.",
+  "pricingLead": "Cria uma conta grátis. Semana grátis: 1 CV adaptado incluído, sem cartão. Depois, o SOJI Pro custa {month} por mês ou {year} por ano. Quem guardou um lugar de fundador mantém o preço do grupo se criar a conta com o mesmo email e subscrever até 3 dias depois do fim da semana grátis; o grupo 1 tem ainda o 2.º mês grátis (13 meses por 190 € no plano anual).",
   "badge": "7 dias grátis",
   "freeCta": "Criar conta grátis",
   "proCta": "Começar 7 dias grátis",
@@ -17,7 +17,7 @@
   },
   "faqFounders": {
     "q": "Guardei um lugar de fundador. O que faço?",
-    "a": "Cria a conta com o email que usaste na lista de fundadores. Quando acabarem os 7 dias grátis, tens mais 3 dias para subscrever ao preço do teu grupo; a partir daí, mantém-se enquanto a subscrição estiver ativa. Se esses 3 dias passarem, aplica-se o preço normal. Criaste a conta com outro email? Liga o email da lista na página Plano da App."
+    "a": "Cria a conta com o email que usaste na lista de fundadores. Quando acabarem os 7 dias grátis, tens mais 3 dias para subscrever ao preço do teu grupo; a partir daí, mantém-se enquanto a subscrição estiver ativa. Se esses 3 dias passarem, aplica-se o preço normal. Criaste a conta com outro email? Liga o email da lista na página Plano da App. Se és do grupo 1 (19 €), pagas o 1.º mês e o 2.º é grátis, automaticamente; no plano anual, os 190 € dão para 13 meses. Só para o grupo 1."
   },
   "finalTitle": "A tua próxima candidatura,",
   "finalTitleSerif": "preparada hoje.",

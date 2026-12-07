@@ -1,7 +1,7 @@
 {
  "meta": {
-  "title": "SOJI Pro: tracker delle candidature per lavori di IA",
-  "description": "CV e messaggio preparati per ogni offerta che scegli (10 a settimana) e, ogni settimana, le 10 offerte più adatte a te."
+  "title": "SOJI Pro: tutte le offerte e le candidature in un solo posto",
+  "description": "Offerte di IA, Tech & Startups e da tutto il mondo: da remoto, ibride, in sede e freelance. CV, breve messaggio e lettera facoltativa per ogni offerta che scegli."
  },
  "hero": {
   "pill": "{total} posti fondatore · {price}/mese per sempre",
@@ -9,7 +9,7 @@
   "pillFull": "Posti fondatore esauriti · lista di lancio aperta",
   "title": "Candidati a meno offerte,",
   "titleSerif": "e a quelle giuste.",
-  "sub": "Scegli un’offerta e SOJI prepara il tuo CV e un messaggio di presentazione per quell’offerta, solo con ciò che dice il tuo CV. Ogni settimana ricevi anche le 10 offerte più adatte a te, con ciò che ogni annuncio dice su chi può candidarsi.",
+  "sub": "Da remoto, addestramento di IA, ibrido, in sede o freelance: è tutto concentrato in un solo posto, dalle offerte di IA a Tech & Startups e alle aziende di tutto il mondo. Scegli un’offerta e SOJI prepara il tuo CV, un breve messaggio e, se vuoi, una lettera di presentazione, solo con ciò che dice il tuo CV.",
   "placeholder": "tu@email.com",
   "cta": "Prenota il mio posto",
   "consent": "Accetto di ricevere l’email di conferma e l’avviso di lancio.",
@@ -23,21 +23,21 @@
   "signInLink": "Accedi",
   "seatsFew": "{total} posti fondatore a {price}/mese per sempre",
   "group1Closed": "Gruppo 1 chiuso · i posti riservati fino al 30/11 restano validi",
-  "assure": "7 giorni gratis al lancio, senza carta · Disdici quando vuoi"
+  "assure": "Settimana gratis: 1 CV adattato incluso, senza carta · Disdici quando vuoi"
  },
  "why": {
   "eyebrow": "Cosa fai oggi",
   "title": "Un foglio di calcolo, ChatGPT",
-  "titleSerif": "e una scheda per piattaforma.",
-  "body": "Chi fa addestramento di IA, annotazione di dati e RLHF di solito organizza la ricerca così: un foglio per le candidature, ChatGPT per riscrivere il CV e le dashboard di Mercor, micro1, Outlier e delle altre per vedere cosa è arrivato. Funziona per le prime dieci candidature. Poi il foglio resta indietro, il CV torna generico e la tariffa oraria reale è un’ipotesi. SOJI pubblica e verifica già queste offerte ogni giorno. SOJI Pro è lo spazio di lavoro intorno a loro.",
+  "titleSerif": "e una scheda per ogni sito.",
+  "body": "Quasi tutti cercano lavoro così: una scheda per ogni sito (piattaforme di addestramento di IA, LinkedIn, pagine carriere delle aziende), un foglio per le candidature e ChatGPT per riscrivere il CV. Funziona per le prime dieci candidature. Poi il foglio resta indietro, il CV torna generico e, nel freelance e sulle piattaforme, la tariffa oraria reale è un’ipotesi. SOJI riunisce tutto: offerte di IA, Tech & Startups e offerte da tutto il mondo, da remoto, ibride, in sede e freelance. SOJI Pro è lo spazio di lavoro intorno a loro.",
   "stats": [
    {
     "value": "{jobs}",
-    "label": "offerte da remoto aperte su SOJI, verificate ogni giorno"
+    "label": "offerte aperte: IA, Tech & Startups e Worldwide"
    },
    {
     "value": "{companies}",
-    "label": "aziende e piattaforme che assumono"
+    "label": "aziende e piattaforme con offerte aperte"
    },
    {
     "value": "{recent}",
@@ -47,19 +47,19 @@
   "pains": [
    {
     "title": "“Dove mi sono candidato?”",
-    "body": "Fogli di calcolo e appunti saltano alla decima candidatura. I follow-up vengono dimenticati."
+    "body": "Una candidatura su LinkedIn, una sul sito dell’azienda, una su una piattaforma di IA. Alla decima il foglio di calcolo non torna più e i follow-up vengono dimenticati."
    },
    {
     "title": "“Perché non rispondono?”",
-    "body": "Un CV generico non supera la prima selezione. Adattarlo a mano per ogni offerta richiede ore."
+    "body": "Un CV generico non supera la prima selezione, in una startup, in una grande azienda o su una piattaforma. Adattarlo a mano per ogni offerta richiede ore."
    },
    {
     "title": "“Quanto guadagno, alla fine?”",
-    "body": "I pagamenti arrivano in dollari, a task o a ora, da più piattaforme. La vera tariffa oraria è un’ipotesi."
+    "body": "Nel freelance e sulle piattaforme i pagamenti arrivano in più valute, a task o a ora, da più clienti. La tariffa oraria reale è un’ipotesi."
    }
   ],
   "related": {
-   "lead": "Prima di scegliere una piattaforma:",
+   "lead": "Per il freelance e il lavoro sulle piattaforme:",
    "payIndex": "Quanto paga ogni piattaforma",
    "calculator": "Calcolatore di tariffa e tasse",
    "platforms": "Recensioni delle piattaforme"
@@ -71,14 +71,19 @@
    "pro": "SOJI Pro",
    "rows": [
     {
+     "label": "Trovare offerte",
+     "today": "Una scheda per ogni sito e piattaforma",
+     "pro": "IA, Tech & Startups e Worldwide in un’unica lista, ordinata in base al tuo profilo"
+    },
+    {
      "label": "Posso candidarmi dal mio paese?",
      "today": "Leggi ogni annuncio da solo",
-     "pro": "Consulta i requisiti geografici dell’annuncio. Anche per un’offerta mondiale, la registrazione e i pagamenti nel tuo paese potrebbero essere da confermare."
+     "pro": "La località indicata nell’annuncio compare su ogni offerta"
     },
     {
      "label": "Un CV per ogni offerta",
      "today": "Incolla, chiedi, poi controlla che nulla sia inventato",
-     "pro": "Preparati con l’IA per le offerte che scegli, solo con ciò che dice il tuo CV."
+     "pro": "CV, messaggio e lettera facoltativa preparati con l’IA per le offerte che scegli, solo con ciò che dice il tuo CV."
     },
     {
      "label": "Follow-up",
@@ -112,7 +117,7 @@
    "titleSerif": "per il tuo paese.",
    "body": "Consulta i requisiti geografici dell’annuncio. Anche per un’offerta mondiale, la registrazione e i pagamenti nel tuo paese potrebbero essere da confermare.",
    "points": [
-    "Requisiti geografici per il tuo paese.",
+    "Da remoto, ibrido o in sede, come scegli nel profilo",
     "Offerte ordinate per affinità con il tuo profilo",
     "Email giornaliera con le nuove offerte adatte a te"
    ]
@@ -126,11 +131,11 @@
     "Versioni del CV per ruolo e lingua, con revisione IA"
    ],
    "eyebrow": "Adattato, non inventato",
-   "title": "Il tuo CV e il tuo messaggio,",
+   "title": "Il tuo CV, il tuo messaggio e la lettera,",
    "titleSerif": "per ogni offerta che scegli.",
-   "body": "Scegli un’offerta e SOJI prepara il CV e il messaggio. Può riformulare e riordinare; non può cambiare aziende, ruoli o date, né aggiungere competenze che non hai. Rivedi tutto prima di candidarti.",
+   "body": "Scegli un’offerta e SOJI prepara il CV e un breve messaggio e, se vuoi, una lettera di presentazione completa. Tutto conta come 1 preparazione. Può riformulare e riordinare; non può cambiare aziende, ruoli o date, né aggiungere competenze che non hai. Rivedi tutto prima di candidarti.",
    "points": [
-    "CV e messaggio per fino a 10 offerte a settimana, a tua scelta.",
+    "CV, messaggio e lettera facoltativa per fino a 10 offerte a settimana, a tua scelta.",
     "Revisione IA del CV, versioni in 6 lingue",
     "Dati bloccati: aziende, ruoli, date, formazione"
    ]
@@ -146,7 +151,7 @@
    "eyebrow": "Soldi veri",
    "title": "Quanto guadagni davvero,",
    "titleSerif": "all’ora e per piattaforma.",
-   "body": "Registra ore e pagamenti di Outlier, Mercor, micro1 o di qualsiasi altra piattaforma, in qualsiasi valuta, e vedi gli euro reali all’ora su ognuna, per progetto e per mese.",
+   "body": "Per il freelance e il lavoro sulle piattaforme: registri ore e pagamenti di Outlier, Mercor, micro1 o di qualsiasi altra piattaforma, in qualsiasi valuta, e vedi gli euro reali all’ora su ciascuna, per progetto e per mese.",
    "points": [
     "Pannello piattaforme: fase, tariffa, giorno di pagamento e €/ora reale su ognuna",
     "Finanze per progetto e per mese, con obiettivi",
@@ -188,9 +193,9 @@
     "pro": true
    },
    {
-    "label": "CV e messaggio preparati per ogni offerta (10 a settimana)",
+    "label": "CV, messaggio e lettera facoltativa per ogni offerta",
     "free": false,
-    "pro": "Fino a 10 a settimana, per le offerte che scegli. Solo con ciò che dice il tuo CV."
+    "pro": "Fino a 10 a settimana (ogni offerta conta 1, con o senza lettera). Solo con ciò che dice il tuo CV."
    },
    {
     "label": "Versioni del CV, 5 modelli, 6 lingue",
@@ -247,7 +252,7 @@
    },
    {
     "title": "Non promette colloqui",
-    "body": "Un CV migliore e il momento giusto aumentano le probabilità. La decisione è della piattaforma."
+    "body": "Un CV migliore e il momento giusto aumentano le probabilità. La decisione è di chi assume."
    },
    {
     "title": "L’IA non inventa",
@@ -267,7 +272,7 @@
   "eyebrow": "Prezzo",
   "title": "Inizia gratis.",
   "titleSerif": "Tieni il prezzo fondatore.",
-  "lead": "Il gruppo 1 (tutti i posti riservati fino al 30 novembre) paga 19 € al mese per sempre, finché resta abbonato. Il gruppo 2, con 50 posti, paga 24 €. Dopo, il prezzo è 29 €.",
+  "lead": "Il gruppo 1 (tutti i posti riservati fino al 30 novembre) paga 19 € al mese per sempre, finché resta abbonato, e ha il 2° mese gratis: paghi il 1° mese e il 2° non viene addebitato, oppure 13 mesi a 190 € con il piano annuale. Il gruppo 2, con 50 posti, paga 24 €, senza il mese gratis. Dopo, il prezzo è 29 €.",
   "monthly": "Mensile",
   "yearly": "Annuale",
   "yearlyNote": "2 mesi gratis",
@@ -293,7 +298,7 @@
   "proPoints": [
    "Tutto ciò che c’è in Gratis",
    "Bacheca candidature con promemoria",
-   "CV e messaggio preparati con l’IA per le offerte che scegli · 10 utilizzi IA a settimana, condivisi con la revisione del CV",
+   "CV, messaggio e lettera facoltativa preparati con l’IA per le offerte che scegli · 10 utilizzi IA a settimana, condivisi con la revisione del CV",
    "Revisione IA del CV, dagli stessi 10 a settimana",
    "Gestione finanziaria e dei progetti",
    "Promemoria e calendario",
@@ -301,7 +306,7 @@
   ],
   "proCta": "Prenota il mio posto",
   "assure": [
-   "7 giorni gratis, senza carta",
+   "Settimana gratis: 1 CV adattato incluso, senza carta",
    "Disdici quando vuoi",
    "I tuoi dati sono tuoi",
    "Pagamento sicuro con Stripe"
@@ -316,6 +321,10 @@
   "titleSerif": "prenotare il posto.",
   "items": [
    {
+    "q": "Che offerte trovo su SOJI?",
+    "a": "Di ogni tipo: da remoto, di addestramento di IA, ibride, in sede e freelance, tutto concentrato in un solo posto. SOJI riunisce le offerte di IA, quelle di Tech & Startups e le offerte Worldwide, dalle piattaforme e dalle pagine carriere delle aziende. In SOJI Pro arrivano in un’unica lista, ordinata in base al tuo profilo."
+   },
+   {
     "q": "SOJI Pro serve a tenere traccia delle candidature?",
     "a": "Sì. Raccoglie tutte le candidature in una bacheca, su SOJI o su qualsiasi altro sito, con stati, cronologia e un promemoria per il follow-up 7 giorni dopo. Ogni settimana ricevi anche le 10 offerte più adatte a te."
    },
@@ -325,7 +334,7 @@
    },
    {
     "q": "Cosa significa “per sempre”?",
-    "a": "Chi ha riservato il posto fino al 30 novembre è nel gruppo 1 e paga 19 € al mese o 190 € all’anno finché l’abbonamento resta attivo. Se disdici e torni più tardi, paghi il prezzo di quel momento."
+    "a": "Chi ha riservato il posto fino al 30 novembre è nel gruppo 1 e paga 19 € al mese o 190 € all’anno finché l’abbonamento resta attivo. Bonus del gruppo 1: paghi il 1° mese e il 2° è gratis, in automatico; con il piano annuale, 190 € coprono 13 mesi. Per averlo, abbonati entro 3 giorni dalla fine della tua settimana gratuita. Disdire o chiedere un rimborso nel 1° mese lo annulla. Il bonus vale solo per il gruppo 1, non per il gruppo 2 né per il prezzo di 29 €. Se disdici e torni più tardi, paghi il prezzo di quel momento."
    },
    {
     "q": "Pago qualcosa per entrare nella lista?",
@@ -340,8 +349,8 @@
     "a": "Le offerte nuove trovate da SOJI restano {days} giorni solo su SOJI Pro; poi compaiono sul sito e nel piano gratuito. La maggior parte resta aperta più a lungo, ma alcune chiudono in fretta, quindi l’accesso anticipato può fare la differenza."
    },
    {
-    "q": "Cosa includono i 7 giorni gratis?",
-    "a": "Tutto ciò che c’è in Pro, tranne la revisione IA del CV e le versioni in altre lingue. Durante la prova puoi ricevere materiali verificati per una sola offerta. I tuoi dati restano salvati alla fine della prova."
+    "q": "Cosa include la settimana gratis?",
+    "a": "1 CV adattato incluso: il CV e il messaggio per 1 offerta, più la lettera se la vuoi. Tutto il resto di Pro è incluso, tranne la revisione IA del CV e le versioni in altre lingue. Non serve la carta. I tuoi dati restano salvati alla fine della prova."
    },
    {
     "q": "Cosa succede ai miei dati se disdico?",
@@ -349,11 +358,11 @@
    },
    {
     "q": "L’IA inventerà cose nel mio CV?",
-    "a": "No. La revisione lavora solo con ciò che è già nel tuo profilo e nel tuo CV. Datori di lavoro, ruoli, date, formazione e certificati non possono essere modificati dall’IA, e ogni modifica ti viene mostrata prima di salvarla."
+    "a": "No. Il CV, il messaggio e la lettera vengono preparati solo con ciò che è già nel tuo profilo e nel tuo CV. Datori di lavoro, ruoli, date, formazione e certificati non possono essere modificati dall’IA, e rivedi tutto prima di usarlo. Nella revisione del CV, ogni modifica ti viene mostrata prima di salvarla. Ogni offerta preparata conta come 1 dei tuoi 10 utilizzi IA a settimana, con o senza lettera; la revisione del CV usa gli stessi 10."
    },
    {
-    "q": "Ricevo le fatture?",
-    "a": "Sì. I pagamenti passano da Stripe e tutte le fatture sono nel portale di pagamento, dove puoi anche cambiare carta o disdire."
+    "q": "Ricevo una ricevuta dei pagamenti?",
+    "a": "Sì. I pagamenti passano da Stripe, che invia una ricevuta per ogni pagamento. È una ricevuta, non una fattura. Le ricevute sono nel portale di pagamento, dove puoi anche cambiare carta o disdire."
    }
   ]
  },
@@ -460,7 +469,7 @@
   "title": "Un annuncio vero,",
   "titleSerif": "un CV adattato.",
   "label": "Esempio illustrativo: la persona è inventata, l’annuncio è reale.",
-  "seen": "Annuncio rilevato da SOJI il {date}. Compenso e relativa fonte da confermare. Consulta i requisiti geografici dell’annuncio. Anche per un’offerta mondiale, la registrazione e i pagamenti nel tuo paese potrebbero essere da confermare.",
+  "seen": "Annuncio rilevato da SOJI il {date}. Compenso e relativa fonte da confermare.",
   "before": "CV di base",
   "after": "Adattato a questa offerta",
   "summary": "Profilo",
@@ -488,7 +497,7 @@
    },
    {
     "title": "Calendario e promemoria",
-    "body": "Colloqui, follow-up, fatture e scadenze fiscali, sincronizzati con Google o Apple."
+    "body": "Colloqui, follow-up, date di pagamento e scadenze fiscali, sincronizzati con Google o Apple."
    },
    {
     "title": "Calcolatore di tariffa e tasse",

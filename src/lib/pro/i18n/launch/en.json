@@ -2,10 +2,10 @@
   "pill": "SOJI Pro is open · 7 free days, no card",
   "signup": "Create an account",
   "login": "Sign in",
-  "assure": "7 free days, no card · Cancel anytime",
+  "assure": "Free week: 1 tailored CV included, no card · Cancel anytime",
   "founders": "Saved a founder seat? Sign up with the same e-mail and subscribe within 3 days of your free week ending to keep your group's price.",
   "pricingTitleSerif": "Subscribe when it helps.",
-  "pricingLead": "Create a free account and try everything in Pro for 7 days, no card. After that SOJI Pro costs {month} a month or {year} a year. Founders keep their group's price if they sign up with the same e-mail and subscribe within 3 days of the free week ending.",
+  "pricingLead": "Create a free account. Free week: 1 tailored CV included, no card. After that SOJI Pro costs {month} a month or {year} a year. Founders keep their group's price if they sign up with the same e-mail and subscribe within 3 days of the free week ending; group 1 also gets the 2nd month free (13 months for €190 on the yearly plan).",
   "badge": "7 free days",
   "freeCta": "Create a free account",
   "proCta": "Start 7 free days",
@@ -17,7 +17,7 @@
   },
   "faqFounders": {
     "q": "I saved a founder seat. What do I do?",
-    "a": "Create your account with the e-mail you used on the founder list. When your 7 free days end, you have 3 more days to subscribe at your group's price; after that it stays while your subscription is active. If those 3 days pass, the normal price applies. Signed up with another e-mail? Link the list e-mail on the Plan page in the App."
+    "a": "Create your account with the e-mail you used on the founder list. When your 7 free days end, you have 3 more days to subscribe at your group's price; after that it stays while your subscription is active. If those 3 days pass, the normal price applies. Signed up with another e-mail? Link the list e-mail on the Plan page in the App. If you are in group 1 (€19), you pay the 1st month and the 2nd is free, automatically; on the yearly plan, €190 covers 13 months. Group 1 only."
   },
   "finalTitle": "Your next application,",
   "finalTitleSerif": "prepared today.",

@@ -44,3 +44,36 @@ describe("early-access days", () => {
     expect(c.faq.items.length).toBe(PRO_COPY.en.faq.items.length - 1);
   });
 });
+
+const INVOICE = /fatura|invoice|factur|Rechnung|fattur|इनवॉइस/i;
+
+describe("page facts (Pedro 2026-12-07)", () => {
+  // Strings the /pro page shows (the confirm page's sample note and the e-mails are separate).
+  const page = (l: string) => {
+    const c = PRO_COPY[l];
+    return JSON.stringify({ ...c, sample: undefined, mail: undefined, confirm: undefined, cta: undefined, applyPopup: undefined, home: undefined, early: undefined });
+  };
+  for (const l of routing.locales) {
+    it(`${l}: never promises invoices (only the receipt answer says it is not one)`, () => {
+      const c = PRO_COPY[l];
+      const receipt = c.faq.items.at(-1)!.a;
+      expect(receipt).toMatch(INVOICE);
+      expect(page(l).replace(JSON.stringify(receipt).slice(1, -1), "")).not.toMatch(INVOICE);
+    });
+    it(`${l}: the location sentence appears once on the page`, () => {
+      const note = PRO_COPY[l].sample.note;
+      expect(page(l).split(note).length - 1).toBe(1);
+    });
+    it(`${l}: group 1 bonus in the price block and the "for life" answer`, () => {
+      const c = PRO_COPY[l];
+      for (const s of [c.pricing.lead, c.faq.items[3].a]) expect(s, l).toMatch(/13/);
+    });
+  }
+  it("pt: receipt, not invoice; cover letter and trial stated plainly", () => {
+    const c = PRO_COPY.pt;
+    expect(c.faq.items.at(-1)!.a).toContain("É um recibo, não uma fatura.");
+    expect(page("pt")).not.toMatch(/Recebo faturas|todas as faturas/);
+    expect(c.pillars[1].body).toContain("carta de apresentação");
+    expect(c.faq.items[7].a).toMatch(/^1 CV adaptado incluído/);
+  });
+});

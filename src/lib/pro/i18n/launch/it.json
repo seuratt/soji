@@ -2,10 +2,10 @@
   "pill": "SOJI Pro è aperto · 7 giorni gratis, senza carta",
   "signup": "Crea un account",
   "login": "Accedi",
-  "assure": "7 giorni gratis, senza carta · Disdici quando vuoi",
+  "assure": "Settimana gratis: 1 CV adattato incluso, senza carta · Disdici quando vuoi",
   "founders": "Hai prenotato un posto da fondatore? Registrati con la stessa email e abbonati entro 3 giorni dalla fine della settimana gratis per mantenere il prezzo del tuo gruppo.",
   "pricingTitleSerif": "Abbonati quando ti serve.",
-  "pricingLead": "Crea un account gratuito e prova tutto ciò che offre Pro per 7 giorni, senza carta. Dopo, SOJI Pro costa {month} al mese o {year} all'anno. Chi ha prenotato un posto da fondatore mantiene il prezzo del suo gruppo se si registra con la stessa email e si abbona entro 3 giorni dalla fine della settimana gratis.",
+  "pricingLead": "Crea un account gratuito. Settimana gratis: 1 CV adattato incluso, senza carta. Dopo, SOJI Pro costa {month} al mese o {year} all'anno. Chi ha prenotato un posto da fondatore mantiene il prezzo del suo gruppo se si registra con la stessa email e si abbona entro 3 giorni dalla fine della settimana gratis; il gruppo 1 ha anche il 2° mese gratis (13 mesi a 190 € con il piano annuale).",
   "badge": "7 giorni gratis",
   "freeCta": "Crea un account gratuito",
   "proCta": "Inizia i 7 giorni gratis",
@@ -17,7 +17,7 @@
   },
   "faqFounders": {
     "q": "Ho prenotato un posto da fondatore. Cosa faccio?",
-    "a": "Crea l'account con l'email che hai usato nella lista dei fondatori. Finiti i 7 giorni gratis, hai altri 3 giorni per abbonarti al prezzo del tuo gruppo; da lì resta finché l'abbonamento è attivo. Se passano quei 3 giorni, si applica il prezzo normale. Ti sei registrato con un'altra email? Collega l'email della lista nella pagina Plan dell'App."
+    "a": "Crea l'account con l'email che hai usato nella lista dei fondatori. Finiti i 7 giorni gratis, hai altri 3 giorni per abbonarti al prezzo del tuo gruppo; da lì resta finché l'abbonamento è attivo. Se passano quei 3 giorni, si applica il prezzo normale. Ti sei registrato con un'altra email? Collega l'email della lista nella pagina Plan dell'App. Se sei nel gruppo 1 (19 €), paghi il 1° mese e il 2° è gratis, in automatico; con il piano annuale, 190 € coprono 13 mesi. Solo per il gruppo 1."
   },
   "finalTitle": "La tua prossima candidatura,",
   "finalTitleSerif": "preparata oggi.",

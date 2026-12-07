@@ -1,7 +1,7 @@
 {
  "meta": {
-  "title": "SOJI Pro: Bewerbungen für KI-Training-Jobs im Blick",
-  "description": "Lebenslauf und Nachricht für jede Stelle, die du wählst (10 pro Woche), und jede Woche die 10 Stellen, die am besten zu dir passen."
+  "title": "SOJI Pro: alle Jobs und Bewerbungen an einem Ort",
+  "description": "KI-Jobs, Tech & Startups und Stellen weltweit: remote, hybrid, vor Ort und freiberuflich. Lebenslauf, kurze Nachricht und optionales Anschreiben für jede Stelle, die du wählst."
  },
  "hero": {
   "pill": "{total} Gründerplätze · {price}/Monat dauerhaft",
@@ -9,7 +9,7 @@
   "pillFull": "Gründerplätze vergeben · Launch-Liste offen",
   "title": "Bewerben Sie sich seltener,",
   "titleSerif": "und bei den richtigen Stellen.",
-  "sub": "Wähle eine Stelle, und SOJI bereitet deinen Lebenslauf und eine kurze Vorstellungsnachricht dafür vor – nur mit dem, was in deinem Lebenslauf steht. Jede Woche bekommst du außerdem die 10 Stellen, die am besten zu dir passen, mit dem, was jede Anzeige darüber sagt, wer sich bewerben kann.",
+  "sub": "Remote, KI-Training, hybrid, vor Ort oder freiberuflich: Alles ist an einem Ort gebündelt, von KI-Jobs über Tech & Startups bis zu Unternehmen weltweit. Wähle eine Stelle, und SOJI bereitet deinen Lebenslauf, eine kurze Nachricht und auf Wunsch ein Anschreiben vor – nur mit dem, was in deinem Lebenslauf steht.",
   "placeholder": "sie@email.com",
   "cta": "Platz sichern",
   "consent": "Ich möchte die Bestätigungs-E-Mail und die Launch-Benachrichtigung erhalten.",
@@ -23,43 +23,43 @@
   "signInLink": "Anmelden",
   "seatsFew": "{total} Gründerplätze für {price}/Monat dauerhaft",
   "group1Closed": "Gruppe 1 geschlossen · bis 30.11. reservierte Plätze bleiben gültig",
-  "assure": "7 Tage kostenlos zum Start, ohne Karte · Jederzeit kündbar"
+  "assure": "Kostenlose Testwoche: 1 angepasster Lebenslauf inklusive, ohne Karte · Jederzeit kündbar"
  },
  "why": {
   "eyebrow": "Was Sie heute tun",
   "title": "Eine Tabelle, ChatGPT",
-  "titleSerif": "und ein Tab pro Plattform.",
-  "body": "Wer KI-Training, Datenannotation oder RLHF-Arbeit macht, organisiert die Suche meist so: eine Tabelle für die Bewerbungen, ChatGPT für den Lebenslauf und die Dashboards von Mercor, micro1, Outlier und den anderen, um zu sehen, was eingegangen ist. Das funktioniert für die ersten zehn Bewerbungen. Dann hinkt die Tabelle hinterher, der Lebenslauf wird wieder generisch und der echte Stundenlohn ist geraten. SOJI listet und prüft diese Jobs schon jeden Tag. SOJI Pro ist der Arbeitsbereich drumherum.",
+  "titleSerif": "und ein Tab pro Jobseite.",
+  "body": "So suchen die meisten nach Arbeit: ein Tab pro Seite (KI-Training-Plattformen, LinkedIn, Karriereseiten von Unternehmen), eine Tabelle für die Bewerbungen und ChatGPT, um den Lebenslauf umzuschreiben. Bei den ersten zehn Bewerbungen klappt das. Dann hinkt die Tabelle hinterher, der Lebenslauf wird wieder generisch, und bei freiberuflicher Arbeit und auf Plattformen bleibt der echte Stundensatz eine Schätzung. SOJI bündelt alles: KI-Jobs, Tech & Startups und Stellen weltweit, remote, hybrid, vor Ort und freiberuflich. SOJI Pro ist der Arbeitsplatz drumherum.",
   "stats": [
    {
     "value": "{jobs}",
-    "label": "offene Remote-Jobs auf SOJI, täglich geprüft"
+    "label": "offene Stellen: KI, Tech & Startups und Worldwide"
    },
    {
     "value": "{companies}",
-    "label": "Firmen und Plattformen, die einstellen"
+    "label": "Unternehmen und Plattformen mit offenen Stellen"
    },
    {
     "value": "{recent}",
-    "label": "neue Jobs in den letzten 7 Tagen"
+    "label": "neue Stellen in den letzten 7 Tagen"
    }
   ],
   "pains": [
    {
     "title": "„Wo habe ich mich beworben?“",
-    "body": "Tabellen und Notizen brechen bei der zehnten Bewerbung zusammen. Nachfassen wird vergessen."
+    "body": "Eine Bewerbung auf LinkedIn, eine auf der Firmenseite, eine auf einer KI-Plattform. Bei der zehnten stimmt die Tabelle nicht mehr, und das Nachfassen wird vergessen."
    },
    {
     "title": "„Warum antwortet niemand?“",
-    "body": "Ein allgemeiner Lebenslauf kommt nicht durch die erste Auswahl. Ihn für jede Stelle von Hand anzupassen dauert Stunden."
+    "body": "Ein generischer Lebenslauf kommt nicht durch die erste Sichtung, ob beim Startup, im Konzern oder auf einer Plattform. Ihn für jede Stelle von Hand anzupassen, dauert Stunden."
    },
    {
     "title": "„Was verdiene ich eigentlich?“",
-    "body": "Zahlungen kommen in Dollar, pro Aufgabe oder pro Stunde, von mehreren Plattformen. Der echte Stundensatz ist geraten."
+    "body": "Bei freiberuflicher Arbeit und auf Plattformen kommen Zahlungen in mehreren Währungen, pro Aufgabe oder pro Stunde, von mehreren Auftraggebern. Der echte Stundensatz ist eine Schätzung."
    }
   ],
   "related": {
-   "lead": "Bevor Sie eine Plattform wählen:",
+   "lead": "Für Freelance- und Plattformarbeit:",
    "payIndex": "Was jede Plattform zahlt",
    "calculator": "Stundensatz- und Steuerrechner",
    "platforms": "Plattform-Bewertungen"
@@ -71,18 +71,23 @@
    "pro": "SOJI Pro",
    "rows": [
     {
+     "label": "Stellen finden",
+     "today": "Ein Tab pro Seite und Plattform",
+     "pro": "KI, Tech & Startups und Worldwide in einer Liste, sortiert nach deinem Profil"
+    },
+    {
      "label": "Kann ich mich aus meinem Land bewerben?",
      "today": "Jede Anzeige selbst lesen",
-     "pro": "Prüfen Sie die Standortvorgaben der Anzeige. Auch bei weltweiten Angeboten können die Registrierung und die Auszahlung in Ihrem Land noch ungeklärt sein."
+     "pro": "Der in der Anzeige genannte Standort steht bei jeder Stelle"
     },
     {
      "label": "Ein Lebenslauf pro Stelle",
      "today": "Einfügen, prompten, dann prüfen, dass nichts erfunden wurde",
-     "pro": "Mit KI für die Stellen vorbereitet, die du wählst – nur mit dem, was in deinem Lebenslauf steht."
+     "pro": "Lebenslauf, Nachricht und optionales Anschreiben, mit KI für die Stellen vorbereitet, die du wählst – nur mit dem, was in deinem Lebenslauf steht."
     },
     {
      "label": "Nachfassen",
-     "today": "Wenn Sie daran denken",
+     "today": "Wenn du daran denkst",
      "pro": "Erinnerung 7 Tage nach der Bewerbung"
     },
     {
@@ -112,7 +117,7 @@
    "titleSerif": "für Ihr Land.",
    "body": "Prüfen Sie die Standortvorgaben der Anzeige. Auch bei weltweiten Angeboten können die Registrierung und die Auszahlung in Ihrem Land noch ungeklärt sein.",
    "points": [
-    "Standortvorgaben für Ihr Land.",
+    "Remote, hybrid oder vor Ort, wie du es im Profil wählst",
     "Jobs nach Passung zu Ihrem Profil sortiert",
     "Tägliche E-Mail mit neuen passenden Jobs"
    ]
@@ -126,11 +131,11 @@
     "Lebenslauf-Versionen nach Rolle und Sprache, mit KI-Prüfung"
    ],
    "eyebrow": "Angepasst, nicht erfunden",
-   "title": "Ihr Lebenslauf und Anschreiben,",
+   "title": "Dein Lebenslauf, deine Nachricht und das Anschreiben,",
    "titleSerif": "für jede Stelle, die du wählst.",
-   "body": "Wähle eine Stelle, und SOJI bereitet Lebenslauf und Nachricht vor. Es darf umformulieren und umsortieren; es darf keine Arbeitgeber, Jobtitel oder Daten ändern und keine Fähigkeiten hinzufügen, die du nicht hast. Du prüfst alles, bevor du dich bewirbst.",
+   "body": "Wähle eine Stelle, und SOJI bereitet den Lebenslauf und eine kurze Nachricht vor, auf Wunsch auch ein vollständiges Anschreiben. Alles zusammen zählt als 1 Vorbereitung. Es darf umformulieren und umsortieren; es darf keine Arbeitgeber, Jobtitel oder Daten ändern und keine Fähigkeiten hinzufügen, die du nicht hast. Du prüfst alles, bevor du dich bewirbst.",
    "points": [
-    "Lebenslauf und Nachricht für bis zu 10 Stellen pro Woche, nach deiner Wahl.",
+    "Lebenslauf, Nachricht und optionales Anschreiben für bis zu 10 Stellen pro Woche, nach deiner Wahl.",
     "KI-Prüfung des Lebenslaufs, Versionen in 6 Sprachen",
     "Gesperrte Fakten: Arbeitgeber, Titel, Daten, Ausbildung"
    ]
@@ -146,7 +151,7 @@
    "eyebrow": "Echtes Geld",
    "title": "Was Sie wirklich verdienen,",
    "titleSerif": "pro Stunde und Plattform.",
-   "body": "Erfassen Sie Stunden und Zahlungen von Outlier, Mercor, micro1 oder jeder anderen Plattform, in jeder Währung, und sehen Sie Ihre echten Euro pro Stunde auf jeder Plattform, nach Projekt und Monat.",
+   "body": "Für Freelance- und Plattformarbeit: Du trägst Stunden und Zahlungen von Outlier, Mercor, micro1 oder jeder anderen Plattform in jeder Währung ein und siehst deinen echten Euro-Stundensatz auf jeder, pro Projekt und pro Monat.",
    "points": [
     "Plattform-Übersicht: Phase, Satz, Zahltag und echter €/Stunde",
     "Finanzen nach Projekt und Monat, mit Zielen",
@@ -188,9 +193,9 @@
     "pro": true
    },
    {
-    "label": "Lebenslauf und Nachricht für jede Stelle vorbereitet (10 pro Woche)",
+    "label": "Lebenslauf, Nachricht und optionales Anschreiben für jede Stelle",
     "free": false,
-    "pro": "Bis zu 10 pro Woche, für die Stellen, die du wählst. Nur mit dem, was in deinem Lebenslauf steht."
+    "pro": "Bis zu 10 pro Woche (jede Stelle zählt 1, mit oder ohne Anschreiben). Nur mit dem, was in deinem Lebenslauf steht."
    },
    {
     "label": "Lebenslauf-Versionen, 5 Vorlagen, 6 Sprachen",
@@ -247,7 +252,7 @@
    },
    {
     "title": "Es verspricht keine Interviews",
-    "body": "Ein besserer Lebenslauf und das richtige Timing erhöhen die Chancen. Die Entscheidung trifft die Plattform."
+    "body": "Ein besserer Lebenslauf und das richtige Timing erhöhen die Chancen. Die Entscheidung trifft, wer einstellt."
    },
    {
     "title": "Die KI erfindet nichts",
@@ -267,7 +272,7 @@
   "eyebrow": "Preis",
   "title": "Kostenlos starten.",
   "titleSerif": "Den Gründerpreis behalten.",
-  "lead": "Gruppe 1 (alle bis 30. November reservierten Plätze) zahlt dauerhaft 19 € pro Monat, solange sie abonniert bleibt. Gruppe 2 mit 50 Plätzen zahlt 24 €. Danach kostet es 29 €.",
+  "lead": "Gruppe 1 (alle bis 30. November reservierten Plätze) zahlt dauerhaft 19 € pro Monat, solange sie abonniert bleibt, und bekommt den 2. Monat geschenkt: Du zahlst den 1. Monat, der 2. wird nicht abgebucht, oder 13 Monate für 190 € im Jahresabo. Gruppe 2 mit 50 Plätzen zahlt 24 €, ohne Gratismonat. Danach kostet es 29 €.",
   "monthly": "Monatlich",
   "yearly": "Jährlich",
   "yearlyNote": "2 Monate gratis",
@@ -293,7 +298,7 @@
   "proPoints": [
    "Alles aus Kostenlos",
    "Bewerbungs-Board mit Erinnerungen",
-   "Lebenslauf und Nachricht mit KI für die Stellen vorbereitet, die du wählst · 10 KI-Nutzungen pro Woche, geteilt mit der Lebenslaufprüfung",
+   "Lebenslauf, Nachricht und optionales Anschreiben mit KI für die Stellen vorbereitet, die du wählst · 10 KI-Nutzungen pro Woche, geteilt mit der Lebenslaufprüfung",
    "KI-Prüfung des Lebenslaufs, aus denselben 10 pro Woche",
    "Finanz- und Projektverwaltung",
    "Erinnerungen und Kalender",
@@ -301,7 +306,7 @@
   ],
   "proCta": "Platz sichern",
   "assure": [
-   "7 Tage gratis, ohne Karte",
+   "Kostenlose Testwoche: 1 angepasster Lebenslauf inklusive, ohne Karte",
    "Jederzeit kündbar",
    "Ihre Daten gehören Ihnen",
    "Sichere Zahlung mit Stripe"
@@ -316,6 +321,10 @@
   "titleSerif": "Ihren Platz sichern.",
   "items": [
    {
+    "q": "Welche Stellen finde ich bei SOJI?",
+    "a": "Alle Arten: remote, KI-Training, hybrid, vor Ort und freiberuflich, alles an einem Ort. SOJI bündelt KI-Jobs, Tech & Startups und Worldwide-Stellen, von den Plattformen und von den Karriereseiten der Unternehmen selbst. In SOJI Pro kommen sie in einer Liste, sortiert nach deinem Profil."
+   },
+   {
     "q": "Ist SOJI Pro ein Tool zur Bewerbungsverfolgung?",
     "a": "Ja. Es sammelt alle Bewerbungen in einem Board, ob von SOJI oder von jeder anderen Website, mit Status, Verlauf und einer Erinnerung zum Nachfassen 7 Tage nach der Bewerbung. Jede Woche bekommst du außerdem die 10 Stellen, die am besten zu dir passen."
    },
@@ -325,7 +334,7 @@
    },
    {
     "q": "Was bedeutet „dauerhaft“?",
-    "a": "Wer bis 30. November einen Platz reserviert hat, ist in Gruppe 1 und zahlt 19 € pro Monat oder 190 € pro Jahr, solange das Abo aktiv bleibt. Wenn Sie kündigen und später zurückkommen, zahlen Sie den dann gültigen Preis."
+    "a": "Wer bis 30. November einen Platz reserviert hat, ist in Gruppe 1 und zahlt 19 € pro Monat oder 190 € pro Jahr, solange das Abo aktiv bleibt. Bonus für Gruppe 1: Du zahlst den 1. Monat, der 2. ist gratis, automatisch; im Jahresabo decken 190 € 13 Monate ab. Dafür schließt du das Abo spätestens 3 Tage nach dem Ende deiner Gratiswoche ab. Kündigst du im 1. Monat oder verlangst eine Erstattung, entfällt der Bonus. Er gilt nur für Gruppe 1, nicht für Gruppe 2 oder den Preis von 29 €. Wenn du kündigst und später zurückkommst, zahlst du den dann gültigen Preis."
    },
    {
     "q": "Kostet die Liste etwas?",
@@ -340,8 +349,8 @@
     "a": "Neue Stellen, die SOJI findet, bleiben {days} Tage nur in SOJI Pro; danach erscheinen sie auf der Website und im Gratis-Plan. Die meisten bleiben länger offen, aber manche schließen schnell, deshalb kann der frühe Zugang den Unterschied machen."
    },
    {
-    "q": "Was ist in den 7 Gratistagen enthalten?",
-    "a": "Alles aus Pro außer der KI-Prüfung des Lebenslaufs und Versionen in anderen Sprachen. Im Probezeitraum können Sie geprüfte Unterlagen für eine Stelle erhalten. Ihre Daten bleiben nach dem Test erhalten."
+    "q": "Was ist in der kostenlosen Testwoche enthalten?",
+    "a": "1 angepasster Lebenslauf inklusive: Lebenslauf und Nachricht für 1 Stelle, dazu das Anschreiben, wenn du es willst. Alles andere aus Pro ist ebenfalls dabei, außer der KI-Prüfung des Lebenslaufs und den Versionen in anderen Sprachen. Keine Karte nötig. Deine Daten bleiben nach dem Test erhalten."
    },
    {
     "q": "Was passiert mit meinen Daten, wenn ich kündige?",
@@ -349,11 +358,11 @@
    },
    {
     "q": "Erfindet die KI etwas in meinem Lebenslauf?",
-    "a": "Nein. Die Prüfung arbeitet nur mit dem, was schon in Ihrem Profil und Lebenslauf steht. Arbeitgeber, Titel, Daten, Ausbildung und Zertifikate kann die KI nicht ändern, und jede Änderung wird Ihnen vor dem Speichern gezeigt."
+    "a": "Nein. Lebenslauf, Nachricht und Anschreiben entstehen nur aus dem, was schon in deinem Profil und Lebenslauf steht. Arbeitgeber, Titel, Daten, Ausbildung und Zertifikate kann die KI nicht ändern, und du prüfst alles, bevor du es verwendest. Bei der Lebenslaufprüfung wird dir jede Änderung vor dem Speichern gezeigt. Jede vorbereitete Stelle zählt als 1 deiner 10 KI-Nutzungen pro Woche, mit oder ohne Anschreiben; die Lebenslaufprüfung nutzt dieselben 10."
    },
    {
-    "q": "Bekomme ich Rechnungen?",
-    "a": "Ja. Zahlungen laufen über Stripe und alle Rechnungen finden Sie im Zahlungsportal, wo Sie auch die Karte ändern oder kündigen können."
+    "q": "Bekomme ich eine Quittung?",
+    "a": "Ja. Zahlungen laufen über Stripe, das für jede Zahlung eine Quittung schickt. Das ist eine Quittung, keine Rechnung. Deine Quittungen findest du im Zahlungsportal, wo du auch die Karte ändern oder kündigen kannst."
    }
   ]
  },
@@ -460,7 +469,7 @@
   "title": "Eine echte Anzeige,",
   "titleSerif": "ein angepasster Lebenslauf.",
   "label": "Anschauungsbeispiel: Die Person ist erfunden, die Anzeige ist echt.",
-  "seen": "Von SOJI erfasste Anzeige vom {date}. Vergütung und Quelle sind noch zu bestätigen. Prüfen Sie die Standortvorgaben der Anzeige. Auch bei weltweiten Angeboten können die Registrierung und die Auszahlung in Ihrem Land noch ungeklärt sein.",
+  "seen": "Von SOJI erfasste Anzeige vom {date}. Vergütung und Quelle sind noch zu bestätigen.",
   "before": "Basis-Lebenslauf",
   "after": "Für diese Stelle angepasst",
   "summary": "Profil",
@@ -488,7 +497,7 @@
    },
    {
     "title": "Kalender und Erinnerungen",
-    "body": "Gespräche, Nachfassen, Rechnungen und Steuertermine, synchronisiert mit Google oder Apple."
+    "body": "Gespräche, Nachfassen, Zahlungstermine und Steuerfristen, synchronisiert mit Google oder Apple."
    },
    {
     "title": "Stundensatz- und Steuerrechner",

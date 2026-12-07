@@ -24,7 +24,7 @@ import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
 import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, consentProviders, requestProviders, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
-import { extendLease, issueClaimToken } from "@/lib/app/ai/worker-ops";
+import { extendLease, issueClaimToken, paidUsageInClaim } from "@/lib/app/ai/worker-ops";
 import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, gapFactProblem, type GapAnswer } from "./core";
 export { cleanGapAnswers, confirmedFacts, type GapAnswer } from "./core";
 import { alertInjection, injectionSnippet, snippetHash } from "@/lib/app/ai/monitor";
@@ -33,7 +33,7 @@ import { jobPrepVerifierInput } from "@/lib/app/ai/verifier-input";
 import { INJECTION_RE } from "@/lib/cv/validate";
 import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
 import { redactPII } from "@/lib/cv/pii";
-import { aiPaused, aiRequestsPaused, noteCodexWorker, paidUsageSince, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
+import { aiPaused, aiRequestsPaused, noteCodexWorker, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
 import { claimOpen, freeRetryAfter, itemProviders, leaseExpiry, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
 import { queuedJobPrepIds } from "@/lib/app/ai/claim-query";
 import type { AiProvider } from "./core";
@@ -328,7 +328,7 @@ export async function claimJobPreps(limit: number, now = new Date(), offer: Clai
   for (const e of expired) {
     // A lost lease is the worker's own failure (crash, restart). R4-L2 · free (with back-off) only for an item a
     // provider-aware worker claimed; an old worker's item behaves exactly as in production.
-    const what = leaseExpiry(e, MAX_ATTEMPTS);
+    const what = leaseExpiry(e, MAX_ATTEMPTS, e.providerAware ? await paidUsageInClaim("JOB_PREP", e.id, e.claimedAt) : false);
     await appDb().jobPrep.updateMany({
       where: { id: e.id, status: "RUNNING", leaseUntil: e.leaseUntil },
       data:
@@ -657,7 +657,7 @@ export async function failJobPrep(id: string, reason: string, mode: { retry: boo
   const row = await appDb().jobPrep.findUnique({ where: { id } });
   if (!row || row.status !== "RUNNING") return { ok: false, status: 409 };
   // R4-L3 · a paid (non-Codex) call already made in this claim → the failure is not free (it counts as before).
-  if (mode.free && (await paidUsageSince("JOB_PREP", id, row.claimedAt))) mode = { retry: true };
+  if (mode.free && (await paidUsageInClaim("JOB_PREP", id, row.claimedAt))) mode = { retry: true };
   // Codex provider (Pedro, 2026-12-08): a technical failure (timeout, expired login, missing binary, the worker's own
   // error) goes back to the queue WITHOUT using one of the person's attempts, up to MAX_FREE_RETRIES; then it counts.
   if (mode.free && (row.freeRetries ?? 0) < MAX_FREE_RETRIES) {

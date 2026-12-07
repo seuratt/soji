@@ -123,7 +123,7 @@ describe.skipIf(!run)("AI worker routes (APP-556/559/560) · backend " + (proces
 
   // Codex provider (Pedro, 2026-12-08): consent versions route per item, technical failures use no attempt, the € cap stops
   // only Claude-billed calls.
-  type Claimed = { items: { id: string; providers?: string[] }[] };
+  type Claimed = { items: { id: string; providers?: string[]; claimToken?: string }[] };
   const claimIds = async (body: object) => ((await (await call(claimCv, { limit: 5, ...body })).json()) as Claimed).items;
   // The new job-prep text also brings the new CV-AI text (REVIEW/LANGUAGE follow the CV-AI consent), unless `cv` says otherwise.
   const newAccount = async (tag: string, consentVersion: string | null, cv: "new" | "old" | null = consentVersion === JOB_PREP_CONSENT_VERSION ? "new" : consentVersion ? "old" : null) => {
@@ -349,9 +349,11 @@ describe.skipIf(!run)("AI worker routes (APP-556/559/560) · backend " + (proces
     let f = await call(fail, { queue: "CV_AI", id: r.id, reason: "codex_error", retry: true, free: true, usage: [{ ...usageRow, model: "codex-gpt-5.5-codex" }] });
     expect(await f.json()).toMatchObject({ state: "QUEUED", free: true });
     await prisma.aiCvRequest.update({ where: { id: r.id }, data: { retryAfter: null } });
-    expect((await claimIds({ providers: ["codex", "anthropic"], holdCodex: false })).some((i) => i.id === r.id)).toBe(true);
-    // A paid (Claude) call in this claim, then free: counted like before.
-    f = await call(fail, { queue: "CV_AI", id: r.id, reason: "claude_auth", retry: true, free: true, usage: [usageRow] });
+    const b = (await claimIds({ providers: ["codex", "anthropic"], holdCodex: false })).find((i) => i.id === r.id);
+    expect(b?.claimToken).toBeTruthy();
+    // A paid (Claude) call in this claim (reported with its claim token, as the worker does), then free: counted like before.
+    expect((await call(usage, { queue: "CV_AI", id: r.id, claimToken: b!.claimToken, usage: [usageRow] })).status).toBe(200);
+    f = await call(fail, { queue: "CV_AI", id: r.id, reason: "claude_auth", retry: true, free: true });
     const body = (await f.json()) as { free?: boolean; state?: string };
     expect(body.free).toBeUndefined();
     const row = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: r.id } });
@@ -385,6 +387,56 @@ describe.skipIf(!run)("AI worker routes (APP-556/559/560) · backend " + (proces
     expect(pres.status).toBe(403);
     const prow = await prisma.jobPrep.findUniqueOrThrow({ where: { id: prep.id } });
     expect([prow.status, prow.error]).toEqual(["FAILED", "consent_breach"]);
+  });
+
+  it("R5: a lost lease after a paid call in a provider-aware claim counts (no free Claude reruns)", async () => {
+    const acc = await newAccount("r5", "2026-11-30");
+    const r = await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "REVIEW" }, new Date());
+    if (!r.ok) return expect.fail("request not created");
+    const a = (await claimIds({ providers: ["anthropic"], holdCodex: false })).find((i) => i.id === r.id);
+    expect((await call(usage, { queue: "CV_AI", id: r.id, claimToken: a!.claimToken, usage: [usageRow] })).status).toBe(200);
+    await prisma.aiCvRequest.update({ where: { id: r.id }, data: { leaseUntil: new Date(Date.now() - 60_000) } });
+    await claimIds({ holdCodex: true, providers: ["codex"] });
+    const row = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect([row.status, row.attempts, row.freeRetries]).toEqual(["QUEUED", 1, 0]);
+    await drain(r.id);
+  });
+
+  it("R4-1: a paid call counts only for its own claim: claim B right after claim A, and a late report from claim A, keep B's failure free", async () => {
+    const acc = await newAccount("r41", JOB_PREP_CONSENT_VERSION);
+    const r = await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "REVIEW" }, new Date());
+    if (!r.ok) return expect.fail("request not created");
+    const offer = { providers: ["codex", "anthropic"], holdCodex: false };
+    const claim = async () => {
+      await new Promise((ok) => setTimeout(ok, 5)); // a distinct claim time, so a distinct token
+      const it = (await claimIds(offer)).find((i) => i.id === r.id);
+      expect(it?.claimToken).toBeTruthy();
+      return it!.claimToken!;
+    };
+    // 1 · claim A spends on Claude and is returned (counted, no back-off); claim B starts within 30 s.
+    const tokA = await claim();
+    expect((await call(usage, { queue: "CV_AI", id: r.id, claimToken: tokA, usage: [usageRow] })).status).toBe(200);
+    await call(fail, { queue: "CV_AI", id: r.id, reason: "api_500", retry: true });
+    await claim();
+    let f = await call(fail, { queue: "CV_AI", id: r.id, reason: "codex_error", retry: true, free: true });
+    expect(await f.json()).toMatchObject({ state: "QUEUED", free: true });
+    // 2 · claim C, then a LATE report of claim A's Claude call: C's free failure stays free.
+    await prisma.aiCvRequest.update({ where: { id: r.id }, data: { retryAfter: null } });
+    await claim();
+    expect((await call(usage, { queue: "CV_AI", id: r.id, claimToken: tokA, usage: [{ ...usageRow, call: 7 }] })).status).toBe(200);
+    f = await call(fail, { queue: "CV_AI", id: r.id, reason: "codex_error", retry: true, free: true });
+    expect(await f.json()).toMatchObject({ state: "QUEUED", free: true });
+    const row = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect([row.status, row.attempts, row.freeRetries]).toEqual(["QUEUED", 1, 2]);
+    // 3 · the same rule for a lost lease: claim D, late report from A, lease lost → free.
+    await prisma.aiCvRequest.update({ where: { id: r.id }, data: { retryAfter: null } });
+    await claim();
+    expect((await call(usage, { queue: "CV_AI", id: r.id, claimToken: tokA, usage: [{ ...usageRow, call: 8 }] })).status).toBe(200);
+    await prisma.aiCvRequest.update({ where: { id: r.id }, data: { leaseUntil: new Date(Date.now() - 60_000) } });
+    await claimIds({ holdCodex: true, providers: ["anthropic"] }); // sweeps; the item is held (Codex consent), stays queued
+    const lost = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect([lost.status, lost.attempts, lost.freeRetries]).toEqual(["QUEUED", 1, 3]);
+    await drain(r.id);
   });
 });
 

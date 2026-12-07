@@ -909,6 +909,9 @@ describe("Codex provider: QA round 4 fixes", () => {
     expect(r("unexpected status 429 Too Many Requests")).toBe("limit");
     expect(r("http 429")).toBe("limit");
     expect(r("Rate limit reached for requests")).toBe("limit");
+    // R5 · the bare OpenAI error code (still confirmed by the probe in the router).
+    expect(r('{"error":{"code":"rate_limit_exceeded"}}')).toBe("limit");
+    expect(r("rate_limit_reached")).toBe("limit");
   });
 
   it("worker QA 2: circuit breaker · N errors in a row on different items run the probe; a failing probe pauses with holdCodex", async () => {
@@ -1026,14 +1029,30 @@ describe("Codex provider: the soji-codex units (round 4 hardening, text only)", 
     const { readFile } = await import("node:fs/promises");
     const root = path.join(__dirname, "../../ops/world-vps");
     const unit = await readFile(path.join(root, "soji-codex@.service"), "utf8");
-    for (const l of ["UMask=0077", "ProtectClock=true", "ProtectKernelLogs=true", "ProtectHostname=true", "LockPersonality=true", "RestrictRealtime=true", "RemoveIPC=true", "PrivateIPC=true", "TasksMax=64", "LimitCORE=0", "TemporaryFileSystem=/opt:ro", "BindReadOnlyPaths=/opt/soji-ai-worker/app", "Slice=soji-codex.slice"])
+    for (const l of ["UMask=0077", "ProtectClock=true", "ProtectHostname=true", "LockPersonality=true", "RestrictRealtime=true", "RemoveIPC=true", "PrivateIPC=true", "TasksMax=256", "LimitCORE=0", "TemporaryFileSystem=/opt:ro", "BindReadOnlyPaths=/opt/soji-ai-worker/app", "Slice=soji-codex.slice"])
       expect(unit.split("\n")).toContain(l);
     expect(unit).toMatch(/Rollback order/);
+    // bwrap (Codex's Linux sandbox) under the unit: user namespaces, @mount, rtnetlink, and nothing that hides /proc.
+    const lines = unit.split("\n");
+    for (const l of ["SystemCallFilter=@system-service", "SystemCallFilter=@mount", "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK", "NoNewPrivileges=true"]) expect(lines).toContain(l);
+    for (const k of ["RestrictNamespaces", "PrivateUsers", "ProtectKernelTunables", "ProtectKernelLogs", "ProtectProc", "ProcSubset"]) expect(lines.some((l) => l.startsWith(`${k}=`)), k).toBe(false);
+    const aa = await readFile(path.join(root, "apparmor-soji-bwrap"), "utf8");
+    expect(aa).toMatch(/^abi <abi\/4\.0>,$/m);
+    expect(aa).toMatch(/^profile soji-bwrap \/usr\/bin\/bwrap flags=\(unconfined\) \{$/m);
+    expect(aa).toMatch(/^\s+userns,$/m);
+    expect(aa).toMatch(/include if exists <local\/soji-bwrap>/);
     const slice = await readFile(path.join(root, "soji-codex.slice"), "utf8");
     expect(slice).toMatch(/^\[Slice\]\nMemoryMax=\d+G$/m);
+    expect(slice.split("\n")).toContain("TasksMax=512");
     const readme = await readFile(path.join(__dirname, "README.md"), "utf8");
     expect(readme).toContain("npm i -g @openai/codex@0.172.0");
     expect(readme).toContain("grep -rla");
     expect(readme).not.toContain("grep -rIl");
+    expect(readme).toContain("apt-get install -y bubblewrap");
+    expect(readme).toMatch(/start-up check fails with no clear cause, check `TasksMax` first/);
+    expect(readme).toContain("apparmor_parser -r /etc/apparmor.d/soji-bwrap");
+    expect(readme).toContain("apparmor_parser -R /etc/apparmor.d/soji-bwrap && rm /etc/apparmor.d/soji-bwrap");
+    expect(readme).toContain("useradd --system --home-dir /var/lib/soji-codex/home");
+    expect(readme).toContain("sudo -u soji-codex env -i PATH=/usr/local/bin:/usr/bin:/bin CODEX_HOME=/var/lib/soji-codex/home HOME=/var/lib/soji-codex/home codex login --device-auth");
   });
 });

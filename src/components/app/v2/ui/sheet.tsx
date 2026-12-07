@@ -8,6 +8,8 @@ import { Button } from "./button";
 import { useLayersCopy } from "../hooks/use-layers-copy";
 import { returnFocus } from "../hooks/focus-return";
 import { withToastGuard } from "../hooks/toast-layer";
+import { tokenMs } from "../hooks/flip";
+import { SHEET_DRAG_SLOP, sheetDragDecision, sheetScrimOpacity } from "./sheet-drag";
 
 /**
  * Sheet v2 (PLANO_REDESIGN_UX_UI.md §4.7, APP-507): the side panel for an object (job, application, platform).
@@ -75,16 +77,82 @@ export function SheetContent({
 
 export function SheetHeader({ className, children, closeLabel }: { className?: string; children: React.ReactNode; closeLabel?: string }) {
   const c = useLayersCopy();
+  const closeRef = React.useRef<HTMLButtonElement>(null);
+  const drag = useSheetDrag(closeRef);
   return (
-    <div className={cn("v2-sheet-h", className)}>
+    <div className={cn("v2-sheet-h", className)} {...drag}>
       <div className="v2-sheet-h-main">{children}</div>
       <SheetPrimitive.Close asChild>
-        <Button variant="icon" aria-label={closeLabel ?? c.close}>
+        <Button ref={closeRef} variant="icon" aria-label={closeLabel ?? c.close}>
           <X aria-hidden="true" />
         </Button>
       </SheetPrimitive.Close>
     </div>
   );
+}
+
+/**
+ * Motion M14: on a phone or tablet (full-screen sheet), the header drags the sheet down with the finger; on release it
+ * closes (a third of the height, or a flick) or springs back; the scrim fades with the drag. Touch and pen only; buttons and links in the header keep
+ * their taps. The close itself is the header's close button, so focus return and the URL layer behave as usual.
+ * Reduced motion: the drag still follows the finger (it is a control), without the spring back.
+ */
+function useSheetDrag(closeRef: React.RefObject<HTMLButtonElement | null>) {
+  const start = React.useRef<{ y: number; t: number; id: number; el: HTMLElement; scrim: HTMLElement | null } | null>(null);
+  const dy = React.useRef(0);
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse" || (e.target as Element).closest("button, a, input, textarea, select, [role=button]")) return;
+    const sheet = e.currentTarget.closest<HTMLElement>(".v2-sheet");
+    const w = e.currentTarget.closest<HTMLElement>(".soji-app")?.dataset.appW;
+    if (!sheet || (w !== "narrow" && w !== "compact")) return;
+    // The scrim is the sheet's sibling in the portal (Overlay then Content).
+    const scrim = sheet.parentElement?.querySelector<HTMLElement>(":scope > .v2-scrim") ?? null;
+    start.current = { y: e.clientY, t: performance.now(), id: e.pointerId, el: sheet, scrim };
+    dy.current = 0;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = start.current;
+    if (!s || e.pointerId !== s.id) return;
+    dy.current = Math.max(0, e.clientY - s.y);
+    if (dy.current < SHEET_DRAG_SLOP) return;
+    s.el.style.transition = "none";
+    s.el.style.transform = `translateY(${dy.current}px)`;
+    if (s.scrim) {
+      s.scrim.style.transition = "none";
+      s.scrim.style.opacity = String(sheetScrimOpacity(dy.current, s.el.offsetHeight));
+    }
+  };
+  const end = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = start.current;
+    if (!s || e.pointerId !== s.id) return;
+    start.current = null;
+    const decision = sheetDragDecision(dy.current, performance.now() - s.t, s.el.offsetHeight);
+    if (decision === "tap") return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const css = getComputedStyle(s.el);
+    if (decision === "close") {
+      s.el.style.transition = reduce ? "none" : "transform var(--v2-dur-exit) var(--v2-ease-in)";
+      s.el.style.transform = "translateY(100%)";
+      if (s.scrim) {
+        s.scrim.style.transition = reduce ? "none" : "opacity var(--v2-dur-exit) var(--v2-ease-in)";
+        s.scrim.style.opacity = "0";
+      }
+      window.setTimeout(() => closeRef.current?.click(), reduce ? 0 : tokenMs(css.getPropertyValue("--v2-dur-exit"), 200));
+      return;
+    }
+    // Spring back, then hand the sheet and scrim back to the stylesheet (no inline transition left behind, so the
+    // sheet's own exit animation and later drags start clean).
+    const els = [s.el, s.scrim].filter((x): x is HTMLElement => !!x);
+    s.el.style.transition = reduce ? "none" : "transform var(--v2-dur-base) var(--v2-ease-spring)";
+    if (s.scrim) s.scrim.style.transition = reduce ? "none" : "opacity var(--v2-dur-base) var(--v2-ease-spring)";
+    s.el.style.transform = "";
+    if (s.scrim) s.scrim.style.opacity = "";
+    const clear = () => els.forEach((x) => x.style.removeProperty("transition"));
+    if (reduce) clear();
+    else window.setTimeout(clear, tokenMs(css.getPropertyValue("--v2-dur-base"), 200));
+  };
+  return { onPointerDown, onPointerMove, onPointerUp: end, onPointerCancel: end };
 }
 
 export function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>) {

@@ -3,14 +3,14 @@ import path from "node:path";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { FitScore, fitScoreValue } from "./fit-score";
+import { FitScore, fitCountParts, fitScoreValue } from "./fit-score";
 
 const CSS = readFileSync(path.join(process.cwd(), "src/app/(app)/app-v2.css"), "utf8");
 
 describe("FitScore (APP-551)", () => {
   it("shows the number, reads the label and colours by band", () => {
     const out = renderToStaticMarkup(h(FitScore, { score: 92, text: "92 %", label: "Compatibilidade 92 %", inline: true }));
-    expect(out).toContain('<span aria-hidden="true">92 %</span>');
+    expect(out).toContain('<span class="v2-fit-text" aria-hidden="true">92 %</span>');
     expect(out).toContain('<span class="sr-only">Compatibilidade 92 %</span>');
     expect(out).toContain("v2-fit--top");
     expect(renderToStaticMarkup(h(FitScore, { score: 78, text: "78 %", label: "x", inline: true }))).toContain("v2-fit--high");
@@ -34,5 +34,12 @@ describe("FitScore (APP-551)", () => {
     expect(fit).toContain("height: 28px");
     expect(fit).toContain("font-size: 12px");
     for (const b of ["top", "high", "mid"]) expect(CSS).toMatch(new RegExp(`\\.v2-fit--${b} \\{ background: var\\(--v2-[a-z0-9-]+\\); color: var\\(--v2-[a-z0-9-]+\\); \\}`));
+  });
+
+  it("splits the shown text for the M9 counter, only when it starts with the number", () => {
+    expect(fitCountParts("92 %", 92)).toEqual({ to: 92, suffix: " %" });
+    expect(fitCountParts("92%", 92)).toEqual({ to: 92, suffix: "%" });
+    expect(fitCountParts("%92", 92)).toBeNull();
+    expect(fitCountParts("91 %", 92)).toBeNull();
   });
 });

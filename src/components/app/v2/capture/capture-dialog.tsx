@@ -9,7 +9,7 @@ import { Segmented } from "../ui/segmented";
 import { Field, Input } from "../ui/field";
 import { Select } from "../ui/select";
 import { Combobox, type ComboboxOption } from "../ui/combobox";
-import { Button } from "../ui/button";
+import { Button, useButtonFeedback } from "../ui/button";
 import { useUndoable } from "../hooks/use-undoable";
 import { useAppWidth } from "../hooks/use-app-width";
 import { CAPTURE_COPY } from "@/lib/app/copy-capture";
@@ -157,7 +157,23 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
     setServerError(null);
   };
   // Closing forgets the context, so the next open shows the skeleton and re-reads plan and limits.
+  // M12: after a save the button draws its check, then `done` closes the dialog (pendingDone; a second submit meanwhile
+  // is ignored).
+  const fb = useButtonFeedback();
+  const pendingDone = React.useRef<(() => void) | null>(null);
+  const flushDone = () => {
+    const f = pendingDone.current;
+    pendingDone.current = null;
+    f?.();
+  };
   const changeOpen = (o: boolean) => {
+    // Closed by hand while the save check plays: drop the scheduled close (it would shut a dialog reopened meanwhile)
+    // and finish the saved entry's work now.
+    if (!o && pendingDone.current) {
+      fb.cancel();
+      flushDone();
+      return;
+    }
     if (!o) setCtx(null);
     onOpenChange(o);
   };
@@ -222,10 +238,11 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
    * after it succeeds does `useUndoable` show the toast whose "Desfazer" calls the delete action.
    */
   async function save() {
-    if (lock || saving) return;
+    if (lock || saving || pendingDone.current) return;
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length) {
+      fb.error();
       document.getElementById(`cap-${Object.keys(e)[0]}`)?.focus();
       return;
     }
@@ -260,12 +277,15 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
       }
       if (!result.ok) {
         setServerError(c.errors[errorKey(result.error)]);
+        fb.error();
         return;
       }
       const id = result.id;
       const savedType = type;
       const after = goalBefore ? await captureGoal(goalBefore.month) : null;
-      done(savedType, crossedGoal(goalBefore, after));
+      // M12: the save button draws its check, then the dialog closes (a second submit meanwhile is ignored).
+      pendingDone.current = () => done(savedType, crossedGoal(goalBefore, after));
+      fb.success(flushDone);
       await run({
         do: () => undefined,
         undo: async () => {
@@ -278,6 +298,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
       });
     } catch {
       setServerError(c.errors.generic);
+      fb.error();
     } finally {
       setSaving(false);
     }
@@ -461,7 +482,7 @@ export function CaptureDialog({ open, onOpenChange, type, asked = false, onTypeC
             )}
           </div>
           {!lock ? (
-            <Button type="submit" size="lg" block loading={saving} disabled={!ctx} className="v2-capture-save">
+            <Button type="submit" size="lg" block loading={saving} disabled={!ctx} className="v2-capture-save" {...fb.bind}>
               {c.save}
             </Button>
           ) : null}

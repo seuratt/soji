@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { PartyPopper } from "lucide-react";
-import { CONFETTI_REMOVE_MS, confettiPieces } from "@/lib/app/celebrations";
+import { Award, PartyPopper } from "lucide-react";
+import { CONFETTI_REMOVE_MS, CONFETTI_SMALL_PIECES, confettiPieces, type CelebrationStyle } from "@/lib/app/celebrations";
 import { toast } from "./toast";
 
 /**
@@ -16,7 +16,7 @@ import { toast } from "./toast";
  * first; the kit calls this directly for "Testar celebração").
  */
 const EVENT = "v2:celebrate";
-type Detail = { seed: number };
+type Detail = { seed: number; small?: boolean };
 
 /** APP-554 G2: the confetti burst only (the milestone dialog says the message). Nothing with "reduzir movimento". */
 export function playConfetti() {
@@ -24,21 +24,27 @@ export function playConfetti() {
   if (!reduce && typeof window !== "undefined") window.dispatchEvent(new CustomEvent<Detail>(EVENT, { detail: { seed: Date.now() & 0xffff } }));
 }
 
-export function playCelebration(message: string) {
+/**
+ * Motion M15 (Pedro 05/12): `style` "confetti" (default) or "small" (14 pieces) play a burst + toast; "badge" plays no
+ * confetti, only the toast with an award icon (the screen shows its own badge).
+ */
+export function playCelebration(message: string, style: CelebrationStyle = "confetti") {
   const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (!reduce && typeof window !== "undefined") window.dispatchEvent(new CustomEvent<Detail>(EVENT, { detail: { seed: Date.now() & 0xffff } }));
-  toast.success(message, { icon: <PartyPopper aria-hidden="true" /> });
+  if (!reduce && style !== "badge" && typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent<Detail>(EVENT, { detail: { seed: Date.now() & 0xffff, small: style === "small" } }));
+  toast.success(message, { icon: style === "badge" ? <Award aria-hidden="true" /> : <PartyPopper aria-hidden="true" /> });
 }
 
 /** Mounted once by the shell (and the kit). Renders the confetti overlay when a celebration plays. */
 export function CelebrationLayer() {
-  const [bursts, setBursts] = React.useState<{ id: number; seed: number }[]>([]);
+  const [bursts, setBursts] = React.useState<{ id: number; seed: number; small: boolean }[]>([]);
   const seq = React.useRef(0);
   React.useEffect(() => {
     const on = (e: Event) => {
       const id = ++seq.current;
       const seed = (e as CustomEvent<Detail>).detail?.seed ?? id;
-      setBursts((b) => [...b, { id, seed }]);
+      const small = !!(e as CustomEvent<Detail>).detail?.small;
+      setBursts((b) => [...b, { id, seed, small }]);
       window.setTimeout(() => setBursts((b) => b.filter((x) => x.id !== id)), CONFETTI_REMOVE_MS);
     };
     window.addEventListener(EVENT, on);
@@ -49,7 +55,7 @@ export function CelebrationLayer() {
     <>
       {bursts.map((b) => (
         <div key={b.id} className="v2-confetti" aria-hidden="true" data-testid="v2-confetti">
-          {confettiPieces(b.seed).map((p, i) => (
+          {confettiPieces(b.seed).slice(0, b.small ? CONFETTI_SMALL_PIECES : undefined).map((p, i) => (
             <span
               key={i}
               className={`v2-confetti-piece v2-confetti-piece--${p.tone}`}

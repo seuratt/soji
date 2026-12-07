@@ -1,6 +1,8 @@
 "use client";
 
 import { clearCvDrafts } from "@/components/app/v2/hooks/cv-drafts";
+import { viewDirection } from "@/components/app/v2/hooks/view-direction";
+import { useAuraFollow } from "@/components/app/v2/hooks/use-aura-follow";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -205,6 +207,11 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
   useDeviceClass(shellRef);
   // APP-545: link clicks and programmatic pushes dim the page at once and show the target's skeleton after 300 ms.
   const navPending = useNavPending(base, mainRef);
+  useAuraFollow(); // motion M11
+  // Motion M1: the new screen enters from the side it comes from (deeper → from the right, back up → from the left).
+  const [lastPath, setLastPath] = React.useState<{ from: string | null; to: string }>({ from: null, to: pathname });
+  if (lastPath.to !== pathname) setLastPath({ from: lastPath.to, to: pathname });
+  const viewDir = viewDirection(lastPath.from, lastPath.to);
   // While another page is on its way, the navigation already shows where you are going (optimistic active item).
   const active = activeDestination(navPending?.intent === "page" ? navPending.target.pathname : pathname, base);
   const jobsNew = useJobsNewCount(counts.jobsNew === true, locale);
@@ -341,7 +348,7 @@ function ShellFrame({ locale, base, user, planLabel, note, counts, hidden = [], 
             <AccountMenu {...meProps} variant="top" />
           </header>
           <main ref={mainRef} id="app-main" tabIndex={-1} className="v2-main" data-nav-pending={navPending?.intent} aria-busy={navPending ? true : undefined} aria-label={pendingPage ? c.top.loadingTo.replace("{d}", title || c.top.loading) : undefined}>
-            <div key={pathname} className="v2-page v2-view-in" inert={navPending?.intent === "page" || undefined}>
+            <div key={pathname} className="v2-page v2-view-in" data-dir={viewDir} inert={navPending?.intent === "page" || undefined}>
               {children}
             </div>
             <NavPendingOverlay pending={navPending} base={base} label={c.top.loading} />

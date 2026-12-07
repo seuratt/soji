@@ -119,7 +119,7 @@ export function AiChangeList({
                   <p className="v2-caption uppercase tracking-wide text-v2-fg-3">{labels.before}</p>
                   <Lines items={c.before} list={list} />
                 </div>
-                <div>
+                <div className="v2-ai-change-after">
                   <p className="v2-caption uppercase tracking-wide text-v2-fg-3">{labels.after}</p>
                   <Lines items={c.after} list={list} render={renderText} />
                 </div>

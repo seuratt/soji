@@ -94,4 +94,33 @@ describe("link button target size (APP-521 QA I2)", () => {
   it("wraps long text instead of overflowing (APP-531)", () => {
     expect(CSS).toMatch(/\.v2-btn--link \{[^}]*white-space: normal/);
   });
+
+  it("M12 feedback: success draws a check over the label, error marks the button, loading wins", () => {
+    const ok = html({ feedback: "success" });
+    expect(ok).toContain('data-feedback="success"');
+    expect(ok).toContain('class="v2-btn-check" aria-hidden="true"');
+    expect(ok).toContain("Guardar"); // label kept for width and for screen readers
+    const bad = html({ feedback: "error" });
+    expect(bad).toContain('data-feedback="error"');
+    expect(bad).not.toContain("v2-btn-check");
+    const busy = html({ feedback: "success", loading: true });
+    expect(busy).not.toContain("data-feedback");
+    // asChild: the child owns its content, so no data-feedback (the label would stay transparent for good).
+    const link = renderToStaticMarkup(h(Button as never, { asChild: true, feedback: "success" }, h("a", { href: "/x" }, "Abrir")));
+    expect(link).not.toContain("data-feedback");
+    expect(link).toContain(">Abrir</a>");
+    const linkErr = renderToStaticMarkup(h(Button as never, { asChild: true, feedback: "error" }, h("a", { href: "/x" }, "Abrir")));
+    expect(linkErr).toContain('data-feedback="error"');
+    expect(busy).not.toContain("v2-btn-check");
+  });
+
+  it("M12 feedback motion comes from tokens and has a reduced-motion path without movement", () => {
+    const css = readFileSync(path.join(process.cwd(), "src/app/(app)/app-v2.css"), "utf8");
+    expect(css).toMatch(/--v2-dur-success:\s*900ms/);
+    expect(css).toMatch(/\.v2-btn\[data-feedback="error"\] \{\s*animation: v2-btn-shake var\(--v2-dur-shake\)/);
+    const reduced = css.slice(css.indexOf("Reduced motion keeps the feedback"));
+    expect(reduced).toMatch(/animation: v2-btn-ring var\(--v2-dur-success\)/);
+    expect(reduced.slice(0, 600)).not.toContain("v2-btn-shake");
+  });
 });
+

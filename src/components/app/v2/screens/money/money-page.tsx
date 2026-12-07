@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { CalendarRange, ClipboardCheck, Calculator, FileText, Landmark, Plus, Wallet, Wrench } from "lucide-react";
 import { PageHeader, type PageMenuAction } from "@/components/app/v2/ui/page-header";
 import { PageTabs } from "@/components/app/v2/ui/page-tabs";
+import { TabContent } from "@/components/app/v2/ui/tab-content";
 import { Button } from "@/components/app/v2/ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/app/v2/ui/menu";
 import { EmptyState } from "@/components/app/v2/ui/empty-state";
@@ -116,9 +117,9 @@ export function MoneyPage({
           primary={{ label: upgrade.trialAvailable ? c.locked.trial : c.locked.plan, onClick: () => upgrade.open() }}
         />
       ) : (
-        <div className="v2-money-content" data-tab={tab} data-v2-pending-scope="">
+        <TabContent tabKey={tab} className="v2-money-content" data-tab={tab} data-v2-pending-scope="">
           {children}
-        </div>
+        </TabContent>
       )}
       {showFootnote && tab === "summary" && <p className="v2-caption v2-money-foot">{c.footnote}</p>}
     </>

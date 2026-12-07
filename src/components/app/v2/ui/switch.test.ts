@@ -10,7 +10,7 @@ describe("Switch (APP-532)", () => {
   it("is a Radix switch whose thumb moves with transform only", () => {
     expect(src).toContain("SwitchPrimitive.Root");
     expect(css).toMatch(/\.v2-switch\[data-state="checked"\] \.v2-switch-thumb \{ transform: translateX\(16px\); \}/);
-    expect(css).toMatch(/\.v2-switch-thumb \{[^}]*transition: transform var\(--v2-dur-quick\)/);
+    expect(css).toMatch(/\.v2-switch-thumb \{[^}]*transition: transform var\(--v2-dur-base\) var\(--v2-ease-spring\)/); // motion M13
   });
   it("reaches a 44 px hit area on touch screens", () => {
     // 24 px track + 2 × 10 px pseudo-element.

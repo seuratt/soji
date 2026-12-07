@@ -7,6 +7,7 @@ import { Panel } from "@/components/app/v2/ui/panel";
 import { List } from "@/components/app/v2/ui/list";
 import { Row } from "@/components/app/v2/ui/row";
 import { StatStrip } from "@/components/app/v2/ui/stat-strip";
+import { TabContent } from "@/components/app/v2/ui/tab-content";
 import { PageTabs } from "@/components/app/v2/ui/page-tabs";
 import { EmptyState } from "@/components/app/v2/ui/empty-state";
 import { BarChart, barChartSummary } from "@/components/app/v2/ui/bar-chart";
@@ -75,7 +76,7 @@ export function ReportScreen({
       locked={locked ? { title: c.title, body: c.intro, ...v.locked } : null}
     >
       {view && (
-        <div data-v2-pending-scope="">
+        <TabContent tabKey={String(view.year)} data-v2-pending-scope="">
           <StatStrip
             aria-label={`${c.title} ${view.year}`}
             items={[
@@ -126,7 +127,7 @@ export function ReportScreen({
             </div>
           )}
           <p className="v2-caption v2-tools-note">{view.note}</p>
-        </div>
+        </TabContent>
       )}
     </ToolPage>
   );

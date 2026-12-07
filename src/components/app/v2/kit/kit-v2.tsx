@@ -11,6 +11,7 @@ import { GameDemo } from "./game-demo";
 import { Game2Demo } from "./game2-demo";
 import { AiDemo } from "./ai-demo";
 import { AuraDemo } from "./aura-demo";
+import { MotionDemo } from "./motion-demo";
 
 const PARTS = [
   { id: "fundacoes", label: "Fundações", doc: "tokens", node: <FoundationsDemo /> },
@@ -24,6 +25,7 @@ const PARTS = [
   { id: "liga", label: "Liga e convites", doc: "progresso", node: <Game2Demo /> },
   { id: "ia", label: "IA no CV", doc: "ia-no-cv", node: <AiDemo /> },
   { id: "aura", label: "Aura Pro", doc: "aura-pro", node: <AuraDemo /> },
+  { id: "motion", label: "Motion", doc: "motion", node: <MotionDemo /> },
 ];
 
 /**

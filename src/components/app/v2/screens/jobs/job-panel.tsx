@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useSkeletonSwap } from "@/components/app/v2/hooks/use-skeleton-swap";
+import { SHARED_TITLE_CLASS } from "@/components/app/v2/ui/shared-title";
 import Link from "next/link";
 
 import ReactMarkdown from "react-markdown";
@@ -200,6 +202,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   const detail = data.state === "ok" ? data.detail : null;
   const loadingDetail = data.state === "loading";
   const showSkeleton = useDelayedFlag(loadingDetail);
+  const fromSkeleton = useSkeletonSwap(showSkeleton); // motion M8
 
   // AI preparation (paid plans only; the free plan never asks). Polls while it is being prepared.
   const { state: prep, reload } = useJobPrep(paid ? job.slug : null, { manual: true, seed });
@@ -384,7 +387,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
     return (
       <>
         <SheetHeader closeLabel={c.panel.close}>
-          <SheetTitle ref={titleRef}>{cl?.title ?? job.title}</SheetTitle>
+          <SheetTitle ref={titleRef} className={SHARED_TITLE_CLASS}>{cl?.title ?? job.title}</SheetTitle>
           <SheetDescription>
             <span className="font-[550] text-v2-fg-2">{cl?.company ?? job.company}</span>
           </SheetDescription>
@@ -406,7 +409,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
   return (
     <>
       <SheetHeader closeLabel={c.panel.close}>
-        <SheetTitle ref={titleRef}>{job.title}</SheetTitle>
+        <SheetTitle ref={titleRef} className={SHARED_TITLE_CLASS}>{job.title}</SheetTitle>
         <SheetDescription asChild>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-[550] text-v2-fg-2">{job.company}</span>
@@ -511,6 +514,7 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                 {score !== null && (
                   <FitScore
                     inline
+                    motionKey={`fit:${job.slug}`}
                     score={score}
                     text={t.score.replace("{n}", String(score))}
                     label={t.fit.replace("{n}", String(score))}
@@ -558,7 +562,9 @@ function PanelBody({ job, c, prepCopy, appsCopy, locale, now, names, paid, canEd
                 </Button>
               </div>
             ) : detail ? (
-              <Description markdown={detail.description} more={t.readMore} less={t.readLess} newTab={t.newTab} />
+              <div data-v2-loaded={fromSkeleton ? "" : undefined}>
+                <Description markdown={detail.description} more={t.readMore} less={t.readLess} newTab={t.newTab} />
+              </div>
             ) : null}
             {detail?.verifiedAt && <p className="v2-caption">{t.checked.replace("{date}", fmtDate(detail.verifiedAt, "list", locale))}</p>}
           </section>

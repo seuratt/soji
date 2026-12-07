@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Target } from "lucide-react";
+import { Check, Target } from "lucide-react";
 import { Button } from "@/components/app/v2/ui/button";
 import { ProgressRing } from "@/components/app/v2/ui/progress-ring";
 import { Mascot } from "@/components/app/v2/ui/mascot";
@@ -11,6 +11,7 @@ import { MissionCard } from "@/components/app/v2/ui/mission-card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/app/v2/ui/dialog";
 import { Field, Input } from "@/components/app/v2/ui/field";
 import { toast } from "@/components/app/v2/ui/toast";
+import { celebrate } from "@/components/app/v2/celebrate/celebrations";
 import { setGamePause, setWeeklyGoal } from "@/app/actions/app-gamification";
 import { fillGame, GAME_COPY, pluralGame, type GameCopy } from "@/lib/app/copy-gamification";
 import { appLocale } from "@/lib/app/copy";
@@ -28,10 +29,22 @@ export function WeekGoal({ game, locale, compact }: { game: GameData; locale: st
   const pct = Math.round((Math.min(w.done, w.goal) / w.goal) * 100);
   const sentence = fillGame(c.ring, { done: w.done, goal: w.goal });
   // M1: "ganhaste um congelamento" only when the count grew; at 2 already, say so.
+  // Motion M15: ask the server once the week is met; it checks the real count and celebrates once per week.
+  React.useEffect(() => {
+    if (w.met) void celebrate("week-goal", null, locale);
+  }, [w.met, locale]);
   const note = w.met ? (w.earnedFreeze ? c.doneFreeze : w.freezesFull ? c.doneFull : c.done) : !w.chosen ? fillGame(c.suggestion, { n: w.suggested }) : null;
   return (
     <div className={compact ? "v2-game-week v2-game-week--compact" : "v2-game-week"} data-met={w.met ? "" : undefined}>
-      <ProgressRing value={pct} size="lg" text={`${w.done}/${w.goal}`} />
+      <span className="v2-game-week-ring">
+        <ProgressRing value={pct} size="lg" text={`${w.done}/${w.goal}`} />
+        {/* Motion M15: the weekly goal is a badge + toast, never confetti (Pedro 05/12). */}
+        {w.met && (
+          <span className="v2-game-week-badge" aria-hidden="true">
+            <Check />
+          </span>
+        )}
+      </span>
       <div className="v2-game-week-text">
         {compact && <p className="v2-label">{c.title}</p>}
         <p className="v2-body">{sentence}</p>

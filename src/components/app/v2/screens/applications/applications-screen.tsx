@@ -46,6 +46,7 @@ import type { APPLICATIONS_COPY } from "@/lib/app/copy-applications";
 import type { PAY_CADENCES } from "@/lib/app/platforms";
 import { workingToastTarget } from "@/lib/app/platforms-v2";
 import { ApplicationRow, type AppRowData } from "./application-row";
+import { useFlip } from "@/components/app/v2/hooks/use-flip";
 import { HiredDialog, NoteDialog, type HiredValues } from "./applications-dialogs";
 import { ApplicationsBoard } from "./board";
 import { ApplicationPanel } from "./application-panel";
@@ -268,6 +269,9 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
 
   // Focus after a row leaves the view: the next row in its group, else the previous, else the group header.
   const bodyRef = React.useRef<HTMLDivElement>(null);
+  // Motion M5/M6: rows slide when the list re-sorts; a row that changes status travels to its new group (and back on Desfazer).
+  const groupsRef = React.useRef<HTMLDivElement>(null);
+  useFlip(groupsRef, "data-app-id");
   // Picked when the action starts (before the row moves in the DOM); used once the action succeeded.
   const neighbour = (id: string) => {
     const root = bodyRef.current;
@@ -551,7 +555,7 @@ export function ApplicationsScreen({ rows, c, locale, now: nowIso, timeZone, fre
               }
             />
           ) : (
-            <div>
+            <div ref={groupsRef}>
               {groups.map((g) => (
                 <RowGroup
                   key={g.key}

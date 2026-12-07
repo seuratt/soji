@@ -52,7 +52,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       cvBase: "My profile (new base CV)",
       note: "Anything to highlight? (optional)",
       notePlaceholder: "e.g. I used this tool daily in my last job",
-      consent: "Your CV text and note (without your name or contact details) and the job ad are sent to our AI providers (Anthropic and OpenAI) only to prepare this.",
+      consent: "Your CV text and note (without your name or contact details) and the job ad are sent to our AI provider (Anthropic) only to prepare this.",
       consentNeeded: "Tick the box above to prepare.",
       submit: "Prepare",
       cancel: "Cancel",
@@ -83,7 +83,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       no_cv: "Upload your CV or create it with us first: the AI only works from your own CV.",
       invalid: "Something is missing. Try again.",
       signed_out: "Sign in again.",
-      consent: "Tick the box about the AI providers to prepare.",
+      consent: "Tick the box about the AI provider to prepare.",
     },
     ready: {
       bell: "Your CV and message are ready",
@@ -111,7 +111,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       cvBase: "O meu perfil (novo CV base)",
       note: "Queres destacar alguma coisa? (opcional)",
       notePlaceholder: "ex.: usei esta ferramenta todos os dias no último trabalho",
-      consent: "O texto do teu CV e a nota (sem o teu nome nem contactos) e o anúncio vão para os nossos fornecedores de IA (Anthropic e OpenAI) só para preparar isto.",
+      consent: "O texto do teu CV e a nota (sem o teu nome nem contactos) e o anúncio vão para o nosso fornecedor de IA (Anthropic) só para preparar isto.",
       consentNeeded: "Marca a caixa acima para preparar.",
       submit: "Preparar",
       cancel: "Cancelar",
@@ -142,7 +142,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       no_cv: "Carrega o teu CV ou cria-o connosco primeiro: a IA só trabalha a partir do teu CV.",
       invalid: "Falta alguma coisa. Tenta outra vez.",
       signed_out: "Entra outra vez.",
-      consent: "Marca a caixa sobre os fornecedores de IA para preparar.",
+      consent: "Marca a caixa sobre o fornecedor de IA para preparar.",
     },
     ready: {
       bell: "O teu CV e a mensagem estão prontos",
@@ -170,7 +170,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       cvBase: "Mi perfil (nuevo CV base)",
       note: "¿Algo que destacar? (opcional)",
       notePlaceholder: "p. ej.: usé esta herramienta a diario en mi último trabajo",
-      consent: "El texto de tu CV y la nota (sin tu nombre ni contactos) y el anuncio van a nuestros proveedores de IA (Anthropic y OpenAI) solo para prepararlo.",
+      consent: "El texto de tu CV y la nota (sin tu nombre ni contactos) y el anuncio van a nuestro proveedor de IA (Anthropic) solo para prepararlo.",
       consentNeeded: "Marca la casilla de arriba para preparar.",
       submit: "Preparar",
       cancel: "Cancelar",
@@ -201,7 +201,7 @@ export const JOBPREP_COPY: Record<AppLocale, C> = {
       no_cv: "Sube tu CV o créalo con nosotros primero: la IA solo trabaja a partir de tu CV.",
       invalid: "Falta algo. Inténtalo de nuevo.",
       signed_out: "Vuelve a entrar.",
-      consent: "Marca la casilla sobre los proveedores de IA para preparar.",
+      consent: "Marca la casilla sobre el proveedor de IA para preparar.",
     },
     ready: {
       bell: "Tu CV y el mensaje están listos",
@@ -220,4 +220,29 @@ export function redactedLine(l: AppLocale, n: number | null | undefined): string
   if (!n || n < 1) return null;
   const c = JOBPREP_COPY[l].redacted;
   return n === 1 ? c.one : c.many.replace("{n}", String(n));
+}
+
+/**
+ * Codex provider (Pedro, 2026-12-08) · the consent text naming Anthropic AND OpenAI (job-prep consent "2026-12-08"). Shown only
+ * while the admin switch "ai_codex_consent" is on; off, JOBPREP_COPY above is exactly the production text.
+ */
+const CODEX_CONSENT: Record<AppLocale, { dialog: string; error: string }> = {
+  en: {
+    dialog: "Your CV text and note (without your name or contact details) and the job ad are sent to our AI providers (Anthropic and OpenAI) only to prepare this.",
+    error: "Tick the box about the AI providers to prepare.",
+  },
+  pt: {
+    dialog: "O texto do teu CV e a nota (sem o teu nome nem contactos) e o anúncio vão para os nossos fornecedores de IA (Anthropic e OpenAI) só para preparar isto.",
+    error: "Marca a caixa sobre os fornecedores de IA para preparar.",
+  },
+  es: {
+    dialog: "El texto de tu CV y la nota (sin tu nombre ni contactos) y el anuncio van a nuestros proveedores de IA (Anthropic y OpenAI) solo para prepararlo.",
+    error: "Marca la casilla sobre los proveedores de IA para preparar.",
+  },
+};
+/** The job-prep copy for the switch state: on → the consent naming Anthropic and OpenAI; off → production. */
+export function jobPrepCopyFor(l: AppLocale, codexOn: boolean): C {
+  const base = JOBPREP_COPY[l];
+  if (!codexOn) return base;
+  return { ...base, dialog: { ...base.dialog, consent: CODEX_CONSENT[l].dialog }, errors: { ...base.errors, consent: CODEX_CONSENT[l].error } };
 }

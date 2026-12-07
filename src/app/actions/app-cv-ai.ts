@@ -6,6 +6,8 @@ import { currentAccess } from "@/lib/app/entitlements-server";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { createCvFromAnswers, createRequest, type RequestError } from "@/lib/app/cv-ai/service";
 import type { AiKind } from "@/lib/app/cv-ai/core";
+import { cvAiConsentData, hasCvAiConsent } from "@/lib/app/job-prep/core";
+import { getAppSettings } from "@/lib/app/settings";
 
 /**
  * "Improve with AI" and "Other language" (spec CV IA §7.1, §8.1). Checked on the server, never only in the UI:
@@ -23,9 +25,12 @@ export async function requestCvAi(versionId: string, kind: AiKind, targetLocale?
   if (!ent.can("cvAi", "edit") || ent.readOnly) return { ok: false, error: "forbidden" };
   if (kind !== "REVIEW" && kind !== "LANGUAGE") return { ok: false, error: "not_found" };
   if (typeof versionId !== "string" || !versionId) return { ok: false, error: "not_found" };
-  if (!account.cvAiConsentAt) {
+  // Codex provider (Pedro, 2026-12-08, decision 1): switch "ai_codex_consent" off → exactly production (any stored date
+  // counts); on → only the "2026-12-08" text (naming Anthropic and OpenAI) counts, and ticking stores that version.
+  const codexOn = (await getAppSettings()).aiCodexConsent;
+  if (!hasCvAiConsent(account, codexOn)) {
     if (!opts.consent) return { ok: false, error: "consent" };
-    await appDb().academyLearner.update({ where: { id: account.id }, data: { cvAiConsentAt: new Date() } });
+    await appDb().academyLearner.update({ where: { id: account.id }, data: cvAiConsentData(codexOn, new Date()) });
   }
   if (!limiter.check(account.id).ok) return { ok: false, error: "rate_limited" };
   const answers = kind === "REVIEW" && Array.isArray(opts.answers) ? opts.answers.filter((a) => a && typeof a.question === "string" && typeof a.answer === "string").slice(0, 5) : undefined;

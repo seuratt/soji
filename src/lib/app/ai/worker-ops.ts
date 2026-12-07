@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { appDb } from "@/lib/app/db";
-import { prepKind } from "@/lib/app/job-prep/core";
+import { consentProviders, cvAiConsentProviders, prepKind } from "@/lib/app/job-prep/core";
+import { codexConsentOn } from "@/lib/app/settings";
 import { recordAiUsage, type AiQueue, type AiUsageKind, type WorkerUsage } from "./cost";
 
 /**
@@ -45,10 +46,22 @@ export async function recordWorkerUsage(queue: AiQueue, id: string, calls: Worke
   // the item's state now (the call was billed). Without a token (older callers): only while leased, no idempotency key.
   const inWindow = !!claim && claim.issuedAt.getTime() >= now.getTime() - CLAIM_MAX_LIFE_MS - USAGE_GRACE_MS && claim.issuedAt.getTime() <= now.getTime() + 60_000;
   if (!leased && !inWindow) return { recorded: 0, status: 409 };
+  // R2-i2 · Codex runs ("codex-*") are accepted only for items whose consent allows Codex now (switch on + the new text):
+  // a record that says otherwise is refused (403 = the worker stops the item), never stored as if it were fine.
+  if (calls.some((c) => c.model.startsWith("codex-")) && !(await codexAllowed(queue, row.accountId, row.kind))) return { recorded: 0, status: 403 };
   // Round 9 · the verifier's calls are recorded as their own kind ("VERIFY"); every other kind comes from the row.
   const fromRow: AiUsageKind = opts.kindHint === "VERIFY" ? "VERIFY" : queue === "JOB_PREP" ? (prepKind(row.kind) === "FULL" ? "JOB_PREP" : (prepKind(row.kind) as AiUsageKind)) : (row.kind as AiUsageKind);
   const r = await recordAiUsage({ kind: fromRow, queue, itemId: id.slice(0, 191), learnerId: row.accountId }, calls, now, claim ? String(opts.claimToken) : undefined);
   return { recorded: r.recorded, status: 200 };
+}
+
+/** Whether this item's account may have its data sent to Codex: the switch "ai_codex_consent" and the item's own consent. */
+async function codexAllowed(queue: AiQueue, accountId: string, kind: string | null): Promise<boolean> {
+  const on = await codexConsentOn();
+  if (!on) return false;
+  const acc = await appDb().academyLearner.findUnique({ where: { id: accountId }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true, cvAiConsentAt: true, cvAiConsentVersion: true } });
+  const providers = queue === "JOB_PREP" ? consentProviders(acc, on) : cvAiConsentProviders(kind ?? "", acc, on);
+  return providers.includes("codex");
 }
 
 export const LEASE_EXTEND_MS = 30 * 60_000;

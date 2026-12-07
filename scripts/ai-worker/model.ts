@@ -52,6 +52,12 @@ export class ProviderUnavailableError extends Error {
   }
 }
 /** Runs made before an error (Codex runs before a Claude API error, or a ProviderUnavailableError's own). */
+/**
+ * Codex provider (R2-M1) · this item failed on Codex for a reason that belongs to the item (the no-PII probe still works:
+ * context window, content policy...): ONE normal attempt is used (not free), and the server decides whether to go on.
+ */
+export class ItemFailedError extends ProviderUnavailableError {}
+
 export function priorCallsOf(e: unknown): CallTokens[] {
   const c = e instanceof ProviderUnavailableError || e instanceof LeaseLostError ? e.calls : (e as { priorCalls?: unknown } | null)?.priorCalls;
   return Array.isArray(c) ? (c as CallTokens[]) : [];

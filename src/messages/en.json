@@ -263,7 +263,9 @@
   },
   "legal": {
     "privacyTitle": "Privacy policy",
-    "privacyUpdated": "Last updated: December 2026",
+    "privacyUpdated": "Last updated: November 2026",
+    "privacyUpdatedCodex": "Last updated: December 2026",
+    "privacyProcessorsCodex": "We use service providers that process data on our behalf: web hosting (Hostinger), email delivery, payments (Stripe), AI processing for the paid CV Rebuild (Anthropic), AI processing for the AI features of the SOJI App, such as application preparations (Anthropic and OpenAI), and the analytics providers named above (Google and Microsoft). Some of them may process data outside the European Economic Area, relying on safeguards such as standard contractual clauses. We do not sell personal data.",
     "privacyBody": [
       "## Who is responsible",
       "SOJI (\"we\", \"us\") operates hiring.sojistudio.com and is the controller of the personal data described in this policy. You can contact us at info@sojistudio.com.",
@@ -278,7 +280,7 @@
       "**SOJI Pro waiting list.** If you leave your email on the /pro page, we use it only to confirm your seat and tell you about the launch. We keep the email until 12 months after the launch or until you ask to leave (link in the confirmation email, or by replying to any email from us).",
       "**Messages you send us.** If you email us, we keep the conversation as long as needed to answer you and handle any follow-up.",
       "## Who processes data for us",
-      "We use service providers that process data on our behalf: web hosting (Hostinger), email delivery, payments (Stripe), AI processing for the paid CV Rebuild (Anthropic), AI processing for the AI features of the SOJI App, such as application preparations (Anthropic and OpenAI), and the analytics providers named above (Google and Microsoft). Some of them may process data outside the European Economic Area, relying on safeguards such as standard contractual clauses. We do not sell personal data.",
+      "We use service providers that process data on our behalf: web hosting (Hostinger), email delivery, payments (Stripe), AI processing for the paid CV Rebuild (Anthropic), and the analytics providers named above (Google and Microsoft). Some of them may process data outside the European Economic Area, relying on safeguards such as standard contractual clauses. We do not sell personal data.",
       "## Referral links and other sites",
       "If you click an \"Apply\" link, you leave SOJI and apply directly on the platform's site. SOJI does not collect or store what you submit there. Apply links are referral links: the destination platform may use cookies or URL parameters to attribute your application to us, and SOJI may earn a referral reward if you are hired through them. This costs you nothing.",
       "**Partner roles under Worldwide searches.** When you search Worldwide jobs, your IP address and browser name are sent to Careerjet to show partner roles for your search; SOJI does not store them.",

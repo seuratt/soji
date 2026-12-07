@@ -10,8 +10,8 @@ export const SUPPORT_PILOT_INTAKE_KEY = "support_pilot_intake_open";
 /** New App identities: registration, social sign-up, trial, waitlist and invitations for people without App access. */
 export const APP_ADMISSIONS_KEY = "app_admissions_open";
 
-export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "gamification_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode";
-export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "gamification_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode"];
+export type AppSettingKey = typeof SUPPORT_PILOT_INTAKE_KEY | typeof APP_ADMISSIONS_KEY | "app_enabled" | "app_signup_open" | "app_seat_cap" | "cv_ai_enabled" | "app_billing_enabled" | "pro_early_days" | "app_pulse_enabled" | "app_interview_enabled" | "app_public_profile_enabled" | "app_plus_enabled" | "app_packs_enabled" | "app_plus_capacity" | "app_trial_emails_enabled" | "job_prep_enabled" | "app_v2" | "app_v2_preview" | "gamification" | "gamification_preview" | "gamification_chest_reward" | "gamification_peers" | "gamification_invites" | "ai_daily_alert_eur" | "ai_monthly_cap_eur" | "ai_executor" | "ai_soft_flags_mode" | "ai_codex_consent";
+export const APP_SETTING_KEYS: AppSettingKey[] = [SUPPORT_PILOT_INTAKE_KEY, APP_ADMISSIONS_KEY, "app_enabled", "app_signup_open", "app_seat_cap", "cv_ai_enabled", "app_billing_enabled", "pro_early_days", "app_pulse_enabled", "app_interview_enabled", "app_public_profile_enabled", "app_plus_enabled", "app_packs_enabled", "app_trial_emails_enabled", "job_prep_enabled", "app_v2", "app_v2_preview", "gamification", "gamification_preview", "gamification_chest_reward", "gamification_peers", "gamification_invites", "ai_daily_alert_eur", "ai_monthly_cap_eur", "ai_executor", "ai_soft_flags_mode", "ai_codex_consent"];
 
 export const DEFAULT_SEAT_CAP = 50;
 /**
@@ -94,6 +94,14 @@ export type AppSettings = {
    * is rejected like any invented employer.
    */
   aiSoftFlagsMode: SoftFlagsMode;
+  /**
+   * Codex provider (Pedro, 2026-12-08) · "ai_codex_consent", off by default. Off: the consent texts and versions are exactly
+   * the production ones (Anthropic only: job-prep "2026-11-30", the CV-AI consent without a version), the privacy notice
+   * does not name OpenAI, and every item is Claude-only. On (the go-live step, together with AI_PROVIDER=codex): the new
+   * texts naming Anthropic and OpenAI are asked (job-prep "2026-12-08", CV-AI "2026-12-08") and only items whose consent is
+   * the new text may run on Codex.
+   */
+  aiCodexConsent: boolean;
 };
 
 export type SoftFlagsMode = "hard" | "soft";
@@ -156,12 +164,18 @@ export function parseAppSettings(get: (k: AppSettingKey) => string | undefined):
     aiMonthlyCapEur: parseEuros(get("ai_monthly_cap_eur"), DEFAULT_AI_MONTHLY_CAP_EUR),
     aiExecutor: parseAiExecutor(get("ai_executor")),
     aiSoftFlagsMode: parseSoftFlagsMode(get("ai_soft_flags_mode")),
+    aiCodexConsent: get("ai_codex_consent") === "true",
   };
 }
 
 export function parseEarlyDays(raw: string | undefined): number {
   const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
   return Number.isInteger(n) && n >= 0 && n <= MAX_EARLY_DAYS ? n : DEFAULT_EARLY_DAYS;
+}
+
+/** Codex provider · the "ai_codex_consent" switch alone (see AppSettings.aiCodexConsent). Off on any read error. */
+export async function codexConsentOn(): Promise<boolean> {
+  return (await getAppSettings()).aiCodexConsent;
 }
 
 export async function getAppSettings(): Promise<AppSettings> {

@@ -46,7 +46,8 @@ export function loadCodexConfig(env: Env = process.env): CodexConfig {
   const extra = (env.CODEX_DISABLE_FEATURES ?? "").split(",").map((f) => f.trim()).filter((f) => /^[a-z0-9_]{1,60}$/.test(f));
   return {
     bin: env.CODEX_BIN?.trim() || "codex",
-    model: (env.CODEX_MODEL?.trim() ?? "").replace(/[^\w.:-]/g, "").slice(0, 60),
+    // R2-m5 · starts with a letter/digit (never a flag), at most 60 chars; anything else = the CLI's default model.
+    model: /^[A-Za-z0-9][\w.:-]{0,59}$/.test(env.CODEX_MODEL?.trim() ?? "") ? env.CODEX_MODEL!.trim() : "",
     timeoutMs: num(env.CODEX_TIMEOUT_MS, 420_000, 30_000, CODEX_MAX_TIMEOUT_MS),
     cooldownMs: num(env.CODEX_COOLDOWN_MS, 1_800_000, 60_000, 86_400_000),
     outputSchema: env.CODEX_OUTPUT_SCHEMA !== "off",

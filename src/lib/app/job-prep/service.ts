@@ -22,7 +22,7 @@ import { sendTransactional } from "@/lib/mail/transactional";
 import { absoluteUrl } from "@/lib/site";
 import { docToText, type CvDoc } from "@/lib/cv/render";
 import { CV_SECTION_LABELS, isCvDocLocale } from "@/lib/cv/cv-options";
-import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, consentProviders, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
+import { JOB_PREP_COUNTED, JOB_PREP_RULES, MAX_ATTEMPTS, NOTE_MAX_CHARS, messageLocaleOf, consentProviders, requestProviders, jobPrepAllowance, keepsCv, prepKind, spendsExtra, JOB_PREPS_PER_WEEK, validateJobPrep, type JobPrepKind, type JobPrepStatus } from "./core";
 import { callJobPrep, IN_APP_WORST_CALL_MS, jobPrepConfigured } from "./ai";
 import { extendLease, issueClaimToken } from "@/lib/app/ai/worker-ops";
 import { LETTER_MAX_CHARS, MESSAGE_MAX_CHARS, cleanGapAnswers, confirmedFacts, gapFactProblem, type GapAnswer } from "./core";
@@ -34,7 +34,8 @@ import { INJECTION_RE } from "@/lib/cv/validate";
 import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
 import { redactPII } from "@/lib/cv/pii";
 import { aiPaused, aiRequestsPaused, noteCodexWorker, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
-import { claimOpen, itemProviders, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
+import { claimOpen, freeRetryAfter, itemProviders, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
+import { queuedJobPrepIds } from "@/lib/app/ai/claim-query";
 import type { AiProvider } from "./core";
 import { changeReview } from "@/lib/app/ai/decisions";
 import { confirmFlagIn, flagViews, notVerifiedIn } from "@/lib/app/ai/flags";
@@ -164,9 +165,12 @@ export async function requestJobPrep(
   now: Date,
 ): Promise<{ ok: true; id: string; existing: boolean } | { ok: false; error: JobPrepError }> {
   let kind = prepKind(input.kind);
-  if (!(await getAppSettings()).jobPrepEnabled) return { ok: false, error: "disabled" };
-  // APP-559: the monthly AI cap is reached (and no Codex worker can take it) → refuse before anything is stored.
-  if (await aiRequestsPaused(now)) return { ok: false, error: "paused" };
+  const settings = await getAppSettings();
+  if (!settings.jobPrepEnabled) return { ok: false, error: "disabled" };
+  // APP-559: the monthly AI cap is reached (and, R2-m3, this account's consent cannot go to a running Codex worker) → refuse
+  // before anything is stored.
+  const consentRow = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } });
+  if (await aiRequestsPaused(now, requestProviders(consentRow, settings.aiCodexConsent))) return { ok: false, error: "paused" };
   const l = appLocale(account.locale);
   if (input.language != null && !isCvDocLocale(input.language)) return { ok: false, error: "invalid" };
   // A3: a new run from a ready preparation keeps its CV, language and note, and adds the facts the person confirmed.
@@ -270,13 +274,13 @@ const ROUTINE_LEASE_MS = 30 * 60_000;
 type PrepRow = NonNullable<Awaited<ReturnType<ReturnType<typeof appDb>["jobPrep"]["findUnique"]>>>;
 
 /** Loads what the executor needs for one claimed row, or fails the row (plan gone, CV with contacts, role closed). */
-async function itemFor(row: PrepRow, now: Date): Promise<{ item: JobPrepItem; source: CvDoc; jobText: string } | null> {
+async function itemFor(row: PrepRow, now: Date, codexOn = false): Promise<{ item: JobPrepItem; source: CvDoc; jobText: string } | null> {
   const fail = (error: string) => appDb().jobPrep.update({ where: { id: row.id }, data: { status: "FAILED", error, leaseUntil: null, finishedAt: new Date() } });
   const acc = await appDb().academyLearner.findUnique({ where: { id: row.accountId } });
   if (!acc || acc.deletedAt || !getEntitlement(acc, now).paid) return void (await fail("plan_changed")), null;
   // APP-552: nothing goes to the AI provider without the account's stored consent (withdrawn or unknown text → stops here).
   // Codex provider: the older Anthropic-only text still allows the Claude API (consentProviders; the claim narrows it).
-  if (!consentProviders(acc).length) return void (await fail("no_consent")), null;
+  if (!consentProviders(acc, codexOn).length) return void (await fail("no_consent")), null;
   const src = await appDb().cvVersion.findFirst({ where: { id: row.versionId, accountId: row.accountId } });
   const parsed = src ? cvDocSchema.safeParse(src.doc) : null;
   const source = parsed?.success ? (parsed.data as CvDoc) : null;
@@ -327,33 +331,29 @@ export async function claimJobPreps(limit: number, now = new Date(), offer: Clai
     await appDb().jobPrep.updateMany({
       where: { id: e.id, status: "RUNNING", leaseUntil: e.leaseUntil },
       data: free
-        ? { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null }
+        ? { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, e.freeRetries ?? 0) }
         : e.attempts + 1 >= MAX_ATTEMPTS ? { status: "FAILED", error: "lease expired too many times", leaseUntil: null, finishedAt: now } : { status: "QUEUED", attempts: { increment: 1 }, leaseUntil: null },
     });
   }
   const want = Math.min(Math.max(limit, 1), 5);
   const out: JobPrepItem[] = [];
-  // Codex provider: items no offered provider may run are skipped (not leased); the scan pages past them (at most 200 rows),
-  // so a queue head the worker cannot run never starves the items behind it.
-  const skipped: string[] = [];
-  for (let page = 0; page < 8 && out.length < want; page++) {
-    const rows = await appDb().jobPrep.findMany({ where: { status: "QUEUED", ...(skipped.length ? { id: { notIn: skipped } } : {}) }, orderBy: { createdAt: "asc" }, take: 25 });
-    if (!rows.length) break;
-    for (const r of rows) {
-      if (out.length >= want) break;
-      const acc = await appDb().academyLearner.findUnique({ where: { id: r.accountId }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } });
-      const consent = consentProviders(acc);
-      // No consent at all: leased and failed by itemFor ("no_consent"), as before. Otherwise skipped when nobody may run it.
-      const providers = consent.length ? itemProviders(consent, offer, capped) : [];
-      if (consent.length && !providers.length) {
-        skipped.push(r.id);
-        continue;
-      }
-      const got = await appDb().jobPrep.updateMany({ where: { id: r.id, status: "QUEUED" }, data: { status: "RUNNING", leaseUntil: new Date(now.getTime() + ROUTINE_LEASE_MS) } });
-      if (!got.count) continue;
-      const loaded = await itemFor(r, now);
-      if (loaded) out.push({ ...loaded.item, providers });
-    }
+  const codexOn = settings.aiCodexConsent;
+  // R2-m2 · the scan is filtered in SQL by the account's consent (claim-query.ts): items the offer cannot run are never read,
+  // so nothing starves behind them. R2-m1 · items in a free-retry back-off are not returned either.
+  const ids = await queuedJobPrepIds({ offer, capped, codexOn, now, take: Math.max(want * 3, 10) });
+  const rows = ids.length ? await appDb().jobPrep.findMany({ where: { id: { in: ids }, status: "QUEUED" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : [];
+  for (const r of rows) {
+    if (out.length >= want) break;
+    // Re-checked in code: the consent may have changed since the scan.
+    const acc = await appDb().academyLearner.findUnique({ where: { id: r.accountId }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } });
+    const consent = consentProviders(acc, codexOn);
+    // No consent at all: leased and failed by itemFor ("no_consent"), as before. Otherwise skipped when nobody may run it.
+    const providers = consent.length ? itemProviders(consent, offer, capped) : [];
+    if (consent.length && !providers.length) continue;
+    const got = await appDb().jobPrep.updateMany({ where: { id: r.id, status: "QUEUED" }, data: { status: "RUNNING", leaseUntil: new Date(now.getTime() + ROUTINE_LEASE_MS) } });
+    if (!got.count) continue;
+    const loaded = await itemFor(r, now, codexOn);
+    if (loaded) out.push({ ...loaded.item, providers });
   }
   return out;
 }
@@ -657,7 +657,8 @@ export async function failJobPrep(id: string, reason: string, mode: { retry: boo
   // Codex provider (Pedro, 2026-12-08): a technical failure (timeout, expired login, missing binary, the worker's own
   // error) goes back to the queue WITHOUT using one of the person's attempts, up to MAX_FREE_RETRIES; then it counts.
   if (mode.free && (row.freeRetries ?? 0) < MAX_FREE_RETRIES) {
-    await appDb().jobPrep.update({ where: { id }, data: { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, error: reason.slice(0, 500) } });
+    // R2-m1 · not claimed again before a growing back-off, so it does not sit at the head of the queue.
+    await appDb().jobPrep.update({ where: { id }, data: { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, row.freeRetries ?? 0), error: reason.slice(0, 500) } });
     return { ok: true, status: 200, state: "QUEUED", retry: false, free: true };
   }
   if (mode.free) mode = { retry: true };

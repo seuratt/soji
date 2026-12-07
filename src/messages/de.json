@@ -263,7 +263,9 @@
   },
   "legal": {
     "privacyTitle": "Datenschutzerklärung",
-    "privacyUpdated": "Zuletzt aktualisiert: Dezember 2026",
+    "privacyUpdated": "Zuletzt aktualisiert: November 2026",
+    "privacyUpdatedCodex": "Zuletzt aktualisiert: Dezember 2026",
+    "privacyProcessorsCodex": "Wir setzen Dienstleister ein, die Daten in unserem Auftrag verarbeiten: Webhosting (Hostinger), E-Mail-Versand, Zahlungen (Stripe), KI-Verarbeitung für den kostenpflichtigen CV Rebuild (Anthropic), KI-Verarbeitung für die KI-Funktionen der SOJI App, etwa die Vorbereitung von Bewerbungen (Anthropic und OpenAI), sowie die oben genannten Analyseanbieter (Google und Microsoft). Einige von ihnen verarbeiten Daten möglicherweise außerhalb des Europäischen Wirtschaftsraums und stützen sich dabei auf Garantien wie Standardvertragsklauseln. Wir verkaufen keine personenbezogenen Daten.",
     "privacyBody": [
       "## Verantwortlicher",
       "SOJI („wir“, „uns“) betreibt hiring.sojistudio.com und ist Verantwortlicher für die in dieser Erklärung beschriebenen personenbezogenen Daten. Sie erreichen uns unter info@sojistudio.com.",
@@ -278,7 +280,7 @@
       "**SOJI Pro Warteliste.** Wenn Sie Ihre E-Mail auf der Seite /pro hinterlassen, nutzen wir sie nur, um Ihren Platz zu bestätigen und Sie über den Start zu informieren. Wir speichern die E-Mail bis 12 Monate nach dem Start oder bis Sie den Austritt verlangen (Link in der Bestätigungs-E-Mail oder per Antwort auf eine unserer E-Mails).",
       "**Nachrichten, die Sie uns senden.** Wenn Sie uns eine E-Mail schreiben, bewahren wir den Schriftwechsel so lange auf, wie es für die Beantwortung und etwaige Rückfragen erforderlich ist.",
       "## Wer Daten für uns verarbeitet",
-      "Wir setzen Dienstleister ein, die Daten in unserem Auftrag verarbeiten: Webhosting (Hostinger), E-Mail-Versand, Zahlungen (Stripe), KI-Verarbeitung für den kostenpflichtigen CV Rebuild (Anthropic), KI-Verarbeitung für die KI-Funktionen der SOJI App, etwa die Vorbereitung von Bewerbungen (Anthropic und OpenAI), sowie die oben genannten Analyseanbieter (Google und Microsoft). Einige von ihnen verarbeiten Daten möglicherweise außerhalb des Europäischen Wirtschaftsraums und stützen sich dabei auf Garantien wie Standardvertragsklauseln. Wir verkaufen keine personenbezogenen Daten.",
+      "Wir setzen Dienstleister ein, die Daten in unserem Auftrag verarbeiten: Webhosting (Hostinger), E-Mail-Versand, Zahlungen (Stripe), KI-Verarbeitung für den kostenpflichtigen CV Rebuild (Anthropic) sowie die oben genannten Analyseanbieter (Google und Microsoft). Einige von ihnen verarbeiten Daten möglicherweise außerhalb des Europäischen Wirtschaftsraums und stützen sich dabei auf Garantien wie Standardvertragsklauseln. Wir verkaufen keine personenbezogenen Daten.",
       "## Empfehlungslinks und andere Websites",
       "Wenn Sie auf einen „Apply“-Link klicken, verlassen Sie SOJI und bewerben sich direkt auf der Website der Plattform. SOJI erhebt oder speichert nicht, was Sie dort eingeben. Bewerbungslinks sind Empfehlungslinks: Die Zielplattform kann Cookies oder URL-Parameter verwenden, um Ihre Bewerbung uns zuzuordnen, und SOJI kann eine Vermittlungsprämie erhalten, wenn Sie darüber eingestellt werden. Für Sie entstehen dadurch keine Kosten.",
       "**Partnerstellen bei Worldwide-Suchen.** Wenn Sie Worldwide-Stellen suchen, werden Ihre IP-Adresse und der Name Ihres Browsers an Careerjet gesendet, um Partnerstellen zu Ihrer Suche anzuzeigen; SOJI speichert sie nicht.",

@@ -33,3 +33,14 @@ export const claimOpen = (offer: ClaimOffer, capReached: boolean) => offer.provi
 
 /** Technical failures given back to the queue without using an attempt, per item; past this they count like before. */
 export const MAX_FREE_RETRIES = 8;
+
+/**
+ * R2-m1 · after a free return the item is not claimed again before this: 1 min, doubling per free retry, at most 1 h. A
+ * repeatedly failing item no longer sits at the head of the queue in front of the others.
+ */
+export const FREE_RETRY_BASE_MS = 60_000;
+export const FREE_RETRY_MAX_MS = 60 * 60_000;
+export function freeRetryAfter(now: Date, freeRetriesSoFar: number): Date {
+  const n = Math.max(0, Math.min(freeRetriesSoFar, 20));
+  return new Date(now.getTime() + Math.min(FREE_RETRY_BASE_MS * 2 ** n, FREE_RETRY_MAX_MS));
+}

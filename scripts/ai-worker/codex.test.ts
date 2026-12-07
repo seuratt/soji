@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SojiApi } from "./api";
-import { classifyFailure, codexArgs, codexClient, codexModelLabel, codexPreflight, directExecutor, parseEvents, parseFeatures, socketExecutor, spawnRunner, toolNames, toolsArgs, type CodexExecutor, type CodexJob, type CodexRunner } from "./codex";
-import { handleJob, parseJob } from "./codex-wrapper";
+import { classifyFailure, codexArgs, codexClient, codexModelLabel, codexPreflight, codexProbe, directExecutor, safeDisable, parseEvents, parseFeatures, socketExecutor, spawnRunner, toolNames, toolsArgs, type CodexExecutor, type CodexJob, type CodexRunner } from "./codex";
+import { DEFAULT_CODEX_DISABLE } from "./codex-config";
+import { handleJob, parseJob, readJobLine } from "./codex-wrapper";
 import { ConfigError, describeConfig, loadCodexConfig, loadConfig, type CodexConfig } from "./config";
 import { extractJsonObject, MAX_ANSWER_CHARS, validateAgainstSchema } from "./json-check";
 import { jsonOf, usageOf, type ModelClient } from "./model";
@@ -41,9 +42,13 @@ const CFG: CodexConfig = { ...loadCodexConfig({}), model: "gpt-5.5-codex", timeo
 const LABEL = "codex-gpt-5.5-codex";
 
 type Step = { text?: string; usage?: { input_tokens: number; cached_input_tokens: number; output_tokens: number }; code?: number; stderr?: string; errorEvent?: string; timedOut?: boolean; spawnError?: string };
+/** What `codex features list` prints on the fake CLI (the soji-codex runner reads it before every exec/tools job). */
+const CLI_FEATURES = ["shell_tool  stable  true", "unified_exec  stable  true", "apps  stable  true", "untrusted_as_tool_output  stable  true", "fast_mode  stable  true"].join("\n");
+
 function fakeRunner(steps: Step[]) {
   const seen: { args: string[]; input: string; env: Record<string, string | undefined>; cwd: string }[] = [];
   const runner: CodexRunner = async (_bin, args, input, opts) => {
+    if (args[0] === "features") return { code: 0, stdout: CLI_FEATURES, stderr: "", timedOut: false };
     seen.push({ args, input, env: opts.env, cwd: opts.cwd });
     const s = steps.shift();
     if (!s) throw new Error("no more fake codex steps");
@@ -481,15 +486,12 @@ describe("Codex provider: isolation (the soji-codex runner over a unix socket)",
     // The runner side: its own environment only (what soji-codex@.service sets), never the worker's.
     const runnerEnv = { PATH: "/usr/bin", CODEX_HOME: "/var/lib/soji-codex/home", HOME: "/var/lib/soji-codex/home", LANG: "C.UTF-8" };
     const sock = path.join(tmpRoot, "c.sock");
-    const server = net.createServer({ allowHalfOpen: true }, (c) => {
-      let raw = "";
-      c.setEncoding("utf8");
-      c.on("data", (d: string) => (raw += d));
-      c.on("end", async () => {
-        raws.push(raw);
-        const r = await handleJob(raw, directExecutor({ bin: "codex", runner, tmpRoot, env: runnerEnv }));
-        c.end(JSON.stringify(r));
-      });
+    const server = net.createServer({ allowHalfOpen: true }, async (c) => {
+      // The real runner's reading code: the job is the first line, the worker keeps the connection open.
+      const { raw, hangup } = await readJobLine(c);
+      raws.push(raw);
+      const r = await handleJob(raw, directExecutor({ bin: "codex", runner, tmpRoot, env: runnerEnv }), hangup);
+      c.end(JSON.stringify(r));
     });
     await new Promise<void>((r) => server.listen(sock, r));
     try {
@@ -531,12 +533,21 @@ describe("Codex provider: isolation (the soji-codex runner over a unix socket)",
   it("the runner validates every job: unknown op, bad model, bad feature names, oversized fields are refused; timeout capped at 10 min", async () => {
     expect(() => parseJob("nope")).toThrow();
     expect(() => parseJob(JSON.stringify({ op: "shell", cmd: "id" }))).toThrow(/unknown op/);
-    expect(() => parseJob(JSON.stringify({ op: "tools", model: "x; rm -rf /", disable: [] }))).toThrow(/model/);
-    expect(() => parseJob(JSON.stringify({ op: "tools", model: "", disable: ["--yolo"] }))).toThrow(/feature/);
-    expect(() => parseJob(JSON.stringify({ op: "exec", prompt: "", schema: null, model: "", effort: "", disable: [], timeoutMs: 1 }))).toThrow(/prompt/);
-    expect(() => parseJob(JSON.stringify({ op: "exec", prompt: "p", schema: null, model: "", effort: "insane", disable: [], timeoutMs: 1 }))).toThrow(/effort/);
-    const j = parseJob(JSON.stringify({ op: "exec", prompt: "p", schema: { type: "object" }, model: "gpt-6.1-sol", effort: "high", disable: ["shell_tool"], timeoutMs: 9_999_999, env: { X: "1" }, bin: "/bin/sh" }));
-    expect(j).toEqual({ op: "exec", prompt: "p", schema: { type: "object" }, model: "gpt-6.1-sol", effort: "high", disable: ["shell_tool"], timeoutMs: 600_000 });
+    const REQ = ["shell_tool", "unified_exec"];
+    expect(() => parseJob(JSON.stringify({ op: "tools", model: "x; rm -rf /", disable: REQ }))).toThrow(/model/);
+    // R2-m5 · a model never starts with "-" (it could read as a flag) and is at most 60 chars.
+    expect(() => parseJob(JSON.stringify({ op: "tools", model: "-c", disable: REQ }))).toThrow(/model/);
+    expect(() => parseJob(JSON.stringify({ op: "tools", model: ".hidden", disable: REQ }))).toThrow(/model/);
+    expect(() => parseJob(JSON.stringify({ op: "tools", model: `a${"b".repeat(60)}`, disable: REQ }))).toThrow(/model/);
+    expect(parseJob(JSON.stringify({ op: "tools", model: `a${"b".repeat(59)}`, disable: REQ }))).toMatchObject({ op: "tools" });
+    expect(() => parseJob(JSON.stringify({ op: "tools", model: "", disable: [...REQ, "--yolo"] }))).toThrow(/feature/);
+    // R2-M2 · a list without shell_tool/unified_exec (or empty) is refused outright.
+    expect(() => parseJob(JSON.stringify({ op: "tools", model: "", disable: [] }))).toThrow(/shell_tool/);
+    expect(() => parseJob(JSON.stringify({ op: "exec", prompt: "p", schema: null, model: "", effort: "", disable: ["shell_tool"], timeoutMs: 1 }))).toThrow(/unified_exec/);
+    expect(() => parseJob(JSON.stringify({ op: "exec", prompt: "", schema: null, model: "", effort: "", disable: REQ, timeoutMs: 1 }))).toThrow(/prompt/);
+    expect(() => parseJob(JSON.stringify({ op: "exec", prompt: "p", schema: null, model: "", effort: "insane", disable: REQ, timeoutMs: 1 }))).toThrow(/effort/);
+    const j = parseJob(JSON.stringify({ op: "exec", prompt: "p", schema: { type: "object" }, model: "gpt-6.1-sol", effort: "high", disable: REQ, timeoutMs: 9_999_999, env: { X: "1" }, bin: "/bin/sh" }));
+    expect(j).toEqual({ op: "exec", prompt: "p", schema: { type: "object" }, model: "gpt-6.1-sol", effort: "high", disable: REQ, timeoutMs: 600_000 });
     const refused = await handleJob(JSON.stringify({ op: "shell" }), async () => {
       throw new Error("must not run");
     });
@@ -675,7 +686,8 @@ describe("Codex provider: helpers", () => {
     expect([...f.enabled]).toEqual(["shell_tool"]);
     expect(toolNames([{ type: "additional_tools", tools: [{ type: "namespace", name: "functions", tools: [{ type: "function", name: "spawn_agent" }, { type: "custom", name: "exec" }] }] }])).toEqual(["exec", "spawn_agent"]);
     expect(toolNames([{ type: "additional_tools", tools: [] }, { type: "message", content: [{ name: "not a tool" }] }])).toEqual([]);
-    expect(toolsArgs({ model: "gpt-6.1-sol", disable: ["shell_tool"] })).toEqual(["debug", "prompt-input", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", 'model="gpt-6.1-sol"', "--disable", "shell_tool", "Reply with OK."]);
+    // R2-m6 · the tool check uses the run's settings: read-only sandbox, model and effort.
+    expect(toolsArgs({ model: "gpt-6.1-sol", effort: "high", disable: ["shell_tool"] })).toEqual(["debug", "prompt-input", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", 'sandbox_mode="read-only"', "-c", 'model="gpt-6.1-sol"', "-c", 'model_reasoning_effort="high"', "--disable", "shell_tool", "Reply with OK."]);
   });
 
   it("labels and args: model label fits the server's usage format; no model flag when unset; schema off", () => {
@@ -687,5 +699,159 @@ describe("Codex provider: helpers", () => {
     expect(args).not.toContain("-m");
     expect(args).not.toContain("--output-schema");
     expect(args).toContain('model_reasoning_effort="high"');
+  });
+});
+
+describe("Codex provider: QA round 2 fixes", () => {
+  it("R2-M1: an item that reads as auth/model while the probe works → ONE normal attempt (not free), Codex stays on", async () => {
+    for (const step of [
+      { code: 1, errorEvent: "unexpected status 400 Bad Request: The model `gpt-6.1-sol` does not exist or you do not have access to it." },
+      { code: 1, stderr: "Error: Your access token could not be refreshed. Please log in again." },
+    ] as Step[]) {
+      const { runner } = fakeRunner([step]);
+      let probes = 0;
+      const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: fakeClaude().client, cooldownMs: 60_000, log, probe: async () => (probes++, null) });
+      const a = fakeApi();
+      const out = await run(model, a);
+      expect(out.state).toBe("requeued");
+      expect(a.fails[0]!.reason).toMatch(/^codex_item_(model|auth)$/);
+      expect(a.fails[0]!.mode).toEqual({ retry: true });
+      expect(probes).toBe(1);
+      expect(model.pausedFor()).toBeNull();
+      expect(await model.claimOffer()).toEqual({ providers: ["codex", "anthropic"], holdCodex: false });
+    }
+  });
+
+  it("R2-M1: the probe fails too → Codex paused for everyone (the probe's own kind when it has one), item back free", async () => {
+    const { runner } = fakeRunner([{ code: 1, errorEvent: "unexpected status 400 Bad Request: The model `x` does not exist" }]);
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: fakeClaude().client, cooldownMs: 60_000, log, probe: async () => "auth" });
+    const a = fakeApi();
+    expect(await run(model, a)).toEqual({ state: "requeued", reason: "codex_model", attempts: 1 });
+    expect(a.fails[0]!.mode).toEqual(FREE);
+    expect(model.pausedFor()).toBe("auth");
+    const { runner: r2 } = fakeRunner([{ code: 1, errorEvent: "The model `x` does not exist" }]);
+    const m2 = routedClient({ codex: codexClient(CFG, { runner: r2, tmpRoot }), cooldownMs: 60_000, log, probe: async () => "timeout" });
+    await run(m2, fakeApi());
+    expect(m2.pausedFor()).toBe("model");
+  });
+
+  it("R2-M1: per-item 400/403 texts no longer read as account-wide (context window, content policy)", () => {
+    const r = (o: Partial<Parameters<typeof classifyFailure>[0]>) => ({ code: 1, stdout: "", stderr: "", timedOut: false, ...o });
+    expect(classifyFailure(r({}), ["unexpected status 400 Bad Request: Your input exceeds the context window of this model."])).toBe("error");
+    expect(classifyFailure(r({}), ["400 Bad Request: model gpt-6.1-sol: invalid_request_error, prompt too long"])).toBe("error");
+    expect(classifyFailure(r({}), ["unexpected status 403 Forbidden: This request was flagged by our content policy."])).toBe("error");
+    expect(classifyFailure(r({}), ["401 Unauthorized"])).toBe("auth");
+  });
+
+  it("R2-M1: codexProbe answers null when the tiny run works, the failure kind when not", async () => {
+    const ok = fakeRunner([{ text: '{"ok": true}' }]);
+    expect(await codexProbe(CFG, { runner: ok.runner, tmpRoot })).toBeNull();
+    expect(ok.seen[0]!.input).not.toContain(SECRET_CV);
+    const bad = fakeRunner([{ code: 1, stderr: "Not logged in. Run codex login" }]);
+    expect(await codexProbe(CFG, { runner: bad.runner, tmpRoot })).toBe("auth");
+  });
+
+  it("R2-M2: the runner builds the feature list itself: job list + defaults + every enabled tool-like feature, known names only", async () => {
+    const jobs: CodexJob[] = [];
+    const exec: CodexExecutor = async (job) => {
+      jobs.push(job);
+      if (job.op === "features") return { code: 0, stdout: ["shell_tool  stable  true", "unified_exec  stable  true", "apps  stable  true", "view_image  stable  true", "brand_new_tool  beta  true", "untrusted_as_tool_output  stable  true", "fast_mode  stable  true"].join("\n"), stderr: "", timedOut: false, answer: "" };
+      return { code: 0, stdout: "", stderr: "", timedOut: false, answer: "" };
+    };
+    await handleJob(JSON.stringify({ op: "exec", prompt: "p", schema: null, model: "", effort: "", disable: ["shell_tool", "unified_exec"], timeoutMs: 5_000 }), exec);
+    const sent = jobs.at(-1) as Extract<CodexJob, { op: "exec" }>;
+    expect(sent.disable).toEqual(["apps", "brand_new_tool", "shell_tool", "unified_exec", "view_image"]);
+    expect(sent.disable).not.toContain("untrusted_as_tool_output");
+    expect(safeDisable([], "shell_tool  s  true\nunified_exec  s  false\nplugins s false")).toEqual(["plugins", "shell_tool", "unified_exec"]);
+    expect(DEFAULT_CODEX_DISABLE).toContain("plugins");
+  });
+
+  it("R2-M2: a CLI that does not know shell_tool/unified_exec, or a failing features list, refuses the job (nothing runs)", async () => {
+    for (const features of [{ code: 0, stdout: "shell_tool  stable  true" }, { code: 1, stdout: "" }]) {
+      let ran = false;
+      const exec: CodexExecutor = async (job) => {
+        if (job.op === "features") return { ...features, stderr: "", timedOut: false, answer: "" };
+        ran = true;
+        return { code: 0, stdout: "", stderr: "", timedOut: false, answer: "" };
+      };
+      const r = await handleJob(JSON.stringify({ op: "tools", model: "", disable: ["shell_tool", "unified_exec"] }), exec);
+      expect(r.spawnError).toMatch(/^refused/);
+      expect(ran).toBe(false);
+    }
+  });
+
+  it("R2-m4: a worker hang-up after the job line aborts the run and kills its process group", async () => {
+    const sock = path.join(tmpRoot, "h.sock");
+    const pidFile = path.join(tmpRoot, "pid");
+    // A fake CLI that starts a grandchild and runs for 30 s.
+    const bin = path.join(tmpRoot, "slow.sh");
+    await writeFile(bin, `#!/bin/sh\nsleep 30 &\necho $! > ${pidFile}\nsleep 30\n`);
+    await chmod(bin, 0o755);
+    let settled: { spawnError?: string; ms: number } | null = null;
+    const server = net.createServer(async (c) => {
+      const t0 = Date.now();
+      const { raw, hangup } = await readJobLine(c);
+      const job = JSON.parse(raw) as { op: string };
+      expect(job.op).toBe("version");
+      const r = await spawnRunner(bin, [], "", { cwd: tmpRoot, env: { PATH: process.env.PATH }, timeoutMs: 30_000, signal: hangup });
+      settled = { spawnError: r.spawnError, ms: Date.now() - t0 };
+    });
+    await new Promise<void>((r) => server.listen(sock, r));
+    try {
+      const client = net.createConnection(sock);
+      await new Promise<void>((r) => client.on("connect", () => r()));
+      client.write(`${JSON.stringify({ op: "version" })}\n`);
+      await new Promise((r) => setTimeout(r, 400));
+      client.destroy(); // the worker goes away
+      for (let i = 0; i < 50 && !settled; i++) await new Promise((r) => setTimeout(r, 100));
+      expect(settled).toMatchObject({ spawnError: "aborted" });
+      expect(settled!.ms).toBeLessThan(5_000);
+      const { readFile } = await import("node:fs/promises");
+      const gpid = Number((await readFile(pidFile, "utf8")).trim());
+      await new Promise((r) => setTimeout(r, 200));
+      expect(() => process.kill(gpid, 0)).toThrow(); // the grandchild is gone too
+    } finally {
+      await new Promise((r) => server.close(r));
+    }
+  });
+
+  it("R2-m4: an old client that half-closes without a newline still delivers its job, and is not taken as a hang-up", async () => {
+    const sock = path.join(tmpRoot, "o.sock");
+    let got: { raw: string; aborted: boolean } | null = null;
+    const server = net.createServer({ allowHalfOpen: true }, async (c) => {
+      const { raw, hangup } = await readJobLine(c);
+      await new Promise((r) => setTimeout(r, 100));
+      got = { raw, aborted: hangup.aborted };
+      c.end("{}");
+    });
+    await new Promise<void>((r) => server.listen(sock, r));
+    try {
+      const client = net.createConnection(sock);
+      client.resume();
+      client.on("connect", () => client.end('{"op":"features"}'));
+      await new Promise((r) => client.on("close", r));
+      expect(got).toEqual({ raw: '{"op":"features"}', aborted: false });
+    } finally {
+      await new Promise((r) => server.close(r));
+    }
+  });
+
+  it("R2-m5: CODEX_MODEL must start with a letter or digit, at most 60 chars; anything else = the CLI default", () => {
+    expect(loadCodexConfig({ CODEX_MODEL: "gpt-6.1-sol" }).model).toBe("gpt-6.1-sol");
+    expect(loadCodexConfig({ CODEX_MODEL: "-c" }).model).toBe("");
+    expect(loadCodexConfig({ CODEX_MODEL: "gpt 6" }).model).toBe("");
+    expect(loadCodexConfig({ CODEX_MODEL: `a${"b".repeat(60)}` }).model).toBe("");
+  });
+
+  it("R2-m6: the start-up tool check carries the run's sandbox and effort", async () => {
+    const jobs: CodexJob[] = [];
+    const exec: CodexExecutor = async (job) => {
+      jobs.push(job);
+      if (job.op === "features") return { code: 0, stdout: "shell_tool s true\nunified_exec s true", stderr: "", timedOut: false, answer: "" };
+      if (job.op === "tools") return { code: 0, stdout: "[]", stderr: "", timedOut: false, answer: "" };
+      return { code: 0, stdout: "v", stderr: "", timedOut: false, answer: "" };
+    };
+    await codexPreflight({ ...CFG, reasoningEffort: "high" }, { executor: exec, probe: false });
+    expect(jobs.find((j) => j.op === "tools")).toMatchObject({ op: "tools", effort: "high", model: CFG.model });
   });
 });

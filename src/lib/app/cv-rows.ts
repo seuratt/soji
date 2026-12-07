@@ -56,6 +56,8 @@ export type AiState = {
   /** APP-559: size of the one AI pool (10 a week on Pro, 1 in the free week). */
   quotaLimit: number;
   consented: boolean;
+  /** Codex provider · the switch "ai_codex_consent" is on: the CV-AI consent dialog names Anthropic and OpenAI. */
+  codexConsent?: boolean;
   /** APP-558 (A5): "Criar o meu CV" in progress or failed (its own row only appears when it is ready). */
   creating?: { status: "QUEUED" | "CLAIMED" | "FAILED"; error: string | null } | null;
   /** APP-559: the monthly AI cap is reached (requests are refused; nothing is spent). */

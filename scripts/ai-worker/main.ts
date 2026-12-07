@@ -12,7 +12,7 @@
  */
 import { httpApi } from "./api";
 import { ConfigError, describeConfig, loadConfig } from "./config";
-import { codexClient, codexPreflight } from "./codex";
+import { codexClient, codexPreflight, codexProbe } from "./codex";
 import { anthropicClient, baseMaxTokens, type ModelClient } from "./model";
 import { routedClient } from "./router";
 import { FatalWorkerError } from "./process";
@@ -44,7 +44,9 @@ async function main() {
     };
     const pre = await check();
     const codex = codexClient(cfg.codex, { get disable() { return disable; } });
-    const router = routedClient({ codex, anthropic: claude, cooldownMs: cfg.codex.cooldownMs, log, recheck: check });
+    // R2-M1 · after an item fails as auth/model, the same no-PII probe decides whether Codex pauses for everyone.
+    const probe = () => codexProbe(cfg.codex, { disable });
+    const router = routedClient({ codex, anthropic: claude, cooldownMs: cfg.codex.cooldownMs, log, recheck: check, probe });
     // m4 · a failed check starts the worker paused (Codex items wait; Claude-only items still run when there is a key).
     if (!pre.ok) router.pause(pre.kind ?? "error", pre.detail);
     else log(`codex: ${pre.version ?? "version unknown"}, start-up check passed (${pre.disable.length} features off, no tools visible)`);

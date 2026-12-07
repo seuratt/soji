@@ -22,7 +22,7 @@ import { ProfileEditorSheet } from "./profile-editor-sheet";
 import { CvCheckDialog } from "./cv-check-dialog";
 import { ImportCvDialog } from "./import-cv-dialog";
 import { CvList, type CvListProps } from "./cv-list";
-import { CV_COPY } from "@/lib/app/copy-cv";
+import { cvCopyFor } from "@/lib/app/copy-cv";
 
 export type ProfileScreenProps = {
   data: ProfileData;
@@ -166,7 +166,8 @@ export function ProfileScreen(p: ProfileScreenProps) {
         </List>
       )}
 
-      <CvList {...p.cvs} c={CV_COPY[l]} locale={l} onUpload={() => setImportOpen(true)} />
+      {/* Codex provider · switch "ai_codex_consent" on → the CV-AI consent names Anthropic and OpenAI; off → production. */}
+      <CvList {...p.cvs} c={cvCopyFor(l, p.cvs.ai?.codexConsent === true)} locale={l} onUpload={() => setImportOpen(true)} />
 
       <Section title={c.wants.title} action={<Button variant="link" aria-label={`${c.wants.edit} · ${c.wants.title}`} onClick={() => openEditor("preferences", "pf-sec-preferences")}>{c.wants.edit}</Button>}>
         {p.wizard ? (

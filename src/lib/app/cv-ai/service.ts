@@ -11,10 +11,11 @@ import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { engineBrief, type EngineBrief } from "@/lib/cv/queue";
 import { docToText, isCvDocLocale, type CvDoc } from "@/lib/cv/render";
 import { aiPaused, aiRequestsPaused, noteCodexWorker } from "@/lib/app/ai/cost";
-import { claimOpen, itemProviders, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
+import { claimOpen, freeRetryAfter, itemProviders, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
 import { aiPoolCounts } from "@/lib/app/ai/quota";
 import { extraPrepCredits } from "@/lib/app/job-prep/service";
-import { consentDecision, consentProviders, hasJobPrepConsent, JOB_PREP_CONSENT_VERSION, jobPrepAllowance, spendsExtra, type AiProvider } from "@/lib/app/job-prep/core";
+import { consentDecision, currentJobPrepConsentVersion, cvAiConsentProviders, cvRequestProviders, jobPrepAllowance, requestProviders, spendsExtra, type AiProvider } from "@/lib/app/job-prep/core";
+import { queuedCvAiIds } from "@/lib/app/ai/claim-query";
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { findPIIIn, redactPIIIn } from "@/lib/cv/pii";
 import { issueClaimToken } from "@/lib/app/ai/worker-ops";
@@ -70,9 +71,11 @@ export async function createRequest(
   /** Lead decision 7: the free week's one preparation can pay for a review or a translation too (same pool rule). */
   plan: { paid: boolean; trial: boolean } = { paid: true, trial: false },
 ): Promise<{ ok: true; id: string } | { ok: false; error: RequestError }> {
-  if (!(await getAppSettings()).cvAiEnabled) return { ok: false, error: "disabled" };
-  // APP-559: monthly AI cap reached (and no Codex worker can take it) → refused before anything is stored.
-  if (await aiRequestsPaused(now)) return { ok: false, error: "paused" };
+  const settings = await getAppSettings();
+  if (!settings.cvAiEnabled) return { ok: false, error: "disabled" };
+  // APP-559: monthly AI cap reached (and, R2-m3, this request cannot go to a running Codex worker) → refused before anything
+  // is stored.
+  if (await aiRequestsPaused(now, cvRequestProviders(settings.aiCodexConsent))) return { ok: false, error: "paused" };
   // CREATE has its own entry point (createCvFromAnswers): it starts from answers, not from a version.
   if (input.kind === "CREATE") return { ok: false, error: "not_reviewable" };
   const v = await appDb().cvVersion.findFirst({ where: { id: input.versionId, accountId: account.id } });
@@ -154,22 +157,17 @@ export type CvAiItem = {
   providers?: AiProvider[];
 };
 
-/**
- * Codex provider · the providers a CV AI request's consent allows. CREATE needs the job-preparation consent (as before).
- * REVIEW and LANGUAGE have their own one-time consent ("an AI service", no provider named); they go to Codex only when the
- * account holds the current job-preparation consent, which names OpenAI, else to the Claude API only.
- */
-export function cvAiConsentProviders(kind: string, acc: Parameters<typeof consentProviders>[0]): AiProvider[] {
-  if (kind === "CREATE") return consentProviders(acc);
-  return hasJobPrepConsent(acc) ? ["codex", "anthropic"] : ["anthropic"];
-}
+/** Codex provider · the providers a CV AI request's consent allows: see cvAiConsentProviders (job-prep/core.ts). */
+export { cvAiConsentProviders };
 
 /**
  * Gives the runner up to `limit` items. Expired leases go back to the queue; too many attempts, a lost plan or a deleted version → FAILED.
  * Codex provider: `offer` is what the worker can run now (routing.ts); an item no offered provider may run stays queued.
  */
 export async function claim(limit: number, now: Date, offer: ClaimOffer = LEGACY_OFFER): Promise<CvAiItem[]> {
-  if (!(await getAppSettings()).cvAiEnabled) return [];
+  const settings = await getAppSettings();
+  if (!settings.cvAiEnabled) return [];
+  const codexOn = settings.aiCodexConsent;
   if (offer.providers.includes("codex")) await noteCodexWorker(now);
   // APP-559: monthly cap reached → only Codex may run; a Claude-only worker gets nothing (queued requests wait).
   const capped = await aiPaused(now);
@@ -181,7 +179,7 @@ export async function claim(limit: number, now: Date, offer: ClaimOffer = LEGACY
     await appDb().aiCvRequest.updateMany({
       where: { id: e.id, status: "CLAIMED", leaseUntil: e.leaseUntil, attempts: e.attempts },
       data: free
-        ? { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null }
+        ? { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, e.freeRetries ?? 0) }
         : e.attempts + 1 >= MAX_ATTEMPTS ? { status: "FAILED", error: "lease expired too many times", finishedAt: now } : { status: "QUEUED", attempts: { increment: 1 }, leaseUntil: null },
     });
     if (!free && e.attempts + 1 >= MAX_ATTEMPTS) await dropFailedCreateSource(e.id); // APP-558 hook: a failed CREATE leaves no CV behind
@@ -189,22 +187,19 @@ export async function claim(limit: number, now: Date, offer: ClaimOffer = LEGACY
   const want = Math.min(Math.max(limit, 1), 5);
   const out: CvAiItem[] = [];
   const fail = (id: string, error: string) => appDb().aiCvRequest.update({ where: { id }, data: { status: "FAILED", error, finishedAt: now, leaseUntil: null } }).then(() => dropFailedCreateSource(id)); // APP-558 hook
-  // Codex provider: items no offered provider may run are skipped (not leased); the scan pages past them (at most 200 rows),
-  // so a queue head the worker cannot run never starves the items behind it.
-  const skipped: string[] = [];
-  for (let page = 0; page < 8 && out.length < want; page++) {
-    const rows = await appDb().aiCvRequest.findMany({ where: { status: "QUEUED", ...(skipped.length ? { id: { notIn: skipped } } : {}) }, orderBy: { createdAt: "asc" }, take: 25 });
-    if (!rows.length) break;
+  // R2-m2 · the scan is filtered in SQL by the account's consent (claim-query.ts): items the offer cannot run are never read,
+  // so nothing starves behind them. R2-m1 · items in a free-retry back-off are not returned either.
+  const ids = await queuedCvAiIds({ offer, capped, codexOn, now, take: Math.max(want * 3, 10) });
+  const rows = ids.length ? await appDb().aiCvRequest.findMany({ where: { id: { in: ids }, status: "QUEUED" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : [];
+  {
     for (const r of rows) {
       if (out.length >= want) break;
       const acc = await appDb().academyLearner.findUnique({ where: { id: r.accountId } });
-      const consent = acc ? cvAiConsentProviders(r.kind, acc) : [];
+      // Re-checked in code: the consent may have changed since the scan.
+      const consent = acc ? cvAiConsentProviders(r.kind, acc, codexOn) : [];
       const providers = consent.length ? itemProviders(consent, offer, capped) : [];
       // Consent present but nobody offered may run it now: leave it queued (no lease, nothing counted).
-      if (consent.length && !providers.length) {
-        skipped.push(r.id);
-        continue;
-      }
+      if (consent.length && !providers.length) continue;
       const got = await appDb().aiCvRequest.updateMany({ where: { id: r.id, status: "QUEUED" }, data: { status: "CLAIMED", claimedAt: now, leaseUntil: new Date(now.getTime() + LEASE_MS) } });
       if (!got.count) continue; // another runner took it
       // CREATE uses the AI pool like a job preparation (the free week may use its 1); review and translation need cvAi.
@@ -394,7 +389,8 @@ export async function failRequest(id: string, reason: string, mode: { retry: boo
   if (!row || row.status !== "CLAIMED") return { ok: false, status: 409 };
   // Codex provider: technical failures go back to the queue without using an attempt (up to MAX_FREE_RETRIES), as in failJobPrep.
   if (mode.free && (row.freeRetries ?? 0) < MAX_FREE_RETRIES) {
-    await appDb().aiCvRequest.update({ where: { id }, data: { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, error: reason.slice(0, 500) } });
+    // R2-m1 · not claimed again before a growing back-off, so it does not sit at the head of the queue.
+    await appDb().aiCvRequest.update({ where: { id }, data: { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, row.freeRetries ?? 0), error: reason.slice(0, 500) } });
     return { ok: true, status: 200, state: "QUEUED", retry: false, free: true };
   }
   if (mode.free) mode = { retry: true };
@@ -425,16 +421,16 @@ export async function createCvFromAnswers(
 ): Promise<{ ok: true; id: string } | { ok: false; error: RequestError | "invalid" }> {
   const s = await getAppSettings();
   if (!s.cvAiEnabled) return { ok: false, error: "disabled" };
-  if (await aiRequestsPaused(now)) return { ok: false, error: "paused" };
+  const acc = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true, jobPrepConsentAt: true, jobPrepConsentVersion: true } });
+  if (await aiRequestsPaused(now, requestProviders(acc, s.aiCodexConsent))) return { ok: false, error: "paused" };
   if (!ent.paid || ent.readOnly) return { ok: false, error: "quota" };
   const parsed = createAnswersSchema.safeParse(rawAnswers);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const answers = parsed.data;
-  const acc = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { name: true, jobPrepConsentAt: true, jobPrepConsentVersion: true } });
   if (!acc) return { ok: false, error: "not_found" };
-  const decision = consentDecision(acc, opts.consent === true);
+  const decision = consentDecision(acc, opts.consent === true, s.aiCodexConsent);
   if (decision === "refuse") return { ok: false, error: "consent" };
-  if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: now, jobPrepConsentVersion: JOB_PREP_CONSENT_VERSION } });
+  if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: now, jobPrepConsentVersion: currentJobPrepConsentVersion(s.aiCodexConsent) } });
   const l = appLocale(account.locale);
   const weekOf = asDate(quotaWeek(now));
   const base = await buildBaseDoc(account.id, l);

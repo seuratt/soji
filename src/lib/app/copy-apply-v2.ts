@@ -174,10 +174,10 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       undone: "Back to Saved",
     },
     consent: {
-      short: "Your data goes to our AI providers (Anthropic and OpenAI) only to prepare this ·",
+      short: "Your data goes to our AI provider (Anthropic) only to prepare this ·",
       manage: "Manage in Settings",
       title: "AI in applications",
-      given: "On {date} you agreed that your CV text (without contact details) and the job ad go to our AI providers (Anthropic and OpenAI), only to prepare your applications.",
+      given: "On {date} you agreed that your CV text (without contact details) and the job ad go to our AI provider (Anthropic), only to prepare your applications.",
       none: "You have not agreed yet. We ask the first time you prepare an application with AI.",
       withdraw: "Withdraw consent",
       withdrawn: "Consent withdrawn. We ask again the next time you use AI.",
@@ -276,10 +276,10 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       undone: "Voltou a Guardada",
     },
     consent: {
-      short: "Os teus dados vão para os nossos fornecedores de IA (Anthropic e OpenAI) só para preparar isto ·",
+      short: "Os teus dados vão para o nosso fornecedor de IA (Anthropic) só para preparar isto ·",
       manage: "Gerir em Definições",
       title: "IA nas candidaturas",
-      given: "A {date} aceitaste que o texto do teu CV (sem contactos) e o anúncio vão para os nossos fornecedores de IA (Anthropic e OpenAI), só para preparar as tuas candidaturas.",
+      given: "A {date} aceitaste que o texto do teu CV (sem contactos) e o anúncio vão para o nosso fornecedor de IA (Anthropic), só para preparar as tuas candidaturas.",
       none: "Ainda não aceitaste. Perguntamos da primeira vez que preparares uma candidatura com IA.",
       withdraw: "Retirar consentimento",
       withdrawn: "Consentimento retirado. Perguntamos outra vez da próxima vez que usares a IA.",
@@ -378,10 +378,10 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
       undone: "Volvió a Guardada",
     },
     consent: {
-      short: "Tus datos van a nuestros proveedores de IA (Anthropic y OpenAI) solo para preparar esto ·",
+      short: "Tus datos van a nuestro proveedor de IA (Anthropic) solo para preparar esto ·",
       manage: "Gestionar en Ajustes",
       title: "IA en las candidaturas",
-      given: "El {date} aceptaste que el texto de tu CV (sin datos de contacto) y el anuncio vayan a nuestros proveedores de IA (Anthropic y OpenAI), solo para preparar tus candidaturas.",
+      given: "El {date} aceptaste que el texto de tu CV (sin datos de contacto) y el anuncio vayan a nuestro proveedor de IA (Anthropic), solo para preparar tus candidaturas.",
       none: "Aún no lo has aceptado. Te lo preguntamos la primera vez que prepares una candidatura con IA.",
       withdraw: "Retirar el consentimiento",
       withdrawn: "Consentimiento retirado. Te lo preguntamos de nuevo la próxima vez que uses la IA.",
@@ -390,3 +390,27 @@ export const APPLY_V2_COPY: Record<AppLocale, C> = {
     error: "No se pudo guardar. Inténtalo de nuevo.",
   },
 };
+
+/**
+ * Codex provider (Pedro, 2026-12-08) · the consent text naming Anthropic AND OpenAI (job-prep consent "2026-12-08"). Shown only
+ * while the admin switch "ai_codex_consent" is on; off, APPLY_V2_COPY above is exactly the production text.
+ */
+const CODEX_CONSENT: Record<AppLocale, Pick<C["consent"], "short" | "given">> = {
+  en: {
+    short: "Your data goes to our AI providers (Anthropic and OpenAI) only to prepare this ·",
+    given: "On {date} you agreed that your CV text (without contact details) and the job ad go to our AI providers (Anthropic and OpenAI), only to prepare your applications.",
+  },
+  pt: {
+    short: "Os teus dados vão para os nossos fornecedores de IA (Anthropic e OpenAI) só para preparar isto ·",
+    given: "A {date} aceitaste que o texto do teu CV (sem contactos) e o anúncio vão para os nossos fornecedores de IA (Anthropic e OpenAI), só para preparar as tuas candidaturas.",
+  },
+  es: {
+    short: "Tus datos van a nuestros proveedores de IA (Anthropic y OpenAI) solo para preparar esto ·",
+    given: "El {date} aceptaste que el texto de tu CV (sin datos de contacto) y el anuncio vayan a nuestros proveedores de IA (Anthropic y OpenAI), solo para preparar tus candidaturas.",
+  },
+};
+/** The "Candidatar" copy for the switch state: on → the consent naming Anthropic and OpenAI; off → production. */
+export function applyCopyFor(l: AppLocale, codexOn: boolean): C {
+  const base = APPLY_V2_COPY[l];
+  return codexOn ? { ...base, consent: { ...base.consent, ...CODEX_CONSENT[l] } } : base;
+}

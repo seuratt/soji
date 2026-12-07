@@ -2,7 +2,9 @@
 #
 # soji-codex has its own home (/var/lib/soji-codex, mode 700) holding the Codex login; it cannot read the worker's env file
 # (root:root 600), the repo is read-only to it, and it gets no environment from the worker: the job (JSON on stdin) carries
-# only the prompt, the schema, the model and the feature list (scripts/ai-worker/codex-wrapper.ts validates every field).
+# only the prompt, the schema, the model and the feature list (scripts/ai-worker/codex-wrapper.ts validates every field; the
+# runner then builds the feature list itself from the CLI's own `features list`, so the worker can never turn a tool on).
+# The job is ONE JSON line; the worker keeps the connection open while the run lasts and a hang-up kills the run.
 #
 # One-time install, as root on the VPS (after soji-ai-worker.service is installed):
 #   useradd --system --home-dir /var/lib/soji-codex --shell /usr/sbin/nologin soji-codex
@@ -49,6 +51,26 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 PrivateDevices=true
+# R2-i3 · more hardening (NOT verified on the VPS yet: check the first start-up line after install, see below).
+# No capabilities at all (the user is unprivileged anyway).
+CapabilityBoundingSet=
+AmbientCapabilities=
+# Unix sockets (its own connection, DNS through the local resolver) and IPv4/IPv6 for the HTTPS calls to OpenAI only.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# Other users' processes (the worker's included) are invisible in /proc.
+ProtectProc=invisible
+ProcSubset=pid
+# The usual service syscalls; a denied one answers EPERM instead of killing the run (libuv falls back, e.g. io_uring).
+# The second line keeps the Linux sandbox primitives Codex documents (Landlock + seccomp) in case the CLI sets them up
+# even with every tool off; unknown names on an older systemd are skipped with a warning.
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self seccomp
+SystemCallErrorNumber=EPERM
+# Not set on purpose: MemoryDenyWriteExecute (Node's JIT needs it) and RestrictNamespaces (Codex's sandbox may use them).
+# If the start-up check fails after installing this ("the tool check did not run" or a probe error), Codex stays paused and
+# the worker keeps serving Claude-only items: remove the SystemCallFilter lines first, then ProtectProc/ProcSubset, run
+# systemctl daemon-reload, and retry with: systemctl restart soji-ai-worker.
 # The worker's own deadline is the run's timeout (at most 10 min) + 30 s; this is the last stop.
 RuntimeMaxSec=900
 MemoryMax=1G

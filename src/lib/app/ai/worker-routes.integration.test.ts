@@ -12,16 +12,16 @@ vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/ser
 vi.mock("@/lib/app/notifications", () => ({ notify: async () => undefined }));
 vi.mock("@/lib/mail/transactional", () => ({ sendTransactional: async () => undefined }));
 vi.mock("@/lib/cv/emails", () => ({ sendOwnerAlert: async () => undefined }));
-const cap = vi.hoisted(() => ({ eur: 0 }));
+const cap = vi.hoisted(() => ({ eur: 0, codexOn: true }));
 vi.mock("@/lib/app/settings", async (orig) => {
   const real = await orig<typeof import("@/lib/app/settings")>();
-  return { ...real, getAppSettings: async () => ({ ...real.parseAppSettings(() => undefined), jobPrepEnabled: true, cvAiEnabled: true, aiMonthlyCapEur: cap.eur }) };
+  return { ...real, getAppSettings: async () => ({ ...real.parseAppSettings(() => undefined), jobPrepEnabled: true, cvAiEnabled: true, aiMonthlyCapEur: cap.eur, aiCodexConsent: cap.codexOn }), codexConsentOn: async () => cap.codexOn };
 });
 
 import { assertLocalTestBackends, prisma, testAppDb } from "@/test-support/dual-db";
 import { createRequest } from "@/lib/app/cv-ai/service";
 import { CODEX_SEEN_KEY } from "@/lib/app/ai/cost";
-import { JOB_PREP_CONSENT_VERSION } from "@/lib/app/job-prep/core";
+import { CV_AI_CONSENT_V2, JOB_PREP_CONSENT_V2 as JOB_PREP_CONSENT_VERSION } from "@/lib/app/job-prep/core";
 import { MAX_FREE_RETRIES } from "@/lib/app/ai/routing";
 import { POST as claimCv } from "@/app/api/app/agent/cv/claim/route";
 import { POST as precheckCv } from "@/app/api/app/agent/cv/precheck/route";
@@ -124,9 +124,14 @@ describe.skipIf(!run)("AI worker routes (APP-556/559/560) · backend " + (proces
   // only Claude-billed calls.
   type Claimed = { items: { id: string; providers?: string[] }[] };
   const claimIds = async (body: object) => ((await (await call(claimCv, { limit: 5, ...body })).json()) as Claimed).items;
-  const newAccount = async (tag: string, consentVersion: string | null) => {
+  // The new job-prep text also brings the new CV-AI text (REVIEW/LANGUAGE follow the CV-AI consent), unless `cv` says otherwise.
+  const newAccount = async (tag: string, consentVersion: string | null, cv: "new" | "old" | null = consentVersion === JOB_PREP_CONSENT_VERSION ? "new" : consentVersion ? "old" : null) => {
     const a = await prisma.academyLearner.create({
-      data: { email: `${TAG}-${tag}@example.test`, name: "Codex", locale: "pt", plan: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 20 * 86_400_000), ...(consentVersion ? { jobPrepConsentAt: new Date("2026-12-01T10:00:00Z"), jobPrepConsentVersion: consentVersion } : {}) },
+      data: {
+        email: `${TAG}-${tag}@example.test`, name: "Codex", locale: "pt", plan: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 20 * 86_400_000),
+        ...(consentVersion ? { jobPrepConsentAt: new Date("2026-12-01T10:00:00Z"), jobPrepConsentVersion: consentVersion } : {}),
+        ...(cv ? { cvAiConsentAt: new Date("2026-12-01T10:00:00Z"), cvAiConsentVersion: cv === "new" ? CV_AI_CONSENT_V2 : null } : {}),
+      },
     });
     ids.push(a.id);
     const v = await prisma.cvVersion.create({ data: { accountId: a.id, label: "CV", source: "MANUAL", locale: "pt", doc } });
@@ -153,6 +158,10 @@ describe.skipIf(!run)("AI worker routes (APP-556/559/560) · backend " + (proces
     expect(await f.json()).toMatchObject({ ok: true, state: "QUEUED", free: true });
     const after = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: n.id } });
     expect([after.status, after.attempts, after.freeRetries]).toEqual(["QUEUED", 0, 1]);
+    // R2-m1 · a back-off of about a minute before it can be claimed again.
+    expect(after.retryAfter!.getTime() - Date.now()).toBeGreaterThan(30_000);
+    expect((await claimIds({ providers: ["codex"], holdCodex: false })).some((i) => i.id === n.id)).toBe(false);
+    await prisma.aiCvRequest.update({ where: { id: n.id }, data: { retryAfter: new Date(Date.now() - 1000) } });
     // Codex paused for an expired login (holdCodex): new-consent items wait, old-consent items go to the Claude API.
     const held = await claimIds({ providers: ["anthropic"], holdCodex: true });
     expect(held.some((i) => i.id === n.id)).toBe(false);
@@ -222,4 +231,79 @@ describe.skipIf(!run)("AI worker routes (APP-556/559/560) · backend " + (proces
     cap.eur = 0;
     if (next.ok) await drain(next.id);
   });
+
+  // QA round 2 (2026-12-08): the switch, the CV-AI consent version, the SQL claim filter, the usage refusal.
+  it("switch ai_codex_consent OFF: nothing goes to Codex, whatever the consent; the cap pauses new requests even with a Codex worker", async () => {
+    cap.codexOn = false;
+    try {
+      const acc = await newAccount("off", JOB_PREP_CONSENT_VERSION);
+      const r = await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "REVIEW" }, new Date());
+      if (!r.ok) return expect.fail("request not created");
+      expect((await claimIds({ providers: ["codex"], holdCodex: false })).some((i) => i.id === r.id)).toBe(false);
+      expect((await claimIds({ providers: ["codex", "anthropic"], holdCodex: false })).find((i) => i.id === r.id)?.providers).toEqual(["anthropic"]);
+      // Even a forged Codex usage record for it is refused.
+      const tok = (await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: r.id } })).status;
+      expect(tok).toBe("CLAIMED");
+      expect((await call(usage, { queue: "CV_AI", id: r.id, usage: [{ ...usageRow, model: "codex-gpt-6.1-sol" }] })).status).toBe(403);
+      await drain(r.id);
+      // Under the cap with a Codex worker seen: still paused (this account's items are Claude-only).
+      cap.eur = 1;
+      await prisma.aiUsage.create({ data: { kind: "REVIEW", queue: "CV_AI", itemId: r.id, learnerId: acc.id, model: "claude-opus-5-5", outcome: "ok", costMicroUsd: 50_000_000 } });
+      await claimIds({ providers: ["codex"], holdCodex: false }); // a Codex worker claims (marker)
+      expect(await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "LANGUAGE", targetLocale: "en" }, new Date())).toEqual({ ok: false, error: "paused" });
+    } finally {
+      cap.codexOn = true;
+      cap.eur = 0;
+    }
+  });
+
+  it("CV-AI consent version: REVIEW goes to Codex only with the 2026-12-08 CV-AI text; the job-prep consent no longer counts", async () => {
+    const acc = await newAccount("cv-old", JOB_PREP_CONSENT_VERSION, "old");
+    const r = await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "REVIEW" }, new Date());
+    if (!r.ok) return expect.fail("request not created");
+    expect((await claimIds({ providers: ["codex"], holdCodex: false })).some((i) => i.id === r.id)).toBe(false);
+    const claimed = await claimIds({ providers: ["codex", "anthropic"], holdCodex: false });
+    expect(claimed.find((i) => i.id === r.id)?.providers).toEqual(["anthropic"]);
+    // R2-i2 · a Codex usage record for an item whose consent does not allow Codex is refused; a Claude one is fine.
+    expect((await call(usage, { queue: "CV_AI", id: r.id, usage: [{ ...usageRow, model: "codex-gpt-6.1-sol" }] })).status).toBe(403);
+    expect((await call(usage, { queue: "CV_AI", id: r.id, usage: [usageRow] })).status).toBe(200);
+    await drain(r.id);
+    const ok = await newAccount("cv-new", JOB_PREP_CONSENT_VERSION, "new");
+    const r2 = await createRequest({ id: ok.id }, { versionId: ok.versionId, kind: "REVIEW" }, new Date());
+    if (!r2.ok) return expect.fail("request not created");
+    expect((await claimIds({ providers: ["codex"], holdCodex: false })).find((i) => i.id === r2.id)?.providers).toEqual(["codex"]);
+    expect((await call(usage, { queue: "CV_AI", id: r2.id, usage: [{ ...usageRow, model: "codex-gpt-6.1-sol" }] })).status).toBe(200);
+    await drain(r2.id);
+  });
+
+  it("R2-m2: the claim filters by consent in SQL: 210 old-consent items ahead never starve a new-consent item behind them", async () => {
+    const old = await newAccount("starve-old", "2026-11-30");
+    const weekOf = new Date("2026-12-07T00:00:00Z");
+    const t0 = Date.now() - 3_600_000;
+    await prisma.aiCvRequest.createMany({ data: Array.from({ length: 210 }, (_, i) => ({ accountId: old.id, versionId: old.versionId, kind: "REVIEW", status: "QUEUED", weekOf, createdAt: new Date(t0 + i) })) });
+    const fresh = await newAccount("starve-new", JOB_PREP_CONSENT_VERSION);
+    const r = await createRequest({ id: fresh.id }, { versionId: fresh.versionId, kind: "REVIEW" }, new Date());
+    if (!r.ok) return expect.fail("request not created");
+    const got = await claimIds({ providers: ["codex"], holdCodex: false });
+    expect(got.map((i) => i.id)).toContain(r.id);
+    expect(await prisma.aiCvRequest.count({ where: { accountId: old.id, status: "QUEUED" } })).toBe(210);
+    await drain(r.id);
+    await prisma.aiCvRequest.updateMany({ where: { accountId: old.id }, data: { status: "FAILED" } });
+  });
+
+  it("R2-m2/m1 on job preparations: old-consent items are skipped in SQL; an item in its back-off is not claimed", async () => {
+    const old = await newAccount("prep-old", "2026-11-30");
+    const fresh = await newAccount("prep-new", JOB_PREP_CONSENT_VERSION);
+    const weekOf = new Date("2026-12-07T00:00:00Z");
+    const mk = (acc: { id: string; versionId: string }, ref: string, extra: object = {}) =>
+      prisma.jobPrep.create({ data: { accountId: acc.id, jobRef: ref, jobTitle: "T", company: "C", versionId: acc.versionId, status: "QUEUED", weekOf, createdAt: new Date(Date.now() - 600_000), ...extra } });
+    const a = await mk(old, "old-1");
+    const b = await mk(fresh, "new-waiting", { retryAfter: new Date(Date.now() + 600_000) });
+    const res = (await (await call(claimPrep, { limit: 5, providers: ["codex"], holdCodex: false })).json()) as Claimed;
+    expect(res.items.some((i) => i.id === a.id || i.id === b.id)).toBe(false);
+    expect((await prisma.jobPrep.findUniqueOrThrow({ where: { id: a.id } })).status).toBe("QUEUED");
+    expect((await prisma.jobPrep.findUniqueOrThrow({ where: { id: b.id } })).status).toBe("QUEUED");
+    await prisma.jobPrep.updateMany({ where: { id: { in: [a.id, b.id] } }, data: { status: "FAILED" } });
+  });
 });
+

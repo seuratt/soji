@@ -340,6 +340,12 @@ export const APP_STEPS: AppStep[] = [
   // Codex provider · free retries for technical failures (prisma/migrations/20261208090000_ai_codex_free_retries)
   { kind: "column", table: "JobPrep", column: "freeRetries", sql: "ALTER TABLE `JobPrep` ADD COLUMN `freeRetries` INTEGER NOT NULL DEFAULT 0" },
   { kind: "column", table: "AiCvRequest", column: "freeRetries", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `freeRetries` INTEGER NOT NULL DEFAULT 0" },
+  // Codex provider · QA round 2 (prisma/migrations/20261208100000_ai_codex_r3)
+  { kind: "column", table: "AcademyLearner", column: "cvAiConsentVersion", sql: "ALTER TABLE `AcademyLearner` ADD COLUMN `cvAiConsentVersion` VARCHAR(16) NULL" },
+  { kind: "column", table: "AcademyLearner", column: "jobPrepConsentPrevAt", sql: "ALTER TABLE `AcademyLearner` ADD COLUMN `jobPrepConsentPrevAt` DATETIME(3) NULL" },
+  { kind: "column", table: "AcademyLearner", column: "jobPrepConsentPrevVersion", sql: "ALTER TABLE `AcademyLearner` ADD COLUMN `jobPrepConsentPrevVersion` VARCHAR(16) NULL" },
+  { kind: "column", table: "JobPrep", column: "retryAfter", sql: "ALTER TABLE `JobPrep` ADD COLUMN `retryAfter` DATETIME(3) NULL" },
+  { kind: "column", table: "AiCvRequest", column: "retryAfter", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `retryAfter` DATETIME(3) NULL" },
 ];
 
 /** Stable name used in the migration report. */

@@ -1,3 +1,4 @@
+import type { AiProvider } from "@/lib/app/job-prep/core";
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/app/settings";
@@ -127,11 +128,13 @@ export async function codexWorkerRecent(now = new Date()): Promise<boolean> {
   return Number.isFinite(t) && now.getTime() - t <= CODEX_RECENT_MS;
 }
 /**
- * New requests: refused ("paused") only when the cap is reached AND no Codex-capable worker claimed in the last 10 minutes
- * (in "app" executor mode only Claude runs, so the cap alone decides, as before).
+ * New requests of ONE account: refused ("paused") when the cap is reached, unless the providers that account's consent allows
+ * include Codex AND a Codex-capable worker claimed in the last 10 minutes (R2-m3). In "app" executor mode only Claude runs,
+ * so the cap alone decides, as before. Claude-only accounts (switch off, older consent) are paused by the cap alone.
  */
-export async function aiRequestsPaused(now = new Date()): Promise<boolean> {
+export async function aiRequestsPaused(now: Date, providers: readonly AiProvider[]): Promise<boolean> {
   if (!(await aiPaused(now))) return false;
+  if (!providers.includes("codex")) return true;
   if ((await getAppSettings()).aiExecutor === "app") return true;
   return !(await codexWorkerRecent(now));
 }

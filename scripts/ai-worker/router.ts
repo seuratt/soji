@@ -1,5 +1,5 @@
 import { CodexFailure, codexMessage, type CodexFailureKind, type CodexProvider, type PreflightKind, type PreflightResult } from "./codex";
-import { ProviderUnavailableError, type ModelClient } from "./model";
+import { ItemFailedError, ProviderUnavailableError, type ModelClient } from "./model";
 import { LeaseLostError, type ModelRequest } from "./params";
 import type { AiProvider, ClaimOffer } from "./types";
 
@@ -13,8 +13,11 @@ import type { AiProvider, ClaimOffer } from "./types";
  *   mixes the two). Otherwise it goes back to the queue without using an attempt.
  * - Invalid answer after Codex's own retry → a normal "no JSON" attempt (it counts), asked again on Codex.
  * - Timeout or any other Codex error → back to the queue for Codex, without using an attempt (never to the Claude API).
- * - Expired login, missing binary, unusable model, failed start-up check → Codex pauses for the cool-down and the item goes
- *   back to the queue without using an attempt; while paused the claim says `holdCodex`, so the server keeps every item
+ * - Missing binary or failed start-up check → Codex pauses for the cool-down and the item goes back to the queue without
+ *   using an attempt. R2-M1 · an item run that reads as an expired login or an unusable model runs the no-PII probe first:
+ *   only when the probe fails too does Codex pause (and the item go back free); when it works the failure belongs to the
+ *   item (context window, content policy...) and it counts as one normal attempt (ItemFailedError), Codex stays on.
+ *   Paused: while paused the claim says `holdCodex`, so the server keeps every item
  *   Codex may run queued instead of leasing it. When the cool-down ends the start-up check runs again first.
  * - Items whose consent names only Anthropic (the consent text before OpenAI was added) go to the Claude API only.
  * The verifier stays on the Claude API (Haiku) and runs only when the item allows the Claude API (process.ts).
@@ -31,6 +34,8 @@ export type RouterDeps = {
   now?: () => number;
   /** The start-up check, run again when a non-limit pause ends (Codex comes back only if it passes). */
   recheck?: () => Promise<PreflightResult>;
+  /** R2-M1 · the no-PII probe (null = it worked). Without it an auth/model item failure pauses Codex as before. */
+  probe?: () => Promise<CodexFailureKind | null>;
 };
 
 export type RoutedClient = ModelClient & {
@@ -99,7 +104,20 @@ export function routedClient(d: RouterDeps): RoutedClient {
         failure = e instanceof CodexFailure ? e : new CodexFailure("error", []);
       }
       const kind = failure.kind;
-      const pk = pauseKindOf(kind);
+      let pk = pauseKindOf(kind);
+      if ((kind === "auth" || kind === "model") && d.probe) {
+        let probed: CodexFailureKind | null;
+        try {
+          probed = await d.probe();
+        } catch {
+          probed = "error";
+        }
+        if (!probed) {
+          log(`codex ${kind} on ${req.kind}, but the probe works: this item's attempt counts, Codex stays on`);
+          throw new ItemFailedError(`codex_item_${kind}`, failure.calls);
+        }
+        pk = pauseKindOf(probed) ?? pk;
+      }
       if (pk) pause(pk);
       if (kind === "limit" && claudeUsable(providers)) {
         // M3 · the Claude call is a new long call: extend the lease first, or spend nothing.

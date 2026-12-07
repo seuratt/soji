@@ -9,7 +9,7 @@ import { aiRequestsPaused } from "@/lib/app/ai/cost";
 import { cleanupFailedCreateSources, hasVisibleCv } from "@/lib/app/ai/create-source";
 import { confirmVersionFlag, setChangeDecision } from "@/lib/app/ai/decisions";
 import { appDb } from "@/lib/app/db";
-import { consentDecision, hasJobPrepConsent, JOB_PREP_CONSENT_VERSION } from "@/lib/app/job-prep/core";
+import { consentDecision, consentProviders, currentJobPrepConsentVersion, hasJobPrepConsent, requestProviders } from "@/lib/app/job-prep/core";
 
 /** "Prepare CV and message with AI" from the job panel (audit 2026-11-25 step 4). Runs right after the response (API worker). */
 export async function prepareForJob(input: {
@@ -30,8 +30,10 @@ export async function prepareForJob(input: {
   if (!ent.paid || ent.readOnly) return { ok: false, error: "quota" };
   if (typeof input.jobRef !== "string" || input.jobRef.length > 200) return { ok: false, error: "invalid" };
   // APP-552 · consent once per account: stored (current text) → fine; ticked now → stored; neither → refused, nothing sent.
+  // Codex provider: which text is current depends on the admin switch "ai_codex_consent" (off = the production text).
+  const codexOn = (await getAppSettings()).aiCodexConsent;
   const stored = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } });
-  const decision = consentDecision(stored, input.consent === true);
+  const decision = consentDecision(stored, input.consent === true, codexOn);
   if (decision === "refuse") return { ok: false, error: "consent" };
   const kind = input.kind === "MESSAGE" || input.kind === "LETTER" ? input.kind : "FULL";
   const r = await requestJobPrep(
@@ -50,7 +52,7 @@ export async function prepareForJob(input: {
   );
   if (!r.ok) return r;
   // QA I2: the consent the person ticked is stored only once the request passed every check (never on a refused one).
-  if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: new Date(), jobPrepConsentVersion: JOB_PREP_CONSENT_VERSION } });
+  if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: new Date(), jobPrepConsentVersion: currentJobPrepConsentVersion(codexOn), jobPrepConsentPrevAt: null, jobPrepConsentPrevVersion: null } });
   if (!r.existing) after(() => runJobPrep(r.id).catch(() => undefined));
   revalidatePath("/[locale]/app", "layout");
   return { ok: true, id: r.id };
@@ -60,24 +62,27 @@ export async function prepareForJob(input: {
 export async function jobPrepState(jobRef: string) {
   const { account, ent } = await currentAccess();
   if (!account || typeof jobRef !== "string" || jobRef.length > 200) return null;
-  const [usage, prep, versions, settings, consent, letter, paused, cvCount] = await Promise.all([
+  const [usage, prep, versions, settings, consent, letter, cvCount] = await Promise.all([
     jobPrepUsage(account.id, ent, new Date()),
     jobPrepFor(account.id, jobRef),
     ent.paid ? prepSourceVersions(account.id) : [],
     getAppSettings(),
     appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } }),
     jobLetterFor(account.id, jobRef),
-    aiRequestsPaused(new Date()),
     hasVisibleCv(account.id),
     cleanupFailedCreateSources(account.id).catch(() => 0),
   ]);
+  // R2-m3 · paused for THIS account: what its consent (or the text it would be asked for) allows.
+  const paused = await aiRequestsPaused(new Date(), requestProviders(consent, settings.aiCodexConsent));
   return {
     enabled: settings.jobPrepEnabled,
     paid: ent.paid && !ent.readOnly,
     usage,
     prep,
     versions,
-    consented: hasJobPrepConsent(consent),
+    consented: hasJobPrepConsent(consent, settings.aiCodexConsent),
+    /** Codex provider · the switch "ai_codex_consent": the panel shows the consent text naming Anthropic and OpenAI. */
+    codexConsent: settings.aiCodexConsent,
     /** APP-557 (A4): the cover letter of this role, if one was asked for. */
     letter,
     /** APP-559: the monthly AI cap is reached; queued items wait and new ones are refused, nothing is spent. */
@@ -87,22 +92,37 @@ export async function jobPrepState(jobRef: string) {
   };
 }
 
-/** APP-552 · Definições: withdraw the AI consent. The next AI preparation asks again; queued ones stop (the worker checks). */
+/**
+ * APP-552 · Definições: withdraw the AI consent. The next AI preparation asks again; queued ones stop (the worker checks).
+ * R2-i1 · the consent withdrawn is kept on the server (prev columns) only so "Desfazer" can put back exactly that one.
+ */
 export async function withdrawJobPrepConsent(): Promise<{ ok: true; at: string | null } | { ok: false; error: "signed_out" }> {
   const { account } = await currentAccess();
   if (!account) return { ok: false, error: "signed_out" };
   const row = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } });
-  await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: null, jobPrepConsentVersion: null } });
-  return { ok: true, at: hasJobPrepConsent(row) ? row!.jobPrepConsentAt!.toISOString() : null };
+  const had = consentProviders(row, true).length > 0;
+  await appDb().academyLearner.update({
+    where: { id: account.id },
+    data: { jobPrepConsentAt: null, jobPrepConsentVersion: null, jobPrepConsentPrevAt: had ? row!.jobPrepConsentAt : null, jobPrepConsentPrevVersion: had ? row!.jobPrepConsentVersion : null },
+  });
+  return { ok: true, at: had ? row!.jobPrepConsentAt!.toISOString() : null };
 }
 
-/** Desfazer of the withdrawal: puts back the consent just withdrawn (only a past date, only for the current text). */
+/**
+ * Desfazer of the withdrawal (R2-i1): puts back the consent just withdrawn, and only that one: the date must be exactly the
+ * one the server kept at withdrawal, and the text restored is the one that was withdrawn (never upgraded to the current one).
+ */
 export async function restoreJobPrepConsent(at: string): Promise<{ ok: boolean }> {
   const { account } = await currentAccess();
   const d = typeof at === "string" ? new Date(at) : null;
-  if (!account || !d || Number.isNaN(d.getTime()) || d.getTime() > Date.now()) return { ok: false };
-  await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: d, jobPrepConsentVersion: JOB_PREP_CONSENT_VERSION } });
-  return { ok: true };
+  if (!account || !d || Number.isNaN(d.getTime())) return { ok: false };
+  const row = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentPrevAt: true, jobPrepConsentPrevVersion: true } });
+  if (!row || row.jobPrepConsentAt || !row.jobPrepConsentPrevAt || !row.jobPrepConsentPrevVersion || row.jobPrepConsentPrevAt.getTime() !== d.getTime()) return { ok: false };
+  const done = await appDb().academyLearner.updateMany({
+    where: { id: account.id, jobPrepConsentAt: null, jobPrepConsentPrevAt: row.jobPrepConsentPrevAt },
+    data: { jobPrepConsentAt: row.jobPrepConsentPrevAt, jobPrepConsentVersion: row.jobPrepConsentPrevVersion, jobPrepConsentPrevAt: null, jobPrepConsentPrevVersion: null },
+  });
+  return { ok: done.count === 1 };
 }
 
 /** APP-557 (A3) · the person's answers to the gaps of a ready preparation ("Sim, onde usei" / "Não"). Free, no AI. */

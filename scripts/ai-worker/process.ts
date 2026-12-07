@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { SojiApi } from "./api";
-import { echoOf, LeaseLostError, priorCallsOf, ProviderUnavailableError, type CallTokens, type ModelClient } from "./model";
+import { echoOf, ItemFailedError, LeaseLostError, priorCallsOf, ProviderUnavailableError, type CallTokens, type ModelClient } from "./model";
 import { redactItem } from "./privacy";
 import { rejectionNote, systemPrompt, userPayload } from "./prompts";
 import { toContract } from "./schemas";
@@ -184,6 +184,12 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
             concluded = true;
             log(`${queue} ${item.id} lease not extended between runs, stopping`);
             return { state: "gone", attempts: n };
+          }
+          if (e instanceof ItemFailedError) {
+            // R2-M1 · Codex failed on THIS item (its probe still works): one normal attempt, the server says whether to go on.
+            log(`${queue} ${item.id} failed on Codex (${e.reason}), one attempt used`);
+            const r = await fail(e.reason, { retry: true });
+            return r.state === "FAILED" ? { state: "failed", reason: e.reason, attempts: n } : { state: "requeued", reason: e.reason, attempts: n };
           }
           if (e instanceof ProviderUnavailableError) {
             // Technical (Codex timeout/error, login, binary, limit with no fallback, paused): back to the queue, free.

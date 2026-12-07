@@ -16,14 +16,23 @@ anything else. The full install of the worker itself is in `ops/world-vps/soji-a
 
 The server decides, per item, which providers are allowed (`providers` on every claimed item):
 
-- **Consent.** The consent text of 2026-11-30 names Anthropic only; the text of 2026-12-08 names Anthropic and OpenAI.
-  Stored consents are never rewritten. An account on the old text is shown the new text and must agree again at its
-  next preparation; until then its items go to the Claude API only (a Codex-only worker leaves them in the queue).
-  CV review and translation have their own one-time consent that names no provider: they go to Codex only when the
-  account holds the 2026-12-08 consent, otherwise to the Claude API only.
+- **The switch `ai_codex_consent` (/admin/app, off by default).** Off: the consent texts and versions are exactly the
+  production ones (Anthropic only), the privacy notice does not name OpenAI, and **every item is Claude-only**, whatever
+  `AI_PROVIDER` says (a Codex-only worker then gets nothing). Turning it on is the go-live step, together with
+  `AI_PROVIDER=codex`.
+- **Consent (switch on).** The job-preparation text of 2026-11-30 names Anthropic only; the text of 2026-12-08 names
+  Anthropic and OpenAI. Stored consents are never rewritten. An account on the old text is shown the new text and must
+  agree again at its next preparation; until then its items go to the Claude API only (a Codex-only worker leaves them
+  in the queue). CV review and translation have their own consent: since 2026-12-08 it has a version too, and only the
+  2026-12-08 CV-AI text (naming Anthropic and OpenAI) sends them to Codex; the job-preparation consent no longer counts
+  for them. A CV built from answers (CREATE) follows the job-preparation consent.
 - **€ cap.** Reaching the monthly cap stops only Claude-billed calls (the fallback and the Haiku verifier, which becomes
-  `skipped`). Codex keeps claiming and working. New requests are refused ("paused") only while no Codex worker has
-  claimed in the last 10 minutes.
+  `skipped`). Codex keeps claiming and working. New requests of an account are refused ("paused") unless that account's
+  consent allows Codex and a Codex worker has claimed in the last 10 minutes.
+- **Claim scan.** The queue is filtered in SQL by the account's consent (a join on the account), so items the worker
+  cannot run are never read and never starve the ones behind them.
+- **Usage records.** The server refuses (403) a `codex-*` usage record for an item whose consent does not allow Codex;
+  the worker stops that item.
 
 The worker then:
 
@@ -35,12 +44,16 @@ The worker then:
   offer the Claude API only. Once an item has fallen back, its re-asks also go to the Claude API, so one conversation
   never mixes the two models.
 - Timeout or any other Codex error: the item goes back to the queue for Codex. Never to the Claude API.
-- Expired login, missing runner/binary, a model the account cannot use (HTTP 400), or a failed start-up check: Codex
-  pauses for the cool-down and the item goes back to the queue. While paused, claims say `holdCodex`, so the server
+- Missing runner/binary or a failed start-up check: Codex pauses for the cool-down and the item goes back to the queue.
+- An item run that reads as an expired login or a model the account cannot use (HTTP 400): the no-PII probe runs first.
+  Only if the probe fails too does Codex pause (and the item go back free). If the probe works, the failure belonged to
+  that item (context window, content policy...): it counts as one normal attempt and Codex stays on. A bare HTTP 400 or
+  403 is not read as an account problem. While paused, claims say `holdCodex`, so the server
   keeps every item Codex may run queued (no lease, no attempt). When the pause ends, the start-up check runs again.
 - **Attempts.** Technical failures (timeout, expired login, missing binary, a limit with no fallback, the worker's own
   crash or lost lease) go back with fail mode `free`: none of the person's 3 attempts is used. The server allows 8 free
-  returns per item (`MAX_FREE_RETRIES`), then they count like before. Only a bad model answer (invalid after the retry,
+  returns per item (`MAX_FREE_RETRIES`), then they count like before. After each free return the item waits before it
+  can be claimed again (1 min, doubling per free return, at most 1 h), so a failing item does not block the queue head. Only a bad model answer (invalid after the retry,
   or the server's checks rejecting the content) uses an attempt.
 - A batch stops at the first pause: items it can no longer run go back unstarted (free).
 - Log lines name the task kind, the failure class and the provider switch. They never contain the CV, the message or
@@ -63,8 +76,13 @@ validates every field, runs Codex and writes one JSON result back.
 
 - Why not sudo: the worker unit has `NoNewPrivileges=true` and `RestrictSUIDSGID=true`, so sudo cannot run from it.
   Socket activation needs no privilege on the worker side and no sudoers rule.
+- The job is ONE JSON line. The worker keeps the connection open while the run lasts: if the worker goes away (crash,
+  restart, its own deadline), the runner sees the hang-up and kills the run's whole process group.
 - The job carries only the prompt, the schema, the model, the reasoning effort, the feature list and the timeout
-  (capped at 10 min). No environment, no binary path, no file path. A test checks that nothing of the worker's
+  (capped at 10 min). No environment, no binary path, no file path. A model name must start with a letter or digit.
+- The runner does not trust the job's feature list: a list without `shell_tool` and `unified_exec` is refused, and the
+  list actually used is the job's plus the default list plus every tool-like feature the CLI itself reports as enabled
+  (its own `features list`, run before every job). A test checks that nothing of the worker's
   environment reaches the job or the spawned command.
 - `soji-codex` owns `/var/lib/soji-codex` (mode 700, the Codex login). It cannot read `worker.env` (root:root 600).
   Its environment is the unit's own: `CODEX_HOME`, `HOME`, `PATH`, `LANG`, `CODEX_BIN`.
@@ -83,7 +101,8 @@ validates every field, runs Codex and writes one JSON result back.
   `CODEX_HOME`.
 - **Start-up check (fails closed).** Codex is refused (treated as missing, items wait) unless the CLI answers
   `--version` and `features list`, knows `shell_tool` and `unified_exec`, and, with every tool-like feature it reports as
-  enabled turned off (plus the default list), `codex debug prompt-input` shows the model **no tool at all**. Feature
+  enabled turned off (plus the default list), `codex debug prompt-input` (with the run's read-only sandbox, model and
+  reasoning effort) shows the model **no tool at all**. Feature
   names the installed CLI does not know are not passed (they would make every run fail). Then, unless `CODEX_PROBE=off`,
   one tiny real run (`{"ok": true}`, no personal data) reports a model the account cannot use yet, an expired login or a
   usage limit before any item is claimed.

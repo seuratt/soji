@@ -92,7 +92,39 @@ const es: WorldCopy = {
 export const WORLD_LIST_INDEXED = ["en", "pt", "es"];
 
 /** Short name in the site menu (plan §2.1: the words people search; the other site locales keep the English name). */
-export const worldNavLabel = (locale: string) => (locale === "pt" ? "Vagas internacionais" : locale === "es" ? "Trabajos en el extranjero" : "Worldwide jobs");
+/**
+ * The section's name, list title and list meta title in fr/de/it/hi (Pedro 2026-12-05: the name is translated everywhere,
+ * the same words as the hubs' breadcrumbs). The rest of the list copy stays EN there (noindex). en/pt/es come from their own copy.
+ */
+const SECTION_WORDS: Record<string, { badge: string; listTitle: string; listMetaTitle: string; listMetaTitleNoVisa: string }> = {
+  fr: {
+    badge: "Emplois dans le monde",
+    listTitle: "Emplois dans le monde : à distance, en hybride ou sur site",
+    listMetaTitle: "Emplois dans le monde avec parrainage de visa — hybride, sur site et à distance",
+    listMetaTitleNoVisa: "Emplois dans le monde — hybride, sur site et à distance",
+  },
+  de: {
+    badge: "Jobs weltweit",
+    listTitle: "Jobs weltweit: remote, hybrid und vor Ort",
+    listMetaTitle: "Jobs weltweit mit Visa-Sponsoring — hybrid, vor Ort und remote",
+    listMetaTitleNoVisa: "Jobs weltweit — hybrid, vor Ort und remote",
+  },
+  it: {
+    badge: "Lavoro nel mondo",
+    listTitle: "Lavoro nel mondo: da remoto, ibrido e in sede",
+    listMetaTitle: "Lavoro nel mondo con sponsorizzazione del visto — ibrido, in sede e da remoto",
+    listMetaTitleNoVisa: "Lavoro nel mondo — ibrido, in sede e da remoto",
+  },
+  hi: {
+    badge: "दुनिया भर की नौकरियाँ",
+    listTitle: "दुनिया भर की नौकरियाँ: रिमोट, हाइब्रिड और ऑफ़िस से",
+    listMetaTitle: "वीज़ा स्पॉन्सरशिप वाली दुनिया भर की नौकरियाँ — हाइब्रिड, ऑफ़िस से और रिमोट",
+    listMetaTitleNoVisa: "दुनिया भर की नौकरियाँ — हाइब्रिड, ऑफ़िस से और रिमोट",
+  },
+};
+
+export const worldNavLabel = (locale: string) =>
+  locale === "pt" ? "Vagas internacionais" : locale === "es" ? "Trabajos en el extranjero" : (SECTION_WORDS[locale]?.badge ?? "Worldwide jobs");
 
 /**
  * Filter-bar words of the list in the languages the section copy does not cover (QA D4 F-10): these lists are noindex, but
@@ -131,7 +163,7 @@ const FILTER_WORDS: Record<string, { mode: string; modes: Record<string, string>
 
 export function worldCopy(locale: string) {
   const own = locale === "pt" ? pt : locale === "es" ? es : en;
-  return { ...techCopy(locale), ...own, ...(FILTER_WORDS[locale] ?? {}) };
+  return { ...techCopy(locale), ...own, ...(FILTER_WORDS[locale] ?? {}), ...(SECTION_WORDS[locale] ?? {}) };
 }
 
 const prefix = (locale: string) => (locale === "en" ? "" : `/${locale}`);

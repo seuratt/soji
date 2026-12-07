@@ -11,7 +11,14 @@
     "calcShort": "Calculadora",
     "cvReview": "CV Review",
     "proButton": "SOJI Pro · Fundadores",
-    "allTools": "Todas las herramientas"
+    "allTools": "Todas las herramientas",
+    "worldAllJobs": "Todos los empleos",
+    "worldCountries": "Países",
+    "worldCities": "Ciudades",
+    "worldAllCountries": "Ver todos los países",
+    "worldAllCities": "Ver todas las ciudades",
+    "worldYourCountry": "Tu país",
+    "worldMenuToggle": "Países y ciudades"
   },
   "footer": {
     "tagline": "Empleos remotos y trabajo freelance de especialista, en un solo lugar.",

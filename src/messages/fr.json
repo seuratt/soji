@@ -11,7 +11,14 @@
     "calcShort": "Calculateur",
     "cvReview": "CV Review",
     "proButton": "SOJI Pro · Fondateurs",
-    "allTools": "Tous les outils"
+    "allTools": "Tous les outils",
+    "worldAllJobs": "Toutes les offres",
+    "worldCountries": "Pays",
+    "worldCities": "Villes",
+    "worldAllCountries": "Voir tous les pays",
+    "worldAllCities": "Voir toutes les villes",
+    "worldYourCountry": "Votre pays",
+    "worldMenuToggle": "Pays et villes"
   },
   "footer": {
     "tagline": "Offres à distance et missions freelance d'expert, au même endroit.",

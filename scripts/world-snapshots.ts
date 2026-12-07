@@ -37,6 +37,7 @@ async function main() {
     await writeSnapshot("sitemapStarts", next);
     console.log(`[snap] sitemap starts: ${next.starts.length} files`);
   }
+  // Worldwide city hubs: their own job and lock (scripts/world-city-snapshots.ts), not here (QA B 2026-12-05).
   // Old ISO codes (FX for France…) from loaded rows; moved here from the site's start (world/migrate.ts). A full LIKE scan,
   // so once a day (the first run after 03:00 UTC).
   if (new Date().getUTCHours() === 3) console.log(`[snap] country codes repaired: ${await backfillCountryCodes(wdb(), "WorldJob", afterWorldWrite)}`);

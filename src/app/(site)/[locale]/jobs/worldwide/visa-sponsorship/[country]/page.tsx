@@ -6,10 +6,13 @@ import { JobCard } from "@/components/job-card";
 import { Link } from "@/i18n/navigation";
 import { breadcrumbJsonLd, jsonLdString, localizedPath, localizedUrl } from "@/lib/seo";
 import { hubIndexable } from "@/lib/hub-intro";
+import { hiddenCountry } from "@/lib/geo/guard";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { worldVisaHub } from "@/lib/world/queries";
 import { WORLD_LIST, worldCopy, worldListPath } from "@/lib/world/copy";
-import { VISA_HUB_BASE, VISA_HUB_LOCALES, visaCopy, visaCountryFromSlug, visaCountrySlug, visaHubContent } from "@/lib/world/visa-copy";
+import { countryHubLink } from "@/lib/world/geo-hubs";
+import { geoHubCopy } from "@/lib/world/geo-hub-copy";
+import { countryName, VISA_HUB_BASE, VISA_HUB_LOCALES, visaCopy, visaCountryFromSlug, visaCountrySlug, visaHubContent } from "@/lib/world/visa-copy";
 import { TECH_LIST } from "@/lib/tech-jobs/paths";
 import { formatWorldSalary } from "@/lib/world/filter-copy";
 import { cityCopy } from "@/lib/tech-jobs/city-copy";
@@ -26,10 +29,11 @@ type Params = Promise<{ locale: string; country: string }>;
 async function load(slug: string) {
   if (!worldEnabled()) return null;
   const code = visaCountryFromSlug(slug);
-  if (!code) return null;
+  // Codes that are mostly US states or regions read as countries (VA → "vatican-city") have no hub until the backfill.
+  if (!code || hiddenCountry(code)) return null;
   try {
     const hub = await worldVisaHub(code);
-    return hub.total ? { code, hub } : null;
+    return hub.total && !hiddenCountry(code, hub.total, { visa: true }) ? { code, hub } : null;
   } catch (e) {
     console.error("[world] visa hub failed", e instanceof Error ? e.message.slice(0, 160) : "error");
     markWorldDown(e);
@@ -91,6 +95,8 @@ export default async function VisaHubPage({ params }: { params: Params }) {
     { name: content.title, url: localizedUrl(locale, path) },
   ]);
   const all = `${worldListPath(locale)}?visa=yes&country=${code}`;
+  // All roles of the country (Worldwide country hub), only while the hubs are on.
+  const countryHub = await countryHubLink(code);
   return (
     <Container className="py-14 sm:py-20">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(faqJsonLd) }} />
@@ -102,6 +108,9 @@ export default async function VisaHubPage({ params }: { params: Params }) {
       </nav>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{content.title}</h1>
       <p className="mt-4 max-w-2xl rounded-2xl border border-surface-border bg-surface p-5 text-text">{content.answer}</p>
+      {countryHub && (
+        <p className="mt-6 text-sm"><Link href={countryHub} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{geoHubCopy(locale).countryTitle(code, countryName(code, locale))}</Link></p>
+      )}
       <h2 className="mt-12 text-xl font-semibold text-text">{v.listHeading} <span className="text-text-muted">({hub.total})</span></h2>
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {hub.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}

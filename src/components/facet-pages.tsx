@@ -15,6 +15,9 @@ import { slicePage, totalPagesFor } from "@/lib/pagination";
 import { indexAlternates } from "@/lib/seo";
 import { hubSearchForm, hubTitle, hubVariant } from "@/lib/hub-search-forms";
 import { getExperimentConfig } from "@/lib/experiments";
+import { Link } from "@/i18n/navigation";
+import { countryHubLink } from "@/lib/world/geo-hubs";
+import { geoHubCopy } from "@/lib/world/geo-hub-copy";
 
 export type FacetKind = "language" | "pay" | "country" | "new";
 
@@ -31,6 +34,7 @@ type Loaded = {
   indexable: boolean;
   paginate: boolean;
   savePrefill?: { fields?: string[]; country?: string | null; minPay?: number | null; label: string };
+  worldLink?: { href: string; label: string };
   /** AI hubs with a searched form: shows the answer block (SEO-16). */
   answerTopic?: string;
 };
@@ -96,6 +100,8 @@ async function load(kind: FacetKind, key: string, locale: string): Promise<Loade
       indexable: c.indexable,
       paginate: true,
       savePrefill: { country: c.facet.slug, label: country },
+      // Cross-link to the Worldwide country hub (all roles of the country), only while the hubs are on.
+      worldLink: await countryHubLink(c.facet.iso).then((href) => (href ? { href, label: geoHubCopy(locale).countryTitle(c.facet.iso, country) } : undefined)),
     };
   }
 
@@ -144,6 +150,9 @@ export async function FacetView({ kind, facetKey, locale, page }: { kind: FacetK
       allJobs={f.jobs}
       savePrefill={f.savePrefill}
       answerTopic={f.answerTopic}
+      extra={f.worldLink ? (
+        <p className="mt-10 text-sm"><Link href={f.worldLink.href} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{f.worldLink.label} →</Link></p>
+      ) : undefined}
       pagination={f.paginate ? { page, totalPages, hrefFor: (p) => `/${withPage(f.base, p)}` } : undefined}
       thin={!f.indexable}
       crumbs={[

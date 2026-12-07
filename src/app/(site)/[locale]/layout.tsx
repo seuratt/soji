@@ -21,6 +21,7 @@ import { getAcademySettings } from "@/lib/academy/settings";
 import { getTechSettings } from "@/lib/tech-jobs/settings";
 import { worldEnabled } from "@/lib/world/db";
 import { worldNavLabel } from "@/lib/world/copy";
+import { worldNavData } from "@/lib/world/geo-hubs";
 import { socialImages } from "@/lib/seo";
 import { readPublicLaunch } from "@/lib/app/settings";
 import { appLinks, launchCopy } from "@/lib/pro/launch";
@@ -105,6 +106,11 @@ export default async function LocaleLayout({
   // (the prop is left out entirely, so not even the serialised props change).
   const launchLinks = appLinks(locale, "menu");
   const launch = (await readPublicLaunch()) ? { ...launchCopy(locale).header, signupHref: launchLinks.signup, loginHref: launchLinks.login } : undefined;
+  // Header "Worldwide" dropdown (switch world_geo_hubs): lists from the snapshots, cached in memory, never a query per request.
+  const tn = await getTranslations({ locale, namespace: "nav" });
+  const worldMenu = worldEnabled()
+    ? await worldNavData(locale, { countries: tn("worldCountries"), cities: tn("worldCities"), allCountries: tn("worldAllCountries"), allCities: tn("worldAllCities"), yourCountry: tn("worldYourCountry"), toggle: tn("worldMenuToggle") }, tn("worldAllJobs")).catch(() => undefined)
+    : undefined;
 
   return (
     <html
@@ -133,7 +139,7 @@ export default async function LocaleLayout({
           <div className="relative z-10 flex min-h-full flex-1 flex-col">
             <SiteChrome>
               <Announcements locale={locale} launch={Boolean(launch)} />
-              <SiteHeader techLabel={techOpen ? "Tech & Startups" : undefined} worldLabel={worldEnabled() ? worldNavLabel(locale) : undefined} {...(launch ? { launch } : {})} />
+              <SiteHeader techLabel={techOpen ? "Tech & Startups" : undefined} worldLabel={worldEnabled() ? worldNavLabel(locale) : undefined} {...(launch ? { launch } : {})} {...(worldMenu ? { worldMenu } : {})} />
             </SiteChrome>
             <main className="flex-1">{children}</main>
             <SiteChrome>

@@ -11,7 +11,14 @@
     "calcShort": "Calculator",
     "cvReview": "CV Review",
     "proButton": "SOJI Pro · Founders",
-    "allTools": "All free tools"
+    "allTools": "All free tools",
+    "worldAllJobs": "All jobs",
+    "worldCountries": "Countries",
+    "worldCities": "Cities",
+    "worldAllCountries": "See all countries",
+    "worldAllCities": "See all cities",
+    "worldYourCountry": "Your country",
+    "worldMenuToggle": "Countries and cities"
   },
   "footer": {
     "tagline": "Curated remote jobs and freelance expert work, in one place.",

@@ -26,6 +26,9 @@ import { PartnerJobs } from "@/components/partner-jobs";
 import { WORLD_BUSY } from "@/lib/world/busy-copy";
 import { VisitorMark } from "@/components/visitor-mark";
 import { visitorToken } from "@/lib/bot-gate";
+import { getWorldGeoHubsOn } from "@/lib/world/geo-hubs";
+import { geoHubCopy } from "@/lib/world/geo-hub-copy";
+import { COUNTRIES_INDEX, countryHubPath, geoHubIndexable } from "@/lib/world/geo-hub-paths";
 
 export const dynamic = "force-dynamic";
 
@@ -111,6 +114,10 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
   /** Same URL without the locale prefix, for the Link-based menus and pagination. */
   const path = (over: Parameters<typeof href>[0]) => href(over).replace(/^\/(pt|es|fr|de|it|hi)(?=\/)/, "");
   const names = countryNames(counts.country.map((x) => x.code), locale);
+  // Switch world_geo_hubs on: with no other filter, a country in the menu opens its hub (a crawlable page) instead of ?country=.
+  const hubsOn = await getWorldGeoHubsOn();
+  const otherFilter = Boolean(f.q || f.loc || f.mode || f.area || f.region || f.visa || f.salary || f.days);
+  const countryHref = (code: string, n: number) => (hubsOn && !otherFilter && geoHubIndexable(n) ? countryHubPath(code) : path({ country: code }));
   const card = (j: Row) => ({
     slug: j.slug,
     // Remote roles keep their page in Tech & Startups.
@@ -170,7 +177,8 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
           ]} />
           <FilterMenu label={c.country} closeLabel={c.close} items={[
             ...(f.country ? [{ href: path({ country: null }), label: c.all }] : []),
-            ...counts.country.map((x, i) => ({ href: path({ country: x.code }), label: names[i] ?? x.code, count: x.n, active: f.country === x.code })),
+            ...counts.country.map((x, i) => ({ href: countryHref(x.code, x.n), label: names[i] ?? x.code, count: x.n, active: f.country === x.code })),
+            ...(hubsOn ? [{ href: COUNTRIES_INDEX, label: `${geoHubCopy(locale).countriesTitle} →` }] : []),
           ]} />
           <FilterMenu label={c.area} closeLabel={c.close} items={[
             ...(f.area ? [{ href: path({ area: null }), label: c.all }] : []),

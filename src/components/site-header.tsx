@@ -8,6 +8,8 @@ import { Link } from "@/i18n/navigation";
 import { Container } from "./container";
 import { LanguageSwitcher } from "./language-switcher";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
+import { WorldNavAccordion, WorldNavMenu } from "./world-nav-menu";
+import type { WorldNavData } from "@/lib/world/geo-hub-nav";
 
 const linkCls = "whitespace-nowrap text-sm font-medium text-text-muted hover:text-text";
 
@@ -51,7 +53,7 @@ export type HeaderLaunch = { signup: string; login: string; signupHref: string; 
  * `launch` is set only during the public launch of SOJI Pro (app_public_launch + App on): the Pro button becomes the App sign-up,
  * with a "Sign in" link next to it. Without it the header is exactly as before.
  */
-export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: string; worldLabel?: string; launch?: HeaderLaunch }) {
+export function SiteHeader({ techLabel, worldLabel, launch, worldMenu }: { techLabel?: string; worldLabel?: string; launch?: HeaderLaunch; worldMenu?: WorldNavData }) {
   const t = useTranslations("nav");
   const ts = useTranslations("saved");
   const { saved } = useSavedJobs();
@@ -93,7 +95,8 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
             <span aria-hidden className="size-1.5 rounded-full bg-accent-strong" />
             {t("aiJobs")}
           </Link>
-          {worldLabel && <Link href="/jobs/worldwide" className={linkCls}>{worldLabel}</Link>}
+          {/* `worldMenu` only while the world_geo_hubs switch is on (lists built from snapshots in the layout); else the plain link. */}
+          {worldLabel && (worldMenu ? <WorldNavMenu label={worldLabel} nav={worldMenu} /> : <Link href="/jobs/worldwide" className={linkCls}>{worldLabel}</Link>)}
           {techLabel && <Link href="/jobs/tech-startups" className={linkCls}>{techLabel}</Link>}
           <ToolsMenu label={t("tools")} items={tools} />
           <Link href="/blog" className={linkCls}>{t("guides")}</Link>
@@ -149,7 +152,8 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
               <span aria-hidden className="size-1.5 rounded-full bg-accent-strong" />
               {t("aiJobs")}
             </Link>
-            {worldLabel && (
+            {worldLabel && worldMenu && <WorldNavAccordion label={worldLabel} nav={worldMenu} onPick={() => setOpen(false)} />}
+            {worldLabel && !worldMenu && (
               <Link href="/jobs/worldwide" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-base font-medium text-text hover:bg-paper-soft">
                 {worldLabel}
               </Link>

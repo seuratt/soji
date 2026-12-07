@@ -15,6 +15,8 @@ import { cityCopy, cityHubContent } from "@/lib/tech-jobs/city-copy";
 import { markWorldDown, worldEnabled } from "@/lib/world/db";
 import { WORLD_LIST, worldListPath } from "@/lib/world/copy";
 import { formatWorldSalary } from "@/lib/world/filter-copy";
+import { cityHubLink } from "@/lib/world/geo-hubs";
+import { geoHubCopy } from "@/lib/world/geo-hub-copy";
 
 // Built on first request, then kept 10 minutes (ISR).
 export const revalidate = 600;
@@ -81,6 +83,8 @@ export default async function CityHubPage({ params }: { params: Params }) {
     salaryMin: null, salaryMax: null, salaryCurrency: "USD", salaryText: formatWorldSalary(j.salaryMin, j.salaryMax, j.salaryCurrency, j.salaryPeriod, locale),
     title: j.title, summary: j.summary, verifiedAt: j.lastSeenAt, saveable: false,
   });
+  // Every role of the city (Worldwide city hub), only while the hubs are on.
+  const worldHub = await cityHubLink(city.slug);
   const crumbs = breadcrumbJsonLd([
     { name: t.badge, url: localizedUrl(locale, TECH_LIST.slice(1)) },
     { name: content.title, url: localizedUrl(locale, path) },
@@ -95,6 +99,9 @@ export default async function CityHubPage({ params }: { params: Params }) {
       </nav>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{content.title}</h1>
       <p className="mt-4 max-w-2xl rounded-2xl border border-surface-border bg-surface p-5 text-text">{content.answer}</p>
+      {worldHub && (
+        <p className="mt-6 text-sm"><Link href={worldHub} className="inline-block rounded-full border border-line px-3 py-1.5 text-text-muted hover:text-text">{geoHubCopy(locale).cityTitle(name)}</Link></p>
+      )}
       <h2 className="mt-12 text-xl font-semibold text-text">{c.listHeading} <span className="text-text-muted">({hub.total})</span></h2>
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {hub.jobs.map((j) => <JobCard key={j.id} job={card(j)} />)}

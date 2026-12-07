@@ -37,6 +37,9 @@ const RULES: [RegExp, LandingType][] = [
   // Hubs inside the Tech and Worldwide sections (city and visa hubs) come before their role pages.
   [/^\/jobs\/tech-startups\/city\/[^/]+$/, "hub"],
   [/^\/jobs\/worldwide\/visa-sponsorship(\/[^/]+)?$/, "hub"],
+  // Worldwide country and city hubs and their A–Z pages (geo-hub-paths.ts).
+  [/^\/jobs\/worldwide\/(country|city)\/[^/]+$/, "hub"],
+  [/^\/jobs\/worldwide\/(countries|cities)$/, "hub"],
   [/^\/jobs\/tech-startups\/[^/]+$/, "job-tech"],
   [/^\/jobs\/worldwide$/, "list-world"],
   [/^\/jobs\/worldwide\/[^/]+$/, "job-world"],

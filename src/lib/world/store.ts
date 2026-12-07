@@ -7,6 +7,8 @@ import { areaOf, regionsOf } from "@/lib/tech-jobs/classify";
 import { wordCount } from "@/lib/tech-jobs/text";
 import { summaryOf } from "@/lib/tech-jobs/queries";
 import { roleSignals } from "./signals";
+import { foldTown, norm, parseLocation } from "@/lib/geo/parse-location";
+import { unconfirmedStateCode } from "@/lib/geo/job-geo";
 import { baseTitle, groupClones, mergeGroup, type CloneInput, type Variant } from "@/lib/tech-jobs/clones";
 import { factsForWorldJob } from "./facts";
 import { afterWorldWrite, appFacetsFor } from "./app-facets";
@@ -66,6 +68,53 @@ export function dedupKeyOf(company: string, title: string, location: string, wor
   return createHash("sha1").update([who, squash(baseTitle(title, location)), workMode, place].join("|")).digest("hex");
 }
 
+/**
+ * Public employment services and the portals that republish them (AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05 E): EURES
+ * republishes the Bundesagentur's ads with a district instead of the town, the official occupation added to the title and
+ * the employer without "SE"/"KG", so the general key never matches. Their key keeps the town (first word of the first place,
+ * postcode removed: "88400 Biberach an der Riß" and "Biberach" match) and the state: QA B 2026-12-05 found that a key without
+ * the town merged one employer's ads for the same job in different towns (Manpower "Staplerfahrer" Nürnberg vs München).
+ */
+export const PUBLIC_SOURCES = new Set(["eures", "bundesagentur", "arbetsformedlin", "arbetsformedling", "jobsch", "jobbankca", "jobbank", "francetravail", "poleemploi", "vdab", "forem", "actiris"]);
+const PUBLIC_COMPANY_SUFFIX = /\b(se|kg|kgaa|ohg|gbr|mbh|ug|e k|ek|ev|e v|gmbh co kg|ag co kg|inc|llc|ltd|limited|corp|corporation|gmbh|ag|sa|s a|bv|plc|co|group|holdings?|ab|as|oy|sarl|sas|srl|spa|nv)\b/g;
+/** "Kunsthandwerker (m/w/d) (Kunsthandwerker/in)" → "kunsthandwerker". */
+export const publicTitle = (title: string) =>
+  squash(title.replace(/\((?:[mwdfhx]\s*[/|,]\s*){1,3}[mwdfhx]\*?\)|\b[mwd]\s*\/\s*[mwd]\s*\/\s*[mwd]\b/gi, " ").replace(/\([^)]*\)/g, " "));
+/** Accent-free lower case that keeps every letter: "München" → "munchen", "Pleß" → "pless" (squash would cut "mu nchen"). */
+export { foldTown };
+/**
+ * Town of a public-service location for the key: the whole first place without postcode, accents folded
+ * ("87773 Pleß, Bayern" → "pless", "Mülheim an der Ruhr" → "mulheim an der ruhr"). Empty when the first place is not a town
+ * (a state, region or country only: "Schleswig-Holstein", "Västra Götalands län", "DE (DEA2D)"), so such rows keep the
+ * general key instead of a fake town. Limitation: a district written like a town ("Calvados", "Unterallgäu") still reads as
+ * one, so EURES rows that give only the district do not meet the national ad (docs/RUNBOOK_WORLD_GEO_BACKFILL.md).
+ */
+export function publicTownOf(location: string): string {
+  const first = (location.split(/[,;|·]/)[0] ?? "").replace(/\b[A-Z]{0,2}-?\d{3,6}\b/g, " ").trim();
+  if (!first || !parseLocation(first).locality) return "";
+  return foldTown(first);
+}
+/** Key for public-service roles: employer, title without gender markers or the official occupation, country, state. */
+export function publicDedupKeyOf(company: string, title: string, country: string, region: string | null, workMode: WorkMode, town: string): string {
+  const who = squash(company.replace(/&/g, " ")).replace(PUBLIC_COMPANY_SUFFIX, " ").replace(/\s+/g, " ").trim();
+  return createHash("sha1").update(["pub", who, publicTitle(title), workMode, country.toUpperCase(), squash(region ?? ""), town].join("|")).digest("hex");
+}
+
+/** German states as EURES and the Bundesagentur write them, one key each ("Baden Wuerttemberg", "Baden-Württemberg" → bw). */
+const DE_STATE: Record<string, string> = {
+  "baden wurttemberg": "bw", "baden wuerttemberg": "bw", bw: "bw", bayern: "by", bavaria: "by", by: "by", berlin: "be", be: "be", brandenburg: "bb", bb: "bb",
+  bremen: "hb", hb: "hb", hamburg: "hh", hh: "hh", hessen: "he", hesse: "he", he: "he", "mecklenburg vorpommern": "mv", mv: "mv", niedersachsen: "ni",
+  "lower saxony": "ni", ni: "ni", nds: "ni", "nordrhein westfalen": "nw", "north rhine westphalia": "nw", nw: "nw", nrw: "nw", "rheinland pfalz": "rp",
+  "rhineland palatinate": "rp", rp: "rp", saarland: "sl", sl: "sl", sachsen: "sn", saxony: "sn", sn: "sn", "sachsen anhalt": "st", "saxony anhalt": "st",
+  st: "st", "schleswig holstein": "sh", sh: "sh", thuringen: "th", thueringen: "th", thuringia: "th", th: "th",
+};
+/** The state of a public-service location, comparable across sources (German states mapped to one code). */
+export function publicRegionOf(location: string): { country: string; region: string | null } {
+  const p = parseLocation(location);
+  const region = p.region ? norm(p.region) : null;
+  return { country: p.primary, region: region && p.primary === "DE" ? (DE_STATE[region] ?? region) : region };
+}
+
 /** The first country of the role, for the country filter ("" for worldwide or unknown). */
 export const primaryCountry = (countries: string[]) => (countries.includes("worldwide") ? "" : (countries.find((c) => /^[A-Z]{2}$/i.test(c)) ?? "").toUpperCase());
 
@@ -74,6 +123,58 @@ const placesLine = (line: string, fallback: string) => {
   const s = line.replace(/^Remote\s*·\s*/i, "").trim();
   return !s || /^remote$/i.test(s) ? fallback : s;
 };
+
+/**
+ * Key transition for public-service roles (QA B round 4). Production stored every row with the general key (dedupKeyOf);
+ * this branch gives public-service rows their own key (publicDedupKeyOf). An unchanged row keeps its stored key ("same" does
+ * not rewrite it), and twins are looked up only for new ids, so without a transition a copy from another source would no
+ * longer find the row stored under the old key and would come back as its own role. Until the transition ends, the twin
+ * lookup of a public-service role checks both keys (`dedupKey IN (public, general)`, one index read).
+ * Every other source (aggregators such as Stapply included) does the same the other way round, permanently (Pedro
+ * 2026-12-05): its key stays the general one and its lookup always also checks the public key its location gives, so an
+ * aggregator copy of a public-service ad stored under the public key is caught as a twin. WORLD_DEDUP_TRANSITION_END applies
+ * only to public-service ids looking up the old general key.
+ *
+ * WORLD_DEDUP_TRANSITION_END: ISO date the transition ends (default below), or "off" to end it now. End it once every open
+ * public-service row has been rewritten or re-keyed (docs/RUNBOOK_WORLD_GEO_BACKFILL.md, optional re-key script).
+ */
+export const DEDUP_TRANSITION_END_DEFAULT = "2027-02-01";
+/** True while the key transition lasts (WORLD_DEDUP_TRANSITION_END). */
+export function dedupTransitionOn(now = new Date(), env = process.env.WORLD_DEDUP_TRANSITION_END): boolean {
+  const raw = (env ?? "").trim();
+  if (raw.toLowerCase() === "off") return false;
+  const end = Date.parse(raw || DEDUP_TRANSITION_END_DEFAULT);
+  const until = Number.isNaN(end) ? Date.parse(DEDUP_TRANSITION_END_DEFAULT) : end;
+  return now.getTime() < until;
+}
+/** Keys the twin lookup checks: the role's own key, plus the other keys while the transition lasts. */
+export function dedupTwinKeys(key: string, otherKeys: string | (string | null)[], now = new Date(), env = process.env.WORLD_DEDUP_TRANSITION_END): string[] {
+  const others = (Array.isArray(otherKeys) ? otherKeys : [otherKeys]).filter((k): k is string => !!k && k !== key);
+  return others.length && dedupTransitionOn(now, env) ? [key, ...new Set(others)] : [key];
+}
+
+/** The public-service key a location gives (any source), or null when its first place is not a town or no country is read. */
+export function publicKeyFor(company: string, title: string, location: string, workMode: WorkMode): string | null {
+  const town = publicTownOf(location);
+  if (!town) return null;
+  const r = publicRegionOf(location);
+  return r.country ? publicDedupKeyOf(company, title, r.country, r.region, workMode, town) : null;
+}
+
+/**
+ * Countries a new or changed row is stored with (QA B round 6/7, Pedro): the reader's list, except that a main country that
+ * rests only on an unconfirmed code that is also a country, with positive evidence for that country, gives way to it
+ * ("Kenitra, MA, 14000" is stored as Morocco, not the US; "Erie PA, 16502", "Pueblo, CO" stay US). The same
+ * rule the role page and the backfill use (job-geo unconfirmedStateCode / storedLooksMisread). Only lines with a two-letter
+ * token are parsed again, so ingest stays fast.
+ */
+export function storeCountries(location: string, countries: string[]): string[] {
+  if (!countries.length || countries[0] === "worldwide" || !/\b[A-Za-z]{2}\b/.test(location)) return countries;
+  const p = parseLocation(location);
+  const code = p.primary === countries[0] ? unconfirmedStateCode(location, p) : null;
+  // The country the evidence shows leads; no other code of the reader's list is promoted to main country (QA B round 7).
+  return code ? [code, ...countries.filter((c) => c !== p.primary && c !== code)] : countries;
+}
 
 export type WorldInput = CloneInput & { source: string; board: string; workMode: WorkMode; salary?: string | null };
 export type StoreOutcome = "added" | "updated" | "same" | "duplicate" | "taken" | "full";
@@ -84,18 +185,26 @@ type Group = { primary: WorldInput; title: string; countries: string[] | "worldw
 export async function storeWorldRole(g: Group, now = new Date()): Promise<StoreOutcome> {
   const db = wdb();
   const p = g.primary;
-  const countries = g.countries === "worldwide" ? ["worldwide"] : g.countries;
   const location = (g.variants ? placesLine(g.location, p.location) : p.location || g.location).slice(0, 300);
-  const dedupKey = dedupKeyOf(p.company, g.title, location, p.workMode);
+  const isPublic = PUBLIC_SOURCES.has(p.source.toLowerCase());
+  // No town read (a bare state or country line): the general key, which keeps the whole first place.
+  const generalKey = dedupKeyOf(p.company, g.title, location, p.workMode);
+  const publicKey = isPublic ? publicKeyFor(p.company, g.title, location, p.workMode) : null;
+  const dedupKey = publicKey ?? generalKey;
   const existing = await db.worldJob.findUnique({ where: { externalId: p.id }, select: { id: true, title: true, location: true, words: true, closedAt: true, workMode: true } });
   const words = wordCount(p.description);
   if (existing && !existing.closedAt && existing.title === g.title.slice(0, 300) && existing.location === location && existing.words === words && existing.workMode === p.workMode) {
     await db.worldJob.update({ where: { id: existing.id }, data: { lastSeenAt: now, missCount: 0 } });
     return "same";
   }
+  // Only new or changed rows are read again ("same" rows above never pay for it).
+  const countries = storeCountries(location, g.countries === "worldwide" ? ["worldwide"] : g.countries);
   let takeover: string | null = null;
   if (!existing) {
-    const twin = await db.worldJob.findFirst({ where: { dedupKey, closedAt: null, externalId: { not: p.id } }, select: { id: true, board: true } });
+    // Public-service roles also look under the old general key until the transition ends; every other source always also
+    // under the public key. One indexed read either way.
+    const keys = isPublic ? dedupTwinKeys(dedupKey, [generalKey], now) : [...new Set([dedupKey, publicKeyFor(p.company, g.title, location, p.workMode)].filter((k): k is string => !!k))];
+    const twin = await db.worldJob.findFirst({ where: { dedupKey: keys.length > 1 ? { in: keys } : dedupKey, closedAt: null, externalId: { not: p.id } }, select: { id: true, board: true } });
     // A role first stored from the Stapply snapshot is taken over by our own reader of the same board: the row (and its page
     // address) stays, but from now on our fresher read updates and closes it.
     if (twin && twin.board === "stapply" && p.board !== "stapply") takeover = twin.id;

@@ -1,4 +1,5 @@
-import { countriesFromLocation, countriesFromNames, mergeCountries } from "@/lib/cv/market/eligibility";
+import { countriesFromNames, mergeCountries } from "@/lib/cv/market/eligibility";
+import { parseLocation } from "@/lib/geo/parse-location";
 import { asArray, isRecord, str } from "@/lib/cv/market/text";
 import { htmlToStructuredText } from "../text";
 import { WORKDAY_NAMES } from "./names";
@@ -210,11 +211,11 @@ const REMOTE_WORDS = /\b(fully\s+)?remote\b|\bvirtual\b|work from home|\bwfh\b|h
  * Countries of one Workday location line. "Remote-MO" and "Remote, PA" are US states (the generic parser would read MO as
  * Macau and PA as Panama), so a bare 2-letter state code next to "Remote" counts as the US.
  */
-export function workdayLocationCountries(loc: string): string[] | "worldwide" {
+export function workdayLocationCountries(loc: string, reqCode = ""): string[] | "worldwide" {
   const rest = loc.replace(REMOTE_WORDS, " ").replace(/[^A-Za-z]+/g, " ").trim();
-  if (/^[A-Z]{2}$/.test(rest) && US_STATES.has(rest)) return ["US"];
+  if (/^[A-Z]{2}$/.test(rest) && US_STATES.has(rest) && (!reqCode || reqCode === "US")) return ["US"];
   if (/^(US|USA)\s+[A-Z]{2}$/.test(rest)) return ["US"];
-  return countriesFromLocation(loc);
+  return parseLocation(loc, { hint: reqCode, hintTrust: "ats" }).countries;
 }
 
 /** Work mode from Workday's remoteType ("Remote", "Hybrid", "On Site", "Remote Type - Not eligible"…) or, without one, the locations. */
@@ -256,8 +257,12 @@ export async function readDetail(s: WorkdaySite, path: string, fetch: Fetch): Pr
   const locations = [str(i.location), ...asArray(i.additionalLocations).map(str)].filter(Boolean);
   const countryName = isRecord(i.country) ? str(i.country.descriptor) : "";
   const alpha2 = isRecord(i.jobRequisitionLocation) && isRecord(i.jobRequisitionLocation.country) ? str(i.jobRequisitionLocation.country.alpha2Code) : "";
-  const primary = alpha2 ? [alpha2.toUpperCase()] : countryName ? countriesFromNames([countryName]) : [];
-  const countries = mergeCountries([primary, ...locations.map(workdayLocationCountries)]);
+  // The requisition's country is trusted for the first location unless its text names another country ("Homeworker - USA"
+  // on a Canadian requisition); every other location is read on its own (AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05 I).
+  const named = countryName ? countriesFromNames([countryName]) : [];
+  const reqCode = alpha2 ? alpha2.toUpperCase() : Array.isArray(named) && named.length === 1 ? named[0] : "";
+  const first = locations[0] ? workdayLocationCountries(locations[0], reqCode) : reqCode ? [reqCode] : [];
+  const countries = mergeCountries([first, ...locations.slice(1).map((l) => workdayLocationCountries(l))]);
   const reqId = str(i.jobReqId) || str(i.id);
   const url = str(i.externalUrl) || `https://${s.host}/${s.site}${path}`;
   return {

@@ -15,7 +15,7 @@ Worktree: `.claude/worktrees/release-rc` (node_modules = APFS clone of `.claude/
 | fix/newsletter-popup-hint-2026-12-07 | `114bbd5` | final; **GO** |
 | feat/pro-public-launch | `1924935` | QA round 5; **GO** |
 | feat/referrals-invites | `44d7616` | round 3 + QA round 2 fixes; **GO** |
-| feat/ai-codex-provider | `48d6b4e` | round 6; **GO** |
+| feat/ai-codex-provider | `1dca845` | prompt tuning + fact-checker fixes; **GO** (`48d6b4e` was in the deployed RC) |
 
 ## Merges (all `--no-ff`, in this order, at the heads below)
 
@@ -33,6 +33,7 @@ Worktree: `.claude/worktrees/release-rc` (node_modules = APFS clone of `.claude/
 | 10 | feat/pro-public-launch (QA round 5) | `1924935` | clean (no schema/migration change) |
 | 11 | feat/referrals-invites (QA round 2 fixes) | `44d7616` | clean (no schema/migration change) |
 | 12 | feat/ai-codex-provider (round 6) | `48d6b4e` | clean (no schema/migration change; fail-route hardening + ops docs) |
+| 13 | feat/ai-codex-provider (prompt tuning) | `1dca845` | clean (no schema/migration change; 8 files: worker prompts/schemas, fact-mentions, job-prep core, tests) |
 
 Merges 5 and 6: both branches got a new commit while the RC was being built; their new commits were merged on top,
 same order (referrals before ai-codex), at pinned SHAs.
@@ -153,3 +154,21 @@ the diff and confirm the edge-guard block is intact.
   now on; `app_invites` starts off.
 - ai-codex also changes VPS worker files (`scripts/ai-worker/*`, `ops/world-vps/soji-codex*`): the site deploy does not
   ship them; the worker side is a separate step.
+
+## Deployed and after (2026-12-07)
+
+- **`dd2808a` deployed** as build 01a25196 (17:45 UTC), after the final DB run below.
+- Final DB run on `dd2808a` (isolated Supabase `soji-rc-1208` on the standard ports, throwaway MySQL 9.7 on 33880):
+  49/52 suites passed on MySQL and PostgreSQL, 0 failed. Not run on purpose: `stripe-sandbox`, `founder-bonus.sandbox`
+  (real Stripe) and `gamification/perf` (benchmark, needs its own seed). Gotchas: the PG suites refuse any port but
+  55479; the wizard suite needs a populated `soji_world` (copied read-only from the local one).
+- Migration check: PG 17a0bba-era migrations, rows, then the 6 new ones: applied in order, re-run says nothing pending,
+  `migrate diff` empty, the raw SQL re-applies harmlessly. MySQL 9.7 and MariaDB 11.4 via `runMigrations`: 21 new steps,
+  second run applies 0, no drift. (The MySQL `prisma/migrations` folder cannot build a DB from empty even at 17a0bba:
+  `TechJob` comes from the runner. Not an RC issue.)
+- **Merge 13** (`1dca845`), RC head `2b19d34`: no migrations (no change under `prisma/` or `migration-sql.ts`); edge-guard
+  files byte-identical to `17a0bba`; tsc 0; eslint 0 on 143 files + edge-guard; vitest 3564 passed / 333 skipped;
+  `next build --webpack` OK. AI suites (worker-routes, ai-ui, ai-ui-r1, cv-check-quota) on a fresh throwaway stack:
+  MySQL 30/30, PostgreSQL 30/30.
+- Deploy zip built from `2b19d34`: `../hiring-deploy-2026-12-07-codex-tuning.zip` (43 MB, 3145 entries), script check
+  OK, no `.env` entries (`unzip -l`), only non-tracked file is `next-env.d.ts`. Not deployed.

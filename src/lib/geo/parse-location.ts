@@ -108,6 +108,19 @@ const TINY = new Set(codes("VA VU CW NC KY MS MO BW SN SL ST SH TG MH CG MG YT N
 const SHARED_NAME_POSTCODE: Record<string, RegExp> = { AR: /^[1-9]\d{3}$/, ES: /^(?:0[1-9]|[1-4]\d|5[0-2])\d{3}$/ };
 /** German state codes that are also small countries: the German reading needs a German place next to it (QA B round 10). */
 const GERMAN_STATE_NEEDS_TOWN = new Set(["SL", "SN", "BW"]);
+/**
+ * The 24 Argentine provinces (and the capital), lower case without accents (QA B round 13, Pedro): "<province>, AR" is
+ * Argentina, also over a stored US; ", AR" after anything else stays Arkansas.
+ */
+const AR_PROVINCES = new Set(
+  `buenos aires|provincia de buenos aires|ciudad autonoma de buenos aires|ciudad de buenos aires|caba|capital federal|catamarca|chaco|chubut|
+  cordoba|corrientes|entre rios|formosa|jujuy|la pampa|la rioja|mendoza|misiones|neuquen|rio negro|salta|san juan|san luis|santa cruz|santa fe|
+  santiago del estero|tierra del fuego|tucuman`.split("|").map((x) => x.trim()),
+);
+/** "<province>, AR": the part right before the code is a whole Argentine province name. */
+function arProvinceBefore(parts: Part[], f: Found): boolean {
+  return f.m.type === "code" && f.m.code === "AR" && f.word === 0 && f.part > 0 && AR_PROVINCES.has(parts[f.part - 1].words.map((w) => w.low).join(" "));
+}
 /** Codes that, standing alone next to "Remote", are more often a country than a US state. */
 const REMOTE_COUNTRY_FIRST = new Set(codes("CA DE IN IL CO AR ID"));
 const WORLD_WORDS = new Set(["worldwide", "anywhere", "global", "globally", "everywhere", "world"]);
@@ -253,7 +266,7 @@ type Match =
   | { type: "region"; countries: string[]; one: boolean }
   | { type: "subname"; countries: string[]; shared: boolean; name: string }
   | { type: "code"; code: string }
-  | { type: "city"; countries: string[]; homonym: boolean; weak?: boolean; tiny?: boolean }
+  | { type: "city"; countries: string[]; homonym: boolean; weak?: boolean; tiny?: boolean; street?: boolean }
   | { type: "world" };
 
 /** The longest place phrase starting at word i of a part. */
@@ -315,6 +328,7 @@ const NAME_NOUNS = new Set(
   heights park hills township twp county city state province district parish municipality pi poligono calle avenida rua financial
   highway hwy pike turnpike ymca`.split(/\s+/),
 );
+const CITY_PREFIX = new Set(["little"]);
 /** Street nouns that may follow a second word ("Lebanon Church Rd", "Lebanon Pike Rd"; QA B round 12). */
 const STREET_NOUNS = new Set("st street ave avenue rd road blvd boulevard drive dr lane ln way pkwy parkway highway hwy pike".split(" "));
 const NAME_PREFIX = new Set("west east north south new upper lower port fort mount mt saint st san santa little".split(" "));
@@ -351,6 +365,11 @@ function scanParts(parts: Part[], seg: string, keepNew = false): { parts: Part[]
       }
       // "New Florence, MO", "New Berlin": "New" before a foreign town makes another place (the longer name is matched first).
       // A US town keeps its reading ("New Milford" is Milford's state's place either way). QA B round 11.
+      // A town name after a house number and before a street noun is a street ("5054 Delhi Pike", "1800 E Florence Blvd"),
+      // and one after "Little" is another place ("W Little York Rd"): it counts only as much as a shared name and never
+      // opens a place of its own (QA B round 13).
+      const houseNo = (k: number) => /^\d+[a-z]?$/i.test(p.words[k]?.raw ?? "") || (/^[NSEW]{1,2}$/i.test(p.words[k]?.raw ?? "") && /^\d+[a-z]?$/i.test(p.words[k - 1]?.raw ?? ""));
+      const street = !!hit && hit.m.type === "city" && ((STREET_NOUNS.has(p.words[i + hit.n]?.low ?? "") && houseNo(i - 1)) || CITY_PREFIX.has(p.words[i - 1]?.low ?? ""));
       const afterNew = !!hit && hit.m.type === "city" && p.words[i - 1]?.low === "new" && !hit.m.countries.includes("US");
       if (afterNew && !keepNew) {
         i += hit.n;
@@ -358,7 +377,7 @@ function scanParts(parts: Part[], seg: string, keepNew = false): { parts: Part[]
       }
       if (hit) {
         if (hit.m.type === "world") worldwide = true;
-        else found.push({ part: pi, word: i, m: hit.m, words: p.words.slice(i, i + hit.n), ...(afterNew ? { afterNew } : {}) });
+        else found.push({ part: pi, word: i, m: street && hit.m.type === "city" ? { ...hit.m, homonym: true, street: true } : hit.m, words: p.words.slice(i, i + hit.n), ...(afterNew ? { afterNew } : {}) });
         i += hit.n;
       } else i++;
     }
@@ -449,6 +468,15 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
   const seenCodes = new Set<string>();
   const seenShared = new Set<string>();
   const germanAround = found.some((g) => (g.m.type === "city" || g.m.type === "region" || g.m.type === "subname") && g.m.countries.includes("DE"));
+  const drenthe = (f: Found): boolean => {
+    if (/\b[A-Z]{2},?\s+\d{5}(?:-\d{4})?\b/.test(seg) || /\b\d{5}(?:-\d{4})?\s*$/.test(seg)) return false;
+    if (found.some((g) => g.m.type === "region" && g.m.one && g.m.countries[0] === "NL")) return true;
+    const earlier = found.filter((g) => g.part < f.part || (g.part === f.part && g.word < f.word));
+    const near = earlier[earlier.length - 1];
+    if (!near || near.m.type !== "city" || !near.m.countries.includes("NL")) return false;
+    // Right after it: the next part, or the next word of the same part.
+    return (near.part === f.part - 1 && f.word === 0) || (near.part === f.part && near.word + near.words.length === f.word);
+  };
   for (const f of found) {
     const at = f.part * 100 + f.word;
     const m = f.m;
@@ -496,7 +524,7 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
       const usTownName = usTown(f);
       // A shared name counts a little; its first reading (London → GB) a hair more, so the name alone still decides.
       // A small German place alone gives no country (14 is under the bar of 15); it only backs German evidence.
-      m.countries.forEach((c, k) => ev.push({ country: c, w: usTownName ? 10 : m.tiny ? 14 : m.homonym ? (k === 0 ? 16 : 15) : 40, kind: "city", at }));
+      m.countries.forEach((c, k) => ev.push({ country: c, w: usTownName ? 10 : m.tiny ? 14 : m.street ? 15 : m.homonym ? (k === 0 ? 16 : 15) : 40, kind: "city", at }));
     } else if (m.type === "code") {
       const code = m.code;
       const bare = nonFillerWords === placeWords && found.length === 1;
@@ -534,9 +562,13 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
         // SL, SN, BW as a German state need something German in the place: a German town, Germany or a German state
         // ("Homburg, SL" is Saarland; "Région de Thiès, SN" is Senegal, "Bonthe, SL" Sierra Leone). QA B round 10.
         if (c === "DE" && GERMAN_STATE_NEEDS_TOWN.has(code) && !germanAround) continue;
+        // "DR" is Drenthe only right after a Dutch town or place, or in a line naming the Netherlands; never after a street
+        // word ("CORPORATE PARK DR, HENDERSON 89074", "Toledo DR Plant") or next to a US ZIP (QA B round 13, Pedro).
+        if (c === "NL" && code === "DR" && !drenthe(f)) continue;
         ev.push({ country: c, w: subWeight(c, code) + backs(c), kind: "subdivision", at, fromCode: true });
       }
       if (iso.has(code)) ev.push({ country: code, w: (TINY.has(code) ? 20 : 40) + backs(code), kind: "code", at });
+      if (arProvinceBefore(parts, f)) ev.push({ country: "AR", w: 60, kind: "subdivision", at });
     }
   }
   for (const { re, country } of POSTAL) if (re.test(seg)) ev.push({ country, w: 40, kind: "postal", at: 9999 });
@@ -723,8 +755,9 @@ function placesOf(seg: string): string[] {
         // A shared town name ("Cambridge, Boston, MA") does not open a place of its own: the next town reads with it.
         if (!f.m.homonym) hasTown = true;
         towns.push(f.words.map((w) => w.low).join(" "));
-        // A German town from the long list never splits a place ("Wildbad 8, 9323 Neumarkt, Österreich"; QA B round 10).
-        if (!f.m.weak) townCountries.push(...f.m.countries);
+        // A German town from the long list never splits a place ("Wildbad 8, 9323 Neumarkt, Österreich"; QA B round 10),
+        // nor does a street named after a town ("5054 Delhi Pike, Cincinnati, OH"; QA B round 13).
+        if (!f.m.weak && !f.m.street) townCountries.push(...f.m.countries);
       }
       if (f.m.type === "region" && f.m.one) country = f.m.countries[0];
       // A country code its town backs ("Dublin, IE") gives the place its country too.
@@ -1033,7 +1066,8 @@ export function storedStateStands(raw: string, stored: string, primary: string):
   const pos = (g: Found) => g.part * 100 + g.word;
   const townOfPrimary = (g: Found | undefined) => !!g && g.m.type === "city" && !g.m.tiny && g.m.countries.includes(primary) && !g.m.countries.includes(stored);
   for (const seg of segmentsOf(text)) {
-    const { found } = scanSegment(seg);
+    const scanned = scanSegment(seg);
+    const { found } = scanned;
     for (const f of found) {
       if (f.m.type !== "code") continue;
       const code = f.m.code;
@@ -1045,6 +1079,7 @@ export function storedStateStands(raw: string, stored: string, primary: string):
       const after = found.find((g) => pos(g) > pos(f));
       const nextTown = after && after.part === f.part ? after : undefined;
       if (townOfPrimary(before) || townOfPrimary(nextTown)) continue;
+      if (primary === "AR" && arProvinceBefore(scanned.parts, f)) continue;
       const named = (g: Found) => g.m.type === "region" && g.m.one && g.m.countries[0] === primary;
       if (earlier.some(named)) continue;
       if (before && after && named(after) && after.part === f.part + 1) continue;
@@ -1056,6 +1091,26 @@ export function storedStateStands(raw: string, stored: string, primary: string):
   return false;
 }
 
+/** True when a location of the line is "<Argentine province>, AR" (QA B round 13). */
+export function arProvinceLine(raw: string): boolean {
+  const text = normalizeLine((raw ?? "").trim());
+  return segmentsOf(text).some((seg) => {
+    const { parts, found } = scanSegment(seg);
+    return found.some((f) => arProvinceBefore(parts, f));
+  });
+}
+
+/** Countries of a location written as a JSON array of two-letter codes, or null when it is not one. */
+export function codeArrayCountries(raw: string): string[] | null {
+  if (typeof raw !== "string" || !/^\s*\[\s*"[A-Za-z]{2}"(?:\s*,\s*"[A-Za-z]{2}")*\s*\]\s*$/.test(raw)) return null;
+  const out: string[] = [];
+  for (const [, c] of raw.matchAll(/"([A-Za-z]{2})"/g)) {
+    const code = c.toUpperCase() === "UK" ? "GB" : c.toUpperCase();
+    if (isoCodes().has(code) && !out.includes(code)) out.push(code);
+  }
+  return out;
+}
+
 /** The full reading of a location string. */
 export function parseLocation(raw: string, opts: ParseOptions = {}): ParsedLocation {
   const text = typeof raw === "string" ? expandCountryPrefixes(normalizeLine(raw.trim().replace(DRC_RE, "DR Congo"))) : "";
@@ -1064,6 +1119,10 @@ export function parseLocation(raw: string, opts: ParseOptions = {}): ParsedLocat
   const hintW = opts.hintTrust === "ats" ? 90 : 8;
   const none: ParsedLocation = { countries: [], primary: "", region: null, locality: null, confidence: "none", ambiguous: false };
   if (!text) return hintOk ? { ...none, countries: [hintOk], primary: hintOk, confidence: "hint" } : none;
+  // A location that is literally a JSON array of codes ('["KR","JP"]'): each valid ISO code is a country, the first leads,
+  // invalid ones are ignored (QA B round 13, Pedro).
+  const codeArray = codeArrayCountries(raw);
+  if (codeArray) return codeArray.length ? { ...none, countries: codeArray, primary: codeArray[0], confidence: "explicit" } : none;
 
   const m = EXCLUDE_RE.exec(text);
   const head = m ? text.slice(0, m.index) : text;

@@ -402,3 +402,56 @@ describe("QA B round 12", () => {
     expect(namedCountries("Netherlands, Rotterdam | United Kingdom, EN, London | Hungary, Szekesfehervar")).toEqual(["NL", "GB", "HU"]);
   });
 });
+
+describe("QA B round 13", () => {
+  const geo = (location: string, country: string, countries: string[] = [country]) =>
+    worldJobGeo({ location, country, countries: JSON.stringify(countries), workMode: "onsite" });
+  it("DR is Drenthe only right after a Dutch place or Netherlands, never by a US street or ZIP", () => {
+    const henderson = "HENDERSON-POLICE SERVICES 0019; 120 CORPORATE PARK DR, HENDERSON 89074";
+    expect(parseLocation(henderson).countries).not.toContain("NL");
+    // Stored with no country: the backfill no longer writes NL and the page shows none.
+    expect(planGeoFix(row("r13", henderson, "", []))).toBeNull();
+    expect(geo(henderson, "", []).codes).not.toContain("NL");
+    expect(parseLocation("Dearborn Works, Toledo DR Plant").countries).not.toContain("NL");
+    for (const l of ["Assen, DR", "Assen DR", "Emmen, DR, Netherlands", "Netherlands, DR"]) expect(parseLocation(l).countries, l).toEqual(["NL"]);
+    expect(parseLocation("Santo Domingo, DR").countries).toEqual(["DO"]);
+  });
+  it("a JSON array of country codes is a list of countries; the first leads, invalid codes are dropped", () => {
+    expect(parseLocation('["KR","JP"]')).toMatchObject({ countries: ["KR", "JP"], primary: "KR", confidence: "explicit" });
+    expect(parseLocation('["KR","JP","XX","US"]').countries).toEqual(["KR", "JP", "US"]);
+    expect(parseLocation('["XX"]').countries).toEqual([]);
+    // Stored country not in the array: the array wins, page and backfill.
+    expect(geo('["MD"]', "US")).toMatchObject({ country: "MD", codes: ["MD"] });
+    expect(planGeoFix(row("r13", '["MD"]', "US", ["US"]))?.to.countries).toEqual(["MD"]);
+    expect(geo('["IT"]', "BE").country).toBe("IT");
+    expect(planGeoFix(row("r13", '["HR","HU","CH","PL","GB"]', "US", ["US"]))?.to.countries).toEqual(["HR", "HU", "CH", "PL", "GB"]);
+    // Stored country listed in the array: it stays primary and the row is not changed.
+    expect(geo('["MO","US"]', "US")).toMatchObject({ country: "US", codes: ["US", "MO"] });
+    expect(planGeoFix(row("r13", '["MO","US"]', "US", ["US", "MO"]))).toBeNull();
+  });
+  it("<Argentine province>, AR is Argentina even over stored US; plain , AR stays Arkansas", () => {
+    for (const l of ["La Rioja, AR", "Santa Fe, AR", "Mendoza, AR"]) {
+      expect(parseLocation(l).primary, l).toBe("AR");
+      expect(geo(l, "US").country, l).toBe("AR");
+      expect(planGeoFix(row("r13", l, "US", ["US"]))?.to.countries, l).toEqual(["AR"]);
+    }
+    for (const l of ["Little Rock, AR", "Bentonville, AR"]) {
+      expect(parseLocation(l).countries, l).toEqual(["US"]);
+      expect(planGeoFix(row("r13", l, "US", ["US"])), l).toBeNull();
+      expect(geo(l, "US").country, l).toBe("US");
+    }
+    expect(parseLocation("Remote, AR").countries).not.toContain("AR");
+  });
+  it("kept decisions: Milan, MI is Italy; Puerto Rico stays PR", () => {
+    expect(parseLocation("Milan, MI").countries).toEqual(["IT"]);
+    expect(parseLocation("San Juan, PR, United States").countries).toEqual(["PR"]);
+  });
+  it("a town named in a street address does not split a US line; real places still count", () => {
+    for (const l of ["5054 Delhi Pike, Cincinnati, OH 45238", "425 W Little York Rd, Houston, TX 77076", "9211 Lima Rd, Fort Wayne, IN 46818",
+      "Chicago, IL - 3134 N Clark St", "VA-NORFOLK, 5800 NORTHAMPTON BLVD", "100 Ottawa Ave Sw - GRAND RAPIDS, MI", "3131 Princeton Pike"])
+      expect(parseLocation(l).countries, l).toEqual(["US"]);
+    expect(parseLocation("CA | ON | Toronto - 380 Wellington Street West").countries).toEqual(["CA"]);
+    expect(parseLocation("Bruxelles Avenue Marnix (ING)").countries).toEqual(["BE"]);
+    expect(parseLocation("HKGN 348 Kwun Tong Road").countries).toEqual(["HK"]);
+  });
+});

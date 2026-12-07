@@ -1,5 +1,5 @@
 import { canonicalCode } from "@/lib/location";
-import { countryCodeEvidence, countryPrefixes, isoCodes, parseLocation, storedCodeSupport, storedStateStands, underscoreForm, type ParsedLocation } from "./parse-location";
+import { arProvinceLine, codeArrayCountries, countryCodeEvidence, countryPrefixes, isoCodes, parseLocation, storedCodeSupport, storedStateStands, underscoreForm, type ParsedLocation } from "./parse-location";
 import { SUBDIVISION_CODES, subdivisionByName, subdivisionCountries } from "./subdivisions";
 import { SUSPICIOUS_COUNTRIES } from "./guard";
 
@@ -73,6 +73,9 @@ function codeListNames(location: string, code: string): boolean {
 export function storedLooksMisread(rawLocation: string, storedCountry: string, p: ParsedLocation = parseLocation(rawLocation ?? ""), probe = false): boolean {
   const location = underscoreForm(rawLocation ?? "");
   if (p.countries === "worldwide" || !p.countries.length || !p.primary) return false;
+  // A JSON array of codes: the stored country stands when the array lists it (QA B round 13, Pedro).
+  const array = codeArrayCountries(rawLocation ?? "");
+  if (array) return !storedCountry || !array.includes(storedCountry);
   // Nothing stored: the reading fills it only when it does not rest on an unconfirmed country-or-state code.
   if (!storedCountry && !probe && unconfirmedStateCode(location ?? "", p)) return false;
   if (storedCountry && storedInCountryPosition(location ?? "", storedCountry)) return false;
@@ -83,6 +86,8 @@ export function storedLooksMisread(rawLocation: string, storedCountry: string, p
   // A state code of the stored country that nothing places in the reading's country keeps the stored country ("Itajaí, SC"
   // stored BR, "Greenbushes, WA" stored AU, "IN - Lebanon +2" stored US; QA B round 12, Pedro).
   if (storedCountry && storedStateStands(location, storedCountry, p.primary)) return false;
+  // "La Rioja, AR": a whole Argentine province name before AR is Argentina, also over a stored US (QA B round 13, Pedro).
+  if (storedCountry && p.primary === "AR" && arProvinceLine(location)) return true;
   // The line says the United States outright, with a US state or town, and never writes the stored country: the stored
   // country came from a town name ("Geneva, IL, United States" stored CH; QA B round 11, Pedro).
   if (storedCountry && storedCountry !== "US" && p.primary === "US" && p.countries.length === 1 && usWrittenOut(location, storedCountry)) return true;
@@ -199,6 +204,13 @@ export function worldJobGeo(job: StoredWorldGeo): WorldGeo {
   const storedCountry = job.country ? canonicalCode(job.country) : "";
   const p = parseLocation(job.location ?? "");
   if (p.countries === "worldwide") return { codes: stored.includes("worldwide") || !stored.length ? ["worldwide"] : stored, country: "", region: null, locality: null, fixed: false };
+  // A JSON array of codes is the list of countries; the first leads unless the array lists the stored country (QA B round 13).
+  const array = codeArrayCountries(job.location ?? "");
+  if (array?.length) {
+    const lead = storedCountry && array.includes(storedCountry) ? storedCountry : array[0];
+    const codes = [lead, ...array.filter((c) => c !== lead)];
+    return { codes, country: lead, region: null, locality: null, fixed: codes.join() !== stored.join() || lead !== storedCountry };
+  }
   if (storedLooksMisread(job.location ?? "", storedCountry, p)) {
     // Keep stored codes the reading did not contradict (a stored list may carry offices the text line abbreviates "+3").
     // A further country the text gives only through a state code it explains as a state of the main country is not listed

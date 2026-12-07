@@ -1,0 +1,106 @@
+# Release candidate 2026-12-08 (release/rc-2026-12-08)
+
+Base: `v2/release-2026-12-07` @ `9e90e51` (current production, build 01a25035).
+Worktree: `.claude/worktrees/release-rc` (node_modules = APFS clone of `.claude/worktrees/v2-release/node_modules`, then
+`prisma generate` for the 3 schemas). Not pushed.
+
+## Merges (all `--no-ff`, in this order, at the heads below)
+
+| # | Branch | Head merged | Result |
+|---|--------|-------------|--------|
+| 1 | fix/newsletter-popup-hint-2026-12-07 | `114bbd5` | clean |
+| 2 | feat/pro-public-launch | `4d74563` | clean |
+| 3 | feat/referrals-invites | `6fb5ae3` | 3 conflicts (below) |
+| 4 | feat/ai-codex-provider | `eee22cd` | 2 conflicts (below) |
+
+All four branches were cut from `9e90e51`, so a branch that moved only needs a re-merge of its new commits.
+To check what moved: `git log --oneline <head above>..<branch>`.
+
+## Conflicts and resolutions
+
+All conflicts are the "every branch appends a switch to the same line" kind in the App settings. No logic conflict.
+
+Key fact: **feat/referrals-invites renames the invites switch** `gamification_invites` / `gamificationInvites` to
+`app_invites` / `appInvites` (the old phase-2 invites code is removed by that branch). Any side that still writes
+`gamification_invites` must take the new name.
+
+### Merge 3 (feat/referrals-invites into HEAD that already has pro-public-launch)
+
+1. `src/lib/app/settings.ts`, `AppSettingKey` union and `APP_SETTING_KEYS` array (one line each).
+   Took the referrals line (`app_invites` instead of `gamification_invites`) and appended
+   `| typeof APP_PUBLIC_LAUNCH_KEY` / `, APP_PUBLIC_LAUNCH_KEY` at the end (from pro-public-launch).
+   The `AppSettings` fields and `parseAppSettings` body (`appInvites`, `publicLaunch`) auto-merged.
+2. `src/lib/app/settings.test.ts`, the "defaults" `toEqual` object.
+   Referrals line (`appInvites: false`) + `publicLaunch: false` at the end.
+3. `src/app/admin/app-actions.ts`, the `switches` map in `saveAppSettings`.
+   Kept `app_invites: "appInvites",` (referrals) and `[APP_PUBLIC_LAUNCH_KEY]: "publicLaunch",` (pro launch); dropped
+   `gamification_invites`. The public-cache refresh block after the map (pro launch) is untouched.
+
+`src/app/admin/(protected)/app/page.tsx` auto-merged (publicLaunch switch + appInvites switch both present).
+
+### Merge 4 (feat/ai-codex-provider)
+
+1. `src/lib/app/settings.ts`, 3 hunks:
+   - key union / array: HEAD line + `| "ai_codex_consent"` / `, "ai_codex_consent"` at the end (ai-codex still had
+     `gamification_invites`; not taken).
+   - `AppSettings` type: both fields, `publicLaunch` then `aiCodexConsent` (with its doc comment).
+   - `parseAppSettings` return: both lines, `publicLaunch` then `aiCodexConsent`.
+   `codexConsentOn()` auto-merged.
+2. `src/lib/app/settings.test.ts`: HEAD defaults line + `aiCodexConsent: false` at the end, then ai-codex's new
+   `it("Codex provider: ai_codex_consent ...")` test kept as is.
+
+`src/app/admin/app-actions.ts` (`ai_codex_consent: "aiCodexConsent"`) and the admin page auto-merged.
+
+### Quick re-do (same resolutions as a script)
+
+After `git merge --no-ff <branch>` stops, run from the worktree root (resolves only the hunks above; check the
+result with `git diff` before committing):
+
+```python
+import re
+def res(path, fn):
+    s = open(path).read()
+    pat = re.compile(r'<<<<<<< HEAD\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n', re.S)
+    open(path, 'w').write(pat.sub(lambda m: fn(m.group(1), m.group(2)), s))
+# merge 3 (referrals):
+res('src/lib/app/settings.ts', lambda a, b: b.replace(' | "ai_soft_flags_mode";', ' | "ai_soft_flags_mode" | typeof APP_PUBLIC_LAUNCH_KEY;').replace('"ai_soft_flags_mode"];', '"ai_soft_flags_mode", APP_PUBLIC_LAUNCH_KEY];'))
+res('src/lib/app/settings.test.ts', lambda a, b: b.replace('aiSoftFlagsMode: "soft" });', 'aiSoftFlagsMode: "soft", publicLaunch: false });'))
+res('src/app/admin/app-actions.ts', lambda a, b: b + '    [APP_PUBLIC_LAUNCH_KEY]: "publicLaunch",\n')
+# merge 4 (ai-codex):
+res('src/lib/app/settings.ts', lambda a, b: a.replace('typeof APP_PUBLIC_LAUNCH_KEY;', 'typeof APP_PUBLIC_LAUNCH_KEY | "ai_codex_consent";').replace('APP_PUBLIC_LAUNCH_KEY];', 'APP_PUBLIC_LAUNCH_KEY, "ai_codex_consent"];') if 'AppSettingKey' in a else a + b)
+res('src/lib/app/settings.test.ts', lambda a, b: a.replace('publicLaunch: false });', 'publicLaunch: false, aiCodexConsent: false });') + b.split('\n', 1)[1])
+```
+
+Afterwards: `grep -rn "gamification_invites\|gamificationInvites" src scripts` must be empty.
+
+## Migrations and schemas (auto-merged, verified)
+
+- `prisma/migrations` and `prisma/supabase/migrations`, new folders in timestamp order:
+  `20261207120000_app_invites`, `20261207180000_invites_payment_signals` (referrals),
+  `20261208090000_ai_codex_free_retries`, `20261208100000_ai_codex_r3` (ai-codex). pro-public-launch and the newsletter
+  fix add no migration.
+- `src/lib/app/migration-sql.ts`: all steps present, invites steps (8, ProReferral columns + index) after
+  `founder_launch_r4`, Codex steps (2 free-retry + 5 r3 columns) at the end of the AI-worker block (as on ai-codex).
+  Steps are idempotent per table/column, so their place in the list does not change the result.
+- `prisma/schema.prisma` and `prisma/supabase/schema.prisma` auto-merged; `python3 scripts/gen-supabase-schema.py`
+  regenerates the Supabase schema byte-identical to the merged file.
+- messages json: only ai-codex touches `src/messages/*.json` (2 lines each), no conflict.
+
+## Checks (on merge commit 52f366a + this doc)
+
+- `prisma generate` (main, supabase, world): OK.
+- `tsc --noEmit`: 0 errors.
+- `eslint` on the 117 added/modified .ts/.tsx/.mjs/.js files: 0 problems.
+- `vitest run`: 352 files passed, 52 skipped (DB integration suites, no stack started); 3470 tests passed, 325 skipped.
+- `next build --webpack`: OK (2m37s). Only the known warnings (next-intl cache parse, unpdf `import.meta`).
+
+## Not done / needs a decision before deploy
+
+- The 52 integration suites (Postgres/MariaDB, incl. `invites.integration.test.ts`, `worker-routes.integration.test.ts`,
+  `postgres.integration.test.ts`) were not run: Colima/supabase were not started. Rule "ready = tested in target DB":
+  run `scripts/test-integration.sh` on a PG stack before calling this RC ready.
+- Prod Supabase needs the 4 new migrations applied before the deploy.
+- `gamification_invites` → `app_invites` rename: a stored `gamification_invites` row in prod (if any) is ignored from
+  now on; `app_invites` starts off.
+- ai-codex also changes VPS worker files (`scripts/ai-worker/*`, `ops/world-vps/soji-codex*`): the site deploy does not
+  ship them; the worker side is a separate step.

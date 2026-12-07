@@ -1,6 +1,8 @@
 # Release candidate 2026-12-08 (release/rc-2026-12-08)
 
-Base: `v2/release-2026-12-07` @ `9e90e51` (current production, build 01a25035).
+Base: **`claude/edge-guard-2026-12-07` @ `17a0bba`** (current production, build 01a2510f, deployed 2026-12-07 15:30 UTC;
+it is `9e90e51` = `v2/release-2026-12-07`, build 01a25035, plus 1 commit). The branch was cut from `9e90e51` and
+`17a0bba` merged in as merge 8, so the RC contains production exactly. Diff the RC against `17a0bba`, not `9e90e51`.
 Worktree: `.claude/worktrees/release-rc` (node_modules = APFS clone of `.claude/worktrees/v2-release/node_modules`, then
 `prisma generate` for the 3 schemas). Not pushed.
 
@@ -8,14 +10,12 @@ Worktree: `.claude/worktrees/release-rc` (node_modules = APFS clone of `.claude/
 
 | Branch | Tip in the RC | Status |
 |--------|---------------|--------|
-| v2/release-2026-12-07 (base) | `9e90e51` | base |
+| claude/edge-guard-2026-12-07 (**base = prod**) | `17a0bba` | prod build 01a2510f (merge 8) |
+| v2/release-2026-12-07 | `9e90e51` | previous prod, parent of `17a0bba`; branch point of the RC |
 | fix/newsletter-popup-hint-2026-12-07 | `114bbd5` | final |
 | feat/pro-public-launch | `53bbdf8` | round 4 polish; QA still running |
 | feat/referrals-invites | `74ce6fc` | round 3 |
 | feat/ai-codex-provider | `8cae238` | QA round 4; **round 5 still coming, not in the RC** |
-
-Not in the RC: `claude/edge-guard-2026-12-07` @ `17a0bba` (1 commit on top of 9e90e51, current prod lineage per the
-outage notes; merges into the RC without conflict). See "needs a decision".
 
 ## Merges (all `--no-ff`, in this order, at the heads below)
 
@@ -28,11 +28,12 @@ outage notes; merges into the RC without conflict). See "needs a decision".
 | 5 | feat/referrals-invites (moved, round 3) | `74ce6fc` | clean |
 | 6 | feat/ai-codex-provider (moved, QA round 4) | `8cae238` | 1 conflict (below) |
 | 7 | feat/pro-public-launch (moved, QA round 4) | `53bbdf8` | clean (no schema/migration change) |
+| 8 | claude/edge-guard-2026-12-07 (prod base) | `17a0bba` | clean (touches only `src/proxy.ts`, `src/lib/edge-guard*.ts`) |
 
 Merges 5 and 6: both branches got a new commit while the RC was being built; their new commits were merged on top,
 same order (referrals before ai-codex), at pinned SHAs.
 
-All four branches were cut from `9e90e51`, so a branch that moved only needs a re-merge of its new commits.
+All four feature branches were cut from `9e90e51`, so a branch that moved only needs a re-merge of its new commits.
 To check what moved: `git log --oneline <head above>..<branch>`.
 
 ## Conflicts and resolutions
@@ -112,20 +113,32 @@ Afterwards: `grep -rn "gamification_invites\|gamificationInvites" src scripts` m
   regenerates the Supabase schema byte-identical to the merged file.
 - messages json: only ai-codex touches `src/messages/*.json` (2 lines each), no conflict.
 
-## Checks (latest, on merge commit 63dabec, after merge 7)
+## Edge-guard integrity check (run after every re-merge)
+
+Production's proxy guard (`x-soji-edge` header vs `EDGE_SECRET`) must survive every merge unchanged:
+
+```sh
+for f in src/lib/edge-guard.ts src/lib/edge-guard.test.ts src/proxy.ts; do
+  [ "$(git rev-parse 17a0bba:$f)" = "$(git rev-parse HEAD:$f)" ] && echo "same: $f" || echo "DIFFERS: $f"
+done
+grep -n 'x-soji-edge\|EDGE_SECRET' src/lib/edge-guard.ts   # EDGE_HEADER = "x-soji-edge", env.EDGE_SECRET
+```
+
+Result at ffd01bb: all three files are the same blob as in `17a0bba`; no feature branch touches them
+(`git log 9e90e51..HEAD -- src/proxy.ts src/lib/edge-guard.ts` lists only `17a0bba`); `edge-guard.test.ts` 4/4 pass;
+the build lists `Proxy (Middleware)`. If a later branch changes `src/proxy.ts`, a DIFFERS line is expected: then read
+the diff and confirm the edge-guard block is intact.
+
+## Checks (latest, on merge commit ffd01bb, after merge 8)
 
 - `prisma generate` (main, supabase, world): OK; Supabase schema regenerates byte-identical.
 - `tsc --noEmit`: 0 errors.
-- `eslint` on the 138 added/modified .ts/.tsx/.mjs/.js files: 0 problems.
-- `vitest run`: 354 files passed, 52 skipped (DB integration suites, no stack started); 3511 tests passed, 330 skipped.
+- `eslint` on the 138 added/modified files vs `17a0bba` plus the 3 edge-guard files; the 138/modified .ts/.tsx/.mjs/.js files: 0 problems.
+- `vitest run`: 355 files passed, 52 skipped (DB integration suites, no stack started); 3515 tests passed, 330 skipped.
 - `next build --webpack`: OK. Only the known warnings (next-intl cache parse, unpdf `import.meta`).
-- (Same checks were also green at 52f366a (merges 1-4) and 04ac56e (merges 1-6).)
+- (Same checks were also green at 52f366a (merges 1-4), 04ac56e (1-6) and 63dabec (1-7).)
 
 ## Not done / needs a decision before deploy
-
-- **Base vs prod:** the brief named `9e90e51` as production, but `claude/edge-guard-2026-12-07` (`17a0bba`, EDGE_SECRET
-  header check in the proxy) sits on top of it and is recorded as the prod lineage after the 12-07 Cloudflare move.
-  Deploying this RC as is would drop the edge guard. Merge `17a0bba` into the RC (clean in a dry run) or confirm prod.
 
 - The 52 integration suites (Postgres/MariaDB, incl. `invites.integration.test.ts`, `worker-routes.integration.test.ts`,
   `postgres.integration.test.ts`) were not run: Colima/supabase were not started. Rule "ready = tested in target DB":

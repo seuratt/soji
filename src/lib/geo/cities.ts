@@ -1,3 +1,4 @@
+import { DE_PLACES } from "./de-places";
 import { DE_TOWNS } from "./de-towns";
 /**
  * Cities that decide a country when the location names no country or state (AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05 §6
@@ -313,10 +314,10 @@ export const HOMONYMS: Record<string, string[]> = {
   carlisle: ["GB", "US", "AU"],
 };
 
-let index: Map<string, { countries: string[]; homonym: boolean; weak?: boolean }> | null = null;
+let index: Map<string, { countries: string[]; homonym: boolean; weak?: boolean; tiny?: boolean }> | null = null;
 
 /** Country readings of a city name (lower case, no accents). A trailing state or country hint ("portland or") is part of the key. */
-export function cityCountries(name: string): { countries: string[]; homonym: boolean; weak?: boolean } | undefined {
+export function cityCountries(name: string): { countries: string[]; homonym: boolean; weak?: boolean; tiny?: boolean } | undefined {
   if (!index) {
     index = new Map();
     for (const [country, names] of Object.entries(BY_COUNTRY)) {
@@ -328,6 +329,7 @@ export function cityCountries(name: string): { countries: string[]; homonym: boo
     for (const [n, countries] of Object.entries(HOMONYMS)) index.set(n, { countries, homonym: true });
     // German towns from GeoNames: weak readings, never over a name already known (QA B round 10).
     for (const n of list(DE_TOWNS)) if (!index.has(n)) index.set(n, { countries: ["DE"], homonym: true, weak: true });
+    for (const n of list(DE_PLACES)) if (!index.has(n)) index.set(n, { countries: ["DE"], homonym: true, weak: true, tiny: true });
   }
   return index.get(name);
 }

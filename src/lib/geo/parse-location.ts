@@ -253,7 +253,7 @@ type Match =
   | { type: "region"; countries: string[]; one: boolean }
   | { type: "subname"; countries: string[]; shared: boolean; name: string }
   | { type: "code"; code: string }
-  | { type: "city"; countries: string[]; homonym: boolean; weak?: boolean }
+  | { type: "city"; countries: string[]; homonym: boolean; weak?: boolean; tiny?: boolean }
   | { type: "world" };
 
 /** The longest place phrase starting at word i of a part. */
@@ -296,13 +296,13 @@ function matchAt(words: Word[], i: number, totalWords: number, lowerText: boolea
     if (subs.length && !(city && !city.homonym && subs.length === 1 && city.countries[0] !== subs[0].country)) {
       return { n, m: { type: "subname", countries: [...new Set(subs.map((s) => s.country))], shared: subs.length > 1, name: slice.map((w) => w.raw).join(" ") } };
     }
-    if (city) return { n, m: { type: "city", countries: city.countries, homonym: city.homonym, weak: city.weak } };
+    if (city) return { n, m: { type: "city", countries: city.countries, homonym: city.homonym, weak: city.weak, tiny: city.tiny } };
     if (n === 1 && WORLD_WORDS.has(phrase)) return { n, m: { type: "world" } };
   }
   return null;
 }
 
-type Found = { part: number; word: number; m: Match; words: Word[] };
+type Found = { part: number; word: number; m: Match; words: Word[]; afterNew?: boolean };
 
 /**
  * A country or region word is a name, not a place, when a street/building/company noun follows it in the same part ("1620 N
@@ -325,12 +325,13 @@ function scanSegment(seg: string): { parts: Part[]; found: Found[]; worldwide: b
   // Words in parentheses only count when the rest names no place ("Remote (Portugal)", but "Worldwide (US-based preferred)").
   if (/\([^)]*\)/.test(seg)) {
     const out = scanParts(partsOf(seg.replace(/\([^)]*\)/g, " ")), seg);
-    if (out.found.length || out.worldwide) return out;
+    // A small German place alone does not make the brackets filler: "Bomlitz (DEU)", "Steinhausen (Zug)", "Langenburg (SK)".
+    if (out.worldwide || out.found.some((f) => !(f.m.type === "city" && f.m.tiny))) return out;
   }
   return scanParts(partsOf(seg), seg);
 }
 
-function scanParts(parts: Part[], seg: string): { parts: Part[]; found: Found[]; worldwide: boolean } {
+function scanParts(parts: Part[], seg: string, keepNew = false): { parts: Part[]; found: Found[]; worldwide: boolean } {
   const lowerText = !/\p{Lu}/u.test(seg);
   const total = parts.reduce((a, p) => a + p.words.length, 0);
   const found: Found[] = [];
@@ -342,9 +343,16 @@ function scanParts(parts: Part[], seg: string): { parts: Part[]; found: Found[];
         i += hit.n;
         continue;
       }
+      // "New Florence, MO", "New Berlin": "New" before a foreign town makes another place (the longer name is matched first).
+      // A US town keeps its reading ("New Milford" is Milford's state's place either way). QA B round 11.
+      const afterNew = !!hit && hit.m.type === "city" && p.words[i - 1]?.low === "new" && !hit.m.countries.includes("US");
+      if (afterNew && !keepNew) {
+        i += hit.n;
+        continue;
+      }
       if (hit) {
         if (hit.m.type === "world") worldwide = true;
-        else found.push({ part: pi, word: i, m: hit.m, words: p.words.slice(i, i + hit.n) });
+        else found.push({ part: pi, word: i, m: hit.m, words: p.words.slice(i, i + hit.n), ...(afterNew ? { afterNew } : {}) });
         i += hit.n;
       } else i++;
     }
@@ -413,6 +421,23 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
     return found.some((g) => (g.part > f.part || (g.part === f.part && g.word > f.word)) && (g.m.type === "code" ? subdivisionCountries(g.m.code).some((c) => !own.includes(c) && !namedBetween(g, c) && subWeight(c, (g.m as { code: string }).code) >= 40) : g.m.type === "subname" ? g.m.countries.some((c) => !own.includes(c)) && !g.m.shared : false));
   };
 
+  // "Florence, AL", "Milan, TN": a town of another country right before a US state code that is not a strong state of
+  // that country (US, Canada, Australia) nor its own code is the US town of that name (QA B round 11, Pedro).
+  const usTown = (f: Found): boolean => {
+    if (f.m.type !== "city" || f.m.countries.includes("US")) return false;
+    const next = found.find((g) => g.part === f.part + 1 && g.word === 0 && g.m.type === "code")?.m as { code: string } | undefined;
+    if (!next || !subdivisionCountries(next.code).includes("US")) return false;
+    const own = f.m.countries;
+    if (own.includes(next.code) || own.some((c) => subdivisionCountries(next.code).includes(c) && subWeight(c, next.code) >= 40)) return false;
+    // A state of the town's own country stands ("Amstelveen, NH" is North Holland). Italian province codes are made from
+    // their capital's name, so there only that town's own one stands ("Trento, TN", "Palermo, PA"; not "Florence, AL").
+    const sub = own.filter((c) => subdivisionCountries(next.code).includes(c));
+    if (!sub.length) return true;
+    if (sub.some((c) => c !== "IT")) return false;
+    const name = f.words.map((w) => w.low).join("");
+    const code = next.code.toLowerCase();
+    return !(name[0] === code[0] && name.slice(1).includes(code[1]));
+  };
   const seenCodes = new Set<string>();
   const seenShared = new Set<string>();
   const germanAround = found.some((g) => (g.m.type === "city" || g.m.type === "region" || g.m.type === "subname") && g.m.countries.includes("DE"));
@@ -455,8 +480,12 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
         }
       }
     } else if (m.type === "city") {
+      // "Florence, AL", "Milan, TN": a town of another country followed by a US state code that is not a state of that
+      // country, nor that country's own code, is the US town of that name; it counts only a little (QA B round 11).
+      const usTownName = usTown(f);
       // A shared name counts a little; its first reading (London → GB) a hair more, so the name alone still decides.
-      m.countries.forEach((c, k) => ev.push({ country: c, w: m.homonym ? (k === 0 ? 16 : 15) : 40, kind: "city", at }));
+      // A small German place alone gives no country (14 is under the bar of 15); it only backs German evidence.
+      m.countries.forEach((c, k) => ev.push({ country: c, w: usTownName ? 10 : m.tiny ? 14 : m.homonym ? (k === 0 ? 16 : 15) : 40, kind: "city", at }));
     } else if (m.type === "code") {
       const code = m.code;
       const bare = nonFillerWords === placeWords && found.length === 1;
@@ -478,10 +507,12 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
       seenCodes.add(code);
       // A town of the same country just before the code backs that reading ("Salvador, BA" Bahia, "Owendo, GA" Gabon,
       // "Vienna, VA" Virginia, "London, ON" Ontario).
-      const town = found.filter((g) => g.m.type === "city" && (g.part < f.part || (g.part === f.part && g.word < f.word))).pop();
+      const town = found.filter((g) => g.m.type === "city" && !usTown(g) && (g.part < f.part || (g.part === f.part && g.word < f.word))).pop();
       // A town right after the code backs it too ("GA-PORT GENTIL": Gabon, Port-Gentil).
       const after = found.find((g) => g.m.type === "city" && g.part === f.part && g.word === f.word + 1);
-      const backs = (c: string) => ((town && town.m.type === "city" && town.m.countries.includes(c)) || (after && after.m.type === "city" && after.m.countries.includes(c)) ? 30 : 0);
+      // A small German place never backs a code that is also a US state ("Townsend, DE" stays Delaware; QA B round 11).
+      const tinyVsUs = (g: Found | undefined) => !!g && g.m.type === "city" && !!g.m.tiny && subdivisionCountries(code).includes("US");
+      const backs = (c: string) => ((town && town.m.type === "city" && town.m.countries.includes(c) && !tinyVsUs(town)) || (after && after.m.type === "city" && after.m.countries.includes(c) && !tinyVsUs(after)) ? 30 : 0);
       // A country code the town backs outranks a weak foreign state reading ("Santiago, CL" is Chile, not Castilla y León).
       const isoBacked = iso.has(code) && backs(code) > 0;
       for (const c of subdivisionCountries(code)) {
@@ -834,7 +865,7 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
   };
   const townOf = (name: string, c: string) => !!cityCountries(name)?.countries.includes(c);
   // Words in parentheses count too: "Remote · (Canada), US" names Canada.
-  const scans = segmentsOf(text).map((seg) => scanParts(partsOf(seg), seg));
+  const scans = segmentsOf(text).map((seg) => scanParts(partsOf(seg), seg, true));
   // The line itself says `primary`: its name, or a state of it that is not also a country code or a shared name.
   const lineSays =
     !!primary &&
@@ -894,7 +925,8 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
         out.push({ kind: "state", explained: !!primary && primary !== code && !m.countries.includes(primary) && townOf(nameOf(f), primary) && !!nx && stateOf(nx, primary) });
       } else if (m.type === "city" && m.countries.includes(code)) {
         const nx = nextPlace(f);
-        out.push({ kind: "town", explained: !!primary && m.countries.includes(primary) && !!nx && stateOf(nx, primary) });
+        // "New London, NH": the town after "New" is another place, read as such when the line reads elsewhere (QA B round 11).
+        out.push({ kind: "town", explained: !!primary && ((m.countries.includes(primary) && !!nx && stateOf(nx, primary)) || (!!f.afterNew && primary !== code)) });
       } else if (m.type === "code" && m.code === code) {
         // A tiny territory's code after a town of `primary` is that town's abbreviation, not the territory ("Sharjah, SH").
         const tinyAfterTown = TINY.has(code) && placeBeforeSays(f, code);

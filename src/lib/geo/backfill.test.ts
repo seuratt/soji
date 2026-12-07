@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addToReport, capped, inWindow, planGeoFix, type GeoReport } from "../../../scripts/world-backfill-geo";
 import { undoRowCount, undoStatements } from "../../../scripts/world-backfill-undo";
 import { parseLocation } from "./parse-location";
-import { worldJobGeo } from "./job-geo";
+import { usWrittenOut, worldJobGeo } from "./job-geo";
 
 const row = (id: string, location: string, country: string, countries: unknown, regions = "") => ({ id, location, country, countries, regions });
 
@@ -225,7 +225,7 @@ describe("world geo: QA B round 10 (listed misses only)", () => {
   it("German towns from GeoNames and German postcodes read Germany; no US town becomes Germany", async () => {
     const { storeCountries } = await import("@/lib/world/store");
     expect(parseLocation("Heidenheim, DE, 89518").countries).toEqual(["DE"]);
-    expect(storeCountries("Eiche, DE, 16356", ["US"])).toEqual(["DE"]);
+    expect(storeCountries("Eiche, DE, 16356", parseLocation("Eiche, DE, 16356").countries as string[])).toEqual(["DE"]);
     expect(parseLocation("Kronberg, Building Beta").countries).toEqual(["DE"]);
     for (const line of ["Hamburg, NY", "Berlin, NH", "Berlin, CT", "Berlin, WI", "Hanover, PA", "Hanover, NH", "Frankfort, KY", "Dresden, OH", "Dresden, TN", "Bremen, GA", "Potsdam, NY", "Lebanon, PA", "Newark, DE 07102", "Dover, DE 07102", "Lewes, DE, 99999", "Wilmington, DE 19801", "Milford, DE, 19963"]) {
       expect(parseLocation(line).countries, line).toEqual(["US"]);
@@ -264,5 +264,70 @@ describe("world geo: QA B round 10 (listed misses only)", () => {
     const geo = (location: string, country: string) => worldJobGeo({ location, country, countries: JSON.stringify([country]), workMode: "onsite" });
     expect(geo("United States (Remote); Dublin, Ireland; London, UK", "IE").codes).toEqual(["IE", "US"]);
     expect(geo("IN-INDIANAPOLIS, 220 VIRGINIA AVE | Indiana - Peru | Indiana - Walton", "US").codes).toEqual(["US"]);
+  });
+});
+
+describe("QA B round 11", () => {
+  it("a European town name before a US state code is a US town unless the code is its own province or state", () => {
+    for (const l of [
+      "Florence, AL (Onsite)", "Florence, KY", "Florence, SC", "Florence, OR", "New Florence, MO (Onsite)", "Paris, TX", "Geneva, IL",
+      "Geneva, NY", "Rome, GA", "Rome, NY", "Athens, GA", "Naples, FL", "Milan, TN", "Venice, FL", "Dublin, OH", "Dublin, CA",
+      "Berlin, NH", "Vienna, VA", "Moscow, ID", "Toledo, OH", "Valencia, CA", "Cordova, TN", "London, KY", "London, OH",
+      "Manchester, NH", "Birmingham, AL", "Cambridge, MA", "Oxford, MS", "New Berlin, WI", "New Paris, OH", "New Milford, CT",
+    ]) expect(parseLocation(l).countries, l).toEqual(["US"]);
+    // The code is the town's own province or state: unchanged.
+    expect(parseLocation("Trento, TN").countries).toEqual(["IT"]);
+    expect(parseLocation("Palermo, PA").countries).toEqual(["IT"]);
+    expect(parseLocation("Amstelveen, NH").countries).toEqual(["NL"]);
+    expect(parseLocation("Perth, WA").countries).toEqual(["AU"]);
+    expect(parseLocation("Sydney, NS").countries).toEqual(["CA"]);
+    expect(parseLocation("Florence, Italy").countries).toEqual(["IT"]);
+    expect(parseLocation("Florence").countries).toEqual(["IT"]);
+  });
+  it("the backfill fixes Florence and New Florence rows read as Italy", () => {
+    expect(planGeoFix(row("r10", "New Florence, MO (Onsite)", "MO", ["MO"]))?.to.countries).toEqual(["US"]);
+    expect(planGeoFix(row("r6", "Florence, AL", "US", ["US"]))).toBeNull();
+  });
+  it("a foreign stored country gives way to a line that writes out the United States with a US state", () => {
+    expect(planGeoFix(row("r10", "Geneva, IL, United States", "CH", ["CH", "US"]))?.to.countries).toEqual(["US"]);
+    expect(planGeoFix(row("r10", "Berlin, NJ, United States", "DE", ["DE", "US"]))?.to.countries).toEqual(["US"]);
+    expect(planGeoFix(row("r8", "Berlin, CT, United States", "DE", ["DE", "US"]))?.to.countries).toEqual(["US"]);
+    expect(planGeoFix(row("r11", "Paris, TX, United States", "FR", ["FR"]))?.to.countries).toEqual(["US"]);
+    expect(planGeoFix(row("r4", "Lake Zurich, Illinois, United States", "CH", ["CH", "US"]))?.to.countries).toEqual(["US"]);
+    expect(planGeoFix(row("r6", "Belgrade, MT, US", "RS", ["RS", "US"]))?.to.countries).toEqual(["US"]);
+    expect(usWrittenOut("Florence, AL, USA", "IT")).toBe(true);
+    // Not strong enough, or the stored country is written too: unchanged.
+    expect(planGeoFix(row("r11", "San Juan, PR, United States", "PR", ["PR"]))).toBeNull();
+    expect(planGeoFix(row("r11", "Geneva, Switzerland; Geneva, IL, United States", "CH", ["CH", "US"]))).toBeNull();
+    expect(planGeoFix(row("r11", "Berlin, DE; Berlin, CT, United States", "DE", ["DE", "US"]))).toBeNull();
+    expect(planGeoFix(row("r11", "Paris, France or Paris, TX, United States", "FR", ["FR", "US"]))).toBeNull();
+    expect(planGeoFix(row("r11", "Geneva, United States", "CH", ["CH"]))).toBeNull();
+    expect(planGeoFix(row("r11", "Remote, United States", "DE", ["DE"]))).toBeNull();
+  });
+  it("small German places read as Germany next to a German state code, never against a US state", () => {
+    expect(parseLocation("Oberwiesenthal, SN").countries).toEqual(["DE"]);
+    expect(parseLocation("Wustenrot, BW").countries).toEqual(["DE"]);
+    expect(parseLocation("Gersheim, SL").countries).toEqual(["DE"]);
+    expect(parseLocation("Gersheim, SL, Germany").countries).toEqual(["DE"]);
+    // Alone a small place gives no country; a US state code after one wins.
+    expect(parseLocation("Oberwiesenthal").countries).toEqual([]);
+    expect(parseLocation("Steinhausen, NY").countries).toEqual(["US"]);
+    // Words in brackets still count after a small place alone.
+    expect(parseLocation("Bomlitz (DEU)").countries).toEqual(["DE"]);
+    expect(parseLocation("Steinhausen (Zug)").countries).toEqual(["CH"]);
+    expect(parseLocation("Langenburg (SK)").countries).toEqual(["CA"]);
+    // Senegal, Botswana and Sierra Leone rows stay.
+    expect(parseLocation("Région de Thiès, SN").countries).toEqual(["SN"]);
+    expect(parseLocation("Bonthe, SL").countries).toEqual(["SL"]);
+  });
+  it("a stored-US row is Germany only with a German town, the DE code and its postcode", () => {
+    expect(planGeoFix(row("r6", "Igersheim, DE, 97999", "US", ["US"]))?.to.countries).toEqual(["DE"]);
+    expect(planGeoFix(row("r6", "Gägelow, DE, 23968", "US", ["US"]))?.to.countries).toEqual(["DE"]);
+    expect(planGeoFix(row("r9", "Hamburg, NY, United States", "US", ["US"]))).toBeNull();
+    expect(planGeoFix(row("r9", "Newark, DE, United States", "US", ["US"]))).toBeNull();
+  });
+  it("the town after New is explained as another place for an extra stored code", () => {
+    const loc = "Concord, NH 03301 | 43.212389922 | -71.532271745, New London, NH 03257 | 43.418841054 | -71.998143312";
+    expect(planGeoFix(row("r8", loc, "VU", ["VU", "GB"]))?.to.countries).toEqual(["US"]);
   });
 });

@@ -1,6 +1,6 @@
 import { canonicalCode } from "@/lib/location";
 import { countryCodeEvidence, countryPrefixes, isoCodes, parseLocation, storedCodeSupport, underscoreForm, type ParsedLocation } from "./parse-location";
-import { SUBDIVISION_CODES, subdivisionCountries } from "./subdivisions";
+import { SUBDIVISION_CODES, subdivisionByName, subdivisionCountries } from "./subdivisions";
 import { SUSPICIOUS_COUNTRIES } from "./guard";
 
 /**
@@ -45,6 +45,24 @@ const PRONE = new Set([...MISREAD_PRONE, ...SUSPICIOUS_COUNTRIES]);
  *  - the stored country is not among the countries the text supports, and
  *  - the stored code is one loaders misread (MISREAD_PRONE / suspicious) or appears as a token in the text, or nothing was stored.
  */
+const US_PART = /^(?:the\s+)?(?:united\s+states(?:\s+of\s+america)?|u\.?s\.?a\.?|u\.s\.|us)$/i;
+/**
+ * Strong US evidence: a part of the line that is the United States by itself ("United States", "USA", "US"), a part that
+ * is a US state code or a US state name, and neither the stored country's name nor its code anywhere in the line.
+ */
+export function usWrittenOut(location: string, stored: string): boolean {
+  const parts = location.split(/[,;|/()·]|\s[-–—]\s/).map((x) => x.trim()).filter(Boolean);
+  if (!parts.some((x) => US_PART.test(x))) return false;
+  const usState = parts.some((x) => (/^[A-Z]{2}$/.test(x) && SUBDIVISION_CODES.US.includes(x)) || subdivisionByName(x.toLowerCase()).some((s) => s.country === "US"));
+  if (!usState) return false;
+  if (new RegExp(`\\b${stored}\\b`).test(location)) return false;
+  // The stored country written as a name in any part ("Paris, France; Austin, TX, USA") keeps it.
+  return !parts.some((x) => {
+    const r = parseLocation(x);
+    return r.confidence === "explicit" && r.countries !== "worldwide" && r.countries.includes(stored);
+  });
+}
+
 export function storedLooksMisread(rawLocation: string, storedCountry: string, p: ParsedLocation = parseLocation(rawLocation ?? ""), probe = false): boolean {
   const location = underscoreForm(rawLocation ?? "");
   if (p.countries === "worldwide" || !p.countries.length || !p.primary) return false;
@@ -52,6 +70,9 @@ export function storedLooksMisread(rawLocation: string, storedCountry: string, p
   if (!storedCountry && !probe && unconfirmedStateCode(location ?? "", p)) return false;
   if (storedCountry && storedInCountryPosition(location ?? "", storedCountry)) return false;
   if (storedCountry && p.countries.includes(storedCountry)) return false;
+  // The line says the United States outright, with a US state or town, and never writes the stored country: the stored
+  // country came from a town name ("Geneva, IL, United States" stored CH; QA B round 11, Pedro).
+  if (storedCountry && storedCountry !== "US" && p.primary === "US" && p.countries.length === 1 && usWrittenOut(location, storedCountry)) return true;
   const support = storedCountry ? storedCodeSupport(location ?? "", storedCountry, p.primary) : [];
   // The stored code is a token of the text ("NC", or "Ga" after a known town: Pedro 2026-12-05).
   const misreadCode = !!storedCountry && ([...(location ?? "").matchAll(/\b[A-Z]{2}\b/g)].some(([t]) => t === storedCountry || subdivisionCountries(t).includes(storedCountry)) || support.some((x) => x.kind === "token" || x.kind === "subtoken"));

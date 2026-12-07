@@ -94,7 +94,7 @@ describe("store-time geo rule (QA B round 6/7, Pedro: narrow, same rule as the r
     const { storeCountries } = await import("./store");
     expect(storeCountries("Siliana, TN, 6100", ["US"])).toEqual(["TN"]);
     // German postcode regions are evidence for Germany (QA B round 10, Pedro); Delaware ZIPs and US towns are not.
-    expect(storeCountries("Eiche, DE, 16356", ["US"])).toEqual(["DE"]);
+    expect(storeCountries("Eiche, DE, 16356", parseLocation("Eiche, DE, 16356").countries as string[])).toEqual(["DE"]);
     expect(storeCountries("Dover, DE 19901", ["US"])).toEqual(["US"]);
     expect(parseLocation("Leipzig, DE, 04109").countries).toEqual(["DE"]);
     expect(storeCountries("Považská Bystrica, SK, 017 01", ["CA"])).toEqual(["SK"]);

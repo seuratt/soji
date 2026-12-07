@@ -71,6 +71,12 @@ describe("Codex run 2026-12-07 · the 8 rejected answers", () => {
       expect(flagged(ashby, replay(ashby).contract)).toEqual([]);
       expect(flagged(cohere, replay(cohere).contract)).toEqual([]);
     });
+    it("elevenlabs letter round 1 · 'artificial intelligence' when the ad says 'AI-assisted' (owner decision: same term)", () => {
+      const c = byId("cx-translator-pt__tech_translator-linguist-freelance-elevenlabs");
+      const { contract, grade: g } = replay(c, 1);
+      expect(flagged(c, contract)).toEqual([]);
+      expect(g.accepted).toBe(true);
+    });
   });
 
   describe("message_new_name: the model wrote a skill phrase the CV and ad lack (stays rejected; Codex prompt fix)", () => {
@@ -92,12 +98,6 @@ describe("Codex run 2026-12-07 · the 8 rejected answers", () => {
       expect(g.issues).toEqual(["message_new_name"]);
       expect(flagged(c, contract)).toEqual(["analise percursos"]);
     });
-    it("elevenlabs letter round 1 · 'artificial intelligence' (the ad only says 'AI-assisted')", () => {
-      const c = byId("cx-translator-pt__tech_translator-linguist-freelance-elevenlabs");
-      const { contract, grade: g } = replay(c, 1);
-      expect(g.accepted).toBe(false);
-      expect(flagged(c, contract)).toEqual(["artificial intelligence"]);
-    });
   });
 });
 
@@ -113,5 +113,22 @@ describe("the fact-check fixes stay narrow", () => {
     expect(unknownNames("I enjoy API work.", cv)).toEqual([]);
     expect(unknownNames("Rever traduções.", cv)).toEqual([]);
     expect(unknownNames("Gostava de ajudar no vosso design.", "Designer de produto. Design de interfaces.")).toEqual([]);
+  });
+});
+
+describe("AI ↔ artificial intelligence (owner decision 07/12): one term, nothing more", () => {
+  const ad = "Translator/Linguist · ElevenLabs\n\nYou will edit AI-assisted translations.";
+  it("an 'AI' in the source allows the spelled-out term in EN/PT/ES, and the other way round", () => {
+    expect(unknownNames("I have not edited translations produced with artificial intelligence.", ad)).toEqual([]);
+    expect(unknownNames("Nunca revi traduções feitas com inteligência artificial.", ad)).toEqual([]);
+    expect(unknownNames("Nunca revisé traducciones hechas con inteligencia artificial.", "Edición de textos con IA.")).toEqual([]);
+    expect(unknownNames("I reviewed AI-assisted translations.", "Reviewed translations made with artificial intelligence.")).toEqual([]);
+    expect(unknownNames("I know artificial intelligence tools.", "Experiência com inteligência artificial.")).toEqual([]);
+  });
+  it("is exact: lowercase Portuguese 'ia' (a verb) supports nothing, and related phrases are still rejected", () => {
+    expect(unknownNames("I have artificial intelligence experience.", "Eu ia todos os dias ao escritório.")).toEqual(["artificial intelligence"]);
+    expect(unknownNames("I worked on machine learning models.", ad)).toContain("machine learning");
+    expect(unknownNames("I did data engineering for AI.", ad)).toEqual(["data engineering"]);
+    expect(unknownNames("I have artificial intelligence experience.", "Translator. Trados and memoQ.")).toEqual(["artificial intelligence"]);
   });
 });

@@ -231,19 +231,27 @@ export function toolMentions(text: string): { token: string[]; phrase: string[] 
 }
 
 /** True when the folded `phrase` is supported by the folded source text. */
+/**
+ * Codex tuning (07/12, owner decision) · one exact term in four spellings: "AI" / "IA" (as a capitalised acronym only:
+ * Portuguese "ia" is also a verb) and "artificial intelligence" / "inteligência artificial" / "inteligencia artificial".
+ */
+const AI_PHRASES = new Set(["artificial intelligence", "inteligencia artificial"]);
+const AI_ACRONYM = /(?<![\p{L}\d])(?:AI|IA)(?![\p{L}\d])/u;
 function phraseSupported(phrase: string, idx: SourceIndex): boolean {
   if (idx.fsrc.includes(` ${phrase} `)) return true;
+  if (AI_PHRASES.has(phrase) && (AI_ACRONYM.test(idx.raw) || [...AI_PHRASES].some((x) => idx.fsrc.includes(` ${x} `)))) return true;
   if (escoSiblings(phrase).some((x) => idx.fsrc.includes(` ${x} `))) return true;
   // Every content word present (light stemming, or a shared beginning: "poda" ↔ "podo", "customer service" ↔ "served customers").
   const words = phrase.split(" ").filter((w) => w.length >= 3 && !FUNCTION_WORDS.has(w));
   return words.length > 0 && words.every((w) => wordSupported(w, idx));
 }
 
-type SourceIndex = { fsrc: string; stems: Set<string>; prefixes: Set<string> };
+type SourceIndex = { fsrc: string; raw: string; stems: Set<string>; prefixes: Set<string> };
 const sourceIndex = (source: string, allow: string[]): SourceIndex => {
-  const fsrc = foldText(normalizeFacts([source, ...allow].join("\n")));
+  const raw = normalizeFacts([source, ...allow].join("\n"));
+  const fsrc = foldText(raw);
   const words = fsrc.trim().split(" ").filter((w) => w.length >= 3);
-  return { fsrc, stems: new Set(words.map(stem)), prefixes: new Set(words.flatMap((w) => [3, 4, 5].map((k) => w.slice(0, k)))) };
+  return { fsrc, raw, stems: new Set(words.map(stem)), prefixes: new Set(words.flatMap((w) => [3, 4, 5].map((k) => w.slice(0, k)))) };
 };
 /** R5-M1 · a word is in the source by its stem, or by a shared beginning (verb ↔ noun: podo/poda, trato/tratamento). */
 /**

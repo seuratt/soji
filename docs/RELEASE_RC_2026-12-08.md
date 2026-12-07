@@ -12,6 +12,11 @@ Worktree: `.claude/worktrees/release-rc` (node_modules = APFS clone of `.claude/
 | 2 | feat/pro-public-launch | `4d74563` | clean |
 | 3 | feat/referrals-invites | `6fb5ae3` | 3 conflicts (below) |
 | 4 | feat/ai-codex-provider | `eee22cd` | 2 conflicts (below) |
+| 5 | feat/referrals-invites (moved, round 3) | `74ce6fc` | clean |
+| 6 | feat/ai-codex-provider (moved, QA round 4) | `8cae238` | 1 conflict (below) |
+
+Merges 5 and 6: both branches got a new commit while the RC was being built; their new commits were merged on top,
+same order (referrals before ai-codex), at pinned SHAs.
 
 All four branches were cut from `9e90e51`, so a branch that moved only needs a re-merge of its new commits.
 To check what moved: `git log --oneline <head above>..<branch>`.
@@ -51,6 +56,12 @@ Key fact: **feat/referrals-invites renames the invites switch** `gamification_in
 
 `src/app/admin/app-actions.ts` (`ai_codex_consent: "aiCodexConsent"`) and the admin page auto-merged.
 
+### Merge 6 (feat/ai-codex-provider @8cae238)
+
+1. `src/app/admin/app-actions.ts`, end of `saveAppSettings`, after `revalidatePath("/admin/app")`.
+   Kept both: the pro-launch `if (publicChanged) { expirePublicLaunchCache(); revalidatePublicSite(); }` first, then
+   ai-codex R4 `revalidatePath("/[locale]/privacy", "page")`. (Script: `lambda a, b: a + b` on that file.)
+
 ### Quick re-do (same resolutions as a script)
 
 After `git merge --no-ff <branch>` stops, run from the worktree root (resolves only the hunks above; check the
@@ -77,7 +88,8 @@ Afterwards: `grep -rn "gamification_invites\|gamificationInvites" src scripts` m
 
 - `prisma/migrations` and `prisma/supabase/migrations`, new folders in timestamp order:
   `20261207120000_app_invites`, `20261207180000_invites_payment_signals` (referrals),
-  `20261208090000_ai_codex_free_retries`, `20261208100000_ai_codex_r3` (ai-codex). pro-public-launch and the newsletter
+  `20261207200000_invites_email_hash` (referrals),
+  `20261208090000_ai_codex_free_retries`, `20261208100000_ai_codex_r3`, `20261208110000_ai_codex_r4` (ai-codex). pro-public-launch and the newsletter
   fix add no migration.
 - `src/lib/app/migration-sql.ts`: all steps present, invites steps (8, ProReferral columns + index) after
   `founder_launch_r4`, Codex steps (2 free-retry + 5 r3 columns) at the end of the AI-worker block (as on ai-codex).
@@ -86,20 +98,21 @@ Afterwards: `grep -rn "gamification_invites\|gamificationInvites" src scripts` m
   regenerates the Supabase schema byte-identical to the merged file.
 - messages json: only ai-codex touches `src/messages/*.json` (2 lines each), no conflict.
 
-## Checks (on merge commit 52f366a + this doc)
+## Checks (final, on merge commit 04ac56e)
 
-- `prisma generate` (main, supabase, world): OK.
+- `prisma generate` (main, supabase, world): OK; Supabase schema regenerates byte-identical.
 - `tsc --noEmit`: 0 errors.
-- `eslint` on the 117 added/modified .ts/.tsx/.mjs/.js files: 0 problems.
-- `vitest run`: 352 files passed, 52 skipped (DB integration suites, no stack started); 3470 tests passed, 325 skipped.
-- `next build --webpack`: OK (2m37s). Only the known warnings (next-intl cache parse, unpdf `import.meta`).
+- `eslint` on the 133 added/modified .ts/.tsx/.mjs/.js files: 0 problems.
+- `vitest run`: 354 files passed, 52 skipped (DB integration suites, no stack started); 3504 tests passed, 329 skipped.
+- `next build --webpack`: OK. Only the known warnings (next-intl cache parse, unpdf `import.meta`).
+- (Same checks were also green at 52f366a, before merges 5 and 6.)
 
 ## Not done / needs a decision before deploy
 
 - The 52 integration suites (Postgres/MariaDB, incl. `invites.integration.test.ts`, `worker-routes.integration.test.ts`,
   `postgres.integration.test.ts`) were not run: Colima/supabase were not started. Rule "ready = tested in target DB":
   run `scripts/test-integration.sh` on a PG stack before calling this RC ready.
-- Prod Supabase needs the 4 new migrations applied before the deploy.
+- Prod Supabase needs the 6 new migrations applied before the deploy.
 - `gamification_invites` → `app_invites` rename: a stored `gamification_invites` row in prod (if any) is ignored from
   now on; `app_invites` starts off.
 - ai-codex also changes VPS worker files (`scripts/ai-worker/*`, `ops/world-vps/soji-codex*`): the site deploy does not

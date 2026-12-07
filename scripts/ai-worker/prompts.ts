@@ -35,7 +35,7 @@ CV (in docLanguage):
 
 Message (in messageLanguage): at most 120 words, ready to paste into an application form or e-mail. Concrete: 2 to 3 real facts from the CV linked to what the role needs. No subject line, no greeting placeholders, no signature, no links, no number that is not in the CV or the ad. You may name the role and the company.
 
-gaps: every clear requirement of the ad the CV does not show. For each: requirement (short), why (what the ad asks and what the CV does or does not say), question (one short, friendly question in messageLanguage the person can answer with yes/no and where they used it, naming the requirement from the ad: "The role asks for <requirement> and your CV does not show it. Have you used it?"). Never add a gap to the CV. An empty list when nothing important is missing.
+gaps: the clear requirements of the ad the CV does not show, at most 8, the most important first. For each: requirement (short), why (what the ad asks and what the CV does or does not say), question (one short, friendly question in messageLanguage the person can answer with yes/no and where they used it, naming the requirement from the ad: "The role asks for <requirement> and your CV does not show it. Have you used it?"). Never add a gap to the CV. An empty list when nothing important is missing.
 
 changes: every wording change you made to the CV, at most 25, the most useful first. field is headline, summary, skills or bullet; for a bullet, role and bullet are its indexes in cv.experience (0 for the other fields). before = the exact original text copied from the CV, after = your new text, why = one short reason in messageLanguage tied to what the ad asks. Never list a change you did not make.
 
@@ -45,14 +45,14 @@ const MESSAGE = `TASK: write a short intro message for ONE job (mode "message").
 
 Do not return the CV: the person's CV is used exactly as it is.
 message (in messageLanguage): at most 120 words, ready to paste into an application form or e-mail. Name 2 to 3 real facts from the CV that match what the role needs. No subject line, no greeting placeholders, no signature, no links, no number that is not in the CV or the ad. If the person wrote a note, use it only where it agrees with the CV.
-gaps: clear requirements of the ad the CV does not show, each with why and one short question to the person (messageLanguage). Empty list when nothing important is missing.
+gaps: clear requirements of the ad the CV does not show, at most 8, the most important first, each with why and one short question to the person (messageLanguage). Empty list when nothing important is missing.
 notes: at most 6 short practical tips in messageLanguage.`;
 
 const LETTER = `TASK: write a full cover letter for ONE job (mode "letter"). The person applies with their CV exactly as it is.
 
 Do not return the CV: the person's CV is used exactly as it is.
 message (in messageLanguage): the cover letter, 3 to 4 short paragraphs, 220 to 380 words in total, separated by blank lines. Paragraph 1: the role and why this person is writing, in one or two plain sentences. Paragraphs 2–3: 3 to 4 real facts from the CV tied to what the ad asks for. Last paragraph: a short, polite close. No address block, no date, no "[Name]" or other placeholders, no links, no number that is not in the CV or the ad. Do not invent motivation the person did not express; keep it factual and warm.
-gaps: clear requirements of the ad the CV does not show, each with why and one short question to the person (messageLanguage). Empty list when nothing important is missing.
+gaps: clear requirements of the ad the CV does not show, at most 8, the most important first, each with why and one short question to the person (messageLanguage). Empty list when nothing important is missing.
 notes: at most 6 short practical tips in messageLanguage.`;
 
 const REVIEW = `TASK: improve the wording of this CV for the person's target roles (kind REVIEW), in the CV's own language (docLocale).
@@ -128,7 +128,7 @@ export function rejectionNote(issues: string[], reasons: string[] = []): string 
     new_fact: "words (a tool, a claim, praise or a detail) that the answers never use",
     message_claim: "a language, degree, certificate, seniority or leadership claim in the message that the CV and the confirmed facts do not support",
     change_not_applied: "a change whose after text is not in the CV you returned",
-    message_new_name: "a company, school, certificate or other name in the message that is not in the CV, the confirmed facts or the job ad",
+    message_new_name: "a company, school, certificate, tool or skill phrase in the message or in a change (after or why) that is not in the CV, the confirmed facts or the job ad. Skill phrases count too: name skills with the CV's own words, with no new describing word in front ('database queries' when the CV says 'queries'). The company and role you apply to are fine; do not drop them",
   };
   const lines = issues.map((i) => `- ${known[i] ?? i}`);
   // Round 9 · the verifier's reasons (the exact claims) go along, so the next answer drops exactly those.

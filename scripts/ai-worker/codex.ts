@@ -8,7 +8,7 @@ import { DEFAULT_CODEX_DISABLE, REQUIRED_CODEX_DISABLE, type CodexConfig } from 
 import { extractJsonObject, validateAgainstSchema } from "./json-check";
 import type { CallTokens, ModelReply } from "./model";
 import { LeaseLostError, type ModelRequest } from "./params";
-import { schemaFor } from "./schemas";
+import { codexNormalize, schemaFor } from "./schemas";
 
 /**
  * Codex provider · runs one prompt through the OpenAI Codex CLI (`codex exec`), logged in with the owner's ChatGPT/Codex
@@ -346,6 +346,9 @@ export function codexPrompt(req: ModelRequest, schema: Record<string, unknown>, 
     "OUTPUT CONTRACT: reply with ONE JSON object and nothing else: no prose before or after, no Markdown, no code fences.",
     "Every property of the schema must be present and no other property may appear. Use an empty string or an empty list when there is nothing to put.",
     "You have no tools for this task: do not run commands, read or write files, or browse. Work only from the material in this prompt.",
+    // Codex tuning (07/12) · the server's fact check reads every "<word> <skill noun>" phrase as a skill claim.
+    "SKILL WORDING: in the message, the letter and every change (after and why), name a skill, tool or method only with words the CV or the job ad uses. Put no new describing word in front of a skill noun (write 'queries' or 'SQL queries' when the CV says 'queries' and 'SQL', never 'database queries'; never 'concrete development' or 'practical analysis'). When the ad is in another language than the one you write in, refer to its requirements in general terms ('the work described in the ad') instead of translating its skill phrases into new ones. In CV text keep the CV's own verb or noun form (a CV that says 'Revisão de traduções' keeps 'Revisão de traduções').",
+    "gaps: at most 8, the most important first.",
     `JSON Schema of the answer: ${JSON.stringify(schema)}`,
     "</instructions>",
   ];
@@ -428,7 +431,8 @@ export function codexClient(cfg: CodexConfig, deps: CodexDeps = {}): CodexProvid
         const errors = json ? validateAgainstSchema(json, schema) : ["the answer has no JSON object"];
         if (!errors.length) {
           calls.push(call);
-          return { message: codexMessage(label, JSON.stringify(json)), json, calls };
+          const fixed = codexNormalize(req.kind, json!);
+          return { message: codexMessage(label, JSON.stringify(fixed)), json: fixed, calls };
         }
         calls.push({ ...call, outcome: "rejected" });
         correction = { previous: text, errors };

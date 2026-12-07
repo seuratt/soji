@@ -111,6 +111,19 @@ export function toContract(kind: TaskKind, parsed: Record<string, unknown>, item
   return parsed;
 }
 
+/** Same bound as the server's jobPrepOutputSchema (`gaps` max 8). */
+export const GAPS_MAX = 8;
+/**
+ * Codex tuning (07/12) · Codex path only: gpt-6.1-sol sometimes lists every requirement of a long ad as a gap (12–21),
+ * and the server rejects the whole answer as `schema` (gaps max 8). Gaps are questions to the person, never CV text,
+ * so keeping the first 8 (the prompt asks for the most important first) drops no fact and adds nothing. Everything else
+ * is left exactly as Codex returned it, for the server to judge.
+ */
+export function codexNormalize(kind: TaskKind, json: Record<string, unknown>): Record<string, unknown> {
+  if (kind !== "JOB_PREP" && kind !== "MESSAGE" && kind !== "LETTER") return json;
+  return Array.isArray(json.gaps) && json.gaps.length > GAPS_MAX ? { ...json, gaps: json.gaps.slice(0, GAPS_MAX) } : json;
+}
+
 /** Round 9 · the verifier's answer: every claim of the output the source does not support. */
 export const VERIFIER_SCHEMA = obj({
   unsupported: {

@@ -24,6 +24,17 @@ const LATAM = new Set("MX BR AR CO CL PE UY PY BO EC VE CR PA GT HN SV NI DO PR 
 const APAC = new Set("AU NZ JP KR SG IN PH ID MY TH VN HK TW CN PK BD LK".split(" "));
 const MEA = new Set("AE SA IL TR EG ZA NG KE MA TN GH QA KW BH OM JO".split(" "));
 
+/** The region of one ISO-2 country, or null when the country is in none of the region lists. */
+export function regionOfCountry(code: string): TechRegion | null {
+  const c = code.toUpperCase();
+  if (EU.has(c)) return "EU";
+  if (NA.has(c)) return "NA";
+  if (LATAM.has(c)) return "LATAM";
+  if (APAC.has(c)) return "APAC";
+  if (MEA.has(c)) return "MEA";
+  return null;
+}
+
 /** ",WW," or e.g. ",EU,NA," (delimited so a LIKE '%,EU,%' filter is exact); "" when the posting names no country. */
 export function regionsOf(countries: string[]): string {
   if (countries.includes("worldwide")) return ",WW,";

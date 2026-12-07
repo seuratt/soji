@@ -24,6 +24,8 @@ import { TECH_AREAS, TECH_REGIONS } from "@/lib/tech-jobs/classify";
 import { countryNames } from "@/lib/tech-jobs/queries";
 import { PartnerJobs } from "@/components/partner-jobs";
 import { WORLD_BUSY } from "@/lib/world/busy-copy";
+import { VisitorMark } from "@/components/visitor-mark";
+import { visitorToken } from "@/lib/bot-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -140,8 +142,10 @@ export default async function WorldJobsPage({ params, searchParams }: Props) {
       ]
     : null;
   const visaHubs = visaCountries.filter((x) => hubIndexable(x.n)).slice(0, 12);
+  const mark = await visitorToken();
   return (
     <Container className="py-14 sm:py-20">
+      <VisitorMark token={mark} />
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
       <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{c.listTitle}</h1>

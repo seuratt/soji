@@ -20,6 +20,8 @@ import { Link } from "@/i18n/navigation";
 import { CITY_MIN_ROLES, cityCounts, cityHubPath, cityName } from "@/lib/tech-jobs/cities";
 import { cityCopy } from "@/lib/tech-jobs/city-copy";
 import { worldEnabled } from "@/lib/world/db";
+import { VisitorMark } from "@/components/visitor-mark";
+import { visitorToken } from "@/lib/bot-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -91,8 +93,10 @@ export default async function TechJobsPage({ params, searchParams }: Props) {
         ...(faq.length ? [faqPageJsonLd(faq)] : []),
       ]
     : null;
+  const mark = await visitorToken();
   return (
     <Container className="py-14 sm:py-20">
+      <VisitorMark token={mark} />
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />}
       <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">{c.badge}</span>
       <h1 className="font-display mt-4 text-3xl font-semibold text-text sm:text-4xl">{c.listTitle}</h1>

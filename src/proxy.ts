@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
-import { filterLimiter, tooManyFiltersPage } from "@/lib/crawl-limit";
+import { filterLimiter, isFilteredWorldList, tooManyFiltersPage } from "@/lib/crawl-limit";
+import { VISITOR_COOKIE, filtersBusyPage, globalFilterLimiter, impossibleFilters, validVisitorToken, visitorCheckPage, visitorToken } from "@/lib/bot-gate";
 import { BYPASS_COOKIE, maintenanceBypass, maintenancePage, maintenanceScope, readMaintenance, retryAfter } from "@/lib/app/maintenance";
 import { SLOW_COOKIE, slowDelay } from "@/lib/app/dev-slow";
 import { inviteCookieFromRequest, REFERRAL_COOKIE, REFERRAL_COOKIE_MAX_AGE } from "@/lib/app/gamification/invite-cookie";
@@ -31,14 +32,28 @@ export default async function proxy(req: NextRequest) {
     lower.pathname = p.slice(0, p.lastIndexOf("/")) + p.slice(p.lastIndexOf("/")).toLowerCase();
     return NextResponse.redirect(lower, 308);
   }
-  // Filtered Worldwide/Tech lists: speed limit per address (2026-12-05, scrapers ignoring robots.txt took the site down).
-  if (req.method === "GET") {
+  // Filtered Worldwide/Tech lists: bot gate (2026-12-07, a proxy-network scraper took the site down; see lib/bot-gate.ts),
+  // then a speed limit per address (2026-12-05) and a ceiling for the whole site. None of these reads the database.
+  if (req.method === "GET" && isFilteredWorldList(p, req.nextUrl.searchParams)) {
+    const plain = p.replace(/\/$/, "");
+    const html = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Content-Type": "text/html; charset=utf-8" };
+    if (impossibleFilters(req.nextUrl.searchParams)) {
+      const to = req.nextUrl.clone();
+      to.pathname = plain;
+      to.search = "";
+      return NextResponse.redirect(to, 302);
+    }
+    if (!(await validVisitorToken(req.cookies.get(VISITOR_COOKIE)?.value))) {
+      // A client-side navigation gets the same HTML: the router sees it is not an RSC payload and loads the page in full.
+      return new NextResponse(visitorCheckPage(await visitorToken(), plain), { status: 200, headers: { ...html, Vary: "Cookie" } });
+    }
     const wait = filterLimiter.check(p, req.nextUrl.searchParams, req.headers);
     if (wait !== null) {
-      return new NextResponse(tooManyFiltersPage(wait), {
-        status: 429,
-        headers: { "Retry-After": String(wait), "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Content-Type": "text/html; charset=utf-8" },
-      });
+      return new NextResponse(tooManyFiltersPage(wait), { status: 429, headers: { ...html, "Retry-After": String(wait) } });
+    }
+    const busy = globalFilterLimiter.check();
+    if (busy !== null) {
+      return new NextResponse(filtersBusyPage(busy, plain), { status: 503, headers: { ...html, "Retry-After": String(busy) } });
     }
   }
   // App + Academy maintenance (cutover/rollback): their pages, server actions and APIs answer 503; the site is untouched.

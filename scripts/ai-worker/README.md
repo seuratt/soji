@@ -143,6 +143,10 @@ The server (with the migration `20261208090000_ai_codex_free_retries`) goes firs
    `useradd --system --home-dir /var/lib/soji-codex/home --shell /usr/sbin/nologin soji-codex`. The home is
    `/var/lib/soji-codex/home` (it holds the Codex login); its parent `/var/lib/soji-codex` must belong to `soji-codex`
    too (step 4).
+   Then limit who may run `bwrap` (the AppArmor profile above lets any user create user namespaces through it):
+   `dpkg-statoverride --update --add root soji-codex 0750 /usr/bin/bwrap` (bwrap becomes 750 root:soji-codex and stays
+   so across package upgrades). Check: `ls -l /usr/bin/bwrap` shows `-rwxr-x--- root soji-codex`. Revert:
+   `dpkg-statoverride --remove /usr/bin/bwrap && chmod 755 /usr/bin/bwrap`.
 2. `npm i -g @openai/codex@0.172.0` (the version the offline checks ran on; pin a newer one only after re-running
    them), then check with `codex --version`. Node and `codex` must be in `/usr/local/bin:/usr/bin:/bin` (the runner's
    PATH): a node installed with nvm under `/root` is not visible to `soji-codex` and the runner will not start.
@@ -170,6 +174,17 @@ The server (with the migration `20261208090000_ai_codex_free_retries`) goes firs
    `-a` reads binary files too (Codex keeps SQLite state; each run's SQLite/log databases go to its own temp dir,
    `sqlite_home`/`log_dir`, deleted after the run). Both must find nothing (no file, count 0). If a file under `/var/lib/soji-codex` matches, stop the worker
    (`AI_PROVIDER` back to `anthropic`) and report it.
+10. **Which bwrap runs.** The Codex npm package ships its own copy at
+    `…/codex-linux-x64/vendor/x86_64-unknown-linux-musl/codex-resources/bwrap`; the AppArmor profile and the
+    statoverride cover only `/usr/bin/bwrap`. During a run with tools (the start-up check, or a preparation), check
+    which one starts: `ps -eo pid,user,args | grep [b]wrap`, or attach to the runner with
+    `strace -f -e trace=execve -p <pid of the soji-codex@ unit's main process> 2>&1 | grep bwrap`. It must show
+    `/usr/bin/bwrap`. If it shows the bundled copy, that is a known gap (not fixed here): report it.
+11. **Optional tightening (L2).** The unit leaves `ProtectProc` and `ProtectKernelLogs` out for bwrap's `/proc`
+    mount. To try them anyway, one at a time and in this order: add `ProtectProc=invisible` to
+    `/etc/systemd/system/soji-codex@.service`, `systemctl daemon-reload && systemctl restart soji-ai-worker`, and keep
+    it only if the start-up check passes; then the same with `ProtectKernelLogs=true`. Remove a line again if its
+    check fails.
 
 If the start-up check fails with no clear cause, check `TasksMax` first (it counts threads; one run uses about 45-65):
 `journalctl -u 'soji-codex@*' --since -10min | grep -i -E "tasks|fork|resource"` and `systemctl show soji-codex.slice -p TasksCurrent,TasksMax`.

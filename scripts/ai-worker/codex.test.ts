@@ -1054,5 +1054,21 @@ describe("Codex provider: the soji-codex units (round 4 hardening, text only)", 
     expect(readme).toContain("apparmor_parser -R /etc/apparmor.d/soji-bwrap && rm /etc/apparmor.d/soji-bwrap");
     expect(readme).toContain("useradd --system --home-dir /var/lib/soji-codex/home");
     expect(readme).toContain("sudo -u soji-codex env -i PATH=/usr/local/bin:/usr/bin:/bin CODEX_HOME=/var/lib/soji-codex/home HOME=/var/lib/soji-codex/home codex login --device-auth");
+    // Round 6: bwrap only for soji-codex (M1), right after useradd; the bundled-bwrap check; the L2 order.
+    const add = "dpkg-statoverride --update --add root soji-codex 0750 /usr/bin/bwrap";
+    const rev = "dpkg-statoverride --remove /usr/bin/bwrap && chmod 755 /usr/bin/bwrap";
+    expect(readme).toContain(add);
+    expect(readme).toContain(rev);
+    expect(readme.indexOf(add)).toBeGreaterThan(readme.indexOf("useradd --system"));
+    expect(readme.indexOf(add)).toBeLessThan(readme.indexOf("npm i -g @openai/codex"));
+    expect(aa).toContain(add);
+    expect(aa).toContain(rev);
+    expect(unit).toContain(add);
+    expect(unit).not.toMatch(/at most 64 tasks/);
+    expect(readme).toContain("codex-resources/bwrap");
+    expect(readme).toMatch(/strace -f -e trace=execve/);
+    expect(readme).toMatch(/It must show\s+`\/usr\/bin\/bwrap`/);
+    expect(readme.indexOf("ProtectProc=invisible")).toBeGreaterThan(-1);
+    expect(readme.indexOf("ProtectProc=invisible")).toBeLessThan(readme.indexOf("ProtectKernelLogs=true"));
   });
 });

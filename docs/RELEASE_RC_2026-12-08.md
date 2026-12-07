@@ -133,7 +133,7 @@ the diff and confirm the edge-guard block is intact.
 
 - `prisma generate` (main, supabase, world): OK; Supabase schema regenerates byte-identical.
 - `tsc --noEmit`: 0 errors.
-- `eslint` on the 138 added/modified files vs `17a0bba` plus the 3 edge-guard files; the 138/modified .ts/.tsx/.mjs/.js files: 0 problems.
+- `eslint` on the 138 added/modified .ts/.tsx/.mjs/.js files vs `17a0bba`, plus the 3 edge-guard files: 0 problems.
 - `vitest run`: 355 files passed, 52 skipped (DB integration suites, no stack started); 3515 tests passed, 330 skipped.
 - `next build --webpack`: OK. Only the known warnings (next-intl cache parse, unpdf `import.meta`).
 - (Same checks were also green at 52f366a (merges 1-4), 04ac56e (1-6) and 63dabec (1-7).)

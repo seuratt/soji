@@ -8,7 +8,8 @@ import { slugify } from "@/lib/app/public-profile";
 import { SITE_URL } from "@/lib/site";
 import { SettingsScreen } from "@/components/app/v2/screens/settings/settings-screen";
 import { applyCopyFor } from "@/lib/app/copy-apply-v2";
-import { consentProviders, JOB_PREP_CONSENT_V2 } from "@/lib/app/job-prep/core";
+import { consentProviders, CV_AI_CONSENT_V2, JOB_PREP_CONSENT_V2 } from "@/lib/app/job-prep/core";
+import { cvConsentSettingsFor } from "@/lib/app/copy-cv";
 import { SECONDARY_V2_COPY } from "@/lib/app/copy-secondary-v2";
 import { gameSwitchOn } from "@/lib/app/gamification/service";
 import { appDb } from "@/lib/app/db";
@@ -34,6 +35,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ local
   // consent, or the switch off → the production text (Anthropic only).
   const consentAt = consentProviders(account, true).length ? account.jobPrepConsentAt : null;
   const consentCopy = applyCopyFor(l, settings.aiCodexConsent && (!consentAt || account.jobPrepConsentVersion === JOB_PREP_CONSENT_V2)).consent;
+  // R4-M2 · the CV-AI consent (review / other language), shown the same way: its date, the text it covers, "Retirar".
+  const cvConsentAt = account.cvAiConsentAt ?? null;
+  const cvConsentCopy = cvConsentSettingsFor(l, settings.aiCodexConsent && (!cvConsentAt || account.cvAiConsentVersion === CV_AI_CONSENT_V2));
   const timezones = zones.includes(account.timezone) ? zones : [account.timezone, ...zones];
   const initial = { name: account.name, locale: appLocale(account.locale), timezone: account.timezone, reminders: prefs.reminders, weeklyMatch: prefs.weeklyMatch, newsletter: account.newsletterOptIn };
   const publicInitial = { on: account.publicOn, slug: account.publicSlug ?? slugify(account.name), name: account.publicName === "FULL" ? ("FULL" as const) : ("INITIALS" as const), index: account.publicIndex };
@@ -64,6 +68,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ local
           ? { at: consentAt ? consentAt.toISOString() : null, t: consentCopy, locale: l }
           : null
       }
+      cvAiConsent={ent.paid || cvConsentAt ? { at: cvConsentAt ? cvConsentAt.toISOString() : null, t: cvConsentCopy, locale: l } : null}
     />
   );
 }

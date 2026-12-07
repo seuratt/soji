@@ -4,6 +4,7 @@ import { storeResult } from "@/lib/app/cv-ai/service";
 import { MAX_RESULT_BYTES } from "@/lib/cv/validate";
 import { parseWorkerUsage } from "@/lib/app/ai/cost";
 import { recordWorkerUsage } from "@/lib/app/ai/worker-ops";
+import { closeForConsentBreach } from "@/lib/app/ai/consent-breach";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,12 @@ export async function POST(req: Request) {
     body = null;
   }
   if (!body?.id || typeof body.id !== "string") return NextResponse.json({ ok: false, error: "id required" }, { status: 400 });
-  await recordWorkerUsage("CV_AI", body.id, parseWorkerUsage(body.usage));
+  const u = await recordWorkerUsage("CV_AI", body.id, parseWorkerUsage(body.usage));
+  // R4-L1 · Codex usage without Codex consent: the result is NOT stored (never READY), the item is closed, 403.
+  if (u.breach) {
+    await closeForConsentBreach("CV_AI", body.id, "result");
+    return NextResponse.json({ ok: false, error: "consent" }, { status: 403 });
+  }
   // Round 9: the verifier's verdict (optional) goes along.
   const r = await storeResult(body.id, body.result, new Date(), body.verification);
   // Logs: ids and status codes only, never CV text (spec §11).

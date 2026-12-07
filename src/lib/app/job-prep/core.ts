@@ -59,10 +59,15 @@ export const consentProviders = (a: ConsentRow, codexOn: boolean): AiProvider[] 
  */
 export const requestProviders = (a: ConsentRow, codexOn: boolean): AiProvider[] =>
   hasJobPrepConsent(a, codexOn) ? consentProviders(a, codexOn) : codexOn ? [...CONSENT_PROVIDERS[JOB_PREP_CONSENT_V2]!] : ["anthropic"];
-/** What the server does with a request: stored consent → ok; ticked now → store it, then ok; neither → refuse. */
-export function consentDecision(a: ConsentRow, ticked: boolean, codexOn: boolean): "ok" | "store" | "refuse" {
+/**
+ * What the server does with a request: stored consent → ok; ticked now → store it, then ok; neither → refuse.
+ * R4-M1 · "ticked now" is the VERSION of the text the client showed (`shown`), never a bare true: the consent is stored only
+ * when that version is the current one. A text that changed between render and submit (the switch flipped) → refuse, so
+ * the client shows the new text and asks again.
+ */
+export function consentDecision(a: ConsentRow, shown: unknown, codexOn: boolean): "ok" | "store" | "refuse" {
   if (hasJobPrepConsent(a, codexOn)) return "ok";
-  return ticked === true ? "store" : "refuse";
+  return typeof shown === "string" && shown === currentJobPrepConsentVersion(codexOn) ? "store" : "refuse";
 }
 
 /**
@@ -73,21 +78,31 @@ export function consentDecision(a: ConsentRow, ticked: boolean, codexOn: boolean
  * no longer counts for REVIEW/LANGUAGE.
  */
 export const CV_AI_CONSENT_V2 = "2026-12-08";
-export type CvConsentRow = { cvAiConsentAt: Date | null; cvAiConsentVersion?: string | null } | null | undefined;
+/** R4-M1 · the token for the production CV-AI text (stored as a date only, no version): what a client shows with the switch off. */
+export const CV_AI_CONSENT_LEGACY = "legacy";
+export const currentCvAiConsentVersion = (codexOn: boolean) => (codexOn ? CV_AI_CONSENT_V2 : CV_AI_CONSENT_LEGACY);
+/** R4-M1 · the CV-AI consent may be stored only when the client showed the current text. */
+export const cvConsentShownIsCurrent = (shown: unknown, codexOn: boolean) => typeof shown === "string" && shown === currentCvAiConsentVersion(codexOn);
+export type CvConsentRow = { cvAiConsentAt: Date | null; cvAiConsentVersion?: string | null; cvAiConsentPrevAt?: Date | null } | null | undefined;
 export const hasCvAiConsent = (a: CvConsentRow, codexOn: boolean) => !!a?.cvAiConsentAt && (!codexOn || a.cvAiConsentVersion === CV_AI_CONSENT_V2);
 /**
  * R2-m3 · the providers a NEW review/translation would carry: with the switch on a new request needs the "2026-12-08" text
  * (asked first when missing), so Codex and Claude; off, Claude only.
  */
 export const cvRequestProviders = (codexOn: boolean): AiProvider[] => (codexOn ? ["codex", "anthropic"] : ["anthropic"]);
-/** What to store when the person ticks the CV-AI consent now. */
-export const cvAiConsentData = (codexOn: boolean, now: Date) => (codexOn ? { cvAiConsentAt: now, cvAiConsentVersion: CV_AI_CONSENT_V2 } : { cvAiConsentAt: now });
+/** What to store when the person ticks the CV-AI consent now (a withdrawn one kept for "Desfazer" is dropped: R4-M2). */
+export const cvAiConsentData = (codexOn: boolean, now: Date) =>
+  codexOn
+    ? { cvAiConsentAt: now, cvAiConsentVersion: CV_AI_CONSENT_V2, cvAiConsentPrevAt: null, cvAiConsentPrevVersion: null }
+    : { cvAiConsentAt: now, cvAiConsentPrevAt: null, cvAiConsentPrevVersion: null };
 /**
  * Providers for one CV AI request. CREATE (a CV built from the job-prep flow) follows the job-prep consent; REVIEW/LANGUAGE
  * follow the CV-AI consent: Codex only with the "2026-12-08" text and the switch on, else Claude only.
  */
 export function cvAiConsentProviders(kind: string, acc: (NonNullable<ConsentRow> & NonNullable<CvConsentRow>) | null | undefined, codexOn: boolean): AiProvider[] {
   if (kind === "CREATE") return consentProviders(acc, codexOn);
+  // R4-M2 · withdrawn in Settings (date cleared, the withdrawn one kept for "Desfazer"): queued reviews/translations stop.
+  if (!acc?.cvAiConsentAt && acc?.cvAiConsentPrevAt) return [];
   return codexOn && acc?.cvAiConsentAt && acc.cvAiConsentVersion === CV_AI_CONSENT_V2 ? ["codex", "anthropic"] : ["anthropic"];
 }
 

@@ -16,7 +16,8 @@ export async function prepareForJob(input: {
   jobRef: string;
   versionId?: string | null;
   note?: string | null;
-  consent: boolean;
+  /** R4-M1 · the version of the consent text the client showed and the person ticked (never a bare true). */
+  consentVersion?: string | null;
   kind?: "FULL" | "MESSAGE" | "LETTER";
   /** APP-557 (A7): the language of the CV and the message. */
   language?: string | null;
@@ -33,7 +34,7 @@ export async function prepareForJob(input: {
   // Codex provider: which text is current depends on the admin switch "ai_codex_consent" (off = the production text).
   const codexOn = (await getAppSettings()).aiCodexConsent;
   const stored = await appDb().academyLearner.findUnique({ where: { id: account.id }, select: { jobPrepConsentAt: true, jobPrepConsentVersion: true } });
-  const decision = consentDecision(stored, input.consent === true, codexOn);
+  const decision = consentDecision(stored, input.consentVersion, codexOn);
   if (decision === "refuse") return { ok: false, error: "consent" };
   const kind = input.kind === "MESSAGE" || input.kind === "LETTER" ? input.kind : "FULL";
   const r = await requestJobPrep(
@@ -81,6 +82,8 @@ export async function jobPrepState(jobRef: string) {
     prep,
     versions,
     consented: hasJobPrepConsent(consent, settings.aiCodexConsent),
+    /** R4-M1 · the version of the consent text this state shows; the client sends it back when the person ticks the box. */
+    consentVersion: currentJobPrepConsentVersion(settings.aiCodexConsent),
     /** Codex provider · the switch "ai_codex_consent": the panel shows the consent text naming Anthropic and OpenAI. */
     codexConsent: settings.aiCodexConsent,
     /** APP-557 (A4): the cover letter of this role, if one was asked for. */

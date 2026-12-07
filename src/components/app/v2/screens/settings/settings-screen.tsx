@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AiConsentSection } from "./ai-consent";
+import type { CvConsentSettingsCopy } from "@/lib/app/copy-cv";
 import { GameSettingsSection, type GamePrefs } from "./game-settings";
 import type { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import { useRouter } from "next/navigation";
@@ -64,6 +65,7 @@ export function SettingsScreen({
   proFeatures,
   publicProfile,
   aiConsent,
+  cvAiConsent,
   game,
 }: {
   c: C;
@@ -79,6 +81,8 @@ export function SettingsScreen({
   publicProfile: { initial: { on: boolean; slug: string; name: "FULL" | "INITIALS"; index: boolean }; siteBase: string } | null;
   /** APP-552 · AI consent for job preparations (paid plans, or anyone who already gave it). */
   aiConsent?: { at: string | null; t: (typeof APPLY_V2_COPY)["en"]["consent"]; locale: string } | null;
+  /** R4-M2 · the CV-AI consent (review / other language), with "Retirar" and Desfazer like the job-prep one. */
+  cvAiConsent?: { at: string | null; t: CvConsentSettingsCopy; locale: string } | null;
   /** APP-554 · Progresso e metas (only while the game switch is on). */
   game?: { prefs: GamePrefs; locale: string } | null;
 }) {
@@ -204,6 +208,7 @@ export function SettingsScreen({
 
       {game && <GameSettingsSection initial={game.prefs} locale={game.locale} />}
       {aiConsent && <AiConsentSection t={aiConsent.t} at={aiConsent.at} locale={aiConsent.locale} />}
+      {cvAiConsent && <AiConsentSection kind="cvAi" id="ai-cv" t={cvAiConsent.t} at={cvAiConsent.at} locale={cvAiConsent.locale} />}
 
       <Section title={c.data}>
         <Panel>

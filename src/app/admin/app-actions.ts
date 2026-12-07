@@ -54,6 +54,8 @@ export async function saveAppSettings(fd: FormData) {
     await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "APP_SETTINGS_UPDATE" });
   });
   revalidatePath("/admin/app");
+  // R4 (info) · the privacy page names the AI providers by the switch "ai_codex_consent": refresh it now, not in 5 min.
+  revalidatePath("/[locale]/privacy", "page");
 }
 
 const INTAKE_SWITCHES = {

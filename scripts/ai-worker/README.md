@@ -135,8 +135,10 @@ always uses the Claude API and is `skipped` when there is no key or the item doe
 The server (with the migration `20261208090000_ai_codex_free_retries`) goes first. Then, as root on the VPS:
 
 1. `useradd --system --home-dir /var/lib/soji-codex --shell /usr/sbin/nologin soji-codex`
-2. `npm i -g @openai/codex`, then check with `codex --version`.
-3. `cp ops/world-vps/soji-codex.socket ops/world-vps/soji-codex@.service /etc/systemd/system/`,
+2. `npm i -g @openai/codex@0.172.0` (the version the offline checks ran on; pin a newer one only after re-running
+   them), then check with `codex --version`. Node and `codex` must be in `/usr/local/bin:/usr/bin:/bin` (the runner's
+   PATH): a node installed with nvm under `/root` is not visible to `soji-codex` and the runner will not start.
+3. `cp ops/world-vps/soji-codex.socket ops/world-vps/soji-codex@.service ops/world-vps/soji-codex.slice /etc/systemd/system/`,
    `mkdir -p /etc/systemd/system/soji-ai-worker.service.d`,
    `cp ops/world-vps/soji-ai-worker.service.d/codex.conf /etc/systemd/system/soji-ai-worker.service.d/`,
    `systemctl daemon-reload && systemctl enable --now soji-codex.socket`.
@@ -155,8 +157,9 @@ The server (with the migration `20261208090000_ai_codex_free_retries`) goes firs
    `CODEX_MODEL` or wait. `codex unsafe` means the installed CLI cannot turn its tools off: pin a CLI version that can.
 9. **Privacy check after the first real run.** With a test account, run one preparation with a fictitious CV that
    contains a unique made-up string (for example `Zyxwv Analytics 4711`). When it is ready, as root:
-   `grep -rIl "Zyxwv Analytics 4711" /var/lib/soji-codex /var/lib/soji-ai* 2>/dev/null; journalctl -u 'soji-codex@*' -u soji-ai-worker --since today | grep -c "Zyxwv"`.
-   Both must find nothing (no file, count 0). If a file under `/var/lib/soji-codex` matches, stop the worker
+   `grep -rla "Zyxwv Analytics 4711" /var/lib/soji-codex /var/lib/soji-ai* /opt/soji-ai-worker /tmp /var/tmp 2>/dev/null; journalctl -u 'soji-codex@*' -u soji-codex.socket -u soji-ai-worker --since today | grep -ac "Zyxwv"`.
+   `-a` reads binary files too (Codex keeps SQLite state; each run's SQLite/log databases go to its own temp dir,
+   `sqlite_home`/`log_dir`, deleted after the run). Both must find nothing (no file, count 0). If a file under `/var/lib/soji-codex` matches, stop the worker
    (`AI_PROVIDER` back to `anthropic`) and report it.
 
 If the log shows `codex auth … log in again as soji-codex`, repeat step 5. Items wait in the queue meanwhile; no

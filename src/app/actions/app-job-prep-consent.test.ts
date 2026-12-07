@@ -54,11 +54,14 @@ beforeEach(() => {
 
 describe("consent helpers, switch off (production) and on", () => {
   it("off: the 2026-11-30 text is current; a 2026-12-08 consent also counts; every consent is Claude-only", () => {
-    expect(consentDecision(at(JOB_PREP_CONSENT_V1), false, false)).toBe("ok");
-    expect(consentDecision(at(JOB_PREP_CONSENT_V2), false, false)).toBe("ok");
-    expect(consentDecision(null, true, false)).toBe("store");
-    expect(consentDecision(null, false, false)).toBe("refuse");
-    expect(consentDecision(at("2020-01-01"), false, false)).toBe("refuse");
+    expect(consentDecision(at(JOB_PREP_CONSENT_V1), null, false)).toBe("ok");
+    expect(consentDecision(at(JOB_PREP_CONSENT_V2), null, false)).toBe("ok");
+    expect(consentDecision(null, JOB_PREP_CONSENT_V1, false)).toBe("store");
+    expect(consentDecision(null, null, false)).toBe("refuse");
+    // R4-M1 · a bare true, or the version of another text, never stores anything.
+    expect(consentDecision(null, true, false)).toBe("refuse");
+    expect(consentDecision(null, JOB_PREP_CONSENT_V2, false)).toBe("refuse");
+    expect(consentDecision(at("2020-01-01"), null, false)).toBe("refuse");
     expect(hasJobPrepConsent({ jobPrepConsentAt: null, jobPrepConsentVersion: JOB_PREP_CONSENT_V1 }, false)).toBe(false);
     expect(consentProviders(at(JOB_PREP_CONSENT_V1), false)).toEqual(["anthropic"]);
     expect(consentProviders(at(JOB_PREP_CONSENT_V2), false)).toEqual(["anthropic"]);
@@ -66,8 +69,10 @@ describe("consent helpers, switch off (production) and on", () => {
     expect(requestProviders(null, false)).toEqual(["anthropic"]);
   });
   it("on: only the 2026-12-08 text counts for a new request; old consents stay Claude-only for queued items", () => {
-    expect(consentDecision(at(JOB_PREP_CONSENT_V2), false, true)).toBe("ok");
-    expect(consentDecision(at(JOB_PREP_CONSENT_V1), false, true)).toBe("refuse");
+    expect(consentDecision(at(JOB_PREP_CONSENT_V2), null, true)).toBe("ok");
+    expect(consentDecision(at(JOB_PREP_CONSENT_V1), null, true)).toBe("refuse");
+    expect(consentDecision(at(JOB_PREP_CONSENT_V1), JOB_PREP_CONSENT_V2, true)).toBe("store");
+    expect(consentDecision(null, JOB_PREP_CONSENT_V1, true)).toBe("refuse");
     expect(consentProviders(at(JOB_PREP_CONSENT_V2), true)).toEqual(["codex", "anthropic"]);
     expect(consentProviders(at(JOB_PREP_CONSENT_V1), true)).toEqual(["anthropic"]);
     expect(requestProviders(at(JOB_PREP_CONSENT_V1), true)).toEqual(["codex", "anthropic"]);
@@ -76,34 +81,35 @@ describe("consent helpers, switch off (production) and on", () => {
 
 describe("prepareForJob enforces the consent", () => {
   it("a crafted request without consent is refused and nothing is queued", async () => {
-    const r = await prepareForJob({ jobRef: "mercor-x", consent: false });
+    const r = await prepareForJob({ jobRef: "mercor-x", consentVersion: null });
     expect(r).toEqual({ ok: false, error: "consent" });
     expect(requestJobPrep).not.toHaveBeenCalled();
-    // a non-boolean "consent" does not count either
-    expect(await prepareForJob({ jobRef: "mercor-x", consent: "yes" as unknown as boolean })).toEqual({ ok: false, error: "consent" });
+    // R4-M1 · the old boolean, or any other value, does not count either
+    expect(await prepareForJob({ jobRef: "mercor-x", consent: true } as unknown as Parameters<typeof prepareForJob>[0])).toEqual({ ok: false, error: "consent" });
+    expect(await prepareForJob({ jobRef: "mercor-x", consentVersion: "yes" })).toEqual({ ok: false, error: "consent" });
   });
   it("switch off: the first ticked request stores the PRODUCTION text version; later ones need no box", async () => {
-    expect((await prepareForJob({ jobRef: "mercor-x", consent: true })).ok).toBe(true);
+    expect((await prepareForJob({ jobRef: "mercor-x", consentVersion: JOB_PREP_CONSENT_V1 })).ok).toBe(true);
     expect(state.row?.jobPrepConsentVersion).toBe(JOB_PREP_CONSENT_V1);
     expect(state.row?.jobPrepConsentAt).toBeInstanceOf(Date);
-    expect((await prepareForJob({ jobRef: "mercor-y", consent: false })).ok).toBe(true);
+    expect((await prepareForJob({ jobRef: "mercor-y", consentVersion: null })).ok).toBe(true);
     expect(requestJobPrep).toHaveBeenCalledTimes(2);
   });
   it("switch on: the ticked request stores 2026-12-08; an account on 2026-11-30 is asked again", async () => {
     state.codexOn = true;
     state.row = { ...at(JOB_PREP_CONSENT_V1), jobPrepConsentPrevAt: null, jobPrepConsentPrevVersion: null };
-    expect(await prepareForJob({ jobRef: "mercor-x", consent: false })).toEqual({ ok: false, error: "consent" });
-    expect((await prepareForJob({ jobRef: "mercor-x", consent: true })).ok).toBe(true);
+    expect(await prepareForJob({ jobRef: "mercor-x", consentVersion: null })).toEqual({ ok: false, error: "consent" });
+    expect((await prepareForJob({ jobRef: "mercor-x", consentVersion: JOB_PREP_CONSENT_V2 })).ok).toBe(true);
     expect(state.row?.jobPrepConsentVersion).toBe(JOB_PREP_CONSENT_V2);
   });
   it("after withdrawing, the next request asks again", async () => {
     state.row = { ...at(JOB_PREP_CONSENT_V1), jobPrepConsentPrevAt: null, jobPrepConsentPrevVersion: null };
     expect((await withdrawJobPrepConsent()).ok).toBe(true);
-    expect(await prepareForJob({ jobRef: "mercor-x", consent: false })).toEqual({ ok: false, error: "consent" });
+    expect(await prepareForJob({ jobRef: "mercor-x", consentVersion: null })).toEqual({ ok: false, error: "consent" });
   });
   it("a new consent text version asks again", async () => {
     state.row = { ...at("2026-01-01"), jobPrepConsentPrevAt: null, jobPrepConsentPrevVersion: null };
-    expect(await prepareForJob({ jobRef: "mercor-x", consent: false })).toEqual({ ok: false, error: "consent" });
+    expect(await prepareForJob({ jobRef: "mercor-x", consentVersion: null })).toEqual({ ok: false, error: "consent" });
   });
 });
 
@@ -136,8 +142,32 @@ describe("R2-i1: Desfazer restores only the consent just withdrawn", () => {
     const d = new Date("2026-12-01T10:00:00Z");
     state.row = { ...at(JOB_PREP_CONSENT_V1, d), jobPrepConsentPrevAt: null, jobPrepConsentPrevVersion: null };
     await withdrawJobPrepConsent();
-    expect((await prepareForJob({ jobRef: "mercor-x", consent: true })).ok).toBe(true);
+    expect((await prepareForJob({ jobRef: "mercor-x", consentVersion: JOB_PREP_CONSENT_V1 })).ok).toBe(true);
     expect(state.row?.jobPrepConsentPrevAt).toBeNull();
     expect(await restoreJobPrepConsent(d.toISOString())).toEqual({ ok: false });
+  });
+});
+
+describe("R4-M1: the consent is stored only for the text the client showed", () => {
+  it("the switch flips between render (production text) and submit → refused, nothing stored, nothing queued", async () => {
+    // Rendered with the switch off: the client shows the 2026-11-30 text and sends its version.
+    const shown = JOB_PREP_CONSENT_V1;
+    state.codexOn = true; // flipped before the submit
+    expect(await prepareForJob({ jobRef: "mercor-x", consentVersion: shown })).toEqual({ ok: false, error: "consent" });
+    expect(state.row).toBeNull();
+    expect(requestJobPrep).not.toHaveBeenCalled();
+    // The client reloads, shows the new text and sends its version: stored as 2026-12-08.
+    expect((await prepareForJob({ jobRef: "mercor-x", consentVersion: JOB_PREP_CONSENT_V2 })).ok).toBe(true);
+    expect(state.row?.jobPrepConsentVersion).toBe(JOB_PREP_CONSENT_V2);
+  });
+  it("and the other way round: rendered on (new text), switched off before the submit → refused", async () => {
+    state.codexOn = false;
+    expect(await prepareForJob({ jobRef: "mercor-x", consentVersion: JOB_PREP_CONSENT_V2 })).toEqual({ ok: false, error: "consent" });
+    expect(state.row).toBeNull();
+  });
+  it("an already valid stored consent needs no version (nothing re-stored)", async () => {
+    state.row = { ...at(JOB_PREP_CONSENT_V1), jobPrepConsentPrevAt: null, jobPrepConsentPrevVersion: null };
+    expect((await prepareForJob({ jobRef: "mercor-x", consentVersion: null })).ok).toBe(true);
+    expect(update).not.toHaveBeenCalled();
   });
 });

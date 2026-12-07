@@ -30,6 +30,7 @@ import { POST as extend } from "@/app/api/app/agent/ai/extend/route";
 import { POST as usage } from "@/app/api/app/agent/ai/usage/route";
 import { POST as fail } from "@/app/api/app/agent/ai/fail/route";
 import { POST as claimPrep } from "@/app/api/app/agent/job-prep/claim/route";
+import { POST as resultPrep } from "@/app/api/app/agent/job-prep/result/route";
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
 const KEY = "local-test-agent-key-0123456789abcdef";
@@ -265,8 +266,10 @@ describe.skipIf(!run)("AI worker routes (APP-556/559/560) · backend " + (proces
     const claimed = await claimIds({ providers: ["codex", "anthropic"], holdCodex: false });
     expect(claimed.find((i) => i.id === r.id)?.providers).toEqual(["anthropic"]);
     // R2-i2 · a Codex usage record for an item whose consent does not allow Codex is refused; a Claude one is fine.
-    expect((await call(usage, { queue: "CV_AI", id: r.id, usage: [{ ...usageRow, model: "codex-gpt-6.1-sol" }] })).status).toBe(403);
     expect((await call(usage, { queue: "CV_AI", id: r.id, usage: [usageRow] })).status).toBe(200);
+    expect((await call(usage, { queue: "CV_AI", id: r.id, usage: [{ ...usageRow, model: "codex-gpt-6.1-sol" }] })).status).toBe(403);
+    // R4-L1 · and the item is closed as a consent breach (never requeued).
+    expect(await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({ status: "FAILED", error: "consent_breach" });
     await drain(r.id);
     const ok = await newAccount("cv-new", JOB_PREP_CONSENT_VERSION, "new");
     const r2 = await createRequest({ id: ok.id }, { versionId: ok.versionId, kind: "REVIEW" }, new Date());
@@ -304,6 +307,84 @@ describe.skipIf(!run)("AI worker routes (APP-556/559/560) · backend " + (proces
     expect((await prisma.jobPrep.findUniqueOrThrow({ where: { id: a.id } })).status).toBe("QUEUED");
     expect((await prisma.jobPrep.findUniqueOrThrow({ where: { id: b.id } })).status).toBe("QUEUED");
     await prisma.jobPrep.updateMany({ where: { id: { in: [a.id, b.id] } }, data: { status: "FAILED" } });
+  });
+
+  it("R4-L2: a lost lease is free only on a provider-aware claim; the old worker's lost lease is exactly production (attempt +1, now)", async () => {
+    const acc = await newAccount("l2", "2026-11-30");
+    const oldReq = await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "REVIEW" }, new Date());
+    if (!oldReq.ok) return expect.fail("request not created");
+    // The old worker sends no providers.
+    expect((await claimIds({})).some((i) => i.id === oldReq.id)).toBe(true);
+    expect((await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: oldReq.id } })).providerAware).toBe(false);
+    await prisma.aiCvRequest.update({ where: { id: oldReq.id }, data: { leaseUntil: new Date(Date.now() - 60_000) } });
+    await claimIds({ holdCodex: true, providers: ["codex"] }); // sweeps (an offer that cannot run the item)
+    let row = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: oldReq.id } });
+    expect([row.status, row.attempts, row.freeRetries, row.retryAfter]).toEqual(["QUEUED", 1, 0, null]);
+    // A provider-aware claim of the same item: the lost lease is free, with the back-off.
+    expect((await claimIds({ providers: ["anthropic"], holdCodex: false })).some((i) => i.id === oldReq.id)).toBe(true);
+    expect((await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: oldReq.id } })).providerAware).toBe(true);
+    await prisma.aiCvRequest.update({ where: { id: oldReq.id }, data: { leaseUntil: new Date(Date.now() - 60_000) } });
+    await claimIds({ holdCodex: true, providers: ["codex"] });
+    row = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: oldReq.id } });
+    expect([row.status, row.attempts, row.freeRetries]).toEqual(["QUEUED", 1, 1]);
+    expect(row.retryAfter).not.toBeNull();
+    await drain(oldReq.id);
+    // Job preparations: the same rule.
+    const weekOf = new Date("2026-12-07T00:00:00Z");
+    const p = await prisma.jobPrep.create({ data: { accountId: acc.id, jobRef: "l2-prep", jobTitle: "T", company: "C", versionId: acc.versionId, status: "RUNNING", providerAware: false, weekOf, leaseUntil: new Date(Date.now() - 60_000) } });
+    const q = await prisma.jobPrep.create({ data: { accountId: acc.id, jobRef: "l2-prep2", jobTitle: "T", company: "C", versionId: acc.versionId, status: "RUNNING", providerAware: true, weekOf, leaseUntil: new Date(Date.now() - 60_000) } });
+    await call(claimPrep, { limit: 1, providers: ["codex"], holdCodex: true });
+    const [pr, qr] = await Promise.all([prisma.jobPrep.findUniqueOrThrow({ where: { id: p.id } }), prisma.jobPrep.findUniqueOrThrow({ where: { id: q.id } })]);
+    expect([pr.status, pr.attempts, pr.freeRetries, pr.retryAfter]).toEqual(["QUEUED", 1, 0, null]);
+    expect([qr.status, qr.attempts, qr.freeRetries]).toEqual(["QUEUED", 0, 1]);
+    await prisma.jobPrep.updateMany({ where: { id: { in: [p.id, q.id] } }, data: { status: "FAILED" } });
+  });
+
+  it("R4-L3: free:true is refused when this claim already recorded a paid (non-Codex) call", async () => {
+    const acc = await newAccount("l3", JOB_PREP_CONSENT_VERSION);
+    const r = await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "REVIEW" }, new Date());
+    if (!r.ok) return expect.fail("request not created");
+    expect((await claimIds({ providers: ["codex", "anthropic"], holdCodex: false })).some((i) => i.id === r.id)).toBe(true);
+    // A Codex-only report, then free: free.
+    let f = await call(fail, { queue: "CV_AI", id: r.id, reason: "codex_error", retry: true, free: true, usage: [{ ...usageRow, model: "codex-gpt-5.5-codex" }] });
+    expect(await f.json()).toMatchObject({ state: "QUEUED", free: true });
+    await prisma.aiCvRequest.update({ where: { id: r.id }, data: { retryAfter: null } });
+    expect((await claimIds({ providers: ["codex", "anthropic"], holdCodex: false })).some((i) => i.id === r.id)).toBe(true);
+    // A paid (Claude) call in this claim, then free: counted like before.
+    f = await call(fail, { queue: "CV_AI", id: r.id, reason: "claude_auth", retry: true, free: true, usage: [usageRow] });
+    const body = (await f.json()) as { free?: boolean; state?: string };
+    expect(body.free).toBeUndefined();
+    const row = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect([row.status, row.attempts, row.freeRetries]).toEqual(["QUEUED", 1, 1]);
+    await drain(r.id);
+  });
+
+  it("R4-L1: Codex usage for an item without Codex consent → 403, never requeued or READY; the paid calls are stored", async () => {
+    const acc = await newAccount("l1", "2026-11-30");
+    const r = await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "REVIEW" }, new Date());
+    if (!r.ok) return expect.fail("request not created");
+    expect((await claimIds({ providers: ["anthropic"], holdCodex: false })).some((i) => i.id === r.id)).toBe(true);
+    const codexRow = { ...usageRow, model: "codex-gpt-5.5-codex" };
+    const f = await call(fail, { queue: "CV_AI", id: r.id, reason: "codex_error", retry: true, free: true, usage: [usageRow, codexRow] });
+    expect(f.status).toBe(403);
+    let row = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect([row.status, row.error]).toEqual(["FAILED", "consent_breach"]);
+    const stored = await prisma.aiUsage.findMany({ where: { itemId: r.id }, select: { model: true } });
+    expect(stored.map((u) => u.model)).toEqual([usageRow.model]);
+    // Result route: the result is not stored.
+    const r2 = await createRequest({ id: acc.id }, { versionId: acc.versionId, kind: "LANGUAGE", targetLocale: "en" }, new Date());
+    if (!r2.ok) return expect.fail("request not created");
+    expect((await claimIds({ providers: ["anthropic"], holdCodex: false })).some((i) => i.id === r2.id)).toBe(true);
+    const res = await call(resultCv, { id: r2.id, result: { doc, changes: [], notes: [] }, usage: [codexRow] });
+    expect(res.status).toBe(403);
+    row = await prisma.aiCvRequest.findUniqueOrThrow({ where: { id: r2.id } });
+    expect([row.status, row.error, row.resultVersionId]).toEqual(["FAILED", "consent_breach", null]);
+    // Job preparations: the result route too.
+    const prep = await prisma.jobPrep.create({ data: { accountId: acc.id, jobRef: "l1-prep", jobTitle: "T", company: "C", versionId: acc.versionId, status: "RUNNING", weekOf: new Date("2026-12-07T00:00:00Z"), leaseUntil: new Date(Date.now() + 60_000) } });
+    const pres = await call(resultPrep, { id: prep.id, result: {}, usage: [codexRow] });
+    expect(pres.status).toBe(403);
+    const prow = await prisma.jobPrep.findUniqueOrThrow({ where: { id: prep.id } });
+    expect([prow.status, prow.error]).toEqual(["FAILED", "consent_breach"]);
   });
 });
 

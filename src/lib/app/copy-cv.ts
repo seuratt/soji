@@ -545,3 +545,43 @@ export function cvCopyFor(l: AppLocale, codexOn: boolean): C {
   const base = CV_COPY[l];
   return codexOn ? { ...base, ai: { ...base.ai, consent: { ...base.ai.consent, ...CODEX_CV_CONSENT[l] } } } : base;
 }
+
+/**
+ * R4-M2 · Definições › "IA no CV" (review and other language): the CV-AI consent with its date, "Retirar" and Desfazer.
+ * Off (or an older consent): the production text ("an AI service"); on with the "2026-12-08" text: Anthropic and OpenAI.
+ */
+export type CvConsentSettingsCopy = { title: string; given: string; none: string; withdraw: string; withdrawn: string; restored: string };
+const CV_CONSENT_SETTINGS: Record<AppLocale, CvConsentSettingsCopy> = {
+  en: {
+    title: "AI on your CV",
+    given: "On {date} you agreed that the text of your CV (without your name or contact details) goes to an AI service, only to improve or translate it.",
+    none: "You have not agreed yet. We ask the first time you improve or translate a CV with AI.",
+    withdraw: "Withdraw consent",
+    withdrawn: "Consent withdrawn. We ask again the next time you improve or translate a CV with AI.",
+    restored: "Consent restored",
+  },
+  pt: {
+    title: "IA no CV",
+    given: "A {date} aceitaste que o texto do teu CV (sem o teu nome nem contactos) vá para um serviço de IA, só para o melhorar ou traduzir.",
+    none: "Ainda não aceitaste. Perguntamos da primeira vez que melhorares ou traduzires um CV com IA.",
+    withdraw: "Retirar consentimento",
+    withdrawn: "Consentimento retirado. Perguntamos outra vez da próxima vez que melhorares ou traduzires um CV com IA.",
+    restored: "Consentimento reposto",
+  },
+  es: {
+    title: "IA en tu CV",
+    given: "El {date} aceptaste que el texto de tu CV (sin tu nombre ni tus datos de contacto) vaya a un servicio de IA, solo para mejorarlo o traducirlo.",
+    none: "Aún no lo has aceptado. Te lo preguntamos la primera vez que mejores o traduzcas un CV con IA.",
+    withdraw: "Retirar el consentimiento",
+    withdrawn: "Consentimiento retirado. Te lo preguntamos de nuevo la próxima vez que mejores o traduzcas un CV con IA.",
+    restored: "Consentimiento restablecido",
+  },
+};
+const CODEX_CV_CONSENT_SETTINGS: Record<AppLocale, Pick<CvConsentSettingsCopy, "given">> = {
+  en: { given: "On {date} you agreed that the text of your CV (without your name or contact details) goes to our AI providers (Anthropic and OpenAI), only to improve or translate it." },
+  pt: { given: "A {date} aceitaste que o texto do teu CV (sem o teu nome nem contactos) vá para os nossos fornecedores de IA (Anthropic e OpenAI), só para o melhorar ou traduzir." },
+  es: { given: "El {date} aceptaste que el texto de tu CV (sin tu nombre ni tus datos de contacto) vaya a nuestros proveedores de IA (Anthropic y OpenAI), solo para mejorarlo o traducirlo." },
+};
+export function cvConsentSettingsFor(l: AppLocale, codexOn: boolean): CvConsentSettingsCopy {
+  return codexOn ? { ...CV_CONSENT_SETTINGS[l], ...CODEX_CV_CONSENT_SETTINGS[l] } : CV_CONSENT_SETTINGS[l];
+}

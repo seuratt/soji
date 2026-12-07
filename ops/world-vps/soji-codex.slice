@@ -1,0 +1,11 @@
+# Codex provider · S3 · one shared slice for every soji-codex@ instance: the total memory of all Codex runs together is
+# capped here (each run also has its own MemoryMax=1G in soji-codex@.service; up to 4 at once, see soji-codex.socket).
+# Install: copied with the other two units (see the header of soji-codex@.service), then systemctl daemon-reload.
+[Unit]
+Description=SOJI Codex runners (shared memory cap)
+Before=slices.target
+
+[Slice]
+MemoryMax=2G
+MemorySwapMax=0
+TasksMax=128

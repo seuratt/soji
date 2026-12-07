@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessage } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { chmod, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
@@ -7,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SojiApi } from "./api";
 import { classifyFailure, codexArgs, codexClient, codexModelLabel, codexPreflight, codexProbe, directExecutor, safeDisable, parseEvents, parseFeatures, socketExecutor, spawnRunner, toolNames, toolsArgs, type CodexExecutor, type CodexJob, type CodexRunner } from "./codex";
 import { DEFAULT_CODEX_DISABLE } from "./codex-config";
-import { handleJob, parseJob, readJobLine } from "./codex-wrapper";
+import { handleJob, JOB_READ_TIMEOUT_MS, parseJob, readJobLine } from "./codex-wrapper";
 import { ConfigError, describeConfig, loadCodexConfig, loadConfig, type CodexConfig } from "./config";
 import { extractJsonObject, MAX_ANSWER_CHARS, validateAgainstSchema } from "./json-check";
 import { jsonOf, usageOf, type ModelClient } from "./model";
@@ -49,6 +50,8 @@ function fakeRunner(steps: Step[]) {
   const seen: { args: string[]; input: string; env: Record<string, string | undefined>; cwd: string }[] = [];
   const runner: CodexRunner = async (_bin, args, input, opts) => {
     if (args[0] === "features") return { code: 0, stdout: CLI_FEATURES, stderr: "", timedOut: false };
+    // F1 · the runner's per-run tool check (`debug prompt-input`): the model sees no tool.
+    if (args[0] === "debug") return { code: 0, stdout: JSON.stringify([{ type: "message", tools: [] }]), stderr: "", timedOut: false };
     seen.push({ args, input, env: opts.env, cwd: opts.cwd });
     const s = steps.shift();
     if (!s) throw new Error("no more fake codex steps");
@@ -202,7 +205,8 @@ describe("Codex provider: runs (Codex first, Claude API only for a usage limit)"
     const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 30 * 60_000, log, now: () => t });
     const a = fakeApi();
     expect(await run(model, a, prep("p1"))).toEqual({ state: "done", attempts: 1 });
-    expect(a.usage[0]!.map((u) => [u.model, u.outcome])).toEqual([[LABEL, "error"], ["claude-opus-5-5", "ok"]]);
+    // Worker QA 3 · the paid (Claude) calls and the Codex calls go in separate reports, the paid ones first.
+    expect(a.usage.map((b) => b.map((u) => [u.model, u.outcome]))).toEqual([[["claude-opus-5-5", "ok"]], [[LABEL, "error"]]]);
     expect(a.extends()).toBe(2); // before the Codex call and before the Claude fallback (M3)
     expect(model.cooldownUntil()).toBe(t + 30 * 60_000);
     expect(logs.some((l) => /codex limit: Codex paused for 30 min, items with the new consent go to the Claude API/.test(l))).toBe(true);
@@ -336,11 +340,28 @@ describe("Codex provider: runs (Codex first, Claude API only for a usage limit)"
     expect(claude.runs()).toBe(2);
   });
 
-  it("our own crash gives the item back free", async () => {
-    const model: ModelClient = { run: async () => ({ message: null as unknown as BetaMessage, json: null, calls: [] }) };
+  it("our own crash gives the item back free in Codex mode only; the default worker counts it as in production (worker QA 4)", async () => {
+    const plain: ModelClient = { run: async () => ({ message: null as unknown as BetaMessage, json: null, calls: [] }) };
     const a = fakeApi();
-    await expect(run(model, a)).rejects.toThrow();
-    expect(a.fails).toEqual([{ id: "prep1", reason: "worker_error", mode: FREE }]);
+    await expect(run(plain, a)).rejects.toThrow();
+    expect(a.fails).toEqual([{ id: "prep1", reason: "worker_error", mode: { retry: true } }]);
+    const routed = routedClient({ codex: codexClient(CFG, { runner: fakeRunner([]).runner, tmpRoot }), cooldownMs: 60_000, log });
+    routed.run = plain.run;
+    const b = fakeApi();
+    await expect(run(routed, b, prep("prep1", ["codex"]))).rejects.toThrow();
+    expect(b.fails).toEqual([{ id: "prep1", reason: "worker_error", mode: FREE }]);
+  });
+
+  it("worker QA 4 · a crash after a paid Claude call in the same claim is NOT free", async () => {
+    const claude = fakeClaude();
+    const routed = routedClient({ codex: codexClient(CFG, { runner: fakeRunner([]).runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log });
+    const a = fakeApi();
+    a.api.submit = async () => {
+      throw new Error("SOJI unreachable");
+    };
+    await expect(run(routed, a, prep("legacy", ["anthropic"]))).rejects.toThrow("SOJI unreachable");
+    expect(claude.runs()).toBe(1);
+    expect(a.fails).toEqual([{ id: "legacy", reason: "worker_error", mode: { retry: true } }]);
   });
 });
 
@@ -815,7 +836,7 @@ describe("Codex provider: QA round 2 fixes", () => {
     }
   });
 
-  it("R2-m4: an old client that half-closes without a newline still delivers its job, and is not taken as a hang-up", async () => {
+  it("F4 (replaces R2-m4): a client that half-closes without a newline is refused (no job delivered)", async () => {
     const sock = path.join(tmpRoot, "o.sock");
     let got: { raw: string; aborted: boolean } | null = null;
     const server = net.createServer({ allowHalfOpen: true }, async (c) => {
@@ -830,7 +851,8 @@ describe("Codex provider: QA round 2 fixes", () => {
       client.resume();
       client.on("connect", () => client.end('{"op":"features"}'));
       await new Promise((r) => client.on("close", r));
-      expect(got).toEqual({ raw: '{"op":"features"}', aborted: false });
+      expect(got).toEqual({ raw: "", aborted: true });
+      expect(() => parseJob("")).toThrow();
     } finally {
       await new Promise((r) => server.close(r));
     }
@@ -853,5 +875,165 @@ describe("Codex provider: QA round 2 fixes", () => {
     };
     await codexPreflight({ ...CFG, reasoningEffort: "high" }, { executor: exec, probe: false });
     expect(jobs.find((j) => j.op === "tools")).toMatchObject({ op: "tools", effort: "high", model: CFG.model });
+  });
+});
+
+describe("Codex provider: QA round 4 fixes", () => {
+  it("worker QA 1: a limit reading the probe does not confirm → free codex_error, no Claude call, nothing paused", async () => {
+    const { runner } = fakeRunner([{ errorEvent: "rate limit exceeded" }]);
+    const claude = fakeClaude();
+    let probes = 0;
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log, probe: async () => (probes++, null) });
+    const a = fakeApi();
+    expect(await run(model, a)).toEqual({ state: "requeued", reason: "codex_error", attempts: 1 });
+    expect(probes).toBe(1);
+    expect(claude.runs()).toBe(0);
+    expect(model.pausedFor()).toBeNull();
+    expect(a.fails).toEqual([{ id: "prep1", reason: "codex_error", mode: FREE }]);
+    expect(logs.some((l) => l.includes("not confirmed by the probe"))).toBe(true);
+  });
+
+  it("worker QA 1: a limit the probe confirms → Codex paused, the item goes to the Claude API", async () => {
+    const { runner } = fakeRunner([{ errorEvent: "You've hit your usage limit." }]);
+    const claude = fakeClaude();
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log, probe: async () => "limit" });
+    expect(await run(model, fakeApi())).toEqual({ state: "done", attempts: 1 });
+    expect(claude.runs()).toBe(1);
+    expect(model.pausedFor()).toBe("limit");
+  });
+
+  it("worker QA 1: the limit regex ignores a bare 429 in token counts or telemetry", () => {
+    const r = (stderr: string) => classifyFailure({ code: 1, stdout: "", stderr, timedOut: false }, []);
+    expect(r("tokens used: 4290 input, 429 output")).toBe("error");
+    expect(r("telemetry span=429 ok")).toBe("error");
+    expect(r("unexpected status 429 Too Many Requests")).toBe("limit");
+    expect(r("http 429")).toBe("limit");
+    expect(r("Rate limit reached for requests")).toBe("limit");
+  });
+
+  it("worker QA 2: circuit breaker · N errors in a row on different items run the probe; a failing probe pauses with holdCodex", async () => {
+    const { runner } = fakeRunner([{ code: 1, stderr: "panic: a" }, { code: 1, stderr: "panic: b" }, { code: 1, stderr: "panic: c" }]);
+    let probes = 0;
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: fakeClaude().client, cooldownMs: 60_000, log, breakerAfter: 3, probe: async () => (probes++, "auth") });
+    for (const id of ["a", "b"]) await run(model, fakeApi(), prep(id));
+    expect(probes).toBe(0);
+    expect(model.pausedFor()).toBeNull();
+    await run(model, fakeApi(), prep("c"));
+    expect(probes).toBe(1);
+    expect(model.pausedFor()).toBe("auth");
+    expect(await model.claimOffer()).toEqual({ providers: ["anthropic"], holdCodex: true });
+  });
+
+  it("worker QA 2: a success resets the streak; a probe that works keeps Codex on", async () => {
+    const { runner } = fakeRunner([{ code: 1, stderr: "panic" }, { code: 1, stderr: "panic" }, { text: JSON.stringify(answer) }, { code: 1, stderr: "panic" }, { code: 1, stderr: "panic" }, { code: 1, stderr: "panic" }]);
+    let probes = 0;
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), cooldownMs: 60_000, log, breakerAfter: 3, probe: async () => (probes++, null) });
+    for (const id of ["a", "b", "ok", "c", "d"]) await run(model, fakeApi(), prep(id, ["codex"]));
+    expect(probes).toBe(0);
+    await run(model, fakeApi(), prep("e", ["codex"]));
+    expect(probes).toBe(1);
+    expect(model.pausedFor()).toBeNull();
+    expect(loadCodexConfig({ CODEX_BREAKER: "5" }).breakerAfter).toBe(5);
+    expect(loadCodexConfig({}).breakerAfter).toBe(3);
+  });
+
+  it("worker QA 3: a refused Codex report (403) never drops the Claude calls of the same call", async () => {
+    const { runner } = fakeRunner([{ errorEvent: "usage limit reached" }]);
+    const claude = fakeClaude();
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: claude.client, cooldownMs: 60_000, log });
+    const a = fakeApi();
+    const stored: string[] = [];
+    a.api.recordUsage = async (_q, _id, _k, u) => (u.some((c) => c.model.startsWith("codex-")) ? { status: 403 } : (stored.push(...u.map((c) => c.model)), { status: 200 }));
+    await run(model, a);
+    expect(stored).toEqual(["claude-opus-5-5"]);
+  });
+
+  it("worker QA 6: the Claude API rejecting the key marks it down; the worker does not stop and Codex keeps running", async () => {
+    const { runner } = fakeRunner([{ errorEvent: "usage limit reached" }, { text: JSON.stringify(answer) }]);
+    const bad: ModelClient = {
+      run: async () => {
+        throw new Anthropic.AuthenticationError(401, { type: "error", error: { type: "x", message: "x" } }, "x", new Headers());
+      },
+    };
+    let t = 0;
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), anthropic: bad, cooldownMs: 60_000, log, now: () => t });
+    const a = fakeApi();
+    expect(await run(model, a)).toEqual({ state: "requeued", reason: "claude_auth", attempts: 1 });
+    expect(a.fails).toEqual([{ id: "prep1", reason: "claude_auth", mode: FREE }]);
+    expect(model.claudeDown()).toBe(true);
+    t += 61_000;
+    expect(await model.claimOffer()).toEqual({ providers: ["codex"], holdCodex: false });
+    expect(await run(model, fakeApi(), prep("p2"))).toEqual({ state: "done", attempts: 1 });
+  });
+
+  it("worker QA 8: an empty answer with exit 0 gets Codex's own retry", async () => {
+    const { runner, seen } = fakeRunner([{ text: "" }, { text: JSON.stringify(answer) }]);
+    const model = routedClient({ codex: codexClient(CFG, { runner, tmpRoot }), cooldownMs: 60_000, log });
+    const a = fakeApi();
+    expect(await run(model, a, prep("e", ["codex"]))).toEqual({ state: "done", attempts: 1 });
+    expect(seen).toHaveLength(2);
+    expect(seen[1]!.input).toContain("the answer was empty");
+    expect(a.usage.flat().map((u) => u.outcome)).toEqual(["rejected", "ok"]);
+  });
+
+  it("F3: exec runs with --strict-config and the CLI's sqlite/log dirs in the run's temp dir", () => {
+    const args = codexArgs({ dir: "/tmp/run-x", lastPath: "/tmp/run-x/a.txt", disable: ["shell_tool"], model: "", effort: "" });
+    expect(args).toContain("--strict-config");
+    expect(args).toContain('sqlite_home="/tmp/run-x"');
+    expect(args).toContain('log_dir="/tmp/run-x"');
+  });
+
+  it("F1/F2: every known tool-like feature is off whatever its state; KEEP_ON and unknown names are stripped from the request", () => {
+    const features = ["shell_tool  stable  true", "unified_exec  stable  false", "apply_patch_freeform  beta  false", "web_fetch  beta  false", "untrusted_as_tool_output  stable  true", "fast_mode  stable  true", "my_feature  beta  true"].join("\n");
+    const out = safeDisable(["untrusted_as_tool_output", "fast_mode", "my_feature", "shell_tool"], features);
+    expect(out).toEqual(["apply_patch_freeform", "shell_tool", "unified_exec", "web_fetch"]);
+  });
+
+  it("F1: the runner refuses an exec when the model would still see a tool", async () => {
+    const jobs: CodexJob[] = [];
+    const exec: CodexExecutor = async (job) => {
+      jobs.push(job);
+      if (job.op === "features") return { code: 0, stdout: CLI_FEATURES, stderr: "", timedOut: false, answer: "" };
+      if (job.op === "tools") return { code: 0, stdout: JSON.stringify({ tools: [{ type: "function", name: "exec_command" }] }), stderr: "", timedOut: false, answer: "" };
+      throw new Error("exec must not run");
+    };
+    const r = await handleJob(JSON.stringify({ op: "exec", prompt: "p", schema: null, model: "", effort: "", disable: ["shell_tool", "unified_exec"], timeoutMs: 1000 }), exec);
+    expect(r.spawnError).toMatch(/^refused.*tools visible: exec_command/);
+    expect(jobs.map((j) => j.op)).toEqual(["features", "tools"]);
+    const bad = await handleJob(JSON.stringify({ op: "exec", prompt: "p", schema: null, model: "", effort: "", disable: ["shell_tool", "unified_exec"], timeoutMs: 1000 }), async (job) =>
+      job.op === "features" ? { code: 0, stdout: CLI_FEATURES, stderr: "", timedOut: false, answer: "" } : { code: 0, stdout: "not json", stderr: "", timedOut: false, answer: "" });
+    expect(bad.spawnError).toMatch(/tool check unreadable/);
+  });
+
+  it("F5: no job line within the read deadline → refused; F4: oversize/no newline → refused", async () => {
+    expect(JOB_READ_TIMEOUT_MS).toBe(10_000);
+    const { PassThrough } = await import("node:stream");
+    const silent = new PassThrough();
+    const t0 = Date.now();
+    const r = await readJobLine(silent, 100);
+    expect(r.raw).toBe("");
+    expect(r.hangup.aborted).toBe(true);
+    expect(Date.now() - t0).toBeLessThan(2_000);
+    const ok = new PassThrough();
+    const p = readJobLine(ok, 1_000);
+    ok.write('{"op":"features"}\n');
+    expect((await p).raw).toBe('{"op":"features"}');
+  });
+});
+
+describe("Codex provider: the soji-codex units (round 4 hardening, text only)", () => {
+  it("S2/S3/S4: hardening lines, a shared slice with one memory cap, the pinned CLI version", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const root = path.join(__dirname, "../../ops/world-vps");
+    const unit = await readFile(path.join(root, "soji-codex@.service"), "utf8");
+    for (const l of ["UMask=0077", "ProtectClock=true", "ProtectKernelLogs=true", "ProtectHostname=true", "LockPersonality=true", "RestrictRealtime=true", "RemoveIPC=true", "PrivateIPC=true", "TasksMax=64", "LimitCORE=0", "TemporaryFileSystem=/opt:ro", "BindReadOnlyPaths=/opt/soji-ai-worker/app", "Slice=soji-codex.slice"])
+      expect(unit.split("\n")).toContain(l);
+    expect(unit).toMatch(/Rollback order/);
+    const slice = await readFile(path.join(root, "soji-codex.slice"), "utf8");
+    expect(slice).toMatch(/^\[Slice\]\nMemoryMax=\d+G$/m);
+    const readme = await readFile(path.join(__dirname, "README.md"), "utf8");
+    expect(readme).toContain("npm i -g @openai/codex@0.172.0");
+    expect(readme).toContain("grep -rla");
+    expect(readme).not.toContain("grep -rIl");
   });
 });

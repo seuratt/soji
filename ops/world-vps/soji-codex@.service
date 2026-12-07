@@ -8,8 +8,8 @@
 #
 # One-time install, as root on the VPS (after soji-ai-worker.service is installed):
 #   useradd --system --home-dir /var/lib/soji-codex --shell /usr/sbin/nologin soji-codex
-#   npm i -g @openai/codex            # or pin a version you tested: npm i -g @openai/codex@<version>
-#   cp ops/world-vps/soji-codex.socket ops/world-vps/soji-codex@.service /etc/systemd/system/
+#   npm i -g @openai/codex@0.172.0    # S4 · the version the offline checks ran on; node must be in /usr/local/bin:/usr/bin:/bin (not nvm under /root)
+#   cp ops/world-vps/soji-codex.socket ops/world-vps/soji-codex@.service ops/world-vps/soji-codex.slice /etc/systemd/system/
 #   mkdir -p /etc/systemd/system/soji-ai-worker.service.d
 #   cp ops/world-vps/soji-ai-worker.service.d/codex.conf /etc/systemd/system/soji-ai-worker.service.d/
 #   systemctl daemon-reload && systemctl enable --now soji-codex.socket
@@ -25,6 +25,8 @@ Description=SOJI Codex runner (one job, as soji-codex)
 
 [Service]
 Type=simple
+# S3 · every soji-codex@ instance shares one slice with one total memory cap (soji-codex.slice).
+Slice=soji-codex.slice
 User=soji-codex
 Group=soji-codex
 StandardInput=socket
@@ -71,6 +73,27 @@ SystemCallErrorNumber=EPERM
 # If the start-up check fails after installing this ("the tool check did not run" or a probe error), Codex stays paused and
 # the worker keeps serving Claude-only items: remove the SystemCallFilter lines first, then ProtectProc/ProcSubset, run
 # systemctl daemon-reload, and retry with: systemctl restart soji-ai-worker.
+# S2 · extra hardening (NOT verified on the VPS yet). Files the runner creates are private to soji-codex; no clock, kernel
+# log or hostname changes; no personality switch, realtime or SysV IPC; at most 64 tasks; no core dumps (a core of a run
+# would hold the prompt, i.e. the CV).
+UMask=0077
+ProtectClock=true
+ProtectKernelLogs=true
+ProtectHostname=true
+LockPersonality=true
+RestrictRealtime=true
+RemoveIPC=true
+PrivateIPC=true
+TasksMax=64
+LimitCORE=0
+# /opt is an empty read-only tmpfs except the app the runner needs (the worker's env file /opt/soji-ai-worker/worker.env
+# is not even visible). Node and the Codex CLI live under /usr/local (npm -g), which stays visible.
+TemporaryFileSystem=/opt:ro
+BindReadOnlyPaths=/opt/soji-ai-worker/app
+# Rollback order if the start-up check fails after installing this (S1 notes above still apply, in this order):
+#   1. the SystemCallFilter lines; 2. ProtectProc/ProcSubset; 3. TemporaryFileSystem + BindReadOnlyPaths;
+#   4. PrivateIPC/RemoveIPC; 5. the rest of the S2 block. After each: systemctl daemon-reload, systemctl restart soji-ai-worker.
 # The worker's own deadline is the run's timeout (at most 10 min) + 30 s; this is the last stop.
 RuntimeMaxSec=900
+# One run's cap; the slice caps all of them together (MaxConnections=4 in the socket).
 MemoryMax=1G

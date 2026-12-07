@@ -346,6 +346,12 @@ export const APP_STEPS: AppStep[] = [
   { kind: "column", table: "AcademyLearner", column: "jobPrepConsentPrevVersion", sql: "ALTER TABLE `AcademyLearner` ADD COLUMN `jobPrepConsentPrevVersion` VARCHAR(16) NULL" },
   { kind: "column", table: "JobPrep", column: "retryAfter", sql: "ALTER TABLE `JobPrep` ADD COLUMN `retryAfter` DATETIME(3) NULL" },
   { kind: "column", table: "AiCvRequest", column: "retryAfter", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `retryAfter` DATETIME(3) NULL" },
+  // Codex provider · QA round 4 (prisma/migrations/20261208110000_ai_codex_r4)
+  { kind: "column", table: "AcademyLearner", column: "cvAiConsentPrevAt", sql: "ALTER TABLE `AcademyLearner` ADD COLUMN `cvAiConsentPrevAt` DATETIME(3) NULL" },
+  { kind: "column", table: "AcademyLearner", column: "cvAiConsentPrevVersion", sql: "ALTER TABLE `AcademyLearner` ADD COLUMN `cvAiConsentPrevVersion` VARCHAR(16) NULL" },
+  { kind: "column", table: "JobPrep", column: "providerAware", sql: "ALTER TABLE `JobPrep` ADD COLUMN `providerAware` BOOLEAN NOT NULL DEFAULT false" },
+  { kind: "column", table: "AiCvRequest", column: "providerAware", sql: "ALTER TABLE `AiCvRequest` ADD COLUMN `providerAware` BOOLEAN NOT NULL DEFAULT false" },
+  { kind: "column", table: "JobPrep", column: "claimedAt", sql: "ALTER TABLE `JobPrep` ADD COLUMN `claimedAt` DATETIME(3) NULL" },
 ];
 
 /** Stable name used in the migration report. */

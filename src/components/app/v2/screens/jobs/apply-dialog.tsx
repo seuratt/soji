@@ -21,6 +21,7 @@ import type { APPLY_V2_COPY } from "@/lib/app/copy-apply-v2";
 import type { JOBPREP_COPY } from "@/lib/app/copy-jobprep";
 import type { JobDetail } from "@/lib/app/job-detail";
 import type { JobPrepState } from "./use-job-prep";
+import { useShownConsent } from "@/components/app/v2/hooks/use-shown-consent";
 import { AI_UI_COPY, costLine } from "@/lib/app/copy-ai-ui";
 import { redactedLine } from "@/lib/app/copy-jobprep";
 import { appLocale } from "@/lib/app/copy";
@@ -65,6 +66,8 @@ export type ApplyDialogProps = {
   onUpgrade: () => void;
   /** A preparation was requested: the panel reloads its state (and polls). */
   onRequested: () => void;
+  /** R4-M1 · the server refused the consent (the text changed since it was shown): reload the state so the new text shows. */
+  onConsentStale?: () => void;
   /** Called SYNCHRONOUSLY in the click that opens the listing or the e-mail, before the server answers (QA I1). */
   onOpening: () => void;
   onOpenFailed: () => void;
@@ -251,7 +254,10 @@ function ChooseStep(
   const sources = p.cvs.filter((c) => c.kind === "version" && REVIEWABLE.includes(c.source));
   const [version, setVersion] = React.useState(sources[0]?.id ?? p.prep?.versions[0]?.id ?? "");
   const [note, setNote] = React.useState("");
-  const [consent, setConsent] = React.useState(false);
+  // R4-M1 · the box is tied to the version of the text shown; the server stores the consent only for the current version.
+  const shownConsent = useShownConsent(p.prep?.consentVersion);
+  const consent = shownConsent.checked;
+  const setConsent = shownConsent.set;
   // APP-557 (A7): always ask the language; the ad's language comes preselected ("Língua do anúncio").
   const ui = AI_UI_COPY[appLocale(p.locale)];
   const adLang = p.detail?.adLanguage ?? null;
@@ -314,9 +320,12 @@ function ChooseStep(
   const request = (kind: "FULL" | "MESSAGE") =>
     start(async () => {
       const versionId = kind === "MESSAGE" ? (picked?.id ?? null) : version || null;
-      const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consent: consentOk, kind, language }).catch(() => null);
+      const r = await prepareForJob({ jobRef: p.job.slug, versionId, note, consentVersion: shownConsent.version, kind, language }).catch(() => null);
       if (r?.ok) p.onRequested();
-      else toast.error(r ? prepCopy.errors[r.error] : t.error);
+      else {
+        if (r && !r.ok && r.error === "consent") p.onConsentStale?.();
+        toast.error(r ? prepCopy.errors[r.error] : t.error);
+      }
     });
 
   const detail = p.detail;
@@ -588,7 +597,7 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
           {text}
         </pre>
       ) : null}
-      {prepRow && showTabs && tab === "cv" && <PrepCvReview prep={prepRow} ui={ui} cost={cost} usage={p.prep?.usage ?? null} paused={!!p.prep?.paused} jobRef={p.job.slug} consented={!!p.prep?.consented} prepCopy={prepCopy} onRegenerated={p.onRegenerated} onReview={setReviewNow} flags={prepFlags.flags} />}
+      {prepRow && showTabs && tab === "cv" && <PrepCvReview prep={prepRow} ui={ui} cost={cost} usage={p.prep?.usage ?? null} paused={!!p.prep?.paused} jobRef={p.job.slug} consented={!!p.prep?.consented} consentVersion={p.prep?.consentVersion ?? null} onConsentStale={p.onConsentStale} prepCopy={prepCopy} onRegenerated={p.onRegenerated} onReview={setReviewNow} flags={prepFlags.flags} />}
       {(!showTabs || tab === "cv") && cvLabel && <p className="v2-body">{t.review.using.replace("{cv}", cvLabel)}</p>}
       <div className="flex flex-wrap gap-2">
         {message && tab === "message" && (
@@ -629,6 +638,8 @@ function ReviewStep(p: ApplyDialogProps & { prepRow: PrepRow | null; picked: CvC
           cost={cost}
           usable={(p.prep?.usage.left ?? 0) > 0 && !p.prep?.paused}
           consented={!!p.prep?.consented}
+          consentVersion={p.prep?.consentVersion ?? null}
+          onConsentStale={p.onConsentStale}
           prepCopy={prepCopy}
           letterBase={`${p.cvBase}/letter`}
           flagState={letterFlags}

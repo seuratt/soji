@@ -34,7 +34,7 @@ import type { DocScore } from "@/lib/app/cv-score";
 import { useNavigate } from "@/components/app/v2/hooks/use-navigate";
 import { AiCostDialog, clearCvDrafts, draftKey, CreateCvSheet, CreatedReady, CreatingBanner, CvAiReview, CvStartChoices, type CreatePrefill, type CreateStep } from "./cv-ai-parts";
 import { AI_UI_COPY, costLine } from "@/lib/app/copy-ai-ui";
-import { redactedLine } from "@/lib/app/copy-jobprep";
+import { jobPrepCopyFor, redactedLine } from "@/lib/app/copy-jobprep";
 const uiLocaleOf = (ui: (typeof AI_UI_COPY)["en"]) => (ui === AI_UI_COPY.pt ? "pt" : ui === AI_UI_COPY.es ? "es" : "en");
 
 type C = (typeof CV_COPY)["en"];
@@ -236,14 +236,19 @@ export function CvList(props: CvListProps) {
       } else toast.error(r ? c.errors[r.error] : c.errors.invalid);
     });
 
+  // R4-M1 · agreeing sends the version of the consent text the dialog showed (same server render as `c`); a refusal
+  // (the text changed meanwhile) reloads the page data so the dialog shows the new text.
   const askAi = (id: string, kind: "REVIEW" | "LANGUAGE", target?: string, consent = false) =>
     start(async () => {
-      const r = await requestCvAi(id, kind, target ?? null, { consent }).catch(() => null);
+      const r = await requestCvAi(id, kind, target ?? null, { consentVersion: consent ? (p.ai.consentVersion ?? null) : null }).catch(() => null);
       if (!r) return void toast.error(c.ai.errors.rate_limited);
       if (r.ok) {
         toast.success(c.ai.pending);
         router.refresh();
-      } else if (r.error === "consent") setConsentFor({ id, kind, target });
+      } else if (r.error === "consent") {
+        if (consent) router.refresh();
+        setConsentFor({ id, kind, target });
+      }
       else toast.error(c.ai.errors[r.error as CvAiActionError]);
     });
 
@@ -482,7 +487,9 @@ export function CvList(props: CvListProps) {
           cost={cost}
           usable={p.ai.enabled && p.ai.quotaLeft > 0 && !p.ai.paused}
           paused={!!p.ai.paused}
-          consented={p.ai.consented}
+          consented={!!p.ai.prepConsented}
+          consentVersion={p.ai.prepConsentVersion ?? null}
+          consentBody={jobPrepCopyFor(p.locale, !!p.ai.codexConsent).dialog.consent}
           step={createStep}
           onStep={setCreateStep}
           accountKey={props.accountKey}
@@ -528,6 +535,7 @@ export function CvList(props: CvListProps) {
         t={t}
         canEdit={p.canEdit}
         consented={p.ai.consented}
+        consentVersion={p.ai.consentVersion ?? null}
         ui={ui}
         cost={cost}
         usable={usable}
@@ -978,6 +986,7 @@ function ChangesSheet({
   t,
   canEdit,
   consented,
+  consentVersion,
   ui,
   cost,
   usable,
@@ -991,6 +1000,7 @@ function ChangesSheet({
   t: V;
   canEdit: boolean;
   consented: boolean;
+  consentVersion: string | null;
   ui: (typeof AI_UI_COPY)["en"];
   cost: string;
   usable: boolean;
@@ -1010,7 +1020,7 @@ function ChangesSheet({
         <SheetBody>
           <div className="flex flex-col gap-6">
             {/* APP-558 (A6): per-change accept/decline + questions for real numbers (AI review / created CV). */}
-            {v && (v.review || (v.questions?.length ?? 0) > 0 || (v.flags?.length ?? 0) > 0) ? <CvAiReview key={v.id} v={v} ui={ui} c={c} cost={cost} usable={usable} paused={paused} canEdit={canEdit} consented={consented} onEdit={onEdit} /> : null}
+            {v && (v.review || (v.questions?.length ?? 0) > 0 || (v.flags?.length ?? 0) > 0) ? <CvAiReview key={v.id} v={v} ui={ui} c={c} cost={cost} usable={usable} paused={paused} canEdit={canEdit} consented={consented} consentVersion={consentVersion} onEdit={onEdit} /> : null}
             {v && !v.review && v.score !== null && v.parentScore !== null && (
               <p className="v2-label num">
                 {c.score.label}: {fill(c.score.delta, { from: v.parentScore, to: v.score })}

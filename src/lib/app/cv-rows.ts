@@ -58,6 +58,11 @@ export type AiState = {
   consented: boolean;
   /** Codex provider · the switch "ai_codex_consent" is on: the CV-AI consent dialog names Anthropic and OpenAI. */
   codexConsent?: boolean;
+  /** R4-M1 · the version of the CV-AI consent text this state shows (sent back when the person agrees). */
+  consentVersion?: string;
+  /** R4-L4 · "Criar o meu CV" stores the JOB-PREP consent: whether it is given and the version of the text shown. */
+  prepConsented?: boolean;
+  prepConsentVersion?: string;
   /** APP-558 (A5): "Criar o meu CV" in progress or failed (its own row only appears when it is ready). */
   creating?: { status: "QUEUED" | "CLAIMED" | "FAILED"; error: string | null } | null;
   /** APP-559: the monthly AI cap is reached (requests are refused; nothing is spent). */

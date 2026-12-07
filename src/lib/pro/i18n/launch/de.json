@@ -1,0 +1,39 @@
+{
+  "pill": "SOJI Pro ist geöffnet · 7 Tage kostenlos, ohne Karte",
+  "signup": "Konto anlegen",
+  "login": "Anmelden",
+  "assure": "7 Tage kostenlos, ohne Karte · Jederzeit kündbar",
+  "founders": "Sie haben einen Gründerplatz gesichert? Legen Sie Ihr Konto mit derselben E-Mail-Adresse an, dann bleibt der Preis Ihrer Gruppe Ihnen.",
+  "pricingTitleSerif": "Abonnieren, wenn es hilft.",
+  "pricingLead": "Legen Sie ein kostenloses Konto an und testen Sie alles aus Pro 7 Tage lang, ohne Karte. Danach kostet SOJI Pro {month} im Monat oder {year} im Jahr. Wer einen Gründerplatz gesichert hat, behält mit derselben E-Mail-Adresse den Preis seiner Gruppe.",
+  "badge": "7 Tage kostenlos",
+  "freeCta": "Kostenloses Konto anlegen",
+  "proCta": "7 Tage kostenlos starten",
+  "faqTitle": "Bevor Sie",
+  "faqTitleSerif": "ein Konto anlegen.",
+  "faqSignup": {
+    "q": "Kostet das Anlegen eines Kontos etwas?",
+    "a": "Nein. Das Konto ist kostenlos. Wann Sie möchten, starten Sie die 7 kostenlosen Pro-Tage, ohne Karte; danach wählen Sie monatlich oder jährlich oder bleiben im kostenlosen Plan."
+  },
+  "faqFounders": {
+    "q": "Ich habe einen Gründerplatz gesichert. Was nun?",
+    "a": "Legen Sie Ihr Konto mit der E-Mail-Adresse an, die Sie auf der Gründerliste verwendet haben. Der Preis Ihrer Gruppe gilt ab dem Abschluss des Abos und bleibt, solange das Abo aktiv ist. Mit einer anderen Adresse registriert? Verknüpfen Sie die Adresse der Liste auf der Seite Plan in der App."
+  },
+  "finalTitle": "Ihre nächste Bewerbung,",
+  "finalTitleSerif": "heute vorbereitet.",
+  "finalSub": "Legen Sie ein kostenloses Konto an und testen Sie SOJI Pro 7 Tage lang, ohne Karte.",
+  "home": {
+    "cta": "Kostenloses Konto anlegen",
+    "more": "SOJI Pro ansehen",
+    "note": "7 Tage kostenlos, ohne Karte"
+  },
+  "header": {
+    "signup": "Konto anlegen",
+    "login": "Anmelden"
+  },
+  "announce": {
+    "badge": "Neu",
+    "text": "SOJI Pro ist geöffnet: 7 Tage kostenlos, ohne Karte",
+    "cta": "Konto anlegen"
+  }
+}

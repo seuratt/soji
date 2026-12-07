@@ -42,12 +42,16 @@ function ToolsMenu({ label, items }: { label: string; items: { href: string; lab
   );
 }
 
+export type HeaderLaunch = { signup: string; login: string; signupHref: string; loginHref: string };
+
 /**
  * `techLabel` is set only while Tech & Startups is public. The Academy is not in the site menu (Pedro, 2026-11-25: it lives in
  * the App); CV Review sits in the Free tools dropdown.
  * Saved roles are a heart with a counter next to the language switcher (an account will be required at the App launch).
+ * `launch` is set only during the public launch of SOJI Pro (app_public_launch + App on): the Pro button becomes the App sign-up,
+ * with a "Sign in" link next to it. Without it the header is exactly as before.
  */
-export function SiteHeader({ techLabel, worldLabel }: { techLabel?: string; worldLabel?: string }) {
+export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: string; worldLabel?: string; launch?: HeaderLaunch }) {
   const t = useTranslations("nav");
   const ts = useTranslations("saved");
   const { saved } = useSavedJobs();
@@ -96,13 +100,26 @@ export function SiteHeader({ techLabel, worldLabel }: { techLabel?: string; worl
         <div className="hidden items-center gap-3 lg:flex">
           {savedLink()}
           <LanguageSwitcher variant="dark" />
-          <Link
-            href="/pro"
-            className="inline-flex items-center gap-1.5 rounded-full bg-accent-button px-4 py-2 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:opacity-90"
-          >
-            <span aria-hidden>✨</span>
-            {t("proButton")}
-          </Link>
+          {launch ? (
+            <>
+              <a href={launch.loginHref} className={linkCls}>{launch.login}</a>
+              <a
+                href={launch.signupHref}
+                className="inline-flex items-center gap-1.5 rounded-full bg-accent-button px-4 py-2 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:opacity-90"
+              >
+                <span aria-hidden>✨</span>
+                {launch.signup}
+              </a>
+            </>
+          ) : (
+            <Link
+              href="/pro"
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent-button px-4 py-2 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:opacity-90"
+            >
+              <span aria-hidden>✨</span>
+              {t("proButton")}
+            </Link>
+          )}
         </div>
 
         <button
@@ -170,14 +187,24 @@ export function SiteHeader({ techLabel, worldLabel }: { techLabel?: string; worl
             </Link>
             <div className="mt-2 flex items-center justify-between px-3">
               <LanguageSwitcher variant="dark" />
-              <Link
-                href="/pro"
-                onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-accent-button px-4 py-2 text-sm font-semibold text-white"
-              >
-                <span aria-hidden>✨</span>
-                {t("proButton")}
-              </Link>
+              {launch ? (
+                <span className="flex items-center gap-3">
+                  <a href={launch.loginHref} className="text-sm font-medium text-text-muted hover:text-text">{launch.login}</a>
+                  <a href={launch.signupHref} className="inline-flex items-center gap-1.5 rounded-full bg-accent-button px-4 py-2 text-sm font-semibold text-white">
+                    <span aria-hidden>✨</span>
+                    {launch.signup}
+                  </a>
+                </span>
+              ) : (
+                <Link
+                  href="/pro"
+                  onClick={() => setOpen(false)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-accent-button px-4 py-2 text-sm font-semibold text-white"
+                >
+                  <span aria-hidden>✨</span>
+                  {t("proButton")}
+                </Link>
+              )}
             </div>
           </Container>
         </div>

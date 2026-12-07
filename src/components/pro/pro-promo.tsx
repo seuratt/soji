@@ -4,6 +4,8 @@ import { Container } from "@/components/container";
 import { Link } from "@/i18n/navigation";
 import { fill, proCopy } from "@/lib/pro/copy";
 import { waitlistState } from "@/lib/pro/waitlist";
+import { readPublicLaunch } from "@/lib/app/settings";
+import { appLinks, launchCopy } from "@/lib/pro/launch";
 
 /**
  * SOJI Pro promotion outside /pro (spec ESPECIFICACAO_SOJI_PRO_PROMO_2026-11-12 §4): a band on the home page and one card per
@@ -34,7 +36,9 @@ async function seatsLine(locale: string) {
 
 export async function ProHomeBand({ locale }: { locale: string }) {
   const c = proCopy(locale);
-  const seats = await seatsLine(locale);
+  // Public launch (app_public_launch + App on): sign-up first, no founder seat counter (launch.ts).
+  const launch = (await readPublicLaunch()) ? launchCopy(locale).home : null;
+  const seats = launch ? null : await seatsLine(locale);
   return (
     <section className="relative overflow-hidden py-20 sm:py-24">
       <div aria-hidden className="pointer-events-none absolute top-1/2 right-0 h-[560px] w-[760px] max-w-[160vw] -translate-y-1/2 bg-[radial-gradient(closest-side,rgba(99,102,241,0.28),transparent_72%)]" />
@@ -55,11 +59,26 @@ export async function ProHomeBand({ locale }: { locale: string }) {
             ))}
           </ul>
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Link href="/pro?src=home" className="inline-flex h-11 items-center gap-2 rounded-full bg-accent-button px-5 text-sm font-semibold text-white hover:opacity-90">
-              {c.home.cta}
-              <ArrowRight className="size-4" aria-hidden />
-            </Link>
-            {seats && <span className="text-[13px] text-text-muted">{seats}</span>}
+            {launch ? (
+              <>
+                <a href={appLinks(locale, "home").signup} className="inline-flex h-11 items-center gap-2 rounded-full bg-accent-button px-5 text-sm font-semibold text-white hover:opacity-90">
+                  {launch.cta}
+                  <ArrowRight className="size-4" aria-hidden />
+                </a>
+                <Link href="/pro?src=home" className="text-sm font-semibold text-accent-strong underline-offset-4 hover:underline">
+                  {launch.more}
+                </Link>
+                <span className="text-[13px] text-text-muted">{launch.note}</span>
+              </>
+            ) : (
+              <>
+                <Link href="/pro?src=home" className="inline-flex h-11 items-center gap-2 rounded-full bg-accent-button px-5 text-sm font-semibold text-white hover:opacity-90">
+                  {c.home.cta}
+                  <ArrowRight className="size-4" aria-hidden />
+                </Link>
+                {seats && <span className="text-[13px] text-text-muted">{seats}</span>}
+              </>
+            )}
           </div>
         </div>
         <Link href="/pro?src=home" tabIndex={-1} aria-hidden className="block overflow-hidden rounded-xl border border-white/[0.14] bg-[#0b0b0f] shadow-[0_40px_120px_-30px_rgba(99,102,241,0.45)]">
@@ -75,7 +94,8 @@ export type ProCtaKind = "job" | "applied" | "blog" | "calculator" | "cv";
 export async function ProCta({ locale, kind }: { locale: string; kind: ProCtaKind }) {
   const c = proCopy(locale);
   const t = c.cta[kind];
-  const seats = await seatsLine(locale);
+  // Public launch: founder seats are no longer on offer, so the seat line goes (the card still leads to /pro).
+  const seats = (await readPublicLaunch()) ? null : await seatsLine(locale);
   return (
     <aside className="relative overflow-hidden rounded-2xl border border-accent/40 bg-[linear-gradient(135deg,rgba(99,102,241,0.14),rgba(99,102,241,0.03)_60%)] p-6">
       <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-accent-strong uppercase">

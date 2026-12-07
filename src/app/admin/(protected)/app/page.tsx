@@ -178,6 +178,16 @@ export default async function AdminAppPage({ searchParams }: { searchParams: Pro
             </label>
             <label className="flex items-center justify-between gap-4 text-sm">
               <span>
+                <b>Public launch on the site</b>
+                <span className="block text-muted-foreground">
+                  On: /pro drops the founder list (e-mail form, seat counter, founder groups) and shows &quot;Sign in&quot; and &quot;Create account&quot;; the home band, header and announcement bar advertise the App. Shows only while &quot;App enabled&quot; is also on (otherwise the waitlist stays). Sends no e-mail. Turn on at the opening, with the owner&apos;s decision.
+                </span>
+                {settings.publicLaunch && !settings.enabled && <span className="block font-medium text-amber-900 dark:text-amber-300">Saved as on, but not visible: App enabled is off.</span>}
+              </span>
+              <Switch name="publicLaunch" defaultChecked={settings.publicLaunch} />
+            </label>
+            <label className="flex items-center justify-between gap-4 text-sm">
+              <span>
                 <b>Sign-up open</b>
                 <span className="block text-muted-foreground">Off: new trials go to the waiting list.</span>
               </span>

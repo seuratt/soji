@@ -1,0 +1,39 @@
+{
+  "pill": "O SOJI Pro já abriu · 7 dias grátis, sem cartão",
+  "signup": "Criar conta",
+  "login": "Entrar",
+  "assure": "7 dias grátis, sem cartão · Cancelas quando quiseres",
+  "founders": "Guardaste um lugar de fundador? Cria a conta com o mesmo email e o preço do teu grupo continua a ser teu.",
+  "pricingTitleSerif": "Subscreve quando te fizer falta.",
+  "pricingLead": "Cria uma conta grátis e experimenta tudo o que o Pro tem durante 7 dias, sem cartão. Depois, o SOJI Pro custa {month} por mês ou {year} por ano. Quem guardou um lugar de fundador mantém o preço do grupo com o mesmo email.",
+  "badge": "7 dias grátis",
+  "freeCta": "Criar conta grátis",
+  "proCta": "Começar 7 dias grátis",
+  "faqTitle": "Antes de",
+  "faqTitleSerif": "criares conta.",
+  "faqSignup": {
+    "q": "Pago alguma coisa para criar conta?",
+    "a": "Não. A conta é grátis. Quando quiseres, começas os 7 dias grátis do Pro, sem cartão; depois escolhes mensal ou anual, ou ficas no plano grátis."
+  },
+  "faqFounders": {
+    "q": "Guardei um lugar de fundador. O que faço?",
+    "a": "Cria a conta com o email que usaste na lista de fundadores. O preço do teu grupo é aplicado quando subscreves e mantém-se enquanto a subscrição estiver ativa. Criaste a conta com outro email? Liga o email da lista na página Plano da App."
+  },
+  "finalTitle": "A tua próxima candidatura,",
+  "finalTitleSerif": "preparada hoje.",
+  "finalSub": "Cria uma conta grátis e experimenta o SOJI Pro durante 7 dias, sem cartão.",
+  "home": {
+    "cta": "Criar conta grátis",
+    "more": "Ver o SOJI Pro",
+    "note": "7 dias grátis, sem cartão"
+  },
+  "header": {
+    "signup": "Criar conta",
+    "login": "Entrar"
+  },
+  "announce": {
+    "badge": "Novo",
+    "text": "O SOJI Pro já abriu: 7 dias grátis, sem cartão",
+    "cta": "Criar conta"
+  }
+}

@@ -6,7 +6,8 @@ import { requireAppAdmin } from "@/lib/admin/app-access";
 import { founderRestoreReasons, afterAuditedWrite, recordAppAdminAudit } from "@/lib/admin/app-audit";
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
-import { setAppSetting, parseEuros, parseAiExecutor, parseSoftFlagsMode, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
+import { revalidatePublicSite } from "@/lib/revalidate";
+import { setAppSetting, parseEuros, parseAiExecutor, parseSoftFlagsMode, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, APP_PUBLIC_LAUNCH_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
 
 export async function saveAppSettings(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
@@ -25,7 +26,12 @@ export async function saveAppSettings(fd: FormData) {
     gamification_chest_reward: "gamificationChestReward",
     gamification_peers: "gamificationPeers",
     gamification_invites: "gamificationInvites",
+    [APP_PUBLIC_LAUNCH_KEY]: "publicLaunch",
   } satisfies Partial<Record<AppSettingKey, string>>;
+  // The public site is cached (ISR): when a switch that changes public pages moves, refresh them now instead of in 5 minutes.
+  const publicKeys = [APP_PUBLIC_LAUNCH_KEY, "app_enabled"] as const;
+  const before = await prisma.appSetting.findMany({ where: { key: { in: [...publicKeys] } } }).catch(() => []);
+  const publicChanged = publicKeys.some((k) => (before.find((r) => r.key === k)?.value === "true") !== (fd.get(switches[k]) === "on"));
   await prisma.$transaction(async (tx) => {
     for (const [key, field] of Object.entries(switches)) {
       await setAppSetting(key as keyof typeof switches, fd.get(field) === "on" ? "true" : "false", tx);
@@ -52,6 +58,7 @@ export async function saveAppSettings(fd: FormData) {
     await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "APP_SETTINGS_UPDATE" });
   });
   revalidatePath("/admin/app");
+  if (publicChanged) revalidatePublicSite();
 }
 
 const INTAKE_SWITCHES = {

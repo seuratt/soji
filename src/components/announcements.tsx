@@ -4,9 +4,10 @@ import { AnnouncementBar, type BarItem } from "./announcement-bar";
 import { ANNOUNCE_COPY } from "@/lib/academy/copy-sales";
 import { academyLocale, fill } from "@/lib/academy/locale";
 import { formatEur } from "@/lib/cv/pricing";
+import { launchCopy } from "@/lib/pro/launch";
 
 /** Server side of the announcement bar: turns live job facts into localised, linked messages. */
-export async function Announcements({ locale }: { locale: string }) {
+export async function Announcements({ locale, launch = false }: { locale: string; launch?: boolean }) {
   let data;
   try {
     data = await getAnnouncements(locale);
@@ -39,6 +40,12 @@ export async function Announcements({ locale }: { locale: string }) {
         return { id: "newsletter", kind: d.kind, text: t("newsletter"), cta: t("cMail"), badge: t("bMail"), href: null };
     }
   });
+
+  // Public launch of SOJI Pro: the App sign-up goes first (the layout reads the switch once for the header and this bar).
+  if (launch) {
+    const a = launchCopy(locale).announce;
+    items.unshift({ id: "app", kind: "app", text: a.text, cta: a.cta, badge: a.badge, href: "/app/register?src=announce" });
+  }
 
   return <AnnouncementBar items={items} />;
 }

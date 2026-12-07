@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SEAT_CAP, parseAppSettings, type AppSettingKey } from "./settings";
+import { DEFAULT_SEAT_CAP, parseAppSettings, publicLaunchLive, type AppSettingKey } from "./settings";
 
 const from = (o: Partial<Record<AppSettingKey, string>>) => (k: AppSettingKey) => o[k];
 
 describe("parseAppSettings", () => {
   it("defaults to off, sign-up open, cap 50, CV AI off", () => {
-    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, appAdmissionsOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false, jobPrepEnabled: false, uiV2: "off", uiV2Preview: [], gamification: "off", gamificationPreview: [], gamificationChestReward: false, gamificationPeers: false, gamificationInvites: false, aiDailyAlertEur: 10, aiMonthlyCapEur: 100, aiExecutor: "worker", aiSoftFlagsMode: "soft" });
+    expect(parseAppSettings(from({}))).toEqual({ enabled: false, signupOpen: true, supportPilotIntakeOpen: true, appAdmissionsOpen: true, seatCap: DEFAULT_SEAT_CAP, cvAiEnabled: false, billingEnabled: false, earlyDays: 0, pulseEnabled: false, interviewEnabled: false, publicProfileEnabled: false, plusEnabled: false, packsEnabled: false, trialEmailsEnabled: false, jobPrepEnabled: false, uiV2: "off", uiV2Preview: [], gamification: "off", gamificationPreview: [], gamificationChestReward: false, gamificationPeers: false, gamificationInvites: false, aiDailyAlertEur: 10, aiMonthlyCapEur: 100, aiExecutor: "worker", aiSoftFlagsMode: "soft", publicLaunch: false });
   });
   it("early access is always off (owner 2026-11-13), whatever is stored", () => {
     expect(parseAppSettings(from({ pro_early_days: "0" })).earlyDays).toBe(0);
@@ -47,5 +47,17 @@ describe("parseAppSettings", () => {
     // I3: one executor; anything but "app" is the worker.
     expect(parseAppSettings(from({ ai_executor: "app" })).aiExecutor).toBe("app");
     expect(parseAppSettings(from({ ai_executor: "both" })).aiExecutor).toBe("worker");
+  });
+  it("public launch: off by default, only the exact value true turns it on", () => {
+    expect(parseAppSettings(from({ app_public_launch: "true" })).publicLaunch).toBe(true);
+    for (const v of ["on", "1", "TRUE", "false", ""]) expect(parseAppSettings(from({ app_public_launch: v })).publicLaunch).toBe(false);
+  });
+  it("public launch shows only while the App is reachable (app_enabled), and never couples the two switches", () => {
+    expect(publicLaunchLive(parseAppSettings(from({ app_public_launch: "true", app_enabled: "true" })))).toBe(true);
+    expect(publicLaunchLive(parseAppSettings(from({ app_public_launch: "true" })))).toBe(false);
+    expect(publicLaunchLive(parseAppSettings(from({ app_enabled: "true" })))).toBe(false);
+    // Turning the launch on does not turn the App on, and vice versa.
+    expect(parseAppSettings(from({ app_public_launch: "true" })).enabled).toBe(false);
+    expect(parseAppSettings(from({ app_enabled: "true" })).publicLaunch).toBe(false);
   });
 });

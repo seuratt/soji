@@ -7,8 +7,9 @@ const rows: Row[] = [];
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     proWaitlist: {
-      findMany: vi.fn(async ({ where }: { where: { OR: { accountId?: string; email?: string }[] } }) =>
-        rows.filter((r) => r.confirmedAt && where.OR.some((o) => (o.accountId && r.accountId === o.accountId) || (o.email && r.email === o.email))),
+      // Every field of an OR clause must match (`{ accountId: null, email }` only matches rows not linked to any account).
+      findMany: vi.fn(async ({ where }: { where: { OR: Partial<Row>[] } }) =>
+        rows.filter((r) => r.confirmedAt && where.OR.some((o) => Object.entries(o).every(([k, v]) => r[k as keyof Row] === v))),
       ),
       count: vi.fn(async () => rows.filter((r) => r.confirmedAt && r.wave === null).length),
       findFirst: vi.fn(async () => [...rows].filter((r) => r.wave !== null).sort((a, b) => b.wave! - a.wave! || b.seat! - a.seat!)[0] ?? null),
@@ -60,6 +61,37 @@ describe("groupPriceFor", () => {
   it("a row linked to the account wins over the e-mail match", async () => {
     rows.push(seat(60, { email: acc.email }), seat(3, { email: "other@example.test", accountId: acc.id }));
     expect(await groupPriceFor(acc, at(-DAY), true)).toMatchObject({ wave: 1, price: { month: 1900 } });
+  });
+});
+
+/**
+ * Public launch (launch plan §5.7, Pedro 2026-12-07): with the waitlist gone from /pro, founders create their App account with
+ * the e-mail they saved the seat with. The seat is matched by that e-mail at checkout (no step in between), so the account pays
+ * its group's price.
+ */
+describe("founder signs up in the App with the founder-list e-mail", () => {
+  const fresh = { id: "new-acc", plan: "FREE", trialEndsAt: null, founderWindowEndsAt: null };
+  it("group 1 and group 2 seats keep 19 € / 24 € for a new account with the same e-mail", async () => {
+    rows.push(seat(7, { email: "g1@example.test" }), seat(57, { email: "g2@example.test" }));
+    expect(await groupPriceFor({ ...fresh, email: "g1@example.test" }, at(5 * DAY), true)).toMatchObject({ wave: 1, reservationId: "r7", forfeited: false, price: { month: 1900, year: 19000 } });
+    expect(await groupPriceFor({ ...fresh, id: "acc-2", email: "g2@example.test" }, at(5 * DAY), true)).toMatchObject({ wave: 2, reservationId: "r57", price: { month: 2400, year: 24000 } });
+  });
+  it("matches whatever the case or spaces of the e-mail typed at sign-up (the list stores it lower-case)", async () => {
+    rows.push(seat(3, { email: "ana.silva@example.test" }));
+    expect(await groupPriceFor({ ...fresh, email: "  Ana.Silva@Example.TEST " }, at(5 * DAY), true)).toMatchObject({ wave: 1, price: { month: 1900 } });
+  });
+  it("a sign-up that never confirmed the list e-mail is not a founder (normal price)", async () => {
+    rows.push(seat(4, { email: "pending@example.test", confirmedAt: null, wave: null, seat: null }));
+    expect(await groupPriceFor({ ...fresh, email: "pending@example.test" }, at(5 * DAY), true)).toMatchObject({ wave: null, price: { month: 2900 } });
+  });
+  it("a seat already linked to another account is not taken by a new account with that e-mail", async () => {
+    rows.push(seat(5, { email: "shared@example.test", accountId: "first-account" }));
+    expect(await groupPriceFor({ ...fresh, email: "shared@example.test" }, at(5 * DAY), true)).toMatchObject({ wave: null, price: { month: 2900 } });
+    expect(await groupPriceFor({ ...fresh, id: "first-account", email: "other@example.test" }, at(5 * DAY), true)).toMatchObject({ wave: 1, price: { month: 1900 } });
+  });
+  it("a different e-mail is not matched (the founder links the list e-mail on the Plan page instead)", async () => {
+    rows.push(seat(6, { email: "list@example.test" }));
+    expect(await groupPriceFor({ ...fresh, email: "app@example.test" }, at(5 * DAY), true)).toMatchObject({ wave: null, price: { month: 2900 } });
   });
 });
 

@@ -1,0 +1,39 @@
+{
+  "pill": "SOJI Pro is open · 7 free days, no card",
+  "signup": "Create an account",
+  "login": "Sign in",
+  "assure": "7 free days, no card · Cancel anytime",
+  "founders": "Saved a founder seat? Create your account with the same e-mail and your group's price stays yours.",
+  "pricingTitleSerif": "Subscribe when it helps.",
+  "pricingLead": "Create a free account and try everything in Pro for 7 days, no card. After that SOJI Pro costs {month} a month or {year} a year. Founders who saved a seat keep their group's price with the same e-mail.",
+  "badge": "7 free days",
+  "freeCta": "Create a free account",
+  "proCta": "Start 7 free days",
+  "faqTitle": "Before you",
+  "faqTitleSerif": "create an account.",
+  "faqSignup": {
+    "q": "Do I pay anything to create an account?",
+    "a": "No. The account is free. Whenever you want, start the 7 free days of Pro, with no card; then choose monthly or yearly, or stay on the free plan."
+  },
+  "faqFounders": {
+    "q": "I saved a founder seat. What do I do?",
+    "a": "Create your account with the e-mail you used on the founder list. Your group's price is applied when you subscribe and stays while your subscription is active. Signed up with another e-mail? Link the list e-mail on the Plan page in the App."
+  },
+  "finalTitle": "Your next application,",
+  "finalTitleSerif": "prepared today.",
+  "finalSub": "Create a free account and try SOJI Pro for 7 days, no card.",
+  "home": {
+    "cta": "Create a free account",
+    "more": "See SOJI Pro",
+    "note": "7 free days, no card"
+  },
+  "header": {
+    "signup": "Create account",
+    "login": "Sign in"
+  },
+  "announce": {
+    "badge": "New",
+    "text": "SOJI Pro is open: 7 free days, no card",
+    "cta": "Create account"
+  }
+}

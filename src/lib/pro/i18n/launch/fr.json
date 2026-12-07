@@ -1,0 +1,39 @@
+{
+  "pill": "SOJI Pro est ouvert · 7 jours gratuits, sans carte",
+  "signup": "Créer un compte",
+  "login": "Se connecter",
+  "assure": "7 jours gratuits, sans carte · Résiliable à tout moment",
+  "founders": "Vous avez réservé une place de fondateur ? Créez votre compte avec la même adresse e-mail et le prix de votre groupe reste le vôtre.",
+  "pricingTitleSerif": "Abonnez-vous quand cela vous sert.",
+  "pricingLead": "Créez un compte gratuit et essayez tout ce que propose Pro pendant 7 jours, sans carte. Ensuite, SOJI Pro coûte {month} par mois ou {year} par an. Les fondateurs qui ont réservé une place gardent le prix de leur groupe avec la même adresse e-mail.",
+  "badge": "7 jours gratuits",
+  "freeCta": "Créer un compte gratuit",
+  "proCta": "Commencer les 7 jours gratuits",
+  "faqTitle": "Avant de",
+  "faqTitleSerif": "créer votre compte.",
+  "faqSignup": {
+    "q": "Dois-je payer pour créer un compte ?",
+    "a": "Non. Le compte est gratuit. Quand vous le souhaitez, lancez les 7 jours gratuits de Pro, sans carte ; choisissez ensuite le mensuel ou l'annuel, ou restez sur l'offre gratuite."
+  },
+  "faqFounders": {
+    "q": "J'ai réservé une place de fondateur. Que dois-je faire ?",
+    "a": "Créez votre compte avec l'adresse e-mail utilisée sur la liste des fondateurs. Le prix de votre groupe s'applique lorsque vous vous abonnez et reste valable tant que l'abonnement est actif. Inscrit avec une autre adresse ? Associez l'adresse de la liste sur la page Plan de l'App."
+  },
+  "finalTitle": "Votre prochaine candidature,",
+  "finalTitleSerif": "préparée aujourd'hui.",
+  "finalSub": "Créez un compte gratuit et essayez SOJI Pro pendant 7 jours, sans carte.",
+  "home": {
+    "cta": "Créer un compte gratuit",
+    "more": "Découvrir SOJI Pro",
+    "note": "7 jours gratuits, sans carte"
+  },
+  "header": {
+    "signup": "Créer un compte",
+    "login": "Se connecter"
+  },
+  "announce": {
+    "badge": "Nouveau",
+    "text": "SOJI Pro est ouvert : 7 jours gratuits, sans carte",
+    "cta": "Créer un compte"
+  }
+}

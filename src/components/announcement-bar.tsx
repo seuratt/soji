@@ -8,7 +8,7 @@ import { track } from "@/lib/track";
 
 export type BarItem = {
   id: string;
-  kind: "fresh" | "latest" | "top" | "index" | "verified" | "newsletter" | "cv" | "academy";
+  kind: "fresh" | "latest" | "top" | "index" | "verified" | "newsletter" | "cv" | "academy" | "app";
   text: string;
   cta: string;
   badge: string;

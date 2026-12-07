@@ -19,7 +19,7 @@ import { resolveAccount } from "./supabase-auth";
 import { getCv, putCv } from "./cv-storage";
 import { drainDataCleanup } from "./data-cleanup";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { confirmToken } from "@/lib/pro/waitlist";
+import { confirmToken, groupPriceFor } from "@/lib/pro/waitlist";
 import { hashToken, newSecret } from "@/lib/academy/crypto";
 
 const mocks = vi.hoisted(() => ({ event: vi.fn(), subscription: vi.fn() }));
@@ -241,6 +241,28 @@ describe.skipIf(process.env.SOJI_LOCAL_POSTGRES_TEST !== "1")("app database swit
       expect(results.every((r) => r.state === "confirmed")).toBe(true);
       expect(results.flatMap((r) => r.state === "confirmed" && r.seat ? [r.seat] : []).sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     } finally {
+      await sdb().proWaitlist.deleteMany({ where: { email: { startsWith: prefix } } });
+    }
+  });
+
+  it("public launch: a founder who signs up with the list e-mail (any case) gets the group price, a stranger does not", async () => {
+    const prefix = randomUUID();
+    const email = `${prefix}-founder@example.test`;
+    const signUp = (address: string): User => ({
+      id: randomUUID(), email: address, email_confirmed_at: new Date().toISOString(),
+      app_metadata: {}, user_metadata: { name: "Founder fixture", locale: "pt" }, aud: "authenticated", created_at: new Date().toISOString(),
+    });
+    const founderUser = signUp(email.toUpperCase());
+    const strangerUser = signUp(`${prefix}-stranger@example.test`);
+    try {
+      await sdb().proWaitlist.create({ data: { email, locale: "pt", tokenHash: hashToken(newSecret()), tokenAt: new Date(), consentAt: new Date("2026-11-20T10:00:00Z"), confirmedAt: new Date("2026-11-20T10:05:00Z"), wave: 2, seat: 40 } });
+      const founder = await resolveAccount(founderUser, "pt", "app");
+      const stranger = await resolveAccount(strangerUser, "pt", "app");
+      expect(founder?.email.toLowerCase()).toBe(email);
+      expect(await groupPriceFor(founder!, new Date(), false)).toMatchObject({ wave: 2, forfeited: false, price: { month: 2400, year: 24000 } });
+      expect(await groupPriceFor(stranger!, new Date(), false)).toMatchObject({ wave: null, price: { month: 2900 } });
+    } finally {
+      await sdb().academyLearner.deleteMany({ where: { authUserId: { in: [founderUser.id, strangerUser.id] } } });
       await sdb().proWaitlist.deleteMany({ where: { email: { startsWith: prefix } } });
     }
   });

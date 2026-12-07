@@ -32,7 +32,7 @@ export function verifyClaimToken(queue: AiQueue, id: string, token: unknown): { 
 export const CLAIM_MAX_LIFE_MS = 6 * 30 * 60_000;
 export const USAGE_GRACE_MS = 30 * 60_000;
 
-export async function recordWorkerUsage(queue: AiQueue, id: string, calls: WorkerUsage[], opts: { claimToken?: unknown; kindHint?: string } = {}, now = new Date()): Promise<{ recorded: number; status: number }> {
+export async function recordWorkerUsage(queue: AiQueue, id: string, calls: WorkerUsage[], opts: { claimToken?: unknown; kindHint?: string } = {}, now = new Date()): Promise<{ recorded: number; status: number; breach?: boolean }> {
   if (!calls.length) return { recorded: 0, status: 200 };
   const row =
     queue === "JOB_PREP"
@@ -48,11 +48,18 @@ export async function recordWorkerUsage(queue: AiQueue, id: string, calls: Worke
   if (!leased && !inWindow) return { recorded: 0, status: 409 };
   // R2-i2 · Codex runs ("codex-*") are accepted only for items whose consent allows Codex now (switch on + the new text):
   // a record that says otherwise is refused (403 = the worker stops the item), never stored as if it were fine.
-  if (calls.some((c) => c.model.startsWith("codex-")) && !(await codexAllowed(queue, row.accountId, row.kind))) return { recorded: 0, status: 403 };
+  // R4-L1/worker QA 3 · the paid (non-Codex) calls of the same report are still stored, so the € cap never undercounts;
+  // only the Codex runs are refused, and the caller treats it as a consent breach (item FAILED, logged, 403).
+  let toStore = calls;
+  let breach = false;
+  if (calls.some((c) => c.model.startsWith("codex-")) && !(await codexAllowed(queue, row.accountId, row.kind))) {
+    breach = true;
+    toStore = calls.filter((c) => !c.model.startsWith("codex-"));
+  }
   // Round 9 · the verifier's calls are recorded as their own kind ("VERIFY"); every other kind comes from the row.
   const fromRow: AiUsageKind = opts.kindHint === "VERIFY" ? "VERIFY" : queue === "JOB_PREP" ? (prepKind(row.kind) === "FULL" ? "JOB_PREP" : (prepKind(row.kind) as AiUsageKind)) : (row.kind as AiUsageKind);
-  const r = await recordAiUsage({ kind: fromRow, queue, itemId: id.slice(0, 191), learnerId: row.accountId }, calls, now, claim ? String(opts.claimToken) : undefined);
-  return { recorded: r.recorded, status: 200 };
+  const r = toStore.length ? await recordAiUsage({ kind: fromRow, queue, itemId: id.slice(0, 191), learnerId: row.accountId }, toStore, now, claim ? String(opts.claimToken) : undefined) : { recorded: 0 };
+  return breach ? { recorded: r.recorded, status: 403, breach: true } : { recorded: r.recorded, status: 200 };
 }
 
 /** Whether this item's account may have its data sent to Codex: the switch "ai_codex_consent" and the item's own consent. */

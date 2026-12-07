@@ -166,6 +166,20 @@ export async function claimAlertDay(day: string): Promise<boolean> {
  * Stores the calls of one item and, when today's spend is at or above the alert threshold for the first time today,
  * e-mails the owner (transactional adapter; in local development it lands in .mail-outbox/). Never throws.
  */
+/**
+ * R4-L3 · whether a paid (non-Codex) provider call was recorded for this item since its current claim started. A "free"
+ * failure after such a call is refused (it counts like before): Claude money was spent on this attempt. No claim time
+ * (rows claimed before this column existed) → false, as before.
+ */
+export async function paidUsageSince(queue: AiQueue, itemId: string, claimedAt: Date | null | undefined): Promise<boolean> {
+  if (!claimedAt) return false;
+  // createdAt is the database clock, claimedAt the app's: 30 s of slack. A free return waits at least FREE_RETRY_BASE_MS
+  // (60 s) before the next claim, so the slack never reaches a previous free claim's calls.
+  const since = new Date(claimedAt.getTime() - 30_000);
+  const n = await appDb().aiUsage.count({ where: { queue, itemId: itemId.slice(0, 191), createdAt: { gte: since }, NOT: { model: { startsWith: "codex-" } } } });
+  return n > 0;
+}
+
 export async function recordAiUsage(item: { kind: AiUsageKind; queue: AiQueue; itemId: string; learnerId: string | null }, calls: WorkerUsage[], now = new Date(), keyBase?: string) {
   if (!calls.length) return { recorded: 0, alerted: false };
   try {

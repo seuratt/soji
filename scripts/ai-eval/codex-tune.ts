@@ -7,7 +7,8 @@
  * Owner rule (02/12): the Anthropic API is NEVER used for tests. This script imports no Anthropic client or key (the M6
  * guard in eval.test.ts walks every import of this folder), the Codex child gets an allow-listed environment with no
  * Claude key, and there is no fallback here: a Codex failure is written down as such. It refuses to run unless CODEX_BIN
- * answers `--version`.
+ * is set explicitly (exit 2, no default binary) and answers `--version`. CODEX_SOCKET is ignored: the harness always spawns
+ * the CLI itself, never through the production soji-codex runner.
  *
  *   CODEX_BIN=codex CODEX_MODEL=<model> npx tsx scripts/ai-eval/codex-tune.ts [--kinds JOB_PREP,MESSAGE,LETTER,REVIEW,LANGUAGE]
  *     [--limit 10] [--only cx-designer-pt] [--reask] [--out scripts/ai-eval/codex-out/<stamp>]
@@ -74,7 +75,13 @@ const arg = (name: string) => {
 };
 
 async function main() {
-  const cfg = loadCodexConfig(process.env);
+  // Worker QA 5 · the harness needs an explicit CODEX_BIN (no silent default) and always runs in-process: CODEX_SOCKET is
+  // ignored here (it is the production runner's door, never a tuning target).
+  if (!process.env.CODEX_BIN?.trim()) {
+    console.error("[codex-tune] set CODEX_BIN to the Codex CLI to use (e.g. CODEX_BIN=codex). No CV was sent.");
+    process.exit(2);
+  }
+  const cfg = { ...loadCodexConfig(process.env), socket: "" };
   const pre = await codexPreflight(cfg);
   if (!pre.ok) {
     console.error(`[codex-tune] start-up check failed (${pre.kind ?? "error"}${pre.detail ? `: ${pre.detail}` : ""}): install the Codex CLI, log in, or set CODEX_MODEL. No CV was sent.`);

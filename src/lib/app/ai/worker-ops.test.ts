@@ -18,10 +18,13 @@ vi.mock("@/lib/app/db", () => ({
       },
     },
     aiCvRequest: { findUnique: async () => null, updateMany: async () => ({ count: 0 }) },
+    academyLearner: { findUnique: async () => ({ jobPrepConsentAt: new Date(), jobPrepConsentVersion: "2026-11-30", cvAiConsentAt: null, cvAiConsentVersion: null }) },
   }),
 }));
+vi.mock("@/lib/app/settings", () => ({ codexConsentOn: async () => true }));
 const keys: (string | undefined)[] = [];
-vi.mock("./cost", () => ({ recordAiUsage: async (item: unknown, calls: unknown[], _now: Date, keyBase?: string) => (recorded.push(item), keys.push(keyBase), { recorded: calls.length, alerted: false }) }));
+const storedModels: string[] = [];
+vi.mock("./cost", () => ({ recordAiUsage: async (item: unknown, calls: { model: string }[], _now: Date, keyBase?: string) => (recorded.push(item), keys.push(keyBase), storedModels.push(...calls.map((c) => c.model)), { recorded: calls.length, alerted: false }) }));
 
 import { extendLease, issueClaimToken, recordWorkerUsage, verifyClaimToken } from "./worker-ops";
 
@@ -69,5 +72,20 @@ describe("worker bookkeeping (APP-556 round 2)", () => {
     expect((await recordWorkerUsage("JOB_PREP", "done", [call], { claimToken: issueClaimToken("JOB_PREP", "done", new Date(NOW.getTime() - 4 * 3_600_000)) }, NOW)).status).toBe(409);
     // Two claims of the same item have different tokens, so their call 0 never collide.
     expect(issueClaimToken("JOB_PREP", "x", NOW)).not.toBe(issueClaimToken("JOB_PREP", "x", new Date(NOW.getTime() + 1)));
+  });
+});
+
+describe("R4-L1 / worker QA 3 · Codex usage without Codex consent", () => {
+  beforeEach(() => {
+    storedModels.length = 0;
+    preps = [{ id: "held", accountId: "a", kind: null, status: "RUNNING", leaseUntil: new Date(NOW.getTime() + 60_000) }];
+  });
+  it("the paid calls of the report are stored, the Codex ones refused: 403 + breach (the € cap never undercounts)", async () => {
+    const codex = { ...call, model: "codex-gpt-5.5-codex", call: 1 };
+    // The account is on the 2026-11-30 text (Anthropic only): Codex is not allowed.
+    expect(await recordWorkerUsage("JOB_PREP", "held", [call, codex], undefined, NOW)).toEqual({ recorded: 1, status: 403, breach: true });
+    expect(storedModels).toEqual(["claude-opus-5-5"]);
+    expect(await recordWorkerUsage("JOB_PREP", "held", [codex], undefined, NOW)).toEqual({ recorded: 0, status: 403, breach: true });
+    expect(storedModels).toEqual(["claude-opus-5-5"]);
   });
 });

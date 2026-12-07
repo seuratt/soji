@@ -593,6 +593,9 @@ model AcademyLearner {
   cvAiConsentAt    DateTime?
   /// Codex provider · version of the CV AI consent text ("2026-12-08" names Anthropic and OpenAI); null = the older text (Claude only)
   cvAiConsentVersion String? @db.VarChar(16)
+  /// Codex provider (R4-M2) · the CV-AI consent just withdrawn, kept only for "Desfazer" (restore puts back exactly this, once)
+  cvAiConsentPrevAt      DateTime?
+  cvAiConsentPrevVersion String?   @db.VarChar(16)
   /// APP-552 · consent to send the CV text and the job ad to the AI provider for job preparations (once per account)
   jobPrepConsentAt      DateTime?
   /// APP-552 · version of the consent text accepted; a new version asks again
@@ -936,6 +939,8 @@ model AiCvRequest {
   freeRetries     Int       @default(0)
   /// Codex provider (R2-m1) · after a free return, not claimed again before this (grows per free retry)
   retryAfter      DateTime?
+  /// Codex provider (R4-L2) · claimed by a provider-aware worker: only then a lost lease is a free retry
+  providerAware   Boolean   @default(false)
   claimedAt       DateTime?
   leaseUntil      DateTime?
   resultVersionId String?
@@ -1007,6 +1012,10 @@ model JobPrep {
   freeRetries     Int       @default(0)
   /// Codex provider (R2-m1) · after a free return, not claimed again before this (grows per free retry)
   retryAfter      DateTime?
+  /// Codex provider (R4-L2) · claimed by a provider-aware worker: only then a lost lease is a free retry
+  providerAware   Boolean   @default(false)
+  /// Codex provider (R4-L3) · when the current claim started
+  claimedAt       DateTime?
   leaseUntil      DateTime?
   resultVersionId String?
   applicationId   String?

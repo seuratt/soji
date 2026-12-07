@@ -17,7 +17,7 @@
  * The entry point is codex-runner.ts (this file holds the testable part).
  */
 import { CODEX_MAX_TIMEOUT_MS, REQUIRED_CODEX_DISABLE } from "./codex-config";
-import { safeDisable, type CodexExecutor, type CodexJob, type CodexJobResult } from "./codex";
+import { safeDisable, toolNames, type CodexExecutor, type CodexJob, type CodexJobResult } from "./codex";
 
 export const MAX_JOB_BYTES = 4 * 1024 * 1024;
 const MAX_PROMPT_CHARS = 2_000_000;
@@ -95,15 +95,31 @@ export async function handleJob(raw: string, exec: CodexExecutor, signal?: Abort
     } catch (e) {
       return refused((e as Error).message.slice(0, 80));
     }
+    // F1 · before every run: the model must see NO tool with the final list and the run's settings (sandbox, model, effort).
+    if (job.op === "exec") {
+      const t = await exec({ op: "tools", model: job.model, effort: job.effort, disable: job.disable }, signal);
+      if (t.spawnError || t.code !== 0) return refused("tool check failed");
+      let tools: string[];
+      try {
+        tools = toolNames(JSON.parse(t.stdout));
+      } catch {
+        return refused("tool check unreadable");
+      }
+      if (tools.length) return refused(`tools visible: ${tools.slice(0, 6).join(",")}`.slice(0, 80));
+    }
   }
   return exec(job, signal);
 }
 
+/** F5 · the job line must arrive within this time, or the connection is dropped. */
+export const JOB_READ_TIMEOUT_MS = 10_000;
+
 /**
- * Reads the job line from the connection (stdin). Resolves at the first "\n" (or at EOF for an old client that half-closes
- * without one). The returned signal aborts when the connection ends or closes AFTER the job line: the worker hung up.
+ * Reads the job line from the connection (stdin). Resolves at the first "\n". F4 · a job that does not end in "\n" (EOF
+ * first, or too large) is delivered as "" and refused by parseJob. F5 · nothing within JOB_READ_TIMEOUT_MS → "" too. The
+ * returned signal aborts when the connection ends or closes AFTER the job line: the worker hung up.
  */
-export function readJobLine(input: NodeJS.ReadableStream): Promise<{ raw: string; hangup: AbortSignal }> {
+export function readJobLine(input: NodeJS.ReadableStream, timeoutMs = JOB_READ_TIMEOUT_MS): Promise<{ raw: string; hangup: AbortSignal }> {
   const ac = new AbortController();
   return new Promise((resolve) => {
     let buf = "";
@@ -111,22 +127,24 @@ export function readJobLine(input: NodeJS.ReadableStream): Promise<{ raw: string
     const deliver = (raw: string) => {
       if (got) return;
       got = true;
+      clearTimeout(timer);
       resolve({ raw, hangup: ac.signal });
     };
+    const timer = setTimeout(() => {
+      deliver("");
+      ac.abort();
+    }, timeoutMs);
     input.setEncoding("utf8");
     input.on("data", (chunk: string) => {
       if (got) return; // nothing is expected after the job line
       buf += chunk;
       const nl = buf.indexOf("\n");
       if (nl >= 0) deliver(buf.slice(0, nl));
-      else if (buf.length > MAX_JOB_BYTES) deliver(buf); // parseJob refuses it as too large
+      else if (buf.length > MAX_JOB_BYTES) deliver(""); // too large: refused
     });
-    let eofJob = false;
     const gone = () => {
-      if (!got) {
-        eofJob = true; // no newline: EOF ends the job (an old half-closing client: nothing to watch)
-        deliver(buf);
-      } else if (!eofJob) ac.abort();
+      if (!got) deliver(""); // EOF before a full line: refused (F4)
+      ac.abort();
     };
     input.on("end", gone);
     input.on("close", gone);

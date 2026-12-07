@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useShownConsent } from "@/components/app/v2/hooks/use-shown-consent";
 import { useRouter } from "next/navigation";
 import { FilePlus2, Loader2, Pencil, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/app/v2/ui/button";
@@ -109,6 +110,8 @@ export function CreateCvSheet({
   cost,
   usable,
   paused,
+  consentVersion,
+  consentBody,
   step: stepProp,
   onStep,
   accountKey,
@@ -122,6 +125,9 @@ export function CreateCvSheet({
   usable: boolean;
   paused: boolean;
   consented?: boolean;
+  /** R4-M1/L4 · the JOB-PREP consent text (what the server stores for "Criar o meu CV") and its version. */
+  consentVersion?: string | null;
+  consentBody?: string;
   step?: CreateStep;
   onStep?: (s: CreateStep) => void;
   /** The account the draft belongs to (QA I4). */
@@ -139,7 +145,7 @@ export function CreateCvSheet({
   // QA I4: saved only after the person edits something (never the profile prefill on open); the line says when it is.
   const [dirty, setDirty] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
-  const [consent, setConsent] = React.useState(false);
+  const shownConsent = useShownConsent(consentVersion);
   const [askConsent, setAskConsent] = React.useState(false);
   const [pending, start] = React.useTransition();
   const titleRef = React.useRef<HTMLHeadingElement>(null);
@@ -183,13 +189,19 @@ export function CreateCvSheet({
   const setEdu = (i: number, patch: Partial<Edu>) => set("edus", draft.edus.map((e, j) => (j === i ? { ...e, ...patch } : e)));
   const submit = (withConsent = false) =>
     start(async () => {
-      const r = await createCvWithAi(draftAnswers(draft, ui), { consent: withConsent || consent }).catch(() => null);
+      // R4-M1 · the version of the text the dialog showed (or the one ticked before), never a bare true.
+      const r = await createCvWithAi(draftAnswers(draft, ui), { consentVersion: withConsent ? (consentVersion ?? null) : shownConsent.version }).catch(() => null);
       if (r?.ok) {
         writeDraft(key, null);
         toast.success(k.queued);
         onOpenChange(false);
         router.refresh();
-      } else if (r && !r.ok && r.error === "consent") setAskConsent(true);
+      } else if (r && !r.ok && r.error === "consent") {
+        // The text changed since it was shown: fresh page data (new text and version), then ask again.
+        if (withConsent) router.refresh();
+        shownConsent.set(false);
+        setAskConsent(true);
+      }
       else toast.error(r && !r.ok ? (c.ai.errors[r.error as CvAiActionError] ?? c.errors.invalid) : c.ai.errors.rate_limited);
     });
   const stepName = k.steps[step];
@@ -326,13 +338,13 @@ export function CreateCvSheet({
                 {askConsent ? (
                   <AiCostConfirm
                     title={c.ai.consent.title}
-                    body={c.ai.consent.body}
+                    body={consentBody ?? c.ai.consent.body}
                     cost={cost}
                     confirmLabel={c.ai.consent.ok}
                     cancelLabel={ui.confirm.cancel}
                     loading={pending}
                     onConfirm={() => {
-                      setConsent(true);
+                      shownConsent.set(true);
                       setAskConsent(false);
                       submit(true);
                     }}
@@ -377,7 +389,7 @@ export function CreateCvSheet({
  * APP-558 (A6) · inside "O que a IA mudou": the change list with accept/decline per field (the original never changes),
  * then 3–5 questions for real numbers; the answers can make a new improved version (1 preparation, said first).
  */
-export function CvAiReview({ v, ui, c, cost, usable, paused, canEdit, consented, onEdit }: { v: VersionRow; ui: UI; c: C; cost: string; usable: boolean; paused: boolean; canEdit: boolean; consented: boolean; onEdit?: () => void }) {
+export function CvAiReview({ v, ui, c, cost, usable, paused, canEdit, consented, consentVersion = null, onEdit }: { v: VersionRow; ui: UI; c: C; cost: string; usable: boolean; paused: boolean; canEdit: boolean; consented: boolean; consentVersion?: string | null; onEdit?: () => void }) {
   // APP-558 · names to confirm in what the AI wrote (CREATE): confirmed one by one, or fixed in the editor.
   const flagState = useFlags("cv", v.id, v.flags, ui.flags.error);
   const router = useRouter();
@@ -387,16 +399,22 @@ export function CvAiReview({ v, ui, c, cost, usable, paused, canEdit, consented,
   const [answers, setAnswers] = React.useState<Record<string, string>>({});
   const filled = questions.filter((q) => answers[q.id]?.trim()).map((q) => ({ question: q.bullet ? `${q.question} («${q.bullet}»)` : q.question, answer: answers[q.id]!.trim() }));
   const [asking, setAsking] = React.useState(false);
-  const [consent, setConsent] = React.useState(false);
+  // R4-M1 · tied to the version of the text shown; the server stores it only if that version is still current.
+  const shownConsent = useShownConsent(consentVersion);
+  const consent = shownConsent.checked;
+  const setConsent = shownConsent.set;
   const [pending, start] = React.useTransition();
   // QA I2: consent is only what the person ticks here (never sent for them).
   const regen = () =>
     start(async () => {
-      const r = await requestCvAi(v.id, "REVIEW", null, { answers: filled, consent: consented || consent }).catch(() => null);
+      const r = await requestCvAi(v.id, "REVIEW", null, { answers: filled, consentVersion: shownConsent.version }).catch(() => null);
       if (r?.ok) {
         setAsking(false);
         toast.success(ui.states.queued);
         router.refresh();
+      } else if (r && !r.ok && r.error === "consent") {
+        router.refresh();
+        toast.error(c.ai.errors.consent);
       } else toast.error(r && !r.ok ? (c.ai.errors[r.error] ?? ui.changes.error) : ui.changes.error);
     });
   return (

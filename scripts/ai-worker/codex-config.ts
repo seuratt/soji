@@ -28,6 +28,8 @@ export type CodexConfig = {
   socket: string;
   /** One tiny real Codex run at start-up, so a model the account cannot use yet (HTTP 400) is reported before any item. */
   probe: boolean;
+  /** Worker QA 2 · consecutive Codex error/timeout results (different items) before the probe decides on a pause (CODEX_BREAKER). */
+  breakerAfter: number;
 };
 
 /** Must be known to the installed CLI and are always turned off: without them the agent could run commands. */
@@ -55,5 +57,6 @@ export function loadCodexConfig(env: Env = process.env): CodexConfig {
     reasoningEffort: ["minimal", "low", "medium", "high", "xhigh"].includes(effort) ? effort : "",
     socket: env.CODEX_SOCKET?.trim() ?? "",
     probe: env.CODEX_PROBE !== "off",
+    breakerAfter: num(env.CODEX_BREAKER, 3, 1, 50),
   };
 }

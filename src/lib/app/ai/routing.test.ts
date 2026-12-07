@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { claimOpen, freeRetryAfter, itemProviders, LEGACY_OFFER, parseClaimOffer } from "./routing";
-import { consentDecision, consentProviders, CV_AI_CONSENT_V2, cvAiConsentData, cvAiConsentProviders, cvRequestProviders, hasCvAiConsent, hasJobPrepConsent, JOB_PREP_CONSENT_V2, requestProviders } from "@/lib/app/job-prep/core";
+import { claimOpen, freeRetryAfter, itemProviders, leaseExpiry, LEGACY_OFFER, MAX_FREE_RETRIES, parseClaimOffer } from "./routing";
+import { consentDecision, consentProviders, CV_AI_CONSENT_LEGACY, CV_AI_CONSENT_V2, currentCvAiConsentVersion, cvConsentShownIsCurrent, cvAiConsentData, cvAiConsentProviders, cvRequestProviders, hasCvAiConsent, hasJobPrepConsent, JOB_PREP_CONSENT_V2, requestProviders } from "@/lib/app/job-prep/core";
 
 /** Codex provider (Pedro, 2026-12-08) · consent versions, the claim offer, the € cap, without a database. */
 const at = new Date("2026-12-01T10:00:00Z");
@@ -19,9 +19,10 @@ describe("consent versions (switch ai_codex_consent ON)", () => {
   it("an account on the old text must agree again at its next preparation (shown the new text); the stored row is not rewritten", () => {
     const stored = { ...OLD };
     expect(hasJobPrepConsent(stored, true)).toBe(false);
-    expect(consentDecision(stored, false, true)).toBe("refuse");
-    expect(consentDecision(stored, true, true)).toBe("store");
-    expect(consentDecision(NEW, false, true)).toBe("ok");
+    expect(consentDecision(stored, null, true)).toBe("refuse");
+    expect(consentDecision(stored, JOB_PREP_CONSENT_V2, true)).toBe("store");
+    expect(consentDecision(stored, true, true)).toBe("refuse"); // R4-M1 · a bare true never stores
+    expect(consentDecision(NEW, null, true)).toBe("ok");
     expect(stored).toEqual(OLD);
   });
 });
@@ -33,7 +34,7 @@ describe("consent versions (switch ai_codex_consent OFF = production)", () => {
     expect(consentProviders(null, false)).toEqual([]);
     expect(hasJobPrepConsent(OLD, false)).toBe(true);
     expect(hasJobPrepConsent(NEW, false)).toBe(true);
-    expect(consentDecision(OLD, false, false)).toBe("ok");
+    expect(consentDecision(OLD, null, false)).toBe("ok");
     // A Codex worker gets nothing to run on Codex: the items only allow the Claude API.
     expect(itemProviders(consentProviders(NEW, false), { providers: ["codex"], holdCodex: false }, false)).toEqual([]);
     expect(requestProviders(NEW, false)).toEqual(["anthropic"]);
@@ -58,8 +59,10 @@ describe("claim offer and per-item providers", () => {
   it("a worker that says nothing is the Claude-only worker from before", () => {
     expect(parseClaimOffer({ limit: 1 })).toEqual(LEGACY_OFFER);
     expect(parseClaimOffer(null)).toEqual(LEGACY_OFFER);
-    expect(parseClaimOffer({ providers: ["codex", "openai", "anthropic", 3], holdCodex: true })).toEqual({ providers: ["codex", "anthropic"], holdCodex: true });
-    expect(parseClaimOffer({ providers: [] })).toEqual({ providers: [], holdCodex: false });
+    // R4-L2 · a claim that sends providers is provider-aware; one that does not is the old worker (aware: false).
+    expect(parseClaimOffer({ providers: ["codex", "openai", "anthropic", 3], holdCodex: true })).toEqual({ providers: ["codex", "anthropic"], holdCodex: true, aware: true });
+    expect(parseClaimOffer({ providers: [] })).toEqual({ providers: [], holdCodex: false, aware: true });
+    expect(LEGACY_OFFER.aware).toBe(false);
   });
   it("old consent → the Claude API only, even from a Codex worker; new consent → Codex first", () => {
     const both = { providers: ["codex", "anthropic"] as const, holdCodex: false };
@@ -159,7 +162,7 @@ describe("CV AI consent (Pedro decision 1)", () => {
     // An old CV-AI consent sees the new text next time (not consented for a new request); the new one is.
     expect(hasCvAiConsent(CV_OLD, true)).toBe(false);
     expect(hasCvAiConsent(CV_NEW, true)).toBe(true);
-    expect(cvAiConsentData(true, at)).toEqual({ cvAiConsentAt: at, cvAiConsentVersion: CV_AI_CONSENT_V2 });
+    expect(cvAiConsentData(true, at)).toEqual({ cvAiConsentAt: at, cvAiConsentVersion: CV_AI_CONSENT_V2, cvAiConsentPrevAt: null, cvAiConsentPrevVersion: null });
   });
   it("switch off: exactly production: any stored date counts, nothing goes to Codex, no version stored", () => {
     for (const k of ["REVIEW", "LANGUAGE"]) {
@@ -169,12 +172,39 @@ describe("CV AI consent (Pedro decision 1)", () => {
     expect(hasCvAiConsent(CV_OLD, false)).toBe(true);
     expect(hasCvAiConsent(CV_NEW, false)).toBe(true);
     expect(hasCvAiConsent({ cvAiConsentAt: null }, false)).toBe(false);
-    expect(cvAiConsentData(false, at)).toEqual({ cvAiConsentAt: at });
+    expect(cvAiConsentData(false, at)).toEqual({ cvAiConsentAt: at, cvAiConsentPrevAt: null, cvAiConsentPrevVersion: null });
   });
   it("CREATE follows the job-preparation consent in both states", () => {
     expect(cvAiConsentProviders("CREATE", { ...NEW, ...CV_OLD }, true)).toEqual(["codex", "anthropic"]);
     expect(cvAiConsentProviders("CREATE", { ...OLD, ...CV_NEW }, true)).toEqual(["anthropic"]);
     expect(cvAiConsentProviders("CREATE", { ...NEW, ...CV_NEW }, false)).toEqual(["anthropic"]);
     expect(cvAiConsentProviders("CREATE", null, true)).toEqual([]);
+  });
+});
+
+describe("R4 · consent shown, withdrawal, lease expiry", () => {
+  it("M1 · the CV-AI consent is stored only for the text the client showed (both switch states)", () => {
+    expect(currentCvAiConsentVersion(false)).toBe(CV_AI_CONSENT_LEGACY);
+    expect(currentCvAiConsentVersion(true)).toBe(CV_AI_CONSENT_V2);
+    expect(cvConsentShownIsCurrent(CV_AI_CONSENT_LEGACY, false)).toBe(true);
+    expect(cvConsentShownIsCurrent(CV_AI_CONSENT_LEGACY, true)).toBe(false); // flipped on after render
+    expect(cvConsentShownIsCurrent(CV_AI_CONSENT_V2, false)).toBe(false); // flipped off after render
+    expect(cvConsentShownIsCurrent(true, false)).toBe(false);
+    expect(cvConsentShownIsCurrent(null, true)).toBe(false);
+  });
+  it("M2 · a withdrawn CV-AI consent stops queued reviews/translations; a legacy row with no consent is unchanged", () => {
+    const withdrawn = { jobPrepConsentAt: null, jobPrepConsentVersion: null, cvAiConsentAt: null, cvAiConsentVersion: null, cvAiConsentPrevAt: new Date() };
+    for (const on of [false, true]) {
+      expect(cvAiConsentProviders("REVIEW", withdrawn, on)).toEqual([]);
+      expect(cvAiConsentProviders("LANGUAGE", withdrawn, on)).toEqual([]);
+      expect(cvAiConsentProviders("REVIEW", { ...withdrawn, cvAiConsentPrevAt: null }, on)).toEqual(["anthropic"]);
+    }
+  });
+  it("L2 · a lost lease is free only on a provider-aware claim; an old worker's item behaves as in production", () => {
+    expect(leaseExpiry({ providerAware: true, freeRetries: 0, attempts: 2 }, 3)).toBe("free");
+    expect(leaseExpiry({ providerAware: true, freeRetries: MAX_FREE_RETRIES, attempts: 0 }, 3)).toBe("requeue");
+    expect(leaseExpiry({ providerAware: false, freeRetries: 0, attempts: 0 }, 3)).toBe("requeue");
+    expect(leaseExpiry({ providerAware: false, freeRetries: 0, attempts: 2 }, 3)).toBe("fail");
+    expect(leaseExpiry({ providerAware: null, freeRetries: null, attempts: 1 }, 3)).toBe("requeue");
   });
 });

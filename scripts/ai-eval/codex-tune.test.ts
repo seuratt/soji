@@ -31,4 +31,10 @@ describe("codex-tune harness (offline)", () => {
     expect(src).not.toMatch(/anthropicClient|from "\.\.\/ai-worker\/model"|from "\.\.\/ai-worker\/config"|from "\.\.\/ai-worker\/router"|^import Anthropic/m);
     expect(src).toMatch(/codex-config/);
   });
+
+  it("worker QA 5: exits 2 without an explicit CODEX_BIN and ignores CODEX_SOCKET", () => {
+    const src = readFileSync(path.join(__dirname, "codex-tune.ts"), "utf8");
+    expect(src).toMatch(/if \(!process\.env\.CODEX_BIN\?\.trim\(\)\) \{[^}]*process\.exit\(2\)/);
+    expect(src).toMatch(/loadCodexConfig\(process\.env\), socket: ""/);
+  });
 });

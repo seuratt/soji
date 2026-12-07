@@ -150,8 +150,12 @@ export function childEnv(dir: string, env: ChildEnv = process.env): ChildEnv {
 
 /** The arguments of one run. The prompt is read from stdin ("-"). */
 export function codexArgs(o: { dir: string; lastPath: string; schemaPath?: string; disable: string[]; model: string; effort: string }): string[] {
-  const a = ["exec", "--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "--sandbox", "read-only", "--color", "never", "-C", o.dir];
+  // --strict-config: an override the CLI does not know is an error, never silently ignored.
+  const a = ["exec", "--json", "--ephemeral", "--strict-config", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "--sandbox", "read-only", "--color", "never", "-C", o.dir];
   a.push("-c", 'approval_policy="never"', "-c", 'web_search="disabled"');
+  // F3 · the CLI's own SQLite state and log databases go to this run's private temp dir (deleted after the run), so nothing
+  // of the person's data can stay in CODEX_HOME (keys checked offline against 0.172.0 with --strict-config).
+  a.push("-c", `sqlite_home=${JSON.stringify(o.dir)}`, "-c", `log_dir=${JSON.stringify(o.dir)}`);
   for (const f of o.disable) a.push("--disable", f);
   if (o.model) a.push("-m", o.model);
   if (o.effort) a.push("-c", `model_reasoning_effort="${o.effort}"`);
@@ -162,8 +166,9 @@ export function codexArgs(o: { dir: string; lastPath: string; schemaPath?: strin
 
 /**
  * The tools the model would be given with these settings (offline: `codex debug prompt-input` makes no request). R2-m6 ·
- * the same settings as a run, as far as this subcommand takes them (it has no --sandbox or --ignore-user-config flag, so
- * the sandbox goes in as a config key; a user config.toml could only ADD tools here, which makes the check stricter).
+ * the same settings as a run, as far as this subcommand takes them (it has no --sandbox flag, so the sandbox goes in as a
+ * config key). F1 · it has no --ignore-user-config either: the executor runs it (and `features list`) with CODEX_HOME set
+ * to the run's empty temp dir, so no user config.toml is read, exactly like the run's --ignore-user-config.
  */
 export function toolsArgs(o: { disable: string[]; model: string; effort?: string }): string[] {
   const a = ["debug", "prompt-input", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", 'sandbox_mode="read-only"'];
@@ -197,9 +202,11 @@ export function directExecutor(d: { bin: string; runner?: CodexRunner; tmpRoot?:
     const dir = await mkdtemp(path.join(d.tmpRoot ?? tmpdir(), "soji-codex-"));
     try {
       const env = childEnv(dir, d.env);
-      if (job.op === "version") return { ...(await runner(d.bin, ["--version"], "", { cwd: dir, env, timeoutMs: CHECK_TIMEOUT_MS, signal })), answer: "" };
-      if (job.op === "features") return { ...(await runner(d.bin, ["features", "list"], "", { cwd: dir, env, timeoutMs: CHECK_TIMEOUT_MS, signal })), answer: "" };
-      if (job.op === "tools") return { ...(await runner(d.bin, toolsArgs(job), "", { cwd: dir, env, timeoutMs: CHECK_TIMEOUT_MS, signal })), answer: "" };
+      // F1 · the offline checks read no user config (as the run's --ignore-user-config): an empty CODEX_HOME of their own.
+      const checkEnv: ChildEnv = { ...env, CODEX_HOME: dir, HOME: dir };
+      if (job.op === "version") return { ...(await runner(d.bin, ["--version"], "", { cwd: dir, env: checkEnv, timeoutMs: CHECK_TIMEOUT_MS, signal })), answer: "" };
+      if (job.op === "features") return { ...(await runner(d.bin, ["features", "list"], "", { cwd: dir, env: checkEnv, timeoutMs: CHECK_TIMEOUT_MS, signal })), answer: "" };
+      if (job.op === "tools") return { ...(await runner(d.bin, toolsArgs(job), "", { cwd: dir, env: checkEnv, timeoutMs: CHECK_TIMEOUT_MS, signal })), answer: "" };
       const schemaPath = job.schema ? path.join(dir, "schema.json") : undefined;
       if (schemaPath) await writeFile(schemaPath, JSON.stringify(job.schema), { mode: 0o600 });
       const lastPath = path.join(dir, "answer.txt");
@@ -297,7 +304,11 @@ export function parseEvents(stdout: string): { lastText: string | null; usage: U
   return { lastText, usage, errors, failed };
 }
 
-const LIMIT = /usage limit|rate[ _-]?limit|too many requests|\b429\b|quota|limit (?:reached|exceeded)|hit your .{0,40}limit|out of credits/i;
+/**
+ * A usage/rate limit. Worker QA 1 · no bare "429" (token counts, telemetry) or bare "quota": the status must read as one,
+ * and the router confirms a limit with the no-PII probe before it pauses Codex or sends anything to the Claude API.
+ */
+const LIMIT = /usage limit|rate[ _-]?limit(?:ed| reached| exceeded)?\b|too many requests|(?:status|http|error)[: ]{1,3}429\b|\b429 too many|insufficient_quota|quota (?:exceeded|reached)|exceeded your .{0,30}quota|limit (?:reached|exceeded)|hit your .{0,40}limit|out of credits/i;
 const AUTH = /\b401\b|unauthori[sz]ed|not logged in|log ?in again|sign ?in again|please (?:log|sign) ?in|login required|codex login|auth(?:entication)? (?:failed|expired|required|error)|(?:access|refresh|id)?[ _-]?token (?:has )?(?:expired|is invalid|was revoked|invalid|revoked)|session (?:has )?expired/i;
 /**
  * The account cannot use the model (yet): GPT-6.1 Sol answers HTTP 400 on accounts the rollout has not reached. R2-M1 ·
@@ -400,8 +411,15 @@ export function codexClient(cfg: CodexConfig, deps: CodexDeps = {}): CodexProvid
         const ev = parseEvents(r.stdout);
         const text = r.answer.trim() ? r.answer : ev.lastText ?? "";
         const call: CallTokens = { model: label, inputTokens: Math.max(0, ev.usage.input - ev.usage.cached), outputTokens: ev.usage.output, cacheReadTokens: ev.usage.cached, cacheWriteTokens: 0 };
-        if (r.spawnError || r.timedOut || r.code !== 0 || !text.trim()) {
-          const kind = r.spawnError || r.timedOut || r.code !== 0 ? classifyFailure(r, ev.errors) : ev.errors.length || ev.failed ? classifyFailure(r, ev.errors) : "invalid";
+        const ranOk = !r.spawnError && !r.timedOut && r.code === 0;
+        if (ranOk && !text.trim() && !ev.errors.length && !ev.failed) {
+          // Worker QA 8 · an empty answer from a clean run gets Codex's own retry, like an invalid one.
+          calls.push({ ...call, outcome: "rejected" });
+          correction = { previous: "", errors: ["the answer was empty: reply with the JSON object"] };
+          continue;
+        }
+        if (!ranOk || !text.trim()) {
+          const kind = classifyFailure(r, ev.errors);
           // A binary that never started made no call; anything else reached (or may have reached) the service.
           if (kind !== "missing") calls.push({ ...call, outcome: kind === "invalid" ? "rejected" : "error" });
           throw new CodexFailure(kind, calls, kind === "invalid" ? text : undefined);
@@ -435,7 +453,7 @@ export function toolNames(json: unknown): string[] {
 }
 
 /** Enabled features that give the agent a capability (tools, browsing, apps, agents, code, hooks): all turned off. */
-const TOOL_LIKE = /tool|exec|browser|image_generation|view_image|search|plugin|^apps$|agent|mcp|automation|computer|shell|repl|code_mode|web|goal|skill|sleep|hook|memor|collab|request_permissions/;
+const TOOL_LIKE = /tool|exec|browser|image_generation|view_image|search|plugin|^apps$|agent|mcp|automation|computer|shell|repl|code_mode|web|goal|skill|sleep|hook|memor|collab|request_permissions|patch/;
 /** Safety or budget switches that only look tool-like: left as the CLI sets them. */
 const KEEP_ON = new Set(["untrusted_as_tool_output"]);
 
@@ -460,10 +478,13 @@ export function parseFeatures(stdout: string): { known: Set<string>; enabled: Se
  * and again by the soji-codex runner on every exec/tools job, so a worker that sends a short or empty list changes nothing.
  */
 export function safeDisable(requested: readonly string[], featuresStdout: string): string[] {
-  const { known, enabled } = parseFeatures(featuresStdout);
+  const { known } = parseFeatures(featuresStdout);
   const absent = REQUIRED_CODEX_DISABLE.filter((n) => !known.has(n));
   if (absent.length) throw new UnsafeCodexError(`this CLI does not know ${absent.join(",")}: command execution could not be turned off`);
-  const wanted = new Set([...requested, ...DEFAULT_CODEX_DISABLE, ...[...enabled].filter((n) => TOOL_LIKE.test(n) && !KEEP_ON.has(n))]);
+  // F2 · from the request only names that may be turned off: the default list or tool-like names, never a KEEP_ON switch.
+  const allowed = (n: string) => !KEEP_ON.has(n) && (DEFAULT_CODEX_DISABLE.includes(n) || TOOL_LIKE.test(n));
+  // F1 · every tool-like feature the CLI knows is turned off, whatever its current state (a default can change later).
+  const wanted = new Set([...requested.filter(allowed), ...DEFAULT_CODEX_DISABLE.filter((n) => !KEEP_ON.has(n)), ...[...known].filter((n) => TOOL_LIKE.test(n) && !KEEP_ON.has(n))]);
   return [...wanted].filter((n) => known.has(n)).sort();
 }
 export class UnsafeCodexError extends Error {}

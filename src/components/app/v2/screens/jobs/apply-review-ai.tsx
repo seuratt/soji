@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useShownConsent } from "@/components/app/v2/hooks/use-shown-consent";
 import { Copy, Download, Loader2, ScrollText, Sparkles } from "lucide-react";
 import { Button } from "@/components/app/v2/ui/button";
 import { Checkbox } from "@/components/app/v2/ui/checkbox";
@@ -140,6 +141,8 @@ export function PrepCvReview({
   paused,
   jobRef,
   consented,
+  consentVersion,
+  onConsentStale,
   prepCopy,
   onRegenerated,
   onReview,
@@ -152,6 +155,9 @@ export function PrepCvReview({
   paused: boolean;
   jobRef: string;
   consented: boolean;
+  /** R4-M1 · the version of the consent text shown (sent back when ticked); a refused one reloads the state. */
+  consentVersion: string | null;
+  onConsentStale?: () => void;
   prepCopy: PrepCopy;
   onRegenerated: () => void;
   /** The current review (the dialog applies with the original CV after "Recusar tudo" in another language). */
@@ -179,14 +185,19 @@ export function PrepCvReview({
       .catch(() => undefined);
   const confirmed = Object.entries(answers).filter(([req, v]) => v.has === true && v.where.trim() && !gapErrors[req]).length;
   const [asking, setAsking] = React.useState(false);
-  const [consent, setConsent] = React.useState(false);
+  const shownConsent = useShownConsent(consentVersion);
+  const consent = shownConsent.checked;
+  const setConsent = shownConsent.set;
   const [pending, start] = React.useTransition();
   const regenRef = React.useRef<HTMLButtonElement>(null);
   const regenerate = () =>
     start(async () => {
-      const r = await prepareForJob({ jobRef, consent: consented || consent, regenerateFrom: prep.id }).catch(() => null);
+      const r = await prepareForJob({ jobRef, consentVersion: shownConsent.version, regenerateFrom: prep.id }).catch(() => null);
       if (r?.ok) onRegenerated();
-      else toast.error(r ? errors[r.error] : ui.changes.error);
+      else {
+        if (r && !r.ok && r.error === "consent") onConsentStale?.();
+        toast.error(r ? errors[r.error] : ui.changes.error);
+      }
     });
 
   return (
@@ -280,6 +291,8 @@ export function LetterBlock({
   cost,
   usable,
   consented,
+  consentVersion,
+  onConsentStale,
   prepCopy,
   letterBase,
   onRequested,
@@ -293,6 +306,9 @@ export function LetterBlock({
   cost: string;
   usable: boolean;
   consented: boolean;
+  /** R4-M1 · as in PrepCvReview. */
+  consentVersion: string | null;
+  onConsentStale?: () => void;
   prepCopy: PrepCopy;
   /** `/app/cv/letter` (downloads: `${letterBase}/${id}?format=pdf`). */
   letterBase: string;
@@ -301,17 +317,22 @@ export function LetterBlock({
   flagState?: ReturnType<typeof useFlags>;
 }) {
   const [asking, setAsking] = React.useState(false);
-  const [consent, setConsent] = React.useState(false);
+  const shownConsent = useShownConsent(consentVersion);
+  const consent = shownConsent.checked;
+  const setConsent = shownConsent.set;
   const [pending, start] = React.useTransition();
   const [text, setText] = React.useState<string | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const ask = () =>
     start(async () => {
-      const r = await prepareForJob({ jobRef, versionId, consent: consented || consent, kind: "LETTER", language }).catch(() => null);
+      const r = await prepareForJob({ jobRef, versionId, consentVersion: shownConsent.version, kind: "LETTER", language }).catch(() => null);
       if (r?.ok) {
         setAsking(false);
         onRequested();
-      } else toast.error(r ? prepCopy.errors[r.error] : ui.changes.error);
+      } else {
+        if (r && !r.ok && r.error === "consent") onConsentStale?.();
+        toast.error(r ? prepCopy.errors[r.error] : ui.changes.error);
+      }
     });
   const status = letter?.status;
   if (status === "QUEUED" || status === "RUNNING")

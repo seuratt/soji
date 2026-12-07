@@ -21,6 +21,15 @@ import { requestJobPrep, saveGapAnswers, storeJobPrepResult, jobPrepFor } from "
 import { createRequest, storeResult } from "@/lib/app/cv-ai/service";
 import { setChangeDecision } from "./decisions";
 import type { Entitlement } from "@/lib/app/entitlements";
+/** R4-L5 · the tests need a live role: the first active one, or a fixture created here (removed afterwards). */
+async function seedJob(tag: string): Promise<{ slug: string; created: string | null }> {
+  const found = await prisma.job.findFirst({ where: { active: true }, select: { slug: true } }).catch(() => null);
+  if (found?.slug) return { slug: found.slug, created: null };
+  const id = `${tag}-job`;
+  await prisma.job.create({ data: { id, slug: id, company: "Fixture Co", location: "Worldwide", referralUrl: "https://example.test", translations: { create: { locale: "en", title: "Spreadsheet QA", description: "Review AI workbooks.", summary: "QA" } } } });
+  return { slug: id, created: id };
+}
+
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
 const TAG = `aiui${randomUUID().slice(0, 6)}`;
@@ -39,14 +48,14 @@ const doc = {
 describe.skipIf(!run)("APP-557/558 AI UI in local MySQL", () => {
   let accountId = "";
   let jobSlug = "";
+  let createdJob: string | null = null;
   let sourceId = "";
   beforeAll(async () => {
     const u = new URL(process.env.DATABASE_URL ?? "");
     if (!["localhost", "127.0.0.1"].includes(u.hostname)) throw Error("Local MySQL only");
     vi.stubEnv("APP_DB", testAppDb());
     assertLocalTestBackends();
-    const job = await prisma.job.findFirst({ where: { active: true }, select: { slug: true } });
-    jobSlug = job?.slug ?? "";
+    ({ slug: jobSlug, created: createdJob } = await seedJob(TAG));
     const a = await prisma.academyLearner.create({
       data: { email: `${TAG}@example.test`, name: "AI UI test", locale: "pt", plan: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 20 * 86_400_000), jobPrepConsentAt: new Date(), jobPrepConsentVersion: "2026-11-30", cvAiConsentAt: new Date() },
     });
@@ -57,16 +66,17 @@ describe.skipIf(!run)("APP-557/558 AI UI in local MySQL", () => {
     await prisma.proApplicationEvent.deleteMany({ where: { applicationId: { in: apps.map((x) => x.id) } } });
     for (const t of ["jobPrep", "aiCvRequest", "proApplication", "cvVersion", "proCredit", "appNotification"] as const) await (prisma[t] as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { accountId } }).catch(() => undefined);
     await prisma.academyLearner.deleteMany({ where: { id: accountId } });
+    if (createdJob) await prisma.job.delete({ where: { id: createdJob } }).catch(() => undefined);
     vi.unstubAllEnvs();
   });
 
   it("A5: no CV at all (no version, no file) → the preparation waits for one", async () => {
-    if (!jobSlug) return;
+    expect(jobSlug).not.toBe("");
     expect(await requestJobPrep({ id: accountId, locale: "pt" }, ent, { jobRef: jobSlug }, new Date())).toEqual({ ok: false, error: "no_cv" });
   });
 
   it("A7 + A2 + A3: language kept on the row; gaps answered; regeneration uses the confirmed facts; decline/accept per change", async () => {
-    if (!jobSlug) return;
+    expect(jobSlug).not.toBe("");
     sourceId = (await prisma.cvVersion.create({ data: { accountId, label: "CV", source: "MANUAL", locale: "pt", doc } })).id;
     const r = await requestJobPrep({ id: accountId, locale: "pt" }, ent, { jobRef: jobSlug, versionId: sourceId, language: "pt" }, new Date());
     expect(r.ok).toBe(true);

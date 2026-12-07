@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAuthorizedAppAgent } from "@/lib/cv/agent-auth";
 import { parseWorkerUsage } from "@/lib/app/ai/cost";
 import { recordWorkerUsage } from "@/lib/app/ai/worker-ops";
+import { closeForConsentBreach } from "@/lib/app/ai/consent-breach";
 
 export const dynamic = "force-dynamic";
 
@@ -22,5 +23,6 @@ export async function POST(req: Request) {
   if (!body?.id || typeof body.id !== "string" || (body.queue !== "JOB_PREP" && body.queue !== "CV_AI")) return NextResponse.json({ ok: false, error: "queue and id required" }, { status: 400 });
   // R3-I2: keyed by the claim token + call index; 404 unknown item, 403 bad token, 409 outside the claim's window.
   const r = await recordWorkerUsage(body.queue, body.id, parseWorkerUsage(body.usage), { claimToken: body.claimToken, kindHint: body.kind });
+  if (r.breach) await closeForConsentBreach(body.queue, body.id, "usage");
   return NextResponse.json({ ok: r.status === 200, recorded: r.recorded }, { status: r.status });
 }

@@ -80,6 +80,11 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
   const item = redactItem(w.item);
   let concluded = false;
   let seq = 0;
+  // Worker QA 4 · "free" (no attempt used) exists only in Codex mode (a provider-aware worker), and only while this claim
+  // has made no paid (non-Codex) call. With AI_PROVIDER unset every failure is reported exactly as in production.
+  const codexMode = typeof model.claimOffer === "function";
+  let paidCall = false;
+  const freeOk = () => codexMode && !paidCall;
   const fail = async (reason: string, mode: FailMode) => {
     const r = await api.fail(queue, item.id, reason, mode);
     // With `again` the server either keeps the lease (retry) or has closed the item; without it, it is closed.
@@ -89,6 +94,16 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
   // Usage right after the call. Retried once on a network error: the server stores each call once (idempotency key
   // item + attempt + call index). 404/409 = the item is no longer ours: stop.
   const record = async (calls: CallUsage[], usageKind: TaskKind | "VERIFY" = kind): Promise<"ok" | "gone"> => {
+    // Worker QA 3 · paid (Claude) calls and Codex runs go in separate reports, Claude first: a refused Codex report (403,
+    // consent) can never drop a paid call, so the € cap never undercounts.
+    const paid = calls.filter((c) => !c.model.startsWith("codex-"));
+    const codex = calls.filter((c) => c.model.startsWith("codex-"));
+    if (paid.length) paidCall = true;
+    if (paid.length && codex.length) {
+      const a = await record(paid, usageKind);
+      const b = await record(codex, usageKind);
+      return a === "gone" || b === "gone" ? "gone" : "ok";
+    }
     for (let i = 0; i < 2; i++) {
       try {
         const r = await api.recordUsage(queue, item.id, usageKind, calls, item.claimToken);
@@ -193,8 +208,8 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
           }
           if (e instanceof ProviderUnavailableError) {
             // Technical (Codex timeout/error, login, binary, limit with no fallback, paused): back to the queue, free.
-            log(`${queue} ${item.id} no provider available (${e.reason}), back to the queue (no attempt used)`);
-            await fail(e.reason, { retry: true, free: true });
+            log(`${queue} ${item.id} no provider available (${e.reason}), back to the queue${freeOk() ? " (no attempt used)" : ""}`);
+            await fail(e.reason, freeOk() ? { retry: true, free: true } : { retry: true });
             return { state: "requeued", reason: e.reason, attempts: n };
           }
           if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
@@ -270,6 +285,7 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
   } finally {
     // Never leave an item leased: anything unexpected (our server unreachable, a bug) gives it back to the queue.
     // Codex provider: our own crash is technical, so it uses no attempt (the server caps the free retries).
-    if (!concluded) await api.fail(queue, item.id, "worker_error", { retry: true, free: true }).catch(() => undefined);
+    // Worker QA 4 · free only in Codex mode with no paid call in this claim; otherwise exactly production ({ retry: true }).
+    if (!concluded) await api.fail(queue, item.id, "worker_error", freeOk() ? { retry: true, free: true } : { retry: true }).catch(() => undefined);
   }
 }

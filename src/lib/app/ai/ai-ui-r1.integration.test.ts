@@ -37,6 +37,16 @@ import { changeReview, confirmVersionFlag, setChangeDecision } from "./decisions
 import { flagId } from "./flags";
 import { confirmedFacts, factsSource } from "@/lib/app/job-prep/core";
 import type { Entitlement } from "@/lib/app/entitlements";
+import { JOB_PREP_CONSENT_V1 } from "@/lib/app/job-prep/core";
+/** R4-L5 · the tests need a live role: the first active one, or a fixture created here (removed afterwards). */
+async function seedJob(tag: string): Promise<{ slug: string; created: string | null }> {
+  const found = await prisma.job.findFirst({ where: { active: true }, select: { slug: true } }).catch(() => null);
+  if (found?.slug) return { slug: found.slug, created: null };
+  const id = `${tag}-job`;
+  await prisma.job.create({ data: { id, slug: id, company: "Fixture Co", location: "Worldwide", referralUrl: "https://example.test", translations: { create: { locale: "en", title: "Spreadsheet QA", description: "Review AI workbooks.", summary: "QA" } } } });
+  return { slug: id, created: id };
+}
+
 
 const run = process.env.SOJI_APPS_MYSQL_TEST === "1";
 const TAG = `aiur1${randomUUID().slice(0, 6)}`;
@@ -55,6 +65,7 @@ const doc = {
 describe.skipIf(!run)("APP-557/558 fix round 1 in local MySQL", () => {
   const ids: string[] = [];
   let jobSlug = "";
+  let createdJob: string | null = null;
   const mk = async (extra: Record<string, unknown> = {}) => {
     const a = await prisma.academyLearner.create({ data: { email: `${TAG}-${randomUUID().slice(0, 4)}@example.test`, name: "AI UI r1", locale: "pt", plan: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 20 * 86_400_000), ...extra } });
     ids.push(a.id);
@@ -65,26 +76,27 @@ describe.skipIf(!run)("APP-557/558 fix round 1 in local MySQL", () => {
     if (!["localhost", "127.0.0.1"].includes(u.hostname)) throw Error("Local MySQL only");
     vi.stubEnv("APP_DB", testAppDb());
     assertLocalTestBackends();
-    jobSlug = (await prisma.job.findFirst({ where: { active: true }, select: { slug: true } }))?.slug ?? "";
+    ({ slug: jobSlug, created: createdJob } = await seedJob(TAG));
   });
   afterAll(async () => {
     const apps = await prisma.proApplication.findMany({ where: { accountId: { in: ids } }, select: { id: true } });
     await prisma.proApplicationEvent.deleteMany({ where: { applicationId: { in: apps.map((x) => x.id) } } });
     for (const t of ["jobPrep", "aiCvRequest", "proApplication", "cvVersion", "proCredit", "appNotification"] as const) await (prisma[t] as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { accountId: { in: ids } } }).catch(() => undefined);
     await prisma.academyLearner.deleteMany({ where: { id: { in: ids } } });
+    if (createdJob) await prisma.job.delete({ where: { id: createdJob } }).catch(() => undefined);
     vi.unstubAllEnvs();
   });
 
   it("I2: consent withdrawn → the letter is refused and nothing is stored; a ticked box on a request that fails stores nothing", async () => {
-    if (!jobSlug) return;
+    expect(jobSlug).not.toBe("");
     const a = await mk();
     who.id = a.id;
     const v = await prisma.cvVersion.create({ data: { accountId: a.id, label: "CV", source: "MANUAL", locale: "pt", doc } });
-    expect(await prepareForJob({ jobRef: jobSlug, versionId: v.id, consent: false, kind: "LETTER" })).toEqual({ ok: false, error: "consent" });
+    expect(await prepareForJob({ jobRef: jobSlug, versionId: v.id, consentVersion: null, kind: "LETTER" })).toEqual({ ok: false, error: "consent" });
     expect((await prisma.academyLearner.findUniqueOrThrow({ where: { id: a.id } })).jobPrepConsentAt).toBeNull();
-    expect(await prepareForJob({ jobRef: jobSlug, versionId: "nope", consent: true, kind: "LETTER" })).toEqual({ ok: false, error: "invalid" });
+    expect(await prepareForJob({ jobRef: jobSlug, versionId: "nope", consentVersion: JOB_PREP_CONSENT_V1, kind: "LETTER" })).toEqual({ ok: false, error: "invalid" });
     expect((await prisma.academyLearner.findUniqueOrThrow({ where: { id: a.id } })).jobPrepConsentAt).toBeNull();
-    expect((await prepareForJob({ jobRef: jobSlug, versionId: v.id, consent: true, kind: "LETTER" })).ok).toBe(true);
+    expect((await prepareForJob({ jobRef: jobSlug, versionId: v.id, consentVersion: JOB_PREP_CONSENT_V1, kind: "LETTER" })).ok).toBe(true);
     expect((await prisma.academyLearner.findUniqueOrThrow({ where: { id: a.id } })).jobPrepConsentAt).not.toBeNull();
   });
 
@@ -149,7 +161,7 @@ describe.skipIf(!run)("APP-557/558 fix round 1 in local MySQL", () => {
   });
 
   it("Lead 2 + M1/M2: the worker's reasons per change; gap answers checked one by one", async () => {
-    if (!jobSlug) return;
+    expect(jobSlug).not.toBe("");
     const a = await mk();
     const v = await prisma.cvVersion.create({ data: { accountId: a.id, label: "CV", source: "MANUAL", locale: "pt", doc } });
     const r = await requestJobPrep({ id: a.id, locale: "pt" }, ent, { jobRef: jobSlug, versionId: v.id }, new Date());

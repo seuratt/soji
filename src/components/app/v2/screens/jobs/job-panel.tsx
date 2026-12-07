@@ -680,6 +680,7 @@ function PanelBody({ job, c, prepCopy: prepCopyBase, appsCopy, locale, now, name
             else nav.push(billingHref);
           }}
           onRequested={() => void reload()}
+          onConsentStale={() => void reload()}
           consentHref={`${appPath(l, "/settings")}#ai`}
           onOpening={() => watch.arm()}
           onOpenFailed={() => watch.disarm()}

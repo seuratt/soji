@@ -33,8 +33,8 @@ import { jobPrepVerifierInput } from "@/lib/app/ai/verifier-input";
 import { INJECTION_RE } from "@/lib/cv/validate";
 import { aiPoolCounts, countedItemWeeks } from "@/lib/app/ai/quota";
 import { redactPII } from "@/lib/cv/pii";
-import { aiPaused, aiRequestsPaused, noteCodexWorker, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
-import { claimOpen, freeRetryAfter, itemProviders, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
+import { aiPaused, aiRequestsPaused, noteCodexWorker, paidUsageSince, recordAiUsage, type AiUsageKind, type WorkerUsage } from "@/lib/app/ai/cost";
+import { claimOpen, freeRetryAfter, itemProviders, leaseExpiry, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
 import { queuedJobPrepIds } from "@/lib/app/ai/claim-query";
 import type { AiProvider } from "./core";
 import { changeReview } from "@/lib/app/ai/decisions";
@@ -326,13 +326,15 @@ export async function claimJobPreps(limit: number, now = new Date(), offer: Clai
   if (!claimOpen(offer, capped)) return [];
   const expired = await appDb().jobPrep.findMany({ where: { status: "RUNNING", leaseUntil: { lt: now } } });
   for (const e of expired) {
-    // A lost lease is the worker's own failure (crash, restart): free while the free retries last, then an attempt.
-    const free = (e.freeRetries ?? 0) < MAX_FREE_RETRIES;
+    // A lost lease is the worker's own failure (crash, restart). R4-L2 · free (with back-off) only for an item a
+    // provider-aware worker claimed; an old worker's item behaves exactly as in production.
+    const what = leaseExpiry(e, MAX_ATTEMPTS);
     await appDb().jobPrep.updateMany({
       where: { id: e.id, status: "RUNNING", leaseUntil: e.leaseUntil },
-      data: free
-        ? { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, e.freeRetries ?? 0) }
-        : e.attempts + 1 >= MAX_ATTEMPTS ? { status: "FAILED", error: "lease expired too many times", leaseUntil: null, finishedAt: now } : { status: "QUEUED", attempts: { increment: 1 }, leaseUntil: null },
+      data:
+        what === "free"
+          ? { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, e.freeRetries ?? 0) }
+          : what === "fail" ? { status: "FAILED", error: "lease expired too many times", leaseUntil: null, finishedAt: now } : { status: "QUEUED", attempts: { increment: 1 }, leaseUntil: null },
     });
   }
   const want = Math.min(Math.max(limit, 1), 5);
@@ -350,7 +352,7 @@ export async function claimJobPreps(limit: number, now = new Date(), offer: Clai
     // No consent at all: leased and failed by itemFor ("no_consent"), as before. Otherwise skipped when nobody may run it.
     const providers = consent.length ? itemProviders(consent, offer, capped) : [];
     if (consent.length && !providers.length) continue;
-    const got = await appDb().jobPrep.updateMany({ where: { id: r.id, status: "QUEUED" }, data: { status: "RUNNING", leaseUntil: new Date(now.getTime() + ROUTINE_LEASE_MS) } });
+    const got = await appDb().jobPrep.updateMany({ where: { id: r.id, status: "QUEUED" }, data: { status: "RUNNING", claimedAt: now, providerAware: offer.aware === true, leaseUntil: new Date(now.getTime() + ROUTINE_LEASE_MS) } });
     if (!got.count) continue;
     const loaded = await itemFor(r, now, codexOn);
     if (loaded) out.push({ ...loaded.item, providers });
@@ -498,7 +500,7 @@ export async function runJobPrep(id: string, now = new Date()): Promise<JobPrepS
   if (await aiPaused(now)) return "skipped";
   const claimed = await appDb().jobPrep.updateMany({
     where: { id, OR: [{ status: "QUEUED" }, { status: "RUNNING", leaseUntil: { lt: now } }] },
-    data: { status: "RUNNING", leaseUntil: new Date(now.getTime() + LEASE_MS) },
+    data: { status: "RUNNING", claimedAt: now, providerAware: false, leaseUntil: new Date(now.getTime() + LEASE_MS) },
   });
   if (!claimed.count) return "skipped";
   const row = (await appDb().jobPrep.findUnique({ where: { id } }))!;
@@ -654,6 +656,8 @@ export async function jobLetterFor(accountId: string, jobRef: string) {
 export async function failJobPrep(id: string, reason: string, mode: { retry: boolean; again?: boolean; free?: boolean }, now = new Date()): Promise<{ ok: boolean; status: number; state?: JobPrepStatus; retry?: boolean; free?: boolean }> {
   const row = await appDb().jobPrep.findUnique({ where: { id } });
   if (!row || row.status !== "RUNNING") return { ok: false, status: 409 };
+  // R4-L3 · a paid (non-Codex) call already made in this claim → the failure is not free (it counts as before).
+  if (mode.free && (await paidUsageSince("JOB_PREP", id, row.claimedAt))) mode = { retry: true };
   // Codex provider (Pedro, 2026-12-08): a technical failure (timeout, expired login, missing binary, the worker's own
   // error) goes back to the queue WITHOUT using one of the person's attempts, up to MAX_FREE_RETRIES; then it counts.
   if (mode.free && (row.freeRetries ?? 0) < MAX_FREE_RETRIES) {

@@ -11,7 +11,8 @@ import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { engineBrief, type EngineBrief } from "@/lib/cv/queue";
 import { docToText, isCvDocLocale, type CvDoc } from "@/lib/cv/render";
 import { aiPaused, aiRequestsPaused, noteCodexWorker } from "@/lib/app/ai/cost";
-import { claimOpen, freeRetryAfter, itemProviders, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
+import { paidUsageSince } from "@/lib/app/ai/cost";
+import { claimOpen, freeRetryAfter, itemProviders, leaseExpiry, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
 import { aiPoolCounts } from "@/lib/app/ai/quota";
 import { extraPrepCredits } from "@/lib/app/job-prep/service";
 import { consentDecision, currentJobPrepConsentVersion, cvAiConsentProviders, cvRequestProviders, jobPrepAllowance, requestProviders, spendsExtra, type AiProvider } from "@/lib/app/job-prep/core";
@@ -174,15 +175,17 @@ export async function claim(limit: number, now: Date, offer: ClaimOffer = LEGACY
   if (!claimOpen(offer, capped)) return [];
   const expired = await appDb().aiCvRequest.findMany({ where: { status: "CLAIMED", leaseUntil: { lt: now } } });
   for (const e of expired) {
-    // A lost lease is the worker's own failure (crash, restart): free while the free retries last, then an attempt.
-    const free = (e.freeRetries ?? 0) < MAX_FREE_RETRIES;
+    // A lost lease is the worker's own failure (crash, restart). R4-L2 · free (with back-off) only for an item a
+    // provider-aware worker claimed; an old worker's item behaves exactly as in production.
+    const what = leaseExpiry(e, MAX_ATTEMPTS);
     await appDb().aiCvRequest.updateMany({
       where: { id: e.id, status: "CLAIMED", leaseUntil: e.leaseUntil, attempts: e.attempts },
-      data: free
-        ? { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, e.freeRetries ?? 0) }
-        : e.attempts + 1 >= MAX_ATTEMPTS ? { status: "FAILED", error: "lease expired too many times", finishedAt: now } : { status: "QUEUED", attempts: { increment: 1 }, leaseUntil: null },
+      data:
+        what === "free"
+          ? { status: "QUEUED", freeRetries: { increment: 1 }, leaseUntil: null, retryAfter: freeRetryAfter(now, e.freeRetries ?? 0) }
+          : what === "fail" ? { status: "FAILED", error: "lease expired too many times", finishedAt: now } : { status: "QUEUED", attempts: { increment: 1 }, leaseUntil: null },
     });
-    if (!free && e.attempts + 1 >= MAX_ATTEMPTS) await dropFailedCreateSource(e.id); // APP-558 hook: a failed CREATE leaves no CV behind
+    if (what === "fail") await dropFailedCreateSource(e.id); // APP-558 hook: a failed CREATE leaves no CV behind
   }
   const want = Math.min(Math.max(limit, 1), 5);
   const out: CvAiItem[] = [];
@@ -200,7 +203,7 @@ export async function claim(limit: number, now: Date, offer: ClaimOffer = LEGACY
       const providers = consent.length ? itemProviders(consent, offer, capped) : [];
       // Consent present but nobody offered may run it now: leave it queued (no lease, nothing counted).
       if (consent.length && !providers.length) continue;
-      const got = await appDb().aiCvRequest.updateMany({ where: { id: r.id, status: "QUEUED" }, data: { status: "CLAIMED", claimedAt: now, leaseUntil: new Date(now.getTime() + LEASE_MS) } });
+      const got = await appDb().aiCvRequest.updateMany({ where: { id: r.id, status: "QUEUED" }, data: { status: "CLAIMED", claimedAt: now, providerAware: offer.aware === true, leaseUntil: new Date(now.getTime() + LEASE_MS) } });
       if (!got.count) continue; // another runner took it
       // CREATE uses the AI pool like a job preparation (the free week may use its 1); review and translation need cvAi.
       // Lead decision 7: every kind uses the one pool, the free week included.
@@ -209,7 +212,8 @@ export async function claim(limit: number, now: Date, offer: ClaimOffer = LEGACY
         await fail(r.id, "plan_changed");
         continue;
       }
-      if (r.kind === "CREATE" && !consent.length) {
+      // No consent: CREATE without the job-prep consent, or (R4-M2) a review/translation whose consent was withdrawn.
+      if (!consent.length) {
         await fail(r.id, "no_consent");
         continue;
       }
@@ -387,6 +391,8 @@ export async function storeResult(id: string, raw: unknown, now: Date, verificat
 export async function failRequest(id: string, reason: string, mode: { retry: boolean; again?: boolean; free?: boolean }, now = new Date()): Promise<{ ok: boolean; status: number; state?: "QUEUED" | "FAILED" | "CLAIMED"; retry?: boolean; free?: boolean }> {
   const row = await appDb().aiCvRequest.findUnique({ where: { id } });
   if (!row || row.status !== "CLAIMED") return { ok: false, status: 409 };
+  // R4-L3 · a paid (non-Codex) call already made in this claim → the failure is not free (it counts as before).
+  if (mode.free && (await paidUsageSince("CV_AI", id, row.claimedAt))) mode = { retry: true };
   // Codex provider: technical failures go back to the queue without using an attempt (up to MAX_FREE_RETRIES), as in failJobPrep.
   if (mode.free && (row.freeRetries ?? 0) < MAX_FREE_RETRIES) {
     // R2-m1 · not claimed again before a growing back-off, so it does not sit at the head of the queue.
@@ -417,7 +423,7 @@ export async function createCvFromAnswers(
   ent: Pick<Entitlement, "paid" | "trialLimited" | "readOnly">,
   rawAnswers: unknown,
   now: Date,
-  opts: { consent?: boolean } = {},
+  opts: { consentVersion?: string | null } = {},
 ): Promise<{ ok: true; id: string } | { ok: false; error: RequestError | "invalid" }> {
   const s = await getAppSettings();
   if (!s.cvAiEnabled) return { ok: false, error: "disabled" };
@@ -428,9 +434,11 @@ export async function createCvFromAnswers(
   if (!parsed.success) return { ok: false, error: "invalid" };
   const answers = parsed.data;
   if (!acc) return { ok: false, error: "not_found" };
-  const decision = consentDecision(acc, opts.consent === true, s.aiCodexConsent);
+  // R4-M1 · CREATE stores the JOB-PREP consent, and only for the version of that text the client showed (L4: the dialog
+  // shows the job-prep text).
+  const decision = consentDecision(acc, opts.consentVersion, s.aiCodexConsent);
   if (decision === "refuse") return { ok: false, error: "consent" };
-  if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: now, jobPrepConsentVersion: currentJobPrepConsentVersion(s.aiCodexConsent) } });
+  if (decision === "store") await appDb().academyLearner.update({ where: { id: account.id }, data: { jobPrepConsentAt: now, jobPrepConsentVersion: currentJobPrepConsentVersion(s.aiCodexConsent), jobPrepConsentPrevAt: null, jobPrepConsentPrevVersion: null } });
   const l = appLocale(account.locale);
   const weekOf = asDate(quotaWeek(now));
   const base = await buildBaseDoc(account.id, l);

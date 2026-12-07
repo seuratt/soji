@@ -12,14 +12,18 @@ import type { AiProvider } from "@/lib/app/job-prep/core";
  * Anthropic and OpenAI), that the worker offers, and, once the monthly € cap is reached, never the Claude API (the cap
  * only stops Claude-billed calls: the fallback and the Haiku verifier). An empty list = the item waits in the queue.
  */
-export type ClaimOffer = { providers: AiProvider[]; holdCodex: boolean };
-export const LEGACY_OFFER: ClaimOffer = { providers: ["anthropic"], holdCodex: false };
+/**
+ * `aware` (R4-L2): the claim came from a provider-aware worker (it sent `providers`). Only items claimed that way get the
+ * free lease-expiry retry with back-off; an old worker's lost lease behaves exactly as in production (attempt +1, requeued now).
+ */
+export type ClaimOffer = { providers: AiProvider[]; holdCodex: boolean; aware?: boolean };
+export const LEGACY_OFFER: ClaimOffer = { providers: ["anthropic"], holdCodex: false, aware: false };
 
 export function parseClaimOffer(body: unknown): ClaimOffer {
   const b = (body && typeof body === "object" ? body : {}) as { providers?: unknown; holdCodex?: unknown };
   if (!Array.isArray(b.providers)) return LEGACY_OFFER;
   const providers = (["codex", "anthropic"] as const).filter((p) => (b.providers as unknown[]).includes(p));
-  return { providers, holdCodex: b.holdCodex === true };
+  return { providers, holdCodex: b.holdCodex === true, aware: true };
 }
 
 /** Allowed providers for one item, Codex first; [] = leave it queued (not leased, nothing counted). */
@@ -40,6 +44,14 @@ export const MAX_FREE_RETRIES = 8;
  */
 export const FREE_RETRY_BASE_MS = 60_000;
 export const FREE_RETRY_MAX_MS = 60 * 60_000;
+/**
+ * R4-L2 · what a lost lease does to an item. Provider-aware claim: free while the free retries last (with the back-off),
+ * then an attempt. Old worker: exactly production (attempt +1 and requeued now, FAILED at the third).
+ */
+export function leaseExpiry(e: { providerAware?: boolean | null; freeRetries?: number | null; attempts: number }, maxAttempts: number): "free" | "requeue" | "fail" {
+  if (e.providerAware && (e.freeRetries ?? 0) < MAX_FREE_RETRIES) return "free";
+  return e.attempts + 1 >= maxAttempts ? "fail" : "requeue";
+}
 export function freeRetryAfter(now: Date, freeRetriesSoFar: number): Date {
   const n = Math.max(0, Math.min(freeRetriesSoFar, 20));
   return new Date(now.getTime() + Math.min(FREE_RETRY_BASE_MS * 2 ** n, FREE_RETRY_MAX_MS));

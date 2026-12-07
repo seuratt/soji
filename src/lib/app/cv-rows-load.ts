@@ -13,13 +13,13 @@ import { cleanupFailedCreateSources, createSourceIds } from "@/lib/app/ai/create
 import { SCORED_LOCALES } from "@/lib/app/ai/decisions";
 import { flagViews, notVerifiedIn } from "@/lib/app/ai/flags";
 import { aiRequestsPaused } from "@/lib/app/ai/cost";
-import { cvRequestProviders, hasCvAiConsent } from "@/lib/app/job-prep/core";
+import { currentCvAiConsentVersion, currentJobPrepConsentVersion, cvRequestProviders, hasCvAiConsent, hasJobPrepConsent } from "@/lib/app/job-prep/core";
 
 const SOURCES = ["BASE", "MANUAL", "MM_WEEKLY", "AI_REVIEW", "AI_LANG", "AI_JOB"] as const;
 const asSource = (s: string): CvSource => ((SOURCES as readonly string[]).includes(s) ? (s as CvSource) : "MANUAL");
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
-type Account = { id: string; name: string | null; email: string; cvAiConsentAt: Date | null; cvAiConsentVersion?: string | null };
+type Account = { id: string; name: string | null; email: string; cvAiConsentAt: Date | null; cvAiConsentVersion?: string | null; jobPrepConsentAt?: Date | null; jobPrepConsentVersion?: string | null };
 type Ent = Pick<Entitlement, "can" | "aiTrialBlocked" | "paid" | "trialLimited">;
 
 /**
@@ -140,6 +140,9 @@ export async function loadCvVersions(account: Account, ent: Ent, l: string): Pro
     consented: hasCvAiConsent(account, settings.aiCodexConsent),
     /** Codex provider · the switch "ai_codex_consent": the consent dialog names Anthropic and OpenAI. */
     codexConsent: settings.aiCodexConsent,
+    consentVersion: currentCvAiConsentVersion(settings.aiCodexConsent),
+    prepConsented: hasJobPrepConsent({ jobPrepConsentAt: account.jobPrepConsentAt ?? null, jobPrepConsentVersion: account.jobPrepConsentVersion ?? null }, settings.aiCodexConsent),
+    prepConsentVersion: currentJobPrepConsentVersion(settings.aiCodexConsent),
     creating: (() => {
       const c = requests.find((r) => r.kind === "CREATE");
       return c && c.status !== "READY" ? { status: c.status as "QUEUED" | "CLAIMED" | "FAILED", error: c.error } : null;

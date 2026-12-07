@@ -4,6 +4,7 @@ import { parseWorkerUsage } from "@/lib/app/ai/cost";
 import { recordWorkerUsage } from "@/lib/app/ai/worker-ops";
 import { failJobPrep } from "@/lib/app/job-prep/service";
 import { failRequest } from "@/lib/app/cv-ai/service";
+import { closeForConsentBreach } from "@/lib/app/ai/consent-breach";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,12 @@ export async function POST(req: Request) {
   }
   const reason = typeof body.reason === "string" ? body.reason.replace(/[^\w:.\- ]/g, "").slice(0, 120) : "worker_failure";
   // Usage first: it is recorded whatever the item's state (fix round 1, I2).
-  await recordWorkerUsage(body.queue, body.id, parseWorkerUsage(body.usage));
+  const u = await recordWorkerUsage(body.queue, body.id, parseWorkerUsage(body.usage));
+  // R4-L1 · Codex usage without Codex consent: never requeued, the item is closed and the worker gets 403.
+  if (u.breach) {
+    await closeForConsentBreach(body.queue, body.id, "fail");
+    return NextResponse.json({ ok: false, error: "consent" }, { status: 403 });
+  }
   const mode = { retry: body.retry === true, again: body.again === true, free: body.free === true };
   const r = body.queue === "JOB_PREP" ? await failJobPrep(body.id, reason, mode) : await failRequest(body.id, reason, mode);
   // Logs: ids, reasons and status codes only.

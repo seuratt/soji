@@ -72,6 +72,8 @@ export async function saveAppSettings(fd: FormData) {
     expirePublicLaunchCache();
     revalidatePublicSite();
   }
+  // R4 (info) · the privacy page names the AI providers by the switch "ai_codex_consent": refresh it now, not in 5 min.
+  revalidatePath("/[locale]/privacy", "page");
 }
 
 const INTAKE_SWITCHES = {

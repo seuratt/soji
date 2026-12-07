@@ -46,7 +46,7 @@ async function main() {
     const codex = codexClient(cfg.codex, { get disable() { return disable; } });
     // R2-M1 · after an item fails as auth/model, the same no-PII probe decides whether Codex pauses for everyone.
     const probe = () => codexProbe(cfg.codex, { disable });
-    const router = routedClient({ codex, anthropic: claude, cooldownMs: cfg.codex.cooldownMs, log, recheck: check, probe });
+    const router = routedClient({ codex, anthropic: claude, cooldownMs: cfg.codex.cooldownMs, log, recheck: check, probe, breakerAfter: cfg.codex.breakerAfter });
     // m4 · a failed check starts the worker paused (Codex items wait; Claude-only items still run when there is a key).
     if (!pre.ok) router.pause(pre.kind ?? "error", pre.detail);
     else log(`codex: ${pre.version ?? "version unknown"}, start-up check passed (${pre.disable.length} features off, no tools visible)`);

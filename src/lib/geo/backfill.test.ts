@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addToReport, capped, inWindow, planGeoFix, type GeoReport } from "../../../scripts/world-backfill-geo";
 import { undoRowCount, undoStatements } from "../../../scripts/world-backfill-undo";
 import { parseLocation } from "./parse-location";
+import { worldJobGeo } from "./job-geo";
 
 const row = (id: string, location: string, country: string, countries: unknown, regions = "") => ({ id, location, country, countries, regions });
 
@@ -217,5 +218,51 @@ describe("world parser: QA B round 9 (listed misses only)", () => {
   });
   it("Dili is Timor-Leste", () => {
     expect(parseLocation("Dili, TLS").countries).toEqual(["TL"]);
+  });
+});
+
+describe("world geo: QA B round 10 (listed misses only)", () => {
+  it("German towns from GeoNames and German postcodes read Germany; no US town becomes Germany", async () => {
+    const { storeCountries } = await import("@/lib/world/store");
+    expect(parseLocation("Heidenheim, DE, 89518").countries).toEqual(["DE"]);
+    expect(storeCountries("Eiche, DE, 16356", ["US"])).toEqual(["DE"]);
+    expect(parseLocation("Kronberg, Building Beta").countries).toEqual(["DE"]);
+    for (const line of ["Hamburg, NY", "Berlin, NH", "Berlin, CT", "Berlin, WI", "Hanover, PA", "Hanover, NH", "Frankfort, KY", "Dresden, OH", "Dresden, TN", "Bremen, GA", "Potsdam, NY", "Lebanon, PA", "Newark, DE 07102", "Dover, DE 07102", "Lewes, DE, 99999", "Wilmington, DE 19801", "Milford, DE, 19963"]) {
+      expect(parseLocation(line).countries, line).toEqual(["US"]);
+      expect(storeCountries(line, ["US"]), line).toEqual(["US"]);
+    }
+    expect(parseLocation("Newark, Newark, GB").countries).toEqual(["GB"]);
+    // A long-list town never splits an address in another country.
+    expect(parseLocation("Wildbad 8, 9323 Neumarkt, Europa, Österreich, Steiermark").countries).toEqual(["AT"]);
+  });
+  it("SL, SN and BW are German states only next to a German place", () => {
+    expect(parseLocation("Homburg, SL").countries).toEqual(["DE"]);
+    expect(parseLocation("Neunkirchen, SL").countries).toEqual(["DE"]);
+    expect(parseLocation("Dresden, SN").countries).toEqual(["DE"]);
+    expect(parseLocation("Böblingen, BW").countries).toEqual(["DE"]);
+    expect(parseLocation("Région de Thiès, SN").countries).toEqual(["SN"]);
+    expect(parseLocation("Bonthe, SL").countries).toEqual(["SL"]);
+    expect(parseLocation("BW | ET | NA | ZA").countries).toEqual(["BW", "ET", "ZA"]);
+  });
+  it("keeps the stored SN or BW on the role page and in the backfill when nothing points to Germany", () => {
+    const geo = (location: string, country: string) => worldJobGeo({ location, country, countries: JSON.stringify([country]), workMode: "onsite" });
+    expect(geo("Région de Thiès, SN", "SN").codes).toEqual(["SN"]);
+    expect(geo("BW | ET | NA | ZA", "BW").codes).toEqual(["BW"]);
+    expect(planGeoFix(row("r10", "Région de Thiès, SN", "SN", ["SN"]))).toBeNull();
+  });
+  it("La Rioja takes the country of its postcode", () => {
+    expect(planGeoFix(row("r10", "5300, LA RIOJA, La Rioja", "AR", ["AR"]))).toBeNull();
+    expect(parseLocation("5300, LA RIOJA").countries).toEqual(["AR"]);
+    expect(parseLocation("26001, La Rioja").countries).toEqual(["ES"]);
+  });
+  it("new-row parser fixes", () => {
+    expect(parseLocation("Holon, HaMerkaz, IL").countries).toEqual(["IL"]);
+    expect(parseLocation("AR-Bueno Aires-Bueno Aires-Juana Manso Nro. 205, Piso 4, Ciudad Autonoma De").countries).toEqual(["AR"]);
+    expect(parseLocation("IL-Naperville").countries).toEqual(["US"]);
+  });
+  it("a country named in another location of the line is not a town of the next location", () => {
+    const geo = (location: string, country: string) => worldJobGeo({ location, country, countries: JSON.stringify([country]), workMode: "onsite" });
+    expect(geo("United States (Remote); Dublin, Ireland; London, UK", "IE").codes).toEqual(["IE", "US"]);
+    expect(geo("IN-INDIANAPOLIS, 220 VIRGINIA AVE | Indiana - Peru | Indiana - Walton", "US").codes).toEqual(["US"]);
   });
 });

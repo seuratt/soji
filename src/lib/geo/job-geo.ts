@@ -133,7 +133,11 @@ const COUNTRY_NAMED_PLACES: Record<string, string[]> = { LB: ["US"], NE: ["NG"] 
 export function namedCountries(location: string, context: string[] = []): string[] {
   const read = parseLocation(location ?? "").countries;
   const shown = new Set([...context, ...(Array.isArray(read) ? read : [])]);
-  const segs = (location ?? "").split(/[,;|·]|\s+-\s+|\s+\/\s+/).map((x) => x.replace(/^\s*remote\b\s*/i, "").trim()).filter(Boolean);
+  // Parts, with the location each belongs to: "|", ";" and "·" separate locations (QA B round 10: in "… Orge, France |
+  // Dorsten" the next location's town does not make "France" a town).
+  const groups = (location ?? "").split(/[;|·]/);
+  const pieces = groups.flatMap((g, gi) => g.split(/,|\s+-\s+|\s+\/\s+/).map((x) => ({ text: x.replace(/^\s*remote\b\s*/i, "").trim(), gi }))).filter((x) => x.text);
+  const segs = pieces.map((x) => x.text);
   const out: string[] = [];
   segs.forEach((seg, i) => {
     if (seg.length < 4 || /^[A-Z]{2,3}$/.test(seg)) return;
@@ -143,7 +147,9 @@ export function namedCountries(location: string, context: string[] = []): string
     const prev = i > 0 ? parseLocation(segs[i - 1]) : null;
     const placedThere = !!prev && prev.confidence === "city" && prev.countries !== "worldwide" && prev.countries.includes(code);
     if (!placedThere && (COUNTRY_NAMED_PLACES[code] ?? []).some((c) => c !== code && (shown.has(c) || segs.some((x, k) => k !== i && parseLocation(x).countries.includes(c))))) return;
-    const nextRaw = segs[i + 1] ?? "";
+    // "Indiana - Peru": after a state of another country in the same location, the name is a town of that state.
+    if (prev && pieces[i - 1].gi === pieces[i].gi && prev.confidence === "subdivision" && prev.countries !== "worldwide" && prev.primary && prev.primary !== code) return;
+    const nextRaw = pieces[i + 1]?.gi === pieces[i].gi ? segs[i + 1] : "";
     // "Lebanon, TN": a state code after the name makes it a town of that state's country.
     if (/^[A-Z]{2,3}$/.test(nextRaw) && subdivisionCountries(nextRaw).some((c) => c !== code)) return;
     const next = nextRaw ? parseLocation(nextRaw) : null;

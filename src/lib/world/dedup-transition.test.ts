@@ -93,8 +93,9 @@ describe("store-time geo rule (QA B round 6/7, Pedro: narrow, same rule as the r
   it("gives way to another country only with positive evidence for it and no known town of the reader's country", async () => {
     const { storeCountries } = await import("./store");
     expect(storeCountries("Siliana, TN, 6100", ["US"])).toEqual(["TN"]);
-    // Five-digit postcodes look like ZIPs: Germany needs a known town (QA B round 8, Pedro), which the reader already reads.
-    expect(storeCountries("Eiche, DE, 16356", ["US"])).toEqual(["US"]);
+    // German postcode regions are evidence for Germany (QA B round 10, Pedro); Delaware ZIPs and US towns are not.
+    expect(storeCountries("Eiche, DE, 16356", ["US"])).toEqual(["DE"]);
+    expect(storeCountries("Dover, DE 19901", ["US"])).toEqual(["US"]);
     expect(parseLocation("Leipzig, DE, 04109").countries).toEqual(["DE"]);
     expect(storeCountries("Považská Bystrica, SK, 017 01", ["CA"])).toEqual(["SK"]);
     // Kenitra and Neiva are known towns, so the reader's own reading already gives Morocco and Colombia.

@@ -1,5 +1,5 @@
 import { CANONICAL_CODE, countryCode } from "@/lib/location";
-import { cityCountries, MAX_CITY_WORDS } from "./cities";
+import { cityCountries, townNamesOf, MAX_CITY_WORDS } from "./cities";
 import { SHARED_SUBDIVISION_NAMES, SUBDIVISION_CODES, subdivisionByName, subdivisionCountries } from "./subdivisions";
 
 /**
@@ -104,6 +104,10 @@ const WORD_CODES = new Set(codes("IS NO ME OR AS TO SO BE AM AT BY DO IF ON UP O
  * over them even when it is a weak one ("Böblingen, BW" is Baden-Württemberg, not Botswana).
  */
 const TINY = new Set(codes("VA VU CW NC KY MS MO BW SN SL ST SH TG MH CG MG YT NU LI SC GL AI AG SZ VC KN LC PW FM TV KI WS NR AD SM MC BQ SX"));
+/** Postcode shapes that tell apart a state name two countries share (QA B round 10: La Rioja, AR or ES). */
+const SHARED_NAME_POSTCODE: Record<string, RegExp> = { AR: /^[1-9]\d{3}$/, ES: /^(?:0[1-9]|[1-4]\d|5[0-2])\d{3}$/ };
+/** German state codes that are also small countries: the German reading needs a German place next to it (QA B round 10). */
+const GERMAN_STATE_NEEDS_TOWN = new Set(["SL", "SN", "BW"]);
 /** Codes that, standing alone next to "Remote", are more often a country than a US state. */
 const REMOTE_COUNTRY_FIRST = new Set(codes("CA DE IN IL CO AR ID"));
 const WORLD_WORDS = new Set(["worldwide", "anywhere", "global", "globally", "everywhere", "world"]);
@@ -249,7 +253,7 @@ type Match =
   | { type: "region"; countries: string[]; one: boolean }
   | { type: "subname"; countries: string[]; shared: boolean; name: string }
   | { type: "code"; code: string }
-  | { type: "city"; countries: string[]; homonym: boolean }
+  | { type: "city"; countries: string[]; homonym: boolean; weak?: boolean }
   | { type: "world" };
 
 /** The longest place phrase starting at word i of a part. */
@@ -292,7 +296,7 @@ function matchAt(words: Word[], i: number, totalWords: number, lowerText: boolea
     if (subs.length && !(city && !city.homonym && subs.length === 1 && city.countries[0] !== subs[0].country)) {
       return { n, m: { type: "subname", countries: [...new Set(subs.map((s) => s.country))], shared: subs.length > 1, name: slice.map((w) => w.raw).join(" ") } };
     }
-    if (city) return { n, m: { type: "city", countries: city.countries, homonym: city.homonym } };
+    if (city) return { n, m: { type: "city", countries: city.countries, homonym: city.homonym, weak: city.weak } };
     if (n === 1 && WORLD_WORDS.has(phrase)) return { n, m: { type: "world" } };
   }
   return null;
@@ -411,6 +415,7 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
 
   const seenCodes = new Set<string>();
   const seenShared = new Set<string>();
+  const germanAround = found.some((g) => (g.m.type === "city" || g.m.type === "region" || g.m.type === "subname") && g.m.countries.includes("DE"));
   for (const f of found) {
     const at = f.part * 100 + f.word;
     const m = f.m;
@@ -441,6 +446,14 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
       // "Ontario, CA 91761" is a town in California: a state name followed by another country's state is a town too.
       const demote = !m.shared && f.part < lastPart && laterOtherCountry(f, m.countries);
       for (const c of m.countries) ev.push({ country: c, w: demote ? 20 : m.shared ? 30 : 60, kind: "subdivision", at });
+      // A name two countries share takes the one whose postcode the line writes as a part of its own ("5300, LA RIOJA" is
+      // Argentina, "26001, La Rioja" Spain; QA B round 10).
+      if (m.shared) {
+        for (const c of m.countries) {
+          const shape = SHARED_NAME_POSTCODE[c];
+          if (shape && parts.some((pt) => shape.test(pt.text))) ev.push({ country: c, w: 40, kind: "postal", at });
+        }
+      }
     } else if (m.type === "city") {
       // A shared name counts a little; its first reading (London → GB) a hair more, so the name alone still decides.
       m.countries.forEach((c, k) => ev.push({ country: c, w: m.homonym ? (k === 0 ? 16 : 15) : 40, kind: "city", at }));
@@ -473,6 +486,9 @@ function resolveSegment(seg: string, hint: { code: string; w: number } | null, r
       const isoBacked = iso.has(code) && backs(code) > 0;
       for (const c of subdivisionCountries(code)) {
         if (isoBacked && subWeight(c, code) < 40) continue;
+        // SL, SN, BW as a German state need something German in the place: a German town, Germany or a German state
+        // ("Homburg, SL" is Saarland; "Région de Thiès, SN" is Senegal, "Bonthe, SL" Sierra Leone). QA B round 10.
+        if (c === "DE" && GERMAN_STATE_NEEDS_TOWN.has(code) && !germanAround) continue;
         ev.push({ country: c, w: subWeight(c, code) + backs(c), kind: "subdivision", at, fromCode: true });
       }
       if (iso.has(code)) ev.push({ country: code, w: (TINY.has(code) ? 20 : 40) + backs(code), kind: "code", at });
@@ -654,7 +670,8 @@ function placesOf(seg: string): string[] {
         // A shared town name ("Cambridge, Boston, MA") does not open a place of its own: the next town reads with it.
         if (!f.m.homonym) hasTown = true;
         towns.push(f.words.map((w) => w.low).join(" "));
-        townCountries.push(...f.m.countries);
+        // A German town from the long list never splits a place ("Wildbad 8, 9323 Neumarkt, Österreich"; QA B round 10).
+        if (!f.m.weak) townCountries.push(...f.m.countries);
       }
       if (f.m.type === "region" && f.m.one) country = f.m.countries[0];
       // A country code its town backs ("Dublin, IE") gives the place its country too.
@@ -683,7 +700,33 @@ function prefixBacked(piece: string, code: string): boolean {
       if (c && !c.homonym && c.countries.includes(code)) return true;
     }
   }
-  return false;
+  // A town of that country spelled with one letter off right after the prefix ("AR-Bueno Aires-…"; QA B round 10).
+  const lead = norm(rest.split(/\s*[-–—~,]\s*/)[0] ?? "");
+  return lead.length >= 6 && townNamesOf(code).some((t) => t.length >= 6 && oneEditApart(lead, t));
+}
+
+/** Whether two words are at most one insertion, deletion or substitution apart. */
+function oneEditApart(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
 }
 
 /**
@@ -880,12 +923,15 @@ export function storedCodeSupport(raw: string, code: string, primary: string): C
 /**
  * Postcode shapes of countries whose code is also a US, Canadian or Australian state code, only where the shape can never
  * be a US ZIP (QA B round 8, Pedro): four digits, six or seven digits, "017 01", "B1617AAA". Countries with five-digit
- * postcodes (MA, DE, LA, ID, ME, SD, PE, SA, MN…) need a known town; a ZIP out of the state's range is never evidence for
- * them ("Chelsea, MA 12150", "Newark, DE 07102", "Remote - LA 90001" stay US).
+ * postcodes (MA, LA, ID, ME, SD, PE, SA, MN…) need a known town; a ZIP out of the state's range is never evidence for
+ * them ("Chelsea, MA 12150", "Remote - LA 90001" stay US). Germany is the exception: its postcode regions are known.
  */
 const POSTCODE_SHAPE: Record<string, RegExp> = {
   AL: /^\d{4}$/, AR: /^(?:\d{4}|[A-Z]\d{4}[A-Z]{3})$/, AZ: /^(?:AZ ?)?\d{4}$/, CO: /^\d{6}$/, IL: /^\d{7}$/, IN: /^\d{6}$|^\d{3} \d{3}$/,
   MD: /^(?:MD-?)?\d{4}$/, NE: /^\d{4}$/, PA: /^\d{4}$/, SK: /^\d{3} \d{2}$/, TN: /^\d{4}$/,
+  // German postcodes (QA B round 10, Pedro): a used postcode region (no 00, 05, 11, 43, 62; at most 99998) and never a
+  // Delaware ZIP (197–199). Still no evidence when a known US town is in the line ("Newark, DE 07102").
+  DE: /^(?!00|05|11|43|62|19[7-9]|99999)\d{5}$/,
 };
 /**
  * Positive evidence that `code` in this line is the country, not a state of `primary`: a known town of that country, or a
@@ -969,6 +1015,18 @@ export function parseLocation(raw: string, opts: ParseOptions = {}): ParsedLocat
       r.countries = [code];
       r.confidence = "code";
     } else if (subs.length || isIso) ambiguous = true;
+  }
+  // "BW | ET | NA | ZA": in a list of bare country codes, a small country's code is that country too when it is no US,
+  // Canadian or Australian state (QA B round 10).
+  if (!stateList && results.some((r) => r.bare && r.confidence === "code")) {
+    for (const r of results) {
+      if (!r.bare || r.countries.length) continue;
+      const { code } = r.bare;
+      if (isoCodes().has(code) && !WORD_CODES.has(code) && !subdivisionCountries(code).some((c) => c === "US" || c === "CA" || c === "AU")) {
+        r.countries = [code];
+        r.confidence = "code";
+      }
+    }
   }
   // "Lebanon, TN | Lebanon - West Main St": a later location that starts with the same name as an earlier one is that place
   // again (a store of the same town), not the country the bare name would be.

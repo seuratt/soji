@@ -1,3 +1,4 @@
+import { DE_TOWNS } from "./de-towns";
 /**
  * Cities that decide a country when the location names no country or state (AUDITORIA_LOCALIZACAO_WORLDWIDE_2026-12-05 §6
  * P0.1 step 4). Keys are lower case, no accents, punctuation as spaces ("st john s" for "St. John's").
@@ -35,7 +36,9 @@ const BY_COUNTRY: Record<string, string> = {
     redlands, ontario ca, temecula, chula vista, carlsbad ca, oceanside, escondido, thousand oaks, ventura, oxnard, san bernardino, palm springs,
     daly city, south san francisco, san mateo, foster city, pleasanton, walnut creek, concord ca, emeryville, livermore, milpitas, los gatos,
     panama city beach, st augustine, sarasota, naples fl, fort myers, pensacola, clearwater, lakeland, daytona beach, melbourne fl, kissimmee,
-    hialeah, coral gables, doral, miramar, pembroke pines, hollywood fl, sunrise fl, plantation fl, weston fl, jupiter fl, ocala`,
+    hialeah, coral gables, doral, miramar, pembroke pines, hollywood fl, sunrise fl, plantation fl, weston fl, jupiter fl, ocala,
+    middletown, smyrna, milford, elsmere, new castle, millsboro, selbyville, bridgeville, delmar, ocean view,
+    rehoboth beach, hockessin, pike creek, claymont, frederica, cheswold, delaware city, millville, dagsboro, frankford, harrington`,
   CA: `toronto, vancouver, montreal, montréal, ottawa, calgary, edmonton, winnipeg, quebec city, ville de quebec, halifax, victoria bc, saskatoon,
     regina, mississauga, brampton, markham, vaughan, richmond hill, oakville, burlington on, kitchener, waterloo on, guelph, barrie, oshawa,
     london on, hamilton on, windsor on, kingston on, sudbury, thunder bay, burnaby, surrey bc, coquitlam, kelowna, kamloops, nanaimo, laval,
@@ -114,7 +117,7 @@ const BY_COUNTRY: Record<string, string> = {
   LT: "vilnius, kaunas, klaipeda, siauliai, panevezys",
   UA: "kyiv, kiev, kharkiv, odesa, odessa, dnipro, lviv, zaporizhzhia",
   TR: "istanbul, ankara, izmir, bursa, antalya, adana, konya, gaziantep, kocaeli, gebze",
-  IL: "tel aviv, tel aviv yafo, jerusalem, haifa, herzliya, petah tikva, ramat gan, beer sheva, netanya, rehovot, raanana, hod hasharon, rosh haayin, yokneam, tirat carmel",
+  IL: "tel aviv, tel aviv yafo, jerusalem, haifa, herzliya, petah tikva, ramat gan, beer sheva, netanya, rehovot, raanana, hod hasharon, rosh haayin, yokneam, tirat carmel, holon, bat yam, ashdod, ashkelon, kfar saba, modiin, rishon lezion, lod, ramla, bnei brak, eilat, hamerkaz, hadarom, hatsafon",
   AE: "dubai, abu dhabi, sharjah, ajman, ras al khaimah, al ain, fujairah",
   SA: "riyadh, jeddah, dammam, mecca, makkah, medina, khobar, al khobar, dhahran, neom, jubail, yanbu",
   QA: "doha, lusail, al rayyan",
@@ -274,6 +277,9 @@ export const HOMONYMS: Record<string, string[]> = {
   georgetown: ["GY", "MY", "US"],
   // Penang and the capital of the Cayman Islands (QA B round 8: "George Town, George Town, KY").
   "george town": ["MY", "KY"],
+  // Newark and Dover (US and English towns): a "DE" after it with a German-looking postcode is still Delaware (QA B round 10).
+  newark: ["US", "GB"],
+  dover: ["US", "GB"],
   "st petersburg": ["RU", "US"],
   "saint petersburg": ["RU", "US"],
   "san juan": ["PR", "AR"],
@@ -307,10 +313,10 @@ export const HOMONYMS: Record<string, string[]> = {
   carlisle: ["GB", "US", "AU"],
 };
 
-let index: Map<string, { countries: string[]; homonym: boolean }> | null = null;
+let index: Map<string, { countries: string[]; homonym: boolean; weak?: boolean }> | null = null;
 
 /** Country readings of a city name (lower case, no accents). A trailing state or country hint ("portland or") is part of the key. */
-export function cityCountries(name: string): { countries: string[]; homonym: boolean } | undefined {
+export function cityCountries(name: string): { countries: string[]; homonym: boolean; weak?: boolean } | undefined {
   if (!index) {
     index = new Map();
     for (const [country, names] of Object.entries(BY_COUNTRY)) {
@@ -320,8 +326,15 @@ export function cityCountries(name: string): { countries: string[]; homonym: boo
       }
     }
     for (const [n, countries] of Object.entries(HOMONYMS)) index.set(n, { countries, homonym: true });
+    // German towns from GeoNames: weak readings, never over a name already known (QA B round 10).
+    for (const n of list(DE_TOWNS)) if (!index.has(n)) index.set(n, { countries: ["DE"], homonym: true, weak: true });
   }
   return index.get(name);
+}
+
+/** The town names one country lists (lower case, no accents), for the "XX-Town" prefix check. */
+export function townNamesOf(country: string): string[] {
+  return list(BY_COUNTRY[country] ?? "").map((n) => n.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
 }
 
 export const MAX_CITY_WORDS = 5;

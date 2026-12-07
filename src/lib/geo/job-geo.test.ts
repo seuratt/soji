@@ -223,7 +223,8 @@ describe("QA B round 7 (listed misses only)", () => {
     // Freetown is a known Sierra Leone town (QA B round 9, Pedro); a bare SL with no town still shows nothing.
     expect(geo("Freetown, SL", "SL").codes).toEqual(["SL"]);
     expect(geo("Remote, SL", "SL").codes).toEqual([]);
-    expect(geo("Absa Prime Plaza (BW)", "BW").codes).toEqual([]);
+    // BW as Baden-Württemberg needs a German place (QA B round 10, Pedro): with none, the stored Botswana stands.
+    expect(geo("Absa Prime Plaza (BW)", "BW").codes).toEqual(["BW"]);
   });
   it("a province code confirmed by its town keeps the stored country", () => {
     expect(geo("Victoria, BC - Sunrise of Victoria", "CA").country).toBe("CA");

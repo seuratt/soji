@@ -96,7 +96,7 @@ export const SUBDIVISION_NAMES: Record<string, string[]> = {
   IE: ["county dublin", "co dublin", "county cork", "co cork", "county galway", "co galway", "county limerick", "co limerick", "county kildare", "co kildare", "county mayo", "co mayo", "county meath", "co meath", "county wicklow", "co wicklow", "county clare", "co clare", "county kerry", "co kerry", "county waterford", "co waterford", "county louth", "co louth", "county tipperary", "co tipperary", "county donegal", "co donegal", "county westmeath", "co westmeath", "county wexford", "co wexford", "county kilkenny", "co kilkenny", "county sligo", "co sligo"],
   CN: ["guangdong", "jiangsu", "zhejiang", "shandong", "sichuan", "hubei", "fujian", "henan", "hunan", "anhui", "liaoning", "shaanxi"],
   PH: ["metro manila", "cebu province", "calabarzon"],
-  AR: ["provincia de buenos aires", "cordoba province", "santa fe province", "mendoza province"],
+  AR: ["provincia de buenos aires", "cordoba province", "santa fe province", "mendoza province", "la rioja"],
   ZA: ["gauteng", "western cape", "kwazulu natal", "eastern cape"],
   JP: ["kanagawa", "osaka prefecture", "aichi", "hokkaido", "fukuoka prefecture"],
   NZ: ["auckland region", "waikato", "wellington region"],

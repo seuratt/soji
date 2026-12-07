@@ -281,14 +281,18 @@ export async function revokeFounderBonusOnRefund(paymentIntent: string, stripe: 
  * null when the payment is not a SOJI Pro subscription's. Both webhook paths use it: MySQL runs it directly, PostgreSQL runs it
  * inside recordPostgresStripeEvent (round 2, N-M4).
  */
-export async function appRefundWork(paymentIntent: string, stripe: RefundStripe, now = new Date()): Promise<(() => Promise<void>) | null> {
+export async function appRefundWork(paymentIntent: string, stripe: RefundStripe, now = new Date(), full = true): Promise<(() => Promise<void>) | null> {
   const { invoiceId, sub } = await paymentSubscription(paymentIntent, stripe);
   const { isAppSubscription, syncSubscription } = await import("./billing-sync");
   if (!sub || !isAppSubscription(sub)) return null;
   return async () => {
-    const changed = await revokeFounderBonus(sub, stripe, "refund", now);
-    if (changed) await syncSubscription(changed);
-    // Invites (spec 2026-12-07): a refunded first invoice of an invited friend, within 14 days, voids an unused month.
+    // The founder free month follows a full refund only (D4); a partial refund leaves it.
+    if (full) {
+      const changed = await revokeFounderBonus(sub, stripe, "refund", now);
+      if (changed) await syncSubscription(changed);
+    }
+    // Invites (spec 2026-12-07; round 2, Pedro 07/12): ANY refund, partial or full, of an invited friend's first invoice
+    // within 14 days voids an unused month.
     const { inviteInvoiceReversed } = await import("./invites/service");
     await inviteInvoiceReversed(invoiceId, "refunded", stripe as unknown as import("./subscription-extensions").ExtStripe, now);
   };

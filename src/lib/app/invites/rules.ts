@@ -16,7 +16,7 @@ const DAY_MS = 86_400_000;
 
 /** PENDING (signed up, not paid) | DEFERRED (paid, over the monthly limit: decided again next month) | REWARDED | REJECTED. */
 export type ReferralStatus = "PENDING" | "DEFERRED" | "REWARDED" | "REJECTED";
-export type RejectReason = "same_person" | "refunded" | "disputed" | "deleted";
+export type RejectReason = "same_person" | "same_payment" | "refunded" | "disputed" | "deleted";
 
 export const isReferralCode = (v: unknown): v is string => typeof v === "string" && /^[A-Z2-9]{8}$/.test(v);
 
@@ -34,9 +34,16 @@ export function paymentDecision(input: {
   inviterSignals: { ip: string[]; device: string[] };
   invitee: { ipHash: string | null; deviceHash: string | null };
   rewardedThisMonth: number;
-}): { ok: true } | { ok: false; reason: "same_person" | "monthly_limit" } {
+  /** Round 2 (Pedro 07/12): the friend's payment (hashed card fingerprint and Stripe customer) and the ones it must not match:
+   *  the inviter's own, and those of the inviter's other friends who already paid. */
+  payment?: { card: string | null; customer: string | null };
+  taken?: { cards: string[]; customers: string[] };
+}): { ok: true } | { ok: false; reason: "same_person" | "same_payment" | "monthly_limit" } {
   const { ip, device } = input.inviterSignals;
   if ((input.invitee.ipHash && ip.includes(input.invitee.ipHash)) || (input.invitee.deviceHash && device.includes(input.invitee.deviceHash))) return { ok: false, reason: "same_person" };
+  const pay = input.payment;
+  const taken = input.taken ?? { cards: [], customers: [] };
+  if (pay && ((pay.card && taken.cards.includes(pay.card)) || (pay.customer && taken.customers.includes(pay.customer)))) return { ok: false, reason: "same_payment" };
   if (input.rewardedThisMonth >= REFERRAL_MONTHLY_LIMIT) return { ok: false, reason: "monthly_limit" };
   return { ok: true };
 }
@@ -79,7 +86,7 @@ export type InviteRowState =
 export function inviteRowState(r: { status: string; reason: string | null; appliedAt: Date | null; paidAt: Date | null; months: number | null; days: number | null }): InviteRowState {
   if (r.status === "REWARDED") return { state: "rewarded", applied: !!r.appliedAt || (r.months == null && r.days != null), days: r.months == null ? r.days : null };
   if (r.status === "REJECTED") {
-    const reason = r.reason === "same_person" || r.reason === "refunded" || r.reason === "disputed" || r.reason === "deleted" || r.reason === "inactive" ? r.reason : "other";
+    const reason = r.reason === "same_person" || r.reason === "same_payment" || r.reason === "refunded" || r.reason === "disputed" || r.reason === "deleted" || r.reason === "inactive" ? r.reason : "other";
     return { state: "not_counted", reason };
   }
   // A DEFERRED row only means "paid, waiting for a month with room" when the payment is recorded (older rows: still waiting to pay).

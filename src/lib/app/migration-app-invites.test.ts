@@ -29,4 +29,16 @@ describe("App invites migration", () => {
     expect(sup).toContain('CREATE INDEX IF NOT EXISTS "ProReferral_invoiceRef_idx"');
     expect(sup).not.toMatch(/DROP|RENAME/i);
   });
+
+  it("round 2: the hashed payment columns, in APP_STEPS, mirrored in Supabase and in both schemas", () => {
+    const st = statements(read("prisma/migrations/20261207180000_invites_payment_signals/migration.sql"));
+    expect(st).toHaveLength(2);
+    const steps = new Set(APP_STEPS.map((s) => s.sql.replace(/\s+/g, " ").trim()));
+    for (const x of st) expect(steps.has(x), x).toBe(true);
+    const sup = read("prisma/supabase/migrations/20261207180000_invites_payment_signals/migration.sql");
+    for (const c of ["cardHash", "customerHash"]) {
+      expect(sup).toContain(`ADD COLUMN IF NOT EXISTS "${c}" VARCHAR(64)`);
+      for (const f of ["prisma/schema.prisma", "prisma/supabase/schema.prisma"]) expect(read(f)).toMatch(new RegExp(`\\n  ${c}\\s+String\\?`));
+    }
+  });
 });

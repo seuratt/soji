@@ -34,6 +34,17 @@ describe("invites · payment decision", () => {
     expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("d") }, rewardedThisMonth: 3 })).toEqual({ ok: false, reason: "monthly_limit" });
     expect(paymentDecision({ inviterSignals: sig, invitee: { ipHash: h("a"), deviceHash: null }, rewardedThisMonth: 3 })).toEqual({ ok: false, reason: "same_person" });
   });
+  it("round 2: the same card or Stripe customer as the inviter or another paying friend never counts, before the limit", () => {
+    const base = { inviterSignals: sig, invitee: { ipHash: h("c"), deviceHash: h("d") }, rewardedThisMonth: 0 };
+    const taken = { cards: [h("card-1")], customers: [h("cus-1")] };
+    expect(paymentDecision({ ...base, payment: { card: h("card-1"), customer: h("cus-9") }, taken })).toEqual({ ok: false, reason: "same_payment" });
+    expect(paymentDecision({ ...base, payment: { card: h("card-9"), customer: h("cus-1") }, taken })).toEqual({ ok: false, reason: "same_payment" });
+    expect(paymentDecision({ ...base, payment: { card: h("card-9"), customer: h("cus-9") }, taken })).toEqual({ ok: true });
+    expect(paymentDecision({ ...base, payment: { card: null, customer: null }, taken })).toEqual({ ok: true });
+    expect(paymentDecision({ ...base, rewardedThisMonth: 3, payment: { card: h("card-1"), customer: null }, taken })).toEqual({ ok: false, reason: "same_payment" });
+    // Same person still comes first.
+    expect(paymentDecision({ ...base, invitee: { ipHash: h("a"), deviceHash: null }, payment: { card: h("card-1"), customer: null }, taken })).toEqual({ ok: false, reason: "same_person" });
+  });
   it("only an invoice that paid money qualifies; the month starts on the 1st (UTC)", () => {
     expect(qualifyingInvoice({ amountPaid: 1900 })).toBe(true);
     expect(qualifyingInvoice({ amountPaid: 0 })).toBe(false);
@@ -75,7 +86,7 @@ describe("invites · what the inviter sees", () => {
     expect(r({ status: "REWARDED", months: 1 })).toEqual({ state: "rewarded", applied: false, days: null });
     expect(r({ status: "REWARDED", months: 1, appliedAt: new Date() })).toEqual({ state: "rewarded", applied: true, days: null });
     expect(r({ status: "REWARDED", days: 7 })).toEqual({ state: "rewarded", applied: true, days: 7 });
-    for (const reason of ["same_person", "refunded", "disputed", "deleted", "inactive"] as const) expect(r({ status: "REJECTED", reason })).toEqual({ state: "not_counted", reason });
+    for (const reason of ["same_person", "same_payment", "refunded", "disputed", "deleted", "inactive"] as const) expect(r({ status: "REJECTED", reason })).toEqual({ state: "not_counted", reason });
     expect(r({ status: "REJECTED", reason: "weird" })).toEqual({ state: "not_counted", reason: "other" });
   });
   it("months earned, applied and kept (old 7-day rows are not months)", () => {
@@ -89,7 +100,7 @@ describe("invites · what the inviter sees", () => {
   it("every row state and reason has copy in pt, en and es", () => {
     for (const l of ["pt", "en", "es"] as const) {
       const c = INVITES_COPY[l].page;
-      for (const k of ["same_person", "refunded", "disputed", "deleted", "inactive", "other"] as const) expect(c.reasons[k].trim()).not.toBe("");
+      for (const k of ["same_person", "same_payment", "refunded", "disputed", "deleted", "inactive", "other"] as const) expect(c.reasons[k].trim()).not.toBe("");
       expect(c.rules.length).toBe(INVITES_COPY.pt.page.rules.length);
     }
   });

@@ -30,6 +30,8 @@ vi.mock("@/lib/app/settings", async (orig) => {
 const subs = new Map<string, Stripe.Subscription & { trial_end: number | null }>();
 const invoicesByPi = new Map<string, Stripe.Invoice>();
 const seenKeys = new Map<string, string>();
+/** Fixture card fingerprints by payment intent (never a real card). */
+const cardOf = new Map<string, string>();
 const fake = {
   subscriptions: {
     retrieve: vi.fn(async (id: string) => {
@@ -51,7 +53,20 @@ const fake = {
       return structuredClone(s);
     }),
   },
-  invoicePayments: { list: vi.fn(async (q: { payment: { payment_intent: string } }) => ({ data: invoicesByPi.has(q.payment.payment_intent) ? [{ invoice: invoicesByPi.get(q.payment.payment_intent) }] : [] })) },
+  // By payment intent (refunds, disputes) or by invoice (round 2: the card behind a paid invoice, from fixtures only).
+  invoicePayments: {
+    list: vi.fn(async (q: { payment?: { payment_intent: string }; invoice?: string }) => {
+      if (q.invoice) {
+        const pi = [...invoicesByPi.entries()].find(([, i]) => i.id === q.invoice)?.[0];
+        return { data: pi && cardOf.has(pi) ? [{ status: "paid", payment: { type: "payment_intent", payment_intent: pi } }] : [] };
+      }
+      const pi = q.payment!.payment_intent;
+      return { data: invoicesByPi.has(pi) ? [{ invoice: invoicesByPi.get(pi) }] : [] };
+    }),
+  },
+  paymentIntents: { retrieve: vi.fn(async (id: string) => ({ id, payment_method: { id: `pm_${id}`, card: { fingerprint: cardOf.get(id) } } })) },
+  paymentMethods: { retrieve: vi.fn() },
+  charges: { retrieve: vi.fn() },
   invoices: { retrieve: vi.fn(async (id: string) => [...invoicesByPi.values()].find((i) => i.id === id)) },
 };
 vi.mock("@/lib/app/stripe-app", async (orig) => ({ ...(await orig<typeof import("@/lib/app/stripe-app")>()), getAppStripe: () => fake }));
@@ -75,19 +90,20 @@ describe.skipIf(!run)(`Invites (${testAppDb()})`, () => {
     ids.push(a.id);
     return a;
   };
-  const subscribe = (accountId: string, periodEnd = T + 30 * DAY) => {
+  const subscribe = (accountId: string, periodEnd = T + 30 * DAY, customer?: string) => {
     const sub = {
       id: `sub_${TAG}_${accountId.slice(-6)}`, object: "subscription", status: "active", cancel_at_period_end: false, cancel_at: null, canceled_at: null, trial_end: null,
-      customer: `cus_${TAG}_${accountId.slice(-6)}`, metadata: { kind: "app", accountId },
+      customer: customer ?? `cus_${TAG}_${accountId.slice(-6)}`, metadata: { kind: "app", accountId },
       items: { data: [{ current_period_start: T, current_period_end: periodEnd, price: { id: "price_month", unit_amount: 1900, currency: "eur", recurring: { interval: "month", interval_count: 1 }, product: "prod_test" } }] },
     } as unknown as Stripe.Subscription & { trial_end: number | null };
     subs.set(sub.id, sub);
     return sub;
   };
   /** One paid invoice through the real webhook handler (inside the App transaction on PostgreSQL), like Stripe would send it. */
-  const pay = async (sub: Stripe.Subscription, o: { amount?: number; reason?: string; paidAt?: number } = {}) => {
+  const pay = async (sub: Stripe.Subscription, o: { amount?: number; reason?: string; paidAt?: number; card?: string } = {}) => {
     const id = `in_${TAG}_${randomUUID().slice(0, 8)}`;
     const pi = `pi_${id}`;
+    if (o.card) cardOf.set(pi, o.card);
     const inv = {
       id, status: "paid", amount_paid: o.amount ?? 1900, amount_due: o.amount ?? 1900, currency: "eur", created: o.paidAt ?? T, attempt_count: 1,
       billing_reason: o.reason ?? "subscription_create", customer: sub.customer, parent: { subscription_details: { subscription: sub.id } },
@@ -243,5 +259,60 @@ describe.skipIf(!run)(`Invites (${testAppDb()})`, () => {
     await deliver(`evt_late_${TAG}`, "charge.refunded", late!);
     expect((await refOf(f1.id)).status).toBe("REWARDED");
     expect(await events(inviter.id, "INVITE_KEPT")).toHaveLength(1);
+  });
+
+  it("round 2: the same card or Stripe customer as the inviter or another paying friend never counts (delete-and-resign too); any refund, partial included, voids", async () => {
+    const inviter = await mk("r2-inviter");
+    const code = await svc.ensureInviteCode(inviter.id, { ip: "10.20.0.1", device: "device-r2-inviter" });
+    // The inviter pays with their card: its fingerprint is kept hashed on their PAID row.
+    const own = subscribe(inviter.id);
+    await pay(own, { card: "fp_fixture_inviter" });
+    const paidRow = (await events(inviter.id, "PAID"))[0]!;
+    const meta = paidRow.meta as { card?: string; customer?: string };
+    expect(meta.card).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(paidRow.meta)).not.toContain("fp_fixture");
+    const friend = async (name: string, o: { card?: string; customer?: string } = {}) => {
+      const f = await mk(name);
+      await svc.recordReferralSignup(f.id, code, { ip: `10.21.0.${ids.length}`, device: `device-r2-${name}` });
+      const p = await pay(subscribe(f.id, T + 30 * DAY, o.customer), { card: o.card });
+      return { f, ...p };
+    };
+    // Same card as the inviter.
+    const a = await friend("r2-a", { card: "fp_fixture_inviter" });
+    expect(await refOf(a.f.id)).toMatchObject({ status: "REJECTED", reason: "same_payment" });
+    // Same Stripe customer as the inviter (the webhook would file that invoice under the customer's account, so the friend's
+    // payment is handed to the service directly, with the signals read from the invoice).
+    const c = await mk("r2-c");
+    await svc.recordReferralSignup(c.id, code, { ip: "10.21.9.9", device: "device-r2-c" });
+    const cInv = { id: `in_${TAG}_r2c`, customer: own.customer, amount_paid: 1900 } as unknown as Stripe.Invoice;
+    const cPay = await svc.invoicePaymentSignals(cInv, fake as never);
+    expect(await svc.inviteInvoicePaid(c.id, { id: cInv.id, amountPaid: 1900, paidAt: new Date(T * 1000), payment: cPay }, null)).toBe("same_payment");
+    expect(await refOf(c.id)).toMatchObject({ status: "REJECTED", reason: "same_payment" });
+    // Own card → counts; only hashes are stored.
+    const b = await friend("r2-b", { card: "fp_fixture_b" });
+    const rb = await refOf(b.f.id);
+    expect(rb).toMatchObject({ status: "REWARDED", months: 1 });
+    expect(rb.cardHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(rb.customerHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(rb)).not.toContain("fp_fixture");
+    // B deletes the account and signs up again with the same card (new account, new Stripe customer) → does not count.
+    await prisma.academyLearner.update({ where: { id: b.f.id }, data: { deletedAt: new Date() } });
+    const again = await friend("r2-b-again", { card: "fp_fixture_b" });
+    expect(await refOf(again.f.id)).toMatchObject({ status: "REJECTED", reason: "same_payment" });
+    // A payment whose card cannot be read is decided on the other signals (customer here): counts.
+    const n = await friend("r2-nocard");
+    expect((await refOf(n.f.id)).status).toBe("REWARDED");
+    expect((await refOf(n.f.id)).cardHash).toBeNull();
+    // Partial refund within 14 days → voids; the founder free month is not touched by a partial refund.
+    const updates = fake.subscriptions.update.mock.calls.length;
+    const partial = await bonus.appRefundWork(n.pi, fake as never, new Date((T + 2 * DAY) * 1000), false);
+    await deliver(`evt_partial_${TAG}`, "charge.refunded", partial!);
+    expect(await refOf(n.f.id)).toMatchObject({ status: "REJECTED", reason: "refunded" });
+    expect(fake.subscriptions.update.mock.calls.slice(updates).some((call) => JSON.stringify(call).includes("founderBonusRemoved"))).toBe(false);
+    // The page shows the reason, never hashes.
+    const page = (await svc.invitePage(inviter.id))!;
+    const json = JSON.stringify(page);
+    expect(json).not.toContain(rb.cardHash!);
+    expect(page.rows.filter((r) => r.state === "not_counted" && "reason" in r && r.reason === "same_payment")).toHaveLength(3);
   });
 });

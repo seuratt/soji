@@ -60,10 +60,12 @@ export async function POST(req: Request) {
       case "charge.refunded": {
         const c = event.data.object as Stripe.Charge;
         const pi = typeof c.payment_intent === "string" ? c.payment_intent : c.payment_intent?.id;
-        if (pi && c.refunded) {
+        // Invites round 2 (Pedro 07/12): a partial refund also reaches the SOJI Pro work (it only voids an invite month);
+        // CV Review, Academy and the founder free month still act on a full refund only.
+        if (pi && (c.refunded || (c.amount_refunded ?? 0) > 0)) {
           const row = await prisma.cvReview.findFirst({ where: { stripePaymentIntent: pi } });
           if (row) {
-            if (!row.refundedAt) {
+            if (c.refunded && !row.refundedAt) {
               await prisma.cvReview.update({ where: { id: row.id }, data: { refundedAt: new Date() } });
               await transition(row.id, ["QUEUED_PAID", "ANALYZING_PAID", "REVIEW_PENDING_PAID", "DELIVERED_PAID", "FAILED"], "REFUNDED", "refunded in Stripe");
             }
@@ -71,11 +73,11 @@ export async function POST(req: Request) {
             // Not a CV Review payment: maybe a SOJI Academy one (the Checkout Session names the learner).
             const sessions = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
             const s0 = sessions.data[0];
-            if (s0?.metadata?.kind === "academy" && s0.client_reference_id) await markAcademyRefunded(s0.client_reference_id);
+            if (s0?.metadata?.kind === "academy" && s0.client_reference_id) { if (c.refunded) await markAcademyRefunded(s0.client_reference_id); }
             // APP-555 (D4): a refund inside the paid first month takes the founder free month back.
             else if (!s0) {
               const { appRefundWork } = await import("@/lib/app/founder-bonus");
-              const work = await appRefundWork(pi, stripe, new Date(event.created * 1000));
+              const work = await appRefundWork(pi, stripe, new Date(event.created * 1000), c.refunded);
               if (work) await work();
             }
           }
@@ -140,10 +142,11 @@ export async function POST(req: Request) {
       if (event.type === "charge.refunded") {
         const charge = object as Stripe.Charge;
         const pi = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
-        if (pi && charge.refunded && !(await prisma.cvReview.findFirst({ where: { stripePaymentIntent: pi }, select: { id: true } }))) {
+        const anyRefund = charge.refunded || (charge.amount_refunded ?? 0) > 0;
+        if (pi && anyRefund && !(await prisma.cvReview.findFirst({ where: { stripePaymentIntent: pi }, select: { id: true } }))) {
           const sessions = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
           const purchase = sessions.data[0];
-          if (purchase?.metadata?.kind === "academy" && purchase.client_reference_id) {
+          if (purchase?.metadata?.kind === "academy" && purchase.client_reference_id && charge.refunded) {
             const id = purchase.client_reference_id;
             const result = await recordPostgresStripeEvent(event, () => markAcademyRefunded(id));
             await finishAcademyRefunded(id);
@@ -152,7 +155,7 @@ export async function POST(req: Request) {
           // APP-555 (D4, round 2): a refunded SOJI Pro subscription payment, same work as the MySQL path, in the App transaction.
           if (!purchase) {
             const { appRefundWork } = await import("@/lib/app/founder-bonus");
-            const work = await appRefundWork(pi, stripe, new Date(event.created * 1000));
+            const work = await appRefundWork(pi, stripe, new Date(event.created * 1000), charge.refunded);
             if (work) {
               const result = await recordPostgresStripeEvent(event, work);
               return NextResponse.json(result === "duplicate" ? { ok: true, duplicate: true } : { ok: true });

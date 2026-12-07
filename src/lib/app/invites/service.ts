@@ -1,5 +1,6 @@
 import { createHmac, randomInt } from "node:crypto";
 import type { Prisma } from "@prisma/client";
+import type Stripe from "stripe";
 import { afterStripeCommit, appDb, stripeTransaction, usingAppPostgres } from "@/lib/app/db";
 import { getAppSettings, type AppSettings } from "@/lib/app/settings";
 import { lockGrantAccount } from "@/lib/app/pro-grant";
@@ -83,7 +84,7 @@ function secret() {
   return s;
 }
 /** Stable HMAC of a signal (IP or device id): comparable, not reversible; the raw value is never stored. */
-export const signalHash = (kind: "ip" | "device", value: string | null | undefined) => (value ? createHmac("sha256", `${secret()}:ref-${kind}`).update(value).digest("hex") : null);
+export const signalHash = (kind: "ip" | "device" | "card" | "customer", value: string | null | undefined) => (value ? createHmac("sha256", `${secret()}:ref-${kind}`).update(value).digest("hex") : null);
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 
@@ -206,7 +207,7 @@ const subEvent = (tx: Pick<Prisma.TransactionClient, "subEvent">, accountId: str
  * Decides one paid invite inside a transaction with the inviter locked: same person → REJECTED; monthly limit → DEFERRED
  * (decided again by the daily job); otherwise REWARDED (1 month, kept until applied). Returns the outcome.
  */
-async function decidePaid(tx: Prisma.TransactionClient, refId: string, at: Date): Promise<"rewarded" | "same_person" | "monthly_limit" | null> {
+async function decidePaid(tx: Prisma.TransactionClient, refId: string, at: Date): Promise<"rewarded" | "same_person" | "same_payment" | "monthly_limit" | null> {
   const row0 = await tx.proReferral.findUnique({ where: { id: refId }, select: { accountId: true } });
   if (!row0) return null;
   const inviter = await lockGrantAccount(tx, row0.accountId);
@@ -215,7 +216,10 @@ async function decidePaid(tx: Prisma.TransactionClient, refId: string, at: Date)
   if (!inviter || inviter.deletedAt) return null;
   const code = await tx.proReferralCode.findUnique({ where: { accountId: cur.accountId }, select: { signals: true } });
   const rewardedThisMonth = await tx.proReferral.count({ where: { accountId: cur.accountId, status: "REWARDED", rewardedAt: { gte: monthStart(at) } } });
-  const d = paymentDecision({ inviterSignals: readSignals(code?.signals), invitee: { ipHash: cur.ipHash, deviceHash: cur.deviceHash }, rewardedThisMonth });
+  const d = paymentDecision({
+    inviterSignals: readSignals(code?.signals), invitee: { ipHash: cur.ipHash, deviceHash: cur.deviceHash }, rewardedThisMonth,
+    payment: { card: cur.cardHash, customer: cur.customerHash }, taken: await takenPayments(tx, cur.accountId, cur.id),
+  });
   if (!d.ok) {
     await tx.proReferral.update({ where: { id: cur.id }, data: { status: d.reason === "monthly_limit" ? "DEFERRED" : "REJECTED", reason: d.reason } });
     return d.reason;
@@ -225,9 +229,68 @@ async function decidePaid(tx: Prisma.TransactionClient, refId: string, at: Date)
   return "rewarded";
 }
 
+/** Round 2 (Pedro 07/12): the payment behind a paid invoice, as HMAC hashes (card fingerprint, Stripe customer). Never card data. */
+export type PaymentSignals = { card: string | null; customer: string | null };
+type PaymentStripe = Pick<Stripe, "invoicePayments" | "paymentIntents" | "paymentMethods" | "charges">;
+const refId = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : v?.id ?? null);
+
+/**
+ * Reads the card fingerprint of a paid invoice: the invoice's payments (from the payload when expanded, otherwise one
+ * `invoicePayments.list` with the payment intent and its payment method expanded), then the payment method's card, or the
+ * charge's card details for an out-of-band charge. A failure only loses the card signal (logged): billing never breaks on it.
+ */
+export async function invoicePaymentSignals(inv: Stripe.Invoice, stripe: PaymentStripe): Promise<PaymentSignals> {
+  const customer = signalHash("customer", refId(inv.customer as string | { id: string } | null));
+  let fingerprint: string | null = null;
+  try {
+    const embedded = (inv as unknown as { payments?: { data?: Stripe.InvoicePayment[] } }).payments?.data;
+    const payments = embedded?.length ? embedded
+      : inv.id ? (await stripe.invoicePayments.list({ invoice: inv.id, limit: 5, expand: ["data.payment.payment_intent.payment_method"] })).data : [];
+    for (const p of payments) {
+      if (p.status && p.status !== "paid") continue;
+      const piRef = p.payment?.payment_intent;
+      if (piRef) {
+        const pi = typeof piRef === "string" ? await stripe.paymentIntents.retrieve(piRef, { expand: ["payment_method"] }) : piRef;
+        const pm = pi.payment_method;
+        const method = typeof pm === "string" ? await stripe.paymentMethods.retrieve(pm) : pm;
+        fingerprint = method?.card?.fingerprint ?? null;
+      } else if (p.payment?.charge) {
+        const ch = typeof p.payment.charge === "string" ? await stripe.charges.retrieve(p.payment.charge) : p.payment.charge;
+        fingerprint = ch.payment_method_details?.card?.fingerprint ?? null;
+      }
+      if (fingerprint) break;
+    }
+  } catch (e) {
+    console.warn("[app] invite: card fingerprint not read", inv.id, e instanceof Error ? e.message : e);
+  }
+  return { card: signalHash("card", fingerprint), customer };
+}
+
+/** The hashed payments a friend's payment must not match: the inviter's own (customer + cards of their paid invoices) and
+ *  those of the inviter's other friends who already paid (any outcome, deleted accounts included: covers delete-and-resign). */
+async function takenPayments(tx: Prisma.TransactionClient, inviterId: string, exceptRef: string): Promise<{ cards: string[]; customers: string[] }> {
+  const cards = new Set<string>();
+  const customers = new Set<string>();
+  const inviter = await tx.academyLearner.findUnique({ where: { id: inviterId }, select: { stripeCustomerId: true } });
+  const own = signalHash("customer", inviter?.stripeCustomerId);
+  if (own) customers.add(own);
+  const paid = await tx.subEvent.findMany({ where: { accountId: inviterId, type: "PAID" }, select: { meta: true }, orderBy: { at: "desc" }, take: 100 });
+  for (const e of paid) {
+    const m = e.meta as { card?: unknown; customer?: unknown } | null;
+    if (typeof m?.card === "string") cards.add(m.card);
+    if (typeof m?.customer === "string") customers.add(m.customer);
+  }
+  const friends = await tx.proReferral.findMany({ where: { accountId: inviterId, paidAt: { not: null }, NOT: { id: exceptRef } }, select: { cardHash: true, customerHash: true } });
+  for (const f of friends) {
+    if (f.cardHash) cards.add(f.cardHash);
+    if (f.customerHash) customers.add(f.customerHash);
+  }
+  return { cards: [...cards], customers: [...customers] };
+}
+
 // ── Stripe webhook hooks ──────────────────────────────────────────────────────────────────────────────────────────
 
-export type PaidInvoice = { id: string | null | undefined; amountPaid: number | null | undefined; paidAt: Date };
+export type PaidInvoice = { id: string | null | undefined; amountPaid: number | null | undefined; paidAt: Date; payment?: PaymentSignals | null };
 
 /**
  * `invoice.paid` for a SOJI Pro subscription (billing-sync.handleAppInvoice), after the PAID SubEvent was written:
@@ -237,9 +300,9 @@ export type PaidInvoice = { id: string | null | undefined; amountPaid: number | 
  *     subscriptions when those are paying.
  * Live only (switch and billing on); otherwise nothing happens.
  */
-export async function inviteInvoicePaid(accountId: string, inv: PaidInvoice, stripe: ExtStripe | null, settings?: AppSettings): Promise<"rewarded" | "same_person" | "monthly_limit" | "not_first" | null> {
+export async function inviteInvoicePaid(accountId: string, inv: PaidInvoice, stripe: ExtStripe | null, settings?: AppSettings): Promise<"rewarded" | "same_person" | "same_payment" | "monthly_limit" | "not_first" | null> {
   if (!(await invitesOn(settings))) return null;
-  let out: "rewarded" | "same_person" | "monthly_limit" | "not_first" | null = null;
+  let out: "rewarded" | "same_person" | "same_payment" | "monthly_limit" | "not_first" | null = null;
   let inviterId: string | null = null;
   const ref = await appDb().proReferral.findUnique({ where: { inviteeId: accountId }, select: { id: true, accountId: true, status: true, paidAt: true } });
   if (ref && !ref.paidAt && (ref.status === "PENDING" || ref.status === "DEFERRED") && inv.id && qualifyingInvoice(inv)) {
@@ -248,7 +311,7 @@ export async function inviteInvoicePaid(accountId: string, inv: PaidInvoice, str
     else {
       inviterId = ref.accountId;
       out = await inviteTx(async (tx) => {
-        const marked = await tx.proReferral.updateMany({ where: { id: ref.id, paidAt: null, status: { in: ["PENDING", "DEFERRED"] } }, data: { paidAt: inv.paidAt, invoiceRef: inv.id! } });
+        const marked = await tx.proReferral.updateMany({ where: { id: ref.id, paidAt: null, status: { in: ["PENDING", "DEFERRED"] } }, data: { paidAt: inv.paidAt, invoiceRef: inv.id!, cardHash: inv.payment?.card ?? null, customerHash: inv.payment?.customer ?? null } });
         if (!marked.count) return null;
         return decidePaid(tx, ref.id, inv.paidAt);
       });
@@ -310,7 +373,7 @@ function inviteSegmentStart(rows: ExtRow[], refId: string): number | null {
 }
 
 /**
- * A refund (`charge.refunded`, full) or a dispute (`charge.dispute.created`) of a SOJI Pro invoice. When it is an invited
+ * A refund (`charge.refunded`, partial or full: round 2) or a dispute (`charge.dispute.created`) of a SOJI Pro invoice. When it is an invited
  * friend's qualifying invoice and it happened within 14 days of that payment, the month stops counting unless it is
  * already running on the inviter's subscription. A month put on a renewal but not started is removed from the ledger after
  * the commit (and again by the daily job if that call fails). Runs whatever the switch (it only ever undoes a reward).

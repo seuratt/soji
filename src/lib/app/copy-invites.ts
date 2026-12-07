@@ -50,7 +50,7 @@ export type InvitesCopy = {
       rewardedDays: string;
       notCounted: string;
     };
-    reasons: { same_person: string; refunded: string; disputed: string; deleted: string; inactive: string; other: string };
+    reasons: { same_person: string; same_payment: string; refunded: string; disputed: string; deleted: string; inactive: string; other: string };
     howTitle: string;
     rules: string[];
   };
@@ -110,6 +110,7 @@ const PT: InvitesCopy = {
     },
     reasons: {
       same_person: "Mesma rede ou dispositivo que tu",
+      same_payment: "Mesmo meio de pagamento que tu ou que outro convite",
       refunded: "O primeiro pagamento foi reembolsado",
       disputed: "O primeiro pagamento foi contestado",
       deleted: "A conta foi apagada",
@@ -121,8 +122,8 @@ const PT: InvitesCopy = {
       "Ganhas 1 mês grátis quando a pessoa que convidaste faz o primeiro pagamento do Pro.",
       "Se já pagas, o mês é somado à tua próxima renovação. Se ainda não pagas, fica guardado e aplica-se quando começares a pagar.",
       "No máximo 3 meses ganhos por mês do calendário. Os seguintes contam num mês com vaga.",
-      "Contas da mesma pessoa, da mesma rede ou do mesmo dispositivo não contam.",
-      "Se o primeiro pagamento for reembolsado ou contestado nos 14 dias seguintes, o mês é anulado, se ainda não tiver começado.",
+      "Contas da mesma pessoa, da mesma rede, do mesmo dispositivo ou com o mesmo cartão ou conta de pagamento não contam.",
+      "Se o primeiro pagamento for reembolsado (no todo ou em parte) ou contestado nos 14 dias seguintes, o mês é anulado, se ainda não tiver começado.",
       "A SOJI não envia nada às pessoas que convidas: só partilhas o teu link.",
     ],
   },
@@ -186,6 +187,7 @@ const EN: InvitesCopy = {
     },
     reasons: {
       same_person: "Same network or device as you",
+      same_payment: "Same payment method as you or another invite",
       refunded: "The first payment was refunded",
       disputed: "The first payment was disputed",
       deleted: "The account was deleted",
@@ -197,8 +199,8 @@ const EN: InvitesCopy = {
       "You get 1 free month when the person you invited makes their first Pro payment.",
       "If you already pay, the month is added to your next renewal. If you don't pay yet, it's kept and used when you start paying.",
       "Up to 3 months earned per calendar month. Any more count in a month with room.",
-      "Accounts from the same person, network or device don't count.",
-      "If the first payment is refunded or disputed within 14 days, the month is cancelled, as long as it hasn't started.",
+      "Accounts from the same person, network or device, or paying with the same card or payment account, don't count.",
+      "If the first payment is refunded (fully or partly) or disputed within 14 days, the month is cancelled, as long as it hasn't started.",
       "SOJI never sends anything to the people you invite: you just share your link.",
     ],
   },
@@ -262,6 +264,7 @@ const ES: InvitesCopy = {
     },
     reasons: {
       same_person: "Misma red o dispositivo que tú",
+      same_payment: "Mismo medio de pago que tú o que otra invitación",
       refunded: "El primer pago se reembolsó",
       disputed: "El primer pago se disputó",
       deleted: "La cuenta se eliminó",
@@ -273,8 +276,8 @@ const ES: InvitesCopy = {
       "Ganas 1 mes gratis cuando la persona que invitaste hace su primer pago de Pro.",
       "Si ya pagas, el mes se suma a tu próxima renovación. Si todavía no pagas, se guarda y se aplica cuando empieces a pagar.",
       "Como máximo 3 meses ganados por mes natural. Los siguientes cuentan en un mes con hueco.",
-      "Las cuentas de la misma persona, red o dispositivo no cuentan.",
-      "Si el primer pago se reembolsa o se disputa en los 14 días siguientes, el mes se anula, siempre que no haya empezado.",
+      "Las cuentas de la misma persona, red o dispositivo, o que pagan con la misma tarjeta o cuenta de pago, no cuentan.",
+      "Si el primer pago se reembolsa (total o parcialmente) o se disputa en los 14 días siguientes, el mes se anula, siempre que no haya empezado.",
       "SOJI no envía nada a las personas que invitas: solo compartes tu enlace.",
     ],
   },

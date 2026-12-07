@@ -253,6 +253,16 @@ describe("refund work shared by both webhook paths (round 2)", () => {
     // Invites (07/12): the same refund is passed to the invite void check, with the invoice id.
     expect(reversed.at(-1)?.slice(0, 2)).toEqual([expect.any(String), "refunded"]);
   });
+  it("round 2: a partial refund keeps the founder free month and only reaches the invite check", async () => {
+    sync.isApp = true;
+    sync.synced.length = 0;
+    const { stripe, update } = fakeStripe();
+    const work = await appRefundWork("pi_1", stripe, new Date(), false);
+    await work!();
+    expect(update).not.toHaveBeenCalled();
+    expect(sync.synced).toHaveLength(0);
+    expect(reversed.at(-1)?.slice(0, 2)).toEqual([expect.any(String), "refunded"]);
+  });
   it("another product, or a payment without an invoice: no work", async () => {
     sync.isApp = false;
     expect(await appRefundWork("pi_1", fakeStripe().stripe)).toBeNull();

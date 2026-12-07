@@ -79,13 +79,26 @@ export async function invitesOn(settings?: AppSettings) {
 
 // ── Codes and attribution ─────────────────────────────────────────────────────────────────────────────────────────
 
-function secret() {
-  const s = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? process.env.CRON_SECRET;
-  if (!s) throw new Error("No signing secret configured");
+let warnedNoSecret = false;
+/** The HMAC key. Rotating AUTH_SECRET while invites are live breaks every stored hash (see the runbook). */
+function secret(): string | null {
+  const s = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || process.env.CRON_SECRET || null;
+  if (!s && !warnedNoSecret) {
+    // QA F4: never throw (invoice.paid must go through); no values in the log.
+    warnedNoSecret = true;
+    console.warn("[app] invite: no signing secret configured; invite signals are skipped");
+  }
   return s;
 }
-/** Stable HMAC of a signal (IP or device id): comparable, not reversible; the raw value is never stored. */
-export const signalHash = (kind: "ip" | "device" | "card" | "customer" | "email", value: string | null | undefined) => (value ? createHmac("sha256", `${secret()}:ref-${kind}`).update(value).digest("hex") : null);
+/**
+ * Stable HMAC of a signal (IP, device id, card fingerprint, Stripe customer, normalised e-mail): comparable, not reversible;
+ * the raw value is never stored. Without a signing secret the signal is skipped (null), never an error.
+ */
+export const signalHash = (kind: "ip" | "device" | "card" | "customer" | "email", value: string | null | undefined) => {
+  if (!value) return null;
+  const key = secret();
+  return key ? createHmac("sha256", `${key}:ref-${kind}`).update(value).digest("hex") : null;
+};
 /** HMAC of the normalised e-mail (round 3, QA M1): "+tag" and Gmail-dots variants of one mailbox hash the same. */
 export const emailHash = (email: string | null | undefined) => signalHash("email", normalizeEmail(email));
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -251,7 +264,14 @@ async function decidePaid(tx: Prisma.TransactionClient, refId: string, at: Date)
 }
 
 /** Round 2 (Pedro 07/12): the payment behind a paid invoice, as HMAC hashes (card fingerprint, Stripe customer). Never card data. */
-export type PaymentSignals = { card: string | null; customer: string | null };
+export type PaymentSignals = {
+  card: string | null;
+  customer: string | null;
+  /** QA F1: the charge was already disputed or refunded when invoice.paid was handled (the dispute can arrive first). */
+  reversed?: "disputed" | "refunded" | null;
+};
+/** QA F6: the Stripe reads here run inside the webhook transaction, so each is capped short; a timeout only drops the signal. */
+const READ = { timeout: 4000 } as const;
 type PaymentStripe = Pick<Stripe, "invoicePayments" | "paymentIntents" | "paymentMethods" | "charges">;
 const refId = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : v?.id ?? null);
 
@@ -263,28 +283,35 @@ const refId = (v: string | { id: string } | null | undefined) => (typeof v === "
 export async function invoicePaymentSignals(inv: Stripe.Invoice, stripe: PaymentStripe): Promise<PaymentSignals> {
   const customer = signalHash("customer", refId(inv.customer as string | { id: string } | null));
   let fingerprint: string | null = null;
+  let reversed: PaymentSignals["reversed"] = null;
+  const chargeState = (ch: Stripe.Charge | null | undefined) =>
+    !ch ? null : ch.disputed ? ("disputed" as const) : (ch.amount_refunded ?? 0) > 0 || ch.refunded ? ("refunded" as const) : null;
   try {
     const embedded = (inv as unknown as { payments?: { data?: Stripe.InvoicePayment[] } }).payments?.data;
     const payments = embedded?.length ? embedded
-      : inv.id ? (await stripe.invoicePayments.list({ invoice: inv.id, limit: 5, expand: ["data.payment.payment_intent.payment_method"] })).data : [];
+      : inv.id ? (await stripe.invoicePayments.list({ invoice: inv.id, limit: 5, expand: ["data.payment.payment_intent.payment_method", "data.payment.payment_intent.latest_charge"] }, READ)).data : [];
     for (const p of payments) {
       if (p.status && p.status !== "paid") continue;
       const piRef = p.payment?.payment_intent;
+      let charge: Stripe.Charge | null = null;
       if (piRef) {
-        const pi = typeof piRef === "string" ? await stripe.paymentIntents.retrieve(piRef, { expand: ["payment_method"] }) : piRef;
+        const pi = typeof piRef === "string" ? await stripe.paymentIntents.retrieve(piRef, { expand: ["payment_method", "latest_charge"] }, READ) : piRef;
         const pm = pi.payment_method;
-        const method = typeof pm === "string" ? await stripe.paymentMethods.retrieve(pm) : pm;
+        const method = typeof pm === "string" ? await stripe.paymentMethods.retrieve(pm, {}, READ) : pm;
         fingerprint = method?.card?.fingerprint ?? null;
+        const lc = pi.latest_charge;
+        charge = typeof lc === "string" ? await stripe.charges.retrieve(lc, {}, READ) : (lc ?? null);
       } else if (p.payment?.charge) {
-        const ch = typeof p.payment.charge === "string" ? await stripe.charges.retrieve(p.payment.charge) : p.payment.charge;
-        fingerprint = ch.payment_method_details?.card?.fingerprint ?? null;
+        charge = typeof p.payment.charge === "string" ? await stripe.charges.retrieve(p.payment.charge, {}, READ) : p.payment.charge;
+        fingerprint = charge.payment_method_details?.card?.fingerprint ?? null;
       }
+      reversed = reversed ?? chargeState(charge);
       if (fingerprint) break;
     }
   } catch (e) {
-    console.warn("[app] invite: card fingerprint not read", inv.id, e instanceof Error ? e.message : e);
+    console.warn("[app] invite: payment signals not read", inv.id, e instanceof Error ? e.message : e);
   }
-  return { card: signalHash("card", fingerprint), customer };
+  return { card: signalHash("card", fingerprint), customer, reversed };
 }
 
 /** The hashed payments a friend's payment must not match: the inviter's own (customer + cards of their paid invoices) and
@@ -325,9 +352,9 @@ export type PaidInvoice = { id: string | null | undefined; amountPaid: number | 
  *     subscriptions when those are paying.
  * Live only (switch and billing on); otherwise nothing happens.
  */
-export async function inviteInvoicePaid(accountId: string, inv: PaidInvoice, stripe: ExtStripe | null, settings?: AppSettings): Promise<"rewarded" | "same_person" | "same_payment" | "monthly_limit" | "deleted" | "not_first" | null> {
+export async function inviteInvoicePaid(accountId: string, inv: PaidInvoice, stripe: ExtStripe | null, settings?: AppSettings): Promise<"rewarded" | "same_person" | "same_payment" | "monthly_limit" | "deleted" | "disputed" | "refunded" | "not_first" | null> {
   if (!(await invitesOn(settings))) return null;
-  let out: "rewarded" | "same_person" | "same_payment" | "monthly_limit" | "deleted" | "not_first" | null = null;
+  let out: "rewarded" | "same_person" | "same_payment" | "monthly_limit" | "deleted" | "disputed" | "refunded" | "not_first" | null = null;
   let inviterId: string | null = null;
   const ref = await appDb().proReferral.findUnique({ where: { inviteeId: accountId }, select: { id: true, accountId: true, status: true, paidAt: true } });
   if (ref && !ref.paidAt && (ref.status === "PENDING" || ref.status === "DEFERRED") && inv.id && qualifyingInvoice(inv)) {
@@ -338,6 +365,14 @@ export async function inviteInvoicePaid(accountId: string, inv: PaidInvoice, str
       out = await inviteTx(async (tx) => {
         const marked = await tx.proReferral.updateMany({ where: { id: ref.id, paidAt: null, status: { in: ["PENDING", "DEFERRED"] } }, data: { paidAt: inv.paidAt, invoiceRef: inv.id!, cardHash: inv.payment?.card ?? null, customerHash: inv.payment?.customer ?? null } });
         if (!marked.count) return null;
+        // QA F1: the charge was already disputed (or refunded) before this invoice.paid was handled, e.g. a dispute event
+        // processed first: the month is never earned.
+        const why = inv.payment?.reversed;
+        if (why) {
+          await tx.proReferral.update({ where: { id: ref.id }, data: { status: "REJECTED", reason: why, voidedAt: inv.paidAt } });
+          await subEvent(tx, ref.accountId, "INVITE_VOIDED", { referral: ref.id, why, before: "reward" }, inv.id ?? null);
+          return why;
+        }
         return decidePaid(tx, ref.id, inv.paidAt);
       });
     }

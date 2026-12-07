@@ -206,5 +206,8 @@ describe("R4 · consent shown, withdrawal, lease expiry", () => {
     expect(leaseExpiry({ providerAware: false, freeRetries: 0, attempts: 0 }, 3)).toBe("requeue");
     expect(leaseExpiry({ providerAware: false, freeRetries: 0, attempts: 2 }, 3)).toBe("fail");
     expect(leaseExpiry({ providerAware: null, freeRetries: null, attempts: 1 }, 3)).toBe("requeue");
+    // R5 · a paid call (Claude fallback or Haiku verifier) in this claim: the lost lease counts, as in production.
+    expect(leaseExpiry({ providerAware: true, freeRetries: 0, attempts: 0 }, 3, true)).toBe("requeue");
+    expect(leaseExpiry({ providerAware: true, freeRetries: 0, attempts: 2 }, 3, true)).toBe("fail");
   });
 });

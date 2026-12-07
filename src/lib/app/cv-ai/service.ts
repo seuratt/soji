@@ -11,7 +11,6 @@ import { loadScoreCtx } from "@/lib/app/cv-score-ctx";
 import { engineBrief, type EngineBrief } from "@/lib/cv/queue";
 import { docToText, isCvDocLocale, type CvDoc } from "@/lib/cv/render";
 import { aiPaused, aiRequestsPaused, noteCodexWorker } from "@/lib/app/ai/cost";
-import { paidUsageSince } from "@/lib/app/ai/cost";
 import { claimOpen, freeRetryAfter, itemProviders, leaseExpiry, LEGACY_OFFER, MAX_FREE_RETRIES, type ClaimOffer } from "@/lib/app/ai/routing";
 import { aiPoolCounts } from "@/lib/app/ai/quota";
 import { extraPrepCredits } from "@/lib/app/job-prep/service";
@@ -19,7 +18,7 @@ import { consentDecision, currentJobPrepConsentVersion, cvAiConsentProviders, cv
 import { queuedCvAiIds } from "@/lib/app/ai/claim-query";
 import { buildBaseDoc } from "@/lib/app/base-cv";
 import { findPIIIn, redactPIIIn } from "@/lib/cv/pii";
-import { issueClaimToken } from "@/lib/app/ai/worker-ops";
+import { issueClaimToken, paidUsageInClaim } from "@/lib/app/ai/worker-ops";
 import { dropFailedCreateSource } from "@/lib/app/ai/create-source";
 import { alertInjection, snippetHash } from "@/lib/app/ai/monitor";
 import { cvVerifierInput } from "@/lib/app/ai/verifier-input";
@@ -177,7 +176,7 @@ export async function claim(limit: number, now: Date, offer: ClaimOffer = LEGACY
   for (const e of expired) {
     // A lost lease is the worker's own failure (crash, restart). R4-L2 · free (with back-off) only for an item a
     // provider-aware worker claimed; an old worker's item behaves exactly as in production.
-    const what = leaseExpiry(e, MAX_ATTEMPTS);
+    const what = leaseExpiry(e, MAX_ATTEMPTS, e.providerAware ? await paidUsageInClaim("CV_AI", e.id, e.claimedAt) : false);
     await appDb().aiCvRequest.updateMany({
       where: { id: e.id, status: "CLAIMED", leaseUntil: e.leaseUntil, attempts: e.attempts },
       data:
@@ -392,7 +391,7 @@ export async function failRequest(id: string, reason: string, mode: { retry: boo
   const row = await appDb().aiCvRequest.findUnique({ where: { id } });
   if (!row || row.status !== "CLAIMED") return { ok: false, status: 409 };
   // R4-L3 · a paid (non-Codex) call already made in this claim → the failure is not free (it counts as before).
-  if (mode.free && (await paidUsageSince("CV_AI", id, row.claimedAt))) mode = { retry: true };
+  if (mode.free && (await paidUsageInClaim("CV_AI", id, row.claimedAt))) mode = { retry: true };
   // Codex provider: technical failures go back to the queue without using an attempt (up to MAX_FREE_RETRIES), as in failJobPrep.
   if (mode.free && (row.freeRetries ?? 0) < MAX_FREE_RETRIES) {
     // R2-m1 · not claimed again before a growing back-off, so it does not sit at the head of the queue.

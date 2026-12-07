@@ -48,8 +48,10 @@ export const FREE_RETRY_MAX_MS = 60 * 60_000;
  * R4-L2 · what a lost lease does to an item. Provider-aware claim: free while the free retries last (with the back-off),
  * then an attempt. Old worker: exactly production (attempt +1 and requeued now, FAILED at the third).
  */
-export function leaseExpiry(e: { providerAware?: boolean | null; freeRetries?: number | null; attempts: number }, maxAttempts: number): "free" | "requeue" | "fail" {
-  if (e.providerAware && (e.freeRetries ?? 0) < MAX_FREE_RETRIES) return "free";
+export function leaseExpiry(e: { providerAware?: boolean | null; freeRetries?: number | null; attempts: number }, maxAttempts: number, paidSinceClaim = false): "free" | "requeue" | "fail" {
+  // R5 · a paid (non-Codex) call in this claim (Claude fallback, Haiku verifier) makes a lost lease count, as in production:
+  // otherwise a crash after a Claude fallback could rerun the item on Claude for free up to MAX_FREE_RETRIES times.
+  if (e.providerAware && !paidSinceClaim && (e.freeRetries ?? 0) < MAX_FREE_RETRIES) return "free";
   return e.attempts + 1 >= maxAttempts ? "fail" : "requeue";
 }
 export function freeRetryAfter(now: Date, freeRetriesSoFar: number): Date {

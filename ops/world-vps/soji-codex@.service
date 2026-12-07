@@ -7,7 +7,11 @@
 # The job is ONE JSON line; the worker keeps the connection open while the run lasts and a hang-up kills the run.
 #
 # One-time install, as root on the VPS (after soji-ai-worker.service is installed):
-#   useradd --system --home-dir /var/lib/soji-codex --shell /usr/sbin/nologin soji-codex
+#   apt-get install -y bubblewrap     # Codex's Linux sandbox runs through bwrap
+#   install -m 644 ops/world-vps/apparmor-soji-bwrap /etc/apparmor.d/soji-bwrap && apparmor_parser -r /etc/apparmor.d/soji-bwrap
+#     (Ubuntu 24.04 restricts unprivileged user namespaces; this lets /usr/bin/bwrap alone create them. Revert: README.)
+#   useradd --system --home-dir /var/lib/soji-codex/home --shell /usr/sbin/nologin soji-codex
+#   install -d -o soji-codex -g soji-codex -m 700 /var/lib/soji-codex /var/lib/soji-codex/home
 #   npm i -g @openai/codex@0.172.0    # S4 · the version the offline checks ran on; node must be in /usr/local/bin:/usr/bin:/bin (not nvm under /root)
 #   cp ops/world-vps/soji-codex.socket ops/world-vps/soji-codex@.service ops/world-vps/soji-codex.slice /etc/systemd/system/
 #   mkdir -p /etc/systemd/system/soji-ai-worker.service.d
@@ -15,7 +19,6 @@
 #   systemctl daemon-reload && systemctl enable --now soji-codex.socket
 #   (systemd creates /var/lib/soji-codex owned by soji-codex, mode 700, on the first job: StateDirectory below.)
 # Pedro logs in ONCE, as soji-codex, with the device flow (the token stays in /var/lib/soji-codex/home):
-#   install -d -o soji-codex -g soji-codex -m 700 /var/lib/soji-codex /var/lib/soji-codex/home
 #   sudo -u soji-codex env -i PATH=/usr/local/bin:/usr/bin:/bin CODEX_HOME=/var/lib/soji-codex/home HOME=/var/lib/soji-codex/home codex login --device-auth
 # Then in /opt/soji-ai-worker/worker.env: AI_PROVIDER=codex, CODEX_SOCKET=/run/soji-codex/codex.sock, CODEX_MODEL=gpt-6.1-sol;
 # systemctl restart soji-ai-worker and read the start-up line (journalctl -u soji-ai-worker): "start-up check passed".
@@ -48,50 +51,61 @@ PrivateTmp=true
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
-ProtectKernelTunables=true
+# bwrap (Codex's sandbox) · NOT set: ProtectKernelTunables, ProtectKernelLogs, ProtectProc, ProcSubset. Each one mounts over
+# /proc (read-only /proc/sys…, a hidden /proc/kmsg, a pid-only or restricted procfs). The kernel then refuses the fresh
+# procfs bwrap mounts inside its new user + pid namespace (mount_too_revealing: /proc is not "fully visible"), and the
+# sandbox fails with "Can't mount proc on /newroot/proc: Operation not permitted". The kernel's own rules still apply
+# (/proc/sys is not writable by soji-codex; other users' /proc/<pid>/environ and fds are not readable).
+# Re-enable only after checking on the VPS that a run still passes the start-up check with the line back.
 ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 PrivateDevices=true
 # R2-i3 · more hardening (NOT verified on the VPS yet: check the first start-up line after install, see below).
-# No capabilities at all (the user is unprivileged anyway).
+# No capabilities at all (the user is unprivileged anyway). bwrap needs none here: a new user namespace starts with a full
+# capability set INSIDE it whatever this bounding set says (that is how unprivileged bwrap works), and NoNewPrivileges is
+# fine because bwrap is not setuid on Ubuntu.
 CapabilityBoundingSet=
 AmbientCapabilities=
-# Unix sockets (its own connection, DNS through the local resolver) and IPv4/IPv6 for the HTTPS calls to OpenAI only.
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-# Other users' processes (the worker's included) are invisible in /proc.
-ProtectProc=invisible
-ProcSubset=pid
+# Unix sockets (its own connection, DNS through the local resolver) and IPv4/IPv6 for the HTTPS calls to OpenAI.
+# AF_NETLINK: bwrap brings up the loopback of the network namespace it creates (rtnetlink); without it the sandbox fails
+# with "loopback: Failed RTM_NEWADDR".
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 # The usual service syscalls; a denied one answers EPERM instead of killing the run (libuv falls back, e.g. io_uring).
-# The second line keeps the Linux sandbox primitives Codex documents (Landlock + seccomp) in case the CLI sets them up
-# even with every tool off; unknown names on an older systemd are skipped with a warning.
+# @system-service already has clone/clone3/unshare/setns (@process). bwrap also needs @mount (mount, umount2, pivot_root,
+# mount_setattr, open_tree, move_mount, fsopen/fsconfig/fsmount), which @system-service does not include. The last line
+# keeps the Linux sandbox primitives Codex uses (Landlock + seccomp); unknown names on an older systemd are skipped.
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
+SystemCallFilter=@mount
 SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self seccomp
 SystemCallErrorNumber=EPERM
-# Not set on purpose: MemoryDenyWriteExecute (Node's JIT needs it) and RestrictNamespaces (Codex's sandbox may use them).
+# Not set on purpose: MemoryDenyWriteExecute (Node's JIT needs it), RestrictNamespaces (bwrap creates user, mount, pid,
+# net, ipc and uts namespaces) and PrivateUsers (the service would already sit in a user namespace with only its own uid
+# mapped; nested bwrap namespaces then fail or see the wrong ids).
+# ProtectHostname and PrivateIPC give the service its own UTS/IPC namespaces; bwrap nests inside them without trouble.
 # If the start-up check fails after installing this ("the tool check did not run" or a probe error), Codex stays paused and
-# the worker keeps serving Claude-only items: remove the SystemCallFilter lines first, then ProtectProc/ProcSubset, run
-# systemctl daemon-reload, and retry with: systemctl restart soji-ai-worker.
+# the worker keeps serving Claude-only items: remove the SystemCallFilter lines first, run systemctl daemon-reload, and
+# retry with: systemctl restart soji-ai-worker.
 # S2 · extra hardening (NOT verified on the VPS yet). Files the runner creates are private to soji-codex; no clock, kernel
 # log or hostname changes; no personality switch, realtime or SysV IPC; at most 64 tasks; no core dumps (a core of a run
-# would hold the prompt, i.e. the CV).
+# would hold the prompt, i.e. the CV). TasksMax counts THREADS: one run (tsx + node + esbuild + the npm launcher + Codex's
+# thread pool) is about 45-65, so 256 leaves room; too low a cap fails the start-up check with no clear error.
 UMask=0077
 ProtectClock=true
-ProtectKernelLogs=true
 ProtectHostname=true
 LockPersonality=true
 RestrictRealtime=true
 RemoveIPC=true
 PrivateIPC=true
-TasksMax=64
+TasksMax=256
 LimitCORE=0
 # /opt is an empty read-only tmpfs except the app the runner needs (the worker's env file /opt/soji-ai-worker/worker.env
 # is not even visible). Node and the Codex CLI live under /usr/local (npm -g), which stays visible.
 TemporaryFileSystem=/opt:ro
 BindReadOnlyPaths=/opt/soji-ai-worker/app
 # Rollback order if the start-up check fails after installing this (S1 notes above still apply, in this order):
-#   1. the SystemCallFilter lines; 2. ProtectProc/ProcSubset; 3. TemporaryFileSystem + BindReadOnlyPaths;
+#   1. the SystemCallFilter lines; 2. RestrictAddressFamilies; 3. TemporaryFileSystem + BindReadOnlyPaths;
 #   4. PrivateIPC/RemoveIPC; 5. the rest of the S2 block. After each: systemctl daemon-reload, systemctl restart soji-ai-worker.
 # The worker's own deadline is the run's timeout (at most 10 min) + 30 s; this is the last stop.
 RuntimeMaxSec=900

@@ -71,6 +71,19 @@ async function codexAllowed(queue: AiQueue, accountId: string, kind: string | nu
   return providers.includes("codex");
 }
 
+/**
+ * R4-L3 / R5 · whether a paid (non-Codex) provider call was recorded for THIS claim: the Claude fallback or the Haiku
+ * verifier. Matched exactly, by the claim token the server issued with the claim (same `now` as `claimedAt`, so it can be
+ * rebuilt here): usage keys are `<token>:<call>`. A call of an earlier claim, even a late report, never counts. No claim
+ * time (rows claimed before the column existed) → false, as before.
+ */
+export async function paidUsageInClaim(queue: AiQueue, id: string, claimedAt: Date | null | undefined): Promise<boolean> {
+  if (!claimedAt) return false;
+  const token = issueClaimToken(queue, id, claimedAt);
+  const n = await appDb().aiUsage.count({ where: { queue, itemId: id.slice(0, 191), callKey: { startsWith: `${token}:` }, NOT: { model: { startsWith: "codex-" } } } });
+  return n > 0;
+}
+
 export const LEASE_EXTEND_MS = 30 * 60_000;
 
 /**

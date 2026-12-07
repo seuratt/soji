@@ -134,7 +134,15 @@ always uses the Claude API and is `skipped` when there is no key or the item doe
 
 The server (with the migration `20261208090000_ai_codex_free_retries`) goes first. Then, as root on the VPS:
 
-1. `useradd --system --home-dir /var/lib/soji-codex --shell /usr/sbin/nologin soji-codex`
+1. Codex's Linux sandbox runs through bubblewrap: `apt-get install -y bubblewrap`.
+   Ubuntu 24.04 has `kernel.apparmor_restrict_unprivileged_userns=1`, so `bwrap` needs an AppArmor profile that lets it
+   (and only it) create user namespaces. Do not turn the sysctl off. Install the narrow profile:
+   `install -m 644 ops/world-vps/apparmor-soji-bwrap /etc/apparmor.d/soji-bwrap && apparmor_parser -r /etc/apparmor.d/soji-bwrap`.
+   Check it is loaded: `aa-status | grep soji-bwrap`. Revert: `apparmor_parser -R /etc/apparmor.d/soji-bwrap && rm /etc/apparmor.d/soji-bwrap`
+   (Codex runs then fail their sandbox and Codex stays paused; the worker keeps serving Claude-only items).
+   `useradd --system --home-dir /var/lib/soji-codex/home --shell /usr/sbin/nologin soji-codex`. The home is
+   `/var/lib/soji-codex/home` (it holds the Codex login); its parent `/var/lib/soji-codex` must belong to `soji-codex`
+   too (step 4).
 2. `npm i -g @openai/codex@0.172.0` (the version the offline checks ran on; pin a newer one only after re-running
    them), then check with `codex --version`. Node and `codex` must be in `/usr/local/bin:/usr/bin:/bin` (the runner's
    PATH): a node installed with nvm under `/root` is not visible to `soji-codex` and the runner will not start.
@@ -143,8 +151,9 @@ The server (with the migration `20261208090000_ai_codex_free_retries`) goes firs
    `cp ops/world-vps/soji-ai-worker.service.d/codex.conf /etc/systemd/system/soji-ai-worker.service.d/`,
    `systemctl daemon-reload && systemctl enable --now soji-codex.socket`.
    The base `soji-ai-worker.service` does not change.
-4. `install -d -o soji-codex -g soji-codex -m 700 /var/lib/soji-codex /var/lib/soji-codex/home`
-5. Log in once, yourself, with device auth:
+4. `install -d -o soji-codex -g soji-codex -m 700 /var/lib/soji-codex /var/lib/soji-codex/home` (both directories
+   owned by `soji-codex`, mode 700; same as `chown soji-codex: /var/lib/soji-codex` + `chmod 700` on both).
+5. Log in once, yourself, with device auth (exactly this command; `env -i` keeps your root environment out):
    `sudo -u soji-codex env -i PATH=/usr/local/bin:/usr/bin:/bin CODEX_HOME=/var/lib/soji-codex/home HOME=/var/lib/soji-codex/home codex login --device-auth`,
    then confirm with the same prefix and `codex login status`. Use one ChatGPT account; the worker never rotates accounts.
 6. Make sure `/var/lib/soji-codex/home` has no `AGENTS.md` and no `config.toml` with MCP servers. Runs ignore
@@ -161,6 +170,9 @@ The server (with the migration `20261208090000_ai_codex_free_retries`) goes firs
    `-a` reads binary files too (Codex keeps SQLite state; each run's SQLite/log databases go to its own temp dir,
    `sqlite_home`/`log_dir`, deleted after the run). Both must find nothing (no file, count 0). If a file under `/var/lib/soji-codex` matches, stop the worker
    (`AI_PROVIDER` back to `anthropic`) and report it.
+
+If the start-up check fails with no clear cause, check `TasksMax` first (it counts threads; one run uses about 45-65):
+`journalctl -u 'soji-codex@*' --since -10min | grep -i -E "tasks|fork|resource"` and `systemctl show soji-codex.slice -p TasksCurrent,TasksMax`.
 
 If the log shows `codex auth … log in again as soji-codex`, repeat step 5. Items wait in the queue meanwhile; no
 attempt is used.

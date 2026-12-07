@@ -308,7 +308,7 @@ export function parseEvents(stdout: string): { lastText: string | null; usage: U
  * A usage/rate limit. Worker QA 1 · no bare "429" (token counts, telemetry) or bare "quota": the status must read as one,
  * and the router confirms a limit with the no-PII probe before it pauses Codex or sends anything to the Claude API.
  */
-const LIMIT = /usage limit|rate[ _-]?limit(?:ed| reached| exceeded)?\b|too many requests|(?:status|http|error)[: ]{1,3}429\b|\b429 too many|insufficient_quota|quota (?:exceeded|reached)|exceeded your .{0,30}quota|limit (?:reached|exceeded)|hit your .{0,40}limit|out of credits/i;
+const LIMIT = /usage limit|rate[ _-]?limit(?:ed|[ _](?:reached|exceeded))?\b|too many requests|(?:status|http|error)[: ]{1,3}429\b|\b429 too many|insufficient_quota|quota (?:exceeded|reached)|exceeded your .{0,30}quota|limit (?:reached|exceeded)|hit your .{0,40}limit|out of credits/i;
 const AUTH = /\b401\b|unauthori[sz]ed|not logged in|log ?in again|sign ?in again|please (?:log|sign) ?in|login required|codex login|auth(?:entication)? (?:failed|expired|required|error)|(?:access|refresh|id)?[ _-]?token (?:has )?(?:expired|is invalid|was revoked|invalid|revoked)|session (?:has )?expired/i;
 /**
  * The account cannot use the model (yet): GPT-6.1 Sol answers HTTP 400 on accounts the rollout has not reached. R2-M1 ·

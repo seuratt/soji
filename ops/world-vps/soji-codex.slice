@@ -8,4 +8,4 @@ Before=slices.target
 [Slice]
 MemoryMax=2G
 MemorySwapMax=0
-TasksMax=128
+TasksMax=512

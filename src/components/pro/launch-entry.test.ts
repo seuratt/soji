@@ -29,7 +29,13 @@ vi.mock("@/lib/app/settings", async (orig) => {
   const real = await orig<typeof import("@/lib/app/settings")>();
   return { ...real, readPublicLaunch: async () => state.live, getAppSettings: async () => real.parseAppSettings((k) => state.settings[k]) };
 });
-vi.mock("@/app/actions/pro-waitlist", () => ({ joinProWaitlist: async () => ({ ok: true }) }));
+vi.mock("@/app/actions/pro-waitlist", () => ({
+  joinProWaitlist: async () => ({ ok: true }),
+  confirmProSeat: async () => ({ state: "invalid" }),
+  leaveProWaitlist: async () => false,
+  resendProSeatLink: async () => "sent",
+  proSampleJobs: async () => null,
+}));
 vi.mock("@/lib/track", () => ({ track: () => {} }));
 
 const { ProHomeBand, ProCta } = await import("./pro-promo");
@@ -37,6 +43,8 @@ const { SiteHeader } = await import("@/components/site-header");
 const { Announcements } = await import("@/components/announcements");
 const { proApplyGate } = await import("@/lib/pro/apply-gate");
 const { ProApplyDialog } = await import("./pro-apply-gate");
+const { ConfirmSeat } = await import("./confirm-seat");
+const { proCopy } = await import("@/lib/pro/copy");
 
 const render = async (el: Promise<ReactElement | null> | ReactElement | null) => renderToStaticMarkup((await el) as ReactElement);
 
@@ -91,8 +99,8 @@ describe("header", () => {
   it("on (QA 2026-12-07): the logo never shrinks, the desktop menu starts at xl, the menu button reports aria-expanded", () => {
     const on = renderToStaticMarkup(h(SiteHeader, { launch }));
     expect(on).toContain('class="flex shrink-0 items-center"');
-    expect(on).toContain('<nav class="hidden items-center gap-6 xl:flex">');
-    expect(on).toContain('<div class="hidden items-center gap-3 xl:flex">');
+    expect(on).toContain('<nav class="hidden items-center gap-5 xl:flex">');
+    expect(on).toContain('<div class="hidden items-center gap-2.5 xl:flex">');
     expect(on).toMatch(/class="flex size-11 [^"]* xl:hidden" aria-label="Menu" aria-expanded="false"/);
     expect(on).not.toContain("lg:flex");
     const off = renderToStaticMarkup(h(SiteHeader, {}));
@@ -167,5 +175,23 @@ describe("popup on Apply", () => {
     state.settings = LAUNCH;
     expect((await dialog("pt")).html).toContain('href="/pt/app/register?src=apply&amp;job=mercor-ai-trainer"');
     for (const l of ["fr", "de", "it", "hi"]) expect((await dialog(l)).html, l).toContain('href="/app/register?src=apply&amp;job=mercor-ai-trainer"');
+  });
+});
+
+describe("expired confirmation link", () => {
+  const props = { c: proCopy("en", 0), token: "a".repeat(64), initial: { state: "expired" } as const, prices: { 1: "€19", 2: "€24" }, total: 50, sample: { locale: "en", countries: [], fields: [], defaultCountry: "" } };
+  it("off: the production text (leave your e-mail again on /pro), no button", () => {
+    const html = renderToStaticMarkup(h(ConfirmSeat, props));
+    expect(html).toContain(props.c.confirm.expiredBody);
+    expect(html).not.toContain("<button");
+  });
+  it("launch: offers a new link to the same e-mail, in every language", () => {
+    for (const l of ["en", "pt", "es", "fr", "de", "it", "hi"]) {
+      const resend = launchCopy(l).resend;
+      const html = renderToStaticMarkup(h(ConfirmSeat, { ...props, resend }));
+      expect(html, l).toContain(resend.body);
+      expect(html, l).toContain(resend.button.replace(/'/g, "&#x27;"));
+      expect(html, l).not.toContain(props.c.confirm.expiredBody);
+    }
   });
 });

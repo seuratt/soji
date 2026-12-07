@@ -85,8 +85,9 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
         </Link>
 
         {/* At launch the bar holds two App links: the desktop menu starts at xl and below it the menu button opens the full list
-            (QA 2026-12-07: es/de at 1024px with Worldwide and Tech on squeezed the logo). Off, the breakpoints stay at lg. */}
-        <nav className={launch ? "hidden items-center gap-6 xl:flex" : "hidden items-center gap-6 lg:flex"}>
+            (QA 2026-12-07: es/de at 1024px with Worldwide and Tech on squeezed the logo), with slightly tighter gaps so es at 1280px
+            keeps ~16px around the nav. Off, the breakpoints and gaps stay as they were. */}
+        <nav className={launch ? "hidden items-center gap-5 xl:flex" : "hidden items-center gap-6 lg:flex"}>
           {/* Pedro, 2026-11-27: AI jobs first and highlighted, then jobs worldwide, then Tech & Startups. */}
           <Link href="/jobs" className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-accent-strong transition-colors hover:text-text">
             <span aria-hidden className="size-1.5 rounded-full bg-accent-strong" />
@@ -99,7 +100,7 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
           <Link href="/about" className={linkCls}>{t("about")}</Link>
         </nav>
 
-        <div className={launch ? "hidden items-center gap-3 xl:flex" : "hidden items-center gap-3 lg:flex"}>
+        <div className={launch ? "hidden items-center gap-2.5 xl:flex" : "hidden items-center gap-3 lg:flex"}>
           {savedLink()}
           <LanguageSwitcher variant="dark" />
           {launch ? (

@@ -19,7 +19,7 @@ import { resolveAccount } from "./supabase-auth";
 import { getCv, putCv } from "./cv-storage";
 import { drainDataCleanup } from "./data-cleanup";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { confirmToken, groupPriceFor } from "@/lib/pro/waitlist";
+import { confirmToken, groupPriceFor, joinWaitlist, resendConfirmation, viewToken } from "@/lib/pro/waitlist";
 import { hashToken, newSecret } from "@/lib/academy/crypto";
 
 const mocks = vi.hoisted(() => ({ event: vi.fn(), subscription: vi.fn() }));
@@ -263,6 +263,38 @@ describe.skipIf(process.env.SOJI_LOCAL_POSTGRES_TEST !== "1")("app database swit
       expect(await groupPriceFor(stranger!, new Date(), false)).toMatchObject({ wave: null, price: { month: 2900 } });
     } finally {
       await sdb().academyLearner.deleteMany({ where: { authUserId: { in: [founderUser.id, strangerUser.id] } } });
+      await sdb().proWaitlist.deleteMany({ where: { email: { startsWith: prefix } } });
+    }
+  });
+
+  it("public launch: an expired founder link can be renewed (consent date kept); a new e-mail is not stored", async () => {
+    const prefix = randomUUID();
+    const listed = `${prefix}-pending@example.test`;
+    const stranger = `${prefix}-new@example.test`;
+    const oldSecret = newSecret();
+    const consentAt = new Date("2026-12-01T10:00:00Z");
+    const oldTokenAt = new Date("2026-12-02T10:00:00Z");
+    vi.stubEnv("MAIL_TRANSPORT", "json"); // no SMTP: nodemailer's JSON transport
+    try {
+      await sdb().proWaitlist.create({ data: { email: listed, locale: "pt", tokenHash: hashToken(oldSecret), tokenAt: oldTokenAt, consentAt } });
+      expect(await viewToken(oldSecret)).toEqual({ state: "expired" });
+      expect(await resendConfirmation(oldSecret)).toBe("sent");
+      const renewed = await sdb().proWaitlist.findUniqueOrThrow({ where: { email: listed } });
+      expect(renewed.tokenHash).not.toBe(hashToken(oldSecret));
+      expect(renewed.tokenAt.getTime()).toBeGreaterThan(oldTokenAt.getTime());
+      expect(renewed.consentAt.toISOString()).toBe(consentAt.toISOString());
+      expect(renewed.mailedAt).not.toBeNull();
+      expect(renewed.confirmedAt).toBeNull();
+      expect(await viewToken(oldSecret)).toEqual({ state: "invalid" }); // the old link is replaced
+
+      expect(await joinWaitlist({ email: stranger, locale: "en", source: "hero", existingOnly: true })).toEqual({ mailed: false, found: false });
+      expect(await sdb().proWaitlist.findUnique({ where: { email: stranger } })).toBeNull();
+      const again = await joinWaitlist({ email: listed, locale: "pt", source: "hero", existingOnly: true });
+      expect(again).toEqual({ mailed: true, found: true });
+      expect((await sdb().proWaitlist.findUniqueOrThrow({ where: { email: listed } })).consentAt.toISOString()).toBe(consentAt.toISOString());
+    } finally {
+      vi.unstubAllEnvs();
+      vi.stubEnv("APP_DB", "supabase");
       await sdb().proWaitlist.deleteMany({ where: { email: { startsWith: prefix } } });
     }
   });

@@ -6,14 +6,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * not the site join action. With the launch off, all three behave as before.
  */
 
-const state = vi.hoisted(() => ({ settings: {} as Record<string, string>, row: null as unknown, joined: 0 }));
+const state = vi.hoisted(() => ({ settings: {} as Record<string, string>, row: null as unknown, joined: 0, listed: false, calls: [] as Array<{ email: string; existingOnly?: boolean }>, resent: [] as string[] }));
 
 vi.mock("@/lib/pro/waitlist", () => ({
   founderRowFor: async () => state.row,
   waitlistState: async () => ({ wave: 2, total: 50, taken: 12, left: 38, price: { month: 2400, year: 24000 } }),
-  joinWaitlist: async () => {
+  // Like the real joinWaitlist: with existingOnly, an e-mail not on the list is neither stored nor mailed.
+  joinWaitlist: async (i: { email: string; existingOnly?: boolean }) => {
+    state.calls.push({ email: i.email, existingOnly: i.existingOnly });
+    if (i.existingOnly && !state.listed) return { mailed: false, found: false };
     state.joined++;
-    return { mailed: true };
+    return { mailed: true, found: state.listed };
+  },
+  resendConfirmation: async (t: string) => {
+    state.resent.push(t);
+    return "sent";
   },
   confirmLink: async () => ({ state: "invalid" }),
   startLink: async () => ({ ok: true }),
@@ -32,10 +39,13 @@ vi.mock("@/lib/app/entitlements-server", () => ({ currentAccess: async () => ({ 
 vi.mock("@/lib/academy/session", () => ({ senderIp: async () => "203.0.113.9" }));
 vi.mock("@/lib/landing-conversion", () => ({ countLandingConversionFromRequest: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/rate-limit", () => ({ createRateLimiter: () => ({ check: () => ({ ok: true }) }) }));
 
 const { founderState } = await import("./billing-load");
 const { joinWaitlistFromApp } = await import("@/app/actions/app-founder");
-const { joinProWaitlist } = await import("@/app/actions/pro-waitlist");
+const { joinProWaitlist, resendProSeatLink } = await import("@/app/actions/pro-waitlist");
+const { launchCopy, appLinks } = await import("@/lib/pro/launch");
+const { routing } = await import("@/i18n/routing");
 
 const LAUNCH = { app_public_launch: "true", app_enabled: "true" };
 const account = { id: "acc", email: "new@example.test", plan: "FREE", trialEndsAt: null, founderWindowEndsAt: null, timezone: "Europe/Lisbon" };
@@ -55,6 +65,9 @@ beforeEach(() => {
   state.settings = {};
   state.row = null;
   state.joined = 0;
+  state.listed = false;
+  state.calls = [];
+  state.resent = [];
 });
 
 describe("Plan page founder card for an account not on the list", () => {
@@ -79,10 +92,50 @@ describe("founder seat actions", () => {
     expect(await joinWaitlistFromApp()).toEqual({ ok: true });
     expect(state.joined).toBe(2);
   });
-  it("launch: both refuse and nothing is stored or mailed", async () => {
+  it("launch: a new e-mail is refused with 'launched' (App sign-up notice) and nothing is stored or mailed", async () => {
     state.settings = LAUNCH;
-    expect(await joinProWaitlist(form(2))).toEqual({ ok: false, error: "server" });
-    expect(await joinWaitlistFromApp()).toEqual({ ok: false, error: "server" });
+    expect(await joinProWaitlist(form(2))).toEqual({
+      ok: false,
+      error: "launched",
+      launch: { text: launchCopy("en").closed, cta: launchCopy("en").signup, href: "/app/register?src=waitlist" },
+    });
+    expect(await joinWaitlistFromApp()).toEqual({ ok: false, error: "launched" });
+    expect(state.calls.every((c) => c.existingOnly)).toBe(true);
     expect(state.joined).toBe(0);
+  });
+  it("launch: someone already on the list gets a fresh link, and the site answer is the same as for a new e-mail", async () => {
+    state.settings = LAUNCH;
+    const fresh = await joinProWaitlist(form(3));
+    state.listed = true;
+    expect(await joinProWaitlist(form(4))).toEqual(fresh);
+    expect(await joinWaitlistFromApp()).toEqual({ ok: true });
+    expect(state.joined).toBe(2);
+  });
+  it("launch: the notice is in every site language and points to that language's App sign-up", async () => {
+    state.settings = LAUNCH;
+    for (const l of routing.locales) {
+      const fd = form(5);
+      fd.set("locale", l);
+      const r = await joinProWaitlist(fd);
+      expect(r, l).toEqual({ ok: false, error: "launched", launch: { text: launchCopy(l).closed, cta: launchCopy(l).signup, href: appLinks(l, "waitlist").signup } });
+      expect(launchCopy(l).closed.length, l).toBeGreaterThan(20);
+    }
+  });
+  it("launch saved but not effective: the site form joins as before", async () => {
+    state.settings = { ...LAUNCH, app_admissions_open: "false" };
+    expect(await joinProWaitlist(form(6))).toEqual({ ok: true });
+    expect(state.calls[0].existingOnly).toBeUndefined();
+  });
+});
+
+describe("new link for an expired confirmation", () => {
+  it("off: refused (the button only exists at launch)", async () => {
+    expect(await resendProSeatLink("a".repeat(64))).toBe("off");
+    expect(state.resent).toEqual([]);
+  });
+  it("launch: re-sends to the row behind the old link", async () => {
+    state.settings = LAUNCH;
+    expect(await resendProSeatLink("b".repeat(64))).toBe("sent");
+    expect(state.resent).toEqual(["b".repeat(64)]);
   });
 });

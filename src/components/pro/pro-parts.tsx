@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { fill, type ProCopy } from "@/lib/pro/copy";
-import { joinProWaitlist } from "@/app/actions/pro-waitlist";
+import { joinProWaitlist, type LaunchedNotice } from "@/app/actions/pro-waitlist";
 import { rememberProSeat } from "@/lib/pro/gate-storage";
 
 type JoinError = "email" | "consent" | "rate" | "mail" | "server";
@@ -37,6 +37,8 @@ export type WaitlistCopy = { hero: Pick<ProCopy["hero"], "placeholder" | "cta" |
 
 export function WaitlistForm({ c, locale, source, job, onSent, className, id = "pro-email" }: { c: WaitlistCopy; locale: string; source: string; job?: string; onSent?: () => void; className?: string; id?: string }) {
   const [state, setState] = useState<"idle" | "sent" | JoinError>("idle");
+  // Public launch (QA 2026-12-07): a page rendered before the switch went on answers with the App sign-up instead of an error.
+  const [launched, setLaunched] = useState<LaunchedNotice | null>(null);
   const [pending, start] = useTransition();
   return (
     <form
@@ -46,6 +48,10 @@ export function WaitlistForm({ c, locale, source, job, onSent, className, id = "
         const fd = new FormData(e.currentTarget);
         start(async () => {
           const r = await joinProWaitlist(fd);
+          if (!r.ok && r.error === "launched") {
+            setLaunched(r.launch);
+            return;
+          }
           setState(r.ok ? "sent" : r.error);
           if (r.ok) {
             // Any founder sign-up (the /pro page too): the apply popup stops asking this browser for a seat.
@@ -82,9 +88,18 @@ export function WaitlistForm({ c, locale, source, job, onSent, className, id = "
           </Link>
         </span>
       </label>
-      <p role="status" aria-live="polite" className={cn("mt-2 min-h-5 text-left text-[13px]", state === "sent" ? "text-success" : "text-danger")}>
-        {state === "sent" ? c.form.sent : state === "idle" ? "" : c.form.errors[state]}
-      </p>
+      {launched ? (
+        <p role="status" aria-live="polite" className="mt-2 min-h-5 text-left text-[13px] text-text">
+          {launched.text}{" "}
+          <a href={launched.href} className="font-semibold text-accent-strong underline underline-offset-2 hover:text-text">
+            {launched.cta}
+          </a>
+        </p>
+      ) : (
+        <p role="status" aria-live="polite" className={cn("mt-2 min-h-5 text-left text-[13px]", state === "sent" ? "text-success" : "text-danger")}>
+          {state === "sent" ? c.form.sent : state === "idle" ? "" : c.form.errors[state]}
+        </p>
+      )}
     </form>
   );
 }

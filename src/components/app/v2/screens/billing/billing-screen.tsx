@@ -249,7 +249,7 @@ function FounderSection({ f, title }: { f: NonNullable<BillingScreenProps["found
                     start(async () => {
                       const r = await joinWaitlistFromApp();
                       if (r.ok) setSent(true);
-                      else toast.error(r.error === "rate" ? c.rate : c.error);
+                      else toast.error(r.error === "rate" ? c.rate : r.error === "launched" ? c.launched : c.error);
                     })
                   }
                 >

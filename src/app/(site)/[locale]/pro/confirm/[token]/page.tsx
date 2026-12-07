@@ -9,6 +9,8 @@ import { SAMPLE_COUNTRIES } from "@/lib/pro/sample";
 import { JOB_CATEGORIES, pick } from "@/lib/job-taxonomy";
 import { countryFromHeaders } from "@/lib/pro/regions";
 import { headers } from "next/headers";
+import { readPublicLaunch } from "@/lib/app/settings";
+import { launchCopy } from "@/lib/pro/launch";
 
 /** Landing page of the founder-list confirmation e-mail. Private: never indexed, the token is never logged. */
 export const dynamic = "force-dynamic";
@@ -34,9 +36,11 @@ export default async function ConfirmPage({ params }: { params: Params }) {
   const fields = JOB_CATEGORIES.map((f) => ({ value: f.slug, label: pick(f.name, locale) })).sort((a, b) => coll.compare(a.label, b.label));
   const ip = countryFromHeaders(await headers());
   const defaultCountry = ip && SAMPLE_COUNTRIES.includes(ip) ? ip : "";
+  // Public launch: an expired link offers a new one (the /pro form is gone). Off, the page is unchanged.
+  const resend = initial.state === "expired" && (await readPublicLaunch()) ? launchCopy(locale).resend : null;
   return (
     <Container>
-      <ConfirmSeat c={c} token={token} initial={initial} prices={prices} total={PRO_WAVES[0].size} sample={{ locale, countries, fields, defaultCountry }} />
+      <ConfirmSeat c={c} token={token} initial={initial} prices={prices} total={PRO_WAVES[0].size} sample={{ locale, countries, fields, defaultCountry }} {...(resend ? { resend } : {})} />
     </Container>
   );
 }

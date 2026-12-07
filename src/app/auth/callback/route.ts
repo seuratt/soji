@@ -1,7 +1,7 @@
 import { safeAuthNext } from "@/lib/app/auth-helpers";
 import { NextRequest, NextResponse } from "next/server";
 import { inviteCodeFromCookie, recordReferralSignup } from "@/lib/app/invites/service";
-import { inviteCodeFromMetadata, REFERRAL_COOKIE } from "@/lib/app/gamification/invite-cookie";
+import { inviteCodeFromMetadata, inviteDeviceFromMetadata, REFERRAL_COOKIE } from "@/lib/app/gamification/invite-cookie";
 import { senderIp } from "@/lib/academy/session";
 import { acceptAuthSession, authAreaPath, authOrigin, usingSupabaseAuth } from "@/lib/app/supabase-auth";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -50,8 +50,11 @@ export async function GET(req: NextRequest) {
     // APP-554 F2-I5 / F2R2-M2: Supabase Auth and social sign-up keep the invite — the cookie from the landing, or the
     // code stored on the pending account at sign-up (e-mail confirmed on another device); only a just-created account.
     if (Date.now() - account.createdAt.getTime() < 15 * 60_000) {
-      const ref = (await inviteCodeFromCookie()) ?? inviteCodeFromMetadata(result.data.session.user.user_metadata);
-      attributed = await recordReferralSignup(account.id, ref, { ip: await senderIp().catch(() => null), device: null }).catch(() => false);
+      // Invite device fix 2026-12-07: the device hash stored with the code at sign-up (the form's browser), so the same-network +
+      // same-device check matches like on the legacy path. Social sign-up has no form, so no device (as before).
+      const meta = result.data.session.user.user_metadata;
+      const ref = (await inviteCodeFromCookie()) ?? inviteCodeFromMetadata(meta);
+      attributed = await recordReferralSignup(account.id, ref, { ip: await senderIp().catch(() => null), device: null, deviceHash: inviteDeviceFromMetadata(meta) }).catch(() => false);
     }
     await setAppHint();
     await importSavedJobs(account).catch(() => console.error("[app] saved import failed"));

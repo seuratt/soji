@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { inviteCodeFromMetadata, inviteDeviceFromMetadata, pendingInviteMetadata } from "@/lib/app/gamification/invite-cookie";
 
 /**
  * Invites (spec ESPECIFICACAO_CONVITES_2026-12-07) on the real backends with a fake Stripe client (no network):
@@ -178,6 +179,50 @@ describe.skipIf(!run)(`Invites (${testAppDb()})`, () => {
     expect(await svc.invitePage(inviter.id)).toMatchObject({ mode: "launch", code: null });
     expect(await svc.recordReferralSignup((await mk("off-friend2")).id, code, { ip: "10.9.0.2", device: null })).toBe(false);
     cfg.billingEnabled = true;
+    // Supabase Auth path (device hash from the pending metadata) with the switch off: still no linking.
+    cfg.appInvites = false;
+    const supa = await mk("off-friend-supa");
+    const meta = pendingInviteMetadata(code, svc.signupDeviceHash("dev-off-friend-supa"));
+    expect(await svc.recordReferralSignup(supa.id, inviteCodeFromMetadata(meta), { ip: "10.9.0.3", device: null, deviceHash: inviteDeviceFromMetadata(meta) })).toBe(false);
+    expect(await prisma.proReferral.count({ where: { inviteeId: supa.id } })).toBe(0);
+    cfg.appInvites = true;
+  });
+
+  it("Supabase Auth sign-up (invite device fix): the form's device hash travels in the pending metadata, is stored like the legacy path, and same network + same device never counts", async () => {
+    const inviter = await mk("supa-inviter");
+    const code = await svc.ensureInviteCode(inviter.id, { ip: "10.40.0.1", device: "device-supa-inviter-1" });
+    const inviterDevice = svc.signalHash("device", "device-supa-inviter-1");
+    // What appSignup puts in the Supabase metadata, then what the callback reads after the e-mail is confirmed (any browser).
+    const signup = (dev: string | null) => pendingInviteMetadata(code, svc.signupDeviceHash(dev));
+    const confirm = (id: string, meta: object, ip: string) => svc.recordReferralSignup(id, inviteCodeFromMetadata(meta), { ip, device: null, deviceHash: inviteDeviceFromMetadata(meta) });
+
+    // The repro: the friend's row now has a device hash, equal to the hash the legacy form path would store.
+    const f = await mk("supa-friend");
+    const meta = signup("device-supa-friend-1");
+    expect(JSON.stringify(meta)).not.toContain("device-supa-friend-1");
+    expect(await confirm(f.id, meta, "10.40.1.1")).toBe(true);
+    const legacy = await mk("supa-legacy");
+    await svc.recordReferralSignup(legacy.id, code, { ip: "10.40.1.2", device: "device-supa-friend-1" });
+    const row = await refOf(f.id);
+    expect(row.ipHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(row.deviceHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(row.deviceHash).toBe((await refOf(legacy.id)).deviceHash);
+
+    // Same network AND same device as the inviter, signed up through Supabase Auth → rejected on the first payment.
+    const same = await mk("supa-same");
+    expect(await confirm(same.id, signup("device-supa-inviter-1"), "10.40.0.1")).toBe(true);
+    expect((await refOf(same.id)).deviceHash).toBe(inviterDevice);
+    await pay(subscribe(same.id));
+    expect(await refOf(same.id)).toMatchObject({ status: "REJECTED", reason: "same_person" });
+    // Same network, different device → counts (round 3 rule unchanged).
+    const sameIp = await mk("supa-same-ip");
+    expect(await confirm(sameIp.id, signup("device-supa-other-9"), "10.40.0.1")).toBe(true);
+    await pay(subscribe(sameIp.id));
+    expect((await refOf(sameIp.id)).status).toBe("REWARDED");
+    // No device id in the form (or social sign-up): attributed with the network only, as before.
+    const noDev = await mk("supa-nodev");
+    expect(await confirm(noDev.id, signup(null), "10.40.2.2")).toBe(true);
+    expect((await refOf(noDev.id)).deviceHash).toBeNull();
   });
 
   it("live: attribution, reward on the first paid invoice (kept: inviter not paying), replay-safe, same friend twice, own code, same device, monthly limit, refund, dispute, then applied on the inviter's renewal", async () => {

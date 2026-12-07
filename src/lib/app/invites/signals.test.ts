@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
-import { emailHash, invoicePaymentSignals, signalHash } from "./service";
+import { emailHash, invoicePaymentSignals, signalHash, signupDeviceHash } from "./service";
+import { inviteDeviceFromMetadata, pendingInviteMetadata } from "../gamification/invite-cookie";
 
 /** Invites QA round 2: F4 (no signing secret → no throw, no values in logs) and F1 (an already disputed charge). Fixtures only. */
 const stripeWith = (charge: Partial<Stripe.Charge>) => ({
@@ -42,5 +43,34 @@ describe("invite payment signals", () => {
     const r = await invoicePaymentSignals(inv, down);
     expect(r.card).toBeNull();
     expect(r.customer).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+/** Invite device fix 2026-12-07: Supabase Auth sign-ups carry the friend's device as the same HMAC, in the pending metadata. */
+describe("invite device on the Supabase Auth path", () => {
+  it("hashes the form's id exactly like the legacy path (trim, 64 characters), never keeps the raw id", () => {
+    vi.stubEnv("AUTH_SECRET", "unit-test-only");
+    const dev = "0b7c6a52-6a8e-4f43-9d0e-6f1d2f0f6a11";
+    expect(signupDeviceHash(dev)).toBe(signalHash("device", dev));
+    expect(signupDeviceHash(`  ${dev}  `)).toBe(signalHash("device", dev));
+    expect(signupDeviceHash("x".repeat(80))).toBe(signalHash("device", "x".repeat(64)));
+    expect(signupDeviceHash(dev)).toMatch(/^[0-9a-f]{64}$/);
+    expect(signupDeviceHash(dev)).not.toContain(dev);
+    for (const v of ["", "   ", null, undefined, 42]) expect(signupDeviceHash(v)).toBeNull();
+  });
+  it("without a signing secret there is no device hash (skipped, like every signal)", () => {
+    for (const k of ["AUTH_SECRET", "NEXTAUTH_SECRET", "CRON_SECRET"]) vi.stubEnv(k, "");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(signupDeviceHash("0b7c6a52-6a8e-4f43")).toBeNull();
+  });
+  it("the pending metadata keeps the hash only next to a valid code; reading it back accepts only a 64-hex hash", () => {
+    const h = "a".repeat(64);
+    expect(pendingInviteMetadata("ABCDEFGH", h)).toEqual({ ref: "ABCDEFGH", devh: h });
+    expect(pendingInviteMetadata("ABCDEFGH", null)).toEqual({ ref: "ABCDEFGH" });
+    expect(pendingInviteMetadata("ABCDEFGH", "raw-device-id")).toEqual({ ref: "ABCDEFGH" });
+    expect(pendingInviteMetadata(null, h)).toEqual({});
+    expect(pendingInviteMetadata("bad", h)).toEqual({});
+    expect(inviteDeviceFromMetadata({ ref: "ABCDEFGH", devh: h })).toBe(h);
+    for (const m of [{ devh: "A".repeat(64) }, { devh: "raw-device-id" }, { devh: 1 }, {}, null, undefined, "x"]) expect(inviteDeviceFromMetadata(m)).toBeNull();
   });
 });

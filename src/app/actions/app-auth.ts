@@ -1,6 +1,6 @@
 "use server";
 
-import { clearInviteCookie, inviteCodeFromCookie, recordReferralSignup } from "@/lib/app/invites/service";
+import { clearInviteCookie, inviteCodeFromCookie, recordReferralSignup, signupDeviceHash } from "@/lib/app/invites/service";
 
 import { isAppAdmissionsOpen, lockAppAdmissions } from "@/lib/app/settings";
 import { entrySlug } from "@/lib/app/preparation";
@@ -56,9 +56,11 @@ export async function appSignup(_prev: AppAuthState, fd: FormData): Promise<AppA
   // QA B-07: only well-formed attempts count against the limit, so typos do not lock people out.
   if (!signupLimit.check(await senderIp()).ok) return { error: "rate_limited", values };
   if (usingSupabaseAuth()) {
-    // F2R2-M2: the invite goes into the pending account's metadata (read again when the e-mail is confirmed, on any device).
+    // F2R2-M2: the invite goes into the pending account's metadata (read again when the e-mail is confirmed, on any device),
+    // with the form's device id as its HMAC only (invite device fix 2026-12-07: same hash as the legacy path below).
     const ref = clean(fd.get("ref"), 16) || (await inviteCodeFromCookie());
-    const sent = await signUpWithSupabase({ email, password, name, locale, entryJobSlug, area: "app", ref });
+    const deviceHash = ref ? signupDeviceHash(fd.get("dev")) : null;
+    const sent = await signUpWithSupabase({ email, password, name, locale, entryJobSlug, area: "app", ref, deviceHash });
     if (sent) await countLandingConversionFromRequest("app_signup");
     return sent ? { ok: true, message: (await import("@/lib/academy/copy-auth")).AUTH_COPY[locale].verify.sent } : { error: "generic", values };
   }

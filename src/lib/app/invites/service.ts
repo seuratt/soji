@@ -4,7 +4,7 @@ import type Stripe from "stripe";
 import { afterStripeCommit, appDb, stripeTransaction, usingAppPostgres } from "@/lib/app/db";
 import { getAppSettings, type AppSettings } from "@/lib/app/settings";
 import { lockGrantAccount } from "@/lib/app/pro-grant";
-import { REFERRAL_COOKIE } from "@/lib/app/gamification/invite-cookie";
+import { isDeviceHash, REFERRAL_COOKIE } from "@/lib/app/gamification/invite-cookie";
 import type { ExtStripe, ExtRow } from "@/lib/app/subscription-extensions";
 import {
   INVITE_MONTHS,
@@ -139,17 +139,23 @@ export async function inviteCodeFromCookie(): Promise<string | null> {
  * hashed signals. Only live. One row per invited account (the first code wins); the inviter's own account never.
  * Returns whether the account is now attributed (so the cookie can be cleared).
  */
-export async function recordReferralSignup(inviteeId: string, ref: unknown, signals: { ip: string | null; device: string | null }, settings?: AppSettings): Promise<boolean> {
+export async function recordReferralSignup(inviteeId: string, ref: unknown, signals: { ip: string | null; device: string | null; deviceHash?: string | null }, settings?: AppSettings): Promise<boolean> {
   if (!isReferralCode(ref) || !(await invitesOn(settings))) return false;
   const code = await appDb().proReferralCode.findUnique({ where: { code: ref } });
   if (!code || code.accountId === inviteeId) return false;
   const friend = await appDb().academyLearner.findUnique({ where: { id: inviteeId }, select: { email: true } });
   await appDb().proReferral.createMany({
-    data: [{ accountId: code.accountId, inviteeId, ipHash: signalHash("ip", signals.ip), deviceHash: signalHash("device", signals.device), emailHash: emailHash(friend?.email), status: "PENDING" }],
+    data: [{ accountId: code.accountId, inviteeId, ipHash: signalHash("ip", signals.ip), deviceHash: isDeviceHash(signals.deviceHash) ? signals.deviceHash : signalHash("device", signals.device), emailHash: emailHash(friend?.email), status: "PENDING" }],
     skipDuplicates: true,
   });
   return true;
 }
+
+/**
+ * Invite device fix 2026-12-07 · Supabase Auth sign-up: the form's per-browser id hashed now (same HMAC as the legacy path),
+ * so only the hash travels in the pending account's metadata until the e-mail is confirmed. Same limits as the form field.
+ */
+export const signupDeviceHash = (dev: unknown) => signalHash("device", typeof dev === "string" ? dev.trim().slice(0, 64) || null : null);
 
 /** Forgets the invite cookie after a successful attribution (server actions and route handlers). */
 export async function clearInviteCookie() {

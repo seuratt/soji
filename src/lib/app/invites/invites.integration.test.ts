@@ -34,6 +34,8 @@ const seenKeys = new Map<string, string>();
 const onUpdate: { next: null | (() => Promise<unknown>) } = { next: null };
 /** Fixture card fingerprints by payment intent (never a real card). */
 const cardOf = new Map<string, string>();
+/** Payment intents whose charge is already disputed when invoice.paid arrives (QA F1: test card ...0259). */
+const disputedPis = new Set<string>();
 const fake = {
   subscriptions: {
     retrieve: vi.fn(async (id: string) => {
@@ -72,7 +74,12 @@ const fake = {
       return { data: invoicesByPi.has(pi) ? [{ invoice: invoicesByPi.get(pi) }] : [] };
     }),
   },
-  paymentIntents: { retrieve: vi.fn(async (id: string) => ({ id, payment_method: { id: `pm_${id}`, card: { fingerprint: cardOf.get(id) } } })) },
+  paymentIntents: {
+    retrieve: vi.fn(async (id: string) => ({
+      id, payment_method: { id: `pm_${id}`, card: { fingerprint: cardOf.get(id) } },
+      latest_charge: { id: `ch_${id}`, amount_refunded: 0, refunded: false, disputed: disputedPis.has(id) },
+    })),
+  },
   paymentMethods: { retrieve: vi.fn() },
   charges: { retrieve: vi.fn() },
   invoices: { retrieve: vi.fn(async (id: string) => [...invoicesByPi.values()].find((i) => i.id === id)) },
@@ -108,10 +115,11 @@ describe.skipIf(!run)(`Invites (${testAppDb()})`, () => {
     return sub;
   };
   /** One paid invoice through the real webhook handler (inside the App transaction on PostgreSQL), like Stripe would send it. */
-  const pay = async (sub: Stripe.Subscription, o: { amount?: number; reason?: string; paidAt?: number; card?: string } = {}) => {
+  const pay = async (sub: Stripe.Subscription, o: { amount?: number; reason?: string; paidAt?: number; card?: string; disputed?: boolean } = {}) => {
     const id = `in_${TAG}_${randomUUID().slice(0, 8)}`;
     const pi = `pi_${id}`;
     if (o.card) cardOf.set(pi, o.card);
+    if (o.disputed) disputedPis.add(pi);
     const inv = {
       id, status: "paid", amount_paid: o.amount ?? 1900, amount_due: o.amount ?? 1900, currency: "eur", created: o.paidAt ?? T, attempt_count: 1,
       billing_reason: o.reason ?? "subscription_create", customer: sub.customer, parent: { subscription_details: { subscription: sub.id } },
@@ -322,6 +330,13 @@ describe.skipIf(!run)(`Invites (${testAppDb()})`, () => {
     const json = JSON.stringify(page);
     expect(json).not.toContain(rb.cardHash!);
     expect(page.rows.filter((r) => r.state === "not_counted" && "reason" in r && r.reason === "same_payment")).toHaveLength(3);
+    // QA F1: the dispute was processed before invoice.paid (charge already disputed) → never rewarded.
+    const voided = (await events(inviter.id, "INVITE_VOIDED")).length;
+    const d = await mk("r2-dispute-first-2");
+    await svc.recordReferralSignup(d.id, code, { ip: "10.21.8.8", device: "device-r2-dispute" });
+    await pay(subscribe(d.id), { card: "fp_fixture_dispute2", disputed: true });
+    expect(await refOf(d.id)).toMatchObject({ status: "REJECTED", reason: "disputed", months: null });
+    expect(await events(inviter.id, "INVITE_VOIDED")).toHaveLength(voided + 1);
   });
 
   it("round 3: same IP alone counts, same IP + device doesn't; +tag/dots Gmail aliases of the inviter or a paying friend don't; legacy rows take no slot; a scheduled cancel gets the month; a month voided while applied comes back off; a deleted inviter's friend doesn't count", async () => {

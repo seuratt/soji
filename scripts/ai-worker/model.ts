@@ -17,7 +17,10 @@ export { baseMaxTokens, buildParams, isCvKind, type ModelRequest } from "./param
  * Tests replace it with a fake `ModelClient`; nothing here runs without a real key.
  */
 /** One billed model run inside a response (with server-side fallback, a request can carry several: usage.iterations). */
-export type CallTokens = Omit<CallUsage, "attempt" | "outcome">;
+export type CallTokens = Omit<CallUsage, "attempt" | "outcome"> & {
+  /** Codex provider: the outcome of a run that came BEFORE the answer (invalid JSON, limit, timeout); the worker keeps it. */
+  outcome?: CallUsage["outcome"];
+};
 export type ModelReply = {
   message: BetaMessage;
   /** The structured answer (the text after the last fallback boundary, parsed as JSON), or null. */
@@ -29,6 +32,27 @@ export interface ModelClient {
   run(req: ModelRequest): Promise<ModelReply>;
   /** Round 9 · the second-pass verifier (Claude Haiku 5.5). Optional: without it the worker submits "skipped". */
   verify?(req: VerifierRequest): Promise<ModelReply>;
+  /** Codex provider · false while no provider can take work (Codex-only mode in a cool-down): the loop claims nothing. */
+  available?(): boolean;
+}
+
+/**
+ * Codex provider · no provider could take this item now (Codex-only mode: usage limit, expired login, missing binary,
+ * timeout or cool-down). `retryable` gives it back to the queue; `calls` are the runs already made (recorded, 0 €).
+ */
+export class ProviderUnavailableError extends Error {
+  constructor(
+    public readonly reason: string,
+    public readonly retryable: boolean,
+    public readonly calls: CallTokens[] = [],
+  ) {
+    super(`provider unavailable: ${reason}`);
+  }
+}
+/** Runs made before an error (Codex runs before a Claude API error, or a ProviderUnavailableError's own). */
+export function priorCallsOf(e: unknown): CallTokens[] {
+  const c = e instanceof ProviderUnavailableError ? e.calls : (e as { priorCalls?: unknown } | null)?.priorCalls;
+  return Array.isArray(c) ? (c as CallTokens[]) : [];
 }
 
 type RawUsage = { model?: string | null; input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };

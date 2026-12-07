@@ -24,6 +24,8 @@ export async function claimAll(api: SojiApi, batch: number, log: (l: string) => 
 
 /** One round: claim, process. Returns the outcomes (empty when there was nothing to do). */
 export async function runOnce(deps: LoopDeps): Promise<ProcessOutcome[]> {
+  // Codex-only mode in a cool-down (usage limit, expired login): claim nothing, so no item is leased for nothing.
+  if (deps.model.available && !deps.model.available()) return [];
   const work = await claimAll(deps.api, deps.batch, deps.log);
   const out: ProcessOutcome[] = [];
   for (const w of work) out.push(await processItem(w, { api: deps.api, model: deps.model, log: deps.log, sleep: deps.sleep, maxTokens: deps.maxTokens, verifier: deps.verifier }));

@@ -1,16 +1,24 @@
 import { num, requestSettings, type Effort, type Env } from "./params";
 import type { TaskKind } from "./types";
 
+import { loadCodexConfig, type CodexConfig } from "./codex-config";
+
 export type { Effort } from "./params";
+export { DEFAULT_CODEX_DISABLE, loadCodexConfig, type CodexConfig } from "./codex-config";
 export { requestSettings } from "./params";
 
 /**
  * APP-556 · worker settings, from the environment only. The worker refuses to start without ANTHROPIC_API_KEY, the SOJI
  * base URL and the agent key. The Anthropic key is never logged, printed or sent anywhere but the SDK client.
+ * Codex provider: with AI_PROVIDER=codex the key becomes optional (Codex only, no fallback, verifier skipped).
  */
 
 export type WorkerConfig = {
+  /** Codex provider · "anthropic" (default, today's behaviour) or "codex" (Codex first, the Claude API as the fallback). */
+  provider: "anthropic" | "codex";
+  /** Empty only with AI_PROVIDER=codex and no key: Codex only, no fallback, verifier skipped. */
   anthropicApiKey: string;
+  codex: CodexConfig;
   baseUrl: string;
   agentKey: string;
   /** Pedro A1: Opus 5.5 for every CV kind, Sonnet 5.5 for the message and the cover letter. */
@@ -33,17 +41,26 @@ export class ConfigError extends Error {}
 
 
 export function loadConfig(env: Env = process.env): WorkerConfig {
+  const providerRaw = (env.AI_PROVIDER?.trim() || "anthropic").toLowerCase();
+  if (providerRaw !== "anthropic" && providerRaw !== "codex") throw new ConfigError(`AI_PROVIDER must be "codex" or "anthropic" (got "${providerRaw.slice(0, 20)}").`);
+  const provider = providerRaw as WorkerConfig["provider"];
   const anthropicApiKey = env.ANTHROPIC_API_KEY?.trim() ?? "";
-  if (!anthropicApiKey) throw new ConfigError("ANTHROPIC_API_KEY is not set: the AI worker does not start without it.");
+  // Codex mode may run without the key (Codex only, no fallback, verifier skipped); the default mode never does.
+  if (!anthropicApiKey && provider === "anthropic") throw new ConfigError("ANTHROPIC_API_KEY is not set: the AI worker does not start without it.");
   const baseUrl = (env.SOJI_BASE_URL?.trim() ?? "").replace(/\/+$/, "");
   if (!/^https?:\/\/[^\s/]+/.test(baseUrl)) throw new ConfigError("SOJI_BASE_URL is not set (e.g. https://hiring.sojistudio.com).");
   const agentKey = env.APP_AGENT_API_KEY?.trim() ?? "";
   if (!agentKey) throw new ConfigError("APP_AGENT_API_KEY is not set: the claim and result routes need it.");
+  const settings = requestSettings(env);
   return {
+    provider,
     anthropicApiKey,
+    codex: loadCodexConfig(env),
     baseUrl,
     agentKey,
-    ...requestSettings(env),
+    ...settings,
+    // The verifier is a Claude API call: with no key it is "skipped", as before.
+    verifier: settings.verifier && !!anthropicApiKey,
     pollBusyMs: num(env.AI_POLL_BUSY_MS, 5_000, 1_000, 600_000),
     pollIdleMs: num(env.AI_POLL_IDLE_MS, 30_000, 1_000, 3_600_000),
     // I5: one item per claim by default, with the lease extended before every model call.
@@ -53,4 +70,4 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
 
 /** Safe summary for the start-up log: never the keys. */
 export const describeConfig = (c: WorkerConfig) =>
-  `base=${c.baseUrl} models=${c.models.cv}/${c.models.text} effort=${JSON.stringify(c.effort)} poll=${c.pollBusyMs}/${c.pollIdleMs}ms batch=${c.batch} fallbacks=${c.fallbacks ? "default" : "off"} verifier=${c.verifier ? c.verifierModel : "off"}`;
+  `${c.provider === "codex" ? `provider=codex(bin=${c.codex.bin} model=${c.codex.model || "default"} timeout=${c.codex.timeoutMs}ms cooldown=${c.codex.cooldownMs}ms schema=${c.codex.outputSchema ? "on" : "off"}) fallback=${c.anthropicApiKey ? "claude-api" : "none"} ` : ""}base=${c.baseUrl} models=${c.models.cv}/${c.models.text} effort=${JSON.stringify(c.effort)} poll=${c.pollBusyMs}/${c.pollIdleMs}ms batch=${c.batch} fallbacks=${c.fallbacks ? "default" : "off"} verifier=${c.verifier ? c.verifierModel : "off"}`;

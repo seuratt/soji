@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { SojiApi } from "./api";
-import { echoOf, type CallTokens, type ModelClient } from "./model";
+import { echoOf, priorCallsOf, ProviderUnavailableError, type CallTokens, type ModelClient } from "./model";
 import { redactItem } from "./privacy";
 import { rejectionNote, systemPrompt, userPayload } from "./prompts";
 import { toContract } from "./schemas";
@@ -157,6 +157,20 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
           reply = await model.run({ kind, system, messages, maxTokens });
           break;
         } catch (e) {
+          // Codex provider: runs made before this error (a Codex attempt before a Claude API error, or Codex-only runs)
+          // are recorded first, at their own outcome (0 €, but every call counts).
+          const prior = priorCallsOf(e);
+          if (prior.length && (await record(prior.map((c): CallUsage => ({ ...c, attempt: n, call: seq++, outcome: c.outcome ?? "error" })))) === "gone") {
+            concluded = true;
+            log(`${queue} ${item.id} no longer leased, stopping`);
+            return { state: "gone", attempts: n };
+          }
+          if (e instanceof ProviderUnavailableError) {
+            // Codex-only mode: limit, login, binary, timeout or cool-down. Back to the queue (the server caps the attempts).
+            log(`${queue} ${item.id} no provider available (${e.reason}), ${e.retryable ? "back to the queue" : "failed"}`);
+            await fail(e.reason, { retry: e.retryable });
+            return { state: "failed", reason: e.reason, attempts: n };
+          }
           if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
             await fail(`api_${e.status}`, { retry: true });
             throw new FatalWorkerError(`provider rejected the key (${e.status}); the worker stops`);
@@ -179,7 +193,7 @@ export async function processItem(w: WorkItem, deps: ProcessDeps): Promise<Proce
         message.stop_reason === "refusal" ? "refusal" : message.stop_reason === "max_tokens" ? "max_tokens" : !json ? "rejected" : json.injectionSuspected === true ? "injection" : "ok";
       // Earlier runs of the same request were models that declined before a fallback.
       // R3-I2 · `call` counts every billed run of THIS claim (attempts and fallback runs): token + call is the key.
-      const calls = reply!.calls.map((c: CallTokens, i, all): CallUsage => ({ ...c, attempt: n, call: seq++, outcome: i < all.length - 1 ? "refusal" : outcome }));
+      const calls = reply!.calls.map((c: CallTokens, i, all): CallUsage => ({ ...c, attempt: n, call: seq++, outcome: c.outcome ?? (i < all.length - 1 ? "refusal" : outcome) }));
       if ((await record(calls)) === "gone") {
         concluded = true;
         log(`${queue} ${item.id} no longer leased, stopping`);

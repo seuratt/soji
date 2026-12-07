@@ -33,7 +33,9 @@ export function parseWorkerUsage(raw: unknown): WorkerUsage[] {
     out.push({
       model,
       attempt: Math.max(1, Math.min(int(o.attempt) || 1, 9)),
-      ...(o.call !== undefined ? { call: Math.min(int(o.call), 9) } : {}),
+      // Codex provider: a claim can now make up to ~20 runs (Codex try + retry + Claude fallback, 3 attempts, verifier);
+      // a lower cap would fold distinct calls onto one idempotency key and drop them.
+      ...(o.call !== undefined ? { call: Math.min(int(o.call), 99) } : {}),
       outcome,
       inputTokens: int(o.inputTokens),
       outputTokens: int(o.outputTokens),

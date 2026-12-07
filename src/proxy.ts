@@ -3,6 +3,7 @@ import createMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
 import { filterLimiter, isFilteredWorldList, tooManyFiltersPage } from "@/lib/crawl-limit";
 import { VISITOR_COOKIE, filtersBusyPage, globalFilterLimiter, impossibleFilters, validVisitorToken, visitorCheckPage, visitorToken } from "@/lib/bot-gate";
+import { edgeVerdict } from "@/lib/edge-guard";
 import { BYPASS_COOKIE, maintenanceBypass, maintenancePage, maintenanceScope, readMaintenance, retryAfter } from "@/lib/app/maintenance";
 
 const intl = createMiddleware(routing);
@@ -17,6 +18,19 @@ const appIntl = createMiddleware({ ...routing, localeDetection: false });
  */
 export default async function proxy(req: NextRequest) {
   const p = req.nextUrl.pathname;
+  // Requests that did not come through Cloudflare (2026-12-07, see lib/edge-guard.ts): 403 in hard mode, the visitor mark on
+  // every page in soft mode. No database read.
+  const edge = edgeVerdict(req.headers);
+  if (edge === "block") {
+    return new NextResponse("Forbidden", { status: 403, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain" } });
+  }
+  if (edge === "soft" && req.method === "GET" && !p.startsWith("/api/") &&
+      !(await validVisitorToken(req.cookies.get(VISITOR_COOKIE)?.value))) {
+    return new NextResponse(visitorCheckPage(await visitorToken(), p), {
+      status: 200,
+      headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Content-Type": "text/html; charset=utf-8", Vary: "Cookie" },
+    });
+  }
   // Canonicalize incoming legacy URLs before next-intl rewrites the English route internally.
   if (p === "/en" || p.startsWith("/en/")) {
     const canonical = req.nextUrl.clone();

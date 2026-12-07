@@ -1,4 +1,6 @@
 import type { Prisma } from "@prisma/client";
+import { cache } from "react";
+import * as nextCache from "next/cache";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -179,12 +181,56 @@ export const publicLaunchLive = (s: Pick<AppSettings, "publicLaunch" | "enabled"
 /** The switches `publicLaunchLive` reads (the admin refreshes the public site when one of them changes). */
 export const PUBLIC_LAUNCH_KEYS = [APP_PUBLIC_LAUNCH_KEY, "app_enabled", APP_ADMISSIONS_KEY] as const;
 
-/** Light read for the site shell (layout, announcement bar, home band, Pro cards): the three switches `publicLaunchLive` needs. */
-export async function readPublicLaunch(): Promise<boolean> {
+/** Cache tag of `readPublicLaunch`: the admin actions that save one of PUBLIC_LAUNCH_KEYS expire it (updateTag). */
+export const PUBLIC_LAUNCH_TAG = "app-public-launch";
+/** Safety net: a cached answer is re-read at most this often even if no admin save expired the tag. */
+export const PUBLIC_LAUNCH_TTL_S = 60;
+
+async function readPublicLaunchFromDb(): Promise<boolean> {
   const rows = await prisma.appSetting.findMany({ where: { key: { in: [...PUBLIC_LAUNCH_KEYS] } } }).catch(() => []);
   const raw = (k: string) => rows.find((r) => r.key === k)?.value;
   return publicLaunchLive({ publicLaunch: raw(APP_PUBLIC_LAUNCH_KEY) === "true", enabled: raw("app_enabled") === "true", appAdmissionsOpen: raw(APP_ADMISSIONS_KEY) !== "false" });
 }
+
+let cachedPublicLaunch: (() => Promise<boolean>) | null = null;
+
+/** Called by the admin actions after saving one of PUBLIC_LAUNCH_KEYS: the next request reads the switches again. */
+export function expirePublicLaunchCache() {
+  try {
+    nextCache.updateTag(PUBLIC_LAUNCH_TAG);
+  } catch {
+    try {
+      nextCache.revalidateTag(PUBLIC_LAUNCH_TAG, { expire: 0 });
+    } catch {
+      /* not inside a Next request: nothing is cached */
+    }
+  }
+}
+
+/** Audit `field` for a launch switch change (QA 2026-12-07): "app_enabled: off -> on". Fits AdminAccessLog.field (80). */
+export const launchSwitchAuditField = (key: (typeof PUBLIC_LAUNCH_KEYS)[number], from: boolean, to: boolean) =>
+  `${key}: ${from ? "on" : "off"} -> ${to ? "on" : "off"}`;
+
+/**
+ * Light read for the site shell (layout, announcement bar, home band, Pro cards): the three switches `publicLaunchLive` needs.
+ * QA 2026-12-07 (pool-exhaustion history): one read per request at most (React `cache`) and, across requests, the Next data cache
+ * (tag PUBLIC_LAUNCH_TAG, expired by the admin save; TTL as a safety net). Outside a Next request (tests, scripts) it reads the DB.
+ */
+export const readPublicLaunch = cache(async (): Promise<boolean> => {
+  let uc: typeof nextCache.unstable_cache | undefined;
+  try {
+    uc = nextCache.unstable_cache; // a test may mock next/cache without it
+  } catch {
+    uc = undefined;
+  }
+  if (typeof uc !== "function") return readPublicLaunchFromDb();
+  cachedPublicLaunch ??= uc(readPublicLaunchFromDb, [PUBLIC_LAUNCH_TAG], { tags: [PUBLIC_LAUNCH_TAG], revalidate: PUBLIC_LAUNCH_TTL_S });
+  try {
+    return await cachedPublicLaunch();
+  } catch {
+    return readPublicLaunchFromDb(); // no incremental cache (not inside a Next request)
+  }
+});
 
 export function parseEarlyDays(raw: string | undefined): number {
   const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);

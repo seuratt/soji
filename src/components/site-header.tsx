@@ -73,7 +73,7 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-sm">
       <Container className="flex h-16 items-center justify-between">
-        <Link href="/" className="flex items-center">
+        <Link href="/" className={launch ? "flex shrink-0 items-center" : "flex items-center"}>
           <Image
             src="/logos/soji-wordmark-white.png"
             alt="SOJI"
@@ -84,7 +84,9 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
           />
         </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex">
+        {/* At launch the bar holds two App links: the desktop menu starts at xl and below it the menu button opens the full list
+            (QA 2026-12-07: es/de at 1024px with Worldwide and Tech on squeezed the logo). Off, the breakpoints stay at lg. */}
+        <nav className={launch ? "hidden items-center gap-6 xl:flex" : "hidden items-center gap-6 lg:flex"}>
           {/* Pedro, 2026-11-27: AI jobs first and highlighted, then jobs worldwide, then Tech & Startups. */}
           <Link href="/jobs" className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-accent-strong transition-colors hover:text-text">
             <span aria-hidden className="size-1.5 rounded-full bg-accent-strong" />
@@ -97,7 +99,7 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
           <Link href="/about" className={linkCls}>{t("about")}</Link>
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className={launch ? "hidden items-center gap-3 xl:flex" : "hidden items-center gap-3 lg:flex"}>
           {savedLink()}
           <LanguageSwitcher variant="dark" />
           {launch ? (
@@ -124,9 +126,10 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
 
         <button
           type="button"
-          className="flex size-11 items-center justify-center rounded-full border border-line text-text lg:hidden"
+          className={`flex size-11 items-center justify-center rounded-full border border-line text-text ${launch ? "xl:hidden" : "lg:hidden"}`}
           onClick={() => setOpen((v) => !v)}
           aria-label="Menu"
+          {...(launch ? { "aria-expanded": open } : {})}
         >
           <svg width="16" height="12" viewBox="0 0 16 12" fill="none">
             <path d="M0 1h16M0 6h16M0 11h16" stroke="currentColor" strokeWidth="1.5" />
@@ -135,7 +138,7 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
       </Container>
 
       {open && (
-        <div className="border-t border-line bg-paper lg:hidden">
+        <div className={`border-t border-line bg-paper ${launch ? "xl:hidden" : "lg:hidden"}`}>
           <Container className="flex flex-col gap-1 py-4">
             <Link
               href="/jobs"
@@ -185,17 +188,28 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
                 <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold leading-none text-accent-strong">{saved.length}</span>
               )}
             </Link>
-            <div className="mt-2 flex items-center justify-between px-3">
-              <LanguageSwitcher variant="dark" />
-              {launch ? (
-                <span className="flex items-center gap-3">
-                  <a href={launch.loginHref} className="text-sm font-medium text-text-muted hover:text-text">{launch.login}</a>
-                  <a href={launch.signupHref} className="inline-flex items-center gap-1.5 rounded-full bg-accent-button px-4 py-2 text-sm font-semibold text-white">
+            {launch ? (
+              <div className="mt-2 flex flex-col gap-3 px-3">
+                <LanguageSwitcher variant="dark" />
+                <div className="flex flex-col gap-2">
+                  <a
+                    href={launch.signupHref}
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-accent-button px-4 py-2 text-sm font-semibold text-white"
+                  >
                     <span aria-hidden>✨</span>
                     {launch.signup}
                   </a>
-                </span>
-              ) : (
+                  <a
+                    href={launch.loginHref}
+                    className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-4 py-2 text-sm font-medium text-text hover:bg-paper-soft"
+                  >
+                    {launch.login}
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-2 flex items-center justify-between px-3">
+                <LanguageSwitcher variant="dark" />
                 <Link
                   href="/pro"
                   onClick={() => setOpen(false)}
@@ -204,8 +218,8 @@ export function SiteHeader({ techLabel, worldLabel, launch }: { techLabel?: stri
                   <span aria-hidden>✨</span>
                   {t("proButton")}
                 </Link>
-              )}
-            </div>
+              </div>
+            )}
           </Container>
         </div>
       )}

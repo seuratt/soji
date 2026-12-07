@@ -7,7 +7,7 @@ import { founderRestoreReasons, afterAuditedWrite, recordAppAdminAudit } from "@
 import { appDb } from "@/lib/app/db";
 import { prisma } from "@/lib/prisma";
 import { revalidatePublicSite } from "@/lib/revalidate";
-import { setAppSetting, parseEuros, parseAiExecutor, parseSoftFlagsMode, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, APP_PUBLIC_LAUNCH_KEY, SUPPORT_PILOT_INTAKE_KEY, type AppSettingKey } from "@/lib/app/settings";
+import { setAppSetting, parseEuros, parseAiExecutor, parseSoftFlagsMode, parseUiV2Mode, parseUiV2Preview, APP_ADMISSIONS_KEY, APP_PUBLIC_LAUNCH_KEY, SUPPORT_PILOT_INTAKE_KEY, expirePublicLaunchCache, launchSwitchAuditField, type AppSettingKey } from "@/lib/app/settings";
 
 export async function saveAppSettings(fd: FormData) {
   const access = await requireAppAdmin("pilot:admin");
@@ -32,7 +32,10 @@ export async function saveAppSettings(fd: FormData) {
   // (app_admissions_open, the third launch switch, is saved by setIntakeSwitch below, which does the same.)
   const publicKeys = [APP_PUBLIC_LAUNCH_KEY, "app_enabled"] as const;
   const before = await prisma.appSetting.findMany({ where: { key: { in: [...publicKeys] } } }).catch(() => []);
-  const publicChanged = publicKeys.some((k) => (before.find((r) => r.key === k)?.value === "true") !== (fd.get(switches[k]) === "on"));
+  const changes = publicKeys
+    .map((k) => ({ key: k, from: before.find((r) => r.key === k)?.value === "true", to: fd.get(switches[k]) === "on" }))
+    .filter((c) => c.from !== c.to);
+  const publicChanged = changes.length > 0;
   await prisma.$transaction(async (tx) => {
     for (const [key, field] of Object.entries(switches)) {
       await setAppSetting(key as keyof typeof switches, fd.get(field) === "on" ? "true" : "false", tx);
@@ -57,9 +60,16 @@ export async function saveAppSettings(fd: FormData) {
     if (fd.has("gamification")) await setAppSetting("gamification", parseUiV2Mode(String(fd.get("gamification"))), tx);
     if (fd.has("gamificationPreview")) await setAppSetting("gamification_preview", parseUiV2Preview(String(fd.get("gamificationPreview"))).join(","), tx);
     await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", reason: "APP_SETTINGS_UPDATE" });
+    // QA 2026-12-07: one extra row per launch switch that moved, with its old and new value (the row above keeps its format).
+    for (const c of changes) {
+      await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", field: launchSwitchAuditField(c.key, c.from, c.to), reason: "PUBLIC_LAUNCH_SWITCH" });
+    }
   });
   revalidatePath("/admin/app");
-  if (publicChanged) revalidatePublicSite();
+  if (publicChanged) {
+    expirePublicLaunchCache();
+    revalidatePublicSite();
+  }
 }
 
 const INTAKE_SWITCHES = {
@@ -73,16 +83,24 @@ export async function setIntakeSwitch(which: IntakeSwitch, mode: "open" | "pause
   const access = await requireAppAdmin("pilot:admin");
   if (!Object.hasOwn(INTAKE_SWITCHES, which) || (mode !== "open" && mode !== "pause")) return;
   const { key, reason } = INTAKE_SWITCHES[which];
+  const wasOpen = which === "admissions" ? (await prisma.appSetting.findUnique({ where: { key }, select: { value: true } }).catch(() => null))?.value !== "false" : null;
   await prisma.$transaction(async (tx) => {
     await setAppSetting(key, mode === "open" ? "true" : "false", tx);
     await recordAppAdminAudit(tx, access, {
       targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE",
       field: key, reason: `${reason}_${mode === "open" ? "OPEN" : "PAUSED"}`,
     });
+    // Admissions are one of the public launch switches: same extra row as in saveAppSettings, only when the value moved.
+    if (wasOpen !== null && wasOpen !== (mode === "open")) {
+      await recordAppAdminAudit(tx, access, { targetId: "app-settings", targetType: "SETTINGS", action: "CONFIGURE", field: launchSwitchAuditField(APP_ADMISSIONS_KEY, wasOpen, mode === "open"), reason: "PUBLIC_LAUNCH_SWITCH" });
+    }
   });
   revalidatePath("/admin/app");
   // Admissions are part of the public launch (publicLaunchLive): pausing them puts the waitlist back on the cached site pages.
-  if (which === "admissions") revalidatePublicSite();
+  if (which === "admissions") {
+    expirePublicLaunchCache();
+    revalidatePublicSite();
+  }
 }
 
 /** Weekly Market Match queue actions (APP-210). */

@@ -1,11 +1,11 @@
 {
-  "pill": "SOJI Pro ist geöffnet · 7 Tage kostenlos, ohne Karte",
+  "pill": "SOJI Pro ist jetzt verfügbar · 7 Tage kostenlos, ohne Karte",
   "signup": "Konto anlegen",
   "login": "Anmelden",
   "assure": "7 Tage kostenlos, ohne Karte · Jederzeit kündbar",
-  "founders": "Sie haben einen Gründerplatz gesichert? Legen Sie Ihr Konto mit derselben E-Mail-Adresse an, dann bleibt der Preis Ihrer Gruppe Ihnen.",
+  "founders": "Sie haben einen Gründerplatz gesichert? Registrieren Sie sich mit derselben E-Mail-Adresse und schließen Sie innerhalb von 3 Tagen nach Ende der Gratiswoche ein Abo ab, um den Preis Ihrer Gruppe zu behalten.",
   "pricingTitleSerif": "Abonnieren, wenn es hilft.",
-  "pricingLead": "Legen Sie ein kostenloses Konto an und testen Sie alles aus Pro 7 Tage lang, ohne Karte. Danach kostet SOJI Pro {month} im Monat oder {year} im Jahr. Wer einen Gründerplatz gesichert hat, behält mit derselben E-Mail-Adresse den Preis seiner Gruppe.",
+  "pricingLead": "Legen Sie ein kostenloses Konto an und testen Sie alles aus Pro 7 Tage lang, ohne Karte. Danach kostet SOJI Pro {month} im Monat oder {year} im Jahr. Gründer behalten den Preis ihrer Gruppe, wenn sie sich mit derselben E-Mail-Adresse registrieren und innerhalb von 3 Tagen nach Ende der Gratiswoche ein Abo abschließen.",
   "badge": "7 Tage kostenlos",
   "freeCta": "Kostenloses Konto anlegen",
   "proCta": "7 Tage kostenlos starten",
@@ -17,7 +17,7 @@
   },
   "faqFounders": {
     "q": "Ich habe einen Gründerplatz gesichert. Was nun?",
-    "a": "Legen Sie Ihr Konto mit der E-Mail-Adresse an, die Sie auf der Gründerliste verwendet haben. Der Preis Ihrer Gruppe gilt ab dem Abschluss des Abos und bleibt, solange das Abo aktiv ist. Mit einer anderen Adresse registriert? Verknüpfen Sie die Adresse der Liste auf der Seite Plan in der App."
+    "a": "Legen Sie Ihr Konto mit der E-Mail-Adresse an, die Sie auf der Gründerliste verwendet haben. Nach den 7 Gratistagen haben Sie noch 3 Tage, um das Abo zum Preis Ihrer Gruppe abzuschließen; danach bleibt er, solange das Abo aktiv ist. Verstreichen diese 3 Tage, gilt der normale Preis. Mit einer anderen Adresse registriert? Verknüpfen Sie die Adresse der Liste auf der Seite Plan in der App."
   },
   "finalTitle": "Ihre nächste Bewerbung,",
   "finalTitleSerif": "heute vorbereitet.",
@@ -33,7 +33,7 @@
   },
   "announce": {
     "badge": "Neu",
-    "text": "SOJI Pro ist geöffnet: 7 Tage kostenlos, ohne Karte",
+    "text": "SOJI Pro ist jetzt verfügbar: 7 Tage kostenlos, ohne Karte",
     "cta": "Konto anlegen"
   }
 }

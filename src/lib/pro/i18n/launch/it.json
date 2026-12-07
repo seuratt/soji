@@ -3,9 +3,9 @@
   "signup": "Crea un account",
   "login": "Accedi",
   "assure": "7 giorni gratis, senza carta · Disdici quando vuoi",
-  "founders": "Hai prenotato un posto da fondatore? Crea l'account con la stessa email e il prezzo del tuo gruppo resta tuo.",
+  "founders": "Hai prenotato un posto da fondatore? Registrati con la stessa email e abbonati entro 3 giorni dalla fine della settimana gratis per mantenere il prezzo del tuo gruppo.",
   "pricingTitleSerif": "Abbonati quando ti serve.",
-  "pricingLead": "Crea un account gratuito e prova tutto ciò che offre Pro per 7 giorni, senza carta. Dopo, SOJI Pro costa {month} al mese o {year} all'anno. Chi ha prenotato un posto da fondatore mantiene il prezzo del suo gruppo con la stessa email.",
+  "pricingLead": "Crea un account gratuito e prova tutto ciò che offre Pro per 7 giorni, senza carta. Dopo, SOJI Pro costa {month} al mese o {year} all'anno. Chi ha prenotato un posto da fondatore mantiene il prezzo del suo gruppo se si registra con la stessa email e si abbona entro 3 giorni dalla fine della settimana gratis.",
   "badge": "7 giorni gratis",
   "freeCta": "Crea un account gratuito",
   "proCta": "Inizia i 7 giorni gratis",
@@ -17,7 +17,7 @@
   },
   "faqFounders": {
     "q": "Ho prenotato un posto da fondatore. Cosa faccio?",
-    "a": "Crea l'account con l'email che hai usato nella lista dei fondatori. Il prezzo del tuo gruppo si applica quando ti abboni e resta finché l'abbonamento è attivo. Ti sei registrato con un'altra email? Collega l'email della lista nella pagina Plan dell'App."
+    "a": "Crea l'account con l'email che hai usato nella lista dei fondatori. Finiti i 7 giorni gratis, hai altri 3 giorni per abbonarti al prezzo del tuo gruppo; da lì resta finché l'abbonamento è attivo. Se passano quei 3 giorni, si applica il prezzo normale. Ti sei registrato con un'altra email? Collega l'email della lista nella pagina Plan dell'App."
   },
   "finalTitle": "La tua prossima candidatura,",
   "finalTitleSerif": "preparata oggi.",

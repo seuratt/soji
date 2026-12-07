@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routing } from "@/i18n/routing";
 import { PRO_COPY, proCopy } from "./copy";
-import { FAQ_GROUPS, FAQ_JOIN_LIST, LAUNCH_COPY, appLinks, launchCopy, launchProCopy } from "./launch";
+import { FAQ_FOR_LIFE, FAQ_GROUPS, FAQ_JOIN_LIST, LAUNCH_COPY, appLinks, launchCopy, launchProCopy } from "./launch";
 
 /**
  * Public launch of SOJI Pro (app_public_launch, launch plan §5.7). The /pro page is rendered with the data layer mocked, so the
@@ -61,24 +61,41 @@ describe("launch copy", () => {
       for (const [k] of got) expect(String(k.split(".").reduce<unknown>((o, x) => (o as Record<string, unknown>)[x], LAUNCH_COPY[l])).trim(), `${l} ${k}`).not.toBe("");
     });
   }
-  it("the replaced FAQ positions are the two waitlist questions (EN and PT reference)", () => {
+  it("the replaced FAQ positions are the two waitlist questions and the dropped one is 'for life' (EN and PT reference)", () => {
+    expect(PRO_COPY.en.faq.items[FAQ_FOR_LIFE].q).toBe("What does “for life” mean?");
+    expect(PRO_COPY.pt.faq.items[FAQ_FOR_LIFE].q).toBe("O que quer dizer “para sempre”?");
     expect(PRO_COPY.en.faq.items[FAQ_JOIN_LIST].q).toBe("Do I pay anything to join the list?");
     expect(PRO_COPY.en.faq.items[FAQ_GROUPS].q).toBe("What happens now that group 1 is closed?");
     expect(PRO_COPY.pt.faq.items[FAQ_JOIN_LIST].q).toBe("Pago alguma coisa para entrar na lista?");
     expect(PRO_COPY.pt.faq.items[FAQ_GROUPS].q).toBe("O que acontece agora que o grupo 1 fechou?");
     for (const l of routing.locales) expect(PRO_COPY[l].faq.items.length, l).toBe(PRO_COPY.en.faq.items.length);
   });
+  it("founder copy states the real rule (window.ts): same e-mail and a subscription within the 3 days after the free week", () => {
+    for (const l of routing.locales) {
+      const c = LAUNCH_COPY[l];
+      for (const s of [c.founders, c.pricingLead, c.faqFounders.a]) expect(s, l).toMatch(/\b3\b/);
+    }
+    expect(LAUNCH_COPY.en.founders).toBe("Saved a founder seat? Sign up with the same e-mail and subscribe within 3 days of your free week ending to keep your group's price.");
+    expect(LAUNCH_COPY.pt.faqFounders.a).toContain("tens mais 3 dias para subscrever ao preço do teu grupo");
+    expect(JSON.stringify(LAUNCH_COPY.en)).not.toMatch(/for life|forever|stays yours/);
+    expect(LAUNCH_COPY.de.pill.startsWith("SOJI Pro ist jetzt verfügbar")).toBe(true);
+  });
   it("launchProCopy swaps the price, FAQ and final texts and keeps everything else", () => {
     const base = proCopy("en", 0);
     const c = launchProCopy(base, launchCopy("en"), { month: "€29", year: "€290" });
     expect(c.pricing.lead).toContain("€29 a month or €290 a year");
-    expect(c.faq.items).toHaveLength(base.faq.items.length);
-    expect(c.faq.items[FAQ_JOIN_LIST]).toEqual(LAUNCH_COPY.en.faqSignup);
-    expect(c.faq.items[FAQ_GROUPS]).toEqual(LAUNCH_COPY.en.faqFounders);
+    expect(c.faq.items).toHaveLength(base.faq.items.length - 1);
+    expect(c.faq.items).not.toContainEqual(base.faq.items[FAQ_FOR_LIFE]);
+    expect(c.faq.items).toEqual([
+      ...base.faq.items.slice(0, FAQ_FOR_LIFE),
+      LAUNCH_COPY.en.faqSignup,
+      LAUNCH_COPY.en.faqFounders,
+      ...base.faq.items.slice(FAQ_GROUPS + 1),
+    ]);
     expect(c.hero).toBe(base.hero);
     expect(c.pillars).toBe(base.pillars);
     const shown = [c.pricing.titleSerif, c.pricing.lead, c.pricing.freeCta, c.pricing.proCta, c.faq.title, c.faq.titleSerif, c.faq.items, c.final.title, c.final.titleSerif];
-    expect(JSON.stringify(shown)).not.toMatch(/Save my seat|seats left|join the list|launch list|at launch/);
+    expect(JSON.stringify(shown)).not.toMatch(/Save my seat|seats left|join the list|launch list|at launch|for life/);
   });
   it("App links: PT and ES keep their language, other site languages go to the English App", () => {
     expect(appLinks("pt", "pro")).toEqual({ signup: "/pt/app/register?src=pro", login: "/pt/app/login" });
@@ -145,7 +162,7 @@ describe("/pro with app_public_launch", () => {
       expect(html).not.toContain('name="email"');
       expect(html).not.toContain('name="consent"');
       expect(html).not.toContain('role="progressbar"');
-      for (const s of [c.hero.cta, c.pricing.proCta, c.final.title, c.hero.pill2.split("{")[0], c.pricing.badge2.split("{")[0], c.final.subFull, c.faq.items[FAQ_JOIN_LIST].q, c.faq.items[FAQ_GROUPS].q]) {
+      for (const s of [c.hero.cta, c.pricing.proCta, c.final.title, c.hero.pill2.split("{")[0], c.pricing.badge2.split("{")[0], c.final.subFull, c.faq.items[FAQ_JOIN_LIST].q, c.faq.items[FAQ_GROUPS].q, c.faq.items[FAQ_FOR_LIFE].q, c.faq.items[FAQ_FOR_LIFE].a]) {
         expect(html, s).not.toContain(s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;"));
       }
       // App buttons (hero, price cards, final call), the founders note and the new FAQ.

@@ -88,6 +88,18 @@ describe("header", () => {
     expect(html).not.toContain(en.nav.proButton);
     expect(html.split("✨").length).toBe(renderToStaticMarkup(h(SiteHeader, {})).split("✨").length);
   });
+  it("on (QA 2026-12-07): the logo never shrinks, the desktop menu starts at xl, the menu button reports aria-expanded", () => {
+    const on = renderToStaticMarkup(h(SiteHeader, { launch }));
+    expect(on).toContain('class="flex shrink-0 items-center"');
+    expect(on).toContain('<nav class="hidden items-center gap-6 xl:flex">');
+    expect(on).toContain('<div class="hidden items-center gap-3 xl:flex">');
+    expect(on).toMatch(/class="flex size-11 [^"]* xl:hidden" aria-label="Menu" aria-expanded="false"/);
+    expect(on).not.toContain("lg:flex");
+    const off = renderToStaticMarkup(h(SiteHeader, {}));
+    expect(off).not.toContain("shrink-0");
+    expect(off).toContain('<nav class="hidden items-center gap-6 lg:flex">');
+    expect(off).toContain('aria-label="Menu"><svg');
+  });
 });
 
 describe("announcement bar", () => {

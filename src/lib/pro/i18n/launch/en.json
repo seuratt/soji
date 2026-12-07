@@ -3,9 +3,9 @@
   "signup": "Create an account",
   "login": "Sign in",
   "assure": "7 free days, no card · Cancel anytime",
-  "founders": "Saved a founder seat? Create your account with the same e-mail and your group's price stays yours.",
+  "founders": "Saved a founder seat? Sign up with the same e-mail and subscribe within 3 days of your free week ending to keep your group's price.",
   "pricingTitleSerif": "Subscribe when it helps.",
-  "pricingLead": "Create a free account and try everything in Pro for 7 days, no card. After that SOJI Pro costs {month} a month or {year} a year. Founders who saved a seat keep their group's price with the same e-mail.",
+  "pricingLead": "Create a free account and try everything in Pro for 7 days, no card. After that SOJI Pro costs {month} a month or {year} a year. Founders keep their group's price if they sign up with the same e-mail and subscribe within 3 days of the free week ending.",
   "badge": "7 free days",
   "freeCta": "Create a free account",
   "proCta": "Start 7 free days",
@@ -17,7 +17,7 @@
   },
   "faqFounders": {
     "q": "I saved a founder seat. What do I do?",
-    "a": "Create your account with the e-mail you used on the founder list. Your group's price is applied when you subscribe and stays while your subscription is active. Signed up with another e-mail? Link the list e-mail on the Plan page in the App."
+    "a": "Create your account with the e-mail you used on the founder list. When your 7 free days end, you have 3 more days to subscribe at your group's price; after that it stays while your subscription is active. If those 3 days pass, the normal price applies. Signed up with another e-mail? Link the list e-mail on the Plan page in the App."
   },
   "finalTitle": "Your next application,",
   "finalTitleSerif": "prepared today.",

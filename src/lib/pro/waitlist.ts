@@ -189,14 +189,19 @@ export async function joinWaitlist(input: { email: string; locale: string; sourc
  * which gets a fresh 72 h link to the same e-mail. The consent date is untouched, so the group the person signed up for stays theirs
  * (Pedro 2026-12-07: confirming after the launch keeps the group 2 seat).
  */
-export async function resendConfirmation(secret: string, now = new Date()): Promise<"sent" | "mail" | "confirmed" | "invalid"> {
+export async function resendConfirmation(secret: string, now = new Date()): Promise<"sent" | "mail" | "confirmed" | "valid" | "invalid"> {
   if (!/^[a-f0-9]{64}$/.test(secret)) return "invalid";
-  const row = await appDb().proWaitlist.findUnique({ where: { tokenHash: hashToken(secret) } });
+  const oldHash = hashToken(secret);
+  const row = await appDb().proWaitlist.findUnique({ where: { tokenHash: oldHash } });
   if (!row) return "invalid";
   if (row.confirmedAt) return "confirmed";
+  // Only an expired link renews (QA 2026-12-07): a valid one is confirmed with the button already on the page.
+  if (!tokenExpired(row.tokenAt, now)) return "valid";
   const fresh = newSecret();
-  const updated = await appDb().proWaitlist.update({ where: { id: row.id }, data: { tokenHash: hashToken(fresh), tokenAt: now } });
-  return (await sendConfirm(updated, fresh)) ? "sent" : "mail";
+  // Conditional swap: of several parallel clicks with the same old link, only the one that replaces it sends an e-mail.
+  const { count } = await appDb().proWaitlist.updateMany({ where: { id: row.id, tokenHash: oldHash, confirmedAt: null }, data: { tokenHash: hashToken(fresh), tokenAt: now } });
+  if (count !== 1) return "invalid";
+  return (await sendConfirm(row, fresh)) ? "sent" : "mail";
 }
 
 export type ConfirmView =

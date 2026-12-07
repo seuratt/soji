@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * not the site join action. With the launch off, all three behave as before.
  */
 
-const state = vi.hoisted(() => ({ settings: {} as Record<string, string>, row: null as unknown, joined: 0, listed: false, calls: [] as Array<{ email: string; existingOnly?: boolean }>, resent: [] as string[] }));
+const state = vi.hoisted(() => ({ settings: {} as Record<string, string>, row: null as unknown, joined: 0, listed: false, calls: [] as Array<{ email: string; existingOnly?: boolean }>, resent: [] as string[], hang: false, view: "expired" as string }));
 
 vi.mock("@/lib/pro/waitlist", () => ({
   founderRowFor: async () => state.row,
@@ -14,19 +14,21 @@ vi.mock("@/lib/pro/waitlist", () => ({
   // Like the real joinWaitlist: with existingOnly, an e-mail not on the list is neither stored nor mailed.
   joinWaitlist: async (i: { email: string; existingOnly?: boolean }) => {
     state.calls.push({ email: i.email, existingOnly: i.existingOnly });
+    if (state.hang) return new Promise(() => {}); // a sender that never answers
     if (i.existingOnly && !state.listed) return { mailed: false, found: false };
     state.joined++;
     return { mailed: true, found: state.listed };
   },
   resendConfirmation: async (t: string) => {
     state.resent.push(t);
+    if (state.hang) return new Promise(() => {});
     return "sent";
   },
   confirmLink: async () => ({ state: "invalid" }),
   startLink: async () => ({ ok: true }),
   confirmToken: async () => ({ state: "invalid" }),
   leaveWaitlist: async () => false,
-  viewToken: async () => ({ state: "invalid" }),
+  viewToken: async () => ({ state: state.view }),
 }));
 vi.mock("@/lib/app/settings", async (orig) => {
   const real = await orig<typeof import("@/lib/app/settings")>();
@@ -68,7 +70,12 @@ beforeEach(() => {
   state.listed = false;
   state.calls = [];
   state.resent = [];
+  state.hang = false;
+  state.view = "expired";
 });
+
+const TIMEOUT = Symbol("timeout");
+const quick = <T,>(p: Promise<T>) => Promise.race([p, new Promise<typeof TIMEOUT>((r) => setTimeout(() => r(TIMEOUT), 200))]);
 
 describe("Plan page founder card for an account not on the list", () => {
   it("off: invites to reserve a group-2 seat at 24 € and offers to link a list e-mail", async () => {
@@ -121,6 +128,14 @@ describe("founder seat actions", () => {
       expect(launchCopy(l).closed.length, l).toBeGreaterThan(20);
     }
   });
+  it("launch: the answer does not wait for the lookup or the e-mail (a sender that never answers still gets it at once)", async () => {
+    state.settings = LAUNCH;
+    state.hang = true;
+    state.listed = true;
+    const r = await quick(joinProWaitlist(form(7)));
+    expect(r).toEqual({ ok: false, error: "launched", launch: { text: launchCopy("en").closed, cta: launchCopy("en").signup, href: "/app/register?src=waitlist" } });
+    expect(state.calls).toEqual([{ email: "p7@example.test", existingOnly: true }]); // the work did start
+  });
   it("launch saved but not effective: the site form joins as before", async () => {
     state.settings = { ...LAUNCH, app_admissions_open: "false" };
     expect(await joinProWaitlist(form(6))).toEqual({ ok: true });
@@ -133,9 +148,20 @@ describe("new link for an expired confirmation", () => {
     expect(await resendProSeatLink("a".repeat(64))).toBe("off");
     expect(state.resent).toEqual([]);
   });
-  it("launch: re-sends to the row behind the old link", async () => {
+  it("launch: re-sends to the row behind an expired link, without waiting for the e-mail", async () => {
     state.settings = LAUNCH;
-    expect(await resendProSeatLink("b".repeat(64))).toBe("sent");
+    state.hang = true;
+    expect(await quick(resendProSeatLink("b".repeat(64)))).toBe("sent");
     expect(state.resent).toEqual(["b".repeat(64)]);
+  });
+  it("launch: a still-valid, unknown or confirmed link does not renew", async () => {
+    state.settings = LAUNCH;
+    state.view = "pending";
+    expect(await resendProSeatLink("c".repeat(64))).toBe("invalid");
+    state.view = "invalid";
+    expect(await resendProSeatLink("c".repeat(64))).toBe("invalid");
+    state.view = "confirmed";
+    expect(await resendProSeatLink("c".repeat(64))).toBe("confirmed");
+    expect(state.resent).toEqual([]);
   });
 });

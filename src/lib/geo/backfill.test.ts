@@ -503,3 +503,37 @@ describe("QA B round 13c", () => {
     expect(parseLocation('["BQ","CW"]').countries).toEqual(["BQ", "CW"]);
   });
 });
+
+describe("geo dry run 2026-12-07: weak tokens in street/store strings never change the stored country", () => {
+  const keeps: [string, string][] = [
+    // CA→IT
+    ["Kenora, PO Box 2890 - 319, 2nd Street South", "CA"],
+    ["Outlet Marche Centrale", "CA"],
+    ["1701 - CS - BTB Duncan", "CA"],
+    // CA→DE
+    ["1281 56 ST:DELTA", "CA"],
+    ["03012-ST LAURENT SHOPPING CENTRE", "CA"],
+    ["03105-ST VITAL CENTRE", "CA"],
+    // NL→US
+    ["36350 DE BOOM", "NL"],
+    ["36151 DE VEENEN", "NL"],
+    // IN→US
+    ["IND CHNN 32 A&B 3RD FL Unit 2", "IN"],
+    ["IND-BLR-Divyasree Technopolis, St. Louis, Missouri", "IN"],
+  ];
+  it.each(keeps)("%s keeps %s in the backfill and on the role page", (location, country) => {
+    expect(planGeoFix(row("x", location, country, [country]))).toBeNull();
+    expect(worldJobGeo({ location, country, countries: [country], workMode: "" }).country).toBe(country);
+  });
+  it("the parser reads no state code from those tokens", () => {
+    for (const [location] of keeps.slice(0, 9)) expect(parseLocation(location).primary).toBe("");
+  });
+  it("real town-region codes and region names still read", () => {
+    expect(parseLocation("Richmond, VA").primary).toBe("US");
+    expect(parseLocation("Ancona, Marche").primary).toBe("IT");
+    expect(parseLocation("Wilmington, DE").primary).toBe("US");
+    expect(parseLocation("Magdeburg, ST").primary).toBe("DE");
+    expect(parseLocation("Miami, FL 33101").primary).toBe("US");
+    expect(planGeoFix(row("y", "Charlotte, NC, United States", "NC", ["NC"]))?.to.country).toBe("US");
+  });
+});

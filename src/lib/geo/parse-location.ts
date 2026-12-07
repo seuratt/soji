@@ -88,6 +88,14 @@ const ISO3: Record<string, string> = {
   ALB: "AL", MKD: "MK", BIH: "BA", MNE: "ME",
 };
 /**
+ * The line opens with the ISO-3 code of the stored country as an office-code prefix ("IND-BLR-Divyasree Technopolis, St. Louis,
+ * Missouri", "IND CHNN 32 A&B 3RD FL Unit 2"): the stored country stands (geo dry run 2026-12-07, IN→US bucket).
+ */
+export function storedIso3Prefix(raw: string, stored: string): boolean {
+  const m = /^\s*([A-Z]{3})(?:[-_ ]|$)/.exec(raw ?? "");
+  return !!m && !!stored && (ISO3[m[1]] ?? ISO3_LAST[m[1]]) === stored;
+}
+/**
  * Small countries whose two-letter codes the guard watches (QA B round 7: "George, Caue, São Tomé, STP"). Read only as the
  * whole last part of a line (QA B round 8). Left out: codes that are also words or common abbreviations in capitals (AND,
  * COM, TON, CAF, SUR, NAM, MUS, DMA, BLR for Bangalore, TLS, ASM, BRN, NCL, MCO, SYR, SLB, TUV, VAT, GUM, PNG, SSD, DJI,
@@ -346,7 +354,31 @@ function isNameNotPlace(words: Word[], i: number, n: number): boolean {
   return (!!next && NAME_NOUNS.has(next.low)) || street || (!!prev && NAME_PREFIX.has(prev.low));
 }
 
-function scanSegment(seg: string): { parts: Part[]; found: Found[]; worldwide: boolean } {
+/**
+ * A two-letter state/region code counts only in the town-region position ("Richmond, VA", "NEW YORK NY"), never as a token of a
+ * street or store string (geo dry run 2026-12-07: 38k changes, these buckets wrong):
+ *  - after a word with a digit in the same part: "1281 56 ST:DELTA", "03012-ST LAURENT…", "36350 DE BOOM", "3RD FL Unit 2";
+ *  - right after a leading store number part, with more parts to come: "1701 - CS - BTB Duncan";
+ *  - "PO Box"; "ST"/"STE" before a word (Saint: "ST VITAL CENTRE"); "DE" opening a part before a word (Dutch article: "DE BOOM");
+ * and a region name that is also a common word ("Marche", French for market) counts only as a whole part ("Ancona, Marche"),
+ * not inside a store name ("Outlet Marche Centrale").
+ */
+const WORD_REGION_NAMES = new Set(["marche"]);
+function tokenInStreetOrStore(parts: Part[], pi: number, i: number, hit: { n: number; m: Match }): boolean {
+  const words = parts[pi].words;
+  if (hit.m.type === "subname") return hit.n < words.length && WORD_REGION_NAMES.has(words.slice(i, i + hit.n).map((w) => w.low).join(" "));
+  if (hit.m.type !== "code" || !/^[A-Z]{2}$/.test(hit.m.code)) return false;
+  const code = hit.m.code;
+  const prev = words[i - 1];
+  const next = words[i + 1];
+  if (prev && /\d/.test(prev.raw)) return true;
+  if (i === 0 && pi === 1 && parts.length > 2 && parts[0].words.every((w) => /^\d+$/.test(w.raw))) return true;
+  if (code === "PO" && next?.low === "box") return true;
+  if ((code === "ST" || code === "DE") && next && new RegExp(`(?:^|[^\\p{L}])${code}\\s+${next.raw}`, "u").test(parts[pi].text)) return code === "ST" || i === 0;
+  return false;
+}
+
+function scanSegment(seg: string):{ parts: Part[]; found: Found[]; worldwide: boolean } {
   // Words in parentheses only count when the rest names no place ("Remote (Portugal)", but "Worldwide (US-based preferred)").
   if (/\([^)]*\)/.test(seg)) {
     const out = scanParts(partsOf(seg.replace(/\([^)]*\)/g, " ")), seg);
@@ -377,6 +409,10 @@ function scanParts(parts: Part[], seg: string, keepNew = false): { parts: Part[]
       const street = !!hit && hit.m.type === "city" && ((STREET_NOUNS.has(p.words[i + hit.n]?.low ?? "") && houseNo(i - 1)) || CITY_PREFIX.has(p.words[i - 1]?.low ?? ""));
       const afterNew = !!hit && hit.m.type === "city" && p.words[i - 1]?.low === "new" && !hit.m.countries.includes("US");
       if (afterNew && !keepNew) {
+        i += hit.n;
+        continue;
+      }
+      if (hit && tokenInStreetOrStore(parts, pi, i, hit)) {
         i += hit.n;
         continue;
       }

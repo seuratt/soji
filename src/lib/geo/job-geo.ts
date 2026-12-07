@@ -1,5 +1,5 @@
 import { canonicalCode } from "@/lib/location";
-import { arProvinceLine, codeArrayCountries, countryCodeEvidence, countryPrefixes, isoCodes, parseLocation, storedCodeSupport, storedStateStands, underscoreForm, type ParsedLocation } from "./parse-location";
+import { arProvinceLine, codeArrayCountries, countryCodeEvidence, countryPrefixes, isoCodes, parseLocation, storedCodeSupport, storedIso3Prefix, storedStateStands, underscoreForm, type ParsedLocation } from "./parse-location";
 import { SUBDIVISION_CODES, subdivisionByName, subdivisionCountries } from "./subdivisions";
 import { SUSPICIOUS_COUNTRIES } from "./guard";
 
@@ -88,6 +88,7 @@ export function storedLooksMisread(rawLocation: string, storedCountry: string, p
   // Nothing stored: the reading fills it only when it does not rest on an unconfirmed country-or-state code.
   if (!storedCountry && !probe && unconfirmedStateCode(location ?? "", p)) return false;
   if (storedCountry && storedInCountryPosition(location ?? "", storedCountry)) return false;
+  if (storedCountry && storedIso3Prefix(location, storedCountry)) return false;
   // A line that is only a list of two-letter codes naming the stored country ('["BO","HT","CL","PE","PA","MX"]') keeps it:
   // nothing says its codes are states (QA B round 12).
   if (storedCountry && codeListNames(location ?? "", storedCountry)) return false;
